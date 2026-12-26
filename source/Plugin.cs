@@ -156,7 +156,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Interface.UiBuilder.Draw += OnDraw;
         Framework.Update += OnFrameworkUpdate;
         WarmUp();   // (all our code compiled ahead - Warm.cs)
-        actorAnimations.ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation)
+        actorAnimations.Listen();   // (your animation mods, as they're loaded - for an actor copying your animation)
         PluginStarts.Listen();
         HonorificListen();
         Client.Logout += OnLogout;

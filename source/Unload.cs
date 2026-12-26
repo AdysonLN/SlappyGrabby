@@ -76,7 +76,7 @@ public sealed partial class Plugin {
 
         // ---- the hooks and handlers
         new("ipc", StopIpc, Unloaded),
-        new("animation listener", actorAnimations.ActorAnimsUnlisten, Unloaded),   // (Penumbra's file loads: not into code that's gone)
+        new("animation listener", actorAnimations.Off, Unloaded),   // (Penumbra's file loads: not into code that's gone)
         new("penumbra listener", PluginStarts.Unlisten, Unloaded),
         new("undressed parts", () => PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
         new("walk hook", walkHook.Off, Unloaded),

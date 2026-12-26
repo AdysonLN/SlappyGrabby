@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using ClientObjects = FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager;
@@ -12,6 +13,7 @@ using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 namespace GrabbySlappy.Tests;
 
 // Penumbra, Glamourer or Customize+ started again while an actor or a copy is out: what it had of ours is given to it once more, and only once.
+// And an actor's look and animation put on it and taken off again: nothing's left in any of them.
 // The built plugin outside the game, those three made up: what they're asked is written down.
 //   dotnet run            today's Debug build
 //   dotnet run -- <dll>   another one
@@ -31,11 +33,13 @@ internal static class Restarts {
     [UnmanagedCallersOnly] private static nint ByIndex(nint manager, ushort index) => index < inSlot.Length ? inSlot[index] : 0;
 
     [UnmanagedCallersOnly] private static nint Nothing() => 0;
+    [UnmanagedCallersOnly] private static void Delete(nint manager, ushort index, byte _) => inSlot[index] = 0;
     private static void Game(Type of, string what, nint answer) => ((InteropGenerator.Runtime.Address)of.GetNestedType("Addresses", Headless.Any)!.GetField(what, Headless.Any)!.GetValue(null)!).Value = answer;
 
     private static readonly List<string> asked = new();
     private static readonly List<Action> penumbraStarts = new();
     private static readonly List<IDalamudPluginInterface.ActivePluginsChangedDelegate> pluginsChange = new();
+    private static readonly List<Action<nint, string, string>> loads = new();   // (told of each file somebody loads)
     private static readonly Guid Old = new(0x10000000, 0, 0, new byte[8]), OldSizes = new(0x50000000, 0, 0, new byte[8]);
     private static readonly List<Dalamud.Game.ClientState.Objects.Types.IGameObject> copies = new();
     private static int made;
@@ -57,6 +61,8 @@ internal static class Restarts {
             case "Penumbra.GetCollectionForObject.V5": return (true, false, (others ? OldSizes : made == 0 ? Old : New(made), ""));   // (asked, nothing given)
             case "Glamourer.ApplyState": said = $"look {with[0]}"; break;
             case "CustomizePlus.Profile.SetTemporaryProfileOnCharacter": (said, answer) = ($"sizes {with[1]}", (0, (Guid?)New(100))); break;
+            case "Glamourer.DeletePlayerState": said = $"forget {with[0]}"; break;
+            case "CustomizePlus.Profile.DeleteTemporaryProfileByUniqueId": said = "sizes off"; break;
             case "CustomizePlus.Profile.GetActiveProfileIdOnCharacter": return (0, (Guid?)null);
             default: return null;
         }
@@ -64,17 +70,18 @@ internal static class Restarts {
         return answer;
     }
 
+    private const string Loading = "Penumbra.GameObjectResourcePathResolved";
     private static object Gate(MethodInfo method, string name) => StandIn.Make(method.ReturnType, new Dictionary<string, StandIn.Answer> {
         ["InvokeFunc"] = (call, with) => Answer(name, with) ?? (call.ReturnType.IsValueType ? Activator.CreateInstance(call.ReturnType) : null),
         ["InvokeAction"] = (_, with) => Answer(name, with),
-        ["Subscribe"] = (_, with) => { if(name == "Penumbra.Initialized") penumbraStarts.Add((Action)with[0]!); return null; },
-        ["Unsubscribe"] = (_, with) => { if(name == "Penumbra.Initialized") penumbraStarts.Remove((Action)with[0]!); return null; },
+        ["Subscribe"] = (_, with) => { if(name == "Penumbra.Initialized") penumbraStarts.Add((Action)with[0]!); if(name == Loading) loads.Add((Action<nint, string, string>)with[0]!); return null; },
+        ["Unsubscribe"] = (_, with) => { if(name == "Penumbra.Initialized") penumbraStarts.Remove((Action)with[0]!); if(name == Loading) loads.Remove((Action<nint, string, string>)with[0]!); return null; },
     });
 
     private static void Case(string what, Action<Headless> set, Action<Headless> happens, params string[] expected) {
-        copies.Clear(); asked.Clear(); penumbraStarts.Clear(); pluginsChange.Clear(); Array.Clear(inSlot);
+        copies.Clear(); asked.Clear(); penumbraStarts.Clear(); pluginsChange.Clear(); loads.Clear(); Array.Clear(inSlot);
         (made, penumbraThere, others) = (0, true, false);
-        Headless.Around(Headless.Someone("Testa Probe", 0, new(100, 5, 80)));
+        Headless.Around(Me = Headless.Someone("Testa Probe", 0, new(100, 5, 80)));
         var h = Headless.Start();
         string saw;
         try {
@@ -129,6 +136,7 @@ internal static class Restarts {
     internal static unsafe void Run() {
         Headless.AnswersSlots = true;
         Game(typeof(ClientObjects), "GetObjectByIndex", (nint)(delegate* unmanaged<nint, ushort, nint>)&ByIndex);
+        Game(typeof(ClientObjects), "DeleteObjectByIndex", (nint)(delegate* unmanaged<nint, ushort, byte, void>)&Delete);
         Game(typeof(FFXIVClientStructs.FFXIV.Client.Game.Character.TimelineContainer).GetField("TimelineSequencer")!.FieldType, "PlayTimeline", (nint)(delegate* unmanaged<nint>)&Nothing);
         StandIn.Answers["IDalamudPluginInterface.GetIpcSubscriber"] = (method, args) => Gate(method, (string)args[0]!);
         Headless.Answer("IDalamudPluginInterface.ActivePluginsChanged", args => { pluginsChange.Add((IDalamudPluginInterface.ActivePluginsChangedDelegate)args[0]!); return null; });
@@ -151,7 +159,7 @@ internal static class Restarts {
             Frame(h);
             asked.Clear();
             var animations = h.Get("actorAnimations")!;
-            if(((nint[])Headless.Field(animations.GetType(), "animWatched")!.GetValue(animations)!).SequenceEqual([inSlot[10]])) asked.Add("listened to");
+            if(((nint[])Headless.Field(animations.GetType(), "listened")!.GetValue(animations)!).SequenceEqual([inSlot[10]])) asked.Add("listened to");
             Headless.Set(Of(h), "Stage", 3);
             Headless.Set(Of(h), "Checks", 2);
         }, "listened to");
@@ -182,6 +190,78 @@ internal static class Restarts {
             Headless.Dll.GetType("GrabbySlappy.PluginStarts", true)!.GetMethod("Unlisten", Headless.Any)!.Invoke(null, null);
             asked.Add($"{penumbraStarts.Count} and {pluginsChange.Count}");
         }, "1 and 1", "0 and 0");
+
+        // ---- a look put on and taken off
+        string[] put = [.. mods, "redraw 210", "look state", "sizes sizes", .. looked[1..]], off = ["sizes off", "delete"];
+        Case("a look put on an actor: its mods, what it wears, its sizes", h => Actor(h, look: false), h => Looks(h, "Put", One(h), Read()), put);
+        Case("...another over it: the first taken off before", h => Actor(h, look: false), h => {
+            Looks(h, "Put", One(h), Read());
+            for(var i = 0; i < 10; i++) Frame(h);
+            Looks(h, "Put", One(h), Read());
+        }, [.. put, .. off, .. put]);
+        Case("...taken off, and once more: nothing left to take", h => Actor(h), h => { var one = One(h); Looks(h, "Off", one); Looks(h, "Off", one); asked.Add(Left(one)); }, [.. off, "nothing left"]);
+        Case("...off with none on: nobody's asked", h => Actor(h, look: false), h => { Looks(h, "Off", One(h)); asked.Add(Left(One(h))); }, "nothing left");
+        Case("an actor sent away: its look with it, and what Glamourer kept for its name", h => Actor(h), h => h.Call("ActorRemove", inSlot[10]), [.. off, "forget Slappy Actor"]);
+        Case("...all of them, turned off", h => Actor(h), h => h.Call("ActorsRemoveAll"), [.. off, "forget Slappy Actor"]);
+
+        // ---- your animation
+        Case("your animation set twice: your mods' files lent once over the other; let go twice: taken back once", Lender, h => {
+            var one = One(h);
+            foreach(var what in new[] { "Copy", "Copy", "Free", "Free" }) {
+                if(what == "Copy") Animations(h, what, one, Me.Address); else Animations(h, what, one);
+                asked.Add($"{what} {Listened(h)}");
+            }
+            asked.Add(Left(one, "AnimsLent", "Anim"));
+        }, "animations", "Copy 1", "animations off", "animations", "Copy 1", "animations off", "Free 0", "Free 0", "nothing left");
+        Case("...let go with none set: nobody's asked", Lender, h => { Animations(h, "Free", One(h)); asked.Add(Left(One(h), "AnimsLent", "Anim")); }, "nothing left");
+        Case("...the actor sent away in it: not listened to any more, what was lent goes with its collection", Lender, h => {
+            Animations(h, "Copy", One(h), Me.Address);
+            h.Call("ActorRemove", inSlot[10]);
+            asked.Add($"{Listened(h)}");
+        }, ["animations", .. off, "forget Slappy Actor", "0"]);
+        Case("...a clone made again in it: lent to its new collection too", Lender, h => { Animations(h, "Copy", One(h), Me.Address); PenumbraStarts(h); }, ["animations", "delete", .. mods, "animations", "redraw 210", .. looked]);
+        Case("unloaded: what's loaded isn't listened to any more", h => { }, h => { asked.Add($"{loads.Count}"); Animations(h, "Off"); Animations(h, "Off"); asked.Add($"{loads.Count}"); }, "1", "0");
+
+        // ---- one that isn't there
+        Case("no Penumbra: said once, whoever wants something of it, and again once it's started", h => { penumbraThere = false; Actor(h, stage: 1, collection: false); }, h => {
+            var said = 0;
+            Headless.Answer("IPluginLog.Warning", with => { if(with[0] is string line && line.StartsWith("[actor] Penumbra: ")) said++; return null; });
+            var logging = Headless.Field(Headless.PluginType, "LoggingOn")!;
+            logging.SetValue(null, true);
+            try {
+                Looks(h, "PenumbraStarted");
+                for(var i = 0; i < 3; i++) { Looks(h, "Put", One(h), Read()); Frame(h); }
+                asked.Add($"{said}");
+                Looks(h, "PenumbraStarted");
+                Frame(h);
+                asked.Add($"{said}");
+            } finally { logging.SetValue(null, false); }
+        }, "sizes off", "1", "2", "look state", "sizes sizes", "look state", "look state");
+    }
+
+    private static IPlayerCharacter Me = null!;
+    private static object One(Headless h) => ((System.Collections.IEnumerable)h.Get("actors")!).Cast<object>().Single();
+    private static object Read() {
+        var read = Headless.New("McdfLook");
+        Headless.Set(read, "Glamourer", "state");
+        Headless.Set(read, "CustomizePlus", "sizes");
+        return read;
+    }
+    private static object? On(object its, string what, object?[] with) =>
+        its.GetType().GetMethods(Headless.Any).Single(m => m.Name == what && m.GetParameters() is var p && p.Length == with.Length && p.Zip(with).All(x => x.First.ParameterType.IsInstanceOfType(x.Second))).Invoke(its, with);
+    private static void Looks(Headless h, string what, params object?[] with) => On(h.Get("actorLooks")!, what, with);
+    private static void Animations(Headless h, string what, params object?[] with) => On(h.Get("actorAnimations")!, what, with);
+    private static int Listened(Headless h) { var its = h.Get("actorAnimations")!; return ((nint[])Headless.Field(its.GetType(), "listened")!.GetValue(its)!).Length; }
+    /// <summary>What an actor still has of these: its look, if none are named.</summary>
+    private static string Left(object actor, params string[] of) =>
+        (of.Length == 0 ? ["Look"] : of).Where(name => Headless.Field(actor.GetType(), name)!.GetValue(actor) is not (null or false or (ushort)0)).ToArray() is { Length: > 0 } left ? string.Join(" ", left) : "nothing left";
+    /// <summary>An actor with a look, and you in an animation of a mod of yours, loaded since the plugin started.</summary>
+    private static unsafe void Lender(Headless h) {
+        Actor(h);
+        Headless.Around([Me, .. copies]);
+        h.Call("UpdateActors");
+        ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)Me.Address)->Timeline.BaseOverride = 7;
+        foreach(var told in loads.ToArray()) told(Me.Address, "chara/human/c0101/a.pap", @"C:\a.pap");
     }
 
     private static object Of(Headless h) { foreach(var actor in (System.Collections.IEnumerable)h.Get("actors")!) return Headless.Field(actor.GetType(), "Look")!.GetValue(actor)!; throw new Exception("no actor"); }

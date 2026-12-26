@@ -164,9 +164,9 @@ internal static class Program {
             h["actorsShown"] = new[] { actor };
             h.Call("LayActors");
             var animations = h.Get("actorAnimations")!;
-            animations.GetType().GetMethod("ActorAnimOver", Headless.Any)!.Invoke(animations, [actor]);
-            animations.GetType().GetMethod("ActorFreeAnim", Headless.Any)!.Invoke(animations, [actor]);
-            animations.GetType().GetMethod("ActorCopyAnim", Headless.Any)!.Invoke(animations, [actor, Me.Address]);
+            animations.GetType().GetMethod("StartOver", Headless.Any)!.Invoke(animations, [actor]);
+            animations.GetType().GetMethod("Free", Headless.Any)!.Invoke(animations, [actor]);
+            animations.GetType().GetMethod("Copy", Headless.Any)!.Invoke(animations, [actor, Me.Address]);
             (h.TestCopy, h["testCloneDrawn"], h["TestCloneLying"]) = (GoneToo, true, 1);
             h.Get("fightSparring")!.GetType().GetMethod("Start")!.Invoke(h.Get("fightSparring"), [GoneToo, true, 0.0]);
             h.Call("LayTestClone");

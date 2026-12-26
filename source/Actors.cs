@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text;
-using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.ImGuiFileDialog;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
@@ -197,7 +196,7 @@ public sealed partial class Plugin {
         actorAddresses = actors.Select(a => a.Address).ToArray();
         actorsShown = actors.ToArray();
         SparringStillThere();
-        actorAnimations.ActorAnimWatch();
+        actorAnimations.Watch();
     }
 
     /// <summary>The actor's busy with you - hand in hand, on your leash, carried, or being walked along: where it is is
@@ -239,7 +238,7 @@ public sealed partial class Plugin {
                 actor.Name = name;
                 // (a name used before - by an actor gone, or one from before the plugin restarted: what Glamourer kept for it
                 // forgotten, or that look comes back on this one)
-                actorLooks.GlamourerForget(name);
+                actorLooks.Forget(name);
             }
         } else LinkCopy(copy->ObjectIndex, ((GameObjectStruct*)self.Address)->ObjectIndex);   // (your mods on it too)
         ApplyLook(made, LookOf(source));
@@ -272,8 +271,7 @@ public sealed partial class Plugin {
         }
         if(ActorSpawn(true) is not { } actor) return;
         actor.Lift = LiftOfYou();
-        actor.Look = new ActorLook { FromYou = true, Stage = 1, Since = clock.Elapsed.TotalSeconds, Reading = Task.FromResult(yours) };
-        ActorsChanged();
+        actorLooks.Put(actor, yours);
     }
 
     /// <summary>How high you're drawn above where you stand right now (a heels plugin's offset for your shoes): a clone of
@@ -289,13 +287,7 @@ public sealed partial class Plugin {
     internal void SpawnActorFromFile(string path) {
         if(string.IsNullOrWhiteSpace(path) || !File.Exists(path)) { actorSaid = "That file isn't there."; return; }
         if(ActorSpawn(true) is not { } actor) return;
-        var folder = Path.Combine(Path.GetTempPath(), "GrabbySlappy", $"actor_{Environment.ProcessId}_{Guid.NewGuid():N}");
-        var keep = actors.Where(a => a.Look != null).Select(a => a.Look!.Folder).Append(folder).ToArray();
-        var look = new ActorLook { File = path, Folder = folder, Stage = 1, Since = clock.Elapsed.TotalSeconds };
-        look.Reading = Background.Run("actor's look read", stopping => { McdfReader.SweepOld(Path.GetDirectoryName(folder)!, keep); return McdfReader.Load(path, folder, stopping); });
-        actor.Look = look;
-        actor.Note = "Reading the file...";
-        ActorsChanged();
+        actorLooks.Put(actor, path);
     }
 
     /// <summary>A name of its own (and your home world) on an actor of ours: who it is to Penumbra, Glamourer and
@@ -319,15 +311,15 @@ public sealed partial class Plugin {
         gposeHands.Remove(actor.Address);
         othersSwing.TryRemove(actor.Address, out _);
         ownObjects.LetGo(actor.Own);
-        actorLooks.ActorLookDrop(actor);
-        actorLooks.GlamourerForget(actor.Name);
+        actorLooks.Off(actor);
+        actorLooks.Forget(actor.Name);
         actors.Remove(actor);
         ActorsChanged();
     }
 
     /// <summary>(The plugin going or turned off, logged out) every actor gone, and what their looks took with them.</summary>
     private void ActorsRemoveAll() {
-        foreach(var actor in actors.ToArray()) { ownObjects.LetGo(actor.Own); actorLooks.ActorLookDrop(actor); actorLooks.GlamourerForget(actor.Name); }
+        foreach(var actor in actors.ToArray()) { ownObjects.LetGo(actor.Own); actorLooks.Off(actor); actorLooks.Forget(actor.Name); }
         actors.Clear();
         ActorsChanged();
     }
@@ -339,15 +331,15 @@ public sealed partial class Plugin {
     /// its way; drawn once it's ready; you targeted or not; its offset gone while it's led; kept in its locked animation.</summary>
     private unsafe void UpdateActors() {
         actorAnimations.You(YouNow());   // (your animation mods, as they're loaded: remembered - Copy Anim)
-        actorLooks.ActorLooksAgain(PluginStarts.Glamourer(), PluginStarts.Customize());
+        actorLooks.OthersStarted(PluginStarts.Glamourer(), PluginStarts.Customize());
         if(actors.Count == 0) { actorAnimations.NobodyOut(); return; }
-        actorAnimations.UpdateActorAnims();
+        actorAnimations.Update();
         var changed = false;
         for(var i = actors.Count - 1; i >= 0; i--) {
             var a = actors[i];
-            if(!a.Own.There) { actorLooks.ActorLookDrop(a); actors.RemoveAt(i); changed = true; continue; }
-            var waits = actorLooks.UpdateActorLook(a);
-            if(a.Failed) { actorSaid = a.Note; ownObjects.LetGo(a.Own); actorLooks.ActorLookDrop(a); actors.RemoveAt(i); changed = true; continue; }
+            if(!a.Own.There) { actorLooks.Off(a); actors.RemoveAt(i); changed = true; continue; }
+            var waits = actorLooks.Update(a);
+            if(a.Failed) { actorSaid = a.Note; ownObjects.LetGo(a.Own); actorLooks.Off(a); actors.RemoveAt(i); changed = true; continue; }
             var obj = (GameObjectStruct*)a.Address;
             var chara = (CharacterStruct*)a.Address;
             if(!a.Drawn && !waits) { obj->EnableDraw(); a.Drawn = true; }
@@ -373,15 +365,7 @@ public sealed partial class Plugin {
             var walked = led.ContainsKey(LedKey(a.Address));
             if((a.Offset != Vector3.Zero || a.Turn != 0f || a.Crouch != 0f) && ActorLed(a.Address)) { a.Offset = Vector3.Zero; a.Turn = 0f; a.Crouch = 0f; }
             // (locked into an animation: kept in it - but walked along, its walk)
-            if(a.Anim != 0 && !walked) {
-                // (being started over: a frame or two out of it first - then played anew, loaded by its mods as they are now)
-                if(a.AnimHold > 0) {
-                    if(--a.AnimHold == 0) { chara->Timeline.BaseOverride = a.Anim; chara->Timeline.TimelineSequencer.PlayTimeline(a.Anim); }
-                } else {
-                    if(chara->Timeline.BaseOverride != a.Anim) chara->Timeline.BaseOverride = a.Anim;
-                    if(chara->Timeline.TimelineSequencer.GetSlotTimeline(0) != a.Anim) chara->Timeline.TimelineSequencer.PlayTimeline(a.Anim);
-                }
-            }
+            if(!walked) actorAnimations.Keep(a, chara);
         }
         if(changed) ActorsChanged();
     }
@@ -563,7 +547,7 @@ public sealed partial class Plugin {
                 ImGui.SetCursorPosX(x);
                 ImGui.BeginDisabled(picked == null);
                 var copying = picked is { Anim: not 0 };
-                if(ImGui.Button(copying ? "Free Anim##actor" : "Set Anim##actor") && picked != null) { if(copying) actorAnimations.ActorFreeAnim(picked); else actorAnimations.ActorCopyAnim(picked, YouNow()); }
+                if(ImGui.Button(copying ? "Free Anim##actor" : "Set Anim##actor") && picked != null) { if(copying) actorAnimations.Free(picked); else actorAnimations.Copy(picked, YouNow()); }
                 if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
                     if(picked == null) PluginTip.Text("Select an actor above first.");
                     else PluginTip.Action(copying ? "Restore original animation" : "Keep actor in your current animation");
@@ -590,7 +574,7 @@ public sealed partial class Plugin {
                 if(picked is { Look.FromYou: true }) {
                     ImGui.SetCursorPosX(x);
                     ImGui.BeginDisabled(picked.Look.Stage != 3);
-                    if(ImGui.Button("Update Look##actor")) actorLooks.ActorLookRenew(picked, LiftOfYou());
+                    if(ImGui.Button("Update Look##actor")) actorLooks.Renew(picked, LiftOfYou());
                     ImGui.EndDisabled();
                     if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Your look as it is now put on this clone.\nOtherwise it stays as you were when it was made.");
                 }

@@ -10,21 +10,21 @@ namespace GrabbySlappy;
 /// mods aren't yours.</summary>
 /// <param name="actors">Every actor out: the list itself, kept by whoever makes them (Actors.cs).</param>
 internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors, ActorPenumbra penumbra) {
-    /// <summary>(Every frame, UI, before anything else of the actors) who you are now, for the listener.</summary>
-    internal void You(nint self) => animSelf = self;
+    /// <summary>(Every frame, UI, before anything else of the actors) who you are now: whose loading is remembered.</summary>
+    internal void You(nint self) => you = self;
 
     /// <summary>(No actor out) nobody's loading is listened to.</summary>
-    internal void NobodyOut() { if(animWatched.Length > 0) animWatched = Array.Empty<nint>(); }
+    internal void NobodyOut() { if(listened.Length > 0) listened = Array.Empty<nint>(); }
 
     /// <summary>(Logged out) what it learned about this character: gone.</summary>
-    internal void Forget() { animsMine.Clear(); animsAsked.Clear(); }
+    internal void Forget() { yours.Clear(); missed.Clear(); }
 
     /// <summary>Your animation mods' files, as far as they've been loaded, where there's none for that path yet.</summary>
-    internal void AddMine(Dictionary<string, string> to) { foreach(var (gamePath, file) in animsMine) to.TryAdd(gamePath, file); }
+    internal void AddYours(Dictionary<string, string> to) { foreach(var (gamePath, file) in yours) to.TryAdd(gamePath, file); }
 
     /// <summary>The animation files of your mods that one has loaded right now, remembered with the rest - the ones loaded
     /// before anything was listening (the plugin started since, GPose's own of you).</summary>
-    private unsafe void AnimsOfNow(nint who) {
+    private unsafe void LoadedNow(nint who) {
         var found = 0;
         try {
             var index = ((GameObjectStruct*)who)->ObjectIndex;
@@ -34,14 +34,14 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors, ActorPenum
                 var file = bar >= 0 ? actual[(bar + 1)..] : actual;
                 if(!OnDisk(file)) continue;
                 foreach(var gamePath in gamePaths)
-                    if(AnimFile(gamePath) && (animsMine.Count < 6000 || animsMine.ContainsKey(gamePath))) { animsMine[gamePath] = file; found++; }
+                    if(AnimFile(gamePath) && (yours.Count < 6000 || yours.ContainsKey(gamePath))) { yours[gamePath] = file; found++; }
             }
         } catch(Exception ex) { penumbra.Failed("what's loaded now couldn't be asked", ex); }
-        Log.Event("actor", $"set anim: {found} modded animation files loaded on you now, {animsMine.Count} known in all");
+        Log.Event("actor", $"set anim: {found} modded animation files loaded on you now, {yours.Count} known in all");
     }
 
     /// <summary>The actor locked into the animation you're in now - it stays in it whatever you do after, till it's let go.</summary>
-    internal unsafe void ActorCopyAnim(ActorOne actor, nint self) {
+    internal unsafe void Copy(ActorOne actor, nint self) {
         if(self == 0 || !Presence.Has(actor.Address)) return;
         var mine = ((CharacterStruct*)self)->Timeline.TimelineSequencer.GetSlotTimeline(0);
         if(mine == 0) mine = ((CharacterStruct*)self)->Timeline.BaseOverride;   // (set there by a posing tool: that one)
@@ -51,23 +51,23 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors, ActorPenum
         actor.AnimLent.Clear();
         actor.AnimAsked.Clear();
         actor.AnimRestarts = 0;
-        AnimsOfNow(self);
-        ActorLendKnown(actor);
-        ActorLendApply(actor);
+        LoadedNow(self);
+        LendKnown(actor);
+        Lend(actor);
         actor.Anim = mine;
         // (started over, whatever it was in: loaded again, by its mods as they are now)
-        ActorAnimOver(actor);
-        ActorAnimWatch();
+        StartOver(actor);
+        Watch();
     }
 
-    private const string ActorAnimTag = "SlappyActorAnim";
-    private const int ActorAnimPriority = 5;
+    private const string LentTag = "SlappyActorAnim";
+    private const int LentPriority = 5;
     // (your animation mods as your character's loaded them since the plugin started: game path - your mod's file)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> animsMine = new(StringComparer.OrdinalIgnoreCase);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> yours = new(StringComparer.OrdinalIgnoreCase);
     // (what an actor locked into your animation asked the game for and got unmodded: looked up among yours)
-    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, string GamePath)> animsAsked = new();
-    private volatile nint animSelf;                                  // (you - for the listener, on whatever thread)
-    private volatile nint[] animWatched = Array.Empty<nint>();       // (the actors whose loading is listened to)
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, string GamePath)> missed = new();
+    private volatile nint you;                                  // (you - for the listener, on whatever thread)
+    private volatile nint[] listened = Array.Empty<nint>();       // (the actors whose loading is listened to)
 
     internal static bool AnimFile(string path) {
         var dot = path.LastIndexOf('.');
@@ -85,27 +85,27 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors, ActorPenum
     private void OnPathResolved(nint who, string gamePath, string resolved) {
         try {
             if(who == 0 || string.IsNullOrEmpty(gamePath)) return;
-            var mine = who == animSelf;
-            if(!mine && Array.IndexOf(animWatched, who) < 0) return;
+            var mine = who == you;
+            if(!mine && Array.IndexOf(listened, who) < 0) return;
             if(!AnimFile(gamePath)) return;
             var bar = resolved?.LastIndexOf('|') ?? -1;
             var file = resolved == null ? string.Empty : bar >= 0 ? resolved[(bar + 1)..] : resolved;
             var modded = OnDisk(file);
             if(mine) {
-                if(!modded) animsMine.TryRemove(gamePath, out _);
-                else if(animsMine.Count < 6000 || animsMine.ContainsKey(gamePath)) animsMine[gamePath] = file;
-            } else if(!modded && animsAsked.Count < 512) animsAsked.Enqueue((who, gamePath));
+                if(!modded) yours.TryRemove(gamePath, out _);
+                else if(yours.Count < 6000 || yours.ContainsKey(gamePath)) yours[gamePath] = file;
+            } else if(!modded && missed.Count < 512) missed.Enqueue((who, gamePath));
         } catch(Exception) { }
     }
 
     /// <summary>(The plugin starting) what characters load listened to - Penumbra tells, if it's there (now or later).</summary>
-    internal void ActorAnimsListen() => penumbra.Listen(OnPathResolved);
+    internal void Listen() => penumbra.Listen(OnPathResolved);
 
-    internal void ActorAnimsUnlisten() => penumbra.Unlisten();
+    internal void Off() => penumbra.Unlisten();
 
-    internal void ActorAnimWatch() {
+    internal void Watch() {
         var watched = actors.Where(a => a.Anim != 0 && a.Look is { } look && look.Collection != Guid.Empty).Select(a => a.Address).ToArray();
-        if(!watched.AsSpan().SequenceEqual(animWatched)) animWatched = watched;
+        if(!watched.AsSpan().SequenceEqual(listened)) listened = watched;
     }
 
     /// <summary>A body animation's path for another race ("c0801" - yours, or the actor's); not a body's: as it is.</summary>
@@ -119,22 +119,28 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors, ActorPenum
     /// <summary>An actor with a look of its own has mods of its own - not your animation mods: every animation file of a
     /// mod of yours your character has loaded, lent to it - a body's for every race's path (yours is asked for by your
     /// race, the actor asks by its own). A clone of you has your mods already.</summary>
-    private void ActorLendKnown(ActorOne actor) {
+    private void LendKnown(ActorOne actor) {
         if(actor.Look is not { } look || look.Collection == Guid.Empty) return;
-        foreach(var (gamePath, file) in animsMine) {
+        foreach(var (gamePath, file) in yours) {
             actor.AnimLent[gamePath] = file;
             if(BodyAnim(gamePath)) foreach(var code in HumanCodes) actor.AnimLent.TryAdd(AnimPathFor(gamePath, code), file);
         }
     }
 
+    /// <summary>(Its look has a new collection) locked into your animation already - made you again: your animation mods on that one too.</summary>
+    internal void CollectionMade(ActorOne actor) {
+        actor.AnimsLent = false;
+        if(actor.Anim != 0) { Lend(actor); Watch(); }
+    }
+
     /// <summary>What's lent put on the actor's collection, over its own mods (none lent: none put).</summary>
-    internal void ActorLendApply(ActorOne actor) {
+    private void Lend(ActorOne actor) {
         if(actor.Look is not { } look || look.Collection == Guid.Empty) return;
         try {
-            if(actor.AnimsLent) penumbra.Remove(ActorAnimTag, look.Collection, ActorAnimPriority);
+            if(actor.AnimsLent) penumbra.Remove(LentTag, look.Collection, LentPriority);
             actor.AnimsLent = false;
             if(actor.AnimLent.Count == 0) return;
-            var added = penumbra.Add(ActorAnimTag, look.Collection, new Dictionary<string, string>(actor.AnimLent), string.Empty, ActorAnimPriority);
+            var added = penumbra.Add(LentTag, look.Collection, new Dictionary<string, string>(actor.AnimLent), string.Empty, LentPriority);
             actor.AnimsLent = added == 0;
             Log.Warning($"[actor] {actor.AnimLent.Count} animation paths of yours lent to {AnActor(actor)}: {added} (0: taken)");
         } catch(Exception ex) { penumbra.Failed("your animation mods couldn't be lent", ex); }
@@ -146,20 +152,20 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors, ActorPenum
     /// <summary>(Every frame, UI) what the actors locked into your animation asked for and got unmodded: yours for it - by
     /// its own path, or your race's - lent too, and the animation started over to load it. (The ones your character
     /// hadn't loaded since the plugin started - or a modded animation that asks for files of its own.)</summary>
-    internal unsafe void UpdateActorAnims() {
-        if(animsAsked.IsEmpty) return;
+    internal unsafe void Update() {
+        if(missed.IsEmpty) return;
         var mine = Objects.LocalPlayer is { } self ? $"c{DrawnRace(self.Address, out _):0000}" : string.Empty;
         HashSet<ActorOne>? more = null;
-        while(animsAsked.TryDequeue(out var asked)) {
+        while(missed.TryDequeue(out var asked)) {
             if(actors.FirstOrDefault(a => a.Address == asked.Actor) is not { Anim: not 0, Look: not null } actor) continue;
             if(actor.AnimLent.ContainsKey(asked.GamePath) || actor.AnimAsked.Count >= 512 || !actor.AnimAsked.Add(asked.GamePath)) continue;
             string? file = null;
             var asMine = mine.Length == 5 ? AnimPathFor(asked.GamePath, mine) : asked.GamePath;
-            if(asMine != asked.GamePath) file = animsMine.TryGetValue(asMine, out var known) ? known : MineOnDisk(asMine);
-            file ??= animsMine.TryGetValue(asked.GamePath, out var same) ? same : MineOnDisk(asked.GamePath);
+            if(asMine != asked.GamePath) file = yours.TryGetValue(asMine, out var known) ? known : MineOnDisk(asMine);
+            file ??= yours.TryGetValue(asked.GamePath, out var same) ? same : MineOnDisk(asked.GamePath);
             // (...or whichever race's yours was loaded by: some go by another race's)
             if(file == null && BodyAnim(asked.GamePath))
-                foreach(var code in HumanCodes) if(animsMine.TryGetValue(AnimPathFor(asked.GamePath, code), out var other)) { file = other; break; }
+                foreach(var code in HumanCodes) if(yours.TryGetValue(AnimPathFor(asked.GamePath, code), out var other)) { file = other; break; }
             if(LoggingOn) Log.Trace("actor", $"{AnActor(actor)} got {asked.GamePath} unmodded - yours: {(file == null ? "none" : "found")}");
             if(file == null) continue;
             actor.AnimLent[asked.GamePath] = file;
@@ -167,25 +173,38 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors, ActorPenum
         }
         if(more == null) return;
         foreach(var actor in more) {
-            ActorLendApply(actor);
+            Lend(actor);
             // (started over, to load what it has now - a few times at most: a modded animation may ask for more files)
-            if(actor.AnimRestarts++ < 4) ActorAnimOver(actor);
+            if(actor.AnimRestarts++ < 4) StartOver(actor);
         }
     }
 
     /// <summary>The actor's animation started over: out of it for a moment (standing), then - UpdateActors - played anew.</summary>
-    private unsafe void ActorAnimOver(ActorOne actor) {
+    private unsafe void StartOver(ActorOne actor) {
         if(!Presence.Has(actor.Address)) return;   // (UpdateActors forgets it, a moment later)
         var chara = (CharacterStruct*)actor.Address;
         chara->Timeline.BaseOverride = 0;
-        if(chara->Timeline.TimelineSequencer.GetSlotTimeline(0) == actor.Anim) chara->Timeline.TimelineSequencer.PlayTimeline(ActorIdle);
+        if(chara->Timeline.TimelineSequencer.GetSlotTimeline(0) == actor.Anim) chara->Timeline.TimelineSequencer.PlayTimeline(Idle);
         actor.AnimHold = 3;
     }
-    private const ushort ActorIdle = 3;   // (the game's plain standing)
+    private const ushort Idle = 3;   // (the game's plain standing)
 
-    internal unsafe void ActorFreeAnim(ActorOne actor) {
+    /// <summary>(Every frame, UI) one that's locked into an animation kept in it.</summary>
+    internal unsafe void Keep(ActorOne a, CharacterStruct* chara) {
+        if(a.Anim == 0) return;
+        // (being started over: a frame or two out of it first - then played anew, loaded by its mods as they are now)
+        if(a.AnimHold > 0) {
+            if(--a.AnimHold == 0) { chara->Timeline.BaseOverride = a.Anim; chara->Timeline.TimelineSequencer.PlayTimeline(a.Anim); }
+        } else {
+            if(chara->Timeline.BaseOverride != a.Anim) chara->Timeline.BaseOverride = a.Anim;
+            if(chara->Timeline.TimelineSequencer.GetSlotTimeline(0) != a.Anim) chara->Timeline.TimelineSequencer.PlayTimeline(a.Anim);
+        }
+    }
+
+    /// <summary>The actor let go of the animation it's locked into, and what's lent of yours taken back. (In none: the same, nothing's lent.)</summary>
+    internal unsafe void Free(ActorOne actor) {
         if(actor.AnimsLent && actor.Look is { } look && look.Collection != Guid.Empty) {
-            try { penumbra.Remove(ActorAnimTag, look.Collection, ActorAnimPriority); } catch(Exception ex) { penumbra.Failed("your animation mods couldn't be taken back", ex); }
+            try { penumbra.Remove(LentTag, look.Collection, LentPriority); } catch(Exception ex) { penumbra.Failed("your animation mods couldn't be taken back", ex); }
         }
         actor.AnimsLent = false;
         actor.AnimLent.Clear();
@@ -193,6 +212,6 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors, ActorPenum
         actor.Anim = 0;
         actor.AnimHold = 0;
         if(Presence.Has(actor.Address)) ((CharacterStruct*)actor.Address)->Timeline.BaseOverride = 0;
-        ActorAnimWatch();
+        Watch();
     }
 }

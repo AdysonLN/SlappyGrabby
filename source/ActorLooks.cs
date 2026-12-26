@@ -33,28 +33,44 @@ internal sealed class ActorLook {
 /// <param name="clock">Seconds.</param>
 /// <param name="changed">Told when what they're called in the lists may be another.</param>
 internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations animations, ActorPenumbra penumbra, OwnObjects ownObjects, Func<double> clock, Action changed) {
-    private const string ActorModTag = "SlappyActor";
+    private const string ModTag = "SlappyActor";
     private readonly ActorGlamourer glamourer = new();
     private readonly ActorCustomize customize = new();
 
     /// <summary>What Glamourer keeps for a name of ours forgotten: an actor given that name now doesn't come up in it.</summary>
-    internal void GlamourerForget(string name) => glamourer.Forget(name);
+    internal void Forget(string name) => glamourer.Forget(name);
+
+    /// <summary>You put on it, as you were when asked (LookOfYou): a clone of you.</summary>
+    internal void Put(ActorOne actor, McdfLook you) => Begin(actor, new ActorLook { FromYou = true, Reading = Task.FromResult(you) }, string.Empty);
+
+    /// <summary>A look from a file put on it, once it's read.</summary>
+    internal void Put(ActorOne actor, string path) {
+        var folder = Path.Combine(Path.GetTempPath(), "GrabbySlappy", $"actor_{Environment.ProcessId}_{Guid.NewGuid():N}");
+        var keep = actors.Where(a => a.Look != null).Select(a => a.Look!.Folder).Append(folder).ToArray();
+        var reading = Background.Run("actor's look read", stopping => { McdfReader.SweepOld(Path.GetDirectoryName(folder)!, keep); return McdfReader.Load(path, folder, stopping); });
+        Begin(actor, new ActorLook { File = path, Folder = folder, Reading = reading }, "Reading the file...");
+    }
+
+    private void Begin(ActorOne actor, ActorLook look, string note) {
+        TakeOff(actor);
+        (look.Stage, look.Since) = (1, clock());
+        actor.Look = look;
+        actor.Note = note;
+        changed();
+    }
 
     /// <summary>A clone of you made you again, as you are now.</summary>
-    internal unsafe void ActorLookRenew(ActorOne actor, float lift) {
+    internal unsafe void Renew(ActorOne actor, float lift) {
         if(actor.Look is not { FromYou: true } || Objects.LocalPlayer is not { } self || !Presence.Has(actor.Address)) return;
         if(LookOfYou() is not { } yours) { actor.Note = "Penumbra didn't say what you're drawn with - left as it is."; return; }
         // (off, what it had taken off - its collection, its sizes - and on again from the start, as a new one's is)
-        ActorLookDrop(actor);
-        actor.AnimsLent = false;
+        TakeOff(actor);
         var obj = (GameObjectStruct*)actor.Address;
         obj->DisableDraw();
         actor.Drawn = false;
         ApplyLook((CharacterStruct*)actor.Address, LookOf((CharacterStruct*)self.Address));
         actor.Lift = lift;
-        actor.Look = new ActorLook { FromYou = true, Stage = 1, Since = clock(), Reading = Task.FromResult(yours) };
-        actor.Note = string.Empty;
-        changed();
+        Put(actor, yours);
     }
 
     /// <summary>You, as you're drawn now, as a look: each file a mod of yours puts in the game's place (and your
@@ -74,7 +90,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
                     if(!string.Equals(file.Replace('\\', '/'), gamePath, StringComparison.OrdinalIgnoreCase)) look.Redirects[gamePath] = file;
             }
         } catch(Exception ex) { penumbra.Failed("what you're drawn with couldn't be asked", ex); return null; }
-        animations.AddMine(look.Redirects);
+        animations.AddYours(look.Redirects);
         try { look.Manipulations = penumbra.Manipulations(); }
         catch(Exception ex) { penumbra.Failed("your mods' other changes couldn't be asked", ex); }
         try { look.Glamourer = glamourer.State(index); } catch(Exception ex) { glamourer.Failed("what you wear couldn't be asked", ex); }
@@ -83,11 +99,15 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
         return look;
     }
 
-    /// <summary>An actor's look from a file taken off again: its sizes gone - and, once an actor let go of before this is gone too, its
-    /// collection and its files.</summary>
-    internal void ActorLookDrop(ActorOne actor) {
+    /// <summary>An actor let go of, or gone by itself: nothing left of its look. (None on it: nothing's asked.)</summary>
+    internal void Off(ActorOne actor) => TakeOff(actor);
+
+    /// <summary>Its look taken off again: its sizes gone - and, once an actor let go of before this is gone too, its collection, with your
+    /// animation mods lent to it, and its files.</summary>
+    private void TakeOff(ActorOne actor) {
         if(actor.Look is not { } look) return;
         actor.Look = null;
+        actor.AnimsLent = false;
         customize.Delete(look.Sizes);
         ownObjects.OnceGone(() => {
             penumbra.Delete(look.Collection);
@@ -112,7 +132,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
     /// <summary>(Every frame, before an actor's drawn) its look from a file on its way: read - its mods given to Penumbra
     /// for this actor alone - then, drawn, what it wears and its body through Glamourer, its sizes through Customize+.
     /// True: not to be drawn yet.</summary>
-    internal unsafe bool UpdateActorLook(ActorOne actor) {
+    internal unsafe bool Update(ActorOne actor) {
         if(actor.Look is not { } look) return false;
         var now = clock();
         var index = ((GameObjectStruct*)actor.Address)->ObjectIndex;
@@ -142,15 +162,13 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
                 took.Done("collection");
                 if(made == 0 && collection != Guid.Empty) {
                     look.Collection = collection;
-                    var added = penumbra.Add(ActorModTag, collection, look.Read.Redirects, look.Read.Manipulations, 0);
+                    var added = penumbra.Add(ModTag, collection, look.Read.Redirects, look.Read.Manipulations, 0);
                     took.Done("mod");
                     var assigned = penumbra.Give(collection, index);
                     took.Done("given to it");
                     Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {collection} {assigned} (0: taken){new OurText(took.Said)}");
                     if(added != 0 || assigned != 0) actor.Note = $"Penumbra didn't take its mods ({added}/{assigned}).";
-                    // (locked into your animation already - made you again: your animation mods on its new collection too)
-                    actor.AnimsLent = false;
-                    if(actor.Anim != 0) { animations.ActorLendApply(actor); animations.ActorAnimWatch(); }
+                    animations.CollectionMade(actor);
                     // (drawn already - Penumbra started again: once more, to load them)
                     if(actor.Drawn) penumbra.Redraw(index);
                 } else Log.Warning($"[actor] Penumbra made no collection for the look ({made})");
@@ -196,7 +214,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
         // (all on: looked at again a second, then three, after - whether it kept it; what it lost put back)
         if(look.Stage == 3 && look.Checks < 2 && now - look.Since >= (look.Checks == 0 ? 1.0 : 3.0)) {
             look.Checks++;
-            ActorLookCheck(actor, look, index);
+            MakeSure(actor, look, index);
         }
         return false;
     }
@@ -204,7 +222,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
     /// <summary>(Penumbra started again: none of what was made in it is there) every look begun again from its mods, read as it is - those made
     /// while Penumbra wasn't there too. Another collection given to one since is gone as ours is, unless it was given for good: under ours, as
     /// it was.</summary>
-    internal void ActorModsAgain() {
+    internal void PenumbraStarted() {
         penumbra.StartedAgain();
         foreach(var actor in actors) {
             if(actor.Name.Length == 0 || actor.Look is not { Stage: > 1 } look) continue;
@@ -220,7 +238,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
 
     /// <summary>(Glamourer or Customize+ started again: they keep what we gave them only while they run) what an actor wears and its body put on
     /// once more, and its sizes if those are gone.</summary>
-    internal void ActorLooksAgain(bool worn, bool sizes) {
+    internal void OthersStarted(bool worn, bool sizes) {
         if(!worn && !sizes) return;
         if(worn) glamourer.StartedAgain();
         if(sizes) customize.StartedAgain();
@@ -238,7 +256,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
     /// <summary>The look made sure of: Penumbra still giving it its own mods (not, or no more: given again, and drawn
     /// again to load them), and what it wears and its body put on again through Glamourer - whatever Glamourer had kept
     /// for that name, or a redraw, may have put over it.</summary>
-    private unsafe void ActorLookCheck(ActorOne actor, ActorLook look, ushort index) {
+    private unsafe void MakeSure(ActorOne actor, ActorLook look, ushort index) {
         if(((GameObjectStruct*)actor.Address)->DrawObject == null || look.Read is not { } read) return;
         var redrawn = false;
         // (its own collection given again only at the first look - just made, a redraw may have lost it. Later, another

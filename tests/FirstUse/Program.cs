@@ -136,7 +136,7 @@ internal static class Program {
         Check("...and nothing's left behind on the name used for it", !Gates.Answered("GrabbySlappy.Warm"));
 
         var looks = it.Get("actorLooks")!;
-        var update = looks.GetType().GetMethod("UpdateActorLook", Headless.Any)!;
+        var update = looks.GetType().GetMethod("Update", Headless.Any)!;
         (long Methods, double Compiling, double Ms)[] Put() {
             var read = Headless.New("McdfLook");
             Headless.Set(read, "Glamourer", "state");
