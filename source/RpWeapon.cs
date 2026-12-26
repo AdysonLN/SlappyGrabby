@@ -278,12 +278,13 @@ public sealed partial class Plugin {
     /// said no of one that's seen.</summary>
     internal static unsafe bool ModelShown(nint model) => (((DrawObject*)model)->Flags & 1) != 0;
 
-    /// <summary>(Unloading) gone, on the game's own thread.</summary>
+    /// <summary>(Unloading) gone, on the game's own thread. The phone's light with them.</summary>
     private void DisposeLoose() {
-        if(looseModels.loose.Count == 0 && ownObjects.looseRetired.Count == 0 && !looseTextures && !looseSkinsIn) return;
+        if(looseModels.loose.Count == 0 && ownObjects.Retired == 0 && !PhoneLit && !looseTextures && !looseSkinsIn) return;
         void Gone() {
             looseModels.LooseNone();
-            looseModels.LooseRetired(clock.Elapsed.TotalSeconds, true);
+            RemovePhoneLight();
+            ownObjects.StepRetired(true);
             if(!looseTextures && !looseSkinsIn) return;
             looseTextures = looseSkinsIn = false;
             foreach(var tag in looseModels.looseSlots.Where(s => s.Look.Length > 0).Select(s => $"{LooseTag}{s.Weapon}").Append(LooseTag).Append(LooseSkinTag))
@@ -292,7 +293,7 @@ public sealed partial class Plugin {
         var job = new LastJob(Gone);
         var done = Framework.RunOnFrameworkThread(job.Run);
         // (not begun by then: called off, or it'd run in the middle of the rest of unloading, or after it. Begun: it's let finish)
-        if(!done.Wait(2000) && (job.CallOff() || !done.Wait(5000))) Log.Warning("[props] loose models couldn't be taken away");
+        if(!done.Wait(2000) && (job.CallOff() || !done.Wait(5000))) Log.Warning("[props] loose models and the phone's light couldn't be taken away");
     }
 
     /// <summary>(Dev) /slappy prop dev: what they're drawn with now. old: the other way, or back.</summary>

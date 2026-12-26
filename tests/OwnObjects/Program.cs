@@ -5,6 +5,9 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using ClientObjects = FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager;
+using SceneDraw = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject;
+using SceneObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object;
+using SceneObjectType = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType;
 using World = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.World;
 
 namespace GrabbySlappy.Tests;
@@ -234,6 +237,20 @@ internal static class BuiltPlugin {
         try { if(!right(h)) why = $"it isn't so (deleted: {string.Join(", ", deleted)})"; } catch(Exception ex) { why = (ex.InnerException ?? ex).ToString(); }
         Program.Check(what + (why == null ? "" : ": " + why), why == null);
     }
+    // (something in the world: what kind it is it says itself; what it's drawn with taken away, and itself, is noted)
+    private const uint LightType = (uint)SceneObjectType.Light;
+    private static readonly List<nint> gone = new();
+    [UnmanagedCallersOnly] private static uint IsLight(nint one) => LightType;
+    [UnmanagedCallersOnly] private static uint IsNone(nint one) => LightType - 1;
+    [UnmanagedCallersOnly] private static nint Noted(nint one) { gone.Add(one); return 0; }
+    private static unsafe nint InWorld(uint type) {
+        var one = (SceneObject*)NativeMemory.AllocZeroed(0x200);
+        var table = (SceneObject.ObjectVirtualTable*)NativeMemory.AllocZeroed(0x200);
+        (*(nint*)&table->GetObjectType, *(nint*)&table->CleanupRender, *(nint*)&table->Dtor) =
+            (type == LightType ? (nint)(delegate* unmanaged<nint, uint>)&IsLight : (nint)(delegate* unmanaged<nint, uint>)&IsNone, (nint)(delegate* unmanaged<nint, nint>)&Noted, (nint)(delegate* unmanaged<nint, nint>)&Noted);
+        one->VirtualTable = table;
+        return (nint)one;
+    }
     private static int Count(Headless h, string field) => ((ICollection)h.Get(field)!).Count;
     /// <summary>One of ours in that slot, as the plugin's own owner gives it out.</summary>
     private static object Made(Headless h, ushort index, nint address) {
@@ -359,8 +376,55 @@ internal static class BuiltPlugin {
             loose.Add((Ours, (nint)1), one);
             Headless.Answer("IObjectTable.LocalPlayer", _ => null);   // (logged out)
             Call("UpdateLoose");
-            var retired = Headless.Field(h.Get("ownObjects")!.GetType(), "looseRetired")!.GetValue(h.Get("ownObjects"))!;
-            return loose.Count == 0 && (int)retired.GetType().GetProperty("Count", Headless.Any)!.GetValue(retired)! == 0;
+            return loose.Count == 0 && Retired(h) == 0;
+        });
+
+        // ---- the phone's light, in a made-up world
+        static int Retired(Headless h) => (int)h.Get("ownObjects")!.GetType().GetProperty("Retired", Headless.Any)!.GetValue(h.Get("ownObjects"))!;
+        static void Tick(Headless h) { var models = h.Get("looseModels")!; models.GetType().GetMethod("UpdateLoose", Headless.Any)!.Invoke(models, []); }
+        var there = Headless.Dll.GetType("GrabbySlappy.OwnObjects", true)!.GetMethod("LightThere", Headless.Any)!;
+        bool There(nint light) => (bool)there.Invoke(null, [light])!;
+        var kept = (nint*)NativeMemory.AllocZeroed((nuint)sizeof(nint));
+        Asked(typeof(World), "Instance", (nint)kept);
+        *kept = (nint)NativeMemory.AllocZeroed((nuint)sizeof(World));
+        var (light, thing) = (InWorld(LightType), InWorld(LightType - 1));
+        void Holds(params nint[] of) {
+            ((World*)*kept)->ChildObject = of.Length == 0 ? null : (SceneObject*)of[0];
+            for(var i = 0; i < of.Length; i++) ((SceneObject*)of[i])->NextSiblingObject = (SceneObject*)of[(i + 1) % of.Length];
+            gone.Clear();
+        }
+        Holds(thing, light);
+        Program.Check("the light's there while it's in the world, and only a light", There(light) && !There(thing) && !There(0));
+        Holds(thing);
+        Program.Check("...not in it any more: not there, and not looked at", !There(light) && !There(Gone));
+        Case("the light turned off: hidden in the next tick, destroyed a moment later, once", h => {
+            Holds(thing, light);
+            ((SceneDraw*)light)->Flags = 1;
+            h["phoneLight"] = light;
+            h.Call("RemovePhoneLight");
+            var atOnce = gone.Count == 0 && (nint)h.Get("phoneLight")! == 0 && ((SceneDraw*)light)->Flags == 1;
+            Tick(h);
+            var hidden = gone.Count == 0 && (((SceneDraw*)light)->Flags & 1) == 0 && Retired(h) == 1;
+            System.Threading.Thread.Sleep(400);
+            Tick(h);
+            Tick(h);
+            return atOnce && hidden && gone.SequenceEqual([light, light]) && Retired(h) == 0;   // (what it's drawn with, then itself)
+        });
+        Case("...the game took it first: forgotten, never looked at", h => {
+            Holds(thing);
+            h["phoneLight"] = Gone;
+            h.Call("RemovePhoneLight");
+            Tick(h);
+            return gone.Count == 0 && Retired(h) == 0;
+        });
+        Case("unloading: the light goes at once, and none's made any more", h => {
+            Holds(light, thing);
+            h["phoneLight"] = light;
+            h.Call("RemovePhoneLight");
+            var own = h.Get("ownObjects")!;
+            own.GetType().GetMethod("AllGo", Headless.Any)!.Invoke(own, []);
+            own.GetType().GetMethod("StepRetired", Headless.Any)!.Invoke(own, [true]);
+            return gone.SequenceEqual([light, light]) && Retired(h) == 0 && !(bool)h.Call("MakePhoneLight")!;
         });
     }
 }

@@ -134,7 +134,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
 
     /// <summary>(The game's tick, before its own update) made, swapped, taken away.</summary>
     internal void UpdateLoose() {
-        if(own.objectsGoing) return;                             // (unloading: all of them go at once, none made any more - DisposeLoose)
+        if(own.AllGoing) return;                                 // (unloading: all of them go at once, none made any more - DisposeLoose)
         var now = clock();
         try { if(loose.Count > 0) StepLoose(now); } catch(Exception ex) {
             Log.Warning(ex, "[props] loose models: stand-ins instead");
@@ -142,11 +142,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
             looks.Doubt(now);
         }
         // (always, and after that: what's let go of in this tick isn't seen in this frame any more)
-        LooseRetired(now, false);
-    }
-
-    internal void LooseRetired(double now, bool all) {
-        if(own.looseRetired.Step(now, all) is > 0 and var gone) Log.Warning($"[props] {gone} loose models weren't in the world any more: not destroyed");
+        own.StepRetired(false);
     }
 
     private void StepLoose(double now) {
@@ -229,7 +225,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     private void LooseAway(LooseModel? one) {
         if(one == null) return;
         var slot = one.Slot;
-        own.looseRetired.Add(one.Model, one.MadeAt, clock(), slot == null ? null : () => slot.Loading--);
+        own.LetGo(one.Model, one.MadeAt, slot == null ? null : () => slot.Loading--);
         (one.Model, one.Slot) = (0, null);
     }
 

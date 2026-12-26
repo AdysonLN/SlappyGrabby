@@ -44,8 +44,8 @@ public sealed partial class Plugin {
         new("line up", () => { lineUp = null; if(lineUpFrozen.Count > 0) LineUpRelease(); }, Unloaded),
         new("face record", () => { var record = faceRecord; faceRecord = null; record?.Dispose(); }, Unloaded),
         new("face capture", () => faceCapture?.Dispose(), Unloaded),
-        new("objects at once", () => ownObjects.objectsGoing = true, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
-        new("loose models", DisposeLoose, Unloaded),   // (while the game's thread still runs ours)
+        new("objects at once", ownObjects.AllGo, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
+        new("loose models", DisposeLoose, Unloaded),   // (while the game's thread still runs ours. The phone's light too)
         new("bone update", renderOrder.UnhookRender, Unloaded),
         new("picture hooks", overlay.Dispose, Unloaded),
 
@@ -94,7 +94,6 @@ public sealed partial class Plugin {
         new("phone", PutPhoneAway, Unloaded, TurnedOff, LoggedOut),
         new("camera zoom", () => LockCameraZoom(false), Unloaded, TurnedOff),   // (as it was. The phone never has the camera with this held: it lets it go first - Phone.cs)
         new("faces", ReleaseFaces, Unloaded, TurnedOff),
-        new("phone light", RemovePhoneLight, Unloaded),
         new("commands", () => { foreach(var name in CommandNames) Commands.RemoveHandler(name); }, Unloaded),
         new("main button", () => Interface.UiBuilder.OpenMainUi -= OpenSettings, Unloaded),
         new("settings button", () => Interface.UiBuilder.OpenConfigUi -= OpenSettings, Unloaded),

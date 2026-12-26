@@ -42,7 +42,6 @@ Unloaded | server info bar
 Unloaded | phone
 Unloaded | camera zoom
 Unloaded | faces
-Unloaded | phone light
 Unloaded | commands
 Unloaded | main button
 Unloaded | settings button

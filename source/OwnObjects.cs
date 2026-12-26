@@ -125,7 +125,7 @@ internal sealed class OwnCharacters(Func<ushort, nint> at, Action<ushort> hide, 
     private void Delete(Own own) { try { delete(own.Index); } finally { own.Over(); } }
 }
 
-/// <summary>The loose models let go of: hidden at once, destroyed once they've been hidden for a moment and aren't loading any more - and only
+/// <summary>The loose models - and lights - let go of: hidden at once, destroyed once they've been hidden for a moment and aren't loading any more - and only
 /// those the world still has. What it hasn't, the game's freed: not touched again. All of it in the game's tick.</summary>
 /// <param name="world">All that's in the world, put in the set. False: there's no world.</param>
 /// <param name="loaded">Has it loaded, or failed to?</param>
