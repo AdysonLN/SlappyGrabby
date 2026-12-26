@@ -167,6 +167,25 @@ internal static class Program {
 
     private static Vector3 At(float x, float y, float z) => Here + new Vector3(x, y, z);
 
+    private static void HandOverKneel() {
+        var copy = Headless.Someone(Me.Name.TextValue, 201, default);
+        object? Stance(nint who) => h.Call("scene.Stances.Of", who);
+        var kneel = Stance(Me.Address);
+        void Move(bool entering, nint from, nint to) {
+            Headless.Answer("IClientState.IsGPosing", _ => entering);
+            h.Call("GposeStanceTick");
+            h.Call("StanceMovesRun");
+            var gone = Stance(from) == null;
+            var kept = kneel != null && ReferenceEquals(Stance(to), kneel);
+            Held(entering ? "into GPose, only the copy keeps the kneel" : "out of GPose, only you keep the kneel",
+                gone && kept, $"gone from the first {gone}, kept by the second {kept}");
+        }
+        Headless.Around(Me, Pal, copy);
+        Move(true, Me.Address, copy.Address);
+        Headless.Around(Me, Pal);
+        Move(false, copy.Address, Me.Address);
+    }
+
     private static void Leans(bool show) {
         void Case(string what, Two two, Action<Action<string>> play) {
             bits = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -215,6 +234,7 @@ internal static class Program {
         Case("a lick again, on knees still down", licks, note => {
             licks.Go(40, t => { t.Leant = false; h.Call("KissStancesHold"); });
             note("between the two");
+            HandOverKneel();
             licks.Go(60, t => t.Lean(new(clit, back, MathF.Min(1, on * Dt), Lick: true, LegsAt: clit, Paced: true, Fresh: on++ == 0)));
             note("a second in");
         });
