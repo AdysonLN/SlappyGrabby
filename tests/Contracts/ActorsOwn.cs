@@ -1,0 +1,78 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace GrabbySlappy.Tests;
+
+/// <summary>An actor with settings of its own goes by those and never by yours: what's written of them is the same as if they were yours.</summary>
+internal static class ActorsOwn {
+    // (every setting said in it: one found no more means that this looks at less than it did)
+    private const string Said =
+        "BallDroop BallDroopMost BallLower BallPhysics BallsShrink BellyDepthFrom BellyDepthTo BellyFills BjGagSound BjGagVolume BjGags BjSuckSound BjSucks " +
+        "BjVolume ButtholeGapes ButtholeOpens ButtholeStrength CumAmount CumColor CumDistanceMax CumDistanceMin CumDroplets CumRopeThickMax CumRopeThickMin " +
+        "CumSplats CumSpread CumThickness CumTipAlong CumTipAlongF CumTipPitch CumTipPitchF CumTipSide CumTipSideF CumTipUp CumTipUpF CumTipYaw CumTipYawF " +
+        "DangleNoLeft DangleNoRight DangleParts DangleStrength DangleStyle DpsOn DpsSpeed DripTipAlong DripTipSide DripTipUp Enabled FaceDrool FaceGiverStyle " +
+        "FaceGiverTongue FaceLipRest FaceStrength FaceStyle FaceTongue FaceTongueLift FaceTongueRest FaceTongueSide FacesOn JiggleOn JigglePartStyle " +
+        "JiggleStrength KnotAtCm KnotGiveCm KnotOn LipsOffset LipsOffsetSet MoanGender MoanOn MoanRate MoanVoice MoanVoiceMale MoanVolume MouthJaw MouthOpens " +
+        "OralBob OralBobFrom OralBobSpeed OralBobTo OralLick OralLickGap OralLickLength OralLickSpeed OralLickVolume OralRimGap OralTongue PenisPhysicsOn " +
+        "PenisSoftOut PenisSoftUp PenisSoftens PenisSwingDown PenisSwingSides PenisSwingUp PenisTip PenisTipF PenisTipSet PenisTipSetF PlapBoost PlapOn " +
+        "PlapSound PussyGapes PussyOpens PussyStrength ReactOn ReactStrength RoomEcho ThroatDepthFrom ThroatDepthTo ThroatOn ThroatStrength TitsBob TitsDepth " +
+        "TitsMirror TitsMove";
+
+    public static void Run(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var actor = Headless.Someone("Invented Actor", 201, default).Address;
+        var own = (IDictionary)h.Get("gposeSettings")!;
+        string TextOf(object settings) {
+            own[actor] = settings;
+            h.Call("RebuildStyle", actor, true);
+            return (string)h.Get("gposeSelfMirrorJson")!;
+        }
+
+        // (all of it said: nothing left out for being off or as it comes)
+        foreach(var on in new[] { "Enabled", "DpsOn", "KnotOn", "MoanOn", "FacesOn", "FaceDrool", "ReactOn", "ThroatOn", "LipsOffsetSet", "BellyFills" }) h[on] = true;
+        (h["DangleParts"], h["LipsOffset"], h["FaceLipRest"], h["FaceTongueRest"], h["bellyFillWant"]) = (0xffff, new Vector3(.01f, .02f, .03f), new Vector3(.01f, .02f, .03f), new Vector3(.02f, .01f, .03f), .5f);
+        var found = new SortedSet<string>(StringComparer.Ordinal);
+        foreach(var voice in new[] { 1, 2 }) {
+            h["MoanGender"] = voice;
+            var theirs = h.Call("CopyOf", h.Settings)!;
+            var usual = TextOf(h.Settings);
+            if(TextOf(theirs) != usual) wrong.Add("a copy of yours says something else");
+            foreach(var f in Headless.SettingsType.GetFields().Where(f => !f.IsStatic && !f.IsLiteral && !f.IsInitOnly)) {
+                var (mine, its) = (f.GetValue(h.Settings), f.GetValue(theirs));
+                foreach(var other in Others(mine)) {
+                    f.SetValue(h.Settings, other);
+                    var wanted = TextOf(h.Settings);
+                    f.SetValue(h.Settings, mine);
+                    f.SetValue(theirs, (other as Array)?.Clone() ?? other);
+                    var now = TextOf(theirs);
+                    f.SetValue(theirs, its);
+                    if(wanted != usual) found.Add(f.Name);
+                    if(now != wanted) { wrong.Add($"{f.Name}: yours is taken for the actor's"); break; }
+                    // (...and the other way about: yours changed, theirs not)
+                    f.SetValue(h.Settings, other);
+                    now = TextOf(theirs);
+                    f.SetValue(h.Settings, mine);
+                    if(now != usual) { wrong.Add($"{f.Name}: yours changed, and the actor's with it"); break; }
+                }
+            }
+        }
+        foreach(var name in Said.Split(' ').Except(found)) wrong.Add($"{name}: not said any more, or not found");
+        check("an actor's own settings are said, not yours", wrong, $"{found.Count} settings, each of them other than yours");
+    }
+
+    /// <summary>What else it could be: a few, as one alone may be past what's kept to.</summary>
+    private static IEnumerable<object> Others(object? value) => value switch {
+        bool on => [!on],
+        int n => [n + 1, n - 1, n ^ 1],
+        float n => [n * 1.25f + .1f, n * .5f, n - 1f],
+        Vector3 v => [v * .5f + new Vector3(.01f, .02f, .03f)],
+        bool[] all => [Array.ConvertAll(all, on => !on)],
+        int[] all => [Array.ConvertAll(all, n => n + 1), Array.ConvertAll(all, n => n - 1)],
+        float[] all => [Array.ConvertAll(all, n => n * .5f + .1f)],
+        _ => [],
+    };
+}

@@ -62,6 +62,7 @@ internal static class Program {
         Gone.Run(Check);
         Hover.Run(Check);
         OwnActor.Run(Check);
+        ActorsOwn.Run(Check);
         Copies.Run(Check);
         PairChoices.Run(Check);
         SyncOff.Run(Check);
