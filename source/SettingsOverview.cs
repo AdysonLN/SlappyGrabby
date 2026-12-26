@@ -175,7 +175,7 @@ public sealed partial class Plugin {
                 ImGui.TextColored(ink,state);
                 if(connected) {
                     var count = plugin.onlineCount.Text;
-                    if(count.EndsWith(" online",StringComparison.Ordinal) && (DateTime.UtcNow-plugin.onlineAskedAt).TotalSeconds < 60) {
+                    if(count.EndsWith(" online",StringComparison.Ordinal) && plugin.onlineCount.AskedInLastMinute) {
                         ImGui.TextDisabled(count);
                         if(ImGui.IsItemHovered()) PluginTip.Text("Last server count from the main window.");
                     }

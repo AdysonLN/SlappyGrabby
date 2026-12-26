@@ -23,22 +23,25 @@ internal sealed partial class Consents {
         Touch = pair?.TouchOk ?? pref?.TouchOk ?? config.DefTouchOk,
     };
 
-    internal void SetPermissions(SyncPair pair, PairChoices value) {
-        if(pair.HandsOk && !value.Hands) HandsUnticked(pair.Uid);
-        if(pair.LewdOk && !value.Lewd) LewdUnticked(pair.Uid);
-        pair.HandsOk = value.Hands;
-        pair.LeashOk = value.Leash;
-        pair.CarryOk = value.Carry;
-        pair.KissOk = value.Kiss;
-        pair.PairEmotes = value.PairEmotes;
-        pair.AnimSync = value.AnimSync;
-        pair.UndressOk = value.Undress;
-        pair.DpsOk = value.Dps;
-        pair.TouchOk = value.Touch;
-        pair.LewdOk = value.Lewd;
-    }
+    /// <summary>For an auto pair, return the saved choices so sync can pause the same pair. What's shown may be a copy for a new code.</summary>
+    internal AutoPairPref? SetPermissions(SyncPair? pair, string ident, string name, PairChoices value) {
+        if(pair != null) {
+            if(pair.HandsOk && !value.Hands) HandsUnticked(pair.Uid);
+            if(pair.LewdOk && !value.Lewd) LewdUnticked(pair.Uid);
+            pair.HandsOk = value.Hands;
+            pair.LeashOk = value.Leash;
+            pair.CarryOk = value.Carry;
+            pair.KissOk = value.Kiss;
+            pair.PairEmotes = value.PairEmotes;
+            pair.AnimSync = value.AnimSync;
+            pair.UndressOk = value.Undress;
+            pair.DpsOk = value.Dps;
+            pair.TouchOk = value.Touch;
+            pair.LewdOk = value.Lewd;
+            return null;
+        }
 
-    internal void SetPermissions(AutoPairPref pref, PairChoices value) {
+        var pref = pairs.AutoPrefMake(ident, name);
         if(pref.LewdOk && !value.Lewd) LewdUnticked(pref.Uid);
         // (what you've changed here is theirs from now on, whatever the Consent tab says later)
         pref.Own = Math.Max(pref.Own, 0) | (pref.HandsOk != value.Hands ? OwnHands : 0) | (pref.LeashOk != value.Leash ? OwnLeash : 0) | (pref.CarryOk != value.Carry ? OwnCarry : 0) |
@@ -53,5 +56,6 @@ internal sealed partial class Consents {
         pref.DpsOk = value.Dps;
         pref.TouchOk = value.Touch;
         pref.LewdOk = value.Lewd;
+        return pref;
     }
 }

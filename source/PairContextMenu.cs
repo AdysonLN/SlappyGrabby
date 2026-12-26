@@ -69,13 +69,10 @@ internal sealed class PairPermissionsWindow(Settings config, PairRoster pairRost
     }
 
     private void ApplyChoices(PairTarget target, SyncPair? pair, PairChoices value) {
-        if(pair != null) {
-            consents.SetPermissions(pair, value);
-            link().SetDirectPaused(pair, value.Paused);
-        } else if(consents.ReadChoices(null, pairList.AutoPrefShown(target.Ident)) != (value with { Muted = null })) {
-            var pref = pairList.AutoPrefMake(target.Ident, target.Name);
-            consents.SetPermissions(pref, value);
-            link().SetAutoPaused(pref, value.Paused);
+        if(pair != null || consents.ReadChoices(null, pairList.AutoPrefShown(target.Ident)) != (value with { Muted = null })) {
+            var pref = consents.SetPermissions(pair, target.Ident, target.Name, value);
+            if(pair != null) link().SetDirectPaused(pair, value.Paused);
+            else if(pref != null) link().SetAutoPaused(pref, value.Paused);
         }
         pairSounds.SetOverride(target.AudioKey, value.Muted, target.Direct ? null : target.Name);
         pairSounds.Refresh();

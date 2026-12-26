@@ -122,8 +122,7 @@ internal sealed class PairSettingsMenu(Settings config, PairList pairList, PairS
             if(direct != null && pairSounds.DirectMuted) pairSounds.Stop(key);
         }
         if(!changed && !reset) return false;
-        if(direct != null) consents.SetPermissions(direct, choices);
-        else if(pref != null || !reset) consents.SetPermissions(pairList.AutoPrefMake(key, autoName), choices);
+        if(direct != null || pref != null || !reset) consents.SetPermissions(direct, key, autoName, choices);
         return true;
 
         bool Toggle(string name, ref bool enabled) {

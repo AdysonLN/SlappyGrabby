@@ -10,6 +10,7 @@ internal sealed class OnlineCount(ServerLink serverLink) {
     private volatile bool onlineAsking;
 
     internal string Text => onlineText;
+    internal bool AskedInLastMinute => (DateTime.UtcNow - onlineAskedAt).TotalSeconds < 60;
 
     internal void ResetOnlineCount() {
         onlineAskedAt = DateTime.MinValue;
