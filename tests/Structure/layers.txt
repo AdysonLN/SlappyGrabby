@@ -525,6 +525,7 @@
   Reactions
   RecordedSounds
   RemotePlayer
+  CarrySide
   RemoteToyModels
   Request
   RpCaffeine

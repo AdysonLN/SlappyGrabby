@@ -50,7 +50,7 @@ internal sealed class ToySent {
 // the hand taking it in and out and the shaft bent into the spot as a body's is (Dps.cs). The sleeve goes over the
 // nearest shaft instead, stretched round it and down it till the tip comes out the far end; the wand presses its buzzing
 // head on a spot. Pairs are sent the toy, the hand's edit and the spot it's in; each screen moves it.
-internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<string, RemotePlayer> remotes, Scene scene, Props props, ToyPosing posing,
+internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<string, RemotePlayer> remotes, Props props, ToyPosing posing,
     Toybox.People people, Consents consents) {
     internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, bool> LocalOne, Func<nint, bool?> Fingered, Func<nint, int> PenisModeOf, Func<nint, string> NameOf);
 

@@ -379,7 +379,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             SoloT = SoloT, SoloStrokeSpeed = SoloStrokeSpeed, RemoteRuns = () => toyRuns,
             RemoteShake = uid => remoteToySides.TryGetValue(uid, out var their) ? their.Shake : 1f,
         });
-        toybox = new Toybox(() => config, Save, remotes, scene, props, toyPosing, new(RemoteFor, IdentOf, LocalOne, Fingered, PenisModeOf, NameOf), consents);
+        toybox = new Toybox(() => config, Save, remotes, props, toyPosing, new(RemoteFor, IdentOf, LocalOne, Fingered, PenisModeOf, NameOf), consents);
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propHands = MakePropHands();
         propDoings = MakePropDoings();

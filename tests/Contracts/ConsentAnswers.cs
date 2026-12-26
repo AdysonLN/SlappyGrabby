@@ -185,7 +185,7 @@ internal static class ConsentAnswers {
         h["DefTouchOk"] = true;
         h["SyncPairs"] = new[] { Headless.New("SyncPair", ("Uid", Wire.OtherUid), ("HandsOk", true)) };
         h.Call("DenyConsent", Enum.Parse(Headless.Kind("ConsentKind")!, "Lewd"), Wire.OtherUid);
-        h.Call("AnimDeny", Pair(h), 1);
+        h.Call("animationSync.AnimDeny", Pair(h), 1);
         foreach(var kind in new[] { "Hands", "Leash18", "Balloon", "Carry", "TailDrag", "Lewd", "Kiss", "Undress", "Toy", "RemoteToy" })
             Answer(h, kind, "Once");
         var once = Enum.Parse(Headless.Kind("ConsentChoice")!, "Once");
@@ -202,7 +202,7 @@ internal static class ConsentAnswers {
         Expect(wrong, "once awaiting the next frame", ((IDictionary)h.Get("consentToasts")!).Contains("kiss"), false);
         Expect(wrong, "saved tick", h.Call("IAcceptHands", Wire.OtherUid), true);
         Expect(wrong, "refusal", h.Call("LewdToldNo", Wire.OtherUid), true);
-        Expect(wrong, "mute", ((IDictionary)h.Get("animMuted")!).Contains(Uid), true);
+        Expect(wrong, "mute", ((IDictionary)h.Get("animationSync.animMuted")!).Contains(Uid), true);
         h.Call("RecordDpsConsent", Pair(h), once, "here", 1, false);
         Expect(wrong, "new DPS leaves the old spot off", h.Call("DpsAcceptedFor", Pair(h), 0, false), false);
     }
@@ -238,7 +238,7 @@ internal static class ConsentAnswers {
                 Expect(wrong, kind + " saved", Headless.PairValue(saved, "LewdOk"), on);
                 Expect(wrong, kind + " reopened", Headless.PairValue(Read(), "Lewd"), on);
                 Expect(wrong, kind + " leash", h.Call("LeashAccepted", Pair(h), me), on);
-                var carry = (string)h.Call("CarryState")!;
+                var carry = (string)h.Call("carrying.CarryState")!;
                 Expect(wrong, kind + " ordinary carry", carry.Contains("\"cyk\""), true);
                 Expect(wrong, kind + " upside down refused", carry.Contains("\"cyb\""), !on);
             }
@@ -326,9 +326,9 @@ internal static class ConsentAnswers {
         var who = (string)h.Call("IdentOf", pal)!;
         var target = (nint)Headless.PairValue(other, "Owner")!;
         Wire.Hear(h, Wire.OtherUid, $$"""{"v":1,"h":[],"dpk":["{{who}}"]}""");
-        Expect(wrong, "another pair agreed to DPS", h.Call("ToyTargetAllowed", Pair(h), target), false);
+        Expect(wrong, "another pair agreed to DPS", h.Call("toybox.ToyTargetAllowed", Pair(h), target), false);
         Wire.Hear(h, Wire.OtherUid, $$"""{"v":1,"h":[],"tyk":["{{who}}"]}""");
-        Expect(wrong, "another pair agreed to toys", h.Call("ToyTargetAllowed", Pair(h), target), true);
+        Expect(wrong, "another pair agreed to toys", h.Call("toybox.ToyTargetAllowed", Pair(h), target), true);
     }
 
     private static void DpsHands(List<string> wrong) {

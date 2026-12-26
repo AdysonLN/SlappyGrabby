@@ -411,6 +411,7 @@ internal static class Arrive {
             var gone = remotes[Wire.PalUid];
             h.Call("DropRemote", Wire.PalUid);
             remotes[Wire.PalUid] = gone;
+            Headless.Set(gone!, "Owner", pal.Address);   // (seen again)
             Is(wrong, "they left and are back: refused five times more, then it's theirs", Refused(20), 5);
             Is(wrong, "...and just one glass", ((IDictionary)h.Get("props.items")!).Count, 1);
             h.Call("props.Clear");
@@ -656,7 +657,7 @@ internal static class Arrive {
         // (you took their hand before they went over to a copy)
         var pal = (nint)Of(remote, "Owner")!;
         var copy = Headless.Someone("Copy", 6, default).Address;
-        h.Put("npcClones", Headless.New("NpcClone", ("Clone", copy), ("Pair", true), ("Original", pal), ("Swapped", true)));
+        h.Put("npcClones|companions.npcClones", Headless.New("NpcClone", ("Clone", copy), ("Pair", true), ("Original", pal), ("Swapped", true)));
         Headless.Set(remote, "Owner", copy);
         Headless.Set(remote, "HoldSwapsFrom", DateTime.MinValue);
         Headless.HandItems(remote).SetValue(null, 0);
