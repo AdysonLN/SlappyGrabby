@@ -165,7 +165,9 @@ internal static class Program {
         Check("on: whoever kneels stays down", on == (1, true) && kept.Count == 1 && Held());
         h["Enabled"] = false;
         h["offAt"] = DateTime.UtcNow;
+        h["crouchLevel"] = .6f;
         var told = Failing(() => h.Call("TurnOffEverything"));
+        Check("turned off: a crouch by the wheel is over", (float)h.Get("crouchLevel")! == 0, h.Get("crouchLevel"));
         Bones();
         Check("turned off: not held down any more, and still there to be let up", told.Count == 0 && kept.Count == 1 && !Held() && Kissed() < 0, $"{kept.Count} {Held()} {Kissed()} {string.Join(" / ", told)}");
         h["offAt"] = DateTime.UtcNow.AddSeconds(-1);
