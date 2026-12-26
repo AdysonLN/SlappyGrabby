@@ -75,7 +75,7 @@ Bones | faces | ApplyFaceMoods
 Bones | hair | HairEnd
 Bones | trace: faces | () => HeadTrace("faces")
 Bones | mouth | ApplyMouths
-Bones | throats | RpThroats
+Bones | throats | propFaces.Throats
 Bones | holes | ApplyHoles
 Bones | clits | ApplyClits
 Bones | trace: mouth | () => HeadTrace("mouth")

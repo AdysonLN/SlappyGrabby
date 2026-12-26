@@ -455,7 +455,7 @@ public sealed partial class Plugin {
     private static readonly string[] KissChain = { "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_kubi", "j_kao" };
     private static readonly float[] KissMost = { 32f, 32f, 32f, 40f, 36f };   // (how far each of those may bend for it, degrees)
     // (the lips' joints, on the face's own skeleton - whichever of these a face has: their middle is the mouth)
-    private static readonly string[] KissLipJoints = { "j_f_ulip_01_l", "j_f_ulip_01_r", "j_f_dlip_01_l", "j_f_dlip_01_r", "j_f_ulip_a", "j_f_dlip_a", "j_f_ulip_b", "j_f_dlip_b" };
+    internal static readonly string[] KissLipJoints = { "j_f_ulip_01_l", "j_f_ulip_01_r", "j_f_dlip_01_l", "j_f_dlip_01_r", "j_f_ulip_a", "j_f_dlip_a", "j_f_ulip_b", "j_f_dlip_b" };
     private readonly int[] kissJoint = new int[5];
     private readonly float[] kissUsed = new float[5];
 

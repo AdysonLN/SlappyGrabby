@@ -326,7 +326,7 @@ public sealed partial class Plugin {
         new("j_f_dmlip_02_r", new(0.00010f, -0.00027f, 0.00030f), new(-0.01140f, 0.00000f, -0.02798f, 0.99954f), new(1.02703f, 0.97634f, 1.05879f)),
     };
     // (Smile)
-    private static readonly FaceDelta[] FaceSmile = {
+    internal static readonly FaceDelta[] FaceSmile = {
         new("j_f_dhoho_l", new(0.00018f, 0.00083f, -0.00034f), new(0.00349f, -0.00081f, 0.00601f, 0.99998f), new(1.00000f, 1.04251f, 1.00000f)),
         new("j_f_dhoho_r", new(0.00018f, 0.00083f, 0.00034f), new(-0.00349f, 0.00081f, 0.00601f, 0.99998f), new(1.00000f, 1.04251f, 1.00000f)),
         new("j_f_dmemoto_l", new(0.00041f, 0.00036f, -0.00020f), new(0.00242f, -0.00676f, -0.00969f, 0.99993f), new(1.01999f, 1.02221f, 1.01179f)),
@@ -872,7 +872,7 @@ public sealed partial class Plugin {
         new("j_f_mabup_03in_r", new(-0.00020f, 0.00000f, -0.00020f), new(-0.03114f, -0.00207f, 0.07249f, 0.99688f), new(1.00000f, 1.03969f, 0.96031f)),
     };
     // (Blink)
-    private static readonly FaceDelta[] FaceBlink = {
+    internal static readonly FaceDelta[] FaceBlink = {
         new("j_f_eyeprm_01_l", new(0.01556f, 0.00032f, 0.00111f), new(0.00000f, 0.00000f, 0.00000f, 1.00000f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_eyeprm_01_r", new(0.01556f, 0.00032f, -0.00111f), new(0.00000f, 0.00000f, 0.00000f, 1.00000f), new(1.00000f, 1.00000f, 1.00000f)),
         new("j_f_eyeprmroll_l", new(0.00003f, 0.00002f, -0.00001f), new(0.01187f, 0.00074f, 0.08156f, 0.99660f), new(1.00000f, 1.00000f, 1.00000f)),

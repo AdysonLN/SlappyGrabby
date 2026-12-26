@@ -38,7 +38,7 @@ public sealed partial class Plugin {
         }
         for(var side = 0; side < 2; side++) rpArms.Remove((who, side));
         propEffects.Forget(who);
-        RpForgetFace(who);
+        propFaces.Forget(who);
         rpHeadDrawn.Remove(who);
         rpHeadPosed.Remove(who);
         kissLipsSteady.Remove(who);

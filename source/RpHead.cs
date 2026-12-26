@@ -10,7 +10,16 @@ namespace GrabbySlappy;
 // The head tipped back to drink - a little for a sip, more for the last of a glass - and to blow smoke up and out; down to a
 // flame. Before the
 // arms: the glass goes to where the lips are then.
-public sealed partial class Plugin {
+internal sealed class PropHeads(PropHeads.Others others) {
+    /// <summary>Who else has a hand in the same bones, and the eyes.</summary>
+    /// <param name="Start">(After the phones) a bone's start.</param>
+    /// <param name="Remember">...and what was made of it kept: it, the start, the end, whether it was turned.</param>
+    /// <param name="PosedThis">Someone else has posed this one this frame.</param>
+    /// <param name="EyesTo">The eyes on a spot (the body's own space): how much, how far round (degrees), the head as it is and at rest.</param>
+    /// <param name="EyesOnLens">...on a phone's lens again, if they were on it this frame.</param>
+    internal sealed record Others(Func<Body, nint, int, hkQsTransformf, hkQsTransformf> Start, Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> Remember,
+        Func<nint, int, bool> PosedThis, Action<nint, Vector3, float, float, Quaternion, Quaternion> EyesTo, Action<nint, Quaternion, Quaternion> EyesOnLens);
+
     private const float RpNeckBack = 9, RpHeadBack = 14;   // (degrees, all the way back)
     private const float RpBackForLens = .25f;              // (as much of it with the face turned to a phone: that stays on the lens)
     private readonly Dictionary<nint, float> rpHeads = new();
@@ -18,19 +27,33 @@ public sealed partial class Plugin {
     private const float RpLookShare = .52f, RpLookMost = 34 * MathF.PI / 180;   // (of the way to what's looked at, for the neck and head; the eyes do the rest)
     private readonly Dictionary<nint, (float Much, Vector3 At, Vector3? World, float By, Vector3 On, Vector3 OnBy)> rpGazes = ByAddress.Map<(float Much, Vector3 At, Vector3? World, float By, Vector3 On, Vector3 OnBy)>();
     private readonly Dictionary<nint, (Vector3 At, long Until)> rpLookTo = ByAddress.Map<(Vector3 At, long Until)>();   // (a place their eyes are on for a moment: where something's set down, taken up, taken hold of)
-    private void RpLookTo(nint who, Vector3 at, float seconds) => rpLookTo[who] = (at, Environment.TickCount64 + (long)(seconds * 1000));
+    /// <summary>Their eyes, and the head with them, on a place in the world for so many seconds.</summary>
+    internal void RpLookTo(nint who, Vector3 at, float seconds) => rpLookTo[who] = (at, Environment.TickCount64 + (long)(seconds * 1000));
 
     /// <summary>Whose head is off where it was, or on its way back.</summary>
-    private Dictionary<nint, float>.KeyCollection RpHeadsOff => rpHeads.Keys;
+    internal Dictionary<nint, float>.KeyCollection RpHeadsOff => rpHeads.Keys;
 
     /// <summary>How far back someone's head is tipped: radians.</summary>
-    private float RpHeadLeant(nint who) => rpHeads.GetValueOrDefault(who) * (RpNeckBack + RpHeadBack) * MathF.PI / 180;
+    internal float RpHeadLeant(nint who) => rpHeads.GetValueOrDefault(who) * (RpNeckBack + RpHeadBack) * MathF.PI / 180;
+
+    /// <summary>One of them isn't there any more, or is somebody else.</summary>
+    internal void Forget(nint who) {
+        rpHeads.Remove(who);
+        rpGazes.Remove(who);
+        rpLookTo.Remove(who);
+    }
+
+    internal void Clear() {
+        rpHeads.Clear();
+        rpGazes.Clear();
+        rpLookTo.Clear();
+    }
 
     /// <summary>(Before the arms, each frame.)</summary>
     /// <param name="said">What a prop has their face do, null: nothing.</param>
     /// <param name="busy">The head's somebody else's to say.</param>
     /// <param name="looks">A phone has turned it to its lens this frame.</param>
-    private unsafe void RpTiltHead(nint who, FaceCue? said, bool busy, bool looks, float lastDt) {
+    internal unsafe void RpTiltHead(nint who, FaceCue? said, bool busy, bool looks, float lastDt) {
         var want = said is { } cue && float.IsFinite(cue.Back) ? Math.Clamp(cue.Back, -.8f, 1.85f) : 0;
         if(busy) want = 0;
         if(looks) want *= RpBackForLens;
@@ -80,8 +103,8 @@ public sealed partial class Plugin {
         if(over || starts == null) return;
         MoveHungSkeletons(who, pose, starts);
         // (the eyes went back with it: on the lens again)
-        if(on is { } seen && Read(pose, head, out _, out var skullThen)) TurnEyesTo(who, seen, look.Much * .9f, 30, skullThen, RestTurn(pose, head));
-        if(looks && Read(pose, head, out _, out var skullNow)) EyesOnLensAgain(who, skullNow, RestTurn(pose, head));
+        if(on is { } seen && Read(pose, head, out _, out var skullThen)) others.EyesTo(who, seen, look.Much * .9f, 30, skullThen, RestTurn(pose, head));
+        if(looks && Read(pose, head, out _, out var skullNow)) others.EyesOnLens(who, skullNow, RestTurn(pose, head));
     }
 
     /// <summary>The neck and head leant back by so much (over: put back as they were). Each bone's start.</summary>
@@ -92,12 +115,12 @@ public sealed partial class Plugin {
         foreach(var index in Subtree(body, pose, neck)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            var start = StartAfterPhone(body, who, index, *bone);
+            var start = others.Start(body, who, index, *bone);
             *bone = start;
             starts[index] = start;
         }
         if(over) {
-            foreach(var index in starts.Keys) if(!PosedByOthers(who, index)) body.Last.Remove(index);
+            foreach(var index in starts.Keys) if(!others.PosedThis(who, index)) body.Last.Remove(index);
             return starts;
         }
         var left = Vector3.Transform(Vector3.UnitX, Quaternion.Normalize(chestTurn * Quaternion.Inverse(RestTurn(pose, chest))));
@@ -127,7 +150,7 @@ public sealed partial class Plugin {
         }
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone != null) RememberAfterPhone(body, who, index, start, *bone, touched.Contains(index));
+            if(bone != null) others.Remember(body, who, index, start, *bone, touched.Contains(index));
         }
         return starts;
     }

@@ -114,7 +114,7 @@ public sealed partial class Plugin {
                 new("hair", HairEnd),                        // (the heads as posed: their hair hung from them)
                 new("trace: faces", () => HeadTrace("faces")),
                 new("mouth", ApplyMouths),
-                new("throats", RpThroats),
+                new("throats", propFaces.Throats),
                 new("holes", ApplyHoles),
                 new("clits", ApplyClits),
                 new("trace: mouth", () => HeadTrace("mouth")),
