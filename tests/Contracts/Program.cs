@@ -79,6 +79,7 @@ internal static class Program {
         Clothes.Run(Check);
         ArmAnew.Run(Check);
         Tried();
+        Named();
         Console.WriteLine(failed == 0 ? "all as it was" : $"{failed} failed");
         return failed;
     }
@@ -161,6 +162,40 @@ internal static class Program {
         Fails("a start that changes a setting it left alone", "migrations", m => m.Add("51.plain.DpsOn", "false -> true"));
         Fails("a new word", "wire-out", w => w["nothing"] = w["nothing"][..^1] + ",\"brandnew\":1}", 0);
         Fails("a new setting", "types", t => t.Add("GrabbySlappy.Settings.BrandNew", "System.Boolean = false"), 0);
+    }
+
+    /// <summary>That a name with a dot finds what's inside a feature (Headless.cs), and a wrong one isn't passed over.</summary>
+    private static void Named() {
+        var h = Headless.Start();
+        var wrong = new List<string>();
+        void Is(string what, object? now, object right) { if(!Equals(now, right)) wrong.Add($"{what}: {now ?? "nothing"}, not {right}"); }
+        h["characterStatus.pickedOn"] = 7;
+        Is("set", h.Get("characterStatus.pickedOn"), 7UL);
+        h.Call("characterStatus.Pick", 3);
+        Is("called", h.Get("characterStatus.Mine"), 3);
+        h["sounds.Hush.Se"] = true;
+        Is("two deep", h.Get("sounds.Hush.Se"), true);
+        h.Put("openHoles.clits", (nint)5, new object[] { default(System.Numerics.Vector3), 1 });
+        Is("put in", ((System.Collections.ICollection)h.Get("openHoles.clits")!).Count, 1);
+        h["statusOnceHere|characterStatus.pickedOn"] = 8;
+        Is("by its newer name", h.Get("characterStatus.pickedOn|statusOnceHere"), 8UL);
+        h.Call("PickOnceHere|characterStatus.Pick", 4);
+        Is("called by its newer name", h.Get("characterStatus.Mine"), 4);
+        Check("a name with a dot finds what's inside a feature", wrong, "so it does");
+
+        wrong = [];
+        void Throws(string what, Action asks) { try { asks(); wrong.Add($"{what}: nothing said"); } catch(MissingMemberException) { } }
+        foreach(var name in new[] { "characterStatus.notThere", "notThere.pickedOn", "sounds.Hush.notThere", "notThere|characterStatus.notThere" }) {
+            Throws($"{name}, asked", () => h.Get(name));
+            Throws($"{name}, set", () => h[name] = 1);
+            Throws($"{name}, put in", () => h.Put(name, 1));
+            Throws($"{name}, called", () => h.Call(name));
+        }
+        // (writing a reference: left out, and listed)
+        Headless.Older = true;
+        try { h["characterStatus.notThere"] = 1; } finally { Headless.Older = false; }
+        if(!Headless.Lacks.Remove("characterStatus.notThere")) wrong.Add("what an older build lacks isn't listed");
+        Check("a wrong one is said", wrong, "so it is");
     }
 
     // ---- "name = value", a line each

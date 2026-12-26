@@ -145,29 +145,45 @@ internal sealed class Headless {
     private static IEnumerable<Type> Homes => new[] { "Plugin", "Skeletons", "SkinLibrary", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "BodyKind", "Unseen", "FrameTime", "DpsReset", "StandInBones", "SpotDefaults", "LegSolver", "BoneShape", "FingerShape" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
     /// <summary>(More names with a | between: whichever there is.)</summary>
     private static FieldInfo Known(Type type, string name) => name.Split('|').Select(n => Field(type, n)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException(type.Name, name);
-    /// <summary>("openHoles.clits": what the class that Plugin has as openHoles calls so.)</summary>
-    private static bool Within(string name, out string owner, out string its) {
-        var dot = name.IndexOf('.');
-        (owner, its) = dot < 0 ? ("", name) : (name[..dot], name[(dot + 1)..]);
-        return dot >= 0;
+    /// <summary>Where a name leads: its field, and what has it. "openHoles.clits": clits of what Plugin has as openHoles, as deep as it goes.
+    /// "fightOn|fight.on": whichever there is, the first of them. Null: none of them. (Nobody has it: what's on the way there isn't made.)</summary>
+    private (object? On, FieldInfo Field)? Find(string name) {
+        foreach(var way in name.Split('|')) {
+            object? on = null;
+            FieldInfo? at = null;
+            foreach(var part in way.Split('.')) {
+                if(at == null) { on = Plugin; at = Has(part) is { } home ? Field(home, part) : null; }
+                else { on = at.IsStatic || on != null ? at.GetValue(on) : null; at = Field(on?.GetType() ?? at.FieldType, part); }
+                if(at == null) break;
+            }
+            if(at != null) return (on, at);
+        }
+        return null;
     }
-    public object? Get(string field) => Within(field, out var owner, out var its) ? Get(owner) is { } on ? Known(on.GetType(), its).GetValue(on) : null : Missing(field) ? null : Known(Has(field) ?? PluginType, field).GetValue(Plugin);
+    private (object? On, FieldInfo Field) Found(string name) => Find(name) ?? throw new MissingFieldException(PluginType.Name, name);
+
+    public object? Get(string field) => Missing(field) ? null : Found(field) is var (on, its) && (on != null || its.IsStatic) ? its.GetValue(on) : null;
 
     /// <summary>The class that has a feature's state by now, by Plugin's field for it. A build from before that: the plugin itself.</summary>
     public object Its(string part) => Field(PluginType, part)?.GetValue(Plugin) ?? Plugin;
 
-    private void Set(string field, object? value) { var f = Known(Has(field) ?? PluginType, field); f.SetValue(Plugin, Fit(value, f.FieldType)); }
+    private void Set(string field, object? value) {
+        var (on, its) = Found(field);
+        // (of a struct there's only a copy here: set in that, it would be lost)
+        if(!its.IsStatic && (on is null or ValueType)) throw new InvalidOperationException($"{field}: {(on == null ? "nobody has it yet" : "in a struct, which is set as a whole")}");
+        its.SetValue(on, Fit(value, its.FieldType));
+    }
 
     /// <summary>Writing a reference: what that one has no field for is left out of a case, and listed.</summary>
     public static bool Older;
     public static readonly SortedSet<string> Lacks = new(StringComparer.Ordinal);
-    private static bool Missing(string name) => Older && Has(name) == null && !name.Split('|').Any(n => Field(SettingsType, n) != null) && (Lacks.Add(name) || true);
+    private bool Missing(string name) => Older && Find(name) == null && !name.Split('|').Any(n => Field(SettingsType, n) != null) && (Lacks.Add(name) || true);
 
     /// <summary>One of its fields given a value - or a setting, by its name.</summary>
     public object? this[string name] {
         set {
             if(Missing(name)) return;
-            if(Has(name) != null) Set(name, value); else Setting(name, value);
+            if(Find(name) != null) Set(name, value); else Setting(name, value);
         }
     }
 
@@ -263,12 +279,20 @@ internal sealed class Headless {
 
     public static void Set(object of, string field, object? value) { var f = Known(of.GetType(), field); f.SetValue(of, Fit(value, f.FieldType)); }
 
+    /// <summary>One of its methods, named as a field is: "characterStatus.Pick", "ToySelf|ownToys.ToySelf".</summary>
     public object? Call(string method, params object?[] args) {
-        bool Fits(MethodInfo m) => m.Name == method && m.GetParameters().Length == args.Length;
-        var on = Within(method, out var owner, out method) ? Get(owner)! : Plugin;
-        var one = (owner == "" ? Homes : [on.GetType()]).SelectMany(t => t.GetMethods(Any)).Single(Fits);
-        try { return one.Invoke(one.IsStatic ? null : on, args); }
-        catch(TargetInvocationException ex) { throw new InvalidOperationException($"{method}: {ex.InnerException}", ex.InnerException); }
+        foreach(var way in method.Split('|')) {
+            var dot = way.LastIndexOf('.');
+            var (owner, name) = dot < 0 ? ("", way) : (way[..dot], way[(dot + 1)..]);
+            if(dot >= 0 && Find(owner) == null) continue;
+            var on = dot < 0 ? Plugin : Get(owner) ?? throw new InvalidOperationException($"{way}: nobody has it yet");
+            var all = (dot < 0 ? Homes : [on.GetType()]).SelectMany(t => t.GetMethods(Any)).Where(m => m.Name == name && m.GetParameters().Length == args.Length).ToArray();
+            if(all.Length == 0) continue;
+            var one = all.Single();
+            try { return one.Invoke(one.IsStatic ? null : on, args); }
+            catch(TargetInvocationException ex) { throw new InvalidOperationException($"{name}: {ex.InnerException}", ex.InnerException); }
+        }
+        throw new MissingMethodException(PluginType.Name, method);
     }
 
     // ---- who's there
