@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `f2b2e9e`. Where this page and the code differ, the code is right.
+Describes `main` at `205c700`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -136,6 +136,7 @@ A change to the old arm has nowhere to go. Every arm is placed by APE (submodule
 | Who is there, what is kept of them | `Presence`, `PresenceCopies`, `PresenceIdents`, `ByAddress`, `Skeletons`, `OwnObjects`, `FirstTouch` |
 | Drawing in the game's picture | `OverlayGate`, `OverlaySwap` |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
+| Sound | `SoundEngine`, `SoundOutput`, `SoundClips`, `SoundReverb`. `AudioSessions` is a class of its own now |
 | Bodies as drawn | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots`, `SoftLog` |
 | Parts of features | `StandardMovement`, `SharedClimax`, `FightSparring`, `SyncMessages`, `SlapQueue` |
 | Statuses over names (#109) | `CharacterStatus`, `StatusLine` |
@@ -163,6 +164,13 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `EnsureHoldHooks` | `HoldHooksOn`: makes both and turns them on | `4805d35` |
 | `StopWalkHook`, `StopFlipCameraHook` | `walkHook.Off`, `updateRenderHook.Off` in `Stops` | `4805d35` |
 | `HookRender(address)`, `UnhookRender`, `KeepRenderOrder`, `LookAtRenderOrder` in `Plugin` | The same names in the class `RenderOrder`; `HookRender` and `KeepRenderOrder` take the time | `620b76e`, `4805d35` |
+| `EnsureSoundOut`, `StartOut` | `sounds.Step` opens it by itself. Is there one: `sounds.Ready` | `e7d8442`, `bc858c3` |
+| `StopSounds` | `sounds.Stop` (unloading), `sounds.Failed` (playing threw) | `e7d8442`, `bc858c3` |
+| `SoundDeviceWatch` | `AudioSessions.WhereTo`, asked by `SoundEngine` | `e7d8442`, `bc858c3` |
+| `UpdateSoundReverb` | `ReverbAsSet` (`SoundFx.cs`), handed to `sounds.Step` | `e7d8442` |
+| `SlapTakes`, `ReadClip`, `OggClip`, `OggSamples` in `Plugin` | The same names in `SoundClips`; the first as `sounds.Clips.SlapTakes()` | `e7d8442` |
+| `SoundVoice`, `SoundHush`, `PairChannel` in `Plugin` | Nested in `SoundEngine`. By name alone everywhere, as before | `e7d8442` |
+| `ReadOnce` | `ReadAgain<T>`, for clips `sounds.Clips.Of` | `bba1f67` |
 | `FightDummyStart`, `UpdateFightDummy` | A fight with an actor of yours: `FightSparring.cs` | `aa43b20` |
 | `UpdateClimaxBeat`, `HeartbeatPreview` | Nothing. The pace is in `SoundDemo.cs` (`7e7d97e`) | `57a0c8c` |
 | `StopPet`, `MinionHover`, `UpdatePetPick`, `ApplyPet` | Nothing: petting minions was commented out at its only call | `823be19`, `31cd34c` |
@@ -577,6 +585,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`) and 3.2 (`Background`). The rest of stage 3 and stages 4 to 7 are planned. Don't build on these names yet: `Overlay`, `SoundEngine`, `SkinLibrary`, `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`) and 3.5 (`SoundEngine`). The rest of stage 3 and stages 4 to 7 are planned. Don't build on these names yet: `Overlay`, `SkinLibrary`, `Arms`, `HandPoser`, `Holds`, `Scene`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).

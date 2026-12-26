@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `f2b2e9e`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 and 3.2. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `205c700`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1, 3.2 and 3.5. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -274,10 +274,15 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
-| All sounds stayed off until a reload after one bad clip | One flag for everything | A clip that can't be read is left out alone, for the session. When playing fails, the output is opened anew after 5 s | `f7bae56` | Test: FilesAhead. No real device |
-| Silent, though the output counted as open | A stop right after the start was missed, and the plain output was never listened to | Both are watched (`StartOut`). One that stops within 5 s waits as long as one that couldn't be opened | `aab9a2d` | Test: Fluids. No real device |
+| All sounds stayed off until a reload after one bad clip | One flag for everything | A clip that can't be read is left out alone, since `bba1f67` only for a while. When playing fails, the output is opened anew after 5 s | `f7bae56`, `bba1f67` | Test: Sound for the output, FilesAhead for trying again. No real device |
+| Silent, though the output counted as open | A stop right after the start was missed, and the plain output was never listened to | Both are watched, from before they play (now in `SoundOutput`). One that stops within 5 s waits as long as one that couldn't be opened | `aab9a2d` | Test: Sound. No real device |
 | Sounds stopped following the game's output device after one error, for the session | A flag that nothing cleared | Looked for again after 5 s, doubling to 60 s. The default device meanwhile. Under Wine it isn't looked for, as before | `a635051` | Reading |
 | A DPS sound set, or a voice of the moans, stayed silent after one failed read | Kept as "none" for the session | Read again after a while (`ReadAgain<T>`) | `76317c0`, `f036845` | Test: Fluids for the sets. Voices: Reading |
+| The frame waited for the sound driver: at the first sound, when a device went away, and every 5 s with none there | The output was opened and stopped in the frame | Both in `Background`. The frame takes over a finished output | `bc858c3` | Test: Sound, on made-up outputs. The wait itself was found by reading |
+| Each clip, each take of a slap too, was read and resampled in the frame that first wanted it | - | Read off the frame, the short ones as the plugin loads | `bba1f67` | Test: Fluids (`ReadCases.cs`). Found by reading |
+| One sound at a place that isn't a number could silence all others until the output was opened anew | Its loudness wasn't one either, passed the check for "too quiet", and stayed in the reverb for good | Such a sound isn't played | `90b9f9b` | Test: Sound. Found by reading, never seen |
+| With a default headset that has "Xbox" or "controller" in its name, our output was closed and opened again every 3 s | It was taken for a controller's, and left for the default, which is the same device | It stays when the default is the one it is on | `df4c52d` | Test: Fluids (`ReadCases.cs`). No real device. Found by reading |
+| With sound of the game's process on two devices, ours went from one to the other every 3 s | Ours is always on one of them, so the other one always looked like the game's | Each further move waits longer, up to a minute. Slowed, not gone | `df4c52d` | Test: Sound. Found by reading |
 
 ## Settings and files
 
@@ -349,6 +354,7 @@ Step 2.6. These change nothing a player should see. **No time was measured for a
 | Mouths: bones by a map kept for each skeleton | `f75c687` |
 | DPS, soft shafts, faces, floods, climaxes | `e07ab8e` |
 | A stand-in's rest pose is worked out once for each skeleton (step 2.4; Test: Skeleton) | `68d9f00` |
+| The reverb isn't worked out while nothing is in it (Test: Sound). On the output's thread, not the game's: [performance.md, 2.6](performance.md#26-sound) | `91f3515` |
 
 ## Log and tools
 
@@ -481,6 +487,9 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 ### Sound, settings, prompts
 
 - A low-delay output that keeps stopping within 5 s is tried again every 5 s. The plain one isn't taken instead.
+- If the game's process sounds on two devices at once (another plugin's own output, say), ours still changes between them, once a minute at most. By reading.
+- A real headset with "Xbox" or "controller" in its name is taken for a controller's. If it isn't the Windows default, ours never follows the game's sound there. That is how the list of words is meant (`AudioSessions.cs`).
+- What is asked for in the moment before the output is open, or before a voice is read, isn't heard.
 - Unknown settings are kept at the top level only, not inside a saved pair or preset, nor in the sync file.
 - Two permission questions can show at once, for example undress and carry, or kiss and DPS. Each has its own list of what it waits for (planned, 5.4).
 - `crash_trace.txt` takes three stacks a second from all plugins together. If another plugin throws every frame, the one that matters can be missed. The crash note isn't affected.
@@ -489,7 +498,7 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 
 ### Planned, not done
 
-Of stages 3 to 7 only 3.1 and 3.2 are on `main`. Of the faults found by reading, these wait there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
+Of stages 3 to 7 only 3.1, 3.2 and 3.5 are on `main`. Of the faults found by reading, these wait there: the arm's own work on the thread pool, which unloading doesn't wait for (`ArmWork`, stage 4), a check for numbers gone wrong in the shared bone writers (3.6), and skins and models asked for over several frames in a crowd (3.7). The stages are described in `architecture.md`.
 
 ## Every other commit
 
@@ -498,7 +507,8 @@ These change no behaviour. They are listed so that every commit of the refactor 
 | Kind | Commits |
 |---|---|
 | Step for the merge only | `c09b662`. The helpers `4fac0c4` and `b407c4a` and the merges `183b102`, `8755657` and `7997df4` are merge commits |
-| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`) |
+| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`), `e7d8442` (`SoundEngine`, `SoundOutput`'s parts, `SoundClips`, `SoundReverb`, `AudioSessions`) |
+| Put right before anybody used it | `205c700` (`SoundClips.Known` didn't know clips read when asked for) |
 | Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |
 | Comments only | `26851cd` |
 | Follow-up without a change in behaviour | `8a68b4d` (a wrong reason taken out of `StopAll`), `bc65ca7` (rows of `StopAll` that `ByAddress` made needless) |

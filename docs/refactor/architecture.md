@@ -1,6 +1,6 @@
-# Architecture after the refactor (stages 0 to 2, 3.1 and 3.2)
+# Architecture after the refactor (stages 0 to 2, 3.1, 3.2 and 3.5)
 
-This describes `main` at **f2b2e9e**. Where this text and the code differ, the code is right.
+This describes `main` at **205c700**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -25,9 +25,9 @@ Contents:
 
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `c4f2c2b` was ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 the first two steps, 3.1 (`GameHooks`) and 3.2 (`Background`), have landed. The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `c4f2c2b` was ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 three steps have landed: 3.1 (`GameHooks`), 3.2 (`Background`) and 3.5 (`SoundEngine`). The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 318 files, 2767 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
+- **`Plugin` is still one very large `partial class`**: 317 files, 2747 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -58,6 +58,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Work something out off the game's thread | `Background.Run(name, stopping => ...)`: see 5.14 | `Task.Run`, `ContinueWith`, a thread of your own |
 | The same for what somebody would miss, or what has to be put away | `Background.Surely(name, ...)` | `Run`, which is dropped when unloading begins |
 | Read or unpack a file in the background | `FilesAhead`, `AskedAhead<T>` | a new `Background.Run` that may meet another one at the same file |
+| Play a sound | `PlaySound(name, at, volume, ...)` or `PlaySoundOf` (`Sounds.cs`): see 5.15 | an output, a mixer or a clip of your own |
 | Write a file the game will load | `WrittenFiles` | `File.WriteAllBytes` on the final name |
 | Try something again after an error | `Retry`, `Retries<T>`, `ReadAgain<T>` | a `broken = true` flag |
 | Borrow a list for a block | `using var lent = Spare.List(out List<T> list)` | `new List<T>()` each frame |
@@ -76,15 +77,15 @@ Step 2.1: `860ce2c` (move), `88ee0a3` (`private` to `internal`), `9992aa7` (`Glo
 | `Commands.cs` | `CommandNames`, `OnCommand` |
 | `Frame.cs` | The frame's lists, `OnRender`, `DrawFrame`, `WorldSteady`, `/slappy step` |
 | `Unload.cs` | `Dispose`, `TurnOffEverything`, `OnLogout`, `StopAll`, `Stops` |
-| `Globals.cs` | `global using static GrabbySlappy.Plugin;` |
+| `Globals.cs` | `global using static` for `Plugin`, `SoundEngine` and `SoundClips` |
 
-**Globals.cs** lets a class outside `Plugin` name `Plugin`'s static members and nested types without a prefix.
+**Globals.cs** lets a class outside `Plugin` name `Plugin`'s static members and nested types without a prefix. A class taken out gets a line too, if others use its statics or nested types by name alone. A suite that compiles single source files doesn't take `Globals.cs`, which names classes it hasn't got, but writes the line it needs itself (`tests/Hooks/Game.cs`, `tests/Sound/Program.cs`).
 
 **Visibility.** The sweep opened members so that extracted classes compile. Some constants, static fields and computed static properties are still private. A step that extracts a class opens the ones it needs. New static methods and types in `Plugin` should be `internal`. No test checks that.
 
 **Order in the constructor.** It matters:
 
-1. `Background.Failed` is set and `RenderOrder` made (nothing hooked yet). The store reads the settings, then the support log starts, so that a failing migration is in it. Known codes and counts are loaded.
+1. `Background.Failed` is set, `RenderOrder` made (nothing hooked yet) and `SoundEngine` (nothing opened yet). The store reads the settings, then the support log starts, so that a failing migration is in it. Known codes and counts are loaded.
 2. `Migrations.Run`. If it changed something: a copy of the old file, `Save()`, `Flush()`.
 3. Windows, UI and tick events, warm-up, listeners, commands.
 4. `PresenceStart`, then `CrashNote.Start`.
@@ -167,6 +168,7 @@ All three only work where `TuningAllowed()` says so.
 - It compiles every method of the plugin. That runs nothing.
 - `WarmTables` really runs its entries: the game's tables that are gone through whole, and `FindCameraSweep` (`PhoneCollision.cs`, `2f16f9b`), which searches the game's program for the camera's collision. Each is guarded alone. One that fails is left for its first use, but `FindCameraSweep` catches its own error, logs a warning and isn't tried again until the next load.
 - `WarmSaving` (`f3fb6c8`) makes the settings' and the sync file's text once and throws it away.
+- `WarmSounds` (`bba1f67`) reads the short sounds, once our own code is compiled. The frame doesn't wait for it. The libraries' warm-up comes after it on the same thread.
 
 Something a first use would hold a frame up with goes in there, if it can run off the game's thread. It must not read what the game's thread changes: `SettingsStore.Warm` works on a copy of its own, read from the same file.
 
@@ -347,7 +349,7 @@ File: `Skeletons.cs`. Commits `cd92091`, `68d9f00`, `9bbc637`, `beb28bf`, `cd1d7
 | `FilesAhead`, `AskedAhead<T>` | `FilesAhead.cs` | A queue for background file work, one after another: two never at the same file. It runs on `Background` (`31648b4`). `Later` is dropped when unloading begins, `Surely` is written all the same. `Plugin` has one, which writes the stats and the known codes too (`79e2dc5`); `SettingsStore` has its own, so that settings don't wait behind a leash's texture. The class was upstream before |
 | `WrittenFiles` | `WrittenFiles.cs` (`a7eb5a9`, `96d56b6`) | Files the game loads are there whole or not at all |
 | `PackFolder` | `PackFolder.cs` (`9029b76`, `f7bae56`) | The unpacked props |
-| `Retry`, `Retries<T>`, `ReadAgain<T>`, `ReadOnce` | `Retry.cs` | Something that failed rests and is tried again |
+| `Retry`, `Retries<T>`, `ReadAgain<T>` | `Retry.cs` | Something that failed rests and is tried again |
 | `SyncMessages` | `SyncMessages.cs` | Joins incoming messages. Longer than 128 KB: left out |
 | `StateTrim` | `StateTrim.cs` (`eb09284`, `f2b2e9e`) | What goes out of your own state when leaving out looks isn't enough: see 5.11. No game in it |
 | `StandardMovement` | `StandardMovement.cs` | The only switch between legacy and standard movement. Reasons: `StandardWhy`. `LegacyWasOnOf` remembers what to put back |
@@ -443,6 +445,36 @@ What follows for whoever uses it:
 
 Not in it, on purpose: the warm-up's threads (`Warm.cs`, ended by `warm up`), the support log's writer, which has to outlive all rows that may fail, and the sound library's own threads. `Structure` counts `source` only, so what the submodules begin isn't seen by it: Aftertouch's `LatestJob` (waited for in the row `picture hooks`, 6 s at most), APE's thread that measures bodies (told to end in the row `measured bodies`, not waited for, `adb698a`) and its reading for the body view (`LiveBody`, neither). **Not in it yet:** `ArmWork` (`ArmHold.cs`) queues itself on the thread pool in every frame an arm is worked out. Nobody waits for it on unload, as before. Planned with stage 4.
 
+### 5.15 Sound
+
+Suite `tests/Sound`. Commits `e7d8442` (move), `bba1f67`, `bc858c3`, `91f3515`, `90b9f9b`, `df4c52d`, `205c700`. The first four classes have nothing of `Plugin` and no game in them: the suite compiles them alone.
+
+| Class | File | What it does |
+|---|---|---|
+| `SoundEngine` | `SoundEngine.cs` | Keeps an output open on the device the game's sound is on, and plays clips on it. Also the voices being mixed (`SoundVoice`), who is hushed (`SoundHush`) and a pair's channel (`PairChannel`) |
+| `SoundOutput` | `SoundOutput.cs` | One output with its mixer and reverb, made whole or not at all. The two ways to one: `LowDelay`, then `Plain` |
+| `SoundClips` | `SoundClips.cs` | The clips out of the dll, read off the frame and kept |
+| `SoundReverb`, `SoundSend`, `ReverbSet` | `SoundReverb.cs` | The room echo. Not worked out while nothing is in it |
+| `AudioSessions` | `AudioSessions.cs` | Which device the game's sound is on, which ones are controllers, whether this is Wine. `From` decides whether ours moves |
+| part of `Plugin` | `Sounds.cs`, `SoundFx.cs`, `SoundDemo.cs`, `PairAudio.cs` | What is played, how loud, and whose settings those are |
+
+`Plugin` has one field for it, `sounds`:
+
+| Member | Does |
+|---|---|
+| `Step(reverb)` | Every frame, in the step `sounds`: takes over what is ready, looks for the game's device every 3 s, opens an output if there is none |
+| `Ready`, `Play(...)` | Whether there is an output; a clip played on it |
+| `Failed()` | Playing threw: the output is let go of and opened anew after 5 s. False: it rests for that already |
+| `Stop()` | Unloading, the row `sounds`. An output still opening is let go of once it is open; the row `background work` waits for it |
+| `Clips.Of(name)` | The clip, or null while it is read. `Known`: only if it is there. `Keep`: one made elsewhere. `Ahead`: read it now, off the frame |
+
+What follows for whoever uses it:
+
+- **All its state is the game's thread's.** Opening, letting go, looking for the device and reading run in `Background`, and their answers are taken over in `Step` or `Of`. Only what the output's own thread reads is `volatile`.
+- **A sound asked for without an output, or before its clip is read, isn't played later either.** That is why the output is opened as the plugin loads and the short clips are read ahead. Voices and the DPS's sets (`dps_...`) are long and are read when somebody is first in it.
+- A new short sound in `source/Sounds/` is read ahead by itself. Its first use needs nothing.
+- A test that starts the built plugin has no way to a real output: `Headless.cs` empties the field `ways`.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. There are two ways:
@@ -492,13 +524,13 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `f2b2e9e`:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `205c700`:
 
 | Counted | First | Now |
 |---|---|---|
-| Fields of `Plugin` | 2909 | 2767 |
-| Fields of `Plugin` used in other files | 1036 | 1010 |
-| Partial files of `Plugin` | 320 | 318 |
+| Fields of `Plugin` | 2909 | 2747 |
+| Fields of `Plugin` used in other files | 1036 | 1009 |
+| Partial files of `Plugin` | 320 | 317 |
 | Partial files in `source/Forward` | 0 | 0 |
 | `HookFromAddress` | 7 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 |
@@ -533,7 +565,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 36 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 37 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -627,6 +659,9 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `Interaction.cs`: `slapNextAt`, `SlapGap`, `SlapUnderWay` | `SlapQueue.cs`, `SlapsSwinging` |
 | `WeaponFollow.cs`: `WeaponBearers`, `weaponOwners` | `WeaponsNoteOf`, `FirstTouch.cs` |
 | `toyboxBroken`, `remoteToyBroken`, `phoneLightFailed`, `soundBroken`, `soundDeviceWatchOff`, `walkProblem` | `Retry` and `Retries` |
+| `soundOut`, `soundMixer`, `soundReverb`, `soundOutStopped`, `soundOutFailedAt`, `soundDevice*` | Inside `SoundEngine` and `SoundOutput` |
+| `soundClips`, `slapTakes` | `sounds.Clips` (`SoundClips.cs`) |
+| `soundHush` | `sounds.Hush` |
 | `WalkWithPair.cs`: the calls of `GposeTick`, `HoldPoseTick`, `SlapBackTick` and three more in `UpdateWalkWithPair` | Steps of their own in `UiOn`, `Frame.cs` (`9f80e9f`) |
 
 ### Caches now on Rig
@@ -653,7 +688,7 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - While `carry: pose` rests after errors, who is carried stays as last known.
 - A skeleton remade within a phase, with the same address, bone count and list addresses, is only noticed in the next phase.
 - A loose model that isn't in the world's list is forgotten, not freed.
-- Under Wine the plugin doesn't look for the sound device the game uses (`SoundDeviceWatch`).
+- Under Wine the plugin doesn't look for the sound device the game uses (`AudioSessions.WhereTo`).
 - Recolouring a drink in place stays off after one error until a reload (`rpLiveBroken` in `RpColour.cs`). Its glass is made anew instead.
 - GPose copies are matched by name when Penumbra isn't there.
 - If a game update moves the bone update or the movement input, looking for it again goes through the whole of the game's program once an hour, on the game's thread. How long that holds a frame up wasn't measured.
@@ -675,7 +710,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 | Layer | Planned classes |
 |---|---|
 | 1 Base | `CrashNote`\*, `FrameSteps`\*, `GameHooks`\*, `Presence`\*, `OwnObjects`, `SettingsStore`\*, `Background`\* |
-| 2 Body | `Skeletons`\*, `SkinLibrary`, `Overlay`, `Arms`, `SoundEngine` |
+| 2 Body | `Skeletons`\*, `SkinLibrary`, `Overlay`, `Arms`, `SoundEngine`\* |
 | 3 Scene | The facts of the frame, in one place: who is with whom (`dpsNow` as `DpsLinks`, `kissStances`, `carryNow`, `oralNow`, `handsPosedNow`) |
 | 4 Features | `Holds`, `HandPoser` (one instance for the real hands, one for the ghost), `HandPreview`, then the others |
 | 5 Edges | `StateCodec`, `Consents`, `Pairs`, IPC, windows, commands, keys |
@@ -687,7 +722,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 
 | Stage | Planned |
 |---|---|
-| 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay`, 3.4 `OwnObjects`, 3.5 `SoundEngine`, 3.6 `Skeletons`, 3.7 `SkinLibrary` |
+| 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay`, 3.4 `OwnObjects`, 3.5 `SoundEngine` (landed), 3.6 `Skeletons`, 3.7 `SkinLibrary` |
 | 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | `Scene`, the state going out, the state coming in, `Consents` |
 | 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash; 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose; 6.8 signs |

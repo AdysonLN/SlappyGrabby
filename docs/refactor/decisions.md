@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at f2b2e9e. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 205c700. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -253,7 +253,7 @@ Previews the old version switched off by itself can't be told from the user's ow
 | Decision | Why | Turned down | State |
 |---|---|---|---|
 | `Plugin.cs` split into `Settings.cs`, `Migrations.cs`, `Commands.cs`, `Frame.cs`, `Unload.cs` | Every step collided in it | - | done, 860ce2c, f5d67a1 |
-| Nested types and static methods of `Plugin` are `internal` (88ee0a3), and `Globals.cs` has `global using static GrabbySlappy.Plugin` (9992aa7) | A class taken out of `Plugin` sees no private member. The built code is otherwise the same | - | done |
+| Nested types and static methods of `Plugin` are `internal` (88ee0a3), and `Globals.cs` has `global using static GrabbySlappy.Plugin` (9992aa7), since e7d8442 also `SoundEngine` and `SoundClips` | A class taken out of `Plugin` sees no private member. The built code is otherwise the same | - | done |
 | Consts and static fields stayed private | The step covered types and methods | - | open those you need when you take a class out |
 | Files become classes in place: same file name, same order of methods | Git can still merge, and a move can be read as one | New files per class | rule for stages 3 to 7 |
 | A move and a change are separate commits | A tool can check a move | - | `dotnet run --project tests/Structure -- moved [<commit>]` |
@@ -317,6 +317,11 @@ How sure each fix is stands in `fixes.md`. This table is about the rule that was
 | The place of Customize+ in the render order is looked at ten times, again when a plugin comes or goes, then once a minute (`OrderLooks`, e2fd464) | Once a second for ever was too much. Never again would miss a hook that is turned on later | - |
 | `tests/Garbage/garbage.txt` holds the most each step may leave behind | So it can't grow unseen | Run `-- write` in the same commit when you take a step out |
 | Files the game loads go through `WrittenFiles`: written beside, then renamed (a7eb5a9) | A crash left half a file that was then used for good | - |
+| The sound output is opened as the plugin loads, and again as soon as it is gone, not by the first sound (bc858c3) | It is opened off the frame now, and what is asked for meanwhile is dropped. So the first sound would always be lost. Playing it late was turned down: a slap that sounds after it was seen is worse than none | Nothing to do before `PlaySound` |
+| The short clips are read as the plugin loads, the voices and the DPS's sets when somebody is first in it (bba1f67) | The same: each take of a slap or an impact has its own first time. The long ones would keep 143 MB in memory. The price of the short ones: [performance.md, 2.6](performance.md#26-sound) | A new short clip is read ahead by itself |
+| A clip that can't be read is tried again after a while (bba1f67). It was left out for the session before | An error never switches something off for good (rule 6) | `ReadOnce` is gone: use `ReadAgain<T>` |
+| Our output moves to another device at once the first time, then after 3 s, longer each time, up to a minute (df4c52d) | With sound of the game's process on two devices, ours is always on one of them, so the other one always looks like the place to go | - |
+| The reverb rests once its tail has been below -90 dB for as long as anything takes through its delays (91f3515) | It was worked out for every sample as long as there was an output | What is heard stays the same to the sample, and `tests/Sound` holds it to that |
 | A photo is saved first and copied to the clipboard after (5f3c80c) | Both are read off the card while a frame is drawn, and none is drawn while we unload: the copy's wait would have held the file's up | The clipboard has it a little after the file |
 | The settings' writer writes `Surely` (31648b4) | A save begun between `background work stopped` and the row `settings store` would have been dropped, and nobody would have written it again | - |
 | Tracing goes to `Log.Trace(area, text)` as information, with logging on. `Log.Warning` is for what didn't work (e39aab4) | Real warnings were lost among tracing | Look for tracing at INF, not WRN |

@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `f2b2e9e`. Where this page and the code differ, the code is right.
+Describes `main` at `205c700`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 36 offline suites. All pass on `f2b2e9e`, in a Debug build with 14 warnings. Run the suites before you start.
+- 37 offline suites. All pass on `205c700`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Three builds were checked in the game, by script: `b897906`, `46ca094` and `c4f2c2b` (section 8). **Nothing after `c4f2c2b` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -183,7 +183,8 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `SlapQueue` | The queue by itself on a made-up clock: which click waits, goes or is dropped. Then the built dll: a slap refused or no longer meant doesn't go, the other hand's slap isn't let go of, which button is a slap, which of your arms are left out of picking (#114). Nobody has a skeleton there, so no hand really swings, and the mouse and the window aren't in it |
 | `HandDps` | Built dll, holds put in by hand. The mouse and a hand that strokes in a hand DPS: a grab let go of, the hand lock off, a press and a slap with that hand's button, both hands asked for, somebody else's stroking hand, an actor's hands, the DPS over, everything let go of (#116). Nobody has a skeleton there, so no hand really strokes. That walking over and the actor's turn ask these methods isn't covered |
 | `Statuses` | The list of statuses with its order, and a line put on a text and taken off again. Then the built dll on made-up name plates: where the line goes, yours and a pair's, both switches, broken numbers, a pair's walking copy, off, another character, Lalafell, a plate that can't be written, and the lines taken out at unloading (#109). The game's own plates and texts aren't in it, nor the window |
-| `Fluids` | Built dll. Floods, sweeping, the sound output, reading sounds, a stand-in's own model, log lines, and what the built plugin puts first in an export of the support log |
+| `Sound` | `SoundEngine` and what belongs to it, on made-up outputs: opened late, failing, stopping by itself, coming back, following the game's device, let go of while it opens, voices hushed and muted, a place that isn't a number. The reverb beside the old one (`ReverbBefore.cs`), to the sample, resting and woken. Prints what the reverb costs. `-- device` opens this PC's own output a few times, silent. Which device Windows says the game is on isn't in it |
+| `Fluids` | Built dll. Floods, sweeping, reading sounds, when our output moves to another device, a stand-in's own model, log lines, and what the built plugin puts first in an export of the support log |
 | `AnimPace` | An animation's own speed beside another plugin's |
 | `AnimStatus` | What "Right Now" says of a partner animation |
 | `ToyStrokes` | A stroker's strokes |
@@ -349,6 +350,13 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`:
 - What pairs send and what must reach them (`eb09284`, `693a88a`, `f2b2e9e`). Needs others:
   - A pair on an unchanged 0.1.1885, with so much going on that the log says `[sync] too much at once: ... nor the longest of the rest`: a no to holding hands, to a leash and to a pair emote, and letting go of everything, arrive at once. With less going on all is back, and no climax, clean, yank or undress request is done over again.
   - Swapping places in a chain of three by hand, a few times, also clicked quickly: all three end up holding the hands they should.
+- Sound (3.5; `bba1f67`, `bc858c3`, `91f3515`, `90b9f9b`, `df4c52d`). Each time: no `[sound]` warning, and no `[hitch]` with a sound:
+  - **First, right after loading:** the first slap, the first impact and the phone's shutter are heard, not from the second one on. Then a moan, DPS sounds of each set, a vibrator on a remote (its hum without gaps), room echo on and off, near and far.
+  - Headset out and in; the device changed in Windows, and for the game alone: heard on the right one within a few seconds.
+  - No device at all: `[sound] no output could be opened` once, no hitch every 5 s. Plugged in: heard again.
+  - Unloaded while a moan plays, and in the first second after loading: well under 5 s, and `sound output` isn't named. The same with a Bluetooth headset.
+  - Tabbed out, with the game's boxes for sound in the background ticked and not; a pair muted while they moan.
+  - A headset with "Xbox" or "controller" in its name as the Windows default: sounds play through, without a break every 3 s.
 - A held hand kept through GPose (`793e3ce`): with a pair, with a kiss, and with the hand lock on.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.

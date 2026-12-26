@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at adb698a. In the game nothing after c4f2c2b was measured; offline the first uses (2.3) and the support log (2.5).
+Checked against `main` at adb698a, sound (2.6) at 205c700. In the game nothing after c4f2c2b was measured; offline the first uses (2.3), the support log (2.5) and sound (2.6).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -382,6 +382,23 @@ It is always on, so its cost counts for everybody. Measured **offline only**, by
 
 What `WatchActions` reads of the game for it isn't in these numbers. **Not measured in the game**: the step is called `action watch`.
 
+### 2.6 Sound
+
+Step 3.5. **Offline only**, on one PC, while it was built. Nothing of it was measured in the game.
+
+| | Before | Now | How |
+|---|---|---|---|
+| The reverb, a second of silence, Release | 1.7 to 2.2 ms | .07 ms | `tests/Sound` prints it: the median of 15, beside the old reverb kept there |
+| The same, Debug | 11 to 12 ms | .05 to .08 ms | the same |
+| The reverb, a second of sound | the same | the same | the same |
+| The low-delay output opened | in the frame | off the frame, 7 to 54 ms, the first time the longest | `dotnet run --project tests/Sound -- device`, a real output, silent |
+| Let go of | in the frame | off the frame, 5 to 12 ms | the same |
+| The 297 short clips read | one by one, in the frame that first wanted each | .3 to .4 s, once, on the warm-up's thread | outside the game |
+| Kept in memory for them | what had been played | 20 MB from loading on. All voices and `dps_` sets would be 143 MB more | worked out from the length of the files |
+
+The reverb runs on the output's own thread, so it was never in "ours".
+**Dearer:** the 20 MB, and the libraries' warm-up, which the measuring of bodies waits for, begins .3 to .4 s later, as it comes after the clips on the same thread. The second is by reading.
+
 ## 3. What the refactor made cheaper
 
 Only what is on `main`. "Counted" means counted in the code, not timed.
@@ -432,7 +449,7 @@ and those were only counted:
 | GPose: your copy looked for | at least 4 times a frame | once a phase | 7d8ce4e |
 
 Most garbage left with nothing going on, and not looked into: `climax` 2,080, `frame start` 1,440, `toys` 1,280, `arm body` 760, `sounds`
-680, `dps speed` 512 bytes a frame.
+648 (680 before 3.5), `dps speed` 512 bytes a frame.
 
 The rules that come with it (lent lists, shared lists, `FirstTouch`): [architecture.md, 5.10](architecture.md#510-small-helpers).
 
@@ -459,6 +476,7 @@ The check itself is a new cost: each skeleton asked for, once a phase.
 | A stand-in's look (`WrittenFiles`, 7c33e1d) | material, model and textures written in the frame | by a worker; the stand-in comes some frames later | not measured |
 | Letting go of a failed renderer (`OverlaySwap`, 1c3ccec) | in the frame | by a worker | not measured |
 | Undressing (63d930c) | Glamourer's state read twice | once | not measured |
+| The sound output and the clips (bc858c3, bba1f67) | opened, stopped and read in the frame | in `Background`; short clips as the plugin loads | offline: 2.6 |
 
 ### 3.4 What may have become dearer
 
@@ -543,5 +561,4 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | The step `action watch`, alone and in a crowd | `perf test`, `crowd` | always on, only measured offline (2.5) |
 | First look put on an actor, Penumbra's and Glamourer's calls apart | a timer round each in `UpdateActorLook` | open, 2.3 |
 
-Planned, not done: the cost of posing props (stage 6); the sound device opened off the game's
-thread (stage 3). See [architecture.md](architecture.md).
+Planned, not done: the cost of posing props (stage 6). See [architecture.md](architecture.md).
