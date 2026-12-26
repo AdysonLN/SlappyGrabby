@@ -43,7 +43,7 @@ internal sealed class Own(Func<ushort, nint> at, ushort index, nint address) {
 internal sealed class OwnCharacters(Func<ushort, nint> at, Action<ushort> hide, Action<ushort> delete) {
     internal const double GoneAfter = .3;   // (seconds hidden before it's taken away)
 
-    private readonly object gate = new();   // (unloading lets go of them on another thread than the frame's)
+    private readonly object gate = new();   // (as far as read all of it's on the game's thread, unloading too: kept till that's been seen)
     private readonly List<Own> made = new(), going = new();
     private readonly List<(Own[] Of, Action Then)> after = new();
 

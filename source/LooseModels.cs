@@ -7,8 +7,8 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 namespace GrabbySlappy;
 
 /// <summary>Which loose weapons there are, and whose: wanted, made, swapped, let go of. What a look's files are is asked (Looks: RpWeapon.cs);
-/// the game's calls are its owner's (OwnObjectsGame.cs). All of it on the frame's own thread: nothing's locked. (Unloading, on another:
-/// they're gone by then, and none's added any more.)</summary>
+/// the game's calls are its owner's (OwnObjectsGame.cs). All of it on the game's thread, unloading too (CanUnloadAsync is false):
+/// nothing's locked.</summary>
 /// <param name="clock">Seconds.</param>
 /// <param name="frame">Which bone update it is.</param>
 internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> frame, LooseModels.Looks looks) {

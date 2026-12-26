@@ -56,7 +56,7 @@ public sealed partial class Plugin {
     }
 
     private unsafe bool MakePhoneLight() {
-        // (unloading: the windows are still drawn for a while)
+        // (unloading: nothing would take it away any more)
         if(ownObjects.AllGoing || phoneLightRest.Rests(clock.Elapsed.TotalSeconds)) return false;
         try {
             phoneLight = ownObjects.MakeLight(RenderShape.PointLight);

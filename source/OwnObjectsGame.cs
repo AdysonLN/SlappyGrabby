@@ -49,7 +49,7 @@ internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
 
     // (objects of ours taken away: not at once from the UI - queued, and taken away in the bone update once every plugin's
     // done with this frame - see OnRender)
-    private volatile bool objectsGoing;                          // (said on the thread that unloads, asked on the game's)
+    private volatile bool objectsGoing;                          // (said and asked on the game's thread, as far as read)
 
     /// <summary>(Unloading) nothing's made any more, and what's let go of from now on goes at once: no bone update comes for it.</summary>
     internal void AllGo() => objectsGoing = true;
