@@ -163,104 +163,130 @@ internal sealed partial class StandingBody {
         crouching.Forget(who);
     }
 
+    /// <summary>One frame of a body that leans: what it's worked out from.</summary>
+    private ref struct OneStep {
+        public nint Who;
+        public LeanBody Body;
+        public RemotePlayer? Pair;
+        public float Dt, Level;
+        public bool Free, Mine, Held;                            // (nothing else has them; yours; a hand on something)
+        public Vector3 RootAt, Hips;
+        public Quaternion ToModel;
+        public float Scale;
+        public Vector3? Left, Right;                             // (the wrists' places, the body's own)
+        public Span<LeanWall> Walls;
+        public bool Wall, Fresh;                                 // (a hand on one; a spot that's new)
+        public Vector2 Put;                                      // (the hips over the feet as they've been put by hand)
+        /// <summary>Off, or somebody else's: the game's own feet again.</summary>
+        public readonly bool Gone => Body.Fast > .5f || !Free;
+        public readonly Vector3? Wrist(int side) => side == 0 ? Left : Right;
+    }
+
     /// <summary>(The bone update) where it's to be now: a step on, bent on.</summary>
     private void LeanStep(nint who) {
         if(!leanBodies.TryGetValue(who, out var body)) return;
-        Vector3? left = null, right = null;
-        var level = LeanLevelOf(who);
-        var dt = Math.Clamp(lastDt, 0, .1f);
-        var free = Free(who);
-        var mine = around.Me() == who;
-        var held = On(who);
-        var unit = body.Base.Unit;
-        for(var side = 0; side < 2; side++) if(body.Stops[side] is { } stop) body.Stops[side] = stop with { On = false };
         Span<LeanWall> walls = stackalloc LeanWall[2];
         walls.Clear();
-        var hips = Vector3.Zero;
-        var fresh = false;
-        var wall = false;
-        var toModel = Quaternion.Identity;
-        var scale = 1f;
-        if(Root(who, out var rootAt, out var rootTurn, out var rootScale)) {
-            var fast = body.RootAt == Vector3.Zero || dt <= 0 ? 0 : new Vector2(rootAt.X - body.RootAt.X, rootAt.Z - body.RootAt.Z).Length() / dt;
-            var ahead = Vector3.Transform(Vector3.UnitZ, rootTurn);
-            var yaw = MathF.Atan2(ahead.X, ahead.Z) * 180 / MathF.PI;
-            if(body.On) {
-                // (somewhere else altogether: nothing of it there)
-                if(Vector3.Distance(rootAt, body.RootAt) > 2.5f) { body.Clear(); }
-                // (turned where they are: they go round with it on their spot - and the feet, on the floor, after them)
-                var by = MathF.IEEERemainder(yaw - body.RootYaw, 360);
-                if(MathF.Abs(by) > .01f) {
-                    foreach(var foot in body.Feet) (foot.At, foot.From, foot.To) = (foot.At.Kept(by, true), foot.From.Kept(by, true), foot.To.Kept(by, true));
-                    body.Goal = body.Goal.Kept(by, false);
-                    body.Stands = body.Stands.Kept(by, true);
-                    body.TurnedAt = Environment.TickCount64;
-                    body.Unwinds |= !held;
-                }
-            }
-            body.RootYaw = yaw;
-            body.RootAt = rootAt;
-            body.Fast += (MathF.Min(fast, 10) - body.Fast) * (1 - MathF.Exp(-dt * 14));
-            (toModel, scale) = (Quaternion.Inverse(rootTurn), MathF.Max(rootScale.Y, .05f));
-            hips = rootAt + Vector3.Transform(body.Base.Pivot * rootScale, rootTurn);
-            for(var side = 0; side < 2 && free; side++) {
-                if(!leans.TryGetValue((who, side), out var lean) || lean.Wrist == Vector3.Zero) continue;
-                // (let go of: it stays till the hand's off it)
-                if(lean.Going && !around.Lies(who, side)) continue;
-                var wrist = Vector3.Transform(lean.Wrist - rootAt, toModel) / rootScale;
-                wrist = LeanGoesDown(body.Base, lean, wrist, level);
-                if(side == 0) left = wrist; else right = wrist;
-                // (which way it's in front of them: as it was when the hand went there, whichever way they walk round it since)
-                if(lean.Way == Vector3.Zero || Vector3.DistanceSquared(lean.WayFor, lean.Stands) > .09f) (lean.Way, lean.WayFor) = (SafeNormal(new Vector3(lean.Stands.X - hips.X, 0, lean.Stands.Z - hips.Z), Vector3.Transform(Vector3.UnitZ, rootTurn)), lean.Stands);
-                body.Stops[side] = (lean.Stands, lean.Way, LeanKeeps(body.Base, wrist, lean.Keep, level, lean.Pole, scale), !lean.Going);
-                if(!lean.Stood) { lean.Stood = true; fresh = true; }
-                wall |= lean.Wall;
+        var s = new OneStep { Who = who, Body = body, Pair = around.Pair(who), Level = LeanLevelOf(who), Dt = Math.Clamp(lastDt, 0, .1f), Free = Free(who), Mine = around.Me() == who, Held = On(who), ToModel = Quaternion.Identity, Scale = 1, Walls = walls };
+        for(var side = 0; side < 2; side++) if(body.Stops[side] is { } stop) body.Stops[side] = stop with { On = false };
+        if(Root(who, out s.RootAt, out var rootTurn, out var rootScale)) {
+            LeanGoesWith(body, s.RootAt, rootTurn, s.Dt, s.Held);
+            (s.ToModel, s.Scale) = (Quaternion.Inverse(rootTurn), MathF.Max(rootScale.Y, .05f));
+            s.Hips = s.RootAt + Vector3.Transform(body.Base.Pivot * rootScale, rootTurn);
+            if(s.Free) LeanHands(ref s, rootTurn, rootScale);
+        }
+        for(var side = 0; side < 2; side++) if(body.Stops[side] is { } stop) walls[side] = LeanWallOf(body.Base, s.Hips, stop.At, stop.Way, stop.Keep, stop.On, s.ToModel, s.Scale);
+        if(s.Held) body.Stays = true;
+        else if(s.Pair != null && !Client.IsGPosing) body.Stays = s.Pair.Stance != null || s.Pair.Legs != null;
+        if(s.Gone || s.Pair == null && stayOff) body.Stays = false;
+        var wasGoal = body.Goal;
+        s.Put = LeanOverFeet(body.Legs[0], body.Legs[1]);
+        LeanGoalFor(s);
+        // (and that's never past what the feet are let go to: they'd try again and again)
+        body.Goal = LeanClears(body.Goal, walls);
+        if(s.Held) body.Unwinds = false;
+        body.Held = s.Held;
+        // (the legs as they've been put, there; off to another spot, not any more)
+        if(s.Pair == null && wasGoal != default && Vector2.Distance(body.Goal.Step, wasGoal.Step) > .25f) around.LegsBack();
+        for(var side = 0; side < 2; side++) body.Legs[side] = body.Legs[side].Toward(body.Stays && s.Free ? around.Leg(who, side) : LegPose.None, 1 - MathF.Exp(-s.Dt * (s.Mine && around.LegDragged() ? 34 : 16)));
+        LeanFeetOn(s);
+        LeanFeetStop(s);
+        LeanHipsOn(s);
+        if(!body.On && s.Left == null && s.Right == null && !s.Held) (body.Stops[0], body.Stops[1]) = (null, null);
+        body.ToGo = Vector2.Distance(body.Stands.Step, body.Goal.Step) + MathF.Abs(MathF.IEEERemainder(body.Stands.Yaw - body.Goal.Yaw, 360)) / 400;
+        LeanBendOn(s);
+        if(s.Mine) LeanSlides(who, body, s.Level, s.Dt);
+        // (all but there: there)
+        var (one, two) = (body.Feet[0], body.Feet[1]);
+        if(body.Goal == default && one.Done >= 1 && two.Done >= 1 && one.At.To(default) < .021f && two.At.To(default) < .021f) {
+            (one.At, two.At) = (one.At.To(default) < .002f ? default : LeanStance.Between(default, one.At, .85f), two.At.To(default) < .002f ? default : LeanStance.Between(default, two.At, .85f));
+            if(one.At == default && two.At == default && MathF.Abs(body.Stands.Yaw) < .05f && body.Stands.Step.Length() < .0005f) (body.Stands, body.Turns) = (default, 0);
+        }
+    }
+
+    /// <summary>Where the game has them by now, and how they're turned: moved off, turned on the spot.</summary>
+    private static void LeanGoesWith(LeanBody body, Vector3 rootAt, Quaternion rootTurn, float dt, bool held) {
+        var fast = body.RootAt == Vector3.Zero || dt <= 0 ? 0 : new Vector2(rootAt.X - body.RootAt.X, rootAt.Z - body.RootAt.Z).Length() / dt;
+        var ahead = Vector3.Transform(Vector3.UnitZ, rootTurn);
+        var yaw = MathF.Atan2(ahead.X, ahead.Z) * 180 / MathF.PI;
+        if(body.On) {
+            // (somewhere else altogether: nothing of it there)
+            if(Vector3.Distance(rootAt, body.RootAt) > 2.5f) { body.Clear(); }
+            // (turned where they are: they go round with it on their spot - and the feet, on the floor, after them)
+            var by = MathF.IEEERemainder(yaw - body.RootYaw, 360);
+            if(MathF.Abs(by) > .01f) {
+                foreach(var foot in body.Feet) (foot.At, foot.From, foot.To) = (foot.At.Kept(by, true), foot.From.Kept(by, true), foot.To.Kept(by, true));
+                body.Goal = body.Goal.Kept(by, false);
+                body.Stands = body.Stands.Kept(by, true);
+                body.TurnedAt = Environment.TickCount64;
+                body.Unwinds |= !held;
             }
         }
+        body.RootYaw = yaw;
+        body.RootAt = rootAt;
+        body.Fast += (MathF.Min(fast, 10) - body.Fast) * (1 - MathF.Exp(-dt * 14));
+    }
+
+    /// <summary>Where their hands are on something, or are to get to; and what they're not to walk into for it.</summary>
+    private void LeanHands(ref OneStep s, Quaternion rootTurn, Vector3 rootScale) {
+        var body = s.Body;
+        for(var side = 0; side < 2; side++) {
+            if(!leans.TryGetValue((s.Who, side), out var lean) || lean.Wrist == Vector3.Zero) continue;
+            // (let go of: it stays till the hand's off it)
+            if(lean.Going && !around.Lies(s.Who, side)) continue;
+            var wrist = Vector3.Transform(lean.Wrist - s.RootAt, s.ToModel) / rootScale;
+            wrist = LeanGoesDown(body.Base, lean, wrist, s.Level);
+            if(side == 0) s.Left = wrist; else s.Right = wrist;
+            // (which way it's in front of them: as it was when the hand went there, whichever way they walk round it since)
+            if(lean.Way == Vector3.Zero || Vector3.DistanceSquared(lean.WayFor, lean.Stands) > .09f) (lean.Way, lean.WayFor) = (SafeNormal(new Vector3(lean.Stands.X - s.Hips.X, 0, lean.Stands.Z - s.Hips.Z), Vector3.Transform(Vector3.UnitZ, rootTurn)), lean.Stands);
+            body.Stops[side] = (lean.Stands, lean.Way, LeanKeeps(body.Base, wrist, lean.Keep, s.Level, lean.Pole, s.Scale), !lean.Going);
+            if(!lean.Stood) { lean.Stood = true; s.Fresh = true; }
+            s.Wall |= lean.Wall;
+        }
         // (a hand pouring into what stands there: down and over to that too)
-        for(var side = 0; side < 2 && free; side++)
-            if((side == 0 ? left : right) == null && reached.TryGetValue((who, side), out var reaches) && Environment.TickCount64 - reaches.At < 400 && Root(who, out var atNow, out var turnNow, out var sizeNow)) {
-                var wrist = Vector3.Transform(reaches.Wrist - atNow, Quaternion.Inverse(turnNow)) / sizeNow;
-                if(side == 0) left = wrist; else right = wrist;
+        for(var side = 0; side < 2; side++)
+            if(s.Wrist(side) == null && reached.TryGetValue((s.Who, side), out var reaches) && Environment.TickCount64 - reaches.At < 400) {
+                var wrist = Vector3.Transform(reaches.Wrist - s.RootAt, s.ToModel) / rootScale;
+                if(side == 0) s.Left = wrist; else s.Right = wrist;
             }
-        for(var side = 0; side < 2; side++) if(body.Stops[side] is { } stop) walls[side] = LeanWallOf(body.Base, hips, stop.At, stop.Way, stop.Keep, stop.On, toModel, scale);
+    }
+
+    /// <summary>Where they're going to stand, and how they mean to face.</summary>
+    private void LeanGoalFor(in OneStep s) {
+        var body = s.Body;
         var (one, two) = (body.Feet[0], body.Feet[1]);
-        var pair = around.Pair(who);
-        if(held) body.Stays = true;
-        else if(pair != null && !Client.IsGPosing) body.Stays = pair.Stance != null || pair.Legs != null;
-        if(!free || body.Fast > .5f || pair == null && stayOff) body.Stays = false;
-        var wasGoal = body.Goal;
-        var put = LeanOverFeet(body.Legs[0], body.Legs[1]);
-        if(held && pair?.Stance is { } with && !Client.IsGPosing && LeanTold(with, toModel, scale * unit, LeanTheirs(pair, rootAt) - rootAt) is var its) {
+        if(s.Held && s.Pair?.Stance is { } with && !Client.IsGPosing && LeanTold(with, s.ToModel, s.Scale * body.Base.Unit, LeanTheirs(s.Pair, s.RootAt) - s.RootAt) is var its) {
             // (a pair's: where they say they are, a hand on something too)
             if(its.To(body.Goal) > .02f) body.Goal = its;
             body.Faces = its.Yaw;
-            walls.Clear();
-        } else if(held) {
-            // (decided once for a spot, and then only if that can't be got to any more - not while a foot's in the air)
-            if(one.Done >= 1 && two.Done >= 1 || body.Goal == default) {
-                var stands = LeanStandsFor(body.Base, body.Goal, body.Faces, body.Rooted, left, right, walls, put, level, wall, fresh && (left == null || right == null));
-                if(stands.To(body.Goal) > .02f) {
-                    if(fresh || body.Goal == default && body.Faces == 0) body.Faces = stands.Yaw;
-                    body.Goal = stands;
-                }
-            }
-            // (turned as they mean to, as far as each hand lets them: past that it comes off)
-            var turned = 0f;
-            for(var side = 0; side < 2; side++) {
-                if((side == 0 ? left : right) is not { } wrist || !leans.TryGetValue((who, side), out var lean) || lean.Going) { body.Past[side] = 0; continue; }
-                var past = LeanPast(body.Base, side, wrist, body.Goal with { Yaw = body.Faces });
-                body.Past[side] = MathF.Abs(past) > 38 ? body.Past[side] + dt : 0;
-                if(mine && body.Past[side] > .10f) { lean.Going = body.Unwinds = true; continue; }
-                if(MathF.Abs(past) > MathF.Abs(turned)) turned = past;
-            }
-            body.Goal = body.Goal with { Yaw = MathF.IEEERemainder(body.Faces + turned, 360) };
-        } else if(!body.Stays) {
+            s.Walls.Clear();
+        } else if(s.Held) LeanGoalHeld(s);
+        else if(!body.Stays) {
             // (stood there till the hand's off it; walked off, or done with: back)
-            if(left == null && right == null || body.Fast > .5f || !free) (body.Goal, body.Faces) = (default, 0);
-        } else if(pair?.Stance is { } told && !Client.IsGPosing) {
+            if(s.Left == null && s.Right == null || s.Gone) (body.Goal, body.Faces) = (default, 0);
+        } else if(s.Pair?.Stance is { } told && !Client.IsGPosing) {
             // (a pair's: where they say they are)
-            var there = LeanTold(told, toModel, scale * unit, LeanTheirs(pair, rootAt) - rootAt);
+            var there = LeanTold(told, s.ToModel, s.Scale * body.Base.Unit, LeanTheirs(s.Pair, s.RootAt) - s.RootAt);
             if(there.To(body.Goal) > .04f) body.Goal = there;
         } else if(body.Held) {
             // (just let go of: there, that's where they are now. On the way yet: no further than the step they're on)
@@ -270,96 +296,121 @@ internal sealed partial class StandingBody {
         } else if(!body.Unwinds) body.Faces = body.Goal.Yaw;     // (somewhere they've gone up to, nothing in hand: RpAtTheBar.cs)
         else {
             // (nothing in hand, and turned: they face as the game has them again)
-            body.Faces *= MathF.Exp(-dt * 6);
+            body.Faces *= MathF.Exp(-s.Dt * 6);
             body.Unwinds = MathF.Abs(body.Faces) >= 1;
             body.Goal = body.Goal with { Yaw = MathF.Abs(body.Faces) < 1 ? 0 : body.Faces };
         }
-        // (and that's never past what the feet are let go to: they'd try again and again)
-        body.Goal = LeanClears(body.Goal, walls);
-        if(held) body.Unwinds = false;
-        body.Held = held;
-        // (the legs as they've been put, there; off to another spot, not any more)
-        if(pair == null && wasGoal != default && Vector2.Distance(body.Goal.Step, wasGoal.Step) > .25f) around.LegsBack();
-        for(var side = 0; side < 2; side++) body.Legs[side] = body.Legs[side].Toward(body.Stays && free ? around.Leg(who, side) : LegPose.None, 1 - MathF.Exp(-dt * (mine && around.LegDragged() ? 34 : 16)));
-        if(body.Fast > .5f || !free) {
-            // (walking off, or somebody else's: the game's own feet again - at a walk that goes with theirs)
-            var by = (free ? MathF.Max(.9f, .45f * body.Fast) : 2.2f) * dt;
-            var turned = MathF.Exp(-dt * 8);
-            foreach(var foot in body.Feet) { foot.Done = 1; foot.Lift = 0; foot.At = foot.At.Less(by, turned); }
-        } else {
-            one.Step(dt);
-            two.Step(dt);
-            if(one.Done >= 1 && two.Done >= 1) {
-                float a = one.At.To(body.Goal), b = two.At.To(body.Goal);
-                float off = MathF.Max(Vector2.Distance(one.At.Step, body.Goal.Step), Vector2.Distance(two.At.Step, body.Goal.Step)), round = MathF.Max(MathF.Abs(MathF.IEEERemainder(one.At.Yaw - body.Goal.Yaw, 360)), MathF.Abs(MathF.IEEERemainder(two.At.Yaw - body.Goal.Yaw, 360)));
-                // (still turning: after it once it's well round. A step's worth it, or it isn't taken)
-                var waits = Environment.TickCount64 - body.TurnedAt < 220;
-                if(off > .05f || round > (waits ? 28 : 7) || body.Last >= 0 && MathF.Max(a, b) > .02f) {
-                    // (the one that's behind; both alike, the one on the side it turns or goes to - never the same twice while there's a way to go)
-                    var which = MathF.Abs(a - b) > .02f ? a > b ? 0 : 1 : body.Last >= 0 && MathF.Max(a, b) > .1f ? 1 - body.Last : MathF.IEEERemainder(body.Goal.Yaw - one.At.Yaw, 360) + (body.Goal.Step.X - one.At.Step.X) * 60 >= 0 ? 0 : 1;
-                    var (goes, stays) = which == 0 ? (one, two) : (two, one);
-                    var way = body.Goal.Step - stays.At.Step;
-                    var length = way.Length();
-                    var rest = MathF.IEEERemainder(body.Goal.Yaw - stays.At.Yaw, 360);
-                    // (well round first, on the spot more or less, then off: or the legs go through each other)
-                    var stride = LeanStride * Math.Clamp(1.5f - MathF.Abs(rest) / 90, .12f, 1);
-                    goes.Go(new(length > stride ? stays.At.Step + way * (stride / length) : body.Goal.Step, MathF.IEEERemainder(stays.At.Yaw + Math.Clamp(rest, -55, 55), 360)));
-                    body.Last = which;
-                } else body.Last = -1;
+    }
+
+    /// <summary>...a hand on something: near enough for it, and round as far as it lets them.</summary>
+    private void LeanGoalHeld(in OneStep s) {
+        var body = s.Body;
+        // (decided once for a spot, and then only if that can't be got to any more - not while a foot's in the air)
+        if(body.Feet[0].Done >= 1 && body.Feet[1].Done >= 1 || body.Goal == default) {
+            var stands = LeanStandsFor(body.Base, body.Goal, body.Faces, body.Rooted, s.Left, s.Right, s.Walls, s.Put, s.Level, s.Wall, s.Fresh && (s.Left == null || s.Right == null));
+            if(stands.To(body.Goal) > .02f) {
+                if(s.Fresh || body.Goal == default && body.Faces == 0) body.Faces = stands.Yaw;
+                body.Goal = stands;
             }
         }
-        // (and never into it, walked on or not: no further than its front)
+        // (turned as they mean to, as far as each hand lets them: past that it comes off)
+        var turned = 0f;
+        for(var side = 0; side < 2; side++) {
+            if(s.Wrist(side) is not { } wrist || !leans.TryGetValue((s.Who, side), out var lean) || lean.Going) { body.Past[side] = 0; continue; }
+            var past = LeanPast(body.Base, side, wrist, body.Goal with { Yaw = body.Faces });
+            body.Past[side] = MathF.Abs(past) > 38 ? body.Past[side] + s.Dt : 0;
+            if(s.Mine && body.Past[side] > .10f) { lean.Going = body.Unwinds = true; continue; }
+            if(MathF.Abs(past) > MathF.Abs(turned)) turned = past;
+        }
+        body.Goal = body.Goal with { Yaw = MathF.IEEERemainder(body.Faces + turned, 360) };
+    }
+
+    /// <summary>The feet, one after the other, to there.</summary>
+    private static void LeanFeetOn(in OneStep s) {
+        var body = s.Body;
+        var (one, two) = (body.Feet[0], body.Feet[1]);
+        if(s.Gone) {
+            // (walking off, or somebody else's: the game's own feet again - at a walk that goes with theirs)
+            var by = (s.Free ? MathF.Max(.9f, .45f * body.Fast) : 2.2f) * s.Dt;
+            var turned = MathF.Exp(-s.Dt * 8);
+            foreach(var foot in body.Feet) { foot.Done = 1; foot.Lift = 0; foot.At = foot.At.Less(by, turned); }
+            return;
+        }
+        one.Step(s.Dt);
+        two.Step(s.Dt);
+        if(one.Done < 1 || two.Done < 1) return;
+        float a = one.At.To(body.Goal), b = two.At.To(body.Goal);
+        float off = MathF.Max(Vector2.Distance(one.At.Step, body.Goal.Step), Vector2.Distance(two.At.Step, body.Goal.Step)), round = MathF.Max(MathF.Abs(MathF.IEEERemainder(one.At.Yaw - body.Goal.Yaw, 360)), MathF.Abs(MathF.IEEERemainder(two.At.Yaw - body.Goal.Yaw, 360)));
+        // (still turning: after it once it's well round. A step's worth it, or it isn't taken)
+        var waits = Environment.TickCount64 - body.TurnedAt < 220;
+        if(!(off > .05f || round > (waits ? 28 : 7) || body.Last >= 0 && MathF.Max(a, b) > .02f)) { body.Last = -1; return; }
+        // (the one that's behind; both alike, the one on the side it turns or goes to - never the same twice while there's a way to go)
+        var which = MathF.Abs(a - b) > .02f ? a > b ? 0 : 1 : body.Last >= 0 && MathF.Max(a, b) > .1f ? 1 - body.Last : MathF.IEEERemainder(body.Goal.Yaw - one.At.Yaw, 360) + (body.Goal.Step.X - one.At.Step.X) * 60 >= 0 ? 0 : 1;
+        var (goes, stays) = which == 0 ? (one, two) : (two, one);
+        var way = body.Goal.Step - stays.At.Step;
+        var length = way.Length();
+        var rest = MathF.IEEERemainder(body.Goal.Yaw - stays.At.Yaw, 360);
+        // (well round first, on the spot more or less, then off: or the legs go through each other)
+        var stride = LeanStride * Math.Clamp(1.5f - MathF.Abs(rest) / 90, .12f, 1);
+        goes.Go(new(length > stride ? stays.At.Step + way * (stride / length) : body.Goal.Step, MathF.IEEERemainder(stays.At.Yaw + Math.Clamp(rest, -55, 55), 360)));
+        body.Last = which;
+    }
+
+    /// <summary>...and never into it, walked on or not: no further than its front.</summary>
+    private static void LeanFeetStop(in OneStep s) {
+        var body = s.Body;
         for(var side = 0; side < 2; side++) {
             if(body.Stops[side] is not { } stop) continue;
             // (a step's pace, not in one go: what's stopped is on its way back already)
-            var most = MathF.Max(1.3f, 1.6f * body.Fast) * dt / (scale * unit);
+            var most = MathF.Max(1.3f, 1.6f * body.Fast) * s.Dt / (s.Scale * body.Base.Unit);
             foreach(var foot in body.Feet) {
-                var to = LeanStop(foot.At, walls[side].Ahead, walls[side].May, stop.On);
+                var to = LeanStop(foot.At, s.Walls[side].Ahead, s.Walls[side].May, stop.On);
                 var over = Vector2.Distance(to.Step, foot.At.Step);
                 if(over > 0) foot.At = foot.At with { Step = Vector2.Lerp(foot.At.Step, to.Step, MathF.Min(1, most / over)) };
             }
         }
-        // (the hips over the feet, but round with where they mean to face - no further than legs go)
-        var between = LeanStance.Between(one.At, two.At, .5f);
+    }
+
+    /// <summary>The hips over the feet, but round with where they mean to face - no further than legs go.</summary>
+    private static void LeanHipsOn(in OneStep s) {
+        var (body, dt) = (s.Body, s.Dt);
+        var between = LeanStance.Between(body.Feet[0].At, body.Feet[1].At, .5f);
         // (going on as one step follows the other, not stopping dead between them)
-        var step = Vector2.Lerp(body.Stands.Step, between.Step, 1 - MathF.Exp(-dt * (body.Fast > .5f || !free ? 24 : 13)));
+        var step = Vector2.Lerp(body.Stands.Step, between.Step, 1 - MathF.Exp(-dt * (s.Gone ? 24 : 13)));
         if(Vector2.DistanceSquared(step, between.Step) < 1e-8f) step = between.Step;
         // (never further into what's there than the feet)
-        for(var side = 0; side < 2; side++) if(body.Stops[side] != null && walls[side].Ahead is var into && into != default && Vector2.Dot(step - between.Step, into) is > 0 and var past) step -= into * past;
-        if(body.Fast > .5f || !free) (body.Stands, body.Turns) = (new(step, MathF.IEEERemainder(between.Yaw + MathF.IEEERemainder(body.Stands.Yaw - between.Yaw, 360) * MathF.Exp(-dt * 24), 360)), 0);
-        else {
-            var turns = MathF.IEEERemainder(body.Goal.Yaw - between.Yaw, 360);
-            var to = between.Yaw + Math.Clamp(turns, -45, 45);
-            // (round on a spring: at once at full speed, the head jerked with it)
-            const float stiff = 7.5f;
-            var gap = MathF.IEEERemainder(body.Stands.Yaw - to, 360);
-            var push = (body.Turns + gap * stiff) * dt;
-            var fades = MathF.Exp(-stiff * dt);
-            body.Turns = (body.Turns - push * stiff) * fades;
-            body.Stands = new(step, MathF.IEEERemainder(to + (gap + push) * fades, 360));
-            if(MathF.Abs(gap) < .02f && MathF.Abs(body.Turns) < .2f) (body.Stands, body.Turns) = (new(step, MathF.IEEERemainder(to, 360)), 0);
+        for(var side = 0; side < 2; side++) if(body.Stops[side] != null && s.Walls[side].Ahead is var into && into != default && Vector2.Dot(step - between.Step, into) is > 0 and var past) step -= into * past;
+        if(s.Gone) {
+            (body.Stands, body.Turns) = (new(step, MathF.IEEERemainder(between.Yaw + MathF.IEEERemainder(body.Stands.Yaw - between.Yaw, 360) * MathF.Exp(-dt * 24), 360)), 0);
+            return;
         }
-        if(!body.On && left == null && right == null && !held) (body.Stops[0], body.Stops[1]) = (null, null);
-        body.ToGo = Vector2.Distance(body.Stands.Step, body.Goal.Step) + MathF.Abs(MathF.IEEERemainder(body.Stands.Yaw - body.Goal.Yaw, 360)) / 400;
-        // then over to it: hardly on the way, all of it once it's there. No hand on it, the crouch key: down where they stand
-        var down = held || body.Stays ? level : 0;
-        var goal = held || left != null || right != null || body.Stays ? LeanNeeds(body.Base, left, right, body.Goal, put, down, wall, out body.Short[0], out body.Short[1]) : default;
-        if(left == null && right == null) body.Short[0] = body.Short[1] = 0;
+        var turns = MathF.IEEERemainder(body.Goal.Yaw - between.Yaw, 360);
+        var to = between.Yaw + Math.Clamp(turns, -45, 45);
+        // (round on a spring: at once at full speed, the head jerked with it)
+        const float stiff = 7.5f;
+        var gap = MathF.IEEERemainder(body.Stands.Yaw - to, 360);
+        var push = (body.Turns + gap * stiff) * dt;
+        var fades = MathF.Exp(-stiff * dt);
+        body.Turns = (body.Turns - push * stiff) * fades;
+        body.Stands = new(step, MathF.IEEERemainder(to + (gap + push) * fades, 360));
+        if(MathF.Abs(gap) < .02f && MathF.Abs(body.Turns) < .2f) (body.Stands, body.Turns) = (new(step, MathF.IEEERemainder(to, 360)), 0);
+    }
+
+    /// <summary>Then over to it: hardly on the way, all of it once it's there. No hand on it, the crouch key: down where they stand.</summary>
+    private static void LeanBendOn(in OneStep s) {
+        var (body, dt) = (s.Body, s.Dt);
+        var down = s.Held || body.Stays ? s.Level : 0;
+        var goal = s.Held || s.Left != null || s.Right != null || body.Stays ? LeanNeeds(body.Base, s.Left, s.Right, body.Goal, s.Put, down, s.Wall, out body.Short[0], out body.Short[1]) : default;
+        if(s.Left == null && s.Right == null) body.Short[0] = body.Short[1] = 0;
         var near = 1 - SmoothStep(Math.Clamp((body.ToGo - .04f) / .22f, 0, 1));
         goal = goal with { Over = goal.Over * near, Turn = goal.Turn * near, Ahead = goal.Ahead * near, Down = goal.Down * (.45f + .55f * near), Tilt = goal.Tilt * near, Aside = goal.Aside * near, Kneel = goal.Kneel * near };
         // (setting off gently: a straight leg's knee goes a long way for a little of it)
         // (a long way down or up again takes its time: the head went off with a jolt)
-        var way_ = MathF.Max(MathF.Abs(goal.Down - body.Bend.Down), MathF.Max(MathF.Abs(goal.Over - body.Bend.Over) / 80, (MathF.Abs(goal.Tilt - body.Bend.Tilt) + MathF.Abs(goal.Aside - body.Bend.Aside)) / 45));
-        var eases = 1 / (1 + 2.4f * way_);
+        var way = MathF.Max(MathF.Abs(goal.Down - body.Bend.Down), MathF.Max(MathF.Abs(goal.Over - body.Bend.Over) / 80, (MathF.Abs(goal.Tilt - body.Bend.Tilt) + MathF.Abs(goal.Aside - body.Bend.Aside)) / 45));
+        var eases = 1 / (1 + 2.4f * way);
         body.Aims = body.Aims.Toward(goal, 1 - MathF.Exp(-dt * 9 * eases));
         body.Bend = body.Bend.Toward(body.Aims, 1 - MathF.Exp(-dt * 13 * eases));
         if(goal == default && body.Bend.Next && body.Aims.Next) body.Bend = body.Aims = default;
-        if(mine) LeanSlides(who, body, level, dt);
-        // (all but there: there)
-        if(body.Goal == default && one.Done >= 1 && two.Done >= 1 && one.At.To(default) < .021f && two.At.To(default) < .021f) {
-            (one.At, two.At) = (one.At.To(default) < .002f ? default : LeanStance.Between(default, one.At, .85f), two.At.To(default) < .002f ? default : LeanStance.Between(default, two.At, .85f));
-            if(one.At == default && two.At == default && MathF.Abs(body.Stands.Yaw) < .05f && body.Stands.Step.Length() < .0005f) (body.Stands, body.Turns) = (default, 0);
-        }
     }
 
     /// <summary>A hand on a wall, a pole: where it'll be once they're down, gone down along that with them (LeanSlides).</summary>
