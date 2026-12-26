@@ -17,7 +17,7 @@ public sealed partial class Plugin {
     private double heartNoMilkUntil = -1;   // (...and a moment after: between the breasts, the climax comes a little later)
     private bool fromHeartButton {
         get => fromHeartButtonNow || clock.Elapsed.TotalSeconds < heartNoMilkUntil;
-        set { fromHeartButtonNow = value; if(value) heartNoMilkUntil = clock.Elapsed.TotalSeconds + TitsBuildFor + 0.5; }
+        set { fromHeartButtonNow = value; if(value) heartNoMilkUntil = clock.Elapsed.TotalSeconds + Tits.TitsBuildFor + 0.5; }
     }
 
     private float heartOpen;                // (the little buttons: 0 in, 1 out)
@@ -117,7 +117,7 @@ public sealed partial class Plugin {
             if(hovered && inDps && ImGui.GetIO().MouseWheel != 0) {
                 DpsSpeedSet = MathF.Round((DpsSpeedSet + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f;
             }
-            var titsT = GrabTitsHeartT;   // (your hands on someone else's breasts, the heart pressed: theirs - shown as your own would be)
+            var titsT = grabTits.GrabTitsHeartT;   // (your hands on someone else's breasts, the heart pressed: theirs - shown as your own would be)
             var beating = ClimaxOn || SequenceYours || SoloSeqOn || titsT >= 0;
             var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)(now - climaxAt) * 12f)) : 1f;
             Image(draw, "heart_base", centre, heart, 1f);
@@ -342,7 +342,7 @@ public sealed partial class Plugin {
         if(inDps) { if(HeartInDpsCan(now)) HeartInDps(); }
         // (fingering or stroking yourself: built up to - SoloClimax.cs)
         // (your hands on someone else's breasts: they come - GrabTits.cs; theirs already coming: nothing - never yours instead)
-        else if(GrabbingAnother) GrabTitsClimax();
+        else if(grabTits.GrabbingAnother) grabTits.GrabTitsClimax();
         else if(SoloSeqOn || OnYourself()) SoloSeqStart();
         else if(!ClimaxOn) { ClimaxStart(); if(ClimaxOn) CountClimax(); }   // (the big heart: a climax for the stats)
     }
@@ -351,7 +351,7 @@ public sealed partial class Plugin {
     private bool HeartClimaxCan(bool inDps, double now) {
         if(!Client.IsGPosing && HeartGposeActor() != 0) return true;
         if(inDps) return HeartInDpsCan(now);
-        if(GrabbingAnother) return GrabTitsCanClimax;
+        if(grabTits.GrabbingAnother) return grabTits.GrabTitsCanClimax;
         if(SoloSeqOn || OnYourself()) return !SoloSeqOn && !ClimaxOn && !ReceiverClimaxOn && !SequenceOn;
         return !ClimaxOn && MeHasPenis;
     }
@@ -370,7 +370,7 @@ public sealed partial class Plugin {
     // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
     // (fingering yourself: the heart too - its climax is your own, built up to)
     private bool HeartGoing(bool inDps) =>
-        StrokingYourself() || FingeringYourself() || toyPosing.ToyOnMe() || GrabbingTits || GrabbedTitsNow(SelfActor()?.Address ?? 0) || SoloSeqOn || inDps || cumGroup.Around.Length > 0 || ClimaxOn || SequenceYours;
+        StrokingYourself() || FingeringYourself() || toyPosing.ToyOnMe() || grabTits.GrabbingTits || grabbedBreasts.GrabbedTitsNow(SelfActor()?.Address ?? 0) || SoloSeqOn || inDps || cumGroup.Around.Length > 0 || ClimaxOn || SequenceYours;
 
     /// <summary>Something for Clean up (GPose: any fluid at all - all of it cleaned up).</summary>
     private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : keptFluid.Count > 0 && CumOnMe(me);
@@ -425,7 +425,7 @@ public sealed partial class Plugin {
 
     private void AimOther(nint shooter) {
         fromHeartButton = true;
-        try { if(GposeActorHasPenis(shooter) && !TitsComeLater(shooter, () => OtherClimaxStart(shooter, false))) OtherClimaxStart(shooter, false); } finally { fromHeartButton = false; }
+        try { if(GposeActorHasPenis(shooter) && !tits.TitsComeLater(shooter, () => OtherClimaxStart(shooter, false))) OtherClimaxStart(shooter, false); } finally { fromHeartButton = false; }
     }
 
     private void AimSolo(nint me, double now) {
@@ -459,7 +459,7 @@ public sealed partial class Plugin {
     private void SoloClimax(nint me, double now) {
         if(ClimaxOn || SoloSeqOn) return;   // (your own climax building already: it comes when it's built)
         // (between someone's breasts: they go quicker first - then this, again)
-        if(TitsComeLater(me, () => SoloClimax(me, clock.Elapsed.TotalSeconds))) return;
+        if(tits.TitsComeLater(me, () => SoloClimax(me, clock.Elapsed.TotalSeconds))) return;
         var givingInHole = false; var giving = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
             if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)

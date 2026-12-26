@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Numerics;
 using System.Text.Json;
 
 namespace GrabbySlappy;
@@ -9,7 +8,8 @@ namespace GrabbySlappy;
 // little, over and over, and milk comes out of it with each squeeze; only the breasts held, for as long as the key's
 // held. Only from someone with milk on (any of their Liquids' milk ticks): yours and your actors' here - a pair's by
 // their own plugin, asked by what's sent with your hands; everyone near sees it (sent with the liquids).
-public sealed partial class Plugin {
+internal sealed class MilkKey(Settings config, ActorSettings actorSettings, Holds holds, BreastGrips grips, Jets jets,
+    Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent, Func<nint, string> IdentOf) {
     private const float MilkHandSqueeze = 0.6f;   // (how much harder than a grab's own squeeze, at the most)
 
     // (whose breasts your hands milk now, and which: 1 their left, 2 their right - the UI's, read by the bone update)
@@ -20,7 +20,7 @@ public sealed partial class Plugin {
     internal static bool MilkOnFor(Settings s) => s.MilkDrips || s.MilkDripsDps || s.LactateOnClimax;
 
     /// <summary>(Every frame, UI - after the hands and Grab Tits) the key: which breasts your hands are on, and their squeeze.</summary>
-    private void UpdateMilkKey(bool held) {
+    internal void UpdateMilkKey(bool held) {
         var hands = holds.ActingNow.Hands;
         var now = clock.Elapsed.TotalSeconds;
         var list = new List<(nint On, int Sides)>(2);
@@ -29,7 +29,7 @@ public sealed partial class Plugin {
             if(milkKeyAt < 0) milkKeyAt = now;
             var phase = (now - milkKeyAt) % Jets.MilkHandEvery;
             var pulse = phase < Jets.MilkHandFlow ? (float)Math.Sin(Math.PI * phase / Jets.MilkHandFlow) : 0f;
-            int zoneL = GrabTitsZone(0), zoneR = GrabTitsZone(1);
+            int zoneL = BreastShape.GrabTitsZone(0), zoneR = BreastShape.GrabTitsZone(1);
             foreach(var h in hands) {
                 if(h is not { Releasing: false, Away: false } || h.Actor == 0 || !ObjectAlive(h.Actor) || DrawnLalafell(h.Actor)) continue;
                 if(h.Zone != zoneL && h.Zone != zoneR) continue;
@@ -39,9 +39,9 @@ public sealed partial class Plugin {
                 if(squeezing.Contains((h.Actor, h.Zone))) continue;
                 squeezing.Add((h.Actor, h.Zone));
                 // (squeezed a little more with each: on top of the grab's own squeeze - Grab Tits': as it has it this frame)
-                var spring = SpringFor(BodyFor(h.Actor), h.Zone);
-                var grabs = h.Fondle ? spring.BulgeTarget : -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
-                spring.BulgeTarget = grabs - spring.Zone.Squeeze * Strength * MilkHandSqueeze * pulse;
+                var spring = grips.SpringFor(BodyFor(h.Actor), h.Zone);
+                var grabs = h.Fondle ? spring.BulgeTarget : -spring.Zone.Squeeze * grips.Strength() * config.GrabSqueeze;
+                spring.BulgeTarget = grabs - spring.Zone.Squeeze * grips.Strength() * MilkHandSqueeze * pulse;
             }
         } else milkKeyAt = -1;
         // (let go of - the key, or the breast: back to the grab's own squeeze, if the hand's still on it)
@@ -49,8 +49,8 @@ public sealed partial class Plugin {
             if(squeezing.Contains(was) || !ObjectAlive(was.Actor)) continue;
             foreach(var h in hands)
                 if(h is { Releasing: false, Fondle: false } && h.Actor == was.Actor && h.Zone == was.Zone) {
-                    var spring = SpringFor(BodyFor(was.Actor), was.Zone);
-                    spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
+                    var spring = grips.SpringFor(BodyFor(was.Actor), was.Zone);
+                    spring.BulgeTarget = -spring.Zone.Squeeze * grips.Strength() * config.GrabSqueeze;
                 }
         }
         milkSqueezed.Clear();
@@ -59,7 +59,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Sent with your hands: whose breasts you're milking by hand, and which ("self": your own).</summary>
-    private string MilkKeyState() {
+    internal string MilkKeyState() {
         var list = milkHands;
         if(list.Length == 0 || SelfActor() is not { } me) return string.Empty;
         var text = new System.Text.StringBuilder();
@@ -83,7 +83,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update, before the liquids) the breasts milked by hand right now: yours - by your own hands or a
     /// pair's - and your actors' by yours; each only if its owner has milk on.</summary>
-    private void ApplyMilkHands() {
+    internal void ApplyMilkHands() {
         if(!config.Enabled || !config.CumOn) return;
         var me = SelfActor()?.Address ?? 0;
         foreach(var (on, sides) in milkHands) {

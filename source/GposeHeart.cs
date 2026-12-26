@@ -31,7 +31,7 @@ public sealed partial class Plugin {
         var shoots = giving || GposeActorHasPenis(actor);
         if(taking || !shoots) OtherReceiverStart(actor);
         if(!shoots) return;
-        if(!inside && TitsComeLater(actor, () => OtherClimaxStart(actor, false))) return;
+        if(!inside && tits.TitsComeLater(actor, () => OtherClimaxStart(actor, false))) return;
         OtherClimaxStart(actor, inside);
     }
 

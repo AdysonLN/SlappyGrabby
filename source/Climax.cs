@@ -138,7 +138,7 @@ public sealed partial class Plugin {
     private void ClimaxSyncState(StringBuilder text) {
         text.Append(flood.FloodSyncState()).Append(drips.HoleDripState());
         jets.FluidSyncState(text);
-        text.Append(GrabTitsState()).Append(MilkKeyState());
+        text.Append(grabTits.GrabTitsState()).Append(milkKey.MilkKeyState());
         if(climaxSyncCount != 0) text.Append(",\"cx\":").Append(climaxSyncCount);
         if(climaxStartCount != 0 && !SelfLalafell) text.Append(",\"cl\":[").Append(climaxStartCount).Append(climaxStartInside ? ",1]" : ",0]");
         if(!SelfLalafell) text.Append(cumAim.CumAimState(climaxStartCount));
@@ -149,8 +149,8 @@ public sealed partial class Plugin {
         flood.ReceiveFloodSync(remote, d);
         drips.ReceiveHoleDrip(remote, d);
         jets.ReceiveFluidSync(remote, d);
-        ReceiveGrabTits(remote, d);
-        ReceiveMilkKey(remote, d);
+        GrabTits.ReceiveGrabTits(remote, d);
+        MilkKey.ReceiveMilkKey(remote, d);
         CumAim.ReceiveCumAim(remote, d);
         CumGroup.Receive(remote, d);
         ReceiveSoloSeq(remote, d);
@@ -283,6 +283,13 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, bool Inside)> otherClimaxAsked = new();
     private int climaxStartCount;     // (your climaxes - sent: the others' plugins show yours)
     private bool climaxStartInside;
+
+    /// <summary>Whether this one's coming now (yours; anyone else's as shown here) - a little past the last shot.</summary>
+    private bool TitsComingFor(nint from, double now) {
+        if(from == (SelfActor()?.Address ?? 0)) return now - climaxAt < ClimaxLength + 0.5;
+        foreach(var o in otherClimaxes) if(o.Actor == from && now - o.At < ClimaxLength + 0.5) return true;
+        return false;
+    }
 
     /// <summary>(Logged out) nobody's there to come any more.</summary>
     private void OtherClimaxesForget() { otherClimaxAsked.Clear(); otherClimaxes.Clear(); }

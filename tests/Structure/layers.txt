@@ -227,6 +227,7 @@
   SurfaceWish
   TailFit
   TailFits
+  TitsData
   TouchArea
   Unseen
   WornLooks
@@ -274,6 +275,8 @@
   Bellies
   BodyRoom
   BoxedGlass
+  BreastGrips
+  BreastShape
   Cages
   CameraHold
   CameraWay
@@ -359,6 +362,8 @@
   GhostRun
   GlassIce
   GlassTops
+  GrabbedBreasts
+  GrabTits
   GripRow
   GposeActions
   Grips
@@ -431,6 +436,7 @@
   MetaEdit
   MetaGroup
   MetaOption
+  MilkKey
   MoanVoice
   ModMeta
   ModOptions
@@ -598,7 +604,7 @@
   Tipsiness
   TipsyScreen
   TitleTurns
-  TitsData
+  Tits
   TongueRig
   Top
   TopHold
@@ -674,7 +680,6 @@
   GposeHeart.cs
   GposeScene.cs
   GposeStance.cs
-  GrabTits.cs
   HandDemo.cs
   HandDps.cs
   HandDpsEdit.cs
@@ -701,7 +706,6 @@
   LeashSkins.cs
   LeashSpot.cs
   LegHandle.cs
-  MilkKey.cs
   MountRelease.cs
   Oral.cs
   PairBreak.cs
@@ -770,7 +774,6 @@
   TimelineSequence.cs
   TipDrawn.cs
   TipSync.cs
-  Tits.cs
   TouchPresets.cs
   Undress.cs
   WalkWithPair.cs

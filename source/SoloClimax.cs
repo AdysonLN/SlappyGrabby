@@ -46,7 +46,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Your own hand on you now - fingering or stroking: your climax is built up to.</summary>
-    internal bool OnYourself() => FingeringYourself() || StrokingYourself() || GrabbedTitsNow(SelfActor()?.Address ?? 0) || toyPosing.ToyOnMe();
+    internal bool OnYourself() => FingeringYourself() || StrokingYourself() || grabbedBreasts.GrabbedTitsNow(SelfActor()?.Address ?? 0) || toyPosing.ToyOnMe();
 
     internal bool SoloSeqStart() {
         if(SelfLalafell || SelfActor() == null || SoloSeqOn || ClimaxOn || ReceiverClimaxOn || SequenceOn || Client.IsGPosing) return false;

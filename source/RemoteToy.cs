@@ -402,8 +402,8 @@ public sealed partial class Plugin {
             case RemoteRing when PenisZone >= 0:
                 if(TargetFor(me, PenisZone, out target)) return true;
                 break;
-            case RemoteClamps when GrabTitsZone(side) is var breast and >= 0:
-                if(GrabTitsFrontVertex(me, 0, out var cloud, out var front)) vertex = side == 1 && cloud != null ? MirroredVertex(cloud, front) : front;
+            case RemoteClamps when BreastShape.GrabTitsZone(side) is var breast and >= 0:
+                if(breastShape.GrabTitsFrontVertex(me, 0, out var cloud, out var front)) vertex = side == 1 && cloud != null ? MirroredVertex(cloud, front) : front;
                 return TargetFor(me, breast, out target);
         }
         vertex = -1;

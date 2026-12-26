@@ -45,8 +45,8 @@ filled anew each frame, or each time it's worked out:
   Plugin.climaxMoved
   Plugin.strokeLifted
   Plugin.strokeAdjusted
-  Plugin.titsBent
-  Plugin.titsOthers
+  BreastShape.titsBent
+  Tits.titsOthers
   Wand.wandFelt
   Plugin.watchedNow
   PairEmotes.duoSigns

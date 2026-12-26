@@ -86,7 +86,7 @@ Bones | clits | openHoles.ApplyClits
 Bones | trace: mouth | () => headWatch.Trace("mouth")
 Bones | drip test | drips.ApplyDripTest
 Bones | fluids: starts | jets.PrepareJets
-Bones | milk by hand | ApplyMilkHands
+Bones | milk by hand | milkKey.ApplyMilkHands
 Bones | fluids | jets.ApplyFluidTest
 Bones | fluids: actors | jets.ApplyActorFluids
 Bones | fluids: others | jets.ApplyOthersFluids
@@ -176,7 +176,7 @@ UiOn | kiss | UpdateKiss
 UiOn | hug | UpdateHug
 UiOn | dps rest hands | UpdateDpsRest
 UiOn | crouch | UpdateCrouch
-UiOn | tits crouch | UpdateTitsCrouch
+UiOn | tits crouch | tits.UpdateTitsCrouch
 UiOn | command keys | UpdateCommandKeys
 UiOn | touch | UpdateTouchRefused
 UiOn | hold hands key | UpdateHoldHandsKey

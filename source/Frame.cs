@@ -180,7 +180,7 @@ public sealed partial class Plugin {
                 new("trace: mouth", () => headWatch.Trace("mouth")),
                 new("drip test", drips.ApplyDripTest),
                 new("fluids: starts", jets.PrepareJets),
-                new("milk by hand", ApplyMilkHands),
+                new("milk by hand", milkKey.ApplyMilkHands),
                 new("fluids", jets.ApplyFluidTest),
                 new("fluids: actors", jets.ApplyActorFluids),
                 new("fluids: others", jets.ApplyOthersFluids),
@@ -282,7 +282,7 @@ public sealed partial class Plugin {
                 new("hug", UpdateHug),
                 new("dps rest hands", UpdateDpsRest),
                 new("crouch", UpdateCrouch),
-                new("tits crouch", UpdateTitsCrouch),
+                new("tits crouch", tits.UpdateTitsCrouch),
                 new("command keys", UpdateCommandKeys),
                 new("touch", UpdateTouchRefused),
                 new("hold hands key", UpdateHoldHandsKey),
@@ -539,9 +539,9 @@ public sealed partial class Plugin {
 
     // (the milk key adds its squeeze to what the hands have done this frame)
     private void UpdateBreastHands() {
-        UpdateTitsHands();
-        UpdateGrabTitsEveryone();
-        UpdateMilkKey(CapturingKey == 0 && config.MilkKey != 0 && config.Enabled && CumOn && !SelfLalafell && ComboDown(config.MilkKey));
+        tits.UpdateTitsHands();
+        grabTits.UpdateGrabTitsEveryone();
+        milkKey.UpdateMilkKey(CapturingKey == 0 && config.MilkKey != 0 && config.Enabled && CumOn && !SelfLalafell && ComboDown(config.MilkKey));
     }
 
     /// <summary>Every frame (UI): the crouch key and the wheel - yours, an actor's whose hands the mouse has, or how far you're bent over something.</summary>

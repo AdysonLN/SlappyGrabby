@@ -480,7 +480,7 @@ public sealed partial class Plugin {
         HeadTrace("oral");
         using(Time("kiss: crouch")) CrouchAfterKisses();
         HeadTrace("crouch");
-        using(Time("kiss: tits")) ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)
+        using(Time("kiss: tits")) tits.ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)
         HeadTrace("tits");
         using(Time("kiss: stances held")) { stances.HandsBowsLeft(); stances.KissStancesHold(); }
         HeadTrace("legs");
