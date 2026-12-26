@@ -11,9 +11,9 @@ namespace GrabbySlappy;
 
 // Bones moved with all that hangs on them: what's below, and their other skeletons.
 internal static unsafe partial class Skeletons {
-    internal static unsafe int[] Subtree(Body body, hkaPose* pose, int root) {
+    internal static unsafe int[] Subtree(Body body, PoseView pose, int root) {
         if(body.Subtrees.TryGetValue(root, out var cached)) return cached;
-        var parents = pose->Skeleton->ParentIndices;
+        var parents = pose.Skeleton->ParentIndices;
         var list = new List<int> { root };
         // bones come after their parents, so one pass collects every descendant
         var inTree = new HashSet<int> { root };
@@ -45,12 +45,12 @@ internal static unsafe partial class Skeletons {
         return false;
     }
 
-    internal static unsafe void ResetToReference(Body body, hkaPose* pose, int root, HashSet<int> touched, float rootGrow = 1) {
+    internal static unsafe void ResetToReference(Body body, PoseView pose, int root, HashSet<int> touched, float rootGrow = 1) {
         // only the TURNS go back to the skeleton's rest: each bone's place against its parent (its length) and its size
         // stay as they are (the animation's, the body's, Customize+'s) - set from the rest too, the fingers came out
         // shorter and the palm bigger than drawn
-        var parents = pose->Skeleton->ParentIndices;
-        var reference = pose->Skeleton->ReferencePose;
+        var parents = pose.Skeleton->ParentIndices;
+        var reference = pose.Skeleton->ReferencePose;
         var tree = Subtree(body, pose, root);
         // (each bone against its parent as they are now - read all before any is moved)
         // (by its place in the tree, nothing made for it: this runs some 10 times for each hand every frame)
@@ -89,7 +89,7 @@ internal static unsafe partial class Skeletons {
     }
 
     /// <summary>Turns a bone and everything hanging off it round <paramref name="pivot"/> (model space).</summary>
-    internal static unsafe void RotateSubtree(Body body, hkaPose* pose, int root, Vector3 pivot, Quaternion turn, HashSet<int> touched, [CallerMemberName] string reader = "") {
+    internal static unsafe void RotateSubtree(Body body, PoseView pose, int root, Vector3 pivot, Quaternion turn, HashSet<int> touched, [CallerMemberName] string reader = "") {
         if(turn == Quaternion.Identity || !Moves(turn, pivot, pivot, reader)) return;
         foreach(var index in Subtree(body, pose, root)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -102,12 +102,12 @@ internal static unsafe partial class Skeletons {
             bone->Rotation.X = rotation.X; bone->Rotation.Y = rotation.Y; bone->Rotation.Z = rotation.Z; bone->Rotation.W = rotation.W;
             // (a lock of hair on the body's j_kami bones, bent before this turned it: noted as it is now - not taken for
             // new animation next frame, and bent again on top, if the pose stays frozen)
-            if(looseWritten.Count > 0 && looseWritten.TryGetValue(pose, index, out var loose) && loose.Valid && Same(was, loose.Result))
-                looseWritten[pose, index] = loose with { Result = *bone };
+            if(!pose.Copied && looseWritten.Count > 0 && looseWritten.TryGetValue(pose.Live, index, out var loose) && loose.Valid && Same(was, loose.Result))
+                looseWritten[pose.Live, index] = loose with { Result = *bone };
         }
     }
 
-    internal static unsafe void MoveSubtree(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched, [CallerMemberName] string reader = "") {
+    internal static unsafe void MoveSubtree(Body body, PoseView pose, int root, Vector3 by, HashSet<int> touched, [CallerMemberName] string reader = "") {
         if(by == Vector3.Zero || !Moves(Quaternion.Identity, by, by, reader)) return;
         foreach(var index in Subtree(body, pose, root)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);

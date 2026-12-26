@@ -19,7 +19,7 @@ internal sealed class GhostKept(string name, float grow = 0f) {
     private readonly Dictionary<string, Matrix4x4> captureBones = new();
 
     /// <summary>The bones as they are in a pose now. False: none of them there.</summary>
-    internal unsafe bool Capture(GhostHandMesh[] meshes, SkinCloud cloud, Body body, hkaPose* pose, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
+    internal unsafe bool Capture(GhostHandMesh[] meshes, SkinCloud cloud, Body body, PoseView pose, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
         capture.Skins.Clear();
         return CaptureGhostSkin(capture, meshes, cloud, body, pose, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true, captureBones);
     }

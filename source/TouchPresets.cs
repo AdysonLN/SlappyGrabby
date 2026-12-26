@@ -102,8 +102,8 @@ public sealed partial class Plugin {
     };
 
     /// <summary>Where you are against someone: 0 in front of them, 1 behind, 2 beside.</summary>
-    internal unsafe int ApproachOf(nint self, nint other) {
-        if(other == self || !Root(self, out var myAt, out _, out _) || !Root(other, out var theirAt, out var theirTurn, out _)) return 0;
+    internal unsafe int ApproachOf(nint self, nint other, Stance? stance = null) {
+        if(other == self || !Root(self, stance, out var myAt, out _, out _) || !Root(other, out var theirAt, out var theirTurn, out _)) return 0;
         var forward = Vector3.Transform(Vector3.UnitZ, theirTurn);
         var toMe = myAt - theirAt;
         var f = new Vector2(forward.X, forward.Z);

@@ -68,7 +68,7 @@ internal sealed partial class Arms {
 
     /// <summary>The arm that comes to a hand on it, and how (<paramref name="goal"/>) - or is on its way back from that (none). -1: neither.
     /// Yours: noted with the hold, for the pairs.</summary>
-    internal unsafe int MetArm(nint actor, HandHold?[] set, hkaPose* pose, bool local, bool preview, bool afterKiss, out Vector3 goal) {
+    internal unsafe int MetArm(nint actor, HandHold?[] set, PoseView pose, bool local, bool preview, bool afterKiss, out Vector3 goal) {
         goal = default;
         var met = -1;
         if(!preview && metArms.Count > 0)
@@ -134,7 +134,7 @@ internal sealed partial class Arms {
 
     /// <summary>The arm turned to where the hand on it is worked out: where it'll be, or as it's drawn if the hand goes along.
     /// Gives what's to be put back for drawing (MeetDrawn) - null: it's drawn as it is now.</summary>
-    internal unsafe MeetBack? MeetHand(nint actor, Body body, hkaPose* pose, HandHold?[] set, int met, Vector3 goal, bool local, bool preview, Vector3 rootScale, float dt, HashSet<int> touched) {
+    internal unsafe MeetBack? MeetHand(nint actor, Body body, PoseView pose, HandHold?[] set, int met, Vector3 goal, bool local, bool preview, Vector3 rootScale, float dt, HashSet<int> touched, SkinNow skinNow) {
         var s = SideName[met];
         if(!Read(pose, BoneIndex(body, pose, $"j_ude_a_{s}"), out var shoulder, out _) || !Read(pose, BoneIndex(body, pose, $"j_ude_b_{s}"), out var elbow, out _) ||
            !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _) || !MeetAxis(body, pose, out var up, out var front, out var axis)) return null;
@@ -200,7 +200,7 @@ internal sealed partial class Arms {
 
         void TurnTo(Vector3 turn) {
             MeetTurn(body, pose, met, axis, upperWay, default, turn, touched);
-            MetSkin(actor, pose, met);
+            MetSkin(actor, pose, met, skinNow);
         }
 
         // (its arm held, and the spot - the arm not turned yet - by where the hand is)
@@ -214,11 +214,11 @@ internal sealed partial class Arms {
     /// <summary>The hand's arm posed: this one as far as it's got.</summary>
     internal unsafe void MeetDrawn(nint actor, Body body, hkaPose* pose, int met, in MeetBack back, HashSet<int> touched) {
         MeetTurn(body, pose, met, back.Axis, back.UpperWay, back.Turn, back.Drawn, touched);
-        MetSkin(actor, pose, met);
+        MetSkin(actor, pose, met, skinNow);
     }
 
     /// <summary>The arm from one turn to another. <paramref name="upperWay"/>: which way the upper arm goes as animated.</summary>
-    private static unsafe void MeetTurn(Body body, hkaPose* pose, int met, Vector3 axis, Vector3 upperWay, Vector3 from, Vector3 to, HashSet<int> touched) {
+    private static unsafe void MeetTurn(Body body, PoseView pose, int met, Vector3 axis, Vector3 upperWay, Vector3 from, Vector3 to, HashSet<int> touched) {
         var s = SideName[met];
         var upper = BoneIndex(body, pose, $"j_ude_a_{s}");
         if(from == to || !Read(pose, upper, out var shoulder, out _)) return;
@@ -243,7 +243,7 @@ internal sealed partial class Arms {
     }
 
     /// <summary>That arm's skin, read already this frame maybe: again, as the arm is now.</summary>
-    private unsafe void MetSkin(nint actor, hkaPose* pose, int met) {
+    private static unsafe void MetSkin(nint actor, PoseView pose, int met, SkinNow skinNow) {
         if(Skin(actor) is not { } cloud) return;
         var body = BodyFor(actor);
         skinNow.Forget(actor, met);
@@ -251,7 +251,7 @@ internal sealed partial class Arms {
     }
 
     /// <summary>What an arm's turned round to come forward: across the shoulders.</summary>
-    private static unsafe bool MeetAxis(Body body, hkaPose* pose, out Vector3 up, out Vector3 front, out Vector3 axis) {
+    private static unsafe bool MeetAxis(Body body, PoseView pose, out Vector3 up, out Vector3 front, out Vector3 axis) {
         up = front = axis = default;
         if(!Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _) || !Read(pose, BoneIndex(body, pose, "j_kubi"), out var neck, out _) ||
            !Read(pose, BoneIndex(body, pose, "j_ude_a_l"), out var left, out _) || !Read(pose, BoneIndex(body, pose, "j_ude_a_r"), out var right, out _)) return false;

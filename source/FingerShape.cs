@@ -15,7 +15,7 @@ internal static class FingerShape {
 
     /// <summary>Each finger joint turned so it points (and rolls) the way the shape has it, in the hand's frame: the fingers' way
     /// (<paramref name="f"/>), the palm's (<paramref name="n"/>) and across.</summary>
-    internal static unsafe void PutFingers(Body body, hkaPose* pose, int side, float[] shape, Vector3 f, Vector3 n, Vector3 sAxis, HashSet<int> touched) {
+    internal static unsafe void PutFingers(Body body, PoseView pose, int side, float[] shape, Vector3 f, Vector3 n, Vector3 sAxis, HashSet<int> touched) {
         if(shape.Length < SignJoints.Length * 6) return;
         var s = SideName[side];
         var mirror = side == 0 ? -1f : 1f;   // (the shapes are a right hand's)

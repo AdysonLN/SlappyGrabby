@@ -606,7 +606,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     /// <summary>Whether this hold goes the new way: settled on its first frame - the bodies prepared by then - and kept,
     /// so an arm never changes from one way to the other while it's held (but for a kiss or the like, which only the plain
     /// way knows).</summary>
-    internal unsafe bool NewArmFor(HandHold hold, nint actor, hkaPose* pose, bool local, bool afterKiss) {
+    internal unsafe bool NewArmFor(HandHold hold, nint actor, PoseView pose, bool local, bool afterKiss) {
         if(hold.NewArm == false) return false;
         hold.NewArm = local && NewArmCould(hold, actor, pose, afterKiss);
         if(hold.NewArm != true) hold.Told = null;
@@ -614,7 +614,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     }
 
     /// <summary>...what it goes by, for the hover preview's too.</summary>
-    internal unsafe bool NewArmCould(HandHold hold, nint actor, hkaPose* pose, bool afterKiss) {
+    internal unsafe bool NewArmCould(HandHold hold, nint actor, PoseView pose, bool afterKiss) {
         var plain = !afterKiss && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && !Client.IsGPosing &&
             !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
             (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !needs.Kissing(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
@@ -629,7 +629,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     internal bool ArmReadyFor(nint me, nint them) => armScenes.TryGetValue(them, out var scene) && scene.Theirs is { } theirs && ArmBodyFresh(them, theirs) && ArmBodyFresh(me, scene.Mine);
 
     /// <summary>The bodies prepared for this hold, if they're still the ones there. (Riding: nobody else's - the plain way lets go.)</summary>
-    private unsafe ArmScene? SceneFor(HandHold hold, nint actor, hkaPose* pose) =>
+    private unsafe ArmScene? SceneFor(HandHold hold, nint actor, PoseView pose) =>
         (hold.Actor == actor || !needs.Riding()) && armScenes.TryGetValue(hold.Actor, out var scene) && (scene.Theirs == null) == (hold.Actor == actor) && SkeletonOf(scene.Mine, pose) && (scene.Theirs is not { } theirs || PoseOfThem(hold.Actor, theirs) != null) ? scene : null;
 
     /// <summary>Someone else's pose - null once they're gone or drawn with another skeleton than the one prepared.</summary>
@@ -639,7 +639,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         return pose != null && SkeletonOf(theirs, pose) ? pose : null;
     }
 
-    private static unsafe bool SkeletonOf(ArmBody made, hkaPose* pose) => made.Rig == Skeletons.Of(pose);
+    private static unsafe bool SkeletonOf(ArmBody made, PoseView pose) => made.Rig == Skeletons.Of(pose);
 
     /// <summary>
     /// A hand of yours on skin: its arm, worked out in the background, put on your bones - or, with none that can hold it there, left as
@@ -877,7 +877,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         return found;
     }
 
-    private static unsafe int ArmRoot(Body body, hkaPose* pose, int side) => BoneIndex(body, pose, side == 0 ? "j_sako_l" : "j_sako_r");
+    private static unsafe int ArmRoot(Body body, PoseView pose, int side) => BoneIndex(body, pose, side == 0 ? "j_sako_l" : "j_sako_r");
 
     /// <summary>An arm worked out on a body, as drawn, onto the bones.</summary>
     /// <remarks>All of it worked out first: with a number gone wrong anywhere, none of it gets to the bones.</remarks>
@@ -1049,7 +1049,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     /// <paramref name="only"/>: the one arm that's posed now, as told - it and the bone it hangs from (<paramref name="spine"/>: down to where that leans from),
     /// nothing else of them is asked for.
     /// </summary>
-    private unsafe void ReadArmBody(ArmBody made, nint actor, Body body, hkaPose* pose, int only = -1, bool spine = false) {
+    private unsafe void ReadArmBody(ArmBody made, nint actor, Body body, PoseView pose, int only = -1, bool spine = false) {
         var model = made.Model;
         var record = BodyFor(actor);
         var same = record.PreRig == made.Rig;
@@ -1061,13 +1061,13 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         var last = other && same && record.KissPosedFrame >= renderFrame - 2 && record.Drawn?.Length == made.Main &&
             record.ClimaxPosedFrame != renderFrame ? record.Drawn : null;
         var holding = other && drawn != null && needs.Holding(actor);
-        var parents = pose->Skeleton->ParentIndices;
+        var parents = pose.Skeleton->ParentIndices;
         int first = 0, end = made.Main;
         if(only >= 0) end = (first = parents[ArmRoot(body, pose, only)]) + 1;
         for(var j = 1; j < TwistJoints.Length && only >= 0 && spine; j++) first = parents[first];
         for(var i = first; i < end; i++) {
             if(last != null) { model[i] = Of(last[i]); continue; }
-            model[i] = Of(pose->ModelPose[i]);
+            model[i] = Of(pose.ModelPose[i]);
             if(delta == null) continue;
             model[i] *= delta[i];
             // (worked out through an inverse, its last column is a rounding off: APE takes no body with that)
@@ -1082,7 +1082,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
             model[made.Main + i] = Of(hung->ModelPose[index]);
             // (the face, the ears, the tail: still where the head and the hips are without the crouch)
             if(last != null && BoneIndex(body, pose, made.Data.Bones[made.Main + i].Name.Contains("sippo", StringComparison.Ordinal) ? "j_kosi" : "j_kao") is var by and >= 0 &&
-                Matrix4x4.Invert(Rigid(Of(pose->ModelPose[by])), out var undo)) {
+                Matrix4x4.Invert(Rigid(Of(pose.ModelPose[by])), out var undo)) {
                 model[made.Main + i] *= undo * Rigid(model[by]);
                 (model[made.Main + i].M14, model[made.Main + i].M24, model[made.Main + i].M34, model[made.Main + i].M44) = (0, 0, 0, 1);
             }
@@ -1097,8 +1097,8 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
             if(drawn != null) wasDrawn[top] = PlacedOf(drawn[top]);
             foreach(var index in tree) {
                 int parent = parents[index];
-                ref readonly var bone = ref pose->ModelPose.Data[index];
-                ref readonly var up = ref pose->ModelPose.Data[parent];
+                ref readonly var bone = ref pose.ModelPose.Data[index];
+                ref readonly var up = ref pose.ModelPose.Data[parent];
                 var own = made.Own[index] = new Placed(ToVector(bone.Translation), Quaternion.Normalize(TurnOf(bone)))
                     .Against(new(ToVector(up.Translation), Quaternion.Normalize(TurnOf(up))));
                 var change = made.Change[index] = turns != null ? RigidTurn(turns[index]) : Quaternion.Identity;

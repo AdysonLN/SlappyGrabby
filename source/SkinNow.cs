@@ -98,7 +98,7 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
     // ---------------------------------------------------------------- skin points right now (bone update)
 
     /// <summary>A skin bone's rest-to-drawn-now transform (cached per frame).</summary>
-    internal bool SkinBoneNow(Body body, hkaPose* pose, SkinCloud cloud, int slot, out Matrix4x4 m) {
+    internal bool SkinBoneNow(Body body, PoseView pose, SkinCloud cloud, int slot, out Matrix4x4 m) {
         m = Matrix4x4.Identity;
         var kept = Of(body.Actor, cloud);
         if(kept.Frame[slot] == renderFrame) { m = CrouchShownBone(body, pose, cloud, slot, kept.Now[slot]); return kept.Found[slot]; }
@@ -106,9 +106,10 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         kept.Found[slot] = false;
         var index = BoneIndex(body, pose, cloud.BoneNames[slot]);
         var inBody = index >= 0;
-        var bonePose = pose;
         // (not in the body's skeleton: the ears' / tail's, in the others)
-        if(!inBody && (!CachedAnyBone(body.Actor, cloud.BoneNames[slot], out bonePose, out index) || bonePose == null)) return false;
+        hkaPose* hung = null;
+        if(!inBody && (!CachedAnyBone(body.Actor, cloud.BoneNames[slot], out hung, out index) || hung == null)) return false;
+        PoseView bonePose = inBody ? pose : hung;
         // (only read when in sync - this is asked from the UI too, see Read)
         hkQsTransformf boneNow;
         // (posed by a kiss - crouched to reach, or a stance held after it: that's done after the hands in the frame, so
@@ -122,7 +123,7 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
             kept.Found[slot] = true;
             return true;
         }
-        if(bonePose->ModelInSync == 0 || !PeekModel(bonePose, index, out boneNow)) {
+        if(bonePose.ModelInSync == 0 || !PeekModel(bonePose, index, out boneNow)) {
             var bone = BoneAt(bonePose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return false;
             boneNow = *bone;
@@ -132,7 +133,7 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         // (your head hidden in first person: as posed - what's measured of it as drawn is down in the neck)
         m = cloud.RestUndo[slot] * DrawnBone.Now(now, PovHidden(bonePose, index), null, inBody ? DeltaOf(body, index) : null);
         kept.Now[slot] = m;
-        if(!inBody) m = kept.Now[slot] = m * moves.PhoneHung(body.Actor, bonePose);
+        if(!inBody) m = kept.Now[slot] = m * moves.PhoneHung(body.Actor, hung);
         kept.Found[slot] = true;
         m = CrouchShownBone(body, pose, cloud, slot, m);
         return true;
@@ -141,7 +142,7 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
     /// <summary>(Off the bone update) a bone of another of their skeletons - the hair's, the face's - moved as the crouch
     /// moved their head (a tail's: their hips): the body's are taken as drawn already (body.Drawn), these were standing.
     /// Not kept in the frame's record - the bone update reads them as they are.</summary>
-    private Matrix4x4 CrouchShownBone(Body body, hkaPose* pose, SkinCloud cloud, int slot, Matrix4x4 m) {
+    private Matrix4x4 CrouchShownBone(Body body, PoseView pose, SkinCloud cloud, int slot, Matrix4x4 m) {
         if(OnBoneThread || !moves.Crouched(body.Actor)) return m;
         var name = cloud.BoneNames[slot];
         if(BoneIndex(body, pose, name) >= 0) return m;   // (the body's own: as drawn already)
@@ -150,7 +151,7 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
     }
 
     /// <summary>Where a skin point is drawn right now, and its facing (its character's model space).</summary>
-    internal bool SkinPointNow(Body body, hkaPose* pose, SkinCloud cloud, SkinVertex v, out Vector3 at, out Vector3 normal) {
+    internal bool SkinPointNow(Body body, PoseView pose, SkinCloud cloud, SkinVertex v, out Vector3 at, out Vector3 normal) {
         at = default; normal = default;
         var sum = Vector3.Zero;
         var facing = Vector3.Zero;

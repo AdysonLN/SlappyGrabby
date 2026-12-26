@@ -592,12 +592,12 @@ internal sealed unsafe partial class HandPoser {
         solve.Met = false;
         var meetLead = false;
         if(def.Kind == ZoneKind.Hand) {
-            if(meetKind >= 0) solve.Met = old.PoseMeet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape, out meetElbow);
+            if(meetKind >= 0) solve.Met = old.PoseMeet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape, out meetElbow);
             if(!solve.Met) {
                 meetShape = null;
                 meetElbow = null;
                 solve.Met = meetFacing
-                    ? old.FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead)
+                    ? old.FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead)
                     : old.HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead);
             }
         }
@@ -843,7 +843,7 @@ internal sealed unsafe partial class HandPoser {
         var reachOn = SafeNormal(onSkinAt - shoulderAt, fingers);
         // the area's hand shape (cheek, head, shoulder, back...): its fingers' way on that body
         // (someone else: from in front of them, behind or beside - each its own hand shapes)
-        var approach = hold.Actor != actor ? old.ApproachOf(actor, hold.Actor) : 0;
+        var approach = hold.Actor != actor ? old.ApproachOf(actor, hold.Actor, set.Pose.Stance) : 0;
         var clickedHere = hold.ClickedVertex >= 0 && hold.ClickedCloud == skinCloud && hold.ClickedVertex < skinCloud.Vertices.Count;
         if(hold.PresetVertex != hold.ClickedVertex || hold.PresetApproach != approach) {
             hold.PresetVertex = hold.ClickedVertex;

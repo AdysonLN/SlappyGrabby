@@ -262,6 +262,7 @@ internal sealed class Headless {
         if(to.IsInstanceOfType(value)) return value;
         if(to.IsEnum) return Enum.ToObject(to, value);
         if(to == typeof(nint)) return (nint)Convert.ToInt64(value);
+        if(value is Pointer) return to.IsPointer ? value : View(value);
         if(value is Array from && to.IsArray) {
             var array = Array.CreateInstance(to.GetElementType()!, from.Length);
             for(var i = 0; i < from.Length; i++) array.SetValue(Fit(from.GetValue(i), to.GetElementType()!), i);
@@ -277,6 +278,12 @@ internal sealed class Headless {
         return Convert.ChangeType(value, to);
     }
 
+    /// <summary>A pose (a boxed hkaPose*) as the plugin hands it on: one of the game's - or a copy, its bones written straight.</summary>
+    public static object View(object pose, bool copy = false, object? stance = null) {
+        var view = Kind("PoseView")!;
+        return copy ? view.GetMethod("Copy")!.Invoke(null, [pose, stance])! : view.GetMethod("op_Implicit")!.Invoke(null, [pose])!;
+    }
+
     public static void Set(object of, string field, object? value) { var f = Known(of.GetType(), field); f.SetValue(of, Fit(value, f.FieldType)); }
 
     /// <summary>One of its methods, named as a field is: "characterStatus.Pick", "ToySelf|ownToys.ToySelf".</summary>
@@ -289,6 +296,8 @@ internal sealed class Headless {
             var all = (dot < 0 ? Homes : [on.GetType()]).SelectMany(t => t.GetMethods(Any)).Where(m => m.Name == name && m.GetParameters().Length == args.Length).ToArray();
             if(all.Length == 0) continue;
             var one = all.Single();
+            var takes = one.GetParameters();
+            for(var i = 0; i < args.Length; i++) if(args[i] is Pointer) args[i] = Fit(args[i], takes[i].ParameterType);
             try { return one.Invoke(one.IsStatic ? null : on, args); }
             catch(TargetInvocationException ex) { throw new InvalidOperationException($"{name}: {ex.InnerException}", ex.InnerException); }
         }

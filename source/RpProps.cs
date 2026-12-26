@@ -1150,8 +1150,8 @@ public sealed partial class Plugin {
     }
 
     /// <summary>This hand's own form, from its skeleton at rest.</summary>
-    private unsafe RpHandForm? RpFormOf(Body body, hkaPose* pose, int side) {
-        if(pose == null || pose->Skeleton == null) return null;
+    private unsafe RpHandForm? RpFormOf(Body body, PoseView pose, int side) {
+        if(pose.None || pose.Skeleton == null) return null;
         var rig = Skeletons.Of(pose);
         if(rig.HandForms[side] is { } had) return had;
         // (which way out of the palm is, is learned from it posed)

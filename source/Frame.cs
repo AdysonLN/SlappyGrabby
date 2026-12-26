@@ -319,8 +319,6 @@ public sealed partial class Plugin {
         configOverride = null;
         handsScoped = null;
         selfScoped = null;
-        handPreviewPose = null;
-        previewStance = null;
     }
 
     /// <summary>/slappy step fail [name] [seconds] (dev): that part of the frame throws for so long - the others go on, and it comes back.</summary>

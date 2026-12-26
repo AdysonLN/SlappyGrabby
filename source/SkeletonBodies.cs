@@ -97,11 +97,11 @@ internal static unsafe partial class Skeletons {
         return body;
     }
 
-    internal static unsafe int BoneIndex(Body body, hkaPose* pose, string name) => BoneNames(body, pose).TryGetValue(name, out var index) ? index : -1;
+    internal static unsafe int BoneIndex(Body body, PoseView pose, string name) => BoneNames(body, pose).TryGetValue(name, out var index) ? index : -1;
 
     /// <summary>The skeleton's bones by name - and what's kept for another skeleton let go of.</summary>
-    internal static unsafe Dictionary<string, int> BoneNames(Body body, hkaPose* pose) {
-        if(body.Rig is { } had && had.IsNow(pose->Skeleton)) return had.Names;   // (asked thousands of times a frame)
+    internal static unsafe Dictionary<string, int> BoneNames(Body body, PoseView pose) {
+        if(body.Rig is { } had && had.IsNow(pose.Skeleton)) return had.Names;   // (asked thousands of times a frame)
         var rig = Skeletons.Of(pose);
         if(rig != body.Rig) {
             body.Rig = rig;

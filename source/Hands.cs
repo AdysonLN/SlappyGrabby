@@ -324,7 +324,7 @@ public sealed partial class Plugin {
     }
 
     private bool TryPlanHands(IGameObject self, Target first, Target? second, int? onlySide, int clicked, float reachFactor,
-        bool preview, out (List<Target> Targets, int[] Sides, float[] LooseAt) plan, bool anyReach = false) {
+        bool preview, out (List<Target> Targets, int[] Sides, float[] LooseAt) plan, bool anyReach = false, Stance? stance = null) {
         plan = default;
         var pick = preview ? previewTargets : new List<Target>(2);
         if(preview) pick.Clear();
@@ -336,7 +336,7 @@ public sealed partial class Plugin {
         var sides = preview ? previewSides[pick.Count - 1] : new int[pick.Count];
         var fixedPreview = preview && pick.Count == 1 && onlySide.HasValue;
         if(!fixedPreview)
-            for(var i = 0; i < pick.Count; i++) sides[i] = HandFor(self.Address, pick[i]);
+            for(var i = 0; i < pick.Count; i++) sides[i] = HandFor(self.Address, pick[i], stance);
         if(fixedPreview) sides[0] = onlySide.GetValueOrDefault();
         else if(pick[0].Actor == self.Address) {
             // yourself: a left cheek / breast always the left hand, a right one the right hand; the penis: the button's hand
@@ -349,7 +349,7 @@ public sealed partial class Plugin {
         } else {
             // someone else: your closest hand (both: whichever way round reaches less)
             var body = BodyFor(self.Address);
-            if(Root(self.Address, out var at, out var turn, out var scale) &&
+            if(Root(self.Address, stance, out var at, out var turn, out var scale) &&
                 ModelPoint(self.Address, body, "j_ude_a_l", out var shoulderL) && ModelPoint(self.Address, body, "j_ude_a_r", out var shoulderR)) {
                 Vector3 l = at + Vector3.Transform(shoulderL * scale, turn), r = at + Vector3.Transform(shoulderR * scale, turn);
                 if(pick.Count == 1) sides[0] = Vector3.Distance(l, pick[0].Centre) <= Vector3.Distance(r, pick[0].Centre) ? 0 : 1;
@@ -396,7 +396,7 @@ public sealed partial class Plugin {
             if(zoneDef.Kind is not (ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair)) continue;
             var handBody = HandBody(self.Address);
             if(!ModelPoint(self.Address, handBody, $"j_ude_a_{SideName[sides[i]]}", out var shoulderModel) ||
-                !Root(self.Address, out var selfAt, out var selfTurn, out var selfScale)) continue;
+                !Root(self.Address, stance, out var selfAt, out var selfTurn, out var selfScale)) continue;
             var shoulderWorld = selfAt + Vector3.Transform(CrouchShown(self.Address, shoulderModel, Crouching.ShiftChest) * selfScale, selfTurn);
             // (the circle you took, else the bit nearest the shoulder)
             var nearT = pick[i].Along;
@@ -409,7 +409,7 @@ public sealed partial class Plugin {
                 // (or as it hangs, as far past your arm's length as any grab - but inside where a hand let go of it takes it again,
                 // so it's never let go of for being there. Just past arm's length a lock of hair was the mouse's grab: no hand, and
                 // nothing on a pair's screen. Not while walking over to it: that much closer first, as ever)
-                HandReaches(self.Address, sides[i], nearAt, out var looseReach, out var looseDistance);
+                HandReaches(self.Address, sides[i], nearAt, out var looseReach, out var looseDistance, stance);
                 var takenAgain = looseReach * (1 + config.LetGoPast / 100f - 0.13f);
                 var fits = looseReach > 0 && (looseDistance - lineLength * nearT * 0.8f <= MathF.Min(looseReach + 0.06f, takenAgain) ||
                     reachFactor >= 1f && looseDistance <= MathF.Min(looseReach * GrabStretch + 0.06f, takenAgain));
@@ -424,7 +424,7 @@ public sealed partial class Plugin {
             if(!float.IsNaN(looseAt[i])) continue;   // (checked above)
             if(ZoneDef.All[pick[i].Zone].Kind == ZoneKind.Hand) continue;
             var aimAt = pick[i].Centre + outward * (0.03f + (HandDistanceLocked ? LockedHandDistance : config.HandDistance));
-            var reaches = HandReaches(self.Address, sides[i], aimAt, out var armReach, out var armDistance);
+            var reaches = HandReaches(self.Address, sides[i], aimAt, out var armReach, out var armDistance, stance);
             // (why not, for the log: how far the shoulder is from it, the arm's reach, how much higher / lower it is)
             if(!preview) handsMissWhy = $"{(sides[i] == 0 ? "left" : "right")} hand {armDistance:0.00} m from it, reaches {armReach * GrabStretch + 0.06f:0.00}, it's {aimAt.Y - ActorAt(self.Address).Y:0.00} m up from your feet";
             if(!reaches && !anyReach) return false;
@@ -444,12 +444,12 @@ public sealed partial class Plugin {
         return side;
     }
 
-    internal static int HandFor(nint self, Target t) {
+    internal static int HandFor(nint self, Target t, Stance? stance = null) {
         var bone = ZoneDef.All[t.Zone].Bone;
         var partSide = bone.EndsWith("_l", StringComparison.Ordinal) ? 0 : bone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
         if(partSide >= 0) return t.Actor == self ? partSide : 1 - partSide;
         if(ZoneDef.All[t.Zone].Kind == ZoneKind.Penis) return 1;   // the penis: right hand (like the animation the grip came from)
-        return ToSelfModel(self, t.Centre, out var local) && local.X < 0 ? 1 : 0;
+        return ToSelfModel(self, t.Centre, out var local, stance) && local.X < 0 ? 1 : 0;
     }
 
     /// <summary>Any hand holding this part - yours or a paired player's.</summary>
@@ -1010,20 +1010,20 @@ public sealed partial class Plugin {
         return false;
     }
 
-    internal static bool ToSelfModel(nint actor, Vector3 world, out Vector3 local) {
+    internal static bool ToSelfModel(nint actor, Vector3 world, out Vector3 local, Stance? stance = null) {
         local = default;
-        if(!Root(actor, out var at, out var turn, out var scale)) return false;
+        if(!Root(actor, stance, out var at, out var turn, out var scale)) return false;
         local = Vector3.Transform(world - at, Quaternion.Inverse(turn)) / scale;
         return true;
     }
 
     /// <summary>Can that hand get its wrist near <paramref name="world"/>? (shoulder to point, against arm length)</summary>
-    private bool HandReaches(nint actor, int side, Vector3 world, out float reach, out float distance) {
+    private bool HandReaches(nint actor, int side, Vector3 world, out float reach, out float distance, Stance? stance = null) {
         reach = distance = 0;
         var body = HandBody(actor);
         var s = SideName[side];
         if(!ModelPoint(actor, body, $"j_ude_a_{s}", out var shoulder) || !ModelPoint(actor, body, $"j_ude_b_{s}", out var elbow) ||
-            !ModelPoint(actor, body, $"j_te_{s}", out var wrist) || !ToSelfModel(actor, world, out var local)) return false;
+            !ModelPoint(actor, body, $"j_te_{s}", out var wrist) || !ToSelfModel(actor, world, out var local, stance)) return false;
         reach = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist);
         distance = Vector3.Distance(shoulder, local);
         // a little slack: the palm sits past the wrist - and as far past your arm's length as a held spot can get before
@@ -1349,7 +1349,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Bends a finger: each joint turns toward the palm side by <paramref name="degrees"/>, carrying the rest.</summary>
-    internal static unsafe void Curl(Body body, hkaPose* pose, string[] joints, Vector3 palmNormal, float degrees, HashSet<int> touched) {
+    internal static unsafe void Curl(Body body, PoseView pose, string[] joints, Vector3 palmNormal, float degrees, HashSet<int> touched) {
         if(MathF.Abs(degrees) < 0.01f) return;
         var lastDir = Vector3.Zero;
         for(var j = 0; j < joints.Length; j++) {

@@ -17,7 +17,7 @@ internal static unsafe partial class Skeletons {
 
     internal static int Count => known.Count;
 
-    internal static Rig Of(hkaPose* pose) => Of(pose->Skeleton);
+    internal static Rig Of(PoseView pose) => Of(pose.Skeleton);
 
     internal static Rig Of(hkaSkeleton* skeleton) {
         var had = known.TryGetValue((nint)skeleton, out var rig);

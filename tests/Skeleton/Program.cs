@@ -92,7 +92,7 @@ internal static unsafe partial class Program {
 
     private static Type Of(string type) => Headless.Dll.GetType("GrabbySlappy." + type, true)!;
     private static void Phase() => Of("Presence").GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
-    private static object Rig(Place p) => Of("Skeletons").GetMethod("Of", Headless.Any, [typeof(hkaPose*)])!.Invoke(null, [Pointer.Box(p.Pose, typeof(hkaPose*))])!;
+    private static object Rig(Place p) => Of("Skeletons").GetMethod("Of", Headless.Any, [Headless.Kind("PoseView")!])!.Invoke(null, [Headless.View(Ptr(p))])!;
     private static object? Call(string method, params object?[] args) => h.Call(method, args);
     private static object Ptr(Place p) => Pointer.Box(p.Pose, typeof(hkaPose*));
     private static bool Same(Quaternion a, Quaternion b) => MathF.Abs(Quaternion.Dot(a, b)) > 0.99999f;
@@ -496,7 +496,7 @@ internal static unsafe partial class Program {
         object? OfSkin(string method, params object?[] args) => Of("SkinNow").GetMethods(Headless.Any).Single(m => m.Name == method && m.GetParameters().Length == args.Length).Invoke(h.Get("skinNow"), args);
         float PointOn(nint who, Place p, object skin, int slot) {
             var point = Headless.New("SkinVertex", ("Bones", new[] { slot }), ("Weights", new[] { 1f }), ("RestNormal", Vector3.UnitZ));
-            object?[] args = [Call("BodyFor", who), Ptr(p), skin, point, null, null];
+            object?[] args = [Call("BodyFor", who), Headless.View(Ptr(p)), skin, point, null, null];
             return (bool)OfSkin("SkinPointNow", args)! ? ((Vector3)args[4]!).X : float.NaN;
         }
         void MoveTo(Place p, float x) { for(var i = 0; i < p.Pose->ModelPose.Length; i++) p.Pose->ModelPose.Data[i].Translation.X = x; }
@@ -630,7 +630,7 @@ internal static unsafe partial class Program {
         Case("...and a body made for the arms: another skeleton's isn't taken for it", () => {
             var (_, p, _, _) = Skinned();
             var made = Headless.New("ArmBody", ("Rig", Rig(p)), ("Main", 2));
-            bool Its() => (bool)Of("Arms").GetMethod("SkeletonOf", Headless.Any)!.Invoke(null, [made, Ptr(p)])!;
+            bool Its() => (bool)Of("Arms").GetMethod("SkeletonOf", Headless.Any)!.Invoke(null, [made, Headless.View(Ptr(p))])!;
             var same = Its();
             Phase();
             var next = Its();

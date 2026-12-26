@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // The upper body turned and bent after what the hands hold, the head kept where it looked.
 internal sealed unsafe partial class HandPoser {
     /// <summary>Is the upper body free to go with a hand: stood on their own, no one's hands, phone, kiss or DPS on it.</summary>
-    internal unsafe bool UpperBodyFree(nint actor, Body body, hkaPose* pose, int side) {
+    internal unsafe bool UpperBodyFree(nint actor, Body body, PoseView pose, int side) {
         var mine = SelfActor()?.Address == actor;
         var remote = mine ? null : old.RemoteFor(actor);
         if(!(mine ? config.GrabTwist : remote?.GrabTwist ?? true) || !old.PhoneHipsFree(actor)) return false;
@@ -21,7 +21,7 @@ internal sealed unsafe partial class HandPoser {
     }
 
     /// <summary>The upper body's bones as the game has them this frame, noted as an arm's are - it's about to be turned.</summary>
-    internal unsafe void StartUpperBody(nint actor, Body body, hkaPose* pose, Dictionary<int, hkQsTransformf> starts) {
+    internal unsafe void StartUpperBody(nint actor, Body body, PoseView pose, Dictionary<int, hkQsTransformf> starts) {
         var back = BoneIndex(body, pose, TwistJoints[0]);
         if(back < 0) return;
         foreach(var index in Subtree(body, pose, back)) {
@@ -36,15 +36,15 @@ internal sealed unsafe partial class HandPoser {
 
     /// <summary>The upper body turned to help a hand get there - the head left facing as it was. Returns the chest's turn (model
     /// space).</summary>
-    internal unsafe Quaternion TurnUpperBody(nint actor, Body body, hkaPose* pose, Quaternion heading, Vector3 by, float outward, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched) {
+    internal unsafe Quaternion TurnUpperBody(nint actor, Body body, PoseView pose, Quaternion heading, Vector3 by, float outward, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched) {
         if(!float.IsFinite(by.LengthSquared()) || by.LengthSquared() < 1e-6f || !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out var headWas)) return Quaternion.Identity;
         var all = TurnSpine(body, pose, heading, by, outward, touched);
-        MoveHungSkeletons(actor, pose, starts);
+        MoveHungSkeletons(actor, pose.Live, starts);
         KeepHeadOnTarget(actor, body, pose, headWas, 1f, touched);
         return all;
     }
 
-    internal static unsafe Quaternion TurnSpine(Body body, hkaPose* pose, Quaternion heading, Vector3 by, float outward, HashSet<int> touched) {
+    internal static unsafe Quaternion TurnSpine(Body body, PoseView pose, Quaternion heading, Vector3 by, float outward, HashSet<int> touched) {
         var all = Quaternion.Identity;
         for(var j = 0; j < TwistJoints.Length; j++) {
             var joint = BoneIndex(body, pose, TwistJoints[j]);
@@ -87,7 +87,7 @@ internal sealed unsafe partial class HandPoser {
 
     /// <summary>The body turned, leant, bent or crouched to a reach carries the head with it - off the one the game has it
     /// looking at. Given back by the neck and the head (half each, at most 80°): the head as the game had it, on them.</summary>
-    private unsafe void KeepHeadOnTarget(nint actor, Body body, hkaPose* pose, Quaternion was, float weight, HashSet<int> touched) {
+    private unsafe void KeepHeadOnTarget(nint actor, Body body, PoseView pose, Quaternion was, float weight, HashSet<int> touched) {
         var neck = BoneIndex(body, pose, "j_kubi");
         var head = BoneIndex(body, pose, "j_kao");
         if(neck < 0 || head < 0 || !Read(pose, head, out _, out var now) || !Read(pose, neck, out var neckAt, out _)) return;
@@ -115,7 +115,7 @@ internal sealed unsafe partial class HandPoser {
             if(float.IsFinite(rest.W)) RotateSubtree(body, pose, head, headAt, rest, touched);
         }
         // (the face's, hair's, ears' skeletons hung on the head: with it)
-        MoveHungSkeletons(actor, pose, bases);
+        MoveHungSkeletons(actor, pose.Live, bases);
         // (the legs' and the turn's record of these bones kept true to what's drawn)
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -130,7 +130,7 @@ internal sealed unsafe partial class HandPoser {
     /// <summary>Someone's back turned toward what their hands hold when it's off to one side or behind them - so
     /// grabbing someone and turning round, the body twists to keep them, not just the arm. Done after the legs (a crouch),
     /// before the arms are posed. True: turned some.</summary>
-    private unsafe bool HandsTwist(nint actor, Body body, hkaPose* pose, HandHold?[] hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool may) {
+    private unsafe bool HandsTwist(nint actor, Body body, PoseView pose, HandHold?[] hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool may) {
         using var timing = old.Time("hands: twist");
         var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : old.RemoteFor(actor)?.GrabTwist ?? true;
         if(!may || old.carryPosed.Contains(actor) || old.carryCarriers.Contains(actor) || old.kissWeight.ContainsKey(actor)) on = false;
@@ -184,7 +184,7 @@ internal sealed unsafe partial class HandPoser {
             if(float.IsFinite(turn.W)) RotateSubtree(body, pose, joint, pivot, turn, twistTouched);
         }
         // (the face's, hair's, ears' skeletons hung on the head moved with it - else the head stayed facing ahead)
-        MoveHungSkeletons(actor, pose, bases);
+        MoveHungSkeletons(actor, pose.Live, bases);
         // noted: our turn (to undo if the pose freezes), and the legs' record of these bones kept true to what's drawn
         written.Clear();
         foreach(var index in tree) {
@@ -233,7 +233,7 @@ internal sealed unsafe partial class HandPoser {
     /// now: the body doesn't go in and out with it), 45 degrees at most, both hands: the more. Kept till it's clearly
     /// different, let up only once well in reach; eased, and on only as much as the fingering hand is. After the legs and
     /// the turn, before the arms are posed; the bones moved go in <paramref name="touched"/>. True: bent some.</summary>
-    private unsafe bool FingerReachBend(nint actor, Body body, hkaPose* pose, HandHold?[] hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, HashSet<int> touched) {
+    private unsafe bool FingerReachBend(nint actor, Body body, PoseView pose, HandHold?[] hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, HashSet<int> touched) {
         using var timing = old.Time("hands: reach bend");
         var on = !Seated(actor) && !old.carryPosed.Contains(actor) && !old.carryCarriers.Contains(actor) && !old.kissWeight.ContainsKey(actor);
         // (their mouth on someone: the body's where the mouth needs it - a bend would take the head off it)
@@ -261,7 +261,7 @@ internal sealed unsafe partial class HandPoser {
                 *bone = mine.Base;
             }
         // (the face's, hair's skeletons hung on the head: back with it)
-        if(putBack != null) MoveHungSkeletons(actor, pose, putBack);
+        if(putBack != null) MoveHungSkeletons(actor, pose.Live, putBack);
         using var lentSpineAt = Spare.Array(3, out Vector3[] spineAt);
         for(var j = 0; j < 3 && on; j++) if(!Read(pose, spine[j], out spineAt[j], out _)) on = false;
         var left = Vector3.UnitX;   // (model: left x up = front - turned round it, up goes to the front)
@@ -338,7 +338,7 @@ internal sealed unsafe partial class HandPoser {
             if(float.IsFinite(back.W)) RotateSubtree(body, pose, neck, neckAt, back, bendTouched);
         }
         // (the face's, hair's, ears' skeletons hung on the head moved with it)
-        MoveHungSkeletons(actor, pose, bases);
+        MoveHungSkeletons(actor, pose.Live, bases);
         // noted: our bend (to undo if the pose freezes), the legs' record of these bones kept true to what's drawn - and
         // posed by the hands this frame (what comes later in it carries on from the bend)
         written.Clear();

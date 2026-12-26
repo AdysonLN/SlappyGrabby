@@ -114,9 +114,7 @@ public sealed partial class Plugin {
     private void WeaponsNoteOf(nint who) {
         if(LooseModels.IsLooseBody(who)) return;
         using var _ = Time("weapons: noted");
-        var stance = previewStance;   // (where they stand, not where a hand's tried from: HandPreview.cs)
-        previewStance = null;
-        try { WeaponsSeat(who); } catch(Exception ex) { frameLists?.Bones.Say("weapons couldn't be noted", "weapons", ex); } finally { previewStance = stance; }
+        try { WeaponsSeat(who); } catch(Exception ex) { frameLists?.Bones.Say("weapons couldn't be noted", "weapons", ex); }
     }
 
     /// <summary>How each of their weapons sits on its limb, as the game's put it.</summary>

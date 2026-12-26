@@ -25,7 +25,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
     private readonly HandSolve[] handSolves = HandSolve.Both();   // (the hands being posed, left and right, and with them the set they are: HandSolve.cs)
 
     /// <summary>The palm's facing (PalmOf) - the other way, if that's how you've set it.</summary>
-    internal unsafe bool PalmNormal(Body body, hkaPose* pose, int side, out Vector3 normal, out Vector3 fingers, out Vector3 palmCentre) {
+    internal unsafe bool PalmNormal(Body body, PoseView pose, int side, out Vector3 normal, out Vector3 fingers, out Vector3 palmCentre) {
         if(!PalmOf(body, pose, side, out normal, out fingers, out palmCentre)) return false;
         if(config.FlipPalm) normal = -normal;
         return true;
@@ -43,20 +43,17 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
     /// <summary>Poses one character's arms and hands onto what they hold. <paramref name="local"/>: yours (the debug
     /// overlay is drawn for these). <paramref name="cheap"/>: a pair's, some way off - without the fine work.</summary>
     internal unsafe void ApplyHandSet(nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs = false, bool afterKiss = false, bool cheap = false) =>
-        ApplyHandSet(actor, hands, local, followed, legs, afterKiss, cheap, null, null, 0f);
+        ApplyHandSet(Pose(actor, out _), actor, hands, local, followed, legs, afterKiss, cheap, null, lastDt);
 
-    /// <summary>The ghost's hands, put on a pose of its own and taken down in <paramref name="mesh"/>. Asked of the ghost's own HandPoser: what it
-    /// eases is nobody else's.</summary>
-    internal unsafe void PoseGhost(nint actor, HandHold?[] hands, List<nint> followed, hkaPose* pose, GhostMesh mesh, float step) =>
-        ApplyHandSet(actor, hands, false, followed, false, false, false, pose, mesh, step);
+    /// <summary>The ghost's hands, put on a copy of its owner's pose and taken down in <paramref name="mesh"/>. Asked of the ghost's own HandPoser:
+    /// what it eases is nobody else's.</summary>
+    internal void PoseGhost(PoseView copy, nint actor, HandHold?[] hands, List<nint> followed, GhostMesh mesh, float step) =>
+        ApplyHandSet(copy, actor, hands, false, followed, false, false, false, mesh, step);
 
-    private unsafe void ApplyHandSet(nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs, bool afterKiss, bool cheap,
-        hkaPose* previewPose, GhostMesh? previewMesh, float previewStep) {
-        var preview = previewPose != null;
-        var pose = preview ? previewPose : Pose(actor, out _);
-        if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
+    private void ApplyHandSet(PoseView pose, nint actor, HandHold?[] hands, bool local, List<nint> followed, bool legs, bool afterKiss, bool cheap, GhostMesh? previewMesh, float dt) {
+        var preview = previewMesh != null;
+        if(pose.None || pose.ModelInSync == 0 || !Root(actor, pose.Stance, out var rootAt, out var rootTurn, out var rootScale)) return;
         var body = HandBody(actor);
-        var dt = preview ? previewStep : lastDt;
         // (perf timings on: where a set of hands' time goes, part by part - "set: ...")
         var phase = old.Time("set: 0 start, legs, body");
         // (a hand DPS: the arm alone reaches the shaft, from the shoulder - no crouching, leaning or turning to it)
@@ -95,7 +92,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
             BendFingers(solve);
             FinishHand(solve);
         }
-        if(set.MetBack is { } goesBack) arms.MeetDrawn(actor, body, pose, set.MetArm, goesBack, touched);
+        if(set.MetBack is { } goesBack) arms.MeetDrawn(actor, body, pose.Live, set.MetArm, goesBack, touched);
         PhaseEnd(ref phase);
         LeaveBody(set, followed);
     }
@@ -159,14 +156,14 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         if(headLook > 0f && !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out headWas)) headLook = 0f;
         if(legs) {
             var kissedWas = BodyFor(actor).KissPosedFrame;
-            old.HandsLegs(actor, body, pose, hands, rootAt, rootTurn, rootScale);
+            old.HandsLegs(actor, body, pose.Live, hands, rootAt, rootTurn, rootScale);
             if(local && kissedWas != renderFrame && BodyFor(actor).KissPosedFrame == renderFrame) arms.ArmLegsTook();
         }
         // (what a hand blends in from / out to: the arm as the body now has it - crouched, bowed. From the arm as it was
         // before the legs moved the body, a hand reaching from a crouch - or let go in one - jumped half a metre: to where
         // the arm would be standing up)
         // (leant for the rebuilt arm as a hand DPS starts: back up from it, not dropped at once)
-        var leant = !afterKiss && (local ? arms.ArmLeant && Objects.LocalPlayer?.Address == actor : arms.ToldLeant(actor));
+        var leant = !preview && !afterKiss && (local ? arms.ArmLeant && Objects.LocalPlayer?.Address == actor : arms.ToldLeant(actor));
         var twisted = (legs || leant) && HandsTwist(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, legs);
         // (fingering out of the arm's reach - no legs for a hand DPS: bent forward at the lower back to it)
         // (not for the ghost: it's worked out before the hands are, and this goes once a frame - the real bend was lost)
@@ -184,7 +181,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         if(Read(pose, BoneIndex(body, pose, "j_kosi"), out var pelvis, out _) && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chest, out _))
             set.BodyUp = SafeNormal(chest - pelvis, Vector3.UnitY);
 
-        set.MetBack = set.MetArm >= 0 ? arms.MeetHand(actor, body, pose, hands, set.MetArm, meetGoal, local, preview, rootScale, dt, touched) : null;
+        set.MetBack = set.MetArm >= 0 ? arms.MeetHand(actor, body, pose, hands, set.MetArm, meetGoal, local, preview, rootScale, dt, touched, skinNow) : null;
         if(set.MetArm >= 0 && hands[set.MetArm] != null) {
             // (it's taken hold of something meanwhile: from where it had come to)
             if(ReferenceEquals(set.BlendFrom, starts)) {
@@ -253,7 +250,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         // (a pair's hand whose arm they told: put on as it is, none of the rest)
         if(ToldArmFor(hold, actor, local, afterKiss)) {
             using(old.Time("hands: told arm"))
-                if(arms.PoseToldArm(hold, side, actor, body, pose, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)) {
+                if(arms.PoseToldArm(hold, side, actor, body, pose.Live, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)) {
                     if(hold.Releasing && hold.Weight <= 0 && !arms.ToldLeansBack(actor) && !arms.MeetReturning(actor, side)) hands[side] = null;   // (their body back up first, their other arm back down)
                     return false;
                 }
@@ -309,8 +306,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         var grasped = false;
         if(local ? old.GraspFor(hold, actor, afterKiss, solve.Grip, solve.Fingering) : GoesToldGrasp(hold, actor, afterKiss, solve.Grip, solve.Fingering))
             using(old.Time("hands: grasp"))
-                grasped = local ? arms.PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)
-                    : arms.PoseToldGrasp(hold, side, actor, body, pose, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt);
+                grasped = local ? arms.PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose.Live, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)
+                    : arms.PoseToldGrasp(hold, side, actor, body, pose.Live, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt);
         if(local && !grasped) hold.GraspTold = null;   // (placed as any other hand here, below: the pairs aren't told otherwise)
         if(grasped) {
             hold.HasWantedHand = false;
@@ -329,7 +326,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         // (a slide's without the glide: the hand goes there over the skin by itself, as far as an arm can)
         // (the hover preview of one: ArmPreview.cs. The other hand it minds is the one you really have on something - this.hands, not the ghost's own set. Shown stood in front of it, out of reach: placed as any other hand, below)
         if(preview) {
-            if(previewStance == null && arms.NewArmCould(hold, actor, pose, afterKiss)) {
+            if(pose.Stance == null && arms.NewArmCould(hold, actor, pose, afterKiss)) {
                 using(old.Time("preview: rebuilt arm"))
                     if(arms.PreviewNewArm(hold, side, old.hands[1 - side], actor, body, pose, solve.LandedAt ?? solve.Surface, solve.OnSkin ? -solve.FacePosed : Vector3.Zero, solve.FingerWay, rootAt, rootTurn, rootScale, set.BlendFrom, out var posed)) {
                         if(posed) old.CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true);
@@ -340,7 +337,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         } else if(arms.NewArmFor(hold, actor, pose, local, afterKiss)) {
             solve.Surface = solve.LandedAt ?? solve.Surface;
             using(old.Time("hands: rebuilt arm"))
-                if(arms.PoseNewArm(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose, solve.Surface, solve.OnSkin ? -solve.FacePosed : Vector3.Zero, solve.FingerWay, rootScale, set.BlendFrom, touched, dt)) {
+                if(arms.PoseNewArm(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose.Live, solve.Surface, solve.OnSkin ? -solve.FacePosed : Vector3.Zero, solve.FingerWay, rootScale, set.BlendFrom, touched, dt)) {
                     SlideOn();
                     hold.HasWantedHand = false;
                     (hold.SmoothFace, hold.SmoothFingers) = (solve.PalmFace, solve.FingerWay);   // (a slide carries the fingers on from these)
@@ -624,7 +621,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
                 if(handDemoShapes && hold.ShapeNow is { } shape) ExactHand(body, pose, side, side == 0 ? shape.Left : shape.Right, touched);
                 WrapFingers(solve);
             }
-            else if(solve.PartGrip != null && PartShapeFor(def.Kind, hold.Actor != actor, hold.Actor != actor ? old.ApproachOf(actor, hold.Actor) : 0,
+            else if(solve.PartGrip != null && PartShapeFor(def.Kind, hold.Actor != actor, hold.Actor != actor ? old.ApproachOf(actor, hold.Actor, pose.Stance) : 0,
                         hold.Actor == actor && (def.Bone.EndsWith("_r", StringComparison.Ordinal) ? side == 0 : def.Bone.EndsWith("_l", StringComparison.Ordinal) && side == 1)) is { } partShape) {
                 // someone else's breasts / butt, or across yourself: the fitted hand (fingers and thumb on the skin),
                 // then curled onto it as it is now
@@ -670,7 +667,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
         if(hold is { Slap: true, Swing: { } swinging }) {
             // (the arm's on the spot: each joint swung back from there, the body a little with it)
             var heading = Read(pose, BoneIndex(body, pose, "j_sebo_c"), out _, out var chestIs) ? Quaternion.Normalize(chestIs * Quaternion.Inverse(RestTurn(pose, BoneIndex(body, pose, "j_sebo_c")))) : Quaternion.Identity;
-            var away = old.SwingSlap(body, pose, side, hold, swinging, -solve.PalmFace, heading, rootScale.Y, touched);
+            var away = old.SwingSlap(body, pose.Live, side, hold, swinging, -solve.PalmFace, heading, rootScale.Y, touched);
             var turns = set.SlapTurns == side;
             var turned = swinging.Turn(turns ? away * w : 0, turns && hands[1 - side] == null);
             if(turned > 1e-4f) {
@@ -685,10 +682,10 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
                         if(BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) set.BlendFrom[index] = *bone;
                 }
             }
-            if(!hold.SlapHit && old.SlapFrom(body, pose, swinging) is { } armWas) blendsFrom = armWas;
+            if(!hold.SlapHit && old.SlapFrom(body, pose.Live, swinging) is { } armWas) blendsFrom = armWas;
         }
         if(w < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), blendsFrom, touched, w);
-        if(hold is { Slap: true, Swing: { } slapWay }) old.SlapNote(body, pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), slapWay);
+        if(hold is { Slap: true, Swing: { } slapWay }) old.SlapNote(body, pose.Live, Subtree(body, pose, ArmTop(body, pose, side, upper)), slapWay);
         // Customize+'s own turns on the arm bones (carried down to the hand and fingers) undone, so the arm is
         // drawn just as posed here. After the blend - so what's measured next frame (the hand as wanted against as
         // drawn) is the arm as it really is - and blended in / out with it: letting go, its turns come back
@@ -703,7 +700,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
                     if(bone != null) plain[k] = *bone;
                 }
             }
-            hold.HasWantedHand = CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out hold.WantedHand);
+            hold.HasWantedHand = CancelAfterUs(BodyFor(actor), body, pose.Live, upper, hand, out hold.WantedHand);
             if(plain != null)
                 for(var k = 0; k < tree.Length; k++) {
                     var bone = BoneAt(pose, tree[k], hkaPose.PropagateOrNot.DontPropagate);
@@ -713,7 +710,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
             // (fingering: where the wrist is against her hips taken again - as set now, Customize+'s turns undone. Taken
             // before that, putting the hand back on her hips later undid the undoing: the hand drawn a clavicle's
             // stretch off - and past 30 cm left as it was, so it flicked between the two)
-            if(hold.Finger && hold.FollowFrame == renderFrame) old.FingerFollowNote(hold, body, pose, side, rootAt, rootTurn, rootScale);
+            if(hold.Finger && hold.FollowFrame == renderFrame) old.FingerFollowNote(hold, body, pose.Live, side, rootAt, rootTurn, rootScale);
         }
         if(solve.StrokeChain >= 0 && !hold.Releasing && !hold.Away && w > .01f && !testToy.Held(hold.Actor) &&
            Read(pose, hand, out var wristAt, out var wristTurn))
@@ -760,11 +757,11 @@ internal sealed unsafe partial class HandPoser(Plugin old, Arms arms, SkinNow sk
     }
 
     /// <summary>Where an arm's posed from: the collarbone (it's turned toward a far reach), else the upper arm.</summary>
-    internal unsafe int ArmTop(Body body, hkaPose* pose, int side, int upper) {
+    internal unsafe int ArmTop(Body body, PoseView pose, int side, int upper) {
         var collar = BoneIndex(body, pose, $"j_sako_{SideName[side]}");
         return collar >= 0 ? collar : upper;
     }
 
-    private unsafe Vector3 PalmCentre(Body body, hkaPose* pose, int side, Vector3 wrist) =>
+    private unsafe Vector3 PalmCentre(Body body, PoseView pose, int side, Vector3 wrist) =>
         Read(pose, BoneIndex(body, pose, $"j_naka_a_{SideName[side]}"), out var middle, out _) ? Vector3.Lerp(wrist, middle, 0.6f) : wrist;
 }

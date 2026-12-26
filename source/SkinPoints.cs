@@ -157,7 +157,7 @@ public sealed partial class Plugin {
 
     /// <summary>Your hand's skin points as the hand is posed right now (mid-posing, from the pose we're writing),
     /// only those on the given bones (null: all). Model space.</summary>
-    private unsafe int HandSkin(Body body, hkaPose* pose, nint self, int side, HashSet<int>? onBones, List<Vector3> output) {
+    private unsafe int HandSkin(Body body, PoseView pose, nint self, int side, HashSet<int>? onBones, List<Vector3> output) {
         output.Clear();
         if(Skin(self) is not { } cloud) return 0;
         foreach(var hp in cloud.Hand[side]) {
@@ -168,7 +168,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>As HandSkin - and which bone each point hangs off (its top one), into <paramref name="bones"/>.</summary>
-    internal unsafe void HandSkinOn(Body body, hkaPose* pose, nint self, int side, HashSet<int> onBones, List<Vector3> output, List<int> bones) {
+    internal unsafe void HandSkinOn(Body body, PoseView pose, nint self, int side, HashSet<int> onBones, List<Vector3> output, List<int> bones) {
         output.Clear();
         bones.Clear();
         if(Skin(self) is not { } cloud) return;
@@ -727,7 +727,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand point where it is with the bones as they are (model space).</summary>
-    internal static unsafe bool HandPointNow(Body body, hkaPose* pose, HandPoint hp, out Vector3 at, out int topIndex, float grow = 1) {
+    internal static unsafe bool HandPointNow(Body body, PoseView pose, HandPoint hp, out Vector3 at, out int topIndex, float grow = 1) {
         at = Vector3.Zero; topIndex = -1;
         var total = 0f;
         var slots = hp.Slots(BoneNames(body, pose), out var top);

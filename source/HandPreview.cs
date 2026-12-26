@@ -62,12 +62,10 @@ public sealed partial class Plugin {
     private readonly int[][] previewSides = [new int[1], new int[2]];
     private readonly float[][] previewLooseAt = [new float[1], new float[2]];
     private int previewTriedSides;
-    [ThreadStatic] internal static unsafe hkaPose* handPreviewPose;
-    [ThreadStatic] internal static (nint Actor, Vector3 At, Quaternion Turn)? previewStance;
 
     /// <summary>Where you'd stand to take it: facing the spot, on the side it faces, the grabbing shoulder an arm's
     /// easy reach from it (on their floor).</summary>
-    private (nint Actor, Vector3 At, Quaternion Turn)? StanceBefore(HandPreviewRequest request, int? keptSide) {
+    private Stance? StanceBefore(HandPreviewRequest request, int? keptSide) {
         var target = request.Target;
         var spot = target.Centre;
         var outward = Vector3.Transform(target.Outward, target.RootRotation);
@@ -91,7 +89,7 @@ public sealed partial class Plugin {
         if(request.Partner != null) shoulder.X = 0;   // (both hands: stood square to it)
         var at = spot + way * off - Vector3.Transform(shoulder * scale, turn);
         at.Y = theirs.Y;
-        return (request.Actor, at, turn);
+        return new(request.Actor, at, turn);
     }
 
     private void StopHandPreview() {
@@ -246,19 +244,14 @@ public sealed partial class Plugin {
             Array.Clear(previewHolds);
             arms.ForgetArmFound();
         }
-        // (its own way of knowing where the skin is: worked out before the hands, it asks before the legs and the lean have moved the body - a real
-        // hand would go where the skin would be without them. Posed since it last asked: read again)
-        ghostSkin.Forget(request.Actor);
-        ghostSkin.Forget(request.Target.Actor);
-        if(request.Partner is { } beside) ghostSkin.Forget(beside.Actor);
         skinNow.Keep(request.Actor);
         if(request.Target.Actor != request.Actor) skinNow.Keep(request.Target.Actor);
         fixed(hkQsTransformf* storage = copy) {
             var scratch = *source;
             scratch.ModelPose.Data = storage;
-            bool Solve(hkaPose* scratchPose, int? side) {
+            bool Solve(PoseView view, int? side) {
                 var planning = Time("preview: plan");
-                var planned = TryPlanHands(self, request.Target, request.Partner, side, request.Vertex, 1f, preview: true, out var plan, anyReach: far);
+                var planned = TryPlanHands(self, request.Target, request.Partner, side, request.Vertex, 1f, preview: true, out var plan, anyReach: far, view.Stance);
                 planning.Dispose();
                 if(!planned) return false;
                 using(Time("preview: pose copy"))
@@ -297,17 +290,17 @@ public sealed partial class Plugin {
 
                 prepare.Dispose();
                 var start = mesh.Count;
-                // use private model transforms; native bone access can dirty the live pose's other arrays
-                handPreviewPose = scratchPose;
                 previewLandingCloud = null;
+                // (its own way of knowing where the skin is: worked out before the hands, it asks before the legs and the lean have moved the body - a
+                // real hand would go where the skin would be without them. Posed since it last asked, or your other arm put to meet the hand: read again)
+                ghostSkin.Forget(request.Actor);
+                ghostSkin.Forget(request.Target.Actor);
+                if(request.Partner is { } beside) ghostSkin.Forget(beside.Actor);
                 arms.BeginArmGhost();
                 try {
                     using(Time("preview: apply"))
-                        ghostPoser.PoseGhost(request.Actor, holds, followed, scratchPose, mesh, step);
-                } finally {
-                    previewLandingCloud = null;
-                    handPreviewPose = null;
-                }
+                        ghostPoser.PoseGhost(view, request.Actor, holds, followed, mesh, step);
+                } finally { previewLandingCloud = null; }
                 if(mesh.Count == start && !arms.GhostNow.Waits) return false;
                 for(var i = 0; i < plan.Sides.Length; i++) {
                     var hand = plan.Sides[i];
@@ -327,15 +320,12 @@ public sealed partial class Plugin {
                 if(pass == 1 && request.Target.Actor == request.Actor) break;
                 far = pass == 1;
                 previewTriedSides = 0; // the virtual stance changes reach for both arms
-                if(far) previewStance = StanceBefore(request, keptSide);
-                try {
-                    if(keptSide is { } side) {
-                        if(!Solve(&scratch, side) && !request.OnlySide) Solve(&scratch, 1 - side);
-                    } else if(!Solve(&scratch, null) && request.Partner == null && !Solve(&scratch, 0)) {
-                        Solve(&scratch, 1);
-                    }
-                } finally {
-                    previewStance = null;
+                // use private model transforms; native bone access can dirty the live pose's other arrays
+                var view = PoseView.Copy(&scratch, far ? StanceBefore(request, keptSide) : null);
+                if(keptSide is { } side) {
+                    if(!Solve(view, side) && !request.OnlySide) Solve(view, 1 - side);
+                } else if(!Solve(view, null) && request.Partner == null && !Solve(view, 0)) {
+                    Solve(view, 1);
                 }
             }
         }
@@ -361,7 +351,7 @@ public sealed partial class Plugin {
         handPreviewSolveMs += (elapsed - handPreviewSolveMs) * 0.35;
     }
 
-    internal unsafe void CaptureGhostHand(GhostMesh mesh, Body body, hkaPose* pose, int side,
+    internal unsafe void CaptureGhostHand(GhostMesh mesh, Body body, PoseView pose, int side,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling) {
         if(Skin(body.Actor) is { } cloud &&
            CaptureGhostSkin(mesh, cloud.GhostHand[side], cloud, body, pose, rootAt, rootTurn, rootScale, delta, cancelling)) return;

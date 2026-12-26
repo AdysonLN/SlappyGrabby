@@ -777,10 +777,10 @@ public sealed partial class Plugin {
     /// wrist to the middle finger's base), in the hand's frame as PalmNormal reads it (x the way the fingers point, y the way
     /// the palm faces, z across), from the skeleton's reference pose - cached per skeleton and side. Null: not readable (tried
     /// again a second on).</summary>
-    private unsafe Vector3[]? SeatOffsets(Body body, hkaPose* pose, int side) {
-        if(pose == null || pose->Skeleton == null) return null;
+    private unsafe Vector3[]? SeatOffsets(Body body, PoseView pose, int side) {
+        if(pose.None || pose.Skeleton == null) return null;
         var seats = Skeletons.Of(pose).HandSeats;
-        var count = pose->Skeleton->ReferencePose.Length;
+        var count = pose.Skeleton->ReferencePose.Length;
         var now = Environment.TickCount64;
         if(seats[side] is { } known) {
             if(known.Offsets is not { } cached) { if(now - known.TriedAt < SeatRetry) return null; }
@@ -833,7 +833,7 @@ public sealed partial class Plugin {
     /// it's seated: no feedback.
     /// <paramref name="unit"/>: the world's metre in the hand's model space, <paramref name="scale"/> back.
     /// </summary>
-    internal unsafe void SeatHand(Contact contact, HandHold hold, Body body, hkaPose* pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
+    internal unsafe void SeatHand(Contact contact, HandHold hold, Body body, PoseView pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
         float grow, float palmDepth, float unit, float scale, float dt) {
         using var timing = Time("hands: seat");
         var offsets = SeatOffsets(body, pose, side);

@@ -120,19 +120,19 @@ public sealed partial class Plugin {
 
     /// <summary>As HandMeet, for one of the further ways: where this one's palm goes, its facing, its fingers' way
     /// (world) and every finger joint. The same answer for both characters, either way round.</summary>
-    internal unsafe bool PoseMeet(int kindIndex, nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead, out (string Joint, Quaternion K)[] shape, out Vector3? elbow) {
+    internal unsafe bool PoseMeet(int kindIndex, nint me, int mySide, nint other, int otherSide, Stance? stance, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead, out (string Joint, Quaternion K)[] shape, out Vector3? elbow) {
         palm = face = fingers = default;
         lead = false;
         elbow = null;
         shape = Array.Empty<(string, Quaternion)>();
         if(kindIndex < 0 || kindIndex >= HoldKinds.Length) return false;
-        if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out var myForward) ||
+        if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out var myForward, stance) ||
            !ShoulderNow(other, otherSide, out var otherShoulder, out var otherArm, out var otherForward)) return false;
         lead = LeadOf(HoldKinds[kindIndex], me, myArm, other, otherArm);
         var (shoulderA, armA, forwardA, leaderSide) = lead ? (myShoulder, myArm, myForward, mySide) : (otherShoulder, otherArm, otherForward, otherSide);
         var (shoulderB, armB) = lead ? (otherShoulder, otherArm) : (myShoulder, myArm);
         var kind = HoldKinds[kindIndex];
-        if(kind.OnBody) return BodyMeet(kindIndex, lead, me, mySide, other, shoulderA, shoulderB, armA, armB, forwardA, leaderSide, out palm, out face, out fingers, out shape, out elbow);
+        if(kind.OnBody) return BodyMeet(kindIndex, lead, me, mySide, other, stance, shoulderA, shoulderB, armA, armB, forwardA, leaderSide, out palm, out face, out fingers, out shape, out elbow);
         // the hand it was solved for: the leader's own (both hands: one each) - else the other one's, mirrored
         var entry = 0;
         for(var i = 0; i < kind.Same.Length; i++) if(kind.Same[i].ASide == leaderSide) entry = i;
@@ -178,7 +178,7 @@ public sealed partial class Plugin {
 
     /// <summary>On the body: this one's hand on the other's body (the smaller one's round the other's waist, the
     /// other's over the smaller one's shoulders) - by the other's joint, in the other's own axes and arm lengths.</summary>
-    private unsafe bool BodyMeet(int kindIndex, bool lead, nint me, int mySide, nint other, Vector3 shoulderA, Vector3 shoulderB, float armA, float armB, Vector3 forwardA, int leaderSide,
+    private unsafe bool BodyMeet(int kindIndex, bool lead, nint me, int mySide, nint other, Stance? stance, Vector3 shoulderA, Vector3 shoulderB, float armA, float armB, Vector3 forwardA, int leaderSide,
         out Vector3 palm, out Vector3 face, out Vector3 fingers, out (string Joint, Quaternion K)[] shape, out Vector3? elbow) {
         palm = face = fingers = default;
         elbow = null;
@@ -197,7 +197,7 @@ public sealed partial class Plugin {
         // (B's own: its hand by a joint of its own - left hanging at its side)
         var on = !lead && same.BOwn ? me : other;
         var pose = Pose(on, out _);
-        if(pose == null || !Root(on, out var at, out var turn, out var scale)) return false;
+        if(pose == null || !Root(on, stance, out var at, out var turn, out var scale)) return false;
         var jointBone = BoneIndex(BodyFor(on), pose, joint);
         if(!Read(pose, jointBone, out var jointAt, out _)) return false;
         // (Exact: kept on the part as it moves - in that joint's own turned axes, not the body's; an arm's joint by the

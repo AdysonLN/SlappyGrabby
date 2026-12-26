@@ -89,10 +89,10 @@ public sealed partial class Plugin {
     /// <summary>Holding both hands, face to face: each pair of hands meets between the shoulders on that side, at
     /// about the waist, palm to palm (each palm toward the other one, the fingers down and a little out). The same
     /// spot for both characters.</summary>
-    internal unsafe bool FaceMeet(nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead) {
+    internal unsafe bool FaceMeet(nint me, int mySide, nint other, int otherSide, Stance? stance, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead) {
         palm = face = fingers = default;
         lead = false;
-        if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out var myForward) ||
+        if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out var myForward, stance) ||
            !ShoulderNow(other, otherSide, out var otherShoulder, out var otherArm, out _)) return false;
         lead = MathF.Abs(myArm - otherArm) > 0.002f ? myArm < otherArm : me < other;
         var x = otherShoulder - myShoulder;
@@ -160,11 +160,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A character's shoulder (world), its arm's length (world) and where it faces.</summary>
-    private unsafe bool ShoulderNow(nint actor, int side, out Vector3 shoulder, out float arm, out Vector3 forward) {
+    private unsafe bool ShoulderNow(nint actor, int side, out Vector3 shoulder, out float arm, out Vector3 forward, Stance? stance = null) {
         shoulder = forward = default;
         arm = 0;
         var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, out var at, out var turn, out var scale)) return false;
+        if(pose == null || !Root(actor, stance, out var at, out var turn, out var scale)) return false;
         var body = BodyFor(actor);
         var s = SideName[side];
         if(!Read(pose, BoneIndex(body, pose, $"j_ude_a_{s}"), out var upper, out _) || !Read(pose, BoneIndex(body, pose, $"j_ude_b_{s}"), out var elbow, out _) ||

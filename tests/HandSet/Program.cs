@@ -230,7 +230,7 @@ internal static unsafe class Program {
             var set = Get(solve, "Set");
             Headless.Set(set, "Body", body);
             Headless.Set(set, "Touched", new HashSet<int>());
-            Headless.Field(set.GetType(), "Pose")!.SetValue(set, Pointer.Box(ghost, typeof(hkaPose*)));
+            Headless.Set(set, "Pose", Pointer.Box(ghost, typeof(hkaPose*)));
             Fill(Get(solve, "Contact"), hold, skin);
             Headless.Kind("Contact")!.GetMethod("Touch")!.Invoke(Get(solve, "Contact"), null);
             h.Call("handPoser.WrapFingers", solve);
@@ -334,7 +334,7 @@ internal static unsafe class Program {
             h.Call("BoneUpdate");
             h["lastDt"] = h["lastDtReal"] = 1 / 60f;
             h["inBoneUpdate"] = true;
-            if(name.StartsWith(Ghost)) h.Call("ghostPoser.PoseGhost", people[0].Address, set, followed, Pointer.Box(ghost, typeof(hkaPose*)), Headless.New("GhostMesh"), 1 / 60f);
+            if(name.StartsWith(Ghost)) h.Call("ghostPoser.PoseGhost", Headless.View(Pointer.Box(ghost, typeof(hkaPose*)), copy: true), people[0].Address, set, followed, Headless.New("GhostMesh"), 1 / 60f);
             else h.Call("handPoser.ApplyHandSet", people[0].Address, set, true, followed, false, false, false);
             h["inBoneUpdate"] = false;
             if(frame is not (4 or 15 or 45)) continue;

@@ -160,7 +160,7 @@ public sealed partial class Plugin {
 
     /// <summary>The middle fingertip as posed (your model space): past the last joint 0.8 of the bone before it, or past the
     /// middle joint 1.1 of the first bone - the way that last joint's turned (<see cref="TipWay"/>: bent there too).</summary>
-    internal static unsafe bool FingerTip(Body body, hkaPose* pose, int side, out Vector3 tip) {
+    internal static unsafe bool FingerTip(Body body, PoseView pose, int side, out Vector3 tip) {
         tip = default;
         var s = SideName[side];
         if(!Read(pose, BoneIndex(body, pose, $"j_naka_a_{s}"), out var knuckle, out var knuckleTurn) || !Read(pose, BoneIndex(body, pose, $"j_naka_b_{s}"), out var middle, out var middleTurn)) return false;

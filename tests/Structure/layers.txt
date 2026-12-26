@@ -170,6 +170,7 @@
   PictureView
   PosedBones
   PourFrame
+  PoseView
   RaceDeformer
   RestBone
   RestPrint
@@ -199,6 +200,7 @@
   SoundReverb
   SoundSend
   SpotDefaults
+  Stance
   StandInBones
   StandInFrame
   SurfaceHit

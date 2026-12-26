@@ -30,14 +30,17 @@ internal static unsafe partial class Skeletons {
     }
 
     /// <summary>The character's root (model space to world): position, turn and scale.</summary>
-    internal static unsafe bool Root(nint actor, out Vector3 position, out Quaternion rotation, out Vector3 scale, [CallerMemberName] string reader = "") {
+    internal static unsafe bool Root(nint actor, out Vector3 position, out Quaternion rotation, out Vector3 scale, [CallerMemberName] string reader = "") =>
+        Root(actor, null, out position, out rotation, out scale, reader);
+
+    /// <summary>...as if they stood there, if it's them who <paramref name="stance"/> is for.</summary>
+    internal static unsafe bool Root(nint actor, Stance? stance, out Vector3 position, out Quaternion rotation, out Vector3 scale, [CallerMemberName] string reader = "") {
         position = default; rotation = Quaternion.Identity; scale = Vector3.One;
         if(Pose(actor, out var skeleton, reader) == null || skeleton == null) return false;
         var transform = skeleton->Transform;
         position = (Vector3)transform.Position;
         rotation = transform.Rotation;
-        // (the hover preview of a grab out of reach: you, as if stood in front of it - HandPreview.cs; its thread only)
-        if(previewStance is { } stance && stance.Actor == actor) (position, rotation) = (stance.At, stance.Turn);
+        if(stance?.Actor == actor) (position, rotation) = (stance.At, stance.Turn);
         scale = (Vector3)transform.Scale;
         return float.IsFinite(position.X) && float.IsFinite(rotation.W) && scale.Y > 0.01f;
     }
@@ -45,27 +48,26 @@ internal static unsafe partial class Skeletons {
     /// <summary>A bone of the pose to change - null when the index isn't one of its bones. (The game's own call doesn't
     /// check: an index from a skeleton that's since been swapped for a smaller one - a pair redrawn by a mod sync, made
     /// again where the old one was - wrote past the pose, into the game's animation data, and the game crashed later.)</summary>
-    internal static unsafe hkQsTransformf* BoneAt(hkaPose* pose, int index, hkaPose.PropagateOrNot propagate) {
-        if(pose == null || index < 0 || pose->Skeleton == null) return null;
-        if(index >= pose->ModelPose.Length || index >= pose->LocalPose.Length || index >= pose->Skeleton->Bones.Length) return null;
-        if(pose == handPreviewPose) return pose->ModelPose.Data + index;
-        return pose->AccessBoneModelSpace(index, propagate);
+    internal static unsafe hkQsTransformf* BoneAt(PoseView pose, int index, hkaPose.PropagateOrNot propagate) {
+        if(pose.None || index < 0 || pose.Skeleton == null) return null;
+        if(index >= pose.ModelPose.Length || index >= pose.LocalPose.Length || index >= pose.Skeleton->Bones.Length) return null;
+        return pose.Copied ? pose.ModelPose.Data + index : pose.Live->AccessBoneModelSpace(index, propagate);
     }
 
     /// <summary>A bone's model-space transform, only read (nothing in the skeleton is touched or synced).</summary>
-    internal static unsafe bool PeekModel(hkaPose* pose, int index, out hkQsTransformf t) {
+    internal static unsafe bool PeekModel(PoseView pose, int index, out hkQsTransformf t) {
         t = default;
-        if(pose == null || index < 0 || index >= pose->ModelPose.Length) return false;
-        t = pose->ModelPose[index];
+        if(pose.None || index < 0 || index >= pose.ModelPose.Length) return false;
+        t = pose.ModelPose[index];
         return float.IsFinite(t.Translation.X);
     }
 
-    internal static unsafe bool Read(hkaPose* pose, int index, out Vector3 at, out Quaternion rotation) {
+    internal static unsafe bool Read(PoseView pose, int index, out Vector3 at, out Quaternion rotation) {
         at = default; rotation = Quaternion.Identity;
-        if(index < 0 || pose == null) return false;
+        if(index < 0 || pose.None) return false;
         // only read, when the skeleton's in sync (the "access" call is for changing a bone: it marks it changed - from
         // the UI, on someone else's hands while picking, that disturbed what Customize+ and the bone update saw next)
-        if(pose->ModelInSync != 0 && PeekModel(pose, index, out var peeked)) {
+        if(pose.ModelInSync != 0 && PeekModel(pose, index, out var peeked)) {
             at = ToVector(peeked.Translation);
             rotation = new Quaternion(peeked.Rotation.X, peeked.Rotation.Y, peeked.Rotation.Z, peeked.Rotation.W);
             return float.IsFinite(rotation.W);
@@ -93,7 +95,7 @@ internal static unsafe partial class Skeletons {
     }
 
     /// <summary>A bone's rest transform (model space), from the skeleton's reference pose.</summary>
-    internal static unsafe (Vector3 At, Quaternion Turn, Vector3 Scale) RestTransform(hkaPose* pose, int index) => RestTransform(pose->Skeleton, index);
+    internal static unsafe (Vector3 At, Quaternion Turn, Vector3 Scale) RestTransform(PoseView pose, int index) => RestTransform(pose.Skeleton, index);
     internal static unsafe (Vector3 At, Quaternion Turn, Vector3 Scale) RestTransform(hkaSkeleton* skeleton, int index) {
         var parents = skeleton->ParentIndices;
         var reference = skeleton->ReferencePose;
@@ -113,10 +115,10 @@ internal static unsafe partial class Skeletons {
         return (at, turn, scale);
     }
 
-    internal static unsafe Quaternion RestTurn(hkaPose* pose, int index) {
+    internal static unsafe Quaternion RestTurn(PoseView pose, int index) {
         var rig = Skeletons.Of(pose);
         if(rig.RestTurns is not { } turns) {
-            turns = new Quaternion[Math.Min(pose->Skeleton->ParentIndices.Length, pose->Skeleton->ReferencePose.Length)];
+            turns = new Quaternion[Math.Min(pose.Skeleton->ParentIndices.Length, pose.Skeleton->ReferencePose.Length)];
             for(var i = 0; i < turns.Length; i++) turns[i] = RestTransform(pose, i).Turn;
             rig.RestTurns = turns;
         }
@@ -124,11 +126,11 @@ internal static unsafe partial class Skeletons {
     }
 
     /// <summary>A bone's turn at the skeleton's rest (model space): its parents' rest turns and its own, all the way up.</summary>
-    internal static unsafe bool ReferenceModelTurn(hkaPose* pose, int index, out Quaternion turn) {
+    internal static unsafe bool ReferenceModelTurn(PoseView pose, int index, out Quaternion turn) {
         turn = Quaternion.Identity;
-        if(pose == null || pose->Skeleton == null || index < 0) return false;
-        var parents = pose->Skeleton->ParentIndices;
-        var reference = pose->Skeleton->ReferencePose;
+        if(pose.None || pose.Skeleton == null || index < 0) return false;
+        var parents = pose.Skeleton->ParentIndices;
+        var reference = pose.Skeleton->ReferencePose;
         if(index >= reference.Length) return false;
         for(var i = index; i >= 0 && i < reference.Length; i = parents[i]) {
             var local = reference[i].Rotation;

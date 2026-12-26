@@ -478,7 +478,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The fingers put the way a sign has them, in the hand's frame now.</summary>
-    private unsafe void PoseSignFingers(Body body, hkaPose* pose, int side, float[] shape, HashSet<int> touched) {
+    private unsafe void PoseSignFingers(Body body, PoseView pose, int side, float[] shape, HashSet<int> touched) {
         if(handPoser.HandFrame(body, pose, side, out var f, out var n, out var sAxis)) PutFingers(body, pose, side, shape, f, n, sAxis, touched);
     }
 

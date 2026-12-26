@@ -106,7 +106,7 @@ internal static partial class GhostSkins {
     internal static float GhostWristOpacity(float distance, float fadeLength) =>
         SmoothStep(Math.Clamp(distance / MathF.Max(0.001f, fadeLength), 0f, 1f));
 
-    internal static unsafe bool CaptureGhostSkin(GhostMesh output, GhostHandMesh[] meshes, SkinCloud cloud, Body body, hkaPose* pose,
+    internal static unsafe bool CaptureGhostSkin(GhostMesh output, GhostHandMesh[] meshes, SkinCloud cloud, Body body, PoseView pose,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling, Dictionary<string, Matrix4x4>? into = null) {
         if(meshes.Length == 0) return false;
         // copy just the transforms while the scratch pose is valid

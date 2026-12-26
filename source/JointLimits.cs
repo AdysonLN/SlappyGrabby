@@ -27,14 +27,14 @@ public sealed partial class Plugin {
 
     /// <summary>How far (degrees) a bone's turned past its range and <paramref name="room"/> - its twist or its bend,
     /// whichever's further out; 0 inside. For the hands: a reach that takes the shoulder past it is let go of for now.</summary>
-    internal static unsafe float JointOver(Body body, hkaPose* pose, string name, float room) {
+    internal static unsafe float JointOver(Body body, PoseView pose, string name, float room) {
         var entry = Array.FindIndex(JointLimitTable, e => e.Bone == name);
-        if(entry < 0 || pose == null || pose->Skeleton == null) return 0f;
+        if(entry < 0 || pose.None || pose.Skeleton == null) return 0f;
         var index = BoneIndex(body, pose, name);
-        if(index < 0 || index >= pose->Skeleton->ReferencePose.Length) return 0f;
-        int parent = pose->Skeleton->ParentIndices[index];
+        if(index < 0 || index >= pose.Skeleton->ReferencePose.Length) return 0f;
+        int parent = pose.Skeleton->ParentIndices[index];
         if(parent < 0 || !Read(pose, index, out _, out var turn) || !Read(pose, parent, out _, out var upTurn)) return 0f;
-        var r = pose->Skeleton->ReferencePose[index].Rotation;
+        var r = pose.Skeleton->ReferencePose[index].Rotation;
         var (_, twistMin, twistMax, bendMin, bendMax) = JointLimitTable[entry];
         var at = Ape.Posing.JointLimits.Angles(Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W)), Quaternion.Inverse(upTurn) * turn);
         static float Past(float v, float lo, float hi) => v < lo ? lo - v : v > hi ? v - hi : 0f;

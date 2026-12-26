@@ -163,7 +163,7 @@ internal sealed partial class Arms {
     /// </summary>
     /// <param name="other">Your other hand.</param>
     /// <param name="posed">It's the first: the hand's there to be captured.</param>
-    internal unsafe bool PreviewNewArm(HandHold hold, int side, HandHold? other, nint actor, Body body, hkaPose* pose, Vector3 spot, Vector3 outward, Vector3 fingers,
+    internal unsafe bool PreviewNewArm(HandHold hold, int side, HandHold? other, nint actor, Body body, PoseView pose, Vector3 spot, Vector3 outward, Vector3 fingers,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, out bool posed) {
         posed = false;
         if(outward == Vector3.Zero || RestSpot(hold) is not { } rest || SceneFor(hold, actor, pose) is not { } scene) return false;

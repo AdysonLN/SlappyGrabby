@@ -83,19 +83,20 @@ internal static unsafe class Built {
 
     private static object Measured(float longer) {
         var on = h.Get("shaftsDrawn")!;
-        var rig = Of("Skeletons").GetMethod("Of", Headless.Any, [typeof(hkaPose*)])!.Invoke(null, [Ptr])!;
+        var rig = Of("Skeletons").GetMethod("Of", Headless.Any, [Headless.Kind("PoseView")!])!.Invoke(null, [Headless.View(Ptr)])!;
         var shaft = on.GetType().GetMethod("Of", Headless.Any)!.Invoke(on, [(nint)0, 0, rig, Joints])!;
         Array.Fill((float[])Headless.Field(shaft.GetType(), "Longer")!.GetValue(shaft)!, longer);
         return shaft;
     }
+
+    [System.Runtime.InteropServices.UnmanagedCallersOnly] private static hkQsTransformf* ModelBone(hkaPose* pose, int bone, int propagate) => pose->ModelPose.Data + bone;
 
     /// <summary>The plugin started, and the body there.</summary>
     internal static Headless Begin() {
         Headless.Around(Headless.Someone("Testa Probe", 0, new(100, 5, 80)));
         h = Headless.Start();
         Make();
-        // (its bones written straight, as a scratch pose's are: the game's own way in isn't there)
-        Headless.Field(Headless.PluginType, "handPreviewPose")!.SetValue(null, Ptr);
+        Headless.Asked(typeof(hkaPose), "AccessBoneModelSpace", (nint)(delegate* unmanaged<hkaPose*, int, int, hkQsTransformf*>)&ModelBone);
         return h;
     }
 
@@ -114,6 +115,5 @@ internal static unsafe class Built {
             var right = Drawn(2.6f).Select(p => new Vector3(10, 0, 5) + Vector3.Transform(p * 1.1f, turn)).ToArray();
             return (joints.Length == Joints && joints.Zip(right).All(p => Vector3.Distance(p.First, p.Second) < 1e-4f), joints[^1]);
         });
-        Headless.Field(Headless.PluginType, "handPreviewPose")!.SetValue(null, null);
     }
 }

@@ -18,7 +18,7 @@ internal sealed unsafe partial class HandPoser {
 
     /// <summary>The hand's frame for the tables (model space): the wrist, x to the middle knuckle, y out of the palm, z to
     /// the thumb's side; the palm's length (wrist to middle knuckle). Rest: the skeleton's rest pose.</summary>
-    internal unsafe bool GripFrame(Body body, hkaPose* pose, int side, bool rest, out Vector3 wrist, out Vector3 x, out Vector3 y, out Vector3 z, out float palm) {
+    internal unsafe bool GripFrame(Body body, PoseView pose, int side, bool rest, out Vector3 wrist, out Vector3 x, out Vector3 y, out Vector3 z, out float palm) {
         wrist = x = y = z = default;
         palm = 0f;
         var s = SideName[side];
@@ -67,7 +67,7 @@ internal sealed unsafe partial class HandPoser {
 
     /// <summary>A bone's own way and pad (its local space): from the rest pose - its way to the next bone, its pad out of
     /// the palm (the thumb's: across the palm, as the solver's resting thumb).</summary>
-    private unsafe (Vector3 Dir, Vector3 Pad)? GripLocal(Body body, hkaPose* pose, int side, string name, string? next, string? before) {
+    private unsafe (Vector3 Dir, Vector3 Pad)? GripLocal(Body body, PoseView pose, int side, string name, string? next, string? before) {
         var s = SideName[side];
         var index = BoneIndex(body, pose, $"{name}_{s}");
         if(index < 0) return null;
@@ -95,7 +95,7 @@ internal sealed unsafe partial class HandPoser {
 
     /// <summary>The fingers and thumb round a thing of this diameter (model space), from the tables: a bar (round it) or a
     /// cup (from its flat end). <paramref name="thumbAlong"/>: a bar's thumb along it, as on a sword. Eased.</summary>
-    internal unsafe bool TableGrip(nint actor, Body body, hkaPose* pose, int side, HashSet<int> touched, float diameter, bool cup, float dt, bool thumbAlong = false) {
+    internal unsafe bool TableGrip(nint actor, Body body, PoseView pose, int side, HashSet<int> touched, float diameter, bool cup, float dt, bool thumbAlong = false) {
         if(!GripFrame(body, pose, side, false, out _, out var x, out var y, out var z, out var palm)) return false;
         var s = SideName[side];
         var three = BoneIndex(body, pose, $"iv_naka_c_{s}") >= 0;
@@ -157,13 +157,13 @@ internal sealed unsafe partial class HandPoser {
     /// last joint and tip - <see cref="FingerPose"/>, blended between rubbing and in her - the index's moved by
     /// <paramref name="indexBeside"/>); a hand without the last joints' bones bent at its knuckles, middle and last joints
     /// instead (radians, toward the palm).</summary>
-    private unsafe void FingeringHand(Body body, hkaPose* pose, int side, Vector3 middleAt, Vector3 lastAt, Vector3 tipAt, Vector3 indexBeside,
+    private unsafe void FingeringHand(Body body, PoseView pose, int side, Vector3 middleAt, Vector3 lastAt, Vector3 tipAt, Vector3 indexBeside,
                                       float knuckleBend, float middleBend, float lastBend, HashSet<int> touched) {
         // (each joint's own turn set, in the order listed - a finger's from its knuckle out: each one under the one before)
         foreach(var (joint, local) in FingerHandLocals[side]) {
             var bone = BoneIndex(body, pose, $"{joint}_{SideName[side]}");
-            if(bone < 0 || bone >= pose->Skeleton->ParentIndices.Length || !Read(pose, bone, out var jointAt, out var jointTurn) ||
-               !Read(pose, pose->Skeleton->ParentIndices[bone], out _, out var parentTurn)) continue;
+            if(bone < 0 || bone >= pose.Skeleton->ParentIndices.Length || !Read(pose, bone, out var jointAt, out var jointTurn) ||
+               !Read(pose, pose.Skeleton->ParentIndices[bone], out _, out var parentTurn)) continue;
             var wanted = Quaternion.Normalize(parentTurn * local);
             RotateSubtree(body, pose, bone, jointAt, Quaternion.Normalize(wanted * Quaternion.Inverse(jointTurn)), touched);
         }
@@ -198,13 +198,13 @@ internal sealed unsafe partial class HandPoser {
     private const float ThumbOntoShaftBend = 45f;   // (the thumb's turn onto the shaft at a full curl - degrees)   // (the shaft this much of the hand's length nearer the knuckles than the palm's middle)
 
     /// <summary>How much nearer the knuckles than the palm's middle a shaft this thick sits (model space) - Grip hand logic.</summary>
-    private unsafe float GripAlongPalm(Body body, hkaPose* pose, int side, float diameter) {
+    private unsafe float GripAlongPalm(Body body, PoseView pose, int side, float diameter) {
         var palm = GripHandLength(body, pose, side);
         return palm * MathF.Max(0f, GripPlaceAt(false, Math.Clamp(diameter / (2.11f * palm), 0.02f, 6f))[0] - 0.6f);
     }
 
     /// <summary>The hand's length: wrist to the middle finger's knuckle (your model space).</summary>
-    private unsafe float GripHandLength(Body body, hkaPose* pose, int side) =>
+    private unsafe float GripHandLength(Body body, PoseView pose, int side) =>
         PalmNormal(body, pose, side, out _, out var fingers, out _) && float.IsFinite(fingers.X) ? Math.Clamp(fingers.Length(), 0.03f, 0.2f) : 0.08f;
     // each joint's direction in the hand frame (F, N, S)
     private static readonly (string Joint, string Next, Vector3 Way)[] GripJoints = {
@@ -216,7 +216,7 @@ internal sealed unsafe partial class HandPoser {
     };
 
     /// <summary>The hand's frame now (model space): fingers, palm facing, side.</summary>
-    internal unsafe bool HandFrame(Body body, hkaPose* pose, int side, out Vector3 f, out Vector3 n, out Vector3 sAxis) {
+    internal unsafe bool HandFrame(Body body, PoseView pose, int side, out Vector3 f, out Vector3 n, out Vector3 sAxis) {
         f = n = sAxis = default;
         if(!PalmNormal(body, pose, side, out n, out var fingers, out _)) return false;
         f = Vector3.Normalize(fingers);
@@ -225,13 +225,13 @@ internal sealed unsafe partial class HandPoser {
     }
 
     /// <summary>Poses the fingers like the grip: each joint aimed the way it pointed in the animation.</summary>
-    internal unsafe void GripFingersPose(Body body, hkaPose* pose, int side, HashSet<int> touched, float open, HandSolve? wraps = null) =>
+    internal unsafe void GripFingersPose(Body body, PoseView pose, int side, HashSet<int> touched, float open, HandSolve? wraps = null) =>
         PoseFingers(body, pose, side, touched, open, GripJoints, wraps);
 
     /// <summary>The fingers' joints aimed as in an example. <paramref name="wraps"/>: the hand whose fingers then close onto what it holds (null: they stay so).
     /// (Asked for, never left over: a leash fist, a phone, someone else's hand once wrapped onto the skin of the hand posed before, with its curls,
     /// and the two took turns: every posed finger shook)</summary>
-    internal unsafe void PoseFingers(Body body, hkaPose* pose, int side, HashSet<int> touched, float open, (string Joint, string Next, Vector3 Way)[] joints, HandSolve? wraps = null) {
+    internal unsafe void PoseFingers(Body body, PoseView pose, int side, HashSet<int> touched, float open, (string Joint, string Next, Vector3 Way)[] joints, HandSolve? wraps = null) {
         if(!HandFrame(body, pose, side, out var f, out var n, out var sAxis)) return;
         var s = SideName[side];
         var mirror = side == 0 ? -1f : 1f;   // the grip was taken from a right hand
@@ -283,7 +283,7 @@ internal sealed unsafe partial class HandPoser {
     private static readonly Quaternion[] ThumbPenisLeft = Array.ConvertAll(ThumbPenisRight, q => new Quaternion(q.X, -q.Y, -q.Z, q.W));   // mirrored
 
     /// <summary>Sets the thumb's two joints exactly as in an example pose (relative to the hand as it is now).</summary>
-    private unsafe void ExactThumb(Body body, hkaPose* pose, int side, Quaternion[] example, HashSet<int> touched) {
+    private unsafe void ExactThumb(Body body, PoseView pose, int side, Quaternion[] example, HashSet<int> touched) {
         var s = SideName[side];
         var hand = BoneIndex(body, pose, $"j_te_{s}");
         if(!Read(pose, hand, out _, out var handNow)) return;
@@ -302,8 +302,8 @@ internal sealed unsafe partial class HandPoser {
     /// <summary>The middle / tip joint's share of a curl: all of it curling in, only a little opening past straight
     /// (a finger tip can't fold back - the opening is done at the knuckle).</summary>
     /// <summary>The hand near enough the camera (and on screen) for its fingers touching the skin to be seen.</summary>
-    private unsafe bool FingersSeen(Body body, hkaPose* pose, int side) {
-        if(!Root(body.Actor, out var rootAt, out var rootTurn, out var rootScale) ||
+    private unsafe bool FingersSeen(Body body, PoseView pose, int side) {
+        if(!Root(body.Actor, pose.Stance, out var rootAt, out var rootTurn, out var rootScale) ||
             !Read(pose, BoneIndex(body, pose, $"j_te_{SideName[side]}"), out var wrist, out _)) return true;
         var world = rootAt + Vector3.Transform(wrist * rootScale, rootTurn);
         if(CameraPosition(out var camera) && Vector3.Distance(camera, world) > FingerDetailDistance * MathF.Max(rootScale.Y, 0.5f)) return false;
@@ -530,7 +530,7 @@ internal sealed unsafe partial class HandPoser {
     private static readonly Vector3 ThumbOpen = Vector3.Normalize(new(0.5f, -0.1f, -0.86f));
 
     /// <summary>Sets every finger joint exactly as in an example pose (relative to the hand as it is now).</summary>
-    private unsafe void ExactHand(Body body, hkaPose* pose, int side, (string Joint, Quaternion K)[] joints, HashSet<int> touched) {
+    private unsafe void ExactHand(Body body, PoseView pose, int side, (string Joint, Quaternion K)[] joints, HashSet<int> touched) {
         var s = SideName[side];
         var hand = BoneIndex(body, pose, $"j_te_{s}");
         if(!Read(pose, hand, out _, out var handNow)) return;

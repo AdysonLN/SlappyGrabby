@@ -244,7 +244,7 @@ public sealed partial class Plugin {
         points.Clear();
         var part = Time("landing: skin now");
         var middle = Vector3.Zero;
-        var pairedPreview = hold.PreviewStep > 0 && handPreviewPose != null && !touch &&
+        var pairedPreview = hold.PreviewStep > 0 && !touch &&
             previewAttempt[0] != null && previewAttempt[1] != null;
         if(pairedPreview && previewLandingCloud == cloud && previewLandingKind == kind) {
             points.AddRange(previewLandingPoints);

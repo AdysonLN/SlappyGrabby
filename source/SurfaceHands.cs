@@ -1217,7 +1217,7 @@ public sealed partial class Plugin {
 
     /// <summary>A hand put there with its whole arm, straight, as one piece: some of its skin hangs from the forearm's bones - left behind, that was
     /// drawn out into an arm. (Past the wrist it fades, as in any preview.)</summary>
-    private unsafe bool LeanGhostPut(Body body, hkaPose* pose, int side, int upper, int hand, Vector3 wristTo, Vector3 fingersTo, Vector3 palmTo, HashSet<int> touched) {
+    private unsafe bool LeanGhostPut(Body body, PoseView pose, int side, int upper, int hand, Vector3 wristTo, Vector3 fingersTo, Vector3 palmTo, HashSet<int> touched) {
         ResetToReference(body, pose, upper, touched);
         if(!Read(pose, hand, out var wrist, out _) || !handPoser.PalmNormal(body, pose, side, out var palm, out var fingers, out _)) return false;
         RotateSubtree(body, pose, upper, wrist, TurnFrame(Vector3.Normalize(fingers), Vector3.Normalize(palm), fingersTo, palmTo), touched);
@@ -1238,21 +1238,19 @@ public sealed partial class Plugin {
         fixed(hkQsTransformf* storage = leanGhostPose) {
             var scratch = *source;
             scratch.ModelPose.Data = storage;
-            handPreviewPose = &scratch;
-            try {
-                int upper = BoneIndex(body, &scratch, $"j_ude_a_{s}"), hand = BoneIndex(body, &scratch, $"j_te_{s}");
-                if(upper < 0 || hand < 0) return;
-                using var lent = Spare.Set(out HashSet<int> touched);
-                var toModel = Quaternion.Inverse(rootTurn);
-                if(!LeanGhostPut(body, &scratch, side, upper, hand, Vector3.Transform(plan.Wrist - rootAt, toModel) / rootScale, Vector3.Transform(plan.HandWay, toModel), Vector3.Transform(plan.PalmWay, toModel), touched)) return;
-                if(RpFormOf(body, &scratch, side) is { } form) {
-                    var shape = plan.Shape;
-                    if(plan.Thick > 0) shape = grips.For(LeanRoundHow(plan.Thick), arm!.Form ?? form, arm.HandLength * arm.WorldScale, 1, 0).Shape ?? shape;
-                    else LeanShape(shape, form, plan.Bends);
-                    PoseSignFingers(body, &scratch, side, shape, touched);
-                }
-                if(!leanGhosts[side].Capture(cloud.GhostHand[side], cloud, body, &scratch, rootAt, rootTurn, rootScale)) return;
-            } finally { handPreviewPose = null; }
+            var copy = PoseView.Copy(&scratch);
+            int upper = BoneIndex(body, copy, $"j_ude_a_{s}"), hand = BoneIndex(body, copy, $"j_te_{s}");
+            if(upper < 0 || hand < 0) return;
+            using var lent = Spare.Set(out HashSet<int> touched);
+            var toModel = Quaternion.Inverse(rootTurn);
+            if(!LeanGhostPut(body, copy, side, upper, hand, Vector3.Transform(plan.Wrist - rootAt, toModel) / rootScale, Vector3.Transform(plan.HandWay, toModel), Vector3.Transform(plan.PalmWay, toModel), touched)) return;
+            if(RpFormOf(body, copy, side) is { } form) {
+                var shape = plan.Shape;
+                if(plan.Thick > 0) shape = grips.For(LeanRoundHow(plan.Thick), arm!.Form ?? form, arm.HandLength * arm.WorldScale, 1, 0).Shape ?? shape;
+                else LeanShape(shape, form, plan.Bends);
+                PoseSignFingers(body, copy, side, shape, touched);
+            }
+            if(!leanGhosts[side].Capture(cloud.GhostHand[side], cloud, body, copy, rootAt, rootTurn, rootScale)) return;
         }
         if(leanGhosts[side].Posed(plan.At) is not { } skin) return;
         var pulse = wish.Far ? .45f + .55f * (.5f + .5f * MathF.Sin(now % 800 / 800f * MathF.Tau)) : 1f;

@@ -43,10 +43,10 @@ internal sealed partial class Arms {
     }
 
     /// <summary>A body's arm as APE reads it, its bones by the pose's own numbers. Null: a skeleton without one like it.</summary>
-    internal static unsafe ArmBones? ArmBonesOf(Body body, hkaPose* pose, int side) {
+    internal static unsafe ArmBones? ArmBonesOf(Body body, PoseView pose, int side) {
         var names = BoneNames(body, pose);
         if(body.Arms == null) {
-            var skeleton = pose->Skeleton;
+            var skeleton = pose.Skeleton;
             var count = Math.Min(skeleton->Bones.Length, Math.Min(skeleton->ParentIndices.Length, skeleton->ReferencePose.Length));
             var bones = ImmutableArray.CreateBuilder<RigBone>(count);
             for(var i = 0; i < count; i++) {
@@ -65,7 +65,7 @@ internal sealed partial class Arms {
     internal const float ArmBoneMost = 2f;   // (longer than this, an arm bone was read wrong)
 
     /// <summary>The arm as the pose has it (model space), and its collarbone's turn.</summary>
-    internal static unsafe bool ReadArm(hkaPose* pose, ArmBones arm, out ArmTurns turns, out Quaternion collar) {
+    internal static unsafe bool ReadArm(PoseView pose, ArmBones arm, out ArmTurns turns, out Quaternion collar) {
         turns = default;
         collar = Quaternion.Identity;
         if(!Read(pose, arm.Chest, out _, out var chest) || !Read(pose, arm.Collar, out _, out collar) || !Read(pose, arm.Upper, out var shoulder, out var upper) ||
@@ -75,12 +75,12 @@ internal sealed partial class Arms {
     }
 
     /// <summary>A bone turned to <paramref name="to"/> (model space) where it is, with all that hangs on it.</summary>
-    internal static unsafe void TurnTo(Body body, hkaPose* pose, int bone, Quaternion to, HashSet<int> touched) {
+    internal static unsafe void TurnTo(Body body, PoseView pose, int bone, Quaternion to, HashSet<int> touched) {
         if(float.IsFinite(to.LengthSquared()) && Read(pose, bone, out var at, out var now)) RotateSubtree(body, pose, bone, at, Quaternion.Normalize(to * Quaternion.Inverse(now)), touched);
     }
 
     /// <summary>The palm's facing (model space), from the knuckles: out of the palm, the way the fingers curl.</summary>
-    internal static unsafe bool PalmOf(Body body, hkaPose* pose, int side, out Vector3 normal, out Vector3 fingers, out Vector3 palmCentre) {
+    internal static unsafe bool PalmOf(Body body, PoseView pose, int side, out Vector3 normal, out Vector3 fingers, out Vector3 palmCentre) {
         normal = fingers = palmCentre = default;
         var s = SideName[side];
         if(!Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _) ||
@@ -96,7 +96,7 @@ internal sealed partial class Arms {
     }
 
     /// <summary>...the hand turned so (model space).</summary>
-    internal static unsafe (float Swing, Vector2 Room) PlaceArm(Body body, hkaPose* pose, int side, Vector3 wrist, Quaternion hand, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched) {
+    internal static unsafe (float Swing, Vector2 Room) PlaceArm(Body body, PoseView pose, int side, Vector3 wrist, Quaternion hand, Vector3 elbowWay, float swing, PutArm keep, HashSet<int> touched) {
         keep.Asked();
         if(ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var collar)) return default;
         const float rad = MathF.PI / 180;
@@ -106,7 +106,7 @@ internal sealed partial class Arms {
         return !keep.Placed ? default : (placed.Swing * rad, new Vector2(placed.Room.In, placed.Room.Out) * rad);
     }
 
-    internal static unsafe ArmJoints ArmJointsOf(hkaPose* pose, int upper, int fore, int hand, Quaternion heading, (float Swing, Vector2 Room)? swung = null) {
+    internal static unsafe ArmJoints ArmJointsOf(PoseView pose, int upper, int fore, int hand, Quaternion heading, (float Swing, Vector2 Room)? swung = null) {
         if(!Read(pose, upper, out var a, out _) || !Read(pose, fore, out var b, out _) || !Read(pose, hand, out var c, out _)) return default;
         var dir = SafeNormal(c - a, Vector3.UnitZ);
         var off = b - a;
@@ -138,7 +138,7 @@ internal sealed partial class Arms {
     private static bool ArmSound(in PlacedArm placed) => float.IsFinite(placed.Arm.Upper.LengthSquared() + placed.Arm.Fore.LengthSquared() + placed.Arm.Hand.LengthSquared() +
         placed.ShoulderHelper.LengthSquared() + placed.ElbowHelper.LengthSquared() + placed.WristHelper.LengthSquared());
 
-    private static unsafe bool WriteArm(Body body, hkaPose* pose, ArmBones arm, in PlacedArm placed, HashSet<int> touched) {
+    private static unsafe bool WriteArm(Body body, PoseView pose, ArmBones arm, in PlacedArm placed, HashSet<int> touched) {
         if(!placed.Found || !ArmSound(placed)) return false;   // (a number gone wrong: the arm as it is)
         TurnTo(body, pose, arm.Upper, placed.Arm.Upper, touched);
         TurnTo(body, pose, arm.Fore, placed.Arm.Fore, touched);
@@ -150,7 +150,7 @@ internal sealed partial class Arms {
     }
 
     /// <summary>An arm, its collarbone too, back as the game animated it (<paramref name="blendFrom"/>).</summary>
-    internal static unsafe void ArmAsAnimated(Body body, hkaPose* pose, int side, Dictionary<int, hkQsTransformf> blendFrom) {
+    internal static unsafe void ArmAsAnimated(Body body, PoseView pose, int side, Dictionary<int, hkQsTransformf> blendFrom) {
         foreach(var index in Subtree(body, pose, ArmRoot(body, pose, side)))
             if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
     }

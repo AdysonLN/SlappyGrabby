@@ -14,7 +14,7 @@ internal sealed unsafe class HandSet {
     public bool Local, Cheap, AfterKiss, Preview;   // (yours - a pair's some way off, without the fine work - after a kiss - the ghost's)
     public GhostMesh? Mesh;                  // (the ghost's)
     public float Dt;
-    public hkaPose* Pose;
+    public PoseView Pose;
     public Body Body = null!;
     public Vector3 RootAt, RootScale;
     public Quaternion RootTurn;
