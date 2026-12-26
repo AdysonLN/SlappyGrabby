@@ -620,14 +620,15 @@ internal static unsafe partial class SkinLibrary {
                     if(grid.TryGetValue(CubeKey(x + dx, y + dy, z + dz), out var cube)) foreach(var i in cube) yield return i;
     }
 
-    internal static readonly Regex SkinMaterial = new(@"mt_c\d{4}b\d{4}", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly System.Text.RegularExpressions.Regex FaceSkinMaterial =
-        new(@"mt_c\d{4}f\d{4}", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static readonly Regex SkinMaterial = new(@"mt_c\d{4}b\d{4}", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex FaceSkinMaterial = new(@"mt_c\d{4}f\d{4}", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    internal static bool IsBodySkinMaterial(string material) => SkinMaterial.IsMatch(material);
 
     /// <summary>The body's or face's own skin material - the body's as partial undress tells it (SkinMaterial:
     /// mt_c0201b0001_a, a body mod's mt_c0201b0001_bibo...), and a face's (mt_c1801f0001_fac_a...) - not a worn piece's own
     /// material, even in the same model. Ears, tails and hair have their own letters (z, t, h): not this.</summary>
-    internal static bool IsSkinMaterial(string material) => SkinMaterial.IsMatch(material) || FaceSkinMaterial.IsMatch(material);
+    internal static bool IsSkinMaterial(string material) => IsBodySkinMaterial(material) || FaceSkinMaterial.IsMatch(material);
 
     /// <summary>A nail material (long nails, claws): on the finger, but not its skin.</summary>
     internal static bool IsNailMaterial(string material) {

@@ -14,36 +14,47 @@ internal readonly record struct PartialPiece(string Equip, int Id, int Variant, 
 internal sealed record MetaEdit(bool Imc, string ObjectType, string Slot, int Id, int Variant, ushort Mask, string Attribute, int GenderRace, bool Shown);
 
 internal sealed class MetaOption {
-    public string Name = string.Empty;
-    public Guid Id;
-    public int Priority, Index, Changes;          // (Changes: its meta edits, any kind)
-    public bool Conditional, Disable, OnlyMeta;   // (OnlyMeta: no files or swaps - switching it changes attributes and the like only)
-    public bool Duplicate;                        // (another option in its group has its name)
-    public ushort Mask;                           // (an IMC group's option: the attributes it flips)
-    public readonly List<MetaEdit> Edits = new();
+    public required string Name { get; init; }
+    public Guid Id { get; init; }
+    public int Priority { get; init; }
+    public int Index { get; init; }
+    public int Changes { get; init; }     // (its meta edits, any kind)
+    public bool Conditional { get; init; }
+    public bool Disable { get; init; }
+    public bool OnlyMeta { get; init; }   // (no files or swaps - switching it changes attributes and the like only)
+    public ushort Mask { get; init; }     // (an IMC group's option: the attributes it flips)
+    public required IReadOnlyList<MetaEdit> Edits { get; init; }
 }
 
 internal sealed class MetaGroup {
-    public string Name = string.Empty, Type = string.Empty;
-    public Guid Id;
-    public int Priority, Index;
-    public bool Conditional;
-    public readonly HashSet<string> Duplicates = new(StringComparer.Ordinal);   // (option names used twice in it)
-    public readonly List<MetaOption> Options = new();
-    public readonly List<List<MetaEdit>> Containers = new();   // (a Combining group: the meta edits of each combination)
+    public required string Name { get; init; }
+    public required string Type { get; init; }
+    public Guid Id { get; init; }
+    public int Priority { get; init; }
+    public int Index { get; init; }
+    public bool Conditional { get; init; }
+    public required IReadOnlySet<string> Duplicates { get; init; }   // (option names used twice in it)
+    public required IReadOnlyList<MetaOption> Options { get; init; }
+    public required IReadOnlyList<IReadOnlyList<MetaEdit>> Containers { get; init; }   // (a Combining group: the meta edits of each combination)
     // an IMC group: the item it's for, its starting attributes
-    public string ImcType = string.Empty, ImcSlot = string.Empty;
-    public int ImcId = -1, ImcVariant = -1;
-    public bool AllVariants;
-    public ushort DefaultMask;
+    public required string ImcType { private get; init; }
+    public required string ImcSlot { private get; init; }
+    public int ImcId { get; init; }
+    public int ImcVariant { private get; init; }
+    public bool AllVariants { private get; init; }
+    public ushort DefaultMask { get; init; }
     public bool ImcFor(PartialPiece piece) => ImcType == "Equipment" && ImcSlot == piece.Equip && ImcId == piece.Id && (AllVariants || ImcVariant == piece.Variant);
 }
 
 internal sealed class ModMeta {
-    public string Name = string.Empty;
-    public readonly List<MetaGroup> Groups = new();
-    public readonly List<MetaEdit> Default = new();
-    public bool Unsure;                           // (two groups with one name: Penumbra reports only one's settings)
+    private readonly List<MetaGroup> groups = new();
+    private readonly List<MetaEdit> defaults = new();
+    public string Name { get; }
+    public IReadOnlyList<MetaGroup> Groups => groups;
+    public IReadOnlyList<MetaEdit> Default => defaults;
+    public bool Unsure { get; private set; }   // (two groups with one name: Penumbra reports only one's settings)
+
+    private ModMeta(string name) => Name = name;
 
     /// <summary>Anything in it about the item's IMC attributes or that atrx_ attribute.</summary>
     public bool Mentions(PartialPiece piece, string attribute) {
@@ -71,7 +82,7 @@ internal sealed class ModMeta {
         try {
             using var json = ParseJson(file);
             var top = json.RootElement;
-            meta = new ModMeta { Name = MetaStr(top, "Name") };
+            meta = new ModMeta(MetaStr(top, "Name"));
             var groups = new List<JsonElement>();
             var olds = new List<JsonDocument>();
             try {
@@ -82,46 +93,51 @@ internal sealed class ModMeta {
                         olds.Add(ParseJson(groupFile));
                         groups.Add(olds[^1].RootElement);
                     }
-                if(top.TryGetProperty("DefaultData", out var defaultData)) ReadEdits(defaultData, meta.Default, out _);
+                if(top.TryGetProperty("DefaultData", out var defaultData)) ReadEdits(defaultData, meta.defaults, out _);
                 else if(File.Exists(Path.Combine(folder, "default_mod.json"))) {
                     olds.Add(ParseJson(Path.Combine(folder, "default_mod.json")));
-                    ReadEdits(olds[^1].RootElement, meta.Default, out _);
+                    ReadEdits(olds[^1].RootElement, meta.defaults, out _);
                 }
                 var groupNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach(var g in groups) {
+                    var type = MetaStr(g, "Type");
+                    JsonElement id = default;
+                    var imc = type == "Imc" && g.TryGetProperty("Identifier", out id);
+                    var duplicates = new HashSet<string>(StringComparer.Ordinal);
+                    var choices = new List<MetaOption>();
+                    var combinations = new List<IReadOnlyList<MetaEdit>>();
                     var group = new MetaGroup {
-                        Name = MetaStr(g, "Name"), Type = MetaStr(g, "Type"), Priority = MetaNum(g, "Priority", 0), Index = meta.Groups.Count, Conditional = MetaHas(g, "Condition"),
+                        Name = MetaStr(g, "Name"), Type = type, Priority = MetaNum(g, "Priority", 0), Index = meta.groups.Count, Conditional = MetaHas(g, "Condition"),
                         Id = Guid.TryParse(MetaStr(g, "Id"), out var groupId) ? groupId : Guid.Empty,
+                        Duplicates = duplicates, Options = choices, Containers = combinations,
+                        ImcType = MetaStr(id, "ObjectType"), ImcSlot = MetaStr(id, "EquipSlot"),
+                        ImcId = MetaNum(id, "PrimaryId", -1), ImcVariant = MetaNum(id, "Variant", -1),
+                        AllVariants = imc && MetaFlag(g, "AllVariants"),
+                        DefaultMask = imc && g.TryGetProperty("DefaultEntry", out var entry) ? (ushort)(MetaNum(entry, "AttributeMask", 0) & 0x3FF) : (ushort)0,
                     };
                     if(!groupNames.Add(group.Name)) meta.Unsure = true;
-                    if(group.Type == "Imc" && g.TryGetProperty("Identifier", out var id)) {
-                        group.ImcType = MetaStr(id, "ObjectType");
-                        group.ImcSlot = MetaStr(id, "EquipSlot");
-                        group.ImcId = MetaNum(id, "PrimaryId", -1);
-                        group.ImcVariant = MetaNum(id, "Variant", -1);
-                        group.AllVariants = MetaFlag(g, "AllVariants");
-                        group.DefaultMask = g.TryGetProperty("DefaultEntry", out var entry) ? (ushort)(MetaNum(entry, "AttributeMask", 0) & 0x3FF) : (ushort)0;
-                    }
                     var optionNames = new HashSet<string>(StringComparer.Ordinal);
                     if(g.TryGetProperty("Options", out var options) && options.ValueKind == JsonValueKind.Array)
                         foreach(var o in options.EnumerateArray()) {
+                            var edits = new List<MetaEdit>();
+                            ReadEdits(o, edits, out var changes);
                             var option = new MetaOption {
-                                Name = MetaStr(o, "Name"), Priority = MetaNum(o, "Priority", 0), Index = group.Options.Count, Conditional = MetaHas(o, "Condition"),
+                                Name = MetaStr(o, "Name"), Priority = MetaNum(o, "Priority", 0), Index = choices.Count, Conditional = MetaHas(o, "Condition"),
                                 Disable = MetaFlag(o, "IsDisableSubMod"), Mask = (ushort)(MetaNum(o, "AttributeMask", 0) & 0x3FF),
                                 OnlyMeta = !MetaNotEmpty(o, "Files") && !MetaNotEmpty(o, "FileSwaps"),
                                 Id = Guid.TryParse(MetaStr(o, "Id"), out var optionId) ? optionId : Guid.Empty,
+                                Edits = edits, Changes = changes,
                             };
-                            if(!optionNames.Add(option.Name)) group.Duplicates.Add(option.Name);
-                            ReadEdits(o, option.Edits, out option.Changes);
-                            group.Options.Add(option);
+                            if(!optionNames.Add(option.Name)) duplicates.Add(option.Name);
+                            choices.Add(option);
                         }
                     if(group.Type == "Combining" && g.TryGetProperty("Containers", out var containers) && containers.ValueKind == JsonValueKind.Array)
                         foreach(var c in containers.EnumerateArray()) {
-                            group.Containers.Add(new List<MetaEdit>());
-                            ReadEdits(c, group.Containers[^1], out _);
+                            var edits = new List<MetaEdit>();
+                            ReadEdits(c, edits, out _);
+                            combinations.Add(edits);
                         }
-                    foreach(var option in group.Options) option.Duplicate = group.Duplicates.Contains(option.Name);
-                    meta.Groups.Add(group);
+                    meta.groups.Add(group);
                 }
             } finally {
                 foreach(var old in olds) old.Dispose();
@@ -133,14 +149,14 @@ internal sealed class ModMeta {
         return meta;
     }
 
-    internal static JsonDocument ParseJson(string file) {
+    private static JsonDocument ParseJson(string file) {
         var bytes = File.ReadAllBytes(file);
         var start = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;   // (a byte order mark)
         return JsonDocument.Parse(bytes.AsMemory(start), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
     }
 
     /// <summary>A container's IMC and Atr edits (the others only counted).</summary>
-    internal static void ReadEdits(JsonElement container, List<MetaEdit> into, out int count) {
+    private static void ReadEdits(JsonElement container, List<MetaEdit> into, out int count) {
         count = 0;
         if(container.ValueKind != JsonValueKind.Object || !container.TryGetProperty("Manipulations", out var list) || list.ValueKind != JsonValueKind.Array) return;
         foreach(var m in list.EnumerateArray()) {
@@ -160,22 +176,22 @@ internal sealed class ModMeta {
         }
     }
 
-    internal static string MetaStr(JsonElement e, string name) =>
+    private static string MetaStr(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? string.Empty : string.Empty;
 
-    internal static int MetaNum(JsonElement e, string name, int fallback) {
+    private static int MetaNum(JsonElement e, string name, int fallback) {
         if(e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out var v)) return fallback;
         if(v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n)) return (int)n;
         if(v.ValueKind == JsonValueKind.String && int.TryParse(v.GetString(), out var s)) return s;   // (some writers put ids as text)
         return fallback;
     }
 
-    internal static bool MetaFlag(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+    private static bool MetaFlag(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
-    internal static bool MetaHas(JsonElement e, string name) =>
+    private static bool MetaHas(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined);
 
-    internal static bool MetaNotEmpty(JsonElement e, string name) =>
+    private static bool MetaNotEmpty(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) &&
         (v.ValueKind == JsonValueKind.Object && v.EnumerateObject().Any() || v.ValueKind == JsonValueKind.Array && v.GetArrayLength() > 0);
 }

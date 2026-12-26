@@ -22,16 +22,18 @@ internal static class ModOptions {
     // whose temporary settings an option can be switched inside, by the name Penumbra shows: Penumbra never tells a
     // setting's key, so ours, Glamourer's own (its PenumbraSubscriber; "Glamourer": its builds before 2025-02) and
     // Penumbra's own window's ("yourself", key 0: TemporaryModSettings.OwnSource)
-    internal static readonly Dictionary<string, int> PartialOwners = new() {
+    private static readonly Dictionary<string, int> PartialOwners = new() {
         [PartialSource] = PartialKey, ["Glamourer (Automation)"] = -1610, ["Glamourer (Manually)"] = -6160, ["Glamourer"] = -1610, ["yourself"] = 0,
     };
+
+    internal static bool TryPartialKey(string holder, out int key) => PartialOwners.TryGetValue(holder, out key);
 
     /// <summary>The model to weigh a pick by: its clothing pieces other than the one under the hand (each distinct set of
     /// submesh attributes that can be hidden; skin ones left out).</summary>
     internal static PartialModel WeighModel(MdlReader mdl, uint parts, uint on, char letter) {
         var pieces = new HashSet<uint>();
         foreach(var mesh in mdl.Meshes)
-            if(!SkinMaterial.IsMatch(mesh.Material)) foreach(var other in mesh.Pieces) if(other != 0 && other != parts) pieces.Add(other);
+            if(!IsBodySkinMaterial(mesh.Material)) foreach(var other in mesh.Pieces) if(other != 0 && other != parts) pieces.Add(other);
         return new PartialModel(mdl.Attributes, on, pieces.ToArray(), letter);
     }
 
@@ -90,7 +92,7 @@ internal static class ModOptions {
                 if(mod.Meta.Unsure || locked.Contains(dir) || !mod.Meta.Mentions(piece, attribute)) continue;
                 // (an option named twice in a group can't be told apart by name: the whole mod's settings sent back by
                 // name - only done when Penumbra's by-id switch isn't there - would only be safe with none of those on)
-                var namesSafe = !mod.Meta.Groups.Any(g => g.Duplicates.Count > 0 && g.Options.Any(o => o.Duplicate && IsOn(mod.Options, g, o)));
+                var namesSafe = !mod.Meta.Groups.Any(g => g.Duplicates.Count > 0 && g.Options.Any(o => g.Duplicates.Contains(o.Name) && IsOn(mod.Options, g, o)));
                 void Weigh(MetaGroup group, MetaOption option, bool on, MetaOption? previous) {
                     bool On(MetaGroup g, MetaOption o) =>
                         g != group ? IsOn(mod.Options, g, o) : previous != null ? o == option : o == option ? on : IsOn(mod.Options, g, o);
@@ -113,7 +115,7 @@ internal static class ModOptions {
                     if(group.Conditional) continue;
                     if(group.Type is "Multi" or "Imc") {
                         foreach(var option in group.Options) {
-                            if(option.Disable || option.Duplicate || !option.OnlyMeta) continue;
+                            if(option.Disable || group.Duplicates.Contains(option.Name) || !option.OnlyMeta) continue;
                             var wasOn = IsOn(mod.Options, group, option);
                             if(option.Conditional && !wasOn) continue;   // (one with a condition: only switched off - on, it might not apply)
                             Weigh(group, option, !wasOn, null);
@@ -121,9 +123,9 @@ internal static class ModOptions {
                     } else if(group.Type == "Single") {
                         // (from one option with no files to another: one with files chosen now would lose them)
                         var chosen = group.Options.FirstOrDefault(o => IsOn(mod.Options, group, o));
-                        if(chosen is not { OnlyMeta: true, Duplicate: false }) continue;
+                        if(chosen is not { OnlyMeta: true } || group.Duplicates.Contains(chosen.Name)) continue;
                         foreach(var option in group.Options)
-                            if(option != chosen && !option.Disable && !option.Duplicate && !option.Conditional && option.OnlyMeta) Weigh(group, option, true, chosen);
+                            if(option != chosen && !option.Disable && !group.Duplicates.Contains(option.Name) && !option.Conditional && option.OnlyMeta) Weigh(group, option, true, chosen);
                     }
                 }
             }
@@ -133,7 +135,7 @@ internal static class ModOptions {
 
     /// <summary>How many of the model's other clothing pieces an option switch hides, and shows: its IMC attributes as
     /// the item's IMC entry changes, its atrx_ ones as the mods' say on each changes, everything else as it is now.</summary>
-    internal static (int Hides, int Shows) OtherPiecesChanged(PartialModel model, PartialPiece piece, ModMeta meta, Func<MetaGroup, MetaOption, bool> on, string dir, int priority,
+    private static (int Hides, int Shows) OtherPiecesChanged(PartialModel model, PartialPiece piece, ModMeta meta, Func<MetaGroup, MetaOption, bool> on, string dir, int priority,
         ushort? maskNow, ushort? maskAfter, ushort? vanilla, Func<string, Dictionary<string, (int Priority, ushort? Imc, bool?[] Atr)>> says) {
         var after = model.On;
         for(var k = 0; k < model.Names.Length && k < 32; k++) {
@@ -151,7 +153,7 @@ internal static class ModOptions {
         return (model.Pieces.Count(p => Drawn(p, model.On) && !Drawn(p, after)), model.Pieces.Count(p => !Drawn(p, model.On) && Drawn(p, after)));
     }
 
-    internal static int BitCount(uint v) => System.Numerics.BitOperations.PopCount(v);
+    private static int BitCount(uint v) => System.Numerics.BitOperations.PopCount(v);
 
     /// <summary>For the log when no option is found: the piece as looked up, each attribute's say now and every mod
     /// naming it (or the item at all) with how the lookup saw it.</summary>
@@ -186,7 +188,7 @@ internal static class ModOptions {
     /// then. Penumbra: an IMC entry goes to the mod with the highest priority (none: the game's own); atrx_ entries the
     /// same per how specific they are, the most specific one deciding (none: shown). Two mods of one priority saying
     /// different things: which one wins depends on the order Penumbra loaded them in - can't tell, not hidden.</summary>
-    internal static (bool Hidden, ushort? Imc) Decide(Dictionary<string, (int Priority, ushort? Imc, bool?[] Atr)> says, string? swapped, int swappedPriority,
+    private static (bool Hidden, ushort? Imc) Decide(Dictionary<string, (int Priority, ushort? Imc, bool?[] Atr)> says, string? swapped, int swappedPriority,
         ushort? swappedImc, bool?[] swappedAtr, int bit, ushort? vanilla) {
         ushort? imc = null;
         var imcPriority = int.MinValue;
@@ -215,7 +217,7 @@ internal static class ModOptions {
     /// <summary>One mod's own say on the piece with these options on: its IMC attributes for the item (null: none) and
     /// its entries for that atrx_ attribute by how specific they are (0 most). Penumbra's order inside a mod: groups by
     /// priority (the later first on a tie), options by priority, the mod's default part last; the first to name a thing has it.</summary>
-    internal static (ushort? Imc, bool?[] Atr) ModSay(ModMeta meta, Func<MetaGroup, MetaOption, bool> on, PartialPiece piece, string attribute) {
+    private static (ushort? Imc, bool?[] Atr) ModSay(ModMeta meta, Func<MetaGroup, MetaOption, bool> on, PartialPiece piece, string attribute) {
         ushort? imc = null;
         var atr = new bool?[6];
         void Take(MetaEdit e) {
@@ -252,13 +254,13 @@ internal static class ModOptions {
 
     /// <summary>How specific an atrx_ entry is for the piece (Penumbra's order: slot + item + race, slot + item, slot +
     /// race, race, slot, everything); -1: not for it.</summary>
-    internal static int AtrRank(MetaEdit e, PartialPiece piece) {
+    private static int AtrRank(MetaEdit e, PartialPiece piece) {
         bool slot = e.Slot.Length > 0, id = e.Id >= 0, race = e.GenderRace != 0;
         if(slot && e.Slot != piece.Equip || id && (!slot || e.Id != piece.Id) || race && e.GenderRace != piece.Race) return -1;
         return slot ? id ? race ? 0 : 1 : race ? 2 : 4 : race ? 3 : 5;
     }
 
-    internal static bool IsOn(Dictionary<string, List<string>> options, MetaGroup group, MetaOption option) {
+    private static bool IsOn(Dictionary<string, List<string>> options, MetaGroup group, MetaOption option) {
         foreach(var (name, on) in options)
             if(string.Equals(name, group.Name, StringComparison.OrdinalIgnoreCase)) return on.Contains(option.Name);
         return false;
@@ -273,20 +275,21 @@ internal static class ModOptions {
     /// that setting is still just as we left it (ours aside: they go with our key); tell when it has changed since with
     /// the option still switched, or Penumbra hides it from us (a key above 0); else nothing - the setting's gone, the
     /// option's back, or it inherits now (what's stored isn't in effect).</summary>
-    internal static PutBack PutBackStep(int code, TempSetting? held, string holder, PartialSwitch s) {
+    internal static PutBack PutBackStep(int code, TempSetting? held, string holder, PartialSwitch s, out int key) {
+        key = 0;
         if(code == 19) return PutBack.Tell;
         if(code != 0 || held is not { } now || holder == PartialSource || now.Inherit || !IsSwitched(now.Options, s)) return PutBack.Nothing;
-        return holder == s.Source && PartialOwners.ContainsKey(holder) && s.After is { } after && SameSetting(now, after) ? PutBack.SwitchBack : PutBack.Tell;
+        return holder == s.Source && TryPartialKey(holder, out key) && s.After is { } after && SameSetting(now, after) ? PutBack.SwitchBack : PutBack.Tell;
     }
 
     /// <summary>Whether that option is still as we switched it, in a temporary setting's options.</summary>
-    internal static bool IsSwitched(Dictionary<string, List<string>> options, PartialSwitch s) {
+    private static bool IsSwitched(Dictionary<string, List<string>> options, PartialSwitch s) {
         foreach(var (group, on) in options)
             if(string.Equals(group, s.Group, StringComparison.OrdinalIgnoreCase)) return on.Contains(s.Option) == s.On;
         return !s.On;
     }
 
-    internal static bool SameSetting(TempSetting a, TempSetting b) {
+    private static bool SameSetting(TempSetting a, TempSetting b) {
         if(a.Inherit != b.Inherit || a.Enabled != b.Enabled || a.Priority != b.Priority || a.Options.Count != b.Options.Count) return false;
         foreach(var (group, on) in a.Options)
             if(!b.Options.TryGetValue(group, out var other) || !on.ToHashSet().SetEquals(other)) return false;

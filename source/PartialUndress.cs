@@ -239,7 +239,7 @@ public sealed partial class Plugin {
                 return reshapeCache[bone] = found;
             }
             foreach(var mesh in mdl.Meshes) {
-                if(mesh.Hidden || SkinMaterial.IsMatch(mesh.Material)) continue;   // (nothing of it drawn; the body's skin in a gear model: not a piece)
+                if(mesh.Hidden || IsBodySkinMaterial(mesh.Material)) continue;   // (nothing of it drawn; the body's skin in a gear model: not a piece)
                 for(var i = 0; i < mesh.Vertices.Count && i < mesh.Parts.Count; i++) {
                     var (p, normal, slots, weights) = mesh.Vertices[i];
                     if(reshape != null) {
@@ -293,7 +293,7 @@ public sealed partial class Plugin {
             // it, the setting staying theirs (their key, their name); another plugin's (its key unknown) - left alone
             var (queried, held, holder) = QueryTemporary(collection, part.Mod);
             var owner = held == null ? PartialSource : holder;
-            if(queried != 0 || !PartialOwners.TryGetValue(owner, out var key)) {
+            if(queried != 0 || !TryPartialKey(owner, out var key)) {
                 Say("[Slappy & Grabby] another plugin is setting that mod right now - nothing came off.");
                 Log.Warning($"[undress] partial: {part.ModName} has someone else's temporary setting ({holder}, code {queried}) - left alone");
                 return true;
@@ -370,10 +370,10 @@ public sealed partial class Plugin {
             foreach(var s in switches.Reverse()) {
                 try {
                     var (code, held, holder) = QueryTemporary(collection, s.Mod);
-                    var step = PutBackStep(code, held, holder, s);
+                    var step = PutBackStep(code, held, holder, s, out var key);
                     if(step == PutBack.Tell) takenOver.Add($"{s.ModName} ({holder})");
                     if(step != PutBack.SwitchBack) continue;
-                    var back = Undo(collection, s.Mod, s.GroupId, s.Group, s.OptionId, s.Option, s.On, s.Previous, s.PreviousId, s.Inherit, PartialOwners[holder], holder);
+                    var back = Undo(collection, s.Mod, s.GroupId, s.Group, s.OptionId, s.Option, s.On, s.Previous, s.PreviousId, s.Inherit, key, holder);
                     if(back != 0) takenOver.Add($"{s.ModName} ({holder})");
                     Log.Information($"[undress] partial: {s.ModName} / {s.Group} / {s.Option} back in {holder}'s setting (Penumbra {back})");
                 } catch(Exception ex) {
