@@ -40,8 +40,8 @@ internal sealed partial class Shots {
     // tubes of five bones each on j_leash_128..247)
 
     private readonly CumStrand[] cumStrands = MakeCumStrands();
-    internal static CumStrand[] MakeCumStrands() { var a = new CumStrand[StrandTubes * 2]; for(var i = 0; i < a.Length; i++) a[i] = new CumStrand(); return a; }
-    /// <summary>How many strands at once - by the Amount (the stand-in has 12 tubes; the rest stay hidden).</summary>
+    private static CumStrand[] MakeCumStrands() { var a = new CumStrand[StrandTubes * 2]; for(var i = 0; i < a.Length; i++) a[i] = new CumStrand(); return a; }
+    /// <summary>How many strands at once, by the Amount. The rest stay hidden.</summary>
     private int StrandsUsed => Math.Clamp((int)MathF.Round(6f * CumAmountMost()), 3, StrandTubes * 2);
 
     /// <summary>A strand out of the tip: its points one after another, the first fastest - each a little slower, so it

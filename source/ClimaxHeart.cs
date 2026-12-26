@@ -55,7 +55,7 @@ public sealed partial class Plugin {
     internal void HeartToggle() => heartForced = !heartForced;
 
     /// <summary>GPose, and fluid about - lying anywhere, on anyone, or still flying.</summary>
-    private bool GposeFluid => Client.IsGPosing && (keptFluid.Count > 0 || clock.Elapsed.TotalSeconds < cumShotUntil);
+    private bool GposeFluid => Client.IsGPosing && (keptFluid.Count > 0 || clock.Elapsed.TotalSeconds < shots.Until);
 
     private void DrawClimaxHeart(nint me, bool inDps, bool idle = false) {
         var now = clock.Elapsed.TotalSeconds;
@@ -197,7 +197,7 @@ public sealed partial class Plugin {
                 if(b == 0 && ImGui.IsItemClicked(ImGuiMouseButton.Right)) heartBindAsked = 20;
                 // (Clean up, hovered: a second button out beside it - all of it on your screen, everyone's and the floor's)
                 if(b == 2 && !Client.IsGPosing) {
-                    var anyFluid = keptFluid.Count > 0 || now < cumShotUntil;
+                    var anyFluid = keptFluid.Count > 0 || now < shots.Until;
                     if(over || heartAllOver) heartAllKeep = now + 0.45;
                     heartAllOpen += ((now < heartAllKeep && ease > 0.8f ? 1f : 0f) - heartAllOpen) * (1f - MathF.Exp(-dt * 14f));
                     heartAllOver = false;

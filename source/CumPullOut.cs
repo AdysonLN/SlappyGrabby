@@ -141,14 +141,10 @@ public sealed partial class Plugin {
         for(var k = 0; k < 3; k++) {
             var a = (float)(pullRandom.NextDouble() * Math.PI * 2);
             var round = side * MathF.Cos(a) + up * MathF.Sin(a);
-            MessPiece(mouth + outward * 0.014f + round * (0.006f + 0.01f * (float)pullRandom.NextDouble()), -outward * 0.9f, thick, floor, now);
+            // (thrown back at the skin from just off it, to land as a shot does)
+            var at = mouth + outward * 0.014f + round * (0.006f + 0.01f * (float)pullRandom.NextDouble());
+            shots.Throw(pullGiver, at, -outward * 0.9f, thick, floor, now, pullRandom);
         }
-    }
-
-    /// <summary>A bit of the mess: thrown at the skin from just off it - it lands where it's thrown, as a shot's does.</summary>
-    private void MessPiece(Vector3 at, Vector3 speed, float thick, float floor, double now) {
-        shots.Throw(pullGiver, at, speed, thick, floor, now, pullRandom);
-        cumShotUntil = Math.Max(cumShotUntil, now + 12);
     }
 
     private unsafe void StepPullRope(nint me, double now, float dt) {

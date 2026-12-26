@@ -35,8 +35,17 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
     }
 
     private const int CumShotPieces = ShotPerStandIn * 2;
+    private const double SettleFor = 12;   // (seconds after the last emission)
     private double climaxLastAt;
     private readonly Random climaxRandom = new();
+
+    /// <summary>How long to keep stepping and holding the stand-ins, even between pulses.</summary>
+    internal double Until { get; private set; }
+
+    internal void ClimaxStarted(double at, bool mine) {
+        var until = at + ClimaxLength + SettleFor;
+        Until = mine ? until : Math.Max(Until, until);
+    }
 
     /// <summary>How thick a rope or a loose drop is: somewhere between the two set, each its own.</summary>
     private float RopeThickness(CumStyle style) => style.RopeMin + (style.RopeMax - style.RopeMin) * (float)climaxRandom.NextDouble();
@@ -87,7 +96,7 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
     private static readonly int[] ClimaxPulseStrand = { 6, 5, 4, 3, 0, 0 };
     private static readonly int[] ClimaxPulseDrops = { 2, 2, 1, 1, 2, 1 };
     private readonly ShotPiece[] shotPieces = MakeShotPieces();
-    internal static ShotPiece[] MakeShotPieces() { var a = new ShotPiece[CumShotPieces]; for(var i = 0; i < a.Length; i++) a[i] = new ShotPiece(); return a; }
+    private static ShotPiece[] MakeShotPieces() { var a = new ShotPiece[CumShotPieces]; for(var i = 0; i < a.Length; i++) a[i] = new ShotPiece(); return a; }
 
     private readonly Dictionary<nint, (bool Known, Vector3 At, Vector3 Dir)> shooterTips = new();   // (this frame's)
 
@@ -259,7 +268,6 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
                     break;
             }
         }
-        // onto the two stand-ins' bones
         // (Customize+ & co: the bodies the shots land on compared, as we leave them, with how they're drawn - so their skin's
         // where their profile puts it, the copy's too, not just whoever a hand's on)
         foreach(var target in shotTargets) {
@@ -270,7 +278,7 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         }
     }
 
-    internal bool AnyFlying => shotsDue.Count > 0 || Array.Exists(shotPieces, p => p.Stage is not (0 or 6)) || Array.Exists(cumStrands, x => x.On);
+    private bool AnyFlying => shotsDue.Count > 0 || Array.Exists(shotPieces, p => p.Stage is not (0 or 6)) || Array.Exists(cumStrands, x => x.On);
 
     internal bool SettlingOn(nint me) {
         foreach(var p in shotPieces) if(p.OnActor == me && p.Stage is 4 or 5) return true;
@@ -284,10 +292,10 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         return (flying, settling, strands);
     }
 
-    internal void Draw(nint me, double now) {
+    internal void Draw(nint me, double now, bool coming) {
+        if(!coming && !AnyFlying) { Until = 0; return; }
         if(!Root(me, out var standFrom, out _, out _)) return;
-        // onto the stand-ins: each one's cum on stand-ins of its own look (its owner's colour) - yours on yours, a pair's
-        // on theirs - 34 blobs and 6 strands to one
+        // (each look gets its own stand-ins, in its owner's colour)
         foreach(var one in fluidLooks.Live(me, shotPieces, cumStrands)) {
             for(var a = 0; a < one.Slots.Count; a++) {
                 if(!needs.StandInFor(me, one.Slots[a], one.Look, standFrom, 2f, CumSolid, out var stand, "ApplyClimax")) continue;
@@ -408,6 +416,7 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         p.Floor = floor;
         p.Since = now;
         p.Streak = 1.1f + 0.5f * (float)pullRandom.NextDouble();
+        Until = Math.Max(Until, now + SettleFor);
     }
 
     /// <summary>A piece free for the next shot - or, none free, the one that's lain on the floor the longest.</summary>

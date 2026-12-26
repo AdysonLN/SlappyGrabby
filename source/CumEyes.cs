@@ -16,7 +16,6 @@ internal sealed class CumEyes(Func<Settings> settings, Action<nint> touched, Act
     }
 
     private readonly Dictionary<nint, EyeCover> eyeCovers = ByAddress.Map<EyeCover>();
-    private static readonly string[] EyeBoneNames = { "j_f_eye_l", "j_f_eye_r" };
 
     internal readonly record struct Eyes(float Left, float Right, double LeftAt, double RightAt, double Until);
 
@@ -54,7 +53,7 @@ internal sealed class CumEyes(Func<Settings> settings, Action<nint> touched, Act
         at = default;
         var pose = FacePose(actor);
         if(pose == null) return false;
-        var index = FaceBone(pose, EyeBoneNames[side]);
+        var index = FaceBone(pose, EyeBones[side]);
         if(!PeekModel(pose, index, out var t)) return false;
         if(measured) t = PovUnhidden(pose, index, t);   // (as HungShift has the face)
         var eye = new Vector3(t.Translation.X, t.Translation.Y, t.Translation.Z);
@@ -85,7 +84,7 @@ internal sealed class CumEyes(Func<Settings> settings, Action<nint> touched, Act
 
     /// <summary>(The bone update, last of the faces) each covered eye shut as far as it should be - eased shut fast, opened
     /// slowly; a wince as it's hit.</summary>
-    internal unsafe void ApplyCumEyes() {
+    internal void ApplyCumEyes() {
         if(eyeCovers.Count == 0) return;
         var now = clock.Elapsed.TotalSeconds;
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
@@ -96,7 +95,6 @@ internal sealed class CumEyes(Func<Settings> settings, Action<nint> touched, Act
             // (drawn as a Lalafell now: open at once - shut again once they aren't, if it still should be)
             if(KeptLeftOut(actor)) { c.Shown[0] = c.Shown[1] = 0f; if(open) (gone ??= new()).Add(actor); continue; }
             var any = false;
-            var amount = new float[2];
             for(var side = 0; side < 2; side++) {
                 if(open) c.Want[side] = 0f;
                 var want = c.Want[side];
@@ -105,11 +103,10 @@ internal sealed class CumEyes(Func<Settings> settings, Action<nint> touched, Act
                 if(!open && since < 0.45) want = MathF.Max(want, since < 0.08 ? 1f : 1f - (float)((since - 0.08) / 0.37) * (1f - want));
                 var tau = want > c.Shown[side] ? 0.04f : 0.6f;
                 c.Shown[side] += (want - c.Shown[side]) * (1f - MathF.Exp(-dt / tau));
-                amount[side] = c.Shown[side];
                 any |= c.Shown[side] > 0.002f || want > 0f;
             }
             if(!any) { (gone ??= new()).Add(actor); continue; }
-            if(!FarFromCamera(actor)) ShutEyes(actor, amount);
+            if(!FarFromCamera(actor)) ShutEyes(actor, c.Shown);
         }
         if(gone != null) foreach(var a in gone) eyeCovers.Remove(a);
     }

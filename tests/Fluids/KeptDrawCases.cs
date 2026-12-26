@@ -67,7 +67,7 @@ internal static unsafe class KeptDrawCases {
                 At(now += 1 / 30.0);
                 view += new Vector3((float)random.NextDouble() - .5f, 0, (float)random.NextDouble() - .5f) * 3;
                 ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)camera)->Position = view;
-                if(frame % 100 == 0) h["cumShotUntil"] = now + 2 * random.NextDouble();
+                if(frame % 100 == 0) h["shots.Until"] = now + 2 * random.NextDouble();
                 for(var n = random.Next(frame % 90 == 0 ? 150 : 5); n > 0 && frame is < 320 or > 510; n--) {
                     var body = random.Next(3) == 0 ? -1 : random.Next(4);
                     var at = new Vector3(100 + 40 * (float)random.NextDouble() - 20, 5, 80 + 40 * (float)random.NextDouble() - 20);

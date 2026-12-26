@@ -105,7 +105,7 @@ internal sealed class ShotHits(SkinNow skinNow, Func<bool> measuredSpots, Func<H
         return first < float.MaxValue;
     }
 
-    internal static bool ShotFarFrom(nint actor, Vector3 from, Vector3 to) {
+    private static bool ShotFarFrom(nint actor, Vector3 from, Vector3 to) {
         if(!Root(actor, out var at, out _, out var scale)) return true;
         var middle = at + Vector3.UnitY * (0.9f * scale.Y);
         var way = to - from;
@@ -232,27 +232,8 @@ internal sealed class ShotHits(SkinNow skinNow, Func<bool> measuredSpots, Func<H
     }
 
     /// <summary>A piece on someone's skin: where that skin point is now and its facing (world) - false: gone.</summary>
-    internal unsafe bool ShotOnSkin(ShotPiece p, out Vector3 at, out Vector3 normal, out Quaternion rootTurn) {
-        at = normal = default; rootTurn = Quaternion.Identity;
-        if(p.OnActor == 0 || Skin(p.OnActor) is not { } cloud || p.OnVertex < 0 || p.OnVertex >= cloud.Vertices.Count) return false;
-        var pose = Pose(p.OnActor, out _);
-        if(pose == null || pose->ModelInSync == 0 || !Root(p.OnActor, out var rootAt, out rootTurn, out var rootScale)) return false;
-        var body = BodyFor(p.OnActor);
-        if(p.OnOwn is { } own && own.Read == cloud.Read && OwnPointNow(body, pose, cloud, own, out var ownAt, out var ownFacing)) {
-            normal = SafeNormal(Vector3.Transform(ownFacing, rootTurn), Vector3.UnitY);
-            at = rootAt + Vector3.Transform(ownAt * MathF.Max(rootScale.Y, 0.01f), rootTurn);
-            return true;
-        }
-        if(!skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[p.OnVertex], out var spot, out var facing)) return false;
-        // (the skin's facing there: its own and the points round it together - one point's can lean off the surface)
-        var smooth = facing;
-        foreach(var other in p.OnAround)
-            if(other >= 0 && other < cloud.Vertices.Count && skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[other], out _, out var otherFacing) && Vector3.Dot(otherFacing, facing) > 0.3f)
-                smooth += otherFacing;
-        normal = SafeNormal(Vector3.Transform(SafeNormal(smooth, facing), rootTurn), Vector3.UnitY);
-        at = rootAt + Vector3.Transform(spot * MathF.Max(rootScale.Y, 0.01f), rootTurn);
-        return true;
-    }
+    internal bool ShotOnSkin(ShotPiece p, out Vector3 at, out Vector3 normal, out Quaternion rootTurn) =>
+        SkinSpotNow(p.OnActor, p.OnVertex, p.OnAround, out at, out normal, out rootTurn, p.OnOwn);
 
     /// <summary>Where a point of a reading of someone's skin sits on their body at rest - for cum still on it to be put
     /// back after the body's read again (not Known: that reading's gone).</summary>
@@ -287,6 +268,7 @@ internal sealed class ShotHits(SkinNow skinNow, Func<bool> measuredSpots, Func<H
             return true;
         }
         if(!skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[vertex], out var spot, out var facing)) return false;
+        // (the skin's facing there: its own and the points round it together - one point's can lean off the surface)
         var smooth = facing;
         foreach(var other in around)
             if(other >= 0 && other < cloud.Vertices.Count && skinNow.SkinPointNow(body, pose, cloud, cloud.Vertices[other], out _, out var otherFacing) && Vector3.Dot(otherFacing, facing) > 0.3f)
@@ -337,7 +319,7 @@ internal sealed class ShotHits(SkinNow skinNow, Func<bool> measuredSpots, Func<H
 
     /// <summary>The skin point nearest such a place at rest that cum sticks to, facing its way, skin for skin and cloth for cloth.
     /// -1: none near.</summary>
-    internal static int OwnPointVertex(SkinCloud cloud, OwnPoint own, bool skin) {
+    private static int OwnPointVertex(SkinCloud cloud, OwnPoint own, bool skin) {
         var best = ShotPointWithin * ShotPointWithin;
         var found = -1;
         for(var i = 0; i < cloud.Vertices.Count; i++) {

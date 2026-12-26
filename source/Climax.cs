@@ -25,7 +25,6 @@ public sealed partial class Plugin {
 
     private double climaxAt = -100;
     private int climaxPulseNext;
-    private double cumShotUntil;
 
     internal bool ClimaxOn => clock.Elapsed.TotalSeconds - climaxAt < ClimaxLength;
     /// <summary>The hand held at the base: while it lasts, and a moment after.</summary>
@@ -272,7 +271,7 @@ public sealed partial class Plugin {
         if(!inside && !caged) tipDripAt = clock.Elapsed.TotalSeconds + ClimaxLength;   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;
         climaxPulseNext = 0;
-        cumShotUntil = climaxAt + ClimaxLength + 12;
+        shots.ClimaxStarted(climaxAt, mine: true);
         foreach(var target in shots.ShotTargets()) if(target != 0) RequestSkin(target);   // (their skin read, to land on)
         climaxRestart = true;   // (the rest on the bone update's own thread - what it works with)
     }
@@ -337,9 +336,9 @@ public sealed partial class Plugin {
             }
             otherClimaxes.RemoveAll(o => o.Actor == asked.Actor);
             otherClimaxes.Add(new OtherClimax { Actor = asked.Actor, At = now, Inside = asked.Inside });
-            cumShotUntil = Math.Max(cumShotUntil, now + ClimaxLength + 12);
+            shots.ClimaxStarted(now, mine: false);
         }
-        if(now > cumShotUntil) return;
+        if(now > shots.Until) return;
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
         var me = self.Address;
         var t = now - climaxAt;
@@ -377,12 +376,12 @@ public sealed partial class Plugin {
     /// <summary>Emit and simulate from the finished pose.</summary>
     private void ApplyClimax() {
         var (now, dt) = shots.BeginFrame();
-        if(climaxRestart || now <= cumShotUntil) ForgetGoneFluid();
+        if(climaxRestart || now <= shots.Until) ForgetGoneFluid();
         if(climaxRestart) {
             climaxRestart = false;
             shots.Restart();
         }
-        if(now > cumShotUntil) { shotHits.ShotsOver(); return; }
+        if(now > shots.Until) { shotHits.ShotsOver(); return; }
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) { shotHits.ShotsOver(); return; }
         var me = self.Address;
         var t = now - climaxAt;
@@ -405,9 +404,7 @@ public sealed partial class Plugin {
         // the strands a frame on (their points out of the tip as they're due - where the tip is now)
         PenisTipWorld(me, true, out _, out _);   // (from the climax's start on, not only once something's shot: it notes where the end is posed, for TipDrawn.cs)
         shots.Step(me, now, dt, shotTargets);
-        var busy = t < ClimaxLength || otherClimaxes.Count > 0 || shots.AnyFlying;
-        if(!busy) { cumShotUntil = 0; return; }
-        shots.Draw(me, now);
+        shots.Draw(me, now, coming: t < ClimaxLength || otherClimaxes.Count > 0);
     }
 
     // (each throb's load runs up the shaft: a bulge from the root to the tip, there just as the shot comes out)
