@@ -31,7 +31,7 @@ public sealed partial class Plugin {
         var spin = Vector3.UnitY * (side * (15 + Some(5))) + Vector3.Transform(new Vector3(Some(4), 0, side * (7 + Some(4))), turn);
         var speed = PropScene.TossTo(held.P, scene.TossFrom(me.Address, hand), to);
         Vector3 R(Vector3 v) => new(MathF.Round(v.X, 2), MathF.Round(v.Y, 2), MathF.Round(v.Z, 2));   // (as pairs are told)
-        if(!scene.Toss(me.Address, held.P.Id, R(speed), R(spin), Math.Clamp(config.RpTossStays, 1, 60))) { rpSaid = scene.Reason; return false; }
+        if(!scene.Toss(me.Address, held.P.Id, R(speed), R(spin), Math.Clamp(config.RpTossStays, 1, 60))) { propDoings.Say(scene.Reason); return false; }
         held.Said++;
         if(rpPlacing == held.P.Id) { rpPlacing = 0; DropRpGhost(); }
         return true;
@@ -63,7 +63,7 @@ public sealed partial class Plugin {
     }
 
     // ---- where to
-    private void RpAimToss(RpItem held) { rpAims = rpAims == held.P.Id ? 0 : held.P.Id; rpAimsAt = RpClock; rpSaid = string.Empty; }
+    private void RpAimToss(RpItem held) { rpAims = rpAims == held.P.Id ? 0 : held.P.Id; rpAimsAt = RpClock; propDoings.Say(string.Empty); }
 
     /// <summary>(Drawing) the way it'd go, to where the mouse is. A click: off it goes.</summary>
     private bool RpTossAims() {

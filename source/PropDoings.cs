@@ -68,6 +68,21 @@ internal sealed class PropWaits {
     }
 }
 
+internal sealed partial class PropDoings(Props props, Toybox toybox, PropWaits propWaits, Func<int, bool> phoneIn, Func<int, bool> handBusy) {
+    private string rpSaid = string.Empty;       // (why the last thing couldn't be done)
+    internal string Said => rpSaid;
+    internal void Say(string why) => rpSaid = why;
+
+    internal RpItem? Equip(nint who, int side, string type, float fill) => props.Equip(who, side, type, fill, out rpSaid);
+
+    /// <summary>Nothing in that hand of yours: no prop, no toy, no phone, nobody.</summary>
+    internal bool FreeHand(nint me, int side) => FreeHand(me, side, out _);
+    internal bool FreeHand(nint me, int side, out RpItem? held) {
+        held = props.Has(me, side);
+        return held == null && toybox.HeldIn(side) < 0 && !phoneIn(side) && !handBusy(side);
+    }
+}
+
 // What you've asked of a prop and waits its turn: one to be lit once the lighter's there, one out of its pack.
 public sealed partial class Plugin {
     private readonly PropWaits propWaits = new();
@@ -78,10 +93,10 @@ public sealed partial class Plugin {
         var had = props.Has(who, other);
         if(had != null ? had.P is not { Type: "rp_pack", Busy: false } : toybox.HeldIn(other) >= 0 || phoneUp && PhoneHandSide == other) return false;
         if(props.CountOf(who) + (had == null ? 2 : 1) - (props.Has(who, side) != null ? 1 : 0) > RpMost) return false;
-        var pack = had ?? props.Equip(who, other, "rp_pack", 0, out rpSaid);
+        var pack = had ?? propDoings.Equip(who, other, "rp_pack", 0);
         if(pack == null) return false;
         if(had == null) pack.Lent = pack.P.Brought = true;
-        if(props.Equip(who, side, RpSmokeOf("rp_cigarette"), 0, out rpSaid) is not { } one || !props.Scene!.Tuck(one.P.Id, pack.P.Id)) { if(had == null) props.Remove(pack.P.Id); return false; }
+        if(propDoings.Equip(who, side, RpSmokeOf("rp_cigarette"), 0) is not { } one || !props.Scene!.Tuck(one.P.Id, pack.P.Id)) { if(had == null) props.Remove(pack.P.Id); return false; }
         propWaits.Models(one.P.Id, Use.TakeOne, pack.P.Id, clock.Elapsed.TotalSeconds);
         return true;
     }

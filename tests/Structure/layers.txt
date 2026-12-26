@@ -467,10 +467,12 @@
   PropBaker
   PropBones
   PropCalm
+  PropDoings
   PropEffects
   PropFaces
   PropFiles
   PropFlash
+  PropHands
   PropHeads
   PropLife
   PropModels
@@ -497,6 +499,8 @@
   PropsSeen
   PropSteam
   PropThroats
+  PropWait
+  PropWaits
   Puddles
   PullOutRope
   PurseHold
@@ -703,7 +707,6 @@
   PhoneTurn.cs
   PropBubble.cs
   PropDoings.cs
-  PropHands.cs
   PropsMade.cs
   ReceiverClimax.cs
   RemoteToy.cs
@@ -714,11 +717,7 @@
   RpBallHold.cs
   RpBookHold.cs
   RpBreaking.cs
-  RpBringing.cs
-  RpCarry.cs
-  RpClear.cs
   RpEasy.cs
-  RpEven.cs
   RpFeed.cs
   RpGhost.cs
   RpGlass.cs
@@ -726,7 +725,6 @@
   RpHitThem.cs
   RpMaking.cs
   RpMore.cs
-  RpNewBody.cs
   RpPhone.cs
   RpPistol.cs
   RpPlaced.cs

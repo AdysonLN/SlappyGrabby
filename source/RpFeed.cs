@@ -23,13 +23,13 @@ public sealed partial class Plugin {
 
     /// <summary>Held to their lips - up to them first, if they're further off.</summary>
     private void RpFeed(RpItem held, nint who, bool hold = false) {
-        rpSaid = string.Empty;
+        propDoings.Say(string.Empty);
         if(props.Scene is not { } scene || SelfActor() is not { } me || held.P.Side is not { } with) return;
-        if(!RpCanWith(who)) { rpSaid = "They're not here."; return; }
-        if(!RpMouthFree(who)) { rpSaid = "They're busy."; return; }
+        if(!RpCanWith(who)) { propDoings.Say("They're not here."); return; }
+        if(!RpMouthFree(who)) { propDoings.Say("They're busy."); return; }
         void Now() {
             if(!props.Has(held.P.Id) || !propHands.RpTrack(me.Address) || !propHands.RpTrack(who)) return;
-            if(!scene.Feed(me.Address, held.P.Id, who, hold && ImGui.IsMouseDown(ImGuiMouseButton.Left))) { rpSaid = scene.Reason; return; }
+            if(!scene.Feed(me.Address, held.P.Id, who, hold && ImGui.IsMouseDown(ImGuiMouseButton.Left))) { propDoings.Say(scene.Reason); return; }
             held.Said++;
             if(hold) rpHeldOn = held.P.Id;
         }
@@ -62,9 +62,9 @@ public sealed partial class Plugin {
 
     // ---- had
     private void RpYesPlease(RpItem item) {
-        rpSaid = string.Empty;
+        propDoings.Say(string.Empty);
         if(props.Scene is not { } scene || SelfActor() is not { } me) return;
-        if(!scene.TakesIt(item.P.Id, me.Address)) { rpSaid = scene.Reason; return; }
+        if(!scene.TakesIt(item.P.Id, me.Address)) { propDoings.Say(scene.Reason); return; }
         RpSayShare(item.Key, 3, 1.6);
     }
 

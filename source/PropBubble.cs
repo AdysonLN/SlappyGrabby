@@ -83,7 +83,7 @@ public sealed partial class Plugin {
             if(into is not { } cup) return ("Pour", string.Empty, "Hold a cup in your other hand, or put one down.", null, null);
             return ("Pour", "Hold: keep pouring", string.Empty, () => RpDo(item, Use.Pour, cup), () => RpDo(item, Use.Pour, cup, fast: ImGui.GetIO().KeyShift, hold: true));
         }
-        if(use == Use.PutDown) return ("Put down", string.Empty, string.Empty, () => { (rpPlacing, rpPlaceYaw, rpSaid) = (p.Id, 0, string.Empty); b.Armed = false; }, null);
+        if(use == Use.PutDown) return ("Put down", string.Empty, string.Empty, () => { (rpPlacing, rpPlaceYaw) = (p.Id, 0); propDoings.Say(string.Empty); b.Armed = false; }, null);
         if(use == Use.Puff) {
             var hand = b.Slot == 0 ? 0 : 1;
             return (p.Rig.Kind == "smoke" && !p.Lit ? "Light it and puff" : "Puff", "Hold: a longer one. Double click: by itself", string.Empty, () => RpUseIt(item, Use.Puff, hand), () => RpPuffHeld(item, hand));
@@ -130,7 +130,7 @@ public sealed partial class Plugin {
         }
         if(p.Capacity > 0 && !p.Rig.Can) Put(2, new("Colour", FontAwesomeIcon.Palette, Off: busy, Out: BubbleOut.Colour));
         if(p.Rig.Kind == "smoke") {
-            if(p.Lit) Put(0, new("Put out", FontAwesomeIcon.FireExtinguisher, Off: busy, Tap: () => { RpAutoSet(item, false); props.Scene?.SetLit(p.Owner, p.Id, false); }));
+            if(p.Lit) Put(0, new("Put out", FontAwesomeIcon.FireExtinguisher, Off: busy, Tap: () => { propDoings.AutoSet(item, false); props.Scene?.SetLit(p.Owner, p.Id, false); }));
             if(!p.Mouth && p.Pack == null) Put(2, new("How it's held", FontAwesomeIcon.HandPaper, Off: busy, Out: BubbleOut.Held));
         }
         if(p.Rig.Kind == "lighter") {
@@ -147,13 +147,13 @@ public sealed partial class Plugin {
                 }
                 case Use.LightUp: Put(0, new("Light", FontAwesomeIcon.Fire, "heart_base", busy, Press(use))); break;
                 case Use.ToLips: Put(1, new("To lips", FontAwesomeIcon.Kiss, Off: busy.Length > 0 ? busy : RpInMouth(me) != null ? "There's one in your lips already." : string.Empty, Tap: Press(use))); break;
-                case Use.TakeOut: Put(1, new("Take out", FontAwesomeIcon.HandHolding, Off: busy.Length > 0 ? busy : !RpFreeHand(me, 0) && !RpFreeHand(me, 1) ? "Both hands are full." : string.Empty, Tap: Press(use))); break;
+                case Use.TakeOut: Put(1, new("Take out", FontAwesomeIcon.HandHolding, Off: busy.Length > 0 ? busy : !propDoings.FreeHand(me, 0) && !propDoings.FreeHand(me, 1) ? "Both hands are full." : string.Empty, Tap: Press(use))); break;
                 case Use.Uncap or Use.Recap: Put(1, new(RpUse(use).Name, FontAwesomeIcon.WineBottle, Off: busy, Tap: Press(use))); break;
                 case Use.Present: Put(1, new("Offer", FontAwesomeIcon.HandHoldingHeart, Off: busy, Tap: Press(use))); break;
                 default: Put(1, new(RpUse(use).Name, RpUse(use).Icon, Off: busy, Tap: Press(use))); break;
             }
         }
-        if(RpPutsDown && p.Rig.Kind is not ("rope" or "hose") && !p.Mouth && p.Worn == 0 && main != Use.PutDown) to[3] = new("Put down", FontAwesomeIcon.ChevronCircleDown, Off: busy, Tap: () => { (rpPlacing, rpPlaceYaw, rpSaid) = (p.Id, 0, string.Empty); b.Armed = false; });
+        if(RpPutsDown && p.Rig.Kind is not ("rope" or "hose") && !p.Mouth && p.Worn == 0 && main != Use.PutDown) to[3] = new("Put down", FontAwesomeIcon.ChevronCircleDown, Off: busy, Tap: () => { (rpPlacing, rpPlaceYaw) = (p.Id, 0); propDoings.Say(string.Empty); b.Armed = false; });
         to[4] = new("More", FontAwesomeIcon.Cog, "settings_base", Tap: () => RpShowWindow(b.Slot == 0 ? 0 : b.Slot == 1 ? 2 : 1), Cog: true);
         to[5] = new("Put away", FontAwesomeIcon.Times, "settings_base", Tap: () => props.LetGo(p.Id));
     }
@@ -348,7 +348,8 @@ public sealed partial class Plugin {
             b.Grow += ((on ? 1 : 0) - b.Grow) * Follow(14);
             b.Dim += ((dims ? .45f : 1) - b.Dim) * Follow(12);
             var doing = props.Scene!.Doing(p.Id);
-            var goes = b.Item.Auto || BubbleAtBar(b) is { Goes: true } || rpMaking?.Glass == p.Id || doing is { } d && BubbleGoesOn(d.Action);
+            var auto = propDoings.Auto(b.Item);
+            var goes = auto || BubbleAtBar(b) is { Goes: true } || rpMaking?.Glass == p.Id || doing is { } d && BubbleGoesOn(d.Action);
             if(on || b.Armed || p.Busy || goes || bubbleMenu && b.Id == bubblePickFor) b.Last = now;
             if(b.Id == bubblePickFor) bubbleMenuBy = (at, size);
             var alpha = pop * b.Dim * (1 - .45f * BubbleEase((float)Math.Clamp((now - b.Last - 3.5) / 1.2, 0, 1))) * (rpPlacing == p.Id ? .55f : 1);
@@ -358,7 +359,7 @@ public sealed partial class Plugin {
 
             // the bubble, and what's in it
             var shakes = doing is { Action: Use.Shake } ? MathF.Sin((float)now * 40) * 2.5f * k : 0;
-            var beat = b.Item.Auto ? 1 + .05f * MathF.Max(0, MathF.Sin((float)now * 2.4f)) : 1;
+            var beat = auto ? 1 + .05f * MathF.Max(0, MathF.Sin((float)now * 2.4f)) : 1;
             var middle = at + new Vector2(shakes, 0);
             Image(draw, b.Lit ? "heart_base" : "cum_base", middle, size * pop, alpha);
             if(b.Lit) BubbleGlow(draw, p.Rig.Kind == "smoke" ? at + new Vector2(.235f, -.245f) * size : at - new Vector2(0, .26f * size), size, alpha, now);
@@ -390,7 +391,7 @@ public sealed partial class Plugin {
                 Image(draw, "cum_base", at + new Vector2(0, .44f * size), 19 * k, alpha);
                 BubbleIcon(draw, at + new Vector2(0, .44f * size), FontAwesomeIcon.Kiss, new(1, 1, 1, alpha), 10 * k);
             }
-            if(b.Gone < 0) bubbleHits.Add(new(b, 0, 0, at, size * .47f, goes ? string.Empty : main.Off, goes ? () => RpStopIt(b.Item) : p.Busy && fed == null ? null : main.Tap, goes && !b.Item.Auto || p.Busy && fed == null ? null : main.HoldOn,
+            if(b.Gone < 0) bubbleHits.Add(new(b, 0, 0, at, size * .47f, goes ? string.Empty : main.Off, goes ? () => RpStopIt(b.Item) : p.Busy && fed == null ? null : main.Tap, goes && !auto || p.Busy && fed == null ? null : main.HoldOn,
                 goes || BubbleMain(p) != Use.Puff ? null : () => RpAutoStart(b.Item), goes));
             var says = now - b.SayAt < 2.2;
             if(on && !others && !bubbleHolds && !says && !pressing) caption = (rpMaking?.Glass == p.Id ? RpMakingSays : goes ? "Stop" : main.Off.Length > 0 ? main.Off : main.Name, rpMaking?.Glass == p.Id ? "Click: stop" : goes ? string.Empty : main.Hold, at, main.Off.Length > 0 && !goes);
@@ -553,9 +554,9 @@ public sealed partial class Plugin {
         BubbleHit? pressed = null;
         if(bubblePress is { } p) foreach(var hit in bubbleHits) if(hit.Of.Id == p.Id && hit.Kind == p.Kind && hit.Index == p.Index) pressed = hit;
         void Did(PropBubble b, Action act) {
-            rpSaid = string.Empty;
+            propDoings.Say(string.Empty);
             act();
-            if(rpSaid.Length > 0) Says(b, rpSaid);
+            if(propDoings.Said.Length > 0) Says(b, propDoings.Said);
         }
         void Says(PropBubble b, string why) => (b.Say, b.SayAt) = (why, now);
         if(bubblePress is not { } press) {
@@ -612,8 +613,8 @@ public sealed partial class Plugin {
         if(PluginTip.BeginPopup("##bubblemake")) {
             if(props.Find(bubblePickFor, out var item) && !item.Going) {
                 if(RpDrawFor(item.P.Type, ImGui.GetFontSize()) is { } made) {
-                    if(item.P.Side is { } hand && !RpFreeHand((nint)item.P.Owner, 1 - RpSide(hand))) rpSaid = "Your other hand has to be free: it pours."; else RpMakeIn(item, made);
-                    if(rpSaid.Length > 0 && bubbles.Find(b => b.Id == item.P.Id) is { } its) (its.Say, its.SayAt) = (rpSaid, clock.Elapsed.TotalSeconds);
+                    if(item.P.Side is { } hand && !propDoings.FreeHand((nint)item.P.Owner, 1 - RpSide(hand))) propDoings.Say("Your other hand has to be free: it pours."); else RpMakeIn(item, made);
+                    if(propDoings.Said.Length > 0 && bubbles.Find(b => b.Id == item.P.Id) is { } its) (its.Say, its.SayAt) = (propDoings.Said, clock.Elapsed.TotalSeconds);
                 }
             } else ImGui.CloseCurrentPopup();
             PluginTip.EndPopup();

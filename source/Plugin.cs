@@ -89,6 +89,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PropPack propPack;
     private readonly Props props;
     private readonly PropHands propHands;
+    private readonly PropDoings propDoings;
     private readonly PropsFrame propsFrame;
     private readonly PropEffects propEffects;
     private readonly DrinkColour drinkColour;
@@ -362,6 +363,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 }));
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propHands = MakePropHands();
+        propDoings = new PropDoings(props, toybox, propWaits, side => phoneUp && PhoneHandSide == side, HandBusy);
         propsFrame = MakePropsFrame();
         HearProps();
         unsafe {

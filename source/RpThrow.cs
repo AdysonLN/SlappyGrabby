@@ -35,7 +35,7 @@ public sealed partial class Plugin {
     private (long Of, long One) rpSix;
     /// <summary>One out of that six, to be thrown. False: none to be had, or no hand for it.</summary>
     private bool RpSixNext(RpItem six) {
-        if(six.P is not { Rig.Kind: "crate", Count: > 0, Side: { } with } || SelfActor() is not { } me || !RpFreeHand(me.Address, 1 - RpSide(with))) return false;
+        if(six.P is not { Rig.Kind: "crate", Count: > 0, Side: { } with } || SelfActor() is not { } me || !propDoings.FreeHand(me.Address, 1 - RpSide(with))) return false;
         rpSix = RpTakeFrom(six, 1 - RpSide(with)) && propWaits.Together is { } next ? (six.P.Id, next) : default;
         return true;
     }
@@ -57,10 +57,10 @@ public sealed partial class Plugin {
     /// <summary>(Its button) aim it - or never mind.</summary>
     private void RpAimThrow(RpItem held) {
         if(rpAimsAt_ == held.P.Id || rpSix.Of == held.P.Id && (rpSix.One != 0 || rpAimsAt_ != 0) || rpSix.One == held.P.Id && rpSix.One != 0) { rpAimsAt_ = 0; rpSix = default; return; }
-        if(held.P.Busy && !PropScene.Plays(held.P)) { rpSaid = "Finish this first."; return; }
+        if(held.P.Busy && !PropScene.Plays(held.P)) { propDoings.Say("Finish this first."); return; }
         if(RpSixNext(held)) { rpAimsAt_ = 0; return; }
-        if(!RpTumbles(held.P) || held.P.Side == null || held.P.Mouth) { rpSaid = "Not that one."; return; }
-        (rpAimsAt_, rpAimsSince, rpSaid) = (held.P.Id, RpClock, string.Empty);
+        if(!RpTumbles(held.P) || held.P.Side == null || held.P.Mouth) { propDoings.Say("Not that one."); return; }
+        (rpAimsAt_, rpAimsSince) = (held.P.Id, RpClock); propDoings.Say(string.Empty);
         // (bounced, tossed up till now: caught first. On a finger: into the hand first)
         rpAimsFrom = 0;
         if(PropScene.Plays(held.P) && props.Scene is { } scene) { if(held.P.Busy) { scene.Stop(held.P.Owner, held.P.Id); rpAimsFrom = RpClock + .1; } if(held.P is { Rig.Kind: "ball", Pose: 2 }) { scene.SetPose(held.P.Owner, held.P.Id, 1); rpAimsFrom = RpClock + .5; } }
@@ -220,7 +220,7 @@ public sealed partial class Plugin {
             // (another of the same, still aiming)
             if(!s.Again) continue;
             if(s.Type == "rp_dart") { RpDartNext(s.Side, s.Dyes); continue; }
-            if(props.Has(s.Who, s.Side) == null && props.Equip(s.Who, s.Side, s.Type, s.Fill, out rpSaid) is { } next) { if(s.Dyes.Length > 0) { next.Dyes = s.Dyes; } (rpAimsAt_, rpAimsSince) = (next.P.Id, RpClock); } else rpAimsAt_ = 0;
+            if(props.Has(s.Who, s.Side) == null && propDoings.Equip(s.Who, s.Side, s.Type, s.Fill) is { } next) { if(s.Dyes.Length > 0) { next.Dyes = s.Dyes; } (rpAimsAt_, rpAimsSince) = (next.P.Id, RpClock); } else rpAimsAt_ = 0;
         }
         if(rpAimsAt_ != 0 && !props.Has(rpAimsAt_) && rpSwings.Count == 0) rpAimsAt_ = 0;
     }

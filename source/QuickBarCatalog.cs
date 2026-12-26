@@ -140,7 +140,7 @@ public sealed partial class Plugin {
         return best;
     }
 
-    private int QuickFreeHand(nint me) => RpFreeHand(me, 1) ? 1 : RpFreeHand(me, 0) ? 0 : -1;
+    private int QuickFreeHand(nint me) => propDoings.FreeHand(me, 1) ? 1 : propDoings.FreeHand(me, 0) ? 0 : -1;
 
     private QuickNow QuickPropNow(string type) {
         if(!mainConfig.Enabled) return QuickOff;
@@ -167,15 +167,15 @@ public sealed partial class Plugin {
     private void QuickPropPress(string type) {
         if(!propPack.Ready() || SelfActor() is not { } me) return;
         QuickLookAgain();
-        rpSaid = string.Empty;
+        propDoings.Say(string.Empty);
         if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) RpSetUp(type);
         else if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
         else if(QuickFreeHand(me.Address) is var hand and >= 0) {
             // (out of a pack, if there's a hand for one - not one that's holding someone)
-            if(type != "rp_cigarette" || HandBusy(1 - hand) || !RpTakeOne(me.Address, hand)) props.Equip(me.Address, hand, type, 1f, out rpSaid);
-        } else rpSaid = "Both hands are full.";
+            if(type != "rp_cigarette" || HandBusy(1 - hand) || !RpTakeOne(me.Address, hand)) propDoings.Equip(me.Address, hand, type, 1f);
+        } else propDoings.Say("Both hands are full.");
         // (their window's likely shut: said where it's seen)
-        if(rpSaid.Length > 0) Say("[Slappy & Grabby] " + rpSaid);
+        if(propDoings.Said.Length > 0) Say("[Slappy & Grabby] " + propDoings.Said);
     }
 
     private void QuickPropUse(nint me, RpItem item) {
@@ -189,7 +189,7 @@ public sealed partial class Plugin {
             case null: if(prop.Capacity > 0) scene.Stock(me, prop.Id, prop.Capacity, prop.Liquid); break;
             case Use.Pour:
                 foreach(var glass in scene.PourTargets(me, prop.Id)) if(glass.Owner == me) { RpDo(item, Use.Pour, glass.Id); return; }
-                rpSaid = "Hold an open glass with room in your other hand, or put one down in reach.";
+                propDoings.Say("Hold an open glass with room in your other hand, or put one down in reach.");
                 break;
             case Use.PutDown: rpPlacing = rpPlacing == prop.Id ? 0 : prop.Id; rpPlaceYaw = 0; break;
             // (the rest as their window's buttons and their bubble have it: lit first, a cutter, a match's box in the other hand)
@@ -206,7 +206,7 @@ public sealed partial class Plugin {
         var item = RpInMouth(me) is { Going: false, Lent: false } lips && lips.P.Type == type ? lips : QuickHeld(me, type);
         if(item == null) return null;
         var prop = item.P;
-        if(prop.Rig.Kind == "vape") return item.Auto ? ("Stop auto puff", () => RpAutoSet(item, false)) : ("Start auto puff", () => RpAutoStart(item));
+        if(prop.Rig.Kind == "vape") return propDoings.Auto(item) ? ("Stop auto puff", () => propDoings.AutoSet(item, false)) : ("Start auto puff", () => RpAutoStart(item));
         if(type == "rp_lighter") {
             if(!RpLighterReady(item)) return null;
             foreach(var one in props.All)
@@ -220,7 +220,7 @@ public sealed partial class Plugin {
             if(!prop.Mouth) return ("Put in lips", () => RpDo(item, Use.ToLips));
             return ("Take out of lips", () => {
                 if(QuickFreeHand(me) is var hand and >= 0) RpDo(item, Use.TakeOut, 0, hand);
-                else rpSaid = "Both hands are full.";
+                else propDoings.Say("Both hands are full.");
             });
         }
         if(PropScene.PoursOut(prop.Rig))
@@ -233,9 +233,9 @@ public sealed partial class Plugin {
     private void QuickPropOtherPress(string type) {
         if(QuickPropOther(type) is not { } other) return;
         QuickLookAgain();
-        rpSaid = string.Empty;
+        propDoings.Say(string.Empty);
         other.Do();
-        if(rpSaid.Length > 0) Say("[Slappy & Grabby] " + rpSaid);
+        if(propDoings.Said.Length > 0) Say("[Slappy & Grabby] " + propDoings.Said);
     }
 
     // ---------------------------------------------------------------- signs

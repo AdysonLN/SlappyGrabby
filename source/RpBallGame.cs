@@ -16,13 +16,13 @@ public sealed partial class Plugin {
     private void RpSetUp(string type) {
         if(SelfActor() is not { } me || props.Scene is null && !propPack.Ready() || !Root(me.Address, out var at, out var turn, out _)) return;
         foreach(var had in props.All.Where(i => i.From.Length == 0 && !i.Going && i.P.Type == type && i.P.Placed).ToArray()) props.Remove(had.P.Id);   // (one of each)
-        if(props.Equip(me.Address, -1, type, 1, out rpSaid) is not { } item || props.Scene is not { } scene) return;
+        if(propDoings.Equip(me.Address, -1, type, 1) is not { } item || props.Scene is not { } scene) return;
         var spot = at + Vector3.Transform(new Vector3(0, 0, type == "rp_hoop" ? 4.2f : 2.4f), turn);
         if(RpHits(at + Vector3.UnitY * 1.2f, SafeNormal(spot - at, Vector3.UnitZ), Vector3.Distance(at, spot) + .4f) is { } wall) spot = wall.At - SafeNormal(spot - at, Vector3.UnitZ) * .5f;
         if(RpHits(spot with { Y = at.Y + 1.5f }, -Vector3.UnitY, 4) is { } ground) spot = ground.At; else spot.Y = at.Y;
         var back = at - spot;
         RpStandAt(scene, item, spot, MathF.Atan2(back.X, back.Z));
-        rpSaid = type == "rp_hoop" ? "Drag it where you want it. Right-click for its height." : "Drag it where you want it. Near a wall it hangs itself up.";
+        propDoings.Say(type == "rp_hoop" ? "Drag it where you want it. Right-click for its height." : "Drag it where you want it. Near a wall it hangs itself up.");
     }
     private void RpStandAt(PropScene scene, RpItem item, Vector3 spot, float yaw) {
         if(item.P.Rig.Kind == "dartboard") {
@@ -273,15 +273,15 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me) return;
         if(RpClock - rpDartAt > 60) rpDartsThrown = 0;
         rpDartAt = RpClock;
-        if(++rpDartsThrown >= 3) { (rpDartsThrown, rpAimsAt_, rpSaid) = (0, 0, "That was three. Click the board for the next ones."); return; }
-        if(props.Has(me.Address, side) != null || !RpFreeHand(me.Address, side) || props.Equip(me.Address, side, "rp_dart", 1, out rpSaid) is not { } one) { rpAimsAt_ = 0; return; }
+        if(++rpDartsThrown >= 3) { (rpDartsThrown, rpAimsAt_) = (0, 0); propDoings.Say("That was three. Click the board for the next ones."); return; }
+        if(!propDoings.FreeHand(me.Address, side) || propDoings.Equip(me.Address, side, "rp_dart", 1) is not { } one) { rpAimsAt_ = 0; return; }
         if(dyes.Length > 0) one.Dyes = dyes;
         if(rpAimsAt_ != 0) (rpAimsAt_, rpAimsSince) = (one.P.Id, RpClock);   // (still aiming: with that one)
     }
     private void RpDartsOut(nint me, int hand) {
         rpDartsThrown = 0; rpRounds.Remove(me);
         foreach(var one in props.All.Where(i => i.P.Rig.Kind == "dart" && i.From.Length == 0 && i.P.Owner == me && i.P.Placed).ToArray()) props.Remove(one.P.Id);
-        if(hand >= 0 && props.Has(me, 0)?.P.Rig.Kind != "dart" && props.Has(me, 1)?.P.Rig.Kind != "dart") props.Equip(me, hand, "rp_dart", 1, out rpSaid);
+        if(hand >= 0 && props.Has(me, 0)?.P.Rig.Kind != "dart" && props.Has(me, 1)?.P.Rig.Kind != "dart") propDoings.Equip(me, hand, "rp_dart", 1);
     }
 
     /// <summary>Bounced on the floor: heard.</summary>

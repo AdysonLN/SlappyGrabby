@@ -61,11 +61,11 @@ public sealed partial class Plugin {
     /// <summary>goes: one sip after another by itself, now and then. only: just the hand on it.</summary>
     private void RpBarSip(RpItem item, bool goes = false, bool only = false) {
         if(SelfActor() is not { } me) return;
-        rpSaid = string.Empty;
+        propDoings.Say(string.Empty);
         // (the hand that's on it already: that one)
         if(rpBar is { } had && had.Id == item.P.Id && had.Stage == 5) { (had.Goes, had.Next) = (goes, 0); if(!only) (had.Stage, had.Since) = (1, clock.Elapsed.TotalSeconds); return; }
         var side = RpHandFor(me.Address, item.P.Grip.At);
-        if(side < 0) { rpSaid = "Your hands are full."; return; }
+        if(side < 0) { propDoings.Say("Your hands are full."); return; }
         if(!RpAdopt(item)) return;
         RpBarEnd();
         rpBar = new BarSip { Id = item.P.Id, Side = side, At = item.P.PutAt, Yaw = item.P.PutYaw, Since = clock.Elapsed.TotalSeconds, Goes = goes, Only = only };
@@ -208,13 +208,13 @@ public sealed partial class Plugin {
 
     private void RpAdd(RpItem into, string thing, bool slowly) {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return;
-        rpSaid = string.Empty;
-        if(into.P.Fill >= .995f) { rpSaid = "It's full."; return; }
+        propDoings.Say(string.Empty);
+        if(into.P.Fill >= .995f) { propDoings.Say("It's full."); return; }
         // (no hand for it: it's in there all the same)
         var had = into.P.Ml;
         foreach(var one in rpAdds) if(one.Into == into.P.Id) had += one.Ml;
         if(rpAddPours is { } pours && pours.Into == into.P.Id) had += MathF.Max(0, pours.Ml - scene.PouredMl(pours.From));
-        if(had > into.P.Capacity - 1) { rpSaid = "It's full."; return; }
+        if(had > into.P.Capacity - 1) { propDoings.Say("It's full."); return; }
         var add = new RpAdding { Into = into.P.Id, Thing = thing, Slowly = slowly, Had = had, Bare = rpAdds.Count == 0 && rpAddPours == null && !into.P.Busy && RpAddHand(me.Address, into) < 0 };
         add.Ml = MathF.Min(RpSplash, into.P.Capacity - had);
         if(!add.Bare) { if(rpAdds.Count >= 8) return; rpAdds.Enqueue(add); }
@@ -233,7 +233,7 @@ public sealed partial class Plugin {
             // (a click's a click)
             if(now.Pressed && (now.Since += dt) > .25f) now.Ml = MathF.Min(now.Ml + RpAddRuns(p, now.Slowly) * dt, p.Capacity - now.Had);
             if(now.Bare && now.Ml - now.In is var owed && (owed >= 1.5f || !now.Pressed && owed >= .5f)) {
-                if(!scene.AddTo(me, now.Into, now.Thing, owed, now.Slowly)) { rpSaid = scene.Reason; rpAddNow = null; return; }
+                if(!scene.AddTo(me, now.Into, now.Thing, owed, now.Slowly)) { propDoings.Say(scene.Reason); rpAddNow = null; return; }
                 now.In = now.Ml;
             }
             var full = Math.Clamp((now.Had + now.Ml) / p.Capacity, 0, 1);
@@ -248,7 +248,7 @@ public sealed partial class Plugin {
         if(from is { P.Ml: < 1 } && pours.Ml - pours.In > 2) { pours.Ml -= pours.In; pours.Had += pours.In; pours.In = 0; pours.From = 0; rpAdds.Enqueue(pours); }
     }
     internal static void RpAddSays(string much, string what) => PluginTip.Show(much, what);
-    private int RpAddHand(nint me, RpItem into) => into.P.Side is { } hand ? RpFreeHand(me, 1 - RpSide(hand)) ? 1 - RpSide(hand) : -1 : RpHandFor(me, into.P.Grip.At);
+    private int RpAddHand(nint me, RpItem into) => into.P.Side is { } hand ? propDoings.FreeHand(me, 1 - RpSide(hand)) ? 1 - RpSide(hand) : -1 : RpHandFor(me, into.P.Grip.At);
 
     /// <summary>(The UI, every frame) the next of them, once the last's put away.</summary>
     private void RpAddOn(float dt) {
@@ -270,7 +270,7 @@ public sealed partial class Plugin {
         var side = RpAddHand(me, into);
         if(side < 0 || into.P.Placed && !RpAdopt(into)) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
         RpHandOff(me, side);
-        if(props.Equip(me, side, RpComesIn(thing), ml > 60 || add != null ? .95f : .7f, out rpSaid) is not { } from) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
+        if(propDoings.Equip(me, side, RpComesIn(thing), ml > 60 || add != null ? .95f : .7f) is not { } from) { scene.AddTo(me, into.P.Id, thing, ml, slowly); return; }
         from.Lent = true;
         from.Has = thing;
         scene.Holds(from.P.Id, thing, slowly);
@@ -295,7 +295,7 @@ public sealed partial class Plugin {
         var p = item.P;
         var flat = surfaceLook.SpotFor(mouse, rootAt, p, false, out var spot, out var why);
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
-        if(!flat) { if(clicked >= 0) rpSaid = why; if(overlay.Has(OverlayLayer.Prop)) DropRpGhost(); return clicked >= 0; }
+        if(!flat) { if(clicked >= 0) propDoings.Say(why); if(overlay.Has(OverlayLayer.Prop)) DropRpGhost(); return clicked >= 0; }
         var toMe = rootAt - spot;
         var yaw = MathF.Atan2(toMe.X, toMe.Z) + PropScene.LaidBy(p);
         ShowRpGhost(p, PropScene.Resting(p.Rig, p.Size, spot, PropScene.PutWay(p, yaw)), near);
@@ -303,9 +303,9 @@ public sealed partial class Plugin {
         if(near) propFaces.Heads.LookAt(me.Address, spot, .25f);
         leanWish = null;
         if(clicked < 0) return true;
-        if(!near) { rpSaid = "Too far away. Step closer."; return true; }
-        rpSaid = string.Empty;
-        RpUpTo(spot, clicked, () => { if(!scene.Place(me.Address, p.Id, spot, yaw)) rpSaid = scene.Reason; });
+        if(!near) { propDoings.Say("Too far away. Step closer."); return true; }
+        propDoings.Say(string.Empty);
+        RpUpTo(spot, clicked, () => { if(!scene.Place(me.Address, p.Id, spot, yaw)) propDoings.Say(scene.Reason); });
         return true;
     }
 

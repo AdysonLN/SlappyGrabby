@@ -8,8 +8,7 @@ namespace GrabbySlappy;
 /// <summary>Yours, from one place to the next: the game takes every object away between them.</summary>
 /// <param name="track">Where someone is, for the scene. (The arms': 6.4i)</param>
 /// <param name="handTaken">That hand of yours has something else. (6.4l)</param>
-/// <param name="byItself">It's puffed on by itself, or not. (6.4j)</param>
-internal sealed class PropsKept(Props props, PropPack pack, DrinkColour colour, Func<nint, bool> track, Func<int, bool> handTaken, Action<RpItem, bool> byItself) {
+internal sealed class PropsKept(Props props, PropPack pack, DrinkColour colour, Func<nint, bool> track, Func<int, bool> handTaken, PropDoings doings) {
     private sealed record One(int Side, string Type, float Fill, bool Lit, bool Mouth, bool Auto, Vector3? Liquid, float Strength, bool Ice, bool Open, int Worn, float Wakes);
 
     private List<One>? mine;
@@ -20,7 +19,7 @@ internal sealed class PropsKept(Props props, PropPack pack, DrinkColour colour, 
 
     internal void Keep() {
         var now = props.All.Where(i => i.From.Length == 0 && !i.Going && !i.Lent && !i.P.Placed && i.P.Pack == null)
-            .Select(i => new One(i.P.Side is { } hand ? RpSide(hand) : 1, i.P.Type, i.P.Fill, i.P.Lit, i.P.Mouth && i.P.Side == null, i.Auto, i.P.Liquid, i.P.Strength, i.P.IceOn, i.P.Uncapped, i.P.Side == null ? i.P.Worn : 0, i.P.Wakes)).ToList();
+            .Select(i => new One(i.P.Side is { } hand ? RpSide(hand) : 1, i.P.Type, i.P.Fill, i.P.Lit, i.P.Mouth && i.P.Side == null, doings.Auto(i), i.P.Liquid, i.P.Strength, i.P.IceOn, i.P.Uncapped, i.P.Side == null ? i.P.Worn : 0, i.P.Wakes)).ToList();
         if(now.Count > 0) (mine, keptAt) = (now, Environment.TickCount64);
     }
 
@@ -45,7 +44,7 @@ internal sealed class PropsKept(Props props, PropPack pack, DrinkColour colour, 
             if(one.Mouth) scene.PutInMouth(item.P.Id);
             if(one.Worn > 0) scene.Wear(item.P.Id, one.Worn);
             if(one.Lit) scene.SetLit(me, item.P.Id, true);
-            byItself(item, one.Auto);
+            doings.AutoSet(item, one.Auto);
         }
     }
 }

@@ -34,12 +34,12 @@ public sealed partial class Plugin {
     /// <summary>Picked off the menu: a glass for it - in the hand it is, or the same kind that's there - and off it goes.</summary>
     private void RpMakePicked(nint who, int hand, RpRecipes.Recipe r, RpMakeHow how) {
         if(how == RpMakeHow.Ready) { RpMakingEnd(); RpMakeIt(who, hand, r); return; }
-        rpSaid = string.Empty;
-        if(how == RpMakeHow.InHand && !RpFreeHand(who, 1 - hand)) { rpSaid = "Your other hand has to be free: it pours."; return; }
+        propDoings.Say(string.Empty);
+        if(how == RpMakeHow.InHand && !propDoings.FreeHand(who, 1 - hand)) { propDoings.Say("Your other hand has to be free: it pours."); return; }
         var glass = props.Has(who, hand);
         if(glass != null && (glass.P.Type != r.Glass || glass.P.Busy)) { props.Remove(glass.P.Id); glass = null; }
         toybox.PutAway(hand);
-        glass ??= props.Equip(who, hand, r.Glass, 0, out rpSaid);
+        glass ??= propDoings.Equip(who, hand, r.Glass, 0);
         if(glass == null) return;
         RpMakeIn(glass, r, how == RpMakeHow.Placed);
         if(how == RpMakeHow.Placed && rpMaking != null) (rpPlacing, rpPlaceYaw) = (glass.P.Id, 0);
@@ -47,20 +47,20 @@ public sealed partial class Plugin {
 
     /// <summary>Into that hand: the glass for it, or the same glass over again.</summary>
     private void RpMakeIt(nint who, int hand, RpRecipes.Recipe r) {
-        rpSaid = string.Empty;
+        propDoings.Say(string.Empty);
         if(props.Scene is not { } scene) return;
         if(props.Has(who, hand) is { } had) {
-            if(had.P.Type == r.Glass) { if(!scene.Make(who, had.P.Id, r)) rpSaid = "Finish what you're doing with it first."; return; }
+            if(had.P.Type == r.Glass) { if(!scene.Make(who, had.P.Id, r)) propDoings.Say("Finish what you're doing with it first."); return; }
             props.Remove(had.P.Id);
         }
         toybox.PutAway(hand);
-        if(props.Equip(who, hand, r.Glass, 0, out rpSaid) is { } item) scene.Make(who, item.P.Id, r);
+        if(propDoings.Equip(who, hand, r.Glass, 0) is { } item) scene.Make(who, item.P.Id, r);
     }
 
     /// <summary>Made in a glass there is: emptied first. place: once it's been put down.</summary>
     private void RpMakeIn(RpItem glass, RpRecipes.Recipe r, bool place = false) {
         RpMakingEnd();
-        if(props.Scene is not { } scene || SelfActor() is not { } me || glass.P.Type != r.Glass || glass.P.Busy || glass.P.Placed && !RpAdopt(glass)) { rpSaid = "Finish what you're doing with it first."; return; }
+        if(props.Scene is not { } scene || SelfActor() is not { } me || glass.P.Type != r.Glass || glass.P.Busy || glass.P.Placed && !RpAdopt(glass)) { propDoings.Say("Finish what you're doing with it first."); return; }
         var p = glass.P;
         var made = RpRecipes.Make(r, p.Rig, p.Capacity);
         scene.Stock(me.Address, p.Id, 0, RpRecipes.Middle(made.Mix));
@@ -95,7 +95,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || props.Scene is not { } scene || !props.Find(m.Glass, out var glass) || glass.Going || glass.From.Length > 0) { RpMakingEnd(); return; }
         var p = glass.P;
         var now = clock.Elapsed.TotalSeconds;
-        if(p.Placed && Root(me.Address, out var at, out _, out _) && new Vector2(p.Grip.At.X - at.X, p.Grip.At.Z - at.Z).Length() > 2.1f) { RpMakingEnd(); rpSaid = "Too far from the glass."; return; }
+        if(p.Placed && Root(me.Address, out var at, out _, out _) && new Vector2(p.Grip.At.X - at.X, p.Grip.At.Z - at.Z).Length() > 2.1f) { RpMakingEnd(); propDoings.Say("Too far from the glass."); return; }
         // (its foam, its straw's colour: from the first of it on)
         if(!m.Dressed && m.Stage == 2 && p.Ml > 3) { m.Dressed = true; scene.Dress(p.Id, p.Tops, RpRecipes.Make(m.R, p.Rig, p.Capacity).Dress with { Art = Art.None }); }
         var busy = p.Busy || propWaits.Together != null || rpStep != null || rpAdds.Count > 0;
@@ -135,7 +135,7 @@ public sealed partial class Plugin {
                 if(m.Last.TryDequeue(out var over)) { m.Doing = RpTopName(over); RpDress(glass, over, true); break; }
                 rpMaking = null;
                 scene.Make(p.Id, false);
-                rpSaid = $"{m.R.Name}: done.";
+                propDoings.Say($"{m.R.Name}: done.");
                 break;
         }
     }

@@ -48,8 +48,8 @@ public sealed partial class Plugin {
     private bool RpAdopt(RpItem item) {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return false;
         if(item.From.Length == 0) { item.Touched++; item.Host = rpHostName; RpNote(item.Key, (item.Touched, item.Host)); return true; }
-        if(item.Key.Length == 0) { rpSaid = "That one's not to be shared."; return false; }
-        if(props.CountOf(me.Address) >= RpMost) { rpSaid = $"{RpMost} props at once at most."; return false; }
+        if(item.Key.Length == 0) { propDoings.Say("That one's not to be shared."); return false; }
+        if(props.CountOf(me.Address) >= RpMost) { propDoings.Say($"{RpMost} props at once at most."); return false; }
         var slot = props.FreeSlot(me.Address);
         if(slot == 0 || !propHands.RpTrack(me.Address) || !scene.Adopt(item.P.Id, me.Address)) return false;
         propHands.RpForgetEdit(item.P.Id);
@@ -63,10 +63,10 @@ public sealed partial class Plugin {
         // (your hand's on it already: that one)
         if(!asGripped && rpBar is { Stage: 5 } bar && bar.Id == item.P.Id) { RpBarTake(item, bar); return; }
         if(SelfActor() is not { } me || props.Scene is not { } scene) return;
-        if(!RpFreeHand(me.Address, side)) { rpSaid = "Your hands are full."; return; }
+        if(!propDoings.FreeHand(me.Address, side)) { propDoings.Say("Your hands are full."); return; }
         if(!RpAdopt(item)) return;
         if(!asGripped || item.P.Rig.Kind == "drink" && item.P.Pose > 0) item.P.AsGripped = null;
-        rpSaid = scene.PickUp(me.Address, item.P.Id, RpHand(side)) ? string.Empty : scene.Reason;
+        propDoings.Say(scene.PickUp(me.Address, item.P.Id, RpHand(side)) ? string.Empty : scene.Reason);
         item.Resize = !asGripped;
     }
 
@@ -76,7 +76,7 @@ public sealed partial class Plugin {
         var near = float.MaxValue;
         bool Rests(int side) => leans.TryGetValue((me, side), out var on) && !on.Going;
         for(var side = 0; side < 2; side++) {
-            if(!RpFreeHand(me, side) || Rests(side) && !Rests(1 - side) && RpFreeHand(me, 1 - side)) continue;
+            if(!propDoings.FreeHand(me, side) || Rests(side) && !Rests(1 - side) && propDoings.FreeHand(me, 1 - side)) continue;
             var from = propHands.RpArmOf(me, side) is { } arm && arm.Length > .01f && Root(me, out var rootAt, out var rootTurn, out var rootScale) ? rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn)
                 : Root(me, out rootAt, out rootTurn, out _) ? rootAt + Vector3.Transform(new Vector3(side == 0 ? .2f : -.2f, 1.2f, 0), rootTurn) : at;
             var far = Vector3.Distance(from, at);
@@ -167,7 +167,7 @@ public sealed partial class Plugin {
             return;
         }
         rpPressed = 0;
-        if(first is { } now) now.Does(); else if(PropScene.Fixture(here.P.Rig.Kind)) { } else if(hand < 0) rpSaid = "Your hands are full."; else RpTakeUp(here, hand);
+        if(first is { } now) now.Does(); else if(PropScene.Fixture(here.P.Rig.Kind)) { } else if(hand < 0) propDoings.Say("Your hands are full."); else RpTakeUp(here, hand);
     }
 
     private void RpPlacedNone() {
@@ -192,7 +192,7 @@ public sealed partial class Plugin {
             ImGui.TextDisabled(RpName(item.P.Type));
             RpPlacedMore(item, me);
             if(!PropScene.Fixture(item.P.Rig.Kind)) for(var side = 0; side < 2; side++) {
-                ImGui.BeginDisabled(!RpFreeHand(me, side));
+                ImGui.BeginDisabled(!propDoings.FreeHand(me, side));
                 if(ImGui.Selectable(side == 0 ? "Take in left hand" : "Take in right hand")) RpTakeUp(item, side);
                 ImGui.EndDisabled();
             }

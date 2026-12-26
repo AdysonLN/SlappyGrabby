@@ -1,9 +1,40 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Dalamud.Bindings.ImGui;
 using SlappyProps;
 
 namespace GrabbySlappy;
+
+internal sealed partial class PropDoings {
+    // (kept as long as the item, even while its bubble fades out after it's gone)
+    private readonly ConditionalWeakTable<RpItem, Puffs> puffing = new();
+
+    internal sealed class Puffs(bool lit) {
+        private RpHabit? habit;
+        internal RpHabit.Next After(Prop p, float often, int many, Random by) => (habit ??= new RpHabit(by)).After(p, often, many, by);
+
+        /// <summary>Put out: that's the end of it. Never lit yet: lit first, its end cut off before that.</summary>
+        internal bool Begin(Prop p, out bool light) {
+            var burns = p.Rig.Kind == "smoke";
+            light = burns && !p.Lit;
+            if(light && lit) return false;
+            if(light) habit = null;
+            lit = burns;
+            return true;
+        }
+    }
+
+    internal Puffs? PuffsOf(RpItem item) => puffing.TryGetValue(item, out var puffs) ? puffs : null;
+    internal bool Auto(RpItem item) => PuffsOf(item) != null;
+    internal void AutoSet(RpItem item, bool on, bool lit = false) {
+        if(on) { puffing.AddOrUpdate(item, new Puffs(lit)); return; }
+        puffing.Remove(item);
+        if(propWaits.ToPuff(item.P.Id)) propWaits.Cancel(PropWait.Lit);
+    }
+
+    internal void PassedOn(RpItem item) => puffing.Remove(item);
+}
 
 // Puffed on by itself: when and how is the habit's (RpHabit.cs), this does it. One in each hand: first the one, then the other - but a few in a row are
 // all on the same one.
@@ -15,11 +46,6 @@ public sealed partial class Plugin {
     private (long Id, double At)? rpAutoAsh;               // (its ash to be knocked off, in between)
     private bool rpAutoTaps;                               // (that's what a hand's at)
 
-    private void RpAutoSet(RpItem item, bool on) {
-        (item.Auto, item.AutoLit) = (on, false);
-        if(!on && propWaits.ToPuff(item.P.Id)) propWaits.Cancel(PropWait.Lit);
-    }
-
     /// <summary>The one whose turn it is now, if it's time. (The wait starts once all of theirs are done with.)</summary>
     private RpItem? RpAutoNext(nint who, double now, Random by) {
         RpItem? first = null, next = null, last = null;
@@ -28,7 +54,7 @@ public sealed partial class Plugin {
         foreach(var item in props.All) {
             if(item.P.Owner != who) continue;
             busy |= item.P.Busy;
-            if(!item.Auto || item.Going || item.P.Placed || item.P.Pack != null) continue;
+            if(!propDoings.Auto(item) || item.Going || item.P.Placed || item.P.Pack != null) continue;
             many++;
             if(item.P.Id == rpAutoLast) last = item;
             if(first == null || item.P.Id < first.P.Id) first = item;
@@ -43,7 +69,7 @@ public sealed partial class Plugin {
             if(rpAutoSoon) (rpAutoAt, rpAutoSort, rpAutoTo) = (now + .35 + .6 * by.NextDouble(), DragSaid.Sort.Usual, next.P.Id);
             else {
                 var had = last ?? next;
-                var then = (had.Habit ??= new RpHabit(by)).After(had.P, config.RpPuffs, many, by);
+                var then = propDoings.PuffsOf(had)!.After(had.P, config.RpPuffs, many, by);
                 (rpAutoAt, rpAutoSort, rpAutoTo) = (now + then.Wait, then.Sort, (then.Again ? had : next).P.Id);
                 // (a burning one's: only what there is of it)
                 if(then.Ash && then.Wait > 3.6f && had.P is { Side: not null, Lit: true } it && (!PropScene.BurnsDown(it) || it.Ash > .22f)) rpAutoAsh = (it.Id, now + .5 + 1.2 * by.NextDouble());
@@ -51,7 +77,7 @@ public sealed partial class Plugin {
             rpAutoSoon = false;
         }
         if(now < rpAutoAt) return null;
-        return props.Find(rpAutoTo, out var to) && to.Auto && !to.Going && !to.P.Placed && to.P.Pack == null ? to : next;
+        return props.Find(rpAutoTo, out var to) && propDoings.Auto(to) && !to.Going && !to.P.Placed && to.P.Pack == null ? to : next;
     }
 
     /// <summary>(The UI, every frame) yours that puff by themselves.</summary>
@@ -65,16 +91,11 @@ public sealed partial class Plugin {
         if(due is not { } item) return;
         rpAutoAt = 0;
         rpAutoLast = item.P.Id;
-        var burns = item.P.Rig.Kind == "smoke";
+        if(!propDoings.PuffsOf(item)!.Begin(item.P, out var light)) { propDoings.AutoSet(item, false); return; }
         var hand = item.P.Side is { } side ? RpSide(side) : 1;
-        // (put out: that's the end of it. Never lit yet: lit first, its end cut off before that)
-        if(burns && !item.P.Lit) {
-            if(item.AutoLit) RpAutoSet(item, false); else { (item.AutoLit, item.Habit) = (true, null); RpUseIt(item, Use.Puff, hand); }
-            return;
-        }
-        item.AutoLit = burns;
+        if(light) { RpUseIt(item, Use.Puff, hand); return; }
         // (a bowl: a flame in the other hand, if that's free for it. Not now: a while later)
-        if(item.P.Rig.Kind == "bong") { RpUseIt(item, Use.Puff, hand); if(rpSaid.Length > 0) { rpAutoAt = now + 8; rpAutoTo = item.P.Id; } return; }
+        if(item.P.Rig.Kind == "bong") { RpUseIt(item, Use.Puff, hand); if(propDoings.Said.Length > 0) { rpAutoAt = now + 8; rpAutoTo = item.P.Id; } return; }
         // (the hand's on someone: a little later)
         if(item.P.Side != null && HandBusy(hand) || !props.Scene!.Start(new Request(me, item.P.Id, Use.Puff, Drag: props.Scene.PickDrag(item.P, rpAutoSort)))) { (rpAutoAt, rpAutoTo) = (now + 1.5 + 2 * Random.Shared.NextDouble(), item.P.Id); return; }
         item.Said++;
@@ -95,7 +116,7 @@ public sealed partial class Plugin {
         if(rpPuffHold || item.P.Busy) return;
         rpPuffHold = true;
         RpUseIt(item, Use.Puff, hand);
-        if(rpSaid.Length > 0) rpPuffHold = false;
+        if(propDoings.Said.Length > 0) rpPuffHold = false;
     }
     private static bool RpMouseDown => ImGui.IsMouseDown(ImGuiMouseButton.Left);
 
@@ -119,14 +140,13 @@ public sealed partial class Plugin {
 
     /// <summary>Turned on: its first one in a moment - after the other's, if that's at it.</summary>
     private void RpAutoStart(RpItem item) {
-        RpAutoSet(item, true);
+        propDoings.AutoSet(item, true, item.P.Busy && item.P.Lit);
         (rpAutoAt, rpAutoAsh) = (0, null);
         // (at one already: that was its first)
         rpAutoSoon = !item.P.Busy;
-        item.Habit = null;
-        if(item.P.Busy) { (item.AutoLit, rpAutoLast) = (item.P.Lit, item.P.Id); return; }
+        if(item.P.Busy) { rpAutoLast = item.P.Id; return; }
         // (its turn, not the other one's again)
         rpAutoLast = 0;
-        foreach(var other in props.All) if(other.Auto && other != item && other.P.Owner == item.P.Owner && other.P.Id < item.P.Id) rpAutoLast = Math.Max(rpAutoLast, other.P.Id);
+        foreach(var other in props.All) if(propDoings.Auto(other) && other != item && other.P.Owner == item.P.Owner && other.P.Id < item.P.Id) rpAutoLast = Math.Max(rpAutoLast, other.P.Id);
     }
 }

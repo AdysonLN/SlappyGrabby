@@ -421,10 +421,10 @@ internal static unsafe class Program {
         Tell<object>("SetStrength", Id(wine), .3f, .02f);
         var smoke = Taken(me, 1, "rp_cigarette");
         Tell<bool>("SetLit", me, Id(smoke), true);
-        Headless.Set(smoke, "Auto", true);
+        Do("propDoings.AutoSet", smoke, true);
         Down(Taken(me, -1, "rp_dart"), Stood + Vector3.UnitZ);
         Till("both up", () => Weight(me, 0) >= 1 && Weight(me, 1) >= 1);
-        string Kept(object i) => $"{Of(P(i), "Type")} {Of(P(i), "Side")} {N((float)Of(P(i), "Fill")!, (float)Of(P(i), "Strength")!, (float)Of(P(i), "Wakes")!)} {Of(P(i), "Liquid")} lit {Of(P(i), "Lit")} by itself {Of(i, "Auto")} ice {Of(P(i), "IceOn")}";
+        string Kept(object i) => $"{Of(P(i), "Type")} {Of(P(i), "Side")} {N((float)Of(P(i), "Fill")!, (float)Of(P(i), "Strength")!, (float)Of(P(i), "Wakes")!)} {Of(P(i), "Liquid")} lit {Of(P(i), "Lit")} by itself {Do("propDoings.Auto", i).Gave} ice {Of(P(i), "IceOn")}";
         on.Add(ConditionFlag.BetweenAreas);
         ui();
         See("between zones, gone", All());
@@ -495,7 +495,7 @@ internal static unsafe class Program {
         See("one that fails, goes on" + Held, $"{All()} {Drawn(cup)}");
         Headless.Set(cup, "Way", null);
         Pose();
-        See("one that fails, yours", $"{All()} '{h.Get("rpSaid")}'");
+        See("one that fails, yours", $"{All()} '{h.Get("propDoings.rpSaid")}'");
         Clear();
     }
 

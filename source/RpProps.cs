@@ -251,8 +251,6 @@ internal sealed class RpItem {
     public float Life = 1;                             // (a pair's: how much it moves by itself, as they've set it)
     public double WaitsFrom, DoneFrom, TriesFrom; public float EmptyFor;   // (a pair's: something new waiting for the last to be over here; that over there; said to be empty, not turned over yet)
     public bool Resize;                                // (its holder's another body: as big as that has it)
-    public RpHabit? Habit;                             // (...and how it's smoked: RpHabit.cs)
-    public bool Auto, AutoLit;                         // (puffed on by itself, now and then - RpAuto.cs; been lit since)
 
     /// <summary>As big as the hand that has it now is used to: over to that as it's taken hold of anew.</summary>
     internal float Swell => Slid == null || SwellFrom <= 0 || P.Size <= 0 ? 1 : 1 + (SwellFrom / P.Size - 1) * (1 - SmoothStep(Math.Clamp(Slides, 0, 1)));

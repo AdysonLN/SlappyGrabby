@@ -15,10 +15,11 @@ public sealed partial class Plugin {
     /// <summary>Which hand the phone comes out into, with your props about - null: no prop in a hand, it's as ever. The prop
     /// in that hand (both of them full) is on its way out by then.</summary>
     private int? PhoneSideWithProps(nint me) {
-        var held = new[] { props.Has(me, 0), props.Has(me, 1) };
-        if(held[0] == null && held[1] == null) return null;
-        bool Taken(int side) => held[side] != null || HandBusy(side) || toybox.HeldIn(side) >= 0;
-        if(!Taken(0) || !Taken(1)) return Taken(0) ? 1 : 0;
+        var left = propDoings.FreeHand(me, 0, out var inLeft);
+        var right = propDoings.FreeHand(me, 1, out var inRight);
+        if(inLeft == null && inRight == null) return null;
+        if(left || right) return left ? 0 : 1;
+        var held = new[] { inLeft, inRight };
         // (one that's only there for the other - a pack, a lighter lent - rather than what it's there for)
         var some = new List<int>();
         for(var side = 0; side < 2; side++) if(held[side] is { Lent: true }) some.Add(side);

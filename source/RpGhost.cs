@@ -128,7 +128,7 @@ public sealed partial class Plugin {
         if(props.Scene is not { } scene || !scene.Props.TryGetValue(rpPlacing, out var p) || p.Placed || p.Owner != me) { rpPlacing = 0; DropRpGhost(); return; }
         var io = ImGui.GetIO();
         var mouse = RpPlaceMouse();
-        if(mouse.Cancel || ImGui.IsKeyPressed(ImGuiKey.Escape)) { rpPlacing = 0; rpSaid = string.Empty; DropRpGhost(); return; }
+        if(mouse.Cancel || ImGui.IsKeyPressed(ImGuiKey.Escape)) { rpPlacing = 0; propDoings.Say(string.Empty); DropRpGhost(); return; }
         if(!mouse.Over) { DropRpGhost(); return; }
         if(io.KeyShift && RpThrowAim(me, p, mouse.Click)) return;   // (thrown there instead: RpTumble.cs)
         rpPlaceYaw += mouse.Wheel * 15 * MathF.PI / 180;
@@ -152,9 +152,9 @@ public sealed partial class Plugin {
             }
         }
         if(!mouse.Click) return;
-        if(!near) rpSaid = "Too far away. Step closer.";
-        else if(!flat) rpSaid = why;
-        else if(!scene.Place(me, p.Id, spot, yaw)) rpSaid = scene.Reason;
-        else { rpSaid = string.Empty; rpPlacing = 0; DropRpGhost(); }
+        if(!near) propDoings.Say("Too far away. Step closer.");
+        else if(!flat) propDoings.Say(why);
+        else if(!scene.Place(me, p.Id, spot, yaw)) propDoings.Say(scene.Reason);
+        else { propDoings.Say(string.Empty); rpPlacing = 0; DropRpGhost(); }
     }
 }
