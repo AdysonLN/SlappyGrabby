@@ -117,10 +117,10 @@ internal static unsafe partial class Program {
     private static Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter? me;
 
     /// <summary>Somebody there and drawn: a body, and what's hung on one of its bones.</summary>
-    private static nint Drawn(Place body, Place hung, short on) => Drawn(body, hung, on, out _);
+    private static nint Drawn(Place body, Place hung, short on, bool self = false) => Drawn(body, hung, on, out _);
     private static nint Drawn(Place body, Place hung, short on, out Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter one) {
         one = Headless.Someone("Testb Probe", 1, default);
-        Headless.Around(Me, one);
+        if(self) Headless.Around(one); else Headless.Around(Me, one);
         return Dressed(one.Address, body, hung, on);
     }
     private static nint Dressed(nint who, Place body, Place hung, short on) {
@@ -138,6 +138,13 @@ internal static unsafe partial class Program {
         draw->Skeleton->PartialSkeletonCount = 2;
         ((GameObject*)who)->DrawObject = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)draw;
         return who;
+    }
+
+    private sealed class FullAt(string part) : StreamWriter(Stream.Null) {
+        public override void WriteLine(string? line) {
+            if(line!.Contains($"\"{part}\":")) throw new IOException("disk full");
+            base.WriteLine(line);
+        }
     }
 
     private static hkQsTransformf[] Bones(Place p) => new Span<hkQsTransformf>(p.Pose->ModelPose.Data, p.Pose->ModelPose.Length).ToArray();
@@ -268,6 +275,20 @@ internal static unsafe partial class Program {
             p.Make(Chain(1, 0, "j_kao", "j_f_hoho_l", "j_f_eye_l"));
             Phase();
             return (was && !Eye(1) && Eye(2) && Tells(1) && !Tells(2) && Named("j_f_eye_l") == 2, was);
+        });
+        foreach(var part in new[] { "bones", "slots" }) Case($"face record: writing {part} failed, stopped once without counting the frame", () => {
+            Drawn(new Place(2).Make(Chain(1, 0, "n_root", "j_kao")), new Place(2).Make(Chain(1, 0, "j_kao", "j_f_ago")), 1, self: true);
+            Phase();
+            using var writer = new FullAt(part);
+            h["faceRecord"] = writer;
+            h["faceRecordAt"] = -1d;
+            var said = new List<string>();
+            Headless.Answer("IChatGui.Print", args => { said.Add(args[0]!.ToString()!); return null; });
+            try { Call("FaceRecordFrame"); }
+            finally { StandIn.Answers.TryRemove("IChatGui.Print", out _); }
+            var frames = h.Get("faceRecordFrames");
+            return (h.Get("faceRecord") == null && frames is 0L && said.Count == 1 && said[0].Contains("writing failed - disk full"),
+                $"{frames} frames, {string.Join(" / ", said)}");
         });
         Case("what hangs off a bone", () => {
             var p = new Place(8).Make(new Bone("a", -1, default, Round(0)), new("b", 0, default, Round(0)), new("c", 1, default, Round(0)));

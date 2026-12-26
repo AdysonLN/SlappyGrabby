@@ -62,8 +62,11 @@ public sealed partial class Plugin {
         if(now - faceRecordAt < 0.05) return;   // (20 a second)
         faceRecordAt = now;
         FaceRecordOne("me", me.Address, now);
-        if(Targets.Target is { } target && target.Address != me.Address && target is Dalamud.Game.ClientState.Objects.Types.ICharacter)
+        if(faceRecord == null) return;
+        if(Targets.Target is { } target && target.Address != me.Address && target is Dalamud.Game.ClientState.Objects.Types.ICharacter) {
             FaceRecordOne("target", target.Address, now);
+            if(faceRecord == null) return;
+        }
         faceRecordFrames++;
         if(faceRecordBytes > FaceRecordMostBytes) FaceRecordStop($"the file's grown big ({faceRecordBytes / (1024 * 1024)} MB) - stopped. {faceRecordFrames} frames written.");
     }
@@ -79,7 +82,6 @@ public sealed partial class Plugin {
         var sb = new StringBuilder(count * 100);
         if(!faceRecordSkeletons.TryGetValue(who, out var had) || had != (nint)pose->Skeleton) {
             // (a new face skeleton: its bones, what each hangs on, and its rest pose - once)
-            faceRecordSkeletons[who] = (nint)pose->Skeleton;
             sb.Append("{\"who\":\"").Append(who).Append("\",\"bones\":[");
             for(var i = 0; i < count; i++) sb.Append(i == 0 ? "" : ",").Append('"').Append(pose->Skeleton->Bones[i].Name.String ?? "").Append('"');
             sb.Append("],\"parents\":[");
@@ -95,6 +97,8 @@ public sealed partial class Plugin {
             for(var i = 0; i < FaceRecordBody.Length; i++) sb.Append(i == 0 ? "" : ",").Append('"').Append(FaceRecordBody[i]).Append('"');
             sb.Append("]}");
             Write(sb.ToString());
+            if(faceRecord == null) return;
+            faceRecordSkeletons[who] = (nint)pose->Skeleton;
             sb.Clear();
         }
         // (each face bone against the one it hangs on)
