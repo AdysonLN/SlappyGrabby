@@ -66,7 +66,7 @@ internal static unsafe partial class Program {
             var off = part.Where(s => !were.TryGetValue(s.Name, out var was) || was.Length != s.Numbers.Length || was.Zip(s.Numbers).Any(p => !(Math.Abs(p.First - p.Second) < 2e-5))).Select(s => s.Name).ToList();
             Check(off.Count == 0, $"{part.Key}: the numbers it gave, {part.Count()} times", string.Join("; ", off.Take(5)));
         }
-        foreach(var e in h.Errors.Where(e => e.Contains("toy") && !e.Contains(OnPurpose))) Check(false, e[..Math.Min(e.Length, 1500)]);
+        foreach(var e in h.Errors.Where(e => ToyError(e) && !e.Contains(OnPurpose))) Check(false, e[..Math.Min(e.Length, 1500)]);
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
@@ -439,9 +439,12 @@ internal static unsafe partial class Program {
         taken.SetValue(places, was);
         shown = Go();
         Check(shown == "x-xx", "...and it's left out for a while", shown);
-        Check(h.Errors.Count(e => e.Contains(OnPurpose)) == 1, "...said once");
+        Check(h.Errors.Where(e => e.Contains(OnPurpose)).ToArray() is [var one] && ToyError(one), "...said once");
     }
     private const string OnPurpose = "made to fail";
+
+    // Headless joins the log arguments with " | ". A source path in a stack trace can contain "toy" too.
+    private static bool ToyError(string error) => error.Split(" | ").Any(arg => arg.Split('\n', 2)[0].Contains("toy"));
 
     private static void Forgets() {
         string[] from = ["ringSkins", "toyNippleRest"];
