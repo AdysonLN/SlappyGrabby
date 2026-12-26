@@ -70,6 +70,7 @@ internal static class Program {
         Writers.Run(Check, now["wire-out"]);
         Gates.Run(Check, Read(Path.Combine(References, "gates.txt")), Read(Path.Combine(References, "03bfa75", "ipc.txt")));
         Arrive.Run(Check);
+        ConsentAnswers.Run(Check);
         Gone.Run(Check);
         Unheld.Run(Check);
         Hover.Run(Check);
