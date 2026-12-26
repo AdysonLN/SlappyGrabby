@@ -18,7 +18,7 @@ internal sealed partial class Holds {
     /// the mouse's first grab put its own in place of those, and that hand was lost.</summary>
     internal void ActorHandsTogether(ActorOne a) {
         if(!gposeHands.TryGetValue(a.Address, out var kept) || kept == a.Hands) return;
-        for(var s = 0; s < 2; s++) a.Hands[s] ??= kept[s];
+        for(var s = 0; s < 2; s++) if(a.Hands[s] == null) a.Hands.Take(s, kept[s]);
         gposeHands[a.Address] = a.Hands;
     }
 
@@ -58,7 +58,7 @@ public sealed partial class Plugin {
         // (Actor Hands: the mouse's grabs, slaps and kisses are this one's - its own hands, its own kiss, what the mouse
         // was doing with them last; none of it is yours, none of it is sent)
         public bool HandsOn;
-        public readonly HandHold?[] Hands = new HandHold?[2];
+        public readonly Holds.Slots Hands = new();
         public Press? Press;
         public (nint Actor, int Vertex)? KissMine;
         public Vector2 KissTilt, KissPressMouse;
@@ -121,7 +121,7 @@ public sealed partial class Plugin {
         if(actorHandsLast != null && actorHandsLast != a) { if(!handLock) ActorHandsDrop(actorHandsLast); actorHandsLast = null; }
         if(a == null || obj == null) {
             if(actorHandsShown != 0) { actorHandsShown = 0; actorHandsObject = null; }
-            UpdateInteraction();
+            UpdateInteraction(new(holds.Own));
             return;
         }
         actorHandsObject = obj;
@@ -137,12 +137,8 @@ public sealed partial class Plugin {
         }
         Swap();
         holds.ActorHandsTogether(a);
-        handsScoped = a.Hands;
-        selfScoped = obj;
-        try { UpdateInteraction(); }
+        try { UpdateInteraction(new(a.Hands, obj)); }
         finally {
-            handsScoped = null;
-            selfScoped = null;
             Swap();
             holds.KeepActorHands(a);
         }

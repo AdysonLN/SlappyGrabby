@@ -76,7 +76,7 @@ public sealed partial class Plugin {
 
     /// <summary>One holding both the other's hands (yours, or a pair's): they face each other.</summary>
     private bool HoldsBoth(nint holder, nint held) {
-        static bool Both(HandHold?[] set, nint held) =>
+        static bool Both(Holds.Slots set, nint held) =>
             set[0] is { Releasing: false, Partner: false } a && a.Actor == held && ZoneDef.All[a.Zone].Kind == ZoneKind.Hand &&
             set[1] is { Releasing: false, Partner: false } b && b.Actor == held && ZoneDef.All[b.Zone].Kind == ZoneKind.Hand;
         if(SelfActor() is { } self && holder == self.Address && Both(hands, held)) return true;
@@ -181,8 +181,8 @@ public sealed partial class Plugin {
 internal sealed partial class Holds {
     // ---------------------------------------------------------------- the held hand's arm
 
-    private readonly Dictionary<nint, HandHold?[]> partners = ByAddress.Map<HandHold?[]>();
-    internal View<nint, HandHold?[]> Partners => new(partners);
+    private readonly Dictionary<nint, Slots> partners = ByAddress.Map<Slots>();
+    internal View<nint, Slots> Partners => new(partners);
     internal void ClearPartners() => partners.Clear();
     internal void ForgetPartner(nint who) => partners.Remove(who);
     internal void RetargetPartner(nint from, nint to) {
@@ -191,21 +191,21 @@ internal sealed partial class Holds {
 
     /// <summary>Each hand being held (by your hand or a pair's) gets its arm moved to meet the one holding it; it lets
     /// go (blending back) when that hand does.</summary>
-    internal void UpdatePartners(HandHold?[] hands, Dictionary<string, RemotePlayer> remotes) {
+    internal void UpdatePartners(Acting acting, Dictionary<string, RemotePlayer> remotes) {
         using var lent1 = Spare.Map(out Dictionary<(nint Actor, int Side), (nint Owner, HandHold By)> wanted);
-        void Consider(nint owner, HandHold?[] set) {
+        void Consider(nint owner, Slots set) {
             foreach(var h in set)
                 if(h is { Releasing: false, Away: false, Partner: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand)
                     wanted[(h.Actor, ZoneDef.HandSideOf(h.Zone))] = (owner, h);
         }
-        if(SelfActor() is { } self) Consider(self.Address, hands);
+        if(acting.Self is { } self) Consider(self.Address, acting.Hands);
         foreach(var remote in remotes.Values) if(remote.Owner != 0) Consider(remote.Owner, remote.Hands);
         // (the other actors' hands - GPose's, an actor's of yours: the hand they hold comes to meet theirs too)
         foreach(var (owner, set) in gposeHands) Consider(owner, set);
         foreach(var ((who, side), (owner, by)) in wanted) {
             // (its own hand busy with something else: it stays with that - out of the one holding it, at once: letting go
             // slowly, it'd still be put in their hand after its own. Out of reach and back down: not busy)
-            var busy = SelfActor() is { } me && who == me.Address ? hands[side] : null;
+            var busy = acting.Self is { } me && who == me.Address ? acting.Hands[side] : null;
             if(busy == null && gposeHands.TryGetValue(who, out var own)) busy = own[side];
             busy ??= remoteFor(who)?.Hands[side];
             // (each holding the other's: the same two hands - one takes over where the other is, no dropping down and up
@@ -214,18 +214,18 @@ internal sealed partial class Holds {
             if(busy != null && !(busy.Away && busy.Weight <= 0) && !(joined && busy.Releasing)) {
                 if(partners.TryGetValue(who, out var was) && was[side] is { } before) {
                     if(joined && !busy.Away && busy.Weight < before.Weight) busy.Weight = before.Weight;
-                    else was[side] = null;
+                    else was.Drop(side);
                 }
                 continue;
             }
-            if(!partners.TryGetValue(who, out var set)) partners[who] = set = new HandHold?[2];
+            if(!partners.TryGetValue(who, out var set)) partners[who] = set = new();
             var held = set[side];
             if(held == null || held.Releasing || held.Actor != owner || held.Zone != ZoneDef.HandZone(by.Side)) {
-                set[side] = new HandHold {
+                set.Take(side, new HandHold {
                     Side = side, Actor = owner, Zone = ZoneDef.HandZone(by.Side), Partner = true, HasTarget = true, Size = 1,
                     Weight = held != null && held.Actor == owner ? held.Weight : joined ? busy!.Weight : 0,
                     SurfaceWorld = by.IntendedPalm, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
-                };
+                });
             }
         }
         foreach(var (who, set) in partners)
@@ -241,20 +241,20 @@ internal sealed partial class Holds {
     /// leashes, on someone gone or their own, with them. The UI pass lets go of them only after this frame's hands, and
     /// reading a gone character's skeleton crashed the game. Copies of someone, the leash stand-ins and the test toy go by
     /// the same: there as long as the game has them (Presence), or a loose one's drawn.</summary>
-    internal void DropGoneHolds(HandHold?[] hands, Dictionary<string, RemotePlayer> remotes) {
+    internal void DropGoneHolds(Slots hands, Dictionary<string, RemotePlayer> remotes) {
         if(hands[0] == null && hands[1] == null && gposeHands.Count == 0 && partners.Count == 0 && remotes.Count == 0) return;
         bool Gone(nint actor) => actor != 0 && !Presence.Has(actor);
         for(var s = 0; s < hands.Length; s++)
             if(hands[s] is { } mine && Gone(mine.Actor)) {
                 partners.Remove(mine.Actor);
                 stopLeading(mine.Actor);
-                hands[s] = null;
+                hands.Drop(s);
             }
-        void Drop(HandHold?[] set) { for(var s = 0; s < set.Length; s++) if(set[s] is { } h && Gone(h.Actor)) set[s] = null; }
+        void Drop(Slots set) { for(var s = 0; s < set.Length; s++) if(set[s] is { } h && Gone(h.Actor)) set.Drop(s); }
         foreach(var remote in remotes.Values) {
             // (their arm isn't here either. All of it together: a leash whose holder is nobody is read as somebody's.
             // UpdateRemotes puts it all back, once they are)
-            if(Gone(remote.Owner)) { remote.Hands[0] = remote.Hands[1] = null; remote.LeashLines = new(); remote.Owner = 0; continue; }
+            if(Gone(remote.Owner)) { remote.Hands.Clear(); remote.LeashLines = new(); remote.Owner = 0; continue; }
             Drop(remote.Hands);
             var lost = false;
             foreach(var line in remote.LeashLines) lost |= Gone(line.Actor);

@@ -12,7 +12,7 @@ internal sealed partial class Holds {
 public sealed partial class Plugin {
     private readonly HandHold?[] slapBack = new HandHold?[2];
 
-    private bool SlapMay(HandHold? on) => holds.SlapMay(on, handsScoped != null);
+    private bool SlapMay(HandHold? on) => holds.SlapMay(on, Acting.Current?.Actor != null);
 
     /// <summary>What it held, how that's pulled right now.</summary>
     private void SlapKeeps(HandHold? on) {
@@ -22,7 +22,7 @@ public sealed partial class Plugin {
 
     /// <summary>(It's off to slap) what's to be taken hold of after. Someone's hand is put aside by itself (ParkedHandsTick).</summary>
     private void SlapLeaves(int side, HandHold? was) {
-        if(handsScoped != null || was is not { Releasing: false, Slap: false }) return;     // (slapping already: what it was on before that)
+        if(Acting.Current?.Actor != null || was is not { Releasing: false, Slap: false }) return;     // (slapping already: what it was on before that)
         if(ZoneDef.All[was.Zone].Kind == ZoneKind.Hand) return;
         LetPartGo(was);
         if(was.DpsRest) return;     // (a new one's made there after: DpsRestHands.cs)
@@ -41,7 +41,7 @@ public sealed partial class Plugin {
             // (as one that was out of reach for a while: it takes hold as it gets there, the pull with it)
             was.TakeBack();
             (was.Weight, was.FarFor, was.Away) = (0, 0, true);
-            Holds.Take(hands, side, was);
+            hands.Take(side, was);
         }
     }
 }

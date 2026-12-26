@@ -62,7 +62,7 @@ public sealed partial class Plugin {
             SurfaceWorld = h.SurfaceWorld, OutwardWorld = h.OutwardWorld, UpWorld = h.UpWorld,
             Weight = mySide == h.Side ? h.Weight : 0, Leash = h.Leash,
         };
-        Holds.Take(hands, mySide, hold);
+        hands.Take(mySide, hold);
         StartGrip(hold, hold.SurfaceWorld);
         if(l != null) l.Side = mySide == 0 ? 1f : -1f;   // (walking together: they stay on this side now)
     }
@@ -196,7 +196,7 @@ public sealed partial class Plugin {
                 CloneSay($"the one held by the hand is gone (out of range?) - letting go");
                 holds.ForgetPartner(gone.Actor);
                 led.Remove(gone.Actor);
-                Holds.Drop(hands, i);
+                hands.Drop(i);
             }
         // (on someone drawn as a Lalafell or a child since: off)
         if(leashLines.RemoveAll(line => !line.Balloon && present.Contains(line.Actor) && DrawnLalafell(line.Actor)) > 0) RenumberLeashes();
@@ -1464,7 +1464,7 @@ public sealed partial class Plugin {
                 Side = trip.HandSide, Actor = c.Clone, Zone = trip.HandZone, HasTarget = true, Size = 1,
                 SurfaceWorld = spot + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
             };
-            Holds.Take(hands, trip.HandSide, hold);
+            hands.Take(trip.HandSide, hold);
             StartGrip(hold, hold.SurfaceWorld);
         }
         CloneSay($"copy #{c.Index} is here - holding hands again");
@@ -1555,7 +1555,7 @@ public sealed partial class Plugin {
         var originalAlive = c.Original != 0 && OriginalAlive(c);
         if(originalAlive && !dropHands) Retarget(c.Clone, c.Original);
         else {
-            for(var i = 0; i < hands.Length; i++) if(hands[i]?.Actor == c.Clone) Holds.Drop(hands, i);
+            for(var i = 0; i < hands.Length; i++) if(hands[i]?.Actor == c.Clone) hands.Drop(i);
             holds.ForgetPartner(c.Clone);
         }
         led.Remove(c.Clone);

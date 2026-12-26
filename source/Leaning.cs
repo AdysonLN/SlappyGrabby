@@ -33,7 +33,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
     /// <param name="LipsClicked">Where they clicked their own lips, off where they are. Zero: they didn't.</param>
     /// <param name="Hands">What their hands hold.</param>
     /// <param name="Carried">They're carried, or carry somebody: their body's somewhere else already.</param>
-    internal readonly record struct People(Func<nint, Vector3> LipsClicked, Func<nint, HandHold?[]?> Hands, Func<nint, bool> Carried);
+    internal readonly record struct People(Func<nint, Vector3> LipsClicked, Func<nint, Holds.Slots?> Hands, Func<nint, bool> Carried);
 
     /// <param name="Legs">The legs put where the spot wants them. False: they don't help.</param>
     /// <param name="PalmBack">An arm bent and swung to put its palm on a spot.</param>

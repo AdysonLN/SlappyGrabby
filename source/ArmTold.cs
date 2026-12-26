@@ -177,7 +177,7 @@ internal sealed partial class Arms {
 
     /// <summary>The way your upper body leans for a hand, for the "state" message.</summary>
     /// <param name="hands">Yours.</param>
-    internal string ArmLeanState(HandHold?[] hands) =>
+    internal string ArmLeanState(Holds.Slots hands) =>
         armTrunk.To is var lean && lean != default && (hands[0] is { Releasing: false, Told: not null } || hands[1] is { Releasing: false, Told: not null })
             ? FormattableString.Invariant($",\"nl\":[{lean.Pitch:0},{lean.Yaw:0},{lean.Roll:0}]") : string.Empty;
 
@@ -426,7 +426,7 @@ internal sealed partial class Arms {
 
     /// <summary>How a pair's upper body leans this frame for the arms they told of.</summary>
     /// <param name="told">How they lean for them, as told.</param>
-    internal TrunkLean ToldLeanNow(HandHold?[] set, nint actor, TrunkLean told, bool on, float dt) {
+    internal TrunkLean ToldLeanNow(Holds.Slots set, nint actor, TrunkLean told, bool on, float dt) {
         if(!toldPeople.TryGetValue(actor, out var person)) return default;
         var trunk = person.Trunk;
         if(trunk.Frame < renderFrame - 2) (trunk.To, trunk.Now, trunk.Share) = (default, default, 1);

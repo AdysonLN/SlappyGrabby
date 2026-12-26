@@ -129,7 +129,7 @@ public sealed partial class Plugin {
         public readonly FightSide Fight = new();             // their side of a fight (Fight.cs)
         public readonly CarrySide Carry = new();             // whom they carry, whose carrying they accept (Carry.cs)
         public readonly DpsSide Dps = new();                 // their spots, and whose theirs is in (Dps.cs)
-        public readonly HandHold?[] Hands = new HandHold?[2];
+        public readonly Holds.Slots Hands = new();
         public WantedHold?[] Wanted = new WantedHold?[2];
         public System.Collections.Generic.List<LeadInfo>? Watching;   // whom else they walk by the hand (watching them: Watchers.cs)
         public Vector3? SaysAt;                              // where they are (they say - following you): their real character's spot
@@ -862,14 +862,14 @@ public sealed partial class Plugin {
                 // (a new slap by hand: it goes, even with the last one's hand still on its way back)
                 var newSlap = w is { SlapId: not 0 } && hold?.SlapId != w.SlapId;
                 // (let go, and only kept till their body's back up: the next one goes on from there)
-                if(w != null && hold is { Releasing: true, Told: not null, Weight: <= 0 }) { Holds.Drop(remote.Hands, side); hold = null; }
+                if(w != null && hold is { Releasing: true, Told: not null, Weight: <= 0 }) { remote.Hands.Drop(side); hold = null; }
                 // (the one before is just about to land here - theirs has: that first. Far from it yet: it lands now)
                 if(newSlap && hold is { Slap: true, SlapHit: false } landing) {
                     if((landing.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.SlapT < .16f) continue;
                     SlapLandsNow(landing);
                 }
                 if(hold is { Releasing: true } && !newSlap) {
-                    if(remote.Owner == 0) Holds.Drop(remote.Hands, side);   // (their arm isn't here to blend back)
+                    if(remote.Owner == 0) remote.Hands.Drop(side);   // (their arm isn't here to blend back)
                     continue;
                 }
                 nint target = 0;
@@ -902,9 +902,9 @@ public sealed partial class Plugin {
                     if(ZoneDef.All[w.Zone].Kind is ZoneKind.Skin or ZoneKind.Hand || w.Finger) {
                         // resting on the skin: lands on their spot (below) - till then, at the character
                         // (fingering her: her pussy's spot, found just below - she has no shaft's circle)
-                        if(!Root(target, out var rootAt, out var rootTurn, out var rootScale)) { Holds.Drop(remote.Hands, side); continue; }
+                        if(!Root(target, out var rootAt, out var rootTurn, out var rootScale)) { remote.Hands.Drop(side); continue; }
                         t = new Target(target, w.Zone, rootAt + Vector3.UnitY, default, 0, Vector3.UnitZ, Vector3.UnitZ, 1f, rootTurn, rootScale, Vector3.Zero, Vector3.UnitY);
-                    } else if(!TargetFor(target, w.Zone, out t)) { Holds.Drop(remote.Hands, side); continue; }
+                    } else if(!TargetFor(target, w.Zone, out t)) { remote.Hands.Drop(side); continue; }
                     hold = new HandHold {
                         Side = side, Actor = target, Zone = w.Zone, SurfaceWorld = t.Centre, HasTarget = true,
                         OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation)),
@@ -929,7 +929,7 @@ public sealed partial class Plugin {
                         hold.FingerHole = DpsHoleFor(target, hold.FingerWhich);
                         RefreshHold(hold);
                     }
-                    Holds.Take(remote.Hands, side, hold);
+                    remote.Hands.Take(side, hold);
                     StartGrip(hold, t.Centre);
                     if(config.SnapToSkin) RequestSkin(remote.Owner);   // their hands' own skin
                     if(w.Arm != null) RequestSkin(target);

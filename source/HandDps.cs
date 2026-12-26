@@ -20,14 +20,14 @@ internal sealed partial class Holds {
     /// <summary>That hand of theirs is busy in a hand DPS.</summary>
     internal bool DpsHasHand(nint on, int side) => handDps.TryGetValue((on, side), out var going) && !going.Hold.Releasing;
 
-    internal void TakeDps(HandHold?[] set, (nint On, int Side) key, nint from, HandHold hold) {
-        set[key.Side] = hold;
+    internal void TakeDps(Slots set, (nint On, int Side) key, nint from, HandHold hold) {
+        set.Take(key.Side, hold);
         handDps[key] = (from, hold);
     }
 
-    internal void EndDps(HandHold?[]? set, (nint On, int Side) key, HandHold hold, bool armless) {
+    internal void EndDps(Slots? set, (nint On, int Side) key, HandHold hold, bool armless) {
         if(set != null && set[key.Side] == hold && !hold.Releasing) hold.LetGo(HandRelease.DpsEnded);
-        if(armless && set![key.Side] == hold) set[key.Side] = null;
+        if(armless && set![key.Side] == hold) set.Drop(key.Side);
         handDps.Remove(key);
     }
 }
@@ -47,7 +47,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<(nint On, int Side), double> handDpsWrongSince = ByAddress.Map<(nint On, int Side), double>(k => k.On);
 
     /// <summary>The hands that hold for this one: yours; in GPose, another actor's kept set (GPose.cs).</summary>
-    private HandHold?[]? HandSetOf(nint on, nint me) {
+    private Holds.Slots? HandSetOf(nint on, nint me) {
         if(on == me) return hands;
         // (GPose's actors - or, out of it, an actor of your own or a pet: no game of its own to hold for it)
         if(!Client.IsGPosing && !LocalOrPet(on)) return null;

@@ -10,8 +10,8 @@ internal sealed partial class Holds {
     internal HandHold? Resting(int side) => dpsRestHands[side];
     internal void ForgetRest(int side) => dpsRestHands[side] = null;
 
-    internal void Rest(HandHold?[] hands, int side, HandHold hold) {
-        hands[side] = hold;
+    internal void Rest(Slots hands, int side, HandHold hold) {
+        hands.Take(side, hold);
         dpsRestHands[side] = hold;
     }
 }

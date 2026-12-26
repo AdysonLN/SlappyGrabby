@@ -53,7 +53,7 @@ public sealed partial class Plugin {
                 Side = other, Actor = partner, Zone = ZoneDef.HandZone(1 - other), HasTarget = true, Size = 1,
                 SurfaceWorld = theirAt + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
             };
-            Holds.Take(hands, other, hold);
+            hands.Take(other, hold);
             StartGrip(hold, hold.SurfaceWorld);
             bothFaceNow.Add(LedKey(partner));   // (face to face straight away - not only once you walk: LeadWalk.cs)
             Log.Trace("hands", "hold pose: both hands");
@@ -173,7 +173,7 @@ public sealed partial class Plugin {
             Side = side, Actor = who, Zone = ZoneDef.HandZone(1 - side), HasTarget = true, Size = 1,
             SurfaceWorld = theirAt + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
         };
-        Holds.Take(hands, side, hold);
+        hands.Take(side, hold);
         StartGrip(hold, hold.SurfaceWorld);
         if(RemoteFor(who) is { } asked && !HandsAgreed(asked)) Say($"[Slappy & Grabby] asked {NameOf(who)} to hold hands - waiting for them to accept.");
         Log.Trace("hands", $"holding hands ({new OurText(SideName[side])} hand) from the window");
@@ -210,13 +210,13 @@ public sealed partial class Plugin {
         var old = new[] { hands[0], hands[1] };
         for(var s = 0; s < 2; s++) {
             var who = people[1 - s];
-            if(who == 0) { Holds.Drop(hands, s); continue; }
+            if(who == 0) { hands.Drop(s); continue; }
             var was = old[1 - s]!;
             var hold = new HandHold {
                 Side = s, Actor = who, Zone = ZoneDef.HandZone(1 - s), HasTarget = true, Size = was.Size,
                 SurfaceWorld = was.SurfaceWorld, OutwardWorld = was.OutwardWorld, UpWorld = was.UpWorld,
             };
-            Holds.Take(hands, s, hold);
+            hands.Take(s, hold);
             StartGrip(hold, hold.SurfaceWorld);
             holdSwapSide[LedKey(who)] = s == 0 ? 1f : -1f;
             if(led.TryGetValue(LedKey(who), out var l)) l.Side = s == 0 ? 1f : -1f;
@@ -288,7 +288,7 @@ public sealed partial class Plugin {
                 SurfaceWorld = hands[s]?.SurfaceWorld ?? Vector3.Zero, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
             };
             unsafe { hold.SurfaceWorld = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)swapperReal)->Position + Vector3.UnitY; }
-            Holds.Take(hands, s, hold);
+            hands.Take(s, hold);
             StartGrip(hold, hold.SurfaceWorld);
             holdSwapSide[LedKey(swapperReal)] = s == 0 ? 1f : -1f;
             holdSwapUntil = clock.Elapsed.TotalSeconds + 4;
@@ -303,8 +303,8 @@ public sealed partial class Plugin {
             Side = to, Actor = was.Actor, Zone = ZoneDef.HandZone(1 - to), HasTarget = true, Size = was.Size,
             SurfaceWorld = was.SurfaceWorld, OutwardWorld = was.OutwardWorld, UpWorld = was.UpWorld,
         };
-        Holds.Drop(hands, from);
-        Holds.Take(hands, to, hold);
+        hands.Drop(from);
+        hands.Take(to, hold);
         StartGrip(hold, hold.SurfaceWorld);
         holdSwapSide[LedKey(was.Actor)] = to == 0 ? 1f : -1f;
         holdSwapUntil = clock.Elapsed.TotalSeconds + 4;

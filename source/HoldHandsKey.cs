@@ -155,7 +155,7 @@ public sealed partial class Plugin {
             Side = mySide, Actor = holdHandsWith, Zone = ZoneDef.HandZone(1 - mySide), HasTarget = true, Size = 1,
             SurfaceWorld = theirAt + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
         };
-        Holds.Take(hands, mySide, hold);
+        hands.Take(mySide, hold);
         StartGrip(hold, hold.SurfaceWorld);
         Log.Trace("hold hands", "holding hands");
     }

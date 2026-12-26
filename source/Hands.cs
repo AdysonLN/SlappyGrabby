@@ -16,12 +16,53 @@ internal enum HandRelease {
     Unlocked, Refused, TailDragEnded, Lean, GrabEnded, DpsEnded, Replaced, LastHand, SlapLanded, Test,
 }
 
+// (one thread can be posing an actor while another sends your own hands to pairs)
+internal readonly record struct Acting(Holds.Slots Hands, IGameObject? Actor = null) {
+    internal static Acting? Current => Scope.Current;
+    internal IGameObject? Self => Actor ?? SelfActor();
+
+    // (also for the helpers that ask SelfActor while the mouse or the arms are worked out)
+    internal Scope Begin() => new(this);
+    internal readonly ref struct Scope {
+        [ThreadStatic] private static Acting? current;
+        internal static Acting? Current => current;
+        internal static void Clear() => current = null;
+
+        private readonly Acting? before;
+        internal Scope(Acting acting) {
+            before = current;
+            current = acting;
+        }
+        public void Dispose() => current = before;
+    }
+}
+
 /// <summary>Who has each hand. A set stays the same while it is being posed, even when a hand in it lets go.</summary>
 internal sealed partial class Holds {
+    // (the same two slots follow an actor into the list of hands to pose)
+    internal sealed class Slots {
+        private readonly HandHold?[] items = new HandHold?[2];
+        internal HandHold? this[int side] => items[side];
+        internal int Length => items.Length;
+        public ReadOnlySpan<HandHold?>.Enumerator GetEnumerator() => ((ReadOnlySpan<HandHold?>)items).GetEnumerator();
+        internal bool Exists(Predicate<HandHold?> match) => Array.Exists(items, match);
+
+        internal void Take(int side, HandHold? hold) => items[side] = hold;
+        internal void Drop(int side) => items[side] = null;
+        internal void Clear() => items[0] = items[1] = null;
+
+        internal void CopyFrom(Slots other) => other.items.CopyTo(items, 0);
+        internal Slots Copy() {
+            var copy = new Slots();
+            copy.CopyFrom(this);
+            return copy;
+        }
+    }
+
     private readonly Func<nint, RemotePlayer?> remoteFor;
     private readonly Action<nint> stopLeading;
     private readonly Action<HandHold> startGrip;
-    private readonly HandHold?[] handsOwn = new HandHold?[2];
+    private readonly Slots handsOwn = new();
 
     internal Holds(Func<nint, RemotePlayer?> remoteFor, Action<nint> stopLeading, Action<HandHold> startGrip) {
         this.remoteFor = remoteFor;
@@ -41,36 +82,34 @@ internal sealed partial class Holds {
         internal TValue? GetValueOrDefault(TKey key) => all.GetValueOrDefault(key);
     }
 
-    internal HandHold?[] Own => handsOwn;
-    internal static void Take(HandHold?[] set, int side, HandHold hold) => set[side] = hold;
-    internal static void Drop(HandHold?[] set, int side) => set[side] = null;
-    internal static void Clear(HandHold?[] set) => set[0] = set[1] = null;
+    internal Slots Own => handsOwn;
+    internal Acting ActingNow => Acting.Current ?? new Acting(handsOwn);
 
-    internal void ClearHands(HandHold?[] hands) {
-        for(var s = 0; s < 2; s++) { hands[s] = null; parkedHands[s] = null; preGposeHands[s] = null; }
+    internal void ClearHands(Slots hands) {
+        for(var s = 0; s < 2; s++) { hands.Drop(s); parkedHands[s] = null; preGposeHands[s] = null; }
     }
 
     /// <summary>The hand on it - that side's hand first when both are (the mouse button's: left click your left hand,
     /// right click your right), else whichever is. Never a hand DPS's: this one's the mouse's to move.</summary>
-    internal HandHold? HandOn(HandHold?[] hands, nint actor, int zone, int preferSide) {
+    internal HandHold? HandOn(Slots hands, nint actor, int zone, int preferSide) {
         bool Is(HandHold? h) => h is { Releasing: false, Away: false, Finger: false } && h.Actor == actor && h.Zone == zone && !DpsHolds(h);
         if(preferSide is 0 or 1 && Is(hands[preferSide])) return hands[preferSide];
         foreach(var hold in hands) if(Is(hold)) return hold;
         return null;
     }
-    internal HandHold? HandOn(HandHold?[] hands, nint actor, int zone) {
+    internal HandHold? HandOn(Slots hands, nint actor, int zone) {
         foreach(var hold in hands) if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
         return null;
     }
 
     /// <summary>Lets go of the hands held by the mouse (test holds stay; locked hands stay unless <paramref name="locked"/>; a hand DPS's stay,
     /// they're let go of as it ends).</summary>
-    internal void ReleaseHands(HandHold?[] hands, bool handLock, bool tests = false, bool locked = false) {
+    internal void ReleaseHands(Acting acting, bool handLock, bool tests = false, bool locked = false) {
         if(handLock && !locked) return;
-        foreach(var hold in hands)
+        foreach(var hold in acting.Hands)
             if(hold != null && (tests || !hold.Test) && (locked || (!hold.Titjob && !hold.Fondle))) {
                 // (holding someone's hand: only the hold hands key / its window / let go of everything lets go of that)
-                if(!locked && SelfActor() is { } me && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && hold.Actor != me.Address) continue;
+                if(!locked && acting.Self is { } me && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && hold.Actor != me.Address) continue;
                 // (dragging someone by the tail: the same - /slappy tail, a click with that hand, or let go of everything)
                 if(!locked && hold.TailDrag) continue;
                 // (resting on them in a DPS: not the mouse's - DpsRestHands.cs)
@@ -82,14 +121,14 @@ internal sealed partial class Holds {
             }
     }
 
-    internal void UnlockGrabs(HandHold?[] hands) {
+    internal void UnlockGrabs(Slots hands) {
         foreach(var hold in hands) {
             if(hold is not { Test: false } || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand || hold.TailDrag || DpsHolds(hold)) continue;   // (and a tail dragged by: as hand holding. A hand DPS's: as that ends)
             hold.LetGo(HandRelease.Unlocked);
         }
     }
 
-    internal void ReleaseAllHands(HandHold?[] hands) {
+    internal void ReleaseAllHands(Slots hands) {
         foreach(var h in hands) h?.LetGo(HandRelease.All);
         parkedHands[0] = parkedHands[1] = null;
     }
@@ -100,7 +139,7 @@ internal sealed partial class Holds {
     internal void Park(int side, HandHold hold) => parkedHands[side] = hold;
     internal void ForgetParked(int side) => parkedHands[side] = null;
 
-    internal void ParkedHandsTick(HandHold?[] hands) {
+    internal void ParkedHandsTick(Slots hands) {
         for(var s = 0; s < 2; s++) {
             if(parkedHands[s] is not { } p) continue;
             if(!Presence.Has(p.Actor)) { parkedHands[s] = null; continue; }
@@ -110,7 +149,7 @@ internal sealed partial class Holds {
                 Side = s, Actor = p.Actor, Zone = p.Zone, HasTarget = true, Size = p.Size,
                 SurfaceWorld = p.SurfaceWorld, OutwardWorld = p.OutwardWorld, UpWorld = p.UpWorld,
             };
-            hands[s] = hold;
+            hands.Take(s, hold);
             startGrip(hold);
             parkedHands[s] = null;
             Log.Trace("hands", $"holding hands: your {new OurText(SideName[s])} hand takes theirs again");
@@ -324,21 +363,14 @@ public sealed partial class Plugin {
         public Vector3[]? DrawnHand;                // the hand's skin points as posed by us and drawn (Customize+ too), world
     }
 
-    // (your hands. Actor Hands on - Actors.cs: while the mouse's grabs are worked out, and while that actor's hands are
-    // posed, "the hands" are the actor's own - on that thread, for that long, only. Everywhere else - what's sent to your
-    // pairs too - they're yours, as ever)
     private readonly Holds holds;
-    [ThreadStatic] private static HandHold?[]? handsScoped;
-    [ThreadStatic] private static IGameObject? selfScoped;
-    internal HandHold?[] hands => handsScoped ?? holds.Own;
+    private Holds.Slots hands => holds.ActingNow.Hands;
     private readonly HandDebug[] handDebug = new HandDebug[2];
     internal static readonly string[] Fingers = { "hito", "naka", "kusu", "ko" };
 
 
-    /// <summary>You - or in GPose, your GPose copy.</summary>
-    // (selfScoped: Actor Hands - the actor, while its grabs are worked out or posed. gposePuppet: your GPose target, while it does
-    // the grabbing - GPose.cs)
-    internal static IGameObject? SelfActor() => selfScoped ?? Presence.You(gposePuppet);
+    /// <summary>You, your GPose copy or target, or the actor whose hands are in use.</summary>
+    internal static IGameObject? SelfActor() => Acting.Current?.Actor ?? Presence.You(gposePuppet);
 
     // the hand distance: closer (-) or further (+) than the example pose, metres
     internal const float HandCloser = -0.02f, HandFurther = 0.04f;   // 0 = just touching the skin
@@ -405,7 +437,7 @@ public sealed partial class Plugin {
                 Log.Trace("hands", $"holding hands: your {new OurText(SideName[sides[i]])} hand's put aside for a grab - taken again after");
             }
             else if(hands[sides[i]] is { } before && (before.Actor != pick[i].Actor || before.Zone != pick[i].Zone)) LetPartGo(before);
-            Holds.Take(hands, sides[i], NewPlannedHold(pick[i], sides[i], looseAt[i], clicked, i != 0, hands[sides[i]]?.Weight ?? 0, preview: false, clickedHit: clickedHit));
+            hands.Take(sides[i], NewPlannedHold(pick[i], sides[i], looseAt[i], clicked, i != 0, hands[sides[i]]?.Weight ?? 0, preview: false, clickedHit: clickedHit));
         }
         if(pick.Count == 1) lastPreviewHand = sides[0];
         return true;
@@ -595,7 +627,7 @@ public sealed partial class Plugin {
         hold.FollowRel = Quaternion.Normalize(hipsBack * Quaternion.Normalize(rootTurn * handTurn));
     }
 
-    private unsafe void FingerFollow(nint actor, HandHold?[] set) {
+    private unsafe void FingerFollow(nint actor, Holds.Slots set) {
         for(var side = 0; side < 2 && side < set.Length; side++) {
             if(set[side] is not { Finger: true, Releasing: false, Away: false } hold || hold.FollowFrame != renderFrame || hold.Weight < 0.99f) continue;
             var pose = Pose(actor, out _);
@@ -689,7 +721,7 @@ public sealed partial class Plugin {
         spring.TurnTarget = turn;
     }
 
-    private void ReleaseHands(bool tests = false, bool locked = false) => holds.ReleaseHands(hands, handLock, tests, locked);
+    private void ReleaseHands(bool tests = false, bool locked = false) => holds.ReleaseHands(holds.ActingNow, handLock, tests, locked);
     private void ParkedHandsTick() => holds.ParkedHandsTick(hands);
 
     /// <summary>A hand put aside holding this one's (see ParkedHandsTick).</summary>
@@ -832,7 +864,7 @@ public sealed partial class Plugin {
         // a left cheek / breast: always the left hand, a right one the right hand (the choice only counts for the penis)
         var sideOfPart = SideOf(zone);
         if(sideOfPart >= 0) side = sideOfPart;
-        Holds.Take(hands, side, new HandHold {
+        hands.Take(side, new HandHold {
             Side = side, Actor = self.Address, Zone = zone, SurfaceWorld = t.Centre,
             OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation)), HasTarget = true, Test = true,
             UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
@@ -1113,7 +1145,7 @@ public sealed partial class Plugin {
     /// <summary>How much of someone's hands is posed this frame: 0 in full, 1 without the fine work, 2 not at all - by
     /// how far from the camera they and what they hold are, and whether any of it is on the screen. Yours, and anything
     /// on you: always in full.</summary>
-    private unsafe int HandsDetail(nint actor, HandHold?[] set) {
+    private unsafe int HandsDetail(nint actor, Holds.Slots set) {
         if(!CameraPosition(out var camera) || viewSize.X < 1 || viewSize.Y < 1) return 0;
         var me = SelfActor()?.Address ?? 0;
         var nearest = float.MaxValue;
@@ -1144,9 +1176,9 @@ public sealed partial class Plugin {
 
     // holding hands while kissing: those arms posed after the kiss instead (Kiss.cs) - onto the other as the kiss has bent
     // them both. Posed before it, the kiss bent the arms off the other's hands (and they snapped back as it let go)
-    private readonly List<(nint Who, HandHold?[] Set, bool Local)> handsAfterKiss = new();
+    private readonly List<(nint Who, Holds.Slots Set, bool Local)> handsAfterKiss = new();
 
-    private bool HandsAfterKissFor(nint actor, HandHold?[] set) {
+    private bool HandsAfterKissFor(nint actor, Holds.Slots set) {
         var kissed = kissWeight.ContainsKey(actor) || scene.Stances.Has(actor);
         // (a mouth on a shaft or a pussy: crouched or kneeling for it after the hands - a hand on your own shaft or pussy
         // meanwhile reaches it where the body's gone down to, not where it stood)
@@ -1168,8 +1200,7 @@ public sealed partial class Plugin {
             if(ObjectAlive(who)) using(Time("hands: after the kiss")) {
                 // (the actor whose hands the mouse has: as its own, as yours are - Actors.cs)
                 if(local && who == actorHandsShown && actorHandsObject is { } asActor && asActor.Address == who) {
-                    handsScoped = set; selfScoped = asActor;
-                    try { handPoser.ApplyHandSet(who, set, true, followed, false, true); } finally { handsScoped = null; selfScoped = null; }
+                    handPoser.ApplyActorHands(who, new(set, asActor), followed, afterKiss: true);
                 } else handPoser.ApplyHandSet(who, set, local, followed, false, true);
             }
         handsAfterKiss.Clear();
@@ -1193,7 +1224,7 @@ public sealed partial class Plugin {
         if(AnyHand) {
             var self = SelfActor();
             // (going into GPose, your copy there turns up some frames later: they're kept for it first - GposeSaveHands, in the UI after this)
-            if(self == null) { if(Client.IsGPosing == wasGposing) Holds.Clear(hands); }
+            if(self == null) { if(Client.IsGPosing == wasGposing) hands.Clear(); }
             else if(HandsAfterKissFor(self.Address, hands)) handsAfterKiss.Add((self.Address, hands, true));
             else if(HandsWaitForPhone(self.Address, hands, true, false)) { }   // (a body a phone turns: after it - PhoneHands.cs)
             else using(Time("hands: yours")) handPoser.ApplyHandSet(self.Address, hands, true, followed, true);
@@ -1212,7 +1243,7 @@ public sealed partial class Plugin {
         // (GPose: the other actors' grabs, kept)
         using(Time("hands: gpose")) ApplyGposeHands(followed);
         // hands being held: their arms come to meet the hand holding them
-        using(Time("hands: partners find")) holds.UpdatePartners(hands, remotes);
+        using(Time("hands: partners find")) holds.UpdatePartners(holds.ActingNow, remotes);
         foreach(var (who, set) in holds.Partners)
             if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail) {
                 if(detail == 2) { HandsUnseen(who, set); continue; }
@@ -1229,14 +1260,14 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's hands not posed this frame (off the screen, far off): only their time goes on - a slap that's over
     /// by then is over, not played once you look; one let go of is gone once it would be.</summary>
-    private void HandsUnseen(nint owner, HandHold?[] set) {
+    private void HandsUnseen(nint owner, Holds.Slots set) {
         for(var side = 0; side < 2; side++) {
             if(set[side] is not { } hold) continue;
             hold.OwnerOut = PassedOut.Is(owner);
             if(hold.Slap) { if(SlapStep(hold, lastDt)) hold.SlapImpact = null; }
             else hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -lastDt / ReleaseTime : lastDt / HandPoser.ReachTime), 0, 1);
             if(!hold.Releasing || hold.Weight > 0) continue;
-            Holds.Drop(set, side);
+            set.Drop(side);
             if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
         }
     }

@@ -10,8 +10,8 @@ namespace GrabbySlappy;
 // body's turned (as the kiss does with hands held), and what's picked with the mouse goes by the body as it's drawn.
 public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, int> phoneTurnedAt = ByAddress.Shared<int>();   // (who a phone turned, and the frame it last did)
-    private readonly Dictionary<nint, (HandHold?[] Set, bool Local, bool Cheap)> handsWithPhone = new();   // (on their own body, the phone in the other hand: in the phone's own pass)
-    private readonly List<(nint Who, HandHold?[] Set, bool Local, bool Cheap)> handsAfterPhones = new();   // (on someone turned: once all the phones are done)
+    private readonly Dictionary<nint, (Holds.Slots Set, bool Local, bool Cheap)> handsWithPhone = new();   // (on their own body, the phone in the other hand: in the phone's own pass)
+    private readonly List<(nint Who, Holds.Slots Set, bool Local, bool Cheap)> handsAfterPhones = new();   // (on someone turned: once all the phones are done)
 
     // (the body turned by a phone, as its hands are posed after it: how far round the chest is, and the middle it's turned
     // about. An arm's own side, "in toward the chest" and the example poses go by the chest - by the way the character
@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     private bool PhoneDrawn(nint actor) => PhoneTurned(actor) && Follows(actor);
 
     /// <summary>These hands are put off till the phones have turned who they're on (true: not posed now).</summary>
-    private bool HandsWaitForPhone(nint actor, HandHold?[] set, bool local, bool cheap) {
+    private bool HandsWaitForPhone(nint actor, Holds.Slots set, bool local, bool cheap) {
         if(phoneTurnedAt.IsEmpty) return false;
         if(phoneWeight.TryGetValue(actor, out var up)) {
             // (all the way up: while it's still coming up or going down, the old way - along with the turn)

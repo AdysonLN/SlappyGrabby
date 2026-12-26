@@ -213,7 +213,7 @@ public sealed partial class Plugin {
     /// <summary>The build-up on one body, on top of its animation: the whole body down a little (the knees giving) and
     /// rocking, the hips tilting to and fro - quicker as it goes - the back arching and breathing, the head back. The feet
     /// stay where they stand; a hand fingering its own body goes with the hips.</summary>
-    private unsafe void SoloBuildBody(nint actor, HandHold?[]? handSet, double t) {
+    private unsafe void SoloBuildBody(nint actor, Holds.Slots? handSet, double t) {
         var e = SoloEnv(t);
         if(e <= 0.002f || carryPosed.Contains(actor) || carryCarriers.Contains(actor)) return;
         var pose = Pose(actor, out _);

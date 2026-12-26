@@ -68,7 +68,7 @@ internal sealed partial class Arms {
 
     /// <summary>The arm that comes to a hand on it, and how (<paramref name="goal"/>) - or is on its way back from that (none). -1: neither.
     /// Yours: noted with the hold, for the pairs.</summary>
-    internal unsafe int MetArm(nint actor, HandHold?[] set, PoseView pose, bool local, bool preview, bool afterKiss, out Vector3 goal) {
+    internal unsafe int MetArm(nint actor, Holds.Slots set, PoseView pose, bool local, bool preview, bool afterKiss, out Vector3 goal) {
         goal = default;
         var met = -1;
         if(!preview && metArms.Count > 0)
@@ -134,7 +134,7 @@ internal sealed partial class Arms {
 
     /// <summary>The arm turned to where the hand on it is worked out: where it'll be, or as it's drawn if the hand goes along.
     /// Gives what's to be put back for drawing (MeetDrawn) - null: it's drawn as it is now.</summary>
-    internal unsafe MeetBack? MeetHand(nint actor, Body body, PoseView pose, HandHold?[] set, int met, Vector3 goal, bool local, bool preview, Vector3 rootScale, float dt, HashSet<int> touched, SkinNow skinNow) {
+    internal unsafe MeetBack? MeetHand(nint actor, Body body, PoseView pose, Holds.Slots set, int met, Vector3 goal, bool local, bool preview, Vector3 rootScale, float dt, HashSet<int> touched, SkinNow skinNow) {
         var s = SideName[met];
         if(!Read(pose, BoneIndex(body, pose, $"j_ude_a_{s}"), out var shoulder, out _) || !Read(pose, BoneIndex(body, pose, $"j_ude_b_{s}"), out var elbow, out _) ||
            !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _) || !MeetAxis(body, pose, out var up, out var front, out var axis)) return null;

@@ -261,6 +261,14 @@ internal sealed class Headless {
         }
     }
 
+    public const string OwnHands = "handsOwn|holds.handsOwn.items|holds.handsOwn|hands";
+
+    /// <summary>A pair's or an actor's two hands, kept in slots or directly on older builds.</summary>
+    public static Array HandItems(object who) {
+        var hands = Known(who.GetType(), "Hands").GetValue(who)!;
+        return hands as Array ?? (Array)Known(hands.GetType(), "items").GetValue(hands)!;
+    }
+
     /// <summary>A value as that type wants it: a number for an enum, tuples and lists of anything into the real ones.</summary>
     public static object? Fit(object? value, Type to) {
         if(value == null || to.IsInstanceOfType(value)) return value;
@@ -269,6 +277,11 @@ internal sealed class Headless {
         if(to.IsEnum) return Enum.ToObject(to, value);
         if(to == typeof(nint)) return (nint)Convert.ToInt64(value);
         if(value is Pointer) return to.IsPointer ? value : View(value);
+        if(value is Array && to.FullName == "GrabbySlappy.Holds+Slots") {
+            var slots = Activator.CreateInstance(to, true)!;
+            Set(slots, "items", value);
+            return slots;
+        }
         if(value is Array from && to.IsArray) {
             var array = Array.CreateInstance(to.GetElementType()!, from.Length);
             for(var i = 0; i < from.Length; i++) array.SetValue(Fit(from.GetValue(i), to.GetElementType()!), i);
@@ -303,7 +316,9 @@ internal sealed class Headless {
             if(all.Length == 0) continue;
             var one = all.Single();
             var takes = one.GetParameters();
-            for(var i = 0; i < args.Length; i++) if(args[i] is Pointer) args[i] = Fit(args[i], takes[i].ParameterType);
+            for(var i = 0; i < args.Length; i++)
+                if(args[i] is Pointer || args[i] is Array && takes[i].ParameterType.FullName == "GrabbySlappy.Holds+Slots")
+                    args[i] = Fit(args[i], takes[i].ParameterType);
             try { return one.Invoke(one.IsStatic ? null : on, args); }
             catch(TargetInvocationException ex) { throw new InvalidOperationException($"{name}: {ex.InnerException}", ex.InnerException); }
         }

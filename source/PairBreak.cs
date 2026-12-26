@@ -88,7 +88,7 @@ public sealed partial class Plugin {
                     Side = side, Actor = real, Zone = zone, HasTarget = true, Size = 1,
                     SurfaceWorld = theirAt + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
                 };
-                Holds.Take(hands, side, hold);
+                hands.Take(side, hold);
                 StartGrip(hold, hold.SurfaceWorld);
             }
             retakes.RemoveAt(i);

@@ -262,8 +262,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsBender = MakeDpsBender();
         testToy = MakeTestToy();
         placedHands = new PlacedHands(this);
-        handPoser = new HandPoser(this, arms, skinNow, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, null);
-        ghostPoser = new HandPoser(this, arms, ghostSkin, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, new MeasuredGlance());
+        handPoser = new HandPoser(this, holds, arms, skinNow, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, null);
+        ghostPoser = new HandPoser(this, holds, arms, ghostSkin, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, new MeasuredGlance());
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), AnimByOther, Who);
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);

@@ -119,7 +119,9 @@ public sealed partial class Plugin {
         !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
         (config.InGpose || !Client.IsGPosing) && (config.InDuty || !InDuty || InCutscene);
 
-    private void UpdateInteraction() {
+    private void UpdateInteraction(Acting acting) {
+        using var scope = acting.Begin();
+        var hands = acting.Hands;
         var now = clock.Elapsed.TotalSeconds;
         UpdateHandLock();
         UpdateUpDownMirror();
@@ -135,7 +137,7 @@ public sealed partial class Plugin {
         {
             var lips = held && (kissKey || (kissMode && group));
             if(lips || !(grabOn || group)) held = false;
-            UpdateKissInput(lips);
+            UpdateKissInput(acting, lips);
         }
         grabOverlayUp = held;
         if(!held) {
@@ -159,7 +161,7 @@ public sealed partial class Plugin {
         var previewHover = !slideDown && !handDown[0] && !handDown[1] && press == null && config.UseHands &&
             config.ShowHandPreview;
         var searchAt = Environment.TickCount64;
-        var searchActor = previewHover ? SelfActor()?.Address ?? 0 : 0;
+        var searchActor = previewHover ? acting.Self?.Address ?? 0 : 0;
         if(fixedGrab) {
             targets.Clear();
             pickActors.Clear();
@@ -173,7 +175,7 @@ public sealed partial class Plugin {
             pickActors.Clear();
             foreach(var found in previewSearchActors) if(ObjectAlive(found)) pickActors.Add(found);
         } else {
-            using(Time("preview: target search")) FindTargets();
+            using(Time("preview: target search")) FindTargets(acting);
             previewSearchActor = searchActor;
             if(previewHover) {
                 previewSearchAt = searchAt;
@@ -418,12 +420,12 @@ public sealed partial class Plugin {
                     TryStartHands(press.Target, press.Pair,
                     press.Pair == null ? (press.Button == ImGuiMouseButton.Right ? 1 : 0) : null, press.Vertex, clickedHit: press.Hit);
                 if(press.Hands) HandsStarted(press);
-                if(!press.Hands && SelfActor() is { } why)
+                if(!press.Hands && acting.Self is { } why)
                     Log.Trace("hands", $"no hand on {Who(press.Target.Actor)}'s {new OurText(ZoneDef.All[press.Target.Zone].Name)}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
                         $"movement hook {walkHook.IsOn}, hands grab it {HandsGrab(ZoneDef.All[press.Target.Zone])}, riding {SelfRiding()}, " +
                         $"{FlatDistance(ActorAt(press.Target.Actor), why.Position):0.0} m away - {handsMissWhy}");
                 // too far for your hand (someone else - not far off): you walk over to them, and it's grabbed once in reach
-                if(!press.Hands && !DpsHasHandFor(press) && config.UseHands && config.GrabApproach && walkHook.IsOn && SelfActor() is { } approacher && press.Target.Actor != approacher.Address &&
+                if(!press.Hands && !DpsHasHandFor(press) && config.UseHands && config.GrabApproach && walkHook.IsOn && acting.Self is { } approacher && press.Target.Actor != approacher.Address &&
                         HandsGrab(ZoneDef.All[press.Target.Zone]) && !SelfRiding() &&
                         FlatDistance(ActorAt(press.Target.Actor), approacher.Position) < 12f) {
                     press.Approaching = true;
@@ -537,7 +539,7 @@ public sealed partial class Plugin {
     private bool previewSearchGpose;
 
 
-    private void FindTargets() {
+    private void FindTargets(Acting acting) {
         targets.Clear();
         pickActors.Clear();
         if(!CameraPosition(out var camera)) return;
@@ -555,7 +557,7 @@ public sealed partial class Plugin {
             if(!gpose && !near.Has(obj.Address)) continue;
             if(HiddenForClone(obj.Address)) continue;   // (an NPC hidden while its copy walks with you)
             // (Actor Hands: "yourself" is the actor whose hands they are)
-            var isSelf = selfScoped != null ? obj.Address == selfScoped.Address
+            var isSelf = acting.Actor is { } actor ? obj.Address == actor.Address
                 : self != null && (obj.Address == self.Address || (gpose && Presence.IsCopyOf(obj, self)));
             if(isSelf ? !config.Self : !config.Others) continue;
             // other players: only your pairs (GPose's own copies aside); NPCs: anyone
@@ -1169,7 +1171,7 @@ public sealed partial class Plugin {
         // anywhere on the body: the hand resting nearest there slides over (just the one)
         // (a breast, the butt that no hand has hold of: one with the measured arm does)
         var glides = GlidesOn(actor, kind) &&
-            !Array.Exists(hands, h => h is { Releasing: false } && h.Actor == actor && ZoneDef.All[h.Zone].Kind == kind && (both || SideOf(h.Zone) == side));
+            !hands.Exists(h => h is { Releasing: false } && h.Actor == actor && ZoneDef.All[h.Zone].Kind == kind && (both || SideOf(h.Zone) == side));
         if(ZoneDef.Touchable(kind) || glides) {
             HandHold? nearest = null;
             var nearestDistance = float.MaxValue;

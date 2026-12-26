@@ -235,13 +235,13 @@ internal static class Program {
         // ---- you
         Start();
         Drunk();
-        h.Put("handsOwn|holds.handsOwn|hands", Headless.New("HandHold", ("Side", 0), ("Actor", Pal.Address), ("Zone", 0)), Headless.New("HandHold", ("Side", 1), ("Actor", Pal.Address), ("Zone", 0)));
+        h.Put(Headless.OwnHands, Headless.New("HandHold", ("Side", 0), ("Actor", Pal.Address), ("Zone", 0)), Headless.New("HandHold", ("Side", 1), ("Actor", Pal.Address), ("Zone", 0)));
         (h["kissMine"], h["mySign"], h["phoneUp"], h["holdHandsCommand"]) = (new object[] { Pal.Address, 1234 }, 3, true, true);
         h.Put("carries", Headless.New("CarryOne", ("To", "x"), ("Target", Pal.Address)));
         h.Put("led", Pal.Address, Headless.New("LedOne"));
         Check("too drunk: down", Down(), Stage);
         Check("nothing's started by you any more, nor with anybody", Out(Me) && Guarded(Me) && Guarded(Pal) && !Out(Pal));
-        Check("your hands are let go of", ((Array)h.Get("handsOwn|holds.handsOwn|hands")!).Cast<object?>().All(o => o == null || (bool)Headless.Field(o.GetType(), "Releasing")!.GetValue(o)!));
+        Check("your hands are let go of", ((Array)h.Get(Headless.OwnHands)!).Cast<object?>().All(o => o == null || (bool)Headless.Field(o.GetType(), "Releasing")!.GetValue(o)!));
         Check("no kiss, no sign, no phone, nobody carried or led", h.Get("kissMine") == null && (int)h.Get("mySign")! == 0 && !(bool)h.Get("phoneUp")! && ((ICollection)h.Get("carries")!).Count == 0
             && !(bool)h.Get("holdHandsCommand")! && ((IDictionary)h.Get("led")!).Values.Cast<object>().All(l => (bool)Headless.Field(l.GetType(), "Releasing")!.GetValue(l)!));
         Check("pairs are told", Said().StartsWith(",\"rpo\":[1,", StringComparison.Ordinal), Said());
@@ -311,6 +311,6 @@ internal static class Program {
     private static void Hold(string kind) {
         var all = (Array)Headless.Field(Headless.Dll.GetType("GrabbySlappy.ZoneDef")!, "All")!.GetValue(null)!;
         var zone = Enumerable.Range(0, all.Length).First(i => all.GetValue(i)!.GetType().GetProperty("Kind")!.GetValue(all.GetValue(i))!.ToString() == kind);
-        ((Array)Headless.Field(Remote.GetType(), "Hands")!.GetValue(Remote)!).SetValue(Headless.New("HandHold", ("Side", 0), ("Actor", Me.Address), ("Zone", zone)), 0);
+        Headless.HandItems(Remote).SetValue(Headless.New("HandHold", ("Side", 0), ("Actor", Me.Address), ("Zone", zone)), 0);
     }
 }

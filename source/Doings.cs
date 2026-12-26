@@ -45,7 +45,7 @@ public sealed partial class Plugin {
 
     private const int WatchLeash = 1000, WatchTail = 1001, WatchSlap = 2000;   // (beside the parts' numbers)
 
-    private void WatchHands(ActionWatch watch, nint who, HandHold?[] held) {
+    private void WatchHands(ActionWatch watch, nint who, Holds.Slots held) {
         foreach(var hold in held) {
             if(hold is not { Releasing: false, Test: false } || hold.Actor == 0 || hold.Finger || hold.Stroking || hold.Pat) continue;   // (those are hand DPS)
             var what = hold.Leash ? WatchLeash : hold.TailDrag ? WatchTail : hold.Slap ? WatchSlap + hold.Zone : hold.Zone;

@@ -475,7 +475,7 @@ public sealed partial class Plugin {
         return holds.Others.TryGetValue(actor, out var set) && (set[0] is { Titjob: true } || set[1] is { Titjob: true });
     }
 
-    private void TitsHandsFor(nint me, HandHold?[] hands, bool mine) {
+    private void TitsHandsFor(nint me, Holds.Slots hands, bool mine) {
         TitsRun? run = null;
         var on = me != 0 && config.Enabled && (!mine || (config.UseHands && !SelfLalafell)) && scene.Dps.Takes(me, DpsTits) &&
             titsRuns.TryGetValue(me, out run) && run.Weight > 0.05f;
@@ -503,7 +503,7 @@ public sealed partial class Plugin {
                     UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation)),
                     Weight = hold?.Weight ?? 0, Size = t.Size,
                 };
-                Holds.Take(hands, side, hold);
+                hands.Take(side, hold);
                 hold.ClickedVertex = vertex;
                 hold.ClickedCloud = cloud;
                 StartGrip(hold, at);

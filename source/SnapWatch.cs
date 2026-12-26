@@ -14,7 +14,7 @@ internal sealed record WatchPoses(IReadOnlyDictionary<nint, float> Kiss, IReadOn
 // Debug only (logging on): your head and hands watched as the bone update leaves them - a jump in a single frame,
 // far more than the frames round it moved, is logged with what the kiss, the crouch and the hands were doing then.
 internal sealed class SnapWatch(Scene scene, WatchPeople people, WatchPoses poses, IReadOnlyDictionary<nint, float> handsBow,
-    Func<nint> kissTarget, Func<HandHold?[]> held, Func<bool> locked) {
+    Func<nint> kissTarget, Func<Holds.Slots> held, Func<bool> locked) {
     private static readonly string[] Bones = { "j_kao", "j_te_l", "j_te_r" };
     private readonly Vector3[] lastPosition = new Vector3[3];
     private readonly float[] lastMove = new float[3];

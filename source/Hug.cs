@@ -153,7 +153,7 @@ public sealed partial class Plugin {
                 UpWorld = up, Weight = 0, Size = theirScale.Y, ClickedVertex = picked[s], ClickedCloud = cloud,
             };
             StartGrip(hold, at);
-            Holds.Take(hands, s, hold);
+            hands.Take(s, hold);
             hugHands[s] = hold;
         }
         hugOn = who;

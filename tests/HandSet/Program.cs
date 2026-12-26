@@ -132,7 +132,7 @@ internal static unsafe class Program {
             hands.SetValue(left, 0);
             hands.SetValue(right, 1);
             (Headless.Field(set, "Actor")!).SetValue(one, people[0].Address);
-            Headless.Field(set, "Hands")!.SetValue(one, hands);
+            Headless.Set(one, "Hands", hands);
             Headless.Field(set, "SlapTurns")!.SetValue(one, turns);
             return (bool)last.Invoke(null, [one])!;
         }

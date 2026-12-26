@@ -78,7 +78,7 @@ public sealed partial class Plugin {
                 Side = side, Actor = receiver, Zone = ZoneDef.HandZone(1 - side), HasTarget = true, Size = 1,
                 SurfaceWorld = (Vector3)to->Position + Vector3.UnitY, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
             };
-            Holds.Take(set, side, hold);
+            set.Take(side, hold);
             StartGrip(hold, hold.SurfaceWorld);
         }
     }
@@ -87,7 +87,7 @@ public sealed partial class Plugin {
     private List<(nint Giver, nint Receiver, HandHold Hold)> GposeHandHolds() {
         var found = new List<(nint, nint, HandHold)>();
         if(!Client.IsGPosing) return found;
-        void From(nint owner, HandHold?[] set) {
+        void From(nint owner, Holds.Slots set) {
             foreach(var h in set)
                 if(h is { Releasing: false, Partner: false, Leash: false } && h.Actor != owner && h.Zone >= 0 && h.Zone < ZoneDef.All.Length && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand)
                     found.Add((owner, h.Actor, h));

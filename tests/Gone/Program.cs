@@ -50,7 +50,7 @@ internal static class Program {
     private static object? Of(object it, string field) => Headless.Field(it.GetType(), field)!.GetValue(it);
     private static nint Owner(object remote) => (nint)Of(remote, "Owner")!;
     private static int Leashes(object remote) => ((ICollection)Of(remote, "LeashLines")!).Count;
-    private static object?[] Hands(object remote) => ((Array)Of(remote, "Hands")!).Cast<object?>().ToArray();
+    private static object?[] Hands(object remote) => Headless.HandItems(remote).Cast<object?>().ToArray();
     private static int Count(Headless h, string field) => ((ICollection)h.Get(field)!).Count;
     private static bool Empty(Headless h, string queue) => (bool)h.Get(queue)!.GetType().GetProperty("IsEmpty")!.GetValue(h.Get(queue))!;
     private static void Queue(Headless h, string queue, params object[] what) {
@@ -80,17 +80,17 @@ internal static class Program {
             return Owner(remote) == Pal.Address && Leashes(remote) == 1 && Hands(remote) is [not null, null];
         });
         Case("your hands: on somebody there kept, on the test toy that's gone dropped", h => {
-            h.Put("handsOwn|holds.handsOwn", Hold(Pal.Address), Hold(Gone, 1));
+            h.Put(Headless.OwnHands, Hold(Pal.Address), Hold(Gone, 1));
             var toy = h.Get("testToy")!;
             Headless.Field(toy.GetType(), "shaft")!.SetValue(toy, Headless.New("PropShaft", ("Actor", Gone)));
             h.Call("DropGoneHolds");
-            return ((Array)h.Get("handsOwn|holds.handsOwn")!).Cast<object?>().ToArray() is [not null, null];
+            return ((Array)h.Get(Headless.OwnHands)!).Cast<object?>().ToArray() is [not null, null];
         });
         Case("your hand on a copy the game took away: dropped, though it's still in our list", h => {
-            h.Put("handsOwn|holds.handsOwn", Hold(Gone), null);
+            h.Put(Headless.OwnHands, Hold(Gone), null);
             h.Put("npcClones", Headless.New("NpcClone", ("Clone", Gone)));
             h.Call("DropGoneHolds");
-            return ((Array)h.Get("handsOwn|holds.handsOwn")!).GetValue(0) == null;
+            return ((Array)h.Get(Headless.OwnHands)!).GetValue(0) == null;
         });
         Case("the test toy not there: nothing left of it for the hands", h => {
             h["DpsOn"] = true;
@@ -140,10 +140,10 @@ internal static class Program {
             Headless.Set(remote, "HoldChainCount", 0);
             h.Put("byIdent", "invented", Pal.Address);
             var hand = Enumerable.Range(0, 64).First(z => ZoneKind(z) == "Hand");
-            h.Put("handsOwn|holds.handsOwn", Headless.New("HandHold", ("Side", 0), ("Actor", Pal.Address), ("Zone", hand)), null);
+            h.Put(Headless.OwnHands, Headless.New("HandHold", ("Side", 0), ("Actor", Pal.Address), ("Zone", hand)), null);
             using var said = JsonDocument.Parse("{\"hswn\":1,\"hsw\":\"invented\"}");
             h.Call("ReceiveHoldChain", remote, said.RootElement);
-            var now = ((Array)h.Get("handsOwn|holds.handsOwn")!).GetValue(0)!;
+            var now = ((Array)h.Get(Headless.OwnHands)!).GetValue(0)!;
             return (nint)Of(now, "Actor")! == Pal.Address && !(bool)Of(now, "Releasing")!;
         });
 

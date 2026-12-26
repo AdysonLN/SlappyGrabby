@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 // posed, and as drawn, Customize+ and all - written to poses\<label>_<time>.pose in the plugin's folder. "Looks the same"
 // measured: the same scene recorded with two builds and compared (tests/PoseCompare). It only reads. Off: two null tests a frame.
 /// <summary>One recording: made by the command, done with itself after 60 frames. Everything but the writing on the game's thread.</summary>
-internal sealed class PoseRecorder(string label, Scene scene, FilesAhead filesAhead, Func<IGameObject?> selfActor, Func<HandHold?[]> held, Func<IEnumerable<nint>> gposeActors) {
+internal sealed class PoseRecorder(string label, Scene scene, FilesAhead filesAhead, Func<IGameObject?> selfActor, Func<Holds.Slots> held, Func<IEnumerable<nint>> gposeActors) {
     internal static PoseRecorder? Now { get; private set; }
     internal void Start() => Now = this;
     private const int Wanted = 60, MostActors = 8;

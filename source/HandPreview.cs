@@ -56,7 +56,7 @@ public sealed partial class Plugin {
     private readonly HandHold?[] previewHolds = new HandHold?[2];
     // Scratch data stays on the bone update thread. Only the completed mesh is published.
     private hkQsTransformf[] previewTransforms = Array.Empty<hkQsTransformf>();
-    private readonly HandHold?[] previewAttempt = new HandHold?[2];
+    private readonly Holds.Slots previewAttempt = new();
     private readonly List<nint> previewFollowed = new();
     private readonly List<Target> previewTargets = new(2);
     private readonly int[][] previewSides = [new int[1], new int[2]];
@@ -256,7 +256,7 @@ public sealed partial class Plugin {
                 var prepare = Time("preview: prepare");
                 followed.Clear();
                 var holds = previewAttempt;
-                Array.Clear(holds);
+                holds.Clear();
                 for(var i = 0; i < plan.Targets.Count; i++) {
                     var target = plan.Targets[i];
                     var hand = plan.Sides[i];
@@ -282,7 +282,7 @@ public sealed partial class Plugin {
                         hold.PreviewWrappedAt = now;
                         hold.PreviewWrapContact = request.Contact;
                     }
-                    holds[hand] = hold;
+                    holds.Take(hand, hold);
                 }
 
                 prepare.Dispose();

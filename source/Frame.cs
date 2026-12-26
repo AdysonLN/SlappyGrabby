@@ -336,8 +336,7 @@ public sealed partial class Plugin {
     /// <summary>What's set on a thread while someone else's hands or settings are worked on: nobody's (one that threw may have left it).</summary>
     internal static unsafe void ClearScoped() {
         configOverride = null;
-        handsScoped = null;
-        selfScoped = null;
+        Acting.Scope.Clear();
     }
 
     /// <summary>/slappy step fail [name] [seconds] (dev): that part of the frame throws for so long - the others go on, and it comes back.</summary>
@@ -521,12 +520,12 @@ public sealed partial class Plugin {
         crouching.Begin();
         legMeasure.Clear();   // (whose legs are posed this frame: listed again as they are - KissLegs.cs)
         if(!stanceMoves.IsEmpty) StanceMovesRun();   // (into GPose / out: the legs as they were, onto the actors - GposeStance.cs)
-        static bool Stroking(HandHold?[]? set) { if(set != null) foreach(var h in set) if(h is { Stroking: true, Releasing: false }) return true; return false; }
+        static bool Stroking(Holds.Slots? set) { if(set != null) foreach(var h in set) if(h is { Stroking: true, Releasing: false }) return true; return false; }
         var you = SelfActor()?.Address ?? 0;
         if(you != 0 && Stroking(hands)) crouching.First(you, crouching.Yours);
         // (hair, an ear, the tail in a hand - yours, a pair's, GPose's: the one it's on, and the one holding it, crouched now
         // too - the hand takes it where the crouch has it, not where it'd be standing)
-        void LooseHeld(nint holder, HandHold?[]? set) {
+        void LooseHeld(nint holder, Holds.Slots? set) {
             if(set == null) return;
             foreach(var h in set)
                 if(h is { Loose: true, Releasing: false }) { crouching.FirstIfDown(h.Actor); crouching.FirstIfDown(holder); }

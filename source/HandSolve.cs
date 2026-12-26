@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 /// one for all real hands, as a set is through before the next begins, and one for the ghost. Everything in it is given anew for each.</summary>
 internal sealed unsafe class HandSet {
     public nint Actor;
-    public HandHold?[] Hands = [];
+    public Holds.Slots Hands = null!;
     public bool Local, Cheap, AfterKiss, Preview;   // (yours - a pair's some way off, without the fine work - after a kiss - the ghost's)
     public GhostMesh? Mesh;                  // (the ghost's)
     public float Dt;

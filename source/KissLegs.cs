@@ -366,12 +366,12 @@ public sealed partial class Plugin {
         }
     }
 
-    private unsafe void ArmsPutBack(Body body, hkaPose* pose, int count, HandHold?[]? holds) {
+    private unsafe void ArmsPutBack(Body body, hkaPose* pose, int count, Holds.Slots? holds) {
         ArmsPutBackNow(body, pose, count, holds);
         armsHang = 1f;
     }
 
-    private unsafe void ArmsPutBackNow(Body body, hkaPose* pose, int count, HandHold?[]? holds) {
+    private unsafe void ArmsPutBackNow(Body body, hkaPose* pose, int count, Holds.Slots? holds) {
         for(var side = 0; side < 2; side++) {
             if(!armsHad[side] || (holds != null && side < holds.Length && holds[side] is { Releasing: false })) continue;
             var upper = BoneIndex(body, pose, "j_ude_a_" + SideName[side]);
@@ -481,7 +481,7 @@ public sealed partial class Plugin {
     /// <summary>Someone's hands on what they hold: if that's out of the arms' reach as they stand (low down, too far
     /// off), their legs take them to it - and their back bends the rest - before the arms are posed. Down on the knees,
     /// they stay down after, as after a kiss.</summary>
-    internal unsafe void HandsLegs(nint actor, Body body, hkaPose* pose, HandHold?[] hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
+    internal unsafe void HandsLegs(nint actor, Body body, hkaPose* pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
         using var timing = Time("hands: legs");
         if(pose->Skeleton == null || carryPosed.Contains(actor) || carryCarriers.Contains(actor)) return;
         // (whether they crouch and kneel to a grab: each one's own setting - yours here, a pair's as they sent it)
