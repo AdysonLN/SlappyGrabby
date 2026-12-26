@@ -158,6 +158,8 @@ internal static class Restarts {
 
         Case("Glamourer started again: what it wears, not its mods or sizes", h => Actor(h), _ => Plugin(PluginListInvalidationKind.Loaded, "Glamourer"), looked[1..]);
         Case("...given another collection by somebody since: left on it", h => { Actor(h); others = true; }, _ => Plugin(PluginListInvalidationKind.Loaded, "Glamourer"), looked[1..]);
+        Case("...right after Penumbra, its look not made sure of yet: both looks at it still come, its own mods given back at the first", h => Actor(h),
+            h => { Headless.Set(Of(h), "Checks", 0); others = true; Plugin(PluginListInvalidationKind.Loaded, "Glamourer"); }, looked[0], "assigned 210", "redraw 210", looked[1], looked[2]);
         Case("Customize+ started again: its sizes, new ones", h => Actor(h), _ => Plugin(PluginListInvalidationKind.Loaded, "CustomizePlus"), "look state", "sizes sizes", "look state");
         Case("...updated: the same", h => Actor(h), _ => Plugin(PluginListInvalidationKind.Update, "CustomizePlus"), "look state", "sizes sizes", "look state");
         Case("...unloaded: not asked", h => Actor(h), _ => { Plugin(PluginListInvalidationKind.Unloaded, "Glamourer"); Plugin(PluginListInvalidationKind.Unloaded, "CustomizePlus"); });

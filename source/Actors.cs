@@ -828,7 +828,7 @@ public sealed partial class Plugin {
             if(sizes) look.Sizes = Guid.Empty;
             if(look.Stage != 3) continue;   // (on its way: they come yet)
             look.Stage = 2;
-            look.Checks = 1;   // (looked at again once: Penumbra's as it was, a collection somebody gave it since is left on it)
+            if(look.Checks > 1) look.Checks = 1;   // (looked at again once: Penumbra's as it was, a collection somebody gave it since is left on it)
             look.Since = clock.Elapsed.TotalSeconds;
             Log.Information($"[actor] {(sizes ? "Customize+" : "Glamourer")} started again - {AnActor(actor)} is given its look again");
         }
