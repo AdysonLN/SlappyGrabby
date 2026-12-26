@@ -62,22 +62,24 @@ internal sealed class ModMeta {
         return Default.Any(Edit) || Groups.Any(g => g.Type == "Imc" && g.ImcFor(piece) || g.Options.Any(o => o.Edits.Any(Edit)));
     }
 
-    private static readonly ConcurrentDictionary<string, (DateTime Written, ModMeta? Meta)> modMetas = new();
+    private readonly record struct MetaFile(string Name, DateTime Written, long Size);
+    private static readonly ConcurrentDictionary<string, (MetaFile[] Files, ModMeta? Meta)> modMetas = new();
 
     /// <summary>A mod's groups, options and meta edits (its meta.json; an old mod's group_*.json too) - kept until a file changes.</summary>
     internal static ModMeta? ReadModMeta(string folder) {
         var file = Path.Combine(folder, "meta.json");
-        DateTime written;
+        MetaFile[] files;
         try {
-            written = File.GetLastWriteTimeUtc(file);
-            if(Directory.Exists(folder))
-                foreach(var other in Directory.EnumerateFiles(folder, "*.json"))
-                    if(Path.GetFileName(other) is var name && (name.StartsWith("group_", StringComparison.OrdinalIgnoreCase) || name.Equals("default_mod.json", StringComparison.OrdinalIgnoreCase))
-                        && File.GetLastWriteTimeUtc(other) is var time && time > written) written = time;
+            // (a group can change or go away while meta.json is still the newest file)
+            files = new DirectoryInfo(folder).EnumerateFiles("*.json")
+                .Where(f => f.Name.Equals("meta.json", StringComparison.OrdinalIgnoreCase) || f.Name.StartsWith("group_", StringComparison.OrdinalIgnoreCase)
+                    || f.Name.Equals("default_mod.json", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(f => new MetaFile(f.Name, f.LastWriteTimeUtc, f.Length)).ToArray();
         } catch(Exception) {
             return null;   // (its folder unreadable right now: that mod just isn't looked at)
         }
-        if(modMetas.TryGetValue(folder, out var known) && known.Written == written) return known.Meta;
+        if(modMetas.TryGetValue(folder, out var known) && known.Files.AsSpan().SequenceEqual(files)) return known.Meta;
         ModMeta? meta = null;
         try {
             using var json = ParseJson(file);
@@ -89,8 +91,9 @@ internal sealed class ModMeta {
                 if(top.TryGetProperty("Groups", out var list) && list.ValueKind == JsonValueKind.Array) groups.AddRange(list.EnumerateArray());
                 else
                     // (an old mod: each group in its own file, the default part in another)
-                    foreach(var groupFile in Directory.GetFiles(folder, "group_*.json").OrderBy(f => f, StringComparer.OrdinalIgnoreCase)) {
-                        olds.Add(ParseJson(groupFile));
+                    foreach(var groupFile in files) {
+                        if(!groupFile.Name.StartsWith("group_", StringComparison.OrdinalIgnoreCase)) continue;
+                        olds.Add(ParseJson(Path.Combine(folder, groupFile.Name)));
                         groups.Add(olds[^1].RootElement);
                     }
                 if(top.TryGetProperty("DefaultData", out var defaultData)) ReadEdits(defaultData, meta.defaults, out _);
@@ -145,7 +148,7 @@ internal sealed class ModMeta {
         } catch(Exception) {
             meta = null;   // (unreadable: that mod just isn't looked at)
         }
-        modMetas[folder] = (written, meta);
+        modMetas[folder] = (files, meta);
         return meta;
     }
 
