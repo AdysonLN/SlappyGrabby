@@ -632,7 +632,7 @@ public sealed partial class Plugin {
         var patting = new bool[2];
         foreach(var (key, going) in holds.Dps) if(key.Side is 0 or 1) { used[key.Side] = true; if(going.Hold.Finger) fingering[key.Side] = true; if(going.Hold.Pat) patting[key.Side] = true; }
         var green = new Vector4(0.18f, 0.55f, 0.25f, 1f);
-        if(!optionsWindow.DpsSection(0, "Hands##handdpshead", used[0] || used[1], green)) return false;
+        if(!optionsWindow.DpsSection(config, 0, "Hands##handdpshead", used[0] || used[1], green)) return false;
         for(var pick = 0; pick < 2; pick++) {
             if(pick == 1) ImGui.SameLine(0, 0);
             var on = handsPicked == pick;
@@ -644,7 +644,7 @@ public sealed partial class Plugin {
         }
         {
             var side = handsPicked;
-            var set = HandStrokeOf(side);
+            var set = HandStrokeOf(side, config);
             ImGui.PushID(side == 0 ? "lefthand" : "righthand");
             var width = MathF.Min(200 * scale, ImGui.CalcItemWidth());   // (no wider than the pane it's in leaves room for the words)
             ImGui.SetNextItemWidth(width);

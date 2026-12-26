@@ -43,7 +43,7 @@ public sealed partial class Plugin {
                 // Bound reflection work and keep the active slider visible until release.
                 var now = ImGui.GetTime();
                 if(refreshDps || checkedDps != config || (now >= nextDpsCheck && !ImGui.IsAnyItemActive())) {
-                    dpsResults = ModifiedDpsMatches();
+                    dpsResults = ModifiedDpsMatches(config);
                     checkedDps = config;
                     nextDpsCheck = now + 0.25;
                     expandDps = BitOperations.PopCount((uint)dpsResults) <= 3;
@@ -52,11 +52,11 @@ public sealed partial class Plugin {
             return dpsResults != 0 && DpsSections(config);
         }
 
-        private int ModifiedDpsMatches() {
+        private int ModifiedDpsMatches(Settings config) {
             var matches = 0;
             foreach(var index in DpsSectionResets.Keys) {
                 var bit = 1 << index;
-                if((dpsMatches & bit) != 0 && !DpsSectionIsDefault(index, plugin.config, plugin.MineToo)) matches |= bit;
+                if((dpsMatches & bit) != 0 && !DpsSectionIsDefault(index, config, plugin.MineToo)) matches |= bit;
             }
             return matches;
         }
