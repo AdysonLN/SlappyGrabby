@@ -111,6 +111,7 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out _, out _, out _)) return;
         var body = HandBody(actor);
         var side = raised?.Side ?? SignSideOf(actor);
+        if(!done && ArmBonesOf(body, pose, side) == null) return;
         var onPhone = actor == SelfActor()?.Address ? phoneUp : RemoteFor(actor)?.Phone.PhoneUp == true;
         if(onPhone && side == PhoneSideOf(actor)) return;
         var s = SideName[side];

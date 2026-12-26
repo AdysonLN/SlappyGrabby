@@ -9,10 +9,33 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame, UI) the arms' bodies.</summary>
     private void UpdateArmBody() {
+        PreparePlacedArms();
         var me = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;
         armBodiesWanted.Clear();
         if(me != 0) WantArmBodies(me);
         arms.UpdateArmBodies(me, armBodiesWanted, lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalMilliseconds < ArmPointIdle ? pick.Actor : 0);
+    }
+
+    /// <summary>Ready before the first reach, also in GPose where there's no measured body.</summary>
+    private void PreparePlacedArms() {
+        if(SelfActor() is { } self) Ready(self.Address, hands);
+        if(actorHandsShown != 0) PrepareArmRig(actorHandsShown);
+        if(handPreviewRequest is { } preview) PrepareArmRig(preview.Actor);
+        foreach(var remote in remotes.Values)
+            if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null || remote.Phone.PhoneUp || remote.Signs.RaisedSign != null ||
+               remote.Grabs.FreeSwing[0] != 0 || remote.Grabs.FreeSwing[1] != 0)) Ready(remote.Owner, remote.Hands);
+        foreach(var toy in toybox.Now) PrepareArmRig(toy.Actor);
+        foreach(var (who, set) in holds.Others) Ready(who, set);
+        foreach(var who in holds.Partners.Keys) PrepareArmRig(who);
+        // (one first seen in the bone update: a prop, a sign in a crowd, a body redrawn)
+        foreach(var body in handBodies.Values) body.PrepareArmsAsked();
+
+        static void Ready(nint who, Holds.Slots set) {
+            PrepareArmRig(who);
+            // (both arms from the first frame: UpdatePartners runs in the bone update)
+            foreach(var hold in set)
+                if(hold != null && hold.Actor != who && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) PrepareArmRig(hold.Actor);
+        }
     }
 
     private void WantArmBodies(nint me) {

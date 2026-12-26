@@ -785,6 +785,7 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return null;
         var body = HandBody(actor);
         var phoneSide = PhoneSideOf(actor);
+        if(!done && ArmBonesOf(body, pose, phoneSide) == null) return null;
         var s = SideName[phoneSide];
         int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
         int chestIndex = BoneIndex(body, pose, "j_sebo_c"), neckIndex = BoneIndex(body, pose, "j_kubi"), headIndex = BoneIndex(body, pose, "j_kao");

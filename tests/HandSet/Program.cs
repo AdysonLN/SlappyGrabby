@@ -80,6 +80,7 @@ internal static unsafe class Program {
         CopiedCollar();
         NothingShared();
         GhostKeepsOff();
+        ArmRedrawn();
         Around();
         foreach(var (name, hands) in Cases().Where(c => !c.Name.StartsWith(Ghost))) WithGhost(name, hands);
         Around(fingers: true);
@@ -214,6 +215,26 @@ internal static unsafe class Program {
         Headless.Around(people);
         h.Setting("Enabled", true);
         h.Errors.Clear();   // (what it doesn't find without a game)
+        h.Call("PreparePlacedArms");
+    }
+
+    private static void ArmRedrawn() {
+        Begin(false);
+        var body = h.Call("HandBody", people[0].Address);
+        object? Arm(int side, bool copy = false) => h.Call("arms.ArmBonesOf", body, Headless.View(Pointer.Box(ghost, typeof(hkaPose*)), copy), side);
+        var left = Arm(0);
+        Check("both arms ready, the ghost reads the same bones", left != null && Arm(1) is { } right && left != right && Arm(0, true) == left);
+
+        // Same address, another rest. No longer your actor: only the request in the bone update can get it ready.
+        ghost->Skeleton->ReferencePose.Data[0].Translation.X += .01f;
+        Headless.Around(people[1], people[0]);
+        Check("a redraw waits for the UI", Arm(0) == null);
+        Headless.Around(people[1]);
+        h.Call("PreparePlacedArms");
+        Headless.Around(people[1], people[0]);
+        Check("nothing made for a body gone meanwhile", Arm(0) == null);
+        h.Call("PreparePlacedArms");
+        Check("the next request gets the new arms", Arm(0) is { } fresh && fresh != left && Arm(0, true) == fresh);
     }
 
     private static void Bones(List<string> said, int frame) {

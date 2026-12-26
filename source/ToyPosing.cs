@@ -504,6 +504,7 @@ internal sealed class ToyPosing {
     /// down the shaft / pressing the wand's head on. Model space throughout (the hand's and the elbow's handles kept in it). True: posed.</summary>
     private unsafe bool PoseToyArm((nint Actor, int Spot)[] toyTargetsNow, nint actor, Body body, hkaPose* pose, int side, float outward, ToyDef def, in ToyHeld toy, ToyboxRun run, float lenM, float widM,
         float dt, bool mine, Func<Vector3, Vector3> modelOf, Func<Vector3, Vector3> worldOf) {
+        if(ArmBonesOf(body, pose, side) == null) return false;
         var s = SideName[side];
         int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
         int chestIndex = BoneIndex(body, pose, "j_sebo_c");

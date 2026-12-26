@@ -61,24 +61,21 @@ internal sealed partial class Arms {
         return arm;
     }
 
-    /// <summary>A body's arm as APE reads it, its bones by the pose's own numbers. Null: a skeleton without one like it.</summary>
+    /// <summary>(UI) Always from a live pose: the skeleton asked for in the bone update may be gone already.</summary>
+    internal static unsafe void PrepareArmRig(nint actor) {
+        var pose = Pose(actor, out _);
+        if(pose != null) Skeletons.Of(pose).PrepareArms();
+    }
+
+    /// <summary>The arm by the pose's own bone numbers. A new skeleton waits for the UI, even mid-redraw.</summary>
     internal static unsafe ArmBones? ArmBonesOf(Body body, PoseView pose, int side) {
-        var names = BoneNames(body, pose);
-        if(body.Arms == null) {
-            var skeleton = pose.Skeleton;
-            var count = Math.Min(skeleton->Bones.Length, Math.Min(skeleton->ParentIndices.Length, skeleton->ReferencePose.Length));
-            var bones = ImmutableArray.CreateBuilder<RigBone>(count);
-            for(var i = 0; i < count; i++) {
-                var rest = skeleton->ReferencePose[i];
-                // (of two with one name the first is the one, as everywhere here)
-                var name = skeleton->Bones[i].Name.String is { } own && names.TryGetValue(own, out var first) && first == i ? own : $"#{i}";
-                bones.Add(new RigBone(name, skeleton->ParentIndices[i], new MotionTransform(ToVector(rest.Translation),
-                    Quaternion.Normalize(new Quaternion(rest.Rotation.X, rest.Rotation.Y, rest.Rotation.Z, rest.Rotation.W)), Vector3.One)));
-            }
-            var rig = new PoseRig("live", bones.ToImmutable());
-            body.Arms = new[] { ArmBones.For(rig, PinChains.HandL), ArmBones.For(rig, PinChains.HandR) };
+        var rig = body.Rig is { } had && had.IsNow(pose.Skeleton) ? had : FindRig(pose.Skeleton, make: false);
+        if(rig?.PlacedArms is not { } pair) {
+            body.AskForArms();
+            return null;
         }
-        return body.Arms[side];
+        if(body.Rig != rig) BoneNames(body, pose);
+        return pair[side];
     }
 
     internal const float ArmBoneMost = 2f;   // (longer than this, an arm bone was read wrong)
@@ -194,5 +191,36 @@ internal sealed partial class Arms {
 }
 
 internal sealed partial class Body {
-    public ArmBones?[]? Arms;   // (both as APE reads them, once per skeleton: ArmBonesOf)
+    private bool armsAsked;
+    internal void AskForArms() => armsAsked = true;
+    internal void PrepareArmsAsked() {
+        if(!armsAsked) return;
+        armsAsked = false;
+        PrepareArmRig(Actor);
+    }
+}
+
+internal sealed unsafe partial class Rig {
+    internal sealed class ArmPair(PoseRig pose) {
+        internal PoseRig Pose { get; } = pose;
+        private readonly ArmBones? left = ArmBones.For(pose, PinChains.HandL), right = ArmBones.For(pose, PinChains.HandR);
+        internal ArmBones? this[int side] => side == 0 ? left : right;
+    }
+
+    internal ArmPair? PlacedArms { get; private set; }
+
+    internal void PrepareArms() {
+        if(PlacedArms != null) return;
+        var names = Names;
+        var count = Math.Min(At->Bones.Length, Math.Min(At->ParentIndices.Length, At->ReferencePose.Length));
+        var bones = ImmutableArray.CreateBuilder<RigBone>(count);
+        for(var i = 0; i < count; i++) {
+            var rest = At->ReferencePose[i];
+            // (of two with one name the first is the one, as everywhere here)
+            var name = At->Bones[i].Name.String is { } own && names.TryGetValue(own, out var first) && first == i ? own : $"#{i}";
+            bones.Add(new RigBone(name, At->ParentIndices[i], new MotionTransform(ToVector(rest.Translation),
+                Quaternion.Normalize(new Quaternion(rest.Rotation.X, rest.Rotation.Y, rest.Rotation.Z, rest.Rotation.W)), Vector3.One)));
+        }
+        PlacedArms = new ArmPair(new PoseRig("live", bones.MoveToImmutable()));
+    }
 }

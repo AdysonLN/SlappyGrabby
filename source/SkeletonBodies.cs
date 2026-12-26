@@ -105,7 +105,6 @@ internal static unsafe partial class Skeletons {
         var rig = Skeletons.Of(pose);
         if(rig != body.Rig) {
             body.Rig = rig;
-            body.Arms = null;
             body.Last.Clear();
             body.Jiggled.Clear();
             body.Subtrees.Clear();
