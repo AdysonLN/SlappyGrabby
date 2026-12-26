@@ -11,7 +11,8 @@ internal readonly record struct FaceChoice(bool On, float Strength, int Style, b
 
 /// <summary>The idle face somebody wears now: an expression picked, or only a sign's, a prop's or a drink's.</summary>
 /// <param name="MouthStyle">-1 not combined, 0 combined with no mouth, else the mouth's expression.</param>
-internal readonly record struct WornIdle(int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle, SignExpression Sign, Vector2 TongueSet = default);
+/// <param name="Chosen">An expression that was picked - not a sign's, a prop's, a drink's or a pair emote's.</param>
+internal readonly record struct WornIdle(int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle, SignExpression Sign, Vector2 TongueSet = default, bool Chosen = false);
 
 /// <summary>All that's so of one person this frame that their face goes by. The faces know nothing else of what goes on.</summary>
 internal record struct FaceFacts {
@@ -41,8 +42,8 @@ internal record struct FaceFacts {
     public SignExpression Over { get; set; }
     public bool Kissing { get; set; }
 
-    // ---- out of one
-    /// <summary>The idle face they wear. Null: none, or a DPS's is on.</summary>
+    // ---- the one they have out of one
+    /// <summary>The idle face they wear, in a DPS too if it's that one there. Null: none, or a DPS's is on.</summary>
     public WornIdle? Idle { get; set; }
     /// <summary>...which lets an animation's own expression show, and one may be playing.</summary>
     public bool GivesWay { get; set; }
@@ -155,7 +156,13 @@ public sealed partial class Plugin {
         f.Dps = FaceSettingsOf(who);
         f.Over = propFaces.FaceOver(who);
         f.Kissing = scene.Kisses.Lips(who);
-        f.Idle = f.InDps && !f.Lalafell ? null : IdleFaceFor(who);
+        f.Idle = IdleFaceFor(who);
+        if(f.InDps && !f.Lalafell) {
+            var (reactive, inEmotes) = (f.Dps.On, IdleFaceThroughEmotes(who));
+            // (a pair's: only the switch turned off is told. Else it may be on, or theirs a version that doesn't know it - as ever, then: the DPS's)
+            if(inEmotes && SelfActor()?.Address != who && CrowdFace(CrowdOf(who)) == null && RemoteFor(who) != null) (reactive, inEmotes) = (true, false);
+            if(!IdleFaces.ChosenWorn(true, reactive, f.Idle is { Chosen: true }, inEmotes, f.Mouth)) f.Idle = null;
+        }
         f.GivesWay = f.Idle != null && !IdleFaceThroughEmotes(who) && !JustIdling(who);
         var you = SelfActor()?.Address == who;
         f.Selfie = you && phoneUp && phoneCam == 0;
@@ -203,7 +210,7 @@ public sealed partial class Plugin {
         var sign = TipsyFace(actor, propFaces.FaceFor(actor) ?? SignFaceFor(actor));
         if(IdleLookFor(face.Style) == null && face.MouthStyle <= 0)
             return sign.Weight > 0 ? new(0, 1f, false, false, 1f, 1f, -1, sign, tongue) : null;
-        return face with { Strength = ClampIdleStrength(face.Strength), Sign = sign, TongueSet = tongue };
+        return face with { Strength = ClampIdleStrength(face.Strength), Sign = sign, TongueSet = tongue, Chosen = true };
     }
 
     private Vector2 IdleTongueOf(nint actor) {

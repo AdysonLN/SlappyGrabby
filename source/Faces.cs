@@ -202,13 +202,16 @@ internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> pe
         }
         foreach(var (actor, f) in facts) if(f.Buzzed) TakePart(actor, f, now);
         // (taking it - from anyone - wins over giving it: that's the face)
-        foreach(var (actor, m) in moods) if(m.In) {
+        foreach(var (actor, m) in moods) {
             var f = facts.GetValueOrDefault(actor);
-            m.Giver = f.Giving && !f.Taking && actor != Demo.Actor;
-            m.Mouth = f.Mouth;
+            if(m.In) m.Giver = f.Giving && !f.Taking && actor != Demo.Actor;
+            // (out of their mouth: nothing of ours was on till now, so there's nothing to fade - the face they chose comes in at once)
+            var mouth = m.In && f.Mouth;
+            if(m.Mouth && !mouth && (!m.In || f.Idle != null)) m.Show = 0;
+            m.Mouth = mouth;
         }
-        while(impacts.TryDequeue(out var hit)) if(moods.TryGetValue(hit.Actor, out var m) && m.In && float.IsFinite(hit.Speed) && hit.Speed > 0) Struck(m, hit.Speed, now);
-        while(drives.TryDequeue(out var drive)) if(moods.TryGetValue(drive.Actor, out var m) && m.In) Driven(m, drive.Arousal, drive.Show, now);
+        while(impacts.TryDequeue(out var hit)) if(moods.TryGetValue(hit.Actor, out var m) && Reacts(m, facts.GetValueOrDefault(hit.Actor)) && float.IsFinite(hit.Speed) && hit.Speed > 0) Struck(m, hit.Speed, now);
+        while(drives.TryDequeue(out var drive)) if(moods.TryGetValue(drive.Actor, out var m) && Reacts(m, facts.GetValueOrDefault(drive.Actor))) Driven(m, drive.Arousal, drive.Show, now);
         // (a face for everyone with an idle face who hasn't one going)
         foreach(var (actor, f) in facts)
             if(f.There && f.Idle != null && !moods.ContainsKey(actor) && moods.Count <= Most) moods[actor] = new FaceMood { Arousal = 0.15f, NextIdle = now + 6, NextBlink = now + 1 };
@@ -255,6 +258,9 @@ internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> pe
         }
     }
 
+    // (the face they chose is worn in a DPS too: it stays as it is)
+    private static bool Reacts(FaceMood m, in FaceFacts f) => m.In && !(m.Idle && f.Idle != null);
+
     private void Struck(FaceMood m, float speed, double now) {
         var hard = MathF.Sqrt(Math.Clamp(speed / 3f, 0f, 1f));
         m.Motion.Impact(m, now, speed);
@@ -296,13 +302,15 @@ internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> pe
             m.In = m.Mouth = m.Giver = false;
         }
         var shown = actor == Demo.Actor;
-        // (an idle face: out of a DPS - once the DPS's own face has faded out, not over it)
-        var idle = m.In || shown ? null : f.Idle;
+        // (an idle face: once the DPS's own face has faded out, not over it)
+        var idle = shown ? null : f.Idle;
         // Clearing an idle selection should never trigger a DPS ending pose.
         if(m.Idle && idle == null && !m.In && !shown) return false;
         if(idle == null) m.Idle = false;
         else if(!m.Idle && m.Show <= 0f) {
+            var (received, given) = (m.Motion.ReceiverAt, m.Motion.GiverAt);   // (still coming: that isn't new again)
             m.Anew();
+            (m.Motion.ReceiverAt, m.Motion.GiverAt) = (received, given);
             m.Idle = true;
             m.Mouth = m.Giver = false;
             m.Motion.IdleTempo = .92f + .16f * (float)random.NextDouble();
@@ -349,8 +357,14 @@ internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> pe
 
     /// <summary>How much of it shows, and how far gone it is: up while it's on, away once it's over. False: it's gone.</summary>
     private bool Shows(FaceMood m, bool idleNext, bool shown, double now, float dt) {
+        if(m.Idle) {
+            // (the idle face: eased in, and kept)
+            m.Show = m.Style == null ? 0f : MathF.Min(1f, m.Show + dt / 0.3f);
+            m.Arousal = 0.15f;
+            return true;
+        }
         if(m.In) {
-            m.Show = MathF.Min(1f, m.Show + dt / 1.2f);
+            m.Show = Math.Clamp(m.Show + (idleNext ? -dt : dt) / 1.2f, 0f, 1f);   // (the face they chose instead: once this one's out)
             var quiet = now - m.LastImpact > 1.4 && m.Motion.Voice < .06f && m.Motion.Tension < .05f;
             m.Arousal = MathF.Max(0.15f, m.Arousal - dt * (quiet ? .15f : .055f));
             m.EndedAt = -10;
@@ -358,12 +372,6 @@ internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> pe
             if(shown || now <= m.NextIdle || !quiet || m.Motion.Rest >= .05f || now - m.Motion.BeatAt <= 2) return true;
             m.NextIdle = now + 7 + random.NextDouble() * 8;
             if(now - m.FlashAt > 2) m.React(m.Giver ? FaceGiverSmile : random.NextDouble() < 0.5 ? FaceSmile : FaceSmirk, 0.65f, 1.2, 1.2, now);
-            return true;
-        }
-        if(m.Idle) {
-            // (the idle face: eased in, and kept)
-            m.Show = m.Style == null ? 0f : MathF.Min(1f, m.Show + dt / 0.3f);
-            m.Arousal = 0.15f;
             return true;
         }
         // (over: a smirk, then the face its own again)

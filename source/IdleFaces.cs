@@ -30,6 +30,10 @@ internal static class IdleFaces {
         return (eyesLook.Style, FaceUpper, mouthLook.Style);
     }
 
+    /// <summary>Whether a face somebody picked is what they wear. In a DPS: with "Play in emotes" on, or with no reactive faces that
+    /// would be worn there instead - never with it in their mouth, which has its own.</summary>
+    internal static bool ChosenWorn(bool inDps, bool reactive, bool chosen, bool inEmotes, bool inMouth) => chosen && (!inDps || !inMouth && (inEmotes || !reactive));
+
     /// <summary>An expression whose own animation is the tongue out (picking it puts the tongue out).</summary>
     internal static bool TongueStyleOn(Settings c) => c.IdleFace == 220 || (c.IdleFaceCombine && c.IdleFaceMouth == 220);
 }

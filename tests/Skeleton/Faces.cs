@@ -240,7 +240,7 @@ internal static unsafe partial class Program {
         one = Begin(true);
         Go("idle first", one, 60, null, ("IdleFace", 201));
         Takes(one);
-        Go("...then a DPS", one, 60, null, ("IdleFace", 201));
+        Go("...then a DPS", one, 60, null, ("IdleFace", 201), ("IdleFaceInEmotes", false));
 
         // ---- a sign's, one drunk, a prop's: on its own, and over a DPS's
         one = Begin(true);
@@ -270,10 +270,48 @@ internal static unsafe partial class Program {
         one = Begin(true);
         Worn.Demo(3);
         Go("the demo", one, 150, null);
+
+        // ---- one chosen, in a DPS
+        void Hits(int f) { if(f % 20 == 0) { Worn.Hit(one.Who, 2f); Worn.Drive(one.Who, .9f, 1); } }
+        one = Begin(true);
+        Takes(one);
+        Go("a DPS's", one, 90, Hits, ("IdleFace", 201), ("IdleFaceInEmotes", false));
+        Go("...its own chosen for emotes too, while it's on", one, 120, Hits, ("IdleFace", 201));
+        Takes(one, 2);
+        Go("...in the mouth", one, 20, Hits, ("IdleFace", 201));
+        Takes(null);
+        Go("...and over", one, 30, null, ("IdleFace", 201));
+        one = Begin(true);
+        Takes(null, from: one);
+        Go("no reactive faces", one, 60, Hits, ("IdleFace", 201), ("IdleFaceInEmotes", false), ("FacesOn", false));
+        one = Begin(false);
+        Pal(one, "{\"idf\":[201,0.8,0,0,0],\"fm\":[0,1]}");
+        Takes(one);
+        Go("a pair's, no word of the switch", one, 60, Hits);
+        Pal(one, "{\"idf\":[201,0.8,0,0,0],\"idfe\":0,\"fm\":[0,1]}");
+        Go("a pair's, it's off and no reactive faces", one, 120, Hits);
         return lines;
     }
 
+    /// <summary>Whether the face somebody chose is what they wear: every case there is.</summary>
+    private static void WhichFace() {
+        var worn = Of("IdleFaces").GetMethod("ChosenWorn", Headless.Any)!;
+        var off = new List<string>();
+        foreach(var dps in new[] { false, true }) foreach(var reactive in new[] { false, true }) foreach(var chosen in new[] { false, true }) foreach(var emotes in new[] { false, true }) foreach(var mouth in new[] { false, true }) {
+            var should = (dps, reactive, chosen, emotes, mouth) switch {
+                (_, _, false, _, _) => false,          // nothing chosen
+                (false, _, true, _, _) => true,        // no DPS
+                (true, _, true, _, true) => false,     // the mouth has its own
+                (true, _, true, true, false) => true,  // Play in emotes
+                (true, true, true, false, false) => false,
+                (true, false, true, false, false) => true };
+            if((bool)worn.Invoke(null, [dps, reactive, chosen, emotes, mouth])! != should) off.Add($"in a DPS {dps}, reactive faces {reactive}, chosen {chosen}, play in emotes {emotes}, in the mouth {mouth}");
+        }
+        Check("a face that was chosen: worn when it should be, all 32 cases", off.Count == 0, string.Join("\n     ", off));
+    }
+
     private static void FacesWorn(bool write) {
+        WhichFace();
         Headless.Around(Me);
         h = Headless.Start();
         time = (Stopwatch)h.Get("clock")!;

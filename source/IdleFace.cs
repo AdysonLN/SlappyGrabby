@@ -184,7 +184,7 @@ public sealed partial class Plugin {
             }
             PanelOutline(inEmotes);
             ImGui.EndDisabled();
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(plugin.phoneUp ? "Always on while the phone is out." : "On: your expression stays on through emotes and animations.\nOff: an animation that has its own expression shows that instead, and yours comes back after.");
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(plugin.phoneUp ? "Always on while the phone is out." : "On: your expression stays on through emotes and animations.\nOff: an animation that has its own expression shows that instead, and yours comes back after.\nIn a DPS, On: yours is worn instead of Reactive faces. Off: only while Reactive faces are off.");
         }
 
         /// <summary>What else has a say in your face now.</summary>
