@@ -126,10 +126,10 @@ Drawn | shaft lengths as drawn | ShaftsAsDrawn | ForgetShaftsAsked
 Drawn | pose record as drawn | () => PoseRecorder.Now?.Drawn()
 Drawn | deleting objects | ownObjects.DeleteQueuedObjects
 UiFirst | frame start | FrameStart
-UiFirst | server info bar | UpdateServerInfoBar
+UiFirst | server info bar | serverInfoBar.UpdateServerInfoBar
 UiFirst | toys | UpdateToys | ownToys.StopToys
 UiFirst | measured bodies | UpdateMeasured | MeasuredDrop
-UiFirst | status notes | UpdateStatusNotes | () => { CloseNoteToasts(); RemoveNoteBars(); }
+UiFirst | status notes | statusNotes.UpdateStatusNotes | () => { statusNotes.CloseNoteToasts(); statusNotes.RemoveNoteBars(); }
 UiFirst | statuses | characterStatus.Tick
 UiFirst | honorific title | honorificTitle.UpdateHonorificTitle | honorificTitle.TakeTitleOff
 UiTurnOff | reset character effects | () => ResetCharacterEffects(false)

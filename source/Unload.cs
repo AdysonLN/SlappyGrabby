@@ -60,8 +60,8 @@ public sealed partial class Plugin {
         new("character effects", () => ResetCharacterEffects(true), Unloaded, LoggedOut),   // (turned off: a step of its own, with what's to be kept kept - Frame.cs)
         new("DPS speed", () => dpsSpeeds.Restore(mainConfig), Unloaded, LoggedOut),                               // (turned off: the same)
         new("consent notifications", () => consents.CloseConsentToasts(true), Unloaded, LoggedOut),
-        new("note notifications", CloseNoteToasts, Unloaded),
-        new("note bars", RemoveNoteBars, Unloaded),
+        new("note notifications", statusNotes.CloseNoteToasts, Unloaded),
+        new("note bars", statusNotes.RemoveNoteBars, Unloaded),
 
         // ---- everyone and everything let go of (the pairs told)
         new("let go", () => LetGoOfEverything(why == LoggedOut ? "logged out" : "plugin turned off"), TurnedOff, LoggedOut),
@@ -96,7 +96,7 @@ public sealed partial class Plugin {
         new("measured bodies", MeasuredDrop, Unloaded),   // (APE measures them on a thread of its own, that waits 2 s for the next one: told to end. After the windows, which would begin another)
         new("pair menu", () => ContextMenu.OnMenuOpened -= pairPermissions.OnPairMenuOpened, Unloaded),
         new("logout listener", () => Client.Logout -= OnLogout, Unloaded),
-        new("server info bar", RemoveServerInfoBar, Unloaded),
+        new("server info bar", serverInfoBar.RemoveServerInfoBar, Unloaded),
 
         // ---- what's given back bit by bit, every frame, while it's on: all of it now
         new("phone", PutPhoneAway, Unloaded, TurnedOff, LoggedOut),

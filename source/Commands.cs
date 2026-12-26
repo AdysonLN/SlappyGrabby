@@ -61,7 +61,7 @@ public sealed partial class Plugin {
                 case Verb.Dev: devWindow.Toggle(); return;
                 case Verb.Key: DevKeyCommand(rest); return;
                 case Verb.Stop: StopCommand(arg); return;
-                case Verb.Move: notesMoving = !notesMoving; return;
+                case Verb.Move: statusNotes.ToggleMove(); return;
                 case Verb.Dangle: dangleWindow.Toggle(); return;
                 case Verb.Faces: idleFaceWindow.Toggle(); return;
                 case Verb.Signs: signsWindow.Toggle(); return;

@@ -33,6 +33,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly CageWindow cageWindow;
     private readonly DangleWindow dangleWindow;
     internal readonly Window tuningWindow;
+    private readonly StatusNotes statusNotes;
+    private readonly ServerInfoBar serverInfoBar;
     internal readonly CharacterStatus characterStatus;
     private readonly HiddenNamePlates hiddenNamePlates;
     private readonly TargetCircle targetCircle;
@@ -479,12 +481,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         phonePoses = new PhonePoseBar(mainConfig, phoneFaces, wornFace, heldFaces, lists, droolSpots, idleFaceWindow, kind => ResetSignEdit(kind, phone: true), Save);
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
-        modeNotes = [
-            new(LockNote, () => (handLock, config.HandLockKey, config.Enabled && !config.HideLockNote && !Client.IsGPosing),
+        statusNotes = new StatusNotes(mainConfig, Save, [
+            new(StatusNotes.LockNote, () => (handLock, config.HandLockKey, config.Enabled && !config.HideLockNote && !Client.IsGPosing),
                 () => { if(handLock) UnlockGrabs(); else handLock = true; }),
-            new(MirrorNote, () => (upDownMirror, config.UpDownMirrorKey, config.Enabled && !config.HideMirrorNote),
+            new(StatusNotes.MirrorNote, () => (upDownMirror, config.UpDownMirrorKey, config.Enabled && !config.HideMirrorNote),
                 () => upDownMirror = !upDownMirror),
-        ];
+        ]);
         characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, companions.HiddenForClone);
         hiddenNamePlates = new HiddenNamePlates(() => companions.AnyCopies, address => companions.PairHidden(address, false));
         targetCircle = new TargetCircle(address => companions.PairHidden(address, true));
@@ -499,6 +501,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         serverLink = new ServerLink(mainConfig, pairRoster, autoPairs, knownCodes, pairList, pairSounds, consents, byIdent,
             stateIn, stateOut, endpoint, DropRemote, DropAllRemotes, ReceiveState);
         onlineCount = new OnlineCount(serverLink);
+        serverInfoBar = new ServerInfoBar(mainConfig, serverLink, pairRoster, new NearbyPairs(remotes.Values, NameOf), settingsWindow, optionsWindow);
         pairListView = new PairListView(mainConfig, pairRoster, pairList, autoPairs, pairSounds, serverLink, byIdent, pairMenu,
             new PairAudioUi(mainConfig, consents, pairList, pairSounds));
         syncToolbar = new SyncToolbar(mainConfig, serverLink, onlineCount, autoPairs, pairRoster, pairSounds, walker, pairListView, optionsWindow.Consent);

@@ -7,36 +7,54 @@ using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Interface;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.Utility;
+using static GrabbySlappy.NoteStyle;
 
 namespace GrabbySlappy;
 
+// The phone's aim note uses the same spacing and fonts.
+internal static class NoteStyle {
+    internal static float NoteEdge => 2 * UiScale;
+    internal static float NotePadX => 10 * UiScale;
+    internal static float NotePadY => 4 * UiScale;
+    internal static float TitlePx => 16 * UiScale;
+    internal static float HintPx => 14 * UiScale;
+    internal static float IconPx => 17 * UiScale;
+
+    internal static Vector2 Measure(ImFontPtr font, float px, string text) {
+        ImGui.PushFont(font);
+        try { return ImGui.CalcTextSize(text) * (px / ImGui.GetFontSize()); }
+        finally { ImGui.PopFont(); }
+    }
+}
+
 // Hand lock / Mirror hands status: on screen, as a toast, in the server info bar.
-public sealed partial class Plugin {
+internal sealed class StatusNotes(Settings config, Action Save, StatusNotes.ModeNote[] modeNotes) {
     private static readonly Vector4 LockColour = new(1f, 0.55f, 0.8f, 1f);
     private static readonly Vector4 MirrorColour = new(0.55f, 0.85f, 1f, 1f);
 
     private bool notesMoving;
-    private readonly ModeNote[] modeNotes;
 
-    private sealed record StatusNote(string Name, string Title, int Key, string After, string ToastText, FontAwesomeIcon Icon, Vector4 Colour,
-                                     string OffTitle, string OffText, FontAwesomeIcon OffIcon, SeIconChar BarIcon) {
+    internal void ToggleMove() => notesMoving = !notesMoving;
+
+    internal sealed record StatusNote(string Name, string Title, int Key, string After, string ToastText, FontAwesomeIcon Icon, Vector4 Colour,
+                                      string OffTitle, string OffText, FontAwesomeIcon OffIcon, SeIconChar BarIcon) {
         public string KeyText { get; } = ComboLabel(Key);
         public string Glyph { get; } = Icon.ToIconString();
     }
 
     // Toast texts: two lines each, each narrower than the toast, so every toast is the same height.
-    private static StatusNote LockNote(int key) => new(
+    internal static StatusNote LockNote(int key) => new(
         "Hand lock", "Hand lock on", key, "to let go",
         "Your hands keep holding.\nPress [{0}] to let go.", FontAwesomeIcon.Lock, LockColour,
         "Hand lock off", "Your hands let go.\nPress [{0}] to lock them again.", FontAwesomeIcon.LockOpen, SeIconChar.BoxedLetterL);
-    private static StatusNote MirrorNote(int key) => new(
+    internal static StatusNote MirrorNote(int key) => new(
         "Mirror hands", "Mirror hands on", key, "to turn off",
         "Group grabs: one side up, one down.\nPress [{0}] to turn it off.", FontAwesomeIcon.ArrowsUpDown, MirrorColour,
         "Mirror hands off", "Group grabs: both sides the same way.\nPress [{0}] to turn it on.", FontAwesomeIcon.ArrowsUpDown, SeIconChar.BoxedLetterM);
 
     private bool NotesWay(Settings.NoteWays way) => (config.StatusNoteWays & way) != 0;
 
-    private void UpdateStatusNotes() {
+    internal void UpdateStatusNotes() {
         var bar = NotesWay(Settings.NoteWays.InfoBar);
         foreach(var mode in modeNotes) mode.TakeClick(bar);
         foreach(var mode in modeNotes) mode.Refresh(bar);
@@ -90,15 +108,9 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- on screen
 
     private static float NoteGap => 3 * UiScale;
-    private static float NoteEdge => 2 * UiScale;
-    private static float NotePadX => 10 * UiScale;
-    private static float NotePadY => 4 * UiScale;
-    private static float TitlePx => 16 * UiScale;
-    private static float HintPx => 14 * UiScale;
-    private static float IconPx => 17 * UiScale;
 
     // Columns sized from both notes, so every note has the same width and layout.
-    internal readonly record struct NoteLayout(float IconW, float TitleW, float CapW, float CapH, Vector2 Size);
+    private readonly record struct NoteLayout(float IconW, float TitleW, float CapW, float CapH, Vector2 Size);
 
     private NoteLayout NoteLayoutNow() {
         var s = UiScale;
@@ -121,7 +133,7 @@ public sealed partial class Plugin {
         return new NoteLayout(iconW, titleW, capW, capH, new Vector2(MathF.Ceiling(width), MathF.Ceiling(rowH + NotePadY * 2)));
     }
 
-    internal static Vector2 NotesSize(NoteLayout layout, int count) =>
+    private static Vector2 NotesSize(NoteLayout layout, int count) =>
         new(layout.Size.X, count * layout.Size.Y + (count - 1) * NoteGap);
 
     private void DrawNotes(ImDrawListPtr draw, Vector2 topMiddle, NoteLayout layout) {
@@ -135,12 +147,6 @@ public sealed partial class Plugin {
     private Vector2 NotesAnchor() {
         var view = ImGuiHelpers.MainViewport;
         return view.Pos + new Vector2(Math.Clamp(config.NoteX, 0f, 1f) * view.Size.X, Math.Clamp(config.NoteY, 0f, 1f) * view.Size.Y);
-    }
-
-    internal static Vector2 Measure(ImFontPtr font, float px, string text) {
-        ImGui.PushFont(font);
-        try { return ImGui.CalcTextSize(text) * (px / ImGui.GetFontSize()); }
-        finally { ImGui.PopFont(); }
     }
 
     private void DrawNote(ImDrawListPtr draw, Vector2 topMiddle, StatusNote note, NoteLayout layout) {
@@ -223,7 +229,7 @@ public sealed partial class Plugin {
         }
     }
 
-    internal void ResetNotesPosition() {
+    private void ResetNotesPosition() {
         var start = new Settings();
         config.NoteX = start.NoteX;
         config.NoteY = start.NoteY;
@@ -319,7 +325,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private void CloseNoteToasts() {
+    internal void CloseNoteToasts() {
         foreach(var mode in modeNotes) mode.CloseToast();
     }
 
@@ -327,7 +333,7 @@ public sealed partial class Plugin {
 
     private const ushort BarOffColour = 3;
 
-    private sealed class ModeNote(Func<int, StatusNote> describe, Func<(bool On, int Key, bool Visible)> read, Action toggle) {
+    internal sealed class ModeNote(Func<int, StatusNote> describe, Func<(bool On, int Key, bool Visible)> read, Action toggle) {
         private readonly NoteToast toast = new();
         private IDtrBarEntry? entry;
         private volatile bool clicked;
@@ -379,7 +385,7 @@ public sealed partial class Plugin {
         entry = null;
     }
 
-    private void RemoveNoteBars() {
+    internal void RemoveNoteBars() {
         foreach(var mode in modeNotes) mode.RemoveBar();
     }
 }

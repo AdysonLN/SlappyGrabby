@@ -267,10 +267,10 @@ public sealed partial class Plugin {
                 new("deleting objects", ownObjects.DeleteQueuedObjects)),
             UiFirst: List(CrashNote.Phase.Ui, false,
                 new("frame start", FrameStart),
-                new("server info bar", UpdateServerInfoBar),
+                new("server info bar", serverInfoBar.UpdateServerInfoBar),
                 new("toys", UpdateToys, ownToys.StopToys),   // (on or off: toys off with the plugin)
                 new("measured bodies", UpdateMeasured, MeasuredDrop),   // (off: let go of; before anything that asks for one)
-                new("status notes", UpdateStatusNotes, () => { CloseNoteToasts(); RemoveNoteBars(); }),
+                new("status notes", statusNotes.UpdateStatusNotes, () => { statusNotes.CloseNoteToasts(); statusNotes.RemoveNoteBars(); }),
                 new("statuses", characterStatus.Tick),   // (on or off: off the name plates with the plugin - CharacterStatus.cs)
                 new("honorific title", honorificTitle.UpdateHonorificTitle, honorificTitle.TakeTitleOff)),   // (so too - HonorificTitle.cs)
             UiTurnOff: List(CrashNote.Phase.Ui, false,

@@ -809,6 +809,8 @@
   JiggleSync
   KissControls
   KnownCodes
+  NearbyPairs
+  NoteStyle
   OnlineCount
   PairAudioUi
   PairList
@@ -826,6 +828,7 @@
   Look
   PluginTip
   RemoteToyWindow
+  ServerInfoBar
   ServerLink
   SharpFonts
   SoundOptions
@@ -835,6 +838,7 @@
   StateText
   StateTrim
   StatusLine
+  StatusNotes
   StatusWindow
   SupportSettings
   SyncClient
@@ -875,14 +879,12 @@
   RemoteHands.cs
   RpMake.cs
   RpWindow.cs
-  ServerInfoBar.cs
   SettingsBrowser.cs
   SettingsCatalog.cs
   SettingsControls.cs
   SettingsOverview.cs
   SettingsWindow.cs
   StatsWindow.cs
-  StatusNotes.cs
   TuningWindow.cs
 6 Plugin:
   Plugin
