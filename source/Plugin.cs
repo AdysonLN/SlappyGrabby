@@ -201,7 +201,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         jiggleSync = new JiggleSync(bellies, OralMine);
         propEffects = MakePropEffects();
         holeSpots = MakeHoleSpots();
-        shaftNotes = new ShaftNotes(jiggles.JiggleNote, openHoles, openMouths);
+        shaftNotes = new ShaftNotes(jiggles, openHoles, openMouths);
         dpsRecording = new DpsRecording(scene);
         dpsBender = MakeDpsBender();
         testToy = MakeTestToy();

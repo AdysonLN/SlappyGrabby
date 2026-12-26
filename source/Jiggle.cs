@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
@@ -217,7 +218,7 @@ internal sealed partial class Jiggles {
 
     /// <summary>From the shaft's bend, every frame it's bent: how far its base is from the opening (m) - one impact each
     /// time that closes right in and turns back; and how deep it is, for the belly.</summary>
-    internal void JiggleNote(nint from, nint on, int which, float far, float length, float weight, Vector3 thrust, Vector3 holeAt, float channel) {
+    internal void Note(nint from, nint on, int which, float far, float length, float weight, Vector3 thrust, Vector3 holeAt) {
         if(!whose.Yours().Enabled || length < 0.01f || !float.IsFinite(far) || !float.IsFinite(thrust.X)) return;
         var now = clock.Elapsed.TotalSeconds;
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
@@ -251,10 +252,10 @@ internal sealed partial class Jiggles {
                 var way = thrust.LengthSquared() > 1e-8f ? Vector3.Normalize(thrust) : Vector3.UnitZ;
                 // (the test prop giving: only the one taken reacts - and it's not counted)
                 var prop = standIn(from);
-                JiggleImpact(on, true, way, t.Fastest);
-                if(!prop) JiggleImpact(from, false, way, t.Fastest);
-                JiggleFlinch(on, true, way, t.Fastest);
-                if(!prop) JiggleFlinch(from, false, -way, t.Fastest);
+                Impact(on, true, way, t.Fastest);
+                if(!prop) Impact(from, false, way, t.Fastest);
+                Flinch(on, true, way, t.Fastest);
+                if(!prop) Flinch(from, false, -way, t.Fastest);
                 plaps.Play(on, holeAt, t.Fastest);
                 toys.Hit(ToyHit.Plap, from, on, t.Fastest);   // (your toy: the test prop in you too)
                 var depth = Math.Clamp(1 - deepest / length, 0, 1);
@@ -289,15 +290,15 @@ internal sealed partial class Jiggles {
         else if(jiggleRuns.TryGetValue(actor, out var run)) run.Fill = 0f;   // (empty: don't keep it going)
     }
 
-    internal void JiggleBuzz(nint actor, double now) => JiggleRunOf(actor, now).Taken = true;
+    internal void Buzz(nint actor, double now) => JiggleRunOf(actor, now).Taken = true;
 
-    internal void JiggleTremble(nint actor, Vector3 hips, Vector3 torso, Vector3 head) {
+    internal void Tremble(nint actor, Vector3 hips, Vector3 torso, Vector3 head) {
         if(!jiggleRuns.TryGetValue(actor, out var run)) return;
         run.Hips.Kick(hips, Vector3.Zero);
         run.Upper.Kick(torso, head);
     }
 
-    internal void JiggleFlinch(nint actor, bool taken, Vector3 way, float speed) {
+    internal void Flinch(nint actor, bool taken, Vector3 way, float speed) {
         if(jiggleRuns.TryGetValue(actor, out var run)) reactions.ReactImpact(actor, run.Hips, run.Upper, taken, way, speed);
     }
 
@@ -346,7 +347,7 @@ internal sealed partial class Jiggles {
 
     /// <summary>One impact on a body: every part shoved - the one entered pushed on along the way in (its flesh trails
     /// back), the giver's flesh carried on through. A bit different each time, left and right apart.</summary>
-    internal void JiggleImpact(nint actor, bool taken, Vector3 way, float speed) {
+    internal void Impact(nint actor, bool taken, Vector3 way, float speed) {
         if(!jiggleRuns.TryGetValue(actor, out var run)) return;
         var size = MathF.Min(speed * 1.6f, 2f);
         var rootTurn = Root(actor, out _, out var turnNow, out _) ? turnNow : Quaternion.Identity;

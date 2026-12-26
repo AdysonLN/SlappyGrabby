@@ -9,9 +9,7 @@ using FFXIVClientStructs.Havok.Common.Base.Math.Vector;
 namespace GrabbySlappy;
 
 /// <summary>What a shaft in someone tells the rest: the jiggle and its sounds, the opening round it, the mouth. A body's, the test toy's.</summary>
-internal sealed record ShaftNotes(ShaftNotes.Thrust Jiggle, OpenHoles Holes, OpenMouths Mouths) {
-    internal delegate void Thrust(nint from, nint on, int which, float far, float length, float weight, Vector3 thrust, Vector3 holeAt, float channel);
-}
+internal sealed record ShaftNotes(Jiggles Jiggles, OpenHoles Holes, OpenMouths Mouths);
 
 /// <summary>DPS: the shaft's bones bent into the spot it's in, each frame (Dps.cs has who's with whom), and what's learnt of the shaft for it: how
 /// long it is, and how far its skin goes past its last joint.</summary>
@@ -141,7 +139,7 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, MeasuredTips measu
         var reach = Math.Clamp((2.2f * shaft.Length - far) / (0.95f * shaft.Length), 0f, 1f);
         var weight = SmoothStep(reach) * SmoothStep(Ease(from, reach > 0));
         sounds.Thrust(from, on, which, far * size, shaft.Length * size, weight, holeAt);
-        if(which != DpsLink.Tits) notes.Jiggle(from, on, which, far * size, shaft.Length * size, weight, Vector3.Transform(toEntry, rootTurn), holeAt, (Vector3.Distance(line[1], line[2]) + Vector3.Distance(line[2], line[3])) * size);
+        if(which != DpsLink.Tits) notes.Jiggles.Note(from, on, which, far * size, shaft.Length * size, weight, Vector3.Transform(toEntry, rootTurn), holeAt);
         var thin = InIt(pose, on, which, far, weight);
         LogStart(on, which, line, weight, reach, far);
         if(weight <= 0.001f) { after.LeftAs(from, pose, chain); return; }

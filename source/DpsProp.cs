@@ -319,7 +319,7 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
         spot = hole;
         spotSeen = clock.Elapsed.TotalSeconds;
         Deep = MathF.Max(0f, (length - far) * weight);
-        notes.Jiggle(prop, self, hole, far, length, weight, toEntry, entry, Vector3.Distance(entry, midAt) + Vector3.Distance(midAt, insideAt));
+        notes.Jiggles.Note(prop, self, hole, far, length, weight, toEntry, entry);
         if(hole == 2) notes.Mouths.Note(self, length - far, weight);
         else notes.Holes.Note(self, hole, length - far, weight, 1f);
         if(weight <= 0.001f) return;

@@ -499,7 +499,6 @@
   TowelHold
   TowelOn
   ToyChannel
-  ToyFeelings
   ToyGate
   ToyGlide
   ToyLink

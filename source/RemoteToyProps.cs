@@ -49,18 +49,7 @@ internal sealed class ToyStands {
     internal required Func<bool> PhoneComing { get; init; }
 }
 
-/// <summary>How a body takes what it feels.</summary>
-internal sealed class ToyFeelings {
-    internal required Action<nint, double> Buzz { get; init; }
-    internal required Action<nint, bool, Vector3, float> Flesh { get; init; }
-    internal required Action<nint, Vector3, Vector3, Vector3> Tremble { get; init; }
-    internal required Action<nint, bool, Vector3, float> Flinch { get; init; }
-    internal required Action<nint, float> Moan { get; init; }
-    internal required Action<nint, float, int> Face { get; init; }
-}
-
-/// <param name="play">A sound: its name, where, how loud, whose.</param>
-internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelings feelings, SkinNow skinNow, Action<string, Vector3, float, nint> play) {
+internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow skinNow, Jiggles jiggles, Voices voices, Sounds sounds, Action<nint, float, int> faceDrive) {
     private readonly Retries<(nint Who, int Toy)> remoteToyRests = new();   // (one toy that failed: left out for a while, the others go on. RemoteToyCount: how they take them)
     private readonly Random toyRandom = new();      // (the bone update's own)
 
@@ -409,7 +398,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
         if(vibeSoundNext.TryGetValue(key, out var next) && now < next) return;
         ByAddress.MakeRoom(vibeSoundNext, 64, key);
         vibeSoundNext[key] = (now - next < 0.1 ? next : now) + VibePieceGap;
-        play($"vibe_{toyRandom.Next(1, VibePieces + 1)}", at, 0.2f + 0.7f * Math.Clamp(strength, 0f, 1f), source);
+        sounds.Play($"vibe_{toyRandom.Next(1, VibePieces + 1)}", at, 0.2f + 0.7f * Math.Clamp(strength, 0f, 1f), source: source);
     }
 
     private readonly Dictionary<nint, (SkinCloud Cloud, Vector3 Tip)> toyNippleRest = ByAddress.Map<(SkinCloud Cloud, Vector3 Tip)>();
@@ -480,7 +469,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
         // (the setting felt by eye, not straight: a curve - a little at the low end really is a little; 100% as it was meant,
         // past it on up straight)
         var shake = run.Shake <= 1f ? run.Shake * run.Shake : run.Shake;
-        feelings.Buzz(actor, now);
+        jiggles.Buzz(actor, now);
         if(shake > 0.001f) toyTrembleAt[actor] = now;   // (a soft shaft and the balls: not swung by it - PenisSoft.cs HipsAccel)
         var rootTurn = Root(actor, out _, out var turnNow, out _) ? turnNow : Quaternion.Identity;
         Vector3 Flat() { var a = toyRandom.NextSingle() * MathF.Tau; return new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)); }
@@ -488,7 +477,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
         if(now >= k.NextQuiver && shake > 0.001f) {
             k.NextQuiver = now + 0.05 + 0.05 * (1 - most);
             var way = Vector3.Transform(Flat() + Vector3.UnitY * (toyRandom.NextSingle() - 0.5f), rootTurn);
-            feelings.Flesh(actor, true, SafeNormal(way, Vector3.UnitY), (0.02f + 0.12f * most) * MathF.Min(shake, 2f));
+            jiggles.Impact(actor, true, SafeNormal(way, Vector3.UnitY), (0.02f + 0.12f * most) * MathF.Min(shake, 2f));
         }
         // the body: trembling - small leans this way and that on the reaction's springs (body space)
         if(now >= k.NextTremble && shake > 0.001f) {
@@ -498,24 +487,24 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
                 var angle = (0.15f + 0.55f * most) * setting * MathF.PI / 180f;
                 var stiff = MathF.Sqrt(ReactStiff);
                 var stiffHead = MathF.Sqrt(ReactStiff * 0.55f);
-                feelings.Tremble(actor, Flat() * angle * 0.35f * stiff * 1.9f, Flat() * angle * 0.5f * stiff * 1.9f, Flat() * angle * 0.4f * stiffHead * 1.7f);
+                jiggles.Tremble(actor, Flat() * angle * 0.35f * stiff * 1.9f, Flat() * angle * 0.5f * stiff * 1.9f, Flat() * angle * 0.4f * stiffHead * 1.7f);
             }
         }
         // a sudden one (the button, a pattern's jump): a flinch - a moan, a wince
         if(surge) {
-            if(shake > 0.001f) feelings.Flinch(actor, true, Vector3.Transform(Flat(), rootTurn), (0.3f + 0.3f * most) * MathF.Min(shake, 1.5f));
-            feelings.Moan(actor, 1.0f + most);   // (no partner: a remote)
-            feelings.Face(actor, 0.3f + 0.6f * most, 3);
+            if(shake > 0.001f) jiggles.Flinch(actor, true, Vector3.Transform(Flat(), rootTurn), (0.3f + 0.3f * most) * MathF.Min(shake, 1.5f));
+            voices.Impact(actor, 0, 1.0f + most);   // (no partner: a remote)
+            faceDrive(actor, 0.3f + 0.6f * most, 3);
             k.NextMoan = now + 1.2;
         }
         // moans now and then while it's strong - the stronger, the more often; the face gone further with it
         if(now >= k.NextMoan && most > 0.35f) {
             k.NextMoan = now + 1.0 + toyRandom.NextDouble() * 1.6 - most * 0.5;
-            feelings.Moan(actor, 0.4f + 1.1f * most);
+            voices.Impact(actor, 0, 0.4f + 1.1f * most);
         }
         if(now >= k.NextFace) {
             k.NextFace = now + 0.3;
-            feelings.Face(actor, 0.2f + 0.65f * most, 0);
+            faceDrive(actor, 0.2f + 0.65f * most, 0);
         }
     }
 }
