@@ -195,7 +195,7 @@ public sealed partial class Plugin {
     private readonly List<SkinVertex> rpPurseOf = new();
     /// <summary>How thick their forearms and thighs are, once a second while they have a bag.</summary>
     private void RpPurseRoom(nint who, SkinCloud cloud) {
-        if(!SkinNow(who, cloud, rpPurseSkin, which: rpPurseOf, keep: v => ArmOrHandSide(v.PartBone) >= 0 || v.PartBone.StartsWith("j_asi_a", StringComparison.Ordinal))) return;
+        if(!SkinPointsNow(who, cloud, rpPurseSkin, which: rpPurseOf, keep: v => ArmOrHandSide(v.PartBone) >= 0 || v.PartBone.StartsWith("j_asi_a", StringComparison.Ordinal))) return;
         var body = BodyFor(who);
         var had = rpPurseBodies.GetValueOrDefault(who, RpPurseUsual);
         var now = new PurseBody { Leg = had.Leg };

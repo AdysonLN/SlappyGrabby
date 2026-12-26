@@ -67,7 +67,7 @@ public sealed partial class Plugin {
                 if(body == 0 || !ObjectAlive(body) || !Root(body, out var rootAt, out var rootTurn, out var rootScale)) continue;
                 if(Vector3.Distance(rootAt, camera) > 12f) continue;
                 RequestSkin(body);
-                if(Skin(body) is not { } cloud || !SkinNow(body, cloud, cumAimSkin)) continue;
+                if(Skin(body) is not { } cloud || !SkinPointsNow(body, cloud, cumAimSkin)) continue;
                 foreach(var p in cumAimSkin) {
                     var world = rootAt + Vector3.Transform(p.Model * rootScale, rootTurn);
                     var far = Vector3.Distance(world, camera);

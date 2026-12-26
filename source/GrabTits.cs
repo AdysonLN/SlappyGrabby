@@ -114,7 +114,7 @@ public sealed partial class Plugin {
         vertex = -1;
         RequestSkin(actor);
         if(MeasuredFrontVertex(actor, breast, out cloud, out vertex)) return true;   // (measured: there - not the default spot below)
-        if((cloud = Skin(actor)!) == null || !SkinNow(actor, cloud, titsSkin, ZoneKind.Breasts, which: titsSkinVerts) || titsSkin.Count != titsSkinVerts.Count) return false;
+        if((cloud = Skin(actor)!) == null || !SkinPointsNow(actor, cloud, titsSkin, ZoneKind.Breasts, which: titsSkinVerts) || titsSkin.Count != titsSkinVerts.Count) return false;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return false;
         var body = HandBody(actor);

@@ -97,7 +97,7 @@ public sealed partial class Plugin {
             if(BodyUnderMouse(line.Actor, mouse) > 1.6f) continue;
             RequestSkin(line.Actor);
             if(Skin(line.Actor) is not { } cloud || !Root(line.Actor, out var at, out var turn, out var scale)) continue;
-            if(!SkinNow(line.Actor, cloud, spotScratch, which: spotWhich, keep: v => v.Kind != ZoneKind.Hand)) continue;
+            if(!SkinPointsNow(line.Actor, cloud, spotScratch, which: spotWhich, keep: v => v.Kind != ZoneKind.Hand)) continue;
             for(var i = 0; i < spotScratch.Count; i++) {
                 var world = at + Vector3.Transform(spotScratch[i].Model * scale, turn);
                 if(!GameGui.WorldToScreen(world, out var screen)) continue;

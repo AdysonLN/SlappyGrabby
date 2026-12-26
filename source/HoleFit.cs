@@ -79,7 +79,7 @@ public sealed partial class Plugin {
         int left = cloud.BoneNames.IndexOf(which == 0 ? "iv_inshin_l" : "iv_koumon_l"), right = cloud.BoneNames.IndexOf(which == 0 ? "iv_inshin_r" : "iv_koumon_r");
         if(left < 0 || right < 0) return false;
         static float On(SkinVertex v, int bone) { var w = 0f; for(var k = 0; k < v.Bones.Length; k++) if(v.Bones[k] == bone) w += v.Weights[k]; return w; }
-        if(!SkinNow(actor, cloud, holeFitSkin, which: holeFitVerts, keep: v => On(v, left) + On(v, right) >= 0.35f) || holeFitSkin.Count != holeFitVerts.Count) return false;
+        if(!SkinPointsNow(actor, cloud, holeFitSkin, which: holeFitVerts, keep: v => On(v, left) + On(v, right) >= 0.35f) || holeFitSkin.Count != holeFitVerts.Count) return false;
         if(!HoleLine(actor, which, out var at, out var along, out var size)) return false;
         holeFitLeft.Clear(); holeFitRight.Clear();
         for(var i = 0; i < holeFitSkin.Count; i++) {

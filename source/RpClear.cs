@@ -78,7 +78,7 @@ namespace GrabbySlappy {
             if(!CurrentTransform(who, body, "j_ude_a_l", out var left, out _, out _) || !CurrentTransform(who, body, "j_ude_a_r", out var right, out _, out _) ||
                !CurrentTransform(who, body, "j_sebo_c", out _, out var chest, out _) || !cloud.Rest.TryGetValue("j_sebo_c", out var rest)) return;
             static bool Leg(SkinVertex v) => v.PartBone.StartsWith("j_asi_a", StringComparison.Ordinal) || v.PartBone.StartsWith("j_asi_b", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kosi", StringComparison.Ordinal) || v.Area is TouchArea.Hips or TouchArea.Legs;
-            if(!SkinNow(who, cloud, rpRoomSkin, which: rpRoomOf, keep: v => v.Kind is ZoneKind.Breasts or ZoneKind.Belly or ZoneKind.Body or ZoneKind.Thighs or ZoneKind.Butt || v.Kind == ZoneKind.Skin && Leg(v))) return;
+            if(!SkinPointsNow(who, cloud, rpRoomSkin, which: rpRoomOf, keep: v => v.Kind is ZoneKind.Breasts or ZoneKind.Belly or ZoneKind.Body or ZoneKind.Thighs or ZoneKind.Butt || v.Kind == ZoneKind.Skin && Leg(v))) return;
             var back = Quaternion.Inverse(Quaternion.Normalize(chest * Quaternion.Inverse(rest.Turn)));
             var middle = (left + right) / 2;
             var room = new BodyRoom();

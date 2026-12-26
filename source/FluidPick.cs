@@ -61,7 +61,7 @@ public sealed partial class Plugin {
         if(mirror) vertex = MirroredVertex(cloud, vertex);
         if(vertex < 0 || vertex >= cloud.Vertices.Count || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var target = cloud.Vertices[vertex];
-        if(!SkinNow(actor, cloud, fluidDotScratch, target.Kind, keep: v => ReferenceEquals(v, target)) || fluidDotScratch.Count == 0) return false;
+        if(!SkinPointsNow(actor, cloud, fluidDotScratch, target.Kind, keep: v => ReferenceEquals(v, target)) || fluidDotScratch.Count == 0) return false;
         at = rootAt + Vector3.Transform(fluidDotScratch[0].Model * rootScale, rootTurn);
         return float.IsFinite(at.X);
     }
@@ -85,7 +85,7 @@ public sealed partial class Plugin {
         Vector3 ToWorld(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         RequestSkin(me);
         if(Skin(me) is not { } cloud) return true;
-        if(!SkinNow(me, cloud, fluidScratch, fluidPicking == 2 ? ZoneKind.Breasts : null, which: fluidWhich,
+        if(!SkinPointsNow(me, cloud, fluidScratch, fluidPicking == 2 ? ZoneKind.Breasts : null, which: fluidWhich,
                keep: v => v.Kind is not (ZoneKind.Hand or ZoneKind.Hair or ZoneKind.Penis or ZoneKind.Balls or ZoneKind.Ears or ZoneKind.Tail))) return true;
         // (the skin under the mouse - the layer nearest the camera, the point nearest the mouse)
         var wide = 22 * UiScale;

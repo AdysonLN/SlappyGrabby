@@ -35,7 +35,7 @@ public sealed partial class Plugin {
 
     /// <summary>Where a character's skin points are now (model space): each moved by all its bones, by their weights -
     /// the way the game skins the mesh.</summary>
-    private bool SkinNow(nint actor, SkinCloud cloud, List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> output, ZoneKind? only = null, ZoneKind? also = null,
+    private bool SkinPointsNow(nint actor, SkinCloud cloud, List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> output, ZoneKind? only = null, ZoneKind? also = null,
         List<SkinVertex>? which = null, Func<SkinVertex, bool>? keep = null) {
         output.Clear();
         which?.Clear();
@@ -133,7 +133,7 @@ public sealed partial class Plugin {
                 }
                 return false;
             }
-            if(!SkinNow(actor, cloud, skinScratch, keep: Keep)) continue;
+            if(!SkinPointsNow(actor, cloud, skinScratch, keep: Keep)) continue;
             foreach(var (model, _, kind) in skinScratch) {
                 var near = false;
                 foreach(var spot in spots) if(Vector3.DistanceSquared(model, spot.Model) < Show * Show) { near = true; break; }
@@ -498,7 +498,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The skin points of the patches near the mouse (and the ones in no patch), where they are now - worked
-    /// out as SkinNow does, only those.</summary>
+    /// out as SkinPointsNow does, only those.</summary>
     private bool pickNoHair;
     private nint pickNoLoose;   // (whose hair, ears and tail aren't there to this pick: yours, to your hand sliding over yourself - it goes on under them)
 

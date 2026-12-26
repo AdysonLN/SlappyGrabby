@@ -117,7 +117,7 @@ public sealed partial class Plugin {
         foreach(var (actor, line) in who) {
             RequestSkin(actor);
             if(Skin(actor) is not { } cloud || !Root(actor, out var at, out var turn, out var scale)) continue;
-            if(!SkinNow(actor, cloud, nippleScratch, only: ZoneKind.Breasts, which: nippleWhich)) continue;
+            if(!SkinPointsNow(actor, cloud, nippleScratch, only: ZoneKind.Breasts, which: nippleWhich)) continue;
             for(var i = 0; i < nippleScratch.Count; i++) {
                 var world = at + Vector3.Transform(nippleScratch[i].Model * scale, turn);
                 if(!GameGui.WorldToScreen(world, out var screen)) continue;

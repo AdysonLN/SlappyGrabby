@@ -241,7 +241,7 @@ public sealed partial class Plugin {
         var body = BodyFor(who);
         if(!CurrentTransform(who, body, "j_ude_a_l", out var left, out _, out _) || !CurrentTransform(who, body, "j_ude_a_r", out var right, out _, out _) || !CurrentTransform(who, body, "j_sebo_c", out _, out var chest, out _) || !cloud.Rest.TryGetValue("j_sebo_c", out var rest)) return;
         static bool Upper(SkinVertex v) => ArmOrHandSide(v.PartBone) < 0 && (v.PartBone.StartsWith("j_sebo", StringComparison.Ordinal) || v.PartBone.StartsWith("j_mune", StringComparison.Ordinal) || v.PartBone.StartsWith("j_sako", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kubi", StringComparison.Ordinal) || v.PartBone.StartsWith("j_kosi", StringComparison.Ordinal) || v.Kind is ZoneKind.Breasts or ZoneKind.Belly);
-        if(!SkinNow(who, cloud, rpRoomSkin, which: rpRoomOf, keep: Upper)) return;
+        if(!SkinPointsNow(who, cloud, rpRoomSkin, which: rpRoomOf, keep: Upper)) return;
         var back = Quaternion.Inverse(Quaternion.Normalize(chest * Quaternion.Inverse(rest.Turn)));
         var middle = (left + right) / 2;
         var torso = new TorsoShape();

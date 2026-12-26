@@ -1709,7 +1709,7 @@ public sealed partial class Plugin {
         (Vector3 Model, Vector3 Normal)? pick = null;
         // the skin under the mouse - of the layer nearest the camera, the point nearest the mouse
         RequestSkin(whoAt);
-        if(Skin(whoAt) is { } cloud && SkinNow(whoAt, cloud, dpsScratch)) {
+        if(Skin(whoAt) is { } cloud && SkinPointsNow(whoAt, cloud, dpsScratch)) {
             var wide = 26 * UiScale;
             var nearest = float.MaxValue;
             var candidates = new List<(int Index, float Depth, float Distance)>();

@@ -61,7 +61,7 @@ public sealed partial class Plugin {
         if(bone < 0 || !Read(pose, bone, out var boneAt, out var boneTurn)) return true;
         Vector3 ToWorld(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         RequestSkin(me);
-        if(Skin(me) is not { } cloud || !SkinNow(me, cloud, tipScratch, ZoneKind.Penis)) return true;
+        if(Skin(me) is not { } cloud || !SkinPointsNow(me, cloud, tipScratch, ZoneKind.Penis)) return true;
         // (the penis skin under the mouse - the layer nearest the camera, the point nearest the mouse)
         var wide = 22 * UiScale;
         var nearest = float.MaxValue;

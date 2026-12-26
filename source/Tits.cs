@@ -576,7 +576,7 @@ public sealed partial class Plugin {
             ByAddress.MakeRoom(titsCleavageWhen, 32, on);
             titsCleavageWhen[on] = now;
             RequestSkin(on);
-            if(Skin(on) is not { } cloud || !SkinNow(on, cloud, titsSkin, ZoneKind.Breasts) || titsSkin.Count < 20) continue;
+            if(Skin(on) is not { } cloud || !SkinPointsNow(on, cloud, titsSkin, ZoneKind.Breasts) || titsSkin.Count < 20) continue;
             var pose = Pose(on, out _);
             if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) continue;
             var body = HandBody(on);
@@ -649,7 +649,7 @@ public sealed partial class Plugin {
     private unsafe bool TitsSideVertex(nint actor, int side, out SkinCloud? cloud, out int vertex) {
         vertex = -1;
         RequestSkin(actor);
-        if((cloud = Skin(actor)!) == null || !SkinNow(actor, cloud, titsSkin, ZoneKind.Breasts, which: titsSkinVerts) || titsSkin.Count != titsSkinVerts.Count) return false;
+        if((cloud = Skin(actor)!) == null || !SkinPointsNow(actor, cloud, titsSkin, ZoneKind.Breasts, which: titsSkinVerts) || titsSkin.Count != titsSkinVerts.Count) return false;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return false;
         var body = HandBody(actor);
