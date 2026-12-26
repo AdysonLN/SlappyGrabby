@@ -37,7 +37,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         if(me == 0) return group;
         if(Client.IsGPosing) {   // (GPose: every DPS posed there - yours or not)
-            foreach(var (from, on, _, _) in dpsNow) {
+            foreach(var (from, on, _, _) in scene.Dps) {
                 if(!group.Contains(from)) group.Add(from);
                 if(!group.Contains(on)) group.Add(on);
             }
@@ -56,7 +56,7 @@ public sealed partial class Plugin {
         var seen = new HashSet<nint> { who };
         while(queue.Count > 0) {
             var at = queue.Dequeue();
-            foreach(var (from, on, _, _) in dpsNow) {
+            foreach(var (from, on, _, _) in scene.Dps) {
                 var other = from == at ? on : on == at ? from : 0;
                 if(other == 0 || !seen.Add(other)) continue;
                 queue.Enqueue(other);
@@ -114,7 +114,7 @@ public sealed partial class Plugin {
         }
         if(group.Count > 0) Chain(group, DpsSpeedNow(group));
         if(config.Enabled && !Client.IsGPosing)
-            foreach(var (from, _, _, _) in dpsNow) {
+            foreach(var (from, _, _, _) in scene.Dps) {
                 if(done.Contains(from)) continue;
                 var chain = DpsChainOf(from, withSelf: true);
                 Chain(chain, ChainSpeed(chain));

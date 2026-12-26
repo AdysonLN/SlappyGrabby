@@ -42,7 +42,7 @@ public sealed partial class Plugin {
 
     private bool StrokeCanLift(nint actor) {
         if(cumAims.TryGetValue(actor, out var aim) && aim.Until > clock.Elapsed.TotalSeconds) return false;
-        foreach(var (from, on, which, _) in dpsNow)
+        foreach(var (from, on, which, _) in scene.Dps)
             if(from == actor && !DpsHand(which) && !(which == 2 && OralOnPussy(from, on))) return false;
         return true;
     }

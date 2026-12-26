@@ -1764,7 +1764,7 @@ public sealed partial class Plugin {
             float closeAtX(Vector2 rowAt, float rowWidth) => rowAt.X + rowWidth - 20 * Scale - 6 * Scale;
             var rows = new List<(string Who, Vector4 Edge, int Which, Action<int>? Switch, string? Rate, float? Deep, Action? End, (nint Owner, int Kind)? Slide, string Word)>();
             if(SelfActor() is { } me) {
-                foreach(var (from, on, which, _) in plugin.dpsNow) {
+                foreach(var (from, on, which, _) in plugin.scene.Dps) {
                     // (GPose: every one posed there - whoever's in it)
                     var posed = Client.IsGPosing;
                     if(!posed && from != me.Address && on != me.Address) continue;

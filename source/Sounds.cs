@@ -48,18 +48,18 @@ public sealed partial class Plugin {
         if(config.SoundDpsOthers || Client.IsGPosing) return true;
         if(SelfActor() is not { } self) return false;
         if(owner == self.Address) return true;
-        var dps = dpsNow;
+        var dps = scene.Dps;
         var strokes = handStrokesNow;
-        using var lent = Spare.Set(out HashSet<nint> scene);
-        scene.Add(self.Address);
+        using var lent = Spare.Set(out HashSet<nint> together);
+        together.Add(self.Address);
         // (from you out, one DPS at a time - till nobody more joins)
         for(var grew = true; grew;) {
             grew = false;
-            foreach(var (from, on, _, _) in dps) grew |= Joins(scene, from, on);
-            foreach(var (from, on, _, _) in strokes) grew |= Joins(scene, from, on);
+            foreach(var (from, on, _, _) in dps) grew |= Joins(together, from, on);
+            foreach(var (from, on, _, _) in strokes) grew |= Joins(together, from, on);
         }
-        return scene.Contains(owner);
-        static bool Joins(HashSet<nint> scene, nint a, nint b) => scene.Contains(a) ? scene.Add(b) : scene.Contains(b) && scene.Add(a);
+        return together.Contains(owner);
+        static bool Joins(HashSet<nint> together, nint a, nint b) => together.Contains(a) ? together.Add(b) : together.Contains(b) && together.Add(a);
     }
 
     /// <summary>One of several takes, at random (e.g. "chain_soft" -> chain_soft_1 .. _5).</summary>

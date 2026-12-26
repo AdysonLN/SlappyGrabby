@@ -84,10 +84,10 @@ public sealed partial class Plugin {
         List<(nint, nint)>? onPussy = null;
         var licking = false;
         List<(nint, nint)>? rims = null;
-        foreach(var (from, on, which, hole) in dpsNow) {
+        foreach(var (from, on, which, hole) in scene.Dps) {
             if(which != 2 || from == 0 || on == 0 || from == on) continue;
             // (a rimjob: the butthole licked - whatever they have in front; as it was started)
-            var rim = DpsAnal(from, on, 2);
+            var rim = scene.Dps.Anal(from, on, 2);
             var lick = rim || OralLickOf(from);
             if(rim) (rims ??= new()).Add((from, on));
             if(lick) (onPussy ??= new()).Add((from, on));

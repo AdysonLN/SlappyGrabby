@@ -130,7 +130,7 @@ public sealed partial class Plugin {
             t.GapeSeed = random.NextSingle() * 6.283f;
         }
         while(holeCameIn.TryDequeue(out var came))
-            foreach(var (from, on, which, _) in dpsNow)
+            foreach(var (from, on, which, _) in scene.Dps)
                 if(from == came && which is 0 or 1 && holeStates.TryGetValue((on, which), out var filled) && now - filled.Seen < 1.0) filled.Filled = true;
         foreach(var (key, h) in holeStates) {
             var inUse = now - h.Seen < 0.2;

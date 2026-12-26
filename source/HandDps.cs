@@ -244,11 +244,11 @@ public sealed partial class Plugin {
         using var lent1 = Spare.Map(out Dictionary<nint, nint[]> wanted);
         using var lent2 = Spare.Set(out HashSet<(nint On, int Side)> wantedAnal);   // (those on the butthole: fingering it, whatever's in front)
         if(me != 0 && config.Enabled && PenisZone >= 0)
-            foreach(var (from, on, which, _) in dpsNow) {
+            foreach(var (from, on, which, _) in scene.Dps) {
                 if(!DpsHand(which) || on == 0 || (on != me && !Client.IsGPosing && !LocalOrPet(on))) continue;
                 if(!wanted.TryGetValue(on, out var both)) wanted[on] = both = new nint[2];
                 both[which == DpsLeftHand ? 0 : 1] = from;
-                if(DpsAnal(from, on, which)) wantedAnal.Add((on, which == DpsLeftHand ? 0 : 1));
+                if(scene.Dps.Anal(from, on, which)) wantedAnal.Add((on, which == DpsLeftHand ? 0 : 1));
             }
         // (the test toy in your hands: your own hands on it, as on a pair's - the one picked, or both)
         var toyActor = dpsPropHandActor;
@@ -430,7 +430,7 @@ public sealed partial class Plugin {
         using var lent4 = Spare.Set(out HashSet<(nint, nint, int)> seen);
         // (the DPS here - and pairs' stroking hands this game doesn't know the DPS of: on themselves, say)
         using var lent5 = Spare.List(out List<(nint From, nint On, int Which)> strokes);
-        foreach(var (from, on, which, _) in dpsNow) if(DpsHand(which)) strokes.Add((from, on, which));
+        foreach(var (from, on, which, _) in scene.Dps) if(DpsHand(which)) strokes.Add((from, on, which));
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             foreach(var h in remote.Hands)
@@ -613,8 +613,8 @@ public sealed partial class Plugin {
         var length = MathF.Max(hold.ShaftLength, 0.05f);
         var top = float.NaN;
         try {
-            foreach(var (f, o, w, _) in dpsNow) {
-                if(f != shaftOwner || w != 2 || o == 0 || OralOnPussy(f, o) || DpsAnal(f, o, 2)) continue;
+            foreach(var (f, o, w, _) in scene.Dps) {
+                if(f != shaftOwner || w != 2 || o == 0 || OralOnPussy(f, o) || scene.Dps.Anal(f, o, 2)) continue;
                 // (how far in it is - the bend's, last frame; not known yet: about half)
                 var inside = mouthStates.TryGetValue(o, out var m) && m.LastIn >= 0 ? m.LastIn : length * 0.5f;
                 var handHalf = Math.Clamp(0.05f / length, 0.06f, 0.3f);

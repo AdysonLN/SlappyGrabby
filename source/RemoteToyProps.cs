@@ -79,7 +79,7 @@ public sealed partial class Plugin {
 
     /// <summary>A real DPS in this one's pussy (0) or butthole (1) now - a pair's shaft, or your test toy in yours.</summary>
     private bool SpotTaken(nint actor, int which) {
-        foreach(var a in dpsNow) if(a.Which == which && (a.On == actor || DrawnAs(a.On) == actor)) return true;
+        foreach(var a in scene.Dps) if(a.Which == which && (a.On == actor || DrawnAs(a.On) == actor)) return true;
         return dpsPropShown == which && SelfActor() is { } me && me.Address == actor;
     }
 

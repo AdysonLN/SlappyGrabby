@@ -74,7 +74,7 @@ public sealed partial class Plugin {
         foreach(var actor in actorAddresses) list.Add(actor);
         // (GPose, posing as someone else: yourself there can be landed on too)
         if(Client.IsGPosing && GposeSelfCopy() is { } yourself && !list.Contains(yourself.Address)) list.Add(yourself.Address);
-        foreach(var (from, on, _, _) in dpsNow) {
+        foreach(var (from, on, _, _) in scene.Dps) {
             if(from != me && on != me) continue;
             if(from != 0 && !list.Contains(from)) list.Add(from);
             if(on != 0 && !list.Contains(on)) list.Add(on);
@@ -488,7 +488,7 @@ public sealed partial class Plugin {
         // (coming inside your pussy or anus: it's full - push out)
         if(inside && !Client.IsGPosing && SelfActor() is { } me) {   // (GPose: kept by actor - GposeHeart.cs)
             var filledMe = false;
-            foreach(var (from, on, which, _) in dpsNow) {
+            foreach(var (from, on, which, _) in scene.Dps) {
                 if(from != actor || on != me.Address || which is not (0 or 1 or 2)) continue;
                 filledMe = true;
                 if(which is 0 or 1) { holeFilled[which] = true; FillDripStart(me.Address, which); if(which == 1) BellyFillAdd(); }   // (and it drips out a while)

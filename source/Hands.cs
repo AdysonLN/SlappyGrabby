@@ -793,7 +793,7 @@ public sealed partial class Plugin {
         if(side is < 0 or > 1 || hands[side] is not { } hold) return;
         var me = SelfActor()?.Address ?? 0;
         var which = side == 0 ? DpsLeftHand : DpsRightHand;
-        foreach(var (from, on, w, _) in dpsNow) if(on == me && w == which) DpsEnd(from, on, w);
+        foreach(var (from, on, w, _) in scene.Dps) if(on == me && w == which) DpsEnd(from, on, w);
         if(hold.Actor == dpsPropHandActor && dpsPropHandActor != 0) {
             if(config.DpsToyHole == DpsPropBothHands) config.DpsToyHole = side == 0 ? DpsPropRightHand : DpsPropLeftHand;
             else dpsPropOn = false;

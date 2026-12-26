@@ -47,7 +47,7 @@ public sealed partial class Plugin {
         // which of your holes something's in now - and whose: paired in a DPS, and its tip past the opening (paired isn't
         // in - it's pulled out while the pair carries on)
         var inNow = new nint[2];
-        foreach(var (from, on, which, hole) in dpsNow) {
+        foreach(var (from, on, which, hole) in scene.Dps) {
             if(on != me || from == me || !ObjectAlive(from) || which is not (0 or 1) || DpsHand(which)) continue;   // (the list's the last frame's: gone since)
             if(!DpsHoleWorld(me, which, hole, out var opening, out var way) || !PenisTipWorld(from, true, out var tip, out _, bare: true)) continue;
             var depth = Vector3.Dot(tip - opening, SafeNormal(way, Vector3.UnitY));

@@ -49,7 +49,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame, UI - after what's going is worked out) each shaft's first pair of breasts kept, while it's still on it.</summary>
     private void TitsLeadsFind() {
-        var list = dpsNow;
+        var list = scene.Dps;
         foreach(var (from, was) in titsLead) {
             var still = false;
             foreach(var d in list) if(d.Which == DpsTits && d.From == from && d.On == was) { still = true; break; }
@@ -61,7 +61,7 @@ public sealed partial class Plugin {
     /// <summary>The one whose settings a pair of breasts on a shaft goes by: the first on that shaft - alone on it, or on none: their own.</summary>
     private nint TitsLeadFor(nint on) {
         if(titsLead.IsEmpty) return on;
-        foreach(var d in dpsNow) if(d.Which == DpsTits && d.On == on) return titsLead.TryGetValue(d.From, out var lead) ? lead : on;
+        foreach(var d in scene.Dps) if(d.Which == DpsTits && d.On == on) return titsLead.TryGetValue(d.From, out var lead) ? lead : on;
         return on;
     }
     private string titsMiss = "";
@@ -83,7 +83,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         nint from = 0;
         if(me != 0 && config.Enabled && !Client.IsGPosing && !SelfLalafell)
-            foreach(var d in dpsNow) if(d.Which == DpsTits && d.On == me && d.From != me) { from = d.From; break; }
+            foreach(var d in scene.Dps) if(d.Which == DpsTits && d.On == me && d.From != me) { from = d.From; break; }
         if(from == 0) {
             // (over: up again - if it was this that took you down)
             if(titsCrouchFrom != 0 && titsCrouchSet && crouchLevel > 0f) crouchLevel = 0f;
@@ -142,7 +142,7 @@ public sealed partial class Plugin {
     /// <summary>(Render, with the kisses' leans - before the shafts are bent: they bend to where the cleavage's gone.)</summary>
     private void ApplyTits() {
         titsBent.Clear();
-        var list = dpsNow;
+        var list = scene.Dps;
         if(titsRuns.Count == 0 && !list.Into(DpsTits)) return;
         var dt = Math.Clamp(lastDt, 0f, 0.1f);
         foreach(var (from, on, which, _) in list) {
@@ -424,7 +424,7 @@ public sealed partial class Plugin {
         // (your copy, a GPose actor - no game of their own to grab for them: theirs kept with the other actors' grabs, and
         // posed with those. A pair's: their own game grabs, as synced)
         titsOthers.Clear();
-        foreach(var (_, on, which, _) in dpsNow) if(which == DpsTits && on != me && on != 0 && RemoteFor(on) == null && ObjectAlive(on)) titsOthers.Add(on);
+        foreach(var (_, on, which, _) in scene.Dps) if(which == DpsTits && on != me && on != 0 && RemoteFor(on) == null && ObjectAlive(on)) titsOthers.Add(on);
         foreach(var on in titsOthers) {
             if(!gposeHands.TryGetValue(on, out var set)) gposeHands[on] = set = new HandHold?[2];
             TitsHandsFor(on, set, false);
@@ -570,7 +570,7 @@ public sealed partial class Plugin {
 
     private unsafe void UpdateTitsCleavage() {
         var now = clock.Elapsed.TotalSeconds;
-        foreach(var (_, on, which, _) in dpsNow) {
+        foreach(var (_, on, which, _) in scene.Dps) {
             if(which != DpsTits || on == 0) continue;
             if(titsCleavageWhen.TryGetValue(on, out var last) && now - last < 0.1) continue;
             ByAddress.MakeRoom(titsCleavageWhen, 32, on);

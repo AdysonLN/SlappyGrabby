@@ -300,7 +300,7 @@ public sealed partial class Plugin {
         var deepest = 0f;
         foreach(var (k, h) in holeStates) {
             var involved = k.Actor == who;
-            foreach(var (from, on, _, _) in dpsNow) if(on == k.Actor && (from == who || on == who)) involved = true;
+            foreach(var (from, on, _, _) in scene.Dps) if(on == k.Actor && (from == who || on == who)) involved = true;
             if(involved && clock.Elapsed.TotalSeconds - h.Seen < 0.2) deepest = MathF.Max(deepest, h.Inside);
         }
         rec.Depth[frame] = deepest;

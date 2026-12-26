@@ -56,7 +56,7 @@ public sealed partial class Plugin {
         foreach(var (from, on, which, finger) in handStrokesNow)
             watch.See(new("hand dps", from, on, which * 2 + (finger ? 1 : 0), 0), this, static (p, d) =>
                 (d.What & 1) != 0 ? $"{p.AsOf(d.Who)} fingering {p.AsOf(d.Whom)}" : $"{p.AsOf(d.Who)}, {WhichHand(d.What / 2)}: on {p.AsOf(d.Whom)}'s shaft");
-        foreach(var (from, on, which, _) in dpsNow)
+        foreach(var (from, on, which, _) in scene.Dps)
             watch.See(new("dps", from, on, which, 0), this, static (p, d) => $"{p.AsOf(d.Who)} in {p.AsOf(d.Whom)}: {DpsNames[Math.Clamp(d.What, 0, DpsNames.Length - 1)]}");
         foreach(var (from, on, lick, _, _) in oralNow)
             watch.See(new("oral", from, on, lick ? 1 : 0, 0), this, static (p, d) => $"{p.AsOf(d.Who)} and {p.AsOf(d.Whom)}: {(d.What != 0 ? "licking" : "blowjob")}");

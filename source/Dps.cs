@@ -203,9 +203,6 @@ public sealed partial class Plugin {
     internal static int ShaftKey(int hole) => DpsShaft - hole;
     private int dpsAskingHole;
     private bool dpsAskingBottom;
-    // (this frame: whose shaft goes where - worked out on the UI side, posed on the render side)
-    internal DpsLinks dpsNow => scene.Dps;
-    internal bool DpsAnal(nint from, nint on, int which) => dpsNow.Anal(from, on, which);
     private readonly Dictionary<nint, float> dpsWeight = ByAddress.Map<float>();
     private readonly Dictionary<nint, float> dpsShaftMetres = ByAddress.Map<float>();   // (render: each shaft's length as last bent, m - eased)
     private readonly Dictionary<nint, float> dpsShaftRaw = ByAddress.Map<float>();      // (...as measured, not eased - debug logging)
@@ -463,7 +460,7 @@ public sealed partial class Plugin {
             return !mineThere || RemoteFor(who) is { } theirs && theirs.Dps.Links.Contains((MyIdent(), which, false));
         }
         on = RealActor(on);
-        foreach(var (from, at, spot, _) in dpsNow)
+        foreach(var (from, at, spot, _) in scene.Dps)
             if(spot == which && RealActor(at) == on && RealActor(from) != giver) { holder = from; return true; }
         return false;
     }
@@ -1123,7 +1120,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the bend (render)
 
     private unsafe void ApplyDps() {
-        var list = dpsNow;
+        var list = scene.Dps;
         if(list.Count == 0) return;
         foreach(var (from, on, which, hole) in list) {
             if(from == 0 || on == 0 || DpsHand(which)) continue;   // (a hand: held and stroked - HandDps.cs)

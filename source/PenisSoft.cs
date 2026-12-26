@@ -165,7 +165,7 @@ public sealed partial class Plugin {
         // (a hole's DPS - mouth, anus, pussy - starting with theirs, or lining up for one: hard at once, as it'll be
         // lined up and go in by its hard shape. A hand's starts as it is)
         using var lent1 = Spare.Set(out HashSet<nint> inHoleNow);
-        foreach(var (from, on, which, _) in dpsNow) if(!DpsHand(which) && !OralLicked(from, on, which)) inHoleNow.Add(from);   // (licked: no shaft there)
+        foreach(var (from, on, which, _) in scene.Dps) if(!DpsHand(which) && !OralLicked(from, on, which)) inHoleNow.Add(from);   // (licked: no shaft there)
         foreach(var a in inHoleNow) if(!softInHoleWas.Contains(a)) softSnapHard.Enqueue(a);
         softInHoleWas.Clear(); softInHoleWas.UnionWith(inHoleNow);
         while(softSnapHard.TryDequeue(out var snap)) {
@@ -215,7 +215,7 @@ public sealed partial class Plugin {
         // (turned on: their own holes or mouth in use, or their hand on someone else - it firms up too, a bit slower than touched)
         using var lent3 = Spare.Map(out Dictionary<nint, float> aroused);
         void Arouse(nint a, float rate) { if(a != 0) aroused[a] = (aroused.TryGetValue(a, out var t) ? t : 0f) + rate * dt; }
-        foreach(var (from, on, which, _) in dpsNow) {
+        foreach(var (from, on, which, _) in scene.Dps) {
             if(from == on) continue;
             if(DpsHand(which)) Arouse(on, ArouseGiving);                                       // (their hand on a shaft)
             else if(OralLicked(from, on, which)) { Arouse(from, ArouseTaking); Arouse(on, ArouseGiving); }   // (licked / licking)
@@ -262,7 +262,7 @@ public sealed partial class Plugin {
             var spentFor = (float)(now - s.SpentAt - ClimaxLength);
             var inside = false;
             var inUse = false;
-            foreach(var (from, on, which, _) in dpsNow)
+            foreach(var (from, on, which, _) in scene.Dps)
                 if(from == actor) {
                     inUse = true;
                     if(which == 2 || (holeStates.TryGetValue((on, which), out var h) && now - h.Seen < 0.2 && h.Want > 0.05f)) inside = true;

@@ -159,7 +159,7 @@ public sealed partial class Plugin {
 
     private string HeadPosedBy(nint actor) {
         var dps = 0;
-        foreach(var d in dpsNow) if(d.From == actor || d.On == actor) dps++;
+        foreach(var d in scene.Dps) if(d.From == actor || d.On == actor) dps++;
         return ((handsPosedNow.ContainsKey(actor) ? "hands " : "") + (kissWeight.ContainsKey(actor) ? "kissing " : "") + (kissStances.ContainsKey(actor) ? "legs-stance " : "") +
             (carryWeight.ContainsKey(actor) ? "carrying " : "") + (carryPosed.Contains(actor) ? "carried " : "") + (CrouchLevelOf(actor) > 0.001f ? "crouch-key " : "") +
             (phoneWeight.ContainsKey(actor) ? "phone " : "") + (Seated(actor) ? "sat " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "") +

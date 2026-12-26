@@ -29,7 +29,7 @@ public sealed partial class Plugin {
     private void MarkGposeFilled(nint giver) {
         if(giver == 0) return;
         var me = SelfActor()?.Address ?? 0;
-        foreach(var (from, on, which, _) in dpsNow) {
+        foreach(var (from, on, which, _) in scene.Dps) {
             if(from != giver || on == giver || which is not (0 or 1) || (on == me && !Client.IsGPosing)) continue;   // (GPose: whoever's yours as posed too - kept by actor)
             if(Client.IsGPosing || IsActor(on)) gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;   // (an actor of yours, out of GPose: kept the same way)
             else if(RemoteFor(on) != null) continue;
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
     private void GposeActorClimax(nint actor) {
         ActorFluidsOnClimax(actor);   // (its liquids)
         var giving = false; var inside = false; var taking = false;
-        foreach(var (from, on, which, _) in dpsNow) {
+        foreach(var (from, on, which, _) in scene.Dps) {
             if(OralLicked(from, on, which) || HandFingers(from, on, which)) { if(from == actor) taking = true; continue; }   // (licked, fingered)
             var hole = !DpsHand(which) && which != DpsTits;
             if(from == actor) { giving = true; if(hole) inside = true; }
@@ -108,7 +108,7 @@ public sealed partial class Plugin {
     private void GposeGroupClimax(nint me) {
         if(!Client.IsGPosing) return;
         var came = new HashSet<nint> { me, testClone };
-        foreach(var (from, on, which, _) in dpsNow) {
+        foreach(var (from, on, which, _) in scene.Dps) {
             ActorFluidsOnClimax(on); ActorFluidsOnClimax(from);   // (everyone in it: their liquids - each once)
             if(OralLicked(from, on, which) || !came.Add(from) || !GposeActorHasPenis(from)) continue;
             OtherClimaxStart(from, !DpsHand(which) && which != DpsTits);

@@ -65,7 +65,7 @@ public sealed partial class Plugin {
         var fresh = new List<nint>();
         var alignOpen = false;
         var at = clock.Elapsed.TotalSeconds;
-        foreach(var (from, on, which, _) in dpsNow) {
+        foreach(var (from, on, which, _) in scene.Dps) {
             if(!now.Add((from, on))) continue;
             var seen = dpsWereOn.TryGetValue((from, on), out var last) && at - last < 2;
             dpsWereOn[(from, on)] = at;
@@ -128,7 +128,7 @@ public sealed partial class Plugin {
     /// <summary>(/slappy sync) everyone in a DPS around you: their animations started over together - on your screen.</summary>
     internal void AnimSyncCommand() {
         var who = new HashSet<nint>();
-        foreach(var (from, on, _, _) in dpsNow) { who.Add(from); who.Add(on); }
+        foreach(var (from, on, _, _) in scene.Dps) { who.Add(from); who.Add(on); }
         if(who.Count == 0) { Say("[Slappy & Grabby] nobody around you is in a DPS."); return; }
         who.RemoveWhere(TimedByIpc);
         if(who.Count == 0) { Say("[Slappy & Grabby] not synced: another plugin plays their animations now."); return; }
