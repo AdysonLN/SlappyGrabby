@@ -3216,78 +3216,87 @@ public sealed partial class Plugin {
                 continue;
             }
             Phase(ref phase, "set: 6 fingers, after");
-            if(!preview) hold.Joints = ArmJointsOf(pose, upper, fore, hand, solve.ChestTurn, solve.Swung);
-            // the fingers curl toward the palm side; the thumb comes round a little less
-            if(PalmNormal(body, pose, side, out solve.PalmFacing, out _, out solve.PalmAt)) {
-                hold.IntendedPalm = set.ToWorld(solve.PalmAt);
-                hold.TargetWorld = set.ToWorld(solve.PalmTarget);
-                hold.TargetFrame = renderFrame;
-                wrapHold = hold;
-                // the shaft: the hand's shape for its thickness (Grip hand logic), then each finger and the thumb onto it
-                if(solve.Grip && TableGrip(actor, body, pose, side, touched, 2f * tubeRadius, false, dt)) {
-                    if((tubeOn || contactOn) && config.WrapFingers && !handsCheapNow) using(Time("hands: fingers wrap")) WrapFingers(body, pose, side, touched, hold);
-                } else if(solve.Grip || solve.LooseGrip) GripFingersPose(body, pose, side, touched, 0);
-                else if(solve.Fingering) {
-                    FingeringHand(body, pose, side, solve.FingerMiddleAt, solve.FingerLastAt, solve.FingerTipAt, solve.FingerIndexBeside,
-                        FingerKnuckleBend * MathF.PI / 180, FingerMiddleBend * MathF.PI / 180, FingerLastBend * MathF.PI / 180, touched);
-                    // (where the hand is against her hips now: whatever moves her - or you - later this frame (a bob, a
-                    // lean, a crouch), the hand's put back there after it: FingerFollow)
-                    if(solve.HerPose != null && Read(pose, BoneIndex(body, pose, Sided.Bone("j_te_", s)), out var wristPosed, out var handPosed) && Root(hold.Actor, out var hipsRootAt, out var hipsRootTurn, out var hipsRootScale) &&
-                       Read(solve.HerPose, BoneIndex(HandBody(hold.Actor), solve.HerPose, "j_kosi"), out var hipsModel, out var hipsModelTurn)) {
-                        var hipsBack = Quaternion.Inverse(Quaternion.Normalize(hipsRootTurn * hipsModelTurn));
-                        hold.FollowLocal = Vector3.Transform(set.ToWorld(wristPosed) - (hipsRootAt + Vector3.Transform(hipsModel * hipsRootScale, hipsRootTurn)), hipsBack);
-                        hold.FollowRel = Quaternion.Normalize(hipsBack * Quaternion.Normalize(rootTurn * handPosed));
-                        hold.FollowFrame = renderFrame;
-                    }
-                    // the middle fingertip as posed (and drawn): on her or not - her opening and the strokes go by it, not by
-                    // where it was wanted (out of reach - the arm straight - it isn't on her: nothing happens)
-                    if(FingerTip(body, pose, side, out var tipNow)) {
-                        var tipDrawn = Vector3.Transform(tipNow, solve.HandDelta);
-                        hold.FingerDepth = solve.FingerDepth;
-                        hold.FingerOff = Vector3.Distance(tipDrawn, solve.FingerTipWanted) * rootScale.Y;
-                        // (still reaching in, or off for now: what's drawn is blended back toward the arm as it was - not there yet)
-                        hold.FingerIn = !hold.Away && hold.Weight >= 0.9f && hold.FingerOff <= FingerInWithin;
-                        hold.FingerInFrame = renderFrame;
-                        if(hold.FingerIn) hold.FingerInAt = clock.Elapsed.TotalSeconds;
-                    }
-                }
-                else if(hold.Pat) ExactHand(body, pose, side, side == 0 ? PatShapeLeft : PatShapeRight, touched);   // (tapping: the example's flat hand)
-                else if(def.Kind == ZoneKind.Hand) ExactHand(body, pose, side, hold.MeetShape ?? HoldShape(hold.MeetLead, side), touched);
-                else if(def.Kind == ZoneKind.Skin) {
-                    // resting on the skin: the area's hand shape (else the open hand), then each finger (and the thumb)
-                    // curls until it lies on it
-                    if(handDemoShapes && hold.ShapeNow is { } shape) ExactHand(body, pose, side, side == 0 ? shape.Left : shape.Right, touched);
-                    if(contactOn && config.WrapFingers && !handsCheapNow) using(Time("hands: fingers wrap")) WrapFingers(body, pose, side, touched, hold);
-                }
-                else if(solve.PartGrip != null && PartShapeFor(def.Kind, hold.Actor != actor, hold.Actor != actor ? ApproachOf(actor, hold.Actor) : 0,
-                            hold.Actor == actor && (def.Bone.EndsWith("_r", StringComparison.Ordinal) ? side == 0 : def.Bone.EndsWith("_l", StringComparison.Ordinal) && side == 1)) is { } partShape) {
-                    // someone else's breasts / butt, or across yourself: the fitted hand (fingers and thumb on the skin),
-                    // then curled onto it as it is now
-                    ExactHand(body, pose, side, side == 0 ? partShape.Left : partShape.Right, touched);
-                    if(contactOn && config.WrapFingers && !handsCheapNow) using(Time("hands: fingers wrap")) WrapFingers(body, pose, side, touched, hold);
-                }
-                else if(solve.PartGrip != null) {
-                    PoseFingers(body, pose, side, touched, 0, solve.PartGrip.Joints);
-                    if(solve.Tune != null) {
-                        // touching the skin decides the fingers' curl then (extra curl would push them in)
-                        if(!contactOn) foreach(var finger in Fingers)
-                            Curl(body, pose, Sided.Finger(finger, s), solve.PalmFacing, solve.Tune[6], touched);
-                        Curl(body, pose, Sided.Finger("oya", s), solve.PalmFacing, solve.Tune[7], touched);
-                    }
-                }
-                else {
-                    foreach(var finger in Fingers)
-                        Curl(body, pose, Sided.Finger(finger, s), solve.PalmFacing, config.FingerCurl, touched);
-                    Curl(body, pose, Sided.Finger("oya", s), solve.PalmFacing, config.ThumbCurl, touched);
-                }
-                KeepOrLetGo(solve);
-                NoteHand(solve);
-            }
+            BendFingers(solve);
             FinishHand(solve);
         }
         if(set.MetBack is { } goesBack) arms.MeetDrawn(actor, body, pose, set.MetArm, goesBack, touched);
         PhaseEnd(ref phase);
         LeaveBody(set, followed);
+    }
+
+    /// <summary>The fingers on what the hand holds, by its kind. Then whether it can go on holding it.</summary>
+    private unsafe void BendFingers(HandSolve solve) {
+        var set = solve.Set;
+        var (actor, body, preview, dt, rootTurn, rootScale, touched) = (set.Actor, set.Body, set.Preview, set.Dt, set.RootTurn, set.RootScale, set.Touched);
+        var pose = set.Pose;
+        var (hold, side, upper, fore, hand, def, s) = (solve.Hold, solve.Side, solve.Upper, solve.Fore, solve.Hand, solve.Def, SideName[solve.Side]);
+        if(!preview) hold.Joints = ArmJointsOf(pose, upper, fore, hand, solve.ChestTurn, solve.Swung);
+        // the fingers curl toward the palm side; the thumb comes round a little less
+        if(PalmNormal(body, pose, side, out solve.PalmFacing, out _, out solve.PalmAt)) {
+            hold.IntendedPalm = set.ToWorld(solve.PalmAt);
+            hold.TargetWorld = set.ToWorld(solve.PalmTarget);
+            hold.TargetFrame = renderFrame;
+            wrapHold = hold;
+            // the shaft: the hand's shape for its thickness (Grip hand logic), then each finger and the thumb onto it
+            if(solve.Grip && TableGrip(actor, body, pose, side, touched, 2f * tubeRadius, false, dt)) {
+                if((tubeOn || contactOn) && config.WrapFingers && !handsCheapNow) using(Time("hands: fingers wrap")) WrapFingers(body, pose, side, touched, hold);
+            } else if(solve.Grip || solve.LooseGrip) GripFingersPose(body, pose, side, touched, 0);
+            else if(solve.Fingering) {
+                FingeringHand(body, pose, side, solve.FingerMiddleAt, solve.FingerLastAt, solve.FingerTipAt, solve.FingerIndexBeside,
+                    FingerKnuckleBend * MathF.PI / 180, FingerMiddleBend * MathF.PI / 180, FingerLastBend * MathF.PI / 180, touched);
+                // (where the hand is against her hips now: whatever moves her - or you - later this frame (a bob, a
+                // lean, a crouch), the hand's put back there after it: FingerFollow)
+                if(solve.HerPose != null && Read(pose, BoneIndex(body, pose, Sided.Bone("j_te_", s)), out var wristPosed, out var handPosed) && Root(hold.Actor, out var hipsRootAt, out var hipsRootTurn, out var hipsRootScale) &&
+                   Read(solve.HerPose, BoneIndex(HandBody(hold.Actor), solve.HerPose, "j_kosi"), out var hipsModel, out var hipsModelTurn)) {
+                    var hipsBack = Quaternion.Inverse(Quaternion.Normalize(hipsRootTurn * hipsModelTurn));
+                    hold.FollowLocal = Vector3.Transform(set.ToWorld(wristPosed) - (hipsRootAt + Vector3.Transform(hipsModel * hipsRootScale, hipsRootTurn)), hipsBack);
+                    hold.FollowRel = Quaternion.Normalize(hipsBack * Quaternion.Normalize(rootTurn * handPosed));
+                    hold.FollowFrame = renderFrame;
+                }
+                // the middle fingertip as posed (and drawn): on her or not - her opening and the strokes go by it, not by
+                // where it was wanted (out of reach - the arm straight - it isn't on her: nothing happens)
+                if(FingerTip(body, pose, side, out var tipNow)) {
+                    var tipDrawn = Vector3.Transform(tipNow, solve.HandDelta);
+                    hold.FingerDepth = solve.FingerDepth;
+                    hold.FingerOff = Vector3.Distance(tipDrawn, solve.FingerTipWanted) * rootScale.Y;
+                    // (still reaching in, or off for now: what's drawn is blended back toward the arm as it was - not there yet)
+                    hold.FingerIn = !hold.Away && hold.Weight >= 0.9f && hold.FingerOff <= FingerInWithin;
+                    hold.FingerInFrame = renderFrame;
+                    if(hold.FingerIn) hold.FingerInAt = clock.Elapsed.TotalSeconds;
+                }
+            }
+            else if(hold.Pat) ExactHand(body, pose, side, side == 0 ? PatShapeLeft : PatShapeRight, touched);   // (tapping: the example's flat hand)
+            else if(def.Kind == ZoneKind.Hand) ExactHand(body, pose, side, hold.MeetShape ?? HoldShape(hold.MeetLead, side), touched);
+            else if(def.Kind == ZoneKind.Skin) {
+                // resting on the skin: the area's hand shape (else the open hand), then each finger (and the thumb)
+                // curls until it lies on it
+                if(handDemoShapes && hold.ShapeNow is { } shape) ExactHand(body, pose, side, side == 0 ? shape.Left : shape.Right, touched);
+                if(contactOn && config.WrapFingers && !handsCheapNow) using(Time("hands: fingers wrap")) WrapFingers(body, pose, side, touched, hold);
+            }
+            else if(solve.PartGrip != null && PartShapeFor(def.Kind, hold.Actor != actor, hold.Actor != actor ? ApproachOf(actor, hold.Actor) : 0,
+                        hold.Actor == actor && (def.Bone.EndsWith("_r", StringComparison.Ordinal) ? side == 0 : def.Bone.EndsWith("_l", StringComparison.Ordinal) && side == 1)) is { } partShape) {
+                // someone else's breasts / butt, or across yourself: the fitted hand (fingers and thumb on the skin),
+                // then curled onto it as it is now
+                ExactHand(body, pose, side, side == 0 ? partShape.Left : partShape.Right, touched);
+                if(contactOn && config.WrapFingers && !handsCheapNow) using(Time("hands: fingers wrap")) WrapFingers(body, pose, side, touched, hold);
+            }
+            else if(solve.PartGrip != null) {
+                PoseFingers(body, pose, side, touched, 0, solve.PartGrip.Joints);
+                if(solve.Tune != null) {
+                    // touching the skin decides the fingers' curl then (extra curl would push them in)
+                    if(!contactOn) foreach(var finger in Fingers)
+                        Curl(body, pose, Sided.Finger(finger, s), solve.PalmFacing, solve.Tune[6], touched);
+                    Curl(body, pose, Sided.Finger("oya", s), solve.PalmFacing, solve.Tune[7], touched);
+                }
+            }
+            else {
+                foreach(var finger in Fingers)
+                    Curl(body, pose, Sided.Finger(finger, s), solve.PalmFacing, config.FingerCurl, touched);
+                Curl(body, pose, Sided.Finger("oya", s), solve.PalmFacing, config.ThumbCurl, touched);
+            }
+            KeepOrLetGo(solve);
+            NoteHand(solve);
+        }
     }
 
     /// <summary>Out of the arm's reach, or turned away: let go of for now, and taken again once it's back.</summary>
