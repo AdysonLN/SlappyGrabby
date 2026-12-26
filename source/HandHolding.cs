@@ -224,7 +224,7 @@ internal sealed partial class Holds {
                 set.Take(side, new HandHold {
                     Side = side, Actor = owner, Zone = ZoneDef.HandZone(by.Side), Partner = true, HasTarget = true, Size = 1,
                     Weight = held != null && held.Actor == owner ? held.Weight : joined ? busy!.Weight : 0,
-                    SurfaceWorld = by.IntendedPalm, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
+                    SurfaceWorld = by.Arm.IntendedPalm, OutwardWorld = Vector3.UnitZ, UpWorld = Vector3.UnitY,
                 });
             }
         }

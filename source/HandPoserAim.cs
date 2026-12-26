@@ -264,7 +264,7 @@ internal sealed unsafe partial class HandPoser {
         // where the palm should go (own model space): just off the surface, facing it
         solve.Surface = Vector3.Transform(hold.SurfaceWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
         solve.Outward = SafeNormal(Vector3.Transform(hold.OutwardWorld, Quaternion.Inverse(rootTurn)), -Vector3.UnitZ);
-        solve.HandDistance = hold.Distance(config);
+        solve.HandDistance = hold.Arm.Distance(config);
         solve.PalmTarget = solve.Surface + solve.Outward * (0.03f + solve.HandDistance);
         // where the fingers point: round the part from its body's "up", by the part's finger angle (flat to the surface);
         // mirrored on the right-hand parts, so 90 always means toward the body's middle
@@ -859,7 +859,7 @@ internal sealed unsafe partial class HandPoser {
         // the skin's facing - the tummy's on the side of the waist - its flat part pointed anywhere, 30 degrees a
         // frame along a slide: there the arm's way instead, smoothly - and where that's along the facing too,
         // the way in use - HandWay.OnSkin)
-        var inUse = hold.SmoothFingers != Vector3.Zero ? hold.SmoothFingers : fingers;
+        var inUse = hold.Arm.SmoothFingers != Vector3.Zero ? hold.Arm.SmoothFingers : fingers;
         var armFlat = HandWay.OnSkin(reachSpot, outwardSpot, inUse);
         Vector3? WayOf(TouchPreset? preset, int presetSide) {
             if(preset == null || !bodyFrame) return null;
@@ -909,9 +909,9 @@ internal sealed unsafe partial class HandPoser {
             way.Gate && WayOf(way.Preset, way.Side) is { } shaped ? shaped : HandWay.OnSkin(reachOn, outward, inUse);
         if(choice.Sliding) {
             // (nothing eased yet: this frame's pose to go by)
-            var first = hold.SmoothFace == Vector3.Zero || hold.SmoothFingers == Vector3.Zero;
-            var was = first ? FingersAcrossPalm(solve.FingerWay, solve.PalmFace, solve.PalmTarget, solve.Shoulder) : hold.SmoothFingers;
-            fingers = HandWay.Carry(was, first ? solve.PalmFace : hold.SmoothFace, face, reachSpot, dt, ref choice.WristSign);
+            var first = hold.Arm.SmoothFace == Vector3.Zero || hold.Arm.SmoothFingers == Vector3.Zero;
+            var was = first ? FingersAcrossPalm(solve.FingerWay, solve.PalmFace, solve.PalmTarget, solve.Shoulder) : hold.Arm.SmoothFingers;
+            fingers = HandWay.Carry(was, first ? solve.PalmFace : hold.Arm.SmoothFace, face, reachSpot, dt, ref choice.WristSign);
             solve.Carried = true;
         } else if(choice.Turned >= 1) fingers = FingersOf(choice.Now);
         else fingers = SafeNormal(HandWay.Blended(FingersOf(choice.From), FingersOf(choice.Now), outward, choice.Turned, ref choice.TurnSign), fingers);

@@ -78,7 +78,7 @@ internal sealed partial class Arms {
         for(var side = 0; side < 2; side++) {
             if(set[side] is not { } hold) continue;
             var to = !hold.Releasing && hold.Actor == actor && set[1 - side] == null && met != side && !afterKiss ? Goal(hold, side) : default;
-            if(local && !preview) hold.Meet = to;
+            if(local && !preview) hold.Arm.Meet = to;
             if(to == default) continue;
             goal = to;
             return 1 - side;
@@ -86,25 +86,25 @@ internal sealed partial class Arms {
         return met;
 
         Vector3 Goal(HandHold hold, int side) {
-            if(!local && !preview) return hold.Meet != default && GoesTold(hold, actor) && needs.Free(actor, 1 - side) ? hold.Meet : default;
+            if(!local && !preview) return hold.Arm.Meet != default && GoesTold(hold, actor) && needs.Free(actor, 1 - side) ? hold.Arm.Meet : default;
             if(!OnOtherArm(hold, side, out var cloud, out var spot)) return default;
             var to = MeetAt(cloud, spot, 1 - side);
             if(to == default || !Rebuilt(hold) || !needs.Free(actor, 1 - side)) return default;
             if(preview) return to;
-            if(hold.MeetNot == spot.Rest) return default;
+            if(hold.Arm.MeetNot == spot.Rest) return default;
             // (come to it, and there's no arm for the hand even so: not for this spot)
-            hold.MeetNot = metArms.TryGetValue((actor, 1 - side), out var was) && was.On && was.For == hold && was.Spot == spot.Rest &&
+            hold.Arm.MeetNot = metArms.TryGetValue((actor, 1 - side), out var was) && was.On && was.For == hold && was.Spot == spot.Rest &&
                 armHands[side] is { State: Ape.ArmState.Refused, Tips: null } mine && mine.Hold == hold && mine.Frame >= renderFrame - 1 ? spot.Rest : null;
-            return hold.MeetNot == null ? to : default;
+            return hold.Arm.MeetNot == null ? to : default;
         }
 
         // (a new hold's settled later in the frame, NewArmFor: asked ahead here, and left for it to settle)
         bool Rebuilt(HandHold hold) {
-            if(!preview && hold.NewArm is { } settled) return settled;
-            var kept = (hold.NewArm, hold.Told);
-            hold.NewArm = null;
+            if(!preview && hold.Arm.NewArm is { } settled) return settled;
+            var kept = (hold.Arm.NewArm, hold.Arm.Told);
+            hold.Arm.NewArm = null;
             var goes = NewArmFor(hold, actor, pose, true, false);
-            (hold.NewArm, hold.Told) = kept;
+            (hold.Arm.NewArm, hold.Arm.Told) = kept;
             return goes;
         }
     }
@@ -167,10 +167,10 @@ internal sealed partial class Arms {
             else {
                 now.There = shown;
                 // (not posed for a while, off the screen say, and the hand's there again at once: so is the arm)
-                if(!seen && hold is { NewArm: true, Weight: >= 1 }) (now.Turn, now.Drawn, now.There) = (want, want, true);
+                if(!seen && hold is { Arm.NewArm: true, Weight: >= 1 }) (now.Turn, now.Drawn, now.There) = (want, want, true);
             }
             // (it sets out once an arm holds the hand there: for many a spot none does, and it'd come and go for nothing)
-            var holds = hold.Told is { IsNone: false } told && Vector3.Distance(told.Spot, spot) < MeetHeld;
+            var holds = hold.Arm.Told is { IsNone: false } told && Vector3.Distance(told.Spot, spot) < MeetHeld;
             if(!now.On && !holds) (now.Turn, now.There) = (want, false);
             now.Out |= now.There || holds;
             if(!now.There && !near && !lies) now.Turn = want;

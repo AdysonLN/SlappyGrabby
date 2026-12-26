@@ -349,7 +349,7 @@ public sealed partial class Plugin {
                         touching.Spot.SlideHit = pickedHit;   // (before SlideTo: the bone update goes by that)
                         touching.Spot.SlideTo = pickedVertex;
                         touching.Spot.SlideCloud = touchCloud;
-                        if(touching is { Spot.OwnBody: true, NewArm: true }) MeetChose(touching, touchCloud, pickedVertex, metPicked, lastPickMouse);
+                        if(touching is { Spot.OwnBody: true, Arm.NewArm: true }) MeetChose(touching, touchCloud, pickedVertex, metPicked, lastPickMouse);
                     }
                 } else if(pickedKind is ZoneKind.Ears or ZoneKind.Tail) {
                     // an ear / the tail: the circle (of its bones) nearest the mouse
@@ -486,7 +486,7 @@ public sealed partial class Plugin {
                 var nearest = float.MaxValue;
                 foreach(var h in hands) {
                     if(h is not { Releasing: false }) continue;
-                    var at = h.IntendedPalm != Vector3.Zero ? h.IntendedPalm : h.SurfaceWorld;
+                    var at = h.Arm.IntendedPalm != Vector3.Zero ? h.Arm.IntendedPalm : h.SurfaceWorld;
                     var distance = GameGui.WorldToScreen(at, out var onScreen) ? Vector2.Distance(onScreen, mouse) : 1e6f;
                     if(distance < nearest) { nearest = distance; focus = h; }
                 }
@@ -982,7 +982,7 @@ public sealed partial class Plugin {
         ownToys.ToyHitNote(ToyHit.Slap, hold.Strike.Slapper, hold.Actor, config.Strength * HandSlapBoost);   // (your toy: if it's you slapped)
         // (anywhere on the skin, or a part that isn't to be found just now: no part to jolt - but it's heard, where the hand is)
         if(!TargetFor(hold.Actor, hold.Zone, out var t)) {
-            var there = hold.IntendedPalm != Vector3.Zero ? hold.IntendedPalm : hold.SurfaceWorld;
+            var there = hold.Arm.IntendedPalm != Vector3.Zero ? hold.Arm.IntendedPalm : hold.SurfaceWorld;
             SlapFlesh(hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.Spot.ClickedCloud, hold.Spot.ClickedVertex, there, SlapCameFrom(hold, there), hold.OutwardWorld);
             RemoteSlapHeard(remote, hold, there);
             return;
@@ -1150,7 +1150,7 @@ public sealed partial class Plugin {
 
     /// <summary>The mouse is sliding a resting hand of yours over this one, its arm the rebuilt one: that slides over all of the
     /// body's skin, so it isn't stopped at the edge of a part. (An arm placed the plain way is.)</summary>
-    private bool SlidesOn(nint actor) => press is { Grabbing: true, Touch: { Releasing: false, NewArm: true } hold } && hold.Actor == actor;
+    private bool SlidesOn(nint actor) => press is { Grabbing: true, Touch: { Releasing: false, Arm.NewArm: true } hold } && hold.Actor == actor;
     /// <summary>...over yourself: your hair, ears and tail lying over the skin don't stop it either.</summary>
     private bool SlidesOnSelf(nint actor) => SlidesOn(actor) && press!.Touch!.Spot.OwnBody;
 
@@ -1176,7 +1176,7 @@ public sealed partial class Plugin {
             HandHold? nearest = null;
             var nearestDistance = float.MaxValue;
             foreach(var hold in hands) {
-                if(hold == null || hold.Releasing || hold.Actor != actor || hold.Zone != ZoneDef.SkinZone || (glides && hold.NewArm != true)) continue;
+                if(hold == null || hold.Releasing || hold.Actor != actor || hold.Zone != ZoneDef.SkinZone || (glides && hold.Arm.NewArm != true)) continue;
                 var from = hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedCloud == cloud && hold.Spot.ClickedVertex < cloud.Vertices.Count
                     ? Vector3.DistanceSquared(cloud.Vertices[hold.Spot.ClickedVertex].Rest, cloud.Vertices[vertex].Rest) : 1e6f;
                 if(from < nearestDistance) { nearestDistance = from; nearest = hold; }
@@ -1185,7 +1185,7 @@ public sealed partial class Plugin {
                 nearest.Spot.SlideHit = hit;   // (before SlideTo: the bone update goes by that)
                 nearest.Spot.SlideTo = vertex;
                 nearest.Spot.SlideCloud = cloud;
-                if(nearest is { Spot.OwnBody: true, NewArm: true }) MeetChose(nearest, cloud, vertex, metPicked, lastPickMouse);
+                if(nearest is { Spot.OwnBody: true, Arm.NewArm: true }) MeetChose(nearest, cloud, vertex, metPicked, lastPickMouse);
             }
             return;
         }
@@ -1283,7 +1283,7 @@ public sealed partial class Plugin {
     /// as it's drawn, on by what the mouse has moved since. So to the end of the drag, off that arm too: back at the mouse, the hand would jump.</summary>
     private Vector2 MeetMouse(Vector2 mouse) {
         metMouse = metPick = mouse;
-        var hold = press is { Grabbing: true, Touch: { Releasing: false, Spot.OwnBody: true, NewArm: true } touch } ? touch
+        var hold = press is { Grabbing: true, Touch: { Releasing: false, Spot.OwnBody: true, Arm.NewArm: true } touch } ? touch
             : slideDown && metDrag.Hold is { Releasing: false } moved && (hands[0] == moved || hands[1] == moved) ? moved : null;
         if(hold == null) { metDrag = default; return mouse; }
         if(metDrag.Hold != hold) {
@@ -1291,7 +1291,7 @@ public sealed partial class Plugin {
             MeetChose(hold, hold.Spot.ClickedCloud, hold.Spot.ClickedVertex, mouse, mouse);
             return mouse;
         }
-        metDrag.Met |= hold.Meet != default;
+        metDrag.Met |= hold.Arm.Meet != default;
         // (dressed anew: sent to the same spot of the new skin - with the mouse still nothing else sends it)
         var cloud = Skin(hold.Actor);
         if(cloud != null && cloud != metDrag.Cloud && metDrag.Cloud is { } was && (uint)metDrag.Vertex < (uint)was.Vertices.Count &&

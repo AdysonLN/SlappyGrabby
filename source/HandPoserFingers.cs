@@ -416,7 +416,7 @@ internal sealed unsafe partial class HandPoser {
             var thickness = SkinTouch;
             // (where it touches is worked out every other frame - the two hands taking turns; the finger eases there
             // every frame regardless)
-            var fresh = seen && (float.IsNaN(hold.CurlGoal[i]) || (hold.PreviewStep > 0f ? hold.PreviewWrapNow : (renderFrame + side) % 2 == 0));
+            var fresh = seen && (float.IsNaN(hold.Arm.CurlGoal[i]) || (hold.PreviewStep > 0f ? hold.PreviewWrapNow : (renderFrame + side) % 2 == 0));
             if(useSkin && fresh) {
                 using var handSkin = old.Time("wrap: hand skin");
                 // (posed once, sorted by which joint each hangs off - not twice over)
@@ -439,7 +439,7 @@ internal sealed unsafe partial class HandPoser {
                 points.Add(end + SafeNormal(end - pivotB, f) * Vector3.Distance(pivotB, end) * 0.9f); onB.Add(true);
             }
             float target;
-            if(!fresh) target = float.IsNaN(hold.CurlGoal[i]) ? 0 : hold.CurlGoal[i];
+            if(!fresh) target = float.IsNaN(hold.Arm.CurlGoal[i]) ? 0 : hold.Arm.CurlGoal[i];
             else {
             using var search = old.Time("wrap: touch search");
             // only the part of the digit that curling moves counts: the skin right at its knuckle sits where the palm is
@@ -510,12 +510,12 @@ internal sealed unsafe partial class HandPoser {
                 }
                 return clear;
             }
-            hold.CurlGoal[i] = target;
+            hold.Arm.CurlGoal[i] = target;
             }
             // eased: opening (getting out of the skin) quicker than closing
-            var rate = target < hold.Curl[i] ? 22f : 10f;
-            hold.Curl[i] += (target - hold.Curl[i]) * (1 - MathF.Exp(-dt * rate));
-            var t = hold.Curl[i];
+            var rate = target < hold.Arm.Curl[i] ? 22f : 10f;
+            hold.Arm.Curl[i] += (target - hold.Arm.Curl[i]) * (1 - MathF.Exp(-dt * rate));
+            var t = hold.Arm.Curl[i];
             if(MathF.Abs(t) < 1e-4f) continue;
             var baseTurn = Quaternion.CreateFromAxisAngle(digitHinge, t * bendA * MathF.PI / 180);
             RotateSubtree(body, pose, a, pivotA, baseTurn, touched);

@@ -178,7 +178,7 @@ internal sealed partial class Arms {
     /// <summary>The way your upper body leans for a hand, for the "state" message.</summary>
     /// <param name="hands">Yours.</param>
     internal string ArmLeanState(Holds.Slots hands) =>
-        armTrunk.To is var lean && lean != default && (hands[0] is { Releasing: false, Told: not null } || hands[1] is { Releasing: false, Told: not null })
+        armTrunk.To is var lean && lean != default && (hands[0] is { Releasing: false, Arm.Told: not null } || hands[1] is { Releasing: false, Arm.Told: not null })
             ? FormattableString.Invariant($",\"nl\":[{lean.Pitch:0},{lean.Yaw:0},{lean.Roll:0}]") : string.Empty;
 
     internal static TrunkLean ReadLean(JsonElement state) =>
@@ -237,15 +237,15 @@ internal sealed partial class Arms {
 
     /// <summary>A pair's hand to be shown by the arm they told.</summary>
     internal static bool GoesTold(HandHold hold, nint actor) =>
-        hold.Told != null && hold.NewArm != false && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin &&
+        hold.Arm.Told != null && hold.Arm.NewArm != false && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin &&
         !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag) && !LalaOnly(hold.Actor) && !LalaOnly(actor) &&
         // (passed out: a hand on them stays as it is, but not on a breast or the butt)
-        !(LalaGuard(hold.Actor) && hold.Told is { Cloud: { } skin, Vertex: >= 0 } told && told.Vertex < skin.Vertices.Count && ZoneDef.GlidesOver(skin.Vertices[told.Vertex].Kind));
+        !(LalaGuard(hold.Actor) && hold.Arm.Told is { Cloud: { } skin, Vertex: >= 0 } told && told.Vertex < skin.Vertices.Count && ZoneDef.GlidesOver(skin.Vertices[told.Vertex].Kind));
 
     internal static bool ToldArmFor(HandHold hold, nint actor, bool local, bool afterKiss) {
         if(local) return false;
         var goes = !afterKiss && GoesTold(hold, actor);
-        if(!goes && hold.NewArm == true) hold.NewArm = null;
+        if(!goes && hold.Arm.NewArm == true) hold.Arm.NewArm = null;
         return goes;
     }
 
@@ -285,19 +285,19 @@ internal sealed partial class Arms {
         Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
         var ready = ToldBody(actor, pose, out var person);
         var skin = SkinOf(hold.Actor, out var cloud, out var theirBody, out var theirPose);
-        if(ready is not var (made, sides) || !skin && hold.NewArm == null) {
-            if(person.Making.IsFaulted || (hold.ToldWaited += dt) > ToldWait) {
+        if(ready is not var (made, sides) || !skin && hold.Arm.NewArm == null) {
+            if(person.Making.IsFaulted || (hold.Arm.ToldWaited += dt) > ToldWait) {
                 if(person.Making.IsFaulted) _ = person.Making.Exception;
-                hold.NewArm = false;
+                hold.Arm.NewArm = false;
                 return false;
             }
-            (hold.Weight, hold.Away, hold.AwayWhy) = (0, true, "their arm isn't ready to be shown");
+            (hold.Weight, hold.Away, hold.Arm.AwayWhy) = (0, true, "their arm isn't ready to be shown");
             return true;
         }
-        var fresh = hold.NewArm != true;
-        hold.NewArm = true;
-        hold.HasWantedHand = false;
-        hold.SmoothFace = hold.SmoothFingers = Vector3.Zero;   // (shown the plain way again: from there, not from before)
+        var fresh = hold.Arm.NewArm != true;
+        hold.Arm.NewArm = true;
+        hold.Arm.HasWantedHand = false;
+        hold.Arm.SmoothFace = hold.Arm.SmoothFingers = Vector3.Zero;   // (shown the plain way again: from there, not from before)
         var arm = sides[side];
         if(arm.Frame < renderFrame - 1) {   // (not shown meanwhile: off the screen, say)
             (arm.Hold, arm.Told, arm.Arm, arm.From, arm.Weight, arm.Off, arm.OffFor, arm.Came) = (hold, null, null, null, 0, false, 0, false);
@@ -324,7 +324,7 @@ internal sealed partial class Arms {
         var frame = rig.Read(made.Model, metres);
         // (their arm along with their body, as on their own screen: one that comes in while that leans, as it'll be once it has - ArmHand.Ahead.
         // One that was there already stays on the skin)
-        var comes = !hold.Releasing && hold.Told is { IsNone: false };
+        var comes = !hold.Releasing && hold.Arm.Told is { IsNone: false };
         (arm.Ahead, arm.Came) = (leans && comes && (arm.Ahead || !arm.Came), comes);
         var there = frame;
         if(arm.Ahead) {
@@ -335,7 +335,7 @@ internal sealed partial class Arms {
         }
 
         var (holds, halts) = (false, false);
-        if(!hold.Releasing && hold.Told is { IsNone: false } told && skin && Root(hold.Actor, out var theirAt, out var theirTurn, out var theirScale)) {
+        if(!hold.Releasing && hold.Arm.Told is { IsNone: false } told && skin && Root(hold.Actor, out var theirAt, out var theirTurn, out var theirScale)) {
             var undo = Quaternion.Inverse(rootTurn);
             var to = Quaternion.Normalize(undo * theirTurn);
             var shift = Vector3.Transform(theirAt - rootAt, undo);
@@ -375,8 +375,8 @@ internal sealed partial class Arms {
                     holds = here != null || !arm.Off && arm.Arm != null && arm.OffFor < ToldOffFor;
                     arm.Off = !holds;
                 }
-                hold.TargetWorld = theirAt + Vector3.Transform(spot, theirTurn);
-                hold.TargetFrame = renderFrame;
+                hold.Arm.TargetWorld = theirAt + Vector3.Transform(spot, theirTurn);
+                hold.Arm.TargetFrame = renderFrame;
             }
 
             static bool Far((Vector3, Vector3 Elbow, Vector3 Wrist) a, (Vector3, Vector3 Elbow, Vector3 Wrist) b) => MathF.Max(Vector3.Distance(a.Elbow, b.Elbow), Vector3.Distance(a.Wrist, b.Wrist)) > ToldJump;
@@ -392,7 +392,7 @@ internal sealed partial class Arms {
         if(arm.From != null) hold.Weight = 1;
         else if(arm.Way.Found && arm.Weight > 0) hold.Weight = arm.Weight;
         hold.Away = !hold.Releasing && !holds;
-        if(hold.Away) hold.AwayWhy = arm.Off ? "their arm doesn't reach it here" : "no arm for it on their side";
+        if(hold.Away) hold.Arm.AwayWhy = arm.Off ? "their arm doesn't reach it here" : "no arm for it on their side";
         if(arm.Arm == null) hold.Weight = 0;
         if(arm.Arm is not { } goal || hold.Weight <= 0 || !frame.IsValid) {
             arm.Way.Release();
@@ -410,7 +410,7 @@ internal sealed partial class Arms {
             WriteArmBones(made, pose, tree, touched);
         }
         arm.Weight = hold.Weight;
-        if(PalmOf(body, pose, side, out _, out _, out var palm)) hold.IntendedPalm = rootAt + Vector3.Transform(palm * rootScale, rootTurn);
+        if(PalmOf(body, pose, side, out _, out _, out var palm)) hold.Arm.IntendedPalm = rootAt + Vector3.Transform(palm * rootScale, rootTurn);
         return true;
     }
 

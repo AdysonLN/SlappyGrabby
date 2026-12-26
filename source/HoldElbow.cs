@@ -21,20 +21,20 @@ public sealed partial class Plugin {
 
     /// <summary>(Once a frame) an elbow on its way to where it's told.</summary>
     internal static void EaseElbow(HandHold hold, float dt, int frame) {
-        if(float.IsNaN(hold.ElbowGoal) || hold.ElbowEased == frame) return;
-        hold.ElbowEased = frame;
+        if(float.IsNaN(hold.Arm.ElbowGoal) || hold.Arm.ElbowEased == frame) return;
+        hold.Arm.ElbowEased = frame;
         const float rad = MathF.PI / 180;
-        var left = SwingWrap((hold.ElbowGoal - hold.ElbowTwist) * rad) / rad;
+        var left = SwingWrap((hold.Arm.ElbowGoal - hold.Arm.ElbowTwist) * rad) / rad;
         dt = Math.Clamp(dt, 0, .1f);
         var step = Math.Clamp(left * (1 - MathF.Exp(-dt * HoldElbowEase)), -HoldElbowSpeed * dt, HoldElbowSpeed * dt);
-        hold.ElbowTwist = MathF.Abs(left) < .05f ? hold.ElbowGoal : SwingWrap((hold.ElbowTwist + step) * rad) / rad;
+        hold.Arm.ElbowTwist = MathF.Abs(left) < .05f ? hold.Arm.ElbowGoal : SwingWrap((hold.Arm.ElbowTwist + step) * rad) / rad;
     }
 
     internal static void SetHoldElbow(HandHold hold, float degrees, bool glide) {
-        if(glide) { hold.ElbowGoal = degrees; return; }
-        hold.ElbowGoal = float.NaN;
+        if(glide) { hold.Arm.ElbowGoal = degrees; return; }
+        hold.Arm.ElbowGoal = float.NaN;
         // (0 is "by itself": swung right back to it, a hair off)
-        hold.ElbowTwist = degrees == 0 ? .01f : degrees;
+        hold.Arm.ElbowTwist = degrees == 0 ? .01f : degrees;
     }
 
     /// <summary>Which elbow a click takes: the one under the mouse - else, a hand's button still held on its grab, that one's by
@@ -42,16 +42,16 @@ public sealed partial class Plugin {
     internal static int ElbowTaken(int button, int over, int holding) =>
         holding < 0 ? over : button == holding ? -1 : over >= 0 ? over : holding;
 
-    private bool HoldElbowFree(int side) => hands[side] is { Releasing: false, Slap: false, Away: false } hold && hold.Weight > .9f && renderFrame - hold.Joints.Frame <= 3;
+    private bool HoldElbowFree(int side) => hands[side] is { Releasing: false, Slap: false, Away: false } hold && hold.Weight > .9f && renderFrame - hold.Arm.Joints.Frame <= 3;
 
     /// <summary>The arm to take by its elbow: one that's holding something, or one that's doing nothing (<paramref name="idle"/>).</summary>
     private bool ElbowJoints(int side, out ArmJoints arm, out bool idle) {
         idle = false;
         if(!HoldElbowFree(side)) return idle = FreeElbowSeen(side, out arm);
         const float rad = MathF.PI / 180;
-        arm = hands[side]!.Joints;
+        arm = hands[side]!.Arm.Joints;
         // (one on measured skin doesn't say how far it's swung: what's asked of it, put back by itself to where it could go - ArmHold.cs)
-        if(arm.Room == null) arm = arm with { Swing = -hands[side]!.ElbowTwist * rad };
+        if(arm.Room == null) arm = arm with { Swing = -hands[side]!.Arm.ElbowTwist * rad };
         return true;
     }
 

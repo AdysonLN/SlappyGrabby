@@ -237,7 +237,7 @@ internal sealed partial class Arms {
             bone->Rotation.X = turn.X; bone->Rotation.Y = turn.Y; bone->Rotation.Z = turn.Z; bone->Rotation.W = turn.W;
             bone->Scale.X = size.X; bone->Scale.Y = size.Y; bone->Scale.Z = size.Z;
         }
-        if(PalmOf(body, pose, side, out _, out _, out var palm)) hold.IntendedPalm = rootAt + Vector3.Transform(palm * rootScale, rootTurn);
+        if(PalmOf(body, pose, side, out _, out _, out var palm)) hold.Arm.IntendedPalm = rootAt + Vector3.Transform(palm * rootScale, rootTurn);
         if(!here) GhostNow = GhostNow with { At = hold.PreviewFrom + Vector3.Transform(shown!.Ask.Spot - ask.Spot, rootTurn) };   // (on from where the mouse is: the spot itself may be on your other arm, come forward)
         return posed = true;
 

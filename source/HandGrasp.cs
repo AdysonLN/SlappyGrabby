@@ -44,7 +44,7 @@ internal sealed partial class Arms {
 
     /// <summary>A pair's hand DPS to be made from the grasp they told.</summary>
     internal static bool GoesToldGrasp(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
-        !afterKiss && hold.GraspTold != null && !hold.Slap && !hold.Pat && (grip && hold.Stroking && !hold.Finger || fingering) && !LalaOnly(actor) && !LalaOnly(hold.Actor);
+        !afterKiss && hold.Arm.GraspTold != null && !hold.Slap && !hold.Pat && (grip && hold.Stroking && !hold.Finger || fingering) && !LalaOnly(actor) && !LalaOnly(hold.Actor);
 
     private bool ArmBodyFresh(nint who, ArmBody made) => Skin(who) is { } cloud && cloud.Surface == made.Mesh;
 
@@ -103,8 +103,8 @@ internal sealed partial class Arms {
                     Log.Information($"[grasp] your {new OurText(SideName[side])} hand {(fingering ? "fingering" : "on the shaft")}: {state} ({mine.Grasp.Queries} questions, {mine.Grasp.Room * 1000:0.0} mm off the body)");
                 mine.State = state;
                 if(state == ArmState.Held) {
-                    (mine.Pose, hold.Grasp, hold.GraspWaited, hold.Away, mine.Lost) = (mine.Grasp.Pose, true, 0, false, 0);
-                    hold.GraspTold = ToldGrasp.Of(mine.Grasp.Tell(), hold.GraspTold);
+                    (mine.Pose, hold.Arm.Grasp, hold.Arm.GraspWaited, hold.Away, mine.Lost) = (mine.Grasp.Pose, true, 0, false, 0);
+                    hold.Arm.GraspTold = ToldGrasp.Of(mine.Grasp.Tell(), hold.Arm.GraspTold);
                 } else if(state == ArmState.Refused) return GraspNot(hold, side, "no arm holds it");
                 // (past its reach or its joints for a moment: the last pose stays - only for good does it go the plain way)
                 else if(state == ArmState.Lost && (mine.Lost += Math.Clamp(dt, 0f, 0.1f)) > GraspLostFor) return GraspNot(hold, side, "its arm can't follow");
@@ -139,10 +139,10 @@ internal sealed partial class Arms {
     /// </summary>
     private unsafe bool GraspWaits(HandHold hold, int side, hkaPose* pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, float dt, string why, bool making) {
         if(hold.Releasing) return false;
-        if(!making) hold.GraspWaited += Math.Clamp(dt, 0f, 0.1f);
-        if(hold.GraspWaited > GraspWait) return GraspNot(hold, side, why);
-        if(hold.Grasp == true && LoggingOn) Log.Information($"[grasp] your {new OurText(SideName[side])} hand looked for again: {new OurText(why)}");
-        (hold.Grasp, hold.GraspTold, hold.Weight) = (null, null, 0);
+        if(!making) hold.Arm.GraspWaited += Math.Clamp(dt, 0f, 0.1f);
+        if(hold.Arm.GraspWaited > GraspWait) return GraspNot(hold, side, why);
+        if(hold.Arm.Grasp == true && LoggingOn) Log.Information($"[grasp] your {new OurText(SideName[side])} hand looked for again: {new OurText(why)}");
+        (hold.Arm.Grasp, hold.Arm.GraspTold, hold.Weight) = (null, null, 0);
         foreach(var index in tree)
             if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
         return true;
@@ -151,7 +151,7 @@ internal sealed partial class Arms {
     /// <summary>The plain way for the rest of the hold.</summary>
     private bool GraspNot(HandHold hold, int side, string why) {
         if(LoggingOn) Log.Information($"[grasp] your {new OurText(SideName[side])} hand goes the plain way: {new OurText(why)}");
-        (hold.Grasp, hold.GraspTold) = (false, null);
+        (hold.Arm.Grasp, hold.Arm.GraspTold) = (false, null);
         if(graspHands[side] is { } mine && mine.Hold == hold) (mine.Hold, mine.Pose) = (null, null);
         return false;
     }
@@ -172,7 +172,7 @@ internal sealed partial class Arms {
     /// </summary>
     internal unsafe bool PoseToldGrasp(HandHold hold, int side, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest, float fit,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
-        if(hold.GraspTold is not { } told || ToldBody(actor, pose, out _) is not var (made, sides)) return false;
+        if(hold.Arm.GraspTold is not { } told || ToldBody(actor, pose, out _) is not var (made, sides)) return false;
         var arm = sides[side];
         if(arm.Frame < renderFrame - 1 || arm.Hold != hold) {
             (arm.Hold, arm.Arm, arm.From, arm.Weight, arm.Off, arm.Eased) = (hold, null, null, 0, false, null);

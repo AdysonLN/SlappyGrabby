@@ -18,11 +18,11 @@ public sealed partial class Plugin {
     private void WantArmBodies(nint me) {
         // (one taken before they were ready goes the plain way to its end: made all the same, the next click has them)
         foreach(var hold in hands)
-            if(hold is { Releasing: false } && (hold.NewArm != false || ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, false));
+            if(hold is { Releasing: false } && (hold.Arm.NewArm != false || ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, false));
         // (a hand DPS on them that may go by its grasp - HandGrasp.cs: their skin too, it's what the arm keeps out of)
         if(config.MeasuredSpots)
             foreach(var hold in hands)
-                if(hold is { Releasing: false, Grasp: not false } && (hold.Stroking || hold.Finger) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, true));
+                if(hold is { Releasing: false, Arm.Grasp: not false } && (hold.Stroking || hold.Finger) && hold.Actor != me) armBodiesWanted.Add((hold.Actor, true));
         // (who your hands rest on in a DPS - DpsRestHands.cs: ready before it starts, from the line-up on)
         if(!DpsRestWanted) return;
         var resting = DpsRestPartner(me);
@@ -53,7 +53,7 @@ public sealed partial class Plugin {
     /// <summary>Whether this hold of yours may go by the grasp this frame: the settings, a stroking grip or fingering, nothing the
     /// plain way alone knows. Settled false once it's been refused.</summary>
     internal bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
-        hold.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
+        hold.Arm.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
         (grip && hold.Stroking && !hold.Finger && testToy.ShaftOf(hold.Actor) == null || fingering && hold.Grip.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.Grip.FingerWhich)) &&
         !LalaOnly(actor) && !LalaOnly(hold.Actor);
 }

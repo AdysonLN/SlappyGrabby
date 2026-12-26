@@ -297,6 +297,53 @@ internal struct SlapRun {
     internal void Land() => SlapHit = true;
 }
 
+/// <summary>What the arm keeps between poses, including the arm and grasp shown to pairs.</summary>
+internal struct ArmRun {
+    public ArmRun() { }
+
+    internal float FarFor;                // how long it's been out of reach (s)
+    internal string AwayWhy = string.Empty;   // (why it last let go for now - for the log)
+    internal float Wheel = float.NaN;     // a paired player's hand: their wheel (the hand distance); NaN = yours
+
+    internal Vector3 SmoothFace, SmoothFingers;   // the hand's turn as eased (zero: not yet)
+    internal float[] CurlGoal { get; private set; } = [float.NaN, float.NaN, float.NaN, float.NaN, float.NaN];   // (where each finger was last worked out to touch)
+    internal float[] Curl { get; private set; } = new float[5];   // (the four fingers, then the thumb)   // each finger's smoothed curl (0 = the example pose, 1 = wrapped in)
+
+    internal Vector3 Pole;                // which way the elbow bends (eased)
+    internal Vector3 ChestPole;           // the same, against your upper body at rest (steady elbows: kept there as you lean / turn)
+    internal PutArm Put = new();                 // (its arm from frame to frame, as APE places it: PosedArm.cs)
+    internal float ElbowTwist;            // (the elbow swung round by its owner, degrees off where it goes by itself - HoldElbow.cs)
+    internal float ElbowGoal = float.NaN; // (...on its way there: a pair's as last told, yours going back to by itself; NaN: it's there)
+    internal int ElbowEased;              // (...the frame it was last moved on)
+    internal ArmJoints Joints;            // (the arm as posed)
+    internal Quaternion Shoulder = Quaternion.Identity;   // the collarbone's turn toward the reach (eased)
+
+    internal Vector3 IntendedPalm;        // where the bone update put the palm (world), before Customize+ & co
+    internal Vector3 TargetWorld;         // where the palm was wanted (world) - reached or not...
+    internal int TargetFrame = -1;        // ...worked out in this frame (a kiss after it: the arm reaches for it again from the lean)
+    internal Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
+    internal bool HasWantedHand;
+
+    internal bool? NewArm;                // resting on skin: its arm the rebuilt way (ArmHold.cs) - settled on its first frame
+    internal bool? Grasp;                 // a hand DPS round the measured shaft / into the measured opening (HandGrasp.cs): null not settled yet
+    internal float GraspWaited;           // ...(seconds it's been waited for)
+    internal ToldGrasp? GraspTold;        // ...that grasp, as the pairs are told of it - or as a pair told of theirs
+    internal ToldArm? Told;               // ...that arm, as the pairs are told of it - or as a pair told of theirs (ArmTold.cs)
+    internal float ToldWaited;            // ...(a pair's: seconds waited till it can be shown)
+    internal Vector3 Meet;                // ...on the owner's other arm: how that comes to meet it, degrees (ArmMeet.cs), none: it doesn't - told with it
+    internal Vector3? MeetNot;            // ...(yours: the spot no arm held it at even so)
+
+    internal readonly float Distance(Settings config) => HandDistanceLocked ? LockedHandDistance : float.IsNaN(Wheel) ? config.HandDistance : Wheel;
+
+    internal readonly ArmRun Copy() {
+        var copy = this;
+        copy.Put = new();
+        copy.Curl = (float[])Curl.Clone();
+        copy.CurlGoal = (float[])CurlGoal.Clone();
+        return copy;
+    }
+}
+
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
@@ -305,9 +352,7 @@ public sealed partial class Plugin {
         /// <summary>The same hold, as its own (GPose: taken onto the actors there - the one going is left as it is).</summary>
         public HandHold Copy() {
             var copy = (HandHold)MemberwiseClone();
-            copy.Put = new();
-            copy.Curl = (float[])Curl.Clone();
-            copy.CurlGoal = (float[])CurlGoal.Clone();
+            copy.Arm = Arm.Copy();
             if(copy.Spot.SeatDepths is { } depths) copy.Spot.SeatDepths = (float[])depths.Clone();
             return copy;
         }
@@ -316,6 +361,7 @@ public sealed partial class Plugin {
         internal LooseGrip Wrap = new();
         internal JoinedHands Joined;
         internal SlapRun Strike;
+        internal ArmRun Arm = new();
         public DateTime PlacedAt = DateTime.UtcNow;   // (when it took hold: the one placed last is the undress key's)
         public int Side;                    // 0 = left hand, 1 = right hand
         public nint Actor;                  // whose part
@@ -343,8 +389,6 @@ public sealed partial class Plugin {
         public double Unpaired = -1;        // (since when whose it is hasn't been a pair of yours any more)
         public bool Titjob;                 // on your own breast for a titjob (Tits.cs): only that ending lets go of it
         public bool Fondle;                 // on a pair of breasts for Grab Tits (GrabTits.cs): only that ending lets go of it
-        public float[] CurlGoal { get; private set; } = [float.NaN, float.NaN, float.NaN, float.NaN, float.NaN];   // (where each finger was last worked out to touch)
-        public float[] Curl { get; private set; } = new float[5];   // (the four fingers, then the thumb)   // each finger's smoothed curl (0 = the example pose, 1 = wrapped in)
         public float PreviewStep;
         public bool PreviewWrapNow;
         public long PreviewWrappedAt;
@@ -353,43 +397,17 @@ public sealed partial class Plugin {
         public bool Away;                   // out of reach for now (let go; takes hold again when back in reach)
         internal bool OwnerOut;             // (whose hand it is has passed out: it holds nothing till they wake - set as it's posed, not the ghost's)
         internal bool GoesBack => Releasing || Away || OwnerOut;
-        public float FarFor;                // how long it's been out of reach (s)
         public Vector3 KeptOffset, KeptTurn;   // the part's pull while away, to put back
         public float KeptBulge;
-        public Vector3 SmoothFace, SmoothFingers;   // the hand's turn as eased (zero: not yet)
-        public Vector3 Pole;                // which way the elbow bends (eased)
-        public Vector3 ChestPole;           // the same, against your upper body at rest (steady elbows: kept there as you lean / turn)
-        public PutArm Put = new();                 // (its arm from frame to frame, as APE places it: PosedArm.cs)
-        public float ElbowTwist;            // (the elbow swung round by its owner, degrees off where it goes by itself - HoldElbow.cs)
-        public float ElbowGoal = float.NaN; // (...on its way there: a pair's as last told, yours going back to by itself; NaN: it's there)
-        public int ElbowEased;              // (...the frame it was last moved on)
-        public ArmJoints Joints;            // (the arm as posed)
-        public Quaternion Shoulder = Quaternion.Identity;   // the collarbone's turn toward the reach (eased)
-        public Vector3 IntendedPalm;        // where the bone update put the palm (world), before Customize+ & co
-        public Vector3 TargetWorld;         // where the palm was wanted (world) - reached or not...
-        public int TargetFrame = -1;        // ...worked out in this frame (a kiss after it: the arm reaches for it again from the lean)
-        public float Wheel = float.NaN;     // a paired player's hand: their wheel (the hand distance); NaN = yours
         public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
         public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
         public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
-        public bool? NewArm;                // resting on skin: its arm the rebuilt way (ArmHold.cs) - settled on its first frame
         public bool DpsRest;                // resting on the one you're in a DPS with (DpsRestHands.cs): the rebuilt arm or none
-        public bool? Grasp;                 // a hand DPS round the measured shaft / into the measured opening (HandGrasp.cs): null not settled yet
-        public float GraspWaited;           // ...(seconds it's been waited for)
-        public ToldGrasp? GraspTold;        // ...that grasp, as the pairs are told of it - or as a pair told of theirs
-        public ToldArm? Told;               // ...that arm, as the pairs are told of it - or as a pair told of theirs (ArmTold.cs)
-        public float ToldWaited;            // ...(a pair's: seconds waited till it can be shown)
-        public Vector3 Meet;                // ...on the owner's other arm: how that comes to meet it, degrees (ArmMeet.cs), none: it doesn't - told with it
-        public Vector3? MeetNot;            // ...(yours: the spot no arm held it at even so)
-        public Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
-        public bool HasWantedHand;
         public bool Slap;                   // a slap: in fast, the hit at the end of the swing, straight back out
         public bool Stroking;                // a hand DPS's (HandDps.cs): the shaft isn't stilled by it - it moves as animated and is tugged by the strokes
         public bool Pat;                    // a hand DPS on a flaccid penis (PenisPat.cs): an open palm patting it from above, not stroking
         public bool Loose;                  // an ear / the tail: GripPointWorld / ShaftDirWorld are where the hand holds it (not the penis's chain)
-        public string AwayWhy = string.Empty;   // (why it last let go for now - for the log)
         public bool Finger;                 // a hand DPS on a pussy (HandDps.cs): fingering her - her DPS spot, no shaft (Zone stays the penis's)
-        public float Distance(Settings config) => HandDistanceLocked ? LockedHandDistance : float.IsNaN(Wheel) ? config.HandDistance : Wheel;
     }
 
     /// <summary>What a hand did last frame, for the debug overlay (world space).</summary>
@@ -1050,7 +1068,7 @@ public sealed partial class Plugin {
         if(!preview && ZoneDef.All[hold.Zone].Kind == ZoneKind.Penis && !isToy) RequestMeasure(hold.Actor);
         if(!preview && config.SnapToSkin && !isToy) {
             RequestSkin(hold.Actor);
-            if(hold.Told != null) return;   // (a pair's told arm: the skin's points are all it needs)
+            if(hold.Arm.Told != null) return;   // (a pair's told arm: the skin's points are all it needs)
             RequestSurface(hold.Actor);
             if(SelfActor() is { } me) { RequestSkin(me.Address); RequestSurface(me.Address); }   // your own hands' skin too
         }
@@ -1379,7 +1397,7 @@ public sealed partial class Plugin {
             // (your own body - your head, your back: never for the shoulder's range either. It's always there to reach;
             // at the range's edge the hand came off, dropped to your side and went back up, over and over)
             // (an elbow swung round by its owner: theirs to put there, the hand stays)
-            var noShoulder = hold.Actor == actor || hold.ElbowTwist != 0 || def.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair;
+            var noShoulder = hold.Actor == actor || hold.Arm.ElbowTwist != 0 || def.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair;
             // (a pair's hand on the tail / a lock of hair that they say they have: their screen lets go of it, not this one.
             // Here it's measured against the part as it hung before it's pulled to them - it let go at once and never took
             // hold again)
@@ -1399,16 +1417,16 @@ public sealed partial class Plugin {
                 var off = !theirs && (tooFar || turnedAway > config.FaceAwayAngle || shoulderOff || riding);
                 // (on the way down to it - the legs are still taking the body there: not let go of meanwhile)
                 if(crouched != null && crouched.KissedFrame == renderFrame && crouched.To.Ok && crouched.To.Miss < 0.05f && turnedAway <= config.FaceAwayAngle) off = false;
-                hold.FarFor = off ? hold.FarFor + Math.Clamp(dt, 0, 0.1f) : 0;
-                if(hold.FarFor > 0.3f) {
+                hold.Arm.FarFor = off ? hold.Arm.FarFor + Math.Clamp(dt, 0, 0.1f) : 0;
+                if(hold.Arm.FarFor > 0.3f) {
                     hold.Away = true;
-                    hold.AwayWhy = FormattableString.Invariant($"{(tooFar ? $"too far ({solve.Distance:0.00} of {solve.Reach * (1 + letGo):0.00}) " : "")}{(turnedAway > config.FaceAwayAngle ? $"turned away {turnedAway:0}° " : "")}{(shoulderOff ? $"shoulder {shoulderOver:0}° past " : "")}{(riding ? "riding " : "")}").TrimEnd();
+                    hold.Arm.AwayWhy = FormattableString.Invariant($"{(tooFar ? $"too far ({solve.Distance:0.00} of {solve.Reach * (1 + letGo):0.00}) " : "")}{(turnedAway > config.FaceAwayAngle ? $"turned away {turnedAway:0}° " : "")}{(shoulderOff ? $"shoulder {shoulderOver:0}° past " : "")}{(riding ? "riding " : "")}").TrimEnd();
                     if(!hold.Finger) LetPartGoForNow(hold);   // (fingering: no part pulled to let go of)
                     if(local) Log.Trace("hands", $"let go for now (side {side}): distance {solve.Distance:0.000} reach {solve.Reach:0.000} (past by {letGo:0.00}), turned away {turnedAway:0}° (most {config.FaceAwayAngle:0}), shoulder past its range by {shoulderOver:0}°, riding {SelfRiding()}, self {hold.Actor == actor}, target {solve.PalmTarget}");
                 }
             } else if(theirs || (solve.Distance < solve.Reach * (1 + config.LetGoPast / 100f - 0.13f) || kissing) && turnedAway < config.FaceAwayAngle - 10 && (shoulderBack <= 0f || noShoulder) &&
                 !(local && hold.Actor != actor && SelfRiding())) {
-                hold.Away = false; hold.FarFor = 0;
+                hold.Away = false; hold.Arm.FarFor = 0;
                 if(!hold.Finger) TakePartAgain(hold);
             }
         }
@@ -1425,7 +1443,7 @@ public sealed partial class Plugin {
         if(!preview && solve.LooseGrip && LoggingOn && (DateTime.UtcNow - hold.Wrap.LooseLogAt).TotalSeconds >= 0.5) {
             hold.Wrap.LooseLogAt = DateTime.UtcNow;
             var palmAs = Vector3.Dot(SafeNormal(solve.PalmFacing, Vector3.UnitZ), SafeNormal(solve.PalmFace, Vector3.UnitZ));
-            Log.Trace("hands", $"loose: {(local ? "your" : "a pair's")} {(side == 0 ? "left" : "right")} hand on {(hold.Actor == actor ? "own" : "their")} {new OurText(def.Name)}{(hold.Wrap.HairLock != null ? $" ({hold.Wrap.HairLock})" : "")} at {hold.Grip.GripT:0.00}, fingers {(hold.Wrap.LooseFingers >= 0 ? "+" : "-")}, palm as wanted {palmAs:0.00}, distance {solve.Distance:0.00} of {solve.Reach:0.00}{(hold.Away ? $", away: {hold.AwayWhy}" : "")}");
+            Log.Trace("hands", $"loose: {(local ? "your" : "a pair's")} {(side == 0 ? "left" : "right")} hand on {(hold.Actor == actor ? "own" : "their")} {new OurText(def.Name)}{(hold.Wrap.HairLock != null ? $" ({hold.Wrap.HairLock})" : "")} at {hold.Grip.GripT:0.00}, fingers {(hold.Wrap.LooseFingers >= 0 ? "+" : "-")}, palm as wanted {palmAs:0.00}, distance {solve.Distance:0.00} of {solve.Reach:0.00}{(hold.Away ? $", away: {hold.Arm.AwayWhy}" : "")}");
         }
         var tube = solve.Tube.GetValueOrDefault();
         // (what only the test views show - texts, the skin as dots - only while one's open: DrawHandDebug, DrawSkin)

@@ -125,10 +125,10 @@ public sealed partial class Plugin {
                 new Vector3(link.Side == 0 ? 1f : -1f, -.4f, -.35f));
             // Customize+ compares the drawn wrist with the solver's requested
             // transform on the next frame. Carry that reference along too.
-            if(link.Hold.HasWantedHand && Read(pose, BoneIndex(body, pose, limb.End), out var final, out var finalTurn)) {
+            if(link.Hold.Arm.HasWantedHand && Read(pose, BoneIndex(body, pose, limb.End), out var final, out var finalTurn)) {
                 var start = Vector3.Transform(link.Wrist - root, back) / scale;
                 var delta = Quaternion.Normalize(finalTurn * Quaternion.Inverse(back * link.Turn));
-                link.Hold.WantedHand *= Matrix4x4.CreateTranslation(-start) * Matrix4x4.CreateFromQuaternion(delta) *
+                link.Hold.Arm.WantedHand *= Matrix4x4.CreateTranslation(-start) * Matrix4x4.CreateFromQuaternion(delta) *
                     Matrix4x4.CreateTranslation(final);
             }
             // A paused animation can hand back this same arm next frame.

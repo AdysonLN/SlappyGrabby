@@ -224,8 +224,8 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
                 handBone[side] < count && foreBone[side] < count && PalmOf(body, pose, side, out _, out _, out palmWas[side]) && Read(pose, handBone[side], out _, out handWas[side]);
             // (where the hand wanted to be, not where the arm got it to: from the lean, a spot that was out of reach standing
             // up is reached - and a body that crouched after the hands were worked out is followed)
-            if(holding[side] && holds![side] is { } held && held.TargetFrame == renderFrame) {
-                var to = Vector3.Transform(held.TargetWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
+            if(holding[side] && holds![side] is { } held && held.Arm.TargetFrame == renderFrame) {
+                var to = Vector3.Transform(held.Arm.TargetWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
                 // (eased in with the lean, and out with it: all at once, the hand snapped as a kiss began and ended)
                 if(float.IsFinite(to.X) && float.IsFinite(to.Y) && float.IsFinite(to.Z)) palmWas[side] = Vector3.Lerp(palmWas[side], to, Math.Clamp(w, 0f, 1f));
             }

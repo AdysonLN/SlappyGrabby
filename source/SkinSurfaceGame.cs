@@ -715,7 +715,7 @@ public sealed partial class Plugin {
         spot = facing = default;
         var cloud = hold.Spot.SurfCloud;
         var mesh = hold.Spot.SurfMesh;
-        var near = hold.NewArm == true && hold.Spot.SurfClose is { Length: > 30 } close ? close : hold.Spot.SurfNear;   // (the new arm finds the skin under the fingers itself)
+        var near = hold.Arm.NewArm == true && hold.Spot.SurfClose is { Length: > 30 } close ? close : hold.Spot.SurfNear;   // (the new arm finds the skin under the fingers itself)
         if(cloud == null || mesh == null || near == null || mesh != cloud.Surface) return false;
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;

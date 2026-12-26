@@ -191,9 +191,9 @@ public sealed partial class Plugin {
     /// <summary>The ghost at a new spot, eased over from how it was drawn: its seat, the collarbone and the fingers' curl.
     /// Not its turn: the way it's in use is fallen back on where the arm comes straight at the skin (HandWay.OnSkin).</summary>
     internal static void EaseGhostFrom(HandHold hold, HandHold before) {
-        (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Shoulder) = (before.Spot.SeatLift, before.Spot.SeatSlope, before.Shoulder);
-        before.Curl.CopyTo(hold.Curl, 0);
-        before.CurlGoal.CopyTo(hold.CurlGoal, 0);
+        (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Arm.Shoulder) = (before.Spot.SeatLift, before.Spot.SeatSlope, before.Arm.Shoulder);
+        before.Arm.Curl.CopyTo(hold.Arm.Curl, 0);
+        before.Arm.CurlGoal.CopyTo(hold.Arm.CurlGoal, 0);
         (hold.PreviewWrappedAt, hold.PreviewWrapContact) = (before.PreviewWrappedAt, before.PreviewWrapContact);
     }
 
@@ -333,8 +333,8 @@ public sealed partial class Plugin {
         var anchor = Vector3.Zero;
         var anchors = 0;
         foreach(var hold in previewHolds) {
-            if(hold is not { } placed || placed.IntendedPalm == Vector3.Zero) continue;
-            anchor += placed.IntendedPalm;
+            if(hold is not { } placed || placed.Arm.IntendedPalm == Vector3.Zero) continue;
+            anchor += placed.Arm.IntendedPalm;
             anchors++;
         }
         // (its arm's still being looked for - ArmPreview.cs: the last ghost of that hand on them meanwhile, or none yet)

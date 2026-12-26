@@ -365,7 +365,7 @@ public sealed partial class Plugin {
                     going.Hold.Grip.PatTurn = new Vector3(Math.Clamp(stroke.PatTurn, -turn, turn), Math.Clamp(stroke.PatTilt, -turn, turn), Math.Clamp(stroke.PatRoll, -turn, turn));
                 }
                 // (the elbow's handle: swung round the arm's line, its own for each - as the wheel turns a hold's, sent as it)
-                going.Hold.ElbowTwist = Math.Clamp(patting ? stroke.ElbowPat : going.Hold.Finger ? stroke.ElbowFinger : stroke.ElbowStroke, -HandEditElbow, HandEditElbow);
+                going.Hold.Arm.ElbowTwist = Math.Clamp(patting ? stroke.ElbowPat : going.Hold.Finger ? stroke.ElbowFinger : stroke.ElbowStroke, -HandEditElbow, HandEditElbow);
                 // (stroking only: where it's gripped from, the thumb's end, how thick it's taken - none of it fingering)
                 if(going.Hold.Finger) continue;
                 going.Hold.Grip.GripFrom = Math.Clamp(stroke.From, 0, 2);

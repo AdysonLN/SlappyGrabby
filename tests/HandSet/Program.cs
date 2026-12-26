@@ -249,7 +249,7 @@ internal static unsafe class Program {
             h["inBoneUpdate"] = false;
             if(frame is 4 or 15 or 45) Bones(said, frame);
         }
-        said.Add($"curled|{Text((float[])Headless.Field(hold.GetType(), "Curl")!.GetValue(hold)!)}");
+        said.Add($"curled|{Text((float[])Headless.HandValue(hold, "Curl")!)}");
         return said;
     }
     private static List<(Vector3 At, Vector3 Facing)> Patch(int side, float away, float round) {
@@ -323,11 +323,10 @@ internal static unsafe class Program {
     private static void CopiedFingers() {
         var hold = Headless.New("HandHold");
         foreach(var name in new[] { "Curl", "CurlGoal" }) {
-            var field = Headless.Field(hold.GetType(), name)!;
-            var kept = (float[])field.GetValue(hold)!;
+            var kept = (float[])Headless.HandValue(hold, name)!;
             kept[4] = 0.75f;
             var copy = hold.GetType().GetMethod("Copy", Headless.Any)!.Invoke(hold, null)!;
-            var there = (float[])field.GetValue(copy)!;
+            var there = (float[])Headless.HandValue(copy, name)!;
             var same = there.SequenceEqual(kept);
             there[4] = 0;
             Check($"a hand taken into GPose keeps its {name} and can change it there alone", same && kept[4] == 0.75f);

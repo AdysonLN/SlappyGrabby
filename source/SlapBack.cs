@@ -40,7 +40,7 @@ public sealed partial class Plugin {
             slapBack[side] = null;
             // (as one that was out of reach for a while: it takes hold as it gets there, the pull with it)
             was.TakeBack();
-            (was.Weight, was.FarFor, was.Away) = (0, 0, true);
+            (was.Weight, was.Arm.FarFor, was.Away) = (0, 0, true);
             hands.Take(side, was);
         }
     }

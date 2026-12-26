@@ -607,10 +607,10 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     /// so an arm never changes from one way to the other while it's held (but for a kiss or the like, which only the plain
     /// way knows).</summary>
     internal unsafe bool NewArmFor(HandHold hold, nint actor, PoseView pose, bool local, bool afterKiss) {
-        if(hold.NewArm == false) return false;
-        hold.NewArm = local && NewArmCould(hold, actor, pose, afterKiss);
-        if(hold.NewArm != true) hold.Told = null;
-        return hold.NewArm == true;
+        if(hold.Arm.NewArm == false) return false;
+        hold.Arm.NewArm = local && NewArmCould(hold, actor, pose, afterKiss);
+        if(hold.Arm.NewArm != true) hold.Arm.Told = null;
+        return hold.Arm.NewArm == true;
     }
 
     /// <summary>...what it goes by, for the hover preview's too.</summary>
@@ -618,7 +618,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         var plain = !afterKiss && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && !Client.IsGPosing &&
             !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
             (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !needs.Kissing(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
-        return plain && (hold.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaOnly(hold.Actor)));
+        return plain && (hold.Arm.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaOnly(hold.Actor)));
         bool Fresh(nint who, ArmBody made) => Skin(who) is { } cloud && cloud.Surface == made.Mesh;
     }
 
@@ -654,12 +654,12 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         if(mine == null || mine.Frame < renderFrame - 1 || !SkeletonOf(mine.Scene.Mine, pose)) {
             if(ready == null) {
                 // (they're being redrawn, and your hand's back already: it waits for them)
-                if(hold.NewArm == true && hold.Actor != actor && hold.Weight <= 0 && !hold.Releasing && Presence.Has(hold.Actor)) {
-                    (hold.Away, hold.AwayWhy) = (true, "no arm for it (they're not drawn)");
-                    hold.Told = ToldArm.None;
+                if(hold.Arm.NewArm == true && hold.Actor != actor && hold.Weight <= 0 && !hold.Releasing && Presence.Has(hold.Actor)) {
+                    (hold.Away, hold.Arm.AwayWhy) = (true, "no arm for it (they're not drawn)");
+                    hold.Arm.Told = ToldArm.None;
                     return true;
                 }
-                (hold.NewArm, hold.Told) = (false, null);
+                (hold.Arm.NewArm, hold.Arm.Told) = (false, null);
                 return false;
             }
             armHands[side] = mine = new(ready, side);
@@ -692,7 +692,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         // (redrawn, say: their body stays where it was last, for the way back)
         var stale = scene != ready;
         if(scene.Theirs is { } theirs && !ReadThem(scene, theirs, actor)) {
-            if(scene.Input[1].Model == null) { armHands[side] = null; (hold.NewArm, hold.Told) = (false, null); return false; }
+            if(scene.Input[1].Model == null) { armHands[side] = null; (hold.Arm.NewArm, hold.Arm.Told) = (false, null); return false; }
             stale = true;
         }
         if(stale) mine.Gone = true;   // (dressed anew: let go, and taken again on the body as it is now)
@@ -723,7 +723,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
             Log.Warning(fault, "[arm] couldn't work your arm out");
             work.Fault = null;
             if(!work.Old) {
-                (armHands[side], hold.NewArm, hold.Told) = (null, false, null);
+                (armHands[side], hold.Arm.NewArm, hold.Arm.Told) = (null, false, null);
                 return false;
             }
         }
@@ -772,7 +772,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         } else mine.Halts = false;
         var halts = mine.Halts;
         // (let go on its way over to another arm: back from where it comes to a stand, not there first)
-        if(hold.Releasing && mine is { From: not null, Shown.Reaches: true, Hung: >= 1 } && hold.ElbowTwist == 0 && !(halts = mine.Over.Moves)) mine.Pose = mine.Stay();
+        if(hold.Releasing && mine is { From: not null, Shown.Reaches: true, Hung: >= 1 } && hold.Arm.ElbowTwist == 0 && !(halts = mine.Over.Moves)) mine.Pose = mine.Stay();
         if(news.Way != ArmWays.None && news.Way == (mine.From != null ? ArmWays.Over : ArmWays.There) && !mine.Going.Found) {
             if(mine.From != null) (mine.Over, work.Way) = (work.Way, mine.Over);
             else (mine.Way, work.Way) = (work.Way, mine.Way);
@@ -782,11 +782,11 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         mine.Astray = mine.Gone ? mine.Astray + dt : 0;
         var astray = mine.Gone && !stale && mine.Pose != null && mine.Astray < ArmAstrayFor;
         hold.Away = !hold.Releasing && !astray && !halts && (mine.Gone || mine.Pose == null);
-        if(hold.Away) hold.AwayWhy = $"no arm for it ({mine.State})";
+        if(hold.Away) hold.Arm.AwayWhy = $"no arm for it ({mine.State})";
         // (its elbow swung round by its owner, HoldElbow.cs: on top of the arm found, the hand where it is - told to pairs so)
         var posed = mine.Pose;
-        if(posed is { } found && hold.ElbowTwist != 0 && frame.IsValid) posed = ElbowSwungArm(rig, frame, found, hold, mine);
-        if(!hold.Releasing && (hold.Away || frame.IsValid)) hold.Told = hold.Away ? ToldArm.None : TellArm(hold, actor, rig, posed!.Value.Tell(there), mine.Spot, hold.Told);
+        if(posed is { } found && hold.Arm.ElbowTwist != 0 && frame.IsValid) posed = ElbowSwungArm(rig, frame, found, hold, mine);
+        if(!hold.Releasing && (hold.Away || frame.IsValid)) hold.Arm.Told = hold.Away ? ToldArm.None : TellArm(hold, actor, rig, posed!.Value.Tell(there), mine.Spot, hold.Arm.Told);
         if(mine.Pose == null) hold.Weight = 0;   // (one it took over from the hold before: this arm comes in from nothing)
         if(hold.Releasing && mine.Since > ArmWaysFor) mine.Weight = hold.Weight;   // (nobody to ask for its way - a body that can't be read: straight back)
         if(posed is { } arm && frame.IsValid && (hold.Weight > 0 || !hold.GoesBack && mine.Way.Found)) {
@@ -795,7 +795,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
             mine.Elbow = PlacedOf(made.Model[BoneIndex(body, pose, $"j_ude_b_{SideName[side]}")]);
             mine.Wrist = PlacedOf(made.Model[BoneIndex(body, pose, $"j_te_{SideName[side]}")]);
             // (as posed: for the elbow's handle, HoldElbow.cs)
-            hold.Joints = ArmJointsOf(pose, BoneIndex(body, pose, $"j_ude_a_{SideName[side]}"), BoneIndex(body, pose, $"j_ude_b_{SideName[side]}"),
+            hold.Arm.Joints = ArmJointsOf(pose, BoneIndex(body, pose, $"j_ude_a_{SideName[side]}"), BoneIndex(body, pose, $"j_ude_b_{SideName[side]}"),
                 BoneIndex(body, pose, $"j_te_{SideName[side]}"), Quaternion.Identity);
         } else mine.Out();
         mine.Weight = hold.Weight;
@@ -864,16 +864,16 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         var told = found.Tell(frame);
         var most = MathF.Max(ArmTwistStrain, ArmLimits.Keep(found.Angles).Most);
         for(var round = 0; round < 2; round++) {
-            var twist = round == 0 ? hold.ElbowTwist : mine.Twist;
+            var twist = round == 0 ? hold.Arm.ElbowTwist : mine.Twist;
             if(twist == 0) break;
             // (APE's swing goes the other way round the arm's line than the hold's)
             var swung = rig.Build(frame, told with { Swing = told.Swing - twist }, out var shortBy);
             if(!swung.Reaches || shortBy > 0.005f || ArmLimits.Keep(swung.Angles).Most > most) continue;
             mine.Twist = twist;
-            if(round == 1 && float.IsNaN(hold.ElbowGoal)) hold.ElbowTwist = twist;
+            if(round == 1 && float.IsNaN(hold.Arm.ElbowGoal)) hold.Arm.ElbowTwist = twist;
             return swung;
         }
-        if(float.IsNaN(hold.ElbowGoal)) hold.ElbowTwist = 0;
+        if(float.IsNaN(hold.Arm.ElbowGoal)) hold.Arm.ElbowTwist = 0;
         return found;
     }
 
@@ -960,7 +960,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     }
 
     /// <summary>A hold whose arm is worked out this way now - or one just clicked with a hand that was, which isn't settled till it's posed.</summary>
-    internal bool NewArmLive(HandHold hold, int side) => hold.NewArm != false && armHands[side] is { } hand && hand.Frame >= renderFrame - 2;
+    internal bool NewArmLive(HandHold hold, int side) => hold.Arm.NewArm != false && armHands[side] is { } hand && hand.Frame >= renderFrame - 2;
 
     /// <summary>How your upper body is leant this frame for your hands on someone, or on your own legs; back up once none is.</summary>
     /// <param name="on">It may. (A hand of yours on a table, a wall: not then, your body stays as it leans on that.)</param>
