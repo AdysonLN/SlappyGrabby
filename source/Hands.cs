@@ -1304,8 +1304,6 @@ public sealed partial class Plugin {
         return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(turn));
     }
 
-    /// <summary>The skin round a spot (the skin points round the hand, your model space): its facing averaged over
-    /// <paramref name="radius"/>, the way it curves most (round an arm / a thigh) and how rounded it is there (0 flat .. 1).</summary>
     /// <summary>A direction turned part of the way (0..1) round to another - along the arc between them, so its length and
     /// its sweep stay even for one nearly opposite (round the given axis then).</summary>
     internal static Vector3 TurnToward(Vector3 from, Vector3 to, float share, Vector3 axisIfOpposite) {
@@ -1320,6 +1318,8 @@ public sealed partial class Plugin {
         return Vector3.Normalize(Vector3.Transform(from, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), angle * Math.Clamp(share, 0f, 1f))));
     }
 
+    /// <summary>The skin round a spot (the skin points round the hand, your model space): its facing averaged over
+    /// <paramref name="radius"/>, the way it curves most (round an arm / a thigh) and how rounded it is there (0 flat .. 1).</summary>
     // (only what faces the side `outward` is on: the skin round a spot goes on round a hem or a collar's edge onto the
     // cloth's other side, which faces the opposite way - averaged in, the facing went over from step to step)
     private bool SurfaceAround(Vector3 spot, Vector3 outward, float radius, out Vector3 facing, out Vector3 roundWay, out float roundness) {
