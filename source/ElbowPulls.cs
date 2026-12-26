@@ -22,13 +22,14 @@ internal sealed class ElbowPulls {
     private Vector2 off;          // (the mouse off that spot as it was taken)
     private int facing;           // (the half it's on: 1 the camera's)
     private bool jumping;
+    private int over;             // (on to a much nearer spot: which way round, 0 not)
 
     /// <summary>Taken hold of, as it's drawn. <paramref name="mouseOff"/>: the mouse off the spot that's taken.</summary>
     internal void Take(in ArmJoints arm, int side, float along, Vector2 mouseOff) {
         line = SafeNormal(arm.Wrist - arm.Shoulder, Vector3.UnitZ);
         var from = arm.Elbow - arm.Shoulder;
         way = SafeNormal(from - line * Vector3.Dot(from, line), Vector3.Zero);
-        (angle, sign, this.along, off, facing, jumping) = (SwingWrap(arm.Swing), side == 0 ? 1 : -1, along, mouseOff, 0, false);
+        (angle, sign, this.along, off, facing, jumping, over) = (SwingWrap(arm.Swing), side == 0 ? 1 : -1, along, mouseOff, 0, false, 0);
     }
 
     /// <summary>Anything to do this frame: the mouse has moved, or it's still on its way over to where that is.</summary>
@@ -39,7 +40,7 @@ internal sealed class ElbowPulls {
         var back = SwingWrap(at - angle);
         if(MathF.Abs(back) < 1e-3f) return;
         way = Vector3.Transform(way, Quaternion.CreateFromAxisAngle(line, back * sign));
-        (angle, jumping) = (SwingWrap(at), false);
+        (angle, jumping, over) = (SwingWrap(at), false, 0);
     }
 
     /// <summary>The angle it's to have now, no further than the arm goes. <paramref name="eye"/>: the camera; <paramref name="scale"/>: the UI's.</summary>
@@ -51,7 +52,7 @@ internal sealed class ElbowPulls {
         var middle = arm.Shoulder + now * Vector3.Dot(spot - arm.Shoulder, now);
         var wide = Vector3.Distance(spot, middle);
         // (nearly straight: no way of its own to go by)
-        if(wide < 1e-3f) { jumping = false; return angle; }
+        if(wide < 1e-3f) { (jumping, over) = (false, 0); return angle; }
         var drawn = (spot - middle) / wide;
         // (the arm's gone on meanwhile: as far round it as it was)
         if(way != Vector3.Zero) way = Vector3.Transform(way, FromTo(line, now));
@@ -65,26 +66,35 @@ internal sealed class ElbowPulls {
         var faces = Vector3.Dot(way, sees);
         if(MathF.Abs(faces) > .22f) facing = MathF.Sign(faces);
         var by = ElbowToward(arm.Shoulder, middle + way * wide, arm.Wrist, goal, toScreen, sees * (facing * HalfWorth * scale));
-        // (nowhere near the mouse where that comes to rest, and there's a much nearer spot further round: on to that, the short way, not in one go)
+        // (past half a turn it goes on counting: held to the limit it came to, not to the one across)
+        var limits = arm.Room is { } most && most.Y - most.X < MathF.Tau - .01f ? most : (Vector2?)null;
+        if(limits is { } room) by = (Math.Clamp(angle + by * sign, room.X, room.Y) - angle) * sign;
+        // (nowhere near the mouse where that comes to rest, and there's a much nearer spot further round: on to that, not in one go - the short way,
+        // but through where the arm can go. Two as near, one each way: on the way it's begun, else it went to and fro between them)
         float here = Off(by), best = here, to = by;
         for(var k = 1; k < 24; k++) {
             var round = SwingWrap(k * MathF.Tau / 24);
-            if(Off(round) is var there && there < best) (best, to) = (there, round);
+            if(!Fits(round)) round -= MathF.CopySign(MathF.Tau, round);
+            if(!Fits(round)) continue;
+            if(Off(round) + (over != 0 && MathF.Sign(round) != over ? JumpFrom * scale : 0) is var there && there < best) (best, to) = (there, round);
         }
+        // (to the spot itself: with only the nearest of those tried, it came out nearer and further by turns)
+        if(to != by)
+            for(var fine = MathF.Tau / 48; fine > .01f; fine /= 2)
+                for(var turn = -1; turn <= 1; turn += 2)
+                    if(Fits(to + turn * fine) && Off(to + turn * fine) is var there && there < best) { (best, to) = (there, to + turn * fine); break; }
         var far = here - best > JumpFrom * scale;
         if(far) (by, facing) = (to, 0);
+        over = far ? MathF.Sign(by) : 0;
         if(far || jumping || MathF.Abs(by) > Nearby) {
             var step = Math.Clamp(by, -JumpPace * dt, JumpPace * dt);
             (jumping, by) = (far || step != by, step);
         }
+        Turn(by);
+        // (a limit at half a turn itself: not told as the other end of it)
+        return angle = limits != null ? angle + by * sign : SwingWrap(angle + by * sign);
 
-        // (past half a turn it goes on counting: held to the limit it came to, not to the one across)
-        var asked = angle + by * sign;
-        var held = arm.Room is { } room && room.Y - room.X < MathF.Tau - .01f ? Math.Clamp(asked, room.X, room.Y) : asked;
-        if(held != asked) jumping = false;
-        Turn(by + (held - asked) * sign);
-        return angle = SwingWrap(held);
-
+        bool Fits(float round) => limits is not { } can || angle + round * sign >= can.X && angle + round * sign <= can.Y;
         void Turn(float round) => way = Vector3.Transform(way, Quaternion.CreateFromAxisAngle(line, round));
         float Off(float round) => toScreen(middle + Vector3.Transform(way, Quaternion.CreateFromAxisAngle(line, round)) * wide) is { } at ? Vector2.Distance(at, goal) : 1e6f;
     }

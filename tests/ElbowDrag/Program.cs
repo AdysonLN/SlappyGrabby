@@ -130,12 +130,12 @@ internal static class Program {
                 }
                 Check($"stops where the arm does, and comes back with the mouse at once, {does}, side {side}", most <= 1 && stood > .95f && back < .02f, $"{most} at most, {stood} there, {back} off on the way back");
             }
-        {
-            var arm = new Arm(0, Does.Says) { Room = new(-1, 3.1f) };
+        foreach(var limit in new[] { 3.1f, MathF.BitIncrement(MathF.PI) }) {
+            var arm = new Arm(0, Does.Says) { Room = new(-1, limit) };
             var drag = new Drag(arm, Open, 0);
             var least = 0f;
             for(var k = 1; k <= 120; k++) least = MathF.Min(least, drag.To(k * .03f));
-            Check("a limit just short of half a turn: past it, it stays there, and isn't at the one across", least >= 0 && arm.Asked > 3.05f, $"{least}, {arm.Asked}");
+            Check($"a limit at about half a turn, {limit}: past it, it stays there, and isn't at the one across", least >= 0 && arm.Asked > 3.05f, $"{least}, {arm.Asked}");
         }
         {
             var drag = new Drag(new Arm(1, Does.Says), Open, 1);
@@ -176,6 +176,29 @@ internal static class Program {
             var asked = drag.To(MathF.PI);
             for(var k = 0; k < 60; k++) asked = drag.Rest();
             Check($"how much nearer the other half has to be goes by the UI's size, at {scale}", Off(asked, over) < .1f, asked);
+        }
+    }
+
+    /// <summary>From wherever it is to wherever the mouse goes in one move: it comes to rest, and there where the arm can go.</summary>
+    private static void Settles() {
+        foreach(var (name, eye) in new[] { ("open", Open), ("square to it", Flat) }) {
+            int restless = 0, missing = 0, all = 0;
+            string first = "", missed = "";
+            foreach(var side in new[] { 0, 1 })
+                foreach(var room in new[] { MathF.PI, 1.9f })
+                    for(var from = -1.85f; from < 1.9f; from += .11f)
+                        for(var to = -1.85f; to < 1.9f; to += .13f) {
+                            var arm = new Arm(side, Does.Says) { Drawn = from, Asked = from, Room = new(-room, room) };
+                            var drag = new Drag(arm, eye, side);
+                            drag.To(to);
+                            for(var k = 0; k < 90; k++) drag.Rest();
+                            all++;
+                            if(drag.Pulls.Goes(false)) { restless++; if(first == "") first = $"side {side}, room {room}, {from} to {to}"; }
+                            // (square to it another spot may be as near: by the picture)
+                            else if(Vector2.Distance(arm.On(eye, arm.Asked, 0), arm.On(eye, to, 0)) > 33) { missing++; if(missed == "") missed = $"side {side}, room {room}, {from} to {to}: at {arm.Asked}"; }
+                        }
+            Check($"flung anywhere it comes to rest, seen {name}", restless == 0, $"{restless} of {all}, {first}");
+            Check($"flung anywhere the arm can go it gets there, seen {name}", missing == 0, $"{missing} of {all}, {missed}");
         }
     }
 
@@ -228,6 +251,7 @@ internal static class Program {
         Follows();
         Stops();
         Jumps();
+        Settles();
         Halves();
         Others();
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
