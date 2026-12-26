@@ -1057,25 +1057,24 @@ public sealed partial class Plugin {
         foreach(var f in CountFields) f.SetValue(mainConfig, kept.Counts[f.Name]);
     }
 
-    /// <summary>Written off this thread, as they are now. False: the last ones are still being written.</summary>
-    private bool WriteCounts(bool wait = false) {
-        if(!wait && !countsWriting.IsCompleted) return false;
+    /// <summary>Written off this thread, as they are now. False: the last ones are still being written. (now: these after them.)</summary>
+    private bool WriteCounts(bool now = false) {
+        if(!now && !countsWriting.IsCompleted) return false;
         statsDirty = statsUnsaved = false;
         countsAhead = true;
         statsSavedAt = DateTime.UtcNow;
         var (path, counts) = (StatsFile, CountsNow());
-        countsWriting = countsWriting.ContinueWith(_ => {
+        countsWriting = filesAhead.Surely(() => {
             try { CountsFile.Write(path, counts); }
             catch(Exception ex) { countsFailed = true; Log.Warning($"[stats] couldn't be written, in the settings instead: {ex}"); }
-        }, System.Threading.Tasks.TaskScheduler.Default);
-        if(wait && !countsWriting.Wait(TimeSpan.FromSeconds(5))) countsFailed = true;
+        });
         return true;
     }
-    /// <summary>Every frame: the counts saved now and then (not on every slap).</summary>
+    /// <summary>Every frame: the counts saved now and then (not on every slap). now: unloading - what isn't written yet is, and waited for with all else.</summary>
     private void SaveStats(bool now = false) {
         SaveKnownCodes(now, now);
-        if(now ? statsDirty || statsUnsaved || !countsWriting.IsCompleted : statsDirty && (DateTime.UtcNow - statsSavedAt).TotalSeconds >= 60) WriteCounts(now);
-        // (unloading: in the settings as well - an older version run next knows only those)
+        if(now ? statsDirty || statsUnsaved : statsDirty && (DateTime.UtcNow - statsSavedAt).TotalSeconds >= 60) WriteCounts(now);
+        // (unloading: in the settings as well - an older version run next knows only those, and whether the file could be written nobody waits to hear)
         if(countsFailed || now && countsAhead) { countsFailed = countsAhead = false; Save(); }
     }
 

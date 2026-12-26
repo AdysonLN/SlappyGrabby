@@ -66,21 +66,20 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A new one, or one seen again: written within a minute (at once when you said so, or unloading).</summary>
-    private void SaveKnownCodes(bool now = false, bool wait = false) {
+    private void SaveKnownCodes(bool now = false, bool last = false) {
         if(codesFailed) (codesFailed, codesNew) = (false, true);
-        if(codesNew && (now || (DateTime.UtcNow - codesSavedAt).TotalSeconds >= 60) && (wait || codesWriting.IsCompleted)) {
+        if(codesNew && (now || (DateTime.UtcNow - codesSavedAt).TotalSeconds >= 60) && (last || codesWriting.IsCompleted)) {
             codesNew = false;
             codesSavedAt = DateTime.UtcNow;
             if(!Settings.CodesApart) Save();
             else {
                 // (as they are now: they go on changing meanwhile. Each is only ever put another in place of, never changed itself)
                 var (path, codes) = (KnownCodesFile, new Dictionary<string, CodePin>(mainConfig.CodePins));
-                codesWriting = codesWriting.ContinueWith(_ => {
+                codesWriting = filesAhead.Surely(() => {
                     try { WriteKnownCodes(path, JsonSerializer.Serialize(codes, SyncFileJson)); }
                     catch(Exception ex) { codesFailed = true; Log.Warning($"[sync] the known codes couldn't be written, tried again: {ex}"); }
-                }, TaskScheduler.Default);
+                });
             }
         }
-        if(wait) codesWriting.Wait(TimeSpan.FromSeconds(5));
     }
 }
