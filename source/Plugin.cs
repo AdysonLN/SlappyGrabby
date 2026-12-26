@@ -105,7 +105,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         propFaces = new PropFaces(() => rpScene, () => rpItems.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
         propEffects = MakePropEffects();
         holeSpots = MakeHoleSpots();
-        shaftNotes = new ShaftNotes(JiggleNote, openHoles.Note, openMouths.Note);
+        shaftNotes = new ShaftNotes(JiggleNote, openHoles, openMouths);
         dpsRecording = new DpsRecording(scene);
         dpsBender = MakeDpsBender();
         testToy = MakeTestToy();

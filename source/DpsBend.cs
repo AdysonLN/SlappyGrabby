@@ -9,24 +9,20 @@ using FFXIVClientStructs.Havok.Common.Base.Math.Vector;
 namespace GrabbySlappy;
 
 /// <summary>What a shaft in someone tells the rest: the jiggle and its sounds, the opening round it, the mouth. A body's, the test toy's.</summary>
-internal sealed record ShaftNotes(ShaftNotes.Thrust Jiggle, Action<nint, int, float, float, float> Hole, Action<nint, float, float, float> Mouth) {
+internal sealed record ShaftNotes(ShaftNotes.Thrust Jiggle, OpenHoles Holes, OpenMouths Mouths) {
     internal delegate void Thrust(nint from, nint on, int which, float far, float length, float weight, Vector3 thrust, Vector3 holeAt, float channel);
 }
 
 /// <summary>DPS: the shaft's bones bent into the spot it's in, each frame (Dps.cs has who's with whom), and what's learnt of the shaft for it: how
 /// long it is, and how far its skin goes past its last joint.</summary>
-internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recording, ShaftNotes notes, DpsBender.Others others) {
+internal sealed class DpsBender(Scene scene, HoleSpots spots, MeasuredTips measuredTips, HoleFits fits, DpsRecording recording, ShaftNotes notes, DpsBender.Others others) {
     /// <summary>What it asks others, and tells only them.</summary>
     /// <param name="Licked">A mouth on her pussy: no shaft to bend into it.</param>
     /// <param name="BreastsTurn">One shaft between several pairs of breasts, once a frame: it's these ones it's bent into.</param>
     /// <param name="Carried">Posed as they're carried, this frame.</param>
     /// <param name="LooseWithin">Further from the camera than this it's left as the game has it, m.</param>
-    /// <param name="TipPast">How far a measured shaft's skin goes past its last joint, by its chain.</param>
-    /// <param name="MouthRoom">The room in a mouth, half across, m. 0: not known.</param>
     /// <param name="Demo">The same as the notes, for the thrust sound being picked.</param>
-    /// <param name="Fit">How thick it is, half across: the opening's made to fit.</param>
-    internal sealed record Others(Func<nint, nint, bool> Licked, Func<nint, nint, bool> BreastsTurn, Func<nint, bool> Carried, float LooseWithin, Func<nint, int, float?> TipPast, Func<nint, float> MouthRoom,
-        KnotOf Knot, Action<nint, nint, int, float, float, float, Vector3> Demo, Action<nint, int, float> Fit);
+    internal sealed record Others(Func<nint, nint, bool> Licked, Func<nint, nint, bool> BreastsTurn, Func<nint, bool> Carried, float LooseWithin, KnotOf Knot, Action<nint, nint, int, float, float, float, Vector3> Demo);
     internal delegate (float At, float Hold, float Creep) KnotOf(nint from, nint on, float far, float size, float weight);
 
     private readonly ShaftAfter after = new(recording);
@@ -213,8 +209,8 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
         for(var i = 1; i <= last; i++) along[i] = along[i - 1] + Vector3.Distance(shaft.DrawnAt[i], shaft.DrawnAt[i - 1]);
         var tip = last > 0 ? along[last] - along[last - 1] : 0.03f;
         // (the skin goes on past the last joint - the glans: as far as this body's own model does, where that's known)
-        // (measured: as that has it - MeasuredSpots.cs)
-        var skinPast = others.TipPast(shaft.From, whichChain) ?? TipPast(shaft.From, whichChain);
+        // (measured: as that has it - MeasuredTips.cs)
+        var skinPast = measuredTips.Past(shaft.From, whichChain) ?? TipPast(shaft.From, whichChain);
         if(skinPast > 0) tip = MathF.Max(tip, skinPast * along[last]);
         (shaft.Tip, shaft.Length) = (tip, along[last] + tip);
         return shaft.Length >= 0.01f && float.IsFinite(shaft.Length);
@@ -255,12 +251,12 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
         var inside = shaft.Length - far;
         if(which == 2) {
             var thin = ThinIn(on, radius, girth);
-            notes.Mouth(on, inside * shaft.Size, weight, girth * thin);
+            notes.Mouths.Note(on, inside * shaft.Size, weight, girth * thin);
             return thin;
         }
-        notes.Hole(on, which, inside * shaft.Size, weight, girth);
+        notes.Holes.Note(on, which, inside * shaft.Size, weight, girth);
         // (the opening's made to fit how thick it really is - HoleFit.cs)
-        if(radius > 0f && weight > 0.5f && inside > 0f) others.Fit(on, which, radius);
+        if(radius > 0f && weight > 0.5f && inside > 0f) fits.Note(on, which, radius);
         return 1f;
     }
 
@@ -281,10 +277,10 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
     }
 
     /// <summary>The mouth: it goes in thin enough to fit the mouth it's in - its real thickness against how much room that face has inside
-    /// (MouthRoom); not measured yet: a usual one a fifth thinner, a thick one up to two fifths. Eased: the bones' scale bounces. The mouth opens
+    /// (OpenMouths); not measured yet: a usual one a fifth thinner, a thick one up to two fifths. Eased: the bones' scale bounces. The mouth opens
     /// no wider round it than that.</summary>
     private float ThinIn(nint mouth, float radius, float girth) {
-        var room = radius > 0.002f && float.IsFinite(radius) ? others.MouthRoom(mouth) : 0f;
+        var room = radius > 0.002f && float.IsFinite(radius) ? notes.Mouths.Room(mouth) : 0f;
         var want = room > 0f ? Math.Clamp(room / radius, MouthThinLeast, 1f) : MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);
         var thin = mouthThin.TryGetValue(shaft.From, out var thinWas) && float.IsFinite(thinWas) ? thinWas + (want - thinWas) * 0.2f : want;
         ByAddress.MakeRoom(mouthThin, 64, shaft.From);
