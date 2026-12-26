@@ -85,7 +85,7 @@ public sealed partial class Plugin {
 
     private PairChoices ReadTargetChoices(PairTarget target, SyncPair? pair, AutoPairPref? pref) {
         var choices = ReadChoices(pair, pref);
-        if(AudioPrefs.Overrides.TryGetValue(target.AudioKey, out var muted)) choices.Muted = muted;
+        if(pairSounds.AudioPrefs.Overrides.TryGetValue(target.AudioKey, out var muted)) choices.Muted = muted;
         return choices;
     }
 
@@ -128,8 +128,8 @@ public sealed partial class Plugin {
             SetPermissions(pref, value);
             SetAutoPaused(pref, value.Paused);
         }
-        AudioPrefs.Set(target.AudioKey, value.Muted, target.Direct ? null : target.Name);
-        RefreshPairAudio();
+        pairSounds.AudioPrefs.Set(target.AudioKey, value.Muted, target.Direct ? null : target.Name);
+        pairSounds.RefreshPairAudio();
         Save();
     }
 
@@ -210,7 +210,7 @@ public sealed partial class Plugin {
             PermissionCheck("Pause Sync", FontAwesomeIcon.Pause, ref draft.Paused);
             if(ImGui.IsItemHovered()) PluginTip.Text("Pause synchronization with this pair without removing them.");
             var configured = (draft with { Muted = null, Paused = false }) != plugin.ReadChoices(null, null);
-            var muted = draft.Muted ?? plugin.AudioPrefs.Inherited(target.Direct, configured);
+            var muted = draft.Muted ?? plugin.pairSounds.AudioPrefs.Inherited(target.Direct, configured);
             if(PermissionCheck("Mute Sounds", FontAwesomeIcon.VolumeMute, ref muted)) draft.Muted = muted;
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) draft.Muted = null;
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "Only affects what you hear.", (muted ? "Unmute" : "Mute", "LMB"), ("Restore default", "RMB"));

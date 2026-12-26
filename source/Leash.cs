@@ -341,8 +341,8 @@ public sealed partial class Plugin {
         if(config.LeashYankAnimOn && YankAnimId() is var anim and not 0)
             ((GameCharacter*)leashed)->Timeline.TimelineSequencer.PlayTimeline(anim);
         if(Chainy(TypePart(LeashSkinOf(holder, leashed)))) {
-            PlaySoundOf("chain_taut", 2, at, 1f, holder);
-            PlaySoundOf("chain_rattle", 2, at, 0.6f, holder);
+            soundPlayer.PlaySoundOf("chain_taut", 2, at, 1f, holder);
+            soundPlayer.PlaySoundOf("chain_rattle", 2, at, 0.6f, holder);
         }
         // (yours: a step toward you, and turning to you)
         if(SelfActor() is { } self && self.Address == holder) {
@@ -595,7 +595,7 @@ public sealed partial class Plugin {
         if(Targets.Target?.Address != who)
             foreach(var obj in Objects) if(obj.Address == who) { Targets.Target = obj; break; }
         // (the clip readied - a plug has none: it pops in when it's in)
-        if(Objects.LocalPlayer is { } me && TypePart(leashCarrySkin) != "plug") PlaySound("clip_click", me.Position + Vector3.UnitY * 1.1f);
+        if(Objects.LocalPlayer is { } me && TypePart(leashCarrySkin) != "plug") soundPlayer.PlaySound("clip_click", me.Position + Vector3.UnitY * 1.1f);
         // (where it goes is well below your hand - a minion on the ground: you kneel down to it - the game's own /kneel,
         // everyone sees it; moving gets you up)
         if(config.LeashKneel && Objects.LocalPlayer is { } kneeler && selfVelocity.Length() < 0.4f &&
@@ -839,7 +839,7 @@ public sealed partial class Plugin {
             leashCarryBalloon = false;
             leashReachTo = 0;
             Say(leashLines.Count > 0 ? "[Slappy & Grabby] spare leash put away." : "[Slappy & Grabby] leash put away.");
-            if(Chainy(TypePart(leashCarrySkin))) PlaySoundOf("chain_rattle", 2, self.Position + Vector3.UnitY, 0.7f);
+            if(Chainy(TypePart(leashCarrySkin))) soundPlayer.PlaySoundOf("chain_rattle", 2, self.Position + Vector3.UnitY, 0.7f);
             Log.Information("[leash] put away");
             return;
         }
@@ -861,7 +861,7 @@ public sealed partial class Plugin {
         // a free one in your hands, ready to clip on
         leashCarry = true;
         leashCarrySkin = PickedLook();
-        if(Chainy(TypePart(leashCarrySkin))) PlaySoundOf("chain_rattle", 2, self.Position + Vector3.UnitY, 0.8f);
+        if(Chainy(TypePart(leashCarrySkin))) soundPlayer.PlaySoundOf("chain_rattle", 2, self.Position + Vector3.UnitY, 0.8f);
         foreach(var h in hands) if(h is { Releasing: false }) h.Releasing = true;
         Say(leashLines.Count > 0 ? $"[Slappy & Grabby] another leash in hand ({leashLines.Count} on) - clip it on someone too."
             : "[Slappy & Grabby] leash in hand - hold the hold hands key, or Ctrl / Alt + click someone's throat, to clip it on.");
@@ -897,7 +897,7 @@ public sealed partial class Plugin {
         crotchPicked = 0;
         leashLines.Add(added);
         Count(ref config.StatLeashesClipped);
-        if(TypePart(added.Skin) == "plug") PlaySound("plug_pop", (Vector3)((GameObjectStruct*)who)->Position + Vector3.UnitY * 0.9f);   // (in it goes)
+        if(TypePart(added.Skin) == "plug") soundPlayer.PlaySound("plug_pop", (Vector3)((GameObjectStruct*)who)->Position + Vector3.UnitY * 0.9f);   // (in it goes)
         leashPickWindow.IsOpen = false;   // (the picker's done with: it's on someone)
         RenumberLeashes();
         leashCarry = false;
@@ -1107,7 +1107,7 @@ public sealed partial class Plugin {
                 if(leashed != 0 && !reached) {
                     var popped = TypePart(LeashSkinOf(holder, leashed)) == "plug";
                     if(!popped || SelfActor() is not { } popper || popper.Address != holder)   // (yours popped as it went on)
-                    PlaySound(popped ? "plug_pop" : "clip_click", (Vector3)((GameObjectStruct*)leashed)->Position + Vector3.UnitY * (popped ? 0.9f : 1.4f), 1, popped ? 0 : 0.75f, source: holder);
+                    soundPlayer.PlaySound(popped ? "plug_pop" : "clip_click", (Vector3)((GameObjectStruct*)leashed)->Position + Vector3.UnitY * (popped ? 0.9f : 1.4f), 1, popped ? 0 : 0.75f, source: holder);
                     BendOnce(leashed, holder, side);
                 }
             }
@@ -1572,10 +1572,10 @@ public sealed partial class Plugin {
             var tight = freeSpan >= link * free * 0.97f;
             var middle = at[LeashBones / 2];
             if(Chainy(type)) {
-                if(tight && !rope.WasTight && nowSeconds - rope.TautAt > 1.2) { rope.TautAt = nowSeconds; PlaySoundOf("chain_taut", 2, middle, 0.8f, holder); }
+                if(tight && !rope.WasTight && nowSeconds - rope.TautAt > 1.2) { rope.TautAt = nowSeconds; soundPlayer.PlaySoundOf("chain_taut", 2, middle, 0.8f, holder); }
                 if(rope.Motion > 0.25f && nowSeconds >= rope.NextJingle) {
                     rope.NextJingle = nowSeconds + 0.3 + random.NextDouble() * 0.35;
-                    PlaySoundOf("chain_soft", 5, middle, Math.Clamp(rope.Motion / 1.5f, 0.25f, 0.8f), holder);
+                    soundPlayer.PlaySoundOf("chain_soft", 5, middle, Math.Clamp(rope.Motion / 1.5f, 0.25f, 0.8f), holder);
                 }
             }
             rope.WasTight = tight;

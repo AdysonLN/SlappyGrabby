@@ -127,7 +127,7 @@ public sealed partial class Plugin {
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
         if(minionDragging != null && (!down || !ctrl || !lines.Contains(minionDragging))) {
             if(lines.Contains(minionDragging) && minionDragging.MinionRest is { } placed && MinionSpotNow(minionDragging.Actor, placed, out var at, out _))
-                PlaySound("clip_click", at, 0.6f, 0.75f);
+                soundPlayer.PlaySound("clip_click", at, 0.6f, 0.75f);
             minionDragging = null;
             return down;
         }

@@ -5,11 +5,14 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-// Sounds: short clips built into the plugin (Sounds/*.wav, embedded in the dll), mixed and played by the plugin
-// itself (NAudio) - quieter with distance, panned left / right as seen from the camera, and as loud as the game's own
-// sound effects are set (master x sound effects volume). Asked for from anywhere (the bone update too); played from the
-// UI thread.
-public sealed partial class Plugin {
+/// <summary>Sounds: short clips built into the plugin (Sounds/*.wav, embedded in the dll), mixed and played by the plugin
+/// itself (NAudio) - quieter with distance, panned left / right as seen from the camera, and as loud as the game's own
+/// sound effects are set (master x sound effects volume). Asked for from anywhere (the bone update too); played from the
+/// UI thread. What plays them: SoundEngine.cs.</summary>
+/// <param name="config">Yours: what an actor's say has no part in it.</param>
+/// <param name="MoanClip">A take out of a voice's file: the voice, the take's name. Null: not read yet.</param>
+/// <param name="goesOn">What goes on sounding from the props, once a frame.</param>
+internal sealed class Sounds(Settings config, SoundEngine sounds, Scene scene, PairSounds pairSounds, Func<string, string, float[]?> MoanClip, Action goesOn) {
     private readonly ConcurrentQueue<(string Name, Vector3? At, float Volume, float Offset, bool Fx, bool Voice, float? Far, nint Source)> soundQueue = new();
     private readonly ConcurrentQueue<(float[] Clip, Vector3? At, float Volume, float Far, bool Fx, nint Source)> demoQueue = new();
 
@@ -17,7 +20,7 @@ public sealed partial class Plugin {
     /// <paramref name="offset"/> seconds into it.
     /// <paramref name="voice"/>: as loud as the game's voices are set (the moans) - anything else, its sound effects.
     /// <paramref name="dps"/>: a DPS sound whatever its name says (the licks: kisses' wet ones).</summary>
-    private void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false, bool dps = false, float? far = null, nint source = 0) {
+    internal void PlaySound(string name, Vector3? at = null, float volume = 1, float offset = 0, bool fx = false, bool voice = false, bool dps = false, float? far = null, nint source = 0) {
         if(!(dps ? config.SoundDps : SoundKindOn(name))) return;
         if(!dps && LeashSound(name)) {
             if(!config.SoundChainMoving && name.StartsWith("chain_soft_", StringComparison.Ordinal)) return;   // (the clink while it swings: its own switch)
@@ -27,11 +30,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>...one whose samples are there already (the DPS's own: DpsSounds.cs), whatever kinds are turned on.</summary>
-    private void PlayClip(float[] clip, Vector3? at, float volume, float far, bool fx, nint source) => demoQueue.Enqueue((clip, at, volume, far, fx, source));
+    internal void PlayClip(float[] clip, Vector3? at, float volume, float far, bool fx, nint source) => demoQueue.Enqueue((clip, at, volume, far, fx, source));
 
     /// <summary>What was asked for and hasn't begun isn't played any more, and what's sounding of the pairs stops.</summary>
-    private void ClearSounds() {
-        ClearPairAudio();
+    internal void ClearSounds() {
+        pairSounds.ClearPairAudio();
         soundQueue.Clear();
         demoQueue.Clear();
     }
@@ -55,7 +58,7 @@ public sealed partial class Plugin {
     /// <summary>A DPS sound of this one's (their moan, the impact or the sucks on them) heard: other people's turned off
     /// (Settings, Sound) - only those of the scene you're in: you, the ones in a DPS with you, the ones in a DPS with
     /// them, and so on. GPose: all (only you pose those). (The bone update too: the arrays as they are now, read once.)</summary>
-    private bool DpsSoundHeard(nint owner) {
+    internal bool DpsSoundHeard(nint owner) {
         if(config.SoundDpsOthers || Client.IsGPosing) return true;
         if(SelfActor() is not { } self) return false;
         if(owner == self.Address) return true;
@@ -74,26 +77,26 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One of several takes, at random (e.g. "chain_soft" -> chain_soft_1 .. _5).</summary>
-    private void PlaySoundOf(string family, int takes, Vector3? at = null, float volume = 1, nint source = 0) =>
+    internal void PlaySoundOf(string family, int takes, Vector3? at = null, float volume = 1, nint source = 0) =>
         PlaySound($"{family}_{Random.Shared.Next(1, takes + 1)}", at, volume, source: source);
 
     /// <summary>Every frame (UI): what was asked for, started.</summary>
-    private void UpdateSounds() {
-        sounds.Step(ReverbAsSet(config));
+    internal void UpdateSounds() {
+        sounds.Step(SoundFx.ReverbAsSet(config));
         UpdateSoundHush();
-        SweepPairAudio();
+        pairSounds.SweepPairAudio();
         while(soundQueue.TryDequeue(out var s)) {
             try {
-                if(AllowSound(s.Source, out var channel))
+                if(pairSounds.AllowSound(s.Source, out var channel))
                     StartSound(s.Name, s.At, s.Volume, s.Offset, s.Fx, s.Voice, s.Far, channel);
             }
             catch(Exception ex) { SoundFailed(ex); }
         }
-        try { propEffects.Loops(); } catch(Exception ex) { SoundFailed(ex); }
+        try { goesOn(); } catch(Exception ex) { SoundFailed(ex); }
         while(demoQueue.TryDequeue(out var d)) {
             if(sounds.Hush.Se) continue;
             try {
-                if(AllowSound(d.Source, out var channel))
+                if(pairSounds.AllowSound(d.Source, out var channel))
                     StartClip(d.Clip, d.At, d.Volume, 0f, d.Fx, false, d.Far, channel);
             }
             catch(Exception ex) { SoundFailed(ex); }
@@ -118,12 +121,12 @@ public sealed partial class Plugin {
         var gain = volume * config.SoundVolume * GameSoundVolume(voice) * SoundFrom(at, far, out var pan, out var heard);
         if(gain <= 0.001f) return;
         // (the room: duller and more reverb further off - the DPS impacts, or every sound)
-        var (smooth, send) = fx || (config.SfxAll && config.RoomEcho) ? SoundRoom(config, heard) : (1f, 0f);
+        var (smooth, send) = fx || (config.SfxAll && config.RoomEcho) ? SoundFx.SoundRoom(config, heard) : (1f, 0f);
         sounds.Play(clip, offset, gain, pan, voice, smooth, send, channel);
     }
 
     /// <summary>How much of it there is from here, on which side, how far off it is.</summary>
-    private float SoundFrom(Vector3? at, float? far, out float pan, out float? heard) {
+    internal float SoundFrom(Vector3? at, float? far, out float pan, out float? heard) {
         var gain = 1f;
         pan = 0f;
         heard = null;
@@ -167,7 +170,7 @@ public sealed partial class Plugin {
 
     /// <summary>The game's own loudness (master x sound effects - or x voice, for the moans; 0..1, and nothing if either's
     /// muted in the game) - 1 if it can't be read.</summary>
-    private float GameSoundVolume(bool voice = false) {
+    internal float GameSoundVolume(bool voice = false) {
         try {
             float v = 1;
             if(GameConfig.System.TryGet("SoundMaster", out uint master)) v *= master / 100f;
@@ -179,12 +182,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A clip's samples - null: not read yet, there's nothing to play till then.</summary>
-    private float[]? SoundClip(string name) {
+    internal float[]? SoundClip(string name) {
         if(name.LastIndexOf('_') is not (> 0 and var cut) || !MoanCues.ContainsKey(name[..cut])) return sounds.Clips.Of(name);
         return MoanClip(name[..cut], name);   // (a take out of a voice's file)
     }
 
-    private static void ClipBad(string name, Exception? ex) {
+    internal static void ClipBad(string name, Exception? ex) {
         if(ex == null) Log.Warning($"[sound] no sound called {new OurText(name)}");
         else Log.Warning($"[sound] {new OurText(name)} can't be read, left out for a while: {ex}");
     }

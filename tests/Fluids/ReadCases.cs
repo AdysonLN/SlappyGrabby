@@ -50,7 +50,8 @@ internal static class ReadCases {
         Check("one read ahead: there the first time", Clip("Of", "shutter") is { Length: > 0 });
         clips.GetType().GetMethod("Ahead", Headless.Any)!.Invoke(clips, ["invented"]);
         Check("one that isn't there: nothing, read ahead or asked for", Clip("Of", "invented") == null);
-        Check("a voice's take: once its voice is read, as long as it says", h.Call("SoundClip", "moan_soft_2") == null && Soon(() => h.Call("SoundClip", "moan_soft_2") is float[] { Length: 37044 }));
+        object? Take() { var player = h.Get("soundPlayer")!; return player.GetType().GetMethod("SoundClip", Headless.Any)!.Invoke(player, ["moan_soft_2"]); }
+        Check("a voice's take: once its voice is read, as long as it says", Take() == null && Soon(() => Take() is float[] { Length: 37044 }));
         var names = ((IEnumerable<string>)clips.GetType().GetMethod("Names", Headless.Any)!.Invoke(null, null)!).ToList();
         var empty = names.Where(n => clips.GetType().GetMethod("ReadClip", Headless.Any)!.Invoke(null, [n]) is not float[] { Length: > 0 }).ToList();
         Check($"all {names.Count} clips in the dll can be read", names.Count > 0 && empty.Count == 0, string.Join(", ", empty));

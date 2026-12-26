@@ -38,7 +38,7 @@ public sealed partial class Plugin {
             if(prefs.Muted(row.AudioKey,direct,row.CustomPermissions) == muted) continue;
             bool? value = prefs.Inherited(direct,row.CustomPermissions) == muted ? null : muted;
             prefs.Set(row.AudioKey,value,direct ? null : row.Name);
-            if(muted) StopPairAudio(row.AudioKey);
+            if(muted) pairSounds.StopPairAudio(row.AudioKey);
         }
     }
 
@@ -64,14 +64,14 @@ public sealed partial class Plugin {
         var body = width - (direct.HasValue ? 2 : 1) * button;
         if(ImGui.InvisibleButton("##group", new Vector2(body, height))) open = !open;
         if(direct is bool isDirect) {
-            var prefs = AudioPrefs;
+            var prefs = pairSounds.AudioPrefs;
             var muted = isDirect ? prefs.DirectMuted : VisibleMuted(prefs);
             ImGui.SetCursorScreenPos(at + new Vector2(body, (height - ImGui.GetFrameHeight()) / 2));
             ImGui.BeginDisabled(!isDirect && total == 0);
             if(Speaker(isDirect ? "directSound" : "visibleSound", muted)) {
                 if(isDirect) {
                     prefs.DirectMuted = !muted;
-                    RefreshPairAudio();
+                    pairSounds.RefreshPairAudio();
                 } else SetVisibleMuted(prefs,!muted);
                 changed = true;
             }
@@ -114,8 +114,8 @@ public sealed partial class Plugin {
     private bool PairIndicators(string key, SyncPair? direct, ref bool changed, string? autoName = null) {
         var choices = ReadChoices(direct, direct == null ? AutoPrefShown(key) : null);
         var customized = (choices with { Paused = false }) != ReadChoices(null, null);
-        var muted = AudioPrefs.Muted(key, direct != null, customized);
-        if(!muted && HeardUntil(key) is > 0 and var until) {
+        var muted = pairSounds.AudioPrefs.Muted(key, direct != null, customized);
+        if(!muted && pairSounds.HeardUntil(key) is > 0 and var until) {
             var age = Environment.TickCount64 - until;
             if(age < 30000) {
                 ImGui.SameLine();
@@ -123,7 +123,7 @@ public sealed partial class Plugin {
                 var size = new Vector2(ImGui.GetFrameHeight());
                 var center = ImGui.GetCursorScreenPos() + size / 2;
                 if(ImGui.InvisibleButton("##muteActiveSound", size)) {
-                    SetPairMute(key, true, autoName);
+                    pairSounds.SetPairMute(key, true, autoName);
                     changed = true;
                     muted = true;
                 } else {
@@ -162,7 +162,7 @@ public sealed partial class Plugin {
         var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
         if(ImGui.IsItemHovered()) PluginTip.Action(muted ? "Unmute" : "Mute");
         if(!toggle && !reset) return false;
-        SetPairMute(key, reset ? null : !muted, autoName);
+        pairSounds.SetPairMute(key, reset ? null : !muted, autoName);
         return true;
     }
 

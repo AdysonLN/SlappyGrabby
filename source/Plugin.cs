@@ -60,6 +60,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly SkinNow skinNow;
     private readonly RenderOrder renderOrder;
     private readonly SoundEngine sounds;
+    private readonly PairSounds pairSounds;
+    private readonly Sounds soundPlayer;
     private readonly OwnObjects ownObjects;
     private readonly HeldPlayers heldPlayers;
     private readonly PropFaces propFaces;
@@ -68,11 +70,14 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     public Plugin() {
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
+        store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
         unsafe { skinNow = new SkinNow(new() { Crouched = CrouchedLately, CrouchedHung = CrouchedHung, PhoneDrawn = PhoneDrawn, PhoneHung = PhoneHungShift }); }
         renderOrder = new RenderOrder(OnRender);
-        sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, ClipBad), AudioSessions.WhereTo,
+        sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, Sounds.ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };
+        pairSounds = new PairSounds(mainConfig, SenderOf, AutoConfigured);
+        soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, MoanClip, () => propEffects!.Loops());
         overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perfOn);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
         var penumbra = new ActorPenumbra();
@@ -84,7 +89,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, RpModelOf, () => rpFolder);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
             new(LooseZone, LooseMay, LooseReady, LooseDoubt, LooseFilesGone, LooseGiven, RpType, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.Arrived, LooseBack, () => rpTestN > 0));
-        store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         StartSupportLog();
         LoadKnownCodes();
         LoadCounts();

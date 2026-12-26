@@ -310,7 +310,7 @@ public sealed partial class Plugin {
                 visiblePairs.Add(new(peer.Ident,name,address,pair.Paused ? PairState.Paused : PairState.Online,pair));
         }
 
-        var audio = AudioPrefs;
+        var audio = pairSounds.AudioPrefs;
         foreach(var uid in autoPairUids) {
             if(!AutoOnly(uid) || !syncPeers.TryGetValue(uid,out var peer) || !peer.Online || peer.Ident.Length == 0) continue;
             AddAuto(peer.Ident,AutoPrefFor(peer.Ident),true);
@@ -404,7 +404,7 @@ public sealed partial class Plugin {
             PairStatus(paused, status == PairState.Online);
             var muted = PairIndicators(ident, null, ref changed, name);
             ImGui.TableNextColumn();
-            var configured = paused || custom || AudioPrefs.Overrides.ContainsKey(ident);
+            var configured = paused || custom || pairSounds.AudioPrefs.Overrides.ContainsKey(ident);
             changed |= PairSettingsMenu(ident, null, out var forget, name, configured);
             if(forget) reset = ident;
             changed |= PairSpeaker(ident, muted, name);
@@ -420,12 +420,12 @@ public sealed partial class Plugin {
         if(remove != null) { RemoveDirectPair(remove); changed = true; }
         // (back to the defaults: their own settings forgotten - and not paused any more)
         if(reset != null) {
-            AudioPrefs.Set(reset, null);
+            pairSounds.AudioPrefs.Set(reset, null);
             config.AutoPairPrefs.RemoveAll(p => p.Ident == reset);
             autoAskedAt = default;
             changed = true;
         }
-        if(changed) RefreshPairAudio();
+        if(changed) pairSounds.RefreshPairAudio();
         return changed;
     }
 }

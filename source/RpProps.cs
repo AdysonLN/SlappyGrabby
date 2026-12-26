@@ -559,7 +559,7 @@ public sealed partial class Plugin {
         var shown = new PropPicture(overlay, GhostHostReady, () => PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => RpScreenRests, () => viewSize);
         var air = new SmokeAir(new Random());
         var flash = new PropFlash(rpItems, () => rpRigs, new(who => RpModelOf(who, RpFlashSlot), who => StandInOf(who, RpFlashSlot), RpPutBones, ObjectAlive));
-        var heard = new PropSounds(seen, sounds, new((name, at, volume, far, source) => PlaySound(name, at, volume, far: far, source: source), AllowSound, () => config.SoundVolume * GameSoundVolume(), SoundFrom, SoundClip),
+        var heard = new PropSounds(seen, sounds, new((name, at, volume, far, source) => soundPlayer.PlaySound(name, at, volume, far: far, source: source), pairSounds.AllowSound, () => config.SoundVolume * soundPlayer.GameSoundVolume(), soundPlayer.SoundFrom, soundPlayer.SoundClip),
             () => config.RpSounds, air.Chance);
         return new PropEffects(seen, shown, air, flash, heard, () => config.RpSmoke);
     }

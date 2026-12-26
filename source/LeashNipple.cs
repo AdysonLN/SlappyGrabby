@@ -89,7 +89,7 @@ public sealed partial class Plugin {
         // (let go, Ctrl up, or the leash gone: the clamps stay where they were put)
         if(nippleDragging != null && (!down || !ctrl || !lines.Contains(nippleDragging))) {
             if(lines.Contains(nippleDragging) && nippleDragging.NippleRest is { } placed && NippleSpotNow(nippleDragging.Actor, placed, 0, out var clampAt, out _))
-                PlaySound("clip_click", clampAt, 0.6f, 0.75f);
+                soundPlayer.PlaySound("clip_click", clampAt, 0.6f, 0.75f);
             Log.Information($"[leash] nipple clamps placed on {Who(nippleDragging.Actor)}");
             nippleDragging = null;
             return down;   // (the button still down: not a grab starting under it)

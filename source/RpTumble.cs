@@ -235,8 +235,8 @@ public sealed partial class Plugin {
         var now = RpClock;
         if(k.Speed < .6f || now - rpKnockAt < .05 && k.Speed < 2.5f || !rpItems.TryGetValue(k.Id, out var item) || RpShape(item.P) is not { Sounds: "glass" or "ball" } s) return;
         rpKnockAt = now;
-        if(s.Sounds == "ball") PlaySound("rp_knock_basketball", k.At, Math.Clamp(k.Speed / 8, .06f, .45f), far: 11, source: (nint)item.P.Owner);
-        else PlaySound("rp_knock_glass", k.At, Math.Clamp(k.Speed / 5, .08f, .7f), far: 14, source: (nint)item.P.Owner);
+        if(s.Sounds == "ball") soundPlayer.PlaySound("rp_knock_basketball", k.At, Math.Clamp(k.Speed / 8, .06f, .45f), far: 11, source: (nint)item.P.Owner);
+        else soundPlayer.PlaySound("rp_knock_glass", k.At, Math.Clamp(k.Speed / 5, .08f, .7f), far: 14, source: (nint)item.P.Owner);
     }
 
     // ---------------------------------------------------------------- pairs

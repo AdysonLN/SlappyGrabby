@@ -33,8 +33,12 @@ public sealed class PairAudioSettings {
     }
 }
 
-public sealed partial class Plugin {
-    private PairAudioSettings AudioPrefs {
+/// <summary>Which of the pairs are heard: muted one by one, by their group or all of them, as this character has it. A channel for each who's
+/// heard, so that what's sounding of them can be stopped, and it's known when they last were.</summary>
+/// <param name="SenderOf">Whose sounds a character's are: their key in those settings, and whether they're a direct pair. Null: no pair's. No key: not to be heard.</param>
+/// <param name="AutoConfigured">An auto pair (by their character) has choices of its own.</param>
+internal sealed class PairSounds(Settings mainConfig, Func<nint, (string Key, bool Direct)?> SenderOf, Func<string, bool> AutoConfigured) {
+    internal PairAudioSettings AudioPrefs {
         get {
             var owner = mainConfig.SyncOwner;
             if(!mainConfig.PairAudio.TryGetValue(owner, out var prefs))
@@ -47,7 +51,7 @@ public sealed partial class Plugin {
     private long nextAudioSweep;
 
     /// <summary>A sound of this one's may be heard, and through which channel (null: nobody's of the pairs).</summary>
-    private bool AllowSound(nint source, out PairChannel? channel) {
+    internal bool AllowSound(nint source, out PairChannel? channel) {
         channel = null;
         if(source == 0 || SenderOf(source) is not { } sender) return true;
         var (key, direct) = sender;
@@ -57,29 +61,29 @@ public sealed partial class Plugin {
     }
 
     /// <summary>When a sound of theirs was last heard, or will have been to its end (Environment.TickCount64) - 0: none lately.</summary>
-    private long HeardUntil(string key) => pairChannels.TryGetValue(key, out var channel) ? channel.Until : 0;
+    internal long HeardUntil(string key) => pairChannels.TryGetValue(key, out var channel) ? channel.Until : 0;
 
     /// <summary>One pair muted or not, or (null) as their group is. What's sounding of a muted one stops.</summary>
-    private void SetPairMute(string key, bool? muted, string? autoName) {
+    internal void SetPairMute(string key, bool? muted, string? autoName) {
         AudioPrefs.Set(key, muted, autoName);
         if(AudioPrefs.Muted(key, autoName == null, autoName != null && AutoConfigured(key))) StopPairAudio(key);
     }
 
-    private void StopPairAudio(string key) {
+    internal void StopPairAudio(string key) {
         if(pairChannels.Remove(key, out var channel)) channel.Stopped = true;
     }
 
-    private void ClearPairAudio() {
+    internal void ClearPairAudio() {
         foreach(var channel in pairChannels.Values) channel.Stopped = true;
         pairChannels.Clear();
     }
 
-    private void RefreshPairAudio() {
+    internal void RefreshPairAudio() {
         foreach(var (key, channel) in pairChannels)
             if(AudioPrefs.AllMuted || AudioPrefs.Muted(key, channel.Direct, !channel.Direct && AutoConfigured(key))) StopPairAudio(key);
     }
 
-    private void SweepPairAudio() {
+    internal void SweepPairAudio() {
         var now = Environment.TickCount64;
         if(pairChannels.Count == 0 || now < nextAudioSweep) return;
         nextAudioSweep = now + 5000;
@@ -87,7 +91,7 @@ public sealed partial class Plugin {
             if(now - Math.Max(channel.Created, channel.Until) > 30000) StopPairAudio(key);
     }
 
-    private void PromoteAudio(string uid, string ident) {
+    internal void PromoteAudio(string uid, string ident) {
         if(ident.Length == 0) return;
         AudioPrefs.Promote(ident, uid);
         StopPairAudio(ident);

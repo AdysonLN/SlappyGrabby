@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // (the sticky set is the default now; the old default kept as Silky, put last so everyone's picks and a pair's sent number stay the same)
     internal static readonly string[] PlapNames = { "Default Plaps", "Thick Plaps", "Hard Plaps", "Sloppy Plaps", "Sexy Plaps", "Hyper Plaps", "Knot Plap", "Silky Plaps" };
-    private static readonly string[] PlapFamilies = { "plap_sticky", "plap_thick", "plap_hard", "plap_sloppy", "plap_sexy", "plap_hyper", "plap_knot", "plap_default" };
+    internal static readonly string[] PlapFamilies = { "plap_sticky", "plap_thick", "plap_hard", "plap_sloppy", "plap_sexy", "plap_hyper", "plap_knot", "plap_default" };
     private readonly Dictionary<string, int> plapTakes = new();
     private int plapLast = -1;
 
@@ -44,7 +44,7 @@ public sealed partial class Plugin {
     /// <summary>An impact's sound, as loud as the two came together (a take other than the last one).</summary>
     private void PlayPlap(nint receiver, Vector3 at, float speed) {
         var (on, sound, boost, echo) = PlapSettingsOf(receiver);
-        if(!on || !DpsSoundHeard(receiver)) return;
+        if(!on || !soundPlayer.DpsSoundHeard(receiver)) return;
         var pick = Math.Clamp(sound, 0, PlapFamilies.Length - 1);
         var family = PlapFamilies[pick];
         var takes = PlapTakes(family);
@@ -52,6 +52,6 @@ public sealed partial class Plugin {
         var take = random.Next(1, takes + 1);
         if(takes > 1 && take == plapLast) take = take % takes + 1;
         plapLast = take;
-        PlaySound($"{family}_{take}", at, Math.Clamp(0.55f + speed * 0.45f, 0.55f, 1.1f) * 2f * Math.Clamp(boost, 0f, 2f), fx: echo, source: receiver, far: HeardWithin(mainConfig.PlapFar, 16f));
+        soundPlayer.PlaySound($"{family}_{take}", at, Math.Clamp(0.55f + speed * 0.45f, 0.55f, 1.1f) * 2f * Math.Clamp(boost, 0f, 2f), fx: echo, source: receiver, far: HeardWithin(mainConfig.PlapFar, 16f));
     }
 }

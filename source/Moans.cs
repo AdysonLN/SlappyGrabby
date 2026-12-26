@@ -208,14 +208,14 @@ public sealed partial class Plugin {
             var take = MoanTake(family, v.TakeEnergy, v.Last, available);
             if(take == 0) { v.BreatheUntil(now + Math.Clamp(available, .05, 1.5)); continue; }
             var name = $"{family}_{take}";
-            var clip = SoundClip(name);
+            var clip = soundPlayer.SoundClip(name);
             if(clip is not { Length: > 0 }) continue;
             v.Last = take;
             var start = clock.Elapsed.TotalSeconds;
             v.Started(start, clip.Length / (double)SoundRate, rate, pace, random);
             if(faceVoices.Count < 64) faceVoices.Enqueue((actor, start, clip));
             var gain = .78f + .22f * v.TakeEnergy + .08f * random.NextSingle();
-            if(DpsSoundHeard(actor)) PlaySound(name, HeadWorld(actor), Math.Clamp(volume, 0f, 2f) * gain,
+            if(soundPlayer.DpsSoundHeard(actor)) soundPlayer.PlaySound(name, HeadWorld(actor), Math.Clamp(volume, 0f, 2f) * gain,
                 fx: PlapSettingsOf(actor).Echo, voice: true, source: actor, far: HeardWithin(mainConfig.MoanFar, 13f));
         }
         faceActivity = activity;
@@ -271,7 +271,7 @@ public sealed partial class Plugin {
         MoanReady(family);   // (read as soon as it's shown: there by the first click)
         if(ImGui.Button("Hear one##moantry") && SelfActor() is { } me) {
             var takes = MoanTakes(family);
-            if(takes > 0) PlaySound($"{family}_{random.Next(1, takes + 1)}", HeadWorld(me.Address), Math.Clamp(config.MoanVolume, 0f, 2f), fx: config.RoomEcho, voice: true, far: HeardWithin(mainConfig.MoanFar, 13f));
+            if(takes > 0) soundPlayer.PlaySound($"{family}_{random.Next(1, takes + 1)}", HeadWorld(me.Address), Math.Clamp(config.MoanVolume, 0f, 2f), fx: config.RoomEcho, voice: true, far: HeardWithin(mainConfig.MoanFar, 13f));
         }
         if(!config.MoanOn) ImGui.EndDisabled();
         return changed;

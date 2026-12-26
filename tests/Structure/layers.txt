@@ -259,6 +259,7 @@
   IdlePose
   McdfLook
   McdfReader
+  PairSounds
   Part
   PhoneArmSolver
   PhoneGlide
@@ -326,6 +327,8 @@
   SmokeFit
   SoapBubbles
   SoundDemoSet
+  SoundFx
+  Sounds
   StandardMovement
   StandardWhy
   StatTitle
@@ -473,7 +476,6 @@
   MountRelease.cs
   MouthFace.cs
   Oral.cs
-  PairAudio.cs
   PairBreak.cs
   PairCopies.cs
   PairEmoteMotion.cs
@@ -579,8 +581,6 @@
   SoftLog.cs
   SoloClimax.cs
   SoundDemo.cs
-  SoundFx.cs
-  Sounds.cs
   StringDrip.cs
   StrokeFollow.cs
   SurfaceBody.cs

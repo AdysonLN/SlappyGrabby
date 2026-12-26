@@ -100,8 +100,8 @@ public sealed partial class Plugin {
 
         if(reset) {
             choices = ReadChoices(null, null);
-            AudioPrefs.Set(key, null);
-            if(direct != null && AudioPrefs.DirectMuted) StopPairAudio(key);
+            pairSounds.AudioPrefs.Set(key, null);
+            if(direct != null && pairSounds.AudioPrefs.DirectMuted) pairSounds.StopPairAudio(key);
         }
         if(!changed && !reset) return false;
         if(direct != null) SetPermissions(direct, choices);

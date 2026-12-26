@@ -1093,7 +1093,7 @@ public sealed partial class Plugin {
 
     /// <summary>A slap's sound, there: one of the takes at random (none there yet: nothing).</summary>
     private void SlapSound(Vector3 at, nint source = 0) {
-        if(sounds.Clips.SlapTakes() is var takes and > 0) PlaySound($"slap_{random.Next(1, takes + 1)}", at, 0.9f, source: source);
+        if(sounds.Clips.SlapTakes() is var takes and > 0) soundPlayer.PlaySound($"slap_{random.Next(1, takes + 1)}", at, 0.9f, source: source);
     }
 
     /// <summary>A slap with your hand (the button's - both for a group slap): it swings in, the hit when it lands, and

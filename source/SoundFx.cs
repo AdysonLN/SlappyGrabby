@@ -9,9 +9,9 @@ namespace GrabbySlappy;
 // more of it the further off a sound is; and a sound further off duller too (its highs rolled off). Which sounds: the
 // DPS impacts of whoever has Room echo ticked (the one entered's - sent to pairs) - or, the dev's tick, all of yours.
 // How it sounds: the dev window's Sound FX tab.
-public sealed partial class Plugin {
+internal static class SoundFx {
     /// <summary>One sound's room: how muffled (a one-pole low-pass's step, 1: none) and how much of it goes to the reverb.</summary>
-    private static (float Smooth, float Send) SoundRoom(Settings config, float? distance) {
+    internal static (float Smooth, float Send) SoundRoom(Settings config, float? distance) {
         var far = Math.Clamp(config.SoundDistance, 5f, 35f);
         var t = distance is { } d ? Math.Clamp(d / far, 0f, 1f) : 0f;
         var cutoff = 18000f + (Math.Clamp(config.SfxFarCutoff, 500f, 18000f) - 18000f) * t * Math.Clamp(config.SfxMuffle, 0f, 1f);
@@ -21,11 +21,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The reverb as it's set now.</summary>
-    private static ReverbSet ReverbAsSet(Settings config) => new(Math.Clamp(config.SfxReverb, 0f, 1.5f), Math.Clamp(config.SfxRoom, 0f, 1f), Math.Clamp(config.SfxDamp, 0f, 1f),
+    internal static ReverbSet ReverbAsSet(Settings config) => new(Math.Clamp(config.SfxReverb, 0f, 1.5f), Math.Clamp(config.SfxRoom, 0f, 1f), Math.Clamp(config.SfxDamp, 0f, 1f),
         Math.Clamp(config.SfxWidth, 0f, 1f), (int)(Math.Clamp(config.SfxPreDelayMs, 0f, 100f) * SoundRate / 1000f));
 
     /// <summary>The dev window's Sound FX tab.</summary>
-    internal bool DrawSoundFx(Settings config) {
+    /// <param name="plapTakes">How many takes there are of an impact's set.</param>
+    internal static bool DrawSoundFx(Settings config, Sounds soundPlayer, Func<string, int> PlapTakes) {
         var changed = false;
         var scale = UiScale;
         changed |= UiToggle("Room echo (yours - the DPS window's)##sfx", ref config.RoomEcho);
@@ -52,7 +53,7 @@ public sealed partial class Plugin {
         if(ImGui.Button("Play an impact##sfx") && SelfActor() is { } me) {
             var family = PlapFamilies[Math.Clamp(config.PlapSound, 0, PlapFamilies.Length - 1)];
             var takes = PlapTakes(family);
-            if(takes > 0) PlaySound($"{family}_{Random.Shared.Next(1, takes + 1)}", me.Position, 2f * Math.Clamp(config.PlapBoost, 0f, 2f), fx: true);
+            if(takes > 0) soundPlayer.PlaySound($"{family}_{Random.Shared.Next(1, takes + 1)}", me.Position, 2f * Math.Clamp(config.PlapBoost, 0f, 2f), fx: true);
         }
         ImGui.SameLine();
         if(ImGui.Button("Back to defaults##sfx")) {

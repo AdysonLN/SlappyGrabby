@@ -87,7 +87,7 @@ public sealed partial class Plugin {
             snapFrames = -1;
             SnapUiBack();
             snapFlash = 1;
-            PlaySound("shutter", null, .8f);
+            soundPlayer.PlaySound("shutter", null, .8f);
             SavePhoto(PhotoWithText(taken.GetAwaiter().GetResult()));
         } catch(Exception ex) {
             snapFrames = -1;

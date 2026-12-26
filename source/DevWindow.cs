@@ -91,7 +91,7 @@ public sealed partial class Plugin {
                 if(ImGui.BeginTabItem("Phone")) { changed |= Phone(config); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Signs")) { changed |= Signs(config); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Sync")) { changed |= plugin.DrawSyncDevSettings(); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("Sound FX")) { changed |= plugin.DrawSoundFx(config); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Sound FX")) { changed |= SoundFx.DrawSoundFx(config, plugin.soundPlayer, plugin.PlapTakes); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Distance")) { Distance(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Advanced")) { changed |= Advanced(config); ImGui.EndTabItem(); }
                 ImGui.EndTabBar();

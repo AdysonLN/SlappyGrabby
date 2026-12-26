@@ -61,12 +61,12 @@ public sealed partial class Plugin {
         ImGui.EndDisabled();
 
         if(columns == 4) ImGui.SameLine();
-        var audio = AudioPrefs;
+        var audio = pairSounds.AudioPrefs;
         var audioAvailable = mainConfig.SyncOwner != 0 && mainConfig.SyncOwner == LocalCharacterId();
         ImGui.BeginDisabled(!audioAvailable);
         if(SyncTile("Pair Sounds", FontAwesomeIcon.VolumeUp, size, !audio.AllMuted, audioAvailable)) {
             audio.AllMuted = !audio.AllMuted;
-            RefreshPairAudio();
+            pairSounds.RefreshPairAudio();
             changed = true;
         }
         if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup("##syncSoundOptions");
