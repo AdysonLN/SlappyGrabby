@@ -59,6 +59,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly OptionsWindow optionsWindow;
     internal readonly Window tuningWindow;
     internal readonly CharacterStatus characterStatus;
+    private readonly HonorificTitle honorificTitle;
     internal readonly Scene scene;
     private readonly Names names;
     private readonly SkinNow skinNow, ghostSkin;
@@ -284,6 +285,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, HiddenForClone);
         stateOut = MakeStateOut();
         windows.AddWindow(characterStatus.Window = new StatusWindow(this, mainConfig, characterStatus));
+        honorificTitle = new HonorificTitle(mainConfig, () => PluginHere(Honorific).State == PluginState.Running, () => SelfLalafell);
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
         QuickBarStart();
         faceCaptureWindow = new FaceCaptureWindow(this);
@@ -306,7 +308,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         WarmUp();   // (all our code compiled ahead - Warm.cs)
         actorAnimations.Listen();   // (your animation mods, as they're loaded - for an actor copying your animation)
         PluginStarts.Listen();
-        HonorificListen();
+        honorificTitle.HonorificListen();
         Client.Logout += OnLogout;
         ContextMenu.OnMenuOpened += OnPairMenuOpened;
         Interface.UiBuilder.OpenMainUi += OpenSettings;

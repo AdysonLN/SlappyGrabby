@@ -124,7 +124,7 @@ UiFirst | toys | UpdateToys | StopToys
 UiFirst | measured bodies | UpdateMeasured | MeasuredDrop
 UiFirst | status notes | UpdateStatusNotes | () => { CloseNoteToasts(); RemoveNoteBars(); }
 UiFirst | statuses | characterStatus.Tick
-UiFirst | honorific title | UpdateHonorificTitle | TakeTitleOff
+UiFirst | honorific title | honorificTitle.UpdateHonorificTitle | honorificTitle.TakeTitleOff
 UiTurnOff | reset character effects | () => ResetCharacterEffects(false)
 UiTurnOff | turn off | TurnOffEverything
 UiTurnOff | restore DPS speed | () => dpsSpeeds.Restore(mainConfig)

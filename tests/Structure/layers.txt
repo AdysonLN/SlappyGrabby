@@ -328,6 +328,7 @@
   HeldStandIns
   HoleFits
   HoleSpots
+  HonorificTitle
   HoseRope
   IceInGlass
   IdleExpressions
@@ -587,7 +588,6 @@
   HoldPoseData.cs
   HoldPoses.cs
   HolePresets.cs
-  HonorificTitle.cs
   Hug.cs
   Humanized.cs
   IdleFace.cs
@@ -741,6 +741,7 @@
   DpsWindows.cs
   HandConsent.cs
   HoldHandsWindow.cs
+  HonorificPage.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs

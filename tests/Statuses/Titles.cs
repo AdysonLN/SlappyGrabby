@@ -82,11 +82,12 @@ internal static class Titles {
             });
         };
         var h = Headless.Start();
+        var titles = h.Get("honorificTitle")!;
         void Tick() {
             // Let both the plugin list and the counts be looked at again without waiting a second.
             h["pluginsAskedAt"] = -1000L;
-            h["titleLookedAt"] = -1000L;
-            h.Call("UpdateHonorificTitle");
+            Headless.Set(titles, "titleLookedAt", -1000L);
+            titles.GetType().GetMethod("UpdateHonorificTitle", Headless.Any)!.Invoke(titles, null);
         }
         string Text() {
             if(shown.Length == 0) return "";
@@ -120,13 +121,13 @@ internal static class Titles {
 
         stats["SlapsGiven"] = Headless.New("HonorificStat", ("On", true));
         stats["SlapsTaken"] = Headless.New("HonorificStat", ("On", true), ("Text", "Taken {count}"));
-        h.Call("TitlePicked", 0);
+        titles.GetType().GetMethod("TitlePicked", Headless.Any)!.Invoke(titles, [0]);
         Tick();
         Check("a stat turned on: its turn at once", Text() == "0 slaps given", shown);
-        h.Call("TitleTyped", 1);
+        titles.GetType().GetMethod("TitleTyped", Headless.Any)!.Invoke(titles, [1]);
         Tick();
         Check("still typing: the new message waits", Text() == "0 slaps given", shown);
-        h["titleTypedAt"] = 0L;
+        Headless.Set(titles, "titleTypedAt", 0L);
         Tick();
         Check("done typing: the edited stat's turn", Text() == "Taken 0", shown);
 

@@ -188,7 +188,7 @@ public sealed partial class Plugin {
                 new("measured bodies", UpdateMeasured, MeasuredDrop),   // (off: let go of; before anything that asks for one)
                 new("status notes", UpdateStatusNotes, () => { CloseNoteToasts(); RemoveNoteBars(); }),
                 new("statuses", characterStatus.Tick),   // (on or off: off the name plates with the plugin - CharacterStatus.cs)
-                new("honorific title", UpdateHonorificTitle, TakeTitleOff)),   // (so too - HonorificTitle.cs)
+                new("honorific title", honorificTitle.UpdateHonorificTitle, honorificTitle.TakeTitleOff)),   // (so too - HonorificTitle.cs)
             UiTurnOff: List(CrashNote.Phase.Ui, false,
                 new("reset character effects", () => ResetCharacterEffects(false)),
                 new("turn off", TurnOffEverything),
