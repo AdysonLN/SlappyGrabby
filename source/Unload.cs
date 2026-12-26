@@ -85,7 +85,7 @@ public sealed partial class Plugin {
         new("draw count", RpCountGone, Unloaded),
         new("draw count rested", RpCountStop, TurnedOff),   // (what's drawn isn't looked at while it's off: not noted for nothing)
         new("phone collision", phoneCollision.Off, Unloaded),
-        new("phone camera hook", StopPhoneCameraHook, Unloaded),
+        new("phone camera hook", phoneCamera.Off, Unloaded),
         new("flip camera hook", updateRenderHook.Off, Unloaded),
         new("phone snap", phoneSnap.Off, Unloaded),
         new("phone mouse", phoneMouse.Off, Unloaded),

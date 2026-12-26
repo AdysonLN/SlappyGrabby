@@ -235,6 +235,7 @@
   BallShapes
   BodyRoom
   BoxedGlass
+  CameraHold
   CameraWay
   CameraZoom
   CammyFreeCam
@@ -313,6 +314,7 @@
   PassedOut
   PassedOutBubble
   PhoneArmSolver
+  PhoneCamera
   PhoneCaption
   PhoneCollision
   PhoneGlide
@@ -557,7 +559,6 @@
   Pet.cs
   Phone.cs
   PhoneBack.cs
-  PhoneCamera.cs
   PhoneCarry.cs
   PhoneCrouch.cs
   PhoneCrowd.cs

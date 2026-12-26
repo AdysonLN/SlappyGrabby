@@ -52,6 +52,11 @@ internal static class GameCamera {
         return camera != null && camera->ControlMode is CameraControlMode.FirstPerson or CameraControlMode.LockonFirstPerson or CameraControlMode.FirstPersonUnk;
     }
 
+    /// <summary>The game's camera now: the way out from what it orbits to it (world).</summary>
+    internal static Vector3 GameCameraWay => CameraOrbit(out var way, out _) ? way : Vector3.UnitZ;
+    internal static Vector3 GameCameraLook => -GameCameraWay;
+    internal static bool GameCameraKnown => CameraOrbit(out _, out _);
+
     /// <summary>The camera's place round what it looks at, as it is now (world): the way out to it, and that point.</summary>
     internal static unsafe bool CameraOrbit(out Vector3 way, out Vector3 target) {
         way = default; target = default;
@@ -82,4 +87,7 @@ internal static class GameCamera {
     /// <summary>What's there now, least and most, are fields of view. Not: they stand somewhere else since a game patch, and nothing's written there.</summary>
     internal static unsafe bool FovThere(Camera* camera) => IsFov(CamFov(camera, 0)) && IsFov(CamFov(camera, 1)) && IsFov(CamFov(camera, 2));
     internal static bool IsFov(float fov) => fov is >= 0.01f and <= 3;   // (radians. The game's own: 0.69 to 0.78; a camera plugin's go further)
+
+    /// <summary>One of the camera's heights for what it looks at (the offsets: PhoneCamera.cs).</summary>
+    internal static unsafe float* LookAtLift(nint camera, int offset) => camera == 0 ? null : (float*)((byte*)camera + offset);
 }

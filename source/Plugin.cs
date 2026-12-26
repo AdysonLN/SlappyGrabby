@@ -79,6 +79,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PovHead povHead;
     private readonly PhoneMouse phoneMouse = new();
     private readonly PhoneCollision phoneCollision = new();
+    private readonly PhoneCamera phoneCamera;
     private readonly PhoneShape phoneShape;
     private readonly PhoneCaption phoneCaption;
     private readonly PhoneLight phoneLight;
@@ -121,7 +122,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsSpeeds = new DpsSpeeds(scene, remotes, RemoteFor, StyleFor, AnimByOther);
         arms = new Arms(new() { Free = ArmFree, MayLean = ArmMayLean, Kissing = kissWeight.ContainsKey, Holding = ArmsHolding, Riding = SelfRiding }, skinNow);
         renderOrder = new RenderOrder(OnRender);
-        cameraZoom = new CameraZoom(() => phoneCamHeld, () => clock.Elapsed.TotalSeconds);
+        cameraZoom = new CameraZoom(() => phoneCamera.Held, () => clock.Elapsed.TotalSeconds);
         povHead = new PovHead(mainConfig, () => SelfActor()?.Address ?? 0);
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, Sounds.ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };
@@ -138,6 +139,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         soundRows = new DpsSoundRows(mainConfig, voiceTakes, soundPlayer);
         overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perfOn);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
+        phoneCamera = new PhoneCamera(mainConfig, SelfieAimedWay, cameraZoom.LetGo);
         phoneShape = new PhoneShape(mainConfig);
         phoneCaption = new PhoneCaption(mainConfig, Save);
         phoneLight = new PhoneLight(mainConfig, ownObjects);

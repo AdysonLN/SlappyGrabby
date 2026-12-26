@@ -39,7 +39,7 @@ internal sealed class PhoneMouse {
 
     /// <summary>The wheel counted for the phone from now on (the game gets it too).</summary>
     internal void WheelForPhone(bool wanted) {
-        if(wanted && !phoneWants) TakePhoneWheel();   // (nothing from before it came out)
+        if(wanted) TakePhoneWheel();   // (nothing from before it came out)
         phoneWants = wanted;
     }
     /// <summary>Wheel notches since last asked (+: away from you - zoom in).</summary>

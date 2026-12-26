@@ -483,7 +483,7 @@ public sealed partial class Plugin {
         var way = SafeNormal(lens - face, Vector3.Transform(Vector3.UnitZ, heading));
         var vertical = Vector3.Transform(Vector3.UnitY, heading);
         float fov = 0;
-        if(phoneUp && phoneCam == 0 && phonePivotKnown && SelfActor()?.Address == actor &&
+        if(phoneUp && phoneCam == 0 && phoneCamera.OnPhone && SelfActor()?.Address == actor &&
             Root(actor, out var origin, out var rot, out var scale) &&
             CameraPosition(out var eye) && CameraOrbit(out var orbit, out _)) {
             var inv = Quaternion.Inverse(rot);

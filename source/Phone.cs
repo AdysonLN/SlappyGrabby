@@ -137,11 +137,8 @@ public sealed partial class Plugin {
         EndPhoneShake();
         lastSelfieOffset = null;   // (out again: "Me" from its own spot till the next selfie)
         EndSelfieCamera();
-        ReleasePhoneCamera();
-        SetPhonePivot(-1);
+        GiveCameraBack();
         phoneLight.Off();
-        phoneCameraMode = -1;
-        phonePivotKnown = false;
         Log.Information("[phone] put away");
     }
 
@@ -155,6 +152,48 @@ public sealed partial class Plugin {
     private float PhoneFovLow => Math.Clamp(MathF.Min(MathF.Min(config.PhoneFovLeast, config.PhoneFovMost), PhoneZoomFov(PhoneZoomMost)), 0.05f, 2.5f);
     private float PhoneFovHigh => Math.Clamp(MathF.Max(MathF.Max(config.PhoneFovLeast, config.PhoneFovMost), PhoneZoomFov(PhoneZoomLeast)), 0.05f, 2.5f);
 
+    private void GiveCameraBack() {
+        phoneCamera.Release();
+        phoneMouse.WheelForPhone(false);
+    }
+
+    /// <summary>The selfie: how far out from your face the lens is, along the way the phone's held.</summary>
+    private float SelfieLensOut() {
+        // (as far out as the phone is on the arm's reach, along the camera's line from your face - aimed: along the way
+        // the phone's held, the camera turned off it)
+        var along = myArmKnown ? (phoneLockDistance ? myArmReach : RayToBall(myFaceAt, SelfieAimedWay(GameCameraWay) ?? GameCameraWay, myShoulderAt, myArmReach)) : SelfieReach * myBodyScale;
+        // A high shot shortens the reach to the shoulder. Keep enough
+        // standoff for the face even when the arm has to bend.
+        return SelfieLensDistance(along, myBodyScale, config.PhoneCamToward, phoneViewDistance)
+            + (SelfieStickOn ? SelfieStickOut * myBodyScale : 0);   // (on the stick: that much further out)
+    }
+
+    private void FollowPhone(in PhoneCamera.View view) {
+        if(!phoneCamera.Follow(view, out var fresh)) return;
+        if(fresh) {
+            phoneFovNow = Math.Clamp(config.PhoneFovStart, PhoneFovLow, PhoneFovHigh);   // (each time it comes out: the default)
+            phoneMouse.WheelForPhone(true);
+        }
+        ZoomPhone(Math.Clamp(ImGui.GetIO().DeltaTime, 0, .1f));
+    }
+
+    /// <summary>The zoom: the wheel narrows (in) / widens (out) the phone's view, between the least and most set.</summary>
+    private void ZoomPhone(float dt) {
+        // (the wheel as the game's window got it - see PhoneMouse.cs: ImGui's own wheel never came while it was the
+        // game's mouse; ImGui's when a plugin window has the mouse: that window scrolls, not the zoom)
+        var io = ImGui.GetIO();
+        var notches = phoneMouse.TakePhoneWheel();
+        // (Selfie: the wheel's the arm - the phone brought closer to your face / held further out, the arm bent to it;
+        // the view's angle: its own slider by the bar. The rear lens: the wheel's still its zoom)
+        var turned = io.WantCaptureMouse ? 0 : notches;
+        if(phoneCam == 0) GlideSelfieDistance(turned, dt);
+        else GlidePhoneZoom(turned, dt);
+        phoneFovNow = Math.Clamp(phoneFovNow, PhoneFovLow, PhoneFovHigh);
+        if(LoggingOn && (notches != 0 || io.MouseWheel != 0))
+            Log.Debug($"[phone] wheel {notches} (ImGui {io.MouseWheel}, ImGui has the mouse {io.WantCaptureMouse}) - view {PhoneCamera.Fov(0):0.###} -> {phoneFovNow:0.###}, least {PhoneCamera.Fov(1):0.###} most {PhoneCamera.Fov(2):0.###} added {PhoneCamera.Fov(3):0.###}");
+        phoneCamera.Zoom(phoneFovNow);
+    }
+
     /// <summary>Every frame (UI): the camera held as the phone's, where the phone is, you turned to it.</summary>
     private unsafe void UpdatePhone() {
         phoneMouse.KeepRight(phoneUp && phoneCam == 0 && !signGizmoBusy);   // (a sign's handle under the mouse: the right button's its own)
@@ -166,8 +205,8 @@ public sealed partial class Plugin {
         if(rightClicks > 0 && phoneUp && phoneCam == 0 && PhoneHandCanSwap && !signGizmoBusy && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !ComboDown(config.Key) && !ComboDown(config.GroupKey)) SwapPhoneHand();
         if(phoneUp && (Objects.LocalPlayer == null || BetweenAreas || Client.IsGPosing)) PutPhoneAway();
         phoneCollision.Set(phoneUp);   // (nothing in the camera's way while the phone's out - PhoneCollision.cs)
-        if(!phoneUp) { phoneCameraMode = -1; phonePivotKnown = false; phoneLight.Off(); return; }
-        EnsurePhoneCameraHook();
+        if(!phoneUp) { GiveCameraBack(); phoneLight.Off(); return; }
+        phoneCamera.On();
         var self = Objects.LocalPlayer!;
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
         if(!Root(self.Address, out var rootAt, out var rootTurn, out var rootScale)) return;
@@ -183,7 +222,6 @@ public sealed partial class Plugin {
         if(phoneCam != phoneCamWas) {
             phoneCamWas = phoneCam;
             phoneCamChangedAt = DateTime.UtcNow;
-            phoneSentY = float.NaN;
             EndPhoneShake();
             phoneFrameRequest = phoneCam is 0 or 1 ? Vector2.Zero : null;
             phoneSettled = false;
@@ -193,7 +231,7 @@ public sealed partial class Plugin {
             // way out from your face the phone's held
             phoneBackKept = false;
             wanted = SelfieUi(me, toModel, still, dt);
-            SetPhonePivot(0);
+            FollowPhone(new(true, myPhoneKnown, myFaceAt, SelfieLensOut(), myBodyScale, phoneFramePan, MyPhoneMirror));
             ApplyPhoneFrame();
             phoneLight.Place(myFaceAt - (CameraPosition(out var lensAt) ? lensAt : myFaceAt), myBodyScale);
         } else if(phoneCam == 1) {
@@ -201,7 +239,7 @@ public sealed partial class Plugin {
             EndSelfieCamera();
             phoneBackKept = true;
             if(myBodyYawKnown) { AimBackPhone(); ShakeBackPhone(self.Position, dt); }
-            SetPhonePivot(1);
+            FollowPhone(new(false, myPhoneKnown, BackPhoneLens(me->Position, myBodyScale), 0, myBodyScale, phoneFramePan, MyPhoneMirror));
             ApplyPhoneFrame();
             phoneLight.Place(CameraLookDirection(), myBodyScale);
             // Let the view turn around before following it. Otherwise the first
@@ -213,8 +251,7 @@ public sealed partial class Plugin {
         } else {
             // "look at me": the camera's yours - the phone up in front, a little to the side, as for a selfie
             EndSelfieCamera();
-            ReleasePhoneCamera();
-            SetPhonePivot(-1);
+            GiveCameraBack();
             phoneLight.Off();
             wanted = PhoneForRemote ? SpotOf(config.PhoneRemote) : PhoneFilming ? BackPhoneSpot() : lastSelfieOffset is { } left ? SeenSpot(left) : MeSpot;
         }
@@ -290,7 +327,6 @@ public sealed partial class Plugin {
     private float selfieAimYawAtPress, selfieAimPitchAtPress;
     private bool selfieAimReturning;                      // (tapped: the view swinging back onto your face, the phone still held where it was)
     private bool selfieAimKeyWas, selfieAimOtherKey;      // (the key last frame - only a press starts aiming; another key down meanwhile: not a tap)
-    private volatile float phoneSelfieZoom;               // (the selfie camera's distance out from what it orbits)
     private const float SelfieAimMost = 80f * MathF.PI / 180, CameraPitchMost = 89f * MathF.PI / 180;
     private bool SelfieAimed => selfieAiming || selfieAimYaw != 0 || selfieAimPitch != 0;
 
@@ -313,6 +349,9 @@ public sealed partial class Plugin {
         var bodyTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, myBodyYaw);
         return Vector3.Transform(SelfieHoldWay(Vector3.Transform(cameraWay, Quaternion.Inverse(bodyTurn))), bodyTurn);
     }
+
+    /// <summary>The same while it's aimed; null: the phone's held the camera's own way.</summary>
+    private Vector3? SelfieAimedWay(Vector3 cameraWay) => SelfieAimed && myBodyYawKnown ? SelfieHoldWorld(cameraWay) : null;
 
     // the selfie camera turns with your body (you turning, a dance spinning you): the body's turn since last frame is put
     // on the game camera's own turn - it stays where it was round you, the phone with it. Which way round the game's turn
@@ -404,7 +443,7 @@ public sealed partial class Plugin {
             camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);
         }
         var io = ImGui.GetIO();
-        // (the wheel zooms the phone's view now - HoldPhoneCamera - not the arm)
+        // (the wheel zooms the phone's view now - ZoomPhone - not the arm)
         if(camera != null && myBodyYawKnown && CameraOrbit(out var worldWay, out _)) {
             var orbitYaw = MathF.Atan2(worldWay.X, worldWay.Z);
             if(selfieTurnStarted) {
@@ -650,7 +689,7 @@ public sealed partial class Plugin {
         if(!ObjectAlive(who)) { phoneWeight.Remove(who); phoneArms.Remove(who); phonePuts.Remove(who); phoneHips.Remove(who); phoneTwist.Remove(who); phoneFace.Remove(who); phoneRound.Remove(who); return; }
         var offset = up ? item.Offset : arm.Offset ?? MeSpot;
         // (yours, selfie: worked out here from the camera as it is this very frame - not last frame's)
-        var live = up && phoneCam == 0 && gameCameraKnown && SelfActor() is { } liveSelf && liveSelf.Address == who;
+        var live = up && phoneCam == 0 && GameCameraKnown && SelfActor() is { } liveSelf && liveSelf.Address == who;
         var hand = PoseArmWithPhone(who, offset, arm, w <= 0 && !up, live);
         if(SelfActor() is { } meNow && meNow.Address == who) { myPhoneKnown = hand != null && up; if(hand is { } mine) myPhoneAt = mine.At; }
         if(w <= 0 && !up) { phoneWeight.Remove(who); phoneArms.Remove(who); phonePuts.Remove(who); phoneHips.Remove(who); phoneTwist.Remove(who); phoneFace.Remove(who); phoneRound.Remove(who); return; }
@@ -843,7 +882,7 @@ public sealed partial class Plugin {
                 // (in the hand: right where the camera is - moved off the arm's line as set, framed to a side, brought
                 // nearer: so "Me" and pairs see the phone held where the shot's taken from, as they do on the stick. No
                 // further than the arm goes)
-                if(stickVec == null && armReach > .05f && isSelf && phonePivotKnown && CameraPosition(out var lensNow)) {
+                if(stickVec == null && armReach > .05f && isSelf && phoneCamera.OnPhone && CameraPosition(out var lensNow)) {
                     var gripLens = Vector3.Transform(lensNow - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
                     var fromShoulder = gripLens - shoulderAt;
                     var gripMost = armReach / Math.Clamp(MyPhonePose.ArmStretch * selfieFar, 0.3f, 1.05f);
@@ -876,14 +915,14 @@ public sealed partial class Plugin {
         var spot = head + offset;
         // what the head and eyes look at: the phone - yours in a selfie: the camera itself (wherever it's been moved off the phone)
         var lookAt = spot;
-        if(liveSelfie && phonePivotKnown && CameraPosition(out var lensAt))
+        if(liveSelfie && phoneCamera.OnPhone && CameraPosition(out var lensAt))
             lookAt = Vector3.Transform(lensAt - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
         var size = Math.Clamp(PhoneSizeOf(actor), 0.4f, 3f);
         // the selfie stick's far end: yours in a selfie - just under the lens, wherever that is; else where it's said to be
         // from the fist (the phone's on it: that's what's looked at)
         Vector3? stickTo = null;
         if(stickVec is { } stickSaid) {
-            if(liveSelfie && phonePivotKnown && phoneCam == 0) {
+            if(liveSelfie && phoneCamera.OnPhone && phoneCam == 0) {
                 // (out of the shot: past the lens's edge on the side the hand's on - down, mostly - and a little behind
                 // it, so the stick runs off the frame's edge and its end's never seen)
                 var stickLens = lookAt;
@@ -1274,7 +1313,7 @@ public sealed partial class Plugin {
             foreach(var index in Subtree(body, pose, upper)) touched.Add(index);
         // The prop, network pose and camera pivot above always use the real
         // grip. Only redirect the rendered arm in our own view through the lens.
-        if(isSelf && phoneUp && phoneCam is 0 or 1 && !sticking && phonePivotKnown && config.PhoneHideHand &&
+        if(isSelf && phoneUp && phoneCam is 0 or 1 && !sticking && phoneCamera.OnPhone && config.PhoneHideHand &&
             CameraPosition(out var eye) && CameraOrbit(out var orbit, out _) &&
             Read(pose, upper, out var joint, out _) && Read(pose, fore, out var bendAt, out _) && Read(pose, hand, out var end, out _)) {
             var inv = Quaternion.Inverse(rootTurn);
@@ -1332,7 +1371,7 @@ public sealed partial class Plugin {
         phoneMoved[actor] = (renderFrame, touched);
         // JointLimits rotates unclaimed shoulders again later in this frame.
         // Reserve only this solved chain, leaving the free arm for the sign.
-        if(liveSelfie && phonePivotKnown && config.PhoneHideHand) {
+        if(liveSelfie && phoneCamera.OnPhone && config.PhoneHideHand) {
             if(!handsPosedNow.TryGetValue(actor, out var claimed)) handsPosedNow[actor] = claimed = new HashSet<int>();
             if(collar >= 0) claimed.Add(collar);
             claimed.Add(upper);

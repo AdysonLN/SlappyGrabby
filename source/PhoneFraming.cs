@@ -12,7 +12,7 @@ public sealed partial class Plugin {
 
     /// <summary>The lens of the phone you hold up, while what you see is its picture. Null: it isn't.</summary>
     private HandleLens? PhoneLensNow() {
-        if(!phoneUp || phoneCam != 0 || !phonePivotKnown ||
+        if(!phoneUp || phoneCam != 0 || !phoneCamera.OnPhone ||
             !CameraPosition(out var eye) || !CameraOrbit(out var way, out _)) return null;
         var view = ImGui.GetMainViewport();
         var (across, up) = PhoneAxes(-way, config.PhoneFlipCamera ? myPhoneUp : Vector3.UnitY);
@@ -44,18 +44,13 @@ public sealed partial class Plugin {
     }
 
     // Requests are consumed once, so subsequent mouse movement stays native.
-    private unsafe void ApplyPhoneFrame() {
-        if(phoneFrameRequest is not { } target || !phoneCamHeld || !myBodyYawKnown || !gameCameraKnown) return;
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var camera = manager != null ? manager->GetActiveCamera() : null;
-        if(camera == null || camera->DirVMin > camera->DirVMax) return;
+    private void ApplyPhoneFrame() {
+        if(phoneFrameRequest is not { } target || !myBodyYawKnown || !GameCameraKnown) return;
+        if(!phoneCamera.Turn(cameraTurnSign * WrapAngle(target.X - PhoneAngles().X), phoneCam == 0 ? -target.Y : target.Y)) return;
         phoneFrameRequest = null;
         selfieAiming = selfieAimReturning = selfieTurnStarted = false;
         selfieAimYaw = selfieAimPitch = 0;
         selfieRound = target.X;
-        var current = PhoneAngles();
-        camera->DirH = WrapAngle(camera->DirH + cameraTurnSign * WrapAngle(target.X - current.X));
-        camera->DirV = Math.Clamp(phoneCam == 0 ? -target.Y : target.Y, camera->DirVMin, camera->DirVMax);
     }
 
     /// <summary>The camera back as the phone comes out: facing you level, at arm's length (the stick away), 1x, not panned.</summary>

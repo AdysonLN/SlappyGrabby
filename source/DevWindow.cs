@@ -287,7 +287,7 @@ public sealed partial class Plugin {
                     Slider("Camera off the phone: right in the shot##phc", ref config.PhoneCamSide, PhoneDefaults.PhoneCamSide, -0.8f, 0.8f, "%.3f m", "The selfie camera moved to the right (+) or left (-) of the phone, as you see it. The arm doesn't move.");
                     Slider("Camera straight up##phc", ref config.PhoneCamHeight, PhoneDefaults.PhoneCamHeight, -0.5f, 0.5f, "%.3f m", "The selfie / back camera moved straight up (+) or down (-) - level with the ground, whichever way the phone's held. Times your character's size.");
                     // your race / body as drawn: its own nudge on top (the others kept - each set while drawn as that race)
-                    var raceKey = Objects.LocalPlayer is { } meNow ? DrawnRaceKey(meNow.Address) : null;
+                    var raceKey = Objects.LocalPlayer is { } meNow ? PhoneCamera.DrawnRaceKey(meNow.Address) : null;
                     if(raceKey != null) {
                         ImGui.TextWrapped($"This race / body ({raceKey}) only - on top of the above:");
                         var nudge = config.PhoneCamRace.TryGetValue(raceKey, out var had) ? had : Vector2.Zero;
