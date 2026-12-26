@@ -228,7 +228,7 @@ internal static unsafe partial class Program {
             foreach(var (name, value) in new (string, object)[] { ("StatsOn", true), ("StatSucksGiven", 0), ("BjSucks", true), ("BjGags", false), ("BjVolume", 1f), ("SoundDps", true), ("SoundDpsOthers", true) }) h[name] = value;
             var one = new Someone();
             int Count(string what) => Convert.ToInt32(Headless.Field(h.Settings.GetType(), what)!.GetValue(h.Settings));
-            var queue = (ICollection)h.Get("soundQueue")!;
+            var queue = (ICollection)h.Get("soundPlayer.asked")!;
             var before = queue.Count;
             Headless.Around(Me);
             for(var i = 0; i < 40; i++) Call("mouthSounds.Stroke", one.Who, Me.Address, .6f, .05f);
