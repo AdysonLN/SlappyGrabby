@@ -14,23 +14,6 @@ internal sealed class HoleSpots(Dictionary<string, RemotePlayer> remotes, Measur
     internal sealed record Others(Func<nint, int, DpsHole?> Own, Func<nint, bool> AsYours, Func<int, DpsHole> Yours, Func<nint, string> Name, Cleavage Cleavage, Func<nint, float> Depth);
     internal unsafe delegate bool Cleavage(nint actor, Body body, hkaPose* pose, Vector3 chestAt, Quaternion chestTurn, out Vector3 at);
 
-    internal static readonly DpsHole DpsHandSpot = new() { Set = true };
-
-    internal static string DpsBone(int which) => which == 2 ? "j_kao" : which == DpsLink.Tits ? "j_sebo_c" : "j_kosi";
-    /// <summary>The bone inside the body a spot's way in heads for: the mid spine's (as the animations' rigs have the
-    /// shaft's end follow), the neck's for the mouth.</summary>
-    internal static string DpsInside(int which) => which == 2 ? "j_kubi" : which == DpsLink.Tits ? string.Empty : "j_sebo_b";   // (the breasts: none - straight up the cleavage)
-
-    /// <summary>A spot as it comes (set up on one body - near enough on most; clicked / tuned on your own where not).</summary>
-    internal static DpsHole DpsDefault(int which) => which switch {
-        0 => new DpsHole { Set = true, At = new(0.18637f, -0.0107f, 0.00021f), Way = new(-0.99694f, 0.03958f, -0.06738f), StartBy = new(0f, 0f, -0.025f), MidAlong = 0.13f, Mid = new(0f, 0f, -0.006f) },
-        1 => new DpsHole { Set = true, At = new(0.1739f, 0.04225f, -0.00756f), Way = new(-0.63795f, -0.18798f, -0.74678f), StartBy = new(0.007f, 0f, -0.005f), MidAlong = 0.13f, Mid = new(0f, 0f, 0.012f) },
-        _ => new DpsHole { Set = true, At = new(0.06193f, 0.01775f, 0.00254f), Way = new(-0.13414f, -0.97653f, -0.16851f), InOut = 0f,
-            StartBy = new(0f, -0.014f, 0f), Inside = new(0.008f, 0.164f, 0.060f), MidAlong = 0.05f, Mid = new(0f, 0.023f, -0.052f) },
-    };
-
-    internal static readonly DpsHole[] dpsDefaults = { DpsDefault(0), DpsDefault(1), DpsDefault(2) };
-
     /// <summary>Whose spot that is: yours on your own character (and its GPose copy), a pair's as they've set theirs up,
     /// anyone else's as it comes.</summary>
     internal DpsHole For(nint actor, int which) {
@@ -49,10 +32,6 @@ internal sealed class HoleSpots(Dictionary<string, RemotePlayer> remotes, Measur
     /// <summary>A spot on someone as posed now: where it is and the way in (world).</summary>
     internal bool World(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way) =>
         World(actor, which, hole, out at, out way, out _, out _);
-
-    // (where the way in heads for, against the spine bone: a little under and in front of it - as the animations' rigs
-    // have the shaft's end; the mouth: the neck bone itself)
-    internal static Vector3 DpsInsideAt(int which) => which == 2 ? Vector3.Zero : new Vector3(0f, -0.035f, 0.04f);
 
     /// <summary>...and the two points it goes by after the spot (world): the one between, and the one inside (as far
     /// in as it goes).</summary>

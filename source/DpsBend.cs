@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
@@ -54,27 +53,6 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
         after.KeepOnly(going);
         foreach(var key in weights.Keys) if(!going.Contains(key)) weights.Remove(key);
     }
-
-    /// <summary>The shaft's bones, base to tip - the erect ones, unless they're shrunk away (then the soft ones).</summary>
-    internal static bool DpsChain(nint actor, out int[] chain) => DpsChain(actor, out chain, out _);
-
-    internal static unsafe bool DpsChain(nint actor, out int[] chain, out int which) {
-        chain = [];
-        which = 0;
-        var pose = Pose(actor, out _);
-        if(pose == null) return false;
-        var names = BoneNames(HandBody(actor), pose);
-        var rig = Skeletons.Of(pose);
-        var chains = rig.ShaftChains ??= ShaftNames.Select(c => c.Where(names.ContainsKey).Select(n => names[n]).ToArray()).ToArray();
-        for(var c = 0; c < chains.Length; c++) {
-            if(chains[c].Length < 3) continue;
-            if(PeekModel(pose, chains[c][0], out var first) && MathF.Abs(first.Scale.X) < 0.2f) continue;   // (not the one showing)
-            (chain, which) = (chains[c], c);
-            return true;
-        }
-        return false;
-    }
-    private static readonly string[][] ShaftNames = ZoneDef.All.First(z => z.Kind == ZoneKind.Penis).Chains!;
 
     // ---------------------------------------------------------------- the bend (render)
 
@@ -420,8 +398,4 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, DpsRecording recor
     private const float MouthThinBefore = 0.06f, MouthThinPast = 0.02f;
     private const float MouthThinLeast = 0.45f;   // (fitted to the mouth: never thinner across than this)
     private readonly Dictionary<nint, float> mouthThin = ByAddress.Map<float>();   // (by shaft owner: as thin as it's kept in a mouth, eased)
-}
-
-internal sealed partial class Rig {
-    internal int[][]? ShaftChains;                    // (DpsBender.DpsChain: the shaft's bones, the erect one's and the soft one's)
 }
