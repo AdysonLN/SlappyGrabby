@@ -32,7 +32,7 @@ internal static unsafe class Program {
     private static int Main(string[] args) {
         var times = args.Length > 0 && args[0] == "times";
         Headless.Load(times && args.Length > 1 ? args[1] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
-        return Run(times);   // (Dalamud's types are there only from here on)
+        return Run(times, args.Length > 0 && args[0] == "smoke");   // (Dalamud's types are there only from here on)
     }
 
     private static void Check(bool right, string what) {
@@ -40,8 +40,10 @@ internal static unsafe class Program {
         if(!right) failed++;
     }
 
-    private static int Run(bool times) {
+    private static int Run(bool times, bool smoke) {
         Start();
+        if(!times) Smoke.Look(h, me, smoke, Check);
+        if(smoke) return 0;
         if(!times) { Bones(); Rolls(); Warmed(); }
         Takes(times);
         if(times) return 0;
