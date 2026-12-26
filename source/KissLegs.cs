@@ -70,6 +70,23 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     private readonly record struct LegAim(bool Asked, float W = 0f, Vector3 Goal = default, Vector3 Facing = default, Vector3 Lips = default,
         float ArmsWithin = 0f, KissLegs? Posture = null, bool Tiptoe = false, bool Lick = false, bool Paced = false);
 
+    private struct LegBones {
+        public int Thigh, Knee, Ankle, Toe;
+    }
+
+    /// <summary>One body this frame. The feet come from the pose, before the hips move.</summary>
+    private unsafe ref struct LegBody {
+        public nint Actor;
+        public Body Body;
+        public hkaPose* Pose;
+        public HashSet<int> Touched;
+        public Span<LegBones> Legs;
+        public int Hara, Back1, Back2, Neck;
+        public KissSide Side;
+        public float Unit, All, Glide;
+        public Vector3 HaraAt, Forward, Left;
+    }
+
     /// <summary>The body turned to the spot, stepped in or lowered - or down on the knees; eased from how it was for the
     /// last spot. False: out of reach whatever they do, and nothing of the legs' to keep up (nothing touched).</summary>
     /// <param name="armsHang">How much of the arms' hang to give back to them: less, folded forward by hand.</param>
@@ -79,26 +96,9 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var stance = Of(actor);
         if(!kissing && stance == null) return false;
         using var legsTiming = time("legs: stance");
-        // (walking: no crouching, no kneeling - whatever's held or kissed; they get up as they go)
-        // (where the game has them - not where they're drawn: a heels offset moves that, and isn't walking)
-        if(ObjectAlive(actor)) {
-            var rootNow = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->Position;
-            ByAddress.MakeRoom(kissMoves, 64, actor);
-            kissMoves.TryGetValue(actor, out var move);
-            if(move.Frame == renderFrame - 1 && Vector3.Distance(rootNow, move.At) > 0.004f) move.Moved = renderFrame;
-            if(move.Frame != renderFrame) { move.At = rootNow; move.Frame = renderFrame; }
-            kissMoves[actor] = move;
-            // (a mouth's own DPS - a bob knelt to, a lick - is never walked off: moved about while it's going (put right
-            // where they kneel), the knees eased out and the lean snapped back once they were gone. Too far off: the DPS
-            // lets go of it itself)
-            var oralHere = aim.Paced || contacts.OralLegWeight(actor, renderFrame - 2) != null;
-            // (down by hand - the crouch key held as they move (let go of, they're up at once: Crouch.cs): kept down as
-            // they go, the wheel taking them up and down)
-            var crouchedHere = aim.Posture != null && crouching.Level(actor) > 0.001f;
-            if(move.Moved > 0 && move.Moved >= renderFrame - 20 && !oralHere && !crouchedHere) {
-                if(stance == null) return kissing;
-                kissing = false; stance.Held = false; stance.KissedFrame = -100;
-            }
+        if(WalkingOff(actor, aim)) {
+            if(stance == null) return kissing;
+            kissing = false; stance.Held = false; stance.KissedFrame = -100;
         }
         // (GPose, Crouch to reach off: no legs for it - anyone down gets back up; down by hand, the crouch key: left be)
         // (...nor a mouth's own DPS - a bob knelt to, a lick: its legs are the DPS's, there as anywhere)
@@ -106,36 +106,95 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             if(stance == null) return kissing;
             kissing = false; stance.Held = false; stance.KissedFrame = -100;
         }
+
+        Span<LegBones> legs = stackalloc LegBones[2];
+        var p = new LegBody { Actor = actor, Body = body, Pose = pose, Unit = unit, Touched = touched, Legs = legs };
+        if(!MeasureBody(ref p, count, aim)) return kissing;   // (no legs to move: the lean alone)
+        var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
+        stance = StanceFor(p, aim, kissing, stance);
+        if(stance == null) return false;
+        if(stance.DoneFrame == renderFrame) return true;   // (once a frame)
+        stance.DoneFrame = renderFrame;
+
+        var slow = stance.To.Kneel;
+        var feet = StandingHeight(p, stance);
+        stance.W = Math.Clamp(stance.W + (kissing || stance.Held || crouching.Level(actor) > 0.001f ? dt : -dt) / (slow ? 0.9f : 0.5f), 0f, 1f);
+        if(feet.WasUp && !feet.StandKnown && stance.Waited < 8 && stance.W > 0f) { stance.Waited++; stance.W = 0f; return true; }
+        if(stance.W <= 0f && !kissing) { kissStances.Remove(actor); return false; }
+        p.All = SmoothStep(stance.W);
+        p.Glide = 1f - MathF.Exp(-dt * 3f);   // (how much of the way to where they're wanted the legs go, a frame)
+        var w = Math.Clamp(aim.W, 0f, 1f);
+
+        if(!Read(pose, p.Hara, out p.HaraAt, out _)) { stance.HipsToGo = Vector3.Zero; return true; }
+        armsHang = TurnToSpot(ref p, stance, w);
+        var hips = HipsFor(p, stance);
+        if(aim.Posture == null && SelfActor() is { } wheelMe && wheelMe.Address == actor) TellWheel(p.Side, stance, hips.Sit);
+        GlideHips(p, stance, hips);
+        LegTargets(p, stance, hips);
+        PutLegs(p, stance);
+        MatchDrawnHeight(p, stance, feet, dt);
+        return true;
+    }
+
+    private unsafe bool WalkingOff(nint actor, in LegAim aim) {
+        // (walking: no crouching, no kneeling - whatever's held or kissed; they get up as they go)
+        // (where the game has them - not where they're drawn: a heels offset moves that, and isn't walking)
+        if(!ObjectAlive(actor)) return false;
+        var rootNow = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->Position;
+        ByAddress.MakeRoom(kissMoves, 64, actor);
+        kissMoves.TryGetValue(actor, out var move);
+        if(move.Frame == renderFrame - 1 && Vector3.Distance(rootNow, move.At) > 0.004f) move.Moved = renderFrame;
+        if(move.Frame != renderFrame) { move.At = rootNow; move.Frame = renderFrame; }
+        kissMoves[actor] = move;
+        // (a mouth's own DPS - a bob knelt to, a lick - is never walked off: moved about while it's going (put right
+        // where they kneel), the knees eased out and the lean snapped back once they were gone. Too far off: the DPS
+        // lets go of it itself)
+        var oralHere = aim.Paced || contacts.OralLegWeight(actor, renderFrame - 2) != null;
+        // (down by hand - the crouch key held as they move (let go of, they're up at once: Crouch.cs): kept down as
+        // they go, the wheel taking them up and down)
+        var crouchedHere = aim.Posture != null && crouching.Level(actor) > 0.001f;
+        return move.Moved > 0 && move.Moved >= renderFrame - 20 && !oralHere && !crouchedHere;
+    }
+
+    private static unsafe bool MeasureBody(ref LegBody p, int count, in LegAim aim) {
+        var body = p.Body;
+        var pose = p.Pose;
+        var unit = p.Unit;
         int hara = BoneIndex(body, pose, "n_hara"), back1 = BoneIndex(body, pose, "j_sebo_b"), back2 = BoneIndex(body, pose, "j_sebo_c"),
             neck = BoneIndex(body, pose, "j_kubi"), head = BoneIndex(body, pose, "j_kao");
-        Span<int> thigh = stackalloc int[2], knee = stackalloc int[2], ankle = stackalloc int[2], toe = stackalloc int[2];
         for(var side = 0; side < 2; side++) {
             var n = SideName[side];
-            thigh[side] = BoneIndex(body, pose, "j_asi_a_" + n); knee[side] = BoneIndex(body, pose, "j_asi_b_" + n);
-            ankle[side] = BoneIndex(body, pose, "j_asi_d_" + n); toe[side] = BoneIndex(body, pose, "j_asi_e_" + n);
-            if(thigh[side] < 0 || knee[side] < 0 || ankle[side] < 0 || toe[side] < 0 || thigh[side] >= count || knee[side] >= count || ankle[side] >= count || toe[side] >= count) return kissing;   // (no legs to move: the lean alone)
+            ref var leg = ref p.Legs[side];
+            leg.Thigh = BoneIndex(body, pose, "j_asi_a_" + n); leg.Knee = BoneIndex(body, pose, "j_asi_b_" + n);
+            leg.Ankle = BoneIndex(body, pose, "j_asi_d_" + n); leg.Toe = BoneIndex(body, pose, "j_asi_e_" + n);
+            if(leg.Thigh < 0 || leg.Knee < 0 || leg.Ankle < 0 || leg.Toe < 0 || leg.Thigh >= count || leg.Knee >= count || leg.Ankle >= count || leg.Toe >= count) return false;
         }
-        if(hara < 0 || back1 < 0 || back2 < 0 || neck < 0 || head < 0 || hara >= count) return kissing;
+        if(hara < 0 || back1 < 0 || back2 < 0 || neck < 0 || head < 0 || hara >= count) return false;
+        (p.Hara, p.Back1, p.Back2, p.Neck) = (hara, back1, back2, neck);
 
         // the body at rest, side on, at size 1
-        var b = new KissSide { Hara = KissFlat(pose, unit, hara), Hip = KissFlat(pose, unit, thigh[0]), Knee = KissFlat(pose, unit, knee[0]), Ankle = KissFlat(pose, unit, ankle[0]) };
+        var b = new KissSide { Hara = KissFlat(pose, unit, hara), Hip = KissFlat(pose, unit, p.Legs[0].Thigh), Knee = KissFlat(pose, unit, p.Legs[0].Knee), Ankle = KissFlat(pose, unit, p.Legs[0].Ankle) };
         b.S0 = KissFlat(pose, unit, back1) - b.Hara; b.S1 = KissFlat(pose, unit, back2) - KissFlat(pose, unit, back1); b.S2 = KissFlat(pose, unit, neck) - KissFlat(pose, unit, back2); b.S3 = KissFlat(pose, unit, head) - KissFlat(pose, unit, neck);
         b.S4 = new Vector2(aim.Lips.Z, aim.Lips.Y) / unit;
         if(aim.ArmsWithin > 0f) {
             // (for a hand: it's the shoulder that's brought within reach, not the lips)
             var shoulder = BoneIndex(body, pose, "j_ude_a_l");
-            if(shoulder < 0 || shoulder >= count) return kissing;
+            if(shoulder < 0 || shoulder >= count) return false;
             b.S2 = KissFlat(pose, unit, shoulder) - KissFlat(pose, unit, back2);
             b.S3 = b.S4 = Vector2.Zero;
         }
         b.Thigh = Vector2.Distance(b.Hip, b.Knee); b.Shin = Vector2.Distance(b.Knee, b.Ankle);
-        b.Aside = MathF.Abs(RestTransform(pose, thigh[0]).At.X) / unit;
-        if(b.Thigh < 0.05f || b.Shin < 0.05f || !float.IsFinite(b.Thigh) || !float.IsFinite(b.Shin)) return kissing;
+        b.Aside = MathF.Abs(RestTransform(pose, p.Legs[0].Thigh).At.X) / unit;
+        if(b.Thigh < 0.05f || b.Shin < 0.05f || !float.IsFinite(b.Thigh) || !float.IsFinite(b.Shin)) return false;
+        p.Side = b;
+        return true;
+    }
 
-        var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
+    private KissStance? StanceFor(in LegBody p, in LegAim aim, bool kissing, KissStance? stance) {
+        var actor = p.Actor;
         if(kissing && float.IsNaN(aim.Goal.X)) {
             // (carried on as they are - the legs put there early in the frame, for the arms' sake: HandsLegs)
-            if(stance == null) return false;
+            if(stance == null) return null;
             stance.KissedFrame = renderFrame;
             stance.Held = false;
         } else if(kissing && aim.Posture is { } manual) {
@@ -145,19 +204,9 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             stance.KissedFrame = renderFrame;
             stance.Held = false;
         } else if(kissing) {
-            // which way the spot is (never turned further round than 70 degrees to it); worked out once for a spot
-            // (again if it's moved a good way)
-            var goal = aim.Goal;
-            var yawTo = new Vector2(goal.X, goal.Z).LengthSquared() > 0.0025f * unit * unit ? Math.Clamp(MathF.Atan2(goal.X, goal.Z), -1.22f, 1.22f) : 0f;
-            var ahead = new Vector3(MathF.Sin(yawTo), 0f, MathF.Cos(yawTo));
-            var target = new Vector2(Vector3.Dot(goal, ahead), goal.Y) / unit;
-            if(stance == null || !stance.To.Ok || stance.KissedFrame < renderFrame - 2 || Vector2.Distance(stance.To.Spot, target) > 0.06f) {
-                var faces = new Vector2(Vector3.Dot(aim.Facing, ahead), aim.Facing.Y);
-                faces = faces.LengthSquared() > 0.04f ? Vector2.Normalize(faces) : Vector2.Zero;
-                var found = SideSolve(b, target, faces, MathF.Min(target.X - 0.02f, 0.6f), aim.ArmsWithin / unit, aim.Tiptoe && aim.ArmsWithin <= 0f, lick: aim.Lick && aim.ArmsWithin <= 0f);   // (the knees never slid further than 60 cm from where they stand - a lick's 70)
-                found.Yaw = yawTo;
+            if(NewLegsForSpot(p, aim, stance) is { } found) {
                 if(!found.Ok || found.Miss > 0.25f) {
-                    if(stance == null) return false;   // (out of reach, and no legs of theirs to keep as they are)
+                    if(stance == null) return null;   // (out of reach, and no legs of theirs to keep as they are)
                 } else {
                     if(stance == null) kissStances[actor] = stance = new KissStance();
                     stance.Before = stance.To;
@@ -169,68 +218,99 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             stance.Held = false;
         } else {
             // no kiss on: down on the knees, they stay down - till they've walked off
-            if(!Root(actor, out var standsAt, out _, out _)) return false;
+            if(!Root(actor, out var standsAt, out _, out _, nameof(KissLegsApply))) return null;
             if(stance!.KissedFrame >= renderFrame - 1 && stance.To.Kneel && stance.W > 0.5f) { stance.Held = true; stance.At = standsAt; }
             else if(stance.Held && Vector3.Distance(standsAt, stance.At) > 0.05f) stance.Held = false;
         }
-        if(stance.DoneFrame == renderFrame) return true;   // (once a frame)
-        stance.DoneFrame = renderFrame;
-        var slow = stance.To.Kneel;
+        return stance;
+    }
+
+    /// <summary>Null while the last choice still holds.</summary>
+    private static KissLegs? NewLegsForSpot(in LegBody p, in LegAim aim, KissStance? stance) {
+        var unit = p.Unit;
+        // which way the spot is (never turned further round than 70 degrees to it); worked out once for a spot
+        // (again if it's moved a good way)
+        var goal = aim.Goal;
+        var yawTo = new Vector2(goal.X, goal.Z).LengthSquared() > 0.0025f * unit * unit ? Math.Clamp(MathF.Atan2(goal.X, goal.Z), -1.22f, 1.22f) : 0f;
+        var ahead = new Vector3(MathF.Sin(yawTo), 0f, MathF.Cos(yawTo));
+        var target = new Vector2(Vector3.Dot(goal, ahead), goal.Y) / unit;
+        if(stance == null || !stance.To.Ok || stance.KissedFrame < renderFrame - 2 || Vector2.Distance(stance.To.Spot, target) > 0.06f) {
+            var faces = new Vector2(Vector3.Dot(aim.Facing, ahead), aim.Facing.Y);
+            faces = faces.LengthSquared() > 0.04f ? Vector2.Normalize(faces) : Vector2.Zero;
+            var found = SideSolve(p.Side, target, faces, MathF.Min(target.X - 0.02f, 0.6f), aim.ArmsWithin / unit, aim.Tiptoe && aim.ArmsWithin <= 0f, lick: aim.Lick && aim.ArmsWithin <= 0f);   // (the knees never slid further than 60 cm from where they stand - a lick's 70)
+            found.Yaw = yawTo;
+            return found;
+        }
+        return null;
+    }
+
+    private readonly record struct FootHeight(LegsDrawn Drawn, bool Measured, bool StandKnown, float StandDrop, bool WasUp);
+
+    private FootHeight StandingHeight(in LegBody p, KissStance stance) {
+        var actor = p.Actor;
         // where the legs were drawn last frame against where we left them (Customize+ & co come after us: longer legs go
         // down standing, forward bent - so the feet of a deep squat were drawn off the floor, the knees of a kneel in it)
         legMeasure.Add(actor);
         var drawnLegs = BodyFor(actor).Legs;
-        var measuredNow = drawnLegs.Known(renderFrame - 1) && drawnLegs.Has(ankle[0]) && drawnLegs.Has(ankle[1]) && drawnLegs.Has(knee[0]) && drawnLegs.Has(knee[1]);
-        float DrawnLower(int bone) => drawnLegs.Up(bone);
+        var measuredNow = drawnLegs.Known(renderFrame - 1) && drawnLegs.Has(p.Legs[0].Ankle) && drawnLegs.Has(p.Legs[1].Ankle) && drawnLegs.Has(p.Legs[0].Knee) && drawnLegs.Has(p.Legs[1].Knee);
         var standKnown = legStandDrop.TryGetValue(actor, out var standDrop);
         // (standing still, as the game has them: how far down the feet are drawn so - what a squat keeps them at. Not
         // known yet: a few frames waited for it, before anything moves)
         var wasUp = stance.W <= 0f;
         if(wasUp && measuredNow) {
-            var stood = 0.5f * (DrawnLower(ankle[0]) + DrawnLower(ankle[1]));
+            var stood = 0.5f * (drawnLegs.Up(p.Legs[0].Ankle) + drawnLegs.Up(p.Legs[1].Ankle));
             if(float.IsFinite(stood) && MathF.Abs(stood) < 0.3f) {
                 ByAddress.MakeRoom(legStandDrop, 64, actor);
                 legStandDrop[actor] = standDrop = stood;
                 standKnown = true;
             }
         }
-        stance.W = Math.Clamp(stance.W + (kissing || stance.Held || crouching.Level(actor) > 0.001f ? dt : -dt) / (slow ? 0.9f : 0.5f), 0f, 1f);
-        if(wasUp && !standKnown && stance.Waited < 8 && stance.W > 0f) { stance.Waited++; stance.W = 0f; return true; }
-        if(stance.W <= 0f && !kissing) { kissStances.Remove(actor); return false; }
-        var all = SmoothStep(stance.W);
-        var glide = 1f - MathF.Exp(-dt * 3f);   // (how much of the way to where they're wanted the legs go, a frame)
-        var w = Math.Clamp(aim.W, 0f, 1f);
+        return new(drawnLegs, measuredNow, standKnown, standDrop, wasUp);
+    }
 
-        if(!Read(pose, hara, out var haraAt, out _)) { stance.HipsToGo = Vector3.Zero; return true; }
+    private static unsafe float TurnToSpot(ref LegBody p, KissStance stance, float w) {
+        var body = p.Body;
+        var pose = p.Pose;
+        var hara = p.Hara;
+        var haraAt = p.HaraAt;
+        var glide = p.Glide;
+        var all = p.All;
         if(!stance.Shown) { stance.YawShown = 0f; stance.HingeShown = 0f; stance.KneelShown = 0f; stance.BowShown = 0f; stance.HaraShown = haraAt; }
         stance.BowShown += ((stance.To.Kneel ? stance.To.Bow : 0f) - stance.BowShown) * glide;
         stance.YawShown += (stance.To.Yaw - stance.YawShown) * glide;
         stance.HingeShown += ((stance.To.Kneel ? MathF.Max(stance.To.Hinge, 0f) : 0f) - stance.HingeShown) * glide;
         stance.KneelShown += ((stance.To.Kneel ? 1f : 0f) - stance.KneelShown) * glide;
         var yaw = stance.YawShown;
-        var forward = new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw));
-        var left = new Vector3(MathF.Cos(yaw), 0f, -MathF.Sin(yaw));
+        p.Forward = new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw));
+        var left = p.Left = new Vector3(MathF.Cos(yaw), 0f, -MathF.Sin(yaw));
         // turned to the spot; down on the knees: the hips tipped forward with the bow (most of the hinge is theirs - it
         // comes back up with the kiss, the legs don't)
-        RotateSubtree(body, pose, hara, haraAt, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * all), touched);
+        RotateSubtree(body, pose, hara, haraAt, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * all), p.Touched, nameof(KissLegsApply));
         stance.HingeDone = stance.HingeShown > 0.02f && w > 0f ? 0.6f * stance.HingeShown * w * all : 0f;
-        if(stance.HingeDone > 0f) RotateSubtree(body, pose, hara, haraAt, Quaternion.CreateFromAxisAngle(left, stance.HingeDone), touched);
+        if(stance.HingeDone > 0f) RotateSubtree(body, pose, hara, haraAt, Quaternion.CreateFromAxisAngle(left, stance.HingeDone), p.Touched, nameof(KissLegsApply));
         // folded forward (the crouch key, all the way down): over at the hips, the back and the neck curled on a little more -
         // whatever else is going on; the arms go with it (hung straight down, they'd be through the floor)
         if(stance.BowShown > 0.005f) {
             var folded = stance.BowShown * all;
-            RotateSubtree(body, pose, hara, haraAt, Quaternion.CreateFromAxisAngle(left, folded), touched);
+            RotateSubtree(body, pose, hara, haraAt, Quaternion.CreateFromAxisAngle(left, folded), p.Touched, nameof(KissLegsApply));
             for(var curl = 0; curl < 3; curl++) {
-                var joint = curl == 0 ? back1 : curl == 1 ? back2 : neck;
-                if(Read(pose, joint, out var curlAt, out _)) RotateSubtree(body, pose, joint, curlAt, Quaternion.CreateFromAxisAngle(left, folded * (curl == 2 ? 0.12f : 0.15f)), touched);
+                var joint = curl == 0 ? p.Back1 : curl == 1 ? p.Back2 : p.Neck;
+                if(Read(pose, joint, out var curlAt, out _)) RotateSubtree(body, pose, joint, curlAt, Quaternion.CreateFromAxisAngle(left, folded * (curl == 2 ? 0.12f : 0.15f)), p.Touched, nameof(KissLegsApply));
             }
-            armsHang = 1f - Math.Clamp(folded / Crouching.BowMost, 0f, 1f);
+            return 1f - Math.Clamp(folded / Crouching.BowMost, 0f, 1f);
         }
+        return 1f;
+    }
 
+    private readonly record struct HipPlace(Vector2 At, float Sit, float KneeZ, float HeelsDrop);
+
+    private HipPlace HipsFor(in LegBody p, KissStance stance) {
+        ref readonly var b = ref p.Side;
+        var unit = p.Unit;
         // the hips: where this way of standing / kneeling has them
         // (down on the knees: the feet off the floor - a heels plugin's lift for the shoes taken back off, the knees on the
         // floor, not as high off it as the heels had them)
-        var heelsDrop = stance.To.Kneel ? HeelsLiftModel(actor) : 0f;
+        var heelsDrop = stance.To.Kneel ? HeelsLiftModel(p.Actor) : 0f;
         // (down by hand, on the knees: from as low as the deepest squat has the hips - this body's own legs, its heels
         // taken off - sat back on to the heels; not down a head's height the moment the knees touch)
         var sitNow = stance.To.Sit;
@@ -253,28 +333,34 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             kneeZ = squatHip.X + thighNow * MathF.Sin(sitNow);
         }
         var hipsTo = stance.To.Kneel ? SideKneeling(b, kneeZ, sitNow, stance.To.Spread) : SideStanding(b, stance.To.Drop, stance.To.Lean, stance.To.Step, out _, stance.To.Straight);
-        // (yours, got down by a kiss, a mouth's DPS, a grab - not by hand: how far down that is on the crouch key's own
-        // wheel - as low as this, squatting, or sat back as far on the knees: the wheel takes it on from there, not from
-        // standing - Crouch.cs)
-        if(aim.Posture == null && SelfActor() is { } wheelMe && wheelMe.Address == actor) {
-            float asLevel;
-            if(!stance.To.Kneel) asLevel = MathF.Max(stance.To.Drop, 0f) / Crouching.SquatDrop * Crouching.Squat;
+        return new(hipsTo, sitNow, kneeZ, heelsDrop);
+    }
+
+    // (yours, got down by a kiss, a mouth's DPS, a grab - not by hand: how far down that is on the crouch key's own
+    // wheel - as low as this, squatting, or sat back as far on the knees: the wheel takes it on from there, not from
+    // standing - Crouch.cs)
+    private void TellWheel(in KissSide b, KissStance stance, float sitNow) {
+        float asLevel;
+        if(!stance.To.Kneel) asLevel = MathF.Max(stance.To.Drop, 0f) / Crouching.SquatDrop * Crouching.Squat;
+        else {
+            var thighHere = SideThigh(b, stance.To.Spread);
+            var lower = b.Hip.Y - (KissKneeUp + thighHere * MathF.Cos(sitNow));
+            asLevel = lower / Crouching.SquatDrop * Crouching.Squat;
+            // (on the knees, higher than the deepest squat: risen on them - they stay on their knees)
+            if(asLevel <= Crouching.Squat) asLevel = Crouching.Risen + Math.Clamp(Crouching.Squat - asLevel, 0f, Crouching.KneelUp);
             else {
-                var thighHere = SideThigh(b, stance.To.Spread);
-                var lower = b.Hip.Y - (KissKneeUp + thighHere * MathF.Cos(sitNow));
-                asLevel = lower / Crouching.SquatDrop * Crouching.Squat;
-                // (on the knees, higher than the deepest squat: risen on them - they stay on their knees)
-                if(asLevel <= Crouching.Squat) asLevel = Crouching.Risen + Math.Clamp(Crouching.Squat - asLevel, 0f, Crouching.KneelUp);
-                else {
-                    var squatHipAt = SideStanding(b, Crouching.SquatDrop, 0f, 0f, out _, true) + (b.Hip - b.Hara);
-                    var from = MathF.Acos(Math.Clamp((squatHipAt.Y - KissKneeUp) / MathF.Max(thighHere, 0.05f), -1f, 1f));
-                    var most = Crouching.KneelSitMost * MathF.PI / 180f;
-                    asLevel = Crouching.Squat + Math.Clamp((sitNow - from) / MathF.Max(most - from, 0.01f), 0f, 1f) * (Crouching.Sat - Crouching.Squat);
-                }
+                var squatHipAt = SideStanding(b, Crouching.SquatDrop, 0f, 0f, out _, true) + (b.Hip - b.Hara);
+                var from = MathF.Acos(Math.Clamp((squatHipAt.Y - KissKneeUp) / MathF.Max(thighHere, 0.05f), -1f, 1f));
+                var most = Crouching.KneelSitMost * MathF.PI / 180f;
+                asLevel = Crouching.Squat + Math.Clamp((sitNow - from) / MathF.Max(most - from, 0.01f), 0f, 1f) * (Crouching.Sat - Crouching.Squat);
             }
-            crouching.LegsAt(float.IsFinite(asLevel) ? (stance.W >= 0.5f ? Math.Clamp(asLevel, 0f, Crouching.Top) : 0f) : 0f);
         }
-        var haraTo = forward * (hipsTo.X * unit) + Vector3.UnitY * (hipsTo.Y * unit - heelsDrop);
+        crouching.LegsAt(float.IsFinite(asLevel) ? (stance.W >= 0.5f ? Math.Clamp(asLevel, 0f, Crouching.Top) : 0f) : 0f);
+    }
+
+    private static void GlideHips(in LegBody p, KissStance stance, in HipPlace hips) {
+        var glide = p.Glide;
+        var haraTo = p.Forward * (hips.At.X * p.Unit) + Vector3.UnitY * (hips.At.Y * p.Unit - hips.HeelsDrop);
         stance.HaraShown += (haraTo - stance.HaraShown) * glide;
         // (...and where they're going: taken as it is till a lick's reach for her has begun - a lick started on legs a kiss
         // left down plans for the hips' whole way too; then glided to as they are: a new way of kneeling worked out
@@ -282,11 +368,20 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         stance.HaraTo = haraTo;
         var glideTo = stance.Shown && stance.LickReachFrame >= 0 && stance.LickReach > 0f && stance.LickPlanFrom < renderFrame - 1;
         stance.HaraToShown = glideTo ? stance.HaraToShown + (haraTo - stance.HaraToShown) * glide : haraTo;
+    }
 
+    /// <summary>Both legs go by the same starting pose, before either foot follows the hips.</summary>
+    private unsafe void LegTargets(in LegBody p, KissStance stance, in HipPlace hips) {
+        var pose = p.Pose;
+        var unit = p.Unit;
+        var forward = p.Forward;
+        var left = p.Left;
+        var (_, sitNow, kneeZ, heelsDrop) = hips;
         for(var side = 0; side < 2; side++) {
-            if(!Read(pose, thigh[side], out var hipNow, out _) || !Read(pose, knee[side], out var kneeNow, out _) || !Read(pose, ankle[side], out var ankleNow, out _) ||
-               !Read(pose, toe[side], out var toeNow, out _)) continue;
-            var aside = RestTransform(pose, thigh[side]).At.X;   // (how far to its own side this leg is)
+            var leg = p.Legs[side];
+            if(!Read(pose, leg.Thigh, out var hipNow, out _) || !Read(pose, leg.Knee, out var kneeNow, out _) || !Read(pose, leg.Ankle, out var ankleNow, out _) ||
+               !Read(pose, leg.Toe, out var toeNow, out _)) continue;
+            var aside = RestTransform(pose, leg.Thigh).At.X;   // (how far to its own side this leg is)
             float upper = Vector3.Distance(hipNow, kneeNow), lower = Vector3.Distance(kneeNow, ankleNow);
             var footNow = SafeNormal(toeNow - ankleNow, forward);
             if(!stance.Shown) { stance.KneeShown[side] = kneeNow; stance.AnkleShown[side] = ankleNow; stance.FootShown[side] = footNow; }
@@ -298,7 +393,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
                 var apart = legs.Spread > 0f ? MathF.CopySign(legs.Spread * unit, aside) : aside * (1f + 0.5f * Math.Clamp(sitNow / (68f * MathF.PI / 180f), 0f, 1f));
                 var inward = legs.Spread > 0f ? 0.2f * apart / unit : 0f;
                 kneeAt = left * apart + forward * (kneeZ * unit) + Vector3.UnitY * (KissKneeUp * unit - heelsDrop);
-                var flat = MathF.Sqrt(MathF.Max(b.Shin * b.Shin - (KissKneeUp - KissAnkleUp) * (KissKneeUp - KissAnkleUp) - inward * inward, 0f)) * unit;
+                var flat = MathF.Sqrt(MathF.Max(p.Side.Shin * p.Side.Shin - (KissKneeUp - KissAnkleUp) * (KissKneeUp - KissAnkleUp) - inward * inward, 0f)) * unit;
                 ankleAt = kneeAt - forward * flat - left * (inward * unit) + Vector3.UnitY * ((KissAnkleUp - KissKneeUp) * unit);
                 footAt = SafeNormal(-forward * 0.11f - Vector3.UnitY * 0.03f, -forward);
             } else {
@@ -307,7 +402,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
                 // (on tiptoes: the heel up and a little forward, over the ball of the foot - the toes stay where they stand)
                 var heel = legs.Drop < 0f ? -legs.Drop * unit : 0f;
                 if(heel > 0f) ankleAt += Vector3.UnitY * heel + forward * (0.3f * heel);
-                var hipAt = haraTo + (hipNow - haraAt);
+                var hipAt = stance.HaraTo + (hipNow - p.HaraAt);
                 var toAnkle = ankleAt - hipAt;
                 var far = Math.Clamp(toAnkle.Length(), MathF.Abs(upper - lower) + 0.005f, (upper + lower) * 0.999f);
                 var bend = MathF.Acos(Math.Clamp((upper * upper + far * far - lower * lower) / (2 * upper * far), -1f, 1f));
@@ -316,45 +411,55 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
                 kneeAt = hipAt + (along * MathF.Cos(bend) + outward * MathF.Sin(bend)) * upper;
                 footAt = heel > 0f ? SafeNormal(toeNow - ankleAt, footNow) : footNow;
             }
-            stance.KneeShown[side] += (kneeAt - stance.KneeShown[side]) * glide;
-            stance.AnkleShown[side] += (ankleAt - stance.AnkleShown[side]) * glide;
-            stance.FootShown[side] = SafeNormal(stance.FootShown[side] + (footAt - stance.FootShown[side]) * glide, footAt);
+            stance.KneeShown[side] += (kneeAt - stance.KneeShown[side]) * p.Glide;
+            stance.AnkleShown[side] += (ankleAt - stance.AnkleShown[side]) * p.Glide;
+            stance.FootShown[side] = SafeNormal(stance.FootShown[side] + (footAt - stance.FootShown[side]) * p.Glide, footAt);
             // (kept for after the hips have gone: where this leg's joints are to be)
-            kissLegKnee[side] = Vector3.Lerp(kneeNow, stance.KneeShown[side], all);
-            kissLegAnkle[side] = Vector3.Lerp(ankleNow, stance.AnkleShown[side], all);
-            kissLegFoot[side] = SafeNormal(Vector3.Lerp(footNow, stance.FootShown[side], all), footNow);
+            kissLegKnee[side] = Vector3.Lerp(kneeNow, stance.KneeShown[side], p.All);
+            kissLegAnkle[side] = Vector3.Lerp(ankleNow, stance.AnkleShown[side], p.All);
+            kissLegFoot[side] = SafeNormal(Vector3.Lerp(footNow, stance.FootShown[side], p.All), footNow);
         }
+    }
+
+    private unsafe void PutLegs(in LegBody p, KissStance stance) {
+        var body = p.Body;
+        var pose = p.Pose;
+        var haraAt = p.HaraAt;
         stance.Shown = true;
-        MoveSubtree(body, pose, hara, (stance.HaraShown - haraAt) * all, touched);
+        MoveSubtree(body, pose, p.Hara, (stance.HaraShown - haraAt) * p.All, p.Touched, nameof(KissLegsApply));
         // (how far the hips have still to go: a lick's lean reaches from where they'll be - Leaning)
-        stance.HipsToGo = stance.HaraToShown - (haraAt + (stance.HaraShown - haraAt) * all);
+        stance.HipsToGo = stance.HaraToShown - (haraAt + (stance.HaraShown - haraAt) * p.All);
         for(var side = 0; side < 2; side++) {
-            if(!Read(pose, thigh[side], out var hipNow, out _) || !Read(pose, knee[side], out var kneeNow, out _)) continue;
+            var leg = p.Legs[side];
+            if(!Read(pose, leg.Thigh, out var hipNow, out _) || !Read(pose, leg.Knee, out var kneeNow, out _)) continue;
             var first = FromTo(kneeNow - hipNow, kissLegKnee[side] - hipNow);
-            if(float.IsFinite(first.W) && float.IsFinite(first.X)) RotateSubtree(body, pose, thigh[side], hipNow, first, touched);
-            if(!Read(pose, knee[side], out var kneeAfter, out _) || !Read(pose, ankle[side], out var ankleAfter, out _)) continue;
+            if(float.IsFinite(first.W) && float.IsFinite(first.X)) RotateSubtree(body, pose, leg.Thigh, hipNow, first, p.Touched, nameof(KissLegsApply));
+            if(!Read(pose, leg.Knee, out var kneeAfter, out _) || !Read(pose, leg.Ankle, out var ankleAfter, out _)) continue;
             var second = FromTo(ankleAfter - kneeAfter, kissLegAnkle[side] - kneeAfter);
-            if(float.IsFinite(second.W) && float.IsFinite(second.X)) RotateSubtree(body, pose, knee[side], kneeAfter, second, touched);
-            if(!Read(pose, ankle[side], out var ankleLast, out _) || !Read(pose, toe[side], out var toeLast, out _)) continue;
+            if(float.IsFinite(second.W) && float.IsFinite(second.X)) RotateSubtree(body, pose, leg.Knee, kneeAfter, second, p.Touched, nameof(KissLegsApply));
+            if(!Read(pose, leg.Ankle, out var ankleLast, out _) || !Read(pose, leg.Toe, out var toeLast, out _)) continue;
             var third = FromTo(toeLast - ankleLast, kissLegFoot[side]);
-            if(float.IsFinite(third.W) && float.IsFinite(third.X)) RotateSubtree(body, pose, ankle[side], ankleLast, third, touched);
+            if(float.IsFinite(third.W) && float.IsFinite(third.X)) RotateSubtree(body, pose, leg.Ankle, ankleLast, third, p.Touched, nameof(KissLegsApply));
         }
+    }
+
+    private static unsafe void MatchDrawnHeight(in LegBody p, KissStance stance, in FootHeight feet, float dt) {
+        var (drawnLegs, measuredNow, standKnown, standDrop, _) = feet;
         // put right for how it's drawn: the whole body down (or up) so that, drawn, the feet of a squat are as high as
         // they're drawn standing - and the knees of a kneel on the floor
         if(measuredNow) {
-            var kneesLower = 0.5f * (DrawnLower(knee[0]) + DrawnLower(knee[1]));
-            var feetLower = 0.5f * (DrawnLower(ankle[0]) + DrawnLower(ankle[1]));
+            var kneesLower = 0.5f * (drawnLegs.Up(p.Legs[0].Knee) + drawnLegs.Up(p.Legs[1].Knee));
+            var feetLower = 0.5f * (drawnLegs.Up(p.Legs[0].Ankle) + drawnLegs.Up(p.Legs[1].Ankle));
             if(float.IsFinite(kneesLower) && float.IsFinite(feetLower)) {
                 if(!stance.To.Kneel && stance.KneelShown < 0.05f) stance.CompSquat = standKnown ? Math.Clamp(feetLower - standDrop, -0.12f, 0.12f) : 0f;
                 stance.CompKneel = Math.Clamp(kneesLower, -0.12f, 0.12f);
             }
         }
-        var compSquatNow = measuredNow && standKnown && !stance.To.Kneel ? Math.Clamp(0.5f * (DrawnLower(ankle[0]) + DrawnLower(ankle[1])) - standDrop, -0.12f, 0.12f) : stance.CompSquat;
-        var comp = compSquatNow + (stance.CompKneel * all - compSquatNow) * Math.Clamp(stance.KneelShown, 0f, 1f);
+        var compSquatNow = measuredNow && standKnown && !stance.To.Kneel ? Math.Clamp(0.5f * (drawnLegs.Up(p.Legs[0].Ankle) + drawnLegs.Up(p.Legs[1].Ankle)) - standDrop, -0.12f, 0.12f) : stance.CompSquat;
+        var comp = compSquatNow + (stance.CompKneel * p.All - compSquatNow) * Math.Clamp(stance.KneelShown, 0f, 1f);
         if(!float.IsFinite(comp)) comp = 0f;
         stance.CompShown += (comp - stance.CompShown) * MathF.Min(1f, dt / 0.08f);
-        if(MathF.Abs(stance.CompShown) > 0.0002f) MoveSubtree(body, pose, hara, new Vector3(0f, -stance.CompShown, 0f), touched);
-        return true;
+        if(MathF.Abs(stance.CompShown) > 0.0002f) MoveSubtree(p.Body, p.Pose, p.Hara, new Vector3(0f, -stance.CompShown, 0f), p.Touched, nameof(KissLegsApply));
     }
 
     /// <summary>...for a lean (Leaning.cs): down by hand - the crouch key - those legs, whatever the spot. The arms go along with the body by
