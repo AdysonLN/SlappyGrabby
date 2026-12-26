@@ -37,6 +37,7 @@ internal static class Program {
         if(write) File.WriteAllLines(file, said);
         var were = File.ReadAllLines(file);
         var failed = 0;
+        if(!PlainModels()) { Console.WriteLine("FAIL plain models: toggle, loading, retry or cleanup"); failed++; }
         for(var i = 0; i < Math.Max(were.Length, said.Count); i++) {
             var (was, now) = (were.ElementAtOrDefault(i), said.ElementAtOrDefault(i));
             if(was == now) { Console.WriteLine($"ok   {now?[..Math.Min(now.Length, 150)]}"); continue; }
@@ -319,6 +320,44 @@ internal static class Program {
     private static unsafe void Drawn(nint actor, nint model) => ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->DrawObject = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)model;
     private static unsafe string At(nint model) { var its = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)model)->Object; return $"at {its.Position.X} {its.Position.Y} {its.Position.Z}, {its.Scale.X} times"; }
     private static unsafe object Skeleton(nint skeleton) => Pointer.Box((void*)skeleton, typeof(FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*));
+
+    // ---- one bone while it stands there
+
+    private static bool PlainModels() {
+        Start();
+        h.Call("RpPropTest", "plain");
+        if(!(bool)h.Get("rpPlainTry")!) return false;
+        const string look = "rp_rocks/classic_b12345678";
+        var bakes = (IDictionary)h.Get("rpBakes")!;
+        var models = (IDictionary)h.Get("rpBakedModels")!;
+        var file = Path.Combine(h.Folder, "plain.mdl");
+        File.WriteAllBytes(file, [1]);
+        bakes[look] = Headless.New("RpBake", ("Look", look), ("File", file), ("Ready", true), ("UsedAt", -100d));
+        // (the game has loaded the right file)
+        Headless.Set(h.Get("looseModels.<looks>P")!, "Wrong", (Func<object, byte, string?>)((_, _) => null));
+        var at = Thing();
+        var next = Headless.New("LooseModels+LooseModel", ("Look", look), ("Model", at));
+        var one = Headless.New("LooseModels+Loose", ("Next", next));
+        Ask("LooseArrives", one, next, 10d);
+        if(!models.Contains(at)) return false;
+        Ask("LooseAway", next);
+        if(models.Contains(at)) return false;
+        bool Rests(string key, double now) {
+            var retry = Of(bakes[key]!, "Retry")!;
+            return (bool)Method(retry.GetType(), "Rests", 1)!.Invoke(retry, [now])!;
+        }
+        for(var i = 0; i < 6; i++) {
+            var bad = $"rp_rocks/classic_b{i:x8}";
+            bakes[bad] = Headless.New("RpBake", ("Look", bad), ("Ready", true));
+            Ask("LooseFails", bad, 0d, "not loaded");
+            if(!Rests(bad, 0) || Rests(bad, double.MaxValue)) return false;
+        }
+        if(Rests(look, 0) || ((IDictionary)Kept("looseBad")!).Count != 0) return false;
+        h.Call("RpPropTest", "plain");
+        h["rpBakeTidied"] = -100d;
+        h.Call("propsFrame.Update");
+        return !(bool)h.Get("rpPlainTry")! && !bakes.Contains(look) && Till(() => !File.Exists(file), gone => gone);
+    }
 
     // ---- unloading
 

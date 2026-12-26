@@ -25,7 +25,7 @@ public sealed partial class Plugin {
             Say($"[Slappy & Grabby] {gone.Length} test props gone.");
             return;
         }
-        if(arg.Equals("plain", StringComparison.OrdinalIgnoreCase)) { Say("[Slappy & Grabby] stand-ins with one bone aren't in this version yet."); return; }   // (RpBaking.cs)
+        if(arg.Equals("plain", StringComparison.OrdinalIgnoreCase)) { rpPlainTry = !rpPlainTry; Say($"[Slappy & Grabby] stand-ins with one bone {(rpPlainTry ? "on: a few seconds till they're all changed over" : "off")}."); return; }
         // (a number, a name, both either way round)
         var many = RpTestUsual; var words = new List<string>();
         foreach(var word in arg.Split(' ', StringSplitOptions.RemoveEmptyEntries)) if(int.TryParse(word, out var number)) many = number; else words.Add(word);

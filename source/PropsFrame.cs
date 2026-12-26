@@ -73,7 +73,7 @@ internal sealed class PropsFrame {
     internal void Update() {
         var between = Conditions[ConditionFlag.BetweenAreas] || Conditions[ConditionFlag.BetweenAreas51];
         if(!config.Enabled) kept.Drop(); else if(!between) kept.Take();
-        if(props.Count == 0) return;
+        if(props.Count == 0) { plain.Step(); return; }     // (the plain models nobody needs any more: their files away all the same)
         if(config.Enabled && between) kept.Keep();
         if(!config.Enabled || between) { props.Clear(); return; }
         using var lentEnds = Spare.List(out List<long> ends);

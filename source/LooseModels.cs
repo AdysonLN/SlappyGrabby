@@ -27,8 +27,12 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     /// <param name="Back">A weapon's files taken back: it's the game's own again.</param>
     /// <param name="Tested">Whether there are test props: every tick counts then.</param>
     /// <param name="Wrong">What's wrong with one that's done loading, or couldn't. Null: nothing.</param>
+    /// <param name="Loaded">A model checked and ready to be posed.</param>
+    /// <param name="Released">Its address isn't ours to keep any more.</param>
+    /// <param name="Failed">True: the look has its own way to try again.</param>
     internal sealed record Looks(Func<uint> Zone, Func<double, bool> May, Func<double, bool> Ready, Action<double> Doubt, Func<double, bool> Gone, Give Given,
-        Func<string, bool> IsProp, Func<nint, nint, bool> StandIn, Action<nint, nint> Arrived, Action<ushort> Back, Func<bool> Tested, Func<LooseModel, byte, string?> Wrong);
+        Func<string, bool> IsProp, Func<nint, nint, bool> StandIn, Action<nint, nint> Arrived, Action<ushort> Back, Func<bool> Tested, Func<LooseModel, byte, string?> Wrong,
+        Action<LooseModel> Loaded, Action<nint> Released, Func<string, string, bool> Failed);
     internal delegate bool Give(LooseSlot slot, string look, nint owner, double now, out string? why);
 
     // (no item's, no NPC's, no instrument, in no animation's hands - looked for in the game's own tables, in what each animation calls up and in the
@@ -242,10 +246,14 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     private void LooseMake(nint owner, Loose one, double now) {
         if(looseBad.TryGetValue(one.Look, out var till) && now < till) return;
         if(LooseSlotFor(looseSlots, one.Look) is not { } slot) return;   // (all loading: a moment)
-        if(!looks.Given(slot, one.Look, owner, now, out var why)) {
-            if(why != null) LooseFails(one.Look, now, why);
+        bool given;
+        string? why;
+        try { given = looks.Given(slot, one.Look, owner, now, out why); }
+        catch(Exception ex) {
+            if(!looks.Failed(one.Look, ex.Message)) throw;
             return;
         }
+        if(!given) { if(why != null) LooseFails(one.Look, now, why); return; }
         slot.UsedAt = now;
         if(own.MakeWeapon(slot.Weapon) is not { } made) return;
         if(made == 0) { LooseFails(one.Look, now, "the game made none"); return; }
@@ -258,9 +266,17 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         var state = OwnObjects.LooseState(next.Model);
         if(state != OwnObjects.LooseLoaded && state != OwnObjects.LooseFailed && now - next.MadeAt < RetiredModels.LoadsAtMost) return;
         if(next.Slot is { } slot) { slot.Loading--; slot.UsedAt = now; next.Slot = null; }
-        var why = looks.Wrong(next, state);
+        string? why;
+        try { why = looks.Wrong(next, state); }
+        catch(Exception ex) {
+            if(!looks.Failed(next.Look, ex.Message)) throw;
+            one.Next = null;
+            LooseAway(next);
+            return;
+        }
         one.Next = null;
         if(why != null) { LooseAway(next); LooseFails(next.Look, now, why); return; }
+        looks.Loaded(next);
         var had = one.Now;
         LooseIs(one, next);
         if(had == null || !looks.IsProp(TypePart(had.Look))) { LooseAway(had); return; }
@@ -269,6 +285,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     }
 
     private void LooseFails(string look, double now, string why) {
+        if(looks.Failed(look, why)) return;
         looseBad[look] = now + 30;
         looks.Doubt(-99);                                         // (asked afresh whether it can be done at all)
         Log.Warning($"[props] {look} as a loose model: {why} - a stand-in instead for now");
@@ -278,6 +295,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     /// The weapon it's still loading from is taken till it's done.</summary>
     private void LooseAway(LooseModel? one) {
         if(one == null) return;
+        looks.Released(one.Model);
         var slot = one.Slot;
         own.LetGo(one.Model, one.MadeAt, slot == null ? null : () => slot.Loading--);
         (one.Model, one.Slot) = (0, null);

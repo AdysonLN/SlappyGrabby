@@ -29,11 +29,12 @@ public sealed partial class Plugin {
         props.Gone += item => {
             looseModels.LooseDrop((nint)item.P.Owner, item.Slot);
             drinkColour.Forget(item.P.Id);
+            rpStands.Remove(item.P.Id);
             rpEditsTheirs.Remove(item.P.Id);
             if(rpPlacing == item.P.Id) rpPlacing = 0;
         };
         props.Clearing += () => { RpTumbleStops(); RpWrecksClear(); };
-        props.Cleared += () => { rpArms.Clear(); leans.Clear(); rpPlacing = 0; propFaces.Clear(); propEffects.Clear(); };
+        props.Cleared += () => { RpBakeClear(); rpArms.Clear(); leans.Clear(); rpPlacing = 0; propFaces.Clear(); propEffects.Clear(); };
         props.Failed += RpArmsBack;
         props.Forgot += who => { propEffects.Forget(who); propFaces.Forget(who); rpArms.Remove((who, 0)); rpArms.Remove((who, 1)); };
     }
