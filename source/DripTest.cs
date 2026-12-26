@@ -1,7 +1,5 @@
 using System;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -73,7 +71,7 @@ public sealed partial class Plugin {
     internal bool DripTestBusy => dripLoop || dripStarts > 0 || Array.Exists(dripSets, s => s.Stage != DripStage.Idle);
 
     /// <summary>(The bone update, after the DPS) the drips moved on a frame and put on the stand-in's bones.</summary>
-    private unsafe void ApplyDripTest() {
+    private void ApplyDripTest() {
         var now = clock.Elapsed.TotalSeconds;
         var dt = (float)Math.Clamp(dripLastAt > 0 ? now - dripLastAt : 0, 0, 0.05);
         dripLastAt = now;
@@ -83,10 +81,7 @@ public sealed partial class Plugin {
         var who = dripActor != 0 ? dripActor : self.Address;
         if(dripActor != 0 ? !ObjectAlive(who) || DrawnLalafell(who) : SelfLalafell) { DripTestStop(); return; }
         WantLeashActor(who, DripSlot, dripActor != 0 ? LookKey(DripType, "silver", CumStyleOf(who).Color) : DripLook);   // (theirs: their colour)
-        var actor = LeashActorOf(who, DripSlot);
-        if(actor == 0) return;
-        var pose = MinionPose(actor, out var skeleton);
-        if(pose == null || skeleton == null) return;
+        if(!StandInFrame.Find(LeashActorOf(who, DripSlot), out var stand)) return;
         if(!Root(who, out var rootAt, out var bodyTurn, out var bodyScale)) return;
         var size = Math.Clamp(MathF.Max(bodyScale.Y, 0.3f), 0.3f, 3f);
         // the spot: where it opens, which way is out
@@ -168,20 +163,10 @@ public sealed partial class Plugin {
         }
 
         // onto the stand-in's bones: each set's head (4k), tail (4k+1), drop (4k+2), puddle (4k+3); the rest away inside
-        ShowStandIn(actor, who, DripSlot);
-        if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
-            // (see-through: the game's own fade for a model - as a character close to the camera fades - held half way)
-            var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            var fade = CumSolid;   // (the slider: 1 solid)
-            if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
-        }
-        PlaceStandIn(actor, skeleton, rootAt, 2f);
-        var root = skeleton->Transform;
-        var standAt = (Vector3)root.Position;
-        Quaternion standTurn = root.Rotation;
-        var standScale = MathF.Max(root.Scale.Y, 0.01f);
-        var toModel = Quaternion.Inverse(standTurn);
-        void Put(int bone, Vector3 at, Quaternion turn, float grow) => PutTubeBone(pose, bone, 0f, standAt, toModel, standScale, at, turn, MathF.Max(grow, 0.0001f), 0);
+        stand.Show(StandInChecked(who, DripSlot));
+        stand.Fade(CumSolid);   // (the slider: 1 solid)
+        stand.Place(rootAt, 2f);
+        void Put(int bone, Vector3 at, Quaternion turn, float grow) => PutTubeBone(stand, bone, 0f, at, turn, MathF.Max(grow, 0.0001f), 0);
         for(var k = 0; k < 3; k++) {
             var s = dripSets[k];
             var drip = s.Stage is DripStage.Out or DripStage.Hang or DripStage.Snap && s.Length > 1e-4f;
