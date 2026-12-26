@@ -17,9 +17,9 @@ internal sealed partial class PropSharing {
     internal static bool RpFeedable(RpItem item) => item.From.Length == 0 && !item.P.Busy && !item.P.Placed && PropScene.Feeds(item.P);
 }
 
-public sealed partial class Plugin {
-    private static string RpFeedWords(Prop p, string name) => p.Rig.Kind == "drink" ? $"Let {name} drink" : $"Give {name} a puff";
-    private static FontAwesomeIcon RpFeedSign(Prop p) => p.Rig.Kind == "drink" ? FontAwesomeIcon.WineGlass : FontAwesomeIcon.Smoking;
+internal sealed partial class PropOffers {
+    internal static string RpFeedWords(Prop p, string name) => p.Rig.Kind == "drink" ? $"Let {name} drink" : $"Give {name} a puff";
+    internal static FontAwesomeIcon RpFeedSign(Prop p) => p.Rig.Kind == "drink" ? FontAwesomeIcon.WineGlass : FontAwesomeIcon.Smoking;
 }
 
 internal sealed partial class PropSharing {
@@ -47,11 +47,11 @@ internal sealed partial class PropSharing {
     }
 }
 
-public sealed partial class Plugin {
+internal sealed partial class PropOffers {
     /// <summary>(The bubble of what you're giving) what a click on it does, a held one.</summary>
-    private (string Name, string Hold, string Off, Action? Tap, Action? HoldOn)? BubbleFed(RpItem item) {
+    internal (string Name, string Hold, string Off, Action? Tap, Action? HoldOn)? BubbleFed(RpItem item) {
         if(item.From.Length > 0 || props.Scene?.Fed(item.P.Id) is not { } fed) return null;
-        var name = RpFirstName((nint)fed.To);
+        var name = propSharing.RpFirstName((nint)fed.To);
         if(!fed.Yes) return ($"Asking {name}", string.Empty, string.Empty, () => { }, null);
         var drink = item.P.Rig.Kind == "drink";
         return (drink ? "Another sip" : "Another puff", drink ? "Hold: they keep drinking" : "Hold: a long one", string.Empty, () => propSharing.RpFeedMore(item, false), () => propSharing.RpFeedMore(item, true));
@@ -62,7 +62,7 @@ public sealed partial class Plugin {
         if(props.Scene?.Fed(item.P.Id) is not { } fed) return;
         var drink = item.P.Rig.Kind == "drink";
         if(fed.Yes) PluginTip.Show(RpName(item.P.Type), null, (drink ? "Tip it" : "Another puff", "Hold LMB"), ("Enough", "RMB"));
-        else PluginTip.Show(RpName(item.P.Type), $"Waiting for {RpFirstName((nint)fed.To)} to say yes.", ("Never mind", "RMB"));
+        else PluginTip.Show(RpName(item.P.Type), $"Waiting for {propSharing.RpFirstName((nint)fed.To)} to say yes.", ("Never mind", "RMB"));
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) propSharing.RpFeedMore(item, true);
         else if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) propDoings.RpStopIt(item);
     }
@@ -78,7 +78,7 @@ internal sealed partial class PropSharing {
     }
 }
 
-public sealed partial class Plugin {
+internal sealed partial class PropOffers {
     /// <summary>What a click on it does, for whoever it's held to.</summary>
     private RpTheirsAct? RpFedAct(RpItem item, nint me) {
         if(item.From.Length == 0 || props.Scene?.Fed(item.P.Id) is not { } fed || fed.To != me) return null;
@@ -104,14 +104,14 @@ internal sealed partial class PropSharing {
     internal static void RpFedHears(PropScene scene, long id, in RpMoreSaid tells, bool held) { if(scene.FedTo(id) != 0) scene.FeedUpto(id, tells.Fed, held, tells.FedSo); }
 }
 
-public sealed partial class Plugin {
+internal sealed partial class PropOffers {
     private static readonly (string Name, string Tip)[] RpFedNames = {
         ("Ask me", "A button by what's held to your lips: yes, or no, thanks."),
         ("Just let them", "Any of your pairs can give you a sip or a puff. You stop it with a right click."),
         ("Never", "They're told no by themselves."),
     };
     /// <summary>(The settings) a drink or a puff out of a pair's hand.</summary>
-    private bool RpFedChoice() {
+    internal bool RpFedChoice() {
         var saves = false;
         ImGui.TextUnformatted("A sip or a puff from a pair's hand");
         var wide = (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X * 2) / 3;
@@ -123,16 +123,18 @@ public sealed partial class Plugin {
         }
         return saves;
     }
+}
 
+internal sealed partial class PropHands {
     // ---- which way a hand has it easiest there
     // (no hand to measure: the scene can still pick its usual way. A grip on its way: wait for it)
-    private bool RpFeedReady(Prop p) => p.Side is not { } hand || propHands.RpArmOf((nint)p.Owner, RpSide(hand)) is not { Form: { } form } arm || arm.Length < .01f
+    internal bool RpFeedReady(Prop p) => p.Side is not { } hand || RpArmOf((nint)p.Owner, RpSide(hand)) is not { Form: { } form } arm || arm.Length < .01f
         || grips.Ready(RpOutHow(p), form, arm.HandLength * arm.WorldScale, p.Size, p.Rig.Anchor.Z);
 
     /// <summary>(The scene asks) how hard the hand that has it would have it there so, with that side of it that way - leant over to it, if it's
     /// further than the arm goes. (What the table of arms says at once: near enough to choose by.)</summary>
-    private (float Cost, Vector3 Wrist, Vector3 Fingers, Vector3 Palm)? RpStrain(Prop p, SlappyProps.Pose there, Vector3 way, bool rough) {
-        if(p.Side is not { } hand || propHands.RpArmOf((nint)p.Owner, RpSide(hand)) is not { } arm || arm.Form == null || arm.Length < .01f || !Root((nint)p.Owner, out var rootAt, out var rootTurn, out var rootScale)) return null;
+    internal (float Cost, Vector3 Wrist, Vector3 Fingers, Vector3 Palm)? RpStrain(Prop p, SlappyProps.Pose there, Vector3 way, bool rough) {
+        if(p.Side is not { } hand || RpArmOf((nint)p.Owner, RpSide(hand)) is not { } arm || arm.Form == null || arm.Length < .01f || !Root((nint)p.Owner, out var rootAt, out var rootTurn, out var rootScale)) return null;
         var outward = RpSide(hand) == 0 ? 1f : -1f;
         var scale = MathF.Max(rootScale.Y, .05f);
         var frame = Quaternion.Normalize(rootTurn * arm.Heading);
@@ -154,7 +156,7 @@ public sealed partial class Plugin {
         var from = far > 1e-4f ? w * (1 - lean / far) : w;
         // (from how the arm is now: it goes over to what's near that, as RpBringing has it)
         Span<float> q = stackalloc float[HandPlace.Joints];
-        var now = propHands.RpArmAngles((nint)p.Owner, RpSide(hand), RpCarries(p));
+        var now = RpArmAngles((nint)p.Owner, RpSide(hand), RpCarries(p));
         var cost = PropMotion.Solve(HandPlace.Shoulder + from * toTable, f, n, now, .12f, q, rough);
         var bent = RpBringing.Folded(q, HandPlace.Shoulder + from * toTable, f);
         cost += RpBringing.FoldCost(bent) + MathF.Max(0, bent - 30) + 60 * lean;

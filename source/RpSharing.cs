@@ -16,8 +16,10 @@ namespace GrabbySlappy;
 // what's put down (a count, RpPlaced.cs); a smoke burns once its owner's screen says so; a glass is as full as its owner has it.
 internal sealed partial class PropSharing(Settings config, Props props, PropHands propHands, PropDoings propDoings, PropWaits propWaits,
     PropOwners owners, Scene activity, Faces faces, Companions companions, Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
-    Func<nint, string> RpFirstName, Func<nint, IEnumerable<int>> RpHandsBy, Func<string, string> RpSmokeOf) {
+    Func<nint, string> NameOf, Func<nint, IEnumerable<int>> RpHandsBy, Func<string, string> RpSmokeOf) {
     internal const float RpNearThem = 3.4f;                 // (metres between two of you: further off nothing's offered)
+
+    internal string RpFirstName(nint who) => NameOf(who).Split(' ')[0];
 
     // ---- who there is
     /// <summary>Somebody with the plugin, there and awake: things can be given to them.</summary>
@@ -68,15 +70,17 @@ internal sealed partial class PropSharing(Settings config, Props props, PropHand
     internal static bool RpGives(RpItem held) => held.From.Length == 0 && held.P is { Placed: false, Busy: false, Side: not null } && PropScene.Hands(held.P);
 }
 
-public sealed partial class Plugin {
+// What the mouse can do with a prop in either hand, and the offers beside it.
+internal sealed partial class PropOffers(Settings config, Props props, PropDoings propDoings, PropSharing propSharing, PropHands propHands,
+    StandingBody standing, TipsyScreen tipsyScreen, FlameDrag flame, Action mouseBusy, Action<ImDrawListPtr, string, Vector2, float, float> Image) {
     /// <summary>What you can do for one of them with what you hold: light theirs, fill their glass; hand it over, if they're who you've targeted.</summary>
-    private List<(string Name, string Tip, FontAwesomeIcon Icon, Action? Tap, Action? Hold)> RpForThem(RpItem held, int most = 3, bool gives = true) {
+    internal List<(string Name, string Tip, FontAwesomeIcon Icon, Action? Tap, Action? Hold)> RpForThem(RpItem held, int most = 3, bool gives = true) {
         var all = new List<(string, string, FontAwesomeIcon, Action?, Action?)>();
         if(held.P.Placed || held.P.Busy && props.Scene?.Burning(held.P.Id) != true || held.From.Length > 0) return all;
         foreach(var friend in propSharing.RpFriends()) {
             if(all.Count >= most) break;
             var who = friend.Owner;
-            var name = RpFirstName(who);
+            var name = propSharing.RpFirstName(who);
             if((held.P.Rig.Kind == "lighter" || PropDoings.RpBurnsNow(held.P)) && propSharing.RpTheirs(who, PropSharing.RpLightable) is { } smoke)
                 all.Add(($"Light {name}'s", $"{RpName(smoke.P.Type)}, with this flame.", FontAwesomeIcon.Fire, () => propDoings.RpDo(held, Use.LightFor, smoke.P.Id), null));
             else if(PropSharing.RpPours(held.P) && propSharing.RpTheirs(who, PropSharing.RpFillable) is { } glass)
@@ -88,8 +92,6 @@ public sealed partial class Plugin {
         }
         return all;
     }
-
-    private string RpFirstName(nint who) => NameOf(who).Split(' ')[0];
 }
 
 internal sealed partial class PropSharing {
@@ -371,27 +373,44 @@ internal sealed partial class PropSharing {
     }
 }
 
-public sealed partial class Plugin {
-    // ---- a lighter, a match in your hand, taken hold of with the mouse: held to whatever's to burn
-    private (long Id, int Side, Vector3 Move, bool Goes)? rpDragged;
+// A lighter or a match drawn away from where it's held. The hand follows it even on the way back.
+internal sealed class FlameDrag {
+    internal (long Id, int Side, Vector3 Move, bool Goes)? Current { get; private set; }
+
+    /// <summary>(RpEditOf) that much further than you've it held.</summary>
+    internal Vector3 RpDraggedBy(RpItem item) => Current is { } d && d.Id == item.P.Id ? d.Move : Vector3.Zero;
+
+    internal void Start(long id, int side) => Current = (id, side, Vector3.Zero, false);
+    internal void Stop() => Current = null;
+
+    internal void Back(float dt) {
+        if(Current is not { } drag) return;
+        var left = drag.Move * MathF.Exp(-dt * 7);
+        Current = left.Length() < .004f ? null : drag with { Move = left, Goes = true };
+    }
+
+    internal void Move(Vector3 step, float dt) {
+        if(Current is not { } drag) return;
+        var move = drag.Move + step * (1 - MathF.Exp(-dt * 9));
+        if(move.Length() > 1.4f) move = Vector3.Normalize(move) * 1.4f;
+        Current = drag with { Move = move };
+    }
+}
+
+internal sealed partial class PropOffers {
     private Vector2 rpDragFrom;
     private long rpDragPressed;
 
-    /// <summary>(RpEditOf) that much further than you've it held.</summary>
-    private Vector3 RpDraggedBy(RpItem item) => rpDragged is { } d && d.Id == item.P.Id ? d.Move : Vector3.Zero;
-
     private void RpDragStep(Vector3 camera, Vector3 way, float dt) {
-        if(rpDragged is not { } drag) return;
+        if(flame.Current is not { } drag) return;
         if(!props.Find(drag.Id, out var item) || SelfActor() is not { } me || item.P.Owner != me.Address || item.P.Side is not { } hand || RpSide(hand) != drag.Side ||
-           propHands.RpArmOf(me.Address, drag.Side) is not { } arm) { rpDragged = null; return; }
+           propHands.RpArmOf(me.Address, drag.Side) is not { } arm) { flame.Stop(); return; }
         if(drag.Goes || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-            // (back to where it's held, softly)
-            var left = drag.Move * MathF.Exp(-dt * 7);
-            rpDragged = left.Length() < .004f ? null : drag with { Move = left, Goes = true };
+            flame.Back(dt);
             return;
         }
         ImGui.SetNextFrameWantCaptureMouse(true);
-        signGizmoBusy = true;
+        mouseBusy();
         // (in the plane it was in; a flame, a smoke near something it lights: just there)
         var facing = SafeNormal(item.DrawnAt - camera, way);
         var along = Vector3.Dot(way, facing);
@@ -401,9 +420,7 @@ public sealed partial class Plugin {
         if(item.P.Rig.Kind is "lighter" or "match" or "smoke" && RpDragTo(item, spot + (tip - item.DrawnAt)) is { } end) spot = end - Vector3.UnitY * (.016f * item.P.Size) - (tip - item.DrawnAt);
         var scale = MathF.Max(arm.Length * arm.WorldScale, .05f);
         var step = Vector3.Transform(spot - item.DrawnAt, Quaternion.Inverse(arm.FrameWorld)) / scale;
-        var move = drag.Move + step * (1 - MathF.Exp(-dt * 9));
-        if(move.Length() > 1.4f) move = Vector3.Normalize(move) * 1.4f;
-        rpDragged = drag with { Move = move };
+        flame.Move(step, dt);
         // (further than the arm goes: you with it)
         standing.Reaches(me.Address, drag.Side, spot + SafeNormal(arm.ShoulderWorld - spot, Vector3.UnitY) * (.15f * scale));
     }
@@ -424,19 +441,19 @@ public sealed partial class Plugin {
 
     // ---- what the mouse is on: something of theirs, something in your own hand
     /// <summary>(Drawing) True: it's on one, or has one.</summary>
-    private bool RpTheirsHover() {
-        if(props.Scene is not { } scene || RpPlacing || rpSliding != 0 || !config.Enabled || GameGui.GameUiHidden || Client.IsGPosing || SelfActor() is not { } me || Conditions[ConditionFlag.InCombat] || props.Count == 0 ||
-           !Root(me.Address, out var rootAt, out _, out _) || !CameraPosition(out var camera)) { rpDragged = null; rpDragPressed = 0; return false; }
+    internal bool RpTheirsHover(bool placing, bool pressed, bool windowOpen) {
+        if(props.Scene is not { } scene || placing || !config.Enabled || GameGui.GameUiHidden || Client.IsGPosing || SelfActor() is not { } me || Conditions[ConditionFlag.InCombat] || props.Count == 0 ||
+           !Root(me.Address, out var rootAt, out _, out _) || !CameraPosition(out var camera)) { flame.Stop(); rpDragPressed = 0; return false; }
         var io = ImGui.GetIO();
         var mouse = tipsyScreen.Mouse(io.MousePos);
         if(!GameGui.ScreenToWorld(mouse, out var seen, 30f)) seen = camera + Vector3.UnitZ;
         var way = SafeNormal(seen - camera, Vector3.UnitZ);
-        if(rpDragged != null) { RpDragStep(camera, way, Math.Clamp(lastDt, .0005f, .1f)); if(rpDragged is { Goes: false }) return true; }
-        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || press != null || propDoings.Pressing) { rpDragPressed = 0; return false; }
+        if(flame.Current != null) { RpDragStep(camera, way, Math.Clamp(lastDt, .0005f, .1f)); if(flame.Current is { Goes: false }) return true; }
+        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || pressed || propDoings.Pressing) { rpDragPressed = 0; return false; }
         var all = new List<RpItem>();
         foreach(var item in props.All) {
             if(item.P.Placed || !item.Shown || item.Hidden || item.Going || item.P.Pack != null || item.P.Rig.Box.Length != 6 || Vector3.Distance(item.DrawnAt, rootAt) > PropSharing.RpNearThem + 1) continue;
-            if(item.From.Length == 0 ? RpHoldsTo(item) && (item.P.Side != null && !item.P.Busy && PropScene.Hands(item.P) || scene.Burning(item.P.Id)) || scene.Fed(item.P.Id) != null : RpTheirsDoes(item, me.Address) != null) all.Add(item);
+            if(item.From.Length == 0 ? RpHoldsTo(item, windowOpen) && (item.P.Side != null && !item.P.Busy && PropScene.Hands(item.P) || scene.Burning(item.P.Id)) || scene.Fed(item.P.Id) != null : RpTheirsDoes(item, me.Address) != null) all.Add(item);
         }
         if(all.Count == 0) { rpDragPressed = 0; return false; }
         var boxes = all.Select(i => new RpPlacedPick.Box(i.DrawnAt - Vector3.Transform(i.P.Rig.Anchor * i.P.Size, i.DrawnTurn), i.DrawnTurn,
@@ -444,13 +461,13 @@ public sealed partial class Plugin {
         var on = RpPlacedPick.On(camera, way, .82f / MathF.Max(ImGui.GetMainViewport().Size.Y, 1), boxes);
         if(on < 0) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) rpDragPressed = 0; if(rpDragPressed == 0) return false; }
         var here = on >= 0 ? all[on] : null;
-        signGizmoBusy = true;
+        mouseBusy();
         ImGui.SetNextFrameWantCaptureMouse(true);
         if(here is { From.Length: 0 } && rpDragPressed == 0 && scene.Fed(here.P.Id) != null) { RpFedHover(here); return true; }
         // (your own flame: taken hold of, and off with it)
         if(rpDragPressed != 0 || here is { From.Length: 0 }) {
             if(rpDragPressed == 0 && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) (rpDragPressed, rpDragFrom) = (here!.P.Id, io.MousePos);
-            if(rpDragPressed != 0 && ImGui.IsMouseDown(ImGuiMouseButton.Left) && Vector2.Distance(io.MousePos, rpDragFrom) > 6 * UiScale && props.Find(rpDragPressed, out var own) && own.P.Side is { } with) { rpDragged = (rpDragPressed, RpSide(with), Vector3.Zero, false); rpDragPressed = 0; return true; }
+            if(rpDragPressed != 0 && ImGui.IsMouseDown(ImGuiMouseButton.Left) && Vector2.Distance(io.MousePos, rpDragFrom) > 6 * UiScale && props.Find(rpDragPressed, out var own) && own.P.Side is { } with) { flame.Start(rpDragPressed, RpSide(with)); rpDragPressed = 0; return true; }
             if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) rpDragPressed = 0;
             if(here != null) PluginTip.Show(RpName(here.P.Type), null, ("Hold it to something", "LMB + drag"));
             return true;
@@ -464,7 +481,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One the mouse takes hold of where it is: a flame - and never while the window's open, that's when a hand's moved about.</summary>
-    private bool RpHoldsTo(RpItem item) => item.P.Rig.Kind is "lighter" or "match" && rpWindow is not { IsOpen: true };
+    private static bool RpHoldsTo(RpItem item, bool windowOpen) => item.P.Rig.Kind is "lighter" or "match" && !windowOpen;
 
     private readonly record struct RpTheirsAct(string Title, string Off, (string, string)[] Keys, Action Tap, Action? Other = null, Action? No = null);
 
@@ -491,7 +508,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<long, float> rpOffers = new();
     private readonly HashSet<long> rpAsksLips = new();     // (which of them are held to your lips, not out to your hand)
     /// <summary>(The UI, every frame.)</summary>
-    private void DrawRpOffers() {
+    internal void DrawRpOffers() {
         if(props.Scene is not { } scene || !config.Enabled || GameGui.GameUiHidden || SelfActor() is not { } me || props.Count == 0) { rpOffers.Clear(); return; }
         var k = UiScale * BubbleUsual * Math.Clamp(config.RpBubbleScale, BubbleLeast, BubbleMost);
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f);
@@ -524,7 +541,7 @@ public sealed partial class Plugin {
                 BubbleIcon(draw, at, lips ? RpFeedSign(item.P) : FontAwesomeIcon.HandHolding, new(1, 1, 1, much * (full ? .5f : 1)), size * .46f);
                 BubbleWords(full ? "Your hands are full" : takes, at + new Vector2(0, -size * .78f), 13 * k, 1, much);
                 if(over && out_) {
-                    PluginTip.Show($"{RpFirstName((nint)item.P.Owner)} {(lips ? "holds it to your lips" : "hands you")}: {RpName(item.P.Type).ToLowerInvariant()}", null, one ? new[] { ("Take one", "LMB"), ("Take all of it", "Shift + LMB"), ("No, thanks", "RMB") } : new[] { (takes, "LMB"), ("No, thanks", "RMB") });
+                    PluginTip.Show($"{propSharing.RpFirstName((nint)item.P.Owner)} {(lips ? "holds it to your lips" : "hands you")}: {RpName(item.P.Type).ToLowerInvariant()}", null, one ? new[] { ("Take one", "LMB"), ("Take all of it", "Shift + LMB"), ("No, thanks", "RMB") } : new[] { (takes, "LMB"), ("No, thanks", "RMB") });
                     if(!full && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { if(lips) propSharing.RpYesPlease(item); else if(one && !ImGui.GetIO().KeyShift) propSharing.RpTakeOneOf(item); else propSharing.RpTakeIt(item); }
                     else if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) propSharing.RpNoThanks(item);
                 }
@@ -535,7 +552,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The little bubble by what you hold, a friend being near: what you'd do for them with it.</summary>
-    private (BubbleButton Button, PropBubble Of)? BubbleWithThem() {
+    internal (BubbleButton Button, PropBubble Of)? BubbleWithThem(List<PropBubble> bubbles) {
         foreach(var b in bubbles) {
             if(b.Gone >= 0 || b.Item.P.Placed || b.Item.P.Side == null) continue;
             var all = RpForThem(b.Item, 1, false);

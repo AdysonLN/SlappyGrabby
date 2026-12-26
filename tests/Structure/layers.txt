@@ -349,6 +349,7 @@
   FaceWrite
   FightData
   FightSparring
+  FlameDrag
   Flood
   FloorDebug
   FloorWords
@@ -741,7 +742,6 @@
   RpBallHold.cs
   RpBookHold.cs
   RpBreaking.cs
-  RpFeed.cs
   RpGhost.cs
   RpGlass.cs
   RpGymHold.cs
@@ -753,8 +753,6 @@
   RpPropCount.cs
   RpPropTest.cs
   RpPurseHold.cs
-  RpSharing.cs
-  RpSharingHold.cs
   RpShoulder.cs
   RpThrow.cs
   RpTossing.cs
@@ -798,6 +796,7 @@
   PhoneButtons
   PhonePoseBar
   PickList
+  PropOffers
   PropWords
   KnotRows
   Look

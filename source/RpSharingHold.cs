@@ -12,11 +12,9 @@ internal static partial class GripWork {
     internal static RpHow RpOutHow(Prop p) => p.Out != 0 && (p.Rig.Kind is "smoke" or "lipstick") ? RpHowOf(p.Type, p.Rig) with { Kind = RpHoldKind.Pinch, Upended = p.Out == 2 } : RpHowOf(p);
     /// <summary>Pinched with it the other way round: its end up out of something, taken from over it.</summary>
     private static RpGripped RpEnd(in RpHow how, RpGripped held) => how.Upended ? held with { Axis = -held.Axis } : held;
-}
 
-public sealed partial class Plugin {
     /// <summary>...where (its own axes, off its foot), along what, and how.</summary>
-    private static (Vector3 At, Vector3 Axis, RpHow How) RpTakeHow(Prop p) {
+    internal static (Vector3 At, Vector3 Axis, RpHow How) RpTakeHow(Prop p) {
         var (rig, held) = (p.Rig, RpHowOf(p.Type, p.Rig));
         var at = rig.Anchor;
         var how = held with { Second = true, Faces = false, Points = false, Barred = false, Flat = false, Upended = false, Turned = null, OverX = 0, OverY = 0, Pose = 0 };
@@ -43,9 +41,11 @@ public sealed partial class Plugin {
     }
 
     internal static string RpArmType(Prop p) => p.Out != 0 && (p.Rig.Kind is "smoke" or "lipstick") ? RpHoldType(p) + (p.Out == 2 ? ".up" : ".out") : RpHoldType(p);
+}
 
+internal sealed partial class PropHands {
     /// <summary>An empty hand on what somebody holds out: as that's drawn.</summary>
-    internal static RpOn RpTakes(RpItem item, PropScene.Taking takes) {
+    private static RpOn RpTakes(RpItem item, PropScene.Taking takes) {
         var p = item.P;
         var (at, axis, how) = RpTakeHow(p);
         var (stands, turn) = item.Shown ? (item.DrawnAt, item.DrawnTurn) : (p.Grip.At, p.Grip.Turn);
@@ -54,7 +54,7 @@ public sealed partial class Plugin {
 
     /// <summary>Just come out of another hand: in this one as it was taken hold of, and from that over to how it's held - in the hand all the while,
     /// wherever that goes.</summary>
-    internal static void RpRegrips(RpItem item, Vector3 wrist, Quaternion hand, float dt) {
+    private static void RpRegrips(RpItem item, Vector3 wrist, Quaternion hand, float dt) {
         if(item.Passed) {
             var back = Quaternion.Inverse(hand);
             (item.Passed, item.Slides) = (false, 0);

@@ -117,9 +117,9 @@ public sealed partial class Plugin {
     private bool RpCanCatch(nint who) => who != 0 && RemoteFor(who) != null && propSharing.RpCanWith(who) && (props.Has(who, 0) == null || props.Has(who, 1) == null);
     private void RpPlayTip(Prop p, in RpGoal goal, nint them, string? why) {
         var name = RpName(p.Type);
-        if(goal.What == RpAt.Someone) { if(consents.TouchRefused(goal.Who)) PluginTip.Show(name, why, ($"Pass to {RpFirstName(goal.Who)}", "LMB"), ("Never mind", "RMB")); else PluginTip.Show(name, why, ($"Pass to {RpFirstName(goal.Who)}", "LMB"), ("At them", "Shift + LMB"), ("Never mind", "RMB")); }
+        if(goal.What == RpAt.Someone) { if(consents.TouchRefused(goal.Who)) PluginTip.Show(name, why, ($"Pass to {propSharing.RpFirstName(goal.Who)}", "LMB"), ("Never mind", "RMB")); else PluginTip.Show(name, why, ($"Pass to {propSharing.RpFirstName(goal.Who)}", "LMB"), ("At them", "Shift + LMB"), ("Never mind", "RMB")); }
         else if(goal.What != RpAt.Spot) PluginTip.Show(name, why, (goal.What == RpAt.Hoop ? "Shoot" : "Throw", "LMB"), ("Never mind", "RMB"));
-        else PluginTip.Show(them != 0 ? $"{name} at {RpFirstName(them)}" : name, why, ("Throw", "LMB"), ("Never mind", "RMB"));
+        else PluginTip.Show(them != 0 ? $"{name} at {propSharing.RpFirstName(them)}" : name, why, ("Throw", "LMB"), ("Never mind", "RMB"));
     }
     /// <summary>Where on a board the mouse is. Null: off it, or behind it.</summary>
     private static Vector3? RpOnBoard(Prop board, Vector2 mouse) {

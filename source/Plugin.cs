@@ -68,6 +68,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PropDoings propDoings;
     private readonly PropOwners propOwners;
     private readonly PropSharing propSharing;
+    private readonly FlameDrag flameDrag = new();
+    private readonly PropOffers propOffers;
     private readonly PropMessages propMessages = new();
     private readonly PropWords propWords;
     private readonly PropsFrame propsFrame;
@@ -366,7 +368,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         propHands = MakePropHands();
         propDoings = MakePropDoings();
         propOwners = new PropOwners(mainConfig, propKeys, props, propHands, propDoings, looseModels, remotes, RpStopPlacing);
-        propSharing = new PropSharing(mainConfig, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, RpFirstName, RpHandsBy, RpSmokeOf);
+        propSharing = new PropSharing(mainConfig, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, RpHandsBy, RpSmokeOf);
         propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, propMessages, remotes, syncPeers,
             uid => TryGetAuthorizedOwner(uid, out _), IdentOf, new(id => rpSliding == id || rpLifted == id, RpTumbleWaits, RpTossSay, RpTumbleSay, RpTumbleHears));
         propsFrame = MakePropsFrame();
@@ -377,6 +379,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         }
         standing = MakeStandingBody();
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), GhostHostReady, () => RpClock);
+        propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, () => signGizmoBusy = true, Image);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         StartSupportLog();
         LoadKnownCodes();

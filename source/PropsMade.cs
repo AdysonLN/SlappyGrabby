@@ -12,11 +12,11 @@ public sealed partial class Plugin {
     private void RpSceneMade(PropScene scene) {
         PropScene.Throwable = p => RpTumbles(p) && !PropScene.BurnsDown(p);
         (scene.HandTaken, scene.Easiest) = ((who, hand) => SelfActor()?.Address == (nint)who ? !propDoings.FreeHand((nint)who, RpSide(hand)) : RpStowed((nint)who, RpSide(hand)), propHands.RpEasiest);
-        scene.FeedReady = RpFeedReady;
+        scene.FeedReady = propHands.RpFeedReady;
         scene.Permission = propSharing.RpAllows;
         scene.Caught += propSharing.RpCaught;
-        scene.Ended += (r, why) => { if(why == PropScene.OutOfReach && SelfActor()?.Address == (nint)r.Actor) propDoings.Say("Too far away. Step closer."); else if(why == PropScene.NoAnswer && SelfActor()?.Address == (nint)r.Actor) propDoings.Say($"{RpFirstName((nint)r.Interviewee)} didn't say yes."); };
-        scene.Strain = RpStrain;
+        scene.Ended += (r, why) => { if(why == PropScene.OutOfReach && SelfActor()?.Address == (nint)r.Actor) propDoings.Say("Too far away. Step closer."); else if(why == PropScene.NoAnswer && SelfActor()?.Address == (nint)r.Actor) propDoings.Say($"{propSharing.RpFirstName((nint)r.Interviewee)} didn't say yes."); };
+        scene.Strain = propHands.RpStrain;
         RpTossReady(scene);
         scene.Drank += (p, ml) => { if(SelfActor()?.Address == props.Holder(p)) tipsiness.Drank(p, ml); };
         scene.Dragged += p => { if(SelfActor()?.Address == props.Holder(p) && p.Like == "rp_joint") tipsiness.Dragged(p.Took, props.Find(p.Id, out var item) && propDoings.Auto(item)); };
@@ -46,7 +46,7 @@ public sealed partial class Plugin {
     private PropHands MakePropHands() => new(props, propFaces, propEffects, faces, leaning, tipsiness, grips, handPoser, placedHands, toyPosing, () => standing, () => config,
         new(() => LeanAny, LeanOf, LeanOwners, LeanForget, LeanReached, LeanArm, LeanRoundReady, LeanAim, LeanElbow),
         new(RpGymHand, RpBookDown, RpCrookHand, RpCrookAt, RpPurseClear, RpPurseRoom, RpTorsoOf, RpFollows, RpThrowPast, RpThrowHand),
-        new(RpStowed, RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, HandsPosed, PoseSignFingers, CurrentTransform,
+        new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, HandsPosed, PoseSignFingers, CurrentTransform,
             (who, cloud, points, keep) => SkinPointsNow(who, cloud, points, keep: keep)));
 
     private PropDoings MakePropDoings() => new(props, toybox, propWaits, propModels, propHands, drinkColour, grips, () => config, Save,

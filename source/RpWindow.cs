@@ -707,7 +707,7 @@ public sealed partial class Plugin {
                 save |= UiToggle("Pairs can light and pour for me", ref p.mainConfig.RpLetIn);
                 if(ImGui.IsItemHovered()) PluginTip.Text("A light for what you smoke, more in the glass you hold. They can also take what's in your hand without you holding it out.");
                 save |= UiToggle("Catch balls thrown to me", ref p.mainConfig.RpCatch);
-                save |= p.RpFedChoice();
+                save |= p.propOffers.RpFedChoice();
                 if(save) p.Save();
                 PluginTip.EndPopup();
             }
@@ -811,7 +811,7 @@ public sealed partial class Plugin {
                         if(ImGui.IsItemHovered()) PluginTip.Text("On a table, a counter or the ground near you.");
                     }
                     // (somebody near: for them)
-                    foreach(var (forThem, says, sign, tap, held_) in p.RpForThem(held)) {
+                    foreach(var (forThem, says, sign, tap, held_) in p.propOffers.RpForThem(held)) {
                         Next();
                         var pressed = Look.PanelChoice(forThem, third, false, sign);
                         if(held_ != null ? ImGui.IsItemActivated() : pressed) (held_ ?? tap)!();
@@ -944,7 +944,7 @@ public sealed partial class Plugin {
     private void DrawRpHandles() {
         RpShoutsDrawn();
         RpCountDrawn();
-        if(RpTossAims() || RpThrowAims() || RpTheirsHover()) RpPlacedNone(); else RpPlacedHover();
+        if(RpTossAims() || RpThrowAims() || propOffers.RpTheirsHover(RpPlacing || rpSliding != 0, press != null, rpWindow is { IsOpen: true })) RpPlacedNone(); else RpPlacedHover();
         if(rpEditDirty && rpDrag < 0 && elbowDrag == null) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
         if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { rpDrag = -1; RpPlaceClick(placer.Address); return; }
