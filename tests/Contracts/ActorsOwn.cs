@@ -79,6 +79,14 @@ internal static class ActorsOwn {
             if(mouth[1] is not float bobs || bobs != set) wrong.Add($"set to {set}: theirs goes at {mouth[1]}");
             if(h.Call("RateNow", Bob, h.Settings) is not 77f) wrong.Add($"theirs set to {set}: yours no longer goes at 77");
         }
+        // (the actor has its settings already, before its look is made)
+        Headless.Answer("IClientState.IsGPosing", _ => true);
+        try {
+            h.Call("actorSettings.SetStyle", actor, null, null);
+            Headless.Set(speeds, "OralBobSpeed", 65f);
+            var mouth = (System.Runtime.CompilerServices.ITuple)h.Call("OralSetOf", actor)!;
+            if(mouth[1] is not 65f) wrong.Add($"before its look is made the actor bobs at {mouth[1]} instead of 65");
+        } finally { Headless.Answer("IClientState.IsGPosing", _ => false); }
         check("a speed you've changed while it goes is yours alone", wrong, "so it is");
         Presets(check);
         Mirror(check);

@@ -35,20 +35,22 @@ public sealed partial class Plugin {
     /// too, if you gave yourself some); a pair's as they sent them (an older version sends none: none of it for them);
     /// anyone else's (an NPC, your test copy, a GPose actor with none) as you have it.</summary>
     private OralSet OralSetOf(nint actor) {
+        if(!actorSettings.Mine(actor)) {
+            if(actorSettings.StyleOf(actor)?.Mouth.Oral is { } theirs) return theirs;
+            if(actorSettings.SentNone(actor)) return default;
+        }
         // (yours: the speeds as changed while it goes - the DPS window's rows, DpsRates.cs)
-        if(MineFor(actor)) return OralMine(config);
-        if(StyleFor(actor)?.Mouth.Oral is { } theirs) return theirs;
-        return PairSentNone(actor) ? default : OralMine(config);
+        return OralMine(actorSettings.Of(actor));
     }
 
     /// <summary>How much further off the skin (cm; under 0: closer in) this one's licking mouth keeps - on a pussy, or a
     /// rimjob: whose settings as OralSetOf.</summary>
     private float LickGapOf(nint actor, bool rim) {
-        if(!MineFor(actor)) {
-            if(StyleFor(actor)?.Mouth.LickGap is { } theirs) return rim ? theirs.Rim : theirs.Pussy;
-            if(PairSentNone(actor) || RemoteFor(actor) != null) return 0f;
+        if(!actorSettings.Mine(actor)) {
+            if(actorSettings.StyleOf(actor)?.Mouth.LickGap is { } theirs) return rim ? theirs.Rim : theirs.Pussy;
+            if(actorSettings.SentNone(actor) || RemoteFor(actor) != null) return 0f;
         }
-        var set = SettingsFor(actor);
+        var set = actorSettings.Of(actor);
         var gap = rim ? set.OralRimGap : set.OralLickGap;
         return float.IsFinite(gap) ? Math.Clamp(gap, -20f, 20f) : 0f;
     }
