@@ -18,7 +18,7 @@ namespace GrabbySlappy.Tests;
 //   dotnet run            today's Debug build, against stance.txt and swaying.txt, which are from before they were classes of their own
 //   dotnet run -- write   writes both: only when a body's meant to stand otherwise
 //   dotnet run -- show [<dll>]   the same (of another build), all bones to the bit: two builds that say the same pose the same
-internal static class Program {
+internal static partial class Program {
     private static int failed;
     private static Headless h = null!;
     private static readonly IPlayerCharacter Me = Headless.Someone("Testa Probe", 0, default), Pal = Headless.Someone("Proba Secunda", 2, default);
@@ -28,7 +28,11 @@ internal static class Program {
     private static double time;
 
     private static int Main(string[] args) {
-        Headless.Load(args is ["show", var other] ? other : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        Headless.Load(args switch {
+            ["show", var other] => other,
+            ["surfaces-before", var before, _, _] => before,
+            _ => Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll")
+        });
         return Run(args);
     }
 
@@ -36,6 +40,8 @@ internal static class Program {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static int Run(string[] args) {
         Figure.Answers();
+        if(args is ["surfaces-before", _, var recording, var fileBefore]) return RecordedSurfaces(recording, fileBefore, true);
+        if(args is ["surfaces", var folder, var reference]) return RecordedSurfaces(folder, reference, false);
         var show = args is ["show", ..];
         List<string> worked = new(), stood = new();
         Worked(worked);
@@ -170,10 +176,10 @@ internal static class Program {
     }
 
     /// <summary>How much there is in them now, as it's shown.</summary>
-    private static void In(IPlayerCharacter who, float drunk, float high = 0, float wired = 0) {
+    private static void In(IPlayerCharacter who, float drunk, float high = 0, float wired = 0, bool walks = true) {
         var people = (IDictionary)h.Get("tipsiness.people|tipsies")!;
         var of = people.GetType().GetGenericArguments()[1];
-        if(of.IsValueType) { people[who.Address] = Activator.CreateInstance(of, drunk, high, wired, 77, true); return; }
+        if(of.IsValueType) { people[who.Address] = Activator.CreateInstance(of, drunk, high, wired, 77, walks); return; }
         if(!people.Contains(who.Address)) people.Add(who.Address, Activator.CreateInstance(of, true));
         foreach(var (name, value) in new (string, object)[] { ("Drunk", drunk), ("High", high), ("Wired", wired), ("Seed", 77) }) Headless.Set(people[who.Address]!, name, value);
     }
@@ -234,12 +240,12 @@ internal static class Program {
     }
 
     /// <summary>A frame of it: the game poses them, then what comes before the hands and what comes after the kisses.</summary>
-    private static void Step(Figure one) {
+    private static void Step(Figure? one) {
         h["renderFrame"] = ++frame;
         time += Dt;
         h["lastDt"] = Dt;
         Headless.Dll.GetType("GrabbySlappy.Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
-        one.Stand();
+        one?.Stand();   // (null: the recorded animation is already on it)
         if(Own) h.Call("standing.Update");
         h.Call("CrouchBeforeHands");
         h.Call("standing.PoseBeforeHands|TipsyBodies");
