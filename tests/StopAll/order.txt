@@ -19,6 +19,7 @@ Unloaded | picture hooks
 Unloaded | picture's frames
 Unloaded | picture resized
 Unloaded | first person head
+Unloaded | drool pick
 Unloaded | character effects
 Unloaded | DPS speed
 Unloaded | consent notifications
@@ -86,6 +87,7 @@ Unloaded | hooks left
 Unloaded | support log
 Unloaded | crash note
 TurnedOff | ears given back
+TurnedOff | drool pick
 TurnedOff | let go
 TurnedOff | consents
 TurnedOff | toys
@@ -126,6 +128,7 @@ TurnedOff | who was there
 LoggedOut | ears given back
 LoggedOut | permissions window
 LoggedOut | pair voices
+LoggedOut | drool pick
 LoggedOut | character effects
 LoggedOut | DPS speed
 LoggedOut | consent notifications

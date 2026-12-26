@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace GrabbySlappy;
@@ -22,7 +23,6 @@ public sealed partial class Plugin {
     }
     internal sealed class DroolDrop { public bool On, Down; public Vector3 At, Speed; public float Size, Floor; public double Since; }
 
-    // Each face owns its simulation. Stand-ins are already keyed by (actor, slot).
     internal sealed class DroolRun {
         public readonly DroolStrand[] Strands = MakeDroolStrands();
         public readonly DroolDrop[] Drops = MakeDroolDrops();
@@ -32,33 +32,44 @@ public sealed partial class Plugin {
     }
     private readonly Random droolRandom = new();
 
+    private sealed class DroolRuns {
+        private readonly Dictionary<nint, (Faces.ForDrool Face, DroolRun? Run)> people = ByAddress.Map<(Faces.ForDrool, DroolRun?)>();
+
+        internal void OnFace(nint who, Faces.ForDrool? face) {
+            if(face == null) { people.Remove(who); return; }
+            people[who] = (face.Value, people.GetValueOrDefault(who).Run);
+        }
+
+        public Dictionary<nint, (Faces.ForDrool Face, DroolRun? Run)>.Enumerator GetEnumerator() => people.GetEnumerator();
+        internal void Keep(nint who, DroolRun? run) => people[who] = (people[who].Face, run);
+    }
+
+    private readonly DroolRuns droolRuns = new();
+
     internal static DroolStrand[] MakeDroolStrands() { var a = new DroolStrand[DroolStrands]; for(var i = 0; i < a.Length; i++) a[i] = new DroolStrand(); return a; }
     internal static DroolDrop[] MakeDroolDrops() { var a = new DroolDrop[DroolDrops]; for(var i = 0; i < a.Length; i++) a[i] = new DroolDrop(); return a; }
 
     /// <summary>(The bone update, after the faces) the strands and drops a frame on, onto the stand-in.</summary>
     private void ApplyDrool() {
         var now = clock.Elapsed.TotalSeconds;
-        if(posedDroolPick is { } pick && pick.Preview.FacePosed) DrawDrool(pick.Actor, pick.Preview, pick);
-        foreach(var (who, face) in faces) {
-            if(posedDroolPick?.Actor == who) { face.Drool = null; continue; }
-            DrawDrool(who, face, null);
+        if(posedDroolPick is { } pick && pick.Preview.FacePosed)
+            pick.Run = DrawDrool(pick.Actor, Faces.ForDrool.Of(pick.Preview), pick.Run, pick);
+        foreach(var (who, person) in droolRuns) {
+            var run = posedDroolPick?.Actor == who ? null : DrawDrool(who, person.Face, person.Run, null);
+            if(run != person.Run) droolRuns.Keep(who, run);
         }
 
-        void DrawDrool(nint who, FaceMood face, DroolPick? picker) {
-            if(!config.Enabled || !face.DroolWanted || !face.FacePosed || face.Mouth || face.KissHide > .01f ||
-               !ObjectAlive(who) || (DrawnLalafell(who) && !face.Idle)) { face.Drool = null; return; }   // (a Lalafell: an idle face's - silly, not a DPS's)
-            if(face.Drool == null && (!face.In && !face.Idle || face.Show < .45f)) return;   // (an idle face's drool too: IdleFace.cs)
+        DroolRun? DrawDrool(nint who, Faces.ForDrool face, DroolRun? run, DroolPick? picker) {
+            if(!config.Enabled || !face.Wanted || !face.Posed || !ObjectAlive(who) || (DrawnLalafell(who) && !face.Idle)) return null;   // (a Lalafell: an idle face's - silly, not a DPS's)
+            if(run == null && (face.Stopping || face.Show < .45f)) return null;
             // (only close by and on the screen: within 4 m of the camera to start - kept to 4.5 m once going, so it
             // doesn't flicker at the edge)
-            if(picker == null && !DroolSeen(who, face.Drool != null)) { face.Drool = null; return; }
-            var extended = face.Motion.TongueMix > .05f;
-            if(!DroolAnchor(who, extended, picker, out var tip)) { face.Drool = null; return; }
-            var run = face.Drool ??= new DroolRun { NextStrand = now + .3, SimAt = now, LastAt = now, Anchor = tip, StepAnchor = tip };
-            if(!face.In && !face.Idle && Array.TrueForAll(run.Strands, s => !s.On) && Array.TrueForAll(run.Drops, d => !d.On)) {
-                face.Drool = null;
-                return;
-            }
-            ApplyDroolFor(who, run, now, !face.In && !face.Idle, tip);   // (an idle face keeps dripping: it isn't stopping)
+            if(picker == null && !DroolSeen(who, run != null)) return null;
+            if(!DroolAnchor(who, face.Extended, picker, out var tip)) return null;
+            run ??= new DroolRun { NextStrand = now + .3, SimAt = now, LastAt = now, Anchor = tip, StepAnchor = tip };
+            if(face.Stopping && Array.TrueForAll(run.Strands, s => !s.On) && Array.TrueForAll(run.Drops, d => !d.On)) return null;
+            ApplyDroolFor(who, run, now, face.Stopping, tip);   // (an idle face keeps dripping: it isn't stopping)
+            return run;
         }
     }
 

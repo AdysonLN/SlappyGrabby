@@ -185,7 +185,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         hairFalls = new HairFalls(actor => looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default);
         heldFaces = new HeldFaces(scene, remotes);
         facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);
-        faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver));
+        faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver), droolRuns.OnFace);
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
         unsafe {
             cages = new Cages(() => mainConfig.Cages, RemoteFor, who => SceneMode && actorSettings.Own(who) is { } own ? own : null, SettingsFor, HipFrame);

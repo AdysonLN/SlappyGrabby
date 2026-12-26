@@ -93,11 +93,27 @@ public sealed partial class Plugin {
         public volatile DroolHover? Hover;
         public Vector3[] Screen = Array.Empty<Vector3>();
         public bool MouseWas = true;
+        public DroolRun? Run;   // (the preview has its own, even while the live face goes away)
         public readonly FaceMood Preview = new() { In = true, Show = 1, Strength = 1, DroolWanted = true, BlinkAt = -10 };
     }
     private volatile DroolPick? droolPick;
     private int droolPickShown = -100;
     private DroolPick? posedDroolPick;
+
+    private bool Picking => droolPick != null;
+    private bool PickingOn(nint who) => droolPick?.Actor == who;
+    private void StopPicking() => droolPick = null;
+    private void Shown() => droolPickShown = renderFrame;
+    private void PhonePickShown() { if(droolPick is { OnPhone: true }) Shown(); }
+
+    private void PickIdleDrool(nint who, bool tongue) {
+        droolPick = PickingOn(who) ? null : new DroolPick { Actor = who, Tongue = tongue, Idle = true };
+    }
+
+    private void PickPhoneDrool(nint who, bool tongue, CrowdOne? one) {
+        droolPick = Picking || who == 0 ? null : new DroolPick { Actor = who, Tongue = tongue, Idle = true, One = one, OnPhone = true };
+        Shown();
+    }
 
     // Keep the temporary pose off the actor's live mood. Undo only bones that
     // still contain our last write, including when the game is paused in GPose.
@@ -221,15 +237,14 @@ public sealed partial class Plugin {
     }
 
     private DroolPicking DroolForPhone() => new() {
-        On = () => droolPick != null,
+        On = () => Picking,
         Pick = PickDroolSpot,
-        Drop = () => droolPick = null,
-        Keep = () => { if(droolPick is { OnPhone: true }) droolPickShown = renderFrame; },
+        Drop = StopPicking,
+        Keep = PhonePickShown,
     };
 
     private void PickDroolSpot(nint who, bool tongue, CrowdOne? one) {
-        droolPick = droolPick != null || who == 0 ? null : new DroolPick { Actor = who, Tongue = tongue, Idle = true, One = one, OnPhone = true };
-        droolPickShown = renderFrame;
-        if(droolPick != null) ImGui.CloseCurrentPopup();   // (the list out of the way: the click's the face's)
+        PickPhoneDrool(who, tongue, one);
+        if(Picking) ImGui.CloseCurrentPopup();   // (the list out of the way: the click's the face's)
     }
 }

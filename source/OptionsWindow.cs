@@ -100,7 +100,7 @@ public sealed partial class Plugin {
         changed |= UiToggle("Drool##reactive", ref config.FaceDrool);
         changed |= ResetIcon(config, nameof(Settings.FaceDrool));
         if(config.FaceDrool && config.FacesOn) {
-            droolPickShown = renderFrame;
+            Shown();
             ImGui.SetCursorPosX(90 * UiScale);
             changed |= DrawDroolPick(config, false);
             ImGui.SameLine();

@@ -28,7 +28,6 @@ internal sealed class FaceMood {
     public float Kick, StyleMouth, ImpactStrength = 1f;
     public double StyleAt, StyleStart;
     public FaceMotion Motion = new();
-    public DroolRun? Drool;
     public bool TongueWanted, DroolWanted, FacePosed;
     public float StrokeRate, VoiceEnergy;
 
@@ -91,7 +90,14 @@ internal sealed class FaceWrite {
 /// <summary>Everybody's face: which moods there are, a frame on each, and worn. What somebody's face goes by is told (FaceFacts): it asks no
 /// other feature.</summary>
 /// <param name="peak">Somebody's climax has begun, and when: their voice goes with it. The last: theirs is the receiver's.</param>
-internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> peak) {
+/// <param name="onFace">The face as worn this frame. Null when the mood ends.</param>
+internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> peak, Action<nint, Faces.ForDrool?> onFace) {
+    // The tongue can still be coming out or going in after the choice has changed.
+    internal readonly record struct ForDrool(bool Wanted, bool Posed, bool Extended, bool Idle, bool Stopping, float Show) {
+        internal static ForDrool Of(FaceMood m) => new(m.DroolWanted, m.FacePosed && !m.Mouth && m.KissHide <= .01f,
+            m.Motion.TongueMix > .05f, m.Idle, !m.In && !m.Idle, m.Show);
+    }
+
     private readonly Dictionary<nint, FaceMood> moods = ByAddress.Map<FaceMood>();
     private readonly Dictionary<nint, FaceWrite> writes = ByAddress.Map<FaceWrite>();
     private readonly List<(FaceWrite W, nint Pose, int Count)> drawn = new();   // (written this frame)
@@ -221,11 +227,11 @@ internal sealed class Faces(FacePoseExport export, Action<nint, double, bool> pe
             var f = facts.GetValueOrDefault(actor);
             if(!On(actor, m, f, now, dt)) { gone.Add(actor); continue; }
             m.KissHide = Math.Clamp(m.KissHide + (f.Kissing ? dt : -dt) / 0.25f, 0f, 1f);   // (kissing - or kissed on the lips: the game's pucker shows, ours eased off till it's over)
-            if(m.KissHide >= 0.999f) continue;
             // (it in their mouth: the mouth's its own face - none of these; far off: not posed)
-            if(actor != pick?.Actor && (m.Strength > 0.001f || !m.Idle && (m.Sign.Weight > 0 || m.PropOver > 0)) && !m.Mouth && !FarFromCamera(actor)) Wear(actor, m, f, now);
+            if(m.KissHide < 0.999f && actor != pick?.Actor && (m.Strength > 0.001f || !m.Idle && (m.Sign.Weight > 0 || m.PropOver > 0)) && !m.Mouth && !FarFromCamera(actor)) Wear(actor, m, f, now);
+            onFace(actor, ForDrool.Of(m));
         }
-        foreach(var who in gone) { moods.Remove(who); writes.Remove(who); styles.Forget(who); }
+        foreach(var who in gone) { moods.Remove(who); writes.Remove(who); styles.Forget(who); onFace(who, null); }
         if(pick is var (picked, preview, tongue) && !FarFromCamera(picked) && (Of(picked) is not { } current || !current.Mouth && current.KissHide < .01f)) {
             preview.Motion.MouthClearance = tongue ? 1f : .32f;
             preview.Motion.TongueMix = preview.Motion.TongueReach = tongue ? 1f : 0f;
