@@ -63,9 +63,9 @@ public sealed partial class Plugin {
     private unsafe void DrawLegHandles() {
         if(SelfActor() is not { } me || !(standing.On(me.Address) || standing.There(me.Address))) { if(legPoses[0].Any || legPoses[1].Any || FootDragged()) LegsBack(); return; }
         // (the grab key held, the mouse on a hand that lies there: lit, it can be taken hold of)
-        if(leanSide < 0 && leanOnHand >= 0 && Environment.TickCount64 - leanOnHandAt < 120 && HandleReady(me.Address, leanOnHand, PosePart.Hand)) LightHandle(me.Address, leanOnHand, PosePart.Hand, 0, true, false);
+        if(LeanSide() < 0 && leanOnHand >= 0 && Environment.TickCount64 - leanOnHandAt < 120 && HandleReady(me.Address, leanOnHand, PosePart.Hand)) LightHandle(me.Address, leanOnHand, PosePart.Hand, 0, true, false);
         // (the grab key held: it's a grab that's meant)
-        if(GameGui.GameUiHidden || !config.UseHands || leanSide >= 0 || press != null || ComboDown(config.Key) && !FootDragged() || standing.Faces(me.Address) is not var (turned, unit)) {
+        if(GameGui.GameUiHidden || !config.UseHands || LeanSide() >= 0 || press != null || ComboDown(config.Key) && !FootDragged() || standing.Faces(me.Address) is not var (turned, unit)) {
             mouseOwner.End(MouseOwner.Kind.Foot);
             return;
         }
@@ -90,13 +90,11 @@ public sealed partial class Plugin {
         }
     }
 
-    private int leanGlide = -1;                                  // (that hand of yours is slid along by its handle, not by the grab key)
-
     /// <summary>A hand of yours on something, and its elbow: the hand slid along what it's on, the elbow swung about it.</summary>
     private void LeanHandHandles(nint who, int side) {
         if(!leans.TryGetValue((who, side), out var lean) || lean.Going || propHands.RpArmOf(who, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || FootDragged()) return;
         if(mouseOwner.Dragging == null && lean.Bar == 0) LeanHandHandle(who, side, lean, arm);
-        if(leanSide >= 0) return;
+        if(LeanSide() >= 0) return;
         if(ElbowHandle("lean", who, side, arm.Joints with { Swing = lean.Elbow != 0 ? lean.Elbow : lean.Swing, Room = null }, lean.Elbow, false, out var swing)) lean.Elbow = swing;
     }
 
@@ -129,7 +127,7 @@ public sealed partial class Plugin {
                 PluginTip.Show("Hand", "It stays on what it's touching.", ("Slide", "LMB + drag"), ("Turn while sliding", "Wheel"), ("Take it off", "RMB"));
                 if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) lean.Going = true;
                 // (from here on by UpdateLeans, as with the grab key: as it lies, by as much as the mouse goes)
-                else if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) LeanGlideFrom(side, lean);
+                else if(ImGui.IsMouseClicked(ImGuiMouseButton.Left) && mouseOwner.TryTake(new(MouseOwner.Kind.Lean, who, side))) LeanGlideFrom(lean.At);
             }
         }
         ImGui.End();
@@ -141,9 +139,9 @@ public sealed partial class Plugin {
         }
     }
 
-    private void LeanGlideFrom(int side, LeanHand lean) {
-        (leanSide, leanGlide, leanTries) = (side, side, -1);
-        (leanAt, leanMouse, leanMoved, leanTurned) = (lean.At, ImGui.GetMousePos(), 0, false);
+    private void LeanGlideFrom(Vector3 at) {
+        leanTries = -1;
+        (leanAt, leanMouse, leanMoved, leanTurned) = (at, ImGui.GetMousePos(), 0, false);
         leanWish = null;
     }
 

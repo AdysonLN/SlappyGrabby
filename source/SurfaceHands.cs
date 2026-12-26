@@ -79,13 +79,13 @@ public sealed partial class Plugin {
     private static readonly float[] LeanLoose = { 10, 14, 36, 50, 15, 38, 52, 17, 42, 57, 20, 47, 64 };
     private static readonly float[] LeanFan = { 0, 6, 1.5f, -3, -8 };
     private readonly Dictionary<(nint Who, int Side), LeanHand> leans = new();
-    private int leanSide = -1;                                   // (the hand put there by the button that's down)
     private long leanLooks;                                      // (when it was last looked for)
     private (DepthPatch? Patch, LeanSpot? Spot, Vector3?[] From) leanSeen = (null, null, new Vector3?[DepthProbe.Side * DepthProbe.Side]);
     private long leanPutAt, leanTriedAt;
     private int leanTries = -1;                                  // (the hand whose button's down, not on anything yet)
 
     private bool LeanAny => leans.Count > 0;
+    private int LeanSide() => mouseOwner.Side(MouseOwner.Kind.Lean);
     private LeanHand? LeanOf(nint who, int side) => leans.GetValueOrDefault((who, side));
     private void LeanOwners(HashSet<nint> owners) { foreach(var key in leans.Keys) owners.Add(key.Who); }
     private void LeanForget(nint who, int side) => leans.Remove((who, side));
@@ -548,7 +548,7 @@ public sealed partial class Plugin {
     /// <summary>What a body that leans on them, or sways, is told of the rest (StandingBody).</summary>
     private unsafe StandingBody MakeStandingBody() => new(remotes, leans, tipsiness, crouching, passedOut, scene, overlay, new() {
         Me = () => SelfActor()?.Address ?? 0, Pair = RemoteFor, Leashed = LeashedBy, Busy = CrowdBusy, Kissed = kissWeight.ContainsKey, Carried = scene.InCarryPose,
-        Phones = phoneWeight.ContainsKey, AtLips = propHands.RpAtLips, Holds = () => HandBusy(0) || HandBusy(1), Looks = () => Environment.TickCount64 - leanLooks < 500, Slides = () => leanSide,
+        Phones = phoneWeight.ContainsKey, AtLips = propHands.RpAtLips, Holds = () => HandBusy(0) || HandBusy(1), Looks = () => Environment.TickCount64 - leanLooks < 500, Slides = LeanSide,
         Lies = (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .45f && arm.Type.StartsWith("lean", StringComparison.Ordinal),
         Leg = LegWanted, LegsBack = () => legPoses[0] = legPoses[1] = LegPose.None, LegDragged = FootDragged, TakeStance = stances.Take,
         HeelsLift = stances.HeelsLiftModel, Skin = LeanSkinOf, Posed = KissDone,
@@ -714,7 +714,7 @@ public sealed partial class Plugin {
         Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), b.Outward);
         var dt = Math.Clamp(lastDt, 0, .1f);
         // (their eyes on it as the hand goes there, as it's slid)
-        if(!lean.Shown || leanSide == side && SelfActor()?.Address == who) propFaces.Heads.LookAt(who, lean.At, lean.Shown ? .3f : 1.1f);
+        if(!lean.Shown || mouseOwner.Owns(MouseOwner.Kind.Lean, who, side)) propFaces.Heads.LookAt(who, lean.At, lean.Shown ? .3f : 1.1f);
         var anew = !lean.Shown;
         if(anew) {
             // (from a little off it, onto it)
@@ -1066,7 +1066,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The grab key held, nobody under the mouse) your hand there, as it'd be - the preview a body's grabbed with; clicked, it goes.</summary>
     private void LeanHover(Vector2 mouse) {
-        if(!config.GrabObjects || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out _) || !propPack.Ready()) return;
+        if(!config.GrabObjects || mouseOwner.Dragging != null || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out _) || !propPack.Ready()) return;
         props.SceneNow();
         RequestSkin(me.Address, ghostHand: true);
         var now = Environment.TickCount64;
@@ -1074,9 +1074,9 @@ public sealed partial class Plugin {
         // (your own hand, lying there: that one's button takes hold of it as it lies, whatever's seen under it)
         leanOnHandAt = leanOnHand >= 0 ? now : 0;
         if(leanOnHand is >= 0 and var lying && handClicked[lying] && leans.TryGetValue((me.Address, lying), out var its) && !its.Going && its.Bar == 0) {
-            (leanSide, lastPreviewHand, leanTries) = (lying, lying, -1);
-            (leanAt, leanMouse, leanMoved, leanTurned) = (its.At, ImGui.GetMousePos(), 0, false);
-            leanWish = null;
+            if(!mouseOwner.TryTakeByHand(new(MouseOwner.Kind.Lean, me.Address, lying), lying)) return;
+            lastPreviewHand = lying;
+            LeanGlideFrom(its.At);
             return;
         }
         // (nothing pressed: that hand lit, no other one shown on top of it)
@@ -1105,12 +1105,12 @@ public sealed partial class Plugin {
                 return;
             }
             Log.Trace("hands", $"{new OurText(SideName[clicked])} hand on what's there, {Vector3.Distance(spot.At, rootAt):0.00} m off{(spot.Thick > 0 ? $", a bar {spot.Thick * 200:0.0} cm thick" : "")}");
+            if(!mouseOwner.TryTakeByHand(new(MouseOwner.Kind.Lean, me.Address, clicked), clicked)) return;
             LeanLeaves(clicked);
             standing.FromCrouch();
             leans[(me.Address, clicked)] = lean;
-            (leanSide, lastPreviewHand, leanTries) = (clicked, clicked, -1);
-            (leanAt, leanMouse, leanMoved, leanTurned) = (spot.Seen, ImGui.GetMousePos(), 0, false);
-            leanWish = null;
+            lastPreviewHand = clicked;
+            LeanGlideFrom(spot.Seen);
             return;
         }
         LeanChoose(me.Address, spot, rootAt, rootTurn, CameraPosition(out var eye) ? eye : rootAt, now);
@@ -1147,7 +1147,7 @@ public sealed partial class Plugin {
     /// place the mouse is at now, not for where it was then. Not known: the body stays.</summary>
     private bool LeanInstead(Vector2 mouse, in Target target, int vertex) {
         var actor = target.Actor;
-        if(!config.GrabObjects || !config.UseHands || surfaceLook.Rests || !PictureOn || !PreviewsOn || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
+        if(!config.GrabObjects || !config.UseHands || surfaceLook.Rests || !PictureOn || !PreviewsOn || mouseOwner.Dragging != null || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
         LeanUnder(mouse, rootAt, null);                    // (looked at, for the next frames)
         var now = Environment.TickCount64;
         if(leanSeen.Patch is not { } seen || overlay.Seen is not { } last || !ReferenceEquals(last.Patch, seen) || now - last.At > 300 || leanSeen.Spot == null || !MouseRay(mouse, out var camera, out var way)) return false;
@@ -1281,20 +1281,28 @@ public sealed partial class Plugin {
     /// <summary>That hand of yours has nothing else to do.</summary>
     private bool LeanCan(nint me, int side) => props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);
 
+    // Letting go of the handle leaves it there. Only the hand's own button lifts it.
+    private void LeanReleased(MouseOwner.Handle up) {
+        if(!handLock && leans.TryGetValue((up.Who, up.Side), out var lean)) lean.Going = true;
+    }
+
     private nint leanMe;
     /// <summary>(The UI, every frame) yours slid along and let go of; pairs' as they've said.</summary>
     private void UpdateLeans() {
         // (where you've stepped to: not kept in a fight, switched off. The crouch key's level: till you walk off)
         var mine = SelfActor()?.Address ?? 0;
         // (GPose: your own copy there has them on now)
-        if(mine != 0 && leanMe != 0 && mine != leanMe) for(var side = 0; side < 2; side++) if(leans.Remove((leanMe, side), out var its)) leans[(mine, side)] = its;
+        if(mine != 0 && leanMe != 0 && mine != leanMe) {
+            for(var side = 0; side < 2; side++) if(leans.Remove((leanMe, side), out var its)) leans[(mine, side)] = its;
+            mouseOwner.Follow(MouseOwner.Kind.Lean, leanMe, mine);
+        }
         if(mine != 0) leanMe = mine;
         standing.Yours(mine, !config.Enabled || !config.GrabObjects || BetweenAreas || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]);
-        if(leanSide < 0) leanGlide = -1;
         if(mine != 0 && config.Enabled) LeanAgain(mine);
+        var leanSide = LeanSide();
         if(leans.Count == 0 && leanSide < 0 && !remotes.Values.Any(r => r.Standing.Leans is { Length: > 0 })) return;
         var me = SelfActor()?.Address ?? 0;
-        if(!config.Enabled || me == 0 || BetweenAreas) { leans.Clear(); leanSide = -1; return; }
+        if(!config.Enabled || me == 0 || BetweenAreas) { leans.Clear(); mouseOwner.End(MouseOwner.Kind.Lean); return; }
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || remote.Owner == me || !ObjectAlive(remote.Owner) || !Root(remote.Owner, out var theirsAt, out _, out _)) continue;
             for(var side = 0; side < 2; side++) {
@@ -1312,10 +1320,7 @@ public sealed partial class Plugin {
             }
         }
         if(leanSide >= 0) {
-            if(!leans.TryGetValue((me, leanSide), out var held) || held.Going) leanSide = leanGlide = -1;
-            // (by its handle: let go of, it stays there)
-            else if(leanGlide == leanSide && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) leanSide = leanGlide = -1;
-            else if(leanGlide != leanSide && !handDown[leanSide]) { if(!handLock) held.Going = true; leanSide = -1; }
+            if(!mouseOwner.Owns(MouseOwner.Kind.Lean, me, leanSide) || !leans.TryGetValue((me, leanSide), out var held) || held.Going) mouseOwner.End(MouseOwner.Kind.Lean);
             else if(propHands.RpArmOf(me, leanSide) is { } arm && Root(me, out var rootAt, out _, out _)) {
                 // (the crouch key held, the wheel's how far you're bent)
                 var wheel = phoneMouse.CrouchHasWheel ? 0 : ImGui.GetIO().MouseWheel;
@@ -1374,7 +1379,7 @@ public sealed partial class Plugin {
     private void LeansLetGo() {
         if(SelfActor() is not { } me) return;
         for(var side = 0; side < 2; side++) if(leans.TryGetValue((me.Address, side), out var lean)) lean.Going = true;
-        leanSide = -1;
+        mouseOwner.End(MouseOwner.Kind.Lean);
     }
 
     // ---- what pairs are told ("hso"): which hand, where off your own spot, its facing, the fingers' way, their bends

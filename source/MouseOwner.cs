@@ -2,13 +2,16 @@ namespace GrabbySlappy;
 
 /// <summary>One handle at a time. The button lets go even if the handle isn't drawn again.</summary>
 internal sealed class MouseOwner {
-    internal enum Kind { Elbow, Sign, HandDps, Toy, PropHand, Foot }
+    internal enum Kind { Elbow, Sign, HandDps, Toy, PropHand, Foot, Lean }
     internal readonly record struct Handle(Kind Kind, nint Who, int Side, string? Of = null);
 
     private Handle? held;
     private bool right, fresh;
+    private int? handButton;
 
     internal Kind? Dragging => held?.Kind;
+    internal int Side(Kind kind) => held is { } h && h.Kind == kind ? h.Side : -1;
+    internal bool ByHand => held != null && handButton != null;
     internal bool Right => held != null && right;
     internal bool Allows(Handle handle, bool busy = false) => held == null ? !busy : Owns(handle);
     internal bool Owns(Handle handle) => held == handle;
@@ -17,8 +20,16 @@ internal sealed class MouseOwner {
     internal bool TryTake(Handle handle, bool right = false) {
         if(held != null) return false;
         held = handle;
+        handButton = null;
         this.right = right;
         fresh = true;
+        return true;
+    }
+
+    // Either button can work the free hand while the phone's out.
+    internal bool TryTakeByHand(Handle handle, int button) {
+        if(!TryTake(handle)) return false;
+        handButton = button;
         return true;
     }
 
@@ -40,7 +51,18 @@ internal sealed class MouseOwner {
     }
 
     internal void Buttons(bool leftDown, bool rightDown) {
-        if(!(right ? rightDown : leftDown)) Clear();
+        if(!ByHand && !(right ? rightDown : leftDown)) Clear();
+    }
+
+    internal Handle? HandButtons(bool leftDown, bool rightDown) {
+        if(handButton is not { } button || (button == 0 ? leftDown : rightDown)) return null;
+        var up = held;
+        Clear();
+        return up;
+    }
+
+    internal void Follow(Kind kind, nint from, nint to) {
+        if(held is { } h && h.Kind == kind && h.Who == from) held = h with { Who = to };
     }
 
     internal void Gone(nint who) {

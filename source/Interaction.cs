@@ -203,7 +203,7 @@ public sealed partial class Plugin {
         // (slap fights: the other hand's button down before this click's let go of - this one slaps now, the other's a press of its own)
         if(press is { Grabbing: false } click && grabOverlayUp && ObjectAlive(click.Target.Actor) && SlapRolled(click, now)) Release(now);
         // (an elbow of yours under the mouse, or in hand: the rest waits, held as it is)
-        if(UpdateHoldElbow(mouse, group, now, draw)) {
+        if(mouseOwner.Dragging != MouseOwner.Kind.Lean && UpdateHoldElbow(mouse, group, now, draw)) {
             ResetSlidePick();
             StopHandPreview();
             ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
@@ -399,8 +399,10 @@ public sealed partial class Plugin {
         // nobody under the mouse: a hand on whatever's there, if it reaches (SurfaceHands.cs)
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered < 0 && config.UseHands && (press == null || press is { Grabbing: true, Hands: true, Approaching: false, Pair: null } && handDown[press.Button == ImGuiMouseButton.Right ? 0 : 1]) && (grabOn || group) && !RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
         // (your other hand slid along something meanwhile: what this one holds stays as it's pulled)
-        if(press != null && leanSide >= 0 && ImGui.GetIO().MouseDelta is var slid && slid != Vector2.Zero) press.StartMouse += slid;
-        if(press != null && leanSide >= 0) press.LeanMouse = mouse;
+        if(press != null && mouseOwner.Dragging == MouseOwner.Kind.Lean) {
+            if(ImGui.GetIO().MouseDelta is var slid && slid != Vector2.Zero) press.StartMouse += slid;
+            press.LeanMouse = mouse;
+        }
         // (who it's on gone - out of range, zoned: the press is over; their holds go in DropGoneHolds)
         if(press != null && !ObjectAlive(press.Target.Actor)) {
             Log.Trace("hands", "let go: who it was on is gone");
@@ -1140,7 +1142,7 @@ public sealed partial class Plugin {
 
     /// <summary>The mouse is your other hand's, sliding along a table or a wall - or hasn't moved since: the hand resting on skin stays where it is.</summary>
     private bool LeanHeldStill(Press p, Vector2 mouse) {
-        if(leanSide >= 0) return true;
+        if(mouseOwner.Dragging == MouseOwner.Kind.Lean) return true;
         if(p.LeanMouse is not { } stood) return false;
         if(Vector2.Distance(stood, mouse) <= 2 * UiScale) return true;
         p.LeanMouse = null;

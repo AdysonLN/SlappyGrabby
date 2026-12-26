@@ -302,6 +302,20 @@ internal static class Program {
         Check("only the held foot has a starting point", !mouse.HasMoved(foot) && mouse.TakeFirstMove(foot) && mouse.HasMoved(foot) && !mouse.HasMoved(knee));
         mouse.Buttons(false, false);
         Check("taking the same foot again needs a new starting point", !mouse.HasMoved(foot) && mouse.TryTake(foot) && !mouse.HasMoved(foot) && mouse.TakeFirstMove(foot));
+
+        var lean = new MouseOwner.Handle(MouseOwner.Kind.Lean, sign.Who, 1);
+        Check("a foot blocks a slide by the hand's button", !mouse.TryTakeByHand(lean, 1) && !mouse.ByHand && mouse.Side(lean.Kind) == -1);
+        mouse.Buttons(false, false);
+        Check("the right hand takes the slide", mouse.TryTakeByHand(lean, 1) && mouse.ByHand && mouse.Side(lean.Kind) == 1 && !mouse.TryTake(foot));
+        mouse.Buttons(false, false);
+        Check("the mapped hand can stay down with both mouse buttons up", mouse.HandButtons(false, true) == null && mouse.Owns(lean));
+        var copy = lean with { Who = 20 };
+        mouse.Follow(lean.Kind, lean.Who, copy.Who);
+        mouse.Gone(lean.Who);
+        Check("the hand lets go once, on the GPose copy", mouse.HandButtons(true, false) == copy && mouse.HandButtons(false, false) == null && mouse.Dragging == null);
+        Check("sliding by the handle ignores the hand buttons", mouse.TryTake(lean) && !mouse.ByHand && mouse.HandButtons(false, false) == null && mouse.Owns(lean));
+        mouse.Buttons(false, true);
+        Check("letting go of the handle frees the mouse", mouse.Dragging == null);
     }
 
     private static int Main() {
