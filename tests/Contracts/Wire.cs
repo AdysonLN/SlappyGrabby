@@ -145,7 +145,7 @@ internal static class Wire {
             (h["climaxSyncCount"], h["climaxStartCount"], h["climaxStartInside"], h["climaxAimCount|cumAim.climaxAimCount"], h["cleanSyncCount"], h["receiverStartCount"]) = (3, 4, true, 4, 2, 5);
             (h["climaxAimSentAt|cumAim.climaxAimSentAt"], h["climaxAimSentLocal|cumAim.climaxAimSentLocal"], h["climaxAimSentOn|cumAim.climaxAimSentOn"]) = (new Vector3(101.5f, 6.25f, 79), new Vector3(.1f, .2222f, .3f), 0x1002u);
             (h["floodSentCount|flood.floodSentCount"], h["floodSentHole|flood.floodSentHole"], h["floodSentExtreme|flood.floodSentExtreme"], h["holeDripCount|drips.holeDripCount"], h["holeDripHole|drips.holeDripHole"], h["holeDripStringy|drips.holeDripStringy"]) = (2, 1, true, 3, 1, true);
-            (h["squirtSent"], h["milkSent"], h["puddleState|puddles.puddleState"], h["soloSeqCount"]) = (4, 6, ",\"pdl\":[1,2]", 2);
+            (h["squirtSent|jets.squirtSent"], h["milkSent|jets.milkSent"], h["puddleState|puddles.puddleState"], h["soloSeqCount"]) = (4, 6, ",\"pdl\":[1,2]", 2);
             h["milkHands"] = new object[] { new object[] { Pal.Address, 3 } };
             (h["grabTitsOf"], h["grabTitsClimaxCount"]) = (Pal.Address, 2);
             h.Put("cumGroup.added", Ident(Pal));

@@ -162,12 +162,12 @@ public sealed partial class Plugin {
                 new("clits", openHoles.ApplyClits),
                 new("trace: mouth", () => headWatch.Trace("mouth")),
                 new("drip test", drips.ApplyDripTest),
-                new("fluids: starts", PrepareJets),
+                new("fluids: starts", jets.PrepareJets),
                 new("milk by hand", ApplyMilkHands),
-                new("fluids", ApplyFluidTest),
-                new("fluids: actors", ApplyActorFluids),
-                new("fluids: others", ApplyOthersFluids),
-                new("fluids: who to measure", MeasureFluidSpots),
+                new("fluids", jets.ApplyFluidTest),
+                new("fluids: actors", jets.ApplyActorFluids),
+                new("fluids: others", jets.ApplyOthersFluids),
+                new("fluids: who to measure", jets.MeasureFluidSpots),
                 new("climax: shots", ApplyClimax),
                 new("flood", flood.ApplyFlood),
                 new("string drip", strings.ApplyStringDrip),
@@ -189,7 +189,7 @@ public sealed partial class Plugin {
                 new("finger watch", jitterWatch.WatchFingers),
                 new("loose models unposed", looseModels.LooseUnposed),   // (what nobody's put anywhere this frame: not seen - LooseModels.cs)
                 new("first person head", povHead.Apply),      // (a test: your head shrunk in first person - last, after everything that poses it)
-                new("fluid spots", FluidRecordPre),          // (the liquids' spots: Customize+ measured against the body as we leave it)
+                new("fluid spots", jets.FluidRecordPre),          // (the liquids' spots: Customize+ measured against the body as we leave it)
                 new("clamp spots", () => { if(config.MeasuredSpots) ToysOnBodies.RecordClamps(toyRuns); }),
                 new("spots used", MeasuredBodies.MeasuredRecordUsed),
                 new("shafts as left", ShaftsLeft),           // (the shafts' lengths: the same - ShaftsDrawn.cs)
@@ -310,7 +310,7 @@ public sealed partial class Plugin {
                 new("prop offers", DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),
                 new("face pose export", facePose.Update),
-                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !UpdateFluidPick() && !UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
+                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
                 new("zoom lock", UpdateZoomLock),
                 new("hand debug", DrawHandDebug),
                 new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)

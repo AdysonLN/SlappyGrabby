@@ -20,8 +20,8 @@ public sealed partial class Plugin {
     /// <summary>Cum shown at all (DPS > Cum, on unless turned off) - yours, the settings' own.</summary>
     private bool CumOn => mainConfig.CumOn;
     private string CumShotLook => LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
-    internal static bool CumType(string type) => type == Drips.DripType || type == CumShotType || type == CumSplatType || type == Shots.CumStrandType || type == SquirtType || type == MilkType || type == DroolType;
-    internal static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == SquirtType || type == MilkType || type == DroolType;   // (on the cum skeleton: all its bones)
+    internal static bool CumType(string type) => type == Drips.DripType || type == CumShotType || type == CumSplatType || type == Shots.CumStrandType || type == Jets.SquirtType || type == Jets.MilkType || type == DroolType;
+    internal static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == Jets.SquirtType || type == Jets.MilkType || type == DroolType;   // (on the cum skeleton: all its bones)
 
     private double climaxAt = -100;
     private int climaxPulseNext;
@@ -137,7 +137,7 @@ public sealed partial class Plugin {
 
     private void ClimaxSyncState(StringBuilder text) {
         text.Append(flood.FloodSyncState()).Append(drips.HoleDripState());
-        FluidSyncState(text);
+        jets.FluidSyncState(text);
         text.Append(GrabTitsState()).Append(MilkKeyState());
         if(climaxSyncCount != 0) text.Append(",\"cx\":").Append(climaxSyncCount);
         if(climaxStartCount != 0 && !SelfLalafell) text.Append(",\"cl\":[").Append(climaxStartCount).Append(climaxStartInside ? ",1]" : ",0]");
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
     private void ReceiveClimaxSync(RemotePlayer remote, System.Text.Json.JsonElement d) {
         flood.ReceiveFloodSync(remote, d);
         drips.ReceiveHoleDrip(remote, d);
-        ReceiveFluidSync(remote, d);
+        jets.ReceiveFluidSync(remote, d);
         ReceiveGrabTits(remote, d);
         ReceiveMilkKey(remote, d);
         CumAim.ReceiveCumAim(remote, d);
@@ -257,9 +257,9 @@ public sealed partial class Plugin {
     internal void ClimaxStart(bool inside = false) {
         Log.Act("climax", $"yours begins{(inside ? ", inside" : "")}");
         if(ClimaxOn || SelfLalafell || !MeHasPenis) return;   // (no penis on: nothing to shoot)
-        FluidsOnClimax(0.3, fromHeartButton);   // (a pussy too: it squirts with it - milk if ticked)
+        jets.FluidsOnClimax(0.3, fromHeartButton);   // (a pussy too: it squirts with it - milk if ticked)
         var caged = SelfActor() is { } caging && cages.CageSquirtMode(caging.Address) != 0;
-        if(caged && !inside) CageSquirtStart(0.3);   // (in a cage set to squirt: out of its hole instead of cum)
+        if(caged && !inside) jets.CageSquirtStart(0.3);   // (in a cage set to squirt: out of its hole instead of cum)
         Count(ref config.StatCame);
         climaxInside = inside;
         climaxStartCount++;
@@ -290,7 +290,7 @@ public sealed partial class Plugin {
     /// <summary>Someone else coming: their throbs and shots shown here, out of their own tip (in a hole: throbs only).</summary>
     internal void OtherClimaxStart(nint actor, bool inside) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;
-        ActorFluidsOnClimax(actor, fromHeartButton);   // (an actor of yours: its liquids - FluidActors.cs)
+        jets.ActorFluidsOnClimax(actor, fromHeartButton);   // (an actor of yours: its liquids - FluidActors.cs)
         // (coming inside your pussy or anus: it's full - push out)
         if(inside && !Client.IsGPosing && SelfActor() is { } me) {   // (GPose: kept by actor - GposeHeart.cs)
             var filledMe = false;

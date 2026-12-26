@@ -11,12 +11,12 @@ namespace GrabbySlappy;
 //    sent as they are: someone coming near sees them at once;
 //  - a squirt or milk coming is sent as it starts (one counted on) - over in a few seconds.
 // And the drip puddles, as they lie (DripPuddle.cs).
-public sealed partial class Plugin {
+internal sealed partial class Jets {
     private int squirtSent, milkSent;
 
     /// <summary>Yours: ",\"lq\":[squirts, milks, milk dripping, pussy dripping, squirt spot set, x, y, z, milk spot set, x, y, z,
     /// squirt thick, milk thick, squirt up, squirt side, milk up, milk side, squirt power, milk power]" - and the puddles.</summary>
-    private void FluidSyncState(StringBuilder text) {
+    internal void FluidSyncState(StringBuilder text) {
         if(SelfLalafell) return;
         var c = mainConfig;
         fluidRuns.TryGetValue(0, out var mine);
@@ -32,7 +32,7 @@ public sealed partial class Plugin {
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Who, bool Milk)> remoteFluidStarts = new();
 
-    private void ReceiveFluidSync(RemotePlayer remote, JsonElement d) {
+    internal void ReceiveFluidSync(RemotePlayer remote, JsonElement d) {
         if(d.TryGetProperty("lq", out var lq) && lq.ValueKind == JsonValueKind.Array && lq.GetArrayLength() >= 20) {
             float At(int i) => lq[i].NumSingle(out var v) && float.IsFinite(v) ? v : 0f;
             var squirts = (int)At(0);
@@ -86,17 +86,17 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update) your pairs' liquids: started as they come, dripping as they say - shown within 8 m.</summary>
-    private void ApplyOthersFluids() {
+    internal void ApplyOthersFluids() {
         var now = clock.Elapsed.TotalSeconds;
         while(remoteFluidStarts.TryDequeue(out var start)) {
-            if(!ObjectAlive(start.Who) || DrawnLalafell(start.Who)) continue;
+            if(!Presence.Has(start.Who) || DrawnLalafell(start.Who)) continue;
             RunStart(start.Who, start.Milk);
         }
         foreach(var remote in remotes.Values) {
             var who = remote.Owner;
             if(who == 0) continue;
             // (theirs milked by hand - their own plugin says so: shown as it goes)
-            if(remote.MilkByHand != 0 && ObjectAlive(who) && !DrawnLalafell(who)) MilkByHand(who, remote.MilkByHand);
+            if(remote.MilkByHand != 0 && Presence.Has(who) && !DrawnLalafell(who)) MilkByHand(who, remote.MilkByHand);
             if(!(remote.MilkDripping || remote.PussyDripping) && !fluidRuns.ContainsKey(who)) continue;
             var runs = FluidRunsOf(who);
             runs.Milk.Steady = remote.MilkDripping;
@@ -106,7 +106,7 @@ public sealed partial class Plugin {
         }
         foreach(var (who, runs) in fluidRuns) {
             if(who == 0) continue;   // (yours already drawn, before the actors')
-            if(!ObjectAlive(who)) { fluidRuns.Remove(who); continue; }
+            if(!Presence.Has(who)) { fluidRuns.Remove(who); continue; }
             ApplyFluid(runs.Squirt, false);
             ApplyFluid(runs.Milk, false);
             // (their spots on their skin as it's really drawn: measured while it's going)

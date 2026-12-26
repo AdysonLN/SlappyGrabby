@@ -154,6 +154,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Drips drips;
     private readonly Flood flood;
     private readonly PullOutRope pullOutRope;
+    private readonly Jets jets;
+    private readonly FluidPick fluidPick;
     internal readonly KeptFluid keptFluid;
     internal readonly Puddles puddles;
     private readonly Sweeps sweeps;
@@ -312,6 +314,14 @@ public sealed partial class Plugin : IDalamudPlugin {
         drips = new Drips(mainConfig, whose, holeSpots, scene, names, fluidLooks, puddles, strings, propModels, StandInChecked, IsActor, RemoteFor);
         flood = new Flood(mainConfig, whose, holeSpots, openHoles, bellies, fluidLooks, keptFluid, drips, StandInFor);
         pullOutRope = new PullOutRope(mainConfig, whose, holeSpots, scene, shots, flood, drips, strings, PenisTipWorld, () => CumShotLook, StandInFor);
+        fluidPick = new FluidPick(skinNow, whose, Save, SkinPointsNow);
+        jets = new Jets(mainConfig, whose, scene, holeSpots, testToy, fluidPick, propModels, puddles, remotes, legMeasure, new() {
+            SettingsFor = SettingsFor, RemoteFor = RemoteFor, SceneMode = () => SceneMode, IsActor = IsActor,
+            PosedPairOrSelf = who => actorSettings.IsPairCopy(who) || ReferenceEquals(actorSettings.Own(who), mainConfig),   // (a pair's copy, or your own character, posed as someone else)
+            Grabs = () => grabTitsNow, GrabbedTitsNow = GrabbedTitsNow, FingeredInWords = FingeredInWords, HandFingers = HandFingers,
+            OralLickOf = OralLickOf, ToyboxTaken = ToyboxTaken, CageSquirtMode = cages.CageSquirtMode, CageOf = cages.CageOf, CageHole = cages.CageHole,
+            StandInFor = StandInFor, DevOpen = () => dpsDevWindow.IsOpen, PreviewMeasures = PreviewMeasures,
+        });
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propsFrame = MakePropsFrame();
         HearProps();

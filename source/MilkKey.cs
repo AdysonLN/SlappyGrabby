@@ -10,8 +10,6 @@ namespace GrabbySlappy;
 // held. Only from someone with milk on (any of their Liquids' milk ticks): yours and your actors' here - a pair's by
 // their own plugin, asked by what's sent with your hands; everyone near sees it (sent with the liquids).
 public sealed partial class Plugin {
-    // (a squeeze every so long, s - milk coming for this much of it)
-    private const double MilkHandEvery = 0.95, MilkHandFlow = 0.7;
     private const float MilkHandSqueeze = 0.6f;   // (how much harder than a grab's own squeeze, at the most)
 
     // (whose breasts your hands milk now, and which: 1 their left, 2 their right - the UI's, read by the bone update)
@@ -29,8 +27,8 @@ public sealed partial class Plugin {
         var squeezing = new List<(nint Actor, int Zone)>(2);
         if(held) {
             if(milkKeyAt < 0) milkKeyAt = now;
-            var phase = (now - milkKeyAt) % MilkHandEvery;
-            var pulse = phase < MilkHandFlow ? (float)Math.Sin(Math.PI * phase / MilkHandFlow) : 0f;
+            var phase = (now - milkKeyAt) % Jets.MilkHandEvery;
+            var pulse = phase < Jets.MilkHandFlow ? (float)Math.Sin(Math.PI * phase / Jets.MilkHandFlow) : 0f;
             int zoneL = GrabTitsZone(0), zoneR = GrabTitsZone(1);
             foreach(var h in hands) {
                 if(h is not { Releasing: false, Away: false } || h.Actor == 0 || !ObjectAlive(h.Actor) || DrawnLalafell(h.Actor)) continue;
@@ -90,8 +88,8 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         foreach(var (on, sides) in milkHands) {
             if(on == 0 || !ObjectAlive(on)) continue;
-            if(on == me) { if(!SelfLalafell && MilkOnFor(config)) MilkByHand(0, sides); }
-            else if(FluidActor(on) && MilkOnFor(SettingsFor(on))) MilkByHand(on, sides);
+            if(on == me) { if(!SelfLalafell && MilkOnFor(config)) jets.MilkByHand(0, sides); }
+            else if(jets.FluidActor(on) && MilkOnFor(SettingsFor(on))) jets.MilkByHand(on, sides);
         }
         // (a pair's hands on yours)
         if(me != 0 && !SelfLalafell && MilkOnFor(config))
@@ -99,21 +97,7 @@ public sealed partial class Plugin {
                 // (milked by a pair: only with DPS allowed with them)
                 if(remote.Owner == 0 || remote.MilkHands.Length == 0 || !remote.DpsOkNow) continue;
                 foreach(var (to, sides) in remote.MilkHands)
-                    if(to != "self" && byIdent.TryGetValue(to, out var found) && found == me) MilkByHand(0, sides);
+                    if(to != "self" && byIdent.TryGetValue(to, out var found) && found == me) jets.MilkByHand(0, sides);
             }
-    }
-
-    /// <summary>Milk out of these breasts for the next moment - called again each frame it's to go on.</summary>
-    private void MilkByHand(nint who, int sides) {
-        var run = FluidRunsOf(who).Milk;
-        var now = clock.Elapsed.TotalSeconds;
-        var going = now < run.HandUntil;
-        if(!going && !run.Flowing(now)) { run.Start = now; run.FloorAt = -100; }
-        // (a squirt of its own going - a climax's: both, as that has them)
-        run.Sides = now < run.FullUntil ? 3 : going && run.HandFrame == renderFrame ? run.Sides | (sides & 3) : sides & 3;
-        run.HandFrame = renderFrame;
-        run.HandUntil = now + 0.3;
-        run.Until = Math.Max(run.Until, run.HandUntil);
-        run.DripUntil = Math.Max(run.DripUntil, run.Until + 3);
     }
 }

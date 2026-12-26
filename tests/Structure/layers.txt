@@ -332,6 +332,7 @@
   FloorDebug
   FloorWords
   FluidLooks
+  FluidPick
   FxKey
   GhostRun
   GlassIce
@@ -372,6 +373,7 @@
   IdleFaces
   IdleLids
   IdlePose
+  Jets
   Jiggles
   JitterWatch
   Jittery
@@ -624,10 +626,6 @@
   FightPose.cs
   FightRound.cs
   FloorProbe.cs
-  FluidActors.cs
-  FluidPick.cs
-  FluidSync.cs
-  FluidTest.cs
   FollowNatural.cs
   Forward/Names.cs
   Forward/PropModels.cs

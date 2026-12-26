@@ -243,7 +243,7 @@ internal static class Arrive {
         remote = ((IDictionary)h.Get("remotes")!)[Wire.PalUid]!;
         string State(string message) { using var d = JsonDocument.Parse(message); return d.RootElement.GetProperty("d").GetRawText(); }
         Wire.Hear(h, Wire.PalUid, State(Sent(0).State));
-        string Asked() => string.Join(", ", new[] { "cleanAsked|keptFluid.cleanAsked", "climaxAsked", "remoteClimaxes", "remoteHoleDrips|drips.remoteHoleDrips", "remoteFluidStarts" }.Select(q => $"{((ICollection)h.Get(q)!).Count} {q}"));
+        string Asked() => string.Join(", ", new[] { "cleanAsked|keptFluid.cleanAsked", "climaxAsked", "remoteClimaxes", "remoteHoleDrips|drips.remoteHoleDrips", "remoteFluidStarts|jets.remoteFluidStarts" }.Select(q => $"{((ICollection)h.Get(q)!).Count} {q}"));
         var (before, asked) = (Counts(remote), Asked());
         var least = Sent(6900).State;
         if(least.Length == 0) wrong.Add("nothing sent"); else { Wire.Hear(h, Wire.PalUid, State(least)); if(Words(least).Contains("jg")) wrong.Add("nothing left out"); }
@@ -294,7 +294,7 @@ internal static class Arrive {
         var drips = ((IEnumerable)h.Get("remoteHoleDrips|drips.remoteHoleDrips")!).Cast<object>().ToArray();
         Is(wrong, "dripping", drips.Length, 32);
         if(drips.Length > 0) Is(wrong, "the last of them kept", ((System.Runtime.CompilerServices.ITuple)drips[^1])[1], 1);
-        var starts = ((IEnumerable)h.Get("remoteFluidStarts")!).Cast<object>().ToArray();
+        var starts = ((IEnumerable)h.Get("remoteFluidStarts|jets.remoteFluidStarts")!).Cast<object>().ToArray();
         Is(wrong, "started", starts.Length, 32);
         if(starts.Length > 0) Is(wrong, "the last of them kept (milk)", ((System.Runtime.CompilerServices.ITuple)starts[^1])[1], true);
         check("cleaned, dripping and starting over and over with nobody taking it: 32 wait, the newest", wrong, "so they do");

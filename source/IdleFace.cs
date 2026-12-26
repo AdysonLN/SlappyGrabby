@@ -384,7 +384,7 @@ public sealed partial class Plugin {
         /// <summary>The drool, its spot picked from the button's right end.</summary>
         private void Drool(Vector2 big) {
             var droolOn = config.IdleFaceDrool;
-            var who = plugin.FluidPickWho();
+            var who = plugin.fluidPick.FluidPickWho();
             var pickTongue = config.IdleFaceTongue;   // (the tongue out: its tip - else the lip)
             var picking = plugin.droolPick is { } dp && dp.Actor == who;
             var pickSize = new Vector2(big.Y, big.Y);

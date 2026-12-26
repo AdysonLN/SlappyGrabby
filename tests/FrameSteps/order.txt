@@ -85,12 +85,12 @@ Bones | holes | openHoles.Apply
 Bones | clits | openHoles.ApplyClits
 Bones | trace: mouth | () => headWatch.Trace("mouth")
 Bones | drip test | drips.ApplyDripTest
-Bones | fluids: starts | PrepareJets
+Bones | fluids: starts | jets.PrepareJets
 Bones | milk by hand | ApplyMilkHands
-Bones | fluids | ApplyFluidTest
-Bones | fluids: actors | ApplyActorFluids
-Bones | fluids: others | ApplyOthersFluids
-Bones | fluids: who to measure | MeasureFluidSpots
+Bones | fluids | jets.ApplyFluidTest
+Bones | fluids: actors | jets.ApplyActorFluids
+Bones | fluids: others | jets.ApplyOthersFluids
+Bones | fluids: who to measure | jets.MeasureFluidSpots
 Bones | climax: shots | ApplyClimax
 Bones | flood | flood.ApplyFlood
 Bones | string drip | strings.ApplyStringDrip
@@ -112,7 +112,7 @@ Bones | head watch | headWatch.End
 Bones | finger watch | jitterWatch.WatchFingers
 Bones | loose models unposed | looseModels.LooseUnposed
 Bones | first person head | povHead.Apply
-Bones | fluid spots | FluidRecordPre
+Bones | fluid spots | jets.FluidRecordPre
 Bones | clamp spots | () => { if(config.MeasuredSpots) ToysOnBodies.RecordClamps(toyRuns); }
 Bones | spots used | MeasuredBodies.MeasuredRecordUsed
 Bones | shafts as left | ShaftsLeft
@@ -220,7 +220,7 @@ UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
 UiOn | prop offers | DrawRpOffers
 UiOn | passed out bubble | passedOutBubble.Draw
 UiOn | face pose export | facePose.Update
-UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || UpdateDroolPick() || signGizmoBusy) return; if(! UpdateDpsPick() && ! UpdatePenisTipPick() && ! UpdateFluidPick() && ! UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); } | EndGrab
+UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || UpdateDroolPick() || signGizmoBusy) return; if(! UpdateDpsPick() && ! UpdatePenisTipPick() && ! fluidPick.UpdateFluidPick() && ! UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); } | EndGrab
 UiOn | zoom lock | UpdateZoomLock
 UiOn | hand debug | DrawHandDebug
 UiOn | action watch | WatchActions | () => ActionWatch.Now?.Forget()

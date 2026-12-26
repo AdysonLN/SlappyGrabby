@@ -49,7 +49,7 @@ public sealed partial class Plugin {
                 case Verb.CleanMe: CleanCommand(true); return;
                 case Verb.Squirt: SquirtCommand(arg); return;
                 case Verb.Milk: MilkCommand(arg); return;
-                case Verb.FluidsStop: FluidStop(); return;
+                case Verb.FluidsStop: jets.FluidStop(); return;
                 case Verb.Flood: FloodCommand(arg); return;
                 case Verb.Dev: devWindow.Toggle(); return;
                 case Verb.Key: DevKeyCommand(rest); return;
@@ -195,13 +195,13 @@ public sealed partial class Plugin {
     }
 
     private void SquirtCommand(string arg) {
-        LoopJet(milk: false, arg.Contains("loop", StringComparison.OrdinalIgnoreCase));
-        if(!StartJet(0, milk: false)) Chat.Print("[Slappy & Grabby] can't squirt now - is the pussy's hole set up (Configure Holes), and Cum on?");
+        jets.LoopJet(milk: false, arg.Contains("loop", StringComparison.OrdinalIgnoreCase));
+        if(!jets.StartJet(0, milk: false)) Chat.Print("[Slappy & Grabby] can't squirt now - is the pussy's hole set up (Configure Holes), and Cum on?");
     }
 
     private void MilkCommand(string arg) {
-        LoopJet(milk: true, arg.Contains("loop", StringComparison.OrdinalIgnoreCase));
-        if(!StartJet(0, milk: true)) Chat.Print("[Slappy & Grabby] can't lactate now - is Cum on?");
+        jets.LoopJet(milk: true, arg.Contains("loop", StringComparison.OrdinalIgnoreCase));
+        if(!jets.StartJet(0, milk: true)) Chat.Print("[Slappy & Grabby] can't lactate now - is Cum on?");
     }
 
     private void FloodCommand(string arg) {

@@ -27,7 +27,7 @@ public sealed partial class Plugin {
         if(SelfLalafell || SelfActor() is null) return false;
         receiverClimaxAsked = true;
         receiverStartCount++;
-        FluidsOnClimax(ReceiverBuild, fromHeartButton);   // (at its peak: squirting, milk - FluidTest.cs)
+        jets.FluidsOnClimax(ReceiverBuild, fromHeartButton);   // (at its peak: squirting, milk - FluidTest.cs)
         return true;
     }
 

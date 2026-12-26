@@ -112,7 +112,7 @@ public sealed partial class Plugin {
     }
 
     private bool DrawDroolPick(Settings config, bool tongue) {
-        var who = FluidPickWho();
+        var who = fluidPick.FluidPickWho();
         var active = droolPick is { } current && current.Tongue == tongue && current.Actor == who;
         var label = tongue ? "Pick tongue" : "Pick lip";
         ImGui.PushID(label);
@@ -176,7 +176,7 @@ public sealed partial class Plugin {
     private bool UpdateDroolPick() {
         if(droolPick is not { } pick) return false;
         var off = pick.One is { } theirs ? phoneCrowd.Of(pick.Actor) != theirs || theirs.Face is not { Drool: true }
-            : FluidPickWho() != pick.Actor || (pick.Idle ? !config.IdleFaceDrool : !EditingSettings.FacesOn || !EditingSettings.FaceDrool);
+            : fluidPick.FluidPickWho() != pick.Actor || (pick.Idle ? !config.IdleFaceDrool : !EditingSettings.FacesOn || !EditingSettings.FaceDrool);
         if(!config.Enabled || off || renderFrame - droolPickShown > 4 || !ObjectAlive(pick.Actor) ||
            (!pick.Idle && LalaGuard(pick.Actor)) || KeyDown(VirtualKey.ESCAPE)) {
             droolPick = null;

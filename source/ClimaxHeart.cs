@@ -17,6 +17,13 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     [PluginService] public static ITextureProvider Textures { get; private set; } = null!;
 
+    private bool fromHeartButtonNow;   // (the climax coming from the heart's Cum / Squirt / Aimed cum button - no milk with it)
+    private double heartNoMilkUntil = -1;   // (...and a moment after: between the breasts, the climax comes a little later)
+    private bool fromHeartButton {
+        get => fromHeartButtonNow || clock.Elapsed.TotalSeconds < heartNoMilkUntil;
+        set { fromHeartButtonNow = value; if(value) heartNoMilkUntil = clock.Elapsed.TotalSeconds + TitsBuildFor + 0.5; }
+    }
+
     private float heartOpen;                // (the little buttons: 0 in, 1 out)
     private float heartAllOpen; private bool heartAllOver; private double heartAllKeep;   // (Clean all: out beside Clean up while that's hovered)
     private float heartAimOpen; private bool heartAimOver, heartMilkOver; private double heartAimKeep;   // (the aimed Cum's button: out beside Cum while that's hovered)
@@ -231,7 +238,7 @@ public sealed partial class Plugin {
                 }
                 // (Cum, hovered - yours, alone: a second button out beside it - aimed: click it, then where it's to go)
                 // (and Shoot milk beside it, with milk on: its own - squirting or cumming doesn't bring milk)
-                var milkSide = mine ? SettingsFor(SelfActor()?.Address ?? 0).LactateOnClimax && !SelfLalafell : FluidActor(actor) && SettingsFor(actor).LactateOnClimax;   // (yours - or the actor's targeted, by its settings)
+                var milkSide = mine ? SettingsFor(SelfActor()?.Address ?? 0).LactateOnClimax && !SelfLalafell : jets.FluidActor(actor) && SettingsFor(actor).LactateOnClimax;   // (yours - or the actor's targeted, by its settings)
                 if(b == 0 && (!pussy || milkSide)) {   // (Aimed cum: yours - or the actor's you control; GPose: whoever you pose as. Squirting: none)
                     if(over || heartAimOver || heartMilkOver) heartAimKeep = now + 0.45;
                     heartAimOpen += ((now < heartAimKeep && ease > 0.8f ? 1f : 0f) - heartAimOpen) * (1f - MathF.Exp(-dt * 14f));
@@ -259,7 +266,7 @@ public sealed partial class Plugin {
                         }
                         if(ImGui.IsItemClicked() && milkEase > 0.8f) {
                             var who = mine ? 0 : actor;
-                            if(!JetFlowing(who, true, mine ? now : clock.Elapsed.TotalSeconds)) StartJet(who, milk: true);
+                            if(!jets.JetFlowing(who, true, mine ? now : clock.Elapsed.TotalSeconds)) jets.StartJet(who, milk: true);
                         }
                     }
                     if(heartAimOpen > 0.03f && !pussy) {
@@ -378,7 +385,7 @@ public sealed partial class Plugin {
     /// <summary>Something for Cum to come out of - no penis, a pussy: the same button, it squirts.</summary>
     private (bool Penis, bool Pussy) HeartCums(nint actor, bool mine) {
         var penis = actor != 0 ? GposeActorHasPenis(actor) : MeHasPenis;
-        return (penis, !penis && (mine ? MeHasPussy : FluidActor(actor) && FingeredInWords(actor)));
+        return (penis, !penis && (mine ? jets.MeHasPussy : jets.FluidActor(actor) && FingeredInWords(actor)));
     }
 
     /// <summary>What the heart can do now, as bits (heartCan) - out of GPose.</summary>

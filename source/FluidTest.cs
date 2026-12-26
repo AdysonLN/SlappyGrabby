@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace GrabbySlappy;
@@ -11,10 +12,32 @@ namespace GrabbySlappy;
 //    drops, 16 streams of five bones).
 // Each a stand-in of the plugin's own on the cum skeleton. A jet's five bones lie along the arc its fluid flies - the
 // fluid that left 0, 1, 2.. steps ago - so it grows out of the opening when it starts and comes away from it when it stops.
-public sealed partial class Plugin {
+internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Scene scene, HoleSpots holeSpots, TestToy testToy,
+    FluidPick pick, PropModels propModels, Puddles puddles, Dictionary<string, RemotePlayer> remotes, HashSet<nint> legMeasure, Jets.Needs needs) {
+    internal sealed class Needs {
+        internal delegate bool Hole(nint actor, CageSetup cage, bool drip, out Vector3 at, out Vector3 dir);
+        internal required Func<nint, Settings> SettingsFor { get; init; }
+        internal required Func<nint, RemotePlayer?> RemoteFor { get; init; }
+        internal required Func<bool> SceneMode { get; init; }
+        internal required Func<nint, bool> IsActor { get; init; }
+        internal required Func<nint, bool> PosedPairOrSelf { get; init; }
+        internal required Func<(nint From, nint On)[]> Grabs { get; init; }
+        internal required Func<nint, bool> GrabbedTitsNow { get; init; }
+        internal required Func<nint, bool> FingeredInWords { get; init; }
+        internal required Func<nint, nint, int, bool> HandFingers { get; init; }
+        internal required Func<nint, bool> OralLickOf { get; init; }
+        internal required Func<(nint Actor, int Spot)[]> ToyboxTaken { get; init; }
+        internal required Func<nint, int> CageSquirtMode { get; init; }
+        internal required Func<nint, CageSetup?> CageOf { get; init; }
+        internal required Hole CageHole { get; init; }
+        internal required KeptDrawing.Needs.StandIn StandInFor { get; init; }
+        internal required Func<bool> DevOpen { get; init; }
+        internal required Action<List<nint>> PreviewMeasures { get; init; }
+    }
+
     internal const string SquirtType = "squirt", MilkType = "milk";
 
-    internal sealed class FluidDrop {
+    private sealed class FluidDrop {
         public bool On, Down;
         public Vector3 At, Speed;
         public float Size, Floor;
@@ -23,7 +46,7 @@ public sealed partial class Plugin {
         public int Source;
     }
 
-    internal sealed class FluidJet {
+    private sealed class FluidJet {
         public double Start = -100, Stop = -100;   // (it flows between these)
         public Vector3 Aim;                        // (off the source's way: its own)
         public float Speed, Width;
@@ -33,7 +56,7 @@ public sealed partial class Plugin {
     // (a stream: one jet of fluid from the opening to where it lands - its length made of several of the model's jets,
     // end to end: the first the fluid of its first moments out, the next the fluid older than that...)
 
-    internal sealed class FluidRun {
+    private sealed class FluidRun {
         public readonly string Type;
         public readonly nint Slot;
         public readonly int Drops, Jets, JetBase;
@@ -75,12 +98,12 @@ public sealed partial class Plugin {
     }
 
     private FluidLook FluidLookOf(nint who) {
-        if(who == (SelfActor()?.Address ?? 0)) return FluidLookFrom(SettingsFor(who));   // (yours - or, posed as an actor with its own, those)
-        if(FluidActor(who)) return FluidLookFrom(SettingsFor(who));   // (an actor of yours: its own settings)
-        return RemoteFor(who)?.Fluids ?? new FluidLook();
+        if(who == (SelfActor()?.Address ?? 0)) return FluidLookFrom(needs.SettingsFor(who));   // (yours - or, posed as an actor with its own, those)
+        if(FluidActor(who)) return FluidLookFrom(needs.SettingsFor(who));   // (an actor of yours: its own settings)
+        return needs.RemoteFor(who)?.Fluids ?? new FluidLook();
     }
 
-    internal static FluidLook FluidLookFrom(Settings c) {
+    private static FluidLook FluidLookFrom(Settings c) {
         {
             return new FluidLook {
                 SquirtSet = c.SquirtSpotSet, MilkSet = c.MilkSpotSet, SquirtSpot = c.SquirtSpot, MilkSpot = c.MilkSpot,
@@ -110,11 +133,11 @@ public sealed partial class Plugin {
 
     /// <summary>Yours (0) or an actor's. A pair's starts when they say so.</summary>
     internal bool StartJet(nint who, bool milk) {
-        if(!CumOn || (who == 0 ? SelfLalafell : !FluidActor(who))) return false;
+        if(!mainConfig.CumOn || (who == 0 ? SelfLalafell : !FluidActor(who))) return false;
         if(!milk) {
             var actor = who != 0 ? who : SelfActor()?.Address ?? 0;
-            var caged = who == 0 && actor != 0 && cages.CageSquirtMode(actor) != 0;   // (in a cage set to squirt: out of its hole)
-            if(!caged && !SettingsFor(actor).SquirtSpotSet && DpsHoleFor(actor, 0) is not { Set: true }) return false;
+            var caged = who == 0 && actor != 0 && needs.CageSquirtMode(actor) != 0;   // (in a cage set to squirt: out of its hole)
+            if(!caged && !needs.SettingsFor(actor).SquirtSpotSet && holeSpots.For(actor, 0) is not { Set: true }) return false;
         }
         RunStart(who, milk);
         if(who == 0) { if(milk) milkSent++; else squirtSent++; }   // (only yours sent)
@@ -146,26 +169,37 @@ public sealed partial class Plugin {
         }
     }
 
-    private double squirtPendingAt = -1, milkPendingAt = -1;   // (asked by a climax: started then)
-    private bool fromHeartButtonNow;   // (the climax coming from the heart's Cum / Squirt / Aimed cum button - no milk with it)
-    private double heartNoMilkUntil = -1;   // (...and a moment after: between the breasts, the climax comes a little later)
-    private bool fromHeartButton {
-        get => fromHeartButtonNow || clock.Elapsed.TotalSeconds < heartNoMilkUntil;
-        set { fromHeartButtonNow = value; if(value) heartNoMilkUntil = clock.Elapsed.TotalSeconds + TitsBuildFor + 0.5; }
+    // (a squeeze every so long, s - milk coming for this much of it)
+    internal const double MilkHandEvery = 0.95, MilkHandFlow = 0.7;
+
+    /// <summary>Milk out of these breasts for the next moment - called again each frame it's to go on.</summary>
+    internal void MilkByHand(nint who, int sides) {
+        var run = FluidRunsOf(who).Milk;
+        var now = clock.Elapsed.TotalSeconds;
+        var going = now < run.HandUntil;
+        if(!going && !run.Flowing(now)) { run.Start = now; run.FloorAt = -100; }
+        // (a squirt of its own going - a climax's: both, as that has them)
+        run.Sides = now < run.FullUntil ? 3 : going && run.HandFrame == renderFrame ? run.Sides | (sides & 3) : sides & 3;
+        run.HandFrame = renderFrame;
+        run.HandUntil = now + 0.3;
+        run.Until = Math.Max(run.Until, run.HandUntil);
+        run.DripUntil = Math.Max(run.DripUntil, run.Until + 3);
     }
 
+    private double squirtPendingAt = -1, milkPendingAt = -1;   // (asked by a climax: started then)
+
     /// <summary>Coming in a cage set to squirt: it squirts out of the hole (once - not again if it's going).</summary>
-    private void CageSquirtStart(double delay) {
+    internal void CageSquirtStart(double delay) {
         var at = clock.Elapsed.TotalSeconds + delay;
         if(!JetFlowing(0, false, at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
     }
 
     /// <summary>Yours at the climax's peak, once each, whichever way it came.</summary>
     internal void FluidsOnClimax(double delay, bool fromHeartButton) {
-        if(SelfLalafell || !CumOn || SelfActor() is not { } me) return;
+        if(SelfLalafell || !mainConfig.CumOn || SelfActor() is not { } me) return;
         var at = clock.Elapsed.TotalSeconds + delay;
-        var s = SettingsFor(me.Address);
-        if(s.SquirtOnClimax && FingeredInWords(me.Address) && !JetFlowing(0, false, at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
+        var s = needs.SettingsFor(me.Address);
+        if(s.SquirtOnClimax && needs.FingeredInWords(me.Address) && !JetFlowing(0, false, at - delay) && squirtPendingAt < 0) squirtPendingAt = at;
         // (milk: with coming as it builds, or together - not from the heart's Cum / Squirt: there it's its own button, Shoot milk)
         if(s.LactateOnClimax && !fromHeartButton && !JetFlowing(0, true, at - delay) && milkPendingAt < 0) milkPendingAt = at;
     }
@@ -177,29 +211,29 @@ public sealed partial class Plugin {
 
     /// <summary>A shaft between your breasts.</summary>
     private bool TakingTits(nint me) {
-        if(GrabbedTitsNow(me)) return true;   // (hands on them by Grab Tits: as a titjob)
+        if(needs.GrabbedTitsNow(me)) return true;   // (hands on them by Grab Tits: as a titjob)
         return scene.Dps.Takes(me, DpsTits);
     }
 
     /// <summary>Fingers in your pussy - anyone's, yours.</summary>
     private bool PussyFingered(nint me) {
-        foreach(var (from, on, which, _) in scene.Dps) if(from == me && DpsHand(which) && HandFingers(from, on, which) && !scene.Dps.Anal(from, on, which)) return true;
+        foreach(var (from, on, which, _) in scene.Dps) if(from == me && DpsHand(which) && needs.HandFingers(from, on, which) && !scene.Dps.Anal(from, on, which)) return true;
         return false;
     }
 
     /// <summary>A pussy to squirt from: a female body (or fingered as set), not a Lalafell.</summary>
-    internal bool MeHasPussy => SelfActor() is { } me && FingeredInWords(me.Address);
+    internal bool MeHasPussy => SelfActor() is { } me && needs.FingeredInWords(me.Address);
 
     /// <summary>(The bone update) your starts and steady drips, before the Milk key adds its own.</summary>
-    private void PrepareJets() {
+    internal void PrepareJets() {
         var (squirtRun, milkRun) = FluidRunsOf(0);
         var t = clock.Elapsed.TotalSeconds;
         if(squirtPendingAt >= 0 && t >= squirtPendingAt) { squirtPendingAt = -1; StartJet(0, milk: false); }
         if(milkPendingAt >= 0 && t >= milkPendingAt) { milkPendingAt = -1; StartJet(0, milk: true); }
         // (dripping on and on: milk while your breasts are round a shaft; your pussy once fingered half a minute)
         var me = SelfActor()?.Address ?? 0;
-        var s = SettingsFor(me);
-        var ok = me != 0 && config.Enabled && CumOn && !SelfLalafell;
+        var s = needs.SettingsFor(me);
+        var ok = me != 0 && whose.Yours().Enabled && mainConfig.CumOn && !SelfLalafell;
         var titjob = ok && s.MilkDrips && TakingTits(me);
         var inDps = ok && s.MilkDripsDps && InOwnDps(me);
         if(!inDps) dpsMilkSince = -1;
@@ -210,41 +244,42 @@ public sealed partial class Plugin {
         if(!fingered) pussyFingeredSince = -1;
         else if(pussyFingeredSince < 0) pussyFingeredSince = t;
         squirtRun.Steady = fingered && t - pussyFingeredSince >= 30;
-        if(squirtRun.Steady && (s.SquirtSpotSet || DpsHoleFor(me, 0) is { Set: true })) squirtRun.DripUntil = Math.Max(squirtRun.DripUntil, t + 0.5);
+        if(squirtRun.Steady && (s.SquirtSpotSet || holeSpots.For(me, 0) is { Set: true })) squirtRun.DripUntil = Math.Max(squirtRun.DripUntil, t + 0.5);
     }
 
-    private void ApplyFluidTest() {
+    internal void ApplyFluidTest() {
         var runs = FluidRunsOf(0);
         ApplyFluid(runs.Squirt, squirtLoop);
         ApplyFluid(runs.Milk, milkLoop);
     }
 
-    private void MeasureFluidSpots() {
+    internal void MeasureFluidSpots() {
         // (the spots follow your skin as it's really drawn - Customize+ and all - only for whoever's measured each frame:
         // you, while they're in use or shown. Not measured, the last measure was used - from another pose: off the spot)
-        var using_ = Picking != 0 || dpsDevWindow.IsOpen || SpotsShown || JetsBusy;
+        var using_ = pick.Picking != 0 || needs.DevOpen() || pick.SpotsShown || JetsBusy;
         // (followed only at the very end - FluidRecordPre: till then the limits and the finger watch go by those the others pose)
         using var lentMeasured = Spare.List(out System.Collections.Generic.List<nint> measured);
-        if(using_ && SelfActor() is { } self && (SettingsFor(self.Address) is { SquirtSpotSet: true } or { MilkSpotSet: true } || Picking != 0)) measured.Add(self.Address);
+        if(using_ && SelfActor() is { } self && (needs.SettingsFor(self.Address) is { SquirtSpotSet: true } or { MilkSpotSet: true } || pick.Picking != 0)) measured.Add(self.Address);
         // (the actor being edited: its spots measured the same, while they're picked or shown)
-        if((Picking != 0 || SpotsShown) && EditingAnActor && actorSettings.EditedActor is var edited and not 0 && ObjectAlive(edited)) {
+        if((pick.Picking != 0 || pick.SpotsShown) && pick.Edited is var edited and not 0 && Presence.Has(edited)) {
             measured.Add(edited);
-            if(Client.IsGPosing && GposeSelfCopy()?.Address is { } mine && !measured.Contains(mine)) measured.Add(mine);   // (yours, picked from the general settings meanwhile)
+            if(Client.IsGPosing && whose.GposeSelfCopy()?.Address is { } mine && !measured.Contains(mine)) measured.Add(mine);   // (yours, picked from the general settings meanwhile)
         }
         // (whoever's legs are posed - crouched, knelt: measured too - where their feet and knees are really drawn, KissLegs.cs)
-        foreach(var legs in legMeasure) if(!measured.Contains(legs) && ObjectAlive(legs)) measured.Add(legs);
-        PreviewMeasures(measured);
+        foreach(var legs in legMeasure) if(!measured.Contains(legs) && Presence.Has(legs)) measured.Add(legs);
+        needs.PreviewMeasures(measured);
         fluidMeasured = Spare.Same(fluidMeasured, measured);
     }
 
     private nint[] fluidMeasured = Array.Empty<nint>();
+    internal int MeasuredCount => fluidMeasured.Length;
 
     /// <summary>(The bone update, last) the liquids' ones as we leave them - after the jiggle, the holes and all that
     /// move the breasts and the pussy after the liquids are posed: taken before those, Customize+'s measure carried
     /// them too, and the dots came out off by that. Held by the hands: theirs stands (it's measured with them).</summary>
-    private void FluidRecordPre() {
+    internal void FluidRecordPre() {
         foreach(var actor in fluidMeasured) {
-            if(!ObjectAlive(actor)) continue;
+            if(!Presence.Has(actor)) continue;
             // (posed legs: always taken here, at the very end - the hands' own record is from the middle of the frame)
             var legs = legMeasure.Contains(actor);
             if(legs || !Follows(actor)) RecordPre(actor);
@@ -257,7 +292,7 @@ public sealed partial class Plugin {
     private unsafe bool FluidSource(FluidRun run, nint who, FluidLook look, int source, out Vector3 at, out Vector3 dir) {
         at = dir = default;
         // (in a cage set to squirt: out of its hole, the way it's set to aim)
-        if(run.Type == SquirtType && cages.CageSquirtMode(who) != 0 && cages.CageOf(who) is { } cage) return cages.CageHole(who, cage, false, out at, out dir);
+        if(run.Type == SquirtType && needs.CageSquirtMode(who) != 0 && needs.CageOf(who) is { } cage) return needs.CageHole(who, cage, false, out at, out dir);
         if(!Root(who, out _, out var turn, out var scale)) return false;
         var forward = Vector3.Transform(Vector3.UnitZ, turn);
         // (squirting: the way the hips face as posed, not the character's - an idle with the hips turned sent it off to a side)
@@ -288,14 +323,14 @@ public sealed partial class Plugin {
         // (a spot picked on the skin: out of it, the skin's way out - squirting bent forward, milk a little down)
         if(run.Type == SquirtType ? look.SquirtSet : look.MilkSet) {
             var rest = run.Type == SquirtType ? look.SquirtSpot : look.MilkSpot;
-            if(FluidSpotNow(who, rest, run.Type == MilkType && source == 1, out var spot, out var normal)) {
+            if(pick.FluidSpotNow(who, rest, run.Type == MilkType && source == 1, out var spot, out var normal)) {
                 at = spot + normal * 0.003f * scale.Y;
                 dir = FluidAim(run, look, run.Type == SquirtType ? forward : SafeNormal(normal + forward, forward));
                 return float.IsFinite(at.X + dir.X);
             }
         }
         if(run.Type == SquirtType) {
-            if((run.Who == 0 ? MyHole(0) : DpsHoleFor(who, 0)) is not { Set: true } hole || !DpsHoleWorld(who, 0, hole, out var opening, out var way)) return false;
+            if((run.Who == 0 ? HoleIn(whose.Yours(), 0) : holeSpots.For(who, 0)) is not { Set: true } hole || !holeSpots.World(who, 0, hole, out var opening, out var way)) return false;
             var outward = SafeNormal(-way, -Vector3.UnitY);
             at = opening + outward * 0.004f * scale.Y;
             dir = FluidAim(run, look, forward);
@@ -326,17 +361,17 @@ public sealed partial class Plugin {
     /// <summary>Something in the pussy: a shaft, fingers, a toy, a mouth on it.</summary>
     private bool PussyBusy(nint me) {
         if(me == (SelfActor()?.Address ?? 0) && testToy.On && testToy.Shown == 0) return true;
-        foreach(var (on, spot) in ToyboxTaken()) if(on == me && spot == 0) return true;   // (a toy in it - the wand on it: it bursts out, no stream)
+        foreach(var (on, spot) in needs.ToyboxTaken()) if(on == me && spot == 0) return true;   // (a toy in it - the wand on it: it bursts out, no stream)
         foreach(var (from, on, which, _) in scene.Dps) {
             if(on == me && which == 0) return true;
-            if(from == me && DpsHand(which) && HandFingers(from, on, which) && !scene.Dps.Anal(from, on, which)) return true;
-            if(from == me && which == 2 && OralLickOf(me) && !scene.Dps.Anal(from, on, which)) return true;
+            if(from == me && DpsHand(which) && needs.HandFingers(from, on, which) && !scene.Dps.Anal(from, on, which)) return true;
+            if(from == me && which == 2 && needs.OralLickOf(me) && !scene.Dps.Anal(from, on, which)) return true;
         }
         return false;
     }
 
     /// <summary>The way it shoots: the way given, tipped up or down by the aim set (degrees).</summary>
-    internal static Vector3 FluidAim(FluidRun run, FluidLook look, Vector3 way) {
+    private static Vector3 FluidAim(FluidRun run, FluidLook look, Vector3 way) {
         var pitch = (run.Type == SquirtType ? look.SquirtAim : look.MilkAim) * MathF.PI / 180f;
         var yaw = (run.Type == SquirtType ? look.SquirtSide : look.MilkSide) * MathF.PI / 180f;
         var flat = SafeNormal(new Vector3(way.X, 0, way.Z), Vector3.UnitZ);
@@ -356,12 +391,12 @@ public sealed partial class Plugin {
         if(!run.Busy(now)) return;
         var who = run.Who != 0 ? run.Who : SelfActor()?.Address ?? 0;
         // (someone else's: only while they're near you)
-        var tooFar = run.Who != 0 && (!ObjectAlive(who) || !FluidActor(who) && (Objects.LocalPlayer is not { } viewer || !Root(who, out var theirAt, out _, out _) || Vector3.Distance(theirAt, viewer.Position) > FluidSeenWithin));   // (an actor of yours: wherever it is)
-        if(who == 0 || tooFar || !config.Enabled || !CumOn || DrawnLalafell(who)) { run.Until = Math.Min(run.Until, now); run.DripUntil = Math.Min(run.DripUntil, now); foreach(var d in run.DropList) d.On = false; foreach(var j in run.JetList) j.Stop = Math.Min(j.Stop, now - 2); return; }
+        var tooFar = run.Who != 0 && (!Presence.Has(who) || !FluidActor(who) && (Objects.LocalPlayer is not { } viewer || !Root(who, out var theirAt, out _, out _) || Vector3.Distance(theirAt, viewer.Position) > FluidSeenWithin));   // (an actor of yours: wherever it is)
+        if(who == 0 || tooFar || !whose.Yours().Enabled || !mainConfig.CumOn || DrawnLalafell(who)) { run.Until = Math.Min(run.Until, now); run.DripUntil = Math.Min(run.DripUntil, now); foreach(var d in run.DropList) d.On = false; foreach(var j in run.JetList) j.Stop = Math.Min(j.Stop, now - 2); return; }
         var look = FluidLookOf(who);
         var sources = run.Type == SquirtType ? 1 : 2;
         var colour = run.Type == SquirtType ? SquirtColour : MilkColour;
-        WantLeashActor(who, run.Slot, LookKey(run.Type, "silver", colour));
+        propModels.Want(who, run.Slot, LookKey(run.Type, "silver", colour));
         if(!Root(who, out var standFrom, out _, out var bodyScale)) return;
         var size = Math.Clamp(MathF.Max(bodyScale.Y, 0.3f), 0.3f, 3f);
         var thick = run.Type == SquirtType ? Math.Clamp(look.SquirtThick, 0.3f, 6f) : Math.Clamp(look.MilkThick, 0.3f, 6f);   // (the slider: how thick)
@@ -375,7 +410,7 @@ public sealed partial class Plugin {
         var strength = JetStrength(run, now);
         // (squirting with something in the pussy - a shaft, fingers, a toy, a mouth: it bursts out round it in drops)
         // (in a cage: a stream, or a splash - as its owner set it)
-        if(run.Type == SquirtType) run.Burst = cages.CageSquirtMode(who) is var caged && caged != 0 ? caged == 2 : PussyBusy(who);
+        if(run.Type == SquirtType) run.Burst = needs.CageSquirtMode(who) is var caged && caged != 0 ? caged == 2 : PussyBusy(who);
         // (eased: a hose opening and closing, not a switch)
         run.Strength += (strength - run.Strength) * Math.Min(1f, dt * 14f);
         var power = run.Type == SquirtType ? Math.Clamp(look.SquirtPower, 0.3f, 2.5f) : Math.Clamp(look.MilkPower, 0.3f, 2.5f);
@@ -386,7 +421,7 @@ public sealed partial class Plugin {
 
         // (the game's fade, the higher the more see-through as it turns out: milk at 1 was all but gone, squirting at
         // 0.35 as solid as milk - so milk low, squirting high)
-        if(!StandInFor(who, run.Slot, null, standFrom, 2f, run.Type == SquirtType ? 0.75f : 0.15f, out var stand)) return;
+        if(!needs.StandInFor(who, run.Slot, null, standFrom, 2f, run.Type == SquirtType ? 0.75f : 0.15f, out var stand, nameof(ApplyFluid))) return;
         DrawJetDrops(run, now, stand, standFrom);
         DrawStreams(run, now, stand, standFrom, at, dir, gravity);
     }

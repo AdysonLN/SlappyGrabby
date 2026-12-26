@@ -17,24 +17,24 @@ internal static class JetCases {
         clock.Stop();
         try {
             var now = clock.Elapsed.TotalSeconds;
-            bool Milk(nint who, double after = 0) => (bool)h.Call("JetFlowing", who, true, now + after)!;
+            bool Milk(nint who, double after = 0) => (bool)h.Call("jets.JetFlowing", who, true, now + after)!;
             string Said() {
                 var text = new StringBuilder();
-                h.Call("FluidSyncState", text);
+                h.Call("jets.FluidSyncState", text);
                 return text.ToString();
             }
 
             var before = Said();
-            h.Call("StartJet", actor, true);
-            h.Call("RunStart", people[2].Address, true);   // (a pair's start)
+            h.Call("jets.StartJet", actor, true);
+            h.Call("jets.RunStart", people[2].Address, true);   // (a pair's start)
             Check("their jets leave your message alone", Milk(actor) && Milk(people[2].Address) && !Milk(0) && Said() == before);
-            h.Call("MilkByHand", (nint)0, 1);
+            h.Call("jets.MilkByHand", (nint)0, 1);
             Check("by hand sends the side", Said().EndsWith(",1]"), Said());
-            h.Call("StartJet", (nint)0, true);
-            foreach(var p in people.Skip(3)) h.Call("RunStart", p.Address, false);
+            h.Call("jets.StartJet", (nint)0, true);
+            foreach(var p in people.Skip(3)) h.Call("jets.RunStart", p.Address, false);
             Check("making room keeps yours, counted once and on both sides", Milk(0) && Said().StartsWith(",\"lq\":[0,1,0,0,") && Said().EndsWith(",0]"), Said());
             Check("all three stop flowing at the same time", new[] { (nint)0, actor, people[2].Address }.All(w => Milk(w, 4.5) && !Milk(w, 4.7)));
-            h.Call("FluidStop");
+            h.Call("jets.FluidStop");
             Check("stopping yours leaves theirs alone", !Milk(0) && Milk(actor) && Milk(people[2].Address));
         } finally {
             clock.Start();

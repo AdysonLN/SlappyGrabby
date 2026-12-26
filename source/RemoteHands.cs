@@ -202,7 +202,7 @@ public sealed partial class Plugin {
         public volatile int MilkByHand;                       // (their milk coming by hand now: which nipples - FluidSync.cs)
         public volatile (string To, int Sides)[] MilkHands = Array.Empty<(string, int)>();   // (whose breasts their hands milk - MilkKey.cs)
         public bool MilkDripping, PussyDripping;             // (dripping on and on, as they say)
-        public FluidLook? Fluids;                            // (their liquids' spots, thickness, aim, power)
+        public Jets.FluidLook? Fluids;                            // (their liquids' spots, thickness, aim, power)
         public (int Hole, System.Numerics.Vector3 At, float Width)[] Puddles = Array.Empty<(int, System.Numerics.Vector3, float)>();   // (their drip puddles as they lie)
         public int HoleDrips = -1;                           // (their holes' drips: sent - a new one, shown - CumPullOut.cs)
         public CageSetup? Cage;
