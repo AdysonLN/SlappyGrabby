@@ -170,6 +170,22 @@ internal sealed class Headless {
         else foreach(var one in value) add.Invoke(now, [Fit(one, types[0])]);
     }
 
+    /// <summary>What's going on, as whoever works it out would put it in place (source/Scene.cs). A build from before Scene has the field itself.</summary>
+    /// <param name="fact">Which: "Dps". Its class is found by what Scene keeps there.</param>
+    public void Going(string fact, string before, params object?[] all) {
+        if(Field(PluginType, before) != null) { this[before] = all; return; }
+        var scene = Get("scene")!;
+        var kept = Field(scene.GetType(), fact)!;
+        var of = kept.FieldType.GetMethod("Of", Any)!;
+        var list = of.GetParameters()[1].ParameterType;
+        var one = list.GetGenericArguments()[0];
+        var fit = (IList)Activator.CreateInstance(list)!;
+        // (what isn't said of one is as it is by default)
+        foreach(var values in all) fit.Add(Activator.CreateInstance(one, one.GetConstructors(Any).MaxBy(c => c.GetParameters().Length)!.GetParameters()
+            .Select((p, i) => i < ((object?[])values!).Length ? Fit(((object?[])values)[i], p.ParameterType) : p.DefaultValue).ToArray()));
+        kept.SetValue(scene, of.Invoke(null, [kept.GetValue(scene), fit]));
+    }
+
     /// <summary>One of the plugin's own types, made without the game, with these fields.</summary>
     public static object New(string type, params (string Name, object? Value)[] fields) {
         var of = Dll.GetType("GrabbySlappy." + type) ?? Dll.GetType("GrabbySlappy.Plugin+" + type, true)!;

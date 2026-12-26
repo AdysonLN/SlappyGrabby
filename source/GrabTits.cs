@@ -59,7 +59,7 @@ public sealed partial class Plugin {
         }
         if(DrawnLalafell(who)) return;
         // (your own, between them for a titjob: that first)
-        if(who == me.Address && Array.Exists(dpsNow, d => d.Which == DpsTits && d.On == who)) { Say("[Slappy & Grabby] your breasts are busy with a titjob."); return; }
+        if(who == me.Address && scene.Dps.Takes(who, DpsTits)) { Say("[Slappy & Grabby] your breasts are busy with a titjob."); return; }
         if(GrabTitsZone(0) < 0 || !TargetFor(who, GrabTitsZone(0), out _) || !TargetFor(who, GrabTitsZone(1), out _)) {
             Say($"[Slappy & Grabby] {(who == me.Address ? "your" : NameOf(who) + "'s")} breasts can't be found (their body needs breast bones).");
             return;
@@ -165,7 +165,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         var who = grabTitsOf;
         if(me == 0 || !config.Enabled || !config.UseHands || !config.DpsOn || SelfLalafell || Client.IsGPosing || !ObjectAlive(who) || DrawnLalafell(who) ||
-           (who == me && Array.Exists(dpsNow, d => d.Which == DpsTits && d.On == me))) {
+           (who == me && scene.Dps.Takes(me, DpsTits))) {
             StopGrabTits("over.");
             return;
         }

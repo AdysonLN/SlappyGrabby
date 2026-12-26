@@ -48,7 +48,7 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint A, nint B)> animSyncs = new();
 
     private void ClearDpsWatch() {
-        dpsNow = [];
+        scene.Publish(DpsLinks.None);
         dpsWereOn.Clear();
         dpsDraws.Clear();
         dpsRedrawSyncAt.Clear();

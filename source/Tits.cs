@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // the cleavage - found from the breasts' skin as it's drawn - and runs up between them (Dps.cs). A second one on the
 // same shaft: from the other side, the shaft bent into the first one's.
 public sealed partial class Plugin {
-    internal const int DpsTits = 5;
+    internal const int DpsTits = DpsLink.Tits;
     // (the point between the spot and the inside one almost at the inside one: the shaft only bunches up past that - 30 cm and
     // more up the cleavage, never reached - so the tip goes on out the top as it is)
     private static readonly DpsHole DpsTitsSpot = new() { Set = true, At = TitsData.SpotAt, Way = TitsData.SpotWay, MidAlong = 0.95f };
@@ -143,7 +143,7 @@ public sealed partial class Plugin {
     private void ApplyTits() {
         titsBent.Clear();
         var list = dpsNow;
-        if(titsRuns.Count == 0 && !list.Any(d => d.Which == DpsTits)) return;
+        if(titsRuns.Count == 0 && !list.Into(DpsTits)) return;
         var dt = Math.Clamp(lastDt, 0f, 0.1f);
         foreach(var (from, on, which, _) in list) {
             if(which != DpsTits || from == 0 || on == 0 || from == on) continue;
@@ -487,7 +487,7 @@ public sealed partial class Plugin {
 
     private void TitsHandsFor(nint me, HandHold?[] hands, bool mine) {
         TitsRun? run = null;
-        var on = me != 0 && config.Enabled && (!mine || (config.UseHands && !SelfLalafell)) && dpsNow.Any(d => d.Which == DpsTits && d.On == me) &&
+        var on = me != 0 && config.Enabled && (!mine || (config.UseHands && !SelfLalafell)) && scene.Dps.Takes(me, DpsTits) &&
             titsRuns.TryGetValue(me, out run) && run.Weight > 0.05f;
         for(var side = 0; side < 2; side++) {
             var hold = hands[side];
@@ -642,7 +642,7 @@ public sealed partial class Plugin {
             var found = titsFwd.Count;
             if(LoggingOn) Log.Trace("tits", $"cleavage: {found} skin points round the middle, between {back * 100:0.0} and {front * 100:0.0} cm in front, bottom {bottom * 100:0.0} cm down");
         }
-        if(titsCleavage.Count > 0) foreach(var key in titsCleavage.Keys) if(!dpsNow.Any(d => d.Which == DpsTits && d.On == key)) { titsCleavage.TryRemove(key, out _); titsCleavageRead.Remove(key); titsSides.TryRemove((key, 0), out _); titsSides.TryRemove((key, 1), out _); }
+        if(titsCleavage.Count > 0) foreach(var key in titsCleavage.Keys) if(!scene.Dps.Takes(key, DpsTits)) { titsCleavage.TryRemove(key, out _); titsCleavageRead.Remove(key); titsSides.TryRemove((key, 0), out _); titsSides.TryRemove((key, 1), out _); }
     }
 
     /// <summary>The skin point on the outside of a breast at its middle (a little to the front): where that hand grabs it.</summary>

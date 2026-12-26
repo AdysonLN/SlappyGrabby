@@ -109,7 +109,7 @@ public sealed partial class Plugin {
             if(one.Which != spot || (receive ? one.On != me || RealActor(one.From) != who : one.From != me || RealActor(one.On) != who)) continue;
             DpsEnd(one.From, one.On, one.Which);
             // (gone from what's going right away: asked again before the next frame, it would be theirs that's refused)
-            dpsNow = dpsNow.Where(d => d != one).ToArray();
+            scene.Publish(scene.Dps.Without(one));
             return true;
         }
         return false;

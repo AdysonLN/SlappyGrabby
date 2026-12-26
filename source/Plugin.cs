@@ -56,6 +56,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly OptionsWindow optionsWindow;
     internal readonly Window tuningWindow;
     internal readonly CharacterStatus characterStatus;
+    internal readonly Scene scene;
     private readonly RenderOrder renderOrder;
     private readonly SoundEngine sounds;
     private readonly OwnObjects ownObjects;
@@ -63,6 +64,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     public Plugin() {
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
+        scene = new Scene();
         renderOrder = new RenderOrder(OnRender);
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain);

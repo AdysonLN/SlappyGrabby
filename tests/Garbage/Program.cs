@@ -56,7 +56,7 @@ internal static class Program {
         // (a pair there, in a DPS with you: nothing of theirs held, no sign, no prop)
         var h = Headless.Start();
         ((IDictionary)h.Get("remotes")!)["TESTAPAL22"] = Headless.New("RemotePlayer", ("Uid", "TESTAPAL22"), ("Owner", pal.Address));
-        h["dpsNow"] = new[] { (object)new object[] { pal.Address, me.Address, 0, Headless.New("DpsHole") } };
+        h.Going("Dps", "dpsNow", [new object[] { pal.Address, me.Address, 0, Headless.New("DpsHole") }]);
         Frame("a pair", h, all);
         return all;
     }

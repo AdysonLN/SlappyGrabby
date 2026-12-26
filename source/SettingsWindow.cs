@@ -370,10 +370,7 @@ public sealed partial class Plugin {
                 if((config.DangleParts & LooseAll) != 0) { if(NowRow(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", null, "danglenow")) { config.DangleParts = 0; changed = true; } anything = true; }
                 if(!anything) {
                     var dps = plugin.GrabbingTits;
-                    if(plugin.dpsNow.Length > 0 && SelfActor() is { } me) {
-                        foreach(var pair in plugin.dpsNow)
-                            if(pair.From == me.Address || pair.On == me.Address) { dps = true; break; }
-                    }
+                    if(plugin.scene.Dps.Count > 0 && SelfActor() is { } me && plugin.scene.Dps.Has(me.Address)) dps = true;
                     if(dps || !animShown) {
                         ImGui.AlignTextToFramePadding();
                         ImGui.TextColored(dps ? Amber : Muted, dps ? "DPS active" : "No active interactions");

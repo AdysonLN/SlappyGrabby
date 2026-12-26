@@ -279,7 +279,7 @@ public sealed partial class Plugin {
         if(taking && !giving && MeHasPenis) ClimaxStart();
         if(!Client.IsGPosing) {
             // (your hand, mouth or breasts on them - nothing of yours in it: your heart's still yours - as its Cum, SoloClimax)
-            if(!taking && !FingeredNow(me) && dpsNow.Any(d => d.From == me || d.On == me)) {
+            if(!taking && !FingeredNow(me) && scene.Dps.Has(me)) {
                 if(!MeHasPenis) ReceiverClimaxStart();
                 else if(!giving) ClimaxStart();
             }
