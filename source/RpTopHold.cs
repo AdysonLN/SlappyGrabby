@@ -7,12 +7,12 @@ namespace GrabbySlappy;
 
 // A glass, a cup, a can by its top: the fingertips round it a little under its rim, the hand over it. Two ways to have it so - up in front of
 // you, or at your side with the arm hanging. For a sip, for anything that's done with it, the hand goes round it as ever, and back up after.
-public sealed partial class Plugin {
+internal static partial class GripWork {
     internal static readonly string[] RpTopNames_ = { "Normal", "From the top", "At your side" };
-    private static readonly string[] RpTopTips = { "The hand round it.", "By its rim, from over it.", "By its rim, the arm hanging down." };
+    internal static readonly string[] RpTopTips = { "The hand round it.", "By its rim, from over it.", "By its rim, the arm hanging down." };
     private const float RpTopAhead = 52, RpTopHangs = 24;          // (degrees: how flat the hand is over it - 0: its fingers straight down)
 
-    private static RpHow RpTopHow(Prop p) => TopHold.Of(p.Type, p.Rig) is { } t ? new(RpHoldKind.Top, t.Radius, Turned: RpHowOf(p.Type, p.Rig).Turned, Pose: p.Grasp, Above: t.Above) : RpHowOf(p.Type, p.Rig);
+    internal static RpHow RpTopHow(Prop p) => TopHold.Of(p.Type, p.Rig) is { } t ? new(RpHoldKind.Top, t.Radius, Turned: RpHowOf(p.Type, p.Rig).Turned, Pose: p.Grasp, Above: t.Above) : RpHowOf(p.Type, p.Rig);
 
     // (the arm it's held with so: worked out offline, the same for all of them - the hand's always turned the same way over them)
     internal static readonly float[][] RpTopArms = {

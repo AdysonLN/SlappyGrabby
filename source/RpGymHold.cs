@@ -8,6 +8,27 @@ namespace GrabbySlappy;
 
 // A dumbbell, a fan, a towel in a hand: the arm as the scene has it (RpGym.cs), the fingers round each, the fan's tassel, what the towel's on. The
 // cloth itself: RpTowel.cs.
+// (the fingers round a fan: RpGrip.cs)
+internal static partial class GripWork {
+    /// <summary>A fan open: its foot in the fingers, them straight up behind it, the thumb along its front.</summary>
+    private static RpGripped RpFanHold(in RpHow how, RpHandForm hand, float metre) {
+        const float rad = MathF.PI / 180;
+        var shape = new float[84];
+        float a = 7, b = 15, c = 22;
+        RpSetFinger(shape, hand, 1, a - 2, b - 2, c - 2, 3);
+        RpSetFinger(shape, hand, 2, a, b, c, 0);
+        RpSetFinger(shape, hand, 3, a + 3, b + 5, c + 7, -2);
+        RpSetFinger(shape, hand, 4, a + 7, b + 12, c + 16, -5);
+        var on = (RpFingerAt(hand, 1, a - 2, b - 2, c - 2, 3, 1) + RpFingerAt(hand, 2, a, b, c, 0, 1)) / 2;
+        var away = new Vector3(-MathF.Sin(b * rad), MathF.Cos(b * rad), 0);                       // (off the fingers, to the thumb)
+        var axis = Vector3.Normalize(new Vector3(MathF.Cos(b * rad), MathF.Sin(b * rad), 0) * .46f + Vector3.UnitZ * .89f);
+        var at = on + away * (RpHandForm.Skin * .98f + how.Radius * metre) + new Vector3(MathF.Cos(b * rad), MathF.Sin(b * rad), 0) * .10f + axis * .05f;
+        var thumb = RpThumbTo(hand, at + away * (how.Radius * metre + RpHandForm.Skin * .90f) + axis * .10f, -away);
+        RpSetThumb(shape, hand, thumb.First, thumb.Second, -away);
+        return new RpGripped(how, shape, at, axis, Vector3.Normalize(Vector3.Cross(axis, away))) { Press = -away };
+    }
+}
+
 public sealed partial class Plugin {
     // ---- the hand
 
@@ -91,24 +112,6 @@ public sealed partial class Plugin {
         if(wide <= 0) return 0;
         var inner = outward * arm.MidShoulder.X + wrist.X * arm.Length - (.032f + half) * p.Size / scale;   // (its near side, off the middle of them)
         return Math.Clamp((wide + .006f - inner) / arm.Length, 0, .26f);
-    }
-
-    /// <summary>A fan open: its foot in the fingers, them straight up behind it, the thumb along its front.</summary>
-    private static RpGripped RpFanHold(in RpHow how, RpHandForm hand, float metre) {
-        const float rad = MathF.PI / 180;
-        var shape = new float[84];
-        float a = 7, b = 15, c = 22;
-        RpSetFinger(shape, hand, 1, a - 2, b - 2, c - 2, 3);
-        RpSetFinger(shape, hand, 2, a, b, c, 0);
-        RpSetFinger(shape, hand, 3, a + 3, b + 5, c + 7, -2);
-        RpSetFinger(shape, hand, 4, a + 7, b + 12, c + 16, -5);
-        var on = (RpFingerAt(hand, 1, a - 2, b - 2, c - 2, 3, 1) + RpFingerAt(hand, 2, a, b, c, 0, 1)) / 2;
-        var away = new Vector3(-MathF.Sin(b * rad), MathF.Cos(b * rad), 0);                       // (off the fingers, to the thumb)
-        var axis = Vector3.Normalize(new Vector3(MathF.Cos(b * rad), MathF.Sin(b * rad), 0) * .46f + Vector3.UnitZ * .89f);
-        var at = on + away * (RpHandForm.Skin * .98f + how.Radius * metre) + new Vector3(MathF.Cos(b * rad), MathF.Sin(b * rad), 0) * .10f + axis * .05f;
-        var thumb = RpThumbTo(hand, at + away * (how.Radius * metre + RpHandForm.Skin * .90f) + axis * .10f, -away);
-        RpSetThumb(shape, hand, thumb.First, thumb.Second, -away);
-        return new RpGripped(how, shape, at, axis, Vector3.Normalize(Vector3.Cross(axis, away))) { Press = -away };
     }
 
     // ---- the fan's tassel

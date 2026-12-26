@@ -6,7 +6,8 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 // A ball in a hand, on a finger, on its way to the floor and back; a dart in the fingertips: the hand's side of it. How the arm goes: RpBalls.cs.
-public sealed partial class Plugin {
+// (the fingers: RpGrip.cs)
+internal static partial class GripWork {
     // ---- the hand
 
     /// <summary>The palm against a ball, the fingers spread round it as far as they go.</summary>
@@ -48,7 +49,9 @@ public sealed partial class Plugin {
         RpSetThumb(shape, hand, thumb.First, thumb.Second, -Vector3.UnitY);
         return new RpGripped(how, shape, tip + up * (radius + .055f), up, RpAcross(up, Vector3.UnitZ, Vector3.UnitY));
     }
+}
 
+public sealed partial class Plugin {
     // ---- off the hand: to the floor and up again, up in the air and down again; round and round on a finger
 
     internal sealed class BallAir { public Vector3 From; public bool Up; public Quaternion Rolls = Quaternion.Identity; public float Floor; public int Hits; public bool Down; public double At; public (Vector3 At, Quaternion Turn) Root; public int Seen; public Vector3 Goes; }

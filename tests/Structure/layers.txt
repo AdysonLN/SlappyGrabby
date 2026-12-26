@@ -147,6 +147,7 @@
   RestPrint
   ReverbSet
   Rig
+  RpHandForm
   ScreenMood
   ShaftsDrawn
   Skeletons
@@ -236,6 +237,8 @@
   FxKey
   GlassIce
   GlassTops
+  Grips
+  GripWork
   HairFile
   HairStrands
   Hand
@@ -290,9 +293,12 @@
   RpFlow
   RpGameSound
   RpGulp
+  RpGripped
   RpHabit
   RpHandGrip
   RpHearing
+  RpHoldKind
+  RpHow
   RpMix
   RpOutData
   RpOutPose
@@ -523,8 +529,6 @@
   RpFeed.cs
   RpGhost.cs
   RpGlass.cs
-  RpGrip.cs
-  RpGripsKept.cs
   RpGymHold.cs
   RpHitThem.cs
   RpJittery.cs
@@ -552,7 +556,6 @@
   RpThrow.cs
   RpTipsyBody.cs
   RpTold.cs
-  RpTopHold.cs
   RpTossing.cs
   RpTumble.cs
   RpUnseen.cs
@@ -709,6 +712,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   MouthPlace
   OpeningPlace
   Rig
+  RpHandForm
   SkinCloud
 plain data, handed from one to another:
   ActorLook

@@ -23,7 +23,8 @@ namespace SlappyProps {
 }
 
 namespace GrabbySlappy {
-    public sealed partial class Plugin {
+    // (the fingers: RpGrip.cs)
+    internal static partial class GripWork {
         /// <summary>A hand on it: three fingers round the grip, the thumb along the far side, the index straight beside it - never in at the trigger.</summary>
         private static RpGripped RpPistolHold(in RpHow how, RpHandForm hand, float metre) {
             const float rad = MathF.PI / 180, middle = -.0215f, height = -.0390f;   // (where on it, lying level, the middle of the hold is: ahead, up)
@@ -74,7 +75,9 @@ namespace GrabbySlappy {
             RpSetThumb(shape, hand, first, SafeNormal(On(.0120f, -.0240f, .0128f * metre + RpHandForm.Skin * .92f) - hand.Root[0] - first * hand.Part[0, 0], first), -away);
             return new(how, shape, at, axis, away);
         }
+    }
 
+    public sealed partial class Plugin {
         // ---- what it's called, its colours as they go together
         internal static readonly string[] RpPistolPoses = { "Down", "Up", "At the chest", "Ahead" };
         private static readonly string[] RpPistolPoseTips = { "By your side.", "By your shoulder, pointing up.", "Held in front of you, pointing up.", "Arm out in front of you." };

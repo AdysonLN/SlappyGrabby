@@ -1503,7 +1503,7 @@ public sealed partial class Plugin {
     internal static float ToySwell(ToyDef def, ToyboxRun run) =>
         def.Form == ToyForm.Sleeve && run.Expand is { Length: > 0 } ex && float.IsFinite(ex[ex.Length / 2]) ? Math.Clamp(ex[ex.Length / 2], 1f, 4f) : 1f;
 
-    private static readonly string[] ToyFingers = { "hito", "naka", "kusu", "ko" };
+    internal static readonly string[] ToyFingers = { "hito", "naka", "kusu", "ko" };
 
     /// <summary>Each finger curled in (both its joints together, toward the palm) till it just touches the toy - a round bar:
     /// a line, its radius; from `from` along it on (a cupped base: only above the palm). Eased over a few frames.</summary>

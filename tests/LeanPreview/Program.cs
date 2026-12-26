@@ -58,7 +58,7 @@ internal static unsafe class Program {
         Body.Give(me, Stood);
         var rigs = Headless.Field(Headless.PluginType, "rpRigs")!;
         h["rpRigs"] = Activator.CreateInstance(rigs.FieldType.IsInterface ? typeof(Dictionary<,>).MakeGenericType(rigs.FieldType.GetGenericArguments()) : rigs.FieldType);
-        Headless.Field(Headless.PluginType, "rpGripsAtOnce")!.SetValue(null, true);
+        Headless.Field(Headless.Dll.GetType("GrabbySlappy.Grips", true)!, "rpGripsAtOnce")!.SetValue(null, true);
         h.Call("RpSceneNow");
         h.Call("RpTrack", me, false);
         h.Call("LeanRead", me);

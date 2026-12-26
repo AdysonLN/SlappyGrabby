@@ -1204,6 +1204,25 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>This hand's own form, from its skeleton at rest.</summary>
+    private unsafe RpHandForm? RpFormOf(Body body, hkaPose* pose, int side) {
+        if(pose == null || pose->Skeleton == null) return null;
+        var rig = Skeletons.Of(pose);
+        if(rig.HandForms[side] is { } had) return had;
+        // (which way out of the palm is, is learned from it posed)
+        if(!GripFrame(body, pose, side, false, out _, out _, out _, out _, out _) || !GripFrame(body, pose, side, true, out var wrist, out var x, out var y, out var z, out var palm)) return null;
+        var s = SideName[side];
+        Vector3? At(string name) {
+            var index = BoneIndex(body, pose, $"{name}_{s}");
+            if(index < 0) return null;
+            var off = RestTransform(pose, index).At - wrist;
+            return new Vector3(Vector3.Dot(off, x), Vector3.Dot(off, y), Vector3.Dot(off, z)) / palm;
+        }
+        var form = RpFormFrom(At);
+        if(form == null) return null;
+        return rig.HandForms[side] = form;
+    }
+
     /// <summary>The hand as it'll be drawn, from as it's posed.</summary>
     internal static (Vector3 Wrist, Quaternion Turn) RpHandDrawn(RpArm arm) =>
         (arm.HandAt + Vector3.Transform(arm.DrawnOff, arm.HandTurn), Quaternion.Normalize(arm.HandTurn * arm.DrawnBy));

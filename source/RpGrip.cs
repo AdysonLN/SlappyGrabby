@@ -1,6 +1,5 @@
 using System;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
 using SlappyProps;
 
 namespace GrabbySlappy;
@@ -10,19 +9,53 @@ namespace GrabbySlappy;
 // the thumb's side. Round things (a glass, a microphone) and things cupped from under their flat end (a lipstick, a box): the
 // grip tables, as the toys. Thin ones (a stem, a vape, a rose): the thumb's pad on one side, the index's and middle's on the
 // other - each put there. A cigarette: in the gap there really is between the index and the middle.
-public sealed partial class Plugin {
-    internal enum RpHoldKind { Wrap, Cup, Pinch, Between, Palm, Dart, Strike, Shield, Box, Slab, Rings, Cradle, Clutch, Pistol, Fan, Top, Book, Tips, Ball, Tip }
+internal enum RpHoldKind { Wrap, Cup, Pinch, Between, Palm, Dart, Strike, Shield, Box, Slab, Rings, Cradle, Clutch, Pistol, Fan, Top, Book, Tips, Ball, Tip }
 
-    /// <summary>A prop's hold: how thick it is where it's held (metres, half); FromEnd: how far the held spot is from its flat
-    /// end (a cup). Faces: it's to face as the scene has it (a camera, a mirror) - else the hand goes round it, any
-    /// way round being as good. Flat: it turns with the hand, its front under the thumb.
-    /// Not round: how it's turned in a left hand (degrees about its own up, from the hold's side), and how far its middle is off
-    /// where a round one's is (that side's way, then a quarter turn on; metres) - looked for on hands as they're drawn.</summary>
-    internal readonly record struct RpHow(RpHoldKind Kind, float Radius, bool Faces = false, bool Along = false, bool Second = false, bool Flat = false, int Pose = 0, float? Turned = null, float OverX = 0, float OverY = 0, bool Barred = false, float Cone = 0, bool Points = false, bool Upended = false, bool Front = false, bool Open = false, float Above = 0, float Low = 0);   // (Front: by its near end, the rest of it out ahead of the palm. Open: between the thumb and the fingers by its two sides, its -Y - what's on it - up out of the hand)
-      // (Upended: its top is by the little finger. Points: its front, -Y, is to be ahead of the fingers. Barred: held by a bar that goes across it, along its X. Cone: how much thinner it gets going up)
+/// <summary>A prop's hold: how thick it is where it's held (metres, half); FromEnd: how far the held spot is from its flat
+/// end (a cup). Faces: it's to face as the scene has it (a camera, a mirror) - else the hand goes round it, any
+/// way round being as good. Flat: it turns with the hand, its front under the thumb.
+/// Not round: how it's turned in a left hand (degrees about its own up, from the hold's side), and how far its middle is off
+/// where a round one's is (that side's way, then a quarter turn on; metres) - looked for on hands as they're drawn.</summary>
+internal readonly record struct RpHow(RpHoldKind Kind, float Radius, bool Faces = false, bool Along = false, bool Second = false, bool Flat = false, int Pose = 0, float? Turned = null, float OverX = 0, float OverY = 0, bool Barred = false, float Cone = 0, bool Points = false, bool Upended = false, bool Front = false, bool Open = false, float Above = 0, float Low = 0);   // (Front: by its near end, the rest of it out ahead of the palm. Open: between the thumb and the fingers by its two sides, its -Y - what's on it - up out of the hand)
+  // (Upended: its top is by the little finger. Points: its front, -Y, is to be ahead of the fingers. Barred: held by a bar that goes across it, along its X. Cone: how much thinner it gets going up)
 
+/// <summary>A hand at rest: each finger's knuckle (thumb, index, middle, ring, little) and how long its three parts are.</summary>
+internal sealed class RpHandForm {
+    public readonly Vector3[] Root = new Vector3[5];
+    public readonly float[,] Part = new float[5, 3];
+    public Vector3 ThumbWay = new(.6f, .2f, .75f);
+    public bool Three;                                  // (the fingers' last joints are bones of their own)
+    public bool Like(RpHandForm other) {
+        if(Three != other.Three) return false;
+        for(var f = 0; f < 5; f++) {
+            if(Vector3.DistanceSquared(Root[f], other.Root[f]) > 1e-4f) return false;
+            for(var p = 0; p < 3; p++) if(MathF.Abs(Part[f, p] - other.Part[f, p]) > .01f) return false;
+        }
+        return true;
+    }
+    public const float Skin = .085f;                    // (from a finger's middle to its skin)
+}
+
+/// <summary>A hold worked out: the fingers' shape (none: the grip tables'), where the held spot is, the prop's own up (+Z)
+/// and which way round the hand is to that.</summary>
+internal sealed record RpGripped(RpHow How, float[]? Shape, Vector3 At, Vector3 Axis, Vector3 Side) {
+    public Vector3 Press { get; init; }                // (between two pads: from the thumb's to the finger's)
+    public float[]? After { get; init; }               // (a lighter's: the thumb once it's struck)
+    /// <summary>The hand for a held spot and the prop's up, turned round that as near this way as it goes.</summary>
+    public (Vector3 Wrist, Vector3 Fingers, Vector3 Palm) Hand(Vector3 spot, Vector3 up, Vector3 side, float palm) {
+        up = SafeNormal(up, Vector3.UnitY);
+        side = SafeNormal(side - up * Vector3.Dot(side, up), SafeNormal(Vector3.Cross(up, Vector3.UnitX), Vector3.UnitZ));
+        // (the hand's own frame is left-handed: z = palm x fingers)
+        var third = Vector3.Cross(side, up);
+        var thirdHand = Vector3.Cross(Axis, Side);
+        Vector3 Out(Vector3 v) => up * Vector3.Dot(v, Axis) + side * Vector3.Dot(v, Side) + third * Vector3.Dot(v, thirdHand);
+        return (spot - Out(At) * palm, Out(Vector3.UnitX), Out(Vector3.UnitY));
+    }
+}
+
+internal static partial class GripWork {
     private static readonly RpHow RpShakeHow = new(RpHoldKind.Cradle, .0405f);                // (a shaker being shaken: a hand on either side)
-    private static readonly RpHow RpSecondHow = RpShakeHow with { Second = true };            // (a shaker's other side)
+    internal static readonly RpHow RpSecondHow = RpShakeHow with { Second = true };            // (a shaker's other side)
 
     private static readonly RpHow RpCapHow = new(RpHoldKind.Cup, .0165f, Second: true);        // (a bottle's cap, from above)
 
@@ -31,7 +64,7 @@ public sealed partial class Plugin {
         "page" => new(RpHoldKind.Pinch, .0008f, Second: true), "wand" => new(RpHoldKind.Cup, .0146f, Second: true), "tab" => new(RpHoldKind.Pinch, .0012f, Second: true), "lid" => new(RpHoldKind.Pinch, .0040f, Second: true), "straw" => new(RpHoldKind.Pinch, .0030f, Second: true), "handle" => new(RpHoldKind.Wrap, .0165f, Second: true), "lens" => new(RpHoldKind.Wrap, .0440f, Second: true), "top" => new(RpHoldKind.Pinch, .0045f, Second: true), _ => RpCapHow,
     };
 
-    private static readonly RpHow RpShieldHow = new(RpHoldKind.Shield, 0, Second: true);         // (round a flame)
+    internal static readonly RpHow RpShieldHow = new(RpHoldKind.Shield, 0, Second: true);         // (round a flame)
 
     /// <summary>A cigarette as it's posed.</summary>
     internal static RpHow RpHowOf(Prop p) {
@@ -112,39 +145,14 @@ public sealed partial class Plugin {
         _ => new(RpHoldKind.Wrap, .0140f),
     };
 
-    /// <summary>A hand at rest: each finger's knuckle (thumb, index, middle, ring, little) and how long its three parts are.</summary>
-    internal sealed class RpHandForm {
-        public readonly Vector3[] Root = new Vector3[5];
-        public readonly float[,] Part = new float[5, 3];
-        public Vector3 ThumbWay = new(.6f, .2f, .75f);
-        public bool Three;                                  // (the fingers' last joints are bones of their own)
-        public bool Like(RpHandForm other) {
-            if(Three != other.Three) return false;
-            for(var f = 0; f < 5; f++) {
-                if(Vector3.DistanceSquared(Root[f], other.Root[f]) > 1e-4f) return false;
-                for(var p = 0; p < 3; p++) if(MathF.Abs(Part[f, p] - other.Part[f, p]) > .01f) return false;
-            }
-            return true;
-        }
-        public const float Skin = .085f;                    // (from a finger's middle to its skin)
+    /// <summary>How one's held, and how it's held at the lips.</summary>
+    internal static (RpHow Held, RpHow Lips) RpSmokeHolds(RpHow how, int pose) {
+        var held = pose < 2 ? how with { Pose = 5 + pose } : how;
+        // (deep between them: easy as it's only held, the hand flat to the face once it's there)
+        if(pose == 3) return (how with { Pose = 9 }, held);
+        return (held, pose is < 2 or 4 ? how with { Pose = pose == 4 ? 7 : 4 } : held);
     }
-
-    /// <summary>A hold worked out: the fingers' shape (none: the grip tables'), where the held spot is, the prop's own up (+Z)
-    /// and which way round the hand is to that.</summary>
-    internal sealed record RpGripped(RpHow How, float[]? Shape, Vector3 At, Vector3 Axis, Vector3 Side) {
-        public Vector3 Press { get; init; }                // (between two pads: from the thumb's to the finger's)
-        public float[]? After { get; init; }               // (a lighter's: the thumb once it's struck)
-        /// <summary>The hand for a held spot and the prop's up, turned round that as near this way as it goes.</summary>
-        public (Vector3 Wrist, Vector3 Fingers, Vector3 Palm) Hand(Vector3 spot, Vector3 up, Vector3 side, float palm) {
-            up = SafeNormal(up, Vector3.UnitY);
-            side = SafeNormal(side - up * Vector3.Dot(side, up), SafeNormal(Vector3.Cross(up, Vector3.UnitX), Vector3.UnitZ));
-            // (the hand's own frame is left-handed: z = palm x fingers)
-            var third = Vector3.Cross(side, up);
-            var thirdHand = Vector3.Cross(Axis, Side);
-            Vector3 Out(Vector3 v) => up * Vector3.Dot(v, Axis) + side * Vector3.Dot(v, Side) + third * Vector3.Dot(v, thirdHand);
-            return (spot - Out(At) * palm, Out(Vector3.UnitX), Out(Vector3.UnitY));
-        }
-    }
+    internal static RpHow RpPluckOf(RpHow how) => how with { Kind = RpHoldKind.Dart, Pose = 8 };
 
     internal static Vector3 RpAcross(Vector3 axis, Vector3 way, Vector3 other) {
         var flat = way - axis * Vector3.Dot(way, axis);
@@ -323,7 +331,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The way a thumb and the fingers across from it press on something: from the thumb.</summary>
-    private static readonly Vector3 RpPress = Vector3.Normalize(new Vector3(.86f, -.38f, 0));
+    internal static readonly Vector3 RpPress = Vector3.Normalize(new Vector3(.86f, -.38f, 0));
 
     // (the way it goes through the fingertips as it's pulled out of a pack; how much further in than the index the others are)
     private static Vector3 RpPluck = Vector3.Normalize(new Vector3(.574f, .819f, -1.2f));
@@ -675,7 +683,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand about to take hold of something.</summary>
-    private static readonly float[] RpOpened = RpOpenShape();
+    internal static readonly float[] RpOpened = RpOpenShape();
     internal static float[] RpOpenShape() {
         var shape = new float[84];
         var hand = new RpHandForm { Three = true };
@@ -839,25 +847,6 @@ public sealed partial class Plugin {
 
     // ---- a real hand's
 
-    /// <summary>This hand's own form, from its skeleton at rest.</summary>
-    private unsafe RpHandForm? RpFormOf(Body body, hkaPose* pose, int side) {
-        if(pose == null || pose->Skeleton == null) return null;
-        var rig = Skeletons.Of(pose);
-        if(rig.HandForms[side] is { } had) return had;
-        // (which way out of the palm is, is learned from it posed)
-        if(!GripFrame(body, pose, side, false, out _, out _, out _, out _, out _) || !GripFrame(body, pose, side, true, out var wrist, out var x, out var y, out var z, out var palm)) return null;
-        var s = SideName[side];
-        Vector3? At(string name) {
-            var index = BoneIndex(body, pose, $"{name}_{s}");
-            if(index < 0) return null;
-            var off = RestTransform(pose, index).At - wrist;
-            return new Vector3(Vector3.Dot(off, x), Vector3.Dot(off, y), Vector3.Dot(off, z)) / palm;
-        }
-        var form = RpFormFrom(At);
-        if(form == null) return null;
-        return rig.HandForms[side] = form;
-    }
-
     internal static RpHandForm? RpFormFrom(Func<string, Vector3?> at) {
         var form = new RpHandForm { Three = at("iv_naka_c") != null };
         for(var f = 0; f < 5; f++) {
@@ -878,5 +867,5 @@ public sealed partial class Plugin {
 }
 
 internal sealed partial class Rig {
-    internal readonly Plugin.RpHandForm?[] HandForms = new Plugin.RpHandForm?[2];
+    internal readonly RpHandForm?[] HandForms = new RpHandForm?[2];
 }

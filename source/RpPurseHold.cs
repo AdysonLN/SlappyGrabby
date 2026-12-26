@@ -10,9 +10,28 @@ namespace GrabbySlappy;
 
 // A bag in somebody's hand, in the bend of their arm or on their wrist: the arm for it, where on it the strap is, the legs it's not to go
 // through. How it swings there: RpPurse.cs. Its four colours, changed on the model there is as a drink's is.
+// (the fingers on a flat one: RpGrip.cs)
+internal static partial class GripWork {
+    /// <summary>A flat one: laid along the fingers, them hooked under its lower edge, the thumb over its near side.</summary>
+    private static RpGripped RpClutched(in RpHow how, RpHandForm hand, float metre) {
+        // (how.Radius: half how thick, OverX: half how high)
+        float thick = how.Radius * metre, half = how.OverX * metre, bottom = hand.Root[2].X + hand.Part[2, 0] * .92f, y = .20f + thick;
+        var shape = new float[84];
+        for(var f = 1; f < 5; f++) {
+            // (each bent where the edge is for it)
+            var reach = Math.Clamp((bottom - hand.Root[f].X) / MathF.Max(hand.Part[f, 0], .05f), -.2f, 1);
+            var a = f == 4 ? 16 : f == 1 ? 3 : 4;
+            RpSetFinger(shape, hand, f, a + 26 * (1 - reach), 82, 122, f == 1 ? 3 : f == 4 ? -5 : 0);
+        }
+        // (its thumb along the back of it with the rest: there's no way round its edge from there)
+        RpSetThumb(shape, hand, Vector3.Normalize(new Vector3(.80f, -.16f, .58f)), Vector3.Normalize(new Vector3(.95f, .06f, .30f)), Vector3.Normalize(new Vector3(.1f, .95f, -.2f)));
+        return new(how, shape, new Vector3(bottom - .10f - half, y, .02f), -Vector3.UnitX, Vector3.UnitZ);
+    }
+}
+
 public sealed partial class Plugin {
     /// <summary>Hung on the arm rather than held: in the bend of it, or by its loop on the wrist.</summary>
-    private static bool RpCrooked(Prop p) => p is { Rig.Kind: "purse", Pose: 1, Busy: false, Placed: false, Side: not null };
+    internal static bool RpCrooked(Prop p) => p is { Rig.Kind: "purse", Pose: 1, Busy: false, Placed: false, Side: not null };
     private static bool RpOnWrist(Prop p) => p.Rig.Lugs.Length == 1;
 
     private sealed class PurseBody { public readonly float[] Fore = { .036f, .036f }, Wrist = { .026f, .026f }; public float Leg = .076f; }   // (half how thick: metres at an ordinary size)
@@ -63,22 +82,6 @@ public sealed partial class Plugin {
         RpSetFinger(shape, hand, 4, little.A, little.B, little.C, -8);
         RpSetThumb(shape, hand, Vector3.Normalize(new Vector3(.84f, .42f, .24f)), Vector3.Normalize(new Vector3(.95f, .26f, .10f)), Vector3.Normalize(new Vector3(.1f, .3f, -.95f)));
         return shape;
-    }
-
-    /// <summary>A flat one: laid along the fingers, them hooked under its lower edge, the thumb over its near side.</summary>
-    private static RpGripped RpClutched(in RpHow how, RpHandForm hand, float metre) {
-        // (how.Radius: half how thick, OverX: half how high)
-        float thick = how.Radius * metre, half = how.OverX * metre, bottom = hand.Root[2].X + hand.Part[2, 0] * .92f, y = .20f + thick;
-        var shape = new float[84];
-        for(var f = 1; f < 5; f++) {
-            // (each bent where the edge is for it)
-            var reach = Math.Clamp((bottom - hand.Root[f].X) / MathF.Max(hand.Part[f, 0], .05f), -.2f, 1);
-            var a = f == 4 ? 16 : f == 1 ? 3 : 4;
-            RpSetFinger(shape, hand, f, a + 26 * (1 - reach), 82, 122, f == 1 ? 3 : f == 4 ? -5 : 0);
-        }
-        // (its thumb along the back of it with the rest: there's no way round its edge from there)
-        RpSetThumb(shape, hand, Vector3.Normalize(new Vector3(.80f, -.16f, .58f)), Vector3.Normalize(new Vector3(.95f, .06f, .30f)), Vector3.Normalize(new Vector3(.1f, .95f, -.2f)));
-        return new(how, shape, new Vector3(bottom - .10f - half, y, .02f), -Vector3.UnitX, Vector3.UnitZ);
     }
 
     /// <summary>The hand of an arm a bag hangs on: easy, up in front of them.</summary>

@@ -134,13 +134,13 @@ internal static unsafe class Program {
 
     /// <summary>Which way round a hand has something: no search cut short comes to another answer.</summary>
     private static void Rolls() {
-        var (roll, grip, hand) = (Method("RpRollFor"), Method("GripOf"), Headless.PluginType.GetNestedType("RpGripped", Headless.Any)!);
+        var (roll, grip, hand) = (Method("RpRollFor"), Method("GripOf"), Headless.Dll.GetType("GrabbySlappy.RpGripped", true)!);
         var place = Headless.Dll.GetType("GrabbySlappy.HandPlace")!;
         place.GetMethod("Load", Headless.Any)!.Invoke(null, null);
         var shoulder = (Vector3)(Headless.Field(place, "Shoulder")!.GetValue(null))!;
         var arms = Headless.Dll.GetTypes().Single(t => t.Name == "HandPlaceArm");
         var (attempt, holds) = (arms.GetMethod("Try", Headless.Any)!, hand.GetMethod("Hand", Headless.Any)!);
-        var how = Activator.CreateInstance(Headless.PluginType.GetNestedType("RpHow", Headless.Any)!);
+        var how = Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.RpHow", true)!);
         var step = 10 * MathF.PI / 180;
         var random = new Random(5);
         Vector3 Any() => Vector3.Normalize(new Vector3(random.NextSingle() - .5f, random.NextSingle() - .5f, random.NextSingle() - .5f));

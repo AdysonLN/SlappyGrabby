@@ -6,6 +6,14 @@ using SlappyProps;
 namespace GrabbySlappy;
 
 // How a hand takes what somebody else is holding: where on it there's room beside theirs, and round what.
+// (how it's held out, how it's taken from over it: RpGrip.cs)
+internal static partial class GripWork {
+    /// <summary>...and how whoever has it holds it out: a smoke between finger and thumb, the rest of the hand out of the way.</summary>
+    internal static RpHow RpOutHow(Prop p) => p.Out != 0 && (p.Rig.Kind is "smoke" or "lipstick") ? RpHowOf(p.Type, p.Rig) with { Kind = RpHoldKind.Pinch, Upended = p.Out == 2 } : RpHowOf(p);
+    /// <summary>Pinched with it the other way round: its end up out of something, taken from over it.</summary>
+    private static RpGripped RpEnd(in RpHow how, RpGripped held) => how.Upended ? held with { Axis = -held.Axis } : held;
+}
+
 public sealed partial class Plugin {
     /// <summary>...where (its own axes, off its foot), along what, and how.</summary>
     private static (Vector3 At, Vector3 Axis, RpHow How) RpTakeHow(Prop p) {
@@ -34,8 +42,6 @@ public sealed partial class Plugin {
         return (at, Vector3.UnitZ, how.Kind is RpHoldKind.Box or RpHoldKind.Strike or RpHoldKind.Rings or RpHoldKind.Cup ? new RpHow(RpHoldKind.Pinch, rig.Box.Length == 6 ? Math.Clamp((rig.Box[4] - rig.Box[1]) / 2, .002f, .014f) : .006f, Second: true) : how);
     }
 
-    /// <summary>...and how whoever has it holds it out: a smoke between finger and thumb, the rest of the hand out of the way.</summary>
-    private static RpHow RpOutHow(Prop p) => p.Out != 0 && (p.Rig.Kind is "smoke" or "lipstick") ? RpHowOf(p.Type, p.Rig) with { Kind = RpHoldKind.Pinch, Upended = p.Out == 2 } : RpHowOf(p);
     private static string RpArmType(Prop p) => p.Out != 0 && (p.Rig.Kind is "smoke" or "lipstick") ? RpHoldType(p) + (p.Out == 2 ? ".up" : ".out") : RpHoldType(p);
 
     /// <summary>An empty hand on what somebody holds out: as that's drawn.</summary>
@@ -45,9 +51,6 @@ public sealed partial class Plugin {
         var (stands, turn) = item.Shown ? (item.DrawnAt, item.DrawnTurn) : (p.Grip.At, p.Grip.Turn);
         return new RpOn(stands + Vector3.Transform((at - p.Rig.Anchor) * p.Size, turn), Vector3.Transform(axis, turn), how, "take." + p.Type, p.Size, null, false, takes.Open);
     }
-
-    /// <summary>Pinched with it the other way round: its end up out of something, taken from over it.</summary>
-    private static RpGripped RpEnd(in RpHow how, RpGripped held) => how.Upended ? held with { Axis = -held.Axis } : held;
 
     /// <summary>Just come out of another hand: in this one as it was taken hold of, and from that over to how it's held - in the hand all the while,
     /// wherever that goes.</summary>

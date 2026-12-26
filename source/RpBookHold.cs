@@ -7,10 +7,9 @@ namespace GrabbySlappy;
 
 // A book in a hand: hooked under its spine, flat against the chest, open on the fingers with the thumb in the fold. A bottle of bubbles. What they're
 // called, their colours. (How the arms go: RpBooks.cs.)
-public sealed partial class Plugin {
-    /// <summary>What the hand's on is this far off the spot the book's held by: the middle of it, as it doesn't matter which hand that is then.</summary>
-    private static Vector3 RpBookOff(Prop p) { var b = p.Rig.Book; return b.Length != 6 || p.Pose == 2 ? Vector3.Zero : new Vector3(0, -b[0] / 2, b[1] / 2 + b[5] - p.Rig.Anchor.Z); }
-    private static RpHow RpBookHow(Prop p) { var b = p.Rig.Book; return new(RpHoldKind.Book, b[2] / 2 + b[3], true, Pose: p.Pose, OverX: b[3], OverY: p.Rig.Anchor.Z, Cone: b[0] / 2 + b[5]); }
+// (the fingers: RpGrip.cs)
+internal static partial class GripWork {
+    internal static RpHow RpBookHow(Prop p) { var b = p.Rig.Book; return new(RpHoldKind.Book, b[2] / 2 + b[3], true, Pose: p.Pose, OverX: b[3], OverY: p.Rig.Anchor.Z, Cone: b[0] / 2 + b[5]); }
 
     private static RpGripped RpBookHand(in RpHow how, RpHandForm hand, float metre) {
         var shape = new float[84]; const float skin = RpHandForm.Skin; var half = how.Radius * metre; var knuckles = (hand.Root[1] + hand.Root[2] + hand.Root[3] + hand.Root[4]) / 4;
@@ -42,6 +41,11 @@ public sealed partial class Plugin {
             return new RpGripped(how, shape, new Vector3(edge - how.Cone * metre, low + half, knuckles.Z), Vector3.UnitZ, Vector3.UnitY);
         }
     }
+}
+
+public sealed partial class Plugin {
+    /// <summary>What the hand's on is this far off the spot the book's held by: the middle of it, as it doesn't matter which hand that is then.</summary>
+    private static Vector3 RpBookOff(Prop p) { var b = p.Rig.Book; return b.Length != 6 || p.Pose == 2 ? Vector3.Zero : new Vector3(0, -b[0] / 2, b[1] / 2 + b[5] - p.Rig.Anchor.Z); }
 
     /// <summary>How much further ahead a hand with a book against the chest is to be, for that to lie on it - a flat one, a full one (arm lengths).</summary>
     private float RpBookClose(Prop p, RpArm arm, float scale, Vector3 wrist, RpGripped hold) {

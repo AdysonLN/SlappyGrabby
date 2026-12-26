@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 
 // How a hand holds something is looked for - a pack, a cigarette between the fingertips: thousands of ways the fingers could
 // be, ten thousandths of a second each. Once for a hand and a thing, on another thread; kept from then on.
-public sealed partial class Plugin {
+internal static class Grips {
     internal sealed class RpGripKept {
         public RpHow How;
         public required RpHandForm Hand;
@@ -122,14 +122,5 @@ public sealed partial class Plugin {
         return ready;
     }
 
-    private static bool rpGripsAtOnce;                     // (tests: no other thread)
-
-    /// <summary>How one's held, and how it's held at the lips.</summary>
-    internal static (RpHow Held, RpHow Lips) RpSmokeHolds(RpHow how, int pose) {
-        var held = pose < 2 ? how with { Pose = 5 + pose } : how;
-        // (deep between them: easy as it's only held, the hand flat to the face once it's there)
-        if(pose == 3) return (how with { Pose = 9 }, held);
-        return (held, pose is < 2 or 4 ? how with { Pose = pose == 4 ? 7 : 4 } : held);
-    }
-    internal static RpHow RpPluckOf(RpHow how) => how with { Kind = RpHoldKind.Dart, Pose = 8 };
+    internal static bool rpGripsAtOnce;                     // (tests: no other thread)
 }
