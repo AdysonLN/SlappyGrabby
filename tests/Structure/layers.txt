@@ -413,6 +413,7 @@
   KeptPoint
   KeptStore
   KeptStrand
+  KeptSyncBytes
   Keys
   Knots
   Lean

@@ -6,6 +6,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
+using static GrabbySlappy.KeptSyncBytes;
 
 namespace GrabbySlappy;
 
@@ -25,13 +26,9 @@ namespace GrabbySlappy;
 //    cleaned themselves): not again - only what's come on them since.
 //  - What lands on them here meanwhile: shown at once, and gone after half a minute unless their next one has it too.
 public sealed partial class Plugin {
-    private const int KeptSyncLayout = 1;              // (how a page is written: another - not read here)
     private const double KeptSyncPageEvery = 1.5;      // (s: the next page)
     private const double KeptSyncPageGiveUp = 6;       // (s: a page with no room beside what you hold all that while - on without it)
-    private const int KeptSyncPageBytes = 1800;        // (a page's pieces at most - about 2.4 KB written out)
     private const int KeptSyncRounds = 2;              // (all the pages this many times round - then it rests)
-    private const int KeptSyncPagesMost = 24, KeptSyncBlobsMost = 300, KeptSyncStrandsMost = 60, KeptSyncLooksMost = 16;
-    private const float KeptSyncUnit = 0.0001f;        // (m: a spot on the body at rest, in tenths of a millimetre)
     private const float KeptSyncPutWithin = 25f, KeptSyncOffBeyond = 30f;   // (m from you: put on within - taken off past)
     private const double KeptSyncLocalLasts = 30;      // (s: what lands on a pair here - their next one has it, or it's gone)
     private const double KeptSyncSettle = 2.5;         // (s: something landed on a pair here this recently - their newer set waits)
@@ -609,85 +606,6 @@ public sealed partial class Plugin {
     /// <summary>A piece's look as it's sent - one of the cum's (none: yours) - null: not one of them.</summary>
     private string? KeptSyncLookOut(string? look) => KeptSyncLookIn(look ?? CumShotLook);
 
-    /// <summary>A look as it came, the cum's own way of writing it - null: not one of the cum's.</summary>
-    internal static string? KeptSyncLookIn(string? sent) {
-        if(sent is not { Length: > 0 and < 48 }) return null;
-        var type = TypePart(sent);
-        if(type is not (CumShotType or CumSplatType) || SkinPart(sent) != "silver" || HandlePart(sent) is not { } colour) return null;
-        return LookKey(type, "silver", colour);
-    }
-
-    /// <summary>Skin with nothing worn right over it now (on a screen where something is: hidden there, as it'd be here).</summary>
-    internal static bool KeptSyncBare(SkinCloud cloud, KeptAnchor anchor) => anchor.OwnSkin && KeptWornAlong(cloud, anchor.Rest, anchor.Normal) == null;
-
-    // (written little-endian, as BinaryWriter always does - and read so: the game runs on nothing else)
-    internal static byte[] KeptSyncBlobBytes(KeptBlob b, SkinCloud cloud) {
-        using var bytes = new MemoryStream();
-        using var w = new BinaryWriter(bytes);
-        var behind = b.BehindAnchor.Known && b.BehindVertex >= 0;
-        w.Write((byte)1);
-        w.Write((byte)0);   // (its look - set as the page is made)
-        w.Write((byte)((b.Anchor.OwnSkin ? 1 : 0) | (behind ? 2 : 0) | (behind && b.BehindAnchor.OwnSkin ? 4 : 0) |
-                       (KeptSyncBare(cloud, b.Anchor) ? 8 : 0) | (behind && KeptSyncBare(cloud, b.BehindAnchor) ? 16 : 0)));
-        KeptSyncSpot(w, b.Anchor.Rest);
-        KeptSyncWay(w, b.Anchor.Normal);
-        w.Write((Half)KeptSyncFinite(b.Size));
-        w.Write((Half)KeptSyncFinite(b.Streak));
-        KeptSyncWay(w, b.Lay);
-        if(behind) { KeptSyncSpot(w, b.BehindAnchor.Rest); KeptSyncWay(w, b.BehindAnchor.Normal); }
-        w.Flush();
-        return bytes.ToArray();
-    }
-
-    internal static byte[]? KeptSyncStrandBytes(KeptStrand s, SkinCloud cloud) {
-        if(s.Count < 2 || s.Count > StrandPoints || s.P.Length < s.Count) return null;
-        using var bytes = new MemoryStream();
-        using var w = new BinaryWriter(bytes);
-        w.Write((byte)2);
-        w.Write((byte)0);
-        w.Write((byte)s.Count);
-        w.Write((Half)KeptSyncFinite(s.Spacing));
-        for(var i = 0; i < s.Count; i++) {
-            var p = s.P[i];
-            w.Write((byte)p.State);
-            w.Write((Half)KeptSyncFinite(p.Width));
-            switch(p.State) {
-                case 2:
-                    if(!p.Anchor.Known) return null;
-                    w.Write((byte)((p.Anchor.OwnSkin ? 1 : 0) | (KeptSyncBare(cloud, p.Anchor) ? 2 : 0)));
-                    KeptSyncSpot(w, p.Anchor.Rest);
-                    KeptSyncWay(w, p.Anchor.Normal);
-                    break;
-                case 3:
-                    w.Write(KeptSyncFinite(p.At.X)); w.Write(KeptSyncFinite(p.At.Y)); w.Write(KeptSyncFinite(p.At.Z));
-                    KeptSyncWay(w, p.Normal);
-                    break;
-                case 4:
-                    if(p.From < 0 || p.From >= s.Count) return null;
-                    w.Write((byte)p.From);
-                    KeptSyncSpot(w, p.At);
-                    break;
-                default: return null;
-            }
-        }
-        w.Flush();
-        return bytes.ToArray();
-    }
-
-    internal static float KeptSyncFinite(float v) => float.IsFinite(v) ? v : 0f;
-
-    /// <summary>A spot on the body at rest: three shorts, tenths of a millimetre.</summary>
-    internal static void KeptSyncSpot(BinaryWriter w, Vector3 v) {
-        static short Of(float f) => (short)Math.Clamp(MathF.Round(KeptSyncFinite(f) / KeptSyncUnit), short.MinValue, short.MaxValue);
-        w.Write(Of(v.X)); w.Write(Of(v.Y)); w.Write(Of(v.Z));
-    }
-
-    /// <summary>A way it faces: three signed bytes.</summary>
-    internal static void KeptSyncWay(BinaryWriter w, Vector3 v) {
-        var n = v.LengthSquared() > 1e-10f && float.IsFinite(v.X + v.Y + v.Z) ? Vector3.Normalize(v) : Vector3.Zero;
-        w.Write((sbyte)MathF.Round(n.X * 127f)); w.Write((sbyte)MathF.Round(n.Y * 127f)); w.Write((sbyte)MathF.Round(n.Z * 127f));
-    }
-
     // ---------------------------------------------------------------- the UI
 
     /// <summary>(UI, with what you hold) the page of yours that's due now - nothing while it rests, or with no
@@ -893,6 +811,92 @@ public sealed partial class Plugin {
         if(owners.Count != was.Length || !owners.TrueForAll(o => Array.IndexOf(was, o) >= 0)) keptSyncHere = owners.ToArray();
         Interlocked.Exchange(ref keptSyncHereAt, Environment.TickCount64);
     }
+}
+
+internal static class KeptSyncBytes {
+    internal const int KeptSyncLayout = 1;              // (how a page is written: another - not read here)
+    internal const int KeptSyncPageBytes = 1800;        // (a page's pieces at most - about 2.4 KB written out)
+    internal const int KeptSyncPagesMost = 24, KeptSyncBlobsMost = 300, KeptSyncStrandsMost = 60, KeptSyncLooksMost = 16;
+    private const float KeptSyncUnit = 0.0001f;        // (m: a spot on the body at rest, in tenths of a millimetre)
+
+    /// <summary>A look as it came, the cum's own way of writing it - null: not one of the cum's.</summary>
+    internal static string? KeptSyncLookIn(string? sent) {
+        if(sent is not { Length: > 0 and < 48 }) return null;
+        var type = TypePart(sent);
+        if(type is not (CumShotType or CumSplatType) || SkinPart(sent) != "silver" || HandlePart(sent) is not { } colour) return null;
+        return LookKey(type, "silver", colour);
+    }
+
+    /// <summary>Skin with nothing worn right over it now (on a screen where something is: hidden there, as it'd be here).</summary>
+    private static bool KeptSyncBare(SkinCloud cloud, KeptAnchor anchor) => anchor.OwnSkin && KeptWornAlong(cloud, anchor.Rest, anchor.Normal) == null;
+
+    // (written little-endian, as BinaryWriter always does - and read so: the game runs on nothing else)
+    internal static byte[] KeptSyncBlobBytes(KeptBlob b, SkinCloud cloud) {
+        using var bytes = new MemoryStream();
+        using var w = new BinaryWriter(bytes);
+        var behind = b.BehindAnchor.Known && b.BehindVertex >= 0;
+        w.Write((byte)1);
+        w.Write((byte)0);   // (its look - set as the page is made)
+        w.Write((byte)((b.Anchor.OwnSkin ? 1 : 0) | (behind ? 2 : 0) | (behind && b.BehindAnchor.OwnSkin ? 4 : 0) |
+                       (KeptSyncBare(cloud, b.Anchor) ? 8 : 0) | (behind && KeptSyncBare(cloud, b.BehindAnchor) ? 16 : 0)));
+        KeptSyncSpot(w, b.Anchor.Rest);
+        KeptSyncWay(w, b.Anchor.Normal);
+        w.Write((Half)KeptSyncFinite(b.Size));
+        w.Write((Half)KeptSyncFinite(b.Streak));
+        KeptSyncWay(w, b.Lay);
+        if(behind) { KeptSyncSpot(w, b.BehindAnchor.Rest); KeptSyncWay(w, b.BehindAnchor.Normal); }
+        w.Flush();
+        return bytes.ToArray();
+    }
+
+    internal static byte[]? KeptSyncStrandBytes(KeptStrand s, SkinCloud cloud) {
+        if(s.Count < 2 || s.Count > StrandPoints || s.P.Length < s.Count) return null;
+        using var bytes = new MemoryStream();
+        using var w = new BinaryWriter(bytes);
+        w.Write((byte)2);
+        w.Write((byte)0);
+        w.Write((byte)s.Count);
+        w.Write((Half)KeptSyncFinite(s.Spacing));
+        for(var i = 0; i < s.Count; i++) {
+            var p = s.P[i];
+            w.Write((byte)p.State);
+            w.Write((Half)KeptSyncFinite(p.Width));
+            switch(p.State) {
+                case 2:
+                    if(!p.Anchor.Known) return null;
+                    w.Write((byte)((p.Anchor.OwnSkin ? 1 : 0) | (KeptSyncBare(cloud, p.Anchor) ? 2 : 0)));
+                    KeptSyncSpot(w, p.Anchor.Rest);
+                    KeptSyncWay(w, p.Anchor.Normal);
+                    break;
+                case 3:
+                    w.Write(KeptSyncFinite(p.At.X)); w.Write(KeptSyncFinite(p.At.Y)); w.Write(KeptSyncFinite(p.At.Z));
+                    KeptSyncWay(w, p.Normal);
+                    break;
+                case 4:
+                    if(p.From < 0 || p.From >= s.Count) return null;
+                    w.Write((byte)p.From);
+                    KeptSyncSpot(w, p.At);
+                    break;
+                default: return null;
+            }
+        }
+        w.Flush();
+        return bytes.ToArray();
+    }
+
+    private static float KeptSyncFinite(float v) => float.IsFinite(v) ? v : 0f;
+
+    /// <summary>A spot on the body at rest: three shorts, tenths of a millimetre.</summary>
+    private static void KeptSyncSpot(BinaryWriter w, Vector3 v) {
+        static short Of(float f) => (short)Math.Clamp(MathF.Round(KeptSyncFinite(f) / KeptSyncUnit), short.MinValue, short.MaxValue);
+        w.Write(Of(v.X)); w.Write(Of(v.Y)); w.Write(Of(v.Z));
+    }
+
+    /// <summary>A way it faces: three signed bytes.</summary>
+    private static void KeptSyncWay(BinaryWriter w, Vector3 v) {
+        var n = v.LengthSquared() > 1e-10f && float.IsFinite(v.X + v.Y + v.Z) ? Vector3.Normalize(v) : Vector3.Zero;
+        w.Write((sbyte)MathF.Round(n.X * 127f)); w.Write((sbyte)MathF.Round(n.Y * 127f)); w.Write((sbyte)MathF.Round(n.Z * 127f));
+    }
 
     // ---------------------------------------------------------------- read out
 
@@ -959,13 +963,13 @@ public sealed partial class Plugin {
 
     /// <summary>A sent spot at rest as a kept one: on any worn piece of theirs - skin bare there on their screen: hidden
     /// here under anything worn over it, as kept cum is; else shown as they show it (KeptPlace).</summary>
-    internal static KeptAnchor KeptSyncAnchor(Vector3 rest, Vector3 normal, bool ownSkin, bool bare) =>
+    private static KeptAnchor KeptSyncAnchor(Vector3 rest, Vector3 normal, bool ownSkin, bool bare) =>
         new(true, rest, normal, ownSkin, 0, bare ? Array.Empty<int>() : null, Sent: true);
 
     /// <summary>A piece's key: its look and its bytes (its look's number on the page left out - another page, another number).</summary>
-    internal static string KeptSyncKey(string look, byte[] data, int from, int to) => look + ":" + Convert.ToBase64String(data, from + 2, to - from - 2);
+    private static string KeptSyncKey(string look, byte[] data, int from, int to) => look + ":" + Convert.ToBase64String(data, from + 2, to - from - 2);
 
-    internal sealed class KeptSyncReader(byte[] data) {
+    private sealed class KeptSyncReader(byte[] data) {
         private int at;
         public int At => at;
         public bool Ok { get; private set; } = true;
