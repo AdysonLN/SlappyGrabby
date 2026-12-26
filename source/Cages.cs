@@ -45,7 +45,7 @@ internal sealed class Cages(Func<List<CageSetup>> mine, Func<nint, RemotePlayer?
     /// <summary>The cage this one wears now: yours (as you set them up), a GPose actor's own, a pair's as they sent it.</summary>
     internal CageSetup? CageOf(nint actor) {
         if(actor == 0) return null;
-        if(remoteFor(actor) is { } remote) return remote.Cage;
+        if(remoteFor(actor) is { } remote) return remote.Cages.Cage;
         if(actor == (SelfActor()?.Address ?? 0)) return CageWorn(actor, mine());
         if(actorSettings(actor) is { } own) return CageWorn(actor, own.Cages);
         return null;
@@ -97,7 +97,7 @@ internal sealed class Cages(Func<List<CageSetup>> mine, Func<nint, RemotePlayer?
     /// <summary>Coming in a cage: 0 cum as ever - 1 a squirting stream out of its hole, 2 a splash.</summary>
     internal int CageSquirtMode(nint actor) {
         if(actor == 0) return 0;
-        if(remoteFor(actor) is { } remote) return remote.Cage != null ? remote.CageSquirt : 0;
+        if(remoteFor(actor) is { } remote) return remote.Cages.Cage != null ? remote.Cages.CageSquirt : 0;
         var set = settingsFor(actor);
         return set.CageSquirt && CageOf(actor) != null ? 1 + Math.Clamp(set.CageSquirtStyle, 0, 1) : 0;
     }
@@ -108,15 +108,15 @@ internal sealed class Cages(Func<List<CageSetup>> mine, Func<nint, RemotePlayer?
     }
 
     internal static void ReceiveCage(RemotePlayer remote, JsonElement d) {
-        remote.Cage = null;
-        remote.CageSquirt = 0;
+        remote.Cages.Cage = null;
+        remote.Cages.CageSquirt = 0;
         if(!d.TryGetProperty("cg", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() is not (8 or 9)) return;
         // (an older version's cum group comes as "cg" too - names, not numbers: not a cage, nothing thrown)
-        if(a.GetArrayLength() == 9 && a[8].NumInt32(out var squirt)) remote.CageSquirt = Math.Clamp(squirt, 0, 2);
+        if(a.GetArrayLength() == 9 && a[8].NumInt32(out var squirt)) remote.Cages.CageSquirt = Math.Clamp(squirt, 0, 2);
         var n = new float[8];
         for(var i = 0; i < 8; i++) if(a[i].ValueKind != JsonValueKind.Number || !a[i].TryGetSingle(out n[i]) || !float.IsFinite(n[i])) return;
         static float C(float v, float most) => Math.Clamp(v, -most, most);
-        remote.Cage = new CageSetup {
+        remote.Cages.Cage = new CageSetup {
             Hole = new Vector3(C(n[0], 30f), C(n[1], 30f), C(n[2], 30f)), Pitch = C(n[3], 90f), Yaw = C(n[4], 90f),
             Drip = new Vector3(C(n[5], 15f), C(n[6], 15f), C(n[7], 15f)),
         };

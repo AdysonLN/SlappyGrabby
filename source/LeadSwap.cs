@@ -80,7 +80,7 @@ public sealed partial class Plugin {
     /// led, slowed or placed by it - each stays where they really are; a balloon's always is).</summary>
     internal static bool HoldsMyHand(RemotePlayer remote, nint self) {
         if(HoldsMyHandOnly(remote, self)) return true;
-        foreach(var line in remote.LeashLines) if(line.Actor == self && (remote.LeashMode != 2 || line.Balloon)) return true;
+        foreach(var line in remote.Leashes.LeashLines) if(line.Actor == self && (remote.Leashes.LeashMode != 2 || line.Balloon)) return true;
         return false;
     }
 
@@ -98,7 +98,7 @@ public sealed partial class Plugin {
         if(carrying.CarriesMe(remote)) return false;
         // (a leash: the one holding it leads)
         // (each clipped one on the other at once: only the one that was taken - LeashCrossed; yours in free mode: theirs leads)
-        if(remote.Owner != 0 && MyLeashOn(remote.Owner) && (!LeashedBy(remote.Owner) || LeashCrossed(remote.Uid))) return true;
+        if(remote.Owner != 0 && MyLeashOn(remote.Owner) && (!LeashedBy(remote.Owner) || consents.LeashCrossed(remote.Uid))) return true;
         if(remote.Owner != 0 && LeashedBy(remote.Owner)) return false;
         // (dragged by the tail: the one dragging leads - the other can't lead back)
         if(TailLead(remote) is var byTail and not 0) return byTail > 0;
@@ -106,11 +106,11 @@ public sealed partial class Plugin {
         // pressed last among those two doesn't matter (else the middle one was "led" both ways, and the end of the
         // line stood still)
         var me = MyIdent();
-        var theyFollowOther = remote.Follows.Length > 0 && remote.Follows != me;
+        var theyFollowOther = remote.Walk.Follows.Length > 0 && remote.Walk.Follows != me;
         var iFollowOther = followingPair && followedOwner != 0 && RemoteFor(followedOwner) != remote;
         if(iFollowOther && !theyFollowOther) return true;
         if(theyFollowOther && !iFollowOther) return false;
-        var theirs = remote.ClaimAt;
+        var theirs = remote.Walk.ClaimAt;
         if(claimAt == default && theirs == default) return remote.Owner != 0 && IHoldHandOf(remote.Owner);
         return claimAt >= theirs;
     }

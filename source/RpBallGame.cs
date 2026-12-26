@@ -82,7 +82,7 @@ public sealed partial class Plugin {
             if(p.Rig.Kind == "ball" && item.P.Rig.Kind == "hoop" && On(RpRimOf(item.P) + Vector3.UnitY * .22f, .52f)) return new(RpAt.Hoop, RpRimOf(item.P), item.P.Id);
             if(p.Rig.Kind == "dart" && them == 0 && item.P.Rig.Kind == "dartboard" && RpOnBoard(item.P, mouse) is { } there) return new(RpAt.Board, there, item.P.Id);
         }
-        return p.Rig.Kind == "ball" && RpCanCatch(them) && (!hard || TouchRefused(them)) ? new(RpAt.Someone, RpChestOf(them), Who: them) : default;
+        return p.Rig.Kind == "ball" && RpCanCatch(them) && (!hard || consents.TouchRefused(them)) ? new(RpAt.Someone, RpChestOf(them), Who: them) : default;
     }
     // What makes a game of it: at a hoop the mark slides from side to side over the rim, at a board it wanders about where you point. It goes to
     // wherever that is as you click. Further off it's wider and quicker; after a few drinks, more so.
@@ -117,7 +117,7 @@ public sealed partial class Plugin {
     private bool RpCanCatch(nint who) => who != 0 && RemoteFor(who) != null && RpCanWith(who) && (props.Has(who, 0) == null || props.Has(who, 1) == null);
     private void RpPlayTip(Prop p, in RpGoal goal, nint them, string? why) {
         var name = RpName(p.Type);
-        if(goal.What == RpAt.Someone) { if(TouchRefused(goal.Who)) PluginTip.Show(name, why, ($"Pass to {RpFirstName(goal.Who)}", "LMB"), ("Never mind", "RMB")); else PluginTip.Show(name, why, ($"Pass to {RpFirstName(goal.Who)}", "LMB"), ("At them", "Shift + LMB"), ("Never mind", "RMB")); }
+        if(goal.What == RpAt.Someone) { if(consents.TouchRefused(goal.Who)) PluginTip.Show(name, why, ($"Pass to {RpFirstName(goal.Who)}", "LMB"), ("Never mind", "RMB")); else PluginTip.Show(name, why, ($"Pass to {RpFirstName(goal.Who)}", "LMB"), ("At them", "Shift + LMB"), ("Never mind", "RMB")); }
         else if(goal.What != RpAt.Spot) PluginTip.Show(name, why, (goal.What == RpAt.Hoop ? "Shoot" : "Throw", "LMB"), ("Never mind", "RMB"));
         else PluginTip.Show(them != 0 ? $"{name} at {RpFirstName(them)}" : name, why, ("Throw", "LMB"), ("Never mind", "RMB"));
     }

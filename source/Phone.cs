@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     // which hand holds the phone: the left (the right holds leash handles) - or the right, mirrored (yours: as set; a
     // pair's: as their plugin says)
     private int PhoneSideOf(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? (config.PhoneRightHand ? 1 : 0) : RemoteFor(actor)?.PhoneHand ?? 0;
+        SelfActor() is { } me && me.Address == actor ? (config.PhoneRightHand ? 1 : 0) : RemoteFor(actor)?.Phone.PhoneHand ?? 0;
     private float MyPhoneMirror => config.PhoneRightHand ? -1f : 1f;   // (+1: as set, in the left hand; -1: mirrored)
     private const float PhoneThick = 0.0095f, PhoneSkinGap = 0.004f;
 
@@ -563,16 +563,16 @@ public sealed partial class Plugin {
 
     /// <summary>How a pair's hold is drawn now: eased toward how they say they hold it.</summary>
     private PhonePose? RemoteHeldShown(nint actor) =>
-        RemoteFor(actor) is { PhoneHeld: { } held } r ? r.PhoneHeldShown is { } shown ? PhonePose.FromSync(shown, held) : held : null;
+        RemoteFor(actor) is { Phone.PhoneHeld: { } held } r ? r.Phone.PhoneHeldShown is { } shown ? PhonePose.FromSync(shown, held) : held : null;
 
     /// <summary>The phone's size in this one's hand: a pair's as they set it (if their plugin says), else yours.</summary>
     private float PhoneSizeOf(nint holder) =>
-        SelfActor() is { } me && me.Address == holder ? config.PhoneSize : RemoteFor(holder) is { } r && float.IsFinite(r.PhoneSize) ? r.PhoneSize : config.PhoneSize;
+        SelfActor() is { } me && me.Address == holder ? config.PhoneSize : RemoteFor(holder) is { } r && float.IsFinite(r.Phone.PhoneSize) ? r.Phone.PhoneSize : config.PhoneSize;
 
     private void ReceivePhone(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        var wasUp = remote.PhoneUp;
-        remote.PhoneUp = false;
-        if(!wasUp) remote.PhoneGlide.Clear();
+        var wasUp = remote.Phone.PhoneUp;
+        remote.Phone.PhoneUp = false;
+        if(!wasUp) remote.Phone.PhoneGlide.Clear();
         if(!d.TryGetProperty("ph", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() != 3) return;
         if(!a[0].NumSingle(out var x) || !a[1].NumSingle(out var y) || !a[2].NumSingle(out var z)) return;
         if(!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z)) return;
@@ -586,10 +586,10 @@ public sealed partial class Plugin {
             var values = new float[held.GetArrayLength()];
             var i = 0;
             foreach(var e in held.EnumerateArray()) values[i++] = e.NumSingle(out var f) ? f : float.NaN;
-            remote.PhoneHeld = PhonePose.FromSync(values, baseSet);   // (a slot missing: as it comes - not as you have yours)
+            remote.Phone.PhoneHeld = PhonePose.FromSync(values, baseSet);   // (a slot missing: as it comes - not as you have yours)
         } else if(!d.TryGetProperty("phd", out _)) {
             // An unmodified legacy preset can use the updated portrait grip.
-            remote.PhoneHeld = seen ? PhonePose.SeenDefault() : PhonePose.MeDefault();
+            remote.Phone.PhoneHeld = seen ? PhonePose.SeenDefault() : PhonePose.MeDefault();
         } else {
             var values = baseSet.ToSync();
             if(d.TryGetProperty("phd", out var diff) && diff.ValueKind == System.Text.Json.JsonValueKind.Array && diff.GetArrayLength() <= 128) {
@@ -600,9 +600,9 @@ public sealed partial class Plugin {
                     at = -1;
                 }
             }
-            remote.PhoneHeld = PhonePose.FromSync(values, baseSet);
+            remote.Phone.PhoneHeld = PhonePose.FromSync(values, baseSet);
         }
-        remote.PhoneHand = Int(d, "phs", 0) == 1 ? 1 : 0;
+        remote.Phone.PhoneHand = Int(d, "phs", 0) == 1 ? 1 : 0;
         Vector3? stick = d.TryGetProperty("phx", out var sx) && sx.ValueKind == System.Text.Json.JsonValueKind.Array && sx.GetArrayLength() == 3 &&
             sx[0].NumSingle(out var sx0) && sx[1].NumSingle(out var sx1) && sx[2].NumSingle(out var sx2) &&
             float.IsFinite(sx0) && float.IsFinite(sx1) && float.IsFinite(sx2)
@@ -612,12 +612,12 @@ public sealed partial class Plugin {
             pf[0].NumSingle(out var pf0) && pf[1].NumSingle(out var pf1) && pf[2].NumSingle(out var pf2) &&
             float.IsFinite(pf0) && float.IsFinite(pf1) && float.IsFinite(pf2)
             ? Vector3.Clamp(new Vector3(pf0, pf1, pf2), new Vector3(-1), new Vector3(1)) : null;
-        remote.PhoneGlide.Say(new(spot, stick, elbow, faces), PhoneClock, d.TryGetProperty("pht", out var pt) && pt.NumDouble(out var stamp) ? stamp : double.NaN);
-        remote.PhoneFilming = Int(d, "phr", 0) == 1;
-        remote.PhoneLevel = remote.PhoneFilming || seen && Int(d, "phb", 0) != 1;
-        remote.PhoneSize = d.TryGetProperty("phz", out var z2) && z2.NumSingle(out var size) && float.IsFinite(size) ? Math.Clamp(size, 0.4f, 3f) : 1f;   // (not said: as it comes)
-        remote.PhoneLook = TypePart(look) == PhoneType && HandlePart(look) is { } c ? LookKey(PhoneType, "silver", c) : LookKey(PhoneType, "silver", new Vector3(1f, 0.74545455f, 0.9884299f));
-        remote.PhoneUp = true;
+        remote.Phone.PhoneGlide.Say(new(spot, stick, elbow, faces), PhoneClock, d.TryGetProperty("pht", out var pt) && pt.NumDouble(out var stamp) ? stamp : double.NaN);
+        remote.Phone.PhoneFilming = Int(d, "phr", 0) == 1;
+        remote.Phone.PhoneLevel = remote.Phone.PhoneFilming || seen && Int(d, "phb", 0) != 1;
+        remote.Phone.PhoneSize = d.TryGetProperty("phz", out var z2) && z2.NumSingle(out var size) && float.IsFinite(size) ? Math.Clamp(size, 0.4f, 3f) : 1f;   // (not said: as it comes)
+        remote.Phone.PhoneLook = TypePart(look) == PhoneType && HandlePart(look) is { } c ? LookKey(PhoneType, "silver", c) : LookKey(PhoneType, "silver", new Vector3(1f, 0.74545455f, 0.9884299f));
+        remote.Phone.PhoneUp = true;
     }
 
     // ------------------------------------------------------------------ the arm and the phone (bone update)
@@ -635,22 +635,22 @@ public sealed partial class Plugin {
         phonesWanted.Clear();
         if(SelfActor() is { } self && phoneUp) phonesWanted.Add((self.Address, phoneOffset, PhoneLook, phoneCam == 2));
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && remote.PhoneUp && ObjectAlive(remote.Owner)) {
+            if(remote.Owner != 0 && remote.Phone.PhoneUp && ObjectAlive(remote.Owner)) {
                 // (played back between the spots they say, all of it together - PhoneGlide.cs)
-                if(remote.PhoneGlide.Now(PhoneClock) is not { } glide) continue;
+                if(remote.Phone.PhoneGlide.Now(PhoneClock) is not { } glide) continue;
                 var dtNow = Math.Clamp(lastDt, 0, 0.1f);
-                (remote.PhoneOffsetShown, remote.PhoneStick, remote.PhoneStickSwing, remote.PhoneFaces) = (glide.At, glide.Stick, glide.Swing, glide.Faces);
-                remote.PhoneLevelShown += ((remote.PhoneLevel ? 1 : 0) - remote.PhoneLevelShown) * (1 - MathF.Exp(-dtNow * 8));
+                (remote.Phone.PhoneOffsetShown, remote.Phone.PhoneStick, remote.Phone.PhoneStickSwing, remote.Phone.PhoneFaces) = (glide.At, glide.Stick, glide.Swing, glide.Faces);
+                remote.Phone.PhoneLevelShown += ((remote.Phone.PhoneLevel ? 1 : 0) - remote.Phone.PhoneLevelShown) * (1 - MathF.Exp(-dtNow * 8));
                 // (how they hold it: eased too - a mode change, a setting moved: no snap)
-                if(remote.PhoneHeld is { } heldTo) {
+                if(remote.Phone.PhoneHeld is { } heldTo) {
                     var to = heldTo.ToSync();
-                    if(remote.PhoneHeldShown is not { } shownHold || shownHold.Length != to.Length) remote.PhoneHeldShown = to;
+                    if(remote.Phone.PhoneHeldShown is not { } shownHold || shownHold.Length != to.Length) remote.Phone.PhoneHeldShown = to;
                     else {
                         var k = 1 - MathF.Exp(-dtNow * 8);
                         for(var i = 0; i < to.Length; i++) shownHold[i] += (to[i] - shownHold[i]) * k;
                     }
-                } else remote.PhoneHeldShown = null;
-                phonesWanted.Add((remote.Owner, remote.PhoneOffsetShown, remote.PhoneLook, true));
+                } else remote.Phone.PhoneHeldShown = null;
+                phonesWanted.Add((remote.Owner, remote.Phone.PhoneOffsetShown, remote.Phone.PhoneLook, true));
             }
         foreach(var (who, _, _, _) in phonesWanted) if(!phoneWeight.ContainsKey(who)) phoneWeight[who] = 0;
         using var lent1 = Spare.List(out List<nint> recorded);
@@ -799,7 +799,7 @@ public sealed partial class Plugin {
         trees.AddRange(Subtree(body, pose, spineIndex >= 0 ? spineIndex : chestIndex >= 0 ? chestIndex : neckIndex >= 0 ? neckIndex : headIndex));
         // (the hips turn too, standing free - the legs with them; and back, once they're not)
         var hipsIndex = BoneIndex(body, pose, "n_hara");
-        var filming = SelfActor() is { } filmSelf && filmSelf.Address == actor ? PhoneFilming : RemoteFor(actor)?.PhoneFilming == true;
+        var filming = SelfActor() is { } filmSelf && filmSelf.Address == actor ? PhoneFilming : RemoteFor(actor)?.Phone.PhoneFilming == true;
         var hipsFree = p.Look && !filming && hipsIndex >= 0 && PhoneHipsFree(actor);
         var hipsHad = phoneHips.TryGetValue(actor, out var hipsWas) ? hipsWas : 0f;
         // (picked up: the hips are the carry's at once - no feet to keep on the ground)
@@ -847,7 +847,7 @@ public sealed partial class Plugin {
         var flipCamera = isSelf && liveSelfie && phoneCam == 0 && config.PhoneFlipCamera;
         var heading = liveSelfie && !flipCamera ? tilted > 0 ? Quaternion.Slerp(yawHeading, chestFull, tilted) : yawHeading : chestFull;
         // (a pair's selfie, and filming: from the way they face too - their lean left out of it, unless they're lying down)
-        var levelled = isSelf ? filming ? 1 : 0 : RemoteFor(actor)?.PhoneLevelShown ?? 0;
+        var levelled = isSelf ? filming ? 1 : 0 : RemoteFor(actor)?.Phone.PhoneLevelShown ?? 0;
         if(levelled > .001f) {
             heading = Quaternion.Slerp(chestFull, yawHeading, (1 - tilted) * levelled);
         }
@@ -945,7 +945,7 @@ public sealed partial class Plugin {
             if(Vector3.Distance(stickTo.Value, spot) < .06f) stickTo = null;
         }
         var sticking = stickTo != null;
-        var stickSwing = isSelf ? myStickSwing : RemoteFor(actor)?.PhoneStickSwing ?? StickSwingUsual;
+        var stickSwing = isSelf ? myStickSwing : RemoteFor(actor)?.Phone.PhoneStickSwing ?? StickSwingUsual;
         if(stickTo is { } stickNow) {
             var bodyWay = Quaternion.Inverse(heading);
             var (gripHeld, endHeld, swingHeld) = StickAtPace(actor, Vector3.Transform(spot - head, bodyWay), Vector3.Transform(stickNow - spot, bodyWay), stickSwing);
@@ -1072,7 +1072,7 @@ public sealed partial class Plugin {
         // with it. Yours from the camera itself, kept for "Me"; a pair's as they say. Never far off facing the face)
         if(isSelf && liveSelfie && phoneCam == 0 && CameraOrbit(out var shotWay, out _))
             myPhoneFaces = Vector3.Transform(Vector3.Transform(-shotWay, Quaternion.Inverse(rootTurn)), Quaternion.Inverse(heading));
-        var faces = isSelf ? phoneCam == 0 && liveSelfie || MeFromSelfie || filming ? myPhoneFaces : null : RemoteFor(actor)?.PhoneFaces;
+        var faces = isSelf ? phoneCam == 0 && liveSelfie || MeFromSelfie || filming ? myPhoneFaces : null : RemoteFor(actor)?.Phone.PhoneFaces;
         Vector3 ScreenFrom(Vector3 at) {
             var toFace = SafeNormal(face - at, -Vector3.UnitZ);
             if(faces is not { } said || said.LengthSquared() < .01f) return toFace;

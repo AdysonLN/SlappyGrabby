@@ -35,7 +35,7 @@ public sealed partial class Plugin {
         for(var side = 0; side < 2; side++) {
             if(slapBack[side] is not { } was) continue;
             // (let go of everything, the lock off, gone, not wanted there any more - or that hand put to something else)
-            if(!handLock || !ObjectAlive(was.Actor) || TouchRefused(was.Actor) || propDoings.RpHandFull(side) || hands[side] is { Slap: false }) { slapBack[side] = null; continue; }
+            if(!handLock || !ObjectAlive(was.Actor) || consents.TouchRefused(was.Actor) || propDoings.RpHandFull(side) || hands[side] is { Slap: false }) { slapBack[side] = null; continue; }
             if(hands[side] != null) continue;
             slapBack[side] = null;
             // (as one that was out of reach for a while: it takes hold as it gets there, the pull with it)

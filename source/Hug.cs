@@ -24,12 +24,12 @@ public sealed partial class Plugin {
         var onMe = (d.TryGetProperty("hgi", out var hg) || d.TryGetProperty("hg", out hg)) && hg.ValueKind == System.Text.Json.JsonValueKind.String && hg.GetString() == MyIdent();
         // (only from right by you - and not over and over. Their first state: not found here yet - on already, not a new one)
         var now = DateTime.UtcNow;
-        if(onMe && !remote.HuggingMe && (now - remote.HugCountedAt).TotalSeconds > 5 && remote.Owner != 0 && ObjectAlive(remote.Owner) && SelfActor() is { } me &&
+        if(onMe && !remote.Hug.HuggingMe && (now - remote.Hug.HugCountedAt).TotalSeconds > 5 && remote.Owner != 0 && ObjectAlive(remote.Owner) && SelfActor() is { } me &&
            Root(me.Address, out var meAt, out _, out _) && Root(remote.Owner, out var theyAt, out _, out _) && Vector3.Distance(meAt, theyAt) < 3) {
-            remote.HugCountedAt = now;
+            remote.Hug.HugCountedAt = now;
             Count(ref config.StatHugsTaken);
         }
-        remote.HuggingMe = onMe;
+        remote.Hug.HuggingMe = onMe;
     }
 
     internal void HugCommand() {

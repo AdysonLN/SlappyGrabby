@@ -238,7 +238,7 @@ public sealed partial class Plugin {
     }
 
     private void UnleashCommand() {
-        Say(SlipLeashes() ? "[Slappy & Grabby] slipped off the leash - it can't go back on you for 30 seconds." : "[Slappy & Grabby] you aren't on anyone's leash.");
+        Say(consents.SlipLeashes() ? "[Slappy & Grabby] slipped off the leash - it can't go back on you for 30 seconds." : "[Slappy & Grabby] you aren't on anyone's leash.");
     }
 
     private void CarriesCommand() {

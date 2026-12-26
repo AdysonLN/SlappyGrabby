@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy.Tests;
 
@@ -24,15 +25,18 @@ internal static class Arrive {
         AnimBack(check);
         Heard(check);
         HandedOver(check);
+        Back(check);
         Ipc(check);
         Queues(check);
+        HoldPicks(check);
         Swaps(check);
+        SwapWithYou(check);
     }
 
     private static void Is(List<string> wrong, string what, object? now, object? wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {Show.Value(now)}, not {Show.Value(wanted)}"); }
-    private static object? Of(object? it, string field) => Headless.Field(it!.GetType(), field)!.GetValue(it);
+    private static object? Of(object? it, string field) => Headless.PairValue(it!, field);
 
-    // ---- Animation Sync for another code
+    // ---- permissions for another code
 
     private static void Codes(Action<string, IReadOnlyList<string>, string> check) {
         var wrong = new List<string>();
@@ -45,6 +49,23 @@ internal static class Arrive {
                 Is(wrong, $"{field} {said ?? "unset"}, as it's kept", Of(pref, field)?.ToString(), said);
             }
         check("Animation Sync for another code: allowed falls away, denied stays", wrong, "so it is");
+
+        wrong = new();
+        h.Put("syncPeers", Wire.PalUid, Headless.New("PeerInfo", ("Ident", "invented"), ("Online", true)));
+        var saved = Headless.New("AutoPairPref", ("Ident", "invented"), ("Uid", Older), ("Own", 127), ("TouchOk", false), ("CarryOk", true), ("LewdOk", true));
+        h["AutoPairPrefs"] = new[] { saved };
+        var target = Headless.New("PairTarget", ("Ident", "invented"), ("Uid", Wire.PalUid), ("Name", "invented"));
+        var draft = h.Call("ReadTargetChoices", target, null, saved)!;
+        Is(wrong, "18+ shown for the new code", Of(draft, "Lewd"), false);
+        Is(wrong, "opening leaves the old code's choice alone", Of(saved, "LewdOk"), true);
+        Headless.Set(draft, "Hands", true);
+        h.Call("ApplyChoices", target, null, draft);
+        Is(wrong, "saved for", Of(saved, "Uid"), Wire.PalUid);
+        Is(wrong, "hands allowed", Of(saved, "HandsOk"), true);
+        Is(wrong, "touch still refused", Of(saved, "TouchOk"), false);
+        Is(wrong, "carry left behind", Of(saved, "CarryOk"), false);
+        Is(wrong, "18+ left behind", Of(saved, "LewdOk"), false);
+        check("editing an auto pair's permissions after a code change", wrong, "only the new grant and the earlier refusal");
     }
     private static object Pref(string? said, string field) =>
         Headless.New("AutoPairPref", ("Ident", "invented"), ("Uid", Older), (field, said == null ? null : Enum.Parse(Headless.SettingsType.GetNestedType("EmotePolicy")!, said)));
@@ -148,7 +169,7 @@ internal static class Arrive {
         }
         string Of(int people, params string[] words) => string.Concat(words.Select(w => $",\"{w}\":[{string.Join(',', Enumerable.Range(0, people).Select(i => $"\"INVENTED{i:0000}\""))}]"));
         const string Counts = "\"v\":1,\"h\":[],\"ses\":5,\"lg\":9,\"lc\":4,\"hswn\":3,\"yk\":2,\"ud\":[2,\"x\",4],\"cx\":3,\"cl\":[4,1],\"cc\":2,\"rc\":5,\"fd\":[1,0,0],\"hd\":[1,0,0],\"kcr\":7,\"nh\":1,\"rpk\":1,\"animOn\":1,\"duo\":[\"x\",7,1,3,5,0,0]," +
-            "\"dpw\":[[\"x\",1]],\"cyb\":[\"x\"],\"cyc\":[\"x\"],\"cyd\":[\"y\"],\"rpo\":[2,1,0,3.5,0.1],\"rph\":[\"x\",1,2],\"rpa\":1";
+            "\"dpw\":[[\"x\",1]],\"lx\":[[\"x\",0,1]],\"cyb\":[\"x\"],\"cyc\":[\"x\"],\"cyd\":[\"y\"],\"rpo\":[2,1,0,3.5,0.1],\"rph\":[\"x\",1,2],\"rpa\":1";
         string[] no = ["tx", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animNo", "udn"], yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk", "txo"];
         // (one that fits: as it is. Then the longest first, no more than it takes)
         var state = "{" + Counts + Of(3, no) + Of(3, yes) + ",\"ll\":\"" + new string('l', 500) + "\",\"l\":\"" + new string('\u624b', 300) + "\",\"cr\":0.5}";
@@ -266,7 +287,7 @@ internal static class Arrive {
         Wire.Hear(h, Wire.PalUid, usual);
         // (what a few of its parts keep theirs in taken away: reading them fails)
         var broken = new[] { "Carry", "FreeSwing", "TouchDenies" };
-        foreach(var field in broken) Headless.Field(remote.GetType(), field)!.SetValue(remote, null);
+        foreach(var field in broken) Headless.Set(remote, field, null);
         const string All = "{\"v\":1,\"h\":[{\"s\":0,\"z\":0,\"to\":\"self\"}],\"hn\":[\"TESTASELF4\"],\"ln\":[\"TESTASELF4\"],\"nh\":1,\"lg\":4,\"lc\":2,\"cr\":0.5,\"tx\":[\"invented\"],\"cys\":[],\"few\":[1,1],\"kc\":0,\"cc\":2}";
         for(var i = 0; i < 3; i++) Wire.Hear(h, Wire.PalUid, All);
         foreach(var (field, value) in new (string, object)[] { ("DeniesMe", true), ("LeashDeniesMe", true), ("HairOff", true), ("LetGoCount", 4), ("ClaimCount", 2), ("KissCrouch", false), ("CleanCount", 2) }) Is(wrong, field, Of(remote, field), value);
@@ -282,6 +303,11 @@ internal static class Arrive {
         Is(wrong, "their no to an animation, beside a pair emote that can't be read", ((Array)Of(Of(other, "Anim"), "No")!).Length, 1);
         if(Of(other, "RaisedSign") == null) wrong.Add("their sign isn't taken beside a pair emote that can't be read");
         Is(wrong, "lines with that one", said.Count(l => l.Contains("pair emote couldn't be read")), 1);
+        // (a broken name among their picks for each hand: the old pick for everyone still comes through)
+        Wire.Hear(h, Wire.OtherUid, """{"v":1,"h":[],"hps":3,"hpa":42.125,"hpp":{"first":[1,2],"\ud800":[2,3]}}""");
+        Is(wrong, "no partial hand picks", Of(other, "HoldPoses"), null);
+        Is(wrong, "their old step", Of(other, "HoldPoseStep"), 3);
+        Is(wrong, "when they picked it", Of(other, "HoldPoseAt"), 42.125);
         check("a part that can't be read: the rest is taken, what's refused and let go of first, one line for each", wrong, string.Join("; ", lines.Select(l => l.Trim())));
 
         // (their "hx", hands ticked off again there: your own tick for them isn't theirs to take away any more)
@@ -453,6 +479,35 @@ internal static class Arrive {
         check("a pair takes the same glass only while it's held out to them or allowed", wrong, "offers, counts and a third hand");
     }
 
+    // (gone and back between two frames: the same code needn't mean the same character)
+    private static void Back(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        const string uid = Wire.PalUid;
+        using var state = JsonDocument.Parse("{\"d\":{\"v\":1,\"h\":[]}}");
+        foreach(var same in new[] { true, false }) {
+            var h = Wire.Start();
+            var remotes = (IDictionary)h.Get("remotes")!;
+            var pal = (nint)Of(remotes[uid], "Owner")!;
+            var back = same ? pal : (nint)Of(remotes[Wire.OtherUid], "Owner")!;
+            h.Call("ReceiveState", uid, pal, state.RootElement);
+            foreach(var once in new[] { "carryOnce", "lewdOnce", "dpsOnce", "toyOnce", "remoteToyOnce" }) h.Put(once, uid);
+            var spots = (HashSet<(string, int, bool)>)h.Get("dpsOnceFor")!;
+            spots.Add((uid, 0, false));
+            Headless.Answer("IClientState.IsLoggedIn", _ => true);
+            try { h.Call("DropRemote", uid); }
+            finally { StandIn.Answers.TryRemove("IClientState.IsLoggedIn", out _); }
+            h.Call("ReceiveState", uid, back, state.RootElement);
+            var who = same ? "same character" : "another character";
+            Is(wrong, $"{who}, 18+", h.Call("LewdOk", uid), same);
+            Is(wrong, $"{who}, toy", h.Call("ToyOkFrom", remotes[uid]), false);
+            Is(wrong, $"{who}, remote", h.Call("RemoteToyAccepted", uid), false);
+            // (a new yes for another spot mustn't bring the old one back)
+            if(!same) { h.Put("dpsOnce", uid); spots.Add((uid, 1, false)); }
+            Is(wrong, $"{who}, first spot", h.Call("DpsAcceptedFor", remotes[uid], 0, false), same);
+        }
+        check("back under the same code: only the same character gets the once kept for them", wrong, "so it is");
+    }
+
     // ---- other plugins
 
     private static void Ipc(Action<string, IReadOnlyList<string>, string> check) {
@@ -503,6 +558,26 @@ internal static class Arrive {
         check("cleaned over and over, what was on them to be taken off: 256 wait", wrong, "so they do");
     }
 
+    // ---- holding hands
+
+    private static void HoldPicks(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var me = ((IGameObject)h.Call("SelfActor")!).Address;
+        var pal = (nint)Of(((IDictionary)h.Get("remotes")!)[Wire.PalUid], "Owner")!;
+        var ident = (string)h.Call("MyIdent")!;
+        // (my pick is step 1, theirs step 2. Without times the steps add up)
+        foreach(var (mine, theirs, side, facing) in new[] { (20, 10, 0, 3), (10, 20, 1, 4), (20, 20, 1, 4), (0, 0, 2, 5) }) {
+            h.Put("holdPoses.myHoldPoses", pal, new object[] { 1, (double)mine });
+            Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"hpp":{"{{ident}}":[2,{{theirs}}]},"h":[]}""");
+            foreach(var (a, b) in new[] { (me, pal), (pal, me) }) {
+                Is(wrong, $"side by side at {mine} and {theirs}", h.Call("holdPoses.KindFor", a, b, false), side);
+                Is(wrong, $"face to face at {mine} and {theirs}", h.Call("holdPoses.KindFor", a, b, true), facing);
+            }
+        }
+        check("both hands agree on the pose even when the picks come together", wrong, "the same way round for both");
+    }
+
     // ---- swapping places along a chain
 
     /// <summary>One you hold hands with swaps places with somebody else, again and again: how often your hand goes along.</summary>
@@ -532,5 +607,47 @@ internal static class Arrive {
         Headless.Set(remote, "HoldSwapsFrom", DateTime.MinValue);
         if(!Swap()) wrong.Add("none is taken a second after");
         check("swapping places in a chain over and over: three a second, each by itself as ever", wrong, "so it is");
+    }
+
+    private static void SwapWithYou(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var me = ((IGameObject)h.Call("SelfActor")!).Address;
+        var remote = ((IDictionary)h.Get("remotes")!)[Wire.PalUid]!;
+        var pair = Headless.New("SyncPair", ("Uid", Wire.PalUid), ("HandsOk", true));
+        h["SyncPairs"] = new[] { pair };
+        h.Put("byIdent", "you", me);
+        Headless.Set(remote, "AcceptsMe", true);
+        Wire.Wave(h);
+        var hands = (Array)h.Get(Headless.OwnHands)!;
+        var other = hands.GetValue(1)!;
+        void Swap(int count, string what, bool letGo) {
+            using var said = JsonDocument.Parse($"{{\"hswn\":{count},\"hsw\":\"you\"}}");
+            h.Call("ReceiveHoldChain", remote, said.RootElement);
+            Is(wrong, what, Of(other, "Releasing"), letGo);
+        }
+        hands.SetValue(null, 0);
+        Swap(1, "both ticked, hands apart", false);
+        Headless.Set(pair, "HandsOk", false);
+        var left = Headless.Kind("ZoneDef")!.GetMethod("HandZone")!.Invoke(null, [0]);
+        Headless.HandItems(remote).SetValue(Headless.New("HandHold", ("Actor", me), ("Zone", left)), 0);
+        Swap(2, "their hand on yours, still asking", false);
+        Headless.Set(pair, "HandsOk", true);
+        Swap(2, "the same swap after accepting", false);
+        Swap(3, "their hand on yours, agreed", true);
+
+        // (you took their hand before they went over to a copy)
+        var pal = (nint)Of(remote, "Owner")!;
+        var copy = Headless.Someone("Copy", 6, default).Address;
+        h.Put("npcClones", Headless.New("NpcClone", ("Clone", copy), ("Pair", true), ("Original", pal), ("Swapped", true)));
+        Headless.Set(remote, "Owner", copy);
+        Headless.Set(remote, "HoldSwapsFrom", DateTime.MinValue);
+        Headless.HandItems(remote).SetValue(null, 0);
+        Wire.Wave(h);
+        hands = (Array)h.Get(Headless.OwnHands)!;
+        other = hands.GetValue(1)!;
+        Swap(4, "your hand on theirs, now a copy", true);
+        Is(wrong, "their hand moved to your other side", Of(hands.GetValue(1), "Actor"), pal);
+        check("a swap with you: your other hand lets go only for someone you hold hands with", wrong, "so it does");
     }
 }

@@ -37,23 +37,23 @@ internal sealed class Voices(ActorSettings whose, VoiceTakes takes, Sounds sound
     /// <summary>Whether someone's voice is a man's: yours as picked, a pair's by the voice they've picked (or their body).</summary>
     internal bool MaleOf(nint actor) {
         if(whose.Mine(actor)) return MaleIn(whose.Yours());
-        return whose.StyleOf(actor)?.Moan is { } theirs ? theirs.Voice >= MoanFemaleCount : !DrawnFemale(actor);
+        return whose.StyleOf(actor)?.Sounds.Moan is { } theirs ? theirs.Voice >= MoanFemaleCount : !DrawnFemale(actor);
     }
 
     private (bool On, int Voice, float Volume, float Rate) SettingsOf(nint actor) =>
-        whose.Mine(actor) && whose.Yours() is var set ? (set.MoanOn, VoiceIn(set), set.MoanVolume, set.MoanRate) : whose.StyleOf(actor)?.Moan ?? (false, 0, 1f, 0.5f);
+        whose.Mine(actor) && whose.Yours() is var set ? (set.MoanOn, VoiceIn(set), set.MoanVolume, set.MoanRate) : whose.StyleOf(actor)?.Sounds.Moan ?? (false, 0, 1f, 0.5f);
 
     /// <summary>What's sent of yours.</summary>
     internal static string State(Settings config) => !config.DpsOn || SelfLalafell || !config.MoanOn ? string.Empty :
         FormattableString.Invariant($",\"mn\":[{VoiceIn(config)},{Math.Clamp(config.MoanVolume, 0f, 2f):0.##},{Math.Clamp(config.MoanRate, 0.1f, 2f):0.##}]");
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
-        remote.Moan = null;
+        remote.Sounds.Moan = null;
         if(!d.TryGetProperty("mn", out var m) || m.ValueKind != JsonValueKind.Array || m.GetArrayLength() is not (2 or 3)) return;
         if(m[0].ValueKind != JsonValueKind.Number || !m[0].TryGetInt32(out var voice) ||
            m[1].ValueKind != JsonValueKind.Number || !m[1].TryGetSingle(out var volume) || !float.IsFinite(volume)) return;
         var rate = m.GetArrayLength() == 3 && m[2].ValueKind == JsonValueKind.Number && m[2].TryGetSingle(out var r) && float.IsFinite(r) ? Math.Clamp(r, 0.1f, 2f) : 0.5f;
-        remote.Moan = (true, Math.Clamp(voice, 0, MoanFamilies.Length - 1), Math.Clamp(volume, 0f, 2f), rate);
+        remote.Sounds.Moan = (true, Math.Clamp(voice, 0, MoanFamilies.Length - 1), Math.Clamp(volume, 0f, 2f), rate);
     }
 
     private readonly Dictionary<nint, MoanVoice> voices = ByAddress.Map<MoanVoice>();

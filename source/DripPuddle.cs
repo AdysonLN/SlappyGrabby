@@ -145,8 +145,8 @@ internal sealed class Puddles(Settings mainConfig, Dictionary<string, RemotePlay
         if(!CumOn || SelfActor() is not { } self || !Root(self.Address, out var meAt, out _, out _)) return;
         foreach(var remote in remotes.Values) {
             // (gone from the game since the UI's last pass: not read)
-            if(remote.Owner == 0 || remote.Puddles.Length == 0 || !Presence.Has(remote.Owner) || !Root(remote.Owner, out var theyAt, out _, out _)) continue;
-            foreach(var (hole, at, width) in remote.Puddles) {
+            if(remote.Owner == 0 || remote.Liquids.Puddles.Length == 0 || !Presence.Has(remote.Owner) || !Root(remote.Owner, out var theyAt, out _, out _)) continue;
+            foreach(var (hole, at, width) in remote.Liquids.Puddles) {
                 // (far from them - they may have walked on a little since: none of theirs. Far from you: nothing to see)
                 if(Vector3.Distance(theyAt, at) > ForeignGone || Vector3.Distance(meAt, at) > ForeignGone) continue;
                 var key = RemotePoolKey(remote.Owner, hole);

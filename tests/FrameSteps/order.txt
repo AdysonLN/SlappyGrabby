@@ -143,7 +143,7 @@ UiOn | code trust | UpdateTrust
 UiOn | hand consent | UpdateHandConsent
 UiOn | pair emotes | pairEmotes.UpdateDuo
 UiOn | animation sync | animationSync.UpdateAnimSync
-UiOn | leash consent | UpdateLeashConsent
+UiOn | leash consent | consents.UpdateLeashConsent
 UiOn | balloons off | companions.DespawnFloatedOff
 UiOn | lead | () => { using(heldPlayers.Placing()) UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); }
 UiOn | tidy held | heldPlayers.TidyHeld
@@ -157,7 +157,7 @@ UiOn | dps | UpdateDps
 UiOn | remote toys | UpdateRemoteToys | () => { toyRuns = Array.Empty < ToyRun >(); remoteToyFelt = 0f; }
 UiOn | oral | UpdateOral
 UiOn | tits hands | () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }
-UiOn | shots refused | UpdateShotRefused | () => shotRefused = new()
+UiOn | shots refused | consents.UpdateShotRefused | consents.ClearShotRefusals
 UiOn | group | cumGroup.Update
 UiOn | hole fit | holeFits.Update
 UiOn | dps rates | UpdateRates
@@ -180,7 +180,7 @@ UiOn | tits crouch | UpdateTitsCrouch
 UiOn | command keys | UpdateCommandKeys
 UiOn | touch | UpdateTouchRefused
 UiOn | hold hands key | UpdateHoldHandsKey
-UiOn | hold pose | HoldPoseTick
+UiOn | hold pose | holdPoses.Tick
 UiOn | hold hands window | HoldHandsWindowTick
 UiOn | parked hands | ParkedHandsTick
 UiOn | slap back | SlapBackTick
@@ -229,5 +229,5 @@ UiLast | windows | () => { if(! GameGui.GameUiHidden) windows.Draw(); }
 UiLast | quick bar | DrawQuickBar
 UiLast | dev windows | devWindows.Draw
 UiLast | perf test | perfWindow.DrawPerfTest
-UiLast | consent notifications | () => CloseConsentToasts()
+UiLast | consent notifications | () => consents.CloseConsentToasts()
 UiLast | phone screen | DrawPhoneScreen | PutPhoneAway

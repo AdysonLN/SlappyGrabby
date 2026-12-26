@@ -55,7 +55,7 @@ public sealed partial class Plugin {
 
     /// <summary>Where a pair says they really are (sent while they follow someone). Null: they don't, or not lately.</summary>
     private Vector3? SaysWhere(nint who) =>
-        RemoteFor(who) is { SaysAt: { } says } remote && (DateTime.UtcNow - remote.SaysAtTime).TotalSeconds < 2 ? says : null;
+        RemoteFor(who) is { Walk.SaysAt: { } says } remote && (DateTime.UtcNow - remote.Walk.SaysAtTime).TotalSeconds < 2 ? says : null;
 
     /// <summary>(Your hands' state, following someone:) where you really are - rounded to 10 cm, so it isn't a change
     /// every frame.</summary>
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
             bool onLeash = false, onAnyLeash = false;
             if(Objects.LocalPlayer is { } leashedMe)
                 foreach(var remote in remotes.Values)
-                    if(remote.Owner != 0) foreach(var line in remote.LeashLines) if(line.Actor == leashedMe.Address) { onAnyLeash = true; if(remote.LeashMode != 2 || line.Balloon) onLeash = true; }
+                    if(remote.Owner != 0) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == leashedMe.Address) { onAnyLeash = true; if(remote.Leashes.LeashMode != 2 || line.Balloon) onLeash = true; }
             if(carrying.CarriedBy != 0) onLeash = true;
             // (you can't be walked for a couple of seconds - they're too far off, you're mounted...: your keys are yours till
             // you can again, not both standing still. The one holding you only standing there sends no spot: you stay put)
@@ -87,7 +87,7 @@ public sealed partial class Plugin {
                 stuck = SelfRiding();
                 foreach(var remote in remotes.Values)
                     if(remote.Owner != 0 && LeashedBy(remote.Owner) &&
-                       (remote.Lead != null || (LeaderReallyAt(remote.Owner) is { } theirs && Vector3.Distance(theirs, heldOne.Position) > 20))) stuck = true;
+                       (remote.Walk.Lead != null || (LeaderReallyAt(remote.Owner) is { } theirs && Vector3.Distance(theirs, heldOne.Position) > 20))) stuck = true;
             }
             if(!stuck) notWalkedSince = default;
             else if(notWalkedSince == default) notWalkedSince = DateTime.UtcNow;
@@ -153,7 +153,7 @@ public sealed partial class Plugin {
         if(lettingGo) why = "let go of everything";
         foreach(var remote in remotes.Values) {
             if(lettingGo) break;
-            if(remote.Lead is not { } lead) continue;
+            if(remote.Walk.Lead is not { } lead) continue;
             if(remote.Owner == 0) { why = "a pair sends where to walk, but they aren't around here"; continue; }
             var holdsMine = false;
             foreach(var h in remote.Hands)
@@ -164,10 +164,10 @@ public sealed partial class Plugin {
             // (hands joined - or were a moment ago: a hand swap / re-grip on either side takes a moment, and the walk
             // carries on through it rather than stopping and dropping their copy back to where they really are)
             // (or they're calling you over with their hold hands key - whitelisted only)
-            var calling = lead.Calling && HandsAgreed(remote);
+            var calling = lead.Calling && consents.HandsAgreed(remote);
             if(LeashedBy(remote.Owner)) holdsMine = true;   // (on their leash - accepted: LeashConsent.cs)
-            if(holdsMine || IHoldHandOf(remote.Owner)) remote.JoinedAt = DateTime.UtcNow;
-            else if(!calling && (DateTime.UtcNow - remote.JoinedAt).TotalSeconds > 1.5) { why = "they send where to walk, but your hands aren't joined here"; continue; }
+            if(holdsMine || IHoldHandOf(remote.Owner)) remote.Walk.JoinedAt = DateTime.UtcNow;
+            else if(!calling && (DateTime.UtcNow - remote.Walk.JoinedAt).TotalSeconds > 1.5) { why = "they send where to walk, but your hands aren't joined here"; continue; }
             if(!WalkAgreed(remote)) { why = "hand holding / the leash not accepted yet"; continue; }
             if(!calling && ILead(remote)) { why = "you lead (you pressed a movement key last)"; continue; }
             // (too far for a hand to be held: not this)
@@ -179,7 +179,7 @@ public sealed partial class Plugin {
             // ("Delayed random following": what they sent a moment ago - all of it - FollowNatural.cs)
             var late = FollowLateOn(onTheirLeash || leashLocked);
             if(late) lead = LateLead(remote.Owner, lead);
-            if(!followingPair || remote.ClaimAt > followingSince) followingSince = remote.ClaimAt == default ? DateTime.UtcNow : remote.ClaimAt;
+            if(!followingPair || remote.Walk.ClaimAt > followingSince) followingSince = remote.Walk.ClaimAt == default ? DateTime.UtcNow : remote.Walk.ClaimAt;
             followingPair = true;
             followedOwner = remote.Owner;
             // the one leading you: a copy of them walking with you, placed as they see themselves against you (smooth -
@@ -562,9 +562,9 @@ public sealed partial class Plugin {
         }
         // holding a pair's hand, not walked off yet: where they stand (so they turn with you on the spot)
         foreach(var h in hands) {
-            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || led.ContainsKey(h.Actor) || !ObjectAlive(h.Actor) || !IsPair(h.Actor) || !HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
+            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || led.ContainsKey(h.Actor) || !ObjectAlive(h.Actor) || !IsPair(h.Actor) || !consents.HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
             if(text.ToString().Contains(IdentOf(h.Actor))) continue;   // (both hands: once)
-            Tell(h.Actor, ((GameObjectStruct*)h.Actor)->Position, HoldsBoth(self.Address, h.Actor), false);
+            Tell(h.Actor, ((GameObjectStruct*)h.Actor)->Position, holds.HoldsBoth(self.Address, h.Actor), false);
         }
         // the hold hands key: the pair you're calling over - where to come to, beside you
         if(holdHandsWith != 0 && HoldHandsCallSpot(holdHandsWith) is { } callSpot && !text.ToString().Contains(IdentOf(holdHandsWith)))
@@ -581,10 +581,10 @@ public sealed partial class Plugin {
 
     /// <summary>(The one led:) what a pair's state says about where they want you - and (watching) who else they lead.</summary>
     private void ReceiveLead(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        remote.Watching = null;
-        if(!d.TryGetProperty("l", out var list) || list.ValueKind != System.Text.Json.JsonValueKind.Array || Objects.LocalPlayer is not { } self) { remote.Lead = null; return; }
+        remote.Walk.Watching = null;
+        if(!d.TryGetProperty("l", out var list) || list.ValueKind != System.Text.Json.JsonValueKind.Array || Objects.LocalPlayer is not { } self) { remote.Walk.Lead = null; return; }
         var mine = CharacterIdent(self.Name.TextValue, self.HomeWorld.RowId);
-        if(remote.Lead == null) Log.Information($"[walk] a pair sends walking data ({list.GetArrayLength()} led) - for you: {list.EnumerateArray().Any(e => e.ValueKind == System.Text.Json.JsonValueKind.Object && Str(e, "to") == mine)}");
+        if(remote.Walk.Lead == null) Log.Information($"[walk] a pair sends walking data ({list.GetArrayLength()} led) - for you: {list.EnumerateArray().Any(e => e.ValueKind == System.Text.Json.JsonValueKind.Object && Str(e, "to") == mine)}");
         LeadInfo? forMe = null;
         foreach(var e in list.EnumerateArray()) {
             if(e.ValueKind != System.Text.Json.JsonValueKind.Object) continue;
@@ -606,8 +606,8 @@ public sealed partial class Plugin {
                 lead.Velocity = Finite(v[0]) is { } vx && Finite(v[1]) is { } vy ? Vector2.Clamp(new Vector2(vx, vy), new Vector2(-15), new Vector2(15)) : Vector2.Zero;
             if(!float.IsFinite(lead.Spot.X) || !float.IsFinite(lead.Spot.Y) || !float.IsFinite(lead.Spot.Z)) continue;
             if(to == mine) forMe ??= lead;
-            else if(lead.Led) (remote.Watching ??= new()).Add(lead);
+            else if(lead.Led) (remote.Walk.Watching ??= new()).Add(lead);
         }
-        remote.Lead = forMe;
+        remote.Walk.Lead = forMe;
     }
 }

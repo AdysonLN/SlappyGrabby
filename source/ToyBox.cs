@@ -51,10 +51,8 @@ internal sealed class ToySent {
 // nearest shaft instead, stretched round it and down it till the tip comes out the far end; the wand presses its buzzing
 // head on a spot. Pairs are sent the toy, the hand's edit and the spot it's in; each screen moves it.
 internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<string, RemotePlayer> remotes, Scene scene, Props props, ToyPosing posing,
-    Toybox.People people, Toybox.Questions questions) {
-    internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, bool> LocalOne, Func<nint, bool?> Fingered, Func<nint, int> PenisModeOf);
-    internal sealed record Questions(Func<RemotePlayer, bool> DpsOkFrom, Func<string, bool> Denied, Action<string> Deny,
-        Func<nint, string> NameOf, Func<RemotePlayer, string, ConsentChoice> Ask, Func<string, string, bool> AllowAuto);
+    Toybox.People people, Consents consents) {
+    internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, bool> LocalOne, Func<nint, bool?> Fingered, Func<nint, int> PenisModeOf, Func<nint, string> NameOf);
 
     private Settings config => settings();
     private const float ToyFreeArch = 2f;                // (Arch as sent: the toy goes just as the hand has it - an older plugin takes it for its most)
@@ -76,7 +74,6 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
     internal void PutAway(int side) => toyInHand[side] = -1;
     internal void PutAway() => toyInHand[0] = toyInHand[1] = -1;
     internal void StopMotion() => toyMotionLatched = false;
-    internal void ForgetOnce(string uid) => toyOnce.Remove(uid);
     internal void PoseHeld() => posing.ApplyToybox(toyboxNow, toyTargetsNow);
 
     internal SignEditData MyToyEdit(int kind, int side) =>
@@ -132,8 +129,8 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
     internal void TurnOff() {
         toyInHand[0] = toyInHand[1] = -1;
         toyMotionLatched = false;
-        toyAsking = toyAskSent = string.Empty;
-        toyOnce.Clear();
+        toyAskSent = string.Empty;
+        consents.ClearToyConsent();
         toyboxNow = Array.Empty<(nint, bool, ToyHeld)>();
         toyTargetsNow = Array.Empty<(nint, int)>();
         posing.ClearTaken();
@@ -141,7 +138,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
 
     /// <summary>A pair's toy going in you (as they say).</summary>
     internal static bool ToyInMe(RemotePlayer remote, string mine) =>
-        mine.Length > 0 && Array.Exists(remote.Toybox, t => t != null && t.TargetIdent == mine);
+        mine.Length > 0 && Array.Exists(remote.Toys.Toybox, t => t != null && t.TargetIdent == mine);
 
     // ---------------------------------------------------------------- UI side, every frame
 
@@ -211,11 +208,11 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
         // (pairs': theirs as sent - the spot it's going into only if this screen lets it)
         if(config.Enabled)
             foreach(var remote in remotes.Values) {
-                if(remote.Toybox[0] == null && remote.Toybox[1] == null) continue;
+                if(remote.Toys.Toybox[0] == null && remote.Toys.Toybox[1] == null) continue;
                 if(remote.Owner == 0 || !Presence.Has(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut.Is(remote.Owner)) continue;
-                foreach(var sent in remote.Toybox) {
+                foreach(var sent in remote.Toys.Toybox) {
                     if(sent == null || sent.Kind < 0 || sent.Kind >= ToyCount) continue;
-                    var glide = remote.ToyGlides[sent.Side].Now(sent, sent.Kind, new(sent.Edit.Move, sent.Edit.Turn, sent.Edit.Elbow, sent.Length, sent.Width, sent.Speed, sent.DepthMin, sent.DepthMax,
+                    var glide = remote.Toys.ToyGlides[sent.Side].Now(sent, sent.Kind, new(sent.Edit.Move, sent.Edit.Turn, sent.Edit.Elbow, sent.Length, sent.Width, sent.Speed, sent.DepthMin, sent.DepthMax,
                         sent.Arch, sent.Vibe, sent.Fixed, sent.FixedAt, sent.FixedWay, sent.Edit.Swing), now);
                     var toy = new ToyHeld { Kind = sent.Kind, Side = sent.Side, Color = sent.Color, Accent = sent.Accent, Clear = 0f, Arch = glide.Arch, Pattern = sent.Pattern, Length = glide.Length, Width = glide.Width, Edit = new(glide.Move, glide.Turn, sent.Edit.Swing != 0 ? Vector3.Zero : glide.Elbow, glide.Swing),
                         Motion = sent.Motion, Speed = glide.Speed, DepthMin = glide.DepthMin, DepthMax = glide.DepthMax, Spot = sent.Spot, End = sent.End, Vibe = glide.Vibe, Flop = sent.Flop };
@@ -230,7 +227,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
                     if(Toys[sent.Kind].Form == ToyForm.Wand && toy.Buzzing && Root(remote.Owner, out var holderAt, out _, out _)) {
                         using var lentFeelers = Spare.List(out List<nint> feelers);
                         feelers.Add(remote.Owner);
-                        if(me != null && !SelfLalafell && ToyOkFrom(remote)) feelers.Add(me.Address);
+                        if(me != null && !SelfLalafell && consents.ToyOkFrom(remote)) feelers.Add(me.Address);
                         foreach(var other in remotes.Values)
                             if(other != remote && other.Owner != 0 && Presence.Has(other.Owner) && !DrawnLalafell(other.Owner) && ToyTargetAllowed(remote, other.Owner)) feelers.Add(other.Owner);
                         foreach(var (npc, npcAt) in Nearby()) if(Vector3.Distance(npcAt, holderAt) <= 4f) feelers.Add(npc);
@@ -242,14 +239,14 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
                 }
             }
         toyboxNow = Spare.Same(was, list);
-        // (the spots yours may go for: your own, pairs' who allow DPS with you, NPCs' and actors' about)
+        // (a yes to a DPS may be for just one spot. Their yes to toys comes in "tyk")
         using var lent3 = Spare.List(out List<(nint, int)> targets);
         if(on && Holds && (needsTargets || posing.HasTarget(me!.Address))) {
             AddToyTargets(targets, me!.Address);
             var mine = Presence.MyIdent();
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || !Presence.Has(remote.Owner) || DrawnLalafell(remote.Owner) || PassedOut.Is(remote.Owner)) continue;
-                if(remote.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || scene.Dps.Between(me.Address, remote.Owner)) AddToyTargets(targets, remote.Owner);
+                if(remote.Toys.ToyboxOk.Contains(mine)) AddToyTargets(targets, remote.Owner);
             }
             foreach(var (npc, npcAt) in Nearby()) if(Vector3.Distance(npcAt, me.Position) <= 4f) AddToyTargets(targets, npc);
         }
@@ -261,12 +258,6 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
     // it's one of them, else the nearest). Asked: yes once (while you hold one), always (their DPS allowed), or no.
 
     private string toyAskSent = string.Empty;   // (yours: who you're asking - an ident)
-    private string toyAsking = string.Empty;    // (who's asking you - a uid)
-    private readonly HashSet<string> toyOnce = new();   // (said yes once: while they hold one)
-
-    /// <summary>A pair who may use their toys on you: allowed DPS with you, or said yes to once.</summary>
-    private bool ToyOkFrom(RemotePlayer remote) =>
-        questions.DpsOkFrom(remote) || (!PassedOut.Me && toyOnce.Contains(remote.Uid) && !questions.Denied(remote.Uid));
 
     private void ToyAsks(Dalamud.Game.ClientState.Objects.Types.IGameObject? me, bool on) {
         // (yours: Motion on near a pair who hasn't let you)
@@ -277,40 +268,32 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
             var best = 2.5f;
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0 || !Presence.Has(remote.Owner) || DrawnLalafell(remote.Owner) || !Root(remote.Owner, out var theirs, out _, out _)) continue;
-                if(remote.ToyboxOk.Contains(mine) || remote.Dps.Accepts.Contains(mine) || scene.Dps.Between(me.Address, remote.Owner)) continue;
+                if(remote.Toys.ToyboxOk.Contains(mine)) continue;
                 var far = remote.Owner == targeted ? 0f : Vector3.Distance(theirs, me.Position);
                 if(far < best && people.IdentOf(remote.Owner) is { Length: > 0 } ident) { best = far; ask = ident; }
             }
         }
         toyAskSent = ask;
         // (theirs: asking you)
-        if(toyOnce.Count > 0) toyOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || r.Owner == 0 || (r.Toybox[0] == null && r.Toybox[1] == null));
+        consents.KeepToyOnce();
         var asking = string.Empty;
         if(config.Enabled && config.DpsOn && !SelfLalafell && me != null) {
             var mine = Presence.MyIdent();
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0) continue;
-                if(ToyOkFrom(remote)) continue;
-                if(asking.Length == 0 && remote.ToyAskTo == mine && !DrawnLalafell(remote.Owner) && !questions.Denied(remote.Uid)) asking = remote.Uid;
+                if(consents.ToyOkFrom(remote)) continue;
+                if(asking.Length == 0 && remote.Toys.ToyAskTo == mine && !DrawnLalafell(remote.Owner) && !consents.DpsToldNo(remote.Uid)) asking = remote.Uid;
             }
         }
-        toyAsking = asking;
-        if(asking.Length > 0) DrawToyAskPrompt();
+        if(asking.Length > 0) DrawToyAskPrompt(asking);
     }
 
-    private void DrawToyAskPrompt() {
-        if(!remotes.TryGetValue(toyAsking, out var remote) || remote.Owner == 0) return;
-        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { questions.Deny(toyAsking); return; }
-        var name = questions.NameOf(remote.Owner);
-        var answer = questions.Ask(remote, name);
-        if(answer == ConsentChoice.Always) {
-            var pair = config.SyncPairs.Find(p => p.Uid == toyAsking);
-            if(pair != null) pair.DpsOk = true;
-            else if(!questions.AllowAuto(toyAsking, name)) toyOnce.Add(toyAsking);
-            Save();
-        }
-        if(answer == ConsentChoice.Once) toyOnce.Add(toyAsking);
-        if(answer == ConsentChoice.Deny) questions.Deny(toyAsking);
+    private void DrawToyAskPrompt(string uid) {
+        if(!remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
+        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { consents.DenyConsent(ConsentKind.Toy, uid); return; }
+        var name = people.NameOf(remote.Owner);
+        var answer = consents.ConsentPrompt("toy", remote, name, "wants to use a toy on you.", extra: AlwaysIsDps);
+        consents.RecordConsent(ConsentKind.Toy, answer, uid, name);
     }
 
     private void AddToyTargets(List<(nint, int)> targets, nint who) {
@@ -333,10 +316,10 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
     private bool ToyTargetAllowed(RemotePlayer giver, nint target) {
         if(PassedOut.Is(target)) return false;
         if(target == giver.Owner) return true;
-        if(SelfActor() is { } me && target == me.Address) return ToyOkFrom(giver);
+        if(SelfActor() is { } me && target == me.Address) return consents.ToyOkFrom(giver);
         var giverIdent = people.IdentOf(giver.Owner);
         foreach(var remote in remotes.Values)
-            if(remote.Owner == target) return giverIdent.Length > 0 && (remote.ToyboxOk.Contains(giverIdent) || remote.Dps.Accepts.Contains(giverIdent) || scene.Dps.Between(giver.Owner, target));
+            if(remote.Owner == target) return giverIdent.Length > 0 && remote.Toys.ToyboxOk.Contains(giverIdent);
         return false;
     }
 
@@ -386,7 +369,7 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
         var ok = new StringBuilder();
         var count = 0;
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || count >= 16 || !ToyOkFrom(remote) || people.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
+            if(remote.Owner == 0 || count >= 16 || !consents.ToyOkFrom(remote) || people.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
             ok.Append(ok.Length == 0 ? "\"" : ",\"").Append(ident).Append('"');
             count++;
         }
@@ -396,9 +379,9 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
     }
 
     internal static void ReceiveToybox(RemotePlayer remote, JsonElement d) {
-        Array.Clear(remote.Toybox);
-        remote.ToyboxOk.Clear();
-        (remote.ToySwing[0], remote.ToySwing[1]) = ReceiveSwing(d, "tyw");
+        Array.Clear(remote.Toys.Toybox);
+        remote.Toys.ToyboxOk.Clear();
+        (remote.Toys.ToySwing[0], remote.Toys.ToySwing[1]) = ReceiveSwing(d, "tyw");
         if(d.TryGetProperty("tyb", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach(var one in list.EnumerateArray()) {
                 if(one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != ToySentLength || one[ToySentIdent].ValueKind != JsonValueKind.String) continue;
@@ -411,9 +394,9 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
                 if(bad || v[0] < 0 || v[0] >= ToyCount || v[1] is < 0 or > 1) continue;
                 var edit = SignEditClamp(new SignEditData(new Vector3(v[11], v[12], v[13]), new Quaternion(v[14], v[15], v[16], v[17]), new Vector3(v[18], v[19], v[20]))) ?? SignEditData.None;
                 var side = (int)v[1];
-                edit = edit with { Swing = remote.ToySwing[side] };
+                edit = edit with { Swing = remote.Toys.ToySwing[side] };
                 var spot = (int)v[26];
-                remote.Toybox[side] = new ToySent {
+                remote.Toys.Toybox[side] = new ToySent {
                     Kind = (int)v[0], Side = side,
                     Color = Vector3.Clamp(new Vector3(v[2], v[3], v[4]), Vector3.Zero, Vector3.One), Accent = Vector3.Clamp(new Vector3(v[5], v[6], v[7]), Vector3.Zero, Vector3.One),
                     Length = Math.Clamp(v[8], 0.5f, 4f), Width = Math.Clamp(v[9], 0.5f, 4f), Vibe = Math.Clamp(v[10], 0f, 2f), Edit = edit,
@@ -424,9 +407,9 @@ internal sealed class Toybox(Func<Settings> settings, Action Save, Dictionary<st
                     Pattern = Math.Clamp((int)v[36], 0, ToyPatternNames.Length - 1), Clear = Math.Clamp(v[37], 0f, 0.85f), Arch = v[38] > 1.5f ? ToyFreeArch : Math.Clamp(v[38], 0f, 1f),
                 };
             }
-        remote.ToyAskTo = d.TryGetProperty("tya", out var asks) && asks.ValueKind == JsonValueKind.String && asks.GetString() is { Length: > 0 and <= 96 } asked ? asked : string.Empty;
+        remote.Toys.ToyAskTo = d.TryGetProperty("tya", out var asks) && asks.ValueKind == JsonValueKind.String && asks.GetString() is { Length: > 0 and <= 96 } asked ? asked : string.Empty;
         if(d.TryGetProperty("tyk", out var ok) && ok.ValueKind == JsonValueKind.Array)
             foreach(var one in ok.EnumerateArray())
-                if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && remote.ToyboxOk.Count < 16) remote.ToyboxOk.Add(ident);
+                if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && remote.Toys.ToyboxOk.Count < 16) remote.Toys.ToyboxOk.Add(ident);
     }
 }

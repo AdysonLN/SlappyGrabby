@@ -18,7 +18,7 @@ internal sealed class Plaps(ActorSettings whose, Sounds sounds) {
 
     /// <summary>Whose impact sound: the one being entered's - yours on you, a pair's as they sent it, anyone else's yours.</summary>
     private (bool On, int Sound, float Boost, bool Echo) SettingsOf(nint receiver) {
-        if(!whose.Mine(receiver) && whose.StyleOf(receiver)?.Plap is { } theirs) return theirs;
+        if(!whose.Mine(receiver) && whose.StyleOf(receiver)?.Sounds.Plap is { } theirs) return theirs;
         var yours = whose.Yours();
         return (yours.PlapOn, yours.PlapSound, yours.PlapBoost, yours.RoomEcho);
     }
@@ -32,13 +32,13 @@ internal sealed class Plaps(ActorSettings whose, Sounds sounds) {
     }
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
-        remote.Plap = null;
+        remote.Sounds.Plap = null;
         if(!d.TryGetProperty("pl", out var p) || p.ValueKind != JsonValueKind.Array || p.GetArrayLength() is not (3 or 4)) return;
         if(p[0].ValueKind != JsonValueKind.Number || !p[0].TryGetInt32(out var on) ||
            p[1].ValueKind != JsonValueKind.Number || !p[1].TryGetInt32(out var sound) ||
            p[2].ValueKind != JsonValueKind.Number || !p[2].TryGetSingle(out var boost) || !float.IsFinite(boost)) return;
         var echo = p.GetArrayLength() == 4 && p[3].ValueKind == JsonValueKind.Number && p[3].TryGetInt32(out var e) && e != 0;
-        remote.Plap = (on != 0, Math.Clamp(sound, 0, PlapFamilies.Length - 1), Math.Clamp(boost, 0f, 2f), echo);
+        remote.Sounds.Plap = (on != 0, Math.Clamp(sound, 0, PlapFamilies.Length - 1), Math.Clamp(boost, 0f, 2f), echo);
     }
 
     /// <summary>How many takes a set has (its _1 .. _N in the dll).</summary>

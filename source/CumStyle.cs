@@ -42,7 +42,7 @@ internal sealed partial class FluidLooks(ActorSettings whose) {
 
     /// <summary>How this one comes: yours as you set it - a pair's as they sent it (not sent: as you set yours).</summary>
     internal CumStyle StyleOf(nint from) {
-        if(from != 0 && !whose.Mine(from) && whose.StyleOf(from)?.CumStyle is { } theirs) return theirs;
+        if(from != 0 && !whose.Mine(from) && whose.StyleOf(from)?.Climax.CumStyle is { } theirs) return theirs;
         return Yours(whose.Yours());
     }
 
@@ -64,10 +64,10 @@ internal sealed partial class FluidLooks(ActorSettings whose) {
     }
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
-        if(!d.TryGetProperty("cs", out var c) || c.ValueKind != JsonValueKind.Array || c.GetArrayLength() is not (8 or 12)) { remote.CumStyle = null; return; }
+        if(!d.TryGetProperty("cs", out var c) || c.ValueKind != JsonValueKind.Array || c.GetArrayLength() is not (8 or 12)) { remote.Climax.CumStyle = null; return; }
         var v = new float[12] { 0, 0, 0, 0, 0, 0, 0, 0, 0.93f, 0.93f, 0.90f, 0.5f };
-        for(var i = 0; i < c.GetArrayLength(); i++) if(!c[i].NumSingle(out v[i]) || !float.IsFinite(v[i])) { remote.CumStyle = null; return; }
-        remote.CumStyle = new CumStyle(Math.Clamp(v[0], 0.4f, 2.5f), Math.Clamp(v[1], 0.25f, 3f), Math.Clamp(MathF.Min(v[2], v[3]), 0.1f, 1.5f), Math.Clamp(MathF.Max(v[2], v[3]), 0.1f, 1.5f),
+        for(var i = 0; i < c.GetArrayLength(); i++) if(!c[i].NumSingle(out v[i]) || !float.IsFinite(v[i])) { remote.Climax.CumStyle = null; return; }
+        remote.Climax.CumStyle = new CumStyle(Math.Clamp(v[0], 0.4f, 2.5f), Math.Clamp(v[1], 0.25f, 3f), Math.Clamp(MathF.Min(v[2], v[3]), 0.1f, 1.5f), Math.Clamp(MathF.Max(v[2], v[3]), 0.1f, 1.5f),
             Math.Clamp(MathF.Min(v[4], v[5]), 0.3f, 2f), Math.Clamp(MathF.Max(v[4], v[5]), 0.3f, 2f), v[6] != 0, Math.Clamp(v[7], 0f, 1f),
             new System.Numerics.Vector3(Math.Clamp(v[8], 0f, 1f), Math.Clamp(v[9], 0f, 1f), Math.Clamp(v[10], 0f, 1f)), Math.Clamp(v[11], 0.05f, 1f),
             d.TryGetProperty("csp", out var csp) && csp.ValueKind == JsonValueKind.Number && csp.TryGetInt32(out var splats) && splats != 0);

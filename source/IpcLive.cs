@@ -36,14 +36,11 @@ public sealed partial class Plugin {
         if(NoFollowHere || Client.IsGPosing) return "not in a duty, PvP or GPose.";
         var who = RealActor(IpcActorAt(partner));
         if(who == 0 || who == (Objects.LocalPlayer?.Address ?? 0) || RemoteFor(who) is not { } remote) return "only with your pairs.";
-        if(!ask || DpsAcceptedFor(remote, spot, !receive)) return DpsLiveBegin(who, spot, receive);
-        if((config.AutoDenyDps && !config.DefDpsOk) || DpsToldNo(remote.Uid)) return $"you don't allow it with {NameOf(who)}.";
+        if(!ask || consents.DpsAcceptedFor(remote, spot, !receive)) return DpsLiveBegin(who, spot, receive);
+        if((config.AutoDenyDps && !config.DefDpsOk) || consents.DpsToldNo(remote.Uid)) return $"you don't allow it with {NameOf(who)}.";
         if(!dpsLiveAsks.Any(a => a.Uid == remote.Uid && a.Spot == spot && a.Receive == receive)) dpsLiveAsks.Add((remote.Uid, spot, receive, clock.Elapsed.TotalSeconds));
         return string.Empty;
     }
-
-    /// <summary>You've just said no to them, or ended theirs.</summary>
-    private bool DpsToldNo(string uid) => dpsDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow;
 
     private string DpsLiveBegin(nint who, int spot, bool receive) {
         if(Objects.LocalPlayer is not { } self || SelfLalafell || DrawnLalafell(who)) return "not with this character.";
@@ -119,15 +116,15 @@ public sealed partial class Plugin {
         const string id = "dpslive";
         var now = clock.Elapsed.TotalSeconds;
         var (uid, spot, receive, at) = dpsLiveAsks[0];
-        if(now - at > DpsLiveAskSeconds || !config.DpsOn || DpsToldNo(uid) || !remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) { dpsLiveAsks.RemoveAt(0); return; }
+        if(now - at > DpsLiveAskSeconds || !config.DpsOn || consents.DpsToldNo(uid) || !remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) { dpsLiveAsks.RemoveAt(0); return; }
         if(phoneUp || Client.IsGPosing) return;
         var name = NameOf(remote.Owner);
         var where = $"{(spot == DpsTits ? "between" : "in")} {(receive ? "your" : "their")} {DpsNames[spot]}";
-        var answer = DpsAcceptedFor(remote, spot, !receive) ? ConsentChoice.Once : ConsentPrompt(id, remote, name, $"- the animation puts {(receive ? "theirs" : "yours")} {where}.");
+        var answer = consents.DpsAcceptedFor(remote, spot, !receive) ? ConsentChoice.Once : consents.ConsentPrompt(id, remote, name, $"- the animation puts {(receive ? "theirs" : "yours")} {where}.");
         if(answer == ConsentChoice.Pending) return;
         dpsLiveAsks.RemoveAt(0);
         if(answer == ConsentChoice.Deny) return;
-        if(answer == ConsentChoice.Always) DpsAlways(uid, name);
+        if(answer == ConsentChoice.Always) consents.RecordConsent(ConsentKind.Dps, answer, uid, name);
         if(DpsLiveBegin(RealActor(remote.Owner), spot, receive) is { Length: > 0 } why) Say($"[Slappy & Grabby] {why}");
     }
 }

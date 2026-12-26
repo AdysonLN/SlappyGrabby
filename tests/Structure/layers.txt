@@ -380,6 +380,8 @@
   HeldPart
   HeldPlayers
   HeldStandIns
+  HoldPoseData
+  HoldPoses
   Holds
   HoleFits
   HoleSpots
@@ -522,6 +524,7 @@
   RagWorld
   Reactions
   RecordedSounds
+  RemotePlayer
   RemoteToyModels
   Request
   RpCaffeine
@@ -625,6 +628,8 @@
   Walker
   WalkOrder
   WalkPace
+  WantedHold
+  WantedLeash
   WatchPeople
   WatchPoses
   WeaponFollow
@@ -674,8 +679,6 @@
   HandSigns.cs
   HoldElbow.cs
   HoldHandsKey.cs
-  HoldPoseData.cs
-  HoldPoses.cs
   HolePresets.cs
   Hug.cs
   IdleFace.cs
@@ -767,11 +770,13 @@
   WalkWithPair.cs
   Watchers.cs
 5 Edges:
+  ArmSync
   CageWindow
   CharacterListWindow
   CharacterStatus
   CommandTable
   CommandWords
+  Consents
   CrowdList
   DangleWindow
   DpsReset
@@ -788,6 +793,7 @@
   PluginTip
   SharpFonts
   SoundOptions
+  StateIn
   StateList
   StateOut
   StateText
@@ -811,13 +817,10 @@
   CodeTrust.cs
   CommandKeys.cs
   Commands.cs
-  ConsentPrompt.cs
-  ConsentRules.cs
   DevWindow.cs
   DpsDev.cs
   DpsSearch.cs
   DpsWindows.cs
-  HandConsent.cs
   HoldHandsWindow.cs
   HonorificPage.cs
   IntroWindow.cs
@@ -829,7 +832,6 @@
   KeyCombos.cs
   KeyConditions.cs
   KnownCodes.cs
-  LeashConsent.cs
   LeashWindow.cs
   OnlineCount.cs
   OptionsWindow.cs
@@ -889,6 +891,8 @@ plain data, saved: every field is a part of the settings file:
 plain data, read once from a file or a model and then only asked:
   CarryData.Pose
   HairFile
+  HoldPoseData.HoldHand
+  HoldPoseData.HoldKind
   McdfLook
   MdlReader.MeshData
   PoseFile
@@ -945,6 +949,8 @@ plain data, handed from one to another:
   ToyHeld
   ToySent
   StringPhysics.StringBit
+  WantedHold
+  WantedLeash
 plain data, kept by the one class it stands in, which nobody else sees:
   Carrying.CarryOne
   StandIns.StandIn

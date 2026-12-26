@@ -344,7 +344,7 @@ public sealed partial class Plugin {
     private bool PickSkin(nint who, SkinCloud cloud, PickState state, List<(Vector3 Model, SkinVertex Vertex)> output) {
         output.Clear();
         var body = BodyFor(who);
-        var noHair = pickNoHair || who == pickNoLoose || HairRefused(who);
+        var noHair = pickNoHair || who == pickNoLoose || consents.HairRefused(who);
         var lala = LalaGuard(who);
         void One(int n) {
             var v = cloud.Vertices[n];

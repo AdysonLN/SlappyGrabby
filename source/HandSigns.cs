@@ -50,12 +50,12 @@ public sealed partial class Plugin {
     }
 
     private void ReceiveSign(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        remote.RaisedSign = ReadCharacterSign(d);
-        remote.PointAim = remote.RaisedSign?.Kind == Gesture.Point ? ReadPoint(d) : null;
+        remote.Signs.RaisedSign = ReadCharacterSign(d);
+        remote.Signs.PointAim = remote.Signs.RaisedSign?.Kind == Gesture.Point ? ReadPoint(d) : null;
         ReceiveSignEdit(remote, d);
         var said = ReadPhoneSign(d);
-        if(said != null) remote.SignHeld = said.Value.Held;
-        remote.Sign = said?.Sign ?? 0;
+        if(said != null) remote.Signs.SignHeld = said.Value.Held;
+        remote.Signs.Sign = said?.Sign ?? 0;
     }
 
     /// <summary>Every frame after the phones, pose signs on the available hands.</summary>
@@ -64,8 +64,8 @@ public sealed partial class Plugin {
         if(mySign != 0 && !SignOffered(mySign)) mySign = 0;
         if(SelfActor() is { } self && phoneUp && mySign != 0) wanted.Add((self.Address, mySign, MySignPlace(mySign)));
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && remote.PhoneUp && remote.Sign != 0 && remote.SignHeld != null && ObjectAlive(remote.Owner))
-                wanted.Add((remote.Owner, remote.Sign, remote.SignHeld));
+            if(remote.Owner != 0 && remote.Phone.PhoneUp && remote.Signs.Sign != 0 && remote.Signs.SignHeld != null && ObjectAlive(remote.Owner))
+                wanted.Add((remote.Owner, remote.Signs.Sign, remote.Signs.SignHeld));
         foreach(var (who, _, _) in wanted) if(!signWeight.ContainsKey(who)) signWeight[who] = 0;
         var dt = Math.Clamp(lastDt, 0, 0.1f);
         using var lent2 = Spare.List(out List<nint> recorded);
@@ -111,7 +111,7 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out _, out _, out _)) return;
         var body = HandBody(actor);
         var side = raised?.Side ?? SignSideOf(actor);
-        var onPhone = actor == SelfActor()?.Address ? phoneUp : RemoteFor(actor)?.PhoneUp == true;
+        var onPhone = actor == SelfActor()?.Address ? phoneUp : RemoteFor(actor)?.Phone.PhoneUp == true;
         if(onPhone && side == PhoneSideOf(actor)) return;
         var s = SideName[side];
         int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
@@ -258,7 +258,7 @@ public sealed partial class Plugin {
                 fingersWay = Body(Vector3.Transform(Vector3.UnitY, frame));
                 palmWay = Body(Vector3.Transform(Vector3.UnitZ, frame * turn));
                 if(raised.Choice.Kind == Gesture.Point &&
-                   (actor == SelfActor()?.Address ? PointAim() : RemoteFor(actor)?.PointAim) is { } aim &&
+                   (actor == SelfActor()?.Address ? PointAim() : RemoteFor(actor)?.Signs.PointAim) is { } aim &&
                    Root(actor, out var pos, out var orientation, out var size)) {
                     if(actor != SelfActor()?.Address) aim = raised.AimSeen(aim, Math.Clamp(lastDt, 0, .1f));
                     var direction = SafeNormal(Vector3.Transform(aim-pos,Quaternion.Inverse(orientation))/size - shoulder, fingersWay);
@@ -474,7 +474,7 @@ public sealed partial class Plugin {
             if(!phoneUp) return new Vector3(0, 0, 0.6f);
             return phoneCam == 0 && myArmKnown && float.IsFinite(myLiveOffset.X) ? myLiveOffset : phoneOffset;
         }
-        return RemoteFor(actor) is { PhoneUp: true } r && float.IsFinite(r.PhoneOffsetShown.X) ? r.PhoneOffsetShown : new Vector3(0, 0, 0.6f);
+        return RemoteFor(actor) is { Phone.PhoneUp: true } r && float.IsFinite(r.Phone.PhoneOffsetShown.X) ? r.Phone.PhoneOffsetShown : new Vector3(0, 0, 0.6f);
     }
 
     /// <summary>The fingers put the way a sign has them, in the hand's frame now.</summary>

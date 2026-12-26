@@ -58,7 +58,7 @@ public sealed partial class Plugin {
             if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && !IsPair(who) && !LocalOne(who) && !StrangersTest) { Say("[Slappy & Grabby] only your pairs (and your test copy)."); return; }
         }
         if(LalaGuard(who)) return;
-        if(TouchRefused(who)) { Say($"[Slappy & Grabby] {NameOf(who)} has Touch off for you - no hand of yours lands on them."); return; }
+        if(consents.TouchRefused(who)) { Say($"[Slappy & Grabby] {NameOf(who)} has Touch off for you - no hand of yours lands on them."); return; }
         // (your own, between them for a titjob: that first)
         if(who == me.Address && scene.Dps.Takes(who, DpsTits)) { Say("[Slappy & Grabby] your breasts are busy with a titjob."); return; }
         if(GrabTitsZone(0) < 0 || !TargetFor(who, GrabTitsZone(0), out _) || !TargetFor(who, GrabTitsZone(1), out _)) {
@@ -327,11 +327,11 @@ public sealed partial class Plugin {
     private void ReceiveGrabTits(RemotePlayer remote, System.Text.Json.JsonElement d) {
         if(d.TryGetProperty("gt", out var g) && g.ValueKind == System.Text.Json.JsonValueKind.Array && g.GetArrayLength() == 2 &&
            g[0].ValueKind == System.Text.Json.JsonValueKind.String && g[0].GetString() is { Length: > 0 and < 80 } to && g[1].NumInt32(out var count)) {
-            remote.GrabTitsTo = to;
+            remote.Breasts.GrabTitsTo = to;
             // (the heart pressed for them since we last heard: the first heard isn't one)
-            if(remote.GrabTitsClimaxSeen >= 0 && count != remote.GrabTitsClimaxSeen) remote.GrabTitsClimaxNew = true;
-            remote.GrabTitsClimaxSeen = count;
-        } else { remote.GrabTitsTo = null; remote.GrabTitsClimaxSeen = -1; }
+            if(remote.Breasts.GrabTitsClimaxSeen >= 0 && count != remote.Breasts.GrabTitsClimaxSeen) remote.Breasts.GrabTitsClimaxNew = true;
+            remote.Breasts.GrabTitsClimaxSeen = count;
+        } else { remote.Breasts.GrabTitsTo = null; remote.Breasts.GrabTitsClimaxSeen = -1; }
     }
 
     /// <summary>(Every frame, UI) who's at it: yours and your pairs' - and a pair's heart for you: you come.</summary>
@@ -339,25 +339,25 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         var list = new List<(nint, nint)>();
         // (their Touch off for you since, or passed out: over)
-        if(grabTitsOf != 0 && (TouchRefused(grabTitsOf) || PassedOut.Is(grabTitsOf))) StopGrabTits(TouchRefused(grabTitsOf) ? "they've turned Touch off for you." : "they've passed out.");
+        if(grabTitsOf != 0 && (consents.TouchRefused(grabTitsOf) || PassedOut.Is(grabTitsOf))) StopGrabTits(consents.TouchRefused(grabTitsOf) ? "they've turned Touch off for you." : "they've passed out.");
         if(grabTitsOf != 0 && me != 0 && (grabTitsHad[0] || grabTitsHad[1])) list.Add((me, grabTitsOf));
-        foreach(var remote in remotes.Values) remote.DpsOkNow = DpsOkFrom(remote);   // (for the bone update: milking by hand)
+        foreach(var remote in remotes.Values) remote.Consent.DpsOkNow = consents.DpsOkFrom(remote);   // (for the bone update: milking by hand)
         var dpsOn = config.Enabled && config.DpsOn;
         foreach(var remote in remotes.Values) {
             // (a heart pressed while it can't do anything here: not kept for later)
-            var heart = remote.GrabTitsClimaxNew;
-            remote.GrabTitsClimaxNew = false;
-            if(!dpsOn || remote.Owner == 0 || remote.GrabTitsTo is not { } to) continue;
+            var heart = remote.Breasts.GrabTitsClimaxNew;
+            remote.Breasts.GrabTitsClimaxNew = false;
+            if(!dpsOn || remote.Owner == 0 || remote.Breasts.GrabTitsTo is not { } to) continue;
             var on = to == "self" ? remote.Owner : byIdent.TryGetValue(to, out var found) ? found : 0;
             if(on == 0 || DrawnLalafell(on)) continue;
             // (on you with their Touch not allowed: not on you at all - as their grabs aren't, RemoteHands.cs)
-            if(on == me && !PairTouchAllowed(remote.Uid)) continue;
-            if(PassedOut.Is(on) || (on != me && on != remote.Owner && RemoteFor(on) is { } touched && IdentOf(remote.Owner) is { Length: > 0 } by && touched.Refuses(by))) continue;
+            if(on == me && !consents.PairTouchAllowed(remote.Uid)) continue;
+            if(PassedOut.Is(on) || (on != me && on != remote.Owner && RemoteFor(on) is { } touched && IdentOf(remote.Owner) is { Length: > 0 } by && touched.Consent.Refuses(by))) continue;
             list.Add((remote.Owner, on));
             // (their heart pressed for you, their hands on yours: you come - built up to, as on your own)
             if(heart) {
                 // (only with DPS allowed with them - else nothing: grabbing isn't consent to that)
-                if(on == me && !SoloSeqOn && DpsOkFrom(remote)) SoloSeqStart();
+                if(on == me && !SoloSeqOn && consents.DpsOkFrom(remote)) SoloSeqStart();
                 else if(on == me) Log.Event("grab tits", $"{Who(remote.Owner)} pressed the heart - DPS not allowed with them: you don't come");
             }
         }

@@ -19,22 +19,23 @@ internal static class OwnActor {
         h["scene.actorAddresses"] = new[] { actor.Address };
         h.TestCopy = copy.Address;
         void Is(string what, object? now, object wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {now}"); }
+        object? Agreed(nint who) => h.Call("LeashAcceptedBy", Headless.New("LeashLine", ("Actor", who)));
         // (an NPC on it: nobody named, only how your leashes are)
         h.Put("leashLines", Headless.New("LeashLine", ("Actor", Headless.Someone("Invented Vendor", 230, default).Address), ("Slot", 0)));
         var npc = Said();
         h.Put("leashLines");
         foreach(var (who, name, own) in new[] { (actor, "an actor", true), (copy, "the test copy", true), (stranger, "a stranger", false) }) {
             Is($"{name} can be clicked", h.Call("Leashable", who), own);
-            Is($"{name} has agreed", h.Call("LeashAcceptedBy", who.Address), own);
+            Is($"{name} has agreed", Agreed(who.Address), own);
             h.Call("AttachLeash", who.Address, -1, null, false);
             Is($"{name} is on it", h.Call("LeashLineOf", who.Address) != null, own);
         }
-        Is("a pair not asked yet has agreed", h.Call("LeashAcceptedBy", pal.Address), false);
+        Is("a pair not asked yet has agreed", Agreed(pal.Address), false);
         if(!npc.Contains("\"ll\":[]")) wrong.Add($"an NPC on it is told of: {npc}");
         Is("told with them on it", Said(), npc);
         // (no actor any more: whoever's there now isn't one)
         h["scene.actorAddresses"] = Array.Empty<nint>();
-        Is("one that's no actor any more has agreed", h.Call("LeashAcceptedBy", actor.Address), false);
+        Is("one that's no actor any more has agreed", Agreed(actor.Address), false);
         check("your leash goes on your own actors, and nobody's told", wrong, "so it does");
 
         string Said() => h.Call("stateOut.Write", 0)!.ToString()!;

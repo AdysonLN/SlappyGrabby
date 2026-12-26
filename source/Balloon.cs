@@ -95,10 +95,10 @@ public sealed partial class Plugin {
         }
         if(SelfActor() is { } me)
             foreach(var line in leashLines)
-                if(line.Balloon && line.Actor != 0 && (RemoteFor(line.Actor) == null || LeashAcceptedBy(line.Actor))) into.Add((line.Actor, me.Address, line.Side, line.Length));   // (a pair: once they've said yes)
+                if(line.Balloon && line.Actor != 0 && (RemoteFor(line.Actor) == null || consents.LeashAcceptedBy(line))) into.Add((line.Actor, me.Address, line.Side, line.Length));   // (a pair: once they've said yes)
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
-            foreach(var line in remote.LeashLines) if(line.Balloon && line.Actor != 0 && line.Actor != remote.Owner) into.Add((line.Actor, remote.Owner, line.Side, line.Length));
+            foreach(var line in remote.Leashes.LeashLines) if(line.Balloon && line.Actor != 0 && line.Actor != remote.Owner) into.Add((line.Actor, remote.Owner, line.Side, line.Length));
         }
     }
     private readonly List<(nint Floating, nint Holder, int Side, float Length)> balloonScratch = new();
@@ -123,7 +123,7 @@ public sealed partial class Plugin {
     /// <summary>On someone's leash - a balloon's or not (one brought back down: still on it).</summary>
     private bool OnAnyLeash(nint actor) {
         foreach(var line in leashLines) if(line.Actor == actor) return true;
-        foreach(var remote in remotes.Values) foreach(var line in remote.LeashLines) if(line.Actor == actor) return true;
+        foreach(var remote in remotes.Values) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == actor) return true;
         return false;
     }
 

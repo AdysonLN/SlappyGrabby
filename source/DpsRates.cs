@@ -67,7 +67,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The row) a slider for it: yours - or a pair's whose plugin takes it.</summary>
-    internal bool RateSlides(nint owner, int kind) => !Client.IsGPosing && (RateMine(owner, kind) || RemoteFor(owner) is { RatesTaken: true });
+    internal bool RateSlides(nint owner, int kind) => !Client.IsGPosing && (RateMine(owner, kind) || RemoteFor(owner) is { Speed.RatesTaken: true });
 
     /// <summary>(The row) how fast it goes: yours - or theirs as they show it (just moved by you: what you asked, till
     /// theirs has caught up).</summary>
@@ -75,7 +75,7 @@ public sealed partial class Plugin {
         if(RateMine(owner, kind)) return RateNow(kind, config);
         if(IdentOf(owner) is { Length: > 0 } ident && rateWishes.TryGetValue((ident, kind), out var wish) && clock.Elapsed.TotalSeconds - wish.At < 1.5) return wish.Value;
         if(kind <= RateRightHand) return RemoteFor(owner)?.Hands[kind] is { Stroking: true } held ? held.Grip.StrokeSpeed : float.NaN;
-        return StyleFor(owner)?.Oral is { } oral ? (kind == RateBob ? oral.BobSpeed : oral.LickSpeed) : float.NaN;
+        return StyleFor(owner)?.Mouth.Oral is { } oral ? (kind == RateBob ? oral.BobSpeed : oral.LickSpeed) : float.NaN;
     }
 
     /// <summary>(The row's slider moved) yours: set - theirs: asked of them.</summary>
@@ -112,7 +112,7 @@ public sealed partial class Plugin {
     private string RateState() => !config.DpsOn || SelfLalafell ? string.Empty : ",\"rk\":1" + rateWishText;
 
     internal static void ReceiveRates(RemotePlayer remote, JsonElement d) {
-        remote.RatesTaken = d.TryGetProperty("rk", out var rk) && rk.ValueKind == JsonValueKind.Number;
+        remote.Speed.RatesTaken = d.TryGetProperty("rk", out var rk) && rk.ValueKind == JsonValueKind.Number;
         (string To, int Kind, float Value, int N)[]? wishes = null;
         if(d.TryGetProperty("rw", out var rw) && rw.ValueKind == JsonValueKind.Array && rw.GetArrayLength() is > 0 and <= 16) {
             var list = new List<(string, int, float, int)>();
@@ -123,7 +123,7 @@ public sealed partial class Plugin {
             }
             if(list.Count > 0) wishes = list.ToArray();
         }
-        remote.RateWishes = wishes;
+        remote.Speed.RateWishes = wishes;
     }
 
     /// <summary>(Every frame, UI) yours back to as set once it's over; what you asked dropped once that one's over; what
@@ -152,7 +152,7 @@ public sealed partial class Plugin {
         HashSet<(string, int)>? heard = null;
         if(mine.Length > 0 && config.Enabled && !SelfLalafell)
             foreach(var remote in remotes.Values) {
-                if(remote.Owner == 0 || remote.RateWishes is not { Length: > 0 } wishes) continue;
+                if(remote.Owner == 0 || remote.Speed.RateWishes is not { Length: > 0 } wishes) continue;
                 foreach(var wish in wishes) {
                     if(wish.To != mine) continue;
                     var with = false;

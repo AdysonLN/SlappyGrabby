@@ -52,7 +52,7 @@ public sealed partial class Plugin {
         carrying.FindSceneCarries(active);
         var tail = !off && pairs.Asking.Length == 0 ? carrying.TailDragAsking(self.Address) : string.Empty;
         carrying.CarryAnswers(self.Address, mine, pairs, tail);
-        if(kissAsking.Length > 0) DrawKissPrompt();
+        consents.DrawKissPrompt();
         carrying.UpdateCarryPoses(self.Address, now, dt, active);
     }
 
@@ -247,7 +247,7 @@ public sealed partial class Plugin {
                 new("hand consent", UpdateHandConsent),
                 new("pair emotes", pairEmotes.UpdateDuo),
                 new("animation sync", animationSync.UpdateAnimSync),
-                new("leash consent", UpdateLeashConsent),
+                new("leash consent", consents.UpdateLeashConsent),
                 new("balloons off", companions.DespawnFloatedOff),
                 new("lead", () => {
                     using(heldPlayers.Placing()) UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime);
@@ -263,7 +263,7 @@ public sealed partial class Plugin {
                 new("remote toys", UpdateRemoteToys, () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; }),
                 new("oral", UpdateOral),
                 new("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }),
-                new("shots refused", UpdateShotRefused, () => shotRefused = new()),
+                new("shots refused", consents.UpdateShotRefused, consents.ClearShotRefusals),
                 new("group", cumGroup.Update),
                 new("hole fit", holeFits.Update),
                 new("dps rates", UpdateRates),
@@ -286,7 +286,7 @@ public sealed partial class Plugin {
                 new("command keys", UpdateCommandKeys),
                 new("touch", UpdateTouchRefused),
                 new("hold hands key", UpdateHoldHandsKey),
-                new("hold pose", HoldPoseTick),
+                new("hold pose", holdPoses.Tick),
                 new("hold hands window", HoldHandsWindowTick),
                 new("parked hands", ParkedHandsTick),
                 new("slap back", SlapBackTick),
@@ -338,7 +338,7 @@ public sealed partial class Plugin {
                 new("quick bar", DrawQuickBar),   // (after the windows: something dragged from one is let go on it)
                 new("dev windows", devWindows.Draw),
                 new("perf test", perfWindow.DrawPerfTest),
-                new("consent notifications", () => CloseConsentToasts()),
+                new("consent notifications", () => consents.CloseConsentToasts()),
                 new("phone screen", DrawPhoneScreen, PutPhoneAway)));
     }
 
@@ -580,7 +580,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) if(remote.Owner != 0) LooseHeld(remote.Owner, remote.Hands);
         if(Client.IsGPosing) foreach(var (actor, held) in holds.Others) LooseHeld(actor, held);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && ObjectAlive(remote.Owner) && Stroking(remote.Hands)) crouching.First(remote.Owner, remote.Crouch);
+            if(remote.Owner != 0 && ObjectAlive(remote.Owner) && Stroking(remote.Hands)) crouching.First(remote.Owner, remote.Crouching.Crouch);
         if(Client.IsGPosing)
             foreach(var (actor, held) in holds.Others)
                 if(Stroking(held) && ObjectAlive(actor) && crouching.GposeLevel(actor) is { } level) crouching.First(actor, level);
@@ -591,7 +591,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, after the kisses) everybody else who's down by hand.</summary>
     private void CrouchAfterKisses() {
         crouching.ApplyYou();
-        foreach(var remote in remotes.Values) crouching.ApplyPair(remote.Owner, remote.Crouch);
+        foreach(var remote in remotes.Values) crouching.ApplyPair(remote.Owner, remote.Crouching.Crouch);
         crouching.ApplyOthers();
     }
 
@@ -601,7 +601,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         bellies.ApplyYou(me, config.BellyFills, dt, now);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != me) bellies.ApplyPair(remote.Owner, remote.BellyFill, dt, now);
+            if(remote.Owner != me) bellies.ApplyPair(remote.Owner, remote.Body.BellyFill, dt, now);
         bellies.Finish();
     }
 }

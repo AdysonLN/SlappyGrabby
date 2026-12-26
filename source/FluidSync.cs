@@ -37,27 +37,27 @@ internal sealed partial class Jets {
             float At(int i) => lq[i].NumSingle(out var v) && float.IsFinite(v) ? v : 0f;
             var squirts = (int)At(0);
             var milks = (int)At(1);
-            if(remote.SquirtStarts >= 0 && squirts > remote.SquirtStarts) Started(false);
-            if(remote.MilkStarts >= 0 && milks > remote.MilkStarts) Started(true);
+            if(remote.Liquids.SquirtStarts >= 0 && squirts > remote.Liquids.SquirtStarts) Started(false);
+            if(remote.Liquids.MilkStarts >= 0 && milks > remote.Liquids.MilkStarts) Started(true);
             void Started(bool milk) {
                 if(remote.Owner == 0) return;
                 while(remoteFluidStarts.Count >= 32) remoteFluidStarts.TryDequeue(out _);   // (nobody taking them: the oldest go)
                 remoteFluidStarts.Enqueue((remote.Owner, milk));
             }
-            remote.SquirtStarts = squirts;
-            remote.MilkStarts = milks;
-            remote.MilkDripping = At(2) != 0;
-            remote.MilkByHand = lq.GetArrayLength() >= 21 ? (int)At(20) & 3 : 0;
-            remote.PussyDripping = At(3) != 0;
+            remote.Liquids.SquirtStarts = squirts;
+            remote.Liquids.MilkStarts = milks;
+            remote.Liquids.MilkDripping = At(2) != 0;
+            remote.Liquids.MilkByHand = lq.GetArrayLength() >= 21 ? (int)At(20) & 3 : 0;
+            remote.Liquids.PussyDripping = At(3) != 0;
             Vector3 Spot(int i) => new(Math.Clamp(At(i), -3f, 3f), Math.Clamp(At(i + 1), -3f, 3f), Math.Clamp(At(i + 2), -3f, 3f));
-            remote.Fluids = new FluidLook {
+            remote.Liquids.Fluids = new FluidLook {
                 SquirtSet = At(4) != 0, SquirtSpot = Spot(5), MilkSet = At(8) != 0, MilkSpot = Spot(9),
                 SquirtThick = Math.Clamp(At(12), 0.3f, 6f), MilkThick = Math.Clamp(At(13), 0.3f, 6f),
                 SquirtAim = Math.Clamp(At(14), -60f, 60f), SquirtSide = Math.Clamp(At(15), -60f, 60f),
                 MilkAim = Math.Clamp(At(16), -60f, 60f), MilkSide = Math.Clamp(At(17), -60f, 60f),
                 SquirtPower = Math.Clamp(At(18), 0.3f, 2.5f), MilkPower = Math.Clamp(At(19), 0.3f, 2.5f),
             };
-        } else { remote.MilkByHand = 0; if(remote.SquirtStarts < 0) { remote.SquirtStarts = 0; remote.MilkStarts = 0; } }
+        } else { remote.Liquids.MilkByHand = 0; if(remote.Liquids.SquirtStarts < 0) { remote.Liquids.SquirtStarts = 0; remote.Liquids.MilkStarts = 0; } }
         // (their puddles: where, how wide - as they lie)
         if(d.TryGetProperty("pdl", out var pd) && pd.ValueKind == JsonValueKind.Array) {
             var list = new List<(int Hole, Vector3 At, float Width)>();
@@ -67,8 +67,8 @@ internal sealed partial class Jets {
                 if(!float.IsFinite(x + y + z + w)) continue;
                 list.Add((Math.Clamp(hole, 0, 1), new Vector3(x, y, z), Math.Clamp(w, 0f, CumPuddleMost)));
             }
-            remote.Puddles = list.ToArray();
-        } else remote.Puddles = Array.Empty<(int, Vector3, float)>();
+            remote.Liquids.Puddles = list.ToArray();
+        } else remote.Liquids.Puddles = Array.Empty<(int, Vector3, float)>();
     }
 
     // ---------------------------------------------------------------- one pair of runs each (0: yours)
@@ -96,13 +96,13 @@ internal sealed partial class Jets {
             var who = remote.Owner;
             if(who == 0) continue;
             // (theirs milked by hand - their own plugin says so: shown as it goes)
-            if(remote.MilkByHand != 0 && Presence.Has(who) && !DrawnLalafell(who)) MilkByHand(who, remote.MilkByHand);
-            if(!(remote.MilkDripping || remote.PussyDripping) && !fluidRuns.ContainsKey(who)) continue;
+            if(remote.Liquids.MilkByHand != 0 && Presence.Has(who) && !DrawnLalafell(who)) MilkByHand(who, remote.Liquids.MilkByHand);
+            if(!(remote.Liquids.MilkDripping || remote.Liquids.PussyDripping) && !fluidRuns.ContainsKey(who)) continue;
             var runs = FluidRunsOf(who);
-            runs.Milk.Steady = remote.MilkDripping;
-            runs.Squirt.Steady = remote.PussyDripping;
-            if(remote.MilkDripping) runs.Milk.DripUntil = Math.Max(runs.Milk.DripUntil, now + 0.5);
-            if(remote.PussyDripping) runs.Squirt.DripUntil = Math.Max(runs.Squirt.DripUntil, now + 0.5);
+            runs.Milk.Steady = remote.Liquids.MilkDripping;
+            runs.Squirt.Steady = remote.Liquids.PussyDripping;
+            if(remote.Liquids.MilkDripping) runs.Milk.DripUntil = Math.Max(runs.Milk.DripUntil, now + 0.5);
+            if(remote.Liquids.PussyDripping) runs.Squirt.DripUntil = Math.Max(runs.Squirt.DripUntil, now + 0.5);
         }
         foreach(var (who, runs) in fluidRuns) {
             if(who == 0) continue;   // (yours already drawn, before the actors')

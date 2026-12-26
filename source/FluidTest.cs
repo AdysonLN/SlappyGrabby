@@ -101,7 +101,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
     private FluidLook FluidLookOf(nint who) {
         if(who == (SelfActor()?.Address ?? 0)) return FluidLookFrom(needs.SettingsFor(who));   // (yours - or, posed as an actor with its own, those)
         if(FluidActor(who)) return FluidLookFrom(needs.SettingsFor(who));   // (an actor of yours: its own settings)
-        return needs.RemoteFor(who)?.Fluids ?? new FluidLook();
+        return needs.RemoteFor(who)?.Liquids.Fluids ?? new FluidLook();
     }
 
     private static FluidLook FluidLookFrom(Settings c) {

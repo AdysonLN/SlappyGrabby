@@ -45,7 +45,7 @@ internal sealed class OwnPoint(Vector3 rest, Vector3 restNormal, int[] slots, fl
 // with no surface (yet), or no skin read: Slappy's skin points, as with the setting off.
 //  - (UI) UpdateMeasured asks for the surfaces of those in shotPeople and in a DPS with you;
 //  - (the bone update) all the rest here.
-internal sealed class ShotHits(SkinNow skinNow, Func<bool> measuredSpots, Func<HashSet<(nint From, nint On)>> refusedShots) {
+internal sealed class ShotHits(SkinNow skinNow, Func<bool> measuredSpots, Func<IReadOnlySet<(nint From, nint On)>> refusedShots) {
     /// <summary>Where a piece landed: whose skin, which of its points (in which reading of it), where (world) and the way it
     /// faces - and the place itself, where it was met on the measured body.</summary>
     internal readonly record struct ShotLanding(nint Actor, int Vertex, int Read, Vector3 At, Vector3 Normal, OwnPoint? Own);

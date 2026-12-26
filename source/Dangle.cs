@@ -282,7 +282,7 @@ internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, R
     }
 
     internal static void ReceiveDangle(RemotePlayer remote, JsonElement d) {
-        remote.Dangle = d.TryGetProperty("dg", out var parts) && parts.ValueKind == JsonValueKind.Number && parts.TryGetInt32(out var mask) ? mask & LooseAll : 0;
+        remote.Dangles.Dangle = d.TryGetProperty("dg", out var parts) && parts.ValueKind == JsonValueKind.Number && parts.TryGetInt32(out var mask) ? mask & LooseAll : 0;
         var strength = new float[LooseParts];
         Array.Fill(strength, 1f);
         if(d.TryGetProperty("dgs", out var list) && list.ValueKind == JsonValueKind.Array) {
@@ -293,10 +293,10 @@ internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, R
                 i++;
             }
         }
-        remote.DangleStrength = strength;
+        remote.Dangles.DangleStrength = strength;
         int SideOff(string key) => d.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var bits) ? bits : 0;
-        remote.DangleSides = DangleSideBits(SideOff("dgl"), SideOff("dgr"));
-        remote.DangleStyle = d.TryGetProperty("dgy", out var st) && st.ValueKind == JsonValueKind.Number && st.TryGetInt32(out var styleAt) ? Math.Clamp(styleAt, 0, LooseStyles.Length - 1) : 0;
+        remote.Dangles.DangleSides = DangleSideBits(SideOff("dgl"), SideOff("dgr"));
+        remote.Dangles.DangleStyle = d.TryGetProperty("dgy", out var st) && st.ValueKind == JsonValueKind.Number && st.TryGetInt32(out var styleAt) ? Math.Clamp(styleAt, 0, LooseStyles.Length - 1) : 0;
     }
 
     private readonly Dictionary<nint, LooseRun> looseRunsPenis = ByAddress.Map<LooseRun>();
@@ -313,11 +313,11 @@ internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, R
             if(b.Weight > 0.25f && Presence.Has(floating)) DangleOne(floating, BalloonLoose & only, BalloonLooseStrength, now, runs, Math.Max(BalloonLooseStyle, 0));
         if(SelfActor() is { } self && others.MineFor(self.Address) && !others.BalloonDangles(self.Address)) DangleOne(self.Address, others.InPvPMatch() ? 0 : (config.DangleParts & only) | MySideBits(config), DangleStrengths(config), now, runs, config.DangleStyle);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Dangle & only) != 0 && !others.BalloonDangles(remote.Owner) && Presence.Has(remote.Owner)) DangleOne(remote.Owner, (remote.Dangle & only) | remote.DangleSides, remote.DangleStrength, now, runs, remote.DangleStyle);
+            if(remote.Owner != 0 && (remote.Dangles.Dangle & only) != 0 && !others.BalloonDangles(remote.Owner) && Presence.Has(remote.Owner)) DangleOne(remote.Owner, (remote.Dangles.Dangle & only) | remote.Dangles.DangleSides, remote.Dangles.DangleStrength, now, runs, remote.Dangles.DangleStyle);
         // (GPose: actors with their own settings - their dangling as they're set; and, out of it, actors of your own)
         if(others.SceneMode() && !others.InPvPMatch())
             foreach(var style in actorSettings.Styles)
-                if(style.Owner != 0 && (style.Dangle & only) != 0 && Presence.Has(style.Owner)) DangleOne(style.Owner, (style.Dangle & only) | style.DangleSides, style.DangleStrength, now, runs, style.DangleStyle);
+                if(style.Owner != 0 && (style.Dangles.Dangle & only) != 0 && Presence.Has(style.Owner)) DangleOne(style.Owner, (style.Dangles.Dangle & only) | style.Dangles.DangleSides, style.Dangles.DangleStrength, now, runs, style.Dangles.DangleStyle);
         // (on the NPCs nearby too, as you have it set - and the actors in a cutscene: the nearest few to the camera)
         if(config.DangleNpcs && !others.InPvPMatch() && (config.DangleParts & only) != 0) {
             var cutscene = others.InCutscene() && !Client.IsGPosing;

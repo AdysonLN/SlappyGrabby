@@ -37,7 +37,7 @@ internal static unsafe class GroupCases {
             nint[] Around() { h.Call("cumGroup.Update"); return (nint[])h.Get("cumGroup.around")!; }
             string Sent() => (string)h.Call("cumGroup.State")!;
             string Told() { var all = string.Join("|", said); said.Clear(); return all; }
-            HashSet<string> Denies(object part) => (HashSet<string>)Headless.Field(part.GetType(), "TouchDenies")!.GetValue(part)!;
+            HashSet<string> Denies(object part) => (HashSet<string>)Headless.PairValue(part, "TouchDenies")!;
             string mine = Ident("Testa Probe"), pals = Ident("Proba Secunda");
 
             Told();

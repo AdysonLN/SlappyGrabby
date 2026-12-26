@@ -200,7 +200,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which pairs say they have it.</summary>
-    private HashSet<string> RpWhoSays(string key) => remotes.Values.Where(r => r.RpProps.Exists(s => s.Key == key)).Select(r => r.Uid).ToHashSet();
+    private HashSet<string> RpWhoSays(string key) => remotes.Values.Where(r => r.Props.RpProps.Exists(s => s.Key == key)).Select(r => r.Uid).ToHashSet();
 
     private const int RpRefusals = 5;                      // (a pair's claims on one thing: after so many it's theirs)
 
@@ -213,15 +213,15 @@ public sealed partial class Plugin {
         if(config.RpLetIn || item.P.Placed || item.Key.Length == 0) return;
         var to = props.Scene?.OutFor(item.P.Id)?.To;
         var given = false;
-        foreach(var remote in remotes.Values) if(remote.Owner == to) foreach(var said in remote.RpProps) given |= said.Key == item.Key && RpNewer((said.Touched, said.Host), (item.Touched, item.Host));
+        foreach(var remote in remotes.Values) if(remote.Owner == to) foreach(var said in remote.Props.RpProps) given |= said.Key == item.Key && RpNewer((said.Touched, said.Host), (item.Touched, item.Host));
         var above = item.Touched;
         foreach(var remote in remotes.Values) {
             if(remote.Owner == to || item.StillSay?.Contains(remote.Uid) == true || item.Refused?.GetValueOrDefault(remote.Uid) >= RpRefusals) continue;
-            for(var i = remote.RpProps.Count - 1; i >= 0; i--) {
-                var said = remote.RpProps[i];
+            for(var i = remote.Props.RpProps.Count - 1; i >= 0; i--) {
+                var said = remote.Props.RpProps[i];
                 if(said.Key != item.Key || said.Touched <= item.Touched) continue;
                 // (taken by the one it's held out to in the same moment: theirs, and theirs to refuse this)
-                if(given) { remote.RpProps.RemoveAt(i); continue; }
+                if(given) { remote.Props.RpProps.RemoveAt(i); continue; }
                 above = Math.Max(above, said.Touched);
                 (item.Refused ??= new())[remote.Uid] = item.Refused.GetValueOrDefault(remote.Uid) + 1;
             }
@@ -232,8 +232,8 @@ public sealed partial class Plugin {
     /// <summary>(Before anything of theirs is looked at) something you have, or somebody else has, that's in a pair's hand now: over to that.</summary>
     private void RpPassedOn() {
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || remote.RpProps.Count == 0 || !ObjectAlive(remote.Owner)) continue;
-            foreach(var said in remote.RpProps) {
+            if(remote.Owner == 0 || remote.Props.RpProps.Count == 0 || !ObjectAlive(remote.Owner)) continue;
+            foreach(var said in remote.Props.RpProps) {
                 if(said.Key.Length == 0 || said.Side is not (0 or 1) || rpTheirs.ContainsKey((remote.Uid, said.Number))) continue;
                 RpItem? item = null;
                 foreach(var one in props.All) if(one.Key == said.Key && !one.Going) { item = one; break; }
@@ -252,9 +252,9 @@ public sealed partial class Plugin {
     private string RpSharingSays() => rpShareSay is { } say && clock.Elapsed.TotalSeconds < say.Till ? $",\"rph\":[\"{say.Key}\",{say.What},{say.N}]" : string.Empty;
 
     private static void RpSharingHears(RemotePlayer remote, JsonElement d) {
-        remote.RpShares = null;
+        remote.Props.RpShares = null;
         if(!d.TryGetProperty("rph", out var one) || one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 3 || one[0].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key) return;
-        if(one[1].NumInt32(out var what) && one[2].NumInt32(out var n) && what is >= -1 and <= 3) remote.RpShares = (key, what, n);
+        if(one[1].NumInt32(out var what) && one[2].NumInt32(out var n) && what is >= -1 and <= 3) remote.Props.RpShares = (key, what, n);
     }
 
     /// <summary>Whom something's done with - known to the scene from then on.</summary>
@@ -271,24 +271,24 @@ public sealed partial class Plugin {
         RpFedStep(scene, me.Address);
         // a pair's hand on its way to something that's held out - or: not now
         foreach(var remote in remotes.Values) {
-            if(remote.RpShares is not { } says) { remote.RpSharesAt = 0; continue; }
+            if(remote.Props.RpShares is not { } says) { remote.Props.RpSharesAt = 0; continue; }
             if(!RpCanWith(remote.Owner) || RpByKey(says.Key) is not (not 0 and var id)) continue;
             if(says.What == 2) {
                 // (their flame at yours: seen there a little before it's seen here)
-                if(remote.RpSharesSeen == says.N) continue;
-                remote.RpSharesSeen = says.N;
+                if(remote.Props.RpSharesSeen == says.N) continue;
+                remote.Props.RpSharesSeen = says.N;
                 if(config.RpLetIn && props.Find(id, out var burns) && burns.From.Length == 0 && PropScene.Catches(burns.P) && (burns.P.Rig.Kind != "smoke" || RpLightable(burns)) &&
                    props.All.Any(i => i.P.Owner == remote.Owner && !i.P.Placed && Vector3.Distance(i.DrawnAt, burns.DrawnAt) < .6f)) rpCaught.Add(id);
             } else if(says.What == 3) {
                 // (yes, please: here as well as over there)
-                if(remote.RpSharesSeen != says.N && scene.TakesIt(id, remote.Owner)) remote.RpSharesSeen = says.N;
+                if(remote.Props.RpSharesSeen != says.N && scene.TakesIt(id, remote.Owner)) remote.Props.RpSharesSeen = says.N;
             } else if(says.What >= 0) {
-                if(remote.RpSharesSeen == says.N && remote.RpSharesAt == 0) continue;
+                if(remote.Props.RpSharesSeen == says.N && remote.Props.RpSharesAt == 0) continue;
                 if(!propHands.RpTrack(remote.Owner)) continue;
                 // (held out here a moment later than there: tried till it is)
-                if(scene.TakeHold(id, remote.Owner, RpHand(says.What))) (remote.RpSharesSeen, remote.RpSharesAt) = (says.N, 0); else remote.RpSharesAt = now;
-            } else if(remote.RpSharesSeen != says.N) {
-                remote.RpSharesSeen = says.N;
+                if(scene.TakeHold(id, remote.Owner, RpHand(says.What))) (remote.Props.RpSharesSeen, remote.Props.RpSharesAt) = (says.N, 0); else remote.Props.RpSharesAt = now;
+            } else if(remote.Props.RpSharesSeen != says.N) {
+                remote.Props.RpSharesSeen = says.N;
                 var had = scene.Fed(id) is { Yes: true };
                 if(scene.NotNow(id) && props.Find(id, out var mine) && mine.From.Length == 0) propDoings.Say($"{RpFirstName(remote.Owner)}: {(had ? "that's enough." : "no, thanks.")}");
             }

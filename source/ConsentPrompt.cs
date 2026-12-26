@@ -4,18 +4,14 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.ImGuiNotification.EventArgs;
-using Dalamud.IoC;
-using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
-    [PluginService] public static INotificationManager Notifications { get; private set; } = null!;
-
+internal sealed partial class Consents {
     internal enum ConsentChoice { Pending, Once, Always, Deny }
 
-    internal sealed class ConsentToast(RemotePlayer player, string name, string message, bool fight, int token, Action? extra) {
+    private sealed class ConsentToast(RemotePlayer player, string name, string message, bool fight, int token, Action? extra) {
         private readonly nint actor = player.BoundActor;
         private readonly long born = Environment.TickCount64;
         private readonly IActiveNotification notification = Notifications.AddNotification(new Notification {
@@ -57,12 +53,12 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, (string Asked, double At)> consentHeard = new();
 
     // Apply a button press only when the original request is still eligible on the next update.
-    private ConsentChoice ConsentPrompt(string id, RemotePlayer remote, string name, string message, int token = 0, Action? extra = null) {
+    internal ConsentChoice ConsentPrompt(string id, RemotePlayer remote, string name, string message, int token = 0, Action? extra = null) {
         // (one at a time, whoever asks: the others wait their turn - ConsentRules.cs)
         if(!ConsentTurn(id, remote.Uid, message, token, out var armed)) return ConsentChoice.Pending;
         ConsentSoundFor(id, remote, name, message, consentLine[0]);
         var given = ConsentShown(id, remote, name, message, token, extra, armed);
-        if(given != ConsentChoice.Pending) Log.Act("consent", $"{Who(remote)}, about {new OurText(id)}: {given}");
+        if(given != ConsentChoice.Pending) Log.Act("consent", $"{around.Who(remote)}, about {new OurText(id)}: {given}");
         return given;
     }
 
@@ -109,7 +105,7 @@ public sealed partial class Plugin {
         fresh &= !turn.Heard;
         turn.Heard = true;
         if(!fresh) return;
-        Log.Act("consent", $"{Who(remote)} asks you about {new OurText(id)}");
+        Log.Act("consent", $"{around.Who(remote)} asks you about {new OurText(id)}");
         PlayConsentSound(config.ConsentSound);
     }
 
@@ -120,7 +116,7 @@ public sealed partial class Plugin {
         catch(Exception ex) { Log.Warning($"[consent] sound {sound}: {ex}"); }
     }
 
-    private void CloseConsentToasts(bool all = false) {
+    internal void CloseConsentToasts(bool all = false) {
         foreach(var (id, toast) in consentToasts) {
             if(!all && config.Enabled && config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast && toast.Seen) {
                 toast.Seen = false;

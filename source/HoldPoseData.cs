@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // against its hand. In between the two sizes: blended. A = the smaller one (the lead), B = the other.
 // On the body (arms round each other): each hand lies on the other one's body instead - a spot kept against one of
 // their joints, in their own axes, in their arm lengths.
-public sealed partial class Plugin {
+internal static class HoldPoseData {
     internal sealed class HoldHand {
         public int ASide, BSide;                       // which hand of each it was solved for (0 left, 1 right)
         public float Along, BelowA, BelowB, Forward;   // the meeting spot: how far along between the shoulders, how far below each (its own arms), how far forward
@@ -31,11 +31,14 @@ public sealed partial class Plugin {
         public HoldHand[] Same = Array.Empty<HoldHand>(), Tall = Array.Empty<HoldHand>();
     }
 
-    private static readonly string[] HoldJoints = { "j_hito_a", "j_hito_b", "iv_hito_c", "j_naka_a", "j_naka_b", "iv_naka_c", "j_kusu_a", "j_kusu_b", "iv_kusu_c", "j_ko_a", "j_ko_b", "iv_ko_c", "j_oya_a", "j_oya_b" };
+    /// <summary>The ways of holding hands, in the order /slappy cpose goes: hand in hand ones, then both hands.</summary>
+    internal static string HoldName(int kind, bool facing) => kind >= 0 ? HoldKinds[kind].Name : facing ? "Both hands" : "Hand in hand";
+
+    internal static readonly string[] HoldJoints = { "j_hito_a", "j_hito_b", "iv_hito_c", "j_naka_a", "j_naka_b", "iv_naka_c", "j_kusu_a", "j_kusu_b", "iv_kusu_c", "j_ko_a", "j_ko_b", "iv_ko_c", "j_oya_a", "j_oya_b" };
 
     // (-1: the plain one, as it's always been - HandMeet / FaceMeet)
-    private static readonly int[] SideKinds = { -1, 0, 1, 2 };
-    private static readonly int[] FaceKinds = { -1, 3, 4, 5 };
+    internal static readonly int[] SideKinds = { -1, 0, 1, 2 };
+    internal static readonly int[] FaceKinds = { -1, 3, 4, 5 };
 
     internal static readonly HoldKind[] HoldKinds = {
         new HoldKind { Name = "held by the fingers",

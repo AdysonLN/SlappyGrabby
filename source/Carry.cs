@@ -61,14 +61,11 @@ internal readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, 
 // arms hold the first) - and someone carried can carry others in turn. Never in a duty, PvP or GPose; players:
 // only pairs who said yes; NPCs: anyone with a person's body (on your screen only).
 internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
-    CarryPoser poser, Carrying.CarryPeople people, Carrying.CarryPermissions consent, Action Save) {
+    CarryPoser poser, Carrying.CarryPeople people, Consents consents, Action Save) {
     internal delegate string? CarryPairUid(string ident, out string why);
     internal sealed record CarryPeople(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf, CarryPairUid PairUidHere,
         Func<nint, nint> PairOfCopy, Func<nint, nint> RealOf, Func<nint, bool> IsNpcCopy, Func<nint, nint> LedKey,
         Func<nint, bool> LocalOne, Func<nint, bool> IsPlayer, Func<bool> SelfRiding, Func<bool> NoFollowHere, Func<string?> Dragging);
-    internal sealed record CarryPermissions(Func<string, bool> CarryWhitelisted, Func<char, string, bool, bool> OnceOn,
-        Func<RemotePlayer, string, string, ConsentChoice> Prompt, Func<string, string, AutoPairPref?> AutoPrefMakeForUid,
-        Func<string, bool> LewdOk, Func<string, bool> LewdDenied, Action<string, string> LewdAlways, Action<string> LewdOnce, Action<string, DateTime> DenyLewd);
 
     /// <summary>One you carry (or have asked to).</summary>
     internal sealed class CarryOne {
@@ -90,12 +87,6 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     private readonly List<CarryOne> carries = new();
     private nint carriedByOwner;              // the pair carrying you, agreed: you walk with them (WalkWithPair.cs)
     private int carriedSlot;                  // (...and which of theirs you are)
-    private readonly HashSet<string> carryOnce = new();
-    private readonly HashSet<string> tailDragOnce = new();   // (a yes once to being dragged by the tail: its own - not one to being carried)
-    private readonly Dictionary<string, DateTime> carryDenied = new();
-    private string carryAsking = string.Empty;
-    private bool carryAskingLewd;             // (...said yes to, but not to the 18+ way of it)
-    private bool carryAskingByTail;           // (...to drag you along by your tail, not to carry you - TailDrag.cs)
 
     private const float CarryPickUpWithin = 2f;   // (how close you have to stand to pick someone up)
 
@@ -159,8 +150,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         unsafe { if(who != 0 && (IsMinion(who) || Pose(who, out _) == null)) { Say("[Slappy & Grabby] only someone with a body like yours can be carried."); return; } }
         var onCarrier = who != 0 && carriedByOwner != 0 && (who == carriedByOwner || people.RemoteFor(who) is { } aimed && aimed.Owner == carriedByOwner);
         if(carriedByOwner != 0 && (onCarrier || (who == 0 && carries.Count == 0)) && people.RemoteFor(carriedByOwner) is { } by) {
-            carryDenied[by.Uid] = DateTime.UtcNow.AddSeconds(20);
-            carryOnce.Remove(by.Uid);
+            consents.EndCarryConsent(by.Uid, tail: false);
             Say("[Slappy & Grabby] you got down - they can't pick you up again for 20 seconds.");
             return;
         }
@@ -240,9 +230,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         foreach(var remote in remotes.Values) {
             // (and dragged by the tail: you pull free - TailDrag.cs)
             if(!remote.Carry.Has(mine) && !(self != 0 && DragsMyTail(remote, self, false))) continue;
-            carryDenied[remote.Uid] = DateTime.UtcNow.AddSeconds(20);
-            carryOnce.Remove(remote.Uid);
-            tailDragOnce.Remove(remote.Uid);
+            consents.EndCarryConsent(remote.Uid, tail: true);
         }
     }
 
@@ -274,23 +262,6 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         }
         CarryNext(Targets.Target is { } target && CarryOf(target.Address) is { } aimed ? aimed : carries.OrderBy(c => c.Slot).First());
         return true;
-    }
-
-    internal bool CarryAccepted(string uid) => !(carryDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) && (carryOnce.Contains(uid) || consent.CarryWhitelisted(uid));
-    // (dragged by the tail: the same tick and no, its own yes once)
-    internal bool TailDragAccepted(string uid) => !(carryDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) && (tailDragOnce.Contains(uid) || consent.CarryWhitelisted(uid));
-
-    internal (bool Carry, bool Tail) CarryOnceFor(string uid) => (carryOnce.Contains(uid), tailDragOnce.Contains(uid));
-
-    internal void RestoreCarryOnce(string uid, bool carry, bool tail) {
-        if(carry) { carryOnce.Add(uid); consent.OnceOn('c', uid, true); }
-        if(tail) { tailDragOnce.Add(uid); consent.OnceOn('t', uid, true); }
-    }
-
-    internal void ForgetCarry(string uid) {
-        carryOnce.Remove(uid);
-        tailDragOnce.Remove(uid);
-        if(carryAsking == uid) carryAsking = string.Empty;
     }
 
     // ---------------------------------------------------------------- the list (/slappy carries)
@@ -506,11 +477,11 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
 
     // ---------------------------------------------------------------- every frame (UI)
 
-    internal readonly record struct CarryRequests(nint By, int Slot, string Asking, bool Lewd);
+    internal readonly record struct CarryRequests(nint By, int Slot, string Asking, ConsentKind For);
 
     internal void CarryWithoutPlayer() {
         EndCarryFollow();
-        carryAsking = string.Empty;
+        consents.EndCarryAsk();
         foreach(var c in carries) c.On = false;
         poser.ClearCarryPoses();
     }
@@ -565,7 +536,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         nint by = 0;
         var bySlot = 0;
         var asking = string.Empty;
-        var askingLewd = false;
+        var askingFor = ConsentKind.Carry;
         // the pairs': each one's carrying you (if you said yes) or other pairs (if those did)
         if(!off)
             foreach(var remote in remotes.Values) {
@@ -577,15 +548,15 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                     if(to == mine) {
                         withMe = true;
                         if(CarryOf(remote.Owner) != null) continue;   // (one you carry: not carrying you at the same time)
-                        if(!CarryAccepted(remote.Uid)) {
-                            if(!(carryDenied.TryGetValue(remote.Uid, out var until) && until > DateTime.UtcNow) && (asking.Length == 0 || remote.Uid == carryAsking)) (asking, askingLewd) = (remote.Uid, false);   // (the one already asked about stays. Asked for this, not for the 18+ way someone before them wants)
+                        if(!consents.CarryAccepted(remote.Uid)) {
+                            if(consents.CarryCanAsk(remote.Uid, asking)) (asking, askingFor) = (remote.Uid, ConsentKind.Carry);   // (the one already asked about stays, with their own question)
                             continue;
                         }
                         if(by != 0) continue;   // (carried by one at a time)
                         by = remote.Owner;
                         bySlot = slot;
-                        var lewd = kind == CarryData.UpsideDown && !consent.LewdOk(remote.Uid);   // (the 18+ way: a yes of its own)
-                        if(lewd && asking.Length == 0 && !consent.LewdDenied(remote.Uid)) { asking = remote.Uid; askingLewd = true; }
+                        var lewd = kind == CarryData.UpsideDown && !consents.LewdOk(remote.Uid);   // (the 18+ way: a yes of its own)
+                        if(lewd && asking.Length == 0 && !consents.LewdToldNo(remote.Uid)) (asking, askingFor) = (remote.Uid, ConsentKind.Lewd);
                         active.Add(new(remote.Owner, self, lewd ? 0 : kind, theirFit));
                         if(!side.Said) {
                             side.Said = true;
@@ -599,7 +570,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                 }
                 if(!withMe) side.Said = false;
             }
-        return new(by, bySlot, asking, askingLewd);
+        return new(by, bySlot, asking, askingFor);
     }
 
     internal void FindSceneCarries(List<ActiveCarry> active) {
@@ -611,25 +582,17 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     internal string TailDragAsking(nint self) {
         // (a pair's hand on your tail to drag you along by it - asked as carrying is: TailDrag.cs)
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && DragsMyTail(remote, self, false) && !TailDragAccepted(remote.Uid) &&
-               !(carryDenied.TryGetValue(remote.Uid, out var dragDeniedUntil) && dragDeniedUntil > DateTime.UtcNow)) return remote.Uid;
+            if(remote.Owner != 0 && DragsMyTail(remote, self, false) && !consents.TailDragAccepted(remote.Uid) &&
+               !consents.CarryToldNo(remote.Uid, DateTime.UtcNow)) return remote.Uid;
         return string.Empty;
     }
 
     internal void CarryAnswers(nint self, string mine, CarryRequests pairs, string tail) {
-        if(carryOnce.Count > 0 || tailDragOnce.Count > 0) ExpireCarryOnce(self, mine);
+        consents.KeepCarryOnce(mine, self);   // (whoever stopped asking: their "yes" is used up)
         carriedByOwner = pairs.By;
         carriedSlot = pairs.Slot;
-        carryAskingByTail = tail.Length > 0;
-        carryAsking = carryAskingByTail ? tail : pairs.Asking;
-        carryAskingLewd = pairs.Lewd;
-        if(carryAsking.Length > 0) DrawCarryPrompt();
-    }
-
-    private void ExpireCarryOnce(nint self, string mine) {
-        // (whoever stopped asking: their "yes" is used up)
-        if(carryOnce.Count > 0) carryOnce.RemoveWhere(uid => !consent.OnceOn('c', uid, remotes.TryGetValue(uid, out var r) && r.Carry.Has(mine)));
-        if(tailDragOnce.Count > 0) tailDragOnce.RemoveWhere(uid => !consent.OnceOn('t', uid, remotes.TryGetValue(uid, out var r) && DragsMyTail(r, self, false)));
+        if(tail.Length > 0) consents.DrawCarryPrompt(tail, ConsentKind.TailDrag);
+        else consents.DrawCarryPrompt(pairs.Asking, pairs.For);
     }
 
     internal void UpdateCarryPoses(nint self, double now, float dt, List<ActiveCarry> active) {
@@ -687,46 +650,6 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         poser.RetargetCarryPose(from, to);
     }
 
-    private void DrawCarryPrompt() {
-        if(!remotes.TryGetValue(carryAsking, out var remote) || remote.Owner == 0) return;
-        var name = people.NameOf(remote.Owner);
-        if(config.AutoDenyCarry && !config.DefCarryOk) {
-            carryDenied[carryAsking] = DateTime.UtcNow.AddSeconds(20);
-            if(LoggingOn) Log.Information($"[carry] {APair(remote.Uid)}: denied (auto)");
-            carryAsking = string.Empty;
-            return;
-        }
-        if(carryAskingLewd) {
-            var so = config.AutoDenyDps && !config.DefDpsOk ? ConsentChoice.Deny : consent.Prompt(remote, name, "wants to carry you upside down (18+).");
-            if(so == ConsentChoice.Always) consent.LewdAlways(carryAsking, name);
-            if(so == ConsentChoice.Once) consent.LewdOnce(carryAsking);
-            if(so == ConsentChoice.Deny) consent.DenyLewd(carryAsking, DateTime.UtcNow.AddSeconds(60));
-            if(so != ConsentChoice.Pending) carryAsking = string.Empty;
-            return;
-        }
-        var message = carryAskingByTail ? "wants to drag you along by your tail." : "wants to pick you up and carry you.";
-        var answer = consent.Prompt(remote, name, message);
-        if(answer == ConsentChoice.Always) {
-            // (a pair: its Carry tick; an auto pair: theirs - in the Auto-Pairs list)
-            if(config.SyncPairs.FirstOrDefault(p => p.Uid == carryAsking) is { } pair) pair.CarryOk = true;
-            else if(consent.AutoPrefMakeForUid(carryAsking, name) is { } auto) { auto.CarryOk = true; auto.Own |= OwnCarry; }
-            else (carryAskingByTail ? tailDragOnce : carryOnce).Add(carryAsking);
-            Save();
-            Log.Information($"[carry] {APair(remote.Uid)}: accepted always");
-            carryAsking = string.Empty;
-        }
-        if(answer == ConsentChoice.Once) {
-            (carryAskingByTail ? tailDragOnce : carryOnce).Add(carryAsking);
-            Log.Information($"[carry] {APair(remote.Uid)}: accepted");
-            carryAsking = string.Empty;
-        }
-        if(answer == ConsentChoice.Deny) {
-            carryDenied[carryAsking] = DateTime.UtcNow.AddSeconds(20);
-            Log.Information($"[carry] {APair(remote.Uid)}: denied");
-            carryAsking = string.Empty;
-        }
-    }
-
     // ---------------------------------------------------------------- sync
 
     internal string CarryState() {
@@ -767,19 +690,19 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         foreach(var remote in remotes.Values) {
             // (dragging you by the tail: the same yes / no - TailDrag.cs)
             if(remote.Owner == 0 || !(remote.Carry.Has(mine) || (self != 0 && DragsMyTail(remote, self, false))) || people.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
-            var carryYes = remote.Carry.Has(mine) && CarryAccepted(remote.Uid) && CarryOf(remote.Owner) == null;
-            var dragYes = self != 0 && DragsMyTail(remote, self, false) && TailDragAccepted(remote.Uid);
+            var carryYes = remote.Carry.Has(mine) && consents.CarryAccepted(remote.Uid) && CarryOf(remote.Owner) == null;
+            var dragYes = self != 0 && DragsMyTail(remote, self, false) && consents.TailDragAccepted(remote.Uid);
             if(carryYes || dragYes) (yes ??= new()).Add(ident);
             // (a yes to the one isn't a yes to the other: which it is, on its own - an older version takes it for both)
             if(carryYes != dragYes) (carryYes ? carryOnly ??= new() : tailOnly ??= new()).Add(ident);
-            else if(carryDenied.TryGetValue(remote.Uid, out var until) && until > now) (no ??= new()).Add(ident);
+            else if(consents.CarryToldNo(remote.Uid, now)) (no ??= new()).Add(ident);
         }
         if(yes != null) text.Append(",\"cyk\":[").Append(string.Join(',', yes.Select(i => $"\"{i}\""))).Append(']');
         if(tailOnly != null) text.Append(",\"cyd\":[").Append(string.Join(',', tailOnly.Select(i => $"\"{i}\""))).Append(']');
         if(carryOnly != null) text.Append(",\"cyc\":[").Append(string.Join(',', carryOnly.Select(i => $"\"{i}\""))).Append(']');
         List<string>? notSo = null;
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && remote.Carry.Carries.Exists(c => c.To == mine && c.Kind == CarryData.UpsideDown) && !consent.LewdOk(remote.Uid) && people.IdentOf(remote.Owner) is { Length: > 0 } ident) (notSo ??= new()).Add(ident);
+            if(remote.Owner != 0 && remote.Carry.Carries.Exists(c => c.To == mine && c.Kind == CarryData.UpsideDown) && !consents.LewdOk(remote.Uid) && people.IdentOf(remote.Owner) is { Length: > 0 } ident) (notSo ??= new()).Add(ident);
         if(notSo != null) text.Append(",\"cyb\":[").Append(string.Join(',', notSo.Select(i => $"\"{i}\""))).Append(']');
         if(no != null) text.Append(",\"cyn\":[").Append(string.Join(',', no.Select(i => $"\"{i}\""))).Append(']');
         return text.ToString();

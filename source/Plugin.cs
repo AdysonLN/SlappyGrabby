@@ -18,6 +18,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     [PluginService] public static ICommandManager Commands { get; private set; } = null!;
     [PluginService] public static IObjectTable Objects { get; private set; } = null!;
     [PluginService] public static IPluginLog RawLog { get; private set; } = null!;
+    [PluginService] public static INotificationManager Notifications { get; private set; } = null!;
     [PluginService] public static IChatGui Chat { get; private set; } = null!;
     public static readonly GatedLog Log = new(() => RawLog);
     /// <summary>Logging on (Settings.DebugLog) - off, the plugin logs nothing but errors.</summary>
@@ -76,6 +77,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal bool EditingAnActor => actorSettings.EditingAnActor;
     private Settings? MineToo => actorSettings.MineToo;
     private readonly Names names;
+    private readonly Consents consents;
+    private readonly HoldPoses holdPoses;
     private readonly SkinNow skinNow, ghostSkin;
     private readonly CreatureSkins creatures = new();
     private readonly LeashPoints leashPoints;
@@ -195,15 +198,19 @@ public sealed partial class Plugin : IDalamudPlugin {
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
         store = new SettingsStore(Interface.ConfigFile.FullName, () => actorSettings!.ToSave(), SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
-        holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld));
+        holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld),
+            remotes.Values, who => companions!.PairOfCopy(who), who => bothFaceNow.Add(LedKey(who)));
+        holdPoses = new HoldPoses(holds, GposeOriginalOf, who => companions!.PairOfCopy(who), RemoteFor, IdentOf);
         carryPoser = new CarryPoser(scene, new(who => companions!.PairOfCopy(who), GposeCopyOf, who => companions!.CopyOf(who, swappedOnly: true)),
             new(CarryPhoneSide, who => phonePlaced.TryGetValue(who, out var placed) ? placed : null, PlacePhone, NoteLowered),
             () => handPoser!, FightRestBones);
+        consents = new Consents(mainConfig, remotes,
+            new(() => syncUid, syncPeers, byIdent, PinDays, AutoPrefFor, AutoPrefMake, AutoPrefAs, AutoPrefForUid, AutoPrefMakeForUid),
+            new(RemoteFor, who => companions!.PairOfCopy(who), NameOf, IdentOf, Who, IsPlayer, IsPair, LocalOne, () => StrangersTest, IAskHands, ReleaseHandsOn),
+            new(leashLines, FreeFor, line => TakeLeashOff(line, quiet: true), () => walker!.Unlock()), Save);
         carrying = new Carrying(mainConfig, scene, holds, remotes, byIdent, carryPoser,
             new(RemoteFor, IdentOf, NameOf, PairUidHere, who => companions!.PairOfCopy(who), who => companions!.RealOf(who), who => companions!.IsNpcCopy(who), LedKey, LocalOne, IsPlayer, SelfRiding, () => NoFollowHere, () => tailDrag?.Name),
-            new(CarryWhitelisted, OnceOn, (remote, name, message) => ConsentPrompt("carry", remote, name, message), AutoPrefMakeForUid,
-                LewdOk, uid => lewdDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow, LewdAlways, uid => lewdOnce.Add(uid), (uid, until) => lewdDenied[uid] = until),
-            Save);
+            consents, Save);
         actorSettings = new ActorSettings(mainConfig, scene, RemoteFor, RebuildStyle);
         weaponFollow = new WeaponFollow(scene, Time, ex => frameLists?.Bones.Say("weapons couldn't be noted", "weapons", ex));
         names = new Names(NameOf, actor => companions!.PairOfCopy(actor), LogActor, LogPair);
@@ -211,7 +218,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         heldFaces = new HeldFaces(scene, remotes);
         facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);
         faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver), (who, face) => drool!.OnFace(who, face));
-        crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
+        crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouching.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
         unsafe {
             cages = new Cages(() => mainConfig.Cages, RemoteFor, who => SceneMode && actorSettings.Own(who) is { } own ? own : null, SettingsFor, HipFrame);
             leaning = new Leaning(crouching, scene, new(LipsClicked, who => SelfActor() is { } me && me.Address == who ? hands : RemoteFor(who)?.Hands, scene.InCarryPose),
@@ -244,10 +251,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, voiceTakes, () => propEffects!.Loops());
         var whose = actorSettings;
         knots = new Knots(whose);
-        cumGroup = new CumGroup(mainConfig, remotes, new() { Pair = RemoteFor, Refused = TouchRefused, Allowed = PairTouchAllowed, Ident = IdentOf, Name = NameOf, NotHere = () => NoFollowHere });
+        cumGroup = new CumGroup(mainConfig, remotes, new() { Pair = RemoteFor, Refused = consents.TouchRefused, Allowed = consents.PairTouchAllowed, Ident = IdentOf, Name = NameOf, NotHere = () => NoFollowHere });
         fluidLooks = new FluidLooks(whose);
         keptOwners = new KeptOwners(() => copyForTests!.Address);
-        shotHits = new ShotHits(skinNow, () => config.MeasuredSpots, () => shotRefused);
+        shotHits = new ShotHits(skinNow, () => config.MeasuredSpots, () => consents.ShotRefusals);
         cumEyes = new CumEyes(() => config, KeptSyncTouched, KeptSyncEyeHit);
         var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = shotHits.SkinSpotNow, ShotLook = () => CumShotLook, ShotUntil = () => shots!.Until });
         keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShotHits.ShooterOf, CleanFluids = CleanFluids, UpdateSweeping = now => sweeps!.UpdateSweeping(now),
@@ -328,13 +335,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsBender = MakeDpsBender();
         testToy = MakeTestToy();
         placedHands = new PlacedHands(this);
-        handPoser = new HandPoser(this, holds, arms, skinNow, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, null);
-        ghostPoser = new HandPoser(this, holds, arms, ghostSkin, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, new MeasuredGlance());
+        handPoser = new HandPoser(this, holds, holdPoses, arms, skinNow, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, null);
+        ghostPoser = new HandPoser(this, holds, holdPoses, arms, ghostSkin, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, new MeasuredGlance());
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), animByOther, Who);
         animationSync = new AnimationSync(mainConfig, syncPeers, remotes, new() {
             Uid = () => syncUid, Authorized = TryGetAuthorizedOwner, NameOf = NameOf, AutoPref = AutoPrefForUid, MakeAutoPref = AutoPrefMakeForUid,
-            Fighting = () => FightActive, PhoneUp = () => phoneUp, Ask = ConsentPrompt, Save = Save
+            Fighting = () => FightActive, PhoneUp = () => phoneUp, Ask = consents.ConsentPrompt, Save = Save
         }, lineUps, dpsSpeeds, new(() => TimingIsTheirs, PoseTimedByIpc, actor => dpsPoseByIpc.Count > 0 && PosedByIpc(actor), SequenceReleaseTimed));
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
         dangles = new Dangles(scene, lineUps, remotes, actorSettings, new(MineFor, BalloonDangles, IsActor,
@@ -372,15 +379,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             SoloT = SoloT, SoloStrokeSpeed = SoloStrokeSpeed, RemoteRuns = () => toyRuns,
             RemoteShake = uid => remoteToySides.TryGetValue(uid, out var their) ? their.Shake : 1f,
         });
-        toybox = new Toybox(() => config, Save, remotes, scene, props, toyPosing, new(RemoteFor, IdentOf, LocalOne, Fingered, PenisModeOf),
-            new(DpsOkFrom, DpsToldNo, uid => dpsDenied[uid] = DateTime.UtcNow.AddSeconds(20), NameOf,
-                (remote, name) => ConsentPrompt("toy", remote, name, "wants to use a toy on you.", extra: AlwaysIsDps),
-                (uid, name) => {
-                    if(AutoPrefMakeForUid(uid, name) is not { } auto) return false;
-                    auto.DpsOk = true;
-                    auto.Own |= OwnDps;
-                    return true;
-                }));
+        toybox = new Toybox(() => config, Save, remotes, scene, props, toyPosing, new(RemoteFor, IdentOf, LocalOne, Fingered, PenisModeOf, NameOf), consents);
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propHands = MakePropHands();
         propDoings = MakePropDoings();
@@ -409,7 +408,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Log.Event("NPC copy", $"Slappy & Grabby {typeof(Plugin).Assembly.GetName().Version} loaded (keep NPCs in view: {config.KeepNpcsInView})");
         if(!ArmFewCores()) Log.Warning("[arm] APE's own number of cores kept");
         GiveAutoPrefsCodes();
-        AutoPrefsFollow();
+        consents.AutoPrefsFollow();
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
         windows.AddWindow(pairPermissions = new PairPermissionsWindow(this));
@@ -461,9 +460,10 @@ public sealed partial class Plugin : IDalamudPlugin {
             Uid = () => syncUid, Sign = () => characterSign, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,
             Shown = () => actorsShown, OfMine = ActorOfMine, Picked = ActorPicked, ActorHeld = DuoActorHeld
         }, new() {
-            Authorized = DuoAuthorized, AutoPref = AutoPrefForUid, MakeAutoPref = AutoPrefMakeForUid, Ask = ConsentPrompt, Save = Save
+            Authorized = DuoAuthorized, AutoPref = AutoPrefForUid, MakeAutoPref = AutoPrefMakeForUid, Ask = consents.ConsentPrompt, Save = Save
         });
         stateOut = MakeStateOut();
+        stateIn = MakeStateIn();
         windows.AddWindow(characterStatus.Window = new StatusWindow(mainConfig, characterStatus));
         honorificTitle = new HonorificTitle(mainConfig, () => PluginHere(Honorific).State == PluginState.Running, () => SelfLalafell);
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
@@ -560,7 +560,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private void OpenSettings() => settingsWindow.IsOpen = true;
     /// <summary>Your settings have changed: written in a moment (SettingsStore.cs).</summary>
     internal void Save() {
-        AutoPrefsFollow();   // (a default changed: the auto pairs it wasn't changed for go along - ConsentRules.cs)
+        consents.AutoPrefsFollow();   // (a default changed: the auto pairs it wasn't changed for go along - ConsentRules.cs)
         ipcSettingsTouched = true;   // (IPC: whether they're other than they were, told - IpcGpose.cs)
         store.Changed();
     }

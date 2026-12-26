@@ -16,7 +16,7 @@ public sealed partial class Plugin {
     internal int PenisModeOf(nint actor) {
         if(actor == 0) return PenisNone;
         if(cages.CageOf(actor) != null) return PenisFlaccid;   // (in a cage set up as one: a flaccid penis - Cages.cs)
-        if(actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) is { PenisMode: { } sent }) return sent;   // (theirs: "I have a penis" counted in by them)
+        if(actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) is { Soft.PenisMode: { } sent }) return sent;   // (theirs: "I have a penis" counted in by them)
         if(SaysHasPussy(actor)) return PenisNone;   // ("I have a pussy" ticked: no penis - a pussy - whatever's read)
         var read = PenisModeRead(actor);
         // ("I have a penis" ticked - yours, or an actor's: one, whatever's read off the skin - the shaft the body has the
@@ -61,6 +61,6 @@ public sealed partial class Plugin {
     }
 
     internal static void ReceivePenisMode(RemotePlayer remote, JsonElement d) {
-        remote.PenisMode = d.TryGetProperty("pm", out var m) && m.NumInt32(out var v) && v is >= -1 and <= 1 ? v : null;
+        remote.Soft.PenisMode = d.TryGetProperty("pm", out var m) && m.NumInt32(out var v) && v is >= -1 and <= 1 ? v : null;
     }
 }

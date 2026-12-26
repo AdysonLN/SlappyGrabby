@@ -122,7 +122,7 @@ internal static class Program {
         Fresh();
         Click(Left, On(other), 1);
         Check("a click: a slap", Slaps == 1 && h.Get("press") == null, Slaps);
-        var denies = pair.GetType().GetField("TouchDenies", Headless.Any)!.GetValue(pair)!;
+        var denies = Headless.PairValue(pair, "TouchDenies")!;
         var mine = Headless.PluginType.GetMethod("MyIdent", Headless.Any)!.Invoke(null, null);
         denies.GetType().GetMethod("Add")!.Invoke(denies, [mine]);
         Click(Left, On(other), 2);
@@ -206,7 +206,7 @@ internal static class Program {
         }
         Case("nothing changes", () => { }, goes: true);
         Case("their Touch goes off for you", () => {
-            var denies = pair.GetType().GetField("TouchDenies", Headless.Any)!.GetValue(pair)!;
+            var denies = Headless.PairValue(pair, "TouchDenies")!;
             denies.GetType().GetMethod("Add")!.Invoke(denies, [Headless.PluginType.GetMethod("MyIdent", Headless.Any)!.Invoke(null, null)]);
         });
         Case("they're gone", () => Headless.Around(me));

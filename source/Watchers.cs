@@ -18,7 +18,7 @@ public sealed partial class Plugin {
             // every two walking hand in hand (or on a leash) that pairs tell you of: who leads, who's led, how
             using var lent1 = Spare.List(out List<(RemotePlayer Remote, nint Leader, nint Follower, LeadInfo W)> links);
             foreach(var remote in remotes.Values) {
-                if(remote.Owner == 0 || remote.Watching is not { } watching) continue;
+                if(remote.Owner == 0 || remote.Walk.Watching is not { } watching) continue;
                 var leaderReal = companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner;
                 foreach(var w in watching) {
                     if((now - w.At).TotalSeconds > 1.5 || float.IsNaN(w.Leader.X)) continue;
@@ -173,7 +173,7 @@ public sealed partial class Plugin {
         if(leashLines.Count > 0) { leashCarrySkin = leashLines[0].Skin; leashLines.Clear(); leashCarry = true; }
         else if(leashCarry) { HideMyLeashNow(); leashCarry = false; }
         leashReachTo = 0;
-        SlipLeashes();                                  // (off pairs' leashes on your side at once - whatever theirs does)
+        consents.SlipLeashes();                                  // (off pairs' leashes on your side at once - whatever theirs does)
         letGoCount++;                                   // (sent: pairs' hands on you let go)
         letGoUntil = DateTime.UtcNow.AddSeconds(2);     // (not walking with anyone meanwhile)
         Log.Event("let go", $"let go of everything ({new OurText(why)})");

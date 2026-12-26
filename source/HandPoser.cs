@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 /// <summary>Poses the hands of one character on whatever they hold: where the palm goes (HandPoserAim.cs), the arm to it, the fingers
 /// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own: the hands you see have one,
 /// the ghost of the hand under the mouse another. <paramref name="glance"/>: the ghost's, it leaves nothing on a measured body.</summary>
-internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, TestToy testToy,
+internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, TestToy testToy,
     MeasuredGlance? glance) {
     private Settings config => old.config;
 
@@ -229,7 +229,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
         // (held by the neck: the one held does nothing with that hand - left as the game has it. Its weight none too: let
         // go, or held another way, it starts from there - not from a hold it was never drawn in)
         if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
-           old.HoldHandLeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) { hold.Weight = 0; return false; }
+           holdPoses.LeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) { hold.Weight = 0; return false; }
         if(slapHits) {
             try { hold.Strike.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex})"); }
             hold.Strike.SlapImpact = null;

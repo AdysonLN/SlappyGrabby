@@ -40,7 +40,7 @@ public sealed partial class Plugin {
     private float FreeSwingOf(nint who, nint you, int side) {
         if(who == you) return freeSwing[side];
         if(othersSwing.TryGetValue(who, out var set) && set[side] != 0) return set[side];
-        foreach(var remote in remotes.Values) if(remote.Owner == who) return remote.FreeSwing[side];
+        foreach(var remote in remotes.Values) if(remote.Owner == who) return remote.Grabs.FreeSwing[side];
         return 0;
     }
 
@@ -168,5 +168,5 @@ public sealed partial class Plugin {
         return text.ToString();
     }
 
-    internal static void ReceiveFreeElbow(RemotePlayer remote, JsonElement d) => (remote.FreeSwing[0], remote.FreeSwing[1]) = ReceiveSwing(d, "few");
+    internal static void ReceiveFreeElbow(RemotePlayer remote, JsonElement d) => (remote.Grabs.FreeSwing[0], remote.Grabs.FreeSwing[1]) = ReceiveSwing(d, "few");
 }

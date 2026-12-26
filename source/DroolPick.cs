@@ -20,7 +20,7 @@ internal sealed partial class Drool {
     private Vector3 DroolRestOf(nint actor, bool tongue) {
         if(crowdOf(actor) is { Face: not null } one) return one.DripsFrom(tongue);   // (one in your shot: their own)
         if(!whose.Mine(actor) && whose.StyleOf(actor) is { } remote)
-            return tongue ? remote.FaceTongueRest : remote.FaceLipRest;
+            return tongue ? remote.Expression.FaceTongueRest : remote.Expression.FaceLipRest;
         return tongue ? mainConfig.FaceTongueRest : mainConfig.FaceLipRest;
     }
 

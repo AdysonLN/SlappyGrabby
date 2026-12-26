@@ -79,10 +79,10 @@ internal sealed partial class PairEmotes(Leaning leaning, Dictionary<string, Rem
             a.GetArrayLength() != 7 || a[0].ValueKind != JsonValueKind.String || !a[0].ValueEquals(people.Uid()) ||
             !a[1].NumInt32(out var token) || !a[3].NumInt32(out var stage) ||
             a[4].ValueKind != JsonValueKind.Number || !a[4].TryGetInt64(out var at)) return;
-        var key = (token, (DuoStage)stage, remote.Duo != null);
-        if (remote.LastDuoTrace == key) return;
-        remote.LastDuoTrace = key;
-        Log.Trace("duo-trace", $"#{token} received {(DuoStage)stage} parsed={remote.Duo != null} ageMs={DuoNow - at} local={duoState?.Stage}");
+        var key = (token, (DuoStage)stage, remote.Emote.Duo != null);
+        if (remote.Emote.LastDuoTrace == key) return;
+        remote.Emote.LastDuoTrace = key;
+        Log.Trace("duo-trace", $"#{token} received {(DuoStage)stage} parsed={remote.Emote.Duo != null} ageMs={DuoNow - at} local={duoState?.Stage}");
     }
 
     internal void TraceDuoSent()
@@ -128,7 +128,7 @@ internal sealed partial class PairEmotes(Leaning leaning, Dictionary<string, Rem
     }
     private void ReplyDuo(RemotePlayer r, DuoState invite, bool join)
     {
-        r.AnsweredDuoToken = invite.Token;
+        r.Emote.AnsweredDuoToken = invite.Token;
         if (!join) duoRefused[r.Uid] = Environment.TickCount64 + DuoRefusedFor;
         duoState = new(r.Uid, invite.Token, invite.Kind, join ? DuoStage.Joined : DuoStage.Declined,
             DuoNow, PickPlay(), people.Sign().Face) { JoinedTick = Environment.TickCount64 };
@@ -141,8 +141,8 @@ internal sealed partial class PairEmotes(Leaning leaning, Dictionary<string, Rem
     {
         if (DuoOn || people.Uid().Length == 0 || !settings().Enabled || people.Busy()) return null;
         foreach (var r in remotes.Values)
-            if (r.Duo is { Stage: DuoStage.Invite } invite && invite.Peer == people.Uid() &&
-                invite.Token != r.AnsweredDuoToken && DuoNow - invite.At < 15000 &&
+            if (r.Emote.Duo is { Stage: DuoStage.Invite } invite && invite.Peer == people.Uid() &&
+                invite.Token != r.Emote.AnsweredDuoToken && DuoNow - invite.At < 15000 &&
                 !(duoRefused.TryGetValue(r.Uid, out var until) && Environment.TickCount64 < until) &&
                 consent.Authorized(r) && NearDuo(r)) return r;
         return null;
@@ -151,7 +151,7 @@ internal sealed partial class PairEmotes(Leaning leaning, Dictionary<string, Rem
     {
         if (duoState is not { } s)
         {
-            if (DuoOffer() is not { Duo: { } ask } from) return;
+            if (DuoOffer() is not { Emote.Duo: { } ask } from) return;
             var pair = settings().SyncPairs.Find(p => p.Uid == from.Uid);
             var policy = (pair != null ? pair.PairEmotes : consent.AutoPref(from.Uid)?.PairEmotes) ?? settings().PairEmotes;
             if (policy == Settings.EmotePolicy.Deny)
@@ -203,13 +203,13 @@ internal sealed partial class PairEmotes(Leaning leaning, Dictionary<string, Rem
         {
             End("Pair unavailable, out of range or busy."); return;
         }
-        var other = peer.Duo;
+        var other = peer.Emote.Duo;
         var matched = SameDuo(s, other, people.Uid());
         switch (s.Stage)
         {
             case DuoStage.Invite:
                 if (now - s.At > 15000) End("Invitation expired.");
-                else if (YieldInvite(s, other, people.Uid(), now) && peer.AnsweredDuoToken != other!.Token) End("");
+                else if (YieldInvite(s, other, people.Uid(), now) && peer.Emote.AnsweredDuoToken != other!.Token) End("");
                 else if (matched && other!.Stage == DuoStage.Declined) End("Invitation declined.");
                 else if (matched && other!.Stage == DuoStage.Joined) duoState = s with { Stage = DuoStage.Playing, At = now + DuoStartDelay };
                 break;
@@ -253,7 +253,7 @@ internal sealed partial class PairEmotes(Leaning leaning, Dictionary<string, Rem
         {
             var label = DuoNames[(int)s.Kind];
             var other = s.Preview?.Reply;
-            if (other == null && remotes.TryGetValue(s.Peer, out var r) && SameDuo(s, r.Duo, people.Uid())) other = r.Duo;
+            if (other == null && remotes.TryGetValue(s.Peer, out var r) && SameDuo(s, r.Emote.Duo, people.Uid())) other = r.Emote.Duo;
             if (other != null)
             {
                 var start = s.Stage == DuoStage.Playing ? s : other;

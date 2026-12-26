@@ -50,7 +50,7 @@ internal sealed partial class PairEmotes
         if (people.Uid().Length == 0) return;
         if (local is { Stage: DuoStage.Playing, Preview: null }) Play(self, people.Uid(), local, null);
         foreach (var remote in remotes.Values)
-            if (remote.Duo is { Stage: DuoStage.Playing } state && remote.Owner != 0)
+            if (remote.Emote.Duo is { Stage: DuoStage.Playing } state && remote.Owner != 0)
                 Play(remote.Owner, remote.Uid, state, remote);
 
         void Play(nint a, string uid, DuoState s, RemotePlayer? from)
@@ -58,7 +58,7 @@ internal sealed partial class PairEmotes
             RemotePlayer? to = null;
             if (s.Peer != people.Uid() && !remotes.TryGetValue(s.Peer, out to)) return;
             var b = to?.Owner ?? self;
-            var reply = to == null ? local : to.Duo;
+            var reply = to == null ? local : to.Emote.Duo;
             if (b == 0 || a == b || (a == self && from != null) || (b == self && to != null) ||
                reply is not { Stage: DuoStage.Joined } || !SameDuo(s, reply, uid)) return;
             PoseBoth(a, b, s, reply, from, to);
@@ -72,7 +72,7 @@ internal sealed partial class PairEmotes
             if (s.Kind == DuoKind.Mirror)
             {
                 if (received) reply.MarkPosed();
-                var source = from == null ? people.Sign() : from.RaisedSign;
+                var source = from == null ? people.Sign() : from.Signs.RaisedSign;
                 if (source == null || source.Kind == Gesture.None || SuggestiveSign(source.Kind)) source = new(Gesture.Wave);
                 duoSigns[a] = source with { MirrorTime = t };
                 duoSigns[b] = source with { Sides = source.Sides switch { 1 => 2, 2 => 1, _ => 3 }, Face = reply.Face, MirrorTime = t };

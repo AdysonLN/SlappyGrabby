@@ -78,7 +78,7 @@ public sealed partial class Plugin {
                 if(list.Count >= 2 || one.ValueKind != JsonValueKind.Array || one.GetArrayLength() != 2) continue;
                 if(one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and < 80 } to && one[1].NumInt32(out var sides) && (sides & 3) != 0) list.Add((to, sides & 3));
             }
-        remote.MilkHands = list.Count == 0 ? Array.Empty<(string, int)>() : list.ToArray();
+        remote.Liquids.MilkHands = list.Count == 0 ? Array.Empty<(string, int)>() : list.ToArray();
     }
 
     /// <summary>(The bone update, before the liquids) the breasts milked by hand right now: yours - by your own hands or a
@@ -95,8 +95,8 @@ public sealed partial class Plugin {
         if(me != 0 && !SelfLalafell && MilkOnFor(config))
             foreach(var remote in remotes.Values) {
                 // (milked by a pair: only with DPS allowed with them)
-                if(remote.Owner == 0 || remote.MilkHands.Length == 0 || !remote.DpsOkNow) continue;
-                foreach(var (to, sides) in remote.MilkHands)
+                if(remote.Owner == 0 || remote.Liquids.MilkHands.Length == 0 || !remote.Consent.DpsOkNow) continue;
+                foreach(var (to, sides) in remote.Liquids.MilkHands)
                     if(to != "self" && byIdent.TryGetValue(to, out var found) && found == me) jets.MilkByHand(0, sides);
             }
     }

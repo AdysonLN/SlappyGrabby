@@ -49,7 +49,7 @@ internal static class Program {
 
     private static object? Of(object it, string field) => Headless.Field(it.GetType(), field)!.GetValue(it);
     private static nint Owner(object remote) => (nint)Of(remote, "Owner")!;
-    private static int Leashes(object remote) => ((ICollection)Of(remote, "LeashLines")!).Count;
+    private static int Leashes(object remote) => ((ICollection)Headless.PairValue(remote, "LeashLines")!).Count;
     private static object?[] Hands(object remote) => Headless.HandItems(remote).Cast<object?>().ToArray();
     private static int Count(Headless h, string field) => ((ICollection)h.Get(field)!).Count;
     private static bool Empty(Headless h, string queue) => (bool)h.Get(queue)!.GetType().GetProperty("IsEmpty")!.GetValue(h.Get(queue))!;
@@ -64,6 +64,21 @@ internal static class Program {
         Headless.Older = args.Length > 0;   // (what an older one hasn't got is left out)
 
         // ---- hands, and a pair's leashes
+        Case("a pair out of sight: the first update lets go and drops both hands and the leash, but remembers who it was", h => {
+            (h["Enabled"], h["SyncEnabled"], h["syncUid"]) = (true, true, "TESTASELF4");
+            h["SyncPairs"] = new[] { Headless.New("SyncPair", ("Uid", Uid)) };
+            var hand = Hold(Me.Address);
+            var remote = Remote(h, Pal.Address, [hand, Hold(Me.Address, 1)], Line(Me.Address));
+            Headless.Set(remote, "BoundActor", Pal.Address);
+            h.Call("UpdateRemotes");
+            return ((IDictionary)h.Get("remotes")!)[Uid] == remote && (nint)Of(remote, "BoundActor")! == Pal.Address &&
+                Owner(remote) == 0 && Leashes(remote) == 0 && Hands(remote) is [null, null] && (bool)Of(hand, "Releasing")!;
+        });
+        Case("a pair dropped: a copy still using their settings sees no hands or leash", h => {
+            var remote = Remote(h, Pal.Address, [Hold(Me.Address), null], Line(Me.Address));
+            h.Call("DropRemote", Uid);
+            return Count(h, "remotes") == 0 && Owner(remote) == 0 && Leashes(remote) == 0 && Hands(remote) is [null, null];
+        });
         Case("a pair gone who only held a leash: the leash and who held it dropped together", h => {
             var remote = Remote(h, Gone, [null, null], Line(Me.Address));
             h.Call("DropGoneHolds");

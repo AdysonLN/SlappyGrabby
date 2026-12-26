@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 /// <param name="hit">Someone's face is told of an impact on them: how fast.</param>
 internal sealed class MouthSounds(ActorSettings whose, OpenMouths mouths, Voices voices, Plaps plaps, Sounds sounds, Tally tally, Func<nint, float> licks, Func<nint, bool> standIn, Action<nint, float> hit) {
     private (bool Sucks, bool Gags, float Volume, int Suck, int Gag, float GagVolume) SettingsOf(nint actor) =>
-        whose.Mine(actor) && whose.Yours() is var set ? (set.BjSucks, set.BjGags, set.BjVolume, set.BjSuckSound, set.BjGagSound, set.BjGagVolume) : whose.StyleOf(actor)?.Bj ?? (false, false, 0f, 0, 0, 0f);
+        whose.Mine(actor) && whose.Yours() is var set ? (set.BjSucks, set.BjGags, set.BjVolume, set.BjSuckSound, set.BjGagSound, set.BjGagVolume) : whose.StyleOf(actor)?.Mouth.Bj ?? (false, false, 0f, 0, 0, 0f);
 
     // (the mouth's sounds to pick from - the first: picked by each stroke, as fast as it comes and the voice's sort)
     internal static readonly string[] BjSuckNames = { "Match the stroke", "Succ", "Wet Suck", "Suck", "Male Gag Suck #1", "Male Gag Suck #2" };

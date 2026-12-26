@@ -57,7 +57,7 @@ public sealed partial class Plugin {
         return Vector3.Distance(eye, eyeNow) > .6f || Vector3.Dot(Ahead(through), Ahead(now)) < .93f;
     }
 
-    private LegPose LegWanted(nint who, int side) => RemoteFor(who) is { } pair ? pair.Legs?[side] ?? LegPose.None : legPoses[side];
+    private LegPose LegWanted(nint who, int side) => RemoteFor(who) is { } pair ? pair.Standing.Legs?[side] ?? LegPose.None : legPoses[side];
     private void LegsBack() { legPoses[0] = legPoses[1] = LegPose.None; footDrag = null; }
 
     /// <summary>(The UI, with the other handles) your feet and knees, while you're stood at something.</summary>

@@ -63,19 +63,19 @@ internal static class Wire {
         yield return ("asked.yes", h => { Every(h, f => f.FieldType == typeof(bool), _ => true); Hear(h, PalUid, Asks); });
         yield return ("asked.no", h => {
             Hear(h, PalUid, Asks);
-            foreach(var denied in new[] { "carryDenied|carrying.carryDenied", "kissDenied", "remoteToyDenied", "dpsDenied" }) h.Put(denied, PalUid, DateTime.UtcNow.AddHours(1));
+            foreach(var denied in new[] { "carryDenied", "kissDenied", "remoteToyDenied", "dpsDenied" }) h.Put(denied, PalUid, DateTime.UtcNow.AddHours(1));
         });
         // (two of theirs, one said yes to: which, on its own. The other way of being carried, and their tail in hand: so too)
         yield return ("asked.some", h => {
             var me = Ident(Me);
             Hear(h, PalUid, $"{{\"v\":1,\"h\":[],\"dp\":[\"{me}\",0,0],\"dpm\":[[\"{me}\",0,0],[\"{me}\",2,0]],\"cys\":[[\"{me}\",14,0]]}}");
-            foreach(var once in new[] { "dpsOnce", "carryOnce|carrying.carryOnce" }) h.Put(once, PalUid);
+            foreach(var once in new[] { "dpsOnce", "carryOnce" }) h.Put(once, PalUid);
             h.Put("dpsOnceFor", (object)new object[] { PalUid, 0, false });
         });
         yield return ("asked.tail", h => {
             var remote = ((IDictionary)h.Get("remotes")!)[PalUid]!;
             Headless.HandItems(remote).SetValue(Headless.New("HandHold", ("Side", 0), ("Actor", Me.Address), ("Zone", Zone("Tail")), ("TailDrag", true)), 0);
-            h.Put("tailDragOnce|carrying.tailDragOnce", PalUid);
+            h.Put("tailDragOnce", PalUid);
         });
         // (theirs where somebody else is already: one of a pair's two, and all of the other's)
         yield return ("asked.away", h => {
@@ -93,14 +93,16 @@ internal static class Wire {
             Hear(h, OtherUid, $"{{\"v\":1,\"h\":[],\"ll\":[{{\"to\":\"{me}\",\"s\":0,\"n\":0,\"bl\":1}}]}}");
             h.Put("leashOnce", PalUid, OtherUid);
         });
+        // (older versions read lk. lx says which of that holder's lines aren't agreed to, by hand and slot)
+        yield return ("asked.leashes", MixedLeashes);
         yield return ("undress.no", h => h.Put("undressDenied", OtherUid, DateTime.UtcNow.AddHours(1)));
         yield return ("kiss", h => (h["kissMine"], h["kissTilt"], h["KissSounds"], h["KissCrouch"]) = (Pair(h, "kissMine", Pal.Address, 1234), new Vector2(11.6f, -7.2f), 2, false));
         yield return ("hug", h => h["hugOn"] = Pal.Address);
         yield return ("undress", h => (h["undressCount"], h["undressTo"], h["undressSlot"]) = (2, Ident(Pal), 4));
         yield return ("holdhands", h => {
-            (h["holdPoseStep"], h["holdPoseAt"], h["holdNudgeAt"]) = (3, 1700000000.125, 1700000100.5);
+            (h["holdPoses.holdPoseStep|holdPoseStep"], h["holdPoses.holdPoseAt|holdPoseAt"], h["holdNudgeAt"]) = (3, 1700000000.125, 1700000100.5);
             (h["holdChainTo"], h["holdChainCount"], h["holdChainUntil"]) = (Ident(Other), 5, DateTime.UtcNow.AddMinutes(5));
-            h.Put("myHoldPoses", Pal.Address, new object[] { 2, 1700000050.25 });
+            h.Put("holdPoses.myHoldPoses|myHoldPoses", Pal.Address, new object[] { 2, 1700000050.25 });
         });
         // ---- signs, faces, the body's own
         yield return ("sign", h => {
@@ -250,6 +252,12 @@ internal static class Wire {
     }
     private static string Ident(IPlayerCharacter who) => (string)Headless.PluginType.GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [who.Name.TextValue, 0u])!;
 
+    internal static void MixedLeashes(Headless h) {
+        var me = Ident(Me);
+        Hear(h, PalUid, $$"""{"v":1,"h":[],"ll":[{"to":"{{me}}","s":0,"n":0},{"to":"{{me}}","s":0,"n":1,"cr":1},{"to":"{{me}}","s":1,"n":0,"bl":1}]}""");
+        h.Put("leashOnce", PalUid);
+    }
+
     /// <summary>You and two pairs around, everything else as on a first start.</summary>
     public static Headless Start() {
         Headless.Around(Me, Pal, Other);
@@ -257,7 +265,7 @@ internal static class Wire {
         foreach(var (uid, who) in new[] { (PalUid, Pal), (OtherUid, Other) }) {
             Hear(h, uid, "{\"v\":1,\"h\":[]}");
             var remote = ((IDictionary)h.Get("remotes")!)[uid]!;
-            remote.GetType().GetField("Owner")!.SetValue(remote, who.Address);
+            Headless.Set(remote, "Owner", who.Address);
         }
         (h["syncSession"], h["fightInviteCount"], h["tipsiness.seed|tipsySeed"]) = (31337, 1, 1);
         return h;
@@ -291,7 +299,7 @@ internal static class Wire {
             }
             void Answer(string choice, int? before = null) {
                 Frame($"asked before {choice}", before);
-                if(((IDictionary)h.Get("consentToasts")!)["carry"] is not { } toast || !Equals(h.Get("carrying.carryAsking"), PalUid)) {
+                if(((IDictionary)h.Get("consentToasts")!)["carry"] is not { } toast || !Equals(h.Get("carryAsking"), PalUid)) {
                     wrong.Add($"carry {kind}: no question for {choice}");
                     return;
                 }
@@ -327,8 +335,8 @@ internal static class Wire {
             Ask(mine);
             Answer("Deny");
             Frame("refused");
-            if(!Equals(h.Get("carrying.carryAsking"), "")) wrong.Add($"carry {kind}: asked again after no");
-            h.Put("carrying.carryDenied");
+            if(!Equals(h.Get("carryAsking"), "")) wrong.Add($"carry {kind}: asked again after no");
+            h.Put("carryDenied");
             Answer("Always");
             Frame("allowed", kind == upsideDown ? 0 : kind);
             if(!Equals(Headless.Field(pair.GetType(), "CarryOk")!.GetValue(pair), true)) wrong.Add($"carry {kind}: always forgotten");
@@ -351,7 +359,7 @@ internal static class Wire {
             Frame("asked again", kind);
             h.Call("DropRemote", PalUid);
             Frame("gone");
-            if(h.Call("carrying.CarryAccepted", PalUid) is true) wrong.Add($"carry {kind}: once kept after they left");
+            if(h.Call("CarryAccepted", PalUid) is true) wrong.Add($"carry {kind}: once kept after they left");
         }
         check("both sides have to agree to a carry", wrong, $"{kinds} kinds");
     }
@@ -408,6 +416,11 @@ internal static class Wire {
         var heard = new Dictionary<string, string>();
         if(remote == null) { heard["nothing taken"] = "true"; return heard; }
         foreach(var f in Show.Fields(remote.GetType(), false)) Show.Leaves(Show.Name(f), f.GetValue(remote), heard);
+        // (keep the names and depth in the recordings from before the split)
+        foreach(var part in Headless.PairParts(remote.GetType())) {
+            var on = part.GetValue(remote);
+            foreach(var f in Show.Fields(part.FieldType, true)) Show.Leaves(Show.Name(f), f.GetValue(on), heard);
+        }
         foreach(var (name, of) in kept) Show.Leaves("Plugin." + name, of![PalUid], heard);
         return heard;
     }

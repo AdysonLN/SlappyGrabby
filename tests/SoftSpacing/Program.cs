@@ -205,7 +205,7 @@ internal static unsafe class Program {
             bool Heard(string json) {
                 var remote = Headless.New("RemotePlayer");
                 h.Call("ReceivePenisSoft", remote, JsonDocument.Parse(json).RootElement);
-                return (bool)Headless.Field(remote.GetType(), "PenisSoftTransfer")!.GetValue(remote)!;
+                return (bool)Headless.PairValue(remote, "PenisSoftTransfer")!;
             }
             const string Pd = "\"pd\":[1,1,0,0,0,1,60,80,1,60,0,0]";
             var yes = Heard($"{{\"ps\":0.5,{Pd},\"pst\":1}}");

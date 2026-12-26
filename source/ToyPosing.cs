@@ -233,7 +233,7 @@ internal sealed class ToyPosing {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0) return false;
         // (the phone in this hand: no toy in it)
-        var onPhone = mine ? others.PhoneUp() : others.RemoteFor(actor)?.PhoneUp == true;
+        var onPhone = mine ? others.PhoneUp() : others.RemoteFor(actor)?.Phone.PhoneUp == true;
         if(onPhone && side == others.PhoneSideOf(actor)) { run.Rise.To(0); return false; }
         var body = HandBody(actor);
         var s = SideName[side];

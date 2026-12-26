@@ -38,8 +38,8 @@ public sealed partial class Plugin {
     private void ReceiveReceiver(RemotePlayer remote, System.Text.Json.JsonElement d) {
         var count = d.TryGetProperty("rc", out var rc) && rc.ValueKind == System.Text.Json.JsonValueKind.Number && rc.TryGetInt32(out var n) ? n : 0;
         // (first heard: not one starting now)
-        if(remote.ReceiverStarts >= 0 && count > remote.ReceiverStarts && remote.Owner != 0) OtherReceiverStart(remote.Owner);
-        remote.ReceiverStarts = count;
+        if(remote.Climax.ReceiverStarts >= 0 && count > remote.Climax.ReceiverStarts && remote.Owner != 0) OtherReceiverStart(remote.Owner);
+        remote.Climax.ReceiverStarts = count;
     }
 
     /// <summary>Pose the body before the final hand and effect attachments.</summary>

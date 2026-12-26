@@ -121,19 +121,19 @@ internal sealed class CumAim(Scene scene, KeptOwners keptOwners, CumAim.Needs ne
 
     /// <summary>A pair's aim, as sent: kept with which of their climaxes it's for.</summary>
     internal static void ReceiveCumAim(RemotePlayer remote, System.Text.Json.JsonElement d) {
-        remote.ClimaxAim = null;
+        remote.Climax.ClimaxAim = null;
         if(!d.TryGetProperty("cla", out var a) || a.ValueKind != System.Text.Json.JsonValueKind.Array || a.GetArrayLength() != 8) return;
         var v = new float[8];
         for(var i = 0; i < 8; i++) { if(a[i].ValueKind != System.Text.Json.JsonValueKind.Number || !a[i].TryGetDouble(out var x) || !double.IsFinite(x)) return; v[i] = (float)x; }
         if(!a[0].TryGetInt32(out var count) || !a[4].TryGetUInt32(out var on)) return;
         var local = new Vector3(v[5], v[6], v[7]);
         if(local.Length() > 4f) return;
-        remote.ClimaxAim = (count, new Vector3(v[1], v[2], v[3]), on, local);
+        remote.Climax.ClimaxAim = (count, new Vector3(v[1], v[2], v[3]), on, local);
     }
 
     /// <summary>(UI) a pair came, aimed: theirs taken on - whose skin it's for found by their game id (not around: the spot as sent).</summary>
     internal void CumAimFor(RemotePlayer remote) {
-        if(remote.Owner == 0 || remote.ClimaxAim is not { } sent || sent.Count != remote.ClimaxStarts) return;
+        if(remote.Owner == 0 || remote.Climax.ClimaxAim is not { } sent || sent.Count != remote.Climax.ClimaxStarts) return;
         if(!Root(remote.Owner, out var theirAt, out _, out _) || Vector3.Distance(theirAt, sent.At) > 15f) return;   // (nowhere near them: not taken)
         nint on = 0;
         if(sent.On != 0 && sent.On != 0xE0000000)

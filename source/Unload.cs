@@ -59,13 +59,13 @@ public sealed partial class Plugin {
         new("drool pick", drool.StopPicking, Unloaded, TurnedOff, LoggedOut),
         new("character effects", () => ResetCharacterEffects(true), Unloaded, LoggedOut),   // (turned off: a step of its own, with what's to be kept kept - Frame.cs)
         new("DPS speed", () => dpsSpeeds.Restore(mainConfig), Unloaded, LoggedOut),                               // (turned off: the same)
-        new("consent notifications", () => CloseConsentToasts(true), Unloaded, LoggedOut),
+        new("consent notifications", () => consents.CloseConsentToasts(true), Unloaded, LoggedOut),
         new("note notifications", CloseNoteToasts, Unloaded),
         new("note bars", RemoveNoteBars, Unloaded),
 
         // ---- everyone and everything let go of (the pairs told)
         new("let go", () => LetGoOfEverything(why == LoggedOut ? "logged out" : "plugin turned off"), TurnedOff, LoggedOut),
-        new("consents", ConsentsForget, Unloaded, TurnedOff, LoggedOut),   // (every "once", and what's kept of it: ConsentRules.cs)
+        new("consents", consents.ConsentsForget, Unloaded, TurnedOff, LoggedOut),   // (every "once", and what's kept of it: ConsentRules.cs)
         new("toys", ownToys.StopToys, TurnedOff, LoggedOut),
         new("toys in hand", toybox.TurnOff, TurnedOff),
         new("props", props.Clear, Unloaded, TurnedOff),
@@ -73,7 +73,7 @@ public sealed partial class Plugin {
         new("hug", HugRelease, TurnedOff, LoggedOut),
         new("DPS", () => DpsStop(string.Empty), LoggedOut),
         new("toy remote", () => RemoteStop(null), TurnedOff, LoggedOut),
-        new("toy remotes felt", () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; remoteToySides.Clear(); remoteToyOnce.Clear(); remoteHold = null; }, LoggedOut),
+        new("toy remotes felt", () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; remoteToySides.Clear(); consents.ClearRemoteToyConsent(); remoteHold = null; }, LoggedOut),
         new("fight", () => { fightMe.Down = false; FightEnd(string.Empty); }, TurnedOff),   // (knocked out too: nothing gets you up while it's off)
         new("undressing", () => { partialSelf = null; partialLookups.Clear(); }, TurnedOff),   // (nothing looked up comes off later)
 

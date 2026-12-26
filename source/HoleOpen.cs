@@ -88,7 +88,7 @@ internal sealed class OpenHoles(ActorSettings whose, Scene scene, HoleFits fits)
 
     private (bool On, float Strength) SettingsOf(nint actor, int which) {
         if(whose.Mine(actor)) return Yours();
-        if(whose.StyleOf(actor)?.Holes is { } theirs) return which == 0 ? (theirs.PussyOn, theirs.Pussy) : (theirs.ButtOn, theirs.Butt);
+        if(whose.StyleOf(actor)?.Body.Holes is { } theirs) return which == 0 ? (theirs.PussyOn, theirs.Pussy) : (theirs.ButtOn, theirs.Butt);
         return whose.SentNone(actor) ? (false, 0f) : Yours();
         (bool, float) Yours() => whose.Yours() is var set && which == 0 ? (set.PussyOpens, set.PussyStrength) : (set.ButtholeOpens, set.ButtholeStrength);
     }
@@ -96,7 +96,7 @@ internal sealed class OpenHoles(ActorSettings whose, Scene scene, HoleFits fits)
     /// <summary>Whether that hole of theirs stays open a while after (their own setting).</summary>
     private bool GapesOf(nint actor, int which) {
         if(whose.Mine(actor)) return Yours();
-        if(whose.StyleOf(actor)?.Gapes is { } theirs) return which == 0 ? theirs.Pussy : theirs.Butt;
+        if(whose.StyleOf(actor)?.Body.Gapes is { } theirs) return which == 0 ? theirs.Pussy : theirs.Butt;
         return !whose.SentNone(actor) && Yours();
         bool Yours() => which == 0 ? whose.Yours().PussyGapes : whose.Yours().ButtholeGapes;
     }

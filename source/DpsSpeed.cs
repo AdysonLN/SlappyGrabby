@@ -31,7 +31,7 @@ internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> re
         // (a pair's changes are taken on as yours - so yours it is: their old one, not caught up yet, isn't. An older
         // plugin's, that doesn't count its changes - or an actor of yours set to its own: theirs, left at 100% here)
         foreach(var actor in group)
-            if(styleFor(actor) is { } remote && (remote.DpsSpeedSeq < 0 || remoteFor(actor) == null) && MathF.Abs(remote.DpsSpeed - 1f) > 0.005f) return remote.DpsSpeed;
+            if(styleFor(actor) is { } remote && (remote.Speed.DpsSpeedSeq < 0 || remoteFor(actor) == null) && MathF.Abs(remote.Speed.DpsSpeed - 1f) > 0.005f) return remote.Speed.DpsSpeed;
         return 1f;
     }
 
@@ -91,15 +91,15 @@ internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> re
             inGroup = group.Count > 0;
             if(MathF.Abs(mine.DpsSpeed - 1f) > 0.005f) { mine.DpsSpeed = 1f; reset = true; }
             seen = 1f;
-            foreach(var r in remotes.Values) r.DpsSpeedSeqSeen = r.DpsSpeedSeq;   // (their changes before this: not taken on)
+            foreach(var r in remotes.Values) r.Speed.DpsSpeedSeqSeen = r.Speed.DpsSpeedSeq;   // (their changes before this: not taken on)
         }
         // (changed here - the slider, the heart's wheel: counted, sent)
         if(MathF.Abs(mine.DpsSpeed - seen) > 0.0001f) { seq++; seen = mine.DpsSpeed; }
         // (a pair in it with you changed it since: theirs taken on - shown here too)
         foreach(var actor in group)
-            if(remoteFor(actor) is { DpsSpeedSeq: >= 0 } r && r.DpsSpeedSeq != r.DpsSpeedSeqSeen) {
-                r.DpsSpeedSeqSeen = r.DpsSpeedSeq;
-                if(MathF.Abs(mine.DpsSpeed - r.DpsSpeed) > 0.0001f) { mine.DpsSpeed = r.DpsSpeed; seen = r.DpsSpeed; }
+            if(remoteFor(actor) is { Speed.DpsSpeedSeq: >= 0 } r && r.Speed.DpsSpeedSeq != r.Speed.DpsSpeedSeqSeen) {
+                r.Speed.DpsSpeedSeqSeen = r.Speed.DpsSpeedSeq;
+                if(MathF.Abs(mine.DpsSpeed - r.Speed.DpsSpeed) > 0.0001f) { mine.DpsSpeed = r.Speed.DpsSpeed; seen = r.Speed.DpsSpeed; }
             }
         // each DPS chain on your screen at its speed: yours - and, near you, others' (pairs': the speed they're going at,
         // as they see it). One the sequence has: left to it
@@ -196,10 +196,10 @@ internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> re
         var anyOff = 1f;
         foreach(var actor in chain) {
             if(remoteFor(actor) is not { } r) continue;
-            if(r.DpsSpeedChangedAt > 0 && (newest == null || r.DpsSpeedChangedAt > newest.DpsSpeedChangedAt)) newest = r;
-            if(anyOff == 1f && MathF.Abs(r.DpsSpeed - 1f) > 0.005f) anyOff = r.DpsSpeed;
+            if(r.Speed.DpsSpeedChangedAt > 0 && (newest == null || r.Speed.DpsSpeedChangedAt > newest.Speed.DpsSpeedChangedAt)) newest = r;
+            if(anyOff == 1f && MathF.Abs(r.Speed.DpsSpeed - 1f) > 0.005f) anyOff = r.Speed.DpsSpeed;
         }
-        return newest?.DpsSpeed ?? anyOff;
+        return newest?.Speed.DpsSpeed ?? anyOff;
     }
 
     /// <summary>An animation's own speed - not ours on top of it (the sequence goes from this).</summary>
@@ -216,10 +216,10 @@ internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> re
         FormattableString.Invariant($",\"dsp\":{Math.Clamp(of.DpsSpeed, 0f, 4f):0.##},\"dsq\":{seq}");
 
     internal static void Receive(RemotePlayer remote, JsonElement d) {
-        remote.DpsSpeed = d.TryGetProperty("dsp", out var s) && s.NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, 0f, 4f) : 1f;
+        remote.Speed.DpsSpeed = d.TryGetProperty("dsp", out var s) && s.NumSingle(out var v) && float.IsFinite(v) ? Math.Clamp(v, 0f, 4f) : 1f;
         var seq = d.TryGetProperty("dsq", out var q) && q.NumInt32(out var n) ? n : -1;
-        if(remote.DpsSpeedSeqSeen < 0 && seq >= 0 && remote.DpsSpeedSeq < 0) remote.DpsSpeedSeqSeen = seq;   // (first heard: not a change)
-        if(remote.DpsSpeedSeq >= 0 && seq >= 0 && seq != remote.DpsSpeedSeq) remote.DpsSpeedChangedAt = Environment.TickCount64;   // (changed by them: when)
-        remote.DpsSpeedSeq = seq;
+        if(remote.Speed.DpsSpeedSeqSeen < 0 && seq >= 0 && remote.Speed.DpsSpeedSeq < 0) remote.Speed.DpsSpeedSeqSeen = seq;   // (first heard: not a change)
+        if(remote.Speed.DpsSpeedSeq >= 0 && seq >= 0 && seq != remote.Speed.DpsSpeedSeq) remote.Speed.DpsSpeedChangedAt = Environment.TickCount64;   // (changed by them: when)
+        remote.Speed.DpsSpeedSeq = seq;
     }
 }

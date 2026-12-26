@@ -5,6 +5,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
+using static GrabbySlappy.HoldPoseData;
 
 namespace GrabbySlappy;
 
@@ -16,50 +17,9 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame.) Opened as a hand's joined with someone new; closed once no hand's held.</summary>
     private void HoldHandsWindowTick() {
-        var partner = HandPartner();
+        var partner = holds.HandPartner();
         if(partner == 0) { holdWindowFor = 0; if(holdHandsWindow.IsOpen) holdHandsWindow.IsOpen = false; return; }
         if(partner != holdWindowFor) { holdWindowFor = partner; holdHandsWindow.IsOpen = true; }
-    }
-
-    /// <summary>The ways of holding hands, in the order /slappy cpose goes: hand in hand ones, then both hands.</summary>
-    internal static string HoldName(int kind, bool facing) => kind >= 0 ? HoldKinds[kind].Name : facing ? "Both hands" : "Hand in hand";
-
-    /// <summary>This way (an index into the side or face list) for you two: your step set so the two counts add up to it.</summary>
-    private void SetHoldPose(nint partner, int index, bool facing) {
-        var list = facing ? FaceKinds : SideKinds;
-        PickHoldStep(partner, index);
-        Log.Trace("hands", $"hold pose: {HoldName(list[index], facing)}");
-    }
-
-    /// <summary>Your hand that holds theirs - its side (-1: none of yours does).</summary>
-    private int MyHandOn(nint partner) {
-        for(var s = 0; s < 2; s++)
-            if(hands[s] is { Releasing: false, Leash: false } h && h.Actor == partner && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) return s;
-        return -1;
-    }
-
-    /// <summary>Both hands held (face to face) - or back to one. False: you don't hold their hand (they hold yours: theirs to change).</summary>
-    private unsafe bool SetBothHands(nint partner, bool both) {
-        var mine = MyHandOn(partner);
-        if(mine < 0) { Say("[Slappy & Grabby] they're the one holding your hand - they can change that."); return false; }
-        var other = 1 - mine;
-        if(both) {
-            if(hands[other] is { Releasing: false } busy && busy.Actor == partner) return true;
-            if(hands[other] is { Releasing: false }) { Say("[Slappy & Grabby] your other hand's busy."); return false; }
-            var them = ObjectAt(partner);
-            if(them == null) return false;
-            var theirAt = (Vector3)them->Position;
-            var hold = HandHold.TakeHand(other, partner, theirAt);
-            hands.Take(other, hold);
-            StartGrip(hold, hold.Part.SurfaceWorld);
-            bothFaceNow.Add(LedKey(partner));   // (face to face straight away - not only once you walk: LeadWalk.cs)
-            Log.Trace("hands", "hold pose: both hands");
-        } else {
-            // (the hand in the other side's hand let go - the one toward them kept)
-            if(hands[other] is { Releasing: false } h && h.Actor == partner) h.LetGo(HandRelease.HandsParted);
-            Log.Trace("hands", "hold pose: back to one hand");
-        }
-        return true;
     }
 
     // ---- where they stand: left / right and forward / back of you, as you hold their hand (one way for hand in hand
@@ -85,24 +45,13 @@ public sealed partial class Plugin {
         return new Vector3(Math.Clamp(v.X, min, max), 0, Math.Clamp(v.Z, -2f, 2f));
     }
 
-    /// <summary>Which of your hands this one's in (0 left, 1 right; -1: neither).</summary>
-    private int HoldSideOf(nint who) {
-        var real = companions.PairOfCopy(who) is var r and not 0 ? r : who;
-        for(var s = 0; s < 2; s++) {
-            var held = HoldSlotOf(s);
-            if(held == 0) continue;
-            if(held == who || (companions.PairOfCopy(held) is var hr and not 0 ? hr : held) == real) return s;
-        }
-        return -1;
-    }
-
     /// <summary>Where this one stands off their spot beside / in front of you: yours, or theirs if they moved it since.</summary>
     internal Vector3 HoldNudgeFor(nint who, bool facing) {
-        var side = HoldSideOf(who);
+        var side = holds.HoldSideOf(who);
         var slot = facing ? 2 : side < 0 ? 0 : side;
         var mine = HoldNudge(slot, NudgeKind(who, facing));
         var real = companions.PairOfCopy(who) is var r and not 0 ? r : who;
-        if(RemoteFor(real) is { HoldNudges: { Length: 6 } theirs } remote && remote.HoldNudgeAt > holdNudgeAt) {
+        if(RemoteFor(real) is { Holding.HoldNudges: { Length: 6 } theirs } remote && remote.Holding.HoldNudgeAt > holdNudgeAt) {
             // (theirs for you: in their other hand to yours - you on their left, they're on your right)
             var theirSlot = facing ? 2 : 1 - slot;
             var v = new Vector3(theirs[theirSlot * 2], 0, theirs[theirSlot * 2 + 1]);
@@ -112,7 +61,7 @@ public sealed partial class Plugin {
         return mine;
     }
 
-    private int NudgeKind(nint who, bool facing) => who != 0 && SelfActor() is { } self ? HoldKindFor(self.Address, who, facing) : -1;
+    private int NudgeKind(nint who, bool facing) => who != 0 && SelfActor() is { } self ? holdPoses.KindFor(self.Address, who, facing) : -1;
 
     private void SetHoldNudge(int slot, Vector3 v, nint who = 0, bool facing = false) {
         var size = 9 * (HoldKinds.Length + 1);
@@ -129,7 +78,7 @@ public sealed partial class Plugin {
     private string HoldNudgeState() {
         if(holdNudgeAt <= 0) return string.Empty;
         // (as for the one you hold hands with now - the way you two hold them)
-        var partner = HandPartner();
+        var partner = holds.HandPartner();
         int sideKind = NudgeKind(partner, false), faceKind = NudgeKind(partner, true);
         Vector3 left = HoldNudge(0, sideKind), right = HoldNudge(1, sideKind), face = HoldNudge(2, faceKind);
         // ("hnd": "hn" is who your hands just said no to, too - sent after this, it was the one read)
@@ -138,24 +87,11 @@ public sealed partial class Plugin {
 
     internal static void ReceiveHoldNudge(RemotePlayer remote, System.Text.Json.JsonElement d) {
         // (an older version sends them as "hn": seven numbers there - the hands' "no" is names)
-        if(!(d.TryGetProperty("hnd", out var list) || d.TryGetProperty("hn", out list)) || list.ValueKind != System.Text.Json.JsonValueKind.Array || list.GetArrayLength() != 7 || list[0].ValueKind != System.Text.Json.JsonValueKind.Number) { remote.HoldNudges = null; remote.HoldNudgeAt = 0; return; }
+        if(!(d.TryGetProperty("hnd", out var list) || d.TryGetProperty("hn", out list)) || list.ValueKind != System.Text.Json.JsonValueKind.Array || list.GetArrayLength() != 7 || list[0].ValueKind != System.Text.Json.JsonValueKind.Number) { remote.Holding.HoldNudges = null; remote.Holding.HoldNudgeAt = 0; return; }
         var v = new float[6];
         for(var i = 0; i < 6; i++) v[i] = list[i].ValueKind == System.Text.Json.JsonValueKind.Number && list[i].TryGetSingle(out var f) && float.IsFinite(f) ? Math.Clamp(f, -2f, 2f) : 0f;
-        remote.HoldNudges = v;
-        remote.HoldNudgeAt = list[6].ValueKind == System.Text.Json.JsonValueKind.Number && list[6].TryGetDouble(out var t) && double.IsFinite(t) ? remote.PickedAt("hnd", t) : 0;
-    }
-
-    // ---- the two hands: who each holds (yours on theirs, or theirs on yours)
-    private nint HoldSlotOf(int side) {
-        if(hands[side] is { Releasing: false, Leash: false } h && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && SelfActor() is { } me && h.Actor != me.Address) return h.Actor;
-        if(holds.Parked[side] is { } parked) return parked.Actor;   // (put aside for a grab)
-        if(SelfActor() is not { } self) return 0;
-        foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0) continue;
-            foreach(var t in remote.Hands)
-                if(t is { Releasing: false, Leash: false } && t.Actor == self.Address && ZoneDef.All[t.Zone].Kind == ZoneKind.Hand && ZoneDef.HandSideOf(t.Zone) == side) return remote.Owner;
-        }
-        return 0;
+        remote.Holding.HoldNudges = v;
+        remote.Holding.HoldNudgeAt = list[6].ValueKind == System.Text.Json.JsonValueKind.Number && list[6].TryGetDouble(out var t) && double.IsFinite(t) ? remote.Holding.PickedAt("hnd", t) : 0;
     }
 
     /// <summary>Your target's hand taken in this hand of yours (they have to be right by you).</summary>
@@ -169,7 +105,7 @@ public sealed partial class Plugin {
         var hold = HandHold.TakeHand(side, who, theirAt);
         hands.Take(side, hold);
         StartGrip(hold, hold.Part.SurfaceWorld);
-        if(RemoteFor(who) is { } asked && !HandsAgreed(asked)) Say($"[Slappy & Grabby] asked {NameOf(who)} to hold hands - waiting for them to accept.");
+        if(RemoteFor(who) is { } asked && !consents.HandsAgreed(asked)) Say($"[Slappy & Grabby] asked {NameOf(who)} to hold hands - waiting for them to accept.");
         Log.Trace("hands", $"holding hands ({new OurText(SideName[side])} hand) from the window");
     }
 
@@ -182,7 +118,7 @@ public sealed partial class Plugin {
         var people = new nint[2];
         var mine = new bool[2];
         for(var s = 0; s < 2; s++) {
-            people[s] = HoldSlotOf(s);
+            people[s] = holds.HoldSlotOf(s);
             mine[s] = hands[s] is { Releasing: false, Leash: false } h && h.Actor == people[s];
         }
         if(people[0] == 0 && people[1] == 0) return;
@@ -244,34 +180,36 @@ public sealed partial class Plugin {
     /// (and take theirs in the hand toward who you let go of); if you hold hands with that one, theirs is yours now.</summary>
     private void ReceiveHoldChain(RemotePlayer remote, System.Text.Json.JsonElement d) {
         var count = d.TryGetProperty("hswn", out var n) && n.ValueKind == System.Text.Json.JsonValueKind.Number && n.TryGetInt32(out var c) ? c : 0;
-        var was = remote.HoldChainCount;
-        remote.HoldChainCount = count;
+        var was = remote.Holding.HoldChainCount;
+        remote.Holding.HoldChainCount = count;
         if(was < 0 || count <= was || !d.TryGetProperty("hsw", out var to) || to.ValueKind != System.Text.Json.JsonValueKind.String) return;
         var swapper = remote.Owner;
         if(swapper == 0 || !byIdent.TryGetValue(to.GetString() ?? string.Empty, out var swapped) || swapped == 0 || SelfActor() is not { } me) return;
         // (three a second: more than anyone clicks, and each takes seconds to walk - not a stream of them)
         var now = DateTime.UtcNow;
-        if((now - remote.HoldSwapsFrom).TotalSeconds >= 1) (remote.HoldSwapsFrom, remote.HoldSwaps) = (now, 0);
-        if(++remote.HoldSwaps > 3) return;
+        if((now - remote.Holding.HoldSwapsFrom).TotalSeconds >= 1) (remote.Holding.HoldSwapsFrom, remote.Holding.HoldSwaps) = (now, 0);
+        if(++remote.Holding.HoldSwaps > 3) return;
+        // (a tick alone doesn't put them in your hand, and a hand on yours may still be asking)
+        if(swapped == me.Address && (holds.HoldSideOf(swapper) < 0 || !consents.HandsAgreed(remote))) return;
         var swapperReal = companions.PairOfCopy(swapper) is var sr and not 0 ? sr : swapper;
         Log.Trace("hands", $"{Who(swapper)} swaps places with {(swapped == me.Address ? "you" : NameOf(swapped))} (a chain)");
         if(swapped == me.Address) {
             // you: everyone but them let go of; their hand moved to the hand toward whoever that was
             var toward = -1;
             for(var s = 0; s < 2; s++) {
-                var other = HoldSlotOf(s);
+                var other = holds.HoldSlotOf(s);
                 if(other == 0 || (companions.PairOfCopy(other) is var o and not 0 ? o : other) == swapperReal) continue;
                 toward = s;
                 if(hands[s] is { Releasing: false } h && h.Actor == other) h.LetGo(HandRelease.HandsParted);
             }
-            var mineOn = MyHandOn(swapper) is var m and >= 0 ? m : MyHandOn(swapperReal);
+            var mineOn = holds.MyHandOn(swapper) is var m and >= 0 ? m : holds.MyHandOn(swapperReal);
             if(toward >= 0 && mineOn >= 0 && mineOn != toward) MoveHoldTo(mineOn, toward);
             return;
         }
         if(!ObjectAlive(swapperReal)) return;   // (gone since: no hand of theirs to take)
         // you hold hands with the one they swap with: the swapper's hand instead, in the same hand of yours
         for(var s = 0; s < 2; s++) {
-            var other = HoldSlotOf(s);
+            var other = holds.HoldSlotOf(s);
             if(other == 0 || (companions.PairOfCopy(other) is var o and not 0 ? o : other) != (companions.PairOfCopy(swapped) is var so and not 0 ? so : swapped)) continue;
             if(hands[s] is { Releasing: false } h && h.Actor == other) h.LetGo(HandRelease.HandsParted);
             Vector3 theirAt;
@@ -310,16 +248,16 @@ public sealed partial class Plugin {
 
         protected override void DrawBody() {
             var scale = UiScale;
-            if(SelfActor() is not { } self || plugin.HandPartner() == 0) { IsOpen = false; return; }
+            if(SelfActor() is not { } self || plugin.holds.HandPartner() == 0) { IsOpen = false; return; }
             var width = 170 * scale;
             var height = 26 * scale;
             // the two hands: who's in each (a click on a free one: your target's hand in it; on someone: the next pose -
             // a right click, all of them; drag one onto the other, or the arrows between: swapped), and under each, where
             // that one stands
             var hovered = -1;
-            nint[] people = { plugin.HoldSlotOf(0), plugin.HoldSlotOf(1) };
+            nint[] people = { plugin.holds.HoldSlotOf(0), plugin.holds.HoldSlotOf(1) };
             var partner = people[0] != 0 ? people[0] : people[1];
-            var facing = plugin.FacingPair(self.Address, partner);
+            var facing = plugin.holds.FacingPair(self.Address, partner);
             var keep = false;
             var swapWidth = plugin.IconButtonWidth(Dalamud.Interface.FontAwesomeIcon.ArrowsAltH);
             // (as wide as its columns, whatever the window is now - see the carry window's)
@@ -339,7 +277,7 @@ public sealed partial class Plugin {
                     var side = column == 0 ? 0 : 1;
                     var who = people[side];
                     // (over each: the way you hold that one's hand)
-                    if(who != 0) ImGui.TextUnformatted(plugin.FacingPair(self.Address, who) ? HoldName(plugin.HoldKindFor(self.Address, who, true), true) : HoldName(plugin.HoldKindFor(self.Address, who, false), false));
+                    if(who != 0) ImGui.TextUnformatted(plugin.holds.FacingPair(self.Address, who) ? HoldName(plugin.holdPoses.KindFor(self.Address, who, true), true) : HoldName(plugin.holdPoses.KindFor(self.Address, who, false), false));
                     else ImGui.TextDisabled(" ");
                     var label = $"{(who != 0 ? plugin.NameOf(who) : "-")}##holdslot{side}";
                     if(who == 0) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.2f, 0.35f));
@@ -361,7 +299,7 @@ public sealed partial class Plugin {
                     if(who != 0 && ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4 * scale)) dragFrom = side;
                     if(clicked && who == 0 && dragFrom < 0) plugin.HoldTargetWith(side);
                     if(who == 0) continue;
-                    if(clicked && dragFrom < 0) plugin.NextHoldPose(who);
+                    if(clicked && dragFrom < 0) plugin.holdPoses.Next(who);
                     if(PluginTip.BeginPopup($"##holdposes{side}", contextItem: true)) { PosesMenu(self.Address, who, people); PluginTip.EndPopup(); }
                     ImGui.SameLine(0, 3 * scale);
                     ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.12f, 0.12f, 0.9f));
@@ -409,19 +347,19 @@ public sealed partial class Plugin {
         }
 
         private void PosesMenu(nint me, nint who, nint[] people) {
-            var facing = plugin.FacingPair(me, who);
-            var current = facing ? -2 : plugin.HoldKindFor(me, who, false);
+            var facing = plugin.holds.FacingPair(me, who);
+            var current = facing ? -2 : plugin.holdPoses.KindFor(me, who, false);
             for(var i = 0; i < SideKinds.Length; i++)
                 if(ImGui.Selectable($"{HoldName(SideKinds[i], false)}##holdkind{i}", !facing && SideKinds[i] == current) && (facing || SideKinds[i] != current))
-                    if(!facing || plugin.SetBothHands(who, false)) plugin.SetHoldPose(who, i, false);
+                    if(!facing || plugin.holds.SetBothHands(who, false)) plugin.holdPoses.Pick(who, i, false);
             // (both hands: only with nobody in your other hand)
             var one = people[0] == 0 || people[1] == 0 || people[0] == people[1];
             // (and each way of holding both - face to face)
             if(one) {
-                var currentFacing = facing ? plugin.HoldKindFor(me, who, true) : -2;
+                var currentFacing = facing ? plugin.holdPoses.KindFor(me, who, true) : -2;
                 for(var i = 0; i < FaceKinds.Length; i++)
                     if(ImGui.Selectable($"{HoldName(FaceKinds[i], true)}##holdface{i}", facing && FaceKinds[i] == currentFacing) && (!facing || FaceKinds[i] != currentFacing))
-                        if(facing || plugin.SetBothHands(who, true)) plugin.SetHoldPose(who, i, true);
+                        if(facing || plugin.holds.SetBothHands(who, true)) plugin.holdPoses.Pick(who, i, true);
             }
         }
     }

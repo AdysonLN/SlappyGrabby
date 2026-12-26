@@ -70,7 +70,7 @@ internal sealed partial class StandingBody {
     private void LeanBodiesRead() {
         if(around.Looks() && around.Me() is not 0 and var me) LeanRead(me);
         foreach(var key in leans.Keys) LeanRead(key.Who);
-        foreach(var remote in remotes.Values) if((remote.Stance != null || remote.Legs != null) && remote.Owner != 0) LeanRead(remote.Owner);
+        foreach(var remote in remotes.Values) if((remote.Standing.Stance != null || remote.Standing.Legs != null) && remote.Owner != 0) LeanRead(remote.Owner);
         // (read again, one that's there stays where it is in there; and what's gone through may be taken out of on the way)
         foreach(var (who, body) in leanBodies) if(body.On || body.Stays) LeanRead(who);
         foreach(var (who, body) in leanBodies) if(renderFrame - body.Frame > 30) leanBodies.Remove(who);
@@ -134,7 +134,7 @@ internal sealed partial class StandingBody {
     private volatile float level;                                // (yours: as the crouch key's own)
     internal float Level => level;
     private float LeanLevelOf(nint who) => around.Me() is not 0 and var me && me == who ? On(who) || Stays(who) ? level : LeanNoBow(crouching.Yours)
-        : !On(who) && around.Pair(who)?.Stance is { } said ? said.Level
+        : !On(who) && around.Pair(who)?.Standing.Stance is { } said ? said.Level
         : MathF.Max(leans.TryGetValue((who, 0), out var a) ? a.Level : 0, leans.TryGetValue((who, 1), out var b) ? b.Level : 0);
     /// <summary>Stood somewhere they stepped to, till they walk off.</summary>
     internal bool Stays(nint who) => leanBodies.TryGetValue(who, out var body) && body.Stays && (body.Goal != default || body.Legs[0].Any || body.Legs[1].Any || who == around.Me() && level > .001f);
@@ -197,7 +197,7 @@ internal sealed partial class StandingBody {
         }
         for(var side = 0; side < 2; side++) if(body.Stops[side] is { } stop) walls[side] = LeanWallOf(body.Base, s.Hips, stop.At, stop.Way, stop.Keep, stop.On, s.ToModel, s.Scale);
         if(s.Held) body.Stays = true;
-        else if(s.Pair != null && !Client.IsGPosing) body.Stays = s.Pair.Stance != null || s.Pair.Legs != null;
+        else if(s.Pair != null && !Client.IsGPosing) body.Stays = s.Pair.Standing.Stance != null || s.Pair.Standing.Legs != null;
         if(s.Gone || s.Pair == null && stayOff) body.Stays = false;
         var wasGoal = body.Goal;
         s.Put = LeanOverFeet(body.Legs[0], body.Legs[1]);
@@ -275,7 +275,7 @@ internal sealed partial class StandingBody {
     private void LeanGoalFor(in OneStep s) {
         var body = s.Body;
         var (one, two) = (body.Feet[0], body.Feet[1]);
-        if(s.Held && s.Pair?.Stance is { } with && !Client.IsGPosing && LeanTold(with, s.ToModel, s.Scale * body.Base.Unit, LeanTheirs(s.Pair, s.RootAt) - s.RootAt) is var its) {
+        if(s.Held && s.Pair?.Standing.Stance is { } with && !Client.IsGPosing && LeanTold(with, s.ToModel, s.Scale * body.Base.Unit, LeanTheirs(s.Pair, s.RootAt) - s.RootAt) is var its) {
             // (a pair's: where they say they are, a hand on something too)
             if(its.To(body.Goal) > .02f) body.Goal = its;
             body.Faces = its.Yaw;
@@ -284,7 +284,7 @@ internal sealed partial class StandingBody {
         else if(!body.Stays) {
             // (stood there till the hand's off it; walked off, or done with: back)
             if(s.Left == null && s.Right == null || s.Gone) (body.Goal, body.Faces) = (default, 0);
-        } else if(s.Pair?.Stance is { } told && !Client.IsGPosing) {
+        } else if(s.Pair?.Standing.Stance is { } told && !Client.IsGPosing) {
             // (a pair's: where they say they are)
             var there = LeanTold(told, s.ToModel, s.Scale * body.Base.Unit, LeanTheirs(s.Pair, s.RootAt) - s.RootAt);
             if(there.To(body.Goal) > .04f) body.Goal = there;
@@ -511,7 +511,7 @@ internal sealed partial class StandingBody {
     }
 
     /// <summary>Where a pair who's stood at something is: as they say - never far from where they're seen.</summary>
-    internal static Vector3 LeanTheirs(RemotePlayer pair, Vector3 seen) => pair.Stood is { } said && Vector3.Distance(said.At, seen) < 2.5f ? said.At : seen;
+    internal static Vector3 LeanTheirs(RemotePlayer pair, Vector3 seen) => pair.Standing.Stood is { } said && Vector3.Distance(said.At, seen) < 2.5f ? said.At : seen;
 
     // ---- what's asked of a body, and told it, by what goes on there (RpAtTheBar.cs, LeanAgain.cs, LegHandle.cs, SurfaceHands.cs)
 

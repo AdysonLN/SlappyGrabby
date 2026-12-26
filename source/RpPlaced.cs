@@ -44,7 +44,7 @@ public sealed partial class Plugin {
             RpKeepInHand(item);
             RpNote(item.Key, (item.Touched, item.Host));
         }
-        foreach(var remote in remotes.Values) foreach(var said in remote.RpProps) RpNote(said.Key, (said.Touched, said.Host));
+        foreach(var remote in remotes.Values) foreach(var said in remote.Props.RpProps) RpNote(said.Key, (said.Touched, said.Host));
         RpPassedOn();
         foreach(var item in props.All.Where(i => i.From.Length == 0 && !RpStill(i.Key, i.Touched, i.Host)).ToArray()) {
             // (there with them, from where it was: no two of it for a moment)

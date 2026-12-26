@@ -65,7 +65,7 @@ public sealed partial class Plugin {
             foreach(var w in set) if(w != null && w.To == mine && ZoneDef.All[w.Zone].Kind == ZoneKind.Hand) found = (found.Count + 1, w.Side, w.Zone);
             return found;
         }
-        var (hadCount, hadSide, hadZone) = Mine(remote.Wanted, mine);
+        var (hadCount, hadSide, hadZone) = Mine(remote.Grabs.Wanted, mine);
         var (count, side, zone) = Mine(now, mine);
         return hadCount == 1 && count == 1 && (hadSide != side || hadZone != zone) ? followLag : 0;
     }
@@ -74,7 +74,7 @@ public sealed partial class Plugin {
     private void LateHandsTick() {
         var now = Environment.TickCount64 / 1000.0;
         foreach(var remote in remotes.Values)
-            if(remote.WantedLate != null && now >= remote.WantedLateDue) { remote.Wanted = remote.WantedLate; remote.WantedLate = null; }
+            if(remote.Grabs.WantedLate != null && now >= remote.Grabs.WantedLateDue) { remote.Grabs.Wanted = remote.Grabs.WantedLate; remote.Grabs.WantedLate = null; }
     }
 
     // ---- let go of: you don't stop dead wherever you'd got to (a step behind, with the delay) - you finish the walk to

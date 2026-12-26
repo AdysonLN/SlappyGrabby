@@ -62,7 +62,7 @@ another one takes its place each time, whole:
   Plugin.tailLedNow
   Voices.activity
   Cold.who
-  Plugin.shotRefused
+  Consents.shotRefused
 
 kept a little while after they've gone, on purpose: back from a redraw they're still the same. Forgets by itself, autoSeen knows them by their hash too:
   Plugin.autoSeen

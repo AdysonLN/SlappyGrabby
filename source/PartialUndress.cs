@@ -72,17 +72,17 @@ public sealed partial class Plugin {
 
     /// <summary>(A pair's ask:) still looking up which piece their hand is on - started the first time it's seen.</summary>
     private bool PartialWaiting(RemotePlayer remote, nint self) {
-        if(!config.PartialUndress || !UndressSlotKnown(remote.UndressWanted)) return false;
-        if(!partialLookups.TryGetValue(remote.Uid, out var lookup) || lookup.AskedAt != remote.UndressAskedAt) {
+        if(!config.PartialUndress || !UndressSlotKnown(remote.Undress.UndressWanted)) return false;
+        if(!partialLookups.TryGetValue(remote.Uid, out var lookup) || lookup.AskedAt != remote.Undress.UndressAskedAt) {
             // their hand on you placed last - the one their ask is for; no spot clicked with it: the whole slot
             HandHold? hold = null;
             foreach(var h in remote.Hands)
                 if(h is { Releasing: false } && h.Actor == self && (hold == null || h.PlacedAt > hold.PlacedAt)) hold = h;
             // (their spot isn't on your skin yet - it's being read again: a moment)
-            if(hold is { Spot.ClickedVertex: < 0, Spot.ClickedRest: not null } && (DateTime.UtcNow - remote.UndressAskedAt).TotalSeconds < 3) return true;
-            lookup = StartPartial(remote.UndressWanted, hold) ?? new PartialLookup { Done = true };
-            lookup.AskedAt = remote.UndressAskedAt;
-            lookup.Agreed = UndressWhitelisted(remote.Uid) || undressOnce.Contains(remote.Uid);
+            if(hold is { Spot.ClickedVertex: < 0, Spot.ClickedRest: not null } && (DateTime.UtcNow - remote.Undress.UndressAskedAt).TotalSeconds < 3) return true;
+            lookup = StartPartial(remote.Undress.UndressWanted, hold) ?? new PartialLookup { Done = true };
+            lookup.AskedAt = remote.Undress.UndressAskedAt;
+            lookup.Agreed = consents.UndressAgreed(remote.Uid, consume: false);
             partialLookups[remote.Uid] = lookup;
         }
         if(lookup.Done || lookup.GaveUp) return false;
@@ -93,11 +93,11 @@ public sealed partial class Plugin {
     /// <summary>(A pair's ask:) agreed to before it came and being looked up: their hand leaving meanwhile doesn't call it
     /// off (without partial undressing it would have gone ahead at once).</summary>
     private bool PartialAgreed(RemotePlayer remote) =>
-        config.PartialUndress && partialLookups.TryGetValue(remote.Uid, out var lookup) && lookup.AskedAt == remote.UndressAskedAt && lookup.Agreed;
+        config.PartialUndress && partialLookups.TryGetValue(remote.Uid, out var lookup) && lookup.AskedAt == remote.Undress.UndressAskedAt && lookup.Agreed;
 
     /// <summary>(A pair's ask:) the part found for it - null: none, the whole slot.</summary>
     private PartialOption? PartialFor(RemotePlayer remote) =>
-        config.PartialUndress && partialLookups.TryGetValue(remote.Uid, out var lookup) && lookup.AskedAt == remote.UndressAskedAt && lookup.Done && !lookup.GaveUp ? lookup.Found : null;
+        config.PartialUndress && partialLookups.TryGetValue(remote.Uid, out var lookup) && lookup.AskedAt == remote.Undress.UndressAskedAt && lookup.Done && !lookup.GaveUp ? lookup.Found : null;
 
     /// <summary>(A pair's ask, agreed to:) the part found for it off. False: none found - the whole slot it is.</summary>
     private bool TakePartOff(RemotePlayer remote, string by) =>

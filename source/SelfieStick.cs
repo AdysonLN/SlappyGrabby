@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     private const float SelfieStickLeast = .2f, SelfieStickMost = 1.2f;
 
     private Vector3 myStickVec = new(0, .25f, .45f);   // (from the grip to the stick's far end, the body's frame - as last held)
-    private const float StickSwingUsual = .5f;
+    internal const float StickSwingUsual = .5f;
     private float myStickSwing = StickSwingUsual;      // (the elbow swung out from hanging, radians - as last held)
     private bool selfieStickDirty;                     // (its length changed by the wheel: saved as the phone's put away)
     // (each stick as held this frame: its far end, and the phone on it - the world's)
@@ -148,7 +148,7 @@ public sealed partial class Plugin {
 
     /// <summary>This one's stick, from its grip to its far end (their body's frame) - null: no stick.</summary>
     private Vector3? StickVecOf(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? (phoneUp && SelfieStickOn ? myStickVec : null) : RemoteFor(actor)?.PhoneStick;
+        SelfActor() is { } me && me.Address == actor ? (phoneUp && SelfieStickOn ? myStickVec : null) : RemoteFor(actor)?.Phone.PhoneStick;
 
     /// <summary>The stick's look: its grip the phone case's colour.</summary>
     internal static string StickLookOf(string phoneLook) => LookKey(StickType, "silver", HandlePart(phoneLook));

@@ -11,6 +11,8 @@ using CharacterStruct = FFXIVClientStructs.FFXIV.Client.Game.Character.Character
 using CharacterModes = FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 using FFXIVClientStructs.Havok.Animation.Rig;
+using static GrabbySlappy.HoldPoseData;
+using static GrabbySlappy.HoldPoses;
 
 namespace GrabbySlappy;
 
@@ -30,7 +32,7 @@ public sealed partial class Plugin {
         HandHold? h = null;
         foreach(var one in hands)
             if(one is { Releasing: false, Away: false } && one.Actor == who && ZoneDef.All[one.Zone].Kind == ZoneKind.Hand) { h = one; break; }
-        if(h == null || HoldsBoth(me, who)) return;   // (both hands: face to face - nothing to swap)
+        if(h == null || holds.HoldsBoth(me, who)) return;   // (both hands: face to face - nothing to swap)
         var theirAt = l?.At ?? real;
         var toThem = Horizontal(theirAt - myAt);
         if(toThem.LengthSquared() < 0.01f) return;
@@ -248,10 +250,10 @@ public sealed partial class Plugin {
             var carriedNow = carrySlot >= 0;
             if(carriedNow) { natural = 0.75f; closer = 0.75f; }
             // (both hands picked just now - the window, /slappy cpose: face to face at once, standing too)
-            var bothHeld = HoldsBoth(self.Address, who) || HoldsBoth(who, self.Address);
+            var bothHeld = holds.HoldsBoth(self.Address, who) || holds.HoldsBoth(who, self.Address);
             if(!bothHeld) bothFaceNow.Remove(who);
             // (the further ways - by the neck, round the neck, on the shoulders - HoldPoses.cs: in place at once)
-            var exactKind = !onLeash && !carriedNow && HoldKindFor(self.Address, who, bothHeld) is var ek && ek >= 0 && HoldKinds[ek].Exact ? ek : -1;
+            var exactKind = !onLeash && !carriedNow && holdPoses.KindFor(self.Address, who, bothHeld) is var ek && ek >= 0 && HoldKinds[ek].Exact ? ek : -1;
             // (dragged by the tail - and nothing else of theirs: no hand held either way (that's walking hand in hand), not
             // dragging you too, not on your leash, carried, or in a hold pose)
             var tailHold = !onLeash && !carriedNow && exactKind < 0 && !IHoldHandOf(who) &&
@@ -260,7 +262,7 @@ public sealed partial class Plugin {
             var faceToFace = !onLeash && (carriedNow || (bothHeld && (exactKind >= 0 || moving || bothFaceNow.Contains(who) || (led.TryGetValue(who, out var already) && already.FaceToFace))));
             // an arm round each other (/slappy cpose - HoldPoses.cs): right at your side, standing too - no trailing, no
             // drag, no falling back and catching up (the walking sliders are for a hand held at arm's length)
-            var tight = !onLeash && !faceToFace && natural < float.MaxValue && !FacingPair(self.Address, who) && HoldKindOnBody(self.Address, who);
+            var tight = !onLeash && !faceToFace && natural < float.MaxValue && !holds.FacingPair(self.Address, who) && holdPoses.OnBody(self.Address, who);
             if(tight) closer = MathF.Min(closer, natural);
             // (the further ways - by the neck, round the neck, on the shoulders: no trailing or drag either, face to face too)
             var noDrag = tight || exactKind >= 0;
