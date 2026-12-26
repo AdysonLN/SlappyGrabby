@@ -200,7 +200,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             ghostSkin = new SkinNow(moves);
             stances = new Stances(kissStances, scene, crouching, holds, skinNow,
                 new(mainConfig, RemoteFor, SettingsFor, () => SelfSwim() != 0 || lineUps!.Placed),
-                new(KissWeightOf, KissTakesLegs, OralLegWeight, () => GposeNoCrouch), () => leaning!, KissDone, Time);
+                new(KissWeightOf, KissTakesLegs, OralLegWeight, () => GposeNoCrouch), KissDone, Time);
             leaning = new Leaning(crouching, scene, new(LipsClicked, stances.StanceHands, scene.InCarryPose),
                 new(stances.LeanLegs, carryPoser.CarryReachOnce, KissDone, Stances.EaseLick), Time);
         }

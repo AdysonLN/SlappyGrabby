@@ -56,6 +56,7 @@ internal static partial class Program {
         if(args is ["write"]) { File.WriteAllLines(file, said); return 0; }
         TrialLegs();
         KeepKneeling();
+        Wheel();
         var was = File.ReadAllLines(file);
         for(var i = 0; i < Math.Min(was.Length, said.Count); i++)
             Check(said[i].Split(" | ")[0], Near(Compare(i, was[i]), Compare(i, said[i])), $"{said[i]}, and was {was[i]}");
@@ -160,7 +161,7 @@ internal static partial class Program {
         internal readonly Figure Mine, Theirs;
         internal readonly Dictionary<(Figure, string), Vector3> Standing = [];
         internal int Frame;
-        internal bool Leant, LegsAsked;
+        internal bool Leant, LegsAsked, ByHand;
         internal float Time => Frame * Dt;
 
         internal Two(float mine = 1, float theirs = 1, float apart = .5f) {
@@ -197,6 +198,35 @@ internal static partial class Program {
     private static ReachGlide GlideOf(Figure f) => h.Call("scene.Stances.Of", f.Address) is { } stance
         ? (ReachGlide)Headless.Field(stance.GetType(), "Glide")!.GetValue(stance)! : default;
 
+    private static float StanceValue(nint actor, string field) {
+        var stance = h.Call("scene.Stances.Of", actor)!;
+        return (float)Headless.Field(stance.GetType(), field)!.GetValue(stance)!;
+    }
+
+    private static void Wheel() {
+        var two = new Two();
+        float Height(float level, int frames = 160) {
+            Crouch(level);
+            two.Go(frames, t => h.Call("stances.LegsByHand", t.Mine.Address, level, false));
+            return two.Mine.At("n_hara").Y - Here.Y;
+        }
+        var start = Height(.95f, 20);
+        var over = Height(1.05f, 1);
+        var back = Height(.95f, 1);
+        Check("turning the wheel across the last squat notch mid-descent", start < .95f && MathF.Abs(over - start) < .04f && MathF.Abs(back - over) < .04f,
+            $"{start}, {over}, {back}");
+        var squat = Height(1);
+        var down = Height(1.002f);
+        var sit = Height(1.4f);
+        var folded = Height(2);
+        var bow = two.Mine.Faces("j_kosi").Y;
+        var risen = Height(2.26f);
+        Check("the wheel takes the knees at the squat height", MathF.Abs(squat - .4f) < .001f && MathF.Abs(down - squat) < .002f, $"{squat} to {down}");
+        Check("sat back, folded and risen on the knees", MathF.Abs(sit - .279f) < .002f && bow < -.95f && risen > .53f, $"{sit}, {folded} at {bow}, {risen}");
+        var up = Height(0, 60);
+        Check("letting go leaves the legs standing", MathF.Abs(up - .95f) < .001f && h.Call("scene.Stances.Of", Me.Address) == null, N(up));
+    }
+
     private static void KeepKneeling() {
         var two = new Two();
         var ask = new Ask(At(0, .55f, .45f), -Vector3.UnitZ);
@@ -220,32 +250,43 @@ internal static partial class Program {
             stays &= now.Progress == 1 && now.Posture == held.Posture;
         });
         Check("a spot slid around within reach keeps the knees down", stays, $"{held.Posture} to {GlideOf(two.Mine).Posture}");
+        h.Call("stances.KissStancesLetGo", Enum.Parse(Headless.Kind("LeftWhy")!, "TurnedOff"));
+        two.Go(12, _ => h.Call("stances.KissStancesHold"));
+        var up = GlideOf(two.Mine);
+        Check("the knees come up at their own pace", up.Releasing && MathF.Abs(up.Progress - (1 - 12 * Dt / .9f)) < .001f, N(up.Progress));
+        two.Go(48, _ => h.Call("stances.KissStancesHold"));
+        Check("the glide leaves with the stance", h.Call("scene.Stances.Of", Me.Address) == null, N(GlideOf(two.Mine).Progress));
     }
 
     private static bool Supports(string what, Two two, Figure f) {
         var glide = GlideOf(f);
-        if(glide.Progress == 0) return false;
-        var knees = glide.Posture.Sit.HasValue && glide.Progress >= .5f;
+        var manual = two.ByHand && f == two.Mine;
+        var progress = manual ? StanceValue(f.Address, "W") : glide.Progress;
+        if(progress == 0) return false;
+        var knees = manual ? StanceValue(f.Address, "Transfer") >= .5f : glide.Posture.Sit.HasValue && progress >= .5f;
         var unit = (two.Standing[(f, "n_hara")].Y - Here.Y) / .95f;
         foreach(var side in new[] { "l", "r" }) {
             var foot = (glide.Posture.Rise > 0 ? "j_asi_e_" : "j_asi_d_") + side;
             var error = knees ? MathF.Abs(f.At("j_asi_b_" + side).Y - Here.Y - .055f * unit) : Vector3.Distance(f.At(foot), two.Standing[(f, foot)]);
             Held($"{what}, {side}: {(knees ? "knee on the floor" : "foot planted")}", error < (knees ? .002f : .001f), $"{error * 1000:0.00} mm");
         }
-        Held($"{what}: one glide", !glide.Releasing && (two.Frame == 15 ? glide.Progress < .5f : glide.Progress == 1), N(glide.Progress));
+        Held($"{what}: one glide", !glide.Releasing && (two.Frame == 15 ? progress < .5f : progress == 1), N(progress));
         return true;
     }
 
     private static void HandOverKneel() {
         var copy = Headless.Someone(Me.Name.TextValue, 201, default);
+        _ = new Figure(copy, Here + Vector3.UnitX);
         object? Stance(nint who) => h.Call("scene.Stances.Of", who);
         var kneel = Stance(Me.Address);
+        var heights = (Dictionary<nint, float>)h.Get("stances.legStandDrop")!;
+        heights[Me.Address] = .012f;
         void Move(bool entering, nint from, nint to) {
             Headless.Answer("IClientState.IsGPosing", _ => entering);
             h.Call("GposeStanceTick");
             h.Call("StanceMovesRun");
-            var gone = Stance(from) == null;
-            var kept = kneel != null && ReferenceEquals(Stance(to), kneel);
+            var gone = Stance(from) == null && !heights.ContainsKey(from);
+            var kept = kneel != null && ReferenceEquals(Stance(to), kneel) && heights.GetValueOrDefault(to) == .012f;
             Held(entering ? "into GPose, only the copy keeps the kneel" : "out of GPose, only you keep the kneel",
                 gone && kept, $"gone from the first {gone}, kept by the second {kept}");
         }
@@ -253,6 +294,7 @@ internal static partial class Program {
         Move(true, Me.Address, copy.Address);
         Headless.Around(Me, Pal);
         Move(false, copy.Address, Me.Address);
+        heights.Remove(Me.Address);
     }
 
     private static void Leans(bool show) {
@@ -261,7 +303,7 @@ internal static partial class Program {
             string Bones(Figure f) => string.Join(" ", new[] { "n_hara", "j_sebo_c", "j_kao", "j_asi_b_l", "j_asi_d_l", "j_te_r" }.Select(b => N(f.At(b) - Here))) + " lips " + N(f.Lip() - Here);
             play(when => {
                 var name = $"{what}, {when}";
-                if(!show && two.LegsAsked && two.Frame > 1) {
+                if(!show && (two.LegsAsked || two.ByHand) && two.Frame > 1) {
                     var mine = Supports(name, two, two.Mine);
                     var theirs = Supports($"{name}, the other", two, two.Theirs);
                     if(mine || theirs) reaching.Add(said.Count, (mine, theirs));
@@ -326,10 +368,10 @@ internal static partial class Program {
         // ---- the legs somebody else's
         foreach(var (what, level, spot, bad) in new[] { ("crouched by hand, and leant", .6f, At(0, 1, .3f), "j_asi_e_l"),
             ("folded over by hand, and leant", 2f, At(0, .4f, .3f), "j_asi_d_l") }) {
-            var two = new Two();
+            var two = new Two { ByHand = true };
             Crouch(level);
             void Pose(Two t) => t.Lean(new(spot, back, Legs: false));
-            Through(what, two, Pose);
+            Through(what, two, Pose, then: w => There(w, two, spot, .03f));
             // (the left leg has no target this frame, so it only turns with the hips)
             two.Go(1, t => {
                 t.Mine.Unreadable(bad);
