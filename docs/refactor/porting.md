@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, and voices and a DPS's sounds at `eb6fa20c`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, voices and a DPS's sounds at `eb6fa20c`, and stand-ins at `c46ac8d8`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -127,7 +127,8 @@ It had 1851 lines in `4787f92` and has 184 now.
 | `PhoneLookAt.cs` | Out; the eyes on the phone no longer use the game's own look-at | `fca19c7` |
 | `GripCapture.cs`, `SkinWall.cs` | Out, a comment each | `693847e` |
 | `Dps.cs`, the bend, a spot's place, `/slappy dps log` | `DpsBend.cs`, `ShaftPath.cs`, `ShaftAfter.cs`, `DpsRecording.cs`, `ShaftBones.cs`; `HoleSpots.cs`, `SpotDefaults.cs`. Who is with whom is still in `Dps.cs` | `d6050f5b` to `d03fe27a` |
-| `DpsProp.cs`, `DpsPropRest` | `StandInBones.cs` | `8f47d956` |
+| `DpsProp.cs`, `DpsPropRest`; `Leash.cs`, `MinionPose`, `LeashBoneN`, `PlaceStandIn`; `PutShotBone`, `FoldBlobs`, `FoldTubes` | `StandInBones.cs` | `8f47d956`, `51afb0be` |
+| `RpWeapon.cs`, `PlaceModel` | `LooseModels.PlaceModel` | `51afb0be` |
 | `MeasuredBody.cs` | `MeasuredBodies.cs`, `MeasuredParts.cs`, `MeasuredWhat.cs`; the DPS spots and the plug in `MeasuredSpots.cs`, the tip in `MeasuredTips.cs` | `0194564`, `900f9940` |
 | `HandPreviewBase.cs` | `SkinBaseHands.cs` | `37bf362` |
 | `RpSmoke.cs` | `SmokeAir.cs` (the puffs and the air), `PropSmoke.cs` (what lets go of them, and the drawing), `PropEffects.cs` (the order) | `27768bf`, `0dca877` |
@@ -177,6 +178,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | The faces' tables | No new files: `FacePoses.cs`, `ExpressionPreviews.cs`, `IdleExpressions.cs`, `IdleFacePoses.cs` (`IdlePose`) and `TongueRig.cs` are static classes now, and `FaceMotion` is a class beside `Plugin` |
 | Crouching | No new file: `Crouch.cs` is the class `Crouching`. What it asks of other features went to `Frame.cs`, what it does to the legs to `KissLegs.cs` |
 | Mouths and holes | `MouthSounds`, `PosedBones` (bones posed over the game's), `WhoseSettings`. `MouthFace.cs` is the class `OpenMouths`, `HoleOpen.cs` is `OpenHoles`, `HoleFit.cs` is `HoleFits` |
+| Stand-ins | `StandInFrame` (one found, shown, faded and put somewhere), `StandInBones` (its bones) |
 | A DPS's spots and bend | `HoleSpots`, `SpotDefaults`; `DpsBend` (the class `DpsBender`), `ShaftAfter`, `ShaftPath`, `ShaftBones`, `DpsRecording`. `DpsProp.cs` is the class `TestToy`; `StandInBones` is out of it |
 | The toy remote's toys on bodies | `RemoteToyModels`. `RemoteToyProps.cs` is the class `ToysOnBodies` |
 | A mouth brought to a spot | `Leaning` (out of `Kiss.cs`), `LegSolver` (out of `KissLegs.cs`) |
@@ -307,6 +309,9 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `CountImpact`, `CountSuck`; `config.StatStrokesGiven++` with `statsUnsaved = true` | `tally`: `Impact`, `Suck`, `Stroke` | `a4a05b8f` |
 | `PlayPlap(...)`, `PlapSettingsOf(who).Echo`, `PlapState`, `ReceivePlap` | `plaps.Play(...)`, `plaps.Echo(who)`, `Plaps.State`, `Plaps.Receive` | `a4a05b8f` |
 | `MoanState`, `ReceiveMoan` | `Voices.State`, `Voices.Receive` | `a4a05b8f` |
+| `WantLeashActor`, `LeashActorOf`, `MinionPose`, `StandInChecked`, `IsVisible`, `SetTransparency`, `PlaceStandIn` and the root's place, turn and size, one after the other; `FloodStandIn` | `StandInFor(holder, slot, look, at, size, fade, out var stand)` | `e207ed9a` to `d476b759` |
+| `PutStrandBone(pose, bone, standAt, toModel, standScale, ...)`, `PutFluidTubeBone`, `PutDroolBone` | `PutTubeBone(stand, bone, spacing, ...)`. A strand's bone is `StrandBoneBase + bone` | `687a177d`, `ef8213ff` |
+| `PutShotBone`, `FoldBlobs`, `FoldTubes` with a pose, a place, a turn and a size | The same names with the `StandInFrame` | `ef8213ff` |
 | `DemoThrustNote`, `DemoStrokeNote(hold)`, `DemoFingerNote(hold)` | `dpsSounds`: `Thrust`, `Stroke(...)`, `Finger(...)`; the caller says whether it is a finger, and whether it strokes | `a4a05b8f` |
 | `DpsSoundPlay(0, DpsHeartSound, ...)` | `dpsSounds.Heart(volume)` | `a4a05b8f` |
 | `DpsSoundSettings`, `DrawMoans`, `SoundFarSlider`; `OptionsWindow.SoundLit` | `soundRows`: `Own`, `Moans`, `Far`; `DpsSoundRows.Lit` | `2fc2b30a`, `a4a05b8f` |
@@ -500,7 +505,7 @@ What each holds and when it is made: [architecture.md, 5.17](architecture.md#517
 | `ObjectAt(LeashActorOf(...))->DrawObject->IsVisible = false` | `HideNow(owner, slot)`. `ObjectAt` is null for a loose model |
 | `SceneLight.Create`, `CleanupRender`, `Dtor` | `ownObjects.MakeLight`, `ownObjects.LetGoOfLight` |
 | `ownObjects.objectsGoing` | `ownObjects.AllGoing` |
-| `actor->IsVisible = true` on a stand-in | `ShowStandIn(prop, self.Address, TestToy.Slot)`: shown once its model is its own |
+| `actor->IsVisible = true` on a stand-in | `StandInFor(...)`, or `ShowStandIn(prop, self.Address, slot)` for one that isn't a liquid: shown once its model is its own |
 
 ### Drawing in the game's picture
 
@@ -792,6 +797,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) and 4.1 (`Arms`) have landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.4f (`ToysOnBodies`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5c (`Voices`, `DpsSounds`, `Plaps`, `Tally`), 6.5g (`OpenMouths`, `OpenHoles`), 6.5i (`LineUps`, `DpsSpeeds`, `SceneAligns`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`), 6.6d (`LegSolver`, `Leaning`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) and 4.1 (`Arms`) have landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.2a (`StandInFrame`, `StandInBones`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.4f (`ToysOnBodies`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5c (`Voices`, `DpsSounds`, `Plaps`, `Tally`), 6.5g (`OpenMouths`, `OpenHoles`), 6.5i (`LineUps`, `DpsSpeeds`, `SceneAligns`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`), 6.6d (`LegSolver`, `Leaning`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).
