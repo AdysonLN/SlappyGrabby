@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-	<!-- Statuses over a name: source/StatusLine.cs by itself, then the built dll on made-up name plates, outside the game
+	<!-- Statuses and titles: StatusLine and StatTitle by themselves, then the built dll on made-up name plates and Honorific
 	     (tests/Contracts/Headless.cs). dotnet run, after a Debug build of source. No game. -->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
@@ -17,6 +17,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="..\..\source\StatusLine.cs" Link="StatusLine.cs"/>
+		<Compile Include="..\..\source\StatTitle.cs" Link="StatTitle.cs"/>
 		<Compile Include="..\Contracts\Headless.cs" Link="Headless.cs"/>
 		<Compile Include="..\Contracts\StandIn.cs" Link="StandIn.cs"/>
 		<Reference Include="Dalamud"><HintPath>$(DalamudLibPath)Dalamud.dll</HintPath><Private>false</Private></Reference>

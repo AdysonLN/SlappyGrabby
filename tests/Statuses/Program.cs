@@ -17,8 +17,7 @@ using Character = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy.Tests;
 
-// A status over your name, and your pairs' over theirs. First source/StatusLine.cs by itself, then the built GrabbySlappy.dll on made-up name
-// plates, outside the game.
+// Statuses and titles over names. First the parts without the game, then the built GrabbySlappy.dll on made-up name plates and Honorific.
 //   dotnet run            today's Debug build
 //   dotnet run -- <dll>   another one
 internal static class Program {
@@ -31,8 +30,10 @@ internal static class Program {
 
     private static int Main(string[] args) {
         Lines();
+        Titles.Plain();
         Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
         Built.Run();
+        Titles.Honorific();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
     }
