@@ -36,7 +36,7 @@ global using static GrabbySlappy.FaceSaid;
 global using static GrabbySlappy.ExpressionStyles;
 global using static GrabbySlappy.FaceBones;
 global using static GrabbySlappy.TongueRig;
-global using static GrabbySlappy.Stance;
+global using static GrabbySlappy.LeanMath;
 global using static GrabbySlappy.OpenMouths;
 global using static GrabbySlappy.MouthSounds;
 global using static GrabbySlappy.SpotDefaults;

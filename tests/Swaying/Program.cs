@@ -13,7 +13,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Character;
 namespace GrabbySlappy.Tests;
 
 // A body with a drink in it, a hand on something, both, or neither: who's posed, and with what (source/RpTipsyBody.cs, SurfaceBody.cs, RpDrunk.cs). And what a
-// lean is worked out from, by itself (source/Stance.cs). The built GrabbySlappy.dll outside the game (tests/Contracts/Headless.cs), on people made
+// lean is worked out from, by itself (source/LeanMath.cs). The built GrabbySlappy.dll outside the game (tests/Contracts/Headless.cs), on people made
 // up in tests/Leaning/Figure.cs.
 //   dotnet run            today's Debug build, against stance.txt and swaying.txt, which are from before they were classes of their own
 //   dotnet run -- write   writes both: only when a body's meant to stand otherwise
@@ -74,9 +74,9 @@ internal static class Program {
     // ---------------------------------------------------------------- what a lean is worked out from
 
     private static object New(string type, params (string, object?)[] fields) => Headless.New(type, fields);
-    /// <summary>One of its methods by name: in Stance, or in Plugin before that.</summary>
+    /// <summary>One of its methods by name: in LeanMath, or in Plugin before that.</summary>
     private static object? Of(string name, object?[] args) {
-        var on = new[] { Headless.Dll.GetType("GrabbySlappy.Stance"), Headless.PluginType }.Where(t => t != null).SelectMany(t => t!.GetMethods(Headless.Any)).Single(m => m.Name == name && m.IsStatic);
+        var on = new[] { Headless.Dll.GetType("GrabbySlappy.LeanMath"), Headless.PluginType }.Where(t => t != null).SelectMany(t => t!.GetMethods(Headless.Any)).Single(m => m.Name == name && m.IsStatic);
         var all = args.Concat(on.GetParameters().Skip(args.Length).Select(p => p.HasDefaultValue ? p.DefaultValue : null)).ToArray();
         for(var i = 0; i < args.Length; i++) all[i] = Fits(args[i], on.GetParameters()[i].ParameterType);
         var it = on.Invoke(null, all);

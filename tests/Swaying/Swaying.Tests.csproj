@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-	<!-- A body that sways, leans, or both (source/StandingBody.cs, Stance.cs, Tipsiness): the built dll outside the game, on people made up in
+	<!-- A body that sways, leans, or both (source/StandingBody.cs, LeanMath.cs, Tipsiness): the built dll outside the game, on people made up in
 	     tests/Leaning. dotnet run, after a Debug build of source. No game. -->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>

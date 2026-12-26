@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 
 // What a body with a hand on something is worked out from (SurfaceBody.cs has whose, and when): where to stand for it, how little of a bend gets the
 // hand there, the legs of a crouch, what's in the way. Only numbers: nobody's place is kept here.
-internal static class Stance {
+internal static class LeanMath {
     /// <summary>How a body's held. Over: bent forward, Turn: turned to a side (degrees); Ahead: the hips ahead, Down: lower, the knees bent (of a body that
     /// size, metres). Tilt, Aside: all of it off upright, from the ankles (degrees: forward, to its left). Shift: the hips over the feet as they've been
     /// put. Kneel: how far onto the knees (0 - 1).</summary>

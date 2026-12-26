@@ -15,6 +15,9 @@ internal static unsafe class HiddenHead {
 
     /// <summary>(The bone update) a bone as read, but still shrunk from the last frame (the face's, not posed again since): as it was before.</summary>
     internal static hkQsTransformf PovUnhidden(hkaPose* pose, int index, in hkQsTransformf now) => OnBoneThread ? Before(pose, index, now) : now;
+    // (a copy of a pose, the ghost's: its head's taken as it is there)
+    internal static bool PovHidden(PoseView pose, int index) => !pose.Copied && PovHidden(pose.Live, index);
+    internal static hkQsTransformf PovUnhidden(PoseView pose, int index, in hkQsTransformf now) => pose.Copied ? now : PovUnhidden(pose.Live, index, now);
 
     // ---- for PovHead
 

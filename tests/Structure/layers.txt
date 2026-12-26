@@ -357,6 +357,7 @@
   KeptStrand
   Lean
   Leaning
+  LeanMath
   LineUps
   LiveLook
   LooseLooks
@@ -394,6 +395,7 @@
   PlacedHands
   PlacedPose
   Plaps
+  Playing
   Posable
   Pose
   PoseFile
@@ -486,7 +488,6 @@
   SpotShifts
   StandardMovement
   StandardWhy
-  Stance
   StandingBody
   StatTitle
   StrapWay

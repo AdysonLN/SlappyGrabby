@@ -315,7 +315,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
             Span<Vector3> joints = stackalloc Vector3[2];
             var there = true;
             for(var side = 0; side < 2; side++) { there &= Read(b.Pose, b.Legs[side].Thigh, out var hip, out _); joints[side] = hip + by; }
-            if(there) Stance.LeanLegs(b.Lean, b.Faces, b.Unit, -around.HeelsLift(b.Who), joints, to, toes, kneeWay, b.Legs[0].Upper, b.Legs[0].Lower);
+            if(there) LeanMath.LeanLegs(b.Lean, b.Faces, b.Unit, -around.HeelsLift(b.Who), joints, to, toes, kneeWay, b.Legs[0].Upper, b.Legs[0].Lower);
         }
         for(var side = 0; side < 2; side++) (b.Legs[side].To, b.Legs[side].KneeWay, b.Legs[side].Toes, b.Legs[side].Heel) = (to[side], kneeWay[side], toes[side], Quaternion.Identity);
     }
