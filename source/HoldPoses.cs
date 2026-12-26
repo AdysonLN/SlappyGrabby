@@ -1,38 +1,54 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Numerics;
+using System.Text.Json;
+using static GrabbySlappy.HoldPoseData;
 
 namespace GrabbySlappy;
 
 // Which way of holding hands a pair of characters is in (HoldPoseData.cs), and where each hand goes for it.
 // Either can change it with /slappy cpose. Both hands have to come to the same answer, either way round.
-public sealed partial class Plugin {
+internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, Func<nint, nint> pairOfCopy,
+    Func<nint, RemotePlayer?> remoteFor, Func<nint, string> identOf) {
     private int holdPoseStep;
 
     private double holdPoseAt;   // (old: one way for everyone - kept for pairs on older versions)
     // the way you hold each one's hand: your pick for them (step, when) - each hand its own; the last one picked,
     // yours or theirs, is the one
     private readonly Dictionary<nint, (int Step, double At)> myHoldPoses = ByAddress.Map<(int Step, double At)>();
+    // (the way a posed pair holds hands, picked in the row: the giver's pick for the receiver)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Giver, nint Receiver), int> sceneHoldPicks = ByAddress.Shared<(nint Giver, nint Receiver), int>(k => k.Giver, k => k.Receiver);
 
     /// <summary>What <paramref name="a"/> picked for holding <paramref name="b"/>'s hand (At 0: nothing picked).</summary>
     private (int Step, double At) HoldPickOf(nint a, nint b) {
         if(!sceneHoldPicks.IsEmpty && sceneHoldPicks.TryGetValue((a, b), out var posed)) return (posed, 1);   // (GPose: picked in the row)
-        if(Client.IsGPosing) { a = GposeOriginalOf(a); b = GposeOriginalOf(b); }
+        if(Client.IsGPosing) { a = gposeOriginalOf(a); b = gposeOriginalOf(b); }
         if(Objects.LocalPlayer is { } meReal && a == meReal.Address) a = SelfActor()?.Address ?? a;
-        var realB = PairOfCopy(b) is var rb and not 0 ? rb : b;
-        if(SelfActor() is { } self && (self.Address == a || PairOfCopy(a) == self.Address))
+        var realB = pairOfCopy(b) is var rb and not 0 ? rb : b;
+        if(SelfActor() is { } self && (self.Address == a || pairOfCopy(a) == self.Address))
             return myHoldPoses.TryGetValue(realB, out var mine) ? mine : (holdPoseStep, 0);
-        var realA = PairOfCopy(a) is var ra and not 0 ? ra : a;
-        if(RemoteFor(realA) is { } remote) {
-            if(remote.Holding.HoldPoses != null && IdentOf(realB) is { Length: > 0 } ident && remote.Holding.HoldPoses.TryGetValue(ident, out var theirs)) return theirs;
+        var realA = pairOfCopy(a) is var ra and not 0 ? ra : a;
+        if(remoteFor(realA) is { } remote) {
+            if(remote.Holding.HoldPoses != null && identOf(realB) is { Length: > 0 } ident && remote.Holding.HoldPoses.TryGetValue(ident, out var theirs)) return theirs;
             return (remote.Holding.HoldPoseStep, remote.Holding.HoldPoseAt);
         }
         return (0, 0);
     }
 
+    internal static string[] SceneHoldNames => sceneHoldNames ??= SideKinds.Select(k => HoldName(k, false)).ToArray();
+    private static string[]? sceneHoldNames;
+    internal int SceneHoldPick(nint giver, nint receiver) => sceneHoldPicks.TryGetValue((giver, receiver), out var step) ? Math.Clamp(step, 0, SideKinds.Length - 1) : 0;
+    internal void SceneHoldPickSet(nint giver, nint receiver, int step) {
+        ByAddress.MakeRoom(sceneHoldPicks, 32, (giver, receiver));
+        sceneHoldPicks[(giver, receiver)] = step;
+    }
+    internal void ClearScene() => sceneHoldPicks.Clear();
+
     /// <summary>The way these two hold hands: an index into HoldKinds, or -1 for the plain one. Whoever picked last has
     /// it; nobody picked yet: the two counts together.</summary>
-    internal int HoldKindFor(nint a, nint b, bool facing) {
+    internal int KindFor(nint a, nint b, bool facing) {
         var list = facing ? FaceKinds : SideKinds;
         var (stepA, atA) = HoldPickOf(a, b);
         var (stepB, atB) = HoldPickOf(b, a);
@@ -43,86 +59,112 @@ public sealed partial class Plugin {
         return list[((step % list.Length) + list.Length) % list.Length];
     }
 
+    /// <summary>This way (an index into the side or face list) for you two: your step set so the two counts add up to it.</summary>
+    internal void Pick(nint partner, int index, bool facing) {
+        var list = facing ? FaceKinds : SideKinds;
+        PickHoldStep(partner, index);
+        Log.Trace("hands", $"hold pose: {HoldName(list[index], facing)}");
+    }
+
     private void PickHoldStep(nint partner, int step) {
-        var real = PairOfCopy(partner) is var r and not 0 ? r : partner;
+        var real = pairOfCopy(partner) is var r and not 0 ? r : partner;
         ByAddress.MakeRoom(myHoldPoses, 16, real);
         myHoldPoses[real] = (step, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0);
     }
 
-    private string HoldPosesState() {
+    internal void WriteStep(System.Text.StringBuilder text) {   // (/slappy cpose)
+        if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
+        if(holdPoseAt > 0) text.Append(CultureInfo.InvariantCulture, $",\"hpa\":{holdPoseAt:0.###}");
+    }
+
+    internal string HoldPosesState() {
         if(myHoldPoses.Count == 0) return string.Empty;
         var text = new System.Text.StringBuilder();
         foreach(var (who, pick) in myHoldPoses) {
-            if(IdentOf(who) is not { Length: > 0 } ident) continue;
+            if(identOf(who) is not { Length: > 0 } ident) continue;
             text.Append(text.Length == 0 ? "" : ",").Append(FormattableString.Invariant($"\"{ident}\":[{pick.Step},{pick.At:0.###}]"));
         }
         return text.Length == 0 ? string.Empty : ",\"hpp\":{" + text + "}";
     }
 
-    internal static void ReceiveHoldPoses(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    internal static void ReceiveSteps(RemotePlayer r, JsonElement d) {
+        r.Holding.HoldPoseStep = Math.Clamp(Int(d, "hps", 0), 0, 1000);
+        try { ReceiveHoldPoses(r, d); } catch(Exception) { r.Holding.HoldPoses = null; throw; }
+    }
+
+    internal static void ReceiveTime(RemotePlayer r, JsonElement d) =>
+        r.Holding.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? r.Holding.PickedAt("hpa", hpaAt) : 0;
+
+    private static void ReceiveHoldPoses(RemotePlayer remote, JsonElement d) {
         remote.Holding.HoldPoses = null;
-        if(!d.TryGetProperty("hpp", out var all) || all.ValueKind != System.Text.Json.JsonValueKind.Object) return;
+        if(!d.TryGetProperty("hpp", out var all) || all.ValueKind != JsonValueKind.Object) return;
         var got = new Dictionary<string, (int, double)>();
         foreach(var one in all.EnumerateObject()) {
-            if(got.Count >= 8 || one.Name.Length is 0 or > 96 || one.Value.ValueKind != System.Text.Json.JsonValueKind.Array || one.Value.GetArrayLength() != 2) continue;
+            if(got.Count >= 8 || one.Name.Length is 0 or > 96 || one.Value.ValueKind != JsonValueKind.Array || one.Value.GetArrayLength() != 2) continue;
             if(!one.Value[0].NumInt32(out var step) || !one.Value[1].NumDouble(out var at) || !double.IsFinite(at)) continue;
             got[one.Name] = (Math.Clamp(step, 0, 1000), remote.Holding.PickedAt(one.Name, at));
         }
         remote.Holding.HoldPoses = got;
     }
 
-    private bool HoldKindOnBody(nint a, nint b) => HoldKindFor(a, b, false) is var kind && kind >= 0 && HoldKinds[kind].OnBody;
-
-    /// <summary>The one whose hand you hold, or who holds yours (0: nobody).</summary>
-    private nint HandPartner() {
-        if(SelfActor() is not { } self) return 0;
-        foreach(var h in hands)
-            if(h is { Releasing: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self.Address) return h.Actor;
-        foreach(var p in holds.Parked) if(p != null && p.Actor != self.Address) return p.Actor;
-        foreach(var remote in remotes.Values) if(remote.Owner != 0 && HoldsMyHandOnly(remote, self.Address)) return remote.Owner;
-        return 0;
-    }
+    internal bool OnBody(nint a, nint b) => KindFor(a, b, false) is var kind && kind >= 0 && HoldKinds[kind].OnBody;
 
     /// <summary>(Every frame.) No hand held any more: the next one starts from the first way again.</summary>
-    private void HoldPoseTick() {
-        if((holdPoseStep != 0 || holdPoseAt > 0) && HandPartner() == 0) { holdPoseStep = 0; holdPoseAt = 0; }
+    internal void Tick() {
+        if((holdPoseStep != 0 || holdPoseAt > 0) && holds.HandPartner() == 0) { holdPoseStep = 0; holdPoseAt = 0; }
         // (a pick for someone whose hand you don't hold any more: gone - the next time starts from the first way)
         if(myHoldPoses.Count > 0) {
             List<nint>? gone = null;
-            foreach(var who in myHoldPoses.Keys) if(HoldSideOf(who) < 0) (gone ??= new()).Add(who);
+            foreach(var who in myHoldPoses.Keys) if(holds.HoldSideOf(who) < 0) (gone ??= new()).Add(who);
             if(gone != null) foreach(var who in gone) myHoldPoses.Remove(who);
         }
     }
 
     /// <summary>/slappy cpose with a hand held: the next way of holding it. False: no hand held.</summary>
-    private bool NextHoldPose() => HandPartner() is var partner and not 0 && NextHoldPose(partner);
+    internal bool Next() => holds.HandPartner() is var partner and not 0 && Next(partner);
 
     /// <summary>The next way of holding this one's hand (the window: a click on their name).</summary>
-    private bool NextHoldPose(nint partner) {
+    internal bool Next(nint partner) {
         if(SelfActor() is not { } self || partner == 0) return false;
-        var facing = FacingPair(self.Address, partner);
+        var facing = holds.FacingPair(self.Address, partner);
         // (hand in hand's ways, then both hands, then back round: the last of a list goes on to the other)
         var list = facing ? FaceKinds : SideKinds;
-        var at = Array.IndexOf(list, HoldKindFor(self.Address, partner, facing));
+        var at = Array.IndexOf(list, KindFor(self.Address, partner, facing));
         // (both hands: only with your other hand free - else straight round to the first way)
-        var bothFree = MyHandOn(partner) is var on and >= 0 && (HoldSlotOf(1 - on) is var otherHand && (otherHand == 0 || otherHand == partner));
-        if(at == list.Length - 1 && MyHandOn(partner) >= 0 && (facing || bothFree)) {
-            if(!facing) { if(SetBothHands(partner, true)) { SetHoldPose(partner, 0, true); Say("[Slappy & Grabby] holding hands: both hands."); } return true; }
-            if(SetBothHands(partner, false)) { SetHoldPose(partner, 0, false); Say($"[Slappy & Grabby] holding hands: {HoldName(SideKinds[0], false).ToLowerInvariant()}."); }
+        var bothFree = holds.MyHandOn(partner) is var on and >= 0 && (holds.HoldSlotOf(1 - on) is var otherHand && (otherHand == 0 || otherHand == partner));
+        if(at == list.Length - 1 && holds.MyHandOn(partner) >= 0 && (facing || bothFree)) {
+            if(!facing) { if(holds.SetBothHands(partner, true)) { Pick(partner, 0, true); Say("[Slappy & Grabby] holding hands: both hands."); } return true; }
+            if(holds.SetBothHands(partner, false)) { Pick(partner, 0, false); Say($"[Slappy & Grabby] holding hands: {HoldName(SideKinds[0], false).ToLowerInvariant()}."); }
             return true;
         }
         if(list.Length < 2) { Say("[Slappy & Grabby] holding both hands: there's only the one way for now."); return true; }
         PickHoldStep(partner, (at + 1) % list.Length);
-        var kind = HoldKindFor(self.Address, partner, facing);
+        var kind = KindFor(self.Address, partner, facing);
         var name = kind >= 0 ? HoldKinds[kind].Name : facing ? "both hands held, the plain way" : "hand in hand";
         Say($"[Slappy & Grabby] holding hands: {name}.");
         Log.Trace("hands", $"hold pose: {name}");
         return true;
     }
 
+    /// <summary>A character's shoulder (world), its arm's length (world) and where it faces.</summary>
+    internal static unsafe bool ShoulderNow(nint actor, int side, out Vector3 shoulder, out float arm, out Vector3 forward, Stance? stance = null) {
+        shoulder = forward = default;
+        arm = 0;
+        var pose = Pose(actor, out _);
+        if(pose == null || !Root(actor, stance, out var at, out var turn, out var scale)) return false;
+        var body = BodyFor(actor);
+        var s = SideName[side];
+        if(!Read(pose, BoneIndex(body, pose, $"j_ude_a_{s}"), out var upper, out _) || !Read(pose, BoneIndex(body, pose, $"j_ude_b_{s}"), out var elbow, out _) ||
+           !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _)) return false;
+        shoulder = at + Vector3.Transform(upper * scale, turn);
+        arm = (Vector3.Distance(upper, elbow) + Vector3.Distance(elbow, wrist)) * scale.Y;
+        forward = Vector3.Transform(Vector3.UnitZ, turn);
+        return true;
+    }
+
     /// <summary>As HandMeet, for one of the further ways: where this one's palm goes, its facing, its fingers' way
     /// (world) and every finger joint. The same answer for both characters, either way round.</summary>
-    internal unsafe bool PoseMeet(int kindIndex, nint me, int mySide, nint other, int otherSide, Stance? stance, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead, out (string Joint, Quaternion K)[] shape, out Vector3? elbow) {
+    internal unsafe bool Meet(int kindIndex, nint me, int mySide, nint other, int otherSide, Stance? stance, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead, out (string Joint, Quaternion K)[] shape, out Vector3? elbow) {
         palm = face = fingers = default;
         lead = false;
         elbow = null;
@@ -236,16 +278,16 @@ public sealed partial class Plugin {
         MathF.Abs(myArm - otherArm) > 0.002f ? (kind.Exact ? myArm > otherArm : myArm < otherArm) : me < other;
 
     /// <summary>This hand's left as the game has it: held by a way where the one held does nothing with their hands (by the neck).</summary>
-    internal bool HoldHandLeftFree(nint actor, int side, nint other, int otherSide) {
-        var kindIndex = HoldKindFor(actor, other, FacingPair(actor, other));
+    internal bool LeftFree(nint actor, int side, nint other, int otherSide) {
+        var kindIndex = KindFor(actor, other, holds.FacingPair(actor, other));
         if(kindIndex < 0 || !HoldKinds[kindIndex].BFree) return false;
         if(!ShoulderNow(actor, side, out _, out var myArm, out _) || !ShoulderNow(other, otherSide, out _, out var otherArm, out _)) return false;
         return !LeadOf(HoldKinds[kindIndex], actor, myArm, other, otherArm);
     }
 
     /// <summary>How far apart they stand for the way they hold hands now (centre to centre) - 0: as ever.</summary>
-    private float HoldKindApart(nint me, nint other, float myArm, float otherArm, bool facing = false) {
-        var index = HoldKindFor(me, other, facing);
+    internal float Apart(nint me, nint other, float myArm, float otherArm, bool facing = false) {
+        var index = KindFor(me, other, facing);
         if(index < 0 || HoldKinds[index].ApartSame <= 0) return 0;
         float small = MathF.Min(myArm, otherArm), big = MathF.Max(myArm, otherArm);
         var t = Math.Clamp((big / MathF.Max(small, 0.01f) - 1) / 0.3f, 0, 1);

@@ -189,7 +189,7 @@ public sealed partial class Plugin {
                 gposeOpenedDps = false;
                 heartForced = gposeHeartWas;
                 sceneCarries.Clear();
-                sceneHoldPicks.Clear();
+                holdPoses.ClearScene();
                 gposeWindow.IsOpen = false; GposeClear(); handLock = gposeLockWas; GposeGiveHandsBack(); GposeSceneLeave();
             }
         }

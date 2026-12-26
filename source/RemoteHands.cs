@@ -502,11 +502,8 @@ public sealed partial class Plugin {
             if(!config.KissCrouch) text.Append(",\"kc\":0");   // (your legs take no part in a kiss on your lips)
             if(config.GrabCrouchOn) text.Append(",\"gc\":1");   // (you crouch and kneel to reach a grab: pairs see you do it)
         }),
-        new("way of holding hands", text => {   // (/slappy cpose)
-            if(holdPoseStep != 0 || holdPoseAt > 0) text.Append(",\"hps\":").Append(holdPoseStep);
-            if(holdPoseAt > 0) text.Append(CultureInfo.InvariantCulture, $",\"hpa\":{holdPoseAt:0.###}");
-        }),
-        new("ways of holding hands", HoldPosesState),
+        new("way of holding hands", holdPoses.WriteStep),
+        new("ways of holding hands", holdPoses.HoldPosesState),
         new("lead", LeadState),
         new("claims", text => text.Append(",\"lc\":").Append(claimCount)),
         new("hands' consent", HandConsentState),
@@ -724,11 +721,8 @@ public sealed partial class Plugin {
         }),
         new("hands", ReceiveHolds),
         new("leashes", ReceiveLeashes),
-        new("ways of holding hands", static (r, d) => {
-            r.Holding.HoldPoseStep = Math.Clamp(Int(d, "hps", 0), 0, 1000);
-            try { ReceiveHoldPoses(r, d); } catch(Exception) { r.Holding.HoldPoses = null; throw; }
-        }),
-        new("way of holding hands", static (r, d) => r.Holding.HoldPoseAt = d.TryGetProperty("hpa", out var hpa) && hpa.ValueKind == JsonValueKind.Number && hpa.NumDouble(out var hpaAt) && double.IsFinite(hpaAt) ? r.Holding.PickedAt("hpa", hpaAt) : 0),
+        new("ways of holding hands", HoldPoses.ReceiveSteps),
+        new("way of holding hands", HoldPoses.ReceiveTime),
         new("phone", ReceivePhone),
         new("sign", ReceiveSign),
         new("elbows", ReceiveFreeElbow),

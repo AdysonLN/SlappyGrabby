@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
@@ -55,8 +54,6 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- a hand held
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Giver, nint Receiver)> gposeHandAsks = new();
-    // (the way a posed pair holds hands, picked in the row: the giver's pick for the receiver)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Giver, nint Receiver), int> sceneHoldPicks = ByAddress.Shared<(nint Giver, nint Receiver), int>(k => k.Giver, k => k.Receiver);
 
     /// <summary>The giver's hand - the one toward them - takes the receiver's, whose arm comes to meet it (kept, as any
     /// grab in GPose, till it's let go of).</summary>
@@ -94,14 +91,6 @@ public sealed partial class Plugin {
             foreach(var (who, set) in holds.Others) From(who, set);
         } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
         return found;
-    }
-
-    internal static string[] SceneHoldNames => sceneHoldNames ??= SideKinds.Select(k => HoldName(k, false)).ToArray();
-    private static string[]? sceneHoldNames;
-    internal int SceneHoldPick(nint giver, nint receiver) => sceneHoldPicks.TryGetValue((giver, receiver), out var step) ? Math.Clamp(step, 0, SideKinds.Length - 1) : 0;
-    internal void SceneHoldPickSet(nint giver, nint receiver, int step) {
-        ByAddress.MakeRoom(sceneHoldPicks, 32, (giver, receiver));
-        sceneHoldPicks[(giver, receiver)] = step;
     }
 
     // ---------------------------------------------------------------- a leash, a balloon

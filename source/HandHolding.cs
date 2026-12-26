@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using static GrabbySlappy.HoldPoses;
 
 namespace GrabbySlappy;
 
@@ -74,18 +75,6 @@ public sealed partial class Plugin {
         return true;
     }
 
-    /// <summary>One holding both the other's hands (yours, or a pair's): they face each other.</summary>
-    private bool HoldsBoth(nint holder, nint held) {
-        static bool Both(Holds.Slots set, nint held) =>
-            set[0] is { Releasing: false, Partner: false } a && a.Actor == held && ZoneDef.All[a.Zone].Kind == ZoneKind.Hand &&
-            set[1] is { Releasing: false, Partner: false } b && b.Actor == held && ZoneDef.All[b.Zone].Kind == ZoneKind.Hand;
-        if(SelfActor() is { } self && holder == self.Address && Both(hands, held)) return true;
-        foreach(var remote in remotes.Values) if(remote.Owner == holder && Both(remote.Hands, held)) return true;
-        return false;
-    }
-
-    internal bool FacingPair(nint a, nint b) => HoldsBoth(a, b) || HoldsBoth(b, a);
-
     /// <summary>Holding both hands, face to face: each pair of hands meets between the shoulders on that side, at
     /// about the waist, palm to palm (each palm toward the other one, the fingers down and a little out). The same
     /// spot for both characters.</summary>
@@ -152,33 +141,94 @@ public sealed partial class Plugin {
            !ShoulderNow(other, otherSide, out var otherShoulder, out var otherArm, out _)) return float.MaxValue;
         if(!Root(me, out var myCentre, out _, out _) || !Root(other, out var otherCentre, out _, out _)) return float.MaxValue;
         // (arms round each other - /slappy cpose: close, as it was solved - HoldPoses.cs)
-        var close = HoldKindApart(me, other, myArm, otherArm, FacingPair(me, other));   // (face to face too, its own ways)
+        var close = holdPoses.Apart(me, other, myArm, otherArm, holds.FacingPair(me, other));   // (face to face too, its own ways)
         if(close > 0) return Math.Clamp(close, 0.12f, 0.95f);
         static float Width(Vector3 shoulder, Vector3 centre) => new Vector2(shoulder.X - centre.X, shoulder.Z - centre.Z).Length();
         // (each hand ~25 degrees out from hanging straight down)
         return Math.Clamp(Width(myShoulder, myCentre) + Width(otherShoulder, otherCentre) + 0.42f * (myArm + otherArm), 0.4f, 0.95f);
     }
 
-    /// <summary>A character's shoulder (world), its arm's length (world) and where it faces.</summary>
-    private unsafe bool ShoulderNow(nint actor, int side, out Vector3 shoulder, out float arm, out Vector3 forward, Stance? stance = null) {
-        shoulder = forward = default;
-        arm = 0;
-        var pose = Pose(actor, out _);
-        if(pose == null || !Root(actor, stance, out var at, out var turn, out var scale)) return false;
-        var body = BodyFor(actor);
-        var s = SideName[side];
-        if(!Read(pose, BoneIndex(body, pose, $"j_ude_a_{s}"), out var upper, out _) || !Read(pose, BoneIndex(body, pose, $"j_ude_b_{s}"), out var elbow, out _) ||
-           !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _)) return false;
-        shoulder = at + Vector3.Transform(upper * scale, turn);
-        arm = (Vector3.Distance(upper, elbow) + Vector3.Distance(elbow, wrist)) * scale.Y;
-        forward = Vector3.Transform(Vector3.UnitZ, turn);
-        return true;
-    }
-
     private void DropGoneHolds() => holds.DropGoneHolds(hands, remotes);
 }
 
 internal sealed partial class Holds {
+    /// <summary>One holding both the other's hands (yours, or a pair's): they face each other.</summary>
+    internal bool HoldsBoth(nint holder, nint held) {
+        static bool Both(Holds.Slots set, nint held) =>
+            set[0] is { Releasing: false, Partner: false } a && a.Actor == held && ZoneDef.All[a.Zone].Kind == ZoneKind.Hand &&
+            set[1] is { Releasing: false, Partner: false } b && b.Actor == held && ZoneDef.All[b.Zone].Kind == ZoneKind.Hand;
+        if(SelfActor() is { } self && holder == self.Address && Both(ActingNow.Hands, held)) return true;
+        foreach(var remote in pairs) if(remote.Owner == holder && Both(remote.Hands, held)) return true;
+        return false;
+    }
+
+    internal bool FacingPair(nint a, nint b) => HoldsBoth(a, b) || HoldsBoth(b, a);
+
+    /// <summary>The one whose hand you hold, or who holds yours (0: nobody).</summary>
+    internal nint HandPartner() {
+        if(SelfActor() is not { } self) return 0;
+        foreach(var h in ActingNow.Hands)
+            if(h is { Releasing: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self.Address) return h.Actor;
+        foreach(var p in Parked) if(p != null && p.Actor != self.Address) return p.Actor;
+        foreach(var remote in pairs) if(remote.Owner != 0 && HoldsMyHandOnly(remote, self.Address)) return remote.Owner;
+        return 0;
+    }
+
+    // ---- the two hands: who each holds (yours on theirs, or theirs on yours)
+    internal nint HoldSlotOf(int side) {
+        if(ActingNow.Hands[side] is { Releasing: false, Leash: false } h && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && SelfActor() is { } me && h.Actor != me.Address) return h.Actor;
+        if(Parked[side] is { } parked) return parked.Actor;   // (put aside for a grab)
+        if(SelfActor() is not { } self) return 0;
+        foreach(var remote in pairs) {
+            if(remote.Owner == 0) continue;
+            foreach(var t in remote.Hands)
+                if(t is { Releasing: false, Leash: false } && t.Actor == self.Address && ZoneDef.All[t.Zone].Kind == ZoneKind.Hand && ZoneDef.HandSideOf(t.Zone) == side) return remote.Owner;
+        }
+        return 0;
+    }
+
+    /// <summary>Which of your hands this one's in (0 left, 1 right; -1: neither).</summary>
+    internal int HoldSideOf(nint who) {
+        var real = pairOfCopy(who) is var r and not 0 ? r : who;
+        for(var s = 0; s < 2; s++) {
+            var held = HoldSlotOf(s);
+            if(held == 0) continue;
+            if(held == who || (pairOfCopy(held) is var hr and not 0 ? hr : held) == real) return s;
+        }
+        return -1;
+    }
+
+    /// <summary>Your hand that holds theirs - its side (-1: none of yours does).</summary>
+    internal int MyHandOn(nint partner) {
+        for(var s = 0; s < 2; s++)
+            if(ActingNow.Hands[s] is { Releasing: false, Leash: false } h && h.Actor == partner && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) return s;
+        return -1;
+    }
+
+    /// <summary>Both hands held (face to face) - or back to one. False: you don't hold their hand (they hold yours: theirs to change).</summary>
+    internal unsafe bool SetBothHands(nint partner, bool both) {
+        var mine = MyHandOn(partner);
+        if(mine < 0) { Say("[Slappy & Grabby] they're the one holding your hand - they can change that."); return false; }
+        var other = 1 - mine;
+        if(both) {
+            if(ActingNow.Hands[other] is { Releasing: false } busy && busy.Actor == partner) return true;
+            if(ActingNow.Hands[other] is { Releasing: false }) { Say("[Slappy & Grabby] your other hand's busy."); return false; }
+            var them = ObjectAt(partner);
+            if(them == null) return false;
+            var theirAt = (Vector3)them->Position;
+            var hold = HandHold.TakeHand(other, partner, theirAt);
+            ActingNow.Hands.Take(other, hold);
+            startGrip(hold);
+            faceNow(partner);   // (face to face straight away - not only once you walk: LeadWalk.cs)
+            Log.Trace("hands", "hold pose: both hands");
+        } else {
+            // (the hand in the other side's hand let go - the one toward them kept)
+            if(ActingNow.Hands[other] is { Releasing: false } h && h.Actor == partner) h.LetGo(HandRelease.HandsParted);
+            Log.Trace("hands", "hold pose: back to one hand");
+        }
+        return true;
+    }
+
     // ---------------------------------------------------------------- the held hand's arm
 
     private readonly Dictionary<nint, Slots> partners = ByAddress.Map<Slots>();

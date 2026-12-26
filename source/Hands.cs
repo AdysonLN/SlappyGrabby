@@ -62,12 +62,19 @@ internal sealed partial class Holds {
     private readonly Func<nint, RemotePlayer?> remoteFor;
     private readonly Action<nint> stopLeading;
     private readonly Action<HandHold> startGrip;
+    private readonly Dictionary<string, RemotePlayer>.ValueCollection pairs;
+    private readonly Func<nint, nint> pairOfCopy;
+    private readonly Action<nint> faceNow;
     private readonly Slots handsOwn = new();
 
-    internal Holds(Func<nint, RemotePlayer?> remoteFor, Action<nint> stopLeading, Action<HandHold> startGrip) {
+    internal Holds(Func<nint, RemotePlayer?> remoteFor, Action<nint> stopLeading, Action<HandHold> startGrip,
+        Dictionary<string, RemotePlayer>.ValueCollection pairs, Func<nint, nint> pairOfCopy, Action<nint> faceNow) {
         this.remoteFor = remoteFor;
         this.stopLeading = stopLeading;
         this.startGrip = startGrip;
+        this.pairs = pairs;
+        this.pairOfCopy = pairOfCopy;
+        this.faceNow = faceNow;
     }
 
     // (the map stays here. Its own enumerator: no box each frame)
@@ -1476,7 +1483,7 @@ public sealed partial class Plugin {
                 // (and you on a mount: someone else's let go of while you ride - they're on the seat behind
                 // you, or gone till you get off)
                 // (both their hands: they come round to face you - out of reach for a moment meanwhile)
-                var letGo = def.Kind == ZoneKind.Hand && FacingPair(actor, hold.Actor) ? 0.8f : config.LetGoPast / 100f;
+                var letGo = def.Kind == ZoneKind.Hand && holds.FacingPair(actor, hold.Actor) ? 0.8f : config.LetGoPast / 100f;
                 // (leaning in to a kiss: the lean comes after this in the frame - what's too far from the shoulder
                 // standing up is in reach once leant; the kiss puts the hand on it)
                 // (fingering yourself: never let go for the shoulder's range - only for the distance; reaching down

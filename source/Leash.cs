@@ -639,7 +639,7 @@ public sealed partial class Plugin {
             return;
         }
         // holding hands: the next way of holding them (HoldPoses.cs)
-        if(NextHoldPose()) return;
+        if(holdPoses.Next()) return;
         Say("[Slappy & Grabby] nothing to change the pose of right now (/slappy cpose works with a leash out, or holding hands).");
     }
 

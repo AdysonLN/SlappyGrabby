@@ -341,7 +341,7 @@ public sealed partial class Plugin {
     /// <summary>What can be set on a link of that action (its type as the DPS tab's list has it) - as its row's cog there.</summary>
     private IpcField<IpcLink>[] IpcLinkFields(int type) => type switch {
         2 => ipcCarryFields ??= MakeIpcCarryFields(),
-        3 => ipcHoldFields ??= new[] { IpcChoice<IpcLink>("Hand hold", "way", "Way", SceneHoldNames, l => SceneHoldPick(l.Doer, l.Other), (l, v) => SceneHoldPickSet(l.Doer, l.Other, v)) },
+        3 => ipcHoldFields ??= new[] { IpcChoice<IpcLink>("Hand hold", "way", "Way", HoldPoses.SceneHoldNames, l => holdPoses.SceneHoldPick(l.Doer, l.Other), (l, v) => holdPoses.SceneHoldPickSet(l.Doer, l.Other, v)) },
         4 => ipcLeashFields ??= MakeIpcLeashFields(false),
         5 => ipcBalloonFields ??= MakeIpcLeashFields(true),
         _ => IpcNoFields,

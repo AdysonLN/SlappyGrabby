@@ -584,15 +584,15 @@ internal sealed unsafe partial class HandPoser {
         // holding hands: both hands meet between you, as in the example (their arm comes too - see the partners)
         // (holding both hands: face to face - each pair of hands between you on its side)
         // (which way of holding them: /slappy cpose - HoldPoses.cs)
-        var meetFacing = def.Kind == ZoneKind.Hand && old.FacingPair(actor, hold.Actor);
-        var meetKind = def.Kind == ZoneKind.Hand ? old.HoldKindFor(actor, hold.Actor, meetFacing) : -1;
+        var meetFacing = def.Kind == ZoneKind.Hand && holds.FacingPair(actor, hold.Actor);
+        var meetKind = def.Kind == ZoneKind.Hand ? holdPoses.KindFor(actor, hold.Actor, meetFacing) : -1;
         (string Joint, Quaternion K)[]? meetShape = null;
         Vector3? meetElbow = null;
         Vector3 meetPalm = default, meetFace = default, meetFingers = default;
         solve.Met = false;
         var meetLead = false;
         if(def.Kind == ZoneKind.Hand) {
-            if(meetKind >= 0) solve.Met = old.PoseMeet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape, out meetElbow);
+            if(meetKind >= 0) solve.Met = holdPoses.Meet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape, out meetElbow);
             if(!solve.Met) {
                 meetShape = null;
                 meetElbow = null;
@@ -611,7 +611,7 @@ internal sealed unsafe partial class HandPoser {
             hold.Joined.MeetLead = meetLead;
             hold.Joined.MeetShape = meetShape;
             hold.Joined.MeetElbow = meetElbow;
-            hold.Joined.MeetOnBody = meetShape != null && meetKind >= 0 && HoldKinds[meetKind].OnBody;
+            hold.Joined.MeetOnBody = meetShape != null && meetKind >= 0 && HoldPoseData.HoldKinds[meetKind].OnBody;
         }
     }
 

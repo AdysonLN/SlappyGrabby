@@ -84,7 +84,7 @@ public sealed partial class Plugin {
     internal static bool IpcActionOk(int action) => action >= 0 && action < GposeActions.PoseActions.Length;
 
     /// <summary>The ways an action can be done, picked as it's added (none: only the one).</summary>
-    internal static string[] IpcKinds(int type) => type switch { 2 => CarryData.CarryOrderNames, 3 => SceneHoldNames, 4 => IpcLeashLooks, _ => Array.Empty<string>() };
+    internal static string[] IpcKinds(int type) => type switch { 2 => CarryData.CarryOrderNames, 3 => HoldPoses.SceneHoldNames, 4 => IpcLeashLooks, _ => Array.Empty<string>() };
 
     private int IpcPreset(string? name) => name == null || mainConfig.DpsPresets == null ? -1 : mainConfig.DpsPresets.FindIndex(p => p.Name == name.Trim());
 
@@ -116,7 +116,7 @@ public sealed partial class Plugin {
         foreach(var c in sceneCarries) Add(new IpcLink { Doer = c.Carrier, Other = c.One.Target, Carry = c, Kind = Math.Max(Array.IndexOf(CarryData.Order, c.One.Kind), 0) }, 2);
         // (a hand just asked for: there already - it's taken at the next bone update)
         foreach(var (giver, receiver) in GposeHandHolds().Select(h => (h.Giver, h.Receiver)).Concat(gposeHandAsks).Distinct().ToList())
-            Add(new IpcLink { Doer = giver, Other = receiver, Kind = SceneHoldPick(giver, receiver) }, 3);
+            Add(new IpcLink { Doer = giver, Other = receiver, Kind = holdPoses.SceneHoldPick(giver, receiver) }, 3);
         foreach(var (holder, line) in poseLeashes) Add(new IpcLink { Doer = holder, Other = line.Actor, Line = line, Kind = line.Balloon ? 0 : IpcLeashLookOf(line) }, line.Balloon ? 5 : 4);
         return links;
     }
@@ -163,7 +163,7 @@ public sealed partial class Plugin {
                 full = sceneCarries.Count >= 8;
                 break;
             case 3:
-                SceneHoldPickSet(doer, other, kind);
+                holdPoses.SceneHoldPickSet(doer, other, kind);
                 if(IpcFind(doer, other, action) == null) GposeHandHold(doer, other);
                 break;
             case 4 or 5:

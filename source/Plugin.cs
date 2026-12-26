@@ -73,6 +73,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private Settings? MineToo => actorSettings.MineToo;
     private readonly Names names;
     private readonly Consents consents;
+    private readonly HoldPoses holdPoses;
     private readonly SkinNow skinNow, ghostSkin;
     private readonly CreatureSkins creatures = new();
     private readonly LeashPoints leashPoints;
@@ -171,7 +172,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
         store = new SettingsStore(Interface.ConfigFile.FullName, () => actorSettings!.ToSave(), SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
-        holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld));
+        holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld),
+            remotes.Values, PairOfCopy, who => bothFaceNow.Add(LedKey(who)));
+        holdPoses = new HoldPoses(holds, GposeOriginalOf, PairOfCopy, RemoteFor, IdentOf);
         actorSettings = new ActorSettings(mainConfig, scene, RemoteFor, RebuildStyle);
         names = new Names(NameOf, PairOfCopy, LogActor, LogPair);
         consents = new Consents(mainConfig, remotes,
@@ -276,8 +279,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsBender = MakeDpsBender();
         testToy = MakeTestToy();
         placedHands = new PlacedHands(this);
-        handPoser = new HandPoser(this, holds, arms, skinNow, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, null);
-        ghostPoser = new HandPoser(this, holds, arms, ghostSkin, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, new MeasuredGlance());
+        handPoser = new HandPoser(this, holds, holdPoses, arms, skinNow, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, null);
+        ghostPoser = new HandPoser(this, holds, holdPoses, arms, ghostSkin, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, new MeasuredGlance());
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), AnimByOther, Who);
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);

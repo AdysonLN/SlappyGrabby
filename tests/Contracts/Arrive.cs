@@ -369,11 +369,11 @@ internal static class Arrive {
         var ident = (string)h.Call("MyIdent")!;
         // (my pick is step 1, theirs step 2. Without times the steps add up)
         foreach(var (mine, theirs, side, facing) in new[] { (20, 10, 0, 3), (10, 20, 1, 4), (20, 20, 1, 4), (0, 0, 2, 5) }) {
-            h.Put("myHoldPoses", pal, new object[] { 1, (double)mine });
+            h.Put("holdPoses.myHoldPoses", pal, new object[] { 1, (double)mine });
             Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"hpp":{"{{ident}}":[2,{{theirs}}]},"h":[]}""");
             foreach(var (a, b) in new[] { (me, pal), (pal, me) }) {
-                Is(wrong, $"side by side at {mine} and {theirs}", h.Call("HoldKindFor", a, b, false), side);
-                Is(wrong, $"face to face at {mine} and {theirs}", h.Call("HoldKindFor", a, b, true), facing);
+                Is(wrong, $"side by side at {mine} and {theirs}", h.Call("holdPoses.KindFor", a, b, false), side);
+                Is(wrong, $"face to face at {mine} and {theirs}", h.Call("holdPoses.KindFor", a, b, true), facing);
             }
         }
         check("both hands agree on the pose even when the picks come together", wrong, "the same way round for both");

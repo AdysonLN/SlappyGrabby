@@ -1041,7 +1041,7 @@ public sealed partial class Plugin {
         foreach(var h in hands) {
             if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || led.ContainsKey(h.Actor) || !ObjectAlive(h.Actor) || !IsPair(h.Actor) || !consents.HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
             if(text.ToString().Contains(IdentOf(h.Actor))) continue;   // (both hands: once)
-            Tell(h.Actor, ((GameObjectStruct*)h.Actor)->Position, HoldsBoth(self.Address, h.Actor), false);
+            Tell(h.Actor, ((GameObjectStruct*)h.Actor)->Position, holds.HoldsBoth(self.Address, h.Actor), false);
         }
         // the hold hands key: the pair you're calling over - where to come to, beside you
         if(holdHandsWith != 0 && HoldHandsCallSpot(holdHandsWith) is { } callSpot && !text.ToString().Contains(IdentOf(holdHandsWith)))

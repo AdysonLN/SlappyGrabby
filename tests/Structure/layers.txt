@@ -357,6 +357,8 @@
   HeldPart
   HeldPlayers
   HeldStandIns
+  HoldPoseData
+  HoldPoses
   Holds
   HoleFits
   HoleSpots
@@ -645,8 +647,6 @@
   HandSigns.cs
   HoldElbow.cs
   HoldHandsKey.cs
-  HoldPoseData.cs
-  HoldPoses.cs
   HolePresets.cs
   Hug.cs
   Humanized.cs
@@ -873,6 +873,8 @@ plain data, saved: every field is a part of the settings file:
 plain data, read once from a file or a model and then only asked:
   CarryData.Pose
   HairFile
+  HoldPoseData.HoldHand
+  HoldPoseData.HoldKind
   McdfLook
   MdlReader.MeshData
   PoseFile
