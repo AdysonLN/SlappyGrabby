@@ -14,16 +14,7 @@ namespace GrabbySlappy;
 // with whatever bone moves that part of it. The minion isn't walked about - it goes where it goes (yours follows you).
 // (Their models aren't people's: read here on their own - the bones and the skin as they are, nothing human about them.)
 public sealed partial class Plugin {
-    internal sealed class CreatureCloud {
-        public readonly Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)> Rest = new();
-        public readonly List<string> Bones = new();
-        public readonly List<(Vector3 Spot, Vector3 Normal, int[] Bones, float[] Weights)> Points = new();
-        public volatile bool Done;
-        public string Signature = string.Empty;
-        public long CheckedAt;
-    }
 
-    internal static readonly ConcurrentDictionary<nint, CreatureCloud> creatureSkins = ByAddress.Shared<CreatureCloud>();
     private readonly Dictionary<nint, Body> creatureBodies = ByAddress.Map<Body>();
     private readonly Dictionary<(nint Actor, Vector3 Spot), (CreatureCloud Cloud, int Point)> creatureSpotCache = ByAddress.Map<(nint Actor, Vector3 Spot), (CreatureCloud Cloud, int Point)>(k => k.Actor);
     private (nint Actor, Vector3 Spot)? minionPicked;   // (carrying a leash: the spot picked on the minion it's being clipped on)
@@ -47,93 +38,6 @@ public sealed partial class Plugin {
             creatureBodies[actor] = body = new Body { Actor = actor };
         }
         return body;
-    }
-
-    /// <summary>A minion's skin read (once, in the background - again if its model changes).</summary>
-    internal static unsafe void RequestCreatureSkin(nint actor) {
-        var now = Environment.TickCount64;
-        if(creatureSkins.TryGetValue(actor, out var old)) {
-            if(!old.Done || now - old.CheckedAt < 1000) return;
-            old.CheckedAt = now;
-            if(Signature(actor) == old.Signature) return;
-            creatureSkins.TryRemove(actor, out _);
-        }
-        var cloud = new CreatureCloud { Signature = Signature(actor), CheckedAt = now };
-        if(!creatureSkins.TryAdd(actor, cloud)) return;
-        try {
-            var pose = MinionPose(actor, out _);
-            var files = ModelFiles(actor);
-            if(pose == null || files.Count == 0) { cloud.Done = true; return; }
-            var bones = pose->Skeleton->Bones;
-            for(var i = 0; i < bones.Length; i++) {
-                var name = bones[i].Name.String;
-                if(!string.IsNullOrEmpty(name)) cloud.Rest[name] = RestTransform(pose, i);
-            }
-            Background.Run("minion's skin", _ => LoadCreatureSkin(cloud, files));
-        } catch(Exception ex) {
-            Log.Warning($"[leash] couldn't read a minion's model ({ex})");
-            cloud.Done = true;
-        }
-    }
-
-    internal static void LoadCreatureSkin(CreatureCloud cloud, List<string> files) {
-        try {
-            var slots = new Dictionary<string, int>();
-            var notes = new List<string>();
-            var all = new List<(Vector3 Spot, Vector3 Normal, int[] Bones, float[] Weights)>();
-            foreach(var file in files) {
-                MdlReader mdl;
-                try {
-                    var bytes = ReadModelBytes(file);
-                    if(bytes == null) continue;
-                    mdl = MdlReader.Read(bytes, rigidToo: true);
-                } catch(Exception ex) { notes.Add($"{System.IO.Path.GetFileName(file)}: unreadable ({ex.GetType().Name})"); continue; }
-                var read = 0;
-                var unknownBones = new HashSet<string>();
-                foreach(var mesh in mdl.Meshes) {
-                    // (eyes and all: anywhere on a minion's a place for it)
-                    if(mesh.Bones.Length == 0 && mesh.Vertices.Count > 0) { unknownBones.Add("(no bone table)"); continue; }
-                    foreach(var (p, normal, indices, weights) in mesh.Vertices) {
-                        read++;
-                        var n = Math.Min(indices.Length, weights.Length);
-                        var used = new List<int>();
-                        var ws = new List<float>();
-                        for(var k = 0; k < n; k++) {
-                            if(weights[k] <= 0 || indices[k] >= mesh.Bones.Length) continue;
-                            var bone = mesh.Bones[indices[k]];
-                            if(!cloud.Rest.ContainsKey(bone)) { unknownBones.Add(bone); continue; }
-                            if(!slots.TryGetValue(bone, out var slot)) { slot = slots[bone] = cloud.Bones.Count; cloud.Bones.Add(bone); }
-                            used.Add(slot);
-                            ws.Add(weights[k]);
-                        }
-                        if(used.Count == 0) continue;
-                        var total = 0f;
-                        foreach(var w in ws) total += w;
-                        for(var k = 0; k < ws.Count; k++) ws[k] /= total;
-                        all.Add((p, normal, used.ToArray(), ws.ToArray()));
-                    }
-                }
-                notes.Add($"{System.IO.Path.GetFileName(file)}: {mdl.Meshes.Count} meshes, {read} points{(unknownBones.Count > 0 ? $", bones not in its skeleton: {string.Join(" ", unknownBones)}" : string.Empty)}");
-            }
-            // thinned out evenly by area: one point per small cube
-            var taken = new HashSet<(int, int, int)>();
-            const float cube = 0.008f;
-            foreach(var v in all)
-                if(taken.Add(((int)MathF.Floor(v.Spot.X / cube), (int)MathF.Floor(v.Spot.Y / cube), (int)MathF.Floor(v.Spot.Z / cube))))
-                    cloud.Points.Add(v);
-            // (nothing of its skin readable: its bones stand in - a spot on each, so a leash still goes on anywhere along it)
-            if(cloud.Points.Count == 0)
-                foreach(var (name, rest) in cloud.Rest) {
-                    if(name.StartsWith("n_", StringComparison.Ordinal) && name != "n_hara") continue;   // (the root / placement ones)
-                    if(!slots.TryGetValue(name, out var slot)) { slot = slots[name] = cloud.Bones.Count; cloud.Bones.Add(name); }
-                    cloud.Points.Add((rest.At, Vector3.UnitY, new[] { slot }, new[] { 1f }));
-                }
-            Log.Information($"[leash] a minion's skin: {cloud.Points.Count} points from {all.Count} ({string.Join("; ", notes)})");
-        } catch(Exception ex) {
-            Log.Warning($"[leash] reading a minion's skin failed ({ex})");
-        } finally {
-            cloud.Done = true;
-        }
     }
 
     /// <summary>A minion's skin now (world), every point - or only <paramref name="only"/>.</summary>
