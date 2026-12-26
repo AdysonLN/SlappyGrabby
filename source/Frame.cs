@@ -276,7 +276,7 @@ public sealed partial class Plugin {
                 new("gpose", GposeTick),
                 new("late hands", LateHandsTick),
                 // (it failed: nothing of a moment ago goes on steering you / holding your keys)
-                new("walk with pair", UpdateWalkWithPair, () => { walkTarget = null; walkFacing = float.NaN; leashedByPair = false; onPairLeash = false; carriedLocked = false; }),
+                new("walk with pair", UpdateWalkWithPair, StopWalk),
                 new("first person camera", TurnFirstPersonCamera),
                 new("watching pairs", UpdateWatchers),
                 new("target circle", UpdateTargetCircle),

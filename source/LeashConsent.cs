@@ -73,7 +73,7 @@ public sealed partial class Plugin {
             leashDenied[remote.Uid] = DateTime.UtcNow.AddSeconds(30);   // (they're told "no" - and it isn't asked again meanwhile)
             if(onMe) remote.LeashLines = remote.LeashLines.Where(l => l.Actor != self).ToList();
         }
-        if(any) { leashedByPair = false; onPairLeash = false; }
+        if(any) UnlockWalk();
         return any;
     }
 

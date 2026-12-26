@@ -597,6 +597,8 @@
   Use
   Voices
   VoiceTakes
+  WalkOrder
+  WalkPace
   WatchPeople
   WatchPoses
   WeaponFollow

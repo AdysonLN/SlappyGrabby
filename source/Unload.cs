@@ -127,12 +127,9 @@ public sealed partial class Plugin {
         new("leader's copy", EndLeaderCopy, TurnedOff),
         new("being led", () => {
             carriedByOwner = 0;
-            carriedLocked = leashedByPair = onPairLeash = false;
-            walkTarget = null;
-            walkFacing = float.NaN;
-            followingPair = softJump = false;
+            EndWalk();
+            followingPair = false;
             followedOwner = 0;
-            gameFollowStopFrames = 0;
         }, TurnedOff),
         new("crouch wheel", () => { phoneMouse.WheelForCrouch(false); crouching.Over(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
         new("carried weapons", () => { scene.Publish(Carries.None); carryEase.Clear(); weaponFollow.HideCarried(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)

@@ -113,7 +113,7 @@ internal static class Program {
         });
         Case("the one leading you gone: neither shown, copied nor followed", h => {
             var lead = Headless.New("LeadInfo", ("Leader", Vector3.One), ("Spot", Vector3.Zero), ("Moving", true));
-            h.Call("ShowLeader", Gone, lead, Vector3.Zero);
+            h.Call("ShowLeader", Gone, lead, Vector3.Zero, false);
             h.Call("LeaderCopy", Gone, lead, Vector3.Zero);
             h.Call("FollowWithGame", Gone, lead, Me);
             return (nint)h.Get("shownLeader")! == 0 && (nint)h.Get("gameFollowing")! == 0 && Count(h, "led") == 0;
