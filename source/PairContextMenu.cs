@@ -141,7 +141,7 @@ public sealed partial class Plugin {
         var changed = UiToggle(label, ref value);
         ImGui.PopStyleVar();
         var center = at + new Vector2(ToggleWidth + height / 2 + gap.X, height / 2);
-        SettingsWindow.IconText(ImGui.GetWindowDrawList(), center, icon, ImGui.GetStyle().Colors[(int)ImGuiCol.Text], 0.85f);
+        Look.IconText(ImGui.GetWindowDrawList(), center, icon, ImGui.GetStyle().Colors[(int)ImGuiCol.Text], 0.85f);
         return changed;
     }
 
@@ -183,7 +183,7 @@ public sealed partial class Plugin {
             var style = ImGui.GetStyle();
             var color = style.Colors[(int)ImGuiCol.Text];
             at.X += style.FramePadding.X;
-            SettingsWindow.IconText(draw, at + new Vector2(height / 2), icon, color, 0.8f);
+            Look.IconText(draw, at + new Vector2(height / 2), icon, color, 0.8f);
             draw.AddText(at + new Vector2(height + style.ItemInnerSpacing.X, style.FramePadding.Y),
                 ImGui.GetColorU32(color), label);
             return clicked;
@@ -203,7 +203,7 @@ public sealed partial class Plugin {
             var groupWidth = revertWidth + resetWidth + ImGui.GetStyle().ItemSpacing.X;
             var footerWidth = saveWidth + 2 * ImGui.GetStyle().ItemSpacing.X + groupWidth;
             ImGui.Dummy(new Vector2(MathF.Max(footerWidth, ImGui.CalcTextSize(title).X + 2 * ImGui.GetFrameHeight()), 0));
-            ImGui.TextColored(SettingsWindow.Teal, target.Direct ? "Direct pair" : "Auto-pair");
+            ImGui.TextColored(Look.Teal, target.Direct ? "Direct pair" : "Auto-pair");
             ImGui.SameLine();
             ImGui.TextDisabled("Hover over a permission for details.");
             ImGui.Separator();
@@ -228,7 +228,7 @@ public sealed partial class Plugin {
             plugin.PairEmoteOverride(ref draft.PairEmotes, footerWidth);
             plugin.AnimSyncOverride(target.Uid, ref draft.AnimSync, footerWidth);
             ImGui.Separator();
-            if(conflict) ImGui.TextColored(SettingsWindow.Coral, "Settings changed. Revert to load the latest values.");
+            if(conflict) ImGui.TextColored(Look.Coral, "Settings changed. Revert to load the latest values.");
             ImGui.BeginDisabled(conflict || draft == saved);
             if(ActionButton("##Save", "Save", FontAwesomeIcon.Save, saveWidth)) {
                 plugin.ApplyChoices(target, pair, draft);

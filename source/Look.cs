@@ -385,9 +385,9 @@ internal static class Look {
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding,5 * UiScale);
             dark = ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg].Y <= 0.6f;
             if(!dark) return;
-            ImGui.PushStyleColor(ImGuiCol.Button,SettingsWindow.ActionBackground);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered,SettingsWindow.ActionHover(false));
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive,SettingsWindow.ActionHover(true));
+            ImGui.PushStyleColor(ImGuiCol.Button,ActionBackground);
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered,ActionHover(false));
+            ImGui.PushStyleColor(ImGuiCol.ButtonActive,ActionHover(true));
         }
 
         public void Dispose() {
@@ -397,7 +397,7 @@ internal static class Look {
     }
 
     internal static readonly Vector4 PanelAccent = new(0.85f, 0.85f, 0.85f, 1f);
-    internal static Vector4 PanelSelection => Vector4.Lerp(SettingsWindow.ActionBackground,PanelAccent,0.42f);
+    internal static Vector4 PanelSelection => Vector4.Lerp(ActionBackground,PanelAccent,0.42f);
 
     /// <summary>(After a panel button) a faint outline on one that's neither lit nor under the mouse - it had none.</summary>
     internal static void PanelOutline(bool lit) {
@@ -406,7 +406,7 @@ internal static class Look {
     }
 
     internal static bool PanelChoice(string label, float width, bool selected, FontAwesomeIcon? icon = null) =>
-        SettingsWindow.ActionButton(label,icon,label,new Vector2(width,ImGui.GetFrameHeight()*1.14f),
+        ActionButton(label,icon,label,new Vector2(width,ImGui.GetFrameHeight()*1.14f),
             selected,PanelAccent,PanelSelection);
 
     internal static void ExpressionNotice(float width, string title, string message) {
@@ -415,10 +415,10 @@ internal static class Look {
         var wrap = width - 1.3f * em;
         var size = new Vector2(width, 2.4f * em + ImGui.CalcTextSize(message, false, wrap).Y);
         var draw = ImGui.GetWindowDrawList();
-        var accent = SettingsWindow.Amber;
+        var accent = Amber;
         draw.AddRectFilled(at, at + size, ImGui.GetColorU32(accent with { W = .13f }), .35f * em);
         draw.AddRect(at, at + size, ImGui.GetColorU32(accent with { W = .55f }), .35f * em);
-        SettingsWindow.IconText(draw, at + new Vector2(1.1f, 1f) * em, FontAwesomeIcon.ExclamationTriangle, accent, 1f);
+        IconText(draw, at + new Vector2(1.1f, 1f) * em, FontAwesomeIcon.ExclamationTriangle, accent, 1f);
         draw.AddText(at + new Vector2(2.1f, .5f) * em, ImGui.GetColorU32(accent), title);
         draw.AddText(ImGui.GetFont(), em, at + new Vector2(.65f, 1.9f) * em, ImGui.GetColorU32(ImGuiCol.Text), message, wrap);
         ImGui.Dummy(size);
@@ -428,7 +428,7 @@ internal static class Look {
         var at = ImGui.GetCursorScreenPos();
         var em = ImGui.GetFontSize();
         var draw = ImGui.GetWindowDrawList();
-        SettingsWindow.IconText(draw,at+new Vector2(em*0.55f,em*0.8f),icon,PanelAccent,0.94f);
+        IconText(draw,at+new Vector2(em*0.55f,em*0.8f),icon,PanelAccent,0.94f);
         draw.AddText(at+new Vector2(1.5f*em,0.3f*em),ImGui.GetColorU32(ImGuiCol.Text),text);
         var start = ImGui.CalcTextSize(text).X+2.2f*em;
         if(start < width) draw.AddLine(at+new Vector2(start,0.8f*em),at+new Vector2(width,0.8f*em),ImGui.GetColorU32(ImGuiCol.Separator));
@@ -450,12 +450,12 @@ internal static class Look {
         if(ImGui.InvisibleButton(id + "arrow", new Vector2(arrow, size.Y))) open = !open;
         hovered |= ImGui.IsItemHovered();
         if(hovered) draw.AddRectFilled(at, at + size, ImGui.GetColorU32(new Vector4(1, 1, 1, .05f)), 4 * UiScale);
-        SettingsWindow.IconText(draw, at + new Vector2(em * .55f, em * .8f), icon, PanelAccent, .94f);
+        IconText(draw, at + new Vector2(em * .55f, em * .8f), icon, PanelAccent, .94f);
         draw.AddText(at + new Vector2(1.5f * em, .3f * em), ImGui.GetColorU32(ImGuiCol.Text), text);
         var start = ImGui.CalcTextSize(text).X + 2.2f * em;
         var end = width - arrow - reserve;
         if(start < end) draw.AddLine(at + new Vector2(start, .8f * em), at + new Vector2(end, .8f * em), ImGui.GetColorU32(ImGuiCol.Separator));
-        SettingsWindow.IconText(draw, at + new Vector2(width - .7f * em, .8f * em), open ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight,
+        IconText(draw, at + new Vector2(width - .7f * em, .8f * em), open ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight,
             hovered ? PanelAccent : ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled], .7f);
         if(extras != null) extras(at + new Vector2(width - arrow - reserve, 0));
         ImGui.SetCursorScreenPos(at + new Vector2(0, size.Y));   // (the room after it: as after a heading that doesn't fold)
@@ -470,8 +470,8 @@ internal static class Look {
     internal static bool ToolButton(string label, FontAwesomeIcon icon, float width, Vector4 ink,
         bool iconOnly = false, string? hint = null, bool active = false) {
         var show = !iconOnly && ImGui.CalcTextSize(label).X + 30 * Scale <= width;
-        var hit = SettingsWindow.ActionButton(label,icon,show ? label : null,
-            new Vector2(width,ImGui.GetFrameHeight()),active,ink,Vector4.Lerp(SettingsWindow.ActionBackground,ink,0.42f));
+        var hit = ActionButton(label,icon,show ? label : null,
+            new Vector2(width,ImGui.GetFrameHeight()),active,ink,Vector4.Lerp(ActionBackground,ink,0.42f));
         if((!show || hint != null) && ImGui.IsItemHovered()) PluginTip.Action(hint ?? label);
         return hit;
     }

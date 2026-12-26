@@ -263,7 +263,7 @@ public sealed partial class Plugin {
             var half = (wide - gap) / 2;
             var paired = PairedSign(kind);
             bool Toggle(string id, FontAwesomeIcon? icon, string text, Vector2 area, bool on) {
-                var pressed = SettingsWindow.ActionButton(id, icon, text, area, on, PanelAccent, PanelSelection);
+                var pressed = Look.ActionButton(id, icon, text, area, on, Look.PanelAccent, Look.PanelSelection);
                 Outline(on);
                 return pressed;
             }
@@ -280,8 +280,8 @@ public sealed partial class Plugin {
             if(Toggle("##signanimate", FontAwesomeIcon.Play, "Animate", thin, animate)) animate = !animate;
             ImGui.SameLine();
             var keep = plugin.mainConfig.PreserveSign;
-            if(SettingsWindow.ActionButton("##signkeep", keep ? FontAwesomeIcon.Check : null, "Keep Sign", thin, keep,
-                SettingsWindow.Teal, Vector4.Lerp(SettingsWindow.ActionBackground, SettingsWindow.Teal, .42f))) {
+            if(Look.ActionButton("##signkeep", keep ? FontAwesomeIcon.Check : null, "Keep Sign", thin, keep,
+                Look.Teal, Vector4.Lerp(Look.ActionBackground, Look.Teal, .42f))) {
                 plugin.mainConfig.PreserveSign = !keep;
                 plugin.Save();
             }
@@ -294,9 +294,9 @@ public sealed partial class Plugin {
             var eyes = IdleLookFor(config.IdleFace);
             var mouth = config.IdleFaceCombine ? IdleLookFor(config.IdleFaceMouth) : null;
             if(eyes != null || mouth != null)
-                ExpressionNotice(wide, eyes != null && mouth != null && eyes != mouth ? "Combined face active" : "Face active: " + (eyes ?? mouth)!.Style.Name,
+                Look.ExpressionNotice(wide, eyes != null && mouth != null && eyes != mouth ? "Combined face active" : "Face active: " + (eyes ?? mouth)!.Style.Name,
                     "Lowering hands keeps your idle face.\nChoose None in Face to clear it.");
-            plugin.pairEmotes.DuoStatus(wide, thin, PanelSelection);
+            plugin.pairEmotes.DuoStatus(wide, thin, Look.PanelSelection);
             var tab = new Vector2(half, size.Y);
             if(Toggle("##gestures", FontAwesomeIcon.HandPaper, "Gestures", tab, !pairs)) pairs = false;
             ImGui.SameLine();
@@ -319,25 +319,25 @@ public sealed partial class Plugin {
                         var available = ImGui.GetContentRegionAvail().X;
                         if(first == Gesture.InAndOut) {
                             var reserve = 6.5f * em;
-                            PanelHeading(title, icon, available - reserve - gap);
+                            Look.PanelHeading(title, icon, available - reserve - gap);
                             ImGui.SameLine();
                             ImGui.BeginDisabled(!face);
-                            if(PanelChoice("Tongue", reserve, tongue)) tongue = !tongue;
+                            if(Look.PanelChoice("Tongue", reserve, tongue)) tongue = !tongue;
                             ImGui.EndDisabled();
                             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                                 PluginTip.Text("Include tongue movement with Matching Face.");
-                        } else PanelHeading(title, icon, available);
+                        } else Look.PanelHeading(title, icon, available);
                     }
                     if(column++ % 2 == 1) ImGui.SameLine();
                     var sign = (Gesture)i;
                     var picked = kind == sign;
                     var devOnly = DevOnlySign(sign);
-                    var accent = devOnly ? new Vector4(1, .4f, .4f, 1) : PanelAccent;
-                    if(SettingsWindow.ActionButton("##gesture" + i, SignIcon(sign), GestureNames[i], size, picked, accent,
-                        devOnly ? Vector4.Lerp(SettingsWindow.ActionBackground, accent, .42f) : PanelSelection) && plugin.quickDrag == null)
+                    var accent = devOnly ? new Vector4(1, .4f, .4f, 1) : Look.PanelAccent;
+                    if(Look.ActionButton("##gesture" + i, SignIcon(sign), GestureNames[i], size, picked, accent,
+                        devOnly ? Vector4.Lerp(Look.ActionBackground, accent, .42f) : Look.PanelSelection) && plugin.quickDrag == null)
                         kind = picked ? Gesture.None : sign;
                     plugin.QuickDragSource("sign:" + sign);
-                    PanelOutline(picked);
+                    Look.PanelOutline(picked);
                     if(ImGui.IsItemHovered()) PluginTip.Show(GestureNames[i], sign switch {
                         Gesture.InAndOut => "Both hands. The right index slides through a loop on the left.",
                         Gesture.MouthStroke => "A loose grip moving back and forth in front of the lips.",
@@ -369,27 +369,27 @@ public sealed partial class Plugin {
             else plugin.pickPoint = false;
             if(paired != PairedSign(kind) || SuggestiveSign(s.Kind) != SuggestiveSign(kind))
                 height = width = reach = tilt = 0;
-            PanelHeading(kind == Gesture.None ? "Position" : plugin.HasSignEdit(kind) ? "Position · Custom" : "Position · Default", FontAwesomeIcon.ArrowsAlt, wide);
+            Look.PanelHeading(kind == Gesture.None ? "Position" : plugin.HasSignEdit(kind) ? "Position · Custom" : "Position · Default", FontAwesomeIcon.ArrowsAlt, wide);
             ImGui.TextDisabled(kind == Gesture.None ? "Pick a gesture to pose it." : "Hover a raised hand or elbow to move it.");
             if(kind != Gesture.None && ImGui.IsItemHovered())
                 PluginTip.Show("Pose", "Saved per gesture and hand.", ("Move", "LMB + drag"), ("Rotate", "RMB + drag"), ("Roll", "Shift + RMB"), ("Depth", "Wheel"),
                     (PairedSign(kind) ? "Both hands together" : "Mirror other hand", "Ctrl"), ("Swing elbow", "LMB + drag the elbow"));
             ImGui.BeginDisabled(kind == Gesture.None);
-            if(OptionsWindow.ToolButton("Reset position", FontAwesomeIcon.Redo, half, PanelAccent,
+            if(Look.ToolButton("Reset position", FontAwesomeIcon.Redo, half, Look.PanelAccent,
                 hint: "Restore the hand positions for this gesture.")) {
                 height = width = reach = tilt = 0;
                 plugin.ResetSignEdit(kind);
             }
-            PanelOutline(false);
+            Look.PanelOutline(false);
             ImGui.EndDisabled();
             ImGui.SameLine();
             ImGui.BeginDisabled(kind == Gesture.None && !plugin.pairEmotes.DuoOn);
-            if(OptionsWindow.ToolButton("Lower hands", FontAwesomeIcon.HandPaper, half, SettingsWindow.Coral)) {
+            if(Look.ToolButton("Lower hands", FontAwesomeIcon.HandPaper, half, Look.Coral)) {
                 plugin.pairEmotes.Stop();
                 if(PairedSign(kind) || SuggestiveSign(kind)) height = width = reach = tilt = 0;
                 kind = Gesture.None;
             }
-            PanelOutline(false);
+            Look.PanelOutline(false);
             ImGui.EndDisabled();
             MeasureFooter(listTop, footerStart);
             if(kind != s.Kind || sides != s.Sides || animate != s.Animate || face != s.Face || tongue != s.Tongue ||

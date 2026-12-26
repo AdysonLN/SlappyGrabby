@@ -73,7 +73,7 @@ public sealed partial class Plugin {
         }
 
         protected override void DrawBody() {
-            ImGui.TextColored(SettingsWindow.Soft, "Skin under the mouse");
+            ImGui.TextColored(Look.Soft, "Skin under the mouse");
             for(var i = 0; i < HandDemoPicks.Length; i++) {
                 if(ImGui.RadioButton($"{i}. {HandDemoPicks[i].Name}##hdp{i}", handDemoPick == i)) handDemoPick = i;
                 if(ImGui.IsItemHovered()) PluginTip.Text(HandDemoPicks[i].What);
@@ -107,9 +107,9 @@ public sealed partial class Plugin {
             for(var side = 0; side < 2; side++) {
                 var hold = plugin.hands[side];
                 var name = side == 0 ? "Left" : "Right";
-                if(hold == null || hold.Releasing) { ImGui.TextColored(SettingsWindow.Muted, $"{name}: -"); continue; }
-                if(hold.Zone != ZoneDef.SkinZone) { ImGui.TextColored(SettingsWindow.Muted, $"{name}: {ZoneDef.All[hold.Zone].Kind}"); continue; }
-                ImGui.TextColored(SettingsWindow.Muted, $"{name}: {hold.Preset?.Name ?? "no area"}");
+                if(hold == null || hold.Releasing) { ImGui.TextColored(Look.Muted, $"{name}: -"); continue; }
+                if(hold.Zone != ZoneDef.SkinZone) { ImGui.TextColored(Look.Muted, $"{name}: {ZoneDef.All[hold.Zone].Kind}"); continue; }
+                ImGui.TextColored(Look.Muted, $"{name}: {hold.Preset?.Name ?? "no area"}");
             }
         }
     }

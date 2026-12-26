@@ -76,7 +76,7 @@ public sealed partial class Plugin {
         ImGui.EndDisabled();
         if(PluginTip.BeginPopup("##syncSoundOptions")) {
             ImGui.TextDisabled("Plugin sound settings");
-            changed |= OptionsWindow.Sound(config);
+            changed |= SoundOptions.Sound(config);
             PluginTip.EndPopup();
         }
 
@@ -100,8 +100,8 @@ public sealed partial class Plugin {
         var background = lit ? new Vector4(0.13f, 0.32f, 0.49f, 0.94f) : new Vector4(0.12f, 0.12f, 0.12f, 0.92f);
         var rounding = 4 * UiScale;
         ImGui.PushStyleColor(ImGuiCol.Button, background);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, lit ? new Vector4(0.17f, 0.41f, 0.62f, 1f) : SettingsWindow.ChromeHover);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, lit ? new Vector4(0.1f, 0.26f, 0.41f, 1f) : SettingsWindow.ChromeActive);
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, lit ? new Vector4(0.17f, 0.41f, 0.62f, 1f) : Look.ChromeHover);
+        ImGui.PushStyleColor(ImGuiCol.ButtonActive, lit ? new Vector4(0.1f, 0.26f, 0.41f, 1f) : Look.ChromeActive);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, rounding);
         var clicked = ImGui.Button("##sync" + label, size);
         ImGui.PopStyleVar();
@@ -109,13 +109,13 @@ public sealed partial class Plugin {
 
         var draw = ImGui.GetWindowDrawList();
         if(lit)
-            draw.AddRect(at, at + size, ImGui.GetColorU32(SettingsWindow.Sky), rounding, ImDrawFlags.None, 1.2f * UiScale);
+            draw.AddRect(at, at + size, ImGui.GetColorU32(Look.Sky), rounding, ImDrawFlags.None, 1.2f * UiScale);
         var color = style.Colors[(int)(enabled == false ? ImGuiCol.TextDisabled : ImGuiCol.Text)];
         var center = at + new Vector2(size.X / 2, ImGui.GetFrameHeight() / 2);
         if(wait > 0) {
             var countdown = $"{wait}s";
             draw.AddText(center - ImGui.CalcTextSize(countdown) / 2, ImGui.GetColorU32(ImGuiCol.Text), countdown);
-        } else SettingsWindow.IconText(draw, center, icon, color, 1f);
+        } else Look.IconText(draw, center, icon, color, 1f);
         if(enabled == false && wait == 0) {
             var slash = new Vector2(0.48f, 0.42f) * ImGui.GetTextLineHeight();
             draw.AddLine(center - slash, center + slash, ImGui.GetColorU32(ImGuiCol.WindowBg), 4 * UiScale);
@@ -173,7 +173,7 @@ public sealed partial class Plugin {
         var color = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
         var textSize = ImGui.CalcTextSize(label);
         at.X += (width - textSize.X - height) / 2;
-        SettingsWindow.IconText(draw, at + new Vector2(height / 2), icon, color, 0.85f);
+        Look.IconText(draw, at + new Vector2(height / 2), icon, color, 0.85f);
         draw.AddText(at + new Vector2(height, (height - textSize.Y) / 2), ImGui.GetColorU32(color), label);
         return clicked;
     }
@@ -191,8 +191,8 @@ public sealed partial class Plugin {
         ImGui.PopStyleVar(2);
         CardFieldEnd();
         if(ImGui.IsItemActive())
-            ImGui.GetWindowDrawList().AddRect(at, ImGui.GetItemRectMax(), ImGui.GetColorU32(SettingsWindow.Sky), 5 * UiScale, ImDrawFlags.None, UiScale);
-        SettingsWindow.IconText(ImGui.GetWindowDrawList(), at + new Vector2(height / 2), FontAwesomeIcon.Search,
+            ImGui.GetWindowDrawList().AddRect(at, ImGui.GetItemRectMax(), ImGui.GetColorU32(Look.Sky), 5 * UiScale, ImDrawFlags.None, UiScale);
+        Look.IconText(ImGui.GetWindowDrawList(), at + new Vector2(height / 2), FontAwesomeIcon.Search,
             style.Colors[(int)ImGuiCol.TextDisabled], 0.8f);
         if(clear) {
             ImGui.SameLine();

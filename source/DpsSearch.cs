@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using static GrabbySlappy.Look;
 
 namespace GrabbySlappy;
 
@@ -96,7 +97,7 @@ public sealed partial class Plugin {
                 var toy = plugin.testToy.On && (!filterDps || matchToy) && (!modifiedDps || editingToy || ToyModified(config));
                 if(toy) {
                     if(filterDps && refreshDps) ImGui.SetNextItemOpen(expandDps, ImGuiCond.Always);
-                    if(SettingsWindow.DpsHazardHeader("Test Toy###dpstoysettings")) {
+                    if(Look.DpsHazardHeader("Test Toy###dpstoysettings")) {
                         ImGui.Indent();
                         changed |= DpsToySettings(config);
                         if(changed) editingToy = ImGui.IsAnyItemActive();

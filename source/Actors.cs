@@ -433,7 +433,7 @@ public sealed partial class Plugin {
         var outerCorners = right ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersLeft;
         var pink = new Vector4(0.86f, 0.36f, 0.63f, 1f);
         // (as the DPS window itself: rounded, the tiles' colours)
-        if(shown) SettingsWindow.DpsComboStyle(true);
+        if(shown) Look.DpsComboStyle(true);
         try {
         if(shown) {
             var panelAt = at;
@@ -654,7 +654,7 @@ public sealed partial class Plugin {
             }
         }
             }
-        } finally { if(shown) SettingsWindow.DpsComboStyle(false); }
+        } finally { if(shown) Look.DpsComboStyle(false); }
         if(panelOn) ImGui.End();
         actorPanelBottom = shown ? top + MathF.Max(height, tabHeight) : 0f;
         // the tab: pink, a white person - a window of its own, always where it is (the panel goes down under the align
@@ -677,7 +677,7 @@ public sealed partial class Plugin {
         if(ImGui.InvisibleButton("##actordrawertab", tabSize)) actorDrawerOpen = !actorDrawerOpen;
         var hovered = ImGui.IsItemHovered();
         draw.AddRectFilled(tabAt, tabAt + tabSize, ImGui.GetColorU32(hovered ? new Vector4(0.95f, 0.45f, 0.72f, 1f) : pink), rounding, outerCorners);
-        SettingsWindow.IconText(draw, tabAt + tabSize / 2, Dalamud.Interface.FontAwesomeIcon.User, Vector4.One, 0.75f);   // (a person: the actors)
+        Look.IconText(draw, tabAt + tabSize / 2, Dalamud.Interface.FontAwesomeIcon.User, Vector4.One, 0.75f);   // (a person: the actors)
         if(hovered) PluginTip.Text(actorDrawerOpen ? "Put the actors' panel away" : "Actors: clones of you, or looks from MCDF files, beside you");
         ImGui.End();
     }

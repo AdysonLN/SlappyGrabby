@@ -216,9 +216,9 @@ public sealed partial class Plugin {
 
         protected override void DrawBody() {
             var list = plugin.heldFaces.All();
-            if(list.Count == 0) { ImGui.TextColored(SettingsWindow.Muted, "No face poses found."); return; }
+            if(list.Count == 0) { ImGui.TextColored(Look.Muted, "No face poses found."); return; }
             var at = plugin.heldFaces.IndexOf(plugin.heldFaces.Mine);
-            ImGui.TextColored(SettingsWindow.Soft, at >= 0 ? $"{list[at].Name}  ({at + 1}/{list.Count})" : $"{list.Count} faces - pick one");
+            ImGui.TextColored(Look.Soft, at >= 0 ? $"{list[at].Name}  ({at + 1}/{list.Count})" : $"{list.Count} faces - pick one");
             if(ImGui.Button("<##fcback")) plugin.FaceCapturePick(at <= 0 ? list.Count - 1 : at - 1);
             ImGui.SameLine();
             if(ImGui.Button("Again##fcagain") && at >= 0) plugin.FaceCapturePick(at);
@@ -237,7 +237,7 @@ public sealed partial class Plugin {
                 }
             }
             ImGui.EndChild();
-            ImGui.TextColored(SettingsWindow.Muted, $"Logged: {plugin.faceCaptureCount}  -  face_capture.jsonl");
+            ImGui.TextColored(Look.Muted, $"Logged: {plugin.faceCaptureCount}  -  face_capture.jsonl");
         }
     }
 }

@@ -215,9 +215,9 @@ public sealed partial class Plugin {
             draw.AddRect(frameMin, frameMin + ImGui.GetWindowSize(), ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.6f)), 10 * s, ImDrawFlags.None, 1.5f * s);
             ImGui.TextDisabled("Drag the preview to move the notes");
             var button = new Vector2((size.X - ImGui.GetStyle().ItemSpacing.X) / 2, ImGui.GetFrameHeight());
-            if(SettingsWindow.ActionTile("notesdone", FontAwesomeIcon.Check, "Done", button, true, SettingsWindow.Teal, SettingsWindow.TealLit)) { notesMoving = false; Save(); }
+            if(Look.ActionTile("notesdone", FontAwesomeIcon.Check, "Done", button, true, Look.Teal, Look.TealLit)) { notesMoving = false; Save(); }
             ImGui.SameLine();
-            if(SettingsWindow.ActionTile("notesreset", FontAwesomeIcon.Undo, "Reset position", button, false, SettingsWindow.Sky, SettingsWindow.Sky)) { ResetNotesPosition(); Save(); }
+            if(Look.ActionTile("notesreset", FontAwesomeIcon.Undo, "Reset position", button, false, Look.Sky, Look.Sky)) { ResetNotesPosition(); Save(); }
         } finally {
             ImGui.End();
             ImGui.PopStyleVar(2);

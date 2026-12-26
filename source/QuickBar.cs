@@ -100,7 +100,7 @@ public sealed partial class Plugin {
             if(ImGui.Begin("##slappyquickbar", flags)) {
                 using var zoomed = SharpFonts.Begin(bar.Size);
                 var draw = ImGui.GetWindowDrawList();
-                SettingsWindow.CardBack(draw, at, at + size, SettingsWindow.Coral);
+                Look.CardBack(draw, at, at + size, Look.Coral);
                 gripHovered = Grip(draw);
                 for(var i = 0; i < bar.Shown; i++) {
                     var (column, row) = bar.Cell(i);
@@ -141,8 +141,8 @@ public sealed partial class Plugin {
             ImGui.InvisibleButton("##quickgrip", area);
             var hot = ImGui.IsItemHovered() || ImGui.IsItemActive();
             if(hot) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
-            SettingsWindow.IconText(draw, at + area / 2 + (bar.Vertical ? Vector2.Zero : new Vector2(1.5f * s, 0)), bar.Vertical ? FontAwesomeIcon.GripHorizontal : FontAwesomeIcon.GripVertical,
-                hot ? SettingsWindow.White : SettingsWindow.Muted, 0.62f);
+            Look.IconText(draw, at + area / 2 + (bar.Vertical ? Vector2.Zero : new Vector2(1.5f * s, 0)), bar.Vertical ? FontAwesomeIcon.GripHorizontal : FontAwesomeIcon.GripVertical,
+                hot ? Look.White : Look.Muted, 0.62f);
             if(ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 0)) {
                 quickMoving = true;
                 // (from where it's drawn: pushed against an edge, it comes away from it at once)
@@ -162,21 +162,21 @@ public sealed partial class Plugin {
             // (an empty one: only there to be seen when you're at the bar)
             if(id == null && !awake) return false;
             var dim = now.State is QuickState.NeedsTarget or QuickState.Unavailable;
-            var accent = action?.Accent ?? SettingsWindow.Muted;
-            var pressed = SettingsWindow.ActionButton("##quickslot", icon, null, area, lit, dim ? accent with { W = 0.4f } : accent, action?.Fill ?? SettingsWindow.ActionBackground);
+            var accent = action?.Accent ?? Look.Muted;
+            var pressed = Look.ActionButton("##quickslot", icon, null, area, lit, dim ? accent with { W = 0.4f } : accent, action?.Fill ?? Look.ActionBackground);
             if(action?.Letter is { } letter && now.State != QuickState.Waiting) {
                 var px = ImGui.GetFontSize() * 0.72f;
                 var wide = ImGui.CalcTextSize(letter).X * 0.72f;
-                draw.AddText(ImGui.GetFont(), px, corner + new Vector2(slot - wide - 4 * s, slot - px - 2 * s), ImGui.GetColorU32(SettingsWindow.White with { W = dim ? 0.5f : 0.95f }), letter);
+                draw.AddText(ImGui.GetFont(), px, corner + new Vector2(slot - wide - 4 * s, slot - px - 2 * s), ImGui.GetColorU32(Look.White with { W = dim ? 0.5f : 0.95f }), letter);
             }
             if(ImGui.IsItemHovered()) hovered = i;
             if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) rightClicked = i;
-            if(QuickSlotPicking == i) draw.AddRect(corner, corner + area, ImGui.GetColorU32(SettingsWindow.White), 5 * s, ImDrawFlags.None, 1.5f * s);
+            if(QuickSlotPicking == i) draw.AddRect(corner, corner + area, ImGui.GetColorU32(Look.White), 5 * s, ImDrawFlags.None, 1.5f * s);
             // (picked up off the bar: onto another slot - or off it)
             if(id != null && quickDrag == null && !bar.Locked && ImGui.IsItemActive() && !ImGui.IsItemHovered() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 8 * s)) { quickDrag = id; quickDragSlot = i; }
             if(quickDrag != null && ImGui.IsMouseHoveringRect(corner - new Vector2(gap / 2), corner + area + new Vector2(gap / 2), false)) {
                 droppedOn = i;
-                draw.AddRect(corner, corner + area, ImGui.GetColorU32(SettingsWindow.Teal), 5 * s, ImDrawFlags.None, 2 * s);
+                draw.AddRect(corner, corner + area, ImGui.GetColorU32(Look.Teal), 5 * s, ImDrawFlags.None, 2 * s);
             }
             return pressed && quickDrag == null;
         }
@@ -190,9 +190,9 @@ public sealed partial class Plugin {
                 var middle = ImGui.GetMousePos();
                 var half = new Vector2(15 * UiScale);
                 var draw = ImGui.GetForegroundDrawList();
-                draw.AddRectFilled(middle - half, middle + half, ImGui.GetColorU32(SettingsWindow.ActionBackground with { W = 0.95f }), 5 * UiScale);
-                draw.AddRect(middle - half, middle + half, ImGui.GetColorU32(removing ? SettingsWindow.Coral : action.Accent), 5 * UiScale);
-                SettingsWindow.IconText(draw, middle, removing ? FontAwesomeIcon.Times : action.Icon, removing ? SettingsWindow.Coral : action.Accent, 0.92f);
+                draw.AddRectFilled(middle - half, middle + half, ImGui.GetColorU32(Look.ActionBackground with { W = 0.95f }), 5 * UiScale);
+                draw.AddRect(middle - half, middle + half, ImGui.GetColorU32(removing ? Look.Coral : action.Accent), 5 * UiScale);
+                Look.IconText(draw, middle, removing ? FontAwesomeIcon.Times : action.Icon, removing ? Look.Coral : action.Accent, 0.92f);
             }
             if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) return;
             quickDrag = null;

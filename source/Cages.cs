@@ -169,13 +169,13 @@ internal sealed class CageWindow(Plugin owner, Cages fitted, Func<CageWindow.Pie
             // the body part it's on (legs, unless picked otherwise) - then the piece, as the undress list
             var slotAt = CageSlotIndex(cage.Slot);
             if(slotAt < 0) slotAt = 3;
-            ImGui.SetNextItemWidth(220 * SettingsWindow.Scale);
+            ImGui.SetNextItemWidth(220 * Look.Scale);
             if(ImGui.BeginCombo("Body part##cageslot", CageSlots[slotAt].Name)) {
                 foreach(var s in CageSlots)
                     if(ImGui.Selectable(s.Name, s.Slot == cage.Slot) && s.Slot != cage.Slot) { cage.Slot = s.Slot; cage.Item = 0; cage.Model = 0; cage.Variant = 0; cage.Name = string.Empty; changed = true; }
                 ImGui.EndCombo();
             }
-            ImGui.SetNextItemWidth(220 * SettingsWindow.Scale);
+            ImGui.SetNextItemWidth(220 * Look.Scale);
             var shown = cage.Item != 0 || cage.Name.Length > 0 ? CageName(cage, all.Names) : "Pick the piece...";
             if(ImGui.BeginCombo("Piece##cageitem", shown, ImGuiComboFlags.HeightLarge)) {
                 if(ImGui.IsWindowAppearing()) { find = string.Empty; ImGui.SetKeyboardFocusHere(); }
@@ -200,10 +200,10 @@ internal sealed class CageWindow(Plugin owner, Cages fitted, Func<CageWindow.Pie
             changed |= Cm("Left / right##cagehx", ref cage.Hole.X, 25f, "Toward your left (+) or your right (-).");
             changed |= Cm("Up / down##cagehy", ref cage.Hole.Y, 25f, null);
             changed |= Cm("Forward / back##cagehz", ref cage.Hole.Z, 25f, null);
-            ImGui.SetNextItemWidth(220 * SettingsWindow.Scale);
+            ImGui.SetNextItemWidth(220 * Look.Scale);
             changed |= ImGui.SliderFloat("Aim down / up##cagepitch", ref cage.Pitch, -90f, 90f, "%.0f\u00b0");
             if(ImGui.IsItemHovered()) PluginTip.Text("Down from straight ahead (+) or up (-).");
-            ImGui.SetNextItemWidth(220 * SettingsWindow.Scale);
+            ImGui.SetNextItemWidth(220 * Look.Scale);
             changed |= ImGui.SliderFloat("Aim left / right##cageyaw", ref cage.Yaw, -90f, 90f, "%.0f\u00b0");
             ImGui.Spacing();
             ImGui.TextDisabled("Drip point (off the hole)");
@@ -214,11 +214,11 @@ internal sealed class CageWindow(Plugin owner, Cages fitted, Func<CageWindow.Pie
             if(self != 0) {
                 var draw = ImGui.GetForegroundDrawList();
                 if(fitted.CageHole(self, cage, false, out var hole, out var way) && GameGui.WorldToScreen(hole, out var at)) {
-                    draw.AddCircleFilled(at, 5f * SettingsWindow.Scale, 0xFFB469FF);
+                    draw.AddCircleFilled(at, 5f * Look.Scale, 0xFFB469FF);
                     if(GameGui.WorldToScreen(hole + way * 0.08f, out var ahead)) draw.AddLine(at, ahead, 0xFFB469FF, 2f);
                 }
                 if(fitted.CageHole(self, cage, true, out var drip, out _) && GameGui.WorldToScreen(drip, out var dripAt))
-                    draw.AddCircleFilled(dripAt, 4f * SettingsWindow.Scale, 0xFFFFC040);
+                    draw.AddCircleFilled(dripAt, 4f * Look.Scale, 0xFFFFC040);
                 if(cage != wornNow) ImGui.TextDisabled("Not worn now - the points are shown where they'd be.");
             }
         }
@@ -226,7 +226,7 @@ internal sealed class CageWindow(Plugin owner, Cages fitted, Func<CageWindow.Pie
     }
 
     private static bool Cm(string label, ref float value, float most, string? tip) {
-        ImGui.SetNextItemWidth(220 * SettingsWindow.Scale);
+        ImGui.SetNextItemWidth(220 * Look.Scale);
         var changed = ImGui.SliderFloat(label, ref value, -most, most, "%.1f cm");
         if(tip != null && ImGui.IsItemHovered()) PluginTip.Text(tip);
         return changed;

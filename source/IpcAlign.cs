@@ -40,7 +40,7 @@ public sealed partial class Plugin {
 
     /// <summary>Which parts that action brings together (null: none - a carry, a leash: they're put where they go by themselves).</summary>
     private unsafe AlignJob? AlignJobFor(nint doer, nint other, int action) {
-        var act = OptionsWindow.PoseActions[action];
+        var act = GposeActions.PoseActions[action];
         AlignJob Job(AlignPart from, AlignPart to, int which = 0, Vector3 off = default, bool level = false) => new(from, to, which, Hole(doer, from), Hole(other, to), off, renderFrame, level);
         DpsHole? Hole(nint who, AlignPart part) => part switch { AlignPart.Pussy => DpsHoleFor(who, 0), AlignPart.Anus => DpsHoleFor(who, 1), _ => null };
         static AlignPart Hand(int side) => side == 0 ? AlignPart.LeftHand : AlignPart.RightHand;

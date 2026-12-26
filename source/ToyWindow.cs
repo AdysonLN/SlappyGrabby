@@ -42,7 +42,7 @@ public sealed partial class Plugin {
 
     internal static bool PanelReset() {
         ImGui.SameLine();
-        return OptionsWindow.ToolButton("Reset", FontAwesomeIcon.Redo, ImGui.GetFrameHeight(), PanelAccent, true);
+        return Look.ToolButton("Reset", FontAwesomeIcon.Redo, ImGui.GetFrameHeight(), Look.PanelAccent, true);
     }
 
     internal sealed class ToyboxWindow : ZoomWindow {
@@ -76,12 +76,12 @@ public sealed partial class Plugin {
             for(var side = 0; side < 2; side++) {
                 if(side == 1) ImGui.SameLine();
                 var held = p.toyInHand[side];
-                if(SettingsWindow.ActionButton(side == 0 ? "##toyleft" : "##toyright", side == 0 ? FontAwesomeIcon.HandPointLeft : FontAwesomeIcon.HandPointRight,
-                    HandLabels[side][held + 1], big, hand == side, PanelAccent, PanelSelection)) {
+                if(Look.ActionButton(side == 0 ? "##toyleft" : "##toyright", side == 0 ? FontAwesomeIcon.HandPointLeft : FontAwesomeIcon.HandPointRight,
+                    HandLabels[side][held + 1], big, hand == side, Look.PanelAccent, Look.PanelSelection)) {
                     hand = side;
                     if(held >= 0) p.toyPicked = held;
                 }
-                PanelOutline(hand == side);
+                Look.PanelOutline(hand == side);
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right) && held >= 0) p.HoldToy(held, side);
                 if(!ImGui.IsItemHovered()) continue;
                 if(held < 0) PluginTip.Show(ToyHandNames[side], "Pick a toy for it below.", ("Select hand", "LMB"));
@@ -89,7 +89,7 @@ public sealed partial class Plugin {
             }
 
             // ---- the toys
-            PanelHeading("Toys", FontAwesomeIcon.BoxOpen, width);
+            Look.PanelHeading("Toys", FontAwesomeIcon.BoxOpen, width);
             var cell = new Vector2(column, ImGui.GetFrameHeight() * 1.14f);
             var shown = 0;
             for(var k = 0; k < ToyKinds; k++) {
@@ -98,8 +98,8 @@ public sealed partial class Plugin {
                 if(shown++ % 2 == 1) ImGui.SameLine();
                 ImGui.PushID(k);
                 var here = p.toyInHand[hand] == k;
-                if(SettingsWindow.ActionButton("##toy", null, Toys[k].Name, cell, here, PanelAccent, PanelSelection)) { p.toyPicked = k; p.HoldToy(k, hand); }
-                PanelOutline(here);
+                if(Look.ActionButton("##toy", null, Toys[k].Name, cell, here, Look.PanelAccent, Look.PanelSelection)) { p.toyPicked = k; p.HoldToy(k, hand); }
+                Look.PanelOutline(here);
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) { p.toyPicked = k; p.HoldToy(k, 1 - hand); }
                 if(ImGui.IsItemHovered())
                     PluginTip.Show(Toys[k].Name, null, (here ? "Put down" : hand == 0 ? "Hold in left hand" : "Hold in right hand", "LMB"),
@@ -114,7 +114,7 @@ public sealed partial class Plugin {
                 if(inLeft || inRight) {
                     var label = inLeft && inRight ? "L R" : inLeft ? "L" : "R";
                     var size = ImGui.CalcTextSize(label);
-                    draw.AddText(new Vector2(max.X - .6f * em - size.X, dot.Y - size.Y / 2), ImGui.GetColorU32(SettingsWindow.White), label);
+                    draw.AddText(new Vector2(max.X - .6f * em - size.X, dot.Y - size.Y / 2), ImGui.GetColorU32(Look.White), label);
                 }
                 ImGui.PopID();
             }
@@ -125,7 +125,7 @@ public sealed partial class Plugin {
             var picked = Toys[kind];
             var wand = picked.Form == ToyForm.Wand;
             ImGui.PushID(100 + kind);
-            PanelHeading(picked.Name, FontAwesomeIcon.PaintBrush, width);
+            Look.PanelHeading(picked.Name, FontAwesomeIcon.PaintBrush, width);
             PanelLabel("Colour");
             save |= Swatch(kind, false, "Body");
             ImGui.SameLine(0, em);
@@ -151,25 +151,25 @@ public sealed partial class Plugin {
             ImGui.PopID();
 
             // ---- how it goes in and out: on or off, its key (pressed on and off, or held), the strokes
-            PanelHeading("Motion", FontAwesomeIcon.Running, width);
+            Look.PanelHeading("Motion", FontAwesomeIcon.Running, width);
             var strokes = false;
             foreach(var held in p.toyInHand) strokes |= held >= 0 && Toys[held].Form != ToyForm.Wand;
             var on = p.ToyMotionOn;
             ImGui.BeginDisabled(!strokes && !on);
-            if(PanelChoice(on ? "Stop" : "Start", column, on, on ? FontAwesomeIcon.Pause : FontAwesomeIcon.Play)) p.ToggleToyMotion();
-            PanelOutline(on);
+            if(Look.PanelChoice(on ? "Stop" : "Start", column, on, on ? FontAwesomeIcon.Pause : FontAwesomeIcon.Play)) p.ToggleToyMotion();
+            Look.PanelOutline(on);
             ImGui.EndDisabled();
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
                 PluginTip.Text(strokes ? "Strokes into the nearest spot in reach: yours, a pair's who allows it, or an NPC's.\nDrag the hand to change the angle and depth. Rotate it to bend the toy." : p.HoldingToys ? "The wand has no strokes. Hold it against someone." : "Hold a toy first.");
             ImGui.SameLine();
-            if(PanelChoice(config.ToyMotionToggle ? "Key: Toggle" : "Key: Hold", column, false, FontAwesomeIcon.Keyboard)) { config.ToyMotionToggle = !config.ToyMotionToggle; save = true; }
-            PanelOutline(false);
+            if(Look.PanelChoice(config.ToyMotionToggle ? "Key: Toggle" : "Key: Hold", column, false, FontAwesomeIcon.Keyboard)) { config.ToyMotionToggle = !config.ToyMotionToggle; save = true; }
+            Look.PanelOutline(false);
             if(ImGui.IsItemHovered()) PluginTip.Text("Hold: on while the key's held.\nToggle: press once on, once off.");
             PanelLabel("Shortcut");
             p.settingsWindow.BindingButton(24, config.ToyMotionKey, width - PanelLabelWidth - ImGui.GetFrameHeight() - gap);
             ImGui.SameLine();
             ImGui.BeginDisabled(config.ToyMotionKey == 0);
-            if(OptionsWindow.ToolButton("Clear shortcut", FontAwesomeIcon.Times, ImGui.GetFrameHeight(), PanelAccent, true)) {
+            if(Look.ToolButton("Clear shortcut", FontAwesomeIcon.Times, ImGui.GetFrameHeight(), Look.PanelAccent, true)) {
                 p.CancelCapture();
                 config.ToyMotionKey = 0;
                 p.NoteCombos();
@@ -212,13 +212,13 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             var now = p.toyInHand[hand];
             ImGui.BeginDisabled(now < 0);
-            if(OptionsWindow.ToolButton("Reset position", FontAwesomeIcon.Redo, column, PanelAccent, hint: hand == 0 ? "Put the left hand back where it comes." : "Put the right hand back where it comes.")) p.ResetToyHand(now, hand);
-            PanelOutline(false);
+            if(Look.ToolButton("Reset position", FontAwesomeIcon.Redo, column, Look.PanelAccent, hint: hand == 0 ? "Put the left hand back where it comes." : "Put the right hand back where it comes.")) p.ResetToyHand(now, hand);
+            Look.PanelOutline(false);
             ImGui.EndDisabled();
             ImGui.SameLine();
             ImGui.BeginDisabled(!p.HoldingToys);
-            if(OptionsWindow.ToolButton("Put down", FontAwesomeIcon.HandPaper, column, SettingsWindow.Coral, hint: "Put down what's in both hands.")) p.toyInHand[0] = p.toyInHand[1] = -1;
-            PanelOutline(false);
+            if(Look.ToolButton("Put down", FontAwesomeIcon.HandPaper, column, Look.Coral, hint: "Put down what's in both hands.")) p.toyInHand[0] = p.toyInHand[1] = -1;
+            Look.PanelOutline(false);
             ImGui.EndDisabled();
 
             if(colourDirty && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { colourDirty = false; save = true; }
@@ -275,14 +275,14 @@ public sealed partial class Plugin {
                 if(Vector3.Distance(colour, now) >= .01f) continue;
                 var draw = ImGui.GetWindowDrawList();
                 draw.AddRect(at + new Vector2(scale), at + size - new Vector2(scale), ImGui.GetColorU32(new Vector4(0, 0, 0, .7f)), 0, 0, scale);
-                draw.AddRect(at - new Vector2(scale), at + size + new Vector2(scale), ImGui.GetColorU32(PanelAccent), 0, 0, 1.5f * scale);
+                draw.AddRect(at - new Vector2(scale), at + size + new Vector2(scale), ImGui.GetColorU32(Look.PanelAccent), 0, 0, 1.5f * scale);
             }
             ImGui.SameLine(0, 8 * scale);
             var custom = ImGuiComponents.ColorPickerWithPalette(accent ? 2 : 1, "Custom colour", new Vector4(now, 1), ImGuiColorEditFlags.NoAlpha);
             var picked = new Vector3(custom.X, custom.Y, custom.Z);
             if(Vector3.Distance(picked, now) > .001f) { p.SetToyColor(kind, picked, accent); colourDirty = true; }
             ImGui.SameLine();
-            if(OptionsWindow.ToolButton("Reset", FontAwesomeIcon.Redo, ImGui.GetFrameHeight(), PanelAccent, true, "Reset colour")) { p.SetToyColor(kind, fallback, accent); changed = true; }
+            if(Look.ToolButton("Reset", FontAwesomeIcon.Redo, ImGui.GetFrameHeight(), Look.PanelAccent, true, "Reset colour")) { p.SetToyColor(kind, fallback, accent); changed = true; }
             ImGui.PopID();
             return changed;
         }

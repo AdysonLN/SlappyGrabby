@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using static GrabbySlappy.Look;
 using static GrabbySlappy.PluginInfo;
 
 namespace GrabbySlappy;
@@ -18,7 +19,7 @@ public sealed partial class Plugin {
         private string pausedCount = "", mutedCount = "";
         private static readonly string[] Providers = { "Lightless", "PlayerSync", "Snowcloak" };
         private string connectionHint = "";
-        private static readonly string VersionHint = "Copy version " + SettingsWindow.BuildVersion;
+        private static readonly string VersionHint = "Copy version " + PluginInfo.BuildVersion;
 
         private void UpdateOverview(Settings c, bool connected) {
             nearbyNames = null;
@@ -66,7 +67,7 @@ public sealed partial class Plugin {
                 "Waiting for your character" or "Invalid sync server" => state,
                 _ => "Disconnected"
             };
-            return $"Slappy & Grabby {SettingsWindow.BuildVersion}\nSync: {status}\nAuto-Pair: {(autoPair ? "On" : "Off")}\nDetected integrations: {detected}";
+            return $"Slappy & Grabby {PluginInfo.BuildVersion}\nSync: {status}\nAuto-Pair: {(autoPair ? "On" : "Off")}\nDetected integrations: {detected}";
         }
 
         private object?[]? told;                   // (the settings as they were when the support log was last told)
@@ -223,15 +224,15 @@ public sealed partial class Plugin {
             var footer = (rail ? 6 : 4)*ImGui.GetFrameHeightWithSpacing()+Em;
             if(ImGui.GetContentRegionAvail().Y > footer) ImGui.SetCursorPosY(ImGui.GetCursorPosY()+ImGui.GetContentRegionAvail().Y-footer);
             ImGui.Separator();
-            if(ToolButton("Discord",FontAwesomeIcon.Comments,half,PageColour(Page.Interface),true)) Dalamud.Utility.Util.OpenLink(SettingsWindow.DiscordInvite);
+            if(ToolButton("Discord",FontAwesomeIcon.Comments,half,PageColour(Page.Interface),true)) Dalamud.Utility.Util.OpenLink(PluginInfo.DiscordInvite);
             if(!rail) ImGui.SameLine();
-            if(ToolButton("Ko-fi",FontAwesomeIcon.Coffee,half,PageColour(Page.Notifications),true)) Dalamud.Utility.Util.OpenLink(SettingsWindow.KofiLink);
+            if(ToolButton("Ko-fi",FontAwesomeIcon.Coffee,half,PageColour(Page.Notifications),true)) Dalamud.Utility.Util.OpenLink(PluginInfo.KofiLink);
             if(ToolButton("GitHub",FontAwesomeIcon.CodeBranch,half,blue,true)) Dalamud.Utility.Util.OpenLink(Repository);
             if(!rail) ImGui.SameLine();
             if(ToolButton("Report an issue",FontAwesomeIcon.Bug,half,PageColour(Page.Grab),true)) Dalamud.Utility.Util.OpenLink(Repository+"/issues/new");
             if(ToolButton("Diagnostics",FontAwesomeIcon.FileAlt,width,PageColour(Page.Diagnostics),rail,"The support log, for a bug report",active && page == Page.Diagnostics)) Navigate(Page.Diagnostics);
-            if(ToolButton(SettingsWindow.BuildVersion,FontAwesomeIcon.InfoCircle,width,SettingsWindow.Soft,rail,VersionHint))
-                ImGui.SetClipboardText(SettingsWindow.BuildVersion);
+            if(ToolButton(PluginInfo.BuildVersion,FontAwesomeIcon.InfoCircle,width,Look.Soft,rail,VersionHint))
+                ImGui.SetClipboardText(PluginInfo.BuildVersion);
         }
 
         private void NearbyTip() {

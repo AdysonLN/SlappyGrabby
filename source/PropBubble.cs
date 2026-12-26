@@ -668,7 +668,7 @@ public sealed partial class Plugin {
         for(var i = 6; i >= 1; i--) draw.AddCircleFilled(at, size * .24f * i / 6, ImGui.GetColorU32(new Vector4(1, .43f + .16f * (1 - i / 6f), .08f + .12f * (1 - i / 6f), much * .20f)), 20);
     }
 
-    internal static void BubbleIcon(ImDrawListPtr draw, Vector2 at, FontAwesomeIcon icon, Vector4 colour, float size) => SettingsWindow.IconText(draw, at, icon, colour, size / MathF.Max(ImGui.GetFontSize(), 1));
+    internal static void BubbleIcon(ImDrawListPtr draw, Vector2 at, FontAwesomeIcon icon, Vector4 colour, float size) => Look.IconText(draw, at, icon, colour, size / MathF.Max(ImGui.GetFontSize(), 1));
 
     internal static float BubbleWide(string text, float size) => ImGui.CalcTextSize(text).X * size / MathF.Max(ImGui.GetFontSize(), 1);
 

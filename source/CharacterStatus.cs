@@ -128,8 +128,8 @@ internal sealed class StatusWindow(Plugin plugin, Settings settings, CharacterSt
         Choices(me.Address, width, true);
         ImGui.Spacing();
         ImGui.BeginDisabled(status.Mine == 0);
-        if(OptionsWindow.ToolButton("Clear status", FontAwesomeIcon.Times, width, SettingsWindow.Coral)) status.Pick(0);
-        PanelOutline(false);
+        if(Look.ToolButton("Clear status", FontAwesomeIcon.Times, width, Look.Coral)) status.Pick(0);
+        Look.PanelOutline(false);
         ImGui.EndDisabled();
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
         ImGui.TextUnformatted("A status is not consent: it changes no permission, yours or anyone else's.");
@@ -143,8 +143,8 @@ internal sealed class StatusWindow(Plugin plugin, Settings settings, CharacterSt
             var on = status.Mine == id;
             var fits = CharacterStatus.Fits(me, id);
             ImGui.BeginDisabled(!fits);
-            if(PanelChoice(StatusLine.All[id].Name, width, on && fits)) status.Pick(on ? 0 : id);
-            PanelOutline(on && fits);
+            if(Look.PanelChoice(StatusLine.All[id].Name, width, on && fits)) status.Pick(on ? 0 : id);
+            Look.PanelOutline(on && fits);
             ImGui.EndDisabled();
             if(!ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) continue;
             if(!fits) PluginTip.Text("Not for Lalafell.");

@@ -2,7 +2,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
-using T = GrabbySlappy.Plugin.SettingsWindow;
+using T = GrabbySlappy.Look;
 
 namespace GrabbySlappy;
 

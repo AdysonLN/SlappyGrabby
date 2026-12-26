@@ -90,9 +90,9 @@ internal static class DpsReset {
         var clicked = ImGui.InvisibleButton(id, size);
         var hovered = ImGui.IsItemHovered();
         var alpha = ImGui.GetStyle().Alpha;   // (in a part that's off: faded with it)
-        var colour = hovered ? PanelAccent : ImGui.GetStyle().Colors[(int)(same ? ImGuiCol.TextDisabled : ImGuiCol.Text)];
+        var colour = hovered ? Look.PanelAccent : ImGui.GetStyle().Colors[(int)(same ? ImGuiCol.TextDisabled : ImGuiCol.Text)];
         colour.W *= alpha;
-        SettingsWindow.IconText(ImGui.GetWindowDrawList(), at + size / 2, FontAwesomeIcon.Redo, colour, 0.8f);
+        Look.IconText(ImGui.GetWindowDrawList(), at + size / 2, FontAwesomeIcon.Redo, colour, 0.8f);
         if(hovered) PluginTip.Action(same ? "Already at default" : "Restore default");
         return clicked;
     }

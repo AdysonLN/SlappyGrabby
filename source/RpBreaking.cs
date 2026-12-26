@@ -66,8 +66,8 @@ public sealed partial class Plugin {
     /// <summary>(The window, under a held one that can) whether it breaks.</summary>
     private void RpBreakSettings(float width, bool glass) {
         if(!glass) return;
-        if(PanelChoice("Glass breaks", width, config.RpBreaks, FontAwesomeIcon.WineGlassAlt)) { config.RpBreaks = !config.RpBreaks; Save(); }
-        PanelOutline(config.RpBreaks);
+        if(Look.PanelChoice("Glass breaks", width, config.RpBreaks, FontAwesomeIcon.WineGlassAlt)) { config.RpBreaks = !config.RpBreaks; Save(); }
+        Look.PanelOutline(config.RpBreaks);
         if(ImGui.IsItemHovered()) PluginTip.Text("Thrown or dropped hard enough. Off: it only bounces.");
     }
 

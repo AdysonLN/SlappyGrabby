@@ -211,8 +211,8 @@ public sealed partial class Plugin {
             if(ImGui.Begin("##dpsgposedrawer", flags)) {
                 ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "GPose");
                 // (as the DPS window itself: rounded, the tiles' colours)
-                SettingsWindow.DpsComboStyle(true);
-                try { if(gposeWindow is GposeWindow settings) settings.GrabKiss(); } finally { SettingsWindow.DpsComboStyle(false); }
+                Look.DpsComboStyle(true);
+                try { if(gposeWindow is GposeWindow settings) settings.GrabKiss(); } finally { Look.DpsComboStyle(false); }
             }
             ImGui.End();
         }
@@ -234,7 +234,7 @@ public sealed partial class Plugin {
             if(ImGui.InvisibleButton("##gposedrawertab", size)) gposeDrawerOpen = !gposeDrawerOpen;
             var hovered = ImGui.IsItemHovered();
             draw.AddRectFilled(at, at + size, ImGui.GetColorU32(hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button), style.WindowRounding, right ? ImDrawFlags.RoundCornersRight : ImDrawFlags.RoundCornersLeft);
-            SettingsWindow.IconText(draw, at + size / 2, Dalamud.Interface.FontAwesomeIcon.Cog, style.Colors[(int)ImGuiCol.Text], 0.75f);
+            Look.IconText(draw, at + size / 2, Dalamud.Interface.FontAwesomeIcon.Cog, style.Colors[(int)ImGuiCol.Text], 0.75f);
             if(hovered) PluginTip.Text(gposeDrawerOpen ? "Put the GPose settings away" : "GPose settings: hand lock, crouch to reach, letting go, exporting a pose");
         }
         ImGui.End();

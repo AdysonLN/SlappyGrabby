@@ -30,7 +30,7 @@ public sealed partial class Plugin {
             // (a title goes out by whatever sync plugin there is, to people who've never had this one)
             if(adult) {
                 ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
-                ImGui.TextColored(SettingsWindow.Amber, "18+ titles are seen by everyone synced with you, by any sync plugin, even without Slappy & Grabby.");
+                ImGui.TextColored(Look.Amber, "18+ titles are seen by everyone synced with you, by any sync plugin, even without Slappy & Grabby.");
                 ImGui.PopTextWrapPos();
             }
             for(var i = 0; i < TitleStats.Length; i++)
@@ -45,18 +45,18 @@ public sealed partial class Plugin {
             var changed = false;
             ref readonly var stat = ref TitleStats[which];
             var (icon, colour) = stat.Group switch {
-                TitleGroup.Slap => (FontAwesomeIcon.HandPaper, SettingsWindow.Coral),
-                TitleGroup.Hands => (FontAwesomeIcon.HandHoldingHeart, SettingsWindow.Coral),
-                TitleGroup.Leash => (FontAwesomeIcon.Link, SettingsWindow.Teal),
-                TitleGroup.Kiss => (FontAwesomeIcon.Heart, SettingsWindow.Teal),
-                TitleGroup.Hug => (FontAwesomeIcon.Users, SettingsWindow.Coral),
-                TitleGroup.Fight => (FontAwesomeIcon.FistRaised, SettingsWindow.Teal),
-                TitleGroup.Impact => (FontAwesomeIcon.Fire, SettingsWindow.Amber),
-                TitleGroup.Oral => (FontAwesomeIcon.Kiss, SettingsWindow.Amber),
-                TitleGroup.Stroke => (FontAwesomeIcon.HandRock, SettingsWindow.Amber),
-                TitleGroup.Undress => (FontAwesomeIcon.Tshirt, SettingsWindow.Coral),
-                TitleGroup.Cum => (FontAwesomeIcon.Tint, SettingsWindow.White),
-                TitleGroup.Climax => (FontAwesomeIcon.Heart, SettingsWindow.Coral),
+                TitleGroup.Slap => (FontAwesomeIcon.HandPaper, Look.Coral),
+                TitleGroup.Hands => (FontAwesomeIcon.HandHoldingHeart, Look.Coral),
+                TitleGroup.Leash => (FontAwesomeIcon.Link, Look.Teal),
+                TitleGroup.Kiss => (FontAwesomeIcon.Heart, Look.Teal),
+                TitleGroup.Hug => (FontAwesomeIcon.Users, Look.Coral),
+                TitleGroup.Fight => (FontAwesomeIcon.FistRaised, Look.Teal),
+                TitleGroup.Impact => (FontAwesomeIcon.Fire, Look.Amber),
+                TitleGroup.Oral => (FontAwesomeIcon.Kiss, Look.Amber),
+                TitleGroup.Stroke => (FontAwesomeIcon.HandRock, Look.Amber),
+                TitleGroup.Undress => (FontAwesomeIcon.Tshirt, Look.Coral),
+                TitleGroup.Cum => (FontAwesomeIcon.Tint, Look.White),
+                TitleGroup.Climax => (FontAwesomeIcon.Heart, Look.Coral),
                 _ => throw new ArgumentOutOfRangeException(nameof(stat.Group)),
             };
             var has = c.HonorificStats.GetValueOrDefault(stat.Key);
@@ -82,7 +82,7 @@ public sealed partial class Plugin {
             }
             DrawToggleTrack("##on", has?.On == true, clicked, top + new Vector2(width - pad - ToggleWidth, pad), ToggleWidth, frame);
             if(over) PluginTip.Action(on ? "Turn it off" : "Show it as your title");
-            SettingsWindow.IconText(draw, top + new Vector2(1.3f * Em, head / 2), icon, on || over ? colour : Vector4.Lerp(colour, Secondary, 0.5f), 1f);
+            Look.IconText(draw, top + new Vector2(1.3f * Em, head / 2), icon, on || over ? colour : Vector4.Lerp(colour, Secondary, 0.5f), 1f);
             var line = (head - Em) / 2;
             draw.AddText(top + new Vector2(left, line), ImGui.GetColorU32(on || over ? TextColour : Vector4.Lerp(TextColour, Secondary, 0.45f)), stat.Name);
             var number = stat.Read(plugin.mainConfig);
@@ -106,8 +106,8 @@ public sealed partial class Plugin {
                 var (text, problem) = StatTitle.Made(typed, number);
                 var under = top + new Vector2(left, head + frame + 0.3f * Em);
                 if(problem.Length > 0) {
-                    SettingsWindow.IconText(draw, under + new Vector2(0.5f * Em), FontAwesomeIcon.ExclamationTriangle, SettingsWindow.Amber, 0.8f);
-                    draw.AddText(under + new Vector2(1.4f * Em, 0), ImGui.GetColorU32(SettingsWindow.Amber), problem);
+                    Look.IconText(draw, under + new Vector2(0.5f * Em), FontAwesomeIcon.ExclamationTriangle, Look.Amber, 0.8f);
+                    draw.AddText(under + new Vector2(1.4f * Em, 0), ImGui.GetColorU32(Look.Amber), problem);
                 } else {
                     var length = $"{text.Length} / {StatTitle.Longest}";
                     draw.AddText(under, ImGui.GetColorU32(Secondary), text);

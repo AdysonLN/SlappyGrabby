@@ -53,11 +53,11 @@ public sealed partial class Plugin {
         var bg = over ? new Vector4(0.23f, 0.24f, 0.26f, 0.95f) : new Vector4(0.075f, 0.08f, 0.09f, 0.77f);
         draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), 5 * UiScale);
         var center = at + new Vector2(height / 2);
-        SettingsWindow.IconText(draw, center, icon, SettingsWindow.Sky, 0.9f);
+        Look.IconText(draw, center, icon, Look.Sky, 0.9f);
         var text = at + new Vector2(PairLabelInset, (height - ImGui.GetTextLineHeight()) / 2);
         draw.AddText(text, ImGui.GetColorU32(ImGuiCol.Text), label);
         text.X += ImGui.CalcTextSize(label).X + 10 * UiScale;
-        SettingsWindow.BigText(draw, text + new Vector2(0, ImGui.GetTextLineHeight() * 0.06f),
+        Look.BigText(draw, text + new Vector2(0, ImGui.GetTextLineHeight() * 0.06f),
             $"{online}/{total}", new Vector4(0.72f, 0.73f, 0.76f, 1f), 0.88f);
 
         ImGui.PushID(label);
@@ -83,8 +83,8 @@ public sealed partial class Plugin {
         }
         ImGui.SetCursorScreenPos(at + new Vector2(width - button, 0));
         if(ImGui.InvisibleButton("##fold", new Vector2(button, height))) open = !open;
-        SettingsWindow.IconText(draw, at + new Vector2(width - button / 2, height / 2),
-            open ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight, over ? SettingsWindow.White : SettingsWindow.Muted, 0.75f);
+        Look.IconText(draw, at + new Vector2(width - button / 2, height / 2),
+            open ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight, over ? Look.White : Look.Muted, 0.75f);
         ImGui.PopID();
         return open;
     }
@@ -100,7 +100,7 @@ public sealed partial class Plugin {
             ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.2f)), UiScale);
         ImGui.AlignTextToFramePadding();
         var icon = paused ? FontAwesomeIcon.Pause : FontAwesomeIcon.User;
-        var color = paused ? SettingsWindow.Amber : online ? SettingsWindow.Good : new Vector4(0.58f, 0.58f, 0.58f, 1f);
+        var color = paused ? Look.Amber : online ? Look.Good : new Vector4(0.58f, 0.58f, 0.58f, 1f);
         PairGlyph(icon, color);
         if(ImGui.IsItemHovered()) PluginTip.Text(paused ? "Paused" : online ? "Online" : "Offline");
     }
@@ -128,7 +128,7 @@ public sealed partial class Plugin {
                     muted = true;
                 } else {
                     var hovered = ImGui.IsItemHovered();
-                    SettingsWindow.IconText(ImGui.GetWindowDrawList(), center, FontAwesomeIcon.VolumeUp,
+                    Look.IconText(ImGui.GetWindowDrawList(), center, FontAwesomeIcon.VolumeUp,
                         hovered ? new Vector4(0.75f, 1f, 0.75f, 1f) : new Vector4(0.5f, 1f, 0.5f, 1f), 1f);
                     if(hovered) {
                         ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);

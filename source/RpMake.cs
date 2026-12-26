@@ -37,8 +37,8 @@ public sealed partial class Plugin {
             var n = 0;
             foreach(var shelf in Enum.GetValues<RpRecipes.Shelf>()) {
                 if(n++ % 4 != 0) ImGui.SameLine();
-                if(PanelChoice(RpRecipes.Name(shelf), wide - ImGui.GetStyle().ItemSpacing.X, rpShelf == shelf)) rpShelf = shelf;
-                PanelOutline(rpShelf == shelf);
+                if(Look.PanelChoice(RpRecipes.Name(shelf), wide - ImGui.GetStyle().ItemSpacing.X, rpShelf == shelf)) rpShelf = shelf;
+                Look.PanelOutline(rpShelf == shelf);
             }
             ImGui.Separator();
         }
@@ -111,8 +111,8 @@ public sealed partial class Plugin {
         var gap = ImGui.GetStyle().ItemSpacing.X;
         for(var i = 0; i < RpShelves.Length; i++) {
             if(i % across != 0) ImGui.SameLine();
-            if(PanelChoice(RpShelves[i].Name, 9.6f * em, rpAddShelf == i)) rpAddShelf = i;
-            PanelOutline(rpAddShelf == i);
+            if(Look.PanelChoice(RpShelves[i].Name, 9.6f * em, rpAddShelf == i)) rpAddShelf = i;
+            Look.PanelOutline(rpAddShelf == i);
         }
         ImGui.Separator();
         if(ImGui.BeginChild("##rpthings", new Vector2(across * 9.6f * em + (across - 1) * gap, 11 * em), false)) {

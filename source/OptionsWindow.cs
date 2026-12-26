@@ -290,7 +290,7 @@ public sealed partial class Plugin {
                 if(!ImGui.IsItemVisible()) continue;
                 draw.AddRectFilled(top,top+size,ImGui.GetColorU32(Theme(ImGuiCol.FrameBg) with { W = 0.32f }),0.35f*Em);
                 var y = stacked ? 0.9f*Em : size.Y/2;
-                SettingsWindow.IconText(draw,top+new Vector2(Em,y),row.Icon,row.Colour,1f);
+                Look.IconText(draw,top+new Vector2(Em,y),row.Icon,row.Colour,1f);
                 draw.AddText(top+new Vector2(2*Em,y-Em/2),ImGui.GetColorU32(TextColour),row.What);
                 var start = stacked ? 0 : labelWidth;
                 var cell = (width-start)/2;
@@ -308,7 +308,7 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             ImGui.Separator();
             if(statsResetStep == 0) {
-                if(ToolButton("Reset stats",FontAwesomeIcon.Redo,width,SettingsWindow.Coral)) statsResetStep = 1;
+                if(ToolButton("Reset stats",FontAwesomeIcon.Redo,width,Look.Coral)) statsResetStep = 1;
             } else {
                 ImGui.TextWrapped(statsResetStep == 1 ? "Reset both SFW and NSFW counts to zero?" : "This permanently clears all counts. Continue?");
                 if(ConfirmReset(statsResetStep == 1 ? "Yes, reset" : "Reset all",out var cancel)) {
@@ -368,7 +368,7 @@ public sealed partial class Plugin {
                 ImGui.TextWrapped("Select a pair first. They receive a request unless they already allow DPS.");
                 var stopWidth = 6 * Em;
                 var groupWidth = available - gap - stopWidth;
-                if(ToolButton("Stop",FontAwesomeIcon.Stop,stopWidth,SettingsWindow.Coral)) plugin.DpsStopAll();
+                if(ToolButton("Stop",FontAwesomeIcon.Stop,stopWidth,Look.Coral)) plugin.DpsStopAll();
                 if(ImGui.IsItemHovered()) PluginTip.Text("End all your DPS interactions. You can also use /slappy stop.");
                 ImGui.SameLine();
                 if(ToolButton("Group with target",FontAwesomeIcon.Users,groupWidth,PageColour(Page.DPS))) plugin.cumGroup.Toggle();
@@ -732,7 +732,7 @@ public sealed partial class Plugin {
                 var right = barMax.X - (isNew ? ImGui.CalcTextSize("NEW!").X + ImGui.GetStyle().FramePadding.X * 3 : ImGui.GetStyle().FramePadding.X);
                 ImGui.SetCursorScreenPos(new Vector2(right - w, barMin.Y + 2 * Scale));
                 ImGui.BeginDisabled(same);
-                if(SettingsWindow.ActionButton($"##dpsreset{index}", Dalamud.Interface.FontAwesomeIcon.Redo, word,
+                if(Look.ActionButton($"##dpsreset{index}", Dalamud.Interface.FontAwesomeIcon.Redo, word,
                     new Vector2(w, h), false, PanelAccent, PanelSelection)) {
                     DpsSectionReset(index, plugin.config, plugin.MineToo);
                     dpsResetDone = true;
@@ -1144,8 +1144,8 @@ public sealed partial class Plugin {
             if(actors.Count < 2 && plugin.dpsPose.Count == 0) { ImGui.TextDisabled("Two characters are needed in GPose."); return; }
             string NameOfActor(nint a) { foreach(var (address, name) in actors) if(address == a) return name; return "..."; }
             // (as the rest of the DPS window: rounded, the tiles' colours)
-            SettingsWindow.DpsComboStyle(true);
-            try { DpsPoseBody(actors, NameOfActor); } finally { SettingsWindow.DpsComboStyle(false); }
+            Look.DpsComboStyle(true);
+            try { DpsPoseBody(actors, NameOfActor); } finally { Look.DpsComboStyle(false); }
         }
 
         private void DpsPoseBody(List<(nint Address, string Name)> actors, Func<nint, string> NameOfActor) {
@@ -1157,8 +1157,8 @@ public sealed partial class Plugin {
                 if(rightEdge - side > back.X + 330 * Scale) {
                     ImGui.SetCursorPos(new Vector2(rightEdge - side, back.Y));
                     var up = plugin.heartForced;
-                    var pressed = SettingsWindow.ActionButton("##dpsposeheart", Dalamud.Interface.FontAwesomeIcon.Heart,
-                        null, new Vector2(side), up, SettingsWindow.Coral, PanelSelection);
+                    var pressed = Look.ActionButton("##dpsposeheart", Dalamud.Interface.FontAwesomeIcon.Heart,
+                        null, new Vector2(side), up, Look.Coral, PanelSelection);
                     if(pressed) plugin.HeartToggle();
                     if(ImGui.IsItemHovered()) PluginTip.Text(up ? "Put the climax heart away" : "Bring up the climax heart");
                     ImGui.SetCursorPos(back);
@@ -1184,7 +1184,7 @@ public sealed partial class Plugin {
             // (Stop all: to the right of who gives and receives)
             ImGui.SameLine();
             // (what's posed here - not what you have going with a pair out of GPose: that's kept, and goes on after)
-            if(SettingsWindow.DpsPill("dpsposestop", "Stop all", new Vector2(ImGui.CalcTextSize("Stop all").X + 20 * Scale, ImGui.GetFrameHeight()), SettingsWindow.Stop)) { plugin.dpsPose.Clear(); plugin.testToy.Drop(); }
+            if(Look.DpsPill("dpsposestop", "Stop all", new Vector2(ImGui.CalcTextSize("Stop all").X + 20 * Scale, ImGui.GetFrameHeight()), Look.Stop)) { plugin.dpsPose.Clear(); plugin.testToy.Drop(); }
             if(ImGui.IsItemHovered()) PluginTip.Text("Ends every one going on here.");
             Pick("Receiver##dpspose", ref poseReceiver);
             // (what the giver does with the receiver: a DPS - or one of the other things two of them do)
@@ -1223,7 +1223,7 @@ public sealed partial class Plugin {
                 var auto = plugin.mainConfig.AutoAlign;
                 var at = ImGui.GetCursorScreenPos();
                 var wide = ImGui.CalcTextSize("Align").X + 8 * Scale + 36 * Scale;
-                if(SettingsWindow.DpsSwitch("dpsposeautoalign", "Align", ref auto, new Vector2(at.X + 6 * Scale + wide, at.Y + (ImGui.GetFrameHeight() - 18 * Scale) / 2))) { plugin.mainConfig.AutoAlign = auto; plugin.Save(); }
+                if(Look.DpsSwitch("dpsposeautoalign", "Align", ref auto, new Vector2(at.X + 6 * Scale + wide, at.Y + (ImGui.GetFrameHeight() - 18 * Scale) / 2))) { plugin.mainConfig.AutoAlign = auto; plugin.Save(); }
             }
             if(ImGui.IsItemHovered()) PluginTip.Text("A pussy or a butthole added: the giver is moved and turned onto it.\nThe align nudge moves it from there.");
             // (every DPS posed here at this speed - under Add, over the list)

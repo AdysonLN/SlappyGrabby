@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using static GrabbySlappy.Look;
 
 namespace GrabbySlappy;
 
@@ -168,20 +169,20 @@ public sealed partial class Plugin {
 
         private static Vector4 PageColour(Page page) {
             var colour = page switch {
-                Page.Favorites => SettingsWindow.Amber,
-                Page.General => SettingsWindow.Sky,
+                Page.Favorites => Look.Amber,
+                Page.General => Look.Sky,
                 Page.Interface => new Vector4(0.75f,0.65f,1,1),
                 Page.Notifications => new Vector4(1,0.79f,0.47f,1),
                 Page.Keybinds => new Vector4(0.47f,0.84f,1,1),
                 Page.Honorific => new Vector4(1,0.72f,0.62f,1),
-                Page.Grab => SettingsWindow.Coral,
-                Page.Walking => SettingsWindow.Teal,
+                Page.Grab => Look.Coral,
+                Page.Walking => Look.Teal,
                 Page.Consent => new Vector4(0.56f,0.88f,0.66f,1),
                 Page.Undress => new Vector4(1,0.62f,0.81f,1),
-                Page.DPS => SettingsWindow.Amber,
+                Page.DPS => Look.Amber,
                 Page.Toys => new Vector4(0.88f,0.61f,1,1),
-                Page.Sound => SettingsWindow.Teal,
-                _ => SettingsWindow.Sky
+                Page.Sound => Look.Teal,
+                _ => Look.Sky
             };
             // Preserve contrast when the host uses a light theme.
             return Theme(ImGuiCol.WindowBg).Y > 0.6f ? Vector4.Lerp(colour,TextColour,0.44f) : colour;
@@ -202,10 +203,10 @@ public sealed partial class Plugin {
             var nested = !chapter && label != "Favorites";
             if(nested) draw.AddLine(top + new Vector2(0.55f*Em,-ImGui.GetStyle().ItemSpacing.Y),
                 top + new Vector2(0.55f*Em,size.Y),ImGui.GetColorU32(active ? colour : Theme(ImGuiCol.Separator)),active ? 3 : 1);
-            if(chapter) SettingsWindow.IconText(draw,top + new Vector2(size.X - Em,size.Y/2),
+            if(chapter) Look.IconText(draw,top + new Vector2(size.X - Em,size.Y/2),
                 closed ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronDown,Secondary,0.68f);
             var x = nested ? 1.65f : 1f;
-            SettingsWindow.IconText(draw,top + new Vector2(x*Em,size.Y/2),icon,colour,chapter ? 1 : 0.85f);
+            Look.IconText(draw,top + new Vector2(x*Em,size.Y/2),icon,colour,chapter ? 1 : 0.85f);
             draw.AddText(top + new Vector2((x+0.9f)*Em, (size.Y-Em)/2), ImGui.GetColorU32(TextColour),label);
             return hit;
         }
@@ -225,9 +226,9 @@ public sealed partial class Plugin {
 
         private static bool ConfirmReset(string label, out bool cancel) {
             var space = ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X;
-            var confirm = ToolButton(label,FontAwesomeIcon.Redo,space * 0.58f,SettingsWindow.Coral);
+            var confirm = ToolButton(label,FontAwesomeIcon.Redo,space * 0.58f,Look.Coral);
             ImGui.SameLine();
-            cancel = ToolButton("Cancel",FontAwesomeIcon.Times,space * 0.42f,SettingsWindow.Soft);
+            cancel = ToolButton("Cancel",FontAwesomeIcon.Times,space * 0.42f,Look.Soft);
             return confirm;
         }
 
@@ -240,7 +241,7 @@ public sealed partial class Plugin {
             var title = searching ? (modified ? "Modified results" : "Search results") : modified ? "Modified settings" : Pages[(int)page].Label;
             var at = ImGui.GetCursorScreenPos();
             var icon = searching ? FontAwesomeIcon.Search : modified ? FontAwesomeIcon.Filter : Pages[(int)page].Icon;
-            SettingsWindow.IconText(ImGui.GetWindowDrawList(),at + new Vector2(0.75f*Em,ImGui.GetFrameHeight()/2),icon,PageColour(page),1f);
+            Look.IconText(ImGui.GetWindowDrawList(),at + new Vector2(0.75f*Em,ImGui.GetFrameHeight()/2),icon,PageColour(page),1f);
             ImGui.SetCursorPosX(ImGui.GetCursorPosX()+1.8f*Em);
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(title);
@@ -391,7 +392,7 @@ public sealed partial class Plugin {
             }
             var textAt = new Vector2(textLeft,top.Y + pad + MathF.Max(0,(body-title.Y-lines-warning)/2));
             if(permission) {
-                SettingsWindow.IconText(draw,textAt+new Vector2(Em/2,Em/2),PermissionIcon(o.Id),PageColour(o.Page),0.9f);
+                Look.IconText(draw,textAt+new Vector2(Em/2,Em/2),PermissionIcon(o.Id),PageColour(o.Page),0.9f);
                 textAt.X += Em * 1.4f;
             }
             ImGui.SetCursorScreenPos(textAt);
@@ -403,7 +404,7 @@ public sealed partial class Plugin {
             }
             if(warning > 0) {
                 var at = textAt + new Vector2(0,title.Y + lines + 4*Scale);
-                SettingsWindow.IconText(draw,at + new Vector2(Em/2,Em/2),FontAwesomeIcon.ExclamationTriangle,TextColour,0.85f);
+                Look.IconText(draw,at + new Vector2(Em/2,Em/2),FontAwesomeIcon.ExclamationTriangle,TextColour,0.85f);
                 ImGui.SetCursorScreenPos(at + new Vector2(Em * 1.3f,0));
                 ImGui.TextUnformatted(o.Warning);
             }

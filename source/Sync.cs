@@ -512,15 +512,15 @@ public sealed partial class Plugin {
         var hovered = ImGui.IsItemHovered();
         var draw = ImGui.GetWindowDrawList();
         if(hovered || ImGui.IsItemActive()) {
-            var bg = ImGui.IsItemActive() ? SettingsWindow.ChromeActive : SettingsWindow.ChromeHover;
+            var bg = ImGui.IsItemActive() ? Look.ChromeActive : Look.ChromeHover;
             draw.AddRectFilled(at, at + size, ImGui.GetColorU32(bg), 4 * UiScale);
         }
-        SettingsWindow.IconText(draw, at + size / 2, icon, tint ?? (hovered ? SettingsWindow.White : new Vector4(0.82f, 0.82f, 0.84f, 1f)), 0.92f);
+        Look.IconText(draw, at + size / 2, icon, tint ?? (hovered ? Look.White : new Vector4(0.82f, 0.82f, 0.84f, 1f)), 0.92f);
         return clicked;
     }
 
     internal static bool PairPauseButton(bool paused) =>
-        PairButton("pause", paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, paused ? SettingsWindow.Amber : null);
+        PairButton("pause", paused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause, paused ? Look.Amber : null);
 
     internal static bool BeginPairsTable(string id, bool direct) {
         const ImGuiTableFlags flags = ImGuiTableFlags.SizingFixedFit;
@@ -718,9 +718,9 @@ public sealed partial class Plugin {
         var flags = ImGui.GetIO().KeyCtrl || fits ? ImGuiWindowFlags.NoScrollWithMouse : ImGuiWindowFlags.None;
         if(fits) flags |= ImGuiWindowFlags.NoScrollbar;
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize, style.ScrollbarSize * 0.75f);
-        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrab, SettingsWindow.ChromeHover with { W = 0.55f });
-        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrabHovered, SettingsWindow.ChromeHover);
-        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrabActive, SettingsWindow.ChromeActive);
+        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrab, Look.ChromeHover with { W = 0.55f });
+        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrabHovered, Look.ChromeHover);
+        ImGui.PushStyleColor(ImGuiCol.ScrollbarGrabActive, Look.ChromeActive);
         var visible = ImGui.BeginChild("##pairlists", new Vector2(0, height), false, flags);
         ImGui.PopStyleColor(3);
         ImGui.PopStyleVar();
@@ -817,8 +817,8 @@ public sealed partial class Plugin {
         var copied = ImGui.InvisibleButton("##copycode", new Vector2(textSize.X, height));
         if(copied) ImGui.SetClipboardText(code);
         var hovered = ImGui.IsItemHovered();
-        SettingsWindow.BigText(ImGui.GetWindowDrawList(), at + new Vector2(0, (height - textSize.Y) / 2), code,
-            hovered ? SettingsWindow.Sky : new Vector4(0.72f, 0.73f, 0.76f, 1f), 0.85f);
+        Look.BigText(ImGui.GetWindowDrawList(), at + new Vector2(0, (height - textSize.Y) / 2), code,
+            hovered ? Look.Sky : new Vector4(0.72f, 0.73f, 0.76f, 1f), 0.85f);
         if(copied) PluginTip.Text("Copied!");
         else if(hovered) PluginTip.Action("Copy sync code");
     }

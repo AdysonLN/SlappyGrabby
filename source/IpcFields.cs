@@ -135,7 +135,7 @@ public sealed partial class Plugin {
         Number("BallLower", "Balls: hang lower when soft (cm)", s => ref s.BallLower, 0f, 3f, 0.1f);
         Flag("BallsShrink", "Balls draw in after cumming", s => ref s.BallsShrink);
         Flag("CageSquirt", "Squirt in cages", s => ref s.CageSquirt);
-        Choice("CageSquirtStyle", "Squirt in cages: as a", s => ref s.CageSquirtStyle, OptionsWindow.CageSquirtStyles);
+        Choice("CageSquirtStyle", "Squirt in cages: as a", s => ref s.CageSquirtStyle, FluidLooks.CageSquirtStyles);
         Number("CumTipAlong", "Cum's start: along (cm)", s => ref s.CumTipAlong, -5f, 5f, 0.1f);
         Number("CumTipUp", "Cum's start: down / up (cm)", s => ref s.CumTipUp, -3f, 3f, 0.1f);
         Number("CumTipSide", "Cum's start: left / right (cm)", s => ref s.CumTipSide, -3f, 3f, 0.1f);
@@ -297,8 +297,8 @@ public sealed partial class Plugin {
         list.Add(IpcNumber<Settings>(group, "cumColorR", "Colour: red", 0f, 1f, 0.01f, s => s.CumColor.X, (s, v) => s.CumColor.X = v));
         list.Add(IpcNumber<Settings>(group, "cumColorG", "Colour: green", 0f, 1f, 0.01f, s => s.CumColor.Y, (s, v) => s.CumColor.Y = v));
         list.Add(IpcNumber<Settings>(group, "cumColorB", "Colour: blue", 0f, 1f, 0.01f, s => s.CumColor.Z, (s, v) => s.CumColor.Z = v));
-        list.Add(IpcChoice<Settings>(group, "cumDroplets", "Style", OptionsWindow.CumStyleNames, s => s.CumDroplets ? 1 : 0, (s, v) => s.CumDroplets = v == 1));
-        list.Add(IpcChoice<Settings>(group, "cumSplats", "Shape", OptionsWindow.CumShapeNames, s => s.CumSplats ? 1 : 0, (s, v) => s.CumSplats = v == 1));
+        list.Add(IpcChoice<Settings>(group, "cumDroplets", "Style", FluidLooks.CumStyleNames, s => s.CumDroplets ? 1 : 0, (s, v) => s.CumDroplets = v == 1));
+        list.Add(IpcChoice<Settings>(group, "cumSplats", "Shape", FluidLooks.CumShapeNames, s => s.CumSplats ? 1 : 0, (s, v) => s.CumSplats = v == 1));
         Number("CumThickness", "Thickness", s => ref s.CumThickness, 0.4f, 2f);
         Range("CumRopeThickMin", "CumRopeThickMax", "Ropes: thinnest", "Ropes: thickest", s => ref s.CumRopeThickMin, s => ref s.CumRopeThickMax, 0.3f, 1f, 0f);
         Number("CumAmount", "Amount", s => ref s.CumAmount, 0.25f, 3f);
@@ -352,7 +352,7 @@ public sealed partial class Plugin {
         IpcField<IpcLink> Slide(string key, string label, float most, float step, Func<SceneCarry, float> get, Action<SceneCarry, float> set) =>
             IpcNumber<IpcLink>(group, key, label, -most, most, step, l => get(l.Carry!), (l, v) => set(l.Carry!, v));
         return new[] {
-            IpcChoice<IpcLink>(group, "way", "Way", SettingsWindow.CarryOrderNames, l => Math.Max(Array.IndexOf(CarryData.Order, l.Carry!.One.Kind), 0), (l, v) => l.Carry!.One.Kind = CarryData.Order[v]),
+            IpcChoice<IpcLink>(group, "way", "Way", CarryData.CarryOrderNames, l => Math.Max(Array.IndexOf(CarryData.Order, l.Carry!.One.Kind), 0), (l, v) => l.Carry!.One.Kind = CarryData.Order[v]),
             Slide("nudgeLeft", "Left / right (m)", 2f, 0.001f, c => c.Nudge.X, (c, v) => c.Nudge.X = v),
             Slide("nudgeUp", "Up / down (m)", 2f, 0.001f, c => c.Nudge.Y, (c, v) => c.Nudge.Y = v),
             Slide("nudgeForward", "Forward / back (m)", 2f, 0.001f, c => c.Nudge.Z, (c, v) => c.Nudge.Z = v),

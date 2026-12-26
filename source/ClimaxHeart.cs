@@ -246,7 +246,7 @@ public sealed partial class Plugin {
                         heartMilkOver = ImGui.IsItemHovered() && milkEase > 0.8f;
                         var milkSize = milkSmall * (heartMilkOver ? 1.08f : 1f) * (0.4f + 0.6f * milkEase);
                         Image(draw, "cum_base", milkAt, milkSize, milkEase);
-                        SettingsWindow.IconText(draw, milkAt, Dalamud.Interface.FontAwesomeIcon.Tint, new Vector4(1f, 1f, 1f, milkEase), 0.95f);
+                        Look.IconText(draw, milkAt, Dalamud.Interface.FontAwesomeIcon.Tint, new Vector4(1f, 1f, 1f, milkEase), 0.95f);
                         if(heartMilkOver) {
                             const string milkLabel = "Shoot milk";
                             var milkText = ImGui.CalcTextSize(milkLabel);

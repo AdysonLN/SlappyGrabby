@@ -129,12 +129,12 @@ public sealed partial class Plugin {
         var stays = config.RpTossStays;
         if(PanelSlider("Stays for", ref stays, 1, 30, 6, FormattableString.Invariant($"{stays:0} s"), "How long a tossed one lies there before it's gone.", width, ref set)) config.RpTossStays = MathF.Round(stays);
         var half = (width - gap) / 2;
-        if(PanelChoice("Toss when done", half, config.RpTossSpent)) { config.RpTossSpent = !config.RpTossSpent; Save(); }
-        PanelOutline(config.RpTossSpent);
+        if(Look.PanelChoice("Toss when done", half, config.RpTossSpent)) { config.RpTossSpent = !config.RpTossSpent; Save(); }
+        Look.PanelOutline(config.RpTossSpent);
         if(ImGui.IsItemHovered()) PluginTip.Text("Burnt all the way down, it's tossed by itself.");
         ImGui.SameLine();
-        if(PanelChoice("In my packs", half, config.RpRealSmokes)) { config.RpRealSmokes = !config.RpRealSmokes; Save(); }
-        PanelOutline(config.RpRealSmokes);
+        if(Look.PanelChoice("In my packs", half, config.RpRealSmokes)) { config.RpRealSmokes = !config.RpRealSmokes; Save(); }
+        Look.PanelOutline(config.RpRealSmokes);
         if(ImGui.IsItemHovered()) PluginTip.Text("What you take out of a pack or a cigar box burns down too.");
         if(set) Save();
     }

@@ -126,15 +126,15 @@ public sealed partial class Plugin {
             var third = (width - 2 * gap) / 3;
             var buttonSize = new Vector2(third, ImGui.GetFrameHeight() * 1.14f);
             var keep = config.PreserveEmotion;
-            if(SettingsWindow.ActionButton("##keepexpression", keep ? FontAwesomeIcon.Check : null, "Keep Expression", buttonSize, keep,
-                SettingsWindow.Teal, Vector4.Lerp(SettingsWindow.ActionBackground, SettingsWindow.Teal, 0.42f))) {
+            if(Look.ActionButton("##keepexpression", keep ? FontAwesomeIcon.Check : null, "Keep Expression", buttonSize, keep,
+                Look.Teal, Vector4.Lerp(Look.ActionBackground, Look.Teal, 0.42f))) {
                 config.PreserveEmotion = !keep;
                 changed = true;
             }
             Outline(keep);
             if(ImGui.IsItemHovered()) PluginTip.Text("Restore this expression after switching Slappy back on, logging in or reloading. Applies across characters.");
             ImGui.SameLine();
-            if(PanelChoice("Combine", third, combine, FontAwesomeIcon.Clone)) {
+            if(Look.PanelChoice("Combine", third, combine, FontAwesomeIcon.Clone)) {
                 Picking(() => config.IdleFaceCombine = !combine);
                 changed = true;
             }
@@ -142,7 +142,7 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text("Left click: select eyes\nRight click: select mouth.");
             ImGui.SameLine();
             ImGui.BeginDisabled(!anything);
-            if(SettingsWindow.ActionButton("##idlefacesave", FontAwesomeIcon.Save, "Save", buttonSize, false, SettingsWindow.Amber, SettingsWindow.ActionBackground)) {
+            if(Look.ActionButton("##idlefacesave", FontAwesomeIcon.Save, "Save", buttonSize, false, Look.Amber, Look.ActionBackground)) {
                 favoriteName = CurrentName();
                 ImGui.OpenPopup("##idlefacesavename");
             }
@@ -178,11 +178,11 @@ public sealed partial class Plugin {
             // (the phone out: always over it)
             var inEmotes = config.IdleFaceInEmotes || plugin.phoneUp;
             ImGui.BeginDisabled(plugin.phoneUp);
-            if(PanelChoice("Play in emotes", width, inEmotes, FontAwesomeIcon.Running)) {
+            if(Look.PanelChoice("Play in emotes", width, inEmotes, FontAwesomeIcon.Running)) {
                 config.IdleFaceInEmotes = !config.IdleFaceInEmotes;
                 changed = true;
             }
-            PanelOutline(inEmotes);
+            Look.PanelOutline(inEmotes);
             ImGui.EndDisabled();
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(plugin.phoneUp ? "Always on while the phone is out." : "On: your expression stays on through emotes and animations.\nOff: an animation that has its own expression shows that instead, and yours comes back after.\nIn a DPS, On: yours is worn instead of Reactive faces. Off: only while Reactive faces are off.");
         }
@@ -195,7 +195,7 @@ public sealed partial class Plugin {
                     ? "This emote can change your expression.\nStop it in Signs to restore your idle face."
                     : "Matching Face is off for this emote.\nResetting Face keeps the emote active.");
             else if(sign.Kind != Gesture.None)
-                ExpressionNotice(width, "Sign active: " + GestureNames[(int)sign.Kind],
+                Look.ExpressionNotice(width, "Sign active: " + GestureNames[(int)sign.Kind],
                     sign.Face && (SuggestiveSign(sign.Kind) || sign.Kind == Gesture.CheekHook || GestureLook(sign.Kind) > 0)
                     ? "This sign can override your expression.\nLower hands or disable Matching Face."
                     : "This sign leaves your expression alone.\nResetting Face keeps the sign active.");
@@ -207,7 +207,7 @@ public sealed partial class Plugin {
             var shown = new List<int>();
             for(var i = 0; i < favorites.Count; i++) if(Matches(favorites[i].Name)) shown.Add(i);
             if(shown.Count == 0) return;
-            PanelHeading("Favorites", FontAwesomeIcon.Star, ImGui.GetContentRegionAvail().X);
+            Look.PanelHeading("Favorites", FontAwesomeIcon.Star, ImGui.GetContentRegionAvail().X);
             if(!ImGui.BeginTable("##idlefavorites", 2, ImGuiTableFlags.SizingFixedFit)) return;
             ImGui.TableSetupColumn("a", ImGuiTableColumnFlags.WidthFixed, column);
             ImGui.TableSetupColumn("b", ImGuiTableColumnFlags.WidthFixed, column);
@@ -216,7 +216,7 @@ public sealed partial class Plugin {
                 var fav = favorites[i];
                 ImGui.TableNextColumn();
                 ImGui.PushID("fav" + i);
-                if(PanelChoice(fav.Name, column, plugin.wornFace.Is(fav), FavoriteIcon(fav))) {
+                if(Look.PanelChoice(fav.Name, column, plugin.wornFace.Is(fav), FavoriteIcon(fav))) {
                     plugin.wornFace.Wear(fav);
                     changed = true;
                 }
@@ -236,7 +236,7 @@ public sealed partial class Plugin {
             var looks = IdleLooks.Value.Where(e => group == (e.Key >= 200 ? 2 : e.Key >= 100 || e.Key == 4 ? 1 : 0) && Matches(e.Value.Style.Name)).ToList();
             var none = group == 2 && Matches("None");
             if(looks.Count == 0 && !none) return;
-            PanelHeading(label, group == 1 ? FontAwesomeIcon.Sun : FontAwesomeIcon.TheaterMasks, ImGui.GetContentRegionAvail().X);
+            Look.PanelHeading(label, group == 1 ? FontAwesomeIcon.Sun : FontAwesomeIcon.TheaterMasks, ImGui.GetContentRegionAvail().X);
             if(!ImGui.BeginTable(label + "##idlefaces", 2, ImGuiTableFlags.SizingFixedFit)) return;
             ImGui.TableSetupColumn("a", ImGuiTableColumnFlags.WidthFixed, column);
             ImGui.TableSetupColumn("b", ImGuiTableColumnFlags.WidthFixed, column);
@@ -269,9 +269,9 @@ public sealed partial class Plugin {
             var mouthOn = combine && id != 0 && config.IdleFaceMouth == id;
             ImGui.PushID(id);
             var clicked = mouthOn && !eyesOn
-                ? SettingsWindow.ActionButton(name, icon, name, new Vector2(column, ImGui.GetFrameHeight() * 1.14f), true,
-                    SettingsWindow.Coral, Vector4.Lerp(SettingsWindow.ActionBackground, SettingsWindow.Coral, 0.42f))
-                : PanelChoice(name,column,eyesOn,icon);
+                ? Look.ActionButton(name, icon, name, new Vector2(column, ImGui.GetFrameHeight() * 1.14f), true,
+                    Look.Coral, Vector4.Lerp(Look.ActionBackground, Look.Coral, 0.42f))
+                : Look.PanelChoice(name,column,eyesOn,icon);
             var rightClicked = combine && ImGui.IsItemClicked(ImGuiMouseButton.Right);
             ImGui.PopID();
             if(rightClicked) {
@@ -340,8 +340,8 @@ public sealed partial class Plugin {
                 changed = true;
             }
             var over = ImGui.IsItemHovered();
-            SettingsWindow.IconText(draw, centre, linked ? FontAwesomeIcon.Link : FontAwesomeIcon.Unlink,
-                over ? SettingsWindow.White : linked ? PanelAccent : ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled], .95f);
+            Look.IconText(draw, centre, linked ? FontAwesomeIcon.Link : FontAwesomeIcon.Unlink,
+                over ? Look.White : linked ? Look.PanelAccent : ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled], .95f);
             if(over) PluginTip.Text(linked ? "Unchain: the upper face, mouth and cheeks each their own." : "Chain: one strength for the whole face.");
             ImGui.SetCursorScreenPos(after);
             ImGui.Dummy(Vector2.Zero);
@@ -360,7 +360,7 @@ public sealed partial class Plugin {
                     changed = true;
                 }
                 if(RoundToggle("##headdrool", new Vector2(room.X + 3 * r + gap, y), config.IdleFaceDrool, DroolBlue,
-                    config.IdleFaceDrool ? "Drool: on" : "Drool: off", (d, c, col) => SettingsWindow.IconText(d, c, FontAwesomeIcon.Tint, col, .7f))) {
+                    config.IdleFaceDrool ? "Drool: on" : "Drool: off", (d, c, col) => Look.IconText(d, c, FontAwesomeIcon.Tint, col, .7f))) {
                     config.IdleFaceDrool = !config.IdleFaceDrool;
                     if(!config.IdleFaceDrool) plugin.droolPick = null;
                     changed = true;
@@ -369,7 +369,7 @@ public sealed partial class Plugin {
             // (two big buttons: the tongue out, the drool)
             var big = new Vector2((width - gap) / 2, ImGui.GetFrameHeight() * 1.6f);
             var tongueOn = config.IdleFaceTongue;
-            if(SettingsWindow.ActionButton("##idlefacetongue", null, null, big, tongueOn, TonguePink, Vector4.Lerp(SettingsWindow.ActionBackground, TonguePink, 0.42f))) {
+            if(Look.ActionButton("##idlefacetongue", null, null, big, tongueOn, TonguePink, Vector4.Lerp(Look.ActionBackground, TonguePink, 0.42f))) {
                 config.IdleFaceTongue = !tongueOn;
                 changed = true;
             }
@@ -389,8 +389,8 @@ public sealed partial class Plugin {
             var pickTongue = config.IdleFaceTongue;   // (the tongue out: its tip - else the lip)
             var picking = plugin.droolPick is { } dp && dp.Actor == who;
             var pickSize = new Vector2(big.Y, big.Y);
-            var droolFill = Vector4.Lerp(SettingsWindow.ActionBackground, DroolBlue, 0.42f);
-            if(SettingsWindow.ActionButton("##idlefacedrool", FontAwesomeIcon.Tint, "Drool", droolOn ? big - new Vector2(pickSize.X, 0) : big, droolOn, DroolBlue, droolFill)) {
+            var droolFill = Vector4.Lerp(Look.ActionBackground, DroolBlue, 0.42f);
+            if(Look.ActionButton("##idlefacedrool", FontAwesomeIcon.Tint, "Drool", droolOn ? big - new Vector2(pickSize.X, 0) : big, droolOn, DroolBlue, droolFill)) {
                 config.IdleFaceDrool = !droolOn;
                 if(!config.IdleFaceDrool) plugin.droolPick = null;
                 changed = true;
@@ -400,7 +400,7 @@ public sealed partial class Plugin {
                 plugin.droolPickShown = renderFrame;
                 ImGui.SameLine(0, 0);
                 ImGui.BeginDisabled(who == 0);
-                if(SettingsWindow.ActionButton("##idledroolpick", picking ? FontAwesomeIcon.Times : FontAwesomeIcon.Crosshairs, null, pickSize, picking, DroolBlue, droolFill))
+                if(Look.ActionButton("##idledroolpick", picking ? FontAwesomeIcon.Times : FontAwesomeIcon.Crosshairs, null, pickSize, picking, DroolBlue, droolFill))
                     plugin.droolPick = picking ? null : new DroolPick { Actor = who, Tongue = pickTongue, Idle = true };
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
                     // (the spot back to as it comes)
@@ -421,20 +421,20 @@ public sealed partial class Plugin {
         /// <summary>Reset, Restore, Export Pose.</summary>
         private void Buttons(bool anything) {
             var footer = (width-2*gap)/3;
-            if(OptionsWindow.ToolButton("Reset",FontAwesomeIcon.Redo,footer,PanelAccent,
+            if(Look.ToolButton("Reset",FontAwesomeIcon.Redo,footer,Look.PanelAccent,
                 hint:"Restore blend, tongue and drool settings. Keep the selected face and shared anchor points.")) Reset(false);
-            PanelOutline(false);
+            Look.PanelOutline(false);
             ImGui.SameLine();
-            if(OptionsWindow.ToolButton("Restore",FontAwesomeIcon.Undo,footer,SettingsWindow.Coral,
+            if(Look.ToolButton("Restore",FontAwesomeIcon.Undo,footer,Look.Coral,
                 hint:"Clear the idle expression and restore its settings. Favorites and shared DPS anchor points are kept.")) Reset(true);
-            PanelOutline(false);
+            Look.PanelOutline(false);
             ImGui.SameLine();
             plugin.facePose.Watch();
             if(!anything) plugin.facePose.Show(false);
             ImGui.BeginDisabled(!anything || plugin.facePose.Busy);
-            if(OptionsWindow.ToolButton("Export Pose",FontAwesomeIcon.FileExport,footer,SettingsWindow.Teal,
+            if(Look.ToolButton("Export Pose",FontAwesomeIcon.FileExport,footer,Look.Teal,
                 hint:"Save this face as a .pose file. In Brio or Anamnesis, load it as an expression.",active:plugin.facePose.Open)) plugin.facePose.Show(!plugin.facePose.Open);
-            PanelOutline(plugin.facePose.Open);
+            Look.PanelOutline(plugin.facePose.Open);
             ImGui.EndDisabled();
         }
 
@@ -445,21 +445,21 @@ public sealed partial class Plugin {
             var step = ImGui.GetFrameHeight();
             var at = Math.Clamp(plugin.facePose.Frame,0,Math.Max(0,frames-1));
             ImGui.BeginDisabled(frames == 0);
-            if(OptionsWindow.ToolButton("Back##posestep",FontAwesomeIcon.ChevronLeft,step,PanelAccent,true,"Previous frame")) at = Math.Max(0,at-1);
+            if(Look.ToolButton("Back##posestep",FontAwesomeIcon.ChevronLeft,step,Look.PanelAccent,true,"Previous frame")) at = Math.Max(0,at-1);
             ImGui.SameLine();
             ImGui.SetNextItemWidth(width-2*(step+gap));
             var number = at+1;
             if(ImGui.SliderInt("##poseframe",ref number,1,Math.Max(1,frames),frames == 0 ? "Bring your face into view" : $"Frame %d / {frames}",ImGuiSliderFlags.AlwaysClamp)) at = number-1;
             ImGui.SameLine();
-            if(OptionsWindow.ToolButton("Next##posestep",FontAwesomeIcon.ChevronRight,step,PanelAccent,true,"Next frame")) at = Math.Min(Math.Max(0,frames-1),at+1);
+            if(Look.ToolButton("Next##posestep",FontAwesomeIcon.ChevronRight,step,Look.PanelAccent,true,"Next frame")) at = Math.Min(Math.Max(0,frames-1),at+1);
             plugin.facePose.Hold(at);
             var pair = (width-gap)/2;
-            if(OptionsWindow.ToolButton("Save .pose",FontAwesomeIcon.Save,pair,SettingsWindow.Teal)) plugin.facePose.Export(CurrentName());
-            PanelOutline(false);
+            if(Look.ToolButton("Save .pose",FontAwesomeIcon.Save,pair,Look.Teal)) plugin.facePose.Export(CurrentName());
+            Look.PanelOutline(false);
             ImGui.EndDisabled();
             ImGui.SameLine();
-            if(OptionsWindow.ToolButton("Cancel",FontAwesomeIcon.Times,pair,SettingsWindow.Coral)) plugin.facePose.Show(false);
-            PanelOutline(false);
+            if(Look.ToolButton("Cancel",FontAwesomeIcon.Times,pair,Look.Coral)) plugin.facePose.Show(false);
+            Look.PanelOutline(false);
         }
 
         private void Reset(bool clear) {
@@ -503,7 +503,7 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Show(title, percent ? "Above 100% exaggerates the pose and may cause clipping." : title == "Tongue side" ? "Swing the extended tongue left or right." : "Tilt the extended tongue up or down.",
                 ("Adjust value", "LMB"), ("Reset to default", "RMB"));
             ImGui.SameLine();
-            if(OptionsWindow.ToolButton("Reset",FontAwesomeIcon.Redo,ImGui.GetFrameHeight(),PanelAccent,true)) {
+            if(Look.ToolButton("Reset",FontAwesomeIcon.Redo,ImGui.GetFrameHeight(),Look.PanelAccent,true)) {
                 value = initial;
                 changed = true;
             }
@@ -512,7 +512,7 @@ public sealed partial class Plugin {
 
         // (a section heading as the others - icon, name, line - that folds what's under it away)
         // (reserve: room left of the arrow for small buttons of its own - drawn by extras, given that room's top-left)
-        private bool Fold(string id, string text, FontAwesomeIcon icon, ref bool open, float reserve = 0, Action<Vector2>? extras = null) => PanelFold(id, text, icon, ref open, width, reserve, extras);
+        private bool Fold(string id, string text, FontAwesomeIcon icon, ref bool open, float reserve = 0, Action<Vector2>? extras = null) => Look.PanelFold(id, text, icon, ref open, width, reserve, extras);
 
         // (a small round on / off button: an icon, no text - its tooltip says what it is)
         private bool RoundToggle(string id, Vector2 centre, bool on, Vector4 colour, string tip, Action<ImDrawListPtr, Vector2, Vector4> glyph) {
@@ -521,10 +521,10 @@ public sealed partial class Plugin {
             var clicked = ImGui.InvisibleButton(id, new Vector2(2 * r));
             var over = ImGui.IsItemHovered();
             var draw = ImGui.GetWindowDrawList();
-            var fill = on ? Vector4.Lerp(SettingsWindow.ActionBackground, colour, 0.42f) : over ? SettingsWindow.ActionHover(false) : SettingsWindow.ActionBackground;
+            var fill = on ? Vector4.Lerp(Look.ActionBackground, colour, 0.42f) : over ? Look.ActionHover(false) : Look.ActionBackground;
             draw.AddCircleFilled(centre, r, ImGui.GetColorU32(fill), 20);
             draw.AddCircle(centre, r, ImGui.GetColorU32(on ? colour : new Vector4(1, 1, 1, over ? .35f : .2f)), 20, UiScale);
-            glyph(draw, centre, on || over ? SettingsWindow.White : colour);
+            glyph(draw, centre, on || over ? Look.White : colour);
             if(over) PluginTip.Text(tip);
             return clicked;
         }
@@ -539,8 +539,8 @@ public sealed partial class Plugin {
             var w = em * .62f;
             var centre = min + size / 2;
             var at = centre - new Vector2((label.X + w + 6 * UiScale) / 2, 0);
-            TongueGlyph(draw, at + new Vector2(w / 2, 0), 1f, lit || hovered ? SettingsWindow.White : TonguePink);
-            draw.AddText(new Vector2(at.X + w + 6 * UiScale, centre.Y - label.Y / 2), ImGui.GetColorU32(lit || hovered ? SettingsWindow.White : SettingsWindow.Soft), "Tongue");
+            TongueGlyph(draw, at + new Vector2(w / 2, 0), 1f, lit || hovered ? Look.White : TonguePink);
+            draw.AddText(new Vector2(at.X + w + 6 * UiScale, centre.Y - label.Y / 2), ImGui.GetColorU32(lit || hovered ? Look.White : Look.Soft), "Tongue");
         }
 
         // (a tongue, drawn: the icons only have it on a face)

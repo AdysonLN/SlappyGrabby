@@ -1447,7 +1447,7 @@ public sealed partial class Plugin {
                 foreach(var carry in plugin.sceneCarries.ToArray()) {
                     var (c, d, sc) = (carry.Carrier, carry.One.Target, carry);
                     // (the way of carrying: picked here - the carrier's own list isn't up for an actor)
-                    rowPicks[rows.Count] = (CarryOrderNames, Math.Max(Array.IndexOf(CarryData.Order, sc.One.Kind), 0), to => sc.One.Kind = CarryData.Order[to]);
+                    rowPicks[rows.Count] = (CarryData.CarryOrderNames, Math.Max(Array.IndexOf(CarryData.Order, sc.One.Kind), 0), to => sc.One.Kind = CarryData.Order[to]);
                     // (the cog: where the carried one is, off where that way has them - as the carry window's sliders)
                     rowCogs[rows.Count] = () => {
                         void Slide(string label, ref float value, float most, string format) {
@@ -1708,7 +1708,7 @@ public sealed partial class Plugin {
                     var alignWidth = ImGui.CalcTextSize("Align").X + 8 * Scale + 36 * Scale;
                     var stopX = MathF.Max(toysAt.X + toysSize.X + 6 * Scale, left + inner - alignWidth - 22 * Scale - stopSize.X);
                     ImGui.SetCursorScreenPos(new Vector2(stopX, segAt.Y + (segment.Y - stopSize.Y) / 2));
-                    if(DpsPill("dpsstopall", "STOP", stopSize, Stop)) { plugin.DpsStopAll(); plugin.testToy.Drop(); }
+                    if(DpsPill("dpsstopall", "STOP", stopSize, Look.Stop)) { plugin.DpsStopAll(); plugin.testToy.Drop(); }
                     Tip("Ends every one going on with you - yours, and anyone's");
                 }
                 ImGui.SetCursorScreenPos(afterSwitch);
@@ -1786,7 +1786,7 @@ public sealed partial class Plugin {
                     var rowAt = ImGui.GetCursorScreenPos();
                     var rightWidth = setupSize.X + gap + toySize.X;
                     DpsComboStyle(true);
-                    var saveWidth = OptionsWindow.PresetSaveWidth;
+                    var saveWidth = Look.PresetSaveWidth;
                     var presetWidth = MathF.Max(40 * Scale, width - rightWidth - gap * 2 - saveWidth - ImGui.GetStyle().ItemSpacing.X);
                     changed |= plugin.DpsPresetsBar(Scale, presetWidth / Scale, false);
                     DpsComboStyle(false);

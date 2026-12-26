@@ -17,9 +17,9 @@ public sealed partial class Plugin {
 
     private void RegisterGposeIpc() {
         // (these: any time, from any thread)
-        ipcGates.AddList("Gpose.Actions", () => OptionsWindow.PoseActions.Select(a => a.Label).ToList(), anyThread: true);
-        ipcGates.Add<int, List<string>>("Gpose.Kinds", action => IpcActionOk(action) ? IpcKinds(OptionsWindow.PoseActions[action].Type).ToList() : new List<string>(), new List<string>(), anyThread: true);
-        ipcGates.Add<int, string>("Gpose.Link.OptionsSchema", action => IpcSchema(IpcActionOk(action) ? IpcLinkFields(OptionsWindow.PoseActions[action].Type) : IpcNoFields), "[]", anyThread: true);
+        ipcGates.AddList("Gpose.Actions", () => GposeActions.PoseActions.Select(a => a.Label).ToList(), anyThread: true);
+        ipcGates.Add<int, List<string>>("Gpose.Kinds", action => IpcActionOk(action) ? IpcKinds(GposeActions.PoseActions[action].Type).ToList() : new List<string>(), new List<string>(), anyThread: true);
+        ipcGates.Add<int, string>("Gpose.Link.OptionsSchema", action => IpcSchema(IpcActionOk(action) ? IpcLinkFields(GposeActions.PoseActions[action].Type) : IpcNoFields), "[]", anyThread: true);
         ipcGates.Add("Gpose.Actor.SettingsSchema", () => IpcSchema(IpcProfileFields), "[]", anyThread: true);
         ipcGates.AddList("Gpose.Presets", () => (mainConfig.DpsPresets ?? new List<DpsPreset>()).Select(p => p.Name).ToList(), anyThread: true);
 
@@ -85,10 +85,10 @@ public sealed partial class Plugin {
     private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && DpsPoseActors().Any(a => a.Address == actor) ? actor : 0;
     private nint IpcActorToChange(int index) => IpcGposeReady ? IpcGposeActor(index) : 0;
 
-    internal static bool IpcActionOk(int action) => action >= 0 && action < OptionsWindow.PoseActions.Length;
+    internal static bool IpcActionOk(int action) => action >= 0 && action < GposeActions.PoseActions.Length;
 
     /// <summary>The ways an action can be done, picked as it's added (none: only the one).</summary>
-    internal static string[] IpcKinds(int type) => type switch { 2 => SettingsWindow.CarryOrderNames, 3 => SceneHoldNames, 4 => IpcLeashLooks, _ => Array.Empty<string>() };
+    internal static string[] IpcKinds(int type) => type switch { 2 => CarryData.CarryOrderNames, 3 => SceneHoldNames, 4 => IpcLeashLooks, _ => Array.Empty<string>() };
 
     private int IpcPreset(string? name) => name == null || mainConfig.DpsPresets == null ? -1 : mainConfig.DpsPresets.FindIndex(p => p.Name == name.Trim());
 
@@ -98,7 +98,7 @@ public sealed partial class Plugin {
     internal sealed class IpcLink {
         public nint Doer, Other;
         public int Action, Kind;
-        public int Type => OptionsWindow.PoseActions[Action].Type;
+        public int Type => GposeActions.PoseActions[Action].Type;
         public SceneCarry? Carry;
         public LeashLine? Line;
         public (nint Giver, nint Receiver, int Hole) Dps;   // (as the DPS list has it)
@@ -107,7 +107,7 @@ public sealed partial class Plugin {
     private List<IpcLink> IpcLinksNow() {
         var links = new List<IpcLink>();
         void Add(IpcLink link, int type, int hole = 0, int kind = 0) {
-            link.Action = Array.FindIndex(OptionsWindow.PoseActions, a => a.Type == type && a.Hole == hole && a.Kind == kind);
+            link.Action = Array.FindIndex(GposeActions.PoseActions, a => a.Type == type && a.Hole == hole && a.Kind == kind);
             if(link.Action >= 0) links.Add(link);
         }
         foreach(var one in dpsPose) {
@@ -142,7 +142,7 @@ public sealed partial class Plugin {
 
     private int IpcLinkAdd(int doerIndex, int otherIndex, int action, int kind) {
         if(!IpcActionOk(action)) return IpcInvalid;
-        var act = OptionsWindow.PoseActions[action];
+        var act = GposeActions.PoseActions[action];
         var kinds = IpcKinds(act.Type);
         if(kinds.Length > 0 && (kind < 0 || kind >= kinds.Length)) return IpcInvalid;
         if(!config.Enabled || (act.Type is 0 or 1 or 6 && !config.DpsOn)) return IpcDisabled;

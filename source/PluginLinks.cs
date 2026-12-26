@@ -5,6 +5,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Plugin;
+using static GrabbySlappy.Look;
 
 namespace GrabbySlappy;
 
@@ -91,7 +92,7 @@ public sealed partial class Plugin {
                 if(state == PluginState.Running) {
                     if(opens && ToolButton("Open",FontAwesomeIcon.ExternalLinkAlt,button,ink,hint:"Open " + name)) OpenPlugin(id);
                 } else if(state == PluginState.Missing) {
-                    if(ToolButton("Find",FontAwesomeIcon.Search,button,SettingsWindow.Soft,hint:"Search the plugin installer. It only lists what's in your repositories."))
+                    if(ToolButton("Find",FontAwesomeIcon.Search,button,Look.Soft,hint:"Search the plugin installer. It only lists what's in your repositories."))
                         Interface.OpenPluginInstallerTo(PluginInstallerOpenKind.AllPlugins,name);
                 } else if(ToolButton("Manage",FontAwesomeIcon.Cog,button,ink,hint:"Find it in the plugin installer"))
                     Interface.OpenPluginInstallerTo(PluginInstallerOpenKind.InstalledPlugins,name);

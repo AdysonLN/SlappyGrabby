@@ -77,7 +77,7 @@ public sealed partial class Plugin {
             // (its width's yours - its height follows what's open, up to most of the screen; past that it scrolls)
             var cap = MathF.Min(780 * global, ImGui.GetMainViewport().Size.Y * 0.85f);
             var want = 0f;
-            SettingsWindow.DpsHeaderStyle(true);
+            Look.DpsHeaderStyle(true);
             ImGui.PushItemWidth(MathF.Min(200 * global, ImGui.GetContentRegionAvail().X - 130 * global));
             try {
                 if(ImGui.BeginChild("##spotsscroll", new Vector2(0, MathF.Max(ImGui.GetContentRegionAvail().Y, 20 * global)), false)) {
@@ -100,7 +100,7 @@ public sealed partial class Plugin {
                         if(!SelfLalafell || Client.IsGPosing) {   // (as the presets: no DPS for a Lalafell outside GPose)
                             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + full - toySize.X, rowAt.Y));
                             var toyOn = plugin.testToy.On;
-                            if(SettingsWindow.ToyButton("holetoy", toyLabel, toySize, toyOn)) plugin.testToy.Toggle();
+                            if(Look.ToyButton("holetoy", toyLabel, toySize, toyOn)) plugin.testToy.Toggle();
                             if(ImGui.IsItemHovered()) PluginTip.Text(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
                         }
                         ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + pillHeight + ImGui.GetStyle().ItemSpacing.Y));
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
                     plugin.FollowGposeTarget();   // (GPose: another actor targeted - its settings shown)
                     plugin.DrawGposeProfilePicker(global);
                     // (the test toy out: its settings the same dropdown as the DPS window's - the same settings, both at once)
-                    if(plugin.testToy.On && (!SelfLalafell || Client.IsGPosing) && SettingsWindow.DpsHazardHeader("Test Toy###holetoysettings")) {
+                    if(plugin.testToy.On && (!SelfLalafell || Client.IsGPosing) && Look.DpsHazardHeader("Test Toy###holetoysettings")) {
                         ImGui.Indent();
                         if(plugin.optionsWindow.DpsToySettings(plugin.config)) plugin.Save();   // (as the DPS window: yours)
                         ImGui.Unindent();
@@ -121,7 +121,7 @@ public sealed partial class Plugin {
                 ImGui.EndChild();
             } finally {
                 ImGui.PopItemWidth();
-                SettingsWindow.DpsHeaderStyle(false);
+                Look.DpsHeaderStyle(false);
                 UiZoom = was;
             }
             var fit = MathF.Min(MathF.Ceiling(ImGui.GetCursorStartPos().Y + want + ImGui.GetStyle().WindowPadding.Y), cap);
@@ -246,7 +246,7 @@ public sealed partial class Plugin {
         draw.AddRectFilled(tabAt, tabAt + tabSize, ImGui.GetColorU32(hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button), rounding, outerCorners);
         // (pointing the way it'll go: out, away from the DPS window - in, back toward it)
         var pointsLeft = right ? lineUps.DrawerOpen : !lineUps.DrawerOpen;
-        SettingsWindow.IconText(draw, tabAt + tabSize / 2, pointsLeft ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight, style.Colors[(int)ImGuiCol.Text], 0.8f);
+        Look.IconText(draw, tabAt + tabSize / 2, pointsLeft ? Dalamud.Interface.FontAwesomeIcon.ChevronLeft : Dalamud.Interface.FontAwesomeIcon.ChevronRight, style.Colors[(int)ImGuiCol.Text], 0.8f);
         if(hovered) PluginTip.Text(lineUps.DrawerOpen ? "Put the align nudge away" : "Align nudge: move or turn yourself a little in a DPS");
         ImGui.End();
     }

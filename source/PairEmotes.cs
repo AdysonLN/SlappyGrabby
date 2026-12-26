@@ -276,23 +276,23 @@ internal sealed partial class PairEmotes(Leaning leaning, Dictionary<string, Rem
             var size = new Vector2(width - gap - stopSize.X, stopSize.Y);
             var at = ImGui.GetCursorScreenPos();
             var draw = ImGui.GetWindowDrawList();
-            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(SettingsWindow.ActionBackground), 5 * UiScale);
+            draw.AddRectFilled(at, at + size, ImGui.GetColorU32(Look.ActionBackground), 5 * UiScale);
             draw.AddCircleFilled(at + new Vector2(.7f * em, size.Y / 2), .21f * em,
-                ImGui.GetColorU32(waiting ? SettingsWindow.Amber : SettingsWindow.Teal));
+                ImGui.GetColorU32(waiting ? Look.Amber : Look.Teal));
             draw.PushClipRect(at, at + size - new Vector2(.5f * em, 0), true);
             draw.AddText(at + new Vector2(1.3f * em, (size.Y - textSize.Y) / 2), ImGui.GetColorU32(ImGuiCol.Text), text);
             draw.PopClipRect();
             ImGui.Dummy(size);
             if (textSize.X + 1.8f * em > size.X && ImGui.IsItemHovered()) PluginTip.Text(text);
             ImGui.SameLine();
-            if (SettingsWindow.ActionButton("Stop##duo", Dalamud.Interface.FontAwesomeIcon.Stop, "Stop",
-                stopSize, false, SettingsWindow.Coral, selection)) Stop();
+            if (Look.ActionButton("Stop##duo", Dalamud.Interface.FontAwesomeIcon.Stop, "Stop",
+                stopSize, false, Look.Coral, selection)) Stop();
             if (ImGui.IsItemHovered()) PluginTip.Action(waiting ? "Cancel invitation" : "Stop pair emote");
         }
     }
     internal void DrawDuoMenu(Vector2 size, string query, OptionsWindow options, Settings mine, bool dev)
     {
-        PanelHeading("Invitations", Dalamud.Interface.FontAwesomeIcon.UserFriends, ImGui.GetContentRegionAvail().X);
+        Look.PanelHeading("Invitations", Dalamud.Interface.FontAwesomeIcon.UserFriends, ImGui.GetContentRegionAvail().X);
         if (options.EmoteSwitch(ref mine.PairEmotes, ImGui.GetContentRegionAvail().X)) consent.Save();
         var shown = people.Shown();
         if (duoActor != null && Array.IndexOf(shown, duoActor) < 0) duoActor = null;
@@ -320,10 +320,10 @@ internal sealed partial class PairEmotes(Leaning leaning, Dictionary<string, Rem
         }
         var occupied = people.HandsBusy() || people.Busy();
         var problem = actor == null ? null : PreviewProblem(SelfActor()?.Address ?? 0, actor);
-        if (actor != null) ImGui.TextColored(SettingsWindow.Teal, "Local preview • no invite");
+        if (actor != null) ImGui.TextColored(Look.Teal, "Local preview • no invite");
         ImGui.TextDisabled(occupied ? "Free your hands first." : problem ?? "Face each other within arm's reach.");
         PlayChoice();
-        PanelHeading("Pair emotes", Dalamud.Interface.FontAwesomeIcon.Hands, ImGui.GetContentRegionAvail().X);
+        Look.PanelHeading("Pair emotes", Dalamud.Interface.FontAwesomeIcon.Hands, ImGui.GetContentRegionAvail().X);
         ImGui.BeginDisabled((partner == null && actor == null) || problem != null || DuoOn || !settings().Enabled || occupied || DuoOffer() != null);
         var duoColumn = 0;
         for (int i = 0; i < DuoNames.Length; i++)
@@ -332,10 +332,10 @@ internal sealed partial class PairEmotes(Leaning leaning, Dictionary<string, Rem
             if (devOnly && !dev) continue;
             if (!DuoNames[i].Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
             if (duoColumn++ % 2 == 1) ImGui.SameLine();
-            var duoAccent = devOnly ? new Vector4(1, .4f, .4f, 1) : PanelAccent;
-            var duoPressed = SettingsWindow.ActionButton("##duo" + i, Dalamud.Interface.FontAwesomeIcon.UserFriends, DuoNames[i], size, false, duoAccent,
-                Vector4.Lerp(SettingsWindow.ActionBackground, duoAccent, 0.42f));
-            PanelOutline(false);
+            var duoAccent = devOnly ? new Vector4(1, .4f, .4f, 1) : Look.PanelAccent;
+            var duoPressed = Look.ActionButton("##duo" + i, Dalamud.Interface.FontAwesomeIcon.UserFriends, DuoNames[i], size, false, duoAccent,
+                Vector4.Lerp(Look.ActionBackground, duoAccent, 0.42f));
+            Look.PanelOutline(false);
             if (duoPressed)
             {
                 duoNote = "";

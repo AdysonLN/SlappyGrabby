@@ -16,9 +16,9 @@ public sealed partial class Plugin {
         private static Vector4 Secondary => Theme(ImGuiCol.TextDisabled);
 
         private static bool IconButton(string id, FontAwesomeIcon icon, string hint, bool selected = false) {
-            var ink = icon == FontAwesomeIcon.Star ? SettingsWindow.Amber : SettingsWindow.Sky;
-            var hit = SettingsWindow.ActionButton(id,icon,null,new Vector2(ImGui.GetFrameHeight()),selected,
-                selected || icon == FontAwesomeIcon.Star ? ink : SettingsWindow.Soft,Vector4.Lerp(SettingsWindow.ActionBackground,ink,0.42f));
+            var ink = icon == FontAwesomeIcon.Star ? Look.Amber : Look.Sky;
+            var hit = Look.ActionButton(id,icon,null,new Vector2(ImGui.GetFrameHeight()),selected,
+                selected || icon == FontAwesomeIcon.Star ? ink : Look.Soft,Vector4.Lerp(Look.ActionBackground,ink,0.42f));
             if(ImGui.IsItemHovered()) PluginTip.Action(hint);
             return hit;
         }
@@ -83,7 +83,7 @@ public sealed partial class Plugin {
             var min = left + pad;
             var max = left + new Vector2(cell, height) - pad;
             draw.AddRectFilled(min, max, ImGui.GetColorU32(Accent), radius);
-            draw.AddRect(min, max, ImGui.GetColorU32(SettingsWindow.White with { W = 0.65f }), radius);
+            draw.AddRect(min, max, ImGui.GetColorU32(Look.White with { W = 0.65f }), radius);
             for(var i = 0; i < count; i++) {
                 var label = i == 0 ? "Allow" : i == count - 1 ? "Deny" : "Ask";
                 var centre = at + new Vector2((i + 0.5f) * cell, height / 2);
@@ -172,7 +172,7 @@ public sealed partial class Plugin {
                     ImGui.TextUnformatted("Requests");
                 } else {
                     var top = ImGui.GetCursorScreenPos();
-                    SettingsWindow.IconText(ImGui.GetWindowDrawList(), top + new Vector2(Em / 2, ImGui.GetFrameHeight()/2),
+                    Look.IconText(ImGui.GetWindowDrawList(), top + new Vector2(Em / 2, ImGui.GetFrameHeight()/2),
                         PermissionIcon(option.Title), TextColour, 0.9f);
                     ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 1.5f * Em);
                     ImGui.AlignTextToFramePadding();

@@ -71,7 +71,7 @@ public sealed partial class Plugin {
         var upper = selfie ? SelfieMostUp : 75 * MathF.PI / 180;
         var angle = PhoneAngles();
         const float degree = MathF.PI / 180;
-        ImGui.TextColored(SettingsWindow.Teal, selfie ? "Selfie framing" : "Rear camera");
+        ImGui.TextColored(Look.Teal, selfie ? "Selfie framing" : "Rear camera");
         var size = new Vector2(ImGui.GetFontSize() * 5.4f, ImGui.GetFrameHeight());
         if(ImGui.Button(selfie ? "Low" : "Down", size)) phoneFrameRequest = new(0, -MathF.Min(limit, 55 * degree));
         ImGui.SameLine();

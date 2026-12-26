@@ -82,7 +82,7 @@ public sealed partial class Plugin {
     }
 
     private static string SupportVersions() =>
-        $"Slappy & Grabby {SettingsWindow.BuildVersion}, Dalamud {typeof(Dalamud.Plugin.IDalamudPluginInterface).Assembly.GetName().Version}, .NET {Environment.Version}, Windows {Environment.OSVersion.Version}";
+        $"Slappy & Grabby {PluginInfo.BuildVersion}, Dalamud {typeof(Dalamud.Plugin.IDalamudPluginInterface).Assembly.GetName().Version}, .NET {Environment.Version}, Windows {Environment.OSVersion.Version}";
 
     /// <summary>What an export says first. Only what's listed here goes in: no names, codes, paths, or anything typed.</summary>
     /// <param name="summary">The settings' own, as "Copy summary" copies it.</param>

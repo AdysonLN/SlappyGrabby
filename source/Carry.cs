@@ -363,7 +363,7 @@ public sealed partial class Plugin {
             // them) and a red x beside it (put down); nobody - a click picks your target up into it
             var width = MathF.Max(195 * scale, ImGui.GetFontSize()*13f);
             var full = width * 2 + ImGui.GetStyle().CellPadding.X * 4;
-            PanelHeading("Carrying",FontAwesomeIcon.PeopleCarry,full);
+            Look.PanelHeading("Carrying",FontAwesomeIcon.PeopleCarry,full);
             var height = 26 * scale;
             CarryOne? down = null;
             // (as wide as its columns, whatever the window is now: as wide as the window, it was cut off when it grew - and
@@ -377,7 +377,7 @@ public sealed partial class Plugin {
                     CarryOne? one = null;
                     foreach(var c in plugin.carries) if(c.Slot == slot) one = c;
                     var label = $"{slot + 1}.  {(one != null ? (one.Name.Length > 0 ? one.Name : "?") + (one.On ? string.Empty : "  (asking)") : "Pick up target")}##carry{slot}";
-                    if(one != null) ImGui.PushStyleColor(ImGuiCol.Button, PanelSelection);
+                    if(one != null) ImGui.PushStyleColor(ImGuiCol.Button, Look.PanelSelection);
                     var clicked = ImGui.Button(label, new Vector2(one != null ? width - height - 3 * scale : width, height));
                     if(one != null) ImGui.PopStyleColor();
                     if(one == null) {
@@ -397,14 +397,14 @@ public sealed partial class Plugin {
                         PluginTip.EndPopup();
                     }
                     ImGui.SameLine(0, 3 * scale);
-                    if(SettingsWindow.ActionButton($"##down{slot}",FontAwesomeIcon.Times,null,new Vector2(height),false,SettingsWindow.Coral,SettingsWindow.Stop)) down = one;
+                    if(Look.ActionButton($"##down{slot}",FontAwesomeIcon.Times,null,new Vector2(height),false,Look.Coral,Look.Stop)) down = one;
                     if(ImGui.IsItemHovered()) PluginTip.Text($"Put {one.Name} down");
                     ImGui.TextDisabled(CarryData.Names[Math.Clamp(one.Kind, 0, CarryData.Names.Length - 1)]);
                 }
                 ImGui.EndTable();
             }
             if(down != null) plugin.CarryStopOne(down, "put down.");
-            if(plugin.carries.Count > 1 && OptionsWindow.ToolButton("Put everyone down",FontAwesomeIcon.Stop,full,SettingsWindow.Coral)) plugin.CarryStop("everyone put down.");
+            if(plugin.carries.Count > 1 && Look.ToolButton("Put everyone down",FontAwesomeIcon.Stop,full,Look.Coral)) plugin.CarryStop("everyone put down.");
             plugin.CarryDevDraw(full);
         }
     }
@@ -484,7 +484,7 @@ public sealed partial class Plugin {
         one ??= first;
         if(one == null || CarryNudgeAt(one.Slot, one.Kind) is not (>= 0 and var at)) return;
         carryNudgeSlot = one.Slot;
-        PanelHeading("Position and rotation",FontAwesomeIcon.ArrowsAlt,full);
+        Look.PanelHeading("Position and rotation",FontAwesomeIcon.ArrowsAlt,full);
         if(count > 1)
             foreach(var c in carries.OrderBy(c => c.Slot)) {
                 if(!c.On) continue;
@@ -516,7 +516,7 @@ public sealed partial class Plugin {
         }
         off = Vector3.Clamp(off, new Vector3(-2f), new Vector3(2f));
         turn = Vector3.Clamp(turn, new Vector3(-180f), new Vector3(180f));
-        if(OptionsWindow.ToolButton("Reset position",FontAwesomeIcon.Redo,full,PanelAccent,
+        if(Look.ToolButton("Reset position",FontAwesomeIcon.Redo,full,Look.PanelAccent,
             hint:"Reset position and rotation for this slot and pose.")) { off = default; turn = default; keep = true; }
         if(keep) CarryNudgesKeep();
     }

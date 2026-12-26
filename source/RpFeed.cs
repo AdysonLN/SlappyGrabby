@@ -102,8 +102,8 @@ public sealed partial class Plugin {
         var wide = (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X * 2) / 3;
         for(var k = 0; k < RpFedNames.Length; k++) {
             if(k > 0) ImGui.SameLine();
-            if(PanelChoice(RpFedNames[k].Name, wide, config.RpFed == k)) { config.RpFed = k; saves = true; }
-            PanelOutline(config.RpFed == k);
+            if(Look.PanelChoice(RpFedNames[k].Name, wide, config.RpFed == k)) { config.RpFed = k; saves = true; }
+            Look.PanelOutline(config.RpFed == k);
             if(ImGui.IsItemHovered()) PluginTip.Text(RpFedNames[k].Tip);
         }
         return saves;

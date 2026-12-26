@@ -67,7 +67,7 @@ public sealed partial class Plugin {
             var draw = ImGui.GetWindowDrawList();
             var style = ImGui.GetStyle();
             at.X += style.FramePadding.X;
-            SettingsWindow.IconText(draw, at + new Vector2(height / 2), icon, style.Colors[(int)ImGuiCol.Text], 0.8f);
+            Look.IconText(draw, at + new Vector2(height / 2), icon, style.Colors[(int)ImGuiCol.Text], 0.8f);
             draw.AddText(at + new Vector2(height + style.ItemInnerSpacing.X, style.FramePadding.Y), ImGui.GetColorU32(ImGuiCol.Text), label);
             return clicked;
         }
@@ -179,7 +179,7 @@ public sealed partial class Plugin {
             var height = ImGui.GetFrameHeight();
             ImGui.TextUnformatted(slotName);
             var at = ImGui.GetCursorScreenPos();
-            SettingsWindow.IconText(ImGui.GetWindowDrawList(), at + new Vector2(height / 2),
+            Look.IconText(ImGui.GetWindowDrawList(), at + new Vector2(height / 2),
                 action?.Icon ?? (id == null ? FontAwesomeIcon.Plus : FontAwesomeIcon.Question), action?.Accent ?? ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled], 0.92f);
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + height + ImGui.GetStyle().ItemInnerSpacing.X);
             ImGui.AlignTextToFramePadding();
@@ -299,7 +299,7 @@ public sealed partial class Plugin {
                 }
                 if(groups.Count == 0) ImGui.TextDisabled(search.Length > 0 ? "Nothing found." : "Nothing here yet.");
                 foreach(var (source, entries) in groups) {
-                    if(headings) PanelHeading(source.Name, source.Icon, ImGui.GetContentRegionAvail().X);
+                    if(headings) Look.PanelHeading(source.Name, source.Icon, ImGui.GetContentRegionAvail().X);
                     if(!ImGui.BeginTable(source.Name, 2, ImGuiTableFlags.SizingFixedFit)) continue;
                     ImGui.TableSetupColumn("a", ImGuiTableColumnFlags.WidthFixed, column);
                     ImGui.TableSetupColumn("b", ImGuiTableColumnFlags.WidthFixed, column);
@@ -327,13 +327,13 @@ public sealed partial class Plugin {
         private void Categories(float width) {
             var size = new Vector2(ChipWidth(sources.Length, width), ImGui.GetFrameHeight() * 1.14f);
             var searching = search.Length > 0;
-            if(SettingsWindow.ActionButton("##all", null, "All", size, searching || category == null, PanelAccent, PanelSelection)) Pick(null);
+            if(Look.ActionButton("##all", null, "All", size, searching || category == null, Look.PanelAccent, Look.PanelSelection)) Pick(null);
             for(var i = 0; i < sources.Length; i++) {
                 var source = sources[i];
                 ImGui.SameLine();
                 ImGui.PushID(i);
-                if(SettingsWindow.ActionButton("##source", source.Icon, chipNames ? source.Name : null, size, !searching && category == source.Name,
-                    source.Accent, Vector4.Lerp(SettingsWindow.ActionBackground, source.Accent, 0.42f))) Pick(source.Name);
+                if(Look.ActionButton("##source", source.Icon, chipNames ? source.Name : null, size, !searching && category == source.Name,
+                    source.Accent, Vector4.Lerp(Look.ActionBackground, source.Accent, 0.42f))) Pick(source.Name);
                 if(!chipNames && ImGui.IsItemHovered()) PluginTip.Text(source.Name);
                 ImGui.PopID();
             }
@@ -349,7 +349,7 @@ public sealed partial class Plugin {
             var action = entry.Action;
             var slots = plugin.mainConfig.QuickBar.Slots;
             ImGui.PushID(action.Id);
-            var pressed = SettingsWindow.ActionButton("##pick", action.Icon, entry.Text, new Vector2(column, ImGui.GetFrameHeight() * 1.14f),
+            var pressed = Look.ActionButton("##pick", action.Icon, entry.Text, new Vector2(column, ImGui.GetFrameHeight() * 1.14f),
                 slots[slot] == action.Id, action.Accent, action.Fill);
             var hovered = ImGui.IsItemHovered();
             var corner = new Vector2(ImGui.GetItemRectMax().X, ImGui.GetItemRectMin().Y);
@@ -357,7 +357,7 @@ public sealed partial class Plugin {
             ImGui.PopID();
             var at = Array.IndexOf(slots, action.Id);
             if(at >= 0 && at < Total)
-                SettingsWindow.IconText(ImGui.GetWindowDrawList(), corner + new Vector2(-0.6f, 0.55f) * ImGui.GetFontSize(), FontAwesomeIcon.Check, SettingsWindow.White, 0.6f);
+                Look.IconText(ImGui.GetWindowDrawList(), corner + new Vector2(-0.6f, 0.55f) * ImGui.GetFontSize(), FontAwesomeIcon.Check, Look.White, 0.6f);
             if(hovered && !dragged) PluginTip.Show(action.Label, action.Tip, ($"Put in slot {slot + 1}", "LMB"), ("Put on any slot", "Drag"));
             // (dragged off and back onto itself: a drag thought better of, not a click)
             if(!pressed || plugin.quickDrag != null) return;
