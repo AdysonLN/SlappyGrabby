@@ -243,6 +243,7 @@ public sealed partial class Plugin {
 
     private void AnimRefuse(RemotePlayer r, int token) {
         animAnswered[r.Uid] = token;
+        foreach(var before in animNo.Keys.Where(k => k.Uid == r.Uid).ToList()) animNo.Remove(before);   // (one no each, to what they ask now: past 32 none is read)
         animNo[(r.Uid, token)] = Environment.TickCount64 + AnimNoFor;
     }
 

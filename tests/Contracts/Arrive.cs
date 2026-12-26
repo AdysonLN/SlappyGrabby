@@ -17,6 +17,8 @@ internal static class Arrive {
     public static void Run(Action<string, IReadOnlyList<string>, string> check) {
         Codes(check);
         Full(check);
+        Fuller(check);
+        Noes(check);
         Heard(check);
         Ipc(check);
         Queues(check);
@@ -51,6 +53,7 @@ internal static class Arrive {
         var h = Wire.Start();
         var later = DateTime.UtcNow.AddHours(1);
         foreach(var denied in new[] { "handsDenied", "leashDenied" }) h.Put(denied, Wire.OtherUid, later);
+        (h["undressCount"], h["undressTo"], h["undressSlot"]) = (2, "invented", 4);
         (h["letGoCount"], h["claimCount"], h["climaxSyncCount"], h["cleanSyncCount"], h["HairOff"]) = (9, 4, 3, 2, true);
         Wire.Wave(h);
         Wire.Ready(h);
@@ -92,17 +95,24 @@ internal static class Arrive {
         // (one that fits is what it was before anything could be left out: word for word what's put together, the moment of sending beside it)
         var (fits, _, by) = Sent(Most - plain);
         Is(wrong, "one that fits, to the byte", Regex.Replace(fits, ",\"(duoSent|animSent)\":[\\d.]+", ""), "{\"t\":\"state\",\"d\":" + by.Call("HandsState", 0) + "}");
-        // (more than even that: as before, nothing goes - and it's said, once)
+        // (more than even that: the animation goes too, the rest is there - and it's said, once)
         var said = new List<string>();
-        var (nothing, _, too) = Sent(9000);
-        Is(wrong, "far too much", nothing, "");
+        var (least, bytesLeft, too) = Sent(9000);
+        string[] without = ["rpp", .. Look, .. Moves, "anim"];
+        if(least.Length == 0) wrong.Add("far too much: nothing sent");
+        else Is(wrong, "far too much: left out", string.Join(' ', all.Except(Words(least)).Order()), string.Join(' ', without.Order()));
+        if(bytesLeft > 7950) wrong.Add($"far too much: {bytesLeft} bytes");
         Headless.Answer("IPluginLog.Warning", args => { said.Add(string.Join(" | ", args.OfType<string>())); return null; });
         var logging = Headless.PluginType.GetField("LoggingOn", Headless.Any)!;
         logging.SetValue(null, true);
-        too["stateTooBigSaid"] = false;
-        for(var i = 0; i < 3; i++) { (too["lastStateAt"], too["stateLookedAt"]) = (DateTime.MinValue, 0L); Is(wrong, "far too much, again", Wire.Sent(too, "SendHands"), ""); }
+        too["rpLeftOutSaid"] = 0;
+        for(var i = 0; i < 3; i++) {
+            (too["lastStateAt"], too["stateLookedAt"]) = (DateTime.MinValue, 0L);
+            // (nothing new: not sent again)
+            Is(wrong, "far too much, again", Wire.Sent(too, "SendHands"), "");
+        }
         logging.SetValue(null, false);
-        Is(wrong, "times it's said", said.Count(l => l.Contains("too much to send")), 1);
+        Is(wrong, "times it's said", said.Count(l => l.Contains("too much at once") && l.Contains("the longest of the rest: anim,")), 1);
         check("too much at once: looks left out in their order, never a refusal, a release, a hand or a count", wrong, $"{plain} bytes to begin with, {props}, {looks} and {moves} of them can go");
 
         wrong = new();
@@ -116,6 +126,66 @@ internal static class Arrive {
         for(var i = 0; i < 500; i++) text.Append("a\u00e9\u624b");
         Is(wrong, "its bytes", h.Call("StateBytes", text), 3000);
         check("how long it is is counted in bytes", wrong, $"{wide.Length} characters, {much} bytes");
+    }
+
+    /// <summary>Too long with all that left out: what's refused, let go of and counted still goes, whatever it takes.</summary>
+    private static void Fuller(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var trim = Headless.Dll.GetType("GrabbySlappy.StateTrim")!;
+        (string Text, List<string> Gone) Fit(string state, int most) {
+            var gone = new List<string>();
+            var text = (string)trim.GetMethod("Fit", Headless.Any)!.Invoke(null, [state, most, gone])!;
+            if(Encoding.UTF8.GetByteCount(text) > most) wrong.Add($"{Encoding.UTF8.GetByteCount(text)} bytes, not {most}");
+            using var _ = JsonDocument.Parse(text);
+            return (text, gone);
+        }
+        string Of(int people, params string[] words) => string.Concat(words.Select(w => $",\"{w}\":[{string.Join(',', Enumerable.Range(0, people).Select(i => $"\"INVENTED{i:0000}\""))}]"));
+        const string Counts = "\"v\":1,\"h\":[],\"ses\":5,\"lg\":9,\"lc\":4,\"hswn\":3,\"yk\":2,\"ud\":[2,\"x\",4],\"cx\":3,\"cl\":[4,1],\"cc\":2,\"rc\":5,\"fd\":[1,0,0],\"hd\":[1,0,0],\"kcr\":7,\"nh\":1,\"rpk\":1,\"animOn\":1";
+        string[] no = ["tx", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animNo"], yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk"];
+        // (one that fits: as it is. Then the longest first, no more than it takes)
+        var state = "{" + Counts + Of(3, no) + Of(3, yes) + ",\"ll\":\"" + new string('l', 500) + "\",\"l\":\"" + new string('\u624b', 300) + "\",\"cr\":0.5}";
+        var whole = Encoding.UTF8.GetByteCount(state);
+        Is(wrong, "one that fits", Fit(state, whole).Text, state);
+        Is(wrong, "a byte too long", string.Join(' ', Fit(state, whole - 1).Gone), "l");
+        Is(wrong, "longer by more", string.Join(' ', Fit(state, whole - 1000).Gone), "l ll");
+        // (what's agreed to only after all else, what's refused never)
+        state = "{" + Counts + Of(20, no) + Of(60, yes) + ",\"cr\":0.5}";
+        var (text, gone) = Fit(state, 7840);
+        if(gone.Count < 2 || gone[0] != "cr" || gone.Skip(1).Except(yes).Any()) wrong.Add("agreed to by many: left out " + string.Join(' ', gone));
+        foreach(var word in no) if(!text.Contains(Of(20, word))) wrong.Add($"agreed to by many: \"{word}\" isn't all there");
+        // (more people refused than there's room for: fewer of them, never none)
+        (text, _) = Fit("{" + Counts + Of(900, no.Except(["tx"]).ToArray()) + Of(16, "tx") + "}", 7840);
+        using(var d = JsonDocument.Parse(text)) foreach(var word in no) if(!d.RootElement.TryGetProperty(word, out var list) || list.GetArrayLength() < 8) wrong.Add($"\"{word}\" gone with many refused");
+        using(var d = JsonDocument.Parse("{" + Counts + "}")) foreach(var word in d.RootElement.EnumerateObject()) if(!text.Contains($"\"{word.Name}\":{word.Value.GetRawText()}")) wrong.Add($"\"{word.Name}\" gone with many refused");
+        Is(wrong, "one nobody can read", Fit2("{\"v\":1,"), "{\"v\":1,");
+        string Fit2(string of) => (string)trim.GetMethod("Fit", Headless.Any)!.Invoke(null, [of, 1, new List<string>()])!;
+        check("too long even so: the longest goes first, then what's agreed to, never a refusal, a release or a count", wrong, "so it is");
+
+        // (the same by way of all of it: a crowd refused, and an animation beside it)
+        wrong = new();
+        var (_, _, h) = Sent(0);
+        for(var i = 0; i < 700; i++) h.Put("handsDenied", $"INVENTED{i:0000}", DateTime.UtcNow.AddHours(1));
+        (h["lastStateAt"], h["stateLookedAt"], h["lastSentState"]) = (DateTime.MinValue, 0L, "");
+        var sent = Wire.Sent(h, "SendHands");
+        if(sent.Length == 0) wrong.Add("nothing sent");
+        else {
+            if(Encoding.UTF8.GetByteCount(sent) > 7950) wrong.Add($"{Encoding.UTF8.GetByteCount(sent)} bytes");
+            var words = Words(sent);
+            foreach(var word in new[] { "h", "hn", "ln", "lg", "lc", "nh", "ses", "cx", "cc", "ud", "animNo" }) if(!words.Contains(word)) wrong.Add($"\"{word}\" isn't there");
+        }
+        check("a crowd refused at once: it goes out", wrong, $"{Encoding.UTF8.GetByteCount(sent)} bytes");
+    }
+
+    /// <summary>Someone asking again and again, each time for another animation: one no to them, to the last.</summary>
+    private static void Noes(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        var remotes = (IDictionary)h.Get("remotes")!;
+        h.Call("AnimRefuse", remotes[Wire.OtherUid], 5);
+        for(var token = 1; token <= 50; token++) h.Call("AnimRefuse", remotes[Wire.PalUid], token);
+        h["animPluginAt"] = Environment.TickCount64;
+        Is(wrong, "said", h.Call("AnimState"), $",\"animOn\":1,\"animNo\":[[\"{Wire.OtherUid}\",5],[\"{Wire.PalUid}\",50]]");
+        check("one asking for fifty animations: one no, to the last", wrong, "so it is");
     }
 
     // ---- theirs
@@ -163,9 +233,15 @@ internal static class Arrive {
         if(least.Length == 0) wrong.Add("nothing sent"); else { Wire.Hear(h, Wire.PalUid, State(least)); if(Words(least).Contains("jg")) wrong.Add("nothing left out"); }
         Is(wrong, "counts", Counts(remote), before);
         Is(wrong, "asked for", Asked(), asked);
+        // (and with the longest of the rest left out, then all of it back)
+        foreach(var length in new[] { 9000, 0 }) {
+            Wire.Hear(h, Wire.PalUid, State(Sent(length).State));
+            Is(wrong, $"counts, {length}", Counts(remote), before);
+            Is(wrong, $"asked for, {length}", Asked(), asked);
+        }
         check("a state with looks left out, heard: no count of theirs moves", wrong, before);
     }
-    private static string Counts(object remote) => string.Join(", ", new[] { "LetGoCount", "ClaimCount", "CleanCount", "ClimaxCount", "YankCount", "HairOff" }.Select(f => $"{f} {Show.Value(Of(remote, f))}"));
+    private static string Counts(object remote) => string.Join(", ", new[] { "LetGoCount", "ClaimCount", "CleanCount", "ClimaxCount", "YankCount", "UndressCount", "HoldChainCount", "HairOff" }.Select(f => $"{f} {Show.Value(Of(remote, f))}"));
 
     // ---- other plugins
 

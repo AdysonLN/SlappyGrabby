@@ -290,7 +290,8 @@ public sealed partial class Plugin {
     // (without: too much for one message, what's left out of it. 1: your props - 2: how things of yours look too (your tip, your cum,
     // plaps, being rocked, lips, how your leashes sit) - 3: jiggle, mouth and holes too. In that order, and nothing more: only what a
     // pair's plugin, 0.1.1885's too, has something of its own for or keeps as it was. All the rest means "off", "no" or "never" by not
-    // being there: an animation or a hold would end, a refusal be taken back, what's counted be done over again)
+    // being there: an animation or a hold would end, a refusal be taken back, what's counted be done over again. Still too long: some of
+    // that goes all the same, so your no and your letting go get out - StateTrim.cs)
     private StringBuilder HandsState(int without = 0) {
         rpLeftOut = without >= 1;   // (said, so they stay as they were there: RpSync.cs)
         bool looks = without < 2, moves = without < 3;
@@ -475,7 +476,14 @@ public sealed partial class Plugin {
             StateNumbers(built);
             size = StateBytes(built);
         }
-        if(without > rpLeftOutSaid) Log.Warning($"[sync] too much at once: your props{(without < 2 ? "" : without < 3 ? " and how things of yours look" : ", how things of yours look and your jiggle")} aren't sent for now, the rest is");
+        // (still: the longest of the rest, never what you refuse or let go of)
+        List<string>? gone = null;
+        if(size > MaxStateLength - 60) {
+            without = 4;
+            built = new StringBuilder(StateTrim.Fit(built.ToString(), MaxStateLength - 60, gone = new()));
+            size = StateBytes(built);
+        }
+        if(without > rpLeftOutSaid) Log.Warning($"[sync] too much at once: your props{(without < 2 ? "" : without < 3 ? " and how things of yours look" : ", how things of yours look and your jiggle")} aren't sent for now{(gone == null ? "" : ", nor the longest of the rest: ")}{new OurText(gone == null ? "" : string.Join(", ", gone))}, the rest is");
         if(without == 0 || without > rpLeftOutSaid) rpLeftOutSaid = without;
         // (a page of the cum on you, if one's due and there's room for it beside the rest: it goes even with nothing else
         // changed - CumKeepSync.cs)
