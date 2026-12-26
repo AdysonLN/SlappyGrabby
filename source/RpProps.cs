@@ -506,10 +506,7 @@ public sealed partial class Plugin {
         RpEffects(scene);
         RpHear(scene);
         RpSmokeStep(scene);
-        if(posed.Count == 0) return;
-        using var lent6 = Spare.List(deltaActors, out var all);
-        foreach(var who in posed) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
-        deltaActors = Spare.Same(deltaActors, all);
+        foreach(var who in posed) { RecordPre(who); Follow(who); }
     }
 
     private void RpForget(nint who) {

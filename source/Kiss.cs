@@ -536,13 +536,11 @@ public sealed partial class Plugin {
     /// after that was taken for another plugin's doing and undone: the arms thrown about.</summary>
     private void KissRecord() {
         if(kissDone.Count == 0) return;
-        using var lent1 = Spare.List(deltaActors, out var all);
         foreach(var who in kissDone) {
             if(!ObjectAlive(who)) continue;
             RecordPre(who);
-            if(!all.Contains(who)) all.Add(who);
+            Follow(who);
         }
-        deltaActors = Spare.Same(deltaActors, all);
         kissDone.Clear();
     }
 

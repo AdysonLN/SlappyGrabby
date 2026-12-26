@@ -375,15 +375,11 @@ public sealed partial class Plugin {
     // (the list is made on the render side: a character in it may have gone since - only ones still there are read,
     // reading a gone one's skeleton crashed the game)
     private void UndoDeltas() {
-        var followedNow = deltaActors;
-        var fluidsNow = fluidDeltaActors;
-        if(followedNow.Length > 0 || fluidsNow.Length > 0) {
-            var alive = deltaAlive;
-            alive.Clear();
-            foreach(var obj in Objects) alive.Add(obj.Address);
-            foreach(var followed in followedNow) if(alive.Contains(followed) && DeltaDue(followed)) UpdateDelta(followed);
-            foreach(var followed in fluidsNow) if(alive.Contains(followed) && Array.IndexOf(followedNow, followed) < 0 && DeltaDue(followed)) UpdateDelta(followed);
-        }
+        if(Followed.Count == 0) return;
+        var alive = deltaAlive;
+        alive.Clear();
+        foreach(var obj in Objects) alive.Add(obj.Address);
+        foreach(var actor in Followed) if(alive.Contains(actor) && DeltaDue(actor)) UpdateDelta(actor);
     }
 
     /// <summary>Characters can be posed this frame: logged in, not logging out, not between areas - while the game's
@@ -418,7 +414,7 @@ public sealed partial class Plugin {
             renderOrder.LookAtRenderOrder();
             Presence.Begin("the bone update");
             if(!WorldSteady()) return watch;
-            renderFrame++;
+            BoneUpdate();
             LooseModels.loosePosed.Clear();
             using var allBones = Time("all: bone update");
             lists.Skins.Run();

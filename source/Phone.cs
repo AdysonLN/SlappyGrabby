@@ -760,10 +760,7 @@ public sealed partial class Plugin {
 
     /// <summary>The arms as we leave them: what Customize+ does to them after is measured next frame, and undone.</summary>
     private void RecordPhones(List<nint> recorded) {
-        if(recorded.Count == 0) return;
-        using var lent4 = Spare.List(deltaActors, out var all);
-        foreach(var who in recorded) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
-        deltaActors = Spare.Same(deltaActors, all);
+        foreach(var who in recorded) { RecordPre(who); Follow(who); }
     }
 
     private unsafe void ApplyPhone(nint who, List<nint> recorded, HashSet<nint> posed) {

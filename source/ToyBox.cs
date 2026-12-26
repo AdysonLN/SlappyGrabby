@@ -513,11 +513,7 @@ public sealed partial class Plugin {
             }
             if(toyboxRuns.Count > seen.Count) foreach(var key in new List<(nint, int)>(toyboxRuns.Keys)) if(!seen.Contains(key)) toyboxRuns.Remove(key);
             toyboxStandIns = Spare.Same(toyboxStandIns, standIns);
-            if(posed.Count > 0) {
-                using var lent7 = Spare.List(deltaActors, out var all);
-                foreach(var who in posed) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
-                deltaActors = Spare.Same(deltaActors, all);
-            }
+            foreach(var who in posed) { RecordPre(who); Follow(who); }
         }
         // (who's taking one: kept a moment past the last frame it was in, so the moans don't stutter)
         if(toyTakenSeen.Count > 0) {

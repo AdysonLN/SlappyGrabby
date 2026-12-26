@@ -2266,10 +2266,8 @@ public sealed partial class Plugin {
         foreach(var ((who, _), free) in freeArms) if(free.Frame == renderFrame && free.Shown != 0 && !followed.Contains(who)) followed.Add(who);
         // (the rebuilt arm: Customize+'s changes to you known all the time - there from a hold's first frame)
         if(!Client.IsGPosing && Objects.LocalPlayer is { } you && !followed.Contains(you.Address)) followed.Add(you.Address);
-        if(followed.Count == 0) return;
         // the bones as we leave them (the hands' owners, and whoever is held): compared with how they're drawn, for Customize+ & co
-        using(Time("hands: C+ record")) foreach(var a in followed) RecordPre(a);
-        deltaActors = Spare.Same(deltaActors, followed);
+        using(Time("hands: C+ record")) foreach(var a in followed) { RecordPre(a); Follow(a); }
     }
 
     /// <summary>A pair's hands not posed this frame (off the screen, far off): only their time goes on - a slap that's over
@@ -3665,8 +3663,6 @@ public sealed partial class Plugin {
         var collar = BoneIndex(body, pose, $"j_sako_{SideName[side]}");
         return collar >= 0 ? collar : upper;
     }
-
-    private nint[] deltaActors = Array.Empty<nint>();
 
     /// <summary>Your hand's skin points as they end up drawn: our pose (fingers wrapped) with Customize+'s change on top.</summary>
     internal static Vector3[]? CaptureHand(List<Vector3> points, Matrix4x4 delta, Func<Vector3, Vector3> toWorld) {

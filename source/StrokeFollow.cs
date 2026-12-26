@@ -150,7 +150,7 @@ public sealed partial class Plugin {
                 cloud.ClimaxPosedFrame = renderFrame;
                 if(cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
             }
-            if(Array.IndexOf(deltaActors, actor) >= 0) RecordPre(actor);
+            if(Follows(actor)) RecordPre(actor);
         }
     }
 }

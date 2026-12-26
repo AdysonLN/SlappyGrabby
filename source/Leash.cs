@@ -1232,14 +1232,10 @@ public sealed partial class Plugin {
             if(Client.IsGPosing) foreach(var (_, line) in poseLeashesNow) Clamped(line.Actor, line);
             else foreach(var remote in remotes.Values) foreach(var line in remote.LeashLines) if(!LeashFar(remote.Owner, line.Actor)) Clamped(line.Actor, line);
         }
-        if(withLeash.Count > 0) {
-            using var lent7 = Spare.List(deltaActors, out var all);
-            foreach(var who in withLeash) {
-                if(!ObjectAlive(who)) continue;
-                RecordPre(who);
-                if(!all.Contains(who)) all.Add(who);
-            }
-            deltaActors = Spare.Same(deltaActors, all);
+        foreach(var who in withLeash) {
+            if(!ObjectAlive(who)) continue;
+            RecordPre(who);
+            Follow(who);
         }
         ApplyPhones(posed);
         using(Time("phone: crowd")) ApplyCrowd();

@@ -570,9 +570,7 @@ public sealed partial class Plugin {
         if(bodiesNow.Count > 0) {
             foreach(var body in bodiesNow)
                 if(skins.TryGetValue(body, out var cloud) && cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
-            using var lent5 = Spare.List(deltaActors, out var followedNow);
-            foreach(var body in bodiesNow) { RecordPre(body); if(!followedNow.Contains(body)) followedNow.Add(body); }
-            deltaActors = Spare.Same(deltaActors, followedNow);
+            foreach(var body in bodiesNow) { RecordPre(body); Follow(body); }
         }
         // (the nearest as many as can be shown - then put back in their groups' order, so each stand-in holds pieces lying
         // together, and the same ones frame to frame: sorted by distance alone they swapped stand-ins as the camera moved)

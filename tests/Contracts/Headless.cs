@@ -131,7 +131,7 @@ internal sealed class Headless {
 
     public static FieldInfo? Field(Type type, string name) {
         for(var t = type; t != null; t = t.BaseType) if(t.GetField(name, Any | BindingFlags.DeclaredOnly) is { } field) return field;
-        return null;
+        return name.StartsWith('<') ? null : Field(type, $"<{name}>k__BackingField");   // (a property that keeps it itself)
     }
     /// <summary>Whose it is by now: Plugin's, or of a static class taken out of it whose members its files use by name alone (source/Globals.cs).
     /// Null: nobody's.</summary>

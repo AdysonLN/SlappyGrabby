@@ -24,7 +24,7 @@ public sealed partial class Plugin {
     private bool PhoneTurned(nint actor) => phoneTurnedAt.TryGetValue(actor, out var at) && at >= renderFrame - 2;
 
     /// <summary>...and how they're drawn is measured each frame (a crowd's aren't - what was last measured of them could be old).</summary>
-    private bool PhoneDrawn(nint actor) => PhoneTurned(actor) && Array.IndexOf(deltaActors, actor) >= 0;
+    private bool PhoneDrawn(nint actor) => PhoneTurned(actor) && Follows(actor);
 
     /// <summary>These hands are put off till the phones have turned who they're on (true: not posed now).</summary>
     private bool HandsWaitForPhone(nint actor, HandHold?[] set, bool local, bool cheap) {
@@ -85,10 +85,7 @@ public sealed partial class Plugin {
             try { ApplyHandSet(who, set, local, followed, true); } finally { handsCheapNow = false; }
         }
         handsAfterPhones.Clear();
-        if(followed.Count == 0) return;
-        using var lent2 = Spare.List(deltaActors, out var all);
-        foreach(var who in followed) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
-        deltaActors = Spare.Same(deltaActors, all);
+        foreach(var who in followed) { RecordPre(who); Follow(who); }
     }
 
     private void ForgetSkinNow(nint actor) {

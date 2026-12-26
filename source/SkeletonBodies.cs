@@ -39,7 +39,33 @@ internal struct Written {
 
 // Each one's record: what was written on their bones, and what was there before.
 internal static unsafe partial class Skeletons {
-    internal static int renderFrame;
+    /// <summary>The bone update's number.</summary>
+    internal static int renderFrame { get; private set; }
+
+    // Whose bones are compared with how they're drawn: as we leave them (RecordPre), against what Customize+ & co made of them (UpdateDelta, in
+    // the UI after). Said anew each bone update by whatever poses somebody; it stands till the next one begins, for the UI and the tick between.
+    private static readonly HashSet<nint> followed = ByAddress.Set(), followedLast = ByAddress.Set();
+
+    /// <summary>The bone update begins.</summary>
+    internal static void BoneUpdate() {
+        renderFrame++;
+        followedLast.Clear();
+        foreach(var actor in followed) followedLast.Add(actor);
+        followed.Clear();
+    }
+
+    internal static void Follow(nint actor) => followed.Add(actor);
+    internal static bool Follows(nint actor) => followed.Contains(actor);
+    /// <summary>Everyone followed in this bone update so far - after it: in all of it. (Only to look at.)</summary>
+    internal static HashSet<nint> Followed => followed;
+    /// <summary>Everyone followed in the one before: for what comes before the hands, when nobody's said yet.</summary>
+    internal static HashSet<nint> FollowedLast => followedLast;
+
+    /// <summary>One of ours goes.</summary>
+    internal static void Unfollow(nint actor) {
+        followed.Remove(actor);
+        followedLast.Remove(actor);
+    }
 
     internal static readonly Dictionary<nint, Body> bodies = ByAddress.Map<Body>();
 

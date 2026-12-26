@@ -117,7 +117,7 @@ public sealed partial class Plugin {
             var look = FluidLookOf(who);
             if((look.SquirtSet || look.MilkSet) && (runs.Squirt.Busy(now) || runs.Milk.Busy(now))) {
                 RecordPre(who);
-                if(Array.IndexOf(deltaActors, who) < 0) deltaActors = [.. deltaActors, who];
+                Follow(who);
             }
         }
         if(gone != null) foreach(var who in gone) otherFluids.Remove(who);

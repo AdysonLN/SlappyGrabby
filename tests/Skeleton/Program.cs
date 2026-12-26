@@ -374,6 +374,38 @@ internal static unsafe class Program {
             return (kept && told.Count == 1 && hat.Pose->ModelPose[0].Translation.X == 2, $"{kept} {string.Join(" / ", told)} {hat.Pose->ModelPose[0].Translation.X}");
         });
 
+        Case("followed: twice is once, there till the next bone update begins, and known in that one as the last's (hands-13)", () => {
+            HashSet<nint> Now() => (HashSet<nint>)Of("Skeletons").GetProperty("Followed", Headless.Any)!.GetValue(null)!;
+            HashSet<nint> Last() => (HashSet<nint>)Of("Skeletons").GetProperty("FollowedLast", Headless.Any)!.GetValue(null)!;
+            Call("BoneUpdate");
+            var frame = (int)h.Get("renderFrame")!;
+            Call("Follow", (nint)0x1000);
+            Call("Follow", (nint)0x2000);
+            Call("Follow", (nint)0x1000);
+            var twice = Now().Count == 2 && (bool)Call("Follows", (nint)0x1000)! && !Last().Contains(0x1000);
+            Call("BoneUpdate");
+            var next = Now().Count == 0 && Last().SetEquals([0x1000, 0x2000]) && (int)h.Get("renderFrame")! == frame + 1;
+            Call("Follow", (nint)0x1000);
+            Call("Unfollow", (nint)0x1000);
+            var gone = Now().Count == 0 && Last().SetEquals([0x2000]);
+            Call("BoneUpdate");
+            return (twice && next && gone && Now().Count == 0 && Last().Count == 0, $"{twice} {next} {gone}");
+        });
+        Case("a body nothing pulls is kept while it's followed: known by the last bone update's, as nobody's said yet in this one", () => {
+            Headless.Around(Headless.Someone("Testa Probe", 0, default));
+            var there = ((System.Collections.IEnumerable)Headless.PluginType.GetProperty("Objects", Headless.Any)!.GetValue(null)!).Cast<Dalamud.Game.ClientState.Objects.Types.IGameObject>().First().Address;
+            h.Put("bodies", there, Headless.New("Body", ("Actor", there)));
+            var bodies = (IDictionary)h.Get("bodies")!;
+            Call("BoneUpdate");
+            Call("Follow", there);
+            Call("BoneUpdate");
+            Call("StepAndApply");
+            var kept = bodies.Contains(there);
+            Call("BoneUpdate");
+            Call("StepAndApply");
+            return (kept && !bodies.Contains(there), kept);
+        });
+
         // ---- how many
         Case("more than there's room for: the ones not asked for the longest go, those of this phase stay", () => {
             var kept = new Place(2).Make(Chain(1, 0, "kept"));

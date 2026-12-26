@@ -70,7 +70,7 @@ public sealed partial class Plugin {
     /// <summary>The bone update, after all the arms are posed: each one we posed held inside its joints' ranges.</summary>
     private unsafe void ApplyJointLimits() {
         jointLimitActors.Clear();
-        foreach(var a in deltaActors) jointLimitActors.Add(a);
+        foreach(var a in Followed) jointLimitActors.Add(a);
         foreach(var a in carryPosed) jointLimitActors.Add(a);
         foreach(var a in carryCarriers) jointLimitActors.Add(a);
         foreach(var a in handsPosedNow.Keys) jointLimitActors.Add(a);
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
         foreach(var actor in jointLimitActors) {
             if(actor == 0 || !ObjectAlive(actor)) continue;
             // (and what Customize+ & co do is measured against the arms as held back - else that's taken for theirs, and undone)
-            try { if(JointLimitsOne(actor) && Array.IndexOf(deltaActors, actor) >= 0) RecordPre(actor); }
+            try { if(JointLimitsOne(actor) && Follows(actor)) RecordPre(actor); }
             catch(Exception ex) { Log.Warning($"[limits] {ex}"); }
         }
     }

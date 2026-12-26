@@ -733,15 +733,11 @@ public sealed partial class Plugin {
         // onto the two stand-ins' bones
         // (Customize+ & co: the bodies the shots land on compared, as we leave them, with how they're drawn - so their skin's
         // where their profile puts it, the copy's too, not just whoever a hand's on)
-        {
-            using var lent1 = Spare.List(deltaActors, out var followedNow);
-            foreach(var target in shotTargets) {
-                if(target == 0) continue;
-                RecordPre(target);
-                ShotSoon(target);
-                if(!followedNow.Contains(target)) followedNow.Add(target);
-            }
-            deltaActors = Spare.Same(deltaActors, followedNow);
+        foreach(var target in shotTargets) {
+            if(target == 0) continue;
+            RecordPre(target);
+            ShotSoon(target);
+            Follow(target);
         }
         var busy = t < ClimaxLength || otherClimaxes.Count > 0 || shotsDue.Count > 0 || Array.Exists(shotPieces, p => p.Stage is not (0 or 6)) || Array.Exists(cumStrands, x => x.On);
         if(!busy) { cumShotUntil = 0; return; }

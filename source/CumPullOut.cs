@@ -170,7 +170,7 @@ public sealed partial class Plugin {
         // (the mess lands a frame after it's thrown: Customize+ on you known by then, for the skin it meets and the place it keeps there)
         if(!pullMessDone) {
             RecordPre(me);
-            if(Array.IndexOf(deltaActors, me) < 0) deltaActors = [.. deltaActors, me];
+            Follow(me);
             ShotSoon(me);
         }
         if(!pullMessDone && now - pullStart > 0.3) { pullMessDone = true; PullMess(me, mouth, outward, now); }

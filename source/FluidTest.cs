@@ -218,29 +218,28 @@ public sealed partial class Plugin {
         // you, while they're in use or shown. Not measured, the last measure was used - from another pose: off the spot)
         var now = clock.Elapsed.TotalSeconds;
         var using_ = fluidPicking != 0 || dpsDevWindow.IsOpen || renderFrame - fluidSpotsShownFrame < 10 || squirtRun.Busy(now) || milkRun.Busy(now);
-        // (kept in a list of their own: the hands' list is made again each frame without them - measured only now and then, off)
+        // (followed only at the very end - FluidRecordPre: till then the limits and the finger watch go by those the others pose)
         using var lentMeasured = Spare.List(out System.Collections.Generic.List<nint> measured);
         if(using_ && SelfActor() is { } self && (SettingsFor(self.Address) is { SquirtSpotSet: true } or { MilkSpotSet: true } || fluidPicking != 0)) measured.Add(self.Address);
         // (the actor being edited: its spots measured the same, while they're picked or shown)
         if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) measured.Add(edited);
         // (whoever's legs are posed - crouched, knelt: measured too - where their feet and knees are really drawn, KissLegs.cs)
         foreach(var legs in legMeasure) if(!measured.Contains(legs) && ObjectAlive(legs)) measured.Add(legs);
-        fluidDeltaActors = Spare.Same(fluidDeltaActors, measured);
+        fluidMeasured = Spare.Same(fluidMeasured, measured);
     }
 
-    private volatile nint[] fluidDeltaActors = Array.Empty<nint>();
+    private nint[] fluidMeasured = Array.Empty<nint>();
 
     /// <summary>(The bone update, last) the liquids' ones as we leave them - after the jiggle, the holes and all that
     /// move the breasts and the pussy after the liquids are posed: taken before those, Customize+'s measure carried
     /// them too, and the dots came out off by that. Held by the hands: theirs stands (it's measured with them).</summary>
     private void FluidRecordPre() {
-        var followed = deltaActors;
-        foreach(var actor in fluidDeltaActors) {
+        foreach(var actor in fluidMeasured) {
             if(!ObjectAlive(actor)) continue;
             // (posed legs: always taken here, at the very end - the hands' own record is from the middle of the frame)
             var legs = legMeasure.Contains(actor);
-            // (one of the hands' list from before, with no hand on anyone now: theirs isn't taken any more)
-            if(legs || Array.IndexOf(followed, actor) < 0 || MeasuredUnrecorded(actor)) RecordPre(actor);
+            if(legs || !Follows(actor)) RecordPre(actor);
+            Follow(actor);
             if(legs && BodyFor(actor) is { Pre: { } left } body) body.Legs.Left(left, renderFrame);
         }
         // (spots measured: whoever has a remote's nipple clamps on - and whose measured spots something went by this frame -

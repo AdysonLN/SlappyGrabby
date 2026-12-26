@@ -115,7 +115,7 @@ public sealed partial class Plugin {
         WatchLegs(frozen);
         if(!LoggingOn) { if(fingerTracks.Count > 0) fingerTracks.Clear(); return; }
         var seen = new HashSet<nint>();
-        foreach(var actor in deltaActors) {
+        foreach(var actor in Followed) {
             if(!seen.Add(actor) || !ObjectAlive(actor)) continue;
             var pose = Pose(actor, out _);
             if(pose == null) continue;

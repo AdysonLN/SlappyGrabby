@@ -1570,7 +1570,7 @@ public sealed partial class Plugin {
         handBodies.Remove(c.Clone);
         skins.TryRemove(c.Clone, out _);
         tailKnown.TryRemove(c.Clone, out _);
-        deltaActors = Array.FindAll(deltaActors, a => a != c.Clone);
+        Unfollow(c.Clone);
         ownObjects.LetGo(c.Own);
         if(c.Pair && originalAlive && c.Swapped) { ShowReal(c); NamePlates.RequestRedraw(); }
         else if(originalAlive && c.Swapped) ((GameObjectStruct*)c.Original)->EnableDraw();

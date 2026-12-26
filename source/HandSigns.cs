@@ -151,11 +151,7 @@ public sealed partial class Plugin {
             recorded.Add(who);
         }
         ApplyCharacterSigns(recorded, dt);
-        if(recorded.Count > 0) {
-            using var lent4 = Spare.List(deltaActors, out var all);
-            foreach(var who in recorded) { RecordPre(who); if(!all.Contains(who)) all.Add(who); }
-            deltaActors = Spare.Same(deltaActors, all);
-        }
+        foreach(var who in recorded) { RecordPre(who); Follow(who); }
     }
 
     /// <summary>One sign on one character: the arm up, the hand turned toward the camera, the fingers as the sign has them.</summary>

@@ -316,9 +316,6 @@ public sealed partial class Plugin {
         m.Recorded = renderFrame;
     }
 
-    /// <summary>One whose bones nobody took yet this frame.</summary>
-    private bool MeasuredUnrecorded(nint actor) => config.MeasuredSpots && measured.TryGetValue(actor, out var m) && m.Recorded != renderFrame;
-
     /// <summary>(The bone update) what RecordPre does, for someone only their measured spots are looked at: just the bones asked
     /// for lately. RecordPre and its comparing go over the whole skeleton - too much for everyone who has clamps on.</summary>
     private unsafe void MeasuredRecord(nint actor) {
