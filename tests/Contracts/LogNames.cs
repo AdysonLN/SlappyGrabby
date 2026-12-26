@@ -21,7 +21,7 @@ internal static class LogNames {
         });
         Headless.Around(me, pal, other, npc, posed);
         var h = Headless.Start();
-        var remote = Headless.New("RemotePlayer", ("Uid", Wire.PalUid), ("Owner", pal.Address));
+        var remote = Headless.New("RemotePlayer", ("Uid", Wire.PalUid), ("Owner", pal.Address), ("BoundActor", other.Address));
         h.Put("remotes", Wire.PalUid, remote);
         h.Put("npcClones", Headless.New("NpcClone", ("Clone", (nint)11), ("Pair", true), ("Original", pal.Address)));
         h.Put("actorsShown", Headless.New("ActorOne", ("Address", (nint)12), ("Label", "Stand-in")));
@@ -34,6 +34,8 @@ internal static class LogNames {
         Is(pal.Address, "Pal", "pair 1");
         Is((nint)11, "Pal", "pair 1");
         Is(remote, "Pal", "pair 1");
+        Headless.Set(remote, "Owner", (nint)0);
+        Is(remote, "Other", "pair 1");
         Is(Headless.New("RemotePlayer", ("Uid", Wire.OtherUid)), "a pair", "pair 2");
         Is(other.Address, "Other", "player 1");
         Is(npc.Address, "Vendor", "NPC 1");
