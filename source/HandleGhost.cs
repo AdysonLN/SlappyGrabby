@@ -13,7 +13,6 @@ internal enum PosePart { Hand, Elbow, Foot, Knee }
 public sealed partial class Plugin {
     private const float HandleGrow = .0035f;                    // (metres past the skin)
     private const float HandleNear = .32f, HandleOver = .8f, HandleHeld = 1f;   // (how lit: the mouse near it, on it, dragging it)
-    private static readonly HandPreviewResult HandlePose = new(null!, new GhostMesh(), 0, 0, Vector3.Zero, false);
 
     private (nint Who, int Side, PosePart Part, float Lit, float Gap)? handleWant;   // (this frame's: the one the mouse is on, or nearest)
     private (nint Who, int Side, PosePart Part) handleShown;
@@ -127,6 +126,6 @@ public sealed partial class Plugin {
         var anchor = rootAt + Vector3.Transform(wrist * rootScale, rootTurn);
         if(ghost.Posed(anchor) is not { } skin) { overlay.Hide(OverlayLayer.Handle); return; }
         var colour = handleHeld ? Vector3.Lerp(config.HandPreviewColor, Vector3.One, .3f) : config.HandPreviewColor;
-        ShowGhost(OverlayLayer.Handle, new NativeGhostGeometry(HandlePose, -1, skin), anchor, new Vector4(colour, .6f * handleLit), now, atOnce: true);
+        ShowGhost(OverlayLayer.Handle, new NativeGhostGeometry(-1, skin), anchor, new Vector4(colour, .6f * handleLit), now, atOnce: true);
     }
 }

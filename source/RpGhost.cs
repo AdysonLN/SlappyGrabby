@@ -86,7 +86,7 @@ public sealed partial class Plugin {
         if(rpGhostSince == 0) rpGhostSince = now;
         var bones = new[] { Matrix4x4.CreateTranslation(-p.Rig.Anchor) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn) };
         var colour = can ? config.HandPreviewColor : new Vector3(1, .32f, .28f);
-        ShowGhost(OverlayLayer.Prop, new NativeGhostGeometry(HandlePose, -1, new GhostSkinPose(mesh, bones)), at.At, new Vector4(colour, .62f), now, atOnce: true);
+        ShowGhost(OverlayLayer.Prop, new NativeGhostGeometry(-1, new GhostSkinPose(mesh, bones)), at.At, new Vector4(colour, .62f), now, atOnce: true);
         return now - overlay.LastDraw < 300 || now - rpGhostSince < 300;
     }
 

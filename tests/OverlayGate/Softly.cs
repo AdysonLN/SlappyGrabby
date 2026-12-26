@@ -7,6 +7,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace GrabbySlappy.Tests;
 
@@ -119,6 +120,7 @@ internal static partial class Program {
         Try("another picture of the game's", OtherPicture);
         Try("frames over, and resizes", Frames);
         Try("a hand's ghost kept", Kept);
+        Try("hand preview meshes", PreviewMeshes);
         Try("a grip that can't be worked out", () => BadGrip(h));
         Try("an actor's elbow", () => ActorElbow(h));
     }
@@ -321,6 +323,31 @@ internal static partial class Program {
         Check("other overlays: known ones named, however they're written", OverlayNeighbours.Among(["ntdll.dll", "rtsshooks64.DLL", "ReShade64.dll", "RTSSHooks64.dll"]) == "RTSSHooks64.dll, ReShade64.dll");
         Check("...or none", OverlayNeighbours.Among(["ntdll.dll"]) == "none known" && OverlayNeighbours.Among([]) == "none known");
         Check("a function that starts with a jump is taken", OverlayNeighbours.Taken([0xE9, 1, 2]) && OverlayNeighbours.Taken([0xFF, 0x25]) && !OverlayNeighbours.Taken([0xFF, 0xF3]) &&!OverlayNeighbours.Taken([0x48, 0x89, 0xE9]) && !OverlayNeighbours.Taken([]));
+    }
+
+    private static void PreviewMeshes() {
+        var meshes = Headless.New("HandPreviewMeshes");
+        object? Ask(string name, params object?[] args) => meshes.GetType().GetMethod(name, Headless.Any)!.Invoke(meshes, args);
+        int Count(object mesh) => (int)mesh.GetType().GetProperty("Count", Headless.Any)!.GetValue(mesh)!;
+        object Publish(out object mesh) {
+            mesh = Ask("ForSolve")!;
+            mesh.GetType().GetMethod("Triangle", Headless.Any)!.Invoke(mesh, [0, 1, 2]);
+            var pose = Headless.New("HandPreviewResult", ("Mesh", mesh));
+            Ask("Publish", pose);
+            return pose;
+        }
+
+        var work = new TaskCompletionSource();
+        var first = Publish(out var posing);
+        Check("first hand shown", Ask("Display", first) is true);
+        Ask("Preparing", posing, work.Task);
+        var second = Publish(out var fading);
+        Check("another shown while the first is being posed", Ask("Display", second) is true);
+        Publish(out var latest);
+        Check("a late reader can't take an old pose", Ask("Display", first) is false);
+        Check("all three still in use", Ask("ForSolve") == null && Count(posing) == 3 && Count(fading) == 3 && Count(latest) == 3);
+        work.SetCanceled();
+        Check("only the worker's mesh is free again, empty", ReferenceEquals(Ask("ForSolve"), posing) && Count(posing) == 0);
     }
 
     /// <summary>A hand's mesh for its ghost: made once, one that can't be left at that (GhostKept.cs).</summary>

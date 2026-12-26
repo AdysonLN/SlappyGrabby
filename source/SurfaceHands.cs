@@ -1266,7 +1266,7 @@ public sealed partial class Plugin {
         }
         if(leanGhosts[side].Posed(plan.At) is not { } skin) return;
         var pulse = wish.Far ? .45f + .55f * (.5f + .5f * MathF.Sin(now % 800 / 800f * MathF.Tau)) : 1f;
-        ShowGhost(OverlayLayer.Lean, new NativeGhostGeometry(HandlePose, -2 - side, skin), plan.At,
+        ShowGhost(OverlayLayer.Lean, new NativeGhostGeometry(-2 - side, skin), plan.At,
             new Vector4(wish.Far ? config.HandPreviewFarColor : config.HandPreviewColor, .66f * leanGhostLit * pulse), now);
     }
 

@@ -153,6 +153,7 @@
   HandleLens
   HandleScreen
   HandPoint
+  HandPreviewMeshes
   HandPreviewRequest
   HandPreviewResult
   HandSeat

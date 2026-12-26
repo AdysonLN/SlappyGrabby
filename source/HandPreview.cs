@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
@@ -61,10 +62,50 @@ internal sealed record HandPreviewRequest(nint Actor, Target Target, Target? Par
 internal sealed record HandPreviewResult(HandPreviewRequest Request, GhostMesh Mesh, int Sides, int SkinRead, Vector3 Anchor,
     bool OutOfReach);
 
+// Only the bone update writes a mesh. The UI can still be fading out an older hand, and the worker posing another.
+internal sealed class HandPreviewMeshes {
+    private readonly GhostMesh[] meshes = [new(), new(), new()];
+    private volatile HandPreviewResult? latest;
+    private HandPreviewResult? displayed;
+    private (GhostMesh? Mesh, Task? Work) worker;
+
+    internal HandPreviewResult? Latest => latest;
+    internal HandPreviewResult? Displayed => displayed;
+
+    internal GhostMesh? ForSolve() {
+        lock(meshes) {
+            if(worker.Work is { IsCompleted: true }) worker = default;
+            foreach(var mesh in meshes) {
+                if(mesh == latest?.Mesh || mesh == displayed?.Mesh || mesh == worker.Mesh) continue;
+                mesh.Clear();
+                return mesh;
+            }
+            return null;
+        }
+    }
+
+    internal void Publish(HandPreviewResult? result) {
+        lock(meshes) latest = result;
+    }
+
+    // The UI can read the request freely. Before it reads the mesh, make sure the solver hasn't moved on.
+    internal bool Display(HandPreviewResult? result) {
+        lock(meshes) {
+            if(result != null && (!ReferenceEquals(result, latest) || result.Mesh.Count == 0)) return false;
+            displayed = result;
+            return true;
+        }
+    }
+
+    // The UI still holds this mesh when it queues the work. Even a task cancelled before it starts lets go.
+    internal void Preparing(GhostMesh mesh, Task work) {
+        lock(meshes) worker = (mesh, work);
+    }
+}
+
 public sealed partial class Plugin {
     private HandPreviewRequest? handPreviewRequest;
-    private volatile HandPreviewResult? handPreviewResult;
-    private HandPreviewResult? handPreviewDisplay;
+    private readonly HandPreviewMeshes previewMeshes = new();
     private float handPreviewOpacity;
     private Vector3 handPreviewAnchor, handPreviewVelocity;
     private long handPreviewLastSeen;
@@ -115,8 +156,8 @@ public sealed partial class Plugin {
     private void StopHandPreview() {
         Volatile.Write(ref handPreviewRequest, null);
         HideNativeGhost();
-        if(handPreviewDisplay != null) nativeGhostGeneration++;
-        handPreviewDisplay = null;
+        if(previewMeshes.Displayed != null) nativeGhostGeneration++;
+        previewMeshes.Display(null);
         handPreviewOpacity = 0f;
         handPreviewLastSeen = 0;
         handPreviewVelocity = Vector3.Zero;
@@ -140,15 +181,12 @@ public sealed partial class Plugin {
 
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.05f);
         var blend = 1f - MathF.Exp(-20f * dt);
-        var next = handPreviewResult;
-        var valid = request != null && next != null && request.SameSubject(next.Request) &&
-            now - next.Request.At <= 300 && next.Mesh.Count != 0;
-        var show = request == null && handPreviewDisplay != null && now - handPreviewLastSeen < 65;
-        if(valid && next is { } result && request is { } aim) {
-            var newHand = handPreviewDisplay == null || !result.Request.SameSubject(handPreviewDisplay.Request) ||
-                handPreviewDisplay.Sides != result.Sides;
+        var displayed = previewMeshes.Displayed;
+        var show = request == null && displayed != null && now - handPreviewLastSeen < 65;
+        if(request is { } aim && previewMeshes.Latest is { } result && aim.SameSubject(result.Request) && now - result.Request.At <= 300) {
+            var newHand = displayed == null || !result.Request.SameSubject(displayed.Request) || displayed.Sides != result.Sides;
             // let the old ghost fade first if the cursor crosses to another actor or hand
-            if(!newHand || handPreviewOpacity <= 0.12f) {
+            if((!newHand || handPreviewOpacity <= 0.12f) && previewMeshes.Display(result)) {
                 var goal = result.Anchor;
                 // follow small changes in the picked contact while the next IK pose is being worked out
                 if(aim.Partner == null && aim.Target.Zone == result.Request.Target.Zone && aim.Target.Lock == result.Request.Target.Lock) {
@@ -165,14 +203,14 @@ public sealed partial class Plugin {
                 } else {
                     GlidePreviewAnchor(goal, dt);
                 }
-                handPreviewDisplay = result;
+                displayed = result;
                 handPreviewLastSeen = now;
                 show = true;
             }
         }
         handPreviewOpacity += ((show ? 1f : 0f) - handPreviewOpacity) * blend;
-        if(handPreviewDisplay == null || handPreviewOpacity <= 0.02f) { HideNativeGhost(); return; }
-        DrawNativeGhost(handPreviewDisplay, now);
+        if(displayed == null || handPreviewOpacity <= 0.02f) { HideNativeGhost(); return; }
+        DrawNativeGhost(displayed, now);
     }
 
     // out of reach pulses, so it reads even with two colours alike
@@ -198,7 +236,7 @@ public sealed partial class Plugin {
         try {
             SolveHandPreview();
         } catch(Exception ex) {
-            handPreviewResult = null;
+            previewMeshes.Publish(null);
             var now = Environment.TickCount64;
             if(now - handPreviewErrorAt > 5000) {
                 handPreviewErrorAt = now;
@@ -231,10 +269,12 @@ public sealed partial class Plugin {
         if(Volatile.Read(ref handPreviewRequest) is not { } request) return;
         if(!config.ShowHandPreview || !PictureOn || now - request.At > 150) {
             if(ReferenceEquals(Interlocked.CompareExchange(ref handPreviewRequest, null, request), request))
-                handPreviewResult = null;
+                previewMeshes.Publish(null);
             return;
         }
-        var previous = handPreviewResult;
+        // ArmGhostDue marks a new answer seen. Leave it for next time if every mesh is still in use.
+        if(previewMeshes.ForSolve() is not { } mesh) return;
+        var previous = previewMeshes.Latest;
         // expensive grips leave more time between solves; the display keeps gliding between them
         var interval = Math.Clamp(handPreviewSolveMs * (request.Partner == null ? 12.0 : 30.0), 90.0, 230.0);
         if(!arms.ArmGhostDue(request.Contact, previous is { Mesh.Count: > 0 }) && (now - handPreviewSolvedAt < interval ||
@@ -249,7 +289,6 @@ public sealed partial class Plugin {
         var count = source->ModelPose.Length;
         if(count <= 0 || count > 4096) return;
 
-        var mesh = new GhostMesh();
         var self = SelfActor();
         if(self?.Address != request.Actor) {
             if(actorHandsObject is not { } actor || actor.Address != request.Actor) return;
@@ -360,10 +399,10 @@ public sealed partial class Plugin {
         }
         // (its arm's still being looked for - ArmPreview.cs: the last ghost of that hand on them meanwhile, or none yet)
         var ghost = arms.GhostNow;
-        handPreviewResult = ghost.Waits && previous is { Mesh.Count: > 0 } last && last.Sides == sideMask && request.SameSubject(last.Request)
+        previewMeshes.Publish(ghost.Waits && previous is { Mesh.Count: > 0 } last && last.Sides == sideMask && request.SameSubject(last.Request)
             ? last with { Request = last.Request with { At = request.At } }
             : new HandPreviewResult(ghost.At is { } at ? request with { Contact = at } : request, mesh, sideMask, skinRead,
-                anchors > 0 ? anchor / anchors : request.Target.Centre, far || ghost.Far);
+                anchors > 0 ? anchor / anchors : request.Target.Centre, far || ghost.Far));
         var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         handPreviewSolveMs += (elapsed - handPreviewSolveMs) * 0.35;
     }

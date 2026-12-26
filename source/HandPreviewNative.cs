@@ -5,7 +5,7 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
-internal sealed record NativeGhostGeometry(HandPreviewResult Pose, int Generation, GhostSkinPose Skin);
+internal sealed record NativeGhostGeometry(int Generation, GhostSkinPose Skin, long At = 0, bool OutOfReach = false);
 internal sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, Matrix4x4? Through, Vector3 Eye, bool AtOnce = false) : IOverlayFrame {
     IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through, Eye = eye };
 }
@@ -101,8 +101,9 @@ public sealed partial class Plugin {
             nativeGhostQueued = pose;
             nativeGhostQueuedGeneration = generation;
             nativeGhostWork = Background.Run("hand's ghost", _ => PrepareNativeGhost(pose, generation, current));
+            previewMeshes.Preparing(pose.Mesh, nativeGhostWork);
         }
-        if(current == null || current.Generation != generation || now - current.Pose.Request.At > 350) {
+        if(current == null || current.Generation != generation || now - current.At > 350) {
             HideNativeGhost();
             return;
         }
@@ -112,7 +113,7 @@ public sealed partial class Plugin {
             GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
             return;
         }
-        ShowGhost(OverlayLayer.Preview, current, handPreviewAnchor, PreviewTint(current.Pose.OutOfReach, now), now);
+        ShowGhost(OverlayLayer.Preview, current, handPreviewAnchor, PreviewTint(current.OutOfReach, now), now);
     }
 
     /// <summary>That's the ghost there from now on, with the camera it's seen through.</summary>
@@ -140,9 +141,11 @@ public sealed partial class Plugin {
     }
 
     // (the same pose again: the same bones handed over, nothing's sent for it)
-    internal static NativeGhostGeometry GhostPosed(HandPreviewResult pose, int generation, NativeGhostGeometry? previous, GhostSkinMesh mesh, Matrix4x4[] bones) =>
-        previous != null && previous.Generation == generation && ReferenceEquals(previous.Skin.Mesh, mesh) && previous.Skin.Bones.AsSpan().SequenceEqual(bones)
-            ? previous with { Pose = pose } : new NativeGhostGeometry(pose, generation, new GhostSkinPose(mesh, bones));
+    internal static NativeGhostGeometry GhostPosed(HandPreviewResult pose, int generation, NativeGhostGeometry? previous, GhostSkinMesh mesh, Matrix4x4[] bones) {
+        var skin = previous != null && previous.Generation == generation && ReferenceEquals(previous.Skin.Mesh, mesh) && previous.Skin.Bones.AsSpan().SequenceEqual(bones)
+            ? previous.Skin : new GhostSkinPose(mesh, bones);
+        return new NativeGhostGeometry(generation, skin, pose.Request.At, pose.OutOfReach);
+    }
 
     private NativeGhostGeometry? PrepareNativeGhost(HandPreviewResult pose, int generation, NativeGhostGeometry? previous) {
         if(PrepareSkinnedGhost(pose, generation, previous) is { } skinned) return skinned;

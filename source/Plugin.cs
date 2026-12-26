@@ -509,7 +509,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             return GrabSliding ? PerfDoing.Slide : PerfDoing.Grab;
         }
         if(GrabSliding) return PerfDoing.Slide;
-        return handPreviewDisplay != null && handPreviewOpacity > 0 ? PerfDoing.Preview : PerfDoing.Idle;
+        return previewMeshes.Displayed != null && handPreviewOpacity > 0 ? PerfDoing.Preview : PerfDoing.Idle;
     }
 
     // Only the recorder asks for the props, toys and actors in the scene.
