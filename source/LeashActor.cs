@@ -378,6 +378,7 @@ public sealed partial class Plugin {
         if(PluginStarts.Penumbra()) {
             looseAgain = true;                           // (the props' too: RpWeapon.cs)
             Log.Information("[leash] Penumbra started again - every stand-in made again");
+            ActorModsAgain();
             RemoveAllLeashActors();
             LeashOwnFailed = false;
             leashSkinsFailed.Clear();

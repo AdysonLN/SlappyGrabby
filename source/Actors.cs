@@ -751,6 +751,8 @@ public sealed partial class Plugin {
                     // (locked into your animation already - made you again: your animation mods on its new collection too)
                     actor.AnimsLent = false;
                     if(actor.Anim != 0) ActorLendApply(actor);
+                    // (drawn already - Penumbra started again: once more, to load them)
+                    if(actor.Drawn) Interface.GetIpcSubscriber<int, int, object?>("Penumbra.RedrawObject.V5").InvokeAction(index, 0);
                 } else Log.Warning($"[actor] Penumbra made no collection for the look ({made})");
             } catch(Exception ex) {
                 Log.Warning($"[actor] Penumbra couldn't take the look's mods: {ex}");
@@ -773,7 +775,7 @@ public sealed partial class Plugin {
                     Log.Warning($"[actor] Glamourer answered {answer} to the look (0: taken){new OurText(took.Said)}");
                     if(answer != 0) said.Add($"Glamourer wouldn't take its look ({answer})");
                 } catch(Exception ex) { said.Add("Glamourer isn't there"); Log.Warning($"[actor] Glamourer: {ex}"); }
-            if(look.Read is { CustomizePlus.Length: > 0 } sized && Objects.LocalPlayer is { } self)
+            if(look.Sizes == Guid.Empty && look.Read is { CustomizePlus.Length: > 0 } sized && Objects.LocalPlayer is { } self)
                 try {
                     var (code, profile) = Interface.GetIpcSubscriber<ushort, string, (int, Guid?)>("CustomizePlus.Profile.SetTemporaryProfileOnCharacter").InvokeFunc((ushort)index, sized.CustomizePlus);
                     if(code == 0 && profile is { } put) {
@@ -788,7 +790,6 @@ public sealed partial class Plugin {
                 } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex}"); }
             look.Stage = 3;
             look.Since = now;
-            look.Checks = 0;
             Log.Event("actor", $"look on: object {index}, named \"{Who(actor.Address)}\"");
             if(said.Count > 0) actor.Note = string.Join(", ", said) + ".";
             return false;
@@ -799,6 +800,22 @@ public sealed partial class Plugin {
             ActorLookCheck(actor, look, index);
         }
         return false;
+    }
+
+    /// <summary>(Penumbra started again: none of what was made in it is there) every look begun again from its mods, read as it is - those made
+    /// while Penumbra wasn't there too. Another collection given to one since is gone as ours is, unless it was given for good: under ours, as
+    /// it was.</summary>
+    private void ActorModsAgain() {
+        foreach(var actor in actors) {
+            if(actor.Name.Length == 0 || actor.Look is not { Stage: > 1 } look) continue;
+            // (made in the new one already, in the moment before it said so: not left in it)
+            DropLeashCollection(look.Collection);
+            look.Collection = Guid.Empty;
+            look.OthersCollection = false;
+            look.Stage = 1;
+            look.Checks = 0;
+            Log.Information($"[actor] Penumbra started again - {AnActor(actor)} is given its look again");
+        }
     }
 
     /// <summary>The look made sure of: Penumbra still giving it its own mods (not, or no more: given again, and drawn
