@@ -7,8 +7,13 @@ using System.Numerics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+using CharacterBase = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase;
+using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
+using SceneObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object;
+using SceneObjectType = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType;
 
 namespace GrabbySlappy.Tests;
 
@@ -54,7 +59,7 @@ internal static unsafe class Program {
             Skeleton->ParentIndices.Data = parents;
             Skeleton->ParentIndices.Length = all.Length;
             Pose->ModelPose.Data = model;
-            Pose->ModelPose.Length = all.Length;
+            Pose->ModelPose.Length = Pose->LocalPose.Length = all.Length;
             Pose->Skeleton = Skeleton;
             Pose->ModelInSync = 1;
             return this;
@@ -98,6 +103,42 @@ internal static unsafe class Program {
         return (bool)on.GetType().GetMethod("TryGetValue", Headless.Any)!.Invoke(on, args)! ? (int)args[2]! : null;
     }
     private static object BodyOf() => Headless.New("Body");
+
+    // ---- bones moved
+
+    [UnmanagedCallersOnly] private static hkQsTransformf* ModelBone(hkaPose* pose, int bone, int propagate) => pose->ModelPose.Data + bone;
+    [UnmanagedCallersOnly] private static uint IsCharacter(nint one) => (uint)SceneObjectType.CharacterBase;
+
+    /// <summary>Somebody drawn: a body, and what's hung on one of its bones.</summary>
+    private static nint Drawn(Place body, Place hung, short on) {
+        var who = Headless.Someone("Testb Probe", 1, default).Address;
+        var draw = (CharacterBase*)NativeMemory.AllocZeroed((nuint)sizeof(CharacterBase));
+        var table = (SceneObject.ObjectVirtualTable*)NativeMemory.AllocZeroed((nuint)sizeof(SceneObject.ObjectVirtualTable));
+        *(nint*)&table->GetObjectType = (nint)(delegate* unmanaged<nint, uint>)&IsCharacter;
+        ((SceneObject*)draw)->VirtualTable = table;
+        var parts = (PartialSkeleton*)NativeMemory.AllocZeroed((nuint)(sizeof(PartialSkeleton) * 2));
+        parts[0].HavokPoses[0] = (ulong)body.Pose;
+        parts[1].HavokPoses[0] = (ulong)hung.Pose;
+        parts[1].ConnectedParentBoneIndex = on;
+        draw->Skeleton = (Skeleton*)NativeMemory.AllocZeroed((nuint)sizeof(Skeleton));
+        draw->Skeleton->PartialSkeletons = parts;
+        draw->Skeleton->PartialSkeletonCount = 2;
+        ((GameObject*)who)->DrawObject = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)draw;
+        return who;
+    }
+
+    private static hkQsTransformf[] Bones(Place p) => new Span<hkQsTransformf>(p.Pose->ModelPose.Data, p.Pose->ModelPose.Length).ToArray();
+    private static bool AsWas(Place p, hkQsTransformf[] was) => MemoryMarshal.AsBytes<hkQsTransformf>(Bones(p)).SequenceEqual(MemoryMarshal.AsBytes<hkQsTransformf>(was));
+
+    /// <summary>What's told in the log of a move that's no number.</summary>
+    private static List<string> Told(Action what) {
+        var told = new List<string>();
+        Headless.Answer("IPluginLog.Warning", args => { if(args.OfType<string>().FirstOrDefault() is { } line && line.StartsWith("[bones]")) told.Add(line); return null; });
+        var on = Headless.PluginType.GetField("LoggingOn", Headless.Any)!;
+        on.SetValue(null, true);
+        try { what(); } finally { on.SetValue(null, false); }
+        return told;
+    }
 
     private static int Main() {
         Headless.Load(Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
@@ -270,6 +311,67 @@ internal static unsafe class Program {
             var all = Enumerable.Range(0, 400).Select(i => new Place(1).Make(Chain(1, 0, "x"))).ToArray();
             for(var i = 0; i < all.Length; i++) { if(i % 10 == 0) { Phase(); Write(on, all[0], 0, 1); } Write(on, all[i], 0, i + 1); }
             return (Kept(on) is > 150 and <= 256 && Read(on, all[^1], 0) == 400 && Read(on, all[0], 0) == 1 && Read(on, all[1], 0) == null, Kept(on));
+        });
+
+        // ---- moved
+        Headless.Asked(typeof(hkaPose), "AccessBoneModelSpace", (nint)(delegate* unmanaged<hkaPose*, int, int, hkQsTransformf*>)&ModelBone);
+        var nan = new Vector3(0, float.NaN, 0);
+        Case("a bone turned or moved by what isn't a number: nothing's changed, told once for each who asks (hands-24)", () => {
+            var p = new Place(8).Make(Chain(1, 10, "a", "b", "c"));
+            Phase();
+            var (body, was, touched) = (BodyOf(), Bones(p), new HashSet<int>());
+            var told = Told(() => {
+                for(var i = 0; i < 2; i++) {
+                    Call("RotateSubtree", body, Ptr(p), 1, nan, Round(30), touched, "Elbow");
+                    Call("RotateSubtree", body, Ptr(p), 1, Vector3.Zero, new Quaternion(0, 0, float.PositiveInfinity, 1), touched, "Wrist");
+                    Call("RotateSubtree", body, Ptr(p), 1, Vector3.Zero, default(Quaternion), touched, "Wrist");
+                    Call("MoveSubtree", body, Ptr(p), 1, nan, touched, "Hips");
+                }
+            });
+            var kept = AsWas(p, was) && touched.Count == 0;
+            Call("MoveSubtree", body, Ptr(p), 1, Vector3.UnitX, touched, "Hips");
+            var now = Bones(p);
+            return (kept && told.Count == 3 && told.Count(l => l.Contains("Elbow")) == 1 && told.Count(l => l.Contains("Hips")) == 1
+                && now[0].Translation.X == 0 && now[1].Translation.X == 1 && now[2].Translation.X == 1, $"{kept} {string.Join(" / ", told)}");
+        });
+        Case("what's hung on a bone: moved with it, a second time in the frame only by what the bone has moved since", () => {
+            var (p, hat) = (new Place(8).Make(Chain(1, 0, "a", "b")), new Place(8).Make(Chain(2, 0, "h", "i")));
+            var who = Drawn(p, hat, 1);
+            Phase();
+            h["renderFrame"] = 10;
+            var before = new Dictionary<int, hkQsTransformf> { [1] = p.Pose->ModelPose[1] };
+            p.Pose->ModelPose.Data[1].Translation.X = 1;
+            Call("MoveHungSkeletons", who, Ptr(p), before, "Kiss");
+            var once = hat.Pose->ModelPose[0].Translation.X;
+            p.Pose->ModelPose.Data[1].Translation.X = 1.5f;
+            Call("MoveHungSkeletons", who, Ptr(p), before, "Legs");
+            var twice = Bones(hat);
+            // (the next frame, the game hasn't posed it again: from where it was before all that)
+            h["renderFrame"] = 11;
+            p.Pose->ModelPose.Data[1].Translation.X = 1;
+            Call("MoveHungSkeletons", who, Ptr(p), before, "Kiss");
+            var next = hat.Pose->ModelPose[0].Translation.X;
+            return (once == 1 && twice[0].Translation.X == 1.5f && twice[1].Translation.X == 1.5f && next == 1, $"{once} {twice[0].Translation.X} {twice[1].Translation.X} {next}");
+        });
+        Case("...the bone gone wrong: none of it is moved, and the next move goes from where it was left", () => {
+            var (p, hat) = (new Place(8).Make(Chain(1, 0, "a", "b")), new Place(8).Make(Chain(2, 0, "h", "i")));
+            var who = Drawn(p, hat, 1);
+            Phase();
+            h["renderFrame"] = 20;
+            var before = new Dictionary<int, hkQsTransformf> { [1] = p.Pose->ModelPose[1] };
+            p.Pose->ModelPose.Data[1].Translation.X = 1;
+            Call("MoveHungSkeletons", who, Ptr(p), before, "Kiss");
+            var was = Bones(hat);
+            var told = Told(() => {
+                p.Pose->ModelPose.Data[1].Rotation.W = float.NaN;
+                Call("MoveHungSkeletons", who, Ptr(p), before, "Fight");
+                (p.Pose->ModelPose.Data[1].Rotation.W, p.Pose->ModelPose.Data[1].Translation.X) = (0, 3);   // (no turn at all)
+                Call("MoveHungSkeletons", who, Ptr(p), before, "Fight");
+            });
+            var kept = AsWas(hat, was);
+            (p.Pose->ModelPose.Data[1].Rotation.W, p.Pose->ModelPose.Data[1].Translation.X) = (1, 2);
+            Call("MoveHungSkeletons", who, Ptr(p), before, "Fight");
+            return (kept && told.Count == 1 && hat.Pose->ModelPose[0].Translation.X == 2, $"{kept} {string.Join(" / ", told)} {hat.Pose->ModelPose[0].Translation.X}");
         });
 
         // ---- how many

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
@@ -34,9 +35,19 @@ internal static unsafe partial class Skeletons {
         return result;
     }
 
+    private static readonly HashSet<string> refusedMoves = new();   // (whose: told once each)
+
+    /// <summary>A number gone wrong never gets to the bones: such a move isn't made, none of it - some of the bones moved and some not would tear
+    /// them apart. (A turn of all zeros is no turn either: it has no direction, and made one of no length gives no numbers.)</summary>
+    private static bool Moves(Quaternion turn, Vector3 from, Vector3 to, string reader) {
+        if(float.IsFinite(turn.LengthSquared() + from.LengthSquared() + to.LengthSquared()) && turn.LengthSquared() > 1e-12f) return true;
+        if(refusedMoves.Add(reader)) Log.Warning($"[bones] {new OurText(reader)}: moves bones by what isn't a number - not moved (told once)");
+        return false;
+    }
+
     /// <summary>Turns a bone and everything hanging off it round <paramref name="pivot"/> (model space).</summary>
-    internal static unsafe void RotateSubtree(Body body, hkaPose* pose, int root, Vector3 pivot, Quaternion turn, HashSet<int> touched) {
-        if(turn == Quaternion.Identity || !float.IsFinite(turn.LengthSquared() + pivot.LengthSquared())) return;   // (a number gone wrong never gets to the bones)
+    internal static unsafe void RotateSubtree(Body body, hkaPose* pose, int root, Vector3 pivot, Quaternion turn, HashSet<int> touched, [CallerMemberName] string reader = "") {
+        if(turn == Quaternion.Identity || !Moves(turn, pivot, pivot, reader)) return;
         foreach(var index in Subtree(body, pose, root)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
@@ -53,8 +64,8 @@ internal static unsafe partial class Skeletons {
         }
     }
 
-    internal static unsafe void MoveSubtree(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched) {
-        if(by == Vector3.Zero) return;
+    internal static unsafe void MoveSubtree(Body body, hkaPose* pose, int root, Vector3 by, HashSet<int> touched, [CallerMemberName] string reader = "") {
+        if(by == Vector3.Zero || !Moves(Quaternion.Identity, by, by, reader)) return;
         foreach(var index in Subtree(body, pose, root)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
@@ -69,7 +80,7 @@ internal static unsafe partial class Skeletons {
     /// <summary>The character's other skeletons - the face's, the hair's, a hat's, ears - each hung on a body bone: if
     /// that bone was moved here, the whole skeleton moved with it (they're placed off it before we pose, so they don't
     /// follow by themselves: the head and the bunny ears stayed up while the body bent).</summary>
-    internal static unsafe void MoveHungSkeletons(nint actor, hkaPose* bodyPose, Dictionary<int, hkQsTransformf> before) {
+    internal static unsafe void MoveHungSkeletons(nint actor, hkaPose* bodyPose, Dictionary<int, hkQsTransformf> before, [CallerMemberName] string reader = "") {
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return;
         var skeleton = ((CharacterBase*)draw)->Skeleton;
@@ -89,13 +100,14 @@ internal static unsafe partial class Skeletons {
             // off the body)
             var again = hungMovedFrame.TryGetValue(key, out var movedIn) && movedIn == renderFrame;
             if(again && hungFollowed.TryGetValue(key, out var followed)) was = followed;
-            hungMovedFrame[key] = renderFrame;
-            hungFollowed[key] = *now;
             // the bone's move: from where it was to where it is now
             var wasTurn = Quaternion.Normalize(new Quaternion(was.Rotation.X, was.Rotation.Y, was.Rotation.Z, was.Rotation.W));
             var nowTurn = Quaternion.Normalize(new Quaternion(now->Rotation.X, now->Rotation.Y, now->Rotation.Z, now->Rotation.W));
             var turn = Quaternion.Normalize(nowTurn * Quaternion.Inverse(wasTurn));
             Vector3 pivot = ToVector(was.Translation), movedPivot = ToVector(now->Translation);
+            if(!Moves(turn, pivot, movedPivot, reader)) continue;   // (and not noted as followed: the next one's from where it still is)
+            hungMovedFrame[key] = renderFrame;
+            hungFollowed[key] = *now;
             var count = partial->Skeleton->Bones.Length;
             for(var index = 0; index < count; index++) {
                 var bone = BoneAt(partial, index, hkaPose.PropagateOrNot.DontPropagate);

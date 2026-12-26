@@ -108,7 +108,7 @@ internal sealed class Headless {
 
     /// <summary>A suite answers itself who's in a plugin's slot.</summary>
     public static bool AnswersSlots;
-    private static void Asked(Type of, string what, nint answer) => ((InteropGenerator.Runtime.Address)of.GetNestedType("Addresses", Any)!.GetField(what, Any)!.GetValue(null)!).Value = answer;
+    public static void Asked(Type of, string what, nint answer) => ((InteropGenerator.Runtime.Address)of.GetNestedType("Addresses", Any)!.GetField(what, Any)!.GetValue(null)!).Value = answer;
     private static readonly unsafe nint Zeros = (nint)NativeMemory.AllocZeroed(0x20000);
     private static readonly unsafe FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager* There =
         (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager*)NativeMemory.AllocZeroed(FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager.StructSize);
