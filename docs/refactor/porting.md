@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, voices and a DPS's sounds at `eb6fa20c`, stand-ins at `c46ac8d8`, the IPC's gates at `59338f06`, and how a set of hands is posed at `95944114`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, voices and a DPS's sounds at `eb6fa20c`, stand-ins at `c46ac8d8`, the IPC's gates at `59338f06`, how a set of hands is posed at `95944114`, and what pairs are told of you at `8da7a3bb`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -235,7 +235,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `V(...)`, `Q(....Rotation)`, `DpsQ(...)` | `ToVector(...)`, and `TurnOf(...)` of the whole bone. They gave the same | `06147dd` |
 | `ResetIcon("X")`, `ResetIconMine("X")` | `ResetIcon(config, "X")`, `ResetIcon(mainConfig, "X")` | `3930b12`, `feadfb2` |
 | `DpsSectionIsDefault(n)`, `DpsSectionReset(n)` | The same with `config, MineToo` | `3930b12` |
-| `DangleState()`, `JiggleState()`, `MoanState()` and nine more | The same with the settings to write: [architecture.md, 5.24](architecture.md#524-whose-settings-the-states-writers-take). One you add for DPS settings goes into `HandsState` and `RebuildStyle` | `1ba102f` |
+| `DangleState()`, `JiggleState()`, `MoanState()` and nine more | The same with the settings to write: [architecture.md, 5.24](architecture.md#524-whose-settings-the-states-writers-take). One you add for DPS settings goes into `MakeStateOut` and `RebuildStyle` | `1ba102f` |
 | `MyCumStyle()`, `OralMine()`, `RateNow(kind)`, `BellyFillSent` | The same with `config`: `RateNow(kind, config)`, `BellyFillSent(config)` | `1ba102f` |
 | `MyVoiceMale()`, `MyMoanVoice()` | `Voices.MaleIn(config)`, `Voices.FamilyIn(config)` | `1ba102f`, `a4a05b8f` |
 | `plugin.clock`, `plugin.lastDt`, `Plugin.SafeNormal`, `Plugin.M3` and the like | `clock`, `lastDt`, `SafeNormal`, `FaceMath.M3`: no longer `Plugin`'s, by name alone everywhere. All of them: [architecture.md, 5.21](architecture.md#521-what-everybody-borrows) | `7f26918` to `feadfb2` |
@@ -312,6 +312,10 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `MoanState`, `ReceiveMoan` | `Voices.State`, `Voices.Receive` | `a4a05b8f` |
 | `IpcTry(name, body, otherwise)`, `ipcGposeOff.Add(...)`, `Func1` to `Func4` in `RegisterGposeIpc` | `ipcGates.Add(name, body, otherwise)`, `AddList`, `AddAction`; an event's own `try` with `IpcGates.Failed` | `59338f06` |
 | `IpcInGpose`; `Framework.IsInFrameworkUpdateThread` in what a gate calls | `Client.IsGPosing`; nothing, the gate looks | `59338f06` |
+| `text.Append(XState())` in `HandsState`; `HandsState(without)` | A line in `MakeStateOut`; `stateOut.Write(without)`: [architecture.md, 5.11](architecture.md#511-your-state-going-out-a-pairs-arriving) | `ac00ed40` |
+| `DpsState()`, `RemoteToyState()`, `ClimaxSyncState()`, `FluidSyncState()`; `JiggleState(config)`, `ReactState(config)`, `TipState(config)`, `CumStyleState(config)`, `PenisSoftState(config)`, `Plaps.State(config)` | The same names, with the `StringBuilder` they write into as the first argument | `48c69c13` |
+| `lastSentState`, `lastStateAt`, `stateLookedAt`, `StateBytes` and what else `SendHands` kept | Inside `StateOut`; `Anew()`, `Again()`, `StateOut.Bytes` | `ac00ed40` |
+| `F(v)` in a writer | `text.Number(v)`: the same digits, no string made | `48c69c13` |
 | A place in the middle of `ApplyHandSet`; its locals `palmTarget`, `palmFace`, `fingerWay`, `grip`, `touch` and the like | One of its parts; `solve.PalmTarget`, `solve.PalmFace` and so on, and `set.BodyUp`, `set.Touched` for what goes for both hands: [architecture.md, 6](architecture.md#how-a-set-of-hands-is-posed) | `665a99ba` to `caef36f2` |
 | `WantLeashActor`, `LeashActorOf`, `MinionPose`, `StandInChecked`, `IsVisible`, `SetTransparency`, `PlaceStandIn` and the root's place, turn and size, one after the other; `FloodStandIn` | `StandInFor(holder, slot, look, at, size, fade, out var stand)` | `e207ed9a` to `d476b759` |
 | `PutStrandBone(pose, bone, standAt, toModel, standScale, ...)`, `PutFluidTubeBone`, `PutDroolBone` | `PutTubeBone(stand, bone, spacing, ...)`. A strand's bone is `StrandBoneBase + bone` | `687a177d`, `ef8213ff` |
@@ -626,6 +630,8 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | **Contracts**: `each IPC gate answers as before` | A gate answers otherwise from some thread, in or out of GPose, or after an error; or there is a new one | Put it back. A new gate: its lines into `reference/gates.txt`, by hand |
 | **Contracts**, `wire-out` or `wire-in` | A pair on 0.1.1885 is told, or understood, differently | Undo it. If it is meant: a line in `tests/Contracts/reference/differences.txt` with its reason |
 | **Contracts**: an explanation that fits nothing any more | The difference has gone | Take the line out |
+| **Contracts**: `everyone who writes your state is heard in a case` | A new writer in `MakeStateOut` | A case in `Wire.cs`. Only if it needs the game: `Unheard` in `Writers.cs` |
+| **Contracts**: `every word's been decided on` | A new word | `MayGo` in `Writers.cs`, or `Must` or `Yes` in `StateTrim.cs` |
 | **Contracts**, **Gone** and others can't find a private member | They reach some by name (`Headless.cs`, `Wire.cs`) | Rename it there too |
 | **Gone** ends in the middle | A gone person's address was read. That ends the process; the last line printed names the case | Ask first |
 | **OverlayGate**, about the source's text | Drawing that doesn't ask the gate, or `plugin.` in the drawing itself | `GhostHostReady(now, PictureFor...)`; what the drawing needs comes with its frame |
@@ -735,7 +741,7 @@ A copy of the settings from before is kept beside them, named `settings_before_<
 
 ### A wire field
 
-1. **Write** it in `HandsState` (`RemoteHands.cs`), under a short word no other field uses. Only when it isn't the default: a state without it must stay the same to the byte.
+1. **Write** it in a writer of its own, `new("name", XState)`, at the end of the list in `MakeStateOut` (`RemoteHands.cs`), under a short word no other field uses. Only when it isn't the default: a state without it must stay the same to the byte. Use `text.Number` and `StateList` (`StateText.cs`): it runs some 30 times a second. Then `dotnet run --project tests/Garbage -- write`.
 2. **Read** it in a part of its own in `ReceiveState`:
 
    ```csharp
@@ -745,9 +751,9 @@ A copy of the settings from before is kept beside them, named `settings_before_<
    Each part is guarded: one that can't be read costs itself only. Consent, touch, hair, letting go, animation and pair emote stay first.
 3. Clamp every number, refuse what isn't finite, limit every list and every queue it fills. What arrives is from someone else's client.
 4. **No word means "no" or "off".** 0.1.1885 never sends yours, and doesn't know it when you do. Decide what each side then sees.
-5. Decide whether it may be left out when a state is too long: props go first, then looks, then jiggle, mouth and holes. If that isn't enough, `StateTrim.cs` leaves out the longest other words, then what is agreed to. **A word that refuses or counts something, or asks with a count, goes into its list `Must`, one that agrees into `Yes`, a list of people refused into `Refused` too.** No suite notices a forgotten one. Lengths are UTF-8 bytes.
+5. Decide whether it may be left out when a state is too long: props go first, then looks, then jiggle, mouth and holes. If that isn't enough, `StateTrim.cs` leaves out the longest other words, then what is agreed to. **A word that refuses or counts something, or asks with a count, goes into its list `Must`, one that agrees into `Yes`, a list of people refused into `Refused` too.** One that may go is written into `MayGo` in `tests/Contracts/Writers.cs`. Contracts fails for a word that is in none of them, but can't tell whether it is in the right one. Lengths are UTF-8 bytes.
 6. A list sent by its number (gestures, toys, leash skins, statuses, ...) only grows at the end.
-7. Add a case to `tests/Contracts/Wire.cs`. Contracts only counts words the older versions don't have, so what a new one means needs a suite of its own, as `stl` has in `tests/Statuses`.
+7. Add a case to `tests/Contracts/Wire.cs`: a writer that no case hears fails. Contracts only counts words the older versions don't have, so what a new one means needs a suite of its own, as `stl` has in `tests/Statuses`.
 
 ### Something kept per actor
 

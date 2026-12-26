@@ -147,10 +147,12 @@ What was decided for 0.1.1933:
 | A meant contract change is written down | So that the reason is found later | Add the line the test prints, with its why, to `tests/Contracts/reference/differences.txt` |
 | An IPC gate answers from another thread as it always has | Other plugins may count on it | From another thread most give the safe answer and do nothing; a few have always answered (`anyThread`: [architecture.md, 5.35](architecture.md#535-ipcgates-what-other-plugins-can-call)). `Anim.Send` is one of those and shouldn't be, by reading: refusing it there is the maintainer's to decide |
 | `Settings` stays one class, the wire text stays built by hand | The field names are the file, the presets and part of the IPC. Splitting shows no gain | - |
+| What is new in your state is told by comparing the text, not by a flag of each feature | What is written comes from settings and fields set in many windows and over IPC. One forgotten flag, and pairs would never hear of a refusal | Each feature says when it has changed, as was planned. The writers were made cheap instead (48c69c13) |
+| A writer of your state that throws keeps its last words, the others go on | Before, nothing at all was sent then, also no refusal of another feature. Left out, its words would read as "no" or "over" | `StateOut.Write`, 164ef66e |
 
 ### What a state leaves out when it is too long
 
-Commits 13cbaa3, eb09284 and f2b2e9e, `HandsState` and `SendHands` in `RemoteHands.cs`, `StateTrim.cs`. Length is counted in UTF-8 bytes. A state that fits is unchanged to the byte. Otherwise these go, in this order, until it fits:
+Commits 13cbaa3, eb09284 and f2b2e9e, `StateOut.cs` (since ac00ed40) and `StateTrim.cs`. Length is counted in UTF-8 bytes. A state that fits is unchanged to the byte. Otherwise these go, in this order, until it fits:
 
 1. props;
 2. how things of yours look: tip, cum style, plaps, react, lips, how leashes sit;
@@ -169,7 +171,7 @@ The first three levels hold only what a pair keeps as it was, or has something o
 
 When receiving, `ReceiveState` is a list of parts (`Part`). Consent, touch, hair and "let go" are read first. Each part has its own guard, so one broken part costs only that part.
 
-**For you:** a new word gets its own `Part`. Don't read it inside another feature's part. If it refuses, counts or agrees to something, put it into the lists in `StateTrim.cs`: otherwise it is left out like any other, and no suite notices.
+**For you:** a new word gets its own `Part`. Don't read it inside another feature's part. If it refuses, counts or agrees to something, put it into the lists in `StateTrim.cs`: otherwise it is left out like any other. Contracts asks for a decision on every word, not whether it is the right one.
 
 ### What pairs send has a limit
 
