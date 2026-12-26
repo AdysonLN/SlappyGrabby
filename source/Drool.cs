@@ -6,14 +6,15 @@ namespace GrabbySlappy;
 
 // The existing model reserves slots 4 and 5 for Thin film. Hide all unused
 // geometry and simulate a single film strand on the tongue tip or lower lip.
-public sealed partial class Plugin {
+internal sealed partial class Drool(Settings mainConfig, ActorSettings whose, Faces faces, FluidPick fluidPick,
+    KeptDrawing.Needs.StandIn standInFor, Func<nint, CrowdOne?> crowdOf, Func<Settings> editingSettings, Func<bool> grabOverlayUp, Action<nint> saveSpot) {
     internal const string DroolType = "drool2";
     private const int DroolDrops = 16, DroolStrands = 6, DroolPoints = 8;
     private const string DroolLook = DroolType + "/clear";
     private const float FilmSpeed = 1.4f;
     private const int FilmSlot = 4;
 
-    internal sealed class DroolStrand {
+    private sealed class DroolStrand {
         public readonly Vector3[] Offsets = new Vector3[DroolPoints];
         public readonly Vector3[] Bend = new Vector3[DroolPoints];
         public readonly Vector3[] BendRate = new Vector3[DroolPoints];
@@ -21,9 +22,9 @@ public sealed partial class Plugin {
         public float Seg, Mass, SnapAt, Pinch, Width, Lifetime;
         public double Start, BrokeAt;
     }
-    internal sealed class DroolDrop { public bool On, Down; public Vector3 At, Speed; public float Size, Floor; public double Since; }
+    private sealed class DroolDrop { public bool On, Down; public Vector3 At, Speed; public float Size, Floor; public double Since; }
 
-    internal sealed class DroolRun {
+    private sealed class DroolRun {
         public readonly DroolStrand[] Strands = MakeDroolStrands();
         public readonly DroolDrop[] Drops = MakeDroolDrops();
         public double LastAt, NextStrand, FloorAt, SimAt;
@@ -32,35 +33,30 @@ public sealed partial class Plugin {
     }
     private readonly Random droolRandom = new();
 
-    private sealed class DroolRuns {
-        private readonly Dictionary<nint, (Faces.ForDrool Face, DroolRun? Run)> people = ByAddress.Map<(Faces.ForDrool, DroolRun?)>();
+    private readonly Dictionary<nint, (Faces.ForDrool Face, DroolRun? Run)> droolRuns = ByAddress.Map<(Faces.ForDrool, DroolRun?)>();
 
-        internal void OnFace(nint who, Faces.ForDrool? face) {
-            if(face == null) { people.Remove(who); return; }
-            people[who] = (face.Value, people.GetValueOrDefault(who).Run);
-        }
-
-        public Dictionary<nint, (Faces.ForDrool Face, DroolRun? Run)>.Enumerator GetEnumerator() => people.GetEnumerator();
-        internal void Keep(nint who, DroolRun? run) => people[who] = (people[who].Face, run);
+    internal void OnFace(nint who, Faces.ForDrool? face) {
+        if(face == null) { droolRuns.Remove(who); return; }
+        droolRuns[who] = (face.Value, droolRuns.GetValueOrDefault(who).Run);
     }
 
-    private readonly DroolRuns droolRuns = new();
+    private void Keep(nint who, DroolRun? run) => droolRuns[who] = (droolRuns[who].Face, run);
 
-    internal static DroolStrand[] MakeDroolStrands() { var a = new DroolStrand[DroolStrands]; for(var i = 0; i < a.Length; i++) a[i] = new DroolStrand(); return a; }
-    internal static DroolDrop[] MakeDroolDrops() { var a = new DroolDrop[DroolDrops]; for(var i = 0; i < a.Length; i++) a[i] = new DroolDrop(); return a; }
+    private static DroolStrand[] MakeDroolStrands() { var a = new DroolStrand[DroolStrands]; for(var i = 0; i < a.Length; i++) a[i] = new DroolStrand(); return a; }
+    private static DroolDrop[] MakeDroolDrops() { var a = new DroolDrop[DroolDrops]; for(var i = 0; i < a.Length; i++) a[i] = new DroolDrop(); return a; }
 
     /// <summary>(The bone update, after the faces) the strands and drops a frame on, onto the stand-in.</summary>
-    private void ApplyDrool() {
+    internal void ApplyDrool() {
         var now = clock.Elapsed.TotalSeconds;
         if(posedDroolPick is { } pick && pick.Preview.FacePosed)
             pick.Run = DrawDrool(pick.Actor, Faces.ForDrool.Of(pick.Preview), pick.Run, pick);
         foreach(var (who, person) in droolRuns) {
             var run = posedDroolPick?.Actor == who ? null : DrawDrool(who, person.Face, person.Run, null);
-            if(run != person.Run) droolRuns.Keep(who, run);
+            if(run != person.Run) Keep(who, run);
         }
 
         DroolRun? DrawDrool(nint who, Faces.ForDrool face, DroolRun? run, DroolPick? picker) {
-            if(!config.Enabled || !face.Wanted || !face.Posed || !ObjectAlive(who) || (DrawnLalafell(who) && !face.Idle)) return null;   // (a Lalafell: an idle face's - silly, not a DPS's)
+            if(!whose.Yours().Enabled || !face.Wanted || !face.Posed || !Presence.Has(who) || (DrawnLalafell(who) && !face.Idle)) return null;   // (a Lalafell: an idle face's - silly, not a DPS's)
             if(run == null && (face.Stopping || face.Show < .45f)) return null;
             // (only close by and on the screen: within 4 m of the camera to start - kept to 4.5 m once going, so it
             // doesn't flicker at the edge)
@@ -94,7 +90,7 @@ public sealed partial class Plugin {
         AdvanceDrool(run, now, stopping, tip, size);
 
         // onto the stand-in (material alpha alone renders solid in game: the original character fade for translucency)
-        if(!StandInFor(who, FluidSlots.Drool, DroolLook, tip, 2f, 0.70f, out var stand)) return;
+        if(!standInFor(who, FluidSlots.Drool, DroolLook, tip, 2f, 0.70f, out var stand, nameof(ApplyDroolFor))) return;
         for(var k = 0; k < DroolDrops; k++) {
             var d = droolDrops[k];
             if(!d.On) { PutShotBone(stand, k, tip, Quaternion.Identity, new Vector3(0.0001f)); continue; }
@@ -128,7 +124,7 @@ public sealed partial class Plugin {
 
     // At the lip a broad attachment, then a thinning thread and a narrow neck just
     // above the bead. After separation the remnant contracts back to the attachment.
-    internal static float DroolRadius(DroolStrand s, int k, double now) {
+    private static float DroolRadius(DroolStrand s, int k, double now) {
         var growth = Math.Clamp((float)(now - s.Start) / .32f, .06f, 1f);
         var recoil = s.BrokeAt < 0 ? 0f : Math.Clamp((float)(now - s.BrokeAt) / .23f, 0, 1);
         var length = Math.Clamp(s.Seg * (DroolPoints - 1) / s.SnapAt, 0, 1);
@@ -146,7 +142,7 @@ public sealed partial class Plugin {
         return MathF.Max(.001f, s.Width * growth * scale * (1 - recoil * recoil));
     }
 
-    internal static float DroolEndScale(DroolStrand s) => .74f + .26f * s.Mass;
+    private static float DroolEndScale(DroolStrand s) => .74f + .26f * s.Mass;
 
     private void StartDroolStrand(DroolRun run, double time, float size) {
         var s = run.Strands[FilmSlot];
@@ -163,7 +159,7 @@ public sealed partial class Plugin {
         run.NextStrand = double.PositiveInfinity;
     }
 
-    internal static void StretchDrool(DroolStrand s, double elapsed, float size) {
+    private static void StretchDrool(DroolStrand s, double elapsed, float size) {
         var age = Math.Clamp((float)elapsed / s.Lifetime, 0f, 1f);
         var t = Math.Clamp((age - .025f) / .975f, 0f, 1f);
         var extension = .74f * (1f - (1f - t) * (1f - t) * (1f - t)) + .26f * t * t * t * t;
@@ -175,7 +171,7 @@ public sealed partial class Plugin {
 
     // Work in a translating frame with gravity still pointing down. Filter the
     // attachment velocity, then limit the acceleration passed to the film.
-    internal static Vector3 DroolLoad(DroolRun run, Vector3 anchor, float size, float dt) {
+    private static Vector3 DroolLoad(DroolRun run, Vector3 anchor, float size, float dt) {
         var velocity = (anchor - run.StepAnchor) / dt;
         run.StepAnchor = anchor;
         var limit = 1.5f * size;
@@ -191,7 +187,7 @@ public sealed partial class Plugin {
 
     // Damped slopes keep the film continuous. The heavier end responds later.
     // Vertical motion changes length slightly and cannot flip the strand over.
-    internal static void BendDrool(DroolStrand s, Vector3 load, float clearance, float dt) {
+    private static void BendDrool(DroolStrand s, Vector3 load, float clearance, float dt) {
         for(var i = 1; i < DroolPoints; i++) {
             var t = i / (DroolPoints - 1f);
             var frequency = 32f - 15f * t * s.Mass;

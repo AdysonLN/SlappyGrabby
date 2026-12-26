@@ -17,7 +17,7 @@ public sealed partial class Plugin {
 
 
     /// <summary>A bone's current transform (model space), as posed now (springs included).</summary>
-    private unsafe bool CurrentTransform(nint actor, Body body, string name, out Vector3 at, out Quaternion turn, out Vector3 scale) {
+    internal static unsafe bool CurrentTransform(nint actor, Body body, string name, out Vector3 at, out Quaternion turn, out Vector3 scale) {
         at = default; turn = Quaternion.Identity; scale = Vector3.One;
         var pose = Pose(actor, out _);
         if(pose == null) return false;

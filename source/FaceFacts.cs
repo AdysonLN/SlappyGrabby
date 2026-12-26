@@ -62,7 +62,7 @@ internal record struct FaceFacts {
 public sealed partial class Plugin {
     /// <summary>(The bone update, before the mouth's) the faces: what's so of everybody, and worn.</summary>
     private void ApplyFaceMoods() {
-        var picking = BeginDroolPickFrame();
+        var picking = drool.BeginDroolPickFrame();
         using var lent = Spare.Map(out Dictionary<nint, FaceFacts> facts);
         if(config.Enabled) {
             FaceRoles(facts);
@@ -75,9 +75,9 @@ public sealed partial class Plugin {
             MayWearIdle(facts);
         }
         foreach(var (who, _) in faces) FactsOf(facts, who);
-        if(picking != null) FactsOf(facts, picking.Actor);
+        if(picking is { } pick) FactsOf(facts, pick.Actor);
         foreach(var who in facts.Keys) FillFacts(who, ref CollectionsMarshal.GetValueRefOrNullRef(facts, who));
-        faces.Step(facts, picking == null ? null : (picking.Actor, picking.Preview, picking.Tongue));
+        faces.Step(facts, picking);
     }
 
     /// <summary>(Render, after the game's own - every plugin done with the bones) the bones as they're drawn.</summary>

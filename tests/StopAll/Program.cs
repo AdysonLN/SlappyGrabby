@@ -146,10 +146,10 @@ internal static class Program {
             h["dpsBeforeGpose"] = Headless.Field(h.Get("scene")!.GetType(), "Dps")!.GetValue(h.Get("scene"));
             int BeforeGpose() => (int)h.Get("dpsBeforeGpose")!.GetType().GetProperty("Count", Headless.Any)!.GetValue(h.Get("dpsBeforeGpose"))!;
             var (before, kept) = (Going(), BeforeGpose());
-            if(!Headless.Older) h.Call("PickIdleDrool", Me.Address, false);
-            var picking = !Headless.Older && (bool)h.Call("PickingOn", Me.Address)!;
+            if(!Headless.Older) h.Call("drool.PickIdleDrool", Me.Address, false);
+            var picking = !Headless.Older && (bool)h.Call("drool.PickingOn", Me.Address)!;
             var told = Failing(() => call(h));
-            if(!Headless.Older) Check($"{why}: the drool pick ends even without the UI reset", picking && !(bool)h.Call("PickingOn", Me.Address)!);
+            if(!Headless.Older) Check($"{why}: the drool pick ends even without the UI reset", picking && !(bool)h.Call("drool.PickingOn", Me.Address)!);
             Check($"{why}: nothing's going on any more", before == "Carries, DpsLinks, Kisses, Mouths, Strokes" && Going() == "" && told.Count == 0, $"{before} -> {Going()} {string.Join(" / ", told)}");
             Check($"{why}: ...nor is there a DPS to take into GPose", kept == 1 && BeforeGpose() == 0, $"{kept} -> {BeforeGpose()}");
         }

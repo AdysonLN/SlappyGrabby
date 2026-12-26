@@ -94,7 +94,7 @@ Bones | fluids: who to measure | jets.MeasureFluidSpots
 Bones | climax: shots | ApplyClimax
 Bones | flood | flood.ApplyFlood
 Bones | string drip | strings.ApplyStringDrip
-Bones | drool | ApplyDrool
+Bones | drool | drool.ApplyDrool
 Bones | pull out | pullOutRope.ApplyPullOut
 Bones | drip pools | puddles.TidyDripPools
 Bones | kept cum: bodies | keptFluid.ApplyKeptCum
@@ -220,7 +220,7 @@ UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
 UiOn | prop offers | DrawRpOffers
 UiOn | passed out bubble | passedOutBubble.Draw
 UiOn | face pose export | facePose.Update
-UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || UpdateDroolPick() || signGizmoBusy) return; if(! UpdateDpsPick() && ! UpdatePenisTipPick() && ! fluidPick.UpdateFluidPick() && ! UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); } | EndGrab
+UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(! UpdateDpsPick() && ! UpdatePenisTipPick() && ! fluidPick.UpdateFluidPick() && ! UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); } | EndGrab
 UiOn | zoom lock | UpdateZoomLock
 UiOn | hand debug | DrawHandDebug
 UiOn | action watch | WatchActions | () => ActionWatch.Now?.Forget()

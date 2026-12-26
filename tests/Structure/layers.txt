@@ -123,6 +123,7 @@
   DangleJoints
   DrawnBone
   DrawnNow
+  DroolMesh
   FaceFitted
   FingerShape
   FirstTouch
@@ -292,6 +293,7 @@
   DrinkTip
   DripPool
   Drips
+  Drool
   DroolPicking
   DuoGoal
   DuoPose
@@ -615,9 +617,6 @@
   DpsPresets.cs
   DpsRates.cs
   DpsRestHands.cs
-  Drool.cs
-  DroolMesh.cs
-  DroolPick.cs
   ElbowHandle.cs
   FaceCapture.cs
   FaceFacts.cs
@@ -884,6 +883,7 @@ plain data, read once from a file or a model and then only asked:
 plain data, what is known of a skeleton, a body or a skin (docs/refactor/architecture.md, rule 15):
   Body
   CreatureSkins.CreatureCloud
+  DroolMesh.DroolSurface
   KeptSkin
   Measured
   MeasuredOutfit

@@ -291,7 +291,7 @@ public sealed partial class Plugin {
             var now = TongueStyleOn(config);
             if(now && !was) config.IdleFaceTongue = true;
             else if(was && !now) config.IdleFaceTongue = false;
-            if(IdleLookFor(config.IdleFace) == null && !(config.IdleFaceCombine && IdleLookFor(config.IdleFaceMouth) != null)) plugin.StopPicking();
+            if(IdleLookFor(config.IdleFace) == null && !(config.IdleFaceCombine && IdleLookFor(config.IdleFaceMouth) != null)) plugin.drool.StopPicking();
         }
 
         /// <summary>How strongly it's worn: one bar for the whole face, or each part its own.</summary>
@@ -361,7 +361,7 @@ public sealed partial class Plugin {
                 if(RoundToggle("##headdrool", new Vector2(room.X + 3 * r + gap, y), config.IdleFaceDrool, DroolBlue,
                     config.IdleFaceDrool ? "Drool: on" : "Drool: off", (d, c, col) => Look.IconText(d, c, FontAwesomeIcon.Tint, col, .7f))) {
                     config.IdleFaceDrool = !config.IdleFaceDrool;
-                    if(!config.IdleFaceDrool) plugin.StopPicking();
+                    if(!config.IdleFaceDrool) plugin.drool.StopPicking();
                     changed = true;
                 }
             })) return;
@@ -386,25 +386,25 @@ public sealed partial class Plugin {
             var droolOn = config.IdleFaceDrool;
             var who = plugin.fluidPick.FluidPickWho();
             var pickTongue = config.IdleFaceTongue;   // (the tongue out: its tip - else the lip)
-            var picking = plugin.PickingOn(who);
+            var picking = plugin.drool.PickingOn(who);
             var pickSize = new Vector2(big.Y, big.Y);
             var droolFill = Vector4.Lerp(Look.ActionBackground, DroolBlue, 0.42f);
             if(Look.ActionButton("##idlefacedrool", FontAwesomeIcon.Tint, "Drool", droolOn ? big - new Vector2(pickSize.X, 0) : big, droolOn, DroolBlue, droolFill)) {
                 config.IdleFaceDrool = !droolOn;
-                if(!config.IdleFaceDrool) plugin.StopPicking();
+                if(!config.IdleFaceDrool) plugin.drool.StopPicking();
                 changed = true;
             }
             if(ImGui.IsItemHovered()) PluginTip.Text("Drips from the lips or the tip of the extended tongue.");
             if(droolOn) {
-                plugin.Shown();
+                plugin.drool.Shown();
                 ImGui.SameLine(0, 0);
                 ImGui.BeginDisabled(who == 0);
                 if(Look.ActionButton("##idledroolpick", picking ? FontAwesomeIcon.Times : FontAwesomeIcon.Crosshairs, null, pickSize, picking, DroolBlue, droolFill))
-                    plugin.PickIdleDrool(who, pickTongue);
+                    plugin.drool.PickIdleDrool(who, pickTongue);
                 if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
                     // (the spot back to as it comes)
                     if(pickTongue) config.FaceTongueRest = SettingsDefaults.FaceTongueRest; else config.FaceLipRest = SettingsDefaults.FaceLipRest;
-                    plugin.StopPicking();
+                    plugin.drool.StopPicking();
                     changed = true;
                 }
                 ImGui.EndDisabled();
@@ -477,7 +477,7 @@ public sealed partial class Plugin {
             config.IdleFaceTongueSide = SettingsDefaults.IdleFaceTongueSide;
             config.IdleFaceTongue = SettingsDefaults.IdleFaceTongue;
             config.IdleFaceDrool = SettingsDefaults.IdleFaceDrool;
-            plugin.StopPicking();
+            plugin.drool.StopPicking();
             changed = true;
         }
 

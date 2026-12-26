@@ -5,7 +5,9 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+internal static class DroolMesh {
+    internal const string TongueEnd = "j_f_bero_03";   // (the tongue's last bone)
+
     // The face is read with the same model masks, rest skeleton and race
     // deformations as the body. Keep its selectable surfaces separate.
     internal sealed class DroolSurface {
@@ -20,6 +22,8 @@ public sealed partial class Plugin {
             surface.Points[B].Rest * Blend.Y + surface.Points[C].Rest * Blend.Z;
         public Vector3 Position(Vector3[] points) => points[A] * Blend.X + points[B] * Blend.Y + points[C] * Blend.Z;
     }
+
+    internal static bool ValidDroolRest(Vector3 p) => p.LengthSquared() is > 0 and < 25;
 
     internal static bool IsTongueBone(string name) =>
         name.StartsWith("j_f_bero_", StringComparison.Ordinal) || name.StartsWith("j_bero_", StringComparison.Ordinal);
@@ -96,7 +100,7 @@ public sealed partial class Plugin {
     }
 
     // Read the face after it's worn, even if a body picker cached earlier transforms.
-    private unsafe Vector3 DroolVertex(nint actor, hkaPose* pose, Dictionary<string, int> names, HandPoint point) {
+    internal static unsafe Vector3 DroolVertex(nint actor, hkaPose* pose, Dictionary<string, int> names, HandPoint point) {
         var result = Vector3.Zero;
         var total = 0f;
         for(var k = 0; k < point.Bones.Length; k++) {

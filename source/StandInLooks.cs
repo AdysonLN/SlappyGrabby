@@ -75,7 +75,7 @@ internal sealed class StandInLooks(ActorSettings whose, FilesAhead filesAhead, P
 
     /// <summary>A look's material, made by the settings.</summary>
     internal byte[] Material(string id) {
-        if(TypePart(id) == DroolType) return BuildSkinMaterial(new LeashSkinLook(), seeThrough: true, drool: true);
+        if(TypePart(id) == Drool.DroolType) return BuildSkinMaterial(new LeashSkinLook(), seeThrough: true, drool: true);
         // (the handle a colour of its own: the leather that colour - picked as you see it, the table's is linear)
         var look = Look(SkinPart(id)).Copy();
         if(HandlePart(id) is { } handle) look.Leather = new Vector3(MathF.Pow(handle.X, 2.2f), MathF.Pow(handle.Y, 2.2f), MathF.Pow(handle.Z, 2.2f));
@@ -155,7 +155,7 @@ internal sealed class StandInLooks(ActorSettings whose, FilesAhead filesAhead, P
             // (a see-through toy: the model's vertex colours' alpha is how solid it's drawn, as the cum's - a copy with it set)
             if(Array.IndexOf(ToyTypes, type) >= 0 && ToySolidOf(SkinPart(key)) is { } toySolid) file = ToyModelSolid(file, type, toySolid);
             paths[LeashModelPath] = file;
-            if(type == DroolType) {
+            if(type == Drool.DroolType) {
                 foreach(var map in DroolMaps) paths[DroolTexturePath + map] = Resource(map);
             } else if(CumType(type)) { paths[DripNormalPath] = WriteDripNormal(); paths[CumIdPath] = WriteCumId(); }
             else if(Array.IndexOf(ToyTypes, type) >= 0 && ToySolidOf(SkinPart(key)) is { } solid) paths[ToyNormalPath(solid)] = WriteDripNormal(solid);   // (a see-through toy)

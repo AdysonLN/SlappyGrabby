@@ -6,6 +6,7 @@ global using static GrabbySlappy.DrawnModel;
 global using static GrabbySlappy.LineUpBones;
 global using static GrabbySlappy.SkinLibrary;
 global using static GrabbySlappy.CreatureSkins;
+global using static GrabbySlappy.DroolMesh;
 global using static GrabbySlappy.SkinNow;
 global using static GrabbySlappy.MeasuredBodies;
 global using static GrabbySlappy.PenisMeasure;

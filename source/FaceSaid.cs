@@ -116,8 +116,6 @@ internal static class FaceSaid {
 
     // ---------------------------------------------------------------- where the drool hangs
 
-    internal static bool ValidDroolRest(Vector3 p) => p.LengthSquared() is > 0 and < 25;
-
     internal static string DroolRestState(string key, Vector3 p) => ValidDroolRest(p)
         ? FormattableString.Invariant($",\"{key}\":[{p.X:0.########},{p.Y:0.########},{p.Z:0.########}]") : string.Empty;
 

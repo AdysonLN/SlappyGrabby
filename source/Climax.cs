@@ -20,8 +20,8 @@ public sealed partial class Plugin {
     /// <summary>Cum shown at all (DPS > Cum, on unless turned off) - yours, the settings' own.</summary>
     private bool CumOn => mainConfig.CumOn;
     private string CumShotLook => LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
-    internal static bool CumType(string type) => type == Drips.DripType || type == CumShotType || type == CumSplatType || type == Shots.CumStrandType || type == Jets.SquirtType || type == Jets.MilkType || type == DroolType;
-    internal static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == Jets.SquirtType || type == Jets.MilkType || type == DroolType;   // (on the cum skeleton: all its bones)
+    internal static bool CumType(string type) => type == Drips.DripType || type == CumShotType || type == CumSplatType || type == Shots.CumStrandType || type == Jets.SquirtType || type == Jets.MilkType || type == Drool.DroolType;
+    internal static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == Jets.SquirtType || type == Jets.MilkType || type == Drool.DroolType;   // (on the cum skeleton: all its bones)
 
     private double climaxAt = -100;
     private int climaxPulseNext;

@@ -156,6 +156,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PullOutRope pullOutRope;
     private readonly Jets jets;
     private readonly FluidPick fluidPick;
+    private readonly Drool drool;
     internal readonly KeptFluid keptFluid;
     internal readonly Puddles puddles;
     private readonly Sweeps sweeps;
@@ -185,7 +186,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         hairFalls = new HairFalls(actor => looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default);
         heldFaces = new HeldFaces(scene, remotes);
         facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);
-        faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver), droolRuns.OnFace);
+        faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver), (who, face) => drool!.OnFace(who, face));
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
         unsafe {
             cages = new Cages(() => mainConfig.Cages, RemoteFor, who => SceneMode && actorSettings.Own(who) is { } own ? own : null, SettingsFor, HipFrame);
@@ -251,10 +252,13 @@ public sealed partial class Plugin : IDalamudPlugin {
                 Forget = who => phoneFace.Remove(who),
             });
         }
-        var (lists, drool) = (new PickList(), DroolForPhone());
-        wornFace = new WornFace(mainConfig, Save, drool.Drop);
+        fluidPick = new FluidPick(skinNow, whose, Save, SkinPointsNow);
+        drool = new Drool(mainConfig, whose, faces, fluidPick, StandInFor, phoneCrowd.Of, () => EditingSettings, () => grabOverlayUp,
+            who => { if(EditingAnActor) RebuildStyle(who); else Save(); });
+        var (lists, droolSpots) = (new PickList(), drool.ForPhone());
+        wornFace = new WornFace(mainConfig, Save, droolSpots.Drop);
         phoneFaces = new PhoneFaces(mainConfig, wornFace, heldFaces, SignShown, Save, () => { EndSignDrag(); mySign = 0; });
-        crowdList = new CrowdList(mainConfig, phoneCrowd, wornFace, lists, drool, SignShown, Save, EndSignDrag);
+        crowdList = new CrowdList(mainConfig, phoneCrowd, wornFace, lists, droolSpots, SignShown, Save, EndSignDrag);
         cumAim = new CumAim(scene, keptOwners, new() {
             ClimaxOn = () => ClimaxOn, ShotTargets = () => shots!.ShotTargets(), PoseActors = DpsPoseActors,
             SkinPoints = (actor, cloud, points) => SkinPointsNow(actor, cloud, points), LocalOrPair = who => LocalOne(who) || RemoteFor(who) != null,
@@ -314,7 +318,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         drips = new Drips(mainConfig, whose, holeSpots, scene, names, fluidLooks, puddles, strings, propModels, StandInChecked, IsActor, RemoteFor);
         flood = new Flood(mainConfig, whose, holeSpots, openHoles, bellies, fluidLooks, keptFluid, drips, StandInFor);
         pullOutRope = new PullOutRope(mainConfig, whose, holeSpots, scene, shots, flood, drips, strings, PenisTipWorld, () => CumShotLook, StandInFor);
-        fluidPick = new FluidPick(skinNow, whose, Save, SkinPointsNow);
         jets = new Jets(mainConfig, whose, scene, holeSpots, testToy, fluidPick, propModels, puddles, remotes, legMeasure, new() {
             SettingsFor = SettingsFor, RemoteFor = RemoteFor, SceneMode = () => SceneMode, IsActor = IsActor,
             PosedPairOrSelf = who => actorSettings.IsPairCopy(who) || ReferenceEquals(actorSettings.Own(who), mainConfig),   // (a pair's copy, or your own character, posed as someone else)
@@ -390,7 +393,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(dangleWindow);
         idleFaceWindow = new IdleFaceWindow(this);
         windows.AddWindow(idleFaceWindow);
-        phonePoses = new PhonePoseBar(mainConfig, phoneFaces, wornFace, heldFaces, lists, drool, idleFaceWindow, kind => ResetSignEdit(kind, phone: true), Save);
+        phonePoses = new PhonePoseBar(mainConfig, phoneFaces, wornFace, heldFaces, lists, droolSpots, idleFaceWindow, kind => ResetSignEdit(kind, phone: true), Save);
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
         characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, HiddenForClone);
