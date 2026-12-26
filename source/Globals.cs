@@ -2,5 +2,6 @@
 global using static GrabbySlappy.Plugin;
 global using static GrabbySlappy.Skeletons;
 global using static GrabbySlappy.SkinLibrary;
+global using static GrabbySlappy.MeasuredBodies;
 global using static GrabbySlappy.SoundEngine;
 global using static GrabbySlappy.SoundClips;

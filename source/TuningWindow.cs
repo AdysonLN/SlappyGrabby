@@ -253,7 +253,7 @@ public sealed partial class Plugin {
             changed |= UiToggle("Penis grip follows the arm", ref config.PenisAdaptiveGrip);
             if(ImGui.IsItemHovered()) PluginTip.Text("On: the hand wraps it as a hand would from wherever your arm comes - in front, behind, the side, above,\nyour own - the thumb toward the tip or the base. Off: always the one grip from the animation.");
             if(config.PenisAdaptiveGrip) changed |= Slider("Penis grip slant (deg)", ref config.PenisGripTilt, 0f, 60f, "%.0f", "How slanted the hand is along the shaft (the thumb's way) - a little more the more your arm runs along it (30 at most).");
-            if(!string.IsNullOrEmpty(plugin.measureNote)) ImGui.TextDisabled(plugin.measureNote);
+            if(!string.IsNullOrEmpty(measureNote)) ImGui.TextDisabled(measureNote);
             changed |= UiToggle("Snap hands to the skin", ref config.SnapToSkin);
             if(ImGui.IsItemHovered()) PluginTip.Text("The palm lands on the real skin (read from your models) and lies flat on it;\n" +
                 "the fingers curl until they touch it. The wheel then moves the palm closer / further.");
@@ -262,7 +262,7 @@ public sealed partial class Plugin {
                 "hand and finger bones, carried down the chain) are undone, so the arm is drawn exactly as posed.\nOff: the hand is aimed around them instead (less exact).");
             changed |= UiToggle("Wrap fingers", ref config.WrapFingers);
             if(ImGui.IsItemHovered()) PluginTip.Text("On: each finger bends (only its own way) until it touches the tube.\nOff: the animation's grip as it is, the hand just sits at the measured thickness.");
-            if(ImGui.Button("Measure again")) plugin.ForgetMeasurements();
+            if(ImGui.Button("Measure again")) { ForgetMeasurements(); plugin.oralPenisWas.Clear(); }
             if(ImGui.IsItemHovered()) PluginTip.Text("Forgets the measured thickness; it's measured again on the next grab (after changing body mods).");
             changed |= UiToggle("Flip palm", ref config.FlipPalm);
             if(ImGui.IsItemHovered()) PluginTip.Text("If the back of the hand faces the part instead of the palm.");

@@ -48,7 +48,7 @@ public sealed partial class Plugin {
     // (whoever the shots in the air could land on, for the UI to have measured: written by the bone update, a new array each time)
     private volatile nint[] shotPeople = [];
     private readonly Dictionary<nint, ShotBody> shotBodies = ByAddress.Map<ShotBody>();
-    private readonly Dictionary<nint, (int Frame, Matrix4x4 Shift)> hungShifts = new();
+    internal static readonly Dictionary<nint, (int Frame, Matrix4x4 Shift)> hungShifts = new();
 
     private const float ShotLooksWithin = 2.5f;    // (m from the way: whoever's further isn't looked at)
     private const float ShotPointWithin = 0.08f;   // (m, at rest: the skin point a landed piece also has is this near, or it doesn't land)
@@ -260,7 +260,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the face, the ears, the hair, a tail
 
     /// <summary>(The bone update) a bone of another of their skeletons as it'll be drawn (model space).</summary>
-    private unsafe bool HungBoneNow(Body body, hkaPose* pose, string name, out Matrix4x4 now) {
+    internal static unsafe bool HungBoneNow(Body body, hkaPose* pose, string name, out Matrix4x4 now) {
         now = default;
         if(!CachedAnyBone(body.Actor, name, out var hung, out var index) || !BoneNow(hung, index, out var t)) return false;
         now = ToMatrix(V(t.Translation), Q(t.Rotation), V(t.Scale)) * HungShift(body, pose, hung);
@@ -271,7 +271,7 @@ public sealed partial class Plugin {
     /// body has the bone it hangs on by now: a crouch, a kiss or the phone moves the body's bones alone. By the head bone (a
     /// tail: the hips') both have; nothing where they're together already. All that goes by the measured surface takes
     /// these bones through here - the hit, the place it was met, the eyes - and nothing else does.</summary>
-    private unsafe Matrix4x4 HungShift(Body body, hkaPose* pose, hkaPose* hung) {
+    internal static unsafe Matrix4x4 HungShift(Body body, hkaPose* pose, hkaPose* hung) {
         if(!OnBoneThread || hung == null || hung == pose || hung->Skeleton == null) return Matrix4x4.Identity;   // (off it: SkinBoneNow and the measured bones have it in)
         if(hungShifts.TryGetValue((nint)hung, out var known) && known.Frame == renderFrame) return known.Shift;
         if(hungShifts.Count > 64) hungShifts.Clear();
@@ -290,7 +290,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update) one of the body's own bones as it'll be drawn - as SkinBoneNow has it.</summary>
-    private unsafe bool BodyBoneNow(Body body, hkaPose* pose, int index, out Matrix4x4 now) {
+    internal static unsafe bool BodyBoneNow(Body body, hkaPose* pose, int index, out Matrix4x4 now) {
         now = default;
         // (your head hidden in first person: as posed, before it's hidden again - as drawn it's down in the neck)
         var hidden = PovHidden(pose, index);
@@ -305,7 +305,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A bone as posed now - your hidden head's as it is without that.</summary>
-    private unsafe bool BoneNow(hkaPose* pose, int index, out hkQsTransformf t) {
+    internal static unsafe bool BoneNow(hkaPose* pose, int index, out hkQsTransformf t) {
         t = default;
         if(pose == null || index < 0) return false;
         if(pose->ModelInSync == 0 || !PeekModel(pose, index, out t)) {

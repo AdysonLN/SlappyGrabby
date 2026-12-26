@@ -164,6 +164,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         PresenceStart();
         Presence.Gone += who => { if(gposeEditing == who) gposeEditing = 0; };
         UseSkins(() => config.SurfaceSkin, HeldBy);
+        UseMeasured(new() {
+            Wanted = () => config.MeasuredSpots, On = () => config.Enabled, Ready = () => LibrariesReady, Tied = MeasuredTied,
+            MayGrab = who => IsPair(who) || LocalOne(who) || StrangersTest, ShotAt = MeasuredShotAt, Who = Who,
+        });
         SkinDropped += who => {
             dpsTips.Remove(who);
             toyNippleRest.Remove(who);

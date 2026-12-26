@@ -226,27 +226,27 @@ public sealed partial class Plugin {
         }
     }
 
-    private readonly ConcurrentDictionary<nint, Measured> measured = new();
-    private readonly ConditionalWeakTable<BodyMeasures, MeasuredOutfit> measuredOutfits = new();
-    private KeyValuePair<nint, Measured>[] measuredNow = [];   // (measured as a list, made again when someone came or went)
-    private bool measuredChanged;                              // (someone did since)
-    private readonly nint[] measuredOrder = new nint[MeasuredMost];
-    private LiveCrowd? measuredCrowd;
-    private CharacterCapture? measuredCapture;
-    private uint measuredArea;
-    private int measuredFrame;
-    private nint measuredSelf, measuredTarget;
-    private nint[] measuredShot = [];   // (who a shot could land on now, or in a moment: MeasuredAskShot - a new array each time)
+    internal static readonly ConcurrentDictionary<nint, Measured> measured = new();
+    internal static readonly ConditionalWeakTable<BodyMeasures, MeasuredOutfit> measuredOutfits = new();
+    internal static KeyValuePair<nint, Measured>[] measuredNow = [];   // (measured as a list, made again when someone came or went)
+    internal static bool measuredChanged;                              // (someone did since)
+    internal static readonly nint[] measuredOrder = new nint[MeasuredMost];
+    internal static LiveCrowd? measuredCrowd;
+    internal static CharacterCapture? measuredCapture;
+    internal static uint measuredArea;
+    internal static int measuredFrame;
+    internal static nint measuredSelf, measuredTarget;
+    internal static nint[] measuredShot = [];   // (who a shot could land on now, or in a moment: MeasuredAskShot - a new array each time)
 
     /// <summary>That character's measured body, asked for by this: null while there's none (being read, too many others, not
     /// allowed, the setting off). Its Shape and Parts are there when it is. <paramref name="ask"/> false: only if it's there
     /// already (for what's asked about everyone near: a crowd would take the places there are).</summary>
-    private Measured? MeasuredFor(nint actor, bool ask = true) =>
+    internal static Measured? MeasuredFor(nint actor, bool ask = true) =>
         MeasuredAsk(actor, ask) is { Good: true, Body: not null } m ? m : null;
 
     /// <summary>The same, there or not yet.</summary>
-    private unsafe Measured? MeasuredAsk(nint actor, bool ask = true) {
-        if(!config.MeasuredSpots || actor == 0 || !MeasuredAllowed(actor)) return null;
+    internal static unsafe Measured? MeasuredAsk(nint actor, bool ask = true) {
+        if(!measuredTold.Wanted() || actor == 0 || !MeasuredAllowed(actor)) return null;
         Measured? before = null;
         if(measured.TryGetValue(actor, out var m) && !MeasuredSame(actor, m)) { MeasuredLetGo(actor, m); before = m; m = null; }
         if(!ask) return m;
@@ -266,7 +266,7 @@ public sealed partial class Plugin {
     internal static unsafe bool MeasuredSame(nint actor, Measured m) =>
         Objects.GetObjectAddress(m.Index) == actor && (nint)((GameCharacter*)actor)->GameObject.DrawObject == m.Draw;
 
-    private void MeasuredLetGo(nint actor, Measured m) {
+    internal static void MeasuredLetGo(nint actor, Measured m) {
         m.Here = false;
         measured.TryRemove(actor, out _);
         measuredChanged = true;
@@ -274,7 +274,7 @@ public sealed partial class Plugin {
 
     /// <summary>All places taken: whoever comes after this one, or wasn't asked for lately, and was asked for longest ago is let
     /// go of. False: there's nobody like that.</summary>
-    private bool MeasuredMakeRoom(int rank) {
+    internal static bool MeasuredMakeRoom(int rank) {
         var askedAt = long.MaxValue;
         KeyValuePair<nint, Measured> oldest = default;
         var lately = Environment.TickCount64 - MeasuredLatelyMs;
@@ -290,35 +290,33 @@ public sealed partial class Plugin {
     /// <summary>Who comes first: you, your target, who you hold (or carry), who's on a leash of yours (GPose: on any there), who
     /// a shot could land on - then anyone, those not asked for lately last. (Of those asked for, only ever one further down is let go of for another:
     /// two that want the same place don't take turns.)</summary>
-    private int MeasuredRank(nint actor) {
+    internal static int MeasuredRank(nint actor) {
         if(actor == measuredSelf) return 0;
         if(actor == measuredTarget) return 1;
-        if(press?.Target.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || CarryOf(actor) != null) return 2;
-        foreach(var (_, line) in poseLeashesNow) if(line.Actor == actor) return 3;
-        return LeashLineOf(actor) != null ? 3 : Array.IndexOf(measuredShot, actor) >= 0 ? MeasuredShot : MeasuredAnyone;
+        return measuredTold.Tied(actor) switch {
+            MeasuredTie.Held => 2,
+            MeasuredTie.Leashed => 3,
+            _ => Array.IndexOf(measuredShot, actor) >= 0 ? MeasuredShot : MeasuredAnyone,
+        };
     }
 
     /// <summary>(UI) whoever a shot in the air could land on, and everyone in a DPS with you (before the first one): measured,
     /// and their skin read - also of whoever joined since it began.</summary>
-    private void MeasuredAskShot() {
-        var shot = shotPeople;
-        if(shot.Length == 0 && dpsNow.Length == 0) { measuredShot = []; return; }
-        var group = DpsSpeedGroup();
-        if(group.Count > 0) group.Add(measuredSelf);
-        measuredShot = shot.Concat(group).Distinct().Where(a => a != 0 && ObjectAlive(a)).ToArray();
+    internal static void MeasuredAskShot() {
+        measuredShot = measuredTold.ShotAt();
         foreach(var actor in measuredShot) { MeasuredAsk(actor); RequestSkin(actor); }
     }
 
     /// <summary>(RecordPre) its bones taken this frame as we leave them: what Customize+ does to them is known the next.</summary>
-    private void MeasuredRecorded(nint actor) {
-        if(!config.MeasuredSpots || !measured.TryGetValue(actor, out var m) || m.Recorded == renderFrame) return;
+    internal static void MeasuredRecorded(nint actor) {
+        if(!measuredTold.Wanted() || !measured.TryGetValue(actor, out var m) || m.Recorded == renderFrame) return;
         m.RecordedBefore = m.Recorded;
         m.Recorded = renderFrame;
     }
 
     /// <summary>(The bone update) what RecordPre does, for someone only their measured spots are looked at: just the bones asked
     /// for lately. RecordPre and its comparing go over the whole skeleton - too much for everyone who has clamps on.</summary>
-    private unsafe void MeasuredRecord(nint actor) {
+    internal static unsafe void MeasuredRecord(nint actor) {
         if(!measured.TryGetValue(actor, out var m) || m.NowNeeds == null || m.NowNeeds.Of != m.Body || !MeasuredSame(actor, m)) return;
         var pose = Pose(actor, out _);
         if(pose == null || Skeletons.Of(pose) != m.Rig) return;
@@ -341,9 +339,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Every frame, UI, before anything asks) the measured bodies kept up: read, measured, their bones as drawn now.</summary>
-    private void UpdateMeasured() {
-        if(!LibrariesReady) return;   // (loading: its code's still being compiled - Warm.cs)
-        if(!config.Enabled || !config.MeasuredSpots) { MeasuredDrop(); measuredCapture = null; return; }
+    internal static void UpdateMeasured() {
+        if(!measuredTold.Ready()) return;   // (loading: its code's still being compiled - Warm.cs)
+        if(!measuredTold.On() || !measuredTold.Wanted()) { MeasuredDrop(); measuredCapture = null; return; }
         // (between areas, or in another one: an address could be someone else's now)
         var area = (uint)Client.TerritoryType;
         var steady = WorldSteady();
@@ -355,7 +353,7 @@ public sealed partial class Plugin {
         var target = Client.IsGPosing ? Targets.GPoseTarget : Targets.Target;
         (measuredSelf, measuredTarget) = (SelfActor()?.Address ?? 0, target?.Address ?? 0);
         if(measuredSelf != 0) MeasuredAsk(measuredSelf);
-        if(target is ICharacter && (target is not IPlayerCharacter || Client.IsGPosing || IsPair(measuredTarget) || LocalOne(measuredTarget) || StrangersTest)) MeasuredAsk(measuredTarget);
+        if(target is ICharacter && (target is not IPlayerCharacter || Client.IsGPosing || measuredTold.MayGrab(measuredTarget))) MeasuredAsk(measuredTarget);
         MeasuredAskShot();
         if(measuredChanged) {
             measuredChanged = false;
@@ -377,7 +375,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(UI, once a frame for whoever's asked about) its bones as drawn now - and what was measured, when that's new.</summary>
-    private void MeasuredPose(nint actor, Measured m) {
+    internal static void MeasuredPose(nint actor, Measured m) {
         m.PosedFrame = measuredFrame;
         // (APE asks for the bones in sync, and from the UI that must not change them - see UpdateDelta: only when they are)
         if(!BonesInSync(actor)) {
@@ -393,7 +391,7 @@ public sealed partial class Plugin {
             m.Rests = m.Outfit.Rests;
             m.ClitOnHip = new Matrix4x4?[m.Outfit.Clit.Length];
             m.Body = body;
-            Log.Event("measured", $"{Who(actor)}: {(body.Shape.Missing.Length + body.Parts.Missing.Length == 0 ? "all there" : string.Join(" ", body.Shape.Missing) + " " + string.Join(" ", body.Parts.Missing))}");
+            Log.Event("measured", $"{measuredTold.Who(actor)}: {(body.Shape.Missing.Length + body.Parts.Missing.Length == 0 ? "all there" : string.Join(" ", body.Shape.Missing) + " " + string.Join(" ", body.Parts.Missing))}");
         }
         // (its surface to hit came, was let go of or is a better one: another list of bones)
         var needs = m.Needs is { } had && had.Of == body && had.Hits == person.Hits ? had : new MeasuredNeeds(body, m.Outfit!.Needs, person.Hits);
@@ -401,7 +399,7 @@ public sealed partial class Plugin {
         if(!m.Good) return;
         if(m.Needs != needs) {
             m.Needs = needs;   // (only now that Seen has them all)
-            if(LoggingOn && needs.Hits is { } surface) Log.Trace("measured", $"{Who(actor)}: a surface to hit, {surface.Bones.Length} bones ({needs.All.Length - needs.Own} more), {needs.Take.Count(t => t)} of {surface.Parts.Length} parts landed on");
+            if(LoggingOn && needs.Hits is { } surface) Log.Trace("measured", $"{measuredTold.Who(actor)}: a surface to hit, {surface.Bones.Length} bones ({needs.All.Length - needs.Own} more), {needs.Take.Count(t => t)} of {surface.Parts.Length} parts landed on");
         }
         // (one opened by us: with its bones put back as they'd be closed - so its place keeps up with the legs under a plug that's
         // worn on and on)
@@ -422,7 +420,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private void MeasuredDrop() {
+    internal static void MeasuredDrop() {
         if(measuredCrowd == null && !measuredChanged) return;
         measured.Clear();
         measuredNow = [];
@@ -447,7 +445,7 @@ public sealed partial class Plugin {
     /// they'll be drawn too, not where they last were. <paramref name="posed"/>: for what we push or go after ourselves - always
     /// this frame's pose with nothing but Customize+'s change on it (MeasuredRecord's: call for it, measuredUsed), never last
     /// frame's bones or RecordPre's change, which have our own of last frame in them. Null then if one's not in this skeleton.</summary>
-    private unsafe Matrix4x4[]? MeasuredBones(nint actor, Measured m, int[] only, MeasuredNeeds? forHits = null, bool posed = false) {
+    internal static unsafe Matrix4x4[]? MeasuredBones(nint actor, Measured m, int[] only, MeasuredNeeds? forHits = null, bool posed = false) {
         if(!OnBoneThread) {
             if(m.PosedFrame != measuredFrame) MeasuredPose(actor, m);   // (not asked about for a while: not looked at yet)
             return m.Good ? m.Seen : null;
@@ -501,7 +499,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- what goes by it
 
     /// <summary>A breast, a cheek or one of the balls as measured: the ball it is (its middle and size) and its front on the skin, now (model space).</summary>
-    private bool MeasuredBall(nint actor, ZoneDef zone, out (Vector3 At, float Radius) ball, out Vector3 front) {
+    internal static bool MeasuredBall(nint actor, ZoneDef zone, out (Vector3 At, float Radius) ball, out Vector3 front) {
         ball = default;
         front = default;
         if(MeasuredFor(actor) is not { } m) return false;
@@ -520,7 +518,7 @@ public sealed partial class Plugin {
 
     /// <summary>Both breasts as the balls they were measured as, now (model space): their middles, and how big across. In the bone
     /// update on their bones as pushed this frame: a titjob's own push goes by them. False: not measured.</summary>
-    private bool MeasuredBreasts(nint actor, out Vector3 left, out Vector3 right, out float size) {
+    internal static bool MeasuredBreasts(nint actor, out Vector3 left, out Vector3 right, out float size) {
         left = right = default;
         size = 0f;
         if(MeasuredFor(actor) is not { } m || m.Shape!.Breast(true) is not { } its || m.Shape.Breast(false) is not { } other) return false;
@@ -535,7 +533,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update) the hip bone of a measured body as this frame's pose will be drawn (model space), Customize+'s
     /// change of it in: what the places in its space were measured against. False: not measured, or not the bone update.</summary>
-    private bool MeasuredHip(nint actor, out Vector3 at, out Quaternion turn) {
+    internal static bool MeasuredHip(nint actor, out Vector3 at, out Quaternion turn) {
         (at, turn) = (default, Quaternion.Identity);
         if(!OnBoneThread || MeasuredFor(actor) is not { } m || m.Outfit!.HipOnly is not { Length: 1 } hip) return false;
         measuredUsed.Add(actor);
@@ -545,7 +543,7 @@ public sealed partial class Plugin {
     /// <summary>A nipple as measured (world: 0 left, 1 right), that far out of the skin, and the way the skin faces there. None
     /// that tells (cloth over it, the game's own men): the breast's front. <paramref name="front"/>: that one anyway - for what
     /// somebody nudged off it by hand.</summary>
-    private bool MeasuredNipple(nint actor, int side, float outBy, out Vector3 point, out Vector3 outWay, bool front = false) {
+    internal static bool MeasuredNipple(nint actor, int side, float outBy, out Vector3 point, out Vector3 outWay, bool front = false) {
         point = outWay = default;
         if(MeasuredFor(actor) is not { } m) return false;
         var nipple = front ? null : m.Shape!.Nipple(side == 0);
@@ -559,12 +557,12 @@ public sealed partial class Plugin {
 
     // (the bone update: whose spots MeasuredBones was asked for this frame by something that comes and goes - milk, a wand, a
     // plug: what Customize+ does to them is taken down at its end, FluidRecordPre)
-    private readonly HashSet<nint> measuredUsed = new();
-    private int jiggledFrame = -10;   // (the last frame ApplyJiggle has been through)
+    internal static readonly HashSet<nint> measuredUsed = new();
+    internal static int jiggledFrame = -10;   // (the last frame ApplyJiggle has been through)
 
     /// <summary>(The bone update) how far a point (world) is off a breast's skin (0 the left), by the ball it was measured as.
     /// <paramref name="testicle"/>: off one of the balls'. False: not measured.</summary>
-    private bool MeasuredBreastGap(nint actor, int side, Vector3 point, out float gap, bool testicle = false) {
+    internal static bool MeasuredBreastGap(nint actor, int side, Vector3 point, out float gap, bool testicle = false) {
         gap = float.MaxValue;
         if(MeasuredFor(actor) is not { } m || (testicle ? m.Parts!.Testicle(side == 0) : m.Shape!.Breast(side == 0)) is not { } ball ||
            MeasuredBones(actor, m, (testicle ? m.Outfit!.Testicles : m.Outfit!.Balls)[side]) is not { } bones || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -574,12 +572,12 @@ public sealed partial class Plugin {
         return float.IsFinite(gap);
     }
 
-    private Matrix4x4[] measuredPosed = Array.Empty<Matrix4x4>();   // (the bone update: MeasuredPosedBall's)
+    internal static Matrix4x4[] measuredPosed = Array.Empty<Matrix4x4>();   // (the bone update: MeasuredPosedBall's)
 
     /// <summary>(The bone update) one of the balls as measured (0 the left), on the pose as it is just then (model space): without
     /// what Customize+ does to it after, for what's worked out on that pose too (the soft shaft - with it, they'd jump against each other).
     /// Shaft: half across its shaft (0: none measured). False: not measured, or a bone of it isn't in this skeleton.</summary>
-    private unsafe bool MeasuredPosedBall(Body body, hkaPose* pose, int side, out (Vector3 At, float Radius) ball, out float shaft) {
+    internal static unsafe bool MeasuredPosedBall(Body body, hkaPose* pose, int side, out (Vector3 At, float Radius) ball, out float shaft) {
         (ball, shaft) = (default, 0f);
         if(MeasuredFor(body.Actor) is not { } m || m.Parts!.Testicle(side == 0) is not { } testicle) return false;
         var of = m.Body!.Bones;
@@ -598,7 +596,7 @@ public sealed partial class Plugin {
 
     /// <summary>Where a collar's ring sits on a measured neck (world): on the skin, where the cut round it goes that way
     /// (<paramref name="toward"/>, model space - none: its front). False: not measured, or no bare neck.</summary>
-    private bool MeasuredCollar(nint actor, Vector3 toward, out Vector3 point) {
+    internal static bool MeasuredCollar(nint actor, Vector3 toward, out Vector3 point) {
         point = default;
         if(MeasuredFor(actor) is not { Shape.Neck: { } neck } m || MeasuredBones(actor, m, m.Outfit!.Neck) is not { } bones || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         if(OnBoneThread) measuredUsed.Add(actor);
@@ -620,7 +618,7 @@ public sealed partial class Plugin {
 
     /// <summary>The skin point nearest the measured front of a breast (0 the left). Both are in the rest pose - but Slappy's
     /// skin can be some way off there (men's models): none near, none. (Looked for once for a skin and a body.)</summary>
-    private bool MeasuredFrontVertex(nint actor, int breast, out SkinCloud? cloud, out int vertex) {
+    internal static bool MeasuredFrontVertex(nint actor, int breast, out SkinCloud? cloud, out int vertex) {
         cloud = null;
         vertex = -1;
         if(MeasuredFor(actor) is not { } m || m.Shape!.Breast(breast == 0) is not { } ball || (cloud = Skin(actor)!) == null) return false;
@@ -642,7 +640,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Its pussy's (0) or butthole's (1) opening as measured. Null: not measured, or its skin doesn't tell.</summary>
-    private BodyOpening? MeasuredOpening(nint actor, int which, out Measured? m) {
+    internal static BodyOpening? MeasuredOpening(nint actor, int which, out Measured? m) {
         m = which is 0 or 1 ? MeasuredFor(actor) : null;
         return which == 0 ? m?.Parts!.Front : m?.Parts!.Rear;
     }
@@ -682,7 +680,7 @@ public sealed partial class Plugin {
 
     /// <summary>A mouth as measured. A mouth's spot has no place of its own, only how far it's nudged off the middle of the lips:
     /// so on a measured face it's always theirs. Null: not measured, or the setting off.</summary>
-    private MouthPlace? MeasuredMouth(nint actor) => MeasuredAsk(actor)?.Mouth;
+    internal static MouthPlace? MeasuredMouth(nint actor) => MeasuredAsk(actor)?.Mouth;
 
     /// <summary>The lips as drawn now, open or shut.</summary>
     internal static void MeasuredMouthNow(Measured m) {
@@ -696,7 +694,7 @@ public sealed partial class Plugin {
     /// <summary>(UI) her clit as drawn now, in the hip bone's own space - while we move its own bones (a lick draws them along, and
     /// would go after itself; her pussy opened) with those on the hip as they were drawn before that. Not seen so yet: as they
     /// rest.</summary>
-    private void MeasuredClitNow(Measured m) {
+    internal static void MeasuredClitNow(Measured m) {
         if(m.Openings[0] is not { } place || m.Parts!.Clit is not { } clit || m.Outfit!.Clit is not { Length: > 0 } goesWith) return;
         var hip = m.Seen[m.Outfit.Hip[0]];
         if(!Matrix4x4.Decompose(hip, out _, out var turn, out var bone)) return;
@@ -723,11 +721,11 @@ public sealed partial class Plugin {
         return found;
     }
 
-    private Matrix4x4[] measuredClosed = Array.Empty<Matrix4x4>();   // (UI: MeasuredClosed's, and MeasuredClitNow's after it)
+    internal static Matrix4x4[] measuredClosed = Array.Empty<Matrix4x4>();   // (UI: MeasuredClosed's, and MeasuredClitNow's after it)
 
     /// <summary>(UI) its bones as drawn now, but the openings' as they'd be if we hadn't opened them (HolePose) - into
     /// measuredClosed. False: none of them's as we left it.</summary>
-    private unsafe bool MeasuredClosed(nint actor, Measured m) {
+    internal static unsafe bool MeasuredClosed(nint actor, Measured m) {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0) return false;
         if(measuredClosed.Length < m.Seen.Length) measuredClosed = new Matrix4x4[m.Seen.Length];
@@ -803,7 +801,7 @@ public sealed partial class Plugin {
         MeasuredAsk(actor)?.Rests is { TipPast: { } past } rests && rests.TipSoft == (chain == 1) && CageOf(actor) == null ? past : null;
 
     /// <summary>Its shaft as measured. Null: not measured, or none found (one that isn't skin, a strap-on's say, isn't).</summary>
-    private BodyTube? MeasuredShaft(nint actor, bool ask) => MeasuredFor(actor, ask)?.Parts!.Shaft;
+    internal static BodyTube? MeasuredShaft(nint actor, bool ask) => MeasuredFor(actor, ask)?.Parts!.Shaft;
 
     private const float MeasuredShaftHand = 0.03f;   // (m: half a hand's width - the taper's taken over that much either side)
     private const int MeasuredRingsMost = 64;
@@ -812,7 +810,7 @@ public sealed partial class Plugin {
     /// between the two rings either side, past the ends as the end one. Radius: half across (world, m). Slope: how much
     /// thicker it gets toward the tip, m a metre, over a hand's width round there (a ridge a few mm long isn't carried across
     /// the whole hand). Least / Most: the thinnest and thickest it is anywhere (world, m). False: not measured, or no rings.</summary>
-    private bool MeasuredShaftAt(nint actor, Vector3 world, out float radius, out float slope, out float least, out float most) {
+    internal static bool MeasuredShaftAt(nint actor, Vector3 world, out float radius, out float slope, out float least, out float most) {
         radius = slope = least = most = 0f;
         if(MeasuredFor(actor) is not { Parts.Shaft: { Rings.Length: >= 2 and <= MeasuredRingsMost } shaft } m || MeasuredBones(actor, m, m.Outfit!.Shaft) is not { } bones ||
            !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -854,7 +852,7 @@ public sealed partial class Plugin {
     /// to tip, with the round end at the tip as GraspTube.Set has it - in the arm's space (metres round <paramref name="commonAt"/>,
     /// turned as <paramref name="commonTurn"/>), the radii times <paramref name="fit"/> and <paramref name="more"/> (m) on.
     /// Share: how far along it the point (world) is, at its nearest place on the middles. False: not measured, or no tube.</summary>
-    private bool MeasuredShaftTube(nint actor, GraspTube tube, Vector3 commonAt, Quaternion commonTurn, float fit, float more, Vector3 world, out float share) {
+    internal static bool MeasuredShaftTube(nint actor, GraspTube tube, Vector3 commonAt, Quaternion commonTurn, float fit, float more, Vector3 world, out float share) {
         share = 0f;
         tube.Clear();
         if(MeasuredFor(actor) is not { Parts.Shaft: { Rings.Length: >= 2 and <= MeasuredRingsMost } shaft } m || MeasuredBones(actor, m, m.Outfit!.Shaft) is not { } bones ||
@@ -895,7 +893,7 @@ public sealed partial class Plugin {
     /// <summary>Its shaft's cross-section as measured and posed now, <paramref name="along"/> its joints (0 base, 1 the last one) but
     /// no nearer the body than where it leaves it: its middle, the way along the shaft there, how thick (world) - for what goes round
     /// it. False: not measured, or the other one was (<paramref name="soft"/>: the flaccid one's asked for).</summary>
-    private bool MeasuredShaftRing(nint actor, float along, bool soft, out Vector3 centre, out Vector3 way, out float radius) {
+    internal static bool MeasuredShaftRing(nint actor, float along, bool soft, out Vector3 centre, out Vector3 way, out float radius) {
         centre = way = default;
         radius = 0f;
         if(MeasuredFor(actor) is not { Outfit: { ShaftCuts: { Length: >= 2 } cuts, Rests: { ShaftJoints: > 0f } rests } outfit } m || rests.TipSoft != soft ||
@@ -914,7 +912,7 @@ public sealed partial class Plugin {
 
     /// <summary>Its pussy's (0) or butthole's (1) opening as measured and posed now, for fingers into it (HandGrasp.cs), in the
     /// arm's space as MeasuredShaftTube has it. False: not measured.</summary>
-    private bool MeasuredGraspOpening(nint actor, int which, Vector3 commonAt, Quaternion commonTurn, out GraspOpening opening) {
+    internal static bool MeasuredGraspOpening(nint actor, int which, Vector3 commonAt, Quaternion commonTurn, out GraspOpening opening) {
         opening = default;
         if(MeasuredOpening(actor, which, out var m) is not { } hole || MeasuredBones(actor, m!, m!.Outfit!.Holes[which]) is not { } bones ||
            !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -927,9 +925,9 @@ public sealed partial class Plugin {
 
     /// <summary>A pussy's (0) or butthole's (1) opening as measured, where a spot's At is put to sit on it (in its hip
     /// bone's space, as HoleAt has it). False: not measured, or the setting off.</summary>
-    private bool MeasuredOpeningAt(nint actor, int which, out Vector3 at) {
+    internal static bool MeasuredOpeningAt(nint actor, int which, out Vector3 at) {
         at = default;
-        if(!config.MeasuredSpots || which is not (0 or 1) || MeasuredAsk(actor)?.Openings[which] is not { } place) return false;
+        if(!measuredTold.Wanted() || which is not (0 or 1) || MeasuredAsk(actor)?.Openings[which] is not { } place) return false;
         at = place.Now - place.Start;
         return float.IsFinite(at.X + at.Y + at.Z);
     }
@@ -976,7 +974,7 @@ public sealed partial class Plugin {
 
     /// <summary>The tip of an ear that's all on one bone, as measured, with that bone there (model space). Not asked for by
     /// this: it's looked for on everyone near.</summary>
-    private unsafe bool MeasuredEarTip(nint actor, hkaPose* pose, int bone, Matrix4x4 there, out Vector3 tip) {
+    internal static unsafe bool MeasuredEarTip(nint actor, hkaPose* pose, int bone, Matrix4x4 there, out Vector3 tip) {
         tip = default;
         if(MeasuredFor(actor, ask: false) is not { } m) return false;
         foreach(var ear in m.Outfit!.Ears) {
@@ -996,9 +994,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The body view) how it's going with yours.</summary>
-    internal string MeasuredNote {
+    internal static string MeasuredNote {
         get {
-            if(!config.MeasuredSpots || SelfActor() is not { } me) return string.Empty;
+            if(!measuredTold.Wanted() || SelfActor() is not { } me) return string.Empty;
             if(!measured.TryGetValue(me.Address, out var m)) return "You: not measured";
             var person = measuredCrowd?.Find(me.Address);
             if(person?.Failure is { } failure) return $"You: couldn't be read: {failure}";
@@ -1006,5 +1004,21 @@ public sealed partial class Plugin {
             if(!m.Good || m.Shape is not { } shape) return person is { Measures: null } ? "You: being measured" : "You: not measured";
             return $"You: measured{(shape.Missing.Length == 0 ? string.Empty : ". " + string.Join(" ", shape.Missing))}";
         }
+    }
+
+    /// <summary>Held or carried by you, or on a leash of yours (GPose: on any there).</summary>
+    private MeasuredTie MeasuredTied(nint actor) {
+        if(press?.Target.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || CarryOf(actor) != null) return MeasuredTie.Held;
+        foreach(var (_, line) in poseLeashesNow) if(line.Actor == actor) return MeasuredTie.Leashed;
+        return LeashLineOf(actor) != null ? MeasuredTie.Leashed : MeasuredTie.None;
+    }
+
+    /// <summary>(UI) whoever a shot in the air could land on, and everyone in a DPS with you (before the first one).</summary>
+    private nint[] MeasuredShotAt() {
+        var shot = shotPeople;
+        if(shot.Length == 0 && dpsNow.Length == 0) return [];
+        var group = DpsSpeedGroup();
+        if(group.Count > 0) group.Add(SelfActor()?.Address ?? 0);
+        return shot.Concat(group).Distinct().Where(a => a != 0 && ObjectAlive(a)).ToArray();
     }
 }

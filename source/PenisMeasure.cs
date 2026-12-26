@@ -13,27 +13,27 @@ namespace GrabbySlappy;
 // vertices weighted to the shaft bones, and how far they sit from the shaft's middle line. Done once per character
 // (in the background); the hand's tube uses it, grown live with the bones' scale (Customize+, height).
 public sealed partial class Plugin {
-    private readonly ConcurrentDictionary<nint, float> measuredRadius = ByAddress.Shared<float>();   // by character: radius, model units
-    private readonly ConcurrentDictionary<nint, byte> measuring = new();   // (one going, till it's through: whoever's there by then waits for it)
-    internal string measureNote = string.Empty;
+    internal static readonly ConcurrentDictionary<nint, float> measuredRadius = ByAddress.Shared<float>();   // by character: radius, model units
+    internal static readonly ConcurrentDictionary<nint, byte> measuring = new();   // (one going, till it's through: whoever's there by then waits for it)
+    internal static string measureNote = string.Empty;
 
     /// <summary>The measured radius for that character, if it has been measured (0 = not yet / nothing found). Its whole body
     /// measured (MeasuredBody.cs): its shaft's from there.</summary>
-    private float MeasuredRadius(nint actor) {
+    internal static float MeasuredRadius(nint actor) {
         if(MeasuredShaft(actor, true) is { Radius: >= 0.004f and <= 0.1f } shaft) return shaft.Radius;   // (a big body's is over 5 cm, and it's no guess)
         return measuredRadius.TryGetValue(actor, out var r) ? r : 0;
     }
 
-    internal void ForgetMeasurements() { measuredRadius.Clear(); penisShown.Clear(); penisAskedAt.Clear(); oralPenisWas.Clear(); measureNote = string.Empty; }
+    internal static void ForgetMeasurements() { measuredRadius.Clear(); penisShown.Clear(); penisAskedAt.Clear(); measureNote = string.Empty; }
 
     // by character: whether a penis is drawn - a mesh on the shaft bones, shown (IVCS skeletons carry the bones always,
     // a woman's body too)
-    private readonly ConcurrentDictionary<nint, bool> penisShown = ByAddress.Shared<bool>();
-    private readonly ConcurrentDictionary<nint, long> penisAskedAt = ByAddress.Shared<long>();
+    internal static readonly ConcurrentDictionary<nint, bool> penisShown = ByAddress.Shared<bool>();
+    internal static readonly ConcurrentDictionary<nint, long> penisAskedAt = ByAddress.Shared<long>();
 
     /// <summary>Whether this one has a penis drawn: false with no shaft bones (or scaled away), else as their models have
     /// it. Null: being measured still.</summary>
-    private bool? PenisShown(nint actor) {
+    internal static bool? PenisShown(nint actor) {
         if(actor == 0 || !DpsChain(actor, out _)) return false;
         // (asked often - a second apart is enough to see an outfit change: the signature goes over every model)
         var now = Environment.TickCount64;
@@ -43,9 +43,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Starts measuring a character's penis (once). Collects what's needed here, reads the models in the background.</summary>
-    private readonly ConcurrentDictionary<nint, string> measuredFrom = ByAddress.Shared<string>();   // what it was measured from (changes: again)
+    internal static readonly ConcurrentDictionary<nint, string> measuredFrom = ByAddress.Shared<string>();   // what it was measured from (changes: again)
 
-    private unsafe void RequestMeasure(nint actor) {
+    internal static unsafe void RequestMeasure(nint actor) {
         var signature = Signature(actor);
         if(measuredRadius.ContainsKey(actor) && (!measuredFrom.TryGetValue(actor, out var was) || was != signature)) {   // (not said: of somebody there before, still being read as they went)
             measuredRadius.TryRemove(actor, out _);
@@ -108,7 +108,7 @@ public sealed partial class Plugin {
         return at;
     }
 
-    private void Measure(nint actor, List<string> files, Dictionary<string, (uint Attributes, uint Shapes)> masks, List<(string[] Names, Vector3[] Points)> chains) {
+    internal static void Measure(nint actor, List<string> files, Dictionary<string, (uint Attributes, uint Shapes)> masks, List<(string[] Names, Vector3[] Points)> chains) {
         try {
             var distances = new List<float>();
             var groups = new Dictionary<string, List<Vector3>>();

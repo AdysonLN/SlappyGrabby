@@ -29,10 +29,10 @@ public sealed partial class Plugin {
         public float TonguePhase;    // (...where in its wave it is, radians: the lick's own)
     }
     private readonly Dictionary<nint, MouthState> mouthStates = ByAddress.Map<MouthState>();
-    private readonly WrittenOn<(hkQsTransformf Base, hkQsTransformf Result)> mouthWritten = new();
+    internal static readonly WrittenOn<(hkQsTransformf Base, hkQsTransformf Result)> mouthWritten = new();
     // (each written this frame, and as it was drawn after - Customize+ & co on top: taken once the frame's rendered)
     private readonly HashSet<(nint Pose, int Bone)> mouthWrittenNow = new();
-    private readonly WrittenOn<hkQsTransformf> mouthDrawn = new();
+    internal static readonly WrittenOn<hkQsTransformf> mouthDrawn = new();
     private readonly List<(FaceWrite W, nint Pose, int Count)> faceDrawnNow = new();
 
     /// <summary>(Render, after the game's own - every plugin done with the bones.) The face and mouth bones we wrote this

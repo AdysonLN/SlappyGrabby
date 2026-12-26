@@ -26,7 +26,7 @@ public sealed partial class Plugin {
         return false;   // (the game's first person only - a camera zoomed in close isn't it)
     }
 
-    private readonly System.Collections.Generic.Dictionary<(nint Pose, int Bone), (hkQsTransformf Base, hkQsTransformf Result)> povWritten = new();
+    internal static readonly System.Collections.Generic.Dictionary<(nint Pose, int Bone), (hkQsTransformf Base, hkQsTransformf Result)> povWritten = new();
     private nint povWrittenOn;   // (whose: in GPose "you" is another one, your copy there)
 
     /// <summary>(The bone update, last) the head and all on it shrunk to nothing - round where it sits on the neck - in
@@ -80,10 +80,10 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update) this bone's one of your hidden head's: shrunk at the end of the last frame - or of this one, from
     /// ApplyPovHead on. What's been measured on it as drawn has that in it.</summary>
-    private unsafe bool PovHidden(hkaPose* pose, int index) => OnBoneThread && povWritten.ContainsKey(((nint)pose, index));
+    internal static unsafe bool PovHidden(hkaPose* pose, int index) => OnBoneThread && povWritten.ContainsKey(((nint)pose, index));
 
     /// <summary>(The bone update) a bone as read, but still shrunk from the last frame (the face's, not posed again since): as it was before.</summary>
-    private unsafe hkQsTransformf PovUnhidden(hkaPose* pose, int index, in hkQsTransformf now) =>
+    internal static unsafe hkQsTransformf PovUnhidden(hkaPose* pose, int index, in hkQsTransformf now) =>
         OnBoneThread && povWritten.TryGetValue(((nint)pose, index), out var last) && Same(now, last.Result) ? last.Base : now;
 
     /// <summary>The head bone and all under it, in this skeleton (none: it hasn't the head).</summary>

@@ -1099,9 +1099,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The shaft's bones, base to tip - the erect ones, unless they're shrunk away (then the soft ones).</summary>
-    private bool DpsChain(nint actor, out int[] chain) => DpsChain(actor, out chain, out _);
+    internal static bool DpsChain(nint actor, out int[] chain) => DpsChain(actor, out chain, out _);
 
-    private unsafe bool DpsChain(nint actor, out int[] chain, out int which) {
+    internal static unsafe bool DpsChain(nint actor, out int[] chain, out int which) {
         chain = Array.Empty<int>();
         which = 0;
         var pose = Pose(actor, out _);
