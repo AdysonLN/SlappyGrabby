@@ -181,7 +181,7 @@ internal static class VoiceCases {
         var moans = Named();
         Check("thrusts: she's further gone, and heard in her voice", worked > .3f && moans.Count is > 4 and < 40 && moans.All(m => m.Source == who.Me && m.Voice && m.Name.StartsWith("moan_deep_")), $"{worked}, {moans.Count}: {string.Join(" ", moans.Take(4))}");
         Check("...he hasn't said he's to be heard", Asks.Going(who.Pal) is { Energy: 0 });
-        Check("...her face is told of each", ((ICollection)h.Get("faceVoices")!).Count == moans.Count, ((ICollection)h.Get("faceVoices")!).Count);
+        Check("...her face is told of each", ((ICollection)h.Get("faces.voices")!).Count == moans.Count, ((ICollection)h.Get("faces.voices")!).Count);
         Moaning(20, 0);
         Check("...left alone: calmer", Asks.Going(who.Me)!.Value.Energy < worked * .5f, Asks.Going(who.Me));
         Asks.Strokes(who.Me, 120);
