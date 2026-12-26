@@ -70,6 +70,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };
         overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perfOn);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
+        actorAnimations = new ActorAnimations(actors);
+        actorLooks = new ActorLooks(actors, actorAnimations, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
             new(LooseZone, LooseMay, LooseReady, LooseDoubt, LooseFilesGone, LooseGiven, RpType, (owner, slot) => StandInOf(owner, slot) != 0, RpArrived, LooseBack, () => rpTestN > 0));
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
@@ -153,7 +155,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Interface.UiBuilder.Draw += OnDraw;
         Framework.Update += OnFrameworkUpdate;
         WarmUp();   // (all our code compiled ahead - Warm.cs)
-        ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation, Actors.cs)
+        actorAnimations.ActorAnimsListen();   // (your animation mods, as they're loaded - for an actor copying your animation)
         PluginStarts.Listen();
         HonorificListen();
         Client.Logout += OnLogout;

@@ -135,7 +135,8 @@ internal static class Program {
         Check("no other plugin's asked for anything as we load", asked.Count == 0, string.Join(", ", asked));
         Check("...and nothing's left behind on the name used for it", !Gates.Answered("GrabbySlappy.Warm"));
 
-        var update = Headless.PluginType.GetMethod("UpdateActorLook", Headless.Any)!;
+        var looks = it.Get("actorLooks")!;
+        var update = looks.GetType().GetMethod("UpdateActorLook", Headless.Any)!;
         (long Methods, double Compiling, double Ms)[] Put() {
             var read = Headless.New("McdfLook");
             Headless.Set(read, "Glamourer", "state");
@@ -146,7 +147,7 @@ internal static class Program {
             var costs = new (long, double, double)[3];
             for(var i = 0; i < 3; i++) {
                 Headless.Set(look, "Since", -10.0);   // (long enough ago for the next part)
-                costs[i] = Cost(() => update.Invoke(it.Plugin, [actor]));
+                costs[i] = Cost(() => update.Invoke(looks, [actor]));
             }
             return costs;
         }

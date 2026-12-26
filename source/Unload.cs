@@ -76,7 +76,7 @@ public sealed partial class Plugin {
 
         // ---- the hooks and handlers
         new("ipc", StopIpc, Unloaded),
-        new("animation listener", ActorAnimsUnlisten, Unloaded),   // (Penumbra's file loads: not into code that's gone)
+        new("animation listener", actorAnimations.ActorAnimsUnlisten, Unloaded),   // (Penumbra's file loads: not into code that's gone)
         new("penumbra listener", PluginStarts.Unlisten, Unloaded),
         new("undressed parts", () => PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
         new("walk hook", walkHook.Off, Unloaded),
@@ -144,7 +144,7 @@ public sealed partial class Plugin {
         new("partners", () => partners.Clear(), LoggedOut),
         new("gpose hands", () => gposeHands.Clear(), LoggedOut),
         // (the listener stays on - it's never started again on login; what it learned about this character goes)
-        new("animation files", () => { animsMine.Clear(); animsAsked.Clear(); }, LoggedOut),
+        new("animation files", actorAnimations.Forget, LoggedOut),
         new("scene", () => { scene.Over(); dpsBeforeGpose = DpsLinks.None; }, TurnedOff, LoggedOut),   // (nor taken into GPose, if it's only turned on again in there)
         new("DPS watch", ClearDpsWatch, TurnedOff, LoggedOut),
         // (nothing looks after them while it's off: the game may take them, and what's then in their slots isn't ours)

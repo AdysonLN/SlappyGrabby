@@ -150,7 +150,8 @@ internal static class Restarts {
             PenumbraStarts(h);
             Frame(h);
             asked.Clear();
-            if(((nint[])h.Get("animWatched")!).SequenceEqual([inSlot[10]])) asked.Add("listened to");
+            var animations = h.Get("actorAnimations")!;
+            if(((nint[])Headless.Field(animations.GetType(), "animWatched")!.GetValue(animations)!).SequenceEqual([inSlot[10]])) asked.Add("listened to");
             Headless.Set(Of(h), "Stage", 3);
             Headless.Set(Of(h), "Checks", 2);
         }, "listened to");

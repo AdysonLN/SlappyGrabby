@@ -83,7 +83,7 @@ public sealed partial class Plugin {
         } catch(Exception ex) { Log.Warning($"[warm] saving left for later: {ex}"); }
     }
 
-    /// <summary>The first look put on an actor (UpdateActorLook): Dalamud makes a call to another plugin anew for each set of types, the first time
+    /// <summary>The first look put on an actor (ActorLooks): Dalamud makes a call to another plugin anew for each set of types, the first time
     /// it's called with them. Called here on a name of our own with ourselves behind it: no other plugin is asked for anything, theirs answer only
     /// on the game's thread. What they compile of their own the first time is still theirs to do then.</summary>
     private void WarmGates() {
