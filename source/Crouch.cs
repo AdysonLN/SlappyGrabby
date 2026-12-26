@@ -44,7 +44,6 @@ public sealed partial class Plugin {
     // body - KissLegs.cs), on to sat on the heels: this far back, degrees)
     private const float CrouchKneelSitMost = 68f;
     private float crouchLevel;                 // (0: standing - 1: sat right back on the heels)
-    private KissLegs? kissLegsManual;          // (the legs asked for next: just these - nothing worked out)
     // (GPose: each actor posed there keeps how far down it was put - the one you've picked is the one the wheel moves)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, float> gposeCrouchLevels = new();
     private nint crouchFor;
@@ -340,9 +339,7 @@ public sealed partial class Plugin {
         var crouchLog = LoggingOn && level > 0.001f && SelfActor() is { } meLogging && meLogging.Address == who && clock.Elapsed.TotalSeconds - crouchLoggedAt > 1.0;
         Vector3 ankleGame = default, toeGame = default;
         if(crouchLog) { Read(pose, BoneIndex(body, pose, "j_asi_d_l"), out ankleGame, out _); Read(pose, BoneIndex(body, pose, "j_asi_e_l"), out toeGame, out _); }
-        kissLegsManual = CrouchLegs(level);
-        try { KissLegsApply(who, body, pose, count, unit, KissLipsOf(who, pose, head, RestTransform(pose, head).Turn, unit), default, default, 0f, true, out _); }
-        finally { kissLegsManual = null; }
+        KissLegsApply(who, body, pose, count, unit, KissLipsOf(who, pose, head, RestTransform(pose, head).Turn, unit), default, default, 0f, true, out _, these: CrouchLegs(level));
         NoteCrouchShift(who, body, pose, level);
         if(crouchLog) { crouchLoggedAt = clock.Elapsed.TotalSeconds; CrouchLog(who, body, pose, level, ankleGame, toeGame); }
         ArmsPutBack(body, pose, count, SelfActor() is { } mine && mine.Address == who ? hands : RemoteFor(who)?.Hands);

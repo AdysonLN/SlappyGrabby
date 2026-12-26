@@ -1184,12 +1184,10 @@ public sealed partial class Plugin {
         // (down by hand - the crouch key: those legs, whatever the spot - nothing's worked out for the kiss)
         var byHand = CrouchLevelOf(actor);
         if((legs || byHand > 0.001f) && !carryPosed.Contains(actor) && !carryCarriers.Contains(actor)) {
-            if(byHand > 0.001f) kissLegsManual = CrouchLegs(byHand);
             // (out of reach whatever the legs do - they go up and down only: nothing of theirs touched, and the lean alone
             // goes as far as a lean does)
             var legsGoal = kissLegsAt is { } legsAt ? Vector3.Transform(legsAt - rootAt, toMine) / rootScale : goal;
-            try { onLegs = KissLegsApply(actor, body, pose, count, unit, lips, legsGoal, facing, w, true, out _); }
-            finally { kissLegsManual = null; }
+            onLegs = KissLegsApply(actor, body, pose, count, unit, lips, legsGoal, facing, w, true, out _, these: byHand > 0.001f ? CrouchLegs(byHand) : null);
             armsKissHang = armsHang; armsHang = 1f;
             // (down on the knees the bottom of the back may bend further - that much more as they get down, not all at once)
             var down = scene.Stances.Of(actor);

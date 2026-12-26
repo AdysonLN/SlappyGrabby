@@ -333,7 +333,8 @@ public sealed partial class Plugin {
     /// lowered - or down on the knees; eased from how they were for the last spot. No kiss on (<paramref name="kissing"/>
     /// false): held as they were left. False: out of reach whatever they do, and nothing of the legs' to keep up
     /// (nothing touched).</summary>
-    private unsafe bool KissLegsApply(nint actor, Body body, hkaPose* pose, int count, float unit, Vector3 lips, Vector3 goal, Vector3 facing, float w, bool kissing, out bool kneels, float armsWithin = 0f) {
+    /// <param name="these">Just these legs, nothing worked out: down by hand, or up on the toes to a hold.</param>
+    private unsafe bool KissLegsApply(nint actor, Body body, hkaPose* pose, int count, float unit, Vector3 lips, Vector3 goal, Vector3 facing, float w, bool kissing, out bool kneels, float armsWithin = 0f, KissLegs? these = null) {
         kneels = false;
         kissStances.TryGetValue(actor, out var stance);
         if(!kissing && stance == null) return false;
@@ -353,7 +354,7 @@ public sealed partial class Plugin {
             var oralHere = kissLegsPaced || (oralLegs.TryGetValue(actor, out var oralNow) && oralNow.Frame >= renderFrame - 2);
             // (down by hand - the crouch key held as they move (let go of, they're up at once: Crouch.cs): kept down as
             // they go, the wheel taking them up and down)
-            var crouchedHere = kissLegsManual != null && CrouchLevelOf(actor) > 0.001f;
+            var crouchedHere = these != null && CrouchLevelOf(actor) > 0.001f;
             if(move.Moved > 0 && move.Moved >= renderFrame - 20 && !oralHere && !crouchedHere) {
                 if(stance == null) return kissing;
                 kissing = false; stance.Held = false; stance.KissedFrame = -100;
@@ -397,7 +398,7 @@ public sealed partial class Plugin {
             if(stance == null) return false;
             stance.KissedFrame = renderFrame;
             stance.Held = false;
-        } else if(kissing && kissLegsManual is { } manual) {
+        } else if(kissing && these is { } manual) {
             // (down by hand - the crouch key and the wheel: just these legs)
             if(stance == null) kissStances[actor] = stance = new KissStance();
             stance.From = stance.To = manual;
@@ -516,7 +517,7 @@ public sealed partial class Plugin {
         // (yours, got down by a kiss, a mouth's DPS, a grab - not by hand: how far down that is on the crouch key's own
         // wheel - as low as this, squatting, or sat back as far on the knees: the wheel takes it on from there, not from
         // standing - Crouch.cs)
-        if(kissLegsManual == null && SelfActor() is { } wheelMe && wheelMe.Address == actor) {
+        if(these == null && SelfActor() is { } wheelMe && wheelMe.Address == actor) {
             float asLevel;
             if(!stance.To.Kneel) asLevel = MathF.Max(stance.To.Drop, 0f) / CrouchSquatDrop * CrouchSquat;
             else {
@@ -878,10 +879,8 @@ public sealed partial class Plugin {
         // (out of reach up high - above the shoulder: not a crouch or a bow, up on the toes - as far as that goes)
         var shoulderNow = Vector3.Zero;
         var high = shoulderOf >= 0 && Read(pose, shoulderOf, out shoulderNow, out _) && goal.Y > shoulderNow.Y;
-        if(high && need) kissLegsManual = new KissLegs { Ok = true, Drop = -Math.Clamp((Vector3.Distance(shoulderNow, goal) - within) / unit, 0f, KissTiptoe) };
-        bool legsOn;
-        try { legsOn = KissLegsApply(actor, body, pose, count, unit, Vector3.Zero, goal, Vector3.Zero, 1f, asked, out _, within); }
-        finally { kissLegsManual = null; }
+        KissLegs? onToes = high && need ? new KissLegs { Ok = true, Drop = -Math.Clamp((Vector3.Distance(shoulderNow, goal) - within) / unit, 0f, KissTiptoe) } : null;
+        var legsOn = KissLegsApply(actor, body, pose, count, unit, Vector3.Zero, goal, Vector3.Zero, 1f, asked, out _, within, onToes);
         if(legsOn && asked && !high && kissStances.TryGetValue(actor, out stance)) {
             var bent = SmoothStep(Math.Clamp(stance.W, 0f, 1f));
             // (the head held up with the bow as it comes back, not all at once: after a kiss it had none of it - straight
