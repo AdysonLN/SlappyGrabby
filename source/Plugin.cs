@@ -131,6 +131,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly SurfaceLook surfaceLook;
     private readonly HandleScreen handleScreen;
     private readonly DpsSpeeds dpsSpeeds;
+    private readonly DpsPick dpsPick;
+    private readonly DpsSync dpsSync;
     private readonly SpotShifts spotShifts;
     private readonly CumGroup cumGroup;
     private readonly FluidLooks fluidLooks;
@@ -306,6 +308,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         jiggleSync = new JiggleSync(bellies, OralMine);
         propEffects = MakePropEffects();
         holeSpots = MakeHoleSpots();
+        dpsPick = new DpsPick(scene, holeSpots, GposeActorName, (actor, cloud, points) => SkinPointsNow(actor, cloud, points), Save, actor => RebuildStyle(actor));
+        dpsSync = new DpsSync(remotes, consents, IdentOf, (remote, hole, bottom) => DpsTurnedAway(dpsHeld, remote, hole, bottom));
         shaftNotes = new ShaftNotes(jiggles, openHoles, openMouths);
         dpsRecording = new DpsRecording(scene);
         dpsBender = MakeDpsBender();

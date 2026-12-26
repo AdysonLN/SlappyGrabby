@@ -784,8 +784,10 @@
   Consents
   CrowdList
   DangleWindow
+  DpsPick
   DpsReset
   DpsSoundRows
+  DpsSync
   HiddenNamePlates
   IpcFields
   JiggleSync

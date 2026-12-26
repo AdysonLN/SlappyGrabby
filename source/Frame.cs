@@ -327,7 +327,7 @@ public sealed partial class Plugin {
                 new("prop offers", DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),
                 new("face pose export", facePose.Update),
-                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(!UpdateDpsPick() && !UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
+                new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fightMe.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(!dpsPick.UpdateDpsPick(mainConfig) && !UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
                 new("zoom lock", UpdateZoomLock),
                 new("hand debug", DrawHandDebug),
                 new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)

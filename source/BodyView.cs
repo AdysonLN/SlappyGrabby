@@ -46,7 +46,7 @@ public sealed partial class Plugin {
     private void DrawDpsAims(ImDrawListPtr list, nint who) {
         foreach(var which in DpsAims) {
             var hole = DpsHoleFor(who, which);
-            DrawDpsMarker(list, who, which, hole);
+            dpsPick.DrawDpsMarker(list, who, which, hole);
             var shift = spotShifts.Hole(who, which);
             var other = shift != Vector3.Zero && DpsHoleWorld(who, which, hole, out var at, out _) ? at - shift : MeasuredAim(who, which, hole);
             if(other is not { } ring || !GameGui.WorldToScreen(ring, out var seen)) continue;

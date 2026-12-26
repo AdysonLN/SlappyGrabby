@@ -357,7 +357,7 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             if(SelfLalafell) {
                 // (none of it for a Lalafell: nothing to set up, nothing shown)
-                plugin.dpsPicking = -1;
+                plugin.dpsPick.Cancel();
                 plugin.testToy.Drop();
                 ImGui.TextDisabled("The dynamic penetration system isn't available to Lalafell.");
                 return false;
@@ -1081,7 +1081,7 @@ public sealed partial class Plugin {
             ImGui.Spacing();
             if(SelfLalafell) {
                 // (none of it for a Lalafell: nothing to set up, nothing shown)
-                plugin.dpsPicking = -1;
+                plugin.dpsPick.Cancel();
                 plugin.testToy.Drop();
                 ImGui.TextDisabled("The dynamic penetration system isn't available to Lalafell.");
                 return false;
@@ -1102,12 +1102,12 @@ public sealed partial class Plugin {
                 var spotOpen = ImGui.CollapsingHeader($"{name}###dpshole{i}");
                 if(lit) ImGui.PopStyleColor(2);
                 if(!spotOpen) continue;
-                plugin.dpsShowMask |= 1 << i;   // (open: its points are shown on you)
+                plugin.dpsPick.Show(i);   // (open: its points are shown on you)
                 var hole = HoleIn(config, i);
                 ImGui.Indent();
-                var picking = plugin.dpsPicking == i;
+                var picking = plugin.dpsPick.Picking(i);
                 if(ImGui.Button(picking ? $"Click it on you... (Esc)###dpsset{i}" : $"Click where it is###dpsset{i}", new Vector2(190 * Scale, 0)))
-                { plugin.dpsPicking = picking ? -1 : i; plugin.dpsPickActor = plugin.HoleActor; plugin.dpsPickSettings = config; }
+                    plugin.dpsPick.Toggle(i, plugin.HoleActor, config);
                 if(ImGui.IsItemHovered()) PluginTip.Show(null, $"Set the starting position of {DpsNames[i]}.", (Client.IsGPosing || plugin.EditingAnActor ? "Pick on actor" : "Pick on your character", "LMB"));
                 ImGui.SameLine();
                 if(ImGui.Button($"Clear##dpsclear{i}")) { config.DpsHoles![i] = DpsDefault(i); hole = config.DpsHoles[i]; changed = true; }

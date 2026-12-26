@@ -2,11 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using System.Text;
-using System.Text.Json;
-using Dalamud.Bindings.ImGui;
-using Dalamud.Game.ClientState.Keys;
-using Dalamud.Interface.Utility;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -159,10 +154,6 @@ public sealed partial class Plugin {
     private bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 midAt, out Vector3 insideAt, out Vector3 midBy, out Vector3 insideBy) =>
         holeSpots.World(actor, which, hole, out at, out way, out midAt, out insideAt, out midBy, out insideBy);
 
-    /// <summary>(The settings) which spots' markers to show: the ones whose settings are open there - told every frame
-    /// they are, used the frame after.</summary>
-    internal int dpsShowMask;
-
     // yours, going - any number at once: top with one, bottom with another (your one shaft in one place at a time)
     internal sealed class MyDps {
         public bool Anal;        // (the mouth or a hand on the butthole instead - a rimjob, fingering it)
@@ -188,12 +179,6 @@ public sealed partial class Plugin {
     // (its keys for your shaft - or, with none, whatever of yours goes into theirs: one per spot of theirs it's in)
     private const int DpsShaft = -1;
     internal static int ShaftKey(int hole) => DpsShaft - hole;
-    // setting a spot up
-    internal int dpsPicking = -1;
-    internal nint dpsPickActor;          // (GPose: whose spot's being clicked...)
-    internal Settings? dpsPickSettings;  // (...and into whose settings)
-    private bool dpsMouseWas;
-    private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> dpsScratch = new();
 
     // ---------------------------------------------------------------- the commands
 
@@ -588,7 +573,7 @@ public sealed partial class Plugin {
         using var lent4 = Spare.Set(out HashSet<(nint From, nint On, int Which)> analNow);
         // (a Lalafell: none of it at all - no spots, no markers, nobody's into theirs or theirs into anybody's)
         var small = SelfLalafell;
-        if(small) dpsPicking = -1;
+        if(small) dpsPick.Cancel();
         var off = !config.DpsOn || NoFollowHere || Client.IsGPosing;
         // (GPose: not over - left as it is for the pair, shown there on the actors (GposeScene.cs), and going on after)
         if((!config.DpsOn || NoFollowHere || small) && myDps.Count > 0) DpsStop("stopped.");
@@ -685,7 +670,7 @@ public sealed partial class Plugin {
                     if(to == mine) {
                         if(small) continue;
                         // (theirs into your spot, or yours into theirs - someone else in it, or with yours: turned away, not
-                        // asked; DpsState tells them)
+                        // asked; DpsSync tells them)
                         if(DpsTurnedAway(occupied, remote, hole, bottom)) continue;
                         if(!consents.DpsAcceptedFor(remote, hole, bottom)) {
                             if(consents.DpsCanAsk(remote.Uid, asking)) (asking, askingHole, askingBottom) = (remote.Uid, hole, bottom);
@@ -768,10 +753,8 @@ public sealed partial class Plugin {
         dpsHeld = Spare.Same(dpsHeld, occupied);
         if(asking.Length > 0) DrawDpsPrompt(asking, askingHole, askingBottom);
         if(dpsLiveAsks.Count > 0) UpdateDpsLiveAsks();
-        // (your spots' markers: only while their settings are open in the DPS tab - or one's being clicked)
-        var show = small ? 0 : dpsShowMask | (dpsPicking is >= 0 and <= 2 ? 1 << dpsPicking : 0);
-        dpsShowMask = 0;
-        if(show != 0) DrawDpsMarkers(SceneMode ? HoleActor : self.Address, show, SceneMode ? EditingSettings : config);
+        var show = dpsPick.TakeMarkers(small);
+        if(show != 0) dpsPick.DrawDpsMarkers(SceneMode ? HoleActor : self.Address, show, SceneMode ? EditingSettings : config);
     }
 
     private void DrawDpsPrompt(string uid, int dpsAskingHole, bool dpsAskingBottom) {
@@ -795,258 +778,5 @@ public sealed partial class Plugin {
         else message = dpsAskingBottom ? $"wants yours in their {spotName}." : $"wants to put theirs in your {spotName}.";
         var answer = consents.ConsentPrompt("dps", remote, name, message);
         consents.RecordDpsConsent(remote, answer, name, dpsAskingHole, dpsAskingBottom);
-    }
-
-    // ---------------------------------------------------------------- sync
-
-    private void DpsState(StringBuilder text) {
-        if(config.DpsOn && !SelfLalafell && config.DpsHoles is { Length: 3 } holes && Array.Exists(holes, static h => h is { Set: true })) {
-            text.Append(",\"dph\":[");
-            for(var i = 0; i < 3; i++) {
-                if(i > 0) text.Append(',');
-                var h = holes[i];
-                if(h is not { Set: true }) { text.Append('0'); continue; }
-                text.Append('[').Number(h.At.X).Append(',').Number(h.At.Y).Append(',').Number(h.At.Z).Append(',')
-                    .Number(h.Way.X).Append(',').Number(h.Way.Y).Append(',').Number(h.Way.Z).Append(',')
-                    .Number(h.InOut).Append(',').Number(h.Tilt).Append(',').Number(h.Turn).Append(',')
-                    .Number(h.Inside.X).Append(',').Number(h.Inside.Y).Append(',').Number(h.Inside.Z).Append(',')
-                    .Number(h.MidAlong).Append(',').Number(h.Mid.X).Append(',').Number(h.Mid.Y).Append(',').Number(h.Mid.Z).Append(']');
-            }
-            text.Append(']');
-        }
-        // (each spot's start nudged - on its own, so a pair on an older version still takes the rest)
-        if(config.DpsOn && !SelfLalafell && config.DpsHoles is { Length: 3 } nudged && Array.Exists(nudged, static h => h is { Set: true } && h.StartBy != Vector3.Zero)) {
-            text.Append(",\"dps2\":[");
-            for(var i = 0; i < 3; i++) {
-                var by = nudged[i] is { Set: true } h ? h.StartBy : Vector3.Zero;
-                text.Append(i > 0 ? ",[" : "[").Number(by.X).Append(',').Number(by.Y).Append(',').Number(by.Z).Append(']');
-            }
-            text.Append(']');
-        }
-        // (yours going: the first as it always went - and all of them, for those on this version)
-        if(myDps.Find(static m => m.To.Length > 0) is { } one) {
-            One(text.Append(",\"dp\":"), one);
-            var all = new StateList(text, "dpm");
-            foreach(var m in myDps) if(m.To.Length > 0) One(all.Next(), m);
-            all.End();
-            // (of those: on the butthole - on its own, so a pair on an older version still takes the rest)
-            var anal = new StateList(text, "dpa");
-            foreach(var m in myDps) if(m.To.Length > 0 && m.Anal) One(anal.Next(), m);
-            anal.End();
-        }
-        static void One(StringBuilder text, MyDps m) => text.Append("[\"").Append(m.To).Append("\",").Append(m.Hole).Append(',').Append(m.Bottom ? 1 : 0).Append(']');
-        // (pairs' links with you someone else is in the way of - in that spot of yours, or with your shaft: turned away,
-        // their game ends it, saying so; with nothing else of theirs going with you, told no as well - a game on an older
-        // version ends the ask)
-        var me = MyIdent();
-        bool AllAway(RemotePlayer remote) {
-            var with = false;
-            foreach(var (to, hole, bottom) in remote.Dps.Links) {
-                if(to != me) continue;
-                if(!DpsTurnedAway(dpsHeld, remote, hole, bottom)) return false;
-                with = true;
-            }
-            return with;
-        }
-        // (whom you've just said no to - or turned away: their game ends the ask)
-        var no = new StateList(text, "dpn");
-        foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && DpsAsksMe(remote, me) && (consents.DpsToldNo(remote.Uid) || AllAway(remote)) && IdentOf(remote.Owner) is { Length: > 0 } ident)
-                no.Name(ident);
-        no.End();
-        // (whom you've said yes to, of those asking now)
-        var yes = new StateList(text, "dpk");
-        foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && DpsAsksMe(remote, me, true) && !AllAway(remote) && IdentOf(remote.Owner) is { Length: > 0 } ident) yes.Name(ident);
-        yes.End();
-        // (...and what of theirs you're still being asked about)
-        var waits = new StateList(text, "dpw");
-        foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || !DpsAsksMe(remote, me, true) || AllAway(remote) || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
-            foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && !consents.DpsAcceptedFor(remote, hole, bottom)) Spot(waits.Next(), ident, hole, bottom);
-        }
-        waits.End();
-        var away = new StateList(text, "dpt");
-        foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || !DpsAsksMe(remote, me) || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
-            foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && DpsTurnedAway(dpsHeld, remote, hole, bottom)) Spot(away.Next(), ident, hole, bottom);
-        }
-        away.End();
-        static void Spot(StringBuilder text, string ident, int hole, bool bottom) => text.Append("[\"").Append(ident).Append("\",").Append(hole).Append(bottom ? ",1]" : "]");
-    }
-
-    /// <summary>Something of theirs is with you.</summary>
-    /// <param name="accepted">...that you've said yes to.</param>
-    private bool DpsAsksMe(RemotePlayer remote, string me, bool accepted = false) {
-        foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && (!accepted || consents.DpsAcceptedFor(remote, hole, bottom))) return true;
-        return false;
-    }
-
-    private void ReceiveDps(RemotePlayer remote, JsonElement d) {
-        var side = remote.Dps;
-        side.Links.Clear();
-        side.Accepts.Clear();
-        side.Denies.Clear();
-        side.Taken.Clear();
-        side.Waits.Clear();
-        for(var i = 0; i < 3; i++) side.Holes[i] = null;
-        if(d.TryGetProperty("dph", out var holes) && holes.ValueKind == JsonValueKind.Array && holes.GetArrayLength() == 3)
-            for(var i = 0; i < 3; i++) {
-                var h = holes[i];
-                if(h.ValueKind != JsonValueKind.Array || h.GetArrayLength() != 16 || Vec(h, 0, 16) is not { } at || Vec(h, 3, 16) is not { } way || Vec(h, 9, 16) is not { } insideBy ||
-                   Vec(h, 13, 16) is not { } midBy || Finite(h[12]) is not { } midAlong) continue;
-                if(Finite(h[6]) is not { } inOut || Finite(h[7]) is not { } tilt || Finite(h[8]) is not { } turn) continue;
-                // (every number from a pair: in range, or the spot isn't taken)
-                if(at.Length() > 1.5f || way.LengthSquared() < 0.25f || way.LengthSquared() > 4f) continue;
-                side.Holes[i] = new DpsHole { Set = true, At = at, Way = Vector3.Normalize(way), InOut = Math.Clamp(inOut, -0.1f, 0.1f), Tilt = Math.Clamp(tilt, -60f, 60f), Turn = Math.Clamp(turn, -60f, 60f),
-                    Inside = Vector3.Clamp(insideBy, new Vector3(-0.3f), new Vector3(0.3f)),
-                    MidAlong = Math.Clamp(midAlong, 0.05f, 0.95f), Mid = Vector3.Clamp(midBy, new Vector3(-0.3f), new Vector3(0.3f)) };
-            }
-        if(d.TryGetProperty("dps2", out var starts) && starts.ValueKind == JsonValueKind.Array && starts.GetArrayLength() == 3)
-            for(var i = 0; i < 3; i++)
-                if(side.Holes[i] is { } h && starts[i].ValueKind == JsonValueKind.Array && starts[i].GetArrayLength() == 3 && Vec(starts[i], 0, 3) is { } by)
-                    h.StartBy = Vector3.Clamp(by, new Vector3(-0.1f), new Vector3(0.1f));
-        static bool Link(JsonElement dp, out (string To, int Hole, bool Bottom) link) {
-            link = default;
-            if(dp.ValueKind != JsonValueKind.Array || dp.GetArrayLength() is not (2 or 3) || dp[0].ValueKind != JsonValueKind.String ||
-               dp[1].ValueKind != JsonValueKind.Number || !dp[1].TryGetInt32(out var which) || which is < 0 or > 5 || dp[0].GetString() is not { Length: > 0 and <= 96 } to) return false;
-            link = (to, which, dp.GetArrayLength() == 3 && dp[2].ValueKind == JsonValueKind.Number && dp[2].TryGetInt32(out var role) && role == 1);
-            return true;
-        }
-        if(d.TryGetProperty("dpm", out var many) && many.ValueKind == JsonValueKind.Array) {
-            foreach(var one in many.EnumerateArray()) if(side.Links.Count < 6 && Link(one, out var link) && !side.Links.Contains(link)) side.Links.Add(link);
-        } else if(d.TryGetProperty("dp", out var dp) && Link(dp, out var link)) side.Links.Add(link);
-        side.Anal.Clear();
-        if(d.TryGetProperty("dpa", out var anal) && anal.ValueKind == JsonValueKind.Array)
-            foreach(var one in anal.EnumerateArray()) if(side.Anal.Count < 6 && Link(one, out var analLink) && side.Links.Contains(analLink)) side.Anal.Add(analLink);
-        if(!side.Links.Any(l => l.To == MyIdent())) side.Said.Clear();
-        if(d.TryGetProperty("dpn", out var no) && no.ValueKind == JsonValueKind.Array)
-            foreach(var one in no.EnumerateArray())
-                if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && side.Denies.Count < 8) side.Denies.Add(ident);
-        if(d.TryGetProperty("dpk", out var ok) && ok.ValueKind == JsonValueKind.Array)
-            foreach(var one in ok.EnumerateArray())
-                if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } ident && side.Accepts.Count < 8) side.Accepts.Add(ident);
-        if(d.TryGetProperty("dpw", out var waiting) && waiting.ValueKind == JsonValueKind.Array)
-            foreach(var one in waiting.EnumerateArray()) if(side.Waits.Count < 32 && Link(one, out var still)) side.Waits.Add(still);
-        if(d.TryGetProperty("dpt", out var turned) && turned.ValueKind == JsonValueKind.Array)
-            foreach(var one in turned.EnumerateArray())
-                if(one.ValueKind == JsonValueKind.Array && one.GetArrayLength() is 2 or 3 && one[0].ValueKind == JsonValueKind.String && one[0].GetString() is { Length: > 0 and <= 96 } awayWho &&
-                   one[1].ValueKind == JsonValueKind.Number && one[1].TryGetInt32(out var awayHole) && awayHole is >= 0 and <= 5 && side.Taken.Count < 8)
-                    side.Taken.Add((awayWho, awayHole, one.GetArrayLength() == 3 && one[2].ValueKind == JsonValueKind.Number && one[2].TryGetInt32(out var role) && role == 1));
-    }
-
-    // ---------------------------------------------------------------- setting a spot up (a click on yourself)
-
-    /// <summary>Setting one of your spots up: the dot under the mouse on your own body, a click keeps it. True: the
-    /// mouse is this's (no grab starts under it).</summary>
-    private unsafe bool UpdateDpsPick() {
-        if(dpsPicking is < 0 or > 2 || (SelfLalafell && !Client.IsGPosing)) { dpsPicking = -1; dpsMouseWas = true; return false; }
-        var down = (GetAsyncKeyState(0x01) & 0x8000) != 0;
-        var pressed = down && !dpsMouseWas;
-        dpsMouseWas = down;
-        // (whose: yours - in GPose, the actor picked when it was asked for, into its own settings there; out of it, an
-        // actor of your own picked the same way)
-        var gpose = Client.IsGPosing || (IsActor(dpsPickActor) && dpsPickSettings != null);
-        var whoAt = gpose ? dpsPickActor : Objects.LocalPlayer?.Address ?? 0;
-        if(whoAt == 0 || !ObjectAlive(whoAt) || (gpose && (dpsPickSettings == null || DrawnLalafell(whoAt))) || KeyDown(VirtualKey.ESCAPE)) { dpsPicking = -1; return false; }
-        var spots = gpose ? dpsPickSettings! : config;
-        var which = dpsPicking;
-        var io = ImGui.GetIO();
-        var draw = ImGui.GetForegroundDrawList();
-        var mouse = ImGui.GetMousePos();
-        var hint = gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"Click the {DpsNames[which]} on {GposeActorName(whoAt)} (Esc: cancel)" : $"Click your {DpsNames[which]} on your own character (Esc: cancel)";
-        draw.AddText(mouse + new Vector2(18, 8) + new Vector2(1, 1), 0xE0000000, hint);
-        draw.AddText(mouse + new Vector2(18, 8), 0xFFFFFFFF, hint);
-        if(io.WantCaptureMouse) return true;   // (over a window: its own)
-        var pose = Pose(whoAt, out _);
-        if(pose == null || !Root(whoAt, out var rootAt, out var rootTurn, out var rootScale) || !CameraPosition(out var camera)) return true;
-        if(!Read(pose, BoneIndex(HandBody(whoAt), pose, DpsBone(which)), out var boneAt, out var boneTurn)) return true;
-        Vector3 ToWorld(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
-        (Vector3 Model, Vector3 Normal)? pick = null;
-        // the skin under the mouse - of the layer nearest the camera, the point nearest the mouse
-        RequestSkin(whoAt);
-        if(Skin(whoAt) is { } cloud && SkinPointsNow(whoAt, cloud, dpsScratch)) {
-            var wide = 26 * UiScale;
-            var nearest = float.MaxValue;
-            var candidates = new List<(int Index, float Depth, float Distance)>();
-            for(var i = 0; i < dpsScratch.Count; i++) {
-                var world = ToWorld(dpsScratch[i].Model);
-                if(!GameGui.WorldToScreen(world, out var screen)) continue;
-                var distance = Vector2.Distance(mouse, screen);
-                if(distance >= wide) continue;
-                var depth = Vector3.Distance(camera, world);
-                nearest = MathF.Min(nearest, depth);
-                candidates.Add((i, depth, distance));
-            }
-            var best = float.MaxValue;
-            foreach(var c in candidates)
-                if(c.Depth <= nearest + 0.035f && c.Distance < best) { best = c.Distance; pick = (dpsScratch[c.Index].Model, dpsScratch[c.Index].Normal); }
-        }
-        // the mouth (no body skin there): on the front of the face, where the mouse is over it
-        if(pick == null && which == 2) {
-            var centre = boneAt + Vector3.UnitZ * 0.085f;
-            var spot = centre;
-            for(var pass = 0; pass < 3; pass++) {
-                const float step = 0.03f;
-                if(!GameGui.WorldToScreen(ToWorld(spot), out var s0) || !GameGui.WorldToScreen(ToWorld(spot + Vector3.UnitX * step), out var sx) ||
-                   !GameGui.WorldToScreen(ToWorld(spot + Vector3.UnitY * step), out var sy)) { spot = centre; break; }
-                Vector2 ax = (sx - s0) / step, ay = (sy - s0) / step, need = mouse - s0;
-                var det = ax.X * ay.Y - ax.Y * ay.X;
-                if(MathF.Abs(det) < 1e-3f) break;
-                spot += Vector3.UnitX * ((need.X * ay.Y - need.Y * ay.X) / det) + Vector3.UnitY * ((ax.X * need.Y - ax.Y * need.X) / det);
-            }
-            if(Vector3.Distance(spot, centre) < 0.14f) pick = (spot, Vector3.UnitZ);
-        }
-        if(pick is not { } hit) return true;
-        if(GameGui.WorldToScreen(ToWorld(hit.Model), out var dot)) {
-            draw.AddCircleFilled(dot, 5 * UiScale, 0xE0FFFFFF);
-            draw.AddCircle(dot, 5 * UiScale, 0xC0000000, 16, 1.5f);
-        }
-        if(pressed) {
-            // kept against its bone: the place, and the way in (into the skin there)
-            var undo = Quaternion.Inverse(boneTurn);
-            var hole = HoleIn(spots, which);
-            hole.At = Vector3.Transform(hit.Model - boneAt, undo);
-            hole.Way = SafeNormal(Vector3.Transform(-hit.Normal, undo), -Vector3.UnitZ);
-            hole.Set = true;
-            Save();
-            dpsPicking = -1;
-            if(gpose && spots != mainConfig && dpsPickActor != 0) RebuildStyle(dpsPickActor);
-            Say(gpose && whoAt != (SelfActor()?.Address ?? 0) ? $"[Slappy & Grabby] {GposeActorName(whoAt)}'s {DpsNames[which]} is set ({(Client.IsGPosing ? "GPose only" : "while it's there")})." : $"[Slappy & Grabby] your {DpsNames[which]} is set.");
-        }
-        return true;
-    }
-
-    /// <summary>Your spots shown on you: a dot each, and a line the way in.</summary>
-    private void DrawDpsMarkers(nint self, int which, Settings spots) {
-        if(self == 0) return;
-        var draw = ImGui.GetForegroundDrawList();
-        for(var i = 0; i < 3; i++)
-            if((which & (1 << i)) != 0 && HoleIn(spots, i) is { Set: true } hole) DrawDpsMarker(draw, self, i, hole);
-    }
-
-    private static readonly uint[] DpsMarkerColours = { 0xFFB080FF, 0xFF60C0FF, 0xFFFFC060, 0xFF80FFB0 };   // (the last: the breasts')
-
-    /// <summary>One spot shown on someone.</summary>
-    private void DrawDpsMarker(ImDrawListPtr draw, nint who, int which, DpsHole hole) {
-        if(!DpsHoleWorld(who, which, hole, out var at, out _, out var mid, out var inside)) return;
-        var colour = DpsMarkerColours[Math.Min(which, 3)];
-        // (each point on its own: in front of the camera is enough - zoomed in close, one off the edge of the screen
-        // or behind the camera leaves the others drawn)
-        bool Seen(Vector3 world, out Vector2 screen) => GameGui.WorldToScreen(world, out screen, out _) && float.IsFinite(screen.X + screen.Y);
-        var aSeen = Seen(at, out var a);
-        var mSeen = Seen(mid, out var m);
-        var bSeen = Seen(inside, out var b);
-        // (the spot, the line in by the point between - a small dot - and, a ring, where inside the body it heads for)
-        if(aSeen && mSeen) draw.AddLine(a, m, colour, 2f);
-        if(mSeen && bSeen) draw.AddLine(m, b, colour, 2f);
-        if(mSeen) { draw.AddCircleFilled(m, 4.5f * UiScale, colour); draw.AddCircle(m, 4.5f * UiScale, 0xFF000000, 12, 1.5f); }
-        if(bSeen) draw.AddCircle(b, 5 * UiScale, colour, 16, 2f);
-        if(aSeen) draw.AddCircleFilled(a, 4 * UiScale, colour);
-        // (named: the start - the opening; the middle - as deep as it goes; the end - where it heads for)
-        void Name(Vector2 p, string text) { draw.AddText(p + new Vector2(8, -7) + new Vector2(1, 1), 0xE0000000, text); draw.AddText(p + new Vector2(8, -7), colour, text); }
-        if(aSeen) Name(a, $"{DpsNames[which]}: start");
-        if(mSeen) Name(m, "middle");
-        if(bSeen) Name(b, "end");
     }
 }

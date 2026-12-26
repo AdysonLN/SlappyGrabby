@@ -1385,7 +1385,7 @@ public sealed partial class Plugin {
             var changed = false;
             dpsWantHeight = 0f;
             if(SelfLalafell) {
-                plugin.dpsPicking = -1;
+                plugin.dpsPick.Cancel();
                 plugin.testToy.Drop();
                 ImGui.TextDisabled("The dynamic penetration system isn't available to Lalafell.");
                 return false;
