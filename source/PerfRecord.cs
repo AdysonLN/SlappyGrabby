@@ -3,9 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Numerics;
 using System.Text;
-using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
@@ -14,8 +12,8 @@ namespace GrabbySlappy;
 // part timed the same for everyone, so two runs can be put side by side; /slappy perf test crowd, gpose or props: the same for
 // a scene that's set up first - what was there is counted in the report). No names in either file. Nothing's written while
 // it runs - a slow disk would be in the numbers.
-public sealed partial class Plugin {
-    internal sealed class PerfRun {
+internal sealed partial class Perf {
+    private sealed class PerfRun {
         public readonly List<PerfFrameCost> Frames = new();
         public readonly List<PerfPart> Parts = new();
         public DateTime Began = DateTime.Now;
@@ -23,14 +21,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One stretch of a run: what was being done, which frames, and the plugin's steps in it.</summary>
-    internal sealed class PerfPart {
+    private sealed class PerfPart {
         public string Name = string.Empty, About = string.Empty;
         public int From, To;
         public bool Counted;                          // (false: getting ready between two parts)
         public (string Name, double Own, double Whole, double Calls, double Worst)[] Steps = Array.Empty<(string, double, double, double, double)>();
     }
 
-    internal sealed record PerfTestStep(string Name, string Say, float Seconds, bool Preview = false);
+    private sealed record PerfTestStep(string Name, string Say, float Seconds, bool Preview = false);
     private static readonly Dictionary<string, PerfTestStep[]> PerfTests = new(StringComparer.OrdinalIgnoreCase) { ["hands"] = new PerfTestStep[] {
         new("1 idle", "Stand still. Don't touch any key or the mouse.", 15),
         new("2 first preview", "Hold the grab key and move the mouse slowly over the body. Don't click.", 15, Preview: true),
@@ -53,13 +51,14 @@ public sealed partial class Plugin {
     private int perfTestAt = -1;
     private bool perfTestReady;
     private double perfTestUntil;
-    internal string perfNote = string.Empty;
+    private string perfNote = string.Empty;
+    internal string Note => perfNote;
+    internal void FolderFailed(Exception ex) => perfNote = ex.Message;
     internal bool PerfRecording => perfRecord != null;
     internal string PerfFolder => Path.Combine(Interface.GetPluginConfigDirectory(), "perf");
 
     internal void PerfCommand(string arg) {
         var say = "[Slappy & Grabby] ";
-        if(arg.Length == 0) { perfWindow.Toggle(); return; }
         if(arg.Equals("test", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("test ", StringComparison.OrdinalIgnoreCase)) {
             var test = arg[4..].Trim() is { Length: > 0 } named ? named : "hands";
             if(!PerfTests.TryGetValue(test, out var steps)) { Chat.Print(say + "/slappy perf test, or with the scene set up first: perf test " + string.Join(", ", PerfTests.Keys.Where(k => k != "hands"))); return; }
@@ -113,7 +112,7 @@ public sealed partial class Plugin {
         PerfEndPart(run);
         var about = string.Empty;
         try {
-            about = PerfScene(1) + $", props out {props.All.Count(i => !i.Going)}, toys out {toybox.Now.Length}" + (Client.IsGPosing ? $", GPose with {DpsPoseActors().Count} actors" : "");
+            about = PerfScene(1, part: true);
         } catch(Exception) { }
         run.Parts.Add(new PerfPart { Name = name, About = about, Counted = counted, From = run.Frames.Count, To = -1 });
         lock(perfGate) perf.Clear();
@@ -152,7 +151,8 @@ public sealed partial class Plugin {
 
     private string PerfSetup() {
         static string On(bool on) => on ? "on" : "off";
-        return FormattableString.Invariant($"Plugin {typeof(Plugin).Assembly.GetName().Version?.ToString(3)} ({PerfBuild}), .NET {Environment.Version}, server GC {On(System.Runtime.GCSettings.IsServerGC)}, {System.Runtime.GCSettings.LatencyMode}\n") +
+        var (viewSize, warmNote) = setupInfo();
+        return FormattableString.Invariant($"Plugin {typeof(Perf).Assembly.GetName().Version?.ToString(3)} ({PerfBuild}), .NET {Environment.Version}, server GC {On(System.Runtime.GCSettings.IsServerGC)}, {System.Runtime.GCSettings.LatencyMode}\n") +
             FormattableString.Invariant($"Processor: {Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER")}, {Environment.ProcessorCount} threads\n") +
             FormattableString.Invariant($"Game picture: {viewSize.X:0} x {viewSize.Y:0}\n") +
             $"Settings: hand preview for grabs {On(config.ShowHandPreview)}, for pose adjust {On(config.ShowPosePreview)}, hands {On(config.UseHands)}, on the skin {On(config.SnapToSkin)}, " +
@@ -162,7 +162,7 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the report
 
-    internal static string PerfReport(PerfRun run, string setup) {
+    private static string PerfReport(PerfRun run, string setup) {
         var text = new StringBuilder();
         void Line(FormattableString line) => text.AppendLine(FormattableString.Invariant(line));
         Line($"SLAPPY & GRABBY PERFORMANCE REPORT - {PerfBuild}, {run.Began:yyyy-MM-dd HH:mm}{(run.Test.Length > 0 ? ", guided test" : "")}");
@@ -208,7 +208,7 @@ public sealed partial class Plugin {
         return text.ToString();
     }
 
-    internal static void PerfCsv(PerfRun run, TextWriter csv) {
+    private static void PerfCsv(PerfRun run, TextWriter csv) {
         csv.WriteLine("at_s,part,doing,frame_ms,ours_ms,ui_ms,bones_ms,update_ms,graphics_ms,measuring_ms,gc_pause_ms,our_compile_ms,main_compile_ms,gen0,gen1,gen2,our_kb,all_kb,main_busy,cause,top1,top1_ms,top2,top2_ms,top3,top3_ms");
         var at = 0;
         for(var i = 0; i < run.Frames.Count; i++) {
@@ -221,26 +221,13 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- what to do now, on the screen
 
-    private void DrawPerfTest() {
-        if(perfRecord == null || perfTestAt < 0 || perfTestAt >= perfRecord.Test.Length) return;
+    internal (string First, string Second, string Third, bool Ready)? Guide() {
+        if(perfRecord == null || perfTestAt < 0 || perfTestAt >= perfRecord.Test.Length) return null;
         var step = perfRecord.Test[perfTestAt];
         var left = Math.Max(0, perfTestUntil - clock.Elapsed.TotalSeconds);
-        var draw = ImGui.GetForegroundDrawList();
-        var scale = UiScale;
         var first = $"{(perfTestReady ? "Get ready" : "Now")} ({perfTestAt + 1} of {perfRecord.Test.Length}) - {Math.Ceiling(left):0} s";
         var second = step.Say;
         var third = step.Preview && !config.ShowHandPreview ? "Turn on Hand preview for grabs for this part." : string.Empty;
-        float wide = 0, high = 14 * scale;
-        foreach(var line in new[] { first, second, third }) if(line.Length > 0) { var size = ImGui.CalcTextSize(line); wide = MathF.Max(wide, size.X); high += size.Y + 4 * scale; }
-        var at = viewAt + new Vector2((viewSize.X - wide) / 2, viewSize.Y * 0.12f);
-        draw.AddRectFilled(at - new Vector2(14 * scale, 8 * scale), at + new Vector2(wide + 14 * scale, high), 0xD0181818u, 6 * scale);
-        void Line(string line, uint colour) {
-            if(line.Length == 0) return;
-            draw.AddText(at, colour, line);
-            at.Y += ImGui.CalcTextSize(line).Y + 4 * scale;
-        }
-        Line(first, perfTestReady ? 0xFF60C8FFu : 0xFF80E080u);
-        Line(second, 0xFFFFFFFFu);
-        Line(third, 0xFF6060FFu);
+        return (first, second, third, perfTestReady);
     }
 }

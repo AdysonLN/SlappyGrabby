@@ -27,6 +27,7 @@ global using static GrabbySlappy.GameCamera;
 global using static GrabbySlappy.HiddenHead;
 global using static GrabbySlappy.Unseen;
 global using static GrabbySlappy.FrameTime;
+global using static GrabbySlappy.Perf;
 global using static GrabbySlappy.DpsReset;
 global using static GrabbySlappy.PictureView;
 global using static GrabbySlappy.PictureFrames;

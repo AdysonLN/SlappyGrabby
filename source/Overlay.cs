@@ -19,7 +19,8 @@ namespace GrabbySlappy;
 /// <param name="on">May anything be drawn. (Any thread, this and the next two.)</param>
 /// <param name="previews">One of the two hand previews is on: without, what's under the mouse isn't looked at.</param>
 /// <param name="measured">Is what it takes measured (Perf.cs).</param>
-internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bool> previews, Func<bool> measured) : IDisposable {
+/// <param name="graphics">The counters shared with Perf.</param>
+internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bool> previews, Func<bool> measured, PerfGraphics graphics) : IDisposable {
     private delegate void SetTargets(ID3D11DeviceContext* context, uint count, ID3D11RenderTargetView** targets, ID3D11DepthStencilView* depth);
 
     private static readonly Guid Texture2DIid = new("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
@@ -48,14 +49,6 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
     }
 
     private SurfaceSeen? surfaceSeen, surfaceWide;
-
-    /// <summary>What it takes, while that's measured. The hooks add, Perf.cs takes.</summary>
-    internal sealed class Counts {
-        internal long Calls, Sampled, SampledTicks;   // (the targets' hook: calls, and one in 16 of them timed)
-        internal long SubmitTicks, Submits;           // (ghosts drawn)
-        internal long InitTicks, FirstDrawTicks;
-    }
-    internal readonly Counts Taken = new();
 
     internal long LastDraw => Volatile.Read(ref lastDraw);
     internal long LastReached => Volatile.Read(ref lastReached);   // (when it last came to drawing a ghost, drawn or not)
@@ -198,7 +191,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
     private void AtTargets(ID3D11DeviceContext* context, uint count, ID3D11RenderTargetView** targets, ID3D11DepthStencilView* depth) {
         // (perf timings: how often this is called, and one call in 16 timed - every one timed would cost more than it does)
         var timed = 0L;
-        if(measured() && (Interlocked.Increment(ref Taken.Calls) & 15) == 0) timed = Stopwatch.GetTimestamp();
+        if(measured() && (Interlocked.Increment(ref graphics.Calls) & 15) == 0) timed = Stopwatch.GetTimestamp();
         var ran = false;
         if((nint)context == at.Context && Wanted && on() && passes.Wants(count, targets, depth)) {
             lock(gate) {
@@ -234,8 +227,8 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
             }
         }
         if(timed != 0 && !ran) {
-            Interlocked.Add(ref Taken.SampledTicks, Stopwatch.GetTimestamp() - timed);
-            Interlocked.Increment(ref Taken.Sampled);
+            Interlocked.Add(ref graphics.SampledTicks, Stopwatch.GetTimestamp() - timed);
+            Interlocked.Increment(ref graphics.Sampled);
         }
     }
 
@@ -271,7 +264,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
                 making.TryStart(() => {
                     var from = Stopwatch.GetTimestamp();
                     var made = new NativeGhostGpu((ID3D11Device*)device);
-                    if(measured()) Interlocked.Add(ref Taken.InitTicks, Stopwatch.GetTimestamp() - from);
+                    if(measured()) Interlocked.Add(ref graphics.InitTicks, Stopwatch.GetTimestamp() - from);
                     return made;
                 });
                 return;
@@ -301,9 +294,9 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
                 passes.Done();
                 if(started != 0) {
                     var elapsed = Stopwatch.GetTimestamp() - started;
-                    if(!logged) Interlocked.Exchange(ref Taken.FirstDrawTicks, elapsed);
-                    Interlocked.Add(ref Taken.SubmitTicks, elapsed);
-                    Interlocked.Increment(ref Taken.Submits);
+                    if(!logged) Interlocked.Exchange(ref graphics.FirstDrawTicks, elapsed);
+                    Interlocked.Add(ref graphics.SubmitTicks, elapsed);
+                    Interlocked.Increment(ref graphics.Submits);
                 }
                 Volatile.Write(ref lastDraw, now);
                 if(!logged) {

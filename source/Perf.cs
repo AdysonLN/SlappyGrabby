@@ -2,28 +2,43 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Numerics;
 using System.Runtime;
 using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace GrabbySlappy;
 
+/// <summary>What the picture takes, while that's measured. The hooks add, Perf takes.</summary>
+internal sealed class PerfGraphics {
+    internal long Calls, Sampled, SampledTicks;   // (the targets' hook: calls, and one in 16 of them timed)
+    internal long SubmitTicks, Submits;           // (ghosts drawn)
+    internal long InitTicks, FirstDrawTicks;
+}
+
+internal readonly record struct PerfCounts(int Players, int Pairs, int PairHands, int Shafts, int Stances, int Kisses, int Dps,
+    int Strokes, int Carries, int Posed, int Skins, int Measured, int Liquids, int Groups, int Props, int Toys, int? Actors);
+
 // Where the time goes, and where a slow frame came from. Each step is timed with its own time apart from the steps inside
 // it (so the steps add up to the plugin's total, nothing counted twice). Each frame also notes what isn't ours: .NET
 // clearing garbage, code compiled for the first time, and whether the game's main thread was working or waiting. A frame
 // much longer than usual is a spike, and gets a cause. The log's lines are here; the recorder and its report are in
 // PerfRecord.cs, the window in PerfWindow.cs. Off: one check of a bool per step.
-public sealed partial class Plugin {
-    internal const string PerfBuild = "gpu13";
+internal sealed partial class Perf(Settings config, PerfGraphics graphics, Func<Perf.PerfDoing> doing, Func<bool, PerfCounts> counts,
+    Action<long> sayPicks, Func<(Vector2 Size, string Warm)> setupInfo) {
+    private const string PerfBuild = "gpu13";
     private volatile bool perfOn;                    // (this frame's: set once a frame, so no step starts timed and ends not)
     private readonly object perfGate = new();
     private readonly Dictionary<string, PerfStep> perf = new(StringComparer.Ordinal);
     private long perfFrames;
     private DateTime perfSaidAt = DateTime.UtcNow;
 
-    internal enum PerfKind : byte { Other, Ui, Bones, Update, Pick, Wrap, Landing, PreviewPlan, PreviewCopy, PreviewPrepare, PreviewApply, PreviewCapture, PreviewPublish, PreviewSolve }
+    internal bool Measuring => perfOn;
+    internal void Stop() => perfOn = false;
 
-    internal sealed class PerfStep {
+    private enum PerfKind : byte { Other, Ui, Bones, Update, Pick, Wrap, Landing, PreviewPlan, PreviewCopy, PreviewPrepare, PreviewApply, PreviewCapture, PreviewPublish, PreviewSolve }
+
+    private sealed class PerfStep {
         public string Name = string.Empty;
         public byte Kind;
         public long Ticks, Self, WorstFrame;          // (this window: with what's inside it, its own, and its own in its worst frame)
@@ -31,19 +46,19 @@ public sealed partial class Plugin {
         public long FrameSelf;                        // (this frame's own time)
     }
 
-    internal struct PerfOpen { public PerfStep Step; public long Inside; }
+    private struct PerfOpen { public PerfStep Step; public long Inside; }
     [ThreadStatic] private static PerfOpen[]? perfStack;
     [ThreadStatic] private static int perfDepth;
     [ThreadStatic] private static long perfBytesAt, perfJitAt;
 
-    internal struct DrawCosts {
+    private struct DrawCosts {
         public long Ui, Bones, Update, Pick, Wrap, Landing, Preview;
         public long Jit, Bytes;                       // (inside our own steps: compiling, and garbage made)
         public long Stats;                            // (this measuring itself - taken off the UI)
     }
     private DrawCosts currentDraw;
     private int slideSearches, slideReuses;
-    internal struct SolveCosts {
+    private struct SolveCosts {
         public long Total, Plan, Copy, Prepare, Apply, Capture, Publish, Bytes, Jit;
         public int Attempts;
         public bool First;
@@ -52,16 +67,16 @@ public sealed partial class Plugin {
     private bool measuredPreview;
 
     internal readonly struct PerfScope : IDisposable {
-        private readonly Plugin? plugin;
+        private readonly Perf? owner;
         private readonly PerfStep? step;
         private readonly long start;
         private readonly int depth;
-        public PerfScope(Plugin plugin, string name) {
-            this.plugin = plugin;
-            step = plugin.PerfStepOf(name);
+        public PerfScope(Perf owner, string name) {
+            this.owner = owner;
+            step = owner.PerfStepOf(name);
             depth = perfDepth;
             var stack = perfStack ??= new PerfOpen[64];
-            if(depth >= stack.Length) { this.plugin = null; return; }
+            if(depth >= stack.Length) { this.owner = null; return; }
             stack[depth] = new PerfOpen { Step = step };
             perfDepth = depth + 1;
             if(depth == 0) {
@@ -69,16 +84,16 @@ public sealed partial class Plugin {
                 perfJitAt = JitInfo.GetCompilationTime(currentThread: true).Ticks;
             }
             if(step.Kind == (byte)PerfKind.PreviewSolve) {
-                plugin.solving = new SolveCosts {
-                    First = !plugin.measuredPreview, Bytes = GC.GetAllocatedBytesForCurrentThread(), Jit = JitInfo.GetCompilationTime(currentThread: true).Ticks,
+                owner.solving = new SolveCosts {
+                    First = !owner.measuredPreview, Bytes = GC.GetAllocatedBytesForCurrentThread(), Jit = JitInfo.GetCompilationTime(currentThread: true).Ticks,
                 };
-                plugin.measuredPreview = true;
+                owner.measuredPreview = true;
             }
             start = Stopwatch.GetTimestamp();
         }
         public void Dispose() {
-            if(plugin == null || step == null) return;   // (timing off)
-            plugin.PerfEnd(step, start, depth);
+            if(owner == null || step == null) return;   // (timing off)
+            owner.PerfEnd(step, start, depth);
         }
     }
 
@@ -152,6 +167,9 @@ public sealed partial class Plugin {
     private int perfPairsFull, perfPairsCheap;
     private long perfSince = Stopwatch.GetTimestamp();
 
+    internal void PairPosed(bool cheap) { if(cheap) perfPairsCheap++; else perfPairsFull++; }
+    internal void SlideSought(bool reused) { if(reused) slideReuses++; else slideSearches++; }
+
     // ---------------------------------------------------------------- one frame
 
     internal enum PerfCause : byte { None, OurCompile, Garbage, Ours, OtherCompile, Waiting, Outside }
@@ -167,7 +185,7 @@ public sealed partial class Plugin {
     };
 
     internal enum PerfDoing : byte { Idle, Preview, Grab, BothHands, Slide }
-    internal static readonly string[] PerfDoingNames = { "nothing", "preview", "one hand", "both hands", "sliding" };
+    private static readonly string[] PerfDoingNames = { "nothing", "preview", "one hand", "both hands", "sliding" };
 
     /// <summary>A frame, from one draw of ours to the next (ms, KB).</summary>
     internal struct PerfFrameCost {
@@ -186,10 +204,10 @@ public sealed partial class Plugin {
         public readonly float Ours => Ui + Bones + Update + Graphics;
     }
 
-    internal const int PerfKept = 480;
-    internal readonly PerfFrameCost[] perfRing = new PerfFrameCost[PerfKept];
-    internal int perfRingAt, perfRingCount;
-    internal readonly List<PerfFrameCost> perfSpikes = new();
+    private const int PerfKept = 480;
+    private readonly PerfFrameCost[] perfRing = new PerfFrameCost[PerfKept];
+    private int perfRingAt, perfRingCount;
+    private readonly List<PerfFrameCost> perfSpikes = new();
     private readonly List<PerfFrameCost> perfWindowFrames = new();
     private readonly float[] perfSort = new float[PerfKept];
     private float perfTypical, perfTypicalOurs;
@@ -198,12 +216,17 @@ public sealed partial class Plugin {
     private ulong perfPrevCycles;
     private double perfSpikeSaid = -10;
 
-    [DllImport("kernel32.dll")] internal static extern bool QueryThreadCycleTime(nint thread, out ulong cycles);
-    [DllImport("kernel32.dll")] internal static extern nint GetCurrentThread();
+    internal int FrameCount => perfRingCount;
+    internal float Typical => perfTypical;
+    internal IReadOnlyList<PerfFrameCost> Spikes => perfSpikes;
+    internal ref readonly PerfFrameCost At(int i) => ref perfRing[(perfRingAt - perfRingCount + i + PerfKept * 2) % PerfKept];
+
+    [DllImport("kernel32.dll")] private static extern bool QueryThreadCycleTime(nint thread, out ulong cycles);
+    [DllImport("kernel32.dll")] private static extern nint GetCurrentThread();
     private static double perfCyclesPerTick;          // (0: not known yet; below 0: can't be)
 
     // (how fast the processor's cycle count runs against the clock: the quickest of a few short spins - off the main thread)
-    internal static void PerfCalibrate() {
+    private static void PerfCalibrate() {
         double best = -1;
         try {
             for(var i = 0; i < 12; i++) {
@@ -219,7 +242,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What a spike came from: what of it can be told apart, the clearest first.</summary>
-    internal static PerfCause PerfCauseOf(in PerfFrameCost f, float typicalOurs) {
+    private static PerfCause PerfCauseOf(in PerfFrameCost f, float typicalOurs) {
         var over = f.Ms - f.Typical;
         if(f.OurJit >= 1f && f.OurJit >= over * 0.35f) return PerfCause.OurCompile;
         if(f.Gc >= 1f && f.Gc >= over * 0.35f) return PerfCause.Garbage;
@@ -228,16 +251,7 @@ public sealed partial class Plugin {
         return f.Busy >= 0f && f.Busy < 0.6f ? PerfCause.Waiting : PerfCause.Outside;
     }
 
-    internal static bool PerfIsSpike(float ms, float typical) => typical > 0f && ms > typical * 1.5f && ms > typical + 5f;
-
-    private PerfDoing PerfDoingNow() {
-        if(press is { Grabbing: true }) {
-            if(hands[0] is { Releasing: false } && hands[1] is { Releasing: false }) return PerfDoing.BothHands;
-            return slideDeadline != 0 ? PerfDoing.Slide : PerfDoing.Grab;
-        }
-        if(slideDeadline != 0) return PerfDoing.Slide;
-        return handPreviewDisplay != null && handPreviewOpacity > 0 ? PerfDoing.Preview : PerfDoing.Idle;
-    }
+    private static bool PerfIsSpike(float ms, float typical) => typical > 0f && ms > typical * 1.5f && ms > typical + 5f;
 
     private void PerfReset() {
         perfPrevDraw = 0;
@@ -251,9 +265,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Once a frame, first of all: the frame just gone put together; now and then, the log's lines.</summary>
-    private void PerfFrame() {
+    internal void PerfFrame(bool windowOpen) {
         var began = Stopwatch.GetTimestamp();
-        PerfFrameNow();
+        PerfFrameNow(windowOpen);
         if(!perfOn) return;
         // (what measuring costs - the lines written, the report kept - is said apart, not as the plugin's)
         var took = Stopwatch.GetTimestamp() - began;
@@ -262,9 +276,9 @@ public sealed partial class Plugin {
         if(perfDepth > 0) { currentDraw.Ui -= took; perfBytesAt = GC.GetAllocatedBytesForCurrentThread(); }
     }
 
-    private void PerfFrameNow() {
+    private void PerfFrameNow(bool windowOpen) {
         var log = config.PerfLog && LoggingOn;
-        var wanted = log || perfRecord != null || perfWindow is { IsOpen: true };
+        var wanted = log || perfRecord != null || windowOpen;
         if(!wanted) {
             if(perfOn) { perfOn = false; PerfReset(); }
             return;
@@ -282,14 +296,14 @@ public sealed partial class Plugin {
         var bytes = GC.GetTotalAllocatedBytes(false);
         int gen0 = GC.CollectionCount(0), gen1 = GC.CollectionCount(1), gen2 = GC.CollectionCount(2);
         var cycled = QueryThreadCycleTime(GetCurrentThread(), out var cycles);
-        var calls = Interlocked.Exchange(ref overlay.Taken.Calls, 0);
-        var sampled = Interlocked.Exchange(ref overlay.Taken.Sampled, 0);
-        var sampledTicks = Interlocked.Exchange(ref overlay.Taken.SampledTicks, 0);
+        var calls = Interlocked.Exchange(ref graphics.Calls, 0);
+        var sampled = Interlocked.Exchange(ref graphics.Sampled, 0);
+        var sampledTicks = Interlocked.Exchange(ref graphics.SampledTicks, 0);
         perfTargetCalls += calls;
         if(perfPrevDraw != 0) {
             var ms = 1000.0 / Stopwatch.Frequency;
             var perTick = Volatile.Read(ref perfCyclesPerTick);
-            var submit = Interlocked.Read(ref overlay.Taken.SubmitTicks);
+            var submit = Interlocked.Read(ref graphics.SubmitTicks);
             var f = new PerfFrameCost {
                 At = clock.Elapsed.TotalSeconds,
                 Ms = (float)((now - perfPrevDraw) * ms),
@@ -303,7 +317,7 @@ public sealed partial class Plugin {
                 OurKb = currentDraw.Bytes / 1024f, AllKb = (bytes - perfPrevBytes) / 1024f,
                 Busy = cycled && perTick > 0 ? (float)Math.Clamp((cycles - perfPrevCycles) / (perTick * (now - perfPrevDraw)), 0, 1) : -1f,
                 Typical = perfTypical,
-                Doing = PerfDoingNow(),
+                Doing = doing(),
             };
             perfSubmitAt = submit;
             PerfTopSteps(ref f);
@@ -329,7 +343,7 @@ public sealed partial class Plugin {
             perfRecord?.Frames.Add(f);
         } else {
             perfSince = now;
-            perfSubmitAt = Interlocked.Read(ref overlay.Taken.SubmitTicks);
+            perfSubmitAt = Interlocked.Read(ref graphics.SubmitTicks);
         }
         currentDraw = default;
         perfPrevDraw = now;
@@ -365,15 +379,14 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the log, every few seconds
 
     /// <summary>What's about, for the timings to be read against.</summary>
-    private string PerfScene(long frames) {
-        int players = 0, pairs = 0, pairHands = 0;
-        foreach(var obj in Objects) if(obj.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc) players++;
-        foreach(var remote in remotes.Values) { if(remote.Owner == 0) continue; pairs++; if(remote.Hands[0] != null || remote.Hands[1] != null) pairHands++; }
-        return FormattableString.Invariant($"players drawn {players}, pairs {pairs} (hands on: {pairHands} - posed a frame: {perfPairsFull / (double)Math.Max(frames, 1):0.0} in full, {perfPairsCheap / (double)Math.Max(frames, 1):0.0} plain), ") +
-            $"shafts tracked {softStates.Count}, leg stances {scene.Stances.Count}, kisses {kissWeight.Count}, dps {scene.Dps.Count}, strokes {scene.Strokes.Count}, carries {carrying.CarryCount} (posed: {scene.Carries.Count}), skins read {SkinCount}, C+ measured {Followed.Count} (for the liquids {jets.MeasuredCount}), kept cum groups {keptFluid.Groups}";
+    private string PerfScene(long frames, bool part = false) {
+        var c = counts(part);
+        var about = FormattableString.Invariant($"players drawn {c.Players}, pairs {c.Pairs} (hands on: {c.PairHands} - posed a frame: {perfPairsFull / (double)Math.Max(frames, 1):0.0} in full, {perfPairsCheap / (double)Math.Max(frames, 1):0.0} plain), ") +
+            $"shafts tracked {c.Shafts}, leg stances {c.Stances}, kisses {c.Kisses}, dps {c.Dps}, strokes {c.Strokes}, carries {c.Carries} (posed: {c.Posed}), skins read {c.Skins}, C+ measured {c.Measured} (for the liquids {c.Liquids}), kept cum groups {c.Groups}";
+        return part ? about + $", props out {c.Props}, toys out {c.Toys}" + (c.Actors is { } actors ? $", GPose with {actors} actors" : "") : about;
     }
 
-    internal static float PerfPercentile(List<float> sorted, float p) => sorted.Count == 0 ? 0 : sorted[Math.Clamp((int)MathF.Ceiling(sorted.Count * p) - 1, 0, sorted.Count - 1)];
+    private static float PerfPercentile(List<float> sorted, float p) => sorted.Count == 0 ? 0 : sorted[Math.Clamp((int)MathF.Ceiling(sorted.Count * p) - 1, 0, sorted.Count - 1)];
 
     private void PerfSay() {
         static void Say(string line) => Log.Trace("perf", $"{new OurText(line)}");   // (our steps' names and numbers)
@@ -398,8 +411,8 @@ public sealed partial class Plugin {
         lock(perfGate) rows = perf.Values.Select(p => (p.Name, p.Self / ms / frames, p.Ticks / ms / frames, p.Calls / (double)frames, p.WorstFrame / ms)).Where(r => r.Item2 > 0.01 || r.Item5 > 1).OrderByDescending(r => r.Item2).ToList();
         if(rows.Count > 0)
             Say("our steps, own ms a frame (worst frame): " + string.Join(", ", rows.Select(r => FormattableString.Invariant($"{r.Name} {r.Own:0.00} ({r.Worst:0.0}){(r.Calls > 1.5 ? $" x{r.Calls:0}" : r.Calls < 0.9 ? $" in {r.Calls * 100:0}% of frames" : "")}"))));
-        var submits = Interlocked.Exchange(ref overlay.Taken.Submits, 0);
-        var submitTicks = Interlocked.Exchange(ref overlay.Taken.SubmitTicks, 0);
+        var submits = Interlocked.Exchange(ref graphics.Submits, 0);
+        var submitTicks = Interlocked.Exchange(ref graphics.SubmitTicks, 0);
         perfSubmitAt = 0;
         if(submits > 0)
             Log.Trace("perf", $"ghost hand drawn on the graphics card: {submitTicks / ms / submits:0.000} ms of CPU each, {submits} draws");
@@ -412,14 +425,13 @@ public sealed partial class Plugin {
         worstSolve = default;
         if(solve.Total > 0)
             Log.Trace("perf", $"slowest ghost pose {solve.Total / ms:0.00} ms{(solve.First ? " (the first)" : "")}: plan {solve.Plan / ms:0.00} ({solve.Attempts} tries), copy {solve.Copy / ms:0.00}, prepare {solve.Prepare / ms:0.00}, apply {solve.Apply / ms:0.00} (capture {solve.Capture / ms:0.00}), publish {solve.Publish / ms:0.00}; compiling {solve.Jit / (double)TimeSpan.TicksPerMillisecond:0.0} of it, garbage {solve.Bytes / 1024.0:0} KB");
-        var init = Interlocked.Exchange(ref overlay.Taken.InitTicks, 0);
-        var first = Interlocked.Exchange(ref overlay.Taken.FirstDrawTicks, 0);
+        var init = Interlocked.Exchange(ref graphics.InitTicks, 0);
+        var first = Interlocked.Exchange(ref graphics.FirstDrawTicks, 0);
         if(init != 0 || first != 0)
             Log.Trace("perf", $"graphics start-up: {init / ms:0.00} ms, first draw with it {first / ms:0.00}");
         try { Log.Trace("perf", $"about: {new OurText(PerfScene(frames))}"); } catch(Exception ex) { Log.Warning($"[perf] about: {ex}"); }
         perfPairsFull = perfPairsCheap = 0;
-        if(pickCalls > 0) Log.Trace("perf", $"picks: {pickCalls} ({pickCalls / (double)frames * 100:0}% of frames), {pickBodiesSeen / (double)pickCalls:0.0} bodies and {pickPointsSeen / (double)pickCalls:0} skin points looked at each ({pickPatchesNear / (double)pickCalls:0} of {pickPatchesAll / (double)pickCalls:0} patches near the mouse)");
-        pickCalls = pickBodiesSeen = pickPointsSeen = pickPatchesAll = pickPatchesNear = 0;
+        sayPicks(frames);
         // (recording: the steps are its own to clear, section by section - PerfRecord.cs)
         if(perfRecord == null) lock(perfGate) perf.Clear();
         perfFrames = 0;

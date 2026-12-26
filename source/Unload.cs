@@ -38,7 +38,7 @@ public sealed partial class Plugin {
         new("hooks made", GameHooks.Close, Unloaded),   // (the same: none anew, none back after it's been taken off)
         new("background work stopped", Background.Close, Unloaded),   // (none begun any more but what has to be done; waited for near the end, all of it at once)
         new("ears given back", ears.GiveBack, Unloaded, TurnedOff, LoggedOut),   // (what's heard fades back to how it is: RpEars.cs)
-        new("measuring", () => perfOn = false, Unloaded),
+        new("measuring", perf.Stop, Unloaded),
         new("unsaved options", () => { optionsWindow.FlushChanges(); (remoteToyWindow as RemoteToyWindow)?.FlushChanges(); }, Unloaded),
         new("holes seen through", HoleSeeThroughOff, Unloaded),
         new("slaps waiting", SlapsForget, Unloaded),

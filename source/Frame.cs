@@ -337,7 +337,7 @@ public sealed partial class Plugin {
                 new("windows", () => { if(!GameGui.GameUiHidden) windows.Draw(); }),
                 new("quick bar", DrawQuickBar),   // (after the windows: something dragged from one is let go on it)
                 new("dev windows", devWindows.Draw),
-                new("perf test", () => { if(perfTestAt >= 0) DrawPerfTest(); }),
+                new("perf test", perfWindow.DrawPerfTest),
                 new("consent notifications", () => CloseConsentToasts()),
                 new("phone screen", DrawPhoneScreen, PutPhoneAway)));
     }
@@ -462,7 +462,7 @@ public sealed partial class Plugin {
         remoteToyFelt, toyPosing.WandTicks, toyPosing.WandTaken, toyPosing.WandGiven));
 
     private void FrameStart() {
-        PerfFrame();
+        perf.PerfFrame(perfWindow.IsOpen);
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         Unseen.Screen(view.Pos, view.Size);
         UpdateTyping();   // (typing in the chat box: only the toys' stop key)

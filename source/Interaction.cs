@@ -282,9 +282,8 @@ public sealed partial class Plugin {
                         SkinTarget(hit.Actor, hit.Vertex, out reprojected) &&
                         Vector2.DistanceSquared(reprojected.Screen, pickAt) <= radius * radius;
                 } else reuse &= same;
-                if(reuse) slideReuses++;
-                else {
-                    slideSearches++;
+                perf.SlideSought(reuse);
+                if(!reuse) {
                     slideCamera = pickCamera;
                     slidePress = press;
                     slideMode = (slideDown, group, Client.IsGPosing);

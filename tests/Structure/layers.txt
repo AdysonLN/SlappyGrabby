@@ -59,6 +59,9 @@
   PackFolder
   PairAudioSettings
   PenumbraCalls
+  Perf
+  PerfCounts
+  PerfGraphics
   PhonePose
   PlainLine
   PlainMath
@@ -94,8 +97,6 @@
   ZoneKind
 1 Base, not yet:
   LessGarbage.cs
-  Perf.cs
-  PerfRecord.cs
 2 Scene:
   Carries
   CarryFit
@@ -653,6 +654,7 @@
   FightRound.cs
   FollowNatural.cs
   Forward/Names.cs
+  Forward/Perf.cs
   Forward/PropModels.cs
   FreeElbow.cs
   GPose.cs
@@ -777,6 +779,7 @@
   HiddenNamePlates
   IpcFields
   JiggleSync
+  PerfWindowView
   PhoneButtons
   PhonePoseBar
   PickList
@@ -833,7 +836,6 @@
   PairAudioUi.cs
   PairContextMenu.cs
   PairSettingsMenu.cs
-  PerfWindow.cs
   PhoneBarParts.cs
   PluginLinks.cs
   QuickBar.cs
@@ -936,6 +938,7 @@ plain data, handed from one to another:
   NpcLook
   OutBody
   PartialLookup
+  PerfGraphics
   ShotPiece
   StrandPoint
   StrapWay

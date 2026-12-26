@@ -52,6 +52,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal float DpsSpeedSet { get => mainConfig.DpsSpeed; set { mainConfig.DpsSpeed = Math.Clamp(value, 0f, 4f); Save(); } }
     private readonly WindowSystem windows = new("GrabbySlappy");
     private readonly WindowSystem devWindows = new("GrabbySlappyDev");   // (the dev window: stays with the game's UI hidden)
+    private readonly Perf perf;
+    private readonly PerfWindowView perfWindow;
     internal readonly SettingsWindow settingsWindow;
     private readonly OptionsWindow optionsWindow;
     private readonly CageWindow cageWindow;
@@ -257,7 +259,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         voices = new Voices(whose, voiceTakes, soundPlayer, plaps, faces.Impact, faces.Heard);
         dpsSounds = new DpsSounds(mainConfig, soundPlayer, new RecordedSounds(), who => PenisTipWorld(who, false, out var end, out _) ? end : null);
         soundRows = new DpsSoundRows(mainConfig, voiceTakes, soundPlayer);
-        overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perfOn);
+        var graphics = new PerfGraphics();
+        perf = new Perf(mainConfig, graphics, PerfDoingNow, CountForPerf, SayPicks, () => (viewSize, warmNote));
+        overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perf.Measuring, graphics);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
         companions = new Companions(ownObjects, () => config.NpcsThroughTeleports, LocalOne, BalloonFloatsOff, new() {
             SelfSwim = SelfSwim, MovementTimeline = MovementTimeline, HeldByMe = HeldByMe, At = LedAt,
@@ -437,7 +441,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(HandleReady, HandleSeen, LightHandle, MouseOffHand, ElbowHandle, () => signGizmoBusy = true), NoteCombos);
         windows.AddWindow(toyboxWindow);
         windows.AddWindow(dpsConfigWindow);
-        perfWindow = new PerfWindowView(this);
+        perfWindow = new PerfWindowView(perf);
         devWindows.AddWindow(perfWindow);
         statsWindow = new StatsWindow(this);
         windows.AddWindow(statsWindow);
@@ -518,6 +522,30 @@ public sealed partial class Plugin : IDalamudPlugin {
         hiddenNamePlates.Listen();
         targetCircle.Listen();
         frameLists = MakeFrameLists();   // (last: from here on the frame runs - CodeReady)
+    }
+
+    private PerfDoing PerfDoingNow() {
+        if(press is { Grabbing: true }) {
+            if(hands[0] is { Releasing: false } && hands[1] is { Releasing: false }) return PerfDoing.BothHands;
+            return slideDeadline != 0 ? PerfDoing.Slide : PerfDoing.Grab;
+        }
+        if(slideDeadline != 0) return PerfDoing.Slide;
+        return handPreviewDisplay != null && handPreviewOpacity > 0 ? PerfDoing.Preview : PerfDoing.Idle;
+    }
+
+    // Only the recorder asks for the props, toys and actors in the scene.
+    private PerfCounts CountForPerf(bool part) {
+        int players = 0, pairs = 0, pairHands = 0;
+        foreach(var obj in Objects) if(obj.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc) players++;
+        foreach(var remote in remotes.Values) { if(remote.Owner == 0) continue; pairs++; if(remote.Hands[0] != null || remote.Hands[1] != null) pairHands++; }
+        return new(players, pairs, pairHands, softStates.Count, scene.Stances.Count, kissWeight.Count, scene.Dps.Count, scene.Strokes.Count,
+            carrying.CarryCount, scene.Carries.Count, SkinCount, Followed.Count, jets.MeasuredCount, keptFluid.Groups,
+            part ? props.All.Count(i => !i.Going) : 0, part ? toybox.Now.Length : 0, part && Client.IsGPosing ? DpsPoseActors().Count : null);
+    }
+
+    private void SayPicks(long frames) {
+        if(pickCalls > 0) Log.Trace("perf", $"picks: {pickCalls} ({pickCalls / (double)frames * 100:0}% of frames), {pickBodiesSeen / (double)pickCalls:0.0} bodies and {pickPointsSeen / (double)pickCalls:0} skin points looked at each ({pickPatchesNear / (double)pickCalls:0} of {pickPatchesAll / (double)pickCalls:0} patches near the mouse)");
+        pickCalls = pickBodiesSeen = pickPointsSeen = pickPatchesAll = pickPatchesNear = 0;
     }
 
     private bool[] DangleHands(nint actor) {

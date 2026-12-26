@@ -228,6 +228,6 @@ UiOn | draw skin dots | DrawSkin
 UiLast | windows | () => { if(! GameGui.GameUiHidden) windows.Draw(); }
 UiLast | quick bar | DrawQuickBar
 UiLast | dev windows | devWindows.Draw
-UiLast | perf test | () => { if(perfTestAt >= 0) DrawPerfTest(); }
+UiLast | perf test | perfWindow.DrawPerfTest
 UiLast | consent notifications | () => CloseConsentToasts()
 UiLast | phone screen | DrawPhoneScreen | PutPhoneAway

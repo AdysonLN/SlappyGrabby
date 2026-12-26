@@ -33,7 +33,7 @@ public sealed partial class Plugin {
                 case Verb.Caffeine: CaffeineCommand(rest); return;
                 case Verb.Loose: LooseCommand(rest); return;
                 case Verb.CumActors: SayCumActors(); return;
-                case Verb.Perf: PerfCommand(rest); return;
+                case Verb.Perf: if(rest.Length == 0) perfWindow.Toggle(); else perf.PerfCommand(rest); return;
                 case Verb.Debug: DebugCommand(); return;
                 case Verb.Mark: MarkCommand(); return;
                 case Verb.Enable: EnabledCommand(arg); return;
