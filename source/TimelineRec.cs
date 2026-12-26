@@ -19,7 +19,6 @@ namespace GrabbySlappy;
 // Saved per animation file (timeline_recordings.json in the plugin's folder) - what the climax will play from later.
 public sealed partial class Plugin {
     internal Window timelineWindow = null!;
-    private const float TimelineFps = 30f;
 
     internal sealed class TimelinePin {
         public int Frame;
@@ -46,61 +45,17 @@ public sealed partial class Plugin {
     private nint timelineRecordingWho;
     private volatile TimelineRecording? timelinePartnerRecording;       // (the pair's, alongside)
     private nint timelinePartnerWho;
-    private readonly Dictionary<(nint, string), (double At, string File)> timelineResolved = ByAddress.Map<(nint, string), (double At, string File)>(k => k.Item1);
+    private readonly Playing playing = new();
 
     internal Dictionary<string, TimelineRecording> TimelineRecordings => timelineRecordings ??= LoadTimelineRecordings();
 
     private nint TimelineSubject => TimelineWho(timelineTarget);
     private List<nint> TimelineActors(nint who, nint watchedLead) => TimelineGroup(who, scene, testClone, timelineWithPartner, watchedLead);
 
-    /// <summary>Whose animation it shows: yours, or your target's.</summary>
-    internal static nint TimelineWho(bool useTarget) {
-        if(useTarget && Targets.Target is { } target && target.Address != 0) return target.Address;
-        return SelfActor()?.Address ?? 0;
-    }
-
-    /// <summary>What they play now: its timeline's name, the game file, the file Penumbra plays for it.</summary>
-    internal unsafe (string Key, string GamePath, string File) TimelineNowOf(nint actor) {
-        if(actor == 0 || !Presence.Has(actor)) return (string.Empty, string.Empty, string.Empty);
-        var timeline = &((GameCharacter*)actor)->Timeline;
-        uint id = timeline->BaseOverride;
-        if(id == 0) id = timeline->TimelineSequencer.TimelineIds[0];
-        if(id == 0) return (string.Empty, string.Empty, string.Empty);
-        var key = Data.GetExcelSheet<Lumina.Excel.Sheets.ActionTimeline>().GetRowOrDefault(id) is { } row ? row.Key.ExtractText() : $"#{id}";
-        if(string.IsNullOrEmpty(key)) key = $"#{id}";
-        var race = DrawnRace(actor, out _);
-        var gamePath = key.StartsWith('#') ? string.Empty : $"chara/human/c{race:0000}/animation/a0001/bt_common/{key}.pap";
-        var file = gamePath;
-        if(gamePath.Length > 0) {
-            var now = clock.Elapsed.TotalSeconds;
-            if(timelineResolved.TryGetValue((actor, gamePath), out var known) && now - known.At < 2) file = known.File;
-            else {
-                try { file = Interface.GetIpcSubscriber<string, int, string>("Penumbra.ResolveGameObjectPath.V5").InvokeFunc(gamePath, ((GameCharacter*)actor)->GameObject.ObjectIndex); }
-                catch(Exception) { file = gamePath; }
-                if(string.IsNullOrEmpty(file)) file = gamePath;
-                if(timelineResolved.Count > 64) timelineResolved.Clear();
-                timelineResolved[(actor, gamePath)] = (now, file);
-            }
-        }
-        return (key, gamePath, file);
-    }
-
-    /// <summary>The ones held with them: them, and whoever's in a DPS with them (the partner - so the two stay together).</summary>
-    internal static List<nint> TimelineGroup(nint who, Scene scene, nint copy, bool withPartner, nint watchedLead) {
-        var group = new List<nint> { who };
-        var watching = watchedLead != 0 && who == watchedLead;
-        if(withPartner || watching) {
-            // (the whole chain - everyone in a DPS with them, and on through those: a climax speeds them all up together)
-            foreach(var a in DpsSpeeds.ChainOf(scene, who, withSelf: true)) if(!group.Contains(a)) group.Add(a);
-            if(copy != 0 && !group.Contains(copy) && !watching) group.Add(copy);
-        }
-        return group;
-    }
-
-    /// <summary>Who they're paired with for the timeline: your copy if it's out - else whoever's in a DPS with them.</summary>
-    internal static nint TimelinePartner(nint who, Scene scene, nint copy) {
-        if(copy != 0 && who != copy && Presence.Has(copy)) return copy;
-        return scene.Dps.With(who);
+    /// <summary>The recording of what they play now (for its depth) - null: not recorded.</summary>
+    private TimelineRecording? SequenceRecording(nint who, int frames) {
+        var (key, _, file) = playing.TimelineNowOf(who);
+        return TimelineRecordings.TryGetValue(TimelineKeyOf(file, key), out var rec) && rec.Frames == frames ? rec : null;
     }
 
     // ---------------------------------------------------------------- the partner copy (the test copy, playing an animation)
@@ -200,7 +155,7 @@ public sealed partial class Plugin {
 
     internal unsafe void TimelineRecordStart() {
         var who = TimelineSubject;
-        var (key, gamePath, file) = TimelineNowOf(who);
+        var (key, gamePath, file) = playing.TimelineNowOf(who);
         if(key.Length == 0) { Say("[Slappy & Grabby] nothing's playing to record."); return; }
         if(TimelineBase(who, out _, out var length) == null || length <= 0) { Say("[Slappy & Grabby] can't read that animation's frames."); return; }
         var frames = Math.Max(1, (int)MathF.Round(length * TimelineFps));
@@ -212,7 +167,7 @@ public sealed partial class Plugin {
         var partner = TimelinePartner(who, scene, testClone);
         timelinePartnerRecording = null;
         if(partner != 0) {
-            var (pKey, pGamePath, pFile) = TimelineNowOf(partner);
+            var (pKey, pGamePath, pFile) = playing.TimelineNowOf(partner);
             if(pKey.Length > 0 && TimelineBase(partner, out _, out var pLength) != null && pLength > 0) {
                 var pFrames = Math.Max(1, (int)MathF.Round(pLength * TimelineFps));
                 var pHadKey = TimelineKeyOf(pFile, pKey) == TimelineKeyOf(file, key) ? TimelineKeyOf(pFile, pKey) + "#pair" : TimelineKeyOf(pFile, pKey);
@@ -253,8 +208,6 @@ public sealed partial class Plugin {
         SaveTimelineRecordings();
         Say($"[Slappy & Grabby] recorded {rec.SeenCount} of {rec.Frames} frames - saved.");
     }
-
-    internal static string TimelineKeyOf(string file, string key) => file.Length > 0 ? file : key;
 
     /// <summary>(The bone update, before anything of ours) this frame of the one being recorded: the hips and the depth.</summary>
     private unsafe void TimelineRecordFrame() {
@@ -337,7 +290,7 @@ public sealed partial class Plugin {
             DrawPartner();
             ImGui.Separator();
             var who = plugin.TimelineSubject;
-            var (key, gamePath, file) = plugin.TimelineNowOf(who);
+            var (key, gamePath, file) = plugin.playing.TimelineNowOf(who);
             if(key.Length == 0) { ImGui.TextDisabled("Nothing playing."); return; }
             ImGui.TextUnformatted($"Timeline: {key}");
             ImGui.TextWrapped($"Game file: {(gamePath.Length > 0 ? gamePath : "?")}");

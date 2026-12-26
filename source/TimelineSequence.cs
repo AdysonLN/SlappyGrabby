@@ -60,7 +60,7 @@ public sealed partial class Plugin {
     /// <summary>Whose chain the sequence plays: theirs you're watching - else yours (or your timeline target's).</summary>
     private nint SequenceLead() => seqLead != 0 ? seqLead : TimelineSubject;
     /// <summary>Whom it plays. Null: it's not on.</summary>
-    private HashSet<nint>? SequencedActors() => SequenceOn ? new(TimelineGroup(SequenceLead())) : null;
+    private HashSet<nint>? SequencedActors() => SequenceOn ? new(TimelineActors(SequenceLead(), seqLead)) : null;
     internal string SequencePartName => seqPart >= 0 && seqPart < TestSequence.Length ? TestSequence[seqPart].Name : string.Empty;
 
     /// <summary><paramref name="by"/>: the pair whose heart it was - none: yours. <paramref name="watch"/>: in a DPS you're not in.</summary>
@@ -105,12 +105,6 @@ public sealed partial class Plugin {
             foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
                 if(seqSpeeds.Remove(pointer, out var speed)) dpsSpeeds.PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
         }
-    }
-
-    /// <summary>The recording of what they play now (for its depth) - null: not recorded.</summary>
-    private TimelineRecording? SequenceRecording(nint who, int frames) {
-        var (key, _, file) = TimelineNowOf(who);
-        return TimelineRecordings.TryGetValue(TimelineKeyOf(file, key), out var rec) && rec.Frames == frames ? rec : null;
     }
 
     /// <summary>The nearest frame ahead (from <paramref name="from"/>, going round) as deep as the deepest - or, shallow, as
