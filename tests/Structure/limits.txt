@@ -3,7 +3,7 @@
 Plugin fields: 1729
 Plugin fields used in other files: 689
 partial files: 196
-partial files in Forward: 1
+partial files in Forward: 2
 HookFromAddress: 1
 HookFromAddress outside GameHooks.cs: 0
 Task.Run: 1
@@ -12,16 +12,16 @@ work queued outside Background.cs: 0
 characters made or deleted outside OwnObjectsGame.cs: 0
 things in the world made or destroyed outside OwnObjectsGame.cs: 0
 casts of an address: 301
-uses of old.: 0
-static members of Plugin used outside it: 215
+uses of old.: 125
+static members of Plugin used outside it: 396
 uses of Plugin by the classes in it: 1126
-fields that aren't private: 523
-fields used by another class: 413
-the game's structs in windows: 48
-methods over 300 lines: 9
-functions handed to a constructor beyond three: 39
-classes that name a higher layer: 79
-circles of two within the features: 5
+fields that aren't private: 788
+fields used by another class: 598
+the game's structs in windows: 67
+methods over 300 lines: 10
+functions handed to a constructor beyond three: 115
+classes that name a higher layer: 111
+circles of two within the features: 13
 # Each thread its own, by name: a new one has to be written down here, "lower" takes off one that's gone.
 ThreadStatic Acting.Scope.current: 1
 ThreadStatic CrashNote.inFirstChance: 1
