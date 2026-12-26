@@ -37,8 +37,8 @@ public sealed partial class Plugin {
 
     /// <summary>(Configure Holes, the GPose window) pick a preset to load the spots, save them as one, delete one.</summary>
     internal bool HolePresetsBar(float scale, float width = 200f) {
-        mainConfig.HolePresets ??= new List<HolePreset>();
-        var presets = mainConfig.HolePresets;
+        config.HolePresets ??= new List<HolePreset>();
+        var presets = config.HolePresets;
         var target = EditingSettings;   // (GPose: the actor picked's own - else yours)
         if(holePresetPicked >= presets.Count) holePresetPicked = -1;
         var changed = false;
@@ -53,9 +53,9 @@ public sealed partial class Plugin {
                     holePresetName = presets[i].Name;
                     target.DpsHoles = new DpsHole[3];
                     for(var h = 0; h < 3; h++) target.DpsHoles[h] = presets[i].Holes is { Length: 3 } saved && saved[h] is { Set: true } one ? CopyHole(one) : DpsDefault(h);
-                    if(target != mainConfig && actorSettings.EditedActor != 0) RebuildStyle(actorSettings.EditedActor);
+                    if(target != config && actorSettings.EditedActor != 0) RebuildStyle(actorSettings.EditedActor);
                     Save();
-                    Say($"[Slappy & Grabby] hole preset \"{presets[i].Name}\" loaded{(target != mainConfig ? $" for {GposeActorName(actorSettings.EditedActor)}" : string.Empty)}.");
+                    Say($"[Slappy & Grabby] hole preset \"{presets[i].Name}\" loaded{(target != config ? $" for {GposeActorName(actorSettings.EditedActor)}" : string.Empty)}.");
                     changed = true;
                 }
                 ImGui.SameLine();

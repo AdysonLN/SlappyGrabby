@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     internal float RateNow(int kind, Settings config) {
         if(kind is < 0 or > 3) return 0f;
         var set = RateSetting(kind, config);
-        if(!ReferenceEquals(config, mainConfig)) return set;   // (an actor's own: the row is yours)
+        if(!ReferenceEquals(config, this.config)) return set;   // (an actor's own: the row is yours)
         var live = rateLive[kind];
         if(float.IsNaN(live) || Client.IsGPosing) return set;
         if(MathF.Abs(rateLiveSetting[kind] - set) > 0.01f) { rateLive[kind] = float.NaN; return set; }

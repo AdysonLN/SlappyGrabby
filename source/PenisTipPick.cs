@@ -89,7 +89,7 @@ public sealed partial class Plugin {
             var b = BoneAt(pose, bone, FFXIVClientStructs.Havok.Animation.Rig.hkaPose.PropagateOrNot.DontPropagate);
             var grow = b != null ? new Vector3(MathF.Max(b->Scale.X, 1e-3f), MathF.Max(b->Scale.Y, 1e-3f), MathF.Max(b->Scale.Z, 1e-3f)) : Vector3.One;
             var local = Vector3.Transform(hit - boneAt, Quaternion.Inverse(boneTurn)) / grow;
-            var into = forActor && theirs != null ? theirs : mainConfig;
+            var into = forActor && theirs != null ? theirs : config;
             if(mode == PenisFlaccid) { into.PenisTipF = local; into.PenisTipSetF = true; }
             else { into.PenisTip = local; into.PenisTipSet = true; }
             if(forActor) RebuildStyle(penisTipFor); else Save();

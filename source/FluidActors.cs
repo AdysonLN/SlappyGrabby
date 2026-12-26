@@ -14,7 +14,7 @@ public sealed partial class Plugin {
     private unsafe bool FluidActor(nint who) {
         if(who == 0 || !SceneMode || who == (SelfActor()?.Address ?? 0) || !ObjectAlive(who) || DrawnLalafell(who)) return false;
         if(RemoteFor(who) != null || actorSettings.IsPairCopy(who)) return false;
-        if(ReferenceEquals(actorSettings.Own(who), mainConfig)) return false;   // (your own character, posed as someone else)
+        if(ReferenceEquals(actorSettings.Own(who), config)) return false;   // (your own character, posed as someone else)
         if(scene.IsActor(who)) return true;
         return Client.IsGPosing && ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->ObjectIndex >= 200;
     }

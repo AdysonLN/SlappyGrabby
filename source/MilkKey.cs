@@ -90,11 +90,11 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         foreach(var (on, sides) in milkHands) {
             if(on == 0 || !ObjectAlive(on)) continue;
-            if(on == me) { if(!SelfLalafell && MilkOnFor(mainConfig)) MilkByHand(milkRun, sides); }
+            if(on == me) { if(!SelfLalafell && MilkOnFor(config)) MilkByHand(milkRun, sides); }
             else if(FluidActor(on) && MilkOnFor(SettingsFor(on))) MilkByHand(OtherFluidsOf(on).Milk, sides);
         }
         // (a pair's hands on yours)
-        if(me != 0 && !SelfLalafell && MilkOnFor(mainConfig))
+        if(me != 0 && !SelfLalafell && MilkOnFor(config))
             foreach(var remote in remotes.Values) {
                 // (milked by a pair: only with DPS allowed with them)
                 if(remote.Owner == 0 || remote.MilkHands.Length == 0 || !remote.DpsOkNow) continue;

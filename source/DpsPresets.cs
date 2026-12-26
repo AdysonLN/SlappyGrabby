@@ -81,7 +81,7 @@ public sealed partial class Plugin {
                 foreach(var id in on.EnumerateArray()) if(id.ValueKind == JsonValueKind.String && id.GetString() is { } s) cagesOn.Add(s);
             foreach(var cage in target.Cages ?? new List<CageSetup>()) cage.On = cagesOn.Contains(cage.Id);
         } catch(Exception ex) { Log.Warning($"[dps presets] {preset.Name} couldn't be read: {ex}"); }
-        if(target != mainConfig && actorSettings.EditedActor != 0) RebuildStyle(actorSettings.EditedActor);
+        if(target != config && actorSettings.EditedActor != 0) RebuildStyle(actorSettings.EditedActor);
         // (in GPose: its pairs, found again by name among the actors here)
         if(Client.IsGPosing && preset.Pairs.Count > 0) {
             var actors = DpsPoseActors();
@@ -104,7 +104,7 @@ public sealed partial class Plugin {
 
     /// <summary>These settings - and in GPose who's posed into whom - saved under that name (over the one that has it).</summary>
     private void DpsPresetSaveAs(string name, Settings source) {
-        var presets = mainConfig.DpsPresets ??= new List<DpsPreset>();
+        var presets = config.DpsPresets ??= new List<DpsPreset>();
         var existing = presets.FindIndex(p => p.Name == name);
         var preset = new DpsPreset { Name = name, Settings = DpsPresetSave(source) };
         if(Client.IsGPosing) {
@@ -120,7 +120,7 @@ public sealed partial class Plugin {
     }
 
     private void DpsPresetRemove(int at) {
-        if(mainConfig.DpsPresets is not { } presets) return;
+        if(config.DpsPresets is not { } presets) return;
         var gone = presets[at].Name;
         presets.RemoveAt(at);
         if(dpsPresetPicked == at) dpsPresetPicked = -1;
@@ -133,8 +133,8 @@ public sealed partial class Plugin {
     /// <summary>(The DPS window, above its dropdowns) pick a preset to load it, save the settings as one, delete one.</summary>
     internal bool DpsPresetsBar(float scale, float width = 220f, bool big = false) {
         // (yours - kept in your settings even while a GPose actor's are being edited)
-        mainConfig.DpsPresets ??= new List<DpsPreset>();
-        var presets = mainConfig.DpsPresets;
+        config.DpsPresets ??= new List<DpsPreset>();
+        var presets = config.DpsPresets;
         if(dpsPresetPicked >= presets.Count) dpsPresetPicked = -1;
         var changed = false;
         ImGui.SetNextItemWidth(width * scale);

@@ -23,7 +23,7 @@ public sealed partial class Plugin {
         if(phoneCrowd.Of(actor) is { Face: not null } one) return one.DripsFrom(tongue);   // (one in your shot: their own)
         if(!MineFor(actor) && StyleFor(actor) is { } remote)
             return tongue ? remote.FaceTongueRest : remote.FaceLipRest;
-        return tongue ? mainConfig.FaceTongueRest : mainConfig.FaceLipRest;
+        return tongue ? config.FaceTongueRest : config.FaceLipRest;
     }
 
     private unsafe bool DroolAnchor(nint actor, bool extended, DroolPick? pick, out Vector3 at) {
@@ -103,7 +103,7 @@ public sealed partial class Plugin {
     // still contain our last write, including when the game is paused in GPose.
     private DroolPick? BeginDroolPickFrame() {
         var pick = droolPick;
-        if(pick != null && (!mainConfig.Enabled || renderFrame - droolPickShown > 4 ||
+        if(pick != null && (!config.Enabled || renderFrame - droolPickShown > 4 ||
            !ObjectAlive(pick.Actor) || (!pick.Idle && LalaGuard(pick.Actor)))) pick = null;
         if(posedDroolPick is { } old && old != pick) faces.TakeOff(old.Actor);
         posedDroolPick = pick;
@@ -176,8 +176,8 @@ public sealed partial class Plugin {
     private bool UpdateDroolPick() {
         if(droolPick is not { } pick) return false;
         var off = pick.One is { } theirs ? phoneCrowd.Of(pick.Actor) != theirs || theirs.Face is not { Drool: true }
-            : FluidPickWho() != pick.Actor || (pick.Idle ? !mainConfig.IdleFaceDrool : !EditingSettings.FacesOn || !EditingSettings.FaceDrool);
-        if(!mainConfig.Enabled || off || renderFrame - droolPickShown > 4 || !ObjectAlive(pick.Actor) ||
+            : FluidPickWho() != pick.Actor || (pick.Idle ? !config.IdleFaceDrool : !EditingSettings.FacesOn || !EditingSettings.FaceDrool);
+        if(!config.Enabled || off || renderFrame - droolPickShown > 4 || !ObjectAlive(pick.Actor) ||
            (!pick.Idle && LalaGuard(pick.Actor)) || KeyDown(VirtualKey.ESCAPE)) {
             droolPick = null;
             return true;
