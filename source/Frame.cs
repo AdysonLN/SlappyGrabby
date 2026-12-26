@@ -246,7 +246,7 @@ public sealed partial class Plugin {
                 new("code trust", UpdateTrust),
                 new("hand consent", UpdateHandConsent),
                 new("pair emotes", pairEmotes.UpdateDuo),
-                new("animation sync", UpdateAnimSync),
+                new("animation sync", animationSync.UpdateAnimSync),
                 new("leash consent", UpdateLeashConsent),
                 new("balloons off", companions.DespawnFloatedOff),
                 new("lead", () => {

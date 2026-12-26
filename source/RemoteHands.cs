@@ -319,7 +319,7 @@ public sealed partial class Plugin {
         new("chain swap", HoldChainState),
         new("pair emote", pairEmotes.DuoPacket),
         new("status", characterStatus.State),
-        new("animation", AnimState),
+        new("animation", animationSync.AnimState),
         new("session", text => text.Append(",\"ses\":").Append(syncSession)),
         new("reach", text => {
             if(!config.KissCrouch) text.Append(",\"kc\":0");   // (your legs take no part in a kiss on your lips)
@@ -378,7 +378,7 @@ public sealed partial class Plugin {
     ], json => sync?.Send(json), StateStamp, KeptSyncState, RpTellSome);
 
     /// <summary>The moment it's sent, for whoever plays along with it.</summary>
-    private string StateStamp() => (pairEmotes.CurrentDuo is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + AnimStamp();
+    private string StateStamp() => (pairEmotes.CurrentDuo is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + animationSync.AnimStamp();
 
     private void SendHands() {
         if(sync == null || syncUid.Length == 0) return;
@@ -546,7 +546,7 @@ public sealed partial class Plugin {
         Part("touch", static (p, r, d) => p.ReceiveTouch(r, d));
         Part("hair", static (_, r, d) => r.HairOff = Int(d, "nh", 0) == 1);
         Part("letting go", static (p, r, d) => p.ReceiveLetGo(r, d));
-        Part("animation", static (p, r, d) => p.ReceiveAnim(r, d, p.autoReplaying || p.directReplaying));   // (their no to yours is in it)
+        Part("animation", static (p, r, d) => p.animationSync.ReceiveAnim(r, d, p.autoReplaying || p.directReplaying));   // (their no to yours is in it)
         Part("pair emote", static (p, r, d) => {
             r.Duo = ReceiveDuo(d, r.Duo, p.autoReplaying || p.directReplaying);
             if(LoggingOn) p.pairEmotes.TraceDuoReceived(r, d);

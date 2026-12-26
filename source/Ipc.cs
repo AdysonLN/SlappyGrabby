@@ -30,7 +30,7 @@ public sealed partial class Plugin {
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Remove", IpcDpsPoseRemove, false);
         ipcGates.AddAction("Dps.Pose.Clear", () => { dpsPose.Clear(); DpsPoseByIpcPrune(); });
         RegisterGposeIpc();
-        RegisterAnimIpc();
+        animationSync.RegisterAnimIpc(ipcGates);
         RegisterLiveIpc();
     }
 

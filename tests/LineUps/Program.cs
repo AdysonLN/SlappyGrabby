@@ -305,7 +305,7 @@ internal static unsafe class Program {
             h.Setting("DpsSpeed", 2f);
             Speeds(h);
             Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => true);
-            h.Call("IpcAnimHold", new[] { 0, 2 }, false);
+            h.Call("IpcAnimHold|animationSync.IpcAnimHold", new[] { 0, 2 }, false);
             Near(wrong, "yours", me.Body->PlaybackSpeed, 1);
             Near(wrong, "theirs", pal.Body->PlaybackSpeed, 1);
             Speeds(h);
@@ -442,7 +442,7 @@ internal static unsafe class Program {
         });
         Case("one the other plugin times: not started over", (h, wrong) => {
             Headless.Answer("IFramework.IsInFrameworkUpdateThread", _ => true);
-            h.Call("IpcAnimHold", new[] { 2 }, false);
+            h.Call("IpcAnimHold|animationSync.IpcAnimHold", new[] { 2 }, false);
             Dps(h, (pal, me, Pussy));
             Played(me, pal);
             Lines(h);

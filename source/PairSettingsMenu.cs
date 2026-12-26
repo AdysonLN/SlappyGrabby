@@ -39,7 +39,7 @@ public sealed partial class Plugin {
         if(changed) policy = value;
         var reset = ImGui.IsItemClicked(ImGuiMouseButton.Right);
         if(ImGui.IsItemHovered()) PluginTip.Show("Animation Sync", "Partner animations this player starts with you through Plappy." +
-            (AnimReadyFor(key) switch { true => "\nThey have Plappy.", false => "\nPlappy hasn't been seen on their side.", _ => string.Empty }),
+            (animationSync.AnimReadyFor(key) switch { true => "\nThey have Plappy.", false => "\nPlappy hasn't been seen on their side.", _ => string.Empty }),
             ("Set permission", "LMB"), ("Use default", "RMB"));
         if(!reset || !policy.HasValue) return changed;
         policy = null;

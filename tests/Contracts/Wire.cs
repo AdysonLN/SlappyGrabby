@@ -170,9 +170,9 @@ internal static class Wire {
             h["toyPosing.myToyPick|myToyPick"] = new object[] { new object[] { 0, -1, 1, Vector3.Zero, Vector3.Zero }, new object[] { Pal.Address, 1, 1, new Vector3(.1f, 1, 0), Vector3.UnitZ } };
         });
         yield return ("anim", h => {
-            (h["animPluginAt"], h["animMine"]) = (Environment.TickCount64, Headless.New("AnimTold", ("To", new[] { PalUid }), ("Token", 77), ("Title", "Invented dance"), ("Data", "{}")));
-            h["animMineText"] = $"[[\"{PalUid}\"],77,\"Invented dance\",\"{{}}\"]";
-            h.Put("animNo", new object[] { OtherUid, 78 }, 1L);
+            (h["animPluginAt|animationSync.animPluginAt"], h["animMine|animationSync.animMine"]) = (Environment.TickCount64, Headless.New("AnimTold", ("To", new[] { PalUid }), ("Token", 77), ("Title", "Invented dance"), ("Data", "{}")));
+            h["animMineText|animationSync.animMineText"] = $"[[\"{PalUid}\"],77,\"Invented dance\",\"{{}}\"]";
+            h.Put("animNo|animationSync.animNo", new object[] { OtherUid, 78 }, 1L);
         });
         yield return ("props", h => {
             Ready(h);
@@ -184,7 +184,7 @@ internal static class Wire {
             h["rpShareSay"] = new object[] { "invented1", 2, 3, 1e9 };
             Headless.Set(((IDictionary)h.Get("remotes")!)[PalUid]!, "RpMissesFrom", Environment.TickCount64);
         });
-        yield return ("props.toomuch", h => { Ready(h); Props(h, (0, "rp_wine")); (h["animPluginAt"], h["animMine"], h["animMineText"]) = (Environment.TickCount64, Headless.New("AnimTold", ("To", new[] { PalUid })), $"[[\"{PalUid}\"],77,\"Invented\",\"{new string('x', 6700)}\"]"); });
+        yield return ("props.toomuch", h => { Ready(h); Props(h, (0, "rp_wine")); (h["animPluginAt|animationSync.animPluginAt"], h["animMine|animationSync.animMine"], h["animMineText|animationSync.animMineText"]) = (Environment.TickCount64, Headless.New("AnimTold", ("To", new[] { PalUid })), $"[[\"{PalUid}\"],77,\"Invented\",\"{new string('x', 6700)}\"]"); });
         yield return ("faces", h => {
             foreach(var on in new[] { "FacesOn", "FaceDrool", "IdleFaceDrool", "FaceGiverTongue" }) h[on] = true;
             (h["FaceTongue"], h["FaceTongueLift"], h["FaceTongueSide"], h["FaceStyle"], h["FaceGiverStyle"], h["IdleFace"], h["IdleFaceTongueSide"], h["IdleFaceInEmotes"]) = (false, 6f, -5f, 1, 2, 1, 7f, false);

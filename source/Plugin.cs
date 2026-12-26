@@ -62,6 +62,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly TargetCircle targetCircle;
     private readonly HonorificTitle honorificTitle;
     private readonly PairEmotes pairEmotes;
+    private readonly AnimationSync animationSync;
     internal readonly Scene scene;
     private readonly ActorSettings actorSettings;
 
@@ -218,7 +219,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         unsafe { moves = new() { Crouched = crouching.Shifts, CrouchedHung = crouching.Hung, PhoneDrawn = PhoneDrawn, PhoneHung = PhoneHungShift }; }
         skinNow = new SkinNow(moves);
         ghostSkin = new SkinNow(moves);
-        dpsSpeeds = new DpsSpeeds(scene, remotes, RemoteFor, StyleFor, AnimByOther);
+        Func<nint, AnimBy> animByOther = actor => animationSync!.AnimByOther(actor);
+        dpsSpeeds = new DpsSpeeds(scene, remotes, RemoteFor, StyleFor, animByOther);
         arms = new Arms(new() { Free = ArmFree, MayLean = ArmMayLean, Kissing = kissWeight.ContainsKey, Holding = ArmsHolding, Riding = SelfRiding }, skinNow);
         emoteRecorder = new EmoteRecorder(scene, crouching, SelfActor, actor => AnyHand || kissWeight.ContainsKey(actor), () => (config.DangleParts & LooseAll) != 0);
         faceRecorder = new FaceRecorder(scene, SelfActor);
@@ -325,7 +327,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         handPoser = new HandPoser(this, holds, arms, skinNow, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, null);
         ghostPoser = new HandPoser(this, holds, arms, ghostSkin, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy, new MeasuredGlance());
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
-        lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), AnimByOther, Who);
+        lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), animByOther, Who);
+        animationSync = new AnimationSync(mainConfig, syncPeers, remotes, new() {
+            Uid = () => syncUid, Authorized = TryGetAuthorizedOwner, NameOf = NameOf, AutoPref = AutoPrefForUid, MakeAutoPref = AutoPrefMakeForUid,
+            Fighting = () => FightActive, PhoneUp = () => phoneUp, Ask = ConsentPrompt, Save = Save
+        }, lineUps, dpsSpeeds, new(() => TimingIsTheirs, PoseTimedByIpc, actor => dpsPoseByIpc.Count > 0 && PosedByIpc(actor), SequenceReleaseTimed));
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
         dangles = new Dangles(scene, lineUps, remotes, actorSettings, new(MineFor, BalloonDangles, IsActor,
             scene.InCarryPose, (who, zone) => AnyHandOn(who, zone)?.Stroking,

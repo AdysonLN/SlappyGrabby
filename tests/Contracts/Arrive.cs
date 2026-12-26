@@ -62,9 +62,9 @@ internal static class Arrive {
         Wire.Wave(h);
         Wire.Ready(h);
         Wire.Props(h, (0, "rp_wine"));
-        (h["animPluginAt"], h["animMine"]) = (Environment.TickCount64, Headless.New("AnimTold", ("To", new[] { Wire.PalUid })));
-        h["animMineText"] = $"[[\"{Wire.PalUid}\"],77,\"Invented\",\"{string.Concat(Enumerable.Repeat(of, length))}\"]";
-        h.Put("animNo", new object[] { Wire.OtherUid, 78 }, 1L);
+        (h["animPluginAt|animationSync.animPluginAt"], h["animMine|animationSync.animMine"]) = (Environment.TickCount64, Headless.New("AnimTold", ("To", new[] { Wire.PalUid })));
+        h["animMineText|animationSync.animMineText"] = $"[[\"{Wire.PalUid}\"],77,\"Invented\",\"{string.Concat(Enumerable.Repeat(of, length))}\"]";
+        h.Put("animNo|animationSync.animNo", new object[] { Wire.OtherUid, 78 }, 1L);
         var text = Wire.Sent(h, "SendHands");
         return (text, Encoding.UTF8.GetByteCount(text), h);
     }
@@ -190,10 +190,10 @@ internal static class Arrive {
         var wrong = new List<string>();
         var h = Wire.Start();
         var remotes = (IDictionary)h.Get("remotes")!;
-        h.Call("AnimRefuse", remotes[Wire.OtherUid], 5);
-        for(var token = 1; token <= 50; token++) h.Call("AnimRefuse", remotes[Wire.PalUid], token);
-        h["animPluginAt"] = Environment.TickCount64;
-        Is(wrong, "said", h.Call("AnimState"), $",\"animOn\":1,\"animNo\":[[\"{Wire.OtherUid}\",5],[\"{Wire.PalUid}\",50]]");
+        h.Call("AnimRefuse|animationSync.AnimRefuse", remotes[Wire.OtherUid], 5);
+        for(var token = 1; token <= 50; token++) h.Call("AnimRefuse|animationSync.AnimRefuse", remotes[Wire.PalUid], token);
+        h["animPluginAt|animationSync.animPluginAt"] = Environment.TickCount64;
+        Is(wrong, "said", h.Call("AnimState|animationSync.AnimState"), $",\"animOn\":1,\"animNo\":[[\"{Wire.OtherUid}\",5],[\"{Wire.PalUid}\",50]]");
         check("one asking for fifty animations: one no, to the last", wrong, "so it is");
     }
 

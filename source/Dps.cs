@@ -120,7 +120,7 @@ public sealed partial class Plugin {
                                !(hole == DpsTits && p.Hole == DpsTits && p.Receiver != receiver));
         if(dpsPose.Count < 16) dpsPose.Add((giver, receiver, hole));
         DpsPoseByIpcPrune();
-        if(TimingIsTheirs || AnimHeld(giver) || AnimHeld(receiver)) { ReleaseTimedByIpc(); return; }   // (the other plugin lines them up, whoever put them there)
+        if(TimingIsTheirs || animationSync.AnimHeld(giver) || animationSync.AnimHeld(receiver)) { animationSync.ReleaseTimedByIpc(); return; }   // (the other plugin lines them up, whoever put them there)
         sceneAligns.Ask(config, giver, receiver, hole);   // (auto align on: the one that can be moved, put there - SceneAlign.cs)
     }
 

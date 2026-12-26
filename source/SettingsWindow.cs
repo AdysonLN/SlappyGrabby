@@ -334,7 +334,7 @@ public sealed partial class Plugin {
                 if(plugin.leashLines.Count == 0 && plugin.leashCarry) { if(NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null, "leashcarry")) { plugin.HideMyLeashNow(); plugin.leashCarry = false; } anything = true; }
                 if(plugin.fightOn) { if(NowRow(FontAwesomeIcon.FistRaised, "Fight", "you're in one", null, "fightnow")) plugin.FightCommand("leave"); anything = true; }
                 if(plugin.phoneUp) { if(NowRow(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", null, "phonenow")) plugin.PutPhoneAway(); anything = true; }
-                var animOn = plugin.AnimOn;
+                var animOn = plugin.animationSync.AnimOn;
                 var animShown = NowAnimation(animOn);
                 anything |= animOn;
                 if(plugin.propDoings.RpMineNamed() is { Length: > 0 } props) { if(NowRow(FontAwesomeIcon.Smoking, "Props", props, null, "propsnow")) plugin.propDoings.PutPropsAway(false); anything = true; }
@@ -351,7 +351,7 @@ public sealed partial class Plugin {
                     }
                     anything = dps;
                 }
-                if(!animShown && plugin.AnimIdle() is { } idle) NowRow(FontAwesomeIcon.Film, "Animation", idle, null);
+                if(!animShown && plugin.animationSync.AnimIdle() is { } idle) NowRow(FontAwesomeIcon.Film, "Animation", idle, null);
                 var rowsEnd = ImGui.GetCursorPosY();
                 var height = MathF.Max(rowsEnd - cardStartY - style.ItemSpacing.Y, 30 * Scale);
                 ImGui.SetCursorPos(new Vector2(CardInsetLeft + layout - CardInset * 2 - stopWidth, cardStartY));
@@ -715,7 +715,7 @@ public sealed partial class Plugin {
             }
             if(plugin.PluginHere(Plappy).Opens) {
                 ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 70 * Scale, top));
-                if(ActionTile("plappy", FontAwesomeIcon.Film, null, new Vector2(height), plugin.AnimOn || plugin.AnimAsks().Count > 0, Amber, AmberLit)) OpenPlugin(Plappy);
+                if(ActionTile("plappy", FontAwesomeIcon.Film, null, new Vector2(height), plugin.animationSync.AnimOn || plugin.animationSync.AnimAsks().Count > 0, Amber, AmberLit)) OpenPlugin(Plappy);
                 if(ImGui.IsItemHovered()) PluginTip.Show("Plappy", "Plappy's library: pick a partner animation and play it with your pairs - again: away.  (/plappy)", ("Plappy", "LMB"), ("Command", "RMB"));
                 BindPopup("plappy", "Plappy", 0, TileCommand("plappy"));
             }
@@ -966,10 +966,10 @@ public sealed partial class Plugin {
         /// <summary>Plappy's: who asks you, then the one that's on or asked for and everyone's part in it, or how it ended.
         /// Whether there was any of it.</summary>
         private bool NowAnimation(bool on) {
-            var asks = plugin.AnimAsks();
+            var asks = plugin.animationSync.AnimAsks();
             foreach(var (from, token, text) in asks)
-                if(NowRow(FontAwesomeIcon.QuestionCircle, "Asks you", text, null, $"animask{from.Uid}", endTip: "Say no")) plugin.AnimDeny(from, token);
-            var rows = plugin.AnimRows();
+                if(NowRow(FontAwesomeIcon.QuestionCircle, "Asks you", text, null, $"animask{from.Uid}", endTip: "Say no")) plugin.animationSync.AnimDeny(from, token);
+            var rows = plugin.animationSync.AnimRows();
             for(var i = 0; i < rows.Count; i++) {
                 var icon = rows[i].Mark switch {
                     AnimMark.Asked => FontAwesomeIcon.Clock,
@@ -979,7 +979,7 @@ public sealed partial class Plugin {
                     _ => FontAwesomeIcon.Film,
                 };
                 // (the first is the animation's own: its x ends it)
-                if(NowRow(icon, rows[i].What, rows[i].Rest, null, i == 0 && on ? "animnow" : null)) plugin.AnimStop();
+                if(NowRow(icon, rows[i].What, rows[i].Rest, null, i == 0 && on ? "animnow" : null)) plugin.animationSync.AnimStop();
             }
             return asks.Count + rows.Count > 0;
         }

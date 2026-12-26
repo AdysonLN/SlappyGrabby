@@ -247,14 +247,17 @@
   ActorPlugin
   ActorPose
   ActorSettings
+  AnimationSync
   AnimBy
   AnimMark
   AnimPace
   AnimPerson
   AnimRow
   AnimSays
+  AnimSide
   AnimStatus
   AnimStep
+  AnimTold
   ArmAt
   ArmRun
   Art
@@ -628,7 +631,6 @@
   WornIdle
 4 Features, not yet:
   Actors.cs
-  AnimSync.cs
   ArmAnswers.cs
   Balloon.cs
   BodyView.cs
@@ -911,6 +913,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   TailFit
 plain data, handed from one to another:
   ActorLook
+  AnimSide
   BodyRoom
   CarryFit
   Carrying.SceneCarry

@@ -142,7 +142,7 @@ UiOn | sync | UpdateSync
 UiOn | code trust | UpdateTrust
 UiOn | hand consent | UpdateHandConsent
 UiOn | pair emotes | pairEmotes.UpdateDuo
-UiOn | animation sync | UpdateAnimSync
+UiOn | animation sync | animationSync.UpdateAnimSync
 UiOn | leash consent | UpdateLeashConsent
 UiOn | balloons off | companions.DespawnFloatedOff
 UiOn | lead | () => { using(heldPlayers.Placing()) UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); }

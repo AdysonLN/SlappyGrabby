@@ -98,7 +98,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Timing just given to the other plugin - AnimSync.cs) what it has of those: at their own speed again.</summary>
-    private unsafe void SequenceReleaseTimed() {
+    private unsafe void SequenceReleaseTimed(IEnumerable<nint> animHeld) {
         if(seqSpeeds.Count == 0) return;
         foreach(var actor in dpsPose.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
             if(!SpeedByIpc(actor) || !ObjectAlive(actor)) continue;
@@ -158,7 +158,7 @@ public sealed partial class Plugin {
         var controls = new List<(nint At, float? Pace)>();   // (Pace: the rate the other plugin has it at, if it does)
         foreach(var actor in group) {
             if(SpeedByIpc(actor)) continue;   // (its playing's the other plugin's: it comes, at that speed)
-            var rate = AnimPaceOf(actor);
+            var rate = animationSync.AnimPaceOf(actor);
             var lead = TimelineBase(actor, out _, out var leadLength);
             foreach(var pointer in AnimationControls(actor)) {
                 var c = (hkaDefaultAnimationControl*)pointer;

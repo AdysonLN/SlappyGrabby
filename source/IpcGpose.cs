@@ -65,7 +65,7 @@ public sealed partial class Plugin {
             return true;
         }, false);
 
-        ipcGates.AddAction<bool>("Gpose.ExternalTiming", on => { externalTiming = on; ReleaseTimedByIpc(); });
+        ipcGates.AddAction<bool>("Gpose.ExternalTiming", on => { externalTiming = on; animationSync.ReleaseTimedByIpc(); });
         ipcChanged = IpcGates.Event("Gpose.Changed");
     }
 
@@ -354,10 +354,10 @@ public sealed partial class Plugin {
     private bool PosedByIpc(nint actor) => dpsPoseByIpc.Any(k => k.Giver == actor || k.Receiver == actor);
 
     /// <summary>...or held by an animation of its (AnimSync.cs): not started over here.</summary>
-    private bool TimedByIpc(nint actor) => AnimHeld(actor) || PoseTimedByIpc(actor);
+    private bool TimedByIpc(nint actor) => animationSync.AnimHeld(actor) || PoseTimedByIpc(actor);
 
     /// <summary>...and how fast it plays its too: no DPS speed, no climax sequence on it.</summary>
-    private bool SpeedByIpc(nint actor) => (AnimHeld(actor) && !animHeldPaced) || PoseTimedByIpc(actor);
+    private bool SpeedByIpc(nint actor) => animationSync.HoldsSpeed(actor) || PoseTimedByIpc(actor);
 
     // ---------------------------------------------------------------- told when something's changed
 
