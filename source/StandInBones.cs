@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 using Skeleton = FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton;
@@ -99,47 +100,46 @@ internal static class StandInBones {
         return (at, turn);
     }
 
-    /// <summary>One blob's bone: its middle at <paramref name="centre"/>, its own axes turned by <paramref name="turn"/> and
-    /// stretched along them (world sizes - the model's blob is round, so how it rested doesn't matter).</summary>
-    internal static unsafe void PutShotBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 centre, Quaternion turn, Vector3 stretch) {
+    /// <summary>One of its bones, to be written, and how it rests. Null: it has none of that number.</summary>
+    internal static unsafe hkQsTransformf* BoneOf(hkaPose* pose, int bone, out Vector3 rest, out Quaternion restTurn) {
         var index = LeashBoneN(pose, bone);
         var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(b == null) return;
-        var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
-        stretch = Vector3.Max(stretch, new Vector3(0.0001f));
-        // (the blob's middle - the model's origin - where it's wanted: the bone put back by its rest offset, stretched)
-        var restLocal = Vector3.Transform(boneRest, Quaternion.Inverse(boneRestTurn));
-        var world = centre + Vector3.Transform(restLocal * stretch, turn);
-        var tr = Vector3.Transform(world - standAt, toModel) / standScale;
-        var q = Quaternion.Normalize(toModel * turn);
-        if(!float.IsFinite(tr.X + tr.Y + tr.Z + q.W)) return;
+        (rest, restTurn) = b == null ? default : DpsPropRest(pose, index);
+        return b;
+    }
+
+    /// <summary>A bone put there in the world, that big (world sizes). False: that's nowhere, nothing's written.</summary>
+    /// <param name="turn">In its model already.</param>
+    internal static unsafe bool PutBone(in StandInFrame stand, hkQsTransformf* b, Vector3 world, Quaternion turn, Vector3 size) {
+        var tr = Vector3.Transform(world - stand.At, stand.ToModel) / stand.Scale;
+        var q = Quaternion.Normalize(turn);
+        if(!float.IsFinite(tr.X + tr.Y + tr.Z + q.W)) return false;
         b->Translation.X = tr.X; b->Translation.Y = tr.Y; b->Translation.Z = tr.Z; b->Translation.W = 1;
         b->Rotation.X = q.X; b->Rotation.Y = q.Y; b->Rotation.Z = q.Z; b->Rotation.W = q.W;
-        b->Scale.X = stretch.X / standScale; b->Scale.Y = stretch.Y / standScale; b->Scale.Z = stretch.Z / standScale; b->Scale.W = 1;
+        b->Scale.X = size.X / stand.Scale; b->Scale.Y = size.Y / stand.Scale; b->Scale.Z = size.Z / stand.Scale; b->Scale.W = 1;
+        return true;
+    }
+
+    /// <summary>One blob's bone: its middle at <paramref name="centre"/>, its own axes turned by <paramref name="turn"/> and
+    /// stretched along them (world sizes - the model's blob is round, so how it rested doesn't matter).</summary>
+    internal static unsafe void PutShotBone(in StandInFrame stand, int bone, Vector3 centre, Quaternion turn, Vector3 stretch) {
+        var b = BoneOf(stand.Pose, bone, out var rest, out var restTurn);
+        if(b == null) return;
+        stretch = Vector3.Max(stretch, new Vector3(0.0001f));
+        // (the blob's middle - the model's origin - where it's wanted: the bone put back by its rest offset, stretched)
+        var restLocal = Vector3.Transform(rest, Quaternion.Inverse(restTurn));
+        PutBone(stand, b, centre + Vector3.Transform(restLocal * stretch, turn), stand.ToModel * turn, stretch);
     }
 
     /// <summary>One bone of a tube: its ring (<paramref name="ring"/> along the model, <paramref name="spacing"/> apart, a tube round the
     /// origin along +Z) on the point, turned as given, as thick as given - the bone put back by its rest offset.</summary>
-    internal static unsafe void PutTubeBone(hkaPose* pose, int bone, float spacing, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
-        var index = LeashBoneN(pose, bone);
-        var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+    internal static unsafe void PutTubeBone(in StandInFrame stand, int bone, float spacing, Vector3 point, Quaternion turn, float grow, int ring) {
+        var b = BoneOf(stand.Pose, bone, out var rest, out var restTurn);
         if(b == null) return;
-        var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
         // (the model's origin, so its ring lands on the point)
         var at = point - Vector3.Transform(new Vector3(0, 0, ring * spacing) * grow, turn);
-        var world = at + Vector3.Transform(boneRest * grow, turn);
-        var tr = Vector3.Transform(world - standAt, toModel) / standScale;
-        var q = Quaternion.Normalize(toModel * turn * boneRestTurn);
-        if(!float.IsFinite(tr.X + tr.Y + tr.Z + q.W)) return;
-        b->Translation.X = tr.X; b->Translation.Y = tr.Y; b->Translation.Z = tr.Z; b->Translation.W = 1;
-        b->Rotation.X = q.X; b->Rotation.Y = q.Y; b->Rotation.Z = q.Z; b->Rotation.W = q.W;
-        b->Scale.X = b->Scale.Y = b->Scale.Z = grow / standScale; b->Scale.W = 1;
+        PutBone(stand, b, at + Vector3.Transform(rest * grow, turn), stand.ToModel * turn * restTurn, new(grow));
     }
-
-    internal static unsafe void PutShotBone(in StandInFrame stand, int bone, Vector3 centre, Quaternion turn, Vector3 stretch) => PutShotBone(stand.Pose, bone, stand.At, stand.ToModel, stand.Scale, centre, turn, stretch);
-    internal static unsafe void PutTubeBone(in StandInFrame stand, int bone, float spacing, Vector3 point, Quaternion turn, float grow, int ring) => PutTubeBone(stand.Pose, bone, spacing, stand.At, stand.ToModel, stand.Scale, point, turn, grow, ring);
-    internal static unsafe void FoldBlobs(in StandInFrame stand, int from, Vector3 spot) => FoldBlobs(stand.Pose, from, stand.At, stand.ToModel, stand.Scale, spot);
-    internal static unsafe void FoldTubes(in StandInFrame stand, int from, Vector3 spot) => FoldTubes(stand.Pose, from, stand.At, stand.ToModel, stand.Scale, spot);
 
     /// <summary>A tube's turn there: along its way, its wide side to the camera - seen full on, not edge on.</summary>
     /// <param name="otherwise">Its side while the camera looks right along it.</param>
@@ -152,14 +152,14 @@ internal static class StandInBones {
     }
 
     /// <summary>The stand-in's blobs from <paramref name="from"/> on folded away - nothing, out of sight.</summary>
-    internal static unsafe void FoldBlobs(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, int from, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot) {
-        for(var k = from; k < ShotPerStandIn; k++) PutShotBone(pose, k, standAt, toModel, standScale, spot, Quaternion.Identity, new Vector3(0.0001f));
+    internal static void FoldBlobs(in StandInFrame stand, int from, Vector3 spot) {
+        for(var k = from; k < ShotPerStandIn; k++) PutShotBone(stand, k, spot, Quaternion.Identity, new Vector3(0.0001f));
     }
 
     /// <summary>The stand-in's strands from tube <paramref name="from"/> on folded away.</summary>
-    internal static unsafe void FoldTubes(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, int from, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot) {
+    internal static void FoldTubes(in StandInFrame stand, int from, Vector3 spot) {
         for(var t = from; t < StrandTubes; t++)
-            for(var k = 0; k < StrandPoints; k++) PutTubeBone(pose, StrandBoneBase + t * 5 + k, StrandModelSpacing, standAt, toModel, standScale, spot, Quaternion.Identity, 0.0001f, k);
+            for(var k = 0; k < StrandPoints; k++) PutTubeBone(stand, StrandBoneBase + t * 5 + k, StrandModelSpacing, spot, Quaternion.Identity, 0.0001f, k);
     }
 }
 

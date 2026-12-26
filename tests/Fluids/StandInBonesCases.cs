@@ -140,15 +140,20 @@ internal static unsafe class StandInBonesCases {
     private static int faded;
     // ---- what's asked of the plugin
 
-    private static object Pose => Pointer.Box(pose, typeof(hkaPose*));
-    private static Quaternion ToModel => Quaternion.Inverse(skeleton->Transform.Rotation);
-    private static float Scale => MathF.Max(skeleton->Transform.Scale.Y, 0.01f);
+    /// <summary>The stand-in as it's found and put there.</summary>
+    private static object Its() {
+        var frame = Headless.Dll.GetType("GrabbySlappy.StandInFrame", true)!;
+        object?[] asked = [stand, null, "test"];
+        if(!(bool)frame.GetMethod("Find", Headless.Any)!.Invoke(null, asked)!) throw new InvalidOperationException("the made-up stand-in isn't found");
+        frame.GetMethod("Place", Headless.Any)!.Invoke(asked[1], [Stood, Size]);
+        return asked[1]!;
+    }
     private static void Placed() => h.Call("PlaceStandIn", stand, Pointer.Box(skeleton, typeof(Skeleton*)), Stood, Size);
-    private static void Blob(int bone, Vector3 at, Quaternion turn, Vector3 stretch) => h.Call("PutShotBone", Pose, bone, Stood, ToModel, Scale, at, turn, stretch);
-    private static void Strand(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutTubeBone", Pose, 128 + bone, h.Get("StrandModelSpacing"), Stood, ToModel, Scale, at, turn, grow, ring);
-    private static void Fluid(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutTubeBone", Pose, bone, h.Get("FluidTubeSpacing"), Stood, ToModel, Scale, at, turn, grow, ring);
-    private static void Drool(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutTubeBone", Pose, bone, h.Get("DroolSpacing"), Stood, ToModel, Scale, at, turn, grow, ring);
-    private static void Fold(bool blobs, int from) => h.Call(blobs ? "FoldBlobs" : "FoldTubes", Pose, from, Stood, ToModel, Scale, At);
+    private static void Blob(int bone, Vector3 at, Quaternion turn, Vector3 stretch) => h.Call("PutShotBone", Its(), bone, at, turn, stretch);
+    private static void Strand(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutTubeBone", Its(), 128 + bone, h.Get("StrandModelSpacing"), at, turn, grow, ring);
+    private static void Fluid(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutTubeBone", Its(), bone, h.Get("FluidTubeSpacing"), at, turn, grow, ring);
+    private static void Drool(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutTubeBone", Its(), bone, h.Get("DroolSpacing"), at, turn, grow, ring);
+    private static void Fold(bool blobs, int from) => h.Call(blobs ? "FoldBlobs" : "FoldTubes", Its(), from, At);
 
     private static Quaternion Toward(Vector3 at, Vector3 along, Vector3 camera, Vector3 otherwise) => (Quaternion)h.Call("TowardCamera", at, along, camera, otherwise)!;
     private static bool Near(Vector3 a, Vector3 b) => Vector3.Distance(a, b) < 1e-5f;
