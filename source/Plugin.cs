@@ -130,6 +130,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HoleFits holeFits;
     internal readonly MeasuredSpots measuredSpots;
     private readonly PenisModes penisModes;
+    private readonly PatHands patHands;
     private readonly ShaftTips shaftTips;
     private readonly ShaftTipPick shaftTipPick;
     internal readonly MeasuredTips measuredTips;
@@ -335,6 +336,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsRecording = new DpsRecording(scene);
         dpsBender = MakeDpsBender();
         testToy = MakeTestToy();
+        patHands = new PatHands(testToy, penisModes, cages, BodyFrameNow);
         dpsRates = new DpsRates(scene, actorSettings, testToy, remotes, dpsPeople, LocalOne, HandStrokeOf);
         jiggleSync = new JiggleSync(bellies, dpsRates.OralMine);
         placedHands = new PlacedHands(this);

@@ -1097,7 +1097,7 @@ public sealed partial class Plugin {
                 if(MathF.Abs(hold.Grip.GripGoal - hold.Grip.GripT) < 0.002f) { hold.Grip.GripT = hold.Grip.GripGoal; hold.Grip.GripGoal = float.NaN; }
                 hold.Grip.StartT = hold.Grip.GripT;
             }
-            if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Penis) { GripFromPose(hold); SlapShaftSide(hold); PatFrame(hold); }
+            if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Penis) { GripFromPose(hold); SlapShaftSide(hold); patHands.PatFrame(hold); }
             else if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) LooseGripFromPose(hold);
             if(config.SnapToSkin) { RequestSkin(hold.Actor); RequestSurface(hold.Actor); }
         }

@@ -308,7 +308,7 @@ public sealed partial class Plugin {
                     StartGrip(hold, centre);
                     holds.TakeDps(set, key, from, hold);
                     // (the second hand on a shaft the first already strokes: a little behind it)
-                    handDpsPhase[key] = holds.Dps.TryGetValue((on, 1 - side), out var first) && first.From == from && handDpsPhase.TryGetValue((on, 1 - side), out var firstAt) ? firstAt - (PatsOn(from) ? Math.PI : 0.9) : 0;   // (tapping: the hands take turns)
+                    handDpsPhase[key] = holds.Dps.TryGetValue((on, 1 - side), out var first) && first.From == from && handDpsPhase.TryGetValue((on, 1 - side), out var firstAt) ? firstAt - (patHands.PatsOn(from) ? Math.PI : 0.9) : 0;   // (tapping: the hands take turns)
                     if(LoggingOn) Log.Trace("hand dps", $"{Who(on)}'s {new OurText(SideName[side])} hand {(finger ? "fingers" : "takes the penis of")} {Who(from)}");
                 }
                 var going = holds.Dps[key];
@@ -322,7 +322,7 @@ public sealed partial class Plugin {
                 var speedNow = Math.Clamp(Math.Clamp(strokeSet, 10f, 240f) * buildUp, 10f, 240f * MathF.Max(1f, buildUp));
                 // (a flaccid penis: patted, not stroked - at the pats' own speed)
                 going.Hold.Grip.PatMode = Math.Clamp(stroke.Motion, 0, 2);
-                var patting = !going.Hold.Finger && PatsFor(from, going.Hold.Grip.PatMode);
+                var patting = !going.Hold.Finger && patHands.PatsFor(from, going.Hold.Grip.PatMode);
                 going.Hold.Pat = patting;
                 if(patting) speedNow = Math.Clamp(stroke.PatSpeed, 20f, 200f);
                 phase += dt * speedNow / 60.0 * Math.PI * 2;
@@ -339,7 +339,7 @@ public sealed partial class Plugin {
                 if(soloHold) { phase = heldAt; handDpsPhase[key] = phase; }
                 // (fingering: how deep - 0 just in .. 1 as deep as it goes)
                 var gripWanted = going.Hold.Finger ? FingerStroke(phase) : StrokeUnderLips(from, going.Hold, StrokeGripAt(going.Hold, phase, stroke.Amount, two, side));
-                if(patting) gripWanted = PatGrip;
+                if(patting) gripWanted = PatHands.PatGrip;
                 going.Hold.Grip.GripT = climaxHold || soloHold ? going.Hold.Grip.GripT + (gripWanted - going.Hold.Grip.GripT) * MathF.Min(1f, dt * 10f) : gripWanted;
                 going.Hold.Grip.StrokeSpeed = speedNow;
                 // (patting: how hard - sent as the stroke's amount, so a pair's screen pats as hard)
@@ -386,7 +386,7 @@ public sealed partial class Plugin {
                 h.Grip.StrokePhase += dt * h.Grip.StrokeSpeed / 60.0 * Math.PI * 2 + fix;
                 h.Grip.StrokePhase -= Math.Floor(h.Grip.StrokePhase / (Math.PI * 2)) * Math.PI * 2;
                 var two = remote.Hands[1 - side] is { Stroking: true, Finger: false, Releasing: false } o && o.Actor == h.Actor;
-                h.Grip.GripT = h.Finger ? FingerStroke(h.Grip.StrokePhase) : h.Pat ? PatGrip : StrokeUnderLips(h.Actor, h, StrokeGripAt(h, h.Grip.StrokePhase, h.Grip.StrokeAmount, two, side));
+                h.Grip.GripT = h.Finger ? FingerStroke(h.Grip.StrokePhase) : h.Pat ? PatHands.PatGrip : StrokeUnderLips(h.Actor, h, StrokeGripAt(h, h.Grip.StrokePhase, h.Grip.StrokeAmount, two, side));
                 h.Grip.GripGoal = float.NaN;
             }
         // strokes - each one coming back down to the base end: the giver's moan, their face (whoever's hand it is)
@@ -424,17 +424,17 @@ public sealed partial class Plugin {
             var grip = hold.Grip.GripT;
             hold.Stroking = true;
             // (a flaccid penis - whoever's hand: patted here as on their screen; each pat as the palm comes down on it)
-            hold.Pat = !hold.Finger && from != toyActor && PatsFor(from, hold.Grip.PatMode);
+            hold.Pat = !hold.Finger && from != toyActor && patHands.PatsFor(from, hold.Grip.PatMode);
             if(hold.Pat) {
-                if(PatLanded(key, hold.Grip.StrokePhase)) {
-                    PatHit(from, on, hold);
+                if(patHands.PatLanded(key, hold.Grip.StrokePhase)) {
+                    PatHit(from, on, hold.Grip.StrokeAmount, hold.Grip.StrokeSpeed);
                     tally.Stroke(from, on);
                 }
                 if(SpringFor(BodyFor(from), PenisZone) is { } patSpring) patSpring.Held = false;
                 handStrokeSeen.Remove(key);
                 continue;
             }
-            patPhaseSeen.Remove(key);
+            patHands.PatDone(key);
             if(from == toyActor && toyActor != 0) {
                 // (the toy: tugged by the hand - as a body's shaft is - but nobody moans, nothing's counted)
                 if(handStrokeSeen.TryGetValue(key, out var toyLast)) {
@@ -490,7 +490,7 @@ public sealed partial class Plugin {
         if(!fingersInNow.SetEquals(fingersIn)) fingersInNow = new(fingersIn);
         testToy.Tug(toyTug);
         if(handStrokeSeen.Count > seen.Count) foreach(var k in handStrokeSeen.Keys) if(!seen.Contains(k)) handStrokeSeen.Remove(k);
-        if(patPhaseSeen.Count > 0) foreach(var k in patPhaseSeen.Keys) if(!seen.Contains(k)) patPhaseSeen.Remove(k);
+        patHands.KeepPats(seen);
     }
 
     /// <summary>A point that far along a chain of joints (0 the first, 1 the last; past 1: on out along the end) - on a
