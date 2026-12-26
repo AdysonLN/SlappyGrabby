@@ -255,6 +255,7 @@ internal static class Wire {
             try {
                 put(h);
                 var text = Sent(h, "SendHands");
+                Writers.Heard(h);
                 using var message = JsonDocument.Parse(text);
                 // (moments, by their clocks: that they're there)
                 said[name] = Regex.Replace(message.RootElement.GetProperty("d").GetRawText(), "\"(pht|duoSent|animSent)\":[\\d.]+", "\"$1\":1");

@@ -64,6 +64,7 @@ internal static class Program {
                 Check($"{of} {file}", wrong, $"{reference.Count - known} as they were, {known} explained, {added} new");
             }
         Check("nothing explained that isn't so any more", explained.Keys.Except(used).ToArray(), $"{explained.Count} lines");
+        Writers.Run(Check, now["wire-out"]);
         Gates.Run(Check, Read(Path.Combine(References, "gates.txt")), Read(Path.Combine(References, "03bfa75", "ipc.txt")));
         Arrive.Run(Check);
         Gone.Run(Check);

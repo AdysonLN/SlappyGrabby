@@ -31,6 +31,9 @@ internal sealed class StateOut(StateOut.Part[] parts, Action<string> send, Func<
     }
 
     private readonly StringBuilder text = new(4096);
+    private readonly (int From, int Length)[] at = new (int, int)[parts.Length];   // (each one's words in it)
+    private readonly string[] last = Array.ConvertAll(parts, _ => string.Empty);   // (...as they last went out)
+    private readonly HashSet<string> failedSaid = new();
     private string sent = string.Empty;
     private DateTime sentAt;
     private long lookedAt;
@@ -41,10 +44,29 @@ internal sealed class StateOut(StateOut.Part[] parts, Action<string> send, Func<
     /// <summary>It goes out again with nothing new in it: the server has forgotten it.</summary>
     internal void Again() => sent = string.Empty;
 
-    /// <summary>All of it.</summary>
+    /// <summary>Nothing's been said yet: another connection, maybe another character.</summary>
+    internal void Anew() {
+        sent = string.Empty;
+        Array.Fill(last, string.Empty);
+    }
+
+    /// <summary>All of it. A writer that throws costs the rest nothing: its words stay as pairs last had them - left out, they'd take them for "no"
+    /// or "over" - and it's said once.</summary>
     internal StringBuilder Write(int without) {
         text.Clear().Append("{\"v\":1");
-        foreach(var part in parts) part.Write(text, without);
+        for(var i = 0; i < parts.Length; i++) {
+            var from = text.Length;
+            try {
+                parts[i].Write(text, without);
+                Readable(from);
+            }
+            catch(Exception ex) {
+                text.Length = from;
+                text.Append(last[i]);
+                if(failedSaid.Add(parts[i].Name)) Log.Error(ex, $"[sync] what pairs are told of your {new OurText(parts[i].Name)} couldn't be put together - it stays as they last heard");
+            }
+            at[i] = (from, text.Length - from);
+        }
         return text.Append('}');
     }
 
@@ -59,12 +81,10 @@ internal sealed class StateOut(StateOut.Part[] parts, Action<string> send, Func<
         (held, lookedAt) = (holding, Environment.TickCount64);
         var without = 0;
         var built = Write(without);
-        Readable(built);
         var size = Bytes(built);
         // (more than there's room for: some of it left out, before nothing goes at all)
         while(size > MostBytes - Spared && without < FarYes) {
             built = Write(++without);
-            Readable(built);
             size = Bytes(built);
         }
         // (still: the longest of the rest, never what you refuse or let go of)
@@ -89,6 +109,8 @@ internal sealed class StateOut(StateOut.Part[] parts, Action<string> send, Func<
         tooMuchSaid = false;
         sentAt = DateTime.UtcNow;
         sent = built.ToString();
+        var whole = gone == null ? sent : text.ToString();
+        for(var i = 0; i < parts.Length; i++) if(whole.AsSpan(at[i].From, at[i].Length) is var words && !words.SequenceEqual(last[i])) last[i] = words.ToString();
         send("{\"t\":\"state\",\"d\":" + (page.Length + with.Length > 0 ? sent[..^1] + with + page + "}" : sent) + "}");
         return true;
     }
@@ -100,9 +122,15 @@ internal sealed class StateOut(StateOut.Part[] parts, Action<string> send, Func<
         return bytes;
     }
 
-    /// <summary>A number that's none, anywhere in it: nobody could read any of it. (Only as a value: a name may have those letters in it.)</summary>
-    private static void Readable(StringBuilder text) {
-        foreach(var before in Before) foreach(var none in None) text.Replace(before + none, before + "0");
+    /// <summary>A number that's none, anywhere from there on: nobody could read any of it. (Only as a value: a name may have those letters in it.)</summary>
+    private void Readable(int from) {
+        var length = text.Length - from;
+        if(flat.Length < length) flat = new char[length * 2];
+        text.CopyTo(from, flat, length);
+        var words = flat.AsSpan(0, length);
+        if(!words.Contains("NaN", StringComparison.Ordinal) && !words.Contains("Infinity", StringComparison.Ordinal)) return;
+        foreach(var before in Before) foreach(var none in None) text.Replace(before + none, before + "0", from, text.Length - from);
     }
+    private char[] flat = new char[4096];
     private static readonly string[] Before = { ",", "[", ":" }, None = { "NaN", "-Infinity", "Infinity" };
 }

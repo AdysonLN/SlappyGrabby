@@ -290,7 +290,7 @@ public sealed partial class Plugin {
     private void ResetSyncSession() {
         syncUid = string.Empty;
         lastHere = string.Empty;
-        stateOut.Again();
+        stateOut.Anew();
         syncSession = NewSyncSession();
         syncPeers.Clear();
         directWaiting.Clear();
