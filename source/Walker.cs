@@ -76,31 +76,14 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
                 return;
             }
             // yours first: any key / stick of yours takes over
-            // (keys, auto-run, a stick: the game's own movement input, in the main pass)
-            // (both mouse buttons held in the game: the game's own walk forward - read straight from the mouse, as it may
-            // only come through in the additive pass)
-            mouseWalk = (GetAsyncKeyState(0x01) & 0x8000) != 0 && (GetAsyncKeyState(0x02) & 0x8000) != 0 && GameInFront();
-            // (auto-run on: yours too - it comes through the additive pass, so it's asked of the game straight)
-            autoRunning = FFXIVClientStructs.FFXIV.Client.Game.Control.InputManager.IsAutoRunning();
-            // (walking over to grab someone: the mouse held down and dragged turns you / the camera - that isn't you moving
-            // yourself; only walking keys / stick / auto-run are)
-            // Interaction runs after the walk order, so a grab can have started or ended since.
-            var approaching = input.Approaching();
-            var userInput = *sumLeft != 0 || *sumForward != 0 || (*sumTurnLeft != 0 && !approaching) || (mouseWalk && !approaching) || autoRunning;
+            var userInput = ReadWalkInput(sumLeft, sumForward, sumTurnLeft, out var approaching);
             // on a pair's leash: your keys / stick / auto-run don't move you (they lead - let go of all frees you)
             if(leashedByPair || carriedLocked) {
                 if(userInput && !leashedSaid) { leashedSaid = true; Log.Information("[leash] on a pair's leash - your movement is theirs (let go of all to slip off)"); }
                 *sumLeft = 0; *sumForward = 0; *sumTurnLeft = 0;
                 userInput = false;
             } else leashedSaid = false;
-            {
-                if(userInput && !userInputWas) {   // (a press: you take the lead - not on a leash)
-                    userInputFrom = DateTime.UtcNow;
-                    if(!onPairLeash) input.ClaimLead();
-                    if(since != null) Log.Information($"[lead] you pressed (forward {*sumForward:0.00} left {*sumLeft:0.00} turn {*sumTurnLeft:0.00}, both mouse buttons {mouseWalk}, auto-run {autoRunning}) - you take the lead");
-                }
-                userInputWas = userInput;
-            }
+            NotePress(userInput, since, sumLeft, sumForward, sumTurnLeft);
             if(userInput) gameFollowStopFrames = 0;   // (you moved yourself: that stopped it anyway)
             else if(gameFollowStopFrames > 0) {
                 gameFollowStopFrames--;
@@ -222,6 +205,29 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
             Log.Information($"[walk] following - the additive pass adds (forward {*sumForward - preForward:0.00} left {*sumLeft - preLeft:0.00}) - {(letGo ? "let go of" : "kept")}");
         }
         if(addsNow && letGo) { *sumLeft = preLeft; *sumForward = preForward; *sumTurnLeft = preTurn; }
+    }
+
+    private unsafe bool ReadWalkInput(float* sumLeft, float* sumForward, float* sumTurnLeft, out bool approaching) {
+        // (keys, auto-run, a stick: the game's own movement input, in the main pass)
+        // (both mouse buttons held in the game: the game's own walk forward - read straight from the mouse, as it may
+        // only come through in the additive pass)
+        mouseWalk = (GetAsyncKeyState(0x01) & 0x8000) != 0 && (GetAsyncKeyState(0x02) & 0x8000) != 0 && GameInFront();
+        // (auto-run on: yours too - it comes through the additive pass, so it's asked of the game straight)
+        autoRunning = FFXIVClientStructs.FFXIV.Client.Game.Control.InputManager.IsAutoRunning();
+        // (walking over to grab someone: the mouse held down and dragged turns you / the camera - that isn't you moving
+        // yourself; only walking keys / stick / auto-run are)
+        // Interaction runs after the walk order, so a grab can have started or ended since.
+        approaching = input.Approaching();
+        return *sumLeft != 0 || *sumForward != 0 || (*sumTurnLeft != 0 && !approaching) || (mouseWalk && !approaching) || autoRunning;
+    }
+
+    private unsafe void NotePress(bool userInput, DateTime? since, float* sumLeft, float* sumForward, float* sumTurnLeft) {
+        if(userInput && !userInputWas) {   // (a press: you take the lead - not on a leash)
+            userInputFrom = DateTime.UtcNow;
+            if(!onPairLeash) input.ClaimLead();
+            if(since != null) Log.Information($"[lead] you pressed (forward {*sumForward:0.00} left {*sumLeft:0.00} turn {*sumTurnLeft:0.00}, both mouse buttons {mouseWalk}, auto-run {autoRunning}) - you take the lead");
+        }
+        userInputWas = userInput;
     }
 
     private readonly CameraWay cameraWay = new();
