@@ -5,6 +5,20 @@ using System;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
+    private void UpdateGposeProfiles() {
+        var posing = Client.IsGPosing;
+        if(posing != actorSettings.WasPosing) {
+            if(posing) actorSettings.Enter();
+            // (going in: the stand-ins showed up as nameless actors. Coming out: the fluid isn't where it was)
+            keptFluid.AskCleanAll();
+            gposeFilled.Clear();
+            fillDrips.Clear();
+        }
+        actorSettings.Update(posing);
+        if(posing) GposePairsFind();
+        else if(actorSettings.WasPosing || actorSettings.HasSnapshot) actorSettings.Leave(Save);
+    }
+
     // ---------------------------------------------------------------- the frame, part by part
 
     /// <summary>What we do in a frame, in order (FrameSteps.cs: each on its own). Its order is held by tests/FrameSteps/order.txt.</summary>

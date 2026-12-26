@@ -339,7 +339,7 @@ internal static unsafe class Program {
         Bent("bigger, and bent over", 1, Default(1), new(0, .02f, -.12f), mine: Body(withShaft: false).Lean(1, Round(Vector3.UnitX, 80)), size: 1.3f, turn: Round(Vector3.UnitY, 25));
         Bent("not posed again by the game", 0, Default(0), new(0, -.02f, .13f), still: true);
         Bent("with a knot", 0, Default(0), new(0, -.02f, .1f), before: () => {
-            h.Put("gposeSettings");
+            h.Put("actorSettings.gposeSettings");
             ((IDictionary)h.Get("remotes")!)["TESTAPAL22"] = Headless.New("RemotePlayer", ("Uid", "TESTAPAL22"), ("Owner", Pal), ("Knot", (true, 9f, 2f)));
         });
         // (others, after us: each joint moved and turned where it is - or stretched out from the one before)

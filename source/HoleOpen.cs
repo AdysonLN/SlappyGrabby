@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // DPS into the butthole or the pussy: it opens round the shaft - as hand-made shapes of each have it (open part of the
 // way round a usual one, all the way round a thick one), its bones moved and grown against the hip bone, eased in as
 // it goes in and out again once it's out. The one receiving's own settings decide (DPS settings: Butthole, Pussy).
-internal sealed class OpenHoles(WhoseSettings whose, Scene scene, HoleFits fits) {
+internal sealed class OpenHoles(ActorSettings whose, Scene scene, HoleFits fits) {
     // (the hip bone's children where they rest - against it, in its own directions as the shapes were made)
     private static readonly (string Bone, Vector3 At)[] HoleMarks = {
         ("j_asi_a_l", new(-0.00000f, 0.10529f, -0.08023f)),
@@ -88,7 +88,7 @@ internal sealed class OpenHoles(WhoseSettings whose, Scene scene, HoleFits fits)
 
     private (bool On, float Strength) SettingsOf(nint actor, int which) {
         if(whose.Mine(actor)) return Yours();
-        if(whose.Style(actor)?.Holes is { } theirs) return which == 0 ? (theirs.PussyOn, theirs.Pussy) : (theirs.ButtOn, theirs.Butt);
+        if(whose.StyleOf(actor)?.Holes is { } theirs) return which == 0 ? (theirs.PussyOn, theirs.Pussy) : (theirs.ButtOn, theirs.Butt);
         return whose.SentNone(actor) ? (false, 0f) : Yours();
         (bool, float) Yours() => whose.Yours() is var set && which == 0 ? (set.PussyOpens, set.PussyStrength) : (set.ButtholeOpens, set.ButtholeStrength);
     }
@@ -96,7 +96,7 @@ internal sealed class OpenHoles(WhoseSettings whose, Scene scene, HoleFits fits)
     /// <summary>Whether that hole of theirs stays open a while after (their own setting).</summary>
     private bool GapesOf(nint actor, int which) {
         if(whose.Mine(actor)) return Yours();
-        if(whose.Style(actor)?.Gapes is { } theirs) return which == 0 ? theirs.Pussy : theirs.Butt;
+        if(whose.StyleOf(actor)?.Gapes is { } theirs) return which == 0 ? theirs.Pussy : theirs.Butt;
         return !whose.SentNone(actor) && Yours();
         bool Yours() => which == 0 ? whose.Yours().PussyGapes : whose.Yours().ButtholeGapes;
     }

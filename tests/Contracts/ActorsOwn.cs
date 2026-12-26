@@ -25,11 +25,11 @@ internal static class ActorsOwn {
         var wrong = new List<string>();
         var h = Wire.Start();
         var actor = Headless.Someone("Invented Actor", 201, default).Address;
-        var own = (IDictionary)h.Get("gposeSettings")!;
+        var own = (IDictionary)h.Get("actorSettings.gposeSettings")!;
         string TextOf(object settings) {
             own[actor] = settings;
             h.Call("RebuildStyle", actor, true);
-            return (string)h.Get("gposeSelfMirrorJson")!;
+            return (string)h.Get("actorSettings.gposeSelfMirrorJson")!;
         }
 
         // (all of it said: nothing left out for being off or as it comes)
@@ -39,7 +39,7 @@ internal static class ActorsOwn {
         var found = new SortedSet<string>(StringComparer.Ordinal);
         foreach(var voice in new[] { 1, 2 }) {
             h["MoanGender"] = voice;
-            var theirs = h.Call("CopyOf", h.Settings)!;
+            var theirs = h.Call("actorSettings.CopyOf", h.Settings)!;
             var usual = TextOf(h.Settings);
             if(TextOf(theirs) != usual) wrong.Add("a copy of yours says something else");
             foreach(var f in Headless.SettingsType.GetFields().Where(f => !f.IsStatic && !f.IsLiteral && !f.IsInitOnly)) {
@@ -69,12 +69,12 @@ internal static class ActorsOwn {
         const int Bob = 2;
         h["OralBobSpeed"] = 40f;
         var (live, when) = ((float[])h.Get("rateLive")!, (float[])h.Get("rateLiveSetting")!);
-        var speeds = h.Call("CopyOf", h.Settings)!;
+        var speeds = h.Call("actorSettings.CopyOf", h.Settings)!;
         foreach(var set in new[] { 40f, 90f }) {
             (live[Bob], when[Bob]) = (77f, 40f);
             Headless.Set(speeds, "OralBobSpeed", set);
             TextOf(speeds);
-            var style = ((IDictionary)h.Get("gposeStyles")!)[actor]!;
+            var style = ((IDictionary)h.Get("actorSettings.gposeStyles")!)[actor]!;
             var mouth = (System.Runtime.CompilerServices.ITuple)Headless.Field(style.GetType(), "Oral")!.GetValue(style)!;
             if(mouth[1] is not float bobs || bobs != set) wrong.Add($"set to {set}: theirs goes at {mouth[1]}");
             if(h.Call("RateNow", Bob, h.Settings) is not 77f) wrong.Add($"theirs set to {set}: yours no longer goes at 77");
@@ -96,7 +96,7 @@ internal static class ActorsOwn {
         Headless.Answer("IClientState.IsGPosing", _ => posing);
         try {
             h.Call("UpdateGposeProfiles");
-            h.Call("GposeEditActor", actor.Address);
+            h.Call("actorSettings.Edit", actor.Address);
             var own = h.Call("SettingsFor", actor.Address)!;
             Headless.Set(own, "DpsSpeed", .5f);
             h["DpsSpeed"] = 1.25f;

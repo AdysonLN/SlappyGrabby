@@ -511,7 +511,7 @@ internal static unsafe class Program {
 
     private static void Scenes() {
         Case("two of a scene, one of them an actor of yours: that one's put there, turned as the other", (h, wrong) => {
-            h["actorAddresses"] = new[] { third.At };
+            h["scene.actorAddresses"] = new[] { third.At };
             InScene(h, pal, third, Pussy);
             Bones(h);
             Step(h, "UiOn", "scene align");
@@ -522,7 +522,7 @@ internal static unsafe class Program {
         });
         Case("neither can be moved, or auto align is off: nothing", (h, wrong) => {
             InScene(h, pal, third, Pussy);
-            h["actorAddresses"] = new[] { third.At };
+            h["scene.actorAddresses"] = new[] { third.At };
             h.Setting("AutoAlign", false);
             InScene(h, pal, third, Pussy);
             Bones(h);

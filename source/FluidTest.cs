@@ -214,7 +214,7 @@ public sealed partial class Plugin {
         using var lentMeasured = Spare.List(out System.Collections.Generic.List<nint> measured);
         if(using_ && SelfActor() is { } self && (SettingsFor(self.Address) is { SquirtSpotSet: true } or { MilkSpotSet: true } || fluidPicking != 0)) measured.Add(self.Address);
         // (the actor being edited: its spots measured the same, while they're picked or shown)
-        if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && gposeEditing is var edited and not 0 && ObjectAlive(edited)) measured.Add(edited);
+        if((fluidPicking != 0 || renderFrame - fluidSpotsShownFrame < 10) && EditingAnActor && actorSettings.EditedActor is var edited and not 0 && ObjectAlive(edited)) measured.Add(edited);
         // (whoever's legs are posed - crouched, knelt: measured too - where their feet and knees are really drawn, KissLegs.cs)
         foreach(var legs in legMeasure) if(!measured.Contains(legs) && ObjectAlive(legs)) measured.Add(legs);
         PreviewMeasures(measured);

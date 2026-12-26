@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Text;
+using System.Text.Json;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Interface.Utility;
@@ -65,6 +67,101 @@ public sealed partial class Plugin {
     private static bool GposePuppetOn => gposePuppet != 0 && Client.IsGPosing;   // (GPose: someone targeted is "you" there)
     private bool wasGposing;
 
+    /// <summary>(GPose) Your own character as posed there (its copy of you).</summary>
+    private bool GposeSelf(nint actor) {
+        if(!Client.IsGPosing || SelfActor() is not { } self) return false;
+        // (only the one the plugin goes by as you - every other actor, a clone of you too, is one of its own)
+        return actor == self.Address;
+    }
+
+    /// <summary>(GPose) An actor's name as the DPS lists show it - one with none: "Actor 206".</summary>
+    internal string GposeActorName(nint actor) {
+        foreach(var (address, name) in DpsPoseActors()) if(address == actor) return name;
+        foreach(var o in Objects) if(o.Address == actor) return o.Name.TextValue.Length > 0 ? o.Name.TextValue : $"Actor {o.ObjectIndex}";
+        return "-";
+    }
+
+    /// <summary>/slappy test gpose: whose DPS settings are whose, said in chat - each actor, the one being edited, a few
+    /// of each one's settings (and which settings object - the same number twice: the same settings).</summary>
+    internal void GposeSettingsDebug() {
+        if(!Client.IsGPosing) { Chat.Print("[Slappy & Grabby] not in GPose"); return; }
+        static string Of(Settings s) =>
+            $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(s) % 10000} moans {(s.MoanOn ? "on" : "off")} v{s.MoanVoice}, plap {s.PlapSound}, cum ({s.CumColor.X:0.00},{s.CumColor.Y:0.00},{s.CumColor.Z:0.00}), dyn.penis {(s.PenisRests ? "on" : "off")}, jiggle {string.Join("", Array.ConvertAll(s.JiggleOn ?? Array.Empty<bool>(), b => b ? "1" : "0"))}";
+        var target = Targets.GPoseTarget?.Address ?? 0;
+        Chat.Print($"[gpose] you: {Of(mainConfig)}");
+        Chat.Print($"[gpose] editing: {(actorSettings.EditedActor == 0 ? "you" : GposeActorName(actorSettings.EditedActor))}, GPose target: {(target == 0 ? "none" : GposeActorName(target))}");
+        foreach(var o in Objects) {
+            if(o.ObjectIndex < 200 || o is not Dalamud.Game.ClientState.Objects.Types.ICharacter) continue;
+            var a = o.Address;
+            var own = actorSettings.Own(a) is { } s ? Of(s) : "no settings of its own (yours / none)";
+            Chat.Print($"[gpose] {o.ObjectIndex} {GposeActorName(a)}{(GposeSelf(a) ? " (you)" : "")}{(a == actorSettings.EditedActor ? " [editing]" : "")}: {own}{(actorSettings.HasStyle(a) ? "" : (actorSettings.HasOwn(a) ? " - NOT APPLIED" : ""))}");
+        }
+    }
+
+    private double gposePairsAt = -10;
+
+    /// <summary>(GPose, now and then) which actors there are your pairs'.</summary>
+    private void GposePairsFind() {
+        var now = clock.Elapsed.TotalSeconds;
+        if(now - gposePairsAt < 0.5) return;
+        gposePairsAt = now;
+        var pairs = new List<(Dalamud.Game.ClientState.Objects.Types.IGameObject Who, RemotePlayer Remote)>();
+        foreach(var remote in remotes.Values)
+            if(remote.Owner != 0 && Presence.At(PairOfCopy(remote.Owner) is var real and not 0 ? real : remote.Owner) is { } who) pairs.Add((who, remote));
+        var found = new Dictionary<nint, RemotePlayer>();
+        var mine = pairs.Count > 0 ? GposeSelfCopy()?.Address ?? 0 : 0;
+        if(pairs.Count > 0)
+            foreach(var obj in Objects) {
+                if(obj.ObjectIndex < 200 || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || obj.Address == mine || IsActor(obj.Address)) continue;
+                foreach(var (who, remote) in pairs) if(Presence.IsCopyOf(obj, who)) { found[obj.Address] = remote; break; }
+            }
+        actorSettings.PairsFound(found);
+    }
+
+    /// <summary>That actor's settings, put in the form a pair's come in - what the bodies go by.</summary>
+    private void RebuildStyle(nint actor, bool mirror = false) {
+        if(!mirror) ipcSettingsTouched = true;
+        if(actorSettings.Own(actor) is not { } own) { actorSettings.SetStyle(actor, null); return; }
+        var text = new StringBuilder("{\"v\":1").Append(DangleState(own));
+        jiggleSync.JiggleState(text, own);
+        JiggleSync.ReactState(text, own);
+        Plaps.State(text, own);
+        text.Append(Knots.KnotState(own));
+        TipState(text, own);
+        text.Append(Voices.State(own));
+        text.Append(FaceMoodState(own));
+        text.Append(dpsSpeeds.State(own));
+        FluidLooks.State(text, own);
+        PenisSoftState(text, own);
+        var json = text.Append(LipsState(own)).Append('}').ToString();
+        // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
+        if(mirror && actorSettings.KeepMirror(actor, json)) return;
+        try {
+            using var doc = JsonDocument.Parse(json);
+            var d = doc.RootElement;
+            var style = new RemotePlayer { Owner = actor };
+            ReceiveDangle(style, d);
+            JiggleSync.ReceiveJiggle(style, d);
+            JiggleSync.ReceiveReact(style, d);
+            Plaps.Receive(style, d);
+            Knots.ReceiveKnot(style, d);
+            ReceiveTip(style, d);
+            Voices.Receive(style, d);
+            ReceiveFaceMood(style, d);
+            DpsSpeeds.Receive(style, d);
+            FluidLooks.Receive(style, d);
+            ReceivePenisSoft(style, d);
+            ReceiveLips(style, d);
+            // (yours, not settings: not theirs)
+            style.BellyFill = 0f;
+            style.PenisSoftNow = null;
+            style.PenisHeldSoft = false;
+            style.PenisHardCount = 0;
+            style.PenisHardSeen = -1;
+            actorSettings.SetStyle(actor, style);
+        } catch(Exception ex) { Log.Warning($"[gpose settings] {Who(actor)}: {ex}"); }
+    }
+
 
     /// <summary>(Every frame, UI.) In and out of GPose; whose hands yours are.</summary>
     private void GposeTick() {
@@ -97,8 +194,8 @@ public sealed partial class Plugin {
         }
         if(!gposing) return;
         GposeSceneTick();   // (a DPS going as you went in: onto the actors here - GposeScene.cs)
-        FollowGposeTarget();   // (whose settings are edited: the actor targeted - whichever window's open)
-        GposeSelfMirror();
+        actorSettings.FollowGposeTarget();   // (whose settings are edited: the actor targeted - whichever window's open)
+        actorSettings.GposeSelfMirror();
         // (the hands you held going in: onto the GPose actors - they turn up a moment after going in, so tried for a while)
         if(gposeTakeFor > 0) {
             gposeTakeFor -= Math.Clamp(ImGui.GetIO().DeltaTime, 0, 0.1f);

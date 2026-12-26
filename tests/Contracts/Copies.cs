@@ -48,7 +48,7 @@ internal static class Copies {
             if(theirs != 0) Is("whom theirs is of", h.Call("GposeOriginalOf", posed[0].Address), 2);
             Is("whom yours is of", h.Call("GposeOriginalOf", posed[^1].Address), 0);
             h.Call("GposePairsFind");
-            var pairs = ((IDictionary)h.Get("gposePairs")!).Keys.Cast<nint>().ToArray();
+            var pairs = ((IDictionary)h.Get("actorSettings.gposePairs")!).Keys.Cast<nint>().ToArray();
             if(!pairs.SequenceEqual(theirs == 0 ? [] : [posed[0].Address])) wrong.Add($"{what}: {pairs.Length} go by the pair's settings{(pairs.Contains(posed[^1].Address) ? ", yours too" : "")}");
         }
     }

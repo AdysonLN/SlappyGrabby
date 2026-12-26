@@ -11,7 +11,7 @@ internal readonly record struct LeashTune(float NippleOut, float CrotchOut, floa
     internal static readonly LeashTune DefaultTune = new(0.006f, 0.03f, 0f, 0.12f, 1f, 0.003f, 1.5f);
 }
 
-internal sealed class LeashPoints(WhoseSettings whose, SkinNow skinNow, MeasuredSpots measuredSpots, CreatureSkins creatures) {
+internal sealed class LeashPoints(ActorSettings whose, SkinNow skinNow, MeasuredSpots measuredSpots, CreatureSkins creatures) {
     private Settings config => whose.Yours();
 
     // (the body's bones, two by two, and how thick round them it is: the torso / head, the arms, the legs)

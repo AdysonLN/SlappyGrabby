@@ -13,20 +13,10 @@ public sealed class DpsPreset {
     public string Name = string.Empty;
     public string Settings = "{}";
     public List<DpsPresetPair> Pairs = new();
-}
 
-public sealed class DpsPresetPair {
-    public string Giver = string.Empty, Receiver = string.Empty;
-    public int Spot;
-    public int Kind;   // (a hand: 1 fingering her pussy, 2 the butthole; a mouth: 2 a rimjob - 0, or saved before it was kept: neither)
-}
-
-// DPS presets (the DPS window, above its dropdowns): every DPS setting saved under a name - and in GPose who's posed into
-// whom - loaded again (in GPose: the pairs found again by name among the actors there), or deleted (asked first).
-public sealed partial class Plugin {
     // (what a preset holds: every DPS setting - the DPS window's, its dropdowns', your spots, your hands' strokes, dangling;
     // not where things were picked on a body (the penis's tip, the liquids' spots), nor how far sounds are heard)
-    private static readonly string[] DpsPresetFields = {
+    internal static IReadOnlyList<string> DpsPresetFields { get; } = new string[] {
         "AutoAlign", "PlapOn", "PlapBoost", "PlapSound", "RoomEcho", "JiggleOn", "JiggleStrength", "JigglePartStyle", "ReactOn", "ReactStrength",
         "BellyDepthFrom", "BellyDepthTo", "MouthOpens", "MouthJaw", "ThroatOn", "ThroatStrength", "ThroatDepthFrom", "ThroatDepthTo",
         "BjSucks", "BjGags", "BjVolume", "BjGagVolume", "BjSuckSound", "BjGagSound", "ButtholeOpens", "ButtholeStrength", "PussyOpens", "PussyStrength", "PussyGapes", "ButtholeGapes", "BellyFills", "PenisSoftens", "PenisRests", "PenisPhysicsOn", "BallPhysics", "BallDroop", "BallDroopMost", "BallLower", "PenisStaysHard", "PenisSoftAfterCums", "BallsShrink", "PenisSwingUp", "PenisSwingDown", "PenisSwingSides", "PenisSoftOut", "PenisSoftUp",
@@ -47,8 +37,18 @@ public sealed partial class Plugin {
         // (cages: squirting in them - which cages are on is kept apart, "CagesOn")
         "CageSquirt", "CageSquirtStyle",
     };
-    private static readonly JsonSerializerOptions DpsPresetJson = new() { IncludeFields = true };
+    internal static JsonSerializerOptions DpsPresetJson { get; } = new() { IncludeFields = true };
+}
 
+public sealed class DpsPresetPair {
+    public string Giver = string.Empty, Receiver = string.Empty;
+    public int Spot;
+    public int Kind;   // (a hand: 1 fingering her pussy, 2 the butthole; a mouth: 2 a rimjob - 0, or saved before it was kept: neither)
+}
+
+// DPS presets (the DPS window, above its dropdowns): every DPS setting saved under a name - and in GPose who's posed into
+// whom - loaded again (in GPose: the pairs found again by name among the actors there), or deleted (asked first).
+public sealed partial class Plugin {
     private string dpsPresetName = string.Empty;
     private int dpsPresetPicked = -1;
     private int dpsPresetDelete = -1;
@@ -56,11 +56,11 @@ public sealed partial class Plugin {
 
     private static string DpsPresetSave(Settings source) {
         var values = new Dictionary<string, object?>();
-        foreach(var name in DpsPresetFields)
+        foreach(var name in DpsPreset.DpsPresetFields)
             if(typeof(Settings).GetField(name, BindingFlags.Public | BindingFlags.Instance) is { } field) values[name] = field.GetValue(source);
         // (the cages switched on: by their ids - the cages themselves stay in your settings)
         values["CagesOn"] = (source.Cages ?? new List<CageSetup>()).Where(c => c.On).Select(c => c.Id).ToList();
-        return JsonSerializer.Serialize(values, DpsPresetJson);
+        return JsonSerializer.Serialize(values, DpsPreset.DpsPresetJson);
     }
 
     private void DpsPresetLoad(DpsPreset preset, Settings target) {
@@ -68,11 +68,11 @@ public sealed partial class Plugin {
             using var doc = JsonDocument.Parse(preset.Settings);
             // (every DPS setting: as the preset has it - one it doesn't have (saved before it was a setting, or unreadable):
             // as it comes, not left as it was)
-            foreach(var name in DpsPresetFields) {
+            foreach(var name in DpsPreset.DpsPresetFields) {
                 if(typeof(Settings).GetField(name, BindingFlags.Public | BindingFlags.Instance) is not { } field) continue;
                 var read = false;
                 if(doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty(name, out var value))
-                    try { if(value.Deserialize(field.FieldType, DpsPresetJson) is { } got) { field.SetValue(target, got); read = true; } } catch(Exception) { }
+                    try { if(value.Deserialize(field.FieldType, DpsPreset.DpsPresetJson) is { } got) { field.SetValue(target, got); read = true; } } catch(Exception) { }
                 if(!read) ResetPut(target, SettingsDefaults, name);
             }
             // (the cages: on as the preset saved them - one saved before cages, or not in it: off)
@@ -81,7 +81,7 @@ public sealed partial class Plugin {
                 foreach(var id in on.EnumerateArray()) if(id.ValueKind == JsonValueKind.String && id.GetString() is { } s) cagesOn.Add(s);
             foreach(var cage in target.Cages ?? new List<CageSetup>()) cage.On = cagesOn.Contains(cage.Id);
         } catch(Exception ex) { Log.Warning($"[dps presets] {preset.Name} couldn't be read: {ex}"); }
-        if(target != mainConfig && gposeEditing != 0) RebuildStyle(gposeEditing);
+        if(target != mainConfig && actorSettings.EditedActor != 0) RebuildStyle(actorSettings.EditedActor);
         // (in GPose: its pairs, found again by name among the actors here)
         if(Client.IsGPosing && preset.Pairs.Count > 0) {
             var actors = DpsPoseActors();

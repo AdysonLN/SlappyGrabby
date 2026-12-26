@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 /// <summary>The looks stand-ins are drawn with - a leash's, a phone's, a toy's, a liquid's: their files, written off the game's thread, and what of them Penumbra has.</summary>
 /// <param name="propPack">The props' looks: theirs come from there.</param>
 /// <param name="seconds">The plugin's own clock.</param>
-internal sealed class StandInLooks(WhoseSettings whose, FilesAhead filesAhead, PropPack propPack, Func<double> seconds) {
+internal sealed class StandInLooks(ActorSettings whose, FilesAhead filesAhead, PropPack propPack, Func<double> seconds) {
     private Settings config => whose.Yours();
 
     // ---- each look's collection

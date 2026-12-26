@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
@@ -10,6 +11,46 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal Window dpsWindow = null!, dpsConfigWindow = null!;
     private bool dpsWindowWasIn;
+
+    /// <summary>(The DPS settings window, in GPose) whose settings it shows: yours, or one of the actors' here.</summary>
+    internal void DrawGposeProfilePicker(float scale) {
+        if(!SceneMode) return;
+        var me = SelfActor()?.Address ?? 0;
+        var actors = DpsPoseActors();
+        string NameHere(nint who) { foreach(var (address, name) in actors) if(address == who) return name; return NameOf(who); }
+        if(actorSettings.EditedActor != 0 && !actors.Any(a => a.Address == actorSettings.EditedActor)) actorSettings.Edit(0);
+        // (an actor's, not yours: said so, in the actors' pink)
+        var theirs = actorSettings.EditedActor != 0;
+        var pink = new System.Numerics.Vector4(1f, 0.45f, 0.75f, 1f);
+        if(theirs) ImGui.TextColored(pink, "Editing Actor:"); else ImGui.TextUnformatted("Editing:");
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(220 * scale);
+        if(theirs) { ImGui.PushStyleColor(ImGuiCol.FrameBg, new System.Numerics.Vector4(0.55f, 0.18f, 0.38f, 0.75f)); ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new System.Numerics.Vector4(0.7f, 0.25f, 0.5f, 0.85f)); }
+        var open = ImGui.BeginCombo("##gposeediting", actorSettings.EditedActor == 0 ? "You" : NameHere(actorSettings.EditedActor) + (actorSettings.HasOwn(actorSettings.EditedActor) ? "" : " (yours)"));
+        if(theirs) ImGui.PopStyleColor(2);
+        if(open) {
+            if(ImGui.Selectable("You", actorSettings.EditedActor == 0)) actorSettings.Edit(0);
+            foreach(var (address, name) in actors)
+                if(ImGui.Selectable($"{name}{(actorSettings.HasOwn(address) ? " *" : "")}##gposeactor{address}", actorSettings.EditedActor == address)) actorSettings.Edit(address);
+            ImGui.EndCombo();
+        }
+        if(ImGui.IsItemHovered()) PluginTip.Text(Client.IsGPosing ? "GPose only: yours and each actor's DPS settings - changes here are put back when GPose ends.\nSave them with the preset bar while they're picked."
+            : "Whose DPS settings these are: yours, or an actor's own.\nAn actor's aren't kept - save them with the preset bar while it's picked.");
+        ImGui.Spacing();
+    }
+
+    /// <summary>(The DPS settings window) its settings drawn - for the actor picked in GPose: theirs, edited in place of
+    /// yours while it's drawn (nothing of yours touched or saved).</summary>
+    internal bool DrawDpsSettingsFor(Func<Settings, bool> draw) {
+        var actor = actorSettings.EditedActor;
+        if(actor == 0 || !SceneMode || actorSettings.Own(actor) is not { } own) return draw(config);
+        bool changed;
+        config = own;
+        try { changed = draw(own); }
+        finally { config = mainConfig; }
+        if(changed) RebuildStyle(actor);
+        return changed;
+    }
 
     // The DPS window: any shape you drag it to - wider or narrower, taller or shorter, each on its own - at Dalamud's own
     // size, as other windows are: nothing in it grows or shrinks. What's in it reflows instead: the spots wrap to fit, the
@@ -80,7 +121,7 @@ public sealed partial class Plugin {
             try {
                 if(ImGui.BeginChild("##spotsscroll", new Vector2(0, MathF.Max(ImGui.GetContentRegionAvail().Y, 20 * global)), false)) {
                     // (GPose: whose spots - yours or an actor's own, GPose only; presets of them loaded and saved either way)
-                    plugin.FollowGposeTarget();
+                    plugin.actorSettings.FollowGposeTarget();
                     // (one row: how see-through the character whose spots these are is drawn - on the right, the test toy, as
                     // the DPS window's)
                     {
@@ -104,7 +145,7 @@ public sealed partial class Plugin {
                         ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + pillHeight + ImGui.GetStyle().ItemSpacing.Y));
                     }
                     plugin.HoleSeeThroughApply();
-                    plugin.FollowGposeTarget();   // (GPose: another actor targeted - its settings shown)
+                    plugin.actorSettings.FollowGposeTarget();   // (GPose: another actor targeted - its settings shown)
                     plugin.DrawGposeProfilePicker(global);
                     // (the test toy out: its settings the same dropdown as the DPS window's - the same settings, both at once)
                     if(plugin.testToy.On && (!SelfLalafell || Client.IsGPosing) && Look.DpsHazardHeader("Test Toy###holetoysettings")) {
@@ -135,7 +176,7 @@ public sealed partial class Plugin {
     /// <summary>(Configure Holes, every frame it's drawn) the one whose spots these are faded as the slider says - whoever
     /// was before, solid again.</summary>
     internal unsafe void HoleSeeThroughApply() {
-        var who = SceneMode && gposeEditing != 0 ? gposeEditing : SelfActor()?.Address ?? 0;
+        var who = SceneMode && actorSettings.EditedActor != 0 ? actorSettings.EditedActor : SelfActor()?.Address ?? 0;
         if(holeSeeThroughOn != 0 && holeSeeThroughOn != who) HoleSeeThroughOff();
         if(who == 0 || !ObjectAlive(who)) return;
         if(holeSeeThrough >= 0.999f) { if(holeSeeThroughOn == who) HoleSeeThroughOff(); return; }
@@ -162,7 +203,7 @@ public sealed partial class Plugin {
         // (GPose: none - actors are placed there with a posing tool)
         if(Client.IsGPosing) { alignDrawerShown = 0f; return; }
         var posing = false;
-        var subject = posing ? sceneAligns.NudgeFor(gposeEditing, GposeSelfCopy()?.Address ?? 0) : 0;
+        var subject = posing ? sceneAligns.NudgeFor(actorSettings.EditedActor, GposeSelfCopy()?.Address ?? 0) : 0;
         var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
         var style = ImGui.GetStyle();
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, 0.1f);

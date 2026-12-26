@@ -21,6 +21,17 @@ internal abstract class Fact<T>(T[] all) where T : IEquatable<T> {
 /// <param name="stances">How everybody's legs are kept: KissLegs.cs writes it (and Crouch, GposeStance and SurfaceBody, where they have the legs).</param>
 /// <param name="posed">Which bones the hands have posed in this frame: Hands.cs writes it, and empties it as they begin (HandPlaceArm and Phone add theirs).</param>
 internal sealed class Scene(Dictionary<nint, KissStance> stances, Dictionary<nint, HashSet<int>> posed) {
+    // (Actors.cs publishes a new list whole, for readers on any thread)
+    private volatile nint[] actorAddresses = Array.Empty<nint>();
+    internal ReadOnlySpan<nint> Actors => actorAddresses;
+    internal void PublishActors(nint[] actors) => actorAddresses = actors;
+
+    internal bool IsActor(nint who) {
+        if(who == 0) return false;
+        foreach(var a in actorAddresses) if(a == who) return true;
+        return false;
+    }
+
     /// <summary>Made by UpdateDps (Dps.cs).</summary>
     internal DpsLinks Dps { get; private set; } = DpsLinks.None;
     /// <summary>Made by UpdateHandDps (HandDps.cs), after it.</summary>

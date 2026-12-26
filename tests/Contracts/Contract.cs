@@ -103,7 +103,7 @@ internal static class Contract {
             var plain = Regex.Replace(name.StartsWith("M:") ? name[2..] : name, @"\[\d+\]$", "");
             found[$"{list}.{name}"] = Headless.SettingsType.GetField(plain) is { } f ? Show.Type(f.FieldType) : NoSuch;
         }
-        foreach(var list in new[] { "DpsPresetFields", "GposeOnlyFields" }) foreach(string name in (IEnumerable)Headless.Field(Headless.PluginType, list)!.GetValue(null)!) Of(list, name);
+        foreach(var list in new[] { "DpsPresetFields", "GposeOnlyFields" }) foreach(string name in Headless.SettingsFields(list)) Of(list, name);
         foreach(DictionaryEntry section in (IDictionary)Headless.Field(Headless.Dll.GetType("GrabbySlappy.DpsReset") ?? Headless.PluginType, "DpsSectionResets")!.GetValue(null)!) foreach(string name in (IEnumerable)section.Value!) Of($"DpsSectionResets[{section.Key}]", name);
         foreach(FieldInfo f in (IEnumerable)Headless.Field(Headless.PluginType, "CountFields")!.GetValue(null)!) Of("CountFields", f.Name);
         // (the keys: each a number of its own, to see which it goes by)

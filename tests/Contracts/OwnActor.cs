@@ -16,7 +16,7 @@ internal static class OwnActor {
         var copy = Headless.Someone("Testa Probe", 241, default);
         Headless.Around(me, pal, stranger, actor, copy);
         Headless.Set(((IDictionary)h.Get("remotes")!)[Wire.PalUid]!, "Owner", pal.Address);
-        h["actorAddresses"] = new[] { actor.Address };
+        h["scene.actorAddresses"] = new[] { actor.Address };
         h.TestCopy = copy.Address;
         void Is(string what, object? now, object wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {now}"); }
         // (an NPC on it: nobody named, only how your leashes are)
@@ -33,7 +33,7 @@ internal static class OwnActor {
         if(!npc.Contains("\"ll\":[]")) wrong.Add($"an NPC on it is told of: {npc}");
         Is("told with them on it", Said(), npc);
         // (no actor any more: whoever's there now isn't one)
-        h["actorAddresses"] = Array.Empty<nint>();
+        h["scene.actorAddresses"] = Array.Empty<nint>();
         Is("one that's no actor any more has agreed", h.Call("LeashAcceptedBy", actor.Address), false);
         check("your leash goes on your own actors, and nobody's told", wrong, "so it does");
 

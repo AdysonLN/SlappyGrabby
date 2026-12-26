@@ -46,7 +46,7 @@ public sealed partial class Plugin {
 
         ipcGates.Add<string, bool>("Gpose.Preset.Load", name => {
             // (GPose's settings kept apart from yours by now: a preset loaded there is GPose's only)
-            if(!IpcGposeReady || gposeMineBefore == null || IpcPreset(name) is not (var at and >= 0) || mainConfig.DpsPresets?[at] is not { } preset) return false;
+            if(!IpcGposeReady || !actorSettings.HasSnapshot || IpcPreset(name) is not (var at and >= 0) || mainConfig.DpsPresets?[at] is not { } preset) return false;
             // (into yours - not whoever's settings the window happens to show)
             DpsPresetLoad(preset, mainConfig);
             dpsPresetPicked = at;
@@ -291,7 +291,7 @@ public sealed partial class Plugin {
         if(actor == 0 || IpcRead(IpcProfileFields, json) is not { } values) return false;
         // (none of its own yet - or yours themselves, on your own character: a copy of yours to start from)
         var own = SettingsFor(actor);
-        if(ReferenceEquals(own, mainConfig)) own = GposeStartProfile(actor);
+        if(ReferenceEquals(own, mainConfig)) own = actorSettings.StartProfile(actor);
         IpcActorPut(actor, own, values, json);
         RebuildStyle(actor);
         return true;
@@ -410,7 +410,7 @@ public sealed partial class Plugin {
             for(var i = 0; i < 3; i++) { var hole = HoleIn(s, i); hash.Add((hole.At, hole.Way)); }
         }
         Of(mainConfig);
-        foreach(var (actor, own) in gposeSettings.OrderBy(g => g.Key)) if(!ReferenceEquals(own, mainConfig)) { hash.Add(actor); Of(own); }
+        foreach(var (actor, own) in actorSettings.Profiles) { hash.Add(actor); Of(own); }
         foreach(var preset in mainConfig.DpsPresets ?? new List<DpsPreset>()) { hash.Add(preset.Name); hash.Add(preset.Settings); hash.Add(preset.Pairs.Count); }
         return hash.ToHashCode();
     }

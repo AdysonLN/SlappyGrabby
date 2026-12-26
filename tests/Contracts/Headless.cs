@@ -216,6 +216,12 @@ internal sealed class Headless {
         kept.SetValue(scene, of.Invoke(null, [kept.GetValue(scene), fit]));
     }
 
+    /// <summary>The preset and GPose lists were both in Plugin in earlier builds.</summary>
+    public static IEnumerable SettingsFields(string list) {
+        var owner = Kind(list == "DpsPresetFields" ? "DpsPreset" : "ActorSettings");
+        return (IEnumerable)((owner == null ? null : Field(owner, list)) ?? Field(PluginType, list))!.GetValue(null)!;
+    }
+
     /// <summary>One of the plugin's own types, whichever class it's in by now.</summary>
     public static Type? Kind(string type) => Dll.GetType("GrabbySlappy." + type) ?? Homes.Select(t => t.GetNestedType(type, Any)).FirstOrDefault(t => t != null) ?? Dll.GetType("GrabbySlappy.Arms+" + type);
 

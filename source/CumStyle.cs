@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 internal sealed record CumStyle(float Thickness, float Amount, float DistanceMin, float DistanceMax, float RopeMin, float RopeMax, bool Droplets, float Spread, System.Numerics.Vector3 Color, float Solid, bool Splats = false);
 
 /// <summary>Whose look a liquid has, how much of it there may be, and which stand-ins a look has now (CumLooks.cs).</summary>
-internal sealed partial class FluidLooks(WhoseSettings whose) {
+internal sealed partial class FluidLooks(ActorSettings whose) {
     internal const string CumShotType = "cumshot";
     internal const string CumSplatType = "cumsplat";   // (the other look: gobs with fingers, thrown-off droplets, uneven ropes - the same bones)
 
@@ -42,7 +42,7 @@ internal sealed partial class FluidLooks(WhoseSettings whose) {
 
     /// <summary>How this one comes: yours as you set it - a pair's as they sent it (not sent: as you set yours).</summary>
     internal CumStyle StyleOf(nint from) {
-        if(from != 0 && !whose.Mine(from) && whose.Style(from)?.CumStyle is { } theirs) return theirs;
+        if(from != 0 && !whose.Mine(from) && whose.StyleOf(from)?.CumStyle is { } theirs) return theirs;
         return Yours(whose.Yours());
     }
 

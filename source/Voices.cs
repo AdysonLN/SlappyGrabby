@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // determine when it plays and which takes suit the current intensity.
 /// <param name="hit">Someone's face is told of an impact on them: how fast.</param>
 /// <param name="said">...and of what they're heard saying: from when (s on the clock), its samples.</param>
-internal sealed class Voices(WhoseSettings whose, VoiceTakes takes, Sounds sounds, Plaps plaps, Action<nint, float> hit, Action<nint, double, float[]> said) {
+internal sealed class Voices(ActorSettings whose, VoiceTakes takes, Sounds sounds, Plaps plaps, Action<nint, float> hit, Action<nint, double, float[]> said) {
     /// <summary>What a voice goes by, of somebody who's in something: asked once a frame, for all of them in one place (UpdateMoans).</summary>
     /// <param name="Silent">Nothing's to be heard or felt of them now: gone, or left alone.</param>
     /// <param name="Stroke">A hand on them: strokes a minute. 0: none.</param>
@@ -37,11 +37,11 @@ internal sealed class Voices(WhoseSettings whose, VoiceTakes takes, Sounds sound
     /// <summary>Whether someone's voice is a man's: yours as picked, a pair's by the voice they've picked (or their body).</summary>
     internal bool MaleOf(nint actor) {
         if(whose.Mine(actor)) return MaleIn(whose.Yours());
-        return whose.Style(actor)?.Moan is { } theirs ? theirs.Voice >= MoanFemaleCount : !DrawnFemale(actor);
+        return whose.StyleOf(actor)?.Moan is { } theirs ? theirs.Voice >= MoanFemaleCount : !DrawnFemale(actor);
     }
 
     private (bool On, int Voice, float Volume, float Rate) SettingsOf(nint actor) =>
-        whose.Mine(actor) && whose.Yours() is var set ? (set.MoanOn, VoiceIn(set), set.MoanVolume, set.MoanRate) : whose.Style(actor)?.Moan ?? (false, 0, 1f, 0.5f);
+        whose.Mine(actor) && whose.Yours() is var set ? (set.MoanOn, VoiceIn(set), set.MoanVolume, set.MoanRate) : whose.StyleOf(actor)?.Moan ?? (false, 0, 1f, 0.5f);
 
     /// <summary>What's sent of yours.</summary>
     internal static string State(Settings config) => !config.DpsOn || SelfLalafell || !config.MoanOn ? string.Empty :

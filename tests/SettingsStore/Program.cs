@@ -217,7 +217,7 @@ namespace GrabbySlappy.Tests {
 
             // (in GPose: yours as they were before it, all the rest as it is)
             h["DpsSpeed"] = 1f;
-            h["gposeMineBefore"] = h.Call("GposeMineSnapshot");
+            h["actorSettings.gposeMineBefore"] = h.Call("actorSettings.GposeMineSnapshot");
             h["DpsSpeed"] = 3f;
             h["StatSlapsGiven"] = 78;
             h.Call("Save");
@@ -287,7 +287,7 @@ namespace GrabbySlappy.Tests {
         private static void TurnedOff() {
             var h = Headless.Start();
             h["DpsSpeed"] = 1f;
-            (h["gposeMineBefore"], h["gposeProfilesWas"]) = (h.Call("GposeMineSnapshot"), true);
+            (h["actorSettings.gposeMineBefore"], h["actorSettings.gposeProfilesWas"]) = (h.Call("actorSettings.GposeMineSnapshot"), true);
             (h["DpsSpeed"], h["Enabled"]) = (3f, false);
             void Off() { var lists = h.Get("frameLists")!; var off = lists.GetType().GetProperty("UiOff", Headless.Any)!.GetValue(lists)!; off.GetType().GetMethod("Run", Headless.Any)!.Invoke(off, null); }
             Headless.Answer("IClientState.IsGPosing", _ => true);
@@ -295,7 +295,7 @@ namespace GrabbySlappy.Tests {
             Check("turned off in GPose: what's set there stays while it lasts", (float)Of(h.Settings, "DpsSpeed")! == 3f);
             Headless.Answer("IClientState.IsGPosing", _ => false);
             Off();
-            Check("...yours back as it ends, still off", (float)Of(h.Settings, "DpsSpeed")! == 1f && h.Get("gposeMineBefore") == null);
+            Check("...yours back as it ends, still off", (float)Of(h.Settings, "DpsSpeed")! == 1f && h.Get("actorSettings.gposeMineBefore") == null);
             h["DpsSpeed"] = 2f;
             h.Call("Save");
             Flush(h);

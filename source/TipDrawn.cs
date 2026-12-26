@@ -17,10 +17,6 @@ public sealed partial class Plugin {
     private readonly ConcurrentDictionary<nint, (Vector3 End, float Length, double At)> tipPosed = ByAddress.Shared<(Vector3 End, float Length, double At)>();
     private readonly ConcurrentDictionary<nint, (Vector3 Delta, float Ratio)> tipFixes = ByAddress.Shared<(Vector3 Delta, float Ratio)>();
 
-    /// <summary>A pair whose plugin didn't send that setting (an older one): theirs is off - never yours put on them. Not a
-    /// pair (GPose's actors, your copy): yours, as ever.</summary>
-    private bool PairSentNone(nint actor) => !Client.IsGPosing && actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) != null;
-
     /// <summary>(Every frame, UI) each shaft read by the bone update lately: how far off that is from how it's drawn.</summary>
     private void UpdateTipFixes() {
         var now = clock.Elapsed.TotalSeconds;

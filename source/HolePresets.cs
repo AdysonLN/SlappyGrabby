@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whose spots Configure Holes shows: in GPose the actor picked (or you there) - else yours.</summary>
-    internal nint HoleActor => gposeEditing != 0 && SceneMode ? gposeEditing : Client.IsGPosing ? SelfActor()?.Address ?? 0 : Objects.LocalPlayer?.Address ?? 0;
+    internal nint HoleActor => actorSettings.EditedActor != 0 && SceneMode ? actorSettings.EditedActor : Client.IsGPosing ? SelfActor()?.Address ?? 0 : Objects.LocalPlayer?.Address ?? 0;
 
     /// <summary>(Configure Holes, the GPose window) pick a preset to load the spots, save them as one, delete one.</summary>
     internal bool HolePresetsBar(float scale, float width = 200f) {
@@ -53,9 +53,9 @@ public sealed partial class Plugin {
                     holePresetName = presets[i].Name;
                     target.DpsHoles = new DpsHole[3];
                     for(var h = 0; h < 3; h++) target.DpsHoles[h] = presets[i].Holes is { Length: 3 } saved && saved[h] is { Set: true } one ? CopyHole(one) : DpsDefault(h);
-                    if(target != mainConfig && gposeEditing != 0) RebuildStyle(gposeEditing);
+                    if(target != mainConfig && actorSettings.EditedActor != 0) RebuildStyle(actorSettings.EditedActor);
                     Save();
-                    Say($"[Slappy & Grabby] hole preset \"{presets[i].Name}\" loaded{(target != mainConfig ? $" for {GposeActorName(gposeEditing)}" : string.Empty)}.");
+                    Say($"[Slappy & Grabby] hole preset \"{presets[i].Name}\" loaded{(target != mainConfig ? $" for {GposeActorName(actorSettings.EditedActor)}" : string.Empty)}.");
                     changed = true;
                 }
                 ImGui.SameLine();

@@ -257,7 +257,7 @@ internal static class Program {
             IdOf(Pal, 0xA1);
             Phase();
             foreach(var (_, map, key) in all) { Keep(map, key, Me.Address); Keep(map, key, Pal.Address); }
-            h["gposeEditing"] = Pal.Address;
+            h["actorSettings.gposeEditing"] = Pal.Address;
             Phase();
             var lost = all.Where(a => !Has(a.Map, a.Key, Me.Address) || !Has(a.Map, a.Key, Pal.Address)).Select(a => a.Name).ToList();
             IdOf(Pal, 0xB2);
@@ -266,7 +266,7 @@ internal static class Program {
             var wrong = all.Where(a => !Has(a.Map, a.Key, Me.Address) || Has(a.Map, a.Key, Pal.Address)).Select(a => a.Name).ToList();
             Console.WriteLine($"     {all.Count} fields");
             if(lost.Count + wrong.Count > 0) throw new InvalidOperationException($"dropped with nobody gone: {string.Join(" ", lost)}; not right after: {string.Join(" ", wrong)}");
-            return all.Count > 200 && (nint)h.Get("gposeEditing")! == 0;
+            return all.Count > 200 && (nint)h.Get("actorSettings.gposeEditing")! == 0;
         });
         Case("...another zone: yours stay, somebody's who isn't there goes, though never seen going. Logged out: all of it goes", h => {
             var all = Kept(h);

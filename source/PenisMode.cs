@@ -27,10 +27,10 @@ public sealed partial class Plugin {
 
     // (yours - or, posed as an actor with settings of its own, those; an actor's own settings - never someone else's taken for yours)
     private bool SaysHasPenis(nint actor) =>
-        actor == (SelfActor()?.Address ?? 0) ? SettingsFor(actor).IHavePenis : SceneMode && gposeSettings.TryGetValue(actor, out var own) && own.IHavePenis;
+        actor == (SelfActor()?.Address ?? 0) ? SettingsFor(actor).IHavePenis : SceneMode && actorSettings.Own(actor) is { } own && own.IHavePenis;
 
     private bool SaysHasPussy(nint actor) =>
-        actor == (SelfActor()?.Address ?? 0) ? SettingsFor(actor).IHavePussy : SceneMode && gposeSettings.TryGetValue(actor, out var own) && own.IHavePussy;
+        actor == (SelfActor()?.Address ?? 0) ? SettingsFor(actor).IHavePussy : SceneMode && actorSettings.Own(actor) is { } own && own.IHavePussy;
 
     private int PenisModeRead(nint actor) {
         if(Skin(actor) is { } cloud) {

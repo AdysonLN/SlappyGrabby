@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 
 // The sound of a DPS impact: one of a set of takes, at random each time, played at the opening - the one being entered's:
 // their set, their loudness, or none if their tick's off (a pair's sent; anyone else's: yours).
-internal sealed class Plaps(WhoseSettings whose, Sounds sounds) {
+internal sealed class Plaps(ActorSettings whose, Sounds sounds) {
     // (the sticky set is the default now; the old default kept as Silky, put last so everyone's picks and a pair's sent number stay the same)
     internal static readonly string[] PlapNames = { "Default Plaps", "Thick Plaps", "Hard Plaps", "Sloppy Plaps", "Sexy Plaps", "Hyper Plaps", "Knot Plap", "Silky Plaps" };
     private static readonly string[] PlapFamilies = { "plap_sticky", "plap_thick", "plap_hard", "plap_sloppy", "plap_sexy", "plap_hyper", "plap_knot", "plap_default" };
@@ -18,7 +18,7 @@ internal sealed class Plaps(WhoseSettings whose, Sounds sounds) {
 
     /// <summary>Whose impact sound: the one being entered's - yours on you, a pair's as they sent it, anyone else's yours.</summary>
     private (bool On, int Sound, float Boost, bool Echo) SettingsOf(nint receiver) {
-        if(!whose.Mine(receiver) && whose.Style(receiver)?.Plap is { } theirs) return theirs;
+        if(!whose.Mine(receiver) && whose.StyleOf(receiver)?.Plap is { } theirs) return theirs;
         var yours = whose.Yours();
         return (yours.PlapOn, yours.PlapSound, yours.PlapBoost, yours.RoomEcho);
     }

@@ -78,25 +78,20 @@ public sealed partial class Plugin {
     private readonly List<ActorOne> actors = new();                       // (the UI's)
     private readonly ActorAnimations actorAnimations;
     private readonly ActorLooks actorLooks;
-    private volatile nint[] actorAddresses = Array.Empty<nint>();         // (...who they are, for anything on any thread)
     private volatile ActorOne[] actorsShown = Array.Empty<ActorOne>();    // (...and for the bone update: their offsets)
     private readonly FileDialogManager actorFiles = new();
     internal bool actorDrawerOpen;
     internal float actorDrawerShown;
     private string actorSaid = string.Empty;   // (the last thing to say about spawning one, when there's none to say it on)
 
-    internal bool IsActor(nint who) {
-        if(who == 0) return false;
-        foreach(var a in actorAddresses) if(a == who) return true;
-        return false;
-    }
+    internal bool IsActor(nint who) => scene.IsActor(who);
 
     /// <summary>One of our own client characters standing in for a person: an actor - or the test copy.</summary>
     internal bool LocalOne(nint who) => who != 0 && (copyForTests.Is(who) || IsActor(who));
 
     /// <summary>Actors about (or GPose): each can have DPS settings of its own - picked above the presets, kept only while
     /// it's there (save them as a preset) - and who's in whom is picked by hand (the Scene), as GPose's actors are.</summary>
-    internal bool SceneMode => Client.IsGPosing || actorAddresses.Length > 0;
+    internal bool SceneMode => actorSettings.SceneMode;
 
     private ActorOne? ActorOfMine(nint who) { foreach(var a in actors) if(a.Address == who) return a; return null; }
 
@@ -180,7 +175,7 @@ public sealed partial class Plugin {
             seen[name] = seen.TryGetValue(name, out var n) ? n + 1 : 1;
             a.Label = seen[name] > 1 ? $"{name} ({seen[name]})" : name;
         }
-        actorAddresses = actors.Select(a => a.Address).ToArray();
+        scene.PublishActors(actors.Select(a => a.Address).ToArray());
         actorsShown = actors.ToArray();
         SparringStillThere();
         actorAnimations.Watch();
@@ -242,7 +237,7 @@ public sealed partial class Plugin {
         actorSaid = string.Empty;
         // (settings of its own from the start - a copy of yours: its sounds, its shaft, all of it go by them at once - and
         // the DPS settings turned to it: what's changed there now is this actor's)
-        GposeEditActor(actor.Address);
+        actorSettings.Edit(actor.Address);
         actorClicked = actor.Address;
         Log.Event("actor", $"made: slot {own.Index}, object {copy->ObjectIndex}, kind {copy->ObjectKind}/{copy->SubKind}, targetable 0x{(byte)copy->TargetableStatus:X2}, {(ownLook ? $"its own (\"{actor.Name}\")" : "a clone of you")}");
         return actor;
@@ -504,10 +499,10 @@ public sealed partial class Plugin {
                     if(isPicked) {
                         // (clicked again: let go of - the DPS settings yours again)
                         actorClicked = 0;
-                        GposeStopEditing(a.Address);
+                        actorSettings.StopEditing(a.Address);
                     } else {
                         actorClicked = a.Address;
-                        GposeEditActor(a.Address);   // (...and the DPS settings its own)
+                        actorSettings.Edit(a.Address);   // (...and the DPS settings its own)
                         try { foreach(var obj in Objects) if(obj.Address == a.Address) { Targets.Target = obj; break; } } catch(Exception) { }
                         // (not taken that way: put there as it is)
                         try { ActorTargetStraight(a.Address); } catch(Exception) { }

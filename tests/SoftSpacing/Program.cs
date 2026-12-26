@@ -198,7 +198,7 @@ internal static unsafe class Program {
             h.Call("SoftProfileUpdate");
             var on = (string)h.Call("SoftSpacingState")!;
             Headless.Plugins(null);
-            var preset = ((System.Collections.IEnumerable)Headless.Field(Headless.PluginType, "DpsPresetFields")!.GetValue(null)!).Cast<object>().Any(f => f.ToString()!.Contains("PenisSoftTransfer"));
+            var preset = Headless.SettingsFields("DpsPresetFields").Cast<object>().Any(f => f.ToString()!.Contains("PenisSoftTransfer"));
             return (off == "" && on == ",\"pst\":1" && !preset, $"'{off}' '{on}' {preset}");
         });
         Case("...heard: 1 with a softness, nothing else", () => {

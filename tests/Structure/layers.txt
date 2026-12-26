@@ -239,6 +239,7 @@
   ActorPenumbra
   ActorPlugin
   ActorPose
+  ActorSettings
   AnimBy
   AnimMark
   AnimPace
@@ -567,7 +568,6 @@
   VoiceTakes
   WatchPeople
   WatchPoses
-  WhoseSettings
   WornFace
   WornIdle
 4 Features, not yet:
@@ -615,7 +615,6 @@
   GPose.cs
   GposeActions.cs
   GposeHeart.cs
-  GposeProfiles.cs
   GposeScene.cs
   GposeStance.cs
   GrabTits.cs

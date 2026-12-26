@@ -8,9 +8,9 @@ namespace GrabbySlappy;
 // Sweeping it up: whoever does the /sweep emote - you, a pair, an actor of yours - clears the cum lying on the floor within
 // a metre of them (not what's on anyone's body). On each screen that sees them sweep - nothing sent: a pair's sweeping is
 // seen where they stand like any emote. A pair's puddle swept here isn't put back by what they send for a while.
-/// <param name="actors">Yours: whom you've made, and may have sweep.</param>
+/// <param name="scene">Yours: whom you've made, and may have sweep.</param>
 /// <param name="sweepFloor">What's lying within that far of there gone. False: nothing was.</param>
-internal sealed class Sweeps(Dictionary<string, RemotePlayer> remotes, Func<nint[]> actors, Func<Vector3, float, bool> sweepFloor) {
+internal sealed class Sweeps(Dictionary<string, RemotePlayer> remotes, Scene scene, Func<Vector3, float, bool> sweepFloor) {
     private const float SweepReach = 1f;
     private const double SweptRemembered = 300;   // (s: a pair's puddle sent again in a spot swept - left off this long)
     private HashSet<uint>? sweepTimelines;
@@ -46,7 +46,7 @@ internal sealed class Sweeps(Dictionary<string, RemotePlayer> remotes, Func<nint
         using var lent = Spare.Set(out HashSet<nint> who);
         if(SelfActor() is { } self) who.Add(self.Address);
         foreach(var remote in remotes.Values) if(remote.Owner != 0) who.Add(remote.Owner);
-        foreach(var actor in actors()) who.Add(actor);
+        foreach(var actor in scene.Actors) who.Add(actor);
         foreach(var sweeper in who) {
             if(!Sweeping(sweeper) || !Root(sweeper, out var at, out _, out _)) { sweepingSince.Remove(sweeper); continue; }
             if(!sweepingSince.TryGetValue(sweeper, out var since)) sweepingSince[sweeper] = since = now;

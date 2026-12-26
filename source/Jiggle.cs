@@ -18,7 +18,7 @@ namespace GrabbySlappy;
 // reaching the opening, one per thrust - shove every part (spread over 4 frames, so it reads as a shove, not a snap), as
 // hard as the two closed in. The belly swells instead: on the one being entered it follows how deep the shaft is - up
 // going in, held while inside, down coming out - with a wobble on each impact. The giver's doesn't.
-internal sealed partial class Jiggles(WhoseSettings whose, Reactions reactions, Plaps plaps, Voices voices, Tally tally, MouthSounds mouthSounds,
+internal sealed partial class Jiggles(ActorSettings whose, Reactions reactions, Plaps plaps, Voices voices, Tally tally, MouthSounds mouthSounds,
     Jiggles.ToyNotes toys, Func<nint, bool> standIn, Func<nint, bool> bulgeBone, float looseWithin) {
     internal sealed record ToyNotes(Action<nint, nint, float> Depth, Action<nint, nint, int, float> Stroke, Action<ToyHit, nint, nint, float> Hit);
     private enum JiggleKind { Thigh, Breast, Butt }

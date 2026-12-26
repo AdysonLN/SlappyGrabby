@@ -44,7 +44,7 @@ public sealed partial class Plugin {
         penisTipMouseWas = down;
         // (whose: yours - or the actor's whose DPS settings are shown, picked when it was asked for: on its own shaft, into its own settings)
         Settings? theirs = null;
-        var forActor = penisTipFor != 0 && SceneMode && ObjectAlive(penisTipFor) && gposeSettings.TryGetValue(penisTipFor, out theirs);
+        var forActor = penisTipFor != 0 && SceneMode && ObjectAlive(penisTipFor) && (theirs = actorSettings.Own(penisTipFor)) != null;
         if(SelfActor() is not { } self || KeyDown(VirtualKey.ESCAPE) || (!forActor && (Client.IsGPosing || SelfLalafell))) { penisTipPicking = false; return false; }
         var me = forActor ? penisTipFor : self.Address;
         var draw = ImGui.GetForegroundDrawList();
@@ -102,7 +102,7 @@ public sealed partial class Plugin {
     /// <summary>(The Tip opening dropdown open) your clicked tip shown: a blue dot.</summary>
     private void DrawClickedTip() {
         // (an actor's settings shown: on its shaft, not yours)
-        var whose = EditingAnActor ? gposeEditing : SelfActor()?.Address ?? 0;
+        var whose = EditingAnActor ? actorSettings.EditedActor : SelfActor()?.Address ?? 0;
         if(whose == 0 || !PenisTipWorld(whose, true, out var tip, out var way, skinTip: true)) return;
         var outward = SafeNormal(way, -Vector3.UnitY);
         var up = Root(whose, out _, out var turn, out _) ? Vector3.Transform(Vector3.UnitY, turn) : Vector3.UnitY;

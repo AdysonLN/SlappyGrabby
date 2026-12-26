@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // throat swells (wider front to back than side to side) and eases back as it comes out. The face's bones on its own
 // skeleton, the throat's on the body's - written over what the game has there each frame, gone once it's out. The one
 // receiving's own settings decide (DPS settings, Bulge: "Mouth opens", "Throat").
-internal sealed class OpenMouths(WhoseSettings whose) {
+internal sealed class OpenMouths(ActorSettings whose) {
     private sealed class MouthState {
         public float Want;           // (how open it wants to be, 0..1, as of the last bend)
         public float Open;           // (how open it is, eased)
@@ -87,10 +87,10 @@ internal sealed class OpenMouths(WhoseSettings whose) {
     /// <summary>How it is, for the log. Null: nothing's been in it lately.</summary>
     internal (float Open, float Wants, float In)? Now(nint who) => states.TryGetValue(who, out var m) ? (m.Open, m.Want, m.LastIn) : null;
 
-    private bool OpensFor(nint actor) => whose.Mine(actor) ? whose.Yours().MouthOpens : whose.Style(actor)?.MouthOpens ?? (!whose.SentNone(actor) && whose.Yours().MouthOpens);
+    private bool OpensFor(nint actor) => whose.Mine(actor) ? whose.Yours().MouthOpens : whose.StyleOf(actor)?.MouthOpens ?? (!whose.SentNone(actor) && whose.Yours().MouthOpens);
     private float ThroatFor(nint actor) {
         if(whose.Mine(actor)) return Yours();
-        return whose.Style(actor) is { Throat: { } theirs } ? theirs : !whose.SentNone(actor) ? Yours() : 0f;
+        return whose.StyleOf(actor) is { Throat: { } theirs } ? theirs : !whose.SentNone(actor) ? Yours() : 0f;
         float Yours() => whose.Yours() is { ThroatOn: true } set ? Math.Clamp(set.ThroatStrength, 0f, 3f) : 0f;
     }
 
@@ -99,12 +99,12 @@ internal sealed class OpenMouths(WhoseSettings whose) {
     /// <summary>How deep the throat starts, and how deep it's all the way (m).</summary>
     internal (float From, float To) ThroatDepthsFor(nint actor) {
         var yours = whose.Yours();
-        var (from, to) = (whose.Mine(actor) ? null : whose.Style(actor)?.ThroatDepth) ?? (yours.ThroatDepthFrom, yours.ThroatDepthTo);
+        var (from, to) = (whose.Mine(actor) ? null : whose.StyleOf(actor)?.ThroatDepth) ?? (yours.ThroatDepthFrom, yours.ThroatDepthTo);
         from = Math.Clamp(from, 0f, ThroatDeepest);
         return (from, MathF.Max(Math.Clamp(to, 0f, ThroatDeepest), from + 0.01f));
     }
 
-    private float JawFor(nint actor) => (whose.Mine(actor) ? null : whose.Style(actor)?.MouthJaw) ?? whose.Yours().MouthJaw;
+    private float JawFor(nint actor) => (whose.Mine(actor) ? null : whose.StyleOf(actor)?.MouthJaw) ?? whose.Yours().MouthJaw;
 
     /// <summary>(Render, after the shafts are bent.) Each mouth with something in it - or just out - posed.</summary>
     internal void Apply() {

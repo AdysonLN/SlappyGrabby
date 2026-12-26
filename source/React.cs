@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // between the hip joints - the legs and feet stay where they are, and the arms and hands too) and the upper body rocks with them, leaning and
 // springing back, the neck and head looser on top - lagging and overshooting a little. The one entered is shoved on
 // along the way in; the giver gets the knock back, less. Two springs each: angles round an axis in the body's own space.
-internal sealed partial class Reactions(WhoseSettings whose, float variation) {
+internal sealed partial class Reactions(ActorSettings whose, float variation) {
     /// <summary>A lean as a turn vector (axis times angle, radians, body space) on a spring - the torso's, and the neck
     /// and head's on top, looser. As a vector, one knock coming in on top of another the other way just adds to it: no
     /// jump. Each knock is fed in over several frames, so it reads as a shove, not a snap.</summary>

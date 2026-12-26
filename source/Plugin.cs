@@ -45,7 +45,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal const string RenderSignature = "E8 ?? ?? ?? ?? 48 81 C3 ?? ?? ?? ?? BF ?? ?? ?? ?? 33 ED";
     internal delegate nint RenderDelegate(nint a1, nint a2, nint a3, int a4);
 
-    // (yours - or, on the thread drawing the DPS window for a GPose actor, for just that while, theirs: GposeProfiles.cs.
+    // (yours - or, on the thread drawing the DPS window for a GPose actor, for just that while, theirs: DpsWindows.cs.
     // Only that thread sees theirs - the bone update and everything else go on with yours)
     [ThreadStatic] private static Settings? configOverride;
     internal Settings config { get => configOverride ?? mainConfig; set => configOverride = ReferenceEquals(value, mainConfig) ? null : value; }
@@ -64,6 +64,15 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HonorificTitle honorificTitle;
     private readonly PairEmotes pairEmotes;
     internal readonly Scene scene;
+    private readonly ActorSettings actorSettings;
+
+    private Settings SettingsFor(nint actor) => actorSettings.Of(actor);
+    private RemotePlayer? StyleFor(nint actor) => actorSettings.StyleOf(actor);
+    private bool MineFor(nint actor) => actorSettings.Mine(actor);
+    private bool PairSentNone(nint actor) => actorSettings.SentNone(actor);
+    private Settings EditingSettings => actorSettings.Editing;
+    internal bool EditingAnActor => actorSettings.EditingAnActor;
+    private Settings? MineToo => actorSettings.MineToo;
     private readonly Names names;
     private readonly SkinNow skinNow, ghostSkin;
     private readonly CreatureSkins creatures = new();
@@ -160,9 +169,10 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     public Plugin() {
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
-        store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
+        store = new SettingsStore(Interface.ConfigFile.FullName, () => actorSettings!.ToSave(), SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
         holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld));
+        actorSettings = new ActorSettings(mainConfig, scene, RemoteFor, RebuildStyle, () => config);
         names = new Names(NameOf, PairOfCopy, LogActor, LogPair);
         hairFalls = new HairFalls(actor => looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default);
         heldFaces = new HeldFaces(scene, remotes);
@@ -170,7 +180,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver));
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
         unsafe {
-            cages = new Cages(() => mainConfig.Cages, RemoteFor, who => SceneMode && gposeSettings.TryGetValue(who, out var own) ? own : null, SettingsFor, HipFrame);
+            cages = new Cages(() => mainConfig.Cages, RemoteFor, who => SceneMode && actorSettings.Own(who) is { } own ? own : null, SettingsFor, HipFrame);
             leaning = new Leaning(crouching, scene, new(LipsClicked, who => SelfActor() is { } me && me.Address == who ? hands : RemoteFor(who)?.Hands, who => carryPosed.Contains(who) || carryCarriers.Contains(who)),
                 new(LeanLegs, CarryReachOnce, KissDone), Time);
         }
@@ -198,7 +208,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         pairSounds = new PairSounds(() => PairAudioSettings.Of(mainConfig), SenderOf, AutoConfigured);
         var voiceTakes = new VoiceTakes(sounds.Clips);
         soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, voiceTakes, () => propEffects!.Loops());
-        var whose = new WhoseSettings(MineFor, StyleFor, PairSentNone, () => config);
+        var whose = actorSettings;
         knots = new Knots(whose);
         cumGroup = new CumGroup(mainConfig, remotes, new() { Pair = RemoteFor, Refused = TouchRefused, Allowed = PairTouchAllowed, Ident = IdentOf, Name = NameOf, NotHere = () => NoFollowHere });
         fluidLooks = new FluidLooks(whose);
@@ -206,7 +216,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = SkinSpotNow, ShotLook = () => CumShotLook, ShotUntil = () => cumShotUntil });
         keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShooterOf, CleanFluids = CleanFluids, UpdateSweeping = now => sweeps!.UpdateSweeping(now),
             Landed = KeptSyncLocal, KeptSyncCleared = KeptSyncCleared, KeptSyncWiped = KeptSyncWiped, KeptSyncFrame = KeptSyncFrame });
-        sweeps = new Sweeps(remotes, () => actorAddresses, (at, reach) => keptFluid.SweepFloor(at, reach) | SweepFlood(at, reach));
+        sweeps = new Sweeps(remotes, scene, (at, reach) => keptFluid.SweepFloor(at, reach) | SweepFlood(at, reach));
         puddles = new Puddles(mainConfig, remotes, keptFluid, fluidLooks, sweeps.SweptHere);
         tally = new Tally(mainConfig);
         plaps = new Plaps(whose, soundPlayer);
@@ -267,7 +277,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), AnimByOther, Who);
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
-        dangles = new Dangles(scene, lineUps, remotes, gposeStyles, new(MineFor, BalloonDangles, IsActor,
+        dangles = new Dangles(scene, lineUps, remotes, actorSettings, new(MineFor, BalloonDangles, IsActor,
             who => carryPosed.Contains(who) || carryCarriers.Contains(who), (who, zone) => AnyHandOn(who, zone)?.Stroking,
             DangleHands, CarryLooseWithin, () => SceneMode, () => InPvPMatch, () => InCutscene));
         toysOnBodies = MakeToysOnBodies();
@@ -394,7 +404,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 ShowInHelp = name == CommandNames[0],
             });
         PresenceStart();
-        Presence.Gone += GposeStopEditing;
+        Presence.Gone += actorSettings.StopEditing;
         UseSkins(() => config.SurfaceSkin, HeldBy, () => SelfActor()?.Address ?? 0);
         Presence.Gone += SkinGone;
         Presence.Left += SkinsLeft;
@@ -436,14 +446,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         AutoPrefsFollow();   // (a default changed: the auto pairs it wasn't changed for go along - ConsentRules.cs)
         ipcSettingsTouched = true;   // (IPC: whether they're other than they were, told - IpcGpose.cs)
         store.Changed();
-    }
-
-    /// <summary>What's written of them. In GPose: your DPS settings as they were before it - what's changed there is GPose's only.</summary>
-    private Settings SettingsToSave() {
-        if(gposeMineBefore == null) return mainConfig;
-        var copy = CopyOf(mainConfig);
-        GposeMineRestore(copy);
-        return copy;
     }
 
     private (bool You, bool Test, ActorOne? Actor) LogActor(nint who) {

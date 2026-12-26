@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
@@ -13,7 +12,7 @@ namespace GrabbySlappy;
 // Limp parts on yourself (/slappy dangle), picked part by part - arms, legs, torso, hips. Each one a weight on a rod
 // from what it hangs on, left to gravity: the animation no longer moves it - only as far as the joint goes from where the
 // animation would have it. A back slumps forward (drawn there - it'd only topple and spin, left to gravity). Pairs see it (which parts are sent).
-internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, RemotePlayer> remotes, ConcurrentDictionary<nint, RemotePlayer> gposeStyles, Dangles.Others others) {
+internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, RemotePlayer> remotes, ActorSettings actorSettings, Dangles.Others others) {
     // (Stroking: null if no hand has it)
     internal sealed record Others(Func<nint, bool> MineFor, Func<nint, bool> BalloonDangles, Func<nint, bool> IsActor,
         Func<nint, bool> Carried, Func<nint, int, bool?> Stroking, Func<nint, bool[]> BusyHands, float LooseWithin,
@@ -317,7 +316,7 @@ internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, R
             if(remote.Owner != 0 && (remote.Dangle & only) != 0 && !others.BalloonDangles(remote.Owner) && Presence.Has(remote.Owner)) DangleOne(remote.Owner, (remote.Dangle & only) | remote.DangleSides, remote.DangleStrength, now, runs, remote.DangleStyle);
         // (GPose: actors with their own settings - their dangling as they're set; and, out of it, actors of your own)
         if(others.SceneMode() && !others.InPvPMatch())
-            foreach(var style in gposeStyles.Values)
+            foreach(var style in actorSettings.Styles)
                 if(style.Owner != 0 && (style.Dangle & only) != 0 && Presence.Has(style.Owner)) DangleOne(style.Owner, (style.Dangle & only) | style.DangleSides, style.DangleStrength, now, runs, style.DangleStyle);
         // (on the NPCs nearby too, as you have it set - and the actors in a cutscene: the nearest few to the camera)
         if(config.DangleNpcs && !others.InPvPMatch() && (config.DangleParts & only) != 0) {

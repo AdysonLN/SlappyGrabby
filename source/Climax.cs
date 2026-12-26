@@ -61,7 +61,7 @@ public sealed partial class Plugin {
         using var lent = Spare.List(out List<nint> list);
         list.Add(me);
         if(copyForTests.Address != 0) list.Add(copyForTests.Address);
-        foreach(var actor in actorAddresses) list.Add(actor);
+        foreach(var actor in scene.Actors) list.Add(actor);
         // (GPose, posing as someone else: yourself there can be landed on too)
         if(Client.IsGPosing && GposeSelfCopy() is { } yourself && !list.Contains(yourself.Address)) list.Add(yourself.Address);
         foreach(var (from, on, _, _) in scene.Dps) {
@@ -375,7 +375,7 @@ public sealed partial class Plugin {
         // (the marker: only while the DPS window's open on the Penis dropdown)
         if(penisSettingsSeen) DrawClickedTip();
         // (an actor's settings shown: on the actor, as it has it set)
-        if(EditingSettings.CumShowTip && penisSettingsSeen && PenisTipWorld(EditingAnActor ? gposeEditing : self.Address, false, out var tip, out var tipDir)) {
+        if(EditingSettings.CumShowTip && penisSettingsSeen && PenisTipWorld(EditingAnActor ? actorSettings.EditedActor : self.Address, false, out var tip, out var tipDir)) {
             var draw = ImGui.GetForegroundDrawList();
             if(GameGui.WorldToScreen(tip, out var screen)) {
                 draw.AddCircleFilled(screen, 5f * UiScale, 0xFFB469FF, 16);
@@ -386,7 +386,7 @@ public sealed partial class Plugin {
         // (the skin to land on: read ahead of time - your copy's, and yours while you stroke - so the first shot can stick)
         var stroking = StrokingYourself();
         if(copyForTests.Address != 0) RequestSkin(copyForTests.Address);
-        foreach(var actor in actorAddresses) RequestSkin(actor);
+        foreach(var actor in scene.Actors) RequestSkin(actor);
         // (yours kept read - looked at twice a second, read again only when what's worn changes: a penis put on or taken
         // off shows at once, not at the next DPS)
         if(config.DpsOn || stroking || ClimaxOn) RequestSkin(self.Address);

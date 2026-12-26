@@ -193,20 +193,20 @@ internal static class Program {
         h.Put("bodies", who, Headless.New("Body", ("Actor", who)));
         ((IDictionary)h.Get("leashBodyScales")!).Add(who, 1.2f);
         h.Put("openHoles.clits", new object[] { who, new object[] { default(System.Numerics.Vector3), 1 } });
-        ((IDictionary)h.Get("gposeSettings")!).Add(who, h.Settings);
-        ((IDictionary)h.Get("gposeStyles")!).Add(who, Headless.New("RemotePlayer", ("Owner", who)));
-        ((IDictionary)h.Get("gposePairs")!).Add(who, Headless.New("RemotePlayer", ("Owner", who)));
+        ((IDictionary)h.Get("actorSettings.gposeSettings")!).Add(who, h.Settings);
+        ((IDictionary)h.Get("actorSettings.gposeStyles")!).Add(who, Headless.New("RemotePlayer", ("Owner", who)));
+        ((IDictionary)h.Get("actorSettings.gposePairs")!).Add(who, Headless.New("RemotePlayer", ("Owner", who)));
         h.Put("gposeStanceMoved", who, copy);
-        h["gposeEditing"] = who;
+        h["actorSettings.gposeEditing"] = who;
         h.Put("otherClimaxes", Headless.New("OtherClimax", ("Actor", who)));
         foreach(var (queue, item) in new (string, object)[] { ("stanceMoves", (who, copy)), ("otherClimaxAsked", (who, true)) }) h.Get(queue)!.GetType().GetMethod("Enqueue")!.Invoke(h.Get(queue), [item]);
-        h["gposeMineBefore"] = "{}";
-        string[] kept = ["bodies", "leashBodyScales", "openHoles.clits", "gposeSettings", "gposeStyles", "gposePairs", "gposeStanceMoved", "stanceMoves", "otherClimaxAsked", "otherClimaxes"];
+        h["actorSettings.gposeMineBefore"] = "{}";
+        string[] kept = ["bodies", "leashBodyScales", "openHoles.clits", "actorSettings.gposeSettings", "actorSettings.gposeStyles", "actorSettings.gposePairs", "gposeStanceMoved", "stanceMoves", "otherClimaxAsked", "otherClimaxes"];
         string Left() => string.Join(", ", kept.Where(k => ((ICollection)h.Get(k)!).Count > 0));
         Check("(somebody in each)", Left() == string.Join(", ", kept), Left());
         var told = Failing(() => h.Call("OnLogout", 0, 0));
-        Check("logged out: forgotten in each", Left().Length == 0 && told.Count == 0 && (nint)h.Get("gposeEditing")! == 0, Left() + string.Join(" / ", told));
-        Check("...yours from before GPose are not", h.Get("gposeMineBefore") is "{}");
+        Check("logged out: forgotten in each", Left().Length == 0 && told.Count == 0 && (nint)h.Get("actorSettings.gposeEditing")! == 0, Left() + string.Join(" / ", told));
+        Check("...yours from before GPose are not", h.Get("actorSettings.gposeMineBefore") is "{}");
     }
 
     private sealed class FullDisk : MemoryStream {

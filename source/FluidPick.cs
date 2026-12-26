@@ -129,7 +129,7 @@ public sealed partial class Plugin {
     private volatile int fluidSpotsShownFrame = -100;
 
     /// <summary>Whose spots are picked and shown: the actor being edited - or you.</summary>
-    private nint FluidPickWho() => EditingAnActor ? gposeEditing : SelfActor()?.Address ?? 0;
+    private nint FluidPickWho() => EditingAnActor ? actorSettings.EditedActor : SelfActor()?.Address ?? 0;
 
     internal void DrawFluidSpots() {
         fluidSpotsShownFrame = renderFrame;

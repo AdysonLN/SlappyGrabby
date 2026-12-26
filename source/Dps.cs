@@ -129,7 +129,7 @@ public sealed partial class Plugin {
     private readonly HoleSpots holeSpots;
     private unsafe HoleSpots MakeHoleSpots() => new(remotes, measuredSpots, openMouths, new(
         // (GPose: an actor with settings of its own)
-        (who, which) => SceneMode && !gposeSettings.IsEmpty && gposeSettings.TryGetValue(who, out var own) ? HoleIn(own, which) : null, LocalOne, MyHole, NameOf,
+        (who, which) => SceneMode && actorSettings.Own(who) is { } own ? HoleIn(own, which) : null, LocalOne, MyHole, NameOf,
         TitsCleavageAt, who => TitsSetOf(TitsLeadFor(who)).Depth));
 
     /// <summary>The bottom of their cleavage (model): off their skin, where it's been found on it - by the bones, else.</summary>

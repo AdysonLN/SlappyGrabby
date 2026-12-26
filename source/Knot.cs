@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // A knot on the shaft (its owner's setting - sent to pairs): this far from the base. Reaching the opening it's held there
 // - the shaft before it squeezing up, only creeping on - until it's pushed past by as much as set, then it pops in, all at
 // once. Pulled back out past it: out again.
-internal sealed class Knots(WhoseSettings whose) {
+internal sealed class Knots(ActorSettings whose) {
     private sealed class KnotHold { public bool In; public float Hold; }
     private readonly Dictionary<(nint From, nint On), KnotHold> knots = ByAddress.Map<(nint From, nint On), KnotHold>(k => k.From, k => k.On);
     private const float KnotPopSeconds = 0.12f;   // (the pop: this quick)
@@ -19,7 +19,7 @@ internal sealed class Knots(WhoseSettings whose) {
             var config = whose.Yours();
             return (config.KnotOn, config.KnotAtCm, config.KnotGiveCm);
         }
-        return whose.Style(shaft)?.Knot ?? (false, 0f, 0f);
+        return whose.StyleOf(shaft)?.Knot ?? (false, 0f, 0f);
     }
 
     internal static string KnotState(Settings config) => !config.DpsOn || SelfLalafell || !config.KnotOn ? string.Empty :
