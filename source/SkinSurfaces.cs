@@ -44,25 +44,23 @@ internal static unsafe partial class SkinLibrary {
         try {
             // (what's worn changed: the skin's about to be read again anyway - its surface after that)
             if(Worn(actor) != cloud.Signature) return;
-            var masks = new Dictionary<string, (uint Attributes, uint Shapes)>();
-            var files = ModelFiles(actor, masks);
-            if(files.Count == 0) return;
-            // a second reading of the same models, with the real one's skeleton, race and masks - thrown away after
-            var shadow = new SkinCloud { Signature = cloud.Signature, CheckedAt = now, Race = cloud.Race, RaceFrom = cloud.RaceFrom };
-            foreach(var (name, rest) in cloud.Rest) shadow.Rest[name] = rest;
-            foreach(var (name, parent) in cloud.Parents) shadow.Parents[name] = parent;
-            foreach(var (file, mask) in cloud.Masks) shadow.Masks[file] = mask;
-            foreach(var (file, mask) in masks) shadow.Masks.TryAdd(file, mask);
+            if(cloud.Masks.Count == 0) return;
             cloud.SurfaceBuilding = true;
             Interlocked.Increment(ref surfaceBuilds);
             started = true;
             var clock = Stopwatch.StartNew();
             Background.Run("skin's surface", _ => {
+                // a second reading of the same models, with the real one's skeleton, race and masks - thrown away after
+                var files = new List<string>(cloud.Masks.Keys);
                 try {
+                    var shadow = new SkinCloud { Signature = cloud.Signature, CheckedAt = now, Race = cloud.Race, RaceFrom = cloud.RaceFrom };
+                    foreach(var (name, rest) in cloud.Rest) shadow.Rest[name] = rest;
+                    foreach(var (name, parent) in cloud.Parents) shadow.Parents[name] = parent;
+                    foreach(var (file, mask) in cloud.Masks) shadow.Masks[file] = mask;
                     LoadSkin(shadow, files, cloud.GamePaths, Array.Empty<BaseHandFile>(), (cloud, clock));   // (the same files: what they stand in for is known)
                 } finally {
                     if(cloud.Surface == null) cloud.SurfaceFailedAt = Environment.TickCount64;
-                    ModelsDone(files, shadow.Masks);   // (the points and the surface: nobody wants them again soon)
+                    ModelsDone(files, cloud.Masks);   // (the points and the surface: nobody wants them again soon)
                     cloud.SurfaceBuilding = false;
                     Interlocked.Decrement(ref surfaceBuilds);
                     TrimSurfaces(Environment.TickCount64, self);
