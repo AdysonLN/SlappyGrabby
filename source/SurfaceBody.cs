@@ -382,23 +382,23 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where to stand for those: where they are, as long as that's got to upright - else up to them, once, and there it stays.</summary>
-    internal static LeanStance LeanStandsFor(LeanBody body, Vector3? left, Vector3? right, ReadOnlySpan<LeanWall> walls, Vector2 feet, float level, bool wall, bool fresh) {
-        var here = LeanClears(body.Goal, walls);
-        var how = LeanNeeds(body.Base, left, right, here, feet, level, wall, out var l, out var r);
+    internal static LeanStance LeanStandsFor(in LeanBase from, LeanStance goal, float faces, bool rooted, Vector3? left, Vector3? right, ReadOnlySpan<LeanWall> walls, Vector2 feet, float level, bool wall, bool fresh) {
+        var here = LeanClears(goal, walls);
+        var how = LeanNeeds(from, left, right, here, feet, level, wall, out var l, out var r);
         var crouch = LeanCrouch(level);
-        var toil = (how with { Down = MathF.Max(0, how.Down - crouch.Down) }).Toil + 2500 * MathF.Max(l, r) / body.Base.Unit;
+        var toil = (how with { Down = MathF.Max(0, how.Down - crouch.Down) }).Toil + 2500 * MathF.Max(l, r) / from.Unit;
         // (too near as well: the elbow far behind)
         var near = 0f;
         foreach(var (wrist, side) in new[] { (left, 0), (right, 1) }) if(wrist is { } w) {
-            var at = here.Out(body.Base.Shoulder(side) + new Vector3(feet.X, -crouch.Down, feet.Y) * body.Base.Unit, body.Base.Pivot, body.Base.Unit);
-            near = MathF.Max(near, .42f - Vector3.Distance(at, w) / body.Base.Arm(side));
+            var at = here.Out(from.Shoulder(side) + new Vector3(feet.X, -crouch.Down, feet.Y) * from.Unit, from.Pivot, from.Unit);
+            near = MathF.Max(near, .42f - Vector3.Distance(at, w) / from.Arm(side));
         }
-        if(toil < 7 && near <= 0 || body.Rooted && l <= 0 && r <= 0) return here;
-        var best = LeanClears(LeanPlace(body.Base, left, right, level, fresh || body.Goal == default && body.Faces == 0 ? null : here.Yaw), walls);
+        if(toil < 7 && near <= 0 || rooted && l <= 0 && r <= 0) return here;
+        var best = LeanClears(LeanPlace(from, left, right, level, fresh || goal == default && faces == 0 ? null : here.Yaw), walls);
         if(near > 0 && toil < 7) return best;
         // (no better there: here)
-        var there = LeanNeeds(body.Base, left, right, best, feet, level, wall, out l, out r);
-        return best.To(here) > .06f && (there with { Down = MathF.Max(0, there.Down - crouch.Down) }).Toil + 2500 * MathF.Max(l, r) / body.Base.Unit < toil - 5 ? best : here;
+        var there = LeanNeeds(from, left, right, best, feet, level, wall, out l, out r);
+        return best.To(here) > .06f && (there with { Down = MathF.Max(0, there.Down - crouch.Down) }).Toil + 2500 * MathF.Max(l, r) / from.Unit < toil - 5 ? best : here;
     }
 
     /// <summary>How much further round than a hand on that goes, stood so (degrees; to its left +): 0: it's fine.</summary>
@@ -524,7 +524,7 @@ public sealed partial class Plugin {
         } else if(held) {
             // (decided once for a spot, and then only if that can't be got to any more - not while a foot's in the air)
             if(one.Done >= 1 && two.Done >= 1 || body.Goal == default) {
-                var stands = LeanStandsFor(body, left, right, walls, put, level, wall, fresh && (left == null || right == null));
+                var stands = LeanStandsFor(body.Base, body.Goal, body.Faces, body.Rooted, left, right, walls, put, level, wall, fresh && (left == null || right == null));
                 if(stands.To(body.Goal) > .02f) {
                     if(fresh || body.Goal == default && body.Faces == 0) body.Faces = stands.Yaw;
                     body.Goal = stands;
@@ -736,7 +736,7 @@ public sealed partial class Plugin {
         walls[side] = LeanWallOf(body.Base, hips, wrist, SafeNormal(new Vector3(wrist.X - hips.X, 0, wrist.Z - hips.Z), Vector3.UnitZ), LeanKeeps(body.Base, Its(wrist), keep, level, upright, scale), true, back, scale);
         var (left, right) = side == 0 ? ((Vector3?)Its(wrist), other) : (other, Its(wrist));
         var put = LeanOverFeet(body.Legs[0], body.Legs[1]);
-        var stands = LeanStandsFor(body, left, right, walls, put, level, wall, other == null && !goesOn);
+        var stands = LeanStandsFor(body.Base, body.Goal, body.Faces, body.Rooted, left, right, walls, put, level, wall, other == null && !goesOn);
         var bend = LeanNeeds(body.Base, left, right, stands, put, level, wall, out _, out _);
         var (shoulder, by) = LeanTo(body.Base, side, bend);
         shoulder = stands.Out(shoulder, body.Base.Pivot, body.Base.Unit);
