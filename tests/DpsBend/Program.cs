@@ -219,7 +219,7 @@ internal static unsafe class Program {
         // (what goes wrong in it is only told, and it goes on)
         told.Clear();
         Headless.Answer("IPluginLog.Warning", args => { if(args.OfType<string>().FirstOrDefault() is { } line && line.Contains("[dps]")) told.Add(line); return null; });
-        Headless.PluginType.GetField("LoggingOn", Headless.Any)!.SetValue(null, true);
+        h["LoggingOn|loggingOn"] = true;
         Draw(Me, mine);
         Draw(Pal, theirs);
         NextFrame();

@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // Each a stand-in of the plugin's own on the cum skeleton. A jet's five bones lie along the arc its fluid flies - the
 // fluid that left 0, 1, 2.. steps ago - so it grows out of the opening when it starts and comes away from it when it stops.
 internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Scene scene, HoleSpots holeSpots, TestToy testToy,
-    FluidPick pick, PropModels propModels, Puddles puddles, Dictionary<string, RemotePlayer> remotes, HashSet<nint> legMeasure, Jets.Needs needs) {
+    FluidPick pick, PropModels propModels, Puddles puddles, Dictionary<string, RemotePlayer> remotes, Jets.Needs needs) {
     internal sealed class Needs {
         internal delegate bool Hole(nint actor, CageSetup cage, bool drip, out Vector3 at, out Vector3 dir);
         internal delegate ReadOnlySpan<(nint Actor, int Spot)> ToysTaken();
@@ -33,6 +33,8 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
         internal required Hole CageHole { get; init; }
         internal required KeptDrawing.Needs.StandIn StandInFor { get; init; }
         internal required Func<bool> DevOpen { get; init; }
+        internal required Action<List<nint>> AddLegMeasures { get; init; }
+        internal required Func<nint, bool> MeasureLegs { get; init; }
         internal required Action<List<nint>> PreviewMeasures { get; init; }
     }
 
@@ -267,7 +269,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
             if(Client.IsGPosing && whose.GposeSelfCopy()?.Address is { } mine && !measured.Contains(mine)) measured.Add(mine);   // (yours, picked from the general settings meanwhile)
         }
         // (whoever's legs are posed - crouched, knelt: measured too - where their feet and knees are really drawn, KissLegs.cs)
-        foreach(var legs in legMeasure) if(!measured.Contains(legs) && Presence.Has(legs)) measured.Add(legs);
+        needs.AddLegMeasures(measured);
         needs.PreviewMeasures(measured);
         fluidMeasured = Spare.Same(fluidMeasured, measured);
     }
@@ -282,7 +284,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
         foreach(var actor in fluidMeasured) {
             if(!Presence.Has(actor)) continue;
             // (posed legs: always taken here, at the very end - the hands' own record is from the middle of the frame)
-            var legs = legMeasure.Contains(actor);
+            var legs = needs.MeasureLegs(actor);
             if(legs || !Follows(actor)) RecordPre(actor);
             Follow(actor);
             if(legs && BodyFor(actor) is { Pre: { } left } body) body.Legs.Left(left, renderFrame);

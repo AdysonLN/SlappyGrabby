@@ -27,7 +27,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.jointLimitActors
   Plugin.kissSeen
   Plugin.kissDone
-  Plugin.legMeasure
+  Stances.legMeasure
   Plugin.leadPresent
   Plugin.leashCancelled
   Plugin.leashFistPosed
@@ -103,7 +103,7 @@ by an animation's own control: whoever stopped it plays it on, those still there
   DpsSpeeds.whose
 
 handed on by the one who had it, who's gone by then: out of GPose, or a copy that takes over (GposeStance.cs, Crouch.cs, SurfaceHands.cs, LeadWalk.cs). Sees itself that somebody isn't there:
-  Plugin.kissStances
+  Stances.kissStances
   StandingBody.leanBodies
   Plugin.oralLegs
   Plugin.oralRuns

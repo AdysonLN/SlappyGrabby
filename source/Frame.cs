@@ -521,7 +521,7 @@ public sealed partial class Plugin {
             Presence.Begin("the bone update");
             // (the plugin off: no bones touched - a moment after, once everything's let go)
             var posing = config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 0.5;
-            if(!posing) KissStancesOver();
+            if(!posing) stances.KissStancesOver();
             if(!WorldSteady()) return watch;
             BoneUpdate();
             LooseModels.LoosePosedNone();
@@ -556,7 +556,7 @@ public sealed partial class Plugin {
         if(standing.Wheel(who, notches)) return;
         if(notches != 0f) crouching.Turn(notches);
         // (walked off: up, and standing once they stop - the key still held: kept down, moving or not)
-        if(!held && crouching.Yours > 0f && kissMoves.TryGetValue(self.Address, out var move) && move.Moved > 0 && move.Moved >= renderFrame - 2) crouching.Stand();
+        if(!held && crouching.Yours > 0f && stances.WalkedOff(self.Address)) crouching.Stand();
     }
 
     /// <summary>(The bone update, before the hands) whoever strokes with a hand (a hand DPS) is crouched first - so the
@@ -564,7 +564,7 @@ public sealed partial class Plugin {
     /// a hand, whose it is, whoever's drunk, and whoever has a phone out.</summary>
     private void CrouchBeforeHands() {
         crouching.Begin();
-        legMeasure.Clear();   // (whose legs are posed this frame: listed again as they are - KissLegs.cs)
+        stances.BeginStances();   // (whose legs are posed this frame: listed again as they are - KissLegs.cs)
         if(!stanceMoves.IsEmpty) StanceMovesRun();   // (into GPose / out: the legs as they were, onto the actors - GposeStance.cs)
         static bool Stroking(Holds.Slots? set) { if(set != null) foreach(var h in set) if(h is { Stroking: true, Releasing: false }) return true; return false; }
         var you = SelfActor()?.Address ?? 0;

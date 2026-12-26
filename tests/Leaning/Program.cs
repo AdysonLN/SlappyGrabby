@@ -167,6 +167,25 @@ internal static class Program {
 
     private static Vector3 At(float x, float y, float z) => Here + new Vector3(x, y, z);
 
+    private static void HandOverKneel() {
+        var copy = Headless.Someone(Me.Name.TextValue, 201, default);
+        object? Stance(nint who) => h.Call("scene.Stances.Of", who);
+        var kneel = Stance(Me.Address);
+        void Move(bool entering, nint from, nint to) {
+            Headless.Answer("IClientState.IsGPosing", _ => entering);
+            h.Call("GposeStanceTick");
+            h.Call("StanceMovesRun");
+            var gone = Stance(from) == null;
+            var kept = kneel != null && ReferenceEquals(Stance(to), kneel);
+            Held(entering ? "into GPose, only the copy keeps the kneel" : "out of GPose, only you keep the kneel",
+                gone && kept, $"gone from the first {gone}, kept by the second {kept}");
+        }
+        Headless.Around(Me, Pal, copy);
+        Move(true, Me.Address, copy.Address);
+        Headless.Around(Me, Pal);
+        Move(false, copy.Address, Me.Address);
+    }
+
     private static void Leans(bool show) {
         void Case(string what, Two two, Action<Action<string>> play) {
             bits = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -213,8 +232,9 @@ internal static class Program {
         }, 240, w => There(w, licks, clit, .03f));
         var on = 0;
         Case("a lick again, on knees still down", licks, note => {
-            licks.Go(40, t => { t.Leant = false; h.Call("KissStancesHold"); });
+            licks.Go(40, t => { t.Leant = false; h.Call("KissStancesHold|stances.KissStancesHold"); });
             note("between the two");
+            HandOverKneel();
             licks.Go(60, t => t.Lean(new(clit, back, MathF.Min(1, on * Dt), Lick: true, LegsAt: clit, Paced: true, Fresh: on++ == 0)));
             note("a second in");
         });
@@ -227,10 +247,21 @@ internal static class Program {
         Through("a bob stood up", new(apart: .4f), t => t.Lean(new(At(0, 1.15f, .3f), line, MathF.Min(1, t.Time * 2.5f), Legs: false, Stroke: line * (.04f * MathF.Sin(t.Time * 4)))));
 
         // ---- the legs somebody else's
-        foreach(var (what, level, spot) in new[] { ("crouched by hand, and leant", .6f, At(0, 1, .3f)), ("folded over by hand, and leant", 2f, At(0, .4f, .3f)) }) {
+        foreach(var (what, level, spot, bad) in new[] { ("crouched by hand, and leant", .6f, At(0, 1, .3f), "j_asi_e_l"),
+            ("folded over by hand, and leant", 2f, At(0, .4f, .3f), "j_asi_d_l") }) {
             var two = new Two();
             Crouch(level);
-            Through(what, two, t => t.Lean(new(spot, back, Legs: false)));
+            void Pose(Two t) => t.Lean(new(spot, back, Legs: false));
+            Through(what, two, Pose);
+            // (the left leg has no target this frame, so it only turns with the hips)
+            two.Go(1, t => {
+                t.Mine.Unreadable(bad);
+                Pose(t);
+                var hips = t.Mine.Faces("j_kosi");
+                var left = Vector3.Distance(hips, t.Mine.Faces("j_asi_a_l"));
+                var right = Vector3.Distance(hips, t.Mine.Faces("j_asi_a_r"));
+                Held($"{what}, only the right leg bends with {bad} unreadable", left < .001f && right > .1f, $"left {left}, right {right}");
+            });
         }
         var carried = new Two();
         h.Put("carryPosed|scene.carryPosed", Me.Address);

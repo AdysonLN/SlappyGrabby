@@ -33,7 +33,7 @@ internal sealed record Counted(string Name, IReadOnlyList<Place> Places) {
 // - casts of an address: a number, void* or byte* cast to a pointer to one of the game's own structs (FFXIVClientStructs)
 // - uses of old.: what a class taken out of Plugin still asks of it, under whatever name it has it
 // - static members of Plugin used outside it: what it asks of the class itself, each time it's named: a field, a property, a method, a const. By the
-//   name alone too (Globals.cs lets every file). Types that stand in Plugin aren't counted, nor are Dalamud's services ([PluginService]), the log and the chat line
+//   name alone too (Globals.cs lets every file). Types that stand in Plugin aren't counted, nor are Dalamud's services ([PluginService])
 // - uses of Plugin by the classes in it: what a window (or another class that stands in Plugin) asks of the plugin it was handed, mostly as "plugin."
 // - fields that aren't private: of a class out of Plugin that keeps something, properties others can set too; what's made once for all (static
 //   readonly) and set only while it's made (init) not. Plain data is on a list in layers.txt
@@ -189,10 +189,7 @@ internal static class Counter {
         return places;
     }
 
-    // (the log and the chat line stand beside Dalamud's in Plugin.cs and are used like them, by nearly every class. Once they have a class of their own the names go from here)
-    private static readonly HashSet<string> LikeServices = ["Log", "LoggingOn", "Say", "ChatQuiet"];
-    internal static bool IsService(ISymbol member) => member.GetAttributes().Any(a => a.AttributeClass?.Name == "PluginServiceAttribute")
-        || member is { IsStatic: true, ContainingType.Name: "Plugin" } && LikeServices.Contains(member.Name);
+    internal static bool IsService(ISymbol member) => member.GetAttributes().Any(a => a.AttributeClass?.Name == "PluginServiceAttribute");
 
     private static int Lines(SyntaxNode node) => node.SyntaxTree.GetLineSpan(node.Span) is var span ? span.EndLinePosition.Line - span.StartLinePosition.Line + 1 : 0;
     private static string MethodName(SyntaxNode node) => node switch {

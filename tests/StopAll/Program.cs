@@ -160,7 +160,7 @@ internal static class Program {
     /// once more. Logged out: forgotten at once.</summary>
     private static void Kneels() {
         var h = Start();
-        var kept = (IDictionary)h.Get("kissStances")!;
+        var kept = (IDictionary)h.Get("stances.kissStances")!;
         object Kneel() { var one = Headless.New("KissStance", ("Held", true), ("W", 1f), ("KissedFrame", 7)); kept[(nint)0x10] = one; return one; }
         var stance = Kneel();
         void Bones() => h.Call("BonesBefore", h.Get("frameLists"));

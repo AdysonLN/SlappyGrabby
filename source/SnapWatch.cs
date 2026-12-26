@@ -13,7 +13,7 @@ internal sealed record WatchPoses(IReadOnlyDictionary<nint, float> Kiss, IReadOn
 
 // Debug only (logging on): your head and hands watched as the bone update leaves them - a jump in a single frame,
 // far more than the frames round it moved, is logged with what the kiss, the crouch and the hands were doing then.
-internal sealed class SnapWatch(Scene scene, WatchPeople people, WatchPoses poses, IReadOnlyDictionary<nint, float> handsBow,
+internal sealed class SnapWatch(Scene scene, WatchPeople people, WatchPoses poses, Func<nint, float> bowToHands,
     Func<nint> kissTarget, Func<Holds.Slots> held, Func<bool> locked) {
     private static readonly string[] Bones = { "j_kao", "j_te_l", "j_te_r" };
     private readonly Vector3[] lastPosition = new Vector3[3];
@@ -46,7 +46,7 @@ internal sealed class SnapWatch(Scene scene, WatchPeople people, WatchPoses pose
                     var whom = kissTarget();
                     var theirs = whom != 0 && poses.Kiss.TryGetValue(whom, out var tw) ? tw : 0f;
                     var stance = scene.Stances.Of(me.Address) is { } st
-                        ? FormattableString.Invariant($"W {st.W:0.00} held {st.Held} kissed {renderFrame - st.KissedFrame}f ago, legs worked out again {renderFrame - st.SolvedFrame}f ago (drop {st.Before.Drop:0.00}->{st.To.Drop:0.00}, lean {st.Before.Lean:0.00}->{st.To.Lean:0.00}, step {st.Before.Step:0.00}->{st.To.Step:0.00}, kneel {st.Before.Kneel}->{st.To.Kneel}, yaw {st.Before.Yaw * 57.3f:0}->{st.To.Yaw * 57.3f:0}), hips shown {st.HaraShown.Y * 100:0.0} cm up, bow to hands {(handsBow.TryGetValue(me.Address, out var hb) ? hb : -1f):0.00}")
+                        ? FormattableString.Invariant($"W {st.W:0.00} held {st.Held} kissed {renderFrame - st.KissedFrame}f ago, legs worked out again {renderFrame - st.SolvedFrame}f ago (drop {st.Before.Drop:0.00}->{st.To.Drop:0.00}, lean {st.Before.Lean:0.00}->{st.To.Lean:0.00}, step {st.Before.Step:0.00}->{st.To.Step:0.00}, kneel {st.Before.Kneel}->{st.To.Kneel}, yaw {st.Before.Yaw * 57.3f:0}->{st.To.Yaw * 57.3f:0}), hips shown {st.HaraShown.Y * 100:0.0} cm up, bow to hands {bowToHands(me.Address):0.00}")
                         : "none";
                     var theirStance = whom != 0 && scene.Stances.Of(whom) is { } ts ? $"W {ts.W:0.00} held {ts.Held}" : "none";
                     var holdsNow = 0;

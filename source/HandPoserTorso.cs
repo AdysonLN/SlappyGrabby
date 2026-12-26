@@ -144,7 +144,7 @@ internal sealed unsafe partial class HandPoser {
                 if(hold == null || hold.Leash || hold.Slap || hold.Actor == 0 || hold.Actor == actor || hold.Part.SurfaceWorld == Vector3.Zero) continue;
                 if(hold.Arm.NewArm == true || (local ? arms.NewArmLive(hold, side) : GoesTold(hold, actor))) continue;   // (the rebuilt arm says itself how you lean for it: ArmTrunkNow)
                 if(hold.Zone >= 0 && hold.Zone < ZoneDef.All.Length && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) continue;   // (hand in hand: no)
-                var spot = Vector3.Transform(old.HoldSpotNow(hold) - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
+                var spot = Vector3.Transform(stances.HoldSpotNow(hold) - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
                 var way = new Vector2(spot.X - chestAt.X, spot.Z - chestAt.Z);
                 if(!float.IsFinite(way.X) || !float.IsFinite(way.Y) || way.LengthSquared() < 0.0025f) continue;
                 var yaw = MathF.Atan2(way.X, way.Y);   // (0: straight ahead; + to the left)

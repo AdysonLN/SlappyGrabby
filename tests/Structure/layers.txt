@@ -13,6 +13,7 @@
   ByAddress
   CageSetup
   CharacterSync
+  ChatLines
   ClimaxTimes
   CodePin
   CountsFile
@@ -41,6 +42,7 @@
   LastJob
   LeftWhy
   LegSolver
+  Logging
   LogLine
   LookKeys
   LooseModels
@@ -79,6 +81,7 @@
   Retries
   Retry
   ScreenProjection
+  Services
   Settings
   SettingsStore
   Sided
@@ -106,11 +109,12 @@
   Fact
   Kisses
   KissLink
+  KissStance
   Mouths
   OralLink
   PosedHands
+  PosedLegs
   Scene
-  Stances
   Stroke
   Strokes
 3 Body:
@@ -572,6 +576,7 @@
   SoundFx
   Sounds
   SpotShifts
+  Stances
   StandardMovement
   StandardWhy
   StandingBody
@@ -685,7 +690,6 @@
   IdleFace.cs
   Interaction.cs
   Kiss.cs
-  KissLegs.cs
   LeadSwap.cs
   LeadWalk.cs
   LeanAgain.cs
@@ -939,6 +943,7 @@ plain data, handed from one to another:
   KeptPiece
   KeptPoint
   KeptStrand
+  KissStance
   MeasuredNeeds
   NpcLook
   OutBody

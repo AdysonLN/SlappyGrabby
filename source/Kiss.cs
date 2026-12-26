@@ -416,8 +416,6 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (nint Target, int Vertex, Vector2 Tilt, Vector2 Shown, int Sounds)> kissLast = ByAddress.Map<(nint Target, int Vertex, Vector2 Tilt, Vector2 Shown, int Sounds)>();     // (...and where - still, while easing out)
     private readonly HashSet<nint> kissSeen = new();
     private readonly List<nint> kissScratch = new();
-    private readonly Dictionary<int, hkQsTransformf> kissBefore = new();
-    private readonly HashSet<int> kissTouched = new();
 
     private unsafe void ApplyKiss() {
         var pairs = scene.Kisses;
@@ -484,7 +482,7 @@ public sealed partial class Plugin {
         HeadTrace("crouch");
         using(Time("kiss: tits")) ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)
         HeadTrace("tits");
-        using(Time("kiss: stances held")) { HandsBowsLeft(); KissStancesHold(); }
+        using(Time("kiss: stances held")) { stances.HandsBowsLeft(); stances.KissStancesHold(); }
         HeadTrace("legs");
         using(Time("kiss: phones after")) ApplyPhonesLate();
         using(Time("kiss: hands after")) {
@@ -585,6 +583,9 @@ public sealed partial class Plugin {
     // where the two stand; side on, on each body's own lengths.
     private readonly Dictionary<nint, int> kissLegTargets = ByAddress.Map<int>();   // (whose legs a kiss on them has - and the frame)
     private readonly Dictionary<nint, (nint Target, Vector3 Mine, Vector3 Theirs, int Frame, bool Legs, bool Ok, KissShared Found, int Made)> kissShares = ByAddress.Map<(nint Target, Vector3 Mine, Vector3 Theirs, int Frame, bool Legs, bool Ok, KissShared Found, int Made)>();
+
+    private float? KissWeightOf(nint who) => kissWeight.TryGetValue(who, out var w) ? w : null;
+    private bool KissTakesLegs(nint who) => kissLegTargets.TryGetValue(who, out var frame) && frame >= renderFrame - 1;
 
     internal struct KissShared {
         public float Fx, Fy, Low, High, Slope;   // (how far across from your mouth to theirs; how far up from the lower mouth to the higher - world heights)
@@ -785,5 +786,4 @@ public sealed partial class Plugin {
         }
         MoveHungSkeletons(actor, pose, before);
     }
-    private unsafe void KissDone(nint actor, Body body, hkaPose* pose, int count) => KissDone(actor, body, pose, count, kissBefore, kissTouched);
 }

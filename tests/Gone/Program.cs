@@ -374,10 +374,9 @@ internal static class Program {
     private static List<string> Noted(Headless h, Action what, bool logging = true) {
         var told = new List<string>();
         Headless.Answer("IPluginLog.Warning", args => { if(args.OfType<string>().FirstOrDefault() is { } line && line.StartsWith("[presence]")) told.Add(line); return null; });
-        var on = Headless.PluginType.GetField("LoggingOn", Headless.Any)!;
-        on.SetValue(null, logging);
+        h["LoggingOn|loggingOn"] = logging;
         Zone(130);
-        try { what(); } finally { on.SetValue(null, false); Zone(0); }
+        try { what(); } finally { h["LoggingOn|loggingOn"] = false; Zone(0); }
         return told;
     }
 

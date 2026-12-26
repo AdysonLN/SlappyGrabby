@@ -14,7 +14,7 @@ namespace Dalamud.Plugin.Services {
 }
 
 namespace GrabbySlappy {
-    internal static class Plugin { internal static bool LoggingOn; }
+    internal static class Logging { internal static bool LoggingOn; }
 }
 
 namespace GrabbySlappy.Tests {

@@ -154,9 +154,8 @@ internal static unsafe partial class Program {
     private static List<string> Told(Action what) {
         var told = new List<string>();
         Headless.Answer("IPluginLog.Warning", args => { if(args.OfType<string>().FirstOrDefault() is { } line && line.StartsWith("[bones]")) told.Add(line); return null; });
-        var on = Headless.PluginType.GetField("LoggingOn", Headless.Any)!;
-        on.SetValue(null, true);
-        try { what(); } finally { on.SetValue(null, false); }
+        h["LoggingOn|loggingOn"] = true;
+        try { what(); } finally { h["LoggingOn|loggingOn"] = false; }
         return told;
     }
 
@@ -506,7 +505,7 @@ internal static unsafe partial class Program {
         });
         Case("a body nothing pulls is kept while it's followed: known by the last bone update's, as nobody's said yet in this one", () => {
             Headless.Around(Headless.Someone("Testa Probe", 0, default));
-            var there = ((System.Collections.IEnumerable)Headless.PluginType.GetProperty("Objects", Headless.Any)!.GetValue(null)!).Cast<Dalamud.Game.ClientState.Objects.Types.IGameObject>().First().Address;
+            var there = ((System.Collections.IEnumerable)h.Get("Objects")!).Cast<Dalamud.Game.ClientState.Objects.Types.IGameObject>().First().Address;
             h.Put("bodies", there, Headless.New("Body", ("Actor", there)));
             var bodies = (IDictionary)h.Get("bodies")!;
             Call("BoneUpdate");
