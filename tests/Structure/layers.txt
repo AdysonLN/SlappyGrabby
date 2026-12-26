@@ -385,7 +385,12 @@
   McdfReader
   MeasuredSpots
   MeasuredTips
+  MetaEdit
+  MetaGroup
+  MetaOption
   MoanVoice
+  ModMeta
+  ModOptions
   MouthSounds
   MovingStyles
   Names
@@ -397,6 +402,11 @@
   PairSounds
   Part
   PartGrip
+  PartialLookup
+  PartialModel
+  PartialOption
+  PartialPiece
+  PartialSwitch
   PassedOut
   PassedOutBubble
   PhoneArmSolver
@@ -464,6 +474,7 @@
   PurseHold
   PurseLimb
   PurseSwing
+  PutBack
   RagAround
   RagWorld
   Reactions
@@ -889,6 +900,7 @@ plain data, handed from one to another:
   KeptStrand
   MeasuredNeeds
   OutBody
+  PartialLookup
   StrapWay
 plain data, kept by the one class it stands in, which nobody else sees:
   StandIns.StandIn
