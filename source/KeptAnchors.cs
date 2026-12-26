@@ -4,13 +4,6 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-/// <summary>Where a kept point sat on the body at rest - its spot, its facing, whether that was the skin itself or
-/// something worn, which piece it was in, and (skin) the worn pieces already right in front of it then. Not Known:
-/// no such point. Sent: a pair's, as they sent it - any worn piece of theirs (the pieces' numbers are each screen's own),
-/// and what was worn in front of it known only as nothing (WornThen empty) or as something (null: shown as they show it) -
-/// CumKeepSync.cs.</summary>
-internal readonly record struct KeptAnchor(bool Known, Vector3 Rest, Vector3 Normal, bool OwnSkin, int Model, int[]? WornThen, bool Sent = false);
-
 /// <summary>Where on a body a kept point goes, in this reading of its skin or in another. Used by name alone (Globals.cs).</summary>
 internal static class KeptAnchors {
     private const float KeptOnSkinMost = 0.02f;    // (m at rest: the skin's read a point every centimetre or so)
