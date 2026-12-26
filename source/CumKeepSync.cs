@@ -889,7 +889,7 @@ public sealed partial class Plugin {
         var territory = (uint)Client.TerritoryType;
         var set = k.Done is { } done && done.Territory == territory ? done : null;
         if(set == null) k.HandedTo = 0;   // (the zone before's: the one from here goes once it's whole)
-        else if(k.HandedTo != real || k.HandedVersion != set.Version) {
+        else if((k.HandedTo != real || k.HandedVersion != set.Version) && keptSyncGot.Count < 256) {   // (nobody taking them: later)
             k.HandedTo = real;
             k.HandedVersion = set.Version;
             k.HandedOwner = KeptOwnerOf(real);

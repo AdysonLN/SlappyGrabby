@@ -10,15 +10,15 @@ namespace GrabbySlappy;
 /// your no and your letting go arrive whatever else is going on. Words are left out whole, none is changed or added: to every version a
 /// word that isn't there is "off", "none" or "no". No game in here (tests/Contracts).</summary>
 internal static class StateTrim {
-    /// <summary>Never left out: your hands, what you refuse, letting go - and what's counted, or asked with a count: not there it's 0,
-    /// and once it's back it would be done over again.</summary>
+    /// <summary>Never left out: your hands, what you refuse ("duo" too: the no to a pair emote is in it), letting go -
+    /// and what's counted, or asked with a count: not there it's 0, and once it's back it would be done over again.</summary>
     private static readonly HashSet<string> Must = [
-        "v", "h", "ses", "lg", "tx", "nh", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animOn", "animNo", "rpk",
+        "v", "h", "ses", "lg", "tx", "nh", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animOn", "animNo", "rpk", "duo",
         "lc", "hswn", "yk", "ud", "cx", "cl", "cc", "rc", "fd", "hd", "kcr",
     ];
     /// <summary>What you agree to: after all the rest (not there: not agreed, what's going on by it ends).</summary>
     private static readonly HashSet<string> Yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk"];
-    /// <summary>Lists of people you refuse: if even they are too long, fewer of them.</summary>
+    /// <summary>Lists of people you refuse: if even they are too long, fewer of them - the last ones, mostly the newest.</summary>
     private static readonly HashSet<string> Refused = ["hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animNo"];
 
     /// <summary>It with as few words left out as it takes, the longest first.</summary>
@@ -43,14 +43,14 @@ internal static class StateTrim {
         Drop(name => !Must.Contains(name) && !Yes.Contains(name));
         Drop(Yes.Contains);
         for(var people = 32; size > most && people >= 8; people /= 2) {
-            for(var i = 0; i < words.Count; i++) if(Refused.Contains(words[i].Name)) words[i] = (words[i].Name, First(words[i].Text, people));
+            for(var i = 0; i < words.Count; i++) if(Refused.Contains(words[i].Name)) words[i] = (words[i].Name, Last(words[i].Text, people));
             size = words.Sum(Size) + 1;
         }
         return "{" + string.Join(',', words.Select(w => $"\"{w.Name}\":{w.Text}")) + "}";
     }
 
-    private static string First(string list, int count) {
+    private static string Last(string list, int count) {
         using var d = JsonDocument.Parse(list);
-        return "[" + string.Join(',', d.RootElement.EnumerateArray().Take(count).Select(one => one.GetRawText())) + "]";
+        return "[" + string.Join(',', d.RootElement.EnumerateArray().TakeLast(count).Select(one => one.GetRawText())) + "]";
     }
 }

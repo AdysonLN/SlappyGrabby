@@ -141,7 +141,7 @@ internal static class Arrive {
             return (text, gone);
         }
         string Of(int people, params string[] words) => string.Concat(words.Select(w => $",\"{w}\":[{string.Join(',', Enumerable.Range(0, people).Select(i => $"\"INVENTED{i:0000}\""))}]"));
-        const string Counts = "\"v\":1,\"h\":[],\"ses\":5,\"lg\":9,\"lc\":4,\"hswn\":3,\"yk\":2,\"ud\":[2,\"x\",4],\"cx\":3,\"cl\":[4,1],\"cc\":2,\"rc\":5,\"fd\":[1,0,0],\"hd\":[1,0,0],\"kcr\":7,\"nh\":1,\"rpk\":1,\"animOn\":1";
+        const string Counts = "\"v\":1,\"h\":[],\"ses\":5,\"lg\":9,\"lc\":4,\"hswn\":3,\"yk\":2,\"ud\":[2,\"x\",4],\"cx\":3,\"cl\":[4,1],\"cc\":2,\"rc\":5,\"fd\":[1,0,0],\"hd\":[1,0,0],\"kcr\":7,\"nh\":1,\"rpk\":1,\"animOn\":1,\"duo\":[\"x\",7,1,3,5,0,0]";
         string[] no = ["tx", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animNo"], yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk"];
         // (one that fits: as it is. Then the longest first, no more than it takes)
         var state = "{" + Counts + Of(3, no) + Of(3, yes) + ",\"ll\":\"" + new string('l', 500) + "\",\"l\":\"" + new string('\u624b', 300) + "\",\"cr\":0.5}";
@@ -156,7 +156,7 @@ internal static class Arrive {
         foreach(var word in no) if(!text.Contains(Of(20, word))) wrong.Add($"agreed to by many: \"{word}\" isn't all there");
         // (more people refused than there's room for: fewer of them, never none)
         (text, _) = Fit("{" + Counts + Of(900, no.Except(["tx"]).ToArray()) + Of(16, "tx") + "}", 7840);
-        using(var d = JsonDocument.Parse(text)) foreach(var word in no) if(!d.RootElement.TryGetProperty(word, out var list) || list.GetArrayLength() < 8) wrong.Add($"\"{word}\" gone with many refused");
+        using(var d = JsonDocument.Parse(text)) foreach(var word in no) if(!d.RootElement.TryGetProperty(word, out var list) || list.GetArrayLength() < 8) wrong.Add($"\"{word}\" gone with many refused"); else if(word != "tx") Is(wrong, $"the newest in \"{word}\"", list[list.GetArrayLength() - 1].GetString(), "INVENTED0899");
         using(var d = JsonDocument.Parse("{" + Counts + "}")) foreach(var word in d.RootElement.EnumerateObject()) if(!text.Contains($"\"{word.Name}\":{word.Value.GetRawText()}")) wrong.Add($"\"{word.Name}\" gone with many refused");
         Is(wrong, "one nobody can read", Fit2("{\"v\":1,"), "{\"v\":1,");
         string Fit2(string of) => (string)trim.GetMethod("Fit", Headless.Any)!.Invoke(null, [of, 1, new List<string>()])!;
