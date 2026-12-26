@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 /// <summary>Poses the hands of one character on whatever they hold: where the palm goes (HandPoserAim.cs), the arm to it, the fingers
 /// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own: the hands you see have one,
 /// the ghost of the hand under the mouse another. <paramref name="glance"/>: the ghost's, it leaves nothing on a measured body.</summary>
-internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, TestToy testToy,
+internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, TestToy testToy,
     MeasuredGlance? glance) {
     private Settings config => old.config;
 
@@ -161,7 +161,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(headLook > 0f && !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out headWas)) headLook = 0f;
         if(legs) {
             var kissedWas = BodyFor(actor).KissPosedFrame;
-            old.HandsLegs(actor, body, pose.Live, hands, rootAt, rootTurn, rootScale);
+            stances.HandsLegs(actor, body, pose.Live, hands, rootAt, rootTurn, rootScale);
             if(local && kissedWas != renderFrame && BodyFor(actor).KissPosedFrame == renderFrame) arms.ArmLegsTook();
         }
         // (what a hand blends in from / out to: the arm as the body now has it - crouched, bowed. From the arm as it was

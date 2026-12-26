@@ -181,7 +181,7 @@ public sealed partial class Plugin {
         // (...their own mouth still going on someone: that has their legs - before this, or after: not both)
         var busy = false;
         foreach(var (key, run) in oralRuns) if(key.On == from && run.Frame == renderFrame) { busy = true; break; }
-        if(!busy) KissStanceHoldOne(from);
+        if(!busy) stances.KissStanceHoldOne(from);
         crouching.DownOnce(from);
     }
 

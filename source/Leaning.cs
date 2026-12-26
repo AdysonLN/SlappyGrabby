@@ -38,7 +38,8 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
     /// <param name="Legs">The legs put where the spot wants them. False: they don't help.</param>
     /// <param name="PalmBack">An arm bent and swung to put its palm on a spot.</param>
     /// <param name="Done">What's been turned is kept track of.</param>
-    internal readonly record struct Limbs(LegsFor Legs, PalmOnto PalmBack, Posed Done);
+    /// <param name="EaseLick">How far the back reaches as the knees come down.</param>
+    internal readonly record struct Limbs(LegsFor Legs, PalmOnto PalmBack, Posed Done, Func<KissStance, bool, float, float> EaseLick);
     /// <param name="hang">How much of an arm's hang is given back to it after: less, folded forward by hand.</param>
     internal delegate bool LegsFor(nint actor, Body body, hkaPose* pose, int count, float unit, Vector3 lips, Vector3 goal, Vector3 facing, Lean lean, HashSet<int> touched, out float hang);
     internal delegate void PalmOnto(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, int side, Vector3 palmTo);
@@ -126,6 +127,13 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         steady[actor] = (renderFrame, local, raw);
         return local;
     }
+
+    /// <summary>Sat down - on the ground or a chair (the game's sitting): their legs stay as they are - nothing crouches or
+    /// kneels for a kiss or a grab; the back and the head still turn to it.</summary>
+    internal static unsafe bool Seated(nint actor) =>
+        actor != 0 && ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.InPositionLoop;
+
+    internal static unsafe Vector2 KissFlat(hkaPose* pose, float unit, int index) { var at = RestTransform(pose, index).At; return new Vector2(at.Z, at.Y) / unit; }
 
     internal static float KissUnit(Body body, hkaPose* pose, int count) {
         var hara = BoneIndex(body, pose, "n_hara");
@@ -259,7 +267,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
                 // (...and its reach for her none of it till 70% of the way down, all of it once there)
                 if(lean.Lick) lickReach = Math.Clamp((gotDown - 0.7f) / 0.3f, 0f, 1f);
             }
-            if(lean.Lick && down != null) lickReach = EaseLick(down, lean.Fresh, lickReach);
+            if(lean.Lick && down != null) lickReach = limbs.EaseLick(down, lean.Fresh, lickReach);
             // (a lick or a bob knelt down to: reach from where the hips will be once they're down, so the back and neck
             // don't bend further to make up for hips still sinking, then give it back as they land)
             if((lean.Lick || lean.Paced) && down != null && down.DoneFrame == renderFrame) hipsToGo = down.HipsToGo;
@@ -417,26 +425,6 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         if(!Read(pose, head, out headAt, out var headNow)) return;
         var back = Quaternion.Normalize(headWas * Quaternion.Inverse(headNow));
         if(float.IsFinite(back.W) && float.IsFinite(back.X)) RotateSubtree(body, pose, head, headAt, back, touched);
-    }
-    private const float KissLickReachTime = 0.8f;            // (how long the back's reach for her takes to ease in, getting down to lick, seconds)
-
-    /// <summary>Ease the reach in once a frame, slow at both ends, so the back doesn't lunge as the knees land.
-    /// A few frames without a spot: on from where it was. A new lick on knees left down: from the start again.</summary>
-    private static float EaseLick(KissStance down, bool fresh, float reach) {
-        if(fresh) {
-            if(down.DoneFrame == renderFrame) {
-                down.HipsToGo += down.HaraTo - down.HaraToShown;
-                down.HaraToShown = down.HaraTo;
-            }
-            down.LickPlanFrom = renderFrame;   // (plan for the hips' whole way next frame too: a hand's hold may have had the legs first this one)
-        }
-        var had = down.LickReachFrame >= 0 && !fresh ? down.LickReach : 0f;
-        if(down.LickReachFrame != renderFrame) {
-            reach = MathF.Min(reach, had + Math.Clamp(lastDt, 0.001f, 0.1f) / KissLickReachTime);
-            down.LickReach = reach;
-            down.LickReachFrame = renderFrame;
-        } else reach = MathF.Min(reach, had);
-        return SmoothStep(reach);
     }
 
     /// <summary>How far a turn is pitched about an axis (radians, the twist part of it: a positive one as

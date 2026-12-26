@@ -232,7 +232,7 @@ internal static class Program {
         }, 240, w => There(w, licks, clit, .03f));
         var on = 0;
         Case("a lick again, on knees still down", licks, note => {
-            licks.Go(40, t => { t.Leant = false; h.Call("KissStancesHold"); });
+            licks.Go(40, t => { t.Leant = false; h.Call("KissStancesHold|stances.KissStancesHold"); });
             note("between the two");
             HandOverKneel();
             licks.Go(60, t => t.Lean(new(clit, back, MathF.Min(1, on * Dt), Lick: true, LegsAt: clit, Paced: true, Fresh: on++ == 0)));

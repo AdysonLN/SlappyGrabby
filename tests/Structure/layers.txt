@@ -106,6 +106,7 @@
   Fact
   Kisses
   KissLink
+  KissStance
   Mouths
   OralLink
   PosedHands
@@ -572,6 +573,7 @@
   SoundFx
   Sounds
   SpotShifts
+  Stances
   StandardMovement
   StandardWhy
   StandingBody
@@ -685,7 +687,6 @@
   IdleFace.cs
   Interaction.cs
   Kiss.cs
-  KissLegs.cs
   LeadSwap.cs
   LeadWalk.cs
   LeanAgain.cs
@@ -939,6 +940,7 @@ plain data, handed from one to another:
   KeptPiece
   KeptPoint
   KeptStrand
+  KissStance
   MeasuredNeeds
   NpcLook
   OutBody

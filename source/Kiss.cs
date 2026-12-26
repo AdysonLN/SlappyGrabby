@@ -416,8 +416,6 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (nint Target, int Vertex, Vector2 Tilt, Vector2 Shown, int Sounds)> kissLast = ByAddress.Map<(nint Target, int Vertex, Vector2 Tilt, Vector2 Shown, int Sounds)>();     // (...and where - still, while easing out)
     private readonly HashSet<nint> kissSeen = new();
     private readonly List<nint> kissScratch = new();
-    private readonly Dictionary<int, hkQsTransformf> kissBefore = new();
-    private readonly HashSet<int> kissTouched = new();
 
     private unsafe void ApplyKiss() {
         var pairs = scene.Kisses;
@@ -484,7 +482,7 @@ public sealed partial class Plugin {
         HeadTrace("crouch");
         using(Time("kiss: tits")) ApplyTits();   // (after the crouch: its bob on top of it - the crouch would set the back and head again)
         HeadTrace("tits");
-        using(Time("kiss: stances held")) { HandsBowsLeft(); KissStancesHold(); }
+        using(Time("kiss: stances held")) { stances.HandsBowsLeft(); stances.KissStancesHold(); }
         HeadTrace("legs");
         using(Time("kiss: phones after")) ApplyPhonesLate();
         using(Time("kiss: hands after")) {

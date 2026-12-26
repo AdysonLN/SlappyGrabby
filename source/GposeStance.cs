@@ -48,7 +48,7 @@ public sealed partial class Plugin {
         while(stanceMoves.TryDequeue(out var move)) {
             var (from, to) = move;
             if(from == 0 || to == 0 || from == to) continue;
-            HandOver(from, to);
+            stances.HandOver(from, to);
             standing.MovedTo(from, to);   // (stepped up to something: there on the copy too)
             if(oralLegs.Remove(from, out var legs)) oralLegs[to] = legs;
             List<(nint From, nint On)>? keys = null;

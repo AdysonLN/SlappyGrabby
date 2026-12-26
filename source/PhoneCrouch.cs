@@ -80,16 +80,16 @@ public sealed partial class Plugin {
             if(!ObjectAlive(who) || PhoneLate(who)) continue;
             crouching.FirstIfDown(who);
             if(crouching.PosedEarly(who)) continue;
-            var bowing = BowingToHands(who);
+            var bowing = stances.BowingToHands(who);
             if(!bowing && !scene.Stances.Has(who)) continue;
-            if(HandsHaveLegs(who, StanceHands(who))) continue;
+            if(HandsHaveLegs(who, stances.StanceHands(who))) continue;
             if(!PutBackForLegs(who)) continue;
             if(bowing) {
                 var pose = Pose(who, out _);
-                HandsBowOut(who, HandBody(who), pose, Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length)));
+                stances.HandsBowOut(who, HandBody(who), pose, Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length)));
             }
-            KissStanceHoldOne(who);
-            LegsPosed(who);
+            stances.KissStanceHoldOne(who);
+            stances.LegsPosed(who);
         }
     }
 
