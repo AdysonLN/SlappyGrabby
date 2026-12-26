@@ -115,7 +115,7 @@ internal sealed partial class Holds {
                 // (resting on them in a DPS: not the mouse's - DpsRestHands.cs)
                 if(!locked && hold.DpsRest) continue;
                 // (the other hand's slap on its way: that ends by itself. Let go of as it sets off it was dropped, and never landed)
-                if(!locked && hold is { Slap: true, SlapHit: false }) continue;
+                if(!locked && hold is { Slap: true, Strike.SlapHit: false }) continue;
                 if(DpsHolds(hold)) continue;
                 hold.LetGo(HandRelease.Mouse);
             }
@@ -284,6 +284,19 @@ internal struct JoinedHands {
     internal bool MeetLead;               // this hand leads, else it follows
 }
 
+/// <summary>One slap from the click to the arm coming home.</summary>
+internal struct SlapRun {
+    internal bool SlapHit { get; private set; }
+    internal float SlapT;                 // (how far into the slap: from the click to the hit)
+    internal SlapSwing? Swing;            // (how the arm goes: SlapSwing.cs)
+    internal Action? SlapImpact;          // (the slap itself - the part's jolt, the ring - when the hand gets there)
+    internal int SlapId;                  // (a slap by hand: which one - sent to pairs, who play it too; 0: not a slap)
+    internal bool SlapGroup;              // (one of a group slap's two hands)
+    internal nint Slapper;                // (a pair's slap: whose hand it is - its side of the penis is theirs)
+
+    internal void Land() => SlapHit = true;
+}
+
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
@@ -302,6 +315,7 @@ public sealed partial class Plugin {
         internal ShaftGrip Grip = new();
         internal LooseGrip Wrap = new();
         internal JoinedHands Joined;
+        internal SlapRun Strike;
         public DateTime PlacedAt = DateTime.UtcNow;   // (when it took hold: the one placed last is the undress key's)
         public int Side;                    // 0 = left hand, 1 = right hand
         public nint Actor;                  // whose part
@@ -319,7 +333,7 @@ public sealed partial class Plugin {
             Releasing = true;
             if(why is HandRelease.GrabEnded or HandRelease.DpsEnded or HandRelease.Replaced or HandRelease.LastHand)
                 LetPartGo(this);
-            else if(why == HandRelease.SlapLanded) SlapHit = true;
+            else if(why == HandRelease.SlapLanded) Strike.Land();
             else if(why == HandRelease.Test) LetPartGo(this, squeezeOnly: true);
         }
 
@@ -370,13 +384,6 @@ public sealed partial class Plugin {
         public Matrix4x4 WantedHand;        // the hand as posed last frame (before Customize+'s turns were cancelled), model space
         public bool HasWantedHand;
         public bool Slap;                   // a slap: in fast, the hit at the end of the swing, straight back out
-        public bool SlapHit { get; private set; }
-        public float SlapT;                 // (how far into the slap: from the click to the hit)
-        public SlapSwing? Swing;            // (how the arm goes: SlapSwing.cs)
-        public Action? SlapImpact;          // (the slap itself - the part's jolt, the ring - when the hand gets there)
-        public int SlapId;                  // (a slap by hand: which one - sent to pairs, who play it too; 0: not a slap)
-        public bool SlapGroup;              // (one of a group slap's two hands)
-        public nint Slapper;                // (a pair's slap: whose hand it is - its side of the penis is theirs)
         public bool Stroking;                // a hand DPS's (HandDps.cs): the shaft isn't stilled by it - it moves as animated and is tugged by the strokes
         public bool Pat;                    // a hand DPS on a flaccid penis (PenisPat.cs): an open palm patting it from above, not stroking
         public bool Loose;                  // an ear / the tail: GripPointWorld / ShaftDirWorld are where the hand holds it (not the penis's chain)
@@ -1006,7 +1013,7 @@ public sealed partial class Plugin {
     /// <summary>A slap on the penis: from the side - the palm flat against the shaft, coming from your side of it.</summary>
     private void SlapShaftSide(HandHold hold) {
         if(!hold.Slap || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis || !hold.Grip.HasChain) return;
-        var slapperAt = hold.Slapper;
+        var slapperAt = hold.Strike.Slapper;
         if(slapperAt == 0 && SelfActor() is { } me) slapperAt = me.Address;
         if(slapperAt == 0 || !ObjectAlive(slapperAt)) return;
         // (its side: across it, level - square to the shaft and their body's up - the one your slapping hand's on)
@@ -1301,7 +1308,7 @@ public sealed partial class Plugin {
         for(var side = 0; side < 2; side++) {
             if(set[side] is not { } hold) continue;
             hold.OwnerOut = PassedOut.Is(owner);
-            if(hold.Slap) { if(SlapStep(hold, lastDt)) hold.SlapImpact = null; }
+            if(hold.Slap) { if(SlapStep(hold, lastDt)) hold.Strike.SlapImpact = null; }
             else hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -lastDt / ReleaseTime : lastDt / HandPoser.ReachTime), 0, 1);
             if(!hold.Releasing || hold.Weight > 0) continue;
             set.Drop(side);

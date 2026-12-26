@@ -149,7 +149,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
         set.SlapTurns = -1;
         if(!preview && !afterKiss && set.CrouchedNow == null)
             for(var one = 0; one < 2 && set.SlapTurns < 0; one++)
-                if(hands[one] is { Slap: true, SlapHit: false } slapping && (hands[1 - one] == null || slapping.Swing?.Turned > 0) && slapping.Actor != actor && UpperBodyFree(actor, body, pose, one)) {
+                if(hands[one] is { Slap: true, Strike.SlapHit: false } slapping && (hands[1 - one] == null || slapping.Strike.Swing?.Turned > 0) && slapping.Actor != actor && UpperBodyFree(actor, body, pose, one)) {
                     set.SlapTurns = one;
                     StartUpperBody(actor, body, pose, starts);
                 }
@@ -231,8 +231,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
         if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && old.ObjectAlive(hold.Actor) &&
            old.HoldHandLeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) { hold.Weight = 0; return false; }
         if(slapHits) {
-            try { hold.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex})"); }
-            hold.SlapImpact = null;
+            try { hold.Strike.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex})"); }
+            hold.Strike.SlapImpact = null;
         }
         var s = SideName[side];
         int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
@@ -667,9 +667,9 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
             return;
         }
         // blend in / out: between the animation's arm and ours
-        var w = hold.Slap && !hold.SlapHit ? hold.Weight : SmoothStep(hold.Weight);
+        var w = hold.Slap && !hold.Strike.SlapHit ? hold.Weight : SmoothStep(hold.Weight);
         var blendsFrom = set.BlendFrom;
-        if(hold is { Slap: true, Swing: { } swinging }) {
+        if(hold is { Slap: true, Strike.Swing: { } swinging }) {
             // (the arm's on the spot: each joint swung back from there, the body a little with it)
             var heading = Read(pose, BoneIndex(body, pose, "j_sebo_c"), out _, out var chestIs) ? Quaternion.Normalize(chestIs * Quaternion.Inverse(RestTurn(pose, BoneIndex(body, pose, "j_sebo_c")))) : Quaternion.Identity;
             var away = old.SwingSlap(body, pose.Live, side, hold, swinging, -solve.PalmFace, heading, rootScale.Y, touched);
@@ -687,10 +687,10 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
                         if(BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) set.BlendFrom[index] = *bone;
                 }
             }
-            if(!hold.SlapHit && old.SlapFrom(body, pose.Live, swinging) is { } armWas) blendsFrom = armWas;
+            if(!hold.Strike.SlapHit && old.SlapFrom(body, pose.Live, swinging) is { } armWas) blendsFrom = armWas;
         }
         if(w < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), blendsFrom, touched, w);
-        if(hold is { Slap: true, Swing: { } slapWay }) old.SlapNote(body, pose.Live, Subtree(body, pose, ArmTop(body, pose, side, upper)), slapWay);
+        if(hold is { Slap: true, Strike.Swing: { } slapWay }) old.SlapNote(body, pose.Live, Subtree(body, pose, ArmTop(body, pose, side, upper)), slapWay);
         // Customize+'s own turns on the arm bones (carried down to the hand and fingers) undone, so the arm is
         // drawn just as posed here. After the blend - so what's measured next frame (the hand as wanted against as
         // drawn) is the arm as it really is - and blended in / out with it: letting go, its turns come back

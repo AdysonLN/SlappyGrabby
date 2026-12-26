@@ -112,24 +112,24 @@ public sealed partial class Plugin {
 
     /// <summary>A slap's time on. True: this frame's the hit - drawn just there, whatever the frame rate.</summary>
     internal static bool SlapStep(HandHold hold, float dt) {
-        var swing = hold.Swing ??= SlapSwing.For(SlapKindFor(ZoneDef.All[hold.Zone].Kind), hold.SlapGroup ? hold.SlapId - hold.Side : hold.SlapId, false);
-        if(hold.SlapHit) {
+        var swing = hold.Strike.Swing ??= SlapSwing.For(SlapKindFor(ZoneDef.All[hold.Zone].Kind), hold.Strike.SlapGroup ? hold.Strike.SlapId - hold.Side : hold.Strike.SlapId, false);
+        if(hold.Strike.SlapHit) {
             swing.After += dt;
             hold.Weight = swing.WeightAfter;
             return false;
         }
-        hold.SlapT += dt;
-        if(hold.SlapT < swing.Kind.Takes) { hold.Weight = swing.WeightBefore(hold.SlapT); return false; }
-        (hold.SlapT, hold.Weight, swing.After) = (swing.Kind.Takes, 1, 0);
+        hold.Strike.SlapT += dt;
+        if(hold.Strike.SlapT < swing.Kind.Takes) { hold.Weight = swing.WeightBefore(hold.Strike.SlapT); return false; }
+        (hold.Strike.SlapT, hold.Weight, swing.After) = (swing.Kind.Takes, 1, 0);
         hold.LetGo(HandRelease.SlapLanded);
         return true;
     }
 
     /// <summary>A new slap with that hand, its last one hardly over: on from where the arm is.</summary>
     private void SlapAfter(HandHold hold, HandHold? before) {
-        if(before is not { Slap: true, Swing: { Posed: { } posed } last } || renderFrame - last.PosedFrame > 3 || before.Weight < .05f) return;
-        hold.Swing = SlapSwing.For(SlapKindFor(ZoneDef.All[hold.Zone].Kind), hold.SlapGroup ? hold.SlapId - hold.Side : hold.SlapId, true);
-        hold.Swing.From = posed;
+        if(before is not { Slap: true, Strike.Swing: { Posed: { } posed } last } || renderFrame - last.PosedFrame > 3 || before.Weight < .05f) return;
+        hold.Strike.Swing = SlapSwing.For(SlapKindFor(ZoneDef.All[hold.Zone].Kind), hold.Strike.SlapGroup ? hold.Strike.SlapId - hold.Side : hold.Strike.SlapId, true);
+        hold.Strike.Swing.From = posed;
     }
 
     /// <summary>(The arm posed on the spot) each joint swung back from there. Returns how far the body's turned away with it.</summary>
@@ -152,15 +152,15 @@ public sealed partial class Plugin {
         var axis = SafeNormal(Vector3.Cross(palmAt - shoulder, outward), Vector3.UnitX);
         var thumb = SafeNormal(Vector3.Cross(fingers, palm), Vector3.UnitX);
         void Turn(int root, Vector3 at, Vector3 about, float by) { if(MathF.Abs(by) > 1e-5f && float.IsFinite(by)) RotateSubtree(body, pose, root, at, Quaternion.CreateFromAxisAngle(about, by), touched); }
-        var bend = swing.Fingers(hold.SlapHit, hold.SlapHit ? swing.After : swing.Kind.Takes - hold.SlapT);
+        var bend = swing.Fingers(hold.Strike.SlapHit, hold.Strike.SlapHit ? swing.After : swing.Kind.Takes - hold.Strike.SlapT);
         foreach(var finger in Fingers) Curl(body, pose, new[] { $"j_{finger}_a_{s}", $"j_{finger}_b_{s}", $"iv_{finger}_c_{s}" }, palm, bend, touched);
-        if(hold.SlapHit) {
+        if(hold.Strike.SlapHit) {
             var (kick, off) = swing.Since(swing.After);
             Turn(hand, wrist, thumb, kick);
             Turn(upper, shoulder, axis, off / MathF.Max(Vector3.Cross(axis, palmAt - shoulder).Length() * size, .12f));
             return 0;
         }
-        var turns = swing.Before(swing.Kind.Takes - hold.SlapT);
+        var turns = swing.Before(swing.Kind.Takes - hold.Strike.SlapT);
         Turn(hand, wrist, thumb, turns.Wrist);
         Turn(fore, elbow, SlapHinge(SafeNormal(elbow - shoulder, -Vector3.UnitY), SafeNormal(wrist - elbow, Vector3.UnitZ), outward), turns.Elbow);
         Turn(upper, shoulder, axis, turns.Upper);

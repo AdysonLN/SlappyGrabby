@@ -836,7 +836,7 @@ public sealed partial class Plugin {
     internal static int SlapSide(ImGuiMouseButton button) => button == ImGuiMouseButton.Right ? 1 : 0;
 
     /// <summary>Your hands with a slap that hasn't touched yet: 1 the left, 2 the right.</summary>
-    private int SlapsSwinging => (hands[0] is { Slap: true, SlapHit: false } ? 1 : 0) | (hands[1] is { Slap: true, SlapHit: false } ? 2 : 0);
+    private int SlapsSwinging => (hands[0] is { Slap: true, Strike.SlapHit: false } ? 1 : 0) | (hands[1] is { Slap: true, Strike.SlapHit: false } ? 2 : 0);
 
     /// <summary>The other hand's button just went down, this single press still young: one click rolled into the next.</summary>
     private bool SlapRolled(Press p, double now) => p is { Approaching: false, Pair: null } && now - p.StartTime < SlapRollTime && handClicked[1 - SlapSide(p.Button)];
@@ -903,10 +903,10 @@ public sealed partial class Plugin {
 
     /// <summary>A slap cut short - that hand's wanted for something else: it lands now, never silently gone.</summary>
     internal static void SlapLandsNow(HandHold? hold) {
-        if(hold is not { Slap: true, SlapHit: false }) return;
+        if(hold is not { Slap: true, Strike.SlapHit: false }) return;
         hold.LetGo(HandRelease.SlapLanded);
-        try { hold.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex})"); }
-        hold.SlapImpact = null;
+        try { hold.Strike.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex})"); }
+        hold.Strike.SlapImpact = null;
     }
 
     /// <summary>What's been slapped takes it, where a plain hand on the skin pulls nothing: a thigh twists round itself, the way the
@@ -979,7 +979,7 @@ public sealed partial class Plugin {
     private void RemoteSlapHit(RemotePlayer remote, HandHold hold) {
         if(!ObjectAlive(hold.Actor)) return;
         if(Objects.LocalPlayer is { } slapped && slapped.Address == hold.Actor) Count(ref config.StatSlapsTaken);
-        ownToys.ToyHitNote(ToyHit.Slap, hold.Slapper, hold.Actor, config.Strength * HandSlapBoost);   // (your toy: if it's you slapped)
+        ownToys.ToyHitNote(ToyHit.Slap, hold.Strike.Slapper, hold.Actor, config.Strength * HandSlapBoost);   // (your toy: if it's you slapped)
         // (anywhere on the skin, or a part that isn't to be found just now: no part to jolt - but it's heard, where the hand is)
         if(!TargetFor(hold.Actor, hold.Zone, out var t)) {
             var there = hold.IntendedPalm != Vector3.Zero ? hold.IntendedPalm : hold.SurfaceWorld;
@@ -993,7 +993,7 @@ public sealed partial class Plugin {
         if(spring.Zone.Chains != null) { spring.BendDir = t.Outward; spring.BendUp = t.BodyUp; }
         GrabRules.Slap(spring, into, t.Outward, t.SpinAxis, t.Size, Strength * HandSlapBoost, random);
         var partner = PartnerZone(t.Zone);
-        if(!hold.SlapGroup && partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
+        if(!hold.Strike.SlapGroup && partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
             GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength * 0.35f * HandSlapBoost, random);
         SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, null, -1, t.Centre, SlapCameFrom(hold, t.Centre), hold.OutwardWorld);
         RemoteSlapHeard(remote, hold, t.Centre);
@@ -1001,10 +1001,10 @@ public sealed partial class Plugin {
 
     /// <summary>The slapper's shoulders, about - gone meanwhile: from right in front of it.</summary>
     private Vector3 SlapCameFrom(HandHold hold, Vector3 spot) =>
-        hold.Slapper != 0 && ObjectAlive(hold.Slapper) ? ActorAt(hold.Slapper) + Vector3.UnitY * 1.2f : spot + SafeNormal(hold.OutwardWorld, Vector3.UnitZ);
+        hold.Strike.Slapper != 0 && ObjectAlive(hold.Strike.Slapper) ? ActorAt(hold.Strike.Slapper) + Vector3.UnitY * 1.2f : spot + SafeNormal(hold.OutwardWorld, Vector3.UnitZ);
 
     private void RemoteSlapHeard(RemotePlayer remote, HandHold hold, Vector3 at) {
-        if(hold.SlapGroup && hold.Side == 1) return;   // (a group slap: the left hand's sound is the one)
+        if(hold.Strike.SlapGroup && hold.Side == 1) return;   // (a group slap: the left hand's sound is the one)
         var now = DateTime.UtcNow;
         if((now - remote.SlapSoundsFrom).TotalSeconds > 1) { remote.SlapSoundsFrom = now; remote.SlapSounds = 0; }
         if(++remote.SlapSounds > 5) return;
@@ -1120,11 +1120,11 @@ public sealed partial class Plugin {
         for(var s = 0; s < 2; s++) {
             if(hands[s] is not { } swung || swung == before[s]) continue;
             swung.Slap = true;
-            swung.SlapId = ++slapCounter;   // (pairs see it too: RemoteHands.cs)
-            swung.SlapGroup = pair != null;
+            swung.Strike.SlapId = ++slapCounter;   // (pairs see it too: RemoteHands.cs)
+            swung.Strike.SlapGroup = pair != null;
             SlapAfter(swung, before[s]);
             SlapLeaves(s, before[s]);
-            if(first) { swung.SlapImpact = hit; first = false; }
+            if(first) { swung.Strike.SlapImpact = hit; first = false; }
             SlapShaftSide(swung);
         }
         if(first) return false;   // (no hand went - shouldn't be)

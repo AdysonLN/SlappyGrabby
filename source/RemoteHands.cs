@@ -385,7 +385,7 @@ public sealed partial class Plugin {
                 if(!first) text.Append(',');
                 first = false;
                 text.Append("{\"s\":").Append(hold.Side).Append(",\"to\":\"").Append(to).Append("\",\"z\":").Append(hold.Zone);
-                if(hold.SlapId != 0) text.Append(",\"sl\":").Append(hold.SlapId).Append(hold.SlapGroup ? ",\"sg\":1" : string.Empty);   // (a slap by hand)
+                if(hold.Strike.SlapId != 0) text.Append(",\"sl\":").Append(hold.Strike.SlapId).Append(hold.Strike.SlapGroup ? ",\"sg\":1" : string.Empty);   // (a slap by hand)
                 if(hold.Grip.HasChain) text.Append(",\"g\":").Append(F(MathF.Round(hold.Grip.GripT * 50) / 50));
                 if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Hair) text.Append(HairHoldState(hold));
                 // (the tail: where along it and where the hand has it, as you see it - their screen bends it there too. Dragging
@@ -860,12 +860,12 @@ public sealed partial class Plugin {
                 var hold = remote.Hands[side];
                 var w = remote.Owner != 0 && config.Enabled ? remote.Wanted[side] : null;
                 // (a new slap by hand: it goes, even with the last one's hand still on its way back)
-                var newSlap = w is { SlapId: not 0 } && hold?.SlapId != w.SlapId;
+                var newSlap = w is { SlapId: not 0 } && hold?.Strike.SlapId != w.SlapId;
                 // (let go, and only kept till their body's back up: the next one goes on from there)
                 if(w != null && hold is { Releasing: true, Told: not null, Weight: <= 0 }) { remote.Hands.Drop(side); hold = null; }
                 // (the one before is just about to land here - theirs has: that first. Far from it yet: it lands now)
-                if(newSlap && hold is { Slap: true, SlapHit: false } landing) {
-                    if((landing.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.SlapT < .16f) continue;
+                if(newSlap && hold is { Slap: true, Strike.SlapHit: false } landing) {
+                    if((landing.Strike.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.Strike.SlapT < .16f) continue;
                     SlapLandsNow(landing);
                 }
                 if(hold is { Releasing: true } && !newSlap) {
@@ -914,14 +914,14 @@ public sealed partial class Plugin {
                     if(w.SlapId != 0) {
                         // their slap: the swing played here too - the jolt and the sound when the hand lands
                         hold.Slap = true;
-                        hold.SlapId = w.SlapId;
-                        hold.SlapGroup = w.SlapGroup;
-                        hold.Slapper = remote.Owner;
+                        hold.Strike.SlapId = w.SlapId;
+                        hold.Strike.SlapGroup = w.SlapGroup;
+                        hold.Strike.Slapper = remote.Owner;
                         hold.Weight = 0;
                         SlapAfter(hold, remote.Hands[side]);
                         var slapping = hold;
                         var by = remote;
-                        hold.SlapImpact = () => RemoteSlapHit(by, slapping);
+                        hold.Strike.SlapImpact = () => RemoteSlapHit(by, slapping);
                     }
                     if(w.Finger) {
                         hold.Finger = true;
