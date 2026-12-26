@@ -661,7 +661,7 @@ public sealed partial class Plugin {
         ByAddress.MakeRoom(kissShares, 64, kisser);
         // (kept while the two stand where they stood: mouths move as they lean in - where they stand doesn't)
         if(kissShares.TryGetValue(kisser, out var had) && had.Target == target && had.Legs == legs && had.Frame >= renderFrame - 30 &&
-           (!had.Ok || had.Found.TheirLegs == (KissCrouchOf(target) && crouching.Level(target) <= 0.001f && !Seated(target) && !carryPosed.Contains(target) && !carryCarriers.Contains(target))) &&
+           (!had.Ok || had.Found.TheirLegs == (KissCrouchOf(target) && crouching.Level(target) <= 0.001f && !Seated(target) && !scene.InCarryPose(target))) &&
            Root(kisser, out var atNow, out _, out _) && Root(target, out var theirNow, out _, out _) &&
            // (one of them on the move: not worked out all over again every frame - a few times a second at most)
            ((Vector3.Distance(atNow, had.Mine) < 0.05f && Vector3.Distance(theirNow, had.Theirs) < 0.05f) || renderFrame - had.Made < 20)) {
@@ -679,10 +679,10 @@ public sealed partial class Plugin {
     private unsafe bool KissShareFind(nint kisser, nint target, Vector3 mine, Vector3 theirs, bool legs, out KissShared found, out Vector3 mineAt, out Vector3 theirsAt) {
         found = default; theirsAt = default; mineAt = default;
         // (carried, or carrying: their bodies aren't where they stand - nothing to share out by height; as before)
-        if(carryPosed.Contains(kisser) || carryCarriers.Contains(kisser) || carryPosed.Contains(target) || carryCarriers.Contains(target)) return false;
+        if(scene.InCarryPose(kisser) || scene.InCarryPose(target)) return false;
         if(!KissSideOf(kisser, out var a, out var sizeA, out mineAt, out var uprightA) || !KissSideOf(target, out var b, out var sizeB, out theirsAt, out var uprightB)) return false;
         if(!uprightA || !uprightB) return false;
-        var theirLegs = KissCrouchOf(target) && crouching.Level(target) <= 0.001f && !Seated(target) && !carryPosed.Contains(target) && !carryCarriers.Contains(target);
+        var theirLegs = KissCrouchOf(target) && crouching.Level(target) <= 0.001f && !Seated(target) && !scene.InCarryPose(target);
         // side on: you at 0 looking along +x; they stand facing you, their mouth as far off as the two mouths are now
         Vector2 lipsA = a.Hara + a.S0 + a.S1 + a.S2 + a.S3 + a.S4, lipsB = b.Hara + b.S0 + b.S1 + b.S2 + b.S3 + b.S4;
         var gap = MathF.Max(new Vector2(theirs.X - mine.X, theirs.Z - mine.Z).Length(), 0.02f);

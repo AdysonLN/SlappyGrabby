@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // (Debug logging on) fingers shaking: each posed character's fingers, against their own hand, watched frame to frame as
 // we leave them. Going back and forth (a move one way, then back the other way, over and over) is logged now and then
 // with what posed that character this frame - to find which part of the plugin fights which.
-internal sealed class JitterWatch(Scene scene, Crouching crouching, WatchPeople people, WatchPoses poses, IReadOnlySet<nint> carryCarriers,
+internal sealed class JitterWatch(Scene scene, Crouching crouching, WatchPeople people, WatchPoses poses,
     IReadOnlySet<nint> leashCancelled, Func<nint, bool> bowed, Func<nint, bool> leashFists, string[] sideNames) {
     private sealed class FingerTrack {
         public readonly Vector3[] Last = new Vector3[6], Move = new Vector3[6];
@@ -65,8 +65,9 @@ internal sealed class JitterWatch(Scene scene, Crouching crouching, WatchPeople 
     }
 
     private unsafe void WatchLegs(int frozen) {
-        var seen = new HashSet<nint>(carryCarriers);
-        seen.UnionWith(poses.Carried);
+        var seen = new HashSet<nint>(scene.CarrierCount);
+        scene.AddCarriersTo(seen);
+        scene.AddCarriedTo(seen);
         foreach(var actor in seen) {
             if(!Presence.Has(actor)) continue;
             var pose = Pose(actor, out _);
@@ -78,7 +79,7 @@ internal sealed class JitterWatch(Scene scene, Crouching crouching, WatchPeople 
             if(frozen > 0) track.Frozen++;
             if(Vector3.Distance(rootAt, track.At) > 0.002f) track.Walking++;
             track.At = rootAt;
-            track.Posed = (carryCarriers.Contains(actor) ? "carrying " : "") + (poses.Carried.Contains(actor) ? "carried " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
+            track.Posed = (scene.Carrier(actor) ? "carrying " : "") + (scene.CarryMoved(actor) ? "carried " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
                 (poses.Kiss.ContainsKey(actor) ? "kissing " : "") + (bowed(actor) ? "hands-bow " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
                 (scene.Posed.Has(actor) ? "hands " : "") + (poses.Phone.ContainsKey(actor) ? "phone " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "");
             var undo = Quaternion.Inverse(hipsTurn);

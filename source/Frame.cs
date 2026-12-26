@@ -155,7 +155,7 @@ public sealed partial class Plugin {
                 new("jiggle", () => {
                     // (the test prop and the toybox have strokes of their own, even outside a DPS)
                     var strokesPossible = scene.Dps.Count != 0 || testToy.Actor != 0 || toyPosing.HasStandIns;
-                    jiggles.ApplyJiggle(slapsFelt, strokesPossible, carryCarriers.Count, carryPosed.Count);
+                    jiggles.ApplyJiggle(slapsFelt, strokesPossible, scene.CarrierCount, scene.CarriedCount);
                     MeasuredBodies.Jiggled();
                 }),
                 new("remote clamps", () => toysOnBodies.PoseClamps(ToysBuzzing, clock.Elapsed.TotalSeconds)),

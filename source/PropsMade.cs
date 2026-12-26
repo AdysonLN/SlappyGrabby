@@ -75,7 +75,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A kiss, a mouth that's busy, someone being carried: the head's theirs.</summary>
-    private bool RpHeadTaken(nint who) => faces.Busy(who) || carryPosed.Contains(who);
+    private bool RpHeadTaken(nint who) => faces.Busy(who) || scene.CarryMoved(who);
 
     /// <summary>A phone has turned them to its lens this frame.</summary>
     private bool RpOnLens(nint who) => phoneTurnedAt.TryGetValue(who, out var turned) && turned == renderFrame;

@@ -162,7 +162,7 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
         var dps = 0;
         foreach(var d in scene.Dps) if(d.From == actor || d.On == actor) dps++;
         return ((scene.Posed.Has(actor) ? "hands " : "") + (poses.Kiss.ContainsKey(actor) ? "kissing " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
-            (poses.Carry.ContainsKey(actor) ? "carrying " : "") + (poses.Carried.Contains(actor) ? "carried " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
+            (poses.Carry.ContainsKey(actor) ? "carrying " : "") + (scene.CarryMoved(actor) ? "carried " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
             (poses.Phone.ContainsKey(actor) ? "phone " : "") + (seated(actor) ? "sat " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "") +
             (dps > 0 ? $"dps x{dps} " : "")).Trim();
     }

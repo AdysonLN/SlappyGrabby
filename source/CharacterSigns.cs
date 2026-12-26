@@ -181,7 +181,7 @@ public sealed partial class Plugin {
             || (who != self && remote == null && holds.Others.TryGetValue(who, out var held) && held[side] != null)
             || (HoldingPhone(who, remote) ? side == PhoneSideOf(who) : phoneWeight.ContainsKey(who)) || signWeight.ContainsKey(who)
             || leashFistPosed.ContainsKey((who, side)) || carryWeight.ContainsKey(who)
-            || carryPosed.Contains(who) || carryCarriers.Contains(who) || BalloonDangles(who);
+            || scene.InCarryPose(who) || BalloonDangles(who);
         void Want(nint who, SignChoice? choice, RemotePlayer? remote, ActorOne? actor = null) {
             if(who == 0 || choice == null || choice.Kind == Gesture.None || !ObjectAlive(who) || !SignAllowed(who, choice.Kind)) return;
             if(PairedSign(choice.Kind)) {

@@ -483,7 +483,7 @@ public sealed partial class Plugin {
     /// they stay down after, as after a kiss.</summary>
     internal unsafe void HandsLegs(nint actor, Body body, hkaPose* pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
         using var timing = Time("hands: legs");
-        if(pose->Skeleton == null || carryPosed.Contains(actor) || carryCarriers.Contains(actor)) return;
+        if(pose->Skeleton == null || scene.InCarryPose(actor)) return;
         // (whether they crouch and kneel to a grab: each one's own setting - yours here, a pair's as they sent it)
         // (...an actor of yours, anyone posed in GPose: as their settings have it - yours, till they've their own)
         var crouches = SelfActor() is { } me && me.Address == actor ? config.GrabCrouchOn : RemoteFor(actor) is { } pair ? pair.GrabCrouch
@@ -658,7 +658,7 @@ public sealed partial class Plugin {
         {
             if(!kissStances.TryGetValue(who, out var stance)) return;
             if(stance.DoneFrame == renderFrame) return;   // (kissing: done with the kiss)
-            if(!ObjectAlive(who) || carryPosed.Contains(who) || carryCarriers.Contains(who)) { kissStances.Remove(who); return; }
+            if(!ObjectAlive(who) || scene.InCarryPose(who)) { kissStances.Remove(who); return; }
             var pose = Pose(who, out _);
             if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
             var body = HandBody(who);
@@ -690,7 +690,7 @@ public sealed partial class Plugin {
     /// <param name="fromStart">(Before the hands) every bone put back as the game had it first - a pose the
     /// game didn't pose again (paused GPose) is last frame's crouch and hands, else, and the hands would start from those.</param>
     private unsafe void LegsByHand(nint who, float level, bool fromStart) {
-        if(carryPosed.Contains(who) || carryCarriers.Contains(who)) return;
+        if(scene.InCarryPose(who)) return;
         if(kissStances.TryGetValue(who, out var stance) && stance.DoneFrame == renderFrame) {   // (theirs to change, below: not asked of the scene)
             // (the legs were put where they are already this frame - under a kiss, a grab: where the wheel has them, for the next)
             if(level > 0.001f) { stance.From = stance.To = Crouching.Legs(level); stance.KissedFrame = renderFrame; stance.Held = false; }

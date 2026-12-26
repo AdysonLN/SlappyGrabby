@@ -207,7 +207,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
         unsafe {
             cages = new Cages(() => mainConfig.Cages, RemoteFor, who => SceneMode && actorSettings.Own(who) is { } own ? own : null, SettingsFor, HipFrame);
-            leaning = new Leaning(crouching, scene, new(LipsClicked, who => SelfActor() is { } me && me.Address == who ? hands : RemoteFor(who)?.Hands, who => carryPosed.Contains(who) || carryCarriers.Contains(who)),
+            leaning = new Leaning(crouching, scene, new(LipsClicked, who => SelfActor() is { } me && me.Address == who ? hands : RemoteFor(who)?.Hands, scene.InCarryPose),
                 new(LeanLegs, CarryReachOnce, KissDone), Time);
         }
         SkinMoves moves;
@@ -220,9 +220,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         faceRecorder = new FaceRecorder(scene, SelfActor);
         expressionCapture = new ExpressionCapture(SelfActor, who => faces.Of(who) != null);
         var people = new WatchPeople(SelfActor, Who, NameOf);
-        var poses = new WatchPoses(kissWeight, carryWeight, carryPosed, phoneWeight);
+        var poses = new WatchPoses(kissWeight, carryWeight, phoneWeight);
         snapWatch = new SnapWatch(scene, people, poses, handsBow, () => kissMine?.Actor ?? 0, () => hands, () => handLock);
-        jitterWatch = new JitterWatch(scene, crouching, people, poses, carryCarriers, leashCancelled, handsBowLast.ContainsKey,
+        jitterWatch = new JitterWatch(scene, crouching, people, poses, leashCancelled, handsBowLast.ContainsKey,
             actor => leashFistPosed.ContainsKey((actor, 0)) || leashFistPosed.ContainsKey((actor, 1)), SideName);
         headWatch = new HeadWatch(scene, crouching, people, poses, new(oralRuns, who => dpsBender!.Metres(who, out var eased) ? eased : null, who => dpsBender!.MetresRaw(who, out var raw) ? raw : null, leaning.LipsNow, who => openMouths!.Now(who)), Seated);
         floorDebug = new FloorDebug(people, FloorUnder, CumFloor, () => UiScale);
@@ -324,7 +324,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), AnimByOther, Who);
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
         dangles = new Dangles(scene, lineUps, remotes, actorSettings, new(MineFor, BalloonDangles, IsActor,
-            who => carryPosed.Contains(who) || carryCarriers.Contains(who), (who, zone) => AnyHandOn(who, zone)?.Stroking,
+            scene.InCarryPose, (who, zone) => AnyHandOn(who, zone)?.Stroking,
             DangleHands, CarryLooseWithin, () => SceneMode, () => InPvPMatch, () => InCutscene));
         toysOnBodies = MakeToysOnBodies();
         surfaceLook = new SurfaceLook(overlay, picture, GhostHostReady, RpSpotUnder, IsStandIn);

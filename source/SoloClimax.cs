@@ -215,7 +215,7 @@ public sealed partial class Plugin {
     /// stay where they stand; a hand fingering its own body goes with the hips.</summary>
     private unsafe void SoloBuildBody(nint actor, Holds.Slots? handSet, double t) {
         var e = SoloEnv(t);
-        if(e <= 0.002f || carryPosed.Contains(actor) || carryCarriers.Contains(actor)) return;
+        if(e <= 0.002f || scene.InCarryPose(actor)) return;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         var body = HandBody(actor);

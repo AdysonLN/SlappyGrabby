@@ -144,7 +144,7 @@ public sealed partial class Plugin {
     private readonly ShaftNotes shaftNotes;
     private readonly DpsRecording dpsRecording;
     private readonly DpsBender dpsBender;
-    private DpsBender MakeDpsBender() => new(scene, holeSpots, measuredTips, holeFits, dpsRecording, shaftNotes, dpsSounds, new(OralOnPussy, (from, on) => !(titsLead.TryGetValue(from, out var lead) && lead != on) && titsBent.Add(from), carryPosed.Contains,
+    private DpsBender MakeDpsBender() => new(scene, holeSpots, measuredTips, holeFits, dpsRecording, shaftNotes, dpsSounds, new(OralOnPussy, (from, on) => !(titsLead.TryGetValue(from, out var lead) && lead != on) && titsBent.Add(from), scene.CarryMoved,
         CarryLooseWithin, knots.DpsKnot));
 
     // ---- the test toy (DpsProp.cs)

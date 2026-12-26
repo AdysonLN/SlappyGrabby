@@ -133,7 +133,7 @@ internal sealed unsafe partial class HandPoser {
     private unsafe bool HandsTwist(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool may) {
         using var timing = old.Time("hands: twist");
         var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : old.RemoteFor(actor)?.GrabTwist ?? true;
-        if(!may || old.carryPosed.Contains(actor) || old.carryCarriers.Contains(actor) || old.kissWeight.ContainsKey(actor)) on = false;
+        if(!may || scene.InCarryPose(actor) || old.kissWeight.ContainsKey(actor)) on = false;
         var chest = BoneIndex(body, pose, "j_sebo_c");
         if(chest < 0 || !Read(pose, chest, out var chestAt, out _)) return false;
         // how far round it wants: from each hand's spot, by how much that hand's on
@@ -235,7 +235,7 @@ internal sealed unsafe partial class HandPoser {
     /// the turn, before the arms are posed; the bones moved go in <paramref name="touched"/>. True: bent some.</summary>
     private unsafe bool FingerReachBend(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, HashSet<int> touched) {
         using var timing = old.Time("hands: reach bend");
-        var on = !Seated(actor) && !old.carryPosed.Contains(actor) && !old.carryCarriers.Contains(actor) && !old.kissWeight.ContainsKey(actor);
+        var on = !Seated(actor) && !scene.InCarryPose(actor) && !old.kissWeight.ContainsKey(actor);
         // (their mouth on someone: the body's where the mouth needs it - a bend would take the head off it)
         if(scene.Mouths.By(actor)) on = false;
         using var lentSpine = Spare.Array(3, out int[] spine);

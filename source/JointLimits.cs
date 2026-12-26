@@ -70,8 +70,8 @@ public sealed partial class Plugin {
     private unsafe void ApplyJointLimits() {
         jointLimitActors.Clear();
         foreach(var a in Followed) jointLimitActors.Add(a);
-        foreach(var a in carryPosed) jointLimitActors.Add(a);
-        foreach(var a in carryCarriers) jointLimitActors.Add(a);
+        scene.AddCarriedTo(jointLimitActors);
+        scene.AddCarriersTo(jointLimitActors);
         foreach(var a in scene.Posed.Who) jointLimitActors.Add(a);
         if(SelfActor() is { } me) jointLimitActors.Add(me.Address);
         foreach(var actor in jointLimitActors) {

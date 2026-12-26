@@ -19,13 +19,13 @@ public sealed partial class Plugin {
     /// <summary>On their own feet: not sat, asleep, in an emote's loop, kissing, in a DPS, carried or carrying.</summary>
     private unsafe bool PhoneFeetFree(nint actor) {
         if(((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode != FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.Normal) return false;
-        if(kissWeight.ContainsKey(actor) || scene.Stances.Has(actor) || carryPosed.Contains(actor) || carryCarriers.Contains(actor)) return false;
+        if(kissWeight.ContainsKey(actor) || scene.Stances.Has(actor) || scene.InCarryPose(actor)) return false;
         return !scene.Dps.Has(actor);
     }
 
     /// <summary>...crouched: the crouch key's legs don't count.</summary>
     private bool CrowdBusy(nint who, bool crouched = false, bool handsToo = true) {
-        if(phoneWeight.ContainsKey(who) || kissWeight.ContainsKey(who) || !crouched && scene.Stances.Has(who) || carryPosed.Contains(who) || carryCarriers.Contains(who)) return true;
+        if(phoneWeight.ContainsKey(who) || kissWeight.ContainsKey(who) || !crouched && scene.Stances.Has(who) || scene.InCarryPose(who)) return true;
         if(scene.Dps.Has(who, handsToo)) return true;
         return scene.Mouths.Has(who);
     }

@@ -9,7 +9,7 @@ internal sealed record WatchPeople(Func<IGameObject?> SelfActor, Func<nint, Some
 
 // (what actually posed somebody, including the easing out after a kiss or a carry has ended)
 internal sealed record WatchPoses(IReadOnlyDictionary<nint, float> Kiss, IReadOnlyDictionary<nint, float> Carry,
-    IReadOnlySet<nint> Carried, IReadOnlyDictionary<nint, float> Phone);
+    IReadOnlyDictionary<nint, float> Phone);
 
 // Debug only (logging on): your head and hands watched as the bone update leaves them - a jump in a single frame,
 // far more than the frames round it moved, is logged with what the kiss, the crouch and the hands were doing then.

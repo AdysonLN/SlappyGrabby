@@ -8,8 +8,8 @@ filled anew each frame, or each time it's worked out:
   KeptDrawing.perBody
   Plugin.stepAlive
   Presence.copies
-  Plugin.carryPosed
-  Plugin.carryCarriers
+  Scene.carryPosed
+  Scene.carryCarriers
   Plugin.carryFirstKinds
   Plugin.carryTwoArmed
   Plugin.carryArmsUsed

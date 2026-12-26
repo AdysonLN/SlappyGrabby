@@ -233,7 +233,7 @@ internal static class Program {
             Through(what, two, t => t.Lean(new(spot, back, Legs: false)));
         }
         var carried = new Two();
-        h.Put("carryPosed", Me.Address);
+        h.Put("carryPosed|scene.carryPosed", Me.Address);
         Through("carried: no legs", carried, t => t.Lean(new(At(0, 1.1f, .4f), back)));
 
         // ---- the hands on something

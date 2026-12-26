@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // turn, a carry, a kiss or a crouch has taken the hand and whoever's on the other end.
 public sealed partial class Plugin {
     private bool InCarry(nint who) {
-        return carryPosed.Contains(who) || carryCarriers.Contains(who) || scene.Carries.Moves(who);
+        return scene.InCarryPose(who) || scene.Carries.Moves(who);
     }
 
     /// <summary>A fist (model space) kept out of whoever's carrying them, or carried by them.</summary>
@@ -60,7 +60,7 @@ public sealed partial class Plugin {
             var (actor, side) = key;
             var was = leashFistPosed[key];
             // (a carry posed the arm afresh: as it is)
-            if(carryPosed.Contains(actor) || carryCarriers.Contains(actor)) {
+            if(scene.InCarryPose(actor)) {
                 leashFistPosed.Remove(key);
                 leashFistPosed[key] = FistPoint(actor, side, out var fistNow, out var strapNow) ? was with { At = fistNow, Strap = strapNow, Known = false } : was;
                 continue;

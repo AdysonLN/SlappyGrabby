@@ -292,8 +292,6 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (render): the carriers and the carried, posed.</summary>
     private double carryLoggedAt;
-    internal readonly HashSet<nint> carryPosed = new();   // (posed as carried already this frame: posed again - as a carrier - on top of that)
-    internal readonly HashSet<nint> carryCarriers = new();   // (posed as a carrier already this frame: their arms hold the first one they carry)
 
     private readonly Dictionary<nint, int> carryFirstKinds = new();   // (how each carrier carries the first one - the one their pose is for)
     private readonly HashSet<nint> carryTwoArmed = new();
@@ -333,8 +331,7 @@ public sealed partial class Plugin {
 
     private unsafe void ApplyCarry() {
         var pairs = scene.Carries;
-        carryPosed.Clear();
-        carryCarriers.Clear();
+        scene.BeginCarryPose();
         carryFirstKinds.Clear();
         carryBothArms.Clear();
         // (carrying with both arms - one on or under each: stood straight, not leant to whichever came first)
@@ -389,9 +386,9 @@ public sealed partial class Plugin {
                     hipsWorld = c.DragAt;
                     turnWorld = c.DragTurn;
                 } else {
-                    var again = carryPosed.Contains(c.Carrier);
+                    var again = scene.CarryMoved(c.Carrier);
                     // (carrying more than one: their arms and lean are the first one's - for the rest, only where their chest is)
-                    var more = !carryCarriers.Add(c.Carrier);
+                    var more = !scene.MarkCarrier(c.Carrier);
                     if(!more) carryFirstKinds[c.Carrier] = c.Kind;
                     // (someone under one arm already, and this one goes under the other: that arm - free till now - holds them)
                     var otherArm = more && carryFirstKinds.TryGetValue(c.Carrier, out var firstKind) &&
@@ -599,7 +596,7 @@ public sealed partial class Plugin {
                     }
                 }
                 CarryFinish(c.Carried, dPose, dBody, d, dCount);
-                carryPosed.Add(c.Carried);
+                scene.MarkCarried(c.Carried);
                 // (phones up: each taken along with the hand it's in, as that's ended up)
                 CarryPhoneAlong(c.Carried, dPose, d, cAt, cTurn, cScale);
                 if(kPosed && kFirst) CarryPhoneAlong(c.Carrier, kPose, k, kAt, kTurn, kScale);
