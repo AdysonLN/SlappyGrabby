@@ -154,11 +154,6 @@ public sealed partial class Plugin {
     // the phone's zoom: its own field of view (the wheel zooms it), the game's put back after
     private float fovWas, fovMinWas, fovMaxWas, fovAddedWas, fovSet = float.NaN, phoneFovNow;
 
-    /// <summary>The camera's field of view (0: now, 1: least, 2: most, 3: added by the game's setting) - radians, where
-    /// Cammy finds them (ClientStructs' own "FoV" isn't the one the game zooms).</summary>
-    internal static unsafe ref float CamFov(FFXIVClientStructs.FFXIV.Client.Game.Camera* camera, int which) =>
-        ref *(float*)((byte*)camera + 0x130 + which * 4);
-
     // (kept well under 3.14 in all: past that the game lags / crashes in some weather - as Cammy warns)
     // (and as far as the zoom strip goes each way: 10x in, 0.5x out)
     private float PhoneFovLow => Math.Clamp(MathF.Min(MathF.Min(config.PhoneFovLeast, config.PhoneFovMost), PhoneZoomFov(PhoneZoomMost)), 0.05f, 2.5f);

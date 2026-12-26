@@ -284,57 +284,6 @@ public sealed partial class Plugin {
         }
     }
 
-    // ---- which way the camera looks (legacy movement goes by it). Worked out from where the camera sits against you
-    // when it's well back - zoomed right in / first person that's next to nothing (the walking went all over): then from
-    // the camera's own turn, which way round that goes learned while it was back
-    private int cameraYawMode;            // 0: not learned yet; 1..4: how the camera's turn maps to a facing
-    private int cameraYawVotes, cameraYawVote;
-
-    internal static float WrapPi(float a) {
-        // (no loops: a huge number (a pair's bad data) can't be brought in by subtracting turns - it would never end)
-        if(!float.IsFinite(a)) return 0;
-        return MathF.IEEERemainder(a, 2 * MathF.PI);
-    }
-
-    internal static float YawFromCamera(int mode, float dirH) => mode switch {
-        1 => WrapPi(dirH + MathF.PI), 2 => WrapPi(MathF.PI - dirH), 3 => WrapPi(dirH), _ => WrapPi(-dirH),
-    };
-
-    private unsafe float? CameraYaw(Vector3 me) {
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var gameCamera = manager != null ? manager->GetActiveCamera() : null;
-        float? fromPlace = null;
-        if(CameraPosition(out var camera)) {
-            var look = me - camera;
-            if(look.X * look.X + look.Z * look.Z > 1f) fromPlace = MathF.Atan2(look.X, look.Z);   // (back a metre or more)
-        }
-        if(gameCamera == null) return fromPlace;
-        var dirH = gameCamera->DirH;
-        if(fromPlace is { } seen) {
-            // (learning which way round the camera's turn goes, while it can be checked)
-            var match = 0;
-            for(var mode = 1; mode <= 4; mode++) if(MathF.Abs(WrapPi(YawFromCamera(mode, dirH) - seen)) < 0.12f) { match = mode; break; }
-            if(match != 0) {
-                if(match == cameraYawVote) cameraYawVotes++; else { cameraYawVote = match; cameraYawVotes = 1; }
-                if(cameraYawVotes >= 10 && cameraYawMode != match) { cameraYawMode = match; Log.Information($"[walk] camera facing learned (way {match})"); }
-            }
-            return seen;
-        }
-        return YawFromCamera(cameraYawMode != 0 ? cameraYawMode : 1, dirH);
-    }
-
-    /// <summary>Which way the camera looks (the drawing camera: from where it is to what it looks at) - right however
-    /// far back it is, first person too (where the camera's own turn means something else - you walked backwards).</summary>
-    internal static unsafe float? CameraLookYaw() {
-        var manager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager.Instance();
-        if(manager == null || manager->CurrentCamera == null) return null;
-        var camera = manager->CurrentCamera;
-        var from = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)camera)->Position;
-        var look = (Vector3)camera->LookAtVector - (Vector3)from;
-        if(!float.IsFinite(look.X) || !float.IsFinite(look.Z) || look.X * look.X + look.Z * look.Z < 1e-6f) return null;
-        return MathF.Atan2(look.X, look.Z);
-    }
-
     // ---- first person, following: you face where the camera looks, so to face the way the one leading you does, the
     // camera is turned there (gently - and not while you move it or yourself)
     private int firstPersonWay, firstPersonWayVote, firstPersonWayVotes;
@@ -361,13 +310,6 @@ public sealed partial class Plugin {
         gameCamera->DirH = firstPersonWay switch {
             1 => WrapPi(want - MathF.PI), 2 => WrapPi(MathF.PI - want), 3 => want, _ => WrapPi(-want),
         };
-    }
-
-    internal static unsafe bool FirstPersonCamera() {
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var gameCamera = manager != null ? manager->GetActiveCamera() : null;
-        return gameCamera != null && gameCamera->ControlMode is FFXIVClientStructs.FFXIV.Client.Game.CameraControlMode.FirstPerson
-            or FFXIVClientStructs.FFXIV.Client.Game.CameraControlMode.LockonFirstPerson or FFXIVClientStructs.FFXIV.Client.Game.CameraControlMode.FirstPersonUnk;
     }
 
     // ---- "legacy" movement: standard for the while (StandardMovement.cs)

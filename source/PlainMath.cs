@@ -26,6 +26,12 @@ internal static class PlainMath {
         return delta;
     }
 
+    internal static float WrapPi(float a) {
+        // (no loops: a huge number (a pair's bad data) can't be brought in by subtracting turns - it would never end)
+        if(!float.IsFinite(a)) return 0;
+        return MathF.IEEERemainder(a, 2 * MathF.PI);
+    }
+
     internal static float WrapDegrees(float degrees) {
         var wrapped = (degrees + 180f) % 360f;
         if(wrapped < 0) wrapped += 360f;
