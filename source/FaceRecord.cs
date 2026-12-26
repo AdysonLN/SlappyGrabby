@@ -40,8 +40,11 @@ public sealed partial class Plugin {
     }
 
     private void FaceRecordStop(string what) {
-        try { faceRecord?.Flush(); faceRecord?.Dispose(); } catch(Exception) { }
+        var record = faceRecord;
         faceRecord = null;
+        // (Dispose flushes too, and closes the file even when that fails)
+        try { record?.Dispose(); }
+        catch(Exception e) { what = $"writing failed - {e.Message}"; }
         Say($"[Slappy & Grabby] face record off: {what}");
     }
 
