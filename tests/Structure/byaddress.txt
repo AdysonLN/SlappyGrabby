@@ -26,7 +26,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.leadPresent
   Plugin.leashCancelled
   Plugin.leashFistPosed
-  Plugin.measuredUsed
+  MeasuredBodies.measuredUsed
   Plugin.oralPosedOn
   Plugin.phonePlaced
   Plugin.stickEnds
@@ -63,7 +63,7 @@ kept a little while after they've gone, on purpose: back from a redraw they're s
   Plugin.dpsRedrawSyncAt
 
 a reading still going on in the background, which takes it out itself. Dropped before, a second one could be overtaken by the first:
-  Plugin.measuring
+  PenisMeasure.measuring
 
 not an address, the number of a stand-in's place:
   Plugin.keptSlotSince
@@ -125,7 +125,7 @@ ours for good: a body is another's after, and that's said when it's let go of (P
   LooseModels.looseBodies
 
 asked again each frame whether it's still them, drawn by the same model:
-  Plugin.measured
+  MeasuredBodies.measured
 
 what they shot is still on its way, or lies there, once they've gone:
   Plugin.foreignShooters

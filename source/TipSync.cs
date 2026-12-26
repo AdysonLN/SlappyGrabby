@@ -38,7 +38,7 @@ public sealed partial class Plugin {
     }
 
     private const float TipOffsetMost = 30f;     // (cm / deg kept to)
-    private const float TipPointMost = 0.3f;     // (the clicked tip: this far from its bone at most, m)
+    internal const float TipPointMost = 0.3f;     // (the clicked tip: this far from its bone at most, m)
 
     private string TipState() {
         if(SelfLalafell) return string.Empty;

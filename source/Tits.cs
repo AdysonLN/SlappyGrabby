@@ -316,8 +316,8 @@ public sealed partial class Plugin {
     }
 
     // (each breast's front from its bone, in the bone's own axes - with its size: m at scale 1, as the pose's body has it)
-    private static readonly Vector3 TitsFrontL = new(0.991f, 0.055f, -0.121f), TitsFrontR = new(0.991f, 0.055f, 0.121f);
-    private const float TitsBreastLength = 0.1193f;
+    internal static readonly Vector3 TitsFrontL = new(0.991f, 0.055f, -0.121f), TitsFrontR = new(0.991f, 0.055f, 0.121f);
+    internal const float TitsBreastLength = 0.1193f;
 
     /// <summary>The middle of each breast as it is now (model), and how far a breast reaches from its bone (model) - as
     /// measured (MeasuredBreasts): the balls they are, on their bones as pushed this frame, and how big across.</summary>

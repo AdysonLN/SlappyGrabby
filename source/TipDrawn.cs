@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // is) is added to the bone update's tip next frame.
 public sealed partial class Plugin {
     [ThreadStatic] private static bool inBoneUpdate;   // (inside the bone update, on its thread - the UI may be the same thread)
-    private static bool OnBoneThread => inBoneUpdate;
+    internal static bool OnBoneThread => inBoneUpdate;
 
     // (root space - the shaft's end as the bone update read it, its length, when)
     private readonly ConcurrentDictionary<nint, (Vector3 End, float Length, double At)> tipPosed = ByAddress.Shared<(Vector3 End, float Length, double At)>();

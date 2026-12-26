@@ -1762,8 +1762,8 @@ public sealed partial class Plugin {
         return found && Vector3.Distance(start, end) > 0.015f;
     }
 
-    private static readonly string[] ErectBones = { "iv_ochinko_a", "iv_ochinko_b", "iv_ochinko_c", "iv_ochinko_d", "iv_ochinko_e", "iv_ochinko_f" };
-    private static readonly string[] FlaccidBones = { "iv_funyachin_phy_a", "iv_funyachin_phy_b", "iv_funyachin_phy_c", "iv_funyachin_phy_d" };
+    internal static readonly string[] ErectBones = { "iv_ochinko_a", "iv_ochinko_b", "iv_ochinko_c", "iv_ochinko_d", "iv_ochinko_e", "iv_ochinko_f" };
+    internal static readonly string[] FlaccidBones = { "iv_funyachin_phy_a", "iv_funyachin_phy_b", "iv_funyachin_phy_c", "iv_funyachin_phy_d" };
 
     /// <summary>The crotch, for a leash clipped there (world) - the chastity cage: the flaccid penis's base (its bone)
     /// if it has one, else between the hips - out in front by / down by the settings; and the way out (front).</summary>

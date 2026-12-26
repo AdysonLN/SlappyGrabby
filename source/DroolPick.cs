@@ -6,7 +6,7 @@ using Dalamud.Game.ClientState.Keys;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
-    private const string TongueEnd = "j_f_bero_03";   // (the tongue's last bone)
+    internal const string TongueEnd = "j_f_bero_03";   // (the tongue's last bone)
 
     private Vector3 DroolRestOf(nint actor, bool tongue) {
         if(CrowdOf(actor) is { } one && CrowdFace(one) != null) return tongue ? one.TongueRest : one.LipRest;   // (one in your shot: their own)

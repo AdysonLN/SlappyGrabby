@@ -94,8 +94,8 @@ internal sealed class Headless {
         foreach(var service in PluginType.GetProperties(Any))
             if(service.GetCustomAttribute<PluginServiceAttribute>() != null) service.SetValue(null, StandIn.Make(service.PropertyType));
         StopNote();
-        // (static since Skeletons and SkinLibrary have them: the bodies and skins of the plugin before this one, as a load in the game never finds them)
-        foreach(var name in (string[])["bodies", "handBodies", "skins", "skinUpgrades", "tailKnown"])
+        // (static since the classes in Homes have them: the bodies and skins of the plugin before this one, as a load in the game never finds them)
+        foreach(var name in (string[])["bodies", "handBodies", "skins", "skinUpgrades", "tailKnown", "measured", "measuredRadius", "measuring", "measuredFrom", "penisShown", "penisAskedAt", "povWritten"])
             if(Has(name) is { } on && Field(on, name) is { IsStatic: true } bodies) ((IDictionary)bodies.GetValue(null)!).Clear();
         it.Plugin = Activator.CreateInstance(PluginType)!;
         it.Set("warmStop", true);   // (nothing here is in a hurry)
@@ -136,7 +136,7 @@ internal sealed class Headless {
     /// <summary>Whose it is by now: Plugin's, or of a static class taken out of it whose members its files use by name alone (source/Globals.cs).
     /// Null: nobody's.</summary>
     private static Type? Has(string name) => Homes.FirstOrDefault(t => name.Split('|').Any(n => Field(t, n) != null));
-    private static IEnumerable<Type> Homes => new[] { PluginType, Dll.GetType("GrabbySlappy.Skeletons"), Dll.GetType("GrabbySlappy.SkinLibrary") }.OfType<Type>();
+    private static IEnumerable<Type> Homes => new[] { "Plugin", "Skeletons", "SkinLibrary", "MeasuredBodies", "PenisMeasure" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
     /// <summary>(More names with a | between: whichever there is.)</summary>
     private static FieldInfo Known(Type type, string name) => name.Split('|').Select(n => Field(type, n)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException(type.Name, name);
     public object? Get(string field) => Missing(field) ? null : Known(Has(field) ?? PluginType, field).GetValue(Plugin);
