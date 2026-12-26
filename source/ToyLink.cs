@@ -74,7 +74,7 @@ internal sealed class ToyLink : IDisposable {
         this.log = log;
         off = new HashSet<string>(devicesOff ?? Array.Empty<string>());
         routes = Copy(toyRoutes);
-        loop = Task.Run(() => Loop(cancel.Token));
+        loop = Background.Run("toys", _ => Loop(cancel.Token));   // (unloading: it still stops them, and ends with ShutdownToys)
     }
 
     private double Now => clock.Elapsed.TotalSeconds;

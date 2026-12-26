@@ -5,7 +5,6 @@ using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
-using System.Threading.Tasks;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
@@ -70,7 +69,7 @@ public sealed partial class Plugin {
             Interlocked.Increment(ref surfaceBuilds);
             started = true;
             var clock = Stopwatch.StartNew();
-            Task.Run(() => {
+            Background.Run("skin's surface", _ => {
                 try {
                     LoadSkin(shadow, files, cloud.GamePaths, Array.Empty<BaseHandFile>(), (cloud, clock));   // (the same files: what they stand in for is known)
                 } finally {

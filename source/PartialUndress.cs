@@ -6,7 +6,6 @@ using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
@@ -175,7 +174,7 @@ public sealed partial class Plugin {
             }
             var why = $"presets {presets}; temporary settings: {string.Join("; ", temporary)}";
             var (at, facing, race, parents) = (spot.Rest, Vector3.Normalize(spot.RestNormal), cloud.Race, cloud.Parents);
-            Task.Run(() => {
+            Background.Surely("undressing looked up", () => {
                 try { lookup.Found = FindPartial(models, at, facing, race, parents, settings, root, locked, why); }
                 catch(Exception ex) { Log.Warning($"[undress] partial: the lookup failed ({ex})"); }
                 finally { lookup.Done = true; }

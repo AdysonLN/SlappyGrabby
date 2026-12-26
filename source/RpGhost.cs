@@ -74,7 +74,7 @@ public sealed partial class Plugin {
         if(!rpGhosts.TryGetValue(type, out var work)) {
             if(rpRigs is not { } rigs || !rigs.TryGetValue(type, out var rig)) return null;
             var file = Path.Combine(rpFolder, "assets", type, $"m8146b0001_{type}.mdl");
-            rpGhosts[type] = work = Task.Run(() => RpGhostFrom(File.ReadAllBytes(file), rig));
+            rpGhosts[type] = work = Background.Run("prop's ghost", _ => RpGhostFrom(File.ReadAllBytes(file), rig));
         }
         return work.IsCompletedSuccessfully ? work.Result : null;
     }

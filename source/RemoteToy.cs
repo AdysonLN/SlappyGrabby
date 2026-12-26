@@ -5,7 +5,6 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
@@ -454,7 +453,7 @@ public sealed partial class Plugin {
         if(ownItemBones.Count > 64) ownItemBones.Clear();
         ownItemBones[name] = null;
         var file = name;
-        Task.Run(() => {
+        Background.Run("worn piece's bones", _ => {
             try {
                 if(ReadModelBytes(file) is { } bytes) ownItemBones[file] = new HashSet<string>(MdlReader.Read(bytes).AllBones, StringComparer.Ordinal);
             } catch(Exception ex) { Log.Debug($"[remote toy] reading {file}: {ex}"); }

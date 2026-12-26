@@ -38,6 +38,7 @@ namespace GrabbySlappy.Tests {
             try {
                 Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
                 Alone();
+                Unloading();
                 Built();
                 Older();
                 TurnedOff();
@@ -65,6 +66,17 @@ namespace GrabbySlappy.Tests {
             public void Slap(int slaps) { Store.Mine.Slaps = slaps; Store.Changed(); }
             /// <summary>How many the file has (-1: there's none).</summary>
             public int Kept => File.Exists(Path) ? JObject.Parse(File.ReadAllText(Path)).Value<int>("Slaps") : -1;
+        }
+
+        /// <summary>All else in the background is stopped first (source/Unload.cs), a while before the store: what it begins to write meanwhile still is.</summary>
+        private static void Unloading() {
+            var one = new One();
+            one.Slap(1);
+            one.Store.Tick(1);
+            Background.Close();
+            one.Store.Tick(2.1);
+            one.Store.Stop();
+            Check("begun as it's unloading: written", one.Kept == 1 && one.Said.Count == 0, one.Kept);
         }
 
         private static void Alone() {

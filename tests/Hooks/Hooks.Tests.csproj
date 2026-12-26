@@ -10,6 +10,7 @@
 		<AssemblyName>Hooks.Tests</AssemblyName>
 	</PropertyGroup>
 	<ItemGroup>
+		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>
 		<Compile Include="..\..\source\HookOriginal.cs" Link="HookOriginal.cs"/>
 		<Compile Include="..\..\source\GameHooks.cs" Link="GameHooks.cs"/>
 		<Compile Include="..\..\source\RenderOrder.cs" Link="RenderOrder.cs"/>

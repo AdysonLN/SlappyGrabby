@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
-using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
@@ -70,7 +69,7 @@ public sealed partial class Plugin {
                 var name = bones[i].Name.String;
                 if(!string.IsNullOrEmpty(name)) cloud.Rest[name] = RestTransform(pose, i);
             }
-            Task.Run(() => LoadCreatureSkin(cloud, files));
+            Background.Run("minion's skin", _ => LoadCreatureSkin(cloud, files));
         } catch(Exception ex) {
             Log.Warning($"[leash] couldn't read a minion's model ({ex})");
             cloud.Done = true;

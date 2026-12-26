@@ -92,6 +92,7 @@ public sealed partial class Plugin {
         if(!GhostHostReady(now, PictureFor.Preview)) return;
         if(nativeGhostWork is { IsCompleted: true } completed) {
             nativeGhostWork = null;
+            if(completed.IsCanceled) return;   // (unloading)
             try {
                 if(completed.GetAwaiter().GetResult() is { } geometry && geometry.Generation == nativeGhostGeneration)
                     nativeGhostGeometry = geometry;
@@ -105,7 +106,7 @@ public sealed partial class Plugin {
         if(nativeGhostWork == null && (!ReferenceEquals(nativeGhostQueued, pose) || nativeGhostQueuedGeneration != generation)) {
             nativeGhostQueued = pose;
             nativeGhostQueuedGeneration = generation;
-            nativeGhostWork = Task.Run(() => PrepareNativeGhost(pose, generation, current));
+            nativeGhostWork = Background.Run("hand's ghost", _ => PrepareNativeGhost(pose, generation, current));
         }
         if(current == null || current.Generation != generation || now - current.Pose.Request.At > 350) {
             HideNativeGhost();

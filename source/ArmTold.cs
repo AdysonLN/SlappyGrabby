@@ -263,7 +263,7 @@ public sealed partial class Plugin {
         return person.Making.IsCompletedSuccessfully ? person.Making.Result : null;
     }
 
-    internal static Task<(ArmBody Body, ToldSide[] Sides)> MakeToldBody(Bone[] bones, nint skeleton) => Task.Run(() => {
+    internal static Task<(ArmBody Body, ToldSide[] Sides)> MakeToldBody(Bone[] bones, nint skeleton) => Background.Run("told arm's body", _ => {
         var data = new BodyData(bones, [], [], [], []);
         ArmRig[] rigs = [new(data, true), new(data, false)];
         var body = new ArmBody {

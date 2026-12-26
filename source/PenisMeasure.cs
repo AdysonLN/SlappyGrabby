@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
-using System.Threading.Tasks;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
@@ -78,7 +77,7 @@ public sealed partial class Plugin {
                 }
             }
             if(files.Count == 0 || chains.Count == 0) { measuring.TryRemove(actor, out _); return; }
-            Task.Run(() => Measure(actor, files, masks, chains));
+            Background.Run("measuring", _ => Measure(actor, files, masks, chains));
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start measuring.");
             measuring.TryRemove(actor, out _);

@@ -196,13 +196,14 @@ public sealed partial class Plugin {
             var search = new ArmSearch(look, side, rest, hold.PreviewFrom, mineToo ? [me] : [me, look.Them with { Model = (Matrix4x4[])look.Them.Model.Clone() }], ask,
                 other != null && side == 1 == leftLast ? [new(0, 0, side + 1), new(0, 0, 2 - side)] : [new(0, 0, side + 1)],
                 leans ? ArmNear : ArmFar, here && found!.Held ? found : null);
-            armSearching = search.Found = armSearching.ContinueWith(_ => {
+            armSearching = search.Found = Background.Run("arm preview", stopping => {
+                using var on = stopping.Register(search.Stop.Cancel);
                 try { return look.Find(search); } catch(Exception ex) {
                     look.Broken = true;
                     Log.Warning(ex, "[arm] couldn't look for the preview's arm");
                     return null;
                 }
-            }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            }, armSearching);
             armAsked = search;
         }
         armWantedAt = now;

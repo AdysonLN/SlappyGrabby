@@ -20,7 +20,7 @@ internal sealed class OverlaySwap<T>(Action<T> handsOff, Action<T> letGo, Action
         if(Now is not { } old) return;
         Now = null;   // (first: whatever happens, it isn't drawn with again)
         try { handsOff(old); } catch(Exception ex) { failed(ex); }
-        var its = Task.Run(() => { try { letGo(old); } catch(Exception ex) { failed(ex); } });
+        var its = Background.Surely("drawing let go of", () => { try { letGo(old); } catch(Exception ex) { failed(ex); } });
         going = going.IsCompleted ? its : Task.WhenAll(going, its);
     }
 

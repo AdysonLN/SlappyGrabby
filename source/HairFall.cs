@@ -141,7 +141,7 @@ public sealed partial class Plugin {
             if(bar >= 0) name = name[(bar + 1)..];
             if(name.EndsWith(".phyb", StringComparison.OrdinalIgnoreCase)) paths[i] = name;
         }
-        return Task.Run(() => {
+        return Background.Run("hair's physics read", _ => {
             var files = new HairFile?[paths.Length];
             for(var i = 0; i < paths.Length; i++) {
                 if(paths[i] is not { } path) continue;

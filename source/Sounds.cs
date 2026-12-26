@@ -250,7 +250,7 @@ public sealed partial class Plugin {
         soundDeviceCheckedAt = now;
         soundDeviceChecking = true;
         var current = soundDeviceId;
-        System.Threading.Tasks.Task.Run(() => {
+        Background.Run("game's sound device", _ => {
             try {
                 var controllers = ControllerSoundDevices();
                 var wanted = FindGameSoundDevice(current, controllers);

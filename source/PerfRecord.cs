@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text;
-using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
@@ -136,7 +135,7 @@ public sealed partial class Plugin {
         var setup = PerfSetup();
         var folder = PerfFolder;
         perfNote = "Writing the report...";
-        Task.Run(() => {
+        Background.Run("perf report", stopping => {
             try {
                 Directory.CreateDirectory(folder);
                 var stem = Path.Combine(folder, $"{PerfBuild}_{run.Began:yyyyMMdd_HHmmss}");

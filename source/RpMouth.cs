@@ -155,7 +155,7 @@ public sealed partial class Plugin {
             // (its bones aren't there yet: a face just put on. Looked at again in a moment - never "no lips" for good)
             if(found < 2) { lock(rpMouthsComing) rpMouthsComing.Remove(key); mine.Looked = now - 1600; return; }
             var unit = KissUnit(body, pose, pose->Skeleton->ReferencePose.Length);
-            System.Threading.Tasks.Task.Run(() => {
+            Background.Run("mouth read", _ => {
                 RpMouthShape? shape = null;
                 // (no lips in that one: in one of those next to it)
                 try { if(found > 0) foreach(var (one, shown) in files) if((shape = RpMouthOf(one, shown, middle / found, unit)) != null) break; }

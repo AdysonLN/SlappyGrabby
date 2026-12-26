@@ -5,15 +5,17 @@ using System.Threading.Tasks;
 namespace GrabbySlappy;
 
 /// <summary>Files written (and read, hashed, looked for) off the game's thread, one lot after another: two never at the same one. No game in here (tests/FilesAhead).</summary>
-internal sealed class FilesAhead {
+/// <param name="name">Whose they are, for Background.</param>
+internal sealed class FilesAhead(string name = "files") {
     private readonly object one = new();
     private Task last = Task.CompletedTask;
     private volatile bool stopped;
 
+    /// <summary>A cancelled one, once it's unloading: it's not there and won't be.</summary>
     internal Task<T> Later<T>(Func<T> work) {
         lock(one) {
-            var made = last.ContinueWith(_ => stopped ? throw new OperationCanceledException("unloading") : work(), TaskScheduler.Default);
-            last = made;
+            var made = Background.Run(name, _ => stopped ? throw new OperationCanceledException("unloading") : work(), last);
+            if(!made.IsCanceled) last = made;   // (not begun at all: what's written after it still waits for the one before)
             return made;
         }
     }
@@ -21,7 +23,7 @@ internal sealed class FilesAhead {
     /// <summary>What someone made and would miss: written also when it's unloading by then. (Asked for after that: at once.)</summary>
     internal Task Surely(Action work) {
         lock(one) {
-            if(!stopped) return last = last.ContinueWith(_ => work(), TaskScheduler.Default);
+            if(!stopped) return last = Background.Surely(name, work, last);
         }
         work();
         return Task.CompletedTask;
@@ -48,7 +50,7 @@ internal sealed class AskedAhead<T>(FilesAhead files) where T : class {
         var work = asked.TryGetValue(name, out var its) ? its.Work : files.Later(begin());
         if(!work.IsCompleted) { asked[name] = (work, now); return null; }
         asked.Remove(name);
-        return work.GetAwaiter().GetResult();
+        return work.IsCanceled ? null : work.GetAwaiter().GetResult();   // (unloading: it isn't there, and nothing's wrong)
     }
 
     /// <summary>Those it goes for would come out another way now.</summary>

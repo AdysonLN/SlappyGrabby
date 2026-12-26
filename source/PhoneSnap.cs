@@ -128,7 +128,7 @@ public sealed partial class Plugin {
         var folder = SnapFolder;
         var name = DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss-fff", System.Globalization.CultureInfo.InvariantCulture) + ".png";
         var png = Readback.GetSupportedImageEncoderInfos().FirstOrDefault(i => i.Extensions.Contains(".png", StringComparer.OrdinalIgnoreCase))?.ContainerGuid ?? SnapPng;
-        Task.Run(async () => {
+        Background.Surely("photo saved", async () => {
             // (copied first; it can't be - something else has the clipboard open, say: still saved)
             try { await Readback.CopyToClipboardAsync(photo, Path.GetFileNameWithoutExtension(name), true).ConfigureAwait(false); }
             catch(Exception ex) { Log.Error(ex, "[phone] copying the photo"); snapFailed = "it's saved, but couldn't be copied - " + ex.GetBaseException().Message; }

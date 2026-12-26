@@ -76,7 +76,7 @@ public sealed partial class Plugin {
         palm = MathF.Max(palm, .01f);
         if(RpGripKnown(how, hand, palm, size, spot) is { } kept) return kept.Grip != null;
         kept = RpGripAdd(how, hand, palm, size, spot);
-        lock(rpGripsKept) rpGripsWork = rpGripsWork.ContinueWith(_ => { kept.Grip ??= RpGripMade(how, hand, palm, size, spot); }, TaskScheduler.Default);
+        lock(rpGripsKept) rpGripsWork = Background.Run("grips", _ => { kept.Grip ??= RpGripMade(how, hand, palm, size, spot); }, rpGripsWork);
         return false;
     }
 

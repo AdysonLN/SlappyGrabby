@@ -35,10 +35,10 @@ public sealed partial class Plugin {
     /// <summary>The models unpacked (once a version) and read, off the game's thread. True: ready.</summary>
     private bool RpReady() {
         if(rpRigs != null) return true;
-        if(rpLoading is { } last && (!last.IsCompleted || Environment.TickCount64 - last.Result < RpAgainAfter)) return false;
+        if(rpLoading is { } last && (!last.IsCompletedSuccessfully || Environment.TickCount64 - last.Result < RpAgainAfter)) return false;   // (it throws nothing: not done yet, or unloading)
         rpProblem = string.Empty;
         var root = Path.Combine(Interface.GetPluginConfigDirectory(), "rpprops");
-        rpLoading = Task.Run(() => {
+        rpLoading = Background.Run("props unpacked", stopping => {
             try {
                 using var packed = RpPack() ?? throw new FileNotFoundException("the props are missing from the plugin");
                 var folder = PackFolder.Ready(packed, root, TimeSpan.FromSeconds(5));

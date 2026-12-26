@@ -6,6 +6,7 @@ partial files: 318
 partial files in Forward: 0
 HookFromAddress: 1
 HookFromAddress outside GameHooks.cs: 0
-Task.Run: 32
+Task.Run: 1
+Task.Run outside Background.cs: 0
 casts of an address: 310
 uses of old.: 0

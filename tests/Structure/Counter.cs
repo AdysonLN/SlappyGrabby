@@ -22,7 +22,7 @@ internal sealed record Counted(string Name, IReadOnlyDictionary<string, int> Fil
 // - Plugin fields used in other files: those of them another file than their own names
 // - partial files: files with a part of the class Plugin, without source/Forward; those are the next one
 // - HookFromAddress: hooks made, by any of Dalamud's HookFrom... Only their owner makes them
-// - Task.Run
+// - Task.Run: only Background.cs begins one
 // - casts of an address: a number, void* or byte* cast to a pointer to one of the game's own structs (FFXIVClientStructs)
 // - uses of old.: what a class taken out of Plugin still asks of it, under whatever name it has it. What it asks of the class
 //   itself (static, by the name Plugin) is not counted
@@ -92,6 +92,7 @@ internal static class Counter {
             new("HookFromAddress", hooks),
             new("HookFromAddress outside GameHooks.cs", hooks.Where(h => h.Key != "GameHooks.cs").ToDictionary()),
             new("Task.Run", tasks),
+            new("Task.Run outside Background.cs", tasks.Where(t => t.Key != "Background.cs").ToDictionary()),
             new("casts of an address", casts),
             new("uses of old.", old),
         ];

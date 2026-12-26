@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -333,7 +332,7 @@ public sealed partial class Plugin {
             }
             var objectIndex = ((GameCharacter*)actor)->GameObject.ObjectIndex;
             var collection = ghostHand || files.Exists(Path.IsPathRooted) ? CollectionOf(objectIndex) : null;
-            Task.Run(() => ReadSkin(actor, objectIndex, collection, cloud, files, ghostHand));
+            Background.Run("skin", _ => ReadSkin(actor, objectIndex, collection, cloud, files, ghostHand));
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start reading the skin.");
             cloud.Note = "Couldn't start reading the skin.";

@@ -16,6 +16,7 @@
 		<DalamudLibPath Condition="$(DALAMUD_HOME) != ''">$(DALAMUD_HOME)/</DalamudLibPath>
 	</PropertyGroup>
 	<ItemGroup>
+		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>
 		<Compile Include="..\..\source\SweptSpots.cs" Link="SweptSpots.cs"/>
 		<Compile Include="..\..\source\Retry.cs" Link="Retry.cs"/>
 		<Compile Include="..\Contracts\Headless.cs" Link="Headless.cs"/>

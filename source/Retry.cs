@@ -52,10 +52,11 @@ internal sealed class ReadAgain<T>(Action<string, Exception?> bad) where T : cla
                 if(!work.IsCompleted) return null;
                 reading.Remove(name);
                 if(work.IsCompletedSuccessfully && work.Result is { } got) return kept[name] = got;
+                if(work.IsCanceled) return null;   // (unloading)
                 failed.Failed(name, now);
                 bad(name, work.Exception?.GetBaseException());
             }
-            if(!failed.Rests(name, now)) reading[name] = Task.Run(read);
+            if(!failed.Rests(name, now)) reading[name] = Background.Run("reading", _ => read());
             return null;
         }
     }

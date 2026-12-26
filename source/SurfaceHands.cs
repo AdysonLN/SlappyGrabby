@@ -1157,7 +1157,7 @@ public sealed partial class Plugin {
             var of = leanGhostCapture.Skins[0].Meshes;
             if(leanGhostWork == null && !ReferenceEquals(leanGhostNone[side], of)) {
                 var skinsNow = new List<GhostSkin>(leanGhostCapture.Skins);
-                leanGhostWork = (Task.Run(() => MakeGhostSkin(skinsNow)), side, of);
+                leanGhostWork = (Background.Run("leaning hand's ghost", _ => MakeGhostSkin(skinsNow)), side, of);
             }
             return;
         }

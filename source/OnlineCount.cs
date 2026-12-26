@@ -21,9 +21,9 @@ public sealed partial class Plugin {
         if(endpoint == null) { onlineText = "invalid server"; return; }
         var url = endpoint.Health;
         onlineAsking = true;
-        System.Threading.Tasks.Task.Run(async () => {
+        Background.Run("how many are online", async stopping => {
             try {
-                var text = (await health.GetStringAsync(url)).Trim();
+                var text = (await health.GetStringAsync(url, stopping)).Trim();
                 if(endpoint == syncEndpoint) onlineText = text.StartsWith("ok ", StringComparison.Ordinal) ? $"{text[3..]} online" : "?";
             } catch(Exception) {
                 if(endpoint == syncEndpoint) onlineText = "server not answering";

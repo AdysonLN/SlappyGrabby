@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.ImGuiFileDialog;
@@ -356,7 +357,7 @@ public sealed partial class Plugin {
         var folder = Path.Combine(Path.GetTempPath(), "GrabbySlappy", $"actor_{Environment.ProcessId}_{Guid.NewGuid():N}");
         var keep = actors.Where(a => a.Look != null).Select(a => a.Look!.Folder).Append(folder).ToArray();
         var look = new ActorLook { File = path, Folder = folder, Stage = 1, Since = clock.Elapsed.TotalSeconds };
-        look.Reading = Task.Run(() => { McdfReader.SweepOld(Path.GetDirectoryName(folder)!, keep); return McdfReader.Load(path, folder); });
+        look.Reading = Background.Run("actor's look read", stopping => { McdfReader.SweepOld(Path.GetDirectoryName(folder)!, keep); return McdfReader.Load(path, folder, stopping); });
         actor.Look = look;
         actor.Note = "Reading the file...";
         ActorsChanged();
@@ -386,11 +387,7 @@ public sealed partial class Plugin {
         if(look.Collection != Guid.Empty)
             try { PenumbraFunc<Guid, int>("Penumbra.DeleteTemporaryCollection.V5", look.Collection); } catch(Exception) { }
         var folder = look.Folder;
-        var reading = look.Reading;
-        Task.Run(async () => {
-            try { if(reading != null) await reading; } catch(Exception) { }
-            McdfReader.DeleteFolder(folder);
-        });
+        Background.Surely("actor's look deleted", () => McdfReader.DeleteFolder(folder), look.Reading);
     }
 
     /// <summary>What Glamourer keeps for a name of ours forgotten: an actor given that name later doesn't come up in it.</summary>
@@ -1139,7 +1136,7 @@ internal static class McdfReader {
     private const long MostBytes = 4L << 30;
     private const int MostFiles = 20000, MostDescription = 64 << 20, MostChunk = 64 << 20;
 
-    public static McdfLook Load(string path, string folder) {
+    public static McdfLook Load(string path, string folder, CancellationToken stopping) {
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan);
         var stream = new Chunks(file);
         var start = new byte[9];
@@ -1188,6 +1185,7 @@ internal static class McdfReader {
             var target = paths.Count > 0 ? Path.Combine(folder, $"{i}{Ending(paths[0])}") : null;
             using(var output = target != null ? new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16) : null)
                 while(left > 0) {
+                    stopping.ThrowIfCancellationRequested();
                     var read = stream.Read(buffer, (int)Math.Min(buffer.Length, left));
                     if(read <= 0) throw new InvalidDataException("the file's cut short");
                     output?.Write(buffer, 0, read);

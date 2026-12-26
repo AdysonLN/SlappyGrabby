@@ -387,19 +387,10 @@ public sealed partial class Plugin {
 
         private void Take(CharacterBody newBody, Ape.SurfaceMesh newSurface, bool withParts) {
             (body, surface) = (newBody, newSurface);
-            hands = Task.Run(() => {
-                try { return new[] { newBody.Hand(true), newBody.Hand(false) }; }
-                catch(Exception ex) { Log.Error(ex, "Slappy & Grabby body view: the hands couldn't be measured."); throw; }
-            });
-            shape = Task.Run(() => {
-                try { var made = newBody.Shape(); return (made, SizesOf(made), BallSizesOf(made)); }
-                catch(Exception ex) { Log.Error(ex, "Slappy & Grabby body view: the body couldn't be measured."); throw; }
-            });
+            hands = Background.Run("body view: the hands measured", _ => new[] { newBody.Hand(true), newBody.Hand(false) });
+            shape = Background.Run("body view: the body measured", _ => { var made = newBody.Shape(); return (made, SizesOf(made), BallSizesOf(made)); });
             // (its parts: never a Lalafell's or a child's)
-            parts = !withParts ? null : Task.Run(() => {
-                try { var made = newBody.Parts(); return (made, PartLinesOf(made), GuardedLinesOf(newBody, made)); }
-                catch(Exception ex) { Log.Error(ex, "Slappy & Grabby body view: the body's parts couldn't be measured."); throw; }
-            });
+            parts = !withParts ? null : Background.Run("body view: the body's parts measured", _ => { var made = newBody.Parts(); return (made, PartLinesOf(made), GuardedLinesOf(newBody, made)); });
             const int Slots = Ape.SurfaceMesh.Slots;
             var bones = body.Bones.Length;
             var count = surface.Rest.Length;

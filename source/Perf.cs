@@ -276,7 +276,7 @@ public sealed partial class Plugin {
             perfOn = true;
             perfSince = Stopwatch.GetTimestamp();
             perfSaidAt = DateTime.UtcNow;
-            if(perfCyclesPerTick == 0) System.Threading.Tasks.Task.Run(PerfCalibrate);
+            if(perfCyclesPerTick == 0) Background.Run("processor's speed", _ => PerfCalibrate());
         }
         var now = Stopwatch.GetTimestamp();
         var pause = GC.GetTotalPauseDuration().Ticks;

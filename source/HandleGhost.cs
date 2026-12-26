@@ -147,7 +147,7 @@ public sealed partial class Plugin {
                 handleMeshOf = handleCapture.Skins[0].Meshes;
                 var skinsNow = new List<GhostSkin>(handleCapture.Skins);
                 handleMeshFor = slot;
-                handleMeshWork = Task.Run(() => MakeGhostSkin(skinsNow, HandleGrow));
+                handleMeshWork = Background.Run("pose handle's ghost", _ => MakeGhostSkin(skinsNow, HandleGrow));
             }
             Volatile.Write(ref handleGhostFrame, null);
             return;

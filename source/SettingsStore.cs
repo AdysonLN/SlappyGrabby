@@ -24,7 +24,7 @@ internal sealed class SettingsStore {
     private readonly Action<string> say;
     private string? asRead;   // (the file as it was read: for Warm)
 
-    private readonly FilesAhead writer = new();
+    private readonly FilesAhead writer = new("settings");   // (of its own: it doesn't wait behind a leash's texture)
     private Task writing = Task.CompletedTask;
     private volatile string? trouble;   // (why the last one wasn't written)
     private bool troubleSaid, stopped;
@@ -72,7 +72,7 @@ internal sealed class SettingsStore {
         waiting = false;
         try {
             var (settings, sync) = Texts();
-            writing = writer.Later(() => { WriteBoth(settings, sync); return true; });
+            writing = writer.Surely(() => WriteBoth(settings, sync));   // (surely: unloading begins before Stop, and nobody would write these again)
         } catch(Exception ex) { NotWritten(ex.Message, now); }
     }
 

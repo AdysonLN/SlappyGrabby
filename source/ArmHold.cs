@@ -481,7 +481,7 @@ public sealed partial class Plugin {
             theirs.UsedAt = Environment.TickCount64;
             if(armScenesAsked.TryGetValue(who, out var pair) && pair == (mine, theirs)) return false;
             armScenesAsked[who] = (mine, theirs);
-            armMaking = Task.Run(() => {
+            armMaking = Background.Run("arm bodies", stopping => {
                 try {
                     var scene = new ArmScene(mine, who, who == me ? null : theirs);
                     _ = scene.Surface;   // (made here, not in the bone update)
@@ -513,7 +513,7 @@ public sealed partial class Plugin {
             rest[i] = cloud.Rest.TryGetValue(names[i], out var r) ? ToMatrix(r.At, r.Turn, r.Scale) : Matrix4x4.Identity;
         var slots = new int[cloud.BoneNames.Count];
         for(var s = 0; s < slots.Length; s++) slots[s] = index.TryGetValue(cloud.BoneNames[s], out var b) ? b : -1;
-        armMaking = Task.Run(() => {
+        armMaking = Background.Run("arm body", _ => {
             try {
                 var clock = Stopwatch.StartNew();
                 var made = MakeArmBody(mesh, key.Item2, main, others.ToArray(), names, parents, rest, slots);
@@ -935,15 +935,18 @@ public sealed partial class Plugin {
         var (stays, reachesOut, lies) = (other != null, other?.Tips != null, hold.DpsRest || mine is { State: ArmState.Held, Tips: null, Beside: < ArmTipsFrom });
         ArmLean.Hand[] asks = other is { State: ArmState.Held } && other.Scene.Mine == scene.Mine ? [new(side, mine.Ask), new(1 - side, other.Ask with { Spot = other.Spot, Outward = other.Outward })] : [new(side, mine.Ask)];
         trunk.For = mine;
-        var stop = (trunk.Stop = new()).Token;
-        trunk.Looking = Task.Run<(TrunkLean, ArmReach?)?>(() => {
+        var givenUp = (trunk.Stop = new()).Token;
+        trunk.Looking = Background.Run<(TrunkLean, ArmReach?)?>("lean", stopping => {
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(givenUp, stopping);
+            var stop = either.Token;
+            stop.ThrowIfCancellationRequested();
             lock(lean) {   // (one given up may still be on its way out)
                 using var most = CancellationTokenSource.CreateLinkedTokenSource(stop);
                 most.CancelAfter(ArmTrunkFor);
                 try { if(!reachesOut && lean.Find(upright, asks, now, hung, most.Token) is { } palm) return (palm, null); } catch(OperationCanceledException) { stop.ThrowIfCancellationRequested(); }
                 return !lies && lean.Toward(upright, asks[0], now, stays, hung, stop) is { Short: < ArmTipsMost } tips ? (tips.Lean, tips.How) : null;
             }
-        }, stop);
+        });
     }
 
     /// <summary>Whether the skin a hand of yours is on stays where it is as your upper body leans: someone else's, or your hips' and legs'.</summary>
