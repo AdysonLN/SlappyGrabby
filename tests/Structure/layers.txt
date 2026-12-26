@@ -628,6 +628,8 @@
   PhoneTurn.cs
   PoseRecord.cs
   PropBubble.cs
+  PropDoings.cs
+  PropHands.cs
   React.cs
   ReceiverClimax.cs
   RemoteToy.cs
