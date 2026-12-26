@@ -195,8 +195,8 @@ public sealed partial class Plugin {
             ref readonly var q = ref asked.What;
             answer = new() { Holds = q.Holds };
             scene ??= new(of.Mine, of.On, of.Theirs);
-            slide ??= new(rig);
-            if(asked.Fresh) slide.Release();
+            // (a new one: what Release leaves - when the fingers next look for skin - had the same hold end otherwise after another one)
+            if(slide == null || asked.Fresh) slide = new(rig);
             var (model, metres) = (poses[0].Model, Matrix4x4.CreateScale(poses[0].RootScale));
             var frame = rig.Read(model, metres);
             if(!scene.Frame.Bind(poses)) return;
@@ -217,7 +217,7 @@ public sealed partial class Plugin {
                 var other = q.Gone || taken || slide.Switched;
                 if(state == ArmState.Held && (other || !q.Shows)) state = slide.Settle(frame, q.Ask, skin, q.Own, ArmSettles, ArmSettleMost);
                 answer.State = state;
-                if(state == ArmState.Lost) slide.Release();
+                if(state == ArmState.Lost) slide = new(rig);
                 if(state == ArmState.Held) answer.Beside = Vector3.Distance(slide.Spot, q.Ask.Spot) - MathF.Max(skin.Query(Sweep.Ball(q.Ask.Spot, 0.001f), q.Own).Gap, 0);
                 answer.Tips = Tips(q, frame, skin, state);
                 if(answer.Tips is { } how) (to, other) = (rig.Toward(frame, q.Ask, how, out _), q.Gone || q.Tips != how);

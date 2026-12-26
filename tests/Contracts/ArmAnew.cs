@@ -1,0 +1,170 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Numerics;
+using System.Reflection;
+using System.Threading;
+using Ape;
+
+namespace GrabbySlappy.Tests;
+
+/// <summary>A hand that takes hold anew ends as if it was the first hold there is, whatever the same hand held before: the plugin's own ArmWork, asked
+/// a question at a time, on a made-up body (a trunk, hips, a head and two arms) that breathes.</summary>
+internal static class ArmAnew {
+    private const int Side = 1, Questions = 60;   // (the right hand; so many till it's read)
+    private const float Sways = 0.15f;   // (radians)
+
+    public static void Run(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var body = Made();
+        // (at the shoulder, where a finger now and then has nothing under it: whether it has is looked at every few frames)
+        (string Bone, Vector3 At, Vector3 Off, Vector3 Fingers)[] spots = [
+            ("j_ude_a_l", new(0.17f, 1.29f, 0), new(-0.5f, 0.3f, 1), new(0.6f, 0.46f, -0.4f)), ("j_sebo_c", new(0.1f, 1.33f, 0), new(0, 1, 0.5f), new(0, 0, -1)),
+        ];
+        var held = 0;
+        foreach(var on in spots) {
+            var first = Hold(body, on, default, 0);
+            if(first is not { } wanted) { wrong.Add($"no arm at {on.Bone}"); continue; }
+            held++;
+            foreach(var before in spots) for(var questions = 5; questions <= 12; questions++) {
+                if(Hold(body, on, before, questions) is not { } again) { wrong.Add($"no arm at {on.Bone} after one at {before.Bone}"); continue; }
+                float turned = 2 * MathF.Acos(MathF.Min(1, MathF.Abs(Quaternion.Dot(wanted.Hand, again.Hand)))) * 180 / MathF.PI, bent = 0;
+                for(var f = 0; f < 5; f++) bent = MathF.Max(bent, Vector2.Distance(wanted.Grip[f], again.Grip[f]));
+                if(turned > 0.1f || bent > 0.1f) wrong.Add($"at {on.Bone} after {questions} questions at {before.Bone}: the hand {turned:0.0} degrees off, a finger {bent:0.0}");
+            }
+        }
+        check("a hand taken anew ends as the first one does", wrong, $"{held} spots, each after {spots.Length * 8} other holds");
+    }
+
+    /// <summary>The arm there in the end - after another hold of so many questions, let go of.</summary>
+    private static ArmTold? Hold(BodyData body, (string Bone, Vector3 At, Vector3 Off, Vector3 Fingers) on, (string Bone, Vector3 At, Vector3 Off, Vector3 Fingers) before, int questions) {
+        var rest = body.Bones.ToArray().Select(b => b.Reference).ToArray();
+        var rigs = new ArmRig[] { new(body, true), new(body, false) };
+        var made = Headless.New("ArmBody", ("Data", body), ("Main", rest.Length), ("Rigs", rigs), ("Rest", rest), ("Model", rest.Clone()), ("Spine", new Spine(body)), ("Hung", rest.Select(_ => -1).ToArray()));
+        var scene = Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.Plugin+ArmScene", true)!, Headless.Any, null, [made, (nint)0, null], null)!;
+        var work = Do(scene, "Work", Side)!;
+        ArmTold? last = null;
+        var shown = false;
+        if(questions > 0) {
+            Do(work, "Anew");
+            for(var n = 0; n < questions; n++) Ask(before, n + 7);
+            shown = false;
+        }
+        Do(work, "Anew");
+        for(var n = 0; n < Questions; n++) last = Ask(on, n);
+        return last;
+
+        int Bone(string name) => Array.FindIndex(body.Bones.ToArray(), b => b.Name == name);
+
+        ArmTold? Ask((string Bone, Vector3 At, Vector3 Off, Vector3 Fingers) at, int time) {
+            var model = (Matrix4x4[])rest.Clone();
+            // (the chest and all it carries to and fro on the hips, the other arm on its shoulder)
+            var (sways, lifts) = (Matrix4x4.CreateRotationX(Sways * MathF.Sin(time * 0.2f), new(0, 1, 0)), Matrix4x4.CreateRotationZ(Sways * MathF.Sin(time * 0.13f), rest[Bone("j_ude_a_l")].Translation));
+            for(var b = 0; b < model.Length; b++) {
+                if(body.BoneRegions[b] == BodyData.LeftArm) model[b] *= lifts;
+                if(body.Bones[b].Name is not ("n_root" or "j_kosi")) model[b] *= sways;
+            }
+            var input = new PoseInput[] { new(0, model, Vector3.One, Matrix4x4.Identity) };
+            var clearance = new ClearanceFrame(new BodySnapshot([new BodyPose(0, body, rest, Vector3.One, Matrix4x4.Identity)]));
+            clearance.Bind(input);
+            var skin = new PointSurface(clearance.Snapshot);
+            Part[] own = [new(0, 0, BodyData.RightArm)];
+            skin.Rebind(own);
+            // (down onto the skin there, from outside)
+            Matrix4x4.Invert(rest[Bone(at.Bone)], out var back);
+            back *= model[Bone(at.Bone)];
+            var (off, spot) = (Vector3.Normalize(Vector3.TransformNormal(at.Off, back)), Vector3.Transform(at.At + Vector3.Normalize(at.Off) * 0.2f, back));
+            for(var n = 0; n < 60 && skin.Query(Sweep.Ball(spot, 0.001f), own).Gap is > 0.0005f and var gap; n++) spot -= off * gap;
+            // (no time given while an arm's looked for: that would be as far as it gets by the clock)
+            var question = Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.Plugin+ArmQuestion", true)!)!;
+            foreach(var (name, value) in new (string, object)[] { ("Holds", true), ("Ask", new ArmAsk(spot, off, Vector3.Normalize(at.Fingers))), ("Reach", 0.05f), ("Own", own), ("Shows", shown), ("Seconds", shown ? 1 / 60f : 0f) }) Headless.Set(question, name, value);
+            Do(work, "Read", input, null);
+            Do(work, "Ask", question);
+            var waited = Stopwatch.StartNew();
+            while(Of(work, "Rests") is not true && waited.Elapsed.TotalSeconds < 60) Thread.Sleep(0);
+            if(Of(work, "Fault") is Exception fault) throw fault;
+            var answer = Do(work, "Take")!;
+            if(!(shown = (ArmState)Of(answer, "State")! == ArmState.Held)) return null;
+            var rig = rigs[Side];
+            var frame = rig.Read(model, Matrix4x4.Identity);
+            return ((ArmLaid)Of(answer, "Laid")!).On(rig, frame, skin, out _, out _) is { Reaches: true } arm ? arm.Tell(frame) : null;
+        }
+    }
+
+    private static object? Do(object of, string method, params object?[] args) => of.GetType().GetMethod(method, Headless.Any)!.Invoke(of, args);
+    private static object? Of(object of, string name) => of.GetType().GetProperty(name, Headless.Any)?.GetValue(of) ?? of.GetType().GetField(name, Headless.Any)?.GetValue(of);
+
+    /// <summary>Globes on the game's bones, as one body: the arms hang out at 45 degrees with the palms toward it.</summary>
+    private static BodyData Made() {
+        var bones = new List<Bone> { new("n_root", -1, Matrix4x4.Identity) };
+        var at = new List<Vector3>();
+        var weights = new List<Influence[]>();
+        var faces = new List<Triangle[]>();
+        int Add(string name, int parent, Vector3 spot, Vector3 x, Vector3 y) {
+            x = Vector3.Normalize(x);
+            y = Vector3.Normalize(y - x * Vector3.Dot(x, y));
+            var z = Vector3.Cross(x, y);
+            bones.Add(new(name, parent, new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, spot.X, spot.Y, spot.Z, 1)));
+            return bones.Count - 1;
+        }
+        void Globe(int bone, Vector3 middle, Vector3 size, Matrix4x4 turn) {
+            const int rings = 23, sides = 48;
+            int low = at.Count, first = low + 1, top = first + rings * sides;
+            for(var i = 0; i <= rings + 1; i++)
+                for(var j = 0; j < (i == 0 || i > rings ? 1 : sides); j++) {
+                    var (sin, cos) = MathF.SinCos(j * MathF.Tau / sides);
+                    var (up, wide) = MathF.SinCos(i * MathF.PI / (rings + 1) - MathF.PI / 2);
+                    at.Add(middle + Vector3.TransformNormal(size * new Vector3(wide * cos, up, wide * sin), turn));
+                    weights.Add([new(bone, 1)]);
+                }
+            var made = new List<Triangle>();
+            for(var j = 0; j < sides; j++) {
+                var n = (j + 1) % sides;
+                made.Add(new(low, first + j, first + n));
+                made.Add(new(top - sides + j, top, top - sides + n));
+                for(var a = first; a < top - sides; a += sides) {
+                    made.Add(new(a + j, a + sides + j, a + n));
+                    made.Add(new(a + sides + j, a + sides + n, a + n));
+                }
+            }
+            faces.Add(made.ToArray());
+        }
+        int hips = Add("j_kosi", 0, new(0, 0.95f, 0), Vector3.UnitY, Vector3.UnitZ), low = Add("j_sebo_a", hips, new(0, 1, 0), Vector3.UnitY, Vector3.UnitZ);
+        int waist = Add("j_sebo_b", low, new(0, 1.1f, 0), Vector3.UnitY, Vector3.UnitZ), chest = Add("j_sebo_c", waist, new(0, 1.2f, 0), Vector3.UnitY, Vector3.UnitZ);
+        var head = Add("j_kao", chest, new(0, 1.5f, 0), Vector3.UnitY, Vector3.UnitZ);
+        Globe(chest, new(0, 1.1f, 0), new(0.135f, 0.36f, 0.095f), Matrix4x4.Identity);
+        Globe(hips, new(0, 0.9f, 0), new(0.16f, 0.17f, 0.11f), Matrix4x4.Identity);
+        Globe(head, new(0, 1.58f, 0), new(0.08f, 0.12f, 0.1f), Matrix4x4.Identity);
+        foreach(var (side, sign) in new[] { ("_r", -1f), ("_l", 1f) }) {
+            const float upper = 0.26f, fore = 0.23f;
+            var front = Vector3.UnitZ;
+            var way = Vector3.Normalize(new Vector3(sign, -1, 0));
+            var palm = Vector3.Normalize(new Vector3(-sign, -1, 0));
+            var shoulder = new Vector3(sign * 0.125f, 1.33f, -0.01f);
+            var elbow = shoulder + way * upper;
+            var bent = Vector3.Normalize(way * MathF.Cos(0.219f) + front * MathF.Sin(0.219f));   // (the forearm a little forward)
+            var wrist = elbow + bent * fore;
+            var across = Vector3.Cross(palm, bent) * sign;
+            var collar = Add("j_sako" + side, chest, new(sign * 0.02f, 1.33f, 0), new(sign, 0, -0.1f), Vector3.UnitY);
+            int a = Add("j_ude_a" + side, collar, shoulder, way, -front), b = Add("j_ude_b" + side, a, elbow, bent, -front), hand = Add("j_te" + side, b, wrist, bent, -front);
+            Add("n_hkata" + side, a, shoulder, way, -front);
+            Add("n_hhiji" + side, b, elbow, bent, -front);
+            Add("n_hte" + side, b, wrist, bent, -front);
+            Add("n_buki" + side, hand, wrist + bent * 0.05f, bent, -front);
+            string[] names = ["hito", "naka", "kusu", "ko"];
+            for(var f = 0; f < 4; f++) {
+                var knuckle = wrist + bent * (0.08f - MathF.Abs(f - 1) * 0.003f) + across * (0.024f - f * 0.016f);
+                Add($"j_{names[f]}_b{side}", Add($"j_{names[f]}_a{side}", hand, knuckle, bent, -palm), knuckle + bent * 0.035f, bent, -palm);
+            }
+            var thumb = Vector3.Normalize(bent * 0.6f + across * 0.5f + palm * 0.6f);
+            var ball = wrist + bent * 0.02f + across * 0.02f + palm * 0.008f;
+            Add("j_oya_b" + side, Add("j_oya_a" + side, hand, ball, thumb, -palm), ball + thumb * 0.035f, thumb, -palm);
+            Globe(a, shoulder + way * upper / 2, new(upper * 0.55f, 0.036f, 0.036f), bones[a].Reference);
+            Globe(b, elbow + bent * fore / 2, new(fore * 0.55f, 0.03f, 0.03f), bones[b].Reference);
+            var flat = Vector3.Cross(bent, across);
+            Globe(hand, wrist + bent * 0.05f, new(0.06f, 0.035f, 0.013f), new(bent.X, bent.Y, bent.Z, 0, across.X, across.Y, across.Z, 0, flat.X, flat.Y, flat.Z, 0, 0, 0, 0, 1));
+        }
+        return new BodyData([.. bones], [.. at], [.. weights], [.. faces.Select(_ => new Piece("skin", PieceMode.Barrier))], [.. faces], BodyData.ArmRegions([.. bones])).Joined();
+    }
+}
