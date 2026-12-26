@@ -2,7 +2,7 @@
 # Below it now: "dotnet run --project tests/Structure -- lower" writes the new one. A step that has to raise one does it in a commit of its own that says why.
 Plugin fields: 2720
 Plugin fields used in other files: 993
-partial files: 317
+partial files: 316
 partial files in Forward: 0
 HookFromAddress: 1
 HookFromAddress outside GameHooks.cs: 0
