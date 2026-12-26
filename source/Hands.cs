@@ -3280,130 +3280,148 @@ public sealed partial class Plugin {
                         Curl(body, pose, Sided.Finger(finger, s), solve.PalmFacing, config.FingerCurl, touched);
                     Curl(body, pose, Sided.Finger("oya", s), solve.PalmFacing, config.ThumbCurl, touched);
                 }
-                // out of your arm's reach (they walked off): let go for now - the part springs back - and take hold again
-                // once they're back in reach (a bit inside it: no flickering at the edge)
-                // (and someone else round behind you - you turned away: the same)
-                if(!preview && !hold.Test && !hold.Slap && solve.Reach > 0) {
-                    var turnedAway = 0f;
-                    var kissing = kissWeight.TryGetValue(actor, out var kissW) && kissW > 0.01f;
-                    // (how far past what a shoulder does this reach takes it - let go of past it, taken again only well
-                    // inside it: no flickering at the edge. Not holding hands - that's its own - nor leaning into a kiss)
-                    // (nor a plain hold - a hand on the skin, breasts, butt: by the shoulder as posed, a hand on your own back let go
-                    // and took hold again every two or three seconds. By the distance alone, and turning away. Not a slap or a tap)
-                    var plain = !solve.Grip && !solve.LooseGrip && !solve.Fingering && !hold.Slap && !hold.Pat;
-                    var noShoulderCheck = def.Kind == ZoneKind.Hand || kissing || plain;
-                    var shoulderOver = noShoulderCheck ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom);
-                    var shoulderBack = noShoulderCheck ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom - 10f);
-                    if(hold.Actor != actor && def.Kind != ZoneKind.Hand) {
-                        // (from your chest, against the way your chest faces as animated - not the model's +Z: sat on a
-                        // chair the body's turned round from that, and everyone in front of you read as behind)
-                        var from = Vector3.Zero;
-                        var ahead = new Vector2(0, 1);
-                        var chestIx = BoneIndex(body, pose, "j_sebo_c");
-                        if(chestIx >= 0 && Read(pose, chestIx, out var chestAt, out var chestTurnNow)) {
-                            var f = Vector3.Transform(Vector3.UnitZ, Quaternion.Normalize(chestTurnNow * Quaternion.Inverse(RestTurn(pose, chestIx))));
-                            if(f.X * f.X + f.Z * f.Z > 0.05f) ahead = Vector2.Normalize(new Vector2(f.X, f.Z));
-                            from = chestAt;
-                        }
-                        var to = solve.PalmTarget - from;
-                        // (someone's tail: to their hips, not the grip spot - let go, the tail springs back; taken again, it's
-                        // pulled to the hand: the spot moved each time, and the hand let go and took it again every second)
-                        // (only while they're still there: reading a gone character's skeletons crashed the game)
-                        if(def.Kind == ZoneKind.Tail && ObjectAlive(hold.Actor) && Root(hold.Actor, out var tailOwnerAt, out var tailOwnerTurn, out var tailOwnerScale)) {
-                            var hipsWorld = tailOwnerAt;
-                            if(ModelPoint(hold.Actor, HandBody(hold.Actor), "j_kosi", out var tailHips)) hipsWorld += Vector3.Transform(tailHips * tailOwnerScale, tailOwnerTurn);
-                            to = Vector3.Transform(hipsWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale - from;
-                        }
-                        var flat = new Vector2(to.X, to.Z);
-                        if(flat.LengthSquared() > 1e-6f) turnedAway = MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(flat), ahead), -1, 1)) * 180 / MathF.PI;
-                        // (someone's tail: behind you is where it's held, turned round to pull them along by it - LeadWalk.cs
-                        // keeps them close enough for the distance. Only on that hand's own side of you (or about the middle),
-                        // never across your back - or while you're pulling them by it)
-                        if(def.Kind == ZoneKind.Tail) {
-                            var lateral = Vector2.Dot(flat, new Vector2(ahead.Y, -ahead.X));   // (+: your left)
-                            // (let go: taken again only once they're well over on that hand's side - not right at the edge)
-                            var acrossMost = TailAcrossYou - (hold.Away ? TailAcrossBack : 0f);
-                            if((side == 0 ? lateral > -acrossMost : lateral < acrossMost) || (local && tailLedNow.Contains(hold.Actor))) turnedAway = 0;
-                        }
-                    }
-                    if(def.Kind == ZoneKind.Hand && hold.MeetOnBody) turnedAway = 0;
-                    // (crouched or knelt to it - KissLegs.cs: the body's been turned and bowed to the spot, its chest faces the floor;
-                    // which way that points says nothing of whether they're turned away)
-                    var crouched = scene.Stances.Of(actor);
-                    if(crouched != null && crouched.W > 0.05f) turnedAway = 0;   // (an arm round them: behind them is where it goes)
-                    // (an ear / the tail / a lock of hair: never for the shoulder's range either, let go or taken again - the
-                    // elbow swings round to whichever side of it the hand can take it from, often the shoulder's edge, and it
-                    // bends to meet the hand: only the distance (and turning away) lets go)
-                    // (your own body - your head, your back: never for the shoulder's range either. It's always there to reach;
-                    // at the range's edge the hand came off, dropped to your side and went back up, over and over)
-                    // (an elbow swung round by its owner: theirs to put there, the hand stays)
-                    var noShoulder = hold.Actor == actor || hold.ElbowTwist != 0 || def.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair;
-                    // (a pair's hand on the tail / a lock of hair that they say they have: their screen lets go of it, not this one.
-                    // Here it's measured against the part as it hung before it's pulled to them - it let go at once and never took
-                    // hold again)
-                    var theirs = !local && hold.PairHolds;
-                    if(!hold.Away) {
-                        // (and you on a mount: someone else's let go of while you ride - they're on the seat behind
-                        // you, or gone till you get off)
-                        // (both their hands: they come round to face you - out of reach for a moment meanwhile)
-                        var letGo = def.Kind == ZoneKind.Hand && FacingPair(actor, hold.Actor) ? 0.8f : config.LetGoPast / 100f;
-                        // (leaning in to a kiss: the lean comes after this in the frame - what's too far from the shoulder
-                        // standing up is in reach once leant; the kiss puts the hand on it)
-                        // (fingering yourself: never let go for the shoulder's range - only for the distance; reaching down
-                        // to yourself it's at its edge, and the hand came off and back every second or two)
-                        var shoulderOff = shoulderOver > 0f && !noShoulder;
-                        var tooFar = solve.Distance > solve.Reach * (1 + letGo) && !kissing;
-                        var riding = local && hold.Actor != actor && SelfRiding();
-                        var off = !theirs && (tooFar || turnedAway > config.FaceAwayAngle || shoulderOff || riding);
-                        // (on the way down to it - the legs are still taking the body there: not let go of meanwhile)
-                        if(crouched != null && crouched.KissedFrame == renderFrame && crouched.To.Ok && crouched.To.Miss < 0.05f && turnedAway <= config.FaceAwayAngle) off = false;
-                        hold.FarFor = off ? hold.FarFor + Math.Clamp(dt, 0, 0.1f) : 0;
-                        if(hold.FarFor > 0.3f) {
-                            hold.Away = true;
-                            hold.AwayWhy = FormattableString.Invariant($"{(tooFar ? $"too far ({solve.Distance:0.00} of {solve.Reach * (1 + letGo):0.00}) " : "")}{(turnedAway > config.FaceAwayAngle ? $"turned away {turnedAway:0}° " : "")}{(shoulderOff ? $"shoulder {shoulderOver:0}° past " : "")}{(riding ? "riding " : "")}").TrimEnd();
-                            if(!hold.Finger) LetPartGoForNow(hold);   // (fingering: no part pulled to let go of)
-                            if(local) Log.Trace("hands", $"let go for now (side {side}): distance {solve.Distance:0.000} reach {solve.Reach:0.000} (past by {letGo:0.00}), turned away {turnedAway:0}° (most {config.FaceAwayAngle:0}), shoulder past its range by {shoulderOver:0}°, riding {SelfRiding()}, self {hold.Actor == actor}, target {solve.PalmTarget}");
-                        }
-                    } else if(theirs || (solve.Distance < solve.Reach * (1 + config.LetGoPast / 100f - 0.13f) || kissing) && turnedAway < config.FaceAwayAngle - 10 && (shoulderBack <= 0f || noShoulder) &&
-                        !(local && hold.Actor != actor && SelfRiding())) {
-                        hold.Away = false; hold.FarFor = 0;
-                        if(!hold.Finger) TakePartAgain(hold);
-                    }
-                }
-                // (an ear / the tail / a lock of hair, for reading a test back: twice a second a hand - how the hand's turned
-                // against how it was wanted (palm 1: as wanted, -1: turned right round), the arm, and why it's off if it is)
-                if(!preview && solve.LooseGrip && LoggingOn && (DateTime.UtcNow - hold.LooseLogAt).TotalSeconds >= 0.5) {
-                    hold.LooseLogAt = DateTime.UtcNow;
-                    var palmAs = Vector3.Dot(SafeNormal(solve.PalmFacing, Vector3.UnitZ), SafeNormal(solve.PalmFace, Vector3.UnitZ));
-                    Log.Trace("hands", $"loose: {(local ? "your" : "a pair's")} {(side == 0 ? "left" : "right")} hand on {(hold.Actor == actor ? "own" : "their")} {new OurText(def.Name)}{(hold.HairLock != null ? $" ({hold.HairLock})" : "")} at {hold.GripT:0.00}, fingers {(hold.LooseFingers >= 0 ? "+" : "-")}, palm as wanted {palmAs:0.00}, distance {solve.Distance:0.00} of {solve.Reach:0.00}{(hold.Away ? $", away: {hold.AwayWhy}" : "")}");
-                }
-                // (what only the test views show - texts, the skin as dots - only while one's open: DrawHandDebug, DrawSkin)
-                var debugged = local && config.HandDebug;
-                if(debugged || local && ShowSkin) HandSkin(body, pose, actor, side, null, handPoints);
-                if(local) handDebug[side] = new HandDebug {
-                    Valid = true, Shoulder = set.ToWorld(solve.Shoulder), Elbow = set.ToWorld(solve.NewElbow), Wrist = set.ToWorld(solve.Reached),
-                    Target = set.ToWorld(solve.PalmTarget), Surface = set.ToWorld(solve.Surface), PalmCentre = set.ToWorld(solve.PalmAt),
-                    PalmNormal = Vector3.Normalize(Vector3.Transform(solve.PalmFacing, rootTurn)),
-                    Reach = solve.Reach * rootScale.Y, Distance = solve.Distance * rootScale.Y, InReach = solve.Distance <= solve.Reach,
-                    Tube = tubeOn, TubeAt = set.ToWorld(tubeAt), TubeDir = Vector3.Normalize(Vector3.Transform(tubeDir, rootTurn)),
-                    TubeRadius = tubeRadius * rootScale.Y,
-                    SkinInfo = !debugged || !config.SnapToSkin ? string.Empty : solve.OnSkin
-                        ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                            $"skin: {(solve.Grip ? $"shaft {tubeRadius * rootScale.Y * 200:0.0} cm thick here" : $"{contactAt.Count} skin pts round the hand")}, palm skin {(solve.MeasuredDepth > 0 ? $"{solve.MeasuredDepth * rootScale.Y * 100:0.0} cm deep" : "unknown")}, Customize+ moves your hand {Vector3.Distance(solve.PalmAt, Vector3.Transform(solve.PalmAt, solve.HandDelta)) * rootScale.Y * 100:0.0} cm")
-                        : "skin: not on it (not read yet / none near)",
-                    ContactPoints = debugged ? DebugPoints(contactAt, 150, set.ToWorld) : null,
-                    HandPoints = debugged && handPoints.Count > 0 ? DebugPoints(handPoints, 150, set.ToWorld) : null,
-                    DrawnHand = ShowSkin ? CaptureHand(handPoints, solve.HandDelta, set.ToWorld) : null,
-                    TubeNote = debugged && tubeOn ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                        $"tube {tubeRadius * rootScale.Y * 200:0.0} cm thick = {(MeasuredRadius(hold.Actor) > 0 ? $"measured {MeasuredRadius(hold.Actor) * 200:0.0} x fit {config.PenisFit:0.00}" : $"setting {config.PenisRadius * 200:0.0}")} x scale {hold.ShaftScale:0.00}{(tubeSlope != 0 ? $" - by its rings here, tapering {tubeSlope:0.00}" : string.Empty)}") +
-                        (MeasuredRadius(hold.Actor) > 0 ? string.Empty : $"\n{(measuring.ContainsKey(hold.Actor) ? "measuring..." : measureNote)}") : string.Empty,
-                };
+                KeepOrLetGo(solve);
+                NoteHand(solve);
             }
             FinishHand(solve);
         }
         if(set.MetBack is { } goesBack) arms.MeetDrawn(actor, body, pose, set.MetArm, goesBack, touched);
         PhaseEnd(ref phase);
         LeaveBody(set, followed);
+    }
+
+    /// <summary>Out of the arm's reach, or turned away: let go of for now, and taken again once it's back.</summary>
+    private unsafe void KeepOrLetGo(HandSolve solve) {
+        var set = solve.Set;
+        var (actor, body, local, preview, dt, rootAt, rootTurn, rootScale) = (set.Actor, set.Body, set.Local, set.Preview, set.Dt, set.RootAt, set.RootTurn, set.RootScale);
+        var pose = set.Pose;
+        var (hold, side, def, s) = (solve.Hold, solve.Side, solve.Def, SideName[solve.Side]);
+        // out of your arm's reach (they walked off): let go for now - the part springs back - and take hold again
+        // once they're back in reach (a bit inside it: no flickering at the edge)
+        // (and someone else round behind you - you turned away: the same)
+        if(!preview && !hold.Test && !hold.Slap && solve.Reach > 0) {
+            var turnedAway = 0f;
+            var kissing = kissWeight.TryGetValue(actor, out var kissW) && kissW > 0.01f;
+            // (how far past what a shoulder does this reach takes it - let go of past it, taken again only well
+            // inside it: no flickering at the edge. Not holding hands - that's its own - nor leaning into a kiss)
+            // (nor a plain hold - a hand on the skin, breasts, butt: by the shoulder as posed, a hand on your own back let go
+            // and took hold again every two or three seconds. By the distance alone, and turning away. Not a slap or a tap)
+            var plain = !solve.Grip && !solve.LooseGrip && !solve.Fingering && !hold.Slap && !hold.Pat;
+            var noShoulderCheck = def.Kind == ZoneKind.Hand || kissing || plain;
+            var shoulderOver = noShoulderCheck ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom);
+            var shoulderBack = noShoulderCheck ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom - 10f);
+            if(hold.Actor != actor && def.Kind != ZoneKind.Hand) {
+                // (from your chest, against the way your chest faces as animated - not the model's +Z: sat on a
+                // chair the body's turned round from that, and everyone in front of you read as behind)
+                var from = Vector3.Zero;
+                var ahead = new Vector2(0, 1);
+                var chestIx = BoneIndex(body, pose, "j_sebo_c");
+                if(chestIx >= 0 && Read(pose, chestIx, out var chestAt, out var chestTurnNow)) {
+                    var f = Vector3.Transform(Vector3.UnitZ, Quaternion.Normalize(chestTurnNow * Quaternion.Inverse(RestTurn(pose, chestIx))));
+                    if(f.X * f.X + f.Z * f.Z > 0.05f) ahead = Vector2.Normalize(new Vector2(f.X, f.Z));
+                    from = chestAt;
+                }
+                var to = solve.PalmTarget - from;
+                // (someone's tail: to their hips, not the grip spot - let go, the tail springs back; taken again, it's
+                // pulled to the hand: the spot moved each time, and the hand let go and took it again every second)
+                // (only while they're still there: reading a gone character's skeletons crashed the game)
+                if(def.Kind == ZoneKind.Tail && ObjectAlive(hold.Actor) && Root(hold.Actor, out var tailOwnerAt, out var tailOwnerTurn, out var tailOwnerScale)) {
+                    var hipsWorld = tailOwnerAt;
+                    if(ModelPoint(hold.Actor, HandBody(hold.Actor), "j_kosi", out var tailHips)) hipsWorld += Vector3.Transform(tailHips * tailOwnerScale, tailOwnerTurn);
+                    to = Vector3.Transform(hipsWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale - from;
+                }
+                var flat = new Vector2(to.X, to.Z);
+                if(flat.LengthSquared() > 1e-6f) turnedAway = MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(flat), ahead), -1, 1)) * 180 / MathF.PI;
+                // (someone's tail: behind you is where it's held, turned round to pull them along by it - LeadWalk.cs
+                // keeps them close enough for the distance. Only on that hand's own side of you (or about the middle),
+                // never across your back - or while you're pulling them by it)
+                if(def.Kind == ZoneKind.Tail) {
+                    var lateral = Vector2.Dot(flat, new Vector2(ahead.Y, -ahead.X));   // (+: your left)
+                    // (let go: taken again only once they're well over on that hand's side - not right at the edge)
+                    var acrossMost = TailAcrossYou - (hold.Away ? TailAcrossBack : 0f);
+                    if((side == 0 ? lateral > -acrossMost : lateral < acrossMost) || (local && tailLedNow.Contains(hold.Actor))) turnedAway = 0;
+                }
+            }
+            if(def.Kind == ZoneKind.Hand && hold.MeetOnBody) turnedAway = 0;
+            // (crouched or knelt to it - KissLegs.cs: the body's been turned and bowed to the spot, its chest faces the floor;
+            // which way that points says nothing of whether they're turned away)
+            var crouched = scene.Stances.Of(actor);
+            if(crouched != null && crouched.W > 0.05f) turnedAway = 0;   // (an arm round them: behind them is where it goes)
+            // (an ear / the tail / a lock of hair: never for the shoulder's range either, let go or taken again - the
+            // elbow swings round to whichever side of it the hand can take it from, often the shoulder's edge, and it
+            // bends to meet the hand: only the distance (and turning away) lets go)
+            // (your own body - your head, your back: never for the shoulder's range either. It's always there to reach;
+            // at the range's edge the hand came off, dropped to your side and went back up, over and over)
+            // (an elbow swung round by its owner: theirs to put there, the hand stays)
+            var noShoulder = hold.Actor == actor || hold.ElbowTwist != 0 || def.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair;
+            // (a pair's hand on the tail / a lock of hair that they say they have: their screen lets go of it, not this one.
+            // Here it's measured against the part as it hung before it's pulled to them - it let go at once and never took
+            // hold again)
+            var theirs = !local && hold.PairHolds;
+            if(!hold.Away) {
+                // (and you on a mount: someone else's let go of while you ride - they're on the seat behind
+                // you, or gone till you get off)
+                // (both their hands: they come round to face you - out of reach for a moment meanwhile)
+                var letGo = def.Kind == ZoneKind.Hand && FacingPair(actor, hold.Actor) ? 0.8f : config.LetGoPast / 100f;
+                // (leaning in to a kiss: the lean comes after this in the frame - what's too far from the shoulder
+                // standing up is in reach once leant; the kiss puts the hand on it)
+                // (fingering yourself: never let go for the shoulder's range - only for the distance; reaching down
+                // to yourself it's at its edge, and the hand came off and back every second or two)
+                var shoulderOff = shoulderOver > 0f && !noShoulder;
+                var tooFar = solve.Distance > solve.Reach * (1 + letGo) && !kissing;
+                var riding = local && hold.Actor != actor && SelfRiding();
+                var off = !theirs && (tooFar || turnedAway > config.FaceAwayAngle || shoulderOff || riding);
+                // (on the way down to it - the legs are still taking the body there: not let go of meanwhile)
+                if(crouched != null && crouched.KissedFrame == renderFrame && crouched.To.Ok && crouched.To.Miss < 0.05f && turnedAway <= config.FaceAwayAngle) off = false;
+                hold.FarFor = off ? hold.FarFor + Math.Clamp(dt, 0, 0.1f) : 0;
+                if(hold.FarFor > 0.3f) {
+                    hold.Away = true;
+                    hold.AwayWhy = FormattableString.Invariant($"{(tooFar ? $"too far ({solve.Distance:0.00} of {solve.Reach * (1 + letGo):0.00}) " : "")}{(turnedAway > config.FaceAwayAngle ? $"turned away {turnedAway:0}° " : "")}{(shoulderOff ? $"shoulder {shoulderOver:0}° past " : "")}{(riding ? "riding " : "")}").TrimEnd();
+                    if(!hold.Finger) LetPartGoForNow(hold);   // (fingering: no part pulled to let go of)
+                    if(local) Log.Trace("hands", $"let go for now (side {side}): distance {solve.Distance:0.000} reach {solve.Reach:0.000} (past by {letGo:0.00}), turned away {turnedAway:0}° (most {config.FaceAwayAngle:0}), shoulder past its range by {shoulderOver:0}°, riding {SelfRiding()}, self {hold.Actor == actor}, target {solve.PalmTarget}");
+                }
+            } else if(theirs || (solve.Distance < solve.Reach * (1 + config.LetGoPast / 100f - 0.13f) || kissing) && turnedAway < config.FaceAwayAngle - 10 && (shoulderBack <= 0f || noShoulder) &&
+                !(local && hold.Actor != actor && SelfRiding())) {
+                hold.Away = false; hold.FarFor = 0;
+                if(!hold.Finger) TakePartAgain(hold);
+            }
+        }
+    }
+
+    /// <summary>For the log and the test views.</summary>
+    private unsafe void NoteHand(HandSolve solve) {
+        var set = solve.Set;
+        var (actor, body, local, preview, rootTurn, rootScale) = (set.Actor, set.Body, set.Local, set.Preview, set.RootTurn, set.RootScale);
+        var pose = set.Pose;
+        var (hold, side, def) = (solve.Hold, solve.Side, solve.Def);
+        // (an ear / the tail / a lock of hair, for reading a test back: twice a second a hand - how the hand's turned
+        // against how it was wanted (palm 1: as wanted, -1: turned right round), the arm, and why it's off if it is)
+        if(!preview && solve.LooseGrip && LoggingOn && (DateTime.UtcNow - hold.LooseLogAt).TotalSeconds >= 0.5) {
+            hold.LooseLogAt = DateTime.UtcNow;
+            var palmAs = Vector3.Dot(SafeNormal(solve.PalmFacing, Vector3.UnitZ), SafeNormal(solve.PalmFace, Vector3.UnitZ));
+            Log.Trace("hands", $"loose: {(local ? "your" : "a pair's")} {(side == 0 ? "left" : "right")} hand on {(hold.Actor == actor ? "own" : "their")} {new OurText(def.Name)}{(hold.HairLock != null ? $" ({hold.HairLock})" : "")} at {hold.GripT:0.00}, fingers {(hold.LooseFingers >= 0 ? "+" : "-")}, palm as wanted {palmAs:0.00}, distance {solve.Distance:0.00} of {solve.Reach:0.00}{(hold.Away ? $", away: {hold.AwayWhy}" : "")}");
+        }
+        // (what only the test views show - texts, the skin as dots - only while one's open: DrawHandDebug, DrawSkin)
+        var debugged = local && config.HandDebug;
+        if(debugged || local && ShowSkin) HandSkin(body, pose, actor, side, null, handPoints);
+        if(local) handDebug[side] = new HandDebug {
+            Valid = true, Shoulder = set.ToWorld(solve.Shoulder), Elbow = set.ToWorld(solve.NewElbow), Wrist = set.ToWorld(solve.Reached),
+            Target = set.ToWorld(solve.PalmTarget), Surface = set.ToWorld(solve.Surface), PalmCentre = set.ToWorld(solve.PalmAt),
+            PalmNormal = Vector3.Normalize(Vector3.Transform(solve.PalmFacing, rootTurn)),
+            Reach = solve.Reach * rootScale.Y, Distance = solve.Distance * rootScale.Y, InReach = solve.Distance <= solve.Reach,
+            Tube = tubeOn, TubeAt = set.ToWorld(tubeAt), TubeDir = Vector3.Normalize(Vector3.Transform(tubeDir, rootTurn)),
+            TubeRadius = tubeRadius * rootScale.Y,
+            SkinInfo = !debugged || !config.SnapToSkin ? string.Empty : solve.OnSkin
+                ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"skin: {(solve.Grip ? $"shaft {tubeRadius * rootScale.Y * 200:0.0} cm thick here" : $"{contactAt.Count} skin pts round the hand")}, palm skin {(solve.MeasuredDepth > 0 ? $"{solve.MeasuredDepth * rootScale.Y * 100:0.0} cm deep" : "unknown")}, Customize+ moves your hand {Vector3.Distance(solve.PalmAt, Vector3.Transform(solve.PalmAt, solve.HandDelta)) * rootScale.Y * 100:0.0} cm")
+                : "skin: not on it (not read yet / none near)",
+            ContactPoints = debugged ? DebugPoints(contactAt, 150, set.ToWorld) : null,
+            HandPoints = debugged && handPoints.Count > 0 ? DebugPoints(handPoints, 150, set.ToWorld) : null,
+            DrawnHand = ShowSkin ? CaptureHand(handPoints, solve.HandDelta, set.ToWorld) : null,
+            TubeNote = debugged && tubeOn ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"tube {tubeRadius * rootScale.Y * 200:0.0} cm thick = {(MeasuredRadius(hold.Actor) > 0 ? $"measured {MeasuredRadius(hold.Actor) * 200:0.0} x fit {config.PenisFit:0.00}" : $"setting {config.PenisRadius * 200:0.0}")} x scale {hold.ShaftScale:0.00}{(tubeSlope != 0 ? $" - by its rings here, tapering {tubeSlope:0.00}" : string.Empty)}") +
+                (MeasuredRadius(hold.Actor) > 0 ? string.Empty : $"\n{(measuring.ContainsKey(hold.Actor) ? "measuring..." : measureNote)}") : string.Empty,
+        };
     }
 
     /// <summary>The hand blended in or out, a slap swung, Customize+'s turns undone - or the ghost's hand taken down.</summary>
