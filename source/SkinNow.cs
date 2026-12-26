@@ -203,7 +203,7 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
             var t = (*model)[i];
             pre[i] = ToMatrix(ToVector(t.Translation), new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W), ToVector(t.Scale));
         }
-        body.PreSkeleton = (nint)pose->Skeleton;
+        body.PreRig = Skeletons.Of(pose);
         body.Pre = pre;
         body.PreFrame = renderFrame;
         MeasuredRecorded(actor);
@@ -218,7 +218,7 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
         var body = BodyFor(actor);
         var pre = body.Pre;
         var pose = Pose(actor, out _);
-        if(pre == null || pose == null || body.PreSkeleton != (nint)pose->Skeleton) { body.Delta = null; return; }
+        if(pre == null || pose == null || body.PreRig != Skeletons.Of(pose)) { body.Delta = null; return; }
         // (only read, never synced from here: asking the game to sync the bones from the UI put them back as just
         // animated - everything posed on them (a crouch held after a kiss, say) gone for what reads them after: a click
         // on them grabbed where they'd be without it. Not in sync now: last time's measure stands)

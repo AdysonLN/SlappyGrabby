@@ -594,6 +594,49 @@ internal static unsafe partial class Program {
             h["inBoneUpdate"] = false;
             return ((measured, old) == (2.5f, 4.5f), $"{measured} {old}");
         });
+        // (another race's, with as many bones, exactly where theirs was: made anew between our bone update and how it's drawn)
+        Bone[] another = [new("j_kosi", -1, Vector3.One, Round(30)), new("j_te_l", 0, Vector3.One, Round(30))];
+        Case("...made anew at the same place since: the new one isn't measured against the old one's bones", () => {
+            bool Measured(bool anew) {
+                var (who, p, _, _) = Skinned();
+                MoveTo(p, 1);
+                Call("RecordPre", who);
+                if(anew) p.Make(another);
+                Phase();
+                MoveTo(p, 1.5f);
+                Call("UpdateDelta", who);
+                h["inBoneUpdate"] = false;
+                return Headless.Field(Of("Body"), "Delta")!.GetValue(Call("BodyFor", who)) != null;
+            }
+            var (same, other) = (Measured(false), Measured(true));
+            return (same && !other, $"{same} {other}");
+        });
+        Case("...the head for the props too", () => {
+            bool Known(bool anew) {
+                var (who, p, _, _) = Skinned();
+                Call("RpHeadIs", who, Ptr(p), 1);
+                if(anew) p.Make(another);
+                Phase();
+                MoveTo(p, 1.5f);
+                Call("RecordRpHeads");
+                h["inBoneUpdate"] = false;
+                return ((IDictionary)h.Get("rpHeadDrawn")!).Contains(who);
+            }
+            var (same, other) = (Known(false), Known(true));
+            return (same && !other, $"{same} {other}");
+        });
+        Case("...and a body made for the arms: another skeleton's isn't taken for it", () => {
+            var (_, p, _, _) = Skinned();
+            var made = Headless.New("ArmBody", ("Rig", Rig(p)), ("Main", 2));
+            bool Its() => (bool)Of("Arms").GetMethod("SkeletonOf", Headless.Any)!.Invoke(null, [made, Ptr(p)])!;
+            var same = Its();
+            Phase();
+            var next = Its();
+            p.Make(another);
+            Phase();
+            h["inBoneUpdate"] = false;
+            return (same && next && !Its(), $"{same} {next}");
+        });
         Case("...somebody's skin let go of: nothing's kept of where it was", () => {
             var (who, p, _, skin) = Skinned();
             _ = PointOn(who, p, skin, 0);

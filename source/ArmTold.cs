@@ -261,17 +261,17 @@ internal sealed partial class Arms {
                 var rest = RestTransform(pose, i);
                 bones[i] = new(names[i], parents[i], ToMatrix(rest.At, rest.Turn, rest.Scale));
             }
-            toldPeople[actor] = person = new() { Rig = rig, Making = MakeToldBody(bones, (nint)pose->Skeleton) };
+            toldPeople[actor] = person = new() { Rig = rig, Making = MakeToldBody(bones, rig) };
         }
         person.Frame = renderFrame;
         return person.Making.IsCompletedSuccessfully ? person.Making.Result : null;
     }
 
-    private static Task<(ArmBody Body, ToldSide[] Sides)> MakeToldBody(Bone[] bones, nint skeleton) => Background.Run("told arm's body", _ => {
+    private static Task<(ArmBody Body, ToldSide[] Sides)> MakeToldBody(Bone[] bones, Rig rig) => Background.Run("told arm's body", _ => {
         var data = new BodyData(bones, [], [], [], []);
         ArmRig[] rigs = [new(data, true), new(data, false)];
         var body = new ArmBody {
-            Skeleton = skeleton, Main = bones.Length, Others = [], Hung = [], Data = data, Rigs = rigs, Spine = new(data),
+            Rig = rig, Main = bones.Length, Others = [], Hung = [], Data = data, Rigs = rigs, Spine = new(data),
             Rest = Array.ConvertAll(bones, b => b.Reference), Model = Array.ConvertAll(bones, b => b.Reference), Own = new Placed[bones.Length], Change = new Quaternion[bones.Length],
         };
         return (body, new ToldSide[] { new(rigs[0]), new(rigs[1]) });

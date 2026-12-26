@@ -49,7 +49,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         public Placed[]? Put;                              // (the arm as it's put on the bones, WriteArmBones)
         public Placed[]? Now, Drawn;                       // (...an arm's bones and the one it hangs from, as in Model and as last drawn: each is a parent of the next, so worked out once)
         public SurfaceMesh? Mesh;                          // (none: someone whose arms are told - ArmTold.cs)
-        public required nint Skeleton;
+        public required Rig Rig;                           // (the skeleton it was made from)
         public required int Main;                          // (the main skeleton's bones come first...)
         public required (int Part, int Index)[] Others;    // (...then the ones of the face, hair and tail the skin follows)
         public required BodyData Data;
@@ -73,7 +73,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         }
         /// <summary>The same body, for poses of its own.</summary>
         public ArmBody Apart() => new() {
-            Mesh = Mesh, Skeleton = Skeleton, Main = Main, Others = Others, Data = Data, Rigs = Rigs, Rest = Rest, Hung = Hung, Spine = Spine,
+            Mesh = Mesh, Rig = Rig, Main = Main, Others = Others, Data = Data, Rigs = Rigs, Rest = Rest, Hung = Hung, Spine = Spine,
             Model = (Matrix4x4[])Rest.Clone(), Own = new Placed[Main], Change = new Quaternion[Main],
         };
     }
@@ -384,7 +384,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
 
     private readonly ConcurrentDictionary<nint, ArmBody> armBodies = ByAddress.Shared<ArmBody>();
     private readonly ConcurrentDictionary<nint, ArmScene> armScenes = ByAddress.Shared<ArmScene>();   // (by whose skin the hand's on)
-    private readonly Dictionary<nint, (SurfaceMesh? Mesh, nint Skeleton, int Bones)> armBodiesAsked = ByAddress.Map<(SurfaceMesh? Mesh, nint Skeleton, int Bones)>();
+    private readonly Dictionary<nint, (SurfaceMesh? Mesh, Rig Rig)> armBodiesAsked = ByAddress.Map<(SurfaceMesh? Mesh, Rig Rig)>();
     private readonly Dictionary<nint, (ArmBody Mine, ArmBody Theirs)> armScenesAsked = ByAddress.Map<(ArmBody Mine, ArmBody Theirs)>();
     private Task? armMaking;   // (one thing at a time)
     private static bool armWarm;
@@ -466,7 +466,8 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         var pose = Pose(who, out var skeleton);
         if(pose == null) return false;
         var main = pose->Skeleton->Bones.Length;
-        var key = (mesh, (nint)pose->Skeleton, main);
+        var rig = Skeletons.Of(pose);
+        var key = (mesh, rig);
         if(armBodiesAsked.TryGetValue(who, out var asked) && key == asked) {
             if(!armBodies.TryGetValue(who, out var theirs) || !armBodies.TryGetValue(me, out var mine)) return false;
             theirs.UsedAt = Environment.TickCount64;
@@ -507,7 +508,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         armMaking = Background.Run("arm body", _ => {
             try {
                 var clock = Stopwatch.StartNew();
-                var made = MakeArmBody(mesh, key.Item2, main, others.ToArray(), names, parents, rest, slots);
+                var made = MakeArmBody(mesh, rig, main, others.ToArray(), names, parents, rest, slots);
                 made.UsedAt = Environment.TickCount64;
                 armBodies[who] = made;
                 Log.Information($"[arm] {(who == me ? "your" : "their")} body prepared in {clock.Elapsed.TotalSeconds:0.00} s: {mesh.TriCount} triangles, {names.Count} bones");
@@ -554,7 +555,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         }
     }
 
-    private static ArmBody MakeArmBody(SurfaceMesh mesh, nint skeleton, int main, (int Part, int Index)[] others, List<string> names, List<int> parents, Matrix4x4[] rest, int[] slots) {
+    private static ArmBody MakeArmBody(SurfaceMesh mesh, Rig rig, int main, (int Part, int Index)[] others, List<string> names, List<int> parents, Matrix4x4[] rest, int[] slots) {
         var bones = new Bone[names.Count];
         for(var b = 0; b < bones.Length; b++) bones[b] = new(names[b], parents[b], rest[b]);
         var weights = new Influence[mesh.Rest.Length][];
@@ -596,7 +597,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         var hung = new int[bones.Length];
         for(var b = 0; b < hung.Length; b++) hung[b] = b < main ? -1 : names[b].Contains("sippo", StringComparison.Ordinal) ? hips : head;
         return new() {
-            Hung = hung, Mesh = mesh, Skeleton = skeleton, Main = main, Others = others, Data = body, Spine = new(body),
+            Hung = hung, Mesh = mesh, Rig = rig, Main = main, Others = others, Data = body, Spine = new(body),
             Rigs = [new(body, true), new(body, false)], Rest = rest, Model = (Matrix4x4[])rest.Clone(),
             Own = new Placed[main], Change = new Quaternion[main],
         };
@@ -638,7 +639,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
         return pose != null && SkeletonOf(theirs, pose) ? pose : null;
     }
 
-    private static unsafe bool SkeletonOf(ArmBody made, hkaPose* pose) => made.Skeleton == (nint)pose->Skeleton && made.Main == pose->Skeleton->Bones.Length;
+    private static unsafe bool SkeletonOf(ArmBody made, hkaPose* pose) => made.Rig == Skeletons.Of(pose);
 
     /// <summary>
     /// A hand of yours on skin: its arm, worked out in the background, put on your bones - or, with none that can hold it there, left as
@@ -1051,7 +1052,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     private unsafe void ReadArmBody(ArmBody made, nint actor, Body body, hkaPose* pose, int only = -1, bool spine = false) {
         var model = made.Model;
         var record = BodyFor(actor);
-        var same = record.PreSkeleton == made.Skeleton;
+        var same = record.PreRig == made.Rig;
         var delta = same && record.Delta?.Length == made.Main ? record.Delta : null;
         var turns = same && record.LocalDelta?.Length == made.Main ? record.LocalDelta : null;
         var drawn = same && record.Post?.Length == made.Main ? record.Post : null;

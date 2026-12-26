@@ -24,7 +24,7 @@ internal sealed partial class Body {
                                                // own per-bone change, whatever the pose - it carries down the chain
     public readonly Turns<Matrix4x4> PreTurns = new(), DeltaTurns = new(), PostTurns = new(), LocalTurns = new();
     public readonly Turns<hkQsTransformf> DrawnTurns = new();
-    public nint PreSkeleton;
+    public Rig? PreRig;                        // (...and of which skeleton: another one can be at the same place by the time it's drawn)
     public int PreFrame = -10;                 // (the frame Pre was last taken)
     public readonly LegsDrawn Legs = new();    // (posed legs: as left at the very end of the bone update, as drawn - KissLegs.cs)
     public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)

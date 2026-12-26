@@ -66,7 +66,7 @@ public sealed partial class Plugin {
 
     // ---- the head as it's drawn
 
-    private readonly Dictionary<nint, (int Frame, int Bone, nint Skeleton, Matrix4x4 Posed)> rpHeadPosed = ByAddress.Map<(int Frame, int Bone, nint Skeleton, Matrix4x4 Posed)>();
+    private readonly Dictionary<nint, (int Frame, int Bone, Rig Rig, Matrix4x4 Posed)> rpHeadPosed = ByAddress.Map<(int Frame, int Bone, Rig Rig, Matrix4x4 Posed)>();
     private readonly Dictionary<nint, (int Frame, Matrix4x4 Shift)> rpHeadDrawn = ByAddress.Map<(int Frame, Matrix4x4 Shift)>();   // (against the head itself)
 
     internal static unsafe Matrix4x4? BoneMatrix(hkaPose* pose, int index) {
@@ -77,7 +77,7 @@ public sealed partial class Plugin {
     /// <summary>(As the props go by it) a head as it is then: whatever moves it after - a knock on it, Customize+ - is measured from here.</summary>
     private unsafe void RpHeadIs(nint who, hkaPose* pose, int head) {
         ByAddress.MakeRoom(rpHeadPosed, 128, who);
-        if(BoneMatrix(pose, head) is { } posed) rpHeadPosed[who] = (renderFrame, head, (nint)pose->Skeleton, posed);
+        if(BoneMatrix(pose, head) is { } posed) rpHeadPosed[who] = (renderFrame, head, Skeletons.Of(pose), posed);
     }
 
     /// <summary>(After everyone else, Customize+ and all) ...and as they're drawn.</summary>
@@ -85,7 +85,7 @@ public sealed partial class Plugin {
         foreach(var (who, had) in rpHeadPosed) {
             if(had.Frame != renderFrame || !ObjectAlive(who)) continue;
             var pose = Pose(who, out _);
-            if(pose == null || pose->ModelInSync == 0 || (nint)pose->Skeleton != had.Skeleton) continue;
+            if(pose == null || pose->ModelInSync == 0 || Skeletons.Of(pose) != had.Rig) continue;
             if(BoneMatrix(pose, had.Bone) is { } drawn && RpShiftOf(had.Posed, drawn) is { } shift) rpHeadDrawn[who] = (renderFrame, shift);
         }
     }
