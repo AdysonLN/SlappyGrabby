@@ -79,6 +79,7 @@ internal static unsafe class Program {
         CopiedDepths();
         CopiedCollar();
         PalmContact();
+        ShoulderRelease();
         ArmObstacles();
         NothingShared();
         GhostKeepsOff();
@@ -219,6 +220,56 @@ internal static unsafe class Program {
         h.Errors.Clear();   // (what it doesn't find without a game)
         h.Call("PreparePlacedArms");
         h.Call("PrepareArmContact", people[1].Address);   // (these holds are given straight to the poser)
+    }
+
+    /// <summary>Only the shoulder takes the grip out of reach. The collar has turned with it.</summary>
+    private static void ShoulderRelease() {
+        Begin(false);
+        Rest();
+        var solve = Solve();
+        var set = Headless.Field(solve.GetType(), "Set")!.GetValue(solve)!;
+        var body = h.Call("HandBody", people[0].Address);
+        var pose = Headless.View(Pointer.Box(ghost, typeof(hkaPose*)));
+        Headless.Set(set, "Body", body);
+        Headless.Set(set, "Pose", pose);
+        Headless.Set(set, "Actor", people[0].Address);
+        Headless.Set(set, "Dt", .1f);
+        var chest = model[0][Array.FindIndex(rig, b => b.Name == "j_sebo_c")].Translation;
+        Headless.Set(solve, "PalmTarget", new Vector3(chest.X, chest.Y, chest.Z));
+        Headless.Set(solve, "Reach", 1f);
+        var zones = (Array)Headless.Field(Headless.Kind("ZoneDef")!, "All")!.GetValue(null)!;
+        Headless.Set(solve, "Def", zones.GetValue(Zone("Penis")));
+        static void Turn(int bone, Quaternion q) {
+            ref var r = ref model[0][bone].Rotation;
+            (r.X, r.Y, r.Z, r.W) = (q.X, q.Y, q.Z, q.W);
+        }
+        foreach(var (side, axis, edge, kind) in new[] {
+            (0, Vector3.UnitX, 96.7f, "grip"), (1, -Vector3.UnitY, 70.1f, "pat"), (0, Vector3.UnitZ, 67.2f, "fingering")
+        }) {
+            h.Call("arms.ArmBonesOf", body, pose, side);
+            var upper = Array.FindIndex(rig, b => b.Name == (side == 0 ? "j_ude_a_l" : "j_ude_a_r"));
+            var hold = Hold(side, "Penis", ("Finger", kind == "fingering"), ("Pat", kind == "pat"));
+            Headless.Set(solve, "Hold", hold);
+            Headless.Set(solve, "Side", side);
+            Headless.Set(solve, "Upper", upper);
+            Headless.Set(solve, "Grip", kind == "grip");
+            Headless.Set(solve, "Fingering", kind == "fingering");
+            var collar = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .4f);
+            Turn(rig[upper].Parent, collar);
+            var r = rig[upper].Local.Rotation;
+            var rest = collar * new Quaternion(r.X, r.Y, r.Z, r.W);
+            bool Away(float past, int frames = 1) {
+                Turn(upper, rest * Quaternion.CreateFromAxisAngle(axis, (edge + past) * MathF.PI / 180));
+                for(var i = 0; i < frames; i++) h.Call("KeepOrLetGo", solve);
+                return (bool)Headless.HandValue(hold, "Away")!;
+            }
+            Check($"{kind}, shoulder {side} about {axis}: let go past 15° for over .3 s, back inside 5°",
+                !Away(14, 4) && !Away(16, 3) && Away(16) && Away(6) && !Away(4));
+            if(kind == "grip") Headless.Set(solve, "Grip", false);
+            if(kind == "pat") Headless.Set(hold, "ElbowTwist", 5f);
+            if(kind == "fingering") Headless.Set(hold, "Actor", people[0].Address);
+            Check($"{kind}: a plain hold, a swung elbow or your own body stays in reach", !Away(16, 4));
+        }
     }
 
     private static void ArmObstacles() {

@@ -1416,7 +1416,7 @@ public sealed partial class Plugin {
         var set = solve.Set;
         var (actor, body, local, preview, dt, rootAt, rootTurn, rootScale) = (set.Actor, set.Body, set.Local, set.Preview, set.Dt, set.RootAt, set.RootTurn, set.RootScale);
         var pose = set.Pose;
-        var (hold, side, def, s) = (solve.Hold, solve.Side, solve.Def, SideName[solve.Side]);
+        var (hold, side, def) = (solve.Hold, solve.Side, solve.Def);
         // out of your arm's reach (they walked off): let go for now - the part springs back - and take hold again
         // once they're back in reach (a bit inside it: no flickering at the edge)
         // (and someone else round behind you - you turned away: the same)
@@ -1429,8 +1429,14 @@ public sealed partial class Plugin {
             // and took hold again every two or three seconds. By the distance alone, and turning away. Not a slap or a tap)
             var plain = !solve.Grip && !solve.LooseGrip && !solve.Fingering && !hold.Slap && !hold.Pat;
             var noShoulderCheck = def.Kind == ZoneKind.Hand || kissing || plain;
-            var shoulderOver = noShoulderCheck ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom);
-            var shoulderBack = noShoulderCheck ? 0f : JointOver(body, pose, "j_ude_a_" + s, JointLimitRoom - 10f);
+            var shoulderOver = 0f;
+            if(!noShoulderCheck && body.Rig?.PlacedArms is { } pair) {
+                // (both as written: a turn of the collarbone doesn't count against the shoulder)
+                var upper = pair.Pose.Bones[solve.Upper];
+                if(Read(pose, solve.Upper, out _, out var turn) && Read(pose, upper.Parent, out _, out var parent))
+                    shoulderOver = Ape.Posing.ArmPlacer.ShoulderOver(upper.Reference.Rotation, Quaternion.Inverse(parent) * turn,
+                        ShoulderLimit(side), hold.Away ? JointLimitRoom - 10f : JointLimitRoom);
+            }
             if(hold.Actor != actor && def.Kind != ZoneKind.Hand) {
                 // (from your chest, against the way your chest faces as animated - not the model's +Z: sat on a
                 // chair the body's turned round from that, and everyone in front of you read as behind)
@@ -1501,7 +1507,7 @@ public sealed partial class Plugin {
                     if(!hold.Finger) LetPartGoForNow(hold);   // (fingering: no part pulled to let go of)
                     if(local) Log.Trace("hands", $"let go for now (side {side}): distance {solve.Distance:0.000} reach {solve.Reach:0.000} (past by {letGo:0.00}), turned away {turnedAway:0}° (most {config.FaceAwayAngle:0}), shoulder past its range by {shoulderOver:0}°, riding {SelfRiding()}, self {hold.Actor == actor}, target {solve.PalmTarget}");
                 }
-            } else if(theirs || (solve.Distance < solve.Reach * (1 + config.LetGoPast / 100f - 0.13f) || kissing) && turnedAway < config.FaceAwayAngle - 10 && (shoulderBack <= 0f || noShoulder) &&
+            } else if(theirs || (solve.Distance < solve.Reach * (1 + config.LetGoPast / 100f - 0.13f) || kissing) && turnedAway < config.FaceAwayAngle - 10 && (shoulderOver <= 0f || noShoulder) &&
                 !(local && hold.Actor != actor && SelfRiding())) {
                 hold.Away = false; hold.Arm.FarFor = 0;
                 if(!hold.Finger) TakePartAgain(hold);
