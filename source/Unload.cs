@@ -144,7 +144,7 @@ public sealed partial class Plugin {
         new("actors", ActorsRemoveAll, Unloaded, TurnedOff, LoggedOut),   // (their collections, Customize+ profiles and Glamourer state with them)
         new("leash objects", RemoveAllLeashActors, Unloaded, TurnedOff, LoggedOut),
         new("test copy", RemoveTestClone, TurnedOff, LoggedOut),   // (unloading: gone with the other copies)
-        new("loose bodies", LooseBodiesGone, Unloaded),
+        new("loose bodies", LooseModels.LooseBodiesGone, Unloaded),
         new("objects still waiting", ownObjects.DeleteQueuedObjects, Unloaded),   // (the bone update's off: they go at once)
         new("capture", CaptureStop, Unloaded),
         new("timeline", () => { if(TimelinePausedNow) TimelinePause(false); }, Unloaded),   // (an animation held on it: played on)

@@ -1,7 +1,7 @@
 # What we do in a frame, in order: list | step | what it runs | what cleans up when that threw.
 # Written by "dotnet run --project tests/FrameSteps -- write", only when the order is meant to change.
 Tick | stand-in kinds | StandInKindsBack
-Tick | loose models | UpdateLoose
+Tick | loose models | looseModels.UpdateLoose
 Tick | phone mouse | EnsurePhoneMouse
 Tick | fight keys | FightKeysTick
 Tick | photo key | PhotoKeyTick
@@ -98,7 +98,7 @@ Bones | trace: facing | () => HeadTrace("facing")
 Bones | weapons follow | WeaponsFollow
 Bones | head watch | () => HeadWatchEnd(frozenStartsNow, frozenAfterOthersNow)
 Bones | finger watch | WatchFingers
-Bones | loose models unposed | LooseUnposed
+Bones | loose models unposed | looseModels.LooseUnposed
 Bones | first person head | ApplyPovHead
 Bones | fluid spots | FluidRecordPre
 Bones | shafts as left | ShaftsLeft

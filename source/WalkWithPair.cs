@@ -795,7 +795,7 @@ public sealed partial class Plugin {
             var com = FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager.Instance();
             return com == null || com->BattleCharas[slot].ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.None ? 0 : (nint)com->GetObjectByIndex((ushort)slot);
         }
-        static bool? Loose(nint address) => IsLooseBody(address) ? ((GameObjectStruct*)address)->DrawObject != null : null;
+        static bool? Loose(nint address) => LooseModels.IsLooseBody(address) ? ((GameObjectStruct*)address)->DrawObject != null : null;
         // (every phase: in one go)
         static void Everybody(nint[] who, uint[] ids) {
             var list = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectManager.Instance()->Objects.IndexSorted;

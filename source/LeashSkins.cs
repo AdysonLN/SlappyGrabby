@@ -169,7 +169,7 @@ public sealed partial class Plugin {
         // (every look with this skin - each handle colour of it)
         foreach(var key in new List<string>(leashSkinCollections.Keys)) if(SkinPart(key) == skin) RefreshLook(key);
         looseFiles?.Drop(look => SkinPart(look) == skin);        // (being written as it was: again)
-        foreach(var look in looseSlots.Select(s => s.Look).Where(l => l.Length > 0 && !RpType(TypePart(l)) && SkinPart(l) == skin).Distinct().ToArray()) LooseAgain(look);
+        foreach(var look in looseModels.looseSlots.Select(s => s.Look).Where(l => l.Length > 0 && !RpType(TypePart(l)) && SkinPart(l) == skin).Distinct().ToArray()) looseModels.LooseAgain(look);
     }
 
     private unsafe void RefreshLook(string id) {

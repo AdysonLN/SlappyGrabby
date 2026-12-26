@@ -33,7 +33,7 @@ public sealed partial class Plugin {
             // (before the game's own update)
             Tick: List(CrashNote.Phase.Tick, false,
                 new("stand-in kinds", StandInKindsBack),     // (first: before the game's own update - LeashActor.cs)
-                new("loose models", UpdateLoose),            // (the props' models: RpWeapon.cs)
+                new("loose models", looseModels.UpdateLoose),   // (the props' models: LooseModels.cs)
                 new("phone mouse", EnsurePhoneMouse),        // (the selfie's right mouse button kept from the game: put on from the window's own thread)
                 new("fight keys", FightKeysTick),            // (a fight's keys: read, and kept from the game, before it reads them)
                 new("photo key", PhotoKeyTick),              // (the phone out: Space held - PhoneSnap.cs)
@@ -137,7 +137,7 @@ public sealed partial class Plugin {
                 new("weapons follow", WeaponsFollow),        // (last: the hands, the back, the hips as they've ended up)
                 new("head watch", () => HeadWatchEnd(frozenStartsNow, frozenAfterOthersNow)),   // (debug logging on: the head shaking while sucking - HeadWatch.cs)
                 new("finger watch", WatchFingers),
-                new("loose models unposed", LooseUnposed),   // (what nobody's put anywhere this frame: not seen - RpWeapon.cs)
+                new("loose models unposed", looseModels.LooseUnposed),   // (what nobody's put anywhere this frame: not seen - LooseModels.cs)
                 new("first person head", ApplyPovHead),      // (a test: your head shrunk in first person - last, after everything that poses it)
                 new("fluid spots", FluidRecordPre),          // (the liquids' spots: Customize+ measured against the body as we leave it)
                 new("shafts as left", ShaftsLeft),           // (the shafts' lengths: the same - ShaftsDrawn.cs)
@@ -419,7 +419,7 @@ public sealed partial class Plugin {
             Presence.Begin("the bone update");
             if(!WorldSteady()) return watch;
             renderFrame++;
-            loosePosed.Clear();
+            LooseModels.loosePosed.Clear();
             using var allBones = Time("all: bone update");
             lists.Skins.Run();
             // (the plugin off: no bones touched - a moment after, once everything's let go)

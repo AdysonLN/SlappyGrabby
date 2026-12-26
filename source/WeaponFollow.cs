@@ -113,7 +113,7 @@ public sealed partial class Plugin {
 
     /// <summary>(In whatever asks for their pose first: a failure here isn't its.) Our loose models are nobody, they've no weapons to read.</summary>
     private void WeaponsNoteOf(nint who) {
-        if(IsLooseBody(who)) return;
+        if(LooseModels.IsLooseBody(who)) return;
         using var _ = Time("weapons: noted");
         var stance = previewStance;   // (where they stand, not where a hand's tried from: HandPreview.cs)
         previewStance = null;

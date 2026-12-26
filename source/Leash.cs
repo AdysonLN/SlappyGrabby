@@ -2128,7 +2128,7 @@ public sealed partial class Plugin {
 
     /// <summary>One of the plugin's own stand-ins (a leash, a phone) - not a real minion.</summary>
     private bool IsStandIn(nint obj) {
-        if(IsLooseBody(obj)) return true;
+        if(LooseModels.IsLooseBody(obj)) return true;
         lock(leashActorsLock) foreach(var a in leashActors.Values) if(a.Address == obj) return true;
         return false;
     }
@@ -2139,10 +2139,10 @@ public sealed partial class Plugin {
         var o = (GameObjectStruct*)obj;
         o->Position = at;
         var draw = o->DrawObject;
-        if(IsLooseBody(obj)) {
+        if(LooseModels.IsLooseBody(obj)) {
             if(draw == null || skeleton == null) return;
             PlaceModel((nint)draw, skeleton, at, size);
-            loosePosed.Add((nint)draw);
+            LooseModels.loosePosed.Add((nint)draw);
             return;
         }
         if(draw != null) {

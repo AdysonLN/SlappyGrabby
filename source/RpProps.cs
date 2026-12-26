@@ -272,14 +272,14 @@ public sealed partial class Plugin {
     }
 
     private void RpRemove(long id) {
-        if(rpItems.TryGetValue(id, out var gone)) LooseDrop((nint)gone.P.Owner, gone.Slot);
+        if(rpItems.TryGetValue(id, out var gone)) looseModels.LooseDrop((nint)gone.P.Owner, gone.Slot);
         rpScene?.Remove(id);
         rpItems.Remove(id);
     }
 
     /// <summary>All of them gone - yours, everyone's.</summary>
     private void RpClear() {
-        foreach(var item in rpItems.Values) LooseDrop((nint)item.P.Owner, item.Slot);
+        foreach(var item in rpItems.Values) looseModels.LooseDrop((nint)item.P.Owner, item.Slot);
         rpItems.Clear();
         rpScene?.Clear();
         rpArms.Clear();
@@ -1228,7 +1228,7 @@ public sealed partial class Plugin {
         var model = RpModelOf(who, item.Slot);
         if(model == 0) return;
         // (the one it takes over from: there too, till this one's been drawn)
-        if(RpModelBefore(who, item.Slot) is var before && before != 0) RpPutBones(item, before, 0, p.Rig, parts, at, turn, p.Size * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
+        if(looseModels.RpModelBefore(who, item.Slot) is var before && before != 0) RpPutBones(item, before, 0, p.Rig, parts, at, turn, p.Size * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
         RpPutBones(item, model, StandInOf(who, item.Slot), p.Rig, parts, at, turn, p.Size * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
     }
 
@@ -1313,7 +1313,7 @@ public sealed partial class Plugin {
             // (a stand-in that's on its way out: not both of them)
             if(stand != 0 && ((GameObjectStruct*)stand)->DrawObject is var old && old != null) old->IsVisible = false;
             PlaceModel(model, skeleton, at, 3f);
-            loosePosed.Add(model);
+            LooseModels.loosePosed.Add(model);
         }
         shown->IsVisible = true;
         RpSetBones(kept, pose, skeleton, rig, parts, grip, turn, size);

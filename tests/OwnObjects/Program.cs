@@ -352,13 +352,15 @@ internal static class BuiltPlugin {
         });
         Case("loose models, and no world any more: let go of without a look at them", h => {
             Asked(typeof(World), "Instance", (nint)NativeMemory.AllocZeroed(0x1000));   // (where it's kept: nothing)
-            var body = h.Call("LooseBody")!;
-            var one = Headless.New("Loose", ("Body", body), ("Now", Headless.New("LooseModel", ("Model", Gone))), ("Next", Headless.New("LooseModel", ("Model", Gone + 8))), ("Before", Headless.New("LooseModel", ("Model", Gone + 16))));
-            h.Put("loose", new object[] { Ours, 1 }, one);
+            var models = h.Get("looseModels")!;
+            object? Call(string method, params object?[] args) => models.GetType().GetMethod(method, Headless.Any)!.Invoke(models, args);
+            var loose = (IDictionary)Headless.Field(models.GetType(), "loose")!.GetValue(models)!;
+            var one = Headless.New("LooseModels+Loose", ("Body", Call("LooseBody")), ("Now", Headless.New("LooseModels+LooseModel", ("Model", Gone))), ("Next", Headless.New("LooseModels+LooseModel", ("Model", Gone + 8))), ("Before", Headless.New("LooseModels+LooseModel", ("Model", Gone + 16))));
+            loose.Add((Ours, (nint)1), one);
             Headless.Answer("IObjectTable.LocalPlayer", _ => null);   // (logged out)
-            h.Call("UpdateLoose");
-            var retired = h.Get("looseRetired")!;
-            return Count(h, "loose") == 0 && (int)retired.GetType().GetProperty("Count", Headless.Any)!.GetValue(retired)! == 0;
+            Call("UpdateLoose");
+            var retired = Headless.Field(h.Get("ownObjects")!.GetType(), "looseRetired")!.GetValue(h.Get("ownObjects"))!;
+            return loose.Count == 0 && (int)retired.GetType().GetProperty("Count", Headless.Any)!.GetValue(retired)! == 0;
         });
     }
 }

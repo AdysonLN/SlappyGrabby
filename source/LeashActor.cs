@@ -295,7 +295,7 @@ public sealed partial class Plugin {
     /// <summary>Your leash hidden right now - before anything lets go of it (putting it away, let go of everything).</summary>
     private unsafe void HideMyLeashNow() {
         if(Objects.LocalPlayer is not { } me) return;
-        LooseHide(me.Address, 0);
+        looseModels.LooseHide(me.Address, 0);
         lock(leashActorsLock)
             if(leashActors.TryGetValue((me.Address, 0), out var a) && a.Stage == 2 && ObjectAt(a.Address) is var own && own != null && own->DrawObject is var draw && draw != null)
                 draw->IsVisible = false;
@@ -314,7 +314,7 @@ public sealed partial class Plugin {
                 var draw = own->DrawObject;
                 if(draw != null && draw->IsVisible) shown++;
             }
-        lock(looseLock) foreach(var (key, one) in loose) if(CumType(TypePart(one.Look))) {
+        lock(looseModels.looseLock) foreach(var (key, one) in looseModels.loose) if(CumType(TypePart(one.Look))) {
             made++;
             if(KeptSlot(key.Slot)) kept++;
             if(one.Now is not { Model: not 0 } now) continue;

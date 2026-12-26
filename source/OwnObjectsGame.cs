@@ -1,11 +1,17 @@
 using System;
+using System.Collections.Generic;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
+using FFXIVClientStructs.FFXIV.Common.Math;
+using ObjectKind = FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind;
+using SceneObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object;
 using CharacterStruct = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
 
-/// <summary>The one who makes characters of ours and takes them away again: nobody else calls the game for it. When and whether is
-/// decided by the rules in OwnObjects.cs.</summary>
+/// <summary>The one who makes what's ours in the world - characters, loose models - and takes it away again: nobody else calls the game
+/// for it. When and whether is decided by the rules in OwnObjects.cs.</summary>
 /// <param name="hooked">Whether there's a bone update to take them away in.</param>
 /// <param name="now">Seconds.</param>
 internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
@@ -69,4 +75,39 @@ internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
     internal bool ObjectGoing(nint obj) => characters.Going(obj);
 
     internal void DeleteQueuedObjects() => characters.Step(now(), objectsGoing);
+
+    internal const byte LooseLoaded = 3, LooseFailed = 4;         // (as the game asks it: IsPrimaryLoaded)
+
+    internal readonly RetiredModels looseRetired = new(InTheWorld, m => LooseState(m) is LooseLoaded or LooseFailed, LooseHidden, LooseDestroyed);   // (let go of, not destroyed yet)
+
+    /// <summary>A loose weapon in the world, not seen yet. 0: the game made none.</summary>
+    internal static unsafe nint MakeWeapon(ushort weapon) {
+        var info = new WeaponCreateInfo { WeaponModelId = new FFXIVClientStructs.FFXIV.Client.Game.Character.WeaponModelId { Id = weapon, Type = 1, Variant = 1 } };
+        CrashNote.Now?.Object("making a loose model");
+        var made = Weapon.Create(&info);
+        if(made == null) return 0;
+        var draw = (DrawObject*)made;
+        draw->IsVisible = false;                                 // (till it's known to be ours, and where it goes)
+        draw->Object.Rotation = Quaternion.Identity;
+        return (nint)made;
+    }
+
+    internal static unsafe byte LooseState(nint model) => ((DrawObject*)model)->LoadState;
+    internal static unsafe void LooseHidden(nint model) => ((DrawObject*)model)->IsVisible = false;
+
+    // (as the game lets go of its own: what it's drawn with, then itself)
+    internal static unsafe void LooseDestroyed(nint model) {
+        CrashNote.Now?.Object("destroying a loose model");
+        var weapon = (SceneObject*)model;
+        weapon->CleanupRender();
+        weapon->Dtor(1);
+    }
+
+    /// <summary>All that's in the world now (once round: its last one's next is its first). False: there's no world.</summary>
+    internal static unsafe bool InTheWorld(HashSet<nint> there) {
+        var world = World.Instance();
+        if(world == null) return false;
+        foreach(var child in world->Object.ChildObjects) if(child == null || !there.Add((nint)child) || there.Count > 100000) break;
+        return true;
+    }
 }

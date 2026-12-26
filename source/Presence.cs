@@ -72,7 +72,7 @@ internal static partial class Presence {
     /// who's still there is called gone ('BACK' in the log): they'd lose what's theirs. Till then it's only counted and told.</summary>
     internal static bool Acts { get; set; }
 
-    // (loose models' bodies let go of: ours, in no list - RpWeapon.cs)
+    // (loose models' bodies let go of: ours, in no list - LooseModels.cs)
     private static readonly ConcurrentQueue<nint> letGo = new();
 
     /// <summary>Whoever was at this address has gone, or somebody else is there now. Told as a phase starts, never in the middle of a step -
