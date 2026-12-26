@@ -108,6 +108,7 @@ internal static unsafe class Program {
     // ---- bones moved
 
     [UnmanagedCallersOnly] private static hkQsTransformf* ModelBone(hkaPose* pose, int bone, int propagate) => pose->ModelPose.Data + bone;
+    [UnmanagedCallersOnly] private static nint ModelBones(hkaPose* pose) => (nint)(&pose->ModelPose);
     [UnmanagedCallersOnly] private static uint IsCharacter(nint one) => (uint)SceneObjectType.CharacterBase;
     [UnmanagedCallersOnly] private static uint IsHuman(nint one) => (uint)CharacterBase.ModelType.Human;
 
@@ -469,6 +470,137 @@ internal static unsafe class Program {
             Call("StepAndApply");
             return (kept && !bodies.Contains(there), kept);
         });
+
+        // ---- where a skin is now (source/SkinNow.cs). Its bones rest at 0, so a point on one is where the bone is
+        Headless.Asked(typeof(hkaPose), "GetSyncedPoseModelSpace", (nint)(delegate* unmanaged<hkaPose*, nint>)&ModelBones);
+        var at = Vector3.Zero;
+        (nint Who, Place Body, Place Hung, object Skin) Skinned() {
+            var (p, hung) = (new Place(8).Make(new("j_kosi", -1, at, Quaternion.Identity), new("j_te_l", 0, at, Quaternion.Identity)),
+                new Place(8).Make(new("j_kao", -1, at, Quaternion.Identity), new("n_ear_a_l", 0, at, Quaternion.Identity)));
+            var who = Drawn(p, hung, 0);
+            Phase();
+            Call("BoneUpdate");
+            h["inBoneUpdate"] = true;
+            return (who, p, hung, Skin());
+        }
+        object Skin() {
+            var names = new[] { "j_kosi", "j_te_l", "n_ear_a_l" };
+            var skin = Headless.New("SkinCloud", ("BoneNames", names.ToList()));
+            foreach(var name in names) ((Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)>)Headless.Field(skin.GetType(), "Rest")!.GetValue(skin)!)[name] = (Vector3.Zero, Quaternion.Identity, Vector3.One);
+            return skin;
+        }
+        object? OfSkin(string method, params object?[] args) => Of("SkinNow").GetMethods(Headless.Any).Single(m => m.Name == method && m.GetParameters().Length == args.Length).Invoke(h.Get("skinNow"), args);
+        float PointOn(nint who, Place p, object skin, int slot) {
+            var point = Headless.New("SkinVertex", ("Bones", new[] { slot }), ("Weights", new[] { 1f }), ("RestNormal", Vector3.UnitZ));
+            object?[] args = [Call("BodyFor", who), Ptr(p), skin, point, null, null];
+            return (bool)OfSkin("SkinPointNow", args)! ? ((Vector3)args[4]!).X : float.NaN;
+        }
+        void MoveTo(Place p, float x) { for(var i = 0; i < p.Pose->ModelPose.Length; i++) p.Pose->ModelPose.Data[i].Translation.X = x; }
+        Case("a skin's place: read once a frame - posed since, it's where it was till that's said (Forget), and then where it is, in the same frame", () => {
+            var (who, p, _, skin) = Skinned();
+            MoveTo(p, 1);
+            var first = PointOn(who, p, skin, 0);
+            MoveTo(p, 2);
+            var unsaid = PointOn(who, p, skin, 0);
+            OfSkin("Forget", who);
+            var said = PointOn(who, p, skin, 0);
+            MoveTo(p, 3);
+            Call("BoneUpdate");
+            var next = PointOn(who, p, skin, 0);
+            return ((first, unsaid, said, next) == (1, 1, 2, 3), $"{first} {unsaid} {said} {next}");
+        });
+        Case("...a hand still on the skin they had before they changed: that one too, and neither takes the other's place", () => {
+            var (who, p, _, skin) = Skinned();
+            var had = Skin();
+            MoveTo(p, 1);
+            var first = (PointOn(who, p, skin, 0), PointOn(who, p, had, 0));
+            MoveTo(p, 2);
+            var unsaid = (PointOn(who, p, skin, 0), PointOn(who, p, had, 0));
+            OfSkin("Forget", who);
+            var said = (PointOn(who, p, skin, 0), PointOn(who, p, had, 0));
+            return (first == (1, 1) && unsaid == (1, 1) && said == (2, 2), $"{first} {unsaid} {said}");
+        });
+        Case("...only an arm of theirs", () => {
+            var (who, p, _, skin) = Skinned();
+            MoveTo(p, 1);
+            _ = (PointOn(who, p, skin, 0), PointOn(who, p, skin, 1));
+            MoveTo(p, 2);
+            OfSkin("Forget", who, 1);
+            var other = (PointOn(who, p, skin, 0), PointOn(who, p, skin, 1));
+            OfSkin("Forget", who, 0);
+            var said = (PointOn(who, p, skin, 0), PointOn(who, p, skin, 1));
+            return (other == (1, 1) && said == (1, 2), $"{other} {said}");
+        });
+        Case("...what the ghost of a hand read is taken back: as it was known before, or not known", () => {
+            var (who, p, _, skin) = Skinned();
+            MoveTo(p, 1);
+            _ = PointOn(who, p, skin, 0);
+            MoveTo(p, 2);
+            OfSkin("Keep", who);
+            OfSkin("Forget", who);
+            var ghosts = (PointOn(who, p, skin, 0), PointOn(who, p, skin, 1));
+            MoveTo(p, 3);
+            OfSkin("PutBack");
+            var hands = (PointOn(who, p, skin, 0), PointOn(who, p, skin, 1));
+            Call("BoneUpdate");
+            OfSkin("Keep", who);
+            _ = PointOn(who, p, skin, 0);
+            MoveTo(p, 4);
+            OfSkin("PutBack");
+            var unknown = PointOn(who, p, skin, 0);
+            return (ghosts == (2, 2) && hands == (1, 3) && unknown == 4, $"{ghosts} {hands} {unknown}");
+        });
+        Case("...posed by a kiss: as drawn last frame. A climax on top of it: as they are", () => {
+            var (who, p, _, skin) = Skinned();
+            MoveTo(p, 1);
+            var body = Call("BodyFor", who)!;
+            DrawnAs(body, At(new(7, 0, 0), Quaternion.Identity), At(new(7, 0, 0), Quaternion.Identity));
+            var frame = (int)h.Get("renderFrame")!;
+            Headless.Set(body, "KissPosedFrame", frame);
+            var kissed = PointOn(who, p, skin, 0);
+            Headless.Set(body, "ClimaxPosedFrame", frame);
+            OfSkin("Forget", who);
+            var after = PointOn(who, p, skin, 0);
+            return ((kissed, after) == (7, 1), $"{kissed} {after}");
+        });
+        Case("...crouched: the hair's and the ears' bones go with the head for whoever asks off the bone update, and only for them", () => {
+            var (who, p, hung, skin) = Skinned();
+            MoveTo(p, 1);
+            MoveTo(hung, 1);
+            var (stood, down) = (At(default, Quaternion.Identity), At(new(5, 0, 0), Quaternion.Identity));
+            h.Put("crouchShift", who, new object[] { h.Get("renderFrame")!, new[] { stood, stood, stood }, new[] { down, stood, stood } });
+            var there = (PointOn(who, p, skin, 0), PointOn(who, p, skin, 2));
+            h["inBoneUpdate"] = false;
+            var shown = (PointOn(who, p, skin, 0), PointOn(who, p, skin, 2));
+            h.Put("crouchShift");
+            return (there == (1, 1) && shown == (1, 6), $"{there} {shown}");
+        });
+        Case("what Customize+ does after us: how they're drawn against how we left them, put on the skin the frame after - not measured on a record from longer ago", () => {
+            var (who, p, _, skin) = Skinned();
+            MoveTo(p, 1);
+            Call("RecordPre", who);
+            MoveTo(p, 1.5f);
+            Call("UpdateDelta", who);
+            Call("BoneUpdate");
+            MoveTo(p, 2);
+            var measured = PointOn(who, p, skin, 0);
+            Call("BoneUpdate");
+            MoveTo(p, 4);
+            Call("UpdateDelta", who);
+            var old = PointOn(who, p, skin, 0);
+            h["inBoneUpdate"] = false;
+            return ((measured, old) == (2.5f, 4.5f), $"{measured} {old}");
+        });
+        Case("...somebody's skin let go of: nothing's kept of where it was", () => {
+            var (who, p, _, skin) = Skinned();
+            _ = PointOn(who, p, skin, 0);
+            var kept = (IDictionary)Headless.Field(Of("SkinNow"), "kept")!.GetValue(h.Get("skinNow"))!;
+            var was = kept.Contains(who);
+            Call("SayDropped", who);
+            h["inBoneUpdate"] = false;
+            return (was && !kept.Contains(who), was);
+        });
+        h["inBoneUpdate"] = false;
 
         // ---- where a bone starts from
         Case("a slap, the arm home, another one: the second doesn't begin with the collarbone where the first left it (BUG-flick)", () => {
