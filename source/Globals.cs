@@ -16,5 +16,4 @@ global using static GrabbySlappy.FrameTime;
 global using static GrabbySlappy.DpsReset;
 global using static GrabbySlappy.PictureView;
 global using static GrabbySlappy.PictureFrames;
-global using static GrabbySlappy.SmokeFit;
 global using static GrabbySlappy.DrinkColour;

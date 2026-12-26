@@ -242,7 +242,7 @@ public sealed class PropRig
                 if(a<.5f) p[2]=Part.Identity with { Scale=Tiny };
                 break;
             case "smoke":
-                // (its end stays as big as it is on a drag: only brighter - RpSmoke.cs)
+                // (its end stays as big as it is on a drag: only brighter - PropSmoke.cs)
                 break;
             case "vapor":
                 for(int i=0;i<12;i++)

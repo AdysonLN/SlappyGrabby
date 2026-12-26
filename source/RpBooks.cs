@@ -8,7 +8,7 @@ using System.Numerics;
 namespace SlappyProps;
 
 // Books: shut, open, read, leaf by leaf - the paper bends as it's turned. A bottle of bubbles: its wand out of it, up to the lips, blown through, dipped
-// again. (The hand's side of both: RpBookHold.cs. The bubbles themselves: SoapBubbles.cs, RpBubbles.cs.)
+// again. (The hand's side of both: RpBookHold.cs. The bubbles themselves: SoapBubbles.cs, PropSoap.cs.)
 public sealed partial class PropScene
 {
     // ---- how each is held (looked for, as the others are)

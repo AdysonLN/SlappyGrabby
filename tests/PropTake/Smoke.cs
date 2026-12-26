@@ -25,14 +25,16 @@ internal static unsafe class Smoke {
 
     // ---- where the build has it
 
-    private static object Whose(string field) => h.Get("propEffects")!;
-    private static object? Its(string field) => Headless.Field(Whose(field).GetType(), field)!.GetValue(Whose(field));
-    private static void Do(string what, params object[] with) => Whose(what).GetType().GetMethod(what, Headless.Any)!.Invoke(Whose(what), with);
-    private static void Step() { Do("RpHear", scene); Do("RpSmokeStep", scene); }
+    /// <summary>One of the effects' own, by whose field it is and its name.</summary>
+    private static object Its(string whose, string field) => Of(Of(h.Get("propEffects")!, whose)!, field)!;
+    private static void Do(object on, string what, params object[] with) => on.GetType().GetMethod(what, Headless.Any)!.Invoke(on, with);
+    private static void Step() { Do(h.Get("propEffects")!, "Hear", scene); Do(h.Get("propEffects")!, "Step", scene, 1 / 60f); }
 
     // ----
 
-    private static object? Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on);
+    private static object? Of(object on, string name) => Named(on, name).GetValue(on);
+    /// <summary>A field, or what a class was given and has kept.</summary>
+    private static FieldInfo Named(object on, string name) => Headless.Field(on.GetType(), name) ?? Headless.Field(on.GetType(), $"<{name}>P") ?? throw new MissingFieldException(on.GetType().Name, name);
     private static object P(string item) => Of(items[item], "P")!;
     [UnmanagedCallersOnly] private static nint Nothing(nint a, nint b, nint c, nint d) => 0;
 
@@ -93,8 +95,10 @@ internal static unsafe class Smoke {
         Headless.Set(items["spilt"], "DrawnTurn", Quaternion.CreateFromAxisAngle(Vector3.UnitX, 2.6f));
         var id = (string of) => Convert.ToInt64(Of(P(of), "Id"));
 
-        Headless.Field(Whose("rpAir").GetType(), "rpAir")!.SetValue(Whose("rpAir"), new Random(7));
-        var soap = Its("rpSoap")!;
+        // (the air's chance is what's heard of them's too)
+        var chance = new Random(7);
+        foreach(var whose in new[] { "air", "sounds" }) { var on = Of(h.Get("propEffects")!, whose)!; Named(on, "chance").SetValue(on, chance); }
+        var soap = Its("soap", "bubbles");
         Headless.Field(soap.GetType(), "by")!.SetValue(soap, new Random(11));
 
         var (faces, pours, heard) = ((IList)Of(scene, "faces")!, (IList)Of(scene, "running")!, (IList)Of(scene, "heard")!);
@@ -128,7 +132,7 @@ internal static unsafe class Smoke {
             if(i % 100 == 50) foreach(var (what, of) in new[] { ("strike", ""), ("breath", ""), ("bite", "rp_cookie"), ("put", "rp_togo"), ("put", "rp_wine") }) heard.Add(Made(sound, ("Actor", (long)me), ("What", what), ("At", There), ("Of", of)));
             if(i % 150 == 149) Raise("Fell_", P("cigar"), .7f);
             if(i is 400 or 430) Raise("Knocked", P("cigarette"), There, i == 400 ? 0f : 2f);
-            if(i == 450) Do("RpGlitter", There, Vector3.UnitY, 4f, 1f);
+            if(i == 450) Do(Of(h.Get("propEffects")!, "Sparks")!, "Glitter", There, Vector3.UnitY, 4f, 1f);
             Step();
             if(i % 30 != 29) continue;
             var line = new List<string> { i.ToString() };
@@ -143,8 +147,8 @@ internal static unsafe class Smoke {
                 Say(n);
                 foreach(var sum in sums) Say(sum);
             }
-            All((IEnumerable)Its("rpSmoke")!, "At", "Go", "Age", "Life", "To", "Turn", "Tile");
-            All(((IDictionary)Its("rpRuns")!).Values.Cast<object>().Select(r => Of(r, "Stream")!), "count", "dropCount");
+            All((IEnumerable)Its("air", "puffs"), "At", "Go", "Age", "Life", "To", "Turn", "Tile");
+            All(((IDictionary)Its("pours", "runs")).Values.Cast<object>().Select(r => Of(r, "Stream")!), "count", "dropCount");
             foreach(var slot in new[] { 4, 5 }) {   // (OverlayLayer.Smoke, Pour)
                 if(shown.GetValue(slot) is not { } frame) { Say(0); continue; }
                 var count = (int)Of(frame, "Count")!;
@@ -153,11 +157,11 @@ internal static unsafe class Smoke {
             var queue = said.Cast<ITuple>().ToArray();
             Say(queue.Length);
             Say(queue.Sum(q => (float)q[2]!));
-            Say(((IDictionary)Its("rpGoing")!).Count);
+            Say(((IDictionary)Its("sounds", "going")).Count);
             lines.Add(string.Join(' ', line));
         }
         h.Call("RpClear");
-        lines.Add($"let go of: {((ICollection)Its("rpSmoke")!).Count} {((ICollection)Its("rpRuns")!).Count} {shown.Cast<object?>().Count(f => f != null)}");
+        lines.Add($"let go of: {((ICollection)Its("air", "puffs")).Count} {((ICollection)Its("pours", "runs")).Count} {shown.Cast<object?>().Count(f => f != null)}");
         return lines;
     }
 

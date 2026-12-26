@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace GrabbySlappy;
 
-// Your own screen after a few drinks, or a joint (RpScreen.cs draws it): off by itself in a fight, a duty, a cutscene. The camera's never
+// Your own screen after a few drinks, or a joint (PictureFrames.cs: what draws it): off by itself in a fight, a duty, a cutscene. The camera's never
 // moved; what the mouse is on is looked up where it's seen.
 public sealed partial class Plugin {
     private float moodDrunk, moodHigh, moodShut, moodFocus = 4;

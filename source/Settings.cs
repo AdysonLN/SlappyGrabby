@@ -89,7 +89,7 @@ public sealed class Settings : IPluginConfiguration {
     public System.Numerics.Vector2 RpBubbleAt = new(-1, -1);      // (...where it was left; -1: not placed yet)
     public bool RpIce = true;                     // (a glass taken out that comes with ice: with it)
     public float RpLipAt, RpLollyAt;              // (...and where in the lips: 0 their middle, 1 the left corner, -1 the right. The other: a lollipop)
-    public bool RpSmoke = true;                 // (RP props: smoke off a cigarette, blown out, a vape's - and a fizzy drink's bubbles: RpSmoke.cs)
+    public bool RpSmoke = true;                 // (RP props: smoke off a cigarette, blown out, a vape's - and a fizzy drink's bubbles: PropSmoke.cs)
     public int RpHolds;                        // (RP props: whose own places are the new ones - an old move on one of those would come on top)
     public float RpPuffs = 1;                   // (RP props: how often one that's puffed on by itself is: 1 as it is, 2 twice as often)
     public float RpLife = 1;                    // (RP props: how much a hand that only holds one moves by itself, 0 to 2)
@@ -549,7 +549,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool PovHead;                        // POV (General tab): your head shrunk and moved down in first person - only on your screen
     public float PovHeadSink = 15f;             // ...moved down this far (cm)
     public float PovHeadSize = 1f;              // ...shrunk to this (% of its size)
-    public bool RpSounds = true;                // props: what they're heard doing (RpSounds.cs)
+    public bool RpSounds = true;                // props: what they're heard doing (PropSounds.cs)
     public bool SoundLeash = true, SoundSlaps = true, SoundKiss = true, SoundDps = true;   // leash / chain, slaps, kisses, DPS (moans, impacts, sucks, gags)
     public bool SoundChainMoving = true;        // the leash's chain clinking while it swings (walking, dancing) - off: only its clicks, pops, rattles and yanks
     public float SoundLeashVolume = 1f;         // the leash's sounds this loud (on top of the volume; 1: as they come)

@@ -71,7 +71,7 @@ public sealed partial class Prop
     internal RpMix Mix;                                         // (what's been poured together in it, while it's that)
     public float Wakes {get;internal set;}                      // milligrams of caffeine in a millilitre of it (RpCaffeine.cs)
     public float Strength {get;internal set;}                   // how much of it is alcohol, 0 to 1
-    public float Heat {get;internal set;}                       // how hot it is: 1 just made, cooler by and by, 0 cold (RpSteam.cs)
+    public float Heat {get;internal set;}                       // how hot it is: 1 just made, cooler by and by, 0 cold (PropSteam.cs)
     internal void Heated(float heat){Heat=heat;if(Dress.Hot!=Heat>.35f)Dress=Dress with {Hot=Heat>.35f};}
     /// <summary>So much of something that hot gone in, on so much there was.</summary>
     internal void Heated(float had,float ml,float heat)=>Heated(had<.3f?heat:(Heat*had+heat*ml)/(had+ml));

@@ -88,7 +88,7 @@ public sealed partial class Plugin {
     private const int RpPoseFirst = 4;                     // (how a cigarette, a joint are held till you've chosen: Reversed)
     internal const int RpMost = 40;                         // (one character's at once: two in hand, the rest put down - a bar's worth)
     private const int RpSlotFirst = 100, RpSlots = 64;     // (their models: their "leashed" half a number of its own)
-    internal const int RpFlashSlot = 170;
+    private const int RpFlashSlot = 170;
     internal static bool RpSlot(nint leashed) => leashed is >= RpSlotFirst and < RpSlotFirst + RpSlots or RpFlashSlot or >= RpWreckFirst and < RpWreckFirst + RpWreckSlots or >= RpTestSlot and < RpTestSlot + RpTestMost + RpMost;
 
     internal sealed class RpItem {
@@ -328,7 +328,9 @@ public sealed partial class Plugin {
         rpPlacing = 0;
         rpHeads.Clear();
         rpGazes.Clear();
-        propEffects.RpEffectsClear();
+        propEffects.Clear();
+        rpLips.Clear();
+        rpSeams.Clear();
     }
 
     private readonly Retries<nint> rpRests = new();        // (whose props failed. 0: everyone's)
@@ -448,7 +450,7 @@ public sealed partial class Plugin {
         if(rpScene is not { } scene) return;
         try {
             RpArmsIdle();
-            if(rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && leans.Count == 0 && !propEffects.RpSmokeAny && rpWrecks.Count == 0) return;
+            if(rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && leans.Count == 0 && !propEffects.Any && rpWrecks.Count == 0) return;
             StepRpProps(scene);
         } catch(Exception ex) {
             // (never the whole bone update with it: these put away, and that's that)
@@ -545,14 +547,27 @@ public sealed partial class Plugin {
         foreach(var item in now5) try {
             if(item.P.Pack != null && !item.Hidden && rpItems.ContainsKey(item.P.Id)) RpPlace(item);   // (as its pack's drawn)
         } catch(Exception ex) { RpPutOff((nint)item.P.Owner, ex); }
-        propEffects.RpEffects(scene);
+        propEffects.Flash(scene);
         RpPoseWrecks();
-        propEffects.RpHear(scene);
-        propEffects.RpSmokeStep(scene);
+        propEffects.Hear(scene);
+        propEffects.Step(scene, Math.Clamp(lastDt, 0, .1f));
         foreach(var who in posed) { RecordPre(who); Follow(who); }
     }
 
+    /// <summary>What's told of the props to what they do beside being there.</summary>
+    private PropEffects MakePropEffects() {
+        var seen = new PropsSeen(rpItems, () => rpLips.Keys, who => rpLips.TryGetValue(who, out var its) ? its : null, RpUnseen, RpWhoHas,
+            (who, side) => rpArms.TryGetValue((who, side), out var arm) && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RpHits);
+        var shown = new PropPicture(overlay, GhostHostReady, () => PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => RpScreenRests, () => viewSize);
+        var air = new SmokeAir(new Random());
+        var flash = new PropFlash(rpItems, () => rpRigs, new(who => RpModelOf(who, RpFlashSlot), who => StandInOf(who, RpFlashSlot), RpPutBones, ObjectAlive));
+        var heard = new PropSounds(seen, sounds, new((name, at, volume, far, source) => PlaySound(name, at, volume, far: far, source: source), AllowSound, () => config.SoundVolume * GameSoundVolume(), SoundFrom, SoundClip),
+            () => config.RpSounds, air.Chance);
+        return new PropEffects(seen, shown, air, flash, heard, () => config.RpSmoke);
+    }
+
     private void RpForget(nint who) {
+        propEffects.Forget(who);
         rpHeads.Remove(who);
         rpGazes.Remove(who);
         rpLips.Remove(who);

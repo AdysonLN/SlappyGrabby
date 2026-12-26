@@ -78,7 +78,7 @@ public sealed partial class Plugin {
             }
             catch(Exception ex) { SoundFailed(ex); }
         }
-        try { propEffects.UpdateRpLoops(); } catch(Exception ex) { SoundFailed(ex); }
+        try { propEffects.Loops(); } catch(Exception ex) { SoundFailed(ex); }
         while(demoQueue.TryDequeue(out var d)) {
             if(sounds.Hush.Se) continue;
             try {

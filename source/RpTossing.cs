@@ -37,10 +37,10 @@ public sealed partial class Plugin {
         return true;
     }
 
-    internal static unsafe (Vector3 At, Vector3 Normal)? RpHits(Vector3 from, Vector3 way, float far) =>
+    private static unsafe (Vector3 At, Vector3 Normal)? RpHits(Vector3 from, Vector3 way, float far) =>
         BGCollisionModule.RaycastMaterialFilter(from, way, out var hit, far) ? (hit.Point, RpNormal(hit, way)) : null;
 
-    private void RpTossReady(PropScene scene) { scene.Hits = RpHits; scene.Knocked += propEffects.RpTossKnocks; propEffects.RpAshReady(scene); }
+    private void RpTossReady(PropScene scene) { scene.Hits = RpHits; scene.Knocked += propEffects.Sparks.Knocks; scene.Fell_ += propEffects.Sparks.AshFalls; }
 
     /// <summary>(The UI, every frame)</summary>
     private void RpTossStep(PropScene scene) {

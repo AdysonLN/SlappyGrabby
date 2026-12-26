@@ -60,7 +60,7 @@ public sealed partial class Plugin {
         }
         scene.Smash(p.Id);
         PlaySound($"rp_break_{(p.Type is "rp_mug" or "rp_cup" or "rp_espresso" or "rp_teacup" or "rp_teapot" or "rp_milkjug" ? "cup" : p.Rig.Cap.Length > 0 || p.Type is "rp_bong" or "rp_ashtray" or "rp_decanter" ? "bottle" : "glass")}_{random.Next(1, 4)}", hit, Math.Clamp(.45f + how.Hard * .05f, .5f, 1), far: 22, source: (nint)p.Owner);
-        propEffects.RpGlitter(hit, how.Way, how.Hard, size);
+        propEffects.Sparks.Glitter(hit, how.Way, how.Hard, size);
     }
 
     /// <summary>(The window, under a held one that can) whether it breaks.</summary>

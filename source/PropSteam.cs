@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using SlappyProps;
 
@@ -6,13 +7,23 @@ namespace GrabbySlappy;
 
 // Steam off what's hot: a cup of coffee, tea, chocolate - thin curls off the top of it, less and less as it cools (Prop.Heat). A pot's
 // comes out of its spout, a paper cup's out of the hole in its lid. With the smoke: the same puffs, the same air.
-internal sealed partial class PropEffects {
+internal sealed class PropSteam(SmokeAir air) {
     private const float SteamNear = 4, SteamFar = 14;      // (metres from the camera: all of it; none any more)
     private const int SteamMost = 420;                     // (puffs of it at once, everyone's: a full cafe's cups share them)
-    private float rpSteamWants, rpSteamWanted;             // (...as many as there'd be: this frame's, the last one's)
+    /// <summary>The top of one, as it's carried about.</summary>
+    private sealed class Cup { public Vector3 Was, Went; public bool Had; public float Owed; }
+
+    private readonly Dictionary<long, Cup> cups = new();   // (by the prop's number)
+    private float wants, wanted;                           // (...as many puffs as there'd be: this frame's, the last one's)
+
+    /// <summary>Something steams.</summary>
+    internal bool Any => cups.Count > 0;
+    internal void Clear() => cups.Clear();
+    /// <summary>All of them seen to: what they'd have come to is shared out next time.</summary>
+    internal void Shared() => (wanted, wants) = (wants, 0);
 
     /// <summary>How much something steams, 0 to 1.</summary>
-    internal static float RpSteams(Prop p) {
+    private static float Steams(Prop p) {
         if(p.Heat <= .3f || p.Rig.Kind != "drink" || p.Fill < .03f || p.IceOn && !RpFluffy(p)) return 0;
         var much = Math.Clamp((p.Heat - .3f) / .5f, 0, 1);
         if(p.Rig.Spout.Length == 3) return much * .55f;
@@ -21,12 +32,13 @@ internal sealed partial class PropEffects {
     }
 
     /// <summary>A moment of it.</summary>
-    private void RpSteam(Smoker from, RpItem item, float much, float dt) {
+    internal void Step(RpItem item, float dt) {
         var p = item.P;
-        Vector3 World(Vector3 own) => item.DrawnAt + Vector3.Transform((own - p.Rig.Anchor) * p.Size, item.DrawnTurn);
+        if(!item.Shown || Steams(p) is var much && much <= 0) { cups.Remove(p.Id); return; }
+        if(!cups.TryGetValue(p.Id, out var from)) cups[p.Id] = from = new Cup();
         var narrow = p.Rig.Spout.Length == 3 || (p.Tops & Top.Lid) != 0;
         var (z, r) = p.Rig.Surface(p.Fill);
-        var top = narrow ? World(PropScene.LipOf(p.Rig)) : World(new Vector3(0, 0, z + p.Dress.Froth + .002f));
+        var top = narrow ? PropsSeen.On(item, PropScene.LipOf(p.Rig)) : PropsSeen.On(item, new Vector3(0, 0, z + p.Dress.Froth + .002f));
         if(narrow) r = .004f;
         if(!float.IsFinite(top.LengthSquared())) return;
         // (carried about: it goes along a little, and is left behind)
@@ -41,17 +53,17 @@ internal sealed partial class PropEffects {
         if(there <= .01f) return;
         // (a wide mug more of them than an espresso cup)
         var rate = 15 * (.6f + .4f * MathF.Min(r / .035f, 1.3f)) * MathF.Sqrt(there);
-        rpSteamWants += rate * 2;
-        from.Owed += dt * rate * (1 + 3.5f * fast) * MathF.Min(1, SteamMost / MathF.Max(rpSteamWanted, 1));
+        wants += rate * 2;
+        from.Owed += dt * rate * (1 + 3.5f * fast) * MathF.Min(1, SteamMost / MathF.Max(wanted, 1));
         for(; from.Owed >= 1; from.Owed--) {
-            if(rpSmoke.Count >= SmokeMost - 300) { from.Owed = 0; return; }
-            var (sin, cos) = MathF.SinCos(Air(0, MathF.Tau));
-            var out_ = r * .72f * MathF.Sqrt(rpAir.NextSingle());
-            var thin = rpAir.Next(3) != 0;
-            rpSmoke.Add(new Smoke {
-                At = Vector3.Lerp(was, top, rpAir.NextSingle()) + new Vector3(cos, 0, sin) * (out_ * p.Size), Go = new Vector3(Air(-.008f, .008f), Air(.045f, .085f), Air(-.008f, .008f)) + from.Went * .60f, Life = Air(1.3f, 2.7f) / (1 + 1.2f * fast),
-                From = (.004f + r * Air(.22f, .40f)) * p.Size, To = Air(.026f, .052f) * p.Size * (narrow ? .8f : 1), Thick = (thin ? .17f : .11f) * Air(.6f, 1.3f) * MathF.Sqrt(there) / (1 + 1.6f * fast), Grow = .8f, Turn = Air(-.3f, .3f), Spin = Air(-.18f, .18f),
-                Own = Air(0, 60), Stretch = Air(1.6f, 2.5f), Light = Air(1.0f, 1.1f), Rise = .020f, Drag = .55f, Sway = .055f, Tile = thin ? 12 + rpAir.Next(3) : 8 + rpAir.Next(4),
+            if(!air.Room(300)) { from.Owed = 0; return; }
+            var (sin, cos) = MathF.SinCos(air.Some(0, MathF.Tau));
+            var out_ = r * .72f * MathF.Sqrt(air.Chance.NextSingle());
+            var thin = air.Chance.Next(3) != 0;
+            air.Add(new SmokeAir.Puff {
+                At = Vector3.Lerp(was, top, air.Chance.NextSingle()) + new Vector3(cos, 0, sin) * (out_ * p.Size), Go = new Vector3(air.Some(-.008f, .008f), air.Some(.045f, .085f), air.Some(-.008f, .008f)) + from.Went * .60f, Life = air.Some(1.3f, 2.7f) / (1 + 1.2f * fast),
+                From = (.004f + r * air.Some(.22f, .40f)) * p.Size, To = air.Some(.026f, .052f) * p.Size * (narrow ? .8f : 1), Thick = (thin ? .17f : .11f) * air.Some(.6f, 1.3f) * MathF.Sqrt(there) / (1 + 1.6f * fast), Grow = .8f, Turn = air.Some(-.3f, .3f), Spin = air.Some(-.18f, .18f),
+                Own = air.Some(0, 60), Stretch = air.Some(1.6f, 2.5f), Light = air.Some(1.0f, 1.1f), Rise = .020f, Drag = .55f, Sway = .055f, Tile = thin ? 12 + air.Chance.Next(3) : 8 + air.Chance.Next(4),
             });
         }
     }

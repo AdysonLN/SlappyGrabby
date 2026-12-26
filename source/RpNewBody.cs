@@ -37,6 +37,7 @@ public sealed partial class Plugin {
             item.Resize = true;
         }
         for(var side = 0; side < 2; side++) rpArms.Remove((who, side));
+        propEffects.Forget(who);
         rpHeads.Remove(who);
         rpGazes.Remove(who);
         rpLips.Remove(who);
