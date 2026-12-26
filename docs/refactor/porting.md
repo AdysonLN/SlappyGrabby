@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, and what props give off at `77fbec7`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, and the face with a prop at `4622569`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -169,6 +169,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Others' real characters held in place on your screen | `HeldPlayers`, a class of its own now |
 | What everybody borrows | `PlainMath`, `BoneMath`, `FaceMath`, `BodyKind`, `GameCamera`, `Unseen`, `FrameTime`: static classes, by name alone. `DpsReset` is one too now |
 | What props give off, a drink's colour | `PropEffects`, `SmokeAir`, `PropSmoke`, `PropSteam`, `PropSparks`, `PropSoap`, `PropPours`, `PropFlash`, `PropSounds`; `DrinkColour`; static: `PictureFrames`, `PictureView`, `SmokeFit` |
+| Mouth, head, throat and face with a prop | No new files: `RpFaces.cs`, `RpMouth.cs`, `RpHead.cs` and `RpThroat.cs` are the classes `PropFaces`, `PropMouths`, `PropHeads` and `PropThroats` now |
 | Measured bodies | `MeasuredBodies`, `MeasuredParts`, `MeasuredWhat` (the class `MeasuredBodies`), `MeasuredSpots` (part of `Plugin`). `PenisMeasure` is a class of its own now |
 | Drawing in the game's picture | `Overlay` (the hook and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
@@ -218,11 +219,16 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `DpsSectionIsDefault(n)`, `DpsSectionReset(n)` | The same with `config, MineToo` | `3930b12` |
 | `plugin.clock`, `plugin.lastDt`, `Plugin.SafeNormal`, `Plugin.M3` and the like | `clock`, `lastDt`, `SafeNormal`, `FaceMath.M3`: no longer `Plugin`'s, by name alone everywhere. All of them: [architecture.md, 5.21](architecture.md#521-what-everybody-borrows) | `7f26918` to `feadfb2` |
 | `RpSmokeStep`, `RpHear`, `RpEffects(scene)`, `UpdateRpLoops`, `RpSmokeAny` | `propEffects`: `Step`, `Hear`, `Flash`, `Loops`, `Any` | `0dca877` |
-| `RpEffectsClear`, `RpSmokeClear` | `propEffects.Clear()`. `rpLips` and `rpSeams` are cleared by `RpClear` | `0dca877` |
+| `RpEffectsClear`, `RpSmokeClear` | `propEffects.Clear()`. The lips are `propFaces.Clear()`'s | `0dca877` |
 | `RpGlitter`, `RpTossKnocks`, the ash of `RpAshReady` | `propEffects.Sparks`: `Glitter`, `Knocks`, `AshFalls` | `27768bf`, `0dca877` |
 | `Air(from, to)`, `rpSmoke.Add(new Smoke { ... })` with a look at `SmokeMost` | `air.Some(from, to)`, `air.Add(new SmokeAir.Puff { ... })` after `air.Room()` | `0dca877` |
 | `RpSmokeShare(at)` | `SmokeFit.Share(at)` | `0dca877` |
 | `RpLiveColour(item)`, `RpLiveDye`, `RpLookOf(item, now)`, `RpArrived` | `drinkColour`: `Step(item)` for a drink and a bag, `Look(item, now)`, `Arrived` | `27768bf`, `e6646c9` |
+| `RpLookTo(who, at, seconds)` | `propFaces.Heads.LookAt(who, at, seconds)` | `c4f3752`, `97d2abb` |
+| `rpLips.TryGetValue(who, out var mouth)`; `foreach` over `rpLips` | `propFaces.Mouths.LipsOf(who) is { } mouth`; `propFaces.Mouths.Known` for who there is | `c4f3752`, `97d2abb` |
+| `RpFaceOf`, `RpFaceFor`, `RpFaceOver`, `RpFaceLayers`, `RpFaceTakes` | `propFaces.FaceOf`, `FaceFor`, `FaceOver`; `PropFaces.Layers`, `PropFaces.Takes` | `c4f3752`, `97d2abb` |
+| `RpMouthWanted`, `RpLipsFor`, `RpHangOf`, `RpTiltHead`, `RpThroats` | `propFaces.Mouths.Wanted`, `LipsFor`, `HangOf`; `propFaces.Heads.Tilt`; `propFaces.Throats` | `9c17171` to `97d2abb` |
+| `rpHeads.Remove(who)` and the like, one map after another | `propFaces.Forget(who)`, `propFaces.Clear()` | `9c17171` to `97d2abb` |
 | `PenumbraStartListen`, `PenumbraStartUnlisten`, `OnPenumbraStart` | `PluginStarts.Listen`, `PluginStarts.Unlisten`, for Glamourer and Customize+ too | `0d2df80`, `0d0e7af` |
 | `ActorLookRenew`, `UpdateActorLook`, `ActorLookCheck`, `ActorModsAgain`, `ActorLooksAgain`, `GlamourerForget`, `LookOfYou` in `Plugin` | `actorLooks`: `Renew`, `Update`, `MakeSure`, `PenumbraStarted`, `OthersStarted`, `Forget`, `LookOfYou` | `a5d220c`, `ee342ff` |
 | `ActorLookDrop` and `GlamourerForget` after it; `actor.Look = new ActorLook { ... }` | `actorLooks.Off(actor)`; `actorLooks.Put(actor, ...)` | `ee342ff`, `650cb0d` |
@@ -689,6 +695,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 5, 5.1 (`Scene`) has landed, and of stage 6 6.3c (`HeldPlayers`), 6.4c (`PropEffects`, `DrinkColour`), 6.5a (what everybody borrows) and 6.7b (`ActorLooks`, `ActorAnimations`). The rest of stages 4 to 7 is planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 5, 5.1 (`Scene`) has landed, and of stage 6 6.3c (`HeldPlayers`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.5a (what everybody borrows) and 6.7b (`ActorLooks`, `ActorAnimations`). The rest of stages 4 to 7 is planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).

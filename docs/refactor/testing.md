@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Gone`, `Skeleton`, `SkinKeeper`, `StopAll`, `Background` and `Structure` at `65404e9`, `PlainMath` at `6467e85`, and `PropTake` at `77fbec7`. Where this page and the code differ, the code is right.
+Describes `main` at `0f41bd2`, with upstream's 0.1.1933 in it, `PluginStarts` at `650cb0d`, and `Gone`, `Skeleton`, `SkinKeeper`, `StopAll`, `Background` and `Structure` at `65404e9`, `PlainMath` at `6467e85`, `PropTake` at `77fbec7`, and `PropFaces` at `4622569`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 45 offline suites. All pass on `77fbec7`, in a Debug build with 22 warnings. Run the suites before you start.
+- 46 offline suites. All pass on `4622569`, in a Debug build with 22 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 204 steps run. The suite only fails when fewer do, so write it again whenever you add one.
 - Five builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b`, `36fe582` and, only for slaps and a part of 3.6, `6aadc4c` (section 8). **Nothing after `6aadc4c` was, so nothing of 0.1.1933 either.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -105,7 +105,7 @@ They change what a suite compares with. Run one only when the change is meant, a
 | `dotnet run --project tests/FrameSteps -- write` | `order.txt` |
 | `dotnet run --project tests/StopAll -- write` | `order.txt` |
 | `dotnet run --project tests/Garbage -- write` | `garbage.txt` |
-| `dotnet run --project tests/PlainMath -- write` | `numbers.txt`. Only for a new case: no line that was there may change |
+| `dotnet run --project tests/PlainMath -- write`, the same for `PropFaces` | `numbers.txt`. Only for a new case: no line that was there may change |
 | `dotnet run --project tests/Contracts -- write <dll> <folder>` | A reference made from an older build. Never from today's |
 
 ### Commands that only show
@@ -196,6 +196,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `PropTake` | Built dll, on a made-up body and made-up models. A prop taken in hand: a model's bones found by number, also with two models by turns, without strings made for it; the way round a hand has a thing the same as with every way worked out to its end, 300 made-up holds; the warm-up has tables of plain numbers; 13 takes one after another end in the hand with their model, no frame leaving over 200 KB behind. It holds no times: `-- times <dll>` prints each take's slow frames with what was compiled in them, to hold two builds against each other. Also what props give off (`Smoke.cs`): ten seconds of smoke, steam, flames, bubbles and pours with chance beginning the same each time, every half second against `smoke.txt`, which the build before the move wrote (`ec566ae`; `-- smoke` writes it anew); smoke turned off; and a drink's colour (`Colour.cs`): what is kept of a prop and that it goes, when a glass gets a new look. Nothing is drawn or heard there, and no colour is put on a real model. It finds `RpKnowBones`, `RpRollFor`, `RpGripped`, `RpHow`, `WarmMethods` and `HandPlaceArm.Try` by name |
 | `Scene` | `Scene`, `DpsLinks` and `SceneFacts` by themselves, no built plugin. Every question against the loop it replaced, on 400 made-up scenes each. What is published isn't changed by what its maker does next, stays the same object while nothing changes, and leaves nothing for the garbage collector then. Stances and posed bones answered as they are at that moment. All five over at once. That each has one maker, and when in the frame it is made, isn't covered |
 | `PlainMath` | Built dll. What the maths everybody calls gives, against `numbers.txt`, which the build before the move wrote (`a46ff31`): angles over a half turn, straight opposite directions, a face turned and mirrored. The reset buttons: those shown are put back, the other's stay, and what is yours alone isn't touched from an actor's. `BodyKind`, `GameCamera`, `Unseen` and the frame's time need the game and aren't in it |
+| `PropFaces` | Built dll, on a made-up body and made-up lips. What a prop does to the face against `numbers.txt`, which the build before the move wrote (`ec566ae`), to 0.00002: where lips meet and how a cigarette hangs from them, the head tipped back and turned to a place, back again, with a phone up, the lips when something moves the head after us, the face alone and over a DPS's. Somebody forgotten leaves nothing. How far a swallow moves the neck is written down with the neck. A real face's file, two people at once and how any of it looks aren't in it. It sets `phoneTurnedAt` and `phoneMoved` by name |
 | `Tumble` | What falls, by itself on a made-up floor and table: a glass pushed off a table ends on the floor, a pair's where they said it does; where something in the air would come to rest; `TumbleWords` there and back, wrong letters and lengths refused |
 | `AnimPace` | An animation's own speed beside another plugin's |
 | `AnimStatus` | What "Right Now" says of a partner animation |
@@ -438,6 +439,11 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - A photo with the camera prop: one flash.
   - Soap bubbles blown: they float and burst on a wall, a body, a hand.
   - All props put away with smoke in the air: nothing left hanging, nothing heard.
+- Face, head and throat with a prop as classes (6.4d; `d484b8d` to `97d2abb`):
+  - A drink standing and lying back: the head goes back with it, the glass stays at the lips, the throat moves with each swallow.
+  - A cigarette with the phone's camera up: it stays between the lips, the face stays on the lens. Phone away: the head is as before.
+  - A prop put down and taken up: the eyes and the head go to it and come back softly.
+  - Another head or face put on with a cigarette lit: within two seconds it sits between the new lips. All props away and one out again: the same.
 - Actors' looks and animations as classes (6.7b; `a5d220c` to `650cb0d`), logging on:
   - **First: a clone of you and an actor from a file:** mods, clothes, body and sizes as before. **Update Look** on the clone after you changed clothes: the new look, no second collection of ours left in Penumbra.
   - **Set Anim** in a modded animation on both, **Free Anim**, set again. **Update Look** while it is set: still in it, with your mod.

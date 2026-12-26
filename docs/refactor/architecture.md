@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, and what props give off (5.22) with the counts of section 8 at **77fbec7**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, and the face with a prop (5.23) with the counts of section 8 at **4622569**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -26,9 +26,9 @@ Contents:
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and step 5.1: `cdcb813`, and `0f41bd2` for what had landed here meanwhile. What came with it, and through which owners it goes: [5.18](#518-what-came-with-011933).
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `Scene` (step 5.1), `HeldPlayers` (step 6.3c), what props give off (step 6.4c), what everybody borrows (step 6.5a) and actors' looks and animations (step 6.7b) have landed, none looked at in the game; the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `Scene` (step 5.1), `HeldPlayers` (step 6.3c), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a) and actors' looks and animations (step 6.7b) have landed, none looked at in the game; the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 334 files, 2802 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)) and what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)) are split off.
+- **`Plugin` is still one very large `partial class`**: 330 files, 2792 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)), what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)) and the face with a prop ([5.23](#523-propfaces-the-face-with-a-prop)) are split off.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -52,6 +52,8 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Know the time, or how long the frame took | `clock`, `lastDt`, `lastDtReal` (`FrameTime`) | a `Stopwatch` of your own |
 | Leave out who can't be seen | `FarFromCamera`, `OffScreen`, `BothUnseen` (`Unseen`); for what is heard `FarAway` | the camera and the screen yourself |
 | Pose somebody in the bone update | `RecordPre(actor)`, then `Follow(actor)` | a list of your own of who is posed |
+| Have somebody look at a place for a moment | `propFaces.Heads.LookAt(who, place, seconds)` | turning the head yourself |
+| Know where somebody's lips are, as drawn | `propFaces.Mouths.LipsOf(who)`: null until they've been measured, which the props do | the lips' bones |
 | Have somebody's skin | `RequestSkin(actor)` in every frame it's wanted, then `Skin(actor)`: null until it is read. See 5.16 | a look into a map of skins, or a field that keeps one |
 | Know if somebody's clothes or body changed | compare `Worn(actor)` with what it was; null: not looked at yet | going over their models yourself |
 | Keep something made from a skin | drop it on `SkinDropped`, or compare the skin's `Read` | a list in the library |
@@ -750,7 +752,26 @@ Commits `293095c` (the test, before), `27768bf` (move), `e6646c9`, `0dca877`, `c
 - **Smoke turned off** (`Settings.RpSmoke`) lets go of all that is in the air once, as it is turned off. A pour isn't smoke and goes on. The setting has no switch any more and `Migrations.cs` sets it to on at each load, so today only the test turns it off.
 - **Whoever takes a prop or a person away says so:** `propEffects.Forget(who)`, `drinkColour.Forget(id)`, or `Clear`. That is done in `RpRemove`, `RpForget`, `RpForgetBody` and `RpClear`. Planned: from one place, 6.4h.
 - What `DrinkColour` knows of a prop is one entry by the prop's number, there from its first model on. Nothing of it is in `RpItem` any more. `Step` recolours the model, `Look` asks for another one where that can't be done.
-- Whose lips are where (`rpLips`) is measured and kept by `Plugin` (`RpMouth.cs`, `RpProps.cs`). Planned: 6.4d.
+- Whose lips are where they ask `PropMouths`: 5.23.
+
+### 5.23 PropFaces: the face with a prop
+
+Suite `tests/PropFaces`. Commits `d484b8d` to `97d2abb`. Not tried in the game.
+
+What a glass, a cigarette or a bite does to whoever has it. `Plugin` has one field, `propFaces`. None of the four classes knows `Plugin`: what they need of it is handed in.
+
+| Class | File | What |
+|---|---|---|
+| `PropFaces` (`propFaces`) | `RpFaces.cs` | What the scene says a face does now (`FaceOf`), as a sign's face (`FaceFor`), and over a DPS's own (`FaceOver`). Holds the other three. `Forget(who)` and `Clear()` are for all of it |
+| `PropMouths` (`propFaces.Mouths`) | `RpMouth.cs` | Where a face's lips meet, read once from its model in the background, and where they are drawn now: `Measured` is told once a frame by `RpTrack`, `LipsOf` asks |
+| `PropHeads` (`propFaces.Heads`) | `RpHead.cs` | The head tipped back to drink, or turned to something with the eyes: `Tilt` each frame before the arms, `LookAt`, `Leant` |
+| `PropThroats` | `RpThroat.cs` | A swallow, on the neck: the step `throats` |
+
+- **Who else has a hand in the same bones comes in as functions** (`PropHeads.Others`, `PropThroats.Others`), made where `Plugin` makes `propFaces`. What the phone and the hands have posed this frame is asked that way.
+- `RpHeadTaken`, `RpOnLens`, `RpFaceElsewhere`, `RpSmokeThick` and `RpThroatOthers` in `RpProps.cs` are what `Plugin` tells them. Planned: 6.4h.
+- **What a phone has posed** (`phoneMoved`, `lensAimed`, `StartAfterPhone`, `RememberAfterPhone`) stood in `RpHead.cs` and is the phone's now, in `Phone.cs`. Planned: 6.6.
+- **Meant to be different, a little:** whoever is forgotten also loses the place they looked at. When all props are cleared, that place and the read mouths go too; a mouth is known again within about two seconds, by reading.
+- Still beside it in `Plugin`: where the head was drawn (`rpHeadDrawn`, `rpHeadPosed`, `RpNewBody.cs`).
 
 ## 6. The arms now
 
@@ -809,9 +830,9 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 | Counted | First | Before 0.1.1933 | Now |
 |---|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 | 2802 (2852 with the merge) |
-| Fields of `Plugin` used in other files | 1036 | 961 | 1008 |
-| Partial files of `Plugin` | 320 | 314 | 334 |
+| Fields of `Plugin` | 2909 | 2643 | 2792 (2852 with the merge) |
+| Fields of `Plugin` used in other files | 1036 | 961 | 1000 |
+| Partial files of `Plugin` | 320 | 314 | 330 |
 | Partial files in `source/Forward` | 0 | 0 | 0 |
 | `HookFromAddress` | 7 | 1 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 | 0 |
@@ -821,12 +842,12 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
 | Casts of an address to a game type | 357 | 310 | 312 |
 | Uses of `old.` | 0 | 0 | 0 |
-| Static members of `Plugin` used outside it | not counted | not counted | 306 (304 when first counted here) |
+| Static members of `Plugin` used outside it | not counted | not counted | 321 (304 when first counted here) |
 
 - `source/Forward/` doesn't exist yet. `old.` counts classes that still reach back into `Plugin`. Both are for the planned stages.
-- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down.
+- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
-- **Static members of `Plugin` used outside it** are counted each time one is named, by the name alone too (`Globals.cs` lets every file do that): `SelfActor()`, `Log`, a const. Types nested in `Plugin` aren't. A class with 0 uses of `old.` can still hang on the plugin this way. 306, most of them in the skins, the measured bodies and the actors' looks.
+- **Static members of `Plugin` used outside it** are counted each time one is named, by the name alone too (`Globals.cs` lets every file do that): `SelfActor()`, `Log`, a const. Types nested in `Plugin` aren't. A class with 0 uses of `old.` can still hang on the plugin this way. 321, most of them in the skins, the measured bodies and the actors' looks.
 - Not counted: threads that aren't started with `Task.Run`.
 
 ### Contracts
@@ -850,7 +871,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 45 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 46 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -931,10 +952,12 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `Hands.cs`: `RestTurn`, `ReferenceModelTurn`, `ResetToReference`; `MouthFace.cs`: `FacePose`, `FaceBone` | `Skeletons` (`a7e8d61`) |
 | `DpsReset.cs` in `Plugin` | The class `DpsReset`, same file (`feadfb2`) |
 | `RpSmoke.cs`: `rpSmoke`, `rpWalks`, `rpAir`, `rpSmokeTime`; `rpSmokers`, `rpBreath`, `rpSmokeSpare` | Inside `SmokeAir`; inside `PropSmoke` (`0dca877`): 5.22 |
-| `RpSmoke.cs`: `rpLips` | `RpMouth.cs`, still `Plugin`'s |
 | `RpPour.cs`: `rpFlows`, `rpRuns`, `rpStreams`; `RpSteam.cs`: `rpSteamWants`; `RpEffects.cs`: `rpEffectStands`; `RpSounds.cs`: `rpGoing`, `rpLoops`; `RpBubbles.cs`: `rpSoap` | Inside `PropPours`, `PropSteam`, `PropFlash`, `PropSounds`, `PropSoap` |
 | `RpItem`: `LiveOn`, `LiveMade`, `LiveTint`, `LiveOk`, `LiveAt`, `LiveFrom`, `ThickAt`, `Painted`, `Dyed`; `RpColour.cs`: `rpTables`, `rpLiveBroken` | Inside `DrinkColour` (`e6646c9`) |
 | `RpColour.cs`: `RpKeptMix` | `RpWindow.cs`, still nested in `Plugin`: it is saved by that name |
+| `RpMouth.cs`: `rpMouths`, `rpSeams`, `rpMouthsKnown`, `rpMouthsComing`, `rpMouthTries`; `RpSmoke.cs`: `rpLips`; `RpProps.cs`: `rpLipsOff`, `rpHeadKnown` | Inside `PropMouths`. Asked by `LipsOf`, `Known`, `ShapeOf`, `HangOf`, `LipsFor` (`c4f3752`, `97d2abb`) |
+| `RpHead.cs`: `rpHeads`, `rpGazes`, `rpLookTo` | Inside `PropHeads`. Asked by `Off`, `Leant` |
+| `RpHead.cs`: `phoneMoved`, `lensAimed` | `Phone.cs`, still `Plugin`'s (`d484b8d`) |
 | `ClimaxBeat.cs`: pace, `BeatCalm` | `SoundDemo.cs`. The file is gone |
 | `ShaftCollide.cs`: recording, `SoftLog*` | `SoftLog.cs`. The file and its body collision are gone |
 | `LessGarbage.cs`: `MakeRoom` | `ByAddress.cs` |
@@ -1060,7 +1083,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), the state going out, the state coming in, `Consents` |
-| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props (6.4c, what they give off and a drink's colour, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, landed); 6.6 kiss, carry, phone; 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
+| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props (6.4c, what they give off and a drink's colour, and 6.4d, `PropFaces`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, landed); 6.6 kiss, carry, phone; 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
 | 7 Edges | Settings passed in, IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
 Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.
