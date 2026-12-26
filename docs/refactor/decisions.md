@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at adb698a. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 6976d59. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -326,8 +326,9 @@ Heads as read on 2026-12-25. If a pull request has a newer head, read what is ne
 | 114 | Nyotee | Slap fights: both hands at once, a click waits up to 0.6 s | 0773371 (head 12b546b7); 2531ca0, 5ba4b44 and 51dea60 fix what was found with it | See below |
 | 109, statuses only | AdysonLN | One of 14 fixed lines over your name, seen by your pairs | 42e9fb2 (head 3bf8fcac) | See below |
 | 115 | Nyotee | Support log: the last three sessions, one file to send | aa62b09, 65c922e (head 9ef4ae9c) | See below |
+| 116, the mouse and a hand DPS only | Nyotee | The mouse neither takes nor lets go of a hand that strokes in a hand DPS | 441286c (head c6f852a0, its f7ed86e and fe7212e); 6976d59 fixes the same for an actor's hands | See below |
 
-All seven are checked offline or by reading. Of 111 and 62 the main case was also seen in the game, by script ([testing.md, section 8](testing.md#8-checked-in-the-game)); the other five weren't.
+All eight are checked offline or by reading. Of 111 and 62 the main case was also seen in the game, by script ([testing.md, section 8](testing.md#8-checked-in-the-game)); the other six weren't.
 
 What is different in #114, and why:
 
@@ -362,6 +363,14 @@ What is different in #115, and why. The maintainer took it on the condition that
 - **Freezes and slow steps are in it with logging off too.** Dalamud's log has them only with logging on, as before.
 - Not taken over: lines for quick bar presses, for permissions in a pair's context menu, for a refused kiss and for props in hand, and lines of their own for the start and end of a fight. The watch does say that you are in a fight.
 
+What is different in #116, and why. Only this part is in: it is a bug that `main` had too, and bugs found on the way are fixed ([2.5](#25-bugs-found-on-the-way-are-fixed)). The rest of the pull request: "No decision needed or none yet".
+
+- **A press with the busy hand's button is the normal grab, without a hand.** The other hand isn't sent instead: each button has its hand. A click slaps at once, without a hand. With both hands asked for and one of them busy, none goes.
+- **Which hand is busy goes by whose hands they are** (`DpsHasHand(who, side)`), so an actor's stroking hand isn't taken for yours.
+- Nobody walks over for a busy hand, also when it is the free hand that would take their other one (`HandForTheirs`). Walking over ends if a hand DPS takes the hand on the way.
+- Letting go of everything and the end of the DPS still let go of it. The hand lock switched off doesn't.
+- An actor's hands were in two sets, one of the DPS's and one of the mouse's, and the first grab put one in place of the other. They are one set now (`ActorHandsTogether`). The pull request doesn't have that.
+
 ### Will be taken (planned, not on `main`)
 
 | PR | Author | Topic | How |
@@ -390,7 +399,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 |---|---|---|
 | 104 | link-0402 | Already in the base (e4892e6), not work of the refactor |
 | 101 | link-0402 | Overtaken: APE's arm is in, as the only one |
-| 116 | Nyotee | Stroking a shaft with Customize+ and Live Pose. Opened after the others were gone through, no decision yet. It meets 4bbf0d0 (`ShaftsDrawn`), which already makes a stroking hand go by the length as drawn: compare the two first |
+| 116, the rest | Nyotee | Stroking a shaft with Customize+ and Live Pose. No decision yet. By reading: 4bbf0d0 (`ShaftsDrawn`) already makes a stroking hand go by the length as drawn, from base to tip on purpose, and APE's grasp goes by the thickness ring by ring. The pull request also takes out "Thickness", which is a saved setting, an IPC field and a word of the sync text: that can't go. Still to be looked at in the game: the thumb on a thin shaft, fingers standing off with a hold of the mouse or in GPose, a soft shaft that the hand misses |
 
 ## 14. Planned, not done
 

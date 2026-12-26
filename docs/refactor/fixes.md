@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `adb698a`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 and 3.2. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `6976d59`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 and 3.2. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -156,6 +156,8 @@ Game 2 also resized the window and went in and out of GPose with a preview and s
 | Letting go of a grab as the other hand set off for a slap: that slap never landed, and pairs weren't told of it any more | `ReleaseHands` let go of both hands. In its first frame a slap has weight 0, and at 0 a hand let go of is dropped | It leaves the other hand's slap alone until that has landed. Nor is that slap taken for a hand resting on the same spot | `5ba4b44` | Test: SlapQueue. Found by reading |
 | A click was lost while either hand's slap was still on its way | One time and one check for both hands | Each hand waits only for its own slap, and one click a hand is kept until that has landed, 0.6 s at most (`SlapQueue`). From PR #114 by Nyotee, with changes: [decisions.md, 13](decisions.md#13-open-upstream-pull-requests) | `0773371` | Test: SlapQueue, for which click goes when and what is asked before. Mouse and picking: Reading |
 | A hand hardly back from a slap, sent to another part, let go of the part it had slapped, even while the other hand held it: a cheek just grabbed lost its squeeze | `LetPartGo` didn't ask whether the hold was a slap. A slap pulls nothing | It leaves slaps out | `51dea60` | Test: SlapQueue, whose check failed before. Found by reading |
+| Letting go of a grab, or switching the hand lock off, let go of the hand stroking in a hand DPS too: it left the shaft and came again. A press or a slap with that hand's button lost its hand a frame later | The mouse and the DPS share the two hands, and the mouse never asked whose hold it was. The DPS took its hand back in the next frame, from weight 0 | The mouse passes a hand DPS's hand by (`DpsHolds`, `DpsHasHand`). From PR #116 by Nyotee, only this part, with changes: [decisions.md, 13](decisions.md#13-open-upstream-pull-requests) | `441286c` | Test: HandDps, whose checks for letting go, lock and press failed before. Walking over: Reading. Found by reading |
+| An actor's hand stroking in a hand DPS was lost as the mouse first took hold of something with that actor's hands, or as **Actor Hands** was unticked | The DPS kept the actor's holds in a set of its own, and the mouse's set was put in its place | Both are one set before the mouse does anything with them (`ActorHandsTogether`), and unticking leaves the stroking hand alone | `6976d59` | Test: HandDps, for the two methods. That they are asked at the right moment: Reading. Found by reading |
 
 The thumb's tip bending the wrong way on skin (#97) had got lost in an earlier merge. It was put back by hand in the merge `183b102`. Reading only.
 
@@ -383,6 +385,8 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 18. **A status over your name**, one of 14 fixed lines, by the main window's new Status button or `/slappy status`. Pairs on this version see it. Interface settings: **Show pairs' statuses** (on) and **Show 18+ statuses** (off) (`42e9fb2`).
 19. **A support log is always written**, a few files in the plugin's folder, and stays on your PC until you send it. Settings has a new page, **Diagnostics**: **Save support log** makes one file and shows it in its folder. The button **Diagnostics** in the settings' overview used to copy a summary; it opens that page now, and **Copy summary** is there. `/slappy mark` puts a mark in (`aa62b09`).
 
+20. **The mouse leaves a hand alone that strokes in a hand DPS.** Its button grabs without a hand and slaps without one, and nobody walks over for it (`441286c`).
+
 For other plugins: DPS calls from another thread than the game's now do nothing (`13cbaa3`).
 
 ## Removed
@@ -431,6 +435,7 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - The elbow of a hand leaning on an object can be dragged past what the arm can do, as in 0.1.1885.
 - The chest turns with a slap only while one hand is busy (`slapTurns`, `Hands.cs`). With both slapping it may jerk by up to 8 degrees as the second one sets off. By reading, not seen in the game.
 - A slap still swinging as the hand lock is let go, or as everything is let go of, ends without landing.
+- The "Let go" buttons of the GPose window still drop a hand that strokes in a hand DPS, which then takes it again from weight 0. By reading.
 - A pair hears at most 5 slap sounds a second from one person, as before. In a fast fight with both hands some slaps are silent for them.
 
 ### Phone
@@ -488,7 +493,7 @@ These change no behaviour. They are listed so that every commit of the refactor 
 | Kind | Commits |
 |---|---|
 | Step for the merge only | `c09b662`. The helpers `4fac0c4` and `b407c4a` and the merges `183b102`, `8755657` and `7997df4` are merge commits |
-| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`) |
+| Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`) |
 | Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |
 | Comments only | `26851cd` |
 | Follow-up without a change in behaviour | `8a68b4d` (a wrong reason taken out of `StopAll`), `bc65ca7` (rows of `StopAll` that `ByAddress` made needless) |

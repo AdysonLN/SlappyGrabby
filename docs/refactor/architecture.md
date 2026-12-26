@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2, 3.1 and 3.2)
 
-This describes `main` at **adb698a**. Where this text and the code differ, the code is right.
+This describes `main` at **6976d59**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -61,6 +61,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Write a file the game will load | `WrittenFiles` | `File.WriteAllBytes` on the final name |
 | Try something again after an error | `Retry`, `Retries<T>`, `ReadAgain<T>` | a `broken = true` flag |
 | Borrow a list for a block | `using var lent = Spare.List(out List<T> list)` | `new List<T>()` each frame |
+| Take one of the hands for the mouse, or let go of one | ask `DpsHasHand(who, side)` before taking it and `DpsHolds(hold)` before letting go (`HandDps.cs`) | a look at `hands[side]` alone: a hand DPS's hold lies there too, and it takes a lost hand back in the next frame |
 | Log | `Log.Trace(area, $"...")` for what is only told, `Log.Warning` for what didn't work, `Log.Act` and `Log.Event` for what every support log should have. People as `Who(...)`, `APair(...)`, `AnActor(...)`: see 5.13 | `Log.Information` every frame; a name, code, path or `ex.Message` as a text |
 
 ## 3. Plugin.cs taken apart
@@ -486,7 +487,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `adb698a`:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `6976d59`:
 
 | Counted | First | Now |
 |---|---|---|
@@ -527,7 +528,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 35 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 36 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.

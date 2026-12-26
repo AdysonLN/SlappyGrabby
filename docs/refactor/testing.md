@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `adb698a`. Where this page and the code differ, the code is right.
+Describes `main` at `6976d59`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 35 offline suites. All pass on `adb698a`, in a Debug build with 14 warnings. Run the suites before you start.
+- 36 offline suites. All pass on `6976d59`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Three builds were checked in the game, by script: `b897906`, `46ca094` and `c4f2c2b` (section 8). **Nothing after `c4f2c2b` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -91,7 +91,7 @@ These take a path to another `GrabbySlappy.dll`, for example one from before you
 dotnet run --project tests/Gone -- <path to GrabbySlappy.dll>
 ```
 
-`Contracts`, `FirstUse`, `Fluids`, `Gone`, `Movement`, `OverlayGate`, `OwnClimax`, `OwnObjects`, `SettingsStore`, `SlapQueue`, `Sparring`, `Statuses`, `StopAll`. `Garbage` has `-- show <dll>`, which prints instead of comparing. Use it to see that a new check fails on the old build.
+`Contracts`, `FirstUse`, `Fluids`, `Gone`, `HandDps`, `Movement`, `OverlayGate`, `OwnClimax`, `OwnObjects`, `SettingsStore`, `SlapQueue`, `Sparring`, `Statuses`, `StopAll`. `Garbage` has `-- show <dll>`, which prints instead of comparing. Use it to see that a new check fails on the old build.
 
 ### Commands that write
 
@@ -181,6 +181,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `OwnClimax` | Built dll. One person's climax starts nobody else's (#51) |
 | `Sparring` | Built dll. A fight with your own actor (#62) |
 | `SlapQueue` | The queue by itself on a made-up clock: which click waits, goes or is dropped. Then the built dll: a slap refused or no longer meant doesn't go, the other hand's slap isn't let go of, which button is a slap, which of your arms are left out of picking (#114). Nobody has a skeleton there, so no hand really swings, and the mouse and the window aren't in it |
+| `HandDps` | Built dll, holds put in by hand. The mouse and a hand that strokes in a hand DPS: a grab let go of, the hand lock off, a press and a slap with that hand's button, both hands asked for, somebody else's stroking hand, an actor's hands, the DPS over, everything let go of (#116). Nobody has a skeleton there, so no hand really strokes. That walking over and the actor's turn ask these methods isn't covered |
 | `Statuses` | The list of statuses with its order, and a line put on a text and taken off again. Then the built dll on made-up name plates: where the line goes, yours and a pair's, both switches, broken numbers, a pair's walking copy, off, another character, Lalafell, a plate that can't be written, and the lines taken out at unloading (#109). The game's own plates and texts aren't in it, nor the window |
 | `Fluids` | Built dll. Floods, sweeping, the sound output, reading sounds, a stand-in's own model, log lines, and what the built plugin puts first in an export of the support log |
 | `AnimPace` | An animation's own speed beside another plugin's |
@@ -339,6 +340,12 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`:
   - An actor with a look from a file made, removed, and unloaded while it still reads: no `actor_...` folder of this game is left in the temp folder.
   - A slap or two, a new known code, unload, load: the stats are as they were. A setting changed in the last second before unloading: kept.
   - Partial undressing, props in hand, DPS sounds, the body view and the `/slappy perf` report: as before.
+- A hand DPS keeps its hand (#116; `441286c`, `6976d59`):
+  - **First: a hand DPS into the right hand,** then grab and let go with the left ten times, another part and the same shaft: the right one strokes on without a jump. The hand lock on, a grab, off: the same.
+  - The right button held on a butt, from near and from a few metres off: the normal grab, no hand, no walking over, and the ghost hand shown is the left. A click: a slap at once, no hand. Both cheeks: no hand.
+  - Both hands stroking, and one fingering: the same.
+  - Letting go of everything, and the DPS ended: the hand lets go.
+  - An actor's hand stroking, in GPose and outside with **Actor Hands** on: its other hand grabs and lets go, **Actor Hands** off. The stroking hand never jumps.
 - A held hand kept through GPose (`793e3ce`): with a pair, with a kiss, and with the hand lock on.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.
