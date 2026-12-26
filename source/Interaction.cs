@@ -1068,7 +1068,7 @@ public sealed partial class Plugin {
     }
     /// <summary>Every frame: the counts saved now and then (not on every slap). now: unloading - what isn't written yet is, and waited for with all else.</summary>
     private void SaveStats(bool now = false) {
-        SaveKnownCodes(now, now);
+        knownCodes.SaveKnownCodes(now, now);
         if(now ? statsDirty || tally.Waiting : statsDirty && (DateTime.UtcNow - statsSavedAt).TotalSeconds >= 60) WriteCounts(now);
         // (unloading: in the settings as well - an older version run next knows only those, and whether the file could be written nobody waits to hear)
         if(countsFailed || now && countsAhead) { countsFailed = countsAhead = false; Save(); }

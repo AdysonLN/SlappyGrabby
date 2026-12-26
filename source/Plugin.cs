@@ -61,7 +61,17 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly RenderOrder renderOrder;
     private readonly Ears ears = new(() => System.IO.Path.Combine(Interface.AssemblyLocation.DirectoryName ?? ".", "SlappyEars.dll"));
     private readonly SoundEngine sounds;
+    private readonly AutoPairs autoPairs;
+    private readonly PairRoster pairRoster;
+    private readonly PairList pairList;
+    private readonly KnownCodes knownCodes;
+    private readonly ServerLink serverLink;
+    private readonly OnlineCount onlineCount;
     private readonly PairSounds pairSounds;
+    private readonly PairPermissionsWindow pairPermissions;
+    private readonly PairListView pairListView;
+    private readonly SyncToolbar syncToolbar;
+    private float layoutLeft;
     private readonly Sounds soundPlayer;
     private readonly OwnObjects ownObjects;
     private readonly Companions companions;
@@ -172,7 +182,11 @@ public sealed partial class Plugin : IDalamudPlugin {
     public Plugin(IDalamudPluginInterface pluginInterface) {
         if(pluginInterface.Create<Services>() == null) throw new InvalidOperationException("Couldn't load Dalamud's services.");
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
-        store = new SettingsStore(Interface.ConfigFile.FullName, () => actorSettings!.ToSave(), SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
+        store = new SettingsStore(Interface.ConfigFile.FullName, () => actorSettings!.ToSave(), () => pairList!.SyncFileNow(), line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
+        autoPairs = new AutoPairs(mainConfig);
+        pairRoster = new PairRoster(mainConfig, autoPairs, byIdent, RemoteFor);
+        pairList = new PairList(store, pairRoster, Save, () => soundPlayer!.Clear());
+        knownCodes = new KnownCodes(mainConfig, filesAhead, byIdent, pairRoster, NameOf, Save);
         keys = new Keys(config);
         keyConditions = new KeyConditions(config);
         var kissStances = new Dictionary<nint, KissStance>();
@@ -184,7 +198,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(CarryPhoneSide, who => phonePlaced.TryGetValue(who, out var placed) ? placed : null, PlacePhone, NoteLowered),
             () => handPoser!, FightRestBones);
         consents = new Consents(mainConfig, remotes,
-            new(() => syncUid, syncPeers, byIdent, PinDays, AutoPrefFor, AutoPrefMake, AutoPrefAs, AutoPrefForUid, AutoPrefMakeForUid),
+            new(() => pairRoster.Uid, pairRoster.Peers, byIdent, KnownCodes.PinDays, pairList.AutoPrefFor, pairList.AutoPrefMake, pairList.AutoPrefAs, pairList.AutoPrefForUid, pairList.AutoPrefMakeForUid),
             new(RemoteFor, who => companions!.PairOfCopy(who), NameOf, IdentOf, Who, IsPlayer, IsPair, LocalOne, () => StrangersTest, IAskHands, ReleaseHandsOn),
             new(leashLines, FreeFor, line => TakeLeashOff(line, quiet: true), () => walker!.Unlock()), Save);
         carrying = new Carrying(mainConfig, scene, holds, remotes, byIdent, carryPoser,
@@ -228,7 +242,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         povHead = new PovHead(mainConfig, () => SelfActor()?.Address ?? 0);
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, Sounds.ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain) { Last = ears.Behind };
-        pairSounds = new PairSounds(() => PairAudioSettings.Of(mainConfig), SenderOf, AutoConfigured);
+        pairSounds = new PairSounds(mainConfig, pairRoster.SenderOf, pairList.AutoConfigured);
         var voiceTakes = new VoiceTakes(sounds.Clips);
         soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, voiceTakes, () => propEffects!.Loops());
         var whose = actorSettings;
@@ -288,7 +302,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             Tip = ShotTip, SelfCopy = () => GposeSelfCopy()?.Address, AddComing = AddComing,
             CumOn = () => CumOn, CageSquirtMode = cages.CageSquirtMode, Caged = who => cages.CageOf(who) != null, HideNow = HideNow, StandInFor = StandInFor,
         });
-        keptFluidSync = new KeptFluidSync(mainConfig, keptFluid, keptOwners, cumEyes, shots, companions, names, syncPeers.Keys, TryGetAuthorizedOwner, () => CumShotLook);
+        keptFluidSync = new KeptFluidSync(mainConfig, keptFluid, keptOwners, cumEyes, shots, companions, names, pairRoster, () => CumShotLook);
         var penumbra = new ActorPenumbra();
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
@@ -321,8 +335,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         ghostPoser = new HandPoser(this, holds, holdPoses, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, testToy, new MeasuredGlance());
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), animByOther, Who);
-        animationSync = new AnimationSync(mainConfig, syncPeers, remotes, new() {
-            Uid = () => syncUid, Authorized = TryGetAuthorizedOwner, NameOf = NameOf, AutoPref = AutoPrefForUid, MakeAutoPref = AutoPrefMakeForUid,
+        animationSync = new AnimationSync(mainConfig, pairRoster.Peers, remotes, new() {
+            Uid = () => pairRoster.Uid, Authorized = pairRoster.OwnerOf, NameOf = NameOf, AutoPref = pairList.AutoPrefForUid, MakeAutoPref = pairList.AutoPrefMakeForUid,
             Fighting = () => FightActive, PhoneUp = () => phoneUp, Ask = consents.ConsentPrompt, Save = Save
         }, lineUps, dpsSpeeds, new(() => TimingIsTheirs, PoseTimedByIpc, actor => dpsPoseByIpc.Count > 0 && PosedByIpc(actor), SequenceReleaseTimed));
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
@@ -376,7 +390,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), GhostHostReady, () => RpClock);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         StartSupportLog();
-        LoadKnownCodes();
+        knownCodes.LoadKnownCodes();
         LoadCounts();
         var version = mainConfig.Version;
         if(Migrations.Run(mainConfig)) {
@@ -384,17 +398,19 @@ public sealed partial class Plugin : IDalamudPlugin {
             Save();
             store.Flush();
         }
-        syncEndpoint = draftEndpoint = SyncEndpoint.Parse(config.SyncServer);
-        syncServerDraft = config.SyncServer;
+        var endpoint = SyncEndpoint.Parse(config.SyncServer);
         LoggingOn = config.DebugLog;
         ChatQuiet = config.ChatMuted;
         Log.Event("NPC copy", $"Slappy & Grabby {typeof(Plugin).Assembly.GetName().Version} loaded (keep NPCs in view: {config.KeepNpcsInView})");
         if(!ArmFewCores()) Log.Warning("[arm] APE's own number of cores kept");
-        GiveAutoPrefsCodes();
+        pairList.GiveAutoPrefsCodes();
         consents.AutoPrefsFollow();
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
-        windows.AddWindow(pairPermissions = new PairPermissionsWindow(this));
+        var pairMenu = new PairSettingsMenu(mainConfig, pairList, pairSounds, consents, animationSync,
+            (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true),
+            (ref Settings.EmotePolicy policy, float width) => optionsWindow!.AnimSwitch(ref policy, width));
+        windows.AddWindow(pairPermissions = new PairPermissionsWindow(mainConfig, pairRoster, pairList, pairSounds, consents, pairMenu, () => serverLink!, Save));
         optionsWindow = new OptionsWindow(this);
         windows.AddWindow(optionsWindow);
         devWindow = new DevWindow(this);
@@ -440,13 +456,19 @@ public sealed partial class Plugin : IDalamudPlugin {
         hiddenNamePlates = new HiddenNamePlates(() => companions.AnyCopies, address => companions.PairHidden(address, false));
         targetCircle = new TargetCircle(address => companions.PairHidden(address, true));
         pairEmotes = new PairEmotes(leaning, remotes, () => config, new() {
-            Uid = () => syncUid, Sign = () => characterSign, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,
+            Uid = () => pairRoster.Uid, Sign = () => characterSign, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,
             Shown = () => actorsShown, OfMine = ActorOfMine, Picked = ActorPicked, ActorHeld = DuoActorHeld
         }, new() {
-            Authorized = DuoAuthorized, AutoPref = AutoPrefForUid, MakeAutoPref = AutoPrefMakeForUid, Ask = consents.ConsentPrompt, Save = Save
+            Authorized = DuoAuthorized, AutoPref = pairList.AutoPrefForUid, MakeAutoPref = pairList.AutoPrefMakeForUid, Ask = consents.ConsentPrompt, Save = Save
         });
         stateOut = MakeStateOut();
         stateIn = MakeStateIn();
+        serverLink = new ServerLink(mainConfig, pairRoster, autoPairs, knownCodes, pairList, pairSounds, consents, byIdent,
+            stateIn, stateOut, endpoint, DropRemote, DropAllRemotes, ReceiveState);
+        onlineCount = new OnlineCount(serverLink);
+        pairListView = new PairListView(mainConfig, pairRoster, pairList, autoPairs, pairSounds, serverLink, byIdent, pairMenu,
+            new PairAudioUi(mainConfig, consents, pairList, pairSounds));
+        syncToolbar = new SyncToolbar(mainConfig, serverLink, onlineCount, autoPairs, pairRoster, pairSounds, walker, pairListView, optionsWindow.Consent);
         windows.AddWindow(characterStatus.Window = new StatusWindow(mainConfig, characterStatus));
         honorificTitle = new HonorificTitle(mainConfig, () => PluginHere(Honorific).State == PluginState.Running, () => SelfLalafell);
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
@@ -472,7 +494,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         actorAnimations.Listen();   // (your animation mods, as they're loaded - for an actor copying your animation)
         PluginStarts.Listen();
         Client.Logout += OnLogout;
-        ContextMenu.OnMenuOpened += OnPairMenuOpened;
+        ContextMenu.OnMenuOpened += pairPermissions.OnPairMenuOpened;
         Interface.UiBuilder.OpenMainUi += OpenSettings;
         Interface.UiBuilder.OpenConfigUi += OpenSettings;
         foreach(var name in CommandNames)

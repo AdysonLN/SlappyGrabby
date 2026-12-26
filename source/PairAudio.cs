@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Threading;
 
 namespace GrabbySlappy;
@@ -12,8 +13,7 @@ public sealed class PairAudioSettings {
     public Dictionary<string, bool> Overrides = new();
     public Dictionary<string, string> AutoNames = new();
 
-    /// <summary>This character's, made if there are none yet.</summary>
-    internal static PairAudioSettings Of(Settings settings) {
+    internal static PairAudioSettings ForEdit(Settings settings) {
         if(!settings.PairAudio.TryGetValue(settings.SyncOwner, out var its)) settings.PairAudio.Add(settings.SyncOwner, its = new());
         return its;
     }
@@ -41,21 +41,34 @@ public sealed class PairAudioSettings {
 
 /// <summary>Which of the pairs are heard: muted one by one, by their group or all of them, as this character has it. A channel for each who's
 /// heard, so that what's sounding of them can be stopped, and it's known when they last were.</summary>
-/// <param name="prefs">This character's, of now.</param>
+/// <param name="settings">The owner changes with the character.</param>
 /// <param name="senderOf">Whose sounds a character's are: their key in those settings, and whether they're a direct pair. Null: no pair's. No key: not to be heard.</param>
 /// <param name="configured">An auto pair (by their character) has choices of its own.</param>
-internal sealed class PairSounds(Func<PairAudioSettings> prefs, Func<nint, (string Key, bool Direct)?> senderOf, Func<string, bool> configured) {
+internal sealed class PairSounds(Settings settings, Func<nint, (string Key, bool Direct)?> senderOf, Func<string, bool> configured) {
     private readonly Dictionary<string, PairChannel> channels = new();
     private long nextSweep;
 
-    internal PairAudioSettings Prefs => prefs();
+    // Hearing a pair or opening the list shouldn't give the character a settings entry.
+    private PairAudioSettings? Prefs => settings.PairAudio.GetValueOrDefault(settings.SyncOwner);
+    internal bool AllMuted { get => Prefs?.AllMuted ?? false; set => PairAudioSettings.ForEdit(settings).AllMuted = value; }
+    internal bool DirectMuted { get => Prefs?.DirectMuted ?? false; set => PairAudioSettings.ForEdit(settings).DirectMuted = value; }
+    internal IReadOnlyDictionary<string, string> AutoNames => Prefs is { } prefs ? prefs.AutoNames : ReadOnlyDictionary<string, string>.Empty;
+    internal bool? Override(string key) => Prefs is { } prefs && prefs.Overrides.TryGetValue(key, out var muted) ? muted : null;
+    internal bool Muted(string key, bool direct, bool configured) => Prefs?.Muted(key, direct, configured) ?? false;
+    internal bool Inherited(bool direct, bool configured) => Prefs?.Inherited(direct, configured) ?? false;
+
+    internal void SetOverride(string key, bool? muted, string? autoName = null) {
+        var prefs = muted.HasValue ? PairAudioSettings.ForEdit(settings) : Prefs;
+        prefs?.Set(key, muted, autoName);
+    }
 
     /// <summary>A sound of this one's may be heard, and through which channel (null: nobody's of the pairs).</summary>
     internal bool Allow(nint source, out PairChannel? channel) {
         channel = null;
         if(source == 0 || senderOf(source) is not { } sender) return true;
         var (key, direct) = sender;
-        if(key.Length == 0 || Prefs.AllMuted || Prefs.Muted(key, direct, !direct && configured(key))) return false;
+        if(key.Length == 0) return false;
+        if(Prefs is { } prefs && (prefs.AllMuted || prefs.Muted(key, direct, !direct && configured(key)))) return false;
         if(!channels.TryGetValue(key, out channel)) channels[key] = channel = new(direct);
         return true;
     }
@@ -65,8 +78,8 @@ internal sealed class PairSounds(Func<PairAudioSettings> prefs, Func<nint, (stri
 
     /// <summary>One pair muted or not, or (null) as their group is. What's sounding of a muted one stops.</summary>
     internal void Mute(string key, bool? muted, string? autoName) {
-        Prefs.Set(key, muted, autoName);
-        if(Prefs.Muted(key, autoName == null, autoName != null && configured(key))) Stop(key);
+        SetOverride(key, muted, autoName);
+        if(Muted(key, autoName == null, autoName != null && configured(key))) Stop(key);
     }
 
     /// <summary>What's sounding of one stopped.</summary>
@@ -81,8 +94,9 @@ internal sealed class PairSounds(Func<PairAudioSettings> prefs, Func<nint, (stri
 
     /// <summary>The settings have changed: whoever is muted now stopped.</summary>
     internal void Refresh() {
+        if(Prefs is not { } prefs) return;
         foreach(var (key, channel) in channels)
-            if(Prefs.AllMuted || Prefs.Muted(key, channel.Direct, !channel.Direct && configured(key))) Stop(key);
+            if(prefs.AllMuted || prefs.Muted(key, channel.Direct, !channel.Direct && configured(key))) Stop(key);
     }
 
     /// <summary>(Every frame) channels nothing has come through for half a minute let go of.</summary>
@@ -97,7 +111,7 @@ internal sealed class PairSounds(Func<PairAudioSettings> prefs, Func<nint, (stri
     /// <summary>An auto pair is a direct one now: what was set for their character goes to their code.</summary>
     internal void Promote(string uid, string ident) {
         if(ident.Length == 0) return;
-        Prefs.Promote(ident, uid);
+        Prefs?.Promote(ident, uid);
         Stop(ident);
     }
 }

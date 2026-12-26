@@ -60,7 +60,9 @@
   OwnIs
   OwnObjects
   PackFolder
+  PairAccess
   PairAudioSettings
+  PeerInfo
   PenumbraCalls
   Perf
   PerfCounts
@@ -90,6 +92,7 @@
   Someone
   Spare
   SupportLog
+  SyncCodes
   SyncEndpoint
   SyncPair
   ToyRoute
@@ -268,6 +271,7 @@
   ArmRun
   Art
   Assist
+  AutoPairs
   BallShapes
   BarSips
   Bartending
@@ -447,6 +451,7 @@
   OwnPoint
   OwnToys
   PairEmotes
+  PairRoster
   PairSounds
   Part
   PartGrip
@@ -793,6 +798,15 @@
   HonorificPage
   IpcFields
   JiggleSync
+  KnownCodes
+  OnlineCount
+  PairAudioUi
+  PairList
+  PairListView
+  PairPermissionsWindow
+  PairRow
+  PairSettingsMenu
+  PairState
   PerfWindowView
   PhoneButtons
   PhonePoseBar
@@ -801,6 +815,7 @@
   KnotRows
   Look
   PluginTip
+  ServerLink
   SharpFonts
   SoundOptions
   StateIn
@@ -811,7 +826,9 @@
   StatusLine
   StatusWindow
   SupportSettings
+  SyncClient
   SyncMessages
+  SyncToolbar
   TargetCircle
   ToyboxWindow
   ToyPanel
@@ -823,8 +840,6 @@
   ZoomDrag
   ZoomWindow
 5 Edges, not yet:
-  AutoPair.cs
-  CodeTrust.cs
   Commands.cs
   DevWindow.cs
   DpsDev.cs
@@ -837,13 +852,8 @@
   IpcFields.cs
   IpcGpose.cs
   IpcLive.cs
-  KnownCodes.cs
   LeashWindow.cs
-  OnlineCount.cs
   OptionsWindow.cs
-  PairAudioUi.cs
-  PairContextMenu.cs
-  PairSettingsMenu.cs
   PhoneBarParts.cs
   PluginLinks.cs
   QuickBar.cs
@@ -861,8 +871,6 @@
   SettingsWindow.cs
   StatsWindow.cs
   StatusNotes.cs
-  Sync.cs
-  SyncToolbar.cs
   TuningWindow.cs
 6 Plugin:
   Plugin
@@ -949,6 +957,7 @@ plain data, handed from one to another:
   NpcLook
   OutBody
   PartialLookup
+  PeerInfo
   PerfGraphics
   ShotPiece
   StrandPoint

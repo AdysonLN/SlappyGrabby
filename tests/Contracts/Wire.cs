@@ -250,7 +250,7 @@ internal static class Wire {
         for(var i = 0; i < all.Length; i++) if(all.GetValue(i)!.GetType().GetProperty("Kind")!.GetValue(all.GetValue(i))!.ToString() == kind) return i;
         throw new InvalidOperationException($"no zone {kind}");
     }
-    private static string Ident(IPlayerCharacter who) => (string)Headless.PluginType.GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [who.Name.TextValue, 0u])!;
+    private static string Ident(IPlayerCharacter who) => (string)(Headless.Kind("SyncCodes") ?? Headless.PluginType).GetMethod("CharacterIdent", Headless.Any)!.Invoke(null, [who.Name.TextValue, 0u])!;
 
     internal static void MixedLeashes(Headless h) {
         var me = Ident(Me);
@@ -409,7 +409,9 @@ internal static class Wire {
         var pages = h.Get("keptFluidSync.keptSyncIn") as IDictionary;
         // (what's kept of them elsewhere, by their code)
         var kept = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsGenericType && f.FieldType.GetGenericArguments() is [var key, _] && key == typeof(string) && f.Name != "remotes")
-            .Select(f => (f.Name, Of: f.GetValue(h.Plugin) as IDictionary)).Where(f => f.Of != null).ToArray();
+            .Select(f => (f.Name, Of: f.GetValue(h.Plugin) as IDictionary)).Where(f => f.Of != null).ToList();
+        // (still Plugin.pairSessions in the recordings)
+        if(h.Its("serverLink") != h.Plugin) kept.Add(("pairSessions", (IDictionary)h.Get("pairSessions")!));
         remotes.Remove(PalUid);
         pages?.Remove(PalUid);
         foreach(var (_, of) in kept) of!.Remove(PalUid);

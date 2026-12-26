@@ -6,6 +6,7 @@ global using static GrabbySlappy.Logging;
 global using static GrabbySlappy.ChatLines;
 global using static GrabbySlappy.PresenceGame;
 global using static GrabbySlappy.Consents;
+global using static GrabbySlappy.SyncCodes;
 global using static GrabbySlappy.Skeletons;
 global using static GrabbySlappy.DrawnNow;
 global using static GrabbySlappy.DrawnModel;

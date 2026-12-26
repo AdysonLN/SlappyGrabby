@@ -18,6 +18,7 @@ internal static class Arrive {
     private const string Older = "TESTAOLD55";
 
     public static void Run(Action<string, IReadOnlyList<string>, string> check) {
+        PairAccess(check);
         Codes(check);
         Full(check);
         Fuller(check);
@@ -37,6 +38,79 @@ internal static class Arrive {
 
     private static void Is(List<string> wrong, string what, object? now, object? wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {Show.Value(now)}, not {Show.Value(wanted)}"); }
     private static object? Of(object? it, string field) => Headless.PairValue(it!, field);
+
+    private static void PairAccess(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        const string uid = Wire.PalUid;
+        var remotes = (IDictionary)h.Get("remotes")!;
+        var actor = (nint)Of(remotes[uid], "Owner")!;
+        h.Call("RefreshIdents");
+        var ident = ((Dictionary<string, nint>)h.Get("byIdent")!).Single(p => p.Value == actor).Key;
+        void Take(string text) => h.Call("TakeSync", text);
+        void Here() => Take($$"""{"t":"here","from":"{{uid}}","ident":"{{ident}}","zone":"0:0"}""");
+        void State() => Take($$$"""{"t":"state","from":"{{{uid}}}","d":{"v":1,"h":[]}}""");
+        void Retry() {
+            h["autoWaitTriedAt"] = DateTime.MinValue;
+            h.Call("RetryAutoHeld");
+        }
+        void Bound(string what, nint? expected) =>
+            Is(wrong, what, remotes[uid] is { } remote ? Of(remote, "BoundActor") : null, expected);
+
+        h["sync"] = Headless.New("SyncClient");
+        Take("""{"t":"welcome","uid":"TESTASELF4"}""");
+        Take($$"""{"t":"autopairs","uids":["{{uid}}"]}""");
+        Here();
+        State();
+        Bound("only the server knows them", null);
+        h.Put("autoHandledFound", actor);
+        h.Call("UpdateAutoPairs");
+        Retry();
+        Bound("the sync plugin caught up", actor);
+        h.Call("ForgetSyncPlugins");
+        State();
+        Bound("still nearby, no longer synced", null);
+        h.Put("autoHandledFound", actor);
+        Take($$$"""{"t":"state","from":"{{{uid}}}","d":{"v":1,"h":[],"nh":1}}""");
+        Bound("synced again", actor);
+        Retry();
+        Is(wrong, "a newer state arrived before the retry", remotes[uid] is { } back ? Of(back, "HairOff") : null, true);
+        Take("""{"t":"autopairs","uids":[]}""");
+        Bound("off the server's list", null);
+        Here();
+        State();
+        Bound("only the sync plugin knows them", null);
+
+        // (gone while both their character and their state were waiting)
+        h.Call("ForgetSyncPlugins");
+        Take($$"""{"t":"autopairs","uids":["{{uid}}"]}""");
+        Here();
+        State();
+        Take($$"""{"t":"gone","from":"{{uid}}"}""");
+        Take($$"""{"t":"autopairs","uids":["{{uid}}"]}""");
+        h.Put("autoHandledFound", actor);
+        Retry();
+        Bound("back on the list without a new presence", null);
+
+        var pair = Headless.New("SyncPair", ("Uid", uid));
+        h["SyncPairs"] = new[] { pair };
+        Take("""{"t":"welcome","uid":"TESTASELF4"}""");
+        h.Put("byIdent");
+        Here();
+        State();
+        Bound("direct pair out of sight", null);
+        h.Call("RefreshIdents");
+        h.Call("RetryDirectHeld");
+        Bound("direct pair back in sight", actor);
+        h.Call("SetDirectPaused", pair, true);
+        h.Put("autoHandledFound", actor);
+        h.Call("UpdateAutoPairs");
+        Take($$"""{"t":"autopairs","uids":["{{uid}}"]}""");
+        Here();
+        State();
+        Bound("paused direct pair on the auto list", null);
+        check("a pair's state needs their character and permission to send", wrong, "only while both are there");
+    }
 
     // ---- permissions for another code
 

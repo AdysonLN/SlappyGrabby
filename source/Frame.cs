@@ -5,6 +5,49 @@ using System;
 namespace GrabbySlappy;
 
 public sealed partial class Plugin {
+    // (debug) the bone update should run once a game frame: twice (or none) and the hands, eased per run, could shake
+    private int renderFrameAtTick, oddTicks, oddTwice, oddNone;
+    private DateTime oddSaidAt;
+    private void CheckBoneUpdatesPerFrame() {
+        var runs = renderFrame - renderFrameAtTick;
+        renderFrameAtTick = renderFrame;
+        if(!LoggingOn) return;
+        if(runs > 1) { oddTicks++; oddTwice++; } else if(runs == 0) { oddTicks++; oddNone++; }
+        if(oddTicks > 0 && (DateTime.UtcNow - oddSaidAt).TotalSeconds > 10) {
+            oddSaidAt = DateTime.UtcNow;
+            Log.Warning($"[frames] bone update not once a frame in the last 10 s: {oddTwice} frames twice or more, {oddNone} frames none");
+            oddTicks = oddTwice = oddNone = 0;
+        }
+    }
+
+    private void OnFrameworkUpdate(Dalamud.Plugin.Services.IFramework framework) {
+        overlay.Ticked();
+        if(!CodeReady) return;   // (loading - Warm.cs)
+        using var noted = CrashNote.Now?.During(CrashNote.Phase.Tick);
+        Presence.Begin("the tick");
+        using var allUpdate = Time("all: update");
+        frameLists!.Tick.Run();   // (there: CodeReady)
+    }
+
+    private DateTime identsAt;
+
+    /// <summary>Every frame (UI thread): connect / disconnect as the setting says, handle what the server sent.</summary>
+    private void UpdateSync() {
+        if(serverLink.ConnectSync() is not { } client) return;
+        var pending = Math.Min(200, client.Pending);
+        if(pending > 0 || remotes.Count > 0 || (DateTime.UtcNow - identsAt).TotalSeconds > 0.25) {
+            identsAt = DateTime.UtcNow;
+            RefreshIdents();
+        }
+        serverLink.ReadInbox(client, pending);
+        serverLink.UpdateAutoPairs();
+        serverLink.RetryAutoHeld();
+        serverLink.RetryDirectHeld();
+        UpdateRemotes();
+        SendHands();
+        serverLink.SendHere(client);
+    }
+
     private void UpdateGposeProfiles() {
         var posing = Client.IsGPosing;
         if(posing != actorSettings.WasPosing) {
@@ -91,7 +134,7 @@ public sealed partial class Plugin {
                 new("combo keys", keys.ComboKeysTick),       // (a key combo held: its key kept from the game - KeyCombos.cs)
                 new("bone updates a frame", CheckBoneUpdatesPerFrame),
                 new("ipc changes", IpcGposeTick),
-                new("ask sync plugins", AskSyncPlugins, ForgetSyncPlugins),
+                new("ask sync plugins", () => autoPairs.AskSyncPlugins(serverLink.Active), autoPairs.ForgetSyncPlugins),
                 new("save settings", () => store.Tick(clock.Elapsed.TotalSeconds))),   // (on or off - SettingsStore.cs)
             Skins: List(CrashNote.Phase.Bones, true,
                 new FrameSteps.Step("tidy skins", TidySkins)),
@@ -238,12 +281,12 @@ public sealed partial class Plugin {
                 new("turn off", TurnOffEverything),
                 new("restore DPS speed", () => dpsSpeeds.Restore(mainConfig))),
             UiOff: List(CrashNote.Phase.Ui, false,
-                new("sync while off", () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(sync != null) StopSync(); }),   // (the let go sent first)
+                new("sync while off", () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(serverLink.Active) serverLink.StopSync(); }),   // (the let go sent first)
                 new("gpose settings over", () => { if(!Client.IsGPosing) UpdateGposeProfiles(); }),   // (turned off in GPose: yours back coming out of it all the same)
                 new("legacy movement back", walker.LegacyMovementOff)),   // (turned off between areas: put back once you're there)
             UiOn: List(CrashNote.Phase.Ui, false,
                 new("sync", UpdateSync),
-                new("code trust", UpdateTrust),
+                new("code trust", () => { if(knownCodes.UpdateTrust() is { } here) serverLink.TakeSync(here); }),
                 new("hand consent", UpdateHandConsent),
                 new("pair emotes", pairEmotes.UpdateDuo),
                 new("animation sync", animationSync.UpdateAnimSync),

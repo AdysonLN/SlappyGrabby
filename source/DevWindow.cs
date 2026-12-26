@@ -90,7 +90,7 @@ public sealed partial class Plugin {
                 if(ImGui.BeginTabItem("Leash")) { changed |= Leash(config); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Phone")) { changed |= Phone(config); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Signs")) { changed |= Signs(config); ImGui.EndTabItem(); }
-                if(ImGui.BeginTabItem("Sync")) { changed |= plugin.DrawSyncDevSettings(); ImGui.EndTabItem(); }
+                if(ImGui.BeginTabItem("Sync")) { changed |= plugin.syncToolbar.DrawSyncDevSettings(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Sound FX")) { changed |= SoundFx.Draw(config, plugin.plaps.Demo); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Distance")) { Distance(); ImGui.EndTabItem(); }
                 if(ImGui.BeginTabItem("Advanced")) { changed |= Advanced(config); ImGui.EndTabItem(); }
@@ -405,12 +405,12 @@ public sealed partial class Plugin {
         }
 
         private void DrawOnlineCount() {
-            plugin.KeepOnlineCount();
+            plugin.onlineCount.KeepOnlineCount();
             ImGui.TextDisabled("Connected to sync:");
             ImGui.SameLine();
-            ImGui.TextColored(new Vector4(0.5f, 1f, 0.5f, 1f), plugin.onlineText);
+            ImGui.TextColored(new Vector4(0.5f, 1f, 0.5f, 1f), plugin.onlineCount.Text);
             ImGui.SameLine();
-            if(ImGui.SmallButton("Refresh##online")) plugin.AskOnline();
+            if(ImGui.SmallButton("Refresh##online")) plugin.onlineCount.AskOnline();
             ImGui.Spacing();
         }
 

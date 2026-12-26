@@ -26,8 +26,6 @@ namespace GrabbySlappy;
 //    cleaned themselves): not again - only what's come on them since.
 //  - What lands on them here meanwhile: shown at once, and gone after half a minute unless their next one has it too.
 internal sealed class KeptFluidSync {
-    internal delegate bool AuthorizedOwner(string uid, out nint owner);
-
     private readonly Settings config;
     private readonly KeptFluid keptFluid;
     private readonly KeptOwners keptOwners;
@@ -35,13 +33,12 @@ internal sealed class KeptFluidSync {
     private readonly Shots shots;
     private readonly Companions companions;
     private readonly Names names;
-    private readonly IReadOnlyCollection<string> peerCodes;
-    private readonly AuthorizedOwner authorized;
+    private readonly PairRoster pairRoster;
     private readonly Func<string> shotLook;
 
     internal KeptFluidSync(Settings config, KeptFluid keptFluid, KeptOwners keptOwners, CumEyes cumEyes, Shots shots,
-        Companions companions, Names names, IReadOnlyCollection<string> peerCodes,
-        AuthorizedOwner authorized, Func<string> shotLook) {
+        Companions companions, Names names, PairRoster pairRoster,
+        Func<string> shotLook) {
         this.config = config;
         this.keptFluid = keptFluid;
         this.keptOwners = keptOwners;
@@ -49,8 +46,7 @@ internal sealed class KeptFluidSync {
         this.shots = shots;
         this.companions = companions;
         this.names = names;
-        this.peerCodes = peerCodes;
-        this.authorized = authorized;
+        this.pairRoster = pairRoster;
         this.shotLook = shotLook;
         cumEyes.Touched += KeptSyncTouched;
         cumEyes.EyeHit += KeptSyncEyeHit;
@@ -648,7 +644,7 @@ internal sealed class KeptFluidSync {
     internal string KeptSyncState(int room) {
         // (someone new near you - a pair here now, as the pairs list has it: round again - the one who just came has none of it)
         var near = new HashSet<string>();
-        foreach(var uid in peerCodes) if(authorized(uid, out _)) near.Add(uid);
+        foreach(var uid in pairRoster.Codes) if(pairRoster.OwnerOf(uid, out _)) near.Add(uid);
         foreach(var uid in near) if(keptSyncSeen.Add(uid)) { keptSyncAgain = true; keptSyncAgainWhy = "someone new near"; }
         keptSyncSeen.IntersectWith(near);
         // (cum off - or you a Lalafell: nothing said, what your pairs have on you stays as it is. Just wiped: written out
@@ -835,8 +831,8 @@ internal sealed class KeptFluidSync {
     internal void KeptSyncHere() {
         var owners = new List<(uint Owner, nint Actor, int Says)>();
         // (walking with you as a copy: listed, but with no body of theirs to put it on - their own's hidden under the copy)
-        foreach(var uid in peerCodes) {
-            if(!authorized(uid, out var owner) || !ObjectAlive(owner)) continue;
+        foreach(var uid in pairRoster.Codes) {
+            if(!pairRoster.OwnerOf(uid, out var owner) || !ObjectAlive(owner)) continue;
             var says = keptSyncIn.TryGetValue(uid, out var k) ? k.Theirs : 0;
             owners.Add((keptOwners.KeptOwnerOf(owner), companions.PairCopyOf(owner) == 0 ? owner : 0, says));
         }

@@ -153,7 +153,7 @@ public sealed partial class Plugin {
             var left = ImGui.GetCursorPosX();
             var padding = style.WindowPadding;
             var size = ImGui.GetWindowSize();
-            changed |= plugin.pairSizing.BeginFrame(size.Y, ImGui.IsMouseDown(ImGuiMouseButton.Left));
+            changed |= plugin.pairListView.BeginFrame(size.Y, ImGui.IsMouseDown(ImGuiMouseButton.Left));
             if(kept < 0) kept = Math.Clamp(config.WindowZooms.TryGetValue(ZoomKey, out var savedZoom) ? savedZoom : config.LastWindowZoom, MinZoom, MaxZoom);
             if(ZoomDrag.Wheel(ref kept, MinZoom, MaxZoom)) {
                 config.WindowZooms[ZoomKey] = config.LastWindowZoom = kept;
@@ -379,7 +379,7 @@ public sealed partial class Plugin {
                     ImGui.PopStyleVar();
                     if(fitted) {
                         ImGui.TableNextColumn();
-                        changed |= plugin.DrawSyncSettings();
+                        changed |= plugin.syncToolbar.DrawSyncSettings();
                         ImGui.EndTable();
                     }
                     EndCard(layout);
@@ -392,7 +392,7 @@ public sealed partial class Plugin {
             var tall = ImGui.GetCursorPosY() + padding.Y;
             Flags = tall > view.Size.Y && !ImGui.GetIO().KeyCtrl ? Flags & ~ImGuiWindowFlags.NoScrollWithMouse : Flags | ImGuiWindowFlags.NoScrollWithMouse;
             var wanted = new Vector2(MathF.Round(layout + padding.X * 2), MathF.Round(MathF.Min(tall, view.Size.Y)));
-            var bounds = plugin.pairSizing.Measure(tall,view.Size.Y);
+            var bounds = plugin.pairListView.Measure(tall,view.Size.Y);
             sizeLeast = new Vector2(MathF.Ceiling(least + padding.X * 2), bounds.Min);
             sizeMost = new Vector2(MathF.Ceiling(sideWide + padding.X * 2), bounds.Max);
             if(MathF.Abs(size.X - wanted.X) > 1f || size.Y != wanted.Y) {
@@ -744,8 +744,8 @@ public sealed partial class Plugin {
             foreach(var remote in plugin.remotes.Values) if(remote.Owner != 0) near++;
             var (_, height) = CompactRowBegin("sync", $"SYNC ({near})", FontAwesomeIcon.Wifi, Sky, ref syncOpen, width, ref changed);
             var enabled = config.Enabled && config.SyncEnabled;
-            if(enabled) plugin.KeepOnlineCount();
-            var state = !config.Enabled ? "Slappy is off" : !config.SyncEnabled ? "Offline" : plugin.SyncStatus;
+            if(enabled) plugin.onlineCount.KeepOnlineCount();
+            var state = !config.Enabled ? "Slappy is off" : !config.SyncEnabled ? "Offline" : plugin.serverLink.SyncStatus;
             if(state == "Off") state = "Offline";
             var connected = state == "Connected";
             var pending = state is "Connecting..." or "Signing in...";
@@ -756,7 +756,7 @@ public sealed partial class Plugin {
                 lastSyncState = state;
             }
             if(connected) {
-                var count = plugin.onlineText;
+                var count = plugin.onlineCount.Text;
                 if(count != lastOnlineCount) {
                     lastOnlineCount = count;
                     connectedLabel = $"Connected  ·  {count}";
