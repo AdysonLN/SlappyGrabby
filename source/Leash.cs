@@ -1299,19 +1299,18 @@ public sealed partial class Plugin {
         // moment till they're taken away)
         // (and put far under the ground, tiny: hidden alone, a phone put away still showed for a moment - as modelled,
         // out in front of whoever had it - before it was taken away)
-        lock(leashActorsLock)
-            foreach(var a in leashActors.Values) {
-                if(a.Stage != 2 || posed.Contains(a.Address)) continue;
-                var unheld = ObjectAt(a.Address);
-                if(unheld == null) continue;   // (the game's taken it: UpdateLeashActors forgets it)
-                var hide = unheld->DrawObject;
-                if(hide != null && hide->IsVisible) hide->IsVisible = false;
-                var where = (Vector3)unheld->Position;
-                if(where.Y > -500f && float.IsFinite(where.X + where.Y + where.Z)) {
-                    MinionPose(a.Address, out var under);
-                    PlaceStandIn(a.Address, under, new Vector3(where.X, where.Y - 1000f, where.Z), 0.01f);
-                }
+        foreach(var a in leashActors.Values) {
+            if(a.Stage != 2 || posed.Contains(a.Address)) continue;
+            var unheld = ObjectAt(a.Address);
+            if(unheld == null) continue;   // (the game's taken it: UpdateLeashActors forgets it)
+            var hide = unheld->DrawObject;
+            if(hide != null && hide->IsVisible) hide->IsVisible = false;
+            var where = (Vector3)unheld->Position;
+            if(where.Y > -500f && float.IsFinite(where.X + where.Y + where.Z)) {
+                MinionPose(a.Address, out var under);
+                PlaceStandIn(a.Address, under, new Vector3(where.X, where.Y - 1000f, where.Z), 0.01f);
             }
+        }
         if(ropes.Count > 0) {
             List<(nint, nint)>? old = null;
             foreach(var (key, rope) in ropes) if((now - rope.SeenAt).TotalSeconds > 2) (old ??= new()).Add(key);
@@ -2138,7 +2137,8 @@ public sealed partial class Plugin {
     /// <summary>One of the plugin's own stand-ins (a leash, a phone) - not a real minion.</summary>
     private bool IsStandIn(nint obj) {
         if(LooseModels.IsLooseBody(obj)) return true;
-        lock(leashActorsLock) foreach(var a in leashActors.Values) if(a.Address == obj) return true;
+        Presence.OnThread("whether it's a stand-in");
+        foreach(var a in leashActors.Values) if(a.Address == obj) return true;
         return false;
     }
 

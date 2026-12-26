@@ -217,10 +217,9 @@ public sealed partial class Plugin {
         return LeashSkinClassic;
     }
 
-    // by the one holding the leash and the one on it (0: the free one, carried)
+    // by the one holding the leash and the one on it (0: the free one, carried). All of it on the frame's own thread: not locked
     private readonly Dictionary<(nint Holder, nint Leashed), LeashActor> leashActors = new();
     private readonly Dictionary<(nint Holder, nint Leashed), string> leashActorsWanted = new();   // (asked for by the bone update - with its skin)
-    private readonly object leashActorsLock = new();
     private Guid leashCollection = Guid.Empty;
     private bool leashFilesReady, leashModAll;
     // (the files on every Wind-Up Leviathan: only for a while, then each stand-in its own again. It was for the whole
@@ -289,7 +288,8 @@ public sealed partial class Plugin {
 
     /// <summary>(Bone update) this one needs a leash of their own - made (UI thread) if there isn't one.</summary>
     private void WantStandIn(nint holder, nint leashed, string skin) {
-        lock(leashActorsLock) leashActorsWanted[(holder, leashed)] = skin;
+        Presence.OnThread("a stand-in asked for");
+        leashActorsWanted[(holder, leashed)] = skin;
     }
 
     /// <summary>Your leash hidden right now - before anything lets go of it (putting it away, let go of everything).</summary>
@@ -304,17 +304,16 @@ public sealed partial class Plugin {
     /// <summary>(Dev) how many stand-in actors the cum has on screen now - and how many pieces they carry.</summary>
     internal unsafe void SayCumActors() {
         int made = 0, ready = 0, shown = 0, kept = 0;
-        lock(leashActorsLock)
-            foreach(var (key, a) in leashActors) {
-                if(!CumType(TypePart(a.Skin))) continue;
-                made++;
-                if(KeptSlot(key.Leashed)) kept++;
-                if(a.Stage != 2 || ObjectAt(a.Address) is var own && own == null) continue;
-                ready++;
-                var draw = own->DrawObject;
-                if(draw != null && draw->IsVisible) shown++;
-            }
-        lock(looseModels.looseLock) foreach(var (key, one) in looseModels.loose) if(CumType(TypePart(one.Look))) {
+        foreach(var (key, a) in leashActors) {
+            if(!CumType(TypePart(a.Skin))) continue;
+            made++;
+            if(KeptSlot(key.Leashed)) kept++;
+            if(a.Stage != 2 || ObjectAt(a.Address) is var own && own == null) continue;
+            ready++;
+            var draw = own->DrawObject;
+            if(draw != null && draw->IsVisible) shown++;
+        }
+        foreach(var (key, one) in looseModels.loose) if(CumType(TypePart(one.Look))) {
             made++;
             if(KeptSlot(key.Slot)) kept++;
             if(one.Now is not { Model: not 0 } now) continue;
@@ -330,49 +329,46 @@ public sealed partial class Plugin {
     /// <summary>Their own leash object, if it's made and drawn - and there still: the game takes them too (a zone change), and that's only
     /// seen by the UI pass (UpdateLeashActors), after the props have been posed on it.</summary>
     private nint StandInOf(nint holder, nint leashed) {
-        nint its;
-        lock(leashActorsLock) its = leashActors.TryGetValue((holder, leashed), out var a) && a.Stage == 2 ? a.Address : 0;
-        return ObjectAlive(its) ? its : 0;
+        Presence.OnThread("a stand-in looked up");
+        return leashActors.TryGetValue((holder, leashed), out var a) && a.Stage == 2 && ObjectAlive(a.Address) ? a.Address : 0;
     }
 
     /// <summary>A cum stand-in's model checked to be its own (one that took another's slot can come out with the other's
     /// files - blobs drawn as strands are long thin lines across the floor): only then is it shown.</summary>
     private bool StandInChecked(nint holder, nint leashed) {
         if(RpIsLoose(holder, leashed)) return true;          // (looked at as it came: LooseArrives)
-        lock(leashActorsLock) {
-            if(!leashActors.TryGetValue((holder, leashed), out var a) || a.Stage != 2) return false;
-            // (a cum stand-in's model looked at again and again, not just once: one checked fine and then drawn again with
-            // the other look's model - the strands' tubes on the blobs' bones - drew lines from the pieces to the folded
-            // ones at your feet. Hidden while it's wrong; the file check below put back to fix it)
-            if(!leashModAll && !config.LeashVanillaTest && CumType(TypePart(a.Skin))) {
-                var now = DateTime.UtcNow;
-                if((now - a.VerifiedAt).TotalSeconds > 0.25) {
-                    a.VerifiedAt = now;
-                    var file = LeashModelFile(a.Address);
-                    if(file != null) {
-                        var name = file.Replace('/', '\\');
-                        var slash = name.LastIndexOf('\\');
-                        a.ModelOk = string.Equals(slash >= 0 ? name[(slash + 1)..] : name, $"m8146b0001_{TypePart(a.Skin)}.mdl", StringComparison.OrdinalIgnoreCase);
-                        // (...and in its own colour: one that took the slot of another colour's can come out with the other's
-                        // material - the same model, so it passed, and what's kept changed colour)
-                        if(a.ModelOk && LeashMaterialFile(a.Address) is { } material && WrongSkinMaterial(a.Skin, material)) { a.ModelOk = false; name = material; }
-                        if(!a.ModelOk && a.FileChecked) { a.FileChecked = false; Log.Warning($"[leash] a cum stand-in is drawn with {name} now - hidden, its files given again"); }
-                    }
-                }
-                if(!a.ModelOk) return false;
-                if(!a.Dumped) { a.Dumped = true; DumpStandIn(a); }
-            }
-            // (a blob or strand stand-in drawn with the leash's 16-bone skeleton - its files mixed up with another's: its
-            // pieces past the 16th would sit where the model was built, in a heap. Hidden till it has them all)
-            if(!leashModAll && !config.LeashVanillaTest && (CumBigType(TypePart(a.Skin)) || RpBigType(TypePart(a.Skin)))) {
-                unsafe {
-                    var pose = MinionPose(a.Address, out _);
-                    if(pose == null || LeashBoneN(pose, CumBones - 1) < 0) return false;
+        if(!leashActors.TryGetValue((holder, leashed), out var a) || a.Stage != 2) return false;
+        // (a cum stand-in's model looked at again and again, not just once: one checked fine and then drawn again with
+        // the other look's model - the strands' tubes on the blobs' bones - drew lines from the pieces to the folded
+        // ones at your feet. Hidden while it's wrong; the file check below put back to fix it)
+        if(!leashModAll && !config.LeashVanillaTest && CumType(TypePart(a.Skin))) {
+            var now = DateTime.UtcNow;
+            if((now - a.VerifiedAt).TotalSeconds > 0.25) {
+                a.VerifiedAt = now;
+                var file = LeashModelFile(a.Address);
+                if(file != null) {
+                    var name = file.Replace('/', '\\');
+                    var slash = name.LastIndexOf('\\');
+                    a.ModelOk = string.Equals(slash >= 0 ? name[(slash + 1)..] : name, $"m8146b0001_{TypePart(a.Skin)}.mdl", StringComparison.OrdinalIgnoreCase);
+                    // (...and in its own colour: one that took the slot of another colour's can come out with the other's
+                    // material - the same model, so it passed, and what's kept changed colour)
+                    if(a.ModelOk && LeashMaterialFile(a.Address) is { } material && WrongSkinMaterial(a.Skin, material)) { a.ModelOk = false; name = material; }
+                    if(!a.ModelOk && a.FileChecked) { a.FileChecked = false; Log.Warning($"[leash] a cum stand-in is drawn with {name} now - hidden, its files given again"); }
                 }
             }
-            if(a.FileChecked || leashModAll || config.LeashVanillaTest) return true;
-            return a.FileTries == 0 && (DateTime.UtcNow - a.DrawnAt).TotalSeconds > 2.5;   // (couldn't be judged: shown after a while)
+            if(!a.ModelOk) return false;
+            if(!a.Dumped) { a.Dumped = true; DumpStandIn(a); }
         }
+        // (a blob or strand stand-in drawn with the leash's 16-bone skeleton - its files mixed up with another's: its
+        // pieces past the 16th would sit where the model was built, in a heap. Hidden till it has them all)
+        if(!leashModAll && !config.LeashVanillaTest && (CumBigType(TypePart(a.Skin)) || RpBigType(TypePart(a.Skin)))) {
+            unsafe {
+                var pose = MinionPose(a.Address, out _);
+                if(pose == null || LeashBoneN(pose, CumBones - 1) < 0) return false;
+            }
+        }
+        if(a.FileChecked || leashModAll || config.LeashVanillaTest) return true;
+        return a.FileTries == 0 && (DateTime.UtcNow - a.DrawnAt).TotalSeconds > 2.5;   // (couldn't be judged: shown after a while)
     }
 
     /// <summary>(Bone update) what's posed for these two seen - a stand-in only once its model's checked, hidden again while it's another's.</summary>
@@ -391,7 +387,8 @@ public sealed partial class Plugin {
     private unsafe void UpdateLeashActors() {
         using var lentWanted = Spare.List(out List<(nint Holder, nint Leashed)> wanted);
         using var lentSkins = Spare.Map(out Dictionary<(nint, nint), string> skins);
-        lock(leashActorsLock) { foreach(var (which, skin) in leashActorsWanted) { wanted.Add(which); skins[which] = skin; } leashActorsWanted.Clear(); }
+        foreach(var (which, skin) in leashActorsWanted) { wanted.Add(which); skins[which] = skin; }
+        leashActorsWanted.Clear();
         var now = DateTime.UtcNow;
         var territory = Client.TerritoryType;
         if(penumbraStarted) {
@@ -439,7 +436,9 @@ public sealed partial class Plugin {
             foreach(var (other, a) in leashActors)
                 if(other.Holder == key.Holder && !wanted.Contains(other) && a.Stage == 2 && (a.Skin == skin || a.Asked == skin)) { spare = other; break; }
             if(spare is { } from) {
-                lock(leashActorsLock) { var a = leashActors[from]; leashActors.Remove(from); leashActors[key] = a; a.WantedAt = now; }
+                leashActors.Remove(from, out var a);
+                leashActors[key] = a!;
+                a!.WantedAt = now;
                 continue;
             }
             if(!ObjectAlive(key.Holder) || BetweenAreas || LeashOwnFailed || !PrepareLeashFiles()) continue;
@@ -456,7 +455,7 @@ public sealed partial class Plugin {
             var gone = (now - a.WantedAt).TotalSeconds > 0.3 || a.Territory != territory || !ObjectAlive(holder) ||
                 (key.Leashed != 0 && !PropStandInSlot(key.Leashed) && !ObjectAlive(key.Leashed));
             // (the game's taken it - somebody else in its slot isn't it either)
-            if(!a.Own.There) { lock(leashActorsLock) leashActors.Remove(key); continue; }
+            if(!a.Own.There) { leashActors.Remove(key); continue; }
             if(gone) { RemoveLeashActor(key, a); continue; }
             var obj = (GameObjectStruct*)a.Address;
             // (nameless and not targetable: it showed the name of the NPC it was copied from - "GATE Keeper")
@@ -593,8 +592,7 @@ public sealed partial class Plugin {
         // (just above you - the leash itself is drawn by its bones, wherever this is)
         var at = ((GameObjectStruct*)holder)->Position;
         obj->SetPosition(at.X, at.Y + LeashActorLift, at.Z);
-        lock(leashActorsLock)
-            leashActors[key] = new LeashActor { Own = own, ObjectIndex = obj->ObjectIndex, Territory = territory, WantedAt = now, Skin = skin, Asked = asked, AskedAgainAt = now };
+        leashActors[key] = new LeashActor { Own = own, ObjectIndex = obj->ObjectIndex, Territory = territory, WantedAt = now, Skin = skin, Asked = asked, AskedAgainAt = now };
         Log.Information($"[leash] leash object made (object {obj->ObjectIndex}, kind {obj->ObjectKind}/{obj->SubKind}, model {leashModelChara}) for {Who(holder)}");
         if(BrioHere()) KeepOutOfBrio(leashActors[key]);   // (only with Brio loaded: nobody else lists them)
     }
@@ -625,7 +623,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Every tick - after Brio's look, before the game's own update) the ones just made: themselves again.</summary>
     private void StandInKindsBack() {
-        lock(leashActorsLock) foreach(var a in leashActors.Values) KindBack(a);
+        foreach(var a in leashActors.Values) KindBack(a);
     }
 
     internal static unsafe void KindBack(LeashActor a) {
@@ -635,7 +633,7 @@ public sealed partial class Plugin {
     }
 
     private unsafe void RemoveLeashActor((nint, nint) key, LeashActor a) {
-        lock(leashActorsLock) leashActors.Remove(key);
+        leashActors.Remove(key);
         KindBack(a);   // (the game takes it away by its kind)
         ownObjects.LetGo(a.Own);
         Log.Information($"[leash] leash object {a.ObjectIndex} taken away");
@@ -700,17 +698,16 @@ public sealed partial class Plugin {
         var now = DateTime.UtcNow;
         string? oldest = null;
         var oldestAt = DateTime.MaxValue;
-        lock(leashActorsLock)
-            foreach(var (key, collection) in leashSkinCollections) {
-                if(key == LeashSkinClassic || collection == leashCollection) continue;
-                var at = leashSkinWantedAt.TryGetValue(key, out var wanted) ? wanted : DateTime.MinValue;
-                if((now - at).TotalSeconds < 2 || at >= oldestAt) continue;   // (just asked for: about to be made)
-                var inUse = false;
-                foreach(var a in leashActors.Values) if(a.Skin == key) { inUse = true; break; }
-                if(inUse) continue;
-                oldest = key;
-                oldestAt = at;
-            }
+        foreach(var (key, collection) in leashSkinCollections) {
+            if(key == LeashSkinClassic || collection == leashCollection) continue;
+            var at = leashSkinWantedAt.TryGetValue(key, out var wanted) ? wanted : DateTime.MinValue;
+            if((now - at).TotalSeconds < 2 || at >= oldestAt) continue;   // (just asked for: about to be made)
+            var inUse = false;
+            foreach(var a in leashActors.Values) if(a.Skin == key) { inUse = true; break; }
+            if(inUse) continue;
+            oldest = key;
+            oldestAt = at;
+        }
         if(oldest == null) return false;
         DropLeashCollection(leashSkinCollections[oldest]);
         var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");

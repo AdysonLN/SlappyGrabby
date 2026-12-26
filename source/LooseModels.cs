@@ -7,7 +7,8 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 namespace GrabbySlappy;
 
 /// <summary>Which loose weapons there are, and whose: wanted, made, swapped, let go of. What a look's files are is asked (Looks: RpWeapon.cs);
-/// the game's calls are its owner's (OwnObjectsGame.cs).</summary>
+/// the game's calls are its owner's (OwnObjectsGame.cs). All of it on the frame's own thread: nothing's locked. (Unloading, on another:
+/// they're gone by then, and none's added any more.)</summary>
 /// <param name="clock">Seconds.</param>
 /// <param name="frame">Which bone update it is.</param>
 internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> frame, LooseModels.Looks looks) {
@@ -52,27 +53,28 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     internal readonly LooseSlot[] looseSlots = LooseWeapons.Select(w => new LooseSlot { Weapon = w }).ToArray();
     internal readonly Dictionary<(nint Owner, nint Slot), Loose> loose = new();
     internal readonly Dictionary<string, double> looseBad = new();   // (a look that didn't come out: not tried again till then)
-    internal readonly object looseLock = new();
 
     private uint looseIn;
     internal int looseMade;
 
     /// <summary>That look wanted for them. False: a stand-in's to be there instead, or still.</summary>
     internal bool LooseWant(nint owner, nint slot, string look) {
+        if(own.AllGoing) return true;                            // (unloading: nothing more's made, a stand-in neither)
+        Presence.OnThread("a loose model asked for");
         var now = clock();
-        bool there, can;
-        lock(looseLock) {
-            can = looks.May(now) && !(looseBad.TryGetValue(look, out var till) && now < till);
-            if(!loose.TryGetValue((owner, slot), out var one)) { if(can) loose[(owner, slot)] = one = new Loose { Body = RpSlot(slot) ? 0 : LooseBody() }; }
-            there = one?.Now != null;
-            if(one != null && (can || there)) (one.Look, one.WantedAt, one.WantedIn) = (can ? look : one.Now!.Look, now, frame());
-        }
+        var can = looks.May(now) && !(looseBad.TryGetValue(look, out var till) && now < till);
+        if(!loose.TryGetValue((owner, slot), out var one)) { if(can) loose[(owner, slot)] = one = new Loose { Body = RpSlot(slot) ? 0 : LooseBody() }; }
+        var there = one?.Now != null;
+        if(one != null && (can || there)) (one.Look, one.WantedAt, one.WantedIn) = (can ? look : one.Now!.Look, now, frame());
         // (a stand-in that's there already stays till the other is)
         return there || can && !looks.StandIn(owner, slot);
     }
 
     /// <summary>The loose weapon that's there for them. Null: none yet.</summary>
-    internal Loose? LooseOf(nint owner, nint slot) { lock(looseLock) return loose.TryGetValue((owner, slot), out var one) && one.Now != null ? one : null; }
+    internal Loose? LooseOf(nint owner, nint slot) {
+        Presence.OnThread("a loose model looked up");
+        return loose.TryGetValue((owner, slot), out var one) && one.Now != null ? one : null;
+    }
 
     /// <summary>...and it's what's wanted, not still what was there before.</summary>
     internal static bool LooseIsIt(Loose one) => TypePart(one.Now!.Look) == TypePart(one.Look);
@@ -92,7 +94,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         return true;
     }
 
-    /// <summary>(Held: looseLock) one not used for the longest while, or a new one.</summary>
+    /// <summary>One not used for the longest while, or a new one.</summary>
     internal static unsafe nint LooseBody() {
         const int Size = 0x4000;                                 // (more than any character there is)
         if(looseSpare.Count > 16) return looseSpare.Dequeue();
@@ -104,16 +106,15 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
 
     /// <summary>What it's drawn with from now on.</summary>
     private unsafe void LooseIs(Loose one, LooseModel? now) {
-        lock(looseLock) {
-            one.Now = now;
-            if(one.Body != 0) ((GameObjectStruct*)one.Body)->DrawObject = (DrawObject*)(now?.Model ?? 0);
-        }
+        one.Now = now;
+        if(one.Body != 0) ((GameObjectStruct*)one.Body)->DrawObject = (DrawObject*)(now?.Model ?? 0);
     }
 
     /// <summary>Its body let go of: another's, in a while.</summary>
     private void LooseLeaves(Loose one) {
         LooseIs(one, null);
-        lock(looseLock) { if(one.Body != 0) { looseSpare.Enqueue(one.Body); Presence.LetGo(one.Body); } one.Body = 0; }
+        if(one.Body != 0) { looseSpare.Enqueue(one.Body); Presence.LetGo(one.Body); }
+        one.Body = 0;
     }
 
     /// <summary>(Unloading, the bone update off) the bodies freed.</summary>
@@ -123,12 +124,11 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     }
 
     /// <summary>The one that's just been taken over from, a frame or two more. 0: none.</summary>
-    internal nint RpModelBefore(nint owner, nint slot) { lock(looseLock) return loose.TryGetValue((owner, slot), out var one) && one.Before is { } before ? before.Model : 0; }
+    internal nint RpModelBefore(nint owner, nint slot) => loose.TryGetValue((owner, slot), out var one) && one.Before is { } before ? before.Model : 0;
 
     private void LooseBeforeAway(Loose one) {
-        LooseModel? before;
-        lock(looseLock) (before, one.Before) = (one.Before, null);
-        LooseAway(before);
+        LooseAway(one.Before);
+        one.Before = null;
     }
 
     /// <summary>A weapon for that look: the one that has it, else the one unused the longest - none that's being loaded from.</summary>
@@ -158,13 +158,12 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         if(looks.Zone() is var zone && zone == 0) { LooseNone(); return; }
         if(looseIn != zone) { LooseNone(); looseIn = zone; return; }
         if(looks.Gone(now)) LooseForget();
-        KeyValuePair<(nint Owner, nint Slot), Loose>[] all;
-        lock(looseLock) all = loose.ToArray();               // (asked for by the bone update too)
+        var all = loose.ToArray();
         foreach(var (key, one) in all) {
             if(one.Before != null && frame() >= one.BeforeTill) LooseBeforeAway(one);
             // (on someone: gone with them)
             if(now - one.WantedAt > .3 || !Presence.Has(key.Owner) || key.Slot > 0xFFFF && !Presence.Has(key.Slot)) {
-                lock(looseLock) loose.Remove(key);
+                loose.Remove(key);
                 var (had, coming) = (one.Now, one.Next);
                 LooseLeaves(one);
                 LooseBeforeAway(one);
@@ -220,11 +219,11 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         LooseIs(one, next);
         if(had == null || !looks.IsProp(TypePart(had.Look))) { LooseAway(had); return; }
         LooseBeforeAway(one);
-        lock(looseLock) (one.Before, one.BeforeTill) = (had, frame() + 2);
+        (one.Before, one.BeforeTill) = (had, frame() + 2);
     }
 
     private void LooseFails(string look, double now, string why) {
-        lock(looseLock) looseBad[look] = now + 30;
+        looseBad[look] = now + 30;
         looks.Doubt(-99);                                         // (asked afresh whether it can be done at all)
         Log.Warning($"[props] {look} as a loose model: {why} - a stand-in instead for now");
     }
@@ -241,8 +240,8 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     /// <summary>All of them away.</summary>
     internal void LooseNone() {
         if(loose.Count == 0) return;
-        Loose[] all;
-        lock(looseLock) { all = loose.Values.ToArray(); loose.Clear(); }
+        var all = loose.Values.ToArray();
+        loose.Clear();
         foreach(var one in all) foreach(var model in new[] { one.Now, one.Next, one.Before }) {
             LooseLeaves(one);
             LooseAway(model);
@@ -252,18 +251,19 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     /// <summary>Penumbra's started again: it has none of our files any more.</summary>
     private void LooseForget() {
         foreach(var slot in looseSlots) slot.Look = string.Empty;
-        lock(looseLock) looseBad.Clear();
+        looseBad.Clear();
     }
 
     /// <summary>A look tuned: made again, what has it.</summary>
     internal void LooseAgain(string look) {
         foreach(var slot in looseSlots) if(slot.Look == look) slot.Look = string.Empty;
-        lock(looseLock) foreach(var one in loose.Values) if(one.Now is { } now && now.Look == look) now.Look = look + " ";
+        foreach(var one in loose.Values) if(one.Now is { } now && now.Look == look) now.Look = look + " ";
     }
 
     /// <summary>Hidden this moment.</summary>
     internal void LooseHide(nint owner, nint slot) {
-        lock(looseLock) if(loose.TryGetValue((owner, slot), out var one) && one.Now is { Model: not 0 } now) OwnObjects.LooseHidden(now.Model);
+        Presence.OnThread("a loose model hidden");
+        if(loose.TryGetValue((owner, slot), out var one) && one.Now is { Model: not 0 } now) OwnObjects.LooseHidden(now.Model);
     }
 
     internal static readonly HashSet<nint> loosePosed = new();    // (this frame)
@@ -272,7 +272,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     /// bones as they come, three times too big.</summary>
     internal unsafe void LooseUnposed() {
         if(loose.Count == 0) return;
-        lock(looseLock) foreach(var one in loose.Values) { Unposed(one.Now); Unposed(one.Before); }
+        foreach(var one in loose.Values) { Unposed(one.Now); Unposed(one.Before); }
         static void Unposed(LooseModel? of) {
             if(of is { Model: not 0 } now && !loosePosed.Contains(now.Model)) {
                 // (and nothing of it either way, should it be drawn once more)
@@ -283,11 +283,11 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     }
 
     /// <summary>Put away: its model goes in the game's next tick.</summary>
-    internal void LooseDrop(nint owner, nint slot) { lock(looseLock) if(loose.TryGetValue((owner, slot), out var one)) one.WantedAt = -99; }
+    internal void LooseDrop(nint owner, nint slot) { if(loose.TryGetValue((owner, slot), out var one)) one.WantedAt = -99; }
 
     internal (int There, int Coming) LooseCount() {
         int weapons = 0, coming = 0;
-        lock(looseLock) foreach(var one in loose.Values) { if(one.Now != null) weapons++; else coming++; }
+        foreach(var one in loose.Values) { if(one.Now != null) weapons++; else coming++; }
         return (weapons, coming);
     }
 }

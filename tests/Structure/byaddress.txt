@@ -35,6 +35,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.rpUnseen
   Plugin.pairHasPart
   LooseModels.loosePosed
+  Plugin.leashActorsWanted
   Plugin.climaxMoved
   Plugin.strokeLifted
   Plugin.strokeAdjusted
@@ -54,9 +55,6 @@ another one takes its place each time, whole:
   Plugin.fingersInNow
   Plugin.tailLedNow
   Plugin.faceActivity
-
-filled anew each frame, only touched under its lock:
-  Plugin.leashActorsWanted
 
 kept a little while after they've gone, on purpose: back from a redraw they're still the same. Forgets by itself, autoSeen knows them by their hash too:
   Plugin.autoSeen
