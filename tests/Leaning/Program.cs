@@ -1,0 +1,289 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Reflection;
+using System.Security.Cryptography;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+
+namespace GrabbySlappy.Tests;
+
+// A body leant till its mouth is on a spot (source/Leaning.cs), and the legs that take it there (source/LegSolver.cs, KissLegs.cs): the built
+// GrabbySlappy.dll outside the game (tests/Contracts/Headless.cs), on people made up here (Figure.cs), frame by frame. What came out before they
+// were taken out of Plugin is in leaning.txt; that somebody's lips do get where they're wanted is checked beside it.
+//   dotnet run            today's Debug build against leaning.txt
+//   dotnet run -- write   writes leaning.txt: only when a lean is meant to come out otherwise
+//   dotnet run -- show [<dll>]   the numbers (of another build), and all bones to the bit: two builds that say the same pose the same
+internal static class Program {
+    private static int failed;
+    private static Headless h = null!;
+    private static readonly List<string> said = [];
+    private static readonly List<(string What, bool Ok, string Saw)> held = [];
+
+    private static readonly IPlayerCharacter Me = Headless.Someone("Testa Probe", 0, default), Pal = Headless.Someone("Proba Secunda", 2, default);
+
+    private static string N(float v) => FormattableString.Invariant($"{MathF.Round(v, 3) + 0f:0.000}");
+    private static string N(Vector3 v) => $"{N(v.X)},{N(v.Y)},{N(v.Z)}";
+    private static void Held(string what, bool ok, string saw) => held.Add((what, ok, saw));
+
+    private static int Main(string[] args) {
+        Headless.Load(args is ["show", var other] ? other : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        return Run(args);
+    }
+
+    // (Dalamud's own dlls are only found from there on)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static int Run(string[] args) {
+        Figure.Answers();
+        Legs();
+        Leans(args is ["show", ..]);
+        if(args is ["show", ..]) {
+            foreach(var line in said) Console.WriteLine(line);
+            foreach(var (what, ok, saw) in held) Console.WriteLine($"{(ok ? "right" : "wrong")} {what}: {saw}");
+            return 0;
+        }
+        var file = Path.Combine(Headless.Meta("Here"), "leaning.txt");
+        if(args is ["write"]) { File.WriteAllLines(file, said); return 0; }
+        var was = File.ReadAllLines(file);
+        foreach(var (before, now) in was.Zip(said)) Check(now.Split(" | ")[0], Near(before, now), $"{now}, and was {before}");
+        Check("as many as are written down", was.Length == said.Count, $"{said.Count}, {was.Length} in leaning.txt");
+        foreach(var (what, ok, saw) in held) Check(what, ok, saw);
+        Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    private static void Check(string what, bool ok, string saw) {
+        Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}{(ok ? "" : $": {saw}")}");
+        if(!ok) failed++;
+    }
+
+    /// <summary>The same words, and no number off by more than the last place: another processor may round otherwise.</summary>
+    private static bool Near(string a, string b) {
+        string[] x = a.Split(' ', ','), y = b.Split(' ', ',');
+        return x.Length == y.Length && x.Zip(y).All(p => p.First == p.Second || (float.TryParse(p.First, CultureInfo.InvariantCulture, out var m) &&
+            float.TryParse(p.Second, CultureInfo.InvariantCulture, out var n) && MathF.Abs(m - n) < .0015f));
+    }
+
+    // ---------------------------------------------------------------- the legs, side on
+
+    /// <summary>A body at rest, side on, as the legs are worked out for it: x ahead, y up, at size 1.</summary>
+    private static object Side(float hips, float back, float aside) {
+        Vector2 hara = new(0, hips), hip = new(.005f, hips - .07f), knee = new(.015f, .47f * hips / .95f), ankle = new(-.02f, .075f);
+        return Headless.New("KissSide", ("Hara", hara), ("Hip", hip), ("Knee", knee), ("Ankle", ankle), ("Thigh", Vector2.Distance(hip, knee)), ("Shin", Vector2.Distance(knee, ankle)), ("Aside", aside),
+            ("S0", new Vector2(-.01f, .14f) * back), ("S1", new Vector2(-.015f, .13f) * back), ("S2", new Vector2(-.005f, .18f) * back), ("S3", new Vector2(.025f, .08f) * back), ("S4", new Vector2(.09f, -.034f)));
+    }
+
+    private static void Legs() {
+        h = Headless.Start();
+        var solve = Of("SideSolve", 8);
+        foreach(var (name, side) in new[] { ("somebody", Side(.95f, 1, .085f)), ("long legs", Side(1.04f, .9f, .09f)), ("short legs", Side(.84f, 1.08f, .08f)) }) {
+            void One(string what, Vector2 to, Vector2 faces, float within = 0, bool tiptoe = false, bool bend = true, bool lick = false) {
+                var legs = solve.Invoke(null, [side, to, faces, MathF.Min(to.X - .02f, .6f), within, tiptoe, bend, lick])!;
+                string F(string field) => N((float)Headless.Field(legs.GetType(), field)!.GetValue(legs)!);
+                var kneels = (bool)Headless.Field(legs.GetType(), "Kneel")!.GetValue(legs)!;
+                said.Add($"legs of {name}, {what} at {N(to.X)},{N(to.Y)} | {(kneels ? "kneeling" : "standing")} drop {F("Drop")} sit {F("Sit")} knees {F("KneeZ")} apart {F("Spread")} hinge {F("Hinge")} short {F("Miss")} cost {F("Cost")}");
+            }
+            foreach(var high in new[] { 1.5f, 1.25f, 1f, .7f, .4f, .1f }) {
+                One("lips", new(.3f, high), Vector2.Zero);
+                One("lips, facing them", new(.35f, high), new(-1, 0));
+                One("a hand", new(.45f, high), Vector2.Zero, within: .5f);
+            }
+            foreach(var high in new[] { 1.62f, 1.55f }) One("lips, on tiptoes", new(.12f, high), new(-.95f, -.3f), tiptoe: true);
+            One("lips, legs left alone", new(.3f, 1f), Vector2.Zero, bend: false);
+            foreach(var (ahead, high) in new[] { (.35f, .85f), (.6f, .8f), (.45f, .6f), (.3f, .3f) }) One("a lick", new(ahead, high), new(-1, 0), lick: true);
+
+            foreach(var (drop, straight) in new[] { (0f, false), (.28f, false), (.3f, true), (.55f, true) }) {
+                object?[] args = [side, drop, 0f, 0f, null, straight];
+                var hips = (Vector2)Of("SideStanding", 6).Invoke(null, args)!;
+                var knee = (Vector2)args[4]!;
+                said.Add($"legs of {name}, {(straight ? "squatting" : "standing")} {N(drop)} down | hips {N(hips.X)},{N(hips.Y)} knee {N(knee.X)},{N(knee.Y)}");
+            }
+            foreach(var (sit, spread) in new[] { (-12f, 0f), (30f, 0f), (68f, 0f), (55f, .27f) }) {
+                var hips = (Vector2)Of("SideKneeling", 4).Invoke(null, [side, .12f, sit * MathF.PI / 180, spread])!;
+                said.Add($"legs of {name}, kneeling sat back {sit:0} apart {N(spread)} | hips {N(hips.X)},{N(hips.Y)}");
+            }
+        }
+    }
+
+    // (Plugin's in a build from before)
+    private static MethodInfo Of(string method, int args) => new[] { "LegSolver", "Plugin" }.Select(t => Headless.Dll.GetType("GrabbySlappy." + t)).OfType<Type>()
+        .SelectMany(t => t.GetMethods(Headless.Any)).First(m => m.Name == method && m.GetParameters().Length == args);
+
+    // ---------------------------------------------------------------- the leans
+
+    private const float Dt = 1 / 60f;
+
+    /// <summary>What's asked of a lean in a frame.</summary>
+    private sealed record Ask(Vector3 Spot, Vector3 Facing, float W = 1, Vector2 Tilt = default, float Amount = 1, bool Legs = true, bool Lick = false, Vector3? LegsAt = null, bool Paced = false,
+        Vector3 Stroke = default, Vector3 Nod = default, float Sway = 0, bool Fresh = false);
+
+    private static readonly string[] Before = ["kissLegsLick", "kissLegsAt", "kissLegsPaced", "kissBobStroke", "kissLickNod", "kissLickSway", "kissLickFresh"];
+
+    private static bool Lean(nint who, Ask a) {
+        if(Headless.Dll.GetType("GrabbySlappy.Leaning") is { } now)
+            return (bool)now.GetMethod("To", Headless.Any)!.Invoke(h.Get("leaning"), [who, Headless.New("Lean", [.. typeof(Ask).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => (p.Name, p.GetValue(a)))])])!;
+        foreach(var (field, value) in Before.Zip(new object?[] { a.Lick, a.LegsAt, a.Paced, a.Stroke, a.Nod, a.Sway, a.Fresh })) h[field] = value;
+        try { return (bool)h.Call("KissLean", who, a.Spot, a.Facing, a.W, a.Tilt, a.Amount, a.Legs)!; }
+        finally { foreach(var (field, value) in Before.Zip(new object?[] { false, null, false, Vector3.Zero, Vector3.Zero, 0f, false })) h[field] = value; }
+    }
+
+    private static Vector3? Mouth(nint who) {
+        object?[] args = [who, null];
+        var found = Headless.Dll.GetType("GrabbySlappy.Leaning") is { } now ? now.GetMethod("Mouth", Headless.Any)!.Invoke(h.Get("leaning"), args) : Headless.PluginType.GetMethod("KissMouthWorld", Headless.Any)!.Invoke(h.Plugin, args);
+        return (bool)found! ? (Vector3)args[1]! : null;
+    }
+
+    private static void Crouch(float level) => h.Its("crouching").GetType().GetMethod("Set", Headless.Any)!.Invoke(h.Its("crouching"), [Me.Address, level]);
+
+    private static readonly Vector3 Here = new(10, 2, 5);
+    private static IncrementalHash bits = null!;
+
+    /// <summary>The two of them, stood across from each other, and what happens to them frame by frame.</summary>
+    private sealed class Two {
+        internal readonly Figure Mine, Theirs;
+        internal int Frame;
+        internal bool Leant;
+        internal float Time => Frame * Dt;
+
+        internal Two(float mine = 1, float theirs = 1, float apart = .5f) {
+            h = Headless.Start();
+            Headless.Around(Me, Pal);
+            (Mine, Theirs) = (new(Me, Here, mine), new(Pal, Here + new Vector3(0, 0, apart), theirs, 180));
+            h["KissCrouch"] = true;
+            h["inBoneUpdate"] = true;
+        }
+
+        /// <param name="posed">The game poses them anew each frame. Not: they stay as they were left (a paused GPose).</param>
+        internal void Go(int frames, Action<Two> pose, bool posed = true) {
+            for(var i = 0; i < frames; i++, Frame++) {
+                Headless.Dll.GetType("GrabbySlappy.Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+                h.Call("BoneUpdate");
+                h["lastDt"] = Dt;
+                if(posed) { Mine.Stand(); Theirs.Stand(); }
+                pose(this);
+                Mine.Into(bits);
+                Theirs.Into(bits);
+            }
+        }
+
+        internal void Lean(Ask ask) => Leant = Program.Lean(Mine.Address, ask);
+    }
+
+    private static Vector3 At(float x, float y, float z) => Here + new Vector3(x, y, z);
+
+    private static void Leans(bool show) {
+        void Case(string what, Two two, Action<Action<string>> play) {
+            bits = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            string Bones(Figure f) => string.Join(" ", new[] { "n_hara", "j_sebo_c", "j_kao", "j_asi_b_l", "j_asi_d_l", "j_te_r" }.Select(b => N(f.At(b) - Here))) + " lips " + N(f.Lip() - Here);
+            play(when => said.Add($"{what}, {when} | {(two.Leant ? "leant" : "not leant")} {Bones(two.Mine)} / {Bones(two.Theirs)}"));
+            if(show) said.Add($"{what} | bits {Convert.ToHexString(bits.GetHashAndReset())[..16]}");
+        }
+        void Through(string what, Two two, Action<Two> pose, int frames = 150, Action<string>? then = null) => Case(what, two, note => {
+            two.Go(1, pose);
+            note("the first frame");
+            two.Go(14, pose);
+            note("a quarter of a second in");
+            two.Go(frames - 15, pose);
+            note("there");
+            then?.Invoke(what);
+        });
+        void There(string what, Two two, Vector3 spot, float within) => Held($"{what}: the lips are there", Vector3.Distance(two.Mine.Lip(), spot) < within, $"{Vector3.Distance(two.Mine.Lip(), spot) * 1000:0} mm off");
+        var back = -Vector3.UnitZ;
+
+        // ---- to a spot
+        foreach(var (what, spot, legs) in new[] { ("a spot at the chest", At(.04f, 1.25f, .32f), false), ("a spot at the chest, the legs too", At(.04f, 1.25f, .32f), true),
+            ("a low spot, down on the knees to it", At(-.03f, .55f, .45f), true), ("a spot off to the side", At(.35f, 1.2f, .3f), true) }) {
+            var two = new Two();
+            Through(what, two, t => t.Lean(new(spot, back, Legs: legs)), then: w => There(w, two, spot, .03f));
+        }
+        Through("half way into it, the head turned about", new(), t => t.Lean(new(At(0, 1.3f, .3f), Vector3.Normalize(new(.2f, .3f, -1)), W: .5f, Tilt: new(12, -8), Legs: false)));
+        Through("the one who's kissed, less", new(), t => t.Leant = Lean(t.Theirs.Address, new(At(0, 1.3f, .2f), Vector3.UnitZ, Amount: .6f, Legs: false)));
+        Through("too far off", new(), t => t.Lean(new(At(0, 1.3f, 1.4f), back, Legs: false)), 20);
+        var stays = new Two();
+        Case("a pose that stays as we left it", stays, note => {
+            void Pose(Two t) => t.Lean(new(At(0, 1.25f, .3f), back, Legs: false));
+            stays.Go(1, Pose);
+            stays.Go(20, Pose, posed: false);
+            note("a third of a second on");
+            There("a pose that stays as we left it", stays, At(0, 1.25f, .3f), .03f);
+        });
+
+        // ---- a mouth's own DPS
+        var licks = new Two(apart: .6f);
+        var clit = At(0, .82f, .5f);
+        Through("a lick", licks, t => {
+            var s = .5f - .5f * MathF.Cos(t.Time * 50 / 60 * MathF.Tau);
+            t.Lean(new(clit, back, MathF.Min(1, t.Time), Lick: true, LegsAt: clit, Paced: true, Nod: Vector3.UnitY * ((s - .5f) * .25f * .04f), Sway: (2 * s - 1) * 1.5f, Fresh: t.Frame == 0));
+        }, 240, w => There(w, licks, clit, .03f));
+        var on = 0;
+        Case("a lick again, on knees still down", licks, note => {
+            licks.Go(40, t => { t.Leant = false; h.Call("KissStancesHold"); });
+            note("between the two");
+            licks.Go(60, t => t.Lean(new(clit, back, MathF.Min(1, on * Dt), Lick: true, LegsAt: clit, Paced: true, Fresh: on++ == 0)));
+            note("a second in");
+        });
+        var bobs = new Two(apart: .7f);
+        Vector3 line = Vector3.Normalize(new(0, .1f, -1)), middle = At(0, .95f, .45f), stroke = default;
+        Through("a bob knelt down to", bobs, t => {
+            stroke = line * (.05f * MathF.Sin(t.Time * 40 / 60 * MathF.Tau));
+            t.Lean(new(middle, line, MathF.Min(1, t.Time), LegsAt: middle, Paced: true, Stroke: stroke));
+        }, 240, w => There(w, bobs, middle + stroke, .035f));
+        Through("a bob stood up", new(apart: .4f), t => t.Lean(new(At(0, 1.15f, .3f), line, MathF.Min(1, t.Time * 2.5f), Legs: false, Stroke: line * (.04f * MathF.Sin(t.Time * 4)))));
+
+        // ---- the legs somebody else's
+        foreach(var (what, level, spot) in new[] { ("crouched by hand, and leant", .6f, At(0, 1, .3f)), ("folded over by hand, and leant", 2f, At(0, .4f, .3f)) }) {
+            var two = new Two();
+            Crouch(level);
+            Through(what, two, t => t.Lean(new(spot, back, Legs: false)));
+        }
+        var carried = new Two();
+        h.Put("carryPosed", Me.Address);
+        Through("carried: no legs", carried, t => t.Lean(new(At(0, 1.1f, .4f), back)));
+
+        // ---- the hands on something
+        var holds = new Two();
+        var palm = At(-.15f, 1.1f, .35f);
+        var hold = Headless.New("HandHold", ("Actor", Pal.Address), ("TargetWorld", palm));
+        ((Array)h.Get("handsOwn")!).SetValue(hold, 1);
+        Vector3 Hangs() => holds.Mine.At("j_te_l") - holds.Mine.At("j_ude_a_l");
+        Vector3 hung = default;
+        Through("a hand on something, reached for again", holds, t => {
+            hung = Hangs();
+            Headless.Set(hold, "TargetFrame", h.Get("renderFrame"));
+            t.Lean(new(At(0, 1.2f, .35f), back, Legs: false));
+        }, then: w => {
+            Held($"{w}: the hand's at it", Vector3.Distance(holds.Mine.At("j_te_r"), palm) < .12f, $"{Vector3.Distance(holds.Mine.At("j_te_r"), palm) * 1000:0} mm");
+            Held($"{w}: the other arm hangs as it did", Vector3.Distance(Hangs(), hung) < .002f, $"{Vector3.Distance(Hangs(), hung) * 1000:0.0} mm");
+        });
+        Headless.Set(hold, "TargetFrame", -1);
+        Through("a hand kept where it is", holds, t => t.Lean(new(At(0, 1.2f, .35f), back, Legs: false)), 20);
+
+        // ---- mouth to mouth
+        foreach(var (what, mine, theirs, legs) in new[] { ("two as tall as each other kiss", 1f, 1f, true), ("a tall one kisses a small one", 1.12f, .88f, true), ("a small one kisses a tall one", .88f, 1.12f, true), ("two kiss, no legs", 1f, .9f, false) }) {
+            var two = new Two(mine, theirs);
+            Through(what, two, t => {
+                h["kissPosed"] = false;
+                h.Call("KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), new Vector2(4 * MathF.Sin(t.Frame * .1f), 0), legs);
+                t.Leant = (bool)h.Get("kissPosed")!;
+            }, then: w => Held($"{w}: their mouths meet", Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) < .03f, $"{Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) * 1000:0} mm apart"));
+        }
+
+        // ---- where a mouth is
+        var mouths = new Two();
+        void Say(string what) => said.Add($"{what} | {(Mouth(Me.Address) is { } at ? N(at - Here) : "none")}");
+        void Open(Two t) { t.Mine.Mouth(new(0, -.02f, .01f)); Mouth(Me.Address); }
+        bits = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        mouths.Go(1, _ => { });
+        Say("a mouth, as the face has it");
+        mouths.Go(6, Open);
+        Say("...opened a tenth of a second ago: on its way");
+        mouths.Go(60, Open);
+        Say("...a second ago: there");
+        (h["LipsOffset"], h["LipsOffsetSet"]) = (new Vector3(.01f, .02f, 0), true);
+        Say("...clicked elsewhere");
+        Headless.Around(Me);
+        said.Add($"...of nobody there any more | {(Mouth(Pal.Address) == null ? "none" : "one")}");
+    }
+}
