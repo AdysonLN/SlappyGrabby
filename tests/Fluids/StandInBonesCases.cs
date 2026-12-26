@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
@@ -112,6 +113,27 @@ internal static unsafe class StandInBonesCases {
         ((GameObjectStruct*)stand)->DrawObject = null;
         Check("...not drawn: said so", !For(.5f).There);
         ((GameObjectStruct*)stand)->DrawObject = draw;
+
+        // what's kept: faded in over half a second, from when it's there and shown
+        var since = (Dictionary<nint, double>)h.Get("keptSlotSince")!;
+        var whole = (float)h.Call("CumSolidOf", "cumshot/silver")!;
+        bool Kept(double now) => (bool)h.Call("KeptStandIn", me, (nint)Slot, "cumshot/silver", Stood, Size, now, null)!;
+        bool Faded(float to) => MathF.Abs(solid - whole * to) < 1e-5f;
+        since.Clear();
+        h.Put("leashActors");
+        Check("a kept one that isn't there: its fade begins when it is", !Kept(100) && since[Slot] == 100);
+        There("cumshot/silver", true);
+        solid = -1;
+        Check("...there: half way in after a quarter of a second", Kept(100.25) && Faded(.5f) && since[Slot] == 100, solid);
+        ((GameObjectStruct*)stand)->DrawObject = null;
+        Check("...not drawn for a moment: no new fade", !Kept(100.3) && since[Slot] == 100);
+        ((GameObjectStruct*)stand)->DrawObject = draw;
+        Check("...all of it after half a second", Kept(101) && Faded(1), solid);
+        There("cumshot/silver", false);
+        Check("...with another's model: from the start again", Kept(102) && Faded(.02f) && since[Slot] == 102, solid);
+        since.Clear();
+        There("cumshot/silver", true);
+        Check("...one that's new: from the start", Kept(103) && Faded(.02f) && since[Slot] == 103, solid);
     }
     private const int Slot = 8;
     private static float solid;

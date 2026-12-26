@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -769,12 +768,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A kept stand-in made ahead of time: wanted, everything on it folded away out of sight.</summary>
-    private unsafe void WarmKept(nint me, nint slot, Vector3 spot, double now, string? look = null) {
-        var pose = KeptStandIn(me, slot, look ?? CumShotLook, spot, now, out var standAt, out var toModel, out var standScale);
+    private void WarmKept(nint me, nint slot, Vector3 spot, double now, string? look = null) {
+        var there = KeptStandIn(me, slot, look ?? CumShotLook, spot, 2f, now, out var stand);
         keptSlotSince[slot] = now - 10;   // (used straight from a shot: solid at once - no blink as the live piece hands over)
-        if(pose == null) return;
-        FoldBlobs(pose, 0, standAt, toModel, standScale, spot);
-        FoldTubes(pose, 0, standAt, toModel, standScale, spot);
+        if(!there) return;
+        FoldBlobs(stand, 0, spot);
+        FoldTubes(stand, 0, spot);
     }
 
     private const float KeptSwingSpeed = 0.8f;   // (m/s: a pulled strand's point, on top of how fast the skin it's on moves)
@@ -810,7 +809,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One kept stand-in: its blobs and its strands - put in the middle of them all, big enough to take them in.</summary>
-    private unsafe void DrawKept(nint me, nint slot, List<(KeptGroup G, KeptBlob B, nint Body, float Far)> blobs, int blobFirst,
+    private void DrawKept(nint me, nint slot, List<(KeptGroup G, KeptBlob B, nint Body, float Far)> blobs, int blobFirst,
                                  List<(KeptGroup G, KeptStrand S, nint Body, float Far)> strands, int strandFirst, double now, string look) {
         // (the stand-in in the middle of its pieces, big enough to take them all in: the game leaves it out when where it
         // stands, at its size, is off screen - its pieces round the edge of the view flickered as it was)
@@ -820,39 +819,20 @@ public sealed partial class Plugin {
         for(var i = strandFirst; i < Math.Min(strandFirst + StrandTubes, strands.Count); i++)
             where.Add(strands[i].Body != 0 && Root(strands[i].Body, out var bodyAt, out _, out _) ? bodyAt : strands[i].S.P[0].At);
         var (spot, size) = KeptSpread(where);
-        var pose = KeptStandIn(me, slot, look, spot, now, out var standAt, out var toModel, out var standScale, size);
-        if(pose == null) return;
-        DrawKeptBlobs(pose, standAt, toModel, standScale, spot, blobs, blobFirst);
-        DrawKeptStrands(pose, standAt, toModel, standScale, spot, strands, strandFirst);
+        if(!KeptStandIn(me, slot, look, spot, size, now, out var stand)) return;
+        DrawKeptBlobs(stand, spot, blobs, blobFirst);
+        DrawKeptStrands(stand, spot, strands, strandFirst);
     }
 
     /// <summary>A kept stand-in got ready: made visible, faded in to the Solid setting, put at its spot.</summary>
-    private unsafe FFXIVClientStructs.Havok.Animation.Rig.hkaPose* KeptStandIn(nint me, nint slot, string look, Vector3 spot, double now, out Vector3 standAt, out Quaternion toModel, out float standScale, float size = 2f) {
-        standAt = default; toModel = Quaternion.Identity; standScale = 1f;
-        WantLeashActor(me, slot, look);
-        var actor = LeashActorOf(me, slot);
-        if(actor == 0) { keptSlotSince[slot] = now; return null; }   // (fading in from when it's there)
-        if(!keptSlotSince.ContainsKey(slot)) keptSlotSince[slot] = now;
-        var pose = MinionPose(actor, out var skeleton);
-        if(pose == null || skeleton == null) return null;
-        var ready = StandInChecked(me, slot);
-        if(!ready) keptSlotSince[slot] = now;   // (fading in from when it's shown)
-        if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
-            if(shown->IsVisible != ready) shown->IsVisible = ready;
-            var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            var fade = CumSolidOf(look) * (float)Math.Clamp((now - keptSlotSince[slot]) / 0.5, 0.02, 1);
-            if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
-        }
-        PlaceStandIn(actor, skeleton, spot, size);
-        var root = skeleton->Transform;
-        standAt = (Vector3)root.Position;
-        toModel = Quaternion.Inverse(root.Rotation);
-        standScale = MathF.Max(root.Scale.Y, 0.01f);
-        return pose;
+    private bool KeptStandIn(nint me, nint slot, string look, Vector3 spot, float size, double now, out StandInFrame stand) {
+        var there = StandInFor(me, slot, look, spot, size, null, out stand);
+        if(stand.Actor == 0 || there && !stand.Shown || !keptSlotSince.ContainsKey(slot)) keptSlotSince[slot] = now;   // (fading in from when it's there, and shown)
+        if(there) stand.Fade(CumSolidOf(look) * (float)Math.Clamp((now - keptSlotSince[slot]) / 0.5, 0.02, 1));
+        return there;
     }
 
-    private unsafe void DrawKeptBlobs(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot,
-                                      List<(KeptGroup G, KeptBlob B, nint Body, float Far)> near, int first) {
+    private void DrawKeptBlobs(in StandInFrame stand, Vector3 spot, List<(KeptGroup G, KeptBlob B, nint Body, float Far)> near, int first) {
         for(var k = 0; k < ShotPerStandIn; k++) {
             var i = first + k;
             Vector3 centre = spot, stretch = new(0.0001f);
@@ -864,7 +844,7 @@ public sealed partial class Plugin {
                         SkinSpotNow(body, b.Vertex, b.Around, out var skinAt, out var skinNormal, out var bodyTurn, b.Own))
                     KeptSkinBlobBone(b, body, skinAt, skinNormal, bodyTurn, out centre, out turn, out stretch);
             }
-            PutShotBone(pose, k, standAt, toModel, standScale, centre, turn, stretch);
+            PutShotBone(stand, k, centre, turn, stretch);
         }
     }
 
@@ -899,8 +879,7 @@ public sealed partial class Plugin {
     }
 
 
-    private unsafe void DrawKeptStrands(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot,
-                                        List<(KeptGroup G, KeptStrand S, nint Body, float Far)> near, int first) {
+    private void DrawKeptStrands(in StandInFrame stand, Vector3 spot, List<(KeptGroup G, KeptStrand S, nint Body, float Far)> near, int first) {
         using var lentPoints = Spare.Array(StrandPoints, out Vector3[] points);
         using var lentNormals = Spare.Array(StrandPoints, out Vector3[] normals);
         using var lentFrom = Spare.Array(StrandPoints, out Vector3[] from0);
@@ -962,7 +941,7 @@ public sealed partial class Plugin {
             }
             for(var k = 0; k < StrandPoints; k++) {
                 var bone = tube * 5 + k;
-                if(!ok) { PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, spot, Quaternion.Identity, 0.0001f, k); continue; }
+                if(!ok) { PutTubeBone(stand, StrandBoneBase + bone, StrandModelSpacing, spot, Quaternion.Identity, 0.0001f, k); continue; }
                 var last = s!.Count - 1;
                 var n = Math.Min(k, last);
                 var from = points[Math.Max(n - 1, 0)];
@@ -974,7 +953,7 @@ public sealed partial class Plugin {
                 var across = Vector3.Cross(up, along);
                 var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
                 var grow = k <= last ? MathF.Max(s.P[n].Width, 0.0001f) : 0.0001f;
-                PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, points[n], turn, grow, k);
+                PutTubeBone(stand, StrandBoneBase + bone, StrandModelSpacing, points[n], turn, grow, k);
             }
         }
     }
