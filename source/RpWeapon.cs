@@ -304,5 +304,9 @@ public sealed partial class Plugin {
         var (weapons, coming) = looseModels.LooseCount();
         lock(leashActorsLock) stand = leashActors.Count;
         Chat.Print($"[Slappy & Grabby] RP props: {rpItems.Count}. All of ours: weapon models {weapons}{(coming > 0 ? $" ({coming} coming)" : "")}, stand-in characters {stand}. {looseModels.looseSlots.Count(s => s.Look.Length > 0)} of {looseModels.looseSlots.Length} weapons lent, {looseModels.looseMade} made so far{(looseModels.looseBad.Count > 0 ? $", {looseModels.looseBad.Count} looks failed" : "")}. {(!config.RpLoose ? "Off." : looseWorks ? "Penumbra gives our files." : "Not checked yet, or Penumbra's default collection is None.")}");
+        // (each by whose it is and what for: one that's left over is found by that)
+        lock(looseModels.looseLock) foreach(var ((owner, slot), one) in looseModels.loose)
+            Chat.Print($"  {Whose(owner)}, slot {(slot > 0xFFFF ? $"on {Whose(slot)}" : slot)}: {one.Look}, {(one.Now != null ? "there" : "coming")}, asked for {clock.Elapsed.TotalSeconds - one.WantedAt:0.0} s ago");
+        string Whose(nint who) => who == Objects.LocalPlayer?.Address ? "you" : Presence.Place(who) is >= 0 and var place ? $"object {place}" : "somebody who's gone";
     }
 }
