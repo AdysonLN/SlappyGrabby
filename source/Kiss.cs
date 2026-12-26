@@ -535,24 +535,29 @@ public sealed partial class Plugin {
             var tipped = new Vector2(12f, 0f);
             // the two of them standing: shared out by height (KissShare) - the taller comes down, the shorter goes up, each
             // head pitched to the other; met where it's the least strain on the two together
-            if(KissShare(kisser, target, mine, theirs, legs && crouching.Level(kisser) <= 0.001f && !Seated(kisser), out var share)) {
+            var meeting = KissShare(kisser, target, mine, theirs, legs && crouching.Level(kisser) <= 0.001f && !Seated(kisser));
+            var share = meeting.Found;
+            var meet = theirs + apart * 0.3f;
+            var along = Vector3.UnitZ;
+            if(meeting.Blend > 0f) {
                 var across = new Vector3(theirs.X - mine.X, 0f, theirs.Z - mine.Z);
                 var gap = across.Length();
-                var along = gap > 1e-4f ? across / gap : Vector3.UnitZ;
+                if(gap > 1e-4f) along = across / gap;
                 var met = new Vector3(mine.X, 0f, mine.Z) + along * (gap * share.Fx) + Vector3.UnitY * (share.Low + (share.High - share.Low) * share.Fy);
+                meet = meeting.Blend >= 1f ? met : Vector3.Lerp(meet, met, SmoothStep(meeting.Blend));
+            }
+            kissSpotWorld = meet;
+            if(meeting.Ok) {
                 float cos = MathF.Cos(share.Slope), sin = MathF.Sin(share.Slope);   // (the slope: above 0, you're the taller - you look down, they look up)
-                kissSpotWorld = met;
-                var shared = leaning.To(kisser, new(met, -(along * cos - Vector3.UnitY * sin), w, tilt + tipped, Legs: legs, Tiptoe: share.Tiptoe == 1));
+                var shared = leaning.To(kisser, new(meet, -(along * cos - Vector3.UnitY * sin), w, tilt + tipped, Legs: legs, Tiptoe: share.Tiptoe == 1));
                 if(shared) {
                     if(share.TheirLegs) { ByAddress.MakeRoom(kissLegTargets, 64, target); kissLegTargets[target] = renderFrame; }
-                    leaning.To(target, new(met, -(-along * cos + Vector3.UnitY * sin), w, tipped + tilt, Legs: share.TheirLegs, Tiptoe: share.Tiptoe == 2));
+                    leaning.To(target, new(meet, -(-along * cos + Vector3.UnitY * sin), w, tipped + tilt, Legs: share.TheirLegs, Tiptoe: share.Tiptoe == 2));
                 }
                 kissPosed = shared;
                 return;
             }
-            var meet = theirs + apart * 0.3f;
             var toMe = Vector3.Normalize(apart);
-            kissSpotWorld = meet;
             var leant = leaning.To(kisser, new(meet, toMe, w, tilt + tipped, Legs: legs));
             if(leant) leaning.To(target, new(meet, -toMe, w, tipped + tilt, Amount: 0.6f));   // (their head turns about as yours does: each to their own side - the two stay fitted together)
             kissPosed = leant;
@@ -582,7 +587,8 @@ public sealed partial class Plugin {
     // (or kneeling, a long way taller); each one's legs only if their own "crouch and kneel" is on. Worked out once for
     // where the two stand; side on, on each body's own lengths.
     private readonly Dictionary<nint, int> kissLegTargets = ByAddress.Map<int>();   // (whose legs a kiss on them has - and the frame)
-    private readonly Dictionary<nint, (nint Target, Vector3 Mine, Vector3 Theirs, int Frame, bool Legs, bool Ok, KissShared Found, int Made)> kissShares = ByAddress.Map<(nint Target, Vector3 Mine, Vector3 Theirs, int Frame, bool Legs, bool Ok, KissShared Found, int Made)>();
+    internal readonly record struct KissMeeting(nint Target, Vector3 Mine, Vector3 Theirs, int Frame, bool Legs, bool Ok, KissShared Found, int Made, float Blend);
+    private readonly Dictionary<nint, KissMeeting> kissShares = ByAddress.Map<KissMeeting>();
 
     private float? KissWeightOf(nint who) => kissWeight.TryGetValue(who, out var w) ? w : null;
     private bool KissTakesLegs(nint who) => kissLegTargets.TryGetValue(who, out var frame) && frame >= renderFrame - 1;
@@ -630,24 +636,29 @@ public sealed partial class Plugin {
         return size > 0.05f && float.IsFinite(size);
     }
 
-    private unsafe bool KissShare(nint kisser, nint target, Vector3 mine, Vector3 theirs, bool legs, out KissShared found) {
-        found = default;
+    private KissMeeting KissShare(nint kisser, nint target, Vector3 mine, Vector3 theirs, bool legs) {
         ByAddress.MakeRoom(kissShares, 64, kisser);
-        // (kept while the two stand where they stood: mouths move as they lean in - where they stand doesn't)
-        if(kissShares.TryGetValue(kisser, out var had) && had.Target == target && had.Legs == legs && had.Frame >= renderFrame - 30 &&
-           (!had.Ok || had.Found.TheirLegs == (KissCrouchOf(target) && crouching.Level(target) <= 0.001f && !Seated(target) && !scene.InCarryPose(target))) &&
-           Root(kisser, out var atNow, out _, out _) && Root(target, out var theirNow, out _, out _) &&
-           // (one of them on the move: not worked out all over again every frame - a few times a second at most)
-           ((Vector3.Distance(atNow, had.Mine) < 0.05f && Vector3.Distance(theirNow, had.Theirs) < 0.05f) || renderFrame - had.Made < 20)) {
-            kissShares[kisser] = had with { Frame = renderFrame };
-            found = had.Found;
-            return had.Ok;
+        var same = kissShares.TryGetValue(kisser, out var had) && had.Target == target;
+        // (they can stand up without moving either root: only a yes lasts as long as they stand there)
+        var keep = same && had.Legs == legs && had.Frame >= renderFrame - 30 &&
+            (!had.Ok || had.Found.TheirLegs == (KissCrouchOf(target) && crouching.Level(target) <= 0.001f && !Seated(target) && !scene.InCarryPose(target))) &&
+            (renderFrame - had.Made < 20 || had.Ok &&
+                Root(kisser, out var atNow, out _, out _) && Root(target, out var theirNow, out _, out _) &&
+                Vector3.Distance(atNow, had.Mine) < 0.05f && Vector3.Distance(theirNow, had.Theirs) < 0.05f);
+        var next = had;
+        if(!keep) {
+            var ok = KissShareFind(kisser, target, mine, theirs, legs, out var found, out var mineAt, out var theirsAt);
+            next = new(target, mineAt, theirsAt, renderFrame, legs, ok, found, renderFrame, 0f);
+            if(ok) Log.Trace("kiss", $"lips shared: met {found.Fx:0.0} across, {found.Fy:0.00} up between {found.Low:0.00} and {found.High:0.00}; slope {found.Slope * 180f / MathF.PI:0}; tiptoes {found.Tiptoe}; their legs {found.TheirLegs}");
+            else if(!same || had.Ok) Log.Trace("kiss", "lips not shared (one of the two isn't standing): as before");
         }
-        var ok = KissShareFind(kisser, target, mine, theirs, legs, out found, out var mineAt, out var theirsAt);
-        kissShares[kisser] = (target, mineAt, theirsAt, renderFrame, legs, ok, found, renderFrame);
-        if(ok) Log.Trace("kiss", $"lips shared: met {found.Fx:0.0} across, {found.Fy:0.00} up between {found.Low:0.00} and {found.High:0.00}; slope {found.Slope * 180f / MathF.PI:0}; tiptoes {found.Tiptoe}; their legs {found.TheirLegs}");
-        else if(had.Target != target || had.Ok) Log.Trace("kiss", "lips not shared (one of the two isn't standing): as before");
-        return ok;
+        // (ease between the two spots on this pair, so the meeting point still travels with them)
+        var blend = next.Ok ? 1f : 0f;
+        if(same && had.Frame >= renderFrame - 1 && had.Blend != blend) {
+            var step = Math.Clamp(lastDt, 0.001f, 0.1f) / 0.25f;
+            blend = Math.Clamp(had.Blend + (next.Ok ? step : -step), 0f, 1f);
+        }
+        return kissShares[kisser] = next with { Frame = renderFrame, Blend = blend, Found = !next.Ok && blend > 0f ? had.Found : next.Found };
     }
 
     private unsafe bool KissShareFind(nint kisser, nint target, Vector3 mine, Vector3 theirs, bool legs, out KissShared found, out Vector3 mineAt, out Vector3 theirsAt) {

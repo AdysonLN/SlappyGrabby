@@ -295,6 +295,22 @@ internal static class Program {
             }, then: w => Held($"{w}: their mouths meet", Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) < .03f, $"{Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) * 1000:0} mm apart"));
         }
 
+        // (down only when the kiss starts, standing again in the very same place)
+        var rise = new Two();
+        rise.Theirs.Lower = .2f;
+        void Kiss(Two t) => h.Call("KissPose", t.Mine.Address, t.Theirs.Address, -2, 1f, Vector2.Zero, true);
+        float Across() => ((Vector3)h.Get("kissSpotWorld")!).Z - Here.Z;
+        rise.Go(1, Kiss);
+        rise.Theirs.Lower = 0;
+        rise.Go(19, Kiss);
+        var before = Across();
+        rise.Go(1, Kiss);
+        var first = Across();
+        rise.Go(20, Kiss);
+        var after = Across();
+        Held("stood up without moving: after 20 frames the kiss glides back to halfway",
+            before > .30f && first < before && first > .30f && MathF.Abs(after - .25f) < .001f, $"{before}, {first}, {after}");
+
         // ---- where a mouth is
         var mouths = new Two();
         void Say(string what) => said.Add($"{what} | {(Mouth(Me.Address) is { } at ? N(at - Here) : "none")}");
