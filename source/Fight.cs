@@ -77,7 +77,6 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
 
     private readonly FightSide fightMe = new();
     private readonly FightSparring fightSparring = new();   // (an actor of yours in it with you, or your test copy)
-    private const string FightCopyUid = "\u0001copy";
     private bool fightOn;
     private readonly Dictionary<string, FightMember> fightGroup = new();   // by their character's hash
     private readonly Dictionary<string, double> fightInvited = new();      // whom you asked, when
@@ -88,7 +87,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
     private int fightAttackCount, fightHitCount, fightLastHit, fightLastHitFlags;
     private double fightStaggerUntil, fightBusyUntil, fightReviveAt, fightLeaveAt = -1;
     private readonly double[] fightReadyAt = new double[5];
-    private readonly List<(string Uid, int Kind, double At, bool Reached)> fightComing = new();
+    private readonly List<(int Kind, double At)> copySwings = new();
     // your own swing on its way (lands when it's thrown), and what it hit: sent, so whoever was hit takes it
     private int fightSwingKind = -1;
     private double fightSwingLandsAt;
@@ -192,7 +191,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
         fightStaggerUntil = fightBusyUntil = 0;
         fightLeaveAt = -1;
         Array.Clear(fightReadyAt);
-        fightComing.Clear();
+        copySwings.Clear();
         fightSwingKind = -1;
         fightStrikeOn.Clear();
         Array.Clear(fightKeyPressed);
@@ -214,7 +213,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
         fightInvited.Clear();
         fightGone.Clear();
         fightInviteTo = string.Empty;
-        fightComing.Clear();
+        copySwings.Clear();
         fightStaggerUntil = 0;
         fightSparring.Leave(clock.Elapsed.TotalSeconds);
         if(why.Length > 0) Say($"[Slappy & Grabby] {why}");
@@ -261,7 +260,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
         if(s.Who == 0) return;
         // your swings getting there
         while(s.Lands(now, out var kind)) {
-            if(s.Down || !FightReaches(self, s.Who, FightMoves[kind].Reach, true)) continue;
+            if(s.Down || !FightReaches(self, s.Who, FightMoves[kind].Reach)) continue;
             var hit = s.Take(kind, now, random);
             FightHitShown(s.Who, hit.Taken, hit.Crit, hit.Blocked, now);
             if(hit.Staggers) FightNumber(s.Who, "Staggered!", 0xFF40C0FF, now + 0.15, 1f);
@@ -271,8 +270,8 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
             else if(fightGroup.Count == 0 && fightInvited.Count == 0 && !fightMe.Down && fightLeaveAt < 0) FightEnd($"you won the fight - {SparringName()} is knocked out!");
             else Say($"[Slappy & Grabby] {SparringName()} is knocked out!");
         }
-        if(s.Tick(now, fightMe.Down || fightLeaveAt >= 0, random) is >= 0 and var swing && fightComing.Count < 16)
-            fightComing.Add((FightCopyUid, swing, now + FightMoves[swing].Wind + FightMoves[swing].Out, false));
+        if(s.Tick(now, fightMe.Down || fightLeaveAt >= 0, random) is >= 0 and var swing && copySwings.Count < 16)
+            copySwings.Add((swing, now + FightMoves[swing].Wind + FightMoves[swing].Out));
     }
 
     private void FightAdd(string ident, double now) {
@@ -357,7 +356,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
                 using var lentHit = Spare.List(out List<string> hit);
                 foreach(var (ident, remote) in fightByIdent) {
                     if(!fightGroup.ContainsKey(ident) || !remote.Fight.In || remote.Fight.Down || hit.Count >= 7) continue;
-                    if(!FightReaches(self.Address, remote.Owner, FightMoves[kind].Reach, false)) continue;
+                    if(!FightReaches(self.Address, remote.Owner, FightMoves[kind].Reach)) continue;
                     hit.Add(ident);
                     // shown at once, as it will count for them (their block as seen here) - their own word of it isn't shown again
                     var blocked = remote.Fight.Block;
@@ -380,16 +379,13 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
         }
 
         // (dev) the copy's swings at you: landed (or not) when they get there
-        for(var i = fightComing.Count - 1; i >= 0; i--) {
-            var (uid, kind, at, _) = fightComing[i];
+        for(var i = copySwings.Count - 1; i >= 0; i--) {
+            var (kind, at) = copySwings[i];
             if(now < at) continue;
-            fightComing.RemoveAt(i);
+            copySwings.RemoveAt(i);
             if(!fightOn || fightMe.Down || fightLeaveAt >= 0) continue;
-            if(uid == FightCopyUid) {
-                // (the copy doesn't turn to you: its reach alone)
-                if(fightSparring is { Fighting: true, IsCopy: true } && FightReaches(fightSparring.Who, self.Address, FightMoves[kind].Reach, false)) FightTakeHit(kind, now, random.NextDouble() < FightCritChance);
-                continue;
-            }
+            if(fightSparring is { Fighting: true, IsCopy: true } && FightReaches(fightSparring.Who, self.Address, FightMoves[kind].Reach))
+                FightTakeHit(kind, now, random.NextDouble() < FightCritChance);
         }
 
         UpdateSparring(now, self.Address);
@@ -410,22 +406,20 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
         return true;
     }
 
-    /// <summary>Close enough, and the attacker roughly facing whoever's hit.</summary>
-    internal static bool FightReaches(nint attacker, nint victim, float reach, bool mustFace) {
-        if(!Root(attacker, out var from, out var turn, out var size) || !Root(victim, out var to, out _, out _)) return false;
-        var facing = Vector3.Transform(Vector3.UnitZ, turn);
-        return FightReachesFrom(from, facing, to, reach * Math.Clamp(size.Y, 0.8f, 1.6f), mustFace);
+    /// <summary>Within the attacker's reach, whichever way they face.</summary>
+    private static bool FightReaches(nint attacker, nint victim, float reach) {
+        if(!Root(attacker, out var from, out _, out var size) || !Root(victim, out var to, out _, out _)) return false;
+        return FightReachesFrom(from, to, reach * Math.Clamp(size.Y, 0.8f, 1.6f));
     }
 
-    /// <summary>The same from a spot: within reach - whichever way the attacker faces.</summary>
-    internal static bool FightReachesFrom(Vector3 from, Vector3 facing, Vector3 to, float reach, bool mustFace) {
+    private static bool FightReachesFrom(Vector3 from, Vector3 to, float reach) {
         var gap = to - from;
         if(!float.IsFinite(gap.X) || !float.IsFinite(gap.Y) || !float.IsFinite(gap.Z)) return false;
         if(MathF.Abs(gap.Y) > 3f) return false;
         gap.Y = 0;
         var far = gap.Length();
         if(far > reach) return false;
-        return true;   // (which way the attacker faces doesn't matter: distance alone)
+        return true;
     }
 
     /// <summary>A move of yours (0-3: the attacks, 4: the heal).</summary>
