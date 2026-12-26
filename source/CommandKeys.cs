@@ -28,6 +28,6 @@ public sealed partial class Plugin {
         if(carryPressed) carrying.CarryCommand();
         if(tailDragPressed) TailDragCommand();
         if(leashPressed) LeashCommand(null);
-        if(hugPressed) HugCommand();
+        if(hugPressed) hugging.Start();
     }
 }

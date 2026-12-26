@@ -70,7 +70,7 @@ public sealed partial class Plugin {
         new("toys in hand", toybox.TurnOff, TurnedOff),
         new("props", props.Clear, Unloaded, TurnedOff),
         new("passed out", passedOut.Clear, Unloaded, TurnedOff, LoggedOut),   // (nothing's refused for it any more either)
-        new("hug", HugRelease, TurnedOff, LoggedOut),
+        new("hug", hugging.End, TurnedOff, LoggedOut),
         new("DPS", () => DpsStop(string.Empty), LoggedOut),
         new("toy remote", () => RemoteStop(null), TurnedOff, LoggedOut),
         new("toy remotes felt", () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; remoteToySides.Clear(); consents.ClearRemoteToyConsent(); remoteHold = null; }, LoggedOut),

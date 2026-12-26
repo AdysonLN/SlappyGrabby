@@ -62,6 +62,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Sounds soundPlayer;
     private readonly OwnObjects ownObjects;
     private readonly Companions companions;
+    private readonly Hugging hugging;
     private readonly PropPack propPack;
     private readonly Props props;
     private readonly PropHands propHands;
@@ -251,6 +252,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             SetCopyLift = SetCopyLift, ReleaseOriginal = ReleaseOriginal, LeadCopy = LeadCopy,
             Arrived = CopyArrived, Moved = Retarget, Gone = CopyGone,
         });
+        hugging = new Hugging(mainConfig, holds, companions, names, IdentOf, Allowed, () => InPvPMatch, Count);
         phoneCamera = new PhoneCamera(mainConfig, SelfieAimedWay, cameraZoom.LetGo);
         phoneFlipCamera = new PhoneFlipCamera(mainConfig, FlipSelfie);
         phoneShape = new PhoneShape(mainConfig);
@@ -476,7 +478,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             });
         PresenceStart();
         Presence.Gone += actorSettings.StopEditing;
-        UseSkins(() => config.SurfaceSkin, HeldBy, () => SelfActor()?.Address ?? 0);
+        // (a hug asks just once and gives up after 4 s - behind a crowd asked for every frame it might never get its turn)
+        UseSkins(() => config.SurfaceSkin, actor => hugging.WaitsFor(actor) || HeldBy(actor), () => SelfActor()?.Address ?? 0);
         Presence.Gone += SkinGone;
         Presence.Left += SkinsLeft;
         UseMeasured(new() {

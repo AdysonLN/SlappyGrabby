@@ -97,7 +97,7 @@ internal static class Wire {
         yield return ("asked.leashes", MixedLeashes);
         yield return ("undress.no", h => h.Put("undressDenied", OtherUid, DateTime.UtcNow.AddHours(1)));
         yield return ("kiss", h => (h["myLips.Spot|kissMine"], h["myLips.Tilt|kissTilt"], h["KissSounds"], h["KissCrouch"]) = (new object[] { Pal.Address, 1234 }, new Vector2(11.6f, -7.2f), 2, false));
-        yield return ("hug", h => h["hugOn"] = Pal.Address);
+        yield return ("hug", h => h["hugging.hugOn|hugOn"] = Pal.Address);
         yield return ("undress", h => (h["undressCount"], h["undressTo"], h["undressSlot"]) = (2, Ident(Pal), 4));
         yield return ("holdhands", h => {
             (h["holdPoses.holdPoseStep|holdPoseStep"], h["holdPoses.holdPoseAt|holdPoseAt"], h["holdNudgeAt"]) = (3, 1700000000.125, 1700000100.5);

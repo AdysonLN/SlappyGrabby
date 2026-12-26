@@ -173,7 +173,7 @@ UiOn | receiver shoot | UpdateReceiverShoot
 UiOn | carry | UpdateCarry
 UiOn | tail drag | UpdateTailDrag
 UiOn | kiss | UpdateKiss
-UiOn | hug | UpdateHug
+UiOn | hug | hugging.Update
 UiOn | dps rest hands | UpdateDpsRest
 UiOn | crouch | UpdateCrouch
 UiOn | tits crouch | UpdateTitsCrouch

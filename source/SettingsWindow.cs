@@ -23,7 +23,7 @@ public sealed partial class Plugin {
             // (Tail Drag: hidden from the main window for now - /slappy tail and its keybind still work)
             // ("tail", FontAwesomeIcon.Paw, "Tail Drag", plugin.tailDrag != null, plugin.TailDragCommand, "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)"),
             ("kiss", FontAwesomeIcon.Kiss, "Kiss", plugin.TimedKissLanded, plugin.KissTargetCommand, "A short kiss on your target, right by you - a pair is asked first, unless they always allow you.  (/slappy kiss target)"),
-            ("hug", FontAwesomeIcon.Heart, "Hug", plugin.HuggedActor != 0, plugin.HugCommand, "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)"),
+            ("hug", FontAwesomeIcon.Heart, "Hug", plugin.hugging.Target != 0, plugin.hugging.Start, "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)"),
             ("leash", FontAwesomeIcon.Link, "Leash", plugin.leashLines.Count > 0 || plugin.leashCarry, () => plugin.LeashCommand(null), "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)"),
         };
 
@@ -328,7 +328,7 @@ public sealed partial class Plugin {
                     if(NowRow(FontAwesomeIcon.Clock, "Kiss", $"Waiting for {plugin.NameOf(plugin.TimedKissTarget)}", null, "kissnow")) plugin.EndKissFromUi();
                     anything = true;
                 } else if(plugin.KissingNow(out var kissed)) { if(NowRow(FontAwesomeIcon.Kiss, "Kiss", plugin.NameOf(kissed), null, "kissnow")) plugin.EndKissFromUi(); anything = true; }
-                if(plugin.HuggedActor != 0) { if(NowRow(FontAwesomeIcon.Heart, "Hug", plugin.NameOf(plugin.HuggedActor), null, "hugnow")) plugin.HugRelease(); anything = true; }
+                if(plugin.hugging.Target != 0) { if(NowRow(FontAwesomeIcon.Heart, "Hug", plugin.NameOf(plugin.hugging.Target), null, "hugnow")) plugin.hugging.End(); anything = true; }
                 foreach(var c in plugin.carrying.CarryRows()) { if(NowRow(c.On ? FontAwesomeIcon.PeopleCarry : FontAwesomeIcon.Clock, c.On ? "Carrying" : "Carry", (c.On ? "" : "Waiting for ") + (c.Name.Length > 0 ? c.Name : plugin.NameOf(c.Target)), null, $"carry{c.Target:X}")) plugin.carrying.StopCarryTarget(c.Target); anything = true; }
                 foreach(var l in plugin.leashLines.ToArray()) { if(NowRow(FontAwesomeIcon.Link, "Leash", $"on {plugin.NameOf(l.Actor)}", null, $"leash{l.Actor:X}{l.Slot}")) plugin.UnclipLeash(l.Actor); anything = true; }
                 if(plugin.leashLines.Count == 0 && plugin.leashCarry) { if(NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null, "leashcarry")) { plugin.HideMyLeashNow(); plugin.leashCarry = false; } anything = true; }

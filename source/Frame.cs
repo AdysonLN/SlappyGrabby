@@ -276,7 +276,7 @@ public sealed partial class Plugin {
                 new("carry", UpdateCarry),
                 new("tail drag", UpdateTailDrag),
                 new("kiss", UpdateKiss),
-                new("hug", UpdateHug),
+                new("hug", hugging.Update),
                 new("dps rest hands", UpdateDpsRest),
                 new("crouch", UpdateCrouch),
                 new("tits crouch", UpdateTitsCrouch),
