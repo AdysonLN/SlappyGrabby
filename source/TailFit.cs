@@ -34,7 +34,7 @@ public sealed partial class Plugin {
 
     /// <summary>Someone's tail along a chain: as measured on their body, else on their skin's points. An ear: as measured only.
     /// Null: neither.</summary>
-    private TailFit? TailFitFor(nint actor, string[] names, int count) {
+    private static TailFit? TailFitFor(nint actor, string[] names, int count) {
         if(count < 2 || count > names.Length) return null;
         var part = !names[0].Contains("_sippo_", StringComparison.Ordinal) ? names[0].EndsWith("_l", StringComparison.Ordinal) ? 1 : 2 : 0;
         if(MeasuredFor(actor) is { } m && (part == 0 ? m.Parts!.Tail : m.Parts!.Ear(part == 1)) is { } tube) {
@@ -219,7 +219,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A held tail's skin where the hand is, its bones as posed now (model space). False: none known there.</summary>
-    private unsafe bool TailFitNow(nint actor, hkaPose* pose, List<int> links, string[]? names, float t, out Vector3 offset, out float radius) {
+    private static unsafe bool TailFitNow(nint actor, hkaPose* pose, List<int> links, string[]? names, float t, out Vector3 offset, out float radius) {
         offset = default; radius = 0;
         if(names == null || links.Count < 2 || links.Count > 32 || TailFitFor(actor, names, links.Count) is not { } fit) return false;
         Span<Quaternion> turns = stackalloc Quaternion[links.Count];
@@ -234,7 +234,7 @@ public sealed partial class Plugin {
 
     /// <summary>The bend's version (UpdateReach): the tail's skin there with its links as they start (model space), and
     /// as they'd be bent by <paramref name="bend"/> shared evenly between them (as BentLine bends the line).</summary>
-    private unsafe bool TailFitBent(nint actor, List<int> links, string[]? names, Dictionary<int, hkQsTransformf> starts, float t, Vector3? bend, out Vector3 offset) {
+    private static unsafe bool TailFitBent(nint actor, List<int> links, string[]? names, Dictionary<int, hkQsTransformf> starts, float t, Vector3? bend, out Vector3 offset) {
         offset = default;
         if(names == null || links.Count < 2 || links.Count > 32 || TailFitFor(actor, names, links.Count) is not { } fit) return false;
         Span<Quaternion> turns = stackalloc Quaternion[links.Count];

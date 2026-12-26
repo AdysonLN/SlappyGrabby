@@ -24,6 +24,7 @@ public sealed partial class Plugin {
     private bool PreviewsOn => mainConfig.ShowHandPreview || mainConfig.ShowPosePreview;
     private long nativeGhostWaitingSince;
     private readonly GhostMesh nativePosed = new();
+    private readonly GhostScratch nativeScratch = new();
     private readonly GhostKept nativeKept = new("hand's ghost");   // (the worker's, both: the mesh as it stays on the card)
     private GhostSkinMesh? nativePlainMesh;
 

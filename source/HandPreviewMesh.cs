@@ -128,8 +128,6 @@ public sealed partial class Plugin {
         public readonly Dictionary<(int, int), int> Cuts = new();
     }
 
-    private readonly GhostScratch nativeScratch = new();
-
     internal static void SkinGhostHand(GhostMesh output, GhostSkin skin, GhostScratch scratch) {
         Span<int> corners = stackalloc int[4];
         foreach(var mesh in skin.Meshes) {
