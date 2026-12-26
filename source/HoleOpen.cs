@@ -103,12 +103,6 @@ public sealed partial class Plugin {
         return h.GapeSize * (1f - c * c * (3f - 2f * c)) * (1f - 0.1f * MathF.Pow(MathF.Max(MathF.Sin(t * 1.7f + h.GapeSeed), 0f), 8f) * (1f - c));
     }
 
-    /// <summary>Whether yours is in someone's spot of that sort right now (0 pussy, 1 butthole, 2 mouth).</summary>
-    internal bool GivingIn(int which) => SelfActor() is { } me && scene.Dps.Gives(me.Address, which);
-
-    /// <summary>Whether something's in that spot of yours right now (0 pussy, 1 butthole, 2 mouth).</summary>
-    internal bool ReceivingIn(int which) => SelfActor() is { } me && scene.Dps.Takes(me.Address, which);
-
     /// <summary>(Render, after the shafts are bent.) Each one with something in it - or just out - opened.</summary>
     private unsafe void ApplyHoles() {
         if(holeStates.Count == 0) return;

@@ -95,17 +95,4 @@ public sealed partial class Plugin {
         half = (holeFitLeft[holeFitLeft.Count / 5] + holeFitRight[holeFitRight.Count / 5]) * 0.5f * size;
         return float.IsFinite(half);
     }
-
-    /// <summary>The spot and the way in there, in its body's own space - and how big that body is.</summary>
-    private bool HoleLine(nint actor, int which, out Vector3 at, out Vector3 along, out float size) {
-        at = along = default;
-        size = 1f;
-        var hole = DpsHoleFor(actor, which);
-        if(hole is not { Set: true } || !DpsHoleWorld(actor, which, hole, out var spot, out var way) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        var undo = Quaternion.Inverse(rootTurn);
-        size = MathF.Max(rootScale.Y, 0.01f);
-        at = Vector3.Transform(spot - rootAt, undo) / size;
-        along = SafeNormal(Vector3.Transform(way, undo), Vector3.UnitY);
-        return true;
-    }
 }

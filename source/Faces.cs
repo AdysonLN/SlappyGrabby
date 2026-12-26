@@ -51,6 +51,39 @@ public sealed partial class Plugin {
         public int CornerFrame = -2;
     }
 
+    private readonly List<(FaceWrite W, nint Pose, int Count)> faceDrawnNow = new();
+
+    /// <summary>(Render, after the game's own - every plugin done with the bones.) The face and mouth bones we wrote this
+    /// frame, as they're drawn: next frame, a bone still just so wasn't posed again by the game.</summary>
+    private unsafe void RecordFacesDrawn() {
+        foreach(var (w, p, count) in faceDrawnNow) {
+            var pose = (hkaPose*)p;
+            if(pose->ModelPose.Length < count) continue;
+            var drawn = w.DrawnIn?.Length == count ? w.DrawnIn : w.DrawnIn = new hkQsTransformf[count];
+            for(var i = 0; i < count; i++) drawn[i] = pose->ModelPose[i];
+            w.Drawn = drawn;
+            // (the head as drawn against as we posed it: its bone, or the face's root)
+            if(w.ShiftBone == -2) { var head = FaceBone(pose, "j_kao"); w.ShiftBone = head >= 0 && head < count ? head : 0; }
+            w.DrawnShift = Matrix4x4.Identity;
+            if(w.ShiftBone < count && w.ShiftBone < w.Result.Length) {
+                var posed = w.Result[w.ShiftBone];
+                var shown = drawn[w.ShiftBone];
+                if(posed.Rotation.W != 0 && Matrix4x4.Invert(ToMatrix(ToVector(posed.Translation), TurnOf(posed), ToVector(posed.Scale)), out var undo)) {
+                    var shift = undo * ToMatrix(ToVector(shown.Translation), TurnOf(shown), ToVector(shown.Scale));
+                    // (only a real move: not a redraw's garbage)
+                    if(float.IsFinite(shift.M11) && shift.Translation.Length() < 0.3f) w.DrawnShift = shift;
+                }
+            }
+        }
+        faceDrawnNow.Clear();
+        foreach(var key in mouthWrittenNow) {
+            var pose = (hkaPose*)key.Pose;
+            if(key.Bone < pose->ModelPose.Length) mouthDrawn[pose, key.Bone] = pose->ModelPose[key.Bone];
+        }
+        mouthWrittenNow.Clear();
+    }
+    private void ForgetFacesDrawn() { faceDrawnNow.Clear(); mouthWrittenNow.Clear(); }   // (it failed: these poses may be gone by the next frame)
+
     private readonly Dictionary<nint, FaceMood> faceMoods = ByAddress.Map<FaceMood>();
     private readonly Dictionary<nint, FaceWrite> faceWrites = ByAddress.Map<FaceWrite>();
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, float Speed)> faceImpacts = new();

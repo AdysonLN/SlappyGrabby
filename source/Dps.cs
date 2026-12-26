@@ -538,6 +538,12 @@ public sealed partial class Plugin {
         if(why.Length > 0) Say($"[Slappy & Grabby] DPS {why}");
     }
 
+    /// <summary>Whether yours is in someone's spot of that sort right now (0 pussy, 1 butthole, 2 mouth).</summary>
+    internal bool GivingIn(int which) => SelfActor() is { } me && scene.Dps.Gives(me.Address, which);
+
+    /// <summary>Whether something's in that spot of yours right now (0 pussy, 1 butthole, 2 mouth).</summary>
+    internal bool ReceivingIn(int which) => SelfActor() is { } me && scene.Dps.Takes(me.Address, which);
+
     /// <summary>How far in it is now (m) - where that's known.</summary>
     internal float? DpsInsideNow(nint from, nint on, int which) {
         if(which == 2) return mouthStates.TryGetValue(on, out var m) && m.LastIn >= 0 ? m.LastIn : null;

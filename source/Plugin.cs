@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
@@ -227,5 +228,21 @@ public sealed partial class Plugin : IDalamudPlugin {
         var copy = CopyOf(mainConfig);
         GposeMineRestore(copy);
         return copy;
+    }
+
+    /// <summary>Held or carried by you, or on a leash of yours (GPose: on any there).</summary>
+    private MeasuredTie MeasuredTied(nint actor) {
+        if(press?.Target.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || CarryOf(actor) != null) return MeasuredTie.Held;
+        foreach(var (_, line) in poseLeashesNow) if(line.Actor == actor) return MeasuredTie.Leashed;
+        return LeashLineOf(actor) != null ? MeasuredTie.Leashed : MeasuredTie.None;
+    }
+
+    /// <summary>(UI) whoever a shot in the air could land on, and everyone in a DPS with you (before the first one).</summary>
+    private nint[] MeasuredShotAt() {
+        var shot = shotPeople;
+        if(shot.Length == 0 && scene.Dps.Count == 0) return [];
+        var group = DpsSpeedGroup();
+        if(group.Count > 0) group.Add(SelfActor()?.Address ?? 0);
+        return shot.Concat(group).Distinct().Where(a => a != 0 && ObjectAlive(a)).ToArray();
     }
 }
