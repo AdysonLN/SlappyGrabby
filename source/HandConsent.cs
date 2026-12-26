@@ -39,6 +39,19 @@ public sealed partial class Plugin {
     /// <summary>You accept walking hand in hand with this pair (always, or this once).</summary>
     private bool IAcceptHands(string uid) => HandsWhitelisted(uid) || handsOnce.Contains(uid);
 
+    private void HandsUnticked(string uid) => handsUnticked[uid] = DateTime.UtcNow;
+    private void EndHandsAsk() => handsAsking = string.Empty;
+    private bool HandsToldNo(string uid, DateTime now) => handsDenied.TryGetValue(uid, out var until) && until > now;
+
+    private void TrackHands(string uid, bool together, bool requested, DateTime now, ref string? asking) {
+        if(together) handsJoinedAt[uid] = now;
+        // (accepted once: over once the hands have been apart a couple of seconds)
+        else if(handsOnce.Contains(uid) && handsJoinedAt.TryGetValue(uid, out var joined) && (now - joined).TotalSeconds > 2)
+            handsOnce.Remove(uid);
+        if(!requested || IAcceptHands(uid) || HandsToldNo(uid, now)) return;
+        if(asking == null || uid == handsAsking) asking = uid;   // (the one already asked about stays)
+    }
+
     /// <summary>Walking hand in hand with this pair is agreed: BOTH of you said yes. Whoever asks says yes by asking - taking
     /// the other's hand, or the hold hands key on them - so only the one asked gets the prompt (unless whitelisted).</summary>
     private bool HandsAgreed(RemotePlayer remote) =>
@@ -80,17 +93,25 @@ public sealed partial class Plugin {
         }
         always.End();
         var now = DateTime.UtcNow;
+        WriteHandUnticks(text, now);
+        // (the hold hands key on a pair not agreed yet: asking them - their prompt comes up)
+        if(holdHandsDown && holdHandsWith != 0 && RemoteFor(holdHandsWith) is { } asked && !HandsAgreed(asked))
+            text.Append(",\"hq\":[\"").Append(asked.Uid).Append("\"]");
+        WriteHandDenials(text, now);
+    }
+
+    private void WriteHandUnticks(StringBuilder text, DateTime now) {
         var unticked = new StateList(text, "hx");
-        count = 0;
+        var count = 0;
         foreach(var (uid, at) in handsUnticked) {
             if((now - at).TotalMinutes >= 10 || HandsWhitelisted(uid)) continue;
             unticked.Name(uid);
             if(++count == 20) break;
         }
         unticked.End();
-        // (the hold hands key on a pair not agreed yet: asking them - their prompt comes up)
-        if(holdHandsDown && holdHandsWith != 0 && RemoteFor(holdHandsWith) is { } asked && !HandsAgreed(asked))
-            text.Append(",\"hq\":[\"").Append(asked.Uid).Append("\"]");
+    }
+
+    private void WriteHandDenials(StringBuilder text, DateTime now) {
         var denied = new StateList(text, "hn");
         foreach(var (uid, till) in handsDenied) if(till > now) denied.Name(uid);
         denied.End();
@@ -213,7 +234,7 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame: who's asking (a pair's hand on yours, not agreed yet), "once" ending as hands part, the prompt.</summary>
     private void UpdateHandConsent() {
-        if(Objects.LocalPlayer is not { } self) { handsAsking = string.Empty; return; }
+        if(Objects.LocalPlayer is not { } self) { EndHandsAsk(); return; }
         var now = DateTime.UtcNow;
         string? asking = null;
         foreach(var remote in remotes.Values) {
@@ -227,28 +248,21 @@ public sealed partial class Plugin {
                 handNoSaidAt = clock.Elapsed.TotalSeconds;
             }
             var theirsOnMine = HoldsMyHandOnly(remote, self.Address);   // (a hand - their leash on you is asked about on its own: LeashConsent.cs)
-            if(theirsOnMine || IHoldHandOf(remote.Owner)) handsJoinedAt[remote.Uid] = now;
-            // (accepted once: over once the hands have been apart a couple of seconds)
-            if(handsOnce.Contains(remote.Uid) && handsJoinedAt.TryGetValue(remote.Uid, out var joined) && (now - joined).TotalSeconds > 2)
-                handsOnce.Remove(remote.Uid);
-            if(!(theirsOnMine || remote.Consent.AsksHands) || IAcceptHands(remote.Uid)) continue;   // (asked and not said yes yet: the prompt)
-            if(handsDenied.TryGetValue(remote.Uid, out var until) && until > now) continue;
-            asking ??= remote.Uid;
-            if(remote.Uid == handsAsking) asking = remote.Uid;   // (the one already asked about stays)
+            TrackHands(remote.Uid, theirsOnMine || IHoldHandOf(remote.Owner), theirsOnMine || remote.Consent.AsksHands, now, ref asking);
         }
-        handsAsking = asking ?? string.Empty;
-        if(handsAsking.Length > 0) DrawHandsPrompt();
+        DrawHandsPrompt(asking);
     }
 
-    private void DrawHandsPrompt() {
-        if(!remotes.TryGetValue(handsAsking, out var remote) || remote.Owner == 0) return;
+    private void DrawHandsPrompt(string? asking) {
+        handsAsking = asking ?? string.Empty;
+        if(handsAsking.Length == 0 || !remotes.TryGetValue(handsAsking, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
         // (auto deny: said no to at once - nothing shown)
         if(config.AutoDenyHands && !config.DefHandsOk) {
             DenyConsent(ConsentKind.Hands, handsAsking);
             ReleaseHandsOn(remote.Owner);
             if(LoggingOn) Log.Trace("hands", $"{Who(remote)}: denied (auto)");
-            handsAsking = string.Empty;
+            EndHandsAsk();
             return;
         }
         var message = "wants to hold hands with you.";
@@ -260,7 +274,7 @@ public sealed partial class Plugin {
             Log.Trace("hands", $"{Who(remote)}: denied");
         } else if(answer == ConsentChoice.Always) Log.Trace("hands", $"{Who(remote)}: accepted always");
         else Log.Trace("hands", $"{Who(remote)}: accepted once");
-        handsAsking = string.Empty;
+        EndHandsAsk();
     }
 
     private string NameOf(nint actor) {

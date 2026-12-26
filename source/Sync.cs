@@ -732,11 +732,11 @@ public sealed partial class Plugin {
         if(pair.Paused == paused) return;
         pair.Paused = paused;
         Log.Act("pairs", $"{APair(pair.Uid)} {(paused ? "paused" : "resumed")}");
-        onceKept.Remove(pair.Uid);
+        ForgetOnce(pair.Uid);
         if(paused) {
             autoPairUids.Remove(pair.Uid);
             DropRemote(pair.Uid);
-            onceKept.Remove(pair.Uid);   // (nothing you'd said yes to once outlasts that)
+            ForgetOnce(pair.Uid);   // (nothing you'd said yes to once outlasts that)
             if(syncPeers.TryGetValue(pair.Uid, out var peer)) peer.Online = false;
         } else ForgetPeer(pair.Uid);   // resume needs a fresh presence
         SendPairs();
@@ -842,7 +842,7 @@ public sealed partial class Plugin {
         Log.Act("pairs", $"{APair(pair.Uid)} removed");
         autoPairUids.Remove(pair.Uid);
         ForgetPeer(pair.Uid);
-        onceKept.Remove(pair.Uid);
+        ForgetOnce(pair.Uid);
         // (an auto pair all along: one again - the server only says so when that changes)
         if(config.AutoPair && autoPairSaid.Contains(pair.Uid)) { autoPairUids.Add(pair.Uid); hereAt = hereSentAt = DateTime.MinValue; }
         SendPairs();

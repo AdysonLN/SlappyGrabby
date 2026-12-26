@@ -189,8 +189,7 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's invite waiting: accept (you're in their fight) or deny.</summary>
     private void UpdateFightAsk(double now) {
-        if(fightAsking.Length == 0) return;
-        if(!remotes.TryGetValue(fightAsking, out var remote) || remote.Owner == 0 || now - fightAskedAt > 30 || !remote.Fight.In) { fightAsking = string.Empty; return; }
+        if(FightInvitation(now) is not { } remote) return;
         var name = NameOf(remote.Owner);
         var message = "wants to fight you.";
         var answer = ConsentPrompt("fight", remote, name, message);
@@ -201,11 +200,11 @@ public sealed partial class Plugin {
                 FightAdd(ident, now);
                 Say($"[Slappy & Grabby] you're fighting {name}! Keys 1-5 and F, or the fight bar. /slappy fight leave ends it for you.");
             }
-            fightAsking = string.Empty;
+            EndFightAsk();
         }
         if(answer == ConsentChoice.Deny) {
-            DenyConsent(ConsentKind.Fight, fightAsking);
-            fightAsking = string.Empty;
+            DenyConsent(ConsentKind.Fight, remote.Uid);
+            EndFightAsk();
         }
     }
 

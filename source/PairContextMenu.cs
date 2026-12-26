@@ -90,7 +90,7 @@ public sealed partial class Plugin {
     }
 
     private void SetPermissions(SyncPair pair, PairChoices value) {
-        if(pair.HandsOk && !value.Hands) handsUnticked[pair.Uid] = DateTime.UtcNow;
+        if(pair.HandsOk && !value.Hands) HandsUnticked(pair.Uid);
         pair.HandsOk = value.Hands;
         pair.LeashOk = value.Leash;
         pair.CarryOk = value.Carry;

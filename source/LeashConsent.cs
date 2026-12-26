@@ -53,6 +53,15 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, DateTime> leashSlipped = new();
     private bool LeashSlipped(string uid) => leashSlipped.TryGetValue(uid, out var until) && until > DateTime.UtcNow;
 
+    private void SlipLeash(string uid, bool onMe) {
+        if(!onMe && !leashOnce.Contains(uid) && !balloonOnce.Contains(uid)) return;
+        leashOnce.Remove(uid);
+        lewdOnce.Remove(uid);
+        balloonOnce.Remove(uid);
+        leashSlipped[uid] = DateTime.UtcNow.AddSeconds(30);
+        leashDenied[uid] = DateTime.UtcNow.AddSeconds(30);   // (they're told "no" - and it isn't asked again meanwhile)
+    }
+
     /// <summary>Off every pair's leash, on your side at once - not waiting for theirs to unclip. True: you were on one.</summary>
     private bool SlipLeashes() {
         onceKept.Clear();   // (nor by way of someone who's just gone, and comes back: ConsentRules.cs)
@@ -61,13 +70,8 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) {
             var onMe = false;
             foreach(var line in remote.Leashes.LeashLines) if(self != 0 && line.Actor == self) onMe = true;
-            if(!onMe && !leashOnce.Contains(remote.Uid) && !balloonOnce.Contains(remote.Uid)) continue;
+            SlipLeash(remote.Uid, onMe);
             any |= onMe;
-            leashOnce.Remove(remote.Uid);
-            lewdOnce.Remove(remote.Uid);
-            balloonOnce.Remove(remote.Uid);
-            leashSlipped[remote.Uid] = DateTime.UtcNow.AddSeconds(30);
-            leashDenied[remote.Uid] = DateTime.UtcNow.AddSeconds(30);   // (they're told "no" - and it isn't asked again meanwhile)
             if(onMe) remote.Leashes.LeashLines = remote.Leashes.LeashLines.Where(l => l.Actor != self).ToList();
         }
         if(any) { leashedByPair = false; onPairLeash = false; }
@@ -114,7 +118,10 @@ public sealed partial class Plugin {
         var accepted = new StateList(text, "lk");
         foreach(var r in remotes.Values) if(r.Owner != 0 && LeashAccepted(r, mine) && ConsentSaid(r, without)) accepted.Name(r.Uid);
         accepted.End();
-        var now = DateTime.UtcNow;
+        WriteLeashDenials(text, DateTime.UtcNow);
+    }
+
+    private void WriteLeashDenials(StringBuilder text, DateTime now) {
         var denied = new StateList(text, "ln");
         foreach(var (uid, till) in leashDenied) if(till > now) denied.Name(uid);
         denied.End();
@@ -166,38 +173,49 @@ public sealed partial class Plugin {
     /// <summary>Every frame: who's asking (a pair's leash on you, not accepted yet), "once" ending as it comes off, the prompt.</summary>
     private void UpdateLeashConsent() {
         leashWaitSaid.RemoveWhere(actor => LeashLineOf(actor) == null);
-        if(Objects.LocalPlayer is not { } self) { leashAsking = string.Empty; return; }
+        if(Objects.LocalPlayer is not { } self) { EndLeashAsk(); return; }
         // (clipped on again right after they said no: off again)
         for(var i = leashLines.Count - 1; i >= 0; i--)
             if(leashLines[i] is var line && RemoteFor(line.Actor) is { Leashes.LeashDeniesMe: true, Leashes.LeashAcceptsMe: false }) {
                 Say($"[Slappy & Grabby] {NameOf(line.Actor)} said no to your leash a moment ago.");
                 TakeLeashOff(line, quiet: true);
             }
-        var mine = MyIdent();
+        CheckLeashRequests(MyIdent());
+    }
+
+    private void EndLeashAsk() => leashAsking = string.Empty;
+
+    private void CheckLeashRequests(string mine) {
         var now = DateTime.UtcNow;
         string? asking = null;
         foreach(var remote in remotes.Values) {
-            var open = false;
-            if(remote.Owner != 0 && mine.Length > 0)
-                foreach(var w in remote.Leashes.WantedLeashes) {
-                    if(w.To != mine) continue;
-                    (w.Balloon ? balloonOnAt : leashOnAt)[remote.Uid] = now;
-                    open |= !IAcceptLeash(remote.Uid, w);
-                }
-            // (accepted once: over once it's been off a couple of seconds)
-            if(leashOnce.Contains(remote.Uid) && (!leashOnAt.TryGetValue(remote.Uid, out var on) || (now - on).TotalSeconds > 2))
-                leashOnce.Remove(remote.Uid);
-            if(balloonOnce.Contains(remote.Uid) && (!balloonOnAt.TryGetValue(remote.Uid, out var up) || (now - up).TotalSeconds > 2))
-                balloonOnce.Remove(remote.Uid);
-            if(!open || LeashCrossed(remote.Uid)) continue;
-            if(leashDenied.TryGetValue(remote.Uid, out var until) && until > now) continue;
+            if(!LeashNeedsAnswer(remote, mine, now)) continue;
             asking ??= remote.Uid;
             if(remote.Uid == leashAsking) asking = remote.Uid;   // (the one already asked about stays)
         }
         leashAsking = asking ?? string.Empty;
+        KeepLewdOnce(mine);
+        if(leashAsking.Length > 0) DrawLeashPrompt(mine);
+    }
+
+    private bool LeashNeedsAnswer(RemotePlayer remote, string mine, DateTime now) {
+        var uid = remote.Uid;
+        var open = false;
+        if(remote.Owner != 0 && mine.Length > 0)
+            foreach(var w in remote.Leashes.WantedLeashes) {
+                if(w.To != mine) continue;
+                (w.Balloon ? balloonOnAt : leashOnAt)[uid] = now;
+                open |= !IAcceptLeash(uid, w);
+            }
+        // (accepted once: over once it's been off a couple of seconds)
+        if(leashOnce.Contains(uid) && (!leashOnAt.TryGetValue(uid, out var on) || (now - on).TotalSeconds > 2)) leashOnce.Remove(uid);
+        if(balloonOnce.Contains(uid) && (!balloonOnAt.TryGetValue(uid, out var up) || (now - up).TotalSeconds > 2)) balloonOnce.Remove(uid);
+        return open && !LeashCrossed(uid) && !(leashDenied.TryGetValue(uid, out var until) && until > now);
+    }
+
+    private void KeepLewdOnce(string mine) {
         // (a "once" to an 18+ way of it: as long as they have you on a leash, or carry you)
         foreach(var uid in lewdOnce) if(!OnceOn('l', uid, remotes.TryGetValue(uid, out var r) && mine.Length > 0 && (LeashWanted(r, mine) || r.Carry.Has(mine)))) lewdOnce.Remove(uid);
-        if(leashAsking.Length > 0) DrawLeashPrompt(mine);
     }
 
     private static bool LeashWanted(RemotePlayer theirs, string on) => theirs.Leashes.WantedLeashes.Exists(w => w.To == on);
@@ -211,7 +229,7 @@ public sealed partial class Plugin {
         if((balloon ? config.AutoDenyCarry && !config.DefCarryOk : config.AutoDenyLeash && !config.DefLeashOk) || LeashLewd(asked) && config.AutoDenyDps && !config.DefDpsOk) {   // (18+: as carrying upside down)
             DenyConsent(ConsentKind.Leash, leashAsking);
             if(LoggingOn) Log.Information($"[leash] {Who(remote)}: denied (auto)");
-            leashAsking = string.Empty;
+            EndLeashAsk();
             return;
         }
         var message = balloon ? "wants to make you their balloon - floating above their hand on a string, walked along after them."
@@ -223,7 +241,7 @@ public sealed partial class Plugin {
         if(answer == ConsentChoice.Always) Log.Information($"[leash] {Who(remote)}: accepted always");
         else if(answer == ConsentChoice.Once) Log.Information($"[leash] {Who(remote)}: accepted once");
         else Log.Information($"[leash] {Who(remote)}: denied");
-        leashAsking = string.Empty;
+        EndLeashAsk();
     }
 
     /// <summary>Your leash just clipped on a pair who hasn't accepted yet: say so.</summary>

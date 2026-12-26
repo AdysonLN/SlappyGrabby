@@ -342,11 +342,7 @@ public sealed partial class Plugin {
             if(remote.Kiss.KissTo == mine) {
                 if(SelfLalafell || KissOff(remote.Uid) || PassedOut.Is(self.Address)) continue;
                 // (asked first - unless they're one you always allow, or you said yes a little while ago)
-                if(!KissAccepted(remote.Uid)) {
-                    if(!(kissDenied.TryGetValue(remote.Uid, out var until) && until > now) && (asking.Length == 0 || remote.Uid == kissAsking)) asking = remote.Uid;   // (the one already asked about stays)
-                    continue;
-                }
-                if(kissOnce.ContainsKey(remote.Uid)) kissOnce[remote.Uid] = now.AddMinutes(10);   // (a "once": good for as long as the kisses keep coming)
+                if(!TakeKiss(remote.Uid, now, ref asking)) continue;
                 whom = self.Address;
             } else {
                 if(!byIdent.TryGetValue(remote.Kiss.KissTo, out whom) || whom == 0 || whom == remote.Owner || DrawnLalafell(whom)) continue;
@@ -357,9 +353,7 @@ public sealed partial class Plugin {
             if(whom != self.Address && FarFromCamera(remote.Owner, KissShownWithin) && FarFromCamera(whom, KissShownWithin)) continue;
             (all ??= new()).Add(new(remote.Owner, whom, remote.Kiss.KissVertex, remote.Kiss.KissTilt, remote.Kiss.KissSounds));
         }
-        // (the question stays up a little after their lips have gone - a quick peck is still asked about)
-        if(asking.Length > 0) { kissAsking = asking; kissAskTill = now.AddSeconds(15); }
-        else if(kissAsking.Length > 0 && (now > kissAskTill || KissAccepted(kissAsking))) kissAsking = string.Empty;
+        KeepKissAsk(asking, now);
         // (the short kiss: its seconds counted from when the lips meet)
         if(kissTimedOn != 0 && kissTimedEnd == DateTime.MaxValue && all != null && all.Exists(k => k.Kisser == kisser && k.Target == kissTimedOn))
             kissTimedEnd = now.AddSeconds(KissTimedSeconds);
@@ -376,11 +370,27 @@ public sealed partial class Plugin {
     private bool KissWhitelisted(string uid) => ConsentFor(uid, static p => p.KissOk, static a => a.KissOk, config.DefKissOk);
     /// <summary>Their Touch off: no kiss either, and nobody's asked - unless you've ticked their kisses all the same.</summary>
     private bool KissOff(string uid) => !PairTouchAllowed(uid) && !KissWhitelisted(uid);
-    private bool KissAccepted(string uid) => !PassedOut.Me && !(kissDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) &&
+    private bool KissToldNo(string uid, DateTime now) => kissDenied.TryGetValue(uid, out var until) && until > now;
+    private bool KissAccepted(string uid) => !PassedOut.Me && !KissToldNo(uid, DateTime.UtcNow) &&
         (KissWhitelisted(uid) || (kissOnce.TryGetValue(uid, out var good) && good > DateTime.UtcNow));
 
+    private bool TakeKiss(string uid, DateTime now, ref string asking) {
+        if(!KissAccepted(uid)) {
+            if(!KissToldNo(uid, now) && (asking.Length == 0 || uid == kissAsking)) asking = uid;
+            return false;
+        }
+        if(kissOnce.ContainsKey(uid)) kissOnce[uid] = now.AddMinutes(10);
+        return true;
+    }
+
+    // (the question stays up a little after their lips have gone - a quick peck is still asked about)
+    private void KeepKissAsk(string asking, DateTime now) {
+        if(asking.Length > 0) { kissAsking = asking; kissAskTill = now.AddSeconds(15); }
+        else if(kissAsking.Length > 0 && (now > kissAskTill || KissAccepted(kissAsking))) kissAsking = string.Empty;
+    }
+
     private void DrawKissPrompt() {
-        if(!remotes.TryGetValue(kissAsking, out var remote) || remote.Owner == 0) return;
+        if(kissAsking.Length == 0 || !remotes.TryGetValue(kissAsking, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
         if(PassedOut.Me || config.AutoDenyKiss && !config.DefKissOk) { DenyConsent(ConsentKind.Kiss, kissAsking); kissAsking = string.Empty; return; }
         var message = "wants to kiss you.";
@@ -398,7 +408,7 @@ public sealed partial class Plugin {
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || remote.Kiss.KissTo != mine || mine.Length == 0 || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
             if(KissAccepted(remote.Uid) && !KissOff(remote.Uid) && !SelfLalafell) (yes ??= new()).Add(ident);
-            else if(KissOff(remote.Uid) || PassedOut.Me || kissDenied.TryGetValue(remote.Uid, out var until) && until > now) (no ??= new()).Add(ident);
+            else if(KissOff(remote.Uid) || PassedOut.Me || KissToldNo(remote.Uid, now)) (no ??= new()).Add(ident);
         }
         var text = string.Empty;
         if(yes != null) text += ",\"kyk\":[" + string.Join(',', yes.ConvertAll(i => $"\"{i}\"")) + "]";

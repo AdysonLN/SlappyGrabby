@@ -127,7 +127,6 @@ public sealed partial class Plugin {
 
     private readonly HashSet<string> remoteToyOnce = new();
     private readonly Dictionary<string, DateTime> remoteToyDenied = new();
-    private string remoteToyAsking = string.Empty;
 
     internal Window remoteToyWindow = null!;
 
@@ -215,6 +214,20 @@ public sealed partial class Plugin {
         return remoteToyOnce.Contains(uid) || DpsTicked(uid);
     }
 
+    private void ExpireRemoteToyDenials() {
+        foreach(var (uid, till) in remoteToyDenied.ToList()) if(till <= DateTime.UtcNow) remoteToyDenied.Remove(uid);
+    }
+
+    private bool RemoteToyToldNo(string uid) => !RemoteToyAccepted(uid) && remoteToyDenied.ContainsKey(uid);
+
+    private string RemoteToyRequest(string mine, Dictionary<string, RemoteToySide> sides) {
+        // (whoever stopped asking: their "once" is used up)
+        remoteToyOnce.RemoveWhere(uid => !sides.TryGetValue(uid, out var side) || side.To != mine);
+        foreach(var (uid, side) in sides)
+            if(side.To == mine && remotes.TryGetValue(uid, out var r) && r.Owner != 0 && !RemoteToyAccepted(uid) && !remoteToyDenied.ContainsKey(uid)) return uid;
+        return string.Empty;
+    }
+
     // ---------------------------------------------------------------- every frame (UI)
 
     private void UpdateRemoteToys() {
@@ -222,14 +235,13 @@ public sealed partial class Plugin {
         if(remoteBurst && ImGui.GetFrameCount() - remoteBurstFrame > 2) remoteBurst = false;   // (the button not drawn: let go)
         if(remotePhoneOut && !phoneUp) remotePhoneOut = false;   // (put away by you: not ours to put away again)
         foreach(var uid in remoteToySides.Keys.ToList()) if(!remotes.ContainsKey(uid)) remoteToySides.Remove(uid);
-        foreach(var (uid, till) in remoteToyDenied.ToList()) if(till <= DateTime.UtcNow) remoteToyDenied.Remove(uid);
+        ExpireRemoteToyDenials();
         var self = Objects.LocalPlayer;
         var off = self == null || !config.DpsOn || NoFollowHere || Client.IsGPosing || SelfLalafell;
         if(off) {
             if(remoteSession != null) RemoteStop(self == null ? null : "stopped.");
             toyRuns = Array.Empty<ToyRun>();
             remoteToyFelt = 0f;
-            remoteToyAsking = string.Empty;
             UpdateRemoteHands(null, now);
             return;
         }
@@ -255,14 +267,8 @@ public sealed partial class Plugin {
                 else if(now - s.LostSince > RemoteGraceSeconds) RemoteStop("stopped - they ended it.");
             }
         }
-        // (whoever stopped asking: their "once" is used up)
-        remoteToyOnce.RemoveWhere(uid => !remoteToySides.TryGetValue(uid, out var side) || side.To != mine);
-        // pairs asking for yours: one question at a time (hands, the leash, undressing, a fight, a DPS - then this)
-        var asking = string.Empty;
-        foreach(var (uid, side) in remoteToySides)
-            if(side.To == mine && remotes.TryGetValue(uid, out var r) && r.Owner != 0 && !RemoteToyAccepted(uid) && !remoteToyDenied.ContainsKey(uid)) { asking = uid; break; }
-        remoteToyAsking = asking;
-        if(asking.Length > 0) DrawRemoteToyPrompt();
+        var asking = RemoteToyRequest(mine, remoteToySides);
+        if(asking.Length > 0) DrawRemoteToyPrompt(asking);
 
         // who's buzzing on your screen: your remote's one, pairs' remotes on you, pairs' on each other
         var runs = new Dictionary<nint, ToyRun>();
@@ -348,13 +354,13 @@ public sealed partial class Plugin {
 
     private static readonly Action AlwaysIsDps = () => ImGui.TextDisabled("Always Accept: all their DPS, not only this.");
 
-    private void DrawRemoteToyPrompt() {
-        if(!remotes.TryGetValue(remoteToyAsking, out var remote) || remote.Owner == 0) return;
-        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { RemoteToyEndFor(remoteToyAsking); return; }
+    private void DrawRemoteToyPrompt(string uid) {
+        if(!remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
+        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { RemoteToyEndFor(uid); return; }
         var name = NameOf(remote.Owner);
         var none = !Array.Exists(MyRemoteGear(), g => g.On);
         var answer = ConsentPrompt("remotetoy", remote, name, none ? "wants the remote for your toys (you have none set up: /slappy remote, My toys)." : "wants the remote for your toys.", extra: AlwaysIsDps);
-        RecordConsent(ConsentKind.RemoteToy, answer, remoteToyAsking, name);
+        RecordConsent(ConsentKind.RemoteToy, answer, uid, name);
         if(answer is ConsentChoice.Always or ConsentChoice.Once) Say($"[Slappy & Grabby] {name} has the remote for your toys. /slappy remote, My toys: Stop ends it.");
     }
 
@@ -522,7 +528,7 @@ public sealed partial class Plugin {
         foreach(var (uid, side) in remoteToySides) if(side.To == mine && RemoteToyAccepted(uid) && RemoteToyOwner(uid) is { Length: > 0 } ident) yes.Name(ident);
         yes.End();
         var no = new StateList(text, "rtn");
-        foreach(var (uid, side) in remoteToySides) if(side.To == mine && !RemoteToyAccepted(uid) && remoteToyDenied.ContainsKey(uid) && RemoteToyOwner(uid) is { Length: > 0 } ident) no.Name(ident);
+        foreach(var (uid, side) in remoteToySides) if(side.To == mine && RemoteToyToldNo(uid) && RemoteToyOwner(uid) is { Length: > 0 } ident) no.Name(ident);
         no.End();
     }
     private string RemoteToyOwner(string uid) => remotes.TryGetValue(uid, out var r) && r.Owner != 0 ? IdentOf(r.Owner) : string.Empty;

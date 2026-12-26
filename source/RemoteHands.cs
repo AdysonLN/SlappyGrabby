@@ -951,10 +951,17 @@ public sealed partial class Plugin {
     /// <summary>A pair left, unpaired or went elsewhere: their hands let go.</summary>
     private void DropRemote(string uid) {
         if(!remotes.Remove(uid, out var remote)) return;
-        KeepOnce(uid, remote);
+        DropConsent(uid, remote);
         remote.Soft.PenisSoftTransfer = false;   // (their copy in GPose still goes by this one)
-        handsOnce.Remove(uid);
         keptSyncSeen.Remove(uid);   // (gone and back between two sends - a reconnect, a new body: new to you all the same - CumKeepSync.cs)
+        leadFrom.Remove(uid);
+        ReleaseRemoteHands(remote);
+    }
+
+    // (another character can arrive under the same code before the next frame. Only OnceAgain may bring a yes back)
+    private void DropConsent(string uid, RemotePlayer remote) {
+        KeepOnce(uid, remote);
+        handsOnce.Remove(uid);
         handsJoinedAt.Remove(uid);
         leashOnce.Remove(uid);
         leashOnAt.Remove(uid);
@@ -963,22 +970,18 @@ public sealed partial class Plugin {
         carryOnce.Remove(uid);
         tailDragOnce.Remove(uid);
         kissOnce.Remove(uid);
-        // (another character can arrive under the same code before the next frame. Only OnceAgain may bring a yes back)
         lewdOnce.Remove(uid);
         dpsOnce.Remove(uid);
         if(dpsOnceFor.Count > 0) dpsOnceFor.RemoveWhere(d => d.Uid == uid);
         toyOnce.Remove(uid);
         remoteToyOnce.Remove(uid);
-        undressOnce.Remove(uid);
-        leadFrom.Remove(uid);
-        if(handsAsking == uid) handsAsking = string.Empty;
-        if(leashAsking == uid) leashAsking = string.Empty;
-        if(carryAsking == uid) carryAsking = string.Empty;
+        ForgetUndress(uid);
+        if(handsAsking == uid) EndHandsAsk();
+        if(leashAsking == uid) EndLeashAsk();
+        if(carryAsking == uid) EndCarryAsk();
         if(kissAsking == uid) kissAsking = string.Empty;
-        if(dpsAsking == uid) dpsAsking = string.Empty;
-        if(undressAsking?.Uid == uid) undressAsking = null;
-        if(fightAsking == uid) fightAsking = string.Empty;
-        ReleaseRemoteHands(remote);
+        if(dpsAsking == uid) EndDpsAsk();
+        if(fightAsking == uid) EndFightAsk();
     }
 
     private void ReleaseRemoteHands(RemotePlayer remote) {
@@ -1070,7 +1073,7 @@ public sealed partial class Plugin {
                 if(target != 0 && w is { Stroking: true } && target != remote.Owner && (target == self ? !DpsOkFrom(remote) : !StrokeAgreed(remote, target))) target = 0;
                 // (a hand on a hand that's just been said no to)
                 if(target != 0 && w != null && ZoneDef.All[w.Zone].Kind == ZoneKind.Hand &&
-                    (target == self ? handsDenied.TryGetValue(uid, out var noTill) && noTill > DateTime.UtcNow : RemoteFor(target) is { } refusing && refusing.Consent.HandDenies.Contains(uid))) target = 0;
+                    (target == self ? HandsToldNo(uid, DateTime.UtcNow) : RemoteFor(target) is { } refusing && refusing.Consent.HandDenies.Contains(uid))) target = 0;
                 // (their Touch tick off: their grabs / slaps don't land on you - hand holding has its own asking)
                 if(target != 0 && target == self && w != null && ZoneDef.All[w.Zone].Kind != ZoneKind.Hand && !PairTouchAllowed(remote.Uid)) target = 0;
                 // (someone else's Touch off for this one: not shown here either)

@@ -66,6 +66,8 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, OnceKept> onceKept = new();
     private const double OnceKeptFor = 20;
 
+    private void ForgetOnce(string uid) => onceKept.Remove(uid);
+
     private void KeepOnce(string uid, RemotePlayer remote) {
         if(remote.Ident.Length == 0 || !config.Enabled || !Client.IsLoggedIn) return;   // (turned off, logged out: over)
         var kept = new OnceKept(remote.Ident, (ushort)Client.TerritoryType, clock.Elapsed.TotalSeconds, handsOnce.Contains(uid), leashOnce.Contains(uid), balloonOnce.Contains(uid),
@@ -112,6 +114,7 @@ public sealed partial class Plugin {
     // (being carried, being on a leash: the 18+ ways of it are asked about on their own - unless their DPS is allowed, or you've said always to one)
     private readonly HashSet<string> lewdOnce = new();
     private readonly Dictionary<string, DateTime> lewdDenied = new();
+    private bool LewdToldNo(string uid) => lewdDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow;
     private bool LewdOk(string uid) => lewdOnce.Contains(uid) || DpsTicked(uid) || ConsentFor(uid, static p => p.LewdOk, static a => a.LewdOk, false);
     private static bool LeashLewd(WantedLeash w) => !w.Balloon && (w.Crotch || TypePart(w.Skin) is "nipple" or "plug" or "cockring");
     private bool IAcceptLeash(string uid, WantedLeash w) => IAcceptLeash(uid, w.Balloon) && (!LeashLewd(w) || LewdOk(uid));
