@@ -10,7 +10,15 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     /// <summary>What body someone has: their race, and a few of its measures - the skeleton's own place in memory says nothing,
     /// the next one's often made where the last one was.</summary>
-    internal readonly record struct RpBodyIs(ushort Race, int Bones, Vector3 Head, Vector3 Hand);
+    internal readonly record struct RpBodyIs(ushort Race, int Bones, Vector3 Head, Vector3 Hand) {
+        // (a fraction of a millimetre at rest shouldn't make them put down what they hold)
+        internal bool SameAs(RpBodyIs other) {
+            const float mm = .001f;
+            return Race == other.Race && Bones == other.Bones &&
+                Vector3.DistanceSquared(Head, other.Head) < mm * mm && Vector3.DistanceSquared(Hand, other.Hand) < mm * mm;
+        }
+    }
+
     private readonly Dictionary<nint, RpBodyIs> rpBodies = ByAddress.Map<RpBodyIs>();
 
     /// <summary>(As they're looked at each frame) another body than last time: all that was measured on that one let go of.</summary>
@@ -18,11 +26,12 @@ public sealed partial class Plugin {
         int head = BoneIndex(body, pose, "j_kao"), hand = BoneIndex(body, pose, "j_te_l");
         if(head < 0 || hand < 0) return false;
         var now = new RpBodyIs(DrawnRace(who, out _), pose->Skeleton->Bones.Length, RestTransform(pose, head).At, RestTransform(pose, hand).At);
-        if(rpBodies.TryGetValue(who, out var was) && was == now) return false;
+        var known = rpBodies.TryGetValue(who, out var was);
+        if(known && was.SameAs(now)) return false;
         ByAddress.MakeRoom(rpBodies, 128, who);
         rpBodies[who] = now;
-        if(was == default) return false;
-        Log.Event("props", $"{who:X}: another body ({was.Race:0000} to {now.Race:0000}), measured again");
+        if(!known) return false;
+        Log.Event("props", $"{who:X}: another body (race {was.Race:0000} to {now.Race:0000}, bones {was.Bones} to {now.Bones}, head {was.Head} to {now.Head}, hand {was.Hand} to {now.Hand}), measured again");
         RpForgetBody(who);
         return true;
     }

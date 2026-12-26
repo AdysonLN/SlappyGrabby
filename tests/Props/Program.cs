@@ -64,6 +64,7 @@ internal static unsafe class Program {
             Check(off.Count == 0, $"{part.Key}: as it was, {part.Count()} times", string.Concat(off.Take(4)));
         }
         Garbage();
+        BodyChanges();
         ArmRates();
         // (the one failure is made)
         foreach(var e in h.Errors.Where(e => e.Contains("props]") && !e.Contains("one's put away"))) Check(false, e[..Math.Min(e.Length, 1500)]);
@@ -489,6 +490,21 @@ internal static unsafe class Program {
         Pose();
         See("one that fails, yours", $"{All()} '{h.Get("rpSaid")}'");
         Clear();
+    }
+
+    private static void BodyChanges() {
+        var type = Headless.Kind("RpBodyIs")!;
+        var same = type.GetMethod("SameAs", Headless.Any)!;
+        object Measure(ushort race = 1, int bones = 100, Vector3 head = default, Vector3 hand = default) =>
+            Activator.CreateInstance(type, race, bones, head, hand)!;
+        var was = Measure();
+        bool Kept(object now) => (bool)same.Invoke(was, [now])!;
+
+        Check(Kept(Measure(head: new(.00099f, 0, 0), hand: new(0, -.00099f, 0))), "props, both rests moved less than a millimetre");
+        Check(!Kept(Measure(head: new(0, 0, .001f))), "props, head moved a millimetre");
+        Check(!Kept(Measure(hand: new(.0008f, .0008f, 0))), "props, hand moved over a millimetre diagonally");
+        Check(!Kept(Measure(race: 2)), "props, another race");
+        Check(!Kept(Measure(bones: 101)), "props, another bone count");
     }
 
     /// <summary>How fast a hand goes up or down, one frame on. An arm without this frame's bones gets its weight but isn't posed.</summary>
