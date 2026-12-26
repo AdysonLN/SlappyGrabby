@@ -227,7 +227,7 @@ public sealed partial class Plugin {
     [ThreadStatic] private static IGameObject? selfScoped;
     private HandHold?[] hands => handsScoped ?? handsOwn;
     private readonly HandDebug[] handDebug = new HandDebug[2];
-    private float lastDt, lastDtReal;
+    private static float lastDt, lastDtReal;
     internal static readonly string[] Fingers = { "hito", "naka", "kusu", "ko" };
     internal static readonly string[] SideName = { "l", "r" };
 
@@ -2031,7 +2031,7 @@ public sealed partial class Plugin {
     }
 
     private bool handsCheapNow;                 // (the hands being posed right now: a pair's, some way off - without the fine work)
-    private Vector2 viewAt, viewSize;           // (the screen, as the UI last had it)
+    private static Vector2 viewAt, viewSize;           // (the screen, as the UI last had it)
     private const float HandsFullWithin = 8f;  // metres from the camera: nearer, hands are posed in full
     private const float HandsOffBeyond = 25f;   // ...and further than this, not at all
 

@@ -64,10 +64,10 @@ public sealed partial class Plugin {
     /// <summary>Further than 16 m from the camera: faces, the mouth, the holes and the shaft aren't posed (too small to see).
     /// Never you, nor anyone within 5 m of you.</summary>
     private const float PosedWithin = 16f, PosedRoundYou = 5f;
-    private bool FarFromCamera(nint actor) => FarFromCamera(actor, PosedWithin);
+    private static bool FarFromCamera(nint actor) => FarFromCamera(actor, PosedWithin);
 
     /// <summary>The same, this far from the camera (never you, nor anyone within 5 m of you).</summary>
-    private bool FarFromCamera(nint actor, float within) => FarAway(actor, within) || OffScreen(actor);
+    private static bool FarFromCamera(nint actor, float within) => FarAway(actor, within) || OffScreen(actor);
 
     /// <summary>Only by how far from the camera - on the screen or not (what's heard, a rope whose ends are both off it).</summary>
     internal static bool FarAway(nint actor, float within) {
@@ -80,13 +80,13 @@ public sealed partial class Plugin {
     }
 
     // (who's off the screen this frame - worked out once each, a frame)
-    private readonly Dictionary<nint, bool> offScreenNow = new();
-    private int offScreenFrame = -1;
+    private static readonly Dictionary<nint, bool> offScreenNow = new();
+    private static int offScreenFrame = -1;
     private const float OffScreenNeverWithin = 2f;   // (m from you: posed whether they're on the screen or not)
 
     /// <summary>Not on the screen at all this frame - behind the camera, or off to a side by more than their own size:
     /// nothing of them to pose for. Never you, nor anyone right by you, nor in GPose (the camera's anywhere).</summary>
-    private bool OffScreen(nint actor) {
+    private static bool OffScreen(nint actor) {
         if(actor == 0 || Client.IsGPosing || viewSize.X < 1 || viewSize.Y < 1) return false;
         if(offScreenFrame != renderFrame) { offScreenFrame = renderFrame; offScreenNow.Clear(); }
         if(offScreenNow.TryGetValue(actor, out var known)) return known;
@@ -114,7 +114,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Nothing of these two to pose for this frame: both far off or off the screen (never with you in it).</summary>
-    private bool BothUnseen(nint a, nint b) => FarFromCamera(a) && FarFromCamera(b);
+    private static bool BothUnseen(nint a, nint b) => FarFromCamera(a) && FarFromCamera(b);
 
     /// <summary>(A thrust, a stroke) their face reacts.</summary>
     private void FaceImpact(nint actor, float speed) => faceImpacts.Enqueue((actor, speed));

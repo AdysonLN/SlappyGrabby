@@ -36,7 +36,7 @@ public sealed partial class Plugin {
 
         public override void Draw() {
             var s = T.Scale;
-            var now = plugin.clock.Elapsed.TotalSeconds;
+            var now = clock.Elapsed.TotalSeconds;
             if(openedAt < 0) openedAt = now;
             var draw = ImGui.GetWindowDrawList();
             var width = ImGui.GetContentRegionAvail().X;

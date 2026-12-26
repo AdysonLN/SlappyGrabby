@@ -26,7 +26,7 @@ public sealed partial class Plugin {
         /// <summary>Someone recorded, and the skeleton they had: drawn anew, they aren't read any more.</summary>
         private readonly record struct Who(nint Address, nint Skeleton, nint[] Bones);
 
-        private readonly double began = p.clock.Elapsed.TotalSeconds;
+        private readonly double began = clock.Elapsed.TotalSeconds;
         private readonly PoseFile file = new() { Label = label, Build = $"{typeof(Plugin).Assembly.GetName().Version?.ToString(3)} {typeof(Plugin).Module.ModuleVersionId:N}" };
         private Who[] who = Array.Empty<Who>();
         private float[]? frame;   // (this frame's, once its first half is read)
@@ -49,7 +49,7 @@ public sealed partial class Plugin {
                     file.Frames.Add(frame);
                     frame = null;
                 }
-                if(file.Frames.Count >= Wanted || p.clock.Elapsed.TotalSeconds - began > GiveUpAfter) Finish();
+                if(file.Frames.Count >= Wanted || clock.Elapsed.TotalSeconds - began > GiveUpAfter) Finish();
             } catch(Exception ex) { Fail(ex); }
         }
 

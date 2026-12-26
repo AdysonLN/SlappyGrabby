@@ -70,7 +70,7 @@ public sealed partial class Plugin {
             ImGui.EndDisabled();
             if(p.ExpressionDemoOn) {
                 ImGui.SameLine();
-                ImGui.TextDisabled($"{System.Math.Max(0, System.Math.Ceiling(p.exprDemoUntil - p.clock.Elapsed.TotalSeconds))}s left");
+                ImGui.TextDisabled($"{System.Math.Max(0, System.Math.Ceiling(p.exprDemoUntil - clock.Elapsed.TotalSeconds))}s left");
             }
             // (drips out of a spot - on your screen only)
             ImGui.AlignTextToFramePadding();

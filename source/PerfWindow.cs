@@ -60,7 +60,7 @@ public sealed partial class Plugin {
                 Key(Colour(cause), say, false);
             ImGui.Separator();
             ImGui.TextDisabled(plugin.perfSpikes.Count == 0 ? "No spikes yet." : "The last spikes:");
-            var now = plugin.clock.Elapsed.TotalSeconds;
+            var now = clock.Elapsed.TotalSeconds;
             foreach(var f in plugin.perfSpikes.AsEnumerable().Reverse().Take(8)) {
                 ImGui.PushStyleColor(ImGuiCol.Text, Colour(f.Cause));
                 ImGui.TextUnformatted(FormattableString.Invariant($"{now - f.At,5:0} s ago  {f.Ms:0.0} ms (usual {f.Typical:0.0})  {PerfCauseSay(f.Cause)}"));
