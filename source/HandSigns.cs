@@ -536,9 +536,15 @@ public sealed partial class Plugin {
         return RemoteFor(actor) is { PhoneUp: true } r && float.IsFinite(r.PhoneOffsetShown.X) ? r.PhoneOffsetShown : new Vector3(0, 0, 0.6f);
     }
 
-    /// <summary>Each finger joint turned so it points (and rolls) the way the sign has it, in the hand's frame now.</summary>
+    /// <summary>The fingers put the way a sign has them, in the hand's frame now.</summary>
     private unsafe void PoseSignFingers(Body body, hkaPose* pose, int side, float[] shape, HashSet<int> touched) {
-        if(shape.Length < SignJoints.Length * 6 || !HandFrame(body, pose, side, out var f, out var n, out var sAxis)) return;
+        if(HandFrame(body, pose, side, out var f, out var n, out var sAxis)) PutFingers(body, pose, side, shape, f, n, sAxis, touched);
+    }
+
+    /// <summary>Each finger joint turned so it points (and rolls) the way the shape has it, in the hand's frame: the fingers' way
+    /// (<paramref name="f"/>), the palm's (<paramref name="n"/>) and across.</summary>
+    internal static unsafe void PutFingers(Body body, hkaPose* pose, int side, float[] shape, Vector3 f, Vector3 n, Vector3 sAxis, HashSet<int> touched) {
+        if(shape.Length < SignJoints.Length * 6) return;
         var s = SideName[side];
         var mirror = side == 0 ? -1f : 1f;   // (the shapes are a right hand's)
         Vector3 InHand(float x, float y, float z) => SafeNormal(f * x + n * y + sAxis * z * mirror, f);
