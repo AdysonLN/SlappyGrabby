@@ -13,7 +13,6 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> nippleScratch = new();
     private readonly List<SkinVertex> nippleWhich = new();
-    private readonly Dictionary<(nint Actor, Vector3 Spot), (SkinCloud Cloud, int Left, int Right)> nippleVertexCache = ByAddress.Map<(nint Actor, Vector3 Spot), (SkinCloud Cloud, int Left, int Right)>(k => k.Actor);
     private LeashLine? nippleDragging;
     private bool nippleMouseWas;
 
@@ -33,8 +32,9 @@ public sealed partial class Plugin {
         RequestSkin(actor);
         if(Skin(actor) is not { } c) return false;
         cloud = c;
-        if(nippleVertexCache.TryGetValue((actor, rest), out var known) && known.Cloud == c) {
-            left = known.Left; right = known.Right;
+        var key = (actor, rest, Clamps: true);
+        if(spotVertexCache.TryGetValue(key, out var known) && known.Cloud == c) {
+            left = known.Index; right = known.Mirror;
             return left >= 0 && right >= 0;
         }
         var best = float.MaxValue;
@@ -44,8 +44,7 @@ public sealed partial class Plugin {
             if(d < best) { best = d; left = v.Index; }
         }
         right = left >= 0 ? MirroredVertex(c, left) : -1;
-        if(nippleVertexCache.Count > 64) nippleVertexCache.Clear();
-        nippleVertexCache[(actor, rest)] = (c, left, right);
+        RememberSpot(key, c, left, right);
         return left >= 0 && right >= 0;
     }
 

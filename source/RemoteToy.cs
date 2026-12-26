@@ -338,7 +338,7 @@ public sealed partial class Plugin {
                 holeSpots.World(who, which, holeSpots.For(who, which) is { Set: true } set ? set : DpsDefault(which), out entry, out way, out mid, out inside),
             Taken = SpotTaken, Filled = openHoles.Note, Plug = PlugPoint,
             PenisMode = PenisModeOf, Shaft = ShaftLineWorld, UsualRadius = () => config.PenisRadius,
-            ShaftRing = (nint who, out Vector3 centre, out Vector3 way) => ShaftRing(who, out centre, out way),
+            ShaftRing = (nint who, out Vector3 centre, out Vector3 way) => ShaftRing(who, out centre, out way, MyTune, measured: false),
             NippleAt = (nint who, Vector3 rest, int side, out Vector3 point, out Vector3 outWay, float outBy) => NippleSpotNow(who, rest, side, out point, out outWay, outBy),
             Nipple = NipplePoint, Size = LeashBodyScale,
         },

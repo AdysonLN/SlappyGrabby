@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -15,7 +14,6 @@ namespace GrabbySlappy;
 // (Their models aren't people's: read on their own - SkinCreatures.cs.)
 public sealed partial class Plugin {
     private readonly Dictionary<nint, Body> creatureBodies = ByAddress.Map<Body>();
-    private readonly Dictionary<(nint Actor, Vector3 Spot), (CreatureCloud Cloud, int Point)> creatureSpotCache = ByAddress.Map<(nint Actor, Vector3 Spot), (CreatureCloud Cloud, int Point)>(k => k.Actor);
     private (nint Actor, Vector3 Spot)? minionPicked;   // (carrying a leash: the spot picked on the minion it's being clipped on)
     private LeashLine? minionDragging;
     private bool minionMouseWas;
@@ -93,23 +91,25 @@ public sealed partial class Plugin {
     private readonly List<(Vector3 World, Vector3 Normal, int Index)> creatureScratch = new();
 
     /// <summary>A leash's spot on a minion (world, a hair out of its skin) and the way out there.</summary>
-    private bool MinionSpotNow(nint actor, Vector3 spot, out Vector3 point, out Vector3 outWay, LeashTune? tuned = null) {
+    private bool MinionSpotNow(nint actor, Vector3 spot, out Vector3 point, out Vector3 outWay, LeashTune tune) {
         point = outWay = default;
-        RequestCreatureSkin(actor);
-        if(!creatureSkins.TryGetValue(actor, out var cloud) || !cloud.Done || cloud.Points.Count == 0) return false;
-        if(!creatureSpotCache.TryGetValue((actor, spot), out var known) || known.Cloud != cloud) {
-            var best = -1;
+        if(CreatureSkin(actor) is not { } cloud || cloud.Points.Count == 0) return false;
+        var key = (actor, spot, Clamps: false);
+        int index;
+        if(spotVertexCache.TryGetValue(key, out var known) && known.Cloud == cloud) index = known.Index;
+        else {
+            index = -1;
             var bestDistance = float.MaxValue;
             for(var i = 0; i < cloud.Points.Count; i++) {
                 var d = Vector3.DistanceSquared(cloud.Points[i].Spot, spot);
-                if(d < bestDistance) { bestDistance = d; best = i; }
+                if(d < bestDistance) { bestDistance = d; index = i; }
             }
-            if(creatureSpotCache.Count > 64) creatureSpotCache.Clear();
-            creatureSpotCache[(actor, spot)] = known = (cloud, best);
+            RememberSpot(key, cloud, index);
         }
-        if(known.Point < 0 || !CreaturePointsNow(actor, cloud, creatureScratch, known.Point)) return false;
-        var (world, normal, _) = creatureScratch[0];
-        point = world + normal * (tuned ?? MyTune).MinionOut;
+        using var lent = Spare.List(out List<(Vector3 World, Vector3 Normal, int Index)> points);
+        if(index < 0 || !CreaturePointsNow(actor, cloud, points, index)) return false;
+        var (world, normal, _) = points[0];
+        point = world + normal * tune.MinionOut;
         outWay = normal;
         return float.IsFinite(point.X);
     }
@@ -126,7 +126,7 @@ public sealed partial class Plugin {
         var io = ImGui.GetIO();
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
         if(minionDragging != null && (!down || !ctrl || !lines.Contains(minionDragging))) {
-            if(lines.Contains(minionDragging) && minionDragging.MinionRest is { } placed && MinionSpotNow(minionDragging.Actor, placed, out var at, out _))
+            if(lines.Contains(minionDragging) && minionDragging.MinionRest is { } placed && MinionSpotNow(minionDragging.Actor, placed, out var at, out _, MyTune))
                 soundPlayer.Play("clip_click", at, 0.6f, 0.75f);
             minionDragging = null;
             return down;
@@ -148,8 +148,7 @@ public sealed partial class Plugin {
         var nearest = float.MaxValue;
         var candidates = new List<(nint Actor, LeashLine? Line, CreatureCloud Cloud, int Index, Vector3 World, float Depth, float Distance)>();
         foreach(var (actor, line) in who) {
-            RequestCreatureSkin(actor);
-            if(!creatureSkins.TryGetValue(actor, out var cloud) || !cloud.Done || !CreaturePointsNow(actor, cloud, creatureScratch)) continue;
+            if(CreatureSkin(actor) is not { } cloud || !CreaturePointsNow(actor, cloud, creatureScratch)) continue;
             foreach(var (world, _, index) in creatureScratch) {
                 if(!GameGui.WorldToScreen(world, out var screen)) continue;
                 var distance = Vector2.Distance(mouse, screen);

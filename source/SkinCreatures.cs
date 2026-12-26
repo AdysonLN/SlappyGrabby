@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -17,20 +16,25 @@ internal static unsafe partial class SkinLibrary {
         public long CheckedAt;
     }
 
-    internal static readonly ConcurrentDictionary<nint, CreatureCloud> creatureSkins = ByAddress.Shared<CreatureCloud>();
+    // Only the frame uses the map. The worker gets the cloud and sets Done once its points are there.
+    private static readonly Dictionary<nint, CreatureCloud> creatureSkins = ByAddress.Map<CreatureCloud>();
+
+    internal static CreatureCloud? CreatureSkin(nint actor) {
+        RequestCreatureSkin(actor);
+        return creatureSkins.TryGetValue(actor, out var cloud) && cloud.Done ? cloud : null;
+    }
 
     /// <summary>A minion's skin read (once, in the background - again if its model changes).</summary>
-    internal static unsafe void RequestCreatureSkin(nint actor) {
+    private static unsafe void RequestCreatureSkin(nint actor) {
         if(!Presence.Has(actor)) return;   // (gone since: what it's drawn with isn't there to be read)
         var now = Environment.TickCount64;
         if(creatureSkins.TryGetValue(actor, out var old) && (!old.Done || now - old.CheckedAt < 1000) || Worn(actor) is not { } worn) return;
         if(old != null) {
             old.CheckedAt = now;
             if(worn == old.Signature) return;
-            creatureSkins.TryRemove(actor, out _);
         }
         var cloud = new CreatureCloud { Signature = worn, CheckedAt = now };
-        if(!creatureSkins.TryAdd(actor, cloud)) return;
+        creatureSkins[actor] = cloud;
         try {
             var pose = MinionPose(actor, out _);
             var files = ModelFiles(actor);
@@ -43,7 +47,7 @@ internal static unsafe partial class SkinLibrary {
         }
     }
 
-    internal static void LoadCreatureSkin(CreatureCloud cloud, List<string> files) {
+    private static void LoadCreatureSkin(CreatureCloud cloud, List<string> files) {
         try {
             var slots = new Dictionary<string, int>();
             var notes = new List<string>();
