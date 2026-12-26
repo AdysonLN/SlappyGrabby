@@ -119,6 +119,14 @@ internal static class Program {
             return (nint)h.Get("shownLeader")! == 0 && (nint)h.Get("gameFollowing")! == 0 && Count(h, "led") == 0;
         });
         Case("somebody led gone: said without reading them", h => { h.Call("LeadWhy", Gone, "invented"); return true; });
+        Case("a minion taken away: its old address no longer counts, even with its kind still there", h => {
+            var pet = Headless.Someone("", 1, default);
+            unsafe { ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)pet.Address)->ObjectKind = FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Companion; }
+            Headless.Around(Me, pet);
+            var there = (bool)h.Call("IsCompanion", pet.Address)!;
+            Headless.Around(Me);
+            return there && !(bool)h.Call("IsCompanion", pet.Address)! && !(bool)h.Call("IsCompanion", Gone)!;
+        });
         Case("no minion of two who are gone", h => { h["standInLooks.failedUntil"] = DateTime.MaxValue; return (nint)h.Call("LeashMinion", Gone, GoneToo)! == 0; });
         Case("a stand-in of ours the game took away: no files of it to look at", h => h.Call("standIns.ModelFile", Gone) == null && h.Call("standIns.MaterialFile", Gone) == null);
         Case("your leash hidden, its stand-in gone", h => {

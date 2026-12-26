@@ -18,8 +18,10 @@ public sealed partial class Plugin {
     private LeashLine? minionDragging;
     private bool minionMouseWas;
 
-    internal static unsafe bool IsCompanion(nint actor) =>
-        actor != 0 && ((GameObjectStruct*)actor)->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Companion;
+    internal static unsafe bool IsCompanion(nint actor) {
+        var obj = ObjectAt(actor);   // (a leash can still be on a minion the game took away)
+        return obj != null && obj->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Companion;
+    }
 
     /// <summary>This minion is yours (out with you).</summary>
     internal static unsafe bool MyMinion(nint self, nint minion) {
