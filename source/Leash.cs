@@ -1211,6 +1211,15 @@ public sealed partial class Plugin {
         using(Time("phone: crowd")) ApplyCrowd();
         HandsAfterPhones();
         ApplySigns();  // Face contacts need the final head turn toward the lens.
+        HideUnheldStandIns(posed);
+        if(ropes.Count > 0) {
+            List<(nint, nint)>? old = null;
+            foreach(var (key, rope) in ropes) if((now - rope.SeenAt).TotalSeconds > 2) (old ??= new()).Add(key);
+            if(old != null) foreach(var key in old) ropes.Remove(key);
+        }
+    }
+
+    private unsafe void HideUnheldStandIns(HashSet<nint> posed) {
         // the plugin's own leashes no longer held this frame: hidden at once (not dropped to lie as modelled for the
         // moment till they're taken away)
         // (and put far under the ground, tiny: hidden alone, a phone put away still showed for a moment - as modelled,
@@ -1226,11 +1235,6 @@ public sealed partial class Plugin {
                 MinionPose(a.Address, out var under);
                 PlaceStandIn(a.Address, under, new Vector3(where.X, where.Y - 1000f, where.Z), 0.01f);
             }
-        }
-        if(ropes.Count > 0) {
-            List<(nint, nint)>? old = null;
-            foreach(var (key, rope) in ropes) if((now - rope.SeenAt).TotalSeconds > 2) (old ??= new()).Add(key);
-            if(old != null) foreach(var key in old) ropes.Remove(key);
         }
     }
 
