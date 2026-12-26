@@ -87,7 +87,7 @@ public sealed partial class Plugin {
         var s = SideName[side];
         if(!Joint($"j_te_{s}", out var wristW, out var wrist) || !Joint($"j_naka_a_{s}", out var knuckleW, out var knuckle)) return false;
         // (how big a hand is there: the palm's length on the screen may be seen end on, so by how big a metre is)
-        if(!ScreenWays(wristW, out var right, out _)) return false;
+        if(!handleScreen.ScreenWays(wristW, out var right, out _)) return false;
         var palm = right.Length() * Vector3.Distance(wristW, knuckleW);
         gap = Off(wrist, knuckle) - .42f * palm;
         foreach(var finger in HandleFingers) {
@@ -103,7 +103,7 @@ public sealed partial class Plugin {
             world = default;
             if(!Read(pose, BoneIndex(body, pose, name), out var model, out _)) return false;
             world = rootAt + Vector3.Transform(model * rootScale, rootTurn);
-            return GameGui.WorldToScreen(world, out at) || PhoneHandleProjection(world, out at, out _, out _);
+            return GameGui.WorldToScreen(world, out at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _);
         }
         float Off(Vector2 a, Vector2 b) => DistanceToSegment(mouse, a, b);
     }

@@ -78,7 +78,7 @@ public sealed partial class Plugin {
         holdElbowLight = null;
         if(!config.UseHands || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) { holdElbow = null; return false; }
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
-        Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || PhoneHandleProjection(world, out at, out _, out _) ? at : null;
+        Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
         var scale = UiScale;
         var radius = 17 * scale;
         var moved = mouse - holdElbowMouse;

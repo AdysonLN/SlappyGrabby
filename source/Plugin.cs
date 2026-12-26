@@ -87,6 +87,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly MeasuredSpots measuredSpots;
     internal readonly MeasuredTips measuredTips;
     private readonly SurfaceLook surfaceLook;
+    private readonly HandleScreen handleScreen;
     private readonly DpsSpeeds dpsSpeeds;
     private readonly SpotShifts spotShifts;
     internal readonly LineUps lineUps;
@@ -142,6 +143,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
         toysOnBodies = MakeToysOnBodies();
         surfaceLook = new SurfaceLook(overlay, picture, GhostHostReady, RpSpotUnder, IsStandIn);
+        handleScreen = new HandleScreen(PhoneLensNow);
         drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, (owner, slot) => propModels!.ModelOf(owner, slot), () => propPack!.Folder);
         propPack = new PropPack(RpBakePaths, () => leashPaths, LeashResource);
         var looks = new LooseLooks(mainConfig, filesAhead, propPack, new(PrepareLeashFiles, LooksLeft, TakeLook, SkinMaterialBytes, PathsFor, () => leashPaths));

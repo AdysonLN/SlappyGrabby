@@ -180,7 +180,7 @@ public sealed partial class Plugin {
             anyHeld |= Handle(side, hand, 22f * scale, 0xFF40D8FF);
 
             bool Handle(int s, Vector3 world, float radius, uint lit) {
-                if(!GameGui.WorldToScreen(world, out var screen) && !PhoneHandleProjection(world, out screen, out _, out _)) return false;
+                if(!GameGui.WorldToScreen(world, out var screen) && !handleScreen.PhoneHandleProjection(world, out screen, out _, out _)) return false;
                 if(phoneUp && phoneCam == 0) {
                     // Allow recovery of a wrist beyond a tight crop.
                     var viewport = ImGui.GetMainViewport();
@@ -260,41 +260,6 @@ public sealed partial class Plugin {
         Save();
     }
 
-    /// <summary>The screen's two ways at a point in the world: how many pixels a metre along each world axis moves it.</summary>
-    private bool ScreenWays(Vector3 world, out Vector3 right, out Vector3 down) {
-        if(PhoneHandleProjection(world, out _, out right, out down)) return true;
-        right = down = default;
-        if(!GameGui.WorldToScreen(world, out var at)) return false;
-        const float step = 0.05f;
-        var ok = GameGui.WorldToScreen(world + Vector3.UnitX * step, out var x) & GameGui.WorldToScreen(world + Vector3.UnitY * step, out var y)
-                 & GameGui.WorldToScreen(world + Vector3.UnitZ * step, out var z);
-        if(!ok) return false;
-        right = new Vector3(x.X - at.X, y.X - at.X, z.X - at.X) / step;
-        down = new Vector3(x.Y - at.Y, y.Y - at.Y, z.Y - at.Y) / step;
-        return right.LengthSquared() > 1e-6f && down.LengthSquared() > 1e-6f;
-    }
-
-    /// <summary>The least move in the world that keeps a point under the mouse: in the screen's plane.</summary>
-    private bool ScreenMove(Vector3 world, Vector2 mouse, out Vector3 move) {
-        move = default;
-        if(!ScreenWays(world, out var right, out var down)) return false;
-        float a11 = Vector3.Dot(right, right), a12 = Vector3.Dot(right, down), a22 = Vector3.Dot(down, down);
-        var det = a11 * a22 - a12 * a12;
-        if(MathF.Abs(det) < 1e-9f) return false;
-        move = (mouse.X * a22 - mouse.Y * a12) / det * right + (mouse.Y * a11 - mouse.X * a12) / det * down;
-        return true;
-    }
-
-    // WorldToScreen rejects off-screen samples. Use the lens plane for
-    // dragging so even a circle pinned to the edge responds at close range.
-    private bool PhoneHandleProjection(Vector3 world, out Vector2 screen, out Vector3 right, out Vector3 down) {
-        screen = default;
-        right = down = default;
-        if(PhoneLensNow() is not { } lens) return false;
-        (screen, right, down) = lens.Seen(world);
-        return float.IsFinite(screen.X) && float.IsFinite(screen.Y);
-    }
-
     internal static Vector3 InBody(SignArm arm, Vector3 worldMove, Quaternion rootTurn, Vector3 rootScale) {
         var model = Vector3.Transform(worldMove, Quaternion.Inverse(rootTurn)) / rootScale;
         return Vector3.Transform(model, Quaternion.Inverse(arm.GizmoHeading)) / arm.GizmoLength;
@@ -306,12 +271,12 @@ public sealed partial class Plugin {
         SignEditData edit, bool first) {
         if(!ScaleOk(arm, rootScale)) return;
         if(!turning) {
-            if(ScreenMove(world, mouse, out var move) && !(mirror && DragPair(who, arm, edit, InBody(arm, move, rootTurn, rootScale) * arm.GizmoLength, Quaternion.Identity, first)))
+            if(handleScreen.ScreenMove(world, mouse, out var move) && !(mirror && DragPair(who, arm, edit, InBody(arm, move, rootTurn, rootScale) * arm.GizmoLength, Quaternion.Identity, first)))
                 SetSignEdit(arm.Choice.Kind, arm.Side, edit with { Move = edit.Move + InBody(arm, move, rootTurn, rootScale) }, mirror);
             return;
         }
         // (a turn: across - round the body's up, down - round the screen's across; Shift - round the line of sight)
-        if(!ScreenWays(world, out var right, out var down)) return;
+        if(!handleScreen.ScreenWays(world, out var right, out var down)) return;
         var camRight = Vector3.Normalize(right);
         var sight = Vector3.Normalize(Vector3.Cross(right, down));
         var up = Vector3.Transform(Vector3.UnitY, frame);

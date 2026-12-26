@@ -153,15 +153,15 @@ public sealed partial class Plugin {
     private void FootHandle(nint who, int side, Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 toe, Quaternion facing, float size) {
         var mine = footDrag is { } drag && drag.Side == side;
         if((signGizmoBusy || elbowDrag != null || footDrag != null) && !mine) return;
-        Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || PhoneHandleProjection(world, out at, out _, out _) ? at : null;
+        Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
         if(Screen(ankle) is not { } at) return;
         var io = ImGui.GetIO();
         var scale = UiScale;
         var radius = 17 * scale;
         // (a toe's length on from its joint, a hand's breadth up the shin)
         var off = Vector2.Distance(io.MousePos, at) - radius;
-        var lit = HandleReady(who, side, PosePart.Foot) && ScreenWays(ankle, out var ways, out _);
-        if(lit && Screen(toe + (toe - ankle) * .45f) is { } tip && Screen(Vector3.Lerp(ankle, knee, FootBand)) is { } shin && ScreenWays(ankle, out ways, out _))
+        var lit = HandleReady(who, side, PosePart.Foot) && handleScreen.ScreenWays(ankle, out var ways, out _);
+        if(lit && Screen(toe + (toe - ankle) * .45f) is { } tip && Screen(Vector3.Lerp(ankle, knee, FootBand)) is { } shin && handleScreen.ScreenWays(ankle, out ways, out _))
             off = MathF.Min(DistanceToSegment(io.MousePos, at, tip), DistanceToSegment(io.MousePos, at, shin)) - ways.Length() * .055f * size;
         var circle = !lit || !HandleSeen(who, side, PosePart.Foot);
         var over = off <= 0;

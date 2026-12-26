@@ -999,8 +999,8 @@ public sealed partial class Plugin {
                 PluginTip.Show("Hand", null, ("Move", "LMB + drag"), ("Rotate", "RMB + drag"), ("Roll", "Shift + RMB"), ("Closer or further", "Wheel"));
             }
             if(held && io.MouseDelta != Vector2.Zero) {
-                if(!turning) changed = ScreenMove(world, io.MouseDelta, out move);
-                else if(ScreenWays(world, out var right, out var down)) {
+                if(!turning) changed = handleScreen.ScreenMove(world, io.MouseDelta, out move);
+                else if(handleScreen.ScreenWays(world, out var right, out var down)) {
                     const float degrees = MathF.PI / 180 * .45f;
                     var across = Vector3.Normalize(right);
                     turn = io.KeyShift ? Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(right, down)), io.MouseDelta.X * degrees)

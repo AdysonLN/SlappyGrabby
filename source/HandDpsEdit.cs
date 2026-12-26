@@ -74,7 +74,7 @@ public sealed partial class Plugin {
                 if(held && io.MouseDelta != Vector2.Zero) {
                     if(handGizmoTurning) {
                         if(mode == 2) TurnPat(set, io.MouseDelta, io.KeyShift);
-                    } else if(ScreenMove(world, io.MouseDelta, out var move)) MoveHandEdit(set, mode, move, a, b, c);
+                    } else if(handleScreen.ScreenMove(world, io.MouseDelta, out var move)) MoveHandEdit(set, mode, move, a, b, c);
                     if(io.KeyCtrl) MirrorHandEdit(set, HandStrokeOf(1 - side), mode);
                     handEditDirty = true;
                 } else if(hovered && io.MouseWheel != 0) {
@@ -117,7 +117,7 @@ public sealed partial class Plugin {
                 signGizmoBusy = true;
                 PluginTip.Text("Drag: swing the elbow round  -  Ctrl: the other arm mirrored");
             }
-            if(held && io.MouseDelta != Vector2.Zero && ScreenMove(elbow, io.MouseDelta, out var move)) {
+            if(held && io.MouseDelta != Vector2.Zero && handleScreen.ScreenMove(elbow, io.MouseDelta, out var move)) {
                 var axis = wrist - shoulder;
                 var center = shoulder + axis * (axis.LengthSquared() > 1e-8f ? Vector3.Dot(elbow - shoulder, axis) / axis.LengthSquared() : 0f);
                 var arm = elbow - center;

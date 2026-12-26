@@ -124,6 +124,7 @@
   GhostKept
   GrabRules
   HandleLens
+  HandleScreen
   HandPoint
   HandSeat
   IOverlayFrame

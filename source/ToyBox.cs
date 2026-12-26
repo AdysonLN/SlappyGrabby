@@ -1690,8 +1690,8 @@ public sealed partial class Plugin {
                         var first = toyGizmoFresh;
                         toyGizmoFresh = false;
                         if(!toyGizmoTurning) {
-                            if(ScreenMove(world, io.MouseDelta, out var move)) MoveToyHand(run, kind, s, edit, move, rootTurn, rootScale, first);
-                        } else if(ScreenWays(world, out var right, out var down)) {
+                            if(handleScreen.ScreenMove(world, io.MouseDelta, out var move)) MoveToyHand(run, kind, s, edit, move, rootTurn, rootScale, first);
+                        } else if(handleScreen.ScreenWays(world, out var right, out var down)) {
                             var camRight = Vector3.Normalize(right);
                             var sight = Vector3.Normalize(Vector3.Cross(right, down));
                             var up = Vector3.Transform(Vector3.UnitY, frame);

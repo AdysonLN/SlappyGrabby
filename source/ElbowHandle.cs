@@ -45,7 +45,7 @@ public sealed partial class Plugin {
         // (a knee: by its band, each way the same, or its circle)
         var arms = part == PosePart.Elbow;
         if(!arms && !ready) return true;
-        if(!ScreenWays(elbow, out var ways, out _) ||
+        if(!handleScreen.ScreenWays(elbow, out var ways, out _) ||
            toScreen(Vector3.Lerp(elbow, shoulder, ElbowBand)) is not { } above || toScreen(Vector3.Lerp(elbow, wrist, arms ? ForeBand : ElbowBand)) is not { } below) return true;
         // (the band that can't be lit - its skin still being read, the preview off: taken all along it the same, or by the circle)
         lit = ready;
@@ -65,7 +65,7 @@ public sealed partial class Plugin {
         if(renderFrame - arm.Frame > 3 || (signGizmoBusy || signGizmoDrag >= 0 || toyGizmoDrag >= 0 || elbowDrag != null) && !mine) return false;
         if(!Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
-        Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || PhoneHandleProjection(world, out at, out _, out _) ? at : null;
+        Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
         Vector3 shoulderW = World(arm.Shoulder), elbowW = World(arm.Elbow), wristW = World(arm.Wrist);
         var io = ImGui.GetIO();
         var scale = UiScale;
