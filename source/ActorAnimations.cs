@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 /// <summary>Actors locked into the animation you were in: your animation mods' files, remembered as your character loads them, lent to an actor whose
 /// mods aren't yours.</summary>
 /// <param name="actors">Every actor out: the list itself, kept by whoever makes them (Actors.cs).</param>
-internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors) {
+internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors, ActorPenumbra penumbra) {
     /// <summary>(Every frame, UI, before anything else of the actors) who you are now, for the listener.</summary>
     internal void You(nint self) => animSelf = self;
 
@@ -28,8 +28,7 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors) {
         var found = 0;
         try {
             var index = ((GameObjectStruct*)who)->ObjectIndex;
-            var all = Interface.GetIpcSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]>("Penumbra.GetGameObjectResourcePaths.V5").InvokeFunc(new[] { index });
-            if(all is not { Length: > 0 } || all[0] is not { } paths) return;
+            if(penumbra.Files(index) is not { } paths) return;
             foreach(var (actual, gamePaths) in paths) {
                 var bar = actual.LastIndexOf('|');
                 var file = bar >= 0 ? actual[(bar + 1)..] : actual;
@@ -37,7 +36,7 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors) {
                 foreach(var gamePath in gamePaths)
                     if(AnimFile(gamePath) && (animsMine.Count < 6000 || animsMine.ContainsKey(gamePath))) { animsMine[gamePath] = file; found++; }
             }
-        } catch(Exception ex) { Log.Warning($"[actor] what's loaded now couldn't be asked: {ex}"); }
+        } catch(Exception ex) { penumbra.Failed("what's loaded now couldn't be asked", ex); }
         Log.Event("actor", $"set anim: {found} modded animation files loaded on you now, {animsMine.Count} known in all");
     }
 
@@ -69,7 +68,6 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors) {
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, string GamePath)> animsAsked = new();
     private volatile nint animSelf;                                  // (you - for the listener, on whatever thread)
     private volatile nint[] animWatched = Array.Empty<nint>();       // (the actors whose loading is listened to)
-    private Dalamud.Plugin.Ipc.ICallGateSubscriber<nint, string, string, object?>? animListener;
 
     internal static bool AnimFile(string path) {
         var dot = path.LastIndexOf('.');
@@ -101,17 +99,9 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors) {
     }
 
     /// <summary>(The plugin starting) what characters load listened to - Penumbra tells, if it's there (now or later).</summary>
-    internal void ActorAnimsListen() {
-        try {
-            animListener = Interface.GetIpcSubscriber<nint, string, string, object?>("Penumbra.GameObjectResourcePathResolved");
-            animListener.Subscribe(OnPathResolved);
-        } catch(Exception ex) { animListener = null; Log.Warning($"[actor] loading can't be listened to: {ex}"); }
-    }
+    internal void ActorAnimsListen() => penumbra.Listen(OnPathResolved);
 
-    internal void ActorAnimsUnlisten() {
-        try { animListener?.Unsubscribe(OnPathResolved); } catch(Exception) { }
-        animListener = null;
-    }
+    internal void ActorAnimsUnlisten() => penumbra.Unlisten();
 
     internal void ActorAnimWatch() {
         var watched = actors.Where(a => a.Anim != 0 && a.Look is { } look && look.Collection != Guid.Empty).Select(a => a.Address).ToArray();
@@ -141,27 +131,17 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors) {
     internal void ActorLendApply(ActorOne actor) {
         if(actor.Look is not { } look || look.Collection == Guid.Empty) return;
         try {
-            if(actor.AnimsLent) PenumbraFunc<string, Guid, int, int>("Penumbra.RemoveTemporaryMod.V5", ActorAnimTag, look.Collection, ActorAnimPriority);
+            if(actor.AnimsLent) penumbra.Remove(ActorAnimTag, look.Collection, ActorAnimPriority);
             actor.AnimsLent = false;
             if(actor.AnimLent.Count == 0) return;
-            var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", ActorAnimTag, look.Collection, new Dictionary<string, string>(actor.AnimLent), string.Empty, ActorAnimPriority);
+            var added = penumbra.Add(ActorAnimTag, look.Collection, new Dictionary<string, string>(actor.AnimLent), string.Empty, ActorAnimPriority);
             actor.AnimsLent = added == 0;
             Log.Warning($"[actor] {actor.AnimLent.Count} animation paths of yours lent to {AnActor(actor)}: {added} (0: taken)");
-        } catch(Exception ex) { Log.Warning($"[actor] your animation mods couldn't be lent: {ex}"); }
+        } catch(Exception ex) { penumbra.Failed("your animation mods couldn't be lent", ex); }
     }
 
     /// <summary>Your own collection's file for a game path - none: no mod of yours changes it.</summary>
-    internal static string? MineOnDisk(string gamePath) {
-        foreach(var label in new[] { "Penumbra.ResolvePlayerPath", "Penumbra.ResolvePlayerPath.V5" }) {
-            try {
-                var file = Interface.GetIpcSubscriber<string, string>(label).InvokeFunc(gamePath);
-                return file != null && OnDisk(file) ? file : null;
-            } catch(Exception) {
-                // (that name not there: the other)
-            }
-        }
-        return null;
-    }
+    private string? MineOnDisk(string gamePath) => penumbra.Yours(gamePath) is { } file && OnDisk(file) ? file : null;
 
     /// <summary>(Every frame, UI) what the actors locked into your animation asked for and got unmodded: yours for it - by
     /// its own path, or your race's - lent too, and the animation started over to load it. (The ones your character
@@ -205,7 +185,7 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors) {
 
     internal unsafe void ActorFreeAnim(ActorOne actor) {
         if(actor.AnimsLent && actor.Look is { } look && look.Collection != Guid.Empty) {
-            try { PenumbraFunc<string, Guid, int, int>("Penumbra.RemoveTemporaryMod.V5", ActorAnimTag, look.Collection, ActorAnimPriority); } catch(Exception) { }
+            try { penumbra.Remove(ActorAnimTag, look.Collection, ActorAnimPriority); } catch(Exception ex) { penumbra.Failed("your animation mods couldn't be taken back", ex); }
         }
         actor.AnimsLent = false;
         actor.AnimLent.Clear();

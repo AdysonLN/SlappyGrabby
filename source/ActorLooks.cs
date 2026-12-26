@@ -32,8 +32,13 @@ internal sealed class ActorLook {
 /// <param name="actors">Every actor out: the list itself, kept by whoever makes them (Actors.cs).</param>
 /// <param name="clock">Seconds.</param>
 /// <param name="changed">Told when what they're called in the lists may be another.</param>
-internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations animations, OwnObjects ownObjects, Func<double> clock, Action changed) {
+internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations animations, ActorPenumbra penumbra, OwnObjects ownObjects, Func<double> clock, Action changed) {
     private const string ActorModTag = "SlappyActor";
+    private readonly ActorGlamourer glamourer = new();
+    private readonly ActorCustomize customize = new();
+
+    /// <summary>What Glamourer keeps for a name of ours forgotten: an actor given that name now doesn't come up in it.</summary>
+    internal void GlamourerForget(string name) => glamourer.Forget(name);
 
     /// <summary>A clone of you made you again, as you are now.</summary>
     internal unsafe void ActorLookRenew(ActorOne actor, float lift) {
@@ -60,8 +65,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
         var index = ((GameObjectStruct*)self.Address)->ObjectIndex;
         var look = new McdfLook { Description = "Clone of you" };
         try {
-            var all = Interface.GetIpcSubscriber<ushort[], Dictionary<string, HashSet<string>>?[]>("Penumbra.GetGameObjectResourcePaths.V5").InvokeFunc(new[] { index });
-            if(all is not { Length: > 0 } || all[0] is not { } paths) return null;
+            if(penumbra.Files(index) is not { } paths) return null;
             foreach(var (actual, gamePaths) in paths) {
                 var bar = actual.LastIndexOf('|');
                 var file = bar >= 0 ? actual[(bar + 1)..] : actual;
@@ -69,21 +73,12 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
                 foreach(var gamePath in gamePaths)
                     if(!string.Equals(file.Replace('\\', '/'), gamePath, StringComparison.OrdinalIgnoreCase)) look.Redirects[gamePath] = file;
             }
-        } catch(Exception ex) { Log.Warning($"[actor] what you're drawn with couldn't be asked: {ex}"); return null; }
+        } catch(Exception ex) { penumbra.Failed("what you're drawn with couldn't be asked", ex); return null; }
         animations.AddMine(look.Redirects);
-        try { look.Manipulations = Interface.GetIpcSubscriber<string>("Penumbra.GetPlayerMetaManipulations").InvokeFunc() ?? string.Empty; }
-        catch(Exception ex) { Log.Warning($"[actor] your mods' other changes couldn't be asked: {ex}"); }
-        try {
-            var (code, state) = Interface.GetIpcSubscriber<int, uint, (int, string?)>("Glamourer.GetStateBase64").InvokeFunc(index, 0u);
-            if(code == 0 && !string.IsNullOrEmpty(state)) look.Glamourer = state;
-        } catch(Exception ex) { Log.Warning($"[actor] Glamourer: {ex}"); }
-        try {
-            var (code, id) = Interface.GetIpcSubscriber<ushort, (int, Guid?)>("CustomizePlus.Profile.GetActiveProfileIdOnCharacter").InvokeFunc(index);
-            if(code == 0 && id is { } profile) {
-                var (got, sizes) = Interface.GetIpcSubscriber<Guid, (int, string?)>("CustomizePlus.Profile.GetByUniqueId").InvokeFunc(profile);
-                if(got == 0 && !string.IsNullOrEmpty(sizes)) look.CustomizePlus = sizes;
-            }
-        } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex}"); }
+        try { look.Manipulations = penumbra.Manipulations(); }
+        catch(Exception ex) { penumbra.Failed("your mods' other changes couldn't be asked", ex); }
+        try { look.Glamourer = glamourer.State(index); } catch(Exception ex) { glamourer.Failed("what you wear couldn't be asked", ex); }
+        try { look.CustomizePlus = customize.Sizes(index); } catch(Exception ex) { customize.Failed("your sizes couldn't be asked", ex); }
         Log.Event("actor", $"you, as a look: {look.Redirects.Count} files, other changes {(look.Manipulations.Length > 0 ? "yes" : "none")}, Glamourer {(look.Glamourer.Length > 0 ? "yes" : "none")}, sizes {(look.CustomizePlus.Length > 0 ? "yes" : "none")}");
         return look;
     }
@@ -93,24 +88,11 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
     internal void ActorLookDrop(ActorOne actor) {
         if(actor.Look is not { } look) return;
         actor.Look = null;
-        if(look.Sizes != Guid.Empty)
-            try { Interface.GetIpcSubscriber<Guid, int>("CustomizePlus.Profile.DeleteTemporaryProfileByUniqueId").InvokeFunc(look.Sizes); } catch(Exception) { }
+        customize.Delete(look.Sizes);
         ownObjects.OnceGone(() => {
-            if(look.Collection != Guid.Empty)
-                try { PenumbraFunc<Guid, int>("Penumbra.DeleteTemporaryCollection.V5", look.Collection); } catch(Exception) { }
+            penumbra.Delete(look.Collection);
             Background.Surely("actor's look deleted", () => McdfReader.DeleteFolder(look.Folder), look.Reading);
         });
-    }
-
-    /// <summary>What Glamourer keeps for a name of ours forgotten: an actor given that name later doesn't come up in it.</summary>
-    internal void GlamourerForget(string name) {
-        if(name.Length == 0) return;
-        try {
-            var answer = Interface.GetIpcSubscriber<string, ushort, uint, int>("Glamourer.DeletePlayerState").InvokeFunc(name, ushort.MaxValue, 0u);
-            Log.Event("actor", $"Glamourer told to forget \"{name}\": {answer}");
-        } catch(Exception) {
-            // (no Glamourer: nothing kept)
-        }
     }
 
     /// <summary>How long each call to another plugin took, and how much of it was compiling: the first look after the game's start holds a frame
@@ -156,13 +138,13 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
             actor.Note = string.Empty;
             try {
                 var took = new CallTimes();
-                var (made, collection) = PenumbraFunc<string, string, (int, Guid)>("Penumbra.CreateTemporaryCollection.V6", "GrabbySlappy", actor.Name);
+                var (made, collection) = penumbra.Make(actor.Name);
                 took.Done("collection");
                 if(made == 0 && collection != Guid.Empty) {
                     look.Collection = collection;
-                    var added = PenumbraFunc<string, Guid, Dictionary<string, string>, string, int, int>("Penumbra.AddTemporaryMod.V5", ActorModTag, collection, look.Read.Redirects, look.Read.Manipulations, 0);
+                    var added = penumbra.Add(ActorModTag, collection, look.Read.Redirects, look.Read.Manipulations, 0);
                     took.Done("mod");
-                    var assigned = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", collection, index, true);
+                    var assigned = penumbra.Give(collection, index);
                     took.Done("given to it");
                     Log.Warning($"[actor] {look.Read.Redirects.Count} files of the look given to Penumbra: mod {added}, collection {collection} {assigned} (0: taken){new OurText(took.Said)}");
                     if(added != 0 || assigned != 0) actor.Note = $"Penumbra didn't take its mods ({added}/{assigned}).";
@@ -170,10 +152,10 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
                     actor.AnimsLent = false;
                     if(actor.Anim != 0) { animations.ActorLendApply(actor); animations.ActorAnimWatch(); }
                     // (drawn already - Penumbra started again: once more, to load them)
-                    if(actor.Drawn) Interface.GetIpcSubscriber<int, int, object?>("Penumbra.RedrawObject.V5").InvokeAction(index, 0);
+                    if(actor.Drawn) penumbra.Redraw(index);
                 } else Log.Warning($"[actor] Penumbra made no collection for the look ({made})");
             } catch(Exception ex) {
-                Log.Warning($"[actor] Penumbra couldn't take the look's mods: {ex}");
+                penumbra.Failed("it couldn't take the look's mods", ex);
                 actor.Note = "Penumbra isn't there - shown without the file's mods.";
             }
             look.Stage = 2;
@@ -186,26 +168,25 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
             var said = new List<string>();
             if(look.Read is { Glamourer.Length: > 0 } read)
                 try {
-                    // (what it wears and its body both - not locked, not "once": Glamourer keeps it on through a redraw)
                     var took = new CallTimes();
-                    var answer = Interface.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState").InvokeFunc(read.Glamourer, index, 0u, 6ul);
+                    var answer = glamourer.Put(read.Glamourer, index);
                     took.Done("its look");
                     Log.Warning($"[actor] Glamourer answered {answer} to the look (0: taken){new OurText(took.Said)}");
                     if(answer != 0) said.Add($"Glamourer wouldn't take its look ({answer})");
-                } catch(Exception ex) { said.Add("Glamourer isn't there"); Log.Warning($"[actor] Glamourer: {ex}"); }
+                } catch(Exception ex) { said.Add("Glamourer isn't there"); glamourer.Failed("the look couldn't be put on", ex); }
             if(look.Sizes == Guid.Empty && look.Read is { CustomizePlus.Length: > 0 } sized && Objects.LocalPlayer is { } self)
                 try {
-                    var (code, profile) = Interface.GetIpcSubscriber<ushort, string, (int, Guid?)>("CustomizePlus.Profile.SetTemporaryProfileOnCharacter").InvokeFunc((ushort)index, sized.CustomizePlus);
+                    var (code, profile) = customize.Put(sized.CustomizePlus, index);
                     if(code == 0 && profile is { } put) {
                         // (taken for you after all, and put on you instead: off again at once - never left on you)
-                        var (_, mine) = Interface.GetIpcSubscriber<ushort, (int, Guid?)>("CustomizePlus.Profile.GetActiveProfileIdOnCharacter").InvokeFunc(((GameObjectStruct*)self.Address)->ObjectIndex);
+                        var (_, mine) = customize.Of(((GameObjectStruct*)self.Address)->ObjectIndex);
                         if(mine == put) {
-                            Interface.GetIpcSubscriber<Guid, int>("CustomizePlus.Profile.DeleteTemporaryProfileByUniqueId").InvokeFunc(put);
+                            customize.Delete(put);
                             said.Add("Customize+ took it for you - its sizes left off");
                             Log.Warning("[actor] Customize+ put the look's sizes on you, not the actor - taken off again");
                         } else look.Sizes = put;
                     } else Log.Warning($"[actor] Customize+ answered {code} to the look's sizes");
-                } catch(Exception ex) { Log.Warning($"[actor] Customize+: {ex}"); }
+                } catch(Exception ex) { customize.Failed("the look's sizes couldn't be put on", ex); }
             look.Stage = 3;
             look.Since = now;
             Log.Event("actor", $"look on: object {index}, named \"{new Someone(actor.Name, AnActor(actor).As)}\"");
@@ -224,11 +205,11 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
     /// while Penumbra wasn't there too. Another collection given to one since is gone as ours is, unless it was given for good: under ours, as
     /// it was.</summary>
     internal void ActorModsAgain() {
+        penumbra.StartedAgain();
         foreach(var actor in actors) {
             if(actor.Name.Length == 0 || actor.Look is not { Stage: > 1 } look) continue;
             // (made in the new one already, in the moment before it said so: not left in it)
-            if(look.Collection != Guid.Empty)
-                try { PenumbraFunc<Guid, int>("Penumbra.DeleteTemporaryCollection.V5", look.Collection); } catch(Exception) { }
+            penumbra.Delete(look.Collection);
             look.Collection = Guid.Empty;
             look.OthersCollection = false;
             look.Stage = 1;
@@ -241,6 +222,8 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
     /// once more, and its sizes if those are gone.</summary>
     internal void ActorLooksAgain(bool worn, bool sizes) {
         if(!worn && !sizes) return;
+        if(worn) glamourer.StartedAgain();
+        if(sizes) customize.StartedAgain();
         foreach(var actor in actors) {
             if(actor.Name.Length == 0 || actor.Look is not { } look) continue;
             if(sizes) look.Sizes = Guid.Empty;
@@ -263,22 +246,22 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
         // time, the two took turns drawing it again, on and on)
         if(look.Collection != Guid.Empty && !look.OthersCollection)
             try {
-                var (valid, _, (id, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(index);
+                var (valid, id) = penumbra.Has(index);
                 if(valid && id != look.Collection && look.Checks > 1) {
                     look.OthersCollection = true;
                     Log.Warning($"[actor] {AnActor(actor)} was given another collection - left on it");
                 } else if(valid && id != look.Collection) {
-                    var assigned = PenumbraFunc<Guid, int, bool, int>("Penumbra.AssignTemporaryCollection.V5", look.Collection, index, true);
-                    Interface.GetIpcSubscriber<int, int, object?>("Penumbra.RedrawObject.V5").InvokeAction(index, 0);
+                    var assigned = penumbra.Give(look.Collection, index);
+                    penumbra.Redraw(index);
                     redrawn = true;
                     Log.Warning($"[actor] {AnActor(actor)} wasn't drawn with its own mods - given them again ({assigned}) and drawn again");
                 }
-            } catch(Exception ex) { Log.Warning($"[actor] Penumbra couldn't be asked about it: {ex}"); }
+            } catch(Exception ex) { penumbra.Failed("whose mods an actor has couldn't be asked", ex); }
         if(read.Glamourer.Length > 0)
             try {
-                var answer = Interface.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState").InvokeFunc(read.Glamourer, index, 0u, 6ul);
+                var answer = glamourer.Put(read.Glamourer, index);
                 Log.Warning($"[actor] {AnActor(actor)}: its look put on again ({answer}){(redrawn ? ", after drawing it again" : string.Empty)}");
-            } catch(Exception) { }
+            } catch(Exception ex) { glamourer.Failed("the look couldn't be put on again", ex); }
         look.Since = clock();
     }
 }
