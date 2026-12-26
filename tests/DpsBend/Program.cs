@@ -187,9 +187,14 @@ internal static unsafe class Program {
     private static object Default(int which) => h.Call("DpsDefault", which)!;
     private static object Tits => h.Get("DpsTitsSpot")!;
 
-    private static void Apply() => h.Call("ApplyDps");
-    private static void Learn(nint who) => h.Call("DpsMeasureAfter", who);
-    private static IDictionary Metres => (IDictionary)h.Get("dpsShaftMetres")!;
+    // (what a class of it keeps to itself)
+    private static object Its(string one) => h.Get(one)!;
+    private static object? In(object one, string field) => Headless.Field(one.GetType(), field)!.GetValue(one);
+    private static object? Do(object one, string method, params object?[] args) => one.GetType().GetMethods(Headless.Any).Single(m => m.Name == method && m.GetParameters().Length == args.Length).Invoke(one, args);
+
+    private static void Apply() => Do(Its("dpsBender"), "Apply");
+    private static void Learn(nint who) => Do(In(Its("dpsBender"), "after")!, "Measure", who);
+    private static IDictionary Metres => (IDictionary)In(Its("dpsBender"), "metresNow")!;
     private static float[] Spot(nint who, int which, object hole) {
         object?[] args = [who, which, hole, null, null, null, null, null, null];
         return (bool)h.Call("DpsHoleWorld", args)! ? args[3..].SelectMany(v => V((Vector3)v!)).ToArray() : [];

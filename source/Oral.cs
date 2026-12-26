@@ -354,12 +354,12 @@ public sealed partial class Plugin {
         inReach = false;
         using var timing = Time("oral: bob goal");
         // (how long it is: as the bend last measured it - not bent yet, not known)
-        if(!dpsShaftMetres.TryGetValue(from, out var length) || !(length > 0.01f) || !float.IsFinite(length)) { oralBobMiss = "the shaft not measured yet"; return false; }
+        if(!dpsBender.Metres(from, out var length) || !(length > 0.01f) || !float.IsFinite(length)) { oralBobMiss = "the shaft not measured yet"; return false; }
         var pose = Pose(from, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(from, out var rootAt, out var rootTurn, out var rootScale)) { oralBobMiss = "the shaft's owner not posed"; return false; }
         // the shaft's base: as the game has it (not the last bend)
         if(!DpsChain(from, out var chain) || chain.Length == 0 || !PeekModel(pose, chain[0], out var bone)) { oralBobMiss = "no shaft base"; return false; }
-        var model = ToVector(ShaftStart(HandBody(from), chain[0], bone).Translation);
+        var model = ToVector(dpsBender.StartOf(HandBody(from), chain[0], bone).Translation);
         var baseAt = rootAt + Vector3.Transform(model * rootScale, rootTurn);
         // the mouth now: where the shaft goes in, and where a lean puts the lips
         if(!DpsHoleWorld(on, 2, run.MouthHole, out var entry, out var way)) { oralBobMiss = "no mouth spot"; return false; }

@@ -105,6 +105,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         propFaces = new PropFaces(() => rpScene, () => rpItems.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
         propEffects = MakePropEffects();
         holeSpots = MakeHoleSpots();
+        shaftNotes = new ShaftNotes(JiggleNote, openHoles.Note, openMouths.Note);
+        dpsRecording = new DpsRecording(scene);
+        dpsBender = MakeDpsBender();
         drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, RpModelOf, () => rpFolder);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
             new(LooseZone, LooseMay, LooseReady, LooseDoubt, LooseFilesGone, LooseGiven, RpType, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.Arrived, LooseBack, () => rpTestN > 0));
@@ -213,7 +216,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         });
         SkinDropped += skinNow.Drop;
         SkinDropped += who => {
-            dpsTips.Remove(who);
+            dpsBender.ForgetTip(who);
             toyNippleRest.Remove(who);
             ringSkins.Remove(who);
             hairSets.TryRemove(who, out _);

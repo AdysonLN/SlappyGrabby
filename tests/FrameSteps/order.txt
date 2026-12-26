@@ -52,7 +52,7 @@ Bones | dangle | () => ApplyDangle(false)
 Bones | limits | ApplyJointLimits
 Bones | tipsy late | TipsyLate
 Bones | trace: dangle+limits | () => HeadTrace("dangle+limits")
-Bones | dps: pose | ApplyDps
+Bones | dps: pose | dpsBender.Apply
 Bones | dps prop | ApplyDpsProp
 Bones | remote toys: pose | ApplyRemoteToys
 Bones | toybox: pose | ApplyToybox

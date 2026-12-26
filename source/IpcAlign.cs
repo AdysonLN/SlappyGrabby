@@ -25,7 +25,6 @@ public sealed partial class Plugin {
     private const int AlignAskedFrames = 300;   // (not asked about for this many frames: not measured any more)
     private readonly ConcurrentDictionary<(nint Doer, nint Other, int Action), AlignJob> ipcAlignJobs = ByAddress.Shared<(nint Doer, nint Other, int Action), AlignJob>(k => k.Doer, k => k.Other);
     private readonly ConcurrentDictionary<(nint Doer, nint Other, int Action), (int Frame, Vector3 From, Vector3 To)> ipcAlignSeen = ByAddress.Shared<(nint Doer, nint Other, int Action), (int Frame, Vector3 From, Vector3 To)>(k => k.Doer, k => k.Other);
-    private readonly ConcurrentDictionary<nint, int> dpsBentAt = ByAddress.Shared<int>();   // (each shaft: the last frame it was bent)
 
     /// <summary>The two points as last drawn. The first time a pair's asked about: not yet - from the next frame on.</summary>
     private (bool Ok, float Fx, float Fy, float Fz, float Tx, float Ty, float Tz) IpcAlignPoints(int doerIndex, int otherIndex, int action) {
@@ -66,7 +65,6 @@ public sealed partial class Plugin {
 
     /// <summary>(The bone update, first - with the line-ups) the pairs asked about: measured.</summary>
     private void IpcAlignRender() {
-        ByAddress.MakeRoom(dpsBentAt, 64);
         if(ipcAlignJobs.IsEmpty) { if(!ipcAlignSeen.IsEmpty) ipcAlignSeen.Clear(); return; }
         foreach(var (key, job) in ipcAlignJobs) {
             if(renderFrame - job.Asked > AlignAskedFrames || !ObjectAlive(key.Doer) || !ObjectAlive(key.Other)) { ipcAlignJobs.TryRemove(key, out _); ipcAlignSeen.TryRemove(key, out _); continue; }
@@ -87,7 +85,7 @@ public sealed partial class Plugin {
         Vector3 model;
         switch(part) {
             case AlignPart.Shaft:
-                if(!AlignBone(actor, body, pose, LineUpShaft(which)[0], Crouching.ShiftHips, dpsBentAt.TryGetValue(actor, out var bent) && bent >= renderFrame - 2, out model, out _, out _)) return false;
+                if(!AlignBone(actor, body, pose, LineUpShaft(which)[0], Crouching.ShiftHips, dpsBender.BentLately(actor), out model, out _, out _)) return false;
                 break;
             case AlignPart.Pussy or AlignPart.Anus:
                 var spot = part == AlignPart.Pussy ? 0 : 1;

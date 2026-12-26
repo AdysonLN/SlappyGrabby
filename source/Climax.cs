@@ -276,7 +276,7 @@ public sealed partial class Plugin {
                 if(setUp != null && ClickedTipWorld(actor, setUp, out at)) return true;
                 // (the very end of its skin: as far past the last joint as its model goes - against the shaft as it rests,
                 // so a soft, shorter one's tip is still where its skin ends)
-                var past = dpsTips.TryGetValue(actor, out var tips) ? tips.Past[chain == chains[0] ? 0 : 1] : 0f;
+                var past = dpsBender.TipPast(actor, chain == chains[0] ? 0 : 1);
                 if(past <= 0f) past = 0.12f;
                 // (its length hard - as drawn, Customize+ and all: a soft one's shortened, so taken back out of that)
                 var restLength = length;
@@ -299,7 +299,7 @@ public sealed partial class Plugin {
                 // leaves it where it was)
                 if(measured) opening += drawnBy;
                 else {
-                    var skinPast = dpsTips.TryGetValue(actor, out var flaccidTips) ? flaccidTips.Past[1] : 0f;
+                    var skinPast = dpsBender.TipPast(actor, 1);
                     opening = end + dir * length * (skinPast > 0.05f ? skinPast : FlaccidTipPast);
                     // (its owner's clicked tip: right there - not just as far along)
                     // (read on the bone update: before the game's own physics swings the soft shaft - moved as its end is
@@ -393,9 +393,9 @@ public sealed partial class Plugin {
         // (yours kept read - looked at twice a second, read again only when what's worn changes: a penis put on or taken
         // off shows at once, not at the next DPS)
         if(config.DpsOn || stroking || ClimaxOn) RequestSkin(self.Address);
-        if(tipDripAt > 0 || (stringSpot == 2 && stringActor == 0)) DpsLearnTip(self.Address);   // (the drip off the tip: where its skin ends)
-        if(remoteTipDripAt > 0 && remoteTipDripWho != 0) DpsLearnTip(remoteTipDripWho);   // (a pair's, to come: theirs)
-        else if(stringSpot == 2 && stringActor != 0) DpsLearnTip(stringActor);
+        if(tipDripAt > 0 || (stringSpot == 2 && stringActor == 0)) dpsBender.LearnTip(self.Address);   // (the drip off the tip: where its skin ends)
+        if(remoteTipDripAt > 0 && remoteTipDripWho != 0) dpsBender.LearnTip(remoteTipDripWho);   // (a pair's, to come: theirs)
+        else if(stringSpot == 2 && stringActor != 0) dpsBender.LearnTip(stringActor);
         // (in a DPS: yours and theirs read - and read again as gear changes - which penis each wears)
         foreach(var a in DpsSpeedGroup()) RequestSkin(a);
         // (in a DPS - giving or taking: the heart plays the climax sequence for everyone in it - and theirs, a pair pressing it)

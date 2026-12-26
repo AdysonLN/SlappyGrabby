@@ -89,7 +89,7 @@ public sealed partial class Plugin {
                 new("limits", ApplyJointLimits),
                 new("tipsy late", TipsyLate),
                 new("trace: dangle+limits", () => HeadTrace("dangle+limits")),
-                new("dps: pose", ApplyDps),
+                new("dps: pose", dpsBender.Apply),
                 new("dps prop", ApplyDpsProp),
                 new("remote toys: pose", ApplyRemoteToys),
                 new("toybox: pose", ApplyToybox),

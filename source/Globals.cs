@@ -26,3 +26,5 @@ global using static GrabbySlappy.TongueRig;
 global using static GrabbySlappy.OpenMouths;
 global using static GrabbySlappy.MouthSounds;
 global using static GrabbySlappy.HoleSpots;
+global using static GrabbySlappy.DpsBender;
+global using static GrabbySlappy.ShaftPath;

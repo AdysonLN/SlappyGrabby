@@ -147,7 +147,7 @@ public sealed partial class Plugin {
             said.Append(" goal ").Append(Mm(run.Goal - rootAt));
             if(!run.Lick) said.Append(" base ").Append(Mm(run.Base - rootAt)).Append(" entry ").Append(Mm(run.Entry - rootAt))
                 .Append(FormattableString.Invariant($" fix {run.DepthFix * 1000f:0.0} settled {run.Settled:0.0}"))
-                .Append(FormattableString.Invariant($" shaft {(dpsShaftMetres.TryGetValue(key.From, out var eased) ? eased * 1000f : -1f):0.0} (measured {(dpsShaftRaw.TryGetValue(key.From, out var raw) ? raw * 1000f : -1f):0.0})"));
+                .Append(FormattableString.Invariant($" shaft {(dpsBender.Metres(key.From, out var eased) ? eased * 1000f : -1f):0.0} (measured {(dpsBender.MetresRaw(key.From, out var raw) ? raw * 1000f : -1f):0.0})"));
             said.Append("; ");
         }
         if(kissLipsSteady.TryGetValue(actor, out var lips) && lips.Frame == renderFrame) said.Append("lips ").Append(Mm(lips.Local)).Append(" (read ").Append(Mm(lips.Raw)).Append("); ");

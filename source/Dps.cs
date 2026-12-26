@@ -129,6 +129,14 @@ public sealed partial class Plugin {
         return true;
     }
 
+    // ---- the bend (DpsBend.cs)
+
+    private readonly ShaftNotes shaftNotes;
+    private readonly DpsRecording dpsRecording;
+    private readonly DpsBender dpsBender;
+    private DpsBender MakeDpsBender() => new(scene, holeSpots, dpsRecording, shaftNotes, new(OralOnPussy, (from, on) => !(titsLead.TryGetValue(from, out var lead) && lead != on) && titsBent.Add(from), carryPosed.Contains,
+        CarryLooseWithin, measuredTips.Past, openMouths.Room, DpsKnot, DemoThrustNote, holeFits.Note));
+
     // (for the parts of Plugin that ask: each one's own class is handed holeSpots)
     private DpsHole DpsHoleFor(nint actor, int which) => holeSpots.For(actor, which);
     private bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way) => holeSpots.World(actor, which, hole, out at, out way);
@@ -215,7 +223,7 @@ public sealed partial class Plugin {
             return true;
         }
         if(first == "dps" && parts.Length >= 2 && parts[1].Equals("log", StringComparison.OrdinalIgnoreCase)) {
-            DpsLogStart(parts.Length >= 3 && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds) ? seconds : 3f);
+            dpsRecording.Start(parts.Length >= 3 && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds) ? seconds : 3f);
             return true;
         }
         if(arg.Equals("dps", StringComparison.OrdinalIgnoreCase)) { OpenDps(); return true; }   // (its window - GPose: the GPose window's)
@@ -754,13 +762,12 @@ public sealed partial class Plugin {
         TitsLeadsFind();
         if(!Client.IsGPosing) dpsBeforeGpose = scene.Dps;   // (what's going, should GPose come next - GposeScene.cs)
         DpsWindowFollow(self.Address);
-        foreach(var (shaft, on, which, _) in active) { DpsLearnTip(shaft); DpsMeasureAfter(shaft); if(which == 2) openMouths.MeasureRoom(on); }
-        DpsLogTick();
+        foreach(var (shaft, on, which, _) in active) { dpsBender.Learn(shaft); if(which == 2) openMouths.MeasureRoom(on); }
+        dpsRecording.Tick();
         SoftLogTick();
         using var lentGoing = Spare.Set(out HashSet<nint> going);
         foreach(var (shaft, _, _, _) in active) going.Add(shaft);
-        foreach(var key in dpsLeft.Keys) if(!going.Contains(key)) { dpsLeft.Remove(key); dpsAfter.Remove(key); dpsAcrossAfter.Remove(key); }
-        foreach(var key in dpsWeight.Keys) if(!going.Contains(key)) dpsWeight.Remove(key);
+        dpsBender.KeepOnly(going);
         // (whoever stopped asking: their "once" is used up)
         foreach(var uid in dpsOnce) if(!OnceOn('d', uid, remotes.TryGetValue(uid, out var r) && DpsLinked(r.Dps, mine))) dpsOnce.Remove(uid);
         if(dpsOnceFor.Count > 0) dpsOnceFor.RemoveWhere(d => !dpsOnce.Contains(d.Uid));

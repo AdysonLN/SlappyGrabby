@@ -108,11 +108,11 @@ public sealed partial class Plugin {
     /// <summary>How far down (the crouch's own level) puts the cleavage where the shaft's stroke has its middle: knees
     /// bent for a little, on the knees for more, sat back toward the heels for the most. Null: not measured yet.</summary>
     private unsafe float? TitsCrouchLevel(nint from, nint on) {
-        if(!dpsShaftMetres.TryGetValue(from, out var length) || !(length > 0.01f) || !float.IsFinite(length)) return null;
+        if(!dpsBender.Metres(from, out var length) || !(length > 0.01f) || !float.IsFinite(length)) return null;
         var pose = Pose(from, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(from, out var rootAt, out var rootTurn, out var rootScale)) return null;
         if(!DpsChain(from, out var chain) || chain.Length == 0 || !PeekModel(pose, chain[0], out var bone)) return null;
-        var baseAt = rootAt + Vector3.Transform(ToVector(ShaftStart(HandBody(from), chain[0], bone).Translation) * rootScale, rootTurn);
+        var baseAt = rootAt + Vector3.Transform(ToVector(dpsBender.StartOf(HandBody(from), chain[0], bone).Translation) * rootScale, rootTurn);
         if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) return null;
         var along = SafeNormal(way, Vector3.UnitY);
         var down = spot.Y - (baseAt.Y + along.Y * length * 0.5f * (TitsFrom + TitsTo));
@@ -193,7 +193,7 @@ public sealed partial class Plugin {
                 var bobbed = TitsTorsoBob(on, w, run.Stroke);
                 if(LoggingOn && (DateTime.UtcNow - titsTickLogged).TotalSeconds >= 0.25) {
                     titsTickLogged = DateTime.UtcNow;
-                    var shaft = dpsShaftMetres.TryGetValue(run.From, out var len) ? len : -1f;
+                    var shaft = dpsBender.Metres(run.From, out var len) ? len : -1f;
                     var spotOk = DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spotW, out var wayW, out _, out var insideW);
                     var skin = titsCleavage.TryGetValue(on, out var cl) ? $"{cl.X * 100:0.0}/{cl.Y * 100:0.0}/{cl.Z * 100:0.0}" : "none (bones)";
                     Log.Trace("tits", $"tick on={on:X} w={w:0.00} phase={run.Phase:0.00} reach={run.Reach * 100:0.0}cm shaft={shaft * 100:0.0}cm torso={bobbed} spot={(spotOk ? $"{spotW.X:0.000}/{spotW.Y:0.000}/{spotW.Z:0.000}" : "none")} way={wayW.X:0.00}/{wayW.Y:0.00}/{wayW.Z:0.00} inside={insideW.X:0.000}/{insideW.Y:0.000}/{insideW.Z:0.000} cleavage(chest axes,cm)={skin} pulled={(titsPullLogged ?? "-")}");
@@ -218,11 +218,11 @@ public sealed partial class Plugin {
     private unsafe bool TitsGoal(nint from, nint on, TitsRun run, bool fresh, out Vector3 goal, out bool inReach, out Vector3 legsAt, out Vector3 stroke, out Vector3 facing) {
         goal = legsAt = stroke = facing = default;
         inReach = false;
-        if(!dpsShaftMetres.TryGetValue(from, out var length) || !(length > 0.01f) || !float.IsFinite(length)) { titsMiss = "the shaft not measured yet"; return false; }
+        if(!dpsBender.Metres(from, out var length) || !(length > 0.01f) || !float.IsFinite(length)) { titsMiss = "the shaft not measured yet"; return false; }
         var pose = Pose(from, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(from, out var rootAt, out var rootTurn, out var rootScale)) { titsMiss = "the shaft's owner not posed"; return false; }
         if(!DpsChain(from, out var chain) || chain.Length == 0 || !PeekModel(pose, chain[0], out var bone)) { titsMiss = "no shaft base"; return false; }
-        var model = ToVector(ShaftStart(HandBody(from), chain[0], bone).Translation);
+        var model = ToVector(dpsBender.StartOf(HandBody(from), chain[0], bone).Translation);
         var baseAt = rootAt + Vector3.Transform(model * rootScale, rootTurn);
         if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) { titsMiss = "no cleavage"; return false; }
         if(!KissMouthWorld(on, out var lips)) { titsMiss = "no lips"; return false; }
