@@ -80,7 +80,8 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("Anus##driptest")) p.DripTestStart(1);
             ImGui.SameLine();
-            UiToggle("Keep dripping##driptest", ref p.dripLoop);
+            var dripLoop = p.DripLoop;
+            if(UiToggle("Keep dripping##driptest", ref dripLoop)) p.LoopDrips(dripLoop);
             if(p.DripTestBusy) { ImGui.SameLine(); if(ImGui.Button("Stop##driptest")) p.DripTestStop(); }
             // (a flood: pushed out of a hole)
             ImGui.BeginDisabled(p.ClimaxOn);
@@ -105,7 +106,8 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("Anus##stringdrip")) p.StringDripStart(1);
             ImGui.SameLine();
-            UiToggle("Keep going##stringdrip", ref p.stringLoop);
+            var stringLoop = p.StringLoop;
+            if(UiToggle("Keep going##stringdrip", ref stringLoop)) p.LoopStrings(stringLoop);
             if(p.StringDripOn) { ImGui.SameLine(); if(ImGui.Button("Stop##stringdrip")) p.StringDripStop(); }
             // (the new fluids: squirting out of the pussy, milk out of both nipples)
             ImGui.AlignTextToFramePadding();

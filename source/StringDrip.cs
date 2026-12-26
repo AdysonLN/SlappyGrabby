@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     internal sealed class StringBit { public Vector3 At, Was; }
 
     private int stringSpot = -1;                  // (0 pussy, 1 anus - -1 off)
-    internal bool stringLoop;
+    private bool stringLoop;
     private double stringLastAt, stringUntil;
     private float stringSeg, stringSnapAt, stringFloor = float.NaN, stringMass, stringFallFloor = float.NaN;
     private double stringFloorAt;
@@ -29,12 +29,20 @@ public sealed partial class Plugin {
     internal static StringBit[] MakeStringBits(int n) { var a = new StringBit[n]; for(var i = 0; i < n; i++) a[i] = new StringBit(); return a; }
 
     internal bool StringDripOn => stringSpot >= 0;
+    internal bool StringLoop => stringLoop;
+    internal void LoopStrings(bool on) => stringLoop = on;
     internal void StringDripStart(int spot) { stringActorAsk = 0; stringAsk = Math.Clamp(spot, 0, 2); }   // (2: your penis's tip)
     // (a pair's: after they came, not inside - their tip drips on your screen too, as yours does on theirs)
     private nint stringActor, stringActorAsk, remoteTipDripWho;
-    internal double remoteTipDripAt = -1;
+    private double remoteTipDripAt = -1;
     internal void RemoteTipDripAfter(nint actor, double at) { remoteTipDripWho = actor; remoteTipDripAt = at; }
-    internal double tipDripAt = -1;   // (after you come, not inside: the tip drips stringy - from then)
+    private double tipDripAt = -1;   // (after you come, not inside: the tip drips stringy - from then)
+    private void TipDripAfter(double at) => tipDripAt = at;
+
+    // (learn the tip before it starts dripping, and while it drips)
+    private bool TipDripping => tipDripAt > 0 || (stringSpot == 2 && stringActor == 0);
+    private nint RemoteDrippingTip => remoteTipDripAt > 0 && remoteTipDripWho != 0 ? remoteTipDripWho : stringSpot == 2 ? stringActor : 0;
+
     /// <summary>A pair's hole drips stringy: shown on theirs (yours going: not).</summary>
     private void StringDripFor(nint actor, int spot) { if(actor != 0 && stringSpot < 0 && stringAsk == -1) { stringActorAsk = actor; stringAsk = Math.Clamp(spot, 0, 1); } }
     internal void StringDripStop() { stringLoop = false; stringAsk = -2; }

@@ -181,7 +181,7 @@ public sealed partial class Plugin {
         DrawBodyView();
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
             // (not played for you: let go of - not piling up, and all played at once later)
-            climaxAsked.Clear(); remoteClimaxes.Clear(); remoteFloods.Clear(); gposeFloods.Clear(); otherClimaxAsked.Clear();
+            climaxAsked.Clear(); remoteClimaxes.Clear(); ForgetQueuedFloods(); otherClimaxAsked.Clear();
             heartCan = heartPressed = 0;
             return;
         }
@@ -203,9 +203,8 @@ public sealed partial class Plugin {
         // (yours kept read - looked at twice a second, read again only when what's worn changes: a penis put on or taken
         // off shows at once, not at the next DPS)
         if(config.DpsOn || stroking || ClimaxOn) RequestSkin(self.Address);
-        if(tipDripAt > 0 || (stringSpot == 2 && stringActor == 0)) dpsBender.LearnTip(self.Address);   // (the drip off the tip: where its skin ends)
-        if(remoteTipDripAt > 0 && remoteTipDripWho != 0) dpsBender.LearnTip(remoteTipDripWho);   // (a pair's, to come: theirs)
-        else if(stringSpot == 2 && stringActor != 0) dpsBender.LearnTip(stringActor);
+        if(TipDripping) dpsBender.LearnTip(self.Address);   // (the drip off the tip: where its skin ends)
+        if(RemoteDrippingTip is var who and not 0) dpsBender.LearnTip(who);
         // (in a DPS: yours and theirs read - and read again as gear changes - which penis each wears)
         foreach(var a in dpsSpeeds.Group()) RequestSkin(a);
         // (in a DPS - giving or taking: the heart plays the climax sequence for everyone in it - and theirs, a pair pressing it)
@@ -268,7 +267,7 @@ public sealed partial class Plugin {
         climaxStartInside = inside;
         if(SelfActor() is { } aimer && !inside) cumAim.CumAimStarted(aimer.Address, climaxStartCount);
         if(SelfActor() is { } self) { PenisCame(self.Address); if(inside) { openHoles.CameIn(self.Address); MarkGposeFilled(self.Address); } }
-        if(!inside && !caged) tipDripAt = clock.Elapsed.TotalSeconds + ClimaxLength;   // (after: the tip drips stringy, 30 to 60 seconds)
+        if(!inside && !caged) TipDripAfter(clock.Elapsed.TotalSeconds + ClimaxLength);   // (after: the tip drips stringy, 30 to 60 seconds)
         climaxAt = clock.Elapsed.TotalSeconds;
         climaxPulseNext = 0;
         shots.ClimaxStarted(climaxAt, mine: true);

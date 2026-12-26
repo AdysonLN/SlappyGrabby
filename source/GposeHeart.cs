@@ -24,6 +24,18 @@ public sealed partial class Plugin {
 
     private bool GposeActorFilled(nint actor) => actor != 0 && gposeFilled.TryGetValue(actor, out var f) && (f[0] || f[1]);
 
+    private int PushOutHole(nint actor) => gposeFilled.TryGetValue(actor, out var f) ? (f[1] ? 1 : 0) : -1;
+
+    private void ActorPushedOut(nint actor, int hole) {
+        if(gposeFilled.TryGetValue(actor, out var f)) f[hole] = false;
+        FillDripStop(actor, hole);
+    }
+
+    private void ForgetFills() {
+        gposeFilled.Clear();
+        fillDrips.Clear();
+    }
+
     /// <summary>Whoever this one's in now - their pussy or anus filled, and dripping from it a while (yours: done where
     /// you're filled; a pair's: their own plugin drips theirs and sends it - GPose, or no plugin of their own: here).</summary>
     private void MarkGposeFilled(nint giver) {
@@ -54,12 +66,12 @@ public sealed partial class Plugin {
     private void FillDripStop(nint actor, int hole) => fillDrips.TryRemove((actor, hole), out _);
 
     /// <summary>(The bone update) the filled holes dripping - one drip going at a time, so one started a frame.</summary>
-    private void StepFillDrips(double now) {
+    private void StepFillDrips(double now, bool flooding, int ropeHole) {
         if(fillDrips.IsEmpty) return;
         var me = SelfActor()?.Address ?? 0;
         foreach(var (key, (until, next)) in fillDrips) {
             if(now > until || !config.Enabled || (key.Actor != me && !ObjectAlive(key.Actor))) { fillDrips.TryRemove(key, out _); continue; }
-            if(now < next || DripTestBusy || StringDripOn || FloodOn || (key.Actor == me && pullHole == key.Hole)) continue;
+            if(now < next || DripTestBusy || StringDripOn || flooding || (key.Actor == me && ropeHole == key.Hole)) continue;
             if(key.Actor == me && !Client.IsGPosing) {
                 if(SelfLalafell || MyHole(key.Hole) is not { Set: true }) { fillDrips.TryRemove(key, out _); continue; }
                 DripTestStart(key.Hole);
@@ -93,14 +105,11 @@ public sealed partial class Plugin {
 
     /// <summary>(The heart's Push out, a GPose actor targeted) theirs pushed out - the anus first, if both. False: not.</summary>
     private bool GposeActorPushOut(nint actor) {
-        if(!gposeFilled.TryGetValue(actor, out var f)) return false;
-        var hole = f[1] ? 1 : 0;
+        var hole = PushOutHole(actor);
+        if(hole < 0) return false;
         if(DpsHoleFor(actor, hole) is not { Set: true }) { Say("[Slappy & Grabby] set up that hole first (Configure Holes)"); return false; }
-        // (another's asked for just now and not begun, or waiting: this one after it - CumFlood.cs)
-        if(floodRestart >= 0 || !gposeFloods.IsEmpty) gposeFloods.Enqueue((actor, hole));
-        else { floodExtremeNext = false; pendingFloodActor = actor; floodRestart = hole; }
-        f[hole] = false;
-        FillDripStop(actor, hole);
+        AskActorFlood(actor, hole);
+        ActorPushedOut(actor, hole);
         return true;
     }
 

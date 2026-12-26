@@ -31,13 +31,16 @@ public sealed partial class Plugin {
     }
 
     private readonly DripSet[] dripSets = { new(), new(), new() };
-    internal int dripSpot;                 // (0 pussy, 1 anus)
-    internal bool dripLoop;                // (keeps dripping, set after set)
+    private int dripSpot;                  // (0 pussy, 1 anus)
+    private bool dripLoop;                 // (keeps dripping, set after set)
     private double dripUntil;              // (the stand-in kept till then)
     private int dripStarts;                // (drips asked for, still to start)
     private double dripNextStart;
     private double dripLastAt;
     private readonly Random dripRandom = new();
+
+    internal bool DripLoop => dripLoop;
+    internal void LoopDrips(bool on) => dripLoop = on;
 
     /// <summary>The button: a few drips out of the spot, one after another.</summary>
     internal void DripTestStart(int spot) {

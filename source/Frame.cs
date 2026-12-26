@@ -11,8 +11,7 @@ public sealed partial class Plugin {
             if(posing) actorSettings.Enter();
             // (going in: the stand-ins showed up as nameless actors. Coming out: the fluid isn't where it was)
             keptFluid.AskCleanAll();
-            gposeFilled.Clear();
-            fillDrips.Clear();
+            ForgetFills();
         }
         actorSettings.Update(posing);
         if(posing) GposePairsFind();

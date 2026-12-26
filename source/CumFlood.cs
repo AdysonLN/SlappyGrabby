@@ -43,9 +43,7 @@ public sealed partial class Plugin {
         if(SelfLalafell || SelfActor() is null) return false;
         hole = Math.Clamp(hole, 0, 1);
         if(MyHole(hole) is not { Set: true }) return false;
-        floodExtremeNext = extreme;
-        pendingFloodActor = 0;
-        floodRestart = hole;
+        SetPendingFlood(0, hole, extreme);
         if(hole == 1) bellies.BellyFillEmpty();   // (pushed out: the belly goes down)
         // (sent: your pairs' plugins show it too, out of your hole)
         floodSentCount++; floodSentHole = hole; floodSentExtreme = extreme;
@@ -59,6 +57,23 @@ public sealed partial class Plugin {
     private readonly System.Collections.Concurrent.ConcurrentQueue<(RemotePlayer Remote, int Hole, bool Extreme)> remoteFloods = new();
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Actor, int Hole)> gposeFloods = new();   // (actors' push-outs asked for with another's still to begin)
+
+    private void ForgetQueuedFloods() {
+        remoteFloods.Clear();
+        gposeFloods.Clear();
+    }
+
+    /// <summary>An actor's push-out waits behind any already asked for but not yet begun.</summary>
+    private void AskActorFlood(nint actor, int hole) {
+        if(floodRestart >= 0 || !gposeFloods.IsEmpty) gposeFloods.Enqueue((actor, hole));
+        else SetPendingFlood(actor, hole, false);
+    }
+
+    private void SetPendingFlood(nint actor, int hole, bool extreme) {
+        floodExtremeNext = extreme;
+        pendingFloodActor = actor;
+        floodRestart = hole;
+    }
 
     private string FloodSyncState() => floodSentCount == 0 || SelfLalafell ? string.Empty :
         $",\"fd\":[{floodSentCount},{floodSentHole},{(floodSentExtreme ? 1 : 0)}]";
@@ -76,17 +91,13 @@ public sealed partial class Plugin {
         // (...and your actors', asked for together: one after the other)
         while(!FloodOn && floodRestart < 0 && gposeFloods.TryDequeue(out var g)) {
             if(!ObjectAlive(g.Actor) || !config.Enabled || DpsHoleFor(g.Actor, g.Hole) is not { Set: true }) continue;
-            floodExtremeNext = false;
-            pendingFloodActor = g.Actor;
-            floodRestart = g.Hole;
+            SetPendingFlood(g.Actor, g.Hole, false);
         }
         while(!FloodOn && floodRestart < 0 && remoteFloods.TryDequeue(out var f)) {
             var who = f.Remote.Owner;
             if(who == 0 || !ObjectAlive(who) || DrawnLalafell(who) || !config.Enabled) continue;
             if(DpsHoleFor(who, f.Hole) is not { Set: true }) continue;
-            floodExtremeNext = f.Extreme;
-            pendingFloodActor = who;
-            floodRestart = f.Hole;
+            SetPendingFlood(who, f.Hole, f.Extreme);
         }
     }
 
