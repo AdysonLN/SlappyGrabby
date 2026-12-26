@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, a DPS's bend and the test toy (5.29) at **8486a6a4**, what lies under the mouse (5.30) at **23ac2dfc**, lining up and a DPS's speed (5.31) at **ef476dd0**, the arms (6) and what queues itself (5.14) at **62d079f4**, the toy remote's toys on bodies (5.32) at **d61f17b3**, leaning to a spot (5.33) at **5bbccbb1**, voices and a DPS's sounds (5.34) at **eb6fa20c**, stand-ins (5.8) at **c46ac8d8**, the IPC's gates (5.35) at **59338f06**, how a set of hands is posed (6) at **95944114**, your state going out (5.11) and the counts of section 8 at **8da7a3bb**, what follows the leashes in the frame (4, 5.8) at **1f45860e**, what props, leashes, toys and liquids are drawn with (5.36, 5.8) at **2a8c8d40**, an elbow dragged (5.37) at **ac2c6cd8**, handles on the screen and fingers in a shape (5.38) at **f56c7c47**, passing out (5.39) at **8d19a72a**, the camera (5.41) at **37ac9247**, the phone's camera, mouse and photo (5.42) at **7294fcf9**, faces as they are worn (5.43) at **b9c94910**, the signs' tables and words (5.44) at **cc47cb1e**, the liquids that stay (5.45) at **c121d3ee**, and the hands' poser (6) with 5.46 to 5.53 at **b9b497af**. The counts of section 8 are those of 5.45: they weren't taken anew since. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, a DPS's bend and the test toy (5.29) at **8486a6a4**, what lies under the mouse (5.30) at **23ac2dfc**, lining up and a DPS's speed (5.31) at **ef476dd0**, the arms (6) and what queues itself (5.14) at **62d079f4**, the toy remote's toys on bodies (5.32) at **d61f17b3**, leaning to a spot (5.33) at **5bbccbb1**, voices and a DPS's sounds (5.34) at **eb6fa20c**, stand-ins (5.8) at **c46ac8d8**, the IPC's gates (5.35) at **59338f06**, how a set of hands is posed (6) at **95944114**, your state going out (5.11) and the counts of section 8 at **8da7a3bb**, what follows the leashes in the frame (4, 5.8) at **1f45860e**, what props, leashes, toys and liquids are drawn with (5.36, 5.8) at **2a8c8d40**, an elbow dragged (5.37) at **ac2c6cd8**, handles on the screen and fingers in a shape (5.38) at **f56c7c47**, passing out (5.39) at **8d19a72a**, the camera (5.41) at **37ac9247**, the phone's camera, mouse and photo (5.42) at **7294fcf9**, faces as they are worn (5.43) at **b9c94910**, the signs' tables and words (5.44) at **cc47cb1e**, the liquids that stay (5.45) at **c121d3ee**, and the hands' poser (6) with 5.46 to 5.53 at **b9b497af**, and stand-ins, plain models and room for a skeleton (5.8, 5.36) with 5.54 to 5.61 at **54003835**. The counts of section 8 are those of 5.45: they weren't taken anew since. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -26,7 +26,7 @@ Contents:
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
 - Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and step 5.1: `cdcb813`, and `0f41bd2` for what had landed here meanwhile. What came with it, and through which owners it goes: [5.18](#518-what-came-with-011933).
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `SkinNow` (step 4.0), `Contact` and `Tube` (step 4.3), `Scene` (step 5.1), one way to draw a liquid on a stand-in (step 6.2a), whose look it has (step 6.2c), the liquids that stay (step 6.2d), the camera (step 6.3b), `HeldPlayers` (step 6.3c), `Grips` (step 6.4b), `SurfaceLook` (step 6.4e), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a), the faces' tables (step 6.5b), mouths and holes (step 6.5g), faces as they are worn (step 6.5h), lining up and a DPS's speed (step 6.5i), a DPS's bend and the test toy (step 6.5j), what sounds are heard (step 6.1m), `Crouching` (step 6.6a), the phone's camera, mouse and photo (step 6.6h), actors' looks and animations (step 6.7b), the signs' tables and words (step 6.8b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the IPC's gates (step 7.2a) and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `SkinNow` (step 4.0), `Contact` and `Tube` (step 4.3), `Scene` (step 5.1), one way to draw a liquid on a stand-in (step 6.2a), whose look it has (step 6.2c), the liquids that stay (step 6.2d), the camera (step 6.3b), `HeldPlayers` (step 6.3c), `Grips` (step 6.4b), `SurfaceLook` (step 6.4e), what props give off (step 6.4c), `PropFaces` (step 6.4d), what everybody borrows (step 6.5a), the faces' tables (step 6.5b), mouths and holes (step 6.5g), faces as they are worn (step 6.5h), lining up and a DPS's speed (step 6.5i), a DPS's bend and the test toy (step 6.5j), what sounds are heard (step 6.1m), `Crouching` (step 6.6a), the phone's camera, mouse and photo (step 6.6h), actors' looks and animations (step 6.7b), the signs' tables and words (step 6.8b), stand-ins with their looks (step 6.3f), leash points (step 6.3g), hair and loose limbs (step 6.5e), cages and knots (step 6.5f), the phone's crowd and the face you wear (step 6.6i), pair emotes (step 6.8c), what undressing part by part decides (step 6.1f), what all windows are drawn with (step 7.3b) and the state's writers with their settings (step 7.1a) have landed, none looked at in the game, and the IPC's gates (step 7.2a) and the test for the layers (step 7.4a); the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
 - **`Plugin` is still one very large `partial class`**: 270 files, 2286 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things, the arms among them ([6](#6-the-arms-now)). Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)), those held in place ([5.20](#520-heldplayers-who-is-held-in-place)), what props give off ([5.22](#522-what-props-give-off-and-a-drinks-colour)), the face with a prop ([5.23](#523-propfaces-the-face-with-a-prop)) the grips on one ([5.25](#525-grips-how-fingers-lie-round-a-thing)) the faces' tables ([5.26](#526-the-faces-tables)), the sounds ([5.15](#515-sound)), crouching ([5.27](#527-crouching)), mouths and holes ([5.28](#528-mouths-holes-and-what-goes-by-a-measured-body)), a DPS's bend and the test toy ([5.29](#529-a-spot-the-shaft-bent-into-it-and-the-test-toy)), what lies under the mouse ([5.30](#530-what-lies-under-the-mouse)), lining up with a DPS's speed ([5.31](#531-lining-up-how-fast-a-dps-goes-a-scene-lined-up)), the toy remote's toys on bodies ([5.32](#532-the-toy-remotes-toys-on-bodies)), leaning to a spot ([5.33](#533-leaning-to-a-spot)), voices and a DPS's sounds ([5.34](#534-voices-a-dpss-sounds-and-what-is-counted)), passing out ([5.39](#539-passing-out)), whose look a liquid has with your group ([5.40](#540-whose-look-a-liquid-has-its-stand-ins-numbers-your-group)), the liquids that stay ([5.45](#545-the-liquids-that-stay)), the camera ([5.41](#541-the-camera)), the phone's camera, mouse and photo ([5.42](#542-the-phones-camera-mouse-and-photo)), and faces as they are worn ([5.43](#543-faces-as-they-are-worn)) are split off.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
@@ -426,12 +426,13 @@ Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to mak
 
 **Characters**
 
-- **`ownObjects.Make(out made)`** gives an `Own`, or null when there is no room. It uses slots 10 to 239, never GPose's first ten. NPC and pair copies, stand-ins, actors and the test copy each keep their `Own`; their index and address come from it.
+- **`ownObjects.Make(out made, out crowded)`** gives an `Own`, or null when there is no room. `crowded` says why if the game has too many skeletons to animate; null with no `Own` means no free slot. It uses slots 10 to 239, never GPose's first ten. NPC and pair copies, stand-ins, actors and the test copy each keep their `Own`; their index and address come from it.
 - **An `Own` answers one of three things:** `There`, `Going` (hidden, about to be deleted) or `Gone`. Another address in its slot means gone, and once seen gone it stays gone, whoever is at that address later. Every bone update looks at all of ours. Its `Address` stays readable after that, only to forget by it what was kept.
 - **`ownObjects.LetGo(own)`** hides now and deletes 0.3 s later, at the end of the bone update. Somebody else in the slot is left alone.
 - **`ownObjects.OnceGone(action)`** is for what characters are drawn with: a Penumbra collection, a look's files. Call it after `LetGo`. It waits until everyone let go of by then is gone, not for one alone, and runs at once if nobody is going.
 - What is under a copy (`FloorProbe.cs`, `e85ac5b`) is written into fields of the game nobody has named. So it is written only while the copy is there, and only on the game version in `FloorWords.KnownOn`. **After a game update** walk a copy into shallow water; if its steps splash, put the new version there.
 - Characters are deleted at once only on unload, or when there is no bone update hook to do it later.
+- **Room for one more skeleton** (`34e3fbba`, a move, and `55e12f30`). The game has 2048 places for skeletons and crashes at one more. `OwnObjects` counts them and has one limit for everything of ours, `SkeletonsFull` (1900): `Make` and `MakeWeapon` ask `RoomForSkeleton()` themselves, so nobody who makes something can forget to. What is made but not in the game's list yet keeps its place. It is said once in the chat, and again only after there was room. **No room is never for good:** whoever asks every frame gets it later, and an NPC you travelled with waits (`a07f1e83`). A copy of an NPC you take by the hand is asked for once a hold.
 
 **Loose models and the phone's light.** A loose model is a weapon of the game's that belongs to no character. Props, leashes, the phone, toys and liquids are drawn with one, or with a stand-in where that can't be.
 
@@ -444,18 +445,18 @@ Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to mak
 - All of it is on the game's thread, unloading too, so nothing is locked. `Presence.OnThread` logs once if somebody asks from another.
 - `/slappy prop dev` lists each loose model: whose, slot, look, and when it was last asked for.
 
-**Stand-ins** (`LeashActor.cs`; `7744302`, `d0f706f`). A stand-in is a character of ours that carries a leash, a prop or a liquid. It is shown only once its model is checked to be its own (`StandInChecked`).
+**Stand-ins** (`StandIns.cs`: [5.54](#554-stand-ins-and-their-looks); `7744302`, `d0f706f`). A stand-in is a character of ours that carries a leash, a prop or a liquid. It is shown only once its model is checked to be its own (`propModels.Checked`).
 
 What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline only: `tests/Fluids`, `StandInBonesCases.cs`):
 
-- **`StandInFrame`** (`StandInFrame.cs`) is a stand-in in this bone update, and no longer: a value, not to be kept. `StandInFor(holder, slot, look, at, size, fade, out stand)` in `LeashActor.cs` asks for it, finds it, shows it, fades it and puts it there. False: it isn't there yet. No look: it has been asked for already. No fade: left as it is.
+- **`StandInFrame`** (`StandInFrame.cs`) is a stand-in in this bone update, and no longer: a value, not to be kept. `StandInFor(holder, slot, look, at, size, fade, out stand)` in `RpWeapon.cs` asks for it, finds it, shows it, fades it and puts it there. False: it isn't there yet. No look: it has been asked for already. No fade: left as it is.
 - Its parts can be used alone: `Find`, `Show`, `Fade`, `Place`. A drip finds its stand-in before it moves on and shows it after; the test toy is shown by `ShowStandIn` and isn't faded.
 - **`StandInBones`**, static and by name alone, writes the bones: `PutShotBone` for a blob, `PutTubeBone` for a ring of any tube, with the model's spacing; `FoldBlobs` and `FoldTubes` for what isn't used, `TowardCamera` for a tube's wide side. Call them after `Place`: they go by where it stands now.
 - `size` is for the game's culling, not for how big something looks. It differs by what is drawn (2 to 4, for what is kept as wide as its pieces lie), and so does the fade. Neither was changed.
 - What is kept fades itself in over half a second, from when it is there and shown (`KeptStandIn`).
-- `ShowStandIn(actor, holder, slot)` is left for the leash, the phone, the selfie stick, the toys and the test toy. Planned: onto `StandInFrame` with 6.3f, 6.4 and 6.6. `Balloon.cs` and `RpProps.cs` have rules of their own.
+- `ShowStandIn(actor, holder, slot)` is left for the leash, the phone, the selfie stick, the toys and the test toy. Planned: onto `StandInFrame` with 6.3k, 6.4 and 6.6. `Balloon.cs` and `RpProps.cs` have rules of their own.
 
-**A stand-in nobody holds is hidden in the same frame**, by the step `stand-ins unheld` (`HideUnheldStandIns` in `Leash.cs`, `1f45860e`). `HeldStandIns` (no game in it) knows what is held: `hands before` empties it, `leash` and `phones` `Add` what they place and say `Done` at their end. Without `Done`, because the step failed or rests, its stand-ins were only not reached and stay as they are. Something else that holds one before that step adds it too; what comes after it shows its own again. Planned: 6.3f.
+**A stand-in nobody holds is hidden in the same frame**, by the step `stand-ins unheld` (`standIns.HideUnheld`, `1f45860e`). `HeldStandIns` (no game in it) knows what is held: `hands before` empties it, `leash` and `phones` `Add` what they place and say `Done` at their end. Without `Done`, because the step failed or rests, its stand-ins were only not reached and stay as they are. Something else that holds one before that step adds it too; what comes after it shows its own again.
 
 ### 5.9 Skeletons: bones, and what is kept per skeleton
 
@@ -511,7 +512,7 @@ What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline
 | `Spare` | `Spare.cs` | Lends lists, sets, maps and arrays for one block, per thread. Never for something that leaves the block: a field, a return value, a closure, a task. What `Spare.Same(was, now)` returns (`dpsHeld`, `toyTargetsNow` and others) is shared: don't change it |
 | `FirstTouch` | `FirstTouch.cs`, `WeaponFollow.cs` (`417fd82`) | Notes a body's weapons when its `Pose` is first asked for in the bone update. A step that moves a body before asking `Pose` must call `FirstTouch.Of` first |
 | `ModPaths` | `ModPaths.cs` (`37b54c2`) | Asks Penumbra for all files at once, by collection, off the game's thread. Only if that can't say: by character, on the game's thread. `PartialUndress.cs` still asks file by file |
-| `PluginStarts` | `PluginStarts.cs` (`0d2df80`, `0d0e7af`) | Another plugin started again. Penumbra says so itself (`Penumbra.Initialized`); for Glamourer and Customize+ Dalamud does (`ActivePluginsChanged`). It is told on any thread and asked in `DrawFrame`'s list. `Penumbra()`, `Glamourer()` and `Customize()` each answer yes **once a start**, so each has one asker: the first the step `leash actors` (`UpdateLeashActors`), the other two `actors kept` (`UpdateActors`). What else has to be made again goes there, beside `actorLooks.PenumbraStarted` and `LinksAgain`, or `actorLooks.OthersStarted`; a second asker would take the answer from the first. `Unlisten` is the row `penumbra listener` in `Stops`, for all three |
+| `PluginStarts` | `PluginStarts.cs` (`0d2df80`, `0d0e7af`) | Another plugin started again. Penumbra says so itself (`Penumbra.Initialized`); for Glamourer and Customize+ Dalamud does (`ActivePluginsChanged`). It is told on any thread and asked in `DrawFrame`'s list. `Penumbra()`, `Glamourer()` and `Customize()` each answer yes **once a start**, so each has one asker: the first the step `leash actors` (`UpdateStandIns` in `Frame.cs`), the other two `actors kept` (`UpdateActors`). What else has to be made again goes there, beside `actorLooks.PenumbraStarted` and `LinksAgain`, or `actorLooks.OthersStarted`; a second asker would take the answer from the first. `Unlisten` is the row `penumbra listener` in `Stops`, for all three |
 | `FilesAhead`, `AskedAhead<T>` | `FilesAhead.cs` | A queue for background file work, one after another: two never at the same file. It runs on `Background` (`31648b4`). `Later` is dropped when unloading begins, `Surely` is written all the same. `Plugin` has one, which writes the stats and the known codes too (`79e2dc5`); `SettingsStore` has its own, so that settings don't wait behind a leash's texture. The class was upstream before |
 | `ModelShelf`, `WornLooks` | same names (`bab2e9a`, `e8afe73`) | Models just read, and what people wear: see 5.16. No game in them |
 | `WrittenFiles` | `WrittenFiles.cs` (`a7eb5a9`, `96d56b6`) | Files the game loads are there whole or not at all |
@@ -683,7 +684,7 @@ Suites `tests/SkinKeeper` and `tests/SkinSurface`. Commits `37bf362`, `0194564`,
 | | `SkinReading.cs` | The models read into points, off the game's thread, and which Penumbra collection they come from |
 | | `SkinSurfaces.cs` | The skin as a surface, for the few who need it |
 | | `SkinBaseHands.cs` | A race's bare hands, for the ghost of somebody whose hands aren't in what they wear |
-| | `SkinCreatures.cs` | A minion's skin |
+| `CreatureSkins` (`creatures`) | `CreatureSkins.cs` | A minion's skin |
 | `SkinCloud`, `SkinVertex`, `HandPoint` | `SkinCloud.cs` | One skin as read |
 | `SkinNow` (`skinNow`), `SkinMoves` | `SkinNow.cs` | Where each bone and point of a skin is in this frame. An object `Plugin` makes; three methods are static |
 | `SkinKeeper<T>` | `SkinKeeper.cs` | How long a skin is there and whose turn it is. No game in it |
@@ -787,7 +788,7 @@ Suites `tests/PluginStarts`, `tests/FirstUse`, `tests/Gone`. Commits `a5d220c` (
 - **What another plugin throws is logged once** (`ActorPlugin.Failed`), then again only after that plugin has started again. Before, some of it was logged each time and some never.
 - Both are handed the list `actors` itself, to read. The list, making an actor and the drawer are still `Plugin`'s (`Actors.cs`), and so is the type `ActorOne`, which holds the look and six fields only `ActorAnimations` writes. Planned: 6.7.
 
-Leash stand-ins and props have their own calls to Penumbra (`LeashActor.cs`).
+Leash stand-ins and props have their own calls to Penumbra (`StandInLooks.cs`, `PenumbraCalls.cs`).
 
 ### 5.20 HeldPlayers: who is held in place
 
@@ -1026,7 +1027,7 @@ Suite `tests/ToysOnBodies`. Commits `e593cd47` (the test, before), `6a5583ba`, `
 
 - **What buzzes stays in `RemoteToy.cs`**: the asking, the wire, the patterns, the window. The frame hands over `ToysBuzzing`, which is empty while the plugin is off, and who has a wand on them.
 - **Two steps**: `remote toys: pose` (`PoseToys`) with the DPS, and `remote clamps` (`PoseClamps`) after the jiggle, since the clamps hang on nipples that it moves.
-- **The three records are made in one place**, `MakeToysOnBodies` in `RemoteToy.cs`. Whoever takes the shaft, the reactions or the stand-ins out of `Plugin` changes only that. Planned: 6.5l, 6.5d, 6.3f.
+- **The three records are made in one place**, `MakeToysOnBodies` in `RemoteToy.cs`. Whoever takes the shaft, the reactions or the stand-ins out of `Plugin` changes only that. Planned: 6.5l, 6.5d.
 - **A wand's reactions and hum** (`ToyBox.cs`) are asked of it too: `React`, `VibeSound`.
 - One toy that fails on one person rests for a while (`Retries`); the others go on.
 - Where your phone is, for the remote's screen on it, is worked out where that is drawn (`RemotePhoneAt`). Nothing calls `DrawRemotePhone` at the moment. Whoever turns it on again has to see to it that `phonePlaced`, which the bone update writes, isn't read on another thread.
@@ -1106,7 +1107,9 @@ Suite `tests/PropModels`. Commits `8ddbee0d` (the test, before), `dd37b9f5`, `44
 - **The pack:** `Ready()` begins the reading and is true once it's done. What went wrong is `Problem`, and it's tried again after 30 s.
 - `SkinTuned(skin)` when a leash skin's settings have changed: what is drawn with it is made anew.
 - **`source/Forward/PropModels.cs`** has `WantLeashActor` and `LeashActorOf` for the phone, the leash, toys and liquids while they are parts of `Plugin`. New code asks `propModels`. Planned: gone with the last of them, 6.4q.
-- **Still in `Plugin`:** stand-ins themselves (`LeashActor.cs`), handed in as two functions; the leash's files, handed to `LooseLooks` as six (planned: 6.3f); a plain model's look (`RpBaking.cs`), handed to `PropPack`.
+- `PropModels` is also where a loose model or a stand-in is chosen: `Show`, `Checked`, `Hide`. `LooseLooks` asks `StandInLooks` for the leash's files.
+- **Still in `Plugin`:** a plain model's look (`RpBaking.cs`), handed to `PropPack`.
+- **Plain models** (`2e9a3167`, `dc53e01b`; `/slappy prop test plain`, for developers, off until asked for). A prop that only stands there is drawn after 3 s with a copy of itself on one bone, and put where it is once. `rpBakedModels` has the ones the game has loaded, from `LooseModels`' arrival to its end; whoever poses a model by its bones asks `RpIsPlain` first. A look that fails is tried again by itself, ever later, and after two failed loads with the usual skeleton; the prop shows its own model meanwhile. The files are deleted a minute after nobody wants them, also with no prop left.
 
 ### 5.37 ElbowPulls: an elbow dragged with the mouse
 
@@ -1350,7 +1353,7 @@ Suites `tests/ToysOnBodies` (against `numbers.txt`), `tests/Skeleton`, `tests/Co
 Suite `tests/ToyStrokes`. Commits `a1a2405e` (the tests, before), `d9e257e6`, `63209e82`, `f3c109a0` (a move), `211172cb`. Not tried in the game, nor with a device.
 
 - `OwnToys` (`ownToys`, `Toys.cs`) has the link to Intiface and the mixer, both private. `ToySettings` in the same file draws its page. The frame hands in one `ToyInput`: the stop key, the remote, the wand. It is told by `ToyDepthNote`, `ToyStrokeNote`, `ToyHitNote`, so it is made before `Jiggles`.
-- **The stop key** asks the keyboard itself: it works with the other keys off and with the plugin off. While you type it counts only with Ctrl or Alt, or as a key that types nothing (`StopsWhileTyping` in `KeyCombos.cs`).
+- **The stop key** asks the keyboard itself: it works with the other keys off and with the plugin off. While you type it counts only with Ctrl or Alt, or as a key that types nothing (`StopsWhileTyping` in `KeyCombos.cs`, which is handed the modifiers held). With Ctrl and Alt both down, as Windows says of AltGr, only a combo that has both counts (`c71e4d32`).
 - The server's address is in no log.
 
 ### 5.53 Recorders, watches, the test copy
@@ -1367,6 +1370,95 @@ For developers, but for the watches, which go with logging on. Suites `tests/Ske
 
 - Each has its state to itself and asks for your character when it needs it. Off, they read no pose.
 - `HeadWatch` gets what the mouth is doing as four questions (`HeadWatch.Oral`). The kiss still tells it through `HeadTrace` in `Frame.cs` (planned to go: 6.6f).
+
+### 5.54 Stand-ins and their looks
+
+Suites `tests/Contracts` (`Gone.cs`, `Looks.cs`, `Unheld.cs`), `tests/PropModels`, `tests/Fluids`. Commits `5c70c2e9` to `1492d23d` (moves and names), `d95e048e`, `9b430ad4`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `StandIns` (`standIns`) | `StandIns.cs` | The characters of ours a leash, the phone, a toy or a liquid is drawn with: who wants one, made, watched, taken away |
+| `StandInLooks` (`standInLooks`) | `StandInLooks.cs` | A look's files, written beside the frame, and what Penumbra has of them |
+| `LookMaterials`, static | `LookMaterials.cs` | A skin's material and a liquid's pictures, byte by byte |
+| `PenumbraCalls`, static | `PenumbraCalls.cs` | The names of the calls to Penumbra the two use |
+
+- **Asked every frame it's wanted:** `Want`, then `Of`. Most ask `propModels` instead, which chooses between a loose model and a stand-in (5.36).
+- `StandInLooks` knows no stand-in. Which looks are drawn now, and to draw one's again, is handed with the question.
+- When a look was last wanted is kept only once Penumbra has it. A colour given up while its files were written left a note for good before.
+- What Penumbra's start sets off is `UpdateStandIns` in `Frame.cs`. Which look a leash has is still the leash's (`Leash.cs`; planned: 6.3k).
+
+### 5.55 Leash points, a minion's skin
+
+Suites `tests/LegsDrawn`, `tests/ToysOnBodies`, `tests/Skeleton`. Commits `a0a1d5bb`, `81dd75c0`, `7c0d3485` (a move). Not tried in the game.
+
+- `LeashPoints` (`leashPoints`) says where a leash, a clamp, a plug or a ring sits on a body. The spots picked, the tuning and the collar's way are handed in. One cache for spots on skin, 64 at most, the oldest out first.
+- `CreatureSkins` (`creatures`) has both maps of minions' skins. It asks whether the minion is still there before it reads what it is.
+
+### 5.56 The phone's crowd, its lists, the face you wear
+
+Suite `tests/PhoneCrowd` (against `looking.txt`, written by the build before). Commits `01adac9d` (a move), `5cb90484`, `bb892a2e`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `PhoneCrowd` (`phoneCrowd`), `CrowdOne` | `PhoneCrowd.cs` | Who is around, who looks at the phone, and the sign and face each was given |
+| `CrowdLooks` (`crowdLooks`) | `PhoneCrowd.cs` | Those looking, turned to the camera |
+| `CrowdList` (`crowdList`) | `PhoneCrowdUi.cs` | Their list on the phone |
+| `PhoneFaces` (`phoneFaces`) | `PhonePoses.cs` | Your own list: the free hand's sign, the expression |
+| `WornFace` (`wornFace`) | `WornFace.cs` | The face you wear as it's set: a saved one or an expression, and yours back as the phone's put away |
+| `PickList`, `PhoneButtons` | `PhonePick.cs`, `PhoneButtons.cs` | What both lists and the bars draw alike |
+
+- Nothing of the crowd is sent, and it is gone with the phone.
+
+### 5.57 PairEmotes
+
+Suites `tests/PairEmotes`, `tests/Contracts` (`Wire.cs`). Commits `d4233bbc` (the test, before), `ab6824c1` (a move), `0bbb9bed`, `09b93e3f` (a move). Not tried in the game.
+
+- `PairEmotes` (`pairEmotes`; `PairEmotes.cs`, `PairEmoteMotion.cs`) has invitations, answers, previews with an actor, and how the two pose. Whoever only asks takes `CurrentDuo`; whoever ends one calls `Stop()`.
+- `DuoRules`, static, has the rules without the game: who may invite, when it starts, what it ends in, the hands' shapes.
+- **What is sent is unchanged**, words and order. The numbered enums stay nested in `Plugin`, by whose names they are known (planned: 7.4b).
+
+### 5.58 Hanging hair, loose limbs, cages, knots
+
+Suites `tests/Skeleton`, `tests/Contracts`, `tests/SoftSpacing`, `tests/DpsBend`. Commit `bc45172e`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `HairFalls` (`hairFalls`) | `HairFall.cs` | Hair hung from the head as posed. `HairStart` first in the bone update, `HairEnd` once the heads are posed |
+| `Dangles` (`dangles`) | `Dangle.cs` | Limp parts, yours, your actors' and pairs' |
+| `Cages` (`cages`) | `Cages.cs` | Who wears one (`CageOf`), its hole, what pairs are told |
+| `Knots` (`knots`) | `Knot.cs` | The knot held at an opening, and through it |
+
+- Each window of theirs is a class beside them. What is sent keeps its words and its place in the state.
+
+### 5.59 Props: less work at rest, grips and dyes that wait
+
+Suites `tests/PropTake` (`Thrown.cs`, `Colour.cs`), `tests/Tumble`, `tests/Garbage`, `tests/Grips`. Commit `b03387dc`. Not tried in the game.
+
+- **A grip that isn't worked out yet is waited for:** `grips.WhenReady` gives null and works it out beside the frame. Ask again in the next one. `grips.Ready` only says whether it's there. A mouth to be fed waits with it (`PropScene.FeedReady`).
+- **A dye that fails rests for that prop alone** (`Retry` in `DrinkColour.cs`) and is tried again, ever later. Before, one error turned it off for all until a reload.
+- With nobody aiming or throwing, the throw's step does nothing. The worlds something falls in are kept between throws, eight at most, and what lies still no longer holds on to one.
+
+### 5.60 What the windows are drawn with
+
+Commits `89c55d6b` (a move), `5227a8f8` (names), `d2fff7ed`, `0d9d012f` (a move), `14ce409b`, `6e061a76`, `54003835`. Font and zoom put back after an error: `tests/Garbage`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Look`, static | `Look.cs` | Colours, panels, buttons, tiles, icons, big text: whatever a window draws alike with the others |
+| `WindowScale`, static, and `Zoom` | `ZoomWindow.cs` | How big the window drawn now is: `UiScale`, `SetZoom(zoom)`, which gives the one before |
+| `ZoomWindow`, `CharacterListWindow` | `ZoomWindow.cs`, `IdleFace.cs` | The bases. They take no `Plugin`: a window that needs it takes it itself |
+| `MainTiles` | `SettingsWindow.cs`, nested in `Plugin` (planned: 7.3e) | The main window's rows of buttons, which the Quick Bar reads too |
+| `GposeActions`, `SoundOptions`, `PluginInfo`, `Toggles`, static | `Dps.cs`, `OptionsWindow.cs`, `PluginInfo.cs`, `UiToggle.cs` | Tables, links and the switch, asked by windows and by the IPC |
+
+- **Icons:** `using(SharpFonts.Icon())`. `PushIcon` with a `PopFont` after it is gone: an error between the two left every window in the icon font. The zoom is put back in a `finally` for the same reason.
+
+### 5.61 Undressing part by part: a mod's options
+
+Suite `tests/ModOptions`. Commits `d4d4405d` (a move), `ff1bdd90`, `c7b1df44`, `ecec12d9`. Not tried in the game.
+
+- `ModMeta` (`ModMeta.cs`) is a mod's groups and options as its files have them. `ModMeta.ReadModMeta(folder)` keeps what it read until a file's name, date or size differs. To read only.
+- `ModOptions`, static (`ModOptions.cs`), decides: which option hides a piece without touching others, and how to put it back. What it asked of Penumbra under which name is private to it (`TryPartialKey`).
+- Asking Penumbra, the background lookup and the game's side are still `Plugin`'s (`PartialUndress.cs`).
 
 ## 6. The arms now
 
@@ -1656,7 +1748,15 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `Fight.cs`: `fightDummy*`, `UpdateFightDummy` | `FightSparring.cs`, `UpdateSparring` |
 | `ClimaxHeart.cs`: `groupClimaxReadyAt`, `heartCameFor`, `sequenceWasOn` | `SharedClimax.cs` |
 | `LeashSkins.cs`: `WriteSkinMaterial`, `skinVersions`, `DeleteSkinMaterials`, `leashSkinFiles` | `WrittenFiles.cs` |
-| `LeashActor.cs`: `lookFilesLock`, `leashTypeWritten`, `WriteCumSkeleton` | `WrittenFiles.cs`, `standInFiles`, `CumSkeleton` |
+| `LeashActor.cs`: `lookFilesLock`, `leashTypeWritten`, `WriteCumSkeleton` | `WrittenFiles.cs`, inside `StandInLooks`, `CumSkeleton` |
+| `LeashActor.cs`: `leashActors`, `LeashActor`, `RemoveAllLeashActors`, `UpdateLeashActors`, `PrepareLeashSkin`, `RefreshLooks` | Inside `StandIns` and `StandInLooks` (`772fb97e`, `1492d23d`): 5.54 |
+| `duoState`, `UpdateDuo`, `DuoPacket` | Inside `PairEmotes`: `CurrentDuo`, `Stop()` (`09b93e3f`): 5.57 |
+| `crowdShown`, `crowdOpen`, `FindCrowd`, `ShareCrowd`, `ApplyCrowd`; `WearIdleFace`, `KeepFaceForPhone` | `phoneCrowd`, `crowdLooks`; `wornFace.Wear`, `wornFace.KeepForPhone` (`5cb90484`, `bb892a2e`): 5.56 |
+| `HairStart`, `HairEnd`, `ApplyDangle`, `CageState`, `KnotState` in `Plugin` | The same names in `hairFalls`, `dangles`, `cages`, `Knots` (`bc45172e`): 5.58 |
+| `LooseModels`: `SkeletonRoom`, `SkeletonPlaces`, `SkeletonsFull`, `LooseRoom` and the count | `OwnObjects`; `LooseRoom` is `RoomForSkeleton` (`34e3fbba`, `55e12f30`): 5.8 |
+| `SettingsWindow.Coral`, `.IconText`, `.ActionButton` and the like; `OptionsWindow.ToolButton`; `PanelHeading` and the other panels | `Look` (`89c55d6b`, `5227a8f8`): 5.60 |
+| `UiZoom = ...` | `SetZoom(...)` (`d2fff7ed`): 5.60 |
+| `PartialUndress.cs`: `ReadModMeta`, `Decide`, `PutBackStep`, `PartialOwners` | `ModMeta`, `ModOptions` (`d4d4405d`): 5.61 |
 | `HandPreviewNative.cs`: `ghostTroubles`, `nativeGhostRetryAt`, `ghostDrawProblem` | `OverlayGate.cs` |
 | `HandPreviewNative.cs`: swapping its renderer | `OverlaySwap.cs` |
 | `HandPreviewNative.cs`: `NativeGhostHost`, `nativeGhostHost` | Class `Overlay` in `Overlay.cs`, `overlay` |
@@ -1708,7 +1808,7 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `HandPreview.cs`: `skinFramesKept` | Inside `SkinNow`: `Keep`, `PutBack` (`fc933f1`) |
 | `SkinSurfaceGame.cs`: `RequestSurface`, `BuildSurface` and the surfaces' upkeep | `SkinSurfaces.cs` |
 | `HandPreviewBase.cs` | `SkinBaseHands.cs` |
-| `LeashPets.cs`: `CreatureCloud`, `creatureSkins`, `RequestCreatureSkin`, `LoadCreatureSkin` | `SkinCreatures.cs` |
+| `LeashPets.cs`: `CreatureCloud`, `creatureSkins`, `RequestCreatureSkin`, `LoadCreatureSkin` | `CreatureSkins`, `CreatureSkins.cs` (`7c0d3485`) |
 | `Dps.cs`: `dpsNow`, `dpsAnal`, `dpsFinger`, `dpsFingerNone` | `scene.Dps`. On the butthole and fingering are part of each `DpsLink` (`b2e9b68`) |
 | `GposeScene.cs`: `dpsAnalBeforeGpose` | Part of `dpsBeforeGpose`, a `DpsLinks` |
 | `HandDps.cs`: `handStrokesNow`; `Kiss.cs`: `kissNow`; `Oral.cs`: `oralNow`; `Carry.cs`: `carryNow` | `scene.Strokes`, `scene.Kisses`, `scene.Mouths`, `scene.Carries` (`d2d5ec4`) |
@@ -1784,7 +1884,8 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - A skeleton remade within a phase, with the same address, bone count and list addresses, is only noticed in the next phase.
 - A loose model or light that isn't in the world's list is forgotten, not freed. If somebody else's was made at the address of the phone's light and is a light too, it isn't told apart.
 - Under Wine the plugin doesn't look for the sound device the game uses (`AudioSessions.WhereTo`).
-- Recolouring a drink or a bag in place stays off after one error until a reload (`broken` in `DrinkColour.cs`). A glass is made anew instead, a bag stays as it came. Planned: U7.
+- After a dye that threw, a glass keeps its old colour until the next try and isn't made anew meanwhile. By reading.
+- A mod's file changed with the same date and the same size isn't read again (`ModMeta.cs`).
 - GPose copies are matched by name when Penumbra isn't there.
 - If a game update moves the bone update or the movement input, looking for it again goes through the whole of the game's program once an hour, on the game's thread. How long that holds a frame up wasn't measured.
 - With `Presence.Acts` off, the skin of somebody who has gone stays for two minutes after it was last asked for, as before.
@@ -1792,7 +1893,7 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - The first grab on somebody still works out where the hand lands in the frame, and a skin's first reading the skeleton's rest pose.
 - `bodies` and `handBodies` are open to every file, and several look in and take out. Planned: closed in 6.5, with the springs.
 - `BoneAt` still asks `Plugin` for the hand preview's own pose (`handPreviewPose`). Planned: 4.4.
-- `LooseModels` is handed its twelve questions as functions: it can't know the class that answers them, which is in a higher layer. Planned: U6 looks at it again.
+- `LooseModels` is handed its twelve questions as functions: it can't know the class that answers them, which is in a higher layer. The count of skeletons is out of it since U6.
 - `byIdent` (who has which identity) is still in `Plugin`, not in `Presence`.
 - Another character logging in while the plugin is turned off gets their own support log file only once it is on. Until then lines go into the last character's file, with its numbers for people. No name gets out by that. By reading.
 - `SupportLog.Now` and `ActionWatch.Now` are static, as `CrashNote.Now` is: a line can come from any thread and from classes that don't know `Plugin`.
@@ -1826,8 +1927,8 @@ A class uses its own layer and the ones below. Each class's layer, and what each
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.0 `SkinNow` (landed), 4.1 `Arms` (landed), 4.2 `ApplyHandSet` cut up in place (landed), 4.3 no shared scratch, `Contact` and `Tube` (landed), 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), 5.2 `StateOut`, the state going out (landed), 5.3 the state coming in, 5.4 `Consents` |
-| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1m, `Sounds`, landed); 6.2 stand-ins and fluids (6.2a, `StandInFrame`, 6.2c, `FluidLooks`, `FluidSlots` and `CumGroup`, and 6.2d, `KeptFluid`, `Puddles` and `Sweeps`, landed); 6.3 movement, companions, leash (6.3a, phones, crowd and signs out of the leashes' step, 6.3b, the camera, and 6.3c, `HeldPlayers`, landed); 6.4 props (6.4a, `PropModels` and `PropPack`, 6.4b, `Grips`, 6.4c, what they give off and a drink's colour, 6.4d, `PropFaces`, 6.4e, `SurfaceLook`, and 6.4f, `ToysOnBodies`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, 6.5b, the faces' tables, 6.5c, `Voices` and a DPS's sounds, 6.5g, `OpenMouths` and `OpenHoles`, 6.5h, `Faces` and `HeldFaces`, 6.5i, `LineUps`, `DpsSpeeds` and `SceneAligns`, and 6.5j, `DpsBender` and `TestToy`, landed); 6.6 kiss, carry, phone (6.6a, `Crouching`, 6.6d, `LegSolver` and `Leaning`, and 6.6h, the phone's camera, mouse and photo, landed); 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs (6.8a, `HandleScreen`, `FingerShape` and `BoneShape`, and 6.8b, `SignTables` and `SignText`, landed) |
-| 7 Edges | Settings passed in (7.1a, the state's writers, landed), a test for the layers (7.4a, landed), the IPC's gates in one place (7.2a, landed), IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
+| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1f, `ModMeta` and `ModOptions`, and 6.1m, `Sounds`, landed); 6.2 stand-ins and fluids (6.2a, `StandInFrame`, 6.2c, `FluidLooks`, `FluidSlots` and `CumGroup`, and 6.2d, `KeptFluid`, `Puddles` and `Sweeps`, landed); 6.3 movement, companions, leash (6.3a, phones, crowd and signs out of the leashes' step, 6.3b, the camera, 6.3c, `HeldPlayers`, 6.3f, `StandIns` and `StandInLooks`, and 6.3g, `LeashPoints`, landed); 6.4 props (6.4a, `PropModels` and `PropPack`, 6.4b, `Grips`, 6.4c, what they give off and a drink's colour, 6.4d, `PropFaces`, 6.4e, `SurfaceLook`, and 6.4f, `ToysOnBodies`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, 6.5b, the faces' tables, 6.5c, `Voices` and a DPS's sounds, 6.5e, `HairFalls` and `Dangles`, 6.5f, `Cages` and `Knots`, 6.5g, `OpenMouths` and `OpenHoles`, 6.5h, `Faces` and `HeldFaces`, 6.5i, `LineUps`, `DpsSpeeds` and `SceneAligns`, and 6.5j, `DpsBender` and `TestToy`, landed); 6.6 kiss, carry, phone (6.6a, `Crouching`, 6.6d, `LegSolver` and `Leaning`, 6.6h, the phone's camera, mouse and photo, and 6.6i, `PhoneCrowd` and `WornFace`, landed); 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs (6.8a, `HandleScreen`, `FingerShape` and `BoneShape`, 6.8b, `SignTables` and `SignText`, and 6.8c, `PairEmotes`, landed) |
+| 7 Edges | Settings passed in (7.1a, the state's writers, landed), a test for the layers (7.4a, landed), the IPC's gates in one place (7.2a, landed), what the windows are drawn with (7.3b, landed), IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
 Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.
 

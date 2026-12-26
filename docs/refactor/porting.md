@@ -146,7 +146,8 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 
 | In `cc2c698` | Here |
 |---|---|
-| `SkeletonLimit.cs` | `LooseModels`: `SkeletonRoom`, `SkeletonPlaces` and the count |
+| `SkeletonLimit.cs` | `OwnObjects`: `SkeletonRoom`, `SkeletonPlaces` and the count. `Make` and `MakeWeapon` ask by themselves |
+| `LeashActor.cs` | `StandIns.cs`, `StandInLooks.cs`, `LookMaterials.cs`, `PenumbraCalls.cs` |
 | Weapons lent and given back, in `RpWeapon.cs` | `LooseModels` |
 | `CharacterStatus.cs`, `StatusLine.cs` | Ours, of the same names. They read the same word `stl`; pairs' 18+ statuses are hidden here until they are switched on |
 | `RpTakeReady` | `grips.Ready`, for every kind of help |
@@ -167,7 +168,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Settings | `Settings`, `SettingsStore`, `Migrations` |
 | Who is there, what is kept of them | `Presence`, `PresenceCopies`, `PresenceIdents`, `ByAddress`, `Skeletons`, `OwnObjects` (the rules), `OwnObjectsGame` (makes and deletes our characters, loose models and the phone's light), `LooseModels` (which loose models there are, taken out of `RpWeapon`), `FirstTouch` |
 | Bones | `SkeletonBones` (found and read), `SkeletonBodies` (each one's record, who is followed), `SkeletonMoves` (moved with all that hangs on them), all of the class `Skeletons` |
-| Skins | `SkinLibrary`, `SkinReading`, `SkinSurfaces`, `SkinBaseHands`, `SkinCreatures` (all the class `SkinLibrary`), `SkinCloud`, `SkinKeeper` (how long, whose turn), `ModelShelf` (models just read), `WornLooks` (who is looked at when), `SkinNow` (where a skin is in this frame, out of `SkinTrack`) |
+| Skins | `SkinLibrary`, `SkinReading`, `SkinSurfaces`, `SkinBaseHands` (all the class `SkinLibrary`), `CreatureSkins` (minions, a class of its own), `SkinCloud`, `SkinKeeper` (how long, whose turn), `ModelShelf` (models just read), `WornLooks` (who is looked at when), `SkinNow` (where a skin is in this frame, out of `SkinTrack`) |
 | Who is with whom | `Scene`, `DpsLinks` (every DPS going), `SceneFacts` (strokes, kisses, mouths, carries, whose legs are held, which bones the hands posed) |
 | Actors of yours | `ActorLooks` (with `McdfLook`, `McdfReader`), `ActorAnimations`, `ActorPlugins` (their calls to Penumbra, Glamourer and Customize+), all out of `Actors` |
 | Others' real characters held in place on your screen | `HeldPlayers`, a class of its own now |
@@ -334,6 +335,14 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `IpcTry(name, body, otherwise)`, `ipcGposeOff.Add(...)`, `Func1` to `Func4` in `RegisterGposeIpc` | `ipcGates.Add(name, body, otherwise)`, `AddList`, `AddAction`; an event's own `try` with `IpcGates.Failed` | `59338f06` |
 | `IpcInGpose`; `Framework.IsInFrameworkUpdateThread` in what a gate calls | `Client.IsGPosing`; nothing, the gate looks | `59338f06` |
 | `text.Append(XState())` in `HandsState`; `HandsState(without)` | A line in `MakeStateOut`; `stateOut.Write(without)`: [architecture.md, 5.11](architecture.md#511-your-state-going-out-a-pairs-arriving) | `ac00ed40` |
+| `duoState`, `duoState = null` | `pairEmotes.CurrentDuo`, `pairEmotes.Stop()` | `0bbb9bed`, `09b93e3f` |
+| `CageOf(who)`, `ApplyDangle`, `HairStart`, `KnotState` | `cages.CageOf(who)`, `dangles.*`, `hairFalls.*`, `Knots.*` | `bc45172e` |
+| `WearIdleFace(id)`, `KeepFaceForPhone()`; `crowdShown` | `wornFace.Wear(id)`, `wornFace.KeepForPhone()`; `phoneCrowd` | `5cb90484`, `bb892a2e` |
+| `ownObjects.Make(out var made)` | `ownObjects.Make(out var made, out var crowded)`; `crowded` isn't null: no room for a skeleton, ask again later | `55e12f30` |
+| `StopsWhileTyping(combo)` | `StopsWhileTyping(combo, ModsDown())` | `c71e4d32` |
+| `SettingsWindow.X`, `OptionsWindow.ToolButton`, `PanelX(...)` | `Look.X`, `Look.ToolButton`, `Look.PanelX(...)`; `MainTiles`, `PluginInfo`, `GposeActions`, `SoundOptions` for what isn't drawing | `89c55d6b`, `5227a8f8` |
+| `class MyWindow : ZoomWindow` with `base(plugin, name, flags)` | `class MyWindow(Plugin plugin) : ZoomWindow(name, flags)` | `d2fff7ed` |
+| `SharpFonts.PushIcon(); ... ImGui.PopFont();` | `using(SharpFonts.Icon()) ...` | `14ce409b` |
 | `ApplyPhones`, `ApplyCrowd`, `HandsAfterPhones`, `ApplySigns` at the end of `ApplyLeashes`; its set `posed` | Steps of their own in `Frame.cs`; `HeldStandIns`: `Add`, `Done` ([architecture.md, 5.8](architecture.md#58-our-own-objects)) | `1f45860e` |
 | `ApplyHandSet` and what poses a hand; an `hkaPose*` handed on | `handPoser.*`, `placedHands.*`; a `PoseView`, which an `hkaPose*` turns into by itself. `.Live` for the game's own calls | `e91ad854`, `aa46511c` |
 | `rpItems`, `RpClear()`; a line of yours where a prop is taken or gone | `props.All`, `props.Clear()`; a line in `HearProps` (`PropsMade.cs`) | `708e25a7` |
@@ -578,11 +587,11 @@ What each holds and when it is made: [architecture.md, 5.17](architecture.md#517
 
 | Before | Now |
 |---|---|
-| Making a character, and noting its index and address | `if(ownObjects.Make(out var made) is not { } own) return;`, then keep `own`. It is noted already |
+| Making a character, and noting its index and address | `if(ownObjects.Make(out var made, out var crowded) is not { } own) return;`, then keep `own`. It is noted already |
 | `com->GetObjectByIndex(index) == address` | `own.There` |
 | `DeleteCloneIndex(index)`, also with an address | `ownObjects.LetGo(own)`: another object in that slot is left alone |
 | Deleting a temporary Penumbra collection, or files, beside it | `ownObjects.OnceGone(() => ...)`, after `LetGo` |
-| `if(penumbraStarted) { penumbraStarted = false; ... }` | Not a second `PluginStarts.Penumbra()`: it answers once a start. Add yours where it is asked, in `UpdateLeashActors` |
+| `if(penumbraStarted) { penumbraStarted = false; ... }` | Not a second `PluginStarts.Penumbra()`: it answers once a start. Add yours where it is asked, in `UpdateStandIns` (`Frame.cs`) |
 | Destroying a loose model yourself | Nothing: it goes when nobody asks for it. Sooner: `looseModels.LooseDrop(owner, slot)`, or `HideNow(owner, slot)` to have it out of sight |
 | `LooseWant`, `LooseOf`, `LooseHide`, `LooseDrop`, `LooseAgain` in `Plugin` | The same names in `looseModels` |
 | `loose`, `looseSlots`, `looseBad`, `looseMade` | A question to `looseModels`: `LooseAll`, `LooseSettled`, `LooseFailed`, `LooseLent`, `LooseMade` |
@@ -891,6 +900,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) and 4.1 (`Arms`) have landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1a (suites find a field inside a feature), 6.1m (`Sounds`, `PairSounds`), 6.2a (`StandInFrame`, `StandInBones`), 6.2c (`FluidLooks`, `FluidSlots`, `CumGroup`), 6.2d (`KeptFluid`, `Puddles`, `Sweeps`), 6.3b (`CameraZoom`, `CameraWay`, `PovHead`, `CammyFreeCam`), 6.3c (`HeldPlayers`), 6.4a (`PropModels`, `PropPack`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.4f (`ToysOnBodies`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5c (`Voices`, `DpsSounds`, `Plaps`, `Tally`), 6.5g (`OpenMouths`, `OpenHoles`), 6.5h (`Faces`, `HeldFaces`, `FacePoseExport`), 6.5i (`LineUps`, `DpsSpeeds`, `SceneAligns`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`), 6.6d (`LegSolver`, `Leaning`), 6.6h (`PhoneCamera`, `PhoneMouse`, `PhoneSnap` and the rest of the phone's picture), 6.7b (`ActorLooks`, `ActorAnimations`) 6.8a (`HandleScreen`, `FingerShape`, `BoneShape`) and 6.8b (`SignTables`, `SignText`), and of stage 7 7.1a (the state's writers are handed their settings), 7.2a (`IpcGates`) and 7.4a (the test for the layers). Beside the stages, U5 (`ElbowPulls`) and U3 (`PassedOut`). The rest of stages 4 to 7 is planned. Don't build on these names yet: `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own. The limits `partial files in Forward` and `uses of old.` are there for that time: the first is 1, for `source/Forward/PropModels.cs`, the second 0. Don't use the forwards in new code.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) and 4.1 (`Arms`) have landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1a (suites find a field inside a feature), 6.1m (`Sounds`, `PairSounds`), 6.2a (`StandInFrame`, `StandInBones`), 6.2c (`FluidLooks`, `FluidSlots`, `CumGroup`), 6.2d (`KeptFluid`, `Puddles`, `Sweeps`), 6.3b (`CameraZoom`, `CameraWay`, `PovHead`, `CammyFreeCam`), 6.1f (`ModMeta`, `ModOptions`), 6.3c (`HeldPlayers`), 6.3f (`StandIns`, `StandInLooks`), 6.3g (`LeashPoints`), 6.5e (`HairFalls`, `Dangles`), 6.5f (`Cages`, `Knots`), 6.6i (`PhoneCrowd`, `WornFace`), 6.8c (`PairEmotes`), 6.4a (`PropModels`, `PropPack`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.4f (`ToysOnBodies`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5c (`Voices`, `DpsSounds`, `Plaps`, `Tally`), 6.5g (`OpenMouths`, `OpenHoles`), 6.5h (`Faces`, `HeldFaces`, `FacePoseExport`), 6.5i (`LineUps`, `DpsSpeeds`, `SceneAligns`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`), 6.6d (`LegSolver`, `Leaning`), 6.6h (`PhoneCamera`, `PhoneMouse`, `PhoneSnap` and the rest of the phone's picture), 6.7b (`ActorLooks`, `ActorAnimations`) 6.8a (`HandleScreen`, `FingerShape`, `BoneShape`) and 6.8b (`SignTables`, `SignText`), and of stage 7 7.1a (the state's writers are handed their settings), 7.2a (`IpcGates`), 7.3b (`Look`, `WindowScale`) and 7.4a (the test for the layers). Beside the stages, U5 (`ElbowPulls`) and U3 (`PassedOut`). The rest of stages 4 to 7 is planned. Don't build on these names yet: `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own. The limits `partial files in Forward` and `uses of old.` are there for that time: the first is 1, for `source/Forward/PropModels.cs`, the second 0. Don't use the forwards in new code.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).
