@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 
 namespace GrabbySlappy.Tests;
@@ -39,7 +40,10 @@ internal static class Program {
         var folder = Path.Combine(Path.GetDirectoryName(file)!, "..", "..", "source", "Ears");
         var note = File.ReadAllLines(Path.Combine(folder, "SlappyEars.txt"));
         var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(folder, "SlappyEars.dll"))));
-        Check("SlappyEars.dll matches the hash beside its source", note is [{ Length: > 0 }, var line] && line == $"SHA-256 {hash}", hash);
+        Check("SlappyEars.dll matches the hash beside its source", note is [{ Length: > 0 }, var line, _] && line == $"SHA-256 {hash}", hash);
+        var source = Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(folder, "SlappyEars.c"))).Replace("\r\n", "\n");
+        var sourceHash = Convert.ToHexString(SHA256.HashData(Encoding.Latin1.GetBytes(source)));
+        Check("SlappyEars.c hasn't changed since the dll was built", note is [_, _, var last] && last == $"SlappyEars.c SHA-256 {sourceHash}", sourceHash);
 
         var freed = new List<nint>();
         var dll = new EarsDll(freed.Add);

@@ -692,9 +692,14 @@ public sealed partial class Plugin {
                 ImGui.BeginDisabled(!p.mainConfig.RpEarsOn);
                 var heard = p.mainConfig.RpEars * 100;
                 if(PanelSlider("How strong", ref heard, 5, 100, 100, "%.0f%%", "How much of it you hear.", wide, ref save)) p.mainConfig.RpEars = heard / 100;
+                var gameSound = RpGameSound.Available(() => Data.GameData.Repositories["ffxiv"].Version);
+                ImGui.BeginDisabled(!gameSound);
                 save |= UiToggle("Game sounds too", ref p.mainConfig.RpEarsAll);
                 ImGui.EndDisabled();
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Music, steps, voices. Turn it off if the game ever crashes while you're drunk.");
+                ImGui.EndDisabled();
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(gameSound
+                    ? "Music, steps, voices. Turn it off if the game ever crashes while you're drunk."
+                    : "Game sounds aren't available for this version of the game yet.");
                 Gap();
                 save |= UiToggle("Pass out", ref p.mainConfig.RpPassOut);
                 if(ImGui.IsItemHovered()) PluginTip.Text("Way too much, and you're out for a minute. Then a click on the bubble gets you up.");

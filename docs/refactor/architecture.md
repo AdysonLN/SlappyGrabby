@@ -339,7 +339,7 @@ Files: `SettingsStore.cs`, `Migrations.cs`. Commits `c7bc930`, `3ced138`, `fc2b0
 
 Files: `GameHooks.cs`, `HookOriginal.cs`, `RenderOrder.cs`. Commits `7888df2`, `e0b8b06`, `54c7908`, `620b76e`, `4805d35`, `44494b8`, `0787103`. The class `HookOriginal` itself was already upstream.
 
-Each hook of ours is one `GameHook<T>`: the hook, the game's own function, whether it is on, and the rests after a failure. `GameHooks.Hooked` is the only place that calls `HookFromAddress`.
+Each function hook has one `GameHook<T>` holding the hook, the game's own function, whether it is on, and the rests after a failure. `GameHooks.Hooked` is the only place that calls `HookFromAddress`.
 
 | Member | Does |
 |---|---|
@@ -354,6 +354,10 @@ Each hook of ours is one `GameHook<T>`: the hook, the game's own function, wheth
 - A detour may run before its hook is stored. `HookOriginal<T>` closes that gap: `Begin`, `Set`, `Fail`, `Wait`. `Wait` gives null on the thread that is making the hook. On another it waits, at most 2 s in all, then gives null and logs one line. Every detour needs an answer for null.
 - Ours goes in a guard. The game's original is called once, outside that guard.
 - Users: the bone update (`RenderOrder.cs`), the movement input (`WalkWithPair.cs`), two camera hooks (`PhoneCamera`, `PhoneFlipCamera`), set position and set rotation (`HeldPlayers`: both or neither), the graphics hook (`Overlay.cs`: one, on `OMSetRenderTargets`. Never on showing or resizing the picture: 5.7).
+
+**The game's sound** uses a second kind of hook. On a checked game version, `Ears` in `RpEars.cs` finds the equalizers on the last two mixes. `RpGameSound` swaps each object's function table for a copy with two entries pointing into `SlappyEars.dll`. The sound thread stays in native code. `GameHooks.Closed` stops new swaps into place. The crash note is marked before a swap and cleared when the last seat is released.
+
+On leaving, the dll stops using the ears. We restore a table only if ours is still on top. After three seconds unreadable we release the seat for another device. Reuse waits at least 200 ms and until the dll has no calls inside. Another plugin can still call through an old table. One dll reference and up to two published tables (272 bytes) stay for the life of the process and are reused across reloads. Unloading frees the ears once calls drain. If a call is still inside after two seconds, its buffers and the claim on the seats stay too.
 
 **Render order** (`RenderOrder.cs`, `OrderLooks.cs`; `e2fd464`, `b65a8cc`, `620b76e`). `RenderOrder` is a class of its own with the hooks on the bone update. It calls `OnRender` with the hook it is run by. If the bone update can't be hooked as we load, it is tried again from the tick (`KeepRenderOrder`). Customize+ must run after us. If it is seen running before us, another hook of ours is put on top. There are 12 of our hooks at most, the first included. It is looked at ten times, a second apart, again when a plugin changes, and otherwise once a minute. If the new one can't be put on, it is still known that Customize+ runs before us, and it is tried again.
 
@@ -766,7 +770,8 @@ Where it goes through our owners, and what to keep to:
 - **Arms.** All through APE: what is held level, the arm drawn back for a throw and the elbow of what is held are done with `PlaceArm`. A throw clears the pace of the arm's placement, not what it has learned. Upstream's changes to the old arm aren't in.
 - **Loose models.** Upstream's `SkeletonLimit.cs` is part of `LooseModels`: `SkeletonRoom` says whether one more may be made, and a weapon lent from the game is given back once nothing is loading any more. The last count is kept while you have no body.
 - **Sound.** `sounds.Begin(clip, start, gain, pan, channel)` starts a loop, `sounds.Goes(loop)` says whether it still plays; one whose output has gone is over. `Ears` is a last stage of `SoundOutput`, for the plugin's own sound.
-- **Asleep:** `RpGameSound` (the same for the game's own sound) is here and nobody calls it, nor `RpBaking`'s plain models. Don't call them before they've had their own step.
+- **Game sounds too.** `Ears` asks `RpGameSound.ForGame` when needed. The version list is empty, so the switch is disabled and the game's own sound is left alone. See 5.5 and the checks in `testing.md`.
+- **Asleep.** `RpBaking`'s plain models wait for their own step.
 - **Consent.** Each question is asked by itself: nobody waits until nobody else is asked about. `ConsentRules.cs` has what counts as a yes. A "once" ends with letting go, turning off and logging out (`consents` in `Stops`).
 - **Honorific** is asked through its own IPC and gets its title back on turning off, logging out and unloading.
 - **For developers:** `/slappy prop count` hooks what the game draws while its window is open, and rests with the plugin off; `/slappy prop test` puts many out at once.

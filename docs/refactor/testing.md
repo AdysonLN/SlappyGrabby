@@ -54,10 +54,18 @@ They belong in `source/`. They weren't in upstream's repository either; ask the 
 | `GrabbySlappy.json` | The packager's manifest | Needed for packaging |
 
 - **0.1.1933 needs newer ones:** another prop pack (94 props: 32 new ones, 13 gone, most of the others changed), 48 more files in `Sounds/`, and `LeashFiles/skl_m8146b0001_one.sklb`. With the pack of 0.1.1885 the plugin builds and the new props are missing. `PropTake` and `Contracts` then test another pack than the one released.
-- `source/Ears/SlappyEars.dll` is in git, with its source and the script that builds it. No suite loads it.
+- `source/Ears/SlappyEars.dll` was built from `SlappyEars.c` with `Build.ps1` (LLVM 23.1.7). Keep the dll and `SlappyEars.txt` together after a rebuild. `Sound` checks both SHA-256 hashes, using git's LF endings for the source. No suite loads the dll. The seat, timing, reload and crash note cases use made-up equalizers.
 - **The build says nothing about a missing folder.** They are wildcards in the project file. Look at the folders before you trust a build.
 - `LeashFiles/m8146b0001_dpsprop.mdl` has to be the one upstream released. Another version of it has been around.
 - `CanUnloadAsync` in `GrabbySlappy.json` stays `false`: `OnRender` relies on unloading happening on the game's thread.
+
+### Before adding a game version to `RpGameSound.KnownOn`
+
+The list is empty. First establish how to keep the equalizer alive between the final read and the swap, both taking it and giving it back. A successful read can't prevent the object being unmapped. No lock in ClientStructs is known to protect both swaps during device changes.
+
+1. Check the table has at most 16 functions, with `IsBypassed` at slot 2 and `Process` at 5. Verify the sound block against `piece` in `SlappyEars.c`. It starts with a pointer to interleaved floats followed by three 32-bit integers in order (`other`, frames, channels). Check 48 kHz, 1 to 8192 frames and 2, 8 or 16 channels.
+2. In the game try stereo and spatial sound. Switch devices while drunk. Turn the effect off, turn the plugin off and log out. Check that the game's sound returns to normal each time.
+3. Reload twenty times. Check that sound keeps working and tables and dll references don't accumulate. Load upstream's plugin and ours together in both orders. Unload each first in turn while sound plays.
 
 ## 3. Run the suites
 

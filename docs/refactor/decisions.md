@@ -121,8 +121,8 @@ What was decided for 0.1.1933:
 | Pairs' 18+ statuses | Hidden until switched on, as here before. Upstream shows them | A pair's status shouldn't put 18+ text on your screen unasked |
 | The 13 props upstream took out (balloon, bong, bouquet, brush, flowers, gift, hookah, hose, lolly swirl, mirror, rig, ring box, rose) | Gone here too. The code for them stays | Only developers could pick them, and they would have to be put back into upstream's pack at each update |
 | `RpTab`'s new numbers | Settings aren't migrated for them | A file 0.1.1933 has written would be moved twice. Coming from 0.1.1885, the props window may open on another tab once |
-| How it sounds after a few drinks | On the plugin's own sound. The same for the game's own sound (`RpGameSound`) is in the source and **isn't called**. Planned: only on a version of the game it was looked at on, off after each game patch until then | It writes into the game's sound engine |
-| `SlappyEars.dll` | Upstream's, as it came. Planned: built by us from the source beside it | So that what is shipped can be made again |
+| How it sounds after a few drinks | On the plugin's own sound. `Ears` asks `RpGameSound` for the game's sound only on checked versions. None is listed yet. The switch is greyed out and keeps its saved value | Both table swaps need the equalizer to stay alive. See `testing.md` before adding a version |
+| `SlappyEars.dll` | Built from the source beside it with `Build.ps1`. The compiler version and both SHA-256 hashes are in `SlappyEars.txt` | A change to either file without the matching build record shows up in `Sound` |
 | Plain models for many props at once (`RpBaking`) | In the source, asleep | For developers; it waits for a step of its own |
 | Titles in Honorific | In, as upstream's release has them, although pull request 109's title wasn't taken earlier (section 13) | No feature of upstream's is removed |
 | The sound `rp_pop` | Not called | No such sound exists |

@@ -16,5 +16,10 @@ $sha = [System.Security.Cryptography.SHA256]::Create()
 try {
     $bytes = [System.IO.File]::ReadAllBytes("$PSScriptRoot\SlappyEars.dll")
     $hash = [System.BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '')
-    Set-Content -LiteralPath SlappyEars.txt -Encoding Ascii -Value @($compiler, "SHA-256 $hash")
+    # Git stores LF. Fold only CRLF to LF, keeping every other byte, including the final newline.
+    $bytes = [System.IO.File]::ReadAllBytes("$PSScriptRoot\SlappyEars.c")
+    $encoding = [System.Text.Encoding]::GetEncoding(28591)
+    $source = $encoding.GetString($bytes).Replace("`r`n", "`n")
+    $sourceHash = [System.BitConverter]::ToString($sha.ComputeHash($encoding.GetBytes($source))).Replace('-', '')
+    Set-Content -LiteralPath SlappyEars.txt -Encoding Ascii -Value @($compiler, "SHA-256 $hash", "SlappyEars.c SHA-256 $sourceHash")
 } finally { $sha.Dispose() }
