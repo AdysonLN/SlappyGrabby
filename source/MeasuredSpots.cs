@@ -15,8 +15,8 @@ internal sealed class MeasuredSpots(Func<bool> on, Func<nint, int, DpsHole> hole
     /// <summary>A pussy's or butthole's spot left as it comes: its place is DpsDefault's (a pair's come rounded to 1 mm). How
     /// deep, the way in and where it heads for can be tuned and it's still left alone.</summary>
     internal static bool LeftAlone(DpsHole hole, int which) =>
-        which is 0 or 1 && Vector3.Distance(hole.At, dpsDefaults[which].At) < 0.001f && Vector3.Distance(hole.Way, dpsDefaults[which].Way) < 0.002f &&
-        Vector3.Distance(hole.StartBy, dpsDefaults[which].StartBy) < 0.001f && MathF.Abs(hole.InOut - dpsDefaults[which].InOut) < 0.001f;
+        which is 0 or 1 && dpsDefaults[which] is var usual && Vector3.Distance(hole.At, usual.At) < 0.001f && Vector3.Distance(hole.Way, usual.Way) < 0.002f &&
+        Vector3.Distance(hole.StartBy, usual.StartBy) < 0.001f && MathF.Abs(hole.InOut - usual.InOut) < 0.001f;
 
     /// <summary>A spot's place in its bone's own space: as set - but one left as it comes, on a measured body, where its
     /// opening is. (One that's been picked or moved, a preset, a pair's or an actor's own stays where it's put.) <paramref name="atRest"/>: on the skin as it rests, not as drawn.</summary>
@@ -27,7 +27,7 @@ internal sealed class MeasuredSpots(Func<bool> on, Func<nint, int, DpsHole> hole
     }
 
     internal static bool MidLeftAlone(DpsHole hole, int which) =>
-        MathF.Abs(hole.MidAlong - dpsDefaults[which].MidAlong) < 0.001f && Vector3.Distance(hole.Mid, dpsDefaults[which].Mid) < 0.001f;
+        dpsDefaults[which] is var usual && MathF.Abs(hole.MidAlong - usual.MidAlong) < 0.001f && Vector3.Distance(hole.Mid, usual.Mid) < 0.001f;
 
     internal static bool InsideLeftAlone(DpsHole hole, int which) => Vector3.Distance(hole.Inside, dpsDefaults[which].Inside) < 0.001f;
 

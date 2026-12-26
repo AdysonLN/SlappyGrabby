@@ -54,7 +54,7 @@ internal sealed class MouthSounds(WhoseSettings whose, MouthSounds.Others others
                 if(!Presence.Has(s.On) || DrawnLalafell(s.On)) continue;
                 var lickVolume = others.Licks(s.On);
                 if(lickVolume <= 0.001f || !others.Heard(s.On) || (playing.TryGetValue(s.On, out var licked) && now < licked.BusyUntil) || random.NextDouble() > 0.7) continue;
-                var (lickFamily, lickTakes) = (KissPacks[1].Family, KissPacks[1].Takes);
+                var (_, lickFamily, lickTakes) = KissPacks[1];
                 var lickName = $"{lickFamily}_{random.Next(1, lickTakes + 1)}";
                 if(lickName == licked.Last && lickTakes > 1) lickName = $"{lickFamily}_{random.Next(1, lickTakes + 1)}";
                 var lickLength = others.Length(lickName) ?? 0.5;
