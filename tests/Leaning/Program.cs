@@ -311,6 +311,35 @@ internal static class Program {
         Held("stood up without moving: after 20 frames the kiss glides back to halfway",
             before > .30f && first < before && first > .30f && MathF.Abs(after - .25f) < .001f, $"{before}, {first}, {after}");
 
+        if(!show) {
+            var pair = new Two();
+            var lines = new List<string>();
+            Headless.Answer("IPluginLog.Information", args => {
+                if(args.OfType<string>().FirstOrDefault() is { } line && line.StartsWith("[kiss] lips ")) lines.Add(line);
+                return null;
+            });
+            void Hold(int frames) {
+                h.Going("Kisses", "", [new object?[] { Me.Address, Pal.Address, -2, Vector2.Zero, 0 }]);
+                pair.Go(frames, _ => h.Call("ApplyKiss"));
+            }
+            h["LoggingOn|loggingOn"] = true;
+            try {
+                pair.Theirs.Lower = .2f;
+                Hold(25);
+                pair.Theirs.Lower = 0;
+                Hold(35);   // (shared now, still the same kiss)
+                h.Going("Kisses", "");
+                pair.Go(1, _ => h.Call("ApplyKiss"));
+                (h["LipsOffset"], h["LipsOffsetSet"]) = (new Vector3(.01f, 0, 0), true);
+                Hold(20);
+            } finally {
+                h["LoggingOn|loggingOn"] = false;
+                StandIn.Answers.TryRemove("IPluginLog.Information", out _);
+            }
+            Held("one gap per kiss, even when the height is tried again", lines.Count == 2 && lines.All(l => l.Contains("mm apart")) &&
+                lines[0].Contains("lips not shared (lip bones, lip bones)") && lines[1].Contains("lips shared (clicked, lip bones)"), string.Join(" / ", lines));
+        }
+
         // ---- where a mouth is
         var mouths = new Two();
         void Say(string what) => said.Add($"{what} | {(Mouth(Me.Address) is { } at ? N(at - Here) : "none")}");

@@ -413,7 +413,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (bool On, double At, Vector2 Tilt)> kissSound = ByAddress.Map<(bool On, double At, Vector2 Tilt)>();   // (each one's kisses heard: the last one - when, and how the head was turned)
     private Vector3 kissSpotWorld;   // (KissPose: where the spot was, the last one posed - and whether it was)
     private bool kissPosed;
-    private readonly Dictionary<nint, (nint Target, int Vertex, Vector2 Tilt, Vector2 Shown, int Sounds)> kissLast = ByAddress.Map<(nint Target, int Vertex, Vector2 Tilt, Vector2 Shown, int Sounds)>();     // (...and where - still, while easing out)
+    private readonly Dictionary<nint, (nint Target, int Vertex, Vector2 Tilt, Vector2 Shown, int Sounds, bool Told)> kissLast = ByAddress.Map<(nint Target, int Vertex, Vector2 Tilt, Vector2 Shown, int Sounds, bool Told)>();     // (...and where - still, while easing out)
     private readonly HashSet<nint> kissSeen = new();
     private readonly List<nint> kissScratch = new();
 
@@ -425,9 +425,10 @@ public sealed partial class Plugin {
         foreach(var k in pairs) {
             if(!kissSeen.Add(k.Kisser)) continue;
             // (the turning about: glided to)
-            var shown = kissLast.TryGetValue(k.Kisser, out var was) && was.Target == k.Target ? was.Shown : default;
+            var same = kissLast.TryGetValue(k.Kisser, out var was) && was.Target == k.Target;
+            var shown = same ? was.Shown : default;
             shown += (k.Tilt - shown) * (1 - MathF.Exp(-dt * 10f));
-            kissLast[k.Kisser] = (k.Target, k.Vertex, k.Tilt, shown, k.Sounds);
+            kissLast[k.Kisser] = (k.Target, k.Vertex, k.Tilt, shown, k.Sounds, same && was.Vertex == k.Vertex && was.Told);
             // (down on the knees takes longer than a lean)
             var takes = scene.Stances.Of(k.Kisser) is { } legsNow && legsNow.To.Kneel ? 0.75f : 0.3f;
             kissWeight[k.Kisser] = MathF.Min(1f, (kissWeight.TryGetValue(k.Kisser, out var had) ? had : 0f) + dt / takes);
@@ -446,6 +447,8 @@ public sealed partial class Plugin {
             // heard: once, as the lips come off (a kiss that landed)
             kissSound.TryGetValue(who, out var heard);
             if(kissSeen.Contains(who)) {
+                if(LoggingOn && !to.Told && to.Vertex == KissLipsVertex && kissWeight[who] >= 1f && KissLog(who, to.Target))
+                    kissLast[who] = to with { Told = true };
                 var held = clock.Elapsed.TotalSeconds;
                 if(kissPosed && !heard.On && kissWeight[who] >= 0.9f) {
                     kissSound[who] = (true, held, default);
@@ -462,6 +465,7 @@ public sealed partial class Plugin {
                 }
                 continue;
             }
+            if(to.Told) kissLast[who] = to with { Told = false };
             if(!heard.On) continue;
             kissSound.Remove(who);
             if(kissPosed && (to.Sounds & 15) > 0 && (to.Sounds & 15) <= KissPacks.Length) {
@@ -649,8 +653,6 @@ public sealed partial class Plugin {
         if(!keep) {
             var ok = KissShareFind(kisser, target, mine, theirs, legs, out var found, out var mineAt, out var theirsAt);
             next = new(target, mineAt, theirsAt, renderFrame, legs, ok, found, renderFrame, 0f);
-            if(ok) Log.Trace("kiss", $"lips shared: met {found.Fx:0.0} across, {found.Fy:0.00} up between {found.Low:0.00} and {found.High:0.00}; slope {found.Slope * 180f / MathF.PI:0}; tiptoes {found.Tiptoe}; their legs {found.TheirLegs}");
-            else if(!same || had.Ok) Log.Trace("kiss", "lips not shared (one of the two isn't standing): as before");
         }
         // (ease between the two spots on this pair, so the meeting point still travels with them)
         var blend = next.Ok ? 1f : 0f;
@@ -659,6 +661,19 @@ public sealed partial class Plugin {
             blend = Math.Clamp(had.Blend + (next.Ok ? step : -step), 0f, 1f);
         }
         return kissShares[kisser] = next with { Frame = renderFrame, Blend = blend, Found = !next.Ok && blend > 0f ? had.Found : next.Found };
+    }
+
+    // (once both have leant as far as they go, even if they couldn't reach. The height may be worked out several times in one kiss.)
+    private bool KissLog(nint kisser, nint target) {
+        if(!kissShares.TryGetValue(kisser, out var meeting) || meeting.Frame != renderFrame || meeting.Target != target) return false;
+        if(!leaning.Mouth(kisser, out var mine) || !leaning.Mouth(target, out var theirs)) return false;
+        OurText From(nint who) => new(LipsClicked(who) != Vector3.Zero ? "clicked" : MeasuredAsk(who, false)?.Mouth != null ? "measured" :
+            leaning.LipsNow(who) != null ? "lip bones" : "last or estimated");
+        var gap = Vector3.Distance(mine, theirs) * 1000f;
+        var found = meeting.Found;
+        if(meeting.Ok) Log.Trace("kiss", $"lips shared ({From(kisser)}, {From(target)}), {gap:0.0} mm apart: met {found.Fx:0.0} across, {found.Fy:0.00} up between {found.Low:0.00} and {found.High:0.00}; slope {found.Slope * 180f / MathF.PI:0}; tiptoes {found.Tiptoe}; legs {meeting.Legs}, {found.TheirLegs}");
+        else Log.Trace("kiss", $"lips not shared ({From(kisser)}, {From(target)}), {gap:0.0} mm apart");
+        return true;
     }
 
     private unsafe bool KissShareFind(nint kisser, nint target, Vector3 mine, Vector3 theirs, bool legs, out KissShared found, out Vector3 mineAt, out Vector3 theirsAt) {
