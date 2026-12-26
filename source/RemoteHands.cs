@@ -538,7 +538,7 @@ public sealed partial class Plugin {
         new("DPS", DpsState),
         new("remote toy", RemoteToyState),
         new("toybox", toybox.State),
-        new("props", (text, without) => text.Append(RpState(without))),
+        new("props", (text, without) => text.Append(propWords.RpState(without))),
         new("tipsiness", () => tipsiness.State()),
         new("passing out", passedOut.State),
         new("leans", LeanState),
@@ -563,7 +563,7 @@ public sealed partial class Plugin {
         new("lips", () => LipsState(config), StateOut.Looks),
         new("cleaning", CleanSyncState),
         new("cum kept", KeptSyncSaysState),
-    ], json => sync?.Send(json), StateStamp, KeptSyncState, RpTellSome);
+    ], json => sync?.Send(json), StateStamp, KeptSyncState, propWords.RpTellSome);
 
     /// <summary>The moment it's sent, for whoever plays along with it.</summary>
     private string StateStamp() => (pairEmotes.CurrentDuo is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + animationSync.AnimStamp();
@@ -766,7 +766,7 @@ public sealed partial class Plugin {
         new("DPS", ReceiveDps),
         new("remote toy", ReceiveRemoteToy),
         new("toybox", Toybox.ReceiveToybox),
-        new("props", ReceiveRpProps),
+        new("props", PropWords.ReceiveRpProps),
         new("tipsiness", Tipsiness.Receive),
         new("passing out", passedOut.Receive),
         new("standing", static (r, d) => r.Standing.Stood = ReadStood(d)),

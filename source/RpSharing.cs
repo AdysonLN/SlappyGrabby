@@ -14,18 +14,20 @@ namespace GrabbySlappy;
 // Props between two of you: held out and taken out of the hand, a light given, a glass filled that a pair holds - and a flame that lights
 // whatever it's held to. What's theirs stays theirs to say: whoever takes a thing has it from then on, on every screen the same way as with
 // what's put down (a count, RpPlaced.cs); a smoke burns once its owner's screen says so; a glass is as full as its owner has it.
-public sealed partial class Plugin {
-    private const float RpNearThem = 3.4f;                 // (metres between two of you: further off nothing's offered)
+internal sealed partial class PropSharing(Settings config, Props props, PropHands propHands, PropDoings propDoings, PropWaits propWaits,
+    PropOwners owners, Scene activity, Faces faces, Companions companions, Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
+    Func<nint, string> RpFirstName, Func<nint, IEnumerable<int>> RpHandsBy, Func<string, string> RpSmokeOf) {
+    internal const float RpNearThem = 3.4f;                 // (metres between two of you: further off nothing's offered)
 
     // ---- who there is
     /// <summary>Somebody with the plugin, there and awake: things can be given to them.</summary>
-    private bool RpCanWith(nint who) => who != 0 && ObjectAlive(who) && !RpAwayFrom(who) && !Client.IsGPosing;
+    internal bool RpCanWith(nint who) => who != 0 && ObjectAlive(who) && !RpAwayFrom(who) && !Client.IsGPosing;
 
     /// <summary>Not to be handed anything now: passed out (RpPassOut.cs).</summary>
     private bool RpAwayFrom(nint who) => PassedOut.Is(who);
 
     /// <summary>(The scene asks) whether somebody may do that to what's another one's. What's yours: as you've set it; a pair's: as they say.</summary>
-    private bool RpAllows(long by, long whose, long id, Access op) => op switch {
+    internal bool RpAllows(long by, long whose, long id, Access op) => op switch {
         Access.PickUp => true,
         Access.Receive or Access.Feed => RpCanWith((nint)whose),
         Access.PourInto or Access.Light => props.Find(id, out var item) && (item.From.Length == 0 ? config.RpLetIn && remotes.Values.Any(r => r.Owner == (nint)by) : item.LetsIn || item.P.Placed) && !RpAwayFrom((nint)whose),
@@ -33,7 +35,7 @@ public sealed partial class Plugin {
     };
 
     /// <summary>Your pairs that stand near you, the one you're turned to first.</summary>
-    private List<RemotePlayer> RpFriends() {
+    internal List<RemotePlayer> RpFriends() {
         var all = new List<(RemotePlayer Of, float Far)>();
         if(SelfActor() is not { } me || !Root(me.Address, out var here, out var turned, out _)) return new();
         var ahead = Vector3.Transform(Vector3.UnitZ, turned);
@@ -48,10 +50,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What's to be seen of a pair's, that they let you do something to.</summary>
-    private bool RpLetsMe(RpItem item) => item.From.Length > 0 && item.Key.Length > 0 && item.LetsIn && !item.Going && RpCanWith((nint)item.P.Owner);
+    internal bool RpLetsMe(RpItem item) => item.From.Length > 0 && item.Key.Length > 0 && item.LetsIn && !item.Going && RpCanWith((nint)item.P.Owner);
 
     /// <summary>The pair you've targeted, to give something to. Off: why it can't be now. Null: nobody's targeted that has the plugin.</summary>
-    private (nint Who, string Name, string Off)? RpGiveTo() {
+    internal (nint Who, string Name, string Off)? RpGiveTo() {
         var on = Targets?.Target?.Address ?? 0;
         if(on == 0) return null;
         if(companions.PairOfCopy(on) is var real and not 0) on = real;
@@ -63,40 +65,45 @@ public sealed partial class Plugin {
         return null;
     }
     /// <summary>Something of yours that can be handed over, held and not at anything.</summary>
-    private static bool RpGives(RpItem held) => held.From.Length == 0 && held.P is { Placed: false, Busy: false, Side: not null } && PropScene.Hands(held.P);
+    internal static bool RpGives(RpItem held) => held.From.Length == 0 && held.P is { Placed: false, Busy: false, Side: not null } && PropScene.Hands(held.P);
+}
 
+public sealed partial class Plugin {
     /// <summary>What you can do for one of them with what you hold: light theirs, fill their glass; hand it over, if they're who you've targeted.</summary>
     private List<(string Name, string Tip, FontAwesomeIcon Icon, Action? Tap, Action? Hold)> RpForThem(RpItem held, int most = 3, bool gives = true) {
         var all = new List<(string, string, FontAwesomeIcon, Action?, Action?)>();
         if(held.P.Placed || held.P.Busy && props.Scene?.Burning(held.P.Id) != true || held.From.Length > 0) return all;
-        foreach(var friend in RpFriends()) {
+        foreach(var friend in propSharing.RpFriends()) {
             if(all.Count >= most) break;
             var who = friend.Owner;
             var name = RpFirstName(who);
-            if((held.P.Rig.Kind == "lighter" || PropDoings.RpBurnsNow(held.P)) && RpTheirs(who, RpLightable) is { } smoke)
+            if((held.P.Rig.Kind == "lighter" || PropDoings.RpBurnsNow(held.P)) && propSharing.RpTheirs(who, PropSharing.RpLightable) is { } smoke)
                 all.Add(($"Light {name}'s", $"{RpName(smoke.P.Type)}, with this flame.", FontAwesomeIcon.Fire, () => propDoings.RpDo(held, Use.LightFor, smoke.P.Id), null));
-            else if(RpPours(held.P) && RpTheirs(who, RpFillable) is { } glass)
+            else if(PropSharing.RpPours(held.P) && propSharing.RpTheirs(who, PropSharing.RpFillable) is { } glass)
                 all.Add(($"Pour for {name}", "Into the glass they hold. As long as you hold the mouse down.", FontAwesomeIcon.FillDrip, null, () => propDoings.RpDo(held, Use.Pour, glass.P.Id, fast: ImGui.GetIO().KeyShift, hold: true)));
-            if(all.Count < most && gives && RpGives(held) && RpGiveTo()?.Who == who)
-                all.Add(($"Give to {name}", "Held out to them till they take it.", FontAwesomeIcon.HandHolding, () => RpHandOver(held, who), null));
-            if(all.Count < most && gives && RpFeedable(held) && RpGiveTo()?.Who == who)
-                all.Add((RpFeedWords(held.P, name), "Held to their lips. They say yes first.", RpFeedSign(held.P), () => RpFeed(held, who), null));
+            if(all.Count < most && gives && PropSharing.RpGives(held) && propSharing.RpGiveTo()?.Who == who)
+                all.Add(($"Give to {name}", "Held out to them till they take it.", FontAwesomeIcon.HandHolding, () => propSharing.RpHandOver(held, who), null));
+            if(all.Count < most && gives && PropSharing.RpFeedable(held) && propSharing.RpGiveTo()?.Who == who)
+                all.Add((RpFeedWords(held.P, name), "Held to their lips. They say yes first.", RpFeedSign(held.P), () => propSharing.RpFeed(held, who), null));
         }
         return all;
     }
 
-    private static bool RpLightable(RpItem item) => item.P is { Rig.Kind: "smoke", Busy: false } p && PropScene.Catches(p) && (p.Rig.Burns.Length != 3 || p.Cut);
-    private static bool RpFillable(RpItem item) => item.P is { Side: not null, Busy: false } p && PropScene.Open(p.Rig) && p.Fill < .995f;
-    private static bool RpPours(Prop p) => PropScene.PoursOut(p.Rig) && p.Fill > .001f && !p.Placed;
-    private RpItem? RpTheirs(nint who, Func<RpItem, bool> right) {
+    private string RpFirstName(nint who) => NameOf(who).Split(' ')[0];
+}
+
+internal sealed partial class PropSharing {
+    internal static bool RpLightable(RpItem item) => item.P is { Rig.Kind: "smoke", Busy: false } p && PropScene.Catches(p) && (p.Rig.Burns.Length != 3 || p.Cut);
+    internal static bool RpFillable(RpItem item) => item.P is { Side: not null, Busy: false } p && PropScene.Open(p.Rig) && p.Fill < .995f;
+    internal static bool RpPours(Prop p) => PropScene.PoursOut(p.Rig) && p.Fill > .001f && !p.Placed;
+    internal RpItem? RpTheirs(nint who, Func<RpItem, bool> right) {
         foreach(var item in props.All) if(item.P.Owner == who && !item.P.Placed && RpLetsMe(item) && right(item)) return item;
         return null;
     }
-    private string RpFirstName(nint who) => NameOf(who).Split(' ')[0];
 
     // ---- begun
     /// <summary>Held out to them - stepped up to first, if they're further than two arms.</summary>
-    private void RpHandOver(RpItem held, nint who) {
+    internal void RpHandOver(RpItem held, nint who) {
         propDoings.Say(string.Empty);
         if(props.Scene is not { } scene || SelfActor() is not { } me || held.P.Side is not { } with) return;
         if(!RpCanWith(who)) { propDoings.Say("They're not here."); return; }
@@ -109,7 +116,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(RpDo) something done to what a pair holds: up to them first. True: on the way there.</summary>
-    private bool RpUpToThem(RpItem item, Use use, long target, Action does) {
+    internal bool RpUpToThem(RpItem item, Use use, long target, Action does) {
         if(use is not (Use.LightFor or Use.Pour) || props.Scene is not { } scene || SelfActor() is not { } me || item.P.Side is not { } with ||
            !scene.Props.TryGetValue(target, out var theirs) || theirs.Placed || theirs.Owner == me.Address) return false;
         if(!propHands.RpTrack(me.Address) || !propHands.RpTrack((nint)theirs.Owner)) return false;
@@ -119,7 +126,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A pair's smoke, lit: with the flame in a hand, or a lighter that's only there for it.</summary>
-    private void RpLightTheirs(RpItem smoke) {
+    internal void RpLightTheirs(RpItem smoke) {
         propDoings.Say(string.Empty);
         if(SelfActor() is not { } me) return;
         if(propDoings.RpHeldAs(me.Address, q => q.Rig.Kind == "lighter" && (!q.Busy || props.Scene?.Burning(q.Id) == true) || PropDoings.RpBurnsNow(q), out var flame)) { propDoings.RpDo(flame, Use.LightFor, smoke.P.Id); return; }
@@ -141,8 +148,11 @@ public sealed partial class Plugin {
     private (long Lighter, double Since, bool Lit)? rpStruck;   // (a lighter that struck by itself, held to something)
     private long rpStruckLast;
 
+    internal bool Taking => rpTaking != null;
+    internal void TakenElsewhere(long id) { if(rpTaking?.Id == id) rpTaking = null; }
+
     /// <summary>What a pair holds out, taken: all of it. The hand first, then it's yours.</summary>
-    private void RpTakeIt(RpItem item) {
+    internal void RpTakeIt(RpItem item) {
         propDoings.Say(string.Empty);
         if(props.Scene is not { } scene || SelfActor() is not { } me || rpTaking != null) return;
         if(props.CountOf(me.Address) >= RpMost) { propDoings.Say($"{RpMost} props at once at most."); return; }
@@ -156,7 +166,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One out of what they hold out: a cigarette, a cigar, a beer.</summary>
-    private void RpTakeOneOf(RpItem item) {
+    internal void RpTakeOneOf(RpItem item) {
         propDoings.Say(string.Empty);
         if(props.Scene is not { } scene || SelfActor() is not { } me) return;
         var side = RpHandAcross(item);
@@ -168,20 +178,22 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The hand across from theirs, if it's free; else the other. -1: neither is.</summary>
-    private int RpHandAcross(RpItem item) {
+    internal int RpHandAcross(RpItem item) {
         if(SelfActor() is not { } me) return -1;
         var side = item.P.Side is { } theirs ? RpSide(theirs) : 1;
         return propDoings.FreeHand(me.Address, side) ? side : propDoings.FreeHand(me.Address, 1 - side) ? 1 - side : -1;
     }
 
-    private void RpNoThanks(RpItem item) {
+    internal void RpNoThanks(RpItem item) {
         props.Scene?.NotNow(item.P.Id);
         RpSayShare(item.Key, -1, 1.6);
     }
     private void RpSayShare(string key, int what, double lasts) { if(key.Length > 0) rpShareSay = (key, what, ++rpShareN, clock.Elapsed.TotalSeconds + lasts); }
+}
 
+internal sealed partial class PropOwners {
     /// <summary>The very same prop in another one's hand: nothing's made anew, nothing blinks.</summary>
-    private bool RpPassOn(RpItem item, nint to, int side) {
+    internal bool RpPassOn(RpItem item, nint to, int side) {
         if(props.Scene is not { } scene || !propHands.RpTrack(to)) return false;
         var slot = props.FreeSlot(to);
         var (had, was) = ((nint)item.P.Owner, item.Slot);
@@ -200,7 +212,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which pairs say they have it.</summary>
-    private HashSet<string> RpWhoSays(string key) => remotes.Values.Where(r => r.Props.RpProps.Exists(s => s.Key == key)).Select(r => r.Uid).ToHashSet();
+    internal HashSet<string> RpWhoSays(string key) => remotes.Values.Where(r => r.Props.RpProps.Exists(s => s.Key == key)).Select(r => r.Uid).ToHashSet();
 
     private const int RpRefusals = 5;                      // (a pair's claims on one thing: after so many it's theirs)
 
@@ -242,26 +254,28 @@ public sealed partial class Plugin {
                 (item.From, item.Theirs, item.Said, item.Touched, item.Host) = (remote.Uid, said.Number, said.Doing >= 0 ? said.Said - 1 : said.Said, said.Touched, said.Host);
                 propHands.RpEditFrom(item.P.Id, said.Edit);
                 rpTheirs[(remote.Uid, said.Number)] = item;
-                if(rpTaking?.Id == item.P.Id) rpTaking = null;
+                TakenElsewhere?.Invoke(item.P.Id);
             }
         }
     }
+}
 
+internal sealed partial class PropSharing {
     // ---- told, and heard
     /// <summary>,"rph":[what it's called, 0/1 a hand on its way to it, 2 a flame of mine at it, -1 not now, which time] - for as long as it matters.</summary>
-    private string RpSharingSays() => rpShareSay is { } say && clock.Elapsed.TotalSeconds < say.Till ? $",\"rph\":[\"{say.Key}\",{say.What},{say.N}]" : string.Empty;
+    internal string RpSharingSays() => rpShareSay is { } say && clock.Elapsed.TotalSeconds < say.Till ? $",\"rph\":[\"{say.Key}\",{say.What},{say.N}]" : string.Empty;
 
-    private static void RpSharingHears(RemotePlayer remote, JsonElement d) {
+    internal static void RpSharingHears(RemotePlayer remote, JsonElement d) {
         remote.Props.RpShares = null;
         if(!d.TryGetProperty("rph", out var one) || one.ValueKind != JsonValueKind.Array || one.GetArrayLength() < 3 || one[0].ValueKind != JsonValueKind.String || one[0].GetString() is not { Length: > 0 and < 24 } key) return;
         if(one[1].NumInt32(out var what) && one[2].NumInt32(out var n) && what is >= -1 and <= 3) remote.Props.RpShares = (key, what, n);
     }
 
     /// <summary>Whom something's done with - known to the scene from then on.</summary>
-    private nint RpWhoIs(string ident, Use use) => use is Use.HandOver or Use.LightFor or Use.Feed && ident.Length > 0 && byIdent.TryGetValue(ident, out var who) && who != 0 && propHands.RpTrack(who) ? who : 0;
+    internal nint RpWhoIs(string ident, Use use) => use is Use.HandOver or Use.LightFor or Use.Feed && ident.Length > 0 && byIdent.TryGetValue(ident, out var who) && who != 0 && propHands.RpTrack(who) ? who : 0;
 
     /// <summary>(The UI, every frame.)</summary>
-    private void RpSharingStep(float dt) {
+    internal void RpSharingStep(float dt) {
         if(props.Scene is not { } scene || SelfActor() is not { } me) { (rpTaking, rpShareSay) = (null, null); rpCaught.Clear(); return; }
         var now = clock.Elapsed.TotalSeconds;
         // what's caught fire, held to one: its owner's screen says so to all the others
@@ -272,7 +286,7 @@ public sealed partial class Plugin {
         // a pair's hand on its way to something that's held out - or: not now
         foreach(var remote in remotes.Values) {
             if(remote.Props.RpShares is not { } says) { remote.Props.RpSharesAt = 0; continue; }
-            if(!RpCanWith(remote.Owner) || RpByKey(says.Key) is not (not 0 and var id)) continue;
+            if(!RpCanWith(remote.Owner) || owners.RpByKey(says.Key) is not (not 0 and var id)) continue;
             if(says.What == 2) {
                 // (their flame at yours: seen there a little before it's seen here)
                 if(remote.Props.RpSharesSeen == says.N) continue;
@@ -300,11 +314,11 @@ public sealed partial class Plugin {
             if(!props.Find(take.Id, out var item) || scene.TakenFor(take.Id) < 0 && now - take.Since > .1) rpTaking = null;
             else if(scene.TakenFor(take.Id) >= PropScene.HasAt) {
                 rpTaking = null;
-                if(!RpPassOn(item, me.Address, take.Side)) { scene.LetBe(take.Id); propDoings.Say("That didn't work."); return; }
-                item.StillSay = RpWhoSays(item.Key);
+                if(!owners.RpPassOn(item, me.Address, take.Side)) { scene.LetBe(take.Id); propDoings.Say("That didn't work."); return; }
+                item.StillSay = owners.RpWhoSays(item.Key);
                 (item.From, item.Theirs, item.Said) = (string.Empty, 0, 0);
-                RpCountAbove(item, item.Touched);
-                RpNote(item.Key, (item.Touched, item.Host));
+                owners.RpCountAbove(item, item.Touched);
+                owners.RpNote(item.Key, (item.Touched, item.Host));
                 // (as you hold one)
                 if(item.P.Rig.Kind == "drink") scene.SetPose(me.Address, item.P.Id, config.RpPoses?.GetValueOrDefault(item.P.Type) ?? 0);
                 if(item.P.Rig.Kind == "smoke") { scene.SetPose(me.Address, item.P.Id, config.RpPoses != null && config.RpPoses.TryGetValue(item.P.Type, out var posed) ? posed : RpPoseFirst); scene.SetLips(me.Address, item.P.Id, config.RpLipAt); }
@@ -314,7 +328,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(In the scene's tick) something's been held in a flame long enough. Yours: alight. A pair's, your flame: they're told.</summary>
-    private void RpCaught(Prop what, Prop by) {
+    internal void RpCaught(Prop what, Prop by) {
         if(!props.Find(what.Id, out var item)) return;
         if(item.From.Length == 0) { if(!rpCaught.Contains(what.Id)) rpCaught.Add(what.Id); }
         else if(props.Find(by.Id, out var flame) && flame.From.Length == 0 && (rpShareSay is not { What: 2 } said || said.Key != item.Key || clock.Elapsed.TotalSeconds > said.Till)) RpSayShare(item.Key, 2, 1.2);
@@ -354,7 +368,9 @@ public sealed partial class Plugin {
             return;
         }
     }
+}
 
+public sealed partial class Plugin {
     // ---- a lighter, a match in your hand, taken hold of with the mouse: held to whatever's to burn
     private (long Id, int Side, Vector3 Move, bool Goes)? rpDragged;
     private Vector2 rpDragFrom;
@@ -397,7 +413,7 @@ public sealed partial class Plugin {
         Vector3? best = null;
         var near = 46 * UiScale;
         foreach(var one in props.All) {
-            if(one == held || one.P.Busy || held.P.Rig.Kind == "smoke" != (one.P.Rig.Kind == "smoke" && held.P.Lit) && held.P.Rig.Kind == "smoke" || !PropScene.Catches(one.P) || one.P.Rig.Kind == "smoke" && !RpLightable(one) || one.From.Length > 0 && !one.LetsIn) continue;
+            if(one == held || one.P.Busy || held.P.Rig.Kind == "smoke" != (one.P.Rig.Kind == "smoke" && held.P.Lit) && held.P.Rig.Kind == "smoke" || !PropScene.Catches(one.P) || one.P.Rig.Kind == "smoke" && !PropSharing.RpLightable(one) || one.From.Length > 0 && !one.LetsIn) continue;
             var end = EffectCues.Socket(one.P.Rig, one.DrawnAt, one.DrawnTurn, one.P.Size, PropScene.CatchAt(one.P));
             if(Vector3.Distance(end, at) > .75f || !GameGui.WorldToScreen(end, out var there) || Vector2.Distance(here, there) is var far && far > near) continue;
             (near, best) = (far, end);
@@ -418,7 +434,7 @@ public sealed partial class Plugin {
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || press != null || propDoings.Pressing) { rpDragPressed = 0; return false; }
         var all = new List<RpItem>();
         foreach(var item in props.All) {
-            if(item.P.Placed || !item.Shown || item.Hidden || item.Going || item.P.Pack != null || item.P.Rig.Box.Length != 6 || Vector3.Distance(item.DrawnAt, rootAt) > RpNearThem + 1) continue;
+            if(item.P.Placed || !item.Shown || item.Hidden || item.Going || item.P.Pack != null || item.P.Rig.Box.Length != 6 || Vector3.Distance(item.DrawnAt, rootAt) > PropSharing.RpNearThem + 1) continue;
             if(item.From.Length == 0 ? RpHoldsTo(item) && (item.P.Side != null && !item.P.Busy && PropScene.Hands(item.P) || scene.Burning(item.P.Id)) || scene.Fed(item.P.Id) != null : RpTheirsDoes(item, me.Address) != null) all.Add(item);
         }
         if(all.Count == 0) { rpDragPressed = 0; return false; }
@@ -453,20 +469,20 @@ public sealed partial class Plugin {
 
     /// <summary>What a click on something a pair holds does. Null: nothing.</summary>
     private RpTheirsAct? RpTheirsDoes(RpItem item, nint me) {
-        if(props.Scene is not { } scene || !RpCanWith((nint)item.P.Owner)) return null;
+        if(props.Scene is not { } scene || !propSharing.RpCanWith((nint)item.P.Owner)) return null;
         if(RpFedAct(item, me) is { } fed) return fed;
         var name = RpName(item.P.Type);
         // (held out to you)
         if(scene.OutFor(item.P.Id) is { } offer) {
-            if(offer.To != me || offer.By != null || rpTaking != null) return null;
-            var full = RpHandAcross(item) < 0 ? "Your hands are full." : string.Empty;
+            if(offer.To != me || offer.By != null || propSharing.Taking) return null;
+            var full = propSharing.RpHandAcross(item) < 0 ? "Your hands are full." : string.Empty;
             return PropScene.GivesOne(item.P)
-                ? new(name, full, new[] { ("Take one", "LMB"), ("Take all of it", "Shift + LMB"), ("No, thanks", "RMB") }, () => RpTakeOneOf(item), () => RpTakeIt(item), () => RpNoThanks(item))
-                : new(name, full, new[] { ("Take it", "LMB"), ("No, thanks", "RMB") }, () => RpTakeIt(item), null, () => RpNoThanks(item));
+                ? new(name, full, new[] { ("Take one", "LMB"), ("Take all of it", "Shift + LMB"), ("No, thanks", "RMB") }, () => propSharing.RpTakeOneOf(item), () => propSharing.RpTakeIt(item), () => propSharing.RpNoThanks(item))
+                : new(name, full, new[] { ("Take it", "LMB"), ("No, thanks", "RMB") }, () => propSharing.RpTakeIt(item), null, () => propSharing.RpNoThanks(item));
         }
-        if(!RpLetsMe(item) || item.P.Busy) return null;
-        if(RpLightable(item) && propDoings.RpHeldAs(me, q => q.Rig.Kind == "lighter" && (!q.Busy || scene.Burning(q.Id)) || PropDoings.RpBurnsNow(q), out _)) return new(name, string.Empty, new[] { ("Light it", "LMB") }, () => RpLightTheirs(item));
-        if(RpFillable(item) && propDoings.RpHeldAs(me, q => RpPours(q) && !q.Busy, out var bottle)) return new($"{name}, {item.P.Fill * 100:0}%", string.Empty, new[] { ("Pour into it", "Hold LMB") }, () => propDoings.RpDo(bottle, Use.Pour, item.P.Id, fast: ImGui.GetIO().KeyShift, hold: true));
+        if(!propSharing.RpLetsMe(item) || item.P.Busy) return null;
+        if(PropSharing.RpLightable(item) && propDoings.RpHeldAs(me, q => q.Rig.Kind == "lighter" && (!q.Busy || scene.Burning(q.Id)) || PropDoings.RpBurnsNow(q), out _)) return new(name, string.Empty, new[] { ("Light it", "LMB") }, () => propSharing.RpLightTheirs(item));
+        if(PropSharing.RpFillable(item) && propDoings.RpHeldAs(me, q => PropSharing.RpPours(q) && !q.Busy, out var bottle)) return new($"{name}, {item.P.Fill * 100:0}%", string.Empty, new[] { ("Pour into it", "Hold LMB") }, () => propDoings.RpDo(bottle, Use.Pour, item.P.Id, fast: ImGui.GetIO().KeyShift, hold: true));
         return null;
     }
 
@@ -480,7 +496,7 @@ public sealed partial class Plugin {
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f);
         foreach(var item in props.All.ToArray()) {
             var lips = item.From.Length > 0 && item.Shown && scene.Fed(item.P.Id) is { } fed && fed.To == me.Address && !fed.Yes;
-            var out_ = lips || item.From.Length > 0 && item.Shown && scene.OutFor(item.P.Id) is { } offer && offer.To == me.Address && offer.By == null && rpTaking == null;
+            var out_ = lips || item.From.Length > 0 && item.Shown && scene.OutFor(item.P.Id) is { } offer && offer.To == me.Address && offer.By == null && !propSharing.Taking;
             if(lips) rpAsksLips.Add(item.P.Id); else if(out_) rpAsksLips.Remove(item.P.Id);
             lips = rpAsksLips.Contains(item.P.Id);         // (what it was asked as, while it fades)
             var much = rpOffers.GetValueOrDefault(item.P.Id);
@@ -490,7 +506,7 @@ public sealed partial class Plugin {
             if(!GameGui.WorldToScreen(item.DrawnAt + Vector3.UnitY * (.16f * item.P.Size), out var at)) continue;
             at -= new Vector2(0, BubbleSmall * .62f * k);
             var size = BubbleSmall * k * 1.25f;
-            var full = !lips && RpHandAcross(item) < 0;
+            var full = !lips && propSharing.RpHandAcross(item) < 0;
             var one = !lips && PropScene.GivesOne(item.P);
             var takes = lips ? item.P.Rig.Kind == "drink" ? "Drink" : "Take a puff" : one ? "Take one" : "Take it";
             ImGui.SetNextWindowPos(at - new Vector2(size * 1.6f), ImGuiCond.Always);
@@ -508,8 +524,8 @@ public sealed partial class Plugin {
                 BubbleWords(full ? "Your hands are full" : takes, at + new Vector2(0, -size * .78f), 13 * k, 1, much);
                 if(over && out_) {
                     PluginTip.Show($"{RpFirstName((nint)item.P.Owner)} {(lips ? "holds it to your lips" : "hands you")}: {RpName(item.P.Type).ToLowerInvariant()}", null, one ? new[] { ("Take one", "LMB"), ("Take all of it", "Shift + LMB"), ("No, thanks", "RMB") } : new[] { (takes, "LMB"), ("No, thanks", "RMB") });
-                    if(!full && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { if(lips) RpYesPlease(item); else if(one && !ImGui.GetIO().KeyShift) RpTakeOneOf(item); else RpTakeIt(item); }
-                    else if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) RpNoThanks(item);
+                    if(!full && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { if(lips) propSharing.RpYesPlease(item); else if(one && !ImGui.GetIO().KeyShift) propSharing.RpTakeOneOf(item); else propSharing.RpTakeIt(item); }
+                    else if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) propSharing.RpNoThanks(item);
                 }
             }
             ImGui.End();

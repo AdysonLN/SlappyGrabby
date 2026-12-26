@@ -519,11 +519,11 @@ public sealed partial class Plugin {
     /// <summary>The pair you've targeted: by each thing you hold, a little one that gives it to them, and one that holds it to their lips. They say yes, or
     /// not. While they have some of it: enough.</summary>
     private void BubbleGives(ImDrawListPtr draw, Vector2 centre, float k, Vector2 mouse, Func<float, float> follow) {
-        var to = RpGiveTo();
+        var to = propSharing.RpGiveTo();
         foreach(var b in bubbles) {
             var item = b.Item; var here = b.Gone < 0 && !RpPlacing && !bubbleDragged;
             var fed = here && item.From.Length == 0 && props.Scene?.Fed(item.P.Id) != null;
-            var gives = here && to != null && RpGives(item); var feeds = fed || here && to != null && RpFeedable(item) && item.P.Side != null;
+            var gives = here && to != null && PropSharing.RpGives(item); var feeds = fed || here && to != null && PropSharing.RpFeedable(item) && item.P.Side != null;
             b.Gives += ((gives ? 1 : 0) - b.Gives) * follow(12); b.Feeds += ((feeds ? 1 : 0) - b.Feeds) * follow(12);
             // (out to its own side, further out while the others are; two of them: one over the other)
             var side = b.Slot == 0 ? -1 : 1; var two = MathF.Min(b.Gives, b.Feeds);
@@ -537,9 +537,9 @@ public sealed partial class Plugin {
                 if(much > .7f && there) bubbleHits.Insert(0, new(b, 4, which, at, BubbleSmall * k * .5f, off, tap, null));
                 if(over) bubbleTip = (says, at - new Vector2(0, 32 * k), 0, off.Length > 0);
             }
-            if(to is { } them) One(0, b.Gives, gives, -18 * two, FontAwesomeIcon.HandHoldingHeart, "heart_base", them.Off, $"Give to {them.Name}", () => RpHandOver(item, them.Who));
+            if(to is { } them) One(0, b.Gives, gives, -18 * two, FontAwesomeIcon.HandHoldingHeart, "heart_base", them.Off, $"Give to {them.Name}", () => propSharing.RpHandOver(item, them.Who));
             if(fed) One(1, b.Feeds, true, 0, FontAwesomeIcon.Times, "settings_base", string.Empty, "Enough", () => propDoings.RpStopIt(item));
-            else if(to is { } whom) One(1, b.Feeds, feeds, 18 * two, RpFeedSign(item.P), item.P.Rig.Kind == "drink" ? "clean_base" : "heart_base", whom.Off, RpFeedWords(item.P, whom.Name), () => RpFeed(item, whom.Who));
+            else if(to is { } whom) One(1, b.Feeds, feeds, 18 * two, RpFeedSign(item.P), item.P.Rig.Kind == "drink" ? "clean_base" : "heart_base", whom.Off, RpFeedWords(item.P, whom.Name), () => propSharing.RpFeed(item, whom.Who));
         }
     }
 

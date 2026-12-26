@@ -117,7 +117,7 @@ public sealed partial class Plugin {
         // (somebody else's you've knocked over: yours now)
         var flew = item.From.Length > 0 && item.Flew;
         // (there may have been room for one, and two knocked over)
-        if(item.From.Length > 0 && !RpAdopt(item)) { rpRun.Forget(id); rpFalls.Remove(id); return; }
+        if(item.From.Length > 0 && !propOwners.RpAdopt(item)) { rpRun.Forget(id); rpFalls.Remove(id); return; }
         var fall = RpFallOf(id); fall.Pending = false;
         if(flew || item.Thrown) (item.Thrown, item.Lain) = (true, RpClock);
         item.Flew = true;
@@ -149,7 +149,7 @@ public sealed partial class Plugin {
         if(aimed && LoggingOn) Log.Trace("props", $"throw {p.Type}: from {at:0.00} at {speed:0.0}, comes to {(due is { } d ? $"{d.At:0.00} facing {d.Normal:0.00} after {d.K}" : "nothing")}");
         rpRun.Throw(t, at, grip.Turn, speed, spin, whom, meets, due);
         if(rpPlacing == p.Id) { rpPlacing = 0; DropRpGhost(); }
-        RpCountAbove(item, item.Touched); RpNote(item.Key, (item.Touched, item.Host));
+        propOwners.RpCountAbove(item, item.Touched); propOwners.RpNote(item.Key, (item.Touched, item.Host));
         return true;
     }
     /// <summary>What it comes to first, flying like that: as it's shown while it's aimed, asked of the game a step at a time.</summary>

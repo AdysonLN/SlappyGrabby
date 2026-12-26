@@ -119,7 +119,7 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
             if(mine && !config.RpIce || PropDoings.RpFluffy(item.P)) item.P.IceOn = false;   // (marshmallows: only when they're asked for)
             // (an empty one: nothing in it, nothing on it)
             if(fill <= 0 && PropScene.Open(item.P.Rig)) { item.P.IceOn = false; scene.Dress(item.P.Id, Top.None, item.P.Dress); }
-            if(mine) (item.Key, item.Host) = (RpNewKey(), others.Host);
+            if(mine) (item.Key, item.Host) = (PropKeys.RpNewKey(), others.Host);
             item.P.ByHand = PropArms.All.ContainsKey(item.P.Like);
             item.P.Turned = RpHowOf(type, item.P.Rig).Turned;
             Taken?.Invoke(item);

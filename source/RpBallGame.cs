@@ -56,10 +56,10 @@ public sealed partial class Plugin {
     private void RpStandMenu(RpItem item, nint me) {
         var p = item.P;
         if(RpPlayWords(p.Type) is not { } words) return;
-        if(p.Rig.Kind == "hoop") for(var i = 0; i < words.Poses.Length; i++) if(ImGui.Selectable(words.Poses[i], p.Pose == i) && RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
+        if(p.Rig.Kind == "hoop") for(var i = 0; i < words.Poses.Length; i++) if(ImGui.Selectable(words.Poses[i], p.Pose == i) && propOwners.RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
         if(p.Rig.Kind == "dartboard" && ImGui.Selectable("Take my darts out")) RpDartsOut(me, RpHandFor(me, p.Grip.At));
         if(ImGui.BeginMenu("Colours")) {
-            foreach(var (name, dyes) in words.Sets) if(ImGui.MenuItem(name, string.Empty, item.Dyes == dyes) && RpAdopt(item)) { item.Dyes = dyes; (config.RpDyes ??= new())[p.Type] = dyes; Save(); }
+            foreach(var (name, dyes) in words.Sets) if(ImGui.MenuItem(name, string.Empty, item.Dyes == dyes) && propOwners.RpAdopt(item)) { item.Dyes = dyes; (config.RpDyes ??= new())[p.Type] = dyes; Save(); }
             ImGui.EndMenu();
         }
     }
@@ -114,7 +114,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One of your pairs, with a hand for it.</summary>
-    private bool RpCanCatch(nint who) => who != 0 && RemoteFor(who) != null && RpCanWith(who) && (props.Has(who, 0) == null || props.Has(who, 1) == null);
+    private bool RpCanCatch(nint who) => who != 0 && RemoteFor(who) != null && propSharing.RpCanWith(who) && (props.Has(who, 0) == null || props.Has(who, 1) == null);
     private void RpPlayTip(Prop p, in RpGoal goal, nint them, string? why) {
         var name = RpName(p.Type);
         if(goal.What == RpAt.Someone) { if(consents.TouchRefused(goal.Who)) PluginTip.Show(name, why, ($"Pass to {RpFirstName(goal.Who)}", "LMB"), ("Never mind", "RMB")); else PluginTip.Show(name, why, ($"Pass to {RpFirstName(goal.Who)}", "LMB"), ("At them", "Shift + LMB"), ("Never mind", "RMB")); }

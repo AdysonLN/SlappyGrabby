@@ -420,7 +420,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
 
     /// <summary>A new hold starts where they have it. After that the hand follows their changes.</summary>
     internal void RpEditFrom(long id, SignEditData edit) {
-        if(rpEditsTheirs.TryGetValue(id, out var seen)) seen.Goal = edit;
+        if(rpEditsTheirs.TryGetValue(id, out var seen)) seen.AimAt(edit);
         else rpEditsTheirs[id] = new RpEditSeen(edit);
     }
 

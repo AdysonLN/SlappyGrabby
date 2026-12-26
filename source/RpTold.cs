@@ -11,13 +11,16 @@ namespace GrabbySlappy;
 // More: what's in your hands, at something or just changed goes there; of the rest every word only has the number ("rps": it's there still) -
 // and what it is, a few at a time beside the others ("rpd"): a few times over as it changes and as someone comes near, then now and then.
 // (A word can be lost on its way, the relay keeps only the last: till it comes round again it stays there as it was.)
-public sealed partial class Plugin {
+internal sealed partial class PropWords {
     private const int RpToldFirst = 8, RpTellMost = 1800;            // (props told of each time; letters of the others at once)
     private const double RpTellEvery = .35, RpTellRests = 5;         // (seconds: with something new to tell, with nothing)
     private const double RpToldAgain = .15;                          // (what rests is only looked over so often)
     private readonly List<RpItem> rpTelling = new();                 // (those told of a few at a time)
     private readonly HashSet<string> rpToldTo = new();
     private double rpTellAt;
+
+    internal void NewSession(string uid) => rpToldTo.Remove(uid);
+    internal bool AimedAt(long id) => rpAimedAt.Contains(id);
 
     internal static int RpSum(ReadOnlySpan<char> text) {
         var sum = 2166136261u;
@@ -26,7 +29,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>In a hand, between the lips, at something or used for it, slid along: told of each time.</summary>
-    private bool RpTellNow(PropScene scene, RpItem item) => !item.P.Placed || item.P.Busy || item.Spilling || rpSliding == item.P.Id || rpLifted == item.P.Id || scene.Doing(item.P.Id) != null || rpAimedAt.Contains(item.P.Id);
+    private bool RpTellNow(PropScene scene, RpItem item) => !item.P.Placed || item.P.Busy || item.Spilling || moving.Dragged(item.P.Id) || scene.Doing(item.P.Id) != null || rpAimedAt.Contains(item.P.Id);
     private readonly HashSet<long> rpAimedAt = new();
 
     private string RpTellAll(PropScene scene, nint mine) {
@@ -38,7 +41,7 @@ public sealed partial class Plugin {
             if((scene.Doing(item.P.Id)?.Target ?? item.P.Pack?.Id ?? 0) is var on and not 0) rpAimedAt.Add(on);
         }
         foreach(var item in rpTelling) {
-            if(RpTumbleWaits(item)) continue;
+            if(moving.Waits(item)) continue;
             if(item.Told.Length > 0 && now >= item.ToldAt && now - item.ToldAt < RpToldAgain && !RpTellNow(scene, item)) continue;
             item.ToldAt = now;
             var told = RpTell(scene, item);
@@ -65,7 +68,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(With what's just been put together: as much as there's room for beside it) the next few of the others - nothing, if it's not time.</summary>
-    private string RpTellSome(int room) {
+    internal string RpTellSome(int room) {
         if(rpTelling.Count == 0) return string.Empty;
         // (someone who's just come has heard none of it)
         if(RpSomeoneNew() | RpAskedFor()) foreach(var item in props.All) item.ToldTimes = 0;
@@ -106,7 +109,7 @@ public sealed partial class Plugin {
 
     private bool RpSomeoneNew() {
         var any = false;
-        foreach(var uid in syncPeers.Keys) if(TryGetAuthorizedOwner(uid, out _)) any |= rpToldTo.Add(uid); else rpToldTo.Remove(uid);
+        foreach(var uid in syncPeers.Keys) if(authorized(uid)) any |= rpToldTo.Add(uid); else rpToldTo.Remove(uid);
         rpToldTo.RemoveWhere(uid => !syncPeers.ContainsKey(uid));
         return any;
     }

@@ -104,7 +104,7 @@ public sealed partial class Plugin {
         else if(p is { Placed: true, Fly: { } fly }) { var q = fly.Ends.Turn; add('j', All(q.X, q.Y, q.Z, q.W)); }
     }
 
-    private static float[]? RpTossRead(string v) {
+    internal static float[]? RpTossRead(string v) {
         var all = v.Split(':');
         if(all.Length is not (4 or 7)) return null;
         var to = new float[all.Length];
@@ -113,12 +113,12 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A pair's, that's lying where they've tossed it. False: put down as ever.</summary>
-    private static bool RpTossLies(PropScene scene, Prop p, Vector3 at, float[]? said) {
+    internal static bool RpTossLies(PropScene scene, Prop p, Vector3 at, float[]? said) {
         if(said is not { Length: 4 } q || !PropScene.BurnsDown(p)) return false;
         scene.TossEnds(p.Id, at, Quaternion.Normalize(new(q[0], q[1], q[2], q[3])));
         return true;
     }
-    private static bool RpTossBegins(PropScene scene, Prop p, float[]? said) =>
+    internal static bool RpTossBegins(PropScene scene, Prop p, float[]? said) =>
         said is { Length: 7 } v && scene.Toss(p.Owner, p.Id, new(v[0], v[1], v[2]), new(v[3], v[4], v[5]), v[6], true);
 
     /// <summary>(The window, under a burning one) how long, what then.</summary>

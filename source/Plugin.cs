@@ -66,6 +66,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Props props;
     private readonly PropHands propHands;
     private readonly PropDoings propDoings;
+    private readonly PropOwners propOwners;
+    private readonly PropSharing propSharing;
+    private readonly PropWords propWords;
     private readonly PropsFrame propsFrame;
     private readonly PropEffects propEffects;
     private readonly DrinkColour drinkColour;
@@ -297,7 +300,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         openHoles = new OpenHoles(whose, scene, holeFits);
         mouthSounds = new MouthSounds(whose, openMouths, voices, plaps, soundPlayer, tally, who => OralSetOf(who).LickVolume, actor => toyPosing!.IsStandIn(actor), faces.Impact);
         propPack = new PropPack(RpBakePaths, () => standInLooks!.BasePaths, name => standInLooks!.Resource(name));
-        props = MakeProps();
+        var propKeys = new PropKeys();
+        props = MakeProps(propKeys.Host);
         propFaces = new PropFaces(() => props.Scene, () => props.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
         ownToys = new OwnToys(() => config, Save, from => toyPosing!.ToyFrom(from));   // (before the jiggles: they tell it)
         jiggles = new Jiggles(whose, new Reactions(whose, JiggleRandom), plaps, voices, tally, mouthSounds,
@@ -360,6 +364,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propHands = MakePropHands();
         propDoings = MakePropDoings();
+        propOwners = new PropOwners(mainConfig, propKeys, props, propHands, propDoings, looseModels, remotes, RpStopPlacing);
+        propSharing = new PropSharing(mainConfig, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, RpFirstName, RpHandsBy, RpSmokeOf);
+        propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, remotes, syncPeers,
+            uid => TryGetAuthorizedOwner(uid, out _), IdentOf, new(id => rpSliding == id || rpLifted == id, RpTumbleWaits, RpTossSay, RpTumbleSay, RpTumbleHears));
         propsFrame = MakePropsFrame();
         HearProps();
         unsafe {
