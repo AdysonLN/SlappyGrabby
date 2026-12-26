@@ -278,6 +278,14 @@ internal static class Program {
         mouse.TryTake(sign);
         mouse.End(MouseOwner.Kind.Sign);
         Check("closing the sign editor leaves an elbow drag alone", mouse.Owns(sign));
+
+        var wrist = new MouseOwner.Handle(MouseOwner.Kind.HandDps, sign.Who, sign.Side);
+        var elbow = wrist with { Of = "elbow" };
+        Check("a sign's elbow blocks the DPS handles", !mouse.Allows(wrist) && !mouse.Allows(elbow));
+        mouse.End(sign);
+        Check("dragging the DPS elbow keeps the wheel off its wrist", mouse.Allows(elbow) && mouse.TryTake(elbow) && mouse.Allows(elbow) && !mouse.Allows(wrist));
+        mouse.End(MouseOwner.Kind.HandDps);
+        Check("the wrist can take the mouse again", mouse.Allows(wrist) && mouse.TryTake(wrist) && !mouse.Allows(elbow));
     }
 
     private static int Main() {
