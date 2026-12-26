@@ -45,11 +45,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal const string RenderSignature = "E8 ?? ?? ?? ?? 48 81 C3 ?? ?? ?? ?? BF ?? ?? ?? ?? 33 ED";
     internal delegate nint RenderDelegate(nint a1, nint a2, nint a3, int a4);
 
-    // (yours - or, on the thread drawing the DPS window for a GPose actor, for just that while, theirs: DpsWindows.cs.
-    // Only that thread sees theirs - the bone update and everything else go on with yours)
-    [ThreadStatic] private static Settings? configOverride;
-    internal Settings config { get => configOverride ?? mainConfig; set => configOverride = ReferenceEquals(value, mainConfig) ? null : value; }
     private readonly SettingsStore store;
+    internal Settings config => store.Mine;
     private Settings mainConfig => store.Mine;   // (yours, always)
     /// <summary>The DPS speed - yours always (the heart's wheel, the slider), even while an actor's settings are being drawn.</summary>
     internal float DpsSpeedSet { get => mainConfig.DpsSpeed; set { mainConfig.DpsSpeed = Math.Clamp(value, 0f, 4f); Save(); } }
@@ -172,7 +169,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         store = new SettingsStore(Interface.ConfigFile.FullName, () => actorSettings!.ToSave(), SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
         holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld));
-        actorSettings = new ActorSettings(mainConfig, scene, RemoteFor, RebuildStyle, () => config);
+        actorSettings = new ActorSettings(mainConfig, scene, RemoteFor, RebuildStyle);
         names = new Names(NameOf, PairOfCopy, LogActor, LogPair);
         hairFalls = new HairFalls(actor => looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default);
         heldFaces = new HeldFaces(scene, remotes);

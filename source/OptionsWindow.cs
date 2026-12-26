@@ -77,7 +77,7 @@ internal static class SoundOptions {
 //     All of it is about YOUR character: it's your own game that takes your clothes off (Undress.cs).
 public sealed partial class Plugin {
     /// <summary>The DPS window's Facial expressions section.</summary>
-    internal bool DrawFaces() {
+    internal bool DrawFaces(Settings config) {
         var changed = UiToggle("Reactive faces##faceson", ref config.FacesOn);
         ImGui.SameLine(130 * UiScale);
         ImGui.SetNextItemWidth(160 * UiScale);
@@ -86,8 +86,8 @@ public sealed partial class Plugin {
         if(ImGui.SliderFloat("##facestrength", ref percent, 0f, 150f, "%.0f%%")) { config.FaceStrength = Math.Clamp(percent / 100f, 0f, 1.5f); changed = true; }
         changed |= ResetIcon(config, "FacesOn", "FaceStrength");
         ImGui.AlignTextToFramePadding();
-        changed |= DrawFaceRole("Giver", ref config.FaceGiverStyle, ref config.FaceGiverTongue, "FaceGiverStyle", "FaceGiverTongue");
-        changed |= DrawFaceRole("Receiver", ref config.FaceStyle, ref config.FaceTongue, "FaceStyle", "FaceTongue");
+        changed |= DrawFaceRole(config, "Giver", ref config.FaceGiverStyle, ref config.FaceGiverTongue, "FaceGiverStyle", "FaceGiverTongue");
+        changed |= DrawFaceRole(config, "Receiver", ref config.FaceStyle, ref config.FaceTongue, "FaceStyle", "FaceTongue");
         ImGui.SetCursorPosX(90 * UiScale);
         ImGui.SetNextItemWidth(160 * UiScale);
         changed |= ImGui.SliderFloat("Tongue up / down##facetonguelift", ref config.FaceTongueLift, -TongueLiftMost, TongueLiftMost, "%+.0f\u00b0");
@@ -102,15 +102,15 @@ public sealed partial class Plugin {
         if(config.FaceDrool && config.FacesOn) {
             droolPickShown = renderFrame;
             ImGui.SetCursorPosX(90 * UiScale);
-            changed |= DrawDroolPick(false);
+            changed |= DrawDroolPick(config, false);
             ImGui.SameLine();
-            changed |= DrawDroolPick(true);
+            changed |= DrawDroolPick(config, true);
         }
         if(!config.FacesOn) ImGui.EndDisabled();
         return changed;
     }
 
-    private bool DrawFaceRole(string label, ref int id, ref bool tongue, string styleKey, string tongueKey) {
+    private bool DrawFaceRole(Settings config, string label, ref int id, ref bool tongue, string styleKey, string tongueKey) {
         var changed = false;
         ImGui.PushID(styleKey);
         ImGui.AlignTextToFramePadding();
@@ -593,7 +593,7 @@ public sealed partial class Plugin {
             changed |= HoleHeader(config, 7, "Pussy###dpspussy", 0, ref config.PussyOpens, ref config.PussyStrength, ref config.PussyGapes);
             if(DpsSection(config, 8, "Facial expressions###dpsfaces", takingLow || givingLow || plugin.GivingIn(2) || givingHand || titsBusy, isNew: true)) {
                 ImGui.Indent();
-                changed |= plugin.DrawFaces();
+                changed |= plugin.DrawFaces(config);
                 ImGui.Unindent();
             }
             if(DpsSection(config, 10, "Knot (Experimental)###dpsknot", takingLow)) {
@@ -656,7 +656,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) PluginTip.Text("With a pussy: coming makes you squirt - a stream, or bursting round what's in it.");
                 changed |= ResetIcon(config, "SquirtOnClimax");
                 ImGui.TextDisabled(plugin.EditingAnActor ? "This actor's - only on your screen." : "Your pairs see them within 8 m of you.");
-                plugin.DrawFluidSpots();   // (the picked spots shown while this is open)
+                plugin.DrawFluidSpots(plugin.EditingSettings);   // (the dots follow the picker, even in the settings browser)
                 ImGui.Unindent();
             }
             if(DpsSection(config, 12, "Cum###dpscum", plugin.DripTestBusy || plugin.ClimaxOn || takingLow || givingLow || givingHand || plugin.GivingIn(2) || titsBusy)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
@@ -1084,7 +1084,7 @@ public sealed partial class Plugin {
                 if(lit) ImGui.PopStyleColor(2);
                 if(!spotOpen) continue;
                 plugin.dpsShowMask |= 1 << i;   // (open: its points are shown on you)
-                var hole = plugin.MyHole(i);
+                var hole = HoleIn(config, i);
                 ImGui.Indent();
                 var picking = plugin.dpsPicking == i;
                 if(ImGui.Button(picking ? $"Click it on you... (Esc)###dpsset{i}" : $"Click where it is###dpsset{i}", new Vector2(190 * Scale, 0)))

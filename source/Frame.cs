@@ -347,9 +347,8 @@ public sealed partial class Plugin {
         standIns.Update();
     }
 
-    /// <summary>What's set on a thread while someone else's hands or settings are worked on: nobody's (one that threw may have left it).</summary>
+    /// <summary>What's set on a thread while someone else's hands are worked on: nobody's (one that threw may have left it).</summary>
     internal static unsafe void ClearScoped() {
-        configOverride = null;
         Acting.Scope.Clear();
     }
 

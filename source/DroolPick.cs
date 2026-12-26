@@ -111,7 +111,7 @@ public sealed partial class Plugin {
         return pick;
     }
 
-    private bool DrawDroolPick(bool tongue) {
+    private bool DrawDroolPick(Settings config, bool tongue) {
         var who = FluidPickWho();
         var active = droolPick is { } current && current.Tongue == tongue && current.Actor == who;
         var label = tongue ? "Pick tongue" : "Pick lip";

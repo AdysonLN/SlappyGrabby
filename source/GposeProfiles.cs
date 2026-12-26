@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // each starting as a copy of yours. Shown on that actor as a pair's are: their settings put in the same form a pair's
 // plugin sends (StyleOf) - so everything that goes by a pair's settings goes by these. Forgotten when GPose ends; the
 // preset bar saves and loads them like your own (while that actor's picked).
-internal sealed class ActorSettings(Settings mainConfig, Scene scene, Func<nint, RemotePlayer?> RemoteFor, Func<nint, bool, bool> rebuildStyle, Func<Settings> current) {
+internal sealed class ActorSettings(Settings mainConfig, Scene scene, Func<nint, RemotePlayer?> RemoteFor, Func<nint, bool, bool> rebuildStyle) {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Settings> gposeSettings = ByAddress.Shared<Settings>();     // (each actor's own - edited in the window)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, RemotePlayer> gposeStyles = ByAddress.Shared<RemotePlayer>();   // (...the same, as a pair's would come)
     private nint gposeEditing;                                             // (the actor whose settings the window shows - 0: yours)
@@ -57,7 +57,7 @@ internal sealed class ActorSettings(Settings mainConfig, Scene scene, Func<nint,
     internal bool WasPosing => gposeProfilesWas;
     internal nint EditedActor => gposeEditing;
     internal bool SceneMode => Client.IsGPosing || !scene.Actors.IsEmpty;
-    internal Settings Yours() => current();
+    internal Settings Yours() => mainConfig;
     internal bool HasOwn(nint actor) => gposeSettings.ContainsKey(actor);
     internal Settings? Own(nint actor) => gposeSettings.TryGetValue(actor, out var own) ? own : null;
     internal bool HasStyle(nint actor) => gposeStyles.ContainsKey(actor);

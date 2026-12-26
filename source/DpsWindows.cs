@@ -39,15 +39,11 @@ public sealed partial class Plugin {
         ImGui.Spacing();
     }
 
-    /// <summary>(The DPS settings window) its settings drawn - for the actor picked in GPose: theirs, edited in place of
-    /// yours while it's drawn (nothing of yours touched or saved).</summary>
+    /// <summary>Draw the settings picked in the DPS window. An actor's changes go straight onto that actor.</summary>
     internal bool DrawDpsSettingsFor(Func<Settings, bool> draw) {
         var actor = actorSettings.EditedActor;
         if(actor == 0 || !SceneMode || actorSettings.Own(actor) is not { } own) return draw(config);
-        bool changed;
-        config = own;
-        try { changed = draw(own); }
-        finally { config = mainConfig; }
+        var changed = draw(own);
         if(changed) RebuildStyle(actor);
         return changed;
     }

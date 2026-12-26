@@ -130,7 +130,7 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "The same spot applies to both sides. Defaults to the breast tips.", ("Select a nipple", "LMB"));
             if(p.mainConfig.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##milkpick")) { p.mainConfig.MilkSpotSet = false; p.Save(); } }
             FluidSliders("milk", ref p.mainConfig.MilkAim, ref p.mainConfig.MilkAimSide, ref p.mainConfig.MilkPower);
-            p.DrawFluidSpots();
+            p.DrawFluidSpots(p.EditingSettings);
             if(p.SquirtBusy || p.MilkBusy) { ImGui.SameLine(); if(ImGui.Button("Stop##fluids")) p.FluidStop(); }
             ImGui.TextDisabled("Only on your screen.");
             // (a copy of you to aim at - standing, or lying on its back or front)

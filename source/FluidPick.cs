@@ -131,11 +131,10 @@ public sealed partial class Plugin {
     /// <summary>Whose spots are picked and shown: the actor being edited - or you.</summary>
     private nint FluidPickWho() => EditingAnActor ? actorSettings.EditedActor : SelfActor()?.Address ?? 0;
 
-    internal void DrawFluidSpots() {
+    internal void DrawFluidSpots(Settings set) {
         fluidSpotsShownFrame = renderFrame;
         var who = FluidPickWho();
         if(who == 0) return;
-        var set = EditingSettings;
         var draw = ImGui.GetForegroundDrawList();
         void Dot(Vector3 at) {
             if(!GameGui.WorldToScreen(at, out var screen)) return;
