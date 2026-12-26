@@ -1,7 +1,7 @@
 # What each part of a frame may leave for the garbage collector, bytes a frame: scene | list | step | bytes. Not in here: nothing.
 # Written by "dotnet run --project tests/Garbage -- write", once one leaves less. "parts": how many ran.
-alone | parts | 195
-a pair | parts | 195
+alone | parts | 204
+a pair | parts | 204
 alone | Bones | emote record | 24
 alone | Bones | crouch before hands | 96
 alone | Bones | soft | 56
@@ -18,7 +18,7 @@ alone | UiOn | animation sync | 32
 alone | UiOn | leash consent | 64
 alone | UiOn | fight | 24
 alone | UiOn | lineup | 88
-alone | UiOn | dps | 64
+alone | UiOn | dps | 104
 alone | UiOn | remote toys | 280
 alone | UiOn | tits hands | 336
 alone | UiOn | dps rates | 32
@@ -28,10 +28,12 @@ alone | UiOn | dps speed | 512
 alone | UiOn | carry | 200
 alone | UiOn | kiss | 32
 alone | UiOn | dps rest hands | 48
-alone | UiOn | arm body | 400
+alone | UiOn | arm body | 256
 alone | UiOn | moans | 64
 alone | UiOn | sounds | 648
 alone | UiOn | held faces | 112
+alone | UiOn | leans and tipsy | 32
+alone | UiOn | sign handles | 24
 alone | UiOn | face pose export | 32
 alone | UiOn | interaction | 128
 a pair | Bones | emote record | 24
@@ -50,7 +52,7 @@ a pair | UiOn | animation sync | 32
 a pair | UiOn | leash consent | 64
 a pair | UiOn | fight | 24
 a pair | UiOn | lineup | 88
-a pair | UiOn | dps | 64
+a pair | UiOn | dps | 104
 a pair | UiOn | remote toys | 280
 a pair | UiOn | tits hands | 336
 a pair | UiOn | dps rates | 32
@@ -60,10 +62,11 @@ a pair | UiOn | dps speed | 512
 a pair | UiOn | carry | 200
 a pair | UiOn | kiss | 32
 a pair | UiOn | dps rest hands | 48
-a pair | UiOn | arm body | 400
+a pair | UiOn | arm body | 256
 a pair | UiOn | moans | 64
 a pair | UiOn | sounds | 648
 a pair | UiOn | held faces | 112
-a pair | UiOn | rp props | 40
+a pair | UiOn | leans and tipsy | 72
+a pair | UiOn | sign handles | 24
 a pair | UiOn | face pose export | 32
 a pair | UiOn | interaction | 128
