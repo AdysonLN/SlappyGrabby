@@ -827,8 +827,6 @@ public sealed partial class Plugin {
         return grip;
     }
 
-    internal static Quaternion Degrees(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);
-
     private readonly Dictionary<nint, PutArm> phonePuts = ByAddress.Map<PutArm>(), selfieSignArms = ByAddress.Map<PutArm>();   // (PosedArm.cs)
 
     // Both stock (A/B) and extended (A/B/C) finger rigs. Keep the four pads
