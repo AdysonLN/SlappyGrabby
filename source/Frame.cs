@@ -106,7 +106,7 @@ public sealed partial class Plugin {
                 new("test copy", copyForTests.Lay),
                 new("actors", LayActors),
                 new("trace: lay", () => headWatch.Trace("lay")),
-                new("balloon", ApplyBalloons),               // (first: everything after poses the body where it's drawn)
+                new("balloon", balloons.ApplyBalloons),      // (first: everything after poses the body where it's drawn)
                 new("lineup: bodies", () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }),
                 new("dangle: penis", () => dangles.ApplyDangle(true, config, balloons)),
                 new("physics", StepAndApply),

@@ -10,22 +10,6 @@ namespace GrabbySlappy;
 // Only how they're drawn: their character is where it always is, on the floor, walking after you. Sent with the leash:
 // they and the others see it too.
 public sealed partial class Plugin {
-    internal sealed class BalloonFloat {
-        public Vector3 At, Speed;          // (their neck - where the leash is on - world, and how it's drifting)
-        public float Yaw, Spin, Weight;    // (turned this far round, this fast; eased in and out 0..1)
-        public float Pitch, PitchSpeed;    // (tumbling head over heels - onto the back, the belly, round and round)
-        public float Phase;                // (its own breeze)
-        public Vector3 LastRoot;
-        public Quaternion LastTurn = Quaternion.Identity;
-        public bool Started;
-    }
-    private readonly Dictionary<nint, BalloonFloat> balloons = new();
-    private const float BalloonRope = 2.2f;     // (how far above the hand, m - the leash's length setting times this)
-    private const float BalloonNeck = 1.45f;    // (feet to neck, m - times the body's size)
-    private const float BalloonLift = 7f;       // (how hard it rises, m/s²)
-    private const float BalloonDrag = 1.6f;     // (how thick the air is)
-    private const float BalloonEase = 1.5f;     // (s: up off the floor - and back down)
-
     /// <summary>/slappy balloon: your target made your balloon - on your retractable leash at once, no reaching for them
     /// (already on your leash: up it goes - again: back down). No target: everyone on your leash up, or all back down.</summary>
     internal void BalloonCommand() {
@@ -70,50 +54,77 @@ public sealed partial class Plugin {
         else if(leashes.HasBalloons) balloonWindow.Toggle();   // (nobody targeted, some up: their window)
         else Chat.Print("[Slappy & Grabby] balloon: target someone first.");
     }
+}
 
+internal sealed partial class Leashes {
     /// <summary>The balloons: everyone on a leash made one - yours, your pairs' (you too, on theirs) - with whose hand.</summary>
-    private void BalloonLines(List<(nint Floating, nint Holder, int Side, float Length)> into) {
+    internal void BalloonLines(List<(nint Floating, nint Holder, int Side, float Length)> into) {
         into.Clear();
         // (GPose: the leashes posed there - GposeActions.cs)
         if(Client.IsGPosing) {
-            foreach(var (holder, line) in leashes.PosedNow) if(line.Balloon && line.Actor != 0 && line.Actor != holder) into.Add((line.Actor, holder, line.Side, line.Length));
+            foreach(var (holder, line) in PosedNow) if(line.Balloon && line.Actor != 0 && line.Actor != holder) into.Add((line.Actor, holder, line.Side, line.Length));
             return;
         }
         if(SelfActor() is { } me)
-            foreach(var line in leashes.Mine)
-                if(line.Balloon && line.Actor != 0 && (RemoteFor(line.Actor) == null || consents.LeashAcceptedBy(line))) into.Add((line.Actor, me.Address, line.Side, line.Length));   // (a pair: once they've said yes)
-        foreach(var remote in remotes.Values) {
+            foreach(var line in Mine)
+                if(line.Balloon && line.Actor != 0 && (RemoteFor(line.Actor) == null || LeashAcceptedBy(line))) into.Add((line.Actor, me.Address, line.Side, line.Length));   // (a pair: once they've said yes)
+        foreach(var remote in pairs) {
             if(remote.Owner == 0) continue;
             foreach(var line in remote.Leashes.LeashLines) if(line.Balloon && line.Actor != 0 && line.Actor != remote.Owner) into.Add((line.Actor, remote.Owner, line.Side, line.Length));
         }
     }
+
+    /// <summary>On someone's leash - a balloon's or not (one brought back down: still on it).</summary>
+    internal bool OnAnyLeash(nint actor) {
+        foreach(var line in Mine) if(line.Actor == actor) return true;
+        foreach(var remote in pairs) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == actor) return true;
+        return false;
+    }
+}
+
+internal sealed class Balloons(Settings config, Leashes leashes, Companions companions,
+    Func<nint, bool> IsPlayer, Balloons.FindHand HandAt) {
+    internal delegate bool FindHand(nint holder, int side, out Vector3 hand);
+
+    private sealed class BalloonFloat {
+        public Vector3 At, Speed;          // (their neck - where the leash is on - world, and how it's drifting)
+        public float Yaw, Spin, Weight;    // (turned this far round, this fast; eased in and out 0..1)
+        public float Pitch, PitchSpeed;    // (tumbling head over heels - onto the back, the belly, round and round)
+        public float Phase;                // (its own breeze)
+        public Vector3 LastRoot;
+        public Quaternion LastTurn = Quaternion.Identity;
+        public bool Started;
+    }
+    private readonly Dictionary<nint, BalloonFloat> balloons = new();
+    private const float BalloonRope = 2.2f;     // (how far above the hand, m - the leash's length setting times this)
+    private const float BalloonNeck = 1.45f;    // (feet to neck, m - times the body's size)
+    private const float BalloonLift = 7f;       // (how hard it rises, m/s²)
+    private const float BalloonDrag = 1.6f;     // (how thick the air is)
+    private const float BalloonEase = 1.5f;     // (s: up off the floor - and back down)
     private readonly List<(nint Floating, nint Holder, int Side, float Length)> balloonScratch = new();
 
     /// <summary>Up in the air (well off the floor): their limbs the balloon's - not their own loose limbs.</summary>
-    private bool BalloonDangles(nint actor) => balloons.TryGetValue(actor, out var b) && b.Weight > 0.25f;
+    internal bool Dangles(nint actor) => balloons.TryGetValue(actor, out var b) && b.Weight > 0.25f;
 
-    /// <summary>(The bone update, first of all) the balloons drawn where they float: the whole body moved and turned -
-    /// only as it's drawn - before anything else is posed on it, so the leash, hands, the rest go where it's drawn.</summary>
+    internal void Dangling(List<nint> into) {
+        foreach(var (actor, b) in balloons) if(b.Weight > 0.25f) into.Add(actor);
+    }
+
     // (let go of - the string unclipped, the holder gone: off they float, up and away. A player: till they move, or
     // 40 s; an NPC: 40 s - then gone from your screen)
     private readonly Dictionary<nint, (float Since, Vector3 RealAt, bool Npc)> balloonAway = new();
     private const float BalloonAwayFor = 40f;
 
     /// <summary>(UI) An NPC's copy taken over from it (or the real one back): its balloon goes with it, as it floats now.</summary>
-    private void BalloonRetarget(nint from, nint to) { if(from != 0 && to != 0) balloonMoves.Enqueue((from, to)); }
+    internal void Retarget(nint from, nint to) { if(from != 0 && to != 0) balloonMoves.Enqueue((from, to)); }
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint From, nint To)> balloonMoves = new();   // (moved over in the bone update - its lists are its own)
 
     /// <summary>(UI, let go of) still up in the air - off it floats.</summary>
-    private bool BalloonFloatsOff(nint actor) => balloons.TryGetValue(actor, out var b) && b.Weight > 0.25f && !OnAnyLeash(actor);
+    internal bool FloatsOff(nint actor) => balloons.TryGetValue(actor, out var b) && b.Weight > 0.25f && !leashes.OnAnyLeash(actor);
 
-    /// <summary>On someone's leash - a balloon's or not (one brought back down: still on it).</summary>
-    private bool OnAnyLeash(nint actor) {
-        foreach(var line in leashes.Mine) if(line.Actor == actor) return true;
-        foreach(var remote in remotes.Values) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == actor) return true;
-        return false;
-    }
-
-    private unsafe void ApplyBalloons() {
+    /// <summary>(The bone update, first of all) the balloons drawn where they float: the whole body moved and turned -
+    /// only as it's drawn - before anything else is posed on it, so the leash, hands, the rest go where it's drawn.</summary>
+    internal unsafe void ApplyBalloons() {
         if(!config.Enabled) {
             balloons.Clear(); balloonAway.Clear();
             companions.BringBackFloatedOff();
@@ -127,7 +138,7 @@ public sealed partial class Plugin {
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
         var now = (float)clock.Elapsed.TotalSeconds;
         // (who floats now - and who's still coming back down)
-        BalloonLines(balloonScratch);
+        leashes.BalloonLines(balloonScratch);
         using var lent1 = Spare.List(out List<nint> floating);
         foreach(var f in balloonScratch) if(!floating.Contains(f.Floating)) floating.Add(f.Floating);
         foreach(var key in balloons.Keys) if(!floating.Contains(key)) floating.Add(key);
@@ -154,11 +165,11 @@ public sealed partial class Plugin {
             var held = false;
             foreach(var f in balloonScratch) if(f.Floating == actor && ObjectAlive(f.Holder)) { holder = f.Holder; side = f.Side; length = f.Length; held = true; break; }
             Vector3 hand = default;
-            if(held && !FistDrawn(holder, side, out hand) && !FistPoint(holder, side, out hand, out _)) held = false;
+            if(held && !HandAt(holder, side, out hand)) held = false;
             // (off the string altogether - up high still: away it floats; still on a leash (brought down): down it comes)
             var away = false;
             if(held) balloonAway.Remove(actor);
-            else if(OnAnyLeash(actor)) balloonAway.Remove(actor);
+            else if(leashes.OnAnyLeash(actor)) balloonAway.Remove(actor);
             else if(Client.IsGPosing) balloonAway.Remove(actor);   // (GPose: nobody floats off - back down)
             else if(b.Weight > 0.25f || balloonAway.ContainsKey(actor)) {
                 if(!balloonAway.TryGetValue(actor, out var aw)) balloonAway[actor] = aw = (now, standAt, !IsPlayer(actor));

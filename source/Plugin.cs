@@ -77,6 +77,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly LedAnimation ledAnimation;
     private readonly Leading leading;
     private readonly Leashes leashes;
+    private readonly Balloons balloons;
     private readonly Walker walker;
     private readonly WeaponFollow weaponFollow;
     private readonly PropFaces propFaces;
@@ -251,7 +252,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         perf = new Perf(mainConfig, graphics, PerfDoingNow, CountForPerf, SayPicks, () => (viewSize, warmNote));
         overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perf.Measuring, graphics);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
-        companions = new Companions(ownObjects, () => config.NpcsThroughTeleports, LocalOne, BalloonFloatsOff, new() {
+        companions = new Companions(ownObjects, () => config.NpcsThroughTeleports, LocalOne, actor => balloons!.FloatsOff(actor), new() {
             SelfSwim = ledAnimation.SelfSwim, MovementTimeline = ledAnimation.MovementTimeline, HeldByMe = HeldByMe, At = who => leading!.LedAt(who),
             SetCopyLift = (copy, lift) => leading!.SetCopyLift(copy, lift), ReleaseOriginal = (who, pair) => leading!.ReleaseOriginal(who, pair),
             LeadCopy = (from, to, lift) => leading!.LeadCopy(from, to, lift), Arrived = (copy, at, turn, trip) => leading!.CopyArrived(copy, at, turn, trip),
@@ -293,9 +294,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, who => leading!.IsLed(who), companions.CloneSay);
-        leashes = new Leashes(mainConfig, companions, carrying, remotes.Values, consents.LeashVisible,
+        leashes = new Leashes(mainConfig, companions, carrying, remotes.Values, consents.LeashVisible, consents.LeashAcceptedBy,
             RemoteFor, GposeCopyOf, leashLines, leashBodyScales,
             names, NameOf, soundPlayer, HideMyLeashNow, () => Count(ref config.StatLeashesClipped), () => leashPickWindow.IsOpen = false);
+        balloons = new Balloons(mainConfig, leashes, companions, IsPlayer,
+            (nint holder, int side, out System.Numerics.Vector3 hand) => FistDrawn(holder, side, out hand) || FistPoint(holder, side, out hand, out _));
         leading = new Leading(mainConfig, holds, holdPoses, carrying, companions, heldPlayers, ledAnimation, perf, remotes, byIdent,
             new(RemoteFor, IsPair, LocalOne, IdentOf, NameOf, LeaderReallyAt, () => StrangersTest, WalkAgreedWith, WalkAgreed, consents.LeashCrossed,
                 () => followingPair ? followedOwner : 0),
@@ -335,7 +338,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             Fighting = () => FightActive, PhoneUp = () => phoneUp, Ask = consents.ConsentPrompt, Save = Save
         }, lineUps, dpsSpeeds, new(() => TimingIsTheirs, PoseTimedByIpc, actor => dpsPoseByIpc.Count > 0 && PosedByIpc(actor), SequenceReleaseTimed));
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
-        dangles = new Dangles(scene, lineUps, remotes, actorSettings, new(MineFor, BalloonDangles, IsActor,
+        dangles = new Dangles(scene, lineUps, remotes, actorSettings, new(MineFor, IsActor,
             scene.InCarryPose, (who, zone) => AnyHandOn(who, zone)?.Stroking,
             DangleHands, CarryLooseWithin, () => SceneMode, () => InPvPMatch, () => InCutscene));
         toysOnBodies = MakeToysOnBodies();

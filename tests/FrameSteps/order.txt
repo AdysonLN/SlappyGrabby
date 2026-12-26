@@ -21,7 +21,7 @@ Bones | hair start | hairFalls.HairStart
 Bones | test copy | copyForTests.Lay
 Bones | actors | LayActors
 Bones | trace: lay | () => headWatch.Trace("lay")
-Bones | balloon | ApplyBalloons
+Bones | balloon | balloons.ApplyBalloons
 Bones | lineup: bodies | () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }
 Bones | dangle: penis | () => dangles.ApplyDangle(true, config, balloons)
 Bones | physics | StepAndApply

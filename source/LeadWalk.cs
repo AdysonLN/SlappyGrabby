@@ -1346,7 +1346,7 @@ public sealed partial class Plugin {
         // (your leashes on them too - the copy's on the leash now, or the real one again)
         leashes.Moved(from, to);
         // (a balloon: the copy floats on where the real one was - the real one isn't let go of, floating off)
-        BalloonRetarget(from, to);
+        balloons.Retarget(from, to);
     }
 
     // ---------------------------------------------------------------- being led (a pair holds your hand and walks off)

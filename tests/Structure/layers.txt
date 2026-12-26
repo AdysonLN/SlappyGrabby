@@ -267,6 +267,7 @@
   ArmRun
   Art
   Assist
+  Balloons
   BallShapes
   BarSips
   Bartending

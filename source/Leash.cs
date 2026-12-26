@@ -498,7 +498,7 @@ internal sealed class LeashLine {
 }
 
 internal sealed partial class Leashes(Settings config, Companions companions, Carrying carrying,
-    Dictionary<string, RemotePlayer>.ValueCollection pairs, Func<LeashLine, bool> LeashVisible,
+    Dictionary<string, RemotePlayer>.ValueCollection pairs, Func<LeashLine, bool> LeashVisible, Func<LeashLine, bool> LeashAcceptedBy,
     Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint> GposeCopyOf, List<LeashLine> lines,
     System.Collections.Concurrent.ConcurrentDictionary<nint, float> leashBodyScales,
     Names names, Func<nint, string> NameOf, Sounds soundPlayer, Action HideMyLeashNow, Action CountClip, Action ClosePicker) {
@@ -1103,7 +1103,7 @@ public sealed partial class Plugin {
         foreach(var h in hands) if(h is { Releasing: false }) h.LetGo(HandRelease.OtherUse);
         balloon |= leashes.Carrying && leashes.CarryBalloon;   // (a balloon's string in your hand: clipped on, they float)
         var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = skin ?? (leashes.Carrying ? leashes.CarrySkin : leashes.PickedLook()), Balloon = balloon };
-        if(balloon) { added.Skin = Leashes.BalloonCord(added.Skin); balloonMoves.Enqueue((who, who)); companions.BalloonBack(who); }   // (-1: the hand's first free spot)
+        if(balloon) { added.Skin = Leashes.BalloonCord(added.Skin); balloons.Retarget(who, who); companions.BalloonBack(who); }   // (-1: the hand's first free spot)
         // (a nipple chain whose clamps' spot was picked before clipping it on: there)
         if(nipplePicked is { } picked && picked.Actor == who && TypePart(added.Skin) == "nipple") added.NippleRest = picked.Spot;
         nipplePicked = null;
