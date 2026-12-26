@@ -276,6 +276,14 @@ internal struct LooseGrip {
     internal bool PairHolds;              // a pair's hand on the tail / a lock of hair that their screen says it has: theirs to let go of (RemoteHands.cs)
 }
 
+/// <summary>How this hand meets the other person's, including the poses with an arm round them.</summary>
+internal struct JoinedHands {
+    internal Vector3? MeetElbow;   // (a further way, exact: the elbow as posed - own model axes)
+    internal (string Joint, Quaternion K)[]? MeetShape;   // the fingers for /slappy cpose, borrowed from HoldShapeOf
+    internal bool MeetOnBody;             // an arm round them: the hand on their body (round behind them is where it belongs)
+    internal bool MeetLead;               // this hand leads, else it follows
+}
+
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
@@ -293,6 +301,7 @@ public sealed partial class Plugin {
         internal HandSpot Spot = new();
         internal ShaftGrip Grip = new();
         internal LooseGrip Wrap = new();
+        internal JoinedHands Joined;
         public DateTime PlacedAt = DateTime.UtcNow;   // (when it took hold: the one placed last is the undress key's)
         public int Side;                    // 0 = left hand, 1 = right hand
         public nint Actor;                  // whose part
@@ -346,10 +355,6 @@ public sealed partial class Plugin {
         public Vector3 TargetWorld;         // where the palm was wanted (world) - reached or not...
         public int TargetFrame = -1;        // ...worked out in this frame (a kiss after it: the arm reaches for it again from the lean)
         public float Wheel = float.NaN;     // a paired player's hand: their wheel (the hand distance); NaN = yours
-        public Vector3? MeetElbow;   // (a further way, exact: the elbow as posed - own model axes)
-        public (string Joint, Quaternion K)[]? MeetShape;   // holding hands one of the further ways (/slappy cpose): its fingers
-        public bool MeetOnBody;             // ...an arm round them: the hand on their body (round behind them is where it belongs)
-        public bool MeetLead;               // holding hands: this hand leads (the example's smaller character), else it follows (the taller one)
         public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
         public bool TailDrag;               // the hand drags them by the tail (/slappy tail: TailDrag.cs) - held at its D bone, kept after the mouse
         public bool Partner;                // an arm moved because someone holds its hand (not its owner's own grab)
@@ -1356,7 +1361,7 @@ public sealed partial class Plugin {
                     if((side == 0 ? lateral > -acrossMost : lateral < acrossMost) || (local && tailLedNow.Contains(hold.Actor))) turnedAway = 0;
                 }
             }
-            if(def.Kind == ZoneKind.Hand && hold.MeetOnBody) turnedAway = 0;
+            if(def.Kind == ZoneKind.Hand && hold.Joined.MeetOnBody) turnedAway = 0;
             // (crouched or knelt to it - KissLegs.cs: the body's been turned and bowed to the spot, its chest faces the floor;
             // which way that points says nothing of whether they're turned away)
             var crouched = scene.Stances.Of(actor);

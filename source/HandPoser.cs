@@ -471,7 +471,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
         }
         // holding hands: the elbow back and a little out, like an arm hanging relaxed (not wherever the walk / idle
         // animation had it - near straight, that can be forward, and the arm looks broken)
-        if(def.Kind == ZoneKind.Hand && hold.MeetElbow is { } posedElbow) solve.ElbowWay = posedElbow;
+        if(def.Kind == ZoneKind.Hand && hold.Joined.MeetElbow is { } posedElbow) solve.ElbowWay = posedElbow;
         else if(def.Kind == ZoneKind.Hand) solve.ElbowWay = (side == 0 ? Vector3.UnitX : -Vector3.UnitX) * 0.35f - Vector3.UnitZ - Vector3.UnitY * 0.25f;
         // steady elbows: how your upper body is turned from its rest (the animation's lean / twist) - the elbow's way
         // is kept against that, so it goes with you as you lean, but an emote's arm swing doesn't drag it about
@@ -619,7 +619,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, Arms arm
                 }
             }
             else if(hold.Pat) ExactHand(body, pose, side, side == 0 ? PatShapeLeft : PatShapeRight, touched);   // (tapping: the example's flat hand)
-            else if(def.Kind == ZoneKind.Hand) ExactHand(body, pose, side, hold.MeetShape ?? HoldShape(hold.MeetLead, side), touched);
+            else if(def.Kind == ZoneKind.Hand) ExactHand(body, pose, side, hold.Joined.MeetShape ?? HoldShape(hold.Joined.MeetLead, side), touched);
             else if(def.Kind == ZoneKind.Skin) {
                 // resting on the skin: the area's hand shape (else the open hand), then each finger (and the thumb)
                 // curls until it lies on it

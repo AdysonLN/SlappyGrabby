@@ -608,10 +608,10 @@ internal sealed unsafe partial class HandPoser {
             solve.FingerWay = SafeNormal(Vector3.Transform(meetFingers, toMineMeet), solve.FingerWay);
             solve.Surface = solve.PalmTarget;
             solve.OnSkin = true;
-            hold.MeetLead = meetLead;
-            hold.MeetShape = meetShape;
-            hold.MeetElbow = meetElbow;
-            hold.MeetOnBody = meetShape != null && meetKind >= 0 && HoldKinds[meetKind].OnBody;
+            hold.Joined.MeetLead = meetLead;
+            hold.Joined.MeetShape = meetShape;
+            hold.Joined.MeetElbow = meetElbow;
+            hold.Joined.MeetOnBody = meetShape != null && meetKind >= 0 && HoldKinds[meetKind].OnBody;
         }
     }
 

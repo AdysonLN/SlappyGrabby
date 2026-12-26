@@ -303,7 +303,7 @@ internal sealed class Headless {
     // The cases keep the same names across builds. A hold used to keep these fields itself.
     private static FieldInfo? HandPart(Type type, string name) {
         if(type.Name != "HandHold" || Field(type, name) != null) return null;
-        foreach(var part in new[] { "Spot", "Grip", "Wrap" })
+        foreach(var part in new[] { "Spot", "Grip", "Wrap", "Joined" })
             if(Field(type, part) is { } at && Field(at.FieldType, name) != null) return at;
         return null;
     }
