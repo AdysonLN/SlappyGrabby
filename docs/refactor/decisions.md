@@ -82,12 +82,12 @@ Known gaps of the placed arm (way 2). None is a bug to patch around in a feature
 
 | Feature | Decision | State |
 |---|---|---|
-| Flip camera ("Camera follows flips", dev option, `PhoneFlipCamera.cs`) | stays | on `main`, but its hook is never made: `EnsureFlipCameraHook` has no caller, so the option turns no camera. Left for the phone's own step (6.6) |
+| Flip camera ("Camera follows flips", dev option, `PhoneFlipCamera.cs`) | stays | on `main`, but its hook is never made: `PhoneFlipCamera.On` has no caller, so the option turns no camera. Kept to be finished; it is a class since `64196ee0` |
 | Remote phone | stays | on `main`; the remote's screen on the phone is still marked "off for now" in `RemoteToy.cs` |
 | Eyes on the phone through the game's own look-at (`PhoneEyesByGame`) | removed | fca19c7. It crashed the game for some characters and was off. The eyes are turned by `LookEyesAt`, as they were with the option off. The saved field stays, unread |
 | Your arm jumps as the phone goes out or away in Selfie (`[snap] j_te_l` in the debug log, 22.8 and 25.6 cm) | left as it is | Checked on 36fe582, 8 of 8: the arm jumps in the frame the view cuts in. See below |
 
-**Why the jump is left:** the arm's way up and down is eased (`PhoneArmBlend`). After it, **Keep phone hand out of shot** (`PhoneHideHand`, on by default) moves your own arm out of the picture at full strength, on your screen only. `phonePivotKnown` switches that, and the same flag puts the camera on the phone, so arm and view cut together. Easing it could bring the hand into the picture. The prop, the camera and what a pair gets use the true arm.
+**Why the jump is left:** the arm's way up and down is eased (`PhoneArmBlend`). After it, **Keep phone hand out of shot** (`PhoneHideHand`, on by default) moves your own arm out of the picture at full strength, on your screen only. `phoneCamera.OnPhone` switches that, and the same flag puts the camera on the phone, so arm and view cut together. Easing it could bring the hand into the picture. The prop, the camera and what a pair gets use the true arm.
 
 **For you:** a `[snap] j_te_l` line as the phone goes out or away in Selfie isn't a fault by itself. Keep both on the one flag.
 
@@ -499,7 +499,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 
 ## 14. Planned, not done
 
-**None of this is on `main`, but for `SkinNow` (4.0), `Arms` (4.1), and `Contact` and `Tube` (4.3) of stage 4, `Scene` of stage 5, the state's writers that are handed their settings (7.1a), `IpcGates` (7.2a) and the test for the layers (7.4a) of stage 7, and `CameraZoom`, `CameraWay`, `PovHead` and `CammyFreeCam` (6.3b), `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), the faces' tables (6.5b), `Voices`, `Plaps`, `DpsSounds` and `Tally` (6.5c), `PropModels`, `LooseLooks` and `PropPack` (6.4a), `Grips` (6.4b), what props give off (6.4c), `PropFaces` (6.4d), `SurfaceLook` (6.4e), `ToysOnBodies` (6.4f), `Sounds` (6.1m), `Crouching` (6.6a), `LegSolver` and `Leaning` (6.6d), `OpenMouths` and `OpenHoles` (6.5g), `LineUps`, `DpsSpeeds` and `SceneAligns` (6.5i), `HoleSpots`, `DpsBender` and `TestToy` (6.5j), `StandInFrame` (6.2a), `FluidLooks` and `CumGroup` (6.2c), and `HandleScreen`, `FingerShape` and `BoneShape` (6.8a) of stage 6, and `ElbowPulls` (U5) and `PassedOut` (U3) beside the stages.** Names may change. Don't write code that expects these classes.
+**None of this is on `main`, but for `SkinNow` (4.0), `Arms` (4.1), and `Contact` and `Tube` (4.3) of stage 4, `Scene` of stage 5, the state's writers that are handed their settings (7.1a), `IpcGates` (7.2a) and the test for the layers (7.4a) of stage 7, and `CameraZoom`, `CameraWay`, `PovHead` and `CammyFreeCam` (6.3b), `HeldPlayers`, `ActorLooks`, `ActorAnimations`, what everybody borrows (6.5a), the faces' tables (6.5b), `Voices`, `Plaps`, `DpsSounds` and `Tally` (6.5c), `PropModels`, `LooseLooks` and `PropPack` (6.4a), `Grips` (6.4b), what props give off (6.4c), `PropFaces` (6.4d), `SurfaceLook` (6.4e), `ToysOnBodies` (6.4f), `Sounds` (6.1m), `Crouching` (6.6a), `LegSolver` and `Leaning` (6.6d), the phone's camera, mouse and photo (6.6h), `OpenMouths` and `OpenHoles` (6.5g), `LineUps`, `DpsSpeeds` and `SceneAligns` (6.5i), `HoleSpots`, `DpsBender` and `TestToy` (6.5j), `StandInFrame` (6.2a), `FluidLooks` and `CumGroup` (6.2c), and `HandleScreen`, `FingerShape` and `BoneShape` (6.8a) of stage 6, and `ElbowPulls` (U5) and `PassedOut` (U3) beside the stages.** Names may change. Don't write code that expects these classes.
 
 The layers, the stages and their steps are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure). Decided for them already:
 
