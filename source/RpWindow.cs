@@ -237,17 +237,6 @@ public sealed partial class Plugin {
         Save();
     }
 
-    /// <summary>What's on it, what floats in it with it.</summary>
-    internal static Top RpTopsOn(Prop p) => p.Tops & ~(Top.Ice | Top.Fluff) | (p.IceOn ? GlassTops.Can(p.Rig) & (Top.Ice | Top.Fluff) : 0);
-    /// <summary>All it can have on it, each on or off.</summary>
-    private void RpDrawTops(RpItem item) {
-        var (can, on) = (GlassTops.Can(item.P.Rig), RpTopsOn(item.P));
-        foreach(var (top, word, _) in RpTopNames) {
-            if((can & top) == 0) continue;
-            var has = (on & top) != 0;
-            if(UiToggle(word, ref has)) RpDress(item, top, has);
-        }
-    }
     /// <summary>What floats in it is marshmallows, not ice.</summary>
     internal static bool RpFluffy(Prop p) => (GlassTops.Can(p.Rig) & Top.Fluff) != 0;
 

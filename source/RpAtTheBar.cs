@@ -280,31 +280,6 @@ public sealed partial class Plugin {
         propWaits.Models(from.P.Id, Use.Pour, into.P.Id, clock.Elapsed.TotalSeconds);
     }
 
-    /// <summary>What's to be done with a drink that's put down (its menu).</summary>
-    private void RpDrinkMore(RpItem item, nint me) {
-        var p = item.P;
-        var free = RpHandFor(me, p.Grip.At) >= 0 || rpBar?.Id == p.Id;
-        void Line(string name, bool can, Action does) { ImGui.BeginDisabled(!can); if(ImGui.Selectable(name)) does(); ImGui.EndDisabled(); }
-        var shut = p.Rig.Cap.Length > 0 || p.Rig.Tab.Length > 0;
-        if(shut && !p.Uncapped) Line("Open it", true, () => { if(RpAdopt(item)) props.Scene?.SetCap(p.Id, true); });
-        if(p.Rig.Spout.Length == 0) {
-            Line("Sip", free && RpSips(p), () => RpBarSip(item));
-            if(rpBar is { Goes: true } bar && bar.Id == p.Id) Line("Stop sipping", true, () => bar.Goes = false);
-            else Line("Keep sipping", free && RpSips(p), () => RpBarSip(item, true));
-        }
-        if(rpBar?.Id == p.Id) Line("Hand off it", true, RpBarEnd); else Line("Hand on it", free, () => RpBarSip(item, only: true));
-        if(!p.Rig.Can && !shut && p.Rig.Spout.Length == 0) {
-            Line("Stir it", p.Fill > 0, () => { if(RpAdopt(item)) RpStir(item); });
-            if(ImGui.BeginMenu("Add")) { if(RpDrawAdd(ImGui.GetFontSize(), out var slowly, true) is { } thing && RpAdopt(item)) RpAdd(item, thing, slowly); ImGui.EndMenu(); }
-            if(GlassTops.Can(p.Rig) != 0 && ImGui.BeginMenu("Toppings")) { RpDrawTops(item); ImGui.EndMenu(); }
-            if(rpMaking?.Glass == p.Id) Line("Stop making it", true, RpMakingEnd);
-            else if(ImGui.BeginMenu("Make a drink")) { if(RpDrawFor(p.Type, ImGui.GetFontSize()) is { } made) RpMakeIn(item, made); ImGui.EndMenu(); }
-        }
-        // (nothing's poured into a bottle, a pot)
-        if(PropScene.PoursOut(p.Rig) && !p.Rig.Can) Line("Fill it up", p.Fill < .98f, () => { if(RpAdopt(item)) props.Scene?.Stock(me, p.Id, p.Capacity, p.Liquid); });
-        ImGui.Separator();
-    }
-
     // ---- the grab key, and a click where it's to stand
 
     private long rpGrabPlaceAt;                              // (being shown there now)

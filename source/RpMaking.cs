@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using SlappyProps;
 
 namespace GrabbySlappy;
@@ -10,6 +10,13 @@ namespace GrabbySlappy;
 // A drink really made: the glass for it in one hand, or put down, and all that goes in it poured out of its own bottle by the other, one after
 // the other - then what goes on top.
 public sealed partial class Plugin {
+    internal static readonly (Top Top, string Word, FontAwesomeIcon Sign)[] RpTopNames = {
+        (Top.Ice, "Ice", FontAwesomeIcon.Cubes), (Top.Fluff, "Marshmallows", FontAwesomeIcon.Cloud),
+        (Top.Straw, "Straw", FontAwesomeIcon.GripLinesVertical), (Top.Cream, "Whipped cream", FontAwesomeIcon.IceCream), (Top.Cherry, "Cherry", FontAwesomeIcon.AppleAlt), (Top.Mint, "Mint", FontAwesomeIcon.Leaf),
+        (Top.Slices, "Slices in it", FontAwesomeIcon.Lemon), (Top.Garnish, "On the rim", FontAwesomeIcon.Lemon), (Top.Umbrella, "Umbrella", FontAwesomeIcon.UmbrellaBeach), (Top.Salt, "Salt rim", FontAwesomeIcon.Snowflake),
+        (Top.Stick, "Cinnamon", FontAwesomeIcon.Mitten), (Top.Pearls, "Pearls", FontAwesomeIcon.EllipsisH), (Top.Lid, "Lid", FontAwesomeIcon.HatCowboy),
+    };
+
     internal enum RpMakeHow { InHand, Placed, Ready }
 
     internal sealed class RpMaking {
@@ -36,6 +43,18 @@ public sealed partial class Plugin {
         if(glass == null) return;
         RpMakeIn(glass, r, how == RpMakeHow.Placed);
         if(how == RpMakeHow.Placed && rpMaking != null) (rpPlacing, rpPlaceYaw) = (glass.P.Id, 0);
+    }
+
+    /// <summary>Into that hand: the glass for it, or the same glass over again.</summary>
+    private void RpMakeIt(nint who, int hand, RpRecipes.Recipe r) {
+        rpSaid = string.Empty;
+        if(props.Scene is not { } scene) return;
+        if(props.Has(who, hand) is { } had) {
+            if(had.P.Type == r.Glass) { if(!scene.Make(who, had.P.Id, r)) rpSaid = "Finish what you're doing with it first."; return; }
+            props.Remove(had.P.Id);
+        }
+        toybox.PutAway(hand);
+        if(props.Equip(who, hand, r.Glass, 0, out rpSaid) is { } item) scene.Make(who, item.P.Id, r);
     }
 
     /// <summary>Made in a glass there is: emptied first. place: once it's been put down.</summary>
@@ -122,18 +141,4 @@ public sealed partial class Plugin {
     }
 
     internal static string RpTopName(Top top) { foreach(var (its, word, _) in RpTopNames) if(its == top) return word; return string.Empty; }
-
-    /// <summary>What can be made in that glass: the one clicked.</summary>
-    internal static RpRecipes.Recipe? RpDrawFor(string glass, float em) {
-        RpRecipes.Recipe? picked = null;
-        var n = RpRecipes.All.Count(r => r.Glass == glass);
-        if(ImGui.BeginChild("##rpfor", new Vector2(17 * em, MathF.Min(n, 12) * ImGui.GetTextLineHeightWithSpacing() + 4), false))
-            foreach(var r in RpRecipes.All) {
-                if(r.Glass != glass) continue;
-                if(ImGui.Selectable(r.Name + "##" + r.Id)) { picked = r; ImGui.CloseCurrentPopup(); }
-                if(ImGui.IsItemHovered()) PluginTip.Text(RpWhatIn(r));
-            }
-        ImGui.EndChild();
-        return picked;
-    }
 }

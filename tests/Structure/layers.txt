@@ -724,7 +724,6 @@
   RpGlass.cs
   RpGymHold.cs
   RpHitThem.cs
-  RpMake.cs
   RpMaking.cs
   RpMore.cs
   RpNewBody.cs
@@ -840,6 +839,7 @@
   QuickBarTypes.cs
   QuickBarWindow.cs
   RemoteHands.cs
+  RpMake.cs
   RpWindow.cs
   ServerInfoBar.cs
   SettingsBrowser.cs
