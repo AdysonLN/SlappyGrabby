@@ -612,14 +612,33 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
         leashCarryBalloon = false;
     }
 
-    internal unsafe void Clip(LeashLine added) {
+    // Keep the hand that was holding them if it has room. Otherwise use the emptier hand, right on a tie.
+    internal int HandForClip(int preferred) {
+        int left = 0, right = 0;
+        foreach(var line in leashLines) if(line.Side == 0) left++; else right++;
+        if(preferred >= 0 && (preferred == 0 ? left : right) < LeashesPerHand) return preferred;
+        if(left >= LeashesPerHand && right >= LeashesPerHand) return -1;
+        return right <= left ? 1 : 0;
+    }
+
+    internal readonly record struct ClipSpot(bool Crotch, Vector3? Minion, Vector3? Nipple);
+
+    internal unsafe LeashLine Clip(nint actor, int side, string look, bool balloon, ClipSpot spot) {
+        var type = TypePart(look);
+        var added = new LeashLine {
+            Actor = actor, Side = side, Slot = -1,   // (the hand's first free spot)
+            Skin = look, Balloon = balloon, MinionRest = spot.Minion,
+            Crotch = spot.Crotch && ThroatType(type),
+            NippleRest = type == "nipple" ? spot.Nipple : null,
+        };
         leashLines.Add(added);
         CountClip();
-        if(TypePart(added.Skin) == "plug") soundPlayer.Play("plug_pop", (Vector3)((GameObjectStruct*)added.Actor)->Position + Vector3.UnitY * 0.9f);   // (in it goes)
+        if(type == "plug") soundPlayer.Play("plug_pop", (Vector3)((GameObjectStruct*)added.Actor)->Position + Vector3.UnitY * 0.9f);   // (in it goes)
         ClosePicker();   // (the picker's done with: it's on someone)
         RenumberLeashes();
         leashCarry = false;
         leashCarryBalloon = false;
+        return added;
     }
 
     internal void Moved(nint from, nint to) {
@@ -1092,28 +1111,17 @@ public sealed partial class Plugin {
         // (a balloon: Lalafell too - who doesn't want a balloon Lalafell)
         if(!balloon && DrawnLalafell(who)) return;   // (left out - like grabs; a minion drawn as one too)
         if(!balloon && !IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] your leash only goes on a minion."); return; }
-        // (other players: your pairs only - an actor of yours and the dev test aside; and not one who just said no)
-        if(IsPlayer(who) && !IsPair(who) && !LocalOne(who) && !StrangersTest) { Say("[Slappy & Grabby] leashes only go on your synced pairs."); return; }
-        if(RemoteFor(who) is { Leashes.LeashDeniesMe: true }) { Say($"[Slappy & Grabby] {NameOf(who)} said no just now - give it a moment."); return; }
+        if(!consents.CheckLeashTarget(who)) return;
         if(leashes.LeashedBy(who) && (!leashes.LeashFree || balloon || (leashes.Carrying && leashes.CarryBalloon))) { Say($"[Slappy & Grabby] {NameOf(who)} is leading you - get off their leash first."); return; }   // (each led by the other: neither would move)
-        int left = 0, right = 0;
-        foreach(var line in leashes.Mine) if(line.Side == 0) left++; else right++;
-        if(side < 0 || (side == 0 ? left : right) >= LeashesPerHand) side = right <= left ? 1 : 0;
-        if((side == 0 ? left : right) >= LeashesPerHand) { Say("[Slappy & Grabby] six leashes is all your hands can hold."); return; }
+        side = leashes.HandForClip(side);
+        if(side < 0) { Say("[Slappy & Grabby] six leashes is all your hands can hold."); return; }
         foreach(var h in hands) if(h is { Releasing: false }) h.LetGo(HandRelease.OtherUse);
         balloon |= leashes.Carrying && leashes.CarryBalloon;   // (a balloon's string in your hand: clipped on, they float)
-        var added = new LeashLine { Actor = who, Side = side, Slot = -1, Skin = skin ?? (leashes.Carrying ? leashes.CarrySkin : leashes.PickedLook()), Balloon = balloon };
-        if(balloon) { added.Skin = Leashes.BalloonCord(added.Skin); balloons.Retarget(who, who); companions.BalloonBack(who); }   // (-1: the hand's first free spot)
-        // (a nipple chain whose clamps' spot was picked before clipping it on: there)
-        if(nipplePicked is { } picked && picked.Actor == who && TypePart(added.Skin) == "nipple") added.NippleRest = picked.Spot;
-        nipplePicked = null;
-        if(crotchPicked == who && ThroatType(TypePart(added.Skin))) added.Crotch = true;
-        if(minionPicked is { } onMinion && onMinion.Actor == who) added.MinionRest = onMinion.Spot;
-        minionPicked = null;
-        crotchPicked = 0;
-        leashes.Clip(added);
-        if(RemoteFor(who) != null && !consents.LeashAcceptedBy(added)) consents.SayLeashWaiting(added);   // (a pair: asked first - LeashConsent.cs)
-        else Say($"[Slappy & Grabby] {NameOf(who)} is on your leash ({leashes.Count} on) - /slappy leash for another one.");
+        var look = skin ?? (leashes.Carrying ? leashes.CarrySkin : leashes.PickedLook());
+        if(balloon) { look = Leashes.BalloonCord(look); balloons.Retarget(who, who); companions.BalloonBack(who); }
+        var added = leashes.Clip(who, side, look, balloon, TakePickedSpot(who));
+        if(!consents.SayLeashWaiting(added))
+            Say($"[Slappy & Grabby] {NameOf(who)} is on your leash ({leashes.Count} on) - /slappy leash for another one.");
         SayIfNoLeashMinion(self.Address, who);
         Log.Information($"[leash] clipped on - {Who(who)} ({(side == 0 ? "left" : "right")} hand)");
     }
@@ -1785,10 +1793,23 @@ public sealed partial class Plugin {
         NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
     }
 
-    private bool PickedClip(nint actor, out Vector3 point) =>
-        leashPoints.ClipSpot(actor, TypePart(leashes.CarrySkin), out point, MyTune, crotchPicked == actor,
-            minionPicked is { } minion && minion.Actor == actor ? minion.Spot : null,
-            nipplePicked is { } nipple && nipple.Actor == actor ? nipple.Spot : null);
+    private Leashes.ClipSpot PickedSpot(nint actor) => new(crotchPicked == actor,
+        minionPicked is { } minion && minion.Actor == actor ? minion.Spot : null,
+        nipplePicked is { } nipple && nipple.Actor == actor ? nipple.Spot : null);
+
+    private bool PickedClip(nint actor, out Vector3 point) {
+        var spot = PickedSpot(actor);
+        return leashPoints.ClipSpot(actor, TypePart(leashes.CarrySkin), out point, MyTune, spot.Crotch, spot.Minion, spot.Nipple);
+    }
+
+    // The reach still needs the spot until the clip goes on.
+    private Leashes.ClipSpot TakePickedSpot(nint actor) {
+        var spot = PickedSpot(actor);
+        nipplePicked = null;
+        minionPicked = null;
+        crotchPicked = 0;
+        return spot;
+    }
 
     private nint crotchPicked;   // (clipping a throat leash on: clicked on their crotch - it goes there)
 

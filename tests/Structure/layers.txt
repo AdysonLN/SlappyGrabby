@@ -702,7 +702,6 @@
   LeadWalk.cs
   LeanAgain.cs
   Leash.cs
-  LeashGPose.cs
   LeashNipple.cs
   LeashPets.cs
   LeashSkins.cs
