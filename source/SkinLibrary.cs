@@ -26,7 +26,7 @@ internal static unsafe partial class SkinLibrary {
     private static readonly SkinKeeper<SkinCloud> skins = new(new() {
         Now = () => Environment.TickCount64, Ident = IdentAt, Number = Presence.Number, Worn = Worn, Near = who => Presence.Has(who) && !FarAway(who, SkinKeptWithin),
         There = who => Presence.Has(who), First = who => heldBy(who) || who == (SelfActor()?.Address ?? 0),
-        Read = BeginReading, Changed = SayWornChanged, Dropped = who => SkinDropped?.Invoke(who),
+        Read = BeginReading, Changed = SayWornChanged, Dropped = SayDropped,
     });
     private static readonly WornLooks looks = new(Signature, () => Environment.TickCount64, Presence.Number, ByAddress.Map<(string Worn, long At, uint Number)>());
     internal static int skinReads;   // (every reading of anyone's skin, counted - SkinCloud.Read)
@@ -67,6 +67,8 @@ internal static unsafe partial class SkinLibrary {
         _ => string.Empty,
     };
 
+    // (the tail too: whoever is there next hasn't one because the last one had)
+    private static void SayDropped(nint who) { tailKnown.TryRemove(who, out _); SkinDropped?.Invoke(who); }
     private static void SayWornChanged(nint actor, SkinCloud old, string worn) {
         if(LoggingOn && actor == (SelfActor()?.Address ?? 0)) Log.Trace("skin", $"yours read again - what's worn changed:\n  was {old.Signature}\n  now {worn}");
     }

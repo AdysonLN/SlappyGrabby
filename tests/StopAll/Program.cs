@@ -166,8 +166,10 @@ internal static class Program {
         h["Enabled"] = false;
         h["offAt"] = DateTime.UtcNow;
         h["crouchLevel"] = .6f;
+        var posed = (IDictionary)h.Get("gposeCrouchLevels")!;
+        posed[(nint)0x20] = .6f;   // (your own copy in GPose, somebody else picked there: handed back to you on the way out)
         var told = Failing(() => h.Call("TurnOffEverything"));
-        Check("turned off: a crouch by the wheel is over", (float)h.Get("crouchLevel")! == 0, h.Get("crouchLevel"));
+        Check("turned off: a crouch by the wheel is over", (float)h.Get("crouchLevel")! == 0 && posed.Count == 0, $"{h.Get("crouchLevel")} {posed.Count}");
         Bones();
         Check("turned off: not held down any more, and still there to be let up", told.Count == 0 && kept.Count == 1 && !Held() && Kissed() < 0, $"{kept.Count} {Held()} {Kissed()} {string.Join(" / ", told)}");
         h["offAt"] = DateTime.UtcNow.AddSeconds(-1);

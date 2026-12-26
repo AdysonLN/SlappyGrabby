@@ -177,6 +177,14 @@ internal static class Program {
             return Count(h, "measuring") == 0 && Count(h, "measuredFrom") == 0;
         });
 
+        Case("a skin let go of: whoever is at the address next isn't said to have a tail because the last one had", h => {
+            var (keeper, tails) = (h.Get("skins")!, (IDictionary)h.Get("tailKnown")!);
+            ((IDictionary)Of(keeper, "there")!)[Pal.Address] = Headless.New("SkinCloud", ("Done", true));
+            tails[Pal.Address] = true;
+            h.Call("SkinGone", Pal.Address);
+            return !tails.Contains(Pal.Address);
+        });
+
         // ---- our own, taken by the game while nobody looked
         Case("an actor of ours and the test copy gone: not laid, posed or moved", h => {
             var actor = Headless.New("ActorOne", ("Address", Gone), ("Drawn", true), ("Lift", 1f));
