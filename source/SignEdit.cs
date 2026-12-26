@@ -218,7 +218,7 @@ public sealed partial class Plugin {
                 if(both && io.KeyCtrl && signArms.TryGetValue((who, 1 - side), out var too))
                     SetSignEdit(choice.Kind, 1 - side, (SignEditOf(who, too) ?? SignEditData.None) with { Swing = swing, Elbow = too.Placed.Usual.Elbow }, false);
             }
-            anyHeld |= elbowDrag is { } drag && drag.Who == who && drag.Side == side;
+            anyHeld |= mouseOwner.Owns(MouseOwner.Kind.Elbow, who, side);
         }
         return anyHeld;
     }

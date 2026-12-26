@@ -247,7 +247,30 @@ internal static class Program {
         }
     }
 
+    private static void Mouse() {
+        var mouse = new MouseOwner();
+        var sign = new MouseOwner.Handle(MouseOwner.Kind.Elbow, 10, 0, "sign");
+        var toy = sign with { Of = "toy" };
+        Check("only the first handle takes the mouse", mouse.TryTake(sign) && !mouse.TryTake(sign) && !mouse.TryTake(toy));
+        mouse.End(toy);
+        mouse.Gone(20);
+        mouse.Buttons(true, false);
+        Check("another handle on the same arm can't let go for it", mouse.Owns(sign) && !mouse.Owns(toy));
+        Check("only that arm is being dragged", mouse.Owns(sign.Kind, sign.Who, 0) && !mouse.Owns(sign.Kind, sign.Who, 1));
+        mouse.End(sign);
+        Check("let go, another handle can take it", mouse.TryTake(toy, right: true));
+        mouse.Buttons(false, true);
+        Check("the other button coming up leaves it held", mouse.Owns(toy));
+        mouse.Buttons(true, false);
+        Check("a handle no longer drawn lets go with its button", mouse.Dragging == null && mouse.TryTake(sign));
+        mouse.Buttons(false, true);
+        Check("the left button lets go even with the right still down", mouse.Dragging == null && mouse.TryTake(sign));
+        mouse.Gone(sign.Who);
+        Check("the drag ends when the actor goes away", mouse.Dragging == null);
+    }
+
     private static int Main() {
+        Mouse();
         Follows();
         Stops();
         Jumps();

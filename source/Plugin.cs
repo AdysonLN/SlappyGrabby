@@ -130,6 +130,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly MeasuredTips measuredTips;
     private readonly SurfaceLook surfaceLook;
     private readonly HandleScreen handleScreen;
+    private readonly MouseOwner mouseOwner = new();
     private readonly DpsSpeeds dpsSpeeds;
     private readonly SpotShifts spotShifts;
     private readonly CumGroup cumGroup;
@@ -476,6 +477,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             });
         PresenceStart();
         Presence.Gone += actorSettings.StopEditing;
+        Presence.Gone += mouseOwner.Gone;
         UseSkins(() => config.SurfaceSkin, HeldBy, () => SelfActor()?.Address ?? 0);
         Presence.Gone += SkinGone;
         Presence.Left += SkinsLeft;

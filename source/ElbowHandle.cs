@@ -13,7 +13,6 @@ namespace GrabbySlappy;
 // the shoulder to the hand - the hand stays. Kept as an angle on top of where the elbow goes by itself, so it still follows the
 // hand moved after. Pairs are told the angle; an older plugin, about where that has the elbow.
 public sealed partial class Plugin {
-    private (nint Who, int Side, string Of)? elbowDrag;   // (the one in hand: whose, which, the sign's or the toy's)
     private readonly ElbowPulls elbowPulls = new();
 
     /// <summary>The elbow's way swung round the arm's line (the same angle: outward on either side).</summary>
@@ -61,8 +60,9 @@ public sealed partial class Plugin {
     /// new angle out. A hand under the mouse has it first.</summary>
     private bool ElbowHandle(string of, nint who, int side, in ArmJoints arm, float swing, bool mirrors, out float now, PosePart part = PosePart.Elbow) {
         now = swing;
-        var mine = elbowDrag == (who, side, of);
-        if(renderFrame - arm.Frame > 3 || (signGizmoBusy || signGizmoDrag >= 0 || toyboxWindow.Dragging || elbowDrag != null) && !mine) return false;
+        var handle = new MouseOwner.Handle(MouseOwner.Kind.Elbow, who, side, of);
+        var mine = mouseOwner.Owns(handle);
+        if(renderFrame - arm.Frame > 3 || (signGizmoBusy || signGizmoDrag >= 0 || toyboxWindow.Dragging || mouseOwner.Dragging != null) && !mine) return false;
         if(!Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
@@ -86,7 +86,10 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2));
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated()) { elbowDrag = (who, side, of); elbowPulls.Take(arm, side, along, io.MousePos - (Screen(Vector3.Lerp(elbowW, wristW, along)) ?? screen)); mine = true; }
+            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle)) {
+                elbowPulls.Take(arm, side, along, io.MousePos - (Screen(Vector3.Lerp(elbowW, wristW, along)) ?? screen));
+                mine = true;
+            }
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
                 signGizmoBusy = true;
@@ -104,7 +107,7 @@ public sealed partial class Plugin {
         }
         ImGui.End();
         ImGui.PopStyleVar();
-        if(mine && !held) elbowDrag = null;
+        if(mine && !held) mouseOwner.End(handle);
         if(circle) {
             var draw = ImGui.GetForegroundDrawList();
             draw.AddCircleFilled(screen, radius, held ? 0x7040B0FFu : hovered ? 0x50FFFFFFu : 0x30FFFFFFu);

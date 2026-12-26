@@ -93,7 +93,7 @@ public sealed partial class Plugin {
     /// <summary>A hand of yours on something, and its elbow: the hand slid along what it's on, the elbow swung about it.</summary>
     private void LeanHandHandles(nint who, int side) {
         if(!leans.TryGetValue((who, side), out var lean) || lean.Going || propHands.RpArmOf(who, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || footDrag != null) return;
-        if(elbowDrag == null && lean.Bar == 0) LeanHandHandle(who, side, lean, arm);
+        if(mouseOwner.Dragging == null && lean.Bar == 0) LeanHandHandle(who, side, lean, arm);
         if(leanSide >= 0) return;
         if(ElbowHandle("lean", who, side, arm.Joints with { Swing = lean.Elbow != 0 ? lean.Elbow : lean.Swing, Room = null }, lean.Elbow, false, out var swing)) lean.Elbow = swing;
     }
@@ -152,7 +152,7 @@ public sealed partial class Plugin {
 
     private void FootHandle(nint who, int side, Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 toe, Quaternion facing, float size) {
         var mine = footDrag is { } drag && drag.Side == side;
-        if((signGizmoBusy || elbowDrag != null || footDrag != null) && !mine) return;
+        if((signGizmoBusy || mouseOwner.Dragging != null || footDrag != null) && !mine) return;
         Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
         if(Screen(ankle) is not { } at) return;
         var io = ImGui.GetIO();

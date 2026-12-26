@@ -945,7 +945,7 @@ public sealed partial class Plugin {
         RpShoutsDrawn();
         RpCountDrawn();
         if(RpTossAims() || RpThrowAims() || RpTheirsHover()) RpPlacedNone(); else RpPlacedHover();
-        if(rpEditDirty && rpDrag < 0 && elbowDrag == null) { rpEditDirty = false; Save(); }
+        if(rpEditDirty && rpDrag < 0 && mouseOwner.Dragging != MouseOwner.Kind.Elbow) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
         if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { rpDrag = -1; RpPlaceClick(placer.Address); return; }
         if(rpPlacing == 0 && rpSliding == 0 && Environment.TickCount64 - leanLooks > 200) surfaceLook.Drop();

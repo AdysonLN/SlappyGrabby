@@ -22,10 +22,7 @@ public sealed partial class Plugin {
     // (each hand's, elbow's, foot's and knee's: going from one to another makes nothing again. One that can't be made: a circle)
     private readonly GhostKept[] handleGhosts = Enumerable.Range(0, 8).Select(_ => new GhostKept("pose handle's ghost", HandleGrow)).ToArray();
 
-    private void BeginHandles() {
-        handleWant = null;
-        if(elbowDrag != null && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) elbowDrag = null;   // (let go - or its arm's gone)
-    }
+    private void BeginHandles() => handleWant = null;
 
     private void DropHandleGhost() {
         handleLit = 0;
