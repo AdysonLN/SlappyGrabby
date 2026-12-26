@@ -50,15 +50,18 @@ public sealed partial class Plugin {
 
     internal Dictionary<string, TimelineRecording> TimelineRecordings => timelineRecordings ??= LoadTimelineRecordings();
 
+    private nint TimelineSubject => TimelineWho(timelineTarget);
+    private List<nint> TimelineActors(nint who, nint watchedLead) => TimelineGroup(who, scene, testClone, timelineWithPartner, watchedLead);
+
     /// <summary>Whose animation it shows: yours, or your target's.</summary>
-    internal nint TimelineWho() {
-        if(timelineTarget && Targets.Target is { } target && target.Address != 0) return target.Address;
+    internal static nint TimelineWho(bool useTarget) {
+        if(useTarget && Targets.Target is { } target && target.Address != 0) return target.Address;
         return SelfActor()?.Address ?? 0;
     }
 
     /// <summary>What they play now: its timeline's name, the game file, the file Penumbra plays for it.</summary>
     internal unsafe (string Key, string GamePath, string File) TimelineNowOf(nint actor) {
-        if(actor == 0 || !ObjectAlive(actor)) return (string.Empty, string.Empty, string.Empty);
+        if(actor == 0 || !Presence.Has(actor)) return (string.Empty, string.Empty, string.Empty);
         var timeline = &((GameCharacter*)actor)->Timeline;
         uint id = timeline->BaseOverride;
         if(id == 0) id = timeline->TimelineSequencer.TimelineIds[0];
@@ -83,19 +86,20 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The ones held with them: them, and whoever's in a DPS with them (the partner - so the two stay together).</summary>
-    private List<nint> TimelineGroup(nint who) {
+    internal static List<nint> TimelineGroup(nint who, Scene scene, nint copy, bool withPartner, nint watchedLead) {
         var group = new List<nint> { who };
-        if(timelineWithPartner || (SequenceWatching && who == seqLead)) {
+        var watching = watchedLead != 0 && who == watchedLead;
+        if(withPartner || watching) {
             // (the whole chain - everyone in a DPS with them, and on through those: a climax speeds them all up together)
-            foreach(var a in dpsSpeeds.ChainOf(who, withSelf: true)) if(!group.Contains(a)) group.Add(a);
-            if(testClone != 0 && !group.Contains(testClone) && !(SequenceWatching && who == seqLead)) group.Add(testClone);
+            foreach(var a in DpsSpeeds.ChainOf(scene, who, withSelf: true)) if(!group.Contains(a)) group.Add(a);
+            if(copy != 0 && !group.Contains(copy) && !watching) group.Add(copy);
         }
         return group;
     }
 
     /// <summary>Who they're paired with for the timeline: your copy if it's out - else whoever's in a DPS with them.</summary>
-    private nint TimelinePartner(nint who) {
-        if(testClone != 0 && who != testClone && ObjectAlive(testClone)) return testClone;
+    internal static nint TimelinePartner(nint who, Scene scene, nint copy) {
+        if(copy != 0 && who != copy && Presence.Has(copy)) return copy;
         return scene.Dps.With(who);
     }
 
@@ -155,16 +159,16 @@ public sealed partial class Plugin {
 
     /// <summary>The two started over together - from the first frame, at the same moment.</summary>
     internal void TimelineSync() {
-        var who = TimelineWho();
-        lineUps.SyncSoon(who, TimelinePartner(who));
+        var who = TimelineSubject;
+        lineUps.SyncSoon(who, TimelinePartner(who, scene, testClone));
     }
 
     internal bool TimelinePausedNow => timelinePaused.Count > 0;
 
     internal unsafe void TimelinePause(bool pause) {
-        var who = TimelineWho();
+        var group = TimelineActors(TimelineSubject, seqLead);
         if(pause) {
-            foreach(var actor in TimelineGroup(who))
+            foreach(var actor in group)
                 foreach(var pointer in AnimationControls(actor)) {
                     var c = (hkaDefaultAnimationControl*)pointer;
                     if(!timelinePaused.ContainsKey(pointer) && float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed != 0f) timelinePaused[pointer] = dpsSpeeds.OwnSpeed(pointer, c->PlaybackSpeed);
@@ -174,7 +178,7 @@ public sealed partial class Plugin {
         }
         // (played on: only what's still playing on them - an animation since changed is left alone)
         var live = new HashSet<nint>();
-        foreach(var actor in TimelineGroup(who)) live.UnionWith(AnimationControls(actor, includeEasedOut: true));
+        foreach(var actor in group) live.UnionWith(AnimationControls(actor, includeEasedOut: true));
         foreach(var (pointer, speed) in timelinePaused)
             if(live.Contains(pointer)) { var c = (hkaDefaultAnimationControl*)pointer; if(c->PlaybackSpeed == 0f) c->PlaybackSpeed = speed; }
         timelinePaused.Clear();
@@ -183,7 +187,7 @@ public sealed partial class Plugin {
     /// <summary>Everything they (and the partner) play put at this frame.</summary>
     internal unsafe void TimelineSeek(int frame) {
         var t = MathF.Max(frame, 0) / TimelineFps;
-        foreach(var actor in TimelineGroup(TimelineWho()))
+        foreach(var actor in TimelineActors(TimelineSubject, seqLead))
             foreach(var pointer in AnimationControls(actor)) {
                 var c = (hkaDefaultAnimationControl*)pointer;
                 var duration = c->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration;
@@ -195,7 +199,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- recording (the bone update, first thing)
 
     internal unsafe void TimelineRecordStart() {
-        var who = TimelineWho();
+        var who = TimelineSubject;
         var (key, gamePath, file) = TimelineNowOf(who);
         if(key.Length == 0) { Say("[Slappy & Grabby] nothing's playing to record."); return; }
         if(TimelineBase(who, out _, out var length) == null || length <= 0) { Say("[Slappy & Grabby] can't read that animation's frames."); return; }
@@ -205,7 +209,7 @@ public sealed partial class Plugin {
             HipForward = new float[frames], HipUp = new float[frames], Depth = new float[frames], Seen = new bool[frames] };
         TimelineRecordings[TimelineKeyOf(file, key)] = rec;
         // (the pair's animation recorded with it - the two started over together first)
-        var partner = TimelinePartner(who);
+        var partner = TimelinePartner(who, scene, testClone);
         timelinePartnerRecording = null;
         if(partner != 0) {
             var (pKey, pGamePath, pFile) = TimelineNowOf(partner);
@@ -332,7 +336,7 @@ public sealed partial class Plugin {
             UiToggle("Hold the partner too", ref plugin.timelineWithPartner);
             DrawPartner();
             ImGui.Separator();
-            var who = plugin.TimelineWho();
+            var who = plugin.TimelineSubject;
             var (key, gamePath, file) = plugin.TimelineNowOf(who);
             if(key.Length == 0) { ImGui.TextDisabled("Nothing playing."); return; }
             ImGui.TextUnformatted($"Timeline: {key}");

@@ -58,7 +58,7 @@ public sealed partial class Plugin {
     /// <summary>A pair's, in a DPS with you, still building up: your heart pressed now, you come with it too.</summary>
     private bool SequenceJoinable => SequenceOn && !SequenceWatching && !sharedClimax.Yours && clock.Elapsed.TotalSeconds - seqAt < SequenceBuild();
     /// <summary>Whose chain the sequence plays: theirs you're watching - else yours (or your timeline target's).</summary>
-    private nint SequenceLead() => seqLead != 0 ? seqLead : TimelineWho();
+    private nint SequenceLead() => seqLead != 0 ? seqLead : TimelineSubject;
     /// <summary>Whom it plays. Null: it's not on.</summary>
     private HashSet<nint>? SequencedActors() => SequenceOn ? new(TimelineGroup(SequenceLead())) : null;
     internal string SequencePartName => seqPart >= 0 && seqPart < TestSequence.Length ? TestSequence[seqPart].Name : string.Empty;
@@ -87,7 +87,7 @@ public sealed partial class Plugin {
         seqOralGroup = Array.Empty<nint>();
         voices.Unpace();
         // (each played on at its own speed again, or the other plugin's rate - only what's still playing)
-        foreach(var actor in TimelineGroup(SequenceLead())) {
+        foreach(var actor in TimelineActors(SequenceLead(), seqLead)) {
             if(!ObjectAlive(actor)) continue;
             foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
                 if(seqSpeeds.Remove(pointer, out var speed)) dpsSpeeds.PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
@@ -156,7 +156,7 @@ public sealed partial class Plugin {
         if(part >= TestSequence.Length) { SequenceStop(); if(LoggingOn) Log.Debug("[climax] sequence done"); return; }
         var p = TestSequence[part];
         var into = t - partStart;
-        var group = TimelineGroup(who);
+        var group = TimelineActors(who, seqLead);
         voices.Pace(group, p.Moans, p.Name == "About to come" ? now + p.Length - into : double.PositiveInfinity);
         SequenceMood(group, p, now);
         // (only what plays this animation - the same length as it; the face's and the ears' own little ones left alone,

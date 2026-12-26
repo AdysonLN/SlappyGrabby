@@ -426,7 +426,7 @@ public sealed partial class Plugin {
                 climaxSyncCount++;   // (passed on: for whoever's in the chain with you but not paired with them it plays too - already going, it's not taken again)
             }
             // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
-            else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && dpsSpeeds.Group().Count == 0 && dpsSpeeds.ChainOf(asker.Owner, withSelf: false).Count > 0
+            else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && dpsSpeeds.Group().Count == 0 && DpsSpeeds.ChainOf(scene, asker.Owner, withSelf: false).Count > 0
                     && !FarAway(asker.Owner, KissShownWithin * 2)) {
                 Log.Event("climax", $"{Who(asker.Owner)} pressed the heart near you - their sequence played here");
                 SequenceStart(asker.Owner, watch: true);

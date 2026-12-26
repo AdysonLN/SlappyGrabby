@@ -47,12 +47,12 @@ internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> re
             }
             return group;
         }
-        return ChainOf(me, withSelf: false);
+        return ChainOf(scene, me, withSelf: false);
     }
 
     /// <summary>Everyone in a DPS chain with this one - in them, them in, and on through whoever those are in or have in
     /// them (two in one, one of them in a third: all three). Empty: in none.</summary>
-    internal List<nint> ChainOf(nint who, bool withSelf) {
+    internal static List<nint> ChainOf(Scene scene, nint who, bool withSelf) {
         var group = new List<nint>();
         if(who == 0) return group;
         var queue = new Queue<nint>();
@@ -124,7 +124,7 @@ internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> re
         if(mine.Enabled && !Client.IsGPosing)
             foreach(var (from, _, _, _) in scene.Dps) {
                 if(done.Contains(from)) continue;
-                var chain = ChainOf(from, withSelf: true);
+                var chain = ChainOf(scene, from, withSelf: true);
                 Chain(chain, ChainSpeed(chain));
             }
         foreach(var pointer in new List<nint>(whose.Keys)) {
@@ -186,7 +186,7 @@ internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> re
     }
 
     /// <summary>A DPS chain near you that you're not in: the speed a pair in it goes at.</summary>
-    internal float Watched(nint who) => ChainSpeed(ChainOf(who, withSelf: true));
+    internal float Watched(nint who) => ChainSpeed(ChainOf(scene, who, withSelf: true));
 
     /// <summary>A chain you're not in: the speed whoever in it changed it last set - the one changing it (the others take
     /// theirs on only once it's reached them, and send it on: their old one till then). None changed since you came

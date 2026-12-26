@@ -136,7 +136,7 @@ internal sealed class LineUps(Scene scene, DpsSpeeds speeds, SpotShifts shifts, 
         var synced = new HashSet<nint>();
         foreach(var start in fresh) {
             if(synced.Contains(start)) continue;
-            var chain = speeds.ChainOf(start, withSelf: true);
+            var chain = DpsSpeeds.ChainOf(scene, start, withSelf: true);
             if(sequenced != null && chain.Exists(sequenced.Contains)) { synced.UnionWith(chain); continue; }
             // (a GPose pair another plugin put there - IPC: its timing is that plugin's, not started over here)
             var started = 0;
