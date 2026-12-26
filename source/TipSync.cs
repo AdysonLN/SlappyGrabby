@@ -40,7 +40,7 @@ public sealed partial class Plugin {
     private const float TipOffsetMost = 30f;     // (cm / deg kept to)
     internal const float TipPointMost = 0.3f;     // (the clicked tip: this far from its bone at most, m)
 
-    private string TipState() {
+    private string TipState(Settings config) {
         if(SelfLalafell) return string.Empty;
         var t = TipSettingsFrom(config);
         static string V(Vector3 v) => FormattableString.Invariant($"{v.X:0.#####},{v.Y:0.#####},{v.Z:0.#####}");

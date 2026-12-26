@@ -21,11 +21,11 @@ public sealed partial class Plugin {
     internal static readonly string[] MoanGenderNames = { "As my character", "Female", "Male" };
 
     /// <summary>Your voice as it's picked: the female or the male one - as your character is, unless you've said which.</summary>
-    private bool MyVoiceMale() => config.MoanGender switch { 1 => false, 2 => true, _ => SelfActor() is { } me && !DrawnFemale(me.Address) };
-    private int MyMoanVoice() => MyVoiceMale() ? MoanFemaleCount + Math.Clamp(config.MoanVoiceMale, 0, MoanFamilies.Length - MoanFemaleCount - 1) : Math.Clamp(config.MoanVoice, 0, MoanFemaleCount - 1);
+    private bool MyVoiceMale(Settings config) => config.MoanGender switch { 1 => false, 2 => true, _ => SelfActor() is { } me && !DrawnFemale(me.Address) };
+    private int MyMoanVoice(Settings config) => MyVoiceMale(config) ? MoanFemaleCount + Math.Clamp(config.MoanVoiceMale, 0, MoanFamilies.Length - MoanFemaleCount - 1) : Math.Clamp(config.MoanVoice, 0, MoanFemaleCount - 1);
     /// <summary>Whether someone's voice is a man's: yours as picked, a pair's by the voice they've picked (or their body).</summary>
     private bool VoiceMaleOf(nint actor) {
-        if(MineFor(actor)) return MyVoiceMale();
+        if(MineFor(actor)) return MyVoiceMale(config);
         return StyleFor(actor)?.Moan is { } theirs ? theirs.Voice >= MoanFemaleCount : !DrawnFemale(actor);
     }
 
@@ -34,12 +34,12 @@ public sealed partial class Plugin {
     private readonly ConcurrentQueue<(nint Actor, double Start, bool Receiver)> moanPeaks = new();
 
     private (bool On, int Voice, float Volume, float Rate) MoanSettingsOf(nint actor) {
-        if(MineFor(actor)) return (config.MoanOn, MyMoanVoice(), config.MoanVolume, config.MoanRate);
+        if(MineFor(actor)) return (config.MoanOn, MyMoanVoice(config), config.MoanVolume, config.MoanRate);
         return StyleFor(actor)?.Moan ?? (false, 0, 1f, 0.5f);
     }
 
-    private string MoanState() => !config.DpsOn || SelfLalafell || !config.MoanOn ? string.Empty :
-        FormattableString.Invariant($",\"mn\":[{MyMoanVoice()},{Math.Clamp(config.MoanVolume, 0f, 2f):0.##},{Math.Clamp(config.MoanRate, 0.1f, 2f):0.##}]");
+    private string MoanState(Settings config) => !config.DpsOn || SelfLalafell || !config.MoanOn ? string.Empty :
+        FormattableString.Invariant($",\"mn\":[{MyMoanVoice(config)},{Math.Clamp(config.MoanVolume, 0f, 2f):0.##},{Math.Clamp(config.MoanRate, 0.1f, 2f):0.##}]");
 
     internal static void ReceiveMoan(RemotePlayer remote, JsonElement d) {
         remote.Moan = null;
@@ -248,7 +248,7 @@ public sealed partial class Plugin {
         changed |= ResetIcon(config, "MoanOn", "MoanGender");
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.X);
         ImGui.SetNextItemWidth(160 * scale);
-        var male = MyVoiceMale();
+        var male = MyVoiceMale(config);
         var names = male ? MoanNames[MoanFemaleCount..] : MoanNames[..MoanFemaleCount];
         var voice = male ? Math.Clamp(config.MoanVoiceMale, 0, names.Length - 1) : Math.Clamp(config.MoanVoice, 0, names.Length - 1);
         if(ImGui.Combo("Voice##moanvoice", ref voice, names, names.Length)) { if(male) config.MoanVoiceMale = voice; else config.MoanVoice = voice; changed = true; }
@@ -267,7 +267,7 @@ public sealed partial class Plugin {
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("50% is the default. Higher values shorten pauses. Movement and climax timing shape each reaction.");
         changed |= ResetIcon(config, "MoanRate");
         ImGui.SameLine();
-        var family = MoanFamilies[MyMoanVoice()];
+        var family = MoanFamilies[MyMoanVoice(config)];
         MoanReady(family);   // (read as soon as it's shown: there by the first click)
         if(ImGui.Button("Hear one##moantry") && SelfActor() is { } me) {
             var takes = MoanTakes(family);

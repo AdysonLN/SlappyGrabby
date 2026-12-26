@@ -93,9 +93,8 @@ public sealed partial class Plugin {
         return float.IsFinite(side) ? Math.Clamp(side, -TongueLiftMost, TongueLiftMost) : 0f;
     }
 
-    // Keep fm exactly two values for older clients. Only local GPose profiles pass an actor's settings.
-    private string FaceMoodState(Settings? profile = null) {
-        var s = profile ?? mainConfig;
+    // Keep fm exactly two values for older clients.
+    private string FaceMoodState(Settings s) {
         if(!s.DpsOn || SelfLalafell) return string.Empty;
         var state = FormattableString.Invariant($",\"fm\":[{(s.FacesOn ? 1 : 0)},{Math.Clamp(s.FaceStrength, 0f, 1.5f):0.##}]");
         if(s.FacesOn && s.FaceTongue) state += ",\"fmtg\":1";

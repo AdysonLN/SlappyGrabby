@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal sealed record CumStyle(float Thickness, float Amount, float DistanceMin, float DistanceMax, float RopeMin, float RopeMax, bool Droplets, float Spread, System.Numerics.Vector3 Color, float Solid, bool Splats = false);
 
-    private CumStyle MyCumStyle() => new(
+    private CumStyle MyCumStyle(Settings config) => new(
         Math.Clamp(config.CumThickness, 0.4f, 2f), Math.Clamp(config.CumAmount, 0.25f, 3f),
         Math.Clamp(MathF.Min(config.CumDistanceMin, config.CumDistanceMax), 0.1f, 1.5f), Math.Clamp(MathF.Max(config.CumDistanceMin, config.CumDistanceMax), 0.1f, 1.5f),
         Math.Clamp(MathF.Min(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f), Math.Clamp(MathF.Max(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f),
@@ -39,7 +39,7 @@ public sealed partial class Plugin {
     /// <summary>How this one comes: yours as you set it - a pair's as they sent it (not sent: as you set yours).</summary>
     private CumStyle CumStyleOf(nint from) {
         if(from != 0 && !MineFor(from) && StyleFor(from)?.CumStyle is { } theirs) return theirs;
-        return MyCumStyle();
+        return MyCumStyle(config);
     }
 
     /// <summary>The most anyone coming now wants (how many of the stand-ins' pieces may be used).</summary>
@@ -49,11 +49,11 @@ public sealed partial class Plugin {
         return most;
     }
 
-    private string CumStyleState() {
+    private string CumStyleState(Settings config) {
         // (sent with your DPS switched off too: you can still come - the heart, a pair's hand - and your pairs drew it in
         // their own look then, not yours)
         if(SelfLalafell) return string.Empty;
-        var s = MyCumStyle();
+        var s = MyCumStyle(config);
         return FormattableString.Invariant($",\"cs\":[{s.Thickness:0.##},{s.Amount:0.##},{s.DistanceMin:0.##},{s.DistanceMax:0.##},{s.RopeMin:0.##},{s.RopeMax:0.##},{(s.Droplets ? 1 : 0)},{s.Spread:0.##},{s.Color.X:0.###},{s.Color.Y:0.###},{s.Color.Z:0.###},{s.Solid:0.##}]") + (s.Splats ? ",\"csp\":1" : string.Empty);
     }
 

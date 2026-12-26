@@ -17,16 +17,16 @@ public sealed partial class Plugin {
     private readonly float[] rateLive = { float.NaN, float.NaN, float.NaN, float.NaN };
     private readonly float[] rateLiveSetting = new float[4];
 
-    private float RateSetting(int kind) {
+    private float RateSetting(int kind, Settings config) {
         var (min, max) = RateRange[kind];
-        var set = kind switch { RateBob => config.OralBobSpeed, RateLick => config.OralLickSpeed, _ => HandStrokeOf(kind).Speed };
+        var set = kind switch { RateBob => config.OralBobSpeed, RateLick => config.OralLickSpeed, _ => HandStrokeOf(kind, config).Speed };
         return float.IsFinite(set) ? Math.Clamp(set, min, max) : min;
     }
 
     /// <summary>How fast yours goes now (a minute): as changed in its row - else as set.</summary>
-    internal float RateNow(int kind) {
+    internal float RateNow(int kind, Settings config) {
         if(kind is < 0 or > 3) return 0f;
-        var set = RateSetting(kind);
+        var set = RateSetting(kind, config);
         var live = rateLive[kind];
         if(float.IsNaN(live) || Client.IsGPosing) return set;
         if(MathF.Abs(rateLiveSetting[kind] - set) > 0.01f) { rateLive[kind] = float.NaN; return set; }
@@ -36,15 +36,15 @@ public sealed partial class Plugin {
     private void RateSet(int kind, float value) {
         if(kind is < 0 or > 3 || !float.IsFinite(value)) return;
         var (min, max) = RateRange[kind];
-        rateLiveSetting[kind] = RateSetting(kind);
+        rateLiveSetting[kind] = RateSetting(kind, config);
         rateLive[kind] = Math.Clamp(MathF.Round(value), min, max);
     }
 
     /// <summary>Your mouth's settings as they go now: the speeds as changed in the row.</summary>
-    private (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume) OralMine() {
+    private (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume) OralMine(Settings config) {
         var o = OralSettingsOf(config);
-        o.BobSpeed = RateNow(RateBob);
-        o.LickSpeed = RateNow(RateLick);
+        o.BobSpeed = RateNow(RateBob, config);
+        o.LickSpeed = RateNow(RateLick, config);
         return o;
     }
 
@@ -71,7 +71,7 @@ public sealed partial class Plugin {
     /// <summary>(The row) how fast it goes: yours - or theirs as they show it (just moved by you: what you asked, till
     /// theirs has caught up).</summary>
     internal float RateShown(nint owner, int kind) {
-        if(RateMine(owner, kind)) return RateNow(kind);
+        if(RateMine(owner, kind)) return RateNow(kind, config);
         if(IdentOf(owner) is { Length: > 0 } ident && rateWishes.TryGetValue((ident, kind), out var wish) && clock.Elapsed.TotalSeconds - wish.At < 1.5) return wish.Value;
         if(kind <= RateRightHand) return RemoteFor(owner)?.Hands[kind] is { Stroking: true } held ? held.StrokeSpeed : float.NaN;
         return StyleFor(owner)?.Oral is { } oral ? (kind == RateBob ? oral.BobSpeed : oral.LickSpeed) : float.NaN;

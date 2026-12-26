@@ -46,7 +46,7 @@ public sealed partial class Plugin {
 
     /// <summary>How far this throb goes: somewhere between the two set (the nearer, the slower it comes out).</summary>
     private float ShotDistance(CumStyle? style = null) {
-        style ??= MyCumStyle();
+        style ??= MyCumStyle(config);
         return style.DistanceMin + (style.DistanceMax - style.DistanceMin) * (float)climaxRandom.NextDouble();
     }
 

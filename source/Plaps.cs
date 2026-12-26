@@ -19,7 +19,7 @@ public sealed partial class Plugin {
         return StyleFor(receiver)?.Plap ?? (config.PlapOn, config.PlapSound, config.PlapBoost, config.RoomEcho);
     }
 
-    private string PlapState() => !config.DpsOn || SelfLalafell ? string.Empty :
+    private string PlapState(Settings config) => !config.DpsOn || SelfLalafell ? string.Empty :
         FormattableString.Invariant($",\"pl\":[{(config.PlapOn ? 1 : 0)},{Math.Clamp(config.PlapSound, 0, PlapFamilies.Length - 1)},{Math.Clamp(config.PlapBoost, 0f, 2f):0.##},{(config.RoomEcho ? 1 : 0)}]");
 
     internal static void ReceivePlap(RemotePlayer remote, System.Text.Json.JsonElement d) {

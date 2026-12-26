@@ -19,7 +19,7 @@ public sealed partial class Plugin {
         return StyleFor(shaft)?.Knot ?? (false, 0f, 0f);
     }
 
-    private string KnotState() => !config.DpsOn || SelfLalafell || !config.KnotOn ? string.Empty :
+    private string KnotState(Settings config) => !config.DpsOn || SelfLalafell || !config.KnotOn ? string.Empty :
         FormattableString.Invariant($",\"kn\":[{Math.Clamp(config.KnotAtCm, 0f, 40f):0.#},{Math.Clamp(config.KnotGiveCm, 0.5f, 10f):0.#}]");
 
     internal static void ReceiveKnot(RemotePlayer remote, JsonElement d) {

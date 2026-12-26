@@ -213,12 +213,7 @@ public sealed partial class Plugin {
     private void RebuildStyle(nint actor, bool mirror = false) {
         if(!mirror) ipcSettingsTouched = true;
         if(!gposeSettings.TryGetValue(actor, out var own)) { gposeStyles.TryRemove(actor, out _); return; }
-        string json;
-        var saved = config;
-        config = own;
-        try {
-            json = "{\"v\":1" + DangleState() + JiggleState() + ReactState() + PlapState() + KnotState() + TipState() + MoanState() + FaceMoodState(own) + DpsSpeedState() + CumStyleState() + PenisSoftState() + LipsState() + "}";
-        } finally { config = saved; }
+        var json = "{\"v\":1" + DangleState(own) + JiggleState(own) + ReactState(own) + PlapState(own) + KnotState(own) + TipState(own) + MoanState(own) + FaceMoodState(own) + DpsSpeedState(own) + CumStyleState(own) + PenisSoftState(own) + LipsState(own) + "}";
         // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
         if(mirror) {
             if(json == gposeSelfMirrorJson && gposeStyles.ContainsKey(actor)) return;

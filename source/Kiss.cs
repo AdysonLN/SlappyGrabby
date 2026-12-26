@@ -1091,7 +1091,7 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private string LipsState() => config.LipsOffsetSet && config.LipsOffset != Vector3.Zero
+    private string LipsState(Settings config) => config.LipsOffsetSet && config.LipsOffset != Vector3.Zero
         ? FormattableString.Invariant($",\"lpo\":[{config.LipsOffset.X:0.####},{config.LipsOffset.Y:0.####},{config.LipsOffset.Z:0.####}]") : string.Empty;
 
     internal static void ReceiveLips(RemotePlayer remote, JsonElement d) {

@@ -14,7 +14,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, float> bellyShown = ByAddress.Map<float>();   // (the bone update's: as it looks now, eased)
 
     /// <summary>What's sent of yours (in steps, not every little bit).</summary>
-    internal float BellyFillSent => config.BellyFills ? MathF.Round(bellyFillWant * 20f) / 20f : 0f;
+    internal float BellyFillSent(Settings config) => config.BellyFills ? MathF.Round(bellyFillWant * 20f) / 20f : 0f;
 
     internal void BellyFillAdd() {
         if(!config.BellyFills || SelfLalafell) return;

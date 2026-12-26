@@ -31,9 +31,9 @@ public sealed partial class Plugin {
     /// anyone else's (an NPC, your test copy, a GPose actor with none) as you have it.</summary>
     private OralSet OralSetOf(nint actor) {
         // (yours: the speeds as changed while it goes - the DPS window's rows, DpsRates.cs)
-        if(MineFor(actor)) return OralMine();
+        if(MineFor(actor)) return OralMine(config);
         if(StyleFor(actor)?.Oral is { } theirs) return theirs;
-        return PairSentNone(actor) ? default : OralMine();
+        return PairSentNone(actor) ? default : OralMine(config);
     }
 
     /// <summary>How much further off the skin (cm; under 0: closer in) this one's licking mouth keeps - on a pussy, or a

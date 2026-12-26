@@ -209,7 +209,7 @@ public sealed partial class Plugin {
     }
 
     // (100% sent too: left out, a pair watching took the other one's old speed for it - it's what they're going at)
-    private string DpsSpeedState() => !config.DpsOn ? string.Empty :
+    private string DpsSpeedState(Settings config) => !config.DpsOn ? string.Empty :
         FormattableString.Invariant($",\"dsp\":{Math.Clamp(config.DpsSpeed, 0f, 4f):0.##},\"dsq\":{dpsSpeedSeq}");
 
     internal static void ReceiveDpsSpeed(RemotePlayer remote, JsonElement d) {

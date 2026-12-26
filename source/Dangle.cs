@@ -253,7 +253,7 @@ public sealed partial class Plugin {
     private readonly HashSet<int> looseTree = new();
     internal Window dangleWindow = null!;
 
-    private string DangleState() {
+    private string DangleState(Settings config) {
         if((config.DangleParts & LooseAll) == 0 || !config.Enabled) return string.Empty;
         var s = DangleStrengths(config);
         return FormattableString.Invariant($",\"dg\":{config.DangleParts & LooseAll},\"dgs\":[{string.Join(",", Array.ConvertAll(s, v => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)))}]") +
