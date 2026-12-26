@@ -4,7 +4,7 @@ using System.Numerics;
 namespace GrabbySlappy;
 
 // The legs for a spot, worked out flat and side on, on a body's own lengths: standing with the knees bent or on both knees, whichever
-// is the less hard on it - and how the back, the neck and the head bend from there (Kiss.cs does that in the round, KissLegs.cs puts the
+// is the less hard on it - and how the back, the neck and the head bend from there (Leaning.cs does that in the round, KissLegs.cs puts the
 // real legs there).
 internal static class LegSolver {
     internal struct KissLegs {
@@ -58,7 +58,7 @@ internal static class LegSolver {
         total += ang[4]; p[5] = p[4] + Pitch(total, b.S4);
     }
 
-    /// <summary>The lean, side on (as Kiss.cs does it in the round): each joint a share of the way, the head turned to
+    /// <summary>The lean, side on (as Leaning.cs does it in the round): each joint a share of the way, the head turned to
     /// face the skin, the rest putting the lips back. Returns how far short the lips end up.</summary>
     internal static float SideReach(in KissSide b, Vector2 hips, Vector2 target, Vector2 facing, float[] most, Span<float> ang, out Vector2 headAt, out Vector2 lipsAt) {
         Span<Vector2> p = stackalloc Vector2[6];
@@ -124,10 +124,10 @@ internal static class LegSolver {
     }
 
     /// <summary>The lick's shape, side on (positive: forward and down - the neck and the head back): the back bowed, the
-    /// neck and the head bent back - as KissLickLean has it in the round.</summary>
+    /// neck and the head bent back - as Leaning.LickLean has it in the round.</summary>
     internal static float SideLickShape(int j) => j < 3 ? KissLickBow[j] : j == 3 ? -KissLickNeck : -KissLickHead;
 
-    /// <summary>Licking: the body in the lick's shape (KissLickLean), the back alone reaching - each joint at most the
+    /// <summary>Licking: the body in the lick's shape (Leaning.LickLean), the back alone reaching - each joint at most the
     /// slack off its shape, the bottom of it first (the face kept up); the neck and the head held as the shape has them
     /// (the lick's own nod on them, about that, isn't planned for). Returns how far short the lips end up.</summary>
     internal static float SideReachLick(in KissSide b, Vector2 hips, Vector2 target, Span<float> ang, out Vector2 headAt, out Vector2 lipsAt) {
@@ -249,7 +249,7 @@ internal static class LegSolver {
                     continue;
                 }
                 var cost = SideKneelCost(b, target, facing, sitDeg, kneeZ, spread, lick, ang, out var miss);
-                // (a lick's hips aren't tipped by the legs: its shape has the bottom of the back's bow - KissLickLean)
+                // (a lick's hips aren't tipped by the legs: its shape has the bottom of the back's bow - Leaning.LickLean)
                 if(cost < least) { least = cost; best = new KissLegs { Ok = true, Kneel = true, Sit = sit, KneeZ = kneeZ, Hinge = lick ? 0f : ang[0], Miss = miss, Spot = target, Spread = spread }; }
             }
         // (on the knees: sat back as far as is least dear to a fraction of a degree, not only as far as the ones tried, 12

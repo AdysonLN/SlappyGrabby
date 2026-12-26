@@ -225,7 +225,7 @@ public sealed partial class Plugin {
         var model = ToVector(dpsBender.StartOf(HandBody(from), chain[0], bone).Translation);
         var baseAt = rootAt + Vector3.Transform(model * rootScale, rootTurn);
         if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) { titsMiss = "no cleavage"; return false; }
-        if(!KissMouthWorld(on, out var lips)) { titsMiss = "no lips"; return false; }
+        if(!leaning.Mouth(on, out var lips)) { titsMiss = "no lips"; return false; }
         if(!Root(on, out var themAt, out _, out var themScale)) { titsMiss = "not posed"; return false; }
         var toSpot = spot - baseAt;
         var far = toSpot.Length();

@@ -11,8 +11,8 @@ namespace GrabbySlappy;
 //   - standing: stepped in up to 30 cm, leant forward from the ankles, the hips lowered by bent knees;
 //   - on both knees: the knees slid forward (never past the spot), the thighs from leant a little forward, through
 //     upright, to sat right back on the heels.
-// Worked out flat, side on (forward / up, in the plane through the body and the spot), once for a spot; then the real
-// legs are put there every frame, and the back, neck and head do the rest as ever (Kiss.cs).
+// Worked out flat, side on (forward / up, in the plane through the body and the spot), once for a spot: LegSolver.cs; then the real
+// legs are put there every frame, and the back, neck and head do the rest as ever (Leaning.cs).
 public sealed partial class Plugin {
     /// <summary>How someone's legs are for kissing, kept from one kiss to the next: down on the knees, they stay down
     /// after a kiss (till they walk off) - and the next kiss takes them up or down from there, not from standing.</summary>
@@ -33,11 +33,11 @@ public sealed partial class Plugin {
         public bool Shown;
         public float BowShown;
         public float YawShown, HingeShown, KneelShown;   // (KneelShown: how far down on the knees - 0 to 1, glided to like the rest)
-        public float HingeDone;                          // (how far the hips were tipped forward with it this frame, radians - a lick's lean takes it off its own: KissLickLean)
-        public float LickReach;                          // (a lick: how far its lean's reach for her has got easing in, 0..1 before smoothing - KissLean)
+        public float HingeDone;                          // (how far the hips were tipped forward with it this frame, radians - a lick's lean takes it off its own: Leaning.LickLean)
+        public float LickReach;                          // (a lick: how far its lean's reach for her has got easing in, 0..1 before smoothing - Leaning)
         public int LickReachFrame = -1;                  // (...the frame it was last eased: once a frame, -1: never - from none)
         public Vector3 HaraShown;
-        public Vector3 HaraTo, HaraToShown, HipsToGo;    // (where the hips are going - as worked out, and glided to as they are; how far they've still to go this frame - KissLean)
+        public Vector3 HaraTo, HaraToShown, HipsToGo;    // (where the hips are going - as worked out, and glided to as they are; how far they've still to go this frame - Leaning)
         public int LickPlanFrom = -10;                   // (the frame a lick began anew on these legs: where the hips go taken as it is, that frame and the next)
         public readonly Vector3[] KneeShown = new Vector3[2], AnkleShown = new Vector3[2], FootShown = new Vector3[2];
     }
@@ -307,7 +307,7 @@ public sealed partial class Plugin {
         }
         stance.Shown = true;
         MoveSubtree(body, pose, hara, (stance.HaraShown - haraAt) * all, touched);
-        // (how far the hips have still to go: a lick's lean reaches from where they'll be - KissLean)
+        // (how far the hips have still to go: a lick's lean reaches from where they'll be - Leaning)
         stance.HipsToGo = stance.HaraToShown - (haraAt + (stance.HaraShown - haraAt) * all);
         for(var side = 0; side < 2; side++) {
             if(!Read(pose, thigh[side], out var hipNow, out _) || !Read(pose, knee[side], out var kneeNow, out _)) continue;
@@ -678,7 +678,7 @@ public sealed partial class Plugin {
             kissTouched.Clear();
             var restHead = RestTransform(pose, head).Turn;
             ArmsNote(body, pose, count);
-            KissLegsApply(who, body, pose, count, unit, KissLipsOf(who, pose, head, restHead, unit), default, default, 0f, false, kissTouched, out _);
+            KissLegsApply(who, body, pose, count, unit, leaning.LipsOf(who, pose, head, restHead, unit), default, default, 0f, false, kissTouched, out _);
             ArmsPutBack(body, pose, count, SelfActor() is { } mine && mine.Address == who ? hands : RemoteFor(who)?.Hands);
             if(kissTouched.Count > 0) KissDone(who, body, pose, count);
         }
@@ -721,7 +721,7 @@ public sealed partial class Plugin {
         var crouchLog = LoggingOn && level > 0.001f && SelfActor() is { } meLogging && meLogging.Address == who && clock.Elapsed.TotalSeconds - crouchLoggedAt > 1.0;
         Vector3 ankleGame = default, toeGame = default;
         if(crouchLog) { Read(pose, BoneIndex(body, pose, "j_asi_d_l"), out ankleGame, out _); Read(pose, BoneIndex(body, pose, "j_asi_e_l"), out toeGame, out _); }
-        KissLegsApply(who, body, pose, count, unit, KissLipsOf(who, pose, head, RestTransform(pose, head).Turn, unit), default, default, 0f, true, kissTouched, out _, these: Crouching.Legs(level));
+        KissLegsApply(who, body, pose, count, unit, leaning.LipsOf(who, pose, head, RestTransform(pose, head).Turn, unit), default, default, 0f, true, kissTouched, out _, these: Crouching.Legs(level));
         LegsShifted(who, body, pose, level);
         if(crouchLog) { crouchLoggedAt = clock.Elapsed.TotalSeconds; CrouchLog(who, body, pose, level, ankleGame, toeGame); }
         ArmsPutBack(body, pose, count, SelfActor() is { } mine && mine.Address == who ? hands : RemoteFor(who)?.Hands);

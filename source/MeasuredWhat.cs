@@ -121,7 +121,7 @@ internal sealed class MeasuredRests {
             var joints = Vector3.Zero;
             var found = 0;
             foreach(var name in LineUpLips) if(Rest(name, out var joint, out _)) { joints += joint.Translation; found++; }
-            // (4 mm in front of their joints: as KissLipsBase has the lips)
+            // (4 mm in front of their joints: as Leaning.LipsBase has the lips)
             if(found == LineUpLips.Length && Vector3.TransformNormal(lips.Middle.Rest - (joints / found + new Vector3(0f, 0f, 0.004f)), ofHead) is var by && Near(by, 0.1f)) LipsBy = by;
         }
         if(body.Shape.Breast(true) is not { } left || body.Shape.Breast(false) is not { } right ||

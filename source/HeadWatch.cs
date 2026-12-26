@@ -150,7 +150,7 @@ public sealed partial class Plugin {
                 .Append(FormattableString.Invariant($" shaft {(dpsBender.Metres(key.From, out var eased) ? eased * 1000f : -1f):0.0} (measured {(dpsBender.MetresRaw(key.From, out var raw) ? raw * 1000f : -1f):0.0})"));
             said.Append("; ");
         }
-        if(kissLipsSteady.TryGetValue(actor, out var lips) && lips.Frame == renderFrame) said.Append("lips ").Append(Mm(lips.Local)).Append(" (read ").Append(Mm(lips.Raw)).Append("); ");
+        if(leaning.LipsNow(actor) is { } lips) said.Append("lips ").Append(Mm(lips.Local)).Append(" (read ").Append(Mm(lips.Raw)).Append("); ");
         if(openMouths.Now(actor) is { } m) said.Append(FormattableString.Invariant($"mouth open {m.Open:0.00} (wants {m.Wants:0.00}), in {m.In * 100f:0.0} cm; "));
         if(scene.Stances.Of(actor) is { } stance) said.Append(FormattableString.Invariant($"legs w {stance.W:0.00} knelt {stance.KneelShown:0.00}; "));
         said.Append(FormattableString.Invariant($"crouch {crouching.Level(actor):0.00}"));

@@ -41,7 +41,7 @@ public sealed partial class Plugin {
         propFaces.Forget(who);
         rpHeadDrawn.Remove(who);
         rpHeadPosed.Remove(who);
-        kissLipsSteady.Remove(who);
+        leaning.Forget(who);
         // (and what was found in its skeletons, by where those were: the next ones can be in the same place)
         foreach(var key in anyBoneCache.Keys) if(key.Actor == who) anyBoneCache.TryRemove(key, out _);
         foreach(var key in anyBoneMissing.Keys) if(key.Actor == who) anyBoneMissing.TryRemove(key, out _);

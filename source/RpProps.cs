@@ -681,14 +681,14 @@ public sealed partial class Plugin {
         }
         var headRest = RestTurn(pose, head);
         var face = Quaternion.Normalize(headTurn * Quaternion.Inverse(headRest));
-        var lips = headAt + Vector3.Transform(KissLipsOf(who, pose, head, headRest, KissUnit(body, pose, pose->Skeleton->ReferencePose.Length)), face);
+        var lips = headAt + Vector3.Transform(leaning.LipsOf(who, pose, head, headRest, KissUnit(body, pose, pose->Skeleton->ReferencePose.Length)), face);
         // (where the lips meet, if this face's been read)
         Vector3? seam = null;
         var hang = .24f;
         var corner = Vector3.Zero;
         if(propFaces.Mouths.ShapeOf(who) is { } shape) {
             var unit = KissUnit(body, pose, pose->Skeleton->ReferencePose.Length);
-            seam = headAt + Vector3.Transform(KissLipsBase(who, pose, head, headRest, unit) - new Vector3(0, 0, .004f * unit) + shape.Off, face);
+            seam = headAt + Vector3.Transform(leaning.LipsBase(who, pose, head, headRest, unit) - new Vector3(0, 0, .004f * unit) + shape.Off, face);
             hang = propFaces.Mouths.HangOf(who, RpSmokeThick(who), rootScale.Y);
             if(shape.Side is { } side) corner = side * rootScale.Y;
         }

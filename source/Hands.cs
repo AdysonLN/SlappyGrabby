@@ -2964,7 +2964,7 @@ public sealed partial class Plugin {
             if(grasped) {
                 hold.HasWantedHand = false;
                 (hold.SmoothFace, hold.SmoothFingers) = (palmFace, fingerWay);   // (placed below again: from here)
-                // (the palm as posed: a kiss's lean carries the hand to it - KissReach)
+                // (the palm as posed: a kiss's lean carries the hand to it - Leaning.Reach)
                 if(PalmNormal(body, pose, side, out _, out _, out var graspPalm)) hold.IntendedPalm = hold.TargetWorld = ToWorld(graspPalm);
                 hold.TargetFrame = renderFrame;
                 // (the shaft and the hand on it go together: a climax's lift, the hand carried - StrokeFollow.cs)

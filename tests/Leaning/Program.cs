@@ -120,13 +120,14 @@ internal static class Program {
         Vector3 Stroke = default, Vector3 Nod = default, float Sway = 0, bool Fresh = false);
 
     private static bool Lean(nint who, Ask a) =>
-        (bool)h.Call("KissLean", who, Headless.New("Lean", [.. typeof(Ask).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => (p.Name, p.GetValue(a)))]))!;
+        (bool)Leaning("To", who, Headless.New("Lean", [.. typeof(Ask).GetProperties().Where(p => p.Name != "EqualityContract").Select(p => (p.Name, p.GetValue(a)))]))!;
 
     private static Vector3? Mouth(nint who) {
         object?[] args = [who, null];
-        var found = Headless.Dll.GetType("GrabbySlappy.Leaning") is { } now ? now.GetMethod("Mouth", Headless.Any)!.Invoke(h.Get("leaning"), args) : Headless.PluginType.GetMethod("KissMouthWorld", Headless.Any)!.Invoke(h.Plugin, args);
-        return (bool)found! ? (Vector3)args[1]! : null;
+        return (bool)Leaning("Mouth", args)! ? (Vector3)args[1]! : null;
     }
+
+    private static object? Leaning(string method, params object?[] args) => h.Its("leaning").GetType().GetMethod(method, Headless.Any)!.Invoke(h.Its("leaning"), args);
 
     private static void Crouch(float level) => h.Its("crouching").GetType().GetMethod("Set", Headless.Any)!.Invoke(h.Its("crouching"), [Me.Address, level]);
 

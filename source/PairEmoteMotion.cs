@@ -19,7 +19,7 @@ public sealed partial class Plugin
         rig = default;
         if (!ObjectAlive(who) || !Root(who, out var origin, out var rotation, out var scale)) return false;
         var mouth = Vector3.Zero;
-        if (needsMouth && !KissMouthWorld(who, out mouth)) return false;
+        if (needsMouth && !leaning.Mouth(who, out mouth)) return false;
         var pose = Pose(who, out _);
         if (pose == null || pose->Skeleton == null || pose->ModelInSync == 0) return false;
         var body = HandBody(who);
@@ -109,7 +109,7 @@ public sealed partial class Plugin
             var weight = Ease(t / .62f) * Ease((Duration(kind) - t) / .43f);
             void Lean(nint who, Vector3 target, Vector3 normal)
             {
-                if (KissLean(who, new(target, normal, weight)) && !recorded.Contains(who)) recorded.Add(who);
+                if (leaning.To(who, new(target, normal, weight)) && !recorded.Contains(who)) recorded.Add(who);
             }
             if (kind == DuoKind.Forehead)
             {

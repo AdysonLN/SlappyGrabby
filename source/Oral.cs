@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // pairs). On a penis (one showing): the head bobs back and forth along it by itself, between two depths - the bend
 // (Dps.cs) and the mouth (MouthFace.cs) make the rest from how deep it goes: the sucks, gags, moans, the throat. No penis
 // showing: the mouth goes to the pussy, leant in on her clit, and the head nods the lips up and down across it, tongue
-// out - a wet sound now and then, moans from the one licked. Leant as a kiss is (KissLean), where a kiss is in the
+// out - a wet sound now and then, moans from the one licked. Leant as a kiss is (Leaning), where a kiss is in the
 // frame. On every screen, for everyone's mouth: the speeds and depths are synced - where each one is in its bob or lick isn't (each screen runs its own).
 public sealed partial class Plugin {
     // ---- the settings: yours, a pair's as sent
@@ -140,7 +140,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, (int Frame, float W)> oralLegs = new();
 
     // (logging on: why a bob doesn't start - once a second at most)
-    private string oralBobMiss = "", kissLeanMiss = "";
+    private string oralBobMiss = "";
     private const float KissLickSwayPerMetre = 37.5f, KissLickSwayMost = 2f;   // (how far a lick rocks the body, degrees: as long as it is - 1.5 for 4 cm, at most 2)
     private DateTime oralBobLogged;
     private void OralBobLog(string why) {
@@ -260,13 +260,13 @@ public sealed partial class Plugin {
                 bool found, inReach = true;
                 // (licking: the lips held on her clit - the head's nod moves them, a flick up her and back down each lick
                 // (a sine: 0 the bottom, 1 the top), a quarter of the lick's length from end to end, centred on it; the
-                // body rocks a little with it - KissLickLean)
+                // body rocks a little with it - Leaning.LickLean)
                 var nod = Vector3.Zero;
                 var along = Vector3.Zero;
                 var legsAt = Vector3.Zero;
                 var stroke = Vector3.Zero;
                 var sway = 0f;
-                var fresh = run.Weight <= 0f;   // (eased in again from nothing - a lick's reach for her too: KissLean)
+                var fresh = run.Weight <= 0f;   // (eased in again from nothing - a lick's reach for her too: Leaning)
                 OralCrouchOwner(from);
                 if(run.Lick) {
                     var s = 0.5f - 0.5f * MathF.Cos(run.Phase);
@@ -295,11 +295,11 @@ public sealed partial class Plugin {
                 // (too far to lean to: nothing this frame - no tongue, no licks heard; eased in again from nothing once near)
                 // (a lick: the knees slid in, the body leant in the lick's shape; a bob: leant to its middle, the face down the shaft -
                 // the body rocked for the stroke, the head not nodded)
-                var leant = KissLean(on, new(goal, facing, w, Legs: legs, Lick: run.Lick, LegsAt: run.Lick ? goal : run.Kneel ? legsAt : null, Paced: run.Lick || run.Kneel,
+                var leant = leaning.To(on, new(goal, facing, w, Legs: legs, Lick: run.Lick, LegsAt: run.Lick ? goal : run.Kneel ? legsAt : null, Paced: run.Lick || run.Kneel,
                     Stroke: stroke, Nod: nod, Sway: sway, Fresh: run.Lick && fresh));
                 run.Leant = leant;
                 if(!leant) {
-                    if(!run.Lick && LoggingOn) OralBobLog($"the lean failed: {kissLeanMiss}");
+                    if(!run.Lick && LoggingOn) OralBobLog($"the lean failed: {leaning.Miss}");
                     run.Weight = 0f;
                     continue;
                 }
@@ -341,7 +341,7 @@ public sealed partial class Plugin {
 
     /// <summary>Bobbing: where the lips go for the mouth to be halfway down the shaft between the bob's two depths - along
     /// the line from the shaft's base to the mouth; <paramref name="stroke"/>: how far off that the bob has them now (the
-    /// body rocks for it, the head isn't nodded - KissBobRock); <paramref name="facing"/>: back up that line, for the face to
+    /// body rocks for it, the head isn't nodded - Leaning.BobRock); <paramref name="facing"/>: back up that line, for the face to
     /// look down it. <paramref name="inReach"/>: the mouth near enough the shaft (as the bend has it).</summary>
     private unsafe bool OralBobGoal(nint from, nint on, OralRun run, bool fresh, out Vector3 goal, out bool inReach, out Vector3 legsAt, out Vector3 stroke, out Vector3 facing) {
         goal = legsAt = stroke = facing = default;
@@ -357,7 +357,7 @@ public sealed partial class Plugin {
         var baseAt = rootAt + Vector3.Transform(model * rootScale, rootTurn);
         // the mouth now: where the shaft goes in, and where a lean puts the lips
         if(!DpsHoleWorld(on, 2, run.MouthHole, out var entry, out var way)) { oralBobMiss = "no mouth spot"; return false; }
-        if(!KissMouthWorld(on, out var lips)) { oralBobMiss = "no lips"; return false; }
+        if(!leaning.Mouth(on, out var lips)) { oralBobMiss = "no lips"; return false; }
         run.Base = baseAt; run.Entry = entry;
         var toEntry = entry - baseAt;
         var far = toEntry.Length();
@@ -366,12 +366,12 @@ public sealed partial class Plugin {
         // (a bob starting with the mouth stood up a long way off it - on their feet, the mouth well above it: not down low
         // already (an animation, the crouch key), not sat: down on the knees to it, kept the whole bob. Only to someone
         // stood up - lying down, it'd be beside them. Any of that changes meanwhile: eased out, and started again as it is)
-        var free = crouching.Level(on) <= 0.001f && !Seated(on) && KissMouthWorld(from, out var theirMouth) && theirMouth.Y - baseAt.Y > 0.35f * rootScale.Y;
+        var free = crouching.Level(on) <= 0.001f && !Seated(on) && leaning.Mouth(from, out var theirMouth) && theirMouth.Y - baseAt.Y > 0.35f * rootScale.Y;
         if(fresh) run.Kneel = free && far > OralBobKneelFar * length && lips.Y - baseAt.Y > OralBobKneelAbove * themScale.Y;
         Vector3 along;
         if(run.Kneel) {
             // knelt down to it: the mouth level with its base, toward the one knelt - by where they stand, not where their
-            // mouth is on the way down. How far it goes: as far as the knees and the lean take it (KissLean) - stood
+            // mouth is on the way down. How far it goes: as far as the knees and the lean take it (Leaning) - stood
             // further off than that, not at all
             var toThem = themAt - baseAt;
             toThem.Y = 0f;
@@ -415,7 +415,7 @@ public sealed partial class Plugin {
 
     /// <summary>Licking: where the lips go - on her clit as it's drawn (in her hips' own frame, j_kosi, as fingering
     /// places the hand: where the clit rub's fingertip is), held off the skin about as far as the tongue reaches - the same
-    /// all the lick long: the head's nod moves them (KissLickLean); which way the skin there faces (the lean's own shape
+    /// all the lick long: the head's nod moves them (Leaning.LickLean); which way the skin there faces (the lean's own shape
     /// turns the face - this only presses the lips in); and <paramref name="along"/>: up her body along the skin, toward
     /// her belly (world - a metre of hers).</summary>
     private unsafe bool OralLickGoal(nint from, OralRun run, out Vector3 goal, out Vector3 facing, out Vector3 along) {
