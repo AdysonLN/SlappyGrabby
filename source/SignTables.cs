@@ -19,8 +19,6 @@ internal static class SignTables {
     // (not ready yet: the dev's only - red in the lists)
     internal static bool DevOnlySign(Gesture kind) => kind is Gesture.BlowKiss or Gesture.ChefKiss or Gesture.FingerHeart or Gesture.CrossedArms
         or Gesture.Money or Gesture.HighFive or Gesture.CallMe or Gesture.Thinking;
-    internal static bool DevOnlyDuo(DuoKind kind) => kind is DuoKind.HighFive or DuoKind.Double or DuoKind.Secret or DuoKind.Mirror
-        or DuoKind.Clap or DuoKind.Thumb or DuoKind.Kiss or DuoKind.Forehead;
     internal static Dalamud.Interface.FontAwesomeIcon SignIcon(Gesture kind) => kind switch {
         Gesture.Wave => Dalamud.Interface.FontAwesomeIcon.HandPaper, Gesture.Peace => Dalamud.Interface.FontAwesomeIcon.HandPeace,
         Gesture.ThumbsUp => Dalamud.Interface.FontAwesomeIcon.ThumbsUp, Gesture.Horns => Dalamud.Interface.FontAwesomeIcon.Guitar,

@@ -74,3 +74,4 @@ global using static GrabbySlappy.HonorificTitle;
 global using static GrabbySlappy.Jiggles;
 global using static GrabbySlappy.Reactions;
 global using static GrabbySlappy.PhoneButtons;
+global using static GrabbySlappy.DuoRules;

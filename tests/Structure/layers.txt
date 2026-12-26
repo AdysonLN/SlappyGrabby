@@ -282,6 +282,10 @@
   DrinkTip
   DripPool
   DroolPicking
+  DuoGoal
+  DuoPose
+  DuoRules
+  DuoState
   Ears
   Effect
   EffectCues
