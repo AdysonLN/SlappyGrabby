@@ -79,13 +79,7 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
             var userInput = ReadWalkInput(sumLeft, sumForward, sumTurnLeft, out var approaching);
             ApplyWalkLock(ref userInput, sumLeft, sumForward, sumTurnLeft);
             NotePress(userInput, since, sumLeft, sumForward, sumTurnLeft);
-            if(userInput) gameFollowStopFrames = 0;   // (you moved yourself: that stopped it anyway)
-            else if(gameFollowStopFrames > 0) {
-                gameFollowStopFrames--;
-                *sumForward = 1f;
-                if(gameFollowStopFrames == 0) Log.Information("[walk] a step taken - that stops the game's /follow");
-                return;
-            }
+            if(StepToStopFollow(userInput, sumForward)) return;
             if(userInput) {
                 // following a pair, with keys / auto-run held from before they took the lead: let go of - you walk after them
                 if(since is { } began && userInputFrom < began) {
@@ -232,6 +226,17 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
             if(since != null) Log.Information($"[lead] you pressed (forward {*sumForward:0.00} left {*sumLeft:0.00} turn {*sumTurnLeft:0.00}, both mouse buttons {mouseWalk}, auto-run {autoRunning}) - you take the lead");
         }
         userInputWas = userInput;
+    }
+
+    private unsafe bool StepToStopFollow(bool userInput, float* sumForward) {
+        if(userInput) gameFollowStopFrames = 0;   // (you moved yourself: that stopped it anyway)
+        else if(gameFollowStopFrames > 0) {
+            gameFollowStopFrames--;
+            *sumForward = 1f;
+            if(gameFollowStopFrames == 0) Log.Information("[walk] a step taken - that stops the game's /follow");
+            return true;
+        }
+        return false;
     }
 
     private readonly CameraWay cameraWay = new();
