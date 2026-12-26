@@ -16,7 +16,7 @@ public sealed partial class Plugin {
     private readonly ElbowPulls holdElbowPulls = new();
     private Vector2 holdElbowMouse;                        // (the mouse a frame ago)
     private (int Side, double At, Vector2 Mouse) holdElbowTap = (-1, 0, default);
-    private (int Side, float Off, bool Over, bool Held)? holdElbowLight;
+    private (nint Who, int Side, float Off, bool Over, bool Held)? holdElbowLight;
 
     /// <summary>(Once a frame) an elbow on its way to where it's told.</summary>
     internal static void EaseElbow(HandHold hold, float dt, int frame) {
@@ -131,12 +131,12 @@ public sealed partial class Plugin {
             if(!free && held.Room == null) holdElbowPulls.Kept(held.Swing);
             if(holdElbowPulls.Goes(moved != Vector2.Zero))
                 SetElbow(mine, free, holdElbowPulls.Pulled(held, mouse, at => Screen(World(at)), EyeIn(rootAt, rootTurn, rootScale), scale, ImGui.GetIO().DeltaTime), false, group);
-            holdElbowLight = (mine, 0, true, true);
+            holdElbowLight = (me.Address, mine, 0, true, true);
             if(!lit[mine] || !HandleSeen(me.Address, mine, PosePart.Elbow)) Circle(at2[mine], 2);
             return true;
         }
         if(holding >= 0 || near < 0 || !grabOverlayUp) return false;
-        holdElbowLight = (near, least, over >= 0, false);
+        holdElbowLight = (me.Address, near, least, over >= 0, false);
         if(!lit[near] || !HandleSeen(me.Address, near, PosePart.Elbow)) Circle(at2[near], over >= 0 ? 1 : 0);
         if(over < 0) return false;
         if(overIdle) {
@@ -155,8 +155,9 @@ public sealed partial class Plugin {
 
     /// <summary>(With the other handles, which come before) the band round it lit, as found the frame before.</summary>
     private void LightHoldElbow() {
-        if(holdElbowLight is { } light && SelfActor() is { } me && HandleReady(me.Address, light.Side, PosePart.Elbow))
-            LightHandle(me.Address, light.Side, PosePart.Elbow, light.Off, light.Over, light.Held);
+        // (Actor Hands: by now SelfActor is you again)
+        if(holdElbowLight is { } light && ObjectAlive(light.Who) && HandleReady(light.Who, light.Side, PosePart.Elbow))
+            LightHandle(light.Who, light.Side, PosePart.Elbow, light.Off, light.Over, light.Held);
         holdElbowLight = null;
     }
 }

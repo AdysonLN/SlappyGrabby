@@ -120,6 +120,7 @@ internal static partial class Program {
         Try("frames over, and resizes", Frames);
         Try("a hand's ghost kept", Kept);
         Try("a grip that can't be worked out", () => BadGrip(h));
+        Try("an actor's elbow", () => ActorElbow(h));
     }
 
     private static void Try(string what, Action check) {
@@ -368,6 +369,26 @@ internal static partial class Program {
         Give("Bones", 1);
         type.GetField("Indices")!.SetValue(mesh, points == 0 ? [] : new[] { 0, 1, 2 });
         return mesh;
+    }
+
+    private static void ActorElbow(Headless h) {
+        var me = Headless.Someone("", 0, default);
+        var actor = Headless.Someone("", 2, default);
+        Headless.Around(me, actor);
+        var skin = Headless.New("SkinCloud", ("Signature", h.Call("Worn", actor.Address)), ("IncludeGhostHand", true), ("Done", true));
+        var elbows = (Array)Headless.Field(skin.GetType(), "GhostElbow")!.GetValue(skin)!;
+        elbows.SetValue(Array.CreateInstance(Headless.Kind("GhostHandMesh")!, 1), 1);
+        ((IDictionary)h.Get("skins.there")!)[actor.Address] = skin;
+
+        h["holdElbowLight"] = (actor.Address, 1, 0f, true, false);
+        h.Call("LightHoldElbow");
+        Check("the elbow hovered last frame lights the actor's arm", h.Get("handleWant") is (nint who, 1, _, _, _) && who == actor.Address);
+
+        h.Call("BeginHandles");
+        h["holdElbowLight"] = (actor.Address, 1, 0f, true, true);
+        Headless.Around(me);
+        h.Call("LightHoldElbow");
+        Check("an actor gone before the next frame leaves no elbow lit", h.Get("handleWant") == null && h.Get("holdElbowLight") == null);
     }
 
     private static void BadGrip(Headless h) {
