@@ -1029,12 +1029,6 @@ public sealed partial class Plugin {
         l.Written = write;
     }
 
-    internal static float WrapAngle(float a) {
-        // (no loops: a huge number (a pair's bad data) can't be brought in by subtracting turns - it would never end)
-        if(!float.IsFinite(a)) return 0;
-        return MathF.IEEERemainder(a, 2 * MathF.PI);
-    }
-
     /// <summary>Debug (with the hand debug on): what each led one is doing.</summary>
     private unsafe void DrawLeadDebug() {
         if(!config.HandDebug) return;
