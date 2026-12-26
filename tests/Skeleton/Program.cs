@@ -700,6 +700,7 @@ internal static unsafe partial class Program {
             return (count is > 700 and <= 1024 && Rig(kept) == rig, count);
         });
 
+        BoneAndFingerShapes();
         MouthsAndHoles(write);
 
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
