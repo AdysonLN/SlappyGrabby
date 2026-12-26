@@ -400,7 +400,8 @@ internal sealed class StandIns(StandInLooks looks, OwnObjects ownObjects, Action
     private unsafe void Make((nint Holder, nint Leashed) key, DateTime now, uint territory, string skin, string asked) {
         var holder = key.Holder;
         if(Objects.LocalPlayer is not { } you) return;   // (set up from you, below - logging out: no leash made)
-        if(ownObjects.Make(out var made) is not { } own) {
+        if(ownObjects.Make(out var made, out var crowded) is not { } own) {
+            if(crowded != null) return;
             if(RpSlot(key.Leashed)) noRoom(holder); else Log.Warning("[leash] no free object slot for a leash");
             return;
         }

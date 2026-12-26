@@ -82,7 +82,7 @@ public sealed partial class Plugin {
         if(SelfActor() is not { } me || !config.Enabled) { rpTestNext.Clear(); return; }
         // (the game takes no more of them; or it's on its knees)
         rpTestSlow = Framework.UpdateDelta.TotalSeconds > .16 ? rpTestSlow + Framework.UpdateDelta.TotalSeconds : 0;
-        if(!ownObjects.LooseRoom(20)) { rpTestNext.Clear(); Say($"[Slappy & Grabby] stopped at {props.Tests()} props. The game can animate {OwnObjects.SkeletonPlaces} models at once, everyone's together, and crashes past that. {ownObjects.SkeletonsNow} are in use."); return; }
+        if(!ownObjects.RoomForSkeleton(20)) { rpTestNext.Clear(); Say($"[Slappy & Grabby] stopped at {props.Tests()} props. The game can animate {OwnObjects.SkeletonPlaces} models at once, everyone's together, and crashes past that. {ownObjects.SkeletonsNow} are in use."); return; }
         var refused = looseModels.LooseFailures > 0 || !propModels.Works && props.Tests() > 40; if(refused || rpTestSlow > 2) { rpTestNext.Clear(); Say($"[Slappy & Grabby] stopped at {props.Tests()} props: {(refused ? "the game takes no more models" : "under 6 FPS")}. /slappy prop test clear"); return; }
         for(int k = 0, most = Math.Clamp(rpTestMany / 300, 3, 16); k < most && rpTestNext.Count > 0; k++) {
             var type = rpTestNext.Dequeue();

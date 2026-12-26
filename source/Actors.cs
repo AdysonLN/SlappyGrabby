@@ -194,7 +194,7 @@ public sealed partial class Plugin {
     private unsafe ActorOne? ActorSpawn(bool ownLook) {
         if(Objects.LocalPlayer is not { } self) { actorSaid = "No character."; return null; }
         if(actors.Count >= ActorsMost) { actorSaid = $"{ActorsMost} actors at most."; return null; }
-        if(ownObjects.Make(out var made) is not { } own) { actorSaid = "No free slot for an actor."; return null; }
+        if(ownObjects.Make(out var made, out var crowded) is not { } own) { actorSaid = crowded ?? "No free slot for an actor."; return null; }
         var source = (CharacterStruct*)self.Address;
         var copy = (GameObjectStruct*)made;
         made->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position);

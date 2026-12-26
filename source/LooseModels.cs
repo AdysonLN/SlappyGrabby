@@ -201,9 +201,6 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         if(looseIn != zone) { LooseNone(); looseIn = zone; return; }
         if(looks.Gone(now)) LooseForget();
         var all = loose.ToArray();
-        var looseComing = 0;
-        foreach(var (_, one) in all) if(one.Next != null) looseComing++;
-        own.LooseLoading(looseComing);
         var left = 200;                                          // (of a great many: not all in one go)
         foreach(var (key, one) in all) {
             if(one.Before != null && frame() >= one.BeforeTill) LooseBeforeAway(one);
@@ -233,8 +230,8 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
             if(one.Next == null && one.WantedIn < frame() - 2) continue;
             if(!looks.Ready(now)) continue;
             // (the game has no place for more)
-            if(one.Next == null && !own.LooseRoom(0)) continue;
-            if(one.Next == null) { LooseMake(key.Owner, one, now); if(one.Next != null) own.LooseStarted(); }
+            if(one.Next == null && !own.RoomForSkeleton()) continue;
+            if(one.Next == null) LooseMake(key.Owner, one, now);
             else {
                 LooseArrives(one, one.Next, now);
                 if(one.Next == null && one.Now != null && RpSlot(key.Slot)) looks.Arrived(key.Owner, key.Slot);
@@ -250,7 +247,7 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
             return;
         }
         slot.UsedAt = now;
-        var made = own.MakeWeapon(slot.Weapon);
+        if(own.MakeWeapon(slot.Weapon) is not { } made) return;
         if(made == 0) { LooseFails(one.Look, now, "the game made none"); return; }
         slot.Loading++;
         looseMade++;
@@ -366,10 +363,12 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
         (one.WantedAt, one.WantedIn) = (clock(), frame());
     }
 
-    internal int LooseSkeletons() {
-        var ours = 0;
+    internal (int Drawn, int Loading) LooseSkeletons() {
+        int ours = 0, loading = 0;
         foreach(var one in loose.Values) { if(one.Now != null) ours++; if(one.Before != null) ours++; }
-        return ours;
+        // (one let go of while it loads still takes a place until it's gone)
+        foreach(var slot in looseSlots) loading += slot.Loading;
+        return (ours, loading);
     }
 
     internal (int There, int Coming) LooseCount() {

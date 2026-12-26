@@ -50,6 +50,15 @@ internal sealed class OwnCharacters(Func<ushort, nint> at, Action<ushort> hide, 
     internal int Count { get { lock(gate) return made.Count; } }
     internal Own[] All { get { lock(gate) return made.ToArray(); } }
 
+    /// <summary>Made, but not in the game's list of skeletons yet.</summary>
+    internal int WaitingForDraw(Func<nint, bool> drawn) {
+        lock(gate) {
+            var waiting = 0;
+            foreach(var one in made) if(one.There && !drawn(one.Address)) waiting++;
+            return waiting;
+        }
+    }
+
     internal Own Made(ushort index, nint address) {
         var own = new Own(at, index, address);
         lock(gate) {

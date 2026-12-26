@@ -106,7 +106,7 @@ internal sealed class TestCopy(OwnObjects ownObjects, TestCopy.Find objectAt, Te
         if(standingInFront) where = lying = 0;
         Stop();
         if(Objects.LocalPlayer is not { } self) { Note = "no character"; return; }
-        if(ownObjects.Make(out var clone) is not { } own) { Note = "no free slot for a copy"; return; }
+        if(ownObjects.Make(out var clone, out var crowded) is not { } own) { Note = crowded ?? "no free slot for a copy"; return; }
         var source = (CharacterStruct*)self.Address;
         // (not your name: a copy of ours with your name is taken for your GPose self)
         clone->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position);

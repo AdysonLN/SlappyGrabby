@@ -29,8 +29,16 @@ internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
 
     /// <summary>A new character of ours, in the first free slot past GPose's - taken away with all the others, whatever happens to who
     /// asked for it. Null: there's no room for one.</summary>
-    internal unsafe Own? Make(out CharacterStruct* made) {
+    /// <param name="made">The new character, or null.</param>
+    /// <param name="crowded">Why we stopped before asking for a slot.</param>
+    internal unsafe Own? Make(out CharacterStruct* made, out string? crowded) {
         made = null;
+        crowded = null;
+        if(!RoomForSkeleton()) {
+            crowded = "Too many models in the area for the game to animate another character.";
+            if(!saidFull) { saidFull = true; Say($"[Slappy & Grabby] {crowded}"); }
+            return null;
+        }
         var com = ClientObjectManager.Instance();
         if(com == null) return null;
         for(var slot = GposeSlots; slot < MadeSlots; slot++)
@@ -40,7 +48,10 @@ internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
                 Presence.Made();
                 if(index == 0xFFFFFFFF) return null;
                 made = (CharacterStruct*)com->GetObjectByIndex((ushort)index);
-                if(made != null) return characters.Made((ushort)index, (nint)made);
+                if(made != null) {
+                    charactersComing++;
+                    return characters.Made((ushort)index, (nint)made);
+                }
                 Log.Warning($"[own] a character was made in slot {index}, and there's none in it");
                 return null;
             }
@@ -88,34 +99,43 @@ internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
 
     internal const int SkeletonPlaces = 2048;
     internal const int SkeletonsFull = 1900, SkeletonsShed = 1985;   // (no more of ours from here on; from here on some of the test props go)
-    private int skeletonsNow, skeletonsOurs, looseComing;
+    private int skeletonsNow, skeletonsOurs, looseComing, charactersComing;
     private long skeletonsAt;
-    internal void LooseLoading(int loading) => looseComing = loading;
-    internal void LooseStarted() => looseComing++;
+    private bool saidFull;
     internal int SkeletonsNow => skeletonsNow;
     /// <summary>...but for ours.</summary>
     internal int SkeletonsOthers => skeletonsNow - skeletonsOurs;
-    /// <summary>Whether there's room for that many more, now.</summary>
-    internal bool LooseRoom(int more) => SkeletonRoom(skeletonsNow, looseComing + more);
+    /// <summary>Room for one, with that many places to spare.</summary>
+    internal bool RoomForSkeleton(int spare = 0) => SkeletonRoom(skeletonsNow, looseComing + charactersComing + spare);
     /// <summary>Some of ours taken away to make room: gone in a moment, and only counted again once they are.</summary>
     internal void LooseShed() => (skeletonsNow, skeletonsAt) = (SkeletonsFull, Environment.TickCount64 + 1000);
 
     /// <summary>(The game's tick) how many there are. Not to be told just now - logged out, nobody there: as many others as there were.</summary>
-    internal void CountSkeletons(LooseModels models, Func<bool> tested) {
+    internal unsafe void CountSkeletons(LooseModels models, Func<bool> tested) {
         var now = Environment.TickCount64;
         if(now - skeletonsAt < (skeletonsNow > 1200 || tested() ? 0 : 500)) return;
         skeletonsAt = now;
-        // (ours are known in any case, each has one: never fewer than those and a few people)
-        var ours = models.LooseSkeletons();
-        (skeletonsNow, skeletonsOurs) = (Math.Max(ours + 60, SkeletonsListed() ?? skeletonsNow - skeletonsOurs + ours), ours);
+        var listed = SkeletonsListed();
+        // (keep a place for each new character until a fresh count includes its skeleton)
+        if(listed != null && charactersComing > 0) charactersComing = characters.WaitingForDraw(static who => SkeletonOf(who) != null);
+        // (loose models are known in any case, each has one: never fewer than those and a few people)
+        var (ours, loading) = models.LooseSkeletons();
+        looseComing = loading;
+        (skeletonsNow, skeletonsOurs) = (Math.Max(ours + 60, listed ?? skeletonsNow - skeletonsOurs + ours), ours);
+        if(RoomForSkeleton()) saidFull = false;
+    }
+
+    private static unsafe Skeleton* SkeletonOf(nint address) {
+        var who = ObjectAt(address);
+        if(who == null) return null;
+        var draw = who->DrawObject;
+        return draw != null && draw->Object.GetObjectType() == SceneObjectType.CharacterBase ? ((CharacterBase*)draw)->Skeleton : null;
     }
 
     /// <summary>Gone along the list they're in, from your own. Stopped a little past what fits. Null: yours isn't there.</summary>
     internal static unsafe int? SkeletonsListed() {
-        if(Objects.LocalPlayer is not { } me || ObjectAt(me.Address) is var who && who == null) return null;
-        var draw = who->DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != SceneObjectType.CharacterBase) return null;
-        var mine = ((CharacterBase*)draw)->Skeleton;
+        if(Objects.LocalPlayer is not { } me) return null;
+        var mine = SkeletonOf(me.Address);
         if(mine == null) return null;
         // (what's in it is told by its kind: anything else is the list's end)
         var kind = (nint)mine->VirtualTable; var n = 1; const int most = SkeletonPlaces + 64;
@@ -170,12 +190,14 @@ internal sealed class OwnObjects(Func<bool> hooked, Func<double> now) {
         return false;
     }
 
-    /// <summary>A loose weapon in the world, not seen yet. 0: the game made none.</summary>
-    internal unsafe nint MakeWeapon(ushort weapon) {
+    /// <summary>A loose weapon in the world, not seen yet. Null: wait for room. 0: the game made none.</summary>
+    internal unsafe nint? MakeWeapon(ushort weapon) {
+        if(!RoomForSkeleton()) return null;
         var info = new WeaponCreateInfo { WeaponModelId = new FFXIVClientStructs.FFXIV.Client.Game.Character.WeaponModelId { Id = weapon, Type = 1, Variant = 1 } };
         CrashNote.Now?.Object("making a loose model");
         var made = Weapon.Create(&info);
         if(made == null) return 0;
+        looseComing++;
         retired.Made((nint)made);
         var draw = (DrawObject*)made;
         draw->IsVisible = false;                                 // (till it's known to be ours, and where it goes)

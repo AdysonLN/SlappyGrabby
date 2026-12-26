@@ -4,11 +4,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using Character = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using ClientObjects = FFXIVClientStructs.FFXIV.Client.Game.Object.ClientObjectManager;
 using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 using SceneDraw = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject;
 using SceneObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object;
 using SceneObjectType = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType;
+using Weapon = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Weapon;
 using World = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.World;
 
 namespace GrabbySlappy.Tests;
@@ -126,6 +128,9 @@ internal static class Program {
         s.Own.Step(5.31, false);
         Check("...then deleted", waited && s.Deleted.SequenceEqual([1]) && one.Is == OwnIs.Gone && !s.Own.Going(1));
 
+        s = new(); s.Make(10, 1); s.Make(11, 2); s.Make(12, 3); s.In.Remove(12);
+        Check("one drawn, one waiting, one gone: one place kept", s.Own.WaitingForDraw(who => who == 1) == 1);
+
         s = new(); one = s.Make(10, 1);
         s.Own.LetGo(one, 5, false); s.Own.LetGo(one, 5.2, false);
         s.Own.Step(5.31, false);
@@ -226,6 +231,10 @@ internal static class Program {
 internal static class BuiltPlugin {
     private static readonly nint[] inSlot = new nint[240];
     private static readonly List<int> deleted = new();
+    private unsafe delegate object? MakeCharacter(out Character* made, out string? crowded);
+    private static int creations;
+    [UnmanagedCallersOnly] private static uint Create(nint manager, uint slot, byte how) { creations++; inSlot[slot] = Ours; return slot; }
+    [UnmanagedCallersOnly] private static nint CreateWeapon(nint info) { creations++; return InWorld(LightType - 1); }
     [UnmanagedCallersOnly] private static nint ByIndex(nint manager, ushort index) => index < inSlot.Length ? inSlot[index] : 0;
     [UnmanagedCallersOnly] private static void Delete(nint manager, ushort index, byte how) { deleted.Add(index); inSlot[index] = 0; }
     private static void Asked(Type of, string what, nint answer) => ((InteropGenerator.Runtime.Address)of.GetNestedType("Addresses", Headless.Any)!.GetField(what, Headless.Any)!.GetValue(null)!).Value = answer;
@@ -397,6 +406,27 @@ internal static class BuiltPlugin {
         Case("skeletons: no room for one more of ours from 1900 on, those that load counted in", _ => {
             bool Room(int there, int coming) => (bool)Headless.Dll.GetType("GrabbySlappy.OwnObjects", true)!.GetMethod("SkeletonRoom", Headless.Any)!.Invoke(null, [there, coming])!;
             return Room(1899, 0) && !Room(1900, 0) && Room(1890, 9) && !Room(1890, 10);
+        });
+        Case("skeletons: a full world, told once. A copy and a weapon take the next two places between them", h => {
+            Asked(typeof(ClientObjects), "CreateBattleCharacter", (nint)(delegate* unmanaged<nint, uint, byte, uint>)&Create);
+            Asked(typeof(Weapon), "Create", (nint)(delegate* unmanaged<nint, nint>)&CreateWeapon);
+            var own = h.Get("ownObjects")!;
+            var make = own.GetType().GetMethod("Make", Headless.Any)!.CreateDelegate<MakeCharacter>(own);
+            nint? Model() => (nint?)h.Call("ownObjects.MakeWeapon", (ushort)1951);
+            var told = 0;
+            Headless.Answer("IChatGui.Print", _ => { told++; return null; });
+            try {
+                h["ownObjects.skeletonsNow"] = 1900;
+                Tick(h);   // (no body of our own drawn: the last count stands)
+                if(make(out var copy, out var why) != null || copy != null || why == null || Model() != null) return false;
+                if(make(out _, out _) != null || told != 1 || creations != 0 || Count(h, "ownObjects.characters.made") != 0) return false;
+                h["ownObjects.skeletonsNow"] = 1899;
+                if(make(out copy, out why) == null || (nint)copy != Ours || why != null || Model() != null) return false;
+                Tick(h);
+                if(Model() != null) return false;
+                h["ownObjects.skeletonsNow"] = 1898;
+                return Model() is { } model && model != 0 && make(out _, out _) == null && creations == 2;
+            } finally { StandIn.Answers.TryRemove("IChatGui.Print", out _); }
         });
         Case("a loose model's body: there for its skeleton, not given as somebody", h => {
             var model = InWorld(LightType - 1);

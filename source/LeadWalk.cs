@@ -1231,7 +1231,7 @@ public sealed partial class Plugin {
                 return;
             }
         if(!cloneTried.Add(original)) return;
-        if(ownObjects.Make(out var clone) is not { } own) { CloneSay("no free slot for a copy"); return; }
+        if(ownObjects.Make(out var clone, out var crowded) is not { } own) { CloneSay(crowded ?? "no free slot for a copy"); return; }
         var source = (CharacterStruct*)original;
         clone->CharacterSetup.CopyFromCharacter(source, CharacterSetupContainer.CopyFlags.Position | CharacterSetupContainer.CopyFlags.Name);
         // the look, as the game has it for the NPC (its model, body, gear, weapons) - set before it's first drawn
@@ -1365,7 +1365,7 @@ public sealed partial class Plugin {
     }
 
     private unsafe void MakeArriving(Travel trip) {
-        if(ownObjects.Make(out var clone) is not { } own) { CloneSay("no free slot for the copy after the teleport"); return; }
+        if(ownObjects.Make(out var clone, out var crowded) is not { } own) { CloneSay(crowded ?? "no free slot for the copy after the teleport"); return; }
         // set up by the game as a copy of someone here (what makes it drawable at all), then given the NPC's look.
         // Someone: an NPC if there's one about - Penumbra / Glamourer treat a copy as the one it was copied from, so a
         // copy of you would get your mods and outfit put back on; only with no NPC about is it you (and Penumbra's link
