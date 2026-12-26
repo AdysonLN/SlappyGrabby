@@ -312,7 +312,7 @@ Previews the old version switched off by itself can't be told from the user's ow
 | Decision | Why | Turned down | State |
 |---|---|---|---|
 | `Plugin.cs` split into `Settings.cs`, `Migrations.cs`, `Commands.cs`, `Frame.cs`, `Unload.cs` | Every step collided in it | - | done, 860ce2c, f5d67a1 |
-| Nested types and static methods of `Plugin` are `internal` (88ee0a3), and `Globals.cs` has `global using static GrabbySlappy.Plugin` (9992aa7), since e7d8442 also `SoundEngine` and `SoundClips`, since a6f12aa `Skeletons`, since 37bf362 and 0194564 `SkinLibrary`, `MeasuredBodies` and `PenisMeasure` | A class taken out of `Plugin` sees no private member. The built code is otherwise the same | - | done |
+| Nested types and static methods of `Plugin` are `internal` (88ee0a3), and `Globals.cs` has `global using static GrabbySlappy.Plugin` (9992aa7), since e7d8442 also `SoundEngine` and `SoundClips`, since a6f12aa `Skeletons`, since 37bf362 and 0194564 `SkinLibrary`, `MeasuredBodies` and `PenisMeasure`, since 7f26918 to feadfb2 what everybody borrows | A class taken out of `Plugin` sees no private member. The built code is otherwise the same | - | done |
 | Consts and static fields stayed private | The step covered types and methods | - | open those you need when you take a class out |
 | Files become classes in place: same file name, same order of methods | Git can still merge, and a move can be read as one | New files per class | rule for stages 3 to 7. Not for `Skeletons` (a6f12aa): its parts came out of ten files, so it has three new ones. Nor for the skins (37bf362, 0194564): four files held them together with what is worked out each frame |
 | A move and a change are separate commits | A tool can check a move | - | `dotnet run --project tests/Structure -- moved [<commit>]` |
@@ -495,7 +495,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 
 ## 14. Planned, not done
 
-**None of this is on `main`, but for `Scene` of stage 5, and `HeldPlayers`, `ActorLooks` and `ActorAnimations` of stage 6.** Names may change. Don't write code that expects these classes.
+**None of this is on `main`, but for `Scene` of stage 5, and `HeldPlayers`, `ActorLooks`, `ActorAnimations` and what everybody borrows (6.5a) of stage 6.** Names may change. Don't write code that expects these classes.
 
 The layers, the stages and their steps are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure). Decided for them already:
 

@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, and those held in place at `08af8d6`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, and what everybody borrows at `6467e85`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -162,6 +162,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Who is with whom | `Scene`, `DpsLinks` (every DPS going), `SceneFacts` (strokes, kisses, mouths, carries, whose legs are held, which bones the hands posed) |
 | Actors of yours | `ActorLooks` (with `McdfLook`, `McdfReader`), `ActorAnimations`, `ActorPlugins` (their calls to Penumbra, Glamourer and Customize+), all out of `Actors` |
 | Others' real characters held in place on your screen | `HeldPlayers`, a class of its own now |
+| What everybody borrows | `PlainMath`, `BoneMath`, `FaceMath`, `BodyKind`, `GameCamera`, `Unseen`, `FrameTime`: static classes, by name alone. `DpsReset` is one too now |
 | Measured bodies | `MeasuredBodies`, `MeasuredParts`, `MeasuredWhat` (the class `MeasuredBodies`), `MeasuredSpots` (part of `Plugin`). `PenisMeasure` is a class of its own now |
 | Drawing in the game's picture | `Overlay` (the hook and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
@@ -206,6 +207,10 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `GhostFrameNow`, `SmokeNow`, `PourNow`, `MoodNow`, `SurfaceWanted` | The layers of `overlay` | `53d648c` |
 | `SmokeViewSeen` and its log line "the camera was up to ... on" | Nothing: nothing is drawn with that later camera any more | `dcf294e` |
 | `Pose`, `Root`, `BoneAt`, `BoneIndex`, `BoneNames`, `PeekModel`, `Moved`, `BodyFor`, `StartOf` (`Bodies.cs`), `HandBody`, `Subtree`, `RotateSubtree`, `Read` (`Hands.cs`), `MoveSubtree` (`KissLegs.cs`), `MoveHungSkeletons` (`Leash.cs`), `RestTransform` (`SkinPoints.cs`), `FindAnyBone` (`LooseChains.cs`), `BoneText` (`WeaponFollow.cs`), `DeltaOf` (`SkinTrack.cs`) in `Plugin` | The same names in `Skeletons`. By name alone everywhere, as before; `Plugin.Pose` is `Skeletons.Pose` | `a6f12aa` |
+| `V(...)`, `Q(....Rotation)`, `DpsQ(...)` | `ToVector(...)`, and `TurnOf(...)` of the whole bone. They gave the same | `06147dd` |
+| `ResetIcon("X")`, `ResetIconMine("X")` | `ResetIcon(config, "X")`, `ResetIcon(mainConfig, "X")` | `3930b12`, `feadfb2` |
+| `DpsSectionIsDefault(n)`, `DpsSectionReset(n)` | The same with `config, MineToo` | `3930b12` |
+| `plugin.clock`, `plugin.lastDt`, `Plugin.SafeNormal`, `Plugin.M3` and the like | `clock`, `lastDt`, `SafeNormal`, `FaceMath.M3`: no longer `Plugin`'s, by name alone everywhere. All of them: [architecture.md, 5.21](architecture.md#521-what-everybody-borrows) | `7f26918` to `feadfb2` |
 | `PenumbraStartListen`, `PenumbraStartUnlisten`, `OnPenumbraStart` | `PluginStarts.Listen`, `PluginStarts.Unlisten`, for Glamourer and Customize+ too | `0d2df80`, `0d0e7af` |
 | `ActorLookRenew`, `UpdateActorLook`, `ActorLookCheck`, `ActorModsAgain`, `ActorLooksAgain`, `GlamourerForget`, `LookOfYou` in `Plugin` | `actorLooks`: `Renew`, `Update`, `MakeSure`, `PenumbraStarted`, `OthersStarted`, `Forget`, `LookOfYou` | `a5d220c`, `ee342ff` |
 | `ActorLookDrop` and `GlamourerForget` after it; `actor.Look = new ActorLook { ... }` | `actorLooks.Off(actor)`; `actorLooks.Put(actor, ...)` | `ee342ff`, `650cb0d` |
@@ -672,6 +677,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 5, 5.1 (`Scene`) has landed, and of stage 6 6.3c (`HeldPlayers`) and 6.7b (`ActorLooks`, `ActorAnimations`). The rest of stages 4 to 7 is planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 5, 5.1 (`Scene`) has landed, and of stage 6 6.3c (`HeldPlayers`), 6.5a (what everybody borrows) and 6.7b (`ActorLooks`, `ActorAnimations`). The rest of stages 4 to 7 is planned. Don't build on these names yet: `Arms`, `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).

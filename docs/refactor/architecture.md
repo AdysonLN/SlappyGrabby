@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, and what the review of stage 3 changed (5.16, 5.17) at **65404e9**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, and what everybody borrows (5.21) with the counts of section 8 at **6467e85**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -28,7 +28,7 @@ Contents:
 - Upstream's 0.1.1933 (`cc2c698`) was merged after stage 3 and step 5.1: `cdcb813`, and `0f41bd2` for what had landed here meanwhile. What came with it, and through which owners it goes: [5.18](#518-what-came-with-011933).
 - Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game. Of stage 3 it was 3.1, 3.2 and 3.6, each in part, and 3.3 to 3.5 not at all ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). All seven steps of stage 3 have landed: 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`, nothing of it looked at in the game). Of stages 4 to 7 only `Scene` (step 5.1), `HeldPlayers` (step 6.3c) and actors' looks and animations (step 6.7b) have landed, none looked at in the game; the rest is planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
-- **`Plugin` is still one very large `partial class`**: 346 files, 2843 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)) and those held in place ([5.20](#520-heldplayers-who-is-held-in-place)) are split off.
+- **`Plugin` is still one very large `partial class`**: 345 files, 2829 fields; before 0.1.1933 it was 314 and 2643. The refactor so far gave it owners for the dangerous and shared things. Of the features only a part of the actors ([5.19](#519-actors-looks-and-animations)) and those held in place ([5.20](#520-heldplayers-who-is-held-in-place)) are split off.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
 
 Work is done **in place**: a file becomes a class where it is, with the same file name and method order, so that a branch can still be compared. Moves and changes of behaviour are separate commits.
@@ -48,6 +48,9 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Know what you last wrote on a bone | `WrittenOn<T>` | a dictionary by pose address |
 | Change or read a bone | `BoneAt`, `PeekModel`, `Read`; by name `BoneIndex`, `FindAnyBone`: see 5.9 | the game's own call, which doesn't check the index |
 | Move a bone with all that hangs on it | `RotateSubtree`, `MoveSubtree`, then `MoveHungSkeletons` for head, hair and hat | a loop of your own over the bones |
+| Turn, blend or wrap numbers and directions | `PlainMath`, `BoneMath`, `FaceMath`, by name alone: see 5.21 | a helper of your own in a feature's file |
+| Know the time, or how long the frame took | `clock`, `lastDt`, `lastDtReal` (`FrameTime`) | a `Stopwatch` of your own |
+| Leave out who can't be seen | `FarFromCamera`, `OffScreen`, `BothUnseen` (`Unseen`); for what is heard `FarAway` | the camera and the screen yourself |
 | Pose somebody in the bone update | `RecordPre(actor)`, then `Follow(actor)` | a list of your own of who is posed |
 | Have somebody's skin | `RequestSkin(actor)` in every frame it's wanted, then `Skin(actor)`: null until it is read. See 5.16 | a look into a map of skins, or a field that keeps one |
 | Know if somebody's clothes or body changed | compare `Worn(actor)` with what it was; null: not looked at yet | going over their models yourself |
@@ -95,7 +98,7 @@ Step 2.1: `860ce2c` (move), `88ee0a3` (`private` to `internal`), `9992aa7` (`Glo
 | `Commands.cs` | `CommandNames`, `OnCommand` |
 | `Frame.cs` | The frame's lists, `OnRender`, `DrawFrame`, `WorldSteady`, `/slappy step` |
 | `Unload.cs` | `Dispose`, `TurnOffEverything`, `OnLogout`, `StopAll`, `Stops` |
-| `Globals.cs` | `global using static` for `Plugin`, `Skeletons`, `SkinLibrary`, `MeasuredBodies`, `PenisMeasure`, `SoundEngine` and `SoundClips` |
+| `Globals.cs` | `global using static` for `Plugin`, `Skeletons`, `SkinLibrary`, `MeasuredBodies`, `PenisMeasure`, `SoundEngine`, `SoundClips` and the eight classes of 5.21 |
 
 **Globals.cs** lets a class outside `Plugin` name `Plugin`'s static members and nested types without a prefix. A class taken out gets a line too, if others use its statics or nested types by name alone. A suite that compiles single source files doesn't take `Globals.cs`, which names classes it hasn't got, but writes the line it needs itself (`tests/Hooks/Game.cs`, `tests/Sound/Program.cs`).
 
@@ -226,7 +229,7 @@ Mind these:
 |---|---|
 | `Pose`, `Root` | `SkeletonBones.cs` |
 | `MinionPose` | `Leash.cs` |
-| `FacePose` | `MouthFace.cs` |
+| `FacePose` | `SkeletonBones.cs` |
 | `ObjectAt`, `ObjectAlive`, `ObjectPlace` | `WalkWithPair.cs`. `ObjectAt` refuses a loose model's body too: 5.8 |
 
 ### 5.2 ByAddress: what is kept per person
@@ -399,9 +402,9 @@ Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to mak
 | File | What is in it |
 |---|---|
 | `Skeletons.cs` | `Of`, `Rig`, `WrittenOn<T>`: what is kept per skeleton |
-| `SkeletonBones.cs` | Bones found and read: `Pose`, `Root`, `BoneAt`, `PeekModel`, `Read`, `RestTransform`, `FindAnyBone`, `CachedAnyBone`, `BoneText`, and one bone's numbers (`ToVector`, `TurnOf`, `LocalOf`, `ComposeWith`, `Near`, `Same`) |
+| `SkeletonBones.cs` | Bones found and read: `Pose`, `Root`, `BoneAt`, `PeekModel`, `Read`, `RestTransform`, `FindAnyBone`, `CachedAnyBone`, `BoneText`, the face's (`FacePose`, `FaceBone`), turns at rest (`RestTurn`, `ReferenceModelTurn`), and one bone's numbers (`ToVector`, `TurnOf`, `LocalOf`, `ComposeWith`, `Near`, `Same`) |
 | `SkeletonBodies.cs` | Each one's record (`Body`, `Written`, `bodies`, `handBodies`), where a bone starts from (`StartOf`), the bone update's number (`renderFrame`), who is followed |
-| `SkeletonMoves.cs` | Bones moved with all that hangs on them: `Subtree`, `Moved`, `RotateSubtree`, `MoveSubtree`, `MoveHungSkeletons` |
+| `SkeletonMoves.cs` | Bones moved with all that hangs on them: `Subtree`, `Moved`, `RotateSubtree`, `MoveSubtree`, `MoveHungSkeletons`, and turned back to rest (`ResetToReference`) |
 
 **What is kept per skeleton.** Commits `cd92091`, `68d9f00`, `9bbc637`, `beb28bf`, `cd1d746`.
 
@@ -706,6 +709,26 @@ Somebody's real character walks with you on your screen: the game's own placing 
 - **`heldLock` is still there.** The game ought to call both functions on its own thread, and `Presence.OnThread` logs when it doesn't. It has logged nothing, but nobody was held in any session with a log, so that shows nothing yet. Planned: gone with 6.3i, after a look in the game.
 - Who is led, and who decides to hold, is still `Plugin`'s (`LeadWalk.cs`, `WalkWithPair.cs`, `Watchers.cs`). Planned: 6.3i.
 
+### 5.21 What everybody borrows
+
+Small things that nearly every feature uses. They were static members or fields of `Plugin`, in the file of whichever feature had needed them first. Now they are static classes, used by name alone (`Globals.cs`), so that a feature can leave `Plugin` without them. Commits `7f26918` to `feadfb2`. Suite `tests/PlainMath`. Not tried in the game.
+
+| Class | Has |
+|---|---|
+| `PlainMath` | Numbers, directions and turns, nothing of the game's in it: `SafeNormal`, `SmoothStep`, `AngleDelta`, `WrapDegrees`, `TurnToward`, `Pitch`, `FromTo`, `TurnFrame`, `Slerp`, `ScaleTurn`; as text for a recording `LogN`, `LogV`, `LogQ` |
+| `BoneMath` | One bone's place, turn and size as the game keeps them: `Relative`, `Compose`, `Blend`, `ToMatrix`. It reads no pose, that's `Skeletons`' |
+| `FaceMath` | A face against the one a shape was made on: `MouthFit`, `MouthTurnHere`, `M3` |
+| `BodyKind` | What kind a body is, as drawn: `DrawnLalafell`, `DrawnFemale` |
+| `GameCamera` | `CameraPosition` |
+| `Unseen` | Who is too far from the camera or off the screen to be posed for |
+| `FrameTime` | `clock`, `random`, `lastDt`, `lastDtReal` |
+| `DpsReset` | The reset buttons of the DPS settings |
+
+- **The time is set only by `FrameTime.Next()`**, which `StepAndApply` calls once a bone update. **The screen comes in only by `Unseen.Screen()`**, which `FrameStart` calls once a frame.
+- `Unseen` still asks two statics of others: `SelfActor` (`Plugin`) and `renderFrame` (`Skeletons`).
+- **A reset button is handed the settings it is for:** `ResetIcon(config, ...)` for the ones shown, yours or an actor's, `ResetIcon(mainConfig, ...)` for what is only ever yours. `DpsSectionIsDefault` and `DpsSectionReset` take the ones shown, and yours or null (`MineToo`); with null, what is yours alone is left out.
+- Who is left alone because of what they are (`LalaGuard` and its like) is still asked in `Bodies.cs`. Planned: U3.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. There are two ways:
@@ -749,6 +772,7 @@ This is the one list of rules; the other files point here. "Held by" names the t
 | 20 | Whatever poses somebody calls `RecordPre`, then `Follow`, and keeps no list of its own. What runs before the hands asks `FollowedLast` | Reading only. `Skeleton` tests the set itself, and the springs' use of it |
 | 21 | Nobody but `SkinKeeper` says how long a skin is kept. No field holds a `SkinCloud` past its owner without comparing it with `Skin(actor)`; what is made from one goes with `SkinDropped` | `SkinKeeper` for the keeper itself, `Structure` for maps by address; that nobody else keeps one: reading only |
 | 22 | A fact of `Scene` has one maker, is published whole and never changed. Everybody else asks it, and keeps none past the frame | `Scene` for the questions and for what is published; one maker, and that nobody keeps one: reading only |
+| 23 | The frame's time is set only by `FrameTime.Next()`, the screen only by `Unseen.Screen()` | The setters are private; that each is called once: reading only |
 
 Adding a step or a stop on purpose: change the code, run the suite with `-- write`, commit the changed list in the same commit. Never run `-- write` only to make a suite pass.
 
@@ -762,9 +786,9 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 | Counted | First | Before 0.1.1933 | Now |
 |---|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 | 2842 (2852 with the merge) |
-| Fields of `Plugin` used in other files | 1036 | 961 | 1028 |
-| Partial files of `Plugin` | 320 | 314 | 346 |
+| Fields of `Plugin` | 2909 | 2643 | 2829 (2852 with the merge) |
+| Fields of `Plugin` used in other files | 1036 | 961 | 1019 |
+| Partial files of `Plugin` | 320 | 314 | 345 |
 | Partial files in `source/Forward` | 0 | 0 | 0 |
 | `HookFromAddress` | 7 | 1 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 | 0 |
@@ -774,12 +798,12 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
 | Casts of an address to a game type | 357 | 310 | 312 |
 | Uses of `old.` | 0 | 0 | 0 |
-| Static members of `Plugin` used outside it | not counted | not counted | 304 |
+| Static members of `Plugin` used outside it | not counted | not counted | 299 (304 when first counted here) |
 
 - `source/Forward/` doesn't exist yet. `old.` counts classes that still reach back into `Plugin`. Both are for the planned stages.
 - If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
-- **Static members of `Plugin` used outside it** are counted each time one is named, by the name alone too (`Globals.cs` lets every file do that): `SelfActor()`, `Log`, a const. Types nested in `Plugin` aren't. A class with 0 uses of `old.` can still hang on the plugin this way. 304 in 34 files, most of them in the skins, the measured bodies and the actors' looks.
+- **Static members of `Plugin` used outside it** are counted each time one is named, by the name alone too (`Globals.cs` lets every file do that): `SelfActor()`, `Log`, a const. Types nested in `Plugin` aren't. A class with 0 uses of `old.` can still hang on the plugin this way. 299, most of them in the skins, the measured bodies and the actors' looks.
 - Not counted: threads that aren't started with `Task.Run`.
 
 ### Contracts
@@ -798,12 +822,12 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 - `differences.txt` explains each intended difference. Against 1163ef5 and cc2c698 there are 12 lines each about the measured arm: the words `na`, `nm`, `ng`, and wider limits for `gh`, `gk`, `gn`, `pt`. Against 1163ef5 and 03bfa75 there are 13 each about what 0.1.1933 changed: a fifth number for caffeine in `rpt`, everybody's no to a hand (`hn`), props asked for when nobody has told of them, `~n1` at the end of a prop's look, and a rose in the test that is a glass of wine now. Against cc2c698 there is nothing else.
 - New words and settings are only counted. A known one that means something else or is missing fails.
 - **Never make a reference from today's build.** It would then agree with any mistake.
-- The suite finds private members of `Plugin` by name (`Wire.cs`, `Headless.cs`). If you move one, update it there. `Headless` also looks in `Skeletons`, and empties `bodies` and `handBodies` before it starts a plugin: they are static, and a suite starts several.
+- The suite finds private members of `Plugin` by name (`Wire.cs`, `Headless.cs`). If you move one, update it there. `Headless` also looks in `Skeletons`, the skins' and bodies' classes and those of 5.21 (`Homes`), and empties `bodies` and `handBodies` before it starts a plugin: they are static, and a suite starts several. `clock` is static too: all plugins of a suite have one.
 - Not covered: how today's build says the words `hso`, `hsp`, `hss`, `hspa`, `c`, `ms`, `ok`, `dpt`, `rpk`, `cg` (that needs a skeleton, a skin or a camera; reading them is covered, by `reference/states.txt`), face timeline ids, migrations from values other than the default or its opposite, and a real server.
 
 ### The other suites that guard a rule
 
-All 44 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 45 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -877,6 +901,12 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `HeldPlayers.cs`: `held`, `heldLock`, `heldWriting`, `HeldTrueSpot` in `Plugin` | Inside the class `HeldPlayers`, `heldPlayers`. Asked by `Holds`, `ServerSpot`, `TrueSpot`, `Placing()` |
 | `HeldPlayers.cs`: `SelfSpotState` | `WalkWithPair.cs`, unchanged. What a pair says of itself: `SaysWhere`, beside it |
 | `HeadLook.cs`: `WrapPi` | `WalkWithPair.cs`. The file is gone |
+| `Bodies.cs`: `clock`, `random`; `Hands.cs`: `lastDt`, `lastDtReal` | `FrameTime` (`6e83c88`) |
+| `Hands.cs`: `viewAt`, `viewSize`; `Faces.cs`: `offScreenNow`, `offScreenFrame`, `FarFromCamera`, `FarAway`, `OffScreen`, `BothUnseen` | `Unseen` (`78ca975`) |
+| `Bodies.cs`: `DrawnLalafell`; `Moans.cs`: `DrawnFemale`; `Interaction.cs`: `CameraPosition` | `BodyKind`, `GameCamera` (`803fba5`) |
+| The maths of `Interaction`, `Hands`, `Faces`, `MouthFace`, `SkinTrack`, `KissLegs`, `LineUp`, `LeadWalk`, `PenisSoft` and `Dps` | `PlainMath`, `BoneMath`, `FaceMath` (`7f26918`): 5.21 |
+| `Hands.cs`: `RestTurn`, `ReferenceModelTurn`, `ResetToReference`; `MouthFace.cs`: `FacePose`, `FaceBone` | `Skeletons` (`a7e8d61`) |
+| `DpsReset.cs` in `Plugin` | The class `DpsReset`, same file (`feadfb2`) |
 | `ClimaxBeat.cs`: pace, `BeatCalm` | `SoundDemo.cs`. The file is gone |
 | `ShaftCollide.cs`: recording, `SoftLog*` | `SoftLog.cs`. The file and its body collision are gone |
 | `LessGarbage.cs`: `MakeRoom` | `ByAddress.cs` |
@@ -988,7 +1018,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 |---|---|
 | 1 Base | `CrashNote`\*, `FrameSteps`\*, `GameHooks`\*, `Presence`\*, `OwnObjects`\*, `SettingsStore`\*, `Background`\* |
 | 2 Scene | `Scene`\*: the facts of the frame, who is with whom. No game in it. Below the body, because the arms ask it who is in a DPS |
-| 3 Body | `Skeletons`\*, `SkinLibrary`\*, `Overlay`\*, `Arms`, `SoundEngine`\* |
+| 3 Body | `Skeletons`\*, `GameCamera`\*, `Unseen`\*, `BodyKind`\*, `SkinLibrary`\*, `Overlay`\*, `Arms`, `SoundEngine`\* |
 | 4 Features | `Holds`, `HandPoser` (one instance for the real hands, one for the ghost), `HandPreview`, then the others |
 | 5 Edges | `StateCodec`, `Consents`, `Pairs`, IPC, windows, commands, keys |
 | 6 | `Plugin`: only the wiring |
@@ -1002,7 +1032,7 @@ A class uses its own layer and the ones below. `Plugin` makes them all and passe
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.1 `Arms`, 4.2 `ApplyHandSet` cut up in place, 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), the state going out, the state coming in, `Consents` |
-| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props; 6.5 soft parts, DPS, climax; 6.6 kiss, carry, phone; 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
+| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf; 6.2 stand-ins and fluids; 6.3 movement, companions, leash (6.3c, `HeldPlayers`, landed); 6.4 props; 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, landed); 6.6 kiss, carry, phone; 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
 | 7 Edges | Settings passed in, IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
 Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.
