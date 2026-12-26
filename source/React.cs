@@ -18,10 +18,12 @@ public sealed partial class Plugin {
     /// and head's on top, looser. As a vector, one knock coming in on top of another the other way just adds to it: no
     /// jump. Each knock is fed in over several frames, so it reads as a shove, not a snap.</summary>
     internal sealed class ReactSpring {
-        public Vector3 Torso, TorsoSpeed, Head, HeadSpeed;
+        public Vector3 Torso { get; private set; }
+        public Vector3 Head { get; private set; }
+        private Vector3 torsoSpeed, headSpeed;
         private readonly Vector3[] torsoIn = new Vector3[ReactSpreadFrames], headIn = new Vector3[ReactSpreadFrames];
         private int at;
-        public bool Active;
+        public bool Active { get; private set; }
 
         public void Kick(Vector3 torsoSpeed, Vector3 headSpeed) {
             for(var j = 0; j < ReactSpreadFrames; j++) {
@@ -34,28 +36,28 @@ public sealed partial class Plugin {
 
         public void Step(float dt) {
             if(!Active || dt <= 0) return;
-            TorsoSpeed += torsoIn[at]; HeadSpeed += headIn[at];
+            torsoSpeed += torsoIn[at]; headSpeed += headIn[at];
             torsoIn[at] = headIn[at] = Vector3.Zero;
             at = (at + 1) % ReactSpreadFrames;
             const float k = ReactStiff, kHead = ReactStiff * 0.55f;
             var steps = Math.Clamp((int)MathF.Ceiling(dt * 240f), 1, 24);
             var h = dt / steps;
             for(var i = 0; i < steps; i++) {
-                TorsoSpeed += (-k * Torso - 2f * 0.6f * MathF.Sqrt(k) * TorsoSpeed) * h;
-                Torso += TorsoSpeed * h;
-                HeadSpeed += (-kHead * Head - 2f * 0.45f * MathF.Sqrt(kHead) * HeadSpeed) * h;
-                Head += HeadSpeed * h;
+                torsoSpeed += (-k * Torso - 2f * 0.6f * MathF.Sqrt(k) * torsoSpeed) * h;
+                Torso += torsoSpeed * h;
+                headSpeed += (-kHead * Head - 2f * 0.45f * MathF.Sqrt(kHead) * headSpeed) * h;
+                Head += headSpeed * h;
             }
             var pending = false;
             for(var j = 0; j < ReactSpreadFrames; j++) pending |= torsoIn[j] != Vector3.Zero || headIn[j] != Vector3.Zero;
-            if(!float.IsFinite(Torso.X + Torso.Y + Torso.Z + TorsoSpeed.X + TorsoSpeed.Y + TorsoSpeed.Z + Head.X + Head.Y + Head.Z + HeadSpeed.X + HeadSpeed.Y + HeadSpeed.Z) ||
-               (!pending && Torso.Length() < 1e-4f && TorsoSpeed.Length() < 1e-3f && Head.Length() < 1e-4f && HeadSpeed.Length() < 1e-3f)) {
+            if(!float.IsFinite(Torso.X + Torso.Y + Torso.Z + torsoSpeed.X + torsoSpeed.Y + torsoSpeed.Z + Head.X + Head.Y + Head.Z + headSpeed.X + headSpeed.Y + headSpeed.Z) ||
+               (!pending && Torso.Length() < 1e-4f && torsoSpeed.Length() < 1e-3f && Head.Length() < 1e-4f && headSpeed.Length() < 1e-3f)) {
                 Reset();
             }
         }
 
         public void Reset() {
-            Torso = TorsoSpeed = Head = HeadSpeed = Vector3.Zero;
+            Torso = torsoSpeed = Head = headSpeed = Vector3.Zero;
             Array.Clear(torsoIn); Array.Clear(headIn);
             Active = false;
         }
@@ -98,7 +100,7 @@ public sealed partial class Plugin {
     private void ReactState(StringBuilder text, Settings config) { if(!SelfLalafell) text.Append(CultureInfo.InvariantCulture, $",\"jgr\":{ReactSetting(config):0.##}"); }   // (DPS off too: as the jiggle - Jiggle.cs)
 
     /// <summary>An impact on a body: its hips knocked along <paramref name="push"/> (world), the upper body rocking.</summary>
-    private void ReactImpact(nint actor, JiggleRun run, bool taken, Vector3 push, float speed) {
+    private void ReactImpact(nint actor, ReactSpring hips, ReactSpring upper, bool taken, Vector3 push, float speed) {
         var setting = ReactSettingOf(actor);
         if(setting <= 0.001f || !Root(actor, out _, out var rootTurn, out _)) return;
         // (in the body's own space, level: it leans - forward, back, to a side - it doesn't twist)
@@ -116,15 +118,15 @@ public sealed partial class Plugin {
         var kHead = MathF.Sqrt(ReactStiff * 0.55f);
         // (the hips go the way they're pushed - their bottom swings along with it; the upper body, lagging, leans back
         // against it a little - and flinches on top of that, the head whipping after)
-        run.Hips.Kick(-hipsAxis * angle * ReactHipsShare * k * 1.9f, Vector3.Zero);
-        run.Upper.Kick(-upperAxis * angle * (1f - ReactUpperWithHips) * k * 1.9f, -upperAxis * angle * 0.6f * kHead * 1.7f * (1f + JiggleRandom * (random.NextSingle() * 2 - 1)));
+        hips.Kick(-hipsAxis * angle * ReactHipsShare * k * 1.9f, Vector3.Zero);
+        upper.Kick(-upperAxis * angle * (1f - ReactUpperWithHips) * k * 1.9f, -upperAxis * angle * 0.6f * kHead * 1.7f * (1f + JiggleRandom * (random.NextSingle() * 2 - 1)));
     }
 
     /// <summary>Every frame, before the soft parts: the hips and upper body as their springs have them.</summary>
-    private unsafe void ReactOne(nint actor, JiggleRun run, float dt) {
-        run.Upper.Step(dt);
-        run.Hips.Step(dt);
-        if(!run.Upper.Active && !run.Hips.Active) return;
+    private unsafe void ReactOne(nint actor, ReactSpring hips, ReactSpring upper, float dt) {
+        upper.Step(dt);
+        hips.Step(dt);
+        if(!upper.Active && !hips.Active) return;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         var body = HandBody(actor);
@@ -158,22 +160,22 @@ public sealed partial class Plugin {
         var touched = new HashSet<int>();
         // the hips: round the point between the hip joints (so those hardly move), the legs left where they are -
         // and the upper body following 40% of that tilt
-        if(run.Hips.Active && run.Hips.Torso.LengthSquared() > 1e-14f) {
+        if(hips.Active && hips.Torso.LengthSquared() > 1e-14f) {
             var pivot = ToVector(reactBefore[pelvis].Translation);
             int left = BoneIndex(body, pose, ReactLegs[0]), right = BoneIndex(body, pose, ReactLegs[1]);
             if(left >= 0 && right >= 0 && left < count && right < count &&
                BoneAt(pose, left, hkaPose.PropagateOrNot.DontPropagate) is var l && l != null && BoneAt(pose, right, hkaPose.PropagateOrNot.DontPropagate) is var r && r != null)
                 pivot = (ToVector(l->Translation) + ToVector(r->Translation)) * 0.5f;
-            var turn = ReactTurn(run.Hips.Torso, 1f);
+            var turn = ReactTurn(hips.Torso, 1f);
             TurnSome(pose, Subtree(body, pose, pelvis), legs, pivot, turn, touched);
-            TurnSome(pose, Subtree(body, pose, spine), legs, pivot, ReactTurn(run.Hips.Torso, 0.4f), touched);
+            TurnSome(pose, Subtree(body, pose, spine), legs, pivot, ReactTurn(hips.Torso, 0.4f), touched);
         }
         // the upper body: each bone up the spine round where it is now, carrying all above it
-        if(run.Upper.Active) {
+        if(upper.Active) {
             foreach(var (name, share, head) in ReactUpper) {
                 var index = BoneIndex(body, pose, name);
                 if(index < 0 || index >= count) continue;
-                var lean = (head ? run.Upper.Torso * 0.3f + run.Upper.Head : run.Upper.Torso) * share;
+                var lean = (head ? upper.Torso * 0.3f + upper.Head : upper.Torso) * share;
                 if(lean.LengthSquared() < 1e-14f) continue;
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) continue;

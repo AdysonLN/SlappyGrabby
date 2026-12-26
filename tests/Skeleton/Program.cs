@@ -157,10 +157,10 @@ internal static unsafe partial class Program {
     private static bool SameTurn(hkQsTransformf a, hkQsTransformf b) =>
         Same(new Quaternion(a.Rotation.X, a.Rotation.Y, a.Rotation.Z, a.Rotation.W), new Quaternion(b.Rotation.X, b.Rotation.Y, b.Rotation.Z, b.Rotation.W));
     /// <summary>Noted as written on a bone in this frame.</summary>
-    private static void Note(object body, int bone, hkQsTransformf under, hkQsTransformf result) {
+    private static void Note(object body, int bone, hkQsTransformf under, hkQsTransformf result, string where = "Last") {
         var written = Activator.CreateInstance(Of("Written"))!;
         foreach(var (name, value) in new (string, object)[] { ("Valid", true), ("Base", under), ("Result", result) }) Headless.Field(written.GetType(), name)!.SetValue(written, value);
-        ((IDictionary)Headless.Field(body.GetType(), "Last")!.GetValue(body)!)[bone] = written;
+        ((IDictionary)Headless.Field(body.GetType(), where)!.GetValue(body)!)[bone] = written;
     }
     private static void DrawnAs(object body, params hkQsTransformf[] bones) => Headless.Field(body.GetType(), "Drawn")!.SetValue(body, bones);
 
@@ -658,6 +658,20 @@ internal static unsafe partial class Program {
                 DrawnAs(body, start);
             }
             return (most < .001f, $"{most * 1000:0.0} mm off the seat");
+        });
+
+        Case("a jiggle still on a bone: found twice, once missed by the drawn pose, then the counts start over", () => {
+            (int Found, int Missed) Take() => ((int, int))Call("TakeJiggleCounts")!;
+            var body = BodyOf();
+            var (under, ours) = (At(Vector3.UnitY, Round(0)), At(Vector3.UnitY, Round(20)));
+            Note(body, 0, under, ours, "Jiggled");
+            Take();
+            var first = StartOf(body, 0, ours);
+            DrawnAs(body, ours);
+            var second = StartOf(body, 0, ours);
+            var fresh = StartOf(body, 0, At(Vector3.UnitY, Round(40)));
+            var counts = Take();
+            return (SameTurn(first, under) && SameTurn(second, under) && !SameTurn(fresh, under) && counts == (2, 1) && Take() == (0, 0), counts);
         });
         Case("a slap, the arm home, another one: the second doesn't begin with the collarbone where the first left it (BUG-flick)", () => {
             // (what ApplyHandSet does with the slapping arm's collarbone, at 60 frames a second: put back to its start, moved with the slap, noted. The

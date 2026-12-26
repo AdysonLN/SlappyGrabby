@@ -51,9 +51,10 @@ internal sealed class ToyStands {
 
 /// <summary>How a body takes what it feels.</summary>
 internal sealed class ToyFeelings {
-    internal required Func<nint, double, JiggleRun> Body { get; init; }
+    internal required Action<nint, double> Buzz { get; init; }
     internal required Action<nint, bool, Vector3, float> Flesh { get; init; }
-    internal required Action<nint, JiggleRun, bool, Vector3, float> Flinch { get; init; }
+    internal required Action<nint, Vector3, Vector3, Vector3> Tremble { get; init; }
+    internal required Action<nint, bool, Vector3, float> Flinch { get; init; }
     internal required Action<nint, float> Moan { get; init; }
     internal required Action<nint, float, int> Face { get; init; }
 }
@@ -479,8 +480,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
         // (the setting felt by eye, not straight: a curve - a little at the low end really is a little; 100% as it was meant,
         // past it on up straight)
         var shake = run.Shake <= 1f ? run.Shake * run.Shake : run.Shake;
-        var jiggle = feelings.Body(actor, now);
-        jiggle.Taken = true;
+        feelings.Buzz(actor, now);
         if(shake > 0.001f) toyTrembleAt[actor] = now;   // (a soft shaft and the balls: not swung by it - PenisSoft.cs HipsAccel)
         var rootTurn = Root(actor, out _, out var turnNow, out _) ? turnNow : Quaternion.Identity;
         Vector3 Flat() { var a = toyRandom.NextSingle() * MathF.Tau; return new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)); }
@@ -498,13 +498,12 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, ToyFeelin
                 var angle = (0.15f + 0.55f * most) * setting * MathF.PI / 180f;
                 var stiff = MathF.Sqrt(ReactStiff);
                 var stiffHead = MathF.Sqrt(ReactStiff * 0.55f);
-                jiggle.Hips.Kick(Flat() * angle * 0.35f * stiff * 1.9f, Vector3.Zero);
-                jiggle.Upper.Kick(Flat() * angle * 0.5f * stiff * 1.9f, Flat() * angle * 0.4f * stiffHead * 1.7f);
+                feelings.Tremble(actor, Flat() * angle * 0.35f * stiff * 1.9f, Flat() * angle * 0.5f * stiff * 1.9f, Flat() * angle * 0.4f * stiffHead * 1.7f);
             }
         }
         // a sudden one (the button, a pattern's jump): a flinch - a moan, a wince
         if(surge) {
-            if(shake > 0.001f) feelings.Flinch(actor, jiggle, true, Vector3.Transform(Flat(), rootTurn), (0.3f + 0.3f * most) * MathF.Min(shake, 1.5f));
+            if(shake > 0.001f) feelings.Flinch(actor, true, Vector3.Transform(Flat(), rootTurn), (0.3f + 0.3f * most) * MathF.Min(shake, 1.5f));
             feelings.Moan(actor, 1.0f + most);   // (no partner: a remote)
             feelings.Face(actor, 0.3f + 0.6f * most, 3);
             k.NextMoan = now + 1.2;

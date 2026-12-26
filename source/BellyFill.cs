@@ -24,14 +24,14 @@ public sealed partial class Plugin {
     internal void BellyFillEmpty() => bellyFillWant = 0f;
 
     /// <summary>(Render, before the jiggle.) Each belly that's full - eased to how full it is, handed to the jiggle.</summary>
-    private void ApplyBellyFill() {
+    private void ApplyBellyFill(bool fills, Dictionary<string, RemotePlayer>.ValueCollection others) {
         var dt = Math.Clamp(lastDt, 0.001f, 0.1f);
         var now = clock.Elapsed.TotalSeconds;
         if(bellyFillWant > 0f) bellyFillWant = MathF.Max(0f, bellyFillWant - dt / BellyFillDrains);
         var me = SelfActor()?.Address ?? 0;
-        if(me != 0 && (bellyFillWant > 0f || bellyShown.ContainsKey(me))) BellyEase(me, config.BellyFills ? bellyFillWant : 0f, dt, now);
-        foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && remote.Owner != me && (remote.BellyFill > 0f || bellyShown.ContainsKey(remote.Owner)) && ObjectAlive(remote.Owner))
+        if(me != 0 && (bellyFillWant > 0f || bellyShown.ContainsKey(me))) BellyEase(me, fills ? bellyFillWant : 0f, dt, now);
+        foreach(var remote in others)
+            if(remote.Owner != 0 && remote.Owner != me && (remote.BellyFill > 0f || bellyShown.ContainsKey(remote.Owner)) && Presence.Has(remote.Owner))
                 BellyEase(remote.Owner, remote.BellyFill, dt, now);
         ByAddress.MakeRoom(bellyShown, 32);
     }
@@ -43,10 +43,10 @@ public sealed partial class Plugin {
         shown += (want - shown) * (1 - MathF.Exp(-dt * (want > shown ? 1.2f : 0.35f)));
         if(want <= 0f && shown < 0.002f) {
             bellyShown.Remove(actor);
-            if(jiggleRuns.TryGetValue(actor, out var gone)) gone.Fill = 0f;
+            JiggleFill(actor, now, 0f);
             return;
         }
         bellyShown[actor] = shown;
-        JiggleRunOf(actor, now).Fill = shown;   // (kept going while it's full)
+        JiggleFill(actor, now, shown);   // (kept going while it's full)
     }
 }

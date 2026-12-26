@@ -122,7 +122,14 @@ internal static unsafe partial class Skeletons {
 
     internal static int frozenStartsNow;   // (this frame: bones put back as the game had them, its pose not renewed)
     internal static int frozenAfterOthersNow;   // (the same, the bone changed after us last frame - Customize+ & co)
-    internal static int jiggleFoundNow, jiggleMissedNow;   // (this frame, StartOf: the jiggle's own change found still on a bone - and of those, how many would've been taken for a new pose)
+    private static (int Found, int Missed) jiggleCounts;
+
+    /// <summary>How often StartOf found the jiggle still on a bone, and how often that alone told it from a new pose.</summary>
+    internal static (int Found, int Missed) TakeJiggleCounts() {
+        var counts = jiggleCounts;
+        jiggleCounts = default;
+        return counts;
+    }
 
     /// <summary>Where to start from: the bone as the game posed it - or, if the game didn't pose it again since our
     /// last change (a frozen pose), what it was before that change, so the offset isn't added twice.</summary>
@@ -131,9 +138,9 @@ internal static unsafe partial class Skeletons {
         // not animated again since, taken back first and what was under it worked on as below. Taken for a new pose, a
         // carry moved a jiggling butt on a second time every frame the game didn't animate it again - it shook)
         if(body.Jiggled.TryGetValue(index, out var jiggled) && jiggled.Valid && Near(current, jiggled.Result)) {
-            jiggleFoundNow++;
+            jiggleCounts.Found++;
             if(!(body.Last.TryGetValue(index, out var seen) && seen.Valid && Near(current, seen.Result)) &&
-               !(body.Drawn is { } drawnThen && index < drawnThen.Length && Near(current, drawnThen[index]))) jiggleMissedNow++;
+               !(body.Drawn is { } drawnThen && index < drawnThen.Length && Near(current, drawnThen[index]))) jiggleCounts.Missed++;
             current = jiggled.Base;
         }
         if(body.Last.TryGetValue(index, out var last) && last.Valid) {

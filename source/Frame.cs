@@ -119,8 +119,13 @@ public sealed partial class Plugin {
                 new("rp props: pose", propsFrame.Pose),
                 new("free elbows seen", SeeFreeElbows),
                 new("trace: dps", () => HeadTrace("dps")),
-                new("belly", ApplyBellyFill),
-                new("jiggle", () => { ApplyJiggle(); MeasuredBodies.Jiggled(); }),
+                new("belly", () => ApplyBellyFill(config.BellyFills, remotes.Values)),
+                new("jiggle", () => {
+                    // (the test prop and the toybox have strokes of their own, even outside a DPS)
+                    var strokesPossible = scene.Dps.Count != 0 || testToy.Actor != 0 || toyboxStandIns.Length != 0;
+                    ApplyJiggle(slapsFelt, strokesPossible, carryCarriers.Count, carryPosed.Count);
+                    MeasuredBodies.Jiggled();
+                }),
                 new("remote clamps", () => toysOnBodies.PoseClamps(ToysBuzzing, clock.Elapsed.TotalSeconds)),
                 new("pat kicks", ApplyPatKicks),
                 new("trace: jiggle", () => HeadTrace("jiggle")),

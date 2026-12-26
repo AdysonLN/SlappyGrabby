@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -17,7 +19,7 @@ namespace GrabbySlappy;
 // hard as the two closed in. The belly swells instead: on the one being entered it follows how deep the shaft is - up
 // going in, held while inside, down coming out - with a wobble on each impact. The giver's doesn't.
 public sealed partial class Plugin {
-    internal enum JiggleKind { Thigh, Breast, Butt }
+    private enum JiggleKind { Thigh, Breast, Butt }
     internal const int JiggleBreasts = 0, JiggleButt = 1, JiggleThighs = 2, JiggleBelly = 3;
     internal static readonly string[] JiggleNames = { "Breasts", "Butt", "Thighs", "Belly" };
 
@@ -54,7 +56,7 @@ public sealed partial class Plugin {
     /// used, how hard an impact shoves it, how far along the bone the weight hangs (m), its most (degrees - or m, a
     /// slide), its twist on an impact (degrees: taken / given) and that twist's own spring (Hz), its strength (taken /
     /// given) and which setting it's under.</summary>
-    internal readonly record struct JiggleSpec(string Bone, JiggleKind Kind, int Side, float Hz, float Damp, float Use, float Kick, float Tip, float Most,
+    private readonly record struct JiggleSpec(string Bone, JiggleKind Kind, int Side, float Hz, float Damp, float Use, float Kick, float Tip, float Most,
         float SpinTaken, float SpinGiven, float SpinHz, float StrengthTaken, float StrengthGiven, int Setting);
 
     private static readonly JiggleSpec[] JiggleSpecs = {
@@ -75,7 +77,7 @@ public sealed partial class Plugin {
     private const float JiggleBellyAcross = 0.3f;     // (to the sides at most - as wide as 300% got)
     private const float JiggleBellyHz = 3f, JiggleBellyDamp = 0.35f;
 
-    internal sealed class JigglePart {
+    private sealed class JigglePart {
         public bool On;
         public Vector3 Lag, LagSpeed, TipWas, TipSpeed;
         public float Spin, SpinSpeed;
@@ -85,7 +87,7 @@ public sealed partial class Plugin {
         public int Head;
     }
 
-    internal sealed class JiggleRun {
+    private sealed class JiggleRun {
         public double Seen;
         public bool SlapOnly;              // (only here for a slapped thigh: nothing else of it moves)
         public bool Taken;                 // (being entered, the last we knew: the bigger twists, the belly by depth)
@@ -99,7 +101,7 @@ public sealed partial class Plugin {
         public JiggleRun() { for(var i = 0; i < Parts.Length; i++) Parts[i] = new JigglePart(); }
     }
 
-    internal sealed class JiggleThrust {
+    private sealed class JiggleThrust {
         public float FarWas = float.NaN, Top, Fastest;
         public double LastImpact;
     }
@@ -243,8 +245,8 @@ public sealed partial class Plugin {
                 var prop = ToyStandInActor(from);
                 JiggleImpact(on, true, way, t.Fastest);
                 if(!prop) JiggleImpact(from, false, way, t.Fastest);
-                ReactImpact(on, taken, true, way, t.Fastest);
-                if(!prop && jiggleRuns.TryGetValue(from, out var giver)) ReactImpact(from, giver, false, -way, t.Fastest);
+                JiggleFlinch(on, true, way, t.Fastest);
+                if(!prop) JiggleFlinch(from, false, -way, t.Fastest);
                 plaps.Play(on, holeAt, t.Fastest);
                 ToyHitNote(ToyHit.Plap, from, on, t.Fastest);   // (your toy: the test prop in you too)
                 var depth = Math.Clamp(1 - deepest / length, 0, 1);
@@ -272,6 +274,23 @@ public sealed partial class Plugin {
         run.Seen = now;
         run.SlapOnly = false;
         return run;
+    }
+
+    private void JiggleFill(nint actor, double now, float fill) {
+        if(fill > 0f) JiggleRunOf(actor, now).Fill = fill;
+        else if(jiggleRuns.TryGetValue(actor, out var run)) run.Fill = 0f;   // (empty: don't keep it going)
+    }
+
+    private void JiggleBuzz(nint actor, double now) => JiggleRunOf(actor, now).Taken = true;
+
+    private void JiggleTremble(nint actor, Vector3 hips, Vector3 torso, Vector3 head) {
+        if(!jiggleRuns.TryGetValue(actor, out var run)) return;
+        run.Hips.Kick(hips, Vector3.Zero);
+        run.Upper.Kick(torso, head);
+    }
+
+    private void JiggleFlinch(nint actor, bool taken, Vector3 way, float speed) {
+        if(jiggleRuns.TryGetValue(actor, out var run)) ReactImpact(actor, run.Hips, run.Upper, taken, way, speed);
     }
 
     private const float JiggleSlapSpin = 13f;          // (degrees, about: well under a thrust's)
@@ -348,21 +367,21 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The bone update (after the shaft's bent): every body in a DPS just now - and for a moment after, to settle.</summary>
-    private unsafe void ApplyJiggle() {
-        JiggleFoundLog();
+    private void ApplyJiggle(ConcurrentQueue<Action> slapsFelt, bool strokesPossible, int carrying, int carried) {
+        JiggleFoundLog(carrying, carried);
         while(slapsFelt.TryDequeue(out var felt)) felt();
         if(jiggleRuns.Count == 0) return;
         var now = clock.Elapsed.TotalSeconds;
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
         List<nint>? gone = null;
         foreach(var (actor, run) in jiggleRuns) {
-            if(now - run.Seen > 3.0 || !ObjectAlive(actor)) { (gone ??= new()).Add(actor); continue; }
+            if(now - run.Seen > 3.0 || !Presence.Has(actor)) { (gone ??= new()).Add(actor); continue; }
             try { JiggleOne(actor, run, dt); }
             catch(Exception ex) { Log.Warning($"[jiggle] {ex}"); (gone ??= new()).Add(actor); }
             run.Depth = -1f;
         }
         if(gone != null) foreach(var who in gone) jiggleRuns.Remove(who);
-        if(jiggleThrusts.Count > 0 && scene.Dps.Count == 0 && testToy.Actor == 0 && toyboxStandIns.Length == 0) jiggleThrusts.Clear();   // (the test prop's too: its strokes are told apart by them)
+        if(jiggleThrusts.Count > 0 && !strokesPossible) jiggleThrusts.Clear();
     }
 
     private unsafe void JiggleOne(nint actor, JiggleRun run, float dt) {
@@ -375,7 +394,7 @@ public sealed partial class Plugin {
             run.Upper.Reset(); run.Hips.Reset();
             return;
         }
-        if(!run.SlapOnly || run.Upper.Active) ReactOne(actor, run, dt);
+        if(!run.SlapOnly || run.Upper.Active) ReactOne(actor, run.Hips, run.Upper, dt);
         var settings = JiggleSettingsOf(actor);
         var size = MathF.Max(rootScale.Y, 0.01f);
         var undo = Quaternion.Inverse(rootTurn);
@@ -608,21 +627,21 @@ public sealed partial class Plugin {
 
     /// <summary>(Debug) every few seconds: how often the jiggle's own change was found again on a bone it hadn't been
     /// animated again under - and how often only that told it from a new pose.</summary>
-    private void JiggleFoundLog() {
+    private void JiggleFoundLog(int carrying, int carried) {
+        var (found, missed) = TakeJiggleCounts();
         if(LoggingOn) {
-            jiggleFoundAll += jiggleFoundNow;
-            jiggleMissedAll += jiggleMissedNow;
+            jiggleFoundAll += found;
+            jiggleMissedAll += missed;
             jiggleFrames++;
-            if(jiggleFoundNow > 0) jiggleFoundFrames++;
+            if(found > 0) jiggleFoundFrames++;
             var now = clock.Elapsed.TotalSeconds;
             if(now - jiggleFoundSaidAt > 3) {
                 if(jiggleFoundAll > 0)
-                    Log.Trace("jiggle", $"its own change found again under {jiggleFoundAll} bones in {jiggleFoundFrames} of {jiggleFrames} frames (not animated again) - {jiggleMissedAll} of them would have been taken for a new pose; carrying {carryCarriers.Count}, carried {carryPosed.Count}");
+                    Log.Trace("jiggle", $"its own change found again under {jiggleFoundAll} bones in {jiggleFoundFrames} of {jiggleFrames} frames (not animated again) - {jiggleMissedAll} of them would have been taken for a new pose; carrying {carrying}, carried {carried}");
                 jiggleFoundAll = jiggleMissedAll = jiggleFoundFrames = jiggleFrames = 0;
                 jiggleFoundSaidAt = now;
             }
         }
-        jiggleFoundNow = jiggleMissedNow = 0;
     }
 }
 
