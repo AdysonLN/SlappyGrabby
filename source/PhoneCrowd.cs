@@ -179,8 +179,8 @@ public sealed partial class Plugin {
         bool Still(int index) {
             if(index < 0 || !look.Written.TryGetValue(index, out var had)) return false;
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            return bone != null && MathF.Abs(Quaternion.Dot(Q(bone->Rotation), Q(had.Result.Rotation))) > 1 - 1e-7f
-                && MathF.Abs(Quaternion.Dot(Q(had.Base.Rotation), Q(had.Result.Rotation))) < 1 - 1e-6f;
+            return bone != null && MathF.Abs(Quaternion.Dot(TurnOf(*bone), TurnOf(had.Result))) > 1 - 1e-7f
+                && MathF.Abs(Quaternion.Dot(TurnOf(had.Base), TurnOf(had.Result))) < 1 - 1e-6f;
         }
         if(Still(neck) || Still(hips) || Still(spine))
             foreach(var (index, was) in look.Written) {

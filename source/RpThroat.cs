@@ -23,8 +23,8 @@ public sealed partial class Plugin {
         if(neck < 0 || head < 0 || !MouthStart(pose, neck, out var s) || !Read(pose, head, out var skull, out _)) return;
         var unit = KissUnit(body, pose, pose->Skeleton->ReferencePose.Length);
         if(!(unit > 0)) return;
-        var turn = Q(s.Rotation);
-        var at = V(s.Translation);
+        var turn = TurnOf(s);
+        var at = ToVector(s.Translation);
         // (its own ways: up the neck, and ahead - as it's turned now)
         var ahead = Vector3.Transform(Vector3.Transform(Vector3.UnitZ, Quaternion.Inverse(RestTurn(pose, neck))), turn);
         var up = SafeNormal(skull - at, Vector3.UnitY);

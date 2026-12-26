@@ -135,9 +135,9 @@ public sealed partial class Plugin {
         var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
         if(bone == null) return false;
         hkQsTransformf current = *bone, start = StartOf(body, index, current);
-        now = V(current.Translation);
-        at = V(start.Translation);
-        turned = Quaternion.Normalize(Q(start.Rotation) * Quaternion.Conjugate(Q(current.Rotation)));
+        now = ToVector(current.Translation);
+        at = ToVector(start.Translation);
+        turned = Quaternion.Normalize(TurnOf(start) * Quaternion.Conjugate(TurnOf(current)));
         if(!(afterCrouch && !Same(start, current))) { at = CrouchMoved(actor, at, part, out var crouched); turned = Quaternion.Normalize(crouched * turned); }
         return float.IsFinite(at.X + at.Y + at.Z + turned.W);
     }

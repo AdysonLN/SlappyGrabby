@@ -76,7 +76,7 @@ public sealed partial class Plugin {
 
     internal static unsafe Matrix4x4? BoneMatrix(hkaPose* pose, int index) {
         var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        return bone == null ? null : ToMatrix(V(bone->Translation), Q(bone->Rotation), V(bone->Scale));
+        return bone == null ? null : ToMatrix(ToVector(bone->Translation), TurnOf(*bone), ToVector(bone->Scale));
     }
 
     /// <summary>(As the props go by it) a head as it is then: whatever moves it after - a knock on it, Customize+ - is measured from here.</summary>

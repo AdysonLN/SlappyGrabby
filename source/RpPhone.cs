@@ -79,7 +79,7 @@ public sealed partial class Plugin {
         var hand = BoneIndex(HandBody(who), pose, $"j_te_{SideName[side]}");
         if(!arm.Starts.TryGetValue(hand, out var start) || !Read(pose, hand, out var at, out var turn)) return;
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
-        var (to, way) = RpAlong((placed.At, placed.Turn), (World(V(start.Translation)), rootTurn * Q(start.Rotation)), (World(at), rootTurn * turn));
+        var (to, way) = RpAlong((placed.At, placed.Turn), (World(ToVector(start.Translation)), rootTurn * TurnOf(start)), (World(at), rootTurn * turn));
         if(float.IsFinite(to.LengthSquared() + way.LengthSquared()) && PlacePhone(placed.Phone, who, to, way)) phonePlaced[who] = (placed.Phone, to, way);
     }
 

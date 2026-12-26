@@ -6,23 +6,19 @@ namespace GrabbySlappy;
 
 // The maths of one bone's place, turn and size, as the game keeps them. It reads and poses nothing: that's Skeletons'. Used by name alone (Globals.cs).
 internal static class BoneMath {
-    internal static Vector3 V(FFXIVClientStructs.Havok.Common.Base.Math.Vector.hkVector4f v) => new(v.X, v.Y, v.Z);
-    internal static Quaternion Q(FFXIVClientStructs.Havok.Common.Base.Math.Quaternion.hkQuaternionf q) => new(q.X, q.Y, q.Z, q.W);
-    internal static Quaternion DpsQ(hkQsTransformf t) => new(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
-
     internal static (Vector3 At, Quaternion Turn, Vector3 Size) Relative(hkQsTransformf parent, hkQsTransformf child) {
-        var pTurn = Quaternion.Conjugate(Q(parent.Rotation));
-        var pSize = V(parent.Scale);
-        var at = Vector3.Transform(V(child.Translation) - V(parent.Translation), pTurn);
-        var size = V(child.Scale);
+        var pTurn = Quaternion.Conjugate(TurnOf(parent));
+        var pSize = ToVector(parent.Scale);
+        var at = Vector3.Transform(ToVector(child.Translation) - ToVector(parent.Translation), pTurn);
+        var size = ToVector(child.Scale);
         if(MathF.Abs(pSize.X) > 1e-5f && MathF.Abs(pSize.Y) > 1e-5f && MathF.Abs(pSize.Z) > 1e-5f) { at /= pSize; size /= pSize; }
-        return (at, Quaternion.Normalize(pTurn * Q(child.Rotation)), size);
+        return (at, Quaternion.Normalize(pTurn * TurnOf(child)), size);
     }
 
     internal static hkQsTransformf Compose(hkQsTransformf parent, (Vector3 At, Quaternion Turn, Vector3 Size) local) {
-        var pTurn = Q(parent.Rotation);
-        var pSize = V(parent.Scale);
-        var at = V(parent.Translation) + Vector3.Transform(local.At * pSize, pTurn);
+        var pTurn = TurnOf(parent);
+        var pSize = ToVector(parent.Scale);
+        var at = ToVector(parent.Translation) + Vector3.Transform(local.At * pSize, pTurn);
         var turn = Quaternion.Normalize(pTurn * local.Turn);
         var size = pSize * local.Size;
         var r = parent;

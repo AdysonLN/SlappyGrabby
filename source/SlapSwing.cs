@@ -176,7 +176,7 @@ public sealed partial class Plugin {
         var posed = swing.Posed ??= new();
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone != null) posed[index] = (Vector3.Transform(V(bone->Translation) - chest, back), Quaternion.Normalize(back * Q(bone->Rotation)), *bone);
+            if(bone != null) posed[index] = (Vector3.Transform(ToVector(bone->Translation) - chest, back), Quaternion.Normalize(back * TurnOf(*bone)), *bone);
         }
         swing.PosedFrame = renderFrame;
     }

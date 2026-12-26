@@ -109,7 +109,7 @@ public sealed partial class Plugin {
                 if(pose != null && pose->ModelInSync != 0 && (nint)pose->Skeleton == one.Bones[i] && pose->ModelPose.Length >= count)
                     for(var b = 0; b < count; b++) {
                         hkQsTransformf t = pose->ModelPose[b];
-                        Put(into[(next + b * PoseFile.Floats)..], V(t.Translation), Q(t.Rotation), V(t.Scale));
+                        Put(into[(next + b * PoseFile.Floats)..], ToVector(t.Translation), TurnOf(t), ToVector(t.Scale));
                     }
                 next += count * PoseFile.Floats;
             }

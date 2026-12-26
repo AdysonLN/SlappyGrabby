@@ -1207,7 +1207,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < count; i++) {
             if(!starts.TryGetValue(chain[i], out var joint)) return;
             startAt[i] = ToVector(joint.Translation);
-            startTurn[i] = DpsQ(joint);
+            startTurn[i] = TurnOf(joint);
         }
         using var lentPlaces = Spare.Array(count, out Vector3[] places);
         using var lentTurns = Spare.Array(count, out Quaternion[] turns);
@@ -1414,7 +1414,7 @@ public sealed partial class Plugin {
                 if(joint < 0) continue;
                 var carry = Quaternion.Normalize(leftTurn[joint] * Quaternion.Inverse(startTurn[joint]));
                 at = leftAt[joint] + Vector3.Transform(ToVector(start.Translation) - startAt[joint], carry);
-                turn = Quaternion.Normalize(carry * DpsQ(start));
+                turn = Quaternion.Normalize(carry * TurnOf(start));
             }
             result.Translation.X = at.X; result.Translation.Y = at.Y; result.Translation.Z = at.Z;
             result.Rotation.X = turn.X; result.Rotation.Y = turn.Y; result.Rotation.Z = turn.Z; result.Rotation.W = turn.W;
@@ -1540,9 +1540,9 @@ public sealed partial class Plugin {
             for(var i = 0; i < count; i++) {
                 if(!PeekModel(pose, chain[i], out var drawn)) return;
                 at[i] = ToVector(left.Joints[i].Translation);
-                turn[i] = DpsQ(left.Joints[i]);
+                turn[i] = TurnOf(left.Joints[i]);
                 drawnAt[i] = ToVector(drawn.Translation);
-                drawnTurn[i] = DpsQ(drawn);
+                drawnTurn[i] = TurnOf(drawn);
                 drawnScale[i] = ToVector(drawn.Scale);
                 if(i == count - 1) DpsAcrossLearn(actor, at, turn, left.Joints, drawnScale);
                 // (drawn metres from where it was left: nothing to learn from - and what was learnt so far put it there: forgotten,

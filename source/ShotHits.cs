@@ -255,7 +255,7 @@ public sealed partial class Plugin {
         var from = pose;
         var index = BoneIndex(body, pose, cloud.BoneNames[slot]);
         var hung = index < 0 && CachedAnyBone(body.Actor, cloud.BoneNames[slot], out from, out index);
-        if(PovHidden(from, index) && BoneNow(from, index, out var t)) m = cloud.RestUndo[slot] * ToMatrix(V(t.Translation), Q(t.Rotation), V(t.Scale));
+        if(PovHidden(from, index) && BoneNow(from, index, out var t)) m = cloud.RestUndo[slot] * ToMatrix(ToVector(t.Translation), TurnOf(t), ToVector(t.Scale));
         if(hung) m *= HungShift(body, pose, from);
         return true;
     }
@@ -266,7 +266,7 @@ public sealed partial class Plugin {
     internal static unsafe bool HungBoneNow(Body body, hkaPose* pose, string name, out Matrix4x4 now) {
         now = default;
         if(!CachedAnyBone(body.Actor, name, out var hung, out var index) || !BoneNow(hung, index, out var t)) return false;
-        now = ToMatrix(V(t.Translation), Q(t.Rotation), V(t.Scale)) * HungShift(body, pose, hung);
+        now = ToMatrix(ToVector(t.Translation), TurnOf(t), ToVector(t.Scale)) * HungShift(body, pose, hung);
         return true;
     }
 
@@ -283,7 +283,7 @@ public sealed partial class Plugin {
             var name = BoneNameIs(hung, i, "j_kao") ? "j_kao" : BoneNameIs(hung, i, "j_kosi") ? "j_kosi" : null;
             if(name == null) continue;
             if(!BoneNow(hung, i, out var own) || !BodyBoneNow(body, pose, BoneIndex(body, pose, name), out var on) || !Matrix4x4.Decompose(on, out _, out var onTurn, out var onAt)) break;
-            var by = Matrix4x4.CreateTranslation(-V(own.Translation)) * Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(onTurn * Quaternion.Conjugate(Q(own.Rotation)))) *
+            var by = Matrix4x4.CreateTranslation(-ToVector(own.Translation)) * Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(onTurn * Quaternion.Conjugate(TurnOf(own)))) *
                 Matrix4x4.CreateTranslation(onAt);
             if(float.IsFinite(by.M11 + by.M41 + by.M42 + by.M43)) shift = by;
             break;
@@ -299,11 +299,11 @@ public sealed partial class Plugin {
         var hidden = PovHidden(pose, index);
         var kissed = !hidden && body.KissPosedFrame >= renderFrame - 2 && Skin(body.Actor)?.ClimaxPosedFrame != renderFrame;
         if(kissed && body.Drawn is { } drawn && index >= 0 && index < drawn.Length) {
-            now = ToMatrix(V(drawn[index].Translation), Q(drawn[index].Rotation), V(drawn[index].Scale));
+            now = ToMatrix(ToVector(drawn[index].Translation), TurnOf(drawn[index]), ToVector(drawn[index].Scale));
             return true;
         }
         if(!BoneNow(pose, index, out var t)) return false;
-        now = DrawnBone.Now(ToMatrix(V(t.Translation), Q(t.Rotation), V(t.Scale)), hidden, null, DeltaOf(body, index));
+        now = DrawnBone.Now(ToMatrix(ToVector(t.Translation), TurnOf(t), ToVector(t.Scale)), hidden, null, DeltaOf(body, index));
         return true;
     }
 

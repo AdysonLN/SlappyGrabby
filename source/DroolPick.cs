@@ -51,7 +51,7 @@ public sealed partial class Plugin {
         bool Point(string name, out Vector3 point) {
             point = default;
             if(!names.TryGetValue(name, out var i) || !PeekModel(pose, i, out var bone)) return false;
-            point = V(bone.Translation);
+            point = ToVector(bone.Translation);
             return float.IsFinite(point.LengthSquared());
         }
         if(!Point("j_f_dlip_02_l", out var left) || !Point("j_f_dlip_02_r", out var right)) return false;
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
         var tip = end + .8f * (end - middle);
         // (measured: its very end, on that bone as it's posed now - MeasuredBodies.cs. A spot picked, its skin still loading: as ever)
         if(tongue && hasTip && !ValidDroolRest(rest) && MeasuredAsk(actor)?.Rests?.Tongue is { } onEnd && PeekModel(pose, names[TongueEnd], out var last))
-            tip = V(last.Translation) + Vector3.Transform(onEnd * V(last.Scale), new Quaternion(last.Rotation.X, last.Rotation.Y, last.Rotation.Z, last.Rotation.W));
+            tip = ToVector(last.Translation) + Vector3.Transform(onEnd * ToVector(last.Scale), new Quaternion(last.Rotation.X, last.Rotation.Y, last.Rotation.Z, last.Rotation.W));
         var reach = tongue && hasTip ? Math.Clamp(Vector3.Dot(tip - (left + right) * .5f - .002f * forward, forward) / .008f, 0f, 1f) : 0f;
         at = World(Vector3.Lerp(lip, tip, reach));
         return float.IsFinite(at.LengthSquared());

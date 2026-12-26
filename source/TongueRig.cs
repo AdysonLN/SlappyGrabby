@@ -25,8 +25,8 @@ public sealed partial class Plugin {
            parents[root] != jaw || parents[mid] != root || parents[end] != mid ||
            parents[l1] != jaw || parents[r1] != jaw || parents[l2] != l1 || parents[r2] != r1) return;
 
-        var midAt = V(rest[mid].Translation);
-        var endAt = V(rest[end].Translation);
+        var midAt = ToVector(rest[mid].Translation);
+        var endAt = ToVector(rest[end].Translation);
         // Stock chains are 13–25 mm per link. Leave unrelated or degenerate rigs alone.
         if(!(midAt.X > .008f && endAt.X > .008f && midAt.Length() < .04f && endAt.Length() < .04f)) return;
         var scale = (midAt.Length() + endAt.Length()) / .030f;
@@ -37,13 +37,13 @@ public sealed partial class Plugin {
         // puts the same tongue pose against the actual, animated lower lip.
         Vector3 LipOffset(int a, int b, float lateral) {
             var actual = local[a].At + Vector3.Transform(local[b].At * local[a].Size, local[a].Turn);
-            var baseAt = new Vector3(.04412192f, -.04004943f, lateral) + (local[a].At - V(rest[a].Translation) - shape[a]);
-            var edge = new Vector3(0, .008f, 0) + (local[b].At - V(rest[b].Translation) - shape[b]);
-            var turn = CaptureLipTurn * Quaternion.Inverse(Q(rest[a].Rotation)) * local[a].Turn;
+            var baseAt = new Vector3(.04412192f, -.04004943f, lateral) + (local[a].At - ToVector(rest[a].Translation) - shape[a]);
+            var edge = new Vector3(0, .008f, 0) + (local[b].At - ToVector(rest[b].Translation) - shape[b]);
+            var turn = CaptureLipTurn * Quaternion.Inverse(TurnOf(rest[a])) * local[a].Turn;
             return actual - scale * (baseAt + Vector3.Transform(edge, turn));
         }
         var offset = (LipOffset(l1, l2, -.0053051f) + LipOffset(r1, r2, .0053051f)) * .5f;
-        var move = local[root].At - V(rest[root].Translation) - shape[root];
+        var move = local[root].At - ToVector(rest[root].Translation) - shape[root];
         var target = offset + scale * (CaptureTongueRoot + move) + shape[root];
         if(!float.IsFinite(target.LengthSquared())) return;
         local[root].At = Vector3.Lerp(local[root].At, target, fit);
@@ -52,7 +52,7 @@ public sealed partial class Plugin {
 
         // Preserve the animated curl and sway, replacing only the resting joint angles.
         void Align(int i, Quaternion reference) {
-            var posed = reference * Quaternion.Inverse(Q(rest[i].Rotation)) * local[i].Turn;
+            var posed = reference * Quaternion.Inverse(TurnOf(rest[i])) * local[i].Turn;
             local[i].Turn = Quaternion.Normalize(Quaternion.Slerp(local[i].Turn, posed, fit));
         }
         Align(root, CaptureTongueTurn);

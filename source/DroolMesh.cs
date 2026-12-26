@@ -106,7 +106,7 @@ public sealed partial class Plugin {
             Vector3 at, scale;
             Quaternion turn;
             if(names.TryGetValue(name, out var index) && PeekModel(pose, index, out var bone)) {
-                at = V(bone.Translation); scale = V(bone.Scale); turn = Q(bone.Rotation);
+                at = ToVector(bone.Translation); scale = ToVector(bone.Scale); turn = TurnOf(bone);
             } else if(!CurrentTransform(actor, BodyFor(actor), name, out at, out turn, out scale)) continue;
             result += (at + Vector3.Transform(point.Locals[k] * scale, turn)) * point.Weights[k];
             total += point.Weights[k];

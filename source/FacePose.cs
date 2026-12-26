@@ -89,7 +89,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < Math.Min(names.Length, result.Length); i++) {
             var bone = names[i].Name.String;
             if(string.IsNullOrEmpty(bone) || (bone != "j_kao" && !bone.StartsWith("j_f_", StringComparison.Ordinal) && !bone.StartsWith("j_bero", StringComparison.Ordinal))) continue;
-            var (at, turn, size) = (V(result[i].Translation), Quaternion.Normalize(Q(result[i].Rotation)), V(result[i].Scale));
+            var (at, turn, size) = (ToVector(result[i].Translation), Quaternion.Normalize(TurnOf(result[i])), ToVector(result[i].Scale));
             if(!float.IsFinite(at.LengthSquared() + turn.LengthSquared() + size.LengthSquared())) continue;
             bones.Append(bones.Length == 0 ? "" : ",").Append('"').Append(bone).Append("\":").Append(BoneJson(at, turn, size));
         }

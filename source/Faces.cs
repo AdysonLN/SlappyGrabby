@@ -422,7 +422,7 @@ public sealed partial class Plugin {
         // A redraw can swap to another face with precisely the same number of bones.
         var names = FaceBoneIndex(pose);
         var tongueRoot = names.TryGetValue("j_f_bero_01", out var index) && (uint)index < (uint)count
-            ? V(pose->Skeleton->ReferencePose[index].Translation) : Vector3.Zero;
+            ? ToVector(pose->Skeleton->ReferencePose[index].Translation) : Vector3.Zero;
         var knownRig = faceShapes.TryGetValue(actor, out var saved);
         var changedRig = !knownRig || saved.Rig != Skeletons.Of(pose) ||
             saved.TongueRoot != tongueRoot || saved.Offsets.Length != count;
@@ -442,7 +442,7 @@ public sealed partial class Plugin {
         using var lentLocal = Spare.Array(count, out (Vector3 At, Quaternion Turn, Vector3 Size)[] local);
         for(var i = 0; i < count; i++) {
             int p = parents[i];
-            local[i] = p >= 0 && p < i ? Relative(game[p], game[i]) : (V(game[i].Translation), Q(game[i].Rotation), V(game[i].Scale));
+            local[i] = p >= 0 && p < i ? Relative(game[p], game[i]) : (ToVector(game[i].Translation), TurnOf(game[i]), ToVector(game[i].Scale));
         }
         if(givesWay) {
             // (the game's own face, off its rest: the brows, cheeks and lips - not the lids (blinks) nor the eyes. Past a
@@ -452,8 +452,8 @@ public sealed partial class Plugin {
             for(var i = 0; i < count; i++) {
                 if(!tells[i] || parents[i] < 0 || parents[i] >= i) continue;
                 var rest = pose->Skeleton->ReferencePose[i];
-                var turned = 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(Quaternion.Normalize(local[i].Turn), Quaternion.Normalize(Q(rest.Rotation)))), 0, 1));
-                var moved = Vector3.Distance(local[i].At, V(rest.Translation));
+                var turned = 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(Quaternion.Normalize(local[i].Turn), Quaternion.Normalize(TurnOf(rest)))), 0, 1));
+                var moved = Vector3.Distance(local[i].At, ToVector(rest.Translation));
                 seen = MathF.Max(seen, MathF.Max(turned / (3.5f * MathF.PI / 180), moved / 0.0015f));
             }
             var was = m.GameFaceOn;
@@ -489,7 +489,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < count; i++) {
             if(parents[i] < 0 || parents[i] >= i || (i != closedJaw && KeepFaceBone(pose, i))) continue;
             var rest = pose->Skeleton->ReferencePose[i];
-            local[i] = (Vector3.Lerp(local[i].At, V(rest.Translation) + shape[i], show), Quaternion.Slerp(local[i].Turn, Q(rest.Rotation), show), local[i].Size);
+            local[i] = (Vector3.Lerp(local[i].At, ToVector(rest.Translation) + shape[i], show), Quaternion.Slerp(local[i].Turn, TurnOf(rest), show), local[i].Size);
         }
         // the steady face: calm to strained, by how far gone - or the style, moving
         var styled = m.Style != null;
@@ -694,8 +694,8 @@ public sealed partial class Plugin {
             // Move along the head's forward axis even while looking at a target.
             // Apply before composing the children so each iris travels with its eye.
             if(pop > .001f && (i == popLeft || i == popRight) && popHead >= 0 && popHead < i && p >= 0 && p < i) {
-                var forward = Q(result[popHead].Rotation) * Quaternion.Inverse(RestTurn(pose, popHead));
-                var inParent = Quaternion.Inverse(Q(result[p].Rotation)) * forward;
+                var forward = TurnOf(result[popHead]) * Quaternion.Inverse(RestTurn(pose, popHead));
+                var inParent = Quaternion.Inverse(TurnOf(result[p])) * forward;
                 local[i].At += Vector3.Transform(Vector3.UnitZ, inParent) * (.023f * pop);
                 local[i].Size *= 1 + .48f * pop;
             }
@@ -717,8 +717,8 @@ public sealed partial class Plugin {
         if(sign.Kind == Gesture.LipTease && names.TryGetValue("j_kao", out var head) && head < count &&
            names.TryGetValue("j_f_dlip_02_l", out var leftLip) && leftLip < count &&
            names.TryGetValue("j_f_dlip_02_r", out var rightLip) && rightLip < count) {
-            var center = (V(result[leftLip].Translation) + V(result[rightLip].Translation)) * .5f;
-            w.LowerLip = Vector3.Transform(center - V(result[head].Translation), Quaternion.Inverse(Q(result[head].Rotation)));
+            var center = (ToVector(result[leftLip].Translation) + ToVector(result[rightLip].Translation)) * .5f;
+            w.LowerLip = Vector3.Transform(center - ToVector(result[head].Translation), Quaternion.Inverse(TurnOf(result[head])));
             w.LowerLipFrame = renderFrame;
         }
         if(sign.Kind == Gesture.CheekHook && names.TryGetValue("j_kao", out var skull) && skull < count) {
@@ -726,8 +726,8 @@ public sealed partial class Plugin {
                 w.Corners[side] = null;
                 if(!names.TryGetValue("j_f_uslip_" + SideName[side], out var upper) || upper >= count ||
                    !names.TryGetValue("j_f_dslip_" + SideName[side], out var bottom) || bottom >= count) continue;
-                var middle = (V(result[upper].Translation) + V(result[bottom].Translation)) * .5f;
-                w.Corners[side] = Vector3.Transform(middle - V(result[skull].Translation), Quaternion.Inverse(Q(result[skull].Rotation)));
+                var middle = (ToVector(result[upper].Translation) + ToVector(result[bottom].Translation)) * .5f;
+                w.Corners[side] = Vector3.Transform(middle - ToVector(result[skull].Translation), Quaternion.Inverse(TurnOf(result[skull])));
             }
             w.CornerFrame = renderFrame;
         }
@@ -761,12 +761,12 @@ public sealed partial class Plugin {
                     if(influence <= .001f) continue;
                 }
                 var rest = pose->Skeleton->ReferencePose[i];
-                var restTurn = Q(rest.Rotation);
+                var restTurn = TurnOf(rest);
                 var turn = push == 1f ? d.Turn : Quaternion.Slerp(Quaternion.Identity, d.Turn, push);
                 var scale = Vector3.One + (d.Size - Vector3.One) * push;
                 // At high strength, shrinking a bone past zero would mirror its children.
                 if(m.Idle && push > 1f) scale = Vector3.Max(scale, new Vector3(.1f));
-                var wanted = (V(rest.Translation) + shape[i] + d.Move * push, Quaternion.Normalize(restTurn * turn), sizes[i] * scale);
+                var wanted = (ToVector(rest.Translation) + shape[i] + d.Move * push, Quaternion.Normalize(restTurn * turn), sizes[i] * scale);
                 local[i] = (Vector3.Lerp(local[i].At, wanted.Item1, influence), Quaternion.Slerp(local[i].Turn, wanted.Item2, influence), Vector3.Lerp(local[i].Size, wanted.Item3, influence));
             }
         }

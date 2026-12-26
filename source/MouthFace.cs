@@ -50,8 +50,8 @@ public sealed partial class Plugin {
             if(w.ShiftBone < count && w.ShiftBone < w.Result.Length) {
                 var posed = w.Result[w.ShiftBone];
                 var shown = drawn[w.ShiftBone];
-                if(posed.Rotation.W != 0 && Matrix4x4.Invert(ToMatrix(V(posed.Translation), Q(posed.Rotation), V(posed.Scale)), out var undo)) {
-                    var shift = undo * ToMatrix(V(shown.Translation), Q(shown.Rotation), V(shown.Scale));
+                if(posed.Rotation.W != 0 && Matrix4x4.Invert(ToMatrix(ToVector(posed.Translation), TurnOf(posed), ToVector(posed.Scale)), out var undo)) {
+                    var shift = undo * ToMatrix(ToVector(shown.Translation), TurnOf(shown), ToVector(shown.Scale));
                     // (only a real move: not a redraw's garbage)
                     if(float.IsFinite(shift.M11) && shift.Translation.Length() < 0.3f) w.DrawnShift = shift;
                 }

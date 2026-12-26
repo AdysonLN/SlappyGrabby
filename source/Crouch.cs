@@ -264,8 +264,8 @@ public sealed partial class Plugin {
         if(!crouchShift.TryGetValue(actor, out var s) || renderFrame - s.Frame > 3) return model;
         var before = s.Before[part];
         var after = s.After[part];
-        var turned = Quaternion.Normalize(Q(after.Rotation) * Quaternion.Conjugate(Q(before.Rotation)));
-        var moved = V(after.Translation) + Vector3.Transform(model - V(before.Translation), turned);
+        var turned = Quaternion.Normalize(TurnOf(after) * Quaternion.Conjugate(TurnOf(before)));
+        var moved = ToVector(after.Translation) + Vector3.Transform(model - ToVector(before.Translation), turned);
         if(!float.IsFinite(moved.X + moved.Y + moved.Z)) return model;
         turn = turned;
         return moved;

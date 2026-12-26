@@ -255,8 +255,8 @@ public sealed partial class Plugin {
         var part = name.Contains("sippo", StringComparison.Ordinal) ? CrouchShiftHips : CrouchShiftHead;
         var before = s.Before[part];
         var after = s.After[part];
-        var turn = Quaternion.Normalize(Q(after.Rotation) * Quaternion.Conjugate(Q(before.Rotation)));
-        var shift = Matrix4x4.CreateTranslation(-V(before.Translation)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(V(after.Translation));
+        var turn = Quaternion.Normalize(TurnOf(after) * Quaternion.Conjugate(TurnOf(before)));
+        var shift = Matrix4x4.CreateTranslation(-ToVector(before.Translation)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(ToVector(after.Translation));
         var moved = m * shift;
         return float.IsFinite(moved.M41 + moved.M42 + moved.M43) ? moved : m;
     }

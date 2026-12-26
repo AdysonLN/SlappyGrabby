@@ -39,9 +39,9 @@ public sealed partial class Plugin {
             if(boneName == null || boneName == "j_kao") continue;
             var (at, turn, size) = Relative(pose->ModelPose[p], pose->ModelPose[i]);
             var rest = pose->Skeleton->ReferencePose[i];
-            var restSize = V(rest.Scale);
-            var move = at - V(rest.Translation);
-            var delta = Quaternion.Normalize(Quaternion.Inverse(Q(rest.Rotation)) * turn);
+            var restSize = ToVector(rest.Scale);
+            var move = at - ToVector(rest.Translation);
+            var delta = Quaternion.Normalize(Quaternion.Inverse(TurnOf(rest)) * turn);
             var scale = new Vector3(restSize.X != 0 ? size.X / restSize.X : 1f, restSize.Y != 0 ? size.Y / restSize.Y : 1f, restSize.Z != 0 ? size.Z / restSize.Z : 1f);
             // (unchanged from rest: left out)
             if(move.Length() < 0.00005f && MathF.Abs(delta.W) > 0.99999f && Vector3.Distance(scale, Vector3.One) < 0.001f) continue;

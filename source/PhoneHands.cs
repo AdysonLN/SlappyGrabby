@@ -115,8 +115,8 @@ public sealed partial class Plugin {
             if(name is not ("j_kao" or "j_kosi")) continue;
             var on = BoneIndex(body, pose, name);
             if(on < 0 || on >= drawn.Length || !PeekModel(hung, i, out var now)) break;
-            var turn = Quaternion.Normalize(Q(drawn[on].Rotation) * Quaternion.Conjugate(Q(now.Rotation)));
-            var shift = Matrix4x4.CreateTranslation(-V(now.Translation)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(V(drawn[on].Translation));
+            var turn = Quaternion.Normalize(TurnOf(drawn[on]) * Quaternion.Conjugate(TurnOf(now)));
+            var shift = Matrix4x4.CreateTranslation(-ToVector(now.Translation)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(ToVector(drawn[on].Translation));
             return float.IsFinite(shift.M41 + shift.M42 + shift.M43 + shift.M11) ? shift : Matrix4x4.Identity;
         }
         return Matrix4x4.Identity;

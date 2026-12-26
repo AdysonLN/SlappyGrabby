@@ -118,7 +118,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < count; i++) game[i] = pose->ModelPose[i];
         for(var i = 0; i < count; i++) {
             int p = parents[i];
-            local[i] = p >= 0 && p < i ? Relative(game[p], game[i]) : (V(game[i].Translation), Q(game[i].Rotation), V(game[i].Scale));
+            local[i] = p >= 0 && p < i ? Relative(game[p], game[i]) : (ToVector(game[i].Translation), TurnOf(game[i]), ToVector(game[i].Scale));
         }
         using var lentTouched = Spare.Array(count, out bool[] touched);
         for(var side = 0; side < 2; side++) {
@@ -127,8 +127,8 @@ public sealed partial class Plugin {
             foreach(var d in BlinkSide[side]) {
                 if(!names.TryGetValue(d.Bone, out var i) || i >= count || parents[i] < 0 || parents[i] >= i) continue;
                 var rest = pose->Skeleton->ReferencePose[i];
-                var restTurn = Q(rest.Rotation);
-                var wanted = (V(rest.Translation) + d.Move, Quaternion.Normalize(restTurn * d.Turn), V(rest.Scale) * d.Size);
+                var restTurn = TurnOf(rest);
+                var wanted = (ToVector(rest.Translation) + d.Move, Quaternion.Normalize(restTurn * d.Turn), ToVector(rest.Scale) * d.Size);
                 local[i] = (Vector3.Lerp(local[i].At, wanted.Item1, weight), Quaternion.Slerp(local[i].Turn, wanted.Item2, weight), Vector3.Lerp(local[i].Size, wanted.Item3, weight));
                 touched[i] = true;
             }

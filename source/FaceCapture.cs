@@ -108,9 +108,9 @@ public sealed partial class Plugin {
             if(p < 0 || p >= i) continue;
             var (at, turn, size) = Relative(pose->ModelPose[p], pose->ModelPose[i]);
             var rest = pose->Skeleton->ReferencePose[i];
-            var restSize = V(rest.Scale);
-            var move = at - V(rest.Translation);
-            var delta = Quaternion.Normalize(Quaternion.Inverse(Q(rest.Rotation)) * turn);
+            var restSize = ToVector(rest.Scale);
+            var move = at - ToVector(rest.Translation);
+            var delta = Quaternion.Normalize(Quaternion.Inverse(TurnOf(rest)) * turn);
             if(!float.IsFinite(move.LengthSquared()) || !float.IsFinite(delta.W)) continue;
             d[o] = move.X; d[o + 1] = move.Y; d[o + 2] = move.Z;
             d[o + 3] = delta.X; d[o + 4] = delta.Y; d[o + 5] = delta.Z; d[o + 6] = delta.W;

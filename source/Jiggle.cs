@@ -437,7 +437,7 @@ public sealed partial class Plugin {
             var spinMost = MathF.Max(spec.SpinTaken, spec.SpinGiven) * 1.5f * MathF.PI / 180;
             var spin = spinMost * MathF.Tanh(part.Spin / spinMost) * strength;
             var result = start;
-            var turn = DpsQ(start);
+            var turn = TurnOf(start);
             var moved = at;
             if(spec.Kind == JiggleKind.Butt) {
                 var slide = BoneSpring.SoftLimit(lag, spec.Most) * strength;
@@ -460,7 +460,7 @@ public sealed partial class Plugin {
             if(!float.IsFinite(turn.W + turn.X + moved.X + moved.Y + moved.Z)) continue;
             if(LoggingOn) {
                 // (debug: a snap - drawn this frame much further off from last frame than the frames before moved)
-                var startTurn = DpsQ(start);
+                var startTurn = TurnOf(start);
                 var shownAngle = 2f * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(Quaternion.Normalize(turn), Quaternion.Normalize(startTurn))), 0f, 1f)) * 180f / MathF.PI;
                 var shownSlide = Vector3.Distance(moved, at);
                 var change = MathF.Abs(shownAngle - part.ShownAngle) + MathF.Abs(shownSlide - part.ShownSlide) * 400f;   // (1 cm counted as 4 degrees)
@@ -479,14 +479,14 @@ public sealed partial class Plugin {
             // a breast's: carried along, turned round it)
             JiggleWrite(actor, pose, index, bone, start, result);
             if(spec.Kind == JiggleKind.Breast) {
-                var carry = Quaternion.Normalize(turn * Quaternion.Inverse(DpsQ(start)));
+                var carry = Quaternion.Normalize(turn * Quaternion.Inverse(TurnOf(start)));
                 foreach(var c in JiggleBelow(pose, index)) {
                     var child = BoneAt(pose, c, hkaPose.PropagateOrNot.DontPropagate);
                     if(child == null) continue;
                     var childStart = JiggleStart(pose, c, *child);
                     var childResult = childStart;
                     var childAt = at + Vector3.Transform(ToVector(childStart.Translation) - at, carry);
-                    var childTurn = Quaternion.Normalize(carry * DpsQ(childStart));
+                    var childTurn = Quaternion.Normalize(carry * TurnOf(childStart));
                     if(!float.IsFinite(childAt.X + childAt.Y + childAt.Z + childTurn.W)) continue;
                     childResult.Translation.X = childAt.X; childResult.Translation.Y = childAt.Y; childResult.Translation.Z = childAt.Z;
                     childResult.Rotation.X = childTurn.X; childResult.Rotation.Y = childTurn.Y; childResult.Rotation.Z = childTurn.Z; childResult.Rotation.W = childTurn.W;
