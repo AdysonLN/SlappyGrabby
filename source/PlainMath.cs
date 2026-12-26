@@ -65,10 +65,9 @@ internal static class PlainMath {
     }
 
     internal static float TurnToward(float from, float to, float most) {
-        var d = to - from;
-        while(d > MathF.PI) d -= 2 * MathF.PI;
-        while(d < -MathF.PI) d += 2 * MathF.PI;
-        return from + Math.Clamp(d, -most, most);
+        // A whole turn can be too small to change a huge angle.
+        var d = AngleDelta(to, from);
+        return float.IsFinite(d) ? from + Math.Clamp(d, -most, most) : from;
     }
 
     internal static Vector2 Pitch(float angle, Vector2 v) {   // (a positive angle: forward and down)
