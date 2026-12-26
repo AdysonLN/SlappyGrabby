@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, and leaning to a spot at `5bbccbb1`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, and voices and a DPS's sounds at `eb6fa20c`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -118,7 +118,8 @@ It had 1851 lines in `4787f92` and has 184 now.
 |---|---|---|
 | `CrashTrace.cs` | `CrashNote.cs`, another design: a small file that survives the process | `695ef3a` |
 | `ShaftCollide.cs` | `SoftLog.cs` has the recording; body collision is out, it was switched off for everyone | `850081d`, `69ac20e` |
-| `ClimaxBeat.cs` | Its pace is in `SoundDemo.cs` | `7e7d97e` |
+| `ClimaxBeat.cs` | Its pace is in `DpsSounds.cs`, in `SoundDemo.cs` before | `7e7d97e`, `a4a05b8f` |
+| `Moans.cs`, `MoanDynamics.cs`, `MoanCues.cs`, `SoundDemo.cs` | `Voices.cs`, `MoanVoice.cs`, `VoiceTakes.cs`, `RecordedSounds.cs`. `SoundDemo.cs`'s strokes, throbs and heartbeat are in `DpsSounds.cs` | `fa963937`, `2fc2b30a` |
 | `HeadLook.cs` | Out, it was off by a constant; `WrapPi` is in `WalkWithPair.cs` | `f23c234`, `ef94366` |
 | `FreezeTest.cs` | Out; its position and rotation hooks are in `HeldPlayers.cs` | `d5d6948`, `5144956` |
 | The floor watch in `FloorProbe.cs` (`/slappy floor`) | Out; the file stays for what a copy stands on. `/slappy test floor` is another thing and stays | `522fa41` |
@@ -179,6 +180,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | A DPS's spots and bend | `HoleSpots`, `SpotDefaults`; `DpsBend` (the class `DpsBender`), `ShaftAfter`, `ShaftPath`, `ShaftBones`, `DpsRecording`. `DpsProp.cs` is the class `TestToy`; `StandInBones` is out of it |
 | The toy remote's toys on bodies | `RemoteToyModels`. `RemoteToyProps.cs` is the class `ToysOnBodies` |
 | A mouth brought to a spot | `Leaning` (out of `Kiss.cs`), `LegSolver` (out of `KissLegs.cs`) |
+| Voices and a DPS's sounds | `Voices`, `MoanVoice`, `VoiceTakes`, `RecordedSounds` (four old files, renamed), `Tally`, `DpsSoundRows`, `ClimaxTimes`. `DpsSounds.cs` and `Plaps.cs` are classes of those names |
 | Measured bodies | `MeasuredBodies`, `MeasuredParts`, `MeasuredWhat` (the class `MeasuredBodies`), `MeasuredSpots`, `MeasuredTips`. `PenisMeasure` is a class of its own now |
 | Drawing in the game's picture | `Overlay` (the hook and when it is drawn), `OverlaySlots` (what there is to draw), `OverlayGate` (whether it may), `OverlaySwap`, `GhostKept` (a hand's ghost) |
 | Files on disk | `WrittenFiles`, `PackFolder`, `ModPaths` |
@@ -231,7 +233,8 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `ResetIcon("X")`, `ResetIconMine("X")` | `ResetIcon(config, "X")`, `ResetIcon(mainConfig, "X")` | `3930b12`, `feadfb2` |
 | `DpsSectionIsDefault(n)`, `DpsSectionReset(n)` | The same with `config, MineToo` | `3930b12` |
 | `DangleState()`, `JiggleState()`, `MoanState()` and nine more | The same with the settings to write: [architecture.md, 5.24](architecture.md#524-whose-settings-the-states-writers-take). One you add for DPS settings goes into `HandsState` and `RebuildStyle` | `1ba102f` |
-| `MyVoiceMale()`, `MyMoanVoice()`, `MyCumStyle()`, `OralMine()`, `RateNow(kind)`, `BellyFillSent` | The same with `config`: `RateNow(kind, config)`, `BellyFillSent(config)` | `1ba102f` |
+| `MyCumStyle()`, `OralMine()`, `RateNow(kind)`, `BellyFillSent` | The same with `config`: `RateNow(kind, config)`, `BellyFillSent(config)` | `1ba102f` |
+| `MyVoiceMale()`, `MyMoanVoice()` | `Voices.MaleIn(config)`, `Voices.FamilyIn(config)` | `1ba102f`, `a4a05b8f` |
 | `plugin.clock`, `plugin.lastDt`, `Plugin.SafeNormal`, `Plugin.M3` and the like | `clock`, `lastDt`, `SafeNormal`, `FaceMath.M3`: no longer `Plugin`'s, by name alone everywhere. All of them: [architecture.md, 5.21](architecture.md#521-what-everybody-borrows) | `7f26918` to `feadfb2` |
 | `RpSmokeStep`, `RpHear`, `RpEffects(scene)`, `UpdateRpLoops`, `RpSmokeAny` | `propEffects`: `Step`, `Hear`, `Flash`, `Loops`, `Any` | `0dca877` |
 | `RpEffectsClear`, `RpSmokeClear` | `propEffects.Clear()`. The lips are `propFaces.Clear()`'s | `0dca877` |
@@ -298,6 +301,17 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `Plugin.KissUnit`, `Plugin.KissMouth` | The same names in `Leaning`, by name alone as before | `381b7d93` |
 | `Plugin.KissLegs`, `Plugin.KissSide`, `SideSolve`, `SideReach` and the other `Side...` | The same names in `LegSolver`, by name alone as before | `d47ecf54` |
 | `CarryReachOnce(pose, body, scratch, ...)` | The set of bones it touches in place of the scratch | `f4e2437c` |
+| `MoanImpact(...)`; `moanPeaks.Enqueue(...)`; `moanPace`, `moanPaced` set | `voices`: `Impact(...)`; `Peak(who, start, receiver)`; `Pace(group, often, coming)`, `Unpace()` | `a4a05b8f` |
+| `VoiceMaleOf(who)`, `HeadWorld(who)`, `faceActivity` | `voices.MaleOf(who)`, `Voices.HeadAt(who)`, `voices.Activity` | `a4a05b8f` |
+| Somebody new who should moan, added to `inIt` in `UpdateMoans` (`Moans.cs`) | The same place, `UpdateMoans` in `Plugin.cs` | `a4a05b8f` |
+| `CountImpact`, `CountSuck`; `config.StatStrokesGiven++` with `statsUnsaved = true` | `tally`: `Impact`, `Suck`, `Stroke` | `a4a05b8f` |
+| `PlayPlap(...)`, `PlapSettingsOf(who).Echo`, `PlapState`, `ReceivePlap` | `plaps.Play(...)`, `plaps.Echo(who)`, `Plaps.State`, `Plaps.Receive` | `a4a05b8f` |
+| `MoanState`, `ReceiveMoan` | `Voices.State`, `Voices.Receive` | `a4a05b8f` |
+| `DemoThrustNote`, `DemoStrokeNote(hold)`, `DemoFingerNote(hold)` | `dpsSounds`: `Thrust`, `Stroke(...)`, `Finger(...)`; the caller says whether it is a finger, and whether it strokes | `a4a05b8f` |
+| `DpsSoundPlay(0, DpsHeartSound, ...)` | `dpsSounds.Heart(volume)` | `a4a05b8f` |
+| `DpsSoundSettings`, `DrawMoans`, `SoundFarSlider`; `OptionsWindow.SoundLit` | `soundRows`: `Own`, `Moans`, `Far`; `DpsSoundRows.Lit` | `2fc2b30a`, `a4a05b8f` |
+| `MoanTakes(family)`, `Plugin.HeardWithin` | `VoiceTakes.Count(family)`, `Sounds.HeardWithin` | `a4a05b8f` |
+| `DemoWhen`, `DemoSound`, `SoundDemoSet`: sets of several kinds, by speed, for going all the way in or out | Nothing: no sound went by them. `SoundDemoSet` was in no setting | `a4a05b8f` |
 | `RpHelpSpot(on)` | `on.Spot` | `b064ed9` |
 | `Plugin.RpHowOf` and the other statics of `RpGrip.cs` and `RpTopHold.cs` | The same names in `GripWork`, by name alone as before | `0075f30` |
 | `Plugin.RpHow`, `Plugin.RpHoldKind`, `Plugin.RpHandForm`, `Plugin.RpGripped` | Types of their own, `RpGrip.cs` | `0075f30` |
@@ -317,7 +331,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `Measured...` and `RequestMeasure`, `PenisShown` in `Plugin` | The same names in `MeasuredBodies` and `PenisMeasure` | `0194564` |
 | `DpsAnal(from, on, which)` | `scene.Dps.Anal(from, on, which)` | `285539f` |
 | `FightDummyStart`, `UpdateFightDummy` | A fight with an actor of yours: `FightSparring.cs` | `aa43b20` |
-| `UpdateClimaxBeat`, `HeartbeatPreview` | Nothing. The pace is in `SoundDemo.cs` (`7e7d97e`) | `57a0c8c` |
+| `UpdateClimaxBeat`, `HeartbeatPreview` | Nothing. The pace is in `DpsSounds.cs` | `57a0c8c` |
 | `StopPet`, `MinionHover`, `UpdatePetPick`, `ApplyPet` | Nothing: petting minions was commented out at its only call | `823be19`, `31cd34c` |
 | `ShowGameUi` | Nothing | `224f9d9` |
 | `EmitterWorld`, `FreeShotPieceIndex` | Nothing: neither was reachable | `86c6240`, `d7dc541` |
@@ -778,6 +792,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) and 4.1 (`Arms`) have landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.4f (`ToysOnBodies`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5g (`OpenMouths`, `OpenHoles`), 6.5i (`LineUps`, `DpsSpeeds`, `SceneAligns`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`), 6.6d (`LegSolver`, `Leaning`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) and 4.1 (`Arms`) have landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.4f (`ToysOnBodies`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5c (`Voices`, `DpsSounds`, `Plaps`, `Tally`), 6.5g (`OpenMouths`, `OpenHoles`), 6.5i (`LineUps`, `DpsSpeeds`, `SceneAligns`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`), 6.6d (`LegSolver`, `Leaning`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).
