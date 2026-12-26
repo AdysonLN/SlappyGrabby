@@ -153,6 +153,49 @@ public sealed partial class Plugin {
     private Vector3 lastSelfAt;
     private bool hadSelfAt;
 
+    private Vector3 OwnVelocity => selfVelocity;
+    private bool OwnJumping => selfJumping;
+    private bool ByTail(nint who) => tailLedNow.Contains(who);
+
+    // HeldPlayers asks about the real character alone. An actor's offset stays off for their copy too.
+    private bool IsLed(nint who) => led.ContainsKey(who);
+    private bool Leads(nint who) => IsLed(LedKey(who));
+    private Vector3? SpotOf(nint who) => led.TryGetValue(LedKey(who), out var l) ? l.At : null;
+
+    private void LeadSpots(List<(nint Who, Vector3 At, bool FaceToFace)> spots) {
+        foreach(var (who, l) in led) {
+            if(l.Releasing || l.External) continue;   // (the one leading you, as a copy: not yours to lead)
+            // (dragged by the tail: they face away from you - told as face to face, which turns them round from your way;
+            // standing, not - they stay facing as they are)
+            spots.Add((who, l.At, l.FaceToFace || (l.ByTail && l.TailPulled)));
+        }
+    }
+
+    private void YankStep(nint who, float by) {
+        if(led.TryGetValue(LedKey(who), out var l)) l.YankPull = by;
+    }
+
+    private void TurnLedTo(nint who, float facing) {
+        if(led.TryGetValue(who, out var l)) l.Facing = facing;
+    }
+
+    private void ForgetLed(nint who) => led.Remove(who);
+
+    private void LetGo(nint who, nint real) {
+        if(led.TryGetValue(who, out var l)) l.Releasing = true;
+        // (not taken again by itself when you come back or dismount, even with the hold hands key toggled on)
+        retakes.RemoveAll(r => r.Real == real);
+        if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
+    }
+
+    private void LetGoLed() {
+        foreach(var l in led.Values) if(!l.Watch) l.Releasing = true;
+    }
+
+    private void LetGoLeader() {
+        foreach(var l in led.Values) if(l.External && !l.Watch) l.Releasing = true;
+    }
+
     /// <summary>Every frame (UI thread): the ones you lead by the hand. They're held by the hand, not glued to you: they
     /// keep about the distance they were at (pulled along when you go further, not swung round when you turn), face the
     /// way you do, and walk forward / back / sideways by how they actually move.</summary>
@@ -645,8 +688,7 @@ public sealed partial class Plugin {
     private Dictionary<uint, string>? timelineKeys;
     private ushort lastSwim;
 
-    /// <summary>An animation's name (its ActionTimeline key, e.g. "normal/idle").</summary>
-    private string TimelineKey(uint id) {
+    private IReadOnlyDictionary<uint, string> TimelineNames() {
         if(timelineKeys == null) {
             timelineKeys = new Dictionary<uint, string>();
             try {
@@ -654,8 +696,11 @@ public sealed partial class Plugin {
                     timelineKeys[row.RowId] = row.Key.ExtractText();
             } catch(Exception e) { Log.Warning($"[lead] couldn't read the animation names: {e}"); }
         }
-        return timelineKeys.TryGetValue(id, out var key) ? key : string.Empty;
+        return timelineKeys;
     }
+
+    /// <summary>An animation's name (its ActionTimeline key, e.g. "normal/idle").</summary>
+    private string TimelineKey(uint id) => TimelineNames().TryGetValue(id, out var key) ? key : string.Empty;
 
     // ---- the ground: everyone led stands on their own (stairs, ramps) - not at your height
     private float selfGround, selfAboveGround;

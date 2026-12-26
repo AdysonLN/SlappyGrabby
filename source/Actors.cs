@@ -185,7 +185,7 @@ public sealed partial class Plugin {
     /// yours then, not its offset's.</summary>
     private bool ActorLed(nint who) {
         if(who == 0) return false;
-        if(IHoldHandOf(who) || MyLeashOn(who) || led.ContainsKey(LedKey(who))) return true;
+        if(IHoldHandOf(who) || MyLeashOn(who) || Leads(who)) return true;
         return carrying.CarryTarget(who);
     }
 
@@ -342,7 +342,7 @@ public sealed partial class Plugin {
                 if((ulong)chara->TargetId != wanted) chara->TargetId = wanted;
             }
             // (hand in hand, leashed, carried: where it is is yours - its own offset gone)
-            var walked = led.ContainsKey(LedKey(a.Address));
+            var walked = Leads(a.Address);
             if((a.Offset != Vector3.Zero || a.Turn != 0f || a.Crouch != 0f) && ActorLed(a.Address)) { a.Offset = Vector3.Zero; a.Turn = 0f; a.Crouch = 0f; }
             // (locked into an animation: kept in it - but walked along, its walk)
             if(!walked) actorAnimations.Keep(a, chara);

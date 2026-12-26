@@ -283,7 +283,7 @@ public sealed partial class Plugin {
         }
         // (yours: a step toward you, and turning to you)
         if(SelfActor() is { } self && self.Address == holder) {
-            if(led.TryGetValue(LedKey(leashed), out var l)) l.YankPull = config.LeashYankStep;   // (only taken while you're walking)
+            YankStep(leashed, config.LeashYankStep);   // (only taken while you're walking)
             yankCount++;
             yankTo = leashed;
             Log.Information($"[leash] yank - {Who(leashed)}");
@@ -300,12 +300,11 @@ public sealed partial class Plugin {
         if(yankAnimFor == wanted) return yankAnimId;
         yankAnimFor = wanted;
         yankAnimId = 0;
-        TimelineKey(0);   // (the names read in)
-        if(timelineKeys == null) return 0;
-        foreach(var (id, key) in timelineKeys) if(string.Equals(key, wanted, StringComparison.OrdinalIgnoreCase) && id <= ushort.MaxValue) { yankAnimId = (ushort)id; break; }
+        var names = TimelineNames();
+        foreach(var (id, key) in names) if(string.Equals(key, wanted, StringComparison.OrdinalIgnoreCase) && id <= ushort.MaxValue) { yankAnimId = (ushort)id; break; }
         if(yankAnimId == 0 && string.IsNullOrEmpty(config.LeashYankAnim)) {
             var best = int.MaxValue;
-            foreach(var (id, key) in timelineKeys) {
+            foreach(var (id, key) in names) {
                 if(id > ushort.MaxValue) continue;
                 var k = key.ToLowerInvariant();
                 var score = k.Contains("landing") && (k.Contains("damage") || k.Contains("dmg")) ? 0
@@ -320,9 +319,9 @@ public sealed partial class Plugin {
     /// <summary>(Dev) the game's animations whose names have this in them (at most this many).</summary>
     internal List<(uint Id, string Key)> FindAnimations(string part, int most) {
         var found = new List<(uint, string)>();
-        TimelineKey(0);
-        if(timelineKeys == null || part.Length < 2) return found;
-        foreach(var (id, key) in timelineKeys) {
+        var names = TimelineNames();
+        if(part.Length < 2) return found;
+        foreach(var (id, key) in names) {
             if(key.Length == 0 || !key.Contains(part, StringComparison.OrdinalIgnoreCase)) continue;
             found.Add((id, key));
             if(found.Count >= most) break;
@@ -537,7 +536,7 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is { } me && TypePart(leashCarrySkin) != "plug") soundPlayer.Play("clip_click", me.Position + Vector3.UnitY * 1.1f);
         // (where it goes is well below your hand - a minion on the ground: you kneel down to it - the game's own /kneel,
         // everyone sees it; moving gets you up)
-        if(config.LeashKneel && Objects.LocalPlayer is { } kneeler && selfVelocity.Length() < 0.4f &&
+        if(config.LeashKneel && Objects.LocalPlayer is { } kneeler && OwnVelocity.Length() < 0.4f &&
            PickedClip(who, out var clipAt) && FistPoint(kneeler.Address, 1 - LeashHandleSide, out var handAt, out _) &&
            clipAt.Y < handAt.Y - config.LeashKneelBelow) {
             Log.Information($"[leash] kneeling to clip it on ({handAt.Y - clipAt.Y:0.00} m below the hand)");
@@ -575,18 +574,18 @@ public sealed partial class Plugin {
     private unsafe void TurnToFaceYou(nint who, Vector3 you, float dt, bool away = false) {
         var obj = (GameObjectStruct*)who;
         if(obj->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc && IsPair(who)) return;
-        if(obj->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc && obj->ObjectIndex < 200 && !led.ContainsKey(who)) return;   // (a real player: the server puts them back)
+        if(obj->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc && obj->ObjectIndex < 200 && !IsLed(who)) return;   // (a real player: the server puts them back)
         if(!leashTurned.ContainsKey(who)) leashTurned[who] = obj->Rotation;
         var to = Horizontal(you - (Vector3)obj->Position);
         if(to.LengthSquared() < 1e-4f) return;
         var facing = TurnToward(obj->Rotation, MathF.Atan2(to.X, to.Z) + (away ? MathF.PI : 0), 5f * dt);
         obj->SetRotation(facing);
-        if(led.TryGetValue(who, out var l)) l.Facing = facing;
+        TurnLedTo(who, facing);
     }
 
     /// <summary>You turned toward someone (standing still - walking, the game turns you the way you go).</summary>
     private unsafe void TurnYouToward(nint who, float dt) {
-        if(Objects.LocalPlayer is not { } self || selfVelocity.Length() > 0.4f) return;
+        if(Objects.LocalPlayer is not { } self || OwnVelocity.Length() > 0.4f) return;
         var me = (GameObjectStruct*)self.Address;
         var to = Horizontal((Vector3)((GameObjectStruct*)who)->Position - (Vector3)me->Position);
         if(to.LengthSquared() < 1e-4f) return;
@@ -688,8 +687,8 @@ public sealed partial class Plugin {
                     draw.AddText(there + new Vector2(8, -8), colour, label);
                 }
                 // (where they really stand now, if on this one: a dot joined to the spot)
-                if(taken != null && led.TryGetValue(LedKey(taken.Actor), out var l) &&
-                   GameGui.WorldToScreen(l.At, out var now) && GameGui.WorldToScreen(spot, out var target))
+                if(taken != null && SpotOf(taken.Actor) is { } actual &&
+                   GameGui.WorldToScreen(actual, out var now) && GameGui.WorldToScreen(spot, out var target))
                     draw.AddLine(now, target, Dalamud.Bindings.ImGui.ImGui.GetColorU32(new Vector4(1, 1, 1, 0.5f)), 1f);
             }
     }

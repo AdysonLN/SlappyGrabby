@@ -519,7 +519,7 @@ public sealed partial class Plugin {
         }),
         new("ways of holding hands", holdPoses.State),
         new("lead", LeadState),
-        new("claims", text => text.Append(",\"lc\":").Append(claimCount)),
+        new("claims", text => text.Append(",\"lc\":").Append(ClaimCount)),
         new("hands' consent", HandConsentState),
         new("leashes' consent", consents.LeashConsentState),
         new("letting go", text => text.Append(",\"lg\":").Append(letGoCount)),

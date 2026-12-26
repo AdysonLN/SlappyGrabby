@@ -1460,7 +1460,7 @@ public sealed partial class Plugin {
                     var lateral = Vector2.Dot(flat, new Vector2(ahead.Y, -ahead.X));   // (+: your left)
                     // (let go: taken again only once they're well over on that hand's side - not right at the edge)
                     var acrossMost = TailAcrossYou - (hold.Away ? TailAcrossBack : 0f);
-                    if((side == 0 ? lateral > -acrossMost : lateral < acrossMost) || (local && tailLedNow.Contains(hold.Actor))) turnedAway = 0;
+                    if((side == 0 ? lateral > -acrossMost : lateral < acrossMost) || (local && ByTail(hold.Actor))) turnedAway = 0;
                 }
             }
             if(def.Kind == ZoneKind.Hand && hold.Joined.MeetOnBody) turnedAway = 0;

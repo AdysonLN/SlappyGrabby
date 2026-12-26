@@ -171,8 +171,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         store = new SettingsStore(Interface.ConfigFile.FullName, () => actorSettings!.ToSave(), SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         var kissStances = new Dictionary<nint, KissStance>();
         scene = new Scene(kissStances, handsPosedNow);
-        holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld),
-            remotes.Values, who => companions!.PairOfCopy(who), who => bothFaceNow.Add(LedKey(who)));
+        holds = new Holds(RemoteFor, ForgetLed, hold => StartGrip(hold, hold.Part.SurfaceWorld),
+            remotes.Values, who => companions!.PairOfCopy(who), FaceNow);
         holdPoses = new HoldPoses(holds, GposeOriginalOf, who => companions!.PairOfCopy(who), RemoteFor, IdentOf);
         carryPoser = new CarryPoser(scene, new(who => companions!.PairOfCopy(who), GposeCopyOf, who => companions!.CopyOf(who, swappedOnly: true)),
             new(CarryPhoneSide, who => phonePlaced.TryGetValue(who, out var placed) ? placed : null, PlacePhone, NoteLowered),
@@ -286,7 +286,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var penumbra = new ActorPenumbra();
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
-        heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, led.ContainsKey, companions.CloneSay);
+        heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, IsLed, companions.CloneSay);
         walker = new Walker(mainConfig, Save, new(() => config, () => press is { Approaching: true }, ClaimLead), SelfSwim, companions.CloneSay);
         measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, DpsHoleFor, DpsHoleWorld);
         leashPoints = new LeashPoints(whose, skinNow, measuredSpots, creatures);

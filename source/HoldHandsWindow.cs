@@ -113,6 +113,17 @@ public sealed partial class Plugin {
     private double holdSwapUntil;   // (two swapped over: they're walked round to their new sides till then)
     private readonly System.Collections.Generic.Dictionary<nint, float> holdSwapSide = ByAddress.Map<float>();   // (...each one's new side: 1 your left, -1 your right)
 
+    private void FaceNow(nint who) => bothFaceNow.Add(LedKey(who));
+
+    private void StartSideSwap() => holdSwapUntil = clock.Elapsed.TotalSeconds + 4;
+
+    private void SwapSide(nint who, int side, bool now = false) {
+        var key = LedKey(who);
+        var to = side == 0 ? 1f : -1f;
+        holdSwapSide[key] = to;
+        if(now && led.TryGetValue(key, out var l)) l.Side = to;
+    }
+
     /// <summary>The two hands' people swapped over (or one moved to the other hand): each walks round to their new side.</summary>
     private void SwapHoldSlots() {
         var people = new nint[2];
@@ -145,10 +156,9 @@ public sealed partial class Plugin {
             var hold = HandHold.RetakeHand(s, who, ZoneDef.HandZone(1 - s), was);
             hands.Take(s, hold);
             StartGrip(hold, hold.Part.SurfaceWorld);
-            holdSwapSide[LedKey(who)] = s == 0 ? 1f : -1f;
-            if(led.TryGetValue(LedKey(who), out var l)) l.Side = s == 0 ? 1f : -1f;
+            SwapSide(who, s, now: true);
         }
-        holdSwapUntil = clock.Elapsed.TotalSeconds + 4;
+        StartSideSwap();
         Log.Trace("hands", "holding hands: swapped sides");
     }
 
@@ -217,8 +227,8 @@ public sealed partial class Plugin {
             var hold = HandHold.TakeHand(s, swapperReal, theirAt);
             hands.Take(s, hold);
             StartGrip(hold, hold.Part.SurfaceWorld);
-            holdSwapSide[LedKey(swapperReal)] = s == 0 ? 1f : -1f;
-            holdSwapUntil = clock.Elapsed.TotalSeconds + 4;
+            SwapSide(swapperReal, s);
+            StartSideSwap();
             return;
         }
     }
@@ -230,8 +240,8 @@ public sealed partial class Plugin {
         hands.Drop(from);
         hands.Take(to, hold);
         StartGrip(hold, hold.Part.SurfaceWorld);
-        holdSwapSide[LedKey(was.Actor)] = to == 0 ? 1f : -1f;
-        holdSwapUntil = clock.Elapsed.TotalSeconds + 4;
+        SwapSide(was.Actor, to);
+        StartSideSwap();
     }
 
     internal bool HoldSwapping {

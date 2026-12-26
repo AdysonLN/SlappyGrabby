@@ -13,6 +13,8 @@ public sealed partial class Plugin {
     private bool followingPair;           // (last frame: walking after a pair)
     private nint followedOwner;           // (...that pair)
 
+    private int ClaimCount => claimCount;
+
     /// <summary>Added to your state: whom you walk after now - a chain's next one along follows you, not the other way.</summary>
     private string FollowState() {
         if(!followingPair || followedOwner == 0) return string.Empty;

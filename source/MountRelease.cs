@@ -33,9 +33,7 @@ public sealed partial class Plugin {
             var real = Real(h.Actor);
             if(!selfMounted && !Mounted(real)) continue;
             h.LetGo(HandRelease.HandsParted);
-            if(led.TryGetValue(h.Actor, out var l)) l.Releasing = true;
-            retakes.RemoveAll(r => r.Real == real);   // (not taken again by itself on dismounting)
-            if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
+            LetGo(h.Actor, real);
             ended.Add(NameOf(real));
         }
         foreach(var line in new List<LeashLine>(leashLines)) {

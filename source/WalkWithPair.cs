@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
@@ -411,7 +412,10 @@ public sealed partial class Plugin {
         if(leaderCopyOffset is not { } eased || Vector3.Distance(eased, offset) > 2f) eased = offset;
         else eased = Vector3.Lerp(eased, offset, 1 - MathF.Exp(-dt * 8));
         leaderCopyOffset = eased;
-        var want = me + meStep + eased;
+        PlaceLeader(owner, realLeader, obj, lead, me + meStep + eased, dt);
+    }
+
+    private unsafe void PlaceLeader(nint owner, nint realLeader, GameObjectStruct* obj, LeadInfo lead, Vector3 want, float dt) {
         if(!led.TryGetValue(owner, out var l) && !led.TryGetValue(realLeader, out l)) {
             if(owner != realLeader) return;   // (a copy with nothing leading it: being let go of)
             l = new LedOne {
@@ -453,7 +457,7 @@ public sealed partial class Plugin {
     }
 
     private void EndLeaderCopy() {
-        foreach(var l in led.Values) if(l.External && !l.Watch) l.Releasing = true;
+        LetGoLeader();
         leaderCopyOffset = null;
     }
 
@@ -533,7 +537,7 @@ public sealed partial class Plugin {
         var text = new System.Text.StringBuilder();
         var told = 0;
         var turning = SelfTurning() != 0 ? 1 : 0;
-        var movingNow = selfVelocity.LengthSquared() > 0.09f ? 1 : 0;
+        var movingNow = OwnVelocity.LengthSquared() > 0.09f ? 1 : 0;
         void Tell(nint who, Vector3 spot, bool faceToFace, bool isLed, bool calling = false) {
             var to = IdentOf(who);
             if(to.Length == 0) { LeadWhy(who, "a pair, but not known as a player here - not told"); return; }
@@ -541,28 +545,27 @@ public sealed partial class Plugin {
             told++;
             if(text.Length > 0) text.Append(',');
             text.Append("{\"to\":\"").Append(to).Append("\",\"p\":[").Append(F(spot.X)).Append(',').Append(F(spot.Y)).Append(',').Append(F(spot.Z))
-                .Append("],\"v\":[").Append(F(selfVelocity.X)).Append(',').Append(F(selfVelocity.Z)).Append("],\"w\":").Append(Walker.WalkToggleOn() ? 1 : 0).Append(",\"j\":").Append(selfJumping ? 1 : 0)
+                .Append("],\"v\":[").Append(F(OwnVelocity.X)).Append(',').Append(F(OwnVelocity.Z)).Append("],\"w\":").Append(Walker.WalkToggleOn() ? 1 : 0).Append(",\"j\":").Append(OwnJumping ? 1 : 0)
                 .Append(",\"r\":").Append(F(self.Rotation)).Append(",\"f\":").Append(faceToFace ? 1 : 0)
                 .Append(",\"t\":").Append(turning).Append(",\"mv\":").Append(movingNow).Append(",\"ld\":").Append(isLed ? 1 : 0).Append(",\"a\":").Append(SelfMoveTimeline()).Append(",\"dr\":").Append(F(SelfDrawnYaw(self.Rotation)))
                 .Append(",\"m\":[").Append(F(self.Position.X)).Append(',').Append(F(self.Position.Y)).Append(',').Append(F(self.Position.Z)).Append(']')
                 .Append(calling ? ",\"c\":1}" : "}");
         }
-        foreach(var (who, l) in led) {
-            if(l.Releasing || l.External) continue;   // (the one leading you, as a copy: not yours to lead)
+        using var lent = Spare.List(out List<(nint Who, Vector3 At, bool FaceToFace)> spots);
+        LeadSpots(spots);
+        foreach(var (who, at, face) in spots) {
             if(!IsPair(who)) {
                 // (a player who isn't your pair: they can't be told - but your pairs watching are, so on their screens
                 // they walk with you too, as on yours)
-                if(IsPlayer(who)) Tell(who, l.At, l.FaceToFace || (l.ByTail && l.TailPulled), true);
+                if(IsPlayer(who)) Tell(who, at, face, true);
                 else LeadWhy(who, "not a synced pair - not told where to walk");
                 continue;
             }
-            // (dragged by the tail: they face away from you - told as face to face, which turns them round from your way;
-            // standing, not - they stay facing as they are)
-            Tell(who, l.At, l.FaceToFace || (l.ByTail && l.TailPulled), true);
+            Tell(who, at, face, true);
         }
         // holding a pair's hand, not walked off yet: where they stand (so they turn with you on the spot)
         foreach(var h in hands) {
-            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || led.ContainsKey(h.Actor) || !ObjectAlive(h.Actor) || !IsPair(h.Actor) || !consents.HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
+            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || IsLed(h.Actor) || !ObjectAlive(h.Actor) || !IsPair(h.Actor) || !consents.HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
             if(text.ToString().Contains(IdentOf(h.Actor))) continue;   // (both hands: once)
             Tell(h.Actor, ((GameObjectStruct*)h.Actor)->Position, holds.HoldsBoth(self.Address, h.Actor), false);
         }

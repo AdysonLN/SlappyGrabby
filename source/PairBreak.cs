@@ -48,11 +48,7 @@ public sealed partial class Plugin {
                     retake.Holds.Add((h.Side, h.Zone));   // (dragged by the tail: that hand lets go of it too - TailDrag.cs)
                     h.LetGo(HandRelease.HandsParted);
                 }
-            if(led.TryGetValue(who, out var l)) l.Releasing = true;
-            // (just let go - not taken again by itself when you come back: the hold hands key does that, if you want;
-            // and that key, if it's on toggle with them, goes off)
-            retakes.RemoveAll(r => r.Real == real);
-            if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; }
+            LetGo(who, real);
             companions.CloneSay($"the one you lead got stuck {StuckFar:0.#} m+ behind - let go");
         }
     }

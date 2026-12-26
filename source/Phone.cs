@@ -220,7 +220,7 @@ public sealed partial class Plugin {
         var scale = MathF.Max(rootScale.Y, 0.01f);
         var wanted = phoneOffset;
         var me = (GameObjectStruct*)self.Address;
-        var still = selfVelocity.Length() < 0.4f;
+        var still = OwnVelocity.Length() < 0.4f;
         if(phoneCam != phoneCamWas) {
             phoneCamWas = phoneCam;
             phoneCamChangedAt = DateTime.UtcNow;

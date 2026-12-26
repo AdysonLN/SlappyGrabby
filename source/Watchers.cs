@@ -165,7 +165,7 @@ public sealed partial class Plugin {
         holds.ReleaseAllHands(hands);
         handLock = false;
         FreeElbowsLetGo();   // (elbows swung by hand: back to the animation's)
-        foreach(var l in led.Values) if(!l.Watch) l.Releasing = true;
+        LetGoLed();
         holdHandsMode.On = false;
         holdHandsCommand = false;
         holdHandsWith = 0;
@@ -188,7 +188,7 @@ public sealed partial class Plugin {
         new("dragging by the tail", _ => TailDragStop(string.Empty)),
         new("locked hands", _ => Unlock()),
         new("hands on something", _ => holds.ReleaseAllHands(hands)),
-        new("leading somebody", _ => { foreach(var l in led.Values) if(!l.Watch) l.Releasing = true; }),
+        new("leading somebody", _ => LetGoLed()),
         new("holding hands", _ => (holdHandsMode.On, holdHandsCommand, holdHandsWith) = (false, false, 0)),
         new("carrying", _ => carrying.CarryStop(string.Empty)),
         new("the phone", _ => PutPhoneAway()),
