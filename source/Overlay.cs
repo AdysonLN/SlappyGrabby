@@ -162,7 +162,10 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
                             var wish = previews() ? (SurfaceWish?)slots.Fresh(OverlayLayer.Surface, now) : null;
                             if(frame != null || smoke != null || liquid != null || mood != null || wish != null) {
                                 ran = true;   // (timed by itself)
-                                Run(context, onto, solid, scene, frame, smoke, liquid, mood, wish);
+                                // (the scene's depth is held on to while it's drawn with: the game's thread may be done with it meanwhile. That leaves
+                                // the moment between reading where it is, above, and this: nothing of the game's says that it's still there)
+                                if(solid != null) solid->AddRef();
+                                try { Run(context, onto, solid, scene, frame, smoke, liquid, mood, wish); } finally { if(solid != null) solid->Release(); }
                             }
                         }
                     }
