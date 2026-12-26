@@ -284,7 +284,7 @@ internal static unsafe partial class MeasuredBodies {
         bodies.TryGetValue(actor, out var body);
         if(m.NowNeeds != needs || m.Rig != Skeletons.Of(pose)) MeasuredMap(m, needs, pose, body ?? new Body { Actor = actor });
         // (posed by a kiss, after this: as drawn last frame)
-        var drawn = !posed && body != null && body.KissPosedFrame >= renderFrame - 2 && Skin(actor)?.ClimaxPosedFrame != renderFrame ? body.Drawn : null;
+        var drawn = !posed && body != null && body.KissPosedFrame >= renderFrame - 2 && body.ClimaxPosedFrame != renderFrame ? body.Drawn : null;
         // (what Customize+ does: only as measured on the last frame's bones - left from longer ago, it has the change of
         // pose since then in it too)
         var customized = !posed && body != null && (m.Recorded == renderFrame ? m.RecordedBefore : m.Recorded) == renderFrame - 1;

@@ -223,7 +223,7 @@ public sealed partial class Plugin {
         // (posed by a kiss - crouched to reach, or a stance held after it: that's done after the hands in the frame, so
         // the bones now are still without it - a grab on them went where they'd be standing. Taken as drawn last frame)
         var drawn = body.Drawn;
-        if(inBody && cloud.ClimaxPosedFrame != renderFrame && (body.KissPosedFrame >= renderFrame - 2 || !OnBoneThread && PhoneDrawn(body.Actor)) && drawn != null && index < drawn.Length) {
+        if(inBody && body.ClimaxPosedFrame != renderFrame && (body.KissPosedFrame >= renderFrame - 2 || !OnBoneThread && PhoneDrawn(body.Actor)) && drawn != null && index < drawn.Length) {
             boneNow = drawn[index];
             var was = ToMatrix(ToVector(boneNow.Translation), new Quaternion(boneNow.Rotation.X, boneNow.Rotation.Y, boneNow.Rotation.Z, boneNow.Rotation.W), ToVector(boneNow.Scale));
             m = cloud.RestUndo[slot] * was;

@@ -29,6 +29,7 @@ internal sealed partial class Body {
     public readonly LegsDrawn Legs = new();    // (posed legs: as left at the very end of the bone update, as drawn - KissLegs.cs)
     public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)
     public int KissPosedFrame = -10;           // (the last frame a kiss - or its crouch, a stance held after it - posed them)
+    public int ClimaxPosedFrame = -10;         // (the last frame a climax moved them, after all that: as they are then, not as drawn last frame)
 }
 
 /// <summary>What was written onto a bone last frame, and what was there before: when the game didn't pose the

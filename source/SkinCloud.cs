@@ -98,7 +98,6 @@ internal sealed partial class SkinCloud : KeptSkin {
     public readonly int[] WristPoint = { -2, -2 };   // (by side: the point at the wrist, into Vertices - -1: none, -2: not looked for yet)
     // bone update: each skin bone's rest-to-now transform, cached for the frame
     public int[] FrameStamp = Array.Empty<int>();
-    public int ClimaxPosedFrame = -1;
     public Matrix4x4[] FrameMats = Array.Empty<Matrix4x4>(), RestUndo = Array.Empty<Matrix4x4>();
     public bool[] FrameOk = Array.Empty<bool>();
     // the skin as a surface of triangles (SkinSurfaceGame.cs): built when asked for (RequestSurface), dropped again

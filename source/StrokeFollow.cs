@@ -146,10 +146,8 @@ public sealed partial class Plugin {
         climaxMoved.UnionWith(strokeAdjusted);
         foreach(var actor in climaxMoved) {
             if(!ObjectAlive(actor)) continue;
-            if(Skin(actor) is { } cloud) {
-                cloud.ClimaxPosedFrame = renderFrame;
-                if(cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
-            }
+            BodyFor(actor).ClimaxPosedFrame = renderFrame;
+            if(Skin(actor) is { } cloud && cloud.FrameStamp.Length > 0) Array.Fill(cloud.FrameStamp, -1);
             if(Follows(actor)) RecordPre(actor);
         }
     }
