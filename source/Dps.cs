@@ -137,6 +137,11 @@ public sealed partial class Plugin {
     private DpsBender MakeDpsBender() => new(scene, holeSpots, dpsRecording, shaftNotes, new(OralOnPussy, (from, on) => !(titsLead.TryGetValue(from, out var lead) && lead != on) && titsBent.Add(from), carryPosed.Contains,
         CarryLooseWithin, measuredTips.Past, openMouths.Room, DpsKnot, DemoThrustNote, holeFits.Note));
 
+    // ---- the test toy (DpsProp.cs)
+
+    internal readonly TestToy testToy;
+    private unsafe TestToy MakeTestToy() => new(() => config, holeSpots, shaftNotes, new(() => config.DpsOn && !SelfLalafell, MyHole, WantLeashActor, LeashActorOf, ShowStandIn));
+
     // (for the parts of Plugin that ask: each one's own class is handed holeSpots)
     private DpsHole DpsHoleFor(nint actor, int which) => holeSpots.For(actor, which);
     private bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way) => holeSpots.World(actor, which, hole, out at, out way);

@@ -67,7 +67,7 @@ public sealed partial class Plugin {
                 new("trace: crouch-first", () => HeadTrace("crouch-first")),
                 new("free elbows", SwingFreeElbows),         // (before the hands: whatever poses an arm starts from it - FreeElbow.cs)
                 // (the test toy in your hands: placed first - the hands hold it where it is this frame)
-                new("dps prop in hand", () => { if(DpsPropInHands) ApplyDpsProp(); }),
+                new("dps prop in hand", () => { if(testToy.InHands) testToy.Apply(); }),
                 // (before the hands: a hand on a soft shaft holds it where it hangs)
                 new("soft", () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }),
                 new("holds gone", DropGoneHolds),
@@ -90,7 +90,7 @@ public sealed partial class Plugin {
                 new("tipsy late", TipsyLate),
                 new("trace: dangle+limits", () => HeadTrace("dangle+limits")),
                 new("dps: pose", dpsBender.Apply),
-                new("dps prop", ApplyDpsProp),
+                new("dps prop", testToy.Apply),
                 new("remote toys: pose", ApplyRemoteToys),
                 new("toybox: pose", ApplyToybox),
                 new("rp props: pose", ApplyRpProps),

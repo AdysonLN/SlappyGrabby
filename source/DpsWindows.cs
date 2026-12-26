@@ -99,8 +99,8 @@ public sealed partial class Plugin {
                         if(ImGui.IsItemHovered()) PluginTip.Text("Your character drawn see-through to place the spots - on your screen only, while this window's open");
                         if(!SelfLalafell || Client.IsGPosing) {   // (as the presets: no DPS for a Lalafell outside GPose)
                             ImGui.SetCursorScreenPos(new Vector2(rowAt.X + full - toySize.X, rowAt.Y));
-                            var toyOn = plugin.dpsPropOn;
-                            if(SettingsWindow.ToyButton("holetoy", toyLabel, toySize, toyOn)) plugin.dpsPropOn = !toyOn;
+                            var toyOn = plugin.testToy.On;
+                            if(SettingsWindow.ToyButton("holetoy", toyLabel, toySize, toyOn)) plugin.testToy.On = !toyOn;
                             if(ImGui.IsItemHovered()) PluginTip.Text(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
                         }
                         ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + pillHeight + ImGui.GetStyle().ItemSpacing.Y));
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
                     plugin.FollowGposeTarget();   // (GPose: another actor targeted - its settings shown)
                     plugin.DrawGposeProfilePicker(global);
                     // (the test toy out: its settings the same dropdown as the DPS window's - the same settings, both at once)
-                    if(plugin.dpsPropOn && (!SelfLalafell || Client.IsGPosing) && SettingsWindow.DpsHazardHeader("Test Toy###holetoysettings")) {
+                    if(plugin.testToy.On && (!SelfLalafell || Client.IsGPosing) && SettingsWindow.DpsHazardHeader("Test Toy###holetoysettings")) {
                         ImGui.Indent();
                         if(plugin.optionsWindow.DpsToySettings(plugin.config)) plugin.Save();   // (as the DPS window: yours)
                         ImGui.Unindent();

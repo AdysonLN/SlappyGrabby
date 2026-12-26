@@ -429,7 +429,7 @@ public sealed partial class Plugin {
     /// <summary>Hands on a soft shaft: where they hold it taken from it as it hangs now (this frame, before the hands are
     /// put) - so a stroke runs along it, not along where it'd be hard.</summary>
     private unsafe void SoftGrips(nint actor) {
-        if(PenisModeOf(actor) != PenisErect || PropShaftOf(actor) != null || !Root(actor, out var at, out var turn, out var scale)) return;
+        if(PenisModeOf(actor) != PenisErect || testToy.ShaftOf(actor) != null || !Root(actor, out var at, out var turn, out var scale)) return;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0) return;
         if(ShaftJoints(actor, 0, ErectBones, HandBody(actor), pose, at, turn, scale) is not { } joints || joints.Length < ErectBones.Length) return;

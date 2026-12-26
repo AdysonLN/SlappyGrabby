@@ -31,7 +31,7 @@ Bones | tipsy | TipsyBodies
 Bones | passed out bodies | OutBodies
 Bones | trace: crouch-first | () => HeadTrace("crouch-first")
 Bones | free elbows | SwingFreeElbows
-Bones | dps prop in hand | () => { if(DpsPropInHands) ApplyDpsProp(); }
+Bones | dps prop in hand | () => { if(testToy.InHands) testToy.Apply(); }
 Bones | soft | () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) ApplyCumAimShafts(); }
 Bones | holds gone | DropGoneHolds
 Bones | hand preview | DrawHandPreviewRender
@@ -53,7 +53,7 @@ Bones | limits | ApplyJointLimits
 Bones | tipsy late | TipsyLate
 Bones | trace: dangle+limits | () => HeadTrace("dangle+limits")
 Bones | dps: pose | dpsBender.Apply
-Bones | dps prop | ApplyDpsProp
+Bones | dps prop | testToy.Apply
 Bones | remote toys: pose | ApplyRemoteToys
 Bones | toybox: pose | ApplyToybox
 Bones | rp props: pose | ApplyRpProps

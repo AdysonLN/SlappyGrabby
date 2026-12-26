@@ -93,7 +93,7 @@ public sealed partial class Plugin {
             if(animate) ImGui.PushStyleVar(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * (0.55f + 0.45f * fade));
             try {
                 editingToy = editingToy && ImGui.IsAnyItemActive();
-                var toy = plugin.dpsPropOn && (!filterDps || matchToy) && (!modifiedDps || editingToy || ToyModified(config));
+                var toy = plugin.testToy.On && (!filterDps || matchToy) && (!modifiedDps || editingToy || ToyModified(config));
                 if(toy) {
                     if(filterDps && refreshDps) ImGui.SetNextItemOpen(expandDps, ImGuiCond.Always);
                     if(SettingsWindow.DpsHazardHeader("Test Toy###dpstoysettings")) {

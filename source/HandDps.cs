@@ -46,7 +46,7 @@ public sealed partial class Plugin {
     /// <summary>Whether a hand DPS on this one fingers them: no penis on them (read off their skin - PenisMode.cs: no
     /// penis is a pussy), not a Lalafell, not the test toy. Null: not known yet (their skin's being read still).</summary>
     private unsafe bool? Fingered(nint actor) {
-        if(actor == 0 || PropShaftOf(actor) != null) return false;
+        if(actor == 0 || testToy.ShaftOf(actor) != null) return false;
         if(Pose(actor, out _) == null) return null;
         if(DrawnLalafell(actor)) return false;
         // (a pair's own, sent)
@@ -245,11 +245,11 @@ public sealed partial class Plugin {
                 if(scene.Dps.Anal(from, on, which)) wantedAnal.Add((on, which == DpsLeftHand ? 0 : 1));
             }
         // (the test toy in your hands: your own hands on it, as on a pair's - the one picked, or both)
-        var toyActor = dpsPropHandActor;
-        if(me != 0 && config.Enabled && PenisZone >= 0 && DpsPropInHands && toyActor != 0 && PropShaftOf(toyActor) != null && !Client.IsGPosing) {
+        var toyActor = testToy.HandActor;
+        if(me != 0 && config.Enabled && PenisZone >= 0 && testToy.InHands && toyActor != 0 && testToy.ShaftOf(toyActor) != null && !Client.IsGPosing) {
             if(!wanted.TryGetValue(me, out var mine)) wanted[me] = mine = new nint[2];
-            if(config.DpsToyHole != DpsPropRightHand && mine[0] == 0) mine[0] = toyActor;
-            if(config.DpsToyHole != DpsPropLeftHand && mine[1] == 0) mine[1] = toyActor;
+            if(testToy.InHand(0) && mine[0] == 0) mine[0] = toyActor;
+            if(testToy.InHand(1) && mine[1] == 0) mine[1] = toyActor;
         }
         // (over - or someone else's now, or the hand's on something else: that hand lets go)
         // (her body changed under it - a shaft now, or none - for a moment: let go, taken again the other way (a blip -
@@ -295,7 +295,7 @@ public sealed partial class Plugin {
                         continue;
                     }
                     DpsHole? pussy = null;
-                    if(PropShaftOf(from) is { } toy && toy.Points.Length >= 2) {
+                    if(testToy.ShaftOf(from) is { } toy && toy.Points.Length >= 2) {
                         // (the test toy: taken round its middle)
                         centre = (toy.Points[0] + toy.Points[^1]) * 0.5f;
                         var along = SafeNormal(toy.Points[^1] - toy.Points[0], Vector3.UnitY);
@@ -526,7 +526,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < counted; i++) now.Add(new(strokes[i].From, strokes[i].On, strokes[i].Which, fingering.Contains(strokes[i])));
         scene.Publish(Strokes.Of(scene.Strokes, now));
         if(!fingersInNow.SetEquals(fingersIn)) fingersInNow = new(fingersIn);
-        dpsPropTug = toyTug;
+        testToy.Tug(toyTug);
         if(handStrokeSeen.Count > seen.Count) foreach(var k in handStrokeSeen.Keys) if(!seen.Contains(k)) handStrokeSeen.Remove(k);
         if(patPhaseSeen.Count > 0) foreach(var k in patPhaseSeen.Keys) if(!seen.Contains(k)) patPhaseSeen.Remove(k);
     }

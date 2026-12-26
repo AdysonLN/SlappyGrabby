@@ -34,12 +34,12 @@ public sealed partial class Plugin {
     private static readonly (string Joint, Quaternion K)[] PatShapeRight = Array.ConvertAll(PatShapeLeft, j => (j.Joint, new Quaternion(j.K.X, -j.K.Y, -j.K.Z, j.K.W)));
 
     /// <summary>Whether a hand DPS on this one taps instead of strokes: their penis is the flaccid one.</summary>
-    private bool PatsOn(nint actor) => actor != 0 && PropShaftOf(actor) == null && PenisModeOf(actor) == PenisFlaccid;
+    private bool PatsOn(nint actor) => actor != 0 && testToy.ShaftOf(actor) == null && PenisModeOf(actor) == PenisFlaccid;
 
     /// <summary>...as the hand's owner set it: by itself (the flaccid one), always stroked, always tapped.</summary>
     private bool PatsFor(nint actor, int mode) => mode switch {
         1 => false,
-        2 => actor != 0 && PropShaftOf(actor) == null,
+        2 => actor != 0 && testToy.ShaftOf(actor) == null,
         _ => PatsOn(actor),
     };
 

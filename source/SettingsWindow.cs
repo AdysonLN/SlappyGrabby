@@ -1753,7 +1753,7 @@ public sealed partial class Plugin {
             dpsWantHeight = 0f;
             if(SelfLalafell) {
                 plugin.dpsPicking = -1;
-                plugin.dpsPropOn = false;
+                plugin.testToy.Drop();
                 ImGui.TextDisabled("The dynamic penetration system isn't available to Lalafell.");
                 return false;
             }
@@ -1796,13 +1796,13 @@ public sealed partial class Plugin {
                             moved && plugin.RateSlides(on, kind) ? (on, kind) : null, licks ? "licking " : string.Empty));
                     } else rows.Add((who, giving ? Amber : DpsPink, which, sw, null, plugin.DpsInsideNow(from, on, which) ?? 0f, () => plugin.DpsEnd(f, o, w), null, string.Empty));
                 }
-                if(plugin.dpsPropOn && plugin.dpsPropShown is >= 0 and <= 2 and var propAt)
-                    rows.Add(("Test Toy  →  You", Teal, propAt, null, null, plugin.dpsPropDeep, () => plugin.dpsPropOn = false, null, string.Empty));
-                else if(plugin.dpsPropOn && plugin.dpsPropShown is >= 3 and <= 5 and var propHands) {
+                if(plugin.testToy.On && plugin.testToy.Shown is >= 0 and <= 2 and var propAt)
+                    rows.Add(("Test Toy  →  You", Teal, propAt, null, null, plugin.testToy.Deep, plugin.testToy.Drop, null, string.Empty));
+                else if(plugin.testToy.On && plugin.testToy.Shown is >= 3 and <= 5 and var propHands) {
                     // (in your hands: which - their stroke speed)
                     var hand = propHands == 4 ? 1 : 0;
                     var speed = config.HandStrokes is { Length: 2 } toyStrokes && toyStrokes[hand] != null ? toyStrokes[hand].Speed : 0f;
-                    rows.Add(("You  →  Test Toy", Teal, propHands == 4 ? DpsRightHand : DpsLeftHand, null, propHands == 5 ? "both hands" : $"{speed:0} / min", null, () => plugin.dpsPropOn = false, null, string.Empty));
+                    rows.Add(("You  →  Test Toy", Teal, propHands == 4 ? DpsRightHand : DpsLeftHand, null, propHands == 5 ? "both hands" : $"{speed:0} / min", null, plugin.testToy.Drop, null, string.Empty));
                 }
             }
             // (GPose: the other things posed there - one carried, a leash, a balloon: ended here too)
@@ -2081,7 +2081,7 @@ public sealed partial class Plugin {
                     var alignWidth = ImGui.CalcTextSize("Align").X + 8 * Scale + 36 * Scale;
                     var stopX = MathF.Max(toysAt.X + toysSize.X + 6 * Scale, left + inner - alignWidth - 22 * Scale - stopSize.X);
                     ImGui.SetCursorScreenPos(new Vector2(stopX, segAt.Y + (segment.Y - stopSize.Y) / 2));
-                    if(DpsPill("dpsstopall", "STOP", stopSize, Stop)) { plugin.DpsStopAll(); plugin.dpsPropOn = false; }
+                    if(DpsPill("dpsstopall", "STOP", stopSize, Stop)) { plugin.DpsStopAll(); plugin.testToy.Drop(); }
                     Tip("Ends every one going on with you - yours, and anyone's");
                 }
                 ImGui.SetCursorScreenPos(afterSwitch);
@@ -2168,8 +2168,8 @@ public sealed partial class Plugin {
                     if(ActionButton("##dpssetup", FontAwesomeIcon.SlidersH, setupLabel, setupSize, false, Amber, TileBg)) plugin.dpsConfigWindow.Toggle();
                     Tip("Where your spots are and how they're entered");
                     ImGui.SetCursorScreenPos(new Vector2(left + width - setupSize.X - gap - toySize.X, rowAt.Y));
-                    var toyOn = plugin.dpsPropOn;
-                    if(ToyButton("dpstoy", toyLabel, toySize, toyOn)) plugin.dpsPropOn = !toyOn;
+                    var toyOn = plugin.testToy.On;
+                    if(ToyButton("dpstoy", toyLabel, toySize, toyOn)) plugin.testToy.On = !toyOn;
                     Tip(toyOn ? "Put the test toy away" : "A pink toy of your own, on your screen only, going in and out by itself - you react to it as to a pair's");
                     ImGui.SetCursorScreenPos(new Vector2(left, MathF.Max(presetEnd.Y, rowAt.Y + pillHeight + 4 * Scale)));
                 }

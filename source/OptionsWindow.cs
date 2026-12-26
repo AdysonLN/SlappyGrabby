@@ -245,7 +245,7 @@ public sealed partial class Plugin {
             if(SelfLalafell) {
                 // (none of it for a Lalafell: nothing to set up, nothing shown)
                 plugin.dpsPicking = -1;
-                plugin.dpsPropOn = false;
+                plugin.testToy.Drop();
                 ImGui.TextDisabled("The dynamic penetration system isn't available to Lalafell.");
                 return false;
             }
@@ -975,7 +975,7 @@ public sealed partial class Plugin {
             if(SelfLalafell) {
                 // (none of it for a Lalafell: nothing to set up, nothing shown)
                 plugin.dpsPicking = -1;
-                plugin.dpsPropOn = false;
+                plugin.testToy.Drop();
                 ImGui.TextDisabled("The dynamic penetration system isn't available to Lalafell.");
                 return false;
             }
@@ -1096,7 +1096,7 @@ public sealed partial class Plugin {
             // (Stop all: to the right of who gives and receives)
             ImGui.SameLine();
             // (what's posed here - not what you have going with a pair out of GPose: that's kept, and goes on after)
-            if(SettingsWindow.DpsPill("dpsposestop", "Stop all", new Vector2(ImGui.CalcTextSize("Stop all").X + 20 * Scale, ImGui.GetFrameHeight()), SettingsWindow.Stop)) { plugin.dpsPose.Clear(); plugin.dpsPropOn = false; }
+            if(SettingsWindow.DpsPill("dpsposestop", "Stop all", new Vector2(ImGui.CalcTextSize("Stop all").X + 20 * Scale, ImGui.GetFrameHeight()), SettingsWindow.Stop)) { plugin.dpsPose.Clear(); plugin.testToy.Drop(); }
             if(ImGui.IsItemHovered()) PluginTip.Text("Ends every one going on here.");
             Pick("Receiver##dpspose", ref poseReceiver);
             // (what the giver does with the receiver: a DPS - or one of the other things two of them do)
@@ -1144,7 +1144,7 @@ public sealed partial class Plugin {
         }
 
         /// <summary>One of your spots in use: something of a pair's in it - or the test prop at it.</summary>
-        private bool TakingIn(int which) => plugin.ReceivingIn(which) || (plugin.dpsPropOn && plugin.dpsPropShown == which);
+        private bool TakingIn(int which) => plugin.ReceivingIn(which) || (plugin.testToy.On && plugin.testToy.Shown == which);
 
         private int propEditSpot;   // (whose offset the test prop's sliders show)
 
@@ -1153,35 +1153,35 @@ public sealed partial class Plugin {
         internal bool DpsToySettings(Settings config) {
             var changed = false;
             ImGui.SetNextItemWidth(160 * Scale);
-            var into = plugin.dpsPropHole;
+            var into = plugin.testToy.Hole;
             const string none = "each spot in turn";
             string[] spotNames = { "Pussy", "Anus", "Oral", "Left hand", "Right hand", "Both hands" };
             if(ImGui.BeginCombo("Into##dpsprop", into is >= 0 and <= 5 ? spotNames[into] : none)) {
-                if(ImGui.Selectable(none, into < 0)) { plugin.dpsPropHole = -1; changed = true; }
+                if(ImGui.Selectable(none, into < 0)) { plugin.testToy.Hole = -1; changed = true; }
                 for(var i = 0; i < spotNames.Length; i++) {
                     if(i == 3) ImGui.Separator();
-                    if(ImGui.Selectable(spotNames[i], into == i)) { plugin.dpsPropHole = i; changed = true; }
+                    if(ImGui.Selectable(spotNames[i], into == i)) { plugin.testToy.Hole = i; changed = true; }
                 }
                 ImGui.EndCombo();
             }
             if(ImGui.IsItemHovered()) PluginTip.Text("The hands: held up in front of you, your own hands stroking it - their speed and length\nin the Left hand / Right hand settings. Only on your screen.");
-            if(!plugin.dpsPropOn) return changed;
-            var inHands = plugin.dpsPropHole is >= 3 and <= 5;
+            if(!plugin.testToy.On) return changed;
+            var inHands = plugin.testToy.Hole is >= 3 and <= 5;
             ImGui.SetNextItemWidth(220 * Scale);
             if(!inHands) changed |= ImGui.SliderFloat("Strokes a minute##dpsprop", ref config.DpsToySpeed, 5f, 150f, "%.0f");
             ImGui.SetNextItemWidth(220 * Scale);
             changed |= ImGui.SliderFloat("Scale##dpsprop", ref config.DpsToySize, 0.5f, 2f, "%.2f");
             // (each spot's own offset for it: the one it's going into now - or the one picked here)
-            var spot = inHands ? 3 : plugin.dpsPropHole is >= 0 and <= 2 ? plugin.dpsPropHole : plugin.dpsPropInto >= 0 ? plugin.dpsPropInto : plugin.dpsPropShown is >= 0 and <= 2 ? plugin.dpsPropShown : propEditSpot;
+            var spot = inHands ? 3 : plugin.testToy.Hole is >= 0 and <= 2 ? plugin.testToy.Hole : plugin.testToy.Into >= 0 ? plugin.testToy.Into : plugin.testToy.Shown is >= 0 and <= 2 ? plugin.testToy.Shown : propEditSpot;
             if(spot is >= 0 and <= 3) propEditSpot = spot;
             if(!inHands && propEditSpot == 3) propEditSpot = 0;
             ImGui.Spacing();
             // (its own dropdown in this one - shut till opened; one id whichever spot, so it stays as it was left)
             var offsetLabel = $"Offset toy for {(propEditSpot switch { 0 => "pussy", 1 => "anus", 2 => "oral", _ => "hands" })}###dpspropoffsetnode";
             if(!ImGui.TreeNodeEx(offsetLabel, ImGuiTreeNodeFlags.SpanAvailWidth)) return changed;
-            if(plugin.dpsPropHole < 0) ImGui.TextDisabled("(the spot it's in now)");
-            var by = plugin.DpsPropOffset(propEditSpot) * 100f;
-            var angles = plugin.DpsPropAngles(propEditSpot);
+            if(plugin.testToy.Hole < 0) ImGui.TextDisabled("(the spot it's in now)");
+            var by = plugin.testToy.Offset(propEditSpot) * 100f;
+            var angles = plugin.testToy.Angles(propEditSpot);
             var moved = false;
             var reach = propEditSpot == 3 ? 40f : 15f;
             var swing = propEditSpot == 3 ? 180f : 60f;
@@ -1192,7 +1192,7 @@ public sealed partial class Plugin {
             ImGui.SetNextItemWidth(220 * Scale); moved |= ImGui.SliderFloat("Turn##dpspropturn", ref angles.Y, -swing, swing, "%.0f deg");
             ImGui.SetNextItemWidth(220 * Scale); moved |= ImGui.SliderFloat("Roll##dpsproproll", ref angles.Z, -180f, 180f, "%.0f deg");
             if(ImGui.Button("Reset##dpspropoffset")) { by = Vector3.Zero; angles = Vector3.Zero; moved = true; }
-            if(moved) { plugin.SetDpsPropOffset(propEditSpot, by / 100f, angles); changed = true; }
+            if(moved) { plugin.testToy.SetOffset(propEditSpot, by / 100f, angles); changed = true; }
             ImGui.TreePop();
             return changed;
         }

@@ -68,7 +68,7 @@ public sealed partial class Plugin {
         if(HandlePart(id) is { } handle) look.Leather = new Vector3(MathF.Pow(handle.X, 2.2f), MathF.Pow(handle.Y, 2.2f), MathF.Pow(handle.Z, 2.2f));
         string? toyClear = null;
         var silicone = Array.IndexOf(ToyTypes, TypePart(id)) >= 0 || Array.IndexOf(RemoteModelTypes, TypePart(id)) >= 0;
-        var phone = TypePart(id) == PhoneType || TypePart(id) == DpsPropType || silicone;
+        var phone = TypePart(id) == PhoneType || TypePart(id) == TestToy.Type || silicone;
         if(phone) look.LeatherRough = 0.38f;   // (a phone case: a little shiny)
         // (a Toybox toy: its colour on the leather's rows, its second colour on the metal's - both plain, a little glossy silicone)
         if(silicone) {

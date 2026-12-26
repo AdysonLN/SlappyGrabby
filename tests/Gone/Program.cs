@@ -81,7 +81,8 @@ internal static class Program {
         });
         Case("your hands: on somebody there kept, on the test toy that's gone dropped", h => {
             h.Put("handsOwn", Hold(Pal.Address), Hold(Gone, 1));
-            h["propShaft"] = Headless.New("PropShaft", ("Actor", Gone));
+            var toy = h.Get("testToy")!;
+            Headless.Field(toy.GetType(), "shaft")!.SetValue(toy, Headless.New("PropShaft", ("Actor", Gone)));
             h.Call("DropGoneHolds");
             return ((Array)h.Get("handsOwn")!).Cast<object?>().ToArray() is [not null, null];
         });
@@ -92,10 +93,14 @@ internal static class Program {
             return ((Array)h.Get("handsOwn")!).GetValue(0) == null;
         });
         Case("the test toy not there: nothing left of it for the hands", h => {
-            (h["dpsPropOn"], h["DpsOn"], h["dpsPropHandActor"]) = (true, true, Gone);
-            h["propShaft"] = Headless.New("PropShaft", ("Actor", Gone));
-            h.Call("ApplyDpsProp");
-            return h.Get("propShaft") == null && (nint)h.Get("dpsPropHandActor")! == 0;
+            h["DpsOn"] = true;
+            var toy = h.Get("testToy")!;
+            System.Reflection.FieldInfo Its(string name) => Headless.Field(toy.GetType(), name)!;
+            Its("On").SetValue(toy, true);
+            Its("HandActor").SetValue(toy, Gone);
+            Its("shaft").SetValue(toy, Headless.New("PropShaft", ("Actor", Gone)));
+            toy.GetType().GetMethod("Apply", Headless.Any)!.Invoke(toy, null);
+            return Its("shaft").GetValue(toy) == null && (nint)Its("HandActor").GetValue(toy)! == 0;
         });
 
         // ---- leading, being led, leashes

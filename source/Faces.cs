@@ -207,7 +207,7 @@ public sealed partial class Plugin {
         // (their breasts played with by Grab Tits: the taking face)
         if(config.Enabled) foreach(var (_, on) in grabTitsNow) Mood(on, false, false);
         // (the test prop in one of your spots: your face as for a pair's)
-        if(config.Enabled && DpsPropWorking() is >= 0 and <= 2 and var propSpot && SelfActor() is { } propOn) Mood(propOn.Address, false, propSpot == 2);
+        if(config.Enabled && testToy.Working is >= 0 and <= 2 and var propSpot && SelfActor() is { } propOn) Mood(propOn.Address, false, propSpot == 2);
         if(config.Enabled) foreach(var (toyOn, toySpot) in ToyboxTaken()) Mood(toyOn, false, toySpot == 2);
         if(config.Enabled) NoteFaceClimaxes(now, Mood);
         if(config.Enabled) foreach(var (owner, activity) in faceActivity)

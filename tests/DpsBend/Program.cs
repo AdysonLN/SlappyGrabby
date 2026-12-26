@@ -267,10 +267,10 @@ internal static unsafe class Program {
         return new Skel(all.ToArray());
     }
 
-    private static object? ToyGet(string field) => h.Get(field);
-    private static void ToySet(string field, object? value) => h[field] = value;
-    private static void ToyApply() => h.Call("ApplyDpsProp");
-    private static int Working() => (int)h.Call("DpsPropWorking")!;
+    private static object? ToyGet(string field) => In(Its("testToy"), field);
+    private static void ToySet(string field, object? value) => Headless.Field(Its("testToy").GetType(), field)!.SetValue(Its("testToy"), value);
+    private static void ToyApply() => Do(Its("testToy"), "Apply");
+    private static int Working() => (int)Do(Its("testToy"), "get_Working")!;
 
     private static void Toy(string what, int into, double phase, Action? before = null, float size = 1, bool stands = true, Quaternion? lean = null) {
         var (mine, its) = (Body(withShaft: false), ToyBones());
@@ -278,8 +278,8 @@ internal static unsafe class Program {
         if(lean is { } by) mine.Lean(1, by);
         mine.Stand(new(100, 5, 80), Round(Vector3.UnitY, 25), size);
         (h["DpsOn"], h["DpsToyHole"]) = (true, into);
-        ToySet("dpsPropOn", true);
-        ToySet("dpsPropAutoPhase", phase);
+        ToySet("On", true);
+        ToySet("phase", phase);
         before?.Invoke();
         if(stands) {
             Draw(toy.Address, its);
@@ -291,9 +291,9 @@ internal static unsafe class Program {
         ToyApply();
         for(var i = 1; i <= 8; i++) found.Add(($"{what}: {its.Bones[i].Name}", All(its[i])));
         found.Add(($"{what}: where it stands", V(its.Drawn->Transform.Position)));
-        found.Add(($"{what}: in, shown, worked, how deep", [(int)ToyGet("dpsPropInto")!, (int)ToyGet("dpsPropShown")!, Working(), (float)ToyGet("dpsPropDeep")!]));
-        found.Add(($"{what}: whose, whose hands hold it", [(nint)ToyGet("dpsPropActor")! == toy.Address ? 1 : 0, (nint)ToyGet("dpsPropHandActor")! == toy.Address ? 1 : 0]));
-        if(ToyGet("propShaft") is { } shaft) found.Add(($"{what}: for the hands", ((Vector3[])Headless.Field(shaft.GetType(), "Points")!.GetValue(shaft)!).SelectMany(V).Append((float)Headless.Field(shaft.GetType(), "Radius")!.GetValue(shaft)!).ToArray()));
+        found.Add(($"{what}: in, shown, worked, how deep", [(int)ToyGet("into")!, (int)ToyGet("shown")!, Working(), (float)ToyGet("Deep")!]));
+        found.Add(($"{what}: whose, whose hands hold it", [(nint)ToyGet("Actor")! == toy.Address ? 1 : 0, (nint)ToyGet("HandActor")! == toy.Address ? 1 : 0]));
+        if(ToyGet("shaft") is { } shaft) found.Add(($"{what}: for the hands", ((Vector3[])Headless.Field(shaft.GetType(), "Points")!.GetValue(shaft)!).SelectMany(V).Append((float)Headless.Field(shaft.GetType(), "Radius")!.GetValue(shaft)!).ToArray()));
         Check($"{what}: no error", h.Errors.All(e => !e.Contains("dps")), string.Join(" / ", h.Errors));
     }
 
@@ -374,9 +374,9 @@ internal static unsafe class Program {
         Toy("the toy, each in turn, the second", -1, 6.45);
         Toy("the toy, moved, turned and bigger, on a big one bent over", 0, .45, () => (h["DpsPropOffsets"], h["DpsToySize"]) = (Enumerable.Range(0, 24).Select(i => i % 6 < 3 ? .01f * (i % 6) : 4f * (i % 6 - 2)).ToArray(), 1.4f), 1.2f, lean: Round(Vector3.UnitX, 60));
         Toy("the toy in both hands", 5, .45);
-        Toy("the toy in the left hand, tugged", 3, .45, () => { ToySet("dpsPropTug", .03f); ToySet("propBend", .2f); });
-        Toy("the toy, no stand-in yet", 0, .45, () => { ToySet("dpsPropHandActor", toy.Address); ToySet("propShaft", Headless.New("PropShaft", ("Actor", toy.Address))); }, stands: false);
-        Toy("the toy put away", 5, .45, () => { ToySet("dpsPropOn", false); ToySet("dpsPropHandActor", toy.Address); ToySet("propShaft", Headless.New("PropShaft", ("Actor", toy.Address))); });
+        Toy("the toy in the left hand, tugged", 3, .45, () => { ToySet("tug", .03f); ToySet("bob", .2f); });
+        Toy("the toy, no stand-in yet", 0, .45, () => { ToySet("HandActor", toy.Address); ToySet("shaft", Headless.New("PropShaft", ("Actor", toy.Address))); }, stands: false);
+        Toy("the toy put away", 5, .45, () => { ToySet("On", false); ToySet("HandActor", toy.Address); ToySet("shaft", Headless.New("PropShaft", ("Actor", toy.Address))); });
 
         // ---- against what it was
         var file = Path.Combine(Headless.Meta("Here"), "bent.txt");

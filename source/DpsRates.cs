@@ -135,7 +135,7 @@ public sealed partial class Plugin {
             if(on == me && DpsHand(which)) used[which == DpsLeftHand ? RateLeftHand : RateRightHand] = true;
             if(which == 2 && (on == me || LocalOne(on))) used[RateBob] = used[RateLick] = true;
         }
-        if(DpsPropInHands) used[RateLeftHand] = used[RateRightHand] = true;
+        if(testToy.InHands) used[RateLeftHand] = used[RateRightHand] = true;
         for(var kind = 0; kind < 4; kind++) if(!used[kind] && !float.IsNaN(rateLive[kind])) rateLive[kind] = float.NaN;
         // (asked of someone: kept only while it's going with you)
         if(rateWishes.Count > 0) {

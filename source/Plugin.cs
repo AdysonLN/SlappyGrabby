@@ -108,6 +108,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         shaftNotes = new ShaftNotes(JiggleNote, openHoles.Note, openMouths.Note);
         dpsRecording = new DpsRecording(scene);
         dpsBender = MakeDpsBender();
+        testToy = MakeTestToy();
         drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, RpModelOf, () => rpFolder);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
             new(LooseZone, LooseMay, LooseReady, LooseDoubt, LooseFilesGone, LooseGiven, RpType, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.Arrived, LooseBack, () => rpTestN > 0));

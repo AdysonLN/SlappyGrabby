@@ -166,7 +166,7 @@ public sealed partial class Plugin {
     private readonly Random toyboxRandom = new();
 
     /// <summary>A stand-in that's a toy with no one behind it - the test toy, a Toybox toy: no moans of its own, never counted.</summary>
-    private bool ToyStandInActor(nint from) => from != 0 && (from == dpsPropActor || Array.IndexOf(toyboxStandIns, from) >= 0);
+    private bool ToyStandInActor(nint from) => from != 0 && (from == testToy.Actor || Array.IndexOf(toyboxStandIns, from) >= 0);
 
     /// <summary>Who's taking a Toybox toy now, and in what (0..2 a spot, ToySpotShaft their shaft).</summary>
     internal (nint Actor, int Spot)[] ToyboxTaken() => toyTakenNow;
