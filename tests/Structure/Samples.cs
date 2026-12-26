@@ -98,7 +98,7 @@ internal static class Samples {
     private static void Count() {
         var counts = Counts(("Hands.cs", Hands), ("Phone.cs", Phone));
         // (4 fields: holds, reach, Kept, Changed; 2 of them named in Phone.cs)
-        Program.Check("the numbers of the sample", Said(counts) == "4 2 2 0 0 0 1 1 0 1 0", Said(counts));
+        Program.Check("the numbers of the sample", Said(counts) == "4 2 2 0 0 0 1 1 0 0 1 0", Said(counts));
         var limits = counts.Select(c => $"{c.Key}: {c.Value}").Prepend("# a comment: 3").ToList();
         Program.Check("at its limits it passes", Counter.Against(limits, counts).All(c => c.Ok));
 
@@ -116,6 +116,8 @@ internal static class Samples {
         Rises("a hook made by another than their owner", "HookFromAddress outside GameHooks.cs", ("Hands.cs", Hands), phone, ("More.cs", "class Dalamud { public void HookFromAddress<T>(nint at) { } } class Hooks { void Make() => new Dalamud().HookFromAddress<int>(1); }"));
         Rises("a task", "Task.Run", ("Hands.cs", Hands), phone, ("More.cs", "class More { void Work() => System.Threading.Tasks.Task.Run(() => { }); }"));
         Rises("a character made by another than their owner", "characters made or deleted outside OwnObjectsGame.cs", ("Hands.cs", Hands), phone, ("More.cs", "class Slots { public uint CreateBattleCharacter() => 0; } class More { void Make() => new Slots().CreateBattleCharacter(); }"));
+        foreach(var call in new[] { "Create", "CleanupRender", "Dtor" })
+            Rises($"a light's {call} called by another than its owner", "things in the world made or destroyed outside OwnObjectsGame.cs", ("Hands.cs", Hands), phone, ("More.cs", $"namespace Game.Graphics.Scene {{ class Light {{ public static void {call}() {{ }} }} }} class More {{ void Do() => Game.Graphics.Scene.Light.{call}(); }}"));
         Rises("a task begun by another than Background", "Task.Run outside Background.cs", ("Hands.cs", Hands), phone, ("More.cs", "class More { void Work() => System.Threading.Tasks.Task.Run(() => { }); }"));
         Rises("a cast of an address", "casts of an address", ("Hands.cs", Hands), phone, ("More.cs", "unsafe class More { int Of(nint who) => ((FFXIVClientStructs.GameObject*)(who + 8))->Index; }"));
         // (its fields are private: internal ones, so another class can ask for them)
