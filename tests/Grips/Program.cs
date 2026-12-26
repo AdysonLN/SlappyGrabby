@@ -143,9 +143,10 @@ internal static class Program {
 
     private static void Kept() {
         var (grips, palm) = (Made(false), How("Palm", .0450f));
+        Check(Of(grips, "WhenReady", palm, 1) == null, "the first request leaves the work to another thread");
         var ready = (bool)Of(grips, "Ready", palm, 1)!;
         for(var till = Environment.TickCount64 + 30000; !ready && Environment.TickCount64 < till; System.Threading.Thread.Sleep(1)) ready = (bool)Of(grips, "Ready", palm, 1)!;
-        var first = Of(grips, "For", palm, 1);
+        var first = Of(grips, "WhenReady", palm, 1);
         Check(ready && first != null && ReferenceEquals(first, Of(grips, "For", palm, 1)), "asked for ahead, it's ready a while later, and the same one from then on");
         Check(!ReferenceEquals(first, Of(Made(false), "For", palm, 1)), "another's are its own");
         // (160 kept: the one just asked for stays, the one longest not asked for goes)

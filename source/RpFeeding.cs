@@ -150,6 +150,7 @@ public sealed partial class PropScene
     /// <summary>(The host says) how hard a hand has it there so, that hand's side of it told: what it costs that arm; where its wrist is then, which
     /// way its fingers and its palm. Null: nobody knows.</summary>
     internal Func<Prop,Pose,Vector3,bool,(float Cost,Vector3 Wrist,Vector3 Fingers,Vector3 Palm)?> Strain;
+    internal Func<Prop,bool> FeedReady {private get;set;}
 
     static float Beside(Vector3 p,Vector3 a,Vector3 b){var d=b-a;return Vector3.Distance(p,a+d*Math.Clamp(Vector3.Dot(p-a,d)/MathF.Max(d.LengthSquared(),1e-6f),0,1));}
     float FeedCost(Prop p,ActorPose a,ActorPose b,int pick,float to,float tilt,bool rough)
@@ -252,8 +253,15 @@ public sealed partial class PropScene
         // (one that's held up beside the face can't be turned to somebody else so: between finger and thumb)
         int pinch=p.Rig.Kind=="smoke"&&p.Pose==1?2:0;
         // ---- which way first
-        if(f.Pick<0&&there){p.Out=pinch;f.Pick=PickFeed(f,p,a,Towards(b,a.Lips.At),j.R.Sure);p.Out=0;}
-        if(f.Pick<0){Bring(p,p.Grip,null,0,false);return there&&!leaves?null:"stopped";}
+        bool ready=true;
+        if(double.IsNaN(f.Since)&&there)
+        {
+            p.Out=pinch;
+            ready=FeedReady?.Invoke(p)!=false;
+            if(ready&&f.Pick<0)f.Pick=PickFeed(f,p,a,Towards(b,a.Lips.At),j.R.Sure);
+            p.Out=0;
+        }
+        if(!ready||f.Pick<0){Bring(p,p.Grip,null,0,false);return there&&!leaves?null:"stopped";}
         if(double.IsNaN(f.Since))
         {
             f.Since=clock;

@@ -46,6 +46,7 @@ internal static unsafe class Program {
         if(!times) { Bones(); Rolls(); Warmed(); }
         Takes(times);
         if(times) return 0;
+        Thrown.Look(h, me, Check);
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }

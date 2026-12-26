@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
@@ -29,6 +30,8 @@ internal static class Program {
 
     private static int Main() {
         Falls();
+        Knocked();
+        Again();
         Words();
         Console.WriteLine(failed == 0 ? "All good." : $"{failed} failed.");
         return failed == 0 ? 0 : 1;
@@ -74,6 +77,48 @@ internal static class Program {
         there.Step(TumbleRun.Tick);
         Till(there, () => { highest = MathF.Max(highest, theirs.At.Y); return there.Idle; });
         Check("a pair's: it ends where they said it does", highest > TableTop && there.Idle && Vector3.Distance(theirs.At, flight.EndAt) < .01f && MathF.Abs(Quaternion.Dot(theirs.Turn, flight.EndTurn)) > .999f, $"{theirs.At}, not {flight.EndAt}");
+    }
+
+    /// <summary>Two of a pair's knocked over by yours: one you may not have is forgotten as the ends are told, the rest goes on.</summary>
+    private static void Knocked() {
+        var shape = TumbleShapes.Of("can_cola", 1)!;
+        var run = Room();
+        TumbleRun.Thing Can(long id, float x) => run.Rest(id, shape, new(x, shape.Half.Z, 3), Upright, false);
+        var (mine, one, other) = (Can(1, 1.7f), Can(2, 2), Can(3, 2.075f));
+        run.Throw(mine, new(1.7f, .1f, 3), Quaternion.Identity, new(3.5f, .3f, 0), default);
+        Till(run, () => run.Done.Count > 0);
+        Check("a can thrown at two others: all three have an end", run.Done.Count == 3 && run.Done.Select(d => d.Thing.B.Id).Order().SequenceEqual([1, 2, 3]), run.Done.Count);
+        foreach(var end in run.Done) if(end.Thing == other) run.Forget(3);
+        run.Done.Clear();
+        run.Step(TumbleRun.Tick);
+        Check("...one not to be had: forgotten there and then, it isn't moved on", !run.Things.ContainsKey(3) && run.T.All.All(b => b.Id != 3) && run.Things.Count == 2);
+        var told = Can(3, 2.075f);
+        Check("...told of again, it stands where it did", told != other && !told.Moving && told.At == new Vector3(2.075f, shape.Half.Z, 3) && told.Turn == Upright, told.At);
+        Till(run, () => run.Idle);
+        Check("...the others come to rest", run.Idle && !mine.Moving && !one.Moving);
+    }
+
+    /// <summary>What was looked at round one throw is used again for the next, and nothing of it is left in that.</summary>
+    private static void Again() {
+        var shape = TumbleShapes.Of("highball", 1)!;
+        TumbleRun Counting(HashSet<RagWorld> looked) { var run = Room(); var look = run.Look; run.Look = (world, at, reach) => { looked.Add(world); look(world, at, reach); }; return run; }
+        (Vector3 At, Quaternion Turn) Throw(TumbleRun run, float x) {
+            var glass = run.Rest(1, shape, new(x, 1, 2), Upright, false);
+            run.Throw(glass, new(x, 1, 2), Upright, new(5, 2, 1), new(2, 3, 1));
+            Till(run, () => run.Idle);
+            run.Done.Clear();
+            return (glass.At, glass.Turn);
+        }
+        var looked = new HashSet<RagWorld>(ReferenceEqualityComparer.Instance);
+        var many = Counting(looked);
+        Throw(many, 0);
+        var first = looked.Count;
+        var ends = new[] { 30f, -60, 0 }.Select(x => (Here: Throw(many, x), Alone: Throw(Room(), x))).ToArray();
+        Check("thrown again and again: no more is made for it than for the first", first > 0 && looked.Count == first, $"{first}, then {looked.Count}");
+        Check("...and each ends where it does as the only one", ends.All(e => e.Here == e.Alone), string.Join("; ", ends.Select(e => $"{e.Here.At}, {e.Alone.At}")));
+        many.Clear();
+        Throw(many, 0);
+        Check("all let go of: that too", looked.Count > first, looked.Count);
     }
 
     private static void Words() {

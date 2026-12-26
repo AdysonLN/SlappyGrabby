@@ -1,0 +1,83 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Runtime.InteropServices;
+using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
+using Framework = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework;
+
+namespace GrabbySlappy.Tests;
+
+/// <summary>A can thrown into two of a pair's, with room for one more of your own: one of them is yours from then on, the other stays theirs.</summary>
+internal static unsafe class Thrown {
+    private const float Floor = 5;
+
+    /// <summary>The game's own look along a line: a floor, nothing else.</summary>
+    [UnmanagedCallersOnly] private static byte Down(nint module, RaycastHit* hit, Vector3* from, Vector3* way, float far, int layer, int* flags) {
+        if(way->Y > -.01f || from->Y < Floor) return 0;
+        var by = (from->Y - Floor) / -way->Y;
+        if(by > far) return 0;
+        var at = *from + *way * by;
+        (hit->Point, hit->V1, hit->V2, hit->V3, hit->Distance) = (at, at, at + Vector3.UnitZ, at + Vector3.UnitX, by);
+        return 1;
+    }
+
+    private static object Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
+
+    internal static void Look(Headless h, nint me, Action<bool, string> check) {
+        h.Call("props.Clear");
+        // (where the game keeps itself: a place that says where)
+        var game = (Framework*)NativeMemory.AllocZeroed((nuint)sizeof(Framework));
+        game->BGCollisionModule = (BGCollisionModule*)NativeMemory.AllocZeroed((nuint)sizeof(BGCollisionModule));
+        var place = (nint*)NativeMemory.AllocZeroed((nuint)sizeof(nint));
+        *place = (nint)game;
+        Headless.Asked(typeof(Framework), "Instance", (nint)place);
+        Headless.Asked(typeof(BGCollisionModule), "RaycastMaterialFilter", (nint)(delegate* unmanaged<nint, RaycastHit*, Vector3*, Vector3*, float, int, int*, byte>)&Down);
+        h.Call("RpTrack", me, false);
+        var scene = h.Call("props.SceneNow")!;
+        var put = scene.GetType().GetMethod("Put", [typeof(long), typeof(Vector3), typeof(float)])!;
+        var take = h.Its("props").GetType().GetMethod("Equip", Headless.Any)!;
+        object Item(Vector3 at, int side = -1, bool test = false) {
+            object?[] a = [me, side, "rp_can_cola", 1f, null, test ? (nint)Convert.ToInt64(h.Call("RpTestFree")) : 0];
+            var item = take.Invoke(h.Its("props"), a) ?? throw new InvalidOperationException($"no can: {a[4]}");
+            if(side < 0) put.Invoke(scene, [Id(item), at, 0f]);
+            return item;
+        }
+        long Id(object item) => Convert.ToInt64(Of(Of(item, "P"), "Id"));
+
+        var stood = new Vector3(101, Floor, 80);
+        for(var i = 0; i < 38; i++) Item(new Vector3(104 + i % 8 * .4f, Floor, 84 + i / 8 * .4f));
+        var theirs = new List<object>();
+        for(var i = 0; i < 2; i++) {
+            var item = Item(stood + new Vector3(i * .075f, 0, 0), test: true);
+            foreach(var (name, value) in new (string, object)[] { ("Test", false), ("From", "TESTPAL22"), ("Key", $"theirs{i}") }) Headless.Set(item, name, value);
+            Headless.Set(Of(item, "P"), "Owner", 0x7777L);
+            theirs.Add(item);
+        }
+        var mine = Item(default, 0);
+        Headless.Set(mine, "Shown", true);
+        Headless.Set(mine, "DrawnAt", stood + new Vector3(-.3f, .10f, 0));
+        Headless.Set(mine, "DrawnTurn", Quaternion.Identity);
+        h["rpSaid"] = "";
+        check(h.Call("RpLetFly", mine, new Vector3(3.5f, .3f, 0), Vector3.Zero, (nint)0, null, false) is true, "a can's thrown at two of a pair's");
+
+        var (things, falls, items) = ((IDictionary)h.Get("rpRun.Things")!, (IDictionary)h.Get("rpFalls")!, (IDictionary)h.Get("props.items")!);
+        var step = Headless.PluginType.GetMethod("UpdateRpTumble", Headless.Any)!.CreateDelegate<Action>(h.Plugin);
+        object[] Theirs() => theirs.Where(t => ((string)Of(t, "From")).Length > 0).ToArray();
+        var frames = 0;
+        for(; frames < 600 && ((string)h.Get("rpSaid")!).Length == 0; frames++) { h["lastDt"] = 1 / 60f; step(); }
+        var left = Theirs();
+        check(frames < 600 && left.Length == 1 && items.Count == 41, $"...one of them's yours then, for the other there's no room ({frames} frames, {left.Length} still theirs)");
+        if(left.Length != 1) return;
+        var id = Id(left[0]);
+        check(!things.Contains(id) && !falls.Contains(id) && ((ICollection)h.Get("rpRunGone")!).Count == 0, "...that one's forgotten in the same frame, not moved on once more");
+        // (as the pair's word for it does each frame)
+        var back = stood + new Vector3(theirs.IndexOf(left[0]) * .075f, 0, 0);
+        check(h.Call("RpTumbleHears", left[0], back, "", "") is false, "...the pair can put it straight back");
+        put.Invoke(scene, [id, back, 0f]);
+        for(var i = 0; i < 600 && h.Get("rpRun.Idle") is false; i++) step();
+        check(items.Contains(id) && Theirs().Length == 1 && items.Contains(Id(mine)) && h.Get("rpRun.Idle") is true, "...and all of it comes to rest");
+        h.Call("props.Clear");
+    }
+}

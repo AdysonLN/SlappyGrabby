@@ -88,8 +88,11 @@ public sealed partial class Plugin {
     private void RpCrookHand(RpArm arm, RpItem item, float scale, float outward) {
         var p = item.P;
         var type = RpHoldType(p);
-        if(arm.Type != type && item.Shown) item.Over = 0;
-        if(arm.Type != type || arm.Hold == null) (arm.Hold, arm.HoldFor, arm.HoldPalm) = (grips.For(RpHowOf(p), arm.Form!, arm.HandLength * scale, p.Size, p.Rig.Anchor.Z), (p.Size, scale, arm.Form), arm.HandLength);
+        if(arm.Type != type || arm.Hold == null) {
+            if(grips.WhenReady(RpHowOf(p), arm.Form!, arm.HandLength * scale, p.Size, p.Rig.Anchor.Z) is not { } next) return;
+            if(arm.Type != type && item.Shown) item.Over = 0;
+            (arm.Hold, arm.HoldFor, arm.HoldPalm) = (next, (p.Size, scale, arm.Form), arm.HandLength);
+        }
         (arm.Type, arm.Second, arm.Brought, arm.WasBusy, arm.WasAway, arm.NaturalPalm, item.Idle) = (type, false, false, false, 0, Vector3.Zero, 1);
         arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 6);
         var wrist = p.Grip.At + arm.Off;

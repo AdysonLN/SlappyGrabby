@@ -36,11 +36,13 @@ public sealed partial class Plugin {
     private void RpGymHand(RpArm arm, RpItem item, ArmAt at, float scale, float outward) {
         var p = item.P;
         var type = RpHoldType(p);
-        // (a bag, from how else it was held: over to this. Anything else goes with the hand)
-        if(item.Shown && p.Rig.Kind == "purse" && arm.Weight > .2f && arm.Hold != null && (!arm.Gym || arm.Type != type)) item.Over = 0;
         var own = arm.HandLength * scale;
-        if(!arm.Gym || arm.Type != type || arm.Hold == null || arm.HoldFor != (p.Size, scale, arm.Form) || MathF.Abs(arm.HoldPalm - arm.HandLength) > .01f * arm.HandLength)
-            (arm.Hold, arm.HoldFor, arm.HoldPalm) = (grips.For(RpHowOf(p), arm.Form!, own, p.Size, p.Rig.Anchor.Z), (p.Size, scale, arm.Form), arm.HandLength);
+        if(!arm.Gym || arm.Type != type || arm.Hold == null || arm.HoldFor != (p.Size, scale, arm.Form) || MathF.Abs(arm.HoldPalm - arm.HandLength) > .01f * arm.HandLength) {
+            if(grips.WhenReady(RpHowOf(p), arm.Form!, own, p.Size, p.Rig.Anchor.Z) is not { } next) return;
+            // (a bag, from how else it was held: over to this. Anything else goes with the hand)
+            if(item.Shown && p.Rig.Kind == "purse" && arm.Weight > .2f && arm.Hold != null && (!arm.Gym || arm.Type != type)) item.Over = 0;
+            (arm.Hold, arm.HoldFor, arm.HoldPalm) = (next, (p.Size, scale, arm.Form), arm.HandLength);
+        }
         var hold = arm.Hold!;
         (arm.Type, arm.Second, arm.Brought, arm.WasBusy, arm.WasAway, arm.NaturalPalm, arm.Gym, item.Idle) = (type, false, false, false, 0, Vector3.Zero, true, 1);
         arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 6);

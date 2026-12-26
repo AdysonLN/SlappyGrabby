@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 
@@ -65,8 +66,35 @@ internal static class Program {
             var write = (Action<System.Text.StringBuilder, int>)part.GetType().GetProperty("Write")!.GetValue(part)!;
             all.Add(($"your state | {part.GetType().GetProperty("Name")!.GetValue(part)}", Math.Max(0, Count(() => write(text.Clear(), 0)))));
         }
+        Standing(all);
         return all;
     }
+
+    /// <summary>Forty props put down, half of them a pair's, nobody throwing: what's thrown and falls looks at them, and leaves nothing. And told
+    /// where they are, as in each frame that something's on its way.</summary>
+    private static void Standing(List<(string Part, long Bytes)> all) {
+        var at = new Vector3(100, 5, 80);
+        var h = Headless.Start();
+        IPlayerCharacter me = Headless.Someone("Testa Probe", 0, at);
+        Headless.Around(me);
+        Body.Give(me.Address, at);
+        for(var until = Environment.TickCount64 + 20_000; !(bool)h.Call("propPack.Ready")! && Environment.TickCount64 < until;) System.Threading.Thread.Sleep(20);
+        var (take, scene) = (h.Its("props").GetType().GetMethod("Equip", Headless.Any)!, h.Call("props.SceneNow")!);
+        var put = scene.GetType().GetMethod("Put", [typeof(long), typeof(Vector3), typeof(float)])!;
+        var types = new[] { "rp_highball", "rp_cup", "rp_can_cola", "rp_whiskey", "rp_lighter" };
+        for(var i = 0; i < 40; i++) {
+            object?[] a = [me.Address, -1, types[i % types.Length], 1f, null, (nint)Convert.ToInt64(h.Call("RpTestFree"))];
+            var item = take.Invoke(h.Its("props"), a) ?? throw new InvalidOperationException($"{a[2]}: {a[4]}");
+            put.Invoke(scene, [Convert.ToInt64(Of(Of(item, "P"), "Id")), at + new Vector3(i % 8 * .4f, 0, 1 + i / 8 * .4f), 0f]);
+            if(i % 2 == 1) { Headless.Set(item, "Test", false); Headless.Set(item, "From", "TESTPAL22"); Headless.Set(item, "Key", $"theirs{i}"); }
+        }
+        h["lastDt"] = 1 / 60f;
+        foreach(var (list, name, method) in new[] { ("UiOn", "rp tumble", "UpdateRpTumble"), ("one flies", "what stands there", "RpRunSet") })
+            all.Add(($"40 props | {list} | {name}", Count(Headless.PluginType.GetMethod(method, Headless.Any)!.CreateDelegate<Action>(h.Plugin))));
+        // (it leaves before all that while you aren't drawn)
+        Case("40 props: you're there, all of it's looked at", h.Get("rpStoodWas") is Vector3 stood && stood == at && ((IDictionary)h.Get("rpRun.Things")!).Count == 40);
+    }
+    private static object Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
 
     private static void Frame(string scene, Headless h, List<(string, long)> all) {
         var lists = h.Get("frameLists")!;

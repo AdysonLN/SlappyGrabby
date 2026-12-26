@@ -12,6 +12,7 @@ public sealed partial class Plugin {
     private void RpSceneMade(PropScene scene) {
         PropScene.Throwable = p => RpTumbles(p) && !PropScene.BurnsDown(p);
         (scene.HandTaken, scene.Easiest) = ((who, hand) => SelfActor()?.Address == (nint)who ? !RpFreeHand((nint)who, RpSide(hand)) : RpStowed((nint)who, RpSide(hand)), RpEasiest);
+        scene.FeedReady = RpFeedReady;
         scene.Permission = RpAllows;
         scene.Caught += RpCaught;
         scene.Ended += (r, why) => { if(why == PropScene.OutOfReach && SelfActor()?.Address == (nint)r.Actor) rpSaid = "Too far away. Step closer."; else if(why == PropScene.NoAnswer && SelfActor()?.Address == (nint)r.Actor) rpSaid = $"{RpFirstName((nint)r.Interviewee)} didn't say yes."; };

@@ -170,9 +170,10 @@ public sealed partial class Plugin {
     /// <summary>Arms going back to throw, and throwing: yours, and pairs' as they've said.</summary>
     private void RpWinds(PropScene scene, float dt) {
         RpSixOn();
+        if(!RpAiming && rpSwings.Count == 0 && !RpWinding()) return;
         // yours, back while it's aimed
         foreach(var item in props.All) {
-            var p = item.P; var swings = rpSwings.Any(s => s.Id == p.Id && !s.Let);
+            var p = item.P; var swings = RpSwinging(p.Id);
             if(item.From.Length > 0) {
                 if(!item.Tells.Winds && p.Wind <= 0 || p.Wind <= 0 && !RpArmUp((nint)p.Owner, p)) continue;
                 // (theirs: back as long as they aim. Off as soon as they've let it go over there)
@@ -234,6 +235,13 @@ public sealed partial class Plugin {
         return over * (much * (.85f + .3f * Random.Shared.NextSingle())) + RpSomeSpin(.9f);
     }
 
+    /// <summary>An arm still coming down, or a pair just starting to aim.</summary>
+    private bool RpWinding() {
+        foreach(var item in props.All) if(item.P.Wind > 0 || item.From.Length > 0 && item.Tells.Winds) return true;
+        return false;
+    }
+    /// <summary>On its way out of a hand, not let go of yet.</summary>
+    private bool RpSwinging(long id) { foreach(var s in rpSwings) if(s.Id == id && !s.Let) return true; return false; }
     /// <summary>The empty hand after it: on the way it was going, and only then down.</summary>
     private RpSwing? RpFollows(nint who, int side) { foreach(var s in rpSwings) if(s.Let && s.Who == who && s.Side == side) return s; return null; }
 

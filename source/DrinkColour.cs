@@ -30,6 +30,7 @@ internal sealed class DrinkColour(Props props, Func<double> clock, Func<nint, ni
     private sealed class OnModel {
         public nint On, Table;                             // (which model, 0: none; its table as we made it, 0: as it came)
         public bool Can;                                   // (it can be changed there)
+        public readonly Retry Retry = new();               // (a failed dye holds up this prop alone)
         public double At = -1, From;                       // (when it was last looked at; since when it's that model)
         public Vector3 Tint;                               // (a plain drink's as it's shown now...)
         public DrinkPaint? Paint;                          // (...one with layers or something on it, null: not painted yet...)
@@ -41,7 +42,6 @@ internal sealed class DrinkColour(Props props, Func<double> clock, Func<nint, ni
 
     private readonly Dictionary<long, OnModel> known = new();   // (by the prop's number)
     private readonly Dictionary<string, byte[]?> tables = new();   // (each material's table as its file has it)
-    private bool broken;
 
     /// <summary>It's gone.</summary>
     internal void Forget(long id) => known.Remove(id);
@@ -52,7 +52,7 @@ internal sealed class DrinkColour(Props props, Func<double> clock, Func<nint, ni
     internal void Step(RpItem item, bool arrived = false) {
         var p = item.P;
         var bag = p.Rig.Zones.Length == 4;
-        if(broken || !bag && (p.Rig.Kind != "drink" || p.Rig.Can) || !arrived && (!item.Shown || item.Hidden)) return;
+        if(!bag && (p.Rig.Kind != "drink" || p.Rig.Can) || !arrived && (!item.Shown || item.Hidden)) return;
         var model = modelOf((nint)p.Owner, item.Slot);
         if(!known.TryGetValue(p.Id, out var its)) {
             if(model == 0) return;
@@ -67,7 +67,7 @@ internal sealed class DrinkColour(Props props, Func<double> clock, Func<nint, ni
             // (made in its look's colour: nothing to do till it's another)
             if(!bag) its.Tint = HandlePart(item.Look) is { } made ? RpLinear(made) : OwnColour(p.Rig);
         }
-        if(!its.Can || now - its.At < .06) return;
+        if(its.Retry.Rests(now) || now - its.At < .06) return;
         if(bag) { if(its.Dyes != item.Dyes) Dye(item, its, now); }
         else if(p.Rig.Strips != 0 || p.Rig.Tops.Length > 0) Layers(item, its, now);
         else if(Vector3.Distance(RpShown(its.Tint), RpShown(p.Liquid)) >= .006f && Put(item, its, now, With(p.Rig, DrinkPaint.Plain(p.Liquid)))) its.Tint = p.Liquid;
@@ -94,14 +94,15 @@ internal sealed class DrinkColour(Props props, Func<double> clock, Func<nint, ni
         var type = item.P.Type;
         try {
             var done = Retint(its.On, type, write);
-            if(done == true) { its.Table = TableThere(its.On); return true; }
+            if(done == true) { its.Table = TableThere(its.On); its.Can = true; return true; }
             if(done == false || now - its.From > 3) {
                 its.Can = false;
-                Log.Warning($"[props] the colour of {type} can't be changed on the one that's there: made anew");
+                var wait = its.Retry.Failed(now);
+                Log.Warning($"[props] the colour of {type} can't be changed on the one that's there: tried again in {wait} s");
             }
         } catch(Exception ex) {
-            broken = true;
-            Log.Warning($"[props] colours can't be changed as they are here: a glass is made anew instead, a bag stays as it came ({ex})");
+            var wait = its.Retry.Failed(now);
+            Log.Warning(ex, $"[props] couldn't change the colour of {type}: tried again in {wait} s");
         }
         return false;
     }

@@ -91,7 +91,8 @@ namespace GrabbySlappy {
             if(p.Side is not { } hand || !rpArms.TryGetValue(((nint)p.Owner, RpSide(hand)), out var arm) || arm.Form is not { } form || arm.Length < .01f || arm.ShoulderWorld == Vector3.Zero || !Root((nint)p.Owner, out _, out _, out var rootScale)) return -1;
             var scale = MathF.Max(rootScale.Y, .05f);
             // (that hand's on something else still: as it'll have this)
-            var hold = arm.Hold is { } has && arm.Type == RpArmType(p) ? has : grips.For(RpHowOf(p), form, arm.HandLength * scale, p.Size, p.Rig.Anchor.Z);
+            var hold = arm.Hold is { } has && arm.Type == RpArmType(p) ? has : grips.WhenReady(RpHowOf(p), form, arm.HandLength * scale, p.Size, p.Rig.Anchor.Z);
+            if(hold == null) return -1;
             var (best, least) = (0, float.MaxValue);
             for(var i = 0; i < ways.Length; i++) {
                 var cost = RpHardship(arm, p, hold, ways[i], arm.ShoulderWorld, arm.FrameWorld, RpSide(hand) == 0 ? 1 : -1, scale, 12, out _, default, true);

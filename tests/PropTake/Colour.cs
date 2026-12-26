@@ -44,6 +44,24 @@ internal static class Colour {
         Do("Step", glass, false);
         Do("Look", glass, 3.0);
         check(!(bool)Of(its!, "Can")! && LookOf(glass) != second, "it couldn't be changed there for a while: a new look then");
+        // (no tables on the stand-in: count the attempts by when it was last painted)
+        var clock = Of(colour, "<clock>P")!;
+        var failed = (double)Of(its!, "At")!;
+        var now = failed + 1;
+        Headless.Set(colour, "<clock>P", (Func<double>)(() => now));
+        var other = Taken("rp_highball");
+        var otherProp = Of(other, "P")!;
+        var otherId = Of(otherProp, "Id")!;
+        Headless.Set(otherProp, "Liquid", new Vector3(.7f, .1f, .01f));
+        Arrives(other);
+        Do("Step", other, true);
+        Do("Step", glass, false);
+        check(known[otherId] is { } fresh && (double)Of(fresh, "At")! == now && (double)Of(its!, "At")! == failed, "only the glass that failed waits");
+        now = failed + 5;
+        Do("Step", glass, false);
+        check((double)Of(its!, "At")! == now, "the same glass is tried again after five seconds");
+        Headless.Set(colour, "<clock>P", clock);
+        h.Call("props.Remove", otherId);
         h.Call("props.Remove", id);
         check(known.Count == 0, "put away: nothing's kept of it");
         foreach(var type in new[] { "rp_rocks", "rp_purse_baguette", "rp_can_cola" }.Where(t => ((IDictionary)h.Get("propPack.rigs")!).Contains(t))) {

@@ -16,6 +16,7 @@ internal sealed class Grips(bool atOnce = false) {
         public float Palm, Size, Spot;
         public volatile RpGripped? Grip;
         public long Used;
+        public void Make(System.Threading.CancellationToken _) => Grip ??= Made(How, Hand, Palm, Size, Spot);
         public bool For(in RpHow how, RpHandForm hand, float palm, float size, float spot) => How == how && MathF.Abs(Size - size) < .005f * size &&
             MathF.Abs(Palm - palm) <= .01f * palm && MathF.Abs(Spot - spot) < 1e-5f && (ReferenceEquals(Hand, hand) || Hand.Like(hand));
     }
@@ -78,13 +79,16 @@ internal sealed class Grips(bool atOnce = false) {
     }
 
     /// <summary>Is it known by now? Not yet: it's being worked out.</summary>
-    internal bool Ready(RpHow how, RpHandForm hand, float palm, float size, float spot) {
-        if(atOnce) return true;
+    internal bool Ready(RpHow how, RpHandForm hand, float palm, float size, float spot) => atOnce || WhenReady(how, hand, palm, size, spot) != null;
+
+    /// <summary>The grip itself, without a second lookup or a solve in the frame. Null: ask again next frame.</summary>
+    internal RpGripped? WhenReady(RpHow how, RpHandForm hand, float palm, float size, float spot) {
+        if(atOnce) return For(how, hand, palm, size, spot);
         palm = MathF.Max(palm, .01f);
-        if(Known(how, hand, palm, size, spot) is { } kept) return kept.Grip != null;
+        if(Known(how, hand, palm, size, spot) is { } kept) return kept.Grip;
         kept = Add(how, hand, palm, size, spot);
-        lock(all) work = Background.Run("grips", _ => { kept.Grip ??= Made(how, hand, palm, size, spot); }, work);
-        return false;
+        lock(all) work = Background.Run("grips", kept.Make, work);
+        return null;
     }
 
     /// <summary>The ways a prop's held that are needed now. A cigarette's in every pose come along: held another way, that's there too.</summary>

@@ -110,6 +110,10 @@ public sealed partial class Plugin {
     }
 
     // ---- which way a hand has it easiest there
+    // (no hand to measure: the scene can still pick its usual way. A grip on its way: wait for it)
+    private bool RpFeedReady(Prop p) => p.Side is not { } hand || !rpArms.TryGetValue(((nint)p.Owner, RpSide(hand)), out var arm) || arm.Form is not { } form || arm.Length < .01f
+        || grips.Ready(RpOutHow(p), form, arm.HandLength * arm.WorldScale, p.Size, p.Rig.Anchor.Z);
+
     /// <summary>(The scene asks) how hard the hand that has it would have it there so, with that side of it that way - leant over to it, if it's
     /// further than the arm goes. (What the table of arms says at once: near enough to choose by.)</summary>
     private (float Cost, Vector3 Wrist, Vector3 Fingers, Vector3 Palm)? RpStrain(Prop p, SlappyProps.Pose there, Vector3 way, bool rough) {
@@ -123,7 +127,7 @@ public sealed partial class Plugin {
         var shoulder = rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn);
         var knuckles = arm.HandLength * scale;
         var toTable = HandPlace.Arm / (arm.Length * scale);
-        var hold = grips.For(RpOutHow(p), arm.Form, knuckles, p.Size, p.Rig.Anchor.Z);
+        if(grips.WhenReady(RpOutHow(p), arm.Form, knuckles, p.Size, p.Rig.Anchor.Z) is not { } hold) return null;
         var axis = SafeNormal(Own(there.Axis(hold.How.Barred ? Vector3.UnitX : Vector3.UnitZ)), Vector3.UnitY);
         var side = RpAcross(axis, Own(way), Vector3.UnitY);
         if(hold.How.Faces) { var across = Own(there.Axis(Vector3.UnitX)); side = Vector3.Dot(across, Own(way)) < 0 ? -across : across; }

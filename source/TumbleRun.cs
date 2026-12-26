@@ -49,6 +49,7 @@ internal sealed class TumbleRun {
     private readonly List<(long Step, Tumble.Knock What)> knocks = new();
     private readonly List<(long Step, long Id, Frame How, bool Wakes)> starts = new();
     private readonly List<(Vector3 At, RagWorld World, long Used)> worlds = new();
+    private readonly Stack<RagWorld> spare = new();                  // (all was still since: some 100 KB each, for what's next looked at)
     private const float Reach = 3; private const int Worlds = 8;
     private double time; private long ahead, lastLive; private int looked; private bool untold;
     private static readonly RagWorld nothing = new();
@@ -82,7 +83,7 @@ internal sealed class TumbleRun {
         return t;
     }
     internal void Forget(long id) { if(Things.Remove(id, out _)) { T.Remove(id); starts.RemoveAll(s => s.Id == id); } }
-    internal void Clear() { Things.Clear(); T.All.Clear(); starts.Clear(); knocks.Clear(); Done.Clear(); worlds.Clear(); Idle = true; untold = false; }
+    internal void Clear() { Things.Clear(); T.All.Clear(); starts.Clear(); knocks.Clear(); Done.Clear(); worlds.Clear(); spare.Clear(); Idle = true; untold = false; }
 
     /// <summary>Off it goes: yours - it sets others going, and where it ends is yours to say.</summary>
     internal void Throw(Thing t, Vector3 at, Quaternion turn, Vector3 speed, Vector3 spin, nint whom = 0, Tumble.Leg[]? meets = null, Landing? due = null) {
@@ -221,7 +222,7 @@ internal sealed class TumbleRun {
         if(Vector3.Distance(at, from) > Reach - 1) at = from + Vector3.Normalize(at - from) * (Reach - 1);
         RagWorld w; { var old = 0; for(var i = 1; i < worlds.Count; i++) if(worlds[i].Used < worlds[old].Used) old = i;
             // (never one that something's on just now, however many that makes: it'd fall through)
-            if(worlds.Count < Worlds || worlds[old].Used >= ahead) w = new RagWorld(); else { w = worlds[old].World; worlds.RemoveAt(old); } }
+            if(worlds.Count < Worlds || worlds[old].Used >= ahead) w = spare.TryPop(out var kept) ? kept : new RagWorld(); else { w = worlds[old].World; worlds.RemoveAt(old); } }
         Look(w, at, Reach); worlds.Add((at, w, ahead));
         return w;
     }
@@ -288,6 +289,13 @@ internal sealed class TumbleRun {
             all &= t.Count == 0;
         }
         for(var i = 0; i < knocks.Count; i++) if(knocks[i].Step <= Now) { Heard.Add(knocks[i].What); knocks.RemoveAt(i--); }
-        if(all && Rests()) { Idle = true; worlds.Clear(); knocks.Clear(); }
+        if(all && Rests()) { Idle = true; Spare(); knocks.Clear(); }
+    }
+
+    /// <summary>Keep the lists for the next throw. Nothing still on the floor should use the old triangles.</summary>
+    private void Spare() {
+        foreach(var w in worlds) if(spare.Count < Worlds) spare.Push(w.World);
+        worlds.Clear();
+        foreach(var b in T.All) b.World = nothing;
     }
 }

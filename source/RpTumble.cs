@@ -25,7 +25,12 @@ public sealed partial class Plugin {
     private bool RpTumbles(Prop p) => config.RpTumble && p.Rig.Kind is not ("hookah" or "hose" or "rope" or "hoop" or "dartboard") && p.On == null && p.Pack == null && RpShape(p) != null;
     private static Vector3 RpMiddle(Prop p, Tumble.Shape s, SlappyProps.Pose grip) => grip.At + Vector3.Transform(s.Middle - p.Rig.Anchor * p.Size, grip.Turn);
     private static SlappyProps.Pose RpGripOf(Prop p, Tumble.Shape s, Vector3 middle, Quaternion turn) => new(middle - Vector3.Transform(s.Middle - p.Rig.Anchor * p.Size, turn), turn);
-    private bool RpMayMove(RpItem item) => item.From.Length == 0 || item.Key.Length > 0 && props.All.Count(i => i.From.Length == 0 && !i.Going && !i.Test) < RpMost;
+    private static bool RpMayMove(RpItem item, bool room) => item.From.Length == 0 || item.Key.Length > 0 && room;
+    private bool RpRoomForOne() {
+        var n = 0;
+        foreach(var i in props.All) if(i.From.Length == 0 && !i.Going && !i.Test && ++n >= RpMost) return false;
+        return true;
+    }
 
     // ---------------------------------------------------------------- every frame
 
@@ -96,10 +101,11 @@ public sealed partial class Plugin {
 
     /// <summary>What's standing about, told to it: only while something's going on.</summary>
     private void RpRunSet() {
+        var room = RpRoomForOne();
         foreach(var item in props.All) {
             var p = item.P;
             if(!p.Placed || p.Busy || item.Going || p.On != null || p.Pack != null || RpShape(p) is not { } s) continue;
-            var t = rpRun.Rest(p.Id, s, RpMiddle(p, s, p.Grip), p.Grip.Turn, !RpTumbles(p) || !RpMayMove(item) || p.Rig.Kind == "dart");
+            var t = rpRun.Rest(p.Id, s, RpMiddle(p, s, p.Grip), p.Grip.Turn, !RpTumbles(p) || !RpMayMove(item, room) || p.Rig.Kind == "dart");
             if(item.From.Length == 0) t.B.Breaks = RpBreaksAt(item);
         }
     }
@@ -108,10 +114,11 @@ public sealed partial class Plugin {
     private void RpFellTo(TumbleRun.Flight one) {
         var id = one.Thing.B.Id;
         if(!props.Find(id, out var item) || props.Scene is not { } scene) return;
-        var fall = RpFallOf(id); fall.Pending = false;
         // (somebody else's you've knocked over: yours now)
         var flew = item.From.Length > 0 && item.Flew;
-        if(item.From.Length > 0 && !RpAdopt(item)) { rpRunGone.Add(id); return; }
+        // (there may have been room for one, and two knocked over)
+        if(item.From.Length > 0 && !RpAdopt(item)) { rpRun.Forget(id); rpFalls.Remove(id); return; }
+        var fall = RpFallOf(id); fall.Pending = false;
         if(flew || item.Thrown) (item.Thrown, item.Lain) = (true, RpClock);
         item.Flew = true;
         fall.Foot = one.EndAt - Vector3.UnitY * TumbleWords.Under(one.Thing.B.S, one.EndTurn); fall.Word = (fall.Word + 1) & 63;
@@ -245,7 +252,7 @@ public sealed partial class Plugin {
     private void RpTumbleSay(RpItem item, Action<char, string> add) {
         var p = item.P;
         // (aimed: their arm goes back too, that way. 2: it's on its way out of the hand)
-        if(p.Wind > 0) add('w', FormattableString.Invariant($"{(p.Swung > 0 || rpSwings.Any(s => s.Id == p.Id && !s.Let) ? 2 : 1)}:{MathF.Round(p.AimOut * 4) / 4:0.##}:{MathF.Round(p.AimUp * 4) / 4:0.##}"));
+        if(p.Wind > 0) add('w', FormattableString.Invariant($"{(p.Swung > 0 || RpSwinging(p.Id) ? 2 : 1)}:{MathF.Round(p.AimOut * 4) / 4:0.##}:{MathF.Round(p.AimUp * 4) / 4:0.##}"));
         if(item.PassTo.Length > 0 && p.Placed) add('r', item.PassTo);   // (a ball: for whom it is)
         if(!p.Placed || p.Lies is not { } turn) return;
         if(rpFalls.TryGetValue(p.Id, out var fall) && fall.Said.Length > 0 && rpLifted != p.Id) {
