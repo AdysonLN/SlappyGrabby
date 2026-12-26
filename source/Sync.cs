@@ -207,7 +207,7 @@ public sealed partial class Plugin {
     /// true if they changed. The first character you log in with keeps the code from before codes were per character.</summary>
     private bool SwitchSyncCharacter(ulong character) {
         if(config.SyncOwner == character) return false;
-        ClearPairAudio();
+        ClearSounds();
         if(config.SyncOwner == 0) {
             config.SyncOwner = character;
             Save();

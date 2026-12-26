@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
@@ -26,7 +25,6 @@ public sealed partial class Plugin {
     }
 
     private readonly ReadAgain<DemoTakes> demoSets = new((id, ex) => Log.Warning($"[sound demo] {id}: {ex?.Message ?? "not there"}"));
-    private readonly ConcurrentQueue<(float[] Clip, Vector3? At, float Volume, float Far, bool Fx, nint Source)> demoQueue = new();
     private readonly Random demoRandom = new();
     private readonly object demoPick = new();
 

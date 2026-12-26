@@ -58,7 +58,7 @@ public sealed partial class Plugin {
 
     private void DpsSoundPlay(nint source, DemoSound sound, Vector3? at, float volume, int way, float far) {
         if(volume <= 0.001f || DemoTake(sound, DpsSoundPick, 0.5f, way) is not { } clip) return;
-        demoQueue.Enqueue((clip, at, Math.Clamp(volume, 0f, 2f), HeardWithin(far, DpsSoundFar), config.RoomEcho, source));
+        PlayClip(clip, at, Math.Clamp(volume, 0f, 2f), HeardWithin(far, DpsSoundFar), config.RoomEcho, source);
     }
 
     /// <summary>A "heard within" distance as set - something wrong with it: as it comes.</summary>

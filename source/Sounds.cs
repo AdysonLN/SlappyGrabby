@@ -11,6 +11,7 @@ namespace GrabbySlappy;
 // UI thread.
 public sealed partial class Plugin {
     private readonly ConcurrentQueue<(string Name, Vector3? At, float Volume, float Offset, bool Fx, bool Voice, float? Far, nint Source)> soundQueue = new();
+    private readonly ConcurrentQueue<(float[] Clip, Vector3? At, float Volume, float Far, bool Fx, nint Source)> demoQueue = new();
 
     /// <summary>Play a sound (by file name, no extension) - at a spot in the world (null: as if in your ears), from
     /// <paramref name="offset"/> seconds into it.
@@ -23,6 +24,16 @@ public sealed partial class Plugin {
             volume *= Math.Clamp(config.SoundLeashVolume, 0f, 2f);
         }
         soundQueue.Enqueue((name, at, volume, offset, fx, voice, far, source));
+    }
+
+    /// <summary>...one whose samples are there already (the DPS's own: DpsSounds.cs), whatever kinds are turned on.</summary>
+    private void PlayClip(float[] clip, Vector3? at, float volume, float far, bool fx, nint source) => demoQueue.Enqueue((clip, at, volume, far, fx, source));
+
+    /// <summary>What was asked for and hasn't begun isn't played any more, and what's sounding of the pairs stops.</summary>
+    private void ClearSounds() {
+        ClearPairAudio();
+        soundQueue.Clear();
+        demoQueue.Clear();
     }
 
     /// <summary>Its kind turned on (Settings, Sound): by the sound's name - slaps, the leash's chains / clips / plugs,
@@ -64,11 +75,11 @@ public sealed partial class Plugin {
 
     /// <summary>One of several takes, at random (e.g. "chain_soft" -> chain_soft_1 .. _5).</summary>
     private void PlaySoundOf(string family, int takes, Vector3? at = null, float volume = 1, nint source = 0) =>
-        PlaySound($"{family}_{random.Next(1, takes + 1)}", at, volume, source: source);
+        PlaySound($"{family}_{Random.Shared.Next(1, takes + 1)}", at, volume, source: source);
 
     /// <summary>Every frame (UI): what was asked for, started.</summary>
     private void UpdateSounds() {
-        sounds.Step(ReverbAsSet());
+        sounds.Step(ReverbAsSet(config));
         UpdateSoundHush();
         SweepPairAudio();
         while(soundQueue.TryDequeue(out var s)) {
@@ -107,7 +118,7 @@ public sealed partial class Plugin {
         var gain = volume * config.SoundVolume * GameSoundVolume(voice) * SoundFrom(at, far, out var pan, out var heard);
         if(gain <= 0.001f) return;
         // (the room: duller and more reverb further off - the DPS impacts, or every sound)
-        var (smooth, send) = fx || (config.SfxAll && config.RoomEcho) ? SoundRoom(heard) : (1f, 0f);
+        var (smooth, send) = fx || (config.SfxAll && config.RoomEcho) ? SoundRoom(config, heard) : (1f, 0f);
         sounds.Play(clip, offset, gain, pan, voice, smooth, send, channel);
     }
 
@@ -170,7 +181,7 @@ public sealed partial class Plugin {
     /// <summary>A clip's samples - null: not read yet, there's nothing to play till then.</summary>
     private float[]? SoundClip(string name) {
         if(name.LastIndexOf('_') is not (> 0 and var cut) || !MoanCues.ContainsKey(name[..cut])) return sounds.Clips.Of(name);
-        return MoanReady(name[..cut]) ? MoanSlice(name) : null;   // (a take out of a voice's file)
+        return MoanClip(name[..cut], name);   // (a take out of a voice's file)
     }
 
     private static void ClipBad(string name, Exception? ex) {

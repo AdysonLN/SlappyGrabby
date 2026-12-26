@@ -115,7 +115,7 @@ public sealed partial class Plugin {
         var choices = ReadChoices(direct, direct == null ? AutoPrefShown(key) : null);
         var customized = (choices with { Paused = false }) != ReadChoices(null, null);
         var muted = AudioPrefs.Muted(key, direct != null, customized);
-        if(!muted && pairChannels.TryGetValue(key, out var channel) && channel.Until is > 0 and var until) {
+        if(!muted && HeardUntil(key) is > 0 and var until) {
             var age = Environment.TickCount64 - until;
             if(age < 30000) {
                 ImGui.SameLine();
@@ -164,11 +164,6 @@ public sealed partial class Plugin {
         if(!toggle && !reset) return false;
         SetPairMute(key, reset ? null : !muted, autoName);
         return true;
-    }
-
-    private void SetPairMute(string key, bool? muted, string? autoName) {
-        AudioPrefs.Set(key, muted, autoName);
-        if(AudioPrefs.Muted(key, autoName == null, autoName != null && AutoConfigured(key))) StopPairAudio(key);
     }
 
     private void PermissionSummary(PairChoices p) {

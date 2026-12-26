@@ -270,6 +270,20 @@ public sealed partial class Plugin {
         p.HandsOk != config.DefHandsOk || p.LeashOk != config.DefLeashOk || p.CarryOk != config.DefCarryOk || p.KissOk != config.DefKissOk ||
         p.UndressOk != config.DefUndressOk || p.DpsOk != config.DefDpsOk || p.TouchOk != config.DefTouchOk;
 
+    /// <summary>An auto pair's character has choices of its own.</summary>
+    private bool AutoConfigured(string ident) => AutoPrefFor(ident) is { } pref && AutoPrefSet(pref);
+
+    /// <summary>Whose sounds a character's are, as the pairs' sound settings know them: a direct pair by their code, an auto pair by their character.
+    /// Null: no pair's. No key: a pair who may send nothing (any more), or whose character isn't known.</summary>
+    private (string Key, bool Direct)? SenderOf(nint actor) {
+        if(RemoteFor(actor) is not { } remote) return null;
+        return SenderAccess(remote.Uid) switch {
+            PairAccess.Direct => (remote.Uid, true),
+            PairAccess.Auto when syncPeers.TryGetValue(remote.Uid, out var peer) => (peer.Ident, false),
+            _ => (string.Empty, false),
+        };
+    }
+
     internal enum PairState { Online, Offline, Paused }
     internal readonly record struct PairRow(string Ident, string Name, nint Address, PairState Status, SyncPair? Direct = null, bool CustomPermissions = false) {
         internal string AudioKey => Direct?.Uid ?? Ident;

@@ -46,23 +46,23 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, PairChannel> pairChannels = new();
     private long nextAudioSweep;
 
-    private bool AutoConfigured(string ident) => AutoPrefFor(ident) is { } pref && AutoPrefSet(pref);
-
+    /// <summary>A sound of this one's may be heard, and through which channel (null: nobody's of the pairs).</summary>
     private bool AllowSound(nint source, out PairChannel? channel) {
         channel = null;
-        if(source == 0 || RemoteFor(source) is not { } remote) return true;
-        if(AudioPrefs.AllMuted) return false;
-        var access = SenderAccess(remote.Uid);
-        if(access == PairAccess.None) return false;
-        var direct = access == PairAccess.Direct;
-        var key = remote.Uid;
-        if(!direct) {
-            if(!syncPeers.TryGetValue(remote.Uid, out var peer) || peer.Ident.Length == 0) return false;
-            key = peer.Ident;
-        }
-        if(AudioPrefs.Muted(key, direct, !direct && AutoConfigured(key))) return false;
+        if(source == 0 || SenderOf(source) is not { } sender) return true;
+        var (key, direct) = sender;
+        if(key.Length == 0 || AudioPrefs.AllMuted || AudioPrefs.Muted(key, direct, !direct && AutoConfigured(key))) return false;
         if(!pairChannels.TryGetValue(key, out channel)) pairChannels[key] = channel = new(direct);
         return true;
+    }
+
+    /// <summary>When a sound of theirs was last heard, or will have been to its end (Environment.TickCount64) - 0: none lately.</summary>
+    private long HeardUntil(string key) => pairChannels.TryGetValue(key, out var channel) ? channel.Until : 0;
+
+    /// <summary>One pair muted or not, or (null) as their group is. What's sounding of a muted one stops.</summary>
+    private void SetPairMute(string key, bool? muted, string? autoName) {
+        AudioPrefs.Set(key, muted, autoName);
+        if(AudioPrefs.Muted(key, autoName == null, autoName != null && AutoConfigured(key))) StopPairAudio(key);
     }
 
     private void StopPairAudio(string key) {
@@ -72,8 +72,6 @@ public sealed partial class Plugin {
     private void ClearPairAudio() {
         foreach(var channel in pairChannels.Values) channel.Stopped = true;
         pairChannels.Clear();
-        soundQueue.Clear();
-        demoQueue.Clear();
     }
 
     private void RefreshPairAudio() {
