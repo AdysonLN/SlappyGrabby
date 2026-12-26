@@ -47,7 +47,7 @@ internal sealed class PullOutRope(Settings mainConfig, ActorSettings whose, Hole
         var me = self.Address;
         // which of your holes something's in now - and whose: paired in a DPS, and its tip past the opening (paired isn't
         // in - it's pulled out while the pair carries on)
-        var inNow = new nint[2];
+        Span<nint> inNow = stackalloc nint[] { 0, 0 };
         foreach(var (from, on, which, hole) in scene.Dps) {
             if(on != me || from == me || !Presence.Has(from) || which is not (0 or 1) || DpsHand(which)) continue;   // (the list's the last frame's: gone since)
             if(!holeSpots.World(me, which, hole, out var opening, out var way) || !penisTipWorld(from, true, out var tip, out _, bare: true)) continue;
