@@ -748,7 +748,7 @@ public sealed partial class Plugin {
             for(var a = 0; a < slots.Count; a++) {
                 var slot = slots[a];
                 usedSlots.Add(slot);
-                if(!StandInFor(me, slot, look, standFrom, 2f, fluidLooks.CumSolidOf(look), out var stand)) continue;
+                if(!StandInFor(me, slot, look, standFrom, 2f, CumSolid, out var stand)) continue;
                 for(var k = 0; k < ShotPerStandIn; k++) {
                     var i = a * ShotPerStandIn + k;
                     if(i >= blobs.Count) { PutShotBone(stand, k, standFrom, Quaternion.Identity, new Vector3(0.0001f)); continue; }

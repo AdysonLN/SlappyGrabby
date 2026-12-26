@@ -825,7 +825,7 @@ public sealed partial class Plugin {
     private bool KeptStandIn(nint me, nint slot, string look, Vector3 spot, float size, double now, out StandInFrame stand) {
         var there = StandInFor(me, slot, look, spot, size, null, out stand);
         if(stand.Actor == 0 || there && !stand.Shown || !keptSlotSince.ContainsKey(slot)) keptSlotSince[slot] = now;   // (fading in from when it's there, and shown)
-        if(there) stand.Fade(fluidLooks.CumSolidOf(look) * (float)Math.Clamp((now - keptSlotSince[slot]) / 0.5, 0.02, 1));
+        if(there) stand.Fade(CumSolid * (float)Math.Clamp((now - keptSlotSince[slot]) / 0.5, 0.02, 1));
         return there;
     }
 

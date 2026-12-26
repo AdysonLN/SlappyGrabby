@@ -23,19 +23,11 @@ internal sealed partial class FluidLooks(Func<Settings> yours, Func<nint, bool> 
         Math.Clamp(MathF.Min(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f), Math.Clamp(MathF.Max(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f),
         config.CumDroplets, Math.Clamp(config.CumSpread, 0f, 1f), config.CumColor, CumSolid, config.CumSplats);
 
-    // (each look's see-through: as its owner set it - the stand-ins of that look faded so)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, float> cumLookSolid = new();
-
     /// <summary>Whose cum it is - its look (its own colour, its own Penumbra collection): yours, or theirs as they set it.</summary>
     internal string CumLookOf(nint from) {
         var style = CumStyleOf(from);
-        var look = LookKey(style.Splats ? CumSplatType : CumShotType, "silver", style.Color);
-        cumLookSolid[look] = style.Solid;
-        return look;
+        return LookKey(style.Splats ? CumSplatType : CumShotType, "silver", style.Color);
     }
-
-    /// <summary>How solid a look is drawn: its owner's Solid (yours if unknown).</summary>
-    internal float CumSolidOf(string? look) => CumSolid;   // (the same for everyone - see CumSolid)
 
     // (how it looks - the same for everyone, not a setting: a little glow of its own, a little see-through)
     internal const float CumGlow = 0.10f, CumSolid = 0.60f;
