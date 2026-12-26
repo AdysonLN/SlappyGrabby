@@ -182,7 +182,7 @@ public sealed partial class Plugin {
         var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
         foreach(var (name, bigMove, bigScale, smallMove, smallScale) in which == 0 ? PussyShape : ButtholeShape) {
             var i = BoneIndex(body, pose, name);
-            if(i < 0 || i >= count || !MouthStart(pose, i, out var s)) continue;
+            if(i < 0 || i >= count || !PosedBones.PutBack(pose, i, out var s)) continue;
             // (the shape: part of the way round a usual one, all the way round a thick one - as much as it's open)
             var move = Vector3.Lerp(smallMove, bigMove, thick) * amount;
             var grow = 1f + (smallScale + (bigScale - smallScale) * thick - 1f) * amount;
@@ -198,15 +198,15 @@ public sealed partial class Plugin {
             var r = s;
             r.Translation.X += by.X; r.Translation.Y += by.Y; r.Translation.Z += by.Z;
             r.Scale.X *= grow; r.Scale.Y *= grow; r.Scale.Z *= grow;
-            MouthWrite(pose, i, s, r);
+            PosedBones.Write(pose, i, s, r);
             // (what hangs on it: carried and grown with it)
             for(var c = 0; c < count; c++) {
-                if(c >= parents.Length || parents[c] != i || !MouthStart(pose, c, out var cs)) continue;
+                if(c >= parents.Length || parents[c] != i || !PosedBones.PutBack(pose, c, out var cs)) continue;
                 var at = ToVector(r.Translation) + (ToVector(cs.Translation) - ToVector(s.Translation)) * grow;
                 var cr = cs;
                 cr.Translation.X = at.X; cr.Translation.Y = at.Y; cr.Translation.Z = at.Z;
                 cr.Scale.X *= grow; cr.Scale.Y *= grow; cr.Scale.Z *= grow;
-                MouthWrite(pose, c, cs, cr);
+                PosedBones.Write(pose, c, cs, cr);
             }
         }
     }
@@ -250,20 +250,20 @@ public sealed partial class Plugin {
                 var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
                 if(stale) {
                     if(i < 0 || i >= count) continue;
-                    MouthStart(pose, i, out _);
-                    for(var c = 0; c < count; c++) if(c < parents.Length && parents[c] == i) MouthStart(pose, c, out _);
+                    PosedBones.PutBack(pose, i, out _);
+                    for(var c = 0; c < count; c++) if(c < parents.Length && parents[c] == i) PosedBones.PutBack(pose, c, out _);
                     continue;
                 }
-                if(i < 0 || i >= count || !MouthStart(pose, i, out var s)) continue;
+                if(i < 0 || i >= count || !PosedBones.PutBack(pose, i, out var s)) continue;
                 if(measured.TryGetValue(actor, out var m)) m.ClitMoved = renderFrame;   // (its measured clit stays where it was before)
                 var r = s;
                 r.Translation.X += nudge.By.X; r.Translation.Y += nudge.By.Y; r.Translation.Z += nudge.By.Z;
-                MouthWrite(pose, i, s, r);
+                PosedBones.Write(pose, i, s, r);
                 for(var c = 0; c < count; c++) {
-                    if(c >= parents.Length || parents[c] != i || !MouthStart(pose, c, out var cs)) continue;
+                    if(c >= parents.Length || parents[c] != i || !PosedBones.PutBack(pose, c, out var cs)) continue;
                     var cr = cs;
                     cr.Translation.X += nudge.By.X; cr.Translation.Y += nudge.By.Y; cr.Translation.Z += nudge.By.Z;
-                    MouthWrite(pose, c, cs, cr);
+                    PosedBones.Write(pose, c, cs, cr);
                 }
             } catch(Exception ex) { Log.Warning($"[clit] {ex}"); }
         }

@@ -383,10 +383,9 @@ internal static unsafe partial class MeasuredBodies {
             foreach(var k in holes) {
                 var b = m.Outfit.Needs[k];
                 var i = BoneIndex(body, pose, m.Body!.Bones[b].Name);
-                if(i < 0 || i >= pose->ModelPose.Length || !mouthDrawn.TryGetValue(pose, i, out var drawn) || !SameBone(pose->ModelPose[i], drawn) ||
-                   !mouthWritten.TryGetValue(pose, i, out var ours) || !Matrix4x4.Invert(BoneMatrix(ours.Result), out var undo)) continue;
+                if(!PosedBones.Shown(pose, i, out var start, out var result) || !Matrix4x4.Invert(BoneMatrix(result), out var undo)) continue;
                 // (what Customize+ did to it since: kept)
-                measuredClosed[b] = m.Seen[b] * undo * BoneMatrix(ours.Base);
+                measuredClosed[b] = m.Seen[b] * undo * BoneMatrix(start);
                 any = true;
             }
         return any;

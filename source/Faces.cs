@@ -76,13 +76,9 @@ public sealed partial class Plugin {
             }
         }
         faceDrawnNow.Clear();
-        foreach(var key in mouthWrittenNow) {
-            var pose = (hkaPose*)key.Pose;
-            if(key.Bone < pose->ModelPose.Length) mouthDrawn[pose, key.Bone] = pose->ModelPose[key.Bone];
-        }
-        mouthWrittenNow.Clear();
+        PosedBones.Drawn();
     }
-    private void ForgetFacesDrawn() { faceDrawnNow.Clear(); mouthWrittenNow.Clear(); }   // (it failed: these poses may be gone by the next frame)
+    private void ForgetFacesDrawn() { faceDrawnNow.Clear(); PosedBones.ForgetDrawn(); }   // (it failed: these poses may be gone by the next frame)
 
     private readonly Dictionary<nint, FaceMood> faceMoods = ByAddress.Map<FaceMood>();
     private readonly Dictionary<nint, FaceWrite> faceWrites = ByAddress.Map<FaceWrite>();

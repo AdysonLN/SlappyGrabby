@@ -77,7 +77,7 @@ by pose: what was last written there, with the skeleton it was (source/Skeletons
   WrittenOn.kept
 
 by pose, only this frame's or what was written in the last:
-  Plugin.mouthWrittenNow
+  PosedBones.writtenNow
   Plugin.povWritten
 
 by what hangs on a leash, or its skeleton: only good in the frame it says:

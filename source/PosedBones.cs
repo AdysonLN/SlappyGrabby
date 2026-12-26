@@ -1,34 +1,59 @@
-using System;
 using System.Collections.Generic;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
-    internal static readonly WrittenOn<(hkQsTransformf Base, hkQsTransformf Result)> mouthWritten = new();
-    // (each written this frame, and as it was drawn after - Customize+ & co on top: taken once the frame's rendered)
-    private readonly HashSet<(nint Pose, int Bone)> mouthWrittenNow = new();
-    internal static readonly WrittenOn<hkQsTransformf> mouthDrawn = new();
+// A bone posed over what the game has there, each frame anew: a mouth, a throat, a hole, the clit. The game doesn't pose
+// everybody in each frame (far away, paused). What's still there from us isn't posed on top of then, but from where the game
+// had it. What we wrote is noted for that, and how it was drawn: another plugin may have changed it after us (Customize+).
+internal static unsafe class PosedBones {
+    private static readonly WrittenOn<(hkQsTransformf Base, hkQsTransformf Result)> written = new();
+    private static readonly WrittenOn<hkQsTransformf> drawn = new();
+    // (each written this frame: how it's drawn is taken once the frame's rendered)
+    private static readonly HashSet<(nint Pose, int Bone)> writtenNow = new();
 
-    /// <summary>The face's bone as the game has it now - our last write undone first if nothing's posed it since.</summary>
-    private unsafe bool MouthStart(hkaPose* pose, int index, out hkQsTransformf start) {
-        start = default;
-        if(index < 0 || index >= pose->ModelPose.Length) return false;
-        var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(bone == null) return false;
+    /// <summary>A bone as the game had it last, without what we wrote. Only asked: nothing's changed. False: there's none.</summary>
+    internal static bool Start(hkaPose* pose, int index, out hkQsTransformf start) {
+        if(!PeekModel(pose, index, out start)) return false;
         // (...or still as drawn: not posed again, but changed after us - Customize+: taken as new, its change went on twice)
-        var drawnStill = mouthDrawn.Remove(pose, index, out var drawn) && Near(*bone, drawn);
-        if(mouthWritten.TryGetValue(pose, index, out var was) && (SameBone(*bone, was.Result) || drawnStill)) *bone = was.Base;
-        start = *bone;
+        if(written.TryGetValue(pose, index, out var was) && (SameBone(start, was.Result) || drawn.TryGetValue(pose, index, out var shown) && Near(start, shown))) start = was.Base;
         return true;
     }
 
-    private unsafe void MouthWrite(hkaPose* pose, int index, hkQsTransformf start, hkQsTransformf result) {
+    /// <summary>...and put back there, to be posed from that.</summary>
+    internal static bool PutBack(hkaPose* pose, int index, out hkQsTransformf start) {
+        start = default;
+        var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+        if(bone == null || !Start(pose, index, out start)) return false;
+        drawn.Remove(pose, index, out _);
+        *bone = start;
+        return true;
+    }
+
+    internal static void Write(hkaPose* pose, int index, hkQsTransformf start, hkQsTransformf result) {
         var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
         if(bone == null || !float.IsFinite(result.Translation.X) || !float.IsFinite(result.Rotation.W)) return;
         *bone = result;
-        mouthWritten[pose, index] = (start, result);
-        mouthWrittenNow.Add(((nint)pose, index));
+        written[pose, index] = (start, result);
+        writtenNow.Add(((nint)pose, index));
     }
+
+    /// <summary>What we wrote there, if it's what's drawn now. (UI)</summary>
+    internal static bool Shown(hkaPose* pose, int index, out hkQsTransformf start, out hkQsTransformf result) {
+        (start, result) = (default, default);
+        if(!PeekModel(pose, index, out var now) || !drawn.TryGetValue(pose, index, out var shown) || !SameBone(now, shown) || !written.TryGetValue(pose, index, out var ours)) return false;
+        (start, result) = ours;
+        return true;
+    }
+
+    /// <summary>(Render, after the game's own - every plugin done with the bones.) Those we wrote this frame, as they're drawn.</summary>
+    internal static void Drawn() {
+        foreach(var (p, bone) in writtenNow) {
+            var pose = (hkaPose*)p;
+            if(PeekModel(pose, bone, out var now)) drawn[pose, bone] = now;
+        }
+        writtenNow.Clear();
+    }
+    internal static void ForgetDrawn() => writtenNow.Clear();   // (it failed: these poses may be gone by the next frame)
 }

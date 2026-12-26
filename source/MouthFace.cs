@@ -164,7 +164,7 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0) return;
         var body = HandBody(actor);
         int neck = BoneIndex(body, pose, "j_kubi"), head = BoneIndex(body, pose, "j_kao");
-        if(neck < 0 || !MouthStart(pose, neck, out var s)) return;
+        if(neck < 0 || !PosedBones.PutBack(pose, neck, out var s)) return;
         // (its own axes: the one along the neck left; of the other two, the one facing forward swells the more)
         var turn = Quaternion.Normalize(new Quaternion(s.Rotation.X, s.Rotation.Y, s.Rotation.Z, s.Rotation.W));
         var back = Quaternion.Inverse(turn);
@@ -179,7 +179,7 @@ public sealed partial class Plugin {
         for(var i = 0; i < 3; i++) if(i != length) grow[i] = 1f + swell * (i == front ? 0.54f : 0.35f);
         var r = s;
         r.Scale.X *= grow[0]; r.Scale.Y *= grow[1]; r.Scale.Z *= grow[2];
-        MouthWrite(pose, neck, s, r);
+        PosedBones.Write(pose, neck, s, r);
     }
 
     private double mouthRingLogAt;
@@ -218,9 +218,9 @@ public sealed partial class Plugin {
             for(var p = i < parents.Length ? parents[i] : -1; p >= 0 && p < parents.Length; p = parents[p])
                 if(row.ContainsKey(p)) { follow.Add((i, p)); break; }
         }
-        // the game's pose of it all first (our last frame's undone)
+        // the game's pose of it all first (our last frame's undone - or, only asked, as it would be)
         using var lentStart = Spare.Map(out Dictionary<int, hkQsTransformf> start);
-        void Take(int i) { if(i >= 0 && !start.ContainsKey(i) && MouthStart(pose, i, out var s)) start[i] = s; }
+        void Take(int i) { if(i >= 0 && !start.ContainsKey(i) && (write ? PosedBones.PutBack(pose, i, out var s) : PosedBones.Start(pose, i, out s))) start[i] = s; }
         foreach(var i in row.Keys) Take(i);
         foreach(var (i, _) in follow) Take(i);
         Take(cheekL); Take(cheekR);
@@ -336,7 +336,7 @@ public sealed partial class Plugin {
         if(lipN == 0) return false;
         middle = lips / lipN;
         if(!write) return true;
-        foreach(var (i, r) in result) MouthWrite(pose, i, start[i], r);
+        foreach(var (i, r) in result) PosedBones.Write(pose, i, start[i], r);
         // (what hangs on them: carried along as they moved)
         foreach(var (i, lead) in follow) {
             if(!start.TryGetValue(i, out var s) || !start.TryGetValue(lead, out var ls) || !result.TryGetValue(lead, out var lr)) continue;
@@ -347,7 +347,7 @@ public sealed partial class Plugin {
             var r = s;
             r.Translation.X = at.X; r.Translation.Y = at.Y; r.Translation.Z = at.Z;
             r.Rotation.X = q.X; r.Rotation.Y = q.Y; r.Rotation.Z = q.Z; r.Rotation.W = q.W;
-            MouthWrite(pose, i, s, r);
+            PosedBones.Write(pose, i, s, r);
         }
         return true;
     }

@@ -575,7 +575,7 @@ public sealed partial class Plugin {
         (SelfActor()?.Address == who ? phoneUp && myFace != 0 || FaceCapturing : RemoteFor(who) is { PhoneUp: true } remote && remote.Face != 0);
 
     /// <summary>What a swallow asks, and how the neck is written: as the mouth is.</summary>
-    private unsafe PropThroats.Others RpThroatOthers => new(who => mouthStates.TryGetValue(who, out var busy) && busy.ThroatShown > .01f, FarFromCamera, MouthStart, MouthWrite);
+    private unsafe PropThroats.Others RpThroatOthers => new(who => mouthStates.TryGetValue(who, out var busy) && busy.ThroatShown > .01f, FarFromCamera, PosedBones.PutBack, PosedBones.Write);
 
     /// <summary>How thick what someone smokes is. Null: nothing.</summary>
     private float? RpSmokeThick(nint who) {

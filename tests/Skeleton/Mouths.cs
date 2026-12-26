@@ -196,6 +196,22 @@ internal static unsafe partial class Program {
         var off = now.Zip(kept, Off).OfType<string>().ToList();
         Check($"mouths and holes as before: {kept.Length} bones and spots", now.Count == kept.Length && off.Count == 0, $"{now.Count} lines, {off.Count} off: {string.Join("\n     ", off.Take(5))}");
 
+        Case("where the middle of a mouth is, asked twice: only a question, the mouth stays open as it was posed (B7)", () => {
+            var one = new Someone();
+            for(var f = 0; f < 4; f++) { one.Frame(() => { Asks.In(one.Who, .04f); Asks.Mouths(); }); Asks.Drawn(); }
+            var (open, game) = (Bones(one.Head), one.Told("").Count());
+            string? kept = null;
+            // (after it was posed, and before that in the next frame, the game not having posed it again)
+            for(var next = 0; next < 2; next++) one.Frame(() => {
+                var (first, second) = (Asks.Middle(one.Who), Asks.Middle(one.Who));
+                kept += $"{AsWas(one.Head, open)} {first != null && first == second} ";
+            }, posed: false);
+            // (and posed again from there it's what it would have been without)
+            for(var f = 0; f < 40; f++) { one.Frame(() => { Asks.In(one.Who, .04f); Asks.Mouths(); }, posed: false); Asks.Drawn(); }
+            var paused = Bones(one.Head);
+            for(var f = 0; f < 2; f++) { one.Frame(() => { Asks.In(one.Who, .04f); Asks.Mouths(); Asks.Middle(one.Who); }); }
+            return (game > 20 && kept == "True True True True " && Off(string.Join(' ', paused.Select(b => b.Translation.Y)), string.Join(' ', Bones(one.Head).Select(b => b.Translation.Y))) == null, $"{game} {kept}");
+        });
         Case("a hole left alone after: closed again, unless somebody came in it - then it stays open", () => {
             var filled = new Someone();
             nint from = 0x40;
