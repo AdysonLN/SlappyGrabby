@@ -1345,8 +1345,8 @@ public sealed partial class Plugin {
             if(between || Objects.LocalPlayer == null) { trip.Settled = 0; continue; }
             trip.Settled += dt;
             if(trip.Settled < trip.SettleTime) continue;
-            travelling.RemoveAt(i);
-            MakeArriving(trip);
+            // (too many models there: they come once there's room, asked again in a second)
+            if(MakeArriving(trip)) travelling.RemoveAt(i); else trip.Settled = trip.SettleTime - 1;
         }
     }
 
@@ -1364,8 +1364,12 @@ public sealed partial class Plugin {
         return me.Position + Vector3.Transform(Vector3.UnitX, yaw) * trip.Side * trip.Apart;
     }
 
-    private unsafe void MakeArriving(Travel trip) {
-        if(ownObjects.Make(out var clone, out var crowded) is not { } own) { CloneSay(crowded ?? "no free slot for the copy after the teleport"); return; }
+    /// <summary>False: there's no room for one more model yet.</summary>
+    private unsafe bool MakeArriving(Travel trip) {
+        if(ownObjects.Make(out var clone, out var crowded) is not { } own) {
+            if(crowded == null || cloneNote != crowded) CloneSay(crowded ?? "no free slot for the copy after the teleport");
+            return crowded == null;
+        }
         // set up by the game as a copy of someone here (what makes it drawable at all), then given the NPC's look.
         // Someone: an NPC if there's one about - Penumbra / Glamourer treat a copy as the one it was copied from, so a
         // copy of you would get your mods and outfit put back on; only with no NPC about is it you (and Penumbra's link
