@@ -218,16 +218,16 @@ internal static partial class Program {
         kind.GetField("places", Headless.Any)!.SetValue(patch, places);
         return patch;
     }
-    private static (bool? Can, Vector3 Spot, string Why) SaidAt(object patch, Vector3 camera, object p, bool slid) {
-        object?[] a = [patch, camera, p, slid, null, null];
+    private static (bool? Can, Vector3 Spot, string Why) SaidAt(object patch, Vector3 camera, object p, bool slid, long now = 1000) {
+        object?[] a = [patch, camera, p, slid, now, null, null];
         var can = (bool?)SaidOf.Invoke(look, a);
-        return (can, (Vector3)a[4]!, (string)a[5]!);
+        return (can, (Vector3)a[5]!, (string)a[6]!);
     }
 
     /// <summary>What a hundred times the same question leave behind.</summary>
     private static long Left(object patch, Vector3 camera, object p, bool slid) {
         var (spot, why) = (Expression.Variable(typeof(Vector3)), Expression.Variable(typeof(string)));
-        var ask = Expression.Lambda<Action>(Expression.Block([spot, why], Expression.Call(Expression.Constant(look), SaidOf, Expression.Constant(patch), Expression.Constant(camera), Expression.Constant(p), Expression.Constant(slid), spot, why))).Compile();
+        var ask = Expression.Lambda<Action>(Expression.Block([spot, why], Expression.Call(Expression.Constant(look), SaidOf, Expression.Constant(patch), Expression.Constant(camera), Expression.Constant(p), Expression.Constant(slid), Expression.Constant(1000L), spot, why))).Compile();
         ask();
         var before = GC.GetAllocatedBytesForCurrentThread();
         for(var i = 0; i < 100; i++) ask();
@@ -258,8 +258,7 @@ internal static partial class Program {
         var again = SaidAt(patch, near + new Vector3(0, .5f, 0), glass, false);
         Check(was.Can == true && again == was, "the same look from a camera that's gone on: the same spot", again);
         Check(MathF.Abs(HowFar - Vector3.Distance(near + new Vector3(0, .5f, 0), seenThere[Side / 2 * Side + Side / 2]!.Value)) < 1e-5f, "...but it's that much further", HowFar);
-        var wall = Patch(Look(near, Top, .09f, 0, Block(new(99, 4, 80), new(101, 8, 80.2f))));
-        Check(Left(wall, near, glass, false) is var left && left == 0, "the mouse at rest on one look: nothing left behind", $"{left} bytes in a hundred frames");
+        Check(Left(patch, near, glass, false) is var left && left == 0, "the mouse at rest on one look: nothing left behind", $"{left} bytes in a hundred frames");
 
         // (one that's down there itself, seen: slid along it stands, put anew it doesn't)
         var withCup = Look(near, Top, .09f, 0, Table, Floor, Cup(Top, .03f, .12f));
@@ -268,7 +267,24 @@ internal static partial class Program {
         down.GetType().GetProperty("PutAt", Headless.Any)!.SetValue(down, Top);
         var slid = SaidAt(cup, near, down, true);
         Check(slid.Can == true && Vector3.Distance(slid.Spot, Top) < .03f, "one slid along isn't in its own way", slid);
+        Check(Left(cup, near, down, true) is var kept && kept == 0, "...nothing left behind either", $"{kept} bytes in a hundred frames");
         Check(SaidAt(cup, near, glass, false).Spot is var beside && beside == SpotAt(withCup, foot, null, null, near).Spot && Vector3.Distance(beside, slid.Spot) > .01f, "another prop, the same look: worked out for that one", beside);
         Check(SaidAt(Patch(Look(near, Top, .09f, 0)), near, glass, false) == (null, Vector3.Zero, ""), "nothing seen: nothing said of it, by the game's collision then");
+
+        // somebody there, then not: they're walking
+        var other = Headless.Someone("Testa Other", 2, Stood);
+        Body.Give(other.Address, Stood);
+        var hip = BoneAt("j_kosi");
+        var above = hip + new Vector3(.3f, 1, .3f);
+        object On(Vector3 at) => Patch(Look(above, at, .09f, 0, Block(at - new Vector3(1, .05f, 1), at + new Vector3(1, 0, 1))));
+        void Around(bool both) { if(both) Headless.Around(Headless.Someone("Testa Probe", 0, new(100, 5, 87)), other); else Headless.Around(Headless.Someone("Testa Probe", 0, new(100, 5, 87))); }
+        var there = On(hip);
+        Check(SaidAt(there, above, glass, false, 2000).Can == true, "a spot nobody's at");
+        Around(true);
+        Check(SaidAt(there, above, glass, false, 2099).Can == true, "...asked again within a tenth of a second: as it was");
+        Check(SaidAt(there, above, glass, false, 2100) is { Can: false, Why: "Not on someone." }, "...after that somebody's come there");
+        Around(false);
+        Check(SaidAt(On(hip + new Vector3(.004f, 0, 0)), above, glass, false, 2150).Can == false, "a new look at the same spot, near enough: as it was");
+        Check(SaidAt(On(hip + new Vector3(.02f, 0, 0)), above, glass, false, 2160).Can == true, "another spot: asked at once");
     }
 }

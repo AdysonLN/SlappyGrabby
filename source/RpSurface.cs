@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
 using Aftertouch.Render;
 using Dalamud.Game.ClientState.Objects.Enums;
@@ -190,7 +189,7 @@ internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<lon
             // (a prop's foot and twice that round it)
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
             overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(foot * 2.6f * tall / MathF.Max(HowFar, .4f), .012f, .12f), rootAt, now, OverlayView()));
-            if(overlay.Seen is { } seen && now - seen.At < 300 && CameraPosition(out var camera) && SaidOf(seen.Patch, camera, p, slid, out spot, out why) is { } can) return can;
+            if(overlay.Seen is { } seen && now - seen.At < 300 && CameraPosition(out var camera) && SaidOf(seen.Patch, camera, p, slid, now, out spot, out why) is { } can) return can;
         }
         var flat = RpSpotUnder(mouse, out spot);
         if(!flat) why = "That isn't flat enough.";
@@ -198,7 +197,7 @@ internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<lon
     }
 
     /// <summary>What a look says of a prop there. Null: nothing was seen to go by.</summary>
-    internal bool? SaidOf(DepthPatch patch, Vector3 camera, Prop p, bool slid, out Vector3 spot, out string why) {
+    internal bool? SaidOf(DepthPatch patch, Vector3 camera, Prop p, bool slid, long now, out Vector3 spot, out string why) {
         const int middle = DepthProbe.Side / 2;
         // (from where the camera is now, that look gone through already or not)
         if(patch[middle, middle] is { } m) Saw(camera, m);
@@ -207,7 +206,7 @@ internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<lon
         (var how, spot) = (done.How, done.At);
         why = how switch { Spot.NotFlat => "That isn't flat enough.", Spot.Edge => "Too close to the edge.", Spot.Crowded => "Something's in the way.", _ => string.Empty };
         if(how == Spot.Nothing) return null;
-        if(how == Spot.Good && OnSomeone(spot)) why = "Not on someone.";
+        if(how == Spot.Good && OnSomeoneNow(spot, now)) why = "Not on someone.";
         return why.Length == 0;
     }
 
@@ -228,6 +227,15 @@ internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<lon
         return SurfaceAt(places, side, foot, out spot, own, at, camera);
     }
 
+    private const long SomeoneFor = 100;                         // (ms: people walk)
+    private const float SomeoneNear = .01f;                      // (m: a look wavers by less, the mouse at rest)
+    private (Vector3 At, long Asked, bool Is) someone;
+    /// <summary>...as asked for a spot right there, a moment ago at most.</summary>
+    private bool OnSomeoneNow(Vector3 spot, long now) {
+        if(now - someone.Asked >= SomeoneFor || Vector3.DistanceSquared(spot, someone.At) > SomeoneNear * SomeoneNear) someone = (spot, now, OnSomeone(spot));
+        return someone.Is;
+    }
+
     /// <summary>On a player, an NPC, a pet: it'd hang in the air once they've gone.</summary>
     private bool OnSomeone(Vector3 spot) {
         foreach(var who in Objects) {
@@ -237,31 +245,22 @@ internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<lon
         return false;
     }
 
-    /// <summary>That near a bone of theirs.</summary>
-    internal static bool NearBones(nint who, Vector3 spot, float within) => NearBones(BonesOf(who), spot, within);
-    internal static bool NearBones((Vector3 A, Vector3 B)[] bones, Vector3 spot, float within) {
-        foreach(var (a, b) in bones) {
-            if(a.Y > spot.Y + within && b.Y > spot.Y + within || a.Y < spot.Y - within && b.Y < spot.Y - within) continue;
-            if(SegmentTo(spot, a, b) <= within) return true;
-        }
-        return false;
-    }
-    /// <summary>Their bones where they are now, from each to the next.</summary>
-    internal static unsafe (Vector3 A, Vector3 B)[] BonesOf(nint who) {
+    /// <summary>That near a bone of theirs, as they are now.</summary>
+    internal static unsafe bool NearBones(nint who, Vector3 spot, float within) {
         var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase || ModelPose((nint)draw, out var skeleton) is var pose && pose == null) return Array.Empty<(Vector3, Vector3)>();
+        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase || ModelPose((nint)draw, out var skeleton) is var pose && pose == null) return false;
         var root = skeleton->Transform;
         var (at, turn, scale) = ((Vector3)root.Position, (Quaternion)root.Rotation, (Vector3)root.Scale);
         var bones = Math.Min(pose->Skeleton->ParentIndices.Length, pose->ModelPose.Length);
         Vector3 Bone(int i) { var b = pose->ModelPose[i].Translation; return at + Vector3.Transform(new Vector3(b.X, b.Y, b.Z) * scale, turn); }
-        var all = new List<(Vector3, Vector3)>(bones);
         for(var i = 1; i < bones; i++) {
             var parent = pose->Skeleton->ParentIndices[i];
             if(parent < 0) continue;
             Vector3 a = Bone(parent), b = Bone(i);
-            if(Vector3.DistanceSquared(a, b) <= .6f) all.Add((a, b));
+            if(a.Y > spot.Y + within && b.Y > spot.Y + within || a.Y < spot.Y - within && b.Y < spot.Y - within) continue;
+            if(Vector3.DistanceSquared(a, b) <= .6f && SegmentTo(spot, a, b) <= within) return true;
         }
-        return all.ToArray();
+        return false;
     }
 
     /// <summary>(Placing's over) nothing more asked.</summary>
