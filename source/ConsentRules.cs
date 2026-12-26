@@ -167,6 +167,13 @@ public sealed partial class Plugin {
     /// you'd refused them, and having paused them, stays.</summary>
     private void LeaveRefusals(SyncPair pair) {
         var c = mainConfig;
+        // (what you'd allowed them as an auto pair before, and have taken back since: not allowed again)
+        if(AutoPrefFor(KnownIdentOf(pair.Uid)) is { } before) {
+            before.HandsOk &= pair.HandsOk; before.LeashOk &= pair.LeashOk; before.CarryOk &= pair.CarryOk; before.KissOk &= pair.KissOk;
+            before.UndressOk &= pair.UndressOk; before.DpsOk &= pair.DpsOk; before.TouchOk &= pair.TouchOk; before.LewdOk &= pair.LewdOk;
+            if(before.PairEmotes == Settings.EmotePolicy.Allow) before.PairEmotes = pair.PairEmotes;
+            if(before.AnimSync == Settings.EmotePolicy.Allow) before.AnimSync = pair.AnimSync;
+        }
         var no = (!pair.HandsOk && c.DefHandsOk ? OwnHands : 0) | (!pair.LeashOk && c.DefLeashOk ? OwnLeash : 0) | (!pair.CarryOk && c.DefCarryOk ? OwnCarry : 0) | (!pair.KissOk && c.DefKissOk ? OwnKiss : 0) |
             (!pair.UndressOk && c.DefUndressOk ? OwnUndress : 0) | (!pair.DpsOk && c.DefDpsOk ? OwnDps : 0) | (!pair.TouchOk && c.DefTouchOk ? OwnTouch : 0);
         if(no == 0 && !pair.Paused && pair.PairEmotes != Settings.EmotePolicy.Deny && pair.AnimSync != Settings.EmotePolicy.Deny) return;
