@@ -12,7 +12,7 @@ internal static class JetCases {
         var h = Headless.Start();
         h["CumOn"] = true;
         var actor = people[1].Address;
-        h["actorAddresses"] = new[] { actor };
+        h["scene.actorAddresses"] = new[] { actor };
         var clock = (Stopwatch)h.Get("clock")!;
         clock.Stop();
         try {

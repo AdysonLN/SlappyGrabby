@@ -15,6 +15,13 @@ public sealed partial class Plugin {
         new PoseRecorder(clean.Length > 0 ? clean : "pose", scene, filesAhead, SelfActor, () => hands, () => DpsPoseActors().Select(a => a.Address)).Start();
     }
 
+    /// <summary>(Dev) how many stand-in actors the cum has on screen now - and how many pieces they carry.</summary>
+    private void SayCumActors() {
+        var (made, ready, shown, kept) = propModels.Liquids();
+        var (flying, settling, strands) = shots.Counts();
+        Chat.Print($"[Slappy & Grabby] cum actors: {shown} shown ({ready} ready, {made} made - {kept} of them for what's kept). Pieces: {keptFluid.Count} kept, {flying} flying, {settling} settling, {strands} strands.");
+    }
+
     private void OnCommand(string args) {
         var arg = args.Trim();
         Log.Act("command", $"/slappy {new OurText(CommandWords.Known(arg))}");

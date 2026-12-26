@@ -69,11 +69,4 @@ internal sealed partial class Jets {
             actorDripSince.Remove(who);
         }
     }
-
-    /// <summary>(Dev) how many stand-in actors the cum has on screen now - and how many pieces they carry.</summary>
-    internal void SayCumActors() {
-        var (made, ready, shown, kept) = propModels.Liquids();
-        var (flying, settling, strands) = shots.Counts();
-        Chat.Print($"[Slappy & Grabby] cum actors: {shown} shown ({ready} ready, {made} made - {kept} of them for what's kept). Pieces: {keptFluid.Count} kept, {flying} flying, {settling} settling, {strands} strands.");
-    }
 }
