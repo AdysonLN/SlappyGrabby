@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2, and 3.1 to 3.6)
 
-This describes `main` at **4d7fb78**. Where this text and the code differ, the code is right.
+This describes `main` at **8e5f41e**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -642,7 +642,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 38 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 39 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -743,6 +743,7 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `surfaceSeen`, `surfaceWide` | `overlay.Seen`, `overlay.SeenWide` |
 | `previewSubmitTicks`, `previewSubmits`, `initTicks`, `firstDrawTicks`, `targetCalls`, `targetSampled`, `targetSampledTicks` | `overlay.Taken` |
 | `nativeSkinMesh`, `nativePlainMesh`, `handleMeshes`, `handleMeshWork`, `handleMeshNone`, `handleCapture`, `leanGhostMesh`, `leanGhostWork`, `leanGhostNone`, `leanGhostCapture` | Inside `GhostKept` |
+| `SurfaceHands.cs`: `leanRoomed`; the choice of the hand at the end of `LeanHover` | `leanAsk` (`LeanAsk`), `LeanChoose`, same file (`f7cfba5`) |
 | `RenderOrder.cs`: `renderOrderAt` | `OrderLooks.cs` |
 | `RenderOrder.cs`: `Hooked` | `GameHooks` in `GameHooks.cs` |
 | `renderHook`, `renderHooks`, `renderAddress`, `renderBehind`, `renderLooks`, `renderOnAt`, `CustomizeBeforeUs` | Class `RenderOrder`, same file. `Plugin` has `renderOrder` |

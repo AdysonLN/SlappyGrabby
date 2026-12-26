@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `4d7fb78`. Where this page and the code differ, the code is right.
+Describes `main` at `8e5f41e`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,7 +19,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 38 offline suites. All pass on `4d7fb78`, in a Debug build with 14 warnings. Run the suites before you start.
+- 39 offline suites. All pass on `8e5f41e`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
 - Four builds were checked in the game, by script: `b897906`, `46ca094`, `c4f2c2b` and `36fe582` (section 8). **Nothing after `36fe582` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
@@ -186,6 +186,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | `Sound` | `SoundEngine` and what belongs to it, on made-up outputs: opened late, failing, stopping by itself, coming back, following the game's device, let go of while it opens, voices hushed and muted, a place that isn't a number. The reverb beside the old one (`ReverbBefore.cs`), to the sample, resting and woken. Prints what the reverb costs. `-- device` opens this PC's own output a few times, silent. Which device Windows says the game is on isn't in it |
 | `Fluids` | Built dll. Floods, sweeping, reading sounds, when our output moves to another device, a stand-in's own model, log lines, and what the built plugin puts first in an export of the support log |
 | `Ice` | A glass's ice (`IceInGlass`): nothing worked out until it is asked for, not settled in the frame, hidden until it is, then lying and moving as if it had been; taken out and back in, a glass turned over, one without ice, unloading. On a made-up glass. How it looks isn't in it |
+| `LeanPreview` | Built dll, on a made-up body and made-up looks. The preview of a hand on an object: arms with nothing to do aren't posed, one on its way down or just put on something is; an arm tried up to a cost; when a look or a spot counts as the same; one hand a frame, the easier one shown, planned anew when you, the mouse or the spot move and hardly at all when nothing does; looked away between the two hands. `-- plans <dll>` prints every plan and the times, to hold two builds against each other. How much a look wavers in the game, clicks and sliding aren't in it |
 | `AnimPace` | An animation's own speed beside another plugin's |
 | `AnimStatus` | What "Right Now" says of a partner animation |
 | `ToyStrokes` | A stroker's strokes |
@@ -394,6 +395,11 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b` and `36fe
   - **First: the scene with the long frames again,** `/slappy perf` on: a cigarette and a highball, then cup, mug, rose, cup, mug, rose. No frame with `rp props: pose` over about 3 ms as a mug or the highball is taken.
   - A highball, a rocks glass and an iced coffee taken in the hand: the ice is there with the glass, lying as before, none popping in or jumping. Turned over, refilled, ice off and on. Switched on for the first time in a glass already held: how long until it shows.
   - A mug: no marshmallows until they are asked for. Then they float on the drink at once, in a full one and in an empty one being filled. A pair's glass with ice.
+- The hand preview on objects (`f7cfba5`, `8e5f41e`), grab key held, no prop out, `/slappy perf` on, beside `6aadc4c`:
+  - The mouse still for 10 s on the floor near you, on a near wall, beside somebody, on a table's edge: `rp props: pose` and `interaction` together under about 2 ms. If `interaction` stays over it, looks waver more than `LeanClose` allows.
+  - The mouse moving over floor, table and a rail for 10 s: no frame of ours over 8 ms.
+  - By eye: the ghost follows the mouse and changes hands as before, and stands still with it. A click lands where the ghost is, with each hand, on floor, table, wall and rail. Then slid along, a second hand next to the first, and walking up with the button held.
+  - A prop in one hand and the other laid on a table, a lighter held to a cigarette, a toy put away as a prop comes out: the arms rise and go down as before.
 - What pairs send and what must reach them (`eb09284`, `693a88a`, `f2b2e9e`). Needs others:
   - A pair on an unchanged 0.1.1885, with so much going on that the log says `[sync] too much at once: ... nor the longest of the rest`: a no to holding hands, to a leash and to a pair emote, and letting go of everything, arrive at once. With less going on all is back, and no climax, clean, yank or undress request is done over again.
   - Swapping places in a chain of three by hand, a few times, also clicked quickly: all three end up holding the hands they should.

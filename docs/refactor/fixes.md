@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `4d7fb78`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 to 3.6. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `8e5f41e`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 to 3.6. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -44,7 +44,7 @@ Read this before relying on the list:
 
 - **No reported crash was reproduced.** The crash fixes close paths that were found by reading. None is proven to be the cause of a crash that a player reported.
 - "Game" means that the new behaviour was seen working. It does not mean that the old fault was seen first.
-- Of the fixes after `46ca094` only those marked Game 5 or Game 6 have a game result. Nothing after `36fe582` has one. What was looked at, and how often: [testing.md, section 8](testing.md#8-checked-in-the-game).
+- Of the fixes after `46ca094` only those marked Game 5 or Game 6 have a game result. No fix after `36fe582` has one. What was looked at, and how often: [testing.md, section 8](testing.md#8-checked-in-the-game).
 - Nothing has been checked with a second player, with a pair on 0.1.1885, on a zone change, a teleport or a logout.
 
 ## Crashes and hard failures
@@ -217,6 +217,7 @@ Also in this area:
 | All toys, or the toy remote, stayed off until a reload | One error set a flag for good | Each rests for 5 s, doubling to 60 s, for each person and toy. A failing wand reaction rests alone | `f7bae56`, `a722f2f` | Test: FilesAhead for the waiting. The use in the plugin: Reading |
 | An arm stuck straight out to the side for a frame when a prop was put aside by an error | It had been made ready for posing and wasn't put back | Put back as the game had it | `a722f2f` | Reading |
 | Taking a mug held a frame up for 11 to 14 ms, a highball for about 6 (`rp props: pose`). It was first put down to a cigarette's smoke and a glass, wrongly: the same part of the test also takes more props, two mugs among them | On a glass's first drawn frame its ice was settled there and then, 360 steps of falling about. A mug did it for six marshmallows that weren't switched on | Begun on another thread when ice is first asked for, not at all without. None is to be seen until it is done (`IceInGlass`) | `bbafef2` | The slow frames: seen in Game 5. Cause: Reading, and the settling timed outside the game: [performance.md, 2.3](performance.md#23-single-hitches-seen). Test: Ice. The fix not seen in the game |
+| The hand preview near you, grab key held and the mouse on the floor, cost 14 to 16 ms a frame of ours and took 60 fps down to 44, also with the mouse still. No prop was out | Two things. Looking for a hand asks for both your arms each frame, and the bone update then posed both from nothing, at a weight of 0, and dropped them again (`rp props: pose`). And each look at what is there made a new spot, so both hands were planned anew every 50 ms (`interaction`). It isn't the floor: by reading, a wall, table or rail within 6 m costs the same. 0.1.1885 has the same code in both places, by reading, not measured | Arms that are down with nothing to do are let go of before anybody is posed (`RpArmsIdle`). A look that sees the same gives the same spot, a plan is kept while nothing changed, one hand is planned a frame, and planning stops where a way can't win. A click that doesn't get there plans once, not three times. Why so: [decisions.md, 11](decisions.md#11-work-per-frame-files-and-log) | `f7cfba5`, `8e5f41e` | The fault: seen in the game on `7a50d83`, 7 of 7 runs. Cause: Reading, and timed outside the game: [performance.md, 2.7](performance.md#27-the-hand-preview-on-objects). Test: LeanPreview. The fix not seen in the game |
 | A hitch the first time a second hand takes a cap, ring, lid or flame | The hold was worked out inside the frame | The hand waits for the worker, as the first hand does | `d48b9cc` | Reading |
 
 Game 2: cup, glass, rose, mug and cigarette were out, in hands and changing colour.
@@ -420,6 +421,7 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 20. **The mouse leaves a hand alone that strokes in a hand DPS.** Its button grabs without a hand and slaps without one, and nobody walks over for it (`441286c`).
 21. **With far too much going on at once**, something can end on a pair's side for a while: a leash, a carry, a DPS, an animation. Your no and your letting go still arrive. Before, nothing did (`eb09284`).
 22. **After a game update** copies keep the footsteps of the place they were made in, road steps in water for example, until the plugin is brought up to that version (`e85ac5b`).
+23. **The preview of a hand on an object** moves in steps of up to about 7 mm with a slow mouse, and while you stand still it follows changes in your pose only every half second (`f7cfba5`).
 
 For other plugins: DPS calls from another thread than the game's now do nothing (`13cbaa3`).
 
@@ -531,7 +533,7 @@ These change no behaviour. They are listed so that every commit of the refactor 
 | Moved or renamed | `9029b76` (`PackFolder.cs`), `860ce2c` and `f5d67a1` (`Plugin.cs` apart), `69ac20e` (`ShaftCollide.cs` is `SoftLog.cs`), `ef94366` (`WrapPi`), `d5d6948` (position and rotation hooks), `7e7d97e` (heartbeat's pace), `20771e8` (`Migrations`), `685a63e` (who's who), `28b6c3a` (`SharedClimax`), `620b76e` (`GameHooks`, `RenderOrder`), `56d9357` (`HandForTheirs`, out of `TryPlanHands`), `e7d8442` (`SoundEngine`, `SoundOutput`'s parts, `SoundClips`, `SoundReverb`, `AudioSessions`), `0ba9726` (`Overlay`, `NativeGhostGpu`), `bfb154e` (`OwnObjects`), `61a405a` and `93bcf64` (`LooseModels`), `a6f12aa` (`Skeletons`: bones, bodies, moves) |
 | A new way inside, nothing meant to be seen | `53d648c` (the slots of `Overlay`), `6a7d3b9` (no locks around loose models and stand-ins), `11a650a` (`Own.MadeAt` out), `0e0de10` (the bodies, `renderFrame` and what hangs on a body are static) |
 | Log and tests | `ba7f3e2` (`/slappy prop dev`), `3ee52a7` (loose models and lights counted by `Structure`) |
-| Put right before anybody used it | `205c700` (`SoundClips.Known` didn't know clips read when asked for), `4578582` (hooks made again on another device kept the last one's drawing; a renderer still being made at that moment was waited for in the frame) |
+| Put right before anybody used it | `205c700` (`SoundClips.Known` didn't know clips read when asked for), `4578582` (hooks made again on another device kept the last one's drawing; a renderer still being made at that moment was waited for in the frame), `8e5f41e` (the hand preview of `f7cfba5` could show at the mouse's old spot when it left between the two hands' plans and came back elsewhere within half a second) |
 | Access and names only | `88ee0a3` (internal in place of private), `9992aa7` (`Globals.cs`) |
 | Comments only | `26851cd`, `3f23d2e` (unloading is on the game's thread; the messages of `c1505f0` and `6a7d3b9` say otherwise, and are wrong there) |
 | Follow-up without a change in behaviour | `8a68b4d` (a wrong reason taken out of `StopAll`), `bc65ca7` (rows of `StopAll` that `ByAddress` made needless) |

@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading). In the game nothing after 36fe582 was measured; offline the first uses (an actor's first look at 1d188cc) and a glass's ice (2.3), the support log (2.5) and sound (2.6).
+Checked against `main` at adb698a, sound (2.6) at 205c700, the drawing's lines in 3.3 and 3.4 at 4578582 (by reading). In the game nothing after 36fe582 is in here but the hand preview's cost on 7a50d83 (2.7), before its fix; offline the first uses (an actor's first look at 1d188cc) and a glass's ice (2.3), the support log (2.5), sound (2.6) and the hand preview (2.7).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -451,6 +451,33 @@ Step 3.5. **Offline only**, on one PC, while it was built. Nothing of it was mea
 The reverb runs on the output's own thread, so it was never in "ours".
 **Dearer:** the 20 MB, and the libraries' warm-up, which the measuring of bodies waits for, begins .3 to .4 s later, as it comes after the clips on the same thread. The second is by reading.
 
+### 2.7 The hand preview on objects
+
+The grab key held, the mouse on something near you, no prop out. In the game on 7a50d83, before the fix, Debug, 10 s a run, four runs with
+the mouse on the floor and three beside a copy:
+
+| Ours, a frame | Time |
+|---|---|
+| Mean | 14.3 to 16.2 ms |
+| Median | 10.7 to 12 ms |
+| p99 | 25 to 28 ms |
+| Step `rp props: pose` | 8.3 to 9.2 ms, every frame |
+| Step `interaction` | 5 to 6 ms, 16 to 29 at worst |
+| For comparison: the mouse on your own back / on a far wall, no preview / no key | 4.3 / 1.65 / .46 ms |
+
+Outside the game, Debug, by `tests/LeanPreview` with `-- plans <dll>`, on made-up bodies and places, 6aadc4c against f7cfba5:
+
+| | Before | After |
+|---|---|---|
+| Props posed with nothing held, both arms asked for | 10.1 ms | .13 ms |
+| One hand planned on a floor, table, slope or wall, mean | 7.0 ms | 2.6 ms, 6.6 at worst |
+| One hand planned round a rail, mean | 12.3 ms | 3.8 ms, 9.4 at worst |
+
+- All 290 plans compared are the same to the last digit.
+- Besides, a plan is made less often: with nothing moving the suite allows at most 10 hands planned in two seconds. By count it was some 80.
+- **The fix wasn't measured in the game.** The aim: both steps together under 2 ms with the mouse still, no frame of ours over 8 ms while
+  it moves. The dearest rail plan is over that by itself, so along a rail a single frame may be too.
+
 ## 3. What the refactor made cheaper
 
 Only what is on `main`. "Counted" means counted in the code, not timed.
@@ -616,6 +643,7 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 | How long unloading takes right after a photo | five photos, each unloaded in the same second | 6 s before 9528fe0 |
 | Why loading takes .3 to .5 s longer than on c4f2c2b | both builds in turn, the same scene | 2.2 compares different scenes |
 | `rp props: pose` as a mug and a highball are taken | the scene of 2.1 again | since bbafef2 no frame should be over about 3 ms, 2.3 |
+| The hand preview on floor, near wall, table's edge and rail, the mouse still and moving, beside `6aadc4c` | `/slappy perf`, grab key held, 10 s each | the aims in 2.7 are only worked out from parts |
 | A crowd of 40 or more, with somebody held | `perf test crowd` | `Presence`, `FirstTouch`, `Skeletons` go by the number of people. For 3.6 beside `fbec079` |
 | Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |
