@@ -151,6 +151,7 @@ public sealed partial class Plugin {
             (kissHeldDown, a.KissHeldDown) = (a.KissHeldDown, kissHeldDown);
         }
         Swap();
+        ActorHandsTogether(a);
         handsScoped = a.Hands;
         selfScoped = obj;
         try { UpdateInteraction(); }
@@ -163,9 +164,17 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>An actor's own hands and kiss let go of (Actor Hands unticked with the hand lock off, the actor gone).</summary>
+    /// <summary>What's kept for it already (a hand DPS's, begun before the mouse took hold of anything with it) is in its own hands from now on:
+    /// the mouse's first grab put its own in place of those, and that hand was lost.</summary>
+    private void ActorHandsTogether(ActorOne a) {
+        if(!gposeHands.TryGetValue(a.Address, out var kept) || kept == a.Hands) return;
+        for(var s = 0; s < 2; s++) a.Hands[s] ??= kept[s];
+        gposeHands[a.Address] = a.Hands;
+    }
+
+    /// <summary>An actor's own hands and kiss let go of (Actor Hands unticked with the hand lock off, the actor gone). Not a hand DPS's: it ends by itself.</summary>
     private void ActorHandsDrop(ActorOne a) {
-        for(var s = 0; s < 2; s++) if(a.Hands[s] is { Releasing: false } hold) hold.Releasing = true;
+        for(var s = 0; s < 2; s++) if(a.Hands[s] is { Releasing: false } hold && !DpsHolds(hold)) hold.Releasing = true;
         a.Press = null;
         a.KissMine = null; a.KissLocked = a.KissHeldDown = false; a.KissTilt = default;
     }

@@ -29,6 +29,7 @@ internal static class Program {
         Lock();
         Taken();
         Slapped();
+        OfAnActor();
         Over();
         Console.WriteLine(failed == 0 ? "all right" : $"{failed} failed");
         return failed;
@@ -130,6 +131,25 @@ internal static class Program {
         Click(Left, 3, On(nth: 1));
         Check("both cheeks: the same", Slaps == 2 && Stays && Hand(Left) == null, Slaps);
         Check("it can't be sent to slap, one the mouse put there can", !(bool)h.Call("SlapMay", stroking)! && (bool)h.Call("SlapMay", Hold(Left))!);
+    }
+
+    /// <summary>An actor of yours whose hands the mouse has: its right hand stroking, begun before the mouse took hold of anything with it.</summary>
+    private static void OfAnActor() {
+        Fresh();
+        var actor = Headless.New("ActorOne", ("Address", other.Address));
+        var its = (Array)Headless.Field(actor.GetType(), "Hands")!.GetValue(actor)!;
+        var kept = Array.CreateInstance(stroking.GetType(), 2);
+        kept.SetValue(stroking, Right);
+        var all = (IDictionary)h.Get("gposeHands")!;
+        all[other.Address] = kept;
+        var grab = Hold(Left);
+        h.Call("ActorHandsTogether", actor);
+        Check("an actor's stroking hand is among those the mouse has", its.GetValue(Right) == stroking && all[other.Address] == its);
+        its.SetValue(grab, Left);
+        h.Call("ActorHandsTogether", actor);
+        Check("...and stays there with a grab of its other one", its.GetValue(Left) == grab && its.GetValue(Right) == stroking && all[other.Address] == its);
+        h.Call("ActorHandsDrop", actor);
+        Check("its hands no longer the mouse's: the grab lets go, the stroking one stays", Going(grab) && !Going(stroking));
     }
 
     private static void Over() {
