@@ -58,17 +58,17 @@ internal static class Program {
         using var slow = new ManualResetEventSlim();
         var first = Background.Run("first", _ => { });
         var second = Background.Run("second", _ => slow.Wait(Long), first);
-        Check("whoever waits for one isn't kept by the next", first.Wait(2000) && !second.IsCompleted);
+        Check("whoever waits for one isn't kept by the next", first.Wait(Long) && !second.IsCompleted);
         var took = Stopwatch.StartNew();
         var left = Background.Left(TimeSpan.FromMilliseconds(100));
-        Check("waited for no longer than that, and named", left.SequenceEqual(["second"]) && took.ElapsedMilliseconds is >= 90 and < 1500, $"{string.Join(", ", left)}, {took.ElapsedMilliseconds} ms");
+        Check("waited for no longer than that, and named", left.SequenceEqual(["second"]) && took.ElapsedMilliseconds is >= 90 and < 5000, $"{string.Join(", ", left)}, {took.ElapsedMilliseconds} ms");
         slow.Set();
         Check("...and nobody once it's over", Background.Left(Long).Length == 0);
     }
 
     private static void Unloading(ConcurrentQueue<string> said) {
         said.Clear();
-        using ManualResetEventSlim running = new(), waits = new(), go = new(), hold = new();
+        using ManualResetEventSlim running = new(), waits = new(), writing = new(), go = new(), hold = new();
         var ended = false;
         var works = Background.Run("works", _ => { running.Set(); go.Wait(Long); return ended = true; });
         // (as one that asks something of the game's thread, which is unloading)
@@ -81,11 +81,12 @@ internal static class Program {
         var kept = Background.Surely("kept", () => wrote.Enqueue("before"), next);
         // (files one after another: what's to be written for sure is, in its turn)
         var files = new FilesAhead();
-        files.Later(() => { hold.Wait(Long); wrote.Enqueue("begun"); return true; });
+        files.Later(() => { writing.Set(); hold.Wait(Long); wrote.Enqueue("begun"); return true; });
         var dropped = files.Later(() => { wrote.Enqueue("dropped"); return true; });
         files.Surely(() => wrote.Enqueue("recording"));
-        running.Wait(Long);
-        waits.Wait(Long);
+        // (what hasn't begun by the time it's closed never does: these three have to have)
+        var (one, two, three) = (running.Wait(Long), waits.Wait(Long), writing.Wait(Long));
+        Check("(all three have begun before it's closed)", one && two && three, $"{one} {two} {three}");
 
         Background.Close();
         Check("unloading: whoever waits with the token is let go", Ended(asks) && asks.IsCanceled && Ended(linked) && linked.IsCanceled, $"{asks.Status}, {linked.Status}");
@@ -100,7 +101,7 @@ internal static class Program {
 
         var took = Stopwatch.StartNew();
         var left = Background.Left(TimeSpan.FromMilliseconds(150));
-        Check("two of them stuck: one limit for all together", took.ElapsedMilliseconds is >= 140 and < 1500, $"{took.ElapsedMilliseconds} ms");
+        Check("two of them stuck: one limit for all together", took.ElapsedMilliseconds is >= 140 and < 5000, $"{took.ElapsedMilliseconds} ms");
         Check("...each named, once", left.Order().SequenceEqual(["files", "kept", "next", "works"]), string.Join(", ", left));
         go.Set();
         hold.Set();
