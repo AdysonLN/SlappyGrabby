@@ -653,19 +653,19 @@ internal sealed class Kissing(Settings config, Scene scene, Holds holds, Crouchi
                 meet = meeting.Blend >= 1f ? met : Vector3.Lerp(meet, met, SmoothStep(meeting.Blend));
             }
             kissSpotWorld = meet;
-            if(meeting.Ok) {
-                float cos = MathF.Cos(share.Slope), sin = MathF.Sin(share.Slope);   // (the slope: above 0, you're the taller - you look down, they look up)
-                var shared = leaning.To(kisser, new(meet, -(along * cos - Vector3.UnitY * sin), w, tilt + tipped, Legs: legs, Tiptoe: share.Tiptoe == 1));
-                if(shared) {
-                    if(share.TheirLegs) { ByAddress.MakeRoom(kissLegTargets, 64, target); kissLegTargets[target] = renderFrame; }
-                    leaning.To(target, new(meet, -(-along * cos + Vector3.UnitY * sin), w, tipped + tilt, Legs: share.TheirLegs, Tiptoe: share.Tiptoe == 2));
-                }
-                kissPosed = shared;
-                return;
-            }
+            // (the faces and how far theirs comes over go along with the meeting point: a try that works out later isn't a nod)
+            var eased = SmoothStep(meeting.Blend);
             var toMe = Vector3.Normalize(apart);
-            var leant = leaning.To(kisser, new(meet, toMe, w, tilt + tipped, Legs: legs));
-            if(leant) leaning.To(target, new(meet, -toMe, w, tipped + tilt, Amount: 0.6f));   // (their head turns about as yours does: each to their own side - the two stay fitted together)
+            float cos = MathF.Cos(share.Slope), sin = MathF.Sin(share.Slope);   // (the slope: above 0, you're the taller - you look down, they look up)
+            var mineFaces = along * cos - Vector3.UnitY * sin;
+            mineFaces = eased >= 1f ? -mineFaces : eased <= 0f ? toMe : SafeNormal(Vector3.Lerp(toMe, -mineFaces, eased), toMe);
+            var leant = leaning.To(kisser, new(meet, mineFaces, w, tilt + tipped, Legs: legs, Tiptoe: meeting.Ok && share.Tiptoe == 1));
+            if(leant) {
+                var theirLegs = meeting.Ok && share.TheirLegs;
+                if(theirLegs) { ByAddress.MakeRoom(kissLegTargets, 64, target); kissLegTargets[target] = renderFrame; }
+                // (their head turns about as yours does: each to their own side - the two stay fitted together)
+                leaning.To(target, new(meet, -mineFaces, w, tipped + tilt, Amount: 0.6f + 0.4f * eased, Legs: theirLegs, Tiptoe: meeting.Ok && share.Tiptoe == 2));
+            }
             kissPosed = leant;
             return;
         }
