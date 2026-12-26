@@ -32,8 +32,6 @@ public sealed partial class Plugin {
     private const int HeadBuzzRun = 3;
     private const float HeadBuzzMove = 0.0005f, HeadJump = 0.012f, HeadJumpAccel = 40f;
 
-    internal static string Mm(Vector3 v) => FormattableString.Invariant($"{v.X * 1000f:0.0},{v.Y * 1000f:0.0},{v.Z * 1000f:0.0}");
-
     /// <summary>(Debug logging on) the watched heads after a part of the bone update: written down - "=" where it didn't move.</summary>
     private unsafe void HeadTrace(string stage) {
         if(!LoggingOn) return;

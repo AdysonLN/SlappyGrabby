@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace GrabbySlappy;
 
@@ -6,6 +7,12 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // every name it answers to (all open the settings)
     private static readonly string[] CommandNames = { "/slappy", "/grabby", "/slappygrabby", "/slappyandgrabby", "/slappy&grabby" };
+
+    private void PoseRecordCommand(string label) {
+        if(PoseRecorder.Now != null) { Chat.Print("[Slappy & Grabby] pose record: still at the last one."); return; }
+        var clean = new string(label.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').Take(40).ToArray());
+        new PoseRecorder(clean.Length > 0 ? clean : "pose", scene, filesAhead, () => hands, () => DpsPoseActors().Select(a => a.Address)).Start();
+    }
 
     private void OnCommand(string args) {
         var arg = args.Trim();

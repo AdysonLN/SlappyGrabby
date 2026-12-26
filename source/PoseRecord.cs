@@ -11,12 +11,6 @@ namespace GrabbySlappy;
 // posed, and as drawn, Customize+ and all - written to poses\<label>_<time>.pose in the plugin's folder. "Looks the same"
 // measured: the same scene recorded with two builds and compared (tests/PoseCompare). It only reads. Off: two null tests a frame.
 public sealed partial class Plugin {
-    private void PoseRecordCommand(string label) {
-        if(PoseRecorder.Now != null) { Chat.Print("[Slappy & Grabby] pose record: still at the last one."); return; }
-        var clean = new string(label.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').Take(40).ToArray());
-        new PoseRecorder(clean.Length > 0 ? clean : "pose", scene, filesAhead, () => hands, () => DpsPoseActors().Select(a => a.Address)).Start();
-    }
-
     /// <summary>One recording: made by the command, done with itself after 60 frames. Everything but the writing on the game's thread.</summary>
     internal sealed class PoseRecorder(string label, Scene scene, FilesAhead filesAhead, Func<HandHold?[]> held, Func<IEnumerable<nint>> gposeActors) {
         internal static PoseRecorder? Now { get; private set; }
