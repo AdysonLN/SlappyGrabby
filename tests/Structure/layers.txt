@@ -260,6 +260,8 @@
   Art
   Assist
   BallShapes
+  BarSips
+  Bartending
   Bellies
   BodyRoom
   BoxedGlass
@@ -715,19 +717,16 @@
   ReceiverClimax.cs
   RemoteToy.cs
   RpAtTheBar.cs
-  RpAuto.cs
   RpBaking.cs
   RpBallGame.cs
   RpBallHold.cs
   RpBookHold.cs
   RpBreaking.cs
-  RpEasy.cs
   RpFeed.cs
   RpGhost.cs
   RpGlass.cs
   RpGymHold.cs
   RpHitThem.cs
-  RpMaking.cs
   RpMore.cs
   RpPhone.cs
   RpPistol.cs
@@ -738,7 +737,6 @@
   RpSharing.cs
   RpSharingHold.cs
   RpShoulder.cs
-  RpSnacking.cs
   RpSync.cs
   RpThrow.cs
   RpTold.cs
