@@ -34,24 +34,6 @@ public sealed partial class Plugin {
     /// <summary>(The rows) a posed mouth that's on the butthole.</summary>
     internal bool DpsPoseRim(nint from, nint on, int which) => which == 2 && dpsPoseKinds.TryGetValue((from, on, which), out var kind) && kind == 2;
 
-    // ---------------------------------------------------------------- carried
-
-    /// <summary>One actor carried by another: how (its own way of carrying, and where the hands go) and moved / turned off that.</summary>
-    internal sealed class SceneCarry {
-        public nint Carrier;
-        public CarryOne One = null!;        // (Target: the carried one)
-        public Vector3 Nudge, Turn;         // (left / up / forward, metres - tipped / turned / rolled, degrees: as the carry window's sliders)
-    }
-    private readonly List<SceneCarry> sceneCarries = new();
-
-    internal void SceneCarryAdd(nint carrier, nint carried) {
-        if(carrier == 0 || carried == 0 || carrier == carried) return;
-        sceneCarries.RemoveAll(c => c.One.Target == carried || (c.Carrier == carried && c.One.Target == carrier));   // (carried by one at a time - never by the one they carry)
-        if(sceneCarries.Count < 8) sceneCarries.Add(new SceneCarry { Carrier = carrier, One = new CarryOne { Target = carried, Kind = CarryFirstKind[0], On = true } });
-    }
-
-    internal void SceneCarryRemove(nint carrier, nint carried) => sceneCarries.RemoveAll(c => c.Carrier == carrier && c.One.Target == carried);
-
     // ---------------------------------------------------------------- a hand held
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<(nint Giver, nint Receiver)> gposeHandAsks = new();
