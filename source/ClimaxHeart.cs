@@ -342,7 +342,7 @@ public sealed partial class Plugin {
         if(inDps) { if(HeartInDpsCan(now)) HeartInDps(); }
         // (fingering or stroking yourself: built up to - SoloClimax.cs)
         // (your hands on someone else's breasts: they come - GrabTits.cs; theirs already coming: nothing - never yours instead)
-        else if(GrabbingTits && grabTitsOf != (SelfActor()?.Address ?? 0)) GrabTitsClimax();
+        else if(GrabbingAnother) GrabTitsClimax();
         else if(SoloSeqOn || OnYourself()) SoloSeqStart();
         else if(!ClimaxOn) { ClimaxStart(); if(ClimaxOn) CountClimax(); }   // (the big heart: a climax for the stats)
     }
@@ -351,7 +351,7 @@ public sealed partial class Plugin {
     private bool HeartClimaxCan(bool inDps, double now) {
         if(!Client.IsGPosing && HeartGposeActor() != 0) return true;
         if(inDps) return HeartInDpsCan(now);
-        if(GrabbingTits && grabTitsOf != (SelfActor()?.Address ?? 0)) return !DrawnLalafell(grabTitsOf) && SoloT(grabTitsOf) < 0 && GrabTitsHeartT < 0;
+        if(GrabbingAnother) return GrabTitsCanClimax;
         if(SoloSeqOn || OnYourself()) return !SoloSeqOn && !ClimaxOn && !ReceiverClimaxOn && !SequenceOn;
         return !ClimaxOn && MeHasPenis;
     }

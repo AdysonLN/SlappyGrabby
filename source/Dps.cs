@@ -130,11 +130,11 @@ public sealed partial class Plugin {
     private unsafe HoleSpots MakeHoleSpots() => new(remotes, measuredSpots, openMouths, new(
         // (GPose: an actor with settings of its own)
         (who, which) => SceneMode && actorSettings.Own(who) is { } own ? HoleIn(own, which) : null, LocalOne, MyHole, NameOf,
-        TitsCleavageAt, who => TitsSetOf(TitsLeadFor(who)).Depth));
+        TitsCleavageAt, TitsDepthFor));
 
     /// <summary>The bottom of their cleavage (model): off their skin, where it's been found on it - by the bones, else.</summary>
     private unsafe bool TitsCleavageAt(nint actor, Body body, hkaPose* pose, Vector3 chestAt, Quaternion chestTurn, out Vector3 at) {
-        if(!titsCleavage.TryGetValue(actor, out var fromSkin)) return TitsCleavage(actor, body, pose, chestTurn, out at, out _);
+        if(!TitsFromSkin(actor, out var fromSkin)) return TitsCleavage(actor, body, pose, chestTurn, out at, out _);
         at = chestAt + Vector3.Transform(fromSkin, chestTurn);
         return true;
     }
@@ -144,7 +144,7 @@ public sealed partial class Plugin {
     private readonly ShaftNotes shaftNotes;
     private readonly DpsRecording dpsRecording;
     private readonly DpsBender dpsBender;
-    private DpsBender MakeDpsBender() => new(scene, holeSpots, measuredTips, holeFits, dpsRecording, shaftNotes, dpsSounds, new(OralOnPussy, (from, on) => !(titsLead.TryGetValue(from, out var lead) && lead != on) && titsBent.Add(from), scene.CarryMoved,
+    private DpsBender MakeDpsBender() => new(scene, holeSpots, measuredTips, holeFits, dpsRecording, shaftNotes, dpsSounds, new(OralOnPussy, TitsTakeBend, scene.CarryMoved,
         CarryLooseWithin, knots.DpsKnot));
 
     // ---- the test toy (DpsProp.cs)
@@ -562,7 +562,7 @@ public sealed partial class Plugin {
         dpsLiveAsks.Clear();   // (an animation's you haven't answered: not asked any more)
         toybox.StopMotion();   // (the Toybox: yours stops going - it stays in your hand)
         lineUps.Cancel(false);   // (being lined up for one: it doesn't start after all)
-        if(grabTitsOf != 0) StopGrabTits("stopped.");   // (Grab Tits too)
+        if(GrabbingTits) StopGrabTits("stopped.");   // (Grab Tits too)
         DpsStop(string.Empty);
         var mine = MyIdent();
         foreach(var remote in remotes.Values) {

@@ -341,7 +341,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         jets = new Jets(mainConfig, whose, scene, holeSpots, testToy, fluidPick, propModels, puddles, remotes, new() {
             SettingsFor = SettingsFor, RemoteFor = RemoteFor, SceneMode = () => SceneMode, IsActor = IsActor,
             PosedPairOrSelf = who => actorSettings.IsPairCopy(who) || ReferenceEquals(actorSettings.Own(who), mainConfig),   // (a pair's copy, or your own character, posed as someone else)
-            Grabs = () => grabTitsNow, GrabbedTitsNow = GrabbedTitsNow, FingeredInWords = FingeredInWords, HandFingers = HandFingers,
+            Grabs = BreastGrabs, GrabbedTitsNow = GrabbedTitsNow, FingeredInWords = FingeredInWords, HandFingers = HandFingers,
             OralLickOf = OralLickOf, ToyboxTaken = () => toyPosing!.Taken(), CageSquirtMode = cages.CageSquirtMode, CageOf = cages.CageOf, CageHole = cages.CageHole,
             StandInFor = StandInFor, DevOpen = () => dpsDevWindow.IsOpen,
             AddLegMeasures = stances.AddLegMeasures, MeasureLegs = stances.MeasureLegs, PreviewMeasures = PreviewMeasures,
@@ -580,7 +580,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             if(which is not (2 or DpsLeftHand or DpsRightHand or DpsTits)) inIt.Add(on);
         }
         foreach(var (from, _, _, finger) in scene.Strokes) if(!finger || fingersInNow.Contains(from)) inIt.Add(from);   // (a stroke this game wasn't told the DPS of: a pair on themselves)
-        foreach(var (_, on) in grabTitsNow) inIt.Add(on);   // (their breasts played with: they moan)
+        foreach(var (_, on) in BreastGrabs()) inIt.Add(on);   // (their breasts played with: they moan)
         foreach(var run in toyRuns) if(run.Active) inIt.Add(run.Receiver);   // (their toys buzzing on a remote - RemoteToy.cs)
         foreach(var (toyOn, toySpot) in toyPosing.Taken()) if(toySpot != 2) inIt.Add(toyOn);   // (a Toybox toy in them, a sleeve or the wand on them)
         if(testToy.Working is 0 or 1 && SelfActor() is { } propOn) inIt.Add(propOn.Address);   // (the test prop in you)

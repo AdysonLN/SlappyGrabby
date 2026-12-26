@@ -64,6 +64,14 @@ public sealed partial class Plugin {
         foreach(var d in scene.Dps) if(d.Which == DpsTits && d.On == on) return titsLead.TryGetValue(d.From, out var lead) ? lead : on;
         return on;
     }
+
+    private float TitsDepthFor(nint on) => TitsSetOf(TitsLeadFor(on)).Depth;
+
+    private bool TitsTakeBend(nint from, nint on) =>
+        (!titsLead.TryGetValue(from, out var lead) || lead == on) && titsBent.Add(from);
+
+    private bool TitsRunning(nint on) => titsRuns.ContainsKey(on);
+
     private string titsMiss = "";
     private DateTime titsTickLogged;
     private string? titsPullLogged;   // (the hands' pull last set, for the log - UpdateTitsHands)
@@ -113,7 +121,7 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0 || !Root(from, out var rootAt, out var rootTurn, out var rootScale)) return null;
         if(!DpsChain(from, out var chain) || chain.Length == 0 || !PeekModel(pose, chain[0], out var bone)) return null;
         var baseAt = rootAt + Vector3.Transform(ToVector(dpsBender.StartOf(HandBody(from), chain[0], bone).Translation) * rootScale, rootTurn);
-        if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) return null;
+        if(!holeSpots.World(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) return null;
         var along = SafeNormal(way, Vector3.UnitY);
         var down = spot.Y - (baseAt.Y + along.Y * length * 0.5f * (TitsFrom + TitsTo));
         if(!float.IsFinite(down)) return null;
@@ -194,8 +202,8 @@ public sealed partial class Plugin {
                 if(LoggingOn && (DateTime.UtcNow - titsTickLogged).TotalSeconds >= 0.25) {
                     titsTickLogged = DateTime.UtcNow;
                     var shaft = dpsBender.Metres(run.From, out var len) ? len : -1f;
-                    var spotOk = DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spotW, out var wayW, out _, out var insideW);
-                    var skin = titsCleavage.TryGetValue(on, out var cl) ? $"{cl.X * 100:0.0}/{cl.Y * 100:0.0}/{cl.Z * 100:0.0}" : "none (bones)";
+                    var spotOk = holeSpots.World(on, DpsTits, DpsTitsSpot, out var spotW, out var wayW, out _, out var insideW);
+                    var skin = TitsFromSkin(on, out var cl) ? $"{cl.X * 100:0.0}/{cl.Y * 100:0.0}/{cl.Z * 100:0.0}" : "none (bones)";
                     Log.Trace("tits", $"tick on={on:X} w={w:0.00} phase={run.Phase:0.00} reach={run.Reach * 100:0.0}cm shaft={shaft * 100:0.0}cm torso={bobbed} spot={(spotOk ? $"{spotW.X:0.000}/{spotW.Y:0.000}/{spotW.Z:0.000}" : "none")} way={wayW.X:0.00}/{wayW.Y:0.00}/{wayW.Z:0.00} inside={insideW.X:0.000}/{insideW.Y:0.000}/{insideW.Z:0.000} cleavage(chest axes,cm)={skin} pulled={(titsPullLogged ?? "-")}");
                 }
                 // (the hands and breasts: your own - your hands grab them (the grab system, synced to your pairs: UpdateTitsHands);
@@ -224,7 +232,7 @@ public sealed partial class Plugin {
         if(!DpsChain(from, out var chain) || chain.Length == 0 || !PeekModel(pose, chain[0], out var bone)) { titsMiss = "no shaft base"; return false; }
         var model = ToVector(dpsBender.StartOf(HandBody(from), chain[0], bone).Translation);
         var baseAt = rootAt + Vector3.Transform(model * rootScale, rootTurn);
-        if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) { titsMiss = "no cleavage"; return false; }
+        if(!holeSpots.World(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) { titsMiss = "no cleavage"; return false; }
         if(!leaning.Mouth(on, out var lips)) { titsMiss = "no lips"; return false; }
         if(!Root(on, out var themAt, out _, out var themScale)) { titsMiss = "not posed"; return false; }
         var toSpot = spot - baseAt;
@@ -369,7 +377,7 @@ public sealed partial class Plugin {
     private (float Move, float Bob, float Depth, bool Mirror) TitsSetOf(nint actor) {
         static float In(float v, float most, float otherwise) => float.IsFinite(v) ? Math.Clamp(v, 0f, most) : otherwise;
         // (posed in GPose with settings of its own: those)
-        if(!MineFor(actor) && StyleFor(actor) is { } remote) return remote.Breasts.Tits ?? (0.5f, 0.25f, 0f, false);
+        if(!actorSettings.Mine(actor) && actorSettings.StyleOf(actor) is { } remote) return remote.Breasts.Tits ?? (0.5f, 0.25f, 0f, false);
         return (In(config.TitsMove, 2f, 0.5f), In(config.TitsBob, 3f, 0.25f), float.IsFinite(config.TitsDepth) ? Math.Clamp(config.TitsDepth, -0.1f, 0.04f) : 0f, config.TitsMirror);
     }
 
@@ -409,8 +417,9 @@ public sealed partial class Plugin {
     /// grab by the mouse, sent to your pairs), and pulls it up and down the shaft with the stroke, pressed in toward
     /// the other. Over: let go.</summary>
     private void UpdateTitsHands() {
+        UpdateTitsCleavage();
         var me = SelfActor()?.Address ?? 0;
-        TitsHandsFor(me, hands, true);
+        TitsHandsFor(me, holds.ActingNow.Hands, true);
         // (your copy, a GPose actor - no game of their own to grab for them: theirs kept with the other actors' grabs, and
         // posed with those. A pair's: their own game grabs, as synced)
         titsOthers.Clear();
@@ -425,6 +434,7 @@ public sealed partial class Plugin {
                 if(!titsOthers.Contains(who))
                     foreach(var hold in set) if(hold is { Titjob: true, Releasing: false }) hold.LetGo(HandRelease.GrabEnded);
         } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
+        UpdateTitsCome();
     }
 
     private readonly HashSet<nint> titsOthers = new();
@@ -485,7 +495,7 @@ public sealed partial class Plugin {
                 if(hold is { Titjob: true, Releasing: false }) hold.LetGo(HandRelease.GrabEnded);
                 continue;
             }
-            var zone = TitsZone(side);
+            var zone = GrabTitsZone(side);
             if(zone < 0 || !TargetFor(me, zone, out var t)) continue;
             // (a hand busy with something else of yours: left to it)
             if(hold is { Releasing: false, Titjob: false }) continue;
@@ -505,7 +515,7 @@ public sealed partial class Plugin {
                 StartGrip(hold, at);
             }
             // the pull: up and down the cleavage's way with the stroke (a beat ahead of the body), pressed in to the middle
-            if(!DpsHoleWorld(me, DpsTits, DpsTitsSpot, out _, out var way)) continue;
+            if(!holeSpots.World(me, DpsTits, DpsTitsSpot, out _, out var way)) continue;
             // (mirrored: the right one the other way - up as the left goes down; held at the end, both together still)
             var strokeNow = side == 1 && TitsSetOf(me).Mirror ? 2f * run.Hold - run.Stroke : run.Stroke;
             var stroke = way * (run.Reach * -strokeNow);
@@ -520,13 +530,6 @@ public sealed partial class Plugin {
             spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze * (1f + 0.6f * run.Hold);
             if(LoggingOn && side == 0 && mine) titsPullLogged = FormattableString.Invariant($"asked {local.X * 100:0.0}/{local.Y * 100:0.0}/{local.Z * 100:0.0}cm got {offset.X * 100:0.0}/{offset.Y * 100:0.0}/{offset.Z * 100:0.0}cm");
         }
-    }
-
-    /// <summary>The breast zone each hand takes: the left hand the left one.</summary>
-    internal static int TitsZone(int side) {
-        for(var i = 0; i < ZoneDef.All.Length; i++)
-            if(ZoneDef.All[i].Kind == ZoneKind.Breasts && SideOf(i) == side) return i;
-        return -1;
     }
 
     /// <summary>The outside of a breast (world): its middle, out away from the other one by most of its size - and that way out.</summary>
@@ -554,6 +557,8 @@ public sealed partial class Plugin {
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> titsSkin = new();
     private readonly List<float> titsFwd = new(), titsUp = new();
     private readonly List<SkinVertex> titsSkinVerts = new();
+
+    private bool TitsFromSkin(nint actor, out Vector3 local) => titsCleavage.TryGetValue(actor, out local);
 
     private unsafe void UpdateTitsCleavage() {
         var now = clock.Elapsed.TotalSeconds;

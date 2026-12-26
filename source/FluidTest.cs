@@ -17,12 +17,13 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
     internal sealed class Needs {
         internal delegate bool Hole(nint actor, CageSetup cage, bool drip, out Vector3 at, out Vector3 dir);
         internal delegate ReadOnlySpan<(nint Actor, int Spot)> ToysTaken();
+        internal delegate ReadOnlySpan<(nint From, nint On)> GrabsNow();
         internal required Func<nint, Settings> SettingsFor { get; init; }
         internal required Func<nint, RemotePlayer?> RemoteFor { get; init; }
         internal required Func<bool> SceneMode { get; init; }
         internal required Func<nint, bool> IsActor { get; init; }
         internal required Func<nint, bool> PosedPairOrSelf { get; init; }
-        internal required Func<(nint From, nint On)[]> Grabs { get; init; }
+        internal required GrabsNow Grabs { get; init; }
         internal required Func<nint, bool> GrabbedTitsNow { get; init; }
         internal required Func<nint, bool> FingeredInWords { get; init; }
         internal required Func<nint, nint, int, bool> HandFingers { get; init; }

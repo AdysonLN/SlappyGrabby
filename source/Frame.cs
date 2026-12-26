@@ -262,7 +262,7 @@ public sealed partial class Plugin {
                 new("dps", UpdateDps),
                 new("remote toys", UpdateRemoteToys, () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; }),
                 new("oral", UpdateOral),
-                new("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }),
+                new("tits hands", UpdateBreastHands),
                 new("shots refused", consents.UpdateShotRefused, consents.ClearShotRefusals),
                 new("group", cumGroup.Update),
                 new("hole fit", holeFits.Update),
@@ -535,6 +535,13 @@ public sealed partial class Plugin {
     private void BonesAfter(FrameLists lists, (long At, TimeSpan Jit, TimeSpan Pause) watch) {
         lists.Drawn.Run();
         try { if(watch.At != 0) SayFreeze("the bone update (the game's own in it)", watch); } catch(Exception) { }
+    }
+
+    // (the milk key adds its squeeze to what the hands have done this frame)
+    private void UpdateBreastHands() {
+        UpdateTitsHands();
+        UpdateGrabTitsEveryone();
+        UpdateMilkKey(CapturingKey == 0 && config.MilkKey != 0 && config.Enabled && CumOn && !SelfLalafell && ComboDown(config.MilkKey));
     }
 
     /// <summary>Every frame (UI): the crouch key and the wheel - yours, an actor's whose hands the mouse has, or how far you're bent over something.</summary>

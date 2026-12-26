@@ -97,7 +97,7 @@ public sealed partial class Plugin {
         // (strokes this game wasn't told the DPS of - a pair on themselves: their face too; fingered: hers is the taking face)
         foreach(var (from, _, _, finger) in scene.Strokes) Role(from, !finger);
         // (their breasts played with by Grab Tits: the taking face)
-        foreach(var (_, on) in grabTitsNow) Role(on, false);
+        foreach(var (_, on) in BreastGrabs()) Role(on, false);
         // (the test prop in one of your spots: your face as for a pair's)
         if(testToy.Working is >= 0 and <= 2 and var propSpot && SelfActor() is { } propOn) Role(propOn.Address, false, propSpot == 2);
         foreach(var (toyOn, toySpot) in toyPosing.Taken()) Role(toyOn, false, toySpot == 2);

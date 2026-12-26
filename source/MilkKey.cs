@@ -20,8 +20,8 @@ public sealed partial class Plugin {
     internal static bool MilkOnFor(Settings s) => s.MilkDrips || s.MilkDripsDps || s.LactateOnClimax;
 
     /// <summary>(Every frame, UI - after the hands and Grab Tits) the key: which breasts your hands are on, and their squeeze.</summary>
-    private void UpdateMilkKey() {
-        var held = CapturingKey == 0 && config.MilkKey != 0 && config.Enabled && CumOn && !SelfLalafell && ComboDown(config.MilkKey);
+    private void UpdateMilkKey(bool held) {
+        var hands = holds.ActingNow.Hands;
         var now = clock.Elapsed.TotalSeconds;
         var list = new List<(nint On, int Sides)>(2);
         var squeezing = new List<(nint Actor, int Zone)>(2);
@@ -84,12 +84,12 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, before the liquids) the breasts milked by hand right now: yours - by your own hands or a
     /// pair's - and your actors' by yours; each only if its owner has milk on.</summary>
     private void ApplyMilkHands() {
-        if(!config.Enabled || !CumOn) return;
+        if(!config.Enabled || !config.CumOn) return;
         var me = SelfActor()?.Address ?? 0;
         foreach(var (on, sides) in milkHands) {
             if(on == 0 || !ObjectAlive(on)) continue;
             if(on == me) { if(!SelfLalafell && MilkOnFor(config)) jets.MilkByHand(0, sides); }
-            else if(jets.FluidActor(on) && MilkOnFor(SettingsFor(on))) jets.MilkByHand(on, sides);
+            else if(jets.FluidActor(on) && MilkOnFor(actorSettings.Of(on))) jets.MilkByHand(on, sides);
         }
         // (a pair's hands on yours)
         if(me != 0 && !SelfLalafell && MilkOnFor(config))

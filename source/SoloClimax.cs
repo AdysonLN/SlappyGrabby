@@ -59,6 +59,11 @@ public sealed partial class Plugin {
 
     private void SoloSeqStop() => soloMine.At = -1000;
 
+    private void StartSoloFor(nint actor, double at) {
+        ByAddress.MakeRoom(soloRuns, 32, actor);
+        soloRuns[actor] = new SoloRun { At = at };
+    }
+
     /// <summary>Someone else's body coming, shown here - no build-up (a pair's, as they tell it; your copy, fingered or
     /// licked in a climax with you).</summary>
     private void OtherReceiverStart(nint actor) {
