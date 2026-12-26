@@ -18,6 +18,7 @@ internal static class ConsentAnswers {
         Always(wrong);
         Hands(wrong);
         Once(wrong);
+        StopAll(wrong);
         check("what each tick and each once lets a pair do", wrong, "only what was agreed");
         wrong = new();
         Permissions(wrong);
@@ -177,6 +178,33 @@ internal static class ConsentAnswers {
         Expect(wrong, "kiss over, one spot agreed", Allowed(h), "DPS touch");
         Expect(wrong, "another spot", h.Call("DpsAcceptedFor", Pair(h), 1, false), false);
         Expect(wrong, "the other way round", h.Call("DpsAcceptedFor", Pair(h), 0, true), false);
+    }
+
+    private static void StopAll(List<string> wrong) {
+        var h = Wire.Start();
+        h["DefTouchOk"] = true;
+        h["SyncPairs"] = new[] { Headless.New("SyncPair", ("Uid", Wire.OtherUid), ("HandsOk", true)) };
+        h.Call("DenyConsent", Enum.Parse(Headless.Kind("ConsentKind")!, "Lewd"), Wire.OtherUid);
+        h.Call("AnimDeny", Pair(h), 1);
+        foreach(var kind in new[] { "Hands", "Leash18", "Balloon", "Carry", "TailDrag", "Lewd", "Kiss", "Undress", "Toy", "RemoteToy" })
+            Answer(h, kind, "Once");
+        var once = Enum.Parse(Headless.Kind("ConsentChoice")!, "Once");
+        h.Call("RecordDpsConsent", Pair(h), once, "here", 0, false);
+        Expect(wrong, "before Stop All", Allowed(h), "hands leash leash18 balloon carry tail 18+ kiss DPS toy remote touch");
+        Expect(wrong, "undress still unused", h.Call("UndressAgreed", Uid, false), true);
+        var toast = Headless.New("ConsentToast", ("player", Pair(h, Wire.OtherUid)), ("name", "here"), ("message", "ask"));
+        Headless.Set(toast, "choice", once);
+        h.Put("consentToasts", "kiss", toast);
+
+        h.Call("settingsWindow.StopAll", "test");
+        Expect(wrong, "after Stop All", Allowed(h), "touch");
+        Expect(wrong, "undress spent", h.Call("UndressAgreed", Uid, true), false);
+        Expect(wrong, "once awaiting the next frame", ((IDictionary)h.Get("consentToasts")!).Contains("kiss"), false);
+        Expect(wrong, "saved tick", h.Call("IAcceptHands", Wire.OtherUid), true);
+        Expect(wrong, "refusal", h.Call("LewdToldNo", Wire.OtherUid), true);
+        Expect(wrong, "mute", ((IDictionary)h.Get("animMuted")!).Contains(Uid), true);
+        h.Call("RecordDpsConsent", Pair(h), once, "here", 1, false);
+        Expect(wrong, "new DPS leaves the old spot off", h.Call("DpsAcceptedFor", Pair(h), 0, false), false);
     }
 
     private static void Permissions(List<string> wrong) {

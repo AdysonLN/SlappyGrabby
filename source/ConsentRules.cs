@@ -132,15 +132,39 @@ internal sealed partial class Consents {
         if(fightAsking == uid) EndFightAsk();
     }
 
+    /// <summary>Stop All ends a "once" even if they haven't used it yet or are away for a moment.</summary>
+    internal void EndOneTimePermissions() {
+        onceKept.Clear();
+        onceAt.Clear();
+        handsOnce.Clear();
+        handsJoinedAt.Clear();
+        leashOnce.Clear();
+        leash18Once.Clear();
+        leashOnAt.Clear();
+        balloonOnce.Clear();
+        balloonOnAt.Clear();
+        carryOnce.Clear();
+        tailDragOnce.Clear();
+        lewdOnce.Clear();
+        kissOnce.Clear();
+        undressOnce.Clear();
+        dpsOnce.Clear();
+        dpsOnceFor.Clear();
+        toyOnce.Clear();
+        remoteToyOnce.Clear();
+        // (a notification's answer can still be waiting for the next frame)
+        foreach(var (id, toast) in consentToasts)
+            if(toast.Answer == ConsentChoice.Once) {
+                consentToasts.Remove(id);
+                toast.Close();
+            }
+    }
+
     /// <summary>(Turned off, logged out) every question gone, and every "once" with what's kept of it.</summary>
     internal void ConsentsForget() {
-        onceKept.Clear();
+        EndOneTimePermissions();
         consentLine.Clear();
-        onceAt.Clear();
-        lewdOnce.Clear();
-        leash18Once.Clear();
         lewdDenied.Clear();
-        dpsOnceFor.Clear();
         shotRefused = new();
     }
 

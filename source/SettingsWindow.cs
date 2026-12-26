@@ -436,6 +436,7 @@ public sealed partial class Plugin {
         /// it now), a fight too.</summary>
         internal void StopAll(string why) {
             plugin.LetGoOfEverything(why);
+            plugin.consents.EndOneTimePermissions();
             if(plugin.phoneUp) plugin.PutPhoneAway();
             plugin.PutPropsAway();
             // (your sign and your face too - unless they're set to be kept)
