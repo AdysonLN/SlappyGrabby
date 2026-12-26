@@ -157,9 +157,14 @@ internal static class ConsentAnswers {
                 h.Put(once);
             }
         }
-        h.Put("leashOnce", Uid);
-        h.Put("lewdOnce", Uid);
-        Expect(wrong, "both yeses", Allowed(h), "leash leash18 18+");
+        Answer(h, "Lewd", "Once");   // (asked about carrying upside down)
+        Answer(h, "Leash", "Once");
+        Expect(wrong, "plain leash and 18+ carry", Allowed(h), "leash 18+");
+        Headless.Set(Pair(h), "WantedLeashes", new[] { Headless.New("WantedLeash", ("To", "me"), ("Crotch", true)) });
+        Expect(wrong, "18+ leash still asks", h.Call("LeashNeedsAnswer", Pair(h), "me", DateTime.UtcNow), true);
+        h.Put("lewdOnce");
+        Answer(h, "Leash18", "Once");
+        Expect(wrong, "18+ leash only", Allowed(h), "leash leash18");
         h.Call("SlipLeashes");
         Expect(wrong, "slipped", Allowed(h), "");
         Answer(h, "Kiss", "Once");
@@ -209,6 +214,18 @@ internal static class ConsentAnswers {
                 Expect(wrong, kind + " ordinary carry", carry.Contains("\"cyk\""), true);
                 Expect(wrong, kind + " upside down refused", carry.Contains("\"cyb\""), !on);
             }
+            Answer(h, "Leash18", "Always");
+            var off = Read();
+            Headless.Set(off, "Leash", false);
+            Headless.Set(off, "Carry", false);
+            h.Call("ApplyChoices", target, pair, off);
+            Expect(wrong, kind + " 18+ stays ticked on its own", Headless.PairValue(Read(), "Lewd"), true);
+            Expect(wrong, kind + " still needs a leash yes", h.Call("LeashAccepted", Pair(h), me), false);
+            Answer(h, "Leash", "Once");
+            Expect(wrong, kind + " leash with the 18+ tick", h.Call("LeashAccepted", Pair(h), me), true);
+            Headless.Set(off, "Lewd", false);
+            h.Call("ApplyChoices", target, pair, off);
+            Expect(wrong, kind + " plain once after unticking 18+", h.Call("LeashNeedsAnswer", Pair(h), me, DateTime.UtcNow), true);
         }
     }
 
@@ -299,14 +316,15 @@ internal static class ConsentAnswers {
         var h = Wire.Start();
         var r = Pair(h);
         Headless.Set(r, "Ident", "here");
+        Headless.Set(r, "WantedLeashes", new[] { Headless.New("WantedLeash", ("To", "me"), ("Crotch", true)) });
         var kept = (IDictionary)h.Get("onceKept")!;
         try {
             foreach(var after in new[] { "10 seconds", "21 seconds", "another zone", "slipped", "forgotten", "off", "logged out" }) {
                 h["Enabled"] = after != "off";
                 Headless.Answer("IClientState.IsLoggedIn", _ => after != "logged out");
                 h.Put("handsOnce", Uid);
-                h.Call("KeepOnce", Uid, r);
-                h.Put("handsOnce");
+                Answer(h, "Leash18", "Once");
+                h.Call("DropConsent", Uid, r);
                 if(kept[Uid] is { } saved) {
                     Headless.Set(saved, "At", ((Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds - (after == "21 seconds" ? 21 : 10));
                     if(after == "another zone") Headless.Set(saved, "Place", (ushort)1);
@@ -316,6 +334,7 @@ internal static class ConsentAnswers {
                 h["Enabled"] = true;
                 h.Call("OnceAgain", Uid, r);
                 Expect(wrong, "back after " + after, h.Call("IAcceptHands", Uid), after == "10 seconds");
+                Expect(wrong, "18+ leash after " + after, h.Call("LeashAccepted", r, "me"), after == "10 seconds");
             }
         } finally { StandIn.Answers.TryRemove("IClientState.IsLoggedIn", out _); }
     }

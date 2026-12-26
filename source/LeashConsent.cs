@@ -50,7 +50,7 @@ internal sealed partial class Consents {
     private void SlipLeash(string uid, bool onMe) {
         if(!onMe && !leashOnce.Contains(uid) && !balloonOnce.Contains(uid)) return;
         leashOnce.Remove(uid);
-        lewdOnce.Remove(uid);
+        leash18Once.Remove(uid);
         balloonOnce.Remove(uid);
         leashSlipped[uid] = DateTime.UtcNow.AddSeconds(30);
         leashDenied[uid] = DateTime.UtcNow.AddSeconds(30);   // (they're told "no" - and it isn't asked again meanwhile)
@@ -197,24 +197,25 @@ internal sealed partial class Consents {
     private bool LeashNeedsAnswer(RemotePlayer remote, string mine, DateTime now) {
         var uid = remote.Uid;
         var open = false;
+        var lewd = false;
         if(remote.Owner != 0 && mine.Length > 0)
             foreach(var w in remote.Leashes.WantedLeashes) {
                 if(w.To != mine) continue;
                 (w.Balloon ? balloonOnAt : leashOnAt)[uid] = now;
+                lewd |= LeashLewd(w);
                 open |= !IAcceptLeash(uid, w);
             }
         // (accepted once: over once it's been off a couple of seconds)
         if(leashOnce.Contains(uid) && (!leashOnAt.TryGetValue(uid, out var on) || (now - on).TotalSeconds > 2)) leashOnce.Remove(uid);
+        if(leash18Once.Contains(uid) && (!leashOnce.Contains(uid) || !OnceOn('L', uid, lewd))) leash18Once.Remove(uid);
         if(balloonOnce.Contains(uid) && (!balloonOnAt.TryGetValue(uid, out var up) || (now - up).TotalSeconds > 2)) balloonOnce.Remove(uid);
         return open && !LeashCrossed(uid) && !(leashDenied.TryGetValue(uid, out var until) && until > now);
     }
 
     private void KeepLewdOnce(string mine) {
-        // (a "once" to an 18+ way of it: as long as they have you on a leash, or carry you)
-        foreach(var uid in lewdOnce) if(!OnceOn('l', uid, remotes.TryGetValue(uid, out var r) && mine.Length > 0 && (LeashWanted(r, mine) || r.Carry.Has(mine)))) lewdOnce.Remove(uid);
+        // (a leash doesn't keep an 18+ carry going)
+        foreach(var uid in lewdOnce) if(!OnceOn('l', uid, remotes.TryGetValue(uid, out var r) && mine.Length > 0 && r.Carry.Has(mine))) lewdOnce.Remove(uid);
     }
-
-    private static bool LeashWanted(RemotePlayer theirs, string on) => theirs.Leashes.WantedLeashes.Exists(w => w.To == on);
 
     private void DrawLeashPrompt(string mine) {
         if(!remotes.TryGetValue(leashAsking, out var remote) || remote.Owner == 0) return;
@@ -222,18 +223,19 @@ internal sealed partial class Consents {
         if(remote.Leashes.WantedLeashes.FirstOrDefault(w => w.To == mine && !IAcceptLeash(remote.Uid, w)) is not { } asked) return;
         var what = LeashTypeName(asked.Skin).ToLowerInvariant();
         var balloon = asked.Balloon;   // (a balloon: asked as carrying is - Carry's tick, Carry's auto-deny)
-        if((balloon ? config.AutoDenyCarry && !config.DefCarryOk : config.AutoDenyLeash && !config.DefLeashOk) || LeashLewd(asked) && config.AutoDenyDps && !config.DefDpsOk) {   // (18+: as carrying upside down)
+        var lewd = LeashLewd(asked);
+        if((balloon ? config.AutoDenyCarry && !config.DefCarryOk : config.AutoDenyLeash && !config.DefLeashOk) || lewd && config.AutoDenyDps && !config.DefDpsOk) {   // (18+: as carrying upside down)
             DenyConsent(ConsentKind.Leash, leashAsking);
             if(LoggingOn) Log.Information($"[leash] {around.Who(remote)}: denied (auto)");
             EndLeashAsk();
             return;
         }
+        if(lewd) what += asked.Crotch ? " at your crotch (18+)" : " (18+)";
         var message = balloon ? "wants to make you their balloon - floating above their hand on a string, walked along after them."
             : $"wants to put you on their {what} - on it they walk your character.";
         var answer = ConsentPrompt("leash", remote, name, message);
         if(answer == ConsentChoice.Pending) return;
-        if(LeashLewd(asked) && answer != ConsentChoice.Deny) RecordConsent(ConsentKind.Lewd, answer, leashAsking, name);
-        RecordConsent(balloon ? ConsentKind.Balloon : ConsentKind.Leash, answer, leashAsking, name);
+        RecordConsent(balloon ? ConsentKind.Balloon : lewd ? ConsentKind.Leash18 : ConsentKind.Leash, answer, leashAsking, name);
         if(answer == ConsentChoice.Always) Log.Information($"[leash] {around.Who(remote)}: accepted always");
         else if(answer == ConsentChoice.Once) Log.Information($"[leash] {around.Who(remote)}: accepted once");
         else Log.Information($"[leash] {around.Who(remote)}: denied");

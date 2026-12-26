@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal static FontAwesomeIcon PermissionIcon(string name) => name switch {
         "Hands" => FontAwesomeIcon.HandHoldingHeart,
-        "Leash" => FontAwesomeIcon.Link,
+        "Leash" or "18+" => FontAwesomeIcon.Link,
         "Carry" => FontAwesomeIcon.PeopleCarry,
         "Kiss" => FontAwesomeIcon.Kiss,
         "Undress" => FontAwesomeIcon.Tshirt,
@@ -71,6 +71,7 @@ public sealed partial class Plugin {
         var changed = Toggle("Hands", ref choices.Hands);
         changed |= Toggle("Leash", ref choices.Leash);
         changed |= Toggle("Carry", ref choices.Carry);
+        changed |= Toggle("18+", ref choices.Lewd);
         changed |= Toggle("Kiss", ref choices.Kiss);
         changed |= Toggle("Undress", ref choices.Undress);
         changed |= Toggle("DPS", ref choices.Dps);

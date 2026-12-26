@@ -89,7 +89,7 @@ internal sealed partial class Consents {
 
     // (someone gone for a moment only - a dropped connection, their clothes put on anew by another sync plugin: what you'd said yes
     // to once counts again when they're back, the very same one, in the same place. Paused or unpaired: not)
-    private sealed record OnceKept(string Ident, ushort Place, double At, bool Hands, bool Leash, bool Balloon, bool Carry, bool Tail, bool Dps, DateTime? Kiss, (int Spot, bool Bottom)[] DpsFor, bool Lewd);
+    private sealed record OnceKept(string Ident, ushort Place, double At, bool Hands, bool Leash, bool Balloon, bool Carry, bool Tail, bool Dps, DateTime? Kiss, (int Spot, bool Bottom)[] DpsFor, bool Lewd, bool Leash18);
     private readonly Dictionary<string, OnceKept> onceKept = new();
     private const double OnceKeptFor = 20;
 
@@ -99,7 +99,7 @@ internal sealed partial class Consents {
         if(remote.Ident.Length == 0 || !config.Enabled || !Client.IsLoggedIn) return;   // (turned off, logged out: over)
         var kept = new OnceKept(remote.Ident, (ushort)Client.TerritoryType, clock.Elapsed.TotalSeconds, handsOnce.Contains(uid), leashOnce.Contains(uid), balloonOnce.Contains(uid),
             carryOnce.Contains(uid), tailDragOnce.Contains(uid), dpsOnce.Contains(uid), kissOnce.TryGetValue(uid, out var till) ? till : null,
-            dpsOnceFor.Where(d => d.Uid == uid).Select(d => (d.Spot, d.Bottom)).ToArray(), lewdOnce.Contains(uid));
+            dpsOnceFor.Where(d => d.Uid == uid).Select(d => (d.Spot, d.Bottom)).ToArray(), lewdOnce.Contains(uid), leash18Once.Contains(uid));
         if(kept is { Hands: false, Leash: false, Balloon: false, Carry: false, Tail: false, Dps: false, Kiss: null }) return;
         if(onceKept.Count > 32) onceKept.Clear();
         onceKept[uid] = kept;
@@ -111,6 +111,7 @@ internal sealed partial class Consents {
         handsOnce.Remove(uid);
         handsJoinedAt.Remove(uid);
         leashOnce.Remove(uid);
+        leash18Once.Remove(uid);
         leashOnAt.Remove(uid);
         balloonOnce.Remove(uid);
         balloonOnAt.Remove(uid);
@@ -137,6 +138,7 @@ internal sealed partial class Consents {
         consentLine.Clear();
         onceAt.Clear();
         lewdOnce.Clear();
+        leash18Once.Clear();
         lewdDenied.Clear();
         dpsOnceFor.Clear();
         shotRefused = new();
@@ -151,7 +153,8 @@ internal sealed partial class Consents {
         if(had.Carry) { carryOnce.Add(uid); OnceOn('c', uid, true); }
         if(had.Tail) { tailDragOnce.Add(uid); OnceOn('t', uid, true); }
         if(had.Dps) { dpsOnce.Add(uid); OnceOn('d', uid, true); foreach(var (spot, bottom) in had.DpsFor) dpsOnceFor.Add((uid, spot, bottom)); }
-        if(had.Lewd && (had.Carry || had.Leash)) lewdOnce.Add(uid);
+        if(had.Lewd && had.Carry) lewdOnce.Add(uid);
+        if(had.Leash18 && had.Leash) leash18Once.Add(uid);
         if(had.Kiss is { } till) kissOnce[uid] = till;
     }
 
@@ -165,25 +168,28 @@ internal sealed partial class Consents {
     private bool DpsTicked(string uid) => ConsentFor(uid, static p => p.DpsOk, static a => a.DpsOk, config.DefDpsOk);
 
     // (being carried, being on a leash: the 18+ ways of it are asked about on their own - unless their DPS is allowed, or you've said always to one)
-    private readonly HashSet<string> lewdOnce = new();
+    private readonly HashSet<string> lewdOnce = new();   // (carried upside down)
+    private readonly HashSet<string> leash18Once = new();
     private readonly Dictionary<string, DateTime> lewdDenied = new();
     internal bool LewdToldNo(string uid) => lewdDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow;
-    internal bool LewdOk(string uid) => lewdOnce.Contains(uid) || DpsTicked(uid) || ConsentFor(uid, static p => p.LewdOk, static a => a.LewdOk, false);
+    private bool LewdTicked(string uid) => DpsTicked(uid) || ConsentFor(uid, static p => p.LewdOk, static a => a.LewdOk, false);
+    internal bool LewdOk(string uid) => lewdOnce.Contains(uid) || LewdTicked(uid);
     internal void LewdUnticked(string uid) {
         lewdOnce.Remove(uid);
-        if(onceKept.TryGetValue(uid, out var had)) onceKept[uid] = had with { Lewd = false };
+        leash18Once.Remove(uid);
+        if(onceKept.TryGetValue(uid, out var had)) onceKept[uid] = had with { Lewd = false, Leash18 = false };
     }
     private static bool LeashLewd(WantedLeash w) => !w.Balloon && (w.Crotch || TypePart(w.Skin) is "nipple" or "plug" or "cockring");
-    internal bool IAcceptLeash(string uid, WantedLeash w) => IAcceptLeash(uid, w.Balloon) && (!LeashLewd(w) || LewdOk(uid));
+    internal bool IAcceptLeash(string uid, WantedLeash w) => IAcceptLeash(uid, w.Balloon) && (!LeashLewd(w) || leash18Once.Contains(uid) || LewdTicked(uid));
 
-    internal enum ConsentKind { Hands, Leash, Balloon, Carry, TailDrag, Lewd, Kiss, Undress, Dps, Toy, RemoteToy, Fight }
+    internal enum ConsentKind { Hands, Leash, Balloon, Carry, TailDrag, Lewd, Kiss, Undress, Dps, Toy, RemoteToy, Fight, Leash18 }
 
     // (a balloon goes by Carry for a yes, but is a leash when you say no)
     internal void DenyConsent(ConsentKind kind, string uid) {
         var now = DateTime.UtcNow;
         switch(kind) {
             case ConsentKind.Hands: handsDenied[uid] = now.AddSeconds(15); break;
-            case ConsentKind.Leash or ConsentKind.Balloon: leashDenied[uid] = now.AddSeconds(15); break;
+            case ConsentKind.Leash or ConsentKind.Leash18 or ConsentKind.Balloon: leashDenied[uid] = now.AddSeconds(15); break;
             case ConsentKind.Carry or ConsentKind.TailDrag: carryDenied[uid] = now.AddSeconds(20); break;
             case ConsentKind.Lewd: lewdDenied[uid] = now.AddSeconds(60); break;
             case ConsentKind.Kiss: kissDenied[uid] = now.AddSeconds(20); break;
@@ -212,11 +218,18 @@ internal sealed partial class Consents {
                 else handsOnce.Add(uid);
                 if(answer == ConsentChoice.Once) handsJoinedAt[uid] = DateTime.UtcNow;
                 break;
-            case ConsentKind.Leash:
+            case ConsentKind.Leash or ConsentKind.Leash18:
                 if(pair != null) pair.LeashOk = true;
                 else if(auto != null) { auto.LeashOk = true; auto.Own |= OwnLeash; }
-                else leashOnce.Add(uid);
-                if(answer == ConsentChoice.Once) leashOnAt[uid] = DateTime.UtcNow;
+                else {
+                    leashOnce.Add(uid);
+                    leashOnAt[uid] = DateTime.UtcNow;
+                }
+                if(kind == ConsentKind.Leash18) {
+                    if(pair != null) pair.LewdOk = true;
+                    else if(auto != null) auto.LewdOk = true;
+                    else leash18Once.Add(uid);
+                }
                 break;
             case ConsentKind.Balloon:
             case ConsentKind.Carry:
