@@ -77,9 +77,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, led.ContainsKey, CloneSay);
         propEffects = new PropEffects(rpItems, rpLips, rpSeams, rpArms, overlay, picture, sounds, random, new(() => config, () => lastDt, () => viewSize, () => PictureOn, () => RpScreenRests, () => rpRigs, GhostHostReady,
             RpUnseen, RpWhoHas, RpModelOf, StandInOf, RpPutBones, RpUnder, (name, at, volume, far, source) => PlaySound(name, at, volume, far: far, source: source), AllowSound, () => GameSoundVolume(), SoundFrom, SoundClip, ObjectAlive));
-        drinkColour = new DrinkColour(rpItems, clock, RpModelOf, () => rpFolder);
+        drinkColour = new DrinkColour(rpItems, () => clock.Elapsed.TotalSeconds, RpModelOf, () => rpFolder);
         looseModels = new LooseModels(ownObjects, () => clock.Elapsed.TotalSeconds, () => renderFrame,
-            new(LooseZone, LooseMay, LooseReady, LooseDoubt, LooseFilesGone, LooseGiven, RpType, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.RpArrived, LooseBack, () => rpTestN > 0));
+            new(LooseZone, LooseMay, LooseReady, LooseDoubt, LooseFilesGone, LooseGiven, RpType, (owner, slot) => StandInOf(owner, slot) != 0, drinkColour.Arrived, LooseBack, () => rpTestN > 0));
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         StartSupportLog();
         LoadKnownCodes();

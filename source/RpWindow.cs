@@ -190,7 +190,7 @@ public sealed partial class Plugin {
         // (poured into an empty glass: that's the drink's colour from the start - a new colour's a new stand-in, made while there's nothing in it)
         if(use == Use.Pour && scene.Props.TryGetValue(target, out var into) && into.Fill <= .001f) {
             (into.Liquid, into.Strength, into.Wakes) = (item.P.Liquid, item.P.Strength, item.P.Wakes);
-            if(rpItems.TryGetValue(target, out var glass)) { into.Fill = .002f; RpLookOf(glass); }
+            if(rpItems.TryGetValue(target, out var glass)) { into.Fill = .002f; drinkColour.Look(glass); }
         }
         if(!scene.Start(new Request(me.Address, item.P.Id, use, target, Into: RpHand(side), Ml: ml, Fast: fast, Hold: hold))) { rpSaid = scene.Reason; return; }
         item.Said++;

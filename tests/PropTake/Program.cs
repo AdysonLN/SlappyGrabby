@@ -44,6 +44,7 @@ internal static unsafe class Program {
         Start();
         if(!times) Smoke.Look(h, me, smoke, Check);
         if(smoke) return 0;
+        if(!times) { h.Call("RpTrack", me, false); Colour.Look(h, me, Model, Check); }
         if(!times) { Bones(); Rolls(); Warmed(); }
         Takes(times);
         if(times) return 0;

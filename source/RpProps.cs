@@ -118,13 +118,11 @@ public sealed partial class Plugin {
         public bool Flew;                                 // (thrown, fallen, kicked since it was last in a hand: seen further off than what's been put down)
         public BallAir? Air;                              // (a ball: off its hand, how it\'s rolled round)
         public TowelCloth? Cloth; public FanTassel? Tassel;   // (a towel as it hangs; what dangles from a fan)
-        public PurseSwing? Purse; public float Crooked, Thick, Slung; public ShoulderStrap? Strap; public EvenHand? Even; public string Dyes = string.Empty, Dyed = string.Empty;   // (a bag: how it hangs; how much of it's on the arm, how thick that is; its colours, as last painted)
+        public PurseSwing? Purse; public float Crooked, Thick, Slung; public ShoulderStrap? Strap; public EvenHand? Even; public string Dyes = string.Empty;   // (a bag: how it hangs; how much of it's on the arm, how thick that is; its colours)
         public HoseRope? Rope; public float Astray;        // (a hose: how it hangs; how long it's been too far, or its hookah gone)
         public readonly Dictionary<(int, int), (float Y, int At)> Under = new(); public int UnderAt, UnderN;   // (...and what's under it)
         public string SaidMore = string.Empty;
-        public nint LiveOn, LiveMade; public Vector3 LiveTint; public bool LiveOk; public double LiveAt, LiveFrom, ThickAt;   // (its colour changed on the model there is: RpColour.cs. ThickAt: can be seen through now, or can't any more, since when)
         public readonly IceInGlass Ice = new();
-        public DrinkPaint? Painted;                         // (how it was last coloured)
         public float Stands, StrawBy;                      // (put down: its saucer in under it; which way round its straw is)
         public bool Flipped, Spilling, Dropped;            // (a glass turned over: its drink running out - and what floated in it gone too)
         public float SaidFill = -1; public string SaidDrink = string.Empty;
@@ -287,7 +285,7 @@ public sealed partial class Plugin {
             if(SelfActor()?.Address == who) (item.Key, item.Host) = (RpNewKey(), rpHostName);
             item.P.ByHand = PropArms.All.ContainsKey(item.P.Like);
             item.P.Turned = RpHowOf(type, item.P.Rig).Turned;
-            RpLookOf(item);
+            drinkColour.Look(item);
             rpItems[item.P.Id] = item;
             return item;
         } catch(Exception ex) { why = ex.Message; return null; }
@@ -314,6 +312,7 @@ public sealed partial class Plugin {
         if(rpItems.TryGetValue(id, out var gone)) looseModels.LooseDrop((nint)gone.P.Owner, gone.Slot);
         rpScene?.Remove(id);
         rpItems.Remove(id);
+        drinkColour.Forget(id);
     }
 
     /// <summary>All of them gone - yours, everyone's.</summary>
@@ -322,6 +321,7 @@ public sealed partial class Plugin {
         RpWrecksClear();
         foreach(var item in rpItems.Values) looseModels.LooseDrop((nint)item.P.Owner, item.Slot);
         rpItems.Clear();
+        drinkColour.Clear();
         rpScene?.Clear();
         rpArms.Clear();
         leans.Clear();                                     // (with one still there its arm's made again, and what went wrong goes wrong again)
@@ -407,8 +407,8 @@ public sealed partial class Plugin {
         RpBakeStep();
         foreach(var item in rpItems.Values) {
             if(!item.P.Still && (item.Calm <= RpCalmAfter || (renderFrame + item.P.Id) % 16 == 0)) {
-                drinkColour.RpLiveColour(item);
-                RpLookOf(item, clock.Elapsed.TotalSeconds);
+                drinkColour.Step(item);
+                drinkColour.Look(item, clock.Elapsed.TotalSeconds);
             }
             if(!item.Near) continue;
             WantRpModel((nint)item.P.Owner, item.Slot, RpLookNow(item));
@@ -560,7 +560,7 @@ public sealed partial class Plugin {
         rpLipsOff.Remove(who);
         rpMouths.Remove(who);
         rpScene?.Untrack(who);
-        foreach(var id in rpItems.Where(i => i.Value.P.Owner == who).Select(i => i.Key).ToArray()) rpItems.Remove(id);
+        foreach(var id in rpItems.Where(i => i.Value.P.Owner == who).Select(i => i.Key).ToArray()) { rpItems.Remove(id); drinkColour.Forget(id); }
         foreach(var side in new[] { 0, 1 }) rpArms.Remove((who, side));
     }
 

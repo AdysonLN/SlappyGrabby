@@ -95,7 +95,7 @@ public sealed partial class Plugin {
                 rpScene.SetIce(me.Address, item.P.Id, one.Ice);
                 rpScene.SetCap(item.P.Id, one.Open);
                 item.Look = string.Empty;
-                RpLookOf(item);
+                drinkColour.Look(item);
             }
             if(one.Mouth) rpScene!.PutInMouth(item.P.Id);
             if(one.Worn > 0) rpScene!.Wear(item.P.Id, one.Worn);

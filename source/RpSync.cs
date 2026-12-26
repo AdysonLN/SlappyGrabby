@@ -225,10 +225,10 @@ public sealed partial class Plugin {
                         foreach(var other in remote.RpProps) {
                             if(other.Number != said.Target) continue;
                             (glass.P.Liquid, glass.P.Fill) = (other.Liquid, .002f);
-                            RpLookOf(glass);
+                            drinkColour.Look(glass);
                         }
                     // (into somebody else's, yours: the colour of what comes out of it)
-                    if((Use)said.Doing == Use.Pour && rpItems.TryGetValue(target, out var guest) && guest.From != remote.Uid && guest.P.Side != null && guest.P.Fill <= .001f) { (guest.P.Wakes, guest.P.Liquid, guest.P.Strength, guest.P.Fill) = (p.Wakes, p.Liquid, p.Strength, .002f); RpLookOf(guest); }
+                    if((Use)said.Doing == Use.Pour && rpItems.TryGetValue(target, out var guest) && guest.From != remote.Uid && guest.P.Side != null && guest.P.Fill <= .001f) { (guest.P.Wakes, guest.P.Liquid, guest.P.Strength, guest.P.Fill) = (p.Wakes, p.Liquid, p.Strength, .002f); drinkColour.Look(guest); }
                     var act = (Use)said.Doing == Use.Sip && said.Pace > 0 ? Use.Finish : (Use)said.Doing;
                     var began = true;
                     if(act == Use.RestOn) began = scene.RestIn(p.Owner, p.Id, target);
