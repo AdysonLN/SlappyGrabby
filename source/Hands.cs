@@ -2335,606 +2335,7 @@ public sealed partial class Plugin {
                 new Vector3(solve.HandDelta.M31, solve.HandDelta.M32, solve.HandDelta.M33).Length()) / 3, 0.5f, 2f);
             if(!float.IsFinite(solve.HandGrow)) solve.HandGrow = 1;
             Phase(ref phase, "set: 2 palm target");
-            // where the palm should go (own model space): just off the surface, facing it
-            solve.Surface = Vector3.Transform(hold.SurfaceWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
-            solve.Outward = SafeNormal(Vector3.Transform(hold.OutwardWorld, Quaternion.Inverse(rootTurn)), -Vector3.UnitZ);
-            solve.HandDistance = hold.Distance(config);
-            solve.PalmTarget = solve.Surface + solve.Outward * (0.03f + solve.HandDistance);
-            // where the fingers point: round the part from its body's "up", by the part's finger angle (flat to the surface);
-            // mirrored on the right-hand parts, so 90 always means toward the body's middle
-            var def = solve.Def = ZoneDef.All[hold.Zone];
-            solve.PartUp = SafeNormal(Vector3.Transform(hold.UpWorld, Quaternion.Inverse(rootTurn)), set.BodyUp);
-            var along = SafeNormal(solve.PartUp - solve.Outward * Vector3.Dot(solve.PartUp, solve.Outward), SafeNormal(Vector3.Cross(solve.Outward, Vector3.UnitX), Vector3.UnitY));
-            var across = Vector3.Cross(solve.Outward, along);
-            var angle = (def.FingerAngle + config.PalmTurn) * MathF.PI / 180;
-            if(def.Bone.EndsWith("_r", StringComparison.Ordinal)) angle = -angle;
-            solve.FingerWay = SafeNormal(along * MathF.Cos(angle) + across * MathF.Sin(angle), along);
-            solve.PalmFace = -solve.Outward;
-            tubeOn = false;
-            // the penis: the grip from the animation - round the shaft, palm toward it, fingers wrapped
-            solve.Grip = def.Kind == ZoneKind.Penis && hold.HasChain && !hold.Slap && !hold.Finger && !hold.Pat;   // (a slap: an open palm against it, not the grip; fingering: below)
-            solve.StrokeChain = -1;
-            solve.StrokeT = hold.GripT;
-            solve.StrokePoint = solve.StrokeDir = default;
-            solve.ShaftArmGrip = false;
-            if(hold.Finger && hold.Stroking && !hold.Releasing) dpsSounds.Finger(hold, hold.Actor, hold.GripT, hold.SurfaceWorld, hold.StrokeSpeed);
-            if(solve.Grip) {
-                // (a stroking hand: the shaft as posed this very frame)
-                if(hold.Stroking && StrokeShaftNow(hold.Actor, hold.ChainIndex, solve.StrokeT, out solve.StrokePoint, out solve.StrokeDir, out solve.StrokeChain))
-                    SmoothStroke(hold, solve.StrokePoint, solve.StrokeDir, dt);
-                // the shaft where the hand is (it follows the hand: see the chain posing)
-                var gripPoint = Vector3.Transform(hold.GripPointWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
-                var z = SafeNormal(Vector3.Transform(hold.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitZ);
-                ShaftFrame(hold, rootTurn, z, out var x, out var y);
-                if(hold.Stroking && hold.StrokeNudge != Vector2.Zero) gripPoint += (x * hold.StrokeNudge.X + y * hold.StrokeNudge.Y) * MathF.Max(hold.ShaftScale, 0.3f) / MathF.Max(rootScale.Y, 0.01f);
-                var mirror = side == 0 ? -1f : 1f;
-                var scaleBy = hold.Size / GripSize;
-                solve.PalmFace = SafeNormal(x * GripPalm.X * mirror + y * GripPalm.Y + z * GripPalm.Z, solve.PalmFace);
-                solve.FingerWay = SafeNormal(x * GripFingers.X * mirror + y * GripFingers.Y + z * GripFingers.Z, solve.FingerWay);
-                // the tube: the shaft's thickness (the wheel sets it), grown with its bones' scale; the palm sits on it
-                tubeOn = true;
-                tubeAt = gripPoint;
-                tubeDir = z;
-                // measured from the character's model when that's done (times how snug), else the thickness setting
-                var measured = MeasuredRadius(hold.Actor);
-                tubeRadius = (measured > 0 ? measured * config.PenisFit : config.PenisRadius) * hold.ShaftScale * SoftAcrossNow(hold.Actor) / MathF.Max(rootScale.Y, 0.01f);
-                // (its whole body measured: as thick as its skin is right where the hand holds it, from its rings as posed -
-                // a tapered or flared one too, and the fingers further along it as thick as it is there)
-                if(MeasuredShaftAt(hold.Actor, hold.GripPointWorld, out var ringRadius, out var ringSlope, out var ringLeast, out var ringMost)) {
-                    var fitIn = config.PenisFit / MathF.Max(rootScale.Y, 0.01f);
-                    tubeRadius = ringRadius * fitIn;
-                    tubeSlope = ringSlope * config.PenisFit;
-                    (tubeBelow, tubeAbove) = (MathF.Max(0f, ringRadius - ringLeast) * fitIn, MathF.Max(0f, ringMost - ringRadius) * fitIn);
-                }
-                if(testToy.ShaftOf(hold.Actor) is { } toyTube) { tubeRadius = toyTube.Radius / MathF.Max(rootScale.Y, 0.01f); tubeSlope = 0f; }   // (the test toy: its own thickness)
-                if(hold.Stroking && hold.StrokeThick != 0) tubeRadius = MathF.Max(0.004f, tubeRadius + hold.StrokeThick / MathF.Max(rootScale.Y, 0.01f));
-                fingerThickness = 0.008f * scaleBy * solve.HandGrow;
-                // the palm sits on the same side of the shaft as in the animation (that side, off the surface by a palm's
-                // thickness) - so a thicker shaft only moves it straight out, it never slides round
-                var radial = SafeNormal(x * GripOffset.X * mirror + y * GripOffset.Y, -x * mirror);
-                // (made for where your arm comes from - in front, behind, the side, above, your own: see ShaftGripFromArm)
-                var armGrip = ShaftGripFromArm(hold, side, gripPoint, z, x, y, solve.Shoulder, out var armRadial, out var armPalm, out var armFingers);
-                solve.ShaftArmGrip = armGrip;
-                if(armGrip) {
-                    radial = armRadial;
-                    solve.FingerWay = armFingers;
-                }
-                solve.PalmTarget = gripPoint + radial * (tubeRadius + 0.01f * scaleBy + config.PenisHandDistance / MathF.Max(rootScale.Y, 0.01f));
-                // (the shaft across the fingers' base, not the palm's middle: there the fingers reach right round it)
-                if(armGrip) solve.PalmTarget -= solve.FingerWay * GripAlongPalm(body, pose, side, 2f * tubeRadius);
-                // the palm faces the shaft's middle (flat against it), the fingers carry on round it
-                solve.PalmFace = -radial;
-                solve.Surface = gripPoint;
-            }
-            // an ear / the tail / a lock of hair (as thick as an ear): held like a rope - the palm on it from your side, the
-            // fingers wrapped round it
-            solve.LooseGrip = !solve.Grip && def.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair && hold.Loose;
-            if(solve.LooseGrip && Read(pose, upper, out var looseShoulder, out _)) {
-                var gripPoint = Vector3.Transform(hold.GripPointWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
-                var z = SafeNormal(Vector3.Transform(hold.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitY);
-                var toMe = looseShoulder - gripPoint;
-                var radial = SafeNormal(toMe - z * Vector3.Dot(toMe, z), SafeNormal(Vector3.Cross(z, Vector3.UnitX), Vector3.UnitZ));
-                // the fingers go round it, one way or the other: down if they can (an overhand grip), else toward your middle
-                var wrapWay = SafeNormal(Vector3.Cross(z, radial), Vector3.UnitY);
-                if(hold.LooseFingers == 0) {
-                    var downness = Vector3.Dot(wrapWay, -set.BodyUp);
-                    hold.LooseFingers = downness < -0.2f || (MathF.Abs(downness) <= 0.2f && Vector3.Dot(OffBody(wrapWay), side == 0 ? -Vector3.UnitX : Vector3.UnitX) < 0) ? -1 : 1;
-                }
-                wrapWay *= hold.LooseFingers;
-                var looseUnit = 1 / MathF.Max(rootScale.Y, 0.01f);
-                var looseRadius = (def.Kind == ZoneKind.Tail ? config.TailRadius : config.EarRadius) * hold.Size * looseUnit;
-                // (the tail: as thick as its skin is there - the wheel's setting then a change to that: TailFit.cs)
-                if(def.Kind == ZoneKind.Tail && !float.IsNaN(hold.TailFitRadius))
-                    looseRadius = MathF.Max(0.004f, hold.TailFitRadius + (config.TailRadius - TailRadiusUsual) * hold.Size) * looseUnit;
-                var looseDepth = (PalmDepth(actor, side) is var pd && pd > 0 ? pd : PalmThickness) * solve.HandGrow;
-                tubeOn = true;
-                tubeAt = gripPoint;
-                tubeDir = z;
-                tubeRadius = looseRadius;
-                fingerThickness = FingerThickness * solve.HandGrow;
-                solve.PalmTarget = gripPoint + radial * (looseRadius + looseDepth);
-                solve.PalmFace = -radial;
-                solve.FingerWay = wrapWay;
-                solve.Surface = gripPoint + radial * looseRadius;
-            } else solve.LooseGrip = false;
-            // fingering her (a hand DPS on a pussy - HandDps.cs): down over her mound, the palm to her, the fingers along her
-            // slit (rubbing her) - blended, through the stroke, to the middle finger in her; placed in her hips' own frame
-            // (j_kosi) as the user posed it. The arm reaches for the middle knuckle, the fingers aimed (FingeringHand)
-            solve.Fingering = false;
-            solve.FingerTipWanted = default;   // (as drawn - not undone for Customize+ as the rest is below)
-            solve.FingerMiddleAt = solve.FingerLastAt = solve.FingerTipAt = solve.FingerIndexBeside = default;
-            solve.FingerDepth = solve.FingerGraspDepth = solve.FingerGraspDeepest = 0;   // (...the grasp's: m past her entrance, her size, and the stroke's deepest - HandGrasp.cs)
-            solve.HerPose = hold.Finger ? Pose(hold.Actor, out _) : null;
-            if(hold.Finger && !hold.Slap && !solve.Grip && hold.FingerHole != null && solve.HerPose != null && solve.HerPose->Skeleton != null &&
-               Root(hold.Actor, out var herAt, out var herTurn, out var herScale) && Read(solve.HerPose, BoneIndex(HandBody(hold.Actor), solve.HerPose, "j_kosi"), out var kosiAt, out var kosiTurn)) {
-                solve.Fingering = true;
-                var toMine = Quaternion.Inverse(rootTurn);
-                var unitF = 1 / MathF.Max(rootScale.Y, 0.01f);
-                // her race's size against the body the pose was taken on
-                var herCount = Math.Min(Math.Min(solve.HerPose->Skeleton->Bones.Length, solve.HerPose->ModelPose.Length), Math.Min(solve.HerPose->LocalPose.Length, solve.HerPose->Skeleton->ReferencePose.Length));
-                var herUnit = KissUnit(HandBody(hold.Actor), solve.HerPose, herCount);
-                var raceScale = herUnit > 0 && FingerShapeUnit > 0 ? herUnit / FingerShapeUnit : 1f;
-                // (her body measured: the shapes - posed round the pussy's spot as it comes - moved to where her opening
-                // really is, and the fingers beside each other as far apart as it's wide - MeasuredSpots.cs)
-                var openingShift = MeasuredSpots.OpeningShift(hold.Actor, raceScale);
-                // (...measured against her hips as they're drawn: on them as they'll be drawn - Customize+ can have them moved by a
-                // cm. From behind only with her pussy's spot left as it comes: the hand's turned about that one, which DpsHoleWorld
-                // has on them then too)
-                if(openingShift != Vector3.Zero && (hold.FingerWhich != 1 || MeasuredSpots.LeftAlone(DpsHoleFor(hold.Actor, 0), 0)) && MeasuredHip(hold.Actor, out var hipAt, out var hipTurn))
-                    (kosiAt, kosiTurn) = (hipAt, hipTurn);
-                var openingHalf = openingShift != Vector3.Zero ? measuredSpots.OpeningHalf(hold.Actor, 0) : float.NaN;
-                var spread = float.IsFinite(openingHalf) ? Math.Clamp(openingHalf / (FingerShapeHalf * raceScale), 0.7f, 1.5f) : 1f;
-                // her kosi frame, in your model space (cm, hers): the shapes are a left hand's, the right one mirrored (z)
-                var mirrorZ = side == 0 ? 1f : -1f;
-                Vector3 KosiTurned(Vector3 v) => Vector3.Transform(Vector3.Transform(Vector3.Transform(v, kosiTurn), herTurn), toMine);
-                Vector3 KosiAt(Vector3 cm) {
-                    var hers = kosiAt + Vector3.Transform(new Vector3(cm.X, cm.Y, cm.Z * mirrorZ) * (raceScale / 100f) + openingShift, kosiTurn);
-                    return Vector3.Transform(herAt + Vector3.Transform(hers * herScale, herTurn) - rootAt, toMine) / rootScale;
-                }
-                // (the butthole: the same hand, turned round her (half a turn about her spine) and moved from her pussy to it -
-                // from behind)
-                var analTurn = Quaternion.Identity;
-                var analTilt = Quaternion.Identity;
-                Vector3 analPivot = Vector3.Zero, analShift = Vector3.Zero, analTip = Vector3.Zero;
-                if(hold.FingerWhich == 1 && DpsHoleWorld(hold.Actor, 0, DpsHoleFor(hold.Actor, 0), out var frontWorld, out _) && DpsHoleWorld(hold.Actor, 1, hold.FingerHole, out var backWorld, out _)) {
-                    Vector3 Mine(Vector3 world) => Vector3.Transform(world - rootAt, toMine) / rootScale;
-                    var spine = Read(solve.HerPose, BoneIndex(HandBody(hold.Actor), solve.HerPose, "j_sebo_c"), out var herChest, out _) ? herChest - kosiAt : Vector3.UnitY;
-                    var upMine = SafeNormal(Vector3.Transform(Vector3.Transform(spine, herTurn), toMine), Vector3.UnitY);
-                    analTurn = Quaternion.CreateFromAxisAngle(upMine, MathF.PI);
-                    analPivot = Mine(frontWorld);
-                    analShift = Mine(backWorld) - analPivot;
-                    // (and toward the side its arm comes from - round her front-to-back line, about the fingertip: the wrist
-                    // in line with the forearm, not bent hard across)
-                    if(Read(solve.HerPose, BoneIndex(HandBody(hold.Actor), solve.HerPose, "j_asi_a_l"), out var herHipLeft, out _) && Read(solve.HerPose, BoneIndex(HandBody(hold.Actor), solve.HerPose, "j_asi_a_r"), out var herHipRight, out _)) {
-                        var leftMine = SafeNormal(Vector3.Transform(Vector3.Transform(herHipLeft - herHipRight, herTurn), toMine), Vector3.UnitX);
-                        var frontMine = SafeNormal(Vector3.Cross(leftMine, upMine), Vector3.UnitZ);
-                        var aside = Vector3.Dot(solve.Shoulder - Mine(backWorld), leftMine);
-                        analTilt = Quaternion.CreateFromAxisAngle(frontMine, -FingerBehindTilt * Math.Clamp(aside / 0.08f, -1f, 1f));
-                    }
-                }
-                Vector3 AnalTurned(Vector3 at) => analPivot + analShift + Vector3.Transform(at - analPivot, analTurn);
-                Vector3 Anal(Vector3 at) => hold.FingerWhich == 1 ? analTip + Vector3.Transform(AnalTurned(at) - analTip, analTilt) : at;
-                Vector3 KosiWay(Vector3 v) => Vector3.Transform(Vector3.Transform(SafeNormal(KosiTurned(new Vector3(v.X, v.Y, v.Z * mirrorZ)), Vector3.UnitY), analTurn), analTilt);
-                // (moved by the fingering's own left, up and forward (metres, her height's): her left, up her, her front)
-                var moved = hold.Stroking ? KosiTurned(new Vector3(-hold.FingerHigh, -hold.StrokeNudge.Y, hold.StrokeNudge.X)) * (herScale.Y * unitF) : Vector3.Zero;
-                // through the stroke: rubbing her (out) to in her (in) - as far in as the amount takes it
-                var shapeT = Math.Clamp(hold.GripT, 0f, 1f) * Math.Clamp(hold.StrokeAmount, 0.1f, 1f);
-                var rub = FingerRubbing;
-                var inside = FingerInside;
-                if(hold.FingerWhich == 1) analTip = AnalTurned(KosiAt(Vector3.Lerp(rub.Tip, inside.Tip, shapeT)) + moved);
-                var knuckleAt = Anal(KosiAt(Vector3.Lerp(rub.Knuckle, inside.Knuckle, shapeT)) + moved);
-                var middleAt = Anal(KosiAt(Vector3.Lerp(rub.Middle, inside.Middle, shapeT)) + moved);
-                var lastAt = Anal(KosiAt(Vector3.Lerp(rub.Last, inside.Last, shapeT)) + moved);
-                var tipAt = Anal(KosiAt(Vector3.Lerp(rub.Tip, inside.Tip, shapeT)) + moved);
-                // (the joints and tip off the knuckle as far as your own middle finger's long against the pose's (as drawn:
-                // knuckle to middle joint, to the last, and on to its tip - FingerTip): a longer, shorter hand's tip lands too)
-                float myLength = 0;
-                if(Read(pose, BoneIndex(body, pose, Sided.Bone("j_naka_a_", SideName[side])), out var myKnuckle, out _) && Read(pose, BoneIndex(body, pose, Sided.Bone("j_naka_b_", SideName[side])), out var myMiddle, out _)) {
-                    var myFirst = Vector3.Distance(myKnuckle, myMiddle);
-                    myLength = (Read(pose, BoneIndex(body, pose, Sided.Bone("iv_naka_c_", SideName[side])), out var myLast, out _) ? myFirst + Vector3.Distance(myMiddle, myLast) * 1.8f : myFirst * 2.1f) * solve.HandGrow;
-                }
-                var poseLength = Vector3.Distance(knuckleAt, middleAt) + Vector3.Distance(middleAt, lastAt) + Vector3.Distance(lastAt, tipAt);
-                var fingerScale = poseLength > 1e-5f && myLength > 1e-5f ? Math.Clamp(myLength / poseLength, 0.5f, 2f) : 1f;
-                solve.PalmTarget = knuckleAt;
-                solve.FingerMiddleAt = knuckleAt + (middleAt - knuckleAt) * fingerScale;
-                solve.FingerLastAt = knuckleAt + (lastAt - knuckleAt) * fingerScale;
-                solve.FingerTipAt = knuckleAt + (tipAt - knuckleAt) * fingerScale;
-                solve.FingerIndexBeside = Vector3.Transform(Vector3.Transform(KosiTurned(new Vector3(FingerIndexBeside.X, FingerIndexBeside.Y, FingerIndexBeside.Z * mirrorZ)) * (raceScale * spread / 100f * herScale.Y * unitF), analTurn), analTilt);
-                solve.FingerTipWanted = solve.FingerTipAt;
-                // (the hand's line and the palm's way, the palm squared to it)
-                solve.FingerWay = KosiWay(Vector3.Lerp(rub.Forward, inside.Forward, shapeT));
-                var palmWay = KosiWay(Vector3.Lerp(rub.Palm, inside.Palm, shapeT));
-                solve.PalmFace = SafeNormal(palmWay - solve.FingerWay * Vector3.Dot(palmWay, solve.FingerWay), palmWay);
-                // (how deep, once in: half a centimetre rubbing her, one and a half in her)
-                solve.FingerDepth = (0.005f + 0.01f * shapeT) * raceScale;
-                solve.FingerGraspDepth = (GraspRubDepth + (GraspInDepth - GraspRubDepth) * shapeT) * raceScale * herScale.Y;
-                solve.FingerGraspDeepest = GraspInDepth * raceScale * herScale.Y;
-                // (and what the body bends forward to reach, if it has to: the further of the two knuckles - the same all
-                // through the stroke, so the arm does the in and out, not the body - FingerReachBend)
-                var reachRub = Anal(KosiAt(rub.Knuckle) + moved);
-                var reachInside = Anal(KosiAt(inside.Knuckle) + moved);
-                hold.FingerReachWorld = set.ToWorld(Vector3.Distance(solve.Shoulder, reachRub) >= Vector3.Distance(solve.Shoulder, reachInside) ? reachRub : reachInside);
-                hold.FingerReachFrame = renderFrame;
-                solve.Surface = solve.FingerTipAt;
-                // her pussy opened a little round them (HoleOpen.cs) - by the one hand in her, never as well as a DPS into it
-                // (nor the test toy in your own: DpsProp.cs opens it then) - and only once they're really in her, as deep as
-                // they are (last frame's: measured once posed, below)
-                if(FingersIn(hold) && FingerHandOn(hold.Actor, hold.FingerWhich) == hold && !HoleTaken(hold.Actor, hold.FingerWhich) && !(testToy.Working == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
-                    openHoles.Note(hold.Actor, hold.FingerWhich, MathF.Max(hold.FingerDepth, 0f), FingerOpen * SmoothStep(hold.Weight), 1f);
-            }
-            // breasts / butt: the hand as in the example poses
-            solve.PartGrip = solve.Grip || solve.LooseGrip ? null : PartGripFor(def.Kind);
-            solve.FallbackShift = Vector3.Zero;
-            solve.PartForward = Vector3.UnitZ;   // the grabbed body's forward (your model space)
-            solve.ElbowWay = null;
-            solve.Tune = null;
-            solve.MirrorSide = def.Bone.EndsWith("_r", StringComparison.Ordinal) ? -1f : 1f;
-            // your hand on your own other side (left hand on the right breast / cheek): the example grip is the other
-            // hand's - mirrored over it'd be the wrong way round (the palm turned out, the wrist twisted). Its own shape,
-            // flat on the skin, the fingers round the part as in the example poses (TouchPresets: SelfCross...)
-            solve.CrossingPart = hold.Actor == actor && def.Kind is ZoneKind.Breasts or ZoneKind.Butt &&
-                (def.Bone.EndsWith("_r", StringComparison.Ordinal) ? side == 0 : def.Bone.EndsWith("_l", StringComparison.Ordinal) && side == 1);
-            if(solve.PartGrip != null && PartFrame(hold.Actor, def, out var anchorWorld, out var leftWorld, out var upWorld, out var forwardWorld, out var widthWorld)) {
-                var toModel = Quaternion.Inverse(rootTurn);
-                Vector3 lm = Vector3.Transform(leftWorld, toModel), um = Vector3.Transform(upWorld, toModel), fm = Vector3.Transform(forwardWorld, toModel);
-                var mirrorPart = def.Bone.EndsWith("_r", StringComparison.Ordinal) ? -1f : 1f;
-                Vector3 InBody(Vector3 v) => lm * v.X * mirrorPart + um * v.Y + fm * v.Z;
-                var anchor = Vector3.Transform(anchorWorld - rootAt, toModel) / rootScale;
-                // the tuned defaults (from testing) plus the sliders on top
-                var saved = config.TuneFor(def.Kind);
-                var baseTune = BaseTune(def.Kind);
-                solve.Tune = new float[saved.Length];
-                // (the tuning is for grabbing yourself - someone else's part: the grip from their body, untuned)
-                if(hold.Actor == actor && !solve.CrossingPart)
-                    for(var i = 0; i < solve.Tune.Length; i++) solve.Tune[i] = saved[i] + (i < baseTune.Length ? baseTune[i] : 0);
-                // tuning: cm on a usual body (spine about 0.35 m)
-                var offset = solve.PartGrip.Offset + new Vector3(solve.Tune[0], solve.Tune[1], solve.Tune[2]) / 100f / 0.35f * solve.PartGrip.Width / 0.4533f;
-                var k = widthWorld / solve.PartGrip.Width / MathF.Max(rootScale.Y, 0.01f);
-                solve.PalmFace = SafeNormal(InBody(solve.PartGrip.Palm), solve.PalmFace);
-                solve.FingerWay = SafeNormal(InBody(hold.Actor == actor ? solve.PartGrip.Fingers : solve.PartGrip.OthersFingers), solve.FingerWay);
-                if(solve.CrossingPart && PartShapeFor(def.Kind, false, 0, true) is { } crossShape) {
-                    // (the palm on the part's middle, facing it - flattened onto the skin below; the fingers as posed)
-                    solve.PalmFace = SafeNormal(InBody(solve.PartGrip.Palm * new Vector3(-1, 1, 1)), solve.PalmFace);   // (from its inner side, not the outer)
-                    solve.FingerWay = SafeNormal(InBody(crossShape.Dir), solve.FingerWay);
-                }
-                // the wheel / hand distance setting: closer or further than the example (3 cm = as in it)
-                // the wheel / hand distance: the butt moves forward / back (+ = back, away from it), the breasts off the palm
-                var away = def.Kind == ZoneKind.Butt ? -fm : -solve.PalmFace;
-                var palmFromBone = InBody(offset) * k;
-                solve.FallbackShift = away * solve.HandDistance / MathF.Max(rootScale.Y, 0.01f);   // (the wheel, off the skin)
-                solve.PartForward = fm;
-                // the part pulled / jiggling: the hand moves the way the part's own bone does (its slide is already in the
-                // bone's spot; its turn and swell carried here) - a bit less than the bone, as the skin only partly follows it
-                if(bodies.TryGetValue(hold.Actor, out var partBody) && partBody.Springs[hold.Zone] is { } partSpring &&
-                    Root(hold.Actor, out _, out var partTurn, out _)) {
-                    var turnInMine = Quaternion.Normalize(toModel * partTurn * partSpring.Rotation * Quaternion.Inverse(partTurn) * rootTurn);
-                    palmFromBone = Vector3.Transform(palmFromBone, Quaternion.Slerp(Quaternion.Identity, turnInMine, PartFollow)) *
-                        (1 + partSpring.Bulge * PartFollow);
-                }
-                solve.PalmTarget = anchor + palmFromBone;
-                solve.Surface = anchor;
-                if(hold.Actor == actor && !solve.CrossingPart) solve.ElbowWay = InBody(solve.PartGrip.Elbow);   // (across: the examples' elbow - ArmPoses.cs)
-                // tuning: turn (round the palm's facing), tilt (fingers toward / away from it), roll (round the fingers) -
-                // mirrored on the right-hand parts so both sides tune alike
-                var sideAxis = SafeNormal(Vector3.Cross(solve.PalmFace, solve.FingerWay), Vector3.UnitX);
-                const float rad = MathF.PI / 180;
-                var adjust = Quaternion.CreateFromAxisAngle(solve.PalmFace, solve.Tune[3] * rad * solve.MirrorSide) *
-                    Quaternion.CreateFromAxisAngle(sideAxis, solve.Tune[4] * rad) *
-                    Quaternion.CreateFromAxisAngle(SafeNormal(solve.FingerWay, Vector3.UnitY), solve.Tune[5] * rad * solve.MirrorSide);
-                solve.PalmFace = Vector3.Normalize(Vector3.Transform(solve.PalmFace, adjust));
-                solve.FingerWay = Vector3.Normalize(Vector3.Transform(solve.FingerWay, adjust));
-            } else solve.PartGrip = null;
-            // onto the real mesh, followed exactly this frame: the palm on it (its own skin's depth off it), flat to it;
-            // the fingers then curl until they touch it. Nothing eased or nudged - it's where the mesh is.
-            contactOn = false;
-            solve.OnSkin = false;
-            solve.LandedAt = null;   // (the spot on the skin without the glide to it: the rebuilt arm goes over by itself)
-            solve.Carried = false;
-            solve.Unit = 1 / MathF.Max(rootScale.Y, 0.01f);
-            solve.Wheel = (def.Kind == ZoneKind.Butt ? 0 : solve.HandDistance) * solve.Unit;   // the butt's wheel slides the spot instead
-            solve.MeasuredDepth = PalmDepth(actor, side);
-            solve.PalmDepth = (solve.MeasuredDepth > 0 ? solve.MeasuredDepth : PalmThickness) * solve.HandGrow;
-            solve.Touch = def.Kind == ZoneKind.Skin;   // resting on the skin anywhere: flat on it, nothing pulled
-            hold.OwnBody = hold.Actor == actor;
-            // holding hands: both hands meet between you, as in the example (their arm comes too - see the partners)
-            // (holding both hands: face to face - each pair of hands between you on its side)
-            // (which way of holding them: /slappy cpose - HoldPoses.cs)
-            var meetFacing = def.Kind == ZoneKind.Hand && FacingPair(actor, hold.Actor);
-            var meetKind = def.Kind == ZoneKind.Hand ? HoldKindFor(actor, hold.Actor, meetFacing) : -1;
-            (string Joint, Quaternion K)[]? meetShape = null;
-            Vector3? meetElbow = null;
-            Vector3 meetPalm = default, meetFace = default, meetFingers = default;
-            solve.Met = false;
-            var meetLead = false;
-            if(def.Kind == ZoneKind.Hand) {
-                if(meetKind >= 0) solve.Met = PoseMeet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape, out meetElbow);
-                if(!solve.Met) {
-                    meetShape = null;
-                    meetElbow = null;
-                    solve.Met = meetFacing
-                        ? FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead)
-                        : HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead);
-                }
-            }
-            if(solve.Met) {
-                var toMineMeet = Quaternion.Inverse(rootTurn);
-                solve.PalmTarget = Vector3.Transform(meetPalm - rootAt, toMineMeet) / rootScale;
-                solve.PalmFace = SafeNormal(Vector3.Transform(meetFace, toMineMeet), solve.PalmFace);
-                solve.FingerWay = SafeNormal(Vector3.Transform(meetFingers, toMineMeet), solve.FingerWay);
-                solve.Surface = solve.PalmTarget;
-                solve.OnSkin = true;
-                hold.MeetLead = meetLead;
-                hold.MeetShape = meetShape;
-                hold.MeetElbow = meetElbow;
-                hold.MeetOnBody = meetShape != null && meetKind >= 0 && HoldKinds[meetKind].OnBody;
-            }
-            if(config.SnapToSkin && (solve.Grip || solve.PartGrip != null || solve.Touch) && Skin(hold.Actor) is { } skinCloud &&
-                Root(hold.Actor, out solve.HeldAt, out solve.HeldTurn, out solve.HeldScale)) {
-                solve.ToMineTurn = Quaternion.Inverse(rootTurn);
-                if(solve.Grip) {
-                    // the penis: its cross-section where the hand is, from the skin points that far along it
-                    // (a stroking hand: not the ring of skin points round it - that hops from one ring of them to the next as
-                    // it slides; the shaft's own smooth line, as posed this frame)
-                    if(!hold.Stroking && PenisRing(hold, skinCloud, out var ringCentre, out var ringAxis, out var ringRadius)) {
-                        tubeAt = solve.ToMine(ringCentre);
-                        tubeDir = SafeNormal(solve.TurnToMine(ringAxis), tubeDir);
-                        tubeRadius = ringRadius * solve.HeldScale.Y / MathF.Max(rootScale.Y, 0.01f);
-                        var shaftZ = tubeDir;
-                        ShaftFrame(hold, rootTurn, shaftZ, out var shaftX, out var shaftY);
-                        if(hold.Stroking && hold.StrokeNudge != Vector2.Zero) tubeAt += (shaftX * hold.StrokeNudge.X + shaftY * hold.StrokeNudge.Y) * MathF.Max(hold.ShaftScale, 0.3f) / MathF.Max(rootScale.Y, 0.01f);
-                        var gripMirror = side == 0 ? -1f : 1f;
-                        // the palm on the same side of it as in the animation, flat against it; the fingers round it
-                        var radial = SafeNormal(shaftX * GripOffset.X * gripMirror + shaftY * GripOffset.Y, -shaftX * gripMirror);
-                        solve.FingerWay = SafeNormal(shaftX * GripFingers.X * gripMirror + shaftY * GripFingers.Y + shaftZ * GripFingers.Z, solve.FingerWay);
-                        // (made for where your arm comes from - see ShaftGripFromArm)
-                        var armGrip = ShaftGripFromArm(hold, side, tubeAt, shaftZ, shaftX, shaftY, solve.Shoulder, out var armRadial, out _, out var armFingers);
-                        if(armGrip) {
-                            radial = armRadial;
-                            solve.FingerWay = armFingers;
-                        }
-                        // (the penis has its own hand distance - 0: the palm right on it - not the general one)
-                        solve.PalmTarget = tubeAt + radial * (tubeRadius + solve.PalmDepth + config.PenisHandDistance * solve.Unit);
-                        if(armGrip) solve.PalmTarget -= solve.FingerWay * GripAlongPalm(body, pose, side, 2f * tubeRadius);
-                        solve.PalmFace = -radial;
-                        fingerThickness = FingerThickness * solve.HandGrow;
-                        solve.Surface = tubeAt + radial * tubeRadius;
-                        solve.OnSkin = true;
-                    }
-                    // (a stroking hand: round the mesh as a held one is - the skin's own middle where the hand is, which way
-                    // it runs there and how thick it is - only how far along it stays the stroke's own smooth line. Eased as
-                    // it slides, kept in the shaft owner's own frame: nothing trails them moving, nothing hops)
-                    else if(hold.Stroking) {
-                        var strokeLine = solve.FromMine(tubeAt);
-                        if(PenisRing(hold, skinCloud, out var meshCentre, out var meshAxis, out var meshRadius)) {
-                            if(Vector3.Dot(solve.TurnToMine(meshAxis), tubeDir) < 0) meshAxis = -meshAxis;
-                            var meshOff = meshCentre - strokeLine;
-                            meshOff -= meshAxis * Vector3.Dot(meshOff, meshAxis);   // (square to it: how far along is the stroke's)
-                            if(meshOff.Length() > 0.05f) meshOff = Vector3.Normalize(meshOff) * 0.05f;
-                            var meshWant = meshRadius * solve.HeldScale.Y / MathF.Max(rootScale.Y, 0.01f);
-                            if(hold.StrokeThick != 0) meshWant = MathF.Max(0.004f, meshWant + hold.StrokeThick / MathF.Max(rootScale.Y, 0.01f));
-                            var meshEase = hold.StrokeMeshKnown ? MathF.Min(1f, dt * 12f) : 1f;
-                            hold.StrokeOff += (meshOff - hold.StrokeOff) * meshEase;
-                            hold.StrokeAxis = hold.StrokeMeshKnown ? SafeNormal(hold.StrokeAxis + (meshAxis - hold.StrokeAxis) * meshEase, meshAxis) : meshAxis;
-                            hold.StrokeRadius = hold.StrokeMeshKnown ? hold.StrokeRadius + (meshWant - hold.StrokeRadius) * MathF.Min(1f, dt * 8f) : meshWant;
-                            hold.StrokeMeshKnown = true;
-                        }
-                        if(hold.StrokeMeshKnown) {
-                            tubeAt = solve.ToMine(strokeLine + hold.StrokeOff);
-                            tubeDir = SafeNormal(solve.TurnToMine(hold.StrokeAxis), tubeDir);
-                            tubeRadius = hold.StrokeRadius;
-                            var radialNow = -solve.PalmFace;
-                            radialNow = SafeNormal(radialNow - tubeDir * Vector3.Dot(radialNow, tubeDir), radialNow);
-                            solve.PalmFace = -radialNow;
-                            solve.PalmTarget = tubeAt + radialNow * (tubeRadius + solve.PalmDepth + config.PenisHandDistance * solve.Unit);
-                            if(solve.ShaftArmGrip) solve.PalmTarget -= solve.FingerWay * GripAlongPalm(body, pose, side, 2f * tubeRadius);
-                            fingerThickness = FingerThickness * solve.HandGrow;
-                            solve.Surface = tubeAt + radialNow * tubeRadius;
-                            solve.OnSkin = true;
-                        }
-                    }
-                } else {
-                    // breasts / butt: stuck to the skin points it landed on (landing again when the butt's wheel slides it)
-                    var slide = def.Kind == ZoneKind.Butt ? solve.HandDistance : 0;
-                    // the surface on: on the skin's surface instead (AnchorSurface) - resting on the skin and the parts alike -
-                    // once it's there (built when first needed), and landed again when it's dropped or built anew; it can't
-                    // serve: the points
-                    // (read once: it may go from another thread any time)
-                    var surfaceNow = config.SurfaceSkin ? skinCloud.Surface : null;
-                    var onSurface = hold.SurfMesh != null && hold.SurfMesh == surfaceNow && hold.SurfCloud == skinCloud;
-                    // (a hand on it - yours, a pair's, letting go, its part's circle not found this frame: in use, not dropped
-                    // for the surfaces past SurfacesKept - RequestSurface's stamp alone missed those)
-                    if(onSurface) skinCloud.SurfaceUsedAt = Environment.TickCount64;
-                    var onPoints = hold.Anchor != null && hold.AnchorCloud == skinCloud;
-                    bool AnchoredNow(out Vector3 at, out Vector3 face) => hold.SurfMesh != null
-                        ? SurfaceAnchorNow(hold, solve.ToMine, solve.TurnToMine, out at, out face) : AnchorNow(hold, solve.ToMine, solve.TurnToMine, out at, out face);
-                    // (on the points with a surface there now: tried on it - once for each surface)
-                    var landAgain = hold.AnchorWheel != slide || (surfaceNow != null ? !onSurface && (!onPoints || hold.SurfTried != surfaceNow) : !onPoints);
-                    // (a pair's hand some way off doesn't land - on the surface or the points: not even looked for, and not
-                    // tried yet - drawn in full again, it lands)
-                    if(landAgain && !handsCheapNow) {
-                        // (moving from one spot to another: where it was, to glide over from)
-                        Vector3 oldSpot = default, oldFacing = default;
-                        var hadSpot = (onSurface || onPoints) && AnchoredNow(out oldSpot, out oldFacing);
-                        // land where the grip puts it; the butt's wheel then slides that spot along the skin, forward /
-                        // back across the cheek (+: back), and lands again there
-                        // where it lands: the spot you clicked on the skin (as it is now), else where the grip puts it
-                        // (someone else, not clicked on the skin: the middle of the part - its circle's spot; your own
-                        // grip's spot is for reaching round yourself)
-                        // (the balls: always where the cupping hand goes - under them - not their middle)
-                        var landAt = hold.Actor == actor || def.Kind == ZoneKind.Balls ? solve.FromMine(solve.PalmTarget)
-                            : solve.FromMine(Vector3.Transform(hold.SurfaceWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale);
-                        // (resting on the skin: only ever where it was clicked. That point not readable just now (its bones in
-                        // another skeleton - the head's, the ears' - not in step this frame), it landed where the zone's own
-                        // spot is: down by the hips - a hand moved about on the head went to the hip. The nearest skin to it
-                        // that can be read instead; none: it stays where it is)
-                        var landOk = true;
-                        if(hold.ClickedVertex >= 0 && hold.ClickedCloud == skinCloud && hold.ClickedVertex < skinCloud.Vertices.Count) {
-                            var clickPose = Pose(hold.Actor, out _);
-                            var clicked = skinCloud.Vertices[hold.ClickedVertex];
-                            if(clickPose != null && skinNow.SkinPointNow(BodyFor(hold.Actor), clickPose, skinCloud, clicked, out var clickedAt, out _))
-                                landAt = clickedAt;
-                            else if(def.Kind == ZoneKind.Skin) {
-                                var restOff = 0f;
-                                var fromDefault = landAt;
-                                landOk = clickPose != null && skinNow.NearestReadable(BodyFor(hold.Actor), clickPose, skinCloud, clicked, out landAt, out restOff);
-                                if(!landOk) landAt = fromDefault;
-                                if(LoggingOn && local) Log.Trace("hands", $"touch: the clicked skin point {hold.ClickedVertex} ({clicked.PartBone}, {clicked.Kind}, {clicked.Area}) can't be read now - {(landOk ? $"the nearest that can, {restOff * 100:0.0} cm from it" : "none near it either: the hand stays")}");
-                            }
-                        } else if(def.Kind == ZoneKind.Skin && hold.ClickedVertex >= 0) {
-                            landOk = !onSurface && !onPoints;
-                            if(LoggingOn && local) Log.Warning($"[hands] touch: the clicked skin point {hold.ClickedVertex} isn't of the skin in use (other skin {hold.ClickedCloud != skinCloud}, of {skinCloud.Vertices.Count})");
-                        }
-                        var landed = false;
-                        if(!landOk && (onSurface || onPoints)) {   // (as it is, till the next spot)
-                            hold.AnchorWheel = slide;
-                            hold.SurfTried = surfaceNow;
-                        } else {
-                            if(surfaceNow != null) {
-                                hold.SurfTried = surfaceNow;
-                                landed = AnchorSurface(hold, skinCloud, surfaceNow, def.Kind, landAt, solve.FromMine(solve.Shoulder));
-                            }
-                            // (on the points: off the surface - unless they can't serve either, then it stays where it was)
-                            if(!landed && AnchorHand(hold, skinCloud, def.Kind, landAt)) {
-                                landed = true;
-                                hold.SurfMesh = null;
-                                hold.LandedHow = "points";
-                            }
-                        }
-                        if(landed) {
-                            hold.AnchorWheel = slide;
-                            if(slide != 0 && AnchoredNow(out var baseSpot, out var baseFacing)) {
-                                var forwardThere = Vector3.Transform(Vector3.Transform(solve.PartForward, rootTurn), Quaternion.Inverse(solve.HeldTurn));
-                                var slideWay = SafeNormal(forwardThere - baseFacing * Vector3.Dot(forwardThere, baseFacing), forwardThere);
-                                var slidAt = baseSpot - slideWay * slide / MathF.Max(solve.HeldScale.Y, 0.01f);
-                                // (on the surface: the surface nearest there of the skin round the landing - never another layer;
-                                // none there: the landing it slid from stays, not the points)
-                                if(hold.SurfMesh != null) AnchorSurface(hold, skinCloud, hold.SurfMesh, def.Kind, slidAt, solve.FromMine(solve.Shoulder), slid: true);
-                                else AnchorHand(hold, skinCloud, def.Kind, slidAt);
-                            }
-                            // glide over from the old spot (what's left of it is added on, fading out)
-                            if(hadSpot && AnchoredNow(out var newSpot, out var newFacing)) {
-                                hold.SpotLag += oldSpot - newSpot;
-                                hold.FacingFrom = SafeNormal(Vector3.Lerp(oldFacing, newFacing, hold.FacingBlend), newFacing);
-                                hold.FacingBlend = 0;
-                            }
-                        }
-                    }
-                    // the glide fades out: then it's exactly on the skin again
-                    // (a spring, not a plain fade: it keeps its speed from one landing to the next - dragged with the middle
-                    // button, it slides on smoothly instead of a jump and a slowdown every few frames)
-                    var glideDt = Math.Clamp(dt, 0, 0.1f);
-                    var fade = MathF.Exp(-glideDt * GlideSpring);
-                    var push = (hold.SpotLagSpeed + hold.SpotLag * GlideSpring) * glideDt;
-                    hold.SpotLagSpeed = (hold.SpotLagSpeed - push * GlideSpring) * fade;
-                    hold.SpotLag = (hold.SpotLag + push) * fade;
-                    fade = MathF.Exp(-glideDt * GlideSpeed);
-                    hold.FacingBlend = 1 - (1 - hold.FacingBlend) * fade;
-                    var anchored = AnchoredNow(out var spot, out var facing);
-                    // (the skin not found this frame - dragged onto where no hand can rest (the hair, an edge), or its points not
-                    // read: where it last was on the skin, kept. Not the zone's own spot - for plain skin that's down by the
-                    // hips: a hand moved about on your head dropped to your hip and back)
-                    if(anchored) { hold.SkinSpot = spot; hold.SkinFacing = facing; hold.HasSkinSpot = true; }
-                    else if(hold.HasSkinSpot) { spot = hold.SkinSpot; facing = hold.SkinFacing; anchored = true; }
-                    if(anchored) {
-                        solve.LandedAt = solve.ToMine(spot);
-                        spot += hold.SpotLag;
-                        if(hold.FacingBlend < 1 && hold.FacingFrom != Vector3.Zero)
-                            facing = SafeNormal(Vector3.Lerp(hold.FacingFrom, facing, hold.FacingBlend), facing);
-                        var spotMine = solve.ToMine(spot);
-                        var outMine = SafeNormal(solve.TurnToMine(facing), -solve.PalmFace);
-                        var faceWas = solve.PalmFace;
-                        var fingersWere = solve.FingerWay;
-                        var shoulderRead = Read(pose, upper, out var shoulderAtNow, out _);
-                        // the aim of a hold on a spot of the skin (your model space): where the palm goes, turned how
-                        (Vector3 Palm, Vector3 Face, Vector3 Fingers) AimOn(Vector3 onSkinAt, Vector3 outward) {
-                            var target = onSkinAt + outward * (solve.PalmDepth + solve.Wheel);
-                            // yourself: the example's palm, mostly flat on the skin; someone else: flat on their skin
-                            var face = hold.Actor == actor && !solve.Touch && !solve.CrossingPart ? SafeNormal(Vector3.Lerp(faceWas, -outward, 0.75f), -outward) : -outward;
-                            var fingers = fingersWere;
-                            if(solve.Touch && shoulderRead) TouchAim(onSkinAt, shoulderAtNow, outward, ref target, ref face, ref fingers);
-                            else if(hold.Actor != actor && shoulderRead) {
-                                // someone else: the fingers carry on the way your arm reaches (the wrist stays fairly
-                                // straight), leaning down or up by where the part is against your own chest
-                                var reachWay = SafeNormal(onSkinAt - shoulderAtNow, fingers);
-                                // below your chest: the fingers point down; above it: up (smoothly in between)
-                                var flipAt = shoulderAtNow.Y + (def.Kind == ZoneKind.Butt ? config.FlipHeightButt : config.FlipHeightBreasts) / 100f;
-                                var lean = Vector3.UnitY * Math.Clamp((onSkinAt.Y - flipAt) / MathF.Max(config.FlipBlend / 100f, 0.01f), -1f, 1f);
-                                var wanted = SafeNormal(reachWay * 0.5f + lean * 0.5f, fingers);
-                                fingers = SafeNormal(wanted - outward * Vector3.Dot(wanted, outward), fingers);
-                            }
-                            return (target, face, fingers);
-                        }
-                        (solve.PalmTarget, solve.PalmFace, solve.FingerWay) = AimOn(spotMine, outMine);
-                        // Flat on the skin under the whole palm. Put down there: the area's shape, else the arm's way
-                        // (round a rounded part). Slid there: the fingers go on the way they were going, even across areas.
-                        void TouchAim(Vector3 onSkinAt, Vector3 shoulderAt, Vector3 outward, ref Vector3 target, ref Vector3 face, ref Vector3 fingers) {
-                            var reachOn = SafeNormal(onSkinAt - shoulderAt, fingers);
-                            // the area's hand shape (cheek, head, shoulder, back...): its fingers' way on that body
-                            // (someone else: from in front of them, behind or beside - each its own hand shapes)
-                            var approach = hold.Actor != actor ? ApproachOf(actor, hold.Actor) : 0;
-                            var clickedHere = hold.ClickedVertex >= 0 && hold.ClickedCloud == skinCloud && hold.ClickedVertex < skinCloud.Vertices.Count;
-                            if(hold.PresetVertex != hold.ClickedVertex || hold.PresetApproach != approach) {
-                                hold.PresetVertex = hold.ClickedVertex;
-                                hold.PresetApproach = approach;
-                                hold.Preset = clickedHere
-                                    ? PresetFor(skinCloud, skinCloud.Vertices[hold.ClickedVertex], approach, out hold.PresetSide, hold.Actor != actor, side) : null;
-                            }
-                            var shape = hold.Preset;
-                            var shapeSide = hold.PresetSide;
-                            var (outwardSpot, reachSpot) = (outward, reachOn);
-                            var bodyFrame = BodyFrameNow(hold.Actor, out var bodyLeft, out var areaUp, out var bodyForward);
-                            // (a hand shape's way here, flat on the spot's skin; null: none. Where the shape's way is nearly along
-                            // the skin's facing - the tummy's on the side of the waist - its flat part pointed anywhere, 30 degrees a
-                            // frame along a slide: there the arm's way instead, smoothly - and where that's along the facing too,
-                            // the way in use - HandWay.OnSkin)
-                            var inUse = hold.SmoothFingers != Vector3.Zero ? hold.SmoothFingers : fingers;
-                            var armFlat = HandWay.OnSkin(reachSpot, outwardSpot, inUse);
-                            Vector3? WayOf(TouchPreset? preset, int presetSide) {
-                                if(preset == null || !bodyFrame) return null;
-                                var d = presetSide == 0 ? preset.Dir : new Vector3(-preset.Dir.X, preset.Dir.Y, preset.Dir.Z);
-                                return HandWay.OnSkin(solve.TurnToMine(bodyLeft * d.X + areaUp * d.Y + bodyForward * d.Z), outwardSpot, armFlat);
-                            }
-                            var choice = hold.Way;
-                            var roundWas = hold.RoundWayWas;
-                            var at = clickedHere ? skinCloud.Vertices[hold.ClickedVertex].Rest : choice.At;
-                            var jumped = Vector3.Distance(at, choice.At) >= HandWay.Jump;
-                            if(jumped) roundWas = default;
-                            // (on someone else: unless it'd twist the wrist right round)
-                            var kept = !jumped && choice.Started && choice.Now.Preset == shape && choice.Now.Side == shapeSide ? choice.Now.Gate : (bool?)null;
-                            var gate = shape != null && (hold.Actor == actor || WayOf(shape, shapeSide) is { } shapeWay &&
-                                Vector3.Dot(shapeWay, reachSpot) > (kept is { } wasOn ? (wasOn ? -0.4f : -0.2f) : -0.3f));
-                            HandWay.Step(ref choice, (shape, shape == null ? 0 : shapeSide, gate), at, dt);
-                            // (a leg with no hand shape of its own: the fingers along the leg - the way the arm reaches, laid on the skin;
-                            // where that's nearly straight into the skin, hip to knee. Not turned to go round it: on the outside
-                            // of a standing thigh that way is forward, and the hand lay across the leg with the wrist bent over)
-                            var legBone = choice.Now.Preset == null && clickedHere ? skinCloud.Vertices[hold.ClickedVertex].PartBone : string.Empty;
-                            var onLeg = legBone.StartsWith("j_asi_a", StringComparison.Ordinal) || legBone.StartsWith("j_asi_b", StringComparison.Ordinal);
-                            if(SurfaceAround(onSkinAt, outward, 0.05f / MathF.Max(rootScale.Y, 0.01f), out var skinFacing, out var roundWay, out var roundness)) {
-                                outward = SafeNormal(Vector3.Lerp(outward, skinFacing, 0.7f), outward);
-                                target = onSkinAt + outward * (solve.PalmDepth + solve.Wheel);
-                                face = -outward;
-                                if(!choice.Sliding && !onLeg) {
-                                    roundWay = HandWay.RoundWay(roundWay, reachOn, roundWas);
-                                    if(roundWay != Vector3.Zero) roundWas = roundWay;
-                                    reachOn = SafeNormal(Vector3.Lerp(reachOn, roundWay, roundness * 0.85f), reachOn);
-                                }
-                            }
-                            if(onLeg && !choice.Sliding) {
-                                var legSide = legBone.EndsWith("_l", StringComparison.Ordinal) ? "l" : "r";
-                                var targetBody = HandBody(hold.Actor);
-                                if(ModelPoint(hold.Actor, targetBody, "j_asi_a_" + legSide, out var hipAt) && ModelPoint(hold.Actor, targetBody, "j_asi_c_" + legSide, out var kneeAt)) {
-                                    var alongLeg = SafeNormal(solve.TurnToMine(kneeAt - hipAt), reachOn);
-                                    alongLeg = SafeNormal(alongLeg - outward * Vector3.Dot(alongLeg, outward), alongLeg);
-                                    var flatReach = reachOn - outward * Vector3.Dot(reachOn, outward);
-                                    // (whichever way along the leg the arm comes: toward the knee reaching down, the hip reaching up)
-                                    if(Vector3.Dot(alongLeg, flatReach) < 0) alongLeg = -alongLeg;
-                                    var byReach = Math.Clamp((flatReach.Length() - 0.25f) / 0.35f, 0f, 1f);
-                                    // (mostly along the leg - the reach only leans it)
-                                    reachOn = SafeNormal(Vector3.Lerp(alongLeg, SafeNormal(flatReach, alongLeg), byReach * 0.35f), alongLeg);
-                                }
-                            }
-                            Vector3 FingersOf((TouchPreset? Preset, int Side, bool Gate) way) =>
-                                way.Gate && WayOf(way.Preset, way.Side) is { } shaped ? shaped : HandWay.OnSkin(reachOn, outward, inUse);
-                            if(choice.Sliding) {
-                                // (nothing eased yet: this frame's pose to go by)
-                                var first = hold.SmoothFace == Vector3.Zero || hold.SmoothFingers == Vector3.Zero;
-                                var was = first ? FingersAcrossPalm(solve.FingerWay, solve.PalmFace, solve.PalmTarget, solve.Shoulder) : hold.SmoothFingers;
-                                fingers = HandWay.Carry(was, first ? solve.PalmFace : hold.SmoothFace, face, reachSpot, dt, ref choice.WristSign);
-                                solve.Carried = true;
-                            } else if(choice.Turned >= 1) fingers = FingersOf(choice.Now);
-                            else fingers = SafeNormal(HandWay.Blended(FingersOf(choice.From), FingersOf(choice.Now), outward, choice.Turned, ref choice.TurnSign), fingers);
-                            hold.Way = choice;
-                            hold.RoundWayWas = roundWas;
-                        }
-                        contactOn = true;
-                        fingerThickness = FingerThickness * solve.HandGrow;
-                        solve.Surface = spotMine;
-                        solve.OnSkin = true;
-                    }
-                }
-            }
-            if(solve.OnSkin) tubeOn = solve.Grip;
-            else solve.PalmTarget += solve.FallbackShift;
+            AimPalm(solve);
             Phase(ref phase, "set: 3 swing, turn");
             if(!SwingAndTurn(solve)) continue;
             Phase(ref phase, "set: 4 shoulder, elbow");
@@ -2948,6 +2349,614 @@ public sealed partial class Plugin {
         if(set.MetBack is { } goesBack) arms.MeetDrawn(actor, body, pose, set.MetArm, goesBack, touched);
         PhaseEnd(ref phase);
         LeaveBody(set, followed);
+    }
+
+    /// <summary>Where the palm goes, which way it faces and the fingers point.</summary>
+    private unsafe void AimPalm(HandSolve solve) {
+        var set = solve.Set;
+        var (actor, hands, body, local, dt, rootAt, rootTurn, rootScale) = (set.Actor, set.Hands, set.Body, set.Local, set.Dt, set.RootAt, set.RootTurn, set.RootScale);
+        var pose = set.Pose;
+        var (hold, side, upper, hand) = (solve.Hold, solve.Side, solve.Upper, solve.Hand);
+        // where the palm should go (own model space): just off the surface, facing it
+        solve.Surface = Vector3.Transform(hold.SurfaceWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
+        solve.Outward = SafeNormal(Vector3.Transform(hold.OutwardWorld, Quaternion.Inverse(rootTurn)), -Vector3.UnitZ);
+        solve.HandDistance = hold.Distance(config);
+        solve.PalmTarget = solve.Surface + solve.Outward * (0.03f + solve.HandDistance);
+        // where the fingers point: round the part from its body's "up", by the part's finger angle (flat to the surface);
+        // mirrored on the right-hand parts, so 90 always means toward the body's middle
+        var def = solve.Def = ZoneDef.All[hold.Zone];
+        solve.PartUp = SafeNormal(Vector3.Transform(hold.UpWorld, Quaternion.Inverse(rootTurn)), set.BodyUp);
+        var along = SafeNormal(solve.PartUp - solve.Outward * Vector3.Dot(solve.PartUp, solve.Outward), SafeNormal(Vector3.Cross(solve.Outward, Vector3.UnitX), Vector3.UnitY));
+        var across = Vector3.Cross(solve.Outward, along);
+        var angle = (def.FingerAngle + config.PalmTurn) * MathF.PI / 180;
+        if(def.Bone.EndsWith("_r", StringComparison.Ordinal)) angle = -angle;
+        solve.FingerWay = SafeNormal(along * MathF.Cos(angle) + across * MathF.Sin(angle), along);
+        solve.PalmFace = -solve.Outward;
+        tubeOn = false;
+        // the penis: the grip from the animation - round the shaft, palm toward it, fingers wrapped
+        solve.Grip = def.Kind == ZoneKind.Penis && hold.HasChain && !hold.Slap && !hold.Finger && !hold.Pat;   // (a slap: an open palm against it, not the grip; fingering: below)
+        solve.StrokeChain = -1;
+        solve.StrokeT = hold.GripT;
+        solve.StrokePoint = solve.StrokeDir = default;
+        solve.ShaftArmGrip = false;
+        if(hold.Finger && hold.Stroking && !hold.Releasing) dpsSounds.Finger(hold, hold.Actor, hold.GripT, hold.SurfaceWorld, hold.StrokeSpeed);
+        if(solve.Grip) {
+            // (a stroking hand: the shaft as posed this very frame)
+            if(hold.Stroking && StrokeShaftNow(hold.Actor, hold.ChainIndex, solve.StrokeT, out solve.StrokePoint, out solve.StrokeDir, out solve.StrokeChain))
+                SmoothStroke(hold, solve.StrokePoint, solve.StrokeDir, dt);
+            // the shaft where the hand is (it follows the hand: see the chain posing)
+            var gripPoint = Vector3.Transform(hold.GripPointWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
+            var z = SafeNormal(Vector3.Transform(hold.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitZ);
+            ShaftFrame(hold, rootTurn, z, out var x, out var y);
+            if(hold.Stroking && hold.StrokeNudge != Vector2.Zero) gripPoint += (x * hold.StrokeNudge.X + y * hold.StrokeNudge.Y) * MathF.Max(hold.ShaftScale, 0.3f) / MathF.Max(rootScale.Y, 0.01f);
+            var mirror = side == 0 ? -1f : 1f;
+            var scaleBy = hold.Size / GripSize;
+            solve.PalmFace = SafeNormal(x * GripPalm.X * mirror + y * GripPalm.Y + z * GripPalm.Z, solve.PalmFace);
+            solve.FingerWay = SafeNormal(x * GripFingers.X * mirror + y * GripFingers.Y + z * GripFingers.Z, solve.FingerWay);
+            // the tube: the shaft's thickness (the wheel sets it), grown with its bones' scale; the palm sits on it
+            tubeOn = true;
+            tubeAt = gripPoint;
+            tubeDir = z;
+            // measured from the character's model when that's done (times how snug), else the thickness setting
+            var measured = MeasuredRadius(hold.Actor);
+            tubeRadius = (measured > 0 ? measured * config.PenisFit : config.PenisRadius) * hold.ShaftScale * SoftAcrossNow(hold.Actor) / MathF.Max(rootScale.Y, 0.01f);
+            // (its whole body measured: as thick as its skin is right where the hand holds it, from its rings as posed -
+            // a tapered or flared one too, and the fingers further along it as thick as it is there)
+            if(MeasuredShaftAt(hold.Actor, hold.GripPointWorld, out var ringRadius, out var ringSlope, out var ringLeast, out var ringMost)) {
+                var fitIn = config.PenisFit / MathF.Max(rootScale.Y, 0.01f);
+                tubeRadius = ringRadius * fitIn;
+                tubeSlope = ringSlope * config.PenisFit;
+                (tubeBelow, tubeAbove) = (MathF.Max(0f, ringRadius - ringLeast) * fitIn, MathF.Max(0f, ringMost - ringRadius) * fitIn);
+            }
+            if(testToy.ShaftOf(hold.Actor) is { } toyTube) { tubeRadius = toyTube.Radius / MathF.Max(rootScale.Y, 0.01f); tubeSlope = 0f; }   // (the test toy: its own thickness)
+            if(hold.Stroking && hold.StrokeThick != 0) tubeRadius = MathF.Max(0.004f, tubeRadius + hold.StrokeThick / MathF.Max(rootScale.Y, 0.01f));
+            fingerThickness = 0.008f * scaleBy * solve.HandGrow;
+            // the palm sits on the same side of the shaft as in the animation (that side, off the surface by a palm's
+            // thickness) - so a thicker shaft only moves it straight out, it never slides round
+            var radial = SafeNormal(x * GripOffset.X * mirror + y * GripOffset.Y, -x * mirror);
+            // (made for where your arm comes from - in front, behind, the side, above, your own: see ShaftGripFromArm)
+            var armGrip = ShaftGripFromArm(hold, side, gripPoint, z, x, y, solve.Shoulder, out var armRadial, out var armPalm, out var armFingers);
+            solve.ShaftArmGrip = armGrip;
+            if(armGrip) {
+                radial = armRadial;
+                solve.FingerWay = armFingers;
+            }
+            solve.PalmTarget = gripPoint + radial * (tubeRadius + 0.01f * scaleBy + config.PenisHandDistance / MathF.Max(rootScale.Y, 0.01f));
+            // (the shaft across the fingers' base, not the palm's middle: there the fingers reach right round it)
+            if(armGrip) solve.PalmTarget -= solve.FingerWay * GripAlongPalm(body, pose, side, 2f * tubeRadius);
+            // the palm faces the shaft's middle (flat against it), the fingers carry on round it
+            solve.PalmFace = -radial;
+            solve.Surface = gripPoint;
+        }
+        // an ear / the tail / a lock of hair (as thick as an ear): held like a rope - the palm on it from your side, the
+        // fingers wrapped round it
+        solve.LooseGrip = !solve.Grip && def.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair && hold.Loose;
+        if(solve.LooseGrip && Read(pose, upper, out var looseShoulder, out _)) {
+            var gripPoint = Vector3.Transform(hold.GripPointWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
+            var z = SafeNormal(Vector3.Transform(hold.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitY);
+            var toMe = looseShoulder - gripPoint;
+            var radial = SafeNormal(toMe - z * Vector3.Dot(toMe, z), SafeNormal(Vector3.Cross(z, Vector3.UnitX), Vector3.UnitZ));
+            // the fingers go round it, one way or the other: down if they can (an overhand grip), else toward your middle
+            var wrapWay = SafeNormal(Vector3.Cross(z, radial), Vector3.UnitY);
+            if(hold.LooseFingers == 0) {
+                var downness = Vector3.Dot(wrapWay, -set.BodyUp);
+                hold.LooseFingers = downness < -0.2f || (MathF.Abs(downness) <= 0.2f && Vector3.Dot(OffBody(wrapWay), side == 0 ? -Vector3.UnitX : Vector3.UnitX) < 0) ? -1 : 1;
+            }
+            wrapWay *= hold.LooseFingers;
+            var looseUnit = 1 / MathF.Max(rootScale.Y, 0.01f);
+            var looseRadius = (def.Kind == ZoneKind.Tail ? config.TailRadius : config.EarRadius) * hold.Size * looseUnit;
+            // (the tail: as thick as its skin is there - the wheel's setting then a change to that: TailFit.cs)
+            if(def.Kind == ZoneKind.Tail && !float.IsNaN(hold.TailFitRadius))
+                looseRadius = MathF.Max(0.004f, hold.TailFitRadius + (config.TailRadius - TailRadiusUsual) * hold.Size) * looseUnit;
+            var looseDepth = (PalmDepth(actor, side) is var pd && pd > 0 ? pd : PalmThickness) * solve.HandGrow;
+            tubeOn = true;
+            tubeAt = gripPoint;
+            tubeDir = z;
+            tubeRadius = looseRadius;
+            fingerThickness = FingerThickness * solve.HandGrow;
+            solve.PalmTarget = gripPoint + radial * (looseRadius + looseDepth);
+            solve.PalmFace = -radial;
+            solve.FingerWay = wrapWay;
+            solve.Surface = gripPoint + radial * looseRadius;
+        } else solve.LooseGrip = false;
+        // fingering her (a hand DPS on a pussy - HandDps.cs): down over her mound, the palm to her, the fingers along her
+        // slit (rubbing her) - blended, through the stroke, to the middle finger in her; placed in her hips' own frame
+        // (j_kosi) as the user posed it. The arm reaches for the middle knuckle, the fingers aimed (FingeringHand)
+        solve.Fingering = false;
+        solve.FingerTipWanted = default;   // (as drawn - not undone for Customize+ as the rest is below)
+        solve.FingerMiddleAt = solve.FingerLastAt = solve.FingerTipAt = solve.FingerIndexBeside = default;
+        solve.FingerDepth = solve.FingerGraspDepth = solve.FingerGraspDeepest = 0;   // (...the grasp's: m past her entrance, her size, and the stroke's deepest - HandGrasp.cs)
+        solve.HerPose = hold.Finger ? Pose(hold.Actor, out _) : null;
+        if(hold.Finger && !hold.Slap && !solve.Grip && hold.FingerHole != null && solve.HerPose != null && solve.HerPose->Skeleton != null &&
+           Root(hold.Actor, out var herAt, out var herTurn, out var herScale) && Read(solve.HerPose, BoneIndex(HandBody(hold.Actor), solve.HerPose, "j_kosi"), out var kosiAt, out var kosiTurn)) {
+            solve.Fingering = true;
+            var toMine = Quaternion.Inverse(rootTurn);
+            var unitF = 1 / MathF.Max(rootScale.Y, 0.01f);
+            // her race's size against the body the pose was taken on
+            var herCount = Math.Min(Math.Min(solve.HerPose->Skeleton->Bones.Length, solve.HerPose->ModelPose.Length), Math.Min(solve.HerPose->LocalPose.Length, solve.HerPose->Skeleton->ReferencePose.Length));
+            var herUnit = KissUnit(HandBody(hold.Actor), solve.HerPose, herCount);
+            var raceScale = herUnit > 0 && FingerShapeUnit > 0 ? herUnit / FingerShapeUnit : 1f;
+            // (her body measured: the shapes - posed round the pussy's spot as it comes - moved to where her opening
+            // really is, and the fingers beside each other as far apart as it's wide - MeasuredSpots.cs)
+            var openingShift = MeasuredSpots.OpeningShift(hold.Actor, raceScale);
+            // (...measured against her hips as they're drawn: on them as they'll be drawn - Customize+ can have them moved by a
+            // cm. From behind only with her pussy's spot left as it comes: the hand's turned about that one, which DpsHoleWorld
+            // has on them then too)
+            if(openingShift != Vector3.Zero && (hold.FingerWhich != 1 || MeasuredSpots.LeftAlone(DpsHoleFor(hold.Actor, 0), 0)) && MeasuredHip(hold.Actor, out var hipAt, out var hipTurn))
+                (kosiAt, kosiTurn) = (hipAt, hipTurn);
+            var openingHalf = openingShift != Vector3.Zero ? measuredSpots.OpeningHalf(hold.Actor, 0) : float.NaN;
+            var spread = float.IsFinite(openingHalf) ? Math.Clamp(openingHalf / (FingerShapeHalf * raceScale), 0.7f, 1.5f) : 1f;
+            // her kosi frame, in your model space (cm, hers): the shapes are a left hand's, the right one mirrored (z)
+            var mirrorZ = side == 0 ? 1f : -1f;
+            Vector3 KosiTurned(Vector3 v) => Vector3.Transform(Vector3.Transform(Vector3.Transform(v, kosiTurn), herTurn), toMine);
+            Vector3 KosiAt(Vector3 cm) {
+                var hers = kosiAt + Vector3.Transform(new Vector3(cm.X, cm.Y, cm.Z * mirrorZ) * (raceScale / 100f) + openingShift, kosiTurn);
+                return Vector3.Transform(herAt + Vector3.Transform(hers * herScale, herTurn) - rootAt, toMine) / rootScale;
+            }
+            // (the butthole: the same hand, turned round her (half a turn about her spine) and moved from her pussy to it -
+            // from behind)
+            var analTurn = Quaternion.Identity;
+            var analTilt = Quaternion.Identity;
+            Vector3 analPivot = Vector3.Zero, analShift = Vector3.Zero, analTip = Vector3.Zero;
+            if(hold.FingerWhich == 1 && DpsHoleWorld(hold.Actor, 0, DpsHoleFor(hold.Actor, 0), out var frontWorld, out _) && DpsHoleWorld(hold.Actor, 1, hold.FingerHole, out var backWorld, out _)) {
+                Vector3 Mine(Vector3 world) => Vector3.Transform(world - rootAt, toMine) / rootScale;
+                var spine = Read(solve.HerPose, BoneIndex(HandBody(hold.Actor), solve.HerPose, "j_sebo_c"), out var herChest, out _) ? herChest - kosiAt : Vector3.UnitY;
+                var upMine = SafeNormal(Vector3.Transform(Vector3.Transform(spine, herTurn), toMine), Vector3.UnitY);
+                analTurn = Quaternion.CreateFromAxisAngle(upMine, MathF.PI);
+                analPivot = Mine(frontWorld);
+                analShift = Mine(backWorld) - analPivot;
+                // (and toward the side its arm comes from - round her front-to-back line, about the fingertip: the wrist
+                // in line with the forearm, not bent hard across)
+                if(Read(solve.HerPose, BoneIndex(HandBody(hold.Actor), solve.HerPose, "j_asi_a_l"), out var herHipLeft, out _) && Read(solve.HerPose, BoneIndex(HandBody(hold.Actor), solve.HerPose, "j_asi_a_r"), out var herHipRight, out _)) {
+                    var leftMine = SafeNormal(Vector3.Transform(Vector3.Transform(herHipLeft - herHipRight, herTurn), toMine), Vector3.UnitX);
+                    var frontMine = SafeNormal(Vector3.Cross(leftMine, upMine), Vector3.UnitZ);
+                    var aside = Vector3.Dot(solve.Shoulder - Mine(backWorld), leftMine);
+                    analTilt = Quaternion.CreateFromAxisAngle(frontMine, -FingerBehindTilt * Math.Clamp(aside / 0.08f, -1f, 1f));
+                }
+            }
+            Vector3 AnalTurned(Vector3 at) => analPivot + analShift + Vector3.Transform(at - analPivot, analTurn);
+            Vector3 Anal(Vector3 at) => hold.FingerWhich == 1 ? analTip + Vector3.Transform(AnalTurned(at) - analTip, analTilt) : at;
+            Vector3 KosiWay(Vector3 v) => Vector3.Transform(Vector3.Transform(SafeNormal(KosiTurned(new Vector3(v.X, v.Y, v.Z * mirrorZ)), Vector3.UnitY), analTurn), analTilt);
+            // (moved by the fingering's own left, up and forward (metres, her height's): her left, up her, her front)
+            var moved = hold.Stroking ? KosiTurned(new Vector3(-hold.FingerHigh, -hold.StrokeNudge.Y, hold.StrokeNudge.X)) * (herScale.Y * unitF) : Vector3.Zero;
+            // through the stroke: rubbing her (out) to in her (in) - as far in as the amount takes it
+            var shapeT = Math.Clamp(hold.GripT, 0f, 1f) * Math.Clamp(hold.StrokeAmount, 0.1f, 1f);
+            var rub = FingerRubbing;
+            var inside = FingerInside;
+            if(hold.FingerWhich == 1) analTip = AnalTurned(KosiAt(Vector3.Lerp(rub.Tip, inside.Tip, shapeT)) + moved);
+            var knuckleAt = Anal(KosiAt(Vector3.Lerp(rub.Knuckle, inside.Knuckle, shapeT)) + moved);
+            var middleAt = Anal(KosiAt(Vector3.Lerp(rub.Middle, inside.Middle, shapeT)) + moved);
+            var lastAt = Anal(KosiAt(Vector3.Lerp(rub.Last, inside.Last, shapeT)) + moved);
+            var tipAt = Anal(KosiAt(Vector3.Lerp(rub.Tip, inside.Tip, shapeT)) + moved);
+            // (the joints and tip off the knuckle as far as your own middle finger's long against the pose's (as drawn:
+            // knuckle to middle joint, to the last, and on to its tip - FingerTip): a longer, shorter hand's tip lands too)
+            float myLength = 0;
+            if(Read(pose, BoneIndex(body, pose, Sided.Bone("j_naka_a_", SideName[side])), out var myKnuckle, out _) && Read(pose, BoneIndex(body, pose, Sided.Bone("j_naka_b_", SideName[side])), out var myMiddle, out _)) {
+                var myFirst = Vector3.Distance(myKnuckle, myMiddle);
+                myLength = (Read(pose, BoneIndex(body, pose, Sided.Bone("iv_naka_c_", SideName[side])), out var myLast, out _) ? myFirst + Vector3.Distance(myMiddle, myLast) * 1.8f : myFirst * 2.1f) * solve.HandGrow;
+            }
+            var poseLength = Vector3.Distance(knuckleAt, middleAt) + Vector3.Distance(middleAt, lastAt) + Vector3.Distance(lastAt, tipAt);
+            var fingerScale = poseLength > 1e-5f && myLength > 1e-5f ? Math.Clamp(myLength / poseLength, 0.5f, 2f) : 1f;
+            solve.PalmTarget = knuckleAt;
+            solve.FingerMiddleAt = knuckleAt + (middleAt - knuckleAt) * fingerScale;
+            solve.FingerLastAt = knuckleAt + (lastAt - knuckleAt) * fingerScale;
+            solve.FingerTipAt = knuckleAt + (tipAt - knuckleAt) * fingerScale;
+            solve.FingerIndexBeside = Vector3.Transform(Vector3.Transform(KosiTurned(new Vector3(FingerIndexBeside.X, FingerIndexBeside.Y, FingerIndexBeside.Z * mirrorZ)) * (raceScale * spread / 100f * herScale.Y * unitF), analTurn), analTilt);
+            solve.FingerTipWanted = solve.FingerTipAt;
+            // (the hand's line and the palm's way, the palm squared to it)
+            solve.FingerWay = KosiWay(Vector3.Lerp(rub.Forward, inside.Forward, shapeT));
+            var palmWay = KosiWay(Vector3.Lerp(rub.Palm, inside.Palm, shapeT));
+            solve.PalmFace = SafeNormal(palmWay - solve.FingerWay * Vector3.Dot(palmWay, solve.FingerWay), palmWay);
+            // (how deep, once in: half a centimetre rubbing her, one and a half in her)
+            solve.FingerDepth = (0.005f + 0.01f * shapeT) * raceScale;
+            solve.FingerGraspDepth = (GraspRubDepth + (GraspInDepth - GraspRubDepth) * shapeT) * raceScale * herScale.Y;
+            solve.FingerGraspDeepest = GraspInDepth * raceScale * herScale.Y;
+            // (and what the body bends forward to reach, if it has to: the further of the two knuckles - the same all
+            // through the stroke, so the arm does the in and out, not the body - FingerReachBend)
+            var reachRub = Anal(KosiAt(rub.Knuckle) + moved);
+            var reachInside = Anal(KosiAt(inside.Knuckle) + moved);
+            hold.FingerReachWorld = set.ToWorld(Vector3.Distance(solve.Shoulder, reachRub) >= Vector3.Distance(solve.Shoulder, reachInside) ? reachRub : reachInside);
+            hold.FingerReachFrame = renderFrame;
+            solve.Surface = solve.FingerTipAt;
+            // her pussy opened a little round them (HoleOpen.cs) - by the one hand in her, never as well as a DPS into it
+            // (nor the test toy in your own: DpsProp.cs opens it then) - and only once they're really in her, as deep as
+            // they are (last frame's: measured once posed, below)
+            if(FingersIn(hold) && FingerHandOn(hold.Actor, hold.FingerWhich) == hold && !HoleTaken(hold.Actor, hold.FingerWhich) && !(testToy.Working == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
+                openHoles.Note(hold.Actor, hold.FingerWhich, MathF.Max(hold.FingerDepth, 0f), FingerOpen * SmoothStep(hold.Weight), 1f);
+        }
+        // breasts / butt: the hand as in the example poses
+        solve.PartGrip = solve.Grip || solve.LooseGrip ? null : PartGripFor(def.Kind);
+        solve.FallbackShift = Vector3.Zero;
+        solve.PartForward = Vector3.UnitZ;   // the grabbed body's forward (your model space)
+        solve.ElbowWay = null;
+        solve.Tune = null;
+        solve.MirrorSide = def.Bone.EndsWith("_r", StringComparison.Ordinal) ? -1f : 1f;
+        // your hand on your own other side (left hand on the right breast / cheek): the example grip is the other
+        // hand's - mirrored over it'd be the wrong way round (the palm turned out, the wrist twisted). Its own shape,
+        // flat on the skin, the fingers round the part as in the example poses (TouchPresets: SelfCross...)
+        solve.CrossingPart = hold.Actor == actor && def.Kind is ZoneKind.Breasts or ZoneKind.Butt &&
+            (def.Bone.EndsWith("_r", StringComparison.Ordinal) ? side == 0 : def.Bone.EndsWith("_l", StringComparison.Ordinal) && side == 1);
+        if(solve.PartGrip != null && PartFrame(hold.Actor, def, out var anchorWorld, out var leftWorld, out var upWorld, out var forwardWorld, out var widthWorld)) {
+            var toModel = Quaternion.Inverse(rootTurn);
+            Vector3 lm = Vector3.Transform(leftWorld, toModel), um = Vector3.Transform(upWorld, toModel), fm = Vector3.Transform(forwardWorld, toModel);
+            var mirrorPart = def.Bone.EndsWith("_r", StringComparison.Ordinal) ? -1f : 1f;
+            Vector3 InBody(Vector3 v) => lm * v.X * mirrorPart + um * v.Y + fm * v.Z;
+            var anchor = Vector3.Transform(anchorWorld - rootAt, toModel) / rootScale;
+            // the tuned defaults (from testing) plus the sliders on top
+            var saved = config.TuneFor(def.Kind);
+            var baseTune = BaseTune(def.Kind);
+            solve.Tune = new float[saved.Length];
+            // (the tuning is for grabbing yourself - someone else's part: the grip from their body, untuned)
+            if(hold.Actor == actor && !solve.CrossingPart)
+                for(var i = 0; i < solve.Tune.Length; i++) solve.Tune[i] = saved[i] + (i < baseTune.Length ? baseTune[i] : 0);
+            // tuning: cm on a usual body (spine about 0.35 m)
+            var offset = solve.PartGrip.Offset + new Vector3(solve.Tune[0], solve.Tune[1], solve.Tune[2]) / 100f / 0.35f * solve.PartGrip.Width / 0.4533f;
+            var k = widthWorld / solve.PartGrip.Width / MathF.Max(rootScale.Y, 0.01f);
+            solve.PalmFace = SafeNormal(InBody(solve.PartGrip.Palm), solve.PalmFace);
+            solve.FingerWay = SafeNormal(InBody(hold.Actor == actor ? solve.PartGrip.Fingers : solve.PartGrip.OthersFingers), solve.FingerWay);
+            if(solve.CrossingPart && PartShapeFor(def.Kind, false, 0, true) is { } crossShape) {
+                // (the palm on the part's middle, facing it - flattened onto the skin below; the fingers as posed)
+                solve.PalmFace = SafeNormal(InBody(solve.PartGrip.Palm * new Vector3(-1, 1, 1)), solve.PalmFace);   // (from its inner side, not the outer)
+                solve.FingerWay = SafeNormal(InBody(crossShape.Dir), solve.FingerWay);
+            }
+            // the wheel / hand distance setting: closer or further than the example (3 cm = as in it)
+            // the wheel / hand distance: the butt moves forward / back (+ = back, away from it), the breasts off the palm
+            var away = def.Kind == ZoneKind.Butt ? -fm : -solve.PalmFace;
+            var palmFromBone = InBody(offset) * k;
+            solve.FallbackShift = away * solve.HandDistance / MathF.Max(rootScale.Y, 0.01f);   // (the wheel, off the skin)
+            solve.PartForward = fm;
+            // the part pulled / jiggling: the hand moves the way the part's own bone does (its slide is already in the
+            // bone's spot; its turn and swell carried here) - a bit less than the bone, as the skin only partly follows it
+            if(bodies.TryGetValue(hold.Actor, out var partBody) && partBody.Springs[hold.Zone] is { } partSpring &&
+                Root(hold.Actor, out _, out var partTurn, out _)) {
+                var turnInMine = Quaternion.Normalize(toModel * partTurn * partSpring.Rotation * Quaternion.Inverse(partTurn) * rootTurn);
+                palmFromBone = Vector3.Transform(palmFromBone, Quaternion.Slerp(Quaternion.Identity, turnInMine, PartFollow)) *
+                    (1 + partSpring.Bulge * PartFollow);
+            }
+            solve.PalmTarget = anchor + palmFromBone;
+            solve.Surface = anchor;
+            if(hold.Actor == actor && !solve.CrossingPart) solve.ElbowWay = InBody(solve.PartGrip.Elbow);   // (across: the examples' elbow - ArmPoses.cs)
+            // tuning: turn (round the palm's facing), tilt (fingers toward / away from it), roll (round the fingers) -
+            // mirrored on the right-hand parts so both sides tune alike
+            var sideAxis = SafeNormal(Vector3.Cross(solve.PalmFace, solve.FingerWay), Vector3.UnitX);
+            const float rad = MathF.PI / 180;
+            var adjust = Quaternion.CreateFromAxisAngle(solve.PalmFace, solve.Tune[3] * rad * solve.MirrorSide) *
+                Quaternion.CreateFromAxisAngle(sideAxis, solve.Tune[4] * rad) *
+                Quaternion.CreateFromAxisAngle(SafeNormal(solve.FingerWay, Vector3.UnitY), solve.Tune[5] * rad * solve.MirrorSide);
+            solve.PalmFace = Vector3.Normalize(Vector3.Transform(solve.PalmFace, adjust));
+            solve.FingerWay = Vector3.Normalize(Vector3.Transform(solve.FingerWay, adjust));
+        } else solve.PartGrip = null;
+        // onto the real mesh, followed exactly this frame: the palm on it (its own skin's depth off it), flat to it;
+        // the fingers then curl until they touch it. Nothing eased or nudged - it's where the mesh is.
+        contactOn = false;
+        solve.OnSkin = false;
+        solve.LandedAt = null;   // (the spot on the skin without the glide to it: the rebuilt arm goes over by itself)
+        solve.Carried = false;
+        solve.Unit = 1 / MathF.Max(rootScale.Y, 0.01f);
+        solve.Wheel = (def.Kind == ZoneKind.Butt ? 0 : solve.HandDistance) * solve.Unit;   // the butt's wheel slides the spot instead
+        solve.MeasuredDepth = PalmDepth(actor, side);
+        solve.PalmDepth = (solve.MeasuredDepth > 0 ? solve.MeasuredDepth : PalmThickness) * solve.HandGrow;
+        solve.Touch = def.Kind == ZoneKind.Skin;   // resting on the skin anywhere: flat on it, nothing pulled
+        hold.OwnBody = hold.Actor == actor;
+        // holding hands: both hands meet between you, as in the example (their arm comes too - see the partners)
+        // (holding both hands: face to face - each pair of hands between you on its side)
+        // (which way of holding them: /slappy cpose - HoldPoses.cs)
+        var meetFacing = def.Kind == ZoneKind.Hand && FacingPair(actor, hold.Actor);
+        var meetKind = def.Kind == ZoneKind.Hand ? HoldKindFor(actor, hold.Actor, meetFacing) : -1;
+        (string Joint, Quaternion K)[]? meetShape = null;
+        Vector3? meetElbow = null;
+        Vector3 meetPalm = default, meetFace = default, meetFingers = default;
+        solve.Met = false;
+        var meetLead = false;
+        if(def.Kind == ZoneKind.Hand) {
+            if(meetKind >= 0) solve.Met = PoseMeet(meetKind, actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead, out meetShape, out meetElbow);
+            if(!solve.Met) {
+                meetShape = null;
+                meetElbow = null;
+                solve.Met = meetFacing
+                    ? FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead)
+                    : HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead);
+            }
+        }
+        if(solve.Met) {
+            var toMineMeet = Quaternion.Inverse(rootTurn);
+            solve.PalmTarget = Vector3.Transform(meetPalm - rootAt, toMineMeet) / rootScale;
+            solve.PalmFace = SafeNormal(Vector3.Transform(meetFace, toMineMeet), solve.PalmFace);
+            solve.FingerWay = SafeNormal(Vector3.Transform(meetFingers, toMineMeet), solve.FingerWay);
+            solve.Surface = solve.PalmTarget;
+            solve.OnSkin = true;
+            hold.MeetLead = meetLead;
+            hold.MeetShape = meetShape;
+            hold.MeetElbow = meetElbow;
+            hold.MeetOnBody = meetShape != null && meetKind >= 0 && HoldKinds[meetKind].OnBody;
+        }
+        if(config.SnapToSkin && (solve.Grip || solve.PartGrip != null || solve.Touch) && Skin(hold.Actor) is { } skinCloud &&
+            Root(hold.Actor, out solve.HeldAt, out solve.HeldTurn, out solve.HeldScale)) {
+            solve.ToMineTurn = Quaternion.Inverse(rootTurn);
+            if(solve.Grip) {
+                // the penis: its cross-section where the hand is, from the skin points that far along it
+                // (a stroking hand: not the ring of skin points round it - that hops from one ring of them to the next as
+                // it slides; the shaft's own smooth line, as posed this frame)
+                if(!hold.Stroking && PenisRing(hold, skinCloud, out var ringCentre, out var ringAxis, out var ringRadius)) {
+                    tubeAt = solve.ToMine(ringCentre);
+                    tubeDir = SafeNormal(solve.TurnToMine(ringAxis), tubeDir);
+                    tubeRadius = ringRadius * solve.HeldScale.Y / MathF.Max(rootScale.Y, 0.01f);
+                    var shaftZ = tubeDir;
+                    ShaftFrame(hold, rootTurn, shaftZ, out var shaftX, out var shaftY);
+                    if(hold.Stroking && hold.StrokeNudge != Vector2.Zero) tubeAt += (shaftX * hold.StrokeNudge.X + shaftY * hold.StrokeNudge.Y) * MathF.Max(hold.ShaftScale, 0.3f) / MathF.Max(rootScale.Y, 0.01f);
+                    var gripMirror = side == 0 ? -1f : 1f;
+                    // the palm on the same side of it as in the animation, flat against it; the fingers round it
+                    var radial = SafeNormal(shaftX * GripOffset.X * gripMirror + shaftY * GripOffset.Y, -shaftX * gripMirror);
+                    solve.FingerWay = SafeNormal(shaftX * GripFingers.X * gripMirror + shaftY * GripFingers.Y + shaftZ * GripFingers.Z, solve.FingerWay);
+                    // (made for where your arm comes from - see ShaftGripFromArm)
+                    var armGrip = ShaftGripFromArm(hold, side, tubeAt, shaftZ, shaftX, shaftY, solve.Shoulder, out var armRadial, out _, out var armFingers);
+                    if(armGrip) {
+                        radial = armRadial;
+                        solve.FingerWay = armFingers;
+                    }
+                    // (the penis has its own hand distance - 0: the palm right on it - not the general one)
+                    solve.PalmTarget = tubeAt + radial * (tubeRadius + solve.PalmDepth + config.PenisHandDistance * solve.Unit);
+                    if(armGrip) solve.PalmTarget -= solve.FingerWay * GripAlongPalm(body, pose, side, 2f * tubeRadius);
+                    solve.PalmFace = -radial;
+                    fingerThickness = FingerThickness * solve.HandGrow;
+                    solve.Surface = tubeAt + radial * tubeRadius;
+                    solve.OnSkin = true;
+                }
+                // (a stroking hand: round the mesh as a held one is - the skin's own middle where the hand is, which way
+                // it runs there and how thick it is - only how far along it stays the stroke's own smooth line. Eased as
+                // it slides, kept in the shaft owner's own frame: nothing trails them moving, nothing hops)
+                else if(hold.Stroking) {
+                    var strokeLine = solve.FromMine(tubeAt);
+                    if(PenisRing(hold, skinCloud, out var meshCentre, out var meshAxis, out var meshRadius)) {
+                        if(Vector3.Dot(solve.TurnToMine(meshAxis), tubeDir) < 0) meshAxis = -meshAxis;
+                        var meshOff = meshCentre - strokeLine;
+                        meshOff -= meshAxis * Vector3.Dot(meshOff, meshAxis);   // (square to it: how far along is the stroke's)
+                        if(meshOff.Length() > 0.05f) meshOff = Vector3.Normalize(meshOff) * 0.05f;
+                        var meshWant = meshRadius * solve.HeldScale.Y / MathF.Max(rootScale.Y, 0.01f);
+                        if(hold.StrokeThick != 0) meshWant = MathF.Max(0.004f, meshWant + hold.StrokeThick / MathF.Max(rootScale.Y, 0.01f));
+                        var meshEase = hold.StrokeMeshKnown ? MathF.Min(1f, dt * 12f) : 1f;
+                        hold.StrokeOff += (meshOff - hold.StrokeOff) * meshEase;
+                        hold.StrokeAxis = hold.StrokeMeshKnown ? SafeNormal(hold.StrokeAxis + (meshAxis - hold.StrokeAxis) * meshEase, meshAxis) : meshAxis;
+                        hold.StrokeRadius = hold.StrokeMeshKnown ? hold.StrokeRadius + (meshWant - hold.StrokeRadius) * MathF.Min(1f, dt * 8f) : meshWant;
+                        hold.StrokeMeshKnown = true;
+                    }
+                    if(hold.StrokeMeshKnown) {
+                        tubeAt = solve.ToMine(strokeLine + hold.StrokeOff);
+                        tubeDir = SafeNormal(solve.TurnToMine(hold.StrokeAxis), tubeDir);
+                        tubeRadius = hold.StrokeRadius;
+                        var radialNow = -solve.PalmFace;
+                        radialNow = SafeNormal(radialNow - tubeDir * Vector3.Dot(radialNow, tubeDir), radialNow);
+                        solve.PalmFace = -radialNow;
+                        solve.PalmTarget = tubeAt + radialNow * (tubeRadius + solve.PalmDepth + config.PenisHandDistance * solve.Unit);
+                        if(solve.ShaftArmGrip) solve.PalmTarget -= solve.FingerWay * GripAlongPalm(body, pose, side, 2f * tubeRadius);
+                        fingerThickness = FingerThickness * solve.HandGrow;
+                        solve.Surface = tubeAt + radialNow * tubeRadius;
+                        solve.OnSkin = true;
+                    }
+                }
+            } else {
+                // breasts / butt: stuck to the skin points it landed on (landing again when the butt's wheel slides it)
+                var slide = def.Kind == ZoneKind.Butt ? solve.HandDistance : 0;
+                // the surface on: on the skin's surface instead (AnchorSurface) - resting on the skin and the parts alike -
+                // once it's there (built when first needed), and landed again when it's dropped or built anew; it can't
+                // serve: the points
+                // (read once: it may go from another thread any time)
+                var surfaceNow = config.SurfaceSkin ? skinCloud.Surface : null;
+                var onSurface = hold.SurfMesh != null && hold.SurfMesh == surfaceNow && hold.SurfCloud == skinCloud;
+                // (a hand on it - yours, a pair's, letting go, its part's circle not found this frame: in use, not dropped
+                // for the surfaces past SurfacesKept - RequestSurface's stamp alone missed those)
+                if(onSurface) skinCloud.SurfaceUsedAt = Environment.TickCount64;
+                var onPoints = hold.Anchor != null && hold.AnchorCloud == skinCloud;
+                bool AnchoredNow(out Vector3 at, out Vector3 face) => hold.SurfMesh != null
+                    ? SurfaceAnchorNow(hold, solve.ToMine, solve.TurnToMine, out at, out face) : AnchorNow(hold, solve.ToMine, solve.TurnToMine, out at, out face);
+                // (on the points with a surface there now: tried on it - once for each surface)
+                var landAgain = hold.AnchorWheel != slide || (surfaceNow != null ? !onSurface && (!onPoints || hold.SurfTried != surfaceNow) : !onPoints);
+                // (a pair's hand some way off doesn't land - on the surface or the points: not even looked for, and not
+                // tried yet - drawn in full again, it lands)
+                if(landAgain && !handsCheapNow) {
+                    // (moving from one spot to another: where it was, to glide over from)
+                    Vector3 oldSpot = default, oldFacing = default;
+                    var hadSpot = (onSurface || onPoints) && AnchoredNow(out oldSpot, out oldFacing);
+                    // land where the grip puts it; the butt's wheel then slides that spot along the skin, forward /
+                    // back across the cheek (+: back), and lands again there
+                    // where it lands: the spot you clicked on the skin (as it is now), else where the grip puts it
+                    // (someone else, not clicked on the skin: the middle of the part - its circle's spot; your own
+                    // grip's spot is for reaching round yourself)
+                    // (the balls: always where the cupping hand goes - under them - not their middle)
+                    var landAt = hold.Actor == actor || def.Kind == ZoneKind.Balls ? solve.FromMine(solve.PalmTarget)
+                        : solve.FromMine(Vector3.Transform(hold.SurfaceWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale);
+                    // (resting on the skin: only ever where it was clicked. That point not readable just now (its bones in
+                    // another skeleton - the head's, the ears' - not in step this frame), it landed where the zone's own
+                    // spot is: down by the hips - a hand moved about on the head went to the hip. The nearest skin to it
+                    // that can be read instead; none: it stays where it is)
+                    var landOk = true;
+                    if(hold.ClickedVertex >= 0 && hold.ClickedCloud == skinCloud && hold.ClickedVertex < skinCloud.Vertices.Count) {
+                        var clickPose = Pose(hold.Actor, out _);
+                        var clicked = skinCloud.Vertices[hold.ClickedVertex];
+                        if(clickPose != null && skinNow.SkinPointNow(BodyFor(hold.Actor), clickPose, skinCloud, clicked, out var clickedAt, out _))
+                            landAt = clickedAt;
+                        else if(def.Kind == ZoneKind.Skin) {
+                            var restOff = 0f;
+                            var fromDefault = landAt;
+                            landOk = clickPose != null && skinNow.NearestReadable(BodyFor(hold.Actor), clickPose, skinCloud, clicked, out landAt, out restOff);
+                            if(!landOk) landAt = fromDefault;
+                            if(LoggingOn && local) Log.Trace("hands", $"touch: the clicked skin point {hold.ClickedVertex} ({clicked.PartBone}, {clicked.Kind}, {clicked.Area}) can't be read now - {(landOk ? $"the nearest that can, {restOff * 100:0.0} cm from it" : "none near it either: the hand stays")}");
+                        }
+                    } else if(def.Kind == ZoneKind.Skin && hold.ClickedVertex >= 0) {
+                        landOk = !onSurface && !onPoints;
+                        if(LoggingOn && local) Log.Warning($"[hands] touch: the clicked skin point {hold.ClickedVertex} isn't of the skin in use (other skin {hold.ClickedCloud != skinCloud}, of {skinCloud.Vertices.Count})");
+                    }
+                    var landed = false;
+                    if(!landOk && (onSurface || onPoints)) {   // (as it is, till the next spot)
+                        hold.AnchorWheel = slide;
+                        hold.SurfTried = surfaceNow;
+                    } else {
+                        if(surfaceNow != null) {
+                            hold.SurfTried = surfaceNow;
+                            landed = AnchorSurface(hold, skinCloud, surfaceNow, def.Kind, landAt, solve.FromMine(solve.Shoulder));
+                        }
+                        // (on the points: off the surface - unless they can't serve either, then it stays where it was)
+                        if(!landed && AnchorHand(hold, skinCloud, def.Kind, landAt)) {
+                            landed = true;
+                            hold.SurfMesh = null;
+                            hold.LandedHow = "points";
+                        }
+                    }
+                    if(landed) {
+                        hold.AnchorWheel = slide;
+                        if(slide != 0 && AnchoredNow(out var baseSpot, out var baseFacing)) {
+                            var forwardThere = Vector3.Transform(Vector3.Transform(solve.PartForward, rootTurn), Quaternion.Inverse(solve.HeldTurn));
+                            var slideWay = SafeNormal(forwardThere - baseFacing * Vector3.Dot(forwardThere, baseFacing), forwardThere);
+                            var slidAt = baseSpot - slideWay * slide / MathF.Max(solve.HeldScale.Y, 0.01f);
+                            // (on the surface: the surface nearest there of the skin round the landing - never another layer;
+                            // none there: the landing it slid from stays, not the points)
+                            if(hold.SurfMesh != null) AnchorSurface(hold, skinCloud, hold.SurfMesh, def.Kind, slidAt, solve.FromMine(solve.Shoulder), slid: true);
+                            else AnchorHand(hold, skinCloud, def.Kind, slidAt);
+                        }
+                        // glide over from the old spot (what's left of it is added on, fading out)
+                        if(hadSpot && AnchoredNow(out var newSpot, out var newFacing)) {
+                            hold.SpotLag += oldSpot - newSpot;
+                            hold.FacingFrom = SafeNormal(Vector3.Lerp(oldFacing, newFacing, hold.FacingBlend), newFacing);
+                            hold.FacingBlend = 0;
+                        }
+                    }
+                }
+                // the glide fades out: then it's exactly on the skin again
+                // (a spring, not a plain fade: it keeps its speed from one landing to the next - dragged with the middle
+                // button, it slides on smoothly instead of a jump and a slowdown every few frames)
+                var glideDt = Math.Clamp(dt, 0, 0.1f);
+                var fade = MathF.Exp(-glideDt * GlideSpring);
+                var push = (hold.SpotLagSpeed + hold.SpotLag * GlideSpring) * glideDt;
+                hold.SpotLagSpeed = (hold.SpotLagSpeed - push * GlideSpring) * fade;
+                hold.SpotLag = (hold.SpotLag + push) * fade;
+                fade = MathF.Exp(-glideDt * GlideSpeed);
+                hold.FacingBlend = 1 - (1 - hold.FacingBlend) * fade;
+                var anchored = AnchoredNow(out var spot, out var facing);
+                // (the skin not found this frame - dragged onto where no hand can rest (the hair, an edge), or its points not
+                // read: where it last was on the skin, kept. Not the zone's own spot - for plain skin that's down by the
+                // hips: a hand moved about on your head dropped to your hip and back)
+                if(anchored) { hold.SkinSpot = spot; hold.SkinFacing = facing; hold.HasSkinSpot = true; }
+                else if(hold.HasSkinSpot) { spot = hold.SkinSpot; facing = hold.SkinFacing; anchored = true; }
+                if(anchored) {
+                    solve.LandedAt = solve.ToMine(spot);
+                    spot += hold.SpotLag;
+                    if(hold.FacingBlend < 1 && hold.FacingFrom != Vector3.Zero)
+                        facing = SafeNormal(Vector3.Lerp(hold.FacingFrom, facing, hold.FacingBlend), facing);
+                    var spotMine = solve.ToMine(spot);
+                    var outMine = SafeNormal(solve.TurnToMine(facing), -solve.PalmFace);
+                    var faceWas = solve.PalmFace;
+                    var fingersWere = solve.FingerWay;
+                    var shoulderRead = Read(pose, upper, out var shoulderAtNow, out _);
+                    // the aim of a hold on a spot of the skin (your model space): where the palm goes, turned how
+                    (Vector3 Palm, Vector3 Face, Vector3 Fingers) AimOn(Vector3 onSkinAt, Vector3 outward) {
+                        var target = onSkinAt + outward * (solve.PalmDepth + solve.Wheel);
+                        // yourself: the example's palm, mostly flat on the skin; someone else: flat on their skin
+                        var face = hold.Actor == actor && !solve.Touch && !solve.CrossingPart ? SafeNormal(Vector3.Lerp(faceWas, -outward, 0.75f), -outward) : -outward;
+                        var fingers = fingersWere;
+                        if(solve.Touch && shoulderRead) TouchAim(onSkinAt, shoulderAtNow, outward, ref target, ref face, ref fingers);
+                        else if(hold.Actor != actor && shoulderRead) {
+                            // someone else: the fingers carry on the way your arm reaches (the wrist stays fairly
+                            // straight), leaning down or up by where the part is against your own chest
+                            var reachWay = SafeNormal(onSkinAt - shoulderAtNow, fingers);
+                            // below your chest: the fingers point down; above it: up (smoothly in between)
+                            var flipAt = shoulderAtNow.Y + (def.Kind == ZoneKind.Butt ? config.FlipHeightButt : config.FlipHeightBreasts) / 100f;
+                            var lean = Vector3.UnitY * Math.Clamp((onSkinAt.Y - flipAt) / MathF.Max(config.FlipBlend / 100f, 0.01f), -1f, 1f);
+                            var wanted = SafeNormal(reachWay * 0.5f + lean * 0.5f, fingers);
+                            fingers = SafeNormal(wanted - outward * Vector3.Dot(wanted, outward), fingers);
+                        }
+                        return (target, face, fingers);
+                    }
+                    (solve.PalmTarget, solve.PalmFace, solve.FingerWay) = AimOn(spotMine, outMine);
+                    // Flat on the skin under the whole palm. Put down there: the area's shape, else the arm's way
+                    // (round a rounded part). Slid there: the fingers go on the way they were going, even across areas.
+                    void TouchAim(Vector3 onSkinAt, Vector3 shoulderAt, Vector3 outward, ref Vector3 target, ref Vector3 face, ref Vector3 fingers) {
+                        var reachOn = SafeNormal(onSkinAt - shoulderAt, fingers);
+                        // the area's hand shape (cheek, head, shoulder, back...): its fingers' way on that body
+                        // (someone else: from in front of them, behind or beside - each its own hand shapes)
+                        var approach = hold.Actor != actor ? ApproachOf(actor, hold.Actor) : 0;
+                        var clickedHere = hold.ClickedVertex >= 0 && hold.ClickedCloud == skinCloud && hold.ClickedVertex < skinCloud.Vertices.Count;
+                        if(hold.PresetVertex != hold.ClickedVertex || hold.PresetApproach != approach) {
+                            hold.PresetVertex = hold.ClickedVertex;
+                            hold.PresetApproach = approach;
+                            hold.Preset = clickedHere
+                                ? PresetFor(skinCloud, skinCloud.Vertices[hold.ClickedVertex], approach, out hold.PresetSide, hold.Actor != actor, side) : null;
+                        }
+                        var shape = hold.Preset;
+                        var shapeSide = hold.PresetSide;
+                        var (outwardSpot, reachSpot) = (outward, reachOn);
+                        var bodyFrame = BodyFrameNow(hold.Actor, out var bodyLeft, out var areaUp, out var bodyForward);
+                        // (a hand shape's way here, flat on the spot's skin; null: none. Where the shape's way is nearly along
+                        // the skin's facing - the tummy's on the side of the waist - its flat part pointed anywhere, 30 degrees a
+                        // frame along a slide: there the arm's way instead, smoothly - and where that's along the facing too,
+                        // the way in use - HandWay.OnSkin)
+                        var inUse = hold.SmoothFingers != Vector3.Zero ? hold.SmoothFingers : fingers;
+                        var armFlat = HandWay.OnSkin(reachSpot, outwardSpot, inUse);
+                        Vector3? WayOf(TouchPreset? preset, int presetSide) {
+                            if(preset == null || !bodyFrame) return null;
+                            var d = presetSide == 0 ? preset.Dir : new Vector3(-preset.Dir.X, preset.Dir.Y, preset.Dir.Z);
+                            return HandWay.OnSkin(solve.TurnToMine(bodyLeft * d.X + areaUp * d.Y + bodyForward * d.Z), outwardSpot, armFlat);
+                        }
+                        var choice = hold.Way;
+                        var roundWas = hold.RoundWayWas;
+                        var at = clickedHere ? skinCloud.Vertices[hold.ClickedVertex].Rest : choice.At;
+                        var jumped = Vector3.Distance(at, choice.At) >= HandWay.Jump;
+                        if(jumped) roundWas = default;
+                        // (on someone else: unless it'd twist the wrist right round)
+                        var kept = !jumped && choice.Started && choice.Now.Preset == shape && choice.Now.Side == shapeSide ? choice.Now.Gate : (bool?)null;
+                        var gate = shape != null && (hold.Actor == actor || WayOf(shape, shapeSide) is { } shapeWay &&
+                            Vector3.Dot(shapeWay, reachSpot) > (kept is { } wasOn ? (wasOn ? -0.4f : -0.2f) : -0.3f));
+                        HandWay.Step(ref choice, (shape, shape == null ? 0 : shapeSide, gate), at, dt);
+                        // (a leg with no hand shape of its own: the fingers along the leg - the way the arm reaches, laid on the skin;
+                        // where that's nearly straight into the skin, hip to knee. Not turned to go round it: on the outside
+                        // of a standing thigh that way is forward, and the hand lay across the leg with the wrist bent over)
+                        var legBone = choice.Now.Preset == null && clickedHere ? skinCloud.Vertices[hold.ClickedVertex].PartBone : string.Empty;
+                        var onLeg = legBone.StartsWith("j_asi_a", StringComparison.Ordinal) || legBone.StartsWith("j_asi_b", StringComparison.Ordinal);
+                        if(SurfaceAround(onSkinAt, outward, 0.05f / MathF.Max(rootScale.Y, 0.01f), out var skinFacing, out var roundWay, out var roundness)) {
+                            outward = SafeNormal(Vector3.Lerp(outward, skinFacing, 0.7f), outward);
+                            target = onSkinAt + outward * (solve.PalmDepth + solve.Wheel);
+                            face = -outward;
+                            if(!choice.Sliding && !onLeg) {
+                                roundWay = HandWay.RoundWay(roundWay, reachOn, roundWas);
+                                if(roundWay != Vector3.Zero) roundWas = roundWay;
+                                reachOn = SafeNormal(Vector3.Lerp(reachOn, roundWay, roundness * 0.85f), reachOn);
+                            }
+                        }
+                        if(onLeg && !choice.Sliding) {
+                            var legSide = legBone.EndsWith("_l", StringComparison.Ordinal) ? "l" : "r";
+                            var targetBody = HandBody(hold.Actor);
+                            if(ModelPoint(hold.Actor, targetBody, "j_asi_a_" + legSide, out var hipAt) && ModelPoint(hold.Actor, targetBody, "j_asi_c_" + legSide, out var kneeAt)) {
+                                var alongLeg = SafeNormal(solve.TurnToMine(kneeAt - hipAt), reachOn);
+                                alongLeg = SafeNormal(alongLeg - outward * Vector3.Dot(alongLeg, outward), alongLeg);
+                                var flatReach = reachOn - outward * Vector3.Dot(reachOn, outward);
+                                // (whichever way along the leg the arm comes: toward the knee reaching down, the hip reaching up)
+                                if(Vector3.Dot(alongLeg, flatReach) < 0) alongLeg = -alongLeg;
+                                var byReach = Math.Clamp((flatReach.Length() - 0.25f) / 0.35f, 0f, 1f);
+                                // (mostly along the leg - the reach only leans it)
+                                reachOn = SafeNormal(Vector3.Lerp(alongLeg, SafeNormal(flatReach, alongLeg), byReach * 0.35f), alongLeg);
+                            }
+                        }
+                        Vector3 FingersOf((TouchPreset? Preset, int Side, bool Gate) way) =>
+                            way.Gate && WayOf(way.Preset, way.Side) is { } shaped ? shaped : HandWay.OnSkin(reachOn, outward, inUse);
+                        if(choice.Sliding) {
+                            // (nothing eased yet: this frame's pose to go by)
+                            var first = hold.SmoothFace == Vector3.Zero || hold.SmoothFingers == Vector3.Zero;
+                            var was = first ? FingersAcrossPalm(solve.FingerWay, solve.PalmFace, solve.PalmTarget, solve.Shoulder) : hold.SmoothFingers;
+                            fingers = HandWay.Carry(was, first ? solve.PalmFace : hold.SmoothFace, face, reachSpot, dt, ref choice.WristSign);
+                            solve.Carried = true;
+                        } else if(choice.Turned >= 1) fingers = FingersOf(choice.Now);
+                        else fingers = SafeNormal(HandWay.Blended(FingersOf(choice.From), FingersOf(choice.Now), outward, choice.Turned, ref choice.TurnSign), fingers);
+                        hold.Way = choice;
+                        hold.RoundWayWas = roundWas;
+                    }
+                    contactOn = true;
+                    fingerThickness = FingerThickness * solve.HandGrow;
+                    solve.Surface = spotMine;
+                    solve.OnSkin = true;
+                }
+            }
+        }
+        if(solve.OnSkin) tubeOn = solve.Grip;
+        else solve.PalmTarget += solve.FallbackShift;
     }
 
     /// <summary>The hand's turn eased and laid on the skin - or the whole arm worked out by APE, which has the measured skin and the grasp
