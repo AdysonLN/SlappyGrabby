@@ -499,7 +499,7 @@ public sealed partial class Plugin {
             (who, side) => rpArms.TryGetValue((who, side), out var arm) && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RpHits);
         var shown = new PropPicture(overlay, GhostHostReady, () => PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => RpScreenRests, () => viewSize);
         var air = new SmokeAir(new Random());
-        var flash = new PropFlash(rpItems, () => propPack.Rigs, new(who => propModels.ModelOf(who, RpFlashSlot), who => StandInOf(who, RpFlashSlot), RpPutBones, ObjectAlive));
+        var flash = new PropFlash(rpItems, () => propPack.Rigs, new(who => propModels.By(who, RpFlashSlot), RpPutBones, ObjectAlive));
         var heard = new PropSounds(seen, sounds, new((name, at, volume, far, source) => soundPlayer.Play(name, at, volume, far: far, source: source), pairSounds.Allow, () => config.SoundVolume * soundPlayer.GameVolume(), soundPlayer.From, soundPlayer.Clip),
             () => config.RpSounds, air.Chance);
         return new PropEffects(seen, shown, air, flash, heard, () => config.RpSmoke);
@@ -1268,12 +1268,12 @@ public sealed partial class Plugin {
         p.Seen = new SlappyProps.Pose(at, turn);
         RpTurnedOver(item, turn, lastDtRp, p.Side is { } lifts && !p.Busy && rpArms.TryGetValue((who, RpSide(lifts)), out var up) && up.Weight < .75f);
         var parts = RpDrink(item, at, turn);
-        var model = propModels.ModelOf(who, item.Slot);
-        if(model == 0) return;
+        var by = propModels.By(who, item.Slot);
+        if(!by.There) return;
         // (the one it takes over from: there too, till this one's been drawn)
-        if(looseModels.RpModelBefore(who, item.Slot) is var before && before != 0) RpPutBones(item, before, 0, p.Rig, parts, at, turn, p.Size * RpSwell(item) * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
-        RpPutBones(item, model, StandInOf(who, item.Slot), p.Rig, parts, at, turn, p.Size * RpSwell(item) * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
-        RpStillFrom(item, model);
+        if(propModels.Before(who, item.Slot) is { There: true } before) RpPutBones(item, before, p.Rig, parts, at, turn, p.Size * RpSwell(item) * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
+        RpPutBones(item, by, p.Rig, parts, at, turn, p.Size * RpSwell(item) * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
+        RpStillFrom(item, by.Model);
     }
 
     /// <summary>How far off it's come out, for the next frame: what's at the lips by its mouth end, anything else by where it's held.</summary>
@@ -1351,22 +1351,14 @@ public sealed partial class Plugin {
     private static float lastDtRp;
 
     /// <summary>A model's bones set so its prop's grip is there, turned so. (Integration.md's adapter.)</summary>
-    private unsafe bool RpPutBones(RpItem kept, nint model, nint stand, PropRig rig, Part[] parts, Vector3 grip, Quaternion turn, float size) {
-        var pose = ModelPose(model, out var skeleton);
+    private unsafe bool RpPutBones(RpItem kept, Posable by, PropRig rig, Part[] parts, Vector3 grip, Quaternion turn, float size) {
+        var pose = by.Pose(out var skeleton);
         if(pose == null || skeleton == null || pose->Skeleton == null || !float.IsFinite(grip.LengthSquared() + turn.LengthSquared())) return false;
-        var shown = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)model;
         // (a plain one: it goes there as a whole - in a hand too, till its own model's there. RpBaking.cs)
-        if(rpBakedModels.TryGetValue(model, out var plain)) { RpPlacePlain(plain, model, pose, skeleton, grip, turn, size); shown->IsVisible = true; return true; }
+        if(rpBakedModels.TryGetValue(by.Model, out var plain)) { RpPlacePlain(plain, by, pose, skeleton, grip, turn, size); by.Show(true); return true; }
         if(!RpKnowBones(kept, pose, parts.Length)) return false;
-        var at = rig.Kind == "rope" ? grip + Vector3.UnitY * (.6f * size) : grip;
-        if(stand != 0 && (nint)((GameObjectStruct*)stand)->DrawObject is var its && its == model) PlaceStandIn(stand, skeleton, at, 3f);
-        else {
-            // (a stand-in that's on its way out: not both of them)
-            if(stand != 0 && ((GameObjectStruct*)stand)->DrawObject is var old && old != null) old->IsVisible = false;
-            LooseModels.PlaceModel(model, skeleton, at, 3f);
-            LooseModels.LoosePosed(model);
-        }
-        shown->IsVisible = true;
+        by.Place(skeleton, rig.Kind == "rope" ? grip + Vector3.UnitY * (.6f * size) : grip, 3f);
+        by.Show(true);
         RpSetBones(kept, pose, skeleton, rig, parts, grip, turn, size);
         return true;
     }

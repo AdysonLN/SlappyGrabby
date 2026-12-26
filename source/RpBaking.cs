@@ -167,8 +167,8 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the bone update
 
     /// <summary>Put where it is: the model itself. (Its bone looked at for its first second.)</summary>
-    private static unsafe void RpPlacePlain(RpPlain plain, nint model, hkaPose* pose, Skeleton* skeleton, Vector3 grip, Quaternion turn, float size) {
-        LooseModels.LoosePosed(model);
+    private static unsafe void RpPlacePlain(RpPlain plain, Posable by, hkaPose* pose, Skeleton* skeleton, Vector3 grip, Quaternion turn, float size) {
+        by.Posed();
         if(plain.Bone < 0) {
             plain.Bone = LeashBone(pose, "j_leash_00");
             if(plain.Bone < 0) return;
@@ -178,7 +178,7 @@ public sealed partial class Plugin {
         if(rpPlainMoves || plain.Seen < 60) { plain.Seen++; RpPlainBone(plain, pose); }
         if(plain.At == grip && plain.Turn == turn && plain.Size == size) return;
         (plain.At, plain.Turn, plain.Size) = (grip, turn, size);
-        var draw = (DrawObject*)model;
+        var draw = (DrawObject*)by.Model;
         (draw->Object.Position, draw->Object.Rotation, draw->Object.Scale) = (grip, turn, new Vector3(size));
         draw->Object.IsTransformChanged = true;
         (skeleton->Transform.Position, skeleton->Transform.Rotation, skeleton->Transform.Scale) = (grip, turn, new Vector3(size));

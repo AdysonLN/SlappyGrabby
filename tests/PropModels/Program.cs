@@ -11,7 +11,7 @@ namespace GrabbySlappy.Tests;
 
 // What a prop, a leash, a toy or a liquid is drawn with: which files its look has, what Penumbra's given and has taken back, when a weapon
 // model's there and when a stand-in takes its place. The built dll outside the game (tests/Contracts/Headless.cs), with a made-up Penumbra.
-// said.txt was written by the build before any of it was taken out of Plugin (b1b2c28b).
+// said.txt was written by the build before any of it was taken out of Plugin (b1b2c28b), what one poses a prop by (Posed) by the one that made it.
 //   dotnet run                    today's Debug build
 //   dotnet run -- <dll>           another one
 //   dotnet run -- write [<dll>]   said.txt anew: only for a new case, never to make this pass
@@ -31,6 +31,7 @@ internal static class Program {
         Pack();
         Penumbras();
         Chosen();
+        Posed();
         Ending();
         var file = Path.Combine(Headless.Meta("Here"), "said.txt");
         if(write) File.WriteAllLines(file, said);
@@ -281,6 +282,43 @@ internal static class Program {
         }
         Say("room for props", $"{Room(true, true, 200, 30)} {Room(true, true, 1500, 100)} {Room(true, true, 1990, 0)} {Room(false, true, 200, 30)} {Room(true, false, 200, 30)}");
     }
+
+    // ---- what one poses it by
+
+    private static nint Thing() => Headless.Someone("", 0, default).Address;   // (every call of it answers 0)
+    /// <summary>A model in the world: shown, or not.</summary>
+    private static bool Shown(nint model) => (bool)Plain("ModelShown", model)!;
+
+    private static void Posed() {
+        Start();
+        var kind = Headless.Dll.GetType("GrabbySlappy.Posable")!;
+        object By(nint model, nint standIn) => Activator.CreateInstance(kind, Headless.Any, null, [model, standIn], null)!;
+        void Do(object by, string what, params object?[] args) => kind.GetMethod(what, Headless.Any)!.Invoke(by, args);
+        var loose = (IDictionary)Kept("loose")!;
+        var models = new[] { Thing(), Thing(), Thing() };
+        for(var i = 0; i < 3; i++) {
+            loose[Key(me, 100 + i)] = Headless.New("LooseModels+Loose", ("Look", "rp_rocks/silver"), ("Now", Headless.New("LooseModels+LooseModel", ("Model", models[i]), ("Look", "rp_rocks/silver"))));
+            Do(By(models[i], 0), "Show", true);
+        }
+        string All() => string.Join(" ", models.Select(m => Shown(m) ? "shown" : "hidden"));
+        Do(Ask("By", me, (nint)100)!, "Posed");
+        Say("three there", All());
+        // (one put somewhere, as a stand-in for it is still on its way out)
+        var (stand, its) = (Thing(), Thing());
+        Drawn(stand, its);
+        Do(By(its, 0), "Show", true);
+        Do(By(models[1], stand), "Place", Skeleton(Thing()), new System.Numerics.Vector3(1, 2, 3), 3f);
+        Say("...a stand-in on its way out, and the model put there in its place", $"{(Shown(its) ? "shown" : "hidden")} {At(models[1])}");
+        Ask("LooseUnposed");
+        Say("...at the end of the frame: the one nobody put anywhere", All());
+        Plain("LoosePosedNone");
+        Ask("LooseUnposed");
+        Say("...and a frame none of them is", All());
+        Say("nothing there, nothing to pose", $"{kind.GetProperty("There", Headless.Any)!.GetValue(Ask("By", me, (nint)300))}");
+    }
+    private static unsafe void Drawn(nint actor, nint model) => ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->DrawObject = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)model;
+    private static unsafe string At(nint model) { var its = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject*)model)->Object; return $"at {its.Position.X} {its.Position.Y} {its.Position.Z}, {its.Scale.X} times"; }
+    private static unsafe object Skeleton(nint skeleton) => Pointer.Box((void*)skeleton, typeof(FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton*));
 
     // ---- unloading
 

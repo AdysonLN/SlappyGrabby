@@ -107,8 +107,8 @@ internal sealed class DrinkColour(IReadOnlyDictionary<long, RpItem> items, Func<
     }
 
     private static unsafe nint TableThere(nint model) {
-        var draw = (DrawObject*)model;
-        return draw->Object.GetObjectType() != ObjectType.CharacterBase || ((CharacterBase*)draw)->ColorTableTextures == null ? 0 : (nint)((CharacterBase*)draw)->ColorTableTextures[0];
+        var body = new Posable(model).Body;
+        return body == null || body->ColorTableTextures == null ? 0 : (nint)body->ColorTableTextures[0];
     }
 
     /// <summary>A drink's colour as it comes.</summary>
@@ -143,10 +143,9 @@ internal sealed class DrinkColour(IReadOnlyDictionary<long, RpItem> items, Func<
     }
 
     /// <summary>Null: not yet - its tables aren't made till it's all there.</summary>
-    private unsafe bool? Retint(nint stand, string type, Action<byte[], bool> write) {
-        var draw = (DrawObject*)stand;
-        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return false;
-        var model = (CharacterBase*)draw;
+    private unsafe bool? Retint(nint drawn, string type, Action<byte[], bool> write) {
+        var model = new Posable(drawn).Body;
+        if(model == null) return false;
         if(model->ColorTableTextures == null || model->Materials == null || model->SlotCount < 1) return null;
         var textures = model->ColorTableTexturesSpan;
         var materials = model->MaterialsSpan;

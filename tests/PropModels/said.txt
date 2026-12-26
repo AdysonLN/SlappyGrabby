@@ -56,6 +56,11 @@ there: a leash has a body, a prop has none: its body 1230 True, nothing 1230 Tru
 another colour wanted: what's there stays; another prop: nothing: its body 1230 True, nothing 0 True
 a stand-in there: True 0 False
 room for props: 400 350 60 40 40
+three there: shown shown shown
+...a stand-in on its way out, and the model put there in its place: hidden at 1 2 3, 3 times
+...at the end of the frame: the one nobody put anywhere: shown shown hidden
+...and a frame none of them is: hidden hidden hidden
+nothing there, nothing to pose: False
 unloading with nothing given: told nothing
 unloading: all of it taken back: told -SlappyProps1951 -SlappyProps1914 -SlappyProps -SlappyPropSkins, left 0
 ...once: told nothing

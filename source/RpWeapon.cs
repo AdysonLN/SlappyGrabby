@@ -45,6 +45,11 @@ internal sealed class PropModels(Settings config, OwnObjects ownObjects, LooseMo
         return actor == 0 ? 0 : (nint)((GameObjectStruct*)actor)->DrawObject;
     }
 
+    /// <summary>...what it's posed by.</summary>
+    internal Posable By(nint owner, nint slot) => new(ModelOf(owner, slot), standInOf(owner, slot));
+    /// <summary>...and the one that's just been taken over from, a frame or two more.</summary>
+    internal Posable Before(nint owner, nint slot) => new(looseModels.RpModelBefore(owner, slot));
+
     internal bool IsLoose(nint owner, nint slot) => looseModels.LooseOf(owner, slot) != null;
 
     /// <summary>How many props there's room for: a stand-in's one of the few characters there can be.</summary>

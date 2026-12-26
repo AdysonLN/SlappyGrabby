@@ -109,10 +109,10 @@ public sealed partial class Plugin {
     }
     private void RpPutWrecks() {
         foreach(var w in rpWrecks) {
-            var model = propModels.ModelOf(w.Owner, w.Slot);
-            if(model == 0 || w.S == null) continue;
+            var by = propModels.By(w.Owner, w.Slot);
+            if(!by.There || w.S == null) continue;
             w.S.Pose(w.Parts, w.At, w.Turn, w.Anchor);
-            RpPutBones(w.Stand, model, 0, w.Rig, w.Parts, w.At, w.Turn, w.Size);
+            RpPutBones(w.Stand, by, w.Rig, w.Parts, w.At, w.Turn, w.Size);
         }
     }
 }
