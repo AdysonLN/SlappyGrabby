@@ -1051,6 +1051,7 @@ public sealed partial class Plugin {
         public int Next, Side;                                   // (whose turn it is; whose is best yet)
         public LeanHand? Best;
         public long Began;
+        public int Frame;                                        // (last asked for: looked away since, it's begun anew)
         public (Vector3 At, Quaternion Turn, int May) Stood;     // (you, as it began: where, and which hands were free to)
         public bool Stands((Vector3 At, Quaternion Turn, int May) now) => now.May == Stood.May && Vector3.Distance(now.At, Stood.At) < .005f && MathF.Abs(Quaternion.Dot(now.Turn, Stood.Turn)) > .99999f;
     }
@@ -1110,6 +1111,8 @@ public sealed partial class Plugin {
     /// <summary>Which hand of yours the preview is, and how it lies there.</summary>
     private void LeanChoose(nint me, LeanSpot spot, Vector3 rootAt, Quaternion rootTurn, Vector3 eye, long now) {
         var ask = leanAsk;
+        if(renderFrame - ask.Frame > 3) ask.For = null;
+        ask.Frame = renderFrame;
         // (worked out again as what's there changes, twenty times a second at most. All of it as it was: now and then only - you breathe, your skin gets known)
         if(ask.For == null || now - ask.Began > 500) {
             var stood = (rootAt, rootTurn, (LeanMay(me, 0) ? 1 : 0) | (LeanMay(me, 1) ? 2 : 0));

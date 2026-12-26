@@ -204,6 +204,14 @@ internal static unsafe class Program {
         for(var i = 0; i < 2; i++) Frame(Spot(new(100.3f + i * .1f, 5.85f, 80.45f), Vector3.UnitY), Stood, 200);
         Check(h.Get("leanWish") != null, "at five frames a second it's shown after two just the same");
 
+        // (off it after the first hand, and back somewhere else: not the second one for where it was)
+        h["leanWish"] = null;
+        var there = Spot(new(100.1f, 5.85f, 80.6f), Vector3.UnitY);
+        Frame(Spot(new(99.7f, 5.85f, 80.45f), Vector3.UnitY), Stood);
+        h["renderFrame"] = frame += 10;
+        for(var i = 0; i < 2; i++) Frame(there, Stood);
+        Check(h.Get("leanWish") is { } back && ReferenceEquals(Of(back, "Spot"), there), "looked away between the two hands: worked out for where the mouse is now");
+
         // (nothing moves: sixty looks a second, each a spot of its own)
         var still = new Vector3(100.35f, 5.85f, 80.45f);
         for(var i = 0; i < 4; i++) Frame(Spot(still, Vector3.UnitY), Stood);

@@ -425,9 +425,12 @@ public sealed partial class Plugin {
     }
 
     private void PoseRpProps() {
-        RpArmsIdle();
-        if(rpScene is not { } scene || rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && leans.Count == 0 && !RpSmokeAny) return;
-        try { StepRpProps(scene); } catch(Exception ex) {
+        if(rpScene is not { } scene) return;
+        try {
+            RpArmsIdle();
+            if(rpItems.Count == 0 && rpArms.Count == 0 && rpHeads.Count == 0 && leans.Count == 0 && !RpSmokeAny) return;
+            StepRpProps(scene);
+        } catch(Exception ex) {
             // (never the whole bone update with it: these put away, and that's that)
             Log.Error(ex, $"[props] put away - something went wrong. Left out for {rpRests.Failed(0, clock.Elapsed.TotalSeconds):0} s");
             rpSaid = "Something went wrong. See /xllog.";
