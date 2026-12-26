@@ -123,6 +123,7 @@
   GameCamera
   GhostKept
   GrabRules
+  HandleLens
   HandPoint
   HandSeat
   IOverlayFrame

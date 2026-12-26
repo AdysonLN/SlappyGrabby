@@ -290,16 +290,8 @@ public sealed partial class Plugin {
     private bool PhoneHandleProjection(Vector3 world, out Vector2 screen, out Vector3 right, out Vector3 down) {
         screen = default;
         right = down = default;
-        if(!phoneUp || phoneCam != 0 || !phonePivotKnown ||
-            !CameraPosition(out var eye) || !CameraOrbit(out var way, out _)) return false;
-        var view = ImGui.GetMainViewport();
-        var delta = world - eye;
-        var depth = MathF.Max(.08f, -Vector3.Dot(delta, way));
-        var (across, up) = PhoneAxes(-way, config.PhoneFlipCamera ? myPhoneUp : Vector3.UnitY);
-        var pixels = view.Size.Y / (2 * depth * MathF.Tan(.5f * phoneFovNow));
-        right = across * pixels;
-        down = -up * pixels;
-        screen = view.Pos + view.Size * .5f + new Vector2(Vector3.Dot(delta, right), Vector3.Dot(delta, down));
+        if(PhoneLensNow() is not { } lens) return false;
+        (screen, right, down) = lens.Seen(world);
         return float.IsFinite(screen.X) && float.IsFinite(screen.Y);
     }
 

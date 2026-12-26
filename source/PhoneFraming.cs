@@ -20,6 +20,15 @@ public sealed partial class Plugin {
         return (right, SafeNormal(Vector3.Cross(right, view), vertical));
     }
 
+    /// <summary>The lens of the phone you hold up, while what you see is its picture. Null: it isn't.</summary>
+    private HandleLens? PhoneLensNow() {
+        if(!phoneUp || phoneCam != 0 || !phonePivotKnown ||
+            !CameraPosition(out var eye) || !CameraOrbit(out var way, out _)) return null;
+        var view = ImGui.GetMainViewport();
+        var (across, up) = PhoneAxes(-way, config.PhoneFlipCamera ? myPhoneUp : Vector3.UnitY);
+        return new(eye, way, across, up, phoneFovNow, view.Pos, view.Size);
+    }
+
     internal static float SelfieLensDistance(float reach, float scale, float toward, float distance) =>
         Math.Clamp((MathF.Max(reach, .36f * scale) - toward * scale) * distance, .23f * scale, 3f);
 
