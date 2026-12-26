@@ -196,13 +196,15 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
                 try {
                     var (code, profile) = customize.Put(sized.CustomizePlus, index);
                     if(code == 0 && profile is { } put) {
+                        look.Sizes = put;   // (known before anything else is asked: whatever comes of that, it goes with the look)
                         // (taken for you after all, and put on you instead: off again at once - never left on you)
                         var (_, mine) = customize.Of(((GameObjectStruct*)self.Address)->ObjectIndex);
                         if(mine == put) {
                             customize.Delete(put);
+                            look.Sizes = Guid.Empty;
                             said.Add("Customize+ took it for you - its sizes left off");
                             Log.Warning("[actor] Customize+ put the look's sizes on you, not the actor - taken off again");
-                        } else look.Sizes = put;
+                        }
                     } else Log.Warning($"[actor] Customize+ answered {code} to the look's sizes");
                 } catch(Exception ex) { customize.Failed("the look's sizes couldn't be put on", ex); }
             look.Stage = 3;

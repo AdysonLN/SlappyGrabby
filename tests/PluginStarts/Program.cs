@@ -43,7 +43,7 @@ internal static class Restarts {
     private static readonly Guid Old = new(0x10000000, 0, 0, new byte[8]), OldSizes = new(0x50000000, 0, 0, new byte[8]);
     private static readonly List<Dalamud.Game.ClientState.Objects.Types.IGameObject> copies = new();
     private static int made;
-    private static bool penumbraThere, others;   // (others: it has somebody else's collection)
+    private static bool penumbraThere, others, sizesUnsaid;   // (others: it has somebody else's collection. Unsaid: Customize+ doesn't say whose sizes are whose)
     private static Guid New(int n) => new(0x20000000 + n, 0, 0, new byte[8]);
 
     private static object? Answer(string name, object?[] with) {
@@ -63,6 +63,7 @@ internal static class Restarts {
             case "CustomizePlus.Profile.SetTemporaryProfileOnCharacter": (said, answer) = ($"sizes {with[1]}", (0, (Guid?)New(100))); break;
             case "Glamourer.DeletePlayerState": said = $"forget {with[0]}"; break;
             case "CustomizePlus.Profile.DeleteTemporaryProfileByUniqueId": said = "sizes off"; break;
+            case "CustomizePlus.Profile.GetActiveProfileIdOnCharacter" when sizesUnsaid: throw new InvalidOperationException("not that version");
             case "CustomizePlus.Profile.GetActiveProfileIdOnCharacter": return (0, (Guid?)null);
             default: return null;
         }
@@ -80,7 +81,7 @@ internal static class Restarts {
 
     private static void Case(string what, Action<Headless> set, Action<Headless> happens, params string[] expected) {
         copies.Clear(); asked.Clear(); penumbraStarts.Clear(); pluginsChange.Clear(); loads.Clear(); Array.Clear(inSlot);
-        (made, penumbraThere, others) = (0, true, false);
+        (made, penumbraThere, others, sizesUnsaid) = (0, true, false, false);
         Headless.Around(Me = Headless.Someone("Testa Probe", 0, new(100, 5, 80)));
         var h = Headless.Start();
         string saw;
@@ -201,6 +202,11 @@ internal static class Restarts {
         }, [.. put, .. off, .. put]);
         Case("...taken off, and once more: nothing left to take", h => Actor(h), h => { var one = One(h); Looks(h, "Off", one); Looks(h, "Off", one); asked.Add(Left(one)); }, [.. off, "nothing left"]);
         Case("...off with none on: nobody's asked", h => Actor(h, look: false), h => { Looks(h, "Off", One(h)); asked.Add(Left(One(h))); }, "nothing left");
+        Case("...Customize+ not saying whose sizes are whose after it took them: taken off with the look all the same", h => { sizesUnsaid = true; Actor(h, look: false); }, h => {
+            Looks(h, "Put", One(h), Read());
+            for(var i = 0; i < 10; i++) Frame(h);
+            Looks(h, "Off", One(h));
+        }, [.. put, .. off]);
         Case("an actor sent away: its look with it, and what Glamourer kept for its name", h => Actor(h), h => h.Call("ActorRemove", inSlot[10]), [.. off, "forget Slappy Actor"]);
         Case("...all of them, turned off", h => Actor(h), h => h.Call("ActorsRemoveAll"), [.. off, "forget Slappy Actor"]);
 
