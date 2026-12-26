@@ -69,7 +69,7 @@ internal sealed partial class PropWords(Settings config, Props props, PropPack p
             N(pace); N(held ? 1 : 0); N(p.Uncapped ? 1 : 0);
             // (what it's called, for whoever takes it up: not said, nobody can)
             N(item.Touched); N(item.Host);
-            text.Append(",\"").Append(config.RpShare || !p.Placed || item.PassTo.Length > 0 ? item.Key : string.Empty).Append("\",\"").Append(RpRecipes.Say(p)).Append(RpSayMore(item, doing?.Target ?? p.Pack?.Id ?? 0)).Append('"');
+            text.Append(",\"").Append(config.RpShare || !p.Placed || props.Exchanges.PassTo(p.Id).Length > 0 ? item.Key : string.Empty).Append("\",\"").Append(RpRecipes.Say(p)).Append(RpSayMore(item, doing?.Target ?? p.Pack?.Id ?? 0)).Append('"');
             return text.Append(']').ToString();
     }
 
@@ -266,7 +266,8 @@ internal sealed partial class PropWords {
 
     private void ApplyDetails(PropScene scene, RpItem item, RemotePlayer remote, in RpSaid said, in RpMoreSaid tells) {
         var p = item.P;
-        (item.Key, item.Touched, item.Host, item.LetsIn) = (said.Key, said.Touched, said.Host, tells.Lets);
+        (item.Key, item.Touched, item.Host) = (said.Key, said.Touched, said.Host);
+        props.Exchanges.Told(p.Id, tells.Lets);
         p.AsGripped = p.Rig.Kind == "drink" ? tells.Gripped : null;
         p.GoesBack = tells.Back && p.AsGripped != null;
         scene.Make(p.Id, tells.Made > 0, tells.Made > 1);

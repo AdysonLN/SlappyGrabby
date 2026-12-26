@@ -50,7 +50,7 @@ internal sealed class PropCalm(Props props, PropModels models, LooseModels loose
         return true;
     }
 
-    private static RpItem.AsIs IsNow(RpItem i) => new(i.P.Fill, i.P.Size, i.P.Show, i.Swell, i.Stands, i.StrawBy + i.P.Turns, i.P.Pose, (int)i.P.Tops, i.P.IceOn, i.Dropped, i.P.Grip);
+    private RpItem.AsIs IsNow(RpItem i) => new(i.P.Fill, i.P.Size, i.P.Show, props.Exchanges.Swell(i.P), i.Stands, i.StrawBy + i.P.Turns, i.P.Pose, (int)i.P.Tops, i.P.IceOn, i.Dropped, i.P.Grip);
 
     /// <summary>(Before the scene goes on) a real one: how long it's been there with nothing about it changing.</summary>
     private void Calms(RpItem item) {

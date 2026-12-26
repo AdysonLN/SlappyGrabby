@@ -37,7 +37,7 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
         item.WasFor = p.Grip;
         var way = item.Way;
         // (in another hand than it was, or in none: nothing left of how it lay in that)
-        if(!way.SameHand(p) || item.Passed) item.Even?.Forget();
+        if(!way.SameHand(p) || props.Exchanges.JustPassed(p.Id)) item.Even?.Forget();
         // (tossed: on its way, whatever the hand it\'s come out of is still at)
         if(props.Scene?.Flying(p) is { } flying) {
             (item.At, item.Turn) = (flying.At, flying.Turn);
@@ -69,8 +69,9 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
         var by = models.By(who, item.Slot);
         if(!by.There) return;
         // (the one it takes over from: there too, till this one's been drawn)
-        if(models.Before(who, item.Slot) is { There: true } before) PropBones.Put(item, before, p.Rig, parts, at, turn, p.Size * item.Swell * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
-        PropBones.Put(item, by, p.Rig, parts, at, turn, p.Size * item.Swell * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
+        var swell = props.Exchanges.Swell(p);
+        if(models.Before(who, item.Slot) is { There: true } before) PropBones.Put(item, before, p.Rig, parts, at, turn, p.Size * swell * MathF.Max(p.Pack?.Show ?? p.Show, .0001f));
+        PropBones.Put(item, by, p.Rig, parts, at, turn, p.Size * swell * MathF.Max((p.Pack?.Show ?? p.Show) * (p.Brought || p.Pack != null ? 1 : SmoothStep(item.There)), .0001f));
         calm.Keep(item, by.Model);
     }
 

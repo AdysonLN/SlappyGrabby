@@ -11,10 +11,86 @@ using SlappyProps;
 
 namespace GrabbySlappy;
 
+internal interface IPropConsent {
+    bool LetIn { get; }
+    bool Allows(nint who);
+    bool? Feed { get; }
+}
+
+internal sealed partial class Consents : IPropConsent {
+    bool IPropConsent.LetIn => config.RpLetIn;
+    bool IPropConsent.Allows(nint who) => config.RpLetIn && remotes.Values.Any(r => r.Owner == who);
+    bool? IPropConsent.Feed => config.RpFed switch { 0 => null, 1 => true, _ => false };
+}
+
+// The scene times each offer. What we remember goes with the prop, even when it changes hands.
+internal sealed partial class PropExchanges {
+    private sealed class Exchange {
+        public bool LetsIn, Answered, Lips;
+        public float Visible;
+        public string PassTo = string.Empty;
+        public double Caught;
+        public bool Passed;
+        public SlappyProps.Pose? Slid;
+        public float Slides, SwellFrom;
+    }
+
+    private readonly Dictionary<long, Exchange> exchanges = new();
+
+    private Exchange For(long id) => exchanges.TryGetValue(id, out var one) ? one : exchanges[id] = new();
+    internal void Forget(long id) => exchanges.Remove(id);
+
+    internal void Told(long id, bool letsIn) => For(id).LetsIn = letsIn;
+    internal bool LetsIn(long id) => exchanges.TryGetValue(id, out var one) && one.LetsIn;
+
+    internal bool FirstAnswer(long id) {
+        var one = For(id);
+        if(one.Answered) return false;
+        one.Answered = true;
+        return true;
+    }
+
+    internal void EndFeed(long id) {
+        if(exchanges.TryGetValue(id, out var one)) one.Answered = false;
+    }
+
+    // (keep what it was asked as while the button fades)
+    internal (bool Lips, float Much)? Fade(long id, bool offered, bool lips, float dt) {
+        if(!exchanges.TryGetValue(id, out var one)) {
+            if(!offered) return null;
+            one = For(id);
+        }
+        if(offered) one.Lips = lips;
+        one.Visible += ((offered ? 1 : 0) - one.Visible) * (1 - MathF.Exp(-dt * 11));
+        if(one.Visible >= .02f) return (one.Lips, one.Visible);
+        (one.Visible, one.Lips) = (0, false);
+        return null;
+    }
+
+    internal void HideOffers() {
+        foreach(var one in exchanges.Values) one.Visible = 0;
+    }
+
+    // (a ball waits a moment for word from whoever caught it)
+    internal void Thrown(long id, string to) {
+        var one = For(id);
+        (one.PassTo, one.Caught) = (to, 0);
+    }
+
+    internal string PassTo(long id) => exchanges.TryGetValue(id, out var one) ? one.PassTo : string.Empty;
+    internal void Caught(long id, double now) => For(id).Caught = now;
+    internal bool Waiting(long id) => exchanges.TryGetValue(id, out var one) && one.Caught > 0;
+    internal bool WaitOver(long id, double now) {
+        if(!exchanges.TryGetValue(id, out var one) || one.Caught <= 0 || now - one.Caught <= 1.1) return false;
+        (one.Caught, one.PassTo) = (0, string.Empty);
+        return true;
+    }
+}
+
 // Props between two of you: held out and taken out of the hand, a light given, a glass filled that a pair holds - and a flame that lights
 // whatever it's held to. What's theirs stays theirs to say: whoever takes a thing has it from then on, on every screen the same way as with
 // what's put down (a count, RpPlaced.cs); a smoke burns once its owner's screen says so; a glass is as full as its owner has it.
-internal sealed partial class PropSharing(Settings config, Props props, PropHands propHands, PropDoings propDoings, PropWaits propWaits,
+internal sealed partial class PropSharing(Settings config, IPropConsent consent, Props props, PropHands propHands, PropDoings propDoings, PropWaits propWaits,
     PropOwners owners, Scene activity, Faces faces, Companions companions, Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
     Func<nint, string> NameOf, Func<nint, IEnumerable<int>> RpHandsBy, Func<string, string> RpSmokeOf) {
     internal const float RpNearThem = 3.4f;                 // (metres between two of you: further off nothing's offered)
@@ -32,7 +108,7 @@ internal sealed partial class PropSharing(Settings config, Props props, PropHand
     internal bool RpAllows(long by, long whose, long id, Access op) => op switch {
         Access.PickUp => true,
         Access.Receive or Access.Feed => RpCanWith((nint)whose),
-        Access.PourInto or Access.Light => props.Find(id, out var item) && (item.From.Length == 0 ? config.RpLetIn && remotes.Values.Any(r => r.Owner == (nint)by) : item.LetsIn || item.P.Placed) && !RpAwayFrom((nint)whose),
+        Access.PourInto or Access.Light => props.Find(id, out var item) && (item.From.Length == 0 ? consent.Allows((nint)by) : props.Exchanges.LetsIn(id) || item.P.Placed) && !RpAwayFrom((nint)whose),
         _ => false,
     };
 
@@ -52,7 +128,7 @@ internal sealed partial class PropSharing(Settings config, Props props, PropHand
     }
 
     /// <summary>What's to be seen of a pair's, that they let you do something to.</summary>
-    internal bool RpLetsMe(RpItem item) => item.From.Length > 0 && item.Key.Length > 0 && item.LetsIn && !item.Going && RpCanWith((nint)item.P.Owner);
+    private bool RpLetsMe(RpItem item) => item.From.Length > 0 && item.Key.Length > 0 && props.Exchanges.LetsIn(item.P.Id) && !item.Going && RpCanWith((nint)item.P.Owner);
 
     /// <summary>The pair you've targeted, to give something to. Off: why it can't be now. Null: nobody's targeted that has the plugin.</summary>
     internal (nint Who, string Name, string Off)? RpGiveTo() {
@@ -67,7 +143,20 @@ internal sealed partial class PropSharing(Settings config, Props props, PropHand
         return null;
     }
     /// <summary>Something of yours that can be handed over, held and not at anything.</summary>
-    internal static bool RpGives(RpItem held) => held.From.Length == 0 && held.P is { Placed: false, Busy: false, Side: not null } && PropScene.Hands(held.P);
+    private static bool RpGives(RpItem held) => held.From.Length == 0 && held.P is { Placed: false, Busy: false, Side: not null } && PropScene.Hands(held.P);
+
+    internal bool CanOffer(RpItem held) => !held.P.Placed && (!held.P.Busy || props.Scene?.Burning(held.P.Id) == true) && held.From.Length == 0;
+
+    internal (RpItem? Light, RpItem? Pour) ForPair(RpItem held, nint who) {
+        if((held.P.Rig.Kind == "lighter" || PropDoings.RpBurnsNow(held.P)) && RpTheirs(who, RpLightable) is { } smoke) return (smoke, null);
+        return (null, RpPours(held.P) ? RpTheirs(who, RpFillable) : null);
+    }
+
+    internal (bool Give, bool Feed) ForTarget(RpItem held, nint who) {
+        var give = RpGives(held);
+        var feed = RpFeedable(held);
+        return (give || feed) && RpGiveTo()?.Who == who ? (give, feed) : default;
+    }
 }
 
 // What the mouse can do with a prop in either hand, and the offers beside it.
@@ -76,18 +165,21 @@ internal sealed partial class PropOffers(Settings config, Props props, PropDoing
     /// <summary>What you can do for one of them with what you hold: light theirs, fill their glass; hand it over, if they're who you've targeted.</summary>
     internal List<(string Name, string Tip, FontAwesomeIcon Icon, Action? Tap, Action? Hold)> RpForThem(RpItem held, int most = 3, bool gives = true) {
         var all = new List<(string, string, FontAwesomeIcon, Action?, Action?)>();
-        if(held.P.Placed || held.P.Busy && props.Scene?.Burning(held.P.Id) != true || held.From.Length > 0) return all;
+        if(!propSharing.CanOffer(held)) return all;
         foreach(var friend in propSharing.RpFriends()) {
             if(all.Count >= most) break;
             var who = friend.Owner;
             var name = propSharing.RpFirstName(who);
-            if((held.P.Rig.Kind == "lighter" || PropDoings.RpBurnsNow(held.P)) && propSharing.RpTheirs(who, PropSharing.RpLightable) is { } smoke)
+            var pair = propSharing.ForPair(held, who);
+            if(pair.Light is { } smoke)
                 all.Add(($"Light {name}'s", $"{RpName(smoke.P.Type)}, with this flame.", FontAwesomeIcon.Fire, () => propDoings.RpDo(held, Use.LightFor, smoke.P.Id), null));
-            else if(PropSharing.RpPours(held.P) && propSharing.RpTheirs(who, PropSharing.RpFillable) is { } glass)
+            else if(pair.Pour is { } glass)
                 all.Add(($"Pour for {name}", "Into the glass they hold. As long as you hold the mouse down.", FontAwesomeIcon.FillDrip, null, () => propDoings.RpDo(held, Use.Pour, glass.P.Id, fast: ImGui.GetIO().KeyShift, hold: true)));
-            if(all.Count < most && gives && PropSharing.RpGives(held) && propSharing.RpGiveTo()?.Who == who)
+            if(all.Count >= most || !gives) continue;
+            var target = propSharing.ForTarget(held, who);
+            if(target.Give)
                 all.Add(($"Give to {name}", "Held out to them till they take it.", FontAwesomeIcon.HandHolding, () => propSharing.RpHandOver(held, who), null));
-            if(all.Count < most && gives && PropSharing.RpFeedable(held) && propSharing.RpGiveTo()?.Who == who)
+            if(all.Count < most && target.Feed)
                 all.Add((RpFeedWords(held.P, name), "Held to their lips. They say yes first.", RpFeedSign(held.P), () => propSharing.RpFeed(held, who), null));
         }
         return all;
@@ -95,10 +187,19 @@ internal sealed partial class PropOffers(Settings config, Props props, PropDoing
 }
 
 internal sealed partial class PropSharing {
-    internal static bool RpLightable(RpItem item) => item.P is { Rig.Kind: "smoke", Busy: false } p && PropScene.Catches(p) && (p.Rig.Burns.Length != 3 || p.Cut);
-    internal static bool RpFillable(RpItem item) => item.P is { Side: not null, Busy: false } p && PropScene.Open(p.Rig) && p.Fill < .995f;
-    internal static bool RpPours(Prop p) => PropScene.PoursOut(p.Rig) && p.Fill > .001f && !p.Placed;
-    internal RpItem? RpTheirs(nint who, Func<RpItem, bool> right) {
+    private static bool RpLightable(RpItem item) => item.P is { Rig.Kind: "smoke", Busy: false } p && PropScene.Catches(p) && (p.Rig.Burns.Length != 3 || p.Cut);
+    private static bool RpFillable(RpItem item) => item.P is { Side: not null, Busy: false } p && PropScene.Open(p.Rig) && p.Fill < .995f;
+    private static bool RpPours(Prop p) => PropScene.PoursOut(p.Rig) && p.Fill > .001f && !p.Placed;
+    internal bool Catches(RpItem item) => !item.P.Busy && PropScene.Catches(item.P) && (item.P.Rig.Kind != "smoke" || RpLightable(item))
+        && (item.From.Length == 0 || props.Exchanges.LetsIn(item.P.Id));
+
+    internal (bool Light, RpItem? Bottle) ForTheirs(PropScene scene, RpItem item, nint me) {
+        if(!RpLetsMe(item) || item.P.Busy) return default;
+        if(RpLightable(item) && propDoings.RpHeldAs(me, q => q.Rig.Kind == "lighter" && (!q.Busy || scene.Burning(q.Id)) || PropDoings.RpBurnsNow(q), out _)) return (true, null);
+        return (false, RpFillable(item) && propDoings.RpHeldAs(me, q => RpPours(q) && !q.Busy, out var bottle) ? bottle : null);
+    }
+
+    private RpItem? RpTheirs(nint who, Func<RpItem, bool> right) {
         foreach(var item in props.All) if(item.P.Owner == who && !item.P.Placed && RpLetsMe(item) && right(item)) return item;
         return null;
     }
@@ -150,7 +251,32 @@ internal sealed partial class PropSharing {
     private (long Lighter, double Since, bool Lit)? rpStruck;   // (a lighter that struck by itself, held to something)
     private long rpStruckLast;
 
-    internal bool Taking => rpTaking != null;
+    internal bool LetIn => consent.LetIn;
+
+    internal (bool Gives, bool Feeds, bool Fed) Giving(RpItem item, bool targeted) {
+        var fed = Feeding(item) != null;
+        return (targeted && RpGives(item), fed || targeted && RpFeedable(item) && item.P.Side != null, fed);
+    }
+
+    internal (bool Full, bool One) TakeOptions(RpItem item) => (RpHandAcross(item) < 0, PropScene.GivesOne(item.P));
+
+    internal enum Offer { None, Other, Hand, Lips, Enough }
+
+    // (while somebody else has the offer, a click can't light it or fill it either)
+    internal Offer Offered(PropScene scene, RpItem item, nint me) {
+        if(item.From.Length == 0) return Offer.None;
+        if(scene.Fed(item.P.Id) is { } fed && fed.To == me) return fed.Yes ? Offer.Enough : Offer.Lips;
+        if(scene.OutFor(item.P.Id) is not { } offer) return Offer.None;
+        return offer.To == me && offer.By == null && rpTaking == null ? Offer.Hand : Offer.Other;
+    }
+
+    internal (bool Active, bool Lips, float Much)? Button(PropScene scene, RpItem item, nint me, float dt) {
+        var offer = item.Shown ? Offered(scene, item, me) : Offer.None;
+        var active = offer is Offer.Hand or Offer.Lips;
+        if(props.Exchanges.Fade(item.P.Id, active, offer == Offer.Lips, dt) is not { } button) return null;
+        return (active, button.Lips, button.Much);
+    }
+
     internal void TakenElsewhere(long id) { if(rpTaking?.Id == id) rpTaking = null; }
 
     /// <summary>What a pair holds out, taken: all of it. The hand first, then it's yours.</summary>
@@ -180,7 +306,7 @@ internal sealed partial class PropSharing {
     }
 
     /// <summary>The hand across from theirs, if it's free; else the other. -1: neither is.</summary>
-    internal int RpHandAcross(RpItem item) {
+    private int RpHandAcross(RpItem item) {
         if(SelfActor() is not { } me) return -1;
         var side = item.P.Side is { } theirs ? RpSide(theirs) : 1;
         return propDoings.FreeHand(me.Address, side) ? side : propDoings.FreeHand(me.Address, 1 - side) ? 1 - side : -1;
@@ -207,7 +333,8 @@ internal sealed partial class PropOwners {
         propDoings.PassedOn(item);
         (item.Slot, item.Near, item.Lent, item.Going, item.PutBy, item.Left) = (slot, true, false, false, -1, 0);
         item.Way.PassedTo(item.P.Side);
-        (item.Passed, item.SwellFrom, item.Resize) = (item.Shown, item.P.Size, true);
+        props.Exchanges.Passed(item.P.Id, item.Shown, item.P.Size);
+        item.Resize = true;
         Passed?.Invoke(item, said);
         item.Refused = null;
         return true;
@@ -224,7 +351,7 @@ internal sealed partial class PropOwners {
     private void RpKeepInHand(RpItem item) {
         // (you took it from them: theirs is them keeping it. Refused in turn, the counts would climb for ever)
         if(item.StillSay is { } had) { had.IntersectWith(RpWhoSays(item.Key)); if(had.Count == 0) item.StillSay = null; }
-        if(config.RpLetIn || item.P.Placed || item.Key.Length == 0) return;
+        if(consent.LetIn || item.P.Placed || item.Key.Length == 0) return;
         var to = props.Scene?.OutFor(item.P.Id)?.To;
         var given = false;
         foreach(var remote in remotes.Values) if(remote.Owner == to) foreach(var said in remote.Props.RpProps) given |= said.Key == item.Key && RpNewer((said.Touched, said.Host), (item.Touched, item.Host));
@@ -294,7 +421,7 @@ internal sealed partial class PropSharing {
                 // (their flame at yours: seen there a little before it's seen here)
                 if(remote.Props.RpSharesSeen == says.N) continue;
                 remote.Props.RpSharesSeen = says.N;
-                if(config.RpLetIn && props.Find(id, out var burns) && burns.From.Length == 0 && PropScene.Catches(burns.P) && (burns.P.Rig.Kind != "smoke" || RpLightable(burns)) &&
+                if(LetIn && props.Find(id, out var burns) && burns.From.Length == 0 && PropScene.Catches(burns.P) && (burns.P.Rig.Kind != "smoke" || RpLightable(burns)) &&
                    props.All.Any(i => i.P.Owner == remote.Owner && !i.P.Placed && Vector3.Distance(i.DrawnAt, burns.DrawnAt) < .6f)) rpCaught.Add(id);
             } else if(says.What == 3) {
                 // (yes, please: here as well as over there)
@@ -345,7 +472,7 @@ internal sealed partial class PropSharing {
             if(p.Seen is { } seen) from = EffectCues.Socket(p.Rig, seen.At, seen.Turn, p.Size, PropScene.TipOf(p));
             var best = float.MaxValue;
             foreach(var one in props.All) {
-                if(one.P == p || one.P.Busy || !PropScene.Catches(one.P) || one.P.Rig.Kind == "smoke" && !RpLightable(one) || one.From.Length > 0 && !one.LetsIn) continue;
+                if(one.P == p || !Catches(one)) continue;
                 var at = one.P.Seen is { } s ? EffectCues.Socket(one.P.Rig, s.At, s.Turn, one.P.Size, PropScene.CatchAt(one.P)) : one.P.World(PropScene.CatchAt(one.P));
                 best = MathF.Min(best, Vector3.Distance(from, at) / MathF.Max(p.Size, .3f));
             }
@@ -431,7 +558,7 @@ internal sealed partial class PropOffers {
         Vector3? best = null;
         var near = 46 * UiScale;
         foreach(var one in props.All) {
-            if(one == held || one.P.Busy || held.P.Rig.Kind == "smoke" != (one.P.Rig.Kind == "smoke" && held.P.Lit) && held.P.Rig.Kind == "smoke" || !PropScene.Catches(one.P) || one.P.Rig.Kind == "smoke" && !PropSharing.RpLightable(one) || one.From.Length > 0 && !one.LetsIn) continue;
+            if(one == held || held.P.Rig.Kind == "smoke" && (one.P.Rig.Kind != "smoke" || !held.P.Lit) || !propSharing.Catches(one)) continue;
             var end = EffectCues.Socket(one.P.Rig, one.DrawnAt, one.DrawnTurn, one.P.Size, PropScene.CatchAt(one.P));
             if(Vector3.Distance(end, at) > .75f || !GameGui.WorldToScreen(end, out var there) || Vector2.Distance(here, there) is var far && far > near) continue;
             (near, best) = (far, end);
@@ -453,7 +580,7 @@ internal sealed partial class PropOffers {
         var all = new List<RpItem>();
         foreach(var item in props.All) {
             if(item.P.Placed || !item.Shown || item.Hidden || item.Going || item.P.Pack != null || item.P.Rig.Box.Length != 6 || Vector3.Distance(item.DrawnAt, rootAt) > PropSharing.RpNearThem + 1) continue;
-            if(item.From.Length == 0 ? RpHoldsTo(item, windowOpen) && (item.P.Side != null && !item.P.Busy && PropScene.Hands(item.P) || scene.Burning(item.P.Id)) || scene.Fed(item.P.Id) != null : RpTheirsDoes(item, me.Address) != null) all.Add(item);
+            if(item.From.Length == 0 ? RpHoldsTo(item, windowOpen) && (item.P.Side != null && !item.P.Busy && PropScene.Hands(item.P) || scene.Burning(item.P.Id)) || propSharing.Feeding(item) != null : RpTheirsDoes(item, me.Address) != null) all.Add(item);
         }
         if(all.Count == 0) { rpDragPressed = 0; return false; }
         var boxes = all.Select(i => new RpPlacedPick.Box(i.DrawnAt - Vector3.Transform(i.P.Rig.Anchor * i.P.Size, i.DrawnTurn), i.DrawnTurn,
@@ -463,7 +590,7 @@ internal sealed partial class PropOffers {
         var here = on >= 0 ? all[on] : null;
         mouseBusy();
         ImGui.SetNextFrameWantCaptureMouse(true);
-        if(here is { From.Length: 0 } && rpDragPressed == 0 && scene.Fed(here.P.Id) != null) { RpFedHover(here); return true; }
+        if(here is { From.Length: 0 } && rpDragPressed == 0 && propSharing.Feeding(here) != null) { RpFedHover(here); return true; }
         // (your own flame: taken hold of, and off with it)
         if(rpDragPressed != 0 || here is { From.Length: 0 }) {
             if(rpDragPressed == 0 && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) (rpDragPressed, rpDragFrom) = (here!.P.Id, io.MousePos);
@@ -488,47 +615,38 @@ internal sealed partial class PropOffers {
     /// <summary>What a click on something a pair holds does. Null: nothing.</summary>
     private RpTheirsAct? RpTheirsDoes(RpItem item, nint me) {
         if(props.Scene is not { } scene || !propSharing.RpCanWith((nint)item.P.Owner)) return null;
-        if(RpFedAct(item, me) is { } fed) return fed;
+        var offer = propSharing.Offered(scene, item, me);
+        if(offer is PropSharing.Offer.Lips or PropSharing.Offer.Enough) return RpFedAct(item, offer == PropSharing.Offer.Enough);
+        if(offer == PropSharing.Offer.Other) return null;
         var name = RpName(item.P.Type);
         // (held out to you)
-        if(scene.OutFor(item.P.Id) is { } offer) {
-            if(offer.To != me || offer.By != null || propSharing.Taking) return null;
-            var full = propSharing.RpHandAcross(item) < 0 ? "Your hands are full." : string.Empty;
-            return PropScene.GivesOne(item.P)
+        if(offer == PropSharing.Offer.Hand) {
+            var (busy, one) = propSharing.TakeOptions(item);
+            var full = busy ? "Your hands are full." : string.Empty;
+            return one
                 ? new(name, full, new[] { ("Take one", "LMB"), ("Take all of it", "Shift + LMB"), ("No, thanks", "RMB") }, () => propSharing.RpTakeOneOf(item), () => propSharing.RpTakeIt(item), () => propSharing.RpNoThanks(item))
                 : new(name, full, new[] { ("Take it", "LMB"), ("No, thanks", "RMB") }, () => propSharing.RpTakeIt(item), null, () => propSharing.RpNoThanks(item));
         }
-        if(!propSharing.RpLetsMe(item) || item.P.Busy) return null;
-        if(PropSharing.RpLightable(item) && propDoings.RpHeldAs(me, q => q.Rig.Kind == "lighter" && (!q.Busy || scene.Burning(q.Id)) || PropDoings.RpBurnsNow(q), out _)) return new(name, string.Empty, new[] { ("Light it", "LMB") }, () => propSharing.RpLightTheirs(item));
-        if(PropSharing.RpFillable(item) && propDoings.RpHeldAs(me, q => PropSharing.RpPours(q) && !q.Busy, out var bottle)) return new($"{name}, {item.P.Fill * 100:0}%", string.Empty, new[] { ("Pour into it", "Hold LMB") }, () => propDoings.RpDo(bottle, Use.Pour, item.P.Id, fast: ImGui.GetIO().KeyShift, hold: true));
+        var use = propSharing.ForTheirs(scene, item, me);
+        if(use.Light) return new(name, string.Empty, new[] { ("Light it", "LMB") }, () => propSharing.RpLightTheirs(item));
+        if(use.Bottle is { } bottle) return new($"{name}, {item.P.Fill * 100:0}%", string.Empty, new[] { ("Pour into it", "Hold LMB") }, () => propDoings.RpDo(bottle, Use.Pour, item.P.Id, fast: ImGui.GetIO().KeyShift, hold: true));
         return null;
     }
 
     // ---- held out to you: something to click where it is
-    private readonly Dictionary<long, float> rpOffers = new();
-    private readonly HashSet<long> rpAsksLips = new();     // (which of them are held to your lips, not out to your hand)
-
-    internal void ForgetOffer(long id) { rpOffers.Remove(id); rpAsksLips.Remove(id); }
 
     /// <summary>(The UI, every frame.)</summary>
     internal void DrawRpOffers() {
-        if(props.Scene is not { } scene || !config.Enabled || GameGui.GameUiHidden || SelfActor() is not { } me || props.Count == 0) { rpOffers.Clear(); return; }
+        if(props.Scene is not { } scene || !config.Enabled || GameGui.GameUiHidden || SelfActor() is not { } me || props.Count == 0) { props.Exchanges.HideOffers(); return; }
         var k = UiScale * BubbleUsual * Math.Clamp(config.RpBubbleScale, BubbleLeast, BubbleMost);
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f);
         foreach(var item in props.All.ToArray()) {
-            var lips = item.From.Length > 0 && item.Shown && scene.Fed(item.P.Id) is { } fed && fed.To == me.Address && !fed.Yes;
-            var out_ = lips || item.From.Length > 0 && item.Shown && scene.OutFor(item.P.Id) is { } offer && offer.To == me.Address && offer.By == null && !propSharing.Taking;
-            if(lips) rpAsksLips.Add(item.P.Id); else if(out_) rpAsksLips.Remove(item.P.Id);
-            lips = rpAsksLips.Contains(item.P.Id);         // (what it was asked as, while it fades)
-            var much = rpOffers.GetValueOrDefault(item.P.Id);
-            much += ((out_ ? 1 : 0) - much) * (1 - MathF.Exp(-dt * 11));
-            if(much < .02f) { ForgetOffer(item.P.Id); continue; }
-            rpOffers[item.P.Id] = much;
+            if(propSharing.Button(scene, item, me.Address, dt) is not { } button) continue;
+            var (out_, lips, much) = button;
             if(!GameGui.WorldToScreen(item.DrawnAt + Vector3.UnitY * (.16f * item.P.Size), out var at)) continue;
             at -= new Vector2(0, BubbleSmall * .62f * k);
             var size = BubbleSmall * k * 1.25f;
-            var full = !lips && propSharing.RpHandAcross(item) < 0;
-            var one = !lips && PropScene.GivesOne(item.P);
+            var (full, one) = lips ? (false, false) : propSharing.TakeOptions(item);
             var takes = lips ? item.P.Rig.Kind == "drink" ? "Drink" : "Take a puff" : one ? "Take one" : "Take it";
             ImGui.SetNextWindowPos(at - new Vector2(size * 1.6f), ImGuiCond.Always);
             ImGui.SetNextWindowSize(new Vector2(size * 3.2f), ImGuiCond.Always);

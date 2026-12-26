@@ -33,7 +33,7 @@ public sealed partial class Plugin {
             looseModels.LooseDrop((nint)item.P.Owner, item.Slot);
             drinkColour.Forget(item.P.Id);
             propMessages.Forget(item.P.Id);
-            propSharing.ForgetFeed(item.P.Id);
+            props.Exchanges.Forget(item.P.Id);
             rpStands.Remove(item.P.Id);
             propHands.RpForgetEdit(item.P.Id);
             RpStopPlacing(item.P.Id);

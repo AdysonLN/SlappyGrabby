@@ -253,7 +253,7 @@ public sealed partial class Plugin {
         var p = item.P;
         // (aimed: their arm goes back too, that way. 2: it's on its way out of the hand)
         if(p.Wind > 0) add('w', FormattableString.Invariant($"{(p.Swung > 0 || RpSwinging(p.Id) ? 2 : 1)}:{MathF.Round(p.AimOut * 4) / 4:0.##}:{MathF.Round(p.AimUp * 4) / 4:0.##}"));
-        if(item.PassTo.Length > 0 && p.Placed) add('r', item.PassTo);   // (a ball: for whom it is)
+        if(p.Placed && props.Exchanges.PassTo(p.Id) is { Length: > 0 } to) add('r', to);   // (a ball: for whom it is)
         if(!p.Placed || p.Lies is not { } turn) return;
         if(rpFalls.TryGetValue(p.Id, out var fall) && fall.Said.Length > 0 && rpLifted != p.Id) {
             add('q', fall.Said[1..(1 + TumbleWords.Turned)]);
@@ -268,7 +268,7 @@ public sealed partial class Plugin {
     /// <summary>A pair's, that lies somewhere: there, or on its way there. False: it stands, as ever.</summary>
     private bool RpTumbleHears(RpItem item, Vector3 at, string lies, string flies) {
         var p = item.P; var id = p.Id; var run = rpRun.Things.TryGetValue(id, out var t);
-        if(item.Waits > 0 && propMessages.Tells(item.P.Id).Pass?.Length > 0) return true;   // (a ball, just caught)
+        if(props.Exchanges.Waiting(id) && propMessages.Tells(item.P.Id).Pass?.Length > 0) return true;   // (a ball, just caught)
         if(run && t!.Moving && t.B.Wakes) return true;            // (you've just set it going yourself: yours in a moment)
         // (stands again by now, over there: here it's still on the last of its way)
         if(run && t!.Moving && lies.Length == 0 && rpFalls.TryGetValue(id, out var last) && Vector3.Distance(last.Foot, at) < .3f) return true;

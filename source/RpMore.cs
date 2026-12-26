@@ -299,7 +299,7 @@ internal sealed partial class PropWords {
         // (what's not yours has no number of yours: it's called what it's called everywhere)
         if(target != 0 && props.Find(target, out var at) && at.Key.Length > 0) Add('t', at.Key);
         // (light it, pour into it: they may; who it's done with - an ident)
-        if(config.RpLetIn) Add('n', "1");
+        if(sharing.LetIn) Add('n', "1");
         if(props.Scene?.WithWhom(p.Id) is > 0 and var other && IdentOf((nint)other) is { Length: > 0 } whom) Add('u', whom);
         // (held to their lips: how many sips or puffs so far, how it's held)
         if(props.Scene?.FeedSaid(p.Id) is { } fed) Add('F', string.Create(CultureInfo.InvariantCulture, $"{fed.Goes}:{fed.Pick}"));

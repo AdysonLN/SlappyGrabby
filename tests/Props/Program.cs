@@ -664,14 +664,15 @@ internal static unsafe class Program {
         var gone = Id(Theirs(0, "rp_wine", 1));
         var left = Id(Theirs(1, "rp_cup", 2));
         // (answered, with the buttons still fading when the prop goes)
-        var fed = (HashSet<long>)h.Get("propSharing.rpFedSeen")!;
-        var lips = (HashSet<long>)h.Get("propOffers.rpAsksLips")!;
-        var offers = (Dictionary<long, float>)h.Get("propOffers.rpOffers")!;
-        foreach(var id in new[] { gone, left }) { fed.Add(id); lips.Add(id); offers[id] = .5f; }
+        var exchanges = (IDictionary)h.Get("props.Exchanges.exchanges")!;
+        foreach(var id in new[] { gone, left }) {
+            Do("props.Exchanges.FirstAnswer", id);
+            Do("props.Exchanges.Fade", id, true, true, .05f);
+        }
         Do("props.Remove", gone);
-        Check(fed.SetEquals([left]) && lips.SetEquals([left]) && offers.Count == 1 && offers.GetValueOrDefault(left) == .5f, "offers, only the other glass stays");
+        Check(exchanges.Count == 1 && exchanges[left] is { } one && Of(one, "Answered") is true && Of(one, "Lips") is true && Of(one, "Visible") is float visible && visible > 0, "offers, only the other glass stays");
         Clear();
-        Check(fed.Count == 0 && lips.Count == 0 && offers.Count == 0, "offers, all gone without another frame");
+        Check(exchanges.Count == 0, "offers, all gone without another frame");
     }
 
     // ---- how long it takes

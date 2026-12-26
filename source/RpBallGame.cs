@@ -137,7 +137,8 @@ public sealed partial class Plugin {
         var p = item.P; var goal = s.Goal; if(goal.What == RpAt.Someone && ObjectAlive(goal.Who)) to = RpChestOf(goal.Who);
         var far = Vector3.Distance(from, to); var way = SafeNormal(new Vector3(to.X - from.X, 0, to.Z - from.Z), Vector3.UnitZ); var steady = 1 - Math.Clamp((tipsiness.Drunk - .15f) / .85f, 0, 1);
         spin = p.Rig.Kind == "dart" ? Vector3.Zero : Vector3.Cross(way, Vector3.UnitY) * (goal.What == RpAt.Hoop ? 11 : -5);
-        (item.PassTo, item.Row, item.Waits) = (goal.What == RpAt.Someone && IdentOf(goal.Who) is { Length: >= 8 } ident ? ident[..8] : string.Empty, goal.What == RpAt.Hoop ? goal.Item : 0, 0); item.ForBoard = goal.What == RpAt.Board ? goal.Item : 0;
+        props.Exchanges.Thrown(p.Id, goal.What == RpAt.Someone && IdentOf(goal.Who) is { Length: >= 8 } ident ? ident[..8] : string.Empty);
+        item.Row = goal.What == RpAt.Hoop ? goal.Item : 0; item.ForBoard = goal.What == RpAt.Board ? goal.Item : 0;
         if(goal.What is RpAt.Hoop or RpAt.Board) to += BallShapes.Missed(way, far, p.Rig.Kind == "dart" ? .004f : .0025f, steady, rpLuck);   // (a hair of luck: it's the moment you pick that counts)
         return RpPlaySpeed(p, goal, from, to, s.Arc);
     }
@@ -165,7 +166,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private bool RpGameOn() { if(rpBallsWere.Count > 0) return true; foreach(var i in props.All) if(i.Waits > 0 || propMessages.Tells(i.P.Id).Pass?.Length > 0) return true; return false; }
+    private bool RpGameOn() { if(rpBallsWere.Count > 0) return true; foreach(var i in props.All) if(props.Exchanges.Waiting(i.P.Id) || propMessages.Tells(i.P.Id).Pass?.Length > 0) return true; return false; }
     /// <summary>(Every frame, after what's flying's been moved on) through a hoop, into a board, to a friend.</summary>
     private void RpGameStep(PropScene scene) {
         var now = RpClock;
@@ -188,9 +189,9 @@ public sealed partial class Plugin {
             }
         }
         // (to somebody: into their hand, if they've one for it)
-        foreach(var item in props.All) if(item.P.Rig.Kind == "ball" && item.P.Placed && item.Waits == 0 && (item.From.Length == 0 ? item.PassTo : propMessages.Tells(item.P.Id).Pass) is { Length: 8 } to && RpWhoIs(to) is var who and not 0 && Vector3.Distance(rpRun.Things.TryGetValue(item.P.Id, out var going) && going.Moving ? going.At : item.P.Grip.At, RpChestOf(who)) < .46f) (caught ??= new()).Add((item, who));
+        foreach(var item in props.All) if(item.P.Rig.Kind == "ball" && item.P.Placed && !props.Exchanges.Waiting(item.P.Id) && (item.From.Length == 0 ? props.Exchanges.PassTo(item.P.Id) : propMessages.Tells(item.P.Id).Pass) is { Length: 8 } to && RpWhoIs(to) is var who and not 0 && Vector3.Distance(rpRun.Things.TryGetValue(item.P.Id, out var going) && going.Moving ? going.At : item.P.Grip.At, RpChestOf(who)) < .46f) (caught ??= new()).Add((item, who));
         if(caught != null) foreach(var (item, who) in caught) RpCaught(scene, item, who);
-        foreach(var item in props.All) if(item.Waits > 0 && now - item.Waits > 1.1) { item.Waits = 0; item.PassTo = string.Empty; if(item.From.Length == 0 && item.P.Placed) RpDropThere(item); }
+        foreach(var item in props.All) if(props.Exchanges.WaitOver(item.P.Id, now) && item.From.Length == 0 && item.P.Placed) RpDropThere(item);
     }
     private nint RpWhoIs(string start) {
         if(MyIdent().StartsWith(start, StringComparison.Ordinal)) return SelfActor()?.Address ?? 0;
@@ -221,9 +222,9 @@ public sealed partial class Plugin {
             RpTakeUp(item, hand); return;
         }
         // (between two others: stopped there till one of them says)
-        if(item.From.Length > 0) { rpRun.Forget(id); rpBallsWere.Remove(id); item.Waits = RpClock; scene.Lie(id, RpGripOf(p, s, at, turn), at - Vector3.UnitY * TumbleWords.Under(s, turn)); return; }
+        if(item.From.Length > 0) { rpRun.Forget(id); rpBallsWere.Remove(id); props.Exchanges.Caught(id, RpClock); scene.Lie(id, RpGripOf(p, s, at, turn), at - Vector3.UnitY * TumbleWords.Under(s, turn)); return; }
         var foot = at - Vector3.UnitY * TumbleWords.Under(s, turn); var fall = RpFallOf(id);
-        rpRun.Forget(id); (item.Waits, item.Via) = (RpClock, string.Empty); propMessages.Changed(id); (fall.Pending, fall.Said, fall.Foot) = (false, "q" + RpTurnSaid(turn), foot); scene.Lie(id, RpGripOf(p, s, at, turn), foot);
+        rpRun.Forget(id); props.Exchanges.Caught(id, RpClock); item.Via = string.Empty; propMessages.Changed(id); (fall.Pending, fall.Said, fall.Foot) = (false, "q" + RpTurnSaid(turn), foot); scene.Lie(id, RpGripOf(p, s, at, turn), foot);
     }
     private void RpDropThere(RpItem item) {
         if(RpShape(item.P) is not { } s) return;

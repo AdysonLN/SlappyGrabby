@@ -523,8 +523,7 @@ public sealed partial class Plugin {
         var to = propSharing.RpGiveTo();
         foreach(var b in bubbles) {
             var item = b.Item; var here = b.Gone < 0 && !RpPlacing && !bubbleDragged;
-            var fed = here && item.From.Length == 0 && props.Scene?.Fed(item.P.Id) != null;
-            var gives = here && to != null && PropSharing.RpGives(item); var feeds = fed || here && to != null && PropSharing.RpFeedable(item) && item.P.Side != null;
+            var (gives, feeds, fed) = here ? propSharing.Giving(item, to != null) : (false, false, false);
             b.Gives += ((gives ? 1 : 0) - b.Gives) * follow(12); b.Feeds += ((feeds ? 1 : 0) - b.Feeds) * follow(12);
             // (out to its own side, further out while the others are; two of them: one over the other)
             var side = b.Slot == 0 ? -1 : 1; var two = MathF.Min(b.Gives, b.Feeds);

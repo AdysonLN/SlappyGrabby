@@ -18,7 +18,7 @@ internal sealed class PropKeys {
 // Props put down, for you and your pairs to use: hovered, they light up; a click takes one, a drag slides it along, with a bottle in
 // hand it's poured into. Whoever touched one last has it: it's theirs to tell the others of, and goes when they do. Nobody's asked and
 // nothing's waited for - two at once are told apart by a count every screen compares the same way.
-internal sealed partial class PropOwners(Settings config, PropKeys keys, Props props, PropHands propHands, PropDoings propDoings,
+internal sealed partial class PropOwners(IPropConsent consent, PropKeys keys, Props props, PropHands propHands, PropDoings propDoings,
     LooseModels looseModels, Dictionary<string, RemotePlayer> remotes, Action<long?> RpStopPlacing) {
     private readonly Dictionary<string, (int Touched, int Host)> rpNewest = new();   // (what each was last heard to be at - gone ones too: a late word brings none back)
 

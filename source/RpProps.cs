@@ -53,6 +53,7 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
 
     /// <summary>What they do together: who drinks what, what's poured where. Null: none has ever been taken. (All that's done with one is asked of it.)</summary>
     internal PropScene? Scene => scene;
+    internal PropExchanges Exchanges { get; } = new();
     internal Dictionary<long, RpItem>.ValueCollection All => items.Values;
     internal int Count => items.Count;
     internal bool Has(long id) => items.ContainsKey(id);
@@ -80,7 +81,7 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
 
     internal PropScene SceneNow() {
         if(scene != null) return scene;
-        scene = new PropScene(pack.Rigs!) { Mine = p => items.TryGetValue(p.Id, out var item) && (item.From.Length == 0 || item.LetsIn) };
+        scene = new PropScene(pack.Rigs!) { Mine = p => items.TryGetValue(p.Id, out var item) && (item.From.Length == 0 || Exchanges.LetsIn(p.Id)) };
         others.Made(scene);
         return scene;
     }
@@ -218,7 +219,7 @@ internal sealed class RpItem {
     public Dictionary<string, int>? Refused;           // (how often each pair's claim on it was refused, while you have it and they're there)
     public float Left;                                 // (put down and walked away from: how long)
     public Part[]? DrinkParts;
-    public string PassTo = string.Empty, Via = string.Empty; public double Waits; public long Row;   // (a ball: who it's thrown to, since when it waits there for them; which hoop at - RpBallGame.cs)
+    public string Via = string.Empty; public long Row;   // (a ball: which hoop at - RpBallGame.cs)
     public int Calm; public nint CalmModel; public Vector3 CalmAt; public FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[] CalmBones = [];   // (one of a lot: how long it's lain there as it is; what it was drawn with, where)
     public Part[] CalmParts = []; public AsIs CalmAs; public int CalmFor;   // (...and how it was as that began: RpCalm.cs)
     public Vector3 LevelUp; public float LevelFill = -1;   // (which way up its drink was last levelled for, how full)
@@ -233,8 +234,6 @@ internal sealed class RpItem {
     public readonly IceInGlass Ice = new();
     public float Stands, StrawBy;                      // (put down: its saucer in under it; which way round its straw is)
     public bool Flipped, Spilling, Dropped;            // (a glass turned over: its drink running out - and what floated in it gone too)
-    public bool LetsIn; public float SwellFrom;         // (a pair's: they let you light it, pour into it; how big it was in the hand it's come from)
-    public bool Passed; public SlappyProps.Pose? Slid; public float Slides;   // (out of another hand just now: where it was in this one, how far on from that - RpSharingHold.cs)
     public bool Fresh;                                 // (just out of its pack, not lit yet)
     public string Has = string.Empty; public float PutBy = -1;   // (a lent one: what's in it; put by where it was got from - for so long, seconds)
     public bool Lent;                                  // (a lighter only there to light one with: put away after)
@@ -249,9 +248,6 @@ internal sealed class RpItem {
     public float Idle = 1;                             // (not doing anything: turned as you've set it)
     public float Life = 1;                             // (a pair's: how much it moves by itself, as they've set it)
     public bool Resize;                                // (its holder's another body: as big as that has it)
-
-    /// <summary>As big as the hand that has it now is used to: over to that as it's taken hold of anew.</summary>
-    internal float Swell => Slid == null || SwellFrom <= 0 || P.Size <= 0 ? 1 : 1 + (SwellFrom / P.Size - 1) * (1 - SmoothStep(Math.Clamp(Slides, 0, 1)));
 
     /// <summary>All of how it is that its own moving parts don't tell.</summary>
     internal readonly record struct AsIs(float Fill, float Size, float Show, float Swell, float Stands, float Straw, int Pose, int Tops, bool Ice, bool Dropped, SlappyProps.Pose Grip);

@@ -397,6 +397,7 @@
   IdleFaces
   IdleLids
   IdlePose
+  IPropConsent
   Jets
   Jiggles
   JitterWatch
@@ -487,6 +488,7 @@
   PropCalm
   PropDoings
   PropEffects
+  PropExchanges
   PropFaces
   PropFiles
   PropFlash
