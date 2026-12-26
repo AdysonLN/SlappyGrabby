@@ -112,6 +112,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly FilesAhead filesAhead = new();
     private readonly Grips grips = new();
     private readonly Crouching crouching;
+    private readonly CarryPoser carryPoser;
     private readonly Carrying carrying;
     private readonly CameraZoom cameraZoom;
     private readonly PovHead povHead;
@@ -192,11 +193,14 @@ public sealed partial class Plugin : IDalamudPlugin {
         store = new SettingsStore(Interface.ConfigFile.FullName, () => actorSettings!.ToSave(), SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
         holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld));
-        carrying = new Carrying(mainConfig, scene, holds, remotes, byIdent,
-            new(RemoteFor, IdentOf, NameOf, PairUidHere, who => companions!.PairOfCopy(who), GposeCopyOf, who => companions!.RealOf(who), who => companions!.IsNpcCopy(who), who => companions!.CopyOf(who, swappedOnly: true), LedKey, LocalOne, IsPlayer, SelfRiding, () => NoFollowHere, () => tailDrag?.Name),
+        carryPoser = new CarryPoser(scene, new(who => companions!.PairOfCopy(who), GposeCopyOf, who => companions!.CopyOf(who, swappedOnly: true)),
+            new(CarryPhoneSide, who => phonePlaced.TryGetValue(who, out var placed) ? placed : null, PlacePhone, NoteLowered),
+            () => handPoser!, FightRestBones);
+        carrying = new Carrying(mainConfig, scene, holds, remotes, byIdent, carryPoser,
+            new(RemoteFor, IdentOf, NameOf, PairUidHere, who => companions!.PairOfCopy(who), who => companions!.RealOf(who), who => companions!.IsNpcCopy(who), LedKey, LocalOne, IsPlayer, SelfRiding, () => NoFollowHere, () => tailDrag?.Name),
             new(CarryWhitelisted, OnceOn, (remote, name, message) => ConsentPrompt("carry", remote, name, message), AutoPrefMakeForUid,
                 LewdOk, uid => lewdDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow, LewdAlways, uid => lewdOnce.Add(uid), (uid, until) => lewdDenied[uid] = until),
-            Save, CarryReachLog);
+            Save);
         actorSettings = new ActorSettings(mainConfig, scene, RemoteFor, RebuildStyle);
         weaponFollow = new WeaponFollow(scene, Time, ex => frameLists?.Bones.Say("weapons couldn't be noted", "weapons", ex));
         names = new Names(NameOf, actor => companions!.PairOfCopy(actor), LogActor, LogPair);
@@ -208,7 +212,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         unsafe {
             cages = new Cages(() => mainConfig.Cages, RemoteFor, who => SceneMode && actorSettings.Own(who) is { } own ? own : null, SettingsFor, HipFrame);
             leaning = new Leaning(crouching, scene, new(LipsClicked, who => SelfActor() is { } me && me.Address == who ? hands : RemoteFor(who)?.Hands, scene.InCarryPose),
-                new(LeanLegs, CarryReachOnce, KissDone), Time);
+                new(LeanLegs, carryPoser.CarryReachOnce, KissDone), Time);
         }
         SkinMoves moves;
         unsafe { moves = new() { Crouched = crouching.Shifts, CrouchedHung = crouching.Hung, PhoneDrawn = PhoneDrawn, PhoneHung = PhoneHungShift }; }

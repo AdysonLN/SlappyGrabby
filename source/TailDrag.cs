@@ -59,7 +59,7 @@ public sealed partial class Plugin {
         var pair = !LocalOne(who) && IsPlayer(who);
         if(pair && RemoteFor(who) is not { Owner: not 0 }) { Say("[Slappy & Grabby] other players: only your pairs can be dragged by the tail."); return; }
         if(TouchRefused(who)) { Say($"[Slappy & Grabby] {NameOf(who)} has Touch off for you - no hand of yours lands on them."); return; }
-        var shown = carrying.CarryShown(who);   // (the one drawn for them: a copy, if one stands in)
+        var shown = carryPoser.CarryShown(who);   // (the one drawn for them: a copy, if one stands in)
         if(!HasTailMesh(shown)) {
             // (their skin not read yet: nothing known of a tail - asked for just now)
             if(Skin(shown) == null && !tailKnown.ContainsKey(shown)) Say($"[Slappy & Grabby] can't see {NameOf(who)}'s tail yet - try again in a moment.");

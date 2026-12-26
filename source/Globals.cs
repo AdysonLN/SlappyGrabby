@@ -86,3 +86,4 @@ global using static GrabbySlappy.DuoRules;
 global using static GrabbySlappy.Toggles;
 global using static GrabbySlappy.WindowScale;
 global using static GrabbySlappy.Carrying;
+global using static GrabbySlappy.CarryPoser;

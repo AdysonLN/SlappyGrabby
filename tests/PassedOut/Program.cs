@@ -219,7 +219,7 @@ internal static class Program {
         Hears("{\"v\":1,\"h\":[],\"rpo\":[2,1,0,10,0.2]}");
         Frame();
         Check("a pair says so: they're out, and only they're guarded", Out(Pal) && Guarded(Pal) && !Out(Me) && !Guarded(Me));
-        Check("...and nobody carries them the one way", !(bool)h.Call("CarryKindOk|carrying.CarryKindOk", Kind("UpsideDown"), Me.Address, Pal.Address)! && (bool)h.Call("CarryKindOk|carrying.CarryKindOk", 0, Me.Address, Pal.Address)!);
+        Check("...and nobody carries them the one way", !(bool)h.Call("CarryKindOk|carryPoser.CarryKindOk", Kind("UpsideDown"), Me.Address, Pal.Address)! && (bool)h.Call("CarryKindOk|carryPoser.CarryKindOk", 0, Me.Address, Pal.Address)!);
         Hears("{\"v\":1,\"h\":[],\"rpo\":[0,0.4]}");
         Frame();
         Check("...and up again", !Out(Pal) && !Guarded(Pal) && MathF.Abs((float)Headless.Field(Remote.GetType(), "OutWave")!.GetValue(Remote)! - .4f) < 1e-4f);

@@ -31,7 +31,7 @@ internal static class CarryData {
         public Quaternion[] Carried = System.Array.Empty<Quaternion>(), Carrier = System.Array.Empty<Quaternion>();
         public Quaternion[]?[] CarriedFingers = System.Array.Empty<Quaternion[]?>(), CarrierFingers = System.Array.Empty<Quaternion[]?>();   // (left, right - null: that hand just hangs)
         // (taken straight from a posed pair: each bone's turn in the model, by name - made into the turns above against
-        // each skeleton's own rest when first put on one: Carry.cs CarryRawFor)
+        // each skeleton's own rest when first put on one: CarryPoser.cs CarryRawFor)
         public System.Collections.Generic.Dictionary<string, Quaternion>? RawCarried, RawCarrier;
         public string[]? RawOnly;   // (only the bones starting so taken from the posed pair - the rest of that body straight, as at rest)
         public Vector3 SeatModel;   // (with SeatJoint, from a posed pair: the hips from that joint in the carrier's model axes, metres at carrier size 1 - made into SeatAt per skeleton)
@@ -228,7 +228,7 @@ new Pose {
 
     // (stood on the carrier's shoulders: from a posed pair - only the rider's legs, straight, the feet on the shoulders;
     // the rest of the rider and all of the carrier left as animated - but the rider's pelvis held still on the hips, so an
-    // emote's sway of the hips doesn't swing the legs off the shoulders. Placed by the carrier's shoulders - Carry.cs)
+    // emote's sway of the hips doesn't swing the legs off the shoulders. Placed by the carrier's shoulders - CarryPoser.cs)
     private static readonly Pose StandOnShouldersPose =
 new Pose {
                 RestJoint = new[] { "", "" }, RestAt = new Vector3[] { new(0f, 0f, 0f), new(0f, 0f, 0f) },

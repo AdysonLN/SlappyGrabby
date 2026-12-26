@@ -12,6 +12,25 @@ using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
 
+/// <summary>Where the holding hands go, for one carry - worked out once by the one who carries (the spots found on
+/// the other's actual skin) and sent along, so nobody else has to: each spot by the joint of the body it's on, from
+/// that joint in the joint's own turned axes (that body's own units), and which way the skin faces there.
+/// 0, 1: the carrier's left / right hand, on the carried one. 2, 3: the carried one's left / right, on the carrier.</summary>
+internal sealed class CarryFit {
+    public int Kind = -1;
+    public bool Near;          // (the joints: as solved the same size - else: as solved with the bigger carrier)
+    public bool Snapped;       // (found on the skin - not just the pose's own spots)
+    public float T;
+    public nint Carrier, Carried;
+    public long TriedAt;
+    public Vector3 Turn;       // (...and turned: tipped forward/back, turned left/right, rolled - degrees, the carrier's axes, round their hips)
+    public Vector3 Nudge;      // (the carried one moved off where the way of carrying has them: to the carrier's left, up, forward - metres; as the carrier set it)
+    public readonly string[] Joint = { string.Empty, string.Empty, string.Empty, string.Empty };
+    public readonly Vector3[] At = new Vector3[4], Out = new Vector3[4];
+}
+
+internal readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, float Weight, float T, float Size, bool Drag, Vector3 DragAt, Quaternion DragTurn, bool Loose, CarryFit? Fit);
+
 // Carrying a pair: /slappy carry (them targeted) picks them up - once they've said yes; the same again puts them down
 // (or, carried: gets you down). /slappy cpose, carrying: the next way of carrying (CarryData.cs - bridal, piggyback,
 // lifted in front, over the shoulder, under the arm, by the legs, dragged, sat on the shoulders).
@@ -42,94 +61,14 @@ namespace GrabbySlappy;
 // arms hold the first) - and someone carried can carry others in turn. Never in a duty, PvP or GPose; players:
 // only pairs who said yes; NPCs: anyone with a person's body (on your screen only).
 internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
-    Carrying.CarryPeople people, Carrying.CarryPermissions consent, Action Save, Action<double> CarryReachLog) {
+    CarryPoser poser, Carrying.CarryPeople people, Carrying.CarryPermissions consent, Action Save) {
     internal delegate string? CarryPairUid(string ident, out string why);
     internal sealed record CarryPeople(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf, CarryPairUid PairUidHere,
-        Func<nint, nint> PairOfCopy, Func<nint, nint> GposeCopyOf, Func<nint, nint> RealOf, Func<nint, bool> IsNpcCopy, Func<nint, nint> SwappedCopyOf, Func<nint, nint> LedKey,
+        Func<nint, nint> PairOfCopy, Func<nint, nint> RealOf, Func<nint, bool> IsNpcCopy, Func<nint, nint> LedKey,
         Func<nint, bool> LocalOne, Func<nint, bool> IsPlayer, Func<bool> SelfRiding, Func<bool> NoFollowHere, Func<string?> Dragging);
     internal sealed record CarryPermissions(Func<string, bool> CarryWhitelisted, Func<char, string, bool, bool> OnceOn,
         Func<RemotePlayer, string, string, ConsentChoice> Prompt, Func<string, string, AutoPairPref?> AutoPrefMakeForUid,
         Func<string, bool> LewdOk, Func<string, bool> LewdDenied, Action<string, string> LewdAlways, Action<string> LewdOnce, Action<string, DateTime> DenyLewd);
-
-    /// <summary>Where the holding hands go, for one carry - worked out once by the one who carries (the spots found on
-    /// the other's actual skin) and sent along, so nobody else has to: each spot by the joint of the body it's on, from
-    /// that joint in the joint's own turned axes (that body's own units), and which way the skin faces there.
-    /// 0, 1: the carrier's left / right hand, on the carried one. 2, 3: the carried one's left / right, on the carrier.</summary>
-    internal sealed class CarryFit {
-        public int Kind = -1;
-        public bool Near;          // (the joints: as solved the same size - else: as solved with the bigger carrier)
-        public bool Snapped;       // (found on the skin - not just the pose's own spots)
-        public float T;
-        public nint Carrier, Carried;
-        public long TriedAt;
-        public Vector3 Turn;       // (...and turned: tipped forward/back, turned left/right, rolled - degrees, the carrier's axes, round their hips)
-        public Vector3 Nudge;      // (the carried one moved off where the way of carrying has them: to the carrier's left, up, forward - metres; as the carrier set it)
-        public readonly string[] Joint = { string.Empty, string.Empty, string.Empty, string.Empty };
-        public readonly Vector3[] At = new Vector3[4], Out = new Vector3[4];
-    }
-
-    /// <summary>The pose's own spot for one holding hand (0-3 as CarryFit): the joint, and the palm from it in metres of the pose's.</summary>
-    internal static (string Joint, Vector3 At) CarryNominal(int kind, int spot, bool near, float t) {
-        var same = CarryData.Poses[kind][0];
-        var tall = CarryData.Poses[kind][1];
-        var (joints0, at0, joints1, at1) = spot < 2 ? (same.HoldJoint, same.HoldAt, tall.HoldJoint, tall.HoldAt) : (same.RestJoint, same.RestAt, tall.RestJoint, tall.RestAt);
-        var side = spot & 1;
-        // (lifted in front by a carrier a good deal bigger: their back's too broad to get the arms round - the carried
-        // one's hands go on top of the carrier's shoulders instead, each on the one in front of it)
-        if(kind == CarryData.InFront && spot >= 2 && !near) return (side == 0 ? "j_ude_a_r" : "j_ude_a_l", new Vector3(side == 0 ? 0.02f : -0.02f, 0.05f, 0f));
-        if(side >= joints0.Length || side >= joints1.Length || side >= at0.Length || side >= at1.Length) return (string.Empty, default);
-        var joint = near ? joints0[side] : joints1[side];
-        if(joint.Length == 0) return (string.Empty, default);
-        // (solved on the same joint at both sizes: in between - else the nearer size's as it is)
-        return (joint, joints0[side] == joints1[side] ? Vector3.Lerp(at0[side], at1[side], t) : near ? at0[side] : at1[side]);
-    }
-
-    /// <summary>Your carry's hands, fitted (again when the way of carrying, the sizes or the bodies change - and till both
-    /// skins have been read). No pose yet: leave the old fit alone.</summary>
-    private CarryFit? CarryFitUpdate(nint carrier, nint carried, int kind, CarryFit? fit) {
-        if(!carryEase.TryGetValue((carrier, carried), out var e) || !(e.W > 0)) return null;
-        // (a way with no hands on the other: nothing to fit - kept only for where the carried one's moved to, the sliders)
-        if(!CarryData.ByGrab[kind]) {
-            if(fit == null || fit.Kind != kind || fit.Carrier != e.Carrier || fit.Carried != e.Carried)
-                return new CarryFit { Kind = kind, Near = e.T < 0.5f, T = e.T, Carrier = e.Carrier, Carried = e.Carried, TriedAt = Environment.TickCount64, Snapped = true };
-            return fit;
-        }
-        var now = Environment.TickCount64;
-        var stale = fit == null || fit.Kind != kind || fit.Carrier != e.Carrier || fit.Carried != e.Carried || MathF.Abs(fit.T - e.T) > 0.12f;
-        if(!stale && (fit!.Snapped || now - fit.TriedAt < 500)) return fit;
-        var made = new CarryFit { Kind = kind, Near = e.T < 0.5f, T = e.T, Carrier = e.Carrier, Carried = e.Carried, TriedAt = now, Snapped = true };
-        for(var spot = 0; spot < 4; spot++) {
-            var (joint, nominal) = CarryNominal(kind, spot, made.Near, e.T);
-            if(joint.Length == 0) continue;
-            var on = spot < 2 ? e.Carried : e.Carrier;            // (whose body the spot is on)
-            var at = nominal * (spot < 2 ? e.DUnit : e.KUnit);    // (in that body's own units)
-            var facing = SafeNormal(at, Vector3.UnitZ);
-            if(Skin(on) is { } cloud && cloud.Vertices.Count > 0 && cloud.Rest.TryGetValue(joint, out var rest)) {
-                // the skin nearest where the pose has the palm (the body at rest: the joint's turned axes are the model's own there)
-                var want = rest.At + at;
-                var best = float.MaxValue;
-                SkinVertex? found = null;
-                foreach(var v in cloud.Vertices) {
-                    var far = Vector3.DistanceSquared(v.Rest, want);
-                    if(far < best) { best = far; found = v; }
-                }
-                // (only skin right by where the pose has the palm: further off it's some other part - the pose's own spot stays)
-                var near = 0.06f * (spot < 2 ? e.DUnit : e.KUnit);
-                var moved = MathF.Sqrt(best);
-                var took = found != null && moved < near;
-                Log.Information($"[carry] fit {new OurText(CarryData.Names[kind])} spot {spot} on {joint}: pose ({at.X:0.000}, {at.Y:0.000}, {at.Z:0.000}), nearest skin {moved:0.000} off{(took ? " - taken" : " - too far, pose's kept")}");
-                if(took) { at = found!.Rest - rest.At; facing = SafeNormal(found.RestNormal, facing); }
-            } else {
-                made.Snapped = false;
-                RequestSkin(on);
-                if(fit == null || stale) Log.Information($"[carry] fit {new OurText(CarryData.Names[kind])} spot {spot} on {joint}: no skin read yet - the pose's own spot for now");
-            }
-            made.Joint[spot] = joint;
-            made.At[spot] = at;
-            made.Out[spot] = facing;
-        }
-        return made;
-    }
 
     /// <summary>One you carry (or have asked to).</summary>
     internal sealed class CarryOne {
@@ -158,11 +97,6 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     private bool carryAskingLewd;             // (...said yes to, but not to the 18+ way of it)
     private bool carryAskingByTail;           // (...to drag you along by your tail, not to carry you - TailDrag.cs)
 
-    internal readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, float Weight, float T, float Size, bool Drag, Vector3 DragAt, Quaternion DragTurn, bool Loose, CarryFit? Fit);
-    private sealed class CarryEase { public int Kind; public float W, DragFloor, DragYaw, T, KUnit, DUnit; public nint Carrier, Carried; public bool DragOn, DragYawOn; public Vector3 DragAt; public CarryFit? Fit; }
-    private readonly Dictionary<(nint, nint), CarryEase> carryEase = ByAddress.Map<(nint, nint), CarryEase>(k => k.Item1, k => k.Item2);
-
-    internal const float CarryLooseWithin = 18f;   // (metres from the camera)
     private const float CarryPickUpWithin = 2f;   // (how close you have to stand to pick someone up)
 
     internal int CarryCount => carries.Count;   // (including the ones still asked about)
@@ -329,10 +263,6 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         }
         Say($"[Slappy & Grabby] {one.Name}: {CarryData.Names[one.Kind]}.");
     }
-
-    /// <summary>A way of carrying these two may be posed in: the 18+ one never with a Lalafell, whichever way round.</summary>
-    internal static bool CarryKindOk(int kind, nint carrier, nint carried) =>
-        kind != CarryData.UpsideDown || (carrier != 0 && carried != 0 && !DrawnLalafell(carrier) && !DrawnLalafell(carried) && !PassedOut.Is(carrier) && !PassedOut.Is(carried));
 
     /// <summary>/slappy cpose, carrying: the next way of carrying - the one of yours you've targeted, else the first.
     /// False: no carrying going on.</summary>
@@ -576,19 +506,13 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
 
     // ---------------------------------------------------------------- every frame (UI)
 
-    internal readonly record struct ActiveCarry(nint Carrier, nint Carried, int Kind, CarryFit? Fit);
     internal readonly record struct CarryRequests(nint By, int Slot, string Asking, bool Lewd);
-
-    internal void ClearCarryPoses() {
-        scene.Publish(Carries.None);
-        carryEase.Clear();
-    }
 
     internal void CarryWithoutPlayer() {
         EndCarryFollow();
         carryAsking = string.Empty;
         foreach(var c in carries) c.On = false;
-        ClearCarryPoses();
+        poser.ClearCarryPoses();
     }
 
     internal void FindMyCarries(nint self, string mine, bool off, double now, List<ActiveCarry> active) {
@@ -710,52 +634,22 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
 
     internal void UpdateCarryPoses(nint self, double now, float dt, List<ActiveCarry> active) {
         using var lent = Spare.List(out List<CarryPair> next);
-        EaseCarries(now, dt, active, next);
+        poser.EaseCarries(now, dt, active, next);
         CarryHandFits(self);
         scene.Publish(Carries.Of(scene.Carries, next.Count > 1 ? OrderedCarries(next) : next));
-    }
-
-    private void EaseCarries(double now, float dt, List<ActiveCarry> active, List<CarryPair> next) {
-        // who's posed, and how far into it: eased in once they're close, out as it ends - one way of carrying eased out
-        // before the next comes in
-        foreach(var (carrier, carried, wantKind, fit) in active) {
-            // (the 18+ way with a Lalafell either way round - from a pair, say: carried as a bride instead)
-            var kind = CarryKindOk(wantKind, carrier, carried) ? wantKind : 0;
-            var key = (carrier, carried);
-            if(!carryEase.TryGetValue(key, out var e)) carryEase[key] = e = new CarryEase { Kind = kind };
-            e.Fit = fit != null && fit.Kind == kind ? fit : null;
-            e.Carrier = CarryShown(carrier);
-            e.Carried = CarryShown(carried);
-            // (picked up from close by; once carried, their own character may be a good way behind - it follows a moment late)
-            var near = Root(e.Carrier, out var a, out _, out _) && Root(e.Carried, out var b, out _, out _) && Vector3.Distance(a, b) < (e.W > 0 ? 14f : 4f);
-            if(e.Kind != kind) { e.W -= dt / 0.2f; if(e.W <= 0) { e.W = 0; e.Kind = kind; } }
-            else e.W = Math.Clamp(e.W + (near ? dt / 0.45f : -dt / 0.3f), 0f, 1f);
-            if(e.W > 0 && CarryMeasure(e, dt, out var made)) next.Add(made);
-        }
-        if(carryEase.Count > active.Count) {
-            using var keys = Spare.List(carryEase.Keys, out var easing);
-            foreach(var key in easing) {
-                if(active.Any(x => x.Carrier == key.Item1 && x.Carried == key.Item2)) continue;
-                var e = carryEase[key];
-                e.W -= dt / 0.3f;
-                if(e.W <= 0 || !Presence.Has(e.Carrier) || !Presence.Has(e.Carried)) { carryEase.Remove(key); continue; }
-                if(CarryMeasure(e, dt, out var made)) next.Add(made);
-            }
-        }
-        CarryReachLog(now);
     }
 
     private void CarryHandFits(nint self) {
         // (GPose's own: the same - and moved / turned as its row's sliders have it)
         foreach(var c in sceneCarries)
-            if(CarryFitUpdate(c.Carrier, c.Carried, c.One.Kind, c.One.Fit) is { } posed) {
+            if(poser.CarryFitUpdate(c.Carrier, c.Carried, c.One.Kind, c.One.Fit) is { } posed) {
                 c.One.Fit = posed;
                 posed.Nudge = c.Nudge;
                 posed.Turn = c.Turn;
             }
         // (yours: where the holding hands go, worked out here - once - and sent along)
         foreach(var one in carries)
-            if(one.On && CarryFitUpdate(self, one.Target, one.Kind, one.Fit) is { } mine) {
+            if(one.On && poser.CarryFitUpdate(self, one.Target, one.Kind, one.Fit) is { } mine) {
                 one.Fit = mine;
                 if(CarryNudgeAt(one.Slot, one.Kind) is >= 0 and var nudgeAt) { mine.Nudge = CarryNudges[nudgeAt]; mine.Turn = CarryTurns[nudgeAt]; }
             }
@@ -778,75 +672,6 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         return next.OrderBy(Depth).ToList();
     }
 
-    /// <summary>One pair as it's to be posed this frame: how much bigger the carrier is (between the two solved sizes), the
-    /// carrier's size against the pose's - and, dragged, where on the ground the carried one lies now.</summary>
-    private unsafe bool CarryMeasure(CarryEase e, float dt, out CarryPair made) {
-        made = default;
-        var kPose = Pose(e.Carrier, out _);
-        var dPose = Pose(e.Carried, out _);
-        if(kPose == null || dPose == null || kPose->Skeleton == null || dPose->Skeleton == null) return false;
-        if(!Root(e.Carrier, out var kAt, out var kTurn, out var kScale) || !Root(e.Carried, out _, out _, out var cScale)) return false;
-        int kHara = BoneIndex(BodyFor(e.Carrier), kPose, "n_hara"), dHara = BoneIndex(BodyFor(e.Carried), dPose, "n_hara");
-        if(kHara < 0 || dHara < 0 || kHara >= kPose->Skeleton->ReferencePose.Length || dHara >= dPose->Skeleton->ReferencePose.Length) return false;
-        // (by where each one's hips stand)
-        var kHigh = kPose->Skeleton->ReferencePose[kHara].Translation.Y;
-        var dHigh = dPose->Skeleton->ReferencePose[dHara].Translation.Y;
-        if(!(kHigh > 0.05f) || !(dHigh > 0.05f)) return false;
-        var kSize = kHigh / CarryData.CarrierHipsHigh;                      // (the carrier's own units per metre of the pose's)
-        var dSize = dHigh / CarryData.CarriedHipsHigh * cScale.Y;           // (the carried one, world, against the pose's)
-        var t = Math.Clamp((kSize * kScale.Y / dSize - 1) / 0.3f, 0f, 1f);
-        if(!float.IsFinite(t) || !float.IsFinite(dSize)) return false;
-        e.T = t; e.KUnit = kSize; e.DUnit = dHigh / CarryData.CarriedHipsHigh;
-        var drag = e.Kind == CarryData.Dragged;
-        Vector3 dragAt = default;
-        var dragTurn = Quaternion.Identity;
-        if(!drag) { e.DragOn = false; e.DragYawOn = false; }
-        else {
-            var same = CarryData.Poses[e.Kind][0];
-            var tall = CarryData.Poses[e.Kind][1];
-            var grip = Vector3.Lerp(same.Grip, tall.Grip, t) * dSize;
-            var reach = MathF.Max(0.2f, MathF.Sqrt(grip.X * grip.X + grip.Z * grip.Z));
-            // the ankle they hold (the carrier's right), as it moves
-            var ankle = ModelPoint(e.Carrier, BodyFor(e.Carrier), "j_asi_d_r", out var ankleAt) ? kAt + Vector3.Transform(ankleAt * kScale, kTurn) : kAt;
-            if(!e.DragOn || Vector3.Distance(e.DragAt, ankle) > 5f) {
-                // (to begin with: straight out behind the carrier)
-                e.DragAt = ankle + SafeNormal(Horizontal(Vector3.Transform(-Vector3.UnitZ, kTurn)), -Vector3.UnitZ) * reach;
-                e.DragFloor = kAt.Y;
-                e.DragOn = true;
-                e.DragYawOn = false;
-            }
-            // a trailer: pulled along only once the ankle is further off than they reach - and pushed back, not walked
-            // through, when the carrier backs onto them
-            var away = Horizontal(e.DragAt - ankle);
-            var far = away.Length();
-            // (not snapped there: hauled, quickly - their arms take up the difference)
-            var hauled = e.DragAt;
-            if(far > reach) hauled = ankle + away / far * reach;
-            else if(far < reach * 0.6f) hauled = ankle + (far > 0.01f ? away / far : SafeNormal(Horizontal(Vector3.Transform(-Vector3.UnitZ, kTurn)), -Vector3.UnitZ)) * reach * 0.6f;
-            e.DragAt += Horizontal(hauled - e.DragAt) * (1 - MathF.Exp(-dt * 16));
-            // (never left further behind than their arms can make up)
-            var left = Horizontal(e.DragAt - ankle);
-            if(left.Length() > reach * 1.12f) e.DragAt = ankle + left / left.Length() * reach * 1.12f;
-            // on the ground under them (eased over steps)
-            var floor = FloorUnder(new Vector3(e.DragAt.X, kAt.Y, e.DragAt.Z), kAt.Y) is { } ground && MathF.Abs(ground - kAt.Y) < 1.5f ? ground : kAt.Y;
-            e.DragFloor += (floor - e.DragFloor) * (1 - MathF.Exp(-dt * 10));
-            dragAt = new Vector3(e.DragAt.X, e.DragFloor + (same.HipsHigh + (tall.HipsHigh - same.HipsHigh) * t) * dSize, e.DragAt.Z);
-            // turned so the way from their hips to their grip points at the ankle
-            var toAnkle = Horizontal(ankle - e.DragAt);
-            var yaw = toAnkle.Length() > 0.01f ? MathF.Atan2(toAnkle.X, toAnkle.Z) - MathF.Atan2(grip.X, grip.Z) : e.DragYaw;
-            // (swung round to it, not snapped: the body's long, and on the ground)
-            e.DragYaw = e.DragYawOn ? e.DragYaw + WrapPi(yaw - e.DragYaw) * (1 - MathF.Exp(-dt * 9)) : yaw;
-            e.DragYawOn = true;
-            yaw = e.DragYaw;
-            dragTurn = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw) * Quaternion.Slerp(same.HipsTurn, tall.HipsTurn, t));
-            if(!float.IsFinite(dragAt.X) || !float.IsFinite(dragAt.Y) || !float.IsFinite(dragAt.Z) || !float.IsFinite(dragTurn.W)) return false;
-        }
-        // (what hangs loose only swings near the camera - further off, the pose as it is)
-        var loose = !CameraPosition(out var camera) || Vector3.Distance(camera, kAt) < CarryLooseWithin;
-        made = new CarryPair(e.Carrier, e.Carried, e.Kind, SmoothStep(e.W), t, kSize, drag, dragAt, dragTurn, loose, e.Fit);
-        return true;
-    }
-
     /// <summary>A body the poses fit: a person's skeleton (hips, a chest, arms).</summary>
     private unsafe bool CarryBodyOk(nint actor) {
         var pose = Pose(actor, out _);
@@ -859,19 +684,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     internal void CarryRetarget(nint from, nint to) {
         if(!people.IsNpcCopy(to)) return;
         foreach(var c in carries) if(c.Target == from) c.Target = to;
-        RetargetCarryPose(from, to);
-    }
-
-    private void RetargetCarryPose(nint from, nint to) {
-        foreach(var key in carryEase.Keys.ToArray())
-            if(key.Item2 == from) { carryEase[(key.Item1, to)] = carryEase[key]; carryEase.Remove(key); }
-    }
-
-    /// <summary>The one drawn for a character: the copy standing in for them (a pair led by the hand, the one leading you), else them.</summary>
-    internal nint CarryShown(nint actor) {
-        var real = people.PairOfCopy(actor) is var r and not 0 ? r : actor;
-        if(Client.IsGPosing && people.GposeCopyOf(real) is var inGpose and not 0) return inGpose;   // (GPose: its actor for them)
-        return people.SwappedCopyOf(real) is var copy and not 0 ? copy : real;
+        poser.RetargetCarryPose(from, to);
     }
 
     private void DrawCarryPrompt() {

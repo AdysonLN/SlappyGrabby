@@ -98,6 +98,8 @@
   PerfRecord.cs
 2 Scene:
   Carries
+  CarryFit
+  CarryPair
   DpsLink
   DpsLinks
   Fact
@@ -120,6 +122,8 @@
   BoneMath
   BoneShape
   BoneSpring
+  CarryData
+  CarrySkeleton
   CreatureSkins
   DangleJoints
   DrawnBone
@@ -264,8 +268,8 @@
   CameraWay
   CameraZoom
   CammyFreeCam
-  CarryData
   Carrying
+  CarryPoser
   CleanOf
   Companions
   Contact
@@ -892,6 +896,7 @@ plain data, read once from a file or a model and then only asked:
   ZoneDef
 plain data, what is known of a skeleton, a body or a skin (docs/refactor/architecture.md, rule 15):
   Body
+  CarrySkeleton
   CreatureSkins.CreatureCloud
   DroolMesh.DroolSurface
   KeptSkin
@@ -909,7 +914,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
 plain data, handed from one to another:
   ActorLook
   BodyRoom
-  Carrying.CarryFit
+  CarryFit
   Carrying.SceneCarry
   CumStrand
   DripPool

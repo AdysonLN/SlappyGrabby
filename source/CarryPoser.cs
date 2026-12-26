@@ -7,7 +7,216 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+internal sealed class CarrySkeleton(int ways) {
+    public int Count, Hara = -1, Kosi = -1, Chest = -1;
+    public readonly Dictionary<string, int> Named = new();
+    public readonly (int Bone, int Tip)[][] Dangle = new (int Bone, int Tip)[ways][];   // (per way of carrying: the bones that dangle, and what each one's end is)
+    public readonly int[][] DangleSlot = new int[ways][];
+    public readonly bool[]?[] PhoneKeep = new bool[]?[2];   // (left, right: that arm, and the neck and head - what a phone in that hand poses)
+    public readonly bool[]?[] Arm = new bool[]?[2];   // (left, right: the bones of that arm)
+    public bool[]? FreeLeftArm, FreeRightArm;   // (the carrier's arm that holds nothing, under the arm)
+    public readonly bool[][] Free = new bool[ways][];   // (per way of carrying: the carried one's bones left to the game)
+    public int[] Data = Array.Empty<int>(), Finger = Array.Empty<int>(), Hand = Array.Empty<int>();
+    public byte[] Side = Array.Empty<byte>();
+    public bool[] Rest = Array.Empty<bool>(), Upper = Array.Empty<bool>(), Head = Array.Empty<bool>(), Spine = Array.Empty<bool>(), Chain = Array.Empty<bool>();
+    public bool[] Tail = Array.Empty<bool>();   // (n_sippo_ / j_sippo_: never posed on the one who carries)
+    public readonly Dictionary<CarryData.Pose, CarryData.Pose> RawCarrier = new(), RawCarried = new();   // (a posed pair's pose, made for this skeleton - CarryRawFor)
+}
+
+internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, CarryPoser.CarryPhones phones, Func<HandPoser> handPoser, string[] restBones) {
+    internal sealed record CarryCopies(Func<nint, nint> PairOfCopy, Func<nint, nint> GposeCopyOf, Func<nint, nint> SwappedCopyOf);
+    internal sealed record CarryPhones(Func<nint, int> Side, Func<nint, (nint Phone, Vector3 At, Quaternion Turn)?> Placed,
+        Func<nint, nint, Vector3, Quaternion, bool> Place, Action<nint, HashSet<int>> NoteLowered);
+
+    internal readonly record struct ActiveCarry(nint Carrier, nint Carried, int Kind, CarryFit? Fit);
+    private sealed class CarryEase { public int Kind; public float W, DragFloor, DragYaw, T, KUnit, DUnit; public nint Carrier, Carried; public bool DragOn, DragYawOn; public Vector3 DragAt; public CarryFit? Fit; }
+    private readonly Dictionary<(nint, nint), CarryEase> carryEase = ByAddress.Map<(nint, nint), CarryEase>(k => k.Item1, k => k.Item2);
+
+    internal const float CarryLooseWithin = 18f;   // (metres from the camera)
+
+    /// <summary>A way of carrying these two may be posed in: the 18+ one never with a Lalafell, whichever way round.</summary>
+    internal static bool CarryKindOk(int kind, nint carrier, nint carried) =>
+        kind != CarryData.UpsideDown || (carrier != 0 && carried != 0 && !DrawnLalafell(carrier) && !DrawnLalafell(carried) && !PassedOut.Is(carrier) && !PassedOut.Is(carried));
+
+    /// <summary>The pose's own spot for one holding hand (0-3 as CarryFit): the joint, and the palm from it in metres of the pose's.</summary>
+    internal static (string Joint, Vector3 At) CarryNominal(int kind, int spot, bool near, float t) {
+        var same = CarryData.Poses[kind][0];
+        var tall = CarryData.Poses[kind][1];
+        var (joints0, at0, joints1, at1) = spot < 2 ? (same.HoldJoint, same.HoldAt, tall.HoldJoint, tall.HoldAt) : (same.RestJoint, same.RestAt, tall.RestJoint, tall.RestAt);
+        var side = spot & 1;
+        // (lifted in front by a carrier a good deal bigger: their back's too broad to get the arms round - the carried
+        // one's hands go on top of the carrier's shoulders instead, each on the one in front of it)
+        if(kind == CarryData.InFront && spot >= 2 && !near) return (side == 0 ? "j_ude_a_r" : "j_ude_a_l", new Vector3(side == 0 ? 0.02f : -0.02f, 0.05f, 0f));
+        if(side >= joints0.Length || side >= joints1.Length || side >= at0.Length || side >= at1.Length) return (string.Empty, default);
+        var joint = near ? joints0[side] : joints1[side];
+        if(joint.Length == 0) return (string.Empty, default);
+        // (solved on the same joint at both sizes: in between - else the nearer size's as it is)
+        return (joint, joints0[side] == joints1[side] ? Vector3.Lerp(at0[side], at1[side], t) : near ? at0[side] : at1[side]);
+    }
+
+    /// <summary>Your carry's hands, fitted (again when the way of carrying, the sizes or the bodies change - and till both
+    /// skins have been read). No pose yet: leave the old fit alone.</summary>
+    internal CarryFit? CarryFitUpdate(nint carrier, nint carried, int kind, CarryFit? fit) {
+        if(!carryEase.TryGetValue((carrier, carried), out var e) || !(e.W > 0)) return null;
+        // (a way with no hands on the other: nothing to fit - kept only for where the carried one's moved to, the sliders)
+        if(!CarryData.ByGrab[kind]) {
+            if(fit == null || fit.Kind != kind || fit.Carrier != e.Carrier || fit.Carried != e.Carried)
+                return new CarryFit { Kind = kind, Near = e.T < 0.5f, T = e.T, Carrier = e.Carrier, Carried = e.Carried, TriedAt = Environment.TickCount64, Snapped = true };
+            return fit;
+        }
+        var now = Environment.TickCount64;
+        var stale = fit == null || fit.Kind != kind || fit.Carrier != e.Carrier || fit.Carried != e.Carried || MathF.Abs(fit.T - e.T) > 0.12f;
+        if(!stale && (fit!.Snapped || now - fit.TriedAt < 500)) return fit;
+        var made = new CarryFit { Kind = kind, Near = e.T < 0.5f, T = e.T, Carrier = e.Carrier, Carried = e.Carried, TriedAt = now, Snapped = true };
+        for(var spot = 0; spot < 4; spot++) {
+            var (joint, nominal) = CarryNominal(kind, spot, made.Near, e.T);
+            if(joint.Length == 0) continue;
+            var on = spot < 2 ? e.Carried : e.Carrier;            // (whose body the spot is on)
+            var at = nominal * (spot < 2 ? e.DUnit : e.KUnit);    // (in that body's own units)
+            var facing = SafeNormal(at, Vector3.UnitZ);
+            if(Skin(on) is { } cloud && cloud.Vertices.Count > 0 && cloud.Rest.TryGetValue(joint, out var rest)) {
+                // the skin nearest where the pose has the palm (the body at rest: the joint's turned axes are the model's own there)
+                var want = rest.At + at;
+                var best = float.MaxValue;
+                SkinVertex? found = null;
+                foreach(var v in cloud.Vertices) {
+                    var far = Vector3.DistanceSquared(v.Rest, want);
+                    if(far < best) { best = far; found = v; }
+                }
+                // (only skin right by where the pose has the palm: further off it's some other part - the pose's own spot stays)
+                var near = 0.06f * (spot < 2 ? e.DUnit : e.KUnit);
+                var moved = MathF.Sqrt(best);
+                var took = found != null && moved < near;
+                Log.Information($"[carry] fit {new OurText(CarryData.Names[kind])} spot {spot} on {joint}: pose ({at.X:0.000}, {at.Y:0.000}, {at.Z:0.000}), nearest skin {moved:0.000} off{(took ? " - taken" : " - too far, pose's kept")}");
+                if(took) { at = found!.Rest - rest.At; facing = SafeNormal(found.RestNormal, facing); }
+            } else {
+                made.Snapped = false;
+                RequestSkin(on);
+                if(fit == null || stale) Log.Information($"[carry] fit {new OurText(CarryData.Names[kind])} spot {spot} on {joint}: no skin read yet - the pose's own spot for now");
+            }
+            made.Joint[spot] = joint;
+            made.At[spot] = at;
+            made.Out[spot] = facing;
+        }
+        return made;
+    }
+
+    internal void ClearCarryPoses() {
+        scene.Publish(Carries.None);
+        carryEase.Clear();
+    }
+
+    internal void RetargetCarryPose(nint from, nint to) {
+        foreach(var key in carryEase.Keys.ToArray())
+            if(key.Item2 == from) { carryEase[(key.Item1, to)] = carryEase[key]; carryEase.Remove(key); }
+    }
+
+    /// <summary>The one drawn for a character: the copy standing in for them (a pair led by the hand, the one leading you), else them.</summary>
+    internal nint CarryShown(nint actor) {
+        var real = copies.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        if(Client.IsGPosing && copies.GposeCopyOf(real) is var inGpose and not 0) return inGpose;   // (GPose: its actor for them)
+        return copies.SwappedCopyOf(real) is var copy and not 0 ? copy : real;
+    }
+
+    internal void EaseCarries(double now, float dt, List<ActiveCarry> active, List<CarryPair> next) {
+        // who's posed, and how far into it: eased in once they're close, out as it ends - one way of carrying eased out
+        // before the next comes in
+        foreach(var (carrier, carried, wantKind, fit) in active) {
+            // (the 18+ way with a Lalafell either way round - from a pair, say: carried as a bride instead)
+            var kind = CarryKindOk(wantKind, carrier, carried) ? wantKind : 0;
+            var key = (carrier, carried);
+            if(!carryEase.TryGetValue(key, out var e)) carryEase[key] = e = new CarryEase { Kind = kind };
+            e.Fit = fit != null && fit.Kind == kind ? fit : null;
+            e.Carrier = CarryShown(carrier);
+            e.Carried = CarryShown(carried);
+            // (picked up from close by; once carried, their own character may be a good way behind - it follows a moment late)
+            var near = Root(e.Carrier, out var a, out _, out _) && Root(e.Carried, out var b, out _, out _) && Vector3.Distance(a, b) < (e.W > 0 ? 14f : 4f);
+            if(e.Kind != kind) { e.W -= dt / 0.2f; if(e.W <= 0) { e.W = 0; e.Kind = kind; } }
+            else e.W = Math.Clamp(e.W + (near ? dt / 0.45f : -dt / 0.3f), 0f, 1f);
+            if(e.W > 0 && CarryMeasure(e, dt, out var made)) next.Add(made);
+        }
+        if(carryEase.Count > active.Count) {
+            using var keys = Spare.List(carryEase.Keys, out var easing);
+            foreach(var key in easing) {
+                if(active.Any(x => x.Carrier == key.Item1 && x.Carried == key.Item2)) continue;
+                var e = carryEase[key];
+                e.W -= dt / 0.3f;
+                if(e.W <= 0 || !Presence.Has(e.Carrier) || !Presence.Has(e.Carried)) { carryEase.Remove(key); continue; }
+                if(CarryMeasure(e, dt, out var made)) next.Add(made);
+            }
+        }
+        CarryReachLog(now);
+    }
+
+    /// <summary>One pair as it's to be posed this frame: how much bigger the carrier is (between the two solved sizes), the
+    /// carrier's size against the pose's - and, dragged, where on the ground the carried one lies now.</summary>
+    private unsafe bool CarryMeasure(CarryEase e, float dt, out CarryPair made) {
+        made = default;
+        var kPose = Pose(e.Carrier, out _);
+        var dPose = Pose(e.Carried, out _);
+        if(kPose == null || dPose == null || kPose->Skeleton == null || dPose->Skeleton == null) return false;
+        if(!Root(e.Carrier, out var kAt, out var kTurn, out var kScale) || !Root(e.Carried, out _, out _, out var cScale)) return false;
+        int kHara = BoneIndex(BodyFor(e.Carrier), kPose, "n_hara"), dHara = BoneIndex(BodyFor(e.Carried), dPose, "n_hara");
+        if(kHara < 0 || dHara < 0 || kHara >= kPose->Skeleton->ReferencePose.Length || dHara >= dPose->Skeleton->ReferencePose.Length) return false;
+        // (by where each one's hips stand)
+        var kHigh = kPose->Skeleton->ReferencePose[kHara].Translation.Y;
+        var dHigh = dPose->Skeleton->ReferencePose[dHara].Translation.Y;
+        if(!(kHigh > 0.05f) || !(dHigh > 0.05f)) return false;
+        var kSize = kHigh / CarryData.CarrierHipsHigh;                      // (the carrier's own units per metre of the pose's)
+        var dSize = dHigh / CarryData.CarriedHipsHigh * cScale.Y;           // (the carried one, world, against the pose's)
+        var t = Math.Clamp((kSize * kScale.Y / dSize - 1) / 0.3f, 0f, 1f);
+        if(!float.IsFinite(t) || !float.IsFinite(dSize)) return false;
+        e.T = t; e.KUnit = kSize; e.DUnit = dHigh / CarryData.CarriedHipsHigh;
+        var drag = e.Kind == CarryData.Dragged;
+        Vector3 dragAt = default;
+        var dragTurn = Quaternion.Identity;
+        if(!drag) { e.DragOn = false; e.DragYawOn = false; }
+        else {
+            var same = CarryData.Poses[e.Kind][0];
+            var tall = CarryData.Poses[e.Kind][1];
+            var grip = Vector3.Lerp(same.Grip, tall.Grip, t) * dSize;
+            var reach = MathF.Max(0.2f, MathF.Sqrt(grip.X * grip.X + grip.Z * grip.Z));
+            // the ankle they hold (the carrier's right), as it moves
+            var ankle = ModelPoint(e.Carrier, BodyFor(e.Carrier), "j_asi_d_r", out var ankleAt) ? kAt + Vector3.Transform(ankleAt * kScale, kTurn) : kAt;
+            if(!e.DragOn || Vector3.Distance(e.DragAt, ankle) > 5f) {
+                // (to begin with: straight out behind the carrier)
+                e.DragAt = ankle + SafeNormal(Horizontal(Vector3.Transform(-Vector3.UnitZ, kTurn)), -Vector3.UnitZ) * reach;
+                e.DragFloor = kAt.Y;
+                e.DragOn = true;
+                e.DragYawOn = false;
+            }
+            // a trailer: pulled along only once the ankle is further off than they reach - and pushed back, not walked
+            // through, when the carrier backs onto them
+            var away = Horizontal(e.DragAt - ankle);
+            var far = away.Length();
+            // (not snapped there: hauled, quickly - their arms take up the difference)
+            var hauled = e.DragAt;
+            if(far > reach) hauled = ankle + away / far * reach;
+            else if(far < reach * 0.6f) hauled = ankle + (far > 0.01f ? away / far : SafeNormal(Horizontal(Vector3.Transform(-Vector3.UnitZ, kTurn)), -Vector3.UnitZ)) * reach * 0.6f;
+            e.DragAt += Horizontal(hauled - e.DragAt) * (1 - MathF.Exp(-dt * 16));
+            // (never left further behind than their arms can make up)
+            var left = Horizontal(e.DragAt - ankle);
+            if(left.Length() > reach * 1.12f) e.DragAt = ankle + left / left.Length() * reach * 1.12f;
+            // on the ground under them (eased over steps)
+            var floor = FloorUnder(new Vector3(e.DragAt.X, kAt.Y, e.DragAt.Z), kAt.Y) is { } ground && MathF.Abs(ground - kAt.Y) < 1.5f ? ground : kAt.Y;
+            e.DragFloor += (floor - e.DragFloor) * (1 - MathF.Exp(-dt * 10));
+            dragAt = new Vector3(e.DragAt.X, e.DragFloor + (same.HipsHigh + (tall.HipsHigh - same.HipsHigh) * t) * dSize, e.DragAt.Z);
+            // turned so the way from their hips to their grip points at the ankle
+            var toAnkle = Horizontal(ankle - e.DragAt);
+            var yaw = toAnkle.Length() > 0.01f ? MathF.Atan2(toAnkle.X, toAnkle.Z) - MathF.Atan2(grip.X, grip.Z) : e.DragYaw;
+            // (swung round to it, not snapped: the body's long, and on the ground)
+            e.DragYaw = e.DragYawOn ? e.DragYaw + WrapPi(yaw - e.DragYaw) * (1 - MathF.Exp(-dt * 9)) : yaw;
+            e.DragYawOn = true;
+            yaw = e.DragYaw;
+            dragTurn = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw) * Quaternion.Slerp(same.HipsTurn, tall.HipsTurn, t));
+            if(!float.IsFinite(dragAt.X) || !float.IsFinite(dragAt.Y) || !float.IsFinite(dragAt.Z) || !float.IsFinite(dragTurn.W)) return false;
+        }
+        // (what hangs loose only swings near the camera - further off, the pose as it is)
+        var loose = !CameraPosition(out var camera) || Vector3.Distance(camera, kAt) < CarryLooseWithin;
+        made = new CarryPair(e.Carrier, e.Carried, e.Kind, SmoothStep(e.W), t, kSize, drag, dragAt, dragTurn, loose, e.Fit);
+        return true;
+    }
+
     private void CarryReachLog(double now) {
         // (for the log, while a carry's hands reach for spots: how far each had to go, every couple of seconds)
         if(scene.Carries.Count > 0 && now - carryLoggedAt > 2 && (carryReachOff[0] + carryReachOff[1] + carryReachOff[2] + carryReachOff[3] + carrySeatMoved) > 0) {
@@ -20,26 +229,10 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the poses (the render hook)
 
-    internal sealed class CarrySkeleton {
-        public int Count, Hara = -1, Kosi = -1, Chest = -1;
-        public readonly Dictionary<string, int> Named = new();
-        public readonly (int Bone, int Tip)[][] Dangle = new (int Bone, int Tip)[CarryDangles.Length][];   // (per way of carrying: the bones that dangle, and what each one's end is)
-        public readonly int[][] DangleSlot = new int[CarryDangles.Length][];
-        public readonly bool[]?[] PhoneKeep = new bool[]?[2];   // (left, right: that arm, and the neck and head - what a phone in that hand poses)
-        public readonly bool[]?[] Arm = new bool[]?[2];   // (left, right: the bones of that arm)
-        public bool[]? FreeLeftArm, FreeRightArm;   // (the carrier's arm that holds nothing, under the arm)
-        public readonly bool[][] Free = new bool[CarryDangles.Length][];   // (per way of carrying: the carried one's bones left to the game)
-        public int[] Data = Array.Empty<int>(), Finger = Array.Empty<int>(), Hand = Array.Empty<int>();
-        public byte[] Side = Array.Empty<byte>();
-        public bool[] Rest = Array.Empty<bool>(), Upper = Array.Empty<bool>(), Head = Array.Empty<bool>(), Spine = Array.Empty<bool>(), Chain = Array.Empty<bool>();
-        public bool[] Tail = Array.Empty<bool>();   // (n_sippo_ / j_sippo_: never posed on the one who carries)
-        public readonly Dictionary<CarryData.Pose, CarryData.Pose> RawCarrier = new(), RawCarried = new();   // (a posed pair's pose, made for this skeleton - CarryRawFor)
-    }
-
     private unsafe CarrySkeleton CarrySkeletonOf(hkaPose* pose, int count) {
         var rig = Skeletons.Of(pose);
         if(rig.Carry is { } known && known.Count == count) return known;
-        var made = new CarrySkeleton { Count = count, Data = new int[count], Finger = new int[count], Hand = new int[count], Side = new byte[count],
+        var made = new CarrySkeleton(CarryDangles.Length) { Count = count, Data = new int[count], Finger = new int[count], Hand = new int[count], Side = new byte[count],
             Rest = new bool[count], Upper = new bool[count], Head = new bool[count], Spine = new bool[count], Chain = new bool[count], Tail = new bool[count] };
         var bones = pose->Skeleton->Bones;
         var parents = pose->Skeleton->ParentIndices;
@@ -55,7 +248,7 @@ public sealed partial class Plugin {
             if(name == "j_te_r") wrists[1] = i;
             if(name == "n_hara") made.Hara = i;
             if(name == "j_kosi") made.Kosi = i;
-            foreach(var rest in FightRestBones) if(name.StartsWith(rest, StringComparison.Ordinal)) made.Rest[i] = true;
+            foreach(var rest in restBones) if(name.StartsWith(rest, StringComparison.Ordinal)) made.Rest[i] = true;
             made.Upper[i] = name == "j_sebo_a" || (parent >= 0 && parent < i && made.Upper[parent]);
             made.Head[i] = name is "j_kubi" or "j_kao";
             made.Spine[i] = name is "j_sebo_a" or "j_sebo_b" or "j_sebo_c";
@@ -93,12 +286,12 @@ public sealed partial class Plugin {
     // ---- what dangles
     /// <summary>A bone that hangs loose: what its end is, how hard it's pulled back to the pose (higher: stiffer), how
     /// fast its swinging dies down, how far it may swing off the pose (degrees).</summary>
-    internal readonly record struct DangleSpec(string Bone, string Tip, float Stiff, float Damp, float Most, float Fall = 0f, bool Kept = false);   // (Fall: pulled straight down this hard, whatever the pose - Kept: kept out of both bodies)
+    private readonly record struct DangleSpec(string Bone, string Tip, float Stiff, float Damp, float Most, float Fall = 0f, bool Kept = false);   // (Fall: pulled straight down this hard, whatever the pose - Kept: kept out of both bodies)
 
-    internal static DangleSpec[] Both(string bone, string tip, float stiff, float damp, float most) =>
+    private static DangleSpec[] Both(string bone, string tip, float stiff, float damp, float most) =>
         new[] { new DangleSpec(bone + "_l", tip + "_l", stiff, damp, most), new DangleSpec(bone + "_r", tip + "_r", stiff, damp, most) };
 
-    internal static DangleSpec[] Join(params DangleSpec[][] sets) => sets.SelectMany(s => s).ToArray();
+    private static DangleSpec[] Join(params DangleSpec[][] sets) => sets.SelectMany(s => s).ToArray();
 
     private static readonly DangleSpec[] DangleHead = { new("j_kubi", "j_kao", 70f, 5f, 18f) };
 
@@ -173,7 +366,7 @@ public sealed partial class Plugin {
 
     /// <summary>The one arm a way of carrying uses (0 left, 1 right) - one under each arm, or sat on each, or one of
     /// each, go together: the second takes the arm the first leaves free. -1: both arms, or none.</summary>
-    internal static int CarryArmSide(int kind) => kind switch {
+    private static int CarryArmSide(int kind) => kind switch {
         CarryData.UnderArm or CarryData.ShoulderSitRight => 1,
         CarryData.UnderArmLeft or CarryData.ShoulderSit => 0,
         _ => -1,
@@ -195,9 +388,9 @@ public sealed partial class Plugin {
         return right ? info.FreeRightArm = free : info.FreeLeftArm = free;
     }
 
-    internal struct Dangle { public Vector3 At, Speed, Goal; public bool On; }
+    private struct Dangle { public Vector3 At, Speed, Goal; public bool On; }
 
-    internal sealed class DangleRun {
+    private sealed class DangleRun {
         public int Kind = -1;
         public double Seen;
         public Dangle[] Parts = Array.Empty<Dangle>();
@@ -250,7 +443,7 @@ public sealed partial class Plugin {
 
     /// <summary>One loose part, a frame on: a weight on a spring toward where the pose has its end (world), kept its own
     /// length from what it hangs on. Where that weight is now.</summary>
-    internal static Vector3 DangleStep(ref Dangle part, in DangleSpec spec, Vector3 pivot, Vector3 goal, float length, float dt, DangleRun run) {
+    private static Vector3 DangleStep(ref Dangle part, in DangleSpec spec, Vector3 pivot, Vector3 goal, float length, float dt, DangleRun run) {
         if(!part.On || Vector3.Distance(part.At, goal) > length * 2.5f + 0.3f || !float.IsFinite(part.At.X) || !float.IsFinite(part.Speed.X)) {
             part = new Dangle { At = goal, Goal = goal, On = true };
             return goal;
@@ -313,12 +506,9 @@ public sealed partial class Plugin {
         return info.Arm[side] = arm;
     }
 
-    /// <summary>Which hand of theirs has a phone in it just now (the phone's got that arm): 0, 1 - or -1.</summary>
-    private int CarryPhoneSide(nint actor) => phoneWeight.TryGetValue(actor, out var w) && w > 0 ? PhoneSideOf(actor) : -1;
-
     /// <summary>The phone in a hand that carrying has just moved: taken along with that hand.</summary>
     private unsafe void CarryPhoneAlong(nint actor, hkaPose* pose, CarryScratch s, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
-        if(s.KeptHand < 0 || !phonePlaced.TryGetValue(actor, out var placed) || !Read(pose, s.KeptHand, out var nowAt, out var nowTurn)) return;
+        if(s.KeptHand < 0 || phones.Placed(actor) is not { } placed || !Read(pose, s.KeptHand, out var nowAt, out var nowTurn)) return;
         var was = s.Was[s.KeptHand];
         var wasTurn = Quaternion.Normalize(new Quaternion(was.Rotation.X, was.Rotation.Y, was.Rotation.Z, was.Rotation.W));
         var wasWorld = rootAt + Vector3.Transform(ToVector(was.Translation) * rootScale, rootTurn);
@@ -326,10 +516,10 @@ public sealed partial class Plugin {
         var turned = Quaternion.Normalize(rootTurn * nowTurn * Quaternion.Inverse(wasTurn) * Quaternion.Inverse(rootTurn));
         var at = nowWorld + Vector3.Transform(placed.At - wasWorld, turned);
         if(!float.IsFinite(at.X) || !float.IsFinite(at.Y) || !float.IsFinite(at.Z) || !float.IsFinite(turned.W)) return;
-        PlacePhone(placed.Phone, actor, at, Quaternion.Normalize(turned * placed.Turn));
+        phones.Place(placed.Phone, actor, at, Quaternion.Normalize(turned * placed.Turn));
     }
 
-    private unsafe void ApplyCarry() {
+    internal unsafe void ApplyCarry() {
         var pairs = scene.Carries;
         scene.BeginCarryPose();
         carryFirstKinds.Clear();
@@ -338,7 +528,7 @@ public sealed partial class Plugin {
         foreach(var c in pairs) {
             try {
                 if(c.Weight <= 0.001f || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried) continue;
-                if(!ObjectAlive(c.Carrier) || !ObjectAlive(c.Carried)) continue;   // (the list's the last frame's: gone since)
+                if(!Presence.Has(c.Carrier) || !Presence.Has(c.Carried)) continue;   // (the list's the last frame's: gone since)
                 if(!Root(c.Carrier, out var kAt, out var kTurn, out var kScale) || !Root(c.Carried, out var cAt, out var cTurn, out var cScale)) continue;
                 if(Vector3.Distance(kAt, cAt) > 15f) continue;   // (never drawn stretched far off their own spot)
                 if(BothUnseen(c.Carrier, c.Carried)) continue;   // (both far off or off the screen: not posed)
@@ -416,7 +606,7 @@ public sealed partial class Plugin {
             if(!PoseCarrier(c, ref k, ref p)) return;
             CarryFromChest(c, k, ref p);
         }
-        if(!CarryPrepare(c.Carried, d.Scratch, out d.Pose, out d.Body, out d.Count, out d.Info, false, CarryPhoneSide(c.Carried)) || d.Info.Hara < 0) return;
+        if(!CarryPrepare(c.Carried, d.Scratch, out d.Pose, out d.Body, out d.Count, out d.Info, false, phones.Side(c.Carried)) || d.Info.Hara < 0) return;
         if(p.Same.RawCarried != null) p.Tall = p.Same = CarryRawFor(p.Same, d.Pose, d.Scratch, d.Info, d.Count, false);
         p.ToModel = Quaternion.Inverse(d.Turn);
         p.HipsTurn = Quaternion.Normalize(p.ToModel * p.TurnWorld);
@@ -447,7 +637,7 @@ public sealed partial class Plugin {
         // (someone under one arm already, and this one goes under the other: that arm - free till now - holds them)
         var otherArm = more && carryFirstKinds.TryGetValue(c.Carrier, out var firstKind) &&
             CarryArmSide(firstKind) is >= 0 and var firstArm && CarryArmSide(c.Kind) is >= 0 and var thisArm && firstArm != thisArm && carryBothArms.Add(c.Carrier);
-        var kPhone = CarryPhoneSide(c.Carrier);
+        var kPhone = phones.Side(c.Carrier);
         if(otherArm && kPhone == CarryArmSide(c.Kind)) otherArm = false;   // (that arm's got the phone)
         if(!CarryPrepare(c.Carrier, k.Scratch, out k.Pose, out k.Body, out k.Count, out k.Info, again || more, kPhone, true)) return false;
         p.First = !again && !more;
@@ -638,7 +828,7 @@ public sealed partial class Plugin {
             var reached = false;
             for(var side = 0; side < 2; side++) {
                 if(p.Fit.Joint[side].Length == 0 || !d.Info.Named.TryGetValue(p.Fit.Joint[side], out var on) || on >= d.Count) continue;
-                if(k.Scratch.Kept != null && CarryPhoneSide(c.Carrier) == side) continue;   // (the phone's in that hand)
+                if(k.Scratch.Kept != null && phones.Side(c.Carrier) == side) continue;   // (the phone's in that hand)
                 var skin = d.Scratch.NewAt[on] + Vector3.Transform(p.Fit.At[side] + p.Fit.Out[side] * (CarryPalmDeep * p.Unit), d.Scratch.NewDelta[on]);
                 var world = d.At + Vector3.Transform(skin * d.Scale, d.Turn);
                 var faces = Vector3.Transform(Vector3.Transform(Vector3.Transform(p.Fit.Out[side], d.Scratch.NewDelta[on]), d.Turn), toCarrier);   // (the skin's facing there, in the carrier's own axes)
@@ -650,7 +840,7 @@ public sealed partial class Plugin {
             for(var side = 0; side < 2; side++) {
                 var which = 2 + side;
                 if(p.Fit.Joint[which].Length == 0 || !k.Info.Named.TryGetValue(p.Fit.Joint[which], out var on) || on >= k.Count) continue;
-                if(d.Scratch.Kept != null && CarryPhoneSide(c.Carried) == side) continue;
+                if(d.Scratch.Kept != null && phones.Side(c.Carried) == side) continue;
                 if(!Read(k.Pose, on, out var onAt, out var onTurn)) continue;
                 var turned = Quaternion.Normalize(onTurn * Quaternion.Inverse(k.Scratch.Rest[on]));
                 var skin = onAt + Vector3.Transform(p.Fit.At[which] + p.Fit.Out[which] * (CarryRestDeepOf(c.Kind) * c.Size), turned);
@@ -676,7 +866,7 @@ public sealed partial class Plugin {
     /// <summary>After a kiss bent either of a carrying two (done after the carry in the frame): each holding hand reaches
     /// again for its spot on the other, as the bodies are now - the carried one's hands left on the air where the
     /// carrier's shoulder had been, the carrier's hand off their body.</summary>
-    private unsafe void CarryHandsAfterKiss(IReadOnlySet<nint> moved, HashSet<nint> changed) {
+    internal unsafe void HandsAfterKiss(IReadOnlySet<nint> moved, HashSet<nint> changed) {
         carryAfterKissSeen.Clear();
         foreach(var c in scene.Carries) {
             if(c.Weight <= 0.001f || c.Drag || !c.Loose || c.Kind < 0 || c.Kind >= CarryData.Poses.Length || c.Carrier == c.Carried) continue;
@@ -684,7 +874,7 @@ public sealed partial class Plugin {
             // (one just moved can be carrying the next)
             if(!moved.Contains(c.Carrier) && !moved.Contains(c.Carried) && !changed.Contains(c.Carrier) && !changed.Contains(c.Carried)) continue;
             var fit = c.Fit != null && c.Fit.Kind == c.Kind && CarryData.ByGrab[c.Kind] ? c.Fit : null;
-            if(fit == null || !ObjectAlive(c.Carrier) || !ObjectAlive(c.Carried)) continue;
+            if(fit == null || !Presence.Has(c.Carrier) || !Presence.Has(c.Carried)) continue;
             if(!Root(c.Carrier, out var kAt, out var kTurn, out var kScale) || !Root(c.Carried, out var cAt, out var cTurn, out var cScale)) continue;
             var kPose = Pose(c.Carrier, out _);
             var dPose = Pose(c.Carried, out _);
@@ -702,7 +892,7 @@ public sealed partial class Plugin {
                 Snapshot(kPose, kCount);
                 for(var side = 0; side < 2; side++) {
                     if(fit.Joint[side].Length == 0 || !dInfo.Named.TryGetValue(fit.Joint[side], out var on) || on >= dCount) continue;
-                    if(CarryPhoneSide(c.Carrier) == side) continue;   // (the phone's in that hand)
+                    if(phones.Side(c.Carrier) == side) continue;   // (the phone's in that hand)
                     if(!Read(dPose, on, out var onAt, out var onTurn)) continue;
                     var turned = Quaternion.Normalize(onTurn * Quaternion.Inverse(RestTransform(dPose, on).Turn));
                     var skin = onAt + Vector3.Transform(fit.At[side] + fit.Out[side] * (CarryPalmDeep * dUnit), turned);
@@ -718,7 +908,7 @@ public sealed partial class Plugin {
                 for(var side = 0; side < 2; side++) {
                     var which = 2 + side;
                     if(fit.Joint[which].Length == 0 || !kInfo.Named.TryGetValue(fit.Joint[which], out var on) || on >= kCount) continue;
-                    if(CarryPhoneSide(c.Carried) == side) continue;
+                    if(phones.Side(c.Carried) == side) continue;
                     if(!Read(kPose, on, out var onAt, out var onTurn)) continue;
                     var turned = Quaternion.Normalize(onTurn * Quaternion.Inverse(RestTransform(kPose, on).Turn));
                     var skin = onAt + Vector3.Transform(fit.At[which] + fit.Out[which] * (CarryRestDeepOf(c.Kind) * c.Size), turned);
@@ -753,7 +943,7 @@ public sealed partial class Plugin {
 
     private const float CarryPalmDeep = 0.018f;   // (how far off the skin the middle of a holding palm sits, metres of the pose's)
     private const float CarryRestDeep = 0.03f;    // (...and of the carried one's hands resting on the carrier: a little more room - they sank in)
-    internal static float CarryRestDeepOf(int kind) => kind == CarryData.UpsideDown ? 0.055f : CarryRestDeep;   // (upside down, on the carrier's behind: more room still - they pressed in)
+    private static float CarryRestDeepOf(int kind) => kind == CarryData.UpsideDown ? 0.055f : CarryRestDeep;   // (upside down, on the carrier's behind: more room still - they pressed in)
     private const float CarryReachMost = 4f;    // (of the arm's length: further than this from where the pose has the hand, a spot isn't reached for)
     private readonly float[] carryReachOff = new float[4];   // (for the log: how far each hand's spot was from where the pose had it - 0, 1 the carrier's, 2, 3 the carried one's)
     private float carrySeatMoved;
@@ -767,7 +957,7 @@ public sealed partial class Plugin {
         if(!info.Named.TryGetValue("j_ude_a_" + n, out var upper) || !info.Named.TryGetValue("j_ude_b_" + n, out var fore) || !info.Named.TryGetValue("j_te_" + n, out var hand)) return;
         if(upper >= count || fore >= count || hand >= count) return;
         if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) return;
-        if(!handPoser.PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
+        if(!handPoser().PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
         var off = palmTo - palmNow;
         if(slot >= 0 && slot < carryReachOff.Length) carryReachOff[slot] = off.Length();
         var arm = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist);
@@ -776,7 +966,7 @@ public sealed partial class Plugin {
         var goal = palmNow + off * w;
         CarryReachOnce(pose, body, touched, upper, fore, hand, side, goal);
         // the palm turned onto the skin - never round by more than 75 degrees (a facing that far out is a wrong one)
-        if(skinOut.LengthSquared() > 0.25f && handPoser.PalmNormal(body, pose, side, out var facing, out _, out _) && Read(pose, hand, out var wristNow, out _)) {
+        if(skinOut.LengthSquared() > 0.25f && handPoser().PalmNormal(body, pose, side, out var facing, out _, out _) && Read(pose, hand, out var wristNow, out _)) {
             var onto = -Vector3.Normalize(skinOut);
             var angle = MathF.Acos(Math.Clamp(Vector3.Dot(facing, onto), -1f, 1f));
             const float mostTurn = 75f * MathF.PI / 180;
@@ -791,9 +981,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The arm as it is now, bent at the elbow and swung from the shoulder so the palm's middle is at a spot.</summary>
-    private unsafe void CarryReachOnce(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, int side, Vector3 palmTo) {
+    internal unsafe void CarryReachOnce(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, int side, Vector3 palmTo) {
         if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) return;
-        if(!handPoser.PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
+        if(!handPoser().PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
         var goal = wrist + (palmTo - palmNow);   // (the wrist goes where that puts the palm)
         float upperLong = Vector3.Distance(shoulder, elbow), foreLong = Vector3.Distance(elbow, wrist);
         if(!ArmRange(upperLong, foreLong, 0.995f, out var nearest, out var furthest) || !float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) return;
@@ -889,7 +1079,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The nearest two points of two straight pieces (each from its first point to its second).</summary>
-    internal static void CarryNearest(Vector3 a0, Vector3 a1, Vector3 b0, Vector3 b1, out Vector3 onA, out Vector3 onB) {
+    private static void CarryNearest(Vector3 a0, Vector3 a1, Vector3 b0, Vector3 b1, out Vector3 onA, out Vector3 onB) {
         Vector3 u = a1 - a0, v = b1 - b0, w = a0 - b0;
         float uu = Vector3.Dot(u, u), uv = Vector3.Dot(u, v), vv = Vector3.Dot(v, v), uw = Vector3.Dot(u, w), vw = Vector3.Dot(v, w);
         var den = uu * vv - uv * uv;
@@ -1127,12 +1317,12 @@ public sealed partial class Plugin {
             var basis = again && body.Last.TryGetValue(index, out var first) && first.Valid ? first.Base : kept ? StartOf(body, index, s.Was[index]) : s.Starts[index];
             body.Last[index] = new Written { Valid = true, Base = basis, Result = *bone };
         }
-        NoteLowered(actor, s.Touched);   // (the phone goes in the hand after: PhoneCarry.cs)
+        phones.NoteLowered(actor, s.Touched);   // (the phone goes in the hand after: PhoneCarry.cs)
         // (the face's, the hair's, a hat's skeleton: carried along with the bone each hangs on)
         MoveHungSkeletons(actor, pose, s.Before);
     }
 }
 
 internal sealed partial class Rig {
-    internal Plugin.CarrySkeleton? Carry;
+    internal CarrySkeleton? Carry;
 }

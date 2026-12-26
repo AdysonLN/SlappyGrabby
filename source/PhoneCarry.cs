@@ -10,6 +10,9 @@ namespace GrabbySlappy;
 // of the other one. And what's tied to a hand - a leash, a balloon's string - goes on it last of all, wherever a phone's
 // turn, a carry, a kiss or a crouch has taken the hand and whoever's on the other end.
 public sealed partial class Plugin {
+    /// <summary>Which hand of theirs has a phone in it just now (the phone's got that arm): 0, 1 - or -1.</summary>
+    private int CarryPhoneSide(nint actor) => phoneWeight.TryGetValue(actor, out var w) && w > 0 ? PhoneSideOf(actor) : -1;
+
     private bool InCarry(nint who) {
         return scene.InCarryPose(who) || scene.Carries.Moves(who);
     }

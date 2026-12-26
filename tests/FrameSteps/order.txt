@@ -48,7 +48,7 @@ Bones | signs | ApplySigns
 Bones | stand-ins unheld | () => standIns.HideUnheld(held)
 Bones | fight: pose | ApplyFight
 Bones | trace: leash+fight | () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }
-Bones | carry: pose | ApplyCarry
+Bones | carry: pose | carryPoser.ApplyCarry
 Bones | carried weapons | weaponFollow.HideCarried
 Bones | trace: carry | () => { jitterWatch.LegTrace("carry"); headWatch.Trace("carry"); }
 Bones | kiss: pose | ApplyKiss

@@ -135,7 +135,7 @@ public sealed partial class Plugin {
                 new("stand-ins unheld", () => standIns.HideUnheld(held)),
                 new("fight: pose", ApplyFight),
                 new("trace: leash+fight", () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }),
-                new("carry: pose", ApplyCarry),
+                new("carry: pose", carryPoser.ApplyCarry),
                 new("carried weapons", weaponFollow.HideCarried),
                 new("trace: carry", () => { jitterWatch.LegTrace("carry"); headWatch.Trace("carry"); }),
                 new("kiss: pose", ApplyKiss),

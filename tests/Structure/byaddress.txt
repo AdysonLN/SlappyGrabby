@@ -10,11 +10,11 @@ filled anew each frame, or each time it's worked out:
   Presence.copies
   Scene.carryPosed
   Scene.carryCarriers
-  Plugin.carryFirstKinds
-  Plugin.carryTwoArmed
-  Plugin.carryArmsUsed
-  Plugin.carryBothArms
-  Plugin.carryAfterKissSeen
+  CarryPoser.carryFirstKinds
+  CarryPoser.carryTwoArmed
+  CarryPoser.carryArmsUsed
+  CarryPoser.carryBothArms
+  CarryPoser.carryAfterKissSeen
   Shots.shooterTips
   Tipsiness.said
   Shots.leftOutNow
