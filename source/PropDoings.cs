@@ -1,3 +1,5 @@
+using System;
+using Dalamud.Bindings.ImGui;
 using SlappyProps;
 
 namespace GrabbySlappy;
@@ -21,4 +23,42 @@ public sealed partial class Plugin {
         rpTakeNext = (one.P.Id, pack.P.Id, clock.Elapsed.TotalSeconds);
         return true;
     }
+
+    // ---------------------------------------------------------------- the UI, every frame
+
+    /// <summary>(Whether there are any or not) the mouse let go of: what went on for as long as it was down is over.</summary>
+    private void RpLetUp() {
+        if(rpHeldOn != 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { rpScene?.Release(rpHeldOn); rpHeldOn = 0; }
+        if(rpPuffHold && !RpMouseDown) rpPuffHold = false;
+    }
+
+    /// <summary>What's waited for its turn, and what goes on by itself.</summary>
+    private void RpDoingsStep() {
+        // (a lighter lent to light one with: done with)
+        if(rpLightNext is { } next) {
+            // (there to be seen first: a stand-in takes a moment)
+            var waited = clock.Elapsed.TotalSeconds - next.Since;
+            if(!rpItems.TryGetValue(next.One, out var one) || !rpItems.TryGetValue(next.With, out var with)) rpLightNext = null;
+            else if(propModels.ModelOf((nint)with.P.Owner, with.Slot) != 0 && waited > .25 || waited > 3) { rpLightNext = null; RpDo(one, Use.LightUp, next.With); }
+        }
+        RpMoreStep(Math.Clamp(lastDt, 0, .1f));
+        if(RpPuffDue() is { } puffed) RpDo(puffed, Use.Puff);
+        if(SelfActor() is { } me) RpAutoPuffs(me.Address);
+        RpRoomsStep();
+        if(rpTakeNext is { } take) {
+            var waited = clock.Elapsed.TotalSeconds - take.Since;
+            if(!rpItems.TryGetValue(take.One, out var one) || !rpItems.TryGetValue(take.Pack, out var pack)) rpTakeNext = null;
+            else if(propModels.ModelOf((nint)pack.P.Owner, pack.Slot) != 0 && propModels.ModelOf((nint)one.P.Owner, one.Slot) != 0 && waited > .25 || waited > 3) {
+                rpTakeNext = null;
+                RpDo(one, Use.TakeOne, take.Pack);
+                if(!one.P.Busy) rpScene?.Untuck(take.One);
+            }
+        }
+    }
+
+    /// <summary>One in a pack that's to be taken out of it yet.</summary>
+    private bool RpComesOut(long id) => rpTakeNext?.One == id || rpWithNext?.One == id;
+
+    /// <summary>A lent one something still waits for: it isn't put away yet.</summary>
+    private bool RpWaitedFor(RpItem item) => item.P.Id is var id && (rpLightNext?.With == id || rpTakeNext?.Pack == id || rpWithNext?.With == id || rpWithNext?.One == id) || rpStep != null || rpMaking != null && item.P.Kept;
 }
