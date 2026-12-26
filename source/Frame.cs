@@ -430,13 +430,15 @@ public sealed partial class Plugin {
             watch = FreezeWatch();
             renderOrder.LookAtRenderOrder();
             Presence.Begin("the bone update");
+            // (the plugin off: no bones touched - a moment after, once everything's let go)
+            var posing = config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 0.5;
+            if(!posing) KissStancesOver();
             if(!WorldSteady()) return watch;
             BoneUpdate();
             LooseModels.loosePosed.Clear();
             using var allBones = Time("all: bone update");
             lists.Skins.Run();
-            // (the plugin off: no bones touched - a moment after, once everything's let go)
-            if(config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 0.5) lists.Bones.Run();
+            if(posing) lists.Bones.Run();
         } catch(Exception ex) { lists.Bones.Say("the bone update failed", "bone update", ex); }
         return watch;
     }

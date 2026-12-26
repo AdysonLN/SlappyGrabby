@@ -68,6 +68,7 @@ internal static class Program {
         OnItsOwn();
         Ends();
         SceneOver();
+        Kneels();
         Forgets();
 
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
@@ -148,6 +149,33 @@ internal static class Program {
         }
     }
     private static void Note<T>(List<string> to, T why) => to.Add(why!.ToString()!);
+
+    /// <summary>Somebody kept down on their knees: let up as it's turned off, for as long as the bones are still posed, and not down again when it's on
+    /// once more. Logged out: forgotten at once.</summary>
+    private static void Kneels() {
+        var h = Start();
+        var kept = (IDictionary)h.Get("kissStances")!;
+        object Kneel() { var one = Headless.New("KissStance", ("Held", true), ("W", 1f), ("KissedFrame", 7)); kept[(nint)0x10] = one; return one; }
+        var stance = Kneel();
+        void Bones() => h.Call("BonesBefore", h.Get("frameLists"));
+        bool Held() => (bool)Headless.Field(stance.GetType(), "Held")!.GetValue(stance)!;
+        int Kissed() => (int)Headless.Field(stance.GetType(), "KissedFrame")!.GetValue(stance)!;
+        var on = (kept.Count, Held());
+        Bones();
+        Check("on: whoever kneels stays down", on == (1, true) && kept.Count == 1 && Held());
+        h["Enabled"] = false;
+        h["offAt"] = DateTime.UtcNow;
+        var told = Failing(() => h.Call("TurnOffEverything"));
+        Bones();
+        Check("turned off: not held down any more, and still there to be let up", told.Count == 0 && kept.Count == 1 && !Held() && Kissed() < 0, $"{kept.Count} {Held()} {Kissed()} {string.Join(" / ", told)}");
+        h["offAt"] = DateTime.UtcNow.AddSeconds(-1);
+        Bones();
+        Check("...the bones not posed any more: nobody's left to be down when it's on again", kept.Count == 0, kept.Count);
+        h["Enabled"] = true;
+        Kneel();
+        told = Failing(() => h.Call("OnLogout", 0, 0));
+        Check("logged out: nobody kneels", kept.Count == 0 && told.Count == 0, $"{kept.Count} {string.Join(" / ", told)}");
+    }
 
     /// <summary>Logged out: nothing's kept by the address of somebody who was there.</summary>
     private static void Forgets() {

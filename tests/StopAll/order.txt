@@ -116,6 +116,7 @@ TurnedOff | carried weapons
 TurnedOff | sequence
 TurnedOff | heart
 TurnedOff | scene
+TurnedOff | kneels
 TurnedOff | DPS watch
 TurnedOff | actors
 TurnedOff | leash objects
@@ -145,6 +146,7 @@ LoggedOut | partners
 LoggedOut | gpose hands
 LoggedOut | animation files
 LoggedOut | scene
+LoggedOut | kneels
 LoggedOut | DPS watch
 LoggedOut | actors
 LoggedOut | leash objects

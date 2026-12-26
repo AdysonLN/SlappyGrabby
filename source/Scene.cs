@@ -34,7 +34,7 @@ internal sealed class Scene(Dictionary<nint, KissStance> stances, Dictionary<nin
     internal Stances Stances { get; } = new(stances);
     internal PosedHands Posed { get; } = new(posed);
 
-    /// <summary>Nothing going any more, till their makers find something: turned off or logged out. (Stances and Posed are their makers' to empty.)</summary>
+    /// <summary>Nothing going any more, till their makers find something: turned off or logged out. (Stances and Posed are their makers' to empty: KissStancesLetGo in KissLegs.cs, and the hands as they begin.)</summary>
     internal void Over() {
         Dps = DpsLinks.None;
         Strokes = Strokes.None;

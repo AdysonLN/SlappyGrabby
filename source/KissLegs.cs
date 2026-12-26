@@ -913,6 +913,16 @@ public sealed partial class Plugin {
 
     private readonly Vector3[] kissLegKnee = new Vector3[2], kissLegAnkle = new Vector3[2], kissLegFoot = new Vector3[2];
 
+    /// <summary>Turned off: nobody's held down any more, they get up for as long as the bones are still posed (Frame.cs: then it's over for all of them).
+    /// Logged out: over at once.</summary>
+    private void KissStancesLetGo(LeftWhy why) {
+        if(why == LeftWhy.LoggedOut) KissStancesOver();
+        foreach(var stance in kissStances.Values) { stance.Held = false; stance.KissedFrame = -100; }
+    }
+
+    /// <summary>Everybody's legs are the game's: one kept on would be down again, or snap up from there, the next time bones are posed.</summary>
+    private void KissStancesOver() => kissStances.Clear();
+
     /// <summary>No kiss on: whoever's still down on their knees from one, kept there (and got up once they walk off).</summary>
     private unsafe void KissStancesHold() {
         if(kissStances.Count == 0) return;
