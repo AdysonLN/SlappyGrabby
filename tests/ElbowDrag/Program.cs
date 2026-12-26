@@ -287,6 +287,13 @@ internal static class Program {
         Check("dragging the DPS elbow keeps the wheel off its wrist", mouse.Allows(elbow) && mouse.TryTake(elbow) && mouse.Allows(elbow) && !mouse.Allows(wrist));
         mouse.End(MouseOwner.Kind.HandDps);
         Check("the wrist can take the mouse again", mouse.Allows(wrist) && mouse.TryTake(wrist) && !mouse.Allows(elbow));
+
+        mouse.End(MouseOwner.Kind.PropHand);
+        Check("closing the props window leaves a wrist drag alone", mouse.Owns(wrist));
+        mouse.End(wrist);
+        var prop = new MouseOwner.Handle(MouseOwner.Kind.PropHand, sign.Who, sign.Side);
+        Check("a busy prop can't start a drag", !mouse.Allows(prop, busy: true));
+        Check("a prop becoming busy keeps its drag", mouse.TryTake(prop) && mouse.Allows(prop, busy: true) && !mouse.Allows(prop with { Side = 1 }));
     }
 
     private static int Main() {

@@ -2,7 +2,7 @@ namespace GrabbySlappy;
 
 /// <summary>One handle at a time. The button lets go even if the handle isn't drawn again.</summary>
 internal sealed class MouseOwner {
-    internal enum Kind { Elbow, Sign, HandDps, Toy }
+    internal enum Kind { Elbow, Sign, HandDps, Toy, PropHand }
     internal readonly record struct Handle(Kind Kind, nint Who, int Side, string? Of = null);
 
     private Handle? held;
@@ -10,7 +10,7 @@ internal sealed class MouseOwner {
 
     internal Kind? Dragging => held?.Kind;
     internal bool Right => held != null && right;
-    internal bool Allows(Handle handle) => held == null || Owns(handle);
+    internal bool Allows(Handle handle, bool busy = false) => held == null ? !busy : Owns(handle);
     internal bool Owns(Handle handle) => held == handle;
     internal bool Owns(Kind kind, nint who, int side) => held is { } h && h.Kind == kind && h.Who == who && h.Side == side;
 
