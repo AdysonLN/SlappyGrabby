@@ -1468,7 +1468,7 @@ Suite `tests/ModOptions`. Commits `d4d4405d` (a move), `ff1bdd90`, `c7b1df44`, `
 
 ### 5.62 Holds: who has each hand
 
-Step 4.5. Commits `517dacdf`, `31e97cf6`, `1e4f0460` (letting go, the lists, for whom), `15ba2a02`, `f99dec1d` (two fixes), `2d6509f0` to `f33d8741` (the parts), `92a05e97`, `731ac0ed` (a class of its own). Suites that ask it: `HandSet`, `HandDps`, `SlapQueue`, `StopAll`, `Gone`. Only compiled: none of them has run on it. Not tried in the game.
+Step 4.5. Commits `517dacdf`, `31e97cf6`, `1e4f0460` (letting go, the lists, for whom), `15ba2a02`, `f99dec1d` (two fixes), `2d6509f0` to `f33d8741` (the parts), `92a05e97`, `731ac0ed` (a class of its own). Suites that ask it: `HandSet`, `HandDps`, `SlapQueue`, `StopAll`, `Gone`. Passed: [testing.md, section 1](testing.md#1-the-state-in-short). Not tried in the game.
 
 | Type | File | What |
 |---|---|---|
@@ -1497,7 +1497,7 @@ Step 4.5. Commits `517dacdf`, `31e97cf6`, `1e4f0460` (letting go, the lists, for
 
 ### 5.63 ActorSettings: whose settings somebody goes by
 
-Steps 7.1b, 7.1c and 7.1d. Commits `40c56632` (the test, before) to `bbed17ae`, and `639fae8e`. Tests: `tests/Contracts`, `ActorsOwn.cs` and `SettingsNames.cs`; only compiled. Not tried in the game.
+Steps 7.1b, 7.1c and 7.1d. Commits `40c56632` (the test, before) to `bbed17ae`, and `639fae8e`. Tests: `tests/Contracts`, `ActorsOwn.cs` and `SettingsNames.cs`. Passed: [testing.md, section 1](testing.md#1-the-state-in-short). Not tried in the game.
 
 `ActorSettings` (`GposeProfiles.cs`), an object `Plugin` has as `actorSettings`. It keeps GPose actors' own settings, what is drawn of them (their styles), whose are being edited, and yours from before GPose. It replaces the class `WhoseSettings` and the fields in `Plugin`.
 
@@ -1517,7 +1517,7 @@ Steps 7.1b, 7.1c and 7.1d. Commits `40c56632` (the test, before) to `bbed17ae`, 
 
 ### 5.64 CommandTable: which words are a command
 
-Step 7.3c. Commit `ee7879cc`. Tests: `tests/SupportLog`; only compiled. Not tried in the game.
+Step 7.3c. Commit `ee7879cc`. Tests: `tests/SupportLog`. Passed: [testing.md, section 1](testing.md#1-the-state-in-short). Not tried in the game.
 
 `CommandTable` (`CommandTable.cs`), static: one row a command, with its words, whether something may or must follow them, and who may use it. The first row that fits wins; toys and DPS can pass the text on to the next. `OnCommand` (`Commands.cs`) does what the row's `Verb` says. The support log asks the same table which first words it may write down.
 
@@ -1526,7 +1526,7 @@ Step 7.3c. Commit `ee7879cc`. Tests: `tests/SupportLog`; only compiled. Not trie
 
 ### 5.65 The liquids that move
 
-Steps 6.2e, 6.2g, 6.2f and 6.2b. Commits `f569f96f` to `92a60d49`, and `e3870ddf`, `edfd669a`. Suite: `tests/Fluids` (new: `JetCases.cs`, and cases in `FloodCases.cs`); only compiled. Not tried in the game.
+Steps 6.2e, 6.2g, 6.2f and 6.2b. Commits `f569f96f` to `92a60d49`, and `e3870ddf`, `edfd669a`. Suite: `tests/Fluids` (new: `JetCases.cs`, and cases in `FloodCases.cs`). Passed: [testing.md, section 1](testing.md#1-the-state-in-short). Not tried in the game.
 
 | Class | File | What |
 |---|---|---|
@@ -1553,7 +1553,7 @@ Steps 6.2e, 6.2g, 6.2f and 6.2b. Commits `f569f96f` to `92a60d49`, and `e3870ddf
 
 ### 5.66 Walker: what moves you
 
-Steps 6.3d and 6.3e. Commits `30f2b7e2` to `114fae90`. Suites: `Movement`, `PlainMath`; only compiled. Not tried in the game.
+Steps 6.3d and 6.3e. Commits `30f2b7e2` to `114fae90`. Suites: `Movement`, `PlainMath`. Passed: [testing.md, section 1](testing.md#1-the-state-in-short). Not tried in the game.
 
 `Walker` (`Walker.cs`, `WalkJumps.cs`, `ClickMove.cs`), `walker`: the hook on the game's movement input, steering, jumps after a pair, walking to a click, the camera in first person, walk or run, legacy movement off and back.
 
@@ -1566,7 +1566,7 @@ What went to others on the way: the game's half of `Presence` is `PresenceGame`;
 
 ### 5.67 Companions: the copies that walk with you
 
-Step 6.3h. Commits `42dc8998` to `e6e70543`. Suites that ask it: `OwnObjects`, `Gone`, `PluginStarts`, `Statuses`, `Contracts`; only compiled. Not tried in the game.
+Step 6.3h. Commits `42dc8998` to `e6e70543`. Suites that ask it: `OwnObjects`, `Gone`, `PluginStarts`, `Statuses`, `Contracts`. Passed: [testing.md, section 1](testing.md#1-the-state-in-short). Not tried in the game.
 
 | Class | File | What |
 |---|---|---|
@@ -1582,7 +1582,7 @@ Step 6.3h. Commits `42dc8998` to `e6e70543`. Suites that ask it: `OwnObjects`, `
 
 ### 5.68 The toybox
 
-Steps 6.4l and 6.4m. Commits `2a0ea44b` to `64ca430d`. Suites: `ToyStrokes`, `ToysOnBodies`, `Contracts`; only compiled. Not tried in the game.
+Steps 6.4l and 6.4m. Commits `2a0ea44b` to `64ca430d`. Suites: `ToyStrokes`, `ToysOnBodies`, `Contracts`. Passed: [testing.md, section 1](testing.md#1-the-state-in-short). Not tried in the game.
 
 | Class | File | What |
 |---|---|---|
@@ -1599,7 +1599,7 @@ Steps 6.4l and 6.4m. Commits `2a0ea44b` to `64ca430d`. Suites: `ToyStrokes`, `To
 
 ### 5.69 PropHands and PropDoings
 
-Steps 6.4i and 6.4j, with the refused claim (U9). Commits `c9567e76` to `8ca1c5bc`, and `2a524a3b`, `85f49b1c`. Suites: `Props` (new: arm speeds and weights, the waits, a body measured again), `PropTake`, `PropFaces`, `LeanPreview`, `Contracts` (`HandedOver`); only compiled. Not tried in the game.
+Steps 6.4i and 6.4j, with the refused claim (U9). Commits `c9567e76` to `8ca1c5bc`, and `2a524a3b`, `85f49b1c`. Suites: `Props` (new: arm speeds and weights, the waits, a body measured again), `PropTake`, `PropFaces`, `LeanPreview`, `Contracts` (`HandedOver`). Passed: [testing.md, section 1](testing.md#1-the-state-in-short). Not tried in the game.
 
 | Class | File | What |
 |---|---|---|
@@ -1620,7 +1620,7 @@ Steps 6.4i and 6.4j, with the refused claim (U9). Commits `c9567e76` to `8ca1c5b
 
 ### 5.70 Carrying and CarryPoser
 
-Steps 6.6b and 6.6c. Commits `6d1e239f` to `39a546c3`. Suites: `Contracts` (new: a yes and a no for every way of carrying), `PassedOut`, `Leaning`, `FrameSteps`; only compiled. Not tried in the game.
+Steps 6.6b and 6.6c. Commits `6d1e239f` to `39a546c3`. Suites: `Contracts` (new: a yes and a no for every way of carrying), `PassedOut`, `Leaning`, `FrameSteps`. Passed: [testing.md, section 1](testing.md#1-the-state-in-short). Not tried in the game.
 
 | Class | File | What |
 |---|---|---|
@@ -1742,10 +1742,10 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 | Counted | First | Before 0.1.1933 | Now |
 |---|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 | 2286 (2852 with the merge) |
-| Fields of `Plugin` used in other files | 1036 | 961 | 835 |
-| Partial files of `Plugin` | 320 | 314 | 270 |
-| Partial files in `source/Forward` | 0 | 0 | 1 |
+| Fields of `Plugin` | 2909 | 2643 | 1729 |
+| Fields of `Plugin` used in other files | 1036 | 961 | 689 |
+| Partial files of `Plugin` | 320 | 314 | 196 |
+| Partial files in `source/Forward` | 0 | 0 | 2 |
 | `HookFromAddress` | 7 | 1 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 | 0 |
 | `Task.Run` | 32 | 1 | 1 |
@@ -1754,17 +1754,17 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | Characters made or deleted outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
 | Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
 | Casts of an address to a game type | 357 | 310 | 301 |
-| Uses of `old.` | 0 | 0 | 0 |
-| Static members of `Plugin` used outside it | not counted | not counted | 215 (162 at `add12c1`, 172 at `641d746`, 169 at `e826fbd`, 174 at `d5a4f2c`, 179 at `27c249c7`, 198 at `0e3d9193`, 186 at `8486a6a4`, 187 at `23ac2dfc`, 188 at `ef476dd0`, 194 at `62d079f4`, 213 at `d61f17b3`, 212 at `5bbccbb1`, 206 at `eb6fa20c`, 193 at `1f45860e`, 190 at `f56c7c47`, 199 at `62e26a9d`, 200 at `34061aaa`, 199 at `d80ef560`, 205 at `bb46ec44`, 204 at `2bfc1ce9`; 321 at `add12c1` with the log and Dalamud's services, which aren't counted any more) |
-| Uses of `Plugin` by the classes that stand in it, mostly a window's `plugin.` | not counted | not counted | 1307 |
-| Fields that aren't private, in classes out of `Plugin` | not counted | not counted | 523 |
-| Those of them another class uses | not counted | not counted | 413 |
-| Lines with a struct of the game's, a pointer or `unsafe` in windows and in layer 5 | not counted | not counted | 48 |
-| Methods over 300 lines | not counted | not counted | 9 |
-| Functions handed to a constructor beyond three | not counted | not counted | 39 |
-| Classes that name a higher layer, each pair once | not counted | not counted | 79 |
-| Circles of two within the features | not counted | not counted | 5 |
-| `ThreadStatic` fields, each by its name | not counted | not counted | 13 |
+| Uses of `old.` | 0 | 0 | 125 |
+| Static members of `Plugin` used outside it | not counted | not counted | 396 (215 at `d80ef560` and after, 162 at `add12c1`, 172 at `641d746`, 169 at `e826fbd`, 174 at `d5a4f2c`, 179 at `27c249c7`, 198 at `0e3d9193`, 186 at `8486a6a4`, 187 at `23ac2dfc`, 188 at `ef476dd0`, 194 at `62d079f4`, 213 at `d61f17b3`, 212 at `5bbccbb1`, 206 at `eb6fa20c`, 193 at `1f45860e`, 190 at `f56c7c47`, 199 at `62e26a9d`, 200 at `34061aaa`, 199 at `d80ef560`, 205 at `bb46ec44`, 204 at `2bfc1ce9`; 321 at `add12c1` with the log and Dalamud's services, which aren't counted any more) |
+| Uses of `Plugin` by the classes that stand in it, mostly a window's `plugin.` | not counted | not counted | 1126 |
+| Fields that aren't private, in classes out of `Plugin` | not counted | not counted | 788 |
+| Those of them another class uses | not counted | not counted | 598 |
+| Lines with a struct of the game's, a pointer or `unsafe` in windows and in layer 5 | not counted | not counted | 67 |
+| Methods over 300 lines | not counted | not counted | 10 |
+| Functions handed to a constructor beyond three | not counted | not counted | 115 |
+| Classes that name a higher layer, each pair once | not counted | not counted | 111 |
+| Circles of two within the features | not counted | not counted | 13 |
+| `ThreadStatic` fields, each by its name | not counted | not counted | 9 |
 
 **Layers.** `tests/Structure/layers.txt` says which layer each class is in ([section 14](#layers) says what the layers are). A new class has to be written into it, or the suite fails. Files that are still a part of `Plugin` stand there as "not yet", with the layer they will have; once a file is out, it goes and its classes are written in. Only classes count against the limit. The same file lists the classes whose fields may be open because they only hold something for others, with the reason.
 
@@ -1773,7 +1773,9 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 - A record of functions counts by its own arguments, as `LooseModels.Looks` does, and not again where it is handed on.
 - Not seen: functions handed over in another way than a constructor's arguments, by a property or a method, and types that only pass through a `var`.
 
-- `source/Forward/` has one file, `PropModels.cs` (5.36). `old.` counts classes that still reach back into `Plugin`: none does.
+- `source/Forward/` has two files, `PropModels.cs` (5.36) and `Names.cs`. `old.` counts classes that still reach back into `Plugin`: `HandPoser` 110 times, the toybox's window 10, others 5.
+- **Ten limits went up in one commit after the first full run (`e6461d1a`).** Not because the code got worse: these ten count classes, not the parts of `Plugin`, and many classes came out of it. Its message says what each stands for and what takes it down.
+- Two checks have no number, nothing may be found: **a constructor gives each field one value, and none is used there before it has one** (`Making.cs`; working the second out from the first is allowed), and **every name a suite looks up by text is in the source** (`Named.cs`; names that aren't meant to be there stand in `othernames.txt`, with the reason).
 - If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down; `641d746`, static members by ten, with the grips. Steps 4.4, 6.4l, 6.4n, 6.4o and 6.4u take those down; `e826fbd`, classes that name a higher layer by two, which `SkinNow` did before too, as a part of `Plugin`. Step 4.7 takes those down; `d5a4f2c`, static members by five, fields that aren't private by 34, those another class uses by 30 and circles by one, all but one of the static members `FaceMotion`'s, which had them as a part of `Plugin` too. Steps 6.5h and 6.5p take those down; `27c249c7`, classes that name a higher layer by two and static members by five, with the sounds, which used them before too. Steps 7.3a, 7.3b and 7.4b take those down; `0e3d9193`, static members by 19, classes that name a higher layer by three and functions handed to a constructor by three, with mouths and holes, which used all that before too. Steps 6.5c, 6.5j, 6.5l, 6.6f, 7.1b and those of the hands take those down; `8486a6a4`, functions handed to a constructor by seven, with a DPS's spots, bend and test toy, which ask parts of `Plugin`. Steps 6.3f and 6.5l to 6.5n take those down; `23ac2dfc`, static members by one, `ModelPose`, which `SurfaceLook` used before too, as a part of `Plugin`. It has gone since (`4432efd3`); `ef476dd0`, static members by one: `SelfActor` in two classes and `DpsNames` in one are seen now, two others are gone. Step 6.5n takes `DpsNames` down; `213aed5d`, static members by six: the arms ask `LalaOnly` and `LalaGuard`, as they did as a part of `Plugin`. Step 4.7 takes those down; `d61f17b3`, static members by 19, with the toy remote's toys, which used them before too. Eleven placed a stand-in and have gone since `51afb0be`, five go with 6.5l, two with 6.5d; for the last, where somebody stands, no step is named yet; `6ed38e04`, classes that name a higher layer by two: `Voices` and `Plaps` read what a pair sent from `RemotePlayer`, as they did as a part of `Plugin`. Steps 5.3 and 7.1b take those down; `8fbc1970`, `Plugin`'s fields by one, `handSolves`. Step 4.4 takes it along; `0ef0a725`, partial files in `source/Forward` by one, which goes with step 6.4q, and functions handed to a constructor by four, three of them left: the leash's files for `LooseLooks`. Step 6.3f takes those down; `f56c7c47`, fields used in other files by one, `handleScreen`, which every handle asks. Steps 4.6 and 6.8e, and those that take the other handles out of `Plugin`, take it down; `62e26a9d`, static members by nine and classes that name a higher layer by two, with passing out, which used the fight's keys and floor poses, the speech bubbles and the zoom before too. Those go once these are classes; `34061aaa`, static members by one, `SelfActor`, and classes that name a higher layer by two: `FluidLooks` and `CumGroup` read what a pair sent from `RemotePlayer`, as they did as parts of `Plugin`. Steps 6.9a and 5.3 take those down; `c0d45be0`, one more of those, `PhoneCaption`, which paints with `SharpFonts` as it did as a part of `Plugin`. Step 7.3a takes it down; `bb46ec44`, static members by six and classes that name a higher layer by two, with the faces, which used them before too: `SelfActor`, a bone in a .pose file's words, whether a bone is still as written, and `RemotePlayer`. Steps 6.9a and 5.3 take most of those down; `54beeacb`, static members by eleven and classes that name a higher layer by three, with the liquids that stay, which used them before too: `SkinAround`, who you are, whether somebody is a Lalafell, and `RemotePlayer`; and fields that aren't private, and those another class uses, by one each: `keptFluid` and `puddles`, which the windows ask. Steps 6.2e, 6.9a, 5.3 and 7.3 take those down.
 - `add12c1` brought the layers and the numbers from `Uses of Plugin by the classes that stand in it` on; they began at what there was then. So nothing says how they were before.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).

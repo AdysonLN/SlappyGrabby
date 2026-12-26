@@ -736,6 +736,8 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | **Structure**: `fields that aren't private`, or `fields used by another class` | State others can write | A method of its owner. If the class only holds something for others: under "plain data" in `layers.txt`, with the reason |
 | **Structure**: a number for `ThreadStatic ...` is missing | A new field kept for each thread | Do without; else write it into `limits.txt`, by its name |
 | **Structure**: a field kept by an address | Not made with `ByAddress` | `ByAddress`, or a line in `tests/Structure/byaddress.txt` under one of its reasons |
+| **Structure**: `a field given a value twice in a constructor`, or one used before it has a value | What was made with the first value keeps it; what is used too early is null | Give it once, above whatever needs it |
+| **Structure**: a name a suite looks up isn't in the source | You renamed or moved a member that a suite finds by text | Correct it in the suite. Not meant to be there: `othernames.txt`, with the reason |
 | **Structure**: "below its limit" (no failure) | You brought it down | `dotnet run --project tests/Structure -- lower`, and commit it |
 | **FrameSteps**: the order differs | A step added, moved, renamed or taken out | Meant: `dotnet run --project tests/FrameSteps -- write` |
 | **StopAll**: the order differs | The same for `Stops` | Meant: `dotnet run --project tests/StopAll -- write` |

@@ -153,8 +153,8 @@ Game 2 also resized the window and went in and out of GPose with a preview and s
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
-| Posing your copy in GPose changed the held hand's own finger curls and contact spots | Both shared the same arrays | The copy has its own | `15ba2a02` | Test: HandSet, not run |
-| For developers: a hand's readout could show the GPose copy's palm | The same, for the palm's samples | The same | `f99dec1d` | Test: HandSet, not run |
+| Posing your copy in GPose changed the held hand's own finger curls and contact spots | Both shared the same arrays | The copy has its own | `15ba2a02` | Test: HandSet |
+| For developers: a hand's readout could show the GPose copy's palm | The same, for the palm's samples | The same | `f99dec1d` | Test: HandSet |
 | A placed hand could end about 29 degrees off with its forearm rolled the other way, for as long as it was held | APE's `ArmPlacer` kept the side a roll near a half turn was on even when the other side could have the roll asked for. The first frames of a hold decided it | A side is only kept while the other can't have it either. An arm begun on the wrong side goes round once, in about half a second | Ape `ee9eb54` | Test: Ape.Tests `elbowtests`. Seen in the game before, not checked there since |
 | Three different arm solvers took turns, depending on the kind of hold, the body and a setting | They had grown beside each other | APE poses every arm. On measured skin its solver works on the meshes (`ArmHold.cs`, `HandGrasp.cs`, `ArmTold.cs`), otherwise `ArmPlacer` works from the skeleton alone (`PosedArm.cs`). What APE can't do yet is under [known limits](#arms) | `064c834` | Test: ArmReach. Game 2: a hand held on a copy and on an actor. Other holds were not judged there |
 | An arm could be written with a number gone wrong | No check at one place | Checked at the three places that write an arm (`WriteArm`, `BendArm`, `WriteArmBones`). The arm stays as the game animated it | `064c834` | Test: ArmReach |
@@ -184,9 +184,9 @@ The thumb's tip bending the wrong way on skin (#97) had got lost in an earlier m
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
-| In a very full place the game could crash when a copy, an actor or a stand-in was made | Only loose models were held to the game's 2048 places for skeletons | One limit for all of ours, 1900, asked wherever one is made | `55e12f30` | Test: OwnObjects, not run |
+| In a very full place the game could crash when a copy, an actor or a stand-in was made | Only loose models were held to the game's 2048 places for skeletons | One limit for all of ours, 1900, asked wherever one is made | `55e12f30` | Test: OwnObjects |
 | An NPC you travelled with would have been lost if there was no room where you arrived | It was struck off the list before its copy was made. Only possible since the limit above | It waits and is tried again each second | `a07f1e83` | Reading |
-| Looks given up while their files were written left a note for good | Noted when wanted, not when there | Noted once Penumbra has them | `9b430ad4` | Test: Contracts, not run |
+| Looks given up while their files were written left a note for good | Noted when wanted, not when there | Noted once Penumbra has them | `9b430ad4` | Test: Contracts |
 | Turning the plugin off left your actors and the test copy standing | They were in neither list of what to stop | Both are removed | `6bc9518` | Game 2: both gone in 0.32 s, a new actor was fine after turning on. Game 3 again |
 | After logging out, the test copy and leash stand-ins counted as ours in a world that was gone | Missing in the logout list | Let go of on logout, with what was kept by address for bodies, climaxes and GPose settings | `c6ffb2d` | Test: StopAll, OwnObjects |
 | A phone, stick, toy, leash, drip or test toy could show as long thin lines for a moment | A stand-in that took another's slot can still be drawn with that one's model. Only the other liquids waited | `ShowStandIn` shows it once its model is its own. Loose models and real minions are not affected | `7744302`, `d0f706f` | Test: Fluids |
@@ -238,9 +238,9 @@ Also in this area:
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
-| After one failed dye no drink or bag changed its colour any more until a reload | One flag for all | Only that prop rests, and is tried again | `b03387dc` | Test: PropTake, not run |
+| After one failed dye no drink or bag changed its colour any more until a reload | One flag for all | Only that prop rests, and is tried again | `b03387dc` | Test: PropTake |
 | A hitch the first time some things were held, fed or carried | How a hand holds them was worked out in the frame | Worked out beside it; the prop waits some frames | `b03387dc` | Reading |
-| For developers: plain models for the prop test vanished, and one failure turned them off for good | They were posed as if they had all their bones | Put there as a whole; each look is tried again by itself | `2e9a3167`, `dc53e01b` | Test: PropModels, not run |
+| For developers: plain models for the prop test vanished, and one failure turned them off for good | They were posed as if they had all their bones | Put there as a whole; each look is tried again by itself | `2e9a3167`, `dc53e01b` | Test: PropModels |
 | Props never loaded again after one failure (locked file, full disk) | The loading task was never reset | Tried again after 30 s | `f7bae56` | Test: FilesAhead |
 | Two games started at once could break each other's prop pack | Both unpacked into one folder, and one deleted what it took for half done | Each unpacks into a folder of its own and renames it when whole. A whole one put there meanwhile is kept | `f7bae56`, `a722f2f` | Test: FilesAhead |
 | One person's failing prop took everyone's props away, possibly every frame | One guard around all, and leaning hands weren't cleared | Only theirs are put away, for 5 s, doubling to 60 s. The leans go too | `f7bae56` | Reading |
@@ -257,8 +257,8 @@ Also in this area:
 | After a fizzy or hot drink was put away its last bubbles were still counted, and the drawing of smoke was got ready every frame with nothing in it | What was kept of the drink wasn't dropped with it | It goes with the prop | `cf6f7e9` | Cause: Reading. Test: PropTake |
 | How much of a puff somebody still owed was kept by their address for good | Nothing took it out | `PropEffects.Forget`, when they go or get another body | `0dca877` | Reading |
 | A hitch the first time a second hand takes a cap, ring, lid or flame | The hold was worked out inside the frame | The hand waits for the worker, as the first hand does | `d48b9cc` | Reading |
-| Possibly, for female Hrothgar and Roegadyn: what they held was put down by itself, again and again | Any change of head or hand at rest, however small, counted as another body | It takes a millimetre, another race or another number of bones. The log has what was measured before and after | `d884e42d` | The drops: reported. That this is why: Reading. Test: Props, not run |
-| A sleeve on a shaft shorter than 42 mm: an error in each frame, and the toys rested | The least and the most it may cover were the wrong way round | It covers what there is, and leaves 12 mm at the base if it can | `e72171f8` | Test: ToyStrokes, not run |
+| Possibly, for female Hrothgar and Roegadyn: what they held was put down by itself, again and again | Any change of head or hand at rest, however small, counted as another body | It takes a millimetre, another race or another number of bones. The log has what was measured before and after | `d884e42d` | The drops: reported. That this is why: Reading. Test: Props |
+| A sleeve on a shaft shorter than 42 mm: an error in each frame, and the toys rested | The least and the most it may cover were the wrong way round | It covers what there is, and leaves 12 mm at the base if it can | `e72171f8` | Test: ToyStrokes |
 
 Game 2: cup, glass, rose, mug and cigarette were out, in hands and changing colour.
 
@@ -297,8 +297,8 @@ Game 2: cup, glass, rose, mug and cigarette were out, in hands and changing colo
 | A leash that came back into your hands, because who was on it had gone, had the look of the one carried last | Only the carrying was switched on, not whose look | It is the same leash, with its own look | `5dc8fd7` | Reading. Not tried in the game |
 | Taking a hand while Cammy's free cam was on left you stuck, once Cammy had been reloaded or updated | The Cammy found first was asked for good, though it was gone | Every ten seconds it is asked whether that one is still loaded, and looked for again if not | `8e11f7de` | Test: Camera, on a made-up Cammy. Not tried in the game |
 | Possibly a write into memory that is no camera any more, as Ctrl over somebody on a leash was let go of | The zoom's limits were put back at the address they were taken from | The game's camera manager is asked first. A field of view is only written where there is one | `0fd0d938` | The fault: Reading, no crash was traced to it. Test: Camera. Not tried in the game |
-| Possible: the game standing still for good, if a way to face was ever an enormous number | `TurnToward` took off whole turns one by one, and from a number that large that changes nothing | It takes the difference at once, and stays as it is when there is none | `7e332377` | Test: PlainMath, not run |
-| A jump planned after a pair came once you were walking again, when the plugin was turned off and on within half a second | Turning off didn't forget it | It does | `42e77c76` | Test: Movement, not run |
+| Possible: the game standing still for good, if a way to face was ever an enormous number | `TurnToward` took off whole turns one by one, and from a number that large that changes nothing | It takes the difference at once, and stays as it is when there is none | `7e332377` | Test: PlainMath |
+| A jump planned after a pair came once you were walking again, when the plugin was turned off and on within half a second | Turning off didn't forget it | It does | `42e77c76` | Test: Movement |
 
 ## Fights
 
@@ -335,7 +335,9 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 | The connection's token source and semaphore were never let go of | No dispose | They go once the loop has ended | `ee24da8` | Test: Contracts (`SyncOff.cs`) |
 | 0.1.1933: what somebody was allowed as an auto pair counted again after you had added them by code and taken them off again, although the default for it is off | The old answers were still kept, and only refusals were carried over | A yes taken back stays taken back | `53429c1` | Test: Contracts (`PairChoices.cs`), which fails without it. Found by reading |
 | 0.1.1933: with two pairs wanting to carry you at once, one plainly and one in an 18+ way, the question named one and was about the other's way | Who is asked about and for what were set apart from each other | Both are set together | `c0f1446` | Reading. No test: asking needs the drawn window |
-| A pair could take what was in your hand without your holding it out | Whoever had touched it last had it | Refused, unless it is held out to them or **Pairs can light and pour for me** is on (it is, to begin with; its tooltip says so now). Your count goes above theirs, so that it stays with you on every screen. With both at once, equal counts, the host decides | `8ca1c5bc`, `2a524a3b`, `1d113c82` | Test: Contracts (`HandedOver`), not run |
+| A pair could take what was in your hand without your holding it out | Whoever had touched it last had it | Refused, unless it is held out to them or **Pairs can light and pour for me** is on (it is, to begin with; its tooltip says so now). Your count goes above theirs, so that it stays with you on every screen. With both at once, equal counts, the host decides | `8ca1c5bc`, `2a524a3b`, `1d113c82` | Test: Contracts (`HandedOver`) |
+| Possible, with the rule above: a prop in your hand nobody else saw any more | A pair claimed it with the highest count that is read, 999,999. Yours went above that, and no plugin read it | Before that it gets a new name, and counts from 0. Whoever claims it so keeps one of the old name | `a1956bb9` | Test: Contracts (`Arrive.cs`, `Highest`). Found by reading |
+| Possible, with the same rule: two plugins outbidding each other for one prop without end | You refused each claim, however often it came | After five refusals of one pair it is theirs. The count goes when the prop changes hands or the pair leaves | `a1956bb9` | Test: Contracts (`Arrive.cs`, `Again`). Found by reading |
 | The merge itself: 0.1.1933's new words for a no weren't known to what shortens a state that is too long | They are new | They are never left out | `07a7407` | Test: Contracts (`Arrive.cs`) |
 | One feature that couldn't be put into words kept all of your state from pairs, a refusal or a let go too | One method wrote all of it, without guards | Each writes alone. One that throws keeps the words pairs last had, the rest goes on, and it is said once | `164ef66e` | Test: Contracts (`Writers.cs`). Found by reading |
 
@@ -356,16 +358,16 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 | In a DPS a chosen face was never worn, whatever **Play in emotes** said, and with reactive faces off there was no face at all | Whoever is in a DPS got its mood, and the chosen face was dropped before the switch was asked | The chosen one is worn with the switch on, or with reactive faces off (`IdleFaces.ChosenWorn`). A pair's only when their state says that the switch is off: on isn't told | `c4046b02` | The fault: reported by a user, and Reading. Test: Skeleton, all 32 cases. Not tried in the game |
 | With the head hidden in first person, what lay on your head, or a hand on it, went down into the neck, and slid out again over about ten frames once the head was seen | The hidden head is drawn half a metre lower. That was taken for something Customize+ does, and eased out | `SkinNow` takes a hidden bone as posed. The first measure after is taken as it is, and an old one of the hidden head isn't used | `d30ea9f3`, `c121d3ee` | Test: Fluids (`HeadCases.cs`), which failed before: 0.52 m off, then 0.27, 0.14; and 1.0 m where nobody had measured in between. Not tried in the game |
 | With more than 64 pairs' puddles noted, whose they were was forgotten, so more than 24 of one pair could stay | The list was emptied when full | The one not asked for the longest goes (`Newest`) | `4324701b` | Reading. Test: Fluids, `Newest` alone |
-| **Push out** was grey for a filled actor you control outside GPose, unless you were filled yourself | The heart asked about you | It asks about whoever the button is for | `953d3c76` | Test: Fluids, not run |
-| A second person's string or drip was dropped while one was running | There was one for everybody | One each, for up to four people | `ba23eca9`, `545ac670` | Test: Fluids, not run |
+| **Push out** was grey for a filled actor you control outside GPose, unless you were filled yourself | The heart asked about you | It asks about whoever the button is for | `953d3c76` | Test: Fluids |
+| A second person's string or drip was dropped while one was running | There was one for everybody | One each, for up to four people | `ba23eca9`, `545ac670` | Test: Fluids |
 
 ## Sound
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
-| Possible, but never switched on: the game's equalizer left with our table when the mix went away | The table was only given back to one that could be found again | Kept until it can be read, given up after 3 s; a table that isn't ours is left alone | `4d55bc39`, `f420b79e` | Test: Sound, not run |
-| `SlappyEars.dll` stayed loaded when it was still loading as the plugin unloaded | Nobody took it any more after 5 s of waiting | Whoever comes last gives it back | `b946dcd5` | Test: Sound, not run |
-| Possible, but never switched on: a crash after a reload, when another plugin still calls through our table | Table and dll were freed | Both stay, two tables at most, and are used again after a reload | `6787cb04` | Test: Sound, not run |
+| Possible, but never switched on: the game's equalizer left with our table when the mix went away | The table was only given back to one that could be found again | Kept until it can be read, given up after 3 s; a table that isn't ours is left alone | `4d55bc39`, `f420b79e` | Test: Sound |
+| `SlappyEars.dll` stayed loaded when it was still loading as the plugin unloaded | Nobody took it any more after 5 s of waiting | Whoever comes last gives it back | `b946dcd5` | Test: Sound |
+| Possible, but never switched on: a crash after a reload, when another plugin still calls through our table | Table and dll were freed | Both stay, two tables at most, and are used again after a reload | `6787cb04` | Test: Sound |
 | All sounds stayed off until a reload after one bad clip | One flag for everything | A clip that can't be read is left out alone, since `bba1f67` only for a while. When playing fails, the output is opened anew after 5 s | `f7bae56`, `bba1f67` | Test: Sound for the output, FilesAhead for trying again. No real device |
 | Silent, though the output counted as open | A stop right after the start was missed, and the plain output was never listened to | Both are watched, from before they play (now in `SoundOutput`). One that stops within 5 s waits as long as one that couldn't be opened | `aab9a2d` | Test: Sound. No real device |
 | Sounds stopped following the game's output device after one error, for the session | A flag that nothing cleared | Looked for again after 5 s, doubling to 60 s. The default device meanwhile. Under Wine it isn't looked for, as before | `a635051` | Reading |
@@ -419,10 +421,10 @@ If the order of stopping looks wrong in the game, `633bd16` is the commit to loo
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
-| Another plugin's loading and saving of a DPS preset took the edited actor away for a moment | Presets only knew the settings being shown | They are handed the settings. Through IPC always yours; the bar in the window goes by the page | `d0ea3eff` | Test: Contracts (`40c56632`), not run |
+| Another plugin's loading and saving of a DPS preset took the edited actor away for a moment | Presets only knew the settings being shown | They are handed the settings. Through IPC always yours; the bar in the window goes by the page | `d0ea3eff` | Test: Contracts (`40c56632`) |
 | On an actor's DPS page some reset buttons, and the search for changed settings, could go by yours | They weren't handed the page's settings | They are | `ae2ddad0` | Reading |
 | With an actor's settings open, picking a liquid's spot in the general settings set the actor's | The picker went by whoever was being edited | It goes by the settings its button stands with, on your own body | `639fae8e` | Reading |
-| Your copy in GPose had its look made anew though nothing had changed | Nobody asked whether anything had | Only after a change | `c66383ec` | Test: Contracts, not run |
+| Your copy in GPose had its look made anew though nothing had changed | Nobody asked whether anything had | Only after a change | `c66383ec` | Test: Contracts |
 | A hand held on somebody was gone after GPose | Going in, your copy isn't there for about 30 frames. `ApplyHands` (`Hands.cs`) let go of both hands because of that, before `GposeSaveHands` (`GPose.cs`) had put them aside | Going in or out, they are kept until then | `793e3ce` | The fault: seen in Game 3, and in the older 0.1.1824. The fix: Game 5, kept in all 7 rounds with the test copy and an actor. Cause: Reading. No offline test is possible |
 | With the plugin turned off in GPose, the DPS settings from before were written over later changes | Putting them back only ran with the plugin on | It runs either way | `fc2b0d6` | Test: SettingsStore |
 | A pair with your name (another world) and you got each other's settings, hands and DPS | Copies were found by name, and a GPose copy has no home world | Penumbra is asked whom each copy was made from (`Presence.CopyOf`, `IsCopyOf`, `OriginalOf`). Without Penumbra it goes by name, as before | `920aa5e` | Test: Contracts (`Copies.cs`) |
@@ -434,7 +436,7 @@ If the order of stopping looks wrong in the game, `633bd16` is the commit to loo
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
-| After an error while drawing, every window's text could be icons, or as big as another window | The font and the zoom weren't put back when something threw | Both are, whatever happens; the phone's caption too | `14ce409b`, `6e061a76`, `54003835` | Test: Garbage for the first two, not run |
+| After an error while drawing, every window's text could be icons, or as big as another window | The font and the zoom weren't put back when something threw | Both are, whatever happens; the phone's caption too | `14ce409b`, `6e061a76`, `54003835` | Test: Garbage for the first two |
 | The first frame after a start took over 100 ms | Every part of the windows' side ran for the first time in one frame | `FirstRuns` spreads them, 8 ms a frame. Single slow parts still take as long as they take | `a2ed58f`, `b312329` | Test: FrameSteps. Game 3, five reloads: 78 parts, 2 to 3 ms at most in one. A game started with the plugin on was not tried |
 | A hitch at the first hover over somebody | Penumbra was asked file by file on the game's thread | Only the collection is asked for there. The files and `human.pbd` are read on the worker (`ModPaths`). A collection that can't be asked so goes the old way | `37b54c2` | Test: FilesAhead, Contracts (`Hover.cs`) |
 | The first phone after a load held a frame up, 23 to 89 ms | Part of it: where the camera's collision is turned off was looked for then, through the whole of the game's program (22 ms, measured outside the game). The rest isn't measured apart; the hook of the phone's camera is made in the same frame, and still is | Looked for while loading, beside the frames (`FindCameraSweep`, `Warm.cs`) | `2f16f9b` | Test: FirstUse. Game 6: step `phone` 0.5 to 1.0 ms, three loads |
@@ -475,7 +477,7 @@ Step 2.6. These change nothing a player should see. **No time was measured for a
 | Who is in something, and what their voice goes by, are put into lists that are lent: `moans` leaves nothing for the garbage collector while nobody is in anything, before 64 bytes a frame (step 6.5c; Test: Garbage) | `a4a05b8f` |
 | The toy remote's toys on a body leave nothing for the garbage collector each frame, but for the ring, which still asks for the shaft's line, a new list each time (step 6.4f; Test: ToysOnBodies, which would miss an array of up to about 270 bytes) | `dd12b889` |
 | Your state, put together some 30 times a second: 13.7 KB each time with two pairs around, now about 1.2 KB once its code has been compiled for good. Both counted offline, in slightly different setups (step 5.2; Test: Garbage, for each writer) | `48c69c13` |
-| The step `pull out` makes no list each frame any more; the test still allows it 40 bytes (step 6.2g; not counted) | `3c85fb95` |
+| The step `pull out` makes no list each frame any more; 40 bytes to 0 (step 6.2g; Test: Garbage) | `3c85fb95` |
 | Eyes shut by liquid keep one list a face instead of a new one each frame (step 6.2e; not counted) | `0eb107f8` |
 
 ## Log and tools
@@ -507,9 +509,9 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 | Titles stopped for good after one failed send, until Honorific started again | One flag | Tried again after 5 s, then ever later | `cbb5e305` | Test: Statuses |
 | Another plugin's title with our words was taken off | Only the words were compared | All of it is | `b5e73e40` | Test: Statuses |
 | The toys' stop key did nothing while typing or with the plugin off | It went through the check for all keys | It asks for itself | `d9e257e6` | Test: ToyStrokes |
-| With that, a plain letter as the stop key turned the toys off with the first word typed | - | While typing only with Ctrl or Alt, or a key that types nothing | `211172cb` | Test: ToyStrokes, not run yet |
+| With that, a plain letter as the stop key turned the toys off with the first word typed | - | While typing only with Ctrl or Alt, or a key that types nothing | `211172cb` | Test: ToyStrokes |
 | The address of the toys' server was in Dalamud's log | It was told on connecting | It isn't | `60ed8f1f` | Reading |
-| The next character you logged in with had your belly full | Nothing emptied it | A row of its own at logout, `belly` | `ed2f715c` | Test: StopAll (the order), not run yet |
+| The next character you logged in with had your belly full | Nothing emptied it | A row of its own at logout, `belly` | `ed2f715c` | Test: StopAll (the order) |
 | `/slappy face record`: with the disk full the file stayed open; a header that couldn't be written gave a second error | The writer wasn't closed when its last flush failed; the skeleton counted as told | Closed in any case; one message, and it stops | `fbce4257`, `c497e30e` | Test: StopAll, Skeleton |
 
 ## Different behaviour a player will notice

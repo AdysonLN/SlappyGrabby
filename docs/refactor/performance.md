@@ -540,6 +540,9 @@ a skeleton there, and there's no prop, toy or leash: so this is the plugin with 
 
 Since then, counted the same way: `deleting objects` 184 to 0 (c298b00), `emote record` 24 to 0, alone and with a pair (`Scene`, b2e9b68 to 2bc0a36).
 
+After the first batch of steps 4 to 7 (`a1956bb9`): 7,216 to 6,624 bytes alone, 7,296 to 6,704 with a pair, though 217 steps run instead of 209. `fluids` 352 to 0, `carry` 200 to 0,
+`pull out` 40 to 0. "Before" is what `garbage.txt` allowed until then. No other step leaves more or less.
+
 Set against the 20 to 87 KB a frame of ours in the game (2.1) these are small. The larger savings should be where something is going on,
 and those were only counted:
 
