@@ -203,6 +203,14 @@ internal static unsafe partial class Program {
             for(var f = 0; f < 2; f++) { one.Frame(() => { Asks.In(one.Who, .04f); Asks.Mouths(); Asks.Middle(one.Who); }); }
             return (game > 20 && kept == "True True True True " && Off(string.Join(' ', paused.Select(b => b.Translation.Y)), string.Join(' ', Bones(one.Head).Select(b => b.Translation.Y))) == null, $"{game} {kept}");
         });
+        Case("a face that stays as it is is worked out once, one that moves again", () => {
+            var one = new Someone();
+            object? Fit() { Asks.Middle(one.Who); return Headless.Field(Of("Rig"), "MouthFit")!.GetValue(Rig(one.Head)); }
+            one.Frame(() => { Asks.In(one.Who, .04f); Asks.Mouths(); });
+            var (first, again) = (Fit(), Fit());
+            for(var i = 0; i < Bones(one.Head).Length; i++) one.Head.Pose->ModelPose.Data[i].Translation.Z += .01f;
+            return (first != null && first == again && Fit() is { } moved && moved != first, first);
+        });
         Case("a hole left alone after: closed again, unless somebody came in it - then it stays open", () => {
             var filled = new Someone();
             nint from = 0x40;

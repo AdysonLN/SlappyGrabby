@@ -41,7 +41,7 @@ internal sealed class OpenMouths(WhoseSettings whose) {
         var w = Math.Clamp(weight, 0f, 1f);
         // (open a little as soon as it's in - more the deeper; thick: wide open the whole time)
         var deep = Math.Clamp(inside / Full, 0f, 1f);
-        var thick = Math.Clamp((girth - 1.2f) / 0.8f, 0f, 1f);
+        var thick = ThickOf(girth);
         m.Want = (inside > 0.003f ? MathF.Max(0.75f + 0.25f * deep, thick) * Math.Clamp(inside / 0.015f, 0f, 1f) : 0f) * w;
         m.Deep = deep * w;
         m.Girth += (girth - m.Girth) * 0.2f;
@@ -125,7 +125,7 @@ internal sealed class OpenMouths(WhoseSettings whose) {
             if(!fresh && m.Open < 0.003f && m.Hollow < 0.003f && m.ThroatShown < 0.003f && m.TongueShown < 0.003f) { (gone ??= new()).Add(who); continue; }
             if(!Presence.Has(who)) { (gone ??= new()).Add(who); continue; }
             try {
-                var thick = Math.Clamp((m.Girth - 1.2f) / 0.8f, 0f, 1f);
+                var thick = ThickOf(m.Girth);
                 // (the tongue out with the mouth's own face off: the jaw only ajar for it)
                 var opens = OpensFor(who);
                 var tongue = Math.Clamp(m.TongueShown, 0f, 1f);
@@ -213,33 +213,90 @@ internal sealed class OpenMouths(WhoseSettings whose) {
 
     private double ringLogAt;
 
-    private void PoseMouth(nint actor, float open, float hollow, float thick = 0f, float tongue = 0f, float phase = float.NaN) => PoseMouth(actor, open, hollow, thick, true, out _, tongue, phase);
-
-    /// <summary>The middle of the mouth, opened as wide as it'll go round this one (model space) - where the shaft goes in.</summary>
-    internal bool Middle(nint actor, out Vector3 middle) {
-        var thick = states.TryGetValue(actor, out var m) ? Math.Clamp((m.Girth - 1.2f) / 0.8f, 0f, 1f) : 0f;
-        return PoseMouth(actor, 1f, 0f, thick, false, out middle);
-    }
-
-    /// <summary>The mouth posed (<paramref name="write"/>: false - only worked out); <paramref name="middle"/>: the middle
-    /// of the lips as they'd be; <paramref name="tongue"/>: how far the tongue's out (licking, 0..1); <paramref name="phase"/>:
-    /// where in its wave it is (radians - NaN: not waved).</summary>
-    private unsafe bool PoseMouth(nint actor, float open, float hollow, float thick, bool write, out Vector3 middle, float tongue = 0f, float phase = float.NaN) {
+    /// <summary>The middle of the mouth, opened as wide as it'll go round this one (model space) - where the shaft goes in.
+    /// Only asked: nothing's posed.</summary>
+    internal unsafe bool Middle(nint actor, out Vector3 middle) {
         middle = default;
         var pose = FacePose(actor);
-        if(pose == null) return false;
+        if(pose == null || RingOf(actor, pose, 1f, states.TryGetValue(actor, out var m) ? ThickOf(m.Girth) : 0f) is not { } ring) return false;
+        middle = ring.Middle;
+        return true;
+    }
+
+    // ---- where a mouth goes
+
+    /// <summary>A face's own directions, as the shape has them (left, up, out), how big it is, and whether its left and right are the other way round - by
+    /// where its marks are.</summary>
+    internal sealed record FaceFitted((Vector3 Here, Vector3 There)[] Marks, M3 Turn, float Size, bool Flipped) {
+        internal Vector3 Here(Vector3 v) { var turn = Turn; return new((float)(turn[0, 0] * v.X + turn[0, 1] * v.Y + turn[0, 2] * v.Z), (float)(turn[1, 0] * v.X + turn[1, 1] * v.Y + turn[1, 2] * v.Z), (float)(turn[2, 0] * v.X + turn[2, 1] * v.Y + turn[2, 2] * v.Z)); }
+    }
+
+    /// <summary>The lips' ring.</summary>
+    /// <param name="Full">How far each bone goes against the shape.</param>
+    /// <param name="Narrow">How much smaller than the shape round a thinner one.</param>
+    /// <param name="Lips">...and the lips' own ring.</param>
+    /// <param name="Centre">The lips' middle, opened as far as the shape.</param>
+    /// <param name="Middle">...and as they are in the ring.</param>
+    private readonly record struct Ring(FaceFitted Face, float Full, float Narrow, float Lips, Vector3 Centre, Vector3 Middle) {
+        internal Vector3 At(Vector3 from, int k) => from + Face.Here(MouthShape[k].Move) * (Full * Face.Size);
+    }
+
+    private static float ThickOf(float girth) => Math.Clamp((girth - 1.2f) / 0.8f, 0f, 1f);
+    private static bool IsLip(int k) => MouthShape[k].Bone.Contains("lip");
+
+    private static unsafe int[] RowsOf(hkaPose* pose) {
+        var rig = Skeletons.Of(pose);
+        if(rig.MouthRows is { } rows) return rows;
+        rows = new int[MouthShape.Length];
+        for(var k = 0; k < rows.Length; k++) rows[k] = FaceBone(pose, MouthShape[k].Bone);
+        return rig.MouthRows = rows;
+    }
+
+    /// <summary>The face as the shape has it: found from the face's bones that don't move with the mouth (eyes, nose, brows, the
+    /// face's own) - where they are here against where they are on the face the shape was made on. Asked several times a
+    /// frame: worked out again only when one of them has moved. Null: too few of them.</summary>
+    private static unsafe FaceFitted? FitOf(hkaPose* pose) {
+        using var lent = Spare.List(out List<(Vector3 Here, Vector3 There)> marks);
+        foreach(var (name, there) in MouthMarks) if(PosedBones.Start(pose, FaceBone(pose, name), out var s)) marks.Add((ToVector(s.Translation), there));
+        var rig = Skeletons.Of(pose);
+        if(rig.MouthFit is { } had && System.Runtime.InteropServices.CollectionsMarshal.AsSpan(marks).SequenceEqual(had.Marks)) return had;
+        return MouthFit(marks, out var turn, out var size, out var flipped) ? rig.MouthFit = new(marks.ToArray(), turn, size, flipped) : null;
+    }
+
+    private unsafe Ring? RingOf(nint actor, hkaPose* pose, float open, float thick) {
+        if(FitOf(pose) is not { } face) return null;
+        // (how far: as open as it is - by the receiving one's own "Jaw", 20 being the shape as made. How big: the shape as
+        // made round the thickest; round a thinner one, the same ring of lips drawn in round its middle - still round)
+        // (...the lips' ring drawn in only as far as it's open: shut, the lips as they are - not drawn in round nothing, a
+        // fifth smaller the moment it starts and back the moment it ends)
+        var narrow = 0.8f + 0.2f * thick;
+        var ring = new Ring(face, open * Math.Clamp(JawFor(actor) / 20f, 0f, 2f), narrow, 1f + (narrow - 1f) * Math.Clamp(open, 0f, 1f), default, default);
+        Vector3 centre = Vector3.Zero, closed = Vector3.Zero;
+        var lips = 0;
+        var rows = RowsOf(pose);
+        for(var k = 0; k < rows.Length; k++) {
+            if(!IsLip(k) || !PosedBones.Start(pose, rows[k], out var s)) continue;
+            var from = ToVector(s.Translation);
+            centre += ring.At(from, k); closed += from; lips++;
+        }
+        if(lips == 0) return null;
+        centre /= lips; closed /= lips;
+        // (a smaller ring: its middle only part of the way down from where the lips meet - the upper lip stays up)
+        return ring with { Centre = centre, Middle = Vector3.Lerp(closed, centre, ring.Lips) };
+    }
+
+    /// <summary>The mouth posed; <paramref name="tongue"/>: how far the tongue's out (licking, 0..1); <paramref name="phase"/>: where in
+    /// its wave it is (radians - NaN: not waved).</summary>
+    private unsafe void PoseMouth(nint actor, float open, float hollow, float thick, float tongue, float phase) {
+        var pose = FacePose(actor);
+        if(pose == null) return;
         var parents = pose->Skeleton->ParentIndices;
         var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
-        var rig = Skeletons.Of(pose);
-        if(rig.MouthRows is not { } rows) {
-            rows = new int[MouthShape.Length];
-            for(var k = 0; k < rows.Length; k++) rows[k] = FaceBone(pose, MouthShape[k].Bone);
-            rig.MouthRows = rows;
-        }
+        var rows = RowsOf(pose);
         int cheekL = FaceBone(pose, "j_f_hoho_l"), cheekR = FaceBone(pose, "j_f_hoho_r");
         using var lent1 = Spare.Map(out Dictionary<int, int> row);
         for(var k = 0; k < rows.Length; k++) if(rows[k] >= 0 && rows[k] < count) row[rows[k]] = k;
-        if(row.Count == 0) return false;
+        if(row.Count == 0) return;
         // (the rest that hangs on a moved bone goes with it)
         using var lentFollow = Spare.List(out List<(int Bone, int Lead)> follow);
         for(var i = 0; i < count; i++) {
@@ -247,63 +304,65 @@ internal sealed class OpenMouths(WhoseSettings whose) {
             for(var p = i < parents.Length ? parents[i] : -1; p >= 0 && p < parents.Length; p = parents[p])
                 if(row.ContainsKey(p)) { follow.Add((i, p)); break; }
         }
-        // the game's pose of it all first (our last frame's undone - or, only asked, as it would be)
+        // the game's pose of it all first (our last frame's undone)
         using var lentStart = Spare.Map(out Dictionary<int, hkQsTransformf> start);
-        void Take(int i) { if(i >= 0 && !start.ContainsKey(i) && (write ? PosedBones.PutBack(pose, i, out var s) : PosedBones.Start(pose, i, out s))) start[i] = s; }
+        void Take(int i) { if(i >= 0 && !start.ContainsKey(i) && PosedBones.PutBack(pose, i, out var s)) start[i] = s; }
         foreach(var i in row.Keys) Take(i);
         foreach(var (i, _) in follow) Take(i);
         Take(cheekL); Take(cheekR);
-        Vector3 At(int i) => start.TryGetValue(i, out var t) ? ToVector(t.Translation) : ToVector(pose->ModelPose[i].Translation);
 
-        // the face's own directions, as the shape has them: found from the face's bones that don't move with the mouth
-        // (eyes, nose, brows, the face's own) - where they are here against where they are on the face the shape was
-        // made on. That also gives how big this face is - and if its left and right are the other way round.
-        using var lent2 = Spare.List(out List<(Vector3 Here, Vector3 There)> fit);
-        foreach(var (name, there) in MouthMarks) { var i = FaceBone(pose, name); if(i >= 0 && i < count) fit.Add((At(i), there)); }
-        if(!MouthFit(fit, out var o, out var big, out var flipped)) return false;
-        Vector3 Map(Vector3 v) => new((float)(o[0, 0] * v.X + o[0, 1] * v.Y + o[0, 2] * v.Z), (float)(o[1, 0] * v.X + o[1, 1] * v.Y + o[1, 2] * v.Z), (float)(o[2, 0] * v.X + o[2, 1] * v.Y + o[2, 2] * v.Z));
-        var toLeft = SafeNormal(Map(Vector3.UnitX), Vector3.UnitX);
-        var up = SafeNormal(Map(Vector3.UnitY), Vector3.UnitY);
-        var outward = SafeNormal(Map(Vector3.UnitZ), Vector3.UnitZ);
-        if(write && LoggingOn && !rig.MouthLogged && (rig.MouthLogged = true))
-            Log.Trace("mouth", $"face: {fit.Count} marks, size {big:0.###}, left/right flipped {flipped}, out {outward.X:0.##},{outward.Y:0.##},{outward.Z:0.##}");
-        var size = big;
-        // (how far: as open as it is - by the receiving one's own "Jaw", 20 being the shape as made. How big: the shape as
-        // made round the thickest; round a thinner one, the same ring of lips drawn in round its middle - still round)
-        var full = open * Math.Clamp(JawFor(actor) / 20f, 0f, 2f);
-        var ring = 0.8f + 0.2f * thick;
-        // (...the lips' ring drawn in only as far as it's open: shut, the lips as they are - not drawn in round nothing, a
-        // fifth smaller the moment it starts and back the moment it ends)
-        var lipRing = 1f + (ring - 1f) * Math.Clamp(open, 0f, 1f);
-        if(write && LoggingOn && clock.Elapsed.TotalSeconds - ringLogAt > 1.0) {
-            ringLogAt = clock.Elapsed.TotalSeconds;
-            Log.Trace("mouth", $"open {open:0.##}, thick {thick:0.##}, ring {ring:0.##}");
+        if(RingOf(actor, pose, open, thick) is not { } ring) return;
+        if(LoggingOn) {
+            var rig = Skeletons.Of(pose);
+            var outward = SafeNormal(ring.Face.Here(Vector3.UnitZ), Vector3.UnitZ);
+            if(!rig.MouthLogged && (rig.MouthLogged = true)) Log.Trace("mouth", $"face: {ring.Face.Marks.Length} marks, size {ring.Face.Size:0.###}, left/right flipped {ring.Face.Flipped}, out {outward.X:0.##},{outward.Y:0.##},{outward.Z:0.##}");
+            if(clock.Elapsed.TotalSeconds - ringLogAt > 1.0) {
+                ringLogAt = clock.Elapsed.TotalSeconds;
+                Log.Trace("mouth", $"open {open:0.##}, thick {thick:0.##}, ring {ring.Narrow:0.##}");
+            }
         }
-        static bool IsLip(string bone) => bone.Contains("lip");
-        // where each would be at its biggest - and the lips' middle there
-        using var lent3 = Spare.Map(out Dictionary<int, Vector3> atFull);
-        var centre = Vector3.Zero; var closed = Vector3.Zero; var centreN = 0;
-        foreach(var (i, k) in row) {
-            if(!start.TryGetValue(i, out var s)) continue;
-            var p = ToVector(s.Translation) + Map(MouthShape[k].Move) * (full * size);
-            atFull[i] = p;
-            if(IsLip(MouthShape[k].Bone)) { centre += p; closed += ToVector(s.Translation); centreN++; }
+        using var lentResult = Spare.Map(out Dictionary<int, hkQsTransformf> result);
+        Opened(ring, row, start, result, tongue, phase);
+        // the cheeks: drawn in as it pulls back
+        var drawnIn = SafeNormal(ring.Face.Here(Vector3.UnitX), Vector3.UnitX) * (0.006f * ring.Face.Size * hollow);
+        Shift(cheekL, -drawnIn);
+        Shift(cheekR, drawnIn);
+        void Shift(int i, Vector3 by) {
+            if(i < 0 || !start.TryGetValue(i, out var s)) return;
+            var r = result.TryGetValue(i, out var had) ? had : s;
+            r.Translation.X += by.X; r.Translation.Y += by.Y; r.Translation.Z += by.Z;
+            result[i] = r;
         }
-        if(centreN == 0) return false;
-        centre /= centreN; closed /= centreN;
-        // (a smaller ring: its middle only part of the way down from where the lips meet - the upper lip stays up)
-        var ringCentre = Vector3.Lerp(closed, centre, lipRing);
-        using var lent4 = Spare.Map(out Dictionary<int, hkQsTransformf> result);
+        foreach(var (i, r) in result) PosedBones.Write(pose, i, start[i], r);
+        // (what hangs on them: carried along as they moved)
+        foreach(var (i, lead) in follow) {
+            if(!start.TryGetValue(i, out var s) || !start.TryGetValue(lead, out var ls) || !result.TryGetValue(lead, out var lr)) continue;
+            var d = Quaternion.Normalize(new Quaternion(lr.Rotation.X, lr.Rotation.Y, lr.Rotation.Z, lr.Rotation.W)
+                * Quaternion.Inverse(new Quaternion(ls.Rotation.X, ls.Rotation.Y, ls.Rotation.Z, ls.Rotation.W)));
+            var at = ToVector(lr.Translation) + Vector3.Transform(ToVector(s.Translation) - ToVector(ls.Translation), d);
+            var q = Quaternion.Normalize(d * new Quaternion(s.Rotation.X, s.Rotation.Y, s.Rotation.Z, s.Rotation.W));
+            var r = s;
+            r.Translation.X = at.X; r.Translation.Y = at.Y; r.Translation.Z = at.Z;
+            r.Rotation.X = q.X; r.Rotation.Y = q.Y; r.Rotation.Z = q.Z; r.Rotation.W = q.W;
+            PosedBones.Write(pose, i, s, r);
+        }
+    }
+
+    /// <summary>Where each of the mouth's bones goes from where it starts.</summary>
+    private static void Opened(in Ring ring, Dictionary<int, int> row, Dictionary<int, hkQsTransformf> start, Dictionary<int, hkQsTransformf> result, float tongue, float phase) {
+        var (face, full, size) = (ring.Face, ring.Full, ring.Face.Size);
+        var o = face.Turn;
         int tongueMid = -1, tongueTip = -1;   // (licking: the tongue's middle and tip, waved - and the middle's turn for it)
         var tongueMidTurn = Quaternion.Identity;
         foreach(var (i, k) in row) {
-            if(!start.TryGetValue(i, out var s) || !atFull.TryGetValue(i, out var p)) continue;
+            if(!start.TryGetValue(i, out var s)) continue;
             var shape = MouthShape[k];
-            var lip = IsLip(shape.Bone);
+            var lip = IsLip(k);
             var from = ToVector(s.Translation);
-            var to = lip ? ringCentre + (p - centre) * lipRing : from + (p - from) * ring;
+            var p = ring.At(from, k);
+            var to = lip ? ring.Middle + (p - ring.Centre) * ring.Lips : from + (p - from) * ring.Narrow;
             var by = to - from;
-            var amount = lip ? full : full * ring;
+            var amount = lip ? full : full * ring.Narrow;
             var spin = MouthTurnHere(o, ScaleTurn(shape.Turn, amount));
             var q = Quaternion.Normalize(spin * new Quaternion(s.Rotation.X, s.Rotation.Y, s.Rotation.Z, s.Rotation.W));
             var r = s;
@@ -311,7 +370,7 @@ internal sealed class OpenMouths(WhoseSettings whose) {
             r.Rotation.X = q.X; r.Rotation.Y = q.Y; r.Rotation.Z = q.Z; r.Rotation.W = q.W;
             // (stretched as the shape has it - less round a smaller ring: each of the bone's own axes as long as the
             // stretch makes it)
-            var stretchBy = full * ring;
+            var stretchBy = full * ring.Narrow;
             var st = shape.Stretch; var sh = shape.Shear;
             var d = new M3(st.X, sh.X, sh.Y, sh.X, st.Y, sh.Z, sh.Y, sh.Z, st.Z);
             var dm = M3Mul(M3Mul(o, d), M3T(o));
@@ -325,7 +384,7 @@ internal sealed class OpenMouths(WhoseSettings whose) {
             if(tongue > 0.001f) {
                 foreach(var (tongueBone, tongueBy) in TongueOut)
                     if(tongueBone == shape.Bone) {
-                        var push = Map(tongueBy) * (size * tongue);
+                        var push = face.Here(tongueBy) * (size * tongue);
                         if(float.IsFinite(push.X) && float.IsFinite(push.Y) && float.IsFinite(push.Z)) { r.Translation.X += push.X; r.Translation.Y += push.Y; r.Translation.Z += push.Z; }
                     }
                 // (waved: turned down about the face's own left, as the shape turns it (a positive turn drops it with the
@@ -349,36 +408,6 @@ internal sealed class OpenMouths(WhoseSettings whose) {
             var swung = pivot + Vector3.Transform(ToVector(tip.Translation) - pivot, tongueMidTurn);
             if(float.IsFinite(swung.X) && float.IsFinite(swung.Y) && float.IsFinite(swung.Z)) { tip.Translation.X = swung.X; tip.Translation.Y = swung.Y; tip.Translation.Z = swung.Z; result[tongueTip] = tip; }
         }
-        // the cheeks: drawn in as it pulls back
-        void Shift(int i, Vector3 by) {
-            if(i < 0 || !start.TryGetValue(i, out var s)) return;
-            var r = result.TryGetValue(i, out var had) ? had : s;
-            r.Translation.X += by.X; r.Translation.Y += by.Y; r.Translation.Z += by.Z;
-            result[i] = r;
-        }
-        Shift(cheekL, -toLeft * (0.006f * size * hollow));
-        Shift(cheekR, toLeft * (0.006f * size * hollow));
-        // (the middle: of the lips all round, as they'd be)
-        var lips = Vector3.Zero; var lipN = 0;
-        foreach(var (i, r) in result)
-            if(row.TryGetValue(i, out var k) && MouthShape[k].Bone.Contains("lip")) { lips += ToVector(r.Translation); lipN++; }
-        if(lipN == 0) return false;
-        middle = lips / lipN;
-        if(!write) return true;
-        foreach(var (i, r) in result) PosedBones.Write(pose, i, start[i], r);
-        // (what hangs on them: carried along as they moved)
-        foreach(var (i, lead) in follow) {
-            if(!start.TryGetValue(i, out var s) || !start.TryGetValue(lead, out var ls) || !result.TryGetValue(lead, out var lr)) continue;
-            var d = Quaternion.Normalize(new Quaternion(lr.Rotation.X, lr.Rotation.Y, lr.Rotation.Z, lr.Rotation.W)
-                * Quaternion.Inverse(new Quaternion(ls.Rotation.X, ls.Rotation.Y, ls.Rotation.Z, ls.Rotation.W)));
-            var at = ToVector(lr.Translation) + Vector3.Transform(ToVector(s.Translation) - ToVector(ls.Translation), d);
-            var q = Quaternion.Normalize(d * new Quaternion(s.Rotation.X, s.Rotation.Y, s.Rotation.Z, s.Rotation.W));
-            var r = s;
-            r.Translation.X = at.X; r.Translation.Y = at.Y; r.Translation.Z = at.Z;
-            r.Rotation.X = q.X; r.Rotation.Y = q.Y; r.Rotation.Z = q.Z; r.Rotation.W = q.W;
-            PosedBones.Write(pose, i, s, r);
-        }
-        return true;
     }
 
     // (how much room a mouth has inside, opened round what's in it - m, half across, on the face the shape was made on;
@@ -430,4 +459,5 @@ internal sealed class OpenMouths(WhoseSettings whose) {
 internal sealed partial class Rig {
     internal int[]? MouthRows;                                              // (MouthShape's bones)
     internal bool MouthLogged;
+    internal OpenMouths.FaceFitted? MouthFit;                               // (the face as it was last)
 }
