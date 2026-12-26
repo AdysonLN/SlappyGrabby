@@ -1,7 +1,5 @@
 using System;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -479,49 +477,34 @@ public sealed partial class Plugin {
         }
 
         // onto the stand-in
-        var actor = LeashActorOf(who, run.Slot);
-        if(actor == 0) return;
-        var pose = MinionPose(actor, out var skeleton);
-        if(pose == null || skeleton == null) return;
-        var ready = StandInChecked(who, run.Slot);
-        if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
-            if(shown->IsVisible != ready) shown->IsVisible = ready;
-            var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            // (the game's fade, the higher the more see-through as it turns out: milk at 1 was all but gone, squirting at
-            // 0.35 as solid as milk - so milk low, squirting high)
-            var fade = run.Type == SquirtType ? 0.75f : 0.15f;
-            if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
-        }
-        PlaceStandIn(actor, skeleton, standFrom, 2f);
-        var root = skeleton->Transform;
-        var standAt = (Vector3)root.Position;
-        var toModel = Quaternion.Inverse(root.Rotation);
-        var standScale = MathF.Max(root.Scale.Y, 0.01f);
+        // (the game's fade, the higher the more see-through as it turns out: milk at 1 was all but gone, squirting at
+        // 0.35 as solid as milk - so milk low, squirting high)
+        if(!StandInFor(who, run.Slot, null, standFrom, 2f, run.Type == SquirtType ? 0.75f : 0.15f, out var stand)) return;
         var teardrop = run.Type == SquirtType;   // (its drops long along +Z; milk's round)
         for(var k = 0; k < run.Drops; k++) {
             var d = run.DropList[k];
-            if(!d.On) { PutShotBone(pose, k, standAt, toModel, standScale, standFrom, Quaternion.Identity, new Vector3(0.0001f)); continue; }
+            if(!d.On) { PutShotBone(stand, k, standFrom, Quaternion.Identity, new Vector3(0.0001f)); continue; }
             if(d.HangUntil > now) {
                 // (a drip hanging: growing, drawn down - long the way it'll fall)
                 var grown = (float)Math.Clamp((now - d.Since) / Math.Max(d.HangUntil - d.Since, 0.05), 0.15, 1.0);
                 var w = d.Size * grown;
                 var hangAt = d.At - Vector3.UnitY * 0.004f * w;
-                if(teardrop) PutShotBone(pose, k, standAt, toModel, standScale, hangAt, FromTo(Vector3.UnitZ, -Vector3.UnitY), new Vector3(w, w, w * (1f + 0.8f * grown)));
-                else PutShotBone(pose, k, standAt, toModel, standScale, hangAt, Quaternion.Identity, new Vector3(w, w * (1f + 0.8f * grown), w));
+                if(teardrop) PutShotBone(stand, k, hangAt, FromTo(Vector3.UnitZ, -Vector3.UnitY), new Vector3(w, w, w * (1f + 0.8f * grown)));
+                else PutShotBone(stand, k, hangAt, Quaternion.Identity, new Vector3(w, w * (1f + 0.8f * grown), w));
                 continue;
             }
             if(!d.Down) {
                 var fast = d.Speed.Length();
                 var way = SafeNormal(d.Speed, -Vector3.UnitY);
                 var longer = 1f + Math.Clamp(fast / 3f, 0f, 1f) * (teardrop ? 1.2f : 1.6f);
-                if(teardrop) PutShotBone(pose, k, standAt, toModel, standScale, d.At, FromTo(Vector3.UnitZ, way), new Vector3(d.Size, d.Size, d.Size * longer));
-                else PutShotBone(pose, k, standAt, toModel, standScale, d.At, FromTo(Vector3.UnitY, way), new Vector3(d.Size, d.Size * longer, d.Size));
+                if(teardrop) PutShotBone(stand, k, d.At, FromTo(Vector3.UnitZ, way), new Vector3(d.Size, d.Size, d.Size * longer));
+                else PutShotBone(stand, k, d.At, FromTo(Vector3.UnitY, way), new Vector3(d.Size, d.Size * longer, d.Size));
             } else {
                 // (on the floor: a flat splash, spreading then soaking away)
                 var into = (float)(now - d.Since);
                 var grow = Math.Min(1f, 0.4f + into / 0.25f) * (1f - 0.6f * Math.Clamp((into - 0.6f) / 0.8f, 0f, 1f));
                 var flat = new Vector3(d.Size * 2.4f * grow, d.Size * 0.12f, d.Size * 2.4f * grow);
-                PutShotBone(pose, k, standAt, toModel, standScale, d.At, Quaternion.Identity, flat);
+                PutShotBone(stand, k, d.At, Quaternion.Identity, flat);
             }
         }
         // the streams: each its model jets end to end along the arc its fluid flies - jet n the fluid that left the
@@ -547,7 +530,7 @@ public sealed partial class Plugin {
             }
             var visible = flowing && Vector3.Distance(points[0], points[4]) > 0.003f;
             for(var k = 0; k < 5; k++) {
-                if(!visible) { PutTubeBone(pose, run.JetBase + j * 5 + k, FluidTubeSpacing, standAt, toModel, standScale, standFrom, Quaternion.Identity, 0.0001f, k); continue; }
+                if(!visible) { PutTubeBone(stand, run.JetBase + j * 5 + k, FluidTubeSpacing, standFrom, Quaternion.Identity, 0.0001f, k); continue; }
                 var along = SafeNormal(points[Math.Min(k + 1, 4)] - points[Math.Max(k - 1, 0)], aim);
                 var up = Vector3.UnitY - along * Vector3.Dot(Vector3.UnitY, along);
                 if(up.LengthSquared() < 1e-6f) up = Vector3.Cross(along, Vector3.UnitX);
@@ -557,7 +540,7 @@ public sealed partial class Plugin {
                 // (thinner the further it's flown - stretched out, breaking up - and with how hard it's coming)
                 var far = (part + k / 4f) / run.Segments;
                 var grow = stream.Width * (1f - 0.45f * far) * (0.65f + 0.35f * MathF.Max(run.Strength, 0.2f));
-                PutTubeBone(pose, run.JetBase + j * 5 + k, FluidTubeSpacing, standAt, toModel, standScale, points[k], turn, MathF.Max(grow, 0.0001f), k);
+                PutTubeBone(stand, run.JetBase + j * 5 + k, FluidTubeSpacing, points[k], turn, MathF.Max(grow, 0.0001f), k);
             }
         }
     }
