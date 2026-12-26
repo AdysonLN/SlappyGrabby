@@ -16,7 +16,7 @@ namespace GrabbySlappy.Tests;
 //   dotnet run            today's Debug build against leaning.txt
 //   dotnet run -- write   writes leaning.txt: only when a lean is meant to come out otherwise
 //   dotnet run -- show [<dll>]   the numbers (of another build), and all bones to the bit: two builds that say the same pose the same
-internal static class Program {
+internal static partial class Program {
     private static int failed;
     private static Headless h = null!;
     private static readonly List<string> said = [];
@@ -29,7 +29,11 @@ internal static class Program {
     private static void Held(string what, bool ok, string saw) => held.Add((what, ok, saw));
 
     private static int Main(string[] args) {
-        Headless.Load(args is ["show", var other] ? other : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        Headless.Load(args switch {
+            ["show", var other] => other,
+            ["legs-before", var before, _, _] => before,
+            _ => Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll")
+        });
         return Run(args);
     }
 
@@ -37,6 +41,8 @@ internal static class Program {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static int Run(string[] args) {
         Figure.Answers();
+        if(args is ["legs-before", _, var recording, var fileBefore]) return RecordedLegs(recording, fileBefore, true);
+        if(args is ["legs", var folder, var reference]) return RecordedLegs(folder, reference, false);
         Legs();
         Leans(args is ["show", ..]);
         if(args is ["show", ..]) {
@@ -46,6 +52,7 @@ internal static class Program {
         }
         var file = Path.Combine(Headless.Meta("Here"), "leaning.txt");
         if(args is ["write"]) { File.WriteAllLines(file, said); return 0; }
+        TrialLegs();
         var was = File.ReadAllLines(file);
         foreach(var (before, now) in was.Zip(said)) Check(now.Split(" | ")[0], Near(before, now), $"{now}, and was {before}");
         Check("as many as are written down", was.Length == said.Count, $"{said.Count}, {was.Length} in leaning.txt");

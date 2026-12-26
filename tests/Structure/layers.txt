@@ -217,6 +217,7 @@
   SoundSend
   SpotDefaults
   Stance
+  StanceReach
   StandInBones
   StandInFrame
   SurfaceHit
