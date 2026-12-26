@@ -1,4 +1,7 @@
 using System;
+using System.Linq;
+using System.Threading;
+using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 
 namespace GrabbySlappy;
@@ -7,25 +10,33 @@ namespace GrabbySlappy;
 // whatever thread, asked about in the frame: each start once.
 internal static class PluginStarts {
     private static ICallGateSubscriber<object?>? penumbraStart;
-    private static volatile bool penumbraStarted;
-    private static void OnPenumbraStart() => penumbraStarted = true;
+    private static bool penumbraStarted, glamourerStarted, customizeStarted;
+    private static void OnPenumbraStart() => Volatile.Write(ref penumbraStarted, true);
+    // (Customize+ doesn't say itself when it's started: Dalamud does, once it's loaded)
+    private static void OnPluginsChanged(IActivePluginsChangedEventArgs change) {
+        if(change.Kind == PluginListInvalidationKind.Unloaded) return;
+        if(change.AffectedInternalNames.Contains("Glamourer")) Volatile.Write(ref glamourerStarted, true);
+        if(change.AffectedInternalNames.Contains("CustomizePlus")) Volatile.Write(ref customizeStarted, true);
+    }
 
     internal static void Listen() {
         try {
             penumbraStart = Interface.GetIpcSubscriber<object?>("Penumbra.Initialized");
             penumbraStart.Subscribe(OnPenumbraStart);
         } catch(Exception ex) { penumbraStart = null; Log.Warning($"[leash] Penumbra starting can't be listened to: {ex}"); }
+        Interface.ActivePluginsChanged += OnPluginsChanged;
     }
 
     internal static void Unlisten() {
         try { penumbraStart?.Unsubscribe(OnPenumbraStart); } catch(Exception) { }
         penumbraStart = null;
+        Interface.ActivePluginsChanged -= OnPluginsChanged;
     }
 
     /// <summary>Penumbra has started since this was last asked.</summary>
-    internal static bool Penumbra() {
-        if(!penumbraStarted) return false;
-        penumbraStarted = false;
-        return true;
-    }
+    internal static bool Penumbra() => Interlocked.Exchange(ref penumbraStarted, false);
+    /// <summary>...Glamourer has.</summary>
+    internal static bool Glamourer() => Interlocked.Exchange(ref glamourerStarted, false);
+    /// <summary>...Customize+ has.</summary>
+    internal static bool Customize() => Interlocked.Exchange(ref customizeStarted, false);
 }

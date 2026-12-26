@@ -153,11 +153,20 @@ internal static class Restarts {
         }, "listened to");
         Case("...no actor out then, one made after: nothing left over for it", h => { }, h => { PenumbraStarts(h); Frame(h); Actor(h); });
 
+        Case("Glamourer started again: what it wears, not its mods or sizes", h => Actor(h), _ => Plugin(PluginListInvalidationKind.Loaded, "Glamourer"), looked[1..]);
+        Case("...given another collection by somebody since: left on it", h => { Actor(h); others = true; }, _ => Plugin(PluginListInvalidationKind.Loaded, "Glamourer"), looked[1..]);
+        Case("Customize+ started again: its sizes, new ones", h => Actor(h), _ => Plugin(PluginListInvalidationKind.Loaded, "CustomizePlus"), "look state", "sizes sizes", "look state");
+        Case("...updated: the same", h => Actor(h), _ => Plugin(PluginListInvalidationKind.Update, "CustomizePlus"), "look state", "sizes sizes", "look state");
+        Case("...unloaded: not asked", h => Actor(h), _ => { Plugin(PluginListInvalidationKind.Unloaded, "Glamourer"); Plugin(PluginListInvalidationKind.Unloaded, "CustomizePlus"); });
+        Case("another plugin started: not asked", h => Actor(h), _ => Plugin(PluginListInvalidationKind.Loaded, "Somebody"));
+        Case("all three at once: each once", h => Actor(h), h => { PenumbraStarts(h); Plugin(PluginListInvalidationKind.Loaded, "Glamourer"); Plugin(PluginListInvalidationKind.Loaded, "CustomizePlus"); },
+            ["delete", .. mods, "redraw 210", "look state", "sizes sizes", .. looked[1..]]);
+
         Case("unloaded: nobody's listened to any more", h => { }, h => {
             asked.Add($"{penumbraStarts.Count} and {pluginsChange.Count}");
             Headless.Dll.GetType("GrabbySlappy.PluginStarts", true)!.GetMethod("Unlisten", Headless.Any)!.Invoke(null, null);
             asked.Add($"{penumbraStarts.Count} and {pluginsChange.Count}");
-        }, "1 and 0", "0 and 0");
+        }, "1 and 1", "0 and 0");
     }
 
     private static object Of(Headless h) { foreach(var actor in (System.Collections.IEnumerable)h.Get("actors")!) return Headless.Field(actor.GetType(), "Look")!.GetValue(actor)!; throw new Exception("no actor"); }

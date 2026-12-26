@@ -431,6 +431,7 @@ public sealed partial class Plugin {
     /// its way; drawn once it's ready; you targeted or not; its offset gone while it's led; kept in its locked animation.</summary>
     private unsafe void UpdateActors() {
         animSelf = (Client.IsGPosing ? GposeSelfCopy()?.Address : Objects.LocalPlayer?.Address) ?? 0;   // (your animation mods, as they're loaded: remembered - Copy Anim)
+        ActorLooksAgain(PluginStarts.Glamourer(), PluginStarts.Customize());
         if(actors.Count == 0) { if(animWatched.Length > 0) animWatched = Array.Empty<nint>(); return; }
         UpdateActorAnims();
         var changed = false;
@@ -815,6 +816,21 @@ public sealed partial class Plugin {
             look.Stage = 1;
             look.Checks = 0;
             Log.Information($"[actor] Penumbra started again - {AnActor(actor)} is given its look again");
+        }
+    }
+
+    /// <summary>(Glamourer or Customize+ started again: they keep what we gave them only while they run) what an actor wears and its body put on
+    /// once more, and its sizes if those are gone.</summary>
+    private void ActorLooksAgain(bool worn, bool sizes) {
+        if(!worn && !sizes) return;
+        foreach(var actor in actors) {
+            if(actor.Name.Length == 0 || actor.Look is not { } look) continue;
+            if(sizes) look.Sizes = Guid.Empty;
+            if(look.Stage != 3) continue;   // (on its way: they come yet)
+            look.Stage = 2;
+            look.Checks = 1;   // (looked at again once: Penumbra's as it was, a collection somebody gave it since is left on it)
+            look.Since = clock.Elapsed.TotalSeconds;
+            Log.Information($"[actor] {(sizes ? "Customize+" : "Glamourer")} started again - {AnActor(actor)} is given its look again");
         }
     }
 
