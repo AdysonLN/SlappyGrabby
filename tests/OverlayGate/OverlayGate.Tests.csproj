@@ -19,6 +19,7 @@
 	<ItemGroup>
 		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>
 		<Compile Include="..\..\source\OverlayGate.cs" Link="OverlayGate.cs"/>
+		<Compile Include="..\..\source\OverlaySlots.cs" Link="OverlaySlots.cs"/>
 		<Compile Include="..\..\source\OverlaySwap.cs" Link="OverlaySwap.cs"/>
 		<Compile Include="..\Contracts\Headless.cs" Link="Headless.cs"/>
 		<Compile Include="..\Contracts\StandIn.cs" Link="StandIn.cs"/>

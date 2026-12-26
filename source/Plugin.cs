@@ -65,6 +65,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         renderOrder = new RenderOrder(OnRender);
         sounds = new SoundEngine(() => clock.Elapsed.TotalSeconds, new SoundClips(() => clock.Elapsed.TotalSeconds, SoundClips.ReadClip, ClipBad), AudioSessions.WhereTo,
             (what, ex) => Log.Warning($"[sound] {new OurText(what)}: {ex}"), SoundOutput.LowDelay, SoundOutput.Plain);
+        overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perfOn, SmokeViewSeen);
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         StartSupportLog();
         LoadKnownCodes();

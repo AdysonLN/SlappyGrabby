@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 
@@ -21,7 +20,6 @@ public sealed partial class Plugin {
     private float handleLit;
     private bool handleHeld;
     private long handleSince, handleAt;
-    private NativeGhostFrame? handleGhostFrame;
     // (each hand's and elbow's mesh, once made: going from one to another makes nothing again)
     private readonly GhostSkinMesh?[] handleMeshes = new GhostSkinMesh?[8];
     private Task<GhostSkinMesh?>? handleMeshWork;
@@ -30,10 +28,6 @@ public sealed partial class Plugin {
     private readonly GhostHandMesh[]?[] handleMeshNone = new GhostHandMesh[8][];   // (...one that can't be made: not tried again - a circle)
     private readonly GhostMesh handleCapture = new();
 
-    /// <summary>What the graphics hook draws now: the hand in hand, else the preview. One left behind from a while ago isn't in the way of the next.</summary>
-    private NativeGhostFrame? GhostFrameNow => OverlayLayers.First(Environment.TickCount64, static frame => frame.At,
-        Volatile.Read(ref handleGhostFrame), Volatile.Read(ref rpGhostFrame), Volatile.Read(ref leanGhostFrame), Volatile.Read(ref nativeGhostFrame));
-
     private void BeginHandles() {
         handleWant = null;
         if(elbowDrag != null && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) elbowDrag = null;   // (let go - or its arm's gone)
@@ -41,7 +35,7 @@ public sealed partial class Plugin {
 
     private void DropHandleGhost() {
         handleLit = 0;
-        Volatile.Write(ref handleGhostFrame, null);
+        overlay.Hide(OverlayLayer.Handle);
     }
 
     /// <summary>(After the handles) the hand lit this frame - eased in and out; another one: the last faded first.</summary>
@@ -59,10 +53,10 @@ public sealed partial class Plugin {
         handleHeld = goal >= HandleHeld;
         handleLit += (goal - handleLit) * (1 - MathF.Exp(-18f * dt));
         handleAt = now;
-        if(handleLit < .02f) { handleLit = 0; if(handleGhostFrame != null) Volatile.Write(ref handleGhostFrame, null); }
-        else if(GhostHostReady(now, PictureFor.Preview) && nativeGhostHost is { } host && now - handleSince > 250 && Volatile.Read(ref handleGhostFrame) != null) {
-            if(now - host.LastDraw < 150) picture.Drawn();
-            if(NativeGhostTimedOut(now, Math.Max(host.LastDraw, host.LastReached)))
+        if(handleLit < .02f) { handleLit = 0; overlay.Hide(OverlayLayer.Handle); }
+        else if(GhostHostReady(now, PictureFor.Preview) && now - handleSince > 250 && overlay.Has(OverlayLayer.Handle)) {
+            if(now - overlay.LastDraw < 150) picture.Drawn();
+            if(NativeGhostTimedOut(now, Math.Max(overlay.LastDraw, overlay.LastReached)))
                 GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
         }
     }
@@ -79,7 +73,7 @@ public sealed partial class Plugin {
     /// <summary>Is it seen: drawn a moment ago, or only just asked for.</summary>
     private bool HandleSeen(nint who, int side, PosePart part) {
         var now = Environment.TickCount64;
-        return (who, side, part) != handleShown || handleLit <= .02f || now - handleSince < 300 || nativeGhostHost is { } host && now - host.LastDraw < 300;
+        return (who, side, part) != handleShown || handleLit <= .02f || now - handleSince < 300 || now - overlay.LastDraw < 300;
     }
 
     private void LightHandle(nint who, int side, PosePart part, float gap, bool over, bool held) {
@@ -123,8 +117,8 @@ public sealed partial class Plugin {
     /// <summary>(The bones as drawn, Customize+ and all) the ghost put on the hand that's lit.</summary>
     private unsafe void RecordHandleGhost() {
         var now = Environment.TickCount64;
-        if(handleLit < .02f || now - handleAt > 150 || !config.ShowPosePreview || nativeGhostHost == null || !ObjectAlive(handleShown.Who)) {
-            if(handleGhostFrame != null) Volatile.Write(ref handleGhostFrame, null);
+        if(handleLit < .02f || now - handleAt > 150 || !config.ShowPosePreview || !overlay.Up || !ObjectAlive(handleShown.Who)) {
+            overlay.Hide(OverlayLayer.Handle);
             return;
         }
         var (who, side, part) = handleShown;
@@ -149,13 +143,13 @@ public sealed partial class Plugin {
                 handleMeshFor = slot;
                 handleMeshWork = Background.Run("pose handle's ghost", _ => MakeGhostSkin(skinsNow, HandleGrow));
             }
-            Volatile.Write(ref handleGhostFrame, null);
+            overlay.Hide(OverlayLayer.Handle);
             return;
         }
         var anchor = rootAt + Vector3.Transform(wrist * rootScale, rootTurn);
         if(!GhostSkinBonesOf(handleMesh, handleCapture.Skins, anchor, out var bones)) return;
         var geometry = new NativeGhostGeometry(HandlePose, -1, new GhostSkinPose(handleMesh, bones));
         var colour = handleHeld ? Vector3.Lerp(config.HandPreviewColor, Vector3.One, .3f) : config.HandPreviewColor;
-        Volatile.Write(ref handleGhostFrame, new NativeGhostFrame(geometry, anchor, new Vector4(colour, .6f * handleLit), now, AtOnce: true));
+        overlay.Show(OverlayLayer.Handle, new NativeGhostFrame(geometry, anchor, new Vector4(colour, .6f * handleLit), now, AtOnce: true));
     }
 }

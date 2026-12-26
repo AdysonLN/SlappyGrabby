@@ -11,7 +11,7 @@ public sealed partial class Plugin {
     [StructLayout(LayoutKind.Sequential)]
     internal struct SmokePuff { public Vector3 At; public float Size, Thick, Turn, Tile, Own, Stretch, Light, Hot, Spare; }   // (Hot: 0 smoke, 1 a flame, 2 its glow, 3 a spark, 4 a pour, 5 a drop, 6 a torch's flame)
 
-    internal sealed record SmokeFrame(SmokePuff[] Puffs, int Count, Vector3 Anchor, float Time, long At, Matrix4x4? Through = null);   // (Through: the camera then)
+    internal sealed record SmokeFrame(SmokePuff[] Puffs, int Count, Vector3 Anchor, float Time, long At, Matrix4x4? Through = null) : IOverlayFrame;   // (Through: the camera then)
     internal const int SmokeMost = 1400, SmokeAtlas = 1024;
     internal static volatile byte[]? smokePictures;   // (every size down, one after another)
 }

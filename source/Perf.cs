@@ -50,8 +50,6 @@ public sealed partial class Plugin {
     }
     private SolveCosts solving, worstSolve;
     private bool measuredPreview;
-    private long initTicks, firstDrawTicks;
-    private long targetCalls, targetSampled, targetSampledTicks;   // (the graphics hook: calls, and one in 16 of them timed)
 
     internal readonly struct PerfScope : IDisposable {
         private readonly Plugin? plugin;
@@ -284,14 +282,14 @@ public sealed partial class Plugin {
         var bytes = GC.GetTotalAllocatedBytes(false);
         int gen0 = GC.CollectionCount(0), gen1 = GC.CollectionCount(1), gen2 = GC.CollectionCount(2);
         var cycled = QueryThreadCycleTime(GetCurrentThread(), out var cycles);
-        var calls = Interlocked.Exchange(ref targetCalls, 0);
-        var sampled = Interlocked.Exchange(ref targetSampled, 0);
-        var sampledTicks = Interlocked.Exchange(ref targetSampledTicks, 0);
+        var calls = Interlocked.Exchange(ref overlay.Taken.Calls, 0);
+        var sampled = Interlocked.Exchange(ref overlay.Taken.Sampled, 0);
+        var sampledTicks = Interlocked.Exchange(ref overlay.Taken.SampledTicks, 0);
         perfTargetCalls += calls;
         if(perfPrevDraw != 0) {
             var ms = 1000.0 / Stopwatch.Frequency;
             var perTick = Volatile.Read(ref perfCyclesPerTick);
-            var submit = Interlocked.Read(ref previewSubmitTicks);
+            var submit = Interlocked.Read(ref overlay.Taken.SubmitTicks);
             var f = new PerfFrameCost {
                 At = clock.Elapsed.TotalSeconds,
                 Ms = (float)((now - perfPrevDraw) * ms),
@@ -331,7 +329,7 @@ public sealed partial class Plugin {
             perfRecord?.Frames.Add(f);
         } else {
             perfSince = now;
-            perfSubmitAt = Interlocked.Read(ref previewSubmitTicks);
+            perfSubmitAt = Interlocked.Read(ref overlay.Taken.SubmitTicks);
         }
         currentDraw = default;
         perfPrevDraw = now;
@@ -400,8 +398,8 @@ public sealed partial class Plugin {
         lock(perfGate) rows = perf.Values.Select(p => (p.Name, p.Self / ms / frames, p.Ticks / ms / frames, p.Calls / (double)frames, p.WorstFrame / ms)).Where(r => r.Item2 > 0.01 || r.Item5 > 1).OrderByDescending(r => r.Item2).ToList();
         if(rows.Count > 0)
             Say("our steps, own ms a frame (worst frame): " + string.Join(", ", rows.Select(r => FormattableString.Invariant($"{r.Name} {r.Own:0.00} ({r.Worst:0.0}){(r.Calls > 1.5 ? $" x{r.Calls:0}" : r.Calls < 0.9 ? $" in {r.Calls * 100:0}% of frames" : "")}"))));
-        var submits = Interlocked.Exchange(ref previewSubmits, 0);
-        var submitTicks = Interlocked.Exchange(ref previewSubmitTicks, 0);
+        var submits = Interlocked.Exchange(ref overlay.Taken.Submits, 0);
+        var submitTicks = Interlocked.Exchange(ref overlay.Taken.SubmitTicks, 0);
         perfSubmitAt = 0;
         if(submits > 0)
             Log.Trace("perf", $"ghost hand drawn on the graphics card: {submitTicks / ms / submits:0.000} ms of CPU each, {submits} draws");
@@ -414,8 +412,8 @@ public sealed partial class Plugin {
         worstSolve = default;
         if(solve.Total > 0)
             Log.Trace("perf", $"slowest ghost pose {solve.Total / ms:0.00} ms{(solve.First ? " (the first)" : "")}: plan {solve.Plan / ms:0.00} ({solve.Attempts} tries), copy {solve.Copy / ms:0.00}, prepare {solve.Prepare / ms:0.00}, apply {solve.Apply / ms:0.00} (capture {solve.Capture / ms:0.00}), publish {solve.Publish / ms:0.00}; compiling {solve.Jit / (double)TimeSpan.TicksPerMillisecond:0.0} of it, garbage {solve.Bytes / 1024.0:0} KB");
-        var init = Interlocked.Exchange(ref initTicks, 0);
-        var first = Interlocked.Exchange(ref firstDrawTicks, 0);
+        var init = Interlocked.Exchange(ref overlay.Taken.InitTicks, 0);
+        var first = Interlocked.Exchange(ref overlay.Taken.FirstDrawTicks, 0);
         if(init != 0 || first != 0)
             Log.Trace("perf", $"graphics start-up: {init / ms:0.00} ms, first draw with it {first / ms:0.00}");
         try { Log.Trace("perf", $"about: {new OurText(PerfScene(frames))}"); } catch(Exception ex) { Log.Warning($"[perf] about: {ex}"); }

@@ -1,7 +1,6 @@
 using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
-using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 
@@ -9,35 +8,32 @@ namespace GrabbySlappy;
 
 public sealed partial class Plugin {
     internal sealed record NativeGhostGeometry(HandPreviewResult Pose, int Generation, GhostSkinPose Skin);
-    internal sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, bool AtOnce = false);
-    private NativeGhostFrame? nativeGhostFrame;
+    internal sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, bool AtOnce = false) : IOverlayFrame;
     private NativeGhostGeometry? nativeGhostGeometry;
     private Task<NativeGhostGeometry?>? nativeGhostWork;
     private HandPreviewResult? nativeGhostQueued;
     private int nativeGhostQueuedGeneration;
-    private Overlay? nativeGhostHost;
     private int nativeGhostGeneration;
-    // Whether anything may be drawn in the game's picture, and what went wrong with it (OverlayGate.cs).
+    // Whether anything may be drawn in the game's picture, and what went wrong with it (OverlayGate.cs). And all that's drawn there (Overlay.cs).
     private readonly OverlayGate picture = new();
+    private readonly Overlay overlay;
     /// <summary>Drawing in the game's picture: not turned off, by you or by trouble. (Yours always: the graphics hook asks too.)</summary>
     private bool PictureOn => mainConfig.DrawInPicture && picture.Off == null;
     private bool PreviewsOn => mainConfig.ShowHandPreview || mainConfig.ShowPosePreview;
     private long nativeGhostWaitingSince;
-    // The D3D hook runs outside the UI profiler. Drain its counters in PerfFrame.
-    private long previewSubmitTicks, previewSubmits;
     private readonly GhostMesh nativePosed = new();
     private GhostSkinMesh? nativeSkinMesh, nativePlainMesh;   // (the worker's: the mesh as it stays on the card)
 
     private void HideNativeGhost() {
         nativeGhostWaitingSince = 0;
-        Volatile.Write(ref nativeGhostFrame, null);
+        overlay.Hide(OverlayLayer.Preview);
     }
 
     // (nobody wants it any more, or it's off. The hooks stay, once made: taking them off and on again crashed)
     private void DropUnusedNativeGhost() {
-        if(nativeGhostHost == null || PictureOn && (PreviewsOn || SmokeNow != null || PourNow != null || MoodNow != null || SurfaceWanted != null)) return;
+        if(!overlay.Up || PictureOn && (PreviewsOn || overlay.Wanted)) return;
         HideNativeGhost();
-        Volatile.Write(ref handleGhostFrame, null);
+        overlay.Hide(OverlayLayer.Handle);
         nativeGhostGeometry = null;
         nativeGhostQueued = null;
         picture.RestTill(0);
@@ -73,10 +69,9 @@ public sealed partial class Plugin {
     private bool GhostHostReady(long now, PictureFor who) {
         if(picture.TakeProblem() is { } problem) { GhostTrouble(problem, now, problem == GhostNoSmoothing, sent: problem == GhostNoSmoothing ? problem : "an error while drawing."); return false; }
         if(picture.Ask(who, frameLists != null, mainConfig.DrawInPicture, PreviewsOn, now) != OverlayGate.Answer.Yes) return false;
-        if(nativeGhostHost != null) return true;
+        if(overlay.Up) return true;
         try {
-            nativeGhostHost = Overlay.TryCreate(this);
-            if(nativeGhostHost != null) { Log.Information($"[overlay] drawing hooks made, for: {who}"); return true; }
+            if(overlay.Start()) { Log.Information($"[overlay] drawing hooks made, for: {who}"); return true; }
             picture.RestTill(now + 1000);   // (the game's own not ready yet)
         } catch(Exception ex) { GhostTrouble("its drawing couldn't be started", now, ex: ex); }
         return false;
@@ -106,13 +101,13 @@ public sealed partial class Plugin {
             HideNativeGhost();
             return;
         }
-        if(now - nativeGhostHost!.LastDraw < 150) picture.Drawn();
+        if(now - overlay.LastDraw < 150) picture.Drawn();
         // (the moment to draw it came, but there was nothing to see - off the screen: no trouble)
-        if(NativeGhostTimedOut(now, Math.Max(nativeGhostHost.LastDraw, nativeGhostHost.LastReached))) {
+        if(NativeGhostTimedOut(now, Math.Max(overlay.LastDraw, overlay.LastReached))) {
             GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
             return;
         }
-        Volatile.Write(ref nativeGhostFrame, new NativeGhostFrame(current, handPreviewAnchor, PreviewTint(current.Pose.OutOfReach, now), now));
+        overlay.Show(OverlayLayer.Preview, new NativeGhostFrame(current, handPreviewAnchor, PreviewTint(current.Pose.OutOfReach, now), now));
     }
 
     internal const string GhostNoSmoothing = "the game's picture is drawn in a way it can't be put into (multisampled).";

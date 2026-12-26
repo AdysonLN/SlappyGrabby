@@ -46,15 +46,35 @@ internal static partial class Program {
         Check("one limit for several waits: runs out once, never below nothing", began > TimeSpan.Zero && began <= TimeSpan.FromMilliseconds(60) && limit.Left == TimeSpan.Zero);
     }
 
-    private sealed record Layer(string Name, long At);
+    private sealed record Layer(string Name, long At) : IOverlayFrame;
 
     private static void Layers() {
-        const long now = 10_000, old = now - OverlayLayers.FreshFor;
-        static string? First(params Layer?[] all) => OverlayLayers.First(now, static one => one.At, all)?.Name;
-        Check("the first layer there is", First(null, new("prop", now), null, new("preview", now)) == "prop");
-        Check("an old one isn't in the way of the next", First(new("handle", old), null, new("lean", old + 1), new("preview", now)) == "lean");
-        Check("its place counts, not how new it is", First(new("handle", old + 1), new("preview", now)) == "handle");
-        Check("all old, or none: nothing", First(new("handle", old), new("preview", 0)) == null && First(null, null) == null);
+        const long now = 10_000, old = now - OverlaySlots.FreshFor;
+        static OverlaySlots With(params (OverlayLayer On, long At)[] all) {
+            var slots = new OverlaySlots();
+            foreach(var (on, at) in all) slots.Show(on, new Layer(on.ToString(), at));
+            return slots;
+        }
+        static string? Ghost(params (OverlayLayer On, long At)[] all) => ((Layer?)With(all).Ghost(now))?.Name;
+        Check("the first ghost there is", Ghost((OverlayLayer.Preview, now), (OverlayLayer.Prop, now)) == "Prop");
+        Check("an old one isn't in the way of the next", Ghost((OverlayLayer.Handle, old), (OverlayLayer.Lean, old + 1), (OverlayLayer.Preview, now)) == "Lean");
+        Check("its place counts, not how new it is", Ghost((OverlayLayer.Handle, old + 1), (OverlayLayer.Preview, now)) == "Handle");
+        Check("all old, or none: nothing", Ghost((OverlayLayer.Handle, old), (OverlayLayer.Preview, 0)) == null && Ghost() == null);
+        Check("what's no ghost isn't one", Ghost((OverlayLayer.Smoke, now), (OverlayLayer.Pour, now), (OverlayLayer.Mood, now), (OverlayLayer.Surface, now)) == null);
+
+        Check("nothing shown: nothing for the hooks to do", !With().Any(now, true));
+        var wrong = new List<string>();
+        foreach(var layer in Enum.GetValues<OverlayLayer>()) {
+            var slots = With((layer, now));
+            if(!slots.Any(now, true) || slots.Any(now, false) != (layer != OverlayLayer.Surface)) wrong.Add($"{layer} not wanted, or wanted when it's not to be");
+            if(slots.Fresh(layer, now) == null || slots.Fresh(layer, now + OverlaySlots.FreshFor) != null) wrong.Add($"{layer} too old, or not");
+            if(Enum.GetValues<OverlayLayer>().Any(other => other != layer && slots[other] != null)) wrong.Add($"{layer} in another's place");
+            slots.Hide(layer);
+            if(slots.Any(now, true) || slots[layer] != null) wrong.Add($"{layer} hidden, and still there");
+        }
+        Check("each layer: wanted while it's shown, gone when it's hidden; a look only with a preview on", wrong.Count == 0, string.Join("; ", wrong));
+        Check("a ghost nobody shows any more: nothing to do", !With((OverlayLayer.Lean, old)).Any(now, true));
+        Check("smoke that rests a moment is still wanted (its host's trouble isn't forgotten)", With((OverlayLayer.Smoke, old)).Any(now, false));
     }
 
     private static void SourceSoftly() {

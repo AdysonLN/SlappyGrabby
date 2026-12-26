@@ -776,7 +776,6 @@ public sealed partial class Plugin {
 
     // ---- how far there is to go: what stands between you and it
 
-    private SurfaceSeen? surfaceWide;                            // (a wider look, from you to it)
     private (object? Patch, Vector3 For, float Front, long At) leanFront;
 
     /// <summary>How far there is to go to a hand's place, staying so far off it (its own space).</summary>
@@ -794,7 +793,7 @@ public sealed partial class Plugin {
         var far = line.Length();
         // (nothing seen of it: not right up to the spot itself)
         var keep = .30f * scale;
-        if(System.Threading.Volatile.Read(ref surfaceWide) is { } wide && Environment.TickCount64 - wide.At < 400) {
+        if(overlay.SeenWide is { } wide && Environment.TickCount64 - wide.At < 400) {
             // (eight times a second at most, unless it's about another spot)
             var now = Environment.TickCount64;
             if(!ReferenceEquals(leanFront.Patch, wide.Patch) && now - leanFront.At > 120 || Vector3.DistanceSquared(leanFront.For, at) > .0025f) {

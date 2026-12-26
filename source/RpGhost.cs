@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
@@ -15,13 +14,12 @@ namespace GrabbySlappy;
 // flat: a wall or a table's edge goes to what's under it. The wheel turns it, a click puts it down, a right-click doesn't.
 public sealed partial class Plugin {
     private readonly Dictionary<string, Task<GhostSkinMesh?>> rpGhosts = new();
-    private NativeGhostFrame? rpGhostFrame;
     private float rpPlaceYaw;
     private long rpGhostSince;
 
     private void DropRpGhost() {
         rpGhostSince = 0;
-        if(rpGhostFrame != null) Volatile.Write(ref rpGhostFrame, null);
+        overlay.Hide(OverlayLayer.Prop);
         // (not while a hand's looking for something to take hold of: this comes by every frame with the window shut)
         if(Environment.TickCount64 - leanLooks > 200) DropSurface();
     }
@@ -86,9 +84,9 @@ public sealed partial class Plugin {
         if(rpGhostSince == 0) rpGhostSince = now;
         var bones = new[] { Matrix4x4.CreateTranslation(-p.Rig.Anchor) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn) };
         var colour = can ? config.HandPreviewColor : new Vector3(1, .32f, .28f);
-        Volatile.Write(ref rpGhostFrame, new NativeGhostFrame(new NativeGhostGeometry(HandlePose, -1, new GhostSkinPose(mesh, bones)),
+        overlay.Show(OverlayLayer.Prop, new NativeGhostFrame(new NativeGhostGeometry(HandlePose, -1, new GhostSkinPose(mesh, bones)),
             at.At, new Vector4(colour, .62f), now, AtOnce: true));
-        return nativeGhostHost is { } host && (now - host.LastDraw < 300 || now - rpGhostSince < 300);
+        return now - overlay.LastDraw < 300 || now - rpGhostSince < 300;
     }
 
     /// <summary>Under the mouse: a flat spot - the one there, or what's straight under it.</summary>

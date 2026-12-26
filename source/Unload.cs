@@ -47,7 +47,7 @@ public sealed partial class Plugin {
         new("objects at once", () => objectsGoing = true, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
         new("loose models", DisposeLoose, Unloaded),   // (while the game's thread still runs ours)
         new("bone update", renderOrder.UnhookRender, Unloaded),
-        new("picture hooks", () => nativeGhostHost?.Dispose(), Unloaded),
+        new("picture hooks", overlay.Dispose, Unloaded),
 
         // ---- your own look and speed, what's asked and said
         new("permissions window", () => pairPermissions.IsOpen = false, LoggedOut),

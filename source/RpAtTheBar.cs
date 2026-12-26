@@ -34,7 +34,7 @@ public sealed partial class Plugin {
         leanLooks = Environment.TickCount64;                 // (the body's read, what stands there's looked at)
         if(step.Hand is { } to) rpReaches[(me.Address, step.Side)] = (to, Environment.TickCount64);
         if(!step.Went) {
-            if(GameGui.WorldToScreen(step.At, out var on)) { Volatile.Write(ref surfaceWish, new SurfaceWish(SurfaceUv(on), .05f, step.At, leanLooks)); LeanLookWide(me.Address, step.At); }
+            if(GameGui.WorldToScreen(step.At, out var on)) { overlay.Show(OverlayLayer.Surface, new SurfaceWish(SurfaceUv(on), .05f, step.At, leanLooks)); LeanLookWide(me.Address, step.At); }
             if(waited < .22 || !leanBodies.TryGetValue(me.Address, out var body) && waited < 1) return;
             if(body == null || !LeanFree(me.Address)) { rpStep = null; step.Does(); return; }
             var scale = MathF.Max(rootScale.Y, .05f);
@@ -320,7 +320,7 @@ public sealed partial class Plugin {
         var p = item.P;
         var flat = RpSpotFor(mouse, rootAt, p, false, out var spot, out var why);
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
-        if(!flat) { if(clicked >= 0) rpSaid = why; if(rpGhostFrame != null) DropRpGhost(); return clicked >= 0; }
+        if(!flat) { if(clicked >= 0) rpSaid = why; if(overlay.Has(OverlayLayer.Prop)) DropRpGhost(); return clicked >= 0; }
         var toMe = rootAt - spot;
         var yaw = MathF.Atan2(toMe.X, toMe.Z);
         ShowRpGhost(p, PropScene.Resting(p.Rig, p.Size, spot, yaw), near);

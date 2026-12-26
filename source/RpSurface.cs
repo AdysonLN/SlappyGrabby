@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using System.Threading;
 using Aftertouch.Render;
 using Dalamud.Game.ClientState.Objects.Enums;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
@@ -13,11 +12,8 @@ namespace GrabbySlappy;
 // DepthProbe), a small patch of it round the mouse; the game's collision only where that says nothing.
 public sealed partial class Plugin {
     /// <summary>What to look at. At: on the screen, 0 to 1 each way. Radius: how far round, as a share of the screen's height. Near: the world near there.</summary>
-    internal sealed record SurfaceWish(Vector2 At, float Radius, Vector3 Near, long Asked) { public (Vector2 At, float Radius)? Wide { get; init; } }
+    internal sealed record SurfaceWish(Vector2 At, float Radius, Vector3 Near, long Asked) : IOverlayFrame { long IOverlayFrame.At => Asked; public (Vector2 At, float Radius)? Wide { get; init; } }
     internal sealed record SurfaceSeen(DepthPatch Patch, long At);
-    private SurfaceWish? surfaceWish;
-    private SurfaceSeen? surfaceSeen;
-    private SurfaceWish? SurfaceWanted => PreviewsOn ? Volatile.Read(ref surfaceWish) : null;   // (whoever asks: with both previews off nothing's looked at)
     private (DepthPatch? Patch, long For, Spot How, Vector3 At) surfaceDone;
     private bool SurfaceRests => picture.Looks.On(Environment.TickCount64);   // (looking failed a moment ago: by the game's collision for a while)
     private float surfaceFar = 3;                                // (metres to what was seen last: how much of the screen a prop's foot is)
@@ -171,8 +167,8 @@ public sealed partial class Plugin {
         if(!SurfaceRests && !Dalamud.Bindings.ImGui.ImGui.GetIO().KeyShift && GhostHostReady(now, PictureFor.Look) && view.Size.Y > 1 && RpViewNow() is { } through) {
             // (a prop's foot and twice that round it)
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
-            Volatile.Write(ref surfaceWish, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(foot * 2.6f * tall / MathF.Max(surfaceFar, .4f), .012f, .12f), rootAt, now));
-            if(Volatile.Read(ref surfaceSeen) is { } seen && now - seen.At < 300 && CameraPosition(out var camera)) {
+            overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(foot * 2.6f * tall / MathF.Max(surfaceFar, .4f), .012f, .12f), rootAt, now));
+            if(overlay.Seen is { } seen && now - seen.At < 300 && CameraPosition(out var camera)) {
                 const int side = DepthProbe.Side;
                 var places = new Vector3?[side * side];
                 for(var y = 0; y < side; y++) for(var x = 0; x < side; x++) places[y * side + x] = seen.Patch[x, y];
@@ -247,9 +243,5 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Placing's over) nothing more asked.</summary>
-    private void DropSurface() {
-        if(surfaceWish != null) Volatile.Write(ref surfaceWish, null);
-        if(surfaceSeen != null) Volatile.Write(ref surfaceSeen, null);
-        if(surfaceWide != null) Volatile.Write(ref surfaceWide, null);
-    }
+    private void DropSurface() => overlay.StopLooking();
 }

@@ -21,10 +21,8 @@ public sealed partial class Plugin {
     private readonly SmokePuff[][] rpSmokeSpare = { new SmokePuff[SmokeMost], new SmokePuff[SmokeMost], new SmokePuff[SmokeMost], new SmokePuff[SmokeMost] };
     private int rpSmokeTurn;
     private float rpSmokeTime;
-    private SmokeFrame? smokeFrame;
-    private SmokeFrame? SmokeNow => Volatile.Read(ref smokeFrame);
 
-    private bool RpSmokeAny => rpSmoke.Count > 0 || rpFlows.Count > 0 || rpRuns.Count > 0 || smokeFrame != null || pourFrame != null;
+    private bool RpSmokeAny => rpSmoke.Count > 0 || rpFlows.Count > 0 || rpRuns.Count > 0 || overlay.Has(OverlayLayer.Smoke) || overlay.Has(OverlayLayer.Pour);
     private float Air(float from, float to) => from + (to - from) * rpAir.NextSingle();
 
     private void RpSmokeClear() {
@@ -36,8 +34,8 @@ public sealed partial class Plugin {
         rpFlows.Clear();
         rpStreams.Clear();
         rpRuns.Clear();
-        Volatile.Write(ref smokeFrame, null);
-        Volatile.Write(ref pourFrame, null);
+        overlay.Hide(OverlayLayer.Smoke);
+        overlay.Hide(OverlayLayer.Pour);
     }
 
     /// <summary>(The bone update, the props where they are) a moment on.</summary>
@@ -256,7 +254,7 @@ public sealed partial class Plugin {
         var alight = false;
         PropScene.JetDrawn = config.RpSmoke && PictureOn;   // (not drawn: the torch's own flame, on its model)
         if(config.RpSmoke) foreach(var item in rpItems.Values) alight |= item.Shown && (item.P.Flame > .01f || item.P.Lit);
-        if(rpSmoke.Count == 0 && rpStreams.Count == 0 && fizz == 0 && !alight || !CameraPosition(out var camera)) { if(smokeFrame != null) Volatile.Write(ref smokeFrame, null); return; }
+        if(rpSmoke.Count == 0 && rpStreams.Count == 0 && fizz == 0 && !alight || !CameraPosition(out var camera)) { overlay.Hide(OverlayLayer.Smoke); return; }
         var now = Environment.TickCount64;
         if(!GhostHostReady(now, PictureFor.Effect)) return;
         var puffs = rpSmokeSpare[rpSmokeTurn = (rpSmokeTurn + 1) % rpSmokeSpare.Length];
@@ -306,6 +304,6 @@ public sealed partial class Plugin {
         if((view_ ?? RpViewNow()) is { } through) n = RpSmokeFits(puffs, n, anchor, through);
         var eye = camera - anchor;
         Array.Sort(puffs, 0, n, SmokeFarFirst.From(eye));
-        Volatile.Write(ref smokeFrame, n == 0 ? null : new SmokeFrame(puffs, n, anchor, rpSmokeTime, now, view_));
+        if(n == 0) overlay.Hide(OverlayLayer.Smoke); else overlay.Show(OverlayLayer.Smoke, new SmokeFrame(puffs, n, anchor, rpSmokeTime, now, view_));
     }
 }

@@ -33,13 +33,3 @@ internal readonly struct OverlayLimit(TimeSpan most) {
     private readonly long till = Environment.TickCount64 + (long)most.TotalMilliseconds;
     internal TimeSpan Left => TimeSpan.FromMilliseconds(Math.Max(0, till - Environment.TickCount64));
 }
-
-internal static class OverlayLayers {
-    internal const long FreshFor = 150;   // (ms: what's to be seen is said anew every frame. Older: whoever said it has stopped)
-
-    /// <summary>The first that isn't old.</summary>
-    internal static T? First<T>(long now, Func<T, long> at, params ReadOnlySpan<T?> byRank) where T : class {
-        foreach(var one in byRank) if(one != null && at(one) > now - FreshFor) return one;
-        return null;
-    }
-}

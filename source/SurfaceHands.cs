@@ -823,8 +823,8 @@ public sealed partial class Plugin {
     private int leanOnHand = -1;                                 // (your own hand, lying on something, right under the mouse)
     private (LeanSpot? From, LeanSpot? To) leanRoomed;
     private void LeanLookWide(nint me, Vector3 at) {
-        if(Volatile.Read(ref surfaceWish) is not { } wish || RpViewNow() is not { } through || !CameraPosition(out var camera)) return;
-        if(LeanWideWish(me, at, new Vector3(through.M12, through.M22, through.M32).Length() / 2, camera) is { } wide) Volatile.Write(ref surfaceWish, wish with { Wide = wide });
+        if(overlay.Wish is not { } wish || RpViewNow() is not { } through || !CameraPosition(out var camera)) return;
+        if(LeanWideWish(me, at, new Vector3(through.M12, through.M22, through.M32).Length() / 2, camera) is { } wide) overlay.Show(OverlayLayer.Surface, wish with { Wide = wide });
     }
 
     /// <summary>What a place that's seen is really: you in the way of it, it's what your hand's on, as that goes on behind you there. (Your hand on a
@@ -981,8 +981,8 @@ public sealed partial class Plugin {
         if(looks && view.Size.Y > 1 && RpViewNow() is { } through) {
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
             var far = MathF.Max(sliding != null ? Vector3.Distance(camera, sliding.At) : surfaceFar, .4f);
-            Volatile.Write(ref surfaceWish, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(LeanRound * tall / far, .02f, .45f), near, now));
-            if(Volatile.Read(ref surfaceSeen) is { } seen && now - seen.At < 300) {
+            overlay.Show(OverlayLayer.Surface, new SurfaceWish((mouse - view.Pos) / view.Size, Math.Clamp(LeanRound * tall / far, .02f, .45f), near, now));
+            if(overlay.Seen is { } seen && now - seen.At < 300) {
                 // (that look gone through already, a spot in it or none: with none, the game's collision, where the mouse is now)
                 if(ReferenceEquals(leanSeen.Patch, seen.Patch)) return leanSeen.Spot ?? LeanCollides(camera, way);
                 const int side = DepthProbe.Side;
@@ -1068,7 +1068,7 @@ public sealed partial class Plugin {
     private bool LeanInstead(Vector2 mouse, nint actor, int vertex, Vector3 centre) {
         if(!config.GrabObjects || !config.UseHands || SurfaceRests || !PictureOn || !PreviewsOn || leanSide >= 0 || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
         LeanUnder(mouse, rootAt, null, null);                    // (looked at, for the next frames)
-        if(leanSeen.Patch is not { } seen || Volatile.Read(ref surfaceSeen) is not { } last || !ReferenceEquals(last.Patch, seen) || Environment.TickCount64 - last.At > 300 || leanSeen.Spot is not { } spot || Vector2.Distance(seen.Centre, SurfaceUv(mouse)) > .03f) return false;
+        if(leanSeen.Patch is not { } seen || overlay.Seen is not { } last || !ReferenceEquals(last.Patch, seen) || Environment.TickCount64 - last.At > 300 || leanSeen.Spot is not { } spot || Vector2.Distance(seen.Centre, SurfaceUv(mouse)) > .03f) return false;
         // (what's seen there: them, or something next to them - a hand on a table isn't the table round it)
         const int middle = DepthProbe.Side / 2;
         if(seen[middle, middle] is not { } there) return false;
@@ -1085,7 +1085,6 @@ public sealed partial class Plugin {
 
     internal sealed record LeanWish(LeanSpot Spot, LeanHand Plan, int Side, bool Far, long At, long Planned);
     private LeanWish? leanWish;
-    private NativeGhostFrame? leanGhostFrame;
     private float leanGhostLit;
     private int leanGhostSide = -1;
     private hkQsTransformf[] leanGhostPose = Array.Empty<hkQsTransformf>();
@@ -1098,13 +1097,13 @@ public sealed partial class Plugin {
     private void LeanGhost() {
         var now = Environment.TickCount64;
         var wish = Volatile.Read(ref leanWish);
-        var on = wish != null && now - wish.At < 120 && config.ShowHandPreview && PictureOn && nativeGhostHost != null;
+        var on = wish != null && now - wish.At < 120 && config.ShowHandPreview && PictureOn && overlay.Up;
         var dt = Math.Clamp(lastDt, 0, .1f);
         // (one hand to the other: out first)
         if(on && wish!.Side != leanGhostSide) { if(leanGhostLit < .1f) { leanGhostSide = wish.Side; leanGhostLit = 0; } else on = false; }
         leanGhostLit += ((on ? 1 : 0) - leanGhostLit) * (1 - MathF.Exp(-20 * dt));
-        if(!on) { if(leanGhostLit < .04f && leanGhostFrame != null) Volatile.Write(ref leanGhostFrame, null); return; }
-        try { LeanGhostPose(wish!, now); } catch(Exception ex) { leanWish = null; Volatile.Write(ref leanGhostFrame, null); Log.Warning(ex, "[hands] the preview on an object"); }
+        if(!on) { if(leanGhostLit < .04f) overlay.Hide(OverlayLayer.Lean); return; }
+        try { LeanGhostPose(wish!, now); } catch(Exception ex) { leanWish = null; overlay.Hide(OverlayLayer.Lean); Log.Warning(ex, "[hands] the preview on an object"); }
     }
 
     /// <summary>A hand put there with its whole arm, straight, as one piece: some of its skin hangs from the forearm's bones - left behind, that was
@@ -1163,7 +1162,7 @@ public sealed partial class Plugin {
         }
         if(!GhostSkinBonesOf(mesh, leanGhostCapture.Skins, plan.At, out var bones)) return;
         var pulse = wish.Far ? .45f + .55f * (.5f + .5f * MathF.Sin(now % 800 / 800f * MathF.Tau)) : 1f;
-        Volatile.Write(ref leanGhostFrame, new NativeGhostFrame(new NativeGhostGeometry(HandlePose, -2 - side, new GhostSkinPose(mesh, bones)), plan.At,
+        overlay.Show(OverlayLayer.Lean, new NativeGhostFrame(new NativeGhostGeometry(HandlePose, -2 - side, new GhostSkinPose(mesh, bones)), plan.At,
             new Vector4(wish.Far ? config.HandPreviewFarColor : config.HandPreviewColor, .66f * leanGhostLit * pulse), now));
     }
 

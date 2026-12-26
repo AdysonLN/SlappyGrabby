@@ -87,7 +87,7 @@ public sealed partial class Plugin {
 
     /// <summary>All of them as the card takes them: where they land, their pieces, their drops.</summary>
     private void RpRunsPublish() {
-        if(rpRuns.Count == 0 || RpScreenRests) { if(pourFrame != null) Volatile.Write(ref pourFrame, null); return; }
+        if(rpRuns.Count == 0 || RpScreenRests) { overlay.Hide(OverlayLayer.Pour); return; }
         var now = Environment.TickCount64;
         if(!GhostHostReady(now, PictureFor.Effect)) return;
         var to = rpBits[rpBitsTurn = (rpBitsTurn + 1) % rpBits.Length];
@@ -107,7 +107,7 @@ public sealed partial class Plugin {
             }
             foreach(var drop in stream.Drops) { if(n >= LiquidMost) break; to[n++] = LiquidPiece.Drop(drop.At - from, drop.R, run.Tint, run.Cloud); }
         }
-        Volatile.Write(ref pourFrame, n == 0 ? null : new PourFrame(to, n, anchor!.Value, rpSmokeTime, now, SmokeView()));
+        if(n == 0) overlay.Hide(OverlayLayer.Pour); else overlay.Show(OverlayLayer.Pour, new PourFrame(to, n, anchor!.Value, rpSmokeTime, now, SmokeView()));
     }
 
     private void RpStrip(Prop from, Vector3 lip, float drop, float wide, float size, bool floor) {

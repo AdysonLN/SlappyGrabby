@@ -137,8 +137,8 @@ internal static partial class Program {
 
     /// <summary>A method of the host's, from its name to its closing brace.</summary>
     private static string Method(string text, string name) {
-        var from = Regex.Match(text, $@"\n        private \w+ {name}\(");
-        return from.Success ? text[from.Index..(text.IndexOf("\n        }\n", from.Index, StringComparison.Ordinal) + 11)] : string.Empty;
+        var from = Regex.Match(text, $@"\n    private \w+ {name}\(");
+        return from.Success ? text[from.Index..(text.IndexOf("\n    }\n", from.Index, StringComparison.Ordinal) + 7)] : string.Empty;
     }
 
     private static void Source() {
@@ -154,12 +154,15 @@ internal static partial class Program {
             .Select(call => (File: Path.GetFileName(path), Asks: call.Groups[1].Value))).ToList();
         Check("all who draw or look there ask, each for what it is", found.Count == asks.Count && found.All(one => asks.TryGetValue(one.File, out var who) && one.Asks == $"now, PictureFor.{who}"),
             string.Join("; ", found.Select(one => $"{one.File} {one.Asks}")));
-        Check("only the gate makes the hooks", Directory.GetFiles(folder, "*.cs").Sum(path => Regex.Matches(File.ReadAllText(path), @"\bOverlay\.TryCreate\(").Count) == 1);
+        Check("only the gate makes the hooks", Directory.GetFiles(folder, "*.cs").Sum(path => Regex.Matches(File.ReadAllText(path), @"\boverlay\.Start\(").Count) == 1);
 
         var plugin = Read("Unload.cs");
         var unload = plugin.IndexOf("    public void Dispose() {", StringComparison.Ordinal);
         var shut = plugin.IndexOf("picture.TurnOff(", Math.Max(unload, 0), StringComparison.Ordinal);
-        Check("unloading: turned off before the hooks go, so none are made after", unload > 0 && shut > unload && shut < plugin.IndexOf("nativeGhostHost?.Dispose()", unload, StringComparison.Ordinal));
+        Check("unloading: turned off before the hooks go, so none are made after", unload > 0 && shut > unload && shut < plugin.IndexOf("overlay.Dispose", unload, StringComparison.Ordinal));
+
+        // (a new kind has one more slot, and nothing else to be told of it)
+        Check("the hooks ask nothing of the plugin", !Regex.IsMatch(host + Read("HandPreviewGpu.cs") + Read("OverlaySlots.cs"), @"\bplugin\b\s*[.!?]|\bPlugin\s+\w+\s*[;,)=]"));
 
         // (the game's own: called once, and not where an error of ours would pass it by)
         foreach(var (name, call) in new[] { ("OnTargets", "original("), ("OnPresent", "present.Original?.Invoke(") }) {
@@ -169,7 +172,7 @@ internal static partial class Program {
         }
         var resize = Method(host, "OnResize");
         Check("OnResize: ours in a guard, the game's own once on each of its two ways", Regex.Matches(resize, @"original\(chain").Count == 2 &&
-            resize.Contains("try { BeforeResize(); } catch(Exception ex) { Failed(ex); }\n            try { return original(") && Regex.IsMatch(resize, @"if\(\(nint\)chain != chainAddress\) return original\("));
+            resize.Contains("try { BeforeResize(); } catch(Exception ex) { Failed(ex); }\n        try { return original(") && Regex.IsMatch(resize, @"if\(\(nint\)chain != chainAddress\) return original\("));
     }
 
     private static string Here([CallerFilePath] string here = "") => here;
