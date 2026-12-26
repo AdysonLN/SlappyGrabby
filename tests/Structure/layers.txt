@@ -347,6 +347,7 @@
   FaceSaid
   FaceWork
   FaceWrite
+  FanTassel
   FightData
   FightSparring
   FlameDrag
@@ -385,6 +386,7 @@
   HeldPart
   HeldPlayers
   HeldStandIns
+  HeldThings
   HoldPoseData
   HoldPoses
   Holds
@@ -487,6 +489,7 @@
   PropBones
   PropCalm
   PropDoings
+  PropDyes
   PropEffects
   PropExchanges
   PropFaces
@@ -573,6 +576,7 @@
   ShotHits
   ShotPiece
   Shots
+  ShoulderStrap
   SignTables
   SignText
   SkeletonFinder
@@ -742,20 +746,15 @@
   RpBaking.cs
   RpBallGame.cs
   RpBallHold.cs
-  RpBookHold.cs
   RpBreaking.cs
   RpGhost.cs
   RpGlass.cs
-  RpGymHold.cs
   RpHitThem.cs
   RpMore.cs
   RpPhone.cs
-  RpPistol.cs
   RpPlaced.cs
   RpPropCount.cs
   RpPropTest.cs
-  RpPurseHold.cs
-  RpShoulder.cs
   RpThrow.cs
   RpTossing.cs
   RpTumble.cs

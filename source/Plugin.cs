@@ -65,6 +65,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PropPack propPack;
     private readonly Props props;
     private readonly PropHands propHands;
+    private readonly HeldThings heldThings;
     private readonly PropDoings propDoings;
     private readonly PropOwners propOwners;
     private readonly PropSharing propSharing;
@@ -366,6 +367,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         toybox = new Toybox(() => config, Save, remotes, props, toyPosing, new(RemoteFor, IdentOf, LocalOne, Fingered, PenisModeOf, NameOf), consents);
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propHands = MakePropHands();
+        heldThings = new HeldThings(props, propHands, RpUnder);
         propDoings = MakePropDoings();
         propOwners = new PropOwners(consents, propKeys, props, propHands, propDoings, looseModels, remotes, RpStopPlacing);
         propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, RpHandsBy, RpSmokeOf);

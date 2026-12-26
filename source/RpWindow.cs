@@ -6,6 +6,8 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using SlappyProps;
+using static GrabbySlappy.HeldThings;
+using static GrabbySlappy.PropDyes;
 
 namespace GrabbySlappy;
 
@@ -344,9 +346,9 @@ public sealed partial class Plugin {
             var width = column * 2 + ImGui.GetStyle().ScrollbarSize + gap * 2;
             var half = (width - gap) / 2;
             var lips = p.propDoings.RpInMouth(me.Address);
-            var worn = p.RpWorn(me.Address);
+            var worn = p.heldThings.RpWorn(me.Address);
             if(hand == 2 && lips == null || hand == 3 && worn == null) hand = 1;
-            RpItem? InIt() => hand == 3 ? p.RpWorn(me.Address) : hand == 2 ? p.propDoings.RpInMouth(me.Address) : p.props.Has(me.Address, hand);
+            RpItem? InIt() => hand == 3 ? p.heldThings.RpWorn(me.Address) : hand == 2 ? p.propDoings.RpInMouth(me.Address) : p.props.Has(me.Address, hand);
             var item = InIt();
             var phoneHand = p.phoneUp ? p.PhoneHandSide : -1;
             // (the phone come into the hand picked here: the other one, where what it held is)
@@ -623,7 +625,7 @@ public sealed partial class Plugin {
                     if(zone > 0) ImGui.SameLine();
                     var shown = RpDyeAt(dyes, zone);
                     ImGui.SetNextItemWidth(ImGui.GetFrameHeight());
-                    if(ImGui.ColorEdit3("##rpdye" + zone, ref shown, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel)) p.RpDye(held, RpDyeWith(dyes, zone, shown));
+                    if(ImGui.ColorEdit3("##rpdye" + zone, ref shown, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel)) RpDye(p.config, held, RpDyeWith(dyes, zone, shown));
                     if(ImGui.IsItemDeactivatedAfterEdit()) p.Save();
                     if(ImGui.IsItemHovered()) PluginTip.Text(names[zone]);
                 }
@@ -641,8 +643,8 @@ public sealed partial class Plugin {
                     ImGui.PopID();
                     return picked;
                 }
-                if(Set("As it comes", string.Concat(prop.Rig.Zones))) { p.RpDye(held, string.Concat(prop.Rig.Zones)); p.Save(); }
-                foreach(var (name, of) in sets) if(Set(name, of)) { p.RpDye(held, of); p.Save(); }
+                if(Set("As it comes", string.Concat(prop.Rig.Zones))) { RpDye(p.config, held, string.Concat(prop.Rig.Zones)); p.Save(); }
+                foreach(var (name, of) in sets) if(Set(name, of)) { RpDye(p.config, held, of); p.Save(); }
                 PluginTip.EndPopup();
             }
 

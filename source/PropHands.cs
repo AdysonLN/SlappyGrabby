@@ -22,18 +22,16 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     internal sealed record Surfaces(Func<bool> Any, Func<nint, int, LeanHand?> On, Action<HashSet<nint>> Owners, Action<nint, int> Forget, Action Reached,
         ArmForLean Arm, Func<float, RpHandForm, float, bool> RoundReady, AimForLean Aim, Func<nint, int, float, Vector3, Vector3, Vector3, float, Vector3> Elbow);
 
-    // What has a hold of its own (6.4u), or is thrown (6.4r).
-    internal delegate void BookDown(RpArm arm, RpItem item, in SlappyProps.Pose lies, float scale, float outward);
-    internal delegate bool CrookAt(nint who, int side, ArmJoints joints, Prop p, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, out Vector3 at, out Quaternion turn);
-    internal sealed record Things(Action<RpArm, RpItem, ArmAt, float, float> GymHand, BookDown Book, Action<RpArm, RpItem, float, float> CrookHand, CrookAt Crook,
-        Func<nint, int, Prop, Vector3, float, float, float, Vector3, Vector3> PurseClear, Action<nint, SkinCloud> PurseRoom, Action<nint, SkinCloud> Torso,
+    // What's thrown (6.4r, 6.4s).
+    internal delegate float BallRoom(Prop p, in RpArmView arm);
+    internal sealed record Things(BallRoom BallClear,
         Func<nint, int, RpSwing?> Follows, Action<RpArm, nint, int, RpSwing> ThrowPast, Action<RpArm, RpItem?, ArmAt, float, float, float> ThrowHand);
 
     internal delegate bool TransformNow(nint actor, Body body, string name, out Vector3 at, out Quaternion turn, out Vector3 scale);
     internal sealed record Others(Func<nint, int, bool> Stowed, Func<RpItem, Vector3> DraggedBy, Func<nint, int, bool> PhoneIn, Action<nint, int> CarryPhone,
         Func<Body, nint, int, hkQsTransformf, hkQsTransformf> StartAfterPhone, Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberAfterPhone,
         Func<nint, int, bool> HandsPosed, Action<Body, PoseView, int, float[], HashSet<int>> PoseSignFingers, TransformNow CurrentTransform,
-        Func<nint, SkinCloud, List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)>, Func<SkinVertex, bool>, bool> SkinPoints);
+        SkinMeasure SkinPoints);
 
     /// <summary>One arm holding one, as it's posed: kept till it's down again.</summary>
     internal sealed class RpArm {
@@ -488,9 +486,9 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         (arm.ShoulderWorld, arm.FrameWorld) = (shoulder, frame);
         if(!second && arm.Form != null && p.Wind > 0 && p.Arm is { } throws) { if(arm.Gym) arm.Gym = false; arm.Throwing = p.Swung > 0; things.ThrowHand(arm, item, throws, p.Wind, scale, outward); return; }
         (arm.ThrowsFrom, arm.Throwing) = (null, false);
-        if(!second && arm.Form != null && RpCrooked(p)) { things.CrookHand(arm, item, scale, outward); return; }
-        if(!second && arm.Form != null && p.Arm is { } gymArm) { things.GymHand(arm, item, gymArm, scale, outward); return; }
-        if(!second && p.Rig.Kind == "book" && p.ToBe is { } lies && arm is { Gym: true, Hold: not null, Over.Known: true }) { things.Book(arm, item, lies, scale, outward); return; }
+        if(!second && arm.Form != null && RpCrooked(p)) { RpCrookHand(arm, item, scale, outward); return; }
+        if(!second && arm.Form != null && p.Arm is { } gymArm) { RpGymHand(arm, item, gymArm, scale, outward); return; }
+        if(!second && p.Rig.Kind == "book" && p.ToBe is { } lies && arm is { Gym: true, Hold: not null, Over.Known: true }) { Reading.RpBookDown(arm, item, lies, scale, outward); return; }
         if(arm.Gym) { arm.Gym = false; if(!second) arm.Type = string.Empty; }
         var carrying = held != null && arm.Form != null && RpCarries(held.P) && propFaces.Mouths.LipsOf(who) != null;
         if(carrying) {
@@ -1034,7 +1032,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(!RpCrooked(p)) {
             (item.At, item.Turn) = RpInHand(arm, rootAt + Vector3.Transform(wrist * rootScale, rootTurn), Quaternion.Normalize(rootTurn * hand), p.Grip.Turn);
             RpMissed(who, arm, item, RpSide(heldIn) == 0 ? 1f : -1f);
-        } else if(!things.Crook(who, side, arm.Joints, p, rootAt, rootTurn, rootScale, out item.At, out item.Turn)) return false;
+        } else if(!RpCrookAt(who, side, arm.Joints, p, rootAt, rootTurn, rootScale, out item.At, out item.Turn)) return false;
         RpEvenProp(item, arm, rootAt + Vector3.Transform(wrist * rootScale, rootTurn), Quaternion.Normalize(rootTurn * hand), lastDt);
         RpRegrips(item, rootAt + Vector3.Transform(wrist * rootScale, rootTurn), Quaternion.Normalize(rootTurn * hand), lastDt);
         return true;

@@ -243,11 +243,11 @@ public sealed partial class Plugin {
     // ---- parts of a big one: its glass and what's behind it, the hose a rope of its own
     private Part[] RpManyParts(RpItem item, Vector3 at, Quaternion turn) {
         var p = item.P;
-        if(p.Rig.Kind == "purse") return RpPurseParts(item, at, turn);
-        if(p.Rig.Kind == "towel") return RpTowelParts(item, at, turn);
+        if(p.Rig.Kind == "purse") return heldThings.RpPurseParts(item, at, turn);
+        if(p.Rig.Kind == "towel") return heldThings.RpTowelParts(item, at, turn);
         if(item.DrinkParts == null) { item.DrinkParts = new Part[DrinkLevel.Bones]; Array.Fill(item.DrinkParts, Part.Identity); }
         Array.Copy(p.Parts, item.DrinkParts, p.Parts.Length);
-        if(p.Rig.Kind == "book") return RpFanParts(item, at, turn);   // (its ribbon hangs as a fan's tassel does)
+        if(p.Rig.Kind == "book") return heldThings.RpFanParts(item, at, turn);   // (its ribbon hangs as a fan's tassel does)
         if(p.Rig.Kind != "hose") return item.DrinkParts;
         var rope = item.Rope ??= new HoseRope(p.Rig);
         if(p.On == null || p.Pack != null || !props.Find(p.On.Id, out var pipe) || !pipe.Shown) return item.DrinkParts;
@@ -337,7 +337,7 @@ internal sealed partial class PropWords {
                 case 't' when v.Length < 24: said = said with { Target = v }; break;
                 case 's': said = said with { Back = true }; break;
                 case 'S' when is_: said = said with { Size = Math.Clamp(n, .3f, 1.8f) }; break;
-                case 'k' when RpDyesFit(v): said = said with { Dyes = v }; break;
+                case 'k' when PropDyes.RpDyesFit(v): said = said with { Dyes = v }; break;
                 case 'b' when is_: said = said with { Made = Math.Clamp((int)n, 0, 2) }; break;
                 case 'g' when is_: said = said with { Gripped = SwingWrap(n) }; break;
                 case 'h' when RpRecipes.Things.ContainsKey(v): said = said with { Of = v }; break;

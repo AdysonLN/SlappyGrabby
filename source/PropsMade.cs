@@ -46,9 +46,9 @@ public sealed partial class Plugin {
 
     private PropHands MakePropHands() => new(props, propFaces, propEffects, faces, leaning, tipsiness, grips, handPoser, placedHands, toyPosing, () => standing, () => config,
         new(() => LeanAny, LeanOf, LeanOwners, LeanForget, LeanReached, LeanArm, LeanRoundReady, LeanAim, LeanElbow),
-        new(RpGymHand, RpBookDown, RpCrookHand, RpCrookAt, RpPurseClear, RpPurseRoom, RpTorsoOf, RpFollows, RpThrowPast, RpThrowHand),
+        new(RpBallClear, RpFollows, RpThrowPast, RpThrowHand),
         new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, HandsPosed, PoseSignFingers, CurrentTransform,
-            (who, cloud, points, keep) => SkinPointsNow(who, cloud, points, keep: keep)));
+            (who, cloud, points, keep, which) => SkinPointsNow(who, cloud, points, which: which, keep: keep)));
 
     private PropDoings MakePropDoings() => new(props, toybox, propWaits, propModels, propHands, drinkColour, grips, () => config, Save,
         new(item => propOwners.RpAdopt(item), RpHandFor, RpTakeUp, RpStartPlacing, RpIsPlacing),
@@ -61,7 +61,7 @@ public sealed partial class Plugin {
 
     private PropsFrame MakePropsFrame() => new(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
         propHands, propDoings, RpStowed, RpPlacedLeft, new(RpPlainBegin, RpBakeStep, RpLookNow, RpStandsBaked), new(() => rpWrecks.Count > 0, RpPoseWrecks), new(RpHeadTaken, RpOnLens),
-        new(RpManyParts, RpFanParts, RpBallDrawn), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
+        new(RpManyParts, heldThings.RpFanParts, RpBallDrawn), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
 
     /// <summary>A ball where it's drawn: off its hand, down to the floor there.</summary>
     private void RpBallDrawn(RpItem item, ref Vector3 at, ref Quaternion turn) =>
