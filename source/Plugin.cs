@@ -479,6 +479,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         phonePoses = new PhonePoseBar(mainConfig, phoneFaces, wornFace, heldFaces, lists, droolSpots, idleFaceWindow, kind => ResetSignEdit(kind, phone: true), Save);
         signsWindow = new SignsWindow(this);
         windows.AddWindow(signsWindow);
+        modeNotes = [
+            new(LockNote, () => (handLock, config.HandLockKey, config.Enabled && !config.HideLockNote && !Client.IsGPosing),
+                () => { if(handLock) UnlockGrabs(); else handLock = true; }),
+            new(MirrorNote, () => (upDownMirror, config.UpDownMirrorKey, config.Enabled && !config.HideMirrorNote),
+                () => upDownMirror = !upDownMirror),
+        ];
         characterStatus = new CharacterStatus(mainConfig, remotes, RemoteFor, companions.HiddenForClone);
         hiddenNamePlates = new HiddenNamePlates(() => companions.AnyCopies, address => companions.PairHidden(address, false));
         targetCircle = new TargetCircle(address => companions.PairHidden(address, true));
