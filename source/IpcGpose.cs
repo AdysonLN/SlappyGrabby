@@ -48,9 +48,7 @@ public sealed partial class Plugin {
             // (GPose's settings kept apart from yours by now: a preset loaded there is GPose's only)
             if(!IpcGposeReady || gposeMineBefore == null || IpcPreset(name) is not (var at and >= 0) || mainConfig.DpsPresets?[at] is not { } preset) return false;
             // (into yours - not whoever's settings the window happens to show)
-            var editing = gposeEditing;
-            gposeEditing = 0;
-            try { DpsPresetLoad(preset); } finally { gposeEditing = editing; }
+            DpsPresetLoad(preset, mainConfig);
             dpsPresetPicked = at;
             dpsPresetName = preset.Name;
             return true;
@@ -58,9 +56,7 @@ public sealed partial class Plugin {
         ipcGates.Add<string, bool>("Gpose.Preset.Save", name => {
             var trimmed = name?.Trim() ?? string.Empty;
             if(!IpcGposeReady || trimmed.Length is 0 or > 64) return false;
-            var editing = gposeEditing;
-            gposeEditing = 0;   // (yours, as Load)
-            try { DpsPresetSaveAs(trimmed); } finally { gposeEditing = editing; }
+            DpsPresetSaveAs(trimmed, mainConfig);
             return true;
         }, false);
         ipcGates.Add<string, bool>("Gpose.Preset.Delete", name => {
@@ -294,11 +290,8 @@ public sealed partial class Plugin {
         var actor = IpcActorToChange(index);
         if(actor == 0 || IpcRead(IpcProfileFields, json) is not { } values) return false;
         // (none of its own yet - or yours themselves, on your own character: a copy of yours to start from)
-        if(!gposeSettings.TryGetValue(actor, out var own) || ReferenceEquals(own, mainConfig)) {
-            gposeSettings[actor] = own = CopyOfMySettings();
-            // (your own actor, targeted: the window showed yours for it - its own now)
-            if(gposeEditing == 0 && gposeTargetSeen == actor && GposeSelfCopy()?.Address == actor) gposeEditing = actor;
-        }
+        var own = SettingsFor(actor);
+        if(ReferenceEquals(own, mainConfig)) own = GposeStartProfile(actor);
         IpcActorPut(actor, own, values, json);
         RebuildStyle(actor);
         return true;

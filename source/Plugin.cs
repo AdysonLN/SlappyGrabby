@@ -394,7 +394,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 ShowInHelp = name == CommandNames[0],
             });
         PresenceStart();
-        Presence.Gone += who => { if(gposeEditing == who) gposeEditing = 0; };
+        Presence.Gone += GposeStopEditing;
         UseSkins(() => config.SurfaceSkin, HeldBy, () => SelfActor()?.Address ?? 0);
         Presence.Gone += SkinGone;
         Presence.Left += SkinsLeft;

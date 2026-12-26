@@ -504,7 +504,7 @@ public sealed partial class Plugin {
                     if(isPicked) {
                         // (clicked again: let go of - the DPS settings yours again)
                         actorClicked = 0;
-                        if(gposeEditing == a.Address) GposeEditActor(0);
+                        GposeStopEditing(a.Address);
                     } else {
                         actorClicked = a.Address;
                         GposeEditActor(a.Address);   // (...and the DPS settings its own)

@@ -54,17 +54,16 @@ public sealed partial class Plugin {
     private int dpsPresetDelete = -1;
     private bool dpsPresetDeleteAsk;
 
-    private string DpsPresetSave() {
+    private static string DpsPresetSave(Settings source) {
         var values = new Dictionary<string, object?>();
         foreach(var name in DpsPresetFields)
-            if(typeof(Settings).GetField(name, BindingFlags.Public | BindingFlags.Instance) is { } field) values[name] = field.GetValue(EditingSettings);
+            if(typeof(Settings).GetField(name, BindingFlags.Public | BindingFlags.Instance) is { } field) values[name] = field.GetValue(source);
         // (the cages switched on: by their ids - the cages themselves stay in your settings)
-        values["CagesOn"] = (EditingSettings.Cages ?? new List<CageSetup>()).Where(c => c.On).Select(c => c.Id).ToList();
+        values["CagesOn"] = (source.Cages ?? new List<CageSetup>()).Where(c => c.On).Select(c => c.Id).ToList();
         return JsonSerializer.Serialize(values, DpsPresetJson);
     }
 
-    private void DpsPresetLoad(DpsPreset preset) {
-        var target = EditingSettings;   // (GPose: the actor picked's own - else yours)
+    private void DpsPresetLoad(DpsPreset preset, Settings target) {
         try {
             using var doc = JsonDocument.Parse(preset.Settings);
             // (every DPS setting: as the preset has it - one it doesn't have (saved before it was a setting, or unreadable):
@@ -103,11 +102,11 @@ public sealed partial class Plugin {
         Say($"[Slappy & Grabby] DPS preset \"{preset.Name}\" loaded.");
     }
 
-    /// <summary>The settings shown now - and in GPose who's posed into whom - saved under that name (over the one that has it).</summary>
-    private void DpsPresetSaveAs(string name) {
+    /// <summary>These settings - and in GPose who's posed into whom - saved under that name (over the one that has it).</summary>
+    private void DpsPresetSaveAs(string name, Settings source) {
         var presets = mainConfig.DpsPresets ??= new List<DpsPreset>();
         var existing = presets.FindIndex(p => p.Name == name);
-        var preset = new DpsPreset { Name = name, Settings = DpsPresetSave() };
+        var preset = new DpsPreset { Name = name, Settings = DpsPresetSave(source) };
         if(Client.IsGPosing) {
             var actors = DpsPoseActors();
             string NameHere(nint who) { foreach(var (address, actorName) in actors) if(address == who) return actorName; return NameOf(who); }
@@ -147,7 +146,7 @@ public sealed partial class Plugin {
                 if(ImGui.Selectable(presets[i].Name, i == dpsPresetPicked, ImGuiSelectableFlags.None, new Vector2(ImGui.GetContentRegionAvail().X - deleteWidth - ImGui.GetStyle().ItemSpacing.X, 0))) {
                     dpsPresetPicked = i;
                     dpsPresetName = presets[i].Name;
-                    DpsPresetLoad(presets[i]);
+                    DpsPresetLoad(presets[i], EditingSettings);
                     changed = true;
                 }
                 ImGui.SameLine();
@@ -168,7 +167,7 @@ public sealed partial class Plugin {
             if(existing >= 0) ImGui.TextDisabled("(that name's taken: it's saved over)");
             if(name.Length == 0) ImGui.BeginDisabled();
             if((ImGui.Button(existing >= 0 ? "Save over it" : "Save") || enter) && name.Length > 0) {
-                DpsPresetSaveAs(name);
+                DpsPresetSaveAs(name, EditingSettings);
                 ImGui.CloseCurrentPopup();
             }
             if(name.Length == 0) ImGui.EndDisabled();

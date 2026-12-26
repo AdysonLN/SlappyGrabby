@@ -164,7 +164,7 @@ public sealed partial class Plugin {
         new("pairs' hands", DropAllRemotes, LoggedOut),
         // (by address: after logging in again that could be somebody else. What's made with ByAddress goes with "who was there")
         new("others' climaxes", OtherClimaxesForget, LoggedOut),
-        new("gpose settings", () => gposeEditing = 0, LoggedOut),   // (nobody's there with settings of their own. Yours from before GPose are kept: put back as it ends)
+        new("gpose settings", () => GposeEditActor(0), LoggedOut),   // (nobody's there with settings of their own. Yours from before GPose are kept: put back as it ends)
         new("gpose legs", GposeStanceForget, LoggedOut),
         new("windows", () => windows.RemoveAllWindows(), Unloaded),
         new("dev windows", () => devWindows.RemoveAllWindows(), Unloaded),
