@@ -568,21 +568,29 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
                         on[j].L.At -= push;
                     }
         }
+        ReleaseUnheld(holding, following);
+        BreakIfStuck(dt);
+        RetakeHands();
+        companions.ClearCopyTries(holding, following);
+        UpdateHeldIdle(holding, present);
+        StepLed(dt);
+    }
+
+    private void ReleaseUnheld(HashSet<nint> holding, HashSet<nint> following) {
         foreach(var (who, l) in led)
             if(!holding.Contains(who) && !l.External) {
                 // (they took the lead: their copy stays as it is - now placed by what they send - not let go of)
                 if(following.Contains(who)) { l.External = true; l.Releasing = false; }
                 else l.Releasing = true;
             }
-        BreakIfStuck(dt);
-        RetakeHands();
-        companions.ClearCopyTries(holding, following);
-        // held but not led (standing): they stand idle too - or swim, with you
+    }
+
+    // held but not led (standing): they stand idle too - or swim, with you
+    private unsafe void UpdateHeldIdle(HashSet<nint> holding, HashSet<nint> present) {
         foreach(var who in new List<nint>(idled.Keys))
             if(!holding.Contains(who) || led.ContainsKey(who) || !present.Contains(who)) { if(present.Contains(who)) ledAnimation.EndHeldIdle(who, idled[who]); idled.Remove(who); }
         foreach(var who in holding)
             if(!led.ContainsKey(who) && ((GameObjectStruct*)who)->ObjectKind != ObjectKind.Pc) ledAnimation.HeldIdle(who, idled);   // (NPCs: a player keeps their own animation)
-        StepLed(dt);
     }
 
     /// <summary>Dragged by the tail: how far off you they're kept (m) - their tail from their hips to the hand's spot on it,
