@@ -29,11 +29,10 @@ public sealed partial class Plugin {
     private bool signGizmoBusy;            // (a handle under the mouse or in hand: no grabbing through it)
     private bool signEditDirty;
 
-    internal static string SignEditKey(Gesture kind, int side, bool phone = false) => (phone ? "phone:" : "") + $"{(int)kind}:{side}";
-
-    internal static SignEditData? SignEditRead(float[]? e) {
-        if(e == null || e.Length is not (7 or 10 or 11)) return null;
-        return SignEditClamp(new(new Vector3(e[0], e[1], e[2]), new Quaternion(e[3], e[4], e[5], e[6]), e.Length >= 10 ? new Vector3(e[7], e[8], e[9]) : Vector3.Zero, e.Length == 11 ? e[10] : 0));
+    /// <summary>The edit on your sign hand: your own, else the sign's default one.</summary>
+    private float[]? MySignEdit(Gesture kind, int side, bool phone) {
+        var key = SignEditKey(kind, side, phone);
+        return config.SignEdits.TryGetValue(key, out var own) ? own : SignEditDefaults.TryGetValue(key, out var usual) ? usual : null;
     }
 
     /// <summary>The edit on this sign hand: yours from your settings, a pair's as they sent it.</summary>
@@ -65,14 +64,6 @@ public sealed partial class Plugin {
         return arm.EditShown = shown;
     }
 
-    internal static SignEditData? SignEditClamp(SignEditData e) {
-        var (move, turn, elbow) = (e.Move, e.Turn, e.Elbow);
-        if(!float.IsFinite(move.LengthSquared()) || !float.IsFinite(turn.LengthSquared()) || turn.LengthSquared() < 1e-6f || !float.IsFinite(elbow.LengthSquared())) return null;
-        if(move.Length() > 2f) move = Vector3.Normalize(move) * 2f;   // (anywhere the arm reaches - PoseSign keeps it in reach)
-        if(elbow.Length() > 3f) elbow = Vector3.Normalize(elbow) * 3f;
-        return new(move, Quaternion.Normalize(turn), elbow, SwingWrap(e.Swing));
-    }
-
     /// <summary>An edit set on one hand - and, Ctrl held, on the other, mirrored (a two-handed sign's: DragPair).</summary>
     private void SetSignEdit(Gesture kind, int side, SignEditData edit, bool mirror) {
         if(SignEditClamp(edit) is not { } e) return;
@@ -88,10 +79,6 @@ public sealed partial class Plugin {
         void Store(int s, SignEditData d) =>
             config.SignEdits[SignEditKey(kind, s, phoneUp)] = SignEditKept(d);
     }
-
-    internal static float[] SignEditKept(SignEditData d) => d.Swing == 0
-        ? new[] { d.Move.X, d.Move.Y, d.Move.Z, d.Turn.X, d.Turn.Y, d.Turn.Z, d.Turn.W, d.Elbow.X, d.Elbow.Y, d.Elbow.Z }
-        : new[] { d.Move.X, d.Move.Y, d.Move.Z, d.Turn.X, d.Turn.Y, d.Turn.Z, d.Turn.W, d.Elbow.X, d.Elbow.Y, d.Elbow.Z, d.Swing };
 
     /// <summary>Someone in your shot: where you've put that hand of theirs, else where the sign has it.</summary>
     internal static SignEditData? CrowdEdit(CrowdOne one, Gesture kind, int side) =>

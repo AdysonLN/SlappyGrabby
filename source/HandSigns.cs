@@ -13,20 +13,6 @@ namespace GrabbySlappy;
 // (and its roll) is kept in the hand's own frame - fingers / out of the palm / across - as made in Blender (the Hand
 // Signs add-on exports them). Pairs are sent only which sign and where it's held; their plugin has the shapes.
 public sealed partial class Plugin {
-    internal static readonly string[] SignKeys = { "heart", "ily", "peace", "ok", "middle", "l", "crossed", "fist" };
-    internal static readonly string[] SignLabels = { "Heart", "Horns", "Peace", "OK", "Middle", "L", "Crossed", "Flex" };
-    private const int FlexSign = 8;   // (1-based: the last - the fist by the head)
-
-    private static readonly Dictionary<string, float[]> BuiltInSignShapes = new() {
-        ["heart"] = new float[] { 0.8601f, 0.4501f, -0.24f, -0.1695f, -0.1931f, -0.9667f, 0.8026f, 0.2006f, 0.5618f, 0.5553f, 0.0908f, -0.8269f, 0.435f, 0.9f, -0.0211f, -0.0476f, -0.0005f, -0.999f, 0.0666f, 0.9977f, -0.0032f, -0.0474f, -0.0002f, -0.999f, -0.0728f, 0.9972f, 0.0035f, -0.0474f, -0.0001f, -0.999f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f },
-        ["ily"] = new float[] { 0.3518f, 0.0503f, -0.9347f, -0.8018f, -0.5001f, -0.3279f, 0.4507f, -0.0501f, -0.8913f, -0.8088f, -0.4467f, -0.3831f, 0.998f, 0.038f, -0.0484f, -0.0485f, -0.001f, -0.999f, 0.998f, 0.038f, -0.0484f, -0.0485f, -0.001f, -0.999f, 0.998f, 0.038f, -0.0484f, -0.0485f, -0.001f, -0.999f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.9434f, 0.038f, 0.329f, 0.3293f, -0.001f, -0.9444f, 0.9434f, 0.038f, 0.329f, 0.3293f, -0.001f, -0.9444f, 0.9434f, 0.038f, 0.329f, 0.3293f, -0.001f, -0.9444f },
-        ["peace"] = new float[] { 0.5514f, 0.7018f, 0.4511f, 0.337f, 0.3067f, -0.8904f, 0.2519f, 0.6046f, 0.7557f, 0.5002f, 0.5868f, -0.6371f, 0.9922f, 0.038f, -0.1179f, -0.1181f, -0.001f, -0.9932f, 0.9922f, 0.038f, -0.1179f, -0.1181f, -0.001f, -0.9932f, 0.9922f, 0.038f, -0.1179f, -0.1181f, -0.001f, -0.9932f, 0.9641f, 0.038f, 0.2624f, 0.2626f, -0.001f, -0.9651f, 0.9641f, 0.038f, 0.2624f, 0.2626f, -0.001f, -0.9651f, 0.9641f, 0.038f, 0.2624f, 0.2626f, -0.001f, -0.9651f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f },
-        ["ok"] = new float[] { 0.7796f, 0.5498f, -0.2999f, -0.2191f, -0.2102f, -0.953f, 0.8575f, 0.5044f, -0.1009f, -0.0493f, -0.1159f, -0.9922f, 0.6768f, 0.7334f, 0.0619f, 0.0917f, -0.0008f, -0.9959f, -0.21f, 0.9774f, -0.0192f, 0.0921f, 0.0001f, -0.9959f, -0.7303f, 0.6796f, -0.0668f, 0.0919f, 0.0006f, -0.9959f, 0.9763f, 0.1767f, 0.1238f, 0.1258f, -0.001f, -0.9922f, 0.9424f, 0.3119f, 0.1195f, 0.126f, -0.001f, -0.9922f, 0.9185f, 0.3774f, 0.1165f, 0.126f, -0.001f, -0.9922f, 0.9474f, 0.2109f, 0.2402f, 0.2459f, -0.001f, -0.9695f, 0.8975f, 0.3774f, 0.2275f, 0.246f, -0.001f, -0.9694f, 0.8622f, 0.4567f, 0.2186f, 0.2461f, -0.0009f, -0.9694f, 0.8909f, 0.2449f, 0.3823f, 0.3945f, -0.001f, -0.919f, 0.8382f, 0.4095f, 0.3597f, 0.3947f, -0.001f, -0.919f, 0.8023f, 0.4875f, 0.3443f, 0.3948f, -0.0009f, -0.9189f },
-        ["middle"] = new float[] { 0.5514f, 0.7018f, 0.4511f, 0.337f, 0.3067f, -0.8904f, 0.2519f, 0.6046f, 0.7557f, 0.5002f, 0.5868f, -0.6371f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.995f, 0.038f, 0.091f, 0.091f, -0.001f, -0.996f, 0.995f, 0.038f, 0.091f, 0.091f, -0.001f, -0.996f, 0.995f, 0.038f, 0.091f, 0.091f, -0.001f, -0.996f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f },
-        ["l"] = new float[] { 0.1496f, 0.0499f, -0.9875f, -0.8176f, -0.5559f, -0.1513f, 0.2493f, -0.0499f, -0.9672f, -0.8479f, -0.4945f, -0.1924f, 0.9989f, 0.038f, 0.0214f, 0.0213f, -0.001f, -0.9999f, 0.9989f, 0.038f, 0.0214f, 0.0213f, -0.001f, -0.9999f, 0.9989f, 0.038f, 0.0214f, 0.0213f, -0.001f, -0.9999f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f },
-        ["crossed"] = new float[] { 0.6084f, 0.7098f, 0.3549f, 0.2733f, 0.2318f, -0.9338f, 0.4534f, 0.6549f, 0.6046f, 0.4414f, 0.4238f, -0.7912f, 0.937f, 0.2953f, 0.186f, 0.1949f, -0.001f, -0.981f, 0.9082f, 0.3774f, 0.1802f, 0.195f, -0.001f, -0.981f, 0.9082f, 0.3774f, 0.1802f, 0.195f, -0.001f, -0.981f, 0.9552f, -0.0666f, -0.2879f, -0.2888f, -0.001f, -0.9575f, 0.9571f, 0.0206f, -0.2885f, -0.2888f, -0.001f, -0.9576f, 0.9571f, 0.0206f, -0.2885f, -0.2888f, -0.001f, -0.9576f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f },
-        ["fist"] = new float[] { 0.4963f, 0.7444f, 0.4467f, 0.3093f, 0.3285f, -0.8927f, 0.1483f, 0.5934f, 0.7911f, 0.4826f, 0.6546f, -0.5823f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f, 0.1355f, 0.9906f, 0.0124f, 0.0921f, -0.0003f, -0.9959f, -0.9945f, 0.0492f, -0.091f, 0.0913f, 0.001f, -0.996f, -0.6106f, -0.7898f, -0.0558f, 0.0904f, 0.0007f, -0.9961f },
-    };
     private Dictionary<string, float[]> signShapes = new(BuiltInSignShapes);
 
     internal int mySign;                                   // (0: none; 1..8 - SignKeys[n - 1])
@@ -40,18 +26,6 @@ public sealed partial class Plugin {
         selfieSignArms.Remove(who);
         signWeight.Remove(who); signShown.Remove(who); signLastOf.Remove(who); signPlaceShown.Remove(who); signPlaceOf.Remove(who);
     }
-
-    internal static SignPlace SignDefault(int sign) => sign switch {
-        1 => new SignPlace { Dist = 0.04f, Side = 0.219f, Up = -0.04f, Turn = -75f },                            // heart
-        2 => new SignPlace { Dist = 0.046f, Side = 0.219f, Up = -0.04f },                                        // horns
-        3 => new SignPlace { Dist = 0.046f, Side = 0.219f, Up = -0.04f },                                        // peace
-        4 => new SignPlace { Dist = 0.046f, Side = 0.219f, Up = -0.04f, Turn = -51f, Tilt = -13f },              // ok
-        5 => new SignPlace { Dist = .062f, Side = .16f, Up = -.052f, Turn = 180, Tilt = -8 },   // middle
-        6 => new SignPlace { Dist = 0.023f, Side = 0.272f, Up = -0.04f },                                        // l
-        7 => new SignPlace { Dist = 0.023f, Side = 0.206f, Up = -0.04f },                                        // crossed
-        FlexSign => new SignPlace { Dist = 0.036f, Side = 0.64f, Up = 0.87f, Turn = 71f, Tilt = -6f, Bulge = 0.2f, UpperTwist = -42f, ForeTwist = -39f },
-        _ => new SignPlace { Dist = 0.046f, Side = 0.219f, Up = -0.04f },
-    };
 
     /// <summary>A sign you can make: the heart's only for the dev for now (it's being remade).</summary>
     internal bool SignOffered(int sign) => sign != 1 || IsDev();
@@ -467,13 +441,6 @@ public sealed partial class Plugin {
         return tip;
     }
 
-    private static readonly Dictionary<int,float[]> CameraSignShapes = new() {
-        [1] = GestureShape(Gesture.FingerHeart, 1), [2] = GestureShape(Gesture.Horns, 1),
-        [3] = GestureShape(Gesture.Peace, 1), [4] = GestureShape(Gesture.Okay, 1),
-        [5] = GestureShape(Gesture.MiddleFinger, 1), [6] = GestureShape(Gesture.Frame, 1),
-        [7] = GestureShape(Gesture.CrossedFingers, 1), [8] = GestureShape(Gesture.FistPump, 1)
-    };
-
     private (Vector3 Spot, Vector3 Fingers, Vector3 Palm) PhoneSignGoal(nint actor, Vector3 head,
         Quaternion heading, float side, float hand, SignPlace place) {
         var face = head + Vector3.Transform(new Vector3(0, .054f, .078f), heading);
@@ -558,7 +525,6 @@ public sealed partial class Plugin {
     }
 
     internal void BuiltInSigns() => signShapes = new Dictionary<string, float[]>(BuiltInSignShapes);
-
 
     /// <summary>How much of the sway of a hand held up (HandLife.cs) a sign has: none that touches something - a finger on the lips, a hand in a pair's, arms crossed.</summary>
     internal static float SignLoose(SignArm arm, bool onPhone, bool touches) =>

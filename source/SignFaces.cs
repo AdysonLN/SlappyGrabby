@@ -82,14 +82,4 @@ public sealed partial class Plugin {
             }
         }
     }
-
-    internal static class SignFaceLayers {
-        // Keep the game's gaze. Only the light lid accent and normal blinks
-        // should move the eyelids, even at the strongest point in the gesture.
-        private static FaceDelta[] Expression(FaceDelta[] pose) => Array.FindAll(pose,
-            d => PreviewRegion(d.Bone) is FaceRegion.Brows or FaceRegion.Cheeks);
-        public static readonly FaceDelta[] Relaxed = Expression(FaceGiverLidded);
-        public static readonly FaceDelta[] Smirk = Expression(FaceSmirk);
-        public static readonly FaceDelta[] Smile = IdleLips(.25f, .92f);
-    }
 }

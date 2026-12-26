@@ -412,6 +412,8 @@
   ShaftNotes
   SharedClimax
   Shatter
+  SignTables
+  SignText
   SlapQueue
   Slosh
   SmokeAir
@@ -642,7 +644,6 @@
   SelfieStick.cs
   ShotHits.cs
   SignEdit.cs
-  SignEditDefaults.cs
   SignFaces.cs
   SkeletonFinder.cs
   SlapBack.cs
