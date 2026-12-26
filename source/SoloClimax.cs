@@ -59,6 +59,11 @@ public sealed partial class Plugin {
 
     private void SoloSeqStop() => soloMine.At = -1000;
 
+    private void StartSolo(nint actor, double at, bool spasmOnly = false) {
+        ByAddress.MakeRoom(soloRuns, 32, actor);
+        soloRuns[actor] = new SoloRun { At = at, SpasmOnly = spasmOnly };
+    }
+
     /// <summary>Someone else's body coming, shown here - no build-up (a pair's, as they tell it; your copy, fingered or
     /// licked in a climax with you).</summary>
     private void OtherReceiverStart(nint actor) {
@@ -66,8 +71,7 @@ public sealed partial class Plugin {
         jets.ActorFluidsOnClimax(actor, fromHeartButton);   // (an actor of yours: its liquids)
         // (in their own climax, fingering themselves: its coming is this one - shown already, with the rest of it)
         if(soloRuns.TryGetValue(actor, out var going) && !going.SpasmOnly && clock.Elapsed.TotalSeconds - going.At < SoloLength) return;
-        ByAddress.MakeRoom(soloRuns, 32, actor);
-        soloRuns[actor] = new SoloRun { At = clock.Elapsed.TotalSeconds, SpasmOnly = true };
+        StartSolo(actor, clock.Elapsed.TotalSeconds, spasmOnly: true);
     }
 
     /// <summary>How far into theirs this one is (seconds) - not in one: -1.</summary>
@@ -164,8 +168,7 @@ public sealed partial class Plugin {
             // (a new one - or theirs already going as they came into view: from as far in as it is)
             if(count != remote.Climax.SoloSeqSeen && remote.Owner != 0) {
                 remote.Climax.SoloSeqSeen = count;
-                ByAddress.MakeRoom(soloRuns, 32, remote.Owner);
-                soloRuns[remote.Owner] = new SoloRun { At = clock.Elapsed.TotalSeconds - Math.Clamp(elapsed, 0, SoloLength) };
+                StartSolo(remote.Owner, clock.Elapsed.TotalSeconds - Math.Clamp(elapsed, 0, SoloLength));
             }
         } else if(remote.Climax.SoloSeqSeen != -1) {
             // (over - or stopped early)

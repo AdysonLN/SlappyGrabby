@@ -93,8 +93,8 @@ public sealed partial class Plugin {
             }
             var angle = fit.Angle(length, MathF.Acos(Math.Clamp(along.Y, -1, 1)));
             if(!(angle > .0001f)) continue;
-            climaxTouched.Clear();
-            RotateSubtree(body, pose, first, pivot, Quaternion.CreateFromAxisAngle(axis, angle), climaxTouched);
+            using var lent = Spare.Set(out HashSet<int> touched);
+            RotateSubtree(body, pose, first, pivot, Quaternion.CreateFromAxisAngle(axis, angle), touched);
         }
     }
 

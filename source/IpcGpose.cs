@@ -319,8 +319,7 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         var now = clock.Elapsed.TotalSeconds;
         if(actor == me && (ClimaxOn || SoloSeqOn)) return false;
-        fromHeartButton = true;
-        try { if(actor == me) SoloClimax(me, now); else GposeActorClimax(actor); } finally { fromHeartButton = false; }
+        HeartCumFor(actor, me, now);
         return true;
     }
 

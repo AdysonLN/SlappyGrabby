@@ -632,7 +632,7 @@ public sealed partial class Plugin {
 
         /// <summary>The heart's button: its buttons out (Cum, Clean up) - or away again. Lit while it's out.</summary>
         private bool HeartRound(string id, float size) {
-            var lit = plugin.heartForced;
+            var lit = plugin.HeartForced;
             var pressed = RoundTile("heart" + id, FontAwesomeIcon.Heart, null, size, lit, DpsPink, DpsPinkLit);
             Tip(lit ? "The heart: away again (/slappy climax)" : "The heart, with its buttons - Cum, Clean up (/slappy climax)");
             if(pressed) plugin.HeartToggle();
@@ -697,9 +697,9 @@ public sealed partial class Plugin {
             var top = rowAt.Y + (rowHeight - height) / 2;
             {
                 ImGui.SetCursorScreenPos(new Vector2(rowAt.X + ActionLead, top));
-                if(ActionTile("heartcompact", FontAwesomeIcon.Heart, null, new Vector2(height), plugin.heartForced, DpsPink, DpsPinkLit))
+                if(ActionTile("heartcompact", FontAwesomeIcon.Heart, null, new Vector2(height), plugin.HeartForced, DpsPink, DpsPinkLit))
                     plugin.HeartToggle();
-                if(ImGui.IsItemHovered()) PluginTip.Action(plugin.heartForced ? "Hide heart controls" : "Show heart controls");
+                if(ImGui.IsItemHovered()) PluginTip.Action(plugin.HeartForced ? "Hide heart controls" : "Show heart controls");
                 changed |= CompactRoleSwitch(new Vector2(rowAt.X + ActionLead + 38 * Scale, top), height, ref config.CompactBottom);
                 var bottom = config.CompactBottom;
                 var key = bottom ? "r" : "g";

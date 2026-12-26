@@ -22,7 +22,10 @@ public sealed partial class Plugin {
     private StreamWriter? captureWriter;
     private double captureStarted, captureUntil;
     private int captureLines;
-    internal readonly List<(string End, Vector3 At)> captureTargets = new();   // (where the hands and feet were held to, this frame)
+    private readonly List<(string End, Vector3 At)> captureTargets = new();   // (where the hands and feet were held to, this frame)
+
+    private void ClearCaptureTargets() => captureTargets.Clear();
+    private void CaptureThis(string end, Vector3 at) => captureTargets.Add((end, at));
 
     internal bool CaptureOn => captureWriter != null;
     private string CaptureFile => Path.Combine(Interface.GetPluginConfigDirectory(), "climax_capture.jsonl");

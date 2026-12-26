@@ -179,7 +179,7 @@ public sealed partial class Plugin {
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
             // (not played for you: let go of - not piling up, and all played at once later)
             climaxAsked.Clear(); remoteClimaxes.Clear(); flood.ForgetQueuedFloods(); otherClimaxAsked.Clear();
-            heartCan = heartPressed = 0;
+            HeartClear();
             return;
         }
         // (the marker: only while the DPS window's open on the Penis dropdown)
@@ -219,9 +219,9 @@ public sealed partial class Plugin {
         heartCan = Environment.TickCount64 - heartAskedAt < HeartAskedFor ? HeartCan(self.Address, inDps, idle: !going && !controlling) : 0;
         // (...out of GPose only: there, posing as another actor doesn't bring it up - the DPS window's heart button does)
         var bringsUp = controlling && !Client.IsGPosing;
-        if(!going && !heartForced && !gposeFluid && !bringsUp) return;
+        if(!going && !HeartForced && !gposeFluid && !bringsUp) return;
         // (hidden with the game's own UI; /slappy climax or a heart button: shown even with the Climax UI off)
-        if((!GameGui.GameUiHidden || !config.HeartHideWithUi) && (config.ClimaxUi || heartForced || gposeFluid || bringsUp)) DrawClimaxHeart(self.Address, inDps, idle: !going && !controlling);
+        if((!GameGui.GameUiHidden || !config.HeartHideWithUi) && (config.ClimaxUi || HeartForced || gposeFluid || bringsUp)) DrawClimaxHeart(self.Address, inDps, idle: !going && !controlling);
     }
 
     /// <summary>The heart pressed by pairs in a DPS since the last frame: it's their climax. In one with you, its sequence
@@ -294,7 +294,7 @@ public sealed partial class Plugin {
             foreach(var (from, on, which, _) in scene.Dps) {
                 if(from != actor || on != me.Address || which is not (0 or 1 or 2)) continue;
                 filledMe = true;
-                if(which is 0 or 1) { holeFilled[which] = true; drips.FillDripStart(me.Address, which); if(which == 1) bellies.BellyFillAdd(config); }   // (and it drips out a while)
+                if(which is 0 or 1) { SetHoleFilled(which, true); drips.FillDripStart(me.Address, which); if(which == 1) bellies.BellyFillAdd(config); }   // (and it drips out a while)
             }
             if(filledMe) Count(ref config.StatFilled);   // (a pair came in you - your stats)
         }

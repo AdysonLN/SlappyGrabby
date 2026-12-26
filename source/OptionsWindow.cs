@@ -1175,7 +1175,7 @@ public sealed partial class Plugin {
                 var rightEdge = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
                 if(rightEdge - side > back.X + 330 * Scale) {
                     ImGui.SetCursorPos(new Vector2(rightEdge - side, back.Y));
-                    var up = plugin.heartForced;
+                    var up = plugin.HeartForced;
                     var pressed = Look.ActionButton("##dpsposeheart", Dalamud.Interface.FontAwesomeIcon.Heart,
                         null, new Vector2(side), up, Look.Coral, PanelSelection);
                     if(pressed) plugin.HeartToggle();

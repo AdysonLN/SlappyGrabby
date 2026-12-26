@@ -14,7 +14,11 @@ public sealed partial class Plugin {
     private volatile bool receiverClimaxAsked;
     private readonly HashSet<int> receiverTouched = new();
 
-    internal double receiverShootAt;   // (/slappy climax test with a penis: when it shoots - as the waves begin)
+    private double receiverShootAt;   // (/slappy climax test with a penis: when it shoots - as the waves begin)
+
+    private void ShootAtPeak() {
+        if(penisModes.MeHasPenis) receiverShootAt = clock.Elapsed.TotalSeconds + ReceiverBuild;
+    }
 
     /// <summary>(Every frame, UI) the shots started when they're due.</summary>
     private void UpdateReceiverShoot() {
@@ -45,7 +49,7 @@ public sealed partial class Plugin {
     /// <summary>Pose the body before the final hand and effect attachments.</summary>
     private unsafe void ApplyReceiverClimax() {
         var now = clock.Elapsed.TotalSeconds;
-        captureTargets.Clear();
+        ClearCaptureTargets();
         climaxMoved.Clear();
         if(receiverClimaxAsked) { receiverClimaxAsked = false; receiverClimaxAt = now; }
         // (fingering yourself, the heart pressed: the build-up's own moving first - SoloClimax.cs; pairs' too)
@@ -100,7 +104,7 @@ public sealed partial class Plugin {
         foreach(var (upper, lower, end, side) in ReceiverLimbs) {
             if(side >= 0 && handSet != null && handSet[side] != null) continue;   // (a hand that's holding something: left to that)
             var e = BoneIndex(body, pose, end);
-            if(e >= 0 && Read(pose, e, out var endAt, out var endTurn)) { hold.Add((upper, lower, end, endAt, endTurn)); if(mine) captureTargets.Add((end, endAt)); }
+            if(e >= 0 && Read(pose, e, out var endAt, out var endTurn)) { hold.Add((upper, lower, end, endAt, endTurn)); if(mine) CaptureThis(end, endAt); }
         }
         var kao = BoneIndex(body, pose, "j_kao");
         Vector3 headWas = default;

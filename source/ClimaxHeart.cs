@@ -30,7 +30,7 @@ public sealed partial class Plugin {
     private readonly double[] soloBeats = new double[6];
     private int soloBeatNext = 6;
     private double soloAt;
-    internal readonly bool[] holeFilled = new bool[2];   // (someone came inside your pussy / anus: push out)
+    private readonly bool[] holeFilled = new bool[2];   // (someone came inside your pussy / anus: push out)
     private int cleanSyncCount;              // (you cleaned yourself: counted - the others' plugins clean you too)
 
     // (each picture made ahead at several sizes - the one nearest above what's drawn used: shrunk on the fly a lot, glass
@@ -54,8 +54,9 @@ public sealed partial class Plugin {
 
     /// <summary>(UI) the heart and its buttons - drawn while you stroke yourself, are in a DPS, or it's going.</summary>
     // (/slappy climax, the heart buttons: the heart out even with nothing going - greyed, just Cum and Clean up on it)
-    internal bool heartForced;
-    internal void HeartToggle() => heartForced = !heartForced;
+    internal bool HeartForced { get; private set; }
+    private void HeartForce(bool show) => HeartForced = show;
+    internal void HeartToggle() => HeartForce(!HeartForced);
 
     /// <summary>GPose, and fluid about - lying anywhere, on anyone, or still flying.</summary>
     private bool GposeFluid => Client.IsGPosing && (keptFluid.Count > 0 || clock.Elapsed.TotalSeconds < shots.Until);
@@ -363,6 +364,19 @@ public sealed partial class Plugin {
     private const int HeartAskedFor = 3000;
     private long heartAskedAt = -HeartAskedFor;   // (when it was last asked for: worked out only while it is)
 
+    private int HeartAsk() {
+        heartAskedAt = Environment.TickCount64;
+        return mainConfig.Enabled && !Client.IsGPosing ? heartCan : 0;
+    }
+
+    private bool HeartPress(int what) {
+        if(what == 1 && HeartCumBusy) return false;
+        heartPressed |= 1 << what;
+        return true;
+    }
+
+    private void HeartClear() => heartCan = heartPressed = 0;
+
     /// <summary>You're coming, or about to: Cum has nothing to start - and would start the body's over each time.</summary>
     private bool HeartCumBusy => ClimaxOn || ReceiverClimaxOn || receiverClimaxAsked || SoloSeqOn;
 
@@ -374,6 +388,8 @@ public sealed partial class Plugin {
 
     /// <summary>Something for Clean up (GPose: any fluid at all - all of it cleaned up).</summary>
     private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : keptFluid.Count > 0 && CumOnMe(me);
+
+    private void SetHoleFilled(int hole, bool filled) => holeFilled[hole] = filled;
 
     /// <summary>Push out goes by the actor you control outside GPose too.</summary>
     private bool HeartFilled(nint actor) => actor != 0 ? drips.GposeActorFilled(actor) : !Client.IsGPosing && (holeFilled[0] || holeFilled[1]);
@@ -428,17 +444,19 @@ public sealed partial class Plugin {
         try { if(GposeActorHasPenis(shooter) && !TitsComeLater(shooter, () => OtherClimaxStart(shooter, false))) OtherClimaxStart(shooter, false); } finally { fromHeartButton = false; }
     }
 
-    private void AimSolo(nint me, double now) {
-        fromHeartButton = true;   // (aimed cum: no milk with it - that's Shoot milk)
-        try { SoloClimax(me, now); } finally { fromHeartButton = false; }
+    private void AimSolo(nint me, double now) => HeartCumFor(me, me, now);
+
+    private void HeartCumFor(nint actor, nint me, double now) {
+        fromHeartButton = true;   // (no milk with it - that's Shoot milk)
+        try {
+            if(actor == 0 || actor == me) SoloClimax(me, now);
+            else GposeActorClimax(actor);
+        } finally { fromHeartButton = false; }
     }
 
     private void HeartButton(int button, nint me, bool inDps, double now) {
         switch(button) {
-            case 0:
-                if(HeartGposeActor() is var actor and not 0 && actor != me) { fromHeartButton = true; try { GposeActorClimax(actor); } finally { fromHeartButton = false; } }
-                else { fromHeartButton = true; try { SoloClimax(me, now); } finally { fromHeartButton = false; } }
-                break;
+            case 0: HeartCumFor(HeartGposeActor(), me, now); break;
             case 1: dpsCommands.OpenDps(true); break;
             case 2:
                 if(Client.IsGPosing) keptFluid.AskCleanAll();   // (GPose: every bit of it, everywhere)
@@ -449,7 +467,7 @@ public sealed partial class Plugin {
                 if(HeartGposeActor() is var pushed and not 0) { GposeActorPushOut(pushed); break; }
                 // (pushed out: the filled one - the anus first, if both)
                 var hole = holeFilled[1] ? 1 : 0;
-                if(flood.FloodStart(hole)) { holeFilled[hole] = false; drips.FillDripStop(SelfActor()?.Address ?? 0, hole); }
+                if(flood.FloodStart(hole)) { SetHoleFilled(hole, false); drips.FillDripStop(SelfActor()?.Address ?? 0, hole); }
                 break;
         }
     }

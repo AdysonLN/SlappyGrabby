@@ -161,21 +161,21 @@ public sealed partial class Plugin {
         else if(!config.BellyFills) Chat.Print("[Slappy & Grabby] \"Belly fills up\" is off (DPS window, Anus)");
         else {
             bellies.BellyFillAdd(config); bellies.BellyFillAdd(config); bellies.BellyFillAdd(config);   // (full)
-            holeFilled[1] = true;   // (the heart's Push out)
+            SetHoleFilled(1, true);   // (the heart's Push out)
             Chat.Print("[Slappy & Grabby] your belly's full - /slappy test pushout (or the heart's Push out) lets it out");
         }
     }
 
     private void PushOutCommand() {
         if(!flood.FloodStart(1)) Chat.Print("[Slappy & Grabby] can't push out now - is your anus set up (Configure Holes)?");
-        else holeFilled[1] = false;
+        else SetHoleFilled(1, false);
     }
 
     private void ClimaxTestCommand() {
         if(!ReceiverClimaxStart()) Chat.Print("[Slappy & Grabby] can't now");
         else {
             CaptureStart(ReceiverBuild + ReceiverPeak + ReceiverAfter + 1);
-            if(penisModes.MeHasPenis) receiverShootAt = clock.Elapsed.TotalSeconds + ReceiverBuild;   // (shooting as it hits)
+            ShootAtPeak();
         }
     }
 
