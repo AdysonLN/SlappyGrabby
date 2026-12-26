@@ -223,7 +223,7 @@ public sealed partial class Plugin {
         text.Append(Voices.State(own));
         text.Append(FaceMoodState(own));
         text.Append(dpsSpeeds.State(own));
-        CumStyleState(text, own);
+        FluidLooks.State(text, own);
         PenisSoftState(text, own);
         var json = text.Append(LipsState(own)).Append('}').ToString();
         // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
@@ -244,7 +244,7 @@ public sealed partial class Plugin {
             Voices.Receive(style, d);
             ReceiveFaceMood(style, d);
             DpsSpeeds.Receive(style, d);
-            ReceiveCumStyle(style, d);
+            FluidLooks.Receive(style, d);
             ReceivePenisSoft(style, d);
             ReceiveLips(style, d);
             // (yours, not settings: not theirs)

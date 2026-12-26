@@ -354,7 +354,7 @@ public sealed partial class Plugin {
         new("DPS speed", () => dpsSpeeds.State(config)),
         new("rates", RateState),
         new("climax", ClimaxSyncState),
-        new("cum style", text => CumStyleState(text, config), StateOut.Looks),
+        new("cum style", text => FluidLooks.State(text, config), StateOut.Looks),
         new("penis mode", PenisModeState),
         new("soft", text => PenisSoftState(text, config)),
         new("soft spacing", SoftSpacingState),
@@ -563,7 +563,7 @@ public sealed partial class Plugin {
         Part("DPS speed", static (_, r, d) => DpsSpeeds.Receive(r, d));
         Part("rates", static (_, r, d) => ReceiveRates(r, d));
         Part("climax", static (p, r, d) => p.ReceiveClimaxSync(r, d));
-        Part("cum style", static (_, r, d) => ReceiveCumStyle(r, d));
+        Part("cum style", static (_, r, d) => FluidLooks.Receive(r, d));
         Part("penis mode", static (_, r, d) => ReceivePenisMode(r, d));
         Part("soft", static (_, r, d) => ReceivePenisSoft(r, d));
         Part("lips", static (_, r, d) => ReceiveLips(r, d));

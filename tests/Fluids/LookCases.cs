@@ -1,18 +1,50 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using static GrabbySlappy.Tests.Program;
 
 namespace GrabbySlappy.Tests;
 
 /// <summary>Whose look a liquid has, and which stand-ins it's on (source/CumStyle.cs, CumLooks.cs, FluidSlots.cs).</summary>
 internal static class LookCases {
+    private const int Pairs = 9;
     private static Headless h = null!;
+    /// <summary>You, then your pairs.</summary>
+    private static nint[] who = [];
 
     private static void Run() {
-        Headless.Around(Headless.Someone("Testa Probe", 0, new(100, 5, 80)));
+        var people = Enumerable.Range(0, Pairs + 1).Select(i => Headless.Someone(i == 0 ? "Testa Probe" : $"Proba {(char)('A' + i)}", i * 2, new(100 + i, 5, 80))).ToArray();
+        Headless.Around(people);
+        who = people.Select(p => p.Address).ToArray();
         h = Headless.Start();
+        var remotes = Enumerable.Range(1, Pairs).SelectMany(i => new object?[] { $"TESTAPAL{i}", Headless.New("RemotePlayer", ("Uid", $"TESTAPAL{i}"), ("Owner", who[i])) }).ToArray();
+        h.Put("remotes", remotes);
         Numbers();
+        Whose();
+    }
+
+    /// <summary>That pair's own way of coming, as sent.</summary>
+    private static void Theirs(int pair, float amount, Vector3 colour, bool splats = false) =>
+        Headless.Set(((System.Collections.IDictionary)h.Get("remotes")!)[$"TESTAPAL{pair}"]!, "CumStyle", Headless.New("CumStyle", ("Amount", amount), ("Color", colour), ("Splats", splats)));
+    private static string Look(nint from) => (string)h.Call("fluidLooks.LookOf", from)!;
+    private static float Most(params nint[] coming) => (float)h.Call("fluidLooks.AmountMost", coming.ToList())!;
+
+    private static void Whose() {
+        (h["CumColor"], h["CumSplats"], h["CumAmount"]) = (new Vector3(1, .5f, 0), false, 1f);
+        Theirs(1, 2.5f, new(0, 0, 1), splats: true);
+        Theirs(2, .5f, new(0, 1, 0));
+        Check("your look: as you've set it, whoever nobody is said to be you", Look(who[0]) == "cumshot/silver|ff8000" && Look(0) == Look(who[0]), Look(who[0]));
+        Check("...a pair's: as they've set it", Look(who[1]) == "cumsplat/silver|0000ff" && Look(who[2]) == "cumshot/silver|00ff00", $"{Look(who[1])} {Look(who[2])}");
+        Check("...a pair's who sent none: yours", Look(who[3]) == Look(who[0]), Look(who[3]));
+        Check("how much there may be: yours while nobody else comes", Most() == 1);
+        Check("...with others the most any of you wants", Most(who[2]) == 1 && Most(who[2], who[1]) == 2.5f && Most(who[3]) == 1, $"{Most(who[2])} {Most(who[2], who[1])}");
+        h["CumAmount"] = 9f;
+        Check("...and never more than three times as much", Most(who[1]) == 3);
+        h["CumAmount"] = 1f;
+        h.Put("otherClimaxes", Headless.New("OtherClimax", ("Actor", who[1])));
+        Check("...asked with those coming now", (int)Headless.PluginType.GetProperty("ShotPiecesUsed", Headless.Any)!.GetValue(h.Plugin)! == 80 && (int)Headless.PluginType.GetProperty("StrandsUsed", Headless.Any)!.GetValue(h.Plugin)! == 15);
+        h.Put("otherClimaxes");
     }
 
     /// <summary>The stand-ins' numbers, as they were at 59338f06: kept in the made ones' keys.</summary>

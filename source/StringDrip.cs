@@ -178,9 +178,9 @@ public sealed partial class Plugin {
     /// <summary>The string as two tubes end to end (thick at the bead and the opening, thin where it's drawn out), the
     /// falling piece as a third.</summary>
     private void DrawString(nint me, Vector3 mouth) {
-        if(!StandInFor(me, FluidSlots.StringDrip, fluidLooks.CumLookOf(me), mouth, 3f, CumSolid, out var stand)) return;   // (whose it is: their colour)
+        if(!StandInFor(me, FluidSlots.StringDrip, fluidLooks.LookOf(me), mouth, 3f, CumSolid, out var stand)) return;   // (whose it is: their colour)
         CameraPosition(out var camera);
-        var thick = Math.Clamp(fluidLooks.CumStyleOf(me).Thickness, 0.4f, 2.5f);   // (and their thickness)
+        var thick = Math.Clamp(fluidLooks.StyleOf(me).Thickness, 0.4f, 2.5f);   // (and their thickness)
         // (how thin the middle's drawn: the longer it is, the thinner - never to nothing)
         var drawn = MathF.Max(stringSeg * (StringPoints - 1), 0.001f);
         var thin = Math.Clamp(MathF.Sqrt(0.02f / (drawn + 0.02f)), 0.18f, 1f);

@@ -42,7 +42,7 @@ public sealed partial class Plugin {
     private readonly CumStrand[] cumStrands = MakeCumStrands();
     internal static CumStrand[] MakeCumStrands() { var a = new CumStrand[StrandTubes * 2]; for(var i = 0; i < a.Length; i++) a[i] = new CumStrand(); return a; }
     /// <summary>How many strands at once - by the Amount (the stand-in has 12 tubes; the rest stay hidden).</summary>
-    private int StrandsUsed => Math.Clamp((int)MathF.Round(6f * fluidLooks.CumAmountMost()), 3, StrandTubes * 2);
+    private int StrandsUsed => Math.Clamp((int)MathF.Round(6f * CumAmountMost()), 3, StrandTubes * 2);
 
     /// <summary>A strand out of the tip: its points one after another, the first fastest - each a little slower, so it
     /// draws out as it flies - thicker and thinner along it.</summary>
@@ -52,7 +52,7 @@ public sealed partial class Plugin {
         var used = StrandsUsed;
         for(var i = 0; i < used; i++) if(!cumStrands[i].On) { strand = cumStrands[i]; break; }
         if(strand == null) { strand = cumStrands[0]; for(var i = 0; i < used; i++) if(cumStrands[i].Born < strand.Born) strand = cumStrands[i]; }
-        var style = fluidLooks.CumStyleOf(from);
+        var style = fluidLooks.StyleOf(from);
         var thick = style.Thickness * (0.85f + 0.15f * style.Amount) * RopeThickness(style);
         strand.On = true;
         strand.From = from;
@@ -135,7 +135,7 @@ public sealed partial class Plugin {
                 p.At = tip;
                 if(now < p.OutAt) continue;
                 var jitter = Vector3.Normalize(new Vector3((float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f, (float)climaxRandom.NextDouble() - 0.5f) + new Vector3(1e-4f));
-                var spreadNow = fluidLooks.CumStyleOf(s.From).Spread;
+                var spreadNow = fluidLooks.StyleOf(s.From).Spread;
                 var snake = s.Wiggle * MathF.Sin(s.WigglePhase + i * 1.3f);
                 var strandSpeed = p.Speed.X;
                 p.Speed = CumAimWay(s.From, me, tip, ref strandSpeed, out var aimedWay)

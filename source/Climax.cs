@@ -36,10 +36,7 @@ public sealed partial class Plugin {
     private float RopeThickness(CumStyle style) => style.RopeMin + (style.RopeMax - style.RopeMin) * (float)climaxRandom.NextDouble();
 
     /// <summary>How far this throb goes: somewhere between the two set (the nearer, the slower it comes out).</summary>
-    private float ShotDistance(CumStyle? style = null) {
-        style ??= MyCumStyle(config);
-        return style.DistanceMin + (style.DistanceMax - style.DistanceMin) * (float)climaxRandom.NextDouble();
-    }
+    private float ShotDistance(CumStyle style) => style.DistanceMin + (style.DistanceMax - style.DistanceMin) * (float)climaxRandom.NextDouble();
 
     internal sealed class ShotPiece {
         public int Stage;              // (0 free, 1 flying, 2 on the floor, 3 soaking away, 4 on someone's skin, 5 fading off it, 6 kept - CumKeep.cs)
@@ -636,7 +633,7 @@ public sealed partial class Plugin {
                 if(now < due.At) { i++; continue; }
                 if(!ShooterTip(due.From, me, out var tip, out var tipDir)) { if(!ObjectAlive(due.From)) shotsDue.RemoveAt(i); else i++; continue; }
                 shotsDue.RemoveAt(i);
-                var style = fluidLooks.CumStyleOf(due.From);
+                var style = fluidLooks.StyleOf(due.From);
                 var thick = style.Thickness * (0.85f + 0.15f * style.Amount);
                 var floorHere = CumFloor(tip, due.From != 0 ? due.From : me);
                 var piece = FreeShotPiece();
@@ -740,7 +737,7 @@ public sealed partial class Plugin {
         if(!Root(me, out var standFrom, out _, out _)) return;
         // onto the stand-ins: each one's cum on stand-ins of its own look (its owner's colour) - yours on yours, a pair's
         // on theirs - 34 blobs and 6 strands to one
-        var groups = fluidLooks.LiveLookGroups(me);
+        var groups = fluidLooks.LiveLookGroups(me, shotPieces, cumStrands);
         using var lent2 = Spare.Set(out HashSet<nint> usedSlots);
         foreach(var (look, blobs, strands, mine) in groups) {
             var need = Math.Max(Math.Max((blobs.Count + ShotPerStandIn - 1) / ShotPerStandIn, (strands.Count + StrandTubes - 1) / StrandTubes), mine ? 1 : 0);
@@ -823,7 +820,7 @@ public sealed partial class Plugin {
     private void EmitPulse(nint from, int pulse, double now) {
         if(!CumOn) return;   // (cum off: the throbs, nothing out)
         if(CageSquirtMode(ShooterOf(from)) != 0) return;   // (in a cage set to squirt: no cum - it squirts instead, FluidTest.cs)
-        var style = fluidLooks.CumStyleOf(from);
+        var style = fluidLooks.StyleOf(from);
         var strength = ClimaxPulseStrength[pulse];
         var strandLength = ClimaxPulseStrand[pulse];
         var baseSpeed = (1.5f + 2.5f * strength) * ShotDistance(style);
@@ -923,8 +920,15 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>The most anyone coming now wants.</summary>
+    private float CumAmountMost() {
+        using var lent = Spare.List(out List<nint> coming);
+        foreach(var o in otherClimaxes) coming.Add(o.Actor);
+        return fluidLooks.AmountMost(coming);
+    }
+
     /// <summary>How many of the stand-in's blobs a shot may use - by the Amount: the rest stay folded away, hidden.</summary>
-    private int ShotPiecesUsed => Math.Clamp((int)MathF.Round(32f * fluidLooks.CumAmountMost()), 12, CumShotPieces);
+    private int ShotPiecesUsed => Math.Clamp((int)MathF.Round(32f * CumAmountMost()), 12, CumShotPieces);
 
     /// <summary>A piece free for the next shot - or, none free, the one that's lain on the floor the longest.</summary>
     private ShotPiece FreeShotPiece() {

@@ -11,21 +11,20 @@ namespace GrabbySlappy;
 // theirs (your copy - no plugin of its own - comes as you've set it).
 internal sealed record CumStyle(float Thickness, float Amount, float DistanceMin, float DistanceMax, float RopeMin, float RopeMax, bool Droplets, float Spread, System.Numerics.Vector3 Color, float Solid, bool Splats = false);
 
-internal sealed partial class FluidLooks(Func<Settings> yours, Func<nint, bool> MineFor, Func<nint, RemotePlayer?> StyleFor, List<Plugin.OtherClimax> otherClimaxes, Plugin.ShotPiece[] shotPieces,
-    Plugin.CumStrand[] cumStrands) {
-    private Settings config => yours();
+/// <summary>Whose look a liquid has, how much of it there may be, and which stand-ins a look has now (CumLooks.cs).</summary>
+internal sealed partial class FluidLooks(WhoseSettings whose) {
     internal const string CumShotType = "cumshot";
     internal const string CumSplatType = "cumsplat";   // (the other look: gobs with fingers, thrown-off droplets, uneven ropes - the same bones)
 
-    internal static CumStyle MyCumStyle(Settings config) => new(
+    private static CumStyle Yours(Settings config) => new(
         Math.Clamp(config.CumThickness, 0.4f, 2f), Math.Clamp(config.CumAmount, 0.25f, 3f),
         Math.Clamp(MathF.Min(config.CumDistanceMin, config.CumDistanceMax), 0.1f, 1.5f), Math.Clamp(MathF.Max(config.CumDistanceMin, config.CumDistanceMax), 0.1f, 1.5f),
         Math.Clamp(MathF.Min(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f), Math.Clamp(MathF.Max(config.CumRopeThickMin, config.CumRopeThickMax), 0.3f, 1f),
         config.CumDroplets, Math.Clamp(config.CumSpread, 0f, 1f), config.CumColor, CumSolid, config.CumSplats);
 
     /// <summary>Whose cum it is - its look (its own colour, its own Penumbra collection): yours, or theirs as they set it.</summary>
-    internal string CumLookOf(nint from) {
-        var style = CumStyleOf(from);
+    internal string LookOf(nint from) {
+        var style = StyleOf(from);
         return LookKey(style.Splats ? CumSplatType : CumShotType, "silver", style.Color);
     }
 
@@ -37,28 +36,29 @@ internal sealed partial class FluidLooks(Func<Settings> yours, Func<nint, bool> 
     internal const bool CumStays = true;
 
     /// <summary>How this one comes: yours as you set it - a pair's as they sent it (not sent: as you set yours).</summary>
-    internal CumStyle CumStyleOf(nint from) {
-        if(from != 0 && !MineFor(from) && StyleFor(from)?.CumStyle is { } theirs) return theirs;
-        return MyCumStyle(config);
+    internal CumStyle StyleOf(nint from) {
+        if(from != 0 && !whose.Mine(from) && whose.Style(from)?.CumStyle is { } theirs) return theirs;
+        return Yours(whose.Yours());
     }
 
     /// <summary>The most anyone coming now wants (how many of the stand-ins' pieces may be used).</summary>
-    internal float CumAmountMost() {
-        var most = Math.Clamp(config.CumAmount, 0.25f, 3f);
-        foreach(var o in otherClimaxes) most = MathF.Max(most, CumStyleOf(o.Actor).Amount);
+    /// <param name="coming">Everybody who is, but you.</param>
+    internal float AmountMost(List<nint> coming) {
+        var most = Math.Clamp(whose.Yours().CumAmount, 0.25f, 3f);
+        foreach(var who in coming) most = MathF.Max(most, StyleOf(who).Amount);
         return most;
     }
 
-    internal static void CumStyleState(StringBuilder text, Settings config) {
+    internal static void State(StringBuilder text, Settings config) {
         // (sent with your DPS switched off too: you can still come - the heart, a pair's hand - and your pairs drew it in
         // their own look then, not yours)
         if(SelfLalafell) return;
-        var s = MyCumStyle(config);
+        var s = Yours(config);
         text.Append(CultureInfo.InvariantCulture, $",\"cs\":[{s.Thickness:0.##},{s.Amount:0.##},{s.DistanceMin:0.##},{s.DistanceMax:0.##},{s.RopeMin:0.##},{s.RopeMax:0.##},{(s.Droplets ? 1 : 0)},{s.Spread:0.##},{s.Color.X:0.###},{s.Color.Y:0.###},{s.Color.Z:0.###},{s.Solid:0.##}]");
         if(s.Splats) text.Append(",\"csp\":1");
     }
 
-    internal static void ReceiveCumStyle(RemotePlayer remote, JsonElement d) {
+    internal static void Receive(RemotePlayer remote, JsonElement d) {
         if(!d.TryGetProperty("cs", out var c) || c.ValueKind != JsonValueKind.Array || c.GetArrayLength() is not (8 or 12)) { remote.CumStyle = null; return; }
         var v = new float[12] { 0, 0, 0, 0, 0, 0, 0, 0, 0.93f, 0.93f, 0.90f, 0.5f };
         for(var i = 0; i < c.GetArrayLength(); i++) if(!c[i].NumSingle(out v[i]) || !float.IsFinite(v[i])) { remote.CumStyle = null; return; }

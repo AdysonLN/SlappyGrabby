@@ -10,22 +10,22 @@ internal sealed partial class FluidLooks {
     private readonly Dictionary<string, List<nint>> liveLookSlots = new();
 
     /// <summary>(The bone update) what's out now, by look - yours first (always: its stand-in kept ready), then the others'.</summary>
-    internal List<(string Look, List<ShotPiece> Blobs, List<CumStrand> Strands, bool Mine)> LiveLookGroups(nint me) {
+    internal List<(string Look, List<ShotPiece> Blobs, List<CumStrand> Strands, bool Mine)> LiveLookGroups(nint me, Plugin.ShotPiece[] pieces, Plugin.CumStrand[] strands) {
         var lookOf = new Dictionary<nint, string>();
         string Look(nint from) {
             if(from == 0) from = me;
-            if(!lookOf.TryGetValue(from, out var look)) lookOf[from] = look = CumLookOf(from);
+            if(!lookOf.TryGetValue(from, out var look)) lookOf[from] = look = LookOf(from);
             return look;
         }
         var mine = Look(me);
         var groups = new Dictionary<string, (List<ShotPiece> Blobs, List<CumStrand> Strands)> { [mine] = (new(), new()) };
-        foreach(var p in shotPieces) {
+        foreach(var p in pieces) {
             if(p.Stage is < 1 or > 5) continue;
             var look = Look(p.From);
             if(!groups.TryGetValue(look, out var g)) groups[look] = g = (new(), new());
             g.Blobs.Add(p);
         }
-        foreach(var s in cumStrands) {
+        foreach(var s in strands) {
             if(!s.On) continue;
             var look = Look(s.From);
             if(!groups.TryGetValue(look, out var g)) groups[look] = g = (new(), new());
