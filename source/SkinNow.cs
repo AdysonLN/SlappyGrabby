@@ -40,7 +40,8 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
     private Kept Of(nint actor, SkinCloud cloud) {
         if(last is { } had && had.Actor == actor && had.Of.Bones == cloud.BoneNames) return had.Of;
         if(!kept.TryGetValue(actor, out var theirs)) kept[actor] = theirs = new();
-        var its = theirs.Find(one => one.Bones == cloud.BoneNames);
+        Kept? its = null;
+        foreach(var one in theirs) if(one.Bones == cloud.BoneNames) its = one;   // (no Find: what it's told would be made anew for every point asked for)
         if(its == null) {
             if(theirs.Count == SkinsKept) theirs.RemoveAt(0);
             theirs.Add(its = new(cloud.BoneNames));
