@@ -217,11 +217,7 @@ public sealed partial class Plugin {
                 var n = Math.Min(k, count - 1);
                 var p = at(n);
                 var along = SafeNormal(at(Math.Min(n + 1, count - 1)) - at(Math.Max(n - 1, 0)), -Vector3.UnitY);
-                var up = camera - p;
-                up -= along * Vector3.Dot(up, along);
-                up = SafeNormal(up, Vector3.Cross(along, Vector3.UnitX));
-                var across = Vector3.Cross(up, along);
-                var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
+                var turn = TowardCamera(p, along, camera, Vector3.Cross(along, Vector3.UnitX));
                 PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, p, turn, k < count ? MathF.Max(width(n), 0.0001f) : 0.0001f, k);
             }
         }

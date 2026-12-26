@@ -259,11 +259,7 @@ public sealed partial class Plugin {
                 var back = pullRope[Math.Clamp(i - step, 0, PullPoints - 1)].At;
                 var along = SafeNormal(next - back, -Vector3.UnitY);
                 if(k == StrandPoints - 1) along = SafeNormal(p - back, -Vector3.UnitY);
-                var up = camera - p;
-                up -= along * Vector3.Dot(up, along);
-                up = SafeNormal(up, Vector3.Cross(along, Vector3.UnitX));
-                var across = Vector3.Cross(up, along);
-                var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
+                var turn = TowardCamera(p, along, camera, Vector3.Cross(along, Vector3.UnitX));
                 PutTubeBone(pose, StrandBoneBase + tube * 5 + k, StrandModelSpacing, standAt, toModel, standScale, p, turn, MathF.Max(Width(i), 0.0001f), k);
             }
         }

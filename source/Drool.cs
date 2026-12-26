@@ -129,11 +129,7 @@ public sealed partial class Plugin {
                 // Every ring follows this frame's attachment, even between physics steps.
                 var p = tip + s.Offsets[k];
                 var along = SafeNormal(s.Offsets[Math.Min(k + 1, DroolPoints - 1)] - s.Offsets[Math.Max(k - 1, 0)], -Vector3.UnitY);
-                var up = camera - p;
-                up -= along * Vector3.Dot(up, along);
-                up = SafeNormal(up, Vector3.Normalize(Vector3.Cross(along, MathF.Abs(along.X) < .9f ? Vector3.UnitX : Vector3.UnitY)));
-                var across = Vector3.Cross(up, along);
-                var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
+                var turn = TowardCamera(p, along, camera, Vector3.Normalize(Vector3.Cross(along, MathF.Abs(along.X) < .9f ? Vector3.UnitX : Vector3.UnitY)));
                 PutTubeBone(pose, bone, DroolSpacing, standAt, toModel, standScale, p, turn, DroolRadius(s, k, now) * size, k);
             }
         }

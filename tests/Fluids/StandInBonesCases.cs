@@ -66,6 +66,14 @@ internal static unsafe class StandInBonesCases {
         Fold(false, 22);
         Check("tubes folded from the 22nd on: those and no others", Written() == "238-247", Written());
         Is("...these too", 241, "0.06078 -0.2026461 0.1834131 -0.0078965 -0.2895924 0.1564101 0.9442509 0.00004 0.00004 0.00004");
+
+        // (as it's worked out by hand: along the tube the model's z, up its wide side)
+        var side = Vector3.Normalize(new(1, 0, 1));
+        var full = Toward(new(1, 2, 3), Vector3.UnitY, new Vector3(1, 7, 3) + side, Vector3.UnitZ);
+        Check("a tube's turn: its length along its way, its wide side to the camera, however far above that is", Near(Vector3.Transform(Vector3.UnitZ, full), Vector3.UnitY) && Near(Vector3.Transform(Vector3.UnitY, full), side)
+            && Near(Vector3.Transform(Vector3.UnitX, full), Vector3.Cross(side, Vector3.UnitY)), full);
+        var on = Toward(new(1, 2, 3), Vector3.UnitY, new(1, 7, 3), Vector3.UnitZ);
+        Check("...the camera right along it: the side it's told", Near(Vector3.Transform(Vector3.UnitZ, on), Vector3.UnitY) && Near(Vector3.Transform(Vector3.UnitY, on), Vector3.UnitZ), on);
     }
 
     // ---- what's asked of the plugin
@@ -79,6 +87,9 @@ internal static unsafe class StandInBonesCases {
     private static void Fluid(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutTubeBone", Pose, bone, h.Get("FluidTubeSpacing"), Stood, ToModel, Scale, at, turn, grow, ring);
     private static void Drool(int bone, Vector3 at, Quaternion turn, float grow, int ring) => h.Call("PutTubeBone", Pose, bone, h.Get("DroolSpacing"), Stood, ToModel, Scale, at, turn, grow, ring);
     private static void Fold(bool blobs, int from) => h.Call(blobs ? "FoldBlobs" : "FoldTubes", Pose, from, Stood, ToModel, Scale, At);
+
+    private static Quaternion Toward(Vector3 at, Vector3 along, Vector3 camera, Vector3 otherwise) => (Quaternion)h.Call("TowardCamera", at, along, camera, otherwise)!;
+    private static bool Near(Vector3 a, Vector3 b) => Vector3.Distance(a, b) < 1e-5f;
 
     // ---- the made-up stand-in
 

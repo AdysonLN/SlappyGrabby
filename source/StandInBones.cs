@@ -136,6 +136,16 @@ internal static class StandInBones {
         b->Scale.X = b->Scale.Y = b->Scale.Z = grow / standScale; b->Scale.W = 1;
     }
 
+    /// <summary>A tube's turn there: along its way, its wide side to the camera - seen full on, not edge on.</summary>
+    /// <param name="otherwise">Its side while the camera looks right along it.</param>
+    internal static Quaternion TowardCamera(Vector3 at, Vector3 along, Vector3 camera, Vector3 otherwise) {
+        var up = camera - at;
+        up -= along * Vector3.Dot(up, along);
+        up = SafeNormal(up, otherwise);
+        var across = Vector3.Cross(up, along);
+        return Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
+    }
+
     /// <summary>The stand-in's blobs from <paramref name="from"/> on folded away - nothing, out of sight.</summary>
     internal static unsafe void FoldBlobs(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, int from, Vector3 standAt, Quaternion toModel, float standScale, Vector3 spot) {
         for(var k = from; k < ShotPerStandIn; k++) PutShotBone(pose, k, standAt, toModel, standScale, spot, Quaternion.Identity, new Vector3(0.0001f));

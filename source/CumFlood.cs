@@ -285,11 +285,7 @@ public sealed partial class Plugin {
                     var (at, width) = pts[have.From + n];
                     var along = SafeNormal(pts[have.From + Math.Min(n + 1, last)].At - pts[have.From + Math.Max(n - 1, 0)].At, -Vector3.UnitY);
                     // (its wide side to the camera - a falling stream seen full on, not edge on)
-                    var up = camera - at;
-                    up -= along * Vector3.Dot(up, along);
-                    up = SafeNormal(up, Vector3.Cross(along, Vector3.UnitX));
-                    var across = Vector3.Cross(up, along);
-                    var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
+                    var turn = TowardCamera(at, along, camera, Vector3.Cross(along, Vector3.UnitX));
                     var grow = k <= last ? MathF.Max(width, 0.0001f) : 0.0001f;
                     PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, at, turn, grow, k);
                 }
