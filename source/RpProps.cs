@@ -112,7 +112,7 @@ public sealed partial class Plugin {
         public readonly Dictionary<(int, int), (float Y, int At)> Under = new(); public int UnderAt, UnderN;   // (...and what's under it)
         public string SaidMore = string.Empty;
         public nint LiveOn, LiveMade; public Vector3 LiveTint; public bool LiveOk; public double LiveAt, LiveFrom, ThickAt;   // (its colour changed on the model there is: RpColour.cs. ThickAt: can be seen through now, or can't any more, since when)
-        public GlassIce? Ice;
+        public readonly IceInGlass Ice = new();
         public DrinkPaint? Painted;                         // (how it was last coloured)
         public float Stands, StrawBy;                      // (put down: its saucer in under it; which way round its straw is)
         public bool Flipped, Spilling, Dropped;            // (a glass turned over: its drink running out - and what floated in it gone too)
@@ -1261,9 +1261,7 @@ public sealed partial class Plugin {
         Array.Copy(p.Parts, item.DrinkParts, 16);
         if(p.Rig.Ice.Length > 0) {
             var up = Vector3.Transform(Vector3.UnitY, back);
-            if(item.Ice == null) (item.Ice = GlassIce.For(p.Rig))?.Settle(up, drink.Up, drink.Level, p.Fill > 0);
-            else if(p.IceOn) item.Ice.Step(up, drink.Up, drink.Level, p.Fill > 0, Vector3.Transform(item.Slosh.Push, back) / p.Size, lastDtRp);
-            item.Ice?.Pose(item.DrinkParts, p.IceOn && !item.Dropped ? GlassIce.Most : 0);
+            item.Ice.Pose(item.DrinkParts, p.Rig, p.IceOn, p.IceOn && !item.Dropped, up, drink.Up, drink.Level, p.Fill > 0, Vector3.Transform(item.Slosh.Push, back) / p.Size, lastDtRp);
         }
         if(p.Rig.Tops.Length > 0 || p.Rig.Straw.Length > 0 || p.Rig.Garnish.Length > 0) {
             var step = Math.Clamp(lastDtRp, 0, .1f);
