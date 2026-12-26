@@ -33,7 +33,7 @@ public sealed partial class Plugin {
 
     /// <summary>The way these two hold hands: an index into HoldKinds, or -1 for the plain one. Whoever picked last has
     /// it; nobody picked yet: the two counts together.</summary>
-    private int HoldKindFor(nint a, nint b, bool facing) {
+    internal int HoldKindFor(nint a, nint b, bool facing) {
         var list = facing ? FaceKinds : SideKinds;
         var (stepA, atA) = HoldPickOf(a, b);
         var (stepB, atB) = HoldPickOf(b, a);
@@ -120,7 +120,7 @@ public sealed partial class Plugin {
 
     /// <summary>As HandMeet, for one of the further ways: where this one's palm goes, its facing, its fingers' way
     /// (world) and every finger joint. The same answer for both characters, either way round.</summary>
-    private unsafe bool PoseMeet(int kindIndex, nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead, out (string Joint, Quaternion K)[] shape, out Vector3? elbow) {
+    internal unsafe bool PoseMeet(int kindIndex, nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead, out (string Joint, Quaternion K)[] shape, out Vector3? elbow) {
         palm = face = fingers = default;
         lead = false;
         elbow = null;
@@ -234,7 +234,7 @@ public sealed partial class Plugin {
         MathF.Abs(myArm - otherArm) > 0.002f ? (kind.Exact ? myArm > otherArm : myArm < otherArm) : me < other;
 
     /// <summary>This hand's left as the game has it: held by a way where the one held does nothing with their hands (by the neck).</summary>
-    private bool HoldHandLeftFree(nint actor, int side, nint other, int otherSide) {
+    internal bool HoldHandLeftFree(nint actor, int side, nint other, int otherSide) {
         var kindIndex = HoldKindFor(actor, other, FacingPair(actor, other));
         if(kindIndex < 0 || !HoldKinds[kindIndex].BFree) return false;
         if(!ShoulderNow(actor, side, out _, out var myArm, out _) || !ShoulderNow(other, otherSide, out _, out var otherArm, out _)) return false;

@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
@@ -11,49 +9,13 @@ namespace GrabbySlappy;
 // two nearest rows by log(width); and where the thing sits in that hand. Both hands, any size: the hand's own frame (x along
 // the fingers, y out of the palm, z to its thumb's side) from its bones. Eased: the width, and the thumb (a bar: round it
 // below 0.55, along it from 0.58) / the whole hand (a cup: hooked over the edge below 1.06, flat from 1.18) swapped over.
-public sealed partial class Plugin {
-    internal sealed record GripRow(float Size, float[] Bones, float[] ThumbAlong, float[] Place);
+// Put on a hand's bones: HandPoser.TableGrip.
+internal sealed record GripRow(float Size, float[] Bones, float[] ThumbAlong, float[] Place);
 
-    internal sealed class GripState {
-        public float LogWidth = float.NaN;
-        public bool Far;           // (a bar: the thumb past round it; a cup: flat)
-        public float FarMix;       // (0 to 1 toward that, eased)
-    }
-    private readonly Dictionary<(nint Actor, int Side), GripState> gripStates = ByAddress.Map<(nint Actor, int Side), GripState>(k => k.Actor);
-
-    private static readonly string[] GripBones3 = { "j_hito_a", "j_hito_b", "iv_hito_c", "j_naka_a", "j_naka_b", "iv_naka_c", "j_kusu_a", "j_kusu_b", "iv_kusu_c",
+internal static partial class GripTables {
+    internal static readonly string[] GripBones3 = { "j_hito_a", "j_hito_b", "iv_hito_c", "j_naka_a", "j_naka_b", "iv_naka_c", "j_kusu_a", "j_kusu_b", "iv_kusu_c",
                                                     "j_ko_a", "j_ko_b", "iv_ko_c", "j_oya_a", "j_oya_b" };
-    private static readonly string[] GripBones2 = { "j_hito_a", "j_hito_b", "j_naka_a", "j_naka_b", "j_kusu_a", "j_kusu_b", "j_ko_a", "j_ko_b", "j_oya_a", "j_oya_b" };
-
-    /// <summary>The hand's frame for the tables (model space): the wrist, x to the middle knuckle, y out of the palm, z to
-    /// the thumb's side; the palm's length (wrist to middle knuckle). Rest: the skeleton's rest pose.</summary>
-    private unsafe bool GripFrame(Body body, hkaPose* pose, int side, bool rest, out Vector3 wrist, out Vector3 x, out Vector3 y, out Vector3 z, out float palm) {
-        wrist = x = y = z = default;
-        palm = 0f;
-        var s = SideName[side];
-        int te = BoneIndex(body, pose, $"j_te_{s}"), naka = BoneIndex(body, pose, $"j_naka_a_{s}"), hito = BoneIndex(body, pose, $"j_hito_a_{s}"), ko = BoneIndex(body, pose, $"j_ko_a_{s}");
-        if(te < 0 || naka < 0 || hito < 0 || ko < 0) return false;
-        Vector3 At(int i) => RestTransform(pose, i).At;
-        Vector3 knuckle, index, little;
-        if(rest) { wrist = At(te); knuckle = At(naka); index = At(hito); little = At(ko); }
-        else if(!Read(pose, te, out wrist, out _) || !Read(pose, naka, out knuckle, out _) || !Read(pose, hito, out index, out _) || !Read(pose, ko, out little, out _)) return false;
-        palm = Vector3.Distance(wrist, knuckle);
-        if(palm < 1e-4f) return false;
-        x = (knuckle - wrist) / palm;
-        var across = index - little;
-        y = Vector3.Cross(across, x);
-        if(y.LengthSquared() < 1e-12f) return false;
-        y = Vector3.Normalize(y);
-        // (which way is out of the palm: the solver's hand had y = across x x; the other hand is its mirror - which one
-        // that is, checked against the palm's facing as posed, once)
-        if(!rest && PalmNormal(body, pose, side, out var facing, out _, out _)) gripMirror[side] = Vector3.Dot(facing, y) < 0f ? -1 : 1;
-        if(gripMirror[side] == 0) return false;
-        if(gripMirror[side] < 0) y = -y;
-        z = SafeNormal(across - x * Vector3.Dot(across, x) - y * Vector3.Dot(across, y), Vector3.Cross(x, y));
-        return float.IsFinite(x.X + y.X + z.X);
-    }
-
-    private readonly int[] gripMirror = new int[2];   // (each hand: 1 as the solver's, -1 its mirror; 0 not known yet)
+    internal static readonly string[] GripBones2 = { "j_hito_a", "j_hito_b", "j_naka_a", "j_naka_b", "j_kusu_a", "j_kusu_b", "j_ko_a", "j_ko_b", "j_oya_a", "j_oya_b" };
 
     /// <summary>A row's numbers mixed between the two nearest rows (by log width).</summary>
     internal static void GripMix(GripRow[] rows, float logWidth, out GripRow a, out GripRow b, out float t) {
@@ -88,114 +50,4 @@ public sealed partial class Plugin {
         for(var i = 0; i < 5; i++) place[i] = a.Place[i] + (b.Place[i] - a.Place[i]) * t;
         return place;
     }
-
-    /// <summary>Where a thing of this diameter (model space) sits in the hand as posed now: a bar - its middle line's point
-    /// in the grip and its way (toward the thumb's side); a cup - its flat end's middle and the way it stands out of the
-    /// palm.</summary>
-    private unsafe bool GripPlace(Body body, hkaPose* pose, int side, float diameter, bool cup, out Vector3 at, out Vector3 axis, out Vector3 fingers) {
-        at = axis = fingers = default;
-        if(!GripFrame(body, pose, side, false, out var wrist, out var x, out var y, out var z, out var palm)) return false;
-        var p = GripPlaceAt(cup, Math.Clamp(diameter / (2.11f * palm), 0.02f, 6f));
-        const float Rad = MathF.PI / 180f;
-        fingers = x;
-        if(cup) {
-            at = wrist + x * (p[0] * palm) + y * (p[1] * palm) + z * (p[2] * palm);
-            axis = SafeNormal(y + x * MathF.Sin(p[3] * Rad) + z * MathF.Sin(p[4] * Rad), y);
-        } else {
-            at = wrist + x * (p[0] * palm) + y * (p[1] * palm + diameter / 2);
-            axis = SafeNormal(x * MathF.Sin(p[3] * Rad) + y * MathF.Sin(p[4] * Rad) + z * (MathF.Cos(p[3] * Rad) * MathF.Cos(p[4] * Rad)), z);
-        }
-        return true;
-    }
-
-    /// <summary>A bone's own way and pad (its local space): from the rest pose - its way to the next bone, its pad out of
-    /// the palm (the thumb's: across the palm, as the solver's resting thumb).</summary>
-    private unsafe (Vector3 Dir, Vector3 Pad)? GripLocal(Body body, hkaPose* pose, int side, string name, string? next, string? before) {
-        var s = SideName[side];
-        var index = BoneIndex(body, pose, $"{name}_{s}");
-        if(index < 0) return null;
-        var kept = Skeletons.Of(pose).GripBones;
-        if(kept.TryGetValue(index, out var known)) return known;
-        if(!GripFrame(body, pose, side, true, out _, out var x, out var y, out var z, out _)) return null;
-        var rest = RestTransform(pose, index);
-        var nextIndex = next != null ? BoneIndex(body, pose, $"{next}_{s}") : -1;
-        var beforeIndex = before != null ? BoneIndex(body, pose, $"{before}_{s}") : -1;
-        Vector3 dir;
-        if(nextIndex >= 0) dir = RestTransform(pose, nextIndex).At - rest.At;
-        else if(beforeIndex >= 0) dir = rest.At - RestTransform(pose, beforeIndex).At;   // (the last bone: on the way the one before points)
-        else return null;
-        dir = SafeNormal(dir, x);
-        Vector3 pad;
-        if(name.StartsWith("j_oya", StringComparison.Ordinal)) {
-            var n0 = y * 0.25f - z;   // (the solver's resting thumb pad: (0, 0.25, -1) in the hand frame)
-            pad = SafeNormal(n0 - dir * Vector3.Dot(n0, dir), y);
-        } else pad = SafeNormal(y - dir * Vector3.Dot(y, dir), y);
-        var back = Quaternion.Inverse(rest.Turn);
-        var local = (Vector3.Transform(dir, back), Vector3.Transform(pad, back));
-        kept[index] = local;
-        return local;
-    }
-
-    /// <summary>The fingers and thumb round a thing of this diameter (model space), from the tables: a bar (round it) or a
-    /// cup (from its flat end). <paramref name="thumbAlong"/>: a bar's thumb along it, as on a sword. Eased.</summary>
-    private unsafe bool TableGrip(nint actor, Body body, hkaPose* pose, int side, HashSet<int> touched, float diameter, bool cup, float dt, bool thumbAlong = false) {
-        if(!GripFrame(body, pose, side, false, out _, out var x, out var y, out var z, out var palm)) return false;
-        var s = SideName[side];
-        var three = BoneIndex(body, pose, $"iv_naka_c_{s}") >= 0;
-        var names = three ? GripBones3 : GripBones2;
-        var rows = cup ? (three ? CupRows3 : CupRows2) : (three ? BarRows3 : BarRows2);
-        var width = Math.Clamp(diameter / (2.11f * palm), 0.02f, 6f);
-        ByAddress.MakeRoom(gripStates, 64, (actor, side));
-        if(!gripStates.TryGetValue((actor, side), out var st)) gripStates[(actor, side)] = st = new GripState();
-        var want = MathF.Log(width);
-        st.LogWidth = !float.IsFinite(st.LogWidth) || dt <= 0f ? want : st.LogWidth + (want - st.LogWidth) * Math.Clamp(dt * 8f, 0f, 1f);
-        var w = MathF.Exp(st.LogWidth);
-        // (the jump: a bar's thumb from round it to along it - a cup's whole hand from hooked to flat; picked with a margin,
-        // then swapped over a moment)
-        float jumpLo = cup ? 1.06f : 0.55f, jumpHi = cup ? 1.18f : 0.58f;
-        if(w >= (cup ? 1.12f : 0.57f)) st.Far = true;
-        else if(w <= jumpLo) st.Far = false;
-        var mixWant = st.Far ? 1f : 0f;
-        st.FarMix = dt <= 0f ? mixWant : st.FarMix + Math.Clamp(mixWant - st.FarMix, -dt / (cup ? 0.25f : 0.2f), dt / (cup ? 0.25f : 0.2f));
-        Vector3 ToModel(Vector3 v) => x * v.X + y * v.Y + z * v.Z;
-        for(var k = 0; k < names.Length; k++) {
-            var name = names[k];
-            var thumb = name.StartsWith("j_oya", StringComparison.Ordinal);
-            var swapped = cup || thumb;   // (what the jump changes)
-            (Vector3 Dir, Vector3 Pad) Side(bool far) {
-                var useAlong = !cup && thumb && thumbAlong && !far;
-                var thumbK = thumb ? (name == "j_oya_a" ? 0 : 1) : 0;
-                return swapped ? GripBoneAt(rows, st.LogWidth, useAlong ? thumbK : k, useAlong, far ? jumpHi : 0f, far ? float.PositiveInfinity : jumpLo)
-                               : GripBoneAt(rows, st.LogWidth, k, false);
-            }
-            var (dir, pad) = Side(false);
-            if(swapped && st.FarMix > 0.001f) {
-                var (dir2, pad2) = Side(true);
-                dir = SafeNormal(Vector3.Lerp(dir, dir2, st.FarMix), dir2);
-                pad = Vector3.Lerp(pad, pad2, st.FarMix);
-                pad = SafeNormal(pad - dir * Vector3.Dot(pad, dir), pad2);
-            }
-            // (its own way and pad: to the next bone of the digit, or on from the one before)
-            var stem = name[..name.LastIndexOf('_')];
-            var letter = name[^1];
-            var prefixB = stem.StartsWith("iv_", StringComparison.Ordinal) ? stem[3..] : stem[2..];
-            string? next = letter switch {
-                'a' => $"j_{prefixB}_b",
-                'b' => thumb ? null : three ? $"iv_{prefixB}_c" : null,
-                _ => null,
-            };
-            string? before = letter switch { 'b' => $"j_{prefixB}_a", 'c' => $"j_{prefixB}_b", _ => null };
-            if(thumb && letter == 'b' && BoneIndex(body, pose, $"iv_oya_c_{s}") >= 0) next = "iv_oya_c";
-            if(GripLocal(body, pose, side, name, next, before) is not { } local) continue;
-            var index = BoneIndex(body, pose, $"{name}_{s}");
-            if(!Read(pose, index, out var at, out var now)) continue;
-            var wanted = TurnFrame(local.Dir, local.Pad, ToModel(dir), ToModel(pad));
-            RotateSubtree(body, pose, index, at, Quaternion.Normalize(wanted * Quaternion.Inverse(now)), touched);
-        }
-        return true;
-    }
-}
-
-internal sealed partial class Rig {
-    internal readonly Dictionary<int, (Vector3 Dir, Vector3 Pad)> GripBones = new();   // (GripLocal)
 }

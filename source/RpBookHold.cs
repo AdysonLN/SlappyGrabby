@@ -63,8 +63,8 @@ public sealed partial class Plugin {
         var (frame, shoulder, had) = (arm.FrameWorld, arm.ShoulderWorld, arm.Over.InHand);
         var back = Quaternion.Inverse(frame);
         var toTable = HandPlace.Arm / (arm.Length * scale);
-        Vector3 Own(Vector3 way) => OwnSide(Vector3.Transform(way, back), outward);
-        Vector3 World(Vector3 way) => Vector3.Transform(OwnSide(way, outward), frame);
+        Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), outward);
+        Vector3 World(Vector3 way) => Vector3.Transform(PlacedHands.OwnSide(way, outward), frame);
         var turn = Quaternion.Normalize(lies.Turn * Quaternion.Inverse(had.Turn));
         var wrist = Own(lies.At - Vector3.Transform(had.At, turn) - shoulder) * toTable;
         // (no further than an arm goes: let go of from there)
@@ -79,10 +79,10 @@ public sealed partial class Plugin {
         arm.GripWorld = arm.WristWorld + Vector3.Transform(own.At, there);
         p.Grip = new SlappyProps.Pose(arm.GripWorld, Quaternion.Normalize(there * own.Turn));
         arm.HeldTurn = p.Grip.Turn;
-        arm.Carried = new PlacedPose(Vector3.Transform(OwnSide(arm.Over.Elbow, outward), arm.Heading), arm.Over.Collar, Vector3.Zero);
+        arm.Carried = new PlacedPose(Vector3.Transform(PlacedHands.OwnSide(arm.Over.Elbow, outward), arm.Heading), arm.Over.Collar, Vector3.Zero);
         arm.Placed.Arm.Reset();
         arm.Placed.Solved = false;
-        (arm.WristOwn, arm.Fingers, arm.Palm) = (OwnSide(wrist, outward) / (arm.Length * scale), OwnSide(f, outward), OwnSide(n, outward));
+        (arm.WristOwn, arm.Fingers, arm.Palm) = (PlacedHands.OwnSide(wrist, outward) / (arm.Length * scale), PlacedHands.OwnSide(f, outward), PlacedHands.OwnSide(n, outward));
         arm.ShapeNow = RpShapeNow(arm, arm.Hold!, 0, p.HoldOpen);
     }
 

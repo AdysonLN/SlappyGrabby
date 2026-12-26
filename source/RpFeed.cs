@@ -121,8 +121,8 @@ public sealed partial class Plugin {
         var scale = MathF.Max(rootScale.Y, .05f);
         var frame = Quaternion.Normalize(rootTurn * arm.Heading);
         var back = Quaternion.Inverse(frame);
-        Vector3 Own(Vector3 v) => OwnSide(Vector3.Transform(v, back), outward);
-        Vector3 World(Vector3 v) => Vector3.Transform(OwnSide(v, outward), frame);
+        Vector3 Own(Vector3 v) => PlacedHands.OwnSide(Vector3.Transform(v, back), outward);
+        Vector3 World(Vector3 v) => Vector3.Transform(PlacedHands.OwnSide(v, outward), frame);
         var shoulder = rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn);
         var knuckles = arm.HandLength * scale;
         var toTable = HandPlace.Arm / (arm.Length * scale);

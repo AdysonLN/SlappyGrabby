@@ -133,7 +133,7 @@ public sealed partial class Plugin {
         public Vector3 Goal, Base, Entry;
         public string Note = string.Empty;
     }
-    private readonly Dictionary<(nint From, nint On), OralRun> oralRuns = new();
+    internal readonly Dictionary<(nint From, nint On), OralRun> oralRuns = new();
     private readonly List<(nint From, nint On)> oralScratch = new();
     private readonly HashSet<nint> oralPosedOn = new();
     // (whose legs a bob or lick has - the frame, and how far into it: the hands, earlier in the frame, leave them to it - HandsLegs)

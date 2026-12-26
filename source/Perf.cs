@@ -142,10 +142,10 @@ public sealed partial class Plugin {
         }
     }
 
-    private PerfScope Time(string name) => perfOn ? new(this, name) : default;
+    internal PerfScope Time(string name) => perfOn ? new(this, name) : default;
 
     /// <summary>One part timed after another: the one going ended, the next begun.</summary>
-    private void Phase(ref PerfScope scope, string name) { scope.Dispose(); scope = Time(name); }
+    internal void Phase(ref PerfScope scope, string name) { scope.Dispose(); scope = Time(name); }
     internal static void PhaseEnd(ref PerfScope scope) { scope.Dispose(); scope = default; }
 
     // (pairs' hands posed in full / without the fine work, counted over the frames - and when the frames began)

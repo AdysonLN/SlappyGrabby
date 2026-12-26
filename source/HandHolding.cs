@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     /// <summary>Two characters holding hands: where this one's palm goes, its facing and its fingers' way (world).
     /// Lead: the smaller one (its hand behind); the bigger one's hand is always the one in front.
     /// The same answer for both characters, either way round.</summary>
-    private unsafe bool HandMeet(nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead) {
+    internal unsafe bool HandMeet(nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead) {
         palm = face = fingers = default;
         lead = false;
         if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out var myForward) ||
@@ -84,12 +84,12 @@ public sealed partial class Plugin {
         return false;
     }
 
-    private bool FacingPair(nint a, nint b) => HoldsBoth(a, b) || HoldsBoth(b, a);
+    internal bool FacingPair(nint a, nint b) => HoldsBoth(a, b) || HoldsBoth(b, a);
 
     /// <summary>Holding both hands, face to face: each pair of hands meets between the shoulders on that side, at
     /// about the waist, palm to palm (each palm toward the other one, the fingers down and a little out). The same
     /// spot for both characters.</summary>
-    private unsafe bool FaceMeet(nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead) {
+    internal unsafe bool FaceMeet(nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead) {
         palm = face = fingers = default;
         lead = false;
         if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out var myForward) ||

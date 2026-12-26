@@ -48,7 +48,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     // (yours - or, on the thread drawing the DPS window for a GPose actor, for just that while, theirs: GposeProfiles.cs.
     // Only that thread sees theirs - the bone update and everything else go on with yours)
     [ThreadStatic] private static Settings? configOverride;
-    private Settings config { get => configOverride ?? mainConfig; set => configOverride = ReferenceEquals(value, mainConfig) ? null : value; }
+    internal Settings config { get => configOverride ?? mainConfig; set => configOverride = ReferenceEquals(value, mainConfig) ? null : value; }
     private readonly SettingsStore store;
     private Settings mainConfig => store.Mine;   // (yours, always)
     /// <summary>The DPS speed - yours always (the heart's wheel, the slider), even while an actor's settings are being drawn.</summary>
@@ -62,6 +62,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly Scene scene;
     private readonly SkinNow skinNow;
     private readonly Arms arms;
+    private readonly HandPoser handPoser;
+    private readonly PlacedHands placedHands;
     private readonly RenderOrder renderOrder;
     private readonly SoundEngine sounds;
     private readonly PairSounds pairSounds;
@@ -181,6 +183,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsRecording = new DpsRecording(scene);
         dpsBender = MakeDpsBender();
         testToy = MakeTestToy();
+        placedHands = new PlacedHands(this);
+        handPoser = new HandPoser(this, arms, skinNow, scene, crouching, dpsSounds, openHoles, measuredSpots, testToy);
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), AnimByOther, Who);
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);

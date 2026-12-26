@@ -580,8 +580,8 @@ public sealed partial class Plugin {
     /// <paramref name="spot"/> - it lands on the surface nearest there, of the skin round that landing (before thinning)
     /// only, so never onto another layer; false: none there (that landing stays).
     /// </summary>
-    private unsafe bool AnchorSurface(HandHold hold, SkinCloud cloud, SurfaceMesh mesh, ZoneKind kind, Vector3 spot, Vector3 shoulder, bool slid = false) {
-        if(handsCheapNow) return false;   // (a pair's hand some way off: on its spot, not stuck to the skin)
+    internal unsafe bool AnchorSurface(HandHold hold, SkinCloud cloud, SurfaceMesh mesh, ZoneKind kind, Vector3 spot, Vector3 shoulder, bool slid = false) {
+        if(handPoser.handsCheapNow) return false;   // (a pair's hand some way off: on its spot, not stuck to the skin)
         if(slid && (hold.SurfMesh != mesh || hold.SurfCloud != cloud)) return false;
         using var timing = Time("hands: landing on skin");
         var pose = Pose(hold.Actor, out _);
@@ -710,7 +710,7 @@ public sealed partial class Plugin {
     /// <summary>The counterpart of AnchorNow for a hand landed on the surface (AnchorSurface): the spot it landed on and its
     /// facing as drawn now (target's model space); and the surface round it into the hand's Contact, so the palm and fingers find it as they find the points. False when the
     /// surface it landed on isn't the skin's any more (dropped, built again: it lands again).</summary>
-    private unsafe bool SurfaceAnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing) {
+    internal unsafe bool SurfaceAnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing) {
         using var timing = Time("hands: skin under hand");
         var (hold, contact) = (solve.Hold, solve.Contact);
         spot = facing = default;
@@ -834,7 +834,7 @@ public sealed partial class Plugin {
     /// it's seated: no feedback.
     /// <paramref name="unit"/>: the world's metre in the hand's model space, <paramref name="scale"/> back.
     /// </summary>
-    private unsafe void SeatHand(Contact contact, HandHold hold, Body body, hkaPose* pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
+    internal unsafe void SeatHand(Contact contact, HandHold hold, Body body, hkaPose* pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
         float grow, float palmDepth, float unit, float scale, float dt) {
         using var timing = Time("hands: seat");
         var offsets = SeatOffsets(body, pose, side);

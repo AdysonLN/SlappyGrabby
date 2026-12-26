@@ -537,7 +537,7 @@ public sealed partial class Plugin {
         var (at, out_) = (on.At, on.Out);
         if(LeanArmTo(who, side, arm, at + out_ * .02f, on.Keep, on.Pole, on.Wall, goesOn) is not { } b) return null;
         var back = Quaternion.Inverse(b.Frame);
-        Vector3 Own(Vector3 way) => OwnSide(Vector3.Transform(way, back), b.Outward);
+        Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), b.Outward);
         var knuckles = arm.HandLength * b.Scale;
         var toTable = HandPlace.Arm / (arm.Length * b.Scale);
         var sole = LeanSoleFor(who, side, arm.Form);
@@ -576,7 +576,7 @@ public sealed partial class Plugin {
             var (way, at_, f, n, turned, over, into, dear) = all[i];
             if(dear > least) break;
             all[i].Dear = float.MaxValue;
-            var cost = arm.Placed.Arm.Try(GripOf(HandPlace.Shoulder + at_ * toTable, f, n), f, n, least - dear + .01f) + turned + 500 * over + 260 * MathF.Min(into, .10f) + (into > .10f ? 40 : 0);
+            var cost = arm.Placed.Arm.Try(PlacedHands.GripOf(HandPlace.Shoulder + at_ * toTable, f, n), f, n, least - dear + .01f) + turned + 500 * over + 260 * MathF.Min(into, .10f) + (into > .10f ? 40 : 0);
             if(cost < least || cost == least && i < found_) (least, best, lacks, clear, found_) = (cost, way, over, into, i);
         }
         // (behind you: an arm goes there, but not to lean on anything)
@@ -588,7 +588,7 @@ public sealed partial class Plugin {
     private (Vector3 Along, Vector3 Side, float Short, float Cost)? LeanRoundFor(nint who, int side, RpArm arm, LeanSpot bar, float turn, bool goesOn) {
         if(LeanArmTo(who, side, arm, bar.At + bar.Out * .05f, bar.Keep, bar.Pole, false, goesOn) is not { } b || arm.Form is not { } form) return null;
         var back = Quaternion.Inverse(b.Frame);
-        Vector3 Own(Vector3 way) => OwnSide(Vector3.Transform(way, back), b.Outward);
+        Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), b.Outward);
         var knuckles = arm.HandLength * b.Scale;
         var toTable = HandPlace.Arm / (arm.Length * b.Scale);
         var grip = Own(bar.At - b.Shoulder);
@@ -618,11 +618,11 @@ public sealed partial class Plugin {
             var (along, round, w, f, n, from, over, dear) = all[i];
             if(dear > least) break;
             all[i].Dear = float.MaxValue;
-            var cost = arm.Placed.Arm.Try(GripOf(HandPlace.Shoulder + w * toTable, f, n), f, n, least - dear + .01f) + from + 500 * over;
+            var cost = arm.Placed.Arm.Try(PlacedHands.GripOf(HandPlace.Shoulder + w * toTable, f, n), f, n, least - dear + .01f) + from + 500 * over;
             if(cost < least || cost == least && i < found_) (least, best, lacks, found_) = (cost, (along, round), over, i);
         }
         if(best is not { } found) return null;
-        Vector3 World(Vector3 way) => Vector3.Transform(OwnSide(way, b.Outward), b.Frame);
+        Vector3 World(Vector3 way) => Vector3.Transform(PlacedHands.OwnSide(way, b.Outward), b.Frame);
         var axis = World(found.Item1);
         if(grip.Z < -.30f * arm.Length * b.Scale) lacks += .2f;
         return (axis, Vector3.Transform(World(found.Item2), Quaternion.CreateFromAxisAngle(axis, turn)), lacks, least);
@@ -639,8 +639,8 @@ public sealed partial class Plugin {
         var lean = new LeanHand { Turn = turn, At = spot.At, Out = spot.Out, Keep = spot.Keep, Pole = spot.Pole };
         if(LeanArmTo(who, side, arm, spot.At, spot.Keep, spot.Pole, spot.Wall, goesOn) is not { } b) return null;
         var back = Quaternion.Inverse(b.Frame);
-        Vector3 Own(Vector3 way) => OwnSide(Vector3.Transform(way, back), b.Outward);
-        Vector3 World(Vector3 way) => Vector3.Transform(OwnSide(way, b.Outward), b.Frame);
+        Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), b.Outward);
+        Vector3 World(Vector3 way) => Vector3.Transform(PlacedHands.OwnSide(way, b.Outward), b.Frame);
         var knuckles = arm.HandLength * b.Scale;
         Vector3 wrist, f, n;
         if(spot.Thick > 0) {
@@ -685,8 +685,8 @@ public sealed partial class Plugin {
         if(arm.Form is not { } form || LeanArm(who, side, arm) is not { } b) return;
         (arm.ShoulderWorld, arm.FrameWorld, arm.Carried) = (b.Shoulder, b.Frame, null);
         var back = Quaternion.Inverse(b.Frame);
-        Vector3 Own(Vector3 way) => OwnSide(Vector3.Transform(way, back), b.Outward);
-        Vector3 World(Vector3 way) => Vector3.Transform(OwnSide(way, b.Outward), b.Frame);
+        Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), b.Outward);
+        Vector3 World(Vector3 way) => Vector3.Transform(PlacedHands.OwnSide(way, b.Outward), b.Frame);
         if(!lean.Going) lean.Loose = null;
         // (let go of: it goes with them from there, off it first - not held to a place they're turning from)
         if(lean.Going && lean.Shown && arm.Hold != null && arm.Type.StartsWith("lean", StringComparison.Ordinal)) {
@@ -756,9 +756,9 @@ public sealed partial class Plugin {
         }
         (arm.Type, arm.Second, arm.Hold, arm.HoldFor, arm.HoldPalm) = (type, true, hold, (1, b.Scale, form), arm.HandLength);
         if(!bar) LeanShape(lean.Shape, form, lean.ShownBends);
-        arm.WristOwn = OwnSide(wrist, b.Outward) / (arm.Length * b.Scale);
-        arm.Fingers = OwnSide(f, b.Outward);
-        arm.Palm = OwnSide(n, b.Outward);
+        arm.WristOwn = PlacedHands.OwnSide(wrist, b.Outward) / (arm.Length * b.Scale);
+        arm.Fingers = PlacedHands.OwnSide(f, b.Outward);
+        arm.Palm = PlacedHands.OwnSide(n, b.Outward);
         arm.ShapeNow = RpShapeNow(arm, hold, 0);
         arm.GripWorld = spot;
         (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (b.Shoulder + World(wrist), World(f), World(n));
@@ -1131,7 +1131,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which of someone's hands are on something: 1 the left, 2 the right.</summary>
-    private int LeanArms(nint who) => (leans.TryGetValue((who, 0), out var a) && !a.Going ? 1 : 0) | (leans.TryGetValue((who, 1), out var b) && !b.Going ? 2 : 0);
+    internal int LeanArms(nint who) => (leans.TryGetValue((who, 0), out var a) && !a.Going ? 1 : 0) | (leans.TryGetValue((who, 1), out var b) && !b.Going ? 2 : 0);
 
     /// <summary>Is it something else that's under the mouse, not that skin next to it? By what's seen there: a look's some frames old, so it's asked for the
     /// place the mouse is at now, not for where it was then. Not known: the body stays.</summary>
@@ -1219,7 +1219,7 @@ public sealed partial class Plugin {
     /// drawn out into an arm. (Past the wrist it fades, as in any preview.)</summary>
     private unsafe bool LeanGhostPut(Body body, hkaPose* pose, int side, int upper, int hand, Vector3 wristTo, Vector3 fingersTo, Vector3 palmTo, HashSet<int> touched) {
         ResetToReference(body, pose, upper, touched);
-        if(!Read(pose, hand, out var wrist, out _) || !PalmNormal(body, pose, side, out var palm, out var fingers, out _)) return false;
+        if(!Read(pose, hand, out var wrist, out _) || !handPoser.PalmNormal(body, pose, side, out var palm, out var fingers, out _)) return false;
         RotateSubtree(body, pose, upper, wrist, TurnFrame(Vector3.Normalize(fingers), Vector3.Normalize(palm), fingersTo, palmTo), touched);
         MoveSubtree(body, pose, upper, wristTo - wrist, touched);
         return true;
@@ -1355,12 +1355,12 @@ public sealed partial class Plugin {
 
     private Vector3 LeanWristOf(nint who, LeanHand lean, RpArm arm, (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward) b) {
         var back = Quaternion.Inverse(b.Frame);
-        Vector3 Own(Vector3 way) => OwnSide(Vector3.Transform(way, back), b.Outward);
+        Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), b.Outward);
         var knuckles = arm.HandLength * b.Scale;
         if(lean.Thick > 0 && (arm.Form is not { } form || !LeanRoundReady(lean.Thick, form, knuckles))) return lean.At;
         var wrist = lean.Thick > 0 ? grips.For(LeanRoundHow(lean.Thick), arm.Form!, knuckles, 1, 0).Hand(Own(lean.At - b.Shoulder), Own(lean.Along), Own(lean.Fingers), knuckles).Wrist
             : LeanWrist(Own(lean.At - b.Shoulder), Own(lean.Out), Own(lean.Fingers), knuckles, LeanSoleFor(who, b.Outward > 0 ? 0 : 1, arm.Form)).Wrist;
-        return b.Shoulder + Vector3.Transform(OwnSide(wrist, b.Outward), b.Frame);
+        return b.Shoulder + Vector3.Transform(PlacedHands.OwnSide(wrist, b.Outward), b.Frame);
     }
 
     /// <summary>Yours let go of.</summary>

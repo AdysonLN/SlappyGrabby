@@ -37,7 +37,7 @@ public sealed partial class Plugin {
     private static readonly int[] SideKinds = { -1, 0, 1, 2 };
     private static readonly int[] FaceKinds = { -1, 3, 4, 5 };
 
-    private static readonly HoldKind[] HoldKinds = {
+    internal static readonly HoldKind[] HoldKinds = {
         new HoldKind { Name = "held by the fingers",
             Same = new[] {
                 new HoldHand { ASide = 1, BSide = 0, Along = 0.216f, BelowA = 0.514f, BelowB = 0.527f, Forward = 0.19f,

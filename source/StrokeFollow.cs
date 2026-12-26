@@ -18,7 +18,7 @@ public sealed partial class Plugin {
         }
     }
 
-    private readonly List<StrokeLink> strokeLinks = new();
+    internal readonly List<StrokeLink> strokeLinks = new();
     private readonly HashSet<nint> climaxMoved = new();
     private readonly HashSet<nint> strokeLifted = new();
     private readonly HashSet<nint> strokeAdjusted = new();

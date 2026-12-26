@@ -443,7 +443,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- the bone update
 
     private const int KissHeldPack = 1;   // (the wet ones: heard while a kiss is held)
-    private readonly Dictionary<nint, float> kissWeight = ByAddress.Map<float>();                        // (how far into it each one is: eased in and out)
+    internal readonly Dictionary<nint, float> kissWeight = ByAddress.Map<float>();                        // (how far into it each one is: eased in and out)
     private readonly Dictionary<nint, (bool On, double At, Vector2 Tilt)> kissSound = ByAddress.Map<(bool On, double At, Vector2 Tilt)>();   // (each one's kisses heard: the last one - when, and how the head was turned)
     private Vector3 kissSpotWorld;   // (KissPose: where the spot was, the last one posed - and whether it was)
     private bool kissPosed;

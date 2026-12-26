@@ -24,14 +24,14 @@ public sealed partial class Plugin {
 
     // the example's hand (left; the right mirrored), off its rest pose against the hand: the fingers straight, the
     // thumb a little in
-    private static readonly (string Joint, Quaternion K)[] PatShapeLeft = {
+    internal static readonly (string Joint, Quaternion K)[] PatShapeLeft = {
         ("j_oya_a", new(0.0099f, 0.0634f, 0.0986f, 0.9931f)), ("j_oya_b", new(-0.0873f, 0.2930f, -0.0452f, 0.9510f)),
         ("j_hito_a", Quaternion.Identity), ("j_hito_b", Quaternion.Identity), ("iv_hito_c", Quaternion.Identity),
         ("j_naka_a", Quaternion.Identity), ("j_naka_b", Quaternion.Identity), ("iv_naka_c", Quaternion.Identity),
         ("j_kusu_a", Quaternion.Identity), ("j_kusu_b", Quaternion.Identity), ("iv_kusu_c", Quaternion.Identity),
         ("j_ko_a", Quaternion.Identity), ("j_ko_b", Quaternion.Identity), ("iv_ko_c", Quaternion.Identity),
     };
-    private static readonly (string Joint, Quaternion K)[] PatShapeRight = Array.ConvertAll(PatShapeLeft, j => (j.Joint, new Quaternion(j.K.X, -j.K.Y, -j.K.Z, j.K.W)));
+    internal static readonly (string Joint, Quaternion K)[] PatShapeRight = Array.ConvertAll(PatShapeLeft, j => (j.Joint, new Quaternion(j.K.X, -j.K.Y, -j.K.Z, j.K.W)));
 
     /// <summary>Whether a hand DPS on this one taps instead of strokes: their penis is the flaccid one.</summary>
     private bool PatsOn(nint actor) => actor != 0 && testToy.ShaftOf(actor) == null && PenisModeOf(actor) == PenisFlaccid;

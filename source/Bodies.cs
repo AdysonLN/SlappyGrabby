@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     private unsafe void StepAndApply() {
         FrameTime.Next();
         var dt = lastDt;
-        Tick60(dt);
+        placedHands.Tick60(dt);
         if(bodies.Count == 0) return;
         var alive = stepAlive;
         alive.Clear();

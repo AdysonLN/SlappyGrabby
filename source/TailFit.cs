@@ -11,26 +11,26 @@ namespace GrabbySlappy;
 // round its bones - fat at the base, thin at the tip, its middle a few centimetres off the line (up, to one side) - so
 // the fist floated off the fur. Its skin's middle and thickness along it are worked out once per skin (rest pose), a few
 // spots per bone, each kept in its bone's own space; held, they're moved with the bones as posed - a few spots, not the
-// whole skin. The hand aims at that middle (Hands.cs) and the tail's bent to bring that middle to the hand (UpdateReach):
+// whole skin. The hand aims at that middle (HandPoserAim.cs) and the tail's bent to bring that middle to the hand (UpdateReach):
 // both by the same spot. No tail skin read, or none near that spot: the bones' line and the thickness setting, as before.
 //   - The wheel's thickness setting (TailRadius) is then a change to what's measured: its usual 2.5 cm is none, more is
 //     thicker by that much, less thinner.
 //   - The whole body measured (MeasuredBodies.cs): the same made from its tail's rings, not from the skin's points.
-public sealed partial class Plugin {
-    /// <summary>A tail's skin along its bones (rest pose): every few centimetres, its middle off the bones' line and how far
-    /// out its skin is - each in the bone that spot moves with's own space.</summary>
-    internal sealed class TailFit {
-        public string[] Chain = Array.Empty<string>();    // (the chain it's for: its bones' names)
-        public bool For(string[] names, int count) => Chain.AsSpan().SequenceEqual(names.AsSpan(0, count));
-        public bool Ok;                                  // (made: else no tail skin, or no bones to put it on)
-        public int[] Link = Array.Empty<int>();           // each spot (evenly along it, base to tip): the link it moves with
-        public Vector3[] Local = Array.Empty<Vector3>();  // ...the skin's middle there, off the line (that bone's own space)
-        public float[] Radius = Array.Empty<float>();     // ...where the fingers close round it (that bone's size); NaN: no skin near
-    }
+/// <summary>A tail's skin along its bones (rest pose): every few centimetres, its middle off the bones' line and how far
+/// out its skin is - each in the bone that spot moves with's own space.</summary>
+internal sealed class TailFit {
+    public string[] Chain = Array.Empty<string>();    // (the chain it's for: its bones' names)
+    public bool For(string[] names, int count) => Chain.AsSpan().SequenceEqual(names.AsSpan(0, count));
+    public bool Ok;                                  // (made: else no tail skin, or no bones to put it on)
+    public int[] Link = Array.Empty<int>();           // each spot (evenly along it, base to tip): the link it moves with
+    public Vector3[] Local = Array.Empty<Vector3>();  // ...the skin's middle there, off the line (that bone's own space)
+    public float[] Radius = Array.Empty<float>();     // ...where the fingers close round it (that bone's size); NaN: no skin near
+}
 
+internal static class TailFits {
     private const int TailFitPerLink = 4;          // (spots per bone)
     private const float TailFitSink = 0.9f;        // (the fingers close a bit inside the skin's middle distance: into the fur)
-    private const float TailRadiusUsual = 0.025f;  // (the thickness setting's own: measured, that's no change)
+    internal const float TailRadiusUsual = 0.025f;  // (the thickness setting's own: measured, that's no change)
 
     /// <summary>Someone's tail along a chain: as measured on their body, else on their skin's points. An ear: as measured only.
     /// Null: neither.</summary>
@@ -219,7 +219,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A held tail's skin where the hand is, its bones as posed now (model space). False: none known there.</summary>
-    private static unsafe bool TailFitNow(nint actor, hkaPose* pose, List<int> links, string[]? names, float t, out Vector3 offset, out float radius) {
+    internal static unsafe bool TailFitNow(nint actor, hkaPose* pose, List<int> links, string[]? names, float t, out Vector3 offset, out float radius) {
         offset = default; radius = 0;
         if(names == null || links.Count < 2 || links.Count > 32 || TailFitFor(actor, names, links.Count) is not { } fit) return false;
         Span<Quaternion> turns = stackalloc Quaternion[links.Count];
@@ -234,7 +234,7 @@ public sealed partial class Plugin {
 
     /// <summary>The bend's version (UpdateReach): the tail's skin there with its links as they start (model space), and
     /// as they'd be bent by <paramref name="bend"/> shared evenly between them (as BentLine bends the line).</summary>
-    private static unsafe bool TailFitBent(nint actor, List<int> links, string[]? names, Dictionary<int, hkQsTransformf> starts, float t, Vector3? bend, out Vector3 offset) {
+    internal static unsafe bool TailFitBent(nint actor, List<int> links, string[]? names, Dictionary<int, hkQsTransformf> starts, float t, Vector3? bend, out Vector3 offset) {
         offset = default;
         if(names == null || links.Count < 2 || links.Count > 32 || TailFitFor(actor, names, links.Count) is not { } fit) return false;
         Span<Quaternion> turns = stackalloc Quaternion[links.Count];

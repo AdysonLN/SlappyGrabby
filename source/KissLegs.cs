@@ -468,7 +468,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Where the skin point a hand's on is now, as it's drawn - not known: where it was taken hold of.</summary>
-    private unsafe Vector3 HoldSpotNow(HandHold hold) {
+    internal unsafe Vector3 HoldSpotNow(HandHold hold) {
         if(hold.ClickedVertex >= 0 && hold.ClickedCloud is { Done: true } on && hold.ClickedVertex < on.Vertices.Count) {
             var theirPose = Pose(hold.Actor, out _);
             if(theirPose != null && theirPose->ModelInSync != 0 && Root(hold.Actor, out var theirAt, out var theirTurn, out var theirScale) &&
@@ -481,7 +481,7 @@ public sealed partial class Plugin {
     /// <summary>Someone's hands on what they hold: if that's out of the arms' reach as they stand (low down, too far
     /// off), their legs take them to it - and their back bends the rest - before the arms are posed. Down on the knees,
     /// they stay down after, as after a kiss.</summary>
-    private unsafe void HandsLegs(nint actor, Body body, hkaPose* pose, HandHold?[] hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
+    internal unsafe void HandsLegs(nint actor, Body body, hkaPose* pose, HandHold?[] hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
         using var timing = Time("hands: legs");
         if(pose->Skeleton == null || carryPosed.Contains(actor) || carryCarriers.Contains(actor)) return;
         // (whether they crouch and kneel to a grab: each one's own setting - yours here, a pair's as they sent it)

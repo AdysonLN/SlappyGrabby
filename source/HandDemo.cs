@@ -15,11 +15,11 @@ public sealed partial class Plugin {
     private const int HandPickUsual = 3;
     private const float HandTurnUsual = 32f, HandThumbSpreadUsual = 32f;
     private static int handDemoPick = HandPickUsual;     // the skin under the mouse (HandDemoPicks)
-    private static float handDemoTurnEase = HandTurnUsual;
-    private static bool handDemoShapes = true;           // the areas' own finger poses
-    private static bool handDemoSteadyOwn = true;        // your own body: the elbow kept steady whatever the setting
-    private static bool handDemoThumb = true;            // the open hand's thumb: laid level with the palm, then onto the skin
-    private static float handDemoThumbSpread = HandThumbSpreadUsual;   // (degrees out from the fingers' way)
+    internal static float handDemoTurnEase = HandTurnUsual;
+    internal static bool handDemoShapes = true;           // the areas' own finger poses
+    internal static bool handDemoSteadyOwn = true;        // your own body: the elbow kept steady whatever the setting
+    internal static bool handDemoThumb = true;            // the open hand's thumb: laid level with the palm, then onto the skin
+    internal static float handDemoThumbSpread = HandThumbSpreadUsual;   // (degrees out from the fingers' way)
 
     private static readonly (string Name, string What)[] HandDemoPicks = {
         ("Classic", "Skin facing away from the camera is never picked."),
@@ -87,7 +87,7 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text("The open hand's thumb: set level with the palm, then dropped onto the skin, its tip bending over it. Only with no area finger pose.");
             if(handDemoThumb) ImGui.SliderFloat("Thumb spread##hdthumbspread", ref handDemoThumbSpread, 0f, 80f, "%.0f");
             ImGui.SliderFloat("Turn speed##hdturn", ref handDemoTurnEase, 2f, 40f, "%.0f");
-            if(ImGui.IsItemHovered()) PluginTip.Text($"How quickly the hand turns to a new way. Default {HandTurnUsual:0}, classic {HandTurnEase:0}.");
+            if(ImGui.IsItemHovered()) PluginTip.Text($"How quickly the hand turns to a new way. Default {HandTurnUsual:0}, classic {HandPoser.HandTurnEase:0}.");
             if(ImGui.Button("Defaults##hdreset")) {
                 handDemoPick = HandPickUsual;
                 handDemoTurnEase = HandTurnUsual;
@@ -97,7 +97,7 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("Classic##hdclassic")) {
                 handDemoPick = 0;
-                handDemoTurnEase = HandTurnEase;
+                handDemoTurnEase = HandPoser.HandTurnEase;
                 handDemoShapes = handDemoSteadyOwn = true;
                 handDemoThumb = false;
                 handDemoThumbSpread = 40f;

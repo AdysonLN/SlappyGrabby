@@ -776,7 +776,7 @@ public sealed partial class Plugin {
     /// <summary>Where in the game's list it is right now. -1: nowhere.</summary>
     private int ObjectPlace(nint address) => Presence.Place(address);
 
-    private bool ObjectAlive(nint address) => Presence.Has(address);
+    internal bool ObjectAlive(nint address) => Presence.Has(address);
 
     /// <summary>Whoever's at an address kept from before - null: gone since, not to be read, or only a loose model's body. (Somebody else may be there by now.)</summary>
     internal static unsafe GameObjectStruct* ObjectAt(nint address, [System.Runtime.CompilerServices.CallerMemberName] string reader = "") =>

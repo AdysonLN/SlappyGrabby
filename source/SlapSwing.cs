@@ -133,11 +133,11 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The arm posed on the spot) each joint swung back from there. Returns how far the body's turned away with it.</summary>
-    private unsafe float SwingSlap(Body body, hkaPose* pose, int side, HandHold hold, SlapSwing swing, Vector3 outward, Quaternion heading, float scale, HashSet<int> touched) {
+    internal unsafe float SwingSlap(Body body, hkaPose* pose, int side, HandHold hold, SlapSwing swing, Vector3 outward, Quaternion heading, float scale, HashSet<int> touched) {
         var s = SideName[side];
         int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
         if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _) ||
-           !PalmNormal(body, pose, side, out var palm, out var fingers, out var palmAt)) return 0;
+           !handPoser.PalmNormal(body, pose, side, out var palm, out var fingers, out var palmAt)) return 0;
         var length = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist);
         if(!(length > .01f)) return 0;
         // (any body: as the arm it was worked out with, so much bigger or smaller)
@@ -146,7 +146,7 @@ public sealed partial class Plugin {
         var back = Quaternion.Inverse(heading);
         fingers = SafeNormal(fingers, Vector3.UnitY);
         palm = SafeNormal(palm - fingers * Vector3.Dot(palm, fingers), Vector3.UnitZ);
-        Vector3 Own(Vector3 v) => OwnSide(Vector3.Transform(v, back), mirror);
+        Vector3 Own(Vector3 v) => PlacedHands.OwnSide(Vector3.Transform(v, back), mirror);
         swing.Learn(new SlapArm(Vector3.Zero, Own(elbow - shoulder) * size, Own(wrist - shoulder) * size, Own(fingers), Own(palm), Own(palmAt - shoulder) * size), Own(outward));
 
         var axis = SafeNormal(Vector3.Cross(palmAt - shoulder, outward), Vector3.UnitX);
@@ -170,7 +170,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The arm as it's drawn now, against the chest.</summary>
-    private unsafe void SlapNote(Body body, hkaPose* pose, int[] tree, SlapSwing swing) {
+    internal unsafe void SlapNote(Body body, hkaPose* pose, int[] tree, SlapSwing swing) {
         if(!Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chest, out var turn)) return;
         var back = Quaternion.Inverse(turn);
         var posed = swing.Posed ??= new();
@@ -182,7 +182,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>...and as it would be on the chest as that is now.</summary>
-    private unsafe Dictionary<int, hkQsTransformf>? SlapFrom(Body body, hkaPose* pose, SlapSwing swing) {
+    internal unsafe Dictionary<int, hkQsTransformf>? SlapFrom(Body body, hkaPose* pose, SlapSwing swing) {
         if(swing.From is not { } from || !Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chest, out var turn)) return null;
         var there = new Dictionary<int, hkQsTransformf>(from.Count);
         foreach(var (index, (at, way, was)) in from) {

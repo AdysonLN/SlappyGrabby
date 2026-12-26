@@ -110,7 +110,7 @@ public sealed partial class Plugin {
         int oldUpper = BoneIndex(body, pose, $"j_ude_a_{s}"), oldFore = BoneIndex(body, pose, $"j_ude_b_{s}"), oldHand = BoneIndex(body, pose, $"j_te_{s}");
         // (that hand's taken hold of something meanwhile: it's that one's)
         if(oldUpper < 0 || oldFore < 0 || oldHand < 0 || HandsPosed(actor, oldUpper) || handsWithPhone.ContainsKey(actor)) { arm.OldSide = -1; return; }
-        var oldTop = ArmTop(body, pose, arm.OldSide, oldUpper);
+        var oldTop = handPoser.ArmTop(body, pose, arm.OldSide, oldUpper);
         if(pose->Skeleton->ParentIndices[oldTop] != on) { arm.OldSide = -1; return; }
         var oldTree = Subtree(body, pose, oldTop);
         foreach(var index in oldTree) {

@@ -157,7 +157,7 @@ public sealed partial class Plugin {
         var p = item.P;
         if(p.Side is not { } hand || !rpArms.TryGetValue((who, RpSide(hand)), out var arm) || arm.Length < .01f || arm.FrameWorld == default) return item.Shown ? item.DrawnAt : p.Grip.At;
         var outward = RpSide(hand) == 0 ? 1f : -1f; var out_ = PropScene.ThrownArm(p, PropScene.SwingLets);
-        return arm.ShoulderWorld + Vector3.Transform(OwnSide(out_.Wrist * (arm.Length * arm.WorldScale) + (out_.Fingers * .085f + out_.Palm * .03f) * arm.WorldScale, outward), arm.FrameWorld);
+        return arm.ShoulderWorld + Vector3.Transform(PlacedHands.OwnSide(out_.Wrist * (arm.Length * arm.WorldScale) + (out_.Fingers * .085f + out_.Palm * .03f) * arm.WorldScale, outward), arm.FrameWorld);
     }
 
     private void RpThrowTo(RpItem item, Vector3 to, float arc, bool again, nint at = 0, RpGoal goal = default) {
@@ -258,10 +258,10 @@ public sealed partial class Plugin {
         var frame = arm.FrameWorld;
         (arm.Second, arm.Brought, arm.WasBusy, arm.WasAway, arm.NaturalPalm) = (false, false, false, 0, Vector3.Zero);
         arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9);
-        (arm.WristOwn, arm.Fingers, arm.Palm) = (OwnSide(at.Wrist, outward), OwnSide(at.Fingers, outward), OwnSide(at.Palm, outward));
+        (arm.WristOwn, arm.Fingers, arm.Palm) = (PlacedHands.OwnSide(at.Wrist, outward), PlacedHands.OwnSide(at.Fingers, outward), PlacedHands.OwnSide(at.Palm, outward));
         var wrist = arm.ShoulderWorld + Vector3.Transform(arm.WristOwn, frame) * (arm.Length * scale) + arm.Off;
         (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (wrist, Vector3.Transform(arm.Fingers, frame), Vector3.Transform(arm.Palm, frame));
-        arm.Carried = new PlacedPose(Vector3.Transform(OwnSide(at.Upper, outward), arm.Heading), SignShoulder(at.Wrist.Y, at.Wrist.Z, outward, false), Vector3.Zero);
+        arm.Carried = new PlacedPose(Vector3.Transform(PlacedHands.OwnSide(at.Upper, outward), arm.Heading), SignShoulder(at.Wrist.Y, at.Wrist.Z, outward, false), Vector3.Zero);
         arm.Placed.Arm.Reset();
         arm.Placed.Solved = false;
         if(item == null || arm.ThrowsIn is not { } own) { if(arm.Hold is { } let) arm.ShapeNow = RpShapeNow(arm, let, 0, 1); return; }

@@ -276,11 +276,11 @@ public sealed partial class Plugin {
             if(who == actorHandsShown && actorHandsObject is { } asActor && asActor.Address == who) {
                 if(HandsAfterKissFor(who, set)) { handsAfterKiss.Add((who, set, true)); continue; }
                 handsScoped = set; selfScoped = asActor;
-                try { ApplyHandSet(who, set, true, followed, true); } finally { handsScoped = null; selfScoped = null; }
+                try { handPoser.ApplyHandSet(who, set, true, followed, true); } finally { handsScoped = null; selfScoped = null; }
                 continue;
             }
             // (anyone else's kept there - an actor's of yours, let go of the mouse: the body still leans and turns to the reach)
-            ApplyHandSet(who, set, false, followed, true);
+            handPoser.ApplyHandSet(who, set, false, followed, true);
         }
         if(done != null) foreach(var who in done) gposeHands.Remove(who);
     }

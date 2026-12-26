@@ -26,7 +26,7 @@ public sealed partial class Plugin {
         claimAt = DateTime.UtcNow;
     }
 
-    private RemotePlayer? RemoteFor(nint actor) {
+    internal RemotePlayer? RemoteFor(nint actor) {
         if(actor == 0) return null;
         var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
         foreach(var remote in remotes.Values)

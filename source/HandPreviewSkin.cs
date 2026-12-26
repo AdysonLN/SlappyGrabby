@@ -8,28 +8,29 @@ namespace GrabbySlappy;
 // The ghost hand posed by the graphics card: its mesh (cut at the wrist, which only the rest pose decides) made once and
 // kept there, and each pose sent as its bones alone. The same points as SkinGhostHand makes on the processor, in the same
 // order - that one stands in when this can't.
-public sealed partial class Plugin {
-    /// <summary>A point of the ghost: one of the mesh's, or part way (Cut) between two of them at the wrist.</summary>
-    [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct GhostSkinVertex {
-        public Vector3 RestA; public fixed byte BonesA[8]; public fixed float WeightsA[8];
-        public Vector3 RestB; public fixed byte BonesB[8]; public fixed float WeightsB[8];
-        public float Cut, Opacity;
-    }
+/// <summary>A point of the ghost: one of the mesh's, or part way (Cut) between two of them at the wrist.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct GhostSkinVertex {
+    public Vector3 RestA; public fixed byte BonesA[8]; public fixed float WeightsA[8];
+    public Vector3 RestB; public fixed byte BonesB[8]; public fixed float WeightsB[8];
+    public float Cut, Opacity;
+}
 
-    /// <summary>One or two hands' mesh as it stays on the card. Bones: (which hand's, the bone, from the rest pose into the
-    /// bone's own space).</summary>
-    internal sealed class GhostSkinMesh {
-        public GhostHandMesh[][] From = Array.Empty<GhostHandMesh[]>();
-        public (int Hand, string Name, Matrix4x4 RestUndo)[] Bones = Array.Empty<(int, string, Matrix4x4)>();
-        public int[] BonesKnown = Array.Empty<int>();   // (per hand: how many bones its pose had)
-        public GhostSkinVertex[] Vertices = Array.Empty<GhostSkinVertex>();
-        public int[] Indices = Array.Empty<int>();
-        public float Fade;                              // (a band's: Opacity is how far along it, -1 to 1 - faded this steeply at its ends; 0: a hand's)
-    }
+/// <summary>One or two hands' mesh as it stays on the card. Bones: (which hand's, the bone, from the rest pose into the
+/// bone's own space).</summary>
+internal sealed class GhostSkinMesh {
+    public GhostHandMesh[][] From = Array.Empty<GhostHandMesh[]>();
+    public (int Hand, string Name, Matrix4x4 RestUndo)[] Bones = Array.Empty<(int, string, Matrix4x4)>();
+    public int[] BonesKnown = Array.Empty<int>();   // (per hand: how many bones its pose had)
+    public GhostSkinVertex[] Vertices = Array.Empty<GhostSkinVertex>();
+    public int[] Indices = Array.Empty<int>();
+    public float Fade;                              // (a band's: Opacity is how far along it, -1 to 1 - faded this steeply at its ends; 0: a hand's)
+}
 
-    internal sealed record GhostSkinPose(GhostSkinMesh Mesh, Matrix4x4[] Bones);
-    private const int GhostSkinBones = 256, GhostSkinWeights = 8;
+internal sealed record GhostSkinPose(GhostSkinMesh Mesh, Matrix4x4[] Bones);
+
+internal static partial class GhostSkins {
+    internal const int GhostSkinBones = 256, GhostSkinWeights = 8;
 
     internal static bool GhostSkinFits(GhostSkinMesh mesh, List<GhostSkin> skins) {
         if(mesh.From.Length != skins.Count) return false;

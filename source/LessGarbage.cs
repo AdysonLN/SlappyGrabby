@@ -13,10 +13,10 @@ public sealed partial class Plugin {
 
     private readonly Stack<HashSet<int>> spareSets = new();
     private readonly Stack<Dictionary<int, hkQsTransformf>> spareStarts = new();
-    private HashSet<int> SpareSet() => spareSets.TryPop(out var set) ? set : new HashSet<int>();
-    private Dictionary<int, hkQsTransformf> SpareStarts() => spareStarts.TryPop(out var starts) ? starts : new Dictionary<int, hkQsTransformf>();
-    private void HandBack(HashSet<int> set) { set.Clear(); if(spareSets.Count < 16) spareSets.Push(set); }
-    private void HandBack(Dictionary<int, hkQsTransformf> starts) { starts.Clear(); if(spareStarts.Count < 16) spareStarts.Push(starts); }
+    internal HashSet<int> SpareSet() => spareSets.TryPop(out var set) ? set : new HashSet<int>();
+    internal Dictionary<int, hkQsTransformf> SpareStarts() => spareStarts.TryPop(out var starts) ? starts : new Dictionary<int, hkQsTransformf>();
+    internal void HandBack(HashSet<int> set) { set.Clear(); if(spareSets.Count < 16) spareSets.Push(set); }
+    internal void HandBack(Dictionary<int, hkQsTransformf> starts) { starts.Clear(); if(spareStarts.Count < 16) spareStarts.Push(starts); }
 
     /// <summary>A few arrays taken in turn: what was given out the last few times is left as it is (last frame's is still
     /// read while this frame's is written), an older one is written over. The count changed: new ones.</summary>

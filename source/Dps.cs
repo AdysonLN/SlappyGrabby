@@ -142,8 +142,8 @@ public sealed partial class Plugin {
     private unsafe TestToy MakeTestToy() => new(() => config, holeSpots, shaftNotes, new(() => config.DpsOn && !SelfLalafell, MyHole, WantLeashActor, LeashActorOf, ShowStandIn));
 
     // (for the parts of Plugin that ask: each one's own class is handed holeSpots)
-    private DpsHole DpsHoleFor(nint actor, int which) => holeSpots.For(actor, which);
-    private bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way) => holeSpots.World(actor, which, hole, out at, out way);
+    internal DpsHole DpsHoleFor(nint actor, int which) => holeSpots.For(actor, which);
+    internal bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way) => holeSpots.World(actor, which, hole, out at, out way);
     private bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 midAt, out Vector3 insideAt) => holeSpots.World(actor, which, hole, out at, out way, out midAt, out insideAt);
     private bool DpsHoleWorld(nint actor, int which, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 midAt, out Vector3 insideAt, out Vector3 midBy, out Vector3 insideBy) =>
         holeSpots.World(actor, which, hole, out at, out way, out midAt, out insideAt, out midBy, out insideBy);

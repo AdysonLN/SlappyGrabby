@@ -325,7 +325,7 @@ internal static partial class Program {
     /// <summary>A hand's mesh for its ghost: made once, one that can't be left at that (GhostKept.cs).</summary>
     private static void Kept() {
         Type Of(string name) => Headless.Dll.GetType($"GrabbySlappy.{name}", true)!;
-        Type In(string name) => Headless.PluginType.GetNestedType(name, Headless.Any)!;
+        Type In(string name) => Headless.Kind(name)!;
         // (a triangle on one bone - or none, of which there's no mesh to make)
         object[] Hand(bool good) {
             var points = Array.CreateInstance(Headless.Dll.GetType("GrabbySlappy.HandPoint", true)!, good ? 3 : 0);
@@ -361,7 +361,7 @@ internal static partial class Program {
     }
 
     private static object Mesh(int points) {
-        var type = Headless.PluginType.GetNestedType("GhostSkinMesh", Headless.Any)!;
+        var type = Headless.Kind("GhostSkinMesh")!;
         var mesh = Activator.CreateInstance(type, true)!;
         void Give(string field, int many) { var f = type.GetField(field)!; f.SetValue(mesh, Array.CreateInstance(f.FieldType.GetElementType()!, many)); }
         Give("Vertices", points);

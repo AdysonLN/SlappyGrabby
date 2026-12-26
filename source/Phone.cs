@@ -33,7 +33,7 @@ public sealed partial class Plugin {
     private Vector3 phoneOffset = new(0.10f, 0.05f, 0.42f);   // where the phone is: from your head (model space), eased
     private readonly PhoneSaid phoneSaid = new();
     private static double PhoneClock => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
-    private readonly Dictionary<nint, float> phoneWeight = ByAddress.Map<float>();
+    internal readonly Dictionary<nint, float> phoneWeight = ByAddress.Map<float>();
     private readonly Dictionary<nint, int> phoneBone = ByAddress.Map<int>();
     private Vector3? phoneCaseDraft;
     private Vector2? phoneBarDrag;   // (the bars being dragged: where they are now)
@@ -1010,7 +1010,7 @@ public sealed partial class Plugin {
                     (wantHips, wantBack) = (wantHips * backShare, wantBack * backShare);
                 }
                 // (on the stick: with its arm, at the body's own pace)
-                var turnShare = sticking ? tick60 ? 1 - MathF.Exp(-tick60Dt * 5f) : 0 : 1 - MathF.Exp(-Math.Clamp(lastDt, 0f, 0.1f) * 5f);
+                var turnShare = sticking ? placedHands.tick60 ? 1 - MathF.Exp(-placedHands.tick60Dt * 5f) : 0 : 1 - MathF.Exp(-Math.Clamp(lastDt, 0f, 0.1f) * 5f);
                 var hipsNow = hipsHad + (wantHips - hipsHad) * turnShare;
                 var backHad = (phoneTwist.TryGetValue(actor, out var twistWas) ? twistWas : 0f) - hipsHad;
                 var backNow = backHad + (wantBack - backHad) * turnShare;
@@ -1024,7 +1024,7 @@ public sealed partial class Plugin {
                     for(var j = 0; j < TwistJoints.Length; j++) {
                         var spineJoint = BoneIndex(body, pose, TwistJoints[j]);
                         if(spineJoint < 0 || !Read(pose, spineJoint, out var spinePivot, out _)) continue;
-                        RotateSubtree(body, pose, spineJoint, spinePivot, Quaternion.CreateFromAxisAngle(Vector3.UnitY, backNow * TwistShare[j]), touched);
+                        RotateSubtree(body, pose, spineJoint, spinePivot, Quaternion.CreateFromAxisAngle(Vector3.UnitY, backNow * HandPoser.TwistShare[j]), touched);
                     }
                     chestFull = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, twistNow) * chestFull);
                     trackingFrame = chestFull;
@@ -1094,7 +1094,7 @@ public sealed partial class Plugin {
             // rounds)
             var stickWay = SafeNormal(stickFar - spot, top);
             if(Read(pose, upper, out var gripShoulder, out _) && Read(pose, fore, out var gripElbow, out _)
-                && Read(pose, hand, out var gripWrist, out _) && PalmNormal(body, pose, phoneSide, out _, out var gripFingers, out _)) {
+                && Read(pose, hand, out var gripWrist, out _) && handPoser.PalmNormal(body, pose, phoneSide, out _, out var gripFingers, out _)) {
                 float upperLong = Vector3.Distance(gripShoulder, gripElbow), foreLong = Vector3.Distance(gripElbow, gripWrist);
                 var elbowSwing = stickSwing;
                 var wristAt = spot;
@@ -1130,7 +1130,7 @@ public sealed partial class Plugin {
         // Zero selects an automatic pivot at the case. Measure the palm on this
         // skeleton and invert the same transform used to attach the prop below.
         if(p.WristBack == 0 || sticking) handSpot = spot;
-        if(PalmNormal(body, pose, phoneSide, out _, out var restFingers, out _))
+        if(handPoser.PalmNormal(body, pose, phoneSide, out _, out var restFingers, out _))
             wristGoes = handSpot - screen * gripOut
                 - top * (.6f * restFingers.Length() + gripAlong) - Vector3.Cross(screen, top) * (sticking ? 0 : p.Across) * outward;
         // (as it comes: the grip fitted to the hand - PhoneGrip.cs. The phone where and how it should be, the hand worked
@@ -1138,7 +1138,7 @@ public sealed partial class Plugin {
         PhoneFit? fit = null;
         var fitScale = 1f;
         Vector3 gripTop = top, gripPalm = screen, gripThumb = across;   // (the way the fingers point and the palm faces)
-        if(!sticking && PhoneHeldFitted(p) && PalmNormal(body, pose, phoneSide, out _, out var fitFingers, out _)) {
+        if(!sticking && PhoneHeldFitted(p) && handPoser.PalmNormal(body, pose, phoneSide, out _, out var fitFingers, out _)) {
             fit = PhoneFitFor(size, fitFingers.Length());
             fitScale = fitFingers.Length() / PhoneFitHand;
             screen = ScreenFrom(spot);
@@ -1235,17 +1235,17 @@ public sealed partial class Plugin {
             var elbowWay = PhoneArmSolver.ElbowWay(SafeNormal(Own(wristGoes - swingFrom), Vector3.UnitZ), swing);
             pole = lateral * elbowWay.X + armUp * elbowWay.Y + ahead * elbowWay.Z;
         }
-        PlaceArm(body, pose, phoneSide, wristGoes, fit != null ? gripTop : top, fit != null ? gripPalm : screen, pole, 0, PutArmOf(phonePuts, actor), touched);
+        handPoser.PlaceArm(body, pose, phoneSide, wristGoes, fit != null ? gripTop : top, fit != null ? gripPalm : screen, pole, 0, PutArmOf(phonePuts, actor), touched);
         if(sticking) LeashGripFingers(body, pose, phoneSide, touched);
         else if(fit != null)
             PoseSignFingers(body, pose, phoneSide, BoneIndex(body, pose, $"iv_hito_c_{s}") >= 0 ? fit.Fingers : fit.FingersTwo, touched);
         else if(MathF.Abs(p.FingerBend - 1) < .001f && MathF.Abs(p.ThumbBend - 1) < .001f && MathF.Abs(p.ThumbAcross) < .001f)
             PoseSignFingers(body, pose, phoneSide, PortraitFingers, touched);
-        else PoseFingers(body, pose, phoneSide, touched, 0, PhoneGrip(p));
+        else handPoser.PoseFingers(body, pose, phoneSide, touched, 0, PhoneGrip(p));
         // the wrist alone, as set: the hand (fingers and phone with it) turned round the wrist - bent back / forward, to
         // the side, twisted - the arm not moved at all
         if(!sticking && (p.WristBend != 0 || p.WristSide != 0 || p.WristTwist != 0)
-            && PalmNormal(body, pose, phoneSide, out var wPalm, out var wFingers, out _) && Read(pose, hand, out var wWrist, out _)) {
+            && handPoser.PalmNormal(body, pose, phoneSide, out var wPalm, out var wFingers, out _) && Read(pose, hand, out var wWrist, out _)) {
             var along = SafeNormal(wFingers - wPalm * Vector3.Dot(wFingers, wPalm), top);
             var sideways = SafeNormal(Vector3.Cross(wPalm, along), across);
             var bend = Degrees(sideways, Math.Clamp(p.WristBend, -180, 180));
@@ -1270,12 +1270,12 @@ public sealed partial class Plugin {
         // (the forearm's twist carries the hand round with it - fingers and phone too; the wrist stays where it is)
         if(!sticking && p.ForeTwist != 0 && Read(pose, fore, out var foreAt, out _) && Read(pose, hand, out var twistWrist, out _) && (twistWrist - foreAt).LengthSquared() > 1e-8f)
             RotateSubtree(body, pose, fore, foreAt, Degrees(Vector3.Normalize(twistWrist - foreAt), Math.Clamp(p.ForeTwist, -180, 180) * outward), touched);
-        PhoneArmBlend(actor, rising, body, pose, ArmTop(body, pose, phoneSide, upper), fore, hand, starts, touched, weight);
+        PhoneArmBlend(actor, rising, body, pose, handPoser.ArmTop(body, pose, phoneSide, upper), fore, hand, starts, touched, weight);
         // (the stick: from the hand wherever it's got to - its own phone's on its end)
         if(sticking) EaseArmSwitch(actor, body, pose, collar >= 0 ? collar : upper, true, touched);
         // the phone in the hand as posed: its back on the palm's skin, its middle up the fingers - then moved / turned as set
         (Vector3 At, Quaternion Turn)? result = null;
-        if(PalmNormal(body, pose, phoneSide, out var palm, out var fingers, out var palmCentre)) {
+        if(handPoser.PalmNormal(body, pose, phoneSide, out var palm, out var fingers, out var palmCentre)) {
             var y = SafeNormal(palm, screen);
             var z = SafeNormal(fingers - y * Vector3.Dot(fingers, y), top);
             var x = Vector3.Cross(y, z);
@@ -1355,7 +1355,7 @@ public sealed partial class Plugin {
                     var elbowWay = PhoneArmSolver.ElbowWay(SafeNormal(goes - PhoneArmSolver.Shoulder, Vector3.UnitZ), trueSwing + ownArmShown.W);
                     BendArm(body, pose, phoneSide, joint + Ours(goes - PhoneArmSolver.Shoulder) / toOwn, Ours(elbowWay), touched);
                     // (the fingers off the shot)
-                    if(Read(pose, fore, out var ownElbow, out _) && Read(pose, hand, out var ownWrist, out _) && PalmNormal(body, pose, phoneSide, out _, out var ownFingers, out _)) {
+                    if(Read(pose, fore, out var ownElbow, out _) && Read(pose, hand, out var ownWrist, out _) && handPoser.PalmNormal(body, pose, phoneSide, out _, out var ownFingers, out _)) {
                         var away = PhoneArmSolver.HandAway(SafeNormal(Own(ownWrist - ownElbow), Vector3.UnitZ), shot, At(ownWrist));
                         RotateSubtree(body, pose, hand, ownWrist, FromTo(ownFingers, Ours(away)), touched);
                     }

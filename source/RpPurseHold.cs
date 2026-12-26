@@ -53,7 +53,7 @@ public sealed partial class Plugin {
 
     /// <summary>The hand's own swing as they walk: what's left of where the game has it once it's off where that is on the whole.</summary>
     private static Vector3 RpPurseSway(RpArm arm, float outward, float dt) {
-        var hand = OwnSide(arm.AnimHand, outward);
+        var hand = PlacedHands.OwnSide(arm.AnimHand, outward);
         if(arm.SwayMid == Vector3.Zero || Vector3.Distance(hand, arm.SwayMid) > .8f) (arm.SwayMid, arm.Sway) = (hand, Vector3.Zero);
         arm.SwayMid += (hand - arm.SwayMid) * (1 - MathF.Exp(-dt / 1.1f));
         var off = hand - arm.SwayMid;
@@ -97,13 +97,13 @@ public sealed partial class Plugin {
         f = Vector3.Normalize(f);
         n = SafeNormal(n - f * Vector3.Dot(n, f), -Vector3.UnitX);
         var edit = RpEditOf(item);
-        if(edit.Turn != Quaternion.Identity) { var by = OwnSide(edit.Turn, outward); (f, n) = (Vector3.Transform(f, by), Vector3.Transform(n, by)); }
+        if(edit.Turn != Quaternion.Identity) { var by = PlacedHands.OwnSide(edit.Turn, outward); (f, n) = (Vector3.Transform(f, by), Vector3.Transform(n, by)); }
         arm.WristOwn = Vector3.Transform(wrist - arm.ShoulderWorld, Quaternion.Inverse(arm.FrameWorld)) / (arm.Length * scale);
-        (arm.Fingers, arm.Palm) = (OwnSide(f, outward), OwnSide(n, outward));
+        (arm.Fingers, arm.Palm) = (PlacedHands.OwnSide(f, outward), PlacedHands.OwnSide(n, outward));
         arm.ShapeNow = RpShapeNow(arm, arm.Hold! with { Shape = RpOnWrist(p) ? RpWristFingers : RpCrookFingers }, 0);
         (arm.GripWorld, arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (wrist, wrist, Vector3.Transform(arm.Fingers, arm.FrameWorld), Vector3.Transform(arm.Palm, arm.FrameWorld));
         // (the elbow: out from them a little and down, whatever a hand there would do by itself)
-        arm.Carried = new PlacedPose(Vector3.Transform(OwnSide(Vector3.Normalize(new Vector3(.46f, -.86f, -.24f)), outward), arm.Heading), Quaternion.Identity, Vector3.Zero);
+        arm.Carried = new PlacedPose(Vector3.Transform(PlacedHands.OwnSide(Vector3.Normalize(new Vector3(.46f, -.86f, -.24f)), outward), arm.Heading), Quaternion.Identity, Vector3.Zero);
         arm.Placed.Arm.Reset();
         arm.Placed.Solved = false;
         arm.Over.Known = false;

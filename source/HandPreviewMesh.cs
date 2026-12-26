@@ -5,11 +5,18 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
-    internal sealed record GhostHandMesh(HandPoint[] Vertices, float[] WristDistances, int[] Indices, float FadeLength, string[] Bones, Matrix4x4[] RestUndo, float[]? Along = null);
-    internal sealed record GhostSkin(GhostHandMesh[] Meshes, Dictionary<string, Matrix4x4> Bones,
-        Vector3 RootAt, Quaternion RootTurn, Vector3 RootScale, Matrix4x4 Delta, bool Cancelling);
+internal sealed record GhostHandMesh(HandPoint[] Vertices, float[] WristDistances, int[] Indices, float FadeLength, string[] Bones, Matrix4x4[] RestUndo, float[]? Along = null);
+internal sealed record GhostSkin(GhostHandMesh[] Meshes, Dictionary<string, Matrix4x4> Bones,
+    Vector3 RootAt, Quaternion RootTurn, Vector3 RootScale, Matrix4x4 Delta, bool Cancelling);
 
+// (one worker at a time)
+internal sealed class GhostScratch {
+    public Vector3?[] Posed = Array.Empty<Vector3?>();
+    public int[] Mapped = Array.Empty<int>();
+    public readonly Dictionary<(int, int), int> Cuts = new();
+}
+
+internal static partial class GhostSkins {
     internal static GhostHandMesh? CollectGhostHand(SkinCloud cloud, MdlReader.MeshData mesh,
         Dictionary<string, int> handBones, int side, Func<string, RaceDeformer.Affine>? reshape) {
         if(!cloud.Rest.TryGetValue($"j_te_{SideName[side]}", out var wrist) || !cloud.Rest.TryGetValue($"j_naka_a_{SideName[side]}", out var knuckle)) return null;
@@ -119,13 +126,6 @@ public sealed partial class Plugin {
         if(bones.Count == 0) return false;
         output.Skins.Add(new GhostSkin(meshes, bones, rootAt, rootTurn, rootScale, delta, cancelling));
         return true;
-    }
-
-    // (one worker at a time)
-    internal sealed class GhostScratch {
-        public Vector3?[] Posed = Array.Empty<Vector3?>();
-        public int[] Mapped = Array.Empty<int>();
-        public readonly Dictionary<(int, int), int> Cuts = new();
     }
 
     internal static void SkinGhostHand(GhostMesh output, GhostSkin skin, GhostScratch scratch) {

@@ -1826,7 +1826,7 @@ public sealed partial class Plugin {
                 foreWay = Read(pose, fore, out elbow, out _) && Read(pose, hand, out wrist, out _) ? SafeNormal(wrist - elbow, foreWay) : foreWay;
             }
             // the hand: fingers on forward, the palm turned in (toward the other hand) and a little up
-            if(PalmNormal(body, pose, side, out var palm, out var fingers, out _) && Read(pose, hand, out wrist, out _)) {
+            if(handPoser.PalmNormal(body, pose, side, out var palm, out var fingers, out _) && Read(pose, hand, out wrist, out _)) {
                 var wantFingers = Vector3.Normalize(foreWay + new Vector3(-outward * Tan(At(config.CarryWristIn, hand01 == 0 ? -29f : -22f)), Tan(At(config.CarryWristUp, hand01 == 0 ? -53f : 0f)), 0));
                 // (the palm: facing the other hand, turned up by the roll - about the way the fingers point)
                 var roll = At(config.CarryPalmRoll, hand01 == 0 ? 77f : -16f) * MathF.PI / 180;
@@ -1852,8 +1852,8 @@ public sealed partial class Plugin {
     /// <summary>A hand closed tight round a leash's strap: the fist round a handle, the fingers curled on in further
     /// (a strap's much thinner than what that grip was made for).</summary>
     private unsafe void LeashGripFingers(Body body, hkaPose* pose, int side, HashSet<int> touched) {
-        GripFingersPose(body, pose, side, touched, 0);
-        if(!HandFrame(body, pose, side, out var f, out var n, out _)) return;
+        handPoser.GripFingersPose(body, pose, side, touched, 0);
+        if(!handPoser.HandFrame(body, pose, side, out var f, out var n, out _)) return;
         var s = SideName[side];
         // the thumb: each joint bent on toward the palm side (about its own crosswise axis)
         var thumbCurl = config.LeashThumbCurl * MathF.PI / 180;
@@ -2044,7 +2044,7 @@ public sealed partial class Plugin {
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var body = HandBody(actor);
-        if(!PalmNormal(body, pose, side, out var normal, out var fingers, out var palm)) return false;
+        if(!handPoser.PalmNormal(body, pose, side, out var normal, out var fingers, out var palm)) return false;
         var across = Vector3.Normalize(Vector3.Cross(normal, fingers));
         var local = palm + Vector3.Normalize(normal) * config.LeashGripOut + Vector3.Normalize(fingers) * config.LeashGripAlong +
                     across * (config.LeashGripSide * (side == 0 ? -1 : 1));

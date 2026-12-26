@@ -102,7 +102,7 @@ public sealed partial class Plugin {
     };
 
     /// <summary>Where you are against someone: 0 in front of them, 1 behind, 2 beside.</summary>
-    private unsafe int ApproachOf(nint self, nint other) {
+    internal unsafe int ApproachOf(nint self, nint other) {
         if(other == self || !Root(self, out var myAt, out _, out _) || !Root(other, out var theirAt, out var theirTurn, out _)) return 0;
         var forward = Vector3.Transform(Vector3.UnitZ, theirTurn);
         var toMe = myAt - theirAt;
@@ -176,7 +176,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The body's frame now (its left, up, forward; model space).</summary>
-    private unsafe bool BodyFrameNow(nint actor, out Vector3 left, out Vector3 up, out Vector3 forward) {
+    internal unsafe bool BodyFrameNow(nint actor, out Vector3 left, out Vector3 up, out Vector3 forward) {
         left = up = forward = default;
         var pose = Pose(actor, out _);
         if(pose == null) return false;
@@ -187,19 +187,5 @@ public sealed partial class Plugin {
         up = SafeNormal(kubi - kosi - left * Vector3.Dot(kubi - kosi, left), Vector3.UnitY);
         forward = Vector3.Cross(left, up);
         return true;
-    }
-
-    /// <summary>Sets every finger joint exactly as in an example pose (relative to the hand as it is now).</summary>
-    private unsafe void ExactHand(Body body, hkaPose* pose, int side, (string Joint, Quaternion K)[] joints, HashSet<int> touched) {
-        var s = SideName[side];
-        var hand = BoneIndex(body, pose, $"j_te_{s}");
-        if(!Read(pose, hand, out _, out var handNow)) return;
-        var carry = handNow * Quaternion.Inverse(RestTurn(pose, hand));
-        foreach(var (joint, k) in joints) {
-            var bone = BoneIndex(body, pose, $"{joint}_{s}");
-            if(!Read(pose, bone, out var at, out var now)) continue;
-            var wanted = Quaternion.Normalize(carry * k * RestTurn(pose, bone));
-            RotateSubtree(body, pose, bone, at, Quaternion.Normalize(wanted * Quaternion.Inverse(now)), touched);
-        }
     }
 }

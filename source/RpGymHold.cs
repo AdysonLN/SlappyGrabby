@@ -64,17 +64,17 @@ public sealed partial class Plugin {
             if(wrist.Length() > .985f) wrist = Vector3.Normalize(wrist) * .985f;
         }
         var edit = RpEditOf(item);
-        wrist += OwnSide(edit.Move, outward);
+        wrist += PlacedHands.OwnSide(edit.Move, outward);
         if(wrist != at.Wrist) at = at.To(wrist);
         var (f, n) = (at.Fingers, at.Palm);
-        if(edit.Turn != Quaternion.Identity) { var by = OwnSide(edit.Turn, outward); (f, n) = (Vector3.Transform(f, by), Vector3.Transform(n, by)); }
-        arm.WristOwn = OwnSide(at.Wrist, outward);
-        (arm.Fingers, arm.Palm) = (OwnSide(f, outward), OwnSide(n, outward));
+        if(edit.Turn != Quaternion.Identity) { var by = PlacedHands.OwnSide(edit.Turn, outward); (f, n) = (Vector3.Transform(f, by), Vector3.Transform(n, by)); }
+        arm.WristOwn = PlacedHands.OwnSide(at.Wrist, outward);
+        (arm.Fingers, arm.Palm) = (PlacedHands.OwnSide(f, outward), PlacedHands.OwnSide(n, outward));
         // (what the hand's in now, all of it by that)
         var frame = arm.FrameWorld;
-        (f, n) = (OwnSide(arm.Fingers, outward), OwnSide(arm.Palm, outward));
+        (f, n) = (PlacedHands.OwnSide(arm.Fingers, outward), PlacedHands.OwnSide(arm.Palm, outward));
         var t = Vector3.Cross(n, f);
-        Vector3 World(Vector3 hand) => Vector3.Transform(OwnSide(f * hand.X + n * hand.Y + t * hand.Z, outward), frame);
+        Vector3 World(Vector3 hand) => Vector3.Transform(PlacedHands.OwnSide(f * hand.X + n * hand.Y + t * hand.Z, outward), frame);
         var wristAt = arm.ShoulderWorld + Vector3.Transform(arm.WristOwn, frame) * (arm.Length * scale) + arm.Off;
         (arm.WristWorld, arm.FingersWorld, arm.PalmWorld, arm.GripWorld) = (wristAt, World(Vector3.UnitX), World(Vector3.UnitY), wristAt + World(hold.At) * own);
         // (its up along the hold's; its front, -Y, out from under the thumb)
@@ -91,7 +91,7 @@ public sealed partial class Plugin {
         if(p.Rig.Kind == "towel" && p.Pose == 1 && !p.Busy) hold = hold with { Shape = RpCrookFingers };
         arm.ShapeNow = RpShapeNow(arm, hold, 0, p.HoldOpen);
         // (the elbow: where that arm has it - never flipped over by a hand that's nearly straight below)
-        arm.Carried = new PlacedPose(Vector3.Transform(OwnSide(at.Upper, outward), arm.Heading), SignShoulder(at.Wrist.Y, at.Wrist.Z, outward, false), Vector3.Zero);
+        arm.Carried = new PlacedPose(Vector3.Transform(PlacedHands.OwnSide(at.Upper, outward), arm.Heading), SignShoulder(at.Wrist.Y, at.Wrist.Z, outward, false), Vector3.Zero);
         arm.Placed.Arm.Reset();
         arm.Placed.Solved = false;
         // (put down, handed to someone: from here)

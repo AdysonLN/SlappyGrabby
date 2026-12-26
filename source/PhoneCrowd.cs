@@ -233,7 +233,7 @@ public sealed partial class Plugin {
             for(var j = 0; j < TwistJoints.Length; j++) {
                 var joint = BoneIndex(body, pose, TwistJoints[j]);
                 if(joint >= 0 && Read(pose, joint, out var pivot, out _))
-                    RotateSubtree(body, pose, joint, pivot, Quaternion.CreateFromAxisAngle(Vector3.UnitY, look.Back * TwistShare[j]), touched);
+                    RotateSubtree(body, pose, joint, pivot, Quaternion.CreateFromAxisAngle(Vector3.UnitY, look.Back * HandPoser.TwistShare[j]), touched);
             }
         chestFull = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, look.Hips + look.Back) * chestFull);
         FaceLens(who, body, pose, neck, head, lens, chestFull, touched, w);

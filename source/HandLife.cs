@@ -20,10 +20,10 @@ internal sealed class HandLife {
         life.Much = much;
         life.Calm = still < 1 || much <= 0;
         if(both) outward = 1;
-        life.Step(dt, new PropLife.Body(at, chest, both ? Vector3.Zero : OwnSide(animated, outward), time, 0, outward));
+        life.Step(dt, new PropLife.Body(at, chest, both ? Vector3.Zero : PlacedHands.OwnSide(animated, outward), time, 0, outward));
         var (move, spin) = life.Loose();
         // (a turn's mirrored the other way about)
-        if(outward < 0) (move, spin) = (OwnSide(move, outward), new Vector3(spin.X, -spin.Y, -spin.Z));
+        if(outward < 0) (move, spin) = (PlacedHands.OwnSide(move, outward), new Vector3(spin.X, -spin.Y, -spin.Z));
         var angle = spin.Length();
         return (move / HandPlace.Arm, angle < 1e-6f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(spin / angle, angle));
     }

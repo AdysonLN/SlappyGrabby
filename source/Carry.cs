@@ -1219,8 +1219,8 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (render): the carriers and the carried, posed.</summary>
     private double carryLoggedAt;
-    private readonly HashSet<nint> carryPosed = new();   // (posed as carried already this frame: posed again - as a carrier - on top of that)
-    private readonly HashSet<nint> carryCarriers = new();   // (posed as a carrier already this frame: their arms hold the first one they carry)
+    internal readonly HashSet<nint> carryPosed = new();   // (posed as carried already this frame: posed again - as a carrier - on top of that)
+    internal readonly HashSet<nint> carryCarriers = new();   // (posed as a carrier already this frame: their arms hold the first one they carry)
 
     private readonly Dictionary<nint, int> carryFirstKinds = new();   // (how each carrier carries the first one - the one their pose is for)
     private readonly HashSet<nint> carryTwoArmed = new();
@@ -1642,7 +1642,7 @@ public sealed partial class Plugin {
         if(!info.Named.TryGetValue("j_ude_a_" + n, out var upper) || !info.Named.TryGetValue("j_ude_b_" + n, out var fore) || !info.Named.TryGetValue("j_te_" + n, out var hand)) return;
         if(upper >= count || fore >= count || hand >= count) return;
         if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) return;
-        if(!PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
+        if(!handPoser.PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
         var off = palmTo - palmNow;
         if(slot >= 0 && slot < carryReachOff.Length) carryReachOff[slot] = off.Length();
         var arm = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist);
@@ -1651,7 +1651,7 @@ public sealed partial class Plugin {
         var goal = palmNow + off * w;
         CarryReachOnce(pose, body, s.Touched, upper, fore, hand, side, goal);
         // the palm turned onto the skin - never round by more than 75 degrees (a facing that far out is a wrong one)
-        if(skinOut.LengthSquared() > 0.25f && PalmNormal(body, pose, side, out var facing, out _, out _) && Read(pose, hand, out var wristNow, out _)) {
+        if(skinOut.LengthSquared() > 0.25f && handPoser.PalmNormal(body, pose, side, out var facing, out _, out _) && Read(pose, hand, out var wristNow, out _)) {
             var onto = -Vector3.Normalize(skinOut);
             var angle = MathF.Acos(Math.Clamp(Vector3.Dot(facing, onto), -1f, 1f));
             const float mostTurn = 75f * MathF.PI / 180;
@@ -1668,7 +1668,7 @@ public sealed partial class Plugin {
     /// <summary>The arm as it is now, bent at the elbow and swung from the shoulder so the palm's middle is at a spot.</summary>
     private unsafe void CarryReachOnce(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, int side, Vector3 palmTo) {
         if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) return;
-        if(!PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
+        if(!handPoser.PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
         var goal = wrist + (palmTo - palmNow);   // (the wrist goes where that puts the palm)
         float upperLong = Vector3.Distance(shoulder, elbow), foreLong = Vector3.Distance(elbow, wrist);
         if(!ArmRange(upperLong, foreLong, 0.995f, out var nearest, out var furthest) || !float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) return;

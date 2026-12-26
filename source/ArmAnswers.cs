@@ -52,7 +52,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whether this hold of yours may go by the grasp this frame: the settings, a stroking grip or fingering, nothing the
     /// plain way alone knows. Settled false once it's been refused.</summary>
-    private bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
+    internal bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
         hold.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
         (grip && hold.Stroking && !hold.Finger && testToy.ShaftOf(hold.Actor) == null || fingering && hold.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.FingerWhich)) &&
         !LalaOnly(actor) && !LalaOnly(hold.Actor);

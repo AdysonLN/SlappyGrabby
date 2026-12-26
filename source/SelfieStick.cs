@@ -27,7 +27,7 @@ public sealed partial class Plugin {
     /// <summary>A stick's fist and far end (the body's frame) and its elbow's swing, moved on no more often than the game moves
     /// the body: smoother than that, the arm looked as if it slid about on it.</summary>
     private (Vector3 Grip, Vector3 End, float Swing) StickAtPace(nint actor, Vector3 grip, Vector3 end, float swing) {
-        if(!tick60 && stickHeld.TryGetValue(actor, out var held) && renderFrame - held.Frame <= 3) (grip, end, swing) = (held.Grip, held.End, held.Swing);
+        if(!placedHands.tick60 && stickHeld.TryGetValue(actor, out var held) && renderFrame - held.Frame <= 3) (grip, end, swing) = (held.Grip, held.End, held.Swing);
         ByAddress.MakeRoom(stickHeld, 64, actor);
         stickHeld[actor] = (renderFrame, grip, end, swing);
         return (grip, end, swing);

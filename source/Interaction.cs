@@ -1190,7 +1190,7 @@ public sealed partial class Plugin {
             if(spot < 0) continue;
             var v = cloud.Vertices[spot];
             if(v.Kind == ZoneKind.Penis) {
-                if(!float.IsNaN(v.T)) hold.GripGoal = Math.Clamp(v.T, GripMin, GripMax);   // (slides there)
+                if(!float.IsNaN(v.T)) hold.GripGoal = Math.Clamp(v.T, HandPoser.GripMin, HandPoser.GripMax);   // (slides there)
                 continue;
             }
             if(hold.ClickedVertex == spot && hold.ClickedCloud == cloud) continue;

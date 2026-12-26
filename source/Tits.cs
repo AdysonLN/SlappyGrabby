@@ -306,11 +306,11 @@ public sealed partial class Plugin {
                 palmAt = boneNow + Vector3.Transform(onSkin, chestTurn);
                 outward = SafeNormal(palmAt - middle, outward);
             }
-            if(!PalmNormal(body, pose, side, out _, out _, out var palmNow)) continue;
+            if(!handPoser.PalmNormal(body, pose, side, out _, out _, out var palmNow)) continue;
             TitsHandBy(body, pose, SideName[side], (palmAt - palmNow) * w);
             // (the palm turned onto it)
             var hand = BoneIndex(body, pose, $"j_te_{SideName[side]}");
-            if(hand >= 0 && Read(pose, hand, out var wrist, out _) && PalmNormal(body, pose, side, out var palm, out _, out _))
+            if(hand >= 0 && Read(pose, hand, out var wrist, out _) && handPoser.PalmNormal(body, pose, side, out var palm, out _, out _))
                 RotateSubtree(body, pose, hand, wrist, Quaternion.Slerp(Quaternion.Identity, FromTo(palm, -outward), 0.8f * w), titsTouched);
         }
     }

@@ -25,7 +25,7 @@ public sealed partial class Plugin {
 
     /// <summary>The shaft where the hand is, from the skin points that far along it (as drawn now, its character's
     /// model space): the middle, which way it runs, and how thick it is there.</summary>
-    private unsafe bool PenisRing(HandHold hold, SkinCloud cloud, out Vector3 centre, out Vector3 axis, out float radius) {
+    internal unsafe bool PenisRing(HandHold hold, SkinCloud cloud, out Vector3 centre, out Vector3 axis, out float radius) {
         centre = axis = default; radius = 0;
         var chain = hold.ChainIndex;
         if(chain < 0 || chain >= cloud.ChainLength.Length || cloud.ChainLength[chain] <= 0) return false;
@@ -231,8 +231,8 @@ public sealed partial class Plugin {
 
     /// <summary>Picks the skin points the hand lands on (the dozen nearest the grip's spot) and the skin around them
     /// (for the fingers). Spots in the target's model space.</summary>
-    private unsafe bool AnchorHand(HandHold hold, SkinCloud cloud, ZoneKind kind, Vector3 spot) {
-        if(handsCheapNow) return false;   // (a pair's hand some way off: on its spot, not stuck to the skin's own points)
+    internal unsafe bool AnchorHand(HandHold hold, SkinCloud cloud, ZoneKind kind, Vector3 spot) {
+        if(handPoser.handsCheapNow) return false;   // (a pair's hand some way off: on its spot, not stuck to the skin's own points)
         using var timing = Time("hands: landing on skin");
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
@@ -405,7 +405,7 @@ public sealed partial class Plugin {
 
     /// <summary>The anchored skin as drawn now (target's model space): its spot and facing; and the skin round it
     /// into the hand's Contact.</summary>
-    private unsafe bool AnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing) {
+    internal unsafe bool AnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing) {
         using var timing = Time("hands: skin under hand");
         var (hold, contact) = (solve.Hold, solve.Contact);
         spot = facing = default;
@@ -437,7 +437,7 @@ public sealed partial class Plugin {
 
     /// <summary>How far your palm's skin sits out from the palm's middle (between the wrist and the middle knuckle),
     /// along the palm's facing - from your hand's mesh (rest pose). 0 if unknown.</summary>
-    private float PalmDepth(nint self, int side) {
+    internal float PalmDepth(nint self, int side) {
         if(Skin(self) is not { } cloud) return 0;
         if(cloud.PalmDepth[side] >= 0) return cloud.PalmDepth[side];
         var s = SideName[side];

@@ -52,7 +52,7 @@ namespace GrabbySlappy {
         /// <summary>How hard an arm has a prop so, its hand round it whichever way is easiest; how far its wrist's bent then (degrees).</summary>
         private float RpHardship(RpArm arm, Prop p, RpGripped hold, SlappyProps.Pose goal, Vector3 shoulder, Quaternion frame, float outward, float scale, int turns, out float bent, Span<float> best = default, bool rough = false) {
             var back = Quaternion.Inverse(frame);
-            Vector3 Own(Vector3 way) => OwnSide(Vector3.Transform(way, back), outward);
+            Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), outward);
             var grip = Own(goal.At - shoulder);
             var axis = SafeNormal(Own(goal.Axis(hold.How.Barred ? Vector3.UnitX : Vector3.UnitZ)), Vector3.UnitY);
             var across = Own(goal.Axis(Vector3.UnitX));

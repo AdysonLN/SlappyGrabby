@@ -130,7 +130,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Swung by hand this frame, before the hands: what comes after starts from there.</summary>
-    private bool SwungFree(nint who, int side, int index) => freeArms.TryGetValue((who, side), out var free) && free.Frame == renderFrame && free.Shown != 0 && Lowered(who, index);
+    internal bool SwungFree(nint who, int side, int index) => freeArms.TryGetValue((who, side), out var free) && free.Frame == renderFrame && free.Shown != 0 && Lowered(who, index);
 
     /// <summary>The arm still as it was left there - the body under it may have moved, nothing else has turned its joints?</summary>
     private unsafe bool FreeArmLeft(nint who, int side, Body body, hkaPose* pose, out FreeArm? free) {

@@ -70,7 +70,7 @@ public sealed partial class Plugin {
             var smoke = p.Rig.Kind == "smoke";
             var glass = p.Rig.Kind == "drink";
             var back = Quaternion.Inverse(b.Chest);
-            Vector3 Own(Vector3 world) => OwnSide(Vector3.Transform(world, back), o);
+            Vector3 Own(Vector3 world) => PlacedHands.OwnSide(Vector3.Transform(world, back), o);
 
             // how it's held, in this hand
             var other = type != RpKeptType(p);
@@ -118,29 +118,29 @@ public sealed partial class Plugin {
                 var (spot, up, side) = held.In(at.Wrist, at.Fingers, at.Palm);
                 // (its front ahead - a flat one's under the thumb)
                 var press = p.Rig.Kind == "vape" ? at.Fingers * RpPress.X + at.Palm * RpPress.Y : -Vector3.UnitZ;
-                Vector3 upNow = OwnSide(up, o), behind = OwnSide(press, o);
+                Vector3 upNow = PlacedHands.OwnSide(up, o), behind = PlacedHands.OwnSide(press, o);
                 behind = SafeNormal(behind - upNow * Vector3.Dot(behind, upNow), RpAcross(upNow, Vector3.UnitX, Vector3.UnitZ));
-                kept = Quaternion.Normalize(Quaternion.Inverse(Turned(upNow, OwnSide(side, o))) * Basis(Vector3.Cross(behind, upNow), behind, upNow));
+                kept = Quaternion.Normalize(Quaternion.Inverse(Turned(upNow, PlacedHands.OwnSide(side, o))) * Basis(Vector3.Cross(behind, upNow), behind, upNow));
                 if(p.AsGripped is { } roll) kept = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll);
                 else if(RpHowOf(p.Type, p.Rig).Turned is { } turned) kept = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, (o > 0 ? turned : 180 - turned) * D);
                 else if(p.Rig.Can) {
                     // (the hole in its lid, its front, is what comes to the lips: the lowest of it there, the near side)
-                    Vector3 upThere = OwnSide(row.Up, o), far = RpAcross(upThere, Vector3.UnitZ, Vector3.UnitY);
-                    kept = Quaternion.Normalize(Quaternion.Inverse(Turned(upThere, OwnSide(row.Side, o))) * Basis(Vector3.Cross(far, upThere), far, upThere));
+                    Vector3 upThere = PlacedHands.OwnSide(row.Up, o), far = RpAcross(upThere, Vector3.UnitZ, Vector3.UnitY);
+                    kept = Quaternion.Normalize(Quaternion.Inverse(Turned(upThere, PlacedHands.OwnSide(row.Side, o))) * Basis(Vector3.Cross(far, upThere), far, upThere));
                 }
                 if(None(shown) && standing <= 0) {
                     row.Held.CopyTo(arm, 0);
                     (spotOff, handOff, heldUp, round, roundTo) = (Vector3.Zero, Quaternion.Identity, up, 0, 0);
                 } else {
-                    var by = OwnSide(shown.Turn, o);
-                    (spot, up, side) = (spot + OwnSide(shown.Move, o) * HandPlace.Arm, Vector3.Transform(up, by), Vector3.Transform(side, by));
+                    var by = PlacedHands.OwnSide(shown.Turn, o);
+                    (spot, up, side) = (spot + PlacedHands.OwnSide(shown.Move, o) * HandPlace.Arm, Vector3.Transform(up, by), Vector3.Transform(side, by));
                     // (had up from a table for a sip: from there, and back there. In the very grip it has it by, whichever way the arm has to go for that)
                     if(standing > 0) {
                         var (lies, k) = (Quaternion.Normalize(back * standAt.Turn), Ease(standing));
                         var its = Quaternion.Normalize(lies * Quaternion.Conjugate(kept));
                         spot = Vector3.Lerp(spot, HandPlace.Shoulder + Own(standAt.At - b.Shoulder) * b.ToTable, k);
-                        var turned = Quaternion.Slerp(Turned(OwnSide(up, o), OwnSide(side, o)), its, k);
-                        (up, side) = (OwnSide(Vector3.Transform(Vector3.UnitZ, turned), o), OwnSide(Vector3.Transform(Vector3.UnitX, turned), o));
+                        var turned = Quaternion.Slerp(Turned(PlacedHands.OwnSide(up, o), PlacedHands.OwnSide(side, o)), its, k);
+                        (up, side) = (PlacedHands.OwnSide(Vector3.Transform(Vector3.UnitZ, turned), o), PlacedHands.OwnSide(Vector3.Transform(Vector3.UnitX, turned), o));
                         (round, roundTo) = (0, 0);
                     } else
                     // (the hand turned with it, just as it's dragged - till no wrist does that: then round it, no more than it takes)
@@ -154,12 +154,12 @@ public sealed partial class Plugin {
                     // (the elbow: as it's held with while it's near there, more and more the solver's the further off it's put. Both go
                     // along with the hand, and neither's ever worked out afresh: that was the arm snapping over once it was let be)
                     if(other) placed.Reset(); else if(None(was)) placed.From(arm);
-                    placed.Step(GripOf(w, f, n), f, n, dt);
-                    var share = MovedShare(shown, SignEditData.None);
+                    placed.Step(PlacedHands.GripOf(w, f, n), f, n, dt);
+                    var share = PlacedHands.MovedShare(shown, SignEditData.None);
                     Span<float> q = stackalloc float[HandPlace.Joints];
                     PropMotion.Put(row.Held, w, f, n, 0, q);
                     HandPlace.Posed own = HandPlace.Pose(q), solved = HandPlace.Pose(placed.Now);
-                    var way = ElbowBetween(Vector3.Normalize(own.Elbow - own.Shoulder), Vector3.Normalize(solved.Elbow - solved.Shoulder), w - HandPlace.Shoulder, share);
+                    var way = PlacedHands.ElbowBetween(Vector3.Normalize(own.Elbow - own.Shoulder), Vector3.Normalize(solved.Elbow - solved.Shoulder), w - HandPlace.Shoulder, share);
                     float Mix(int joint) => row.Held[joint] + (placed.Now[joint] - row.Held[joint]) * share;
                     PropMotion.Put(way, Mix(HandPlace.Lift), Mix(HandPlace.Forward), w, f, n, q);
                     q.CopyTo(arm);
@@ -181,7 +181,7 @@ public sealed partial class Plugin {
             (Vector3 Spot, Vector3 Up, Vector3 Side)? want = null;
             if(taking) { if(p.Goal is { } to) want = (HandPlace.Shoulder + Own(to.At - b.Shoulder) * b.ToTable, Own(to.Axis(Vector3.UnitZ)), TakeSide); }
             else if(toLips || Motion.Travel > 0) {
-                var face = OwnSide(Quaternion.Normalize(back * b.Lips.Turn), o);
+                var face = PlacedHands.OwnSide(Quaternion.Normalize(back * b.Lips.Turn), o);
                 // (a drink's not brought round square to a face that's turned off: the lips on it, its way more the chest's)
                 var square = glass ? Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, face, .55f)) : face;
                 var (up, side) = (row.Up, row.Side);
@@ -244,7 +244,7 @@ public sealed partial class Plugin {
             PropMotion.Put(from, w, f, n, 40 * D, q);
             var p = HandPlace.Pose(q);
             off = MathF.Acos(Math.Clamp(Vector3.Dot(p.Fingers, f), -1, 1)) + MathF.Acos(Math.Clamp(Vector3.Dot(p.Palm, n), -1, 1));
-            return PropMotion.Cost(q, GripOf(w, f, n), f, n) + .02f * MathF.Abs(by) / D;
+            return PropMotion.Cost(q, PlacedHands.GripOf(w, f, n), f, n) + .02f * MathF.Abs(by) / D;
         }
 
         private bool Strained(ReadOnlySpan<float> from, Vector3 spot, Vector3 up, Vector3 side, float by) { Costs(from, spot, up, side, by, out var off); return off > 60 * D; }
@@ -263,7 +263,7 @@ public sealed partial class Plugin {
 
         /// <summary>The prop as it's in that hand: off the shoulder, in the chest's frame (the world's metres).</summary>
         internal SlappyProps.Pose Prop(float outward, float toTable) =>
-            new(OwnSide(Spot - HandPlace.Shoulder, outward) / toTable, Quaternion.Normalize(Turned(OwnSide(Up, outward), OwnSide(Side, outward)) * kept));
+            new(PlacedHands.OwnSide(Spot - HandPlace.Shoulder, outward) / toTable, Quaternion.Normalize(Turned(PlacedHands.OwnSide(Up, outward), PlacedHands.OwnSide(Side, outward)) * kept));
 
         /// <summary>...its up having been turned to another, the hand with it: as it's then.</summary>
         internal Quaternion With(Vector3 up, Vector3 side) => Quaternion.Normalize(Turned(up, side) * kept);

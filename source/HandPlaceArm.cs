@@ -2,21 +2,44 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
-using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
-// A hand moved by its handle - a sign's, a toy's: the hand goes just where it's put and turned just as it's turned; the
-// elbow, the collarbone and the upper body go with it (HandPlace.cs has where).
-public sealed partial class Plugin {
+/// <summary>One hand moved off where it comes: how far it's got, and its arm.</summary>
+internal sealed class PlacedHand {
+    public readonly HandPlaceArm Arm = new();
+    public SignEditData Shown = SignEditData.None;   // (as it's got to; Elbow: the older pull, eased out once it's moved)
+    public float Share, Body;                        // (how much the arm's from the table; how much the upper body helps)
+    public int Frame = -100;
+    // (where an edit really ends up - in reach - and the one that's for)
+    public Vector3 Goal, GoalOf = new(float.NaN);
+    public Vector3 At, Fingers, Palm;
+    public bool Solved, First;
+    public Vector3 Elbow;                            // (its way off the shoulder as shown)
+    public int ElbowFrame = -100;
+    public SignEditData Usual = SignEditData.None;   // (a sign's own default edit - and which sign that's for)
+    public string? UsualOf;
+
+    public void Afresh() { Arm.Reset(); Solved = false; First = true; Share = Body = 0; }
+    /// <summary>An edit's move as it's really taken: dragged on from there, not from out of reach.</summary>
+    public Vector3 Taken(Vector3 move) => GoalOf == move && Vector3.Distance(Goal, move) > .004f ? Goal : move;
+}
+
+/// <summary>An arm as worked out: the elbow's way off the shoulder (model space), the collarbone's turn (in the chest's frame),
+/// the upper body's twist, lean, side (radians).</summary>
+internal readonly record struct PlacedPose(Vector3 Elbow, Quaternion Collar, Vector3 Body);
+
+/// <summary>A hand moved by its handle - a sign's, a toy's: the hand goes just where it's put and turned just as it's turned; the
+/// elbow, the collarbone and the upper body go with it (HandPlace.cs has where).</summary>
+internal sealed class PlacedHands(Plugin old) {
     // The game poses bodies sixty times a second, whatever the screen draws. What's only for others to see, or hangs on a
     // body, is moved on at that pace too.
-    private bool tick60 = true;
-    private float tick60Dt = 1 / 60f;   // (since the one before)
+    internal bool tick60 = true;
+    internal float tick60Dt = 1 / 60f;   // (since the one before)
     private float tick60Due, tick60Since;
 
     /// <summary>(Each frame, once) is this frame one of the sixty a second.</summary>
-    private void Tick60(float dt) {
+    internal void Tick60(float dt) {
         const float step = 1 / 60f;
         tick60Due += dt;
         tick60Since += dt;
@@ -26,30 +49,6 @@ public sealed partial class Plugin {
         tick60Since = 0;
         tick60Due = Math.Clamp(tick60Due - step, -.001f, step / 2);
     }
-
-    /// <summary>One hand moved off where it comes: how far it's got, and its arm.</summary>
-    internal sealed class PlacedHand {
-        public readonly HandPlaceArm Arm = new();
-        public SignEditData Shown = SignEditData.None;   // (as it's got to; Elbow: the older pull, eased out once it's moved)
-        public float Share, Body;                        // (how much the arm's from the table; how much the upper body helps)
-        public int Frame = -100;
-        // (where an edit really ends up - in reach - and the one that's for)
-        public Vector3 Goal, GoalOf = new(float.NaN);
-        public Vector3 At, Fingers, Palm;
-        public bool Solved, First;
-        public Vector3 Elbow;                            // (its way off the shoulder as shown)
-        public int ElbowFrame = -100;
-        public SignEditData Usual = SignEditData.None;   // (a sign's own default edit - and which sign that's for)
-        public string? UsualOf;
-
-        public void Afresh() { Arm.Reset(); Solved = false; First = true; Share = Body = 0; }
-        /// <summary>An edit's move as it's really taken: dragged on from there, not from out of reach.</summary>
-        public Vector3 Taken(Vector3 move) => GoalOf == move && Vector3.Distance(Goal, move) > .004f ? Goal : move;
-    }
-
-    /// <summary>An arm as worked out: the elbow's way off the shoulder (model space), the collarbone's turn (in the chest's frame),
-    /// the upper body's twist, lean, side (radians).</summary>
-    internal readonly record struct PlacedPose(Vector3 Elbow, Quaternion Collar, Vector3 Body);
 
     // (the table's arm is the left one: a way in the chest's frame to it and back, the right mirrored)
     internal static Vector3 OwnSide(Vector3 v, float outward) => v with { X = v.X * outward };
@@ -63,7 +62,7 @@ public sealed partial class Plugin {
     /// <summary>A hand's edit as it's shown this frame: right where it's been put, as far as the arm goes - only the corners of
     /// a jump (a reset, a pair's word of it) taken off. <paramref name="wrist"/>: the hand with no edit on it, in the chest's
     /// frame off the shoulder (arm lengths) - with its turn on it, if that's round something else than the wrist.</summary>
-    private void EaseEdit(PlacedHand h, SignEditData want, Vector3 wrist) {
+    internal void EaseEdit(PlacedHand h, SignEditData want, Vector3 wrist) {
         var fresh = renderFrame - h.Frame > 5;
         h.Frame = renderFrame;
         if(fresh) h.Afresh();
@@ -84,7 +83,7 @@ public sealed partial class Plugin {
         return SmoothStep(Math.Clamp(MathF.Max(Vector3.Distance(edit.Move, usual.Move) / .22f, turned / (45 * MathF.PI / 180)), 0, 1));
     }
 
-    private void EaseShare(PlacedHand h, float share, bool bodyFree) {
+    internal void EaseShare(PlacedHand h, float share, bool bodyFree) {
         var step = Math.Clamp(lastDt, 0, .1f);
         h.Share = h.First ? share : Math.Clamp(share, h.Share - step / .25f, h.Share + step / .25f);
         h.First = false;
@@ -93,7 +92,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The arm for a hand there (model space), eased on from last frame's.</summary>
-    private PlacedPose? PlaceHand(PlacedHand h, Vector3 shoulder, Vector3 wrist, Vector3 fingers, Vector3 palm, Quaternion heading, float length, float outward, bool everyFrame) {
+    internal PlacedPose? PlaceHand(PlacedHand h, Vector3 shoulder, Vector3 wrist, Vector3 fingers, Vector3 palm, Quaternion heading, float length, float outward, bool everyFrame) {
         if(length < .01f) return null;
         var toChest = Quaternion.Inverse(heading);
         Vector3 Own(Vector3 v) => OwnSide(Vector3.Transform(v, toChest), outward);
@@ -131,62 +130,12 @@ public sealed partial class Plugin {
         return TurnToward(a, b, share, dir);
     }
 
-    /// <summary>Is the upper body free to go with a hand: stood on their own, no one's hands, phone, kiss or DPS on it.</summary>
-    private unsafe bool UpperBodyFree(nint actor, Body body, hkaPose* pose, int side) {
-        var mine = SelfActor()?.Address == actor;
-        var remote = mine ? null : RemoteFor(actor);
-        if(!(mine ? config.GrabTwist : remote?.GrabTwist ?? true) || !PhoneHipsFree(actor)) return false;
-        if((mine ? FightActive || phoneUp : remote?.Fight.In == true || remote?.PhoneUp == true) || phoneWeight.ContainsKey(actor)) return false;
-        var back = BoneIndex(body, pose, TwistJoints[0]);
-        if(back < 0 || HandsPosed(actor, back) || Lowered(actor, back)) return false;
-        var other = SideName[1 - side];
-        return !HandsPosed(actor, BoneIndex(body, pose, $"j_te_{other}")) && !HandsPosed(actor, BoneIndex(body, pose, $"j_ude_b_{other}"));
-    }
-
-    /// <summary>The upper body's bones as the game has them this frame, noted as an arm's are - it's about to be turned.</summary>
-    private unsafe void StartUpperBody(nint actor, Body body, hkaPose* pose, Dictionary<int, hkQsTransformf> starts) {
-        var back = BoneIndex(body, pose, TwistJoints[0]);
-        if(back < 0) return;
-        foreach(var index in Subtree(body, pose, back)) {
-            if(starts.ContainsKey(index)) continue;
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) continue;
-            var start = StartAfterHands(body, actor, index, *bone);
-            *bone = start;
-            starts[index] = start;
-        }
-    }
-
-    /// <summary>The upper body turned to help a hand get there - the head left facing as it was. Returns the chest's turn (model
-    /// space).</summary>
-    private unsafe Quaternion TurnUpperBody(nint actor, Body body, hkaPose* pose, Quaternion heading, Vector3 by, float outward, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched) {
-        if(!float.IsFinite(by.LengthSquared()) || by.LengthSquared() < 1e-6f || !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out var headWas)) return Quaternion.Identity;
-        var all = TurnSpine(body, pose, heading, by, outward, touched);
-        MoveHungSkeletons(actor, pose, starts);
-        KeepHeadOnTarget(actor, body, pose, headWas, 1f, touched);
-        return all;
-    }
-
-    internal static unsafe Quaternion TurnSpine(Body body, hkaPose* pose, Quaternion heading, Vector3 by, float outward, HashSet<int> touched) {
-        var all = Quaternion.Identity;
-        for(var j = 0; j < TwistJoints.Length; j++) {
-            var joint = BoneIndex(body, pose, TwistJoints[j]);
-            if(joint < 0 || !Read(pose, joint, out var pivot, out _)) continue;
-            var part = by * TwistShare[j];
-            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -outward * part.X) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, part.Y) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -outward * part.Z);
-            turn = Quaternion.Normalize(heading * turn * Quaternion.Inverse(heading));
-            RotateSubtree(body, pose, joint, pivot, turn, touched);
-            all = Quaternion.Normalize(turn * all);
-        }
-        return all;
-    }
-
     /// <summary>What an arm's pose moved, noted for what comes after it this frame: the arm's its own, the rest of the body turned
     /// under it - the other hand starts from there.</summary>
-    private unsafe void NotePlaced(nint actor, Body body, hkaPose* pose, int top, HashSet<int> touched, bool turned) {
-        if(!handsPosedNow.TryGetValue(actor, out var posedNow)) handsPosedNow[actor] = posedNow = new HashSet<int>();
+    internal unsafe void NotePlaced(nint actor, Body body, hkaPose* pose, int top, HashSet<int> touched, bool turned) {
+        if(!old.handsPosedNow.TryGetValue(actor, out var posedNow)) old.handsPosedNow[actor] = posedNow = new HashSet<int>();
         if(!turned) { posedNow.UnionWith(touched); return; }
-        NoteLowered(actor, touched);
+        old.NoteLowered(actor, touched);
         foreach(var index in Subtree(body, pose, top)) if(touched.Contains(index)) posedNow.Add(index);
     }
 }

@@ -102,7 +102,7 @@ public sealed partial class Plugin {
     private readonly bool[] fightKeyWas = new bool[6], fightKeyPressed = new bool[6];
     private bool fightBlockKey, fightBlockButton;
 
-    private bool FightActive => fightOn || fightMe.Down || fightLeaveAt >= 0;
+    internal bool FightActive => fightOn || fightMe.Down || fightLeaveAt >= 0;
     /// <summary>The keys are the fight's: somebody's in it with you, or you're down. (Asked, and nobody's said yes yet: still your hotbars'.)</summary>
     private bool FightTakesKeys => fightMe.Down || fightLeaveAt >= 0 || (fightOn && (fightGroup.Count > 0 || fightSparring.Fighting));
     private bool FightCantAct => fightMe.Down || fightLeaveAt >= 0 || clock.Elapsed.TotalSeconds < fightStaggerUntil;

@@ -16,10 +16,10 @@ public sealed partial class Plugin {
     // (the body turned by a phone, as its hands are posed after it: how far round the chest is, and the middle it's turned
     // about. An arm's own side, "in toward the chest" and the example poses go by the chest - by the way the character
     // stands, a chest a quarter turn round had its shoulder past the middle, and the elbow was sent through the chest)
-    private Quaternion handsBodyTurn = Quaternion.Identity;
+    internal Quaternion handsBodyTurn = Quaternion.Identity;
     private Vector3 handsBodyMid;
-    private Vector3 OffBody(Vector3 way) => Vector3.Transform(way, Quaternion.Conjugate(handsBodyTurn));   // (a way, off the chest)
-    private Vector3 InBodyFrame(Vector3 at) => OffBody(at - handsBodyMid);                                  // (a place, from its middle)
+    internal Vector3 OffBody(Vector3 way) => Vector3.Transform(way, Quaternion.Conjugate(handsBodyTurn));   // (a way, off the chest)
+    internal Vector3 InBodyFrame(Vector3 at) => OffBody(at - handsBodyMid);                                  // (a place, from its middle)
 
     private bool PhoneTurned(nint actor) => phoneTurnedAt.TryGetValue(actor, out var at) && at >= renderFrame - 2;
 
@@ -53,20 +53,20 @@ public sealed partial class Plugin {
         var other = 1 - PhoneSideOf(actor);
         var upper = BoneIndex(body, pose, $"j_ude_a_{SideName[other]}");
         if(upper >= 0)
-            foreach(var index in Subtree(body, pose, ArmTop(body, pose, other, upper))) {
+            foreach(var index in Subtree(body, pose, handPoser.ArmTop(body, pose, other, upper))) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone != null && starts.TryGetValue(index, out var start)) body.Last[index] = new Written { Valid = true, Base = GameUnder(body, actor, index, start), Result = *bone };
             }
         skinNow.Forget(actor);
-        handsCheapNow = waiting.Cheap;
+        handPoser.handsCheapNow = waiting.Cheap;
         if(phoneTwist.TryGetValue(actor, out var twist) && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chestAt, out _)) {
             handsBodyTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist);
             handsBodyMid = chestAt with { Y = 0 };
         }
         using var lent = Spare.List(out List<nint> followed);
-        try { ApplyHandSet(actor, waiting.Set, waiting.Local, followed, false, true); }
-        finally { handsCheapNow = false; handsBodyTurn = Quaternion.Identity; handsBodyMid = default; }
-        if(upper >= 0) foreach(var index in Subtree(body, pose, ArmTop(body, pose, other, upper))) touched.Add(index);
+        try { handPoser.ApplyHandSet(actor, waiting.Set, waiting.Local, followed, false, true); }
+        finally { handPoser.handsCheapNow = false; handsBodyTurn = Quaternion.Identity; handsBodyMid = default; }
+        if(upper >= 0) foreach(var index in Subtree(body, pose, handPoser.ArmTop(body, pose, other, upper))) touched.Add(index);
     }
 
     /// <summary>(After the phones) the hands on someone turned; and any still waiting for a phone that didn't come.</summary>
@@ -81,8 +81,8 @@ public sealed partial class Plugin {
         using var lent1 = Spare.List(out List<nint> followed);
         foreach(var (who, set, local, cheap) in handsAfterPhones) {
             if(!ObjectAlive(who)) continue;
-            handsCheapNow = cheap;
-            try { ApplyHandSet(who, set, local, followed, true); } finally { handsCheapNow = false; }
+            handPoser.handsCheapNow = cheap;
+            try { handPoser.ApplyHandSet(who, set, local, followed, true); } finally { handPoser.handsCheapNow = false; }
         }
         handsAfterPhones.Clear();
         foreach(var who in followed) { RecordPre(who); Follow(who); }

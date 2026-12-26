@@ -124,6 +124,13 @@
   FluidSlots
   GameCamera
   GhostKept
+  GhostHandMesh
+  GhostScratch
+  GhostSkin
+  GhostSkinMesh
+  GhostSkinPose
+  GhostSkins
+  GhostSkinVertex
   GrabRules
   HandleLens
   HandleScreen
@@ -198,6 +205,8 @@
   SurfaceSeen
   SurfaceSource
   SurfaceWish
+  TailFit
+  TailFits
   TouchArea
   Unseen
   WornLooks
@@ -294,7 +303,10 @@
   FxKey
   GlassIce
   GlassTops
+  GripRow
   Grips
+  GripState
+  GripTables
   GripWork
   HairFile
   HairStrands
@@ -302,6 +314,7 @@
   HandLife
   HandPlace
   HandPlaceArm
+  HandPoser
   HandSet
   HandSolve
   HandWay
@@ -345,6 +358,7 @@
   OutBody
   PairSounds
   Part
+  PartGrip
   PassedOut
   PassedOutBubble
   PhoneArmSolver
@@ -360,6 +374,9 @@
   PhoneShape
   PhoneSnap
   PhotoKey
+  PlacedHand
+  PlacedHands
+  PlacedPose
   Plaps
   Posable
   Pose
@@ -534,19 +551,14 @@
   GposeScene.cs
   GposeStance.cs
   GrabTits.cs
-  GripTableData.cs
-  GripTables.cs
   HairFall.cs
   HandDemo.cs
   HandDps.cs
   HandDpsEdit.cs
   HandHolding.cs
   HandleGhost.cs
-  HandPlaceArm.cs
   HandPreview.cs
-  HandPreviewMesh.cs
   HandPreviewNative.cs
-  HandPreviewSkin.cs
   Hands.cs
   HandSigns.cs
   HeadWatch.cs
@@ -672,7 +684,6 @@
   SurfaceBody.cs
   SurfaceHands.cs
   TailDrag.cs
-  TailFit.cs
   TestClone.cs
   TimelineRec.cs
   TimelineSequence.cs
@@ -808,12 +819,17 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   RpHandForm
   ShaftAfter.Change
   SkinCloud
+  TailFit
 plain data, handed from one to another:
   ActorLook
   BodyRoom
   DripPool
   FaceMood
   FaceWrite
+  GhostScratch
+  GhostSkinMesh
+  GhostSkinVertex
+  GripState
   HandPoint
   HandSet
   HandSolve

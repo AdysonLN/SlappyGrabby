@@ -606,7 +606,7 @@ public sealed partial class Plugin {
             var zone = Int(h, "z", -1);
             if(side is < 0 or > 1 || zone < 0 || zone >= ZoneDef.All.Length) continue;
             var grip = Num(h, "g", float.NaN);
-            var w = new WantedHold { Side = side, Zone = zone, To = Str(h, "to"), Grip = float.IsFinite(grip) ? Math.Clamp(grip, 0f, GripMax) : float.NaN, Wheel = Num(h, "w", 0) };
+            var w = new WantedHold { Side = side, Zone = zone, To = Str(h, "to"), Grip = float.IsFinite(grip) ? Math.Clamp(grip, 0f, HandPoser.GripMax) : float.NaN, Wheel = Num(h, "w", 0) };
             var from = Num(h, "gf", 0f);
             w.GripFrom = from is 1f or 2f ? (int)from : 0;
             w.ThumbToBase = Num(h, "gb", 0f) == 1f;
@@ -933,7 +933,7 @@ public sealed partial class Plugin {
                     StartGrip(hold, t.Centre);
                     if(config.SnapToSkin) RequestSkin(remote.Owner);   // their hands' own skin
                     if(w.Arm != null) RequestSkin(target);
-                    if(!float.IsNaN(w.Grip)) hold.GripT = Math.Clamp(w.Grip, GripMin, GripMax);
+                    if(!float.IsNaN(w.Grip)) hold.GripT = Math.Clamp(w.Grip, HandPoser.GripMin, HandPoser.GripMax);
                 } else if(!float.IsNaN(w.Speed)) {
                     // (a stroke: run here - its spot not glided after; where in the stroke theirs is: made up to gently)
                     hold.StrokeSpeed = w.Speed;
@@ -946,7 +946,7 @@ public sealed partial class Plugin {
                     }
                     hold.GripGoal = float.NaN;
                 } else if(!float.IsNaN(w.Grip) && MathF.Abs(w.Grip - hold.GripT) > 0.001f) {
-                    hold.GripGoal = Math.Clamp(w.Grip, GripMin, GripMax);   // glides there (see RefreshHands)
+                    hold.GripGoal = Math.Clamp(w.Grip, HandPoser.GripMin, HandPoser.GripMax);   // glides there (see RefreshHands)
                 }
                 if(!ToldArm.Same(hold.Told, w.Arm)) {
                     if(w.Arm == null && config.SnapToSkin) RequestSurface(target);

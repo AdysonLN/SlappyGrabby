@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     // had - an arm put back to that came off the lowered shoulder and stretched up to where it'd be standing)
     private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> loweredNow = ByAddress.Map<(int Frame, HashSet<int> Bones)>();
 
-    private void NoteLowered(nint actor, HashSet<int> moved) {
+    internal void NoteLowered(nint actor, HashSet<int> moved) {
         if(!loweredNow.TryGetValue(actor, out var had)) {
             ByAddress.MakeRoom(loweredNow, 64, actor);
             had = (0, new HashSet<int>());
@@ -25,14 +25,14 @@ public sealed partial class Plugin {
         loweredNow[actor] = (renderFrame, had.Bones);
     }
 
-    private bool Lowered(nint actor, int index) => loweredNow.TryGetValue(actor, out var had) && had.Frame == renderFrame && had.Bones.Contains(index);
+    internal bool Lowered(nint actor, int index) => loweredNow.TryGetValue(actor, out var had) && had.Frame == renderFrame && had.Bones.Contains(index);
 
     /// <summary>A bone's start: as it is if the body's been lowered this frame, else put back as the game had it.</summary>
     private hkQsTransformf StartLowered(Body body, nint actor, int index, hkQsTransformf current) =>
         Lowered(actor, index) ? current : StartOf(body, index, current);
 
     /// <summary>What the game had under a bone that was started from <paramref name="start"/>.</summary>
-    private hkQsTransformf GameUnder(Body body, nint actor, int index, hkQsTransformf start) =>
+    internal hkQsTransformf GameUnder(Body body, nint actor, int index, hkQsTransformf start) =>
         Lowered(actor, index) && body.Last.TryGetValue(index, out var had) && had.Valid ? had.Base : start;
 
     /// <summary>What was written on a bone kept track of, or forgotten if it was left alone.</summary>

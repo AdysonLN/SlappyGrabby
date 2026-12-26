@@ -372,7 +372,7 @@ public sealed partial class Plugin {
         Math.Clamp(MathF.Pow(SoftLength, SoftWidthPower) * MathF.Pow(shape, SoftShapePower), SoftThinnest, SoftThickest);
 
     /// <summary>How much thinner a soft shaft is drawn now than hard - for a hand round it (not Eve's: 1).</summary>
-    private float SoftAcrossNow(nint actor) => softStates.TryGetValue(actor, out var s) ? s.Across : 1f;
+    internal float SoftAcrossNow(nint actor) => softStates.TryGetValue(actor, out var s) ? s.Across : 1f;
 
     // (this frame's: measured once every plugin's done with the bones)
     private readonly List<(nint Pose, SoftState State, int[] Bones, int[] Axes, float Length, float Across)> softDrawnNow = new();

@@ -97,7 +97,7 @@ public sealed partial class Plugin {
                 for(var i = 0; i < mid.Length; i++) mid[i] = from[i] + (there[i] - from[i]) * k * .1f;
                 var at = HandPlace.Pose(mid);
                 var hand = RpFrame(at.Fingers, at.Palm) * Quaternion.Slerp(offA, offB, k * .1f);
-                var now = Quaternion.Normalize(RpFrame(OwnSide(Vector3.Transform(Vector3.UnitZ, hand), outward), OwnSide(Vector3.Transform(Vector3.UnitY, hand), outward)) * Between(inThere, k * .1f).Turn);
+                var now = Quaternion.Normalize(RpFrame(PlacedHands.OwnSide(Vector3.Transform(Vector3.UnitZ, hand), outward), PlacedHands.OwnSide(Vector3.Transform(Vector3.UnitY, hand), outward)) * Between(inThere, k * .1f).Turn);
                 sum += 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(was, now)), 0, 1));
                 was = now;
             }
@@ -136,12 +136,12 @@ public sealed partial class Plugin {
             var held = nowhere ? inThere : Between(inThere, much);
             if(!nowhere) {
                 // (what's in it is the world's, not mirrored: so's the hand here)
-                Quaternion one = RpFrame(OwnSide(this.fingers, outward), OwnSide(this.palm, outward)), two = RpFrame(OwnSide(fingers, outward), OwnSide(palm, outward));
+                Quaternion one = RpFrame(PlacedHands.OwnSide(this.fingers, outward), PlacedHands.OwnSide(this.palm, outward)), two = RpFrame(PlacedHands.OwnSide(fingers, outward), PlacedHands.OwnSide(palm, outward));
                 Quaternion had = Quaternion.Normalize(one * inHand.Turn), has = Quaternion.Normalize(two * inThere.Turn);
                 if(straight ??= Straight(offA, offB, had, has, inThere, outward)) {
                     hand = Over(one, two, much, ref handWay);
                     held = held with { Turn = Quaternion.Normalize(Quaternion.Inverse(hand) * Over(had, has, much, ref heldWay)) };
-                    return (w, (OwnSide(Vector3.Transform(Vector3.UnitZ, hand), outward), OwnSide(Vector3.Transform(Vector3.UnitY, hand), outward)), held);
+                    return (w, (PlacedHands.OwnSide(Vector3.Transform(Vector3.UnitZ, hand), outward), PlacedHands.OwnSide(Vector3.Transform(Vector3.UnitY, hand), outward)), held);
                 }
             }
             return (w, (Vector3.Transform(Vector3.UnitZ, hand), Vector3.Transform(Vector3.UnitY, hand)), held);

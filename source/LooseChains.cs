@@ -178,7 +178,7 @@ public sealed partial class Plugin {
     /// <summary>A hand on an ear / the tail (UI thread): where it holds it (that far along it, as it's drawn now -
     /// bent and swinging) and which way it runs there. (Also from the bone update, once it's bent: see ApplyHandSet.)
     /// Not found for a moment: the last one kept (half a second) - not the hand's other frame for a frame (it flipped).</summary>
-    private unsafe void LooseGripFromPose(HandHold hold) {
+    internal unsafe void LooseGripFromPose(HandHold hold) {
         var zone = ZoneDef.All[hold.Zone];
         using var lent = Spare.List(out List<Vector3> line);
         if(!LooseChain(hold.Actor, zone, out var pose, out var links, out var names) || !ChainLineShown(hold.Actor, pose, links, zone.Kind, line) ||
@@ -577,7 +577,7 @@ public sealed partial class Plugin {
     private static readonly List<HairChain> NoHair = new();   // (never changed)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, HairSet> hairSets = ByAddress.Shared<HairSet>();       // (asked from the bone update too)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, string> hairPicked = ByAddress.Shared<string>();     // whose hair: the lock being pulled
-    private static readonly int HairZone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Hair);
+    internal static readonly int HairZone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Hair);
     private (nint Actor, string Key, float Along)? hairAim;   // (the hair mesh under the mouse: the lock and spot HairSpot gives - see HairTarget)
 
     internal static bool HairBone(string name) => name.StartsWith("j_kami", StringComparison.Ordinal) || name.StartsWith("j_ex_h", StringComparison.Ordinal);
@@ -717,7 +717,7 @@ public sealed partial class Plugin {
 
     /// <summary>A hand on their hair gone: the lock forgotten, if no other hand has it and it isn't still swinging back (then
     /// its settling forgets it - see BendLooseChain). Settled while the hand was out of reach, nothing else would.</summary>
-    private void ForgetHairIfFree(nint actor) {
+    internal void ForgetHairIfFree(nint actor) {
         if(HairZone < 0 || HandOnHairBut(actor, null) || looseSims.ContainsKey((actor, ZoneDef.All[HairZone].Name))) return;
         hairPicked.TryRemove(actor, out _);
     }

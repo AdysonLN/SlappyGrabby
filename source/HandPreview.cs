@@ -298,7 +298,7 @@ public sealed partial class Plugin {
                 arms.BeginArmGhost();
                 try {
                     using(Time("preview: apply"))
-                        ApplyHandSet(request.Actor, holds, false, followed, false, false, scratchPose, mesh, step);
+                        handPoser.ApplyHandSet(request.Actor, holds, false, followed, false, false, scratchPose, mesh, step);
                 } finally {
                     previewLandingCloud = null;
                     handPreviewPose = null;
@@ -356,13 +356,13 @@ public sealed partial class Plugin {
         handPreviewSolveMs += (elapsed - handPreviewSolveMs) * 0.35;
     }
 
-    private unsafe void CaptureGhostHand(GhostMesh mesh, Body body, hkaPose* pose, int side,
+    internal unsafe void CaptureGhostHand(GhostMesh mesh, Body body, hkaPose* pose, int side,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling) {
         if(Skin(body.Actor) is { } cloud &&
            CaptureGhostSkin(mesh, cloud.GhostHand[side], cloud, body, pose, rootAt, rootTurn, rootScale, delta, cancelling)) return;
         var s = SideName[side];
         if(!Find("j_te_" + s, out var wrist) || !Find("j_hito_a_" + s, out var index) ||
-           !Find("j_ko_a_" + s, out var little) || !PalmNormal(body, pose, side, out var palmNormal, out _, out _)) return;
+           !Find("j_ko_a_" + s, out var little) || !handPoser.PalmNormal(body, pose, side, out var palmNormal, out _, out _)) return;
         var width = Vector3.Distance(index, little);
         if(!float.IsFinite(width) || width < 0.005f) return;
         var across = SafeNormal(little - index, Vector3.UnitX);

@@ -168,7 +168,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>As HandSkin - and which bone each point hangs off (its top one), into <paramref name="bones"/>.</summary>
-    private unsafe void HandSkinOn(Body body, hkaPose* pose, nint self, int side, HashSet<int> onBones, List<Vector3> output, List<int> bones) {
+    internal unsafe void HandSkinOn(Body body, hkaPose* pose, nint self, int side, HashSet<int> onBones, List<Vector3> output, List<int> bones) {
         output.Clear();
         bones.Clear();
         if(Skin(self) is not { } cloud) return;
@@ -181,9 +181,9 @@ public sealed partial class Plugin {
             bones.Add(top);
         }
     }
-    private readonly List<int> fingerSkinBones = new();
+    internal readonly List<int> fingerSkinBones = new();
 
-    private bool HasHandSkin(nint self, int side) => Skin(self) is { } cloud && cloud.Hand[side].Count > 20;
+    internal bool HasHandSkin(nint self, int side) => Skin(self) is { } cloud && cloud.Hand[side].Count > 20;
 
     /// <summary>Every zone, with the soft-bone belly / thigh variants.</summary>
     internal static IEnumerable<ZoneDef> AllZoneVariants() {
