@@ -90,91 +90,89 @@ internal abstract class ZoomWindow(string name, ImGuiWindowFlags flags = ImGuiWi
     }
 }
 
-public sealed partial class Plugin {
-    /// <summary>One window's resizing (inside its Begin): what's in it drawn as big as the window's been dragged.</summary>
-    internal sealed class Zoom {
-        private readonly string key;
-        private const float Least = 0.8f, Most = 2.5f;   // (smaller than 0.8: too small to use)
-        private float kept = -1f;
-        private int lastFrame = -10;
-        private Vector2 natural, chrome, lastSize;
-        private bool dragged;
+/// <summary>One window's resizing (inside its Begin): what's in it drawn as big as the window's been dragged.</summary>
+internal sealed class Zoom {
+    private readonly string key;
+    private const float Least = 0.8f, Most = 2.5f;   // (smaller than 0.8: too small to use)
+    private float kept = -1f;
+    private int lastFrame = -10;
+    private Vector2 natural, chrome, lastSize;
+    private bool dragged;
 
-        public Zoom(string name) {
-            var at = name.IndexOf("###", StringComparison.Ordinal);
-            key = at >= 0 ? name[(at + 3)..] : name;
+    public Zoom(string name) {
+        var at = name.IndexOf("###", StringComparison.Ordinal);
+        key = at >= 0 ? name[(at + 3)..] : name;
+    }
+
+    /// <summary>A window's flags made resizable: not auto-sized, no scrollbar (it's always just big enough).</summary>
+    public static ImGuiWindowFlags Flags(ImGuiWindowFlags flags) =>
+        (flags & ~(ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoResize)) | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+
+    /// <summary>Before the window's Begin: while it's dragged, its frame keeps its shape.</summary>
+    public void Fit() => ZoomDrag.Constrain(chrome, natural, Least, Most);
+
+    public void Run(Settings config, Action save, Action body) {
+        // (never sized on its own: as big as the size last picked for any window - looked at again each time it opens)
+        var frame = ImGui.GetFrameCount();
+        if(frame != lastFrame + 1 && !config.WindowZooms.ContainsKey(key)) kept = -1f;
+        lastFrame = frame;
+        if(kept < 0) kept = Math.Clamp(config.WindowZooms.TryGetValue(key, out var z) ? z : config.LastWindowZoom, Least, Most);
+        var padding = ImGui.GetStyle().WindowPadding;
+        var start = ImGui.GetCursorStartPos();
+        var size = ImGui.GetWindowSize();
+        // (dragged bigger or smaller: from the side that moved most - how much bigger it's all drawn. Only while it's
+        // really being dragged - the mouse held on this window: its size changing any other way (opened again, put
+        // back on the screen, what's in it changing) isn't a new zoom - taken for one, it shrank windows away)
+        var resizing = ImGui.IsMouseDown(ImGuiMouseButton.Left) && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
+        if(natural.X > 1f && lastSize != default && (resizing || dragged)) {
+            var dx = MathF.Abs(size.X - lastSize.X);
+            var dy = MathF.Abs(size.Y - lastSize.Y);
+            if(dx > 0.5f || dy > 0.5f) {
+                var fromWidth = (size.X - start.X - padding.X) / natural.X;
+                var fromHeight = (size.Y - start.Y - padding.Y) / natural.Y;
+                kept = ZoomDrag.Snap(Math.Clamp(dx >= dy ? fromWidth : fromHeight, Least, Most));
+                dragged = true;
+            }
+        }
+        if(dragged && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
+            dragged = false;
+            config.WindowZooms[key] = config.LastWindowZoom = kept;
+            save();
+        }
+        if(natural.X > 1f && ZoomDrag.Wheel(ref kept, Least, Most)) {
+            config.WindowZooms[key] = config.LastWindowZoom = kept;
+            save();
         }
 
-        /// <summary>A window's flags made resizable: not auto-sized, no scrollbar (it's always just big enough).</summary>
-        public static ImGuiWindowFlags Flags(ImGuiWindowFlags flags) =>
-            (flags & ~(ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoResize)) | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
-
-        /// <summary>Before the window's Begin: while it's dragged, its frame keeps its shape.</summary>
-        public void Fit() => ZoomDrag.Constrain(chrome, natural, Least, Most);
-
-        public void Run(Settings config, Action save, Action body) {
-            // (never sized on its own: as big as the size last picked for any window - looked at again each time it opens)
-            var frame = ImGui.GetFrameCount();
-            if(frame != lastFrame + 1 && !config.WindowZooms.ContainsKey(key)) kept = -1f;
-            lastFrame = frame;
-            if(kept < 0) kept = Math.Clamp(config.WindowZooms.TryGetValue(key, out var z) ? z : config.LastWindowZoom, Least, Most);
-            var padding = ImGui.GetStyle().WindowPadding;
-            var start = ImGui.GetCursorStartPos();
-            var size = ImGui.GetWindowSize();
-            // (dragged bigger or smaller: from the side that moved most - how much bigger it's all drawn. Only while it's
-            // really being dragged - the mouse held on this window: its size changing any other way (opened again, put
-            // back on the screen, what's in it changing) isn't a new zoom - taken for one, it shrank windows away)
-            var resizing = ImGui.IsMouseDown(ImGuiMouseButton.Left) && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
-            if(natural.X > 1f && lastSize != default && (resizing || dragged)) {
-                var dx = MathF.Abs(size.X - lastSize.X);
-                var dy = MathF.Abs(size.Y - lastSize.Y);
-                if(dx > 0.5f || dy > 0.5f) {
-                    var fromWidth = (size.X - start.X - padding.X) / natural.X;
-                    var fromHeight = (size.Y - start.Y - padding.Y) / natural.Y;
-                    kept = ZoomDrag.Snap(Math.Clamp(dx >= dy ? fromWidth : fromHeight, Least, Most));
-                    dragged = true;
-                }
-            }
-            if(dragged && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-                dragged = false;
-                config.WindowZooms[key] = config.LastWindowZoom = kept;
-                save();
-            }
-            if(natural.X > 1f && ZoomDrag.Wheel(ref kept, Least, Most)) {
-                config.WindowZooms[key] = config.LastWindowZoom = kept;
-                save();
-            }
-
-            var style = ImGui.GetStyle();
-            var was = SetZoom(kept);
-            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, style.FramePadding * kept);
-            ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, style.ItemSpacing * kept);
-            ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, style.ItemInnerSpacing * kept);
-            ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, style.CellPadding * kept);
-            ImGui.PushStyleVar(ImGuiStyleVar.IndentSpacing, style.IndentSpacing * kept);
-            ImGui.PushStyleVar(ImGuiStyleVar.GrabMinSize, style.GrabMinSize * kept);
-            try {
-                // (drawn as one group - how big that comes out, the window's made; items as wide as in an auto-sized window)
-                SharpFonts.Begin(kept);
-                ImGui.PushItemWidth(ImGui.GetFontSize() * 16f);
-                ImGui.BeginGroup();
-                try { body(); }
-                finally { ImGui.EndGroup(); ImGui.PopItemWidth(); }
-            } finally {
-                ImGui.PopStyleVar(6);
-                SetZoom(was);
-                SharpFonts.End();
-            }
-            var used = ImGui.GetItemRectSize();
-            // (while it's dragged, the shape it started with: a new font size lays out a hair wider or narrower, and that
-            // fed back into the drag could flick between two sizes)
-            if(!dragged) {
-                natural = used / kept;
-                chrome = new Vector2(start.X + padding.X, start.Y + padding.Y);
-            }
-            var want = new Vector2(MathF.Ceiling(start.X + used.X + padding.X), MathF.Ceiling(start.Y + used.Y + padding.Y));
-            if(MathF.Abs(want.X - size.X) > 0.5f || MathF.Abs(want.Y - size.Y) > 0.5f) ImGui.SetWindowSize(want);
-            lastSize = want;
+        var style = ImGui.GetStyle();
+        var was = SetZoom(kept);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, style.FramePadding * kept);
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, style.ItemSpacing * kept);
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, style.ItemInnerSpacing * kept);
+        ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, style.CellPadding * kept);
+        ImGui.PushStyleVar(ImGuiStyleVar.IndentSpacing, style.IndentSpacing * kept);
+        ImGui.PushStyleVar(ImGuiStyleVar.GrabMinSize, style.GrabMinSize * kept);
+        try {
+            // (drawn as one group - how big that comes out, the window's made; items as wide as in an auto-sized window)
+            SharpFonts.Begin(kept);
+            ImGui.PushItemWidth(ImGui.GetFontSize() * 16f);
+            ImGui.BeginGroup();
+            try { body(); }
+            finally { ImGui.EndGroup(); ImGui.PopItemWidth(); }
+        } finally {
+            ImGui.PopStyleVar(6);
+            SetZoom(was);
+            SharpFonts.End();
         }
+        var used = ImGui.GetItemRectSize();
+        // (while it's dragged, the shape it started with: a new font size lays out a hair wider or narrower, and that
+        // fed back into the drag could flick between two sizes)
+        if(!dragged) {
+            natural = used / kept;
+            chrome = new Vector2(start.X + padding.X, start.Y + padding.Y);
+        }
+        var want = new Vector2(MathF.Ceiling(start.X + used.X + padding.X), MathF.Ceiling(start.Y + used.Y + padding.Y));
+        if(MathF.Abs(want.X - size.X) > 0.5f || MathF.Abs(want.Y - size.Y) > 0.5f) ImGui.SetWindowSize(want);
+        lastSize = want;
     }
 }
