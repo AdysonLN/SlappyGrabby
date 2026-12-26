@@ -18,8 +18,11 @@ internal sealed class ActorSettings(Settings mainConfig, Scene scene, Func<nint,
     private string? gposeMineBefore;   // (your DPS settings as they were going into GPose - back to them coming out)
     // (what's GPose's only: the DPS window's settings - a preset's - and the climax UI's, the tip's)
     private static readonly string[] GposeOnlyFields = DpsPreset.DpsPresetFields.Concat(new[] {
-        "ClimaxUi", "HeartScale", "HeartOpacity", "CumShowTip", "DripTipAlong", "DripTipUp", "DripTipSide",
-        "CumTipAlong", "CumTipUp", "CumTipSide", "CumTipPitch", "CumTipYaw", "CumTipAlongF", "CumTipUpF", "CumTipSideF", "CumTipPitchF", "CumTipYawF",
+        nameof(Settings.ClimaxUi), nameof(Settings.HeartScale), nameof(Settings.HeartOpacity), nameof(Settings.CumShowTip),
+        nameof(Settings.DripTipAlong), nameof(Settings.DripTipUp), nameof(Settings.DripTipSide),
+        nameof(Settings.CumTipAlong), nameof(Settings.CumTipUp), nameof(Settings.CumTipSide), nameof(Settings.CumTipPitch), nameof(Settings.CumTipYaw),
+        nameof(Settings.CumTipAlongF), nameof(Settings.CumTipUpF), nameof(Settings.CumTipSideF), nameof(Settings.CumTipPitchF),
+        nameof(Settings.CumTipYawF),
     }).Distinct().ToArray();
 
     private string GposeMineSnapshot() {

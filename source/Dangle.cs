@@ -604,7 +604,7 @@ internal sealed class DangleWindow(Plugin plugin, Func<Settings> settings)
                 }
                 ImGui.EndCombo();
             }
-            changed |= ResetIcon(config, "DangleStyle");
+            changed |= ResetIcon(config, nameof(Settings.DangleStyle));
             ImGui.Spacing();
         }
         changed |= Part("Head", LooseHead);
@@ -636,7 +636,7 @@ internal sealed class DangleWindow(Plugin plugin, Func<Settings> settings)
                 strengths[slot] = Math.Clamp(percent / 100f, 0f, 2f);
                 result = true;
             }
-            result |= ResetIcon(config, $"DangleStrength[{slot}]");
+            result |= ResetIcon(config, $"{nameof(Settings.DangleStrength)}[{slot}]");
             // (two of them: the left, the right, or both)
             if((bit & LooseSided) != 0) {
                 var noLeft = (config.DangleNoLeft & bit) != 0;

@@ -122,7 +122,7 @@ public sealed partial class Plugin {
             droolPick = active ? null : new DroolPick { Actor = who, Tongue = tongue };
         }
         if(ImGui.IsItemHovered()) PluginTip.Show(label,"The point follows the skin as it moves.",(active ? "Cancel picking" : "Choose a point","LMB"));
-        var reset = ResetIcon(config, tongue ? "FaceTongueRest" : "FaceLipRest");
+        var reset = ResetIcon(config, tongue ? nameof(Settings.FaceTongueRest) : nameof(Settings.FaceLipRest));
         if(reset) droolPick = null;
         ImGui.EndDisabled();
         ImGui.PopID();

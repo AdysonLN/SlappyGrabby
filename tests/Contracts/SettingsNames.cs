@@ -129,10 +129,8 @@ internal static class SettingsNames {
 
     internal static IEnumerable<string> Sounds(string source) {
         var rows = File.ReadAllText(Path.Combine(source, "DpsSoundRows.cs"));
-        foreach(Match m in Regex.Matches(rows, @"(?:""|nameof\(Settings\.)(Snd\w+(Volume|Far))(?:""|\))")) {
+        foreach(Match m in Regex.Matches(rows, @"(?:""|nameof\(Settings\.)(Snd\w+(?:Volume|On|Far))(?:""|\))"))
             yield return m.Groups[1].Value;
-            if(m.Groups[2].Value == "Volume") yield return m.Groups[1].Value.Replace("Volume", "On");
-        }
     }
 
     // The arrows have no table. Include the names handed on through the face and sound rows.
@@ -142,7 +140,8 @@ internal static class SettingsNames {
         foreach(var path in Directory.EnumerateFiles(source, "*.cs")) foreach(var line in File.ReadLines(path)) {
             if(!line.Contains("ResetIcon") && !line.Contains("DrawFaceRole(") && !line.Contains("soundRows.Far(")) continue;
             if(line.Contains("volumeField")) continue;   // (Sounds above)
-            var call = Regex.Replace(line, @"nameof\((?:Settings|HandStroke)\.(\w+)\)", "\"$1\"");
+            var call = Regex.Replace(line, @"\{nameof\(Settings\.(\w+)\)\}", "$1");
+            call = Regex.Replace(call, @"nameof\((?:Settings|HandStroke)\.(\w+)\)", "\"$1\"");
             foreach(Match m in Regex.Matches(call, @"""(\w+(?:\[(?:\d+|\{j\}|\{slot\})\])?)""")) {
                 var name = m.Groups[1].Value;
                 if(line.Contains("DrawFaceRole(") && !name.StartsWith("Face")) continue;

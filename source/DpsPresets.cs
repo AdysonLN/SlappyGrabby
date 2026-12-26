@@ -5,6 +5,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Text.Json;
 using Dalamud.Bindings.ImGui;
+using PresetSettings = GrabbySlappy.Settings;
 
 namespace GrabbySlappy;
 
@@ -17,25 +18,57 @@ public sealed class DpsPreset {
     // (what a preset holds: every DPS setting - the DPS window's, its dropdowns', your spots, your hands' strokes, dangling;
     // not where things were picked on a body (the penis's tip, the liquids' spots), nor how far sounds are heard)
     internal static IReadOnlyList<string> DpsPresetFields { get; } = new string[] {
-        "AutoAlign", "PlapOn", "PlapBoost", "PlapSound", "RoomEcho", "JiggleOn", "JiggleStrength", "JigglePartStyle", "ReactOn", "ReactStrength",
-        "BellyDepthFrom", "BellyDepthTo", "MouthOpens", "MouthJaw", "ThroatOn", "ThroatStrength", "ThroatDepthFrom", "ThroatDepthTo",
-        "BjSucks", "BjGags", "BjVolume", "BjGagVolume", "BjSuckSound", "BjGagSound", "ButtholeOpens", "ButtholeStrength", "PussyOpens", "PussyStrength", "PussyGapes", "ButtholeGapes", "BellyFills", "PenisSoftens", "PenisRests", "PenisPhysicsOn", "BallPhysics", "BallDroop", "BallDroopMost", "BallLower", "PenisStaysHard", "PenisSoftAfterCums", "BallsShrink", "PenisSwingUp", "PenisSwingDown", "PenisSwingSides", "PenisSoftOut", "PenisSoftUp",
-        "TitsMove", "TitsBob", "TitsDepth", "TitsMirror", "TitsCrouch", "OralBob", "OralBobSpeed", "OralBobFrom", "OralBobTo", "OralLick", "OralLickSpeed", "OralLickLength", "OralLickGap", "OralRimGap", "OralTongue", "OralLickVolume",
-        "FacesOn", "FaceStrength", "FaceStyle", "FaceTongue", "FaceTongueLift", "FaceTongueSide", "FaceGiverStyle", "FaceGiverTongue", "FaceDrool", "FaceLipRest", "FaceTongueRest",
-        "MoanOn", "MoanVoice", "MoanVoiceMale", "MoanGender", "MoanVolume", "MoanRate",
-        "KnotOn", "KnotAtCm", "KnotGiveCm", "DangleParts", "DangleNoLeft", "DangleNoRight", "DangleStrength", "DangleStyle", "HandStrokes", "DpsHoles",
-        "CumColor", "CumGlow", "CumThickness", "CumRopeThickMin", "CumRopeThickMax", "CumDistanceMin", "CumDistanceMax", "CumEyeClose", "CumDroplets", "CumSplats", "CumAmount", "CumSpread", "DpsSpeed",
+        nameof(PresetSettings.AutoAlign), nameof(PresetSettings.PlapOn), nameof(PresetSettings.PlapBoost), nameof(PresetSettings.PlapSound),
+        nameof(PresetSettings.RoomEcho), nameof(PresetSettings.JiggleOn), nameof(PresetSettings.JiggleStrength),
+        nameof(PresetSettings.JigglePartStyle), nameof(PresetSettings.ReactOn), nameof(PresetSettings.ReactStrength),
+        nameof(PresetSettings.BellyDepthFrom), nameof(PresetSettings.BellyDepthTo), nameof(PresetSettings.MouthOpens), nameof(PresetSettings.MouthJaw),
+        nameof(PresetSettings.ThroatOn), nameof(PresetSettings.ThroatStrength), nameof(PresetSettings.ThroatDepthFrom),
+        nameof(PresetSettings.ThroatDepthTo),
+        nameof(PresetSettings.BjSucks), nameof(PresetSettings.BjGags), nameof(PresetSettings.BjVolume), nameof(PresetSettings.BjGagVolume),
+        nameof(PresetSettings.BjSuckSound), nameof(PresetSettings.BjGagSound), nameof(PresetSettings.ButtholeOpens),
+        nameof(PresetSettings.ButtholeStrength), nameof(PresetSettings.PussyOpens), nameof(PresetSettings.PussyStrength),
+        nameof(PresetSettings.PussyGapes), nameof(PresetSettings.ButtholeGapes), nameof(PresetSettings.BellyFills),
+        nameof(PresetSettings.PenisSoftens), nameof(PresetSettings.PenisRests), nameof(PresetSettings.PenisPhysicsOn),
+        nameof(PresetSettings.BallPhysics), nameof(PresetSettings.BallDroop), nameof(PresetSettings.BallDroopMost), nameof(PresetSettings.BallLower),
+        nameof(PresetSettings.PenisStaysHard), nameof(PresetSettings.PenisSoftAfterCums), nameof(PresetSettings.BallsShrink),
+        nameof(PresetSettings.PenisSwingUp), nameof(PresetSettings.PenisSwingDown), nameof(PresetSettings.PenisSwingSides),
+        nameof(PresetSettings.PenisSoftOut), nameof(PresetSettings.PenisSoftUp),
+        nameof(PresetSettings.TitsMove), nameof(PresetSettings.TitsBob), nameof(PresetSettings.TitsDepth), nameof(PresetSettings.TitsMirror),
+        nameof(PresetSettings.TitsCrouch), nameof(PresetSettings.OralBob), nameof(PresetSettings.OralBobSpeed), nameof(PresetSettings.OralBobFrom),
+        nameof(PresetSettings.OralBobTo), nameof(PresetSettings.OralLick), nameof(PresetSettings.OralLickSpeed), nameof(PresetSettings.OralLickLength),
+        nameof(PresetSettings.OralLickGap), nameof(PresetSettings.OralRimGap), nameof(PresetSettings.OralTongue),
+        nameof(PresetSettings.OralLickVolume),
+        nameof(PresetSettings.FacesOn), nameof(PresetSettings.FaceStrength), nameof(PresetSettings.FaceStyle), nameof(PresetSettings.FaceTongue),
+        nameof(PresetSettings.FaceTongueLift), nameof(PresetSettings.FaceTongueSide), nameof(PresetSettings.FaceGiverStyle),
+        nameof(PresetSettings.FaceGiverTongue), nameof(PresetSettings.FaceDrool), nameof(PresetSettings.FaceLipRest),
+        nameof(PresetSettings.FaceTongueRest),
+        nameof(PresetSettings.MoanOn), nameof(PresetSettings.MoanVoice), nameof(PresetSettings.MoanVoiceMale), nameof(PresetSettings.MoanGender),
+        nameof(PresetSettings.MoanVolume), nameof(PresetSettings.MoanRate),
+        nameof(PresetSettings.KnotOn), nameof(PresetSettings.KnotAtCm), nameof(PresetSettings.KnotGiveCm), nameof(PresetSettings.DangleParts),
+        nameof(PresetSettings.DangleNoLeft), nameof(PresetSettings.DangleNoRight), nameof(PresetSettings.DangleStrength),
+        nameof(PresetSettings.DangleStyle), nameof(PresetSettings.HandStrokes), nameof(PresetSettings.DpsHoles),
+        nameof(PresetSettings.CumColor), nameof(PresetSettings.CumGlow), nameof(PresetSettings.CumThickness), nameof(PresetSettings.CumRopeThickMin),
+        nameof(PresetSettings.CumRopeThickMax), nameof(PresetSettings.CumDistanceMin), nameof(PresetSettings.CumDistanceMax),
+        nameof(PresetSettings.CumEyeClose), nameof(PresetSettings.CumDroplets), nameof(PresetSettings.CumSplats), nameof(PresetSettings.CumAmount),
+        nameof(PresetSettings.CumSpread), nameof(PresetSettings.DpsSpeed),
         // (sounds: on and how loud - how far they're heard is yours alone, not in it)
-        "SndStrokeOn", "SndStrokeVolume", "SndFingerOn", "SndFingerVolume", "SndTitsOn", "SndTitsVolume", "SndSquelchOn", "SndSquelchVolume",
-        "SndThrobOn", "SndThrobVolume", "SndHeartOn", "SndHeartVolume",
+        nameof(PresetSettings.SndStrokeOn), nameof(PresetSettings.SndStrokeVolume), nameof(PresetSettings.SndFingerOn),
+        nameof(PresetSettings.SndFingerVolume), nameof(PresetSettings.SndTitsOn), nameof(PresetSettings.SndTitsVolume),
+        nameof(PresetSettings.SndSquelchOn), nameof(PresetSettings.SndSquelchVolume),
+        nameof(PresetSettings.SndThrobOn), nameof(PresetSettings.SndThrobVolume), nameof(PresetSettings.SndHeartOn),
+        nameof(PresetSettings.SndHeartVolume),
         // (climax, liquids - not the spots picked on a body: those are the body's)
-        "ClimaxUi", "HeartScale", "HeartOpacity",
-        "SquirtOnClimax", "LactateOnClimax", "MilkDrips", "PussyDrips", "MilkDripsDps", "MilkThickness", "SquirtThickness",
-        "SquirtAim", "MilkAim", "SquirtAimSide", "MilkAimSide", "SquirtPower", "MilkPower",
+        nameof(PresetSettings.ClimaxUi), nameof(PresetSettings.HeartScale), nameof(PresetSettings.HeartOpacity),
+        nameof(PresetSettings.SquirtOnClimax), nameof(PresetSettings.LactateOnClimax), nameof(PresetSettings.MilkDrips),
+        nameof(PresetSettings.PussyDrips), nameof(PresetSettings.MilkDripsDps), nameof(PresetSettings.MilkThickness),
+        nameof(PresetSettings.SquirtThickness),
+        nameof(PresetSettings.SquirtAim), nameof(PresetSettings.MilkAim), nameof(PresetSettings.SquirtAimSide), nameof(PresetSettings.MilkAimSide),
+        nameof(PresetSettings.SquirtPower), nameof(PresetSettings.MilkPower),
         // (penis, dangling, Grab Tits, the test toy)
-        "PenisPermaSoft", "PermaDangle", "GrabTitsMode", "GrabTitsSpeed", "DpsToySpeed", "DpsToySize",
+        nameof(PresetSettings.PenisPermaSoft), nameof(PresetSettings.PermaDangle), nameof(PresetSettings.GrabTitsMode),
+        nameof(PresetSettings.GrabTitsSpeed), nameof(PresetSettings.DpsToySpeed), nameof(PresetSettings.DpsToySize),
         // (cages: squirting in them - which cages are on is kept apart, "CagesOn")
-        "CageSquirt", "CageSquirtStyle",
+        nameof(PresetSettings.CageSquirt), nameof(PresetSettings.CageSquirtStyle),
     };
     internal static JsonSerializerOptions DpsPresetJson { get; } = new() { IncludeFields = true };
 }
