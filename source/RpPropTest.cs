@@ -71,6 +71,12 @@ internal sealed partial class PropBench(Settings config, Props props, PropPack p
         return Array.Empty<string>();
     }
     private static float RpTestWide(int many) => Math.Clamp(MathF.Sqrt(many) * .52f, 2.2f, 38);
+    // (a prime step visits every place once unless it divides the count: then use a prime above RpTestMost)
+    private static int RpTestIndex(int n, int many) {
+        const long step = 7919;
+        return (int)(n * (many % step == 0 ? 10007 : step) % many);
+    }
+
     /// <summary>The n-th one's place, from the middle: evenly over the floor, a little out of line.</summary>
     private static Vector2 RpTestPlace(int n, int all, float wide, Random by) {
         var far = .9f + (wide - .9f) * MathF.Sqrt((n + .5f) / Math.Max(all, 1)); var a = n * 2.399963f;
@@ -96,7 +102,7 @@ internal sealed partial class PropBench(Settings config, Props props, PropPack p
         for(int k = 0, most = Math.Clamp(rpTestMany / 300, 3, 16); k < most && rpTestNext.Count > 0; k++) {
             var type = rpTestNext.Dequeue();
             // (those of a kind aren't to lie side by side: here and there in turn)
-            var n = rpTestN++; var place = RpTestPlace(rpTestHad + (int)(n * 7919L % rpTestMany), rpTestHad + rpTestMany, rpTestWide, random);
+            var place = RpTestPlace(rpTestHad + RpTestIndex(rpTestN++, rpTestMany), rpTestHad + rpTestMany, rpTestWide, random);
             if(RpTestFloor(rpTestAt, place) is not { } spot) { rpTestOut++; continue; }
             var why = "Too many props around."; var slot = RpTestFree();
             if(slot == 0 || props.Equip(me.Address, -1, type, plainModels.Enabled ? .5f + .25f * random.Next(3) : .45f + .55f * random.NextSingle(), out why, slot) is not { } item) { Say($"[Slappy & Grabby] prop test stopped: {why}"); rpTestNext.Clear(); return; }

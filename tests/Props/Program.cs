@@ -70,6 +70,7 @@ internal static unsafe class Program {
         SharedRoom();
         OffersGone();
         TestPropsGone();
+        TestPropPlaces();
         typeof(Program).GetMethod(nameof(DyeRows), Headless.Any)!.MakeGenericMethod(Headless.Dll.GetType("SlappyProps.PropRig", true)!).Invoke(null, null);
         // (the one failure is made)
         foreach(var e in h.Errors.Where(e => e.Contains("props]") && !e.Contains("one's put away"))) Check(false, e[..Math.Min(e.Length, 1500)]);
@@ -704,6 +705,14 @@ internal static unsafe class Program {
         Do("propsFrame.Room.Step");
         Check(!tested() && Items.Length == 1, "prop test, the one picked up is an ordinary prop now");
         Clear();
+    }
+
+    private static void TestPropPlaces() {
+        var index = Headless.Kind("PropBench")!.GetMethod("RpTestIndex", Headless.Any)!.CreateDelegate<Func<int, int, int>>();
+        foreach(var many in new[] { 7919, 10000 }) {
+            var places = Enumerable.Range(0, many);
+            Check(places.Select(n => index(n, many)).Order().SequenceEqual(places), $"prop test, each of {many} places used once");
+        }
     }
 
     // (the table is a span, so the call needs a delegate with the plugin's own rig type)
