@@ -34,23 +34,26 @@ internal sealed class PassedOut(Settings config, RpTipsy tipsy, int tipsySeed, D
     // ---------------------------------------------------------------- who's out: asked by whoever has to know, on any thread
 
     /// <summary>All of it at one moment, never changed again: another one takes its place.</summary>
-    private sealed record Cold(HashSet<nint> Who, bool Me);
+    private sealed class Cold(HashSet<nint> shown, bool me) {
+        private readonly HashSet<nint> who = shown;
+        internal bool Me => me;
+        internal bool Has(nint one) => who.Contains(one);
+        internal bool Same(Dictionary<nint, OutBody> now, bool meNow) {
+            if(me != meNow || who.Count != now.Count) return false;
+            foreach(var (one, _) in now) if(!who.Contains(one)) return false;
+            return true;
+        }
+    }
     private static readonly Cold nobody = new(new(), false);
     private static volatile Cold cold = nobody;
 
     /// <summary>Out cold, or on the way there or back: nothing's started with them, nothing goes on - no DPS, no kiss, nothing below a shoulder or a hand.</summary>
-    internal static bool Is(nint who) => cold.Who.Contains(who);
+    internal static bool Is(nint who) => cold.Has(who);
     /// <summary>...and you: then nothing with anyone.</summary>
     internal static bool Me => cold.Me;
 
     private static void Tell(Dictionary<nint, OutBody> shown, bool me) {
-        if(cold.Me == me && Same(cold.Who, shown)) return;
-        cold = shown.Count == 0 && !me ? nobody : new([.. shown.Keys], me);
-    }
-    private static bool Same(HashSet<nint> who, Dictionary<nint, OutBody> shown) {
-        if(who.Count != shown.Count) return false;
-        foreach(var (one, _) in shown) if(!who.Contains(one)) return false;
-        return true;
+        if(!cold.Same(shown, me)) cold = shown.Count == 0 && !me ? nobody : new([.. shown.Keys], me);
     }
 
     // ---------------------------------------------------------------- yours, and everyone's
