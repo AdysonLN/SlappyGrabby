@@ -39,6 +39,14 @@ internal static class GameCamera {
         return manager != null ? manager->GetActiveCamera() : null;
     }
 
+    /// <summary>That address is one of the cameras the game has now. One kept from before that isn't: neither read nor written to.</summary>
+    internal static unsafe bool IsOne(nint camera) {
+        var manager = CameraManager.Instance();
+        if(manager == null) return false;
+        fixed(void* cameras = manager->Cameras) return IsOne(camera, new ReadOnlySpan<nint>(cameras, manager->Cameras.Length));
+    }
+    internal static bool IsOne(nint camera, ReadOnlySpan<nint> cameras) => camera != 0 && cameras.Contains(camera);
+
     internal static unsafe bool FirstPerson() {
         var camera = Active();
         return camera != null && camera->ControlMode is CameraControlMode.FirstPerson or CameraControlMode.LockonFirstPerson or CameraControlMode.FirstPersonUnk;
@@ -48,4 +56,8 @@ internal static class GameCamera {
     /// Cammy finds them (ClientStructs' own "FoV" isn't the one the game zooms).</summary>
     internal static unsafe ref float CamFov(Camera* camera, int which) =>
         ref *(float*)((byte*)camera + 0x130 + which * 4);
+
+    /// <summary>What's there now, least and most, are fields of view. Not: they stand somewhere else since a game patch, and nothing's written there.</summary>
+    internal static unsafe bool FovThere(Camera* camera) => IsFov(CamFov(camera, 0)) && IsFov(CamFov(camera, 1)) && IsFov(CamFov(camera, 2));
+    internal static bool IsFov(float fov) => fov is >= 0.01f and <= 3;   // (radians. The game's own: 0.69 to 0.78; a camera plugin's go further)
 }

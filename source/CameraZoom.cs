@@ -13,7 +13,8 @@ internal sealed unsafe class CameraZoom(Func<bool> phoneHas, Func<double> time) 
     // held still
     private nint on;                                  // (the camera it's held on. 0: none)
     private float least, most, held;
-    private float fovLeast, fovMost, fovHeld = float.NaN;
+    private (float Least, float Most, float Held)? fov;   // (null: it can't be told)
+    private bool fovSaid;
     private double overAt = double.NegativeInfinity;
     // put back
     private double turnedAt = double.NegativeInfinity;
@@ -38,24 +39,29 @@ internal sealed unsafe class CameraZoom(Func<bool> phoneHas, Func<double> time) 
             on = (nint)camera;
             held = camera->Distance;
             // (and its field of view: the wheel zooms that too, once the camera's as near as it goes)
-            fovLeast = CamFov(camera, 1); fovMost = CamFov(camera, 2);
-            fovHeld = CamFov(camera, 0);
+            fov = GameCamera.FovThere(camera) ? (CamFov(camera, 1), CamFov(camera, 2), CamFov(camera, 0)) : null;
+            if(fov == null && !fovSaid) {
+                fovSaid = true;
+                Log.Warning($"[camera] its field of view isn't where it was ({CamFov(camera, 0)}, {CamFov(camera, 1)} to {CamFov(camera, 2)}): left alone, only its distance is held");
+            }
         }
         // (where it was when held: kept there - the far / near limits, and the zoom itself and where it's easing to)
         camera->MinDistance = camera->MaxDistance = held;
         camera->Distance = camera->InterpDistance = held;
-        if(float.IsFinite(fovHeld) && fovHeld > 0) CamFov(camera, 1) = CamFov(camera, 2) = CamFov(camera, 0) = fovHeld;
+        if(fov is { } view && GameCamera.FovThere(camera)) CamFov(camera, 1) = CamFov(camera, 2) = CamFov(camera, 0) = view.Held;
     }
 
     /// <summary>Not held any more: its limits as they were.</summary>
     internal void LetGo() {
         if(on == 0) return;
-        // (the camera it was held on, put back as it was - another one in front since (GPose, a cutscene): that one still;
-        // the cameras are the camera manager's own, never freed)
-        var camera = (Camera*)on;
+        // (the camera it was held on, put back as it was - another one in front since (GPose, a cutscene): that one still.
+        // They're the camera manager's own and none has been seen to go, but nothing says so: one it hasn't got now is left alone)
+        var was = on;
         on = 0;
+        if(!GameCamera.IsOne(was)) return;
+        var camera = (Camera*)was;
         camera->MinDistance = least; camera->MaxDistance = most;
-        if(float.IsFinite(fovHeld) && fovHeld > 0) { CamFov(camera, 1) = fovLeast; CamFov(camera, 2) = fovMost; }
+        if(fov is { } view && GameCamera.FovThere(camera)) { CamFov(camera, 1) = view.Least; CamFov(camera, 2) = view.Most; }
     }
 
     // ---- the game zooms on the wheel too: where the camera was before a turn of it is put back for a moment after
