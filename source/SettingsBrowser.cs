@@ -20,6 +20,7 @@ public sealed partial class Plugin {
         private readonly Dictionary<int,bool> detailChanges = new();
         private bool savePending, dpsUnavailable, honorificRuns;
         private readonly ToySettings toySettings = new();
+        private HonorificPage? honorificPage;
 
         internal void FlushChanges() {
             if(!savePending && !navigationChanged) return;
@@ -464,8 +465,9 @@ public sealed partial class Plugin {
             switch(o.Id) {
                 case "Layers": return Undress(c);
                 case "Devices": return toySettings.DrawToys(c, plugin.ownToys, UiScale, UiToggle);
-                case "HonorificStats": return HonorificEditor(c, plugin.honorificTitle, ref showAdultStats,
-                    PageColour(Page.Walking), PageColour(Page.DPS), statNumbers.AsSpan(^TitleStats.Length));
+                case "HonorificStats":
+                    honorificPage ??= new HonorificPage(plugin.honorificTitle);
+                    return honorificPage.Draw(c, ref showAdultStats, PageColour(Page.Walking), PageColour(Page.DPS), statNumbers.AsSpan(^TitleStats.Length));
                 case "Stats":
                     if(search.Length != 0 || modified || Current == Page.Favorites)
                         if(ToolButton("Open in separate window",FontAwesomeIcon.ExternalLinkAlt,ImGui.GetContentRegionAvail().X,PageColour(Page.Stats))) OpenStats();

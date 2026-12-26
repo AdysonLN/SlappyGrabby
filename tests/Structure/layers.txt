@@ -789,6 +789,7 @@
   DpsReset
   DpsSoundRows
   HiddenNamePlates
+  HonorificPage
   IpcFields
   JiggleSync
   PerfWindowView
@@ -829,7 +830,6 @@
   DpsSearch.cs
   DpsWindows.cs
   HoldHandsWindow.cs
-  HonorificPage.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs
