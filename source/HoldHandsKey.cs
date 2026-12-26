@@ -115,7 +115,7 @@ public sealed partial class Plugin {
             holdHandsJoined = false;
             // (the leash carried: the key clips it on them instead - let go of the key, it's unclipped, back in your hands)
             if(leashCarry && pick != 0 && !MyLeashOn(pick)) { StartLeashReach(pick); return; }
-            if(pick != 0 && RemoteFor(pick) is { } askedPair && !HandsAgreed(askedPair))
+            if(pick != 0 && RemoteFor(pick) is { } askedPair && !consents.HandsAgreed(askedPair))
                 Say($"[Slappy & Grabby] asked {NameOf(pick)} to hold hands - waiting for them to accept.");
             if(holdHandsWith == 0) Log.Trace("hold hands", "key held - nobody to hold hands with in 5 m");
             else Log.Trace("hold hands", $"key held - holding hands with {Who(holdHandsWith)}");

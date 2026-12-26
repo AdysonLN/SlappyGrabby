@@ -87,28 +87,6 @@ public sealed partial class Plugin {
     private readonly List<string> fightStrikeOn = new();
     private readonly Dictionary<string, double> fightStruckAt = new();   // (when you last landed a hit on each: their knock-out soon after is yours - a kill)
     private readonly Dictionary<string, RemotePlayer> fightByIdent = new();
-    private string fightAsking = string.Empty;
-    private double fightAskedAt;
-    private readonly Dictionary<string, DateTime> fightDenied = new();
-
-    private bool FightAsked => fightAsking.Length > 0;
-    private bool FightToldNo(string uid) => fightDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow;
-
-    private void AskFight(RemotePlayer remote, double now) {
-        if(!FightAsked) (fightAsking, fightAskedAt) = (remote.Uid, now);
-        else if(fightAsking != remote.Uid) remote.Fight.InvitedAt = now;
-    }
-
-    private RemotePlayer? FightInvitation(double now) {
-        if(!FightAsked) return null;
-        if(!remotes.TryGetValue(fightAsking, out var remote) || remote.Owner == 0 || now - fightAskedAt > 30 || !remote.Fight.In) {
-            EndFightAsk();
-            return null;
-        }
-        return remote;
-    }
-
-    private void EndFightAsk() => fightAsking = string.Empty;
 
     private readonly List<(nint Actor, string Text, uint Colour, double At, float Size)> fightNumbers = new();
 
@@ -306,12 +284,12 @@ public sealed partial class Plugin {
             fightMe.Down = false;
             FightEnd("the fight's over - not in a duty, PvP, combat or GPose.");
         }
-        if(self == null) { EndFightAsk(); return; }
+        if(self == null) { consents.EndFightAsk(); return; }
         var mine = MyIdent();
 
         // who's who (their character's hash -> the pair)
         fightByIdent.Clear();
-        var anyFighting = FightActive || FightAsked;
+        var anyFighting = FightActive || consents.FightAsked;
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             if(!anyFighting && !remote.Fight.In) continue;
@@ -414,13 +392,13 @@ public sealed partial class Plugin {
         if(fightLeaveAt >= 0 && now >= fightLeaveAt) FightEnd("you're back on your feet - the fight's over for you.");
 
         // (the next who's invited you, once the one before is answered)
-        if(!FightAsked && !fightMe.Down && fightLeaveAt < 0)
+        if(!consents.FightAsked && !fightMe.Down && fightLeaveAt < 0)
             foreach(var remote in remotes.Values)
                 if(remote.Fight.InvitedAt > 0) {
                     var late = now - remote.Fight.InvitedAt > 30 || !remote.Fight.In || remote.Owner == 0 || (IdentOf(remote.Owner) is { Length: > 0 } them && fightGroup.ContainsKey(them));
                     remote.Fight.InvitedAt = -100;
                     if(late) continue;
-                    AskFight(remote, now);
+                    consents.AskFight(remote, now);
                     break;
                 }
         UpdateFightAsk(now);
@@ -637,9 +615,9 @@ public sealed partial class Plugin {
            inv[0].NumInt32(out var invites) && inv[1].ValueKind == JsonValueKind.String) {
             var to = inv[1].GetString() ?? string.Empty;
             if(invites != f.InviteCount && to.Length > 0 && to == mine && !inMine && !fightMe.Down && fightLeaveAt < 0 &&
-               !FightToldNo(remote.Uid) &&
+               !consents.FightToldNo(remote.Uid) &&
                !NoFollowHere && !Client.IsGPosing) {
-                AskFight(remote, now);
+                consents.AskFight(remote, now);
             }
             f.InviteCount = invites;
         }

@@ -789,7 +789,7 @@ public sealed partial class Plugin {
             }
             // a pair holds your hand: on your leash (their hand lets go of yours when they hear it)
             foreach(var remote in remotes.Values) {
-                if(remote.Owner == 0 || !HoldsMyHandOnly(remote, self.Address) || !HandsAgreed(remote)) continue;
+                if(remote.Owner == 0 || !HoldsMyHandOnly(remote, self.Address) || !consents.HandsAgreed(remote)) continue;
                 AttachLeash(PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner);
                 return;
             }
@@ -838,7 +838,7 @@ public sealed partial class Plugin {
         RenumberLeashes();
         leashCarry = false;
         leashCarryBalloon = false;
-        if(RemoteFor(who) != null && !LeashAcceptedBy(who)) SayLeashWaiting(who);   // (a pair: asked first - LeashConsent.cs)
+        if(RemoteFor(who) != null && !consents.LeashAcceptedBy(who)) consents.SayLeashWaiting(who);   // (a pair: asked first - LeashConsent.cs)
         else Say($"[Slappy & Grabby] {NameOf(who)} is on your leash ({leashLines.Count} on) - /slappy leash for another one.");
         SayIfNoLeashMinion(self.Address, who);
         Log.Information($"[leash] clipped on - {Who(who)} ({(side == 0 ? "left" : "right")} hand)");
@@ -862,7 +862,7 @@ public sealed partial class Plugin {
             // (event NPCs are the game's own client-side objects - their indices are past 200, so no index limit here)
             if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || LeashLineOf(obj.Address) != null) continue;
             if(obj.ObjectKind is not (ObjectKind.Pc or ObjectKind.EventNpc or ObjectKind.BattleNpc) && !IsHumanizedPet(obj.Address)) continue;
-            if(Vector3.Distance(obj.Position, self.Position) > LeashClickRange || !Allowed(obj) || !Leashable(obj)) continue;   // (players: pairs only - LeashConsent.cs)
+            if(Vector3.Distance(obj.Position, self.Position) > LeashClickRange || !Allowed(obj) || !consents.Leashable(obj)) continue;   // (players: pairs only - LeashConsent.cs)
             if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach) continue;   // (only someone close enough to reach)
             // anywhere on them: over their body (its bones, as thick as the body / the limbs are) - or round the throat
             var distance = BodyUnderMouse(obj.Address, mouse) * bestStart;

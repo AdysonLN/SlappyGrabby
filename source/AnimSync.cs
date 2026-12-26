@@ -206,7 +206,7 @@ public sealed partial class Plugin {
             asked = true;
             var name = NameOf(owner);
             var message = $"wants to play \"{told.Title}\" with you.{(ends ? $" This ends {AnimQuoted(animMine!.Title)}." : string.Empty)}";
-            switch(ConsentPrompt("anim", r, name, message, told.Token == 0 ? 1 : told.Token)) {
+            switch(consents.ConsentPrompt("anim", r, name, message, told.Token == 0 ? 1 : told.Token)) {
                 case ConsentChoice.Always:
                     if(config.SyncPairs.Find(p => p.Uid == r.Uid) is { } pair) pair.AnimSync = Settings.EmotePolicy.Allow;
                     else if(AutoPrefMakeForUid(r.Uid, name) is { } pref) pref.AnimSync = Settings.EmotePolicy.Allow;

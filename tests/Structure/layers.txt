@@ -762,6 +762,7 @@
   CharacterStatus
   CommandTable
   CommandWords
+  Consents
   CrowdList
   DangleWindow
   DpsReset
@@ -797,13 +798,10 @@
   CodeTrust.cs
   CommandKeys.cs
   Commands.cs
-  ConsentPrompt.cs
-  ConsentRules.cs
   DevWindow.cs
   DpsDev.cs
   DpsSearch.cs
   DpsWindows.cs
-  HandConsent.cs
   HoldHandsWindow.cs
   HonorificPage.cs
   IntroWindow.cs
@@ -815,7 +813,6 @@
   KeyCombos.cs
   KeyConditions.cs
   KnownCodes.cs
-  LeashConsent.cs
   LeashWindow.cs
   OnlineCount.cs
   OptionsWindow.cs

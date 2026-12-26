@@ -217,7 +217,7 @@ public sealed partial class Plugin {
         Log.Act("pairs", $"an auto-pair {(paused ? "paused" : "resumed")}");
         if(paused) {
             foreach(var uid in autoPairUids)
-                if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) { ForgetPeer(uid); ForgetOnce(uid); }
+                if(AutoOnly(uid) && syncPeers.TryGetValue(uid, out var peer) && peer.Ident == pref.Ident) { ForgetPeer(uid); consents.ForgetOnce(uid); }
         }
         autoAskedAt = default;
     }

@@ -181,14 +181,7 @@ public sealed partial class Plugin {
     private readonly List<MyDps> myDps = new();
     /// <summary>Someone in one of yours is out of sight, or their yes gone, a moment: kept (DpsLinks.GraceSeconds).</summary>
     private bool DpsLostOne => myDps.Exists(m => m.GoneSince >= 0 || m.LostSince >= 0);
-    // (consent, as whoever it's done to)
-    private readonly HashSet<string> dpsOnce = new();
-    private readonly Dictionary<string, DateTime> dpsDenied = new();
-    // (one you ended that they'd started: told no only till their game's ended it - then free to start again at once)
-    private readonly HashSet<string> dpsEndedSoft = new();
-    private const double DpsEndHoldSeconds = 8;
     private bool lineUpAnal;   // (the one being lined up: on the butthole)
-    private string dpsAsking = string.Empty;
     // (each of your spots takes one at a time, and your shaft goes one place: who's in which / has it, as last worked
     // out - 0: a pair out of sight a moment)
     private Dictionary<int, nint> dpsHeld = new();
@@ -495,12 +488,6 @@ public sealed partial class Plugin {
     private string Occupant(nint who, bool shaft = false) =>
         who == 0 ? "someone" : who == (Objects.LocalPlayer?.Address ?? 0) ? (shaft ? "your own hand" : "your own") : NameOf(who);
 
-    /// <summary>Anything of this side's is with that one.</summary>
-    private static bool DpsLinked(DpsSide side, string with) {
-        foreach(var link in side.Links) if(link.To == with) return true;
-        return false;
-    }
-
     /// <summary>What's no longer going with you isn't said any more: told again if it starts again.</summary>
     private static void DpsSaidStill(DpsSide side, string mine) =>
         side.Said.RemoveWhere(k => !side.Links.Exists(l => l.To == mine && DpsSide.SaidAs(l.Hole, l.Bottom) == k));
@@ -556,7 +543,7 @@ public sealed partial class Plugin {
         }
         if(myDps.FirstOrDefault(m => (m.Target == other || PairOfCopy(other) == m.Target) && m.Hole == which && m.Bottom == bottom) is { } mine) { DpsStop(mine, "stopped."); return; }
         if(RemoteFor(other) is { } remote) {
-            EndDpsConsent(remote.Uid, toy: false);
+            consents.EndDpsConsent(remote.Uid, toy: false);
             Say("[Slappy & Grabby] DPS stopped.");
         }
     }
@@ -582,44 +569,20 @@ public sealed partial class Plugin {
             // (their DPS with you - or their toy in you)
             var toy = ToyInMe(remote, mine);
             if(!toy && !remote.Dps.Links.Any(l => l.To == mine)) continue;
-            EndDpsConsent(remote.Uid, toy);
+            consents.EndDpsConsent(remote.Uid, toy);
             any = true;
         }
         if(any) Say("[Slappy & Grabby] DPS stopped.");
         // (the toy remotes too: yours on someone, and a pair's on you - else their next level sets your toys going again)
         if(remoteSession != null) RemoteStop("stopped.");
-        foreach(var (uid, side) in remoteToySides) if(side.To == mine && mine.Length > 0) RemoteToyEndFor(uid);
-    }
-
-    private void EndDpsConsent(string uid, bool toy) {
-        if(toy) toyOnce.Remove(uid);
-        dpsDenied[uid] = DateTime.UtcNow.AddSeconds(DpsEndHoldSeconds);
-        dpsEndedSoft.Add(uid);
-        dpsOnce.Remove(uid);
-    }
-
-    // (ones you ended: their game's dropped it - the no's over, they can start one again right away)
-    private void CheckEndedDps(string mine) {
-        foreach(var uid in dpsEndedSoft) {
-            var still = remotes.TryGetValue(uid, out var r) && DpsLinked(r.Dps, mine);
-            if(!still) dpsDenied.Remove(uid);
-            if(!still || !DpsToldNo(uid)) dpsEndedSoft.Remove(uid);
-        }
-    }
-
-    private void EndDpsAsk() => dpsAsking = string.Empty;
-
-    private void CheckDpsRequests(string mine, string asking) {
-        foreach(var uid in dpsOnce) if(!OnceOn('d', uid, remotes.TryGetValue(uid, out var r) && DpsLinked(r.Dps, mine))) dpsOnce.Remove(uid);
-        if(dpsOnceFor.Count > 0) dpsOnceFor.RemoveWhere(d => !dpsOnce.Contains(d.Uid));
-        dpsAsking = asking;
+        foreach(var (uid, side) in remoteToySides) if(side.To == mine && mine.Length > 0) consents.RemoteToyEndFor(uid);
     }
 
     // ---------------------------------------------------------------- every frame (UI)
 
     private void UpdateDps() {
         var now = clock.Elapsed.TotalSeconds;
-        if(Objects.LocalPlayer is not { } self) { scene.Publish(DpsLinks.None); EndDpsAsk(); dpsHeld.Clear(); return; }
+        if(Objects.LocalPlayer is not { } self) { scene.Publish(DpsLinks.None); consents.EndDpsAsk(); dpsHeld.Clear(); return; }
         var mine = MyIdent();
         using var lent3 = Spare.List(out List<(nint, nint, int, DpsHole)> active);
         using var lent4 = Spare.Set(out HashSet<(nint From, nint On, int Which)> analNow);
@@ -635,7 +598,7 @@ public sealed partial class Plugin {
         if(!off && !small) {
             foreach(var remote in remotes.Values) {
                 // (not said yes to - in sight or not: not in with you, so back again it's new)
-                if(!DpsAccepted(remote.Uid)) { remote.Dps.Said.Clear(); continue; }
+                if(!consents.DpsAccepted(remote.Uid)) { remote.Dps.Said.Clear(); continue; }
                 if(remote.Owner != 0 && DrawnLalafell(remote.Owner)) continue;
                 // (yours into theirs: only while their spot's set up - DPS off there, nothing of yours is in it)
                 foreach(var (to, hole, bottom) in remote.Dps.Links)
@@ -709,7 +672,7 @@ public sealed partial class Plugin {
         }
 
         // the pairs': each one's with you (if you said yes) or with another pair (if that one did)
-        CheckEndedDps(mine);
+        consents.CheckEndedDps(mine);
         var asking = string.Empty;
         var askingHole = 0;
         var askingBottom = false;
@@ -724,8 +687,8 @@ public sealed partial class Plugin {
                         // (theirs into your spot, or yours into theirs - someone else in it, or with yours: turned away, not
                         // asked; DpsState tells them)
                         if(DpsTurnedAway(occupied, remote, hole, bottom)) continue;
-                        if(!DpsAcceptedFor(remote, hole, bottom)) {
-                            if(DpsCanAsk(remote.Uid, asking)) (asking, askingHole, askingBottom) = (remote.Uid, hole, bottom);
+                        if(!consents.DpsAcceptedFor(remote, hole, bottom)) {
+                            if(consents.DpsCanAsk(remote.Uid, asking)) (asking, askingHole, askingBottom) = (remote.Uid, hole, bottom);
                             continue;
                         }
                         // (their "top": theirs into yours; their "bottom": yours into theirs)
@@ -801,7 +764,7 @@ public sealed partial class Plugin {
         using var lentGoing = Spare.Set(out HashSet<nint> going);
         foreach(var (shaft, _, _, _) in active) going.Add(shaft);
         dpsBender.KeepOnly(going);
-        CheckDpsRequests(mine, asking);
+        consents.CheckDpsRequests(mine, asking);
         dpsHeld = Spare.Same(dpsHeld, occupied);
         if(asking.Length > 0) DrawDpsPrompt(asking, askingHole, askingBottom);
         if(dpsLiveAsks.Count > 0) UpdateDpsLiveAsks();
@@ -811,25 +774,10 @@ public sealed partial class Plugin {
         if(show != 0) DrawDpsMarkers(SceneMode ? HoleActor : self.Address, show, SceneMode ? EditingSettings : config);
     }
 
-    /// <summary>A pair allowed to do DPS things to you - milk you by hand, bring you to climax by Grab Tits: their
-    /// DPS allowed (always, or by default), or a DPS between you two going now (said yes to).</summary>
-    private bool DpsOkFrom(RemotePlayer remote) {
-        if(PassedOut.Me) return false;   // (passed out: none of it - RpPassOut.cs)
-        if(remote.Owner == 0 || SelfActor() is not { } self) return false;
-        if(DpsToldNo(remote.Uid)) return false;
-        return scene.Dps.Between(remote.Owner, self.Address) || DpsTicked(remote.Uid);
-    }
-
-    private bool DpsAccepted(string uid) => !PassedOut.Me && !DpsToldNo(uid) && (dpsOnce.Contains(uid) || DpsTicked(uid));
-
-    // (stay with the same pair, and the first spot they asked about)
-    private bool DpsCanAsk(string uid, string asking) =>
-        !DpsToldNo(uid) && (asking.Length == 0 || (uid == dpsAsking && asking != dpsAsking));
-
     private void DrawDpsPrompt(string uid, int dpsAskingHole, bool dpsAskingBottom) {
         if(!remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
-        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { DenyConsent(ConsentKind.Dps, uid); return; }
+        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { consents.DenyConsent(ConsentKind.Dps, uid); return; }
         string message;
         var spotName = DpsNames[Math.Clamp(dpsAskingHole, 0, DpsNames.Length - 1)];
         // (the mouth, a hand on the butthole)
@@ -845,15 +793,8 @@ public sealed partial class Plugin {
         else if(DpsHand(dpsAskingHole) && FingeredInWords(dpsAskingBottom ? (SelfActor()?.Address ?? 0) : remote.Owner))
             message = dpsAskingBottom ? $"wants to finger you with their {spotName}." : $"wants you to finger them with your {spotName}.";
         else message = dpsAskingBottom ? $"wants yours in their {spotName}." : $"wants to put theirs in your {spotName}.";
-        var answer = ConsentPrompt("dps", remote, name, message);
-        RecordDpsConsent(remote, answer, name, dpsAskingHole, dpsAskingBottom);
-    }
-
-    private void RecordDpsConsent(RemotePlayer remote, ConsentChoice answer, string name, int hole, bool bottom) {
-        RecordConsent(ConsentKind.Dps, answer, remote.Uid, name);
-        // (Always, and nowhere to keep it: this once - to what was asked)
-        if(answer == ConsentChoice.Once || answer == ConsentChoice.Always && dpsOnce.Contains(remote.Uid))
-            dpsOnceFor.Add((remote.Uid, DpsAskKey(remote, hole, bottom), bottom));
+        var answer = consents.ConsentPrompt("dps", remote, name, message);
+        consents.RecordDpsConsent(remote, answer, name, dpsAskingHole, dpsAskingBottom);
     }
 
     // ---------------------------------------------------------------- sync
@@ -910,7 +851,7 @@ public sealed partial class Plugin {
         // (whom you've just said no to - or turned away: their game ends the ask)
         var no = new StateList(text, "dpn");
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && DpsAsksMe(remote, me) && (DpsToldNo(remote.Uid) || AllAway(remote)) && IdentOf(remote.Owner) is { Length: > 0 } ident)
+            if(remote.Owner != 0 && DpsAsksMe(remote, me) && (consents.DpsToldNo(remote.Uid) || AllAway(remote)) && IdentOf(remote.Owner) is { Length: > 0 } ident)
                 no.Name(ident);
         no.End();
         // (whom you've said yes to, of those asking now)
@@ -922,7 +863,7 @@ public sealed partial class Plugin {
         var waits = new StateList(text, "dpw");
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || !DpsAsksMe(remote, me, true) || AllAway(remote) || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
-            foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && !DpsAcceptedFor(remote, hole, bottom)) Spot(waits.Next(), ident, hole, bottom);
+            foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && !consents.DpsAcceptedFor(remote, hole, bottom)) Spot(waits.Next(), ident, hole, bottom);
         }
         waits.End();
         var away = new StateList(text, "dpt");
@@ -937,7 +878,7 @@ public sealed partial class Plugin {
     /// <summary>Something of theirs is with you.</summary>
     /// <param name="accepted">...that you've said yes to.</param>
     private bool DpsAsksMe(RemotePlayer remote, string me, bool accepted = false) {
-        foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && (!accepted || DpsAcceptedFor(remote, hole, bottom))) return true;
+        foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && (!accepted || consents.DpsAcceptedFor(remote, hole, bottom))) return true;
         return false;
     }
 

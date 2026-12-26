@@ -238,7 +238,7 @@ public sealed partial class Plugin {
         toyInHand[0] = toyInHand[1] = -1;
         toyMotionLatched = false;
         toyAskSent = string.Empty;
-        ClearToyConsent();
+        consents.ClearToyConsent();
         toyboxNow = Array.Empty<(nint, bool, ToyHeld)>();
         toyTargetsNow = Array.Empty<(nint, int)>();
         toyTakenNow = Array.Empty<(nint, int)>();
@@ -341,7 +341,7 @@ public sealed partial class Plugin {
                     if(Toys[sent.Kind].Form == ToyForm.Wand && Root(remote.Owner, out var holderAt, out _, out _)) {
                         using var lentFeelers = Spare.List(out List<nint> feelers);
                         feelers.Add(remote.Owner);
-                        if(me != null && !SelfLalafell && ToyOkFrom(remote)) feelers.Add(me.Address);
+                        if(me != null && !SelfLalafell && consents.ToyOkFrom(remote)) feelers.Add(me.Address);
                         foreach(var other in remotes.Values)
                             if(other != remote && other.Owner != 0 && ObjectAlive(other.Owner) && !DrawnLalafell(other.Owner) && ToyTargetAllowed(remote, other.Owner)) feelers.Add(other.Owner);
                         foreach(var (npc, npcAt) in npcs) if(Vector3.Distance(npcAt, holderAt) <= 4f) feelers.Add(npc);
@@ -370,17 +370,6 @@ public sealed partial class Plugin {
     // it's one of them, else the nearest). Asked: yes once (while you hold one), always (their DPS allowed), or no.
 
     private string toyAskSent = string.Empty;   // (yours: who you're asking - an ident)
-    private readonly HashSet<string> toyOnce = new();   // (said yes once: while they hold one)
-
-    /// <summary>A pair who may use their toys on you: allowed DPS with you, or said yes to once.</summary>
-    private bool ToyOkFrom(RemotePlayer remote) =>
-        DpsOkFrom(remote) || (!PassedOut.Me && toyOnce.Contains(remote.Uid) && !DpsToldNo(remote.Uid));
-
-    private void KeepToyOnce() {
-        if(toyOnce.Count > 0) toyOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || r.Owner == 0 || (r.Toys.Toybox[0] == null && r.Toys.Toybox[1] == null));
-    }
-
-    private void ClearToyConsent() => toyOnce.Clear();
 
     private void ToyAsks(Dalamud.Game.ClientState.Objects.Types.IGameObject? me, bool on) {
         // (yours: Motion on near a pair who hasn't let you)
@@ -398,14 +387,14 @@ public sealed partial class Plugin {
         }
         toyAskSent = ask;
         // (theirs: asking you)
-        KeepToyOnce();
+        consents.KeepToyOnce();
         var asking = string.Empty;
         if(config.Enabled && config.DpsOn && !SelfLalafell && me != null) {
             var mine = MyIdent();
             foreach(var remote in remotes.Values) {
                 if(remote.Owner == 0) continue;
-                if(ToyOkFrom(remote)) continue;
-                if(asking.Length == 0 && remote.Toys.ToyAskTo == mine && !DrawnLalafell(remote.Owner) && !DpsToldNo(remote.Uid)) asking = remote.Uid;
+                if(consents.ToyOkFrom(remote)) continue;
+                if(asking.Length == 0 && remote.Toys.ToyAskTo == mine && !DrawnLalafell(remote.Owner) && !consents.DpsToldNo(remote.Uid)) asking = remote.Uid;
             }
         }
         if(asking.Length > 0) DrawToyAskPrompt(asking);
@@ -413,10 +402,10 @@ public sealed partial class Plugin {
 
     private void DrawToyAskPrompt(string uid) {
         if(!remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
-        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { DenyConsent(ConsentKind.Toy, uid); return; }
+        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { consents.DenyConsent(ConsentKind.Toy, uid); return; }
         var name = NameOf(remote.Owner);
-        var answer = ConsentPrompt("toy", remote, name, "wants to use a toy on you.", extra: AlwaysIsDps);
-        RecordConsent(ConsentKind.Toy, answer, uid, name);
+        var answer = consents.ConsentPrompt("toy", remote, name, "wants to use a toy on you.", extra: AlwaysIsDps);
+        consents.RecordConsent(ConsentKind.Toy, answer, uid, name);
     }
 
     private void AddToyTargets(List<(nint, int)> targets, nint who) {
@@ -439,7 +428,7 @@ public sealed partial class Plugin {
     private bool ToyTargetAllowed(RemotePlayer giver, nint target) {
         if(PassedOut.Is(target)) return false;
         if(target == giver.Owner) return true;
-        if(SelfActor() is { } me && target == me.Address) return ToyOkFrom(giver);
+        if(SelfActor() is { } me && target == me.Address) return consents.ToyOkFrom(giver);
         var giverIdent = IdentOf(giver.Owner);
         foreach(var remote in remotes.Values)
             if(remote.Owner == target) return giverIdent.Length > 0 && (remote.Toys.ToyboxOk.Contains(giverIdent) || remote.Dps.Accepts.Contains(giverIdent) || scene.Dps.Between(giver.Owner, target));
@@ -1814,7 +1803,7 @@ public sealed partial class Plugin {
         var ok = new StringBuilder();
         var count = 0;
         foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || count >= 16 || !ToyOkFrom(remote) || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
+            if(remote.Owner == 0 || count >= 16 || !consents.ToyOkFrom(remote) || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
             ok.Append(ok.Length == 0 ? "\"" : ",\"").Append(ident).Append('"');
             count++;
         }

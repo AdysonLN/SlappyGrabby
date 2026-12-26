@@ -95,7 +95,7 @@ public sealed partial class Plugin {
         // (somebody under the mouse, nearer than what's behind them: at them, just there)
         var them = on == null && CameraPosition(out var eye) ? RpPersonUnder(me.Address, eye, SafeNormal(under.At - eye, Vector3.UnitZ), Vector3.Distance(eye, under.At), p.Rig.Kind == "ball") : default;
         var plays = PropScene.Plays(p); var goal = plays ? RpGoalUnder(p, mouse, them.Who, io.KeyShift) : default;
-        if(goal.What != RpAt.Spot) (on, them) = (null, default); else if(them.Who != 0 && plays && TouchRefused(them.Who)) them = default;
+        if(goal.What != RpAt.Spot) (on, them) = (null, default); else if(them.Who != 0 && plays && consents.TouchRefused(them.Who)) them = default;
         var to = goal.What != RpAt.Spot ? goal.At : on != null ? RpMiddle(on.P, RpShape(on.P)!, on.P.Grip) : them.Who != 0 ? them.At : under.At + under.Normal * MathF.Min(shape.Far * .5f, .07f);
         var mark = RpMarkOf(goal, at); if(goal.What is RpAt.Hoop or RpAt.Board) to = mark.At;
         // (further than an arm throws: as far as that, that way)

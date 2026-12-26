@@ -453,7 +453,7 @@ public sealed partial class Plugin {
             // (hands joined - or were a moment ago: a hand swap / re-grip on either side takes a moment, and the walk
             // carries on through it rather than stopping and dropping their copy back to where they really are)
             // (or they're calling you over with their hold hands key - whitelisted only)
-            var calling = lead.Calling && HandsAgreed(remote);
+            var calling = lead.Calling && consents.HandsAgreed(remote);
             if(LeashedBy(remote.Owner)) holdsMine = true;   // (on their leash - accepted: LeashConsent.cs)
             if(holdsMine || IHoldHandOf(remote.Owner)) remote.Walk.JoinedAt = DateTime.UtcNow;
             else if(!calling && (DateTime.UtcNow - remote.Walk.JoinedAt).TotalSeconds > 1.5) { why = "they send where to walk, but your hands aren't joined here"; continue; }
@@ -1039,7 +1039,7 @@ public sealed partial class Plugin {
         }
         // holding a pair's hand, not walked off yet: where they stand (so they turn with you on the spot)
         foreach(var h in hands) {
-            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || led.ContainsKey(h.Actor) || !ObjectAlive(h.Actor) || !IsPair(h.Actor) || !HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
+            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || led.ContainsKey(h.Actor) || !ObjectAlive(h.Actor) || !IsPair(h.Actor) || !consents.HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
             if(text.ToString().Contains(IdentOf(h.Actor))) continue;   // (both hands: once)
             Tell(h.Actor, ((GameObjectStruct*)h.Actor)->Position, HoldsBoth(self.Address, h.Actor), false);
         }

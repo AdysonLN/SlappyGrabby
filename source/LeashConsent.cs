@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
-using Dalamud.Interface.Utility;
 
 namespace GrabbySlappy;
 
@@ -12,15 +11,7 @@ namespace GrabbySlappy;
 // off) or Deny (it comes off, and they can't ask again for a little while). Till you accept, it isn't on you on your
 // screen (nor anyone else's), and you don't walk with it. Not both ways: you whitelisting them doesn't let you leash
 // them. Each side sends whose leashes it accepts ("lk") and whose it just denied ("ln").
-public sealed partial class Plugin {
-    private LeashTune MyTune => new(config.LeashNippleSkinOut, config.LeashCrotchOut, config.LeashCrotchDown, config.LeashRingAlong, config.LeashRingSize, config.LeashMinionOut, config.LeashSize);
-
-    /// <summary>The tuning of whoever holds this leash: yours, a pair's (as they sent it), or the defaults.</summary>
-    private LeashTune TuneFor(nint holder) {
-        if(holder == 0 || (SelfActor() is { } me && me.Address == holder)) return MyTune;
-        return RemoteFor(holder)?.Leashes.Tune ?? DefaultTune;
-    }
-
+internal sealed partial class Consents {
     private readonly HashSet<string> leashOnce = new();                     // accepted once - till it comes off
     private readonly Dictionary<string, DateTime> leashDenied = new();      // denied - not asked again till then
     private readonly Dictionary<string, DateTime> leashOnAt = new();        // (their leash last on you, for "once")
@@ -30,13 +21,13 @@ public sealed partial class Plugin {
     private readonly HashSet<nint> leashWaitSaid = ByAddress.Set();                   // (your leash on a pair: "waiting for them" said)
 
     /// <summary>This pair's grabs and slaps on you are taken (their Touch tick - on unless you took it off).</summary>
-    private bool PairTouchAllowed(string uid) => ConsentFor(uid, static p => p.TouchOk, static a => a.TouchOk, config.DefTouchOk);
+    internal bool PairTouchAllowed(string uid) => ConsentFor(uid, static p => p.TouchOk, static a => a.TouchOk, config.DefTouchOk);
 
     private bool LeashWhitelisted(string uid) => ConsentFor(uid, static p => p.LeashOk, static a => a.LeashOk, config.DefLeashOk);
 
     /// <summary>You accept being on this pair's leash (always, or this once) - or on their balloon's string (Balloon.cs),
     /// agreed as carrying is: your Carry tick, not the leash's.</summary>
-    private bool IAcceptLeash(string uid, bool balloon) {
+    internal bool IAcceptLeash(string uid, bool balloon) {
         if(LeashSlipped(uid) || LeashCrossed(uid)) return false;
         return balloon ? CarryAccepted(uid) || balloonOnce.Contains(uid) : LeashWhitelisted(uid) || leashOnce.Contains(uid);
     }
@@ -44,10 +35,10 @@ public sealed partial class Plugin {
     /// <summary>Each clipped a leash on the other at the same moment, and they took yours: theirs isn't taken, or neither
     /// could move. (On one side only - by the sync codes - or both would turn the other's away, over and over. One of them
     /// in free mode: it leads nobody - both can stay on.)</summary>
-    private bool LeashCrossed(string uid) =>
-        remotes.TryGetValue(uid, out var remote) && remote.Owner != 0 && remote.Leashes.LeashAcceptsMe && string.CompareOrdinal(syncUid, uid) < 0 &&
-        LeashLineOf(remote.Owner) is { } mine && !FreeFor(mine) &&
-        (remote.Leashes.LeashMode != 2 || (MyIdent() is { Length: > 0 } me && remote.Leashes.WantedLeashes.Exists(w => w.To == me && w.Balloon)));
+    internal bool LeashCrossed(string uid) =>
+        remotes.TryGetValue(uid, out var remote) && remote.Owner != 0 && remote.Leashes.LeashAcceptsMe && string.CompareOrdinal(pairs.Uid(), uid) < 0 &&
+        leashes.LeashLineOf(remote.Owner) is { } mine && !leashes.FreeFor(mine) &&
+        (remote.Leashes.LeashMode != 2 || (Presence.MyIdent() is { Length: > 0 } me && remote.Leashes.WantedLeashes.Exists(w => w.To == me && w.Balloon)));
 
     // (slipped off: you let go - their leash isn't taken again for a while, whitelisted or not, whatever their side does)
     private readonly Dictionary<string, DateTime> leashSlipped = new();
@@ -63,7 +54,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Off every pair's leash, on your side at once - not waiting for theirs to unclip. True: you were on one.</summary>
-    private bool SlipLeashes() {
+    internal bool SlipLeashes() {
         onceKept.Clear();   // (nor by way of someone who's just gone, and comes back: ConsentRules.cs)
         var any = false;
         var self = Objects.LocalPlayer?.Address ?? 0;
@@ -74,47 +65,28 @@ public sealed partial class Plugin {
             any |= onMe;
             if(onMe) remote.Leashes.LeashLines = remote.Leashes.LeashLines.Where(l => l.Actor != self).ToList();
         }
-        if(any) { leashedByPair = false; onPairLeash = false; }
+        if(any) leashes.Slipped();
         return any;
     }
 
     /// <summary>Your leash on this one is agreed: a pair who said yes - or not a pair (an NPC, your minion, an actor of yours; the dev test).</summary>
-    private bool LeashAcceptedBy(nint actor) {
-        if(IsCompanion(actor) || LocalOne(actor)) return true;
-        if(RemoteFor(actor) is { } remote) return remote.Leashes.LeashAcceptsMe;
-        return !IsPlayer(actor) || StrangersTest;
+    internal bool LeashAcceptedBy(nint actor) {
+        if(IsCompanion(actor) || around.LocalOne(actor)) return true;
+        if(around.RemoteFor(actor) is { } remote) return remote.Leashes.LeashAcceptsMe;
+        return !around.IsPlayer(actor) || around.StrangersTest();
     }
 
     /// <summary>A pair's leash on someone other than you, shown here: a pair of yours - only if their own plugin says they
     /// take it. Someone you aren't paired with can't be asked: as the one holding it says.</summary>
-    private bool LeashTakenBy(nint actor, WantedLeash w, string holder) => RemoteFor(actor) is { } remote ? remote.Leashes.LeashAccepts.Contains(holder) : w.Ok;
-
-    private bool IsPlayer(nint actor) {
-        var real = PairOfCopy(actor) is var r and not 0 ? r : actor;
-        foreach(var obj in Objects) if(obj.Address == real) return obj.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc;
-        return false;
-    }
+    internal bool LeashTakenBy(nint actor, WantedLeash w, string holder) => around.RemoteFor(actor) is { } remote ? remote.Leashes.LeashAccepts.Contains(holder) : w.Ok;
 
     /// <summary>Can a leash go on this one: NPCs, your own minion, an actor of yours - other players only your pairs (anyone: the dev test).</summary>
-    private bool Leashable(Dalamud.Game.ClientState.Objects.Types.IGameObject obj) =>
-        obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc || IsPair(obj.Address) || LocalOne(obj.Address) || StrangersTest;
-
-    /// <summary>Walking together with this pair is agreed - hand in hand, or on a leash (theirs on you, or yours on them).</summary>
-    private bool WalkAgreed(RemotePlayer remote) {
-        if(HandsAgreed(remote)) return true;
-        if(ICarry(remote) || CarriesMe(remote)) return true;   // (carrying: said yes to - Carry.cs)
-        if(TailDragAgreed(remote)) return true;                 // (dragged by the tail: said yes to as carrying is - TailDrag.cs)
-        if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
-        foreach(var line in remote.Leashes.LeashLines) if(line.Actor == self.Address) return true;   // (only there once you accepted)
-        if(remote.Leashes.LeashAcceptsMe) foreach(var line in leashLines) if(RemoteFor(line.Actor) == remote) return true;
-        return false;
-    }
-
-    private bool WalkAgreedWith(nint actor) => RemoteFor(actor) is { } remote && WalkAgreed(remote);
+    internal bool Leashable(Dalamud.Game.ClientState.Objects.Types.IGameObject obj) =>
+        obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc || around.IsPair(obj.Address) || around.LocalOne(obj.Address) || around.StrangersTest();
 
     /// <summary>Added to your state: whose leashes you accept, whose you just denied (pairs around only).</summary>
-    private void LeashConsentState(StringBuilder text, int without) {
-        var mine = MyIdent();
+    internal void LeashConsentState(StringBuilder text, int without) {
+        var mine = Presence.MyIdent();
         var accepted = new StateList(text, "lk");
         foreach(var r in remotes.Values) if(r.Owner != 0 && LeashAccepted(r, mine) && ConsentSaid(r, without)) accepted.Name(r.Uid);
         accepted.End();
@@ -139,7 +111,7 @@ public sealed partial class Plugin {
         return !onMe && IAcceptLeash(r.Uid, false);
     }
 
-    private void ReceiveLeashConsent(RemotePlayer remote, JsonElement d) {
+    internal void ReceiveLeashConsent(RemotePlayer remote, JsonElement d) {
         static bool Lists(JsonElement d, string name, string uid) {
             if(uid.Length == 0 || !d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return false;
             foreach(var e in list.EnumerateArray()) if(e.ValueKind == JsonValueKind.String && e.GetString() == uid) return true;
@@ -149,38 +121,38 @@ public sealed partial class Plugin {
         if(d.TryGetProperty("lk", out var all) && all.ValueKind == JsonValueKind.Array)
             foreach(var e in all.EnumerateArray())
                 if(remote.Leashes.LeashAccepts.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) remote.Leashes.LeashAccepts.Add(one);
-        var accepts = Lists(d, "lk", syncUid);
+        var accepts = Lists(d, "lk", pairs.Uid());
         if(accepts && !remote.Leashes.LeashAcceptsMe) {
             Log.Information($"[leash] {APair(remote.Uid)} accepted your leash");
-            foreach(var line in leashLines)
-                if(remote.Owner != 0 && RemoteFor(line.Actor) == remote && leashWaitSaid.Remove(line.Actor))
-                    Say($"[Slappy & Grabby] {NameOf(line.Actor)} accepted your leash.");
+            foreach(var line in leashes.Lines)
+                if(remote.Owner != 0 && around.RemoteFor(line.Actor) == remote && leashWaitSaid.Remove(line.Actor))
+                    Say($"[Slappy & Grabby] {around.NameOf(line.Actor)} accepted your leash.");
         }
         remote.Leashes.LeashAcceptsMe = accepts;
-        var denies = Lists(d, "ln", syncUid);
+        var denies = Lists(d, "ln", pairs.Uid());
         if(denies && !remote.Leashes.LeashDeniesMe && remote.Owner != 0) {
             // they said no: your leash comes off them
             Log.Information($"[leash] {APair(remote.Uid)} denied your leash - taking it off");
-            foreach(var line in leashLines.ToList())
-                if(RemoteFor(line.Actor) == remote) {
-                    Say($"[Slappy & Grabby] {NameOf(line.Actor)} said no to your leash.");
-                    TakeLeashOff(line, quiet: true);
+            foreach(var line in leashes.Lines.ToList())
+                if(around.RemoteFor(line.Actor) == remote) {
+                    Say($"[Slappy & Grabby] {around.NameOf(line.Actor)} said no to your leash.");
+                    leashes.TakeOff(line);
                 }
         }
         remote.Leashes.LeashDeniesMe = denies;
     }
 
     /// <summary>Every frame: who's asking (a pair's leash on you, not accepted yet), "once" ending as it comes off, the prompt.</summary>
-    private void UpdateLeashConsent() {
-        leashWaitSaid.RemoveWhere(actor => LeashLineOf(actor) == null);
+    internal void UpdateLeashConsent() {
+        leashWaitSaid.RemoveWhere(actor => leashes.LeashLineOf(actor) == null);
         if(Objects.LocalPlayer is not { } self) { EndLeashAsk(); return; }
         // (clipped on again right after they said no: off again)
-        for(var i = leashLines.Count - 1; i >= 0; i--)
-            if(leashLines[i] is var line && RemoteFor(line.Actor) is { Leashes.LeashDeniesMe: true, Leashes.LeashAcceptsMe: false }) {
-                Say($"[Slappy & Grabby] {NameOf(line.Actor)} said no to your leash a moment ago.");
-                TakeLeashOff(line, quiet: true);
+        for(var i = leashes.Lines.Count - 1; i >= 0; i--)
+            if(leashes.Lines[i] is var line && around.RemoteFor(line.Actor) is { Leashes.LeashDeniesMe: true, Leashes.LeashAcceptsMe: false }) {
+                Say($"[Slappy & Grabby] {around.NameOf(line.Actor)} said no to your leash a moment ago.");
+                leashes.TakeOff(line);
             }
-        CheckLeashRequests(MyIdent());
+        CheckLeashRequests(Presence.MyIdent());
     }
 
     private void EndLeashAsk() => leashAsking = string.Empty;
@@ -222,13 +194,13 @@ public sealed partial class Plugin {
 
     private void DrawLeashPrompt(string mine) {
         if(!remotes.TryGetValue(leashAsking, out var remote) || remote.Owner == 0) return;
-        var name = NameOf(remote.Owner);
+        var name = around.NameOf(remote.Owner);
         if(remote.Leashes.WantedLeashes.FirstOrDefault(w => w.To == mine && !IAcceptLeash(remote.Uid, w)) is not { } asked) return;
         var what = LeashTypeName(asked.Skin).ToLowerInvariant();
         var balloon = asked.Balloon;   // (a balloon: asked as carrying is - Carry's tick, Carry's auto-deny)
         if((balloon ? config.AutoDenyCarry && !config.DefCarryOk : config.AutoDenyLeash && !config.DefLeashOk) || LeashLewd(asked) && config.AutoDenyDps && !config.DefDpsOk) {   // (18+: as carrying upside down)
             DenyConsent(ConsentKind.Leash, leashAsking);
-            if(LoggingOn) Log.Information($"[leash] {Who(remote)}: denied (auto)");
+            if(LoggingOn) Log.Information($"[leash] {around.Who(remote)}: denied (auto)");
             EndLeashAsk();
             return;
         }
@@ -238,15 +210,15 @@ public sealed partial class Plugin {
         if(answer == ConsentChoice.Pending) return;
         if(LeashLewd(asked) && answer != ConsentChoice.Deny) RecordConsent(ConsentKind.Lewd, answer, leashAsking, name);
         RecordConsent(balloon ? ConsentKind.Balloon : ConsentKind.Leash, answer, leashAsking, name);
-        if(answer == ConsentChoice.Always) Log.Information($"[leash] {Who(remote)}: accepted always");
-        else if(answer == ConsentChoice.Once) Log.Information($"[leash] {Who(remote)}: accepted once");
-        else Log.Information($"[leash] {Who(remote)}: denied");
+        if(answer == ConsentChoice.Always) Log.Information($"[leash] {around.Who(remote)}: accepted always");
+        else if(answer == ConsentChoice.Once) Log.Information($"[leash] {around.Who(remote)}: accepted once");
+        else Log.Information($"[leash] {around.Who(remote)}: denied");
         EndLeashAsk();
     }
 
     /// <summary>Your leash just clipped on a pair who hasn't accepted yet: say so.</summary>
-    private void SayLeashWaiting(nint who) {
-        if(LeashAcceptedBy(who) || RemoteFor(who) == null || !leashWaitSaid.Add(who)) return;
-        Say($"[Slappy & Grabby] asked {NameOf(who)} - waiting for them to accept your leash.");
+    internal void SayLeashWaiting(nint who) {
+        if(LeashAcceptedBy(who) || around.RemoteFor(who) == null || !leashWaitSaid.Add(who)) return;
+        Say($"[Slappy & Grabby] asked {around.NameOf(who)} - waiting for them to accept your leash.");
     }
 }

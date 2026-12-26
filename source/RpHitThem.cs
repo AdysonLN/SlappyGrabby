@@ -14,7 +14,7 @@ public sealed partial class Plugin {
     private bool RpMayHit(IGameObject obj) {
         if(obj is not ICharacter || IsMinion(obj.Address) || HiddenForClone(obj.Address) || !ObjectAlive(obj.Address) || RpFighting) return false;
         if(obj is IPlayerCharacter && !IsPair(obj.Address) && !StrangersTest && !LocalOne(obj.Address)) return false;
-        return !TouchRefused(obj.Address);
+        return !consents.TouchRefused(obj.Address);
     }
 
     /// <summary>(In a real fight nobody's to be staggered about, not even to look at.)</summary>
@@ -75,7 +75,7 @@ public sealed partial class Plugin {
     private nint RpHitsWhom(RpItem item, out TumbleRun.Met? met) {
         met = null; var said = item.Tells.Hits ?? string.Empty;
         if(said.Length <= TumbleWords.Hit || !TumbleWords.ReadHit(said.AsSpan(0, TumbleWords.Hit), out var how) || !byIdent.TryGetValue(said[TumbleWords.Hit..], out var who) || !ObjectAlive(who)) return 0;
-        if(SelfActor() is { } me && me.Address == who ? !PairTouchAllowed(item.From) : RemoteFor(who) is { } them && IdentOf((nint)item.P.Owner) is { Length: > 0 } by && them.Consent.Refuses(by)) return 0;
+        if(SelfActor() is { } me && me.Address == who ? !consents.PairTouchAllowed(item.From) : RemoteFor(who) is { } them && IdentOf((nint)item.P.Owner) is { Length: > 0 } by && them.Consent.Refuses(by)) return 0;
         met = how; return who;
     }
 

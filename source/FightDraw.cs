@@ -189,10 +189,10 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's invite waiting: accept (you're in their fight) or deny.</summary>
     private void UpdateFightAsk(double now) {
-        if(FightInvitation(now) is not { } remote) return;
+        if(consents.FightInvitation(now) is not { } remote) return;
         var name = NameOf(remote.Owner);
         var message = "wants to fight you.";
-        var answer = ConsentPrompt("fight", remote, name, message);
+        var answer = consents.ConsentPrompt("fight", remote, name, message);
         if(answer == ConsentChoice.Once) {
             if(IdentOf(remote.Owner) is { Length: > 0 } ident) {
                 if(!fightOn) FightStart();
@@ -200,11 +200,11 @@ public sealed partial class Plugin {
                 FightAdd(ident, now);
                 Say($"[Slappy & Grabby] you're fighting {name}! Keys 1-5 and F, or the fight bar. /slappy fight leave ends it for you.");
             }
-            EndFightAsk();
+            consents.EndFightAsk();
         }
         if(answer == ConsentChoice.Deny) {
-            DenyConsent(ConsentKind.Fight, remote.Uid);
-            EndFightAsk();
+            consents.DenyConsent(ConsentKind.Fight, remote.Uid);
+            consents.EndFightAsk();
         }
     }
 

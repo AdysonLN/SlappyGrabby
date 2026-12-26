@@ -58,7 +58,7 @@ public sealed partial class Plugin {
         // (other players: only pairs - they're asked; an NPC, your own copy: nobody to ask)
         var pair = !LocalOne(who) && IsPlayer(who);
         if(pair && RemoteFor(who) is not { Owner: not 0 }) { Say("[Slappy & Grabby] other players: only your pairs can be dragged by the tail."); return; }
-        if(TouchRefused(who)) { Say($"[Slappy & Grabby] {NameOf(who)} has Touch off for you - no hand of yours lands on them."); return; }
+        if(consents.TouchRefused(who)) { Say($"[Slappy & Grabby] {NameOf(who)} has Touch off for you - no hand of yours lands on them."); return; }
         var shown = CarryShown(who);   // (the one drawn for them: a copy, if one stands in)
         if(!HasTailMesh(shown)) {
             // (their skin not read yet: nothing known of a tail - asked for just now)
@@ -169,7 +169,7 @@ public sealed partial class Plugin {
     private bool TailDragAgreed(RemotePlayer remote) {
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self) return false;
         if(MyTailDragOn(remote.Owner, false) != null && remote.Carry.Accepts.Contains(MyIdent()) && !remote.Carry.CarryOnly.Contains(MyIdent())) return true;
-        return DragsMyTail(remote, self.Address, false) && TailDragAccepted(remote.Uid);
+        return DragsMyTail(remote, self.Address, false) && consents.TailDragAccepted(remote.Uid);
     }
 
     /// <summary>How far along their tail its D bone is (0 base .. 1 tip, as the hand's grip counts it: along the chain's

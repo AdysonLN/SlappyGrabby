@@ -27,10 +27,6 @@ public sealed partial class Plugin {
     private string? dressedState;             // what you wore before the first piece came off (Glamourer's own text of it)
     private ulong dressedFor;                 // (...and on which character)
 
-    private readonly HashSet<string> undressOnce = new();
-    private readonly Dictionary<string, DateTime> undressDenied = new();
-    private (string Uid, int Slot)? undressAsking;
-
     /// <summary>Every frame: the undress key.</summary>
     private void UpdateUndressKey() {
         var down = config.UndressKey != 0 && CapturingKey == 0 && ComboDown(config.UndressKey);
@@ -259,15 +255,8 @@ public sealed partial class Plugin {
 
     // ("udn": whom you've just said no to - they're told, as with everything else)
     private string UndressState() {
-        var denied = UndressRefusals();
+        var denied = consents.UndressRefusals();
         return (undressCount > 0 && undressTo.Length > 0 ? $",\"ud\":[{undressCount},\"{undressTo}\",{undressSlot}]" : string.Empty) + denied;
-    }
-
-    private string UndressRefusals() {
-        List<string>? no = null;
-        if(undressDenied.Count > 0)
-            foreach(var (uid, until) in undressDenied) if(until > DateTime.UtcNow && remotes.TryGetValue(uid, out var r) && r.Owner != 0 && IdentOf(r.Owner) is { Length: > 0 } ident) (no ??= new()).Add($"\"{ident}\"");
-        return no == null ? string.Empty : $",\"udn\":[{string.Join(',', no)}]";
     }
 
     private DateTime undressAskedAt;
@@ -304,7 +293,7 @@ public sealed partial class Plugin {
     /// <summary>Every frame: a pair's ask waiting - answered by their tick / "once", or the prompt.</summary>
     private void UpdateUndressConsent() {
         UpdatePartialUndress();
-        if(Objects.LocalPlayer is not { } self) { StopUndressAsk(); return; }
+        if(Objects.LocalPlayer is not { } self) { consents.StopUndressAsk(); return; }
         var now = DateTime.UtcNow;
         foreach(var remote in remotes.Values) {
             if(remote.Undress.UndressWanted == 0) continue;
@@ -313,76 +302,49 @@ public sealed partial class Plugin {
             foreach(var h in remote.Hands) if(h is { Releasing: false } && h.Actor == self.Address) handOnMe = true;
             handOnMe |= PartialAgreed(remote);   // (partial undressing: agreed to, its piece still being looked up)
             if(remote.Owner == 0 || !handOnMe || (now - remote.Undress.UndressAskedAt).TotalSeconds > 30) {
-                ForgetUndress(remote.Uid);
+                consents.ForgetUndress(remote.Uid);
                 remote.Undress.UndressWanted = 0;
                 continue;
             }
-            if(UndressToldNo(remote.Uid, now)) { remote.Undress.UndressWanted = 0; continue; }
+            if(consents.UndressToldNo(remote.Uid, now)) { remote.Undress.UndressWanted = 0; continue; }
             if(PartialWaiting(remote, self.Address)) {   // (partial undressing: which piece their hand is on, looked up first - their earlier ask's prompt gone meanwhile)
-                StopUndressAsk(remote.Uid);
+                consents.StopUndressAsk(remote.Uid);
                 continue;
             }
-            if(UndressAgreed(remote.Uid, consume: true)) {
+            if(consents.UndressAgreed(remote.Uid, consume: true)) {
                 var slot = remote.Undress.UndressWanted;
                 remote.Undress.UndressWanted = 0;
-                StopUndressAsk(remote.Uid);
+                consents.StopUndressAsk(remote.Uid);
                 if(slot == UndressRedress) RedressCommand();
                 else if(!TakePartOff(remote, NameOf(remote.Owner))) TakeOff(slot, NameOf(remote.Owner));
                 continue;
             }
-            AskUndress(remote.Uid, remote.Undress.UndressWanted);
+            consents.AskUndress(remote.Uid, remote.Undress.UndressWanted);
         }
-        if(UndressRequest() is { } asking) DrawUndressPrompt(asking);
-    }
-
-    private bool UndressWhitelisted(string uid) =>
-        !PassedOut.Me && ConsentFor(uid, static p => p.UndressOk, static a => a.UndressOk, config.DefUndressOk);
-
-    private bool UndressToldNo(string uid, DateTime now) => undressDenied.TryGetValue(uid, out var until) && until > now;
-
-    // (looking up the piece they're holding doesn't use up a yes)
-    private bool UndressAgreed(string uid, bool consume) =>
-        UndressWhitelisted(uid) || (consume ? undressOnce.Remove(uid) : undressOnce.Contains(uid));
-
-    private void AskUndress(string uid, int slot) {
-        if(undressAsking == null || undressAsking.Value.Uid == uid) undressAsking = (uid, slot);
-    }
-
-    private void StopUndressAsk(string? uid = null) {
-        if(uid == null || undressAsking?.Uid == uid) undressAsking = null;
-    }
-
-    private void ForgetUndress(string uid) {
-        StopUndressAsk(uid);
-        undressOnce.Remove(uid);   // (said yes to just as it was over: that yes isn't for the next one)
-    }
-
-    private (string Uid, int Slot)? UndressRequest() {
-        if(undressAsking is { } asking && (!remotes.TryGetValue(asking.Uid, out var asker) || asker.Undress.UndressWanted == 0)) undressAsking = null;
-        return undressAsking;
+        if(consents.UndressRequest() is { } asking) DrawUndressPrompt(asking);
     }
 
     private void DrawUndressPrompt((string Uid, int Slot) asking) {
         if(!remotes.TryGetValue(asking.Uid, out var remote) || remote.Owner == 0) return;
         var name = NameOf(remote.Owner);
         if(PassedOut.Me || config.AutoDenyUndress && !config.DefUndressOk) {
-            DenyConsent(ConsentKind.Undress, asking.Uid);
+            consents.DenyConsent(ConsentKind.Undress, asking.Uid);
             remote.Undress.UndressWanted = 0;
             if(LoggingOn) Log.Information($"[undress] {Who(remote)}: denied (auto)");
-            StopUndressAsk(asking.Uid);
+            consents.StopUndressAsk(asking.Uid);
             return;
         }
         var message = asking.Slot == UndressRedress ? "wants to put your clothes back on."
             : PartialFor(remote) is { } part ? $"wants to take off PART OF your {UndressName(part.Slot)}."
             : $"wants to take off your {UndressName(asking.Slot)}.";
-        var answer = ConsentPrompt("undress", remote, name, message);
+        var answer = consents.ConsentPrompt("undress", remote, name, message);
         if(answer == ConsentChoice.Pending) return;
-        RecordConsent(ConsentKind.Undress, answer, asking.Uid, name);
+        consents.RecordConsent(ConsentKind.Undress, answer, asking.Uid, name);
         if(answer == ConsentChoice.Deny) {
             remote.Undress.UndressWanted = 0;
             Log.Information($"[undress] {Who(remote)}: denied");
         } else if(answer == ConsentChoice.Always) Log.Information($"[undress] {Who(remote)}: accepted always");
         else Log.Information($"[undress] {Who(remote)}: accepted once");
-        StopUndressAsk(asking.Uid);
+        consents.StopUndressAsk(asking.Uid);
     }
 }

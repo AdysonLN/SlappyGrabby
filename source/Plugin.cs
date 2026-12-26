@@ -18,6 +18,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     [PluginService] public static ICommandManager Commands { get; private set; } = null!;
     [PluginService] public static IObjectTable Objects { get; private set; } = null!;
     [PluginService] public static IPluginLog RawLog { get; private set; } = null!;
+    [PluginService] public static INotificationManager Notifications { get; private set; } = null!;
     [PluginService] public static IChatGui Chat { get; private set; } = null!;
     public static readonly GatedLog Log = new(() => RawLog);
     /// <summary>Logging on (Settings.DebugLog) - off, the plugin logs nothing but errors.</summary>
@@ -71,6 +72,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal bool EditingAnActor => actorSettings.EditingAnActor;
     private Settings? MineToo => actorSettings.MineToo;
     private readonly Names names;
+    private readonly Consents consents;
     private readonly SkinNow skinNow, ghostSkin;
     private readonly CreatureSkins creatures = new();
     private readonly LeashPoints leashPoints;
@@ -172,6 +174,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         holds = new Holds(RemoteFor, who => led.Remove(who), hold => StartGrip(hold, hold.Part.SurfaceWorld));
         actorSettings = new ActorSettings(mainConfig, scene, RemoteFor, RebuildStyle);
         names = new Names(NameOf, PairOfCopy, LogActor, LogPair);
+        consents = new Consents(mainConfig, scene, remotes,
+            new(() => syncUid, syncPeers, byIdent, PinDays, AutoPrefFor, AutoPrefMake, AutoPrefAs, AutoPrefForUid, AutoPrefMakeForUid),
+            new(RemoteFor, PairOfCopy, NameOf, IdentOf, Who, IsPlayer, IsPair, LocalOne, () => StrangersTest, IAskHands, ReleaseHandsOn),
+            new(leashLines, LeashLineOf, FreeFor, line => TakeLeashOff(line, quiet: true), () => { leashedByPair = false; onPairLeash = false; }), Save);
         hairFalls = new HairFalls(actor => looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default);
         heldFaces = new HeldFaces(scene, remotes);
         facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);
@@ -208,7 +214,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, voiceTakes, () => propEffects!.Loops());
         var whose = actorSettings;
         knots = new Knots(whose);
-        cumGroup = new CumGroup(mainConfig, remotes, new() { Pair = RemoteFor, Refused = TouchRefused, Allowed = PairTouchAllowed, Ident = IdentOf, Name = NameOf, NotHere = () => NoFollowHere });
+        cumGroup = new CumGroup(mainConfig, remotes, new() { Pair = RemoteFor, Refused = consents.TouchRefused, Allowed = consents.PairTouchAllowed, Ident = IdentOf, Name = NameOf, NotHere = () => NoFollowHere });
         fluidLooks = new FluidLooks(whose);
         keptOwners = new KeptOwners(() => copyForTests!.Address);
         var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = SkinSpotNow, ShotLook = () => CumShotLook, ShotUntil = () => cumShotUntil });
@@ -315,7 +321,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Log.Event("NPC copy", $"Slappy & Grabby {typeof(Plugin).Assembly.GetName().Version} loaded (keep NPCs in view: {config.KeepNpcsInView})");
         if(!ArmFewCores()) Log.Warning("[arm] APE's own number of cores kept");
         GiveAutoPrefsCodes();
-        AutoPrefsFollow();
+        consents.AutoPrefsFollow();
         settingsWindow = new SettingsWindow(this);
         windows.AddWindow(settingsWindow);
         windows.AddWindow(pairPermissions = new PairPermissionsWindow(this));
@@ -365,7 +371,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             Uid = () => syncUid, Sign = () => characterSign, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,
             Shown = () => actorsShown, OfMine = ActorOfMine, Picked = ActorPicked, ActorHeld = DuoActorHeld
         }, new() {
-            Authorized = DuoAuthorized, AutoPref = AutoPrefForUid, MakeAutoPref = AutoPrefMakeForUid, Ask = ConsentPrompt, Save = Save
+            Authorized = DuoAuthorized, AutoPref = AutoPrefForUid, MakeAutoPref = AutoPrefMakeForUid, Ask = consents.ConsentPrompt, Save = Save
         });
         stateOut = MakeStateOut();
         stateIn = MakeStateIn();
@@ -442,7 +448,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private void OpenSettings() => settingsWindow.IsOpen = true;
     /// <summary>Your settings have changed: written in a moment (SettingsStore.cs).</summary>
     internal void Save() {
-        AutoPrefsFollow();   // (a default changed: the auto pairs it wasn't changed for go along - ConsentRules.cs)
+        consents.AutoPrefsFollow();   // (a default changed: the auto pairs it wasn't changed for go along - ConsentRules.cs)
         ipcSettingsTouched = true;   // (IPC: whether they're other than they were, told - IpcGpose.cs)
         store.Changed();
     }

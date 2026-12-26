@@ -139,10 +139,10 @@ internal sealed class Headless {
         for(var t = type; t != null; t = t.BaseType) if(t.GetField(name, Any | BindingFlags.DeclaredOnly) is { } field) return field;
         return name.StartsWith('<') ? null : Field(type, $"<{name}>k__BackingField");   // (a property that keeps it itself)
     }
-    /// <summary>Whose it is by now: Plugin's, or of a static class taken out of it whose members its files use by name alone (source/Globals.cs).
+    /// <summary>Whose it is by now: Plugin's or a class taken out of it (source/Globals.cs).
     /// Null: nobody's.</summary>
     private static Type? Has(string name) => Homes.FirstOrDefault(t => name.Split('|').Any(n => Field(t, n) != null));
-    private static IEnumerable<Type> Homes => new[] { "Plugin", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "Unseen", "FrameTime", "DpsReset", "StandInBones", "HiddenHead", "SpotDefaults", "LegSolver", "BoneShape", "FingerShape", "LeanMath", "DuoRules" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
+    private static IEnumerable<Type> Homes => new[] { "Plugin", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "Unseen", "FrameTime", "DpsReset", "StandInBones", "HiddenHead", "SpotDefaults", "LegSolver", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
     /// <summary>(More names with a | between: whichever there is.)</summary>
     private static FieldInfo Known(Type type, string name) => name.Split('|').Select(n => Field(type, n)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException(type.Name, name);
     /// <summary>Where a name leads: its field, and what has it. "openHoles.clits": clits of what Plugin has as openHoles, as deep as it goes.
@@ -152,7 +152,11 @@ internal sealed class Headless {
             object? on = null;
             FieldInfo? at = null;
             foreach(var part in way.Split('.')) {
-                if(at == null) { on = Plugin; at = Has(part) is { } home ? Field(home, part) : null; }
+                if(at == null) {
+                    var home = Has(part);
+                    on = home?.Name == "Consents" ? Its("consents") : Plugin;
+                    at = home == null ? null : Field(home, part);
+                }
                 else { on = at.IsStatic || on != null ? at.GetValue(on) : null; at = Field(on?.GetType() ?? at.FieldType, part); }
                 if(at == null) break;
             }
@@ -354,6 +358,7 @@ internal sealed class Headless {
             var all = (dot < 0 ? Homes : [on.GetType()]).SelectMany(t => t.GetMethods(Any)).Where(m => m.Name == name && m.GetParameters().Length == args.Length).ToArray();
             if(all.Length == 0) continue;
             var one = all.Single();
+            if(dot < 0 && one.DeclaringType?.Name == "Consents") on = Its("consents");
             var takes = one.GetParameters();
             for(var i = 0; i < args.Length; i++)
                 if(args[i] is Pointer || args[i] is Array && takes[i].ParameterType.FullName == "GrabbySlappy.Holds+Slots")

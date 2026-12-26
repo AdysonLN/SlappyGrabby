@@ -69,7 +69,7 @@ public sealed partial class Plugin {
                 if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || LeashLineOf(obj.Address) != null) continue;
                 if(obj.ObjectKind is not (Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc or Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc or
                     Dalamud.Game.ClientState.Objects.Enums.ObjectKind.BattleNpc)) continue;
-                if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach || !Allowed(obj) || !Leashable(obj)) continue;
+                if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach || !Allowed(obj) || !consents.Leashable(obj)) continue;
                 if(BodyUnderMouse(obj.Address, mouse) > 1.5f) continue;
                 who.Add((obj.Address, null));
             }

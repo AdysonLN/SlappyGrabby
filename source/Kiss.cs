@@ -340,9 +340,9 @@ public sealed partial class Plugin {
             if(remote.Owner == 0 || remote.Kiss.KissTo.Length == 0 || (remote.Kiss.KissVertex < 0 && remote.Kiss.KissVertex != KissLipsVertex) || DrawnLalafell(remote.Owner)) continue;
             nint whom;
             if(remote.Kiss.KissTo == mine) {
-                if(SelfLalafell || KissOff(remote.Uid) || PassedOut.Is(self.Address)) continue;
+                if(SelfLalafell || consents.KissOff(remote.Uid) || PassedOut.Is(self.Address)) continue;
                 // (asked first - unless they're one you always allow, or you said yes a little while ago)
-                if(!TakeKiss(remote.Uid, now, ref asking)) continue;
+                if(!consents.TakeKiss(remote.Uid, now, ref asking)) continue;
                 whom = self.Address;
             } else {
                 if(!byIdent.TryGetValue(remote.Kiss.KissTo, out whom) || whom == 0 || whom == remote.Owner || DrawnLalafell(whom)) continue;
@@ -353,52 +353,14 @@ public sealed partial class Plugin {
             if(whom != self.Address && FarFromCamera(remote.Owner, KissShownWithin) && FarFromCamera(whom, KissShownWithin)) continue;
             (all ??= new()).Add(new(remote.Owner, whom, remote.Kiss.KissVertex, remote.Kiss.KissTilt, remote.Kiss.KissSounds));
         }
-        KeepKissAsk(asking, now);
+        consents.KeepKissAsk(asking, now);
         // (the short kiss: its seconds counted from when the lips meet)
         if(kissTimedOn != 0 && kissTimedEnd == DateTime.MaxValue && all != null && all.Exists(k => k.Kisser == kisser && k.Target == kissTimedOn))
             kissTimedEnd = now.AddSeconds(KissTimedSeconds);
         scene.Publish(Kisses.Of(scene.Kisses, all));
     }
 
-    // ---- being kissed by a pair: only once it's agreed - like being carried or leashed. Always (their Kiss tick), once
-    // (good while the kisses keep coming - ten minutes after the last), or no (not asked again for 20 seconds; on their
-    // side kissing you doesn't work at all meanwhile). Sent: whose kisses you take ("kyk") and whose you've refused ("kyn").
-    private readonly Dictionary<string, DateTime> kissOnce = new(), kissDenied = new(), kissNoFrom = new();
-    private string kissAsking = string.Empty;
-    private DateTime kissAskTill;
-
-    private bool KissWhitelisted(string uid) => ConsentFor(uid, static p => p.KissOk, static a => a.KissOk, config.DefKissOk);
-    /// <summary>Their Touch off: no kiss either, and nobody's asked - unless you've ticked their kisses all the same.</summary>
-    private bool KissOff(string uid) => !PairTouchAllowed(uid) && !KissWhitelisted(uid);
-    private bool KissToldNo(string uid, DateTime now) => kissDenied.TryGetValue(uid, out var until) && until > now;
-    private bool KissAccepted(string uid) => !PassedOut.Me && !KissToldNo(uid, DateTime.UtcNow) &&
-        (KissWhitelisted(uid) || (kissOnce.TryGetValue(uid, out var good) && good > DateTime.UtcNow));
-
-    private bool TakeKiss(string uid, DateTime now, ref string asking) {
-        if(!KissAccepted(uid)) {
-            if(!KissToldNo(uid, now) && (asking.Length == 0 || uid == kissAsking)) asking = uid;
-            return false;
-        }
-        if(kissOnce.ContainsKey(uid)) kissOnce[uid] = now.AddMinutes(10);
-        return true;
-    }
-
-    // (the question stays up a little after their lips have gone - a quick peck is still asked about)
-    private void KeepKissAsk(string asking, DateTime now) {
-        if(asking.Length > 0) { kissAsking = asking; kissAskTill = now.AddSeconds(15); }
-        else if(kissAsking.Length > 0 && (now > kissAskTill || KissAccepted(kissAsking))) kissAsking = string.Empty;
-    }
-
-    private void DrawKissPrompt() {
-        if(kissAsking.Length == 0 || !remotes.TryGetValue(kissAsking, out var remote) || remote.Owner == 0) return;
-        var name = NameOf(remote.Owner);
-        if(PassedOut.Me || config.AutoDenyKiss && !config.DefKissOk) { DenyConsent(ConsentKind.Kiss, kissAsking); kissAsking = string.Empty; return; }
-        var message = "wants to kiss you.";
-        var answer = ConsentPrompt("kiss", remote, name, message);
-        if(answer == ConsentChoice.Pending) return;
-        RecordConsent(ConsentKind.Kiss, answer, kissAsking, name);
-        kissAsking = string.Empty;
-    }
+    private readonly Dictionary<string, DateTime> kissNoFrom = new();
 
     /// <summary>Added to your state: of the pairs whose lips are going for you now - whose kiss you take, whose you've refused.</summary>
     private string KissConsentState() {
@@ -407,8 +369,8 @@ public sealed partial class Plugin {
         List<string>? yes = null, no = null;
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || remote.Kiss.KissTo != mine || mine.Length == 0 || IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
-            if(KissAccepted(remote.Uid) && !KissOff(remote.Uid) && !SelfLalafell) (yes ??= new()).Add(ident);
-            else if(KissOff(remote.Uid) || PassedOut.Me || KissToldNo(remote.Uid, now)) (no ??= new()).Add(ident);
+            if(consents.KissAccepted(remote.Uid) && !consents.KissOff(remote.Uid) && !SelfLalafell) (yes ??= new()).Add(ident);
+            else if(consents.KissOff(remote.Uid) || PassedOut.Me || consents.KissToldNo(remote.Uid, now)) (no ??= new()).Add(ident);
         }
         var text = string.Empty;
         if(yes != null) text += ",\"kyk\":[" + string.Join(',', yes.ConvertAll(i => $"\"{i}\"")) + "]";

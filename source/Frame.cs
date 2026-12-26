@@ -224,7 +224,7 @@ public sealed partial class Plugin {
                 new("hand consent", UpdateHandConsent),
                 new("pair emotes", pairEmotes.UpdateDuo),
                 new("animation sync", UpdateAnimSync),
-                new("leash consent", UpdateLeashConsent),
+                new("leash consent", consents.UpdateLeashConsent),
                 new("balloons off", DespawnFloatedOff),
                 new("lead", () => {
                     using(heldPlayers.Placing()) UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime);
@@ -240,7 +240,7 @@ public sealed partial class Plugin {
                 new("remote toys", UpdateRemoteToys, () => { toyRuns = Array.Empty<ToyRun>(); remoteToyFelt = 0f; }),
                 new("oral", UpdateOral),
                 new("tits hands", () => { UpdateTitsCleavage(); UpdateTitsHands(); UpdateTitsCome(); UpdateGrabTits(); UpdateGrabTitsEveryone(); UpdateMilkKey(); }),
-                new("shots refused", UpdateShotRefused, () => shotRefused = new()),
+                new("shots refused", consents.UpdateShotRefused, consents.ClearShotRefusals),
                 new("group", cumGroup.Update),
                 new("hole fit", holeFits.Update),
                 new("dps rates", UpdateRates),
@@ -315,7 +315,7 @@ public sealed partial class Plugin {
                 new("quick bar", DrawQuickBar),   // (after the windows: something dragged from one is let go on it)
                 new("dev windows", devWindows.Draw),
                 new("perf test", () => { if(perfTestAt >= 0) DrawPerfTest(); }),
-                new("consent notifications", () => CloseConsentToasts()),
+                new("consent notifications", () => consents.CloseConsentToasts()),
                 new("phone screen", DrawPhoneScreen, PutPhoneAway)));
     }
 

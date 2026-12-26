@@ -82,7 +82,7 @@ public sealed partial class Plugin {
             if(hold is { Spot.ClickedVertex: < 0, Spot.ClickedRest: not null } && (DateTime.UtcNow - remote.Undress.UndressAskedAt).TotalSeconds < 3) return true;
             lookup = StartPartial(remote.Undress.UndressWanted, hold) ?? new PartialLookup { Done = true };
             lookup.AskedAt = remote.Undress.UndressAskedAt;
-            lookup.Agreed = UndressAgreed(remote.Uid, consume: false);
+            lookup.Agreed = consents.UndressAgreed(remote.Uid, consume: false);
             partialLookups[remote.Uid] = lookup;
         }
         if(lookup.Done || lookup.GaveUp) return false;

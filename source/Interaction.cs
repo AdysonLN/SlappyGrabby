@@ -312,13 +312,13 @@ public sealed partial class Plugin {
                 pickedVertex = wristAt;
                 pickedHit = default;   // (not where the mouse is)
             }
-            if(picked && TouchRefused(pickedActor)) picked = false;   // (their Touch off for you: nothing of theirs to grab)
+            if(picked && consents.TouchRefused(pickedActor)) picked = false;   // (their Touch off for you: nothing of theirs to grab)
             // the hair itself under the mouse: the lock that bit of it hangs from, taken there - anywhere on the hair, not
             // only near a lock's bones. No lock for it: the lock of hair's circle kept over that same one's hair - the
             // skin's pick left (over the face, a breast, someone else in front...: the skin's)
             if(picked && Skin(pickedActor) is { } hairCloud && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
                hairCloud.Vertices[pickedVertex].Area == TouchArea.Hair) {
-                if(config.ZoneOn(ZoneKind.Hair) && !HairRefused(pickedActor) && HairTarget(pickedActor, pickedVertex, pickCamera, out var hairTarget)) {
+                if(config.ZoneOn(ZoneKind.Hair) && !consents.HairRefused(pickedActor) && HairTarget(pickedActor, pickedVertex, pickCamera, out var hairTarget)) {
                     targets.RemoveAll(t => t.Actor == pickedActor && t.Zone == HairZone);   // (their circle on the lock nearest the mouse: this one instead)
                     targets.Add(hairTarget);
                     hovered = targets.Count - 1;
@@ -367,7 +367,7 @@ public sealed partial class Plugin {
             } else if(hovered >= 0 && (SkinCovers(targets[hovered].Actor, ZoneDef.All[targets[hovered].Zone].Kind) ||
                        SkinLacks(targets[hovered].Actor, ZoneDef.All[targets[hovered].Zone].Kind))) hovered = -1;
         } else ResetSlidePick();
-        if(hovered >= 0 && TouchRefused(targets[hovered].Actor)) hovered = -1;
+        if(hovered >= 0 && consents.TouchRefused(targets[hovered].Actor)) hovered = -1;
         if(hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hand) hovered = -1;   // (hands: the hold hands key's only)
         // (a table, a wall seen right next to them: that, if it's what the mouse is on - SurfaceHands.cs)
         if(hovered >= 0 && press == null && grabOn && !group && !slideDown && LeanInstead(mouse, targets[hovered], meshVertex)) (hovered, meshVertex) = (-1, -1);
@@ -645,7 +645,7 @@ public sealed partial class Plugin {
                 if(zone.Kind == ZoneKind.Hair) {
                     // hair: one circle, on the lock nearest the mouse where it's nearest (everything: on the lock being
                     // pulled - where a hand on it is looked for). Their hair set not to be grabbed: none
-                    if(!HairRefused(actor) && HairSpot(actor, camera, zone.Radius * size, heldZone.HasValue, out var hairLock, out var hairAlong, out var hairAt, out var hairDir, out var hairLever))
+                    if(!consents.HairRefused(actor) && HairSpot(actor, camera, zone.Radius * size, heldZone.HasValue, out var hairLock, out var hairAlong, out var hairAt, out var hairDir, out var hairLever))
                         AddCircle(z, zone, hairAt, hairDir, hairDir, Vector3.Zero, hairAlong, hairLever, hairLock);
                     continue;
                 }
@@ -826,7 +826,7 @@ public sealed partial class Plugin {
     internal static bool SwungSlap(int zone, nint on, nint slapper) => ZoneDef.All[zone].Kind == ZoneKind.Butt && on != slapper;
 
     /// <summary>Asked as it goes, not as it's clicked: fighting by now, them gone, or their Touch off for you since - not any more.</summary>
-    private bool SlapAllowed(Target t) => GrabAllowed() && ObjectAlive(t.Actor) && !TouchRefused(t.Actor) && !(ZoneDef.All[t.Zone].Kind == ZoneKind.Hair && HairRefused(t.Actor));
+    private bool SlapAllowed(Target t) => GrabAllowed() && ObjectAlive(t.Actor) && !consents.TouchRefused(t.Actor) && !(ZoneDef.All[t.Zone].Kind == ZoneKind.Hair && consents.HairRefused(t.Actor));
 
     private int slapCounter;
     private readonly SlapQueue slaps = new();

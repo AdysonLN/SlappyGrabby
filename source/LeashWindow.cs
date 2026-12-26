@@ -373,7 +373,7 @@ public sealed partial class Plugin {
                         foreach(var l in plugin.leashLines) if(l.Side == side && l.Slot == slot) line = l;
                         if(line != null && !Mine(line)) { DrawTakenElsewhere(line, width, height); continue; }
                         var name = line != null ? plugin.NameOf(line.Actor) + (line.Length < 0.995f ? $"  {line.Length * 100:0}%" : string.Empty) +
-                            (plugin.LeashAcceptedBy(line.Actor) ? string.Empty : "  (asking)") : "-";
+                            (plugin.consents.LeashAcceptedBy(line.Actor) ? string.Empty : "  (asking)") : "-";
                         var label = $"{slot + 1}.  {(line == dragging && line != null ? "..." : name)}##spot{side}{slot}";
                         if(line == null) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.2f, 0.35f));
                         // (someone there: their name, and a red x beside it to unleash them)

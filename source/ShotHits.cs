@@ -83,7 +83,7 @@ public sealed partial class Plugin {
     private bool ShotHit(nint[] targets, nint shooter, nint skip, Vector3 from, Vector3 to, float reach, out ShotLanding hit) {
         hit = default;
         var first = float.MaxValue;
-        var refused = shotRefused;
+        var refused = consents.ShotRefusals;
         var whose = refused.Count > 0 ? ShooterOf(shooter) : 0;
         foreach(var target in targets) {
             if(target == 0 || target == skip) continue;

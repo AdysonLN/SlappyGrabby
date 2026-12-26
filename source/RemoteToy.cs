@@ -44,7 +44,7 @@ public sealed partial class Plugin {
         new[] { "Left / right", "Up / down", "Deeper" }, new[] { "Left / right", "Up / down", "Deeper" },
         new[] { "Left / right", "Up / down", "Along the shaft" }, new[] { "Wider", "Up / down", "Out" },
     };
-    private const double RemoteAskSeconds = 40, RemoteGraceSeconds = 6, RemoteEndHoldSeconds = 8;
+    private const double RemoteAskSeconds = 40, RemoteGraceSeconds = 6;
 
     internal static RemoteToyGear[] RemoteToyDefaults() => new[] {
         new RemoteToyGear { On = true }, new RemoteToyGear(), new RemoteToyGear { Color = new Vector3(0.12f, 0.12f, 0.13f) }, new RemoteToyGear { Color = new Vector3(0.85f, 0.85f, 0.9f) },
@@ -125,9 +125,6 @@ public sealed partial class Plugin {
     private ToyRun[] ToysBuzzing => config.Enabled ? toyRuns : [];
     internal volatile float remoteToyFelt;   // (your own toys, as strong as the strongest - your real toys take it: Toys.cs)
 
-    private readonly HashSet<string> remoteToyOnce = new();
-    private readonly Dictionary<string, DateTime> remoteToyDenied = new();
-
     internal Window remoteToyWindow = null!;
 
     /// <summary>How strong a pattern is now (0 to 1) - <paramref name="t"/> seconds along it.</summary>
@@ -202,32 +199,6 @@ public sealed partial class Plugin {
     private bool RemoteConnected(RemoteSession s) =>
         s.To.Length == 0 || (RemoteFor(s.Target) is { } theirs && ToySideOf(theirs.Uid).Accepts.Contains(MyIdent()));
 
-    /// <summary>The ones you ended / said no to: kept no a while.</summary>
-    internal void RemoteToyEndFor(string uid) {
-        remoteToyDenied[uid] = DateTime.UtcNow.AddSeconds(RemoteEndHoldSeconds);
-        remoteToyOnce.Remove(uid);
-    }
-
-    private bool RemoteToyAccepted(string uid) {
-        if(PassedOut.Me) return false;   // (passed out: none of it - RpPassOut.cs)
-        if(remoteToyDenied.TryGetValue(uid, out var until) && until > DateTime.UtcNow) return false;
-        return remoteToyOnce.Contains(uid) || DpsTicked(uid);
-    }
-
-    private void ExpireRemoteToyDenials() {
-        foreach(var (uid, till) in remoteToyDenied.ToList()) if(till <= DateTime.UtcNow) remoteToyDenied.Remove(uid);
-    }
-
-    private bool RemoteToyToldNo(string uid) => !RemoteToyAccepted(uid) && remoteToyDenied.ContainsKey(uid);
-
-    private string RemoteToyRequest(string mine, Dictionary<string, RemoteToySide> sides) {
-        // (whoever stopped asking: their "once" is used up)
-        remoteToyOnce.RemoveWhere(uid => !sides.TryGetValue(uid, out var side) || side.To != mine);
-        foreach(var (uid, side) in sides)
-            if(side.To == mine && remotes.TryGetValue(uid, out var r) && r.Owner != 0 && !RemoteToyAccepted(uid) && !remoteToyDenied.ContainsKey(uid)) return uid;
-        return string.Empty;
-    }
-
     // ---------------------------------------------------------------- every frame (UI)
 
     private void UpdateRemoteToys() {
@@ -235,7 +206,7 @@ public sealed partial class Plugin {
         if(remoteBurst && ImGui.GetFrameCount() - remoteBurstFrame > 2) remoteBurst = false;   // (the button not drawn: let go)
         if(remotePhoneOut && !phoneUp) remotePhoneOut = false;   // (put away by you: not ours to put away again)
         foreach(var uid in remoteToySides.Keys.ToList()) if(!remotes.ContainsKey(uid)) remoteToySides.Remove(uid);
-        ExpireRemoteToyDenials();
+        consents.ExpireRemoteToyDenials();
         var self = Objects.LocalPlayer;
         var off = self == null || !config.DpsOn || NoFollowHere || Client.IsGPosing || SelfLalafell;
         if(off) {
@@ -267,7 +238,7 @@ public sealed partial class Plugin {
                 else if(now - s.LostSince > RemoteGraceSeconds) RemoteStop("stopped - they ended it.");
             }
         }
-        var asking = RemoteToyRequest(mine, remoteToySides);
+        var asking = consents.RemoteToyRequest(mine, remoteToySides);
         if(asking.Length > 0) DrawRemoteToyPrompt(asking);
 
         // who's buzzing on your screen: your remote's one, pairs' remotes on you, pairs' on each other
@@ -292,7 +263,7 @@ public sealed partial class Plugin {
         foreach(var (uid, side) in remoteToySides) {
             if(side.To.Length == 0 || !remotes.TryGetValue(uid, out var remote) || remote.Owner == 0 || !ObjectAlive(remote.Owner)) continue;
             side.Source.Who = NameOf(remote.Owner);
-            if(side.To == mine) { if(RemoteToyAccepted(uid)) RunOn(me, MyRemoteGear()).From.Add(side.Source); continue; }
+            if(side.To == mine) { if(consents.RemoteToyAccepted(uid)) RunOn(me, MyRemoteGear()).From.Add(side.Source); continue; }
             if(!byIdent.TryGetValue(side.To, out var onWhom) || onWhom == 0 || onWhom == me || DrawnLalafell(onWhom)) continue;
             if(RemoteFor(onWhom) is not { } receiver) continue;
             if(!remoteToySides.TryGetValue(receiver.Uid, out var theirSide)) continue;
@@ -356,11 +327,11 @@ public sealed partial class Plugin {
 
     private void DrawRemoteToyPrompt(string uid) {
         if(!remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
-        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { RemoteToyEndFor(uid); return; }
+        if(PassedOut.Me || config.AutoDenyDps && !config.DefDpsOk) { consents.RemoteToyEndFor(uid); return; }
         var name = NameOf(remote.Owner);
         var none = !Array.Exists(MyRemoteGear(), g => g.On);
-        var answer = ConsentPrompt("remotetoy", remote, name, none ? "wants the remote for your toys (you have none set up: /slappy remote, My toys)." : "wants the remote for your toys.", extra: AlwaysIsDps);
-        RecordConsent(ConsentKind.RemoteToy, answer, uid, name);
+        var answer = consents.ConsentPrompt("remotetoy", remote, name, none ? "wants the remote for your toys (you have none set up: /slappy remote, My toys)." : "wants the remote for your toys.", extra: AlwaysIsDps);
+        consents.RecordConsent(ConsentKind.RemoteToy, answer, uid, name);
         if(answer is ConsentChoice.Always or ConsentChoice.Once) Say($"[Slappy & Grabby] {name} has the remote for your toys. /slappy remote, My toys: Stop ends it.");
     }
 
@@ -371,9 +342,9 @@ public sealed partial class Plugin {
             rows.Add((s.To.Length == 0 ? (copyForTests.Is(s.Target) ? "Remote  →  Test copy" : "Remote  →  You") : RemoteConnected(s) ? $"Remote  →  {NameOf(s.Target)}" : $"Remote  →  {NameOf(s.Target)} (asking)", () => RemoteStop("stopped.")));
         var mine = MyIdent();
         foreach(var (uid, side) in remoteToySides)
-            if(side.To == mine && RemoteToyAccepted(uid) && remotes.TryGetValue(uid, out var r) && r.Owner != 0) {
+            if(side.To == mine && consents.RemoteToyAccepted(uid) && remotes.TryGetValue(uid, out var r) && r.Owner != 0) {
                 var id = uid;
-                rows.Add(($"{NameOf(r.Owner)}'s remote  →  You", () => RemoteToyEndFor(id)));
+                rows.Add(($"{NameOf(r.Owner)}'s remote  →  You", () => consents.RemoteToyEndFor(id)));
             }
         return rows;
     }
@@ -525,10 +496,10 @@ public sealed partial class Plugin {
         // (whom you've said yes to, of those asking now - and no to)
         var mine = MyIdent();
         var yes = new StateList(text, "rtk");
-        foreach(var (uid, side) in remoteToySides) if(side.To == mine && RemoteToyAccepted(uid) && RemoteToyOwner(uid) is { Length: > 0 } ident) yes.Name(ident);
+        foreach(var (uid, side) in remoteToySides) if(side.To == mine && consents.RemoteToyAccepted(uid) && RemoteToyOwner(uid) is { Length: > 0 } ident) yes.Name(ident);
         yes.End();
         var no = new StateList(text, "rtn");
-        foreach(var (uid, side) in remoteToySides) if(side.To == mine && RemoteToyToldNo(uid) && RemoteToyOwner(uid) is { Length: > 0 } ident) no.Name(ident);
+        foreach(var (uid, side) in remoteToySides) if(side.To == mine && consents.RemoteToyToldNo(uid) && RemoteToyOwner(uid) is { Length: > 0 } ident) no.Name(ident);
         no.End();
     }
     private string RemoteToyOwner(string uid) => remotes.TryGetValue(uid, out var r) && r.Owner != 0 ? IdentOf(r.Owner) : string.Empty;
@@ -820,12 +791,12 @@ public sealed partial class Plugin {
         // (who has your remote now - and ending it)
         var mine = MyIdent();
         foreach(var (uid, side) in remoteToySides) {
-            if(side.To != mine || !RemoteToyAccepted(uid) || !remotes.TryGetValue(uid, out var r) || r.Owner == 0) continue;
+            if(side.To != mine || !consents.RemoteToyAccepted(uid) || !remotes.TryGetValue(uid, out var r) || r.Owner == 0) continue;
             ImGui.Spacing();
             ImGui.AlignTextToFramePadding();
             ImGui.TextColored(new Vector4(1f, 0.5f, 0.8f, 1f), $"{NameOf(r.Owner)} has your remote");
             ImGui.SameLine();
-            if(ImGui.Button($"Stop##remoteend{uid}")) RemoteToyEndFor(uid);
+            if(ImGui.Button($"Stop##remoteend{uid}")) consents.RemoteToyEndFor(uid);
         }
         return changed;
     }

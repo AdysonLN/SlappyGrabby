@@ -263,7 +263,7 @@ public sealed partial class Plugin {
             // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - SurfaceHands.cs)
             var resting = ownBody && press is not { Grabbing: true, Touch.Releasing: false } ? LeanArms(who) : 0;
             var gone = resting | (ownBody ? ArmsNotThere(pickHand) : 0);
-            pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || who == pickNoLoose || HairRefused(who), LalaGuard(who),
+            pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || who == pickNoLoose || consents.HairRefused(who), LalaGuard(who),
                 (gone & 1) != 0, (gone & 2) != 0);
             pickSurfaces.Add(pick);
             pickPatchesAll += pick.Near.Length;

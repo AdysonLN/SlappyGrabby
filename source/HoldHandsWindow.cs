@@ -169,7 +169,7 @@ public sealed partial class Plugin {
         var hold = HandHold.TakeHand(side, who, theirAt);
         hands.Take(side, hold);
         StartGrip(hold, hold.Part.SurfaceWorld);
-        if(RemoteFor(who) is { } asked && !HandsAgreed(asked)) Say($"[Slappy & Grabby] asked {NameOf(who)} to hold hands - waiting for them to accept.");
+        if(RemoteFor(who) is { } asked && !consents.HandsAgreed(asked)) Say($"[Slappy & Grabby] asked {NameOf(who)} to hold hands - waiting for them to accept.");
         Log.Trace("hands", $"holding hands ({new OurText(SideName[side])} hand) from the window");
     }
 
@@ -254,7 +254,7 @@ public sealed partial class Plugin {
         if((now - remote.Holding.HoldSwapsFrom).TotalSeconds >= 1) (remote.Holding.HoldSwapsFrom, remote.Holding.HoldSwaps) = (now, 0);
         if(++remote.Holding.HoldSwaps > 3) return;
         // (a tick alone doesn't put them in your hand, and a hand on yours may still be asking)
-        if(swapped == me.Address && (HoldSideOf(swapper) < 0 || !HandsAgreed(remote))) return;
+        if(swapped == me.Address && (HoldSideOf(swapper) < 0 || !consents.HandsAgreed(remote))) return;
         var swapperReal = PairOfCopy(swapper) is var sr and not 0 ? sr : swapper;
         Log.Trace("hands", $"{Who(swapper)} swaps places with {(swapped == me.Address ? "you" : NameOf(swapped))} (a chain)");
         if(swapped == me.Address) {

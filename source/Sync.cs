@@ -642,7 +642,7 @@ public sealed partial class Plugin {
                 if(autoPairUids.Remove(uid)) ForgetPeer(uid);
                 config.SyncPairs.Add(new SyncPair { Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk });   // (starting from your defaults: the cog's Consent tab)
                 Log.Act("pairs", $"{APair(uid)} added");
-                TakeAutoChoices(config.SyncPairs[^1]);   // (...or from what you'd set for them as an auto pair)
+                consents.TakeAutoChoices(config.SyncPairs[^1]);   // (...or from what you'd set for them as an auto pair)
                 addPairText = addPairProblem = string.Empty;
                 changed = true;
                 SendPairs();
@@ -732,11 +732,11 @@ public sealed partial class Plugin {
         if(pair.Paused == paused) return;
         pair.Paused = paused;
         Log.Act("pairs", $"{APair(pair.Uid)} {(paused ? "paused" : "resumed")}");
-        ForgetOnce(pair.Uid);
+        consents.ForgetOnce(pair.Uid);
         if(paused) {
             autoPairUids.Remove(pair.Uid);
             DropRemote(pair.Uid);
-            ForgetOnce(pair.Uid);   // (nothing you'd said yes to once outlasts that)
+            consents.ForgetOnce(pair.Uid);   // (nothing you'd said yes to once outlasts that)
             if(syncPeers.TryGetValue(pair.Uid, out var peer)) peer.Online = false;
         } else ForgetPeer(pair.Uid);   // resume needs a fresh presence
         SendPairs();
@@ -837,12 +837,12 @@ public sealed partial class Plugin {
     private void RemoveDirectPair(SyncPair pair) {
         pairSounds.Prefs.Set(pair.Uid, null);
         pairSounds.Stop(pair.Uid);
-        LeaveRefusals(pair);
+        consents.LeaveRefusals(pair);
         config.SyncPairs.Remove(pair);
         Log.Act("pairs", $"{APair(pair.Uid)} removed");
         autoPairUids.Remove(pair.Uid);
         ForgetPeer(pair.Uid);
-        ForgetOnce(pair.Uid);
+        consents.ForgetOnce(pair.Uid);
         // (an auto pair all along: one again - the server only says so when that changes)
         if(config.AutoPair && autoPairSaid.Contains(pair.Uid)) { autoPairUids.Add(pair.Uid); hereAt = hereSentAt = DateTime.MinValue; }
         SendPairs();
