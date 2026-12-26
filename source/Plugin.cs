@@ -95,13 +95,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, led.ContainsKey, CloneSay);
         measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, DpsHoleFor, DpsHoleWorld);
         measuredTips = new MeasuredTips(() => config.MeasuredSpots, new(PenisModeOf, who => CageOf(who) != null, who => tipFixes.TryGetValue(who, out var fix) ? fix.Delta : null,
-            who => PenisTipWorld(who, false, out var end, out var way, bare: true) ? (end, way) : null, who => ShaftEndDrawn(who, out _, out var length) ? length : null));
+            who => PenisTipWorld(who, false, out var end, out var way, bare: true) && ShaftEndDrawn(who, out _, out var length) ? (end, way, length) : null));
         var whose = new WhoseSettings(MineFor, StyleFor, PairSentNone, () => config);
         openMouths = new OpenMouths(whose);
         holeFits = new HoleFits(() => config.HolesFit, measuredSpots, (actor, cloud, points, which, keep) => SkinPointsNow(actor, cloud, points, which: which, keep: keep));
         openHoles = new OpenHoles(whose, scene, holeFits);
-        mouthSounds = new MouthSounds(whose, new(ToyStandInActor, MoanImpact, FaceImpact, CountSuck, who => OralSetOf(who).LickVolume, who => openMouths.ThroatDepthsFor(who).From, who => soundPlayer.DpsHeard(who), VoiceMaleOf,
-            who => PlapSettingsOf(who).Echo, HeadWorld, name => soundPlayer.Clip(name) is { Length: > 0 } clip ? clip.Length / (double)SoundRate : null,
+        mouthSounds = new MouthSounds(whose, openMouths, new(MouthFelt, who => new(soundPlayer.DpsHeard(who), OralSetOf(who).LickVolume, VoiceMaleOf(who), PlapSettingsOf(who).Echo, HeadWorld(who)), name => soundPlayer.Clip(name) is { Length: > 0 } clip ? clip.Length / (double)SoundRate : null,
             (name, at, volume, fx, far, source, dps) => soundPlayer.Play(name, at, volume, fx: fx, source: source, dps: dps, far: far)));
         propFaces = new PropFaces(() => rpScene, () => rpItems.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
         propEffects = MakePropEffects();

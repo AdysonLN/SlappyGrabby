@@ -225,12 +225,6 @@ internal sealed class OpenMouths(WhoseSettings whose) {
 
     // ---- where a mouth goes
 
-    /// <summary>A face's own directions, as the shape has them (left, up, out), how big it is, and whether its left and right are the other way round - by
-    /// where its marks are.</summary>
-    internal sealed record FaceFitted((Vector3 Here, Vector3 There)[] Marks, M3 Turn, float Size, bool Flipped) {
-        internal Vector3 Here(Vector3 v) { var turn = Turn; return new((float)(turn[0, 0] * v.X + turn[0, 1] * v.Y + turn[0, 2] * v.Z), (float)(turn[1, 0] * v.X + turn[1, 1] * v.Y + turn[1, 2] * v.Z), (float)(turn[2, 0] * v.X + turn[2, 1] * v.Y + turn[2, 2] * v.Z)); }
-    }
-
     /// <summary>The lips' ring.</summary>
     /// <param name="Full">How far each bone goes against the shape.</param>
     /// <param name="Narrow">How much smaller than the shape round a thinner one.</param>
@@ -456,8 +450,14 @@ internal sealed class OpenMouths(WhoseSettings whose) {
     };
 }
 
+/// <summary>A face's own directions, as the shape has them (left, up, out), how big it is, and whether its left and right are the other way round - by
+/// where its marks are.</summary>
+internal sealed record FaceFitted((Vector3 Here, Vector3 There)[] Marks, M3 Turn, float Size, bool Flipped) {
+    internal Vector3 Here(Vector3 v) { var turn = Turn; return new((float)(turn[0, 0] * v.X + turn[0, 1] * v.Y + turn[0, 2] * v.Z), (float)(turn[1, 0] * v.X + turn[1, 1] * v.Y + turn[1, 2] * v.Z), (float)(turn[2, 0] * v.X + turn[2, 1] * v.Y + turn[2, 2] * v.Z)); }
+}
+
 internal sealed partial class Rig {
     internal int[]? MouthRows;                                              // (MouthShape's bones)
     internal bool MouthLogged;
-    internal OpenMouths.FaceFitted? MouthFit;                               // (the face as it was last)
+    internal FaceFitted? MouthFit;                                          // (the face as it was last)
 }

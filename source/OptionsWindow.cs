@@ -956,7 +956,7 @@ public sealed partial class Plugin {
         private (Vector3 At, (Vector3 Mid, Vector3 Inside) Inner) spotHeld;
 
         /// <summary>A slider of one of a spot's points. One left as it comes, on a measured body, is on its opening and its
-        /// canal, or in its mouth: it's moved from there (HoleAt, HoleInner) - so what the slider doesn't move stays where it is.</summary>
+        /// canal, or in its mouth: it's moved from there (MeasuredSpots) - so what the slider doesn't move stays where it is.</summary>
         private bool SpotSlider(string label, ref float value, float least, float most, string format, DpsHole hole, int which) {
             var moved = ImGui.SliderFloat(label, ref value, least, most, format);
             if(ImGui.IsItemActivated()) spotHeld = (plugin.measuredSpots.At(plugin.HoleActor, which, hole), plugin.measuredSpots.Inner(plugin.HoleActor, which, hole));

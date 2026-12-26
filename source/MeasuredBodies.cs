@@ -360,7 +360,7 @@ internal static unsafe partial class MeasuredBodies {
     }
 
     /// <summary>Where a body's openings are. They go with the hip bone alone, as the spots do: the opening's own bones are moved
-    /// by what goes in (HolePose), and where that goes would follow them. (Measured again: as far off its rest as it was till now.)</summary>
+    /// by what goes in (HoleOpen.cs), and where that goes would follow them. (Measured again: as far off its rest as it was till now.)</summary>
     internal static OpeningPlace?[] MeasuredOpenings(MeasuredOutfit outfit, OpeningPlace?[] before) {
         var found = new OpeningPlace?[2];
         for(var which = 0; which < 2; which++)

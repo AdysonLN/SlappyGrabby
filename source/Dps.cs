@@ -1284,7 +1284,7 @@ public sealed partial class Plugin {
             }
             if(which == 2) {
                 // (the mouth: it goes in thin enough to fit the mouth it's in - its real thickness against how much room
-                // that face has inside (MouthRoom); not measured yet: a usual one a fifth thinner, a thick one up to two
+                // that face has inside (OpenMouths); not measured yet: a usual one a fifth thinner, a thick one up to two
                 // fifths. Eased: the bones' scale bounces. The mouth opens no wider round it than that)
                 var mouthRoom = radius > 0.002f && float.IsFinite(radius) ? openMouths.Room(on) : 0f;
                 var want = mouthRoom > 0f ? Math.Clamp(mouthRoom / radius, MouthThinLeast, 1f) : MouthThinUsual - MouthThinThick * Math.Clamp(girth - 1f, 0f, 1f);

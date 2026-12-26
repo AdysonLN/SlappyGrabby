@@ -61,6 +61,17 @@ public sealed partial class Plugin {
         if(from == me.Address) { config.StatImpactsGiven++; statsUnsaved = true; }
         if(on == me.Address) { config.StatImpactsTaken++; statsUnsaved = true; }
     }
+
+    /// <summary>(UI) A stroke into a mouth, or a lick (<paramref name="inside"/> NaN): the one giving or licked maybe moans,
+    /// the face of the one whose mouth it is goes with it.
+    /// (The test prop: no moans from it, not counted. Nor is a lick.)</summary>
+    private void MouthFelt(nint from, nint on, float speed, float inside) {
+        var (prop, lick) = (ToyStandInActor(from), float.IsNaN(inside));
+        if(!prop) MoanImpact(from, on, speed, lick ? .5f : Math.Clamp(inside / .16f, 0, 1));
+        FaceImpact(on, speed * (lick ? 0.5f : 0.7f));
+        if(!prop && !lick) CountSuck(from, on);
+    }
+
     // (sucks: given - your mouth; received - into theirs)
     private void CountSuck(nint from, nint on) {
         if(SelfActor() is not { } me || !mainConfig.StatsOn) return;

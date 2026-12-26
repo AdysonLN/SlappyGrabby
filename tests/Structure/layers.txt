@@ -106,6 +106,7 @@
   BoneMath
   BoneSpring
   DrawnBone
+  FaceFitted
   FirstTouch
   GameCamera
   GhostKept
@@ -141,6 +142,7 @@
   PictureFor
   PictureFrames
   PictureView
+  PosedBones
   PourFrame
   RaceDeformer
   RestBone
@@ -253,6 +255,7 @@
   HandWay
   HandWayChoice
   HeldPlayers
+  HoleFits
   HoseRope
   IceInGlass
   IdleExpressions
@@ -260,6 +263,11 @@
   IdlePose
   McdfLook
   McdfReader
+  MeasuredSpots
+  MeasuredTips
+  MouthSounds
+  OpenHoles
+  OpenMouths
   PairSounds
   Part
   PhoneArmSolver
@@ -356,6 +364,7 @@
   TumbleShapes
   TumbleWords
   Use
+  WhoseSettings
 4 Features, not yet:
   Actors.cs
   AnimSync.cs
@@ -443,8 +452,6 @@
   HoldHandsKey.cs
   HoldPoseData.cs
   HoldPoses.cs
-  HoleFit.cs
-  HoleOpen.cs
   HolePresets.cs
   HonorificTitle.cs
   Hug.cs
@@ -468,13 +475,11 @@
   LeashSpot.cs
   LegHandle.cs
   LineUp.cs
-  MeasuredSpots.cs
   MilkKey.cs
   MoanCues.cs
   MoanDynamics.cs
   Moans.cs
   MountRelease.cs
-  MouthFace.cs
   Oral.cs
   PairBreak.cs
   PairCopies.cs

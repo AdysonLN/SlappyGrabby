@@ -398,7 +398,7 @@ public sealed partial class Plugin {
         if(seen.Frame < job.ReadyFrame) return;
         if(!seen.Ok) { Fail(job.Bottom ? $"{NameOf(job.Partner)}'s body has no shaft bones - or yours has no {DpsNames[job.Which]} bone." : $"your body has no shaft bones - or {NameOf(job.Partner)}'s has no {DpsNames[job.Which]} bone."); return; }
         if(!job.Zeroed) { job.Zeroed = true; job.ReadyFrame = seen.Frame + LineUpSettleFrames; return; }
-        // (a measured body: the spot's side moved as far as its own is off the usual one - MeasuredSpots.cs HoleAt, MeasuredRests)
+        // (a measured body: the spot's side moved as far as its own is off the usual one - MeasuredSpots.At, MeasuredRests)
         if(job.Bottom) seen.From += LineUpShift(me.Address, job.Which);
         else seen.To += LineUpShift(job.Partner, job.Which);
 
@@ -480,7 +480,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How far (world) the bend's way into a pussy / butthole is from where it'd be on a body not measured: its spot
-    /// left as it comes put on the measured opening (HoleAt). None for the other spots, a spot moved, or not measured.
+    /// left as it comes put on the measured opening (MeasuredSpots.At). None for the other spots, a spot moved, or not measured.
     /// <paramref name="given"/>: that spot's, instead of the one it has.</summary>
     private Vector3 LineUpHoleShift(nint actor, int which, DpsHole? given = null) {
         if(!config.MeasuredSpots || which is not (0 or 1)) return Vector3.Zero;

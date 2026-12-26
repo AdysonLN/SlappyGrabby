@@ -9,9 +9,8 @@ internal sealed class MeasuredTips(Func<bool> on, MeasuredTips.Others others) {
     /// <param name="Mode">Which of its shafts somebody has: PenisNone, PenisErect, PenisFlaccid.</param>
     /// <param name="Caged">Whether it's in a cage.</param>
     /// <param name="Fixed">How far off its bone the tip's drawn, model space (the bone update). Null: not known.</param>
-    /// <param name="Usual">Where the cum would start by the bones alone, and which way it goes. Null: no such shaft.</param>
-    /// <param name="Length">How long its shaft is drawn. Null: not known.</param>
-    internal sealed record Others(Func<nint, int> Mode, Func<nint, bool> Caged, Func<nint, Vector3?> Fixed, Func<nint, (Vector3 At, Vector3 Way)?> Usual, Func<nint, float?> Length);
+    /// <param name="Usual">Where the cum would start by the bones alone, which way it goes, and how long the shaft is drawn. Null: no such shaft, or not known.</param>
+    internal sealed record Others(Func<nint, int> Mode, Func<nint, bool> Caged, Func<nint, Vector3?> Fixed, Func<nint, (Vector3 At, Vector3 Way, float Length)?> Usual);
 
     internal const float TipOut = 0.002f;   // (m: the cum and the drip start this far out of a measured tip)
 
@@ -40,7 +39,7 @@ internal sealed class MeasuredTips(Func<bool> on, MeasuredTips.Others others) {
         var right = new Vector3(TipOut * 100f, 0f, 0f);
         if(others.Mode(actor) == PenisFlaccid) return (local, right, right);
         // (the erect one's cum starts from its last joint, not from the clicked tip: PenisTipWorld)
-        if(others.Usual(actor) is not var (end, way) || others.Length(actor) is not { } length || !Root(actor, out _, out var rootTurn, out _)) return null;
+        if(others.Usual(actor) is not var (end, way, length) || !Root(actor, out _, out var rootTurn, out _)) return null;
         var up = Vector3.Transform(Vector3.UnitY, rootTurn);
         up = SafeNormal(up - way * Vector3.Dot(up, way), Vector3.UnitY);
         var off = (tip + way * TipOut - (end + way * (length * 0.1f))) * 100f;

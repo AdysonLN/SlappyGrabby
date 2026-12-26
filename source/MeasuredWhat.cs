@@ -24,7 +24,7 @@ internal sealed class Measured(nint draw, ushort index, uint entity, int rank) {
     public OpeningPlace?[] Openings = new OpeningPlace?[2];   // (its pussy's and butthole's places: MeasuredOpenings - kept while it's measured again)
     public MouthPlace? Mouth;                                 // (its mouth's: kept likewise)
     public MeasuredRests? Rests;                              // (its points on one bone: kept likewise)
-    public long OpenedAt;                       // (when we last posed an opening of it: HolePose)
+    public long OpenedAt;                       // (when we last posed an opening of it: HoleOpen.cs)
     public int ClitMoved = -10;                 // (the last frame we moved her clit: HoleOpen.cs)
     public Matrix4x4?[] ClitOnHip = [];         // (as Outfit's Clit: its own bones against the hip's as last drawn when we hadn't - none: not seen yet)
     public MeasuredNeeds? Needs;                // (which of its bones are kept up: there once they've been looked at)

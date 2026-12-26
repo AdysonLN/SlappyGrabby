@@ -277,7 +277,7 @@ internal static unsafe partial class MeasuredBodies {
     }
 
     /// <summary>A pussy's (0) or butthole's (1) opening as measured, where a spot's At is put to sit on it (in its hip
-    /// bone's space, as HoleAt has it). False: not measured, or the setting off.</summary>
+    /// bone's space, as MeasuredSpots.At has it). False: not measured, or the setting off.</summary>
     internal static bool MeasuredOpeningAt(nint actor, int which, out Vector3 at) {
         at = default;
         if(!measuredTold.Wanted() || which is not (0 or 1) || MeasuredAsk(actor)?.Openings[which] is not { } place) return false;
