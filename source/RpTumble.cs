@@ -30,7 +30,20 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- every frame
 
     /// <summary>All of this let go of: what's on its way or in pieces, whatever's aimed, thrown, played.</summary>
-    private void RpTumbleClear() { RpTumbleStops(); RpWrecksClear(); }
+    private void RpTumbleClear() { RpAllDown(); RpTumbleStops(); RpWrecksClear(); }
+    /// <summary>(Nothing moves them from here on) yours that are on their way: where they'd have come to lie, else on the floor under them - not left
+    /// in the air. A pair's go where they're said to be by themselves.</summary>
+    private void RpAllDown() {
+        if(rpScene is not { } scene || SelfActor() == null) return;
+        foreach(var (id, t) in rpRun.Things) {
+            if(!t.Moving || !rpItems.TryGetValue(id, out var item) || item.From.Length > 0 || item.P is not { Placed: true, Smashed: false } p) continue;
+            try {
+                if(TumbleRun.EndOf(t) is { } end) scene.Lie(id, RpGripOf(p, t.B.S, end.At, end.Turn), end.At - Vector3.UnitY * TumbleWords.Under(t.B.S, end.Turn));
+                else if(RpHits(t.At + Vector3.UnitY * .1f, -Vector3.UnitY, 25) is { } floor) scene.Put(id, floor.At, RpYawOf(t.Turn));
+                else RpRemove(id);   // (nothing under it: gone, as what falls out of the world is)
+            } catch(Exception ex) { Log.Error(ex, "[props] one that was on its way isn't down"); }
+        }
+    }
     /// <summary>...but for what lies there in pieces already. An arm that's back to throw comes down again.</summary>
     private void RpTumbleStops() {
         rpRun.Clear(); rpFalls.Clear(); rpRunGone.Clear(); rpRunBroke.Clear();
@@ -42,7 +55,8 @@ public sealed partial class Plugin {
     /// <summary>(The UI, every frame, after the props) what's on its way, a step on.</summary>
     private void UpdateRpTumble() {
         UpdateRpWrecks(Math.Clamp(lastDt, 0, .1f));
-        if(!config.Enabled || !config.RpTumble || rpScene is not { } scene || rpItems.Count == 0 || SelfActor() is not { } me || !Root(me.Address, out var here, out _, out _)) { if(rpRun.Things.Count > 0 || rpSwings.Count > 0 || rpItems.Values.Any(i => i.P.Wind > 0)) RpTumbleStops(); rpLifted = 0; return; }
+        if(!config.Enabled || !config.RpTumble || rpScene is not { } scene || rpItems.Count == 0 || SelfActor() is not { } me) { if(rpRun.Things.Count > 0 || rpSwings.Count > 0 || rpItems.Values.Any(i => i.P.Wind > 0)) { RpAllDown(); RpTumbleStops(); } rpLifted = 0; return; }
+        if(!Root(me.Address, out var here, out _, out _)) return;   // (you're being drawn anew: all of it waits that long, and goes on - what flies, a throw, a round of darts)
         if(!rpRunReady) { rpRunReady = true; TumbleRun.Warm(); rpRun.Look = (world, at, reach) => {
             // (nothing of the kind near it: asked the other way what's under it. Nothing there either - over an edge: it falls on)
             if(RagAround.Gather(world, at, reach)) return;   // (one of a kind that can't be read: Crosses, below)

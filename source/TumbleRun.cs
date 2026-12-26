@@ -225,6 +225,9 @@ internal sealed class TumbleRun {
         Look(w, at, Reach); worlds.Add((at, w, ahead));
         return w;
     }
+    /// <summary>Where one that's on its way comes to lie. Null: not worked out that far yet, held, out of the world, or in pieces by then.</summary>
+    internal static Frame? EndOf(Thing t) => t.Count > 0 && t.Breaks == null && !t.Lost && !t.B.Held && t.Path[t.Count - 1] is { Asleep: true } last ? last : null;
+
     /// <summary>What's been looked at may be out of date: looked at again.</summary>
     internal void WorldChanged() => worlds.Clear();
 

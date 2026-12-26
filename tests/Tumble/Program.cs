@@ -45,11 +45,18 @@ internal static class Program {
         Check("a glass on a table: stays as it stands", glass.At == stands && glass.Turn == Upright && run.Idle, glass.At);
 
         // (off the edge)
+        Check("standing there: on its way to nowhere", TumbleRun.EndOf(glass) == null);
         run.Throw(glass, stands, Upright, new(1.5f, 0, 0), default);
+        Check("just let go of: where it ends isn't known yet", glass.Moving && TumbleRun.EndOf(glass) == null);
         Till(run, () => run.Done.Count > 0);
         Check("pushed off it: it comes to rest", run.Done.Count == 1);
         if(run.Done.Count == 0) return;
         var flight = run.Done[0];
+        Check("...where it ends is known while it's in the air (stopped there, it's put down where it'd have come to)", glass.Moving && Vector3.Distance(glass.At, flight.EndAt) > .3f &&
+            TumbleRun.EndOf(glass) is { } end && end.At == flight.EndAt && end.Turn == flight.EndTurn, glass.At);
+        glass.Breaks = new TumbleRun.Smash(3, default, Vector3.UnitY, default, default, 1);
+        Check("...not one that's in pieces by then", TumbleRun.EndOf(glass) == null);
+        glass.Breaks = null;
         var low = flight.EndAt.Y - TumbleWords.Under(shape, flight.EndTurn);
         Check("...on the floor, beside the table", MathF.Abs(low) < .02f && flight.EndAt.X > .6f, $"{flight.EndAt}, {low} m over the floor");
         Till(run, () => run.Idle);

@@ -316,7 +316,8 @@ public sealed partial class Plugin {
 
     /// <summary>All of them gone - yours, everyone's.</summary>
     private void RpClear() {
-        RpTumbleClear();                                   // (first: an arm that's back to throw is told by what it holds)
+        RpTumbleStops();                                   // (first: an arm that's back to throw is told by what it holds)
+        RpWrecksClear();
         foreach(var item in rpItems.Values) looseModels.LooseDrop((nint)item.P.Owner, item.Slot);
         rpItems.Clear();
         rpScene?.Clear();
