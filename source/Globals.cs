@@ -93,4 +93,5 @@ global using static GrabbySlappy.WindowScale;
 global using static GrabbySlappy.Carrying;
 global using static GrabbySlappy.CarryPoser;
 global using static GrabbySlappy.Leading;
+global using static GrabbySlappy.PairHolds;
 global using static GrabbySlappy.LedAnimation;

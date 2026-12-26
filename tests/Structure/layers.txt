@@ -447,6 +447,7 @@
   OwnPoint
   OwnToys
   PairEmotes
+  PairHolds
   PairSounds
   Part
   PartGrip

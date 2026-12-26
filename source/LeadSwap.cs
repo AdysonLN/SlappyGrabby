@@ -43,14 +43,6 @@ internal sealed partial class Leading {
 
     private bool TailReady(nint who) => (led.TryGetValue(who, out var one) && one.ByTail) || HasTailMesh(who);
 
-    /// <summary>This pair's hand drags you by the tail - sent as a drag ("td"), not a plain hold (<paramref name="inHand"/>:
-    /// in their hand now - not out of reach for now).</summary>
-    internal static bool DragsMyTail(RemotePlayer remote, nint self, bool inHand = true) {
-        foreach(var h in remote.Hands)
-            if(h is { Releasing: false, TailDrag: true } && (!inHand || !h.Away) && ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.Actor == self) return true;
-        return false;
-    }
-
     /// <summary>Dragged by the tail only (no hand held either way - that's walking hand in hand; not each other - then
     /// whoever pressed last leads, as hand in hand): 1 you drag them, -1 they drag you, 0 neither.</summary>
     private int TailLead(RemotePlayer remote) {
@@ -58,21 +50,6 @@ internal sealed partial class Leading {
         var mine = MyTailDragOn(remote.Owner) != null;
         var theirs = DragsMyTail(remote, self.Address);
         return mine == theirs ? 0 : mine ? 1 : -1;
-    }
-
-    /// <summary>This pair's hand holds yours - or you're on one of their leashes (not in free mode: on it, but nobody's
-    /// led, slowed or placed by it - each stays where they really are; a balloon's always is).</summary>
-    internal static bool HoldsMyHand(RemotePlayer remote, nint self) {
-        if(HoldsMyHandOnly(remote, self)) return true;
-        foreach(var line in remote.Leashes.LeashLines) if(line.Actor == self && (remote.Leashes.LeashMode != 2 || line.Balloon)) return true;
-        return false;
-    }
-
-    /// <summary>This pair's hand holds yours (a hand - not a leash).</summary>
-    internal static bool HoldsMyHandOnly(RemotePlayer remote, nint self) {
-        foreach(var h in remote.Hands)
-            if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor == self) return true;
-        return false;
     }
 
     /// <summary>You lead this pair (you pressed last - or nobody has and you're the one holding their hand).</summary>
@@ -100,6 +77,31 @@ internal sealed partial class Leading {
     }
 
     private bool ILeadActor(nint actor) => people.RemoteFor(actor) is not { } remote || ILead(remote);
+}
+
+internal static class PairHolds {
+    /// <summary>This pair's hand drags you by the tail - sent as a drag ("td"), not a plain hold (<paramref name="inHand"/>:
+    /// in their hand now - not out of reach for now).</summary>
+    internal static bool DragsMyTail(RemotePlayer remote, nint self, bool inHand = true) {
+        foreach(var h in remote.Hands)
+            if(h is { Releasing: false, TailDrag: true } && (!inHand || !h.Away) && ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.Actor == self) return true;
+        return false;
+    }
+
+    /// <summary>This pair's hand holds yours - or you're on one of their leashes (not in free mode: on it, but nobody's
+    /// led, slowed or placed by it - each stays where they really are; a balloon's always is).</summary>
+    internal static bool HoldsMyHand(RemotePlayer remote, nint self) {
+        if(HoldsMyHandOnly(remote, self)) return true;
+        foreach(var line in remote.Leashes.LeashLines) if(line.Actor == self && (remote.Leashes.LeashMode != 2 || line.Balloon)) return true;
+        return false;
+    }
+
+    /// <summary>This pair's hand holds yours (a hand - not a leash).</summary>
+    internal static bool HoldsMyHandOnly(RemotePlayer remote, nint self) {
+        foreach(var h in remote.Hands)
+            if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor == self) return true;
+        return false;
+    }
 }
 
 public sealed partial class Plugin {
