@@ -201,7 +201,7 @@ public sealed partial class Plugin {
     private void RpLiftStep(Vector3 rootAt, Vector3 camera, Vector2 mouse) {
         var on = rpRun.Things.TryGetValue(rpLifted, out var t) && props.Find(rpLifted, out _);
         if(!on || !ImGui.IsMouseDown(ImGuiMouseButton.Left) || !GameGui.ScreenToWorld(mouse, out var seen, 30f)) { if(on) { rpRun.LetGo(t!); var let = RpFallOf(rpLifted); (let.Pending, let.Said, let.Foot) = (true, string.Empty, t!.At - Vector3.UnitY * TumbleWords.Under(t.B.S, t.Turn)); } rpLifted = 0; return; }
-        ImGui.SetNextFrameWantCaptureMouse(true); signGizmoBusy = true;
+        ImGui.SetNextFrameWantCaptureMouse(true); mouseOwner.BlockGrab();
         rpLiftFar = Math.Clamp(rpLiftFar + ImGui.GetIO().MouseWheel * .25f, .8f, 14);
         var to = camera + SafeNormal(seen - camera, Vector3.UnitZ) * rpLiftFar; var chest = rootAt + Vector3.UnitY * 1.1f; var off = to - chest;
         if(off.Length() > 3) to = chest + off * (3 / off.Length());   // (as far as an arm and a bit)

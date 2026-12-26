@@ -71,7 +71,7 @@ public sealed partial class Plugin {
         if(props.Scene is not { } scene || SelfActor() is not { } me || !props.Find(rpAims, out var item) || item.P is not { Side: { } hand, Busy: false } p || ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsKeyPressed(ImGuiKey.Escape) || !Root(me.Address, out var at, out var turn, out _)) { rpAims = 0; return false; }
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup) || !RpSpotUnder(tipsyScreen.Mouse(ImGui.GetIO().MousePos), out var spot)) return true;
         ImGui.SetNextFrameWantCaptureMouse(true);
-        signGizmoBusy = true;
+        mouseOwner.BlockGrab();
         var off = spot - at;
         var far = new Vector2(off.X, off.Z).Length();
         var ahead = Vector3.Transform(Vector3.UnitZ, turn);

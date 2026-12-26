@@ -330,7 +330,7 @@ public sealed partial class Plugin {
                 new("face pose export", facePose.Update),
                 new("interaction", () => {
                     selfTargeting = Targets.Target != null || Targets.SoftTarget != null;
-                    if(!fightMe.Down && !PassedOut.Me && !drool.UpdateDroolPick() && !signGizmoBusy && !UpdateDpsPick() && !UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs();
+                    if(!fightMe.Down && !PassedOut.Me && !drool.UpdateDroolPick() && !mouseOwner.BlocksGrab && !UpdateDpsPick() && !UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs();
                     else if(mouseOwner.ByHand) UpdateHandButtons();   // (even over another picker the hand can let go)
                 }, EndGrab),
                 new("zoom lock", UpdateZoomLock),

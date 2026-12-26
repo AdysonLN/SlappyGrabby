@@ -220,7 +220,7 @@ UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
 UiOn | prop offers | DrawRpOffers
 UiOn | passed out bubble | passedOutBubble.Draw
 UiOn | face pose export | facePose.Update
-UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(! fightMe.Down && ! PassedOut.Me && ! drool.UpdateDroolPick() && ! signGizmoBusy && ! UpdateDpsPick() && ! UpdatePenisTipPick() && ! fluidPick.UpdateFluidPick() && ! UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); else if(mouseOwner.ByHand) UpdateHandButtons(); } | EndGrab
+UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(! fightMe.Down && ! PassedOut.Me && ! drool.UpdateDroolPick() && ! mouseOwner.BlocksGrab && ! UpdateDpsPick() && ! UpdatePenisTipPick() && ! fluidPick.UpdateFluidPick() && ! UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); else if(mouseOwner.ByHand) UpdateHandButtons(); } | EndGrab
 UiOn | zoom lock | UpdateZoomLock
 UiOn | hand debug | DrawHandDebug
 UiOn | action watch | WatchActions | () => ActionWatch.Now?.Forget()

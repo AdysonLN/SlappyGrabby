@@ -993,7 +993,7 @@ public sealed partial class Plugin {
         var own = HandleReady(who, side, PosePart.Hand) && MouseOffHand(who, side, io.MousePos, out off);
         var circle = !own || !HandleSeen(who, side, PosePart.Hand);
         var over = off <= 3 * scale;
-        if(!mine && (off > 50 * scale || signGizmoBusy)) return false;
+        if(!mine && (off > 50 * scale || mouseOwner.BlocksGrab)) return false;
         if(own) {
             LightHandle(who, side, PosePart.Hand, off, over, mine);
             if(!mine && !over && !circle) return false;
@@ -1009,7 +1009,7 @@ public sealed partial class Plugin {
             if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right))) mine = true;
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
-                signGizmoBusy = true;
+                mouseOwner.BlockGrab();
                 PluginTip.Show("Hand", null, ("Move", "LMB + drag"), ("Rotate", "RMB + drag"), ("Roll", "Shift + RMB"), ("Closer or further", "Wheel"));
             }
             if(held && io.MouseDelta != Vector2.Zero) {

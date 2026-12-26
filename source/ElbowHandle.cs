@@ -62,7 +62,7 @@ public sealed partial class Plugin {
         now = swing;
         var handle = new MouseOwner.Handle(MouseOwner.Kind.Elbow, who, side, of);
         var mine = mouseOwner.Owns(handle);
-        if(renderFrame - arm.Frame > 3 || (signGizmoBusy || mouseOwner.Dragging != null) && !mine) return false;
+        if(renderFrame - arm.Frame > 3 || !mouseOwner.AllowsHover(handle)) return false;
         if(!Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
@@ -92,7 +92,7 @@ public sealed partial class Plugin {
             }
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
-                signGizmoBusy = true;
+                mouseOwner.BlockGrab();
                 if(part == PosePart.Knee) PluginTip.Show("Knee", "The foot stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other leg", "Ctrl"));
                 else if(mirrors) PluginTip.Show("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other elbow", "Ctrl"));
                 else PluginTip.Show("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"));

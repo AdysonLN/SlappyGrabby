@@ -152,7 +152,7 @@ public sealed partial class Plugin {
         if(on < 0 || RpBehindWall(camera, all[on].P.Grip.At)) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) RpPlacedNone(); return; }
         var here = all[on];
         rpPlacedOn = here.P.Id;
-        signGizmoBusy = true;
+        mouseOwner.BlockGrab();
         ImGui.SetNextFrameWantCaptureMouse(true);
         // (with something to pour in a hand, into an open glass)
         RpItem? pours = null;

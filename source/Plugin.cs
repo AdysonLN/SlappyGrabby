@@ -415,7 +415,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(dpsDevWindow);
         dpsConfigWindow = new DpsConfigWindow(this);
         toyboxWindow = new ToyboxWindow(this, toybox, toyPosing, handleScreen, mouseOwner,
-            new(HandleReady, HandleSeen, LightHandle, MouseOffHand, ElbowHandle, () => signGizmoBusy = true), NoteCombos);
+            new(HandleReady, HandleSeen, LightHandle, MouseOffHand, ElbowHandle), NoteCombos);
         windows.AddWindow(toyboxWindow);
         windows.AddWindow(dpsConfigWindow);
         perfWindow = new PerfWindowView(perf);

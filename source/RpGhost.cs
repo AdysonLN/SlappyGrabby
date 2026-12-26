@@ -132,7 +132,7 @@ public sealed partial class Plugin {
         if(!mouse.Over) { DropRpGhost(); return; }
         if(io.KeyShift && RpThrowAim(me, p, mouse.Click)) return;   // (thrown there instead: RpTumble.cs)
         rpPlaceYaw += mouse.Wheel * 15 * MathF.PI / 180;
-        signGizmoBusy = true;
+        mouseOwner.BlockGrab();
         if(!Root(me, out var rootAt, out _, out _)) return;
         var flat = surfaceLook.SpotFor(tipsyScreen.Mouse(io.MousePos), rootAt, p, false, out var spot, out var why);
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;

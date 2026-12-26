@@ -48,7 +48,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
     internal delegate bool OffHand(nint who, int side, Vector2 mouse, out float gap);
     internal delegate bool Elbow(string of, nint who, int side, in ArmJoints arm, float swing, bool mirrors, out float now, PosePart part = PosePart.Elbow);
     internal sealed record Handles(Func<nint, int, PosePart, bool> Ready, Func<nint, int, PosePart, bool> Seen,
-        Action<nint, int, PosePart, float, bool, bool> Light, OffHand Off, Elbow Turn, Action Busy);
+        Action<nint, int, PosePart, float, bool, bool> Light, OffHand Off, Elbow Turn);
 
     private readonly Plugin plugin;
     private readonly Toybox box;
@@ -353,7 +353,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
                     if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right))) mine = true;
                     held = ImGui.IsItemActive() && mine;
                     if(hovered || held) {
-                        handles.Busy();
+                        mouseOwner.BlockGrab();
                         if(run.DepthSpan > 0f) PluginTip.Show("Toy hand", "Drag round for the angle, closer or further for the depth.", ("Move", "LMB + drag"), ("Bend", "RMB + drag"), ("Roll", "Shift + RMB"), ("Depth", "Wheel"));
                         else PluginTip.Show("Toy hand", "Push it in by hand, or start Motion.", ("Move", "LMB + drag"), ("Rotate", "RMB + drag"), ("Roll", "Shift + RMB"), ("Closer or further", "Wheel"));
                     }

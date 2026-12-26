@@ -84,7 +84,7 @@ public sealed partial class Plugin {
         rpBreakSoon = p.Id;                                      // (its pieces fetched, in case)
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup)) return true;
         ImGui.SetNextFrameWantCaptureMouse(true);
-        signGizmoBusy = true;
+        mouseOwner.BlockGrab();
         var io = ImGui.GetIO();
         var draw = ImGui.GetForegroundDrawList();
         var mouse = tipsyScreen.Mouse(io.MousePos);

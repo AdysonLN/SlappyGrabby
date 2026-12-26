@@ -99,7 +99,7 @@ public sealed partial class Plugin {
     }
 
     private void LeanHandHandle(nint who, int side, LeanHand lean, in RpArmView arm) {
-        if(signGizmoBusy) return;
+        if(mouseOwner.BlocksGrab) return;
         var world = arm.WristWorld + arm.FingersWorld * (.5f * arm.HandLength * arm.WorldScale);
         if(!GameGui.WorldToScreen(world, out var at)) return;
         var io = ImGui.GetIO();
@@ -123,7 +123,7 @@ public sealed partial class Plugin {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             hovered = ImGui.IsItemHovered();
             if(hovered) {
-                signGizmoBusy = true;
+                mouseOwner.BlockGrab();
                 PluginTip.Show("Hand", "It stays on what it's touching.", ("Slide", "LMB + drag"), ("Turn while sliding", "Wheel"), ("Take it off", "RMB"));
                 if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) lean.Going = true;
                 // (from here on by UpdateLeans, as with the grab key: as it lies, by as much as the mouse goes)
@@ -152,7 +152,7 @@ public sealed partial class Plugin {
 
     private void FootHandle(nint who, int side, Vector3 hip, Vector3 knee, Vector3 ankle, Vector3 toe, Quaternion facing, float size) {
         var handle = new MouseOwner.Handle(MouseOwner.Kind.Foot, who, side);
-        if(!mouseOwner.Allows(handle, signGizmoBusy)) return;
+        if(!mouseOwner.AllowsHover(handle)) return;
         var mine = mouseOwner.Owns(handle);
         Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
         if(Screen(ankle) is not { } at) return;
@@ -182,7 +182,7 @@ public sealed partial class Plugin {
             if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right))) mine = true;
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
-                signGizmoBusy = true;
+                mouseOwner.BlockGrab();
                 PluginTip.Show("Foot", null, ("Move", "LMB + drag"), ("Lift", "Wheel"), ("Turn", "RMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other leg", "Ctrl"));
                 var had = legPoses[side];
                 if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) SetLeg(side, had with { Foot = Vector3.Zero, Yaw = 0, Pitch = 0 });

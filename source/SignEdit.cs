@@ -20,7 +20,6 @@ public sealed partial class Plugin {
     }
 
     private CrowdOne? signGizmoOf;         // (the handles being drawn are someone else's in your shot: theirs is the edit)
-    private bool signGizmoBusy;            // (a handle under the mouse or in hand: no grabbing through it)
     private bool signEditDirty;
 
     /// <summary>The edit on your sign hand: your own, else the sign's default one.</summary>
@@ -119,7 +118,6 @@ public sealed partial class Plugin {
 
     /// <summary>(Each frame, before the clicks are looked at) the handles on your raised sign hands - and the drags on them.</summary>
     private void DrawSignGizmos() {
-        signGizmoBusy = false;
         var choice = phoneUp ? phoneFaces.Sign : characterSign;
         var editing = phoneUp ? !GameGui.GameUiHidden : signsWindow.IsOpen && !pairEmotes.DuoOn;
         if(!editing || SelfActor() is not { } me) { EndSignDrag(); return; }
@@ -178,7 +176,7 @@ public sealed partial class Plugin {
                     if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right))) mine = true;
                     held = ImGui.IsItemActive() && mine;
                     if(hovered || held) {
-                        signGizmoBusy = true;
+                        mouseOwner.BlockGrab();
                         PluginTip.Show("Hand", "The arm follows.", ("Move", "LMB + drag"), ("Rotate", "RMB + drag"),
                             ("Roll", "Shift + RMB"), ("Depth", "Wheel"), (PairedSign(arm.Choice.Kind) ? "Both hands together" : "Mirror other hand", "Ctrl"));
                     }

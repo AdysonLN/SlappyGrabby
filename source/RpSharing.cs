@@ -374,7 +374,7 @@ public sealed partial class Plugin {
             return;
         }
         ImGui.SetNextFrameWantCaptureMouse(true);
-        signGizmoBusy = true;
+        mouseOwner.BlockGrab();
         // (in the plane it was in; a flame, a smoke near something it lights: just there)
         var facing = SafeNormal(item.DrawnAt - camera, way);
         var along = Vector3.Dot(way, facing);
@@ -427,7 +427,7 @@ public sealed partial class Plugin {
         var on = RpPlacedPick.On(camera, way, .82f / MathF.Max(ImGui.GetMainViewport().Size.Y, 1), boxes);
         if(on < 0) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) rpDragPressed = 0; if(rpDragPressed == 0) return false; }
         var here = on >= 0 ? all[on] : null;
-        signGizmoBusy = true;
+        mouseOwner.BlockGrab();
         ImGui.SetNextFrameWantCaptureMouse(true);
         if(here is { From.Length: 0 } && rpDragPressed == 0 && scene.Fed(here.P.Id) != null) { RpFedHover(here); return true; }
         // (your own flame: taken hold of, and off with it)

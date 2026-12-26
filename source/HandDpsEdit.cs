@@ -59,7 +59,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemActivated()) mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right));
                 held = ImGui.IsItemActive() && mouseOwner.Owns(handle);
                 if(hovered || held) {
-                    signGizmoBusy = true;
+                    mouseOwner.BlockGrab();
                     PluginTip.Text(mode switch {
                         0 => "Drag: move round the shaft  -  wheel: thicker / thinner  -  Ctrl: the other hand mirrored",
                         1 => "Drag: move the fingers  -  wheel: nearer / further  -  Ctrl: the other hand mirrored",
@@ -110,7 +110,7 @@ public sealed partial class Plugin {
             if(ImGui.IsItemActivated()) mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right));
             held = ImGui.IsItemActive() && mouseOwner.Owns(handle);
             if(hovered || held) {
-                signGizmoBusy = true;
+                mouseOwner.BlockGrab();
                 PluginTip.Text("Drag: swing the elbow round  -  Ctrl: the other arm mirrored");
             }
             if(held && io.MouseDelta != Vector2.Zero && handleScreen.ScreenMove(elbow, io.MouseDelta, out var move)) {

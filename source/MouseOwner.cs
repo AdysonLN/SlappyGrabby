@@ -17,6 +17,12 @@ internal sealed class MouseOwner {
     internal bool Owns(Handle handle) => held == handle;
     internal bool Owns(Kind kind, nint who, int side) => held is { } h && h.Kind == kind && h.Who == who && h.Side == side;
 
+    // The phone asks before this frame's handles. Letting go doesn't clear a hover.
+    internal bool BlocksGrab { get; private set; }
+    internal void BlockGrab() => BlocksGrab = true;
+    internal void ResetHover() => BlocksGrab = false;
+    internal bool AllowsHover(Handle handle) => Allows(handle, BlocksGrab);
+
     internal bool TryTake(Handle handle, bool right = false) {
         if(held != null) return false;
         held = handle;
@@ -43,21 +49,21 @@ internal sealed class MouseOwner {
     }
 
     internal void End(Handle handle) {
-        if(Owns(handle)) Clear();
+        if(Owns(handle)) Release();
     }
 
     internal void End(Kind kind) {
-        if(Dragging == kind) Clear();
+        if(Dragging == kind) Release();
     }
 
     internal void Buttons(bool leftDown, bool rightDown) {
-        if(!ByHand && !(right ? rightDown : leftDown)) Clear();
+        if(!ByHand && !(right ? rightDown : leftDown)) Release();
     }
 
     internal Handle? HandButtons(bool leftDown, bool rightDown) {
         if(handButton is not { } button || (button == 0 ? leftDown : rightDown)) return null;
         var up = held;
-        Clear();
+        Release();
         return up;
     }
 
@@ -66,8 +72,13 @@ internal sealed class MouseOwner {
     }
 
     internal void Gone(nint who) {
-        if(held?.Who == who) Clear();
+        if(held?.Who == who) Release();
     }
 
-    internal void Clear() => held = null;
+    private void Release() => held = null;
+
+    internal void Clear() {
+        Release();
+        ResetHover();
+    }
 }
