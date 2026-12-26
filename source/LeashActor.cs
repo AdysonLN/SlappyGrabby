@@ -37,7 +37,6 @@ public sealed partial class Plugin {
 
     // ---- skins: the leash's material, one per skin (the metal: shiny - metalness from the colour table, as gold rings'
     // in [Hanzo] Rings and Nails - on the Dawntrail character shader); each skin its own Penumbra collection
-    internal const string LeashSkinClassic = "classic";
     internal static readonly (string Id, string Name, Vector3 Swatch)[] LeashSkins = {
         ("steel", "Steel", new(0.62f, 0.63f, 0.66f)),
         ("silver", "Silver", new(0.95f, 0.95f, 0.97f)),
@@ -47,11 +46,8 @@ public sealed partial class Plugin {
         ("black", "Black", new(0.10f, 0.10f, 0.11f)),
         (LeashSkinClassic, "Default", new(0.30f, 0.30f, 0.32f)),
     };
-    private const string LeashMaterialPath = "chara/monster/m8146/obj/body/b0001/material/v0001/mt_m8146b0001_a.mtrl";
-    private const string LeashModelPath = "chara/monster/m8146/obj/body/b0001/model/m8146b0001.mdl";
 
     // ---- types: the leash's model (each its own .mdl on the same skeleton - LeashFiles/m8146b0001_<type>.mdl)
-    internal const string LeashTypeChain = "chain";
     internal static readonly (string Id, string Name)[] LeashTypes = {
         (LeashTypeChain, "Chain"),
         ("thin", "Thin chain"),
@@ -69,8 +65,6 @@ public sealed partial class Plugin {
         return type;
     }
 
-    /// <summary>The type part of a look's key ("leather/gold|5a1020" - no type: the chain).</summary>
-    internal static string TypePart(string key) => key.IndexOf('/') is var slash and >= 0 ? key[..slash] : LeashTypeChain;
     private readonly Dictionary<string, Guid> leashSkinCollections = new();
     // (a look whose collection couldn't be made: when - tried again a minute on. It was for the whole session: one failure
     // at login, Penumbra not up yet, and that look's liquid never showed again until a reload)
@@ -102,32 +96,6 @@ public sealed partial class Plugin {
 
     private void TakeLook(nint holder, string skin) {
         if(skin != LeashSkinClassic && !leashSkinCollections.ContainsKey(skin)) looksLeft[holder] = (LooksLeft(holder, skin) - 1, DateTime.UtcNow);
-    }
-
-    // A leash's look is a key: its type (left out: the chain), its skin, its handle's colour (left out: the skin's own) -
-    // "gold", "gold|5a1020", "leather/gold|5a1020" (sRGB hex)
-
-    /// <summary>The skin part of a look's key.</summary>
-    internal static string SkinPart(string key) {
-        var slash = key.IndexOf('/');
-        var rest = slash >= 0 ? key[(slash + 1)..] : key;
-        return rest.IndexOf('|') is var bar and >= 0 ? rest[..bar] : rest;
-    }
-
-    /// <summary>The handle colour of a look's key (sRGB, 0..1) - null: the skin's own leather.</summary>
-    internal static Vector3? HandlePart(string key) {
-        var bar = key.IndexOf('|');
-        if(bar < 0 || key.Length - bar - 1 != 6 || !uint.TryParse(key[(bar + 1)..], System.Globalization.NumberStyles.HexNumber, null, out var rgb)) return null;
-        return new Vector3((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF) / 255f;
-    }
-
-    internal static string LookKey(string skin, Vector3? handle) => LookKey(LeashTypeChain, skin, handle);
-
-    internal static string LookKey(string type, string skin, Vector3? handle) {
-        var key = type == LeashTypeChain ? skin : $"{type}/{skin}";
-        if(handle is not { } c) return key;
-        int R(float v) => (int)MathF.Round(Math.Clamp(v, 0, 1) * 255);
-        return $"{key}|{R(c.X):x2}{R(c.Y):x2}{R(c.Z):x2}";
     }
 
     internal static string LeashSkinName(string id) {
@@ -200,8 +168,6 @@ public sealed partial class Plugin {
         if(second + 28 * count <= bytes.Length) for(var j = 0; j < count; j++) bytes[second + 28 * j + 19] = solid;
         return bytes;
     });
-    private const string LeashSkeletonPath = "chara/monster/m8146/skeleton/base/b0001/skl_m8146b0001.sklb";
-    private const string CumSkeleton = "skl_m8146b0001_cum.sklb";   // (248 leash bones)
 
     /// <summary>Which skin this leash has: yours - the carried one's, or the one on them; a pair's - as they said.</summary>
     private string LeashSkinOf(nint holder, nint leashed) => BalloonLeash(holder, leashed, LeashSkinOfPicked(holder, leashed));
@@ -801,12 +767,6 @@ public sealed partial class Plugin {
         if(material == null || material->MaterialResourceHandle == null) return null;
         var name = ResourcePath(ref ((FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle*)material->MaterialResourceHandle)->FileName);
         return string.IsNullOrEmpty(name) ? null : name;
-    }
-
-    internal static string FileNameOf(string path) {
-        var name = path.Replace('/', '\\');
-        var slash = name.LastIndexOf('\\');
-        return slash >= 0 ? name[(slash + 1)..] : name;
     }
 
     /// <summary>Drawn with a material the plugin made ("skin_(look)_(n).mtrl") - but another look's, not this one's (any
