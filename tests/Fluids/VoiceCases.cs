@@ -9,7 +9,7 @@ using static GrabbySlappy.Tests.Program;
 
 namespace GrabbySlappy.Tests;
 
-/// <summary>What a DPS is heard doing: its strokes, throbs and heartbeat, the impacts, the voices (source/DpsSounds.cs, Plaps.cs, Moans.cs), and what's counted of it.</summary>
+/// <summary>What a DPS is heard doing: its strokes, throbs and heartbeat, the impacts, the voices (source/DpsSounds.cs, Plaps.cs, Voices.cs), and what's counted of it.</summary>
 internal static class VoiceCases {
     private const int Pussy = 0, Tits = 5;
     private static Headless h = null!;

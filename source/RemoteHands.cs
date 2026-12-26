@@ -192,7 +192,7 @@ public sealed partial class Plugin {
         public bool IdleFaceInEmotes = true;   // (their idle face worn over an animation's own expression too - as they set it)
         public float FaceTongueLift, FaceTongueSide, IdleTongueLift, IdleTongueSide;   // (their tongue tipped up / down, degrees - the DPS faces', the idle face's)
         public Vector3 FaceLipRest, FaceTongueRest;
-        public (bool On, int Voice, float Volume, float Rate)? Moan;    // (their moans - Moans.cs)
+        public (bool On, int Voice, float Volume, float Rate)? Moan;    // (their moans - Voices.cs)
         public (bool On, float At, float Give)? Knot;        // (their shaft's knot - Knot.cs)
         public string? GrabTitsTo;                           // (their hands on someone's breasts by Grab Tits: whose - "self" their own)
         public int GrabTitsClimaxSeen = -1;

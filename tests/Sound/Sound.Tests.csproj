@@ -18,7 +18,7 @@
 		<Compile Include="..\..\source\SoundClips.cs" Link="SoundClips.cs"/>
 		<Compile Include="..\..\source\SoundReverb.cs" Link="SoundReverb.cs"/>
 		<Compile Include="..\..\source\PairAudio.cs" Link="PairAudio.cs"/>
-		<Compile Include="..\..\source\MoanDynamics.cs" Link="MoanVoice.cs"/>
+		<Compile Include="..\..\source\MoanVoice.cs" Link="MoanVoice.cs"/>
 		<Compile Include="..\..\source\ClimaxTimes.cs" Link="ClimaxTimes.cs"/>
 		<!-- (the versions source has) -->
 		<PackageReference Include="NAudio.Core" Version="2.2.1"/>
