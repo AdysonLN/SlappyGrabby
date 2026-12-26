@@ -82,6 +82,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PhoneShape phoneShape;
     private readonly PhoneCaption phoneCaption;
     private readonly PhoneLight phoneLight;
+    private readonly PhoneSnap phoneSnap;
+    private readonly PhotoKey photoKey;
     private readonly Leaning leaning;
     private readonly PassedOut passedOut;
     private readonly PassedOutBubble passedOutBubble;
@@ -139,6 +141,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         phoneShape = new PhoneShape(mainConfig);
         phoneCaption = new PhoneCaption(mainConfig, Save);
         phoneLight = new PhoneLight(mainConfig, ownObjects);
+        phoneSnap = new PhoneSnap(() => phoneUp, PhoneShotOnScreen, phoneCaption, soundPlayer);
+        photoKey = new PhotoKey(PhotoKeyOurs, PhotoKeyMayKeep, phoneSnap.Ask);
         var penumbra = new ActorPenumbra();
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);

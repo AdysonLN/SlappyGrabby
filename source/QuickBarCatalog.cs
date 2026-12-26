@@ -91,7 +91,7 @@ public sealed partial class Plugin {
                 QuickLookAgain();
                 t.Do();
             }) { Tip = tile.Tip, Key = () => SettingsWindow.TileKeyCombo(this, id), OnTarget = SettingsWindow.TileOnTarget(id),
-                Other = id == "phone" ? TakePhonePhoto : null, OtherName = id == "phone" ? () => phoneUp && !Snapping ? "Take photo" : null : null };
+                Other = id == "phone" ? phoneSnap.Take : null, OtherName = id == "phone" ? () => phoneUp && !phoneSnap.Taking ? "Take photo" : null : null };
         }
     }
 

@@ -5,7 +5,7 @@ Tick | loose models | looseModels.UpdateLoose
 Tick | phone mouse | phoneMouse.On
 Tick | passed out keys | () => passedOut.KeysTick(! typingNow && GameInFront()) | passedOut.KeysFailed
 Tick | fight keys | FightKeysTick
-Tick | photo key | PhotoKeyTick
+Tick | photo key | photoKey.Tick
 Tick | combo keys | ComboKeysTick
 Tick | bone updates a frame | CheckBoneUpdatesPerFrame
 Tick | ipc changes | IpcGposeTick

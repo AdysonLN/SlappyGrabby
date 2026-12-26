@@ -1525,19 +1525,27 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>Space is the phone's: a photo as it's held.</summary>
+    private bool PhotoKeyOurs() {
+        if(!phoneUp || !config.Enabled || typingNow || CapturingKey != 0 || FightActive || !GameInFront() || ModsDown() != 0) return false;
+        foreach(var combo in combosSet) if(SplitCombo(combo).Key == PhotoKey.Space) return false;   // (a key of yours already)
+        return true;
+    }
+    private bool PhotoKeyMayKeep() => SelfSwim() == 0 && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InFlight];
+
     /// <summary>Where the shot is on the screen ("Me": all of it).</summary>
     private (Vector2 Min, Vector2 Max) PhoneShotOnScreen() => phoneShape.OnScreen(phoneCam is not (0 or 1));
 
     private void DrawPhoneScreen() {
-        StepPhoneSnap();
+        phoneSnap.Step();
         // (the game's UI hidden: the phone's hidden with it - its bar, the grid's lines, the guides; the black round the
         // shot, the text on it and the heads-up stay)
-        if(GameGui.GameUiHidden) { phoneCaption.End(); DrawPhoneShot(false); if(phoneUp) { phoneCaption.Draw(PhoneShotOnScreen(), true, UiScale); DrawPhoneFlash(); } return; }
+        if(GameGui.GameUiHidden) { phoneCaption.End(); DrawPhoneShot(false); if(phoneUp) { phoneCaption.Draw(PhoneShotOnScreen(), true, UiScale); phoneSnap.DrawFlash(); } return; }
         if(phoneUp || devWindow.IsOpen) DrawPhoneGuides();
         if(!phoneUp) return;
         DrawPhoneShot(true);
         phoneCaption.Draw(PhoneShotOnScreen(), false, UiScale);
-        DrawPhoneFlash();
+        phoneSnap.DrawFlash();
         DrawPhoneToolbar();
     }
 

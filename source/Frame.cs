@@ -38,7 +38,7 @@ public sealed partial class Plugin {
                 new("phone mouse", phoneMouse.On),           // (the selfie's right mouse button kept from the game: put on from the window's own thread)
                 new("passed out keys", () => passedOut.KeysTick(!typingNow && GameInFront()), passedOut.KeysFailed),   // (out: they don't walk off in their sleep - RpPassOut.cs)
                 new("fight keys", FightKeysTick),            // (a fight's keys: read, and kept from the game, before it reads them)
-                new("photo key", PhotoKeyTick),              // (the phone out: Space held - PhoneSnap.cs)
+                new("photo key", photoKey.Tick),             // (the phone out: Space held - PhotoKey.cs)
                 new("combo keys", ComboKeysTick),            // (a key combo held: its key kept from the game - KeyCombos.cs)
                 new("bone updates a frame", CheckBoneUpdatesPerFrame),
                 new("ipc changes", IpcGposeTick),

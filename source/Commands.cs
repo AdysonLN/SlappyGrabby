@@ -125,7 +125,7 @@ public sealed partial class Plugin {
         else if(arg.Equals("props", StringComparison.OrdinalIgnoreCase)) rpWindow.Toggle();
         else if(arg.Equals("bar", StringComparison.OrdinalIgnoreCase)) QuickBarToggle();
         else if(arg.Equals("bar settings", StringComparison.OrdinalIgnoreCase)) quickBarWindow.OpenFor(-1);
-        else if(arg.Equals("photo", StringComparison.OrdinalIgnoreCase)) { if(phoneUp) TakePhonePhoto(); else Say("[Slappy & Grabby] take the phone out first: /slappy phone."); }
+        else if(arg.Equals("photo", StringComparison.OrdinalIgnoreCase)) { if(phoneUp) phoneSnap.Take(); else Say("[Slappy & Grabby] take the phone out first: /slappy phone."); }
         else if(arg.Equals("signs off", StringComparison.OrdinalIgnoreCase)) LowerSign();
         else if(arg.StartsWith("face ", StringComparison.OrdinalIgnoreCase) && !arg.Equals("face record", StringComparison.OrdinalIgnoreCase) &&
                 !arg.Equals("face capture", StringComparison.OrdinalIgnoreCase)) FaceByName(arg[5..].Trim());

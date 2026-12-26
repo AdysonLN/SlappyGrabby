@@ -87,7 +87,7 @@ public sealed partial class Plugin {
         new("phone collision", phoneCollision.Off, Unloaded),
         new("phone camera hook", StopPhoneCameraHook, Unloaded),
         new("flip camera hook", updateRenderHook.Off, Unloaded),
-        new("phone snap", StopPhoneSnap, Unloaded),
+        new("phone snap", phoneSnap.Off, Unloaded),
         new("phone mouse", phoneMouse.Off, Unloaded),
         new("drawing", () => Interface.UiBuilder.Draw -= OnDraw, Unloaded),
         new("fonts", SharpFonts.Stop, Unloaded),

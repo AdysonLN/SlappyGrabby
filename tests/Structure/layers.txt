@@ -321,6 +321,8 @@
   PhoneMouse
   PhoneSaid
   PhoneShape
+  PhoneSnap
+  PhotoKey
   Plaps
   Posable
   Pose
@@ -567,11 +569,9 @@
   PhoneMotion.cs
   PhonePick.cs
   PhonePoses.cs
-  PhoneSnap.cs
   PhoneStick.cs
   PhoneToolbar.cs
   PhoneTurn.cs
-  PhotoKey.cs
   PoseRecord.cs
   PropBubble.cs
   React.cs

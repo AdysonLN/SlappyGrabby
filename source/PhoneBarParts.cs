@@ -141,17 +141,17 @@ public sealed partial class Plugin {
         if(ImGui.Begin("##slappyphonephoto", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings |
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
             ImGui.SetCursorPos(Vector2.Zero);
-            if(ImGui.InvisibleButton("##photo", size)) TakePhonePhoto();
+            if(ImGui.InvisibleButton("##photo", size)) phoneSnap.Take();
             var hovered = ImGui.IsItemHovered();
             var pressed = ImGui.IsItemActive();
-            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) OpenPhotos();
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) PhoneSnap.OpenFolder();
             if(hovered) PluginTip.Text("Hold Space to capture. The photo is saved and copied.\nRight-click for the folder.");
             var draw = ImGui.GetWindowDrawList();
             var max = at + size;
             var round = 9 * scale;
             uint Colour(float r, float g, float b, float a = 1) => ImGui.GetColorU32(new Vector4(r, g, b, a));
-            draw.AddRectFilled(at, max, pressed || Snapping ? Colour(.34f, .22f, .55f) : hovered ? Colour(.54f, .4f, .8f) : Colour(.43f, .29f, .68f), round);
-            var held = photoHeld;
+            draw.AddRectFilled(at, max, pressed || phoneSnap.Taking ? Colour(.34f, .22f, .55f) : hovered ? Colour(.54f, .4f, .8f) : Colour(.43f, .29f, .68f), round);
+            var held = photoKey.Held;
             if(held > 0) {
                 draw.PushClipRect(at, new Vector2(at.X + size.X * held, max.Y), true);
                 draw.AddRectFilled(at, max, Colour(.72f, .58f, 1), round);
