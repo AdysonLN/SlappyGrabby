@@ -8,5 +8,6 @@ HookFromAddress: 1
 HookFromAddress outside GameHooks.cs: 0
 Task.Run: 1
 Task.Run outside Background.cs: 0
+characters made or deleted outside OwnObjectsGame.cs: 0
 casts of an address: 310
 uses of old.: 0

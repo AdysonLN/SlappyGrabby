@@ -23,6 +23,7 @@ internal sealed record Counted(string Name, IReadOnlyDictionary<string, int> Fil
 // - partial files: files with a part of the class Plugin, without source/Forward; those are the next one
 // - HookFromAddress: hooks made, by any of Dalamud's HookFrom... Only their owner makes them
 // - Task.Run: only Background.cs begins one
+// - characters made or deleted: the game's calls for it, CreateBattleCharacter and DeleteObjectByIndex
 // - casts of an address: a number, void* or byte* cast to a pointer to one of the game's own structs (FFXIVClientStructs)
 // - uses of old.: what a class taken out of Plugin still asks of it, under whatever name it has it. What it asks of the class
 //   itself (static, by the name Plugin) is not counted
@@ -60,7 +61,7 @@ internal static class Counter {
         string HomeOf(ISymbol s) => s.Locations[0].SourceTree is { } tree && paths.TryGetValue(tree, out var path) ? path : "(made by the compiler)";
         var names = kept.Select(k => k.Name).ToHashSet();
         var shared = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
-        Dictionary<string, int> parts = new(), forwards = new(), hooks = new(), tasks = new(), casts = new(), old = new();
+        Dictionary<string, int> parts = new(), forwards = new(), hooks = new(), tasks = new(), characters = new(), casts = new(), old = new();
 
         foreach(var (path, tree) in seen.Own) {
             var model = seen.All.GetSemanticModel(tree);
@@ -74,6 +75,7 @@ internal static class Counter {
                     case SimpleNameSyntax name:
                         var text = name.Identifier.Text;
                         if(text.StartsWith("HookFrom")) Add(hooks, path);
+                        if(text is "CreateBattleCharacter" or "DeleteObjectByIndex") Add(characters, path);
                         if(text == "Run" && model.GetSymbolInfo(name) is var run && (run.Symbol ?? run.CandidateSymbols.FirstOrDefault())?.ContainingType?.ToDisplayString() == "System.Threading.Tasks.Task") Add(tasks, path);
                         if(!names.Contains(text)) break;
                         var info = model.GetSymbolInfo(name);
@@ -93,6 +95,7 @@ internal static class Counter {
             new("HookFromAddress outside GameHooks.cs", hooks.Where(h => h.Key != "GameHooks.cs").ToDictionary()),
             new("Task.Run", tasks),
             new("Task.Run outside Background.cs", tasks.Where(t => t.Key != "Background.cs").ToDictionary()),
+            new("characters made or deleted outside OwnObjectsGame.cs", characters.Where(c => c.Key != "OwnObjectsGame.cs").ToDictionary()),
             new("casts of an address", casts),
             new("uses of old.", old),
         ];
