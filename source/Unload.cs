@@ -84,7 +84,7 @@ public sealed partial class Plugin {
         new("walk hook", walkHook.Off, Unloaded),
         new("draw count", RpCountGone, Unloaded),
         new("draw count rested", RpCountStop, TurnedOff),   // (what's drawn isn't looked at while it's off: not noted for nothing)
-        new("phone collision", () => PhoneCollision(false), Unloaded),
+        new("phone collision", phoneCollision.Off, Unloaded),
         new("phone camera hook", StopPhoneCameraHook, Unloaded),
         new("flip camera hook", updateRenderHook.Off, Unloaded),
         new("phone snap", StopPhoneSnap, Unloaded),

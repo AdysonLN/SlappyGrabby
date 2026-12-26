@@ -92,12 +92,12 @@ internal static class Program {
         it["warmStop"] = false;
         Beside(() => it.Call("WarmTables"));
         it["warmStop"] = true;
-        Check("the camera's collision is looked for as we load", looked > 0 && (nint)it.Get("cameraSweepAt")! == (nint)call);
+        Check("the camera's collision is looked for as we load", looked > 0 && (nint)it.Get("phoneCollision.at")! == (nint)call);
         *call = 0;   // (something else's there by now: not to be written over)
         looked = 0;
-        it.Call("PhoneCollision", true);
+        it.Call("phoneCollision.Set", true);
         Check("...so the first phone doesn't go through the whole game for it", looked == 0, $"{looked} times");
-        Check("...and what isn't the game's own call is left alone", *call == 0 && it.Get("cameraSweepOurs") is false);
+        Check("...and what isn't the game's own call is left alone", *call == 0 && it.Get("phoneCollision.ours") is false);
     }
 
     /// <summary>The first look put on an actor: what Dalamud makes for a call to another plugin the first time it has those types. Dalamud's own

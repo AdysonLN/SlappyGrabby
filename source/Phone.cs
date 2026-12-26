@@ -119,7 +119,7 @@ public sealed partial class Plugin {
         phoneSign = new();
         phoneUp = false;
         phoneMouse.KeepRight(false);
-        PhoneCollision(false);
+        phoneCollision.Off();
         RestoreFaceAfterPhone();
         phoneStickHeld = phoneBarMoving = false;
         phoneStick = default;
@@ -166,7 +166,7 @@ public sealed partial class Plugin {
         if(phoneUp) FreePhoneHand();   // (nothing's held in the hand the phone's in)
         if(rightClicks > 0 && phoneUp && phoneCam == 0 && PhoneHandCanSwap && !signGizmoBusy && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !ComboDown(config.Key) && !ComboDown(config.GroupKey)) SwapPhoneHand();
         if(phoneUp && (Objects.LocalPlayer == null || BetweenAreas || Client.IsGPosing)) PutPhoneAway();
-        PhoneCollision(phoneUp);   // (nothing in the camera's way while the phone's out - PhoneCollision.cs)
+        phoneCollision.Set(phoneUp);   // (nothing in the camera's way while the phone's out - PhoneCollision.cs)
         if(!phoneUp) { phoneCameraMode = -1; phonePivotKnown = false; RemovePhoneLight(); return; }
         EnsurePhoneCameraHook();
         var self = Objects.LocalPlayer!;

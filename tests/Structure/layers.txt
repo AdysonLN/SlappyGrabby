@@ -313,6 +313,7 @@
   PassedOut
   PassedOutBubble
   PhoneArmSolver
+  PhoneCollision
   PhoneGlide
   PhoneHeadSolver
   PhoneMouse
@@ -554,7 +555,6 @@
   PhoneCamera.cs
   PhoneCaption.cs
   PhoneCarry.cs
-  PhoneCollision.cs
   PhoneCrouch.cs
   PhoneCrowd.cs
   PhoneCrowdUi.cs
