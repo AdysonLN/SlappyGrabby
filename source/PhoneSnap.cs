@@ -130,13 +130,15 @@ public sealed partial class Plugin {
         var png = Readback.GetSupportedImageEncoderInfos().FirstOrDefault(i => i.Extensions.Contains(".png", StringComparer.OrdinalIgnoreCase))?.ContainerGuid ?? SnapPng;
         Background.Surely("photo saved", async () => {
             // (saved first: both are read off the card as a frame's drawn, and none is while it's unloading. The file's is with the next one, the copy's
-            // not before the file's written)
+            // not before the file's written. Unloaded before that frame: Dalamud, which has the picture, writes the file once we're gone, so it isn't
+            // waited for - nor is the picture let go of here, it's still to be read)
             var saved = false;
             try {
                 Directory.CreateDirectory(folder);
-                await Readback.SaveToFileAsync(photo, png, Path.Combine(folder, name), leaveWrapOpen: true).ConfigureAwait(false);
+                await Readback.SaveToFileAsync(photo, png, Path.Combine(folder, name), leaveWrapOpen: true).WaitAsync(Background.Stopping).ConfigureAwait(false);
                 saved = true;
-            } catch(Exception ex) {
+            } catch(OperationCanceledException) when(Background.Stopping.IsCancellationRequested) { return; }
+            catch(Exception ex) {
                 Log.Error(ex, "[phone] saving the photo");
                 snapFailed = "couldn't be saved - " + ex.GetBaseException().Message;
             }
