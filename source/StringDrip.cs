@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
@@ -179,24 +178,8 @@ public sealed partial class Plugin {
 
     /// <summary>The string as two tubes end to end (thick at the bead and the opening, thin where it's drawn out), the
     /// falling piece as a third.</summary>
-    private unsafe void DrawString(nint me, Vector3 mouth) {
-        WantLeashActor(me, StringDripSlot, CumLookOf(me));   // (whose it is: their colour)
-        var actor = LeashActorOf(me, StringDripSlot);
-        if(actor == 0) return;
-        var pose = MinionPose(actor, out var skeleton);
-        if(pose == null || skeleton == null) return;
-        var ready = StandInChecked(me, StringDripSlot);
-        if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
-            if(shown->IsVisible != ready) shown->IsVisible = ready;
-            var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            var fade = CumSolid;
-            if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
-        }
-        PlaceStandIn(actor, skeleton, mouth, 3f);
-        var root = skeleton->Transform;
-        var standAt = (Vector3)root.Position;
-        var toModel = Quaternion.Inverse(root.Rotation);
-        var standScale = MathF.Max(root.Scale.Y, 0.01f);
+    private void DrawString(nint me, Vector3 mouth) {
+        if(!StandInFor(me, StringDripSlot, CumLookOf(me), mouth, 3f, CumSolid, out var stand)) return;   // (whose it is: their colour)
         CameraPosition(out var camera);
         var thick = Math.Clamp(CumStyleOf(me).Thickness, 0.4f, 2.5f);   // (and their thickness)
         // (how thin the middle's drawn: the longer it is, the thinner - never to nothing)
@@ -213,12 +196,12 @@ public sealed partial class Plugin {
         void Tube(int tube, Func<int, Vector3> at, Func<int, float> width, int count) {
             for(var k = 0; k < StrandPoints; k++) {
                 var bone = tube * 5 + k;
-                if(count < 2) { PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, mouth, Quaternion.Identity, 0.0001f, k); continue; }
+                if(count < 2) { PutTubeBone(stand, StrandBoneBase + bone, StrandModelSpacing, mouth, Quaternion.Identity, 0.0001f, k); continue; }
                 var n = Math.Min(k, count - 1);
                 var p = at(n);
                 var along = SafeNormal(at(Math.Min(n + 1, count - 1)) - at(Math.Max(n - 1, 0)), -Vector3.UnitY);
                 var turn = TowardCamera(p, along, camera, Vector3.Cross(along, Vector3.UnitX));
-                PutTubeBone(pose, StrandBoneBase + bone, StrandModelSpacing, standAt, toModel, standScale, p, turn, k < count ? MathF.Max(width(n), 0.0001f) : 0.0001f, k);
+                PutTubeBone(stand, StrandBoneBase + bone, StrandModelSpacing, p, turn, k < count ? MathF.Max(width(n), 0.0001f) : 0.0001f, k);
             }
         }
         Tube(0, i => stringRope[i].At, RopeWidth, 5);
@@ -226,6 +209,6 @@ public sealed partial class Plugin {
         if(stringFalling) Tube(2, i => stringFall[i].At, i => (0.5f + (0.9f + 0.9f * stringFallMass - 0.5f) * (i / 4f)) * thick, 5);
         else Tube(2, _ => mouth, _ => 0f, 0);
         for(var tube = 3; tube < StrandTubes; tube++) Tube(tube, _ => mouth, _ => 0f, 0);   // (the cum model's other tubes: folded away)
-        FoldBlobs(pose, 0, standAt, toModel, standScale, mouth);   // (...and its blobs)
+        FoldBlobs(stand, 0, mouth);   // (...and its blobs)
     }
 }
