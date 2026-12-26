@@ -15,105 +15,6 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     internal Window idleFaceWindow = null!;
 
-    /// <summary>The idle face this actor wears now, if any: yours, or a pair's as they sent it.</summary>
-    private (int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle, SignExpression Sign)? IdleFaceFor(nint actor) {
-        if(!config.Enabled || actor == 0) return null;
-        (int Style, float Strength, bool Tongue, bool Drool, float Mouth, float Cheeks, int MouthStyle) face;
-        if(SelfActor() is { } me && me.Address == actor) {
-            if(phoneUp && heldFaces.Mine != 0) return null;
-            if(FaceCapturing) return null;   // (the game's own face being written down: FaceCapture.cs)
-            var c = mainConfig;
-            face = (c.IdleFace, c.IdleFaceStrength, c.IdleFaceTongue, c.IdleFaceDrool,
-                c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleMouthStrength),
-                c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleCheekStrength),
-                CombinedMouth(c));
-        } else if(CrowdFace(CrowdOf(actor)) is { } given) {
-            var strong = ClampIdleStrength(given.Strength);   // (one you gave them for the shot: PhoneCrowdUi.cs)
-            face = (given.Face, strong, given.Tongue, given.Drool, given.Linked ? strong : MouthStrength(given.MouthStrength),
-                given.Linked ? strong : MouthStrength(given.CheekStrength), CombinedMouth(given.Combine, given.Face, given.Mouth));
-        } else if(RemoteFor(actor) is { } remote) {
-            if(remote.PhoneUp && remote.Face != 0) return null;
-            face = remote.IdleFace ?? default;
-        } else if(IsActor(actor) || signArms.ContainsKey((actor, 0)) || signArms.ContainsKey((actor, 1)) || propFaces.FaceOf(actor) != null || TipsyLids(actor) >= .02f || tipsies.TryGetValue(actor, out var t) && t.Wired > .02f) {
-            face = (0, 0, false, false, 0, 0, -1);
-        } else return null;
-        if(MatchingLook(actor) is var match && match > 0) return (match, 1f, false, false, 1f, 1f, -1, default);
-        var sign = TipsyFace(actor, propFaces.FaceFor(actor) ?? SignFaceFor(actor));
-        if(IdleLookFor(face.Style) == null && face.MouthStyle <= 0)
-            return sign.Weight > 0 ? (0, 1f, false, false, 1f, 1f, -1, sign) : null;
-        return (face.Style, ClampIdleStrength(face.Strength), face.Tongue, face.Drool, face.Mouth, face.Cheeks, face.MouthStyle, sign);
-    }
-
-    /// <summary>(Each frame, before the faces are worn) a face for everyone with an idle face who hasn't one going.</summary>
-    private void IdleFaceMoods(double now) {
-        if(!config.Enabled) return;
-        if(SelfActor() is { } me) Want(me.Address);
-        if(duoState?.Preview is { } preview && PreviewActorReady(preview.Actor)) Want(preview.Actor.Address);
-        foreach(var remote in remotes.Values) Want(remote.Owner);
-        foreach(var one in crowdNow) if(one.Worn != null || one.Sign.Kind != Gesture.None) Want(one.Who);
-        if(rpScene is { } props) foreach(var cue in props.Faces) Want((nint)cue.Actor);
-        foreach(var who in tipsies.Keys) Want(who);
-
-        void Want(nint actor) {
-            if(actor == 0 || faceMoods.ContainsKey(actor) || faceMoods.Count > 32) return;
-            if(!ObjectAlive(actor) || IdleFaceFor(actor) == null) return;
-            faceMoods[actor] = new FaceMood { Arousal = 0.15f, NextIdle = now + 6, NextBlink = now + 1 };
-        }
-    }
-
-    // ---------------------------------------------------------------- sync
-
-    private string IdleFaceState() {
-        if(phoneUp && heldFaces.Mine != 0) return string.Empty;
-        var s = mainConfig;
-        var combined = CombinedMouth(s);
-        var eyes = IdleLookFor(s.IdleFace) != null ? s.IdleFace : 0;
-        if(!s.Enabled || (eyes == 0 && combined <= 0)) return string.Empty;
-        // Keep the original payload for linked expressions. Older clients ignore the optional values after the fifth:
-        // the mouth's and the cheeks' strengths (unlinked or combined), then the mouth's own expression (combined: 0 -
-        // none). Eyes 0 (only a mouth): older ones show nothing
-        var mouth = s.IdleFaceLinked && combined < 0 ? "" : FormattableString.Invariant(
-            $",{(s.IdleFaceLinked ? ClampIdleStrength(s.IdleFaceStrength) : MouthStrength(s.IdleMouthStrength)):0.##},{(s.IdleFaceLinked ? ClampIdleStrength(s.IdleFaceStrength) : MouthStrength(s.IdleCheekStrength)):0.##}");
-        if(combined >= 0) mouth += FormattableString.Invariant($",{combined}");
-        var state = FormattableString.Invariant($",\"idf\":[{eyes},{ClampIdleStrength(s.IdleFaceStrength):0.##},{(s.IdleFaceTongue ? 1 : 0)},{(s.IdleFaceDrool ? 1 : 0)},{Math.Clamp(s.IdleFaceTongueLift, -TongueLiftMost, TongueLiftMost):0.#}{mouth}]");
-        // (gives way to an animation's own expression: its own key - not said, older ones': worn over it, as ever)
-        if(!s.IdleFaceInEmotes && !phoneUp) state += ",\"idfe\":0";
-        // (the tongue swung left / right: its own key - older ones leave it)
-        if(MathF.Abs(s.IdleFaceTongueSide) >= 0.5f) state += FormattableString.Invariant($",\"idts\":{Math.Clamp(s.IdleFaceTongueSide, -TongueLiftMost, TongueLiftMost):0.#}");
-        // (the drool's spots: the same ones the DPS face uses - sent here only when that doesn't send them already)
-        if(s.IdleFaceDrool && !(s.DpsOn && s.FacesOn && s.FaceDrool))
-            state += DroolRestState("fmlp", s.FaceLipRest) + DroolRestState("fmtp", s.FaceTongueRest);
-        return state;
-    }
-
-    internal static void ReceiveIdleFace(RemotePlayer remote, JsonElement d) {
-        remote.IdleFace = null;
-        remote.IdleTongueLift = 0;
-        remote.IdleFaceInEmotes = !(d.TryGetProperty("idfe", out var through) && through.NumInt32(out var over) && over == 0);
-        remote.IdleTongueSide = d.TryGetProperty("idts", out var ts) && ts.ValueKind == JsonValueKind.Number && ts.TryGetSingle(out var swung) && float.IsFinite(swung)
-            ? Math.Clamp(swung, -TongueLiftMost, TongueLiftMost) : 0f;
-        if(!d.TryGetProperty("idf", out var a) || a.ValueKind != JsonValueKind.Array || a.GetArrayLength() < 2) return;
-        if(!a[0].NumInt32(out var id) || !a[1].NumSingle(out var strength) || !float.IsFinite(strength)) return;
-        // (combined: the mouth's own expression - 0 none; -1 not combined)
-        var mouthStyle = a.GetArrayLength() > 7 && a[7].NumInt32(out var other) ? (IdleLookFor(other) != null ? other : 0) : -1;
-        if(mouthStyle > 0 && mouthStyle == id) mouthStyle = -1;
-        if(IdleLookFor(id) == null && mouthStyle <= 0) return;
-        var tongue = a.GetArrayLength() > 2 && a[2].NumInt32(out var t) && t == 1;
-        var drool = a.GetArrayLength() > 3 && a[3].NumInt32(out var dr) && dr == 1;
-        var mouth = a.GetArrayLength() > 5 && a[5].NumSingle(out var blend) && float.IsFinite(blend)
-            ? MouthStrength(blend) : ClampIdleStrength(strength);
-        // (the cheeks: their own - else with the upper face, as before they had one)
-        var cheeks = a.GetArrayLength() > 6 && a[6].NumSingle(out var puff) && float.IsFinite(puff)
-            ? MouthStrength(puff) : ClampIdleStrength(strength);
-        remote.IdleFace = (id, ClampIdleStrength(strength), tongue, drool, mouth, cheeks, mouthStyle);
-        if(a.GetArrayLength() > 4 && a[4].NumSingle(out var tipped) && float.IsFinite(tipped)) remote.IdleTongueLift = Math.Clamp(tipped, -TongueLiftMost, TongueLiftMost);
-        // (the drool's spots, when only the idle face sent them)
-        if(drool && remote.FaceLipRest == default && remote.FaceTongueRest == default) {
-            remote.FaceLipRest = ReadDroolRest(d, "fmlp");
-            remote.FaceTongueRest = ReadDroolRest(d, "fmtp");
-        }
-    }
-
     // ---------------------------------------------------------------- the window
 
     private static readonly Vector4 TonguePink = new(1f, 0.55f, 0.72f, 1f);
@@ -454,10 +355,10 @@ public sealed partial class Plugin {
             PanelOutline(false);
             ImGui.SameLine();
             var frames = plugin.facePose.Watch();
-            if(!anything) plugin.facePose.Open = false;
+            if(!anything) plugin.facePose.Show(false);
             ImGui.BeginDisabled(!anything || plugin.facePose.Busy);
             if(OptionsWindow.ToolButton("Export Pose",FontAwesomeIcon.FileExport,footer,SettingsWindow.Teal,
-                hint:"Save this face as a .pose file. In Brio or Anamnesis, load it as an expression.",active:plugin.facePose.Open)) plugin.facePose.Open = !plugin.facePose.Open;
+                hint:"Save this face as a .pose file. In Brio or Anamnesis, load it as an expression.",active:plugin.facePose.Open)) plugin.facePose.Show(!plugin.facePose.Open);
             PanelOutline(plugin.facePose.Open);
             ImGui.EndDisabled();
             if(plugin.facePose.Open) {
@@ -473,13 +374,13 @@ public sealed partial class Plugin {
                 if(ImGui.SliderInt("##poseframe",ref number,1,Math.Max(1,frames),frames == 0 ? "Bring your face into view" : $"Frame %d / {frames}",ImGuiSliderFlags.AlwaysClamp)) at = number-1;
                 ImGui.SameLine();
                 if(OptionsWindow.ToolButton("Next##posestep",FontAwesomeIcon.ChevronRight,step,PanelAccent,true,"Next frame")) at = Math.Min(Math.Max(0,frames-1),at+1);
-                plugin.facePose.Frame = at;
+                plugin.facePose.Hold(at);
                 var pair = (width-gap)/2;
                 if(OptionsWindow.ToolButton("Save .pose",FontAwesomeIcon.Save,pair,SettingsWindow.Teal)) plugin.facePose.Export(CurrentName());
                 PanelOutline(false);
                 ImGui.EndDisabled();
                 ImGui.SameLine();
-                if(OptionsWindow.ToolButton("Cancel",FontAwesomeIcon.Times,pair,SettingsWindow.Coral)) plugin.facePose.Open = false;
+                if(OptionsWindow.ToolButton("Cancel",FontAwesomeIcon.Times,pair,SettingsWindow.Coral)) plugin.facePose.Show(false);
                 PanelOutline(false);
             }
             MeasureFooter(listTop, footerStart);

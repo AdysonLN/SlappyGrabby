@@ -305,7 +305,7 @@ public sealed partial class Plugin {
         ImGui.PopStyleVar(3);
         // Audio follows the actor's actual wave or pulse timing.
         while(soloBeatNext < soloBeats.Length && now >= soloAt + soloBeats[soloBeatNext]) {
-            FaceDrive(me, 1f, 1);
+            faces.Drive(me, 1f, 1);
             soloBeatNext++;
         }
     }

@@ -25,14 +25,17 @@ internal static unsafe partial class Program {
     /// <summary>What's asked of the faces, whatever has it.</summary>
     private static class Worn {
         internal static void Chance(int seed) {
-            var (of, name) = (h.Plugin, "faceRandom");
+            var (of, name) = (h.Get("faces")!, "random");
             Headless.Field(of.GetType(), name)!.SetValue(of, new Random(seed));
         }
-        internal static void Hit(nint who, float speed) => Call("FaceImpact", who, speed);
-        internal static void Drive(nint who, float arousal, int show) => Call("FaceDrive", who, arousal, show);
-        internal static float Rolled(nint who) => (float)Call("EyesRolledBack", who)!;
-        internal static void Demo(int which) => Call("faceDemo.Select", which);
-        internal static IDictionary Moods => (IDictionary)h.Get("faceMoods")!;
+        internal static void Hit(nint who, float speed) => Call("faces.Impact", who, speed);
+        internal static void Drive(nint who, float arousal, int show) => Call("faces.Drive", who, arousal, show);
+        internal static float Rolled(nint who) => (float)Call("faces.EyesRolledBack", who)!;
+        internal static void Demo(int which) {
+            var demo = h.Get("faces")!.GetType().GetProperty("Demo", Headless.Any)!.GetValue(h.Get("faces"))!;
+            demo.GetType().GetMethod("Select", Headless.Any)!.Invoke(demo, [which]);
+        }
+        internal static IDictionary Moods => (IDictionary)h.Get("faces.moods")!;
         internal static void Heard(object remote, JsonElement state) { Call("ReceiveFaceMood", remote, state); Call("ReceiveIdleFace", remote, state); }
     }
 

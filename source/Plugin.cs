@@ -74,6 +74,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly PropFaces propFaces;
     private readonly HeldFaces heldFaces;
     private readonly FacePoseExport facePose;
+    internal readonly Faces faces;
     private readonly ToysOnBodies toysOnBodies;
     private readonly Grips grips = new();
     private readonly Crouching crouching;
@@ -117,8 +118,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
         heldFaces = new HeldFaces(scene, remotes);
-        faceDemo = new FaceDemo(FaceImpact, FaceDrive);
         facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);
+        faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver));
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
         unsafe {
             leaning = new Leaning(crouching, scene, new(LipsClicked, who => SelfActor() is { } me && me.Address == who ? hands : RemoteFor(who)?.Hands, who => carryPosed.Contains(who) || carryCarriers.Contains(who)),
@@ -140,7 +141,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         fluidLooks = new FluidLooks(whose);
         tally = new Tally(mainConfig);
         plaps = new Plaps(whose, soundPlayer);
-        voices = new Voices(whose, voiceTakes, soundPlayer, plaps, FaceImpact, FaceVoice);
+        voices = new Voices(whose, voiceTakes, soundPlayer, plaps, faces.Impact, faces.Heard);
         dpsSounds = new DpsSounds(mainConfig, soundPlayer, new RecordedSounds(), who => PenisTipWorld(who, false, out var end, out _) ? end : null);
         soundRows = new DpsSoundRows(mainConfig, voiceTakes, soundPlayer);
         overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perfOn);
@@ -162,7 +163,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         openMouths = new OpenMouths(whose);
         holeFits = new HoleFits(() => config.HolesFit, measuredSpots, (actor, cloud, points, which, keep) => SkinPointsNow(actor, cloud, points, which: which, keep: keep));
         openHoles = new OpenHoles(whose, scene, holeFits);
-        mouthSounds = new MouthSounds(whose, openMouths, voices, plaps, soundPlayer, tally, who => OralSetOf(who).LickVolume, ToyStandInActor, FaceImpact);
+        mouthSounds = new MouthSounds(whose, openMouths, voices, plaps, soundPlayer, tally, who => OralSetOf(who).LickVolume, ToyStandInActor, faces.Impact);
         propFaces = new PropFaces(() => rpScene, () => rpItems.Count > 0, RpFaceElsewhere, new(StartAfterPhone, RememberAfterPhone, PosedByOthers, TurnEyesTo, EyesOnLensAgain), RpThroatOthers);
         propEffects = MakePropEffects();
         holeSpots = MakeHoleSpots();

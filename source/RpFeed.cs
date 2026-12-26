@@ -19,7 +19,7 @@ public sealed partial class Plugin {
     private static FontAwesomeIcon RpFeedSign(Prop p) => p.Rig.Kind == "drink" ? FontAwesomeIcon.WineGlass : FontAwesomeIcon.Smoking;
 
     /// <summary>Nothing else that mouth's at, and nobody's carrying them.</summary>
-    private bool RpMouthFree(nint who) => !carryPosed.Contains(who) && !(faceMoods.TryGetValue(who, out var mood) && (mood.In || mood.KissHide > .01f));
+    private bool RpMouthFree(nint who) => !carryPosed.Contains(who) && !faces.Busy(who);
 
     /// <summary>Held to their lips - up to them first, if they're further off.</summary>
     private void RpFeed(RpItem held, nint who, bool hold = false) {

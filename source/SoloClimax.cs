@@ -138,19 +138,19 @@ public sealed partial class Plugin {
         if(t < SoloBuild) {
             var u = (float)(t / SoloBuild);
             var mood = 0.4f + 0.5f * u;
-            FaceDrive(actor, mood);
+            faces.Drive(actor, mood);
             soloPace[actor] = 1.1f + 1.1f * u;
-            if(t > SoloBuild - 1.6 && now >= run.StrainAt) { run.StrainAt = now + 0.4; FaceDrive(actor, mood, 3); }
+            if(t > SoloBuild - 1.6 && now >= run.StrainAt) { run.StrainAt = now + 0.4; faces.Drive(actor, mood, 3); }
         } else if(t < SoloBuild + SoloCome) {
-            FaceDrive(actor, 1f);
+            faces.Drive(actor, 1f);
             soloPace[actor] = 0.6f;
             var since = t - SoloBuild - ReceiverBuild;
-            while(run.FaceWave < ReceiverWaves.Length && since >= ReceiverWaves[run.FaceWave]) { FaceDrive(actor, 1f, 1); run.FaceWave++; }
+            while(run.FaceWave < ReceiverWaves.Length && since >= ReceiverWaves[run.FaceWave]) { faces.Drive(actor, 1f, 1); run.FaceWave++; }
         } else if(t < SoloBuild + SoloCome + SoloRest) {
-            if(!run.Rested) { run.Rested = true; FaceDrive(actor, -0.35f, 2); }
-            FaceDrive(actor, -0.35f);
+            if(!run.Rested) { run.Rested = true; faces.Drive(actor, -0.35f, 2); }
+            faces.Drive(actor, -0.35f);
             soloPace[actor] = 0.4f;
-        } else FaceDrive(actor, 0.4f);
+        } else faces.Drive(actor, 0.4f);
     }
 
     // ---------------------------------------------------------------- sent, taken

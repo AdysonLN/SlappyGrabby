@@ -1429,7 +1429,7 @@ public sealed partial class Plugin {
         var skeleton = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw)->Skeleton;
         if(skeleton == null || skeleton->PartialSkeletons == null) return;
         // (an expression with the eyes rolled back: they stay so, as with someone targeted)
-        weight *= 1f - EyesRolledBack(actor);
+        weight *= 1f - faces.EyesRolledBack(actor);
         if(weight <= .001f) return;
         var most = Math.Clamp(furthest, 1, 58) * MathF.PI / 180;
         for(var p = 1; p < skeleton->PartialSkeletonCount; p++) {

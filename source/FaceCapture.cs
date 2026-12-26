@@ -71,7 +71,7 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         var timeline = ((GameCharacter*)me.Address)->Timeline.TimelineSequencer.TimelineIds[HeldFaces.FaceSlot];
         // (one of ours still on the face - a DPS's, or the idle face fading out: not the game's own, nothing taken)
-        var ours = faceMoods.TryGetValue(me.Address, out var mood) && mood.Show > 0.001f;
+        var ours = faces.Of(me.Address) is { Show: > 0.001f };
         if(timeline != faceCaptureTimeline) {
             FaceCaptureEnd();
             faceCaptureTimeline = timeline;

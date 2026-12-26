@@ -35,6 +35,68 @@ public sealed class UndressPiece {
 //     unless something's picked, with its dyes; and each accessory can go with a piece: off (or swapped) when that piece is.
 //     All of it is about YOUR character: it's your own game that takes your clothes off (Undress.cs).
 public sealed partial class Plugin {
+    /// <summary>The DPS window's Facial expressions section.</summary>
+    internal bool DrawFaces() {
+        var changed = UiToggle("Reactive faces##faceson", ref config.FacesOn);
+        ImGui.SameLine(130 * UiScale);
+        ImGui.SetNextItemWidth(160 * UiScale);
+        if(!config.FacesOn) ImGui.BeginDisabled();
+        var percent = Math.Clamp(config.FaceStrength, 0f, 1.5f) * 100f;
+        if(ImGui.SliderFloat("##facestrength", ref percent, 0f, 150f, "%.0f%%")) { config.FaceStrength = Math.Clamp(percent / 100f, 0f, 1.5f); changed = true; }
+        changed |= ResetIcon(config, "FacesOn", "FaceStrength");
+        ImGui.AlignTextToFramePadding();
+        changed |= DrawFaceRole("Giver", ref config.FaceGiverStyle, ref config.FaceGiverTongue, "FaceGiverStyle", "FaceGiverTongue");
+        changed |= DrawFaceRole("Receiver", ref config.FaceStyle, ref config.FaceTongue, "FaceStyle", "FaceTongue");
+        ImGui.SetCursorPosX(90 * UiScale);
+        ImGui.SetNextItemWidth(160 * UiScale);
+        changed |= ImGui.SliderFloat("Tongue up / down##facetonguelift", ref config.FaceTongueLift, -TongueLiftMost, TongueLiftMost, "%+.0f\u00b0");
+        changed |= ResetIcon(config, "FaceTongueLift");
+        ImGui.SetCursorPosX(90 * UiScale);
+        ImGui.SetNextItemWidth(160 * UiScale);
+        changed |= ImGui.SliderFloat("Tongue left / right##facetongueside", ref config.FaceTongueSide, -TongueLiftMost, TongueLiftMost, "%+.0f\u00b0");
+        changed |= ResetIcon(config, "FaceTongueSide");
+        ImGui.SetCursorPosX(90 * UiScale);
+        changed |= UiToggle("Drool##reactive", ref config.FaceDrool);
+        changed |= ResetIcon(config, "FaceDrool");
+        if(config.FaceDrool && config.FacesOn) {
+            droolPickShown = renderFrame;
+            ImGui.SetCursorPosX(90 * UiScale);
+            changed |= DrawDroolPick(false);
+            ImGui.SameLine();
+            changed |= DrawDroolPick(true);
+        }
+        if(!config.FacesOn) ImGui.EndDisabled();
+        return changed;
+    }
+
+    private bool DrawFaceRole(string label, ref int id, ref bool tongue, string styleKey, string tongueKey) {
+        var changed = false;
+        ImGui.PushID(styleKey);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(label);
+        ImGui.SameLine(90 * UiScale);
+        ImGui.SetNextItemWidth(200 * UiScale);
+        var current = ReactiveStyle(id);
+        if(ImGui.BeginCombo("##style", current?.Name ?? "Automatic")) {
+            for(var i = 0; i < ExprStyleNames.Length; i++) {
+                var choice = i == 0 ? 0 : ExprStyles[i - 1].Id;
+                var selected = (current?.Id ?? 0) == choice;
+                if(ImGui.Selectable(ExprStyleNames[i], selected)) {
+                    PickFaceStyle(choice, ref id, ref tongue);
+                    changed = true;
+                }
+                if(selected) ImGui.SetItemDefaultFocus();
+            }
+            ImGui.EndCombo();
+        }
+        changed |= ResetIcon(config, styleKey);
+        ImGui.SetCursorPosX(90 * UiScale);
+        changed |= UiToggle("Tongue##reactive", ref tongue);
+        changed |= ResetIcon(config, tongueKey);
+        ImGui.PopID();
+        return changed;
+    }
+
     // (Glamourer's slots: ears 9, neck 10, wrists 11, right ring 12, left ring 14)
     private static readonly (int Slot, string Name)[] UndressExtras = { (9, "Earrings"), (10, "Necklace"), (11, "Bracelets"), (12, "Right ring"), (14, "Left ring"), (UndressFacewear, "Facewear") };
     private const int UndressFacewear = 100;   // (not one of Glamourer's equipment slots: its "bonus item" - glasses and the like; no dyes)

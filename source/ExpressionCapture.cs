@@ -22,7 +22,7 @@ public sealed partial class Plugin {
         if(expressionCaptureAsk is not { } name) return;
         expressionCaptureAsk = null;
         if(SelfActor() is not { } self) { Say("[Slappy & Grabby] capture: no character."); return; }
-        if(faceMoods.ContainsKey(self.Address)) { Say("[Slappy & Grabby] capture: a DPS face is on you right now - stop the DPS first."); return; }
+        if(faces.Of(self.Address) != null) { Say("[Slappy & Grabby] capture: a DPS face is on you right now - stop the DPS first."); return; }
         var pose = FacePose(self.Address);
         if(pose == null || pose->Skeleton == null) { Say("[Slappy & Grabby] capture: no face found."); return; }
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);

@@ -506,13 +506,13 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A kiss, a mouth that's busy, someone being carried: the head's theirs.</summary>
-    private bool RpHeadTaken(nint who) => faceMoods.TryGetValue(who, out var mood) && (mood.In || mood.KissHide > .01f) || carryPosed.Contains(who);
+    private bool RpHeadTaken(nint who) => faces.Busy(who) || carryPosed.Contains(who);
 
     /// <summary>A phone has turned them to its lens this frame.</summary>
     private bool RpOnLens(nint who) => phoneTurnedAt.TryGetValue(who, out var turned) && turned == renderFrame;
 
     /// <summary>Their face is somebody else's to say: a face picked for a phone, one that's captured or shown as an example.</summary>
-    private bool RpFaceElsewhere(nint who) => !config.Enabled || who == faceDemo.Actor ||
+    private bool RpFaceElsewhere(nint who) => !config.Enabled || who == faces.Demo.Actor ||
         (SelfActor()?.Address == who ? phoneUp && heldFaces.Mine != 0 || FaceCapturing : RemoteFor(who) is { PhoneUp: true } remote && remote.Face != 0);
 
     /// <summary>What a swallow asks, and how the neck is written: as the mouth is.</summary>
@@ -640,7 +640,7 @@ public sealed partial class Plugin {
         var measured = RpHeadShiftNow(who, pose, head);
         if(posing) RpHeadIs(who, pose, head);
         var shift = measured ?? DeltaOf(BodyFor(who), head);
-        if(measured == null && shift.IsIdentity && faceWrites.TryGetValue(who, out var worn)) shift = worn.DrawnShift;
+        if(measured == null && shift.IsIdentity) shift = faces.HeadShift(who);
         if(!float.IsFinite(shift.M11) || !float.IsFinite(shift.M41) || shift.Translation.Length() > .3f || Vector3.Distance(Vector3.Transform(lips, shift), lips) > .15f) shift = Matrix4x4.Identity;
         var mouth = propFaces.Mouths.Measured(who, lips, seam, hang, face, shift, measured != null, new PropMouths.Drawn(rootAt, rootTurn, rootScale), lastDt);
         try {

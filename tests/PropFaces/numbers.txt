@@ -687,6 +687,5 @@ where they meet, and down 89: 100 6.415642 80.095634
 off the bones, and down 89: 0 0 -0 -0 0.002 0.001794 0.21333
 the face, and down 89: 
 over a DPS's face, a sip: 0.9 0 0 0.5 1 0 0 0 0
-over a DPS's face, something in the mouth: 0 0 0 0 0 0 0 0 0
 over a DPS's face, yours by the phone: 0 0 0 0 0 0 0 0 0
 over a DPS's face, turned off: 0 0 0 0 0 0 0 0 0

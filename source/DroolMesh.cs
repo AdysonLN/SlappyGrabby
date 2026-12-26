@@ -57,8 +57,6 @@ public sealed partial class Plugin {
         }
     }
 
-    internal static bool ValidDroolRest(Vector3 p) => p.LengthSquared() is > 0 and < 25;
-
     // Project onto the triangle plane. Works in rest space and in screen XY.
     internal static bool DroolWeights(Vector3 p, Vector3 a, Vector3 b, Vector3 c, out Vector3 blend) {
         var ab = b - a; var ac = c - a; var ap = p - a;

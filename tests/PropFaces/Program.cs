@@ -239,9 +239,8 @@ internal static unsafe class Program {
         Go("and down", 90, null);
         Check(!Kept(Backs).Contains(me) && !Kept(Gazes).Contains(me), "a head that's back where it was isn't gone on with");
         Frame(Cue(("Mouth", .5f), ("Show", .9f)));
-        void Over(string what, bool mouth = false) => See($"over a DPS's face, {what}", Face(Ask("RpFaceOver|FaceOver", me, Headless.New("FaceMood", ("Mouth", mouth)))));
+        void Over(string what) => See($"over a DPS's face, {what}", Face(Ask("RpFaceOver|FaceOver", me)));
         Over("a sip");
-        Over("something in the mouth", true);
         h["phoneUp"] = true;
         Headless.Set(h.Its("heldFaces"), "myFace", 3);
         Over("yours by the phone");

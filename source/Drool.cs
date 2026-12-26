@@ -39,7 +39,7 @@ public sealed partial class Plugin {
     private void ApplyDrool() {
         var now = clock.Elapsed.TotalSeconds;
         if(posedDroolPick is { } pick && pick.Preview.FacePosed) DrawDrool(pick.Actor, pick.Preview, pick);
-        foreach(var (who, face) in faceMoods) {
+        foreach(var (who, face) in faces) {
             if(posedDroolPick?.Actor == who) { face.Drool = null; continue; }
             DrawDrool(who, face, null);
         }

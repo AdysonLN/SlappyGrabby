@@ -53,8 +53,8 @@ internal sealed class PropFaces(Func<PropScene?> scene, Func<bool> any, Func<nin
 
     internal const float Takes = .4f;                 // (shown so much, the mouth's all its own: one that only hangs there, too, has to be held)
 
-    /// <summary>...over a DPS's face: none with something else in the mouth, nor where a face is somebody else's to say.</summary>
-    internal SignExpression FaceOver(nint actor, FaceMood m) => m.Mouth || elsewhere(actor) ? default : FaceFor(actor) ?? default;
+    /// <summary>...over a DPS's face: none where a face is somebody else's to say.</summary>
+    internal SignExpression FaceOver(nint actor) => elsewhere(actor) ? default : FaceFor(actor) ?? default;
 
     private const float HollowMost = .3f;                // (a drag: the cheeks only a little in)
 

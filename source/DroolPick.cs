@@ -21,7 +21,7 @@ public sealed partial class Plugin {
         if(pose == null || pose->Skeleton == null || !Root(actor, out var origin, out var turn, out var scale)) return false;
         var names = FaceBoneIndex(pose);
         // (the head as drawn - Customize+ may have moved it after we posed it: FaceWrite.DrawnShift)
-        var shift = faceWrites.TryGetValue(actor, out var written) ? written.DrawnShift : Matrix4x4.Identity;
+        var shift = faces.HeadShift(actor);
         Vector3 World(Vector3 point) => origin + Vector3.Transform(Vector3.Transform(point, shift) * scale, turn);
         var tongue = pick?.Tongue ?? extended;
         var rest = DroolRestOf(actor, tongue);
@@ -90,19 +90,11 @@ public sealed partial class Plugin {
 
     // Keep the temporary pose off the actor's live mood. Undo only bones that
     // still contain our last write, including when the game is paused in GPose.
-    private unsafe DroolPick? BeginDroolPickFrame() {
+    private DroolPick? BeginDroolPickFrame() {
         var pick = droolPick;
         if(pick != null && (!mainConfig.Enabled || renderFrame - droolPickShown > 4 ||
            !ObjectAlive(pick.Actor) || (!pick.Idle && LalaGuard(pick.Actor)))) pick = null;
-        if(posedDroolPick is { } old && old != pick && faceWrites.TryGetValue(old.Actor, out var w)) {
-            var pose = ObjectAlive(old.Actor) ? FacePose(old.Actor, alternateJaw: true) : null;
-            if(pose != null && w.Rig == Skeletons.Of(pose) &&
-               pose->ModelPose.Length >= w.Result.Length) {
-                for(var i = 0; i < w.Result.Length; i++)
-                    if(SameBone(pose->ModelPose[i], w.Result[i])) pose->ModelPose[i] = w.Base[i];
-            }
-            faceWrites.Remove(old.Actor);
-        }
+        if(posedDroolPick is { } old && old != pick) faces.TakeOff(old.Actor);
         posedDroolPick = pick;
         if(pick != null) pick.Preview.FacePosed = false;
         return pick;

@@ -241,8 +241,7 @@ public sealed partial class Plugin {
                             Gesture.Thinking => mouth + new Vector3(.017f * outward, -.025f, .002f) * unit,
                             _ => mouth + new Vector3(.024f * outward, 0, -.002f) * unit
                         };
-                        if(kind == Gesture.CheekHook && faceWrites.TryGetValue(actor, out var saved) &&
-                            saved.CornerFrame == renderFrame - 1 && saved.Corners[side] is { } corner) {
+                        if(kind == Gesture.CheekHook && faces.Corner(actor, side) is { } corner) {
                             var measured = Vector3.Transform(corner, rest);
                             if(Vector3.DistanceSquared(measured, mouth) < .0064f * unit * unit)
                                 where = measured + new Vector3(0, 0, .003f * unit);
@@ -251,9 +250,8 @@ public sealed partial class Plugin {
                         landmark = head + Vector3.Transform(where + offset * (.01f * handLength), face);
                         digit = ContactDigit(body, pose, raised, wrist, handLength);
                     }
-                    if(raised.Choice.Kind == Gesture.LipTease && faceWrites.TryGetValue(actor, out var write) &&
-                       write.LowerLipFrame == renderFrame - 1) {
-                        var lower = Vector3.Transform(write.LowerLip, rest);
+                    if(raised.Choice.Kind == Gesture.LipTease && faces.LowerLip(actor) is { } lip) {
+                        var lower = Vector3.Transform(lip, rest);
                         var baseline = leaning.LipsBase(actor, pose, headIndex, rest, unit);
                         // Keep the user's calibration and replace the fallback
                         // mouth-to-lip drop with the measured lip position.

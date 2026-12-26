@@ -350,7 +350,7 @@ public sealed partial class Plugin {
         new("cage", CageState),
         new("moans", () => Voices.State(config)),
         new("faces", () => FaceMoodState(config)),
-        new("idle face", IdleFaceState),
+        new("idle face", () => IdleFaceState(mainConfig, phoneUp, heldFaces.Mine != 0)),
         new("DPS speed", () => dpsSpeeds.State(config)),
         new("rates", RateState),
         new("climax", ClimaxSyncState),

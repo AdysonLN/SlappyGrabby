@@ -317,24 +317,24 @@ public sealed partial class Plugin {
     private void SequenceMood(List<nint> group, SeqPart p, double now) {
         var me = SelfActor()?.Address ?? 0;
         var scene = Client.IsGPosing;
-        foreach(var actor in group) FaceDrive(actor, sharedClimax.Mood(p.Mood, actor, me, scene));
+        foreach(var actor in group) faces.Drive(actor, sharedClimax.Mood(p.Mood, actor, me, scene));
         // (about to: strained, now and then)
-        if(p.Name == "About to come" && now >= seqStrainAt) { seqStrainAt = now + 0.4; foreach(var actor in group) if(sharedClimax.IsOf(actor, me, scene)) FaceDrive(actor, p.Mood, 3); }
+        if(p.Name == "About to come" && now >= seqStrainAt) { seqStrainAt = now + 0.4; foreach(var actor in group) if(sharedClimax.IsOf(actor, me, scene)) faces.Drive(actor, p.Mood, 3); }
         if(seqCameAt < 0) return;
         var since = now - seqCameAt;
         // (the taker: on each wave - as the spasms have them)
         while(seqBeatTaker < ReceiverWaves.Length && since >= ReceiverBuild + ReceiverWaves[seqBeatTaker]) {
-            foreach(var actor in seqTakers) if(group.Contains(actor)) FaceDrive(actor, 1f, 1);
+            foreach(var actor in seqTakers) if(group.Contains(actor)) faces.Drive(actor, 1f, 1);
             seqBeatTaker++;
         }
         // (the giver: on each throb)
         while(seqBeatGiver < ClimaxPulses.Length && since >= ClimaxPulses[seqBeatGiver]) {
-            foreach(var actor in seqGivers) if(group.Contains(actor)) FaceDrive(actor, 1f, 1);
+            foreach(var actor in seqGivers) if(group.Contains(actor)) faces.Drive(actor, 1f, 1);
             seqBeatGiver++;
         }
         // (resting: the glow after, once)
         if(p.Name == "Rest" && seqCameAt >= 0 && since > 0) {
-            foreach(var actor in group) if(sharedClimax.IsOf(actor, me, scene)) FaceDrive(actor, -0.35f, 2);
+            foreach(var actor in group) if(sharedClimax.IsOf(actor, me, scene)) faces.Drive(actor, -0.35f, 2);
             seqCameAt = -1;
         }
     }

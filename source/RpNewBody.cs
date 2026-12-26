@@ -50,7 +50,7 @@ public sealed partial class Plugin {
         foreach(var had in new[] { body, HandBody(who) }) (had.Rig, had.Drawn) = (null, null);   // (all that's of its bones let go of)
         (body.Pre, body.Delta, body.LocalDelta, body.Post, body.Drawn) = (null, null, null, null, null);
         body.Legs.Forget();
-        if(faceWrites.TryGetValue(who, out var face)) face.DrawnShift = Matrix4x4.Identity;
+        faces.ForgetShift(who);
     }
 
     /// <summary>How big a prop is for someone: by their arm, as it's drawn.</summary>

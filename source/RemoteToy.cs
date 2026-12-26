@@ -346,7 +346,7 @@ public sealed partial class Plugin {
             Of = LeashActorOf, Want = WantLeashActor, Show = ShowStandIn, Loose = () => propModels.Loose,
             PhoneComing = () => phoneUp && SelfActor() is { } me && LeashActorOf(me.Address, PhoneSlot) == 0,
         },
-        new() { Body = JiggleRunOf, Flesh = JiggleImpact, Flinch = ReactImpact, Face = FaceDrive, Moan = (who, speed) => voices.Impact(who, 0, speed) },   // (no partner: a remote)
+        new() { Body = JiggleRunOf, Flesh = JiggleImpact, Flinch = ReactImpact, Face = faces.Drive, Moan = (who, speed) => voices.Impact(who, 0, speed) },   // (no partner: a remote)
         skinNow, (name, at, volume, source) => soundPlayer.Play(name, at, volume, source: source));
 
     private static readonly Action AlwaysIsDps = () => ImGui.TextDisabled("Always Accept: all their DPS, not only this.");

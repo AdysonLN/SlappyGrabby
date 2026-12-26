@@ -29,6 +29,7 @@ global using static GrabbySlappy.FacePoses;
 global using static GrabbySlappy.ExpressionPreviews;
 global using static GrabbySlappy.IdleExpressions;
 global using static GrabbySlappy.IdleFaces;
+global using static GrabbySlappy.FaceSaid;
 global using static GrabbySlappy.ExpressionStyles;
 global using static GrabbySlappy.FaceBones;
 global using static GrabbySlappy.TongueRig;

@@ -268,8 +268,10 @@
   ExprStyle
   FaceBeat
   FaceBones
+  FaceChoice
   FaceCue
   FaceDemo
+  FaceFacts
   FaceLayers
   FaceMood
   FaceMotion
@@ -277,6 +279,8 @@
   FacePoses
   FacePreview
   FaceRegion
+  Faces
+  FaceSaid
   FaceWork
   FaceWrite
   FightData
@@ -454,6 +458,7 @@
   Voices
   VoiceTakes
   WhoseSettings
+  WornIdle
 4 Features, not yet:
   Actors.cs
   AnimSync.cs
@@ -490,8 +495,8 @@
   EmoteRecord.cs
   ExpressionCapture.cs
   FaceCapture.cs
+  FaceFacts.cs
   FaceRecord.cs
-  Faces.cs
   Fight.cs
   FightDraw.cs
   FightPose.cs

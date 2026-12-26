@@ -25,10 +25,11 @@ internal sealed class FacePoseExport(Settings settings, Action save, Func<string
     private readonly FileDialogManager files = new();
 
     internal bool Busy => asked != null;
+    private static nint You => SelfActor()?.Address ?? 0;
 
     internal void Export(string name) {
-        if(SelfActor() is not { } me) return;
-        asked = new Ask { Actor = me.Address, Name = name, Asked = clock.Elapsed.TotalSeconds };
+        if(You is var me && me == 0) return;
+        asked = new Ask { Actor = me, Name = name, Asked = clock.Elapsed.TotalSeconds };
     }
 
     // ---- the frames: each bone against the one it hangs on, so one's right however the head's turned since
@@ -41,13 +42,15 @@ internal sealed class FacePoseExport(Settings settings, Action save, Func<string
     private int seen = -100;            // (the Face window was last open)
 
     /// <summary>The slider's shown, and the frame it's on held on your face.</summary>
-    internal bool Open { get; set; }
-    internal int Frame { get; set; }
+    internal bool Open { get; private set; }
+    internal int Frame { get; private set; }
+    internal void Show(bool on) => Open = on;
+    internal void Hold(int frame) => Frame = frame;
 
     /// <summary>(The Face window, each frame it's open) the face as it's set now: another one's frames let go of. How many there are.</summary>
     internal int Watch() {
         var c = settings;
-        var set = FormattableString.Invariant($"{SelfActor()?.Address ?? 0:X} {c.IdleFace} {(c.IdleFaceCombine ? c.IdleFaceMouth : -1)} {c.IdleFaceStrength} {(c.IdleFaceLinked ? -1 : c.IdleMouthStrength)} {(c.IdleFaceLinked ? -1 : c.IdleCheekStrength)} {c.IdleFaceTongue} {c.IdleFaceTongueLift} {c.IdleFaceTongueSide}");
+        var set = FormattableString.Invariant($"{You:X} {c.IdleFace} {(c.IdleFaceCombine ? c.IdleFaceMouth : -1)} {c.IdleFaceStrength} {(c.IdleFaceLinked ? -1 : c.IdleMouthStrength)} {(c.IdleFaceLinked ? -1 : c.IdleCheekStrength)} {c.IdleFaceTongue} {c.IdleFaceTongueLift} {c.IdleFaceTongueSide}");
         if(renderFrame - seen > 10) Open = false;   // (shut meanwhile)
         seen = renderFrame;
         lock(gate) {
@@ -66,7 +69,7 @@ internal sealed class FacePoseExport(Settings settings, Action save, Func<string
 
     /// <summary>(The bone update) your face as it would be now, kept - till there's enough of it.</summary>
     internal void Keep(nint actor, FaceMood mood, (Vector3 At, Quaternion Turn, Vector3 Size)[] local, double now) {
-        if(renderFrame - seen > 4 || !mood.Idle || mood.Show < .98f || now < from || now - lastAt < Every || SelfActor()?.Address != actor) return;
+        if(renderFrame - seen > 4 || !mood.Idle || mood.Show < .98f || now < from || now - lastAt < Every || You != actor) return;
         lock(gate) {
             if(frames.Count >= most) return;
             if(frames.Count > 0 && frames[0].Length != local.Length) frames.Clear();   // (another face's bones)
@@ -77,7 +80,7 @@ internal sealed class FacePoseExport(Settings settings, Action save, Func<string
 
     /// <summary>(The bone update) the frame the slider's on, while it's open - null: the face moves on as ever.</summary>
     internal (Vector3 At, Quaternion Turn, Vector3 Size)[]? Held(nint actor, int count) {
-        if(!Open || renderFrame - seen > 4 || SelfActor()?.Address != actor) return null;
+        if(!Open || renderFrame - seen > 4 || You != actor) return null;
         lock(gate) {
             if(frames.Count == 0) return null;
             var frame = frames[Math.Clamp(Frame, 0, frames.Count - 1)];
