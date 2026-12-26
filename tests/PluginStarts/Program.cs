@@ -143,6 +143,14 @@ internal static class Restarts {
             ((Dictionary<string, string>)Headless.Field(actor.GetType(), "AnimLent")!.GetValue(actor)!)["a.pap"] = @"C:\a.pap";
             Headless.Set(actor, "AnimsLent", true);
         }, PenumbraStarts, ["delete", .. mods, "animations", "redraw 210", .. looked]);
+        Case("...and what it loads is listened to still", h => Actor(h, anim: 7), h => {
+            PenumbraStarts(h);
+            Frame(h);
+            asked.Clear();
+            if(((nint[])h.Get("animWatched")!).SequenceEqual([inSlot[10]])) asked.Add("listened to");
+            Headless.Set(Of(h), "Stage", 3);
+            Headless.Set(Of(h), "Checks", 2);
+        }, "listened to");
         Case("...no actor out then, one made after: nothing left over for it", h => { }, h => { PenumbraStarts(h); Frame(h); Actor(h); });
 
         Case("unloaded: nobody's listened to any more", h => { }, h => {

@@ -750,7 +750,7 @@ public sealed partial class Plugin {
                     if(added != 0 || assigned != 0) actor.Note = $"Penumbra didn't take its mods ({added}/{assigned}).";
                     // (locked into your animation already - made you again: your animation mods on its new collection too)
                     actor.AnimsLent = false;
-                    if(actor.Anim != 0) ActorLendApply(actor);
+                    if(actor.Anim != 0) { ActorLendApply(actor); ActorAnimWatch(); }
                     // (drawn already - Penumbra started again: once more, to load them)
                     if(actor.Drawn) Interface.GetIpcSubscriber<int, int, object?>("Penumbra.RedrawObject.V5").InvokeAction(index, 0);
                 } else Log.Warning($"[actor] Penumbra made no collection for the look ({made})");
