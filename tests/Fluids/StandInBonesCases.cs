@@ -28,13 +28,13 @@ internal static unsafe class StandInBonesCases {
     private static Skeleton* skeleton;
 
     private static void Run() {
-        Headless.Asked(typeof(hkaPose), "AccessBoneModelSpace", (nint)(delegate* unmanaged<hkaPose*, int, int, hkQsTransformf*>)&ModelBone);
+        Headless.Asked(typeof(hkaPose), "AccessBoneModelSpace", ModelBoneAt);
         var me = Headless.Someone("Testa Probe", 0, new(100, 5, 80));
         var other = Headless.Someone("", 2, new(100, 7, 80));
         Headless.Around(me, other);
         h = Headless.Start();
         stand = other.Address;
-        Make();
+        Make(stand, out pose, out skeleton);
 
         Placed();
         var draw = ((GameObjectStruct*)stand)->DrawObject;
@@ -173,7 +173,8 @@ internal static unsafe class StandInBonesCases {
         return at;
     }
 
-    private static void Make() {
+    internal static nint ModelBoneAt => (nint)(delegate* unmanaged<hkaPose*, int, int, hkQsTransformf*>)&ModelBone;
+    internal static void Make(nint stand, out hkaPose* pose, out Skeleton* skeleton) {
         var rig = Zeroed<hkaSkeleton>();
         rig->Bones.Data = Zeroed<hkaBone>(Bones);
         rig->ReferencePose.Data = Zeroed<hkQsTransformf>(Bones);
