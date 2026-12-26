@@ -20,19 +20,6 @@ public sealed partial class Plugin {
     private const int MoanFemaleCount = 11;
     internal static readonly string[] MoanGenderNames = { "As my character", "Female", "Male" };
 
-    /// <summary>Whether someone's body is a woman's (as drawn).</summary>
-    internal static unsafe bool DrawnFemale(nint actor) {
-        if(actor == 0) return true;
-        var character = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
-        var draw = character->GameObject.DrawObject;
-        if(draw != null && draw->Object.GetObjectType() == FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) {
-            var characterBase = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw;
-            if(characterBase->GetModelType() == FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase.ModelType.Human)
-                return ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Human*)characterBase)->Customize.Sex == 1;
-        }
-        return character->DrawData.CustomizeData.Sex == 1;
-    }
-
     /// <summary>Your voice as it's picked: the female or the male one - as your character is, unless you've said which.</summary>
     private bool MyVoiceMale() => config.MoanGender switch { 1 => false, 2 => true, _ => SelfActor() is { } me && !DrawnFemale(me.Address) };
     private int MyMoanVoice() => MyVoiceMale() ? MoanFemaleCount + Math.Clamp(config.MoanVoiceMale, 0, MoanFamilies.Length - MoanFemaleCount - 1) : Math.Clamp(config.MoanVoice, 0, MoanFemaleCount - 1);

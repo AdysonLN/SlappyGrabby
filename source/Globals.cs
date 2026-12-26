@@ -9,3 +9,5 @@ global using static GrabbySlappy.SoundClips;
 global using static GrabbySlappy.PlainMath;
 global using static GrabbySlappy.BoneMath;
 global using static GrabbySlappy.FaceMath;
+global using static GrabbySlappy.BodyKind;
+global using static GrabbySlappy.GameCamera;

@@ -62,16 +62,6 @@ public sealed partial class Plugin {
     // a body on the bind pose of the example character: hip to knee is 0.356 m
     private const float ThighLength = 0.356f;
 
-    internal static unsafe bool CameraPosition(out Vector3 position) {
-        position = default;
-        var manager = SceneCameraManager.Instance();
-        if(manager == null) return false;
-        SceneCamera* camera = manager->CurrentCamera;
-        if(camera == null) return false;
-        position = ((SceneObject*)camera)->Position;
-        return float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z);
-    }
-
     /// <summary>In a duty or PvP: nobody moves you there - no following, no leash holding your keys, no /follow, no hops.</summary>
     private static bool NoFollowHere => InDuty;   // (a PvP match is a duty - the PvP lobby, the Wolves' Den, isn't)
 

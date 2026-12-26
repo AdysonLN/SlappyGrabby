@@ -387,24 +387,4 @@ public sealed partial class Plugin {
         if(obj is not ICharacter || IsMinion(obj.Address)) return false;   // (minions: no body like ours - only kissed, Pet.cs)
         return !DrawnLalafell(obj.Address) && !outCold.Contains(obj.Address) && !outColdMe;
     }
-
-    /// <summary>Drawn as a Lalafell - or as a child, of any race: by the body it's drawn with (its skeleton's race - 1101 /
-    /// 1201 / NPCs' 1104 / 1204, a child's ends in 04: 0104, 0804, 9104... - or the drawn body's own settings); not drawn
-    /// yet: by the character's settings.</summary>
-    internal static unsafe bool DrawnLalafell(nint actor) {
-        var character = (GameCharacter*)actor;
-        var draw = character->GameObject.DrawObject;
-        if(draw != null && draw->Object.GetObjectType() == FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) {
-            var characterBase = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw;
-            if(characterBase->GetModelType() == FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase.ModelType.Human) {
-                var human = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Human*)characterBase;
-                var code = human->RaceSexId;
-                if(code % 100 == 4 || human->Customize.BodyType == ChildBody) return true;
-                if(code >= 101 && code <= 1899) return code / 100 is 11 or 12;
-                return human->Customize.Race == 3;
-            }
-        }
-        return character->DrawData.CustomizeData.Race == 3 || character->DrawData.CustomizeData.BodyType == ChildBody;
-    }
-    private const byte ChildBody = 4;   // (the settings' body type that's a child's)
 }
