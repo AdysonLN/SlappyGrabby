@@ -359,7 +359,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
                     l.At = held + (length > most ? toSpot / length * most : toSpot);
                     walked = true;
                 }
-                PushOffYou(l, at, sideWay, TailKeepOff, tailHold.Side);
+                PushOffYou(l, at, selfVelocity, sideWay, TailKeepOff, tailHold.Side);
                 l.At.Y = LedFeetY(l, dt);
                 var tailStep = Horizontal(l.At - tailFrom) / dt;
                 l.Moved = Vector3.Lerp(l.Moved, tailStep, 1 - MathF.Exp(-dt * 6));
@@ -374,91 +374,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
                 continue;
             }
             if(onLeash) {
-                // on your leash: they stay where they are - walking toward them, or round them, moves nobody; only
-                // once you're further than the leash reaches are they pulled along after you (facing the way they're pulled).
-                // Pulled along, they swing round to trail behind you off to the side of the hand with their leash - each one
-                // in that hand further round than the one before - not right on your heels, or in each other
-                var leashFrom = l.At;
-                var leashLine = leashes.LeashLineOf(who);
-                var yawNow = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
-                var sideWay = Vector3.Transform(Vector3.UnitX, yawNow);   // (your left)
-                int spotSide = leashLine?.Side ?? 1, spotSlot = leashLine?.Slot ?? 0;
-                var isBalloon = leashLine is { Balloon: true };
-                var wantWay = leashes.LeashSpotWay(self.Rotation, spotSide, spotSlot, isBalloon);
-                var spotDistance = leashes.LeashSpot(spotSide, spotSlot, isBalloon).Distance * leashes.LeashBodyScaleKnown(who) * Math.Clamp(leashLine?.Length ?? 1, 0.3f, 1f);   // (smaller ones: a shorter leash, closer - free mode's goes shorter than a follow mode's does)
-                var off = Horizontal(l.At - at);
-                var reach = off.Length();
-                // pulled: once you're past the leash's length - and it stays that way while you keep going (only once you
-                // stop, or come well back toward them, does it end: it flickered on and off every step before)
-                if(!l.LeashPulled && moving && reach > spotDistance + 0.03f) l.LeashPulled = true;
-                else if(l.LeashPulled && (!moving || reach < spotDistance - 0.35f)) l.LeashPulled = false;
-                var walked = false;   // (they're walked along this frame)
-                var relocating = false;
-                if(leashLine is { Relocating: true } && (moving || placeNow())) leashLine.Relocating = false;   // (walking: the usual takes them there)
-                if(leashLine is { Relocating: true }) {
-                    // moved to another spot (the leashes window): they walk over to it, you standing
-                    var spotAt = at + wantWay * spotDistance;
-                    var toSpot = Horizontal(spotAt - l.At);
-                    var length = toSpot.Length();
-                    var most = 1.7f * dt;
-                    if(length <= most + 0.02f) { l.At = new Vector3(spotAt.X, l.At.Y, spotAt.Z); leashLine.Relocating = false; }
-                    else { l.At += toSpot / length * most; walked = relocating = true; }
-                } else if(placeNow()) {
-                    // (dev: straight onto their spot - standing too - to see the layout)
-                    var spotAt = at + wantWay * spotDistance;
-                    l.At = Vector3.Lerp(l.At, new Vector3(spotAt.X, l.At.Y, spotAt.Z), 1 - MathF.Exp(-dt * 6));
-                    walked = moving;
-                } else if(leashes.FreeFor(leashLine)) {
-                    // (free mode: nobody's led - whoever's still here from a follow mode stays put till let go)
-                    l.LeashPulled = false;
-                } else if(leashes.FrontFor(leashLine)) {
-                    // walked in front of you: as you walk they're kept out ahead on their spot (walking toward them walks
-                    // them on); standing, they stand where they are
-                    if(moving) {
-                        var spotAt = at + wantWay * spotDistance;
-                        var toSpot = Horizontal(spotAt - l.At);
-                        var most = (selfVelocity.Length() * 1.4f + 1.2f) * dt;
-                        var length = toSpot.Length();
-                        l.At += length > most ? toSpot / length * most : toSpot;
-                        walked = true;
-                    }
-                } else if(l.LeashPulled) {
-                    // pulled: dragged along at the leash's length - and on round to their own spot, quicker than you're
-                    // going (so they really get there, not lag behind it)
-                    var held = reach > spotDistance ? new Vector3(at.X, l.At.Y, at.Z) + off / reach * spotDistance : l.At;
-                    var spotAt = at + wantWay * spotDistance;
-                    var toSpot = Horizontal(spotAt - held);
-                    var most = (selfVelocity.Length() * 1.4f + 1.2f) * dt;
-                    var length = toSpot.Length();
-                    l.At = held + (length > most ? toSpot / length * most : toSpot);
-                    walked = true;
-                }
-                // (yanked while you're walking: a quick step toward you, turning to you - standing, only their body jerks)
-                if(l.YankPull > 0 && !moving) l.YankPull = 0;
-                if(l.YankPull > 0) {
-                    var toYou = Horizontal(at - l.At);
-                    var gap = toYou.Length();
-                    var room = gap - config.LeashKeepApart - 0.05f;
-                    if(room <= 0 || gap < 0.001f) l.YankPull = 0;
-                    else {
-                        var yankStep = MathF.Min(MathF.Min(l.YankPull, dt * 3f), room);
-                        l.At += toYou / gap * yankStep;
-                        l.YankPull -= yankStep;
-                        l.Facing = TurnToward(l.Facing, MathF.Atan2(toYou.X, toYou.Z), 10f * dt);
-                    }
-                }
-                // (not in you: you walking into them moves them aside - out of your way, not shoved on ahead)
-                PushOffYou(l, at, sideWay, config.LeashKeepApart, spotSide);
-                l.At.Y = LedFeetY(l, dt);
-                var leashStep = Horizontal(l.At - leashFrom) / dt;
-                l.Moved = Vector3.Lerp(l.Moved, leashStep, 1 - MathF.Exp(-dt * 6));
-                // facing: the way they're going (eased - not every little nudge); standing on their spot (placed there), your way
-                if(walked && l.Moved.LengthSquared() > 0.25f) l.Facing = TurnToward(l.Facing, MathF.Atan2(l.Moved.X, l.Moved.Z), 6f * dt);
-                else if(placeNow() && !moving) l.Facing = TurnToward(l.Facing, self.Rotation, 4f * dt);
-                // (walking only while they're really walked along - standing still they stand still)
-                l.MimicAnim = !WalksLikePair(who) ? (ushort)0 : walked && moving ? ledAnimation.SelfMoveTimeline() : relocating ? WalkForward : (ushort)0;
-                l.FaceToFace = false;
-                l.WasTrailing = false;
+                WalkOnLeash(self, who, l, new(at, selfMoved, selfVelocity, moving, dt));
                 continue;
             }
             var targetApart = onLeash ? l.Apart : tight ? natural : MathF.Min(MathF.Min(l.BaseApart, natural), closer);
@@ -476,6 +392,109 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     }
 
     private readonly record struct LeadStep(Vector3 At, Vector3 Moved, Vector3 Velocity, bool Moving, float Dt);
+
+    private enum LeashWalk { Relocate, PlaceNow, Free, Front, Behind }
+
+    private void WalkOnLeash(IPlayerCharacter self, nint who, LedOne l, LeadStep lead) {
+        var moving = lead.Moving;
+        var dt = lead.Dt;
+        // on your leash: they stay where they are - walking toward them, or round them, moves nobody; only
+        // once you're further than the leash reaches are they pulled along after you (facing the way they're pulled).
+        // Pulled along, they swing round to trail behind you off to the side of the hand with their leash - each one
+        // in that hand further round than the one before - not right on your heels, or in each other
+        var leashFrom = l.At;
+        var leashLine = leashes.LeashLineOf(who);
+        var yawNow = Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation);
+        var sideWay = Vector3.Transform(Vector3.UnitX, yawNow);   // (your left)
+        int spotSide = leashLine?.Side ?? 1, spotSlot = leashLine?.Slot ?? 0;
+        var isBalloon = leashLine is { Balloon: true };
+        var wantWay = leashes.LeashSpotWay(self.Rotation, spotSide, spotSlot, isBalloon);
+        var spotDistance = leashes.LeashSpot(spotSide, spotSlot, isBalloon).Distance * leashes.LeashBodyScaleKnown(who) * Math.Clamp(leashLine?.Length ?? 1, 0.3f, 1f);   // (smaller ones: a shorter leash, closer - free mode's goes shorter than a follow mode's does)
+        if(leashLine is { Relocating: true } && (moving || placeNow())) leashLine.Relocating = false;   // (walking: the usual takes them there)
+        var walk = leashLine is { Relocating: true } ? LeashWalk.Relocate : placeNow() ? LeashWalk.PlaceNow
+            : leashes.FreeFor(leashLine) ? LeashWalk.Free : leashes.FrontFor(leashLine) ? LeashWalk.Front : LeashWalk.Behind;
+        var (walked, relocating) = PlaceOnLeash(l, lead, walk, wantWay, spotDistance, sideWay, spotSide, config);
+        if(walk == LeashWalk.Relocate && !relocating) leashLine!.Relocating = false;
+        l.At.Y = LedFeetY(l, dt);
+        var leashStep = Horizontal(l.At - leashFrom) / dt;
+        l.Moved = Vector3.Lerp(l.Moved, leashStep, 1 - MathF.Exp(-dt * 6));
+        // facing: the way they're going (eased - not every little nudge); standing on their spot (placed there), your way
+        if(walked && l.Moved.LengthSquared() > 0.25f) l.Facing = TurnToward(l.Facing, MathF.Atan2(l.Moved.X, l.Moved.Z), 6f * dt);
+        else if(placeNow() && !moving) l.Facing = TurnToward(l.Facing, self.Rotation, 4f * dt);
+        // (walking only while they're really walked along - standing still they stand still)
+        l.MimicAnim = !WalksLikePair(who) ? (ushort)0 : walked && moving ? ledAnimation.SelfMoveTimeline() : relocating ? WalkForward : (ushort)0;
+        l.FaceToFace = false;
+        l.WasTrailing = false;
+    }
+
+    private static (bool Walked, bool Relocating) PlaceOnLeash(LedOne l, LeadStep lead, LeashWalk walk,
+        Vector3 wantWay, float spotDistance, Vector3 sideWay, int spotSide, Settings config) {
+        var (at, _, selfVelocity, moving, dt) = lead;
+        var off = Horizontal(l.At - at);
+        var reach = off.Length();
+        // pulled: once you're past the leash's length - and it stays that way while you keep going (only once you
+        // stop, or come well back toward them, does it end: it flickered on and off every step before)
+        if(!l.LeashPulled && moving && reach > spotDistance + 0.03f) l.LeashPulled = true;
+        else if(l.LeashPulled && (!moving || reach < spotDistance - 0.35f)) l.LeashPulled = false;
+        var walked = false;   // (they're walked along this frame)
+        var relocating = false;
+        if(walk == LeashWalk.Relocate) {
+            // moved to another spot (the leashes window): they walk over to it, you standing
+            var spotAt = at + wantWay * spotDistance;
+            var toSpot = Horizontal(spotAt - l.At);
+            var length = toSpot.Length();
+            var most = 1.7f * dt;
+            if(length <= most + 0.02f) l.At = new Vector3(spotAt.X, l.At.Y, spotAt.Z);
+            else { l.At += toSpot / length * most; walked = relocating = true; }
+        } else if(walk == LeashWalk.PlaceNow) {
+            // (dev: straight onto their spot - standing too - to see the layout)
+            var spotAt = at + wantWay * spotDistance;
+            l.At = Vector3.Lerp(l.At, new Vector3(spotAt.X, l.At.Y, spotAt.Z), 1 - MathF.Exp(-dt * 6));
+            walked = moving;
+        } else if(walk == LeashWalk.Free) {
+            // (free mode: nobody's led - whoever's still here from a follow mode stays put till let go)
+            l.LeashPulled = false;
+        } else if(walk == LeashWalk.Front) {
+            // walked in front of you: as you walk they're kept out ahead on their spot (walking toward them walks
+            // them on); standing, they stand where they are
+            if(moving) {
+                var spotAt = at + wantWay * spotDistance;
+                var toSpot = Horizontal(spotAt - l.At);
+                var most = (selfVelocity.Length() * 1.4f + 1.2f) * dt;
+                var length = toSpot.Length();
+                l.At += length > most ? toSpot / length * most : toSpot;
+                walked = true;
+            }
+        } else if(l.LeashPulled) {
+            // pulled: dragged along at the leash's length - and on round to their own spot, quicker than you're
+            // going (so they really get there, not lag behind it)
+            var held = reach > spotDistance ? new Vector3(at.X, l.At.Y, at.Z) + off / reach * spotDistance : l.At;
+            var spotAt = at + wantWay * spotDistance;
+            var toSpot = Horizontal(spotAt - held);
+            var most = (selfVelocity.Length() * 1.4f + 1.2f) * dt;
+            var length = toSpot.Length();
+            l.At = held + (length > most ? toSpot / length * most : toSpot);
+            walked = true;
+        }
+        // (yanked while you're walking: a quick step toward you, turning to you - standing, only their body jerks)
+        if(l.YankPull > 0 && !moving) l.YankPull = 0;
+        if(l.YankPull > 0) {
+            var toYou = Horizontal(at - l.At);
+            var gap = toYou.Length();
+            var room = gap - config.LeashKeepApart - 0.05f;
+            if(room <= 0 || gap < 0.001f) l.YankPull = 0;
+            else {
+                var yankStep = MathF.Min(MathF.Min(l.YankPull, dt * 3f), room);
+                l.At += toYou / gap * yankStep;
+                l.YankPull -= yankStep;
+                l.Facing = TurnToward(l.Facing, MathF.Atan2(toYou.X, toYou.Z), 10f * dt);
+            }
+        }
+        // (not in you: you walking into them moves them aside - out of your way, not shoved on ahead)
+        PushOffYou(l, at, selfVelocity, sideWay, config.LeashKeepApart, spotSide);
+        return (walked, relocating);
+    }
+
     private readonly record struct HandWalk(float TargetApart, bool Tight, bool NoDrag, bool FaceToFace, int CarrySlot) {
         internal bool Carried => CarrySlot >= 0;
     }
@@ -646,7 +665,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
 
     /// <summary>(On your leash, held by the tail) Not in you: you walking into them moves them aside - out of your way, not
     /// shoved on ahead. <paramref name="side"/>: the hand they're on (0 left, 1 right), for which way when they're dead ahead.</summary>
-    private void PushOffYou(LedOne l, Vector3 at, Vector3 sideWay, float keepOff, int side) {
+    private static void PushOffYou(LedOne l, Vector3 at, Vector3 selfVelocity, Vector3 sideWay, float keepOff, int side) {
         var fromYou = Horizontal(l.At - at);
         var near = fromYou.Length();
         if(near >= keepOff) return;
