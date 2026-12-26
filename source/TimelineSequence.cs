@@ -45,10 +45,7 @@ public sealed partial class Plugin {
     private double seqStrainAt;
 
     internal bool SequenceOn => seqAt >= 0;
-    // (the bob's pace in it: how much faster than when it started (slower, resting) - and whose chain it plays; read by the
-    // bone update)
-    private volatile float seqOralPace = 1f;
-    private volatile nint[] seqOralGroup = Array.Empty<nint>();
+    private volatile OralPace? seqOralPace;
     // (watching: a DPS near you that you're not in - a pair in it pressed the heart. Played here as they play it - its
     // speeding up, held deep and pumping - nobody here coming with it: theirs come from their own plugins)
     private nint seqLead;
@@ -83,8 +80,7 @@ public sealed partial class Plugin {
         seqAt = -1;
         seqPart = -1;
         seqCameAt = -1;
-        seqOralPace = 1f;
-        seqOralGroup = Array.Empty<nint>();
+        seqOralPace = null;
         voices.Unpace();
         // (each played on at its own speed again, or the other plugin's rate - only what's still playing)
         foreach(var actor in TimelineActors(SequenceLead(), seqLead)) {
@@ -223,8 +219,7 @@ public sealed partial class Plugin {
             };
             var speed = from + (to - from) * (ease * ease * (3 - 2 * ease));
             // (a mouth bobbing on a shaft in it: paced by it too, against where it started - Oral.cs)
-            seqOralPace = seqBase > 0.01f && float.IsFinite(speed) ? speed / seqBase : 1f;
-            seqOralGroup = group.ToArray();
+            seqOralPace = new(group, seqBase > 0.01f && float.IsFinite(speed) ? speed / seqBase : 1f);
             foreach(var (pointer, rate) in controls) {
                 var c = (hkaDefaultAnimationControl*)pointer;
                 var own = seqSpeeds.TryGetValue(pointer, out var s) ? s : 1f;

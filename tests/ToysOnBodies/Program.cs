@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using CameraManager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager;
@@ -55,6 +56,8 @@ internal static unsafe partial class Program {
         Jiggle();
         Fails();
         Forgets();
+        RemoteFrames();
+        WornFiles();
         var file = Path.Combine(Headless.Meta("Here"), "numbers.txt");
         if(write) File.WriteAllLines(file, seen.Select(s => $"{s.Name}: {string.Join(' ', s.Numbers.Select(n => n.ToString("0.######", CultureInfo.InvariantCulture)))}"));
         var were = File.ReadAllLines(file).Select(l => l.Split(": ")).ToDictionary(l => l[0], l => l[1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => double.Parse(n, CultureInfo.InvariantCulture)).ToArray());
@@ -63,7 +66,7 @@ internal static unsafe partial class Program {
             var off = part.Where(s => !were.TryGetValue(s.Name, out var was) || was.Length != s.Numbers.Length || was.Zip(s.Numbers).Any(p => !(Math.Abs(p.First - p.Second) < 2e-5))).Select(s => s.Name).ToList();
             Check(off.Count == 0, $"{part.Key}: the numbers it gave, {part.Count()} times", string.Join("; ", off.Take(5)));
         }
-        foreach(var e in h.Errors.Where(e => e.Contains("toy") && !e.Contains(OnPurpose))) Check(false, e[..Math.Min(e.Length, 1500)]);
+        foreach(var e in h.Errors.Where(e => ToyError(e) && !e.Contains(OnPurpose))) Check(false, e[..Math.Min(e.Length, 1500)]);
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
@@ -436,9 +439,12 @@ internal static unsafe partial class Program {
         taken.SetValue(places, was);
         shown = Go();
         Check(shown == "x-xx", "...and it's left out for a while", shown);
-        Check(h.Errors.Count(e => e.Contains(OnPurpose)) == 1, "...said once");
+        Check(h.Errors.Where(e => e.Contains(OnPurpose)).ToArray() is [var one] && ToyError(one), "...said once");
     }
     private const string OnPurpose = "made to fail";
+
+    // Headless joins the log arguments with " | ". A source path in a stack trace can contain "toy" too.
+    private static bool ToyError(string error) => error.Split(" | ").Any(arg => arg.Split('\n', 2)[0].Contains("toy"));
 
     private static void Forgets() {
         string[] from = ["ringSkins", "toyNippleRest"];
@@ -446,6 +452,40 @@ internal static unsafe partial class Program {
         Check(from.All(f => ((IDictionary)Kept(f)!).Contains(me)), "what's made from their skin is kept");
         Headless.Dll.GetType("GrabbySlappy.SkinLibrary")!.GetMethod("SayDropped", Headless.Any)!.Invoke(null, [me]);
         Check(!Any(), "...and goes with it");
+    }
+
+    private static void RemoteFrames() {
+        h["DpsOn"] = true;
+        h["RemoteToyHands"] = false;
+        h["remoteSession"] = Headless.New("RemoteSession", ("Target", me));
+        h["remoteMaster"] = .75f;
+        object Update() {
+            h.Call("toyRemote.UpdateRemoteToys", true, (Action<string>)(_ => { }));
+            return ((Array)h.Get("toyRuns")!).GetValue(0)!;
+        }
+        var first = Update();
+        using((IDisposable)h.Call("toyRemote.ReadRuns", true)!) {
+            h["remoteSession"] = null;
+            h["remoteToyPreview"] = true;
+            h["RemoteToys"] = new[] { Headless.New("RemoteToyGear"), Gear(), Gear(), Gear() };
+            Update();
+            Update();
+            Check((bool)Of(first, "Active")! && ((float[])Of(first, "Felt")!)[Vibe] == .75f, "a bone update still reading the buzz keeps it through two previews");
+        }
+        var preview = Update();
+        Check(first == preview && !(bool)Of(preview, "Active")! && (float)Of(preview, "Most")! == 0 && ((float[])Of(preview, "Felt")!).All(f => f == 0),
+            "once returned, the same run previews other toys without the old buzz");
+    }
+
+    private static void WornFiles() {
+        var read = Task.FromResult(new HashSet<string>());
+        var late = new TaskCompletionSource<HashSet<string>>();
+        for(var i = 0; i < 64; i++) h.Call("toyRemote.KeepItemBones", i.ToString(), i == 1 ? late.Task : read);
+        h.Call("toyRemote.BonesForFile", "0");
+        h.Call("toyRemote.KeepItemBones", "64", read);
+        late.SetResult(new());
+        var kept = (IDictionary)h.Get("ownItemBones")!;
+        Check(kept.Count == 64 && kept.Contains("0") && !kept.Contains("1") && kept.Contains("64"), "only the least recently used model goes, even if its read finishes late");
     }
 
     private static hkQsTransformf Bone(string name) { for(var i = 0; i < Body.Pose->Skeleton->Bones.Length; i++) if(Body.Pose->Skeleton->Bones[i].Name.String == name) return Body.Pose->ModelPose[i]; throw new KeyNotFoundException(name); }

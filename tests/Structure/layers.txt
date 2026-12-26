@@ -39,6 +39,7 @@
   Instead
   IpcGates
   JsonNumbers
+  KeyList
   LastJob
   LeftWhy
   LegSolver
@@ -59,7 +60,9 @@
   OwnIs
   OwnObjects
   PackFolder
+  PairAccess
   PairAudioSettings
+  PeerInfo
   PenumbraCalls
   Perf
   PerfCounts
@@ -89,6 +92,7 @@
   Someone
   Spare
   SupportLog
+  SyncCodes
   SyncEndpoint
   SyncPair
   ToyRoute
@@ -135,6 +139,7 @@
   DrawnNow
   DroolMesh
   FaceFitted
+  FightSkeleton
   FingerShape
   FirstTouch
   FluidSlots
@@ -267,6 +272,7 @@
   ArmRun
   Art
   Assist
+  AutoPairs
   BallShapes
   BarSips
   Bartending
@@ -284,6 +290,7 @@
   Companions
   Contact
   CopyLooks
+  CountStat
   Crouching
   CrowdLooks
   CrowdOne
@@ -347,7 +354,9 @@
   FaceSaid
   FaceWork
   FaceWrite
+  Fight
   FightData
+  FightRules
   FightSparring
   Flood
   FloorDebug
@@ -391,6 +400,7 @@
   HoleSpots
   HonorificTitle
   HoseRope
+  Hugging
   IceInGlass
   IdleExpressions
   IdleFaces
@@ -406,12 +416,17 @@
   KeptBlob
   KeptDrawing
   KeptFluid
+  KeptFluidSync
   KeptGroup
   KeptOwners
   KeptPiece
   KeptPoint
   KeptStore
   KeptStrand
+  KeptSyncBytes
+  Keys
+  KissBones
+  Kissing
   Knots
   Lean
   Leaning
@@ -419,6 +434,7 @@
   LeashPoints
   LeashTune
   LineUps
+  Lips
   LiveLook
   LookMaterials
   LooseGrip
@@ -439,10 +455,14 @@
   NpcLook
   OpenHoles
   OpenMouths
+  Oral
+  OralPace
+  OralTrace
   OutBody
   OwnPoint
   OwnToys
   PairEmotes
+  PairRoster
   PairSounds
   Part
   PartGrip
@@ -531,6 +551,7 @@
   RemotePlayer
   CarrySide
   RemoteToyModels
+  RemoteToySide
   Request
   RpCaffeine
   RpFlow
@@ -619,8 +640,11 @@
   ToyMixer
   ToyPlaces
   ToyPosing
+  ToyRemote
+  ToyRun
   ToySent
   ToysOnBodies
+  ToySource
   ToyStands
   ToyStroke
   Tube
@@ -650,7 +674,6 @@
   Climax.cs
   ClimaxCapture.cs
   ClimaxHeart.cs
-  CumKeepSync.cs
   Doings.cs
   Dps.cs
   DpsPresets.cs
@@ -659,10 +682,6 @@
   ElbowHandle.cs
   FaceCapture.cs
   FaceFacts.cs
-  Fight.cs
-  FightDraw.cs
-  FightPose.cs
-  FightRound.cs
   FollowNatural.cs
   Forward/Names.cs
   Forward/Perf.cs
@@ -686,10 +705,8 @@
   HoldElbow.cs
   HoldHandsKey.cs
   HolePresets.cs
-  Hug.cs
   IdleFace.cs
   Interaction.cs
-  Kiss.cs
   LeadSwap.cs
   LeadWalk.cs
   LeanAgain.cs
@@ -702,7 +719,6 @@
   LegHandle.cs
   MilkKey.cs
   MountRelease.cs
-  Oral.cs
   PairBreak.cs
   PairEmotes.cs
   PairMove.cs
@@ -786,16 +802,31 @@
   DangleWindow
   DpsReset
   DpsSoundRows
+  FightWindow
   HiddenNamePlates
+  HonorificPage
   IpcFields
   JiggleSync
+  KissControls
+  KnownCodes
+  OnlineCount
+  PairAudioUi
+  PairList
+  PairListView
+  PairPermissionsWindow
+  PairRow
+  PairSettingsMenu
+  PairState
   PerfWindowView
   PhoneButtons
   PhonePoseBar
   PickList
+  KeyConditions
   KnotRows
   Look
   PluginTip
+  RemoteToyWindow
+  ServerLink
   SharpFonts
   SoundOptions
   StateIn
@@ -806,10 +837,13 @@
   StatusLine
   StatusWindow
   SupportSettings
+  SyncClient
   SyncMessages
+  SyncToolbar
   TargetCircle
   ToyboxWindow
   ToyPanel
+  ToyRemoteSync
   ToySettings
   Toggles
   UiTidy
@@ -818,31 +852,20 @@
   ZoomDrag
   ZoomWindow
 5 Edges, not yet:
-  AutoPair.cs
-  CodeTrust.cs
-  CommandKeys.cs
   Commands.cs
   DevWindow.cs
   DpsDev.cs
   DpsSearch.cs
   DpsWindows.cs
   HoldHandsWindow.cs
-  HonorificPage.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs
   IpcFields.cs
   IpcGpose.cs
   IpcLive.cs
-  KeyCombos.cs
-  KeyConditions.cs
-  KnownCodes.cs
   LeashWindow.cs
-  OnlineCount.cs
   OptionsWindow.cs
-  PairAudioUi.cs
-  PairContextMenu.cs
-  PairSettingsMenu.cs
   PhoneBarParts.cs
   PluginLinks.cs
   QuickBar.cs
@@ -860,8 +883,6 @@
   SettingsWindow.cs
   StatsWindow.cs
   StatusNotes.cs
-  Sync.cs
-  SyncToolbar.cs
   TuningWindow.cs
 6 Plugin:
   Plugin
@@ -910,6 +931,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   CarrySkeleton
   CreatureSkins.CreatureCloud
   DroolMesh.DroolSurface
+  FightSkeleton
   KeptSkin
   Measured
   MeasuredOutfit
@@ -932,6 +954,7 @@ plain data, handed from one to another:
   DripPool
   FaceMood
   FaceWrite
+  FightRules.FightSide
   GhostScratch
   GhostSkinMesh
   GhostSkinVertex
@@ -948,15 +971,20 @@ plain data, handed from one to another:
   NpcLook
   OutBody
   PartialLookup
+  PeerInfo
   PerfGraphics
+  RemoteToySide
   ShotPiece
   StrandPoint
   StrapWay
   ToyHeld
+  ToyRun
   ToySent
+  ToySource
   StringPhysics.StringBit
   WantedHold
   WantedLeash
 plain data, kept by the one class it stands in, which nobody else sees:
   Carrying.CarryOne
   StandIns.StandIn
+  ToyRemote.RemoteSession

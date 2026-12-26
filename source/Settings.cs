@@ -599,7 +599,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ToysWandTaken = true, ToysWandGiven;   // the wand (the Toys window): your real toys buzz with it - on you / yours on someone...
     public float ToysWandStrength = 1f;         // ...this strong (of the max)
     // the toy remote (RemoteToy.cs): your toys a pair's remote buzzes - one per kind (vibrator, plug, penis ring, nipple clamps)
-    public RemoteToyGear[] RemoteToys = Plugin.RemoteToyDefaults();
+    public RemoteToyGear[] RemoteToys = RemoteToyGear.Defaults();
     public bool RemoteToyPhone = true;          // your remote: the phone in your hand while it's on
     public bool RemoteToyHands = true, RemoteToyShake = true;   // your toys buzzing: a hand goes to the strongest; your body trembles...
     public float RemoteToyShakeStrength = 1f;   // ...this hard

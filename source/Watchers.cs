@@ -144,7 +144,7 @@ public sealed partial class Plugin {
 
     /// <summary>The let go key: every hand lets go, nobody led, no walking with anyone - and pairs holding yours let go too.</summary>
     private void UpdateLetGoKey() {
-        var down = config.LetGoKey != 0 && CapturingKey == 0 && ComboDown(config.LetGoKey);
+        var down = config.LetGoKey != 0 && keys.Capturing == 0 && keys.Down(config.LetGoKey);
         var pressed = down && !letGoWas;
         letGoWas = down;
         if(pressed) LetGoOfEverything("let go key");
@@ -157,7 +157,7 @@ public sealed partial class Plugin {
         LeansLetGo();
         if(handLock) Unlock();
         animationSync.AnimStop();   // (a partner animation - and the DPS it brought - AnimSync.cs)
-        EndKissFromUi();   // (a kiss kept on - the hand lock, a kiss key set to toggle - ends too)
+        kissControls.End();   // (a kiss kept on - the hand lock, a kiss key set to toggle - ends too)
         DpsStopAll();
         lineUps.Cancel(false);
         carrying.CarryStopAll();
@@ -183,7 +183,7 @@ public sealed partial class Plugin {
     /// the arm drawn out to it. (Not what everything let go of does besides: a leash stays where it is, pairs' hands stay on you.)</summary>
     private PassedOut.End[] EndsPassedOut() => [
         new("a DPS", _ => DpsStopAll()),
-        new("a kiss", _ => EndKissFromUi()),
+        new("a kiss", _ => kissControls.End()),
         new("a grab", _ => EndGrab()),
         new("dragging by the tail", _ => TailDragStop(string.Empty)),
         new("locked hands", _ => Unlock()),

@@ -106,8 +106,8 @@ public sealed partial class Plugin {
 
     private bool RpSomeoneNew() {
         var any = false;
-        foreach(var uid in syncPeers.Keys) if(TryGetAuthorizedOwner(uid, out _)) any |= rpToldTo.Add(uid); else rpToldTo.Remove(uid);
-        rpToldTo.RemoveWhere(uid => !syncPeers.ContainsKey(uid));
+        foreach(var uid in pairRoster.Codes) if(pairRoster.OwnerOf(uid, out _)) any |= rpToldTo.Add(uid); else rpToldTo.Remove(uid);
+        rpToldTo.RemoveWhere(uid => !pairRoster.Peers.ContainsKey(uid));
         return any;
     }
 

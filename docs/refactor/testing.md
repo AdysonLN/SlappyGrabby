@@ -730,6 +730,12 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
 - The ways of holding hands (6.7c; `95de22bc` to `e4fa4dde`, `7cad7154`): `/slappy cpose` through all of them with a pair, each picking in turn: the same on both screens. In GPose with two actors, picked in the one row and then in the other: the last pick shows.
 - Partner animations (6.1e; `9be242b2` to `71176713`): invited, agreed, refused, taken back, timed and lined up by the other plugin, both ways. The connection lost right after a no: the pair hears it.
 - The timings (6.1c; `a298c061`): `/slappy perf`, the window, a guided run and one by hand; the report beside one of the build before, in the same scene.
+- The server's link and the pairs' lists (7.2c, 7.3g; `e000e173` to `b58762b5`): connect, disconnect, another character. A pair added by code and an auto pair: paused, muted, a permission taken back while you hold hands (the hand goes on both screens), removed, a changed code. Every one of the pairs' windows opened once.
+- Shortcuts (7.3a; `0734e535` to `5f812799`): each of the 24 set, cleared and used. Held while you type and let go afterwards. Not while the chat is open.
+- The Honorific page (7.3m; `388d2fc4`, `cfd2e760`): with Honorific and without it.
+- Liquids that stay, with a pair (6.2h; `4226794b` to `f93665f2`): the same on both screens, also after the other connected again, and after cleaning.
+- Fights (6.1g; `bc87d824` to `db71428e`): with an actor of yours and with a pair. Invited, refused, hit, blocked, down, up again, left and joined again.
+- The toy remote (6.1j; `72c5ea99`, `8a16ea68`): with a pair, both ways: asked, refused, the patterns, your own item as the toy, the phone put away.
 - **What came with 0.1.1933** (`cdcb813`, `0f41bd2`, `e700a23`). None of it was looked at on this build. The log after each:
   - **First: load, unload, load again,** also with a glass in the air at that moment: no error, nothing of ours left in the world.
   - A glass and a bottle thrown, left and right hand, on foot and sitting: the arm swings and lets go where the hand is, and the elbow doesn't jump. At a wall, off a table, kicked: it breaks or lies, nothing floats.

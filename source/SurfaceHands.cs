@@ -547,11 +547,11 @@ public sealed partial class Plugin {
 
     /// <summary>What a body that leans on them, or sways, is told of the rest (StandingBody).</summary>
     private unsafe StandingBody MakeStandingBody() => new(remotes, leans, tipsiness, crouching, passedOut, scene, overlay, new() {
-        Me = () => SelfActor()?.Address ?? 0, Pair = RemoteFor, Leashed = LeashedBy, Busy = CrowdBusy, Kissed = kissWeight.ContainsKey, Carried = scene.InCarryPose,
+        Me = () => SelfActor()?.Address ?? 0, Pair = RemoteFor, Leashed = LeashedBy, Busy = CrowdBusy, Kissed = kissing.InPose, Carried = scene.InCarryPose,
         Phones = phoneWeight.ContainsKey, AtLips = propHands.RpAtLips, Holds = () => HandBusy(0) || HandBusy(1), Looks = () => Environment.TickCount64 - leanLooks < 500, Slides = () => leanSide,
         Lies = (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .45f && arm.Type.StartsWith("lean", StringComparison.Ordinal),
         Leg = LegWanted, LegsBack = () => legPoses[0] = legPoses[1] = LegPose.None, LegDragged = () => footDrag != null, TakeStance = stances.Take,
-        HeelsLift = stances.HeelsLiftModel, Skin = LeanSkinOf, Posed = KissDone,
+        HeelsLift = stances.HeelsLiftModel, Skin = LeanSkinOf, Posed = kissBones.KissDone,
     }, () => RpClock);
 
     /// <summary>...once the body's gone up to that wrist, or that spot (StandingBody).</summary>

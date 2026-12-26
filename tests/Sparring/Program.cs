@@ -3,11 +3,12 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy {
     /// <summary>(Stands in for the plugin's: what FightSparring.cs takes from the fight.)</summary>
-    internal static class Plugin {
+    internal static class FightRules {
         internal const int FightMaxHp = 100;
         internal const float FightCritChance = 0.15f, FightCritTimes = 1.5f, FightBlockTimes = 0.4f, FightStaggerTime = 2f;
         internal const double FightReviveWait = 5, FightUpTime = 0.9;
@@ -166,6 +167,16 @@ namespace GrabbySlappy.Tests {
             }
             void Fight(IGameObject? at) { target = at; said.Clear(); h.Call("FightCommand", ""); }
 
+            if(h.Its("fight") != h.Plugin) {
+                h.Put("fightStruckAt", "old", 96.0, "recent", 96.1);
+                h.Put("fightGone", "old", 70.0, "recent", 70.1);
+                h.Call("UpdateFight", 100.0, false);
+                var hits = (IDictionary)h.Get("fightStruckAt")!;
+                var gone = (IDictionary)h.Get("fightGone")!;
+                Check("only hits less than 4 s ago are kept", hits.Count == 1 && hits.Contains("recent"));
+                Check("only departures less than 30 s ago are kept", gone.Count == 1 && gone.Contains("recent"));
+            }
+
             Actors(one, two);
             Fight(stranger);
             Check("built, a stranger targeted: no fight", !(bool)h.Get("fightOn")! && Who() == 0);
@@ -173,7 +184,10 @@ namespace GrabbySlappy.Tests {
             Check("an actor targeted: a fight at once, nobody asked", (bool)h.Get("fightOn")! && Fighting() && Who() == one.Address && ((IDictionary)h.Get("fightInvited")!).Count == 0, string.Join("; ", said));
             Fight(two);
             Check("a second one: refused, and said so", Who() == one.Address && said.Count == 1 && said[0].Contains("one at a time"), string.Join("; ", said));
-            var sent = h.Call("FightState")!.ToString()!;
+            var text = new StringBuilder();
+            if(h.Its("fight").GetType().GetMethod("FightState", Headless.Any)!.ReturnType == typeof(string)) text.Append(h.Call("FightState"));
+            else h.Call("FightState", text);
+            var sent = text.ToString();
             Check("nobody's told who it is", sent.Contains("\"m\":[]"), sent);
             Actors(two);
             Check("taken away in the middle: it's out, there and then", Who() == 0 && !Fighting());

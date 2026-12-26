@@ -17,9 +17,9 @@ public sealed partial class Plugin {
             watch.See(new("zone", 0, 0, (int)Client.TerritoryType, 0), 0, static (_, d) => $"in zone {d.What}");
             if(Client.IsGPosing) watch.See(new("gpose", 0, 0, 0, 0), 0, static (_, _) => "in GPose");
             if(phoneUp) watch.See(new("phone", 0, 0, 0, 0), 0, static (_, _) => "your phone's out");
-            if(fightOn) watch.See(new("fight", 0, 0, 0, 0), 0, static (_, _) => "you're in a fight");
-            if(fightMe.Down) watch.See(new("fight", 0, 0, 1, 0), 0, static (_, _) => "you're knocked out");
-            if(hugOn != 0) watch.See(new("hug", me, hugOn, 0, 0), this, static (p, d) => $"{p.AsOf(d.Who)} hug {p.AsOf(d.Whom)}");
+            if(fight.On) watch.See(new("fight", 0, 0, 0, 0), 0, static (_, _) => "you're in a fight");
+            if(fight.Down) watch.See(new("fight", 0, 0, 1, 0), 0, static (_, _) => "you're knocked out");
+            if(hugging.Target != 0) watch.See(new("hug", me, hugging.Target, 0, 0), this, static (p, d) => $"{p.AsOf(d.Who)} hug {p.AsOf(d.Whom)}");
             WatchHands(watch, me, holds.Own);
         }
         foreach(var remote in remotes.Values) if(remote.Owner != 0) WatchHands(watch, remote.Owner, remote.Hands);

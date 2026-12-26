@@ -419,7 +419,7 @@ public sealed partial class Plugin {
             // (what's going on with you now - which sounds are in use: their names lit)
             var handNow = givingHand || TakingIn(DpsLeftHand) || TakingIn(DpsRightHand);
             var titsNow = titsBusy || TakingIn(DpsTits);
-            var mouthNow = TakingIn(2) || plugin.GivingIn(2) || plugin.LickingNow();
+            var mouthNow = TakingIn(2) || plugin.GivingIn(2) || plugin.oral.LickingNow();
             var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
             if(DpsSection(config, 17, "Sounds###dpssounds", anyNow || plugin.ClimaxOn || plugin.SequenceOn, isNew: true)) {
                 ImGui.Indent();
@@ -487,7 +487,7 @@ public sealed partial class Plugin {
                 ImGui.Unindent();
             }
             // (the mouth's own: lit while something's in yours - not while it's on a pussy)
-            var mouthBusy = TakingIn(2) && !plugin.LickingNow();
+            var mouthBusy = TakingIn(2) && !plugin.oral.LickingNow();
             if(DpsSection(config, 5, "Blowjob###dpsblowjob", mouthBusy)) {
                 ImGui.Indent();
                 // (the head bobbing on it by itself: how fast, from how far in to how far)
@@ -565,7 +565,7 @@ public sealed partial class Plugin {
                 changed |= ResetIcon(config, nameof(Settings.TitsDepth));
                 ImGui.Unindent();
             }
-            if(DpsSection(config, 15, "Licking (pussy, rimjob)###dpslicking", plugin.LickingNow(), isNew: true)) {
+            if(DpsSection(config, 15, "Licking (pussy, rimjob)###dpslicking", plugin.oral.LickingNow(), isNew: true)) {
                 ImGui.Indent();
                 changed |= UiToggle("Licks##orallick", ref config.OralLick);
                 if(ImGui.IsItemHovered()) PluginTip.Text("Your head licks up and down by itself on a pussy (no penis showing).");
@@ -1319,7 +1319,7 @@ public sealed partial class Plugin {
             var titsBusy = plugin.GivingIn(DpsTits);
             var handNow = givingHand || TakingIn(DpsLeftHand) || TakingIn(DpsRightHand);
             var titsNow = titsBusy || TakingIn(DpsTits);
-            var mouthNow = TakingIn(2) || plugin.GivingIn(2) || plugin.LickingNow();
+            var mouthNow = TakingIn(2) || plugin.GivingIn(2) || plugin.oral.LickingNow();
             var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
             changed |= plugin.soundRows.Own(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn || plugin.SoloSeqOn, plugin.FingeringAnyNow());
             // (the impacts, moans and mouth sounds: each its own dropdown in here)

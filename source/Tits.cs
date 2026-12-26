@@ -161,7 +161,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(on) || !ObjectAlive(run.From)) { titsRuns.TryRemove(on, out _); continue; }
             var ease = run.Kneel ? TitsKneelEase : TitsEase;
             // (a kiss or a mouth's bob has the body meanwhile; a Lalafell: none of it)
-            if(kissWeight.ContainsKey(on) || oralPosedOn.Contains(on) || DrawnLalafell(on) || DrawnLalafell(run.From)) {
+            if(kissing.InPose(on) || oral.PosedOn(on) || DrawnLalafell(on) || DrawnLalafell(run.From)) {
                 run.Weight = MathF.Max(0f, run.Weight - dt / ease);
                 if(!going) titsRuns.TryRemove(on, out _);
                 continue;
@@ -238,7 +238,7 @@ public sealed partial class Plugin {
             var toThem = themAt - baseAt;
             toThem.Y = 0f;
             var off = toThem.Length();
-            inReach = free && off <= OralBobKneelReach * themScale.Y;
+            inReach = free && off <= Oral.KneelReach * themScale.Y;
             if(!inReach) titsMiss = !free ? "knelt no longer" : "too far off to kneel to";
         } else {
             inReach = far <= 2.5f * length;

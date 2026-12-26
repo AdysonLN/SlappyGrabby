@@ -43,7 +43,7 @@ public sealed partial class Plugin {
     private string SignState() {
         if(!phoneUp || mySign == 0) {
             var sign = phoneUp ? phoneFaces.Sign : characterSign;
-            return config.Enabled && !FightActive && sign.Kind != Gesture.None && SelfActor() is { } me && SignAllowed(me.Address, sign.Kind)
+            return config.Enabled && !fight.Active && sign.Kind != Gesture.None && SelfActor() is { } me && SignAllowed(me.Address, sign.Kind)
                 ? CharacterSignState(sign) + SignEditState(sign) + PointState(sign) : string.Empty;
         }
         return PhoneSignState(mySign, MySignPlace(mySign));

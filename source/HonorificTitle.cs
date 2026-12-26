@@ -57,6 +57,8 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
     private long titleSetAt, titleLookedAt, titleTypedAt;
     private Retry? titleRetry, takeOffRetry;
 
+    internal bool Running => honorificHere();
+    internal int Count(in TitleStat stat) => stat.Read(mainConfig);
     internal static string TitleMessage(Settings c, in TitleStat stat) => c.HonorificStats.GetValueOrDefault(stat.Key)?.Text ?? stat.Message;
 
     private static int TitleAt(string key) => Array.FindIndex(TitleChoices, s => s.Key == key);
@@ -82,12 +84,12 @@ internal sealed class HonorificTitle(Settings mainConfig, Func<bool> honorificHe
         var now = Environment.TickCount64;
         if(now - titleLookedAt < (c.HonorificAlways ? TitleLookEvery : TitleRiseLookEvery)) return;
         titleLookedAt = now;
-        if(!honorificHere()) { ForgetTitle(); return; }
+        if(!Running) { ForgetTitle(); return; }
 
         var lalafell = selfLalafell();
         for(var i = 0; i < TitleStats.Length; i++) {
             ref readonly var stat = ref TitleStats[i];
-            titleCounts[i] = stat.Read(c);
+            titleCounts[i] = Count(stat);
             titleReady[i] = c.HonorificStats.GetValueOrDefault(stat.Key) is { On: true } && !(stat.Adult && lalafell) && StatTitle.Made(TitleMessage(c, stat), titleCounts[i]).Problem.Length == 0;
         }
         var which = c.HonorificAlways ? titleTurns.Always(titleReady, TitleAt(c.HonorificLast), now, TitleAlwaysEvery)
