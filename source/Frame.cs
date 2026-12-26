@@ -162,7 +162,12 @@ public sealed partial class Plugin {
                 new("clits", openHoles.ApplyClits),
                 new("trace: mouth", () => headWatch.Trace("mouth")),
                 new("drip test", drips.ApplyDripTest),
+                new("fluids: starts", PrepareJets),
+                new("milk by hand", ApplyMilkHands),
                 new("fluids", ApplyFluidTest),
+                new("fluids: actors", ApplyActorFluids),
+                new("fluids: others", ApplyOthersFluids),
+                new("fluids: who to measure", MeasureFluidSpots),
                 new("climax: shots", ApplyClimax),
                 new("flood", flood.ApplyFlood),
                 new("string drip", strings.ApplyStringDrip),
@@ -185,6 +190,8 @@ public sealed partial class Plugin {
                 new("loose models unposed", looseModels.LooseUnposed),   // (what nobody's put anywhere this frame: not seen - LooseModels.cs)
                 new("first person head", povHead.Apply),      // (a test: your head shrunk in first person - last, after everything that poses it)
                 new("fluid spots", FluidRecordPre),          // (the liquids' spots: Customize+ measured against the body as we leave it)
+                new("clamp spots", () => { if(config.MeasuredSpots) ToysOnBodies.RecordClamps(toyRuns); }),
+                new("spots used", MeasuredBodies.MeasuredRecordUsed),
                 new("shafts as left", ShaftsLeft),           // (the shafts' lengths: the same - ShaftsDrawn.cs)
                 // (last: what's measured above is against the shaft with its spacing on, as the hands had it. Taken off before, it'd count twice)
                 new("soft spacing off", SoftSpacingTakeOff)),

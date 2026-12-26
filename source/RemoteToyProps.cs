@@ -99,6 +99,12 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
         }
     }
 
+    /// <summary>Even on a body recorded earlier, the clamps go by the breasts after they've bounced.</summary>
+    internal static void RecordClamps(ToyRun[] runs) {
+        foreach(var run in runs)
+            if(run.Gear[RemoteClamps] is { On: true, Own: false }) MeasuredRecord(run.Receiver);
+    }
+
     /// <summary>One's reaction - the toy remote's toys', a wand's (ToyBox.cs): one that fails is left out for a while, everyone's toys stay.</summary>
     internal void React(ToyRun run, double now) {
         if(remoteToyRests.Rests((run.Receiver, RemoteToyCount), now)) return;

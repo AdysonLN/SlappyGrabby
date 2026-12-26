@@ -85,7 +85,12 @@ Bones | holes | openHoles.Apply
 Bones | clits | openHoles.ApplyClits
 Bones | trace: mouth | () => headWatch.Trace("mouth")
 Bones | drip test | drips.ApplyDripTest
+Bones | fluids: starts | PrepareJets
+Bones | milk by hand | ApplyMilkHands
 Bones | fluids | ApplyFluidTest
+Bones | fluids: actors | ApplyActorFluids
+Bones | fluids: others | ApplyOthersFluids
+Bones | fluids: who to measure | MeasureFluidSpots
 Bones | climax: shots | ApplyClimax
 Bones | flood | flood.ApplyFlood
 Bones | string drip | strings.ApplyStringDrip
@@ -108,6 +113,8 @@ Bones | finger watch | jitterWatch.WatchFingers
 Bones | loose models unposed | looseModels.LooseUnposed
 Bones | first person head | povHead.Apply
 Bones | fluid spots | FluidRecordPre
+Bones | clamp spots | () => { if(config.MeasuredSpots) ToysOnBodies.RecordClamps(toyRuns); }
+Bones | spots used | MeasuredBodies.MeasuredRecordUsed
 Bones | shafts as left | ShaftsLeft
 Bones | soft spacing off | SoftSpacingTakeOff
 Drawn | soft spacing as drawn | SoftSpacingAsDrawn | SoftSpacingOver
