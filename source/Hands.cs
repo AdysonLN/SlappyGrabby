@@ -166,6 +166,8 @@ public sealed partial class Plugin {
         public HandHold Copy() {
             var copy = (HandHold)MemberwiseClone();
             copy.Put = new();
+            copy.Curl = (float[])Curl.Clone();
+            copy.CurlGoal = (float[])CurlGoal.Clone();
             return copy;
         }
         public DateTime SlidAt;              // (dragged over the skin: when it last landed again - at most ~12 a second)
@@ -205,8 +207,8 @@ public sealed partial class Plugin {
         public double Unpaired = -1;        // (since when whose it is hasn't been a pair of yours any more)
         public bool Titjob;                 // on your own breast for a titjob (Tits.cs): only that ending lets go of it
         public bool Fondle;                 // on a pair of breasts for Grab Tits (GrabTits.cs): only that ending lets go of it
-        public readonly float[] CurlGoal = { float.NaN, float.NaN, float.NaN, float.NaN, float.NaN };   // (where each finger was last worked out to touch)
-        public readonly float[] Curl = new float[5];   // (the four fingers, then the thumb)   // each finger's smoothed curl (0 = the example pose, 1 = wrapped in)
+        public float[] CurlGoal { get; private set; } = [float.NaN, float.NaN, float.NaN, float.NaN, float.NaN];   // (where each finger was last worked out to touch)
+        public float[] Curl { get; private set; } = new float[5];   // (the four fingers, then the thumb)   // each finger's smoothed curl (0 = the example pose, 1 = wrapped in)
         public float PreviewStep;
         public bool PreviewWrapNow;
         public long PreviewWrappedAt;

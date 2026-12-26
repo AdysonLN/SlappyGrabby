@@ -75,6 +75,7 @@ internal static unsafe class Program {
         Order();
         Skins();
         OwnSkin();
+        CopiedFingers();
         NothingShared();
         GhostKeepsOff();
         Around();
@@ -316,6 +317,20 @@ internal static unsafe class Program {
         Check("the same hold in the next frame: touches nothing yet, but knows the skin it was on", was > 100 && Count() == was && !Touching());
         Begin(next);
         Check("another hold: nothing left of the one before", Count() == 0 && !Touching());
+    }
+
+    private static void CopiedFingers() {
+        var hold = Headless.New("HandHold");
+        foreach(var name in new[] { "Curl", "CurlGoal" }) {
+            var field = Headless.Field(hold.GetType(), name)!;
+            var kept = (float[])field.GetValue(hold)!;
+            kept[4] = 0.75f;
+            var copy = hold.GetType().GetMethod("Copy", Headless.Any)!.Invoke(hold, null)!;
+            var there = (float[])field.GetValue(copy)!;
+            var same = there.SequenceEqual(kept);
+            there[4] = 0;
+            Check($"a hand taken into GPose keeps its {name} and can change it there alone", same && kept[4] == 0.75f);
+        }
     }
 
     /// <summary>Nothing of a hand being posed lies about in Plugin, or anywhere for everybody.</summary>
