@@ -372,7 +372,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         propEffects = MakePropEffects();
         holeSpots = MakeHoleSpots();
         oral = new Oral(scene, whose, kissing, crouching, leaning, holeSpots, openMouths, openHoles, perf, FingerRubbing.Tip, FingerShapeUnit,
-            RemoteFor, dpsRates!.OralMine, ShaftComingInside);
+            RemoteFor, mine => dpsRates!.OralMine(mine), ShaftComingInside);
         dpsPick = new DpsPick(scene, holeSpots, GposeActorName, (actor, cloud, points) => SkinPointsNow(actor, cloud, points), Save, actor => RebuildStyle(actor));
         var dpsPeople = new DpsSession.People(RemoteFor, IdentOf, NameOf, PairUidHere);
         var dpsBody = new DpsSession.BodyOf(oral.LickOf, Fingered, FingeredInWords, penisModes);
