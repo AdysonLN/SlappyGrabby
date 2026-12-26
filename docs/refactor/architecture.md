@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 3)
 
-This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, a DPS's bend and the test toy (5.29) at **8486a6a4**, what lies under the mouse (5.30) at **23ac2dfc**, lining up and a DPS's speed (5.31) at **ef476dd0**, the arms (6) and what queues itself (5.14) at **62d079f4**, the toy remote's toys on bodies (5.32) at **d61f17b3**, leaning to a spot (5.33) at **5bbccbb1**, voices and a DPS's sounds (5.34) at **eb6fa20c**, stand-ins (5.8) at **c46ac8d8**, the IPC's gates (5.35) at **59338f06**, how a set of hands is posed (6) at **95944114**, your state going out (5.11) and the counts of section 8 at **8da7a3bb**, and what follows the leashes in the frame (4, 5.8) at **1f45860e**. Where this text and the code differ, the code is right.
+This describes `main` at **292983a**, `Scene` (5.17), rule 22 and what 0.1.1933 changed (5.18, the counts in section 8) at **0f41bd2**, actors' looks and animations (5.19) at **650cb0d**, what the review of stage 3 changed (5.16, 5.17) at **65404e9**, what everybody borrows (5.21) at **6467e85**, what props give off (5.22) at **77fbec7**, the face with a prop (5.23) at **4622569**, whose settings the state's writers take (5.24) at **daa4f13**, the layers at **add12c1**, grips on props (5.25) at **641d746**, where a skin is now (5.16) at **e826fbd**, the faces' tables (5.26) at **d5a4f2c**, sounds (5.15) at **27c249c7**, crouching (5.27) at **f3100855**, mouths and holes (5.28) at **0e3d9193**, a DPS's bend and the test toy (5.29) at **8486a6a4**, what lies under the mouse (5.30) at **23ac2dfc**, lining up and a DPS's speed (5.31) at **ef476dd0**, the arms (6) and what queues itself (5.14) at **62d079f4**, the toy remote's toys on bodies (5.32) at **d61f17b3**, leaning to a spot (5.33) at **5bbccbb1**, voices and a DPS's sounds (5.34) at **eb6fa20c**, stand-ins (5.8) at **c46ac8d8**, the IPC's gates (5.35) at **59338f06**, how a set of hands is posed (6) at **95944114**, your state going out (5.11) and the counts of section 8 at **8da7a3bb**, what follows the leashes in the frame (4, 5.8) at **1f45860e**, and what props, leashes, toys and liquids are drawn with (5.36, 5.8) at **2a8c8d40**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -90,7 +90,10 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Know if it is still there | `own.There` | its slot and address compared yourself |
 | Take one away | `ownObjects.LetGo(own)` | `DeleteObjectByIndex` |
 | Take away what it is drawn with (a Penumbra collection, files) | `ownObjects.OnceGone(...)`, after `LetGo` | at once |
-| Show something as a loose weapon model | `WantRpModel(owner, slot, look)` every frame it's wanted, then `LeashActorOf` (what it's posed by) or `RpModelOf` (the model): see 5.8 | `Weapon.Create` |
+| Show something as a loose weapon model | `propModels.Want(owner, slot, look)` every frame it's wanted, then `propModels.Of` (what it's posed by) or `.ModelOf` (the model): see 5.8, 5.36 | `Weapon.Create` |
+| Pose a prop, show it or put it somewhere | `propModels.By(owner, slot)`, a `Posable`, asked for each time: see 5.36 | a cast of the model's address, or a question which of the two ways it is drawn with |
+| Know what a kind of prop is made of, or a look's files | `propPack.Ready()`, then `.Rigs`, `.Has(type)`, `.Paths(key)`: see 5.36 | the zip, or its folder |
+| Read or put together a look's key | `LookKeys`, by name alone: `TypePart`, `SkinPart`, `HandlePart`, `LookKey` | cutting the text yourself |
 | Take it away | stop asking: it goes 0.3 s later. At once in the next tick: `looseModels.LooseDrop`. Not to be seen from now on: `HideNow(owner, slot)` | `CleanupRender` and `Dtor` |
 | Make a light, take it away | `ownObjects.MakeLight`, `ownObjects.LetGoOfLight`; ask `OwnObjects.LightThere` before each write to it | `Light.Create`, or a look at its memory to see if it's still one |
 | Show a stand-in, fade it, put it somewhere | `StandInFor(holder, slot, look, at, size, fade, out var stand)`, then its bones by `StandInBones`: see 5.8 | `IsVisible = true`, `SetTransparency`, its skeleton's root read by yourself |
@@ -407,11 +410,11 @@ Files: `OwnObjectsGame.cs` (`OwnObjects`, the only one who calls the game to mak
 
 **Loose models and the phone's light.** A loose model is a weapon of the game's that belongs to no character. Props, leashes, the phone, toys and liquids are drawn with one, or with a stand-in where that can't be.
 
-- **`LooseModels`** (`looseModels`) knows which there are, by owner and slot: asked for, made, swapped for another look, let go of. It knows nothing of props or Penumbra. What a look's files are and whether Penumbra gives them stays in `RpWeapon.cs` and is handed in as `LooseModels.Looks`, nine functions.
+- **`LooseModels`** (`looseModels`) knows which there are, by owner and slot: asked for, made, swapped for another look, let go of. It knows nothing of props or Penumbra. What a look's files are and whether Penumbra gives them is `LooseLooks`' (`RpWeapon.cs`, 5.36), handed in as `LooseModels.Looks`, twelve functions: `LooseModels` is in the lowest layer, and what knows the looks is above it and needs it. Its fields are its own; ask `LooseAll`, `LooseSettled`, `LooseFailed`, `LooseLent`.
 - **`OwnObjects`** makes and destroys: `MakeWeapon`, `MakeLight`, `LetGo(model, ...)`, `LetGoOfLight`, `StepRetired`. Both ways out end in `RetiredModels`: hidden in the next tick, destroyed in one at least 0.3 s later, a model once loaded, failed or 6 s old. The world's own list is asked first. What isn't in it any more the game has freed: it's forgotten, and the log says `[own] ... weren't in the world any more`. That is expected after a zone change.
 - That the world's list holds lights as well as weapons was read in the game's program (2026.11.25.0000.0000), not seen in the game.
 - The game may put a new model or light where one let go of was. `MakeWeapon` and `MakeLight` therefore end whatever still waits at that address.
-- **A loose model's body has a skeleton and nothing else.** What poses it knows it by an address like a character's, but behind it are 16 KB of zeros with a `DrawObject` in them. `Pose`, `Root`, `MinionPose` and `Skeletons.Of` take it. `ObjectAt` answers null and logs `[own] <who>: asked for more than the skeleton of a loose model` once. Whoever needs more has owner and slot: `HideNow`, `RpModelOf`. Some files (liquids, leash) still read its `DrawObject` by a cast of their own, which `ObjectAt` can't refuse (planned, 6.2 and 6.4).
+- **A loose model's body has a skeleton and nothing else.** What poses it knows it by an address like a character's, but behind it are 16 KB of zeros with a `DrawObject` in them. `Pose`, `Root`, `MinionPose` and `Skeletons.Of` take it. `ObjectAt` answers null and logs `[own] <who>: asked for more than the skeleton of a loose model` once. Whoever needs more has owner and slot: `HideNow`, `propModels.ModelOf`. Some files (liquids, leash) still read its `DrawObject` by a cast of their own, which `ObjectAt` can't refuse (planned, 6.2 and 6.4).
 - After `ownObjects.AllGo()`, the row `objects at once` when unloading, no loose model, stand-in or light is asked for any more. Ask `ownObjects.AllGoing` where you make something.
 - All of it is on the game's thread, unloading too, so nothing is locked. `Presence.OnThread` logs once if somebody asks from another.
 - `/slappy prop dev` lists each loose model: whose, slot, look, and when it was last asked for.
@@ -1061,6 +1064,26 @@ Suite `tests/Contracts` (`Gates.cs`). Commits `1d6ea4a4` (move), `59338f06`. Off
 - **`IpcFields`**, static, has what can be set over IPC: the kinds of field, their schema, reading and writing them. The lists themselves (an actor's settings, a carry's, a hand's, a leash's) are still `Plugin`'s, in the same file: they name what the features have to pick from. Planned: 7.2b.
 - `Anim.Peers` and `Anim.Send` have never looked at the thread, and `Send` changes what the animation sync keeps. By reading; left as it was, because refusing such a call changes what others were promised.
 
+### 5.36 What props, leashes, toys and liquids are drawn with, and the props' pack
+
+Suite `tests/PropModels`. Commits `8ddbee0d` (the test, before), `dd37b9f5`, `4432efd3` (moves), `af9cb919`, `76f51ddb`, `ba0d7740` (names), `2a8c8d40`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `PropModels` | `RpWeapon.cs` | What each is drawn with, by whose it is and what for: a loose weapon's model, or a stand-in where that can't be. How many props there is room for. `propModels` in `Plugin` |
+| `LooseLooks` | `RpWeapon.cs` | A look's files put on a weapon through Penumbra, and whether Penumbra gives them. Only `PropModels` and `LooseModels` ask it |
+| `PropPack` | `PropPack.cs` | The props' pack: unpacked, read, what each kind is made of (`PropRig`), a look's files. `propPack` in `Plugin`, private |
+| `Posable` | `Posable.cs` | What one poses a prop by, whichever of the two it's drawn with |
+| `DrawnModel` | `DrawnModel.cs` | Any drawn model's pose, and whether it's shown. Static, by name alone |
+| `LookKeys` | `LookKeys.cs` | What a look's key says ("leather/gold\|5a1020"), and its files' names. Static, by name alone |
+
+- **Asked every frame it's wanted:** `Want(owner, slot, look)`. Then `ModelOf`, `Of` (its body), `By` (a `Posable`), `Before` (the one that's there until the next look has come), `IsLoose`.
+- **A `Posable` is for the moment it's asked for.** Don't keep it. `There` first. `Place` puts it somewhere, and hides a stand-in that is still there beside a weapon. `Posed` says it was put somewhere in this frame: a loose model nobody put anywhere isn't shown at the frame's end.
+- **The pack:** `Ready()` begins the reading and is true once it's done. What went wrong is `Problem`, and it's tried again after 30 s.
+- `SkinTuned(skin)` when a leash skin's settings have changed: what is drawn with it is made anew.
+- **`source/Forward/PropModels.cs`** has `WantLeashActor` and `LeashActorOf` for the phone, the leash, toys and liquids while they are parts of `Plugin`. New code asks `propModels`. Planned: gone with the last of them, 6.4q.
+- **Still in `Plugin`:** stand-ins themselves (`LeashActor.cs`), handed in as two functions; the leash's files, handed to `LooseLooks` as six (planned: 6.3f); a plain model's look (`RpBaking.cs`), handed to `PropPack`.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -1145,10 +1168,10 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 | Counted | First | Before 0.1.1933 | Now |
 |---|---|---|---|
-| Fields of `Plugin` | 2909 | 2643 | 2520 (2852 with the merge) |
-| Fields of `Plugin` used in other files | 1036 | 961 | 900 |
-| Partial files of `Plugin` | 320 | 314 | 293 |
-| Partial files in `source/Forward` | 0 | 0 | 0 |
+| Fields of `Plugin` | 2909 | 2643 | 2507 (2852 with the merge) |
+| Fields of `Plugin` used in other files | 1036 | 961 | 894 |
+| Partial files of `Plugin` | 320 | 314 | 292 |
+| Partial files in `source/Forward` | 0 | 0 | 1 |
 | `HookFromAddress` | 7 | 1 | 1 |
 | `HookFromAddress` outside `GameHooks.cs` | not counted | 0 | 0 |
 | `Task.Run` | 32 | 1 | 1 |
@@ -1156,16 +1179,16 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 | Work queued on the thread pool outside `Background.cs` | not counted | not counted | 0 |
 | Characters made or deleted outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
 | Loose models and lights made or destroyed outside `OwnObjectsGame.cs` | not counted | 0 | 0 |
-| Casts of an address to a game type | 357 | 310 | 305 |
+| Casts of an address to a game type | 357 | 310 | 302 |
 | Uses of `old.` | 0 | 0 | 0 |
-| Static members of `Plugin` used outside it | not counted | not counted | 193 (162 at `add12c1`, 172 at `641d746`, 169 at `e826fbd`, 174 at `d5a4f2c`, 179 at `27c249c7`, 198 at `0e3d9193`, 186 at `8486a6a4`, 187 at `23ac2dfc`, 188 at `ef476dd0`, 194 at `62d079f4`, 213 at `d61f17b3`, 212 at `5bbccbb1`, 206 at `eb6fa20c`; 321 at `add12c1` with the log and Dalamud's services, which aren't counted any more) |
+| Static members of `Plugin` used outside it | not counted | not counted | 192 (162 at `add12c1`, 172 at `641d746`, 169 at `e826fbd`, 174 at `d5a4f2c`, 179 at `27c249c7`, 198 at `0e3d9193`, 186 at `8486a6a4`, 187 at `23ac2dfc`, 188 at `ef476dd0`, 194 at `62d079f4`, 213 at `d61f17b3`, 212 at `5bbccbb1`, 206 at `eb6fa20c`, 193 at `1f45860e`; 321 at `add12c1` with the log and Dalamud's services, which aren't counted any more) |
 | Uses of `Plugin` by the classes that stand in it, mostly a window's `plugin.` | not counted | not counted | 1308 |
-| Fields that aren't private, in classes out of `Plugin` | not counted | not counted | 530 |
-| Those of them another class uses | not counted | not counted | 426 |
+| Fields that aren't private, in classes out of `Plugin` | not counted | not counted | 522 |
+| Those of them another class uses | not counted | not counted | 414 |
 | Lines with a struct of the game's, a pointer or `unsafe` in windows and in layer 5 | not counted | not counted | 48 |
 | Methods over 300 lines | not counted | not counted | 12 |
-| Functions handed to a constructor beyond three | not counted | not counted | 36 |
-| Classes that name a higher layer, each pair once | not counted | not counted | 71 |
+| Functions handed to a constructor beyond three | not counted | not counted | 39 |
+| Classes that name a higher layer, each pair once | not counted | not counted | 70 |
 | Circles of two within the features | not counted | not counted | 5 |
 | `ThreadStatic` fields, each by its name | not counted | not counted | 13 |
 
@@ -1176,8 +1199,8 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 - A record of functions counts by its own arguments, as `LooseModels.Looks` does, and not again where it is handed on.
 - Not seen: functions handed over in another way than a constructor's arguments, by a property or a method, and types that only pass through a `var`.
 
-- `source/Forward/` doesn't exist yet. `old.` counts classes that still reach back into `Plugin`. Both are for the planned stages.
-- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down; `641d746`, static members by ten, with the grips. Steps 4.4, 6.4l, 6.4n, 6.4o and 6.4u take those down; `e826fbd`, classes that name a higher layer by two, which `SkinNow` did before too, as a part of `Plugin`. Step 4.7 takes those down; `d5a4f2c`, static members by five, fields that aren't private by 34, those another class uses by 30 and circles by one, all but one of the static members `FaceMotion`'s, which had them as a part of `Plugin` too. Steps 6.5h and 6.5p take those down; `27c249c7`, classes that name a higher layer by two and static members by five, with the sounds, which used them before too. Steps 7.3a, 7.3b and 7.4b take those down; `0e3d9193`, static members by 19, classes that name a higher layer by three and functions handed to a constructor by three, with mouths and holes, which used all that before too. Steps 6.5c, 6.5j, 6.5l, 6.6f, 7.1b and those of the hands take those down; `8486a6a4`, functions handed to a constructor by seven, with a DPS's spots, bend and test toy, which ask parts of `Plugin`. Steps 6.3f and 6.5l to 6.5n take those down; `23ac2dfc`, static members by one, `ModelPose`, which `SurfaceLook` used before too, as a part of `Plugin`. Step 6.4a takes it down; `ef476dd0`, static members by one: `SelfActor` in two classes and `DpsNames` in one are seen now, two others are gone. Step 6.5n takes `DpsNames` down; `213aed5d`, static members by six: the arms ask `LalaOnly` and `LalaGuard`, as they did as a part of `Plugin`. Step 4.7 takes those down; `d61f17b3`, static members by 19, with the toy remote's toys, which used them before too. Eleven placed a stand-in and have gone since `51afb0be`, five go with 6.5l, two with 6.5d; for the last, where somebody stands, no step is named yet; `6ed38e04`, classes that name a higher layer by two: `Voices` and `Plaps` read what a pair sent from `RemotePlayer`, as they did as a part of `Plugin`. Steps 5.3 and 7.1b take those down; `8fbc1970`, `Plugin`'s fields by one, `handSolves`. Step 4.4 takes it along.
+- `source/Forward/` has one file, `PropModels.cs` (5.36). `old.` counts classes that still reach back into `Plugin`: none does.
+- If a number falls, lower the limit with `-- lower`. To raise one, use a commit of its own that says why. The last ones: `0015eae`, both fields by one, for the field that holds `CharacterStatus`; `19ae5eb`, partial files by one, for `Doings.cs`, so that what the support log reads of the plugin's state is in one place; `2368a8f`, for all that came with 0.1.1933, which the planned stages take down again; `77fbec7`, static members by seven, which were used before too but only count since `DrinkColour` and `PropEffects` aren't parts of `Plugin`. Steps 4.6, 6.3f, 6.4p, 6.4u and 7.3d take those down; `4622569`, static members by 15 more for the same reason, with the face with a prop. Steps 6.5b, 6.5k, 6.6f and 7.3d take those down; `641d746`, static members by ten, with the grips. Steps 4.4, 6.4l, 6.4n, 6.4o and 6.4u take those down; `e826fbd`, classes that name a higher layer by two, which `SkinNow` did before too, as a part of `Plugin`. Step 4.7 takes those down; `d5a4f2c`, static members by five, fields that aren't private by 34, those another class uses by 30 and circles by one, all but one of the static members `FaceMotion`'s, which had them as a part of `Plugin` too. Steps 6.5h and 6.5p take those down; `27c249c7`, classes that name a higher layer by two and static members by five, with the sounds, which used them before too. Steps 7.3a, 7.3b and 7.4b take those down; `0e3d9193`, static members by 19, classes that name a higher layer by three and functions handed to a constructor by three, with mouths and holes, which used all that before too. Steps 6.5c, 6.5j, 6.5l, 6.6f, 7.1b and those of the hands take those down; `8486a6a4`, functions handed to a constructor by seven, with a DPS's spots, bend and test toy, which ask parts of `Plugin`. Steps 6.3f and 6.5l to 6.5n take those down; `23ac2dfc`, static members by one, `ModelPose`, which `SurfaceLook` used before too, as a part of `Plugin`. It has gone since (`4432efd3`); `ef476dd0`, static members by one: `SelfActor` in two classes and `DpsNames` in one are seen now, two others are gone. Step 6.5n takes `DpsNames` down; `213aed5d`, static members by six: the arms ask `LalaOnly` and `LalaGuard`, as they did as a part of `Plugin`. Step 4.7 takes those down; `d61f17b3`, static members by 19, with the toy remote's toys, which used them before too. Eleven placed a stand-in and have gone since `51afb0be`, five go with 6.5l, two with 6.5d; for the last, where somebody stands, no step is named yet; `6ed38e04`, classes that name a higher layer by two: `Voices` and `Plaps` read what a pair sent from `RemotePlayer`, as they did as a part of `Plugin`. Steps 5.3 and 7.1b take those down; `8fbc1970`, `Plugin`'s fields by one, `handSolves`. Step 4.4 takes it along; `0ef0a725`, partial files in `source/Forward` by one, which goes with step 6.4q, and functions handed to a constructor by four, three of them left: the leash's files for `LooseLooks`. Step 6.3f takes those down.
 - `add12c1` brought the layers and the numbers from `Uses of Plugin by the classes that stand in it` on; they began at what there was then. So nothing says how they were before.
 - Other modes: `-- report`, `-- keyed` (fields keyed by address), `-- moved [<commit> | <a> <b>]` (did a move change anything: exit code 0 no, 1 yes and shown, 2 not comparable).
 - **Static members of `Plugin` used outside it** are counted each time one is named, by the name alone too (`Globals.cs` lets every file do that): `SelfActor()`, a const. Types nested in `Plugin` aren't, nor are Dalamud's services, `Log`, `LoggingOn`, `Say` and `ChatQuiet`: nearly every class uses those until they have classes of their own. A class with 0 uses of `old.` can still hang on the plugin this way.
@@ -1205,7 +1228,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### The other suites that guard a rule
 
-All 55 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
+All 56 are listed with what each guards in [testing.md, section 5](testing.md#5-the-suites-and-what-each-guards). Three points that are easy to miss:
 
 - `Presence` checks by the source's text that `Pose`, `MinionPose` and `FacePose` ask before they read. `Root` isn't checked.
 - `Garbage` fails when a step is removed, until `-- write`. An added step fails only if it leaves something. Write then too, so that the number of steps is right.
@@ -1304,6 +1327,9 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `LeadWalk.cs`: `cloneIndices`, `objectsToDelete`, `ForgetCloneIndex`, `DeleteObjectNow`, `ObjectGoneAfter` | `OwnCharacters` in `OwnObjects.cs` |
 | `LeadWalk.cs`: `MakeCharacter`, `CharacterIn`, `HideCharacter`, `DeleteCharacter`, `DeleteCloneIndex`, `ObjectGoing`, `DeleteQueuedObjects`, `ownCharacters`, `objectsGoing`, `MadeSlots` | `OwnObjects` in `OwnObjectsGame.cs`, `ownObjects` |
 | `RpWeapon.cs`: `Loose`, `LooseModel`, `LooseSlot`, `loose`, `looseSlots`, `looseBad`, `looseMade`, `loosePosed`, `looseBodies`, `LooseWant`, `LooseOf`, `LooseHide`, `LooseDrop`, `LooseAgain`, `LooseNone`, `LooseUnposed`, `UpdateLoose`, `IsLooseBody` | `LooseModels` in `LooseModels.cs`, `looseModels` |
+| `loose`, `looseSlots`, `looseBad`, `looseMade`, `loosePosed`, read from outside | Private in `LooseModels` (`af9cb919`). Asked by `LooseAll`, `LooseSettled`, `LooseFailed`, `LooseFailures`, `LooseMade`, `LooseLent`; told by `LooseModels.LoosePosed(model)` |
+| `RpWeapon.cs`: `looseWorks`, `looseAgain`, `looseTriedAt`, `looseSkinPictures`, `looseFiles`, `looseTextures` | Inside `LooseLooks` (`4432efd3`) |
+| `RpProps.cs`: `rpRigs`, `rpLoading`, `rpProblem`, `rpFolder`, `rpLooks`, `rpLookVersion` | Inside `PropPack` (`4432efd3`). Asked by `Rigs`, `Problem`, `Folder`, `Looks` |
 | `RpWeapon.cs`: `looseRetired`, and the calls of the game for loose models | `OwnObjects` in `OwnObjectsGame.cs` |
 | `looseLock`, `leashActorsLock` | Gone: one thread for all of it |
 | `PhoneLight.cs`: `phoneLightTable` | `OwnObjects.LightThere` |
@@ -1426,7 +1452,7 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - The first grab on somebody still works out where the hand lands in the frame, and a skin's first reading the skeleton's rest pose.
 - `bodies` and `handBodies` are open to every file, and several look in and take out. Planned: closed in 6.5, with the springs.
 - `BoneAt` still asks `Plugin` for the hand preview's own pose (`handPreviewPose`). Planned: 4.4.
-- `LooseModels` still lets `Plugin` read `loose`, `looseSlots`, `looseBad` and `looseMade`, and lets it and `StandInBones` fill `loosePosed`. Planned: 6.2 and 6.4.
+- `LooseModels` is handed its twelve questions as functions: it can't know the class that answers them, which is in a higher layer. Planned: U6 looks at it again.
 - `byIdent` (who has which identity) is still in `Plugin`, not in `Presence`.
 - Another character logging in while the plugin is turned off gets their own support log file only once it is on. Until then lines go into the last character's file, with its numbers for people. No name gets out by that. By reading.
 - `SupportLog.Now` and `ActionWatch.Now` are static, as `CrashNote.Now` is: a line can come from any thread and from classes that don't know `Plugin`.
@@ -1460,7 +1486,7 @@ A class uses its own layer and the ones below. Each class's layer, and what each
 | 3 Owners | 3.1 `GameHooks` (landed), 3.2 `Background` (landed), 3.3 `Overlay` (landed), 3.4 `OwnObjects` (landed), 3.5 `SoundEngine` (landed), 3.6 `Skeletons` (landed), 3.7 `SkinLibrary` (landed) |
 | 4 Hands and preview | 4.0 `SkinNow` (landed), 4.1 `Arms` (landed), 4.2 `ApplyHandSet` cut up in place (landed), 4.3 no shared scratch `Contact`, 4.4 `HandPoser`, 4.5 `Holds` and the parts of `HandHold` (its kinds stay flags), 4.6 `HandPreview`, grabbing, one owner of the mouse |
 | 5 Facts and sync | 5.1 `Scene` (landed), 5.2 `StateOut`, the state going out (landed), 5.3 the state coming in, 5.4 `Consents` |
-| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1m, `Sounds`, landed); 6.2 stand-ins and fluids (6.2a, `StandInFrame`, landed); 6.3 movement, companions, leash (6.3a, phones, crowd and signs out of the leashes' step, and 6.3c, `HeldPlayers`, landed); 6.4 props (6.4b, `Grips`, 6.4c, what they give off and a drink's colour, 6.4d, `PropFaces`, 6.4e, `SurfaceLook`, and 6.4f, `ToysOnBodies`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, 6.5b, the faces' tables, 6.5c, `Voices` and a DPS's sounds, 6.5g, `OpenMouths` and `OpenHoles`, 6.5i, `LineUps`, `DpsSpeeds` and `SceneAligns`, and 6.5j, `DpsBender` and `TestToy`, landed); 6.6 kiss, carry, phone (6.6a, `Crouching`, and 6.6d, `LegSolver` and `Leaning`, landed); 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
+| 6 Features | One at a time: 6.1 fight, undressing, toys, animation sync, perf (6.1m, `Sounds`, landed); 6.2 stand-ins and fluids (6.2a, `StandInFrame`, landed); 6.3 movement, companions, leash (6.3a, phones, crowd and signs out of the leashes' step, and 6.3c, `HeldPlayers`, landed); 6.4 props (6.4a, `PropModels` and `PropPack`, 6.4b, `Grips`, 6.4c, what they give off and a drink's colour, 6.4d, `PropFaces`, 6.4e, `SurfaceLook`, and 6.4f, `ToysOnBodies`, landed); 6.5 soft parts, DPS, climax (6.5a, what everybody borrows, 6.5b, the faces' tables, 6.5c, `Voices` and a DPS's sounds, 6.5g, `OpenMouths` and `OpenHoles`, 6.5i, `LineUps`, `DpsSpeeds` and `SceneAligns`, and 6.5j, `DpsBender` and `TestToy`, landed); 6.6 kiss, carry, phone (6.6a, `Crouching`, and 6.6d, `LegSolver` and `Leaning`, landed); 6.7 GPose and actors (6.7b, looks and animations, landed); 6.8 signs |
 | 7 Edges | Settings passed in (7.1a, the state's writers, landed), a test for the layers (7.4a, landed), the IPC's gates in one place (7.2a, landed), IPC as translation only, commands, keys and windows, `source/Forward/` empty, nothing reaches back into `Plugin` |
 
 Decided on the order: 3.1, then 3.2, then 3.3 to 3.5, then 3.6, then 3.7. `Scene` (the first step of stage 5) came right after 3.7 and before 4.1, because `Arms`, `HandPoser` and `Holds` all ask who is in a DPS, kissing or carrying. Stage 6 holds about two thirds of the code.

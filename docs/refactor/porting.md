@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, voices and a DPS's sounds at `eb6fa20c`, stand-ins at `c46ac8d8`, the IPC's gates at `59338f06`, how a set of hands is posed at `95944114`, what pairs are told of you at `8da7a3bb`, and the steps after the leashes' at `1f45860e`. Where this page and the code differ, the code is right.
+Describes `main` at `292983a`, what belongs to `Scene` at `68e74d5`, what 0.1.1933 changed at `0f41bd2`, actors' looks and animations at `650cb0d`, those held in place at `08af8d6`, what everybody borrows at `6467e85`, what props give off at `77fbec7`, the face with a prop at `4622569`, grips on props at `641d746`, where a skin is now at `e826fbd`, the faces' tables at `d5a4f2c`, what sounds are heard at `27c249c7`, crouching at `f3100855`, mouths and holes at `0e3d9193`, a DPS's bend and the test toy at `8486a6a4`, what lies under the mouse at `23ac2dfc`, lining up and a DPS's speed at `ef476dd0`, the toy remote's toys on bodies at `d61f17b3`, leaning to a spot at `5bbccbb1`, voices and a DPS's sounds at `eb6fa20c`, stand-ins at `c46ac8d8`, the IPC's gates at `59338f06`, how a set of hands is posed at `95944114`, what pairs are told of you at `8da7a3bb`, the steps after the leashes' at `1f45860e`, and what props and leashes are drawn with at `2a8c8d40`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -173,6 +173,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Others' real characters held in place on your screen | `HeldPlayers`, a class of its own now |
 | What everybody borrows | `PlainMath`, `BoneMath`, `FaceMath`, `BodyKind`, `GameCamera`, `Unseen`, `FrameTime`: static classes, by name alone. `DpsReset` is one too now |
 | What props give off, a drink's colour | `PropEffects`, `SmokeAir`, `PropSmoke`, `PropSteam`, `PropSparks`, `PropSoap`, `PropPours`, `PropFlash`, `PropSounds`; `DrinkColour`; static: `PictureFrames`, `PictureView`, `SmokeFit` |
+| What props, leashes, toys and liquids are drawn with | `PropPack` (the props' pack, out of `RpProps`), `Posable`, `DrawnModel`, `LookKeys`, and `Forward/PropModels`, a part of `Plugin`. `RpWeapon.cs` is the classes `PropModels` and `LooseLooks` |
 | Mouth, head, throat and face with a prop | No new files: `RpFaces.cs`, `RpMouth.cs`, `RpHead.cs` and `RpThroat.cs` are the classes `PropFaces`, `PropMouths`, `PropHeads` and `PropThroats` now |
 | How fingers lie round a thing | No new files: `RpGrip.cs` and `RpTopHold.cs` are the static class `GripWork`, with the fingers' part of six other `Rp...` files, and `RpGripsKept.cs` is the class `Grips` |
 | The faces' tables | No new files: `FacePoses.cs`, `ExpressionPreviews.cs`, `IdleExpressions.cs`, `IdleFacePoses.cs` (`IdlePose`) and `TongueRig.cs` are static classes now, and `FaceMotion` is a class beside `Plugin` |
@@ -326,6 +327,12 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `DpsSoundSettings`, `DrawMoans`, `SoundFarSlider`; `OptionsWindow.SoundLit` | `soundRows`: `Own`, `Moans`, `Far`; `DpsSoundRows.Lit` | `2fc2b30a`, `a4a05b8f` |
 | `MoanTakes(family)`, `Plugin.HeardWithin` | `VoiceTakes.Count(family)`, `Sounds.HeardWithin` | `a4a05b8f` |
 | `DemoWhen`, `DemoSound`, `SoundDemoSet`: sets of several kinds, by speed, for going all the way in or out | Nothing: no sound went by them. `SoundDemoSet` was in no setting | `a4a05b8f` |
+| `WantRpModel(owner, slot, look)`, `RpModelOf`, `RpIsLoose`, `DisposeLoose` | `propModels`: `Want`, `ModelOf`, `IsLoose`, `End` | `4432efd3` |
+| `RpReady()`, `RpPaths(key)`, `RpType(type)`, `RpBigType(type)`; `RpPack()` | `propPack`: `Ready`, `Paths`, `Has`, `Big`; `PropPack.Open()` | `4432efd3`, `ba0d7740` |
+| `rpRigs`, `rpProblem`, `rpFolder`, `rpLooks` | `propPack`: `Rigs`, `Problem`, `Folder`, `Looks` | `4432efd3` |
+| `ModelPose`, `ModelShown` in `Plugin` | The same names in `DrawnModel`, by name alone as before | `4432efd3` |
+| `TypePart`, `SkinPart`, `HandlePart`, `LookKey`, `FileNameOf` in `Plugin` | The same names in `LookKeys`, by name alone as before | `dd37b9f5` |
+| A model and the stand-in there may be, handed on side by side to pose a prop (`RpPutBones` and others); `((DrawObject*)model)->IsVisible = ...` | A `Posable` from `propModels.By(owner, slot)`: `Pose`, `Body`, `Show`, `Place`, `Posed` | `76f51ddb` |
 | `RpHelpSpot(on)` | `on.Spot` | `b064ed9` |
 | `Plugin.RpHowOf` and the other statics of `RpGrip.cs` and `RpTopHold.cs` | The same names in `GripWork`, by name alone as before | `0075f30` |
 | `Plugin.RpHow`, `Plugin.RpHoldKind`, `Plugin.RpHandForm`, `Plugin.RpGripped` | Types of their own, `RpGrip.cs` | `0075f30` |
@@ -508,8 +515,9 @@ What each holds and when it is made: [architecture.md, 5.17](architecture.md#517
 | Deleting a temporary Penumbra collection, or files, beside it | `ownObjects.OnceGone(() => ...)`, after `LetGo` |
 | `if(penumbraStarted) { penumbraStarted = false; ... }` | Not a second `PluginStarts.Penumbra()`: it answers once a start. Add yours where it is asked, in `UpdateLeashActors` |
 | Destroying a loose model yourself | Nothing: it goes when nobody asks for it. Sooner: `looseModels.LooseDrop(owner, slot)`, or `HideNow(owner, slot)` to have it out of sight |
-| `LooseWant`, `LooseOf`, `LooseHide`, `LooseDrop`, `LooseAgain`, `loose` in `Plugin` | The same names in `looseModels` |
-| `IsLooseBody`, `loosePosed` | `LooseModels.IsLooseBody`, `LooseModels.loosePosed` |
+| `LooseWant`, `LooseOf`, `LooseHide`, `LooseDrop`, `LooseAgain` in `Plugin` | The same names in `looseModels` |
+| `loose`, `looseSlots`, `looseBad`, `looseMade` | A question to `looseModels`: `LooseAll`, `LooseSettled`, `LooseFailed`, `LooseLent`, `LooseMade` |
+| `IsLooseBody`, `loosePosed.Add(model)` | `LooseModels.IsLooseBody`, `LooseModels.LoosePosed(model)`; with a `Posable`: `by.Posed()` |
 | `lock(looseLock)`, `lock(leashActorsLock)` | No lock. Only on the game's thread |
 | `ObjectAt(LeashActorOf(...))->DrawObject->IsVisible = false` | `HideNow(owner, slot)`. `ObjectAt` is null for a loose model |
 | `SceneLight.Create`, `CleanupRender`, `Dtor` | `ownObjects.MakeLight`, `ownObjects.LetGoOfLight` |
@@ -702,7 +710,7 @@ The refactor didn't change how a prop is described. What it changed is how its m
 | Its picture | `source/PropUi/<type without rp_>_<size>.png`, sizes 32, 48, 64, 96, 128 and 192 |
 
 - A type starts with `rp_` and has 4 to 23 characters. It is sent to pairs by that name, so never rename one.
-- A pair whose pack doesn't have the type doesn't see the prop (by reading: `RpType` refuses it).
+- A pair whose pack doesn't have the type doesn't see the prop (by reading: `PropPack.Has` refuses it).
 - The pack is unpacked into a folder named after its content (`PackFolder`), so a changed pack is taken up by itself. The pack has to be handed over beside the pull request.
 - Anything new you say about a prop goes at the end of its line in `RpTell` (`RpSync.cs`). `ReadRpProp` takes shorter ones from older versions.
 - No new field in `Plugin`: what belongs to one prop goes into `RpItem` (`RpProps.cs`), rules without the game into `PropScene`. What it gives off or is heard doing goes into one of the `Prop...` classes ([architecture.md, 5.22](architecture.md#522-what-props-give-off-and-a-drinks-colour)), its sounds into `PropSounds.SoundOf`.
@@ -813,6 +821,6 @@ A console project in `tests/<Name>/` that prints `ok  ...` or `FAIL ...` per che
 
 ## 10. Planned, not on main
 
-Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) and 4.1 (`Arms`) have landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.2a (`StandInFrame`, `StandInBones`), 6.3c (`HeldPlayers`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.4f (`ToysOnBodies`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5c (`Voices`, `DpsSounds`, `Plaps`, `Tally`), 6.5g (`OpenMouths`, `OpenHoles`), 6.5i (`LineUps`, `DpsSpeeds`, `SceneAligns`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`), 6.6d (`LegSolver`, `Leaning`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings), 7.2a (`IpcGates`) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own, a folder `source/Forward/`. The limits `partial files in Forward` and `uses of old.` are there for that time and are 0 now.
+Stages 0 and 1 are done, the steps of stage 2 have landed, and so have 3.1 (`GameHooks`), 3.2 (`Background`), 3.3 (`Overlay`), 3.4 (`OwnObjects`, `LooseModels`), 3.5 (`SoundEngine`), 3.6 (`Skeletons`) and 3.7 (`SkinLibrary`). Of stage 4, 4.0 (`SkinNow`) and 4.1 (`Arms`) have landed, of stage 5 5.1 (`Scene`), and of stage 6 6.1m (`Sounds`, `PairSounds`), 6.2a (`StandInFrame`, `StandInBones`), 6.3c (`HeldPlayers`), 6.4a (`PropModels`, `PropPack`), 6.4b (`Grips`), 6.4c (`PropEffects`, `DrinkColour`), 6.4d (`PropFaces`), 6.4e (`SurfaceLook`), 6.4f (`ToysOnBodies`), 6.5a (what everybody borrows), 6.5b (the faces' tables), 6.5c (`Voices`, `DpsSounds`, `Plaps`, `Tally`), 6.5g (`OpenMouths`, `OpenHoles`), 6.5i (`LineUps`, `DpsSpeeds`, `SceneAligns`), 6.5j (`HoleSpots`, `DpsBender`, `TestToy`), 6.6a (`Crouching`), 6.6d (`LegSolver`, `Leaning`) and 6.7b (`ActorLooks`, `ActorAnimations`), and of stage 7 7.1a (the state's writers are handed their settings), 7.2a (`IpcGates`) and 7.4a (the test for the layers). The rest of stages 4 to 7 is planned. Don't build on these names yet: `HandPoser`, `Holds`, `Consents`, a codec for the state, features as classes of their own. The limits `partial files in Forward` and `uses of old.` are there for that time: the first is 1, for `source/Forward/PropModels.cs`, the second 0. Don't use the forwards in new code.
 
 What this means for a port: new state in a class of its own will move once. New state in Plugin will have to be taken out again. The stages are in [architecture.md, section 14](architecture.md#14-planned-not-on-main-the-target-structure), what is planned from open pull requests in [decisions.md, section 13](decisions.md#13-open-upstream-pull-requests).
