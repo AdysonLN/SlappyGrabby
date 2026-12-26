@@ -339,6 +339,17 @@ internal static unsafe class Program {
             var found = $"{Found("ear")} {Found("ear")} {Found("b")} {Found("tail")}";
             return (found == "1 1 1 -1" && ((IDictionary)h.Get("anyBoneMissing")!).Contains((who, "tail")), found);
         });
+        Case("the point at a wrist: the nearest to the joint at rest, found once and kept on the skin itself; none without the joint", () => {
+            var skin = Headless.New("SkinCloud");
+            var points = (IList)Headless.Field(skin.GetType(), "Vertices")!.GetValue(skin)!;
+            foreach(var x in new[] { 3f, 1f, 2f }) points.Add(Headless.New("SkinVertex", ("Rest", new Vector3(x, 0, 0))));
+            ((Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)>)Headless.Field(skin.GetType(), "Rest")!.GetValue(skin)!)["j_te_l"] = (Vector3.Zero, Quaternion.Identity, Vector3.One);
+            int Wrist(int side) => (int)Call("WristSkin", skin, side)!;
+            var found = $"{Wrist(0)} {Wrist(1)}";
+            points.Clear();
+            found += $" {Wrist(0)} {Wrist(1)}";
+            return (found == "1 -1 1 -1" && (int)Call("WristSkin", Headless.New("SkinCloud"), 0)! == -1, found);
+        });
         Case("what was written on a pose: there till another skeleton's is at its place (core-25)", () => {
             var p = new Place(8).Make(Chain(1, 0, "a", "b"));
             Phase();

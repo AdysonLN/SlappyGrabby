@@ -838,12 +838,10 @@ public sealed partial class Plugin {
         }
     }
 
-    private readonly Dictionary<(SkinCloud Cloud, int Side), int> wristSkin = new();
-
     /// <summary>The skin point at someone's wrist (the hand's own skin isn't one a hand rests on): nearest the hand's
     /// joint in the rest pose - found once a body. -1: none.</summary>
-    private int WristSkin(SkinCloud cloud, int side) {
-        if(wristSkin.TryGetValue((cloud, side), out var known)) return known;
+    internal static int WristSkin(SkinCloud cloud, int side) {
+        if(cloud.WristPoint[side] is var known and > -2) return known;
         var best = -1;
         if(cloud.Rest.TryGetValue(side == 0 ? "j_te_l" : "j_te_r", out var wrist)) {
             var nearest = float.MaxValue;
@@ -852,8 +850,7 @@ public sealed partial class Plugin {
                 if(d < nearest) { nearest = d; best = i; }
             }
         }
-        if(wristSkin.Count > 64) wristSkin.Clear();
-        return wristSkin[(cloud, side)] = best;
+        return cloud.WristPoint[side] = best;
     }
 
     /// <summary>A spot on a character's skin as a target (the "anywhere on the body" zone): where it is now, its facing.</summary>

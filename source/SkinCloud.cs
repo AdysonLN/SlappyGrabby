@@ -95,6 +95,7 @@ internal sealed partial class SkinCloud : KeptSkin {
     public bool[]? GenitalBone;               // (per bone: a penis's - erect or flaccid - or a testicle's: cum slides off them)
     public Dictionary<string, int>? Slots;    // (the bone update's: each of BoneNames' place in it - made when first asked for: ShotHits.cs)
     public readonly float[] PalmDepth = { -1, -1 };
+    public readonly int[] WristPoint = { -2, -2 };   // (by side: the point at the wrist, into Vertices - -1: none, -2: not looked for yet)
     // bone update: each skin bone's rest-to-now transform, cached for the frame
     public int[] FrameStamp = Array.Empty<int>();
     public int ClimaxPosedFrame = -1;
