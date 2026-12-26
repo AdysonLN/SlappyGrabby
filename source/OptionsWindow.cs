@@ -566,7 +566,7 @@ public sealed partial class Plugin {
             }
             if(DpsSection(10, "Knot (Experimental)###dpsknot", takingLow)) {
                 ImGui.Indent();
-                changed |= plugin.DrawKnot();
+                changed |= KnotRows.DrawKnot(plugin.config);
                 ImGui.Unindent();
             }
             if(DpsSection(14, "Climax###dpsclimax", plugin.ClimaxOn, isNew: true)) {
@@ -642,7 +642,7 @@ public sealed partial class Plugin {
                 changed |= UiToggle("Perma Dangle##dpspermadangle", ref config.PermaDangle);
                 if(ImGui.IsItemHovered()) PluginTip.Text("Your loose limbs stay on: STOP ALL and /slappy stop leave them be.");
                 changed |= ResetIcon(plugin.config, "PermaDangle");
-                changed |= plugin.DrawDangleParts(110f);
+                changed |= DangleWindow.DrawDangleParts(plugin.config, 110f);
                 ImGui.Unindent();
             }
             if(dpsResetDone) { dpsResetDone = false; changed = true; }
@@ -801,7 +801,7 @@ public sealed partial class Plugin {
         private bool PenisSettings(Settings config) {
             var changed = PenisSettingsBody(config);
             if(!plugin.EditingAnActor && ImGui.TreeNode("Cage Setup##cagesetup")) {
-                if(SelfActor() is { } me && plugin.CageOf(me.Address) is { } cage)
+                if(SelfActor() is { } me && plugin.cages.CageOf(me.Address) is { } cage)
                     ImGui.TextDisabled($"In a cage: {(cage.Item != 0 && plugin.wearableNames != null && plugin.wearableNames.TryGetValue(cage.Item, out var n) ? n : "set up")} - shots and drips from its hole.");
                 changed |= UiToggle("Squirt in cages##cagesquirt", ref config.CageSquirt);
                 if(ImGui.IsItemHovered()) PluginTip.Text("Coming in a cage: it squirts out of the cage's hole instead of cum.");

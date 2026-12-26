@@ -99,7 +99,7 @@ public sealed partial class Plugin {
     /// <summary>Squirting: a few gushes out of the pussy (false: its hole isn't set up, or not now).</summary>
     internal bool SquirtStart() {
         var me = SelfActor()?.Address ?? 0;
-        var caged = me != 0 && CageSquirtMode(me) != 0;   // (in a cage set to squirt: out of its hole)
+        var caged = me != 0 && cages.CageSquirtMode(me) != 0;   // (in a cage set to squirt: out of its hole)
         if(SelfLalafell || !CumOn || (!caged && !SettingsFor(me).SquirtSpotSet && DpsHoleFor(me, 0) is not { Set: true })) return false;
         RunStart(squirtRun);
         squirtSent++;   // (sent: your pairs see it too)
@@ -247,7 +247,7 @@ public sealed partial class Plugin {
     private unsafe bool FluidSource(FluidRun run, nint who, FluidLook look, int source, out Vector3 at, out Vector3 dir) {
         at = dir = default;
         // (in a cage set to squirt: out of its hole, the way it's set to aim)
-        if(run.Type == SquirtType && CageSquirtMode(who) != 0 && CageOf(who) is { } cage) return CageHole(who, cage, false, out at, out dir);
+        if(run.Type == SquirtType && cages.CageSquirtMode(who) != 0 && cages.CageOf(who) is { } cage) return cages.CageHole(who, cage, false, out at, out dir);
         if(!Root(who, out _, out var turn, out var scale)) return false;
         var forward = Vector3.Transform(Vector3.UnitZ, turn);
         // (squirting: the way the hips face as posed, not the character's - an idle with the hips turned sent it off to a side)
@@ -383,7 +383,7 @@ public sealed partial class Plugin {
 
         // (squirting with something in the pussy - a shaft, fingers, a toy, a mouth: it bursts out round it in drops)
         // (in a cage: a stream, or a splash - as its owner set it)
-        if(run.Type == SquirtType) run.Burst = CageSquirtMode(who) is var caged && caged != 0 ? caged == 2 : PussyBusy(who);
+        if(run.Type == SquirtType) run.Burst = cages.CageSquirtMode(who) is var caged && caged != 0 ? caged == 2 : PussyBusy(who);
         // (eased: a hose opening and closing, not a switch)
         run.Strength += (strength - run.Strength) * Math.Min(1f, dt * 14f);
         var power = run.Type == SquirtType ? Math.Clamp(look.SquirtPower, 0.3f, 2.5f) : Math.Clamp(look.MilkPower, 0.3f, 2.5f);

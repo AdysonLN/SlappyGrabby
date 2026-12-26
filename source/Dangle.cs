@@ -1,18 +1,24 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+using static GrabbySlappy.DangleJoints;
 
 namespace GrabbySlappy;
 
 // Limp parts on yourself (/slappy dangle), picked part by part - arms, legs, torso, hips. Each one a weight on a rod
 // from what it hangs on, left to gravity: the animation no longer moves it - only as far as the joint goes from where the
 // animation would have it. A back slumps forward (drawn there - it'd only topple and spin, left to gravity). Pairs see it (which parts are sent).
-public sealed partial class Plugin {
+internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, RemotePlayer> remotes, ConcurrentDictionary<nint, RemotePlayer> gposeStyles, Dangles.Others others) {
+    // (Stroking: null if no hand has it)
+    internal sealed record Others(Func<nint, bool> MineFor, Func<nint, bool> BalloonDangles, Func<nint, bool> IsActor,
+        Func<nint, bool> Carried, Func<nint, int, bool?> Stroking, Func<nint, bool[]> BusyHands, float LooseWithin,
+        Func<bool> SceneMode, Func<bool> InPvPMatch, Func<bool> InCutscene);
+
     internal const int LooseArms = 1, LooseLegs = 2, LooseTorso = 8, LooseHips = 16, LoosePenis = 32;   // (4: was the head - left unused, old settings may still have it)
     internal const int LooseHead = 64, LooseHands = 128, LooseFingers = 256, LooseFeet = 512, LooseTail = 1024;
     internal const int LooseAll = LooseArms | LooseLegs | LooseTorso | LooseHips | LoosePenis | LooseHead | LooseHands | LooseFingers | LooseFeet | LooseTail;
@@ -20,14 +26,14 @@ public sealed partial class Plugin {
     internal const int LooseSided = LooseArms | LooseLegs | LooseHands | LooseFingers | LooseFeet;   // (a left one and a right one)
 
     /// <summary>The sides left out, as bits beside the parts' (not among them): a left one's 16 up, a right one's 21 up.</summary>
-    internal static int DangleSideBits(int noLeft, int noRight) => ((noLeft & LooseSided) << 16) | ((noRight & LooseSided) << 21);
-    private int MySideBits => DangleSideBits(config.DangleNoLeft, config.DangleNoRight);   // (how many strengths: one per bit, 4's unused)
+    private static int DangleSideBits(int noLeft, int noRight) => ((noLeft & LooseSided) << 16) | ((noRight & LooseSided) << 21);
+    private static int MySideBits(Settings config) => DangleSideBits(config.DangleNoLeft, config.DangleNoRight);   // (how many strengths: one per bit, 4's unused)
 
     /// <summary>One limp part: the bone, what its end is (two: halfway between), how fast its swinging dies down, how
     /// far off the animation it may get (degrees - a joint's reach, nothing more), and - a back, a head: it stands up off
     /// what it hangs on, so gravity would only tip it over the edge and spin it round its reach - how hard it's drawn to
     /// slumped forward instead (none: it hangs).</summary>
-    internal readonly record struct LooseSpec(int Part, string Bone, string Tip, float Damp, float Most, float Slump = 0f, string Tip2 = "", string Hinge = "", bool Short = false);
+    private readonly record struct LooseSpec(int Part, string Bone, string Tip, float Damp, float Most, float Slump = 0f, string Tip2 = "", string Hinge = "", bool Short = false);
 
     // (parents first: a part's swing takes what hangs on it along, which then hangs from there)
     private static readonly LooseSpec[] LooseSpecs = {
@@ -118,9 +124,9 @@ public sealed partial class Plugin {
         ["n_sippo_e"] = (new(0, -5, -5), new(0, 5, 5)),
     };
 
-    internal struct Limp { public Vector3 At, Speed, PivotWas, WorldWas, WorldSpeed, Shove; public bool On; }
+    private struct Limp { public Vector3 At, Speed, PivotWas, WorldWas, WorldSpeed, Shove; public bool On; }
 
-    internal sealed class LooseRun {
+    private sealed class LooseRun {
         public Body Body = null!;
         public int Mask;
         public double Seen;
@@ -131,7 +137,7 @@ public sealed partial class Plugin {
     /// gravity, how thick the air is (damping), how far a joint may swing, how hard a back / head slumps, how stiffly a
     /// short part (hands, fingers, feet, penis) springs back, how much the body's jolts swing it, its top speed (m/s).</summary>
     internal readonly record struct LooseStyle(string Name, string Tip, float Gravity, float Damp, float Reach, float Slump, float Stiff, float Shove, float MaxSpeed);
-    internal static readonly LooseStyle[] LooseStyles = {
+    private static readonly LooseStyle[] LooseStyles = {
         // (the first: what everyone has until they pick another)
         new("Floaty", "Slow drifting, as if underwater.", 0.35f, 2.4f, 1.1f, 0.6f, 0.5f, 0.5f, 1.2f),
         new("Classic", "As loose limbs first were.", 1f, 1f, 1f, 1f, 1f, 1f, 3f),
@@ -141,15 +147,17 @@ public sealed partial class Plugin {
         new("Subtle", "Small, stiff movement - barely off the animation.", 1f, 2f, 0.55f, 0.7f, 2.5f, 0.5f, 2f),
         new("Jelly", "Very wobbly, the short parts most of all.", 0.9f, 0.5f, 1.15f, 1f, 0.35f, 2.2f, 5f),
     };
-    internal static LooseStyle LooseStyleOf(int index) => LooseStyles[Math.Clamp(index, 0, LooseStyles.Length - 1)];
+    internal static ReadOnlySpan<LooseStyle> DangleStyles => LooseStyles;
+    internal static string[] DangleStyleNames() => Array.ConvertAll(LooseStyles, s => s.Name);
+    private static LooseStyle LooseStyleOf(int index) => LooseStyles[Math.Clamp(index, 0, LooseStyles.Length - 1)];
 
-    private const float LimpGravity = 9.8f;
+    internal const float LimpGravity = 9.8f;
     private const float LimpHeldDamp = 22f;   // (at none of its strength: this much thicker - moving barely swings it)
 
     /// <summary>One limp part, a frame on: a weight on a rod from what it hangs on - only gravity (and its lean) pull it.
     /// Its strength: how much moving about swings it - at full, it flails; less, the air holds it thicker, it's carried
     /// along with what it hangs on and only sinks down. Where its end is now (world).</summary>
-    internal static Vector3 LimpStep(ref Limp part, in LooseSpec spec, Vector3 pivot, Vector3 posedEnd, float length, Vector3 forward, float strength, float dt, in LooseStyle style) {
+    private static Vector3 LimpStep(ref Limp part, in LooseSpec spec, Vector3 pivot, Vector3 posedEnd, float length, Vector3 forward, float strength, float dt, in LooseStyle style) {
         if(!part.On || Vector3.Distance(part.At, pivot) > length * 2.5f + 0.3f || Vector3.Distance(part.PivotWas, pivot) > 1f ||
            !float.IsFinite(part.At.X) || !float.IsFinite(part.Speed.X)) {
             part = new Limp { At = posedEnd, PivotWas = pivot, On = true };
@@ -193,7 +201,7 @@ public sealed partial class Plugin {
     /// running along doesn't drag it behind (a rod that short would only be flung round and round); only the body's
     /// jolts - speeding up, stopping, the bounce of each step - and gravity swing it, and a spring draws it back toward
     /// how the animation has it (the weaker it's set, the stronger). Where its end is now (world).</summary>
-    internal static Vector3 LimpStepShort(ref Limp part, Vector3 pivotWorld, Vector3 posedWorld, float length, Vector3 rootAt, Quaternion rootTurn, float strength, float dt, in LooseStyle style, bool held = false, float slump = 0f) {
+    private static Vector3 LimpStepShort(ref Limp part, Vector3 pivotWorld, Vector3 posedWorld, float length, Vector3 rootAt, Quaternion rootTurn, float strength, float dt, in LooseStyle style, bool held = false, float slump = 0f) {
         var toBody = Quaternion.Inverse(rootTurn);
         var pivot = Vector3.Transform(pivotWorld - rootAt, toBody);
         var posed = Vector3.Transform(posedWorld - rootAt, toBody);
@@ -245,15 +253,17 @@ public sealed partial class Plugin {
         return rootAt + Vector3.Transform(part.At, rootTurn);
     }
 
-    private static readonly int PenisZone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Penis);
+    // (floating: arms, hands, legs, feet and head hang loose - the Floaty style, whatever their own loose limbs are)
+    private const int BalloonLoose = LooseArms | LooseHands | LooseLegs | LooseFeet | LooseHead;
+    private static readonly float[] BalloonLooseStrength = { 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f };
+    private static int BalloonLooseStyle => Array.FindIndex(LooseStyles, s => s.Name == "Floaty");
 
     private readonly Dictionary<nint, LooseRun> looseRuns = ByAddress.Map<LooseRun>();
     private readonly Dictionary<int, hkQsTransformf> looseStarts = new();
     private readonly HashSet<int> looseTouched = new();
     private readonly HashSet<int> looseTree = new();
-    internal Window dangleWindow = null!;
 
-    private string DangleState(Settings config) {
+    internal static string DangleState(Settings config) {
         if((config.DangleParts & LooseAll) == 0 || !config.Enabled) return string.Empty;
         var s = DangleStrengths(config);
         return FormattableString.Invariant($",\"dg\":{config.DangleParts & LooseAll},\"dgs\":[{string.Join(",", Array.ConvertAll(s, v => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)))}]") +
@@ -294,25 +304,25 @@ public sealed partial class Plugin {
 
     /// <summary>The bone update: your loose parts, and your pairs'. The penis first of all (before grabs): a hand that
     /// takes it takes it where it hangs - the rest after the hands, the leash, the carry.</summary>
-    private void ApplyDangle(bool penis) {
+    internal void ApplyDangle(bool penis, Settings config, Dictionary<nint, BalloonFloat> balloons) {
         var runs = penis ? looseRunsPenis : looseRuns;
         if(!config.Enabled) { runs.Clear(); return; }
         var now = clock.Elapsed.TotalSeconds;
         var only = penis ? LoosePenis : LooseAll & ~LoosePenis;
         // (a balloon: its arms, legs, head hang loose as a ragdoll - not as its own are set)
         foreach(var (floating, b) in balloons)
-            if(b.Weight > 0.25f && ObjectAlive(floating)) DangleOne(floating, BalloonLoose & only, BalloonLooseStrength, now, runs, Math.Max(BalloonLooseStyle, 0));
-        if(SelfActor() is { } self && MineFor(self.Address) && !BalloonDangles(self.Address)) DangleOne(self.Address, InPvPMatch ? 0 : (config.DangleParts & only) | MySideBits, DangleStrengths(config), now, runs, config.DangleStyle);
+            if(b.Weight > 0.25f && Presence.Has(floating)) DangleOne(floating, BalloonLoose & only, BalloonLooseStrength, now, runs, Math.Max(BalloonLooseStyle, 0));
+        if(SelfActor() is { } self && others.MineFor(self.Address) && !others.BalloonDangles(self.Address)) DangleOne(self.Address, others.InPvPMatch() ? 0 : (config.DangleParts & only) | MySideBits(config), DangleStrengths(config), now, runs, config.DangleStyle);
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Dangle & only) != 0 && !BalloonDangles(remote.Owner) && ObjectAlive(remote.Owner)) DangleOne(remote.Owner, (remote.Dangle & only) | remote.DangleSides, remote.DangleStrength, now, runs, remote.DangleStyle);
+            if(remote.Owner != 0 && (remote.Dangle & only) != 0 && !others.BalloonDangles(remote.Owner) && Presence.Has(remote.Owner)) DangleOne(remote.Owner, (remote.Dangle & only) | remote.DangleSides, remote.DangleStrength, now, runs, remote.DangleStyle);
         // (GPose: actors with their own settings - their dangling as they're set; and, out of it, actors of your own)
-        if(SceneMode && !InPvPMatch)
+        if(others.SceneMode() && !others.InPvPMatch())
             foreach(var style in gposeStyles.Values)
-                if(style.Owner != 0 && (style.Dangle & only) != 0 && ObjectAlive(style.Owner)) DangleOne(style.Owner, (style.Dangle & only) | style.DangleSides, style.DangleStrength, now, runs, style.DangleStyle);
+                if(style.Owner != 0 && (style.Dangle & only) != 0 && Presence.Has(style.Owner)) DangleOne(style.Owner, (style.Dangle & only) | style.DangleSides, style.DangleStrength, now, runs, style.DangleStyle);
         // (on the NPCs nearby too, as you have it set - and the actors in a cutscene: the nearest few to the camera)
-        if(config.DangleNpcs && !InPvPMatch && (config.DangleParts & only) != 0) {
-            var cutscene = InCutscene && !Client.IsGPosing;
-            foreach(var (npc, _) in DangleNpcsNear(cutscene)) if(!BalloonDangles(npc)) DangleOne(npc, (config.DangleParts & only) | MySideBits, DangleStrengths(config), now, runs, config.DangleStyle, cutscene);
+        if(config.DangleNpcs && !others.InPvPMatch() && (config.DangleParts & only) != 0) {
+            var cutscene = others.InCutscene() && !Client.IsGPosing;
+            foreach(var (npc, _) in DangleNpcsNear(cutscene)) if(!others.BalloonDangles(npc)) DangleOne(npc, (config.DangleParts & only) | MySideBits(config), DangleStrengths(config), now, runs, config.DangleStyle, cutscene);
         }
         if(runs.Count > 0) {
             List<nint>? gone = null;
@@ -336,9 +346,9 @@ public sealed partial class Plugin {
             var kind = obj.ObjectKind;
             var cutsceneActor = obj.ObjectIndex >= 200;
             if(!cutsceneActor && !IsHumanizedPet(obj.Address) && kind is not (Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc or Dalamud.Game.ClientState.Objects.Enums.ObjectKind.BattleNpc)) continue;
-            if((Client.IsGPosing && cutsceneActor) || IsActor(obj.Address)) continue;   // (GPose's own copies: as you've posed them - an actor of your own, the same)
+            if((Client.IsGPosing && cutsceneActor) || others.IsActor(obj.Address)) continue;   // (GPose's own copies: as you've posed them - an actor of your own, the same)
             var far = Vector3.Distance(camera, obj.Position);
-            if(far >= CarryLooseWithin && !cutscene) continue;
+            if(far >= others.LooseWithin && !cutscene) continue;
             var isPair = false;
             foreach(var remote in remotes.Values) if(remote.Owner == obj.Address) { isPair = true; break; }
             if(isPair) continue;
@@ -357,20 +367,20 @@ public sealed partial class Plugin {
         else if((mask & LoosePenis) != 0) {
             if(scene.Dps.Gives(actor)) mask &= ~LoosePenis;
             // (a hand stroking it - a pair's on their own, say, a DPS not known here: it's the stroke's then too)
-            if(PenisZone >= 0 && AnyHandOn(actor, PenisZone) is { Stroking: true }) mask &= ~LoosePenis;
+            if(PenisZone >= 0 && others.Stroking(actor, PenisZone) == true) mask &= ~LoosePenis;
             // (being lined up: the shaft as the animation has it)
             if(lineUps.Has(actor)) mask &= ~LoosePenis;
         }
         // (a hand on it - yours or a pair's: it stays just as it hung, still, and the grab moves it from there; let go: it swings on)
-        var penisHeld = (mask & LoosePenis) != 0 && PenisZone >= 0 && AnyHandOn(actor, PenisZone) != null;
+        var penisHeld = (mask & LoosePenis) != 0 && PenisZone >= 0 && others.Stroking(actor, PenisZone) != null;
         if((mask & LooseAll) == 0) { looseRuns.Remove(actor); return; }
         // (carried, or carrying: the carry's own swinging has them)
-        if(carryPosed.Contains(actor) || carryCarriers.Contains(actor)) { looseRuns.Remove(actor); return; }
+        if(others.Carried(actor)) { looseRuns.Remove(actor); return; }
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
         // (far from the camera: as the animation has them, like a carried one's)
-        if(!anyDistance && CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= CarryLooseWithin) { looseRuns.Remove(actor); return; }
+        if(!anyDistance && CameraPosition(out var camera) && Vector3.Distance(camera, rootAt) >= others.LooseWithin) { looseRuns.Remove(actor); return; }
         var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
         if(count <= 0 || count > 4096) return;
         if(!looseRuns.TryGetValue(actor, out var run)) {
@@ -385,11 +395,7 @@ public sealed partial class Plugin {
         var forward = Vector3.Transform(Vector3.UnitZ, rootTurn);
 
         // (a hand holding, grabbing, stroking: that hand and its fingers are the hold's - left as it has them)
-        var self = SelfActor()?.Address ?? 0;
-        var remote = actor == self ? null : RemoteFor(actor);
-        var handBusy = new bool[2];
-        for(var side = 0; side < 2; side++) handBusy[side] = signArms.ContainsKey((actor, side)) ||
-            (actor == self ? hands[side] != null : remote?.Hands[side] != null);
+        var handBusy = others.BusyHands(actor);
         bool Skip(in LooseSpec l) {
             var right = l.Bone.EndsWith("_r");
             // (one side only: the other as the animation has it)
@@ -508,7 +514,9 @@ public sealed partial class Plugin {
             $"{(limited ? "held back by its joint's reach" : "inside its reach")}, swinging {speed:0.00} m/s, strength {strength:0.00}, slump {l.Slump:0}, style {style}");
         looseTraces[k] = (applied, now, say ? now : was.SaidAt);
     }
+}
 
+internal static class DangleJoints {
     /// <summary>A bone kept inside the reach the game's animations give it: its turn off its rest pose against its parent,
     /// about the rest axes - each clamped to what was seen, 5 degrees spare (none on an axis it never turns about - a hinge
     /// stays one). Turned back, with all that hangs on it, if it was out. True: it was.</summary>
@@ -575,21 +583,25 @@ public sealed partial class Plugin {
         var kept = Vector3.Normalize(inPlane * MathF.Sqrt(1f - sideways * sideways) + side * sideways);
         return float.IsFinite(kept.X) ? kept * swung.Length() : null;
     }
+}
 
+internal sealed class DangleWindow(Plugin owner, Func<Settings> settings)
+    : ZoomWindow(owner, "Loose Limbs###GrabbySlappyDangle", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     /// <summary>The loose parts, each ticked or not with how limp - in their window, and in the DPS one. Changed: true.</summary>
-    internal bool DrawDangleParts(float column = 90f) {
+    internal static bool DrawDangleParts(Settings config, float column = 90f) {
         var changed = false;
         // (the way they move: Default, or one of the others to try)
         {
-            var at = Math.Clamp(config.DangleStyle, 0, LooseStyles.Length - 1);
+            var styles = DangleStyles;
+            var at = Math.Clamp(config.DangleStyle, 0, styles.Length - 1);
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Style");
             ImGui.SameLine(column * UiScale);
             ImGui.SetNextItemWidth(160 * UiScale);
-            if(ImGui.BeginCombo("##danglestyle", LooseStyles[at].Name)) {
-                for(var i = 0; i < LooseStyles.Length; i++) {
-                    if(ImGui.Selectable(LooseStyles[i].Name + "##danglestyle" + i, i == at)) { config.DangleStyle = i; changed = true; }
-                    if(ImGui.IsItemHovered()) PluginTip.Text(LooseStyles[i].Tip);
+            if(ImGui.BeginCombo("##danglestyle", styles[at].Name)) {
+                for(var i = 0; i < styles.Length; i++) {
+                    if(ImGui.Selectable(styles[i].Name + "##danglestyle" + i, i == at)) { config.DangleStyle = i; changed = true; }
+                    if(ImGui.IsItemHovered()) PluginTip.Text(styles[i].Tip);
                 }
                 ImGui.EndCombo();
             }
@@ -651,20 +663,15 @@ public sealed partial class Plugin {
         }
     }
 
-    internal sealed class DangleWindow : ZoomWindow {
-
-        public DangleWindow(Plugin plugin) : base(plugin, "Loose Limbs###GrabbySlappyDangle", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
-        }
-
-        protected override void DrawBody() {
-            var changed = UiToggle("Perma Dangle##permadangle", ref plugin.config.PermaDangle);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Your loose limbs stay on: STOP ALL and /slappy stop leave them be.");
-            ImGui.Separator();
-            changed |= plugin.DrawDangleParts();
-            ImGui.Spacing();
-            changed |= UiToggle("Enable for NPCs (Cutscenes too)##danglenpcs", ref plugin.config.DangleNpcs);
-            if(ImGui.IsItemHovered()) PluginTip.Text("The same loose limbs on the NPCs close to the camera - in a cutscene, everyone in it. Only on your screen.");
-            if(changed) plugin.Save();
-        }
+    protected override void DrawBody() {
+        var config = settings();
+        var changed = UiToggle("Perma Dangle##permadangle", ref config.PermaDangle);
+        if(ImGui.IsItemHovered()) PluginTip.Text("Your loose limbs stay on: STOP ALL and /slappy stop leave them be.");
+        ImGui.Separator();
+        changed |= DrawDangleParts(config);
+        ImGui.Spacing();
+        changed |= UiToggle("Enable for NPCs (Cutscenes too)##danglenpcs", ref config.DangleNpcs);
+        if(ImGui.IsItemHovered()) PluginTip.Text("The same loose limbs on the NPCs close to the camera - in a cutscene, everyone in it. Only on your screen.");
+        if(changed) plugin.Save();
     }
 }

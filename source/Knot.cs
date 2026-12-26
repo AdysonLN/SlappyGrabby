@@ -8,18 +8,21 @@ namespace GrabbySlappy;
 // A knot on the shaft (its owner's setting - sent to pairs): this far from the base. Reaching the opening it's held there
 // - the shaft before it squeezing up, only creeping on - until it's pushed past by as much as set, then it pops in, all at
 // once. Pulled back out past it: out again.
-public sealed partial class Plugin {
-    internal sealed class KnotHold { public bool In; public float Hold; }
+internal sealed class Knots(WhoseSettings whose) {
+    private sealed class KnotHold { public bool In; public float Hold; }
     private readonly Dictionary<(nint From, nint On), KnotHold> knots = ByAddress.Map<(nint From, nint On), KnotHold>(k => k.From, k => k.On);
     private const float KnotPopSeconds = 0.12f;   // (the pop: this quick)
     private const float KnotCreep = 0.25f;        // (held: it still goes on this much of what it's pushed)
 
     private (bool On, float At, float Give) KnotSettingsOf(nint shaft) {
-        if(MineFor(shaft)) return (config.KnotOn, config.KnotAtCm, config.KnotGiveCm);
-        return StyleFor(shaft)?.Knot ?? (false, 0f, 0f);
+        if(whose.Mine(shaft)) {
+            var config = whose.Yours();
+            return (config.KnotOn, config.KnotAtCm, config.KnotGiveCm);
+        }
+        return whose.Style(shaft)?.Knot ?? (false, 0f, 0f);
     }
 
-    private string KnotState(Settings config) => !config.DpsOn || SelfLalafell || !config.KnotOn ? string.Empty :
+    internal static string KnotState(Settings config) => !config.DpsOn || SelfLalafell || !config.KnotOn ? string.Empty :
         FormattableString.Invariant($",\"kn\":[{Math.Clamp(config.KnotAtCm, 0f, 40f):0.#},{Math.Clamp(config.KnotGiveCm, 0.5f, 10f):0.#}]");
 
     internal static void ReceiveKnot(RemotePlayer remote, JsonElement d) {
@@ -32,7 +35,7 @@ public sealed partial class Plugin {
 
     /// <summary>A shaft's knot this frame (its body's own space): where along it, how much it's held at the opening (0 to
     /// 1), and how far on it's crept while held. None: 0s.</summary>
-    private (float At, float Hold, float Creep) DpsKnot(nint from, nint on, float far, float size, float weight) {
+    internal (float At, float Hold, float Creep) DpsKnot(nint from, nint on, float far, float size, float weight) {
         var (enabled, atCm, giveCm) = KnotSettingsOf(from);
         if(!enabled || atCm <= 0.05f || weight < 0.3f) { knots.Remove((from, on)); return (0f, 0f, 0f); }
         if(!knots.TryGetValue((from, on), out var s)) {
@@ -48,9 +51,11 @@ public sealed partial class Plugin {
         s.Hold = !s.In && far < at ? 1f : MathF.Max(0f, s.Hold - dt / KnotPopSeconds);
         return (at, s.Hold, Math.Clamp(at - far, 0f, give) * KnotCreep);
     }
+}
 
+internal static class KnotRows {
     /// <summary>The DPS window's Knot section.</summary>
-    internal bool DrawKnot() {
+    internal static bool DrawKnot(Settings config) {
         var changed = false;
         var scale = UiScale;
         changed |= UiToggle("Knot##knot", ref config.KnotOn);

@@ -16,11 +16,11 @@ namespace GrabbySlappy;
 // tipped after that, the head took the hair with it, stiff - a long lock stuck out in line with the head. So each lock's
 // worked out hanging still twice, by the game's own rules (HairStrands): from the head as the game had it, and from the
 // head as we've left it. The turn between the two goes on top of the game's swing, eased - within the lock's own limits.
-public sealed partial class Plugin {
+internal sealed class HairFalls(Func<nint, (nint Pose, List<int>? Under)> heldHair) {
     private const float HairTipOn = 2f, HairTipOff = 0.5f;   // (degrees the head's tipped by us: from here on, and until)
     private const float HairFallTime = 0.12f, HairHandTime = 0.3f;   // (s: the fall eased; a lock let go of by a hand, ours again)
 
-    internal sealed class HairFall {
+    private sealed class HairFall {
         public long Print;                          // (its skeletons as read - a redraw makes new ones)
         public Task<HairFile?[]>? Files;            // (the physics files the game has loaded for it, read in the background)
         public int Tries, TryAt;                    // (just drawn, they may not be there yet: looked for again a few times)
@@ -49,7 +49,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, HairFall> hairFalls = ByAddress.Map<HairFall>();   // (the bone update's: everyone we've posed)
 
     /// <summary>(The bone update, before anything of ours) how the game left the hair of everyone we pose, and what it hangs from.</summary>
-    private void HairStart() {
+    internal void HairStart() {
         foreach(var actor in handBodies.Keys) if(!hairFalls.ContainsKey(actor)) hairFalls[actor] = new HairFall { SeenFrame = renderFrame };
         foreach(var actor in bodies.Keys) if(!hairFalls.ContainsKey(actor)) hairFalls[actor] = new HairFall { SeenFrame = renderFrame };
         if(hairFalls.Count == 0) return;
@@ -63,7 +63,7 @@ public sealed partial class Plugin {
         foreach(var actor in new List<nint>(hairFalls.Keys)) if(hairFalls[actor].SeenFrame < renderFrame - 600) hairFalls.Remove(actor);
     }
 
-    internal static unsafe Skeleton* HairSkeleton(nint actor, out CharacterBase* character) {
+    private static unsafe Skeleton* HairSkeleton(nint actor, out CharacterBase* character) {
         character = null;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
@@ -72,7 +72,7 @@ public sealed partial class Plugin {
         return skeleton == null || skeleton->PartialSkeletons == null ? null : skeleton;
     }
 
-    internal static unsafe hkaPose* HairPose(Skeleton* skeleton, int partial) {
+    private static unsafe hkaPose* HairPose(Skeleton* skeleton, int partial) {
         if(partial < 0 || partial >= skeleton->PartialSkeletonCount) return null;
         var pose = skeleton->PartialSkeletons[partial].GetHavokPose(0);
         return pose == null || pose->Skeleton == null || pose->ModelInSync == 0 ? null : pose;
@@ -205,7 +205,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update, once the bodies are posed) the hair of every head we've tipped: hung from it as it is now.</summary>
-    private void HairEnd() {
+    internal void HairEnd() {
         foreach(var (actor, hair) in hairFalls) {
             if(hair.Frame != renderFrame || hair.Strands == null) continue;
             try {
@@ -245,8 +245,8 @@ public sealed partial class Plugin {
         foreach(var i in strands.Roots)
             tipped = MathF.Max(tipped, HairStrands.Degrees(Vector3.Transform(downWas, Quaternion.Inverse(hair.Was[i].Turn)), Vector3.Transform(downNow, Quaternion.Inverse(hair.Now[i].Turn))));
         if(!float.IsFinite(tipped)) return;
-        var held = looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? pulled : null;
-        bool InHand(int i) => held?.Under != null && held.Pose == (nint)HairPose(skeleton, hair.Bones[i].Partial) && held.Under.Contains(hair.Bones[i].Bone);
+        var held = heldHair(actor);
+        bool InHand(int i) => held.Under != null && held.Pose == (nint)HairPose(skeleton, hair.Bones[i].Partial) && held.Under.Contains(hair.Bones[i].Bone);
         if(!hair.On) {
             if(tipped < HairTipOn) return;
             hair.On = true;
@@ -312,7 +312,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The bones as we leave them, for next frame to know them by.</summary>
-    internal static unsafe void HairLeft(nint actor, HairFall hair) {
+    private static unsafe void HairLeft(nint actor, HairFall hair) {
         var skeleton = HairSkeleton(actor, out _);
         if(skeleton == null) return;
         for(var i = 0; i < hair.Reads.Length; i++) PeekModel(HairPose(skeleton, hair.Reads[i].Partial), hair.Reads[i].Bone, out hair.LeftReads[i]);
@@ -321,7 +321,7 @@ public sealed partial class Plugin {
             PeekModel(HairPose(skeleton, 0), skeleton->PartialSkeletons[p].ConnectedParentBoneIndex, out hair.LeftHung[p]);
     }
 
-    internal static void HairRenote(Dictionary<int, Written> written, int bone, in hkQsTransformf current, in hkQsTransformf result) {
+    private static void HairRenote(Dictionary<int, Written> written, int bone, in hkQsTransformf current, in hkQsTransformf result) {
         if(written.TryGetValue(bone, out var last) && last.Valid && Same(current, last.Result)) written[bone] = last with { Result = result };
     }
     private static unsafe void HairRenote(WrittenOn<Written> written, hkaPose* pose, int bone, in hkQsTransformf current, in hkQsTransformf result) {
@@ -329,7 +329,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whether the game's swinging this strand bone now.</summary>
-    internal static unsafe bool HairSwings(CharacterBase* character, HairStrands strands, int bone) {
+    private static unsafe bool HairSwings(CharacterBase* character, HairStrands strands, int bone) {
         var physics = character->BonePhysicsModule;
         if(physics == null) return false;
         var (slot, sim, of) = strands.Sources[bone];

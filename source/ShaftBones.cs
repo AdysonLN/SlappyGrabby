@@ -7,6 +7,7 @@ namespace GrabbySlappy;
 internal static class ShaftBones {
     internal static readonly string[] ErectBones = { "iv_ochinko_a", "iv_ochinko_b", "iv_ochinko_c", "iv_ochinko_d", "iv_ochinko_e", "iv_ochinko_f" };
     internal static readonly string[] FlaccidBones = { "iv_funyachin_phy_a", "iv_funyachin_phy_b", "iv_funyachin_phy_c", "iv_funyachin_phy_d" };
+    internal static int PenisZone { get; } = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Penis);
 
     /// <summary>The shaft's bones, base to tip - the erect ones, unless they're shrunk away (then the soft ones).</summary>
     internal static bool DpsChain(nint actor, out int[] chain) => DpsChain(actor, out chain, out _);

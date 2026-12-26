@@ -227,7 +227,7 @@ public sealed partial class Plugin {
     private unsafe bool PenisTipWorld(nint actor, bool drawn, out Vector3 at, out Vector3 dir, bool bare = false, bool skinTip = false) {
         at = dir = default;
         // (a cage set up as one: out of its hole - its drip point for the drips)
-        if(CageOf(actor) is { } cage) return CageHole(actor, cage, skinTip, out at, out dir);
+        if(cages.CageOf(actor) is { } cage) return cages.CageHole(actor, cage, skinTip, out at, out dir);
         if(PenisZone < 0 || ZoneDef.All[PenisZone].Chains is not { Length: > 0 } chains) return false;
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var pose = drawn ? Pose(actor, out _) : null;
@@ -447,7 +447,7 @@ public sealed partial class Plugin {
         Log.Act("climax", $"yours begins{(inside ? ", inside" : "")}");
         if(ClimaxOn || SelfLalafell || !MeHasPenis) return;   // (no penis on: nothing to shoot)
         FluidsOnClimax(0.3);   // (a pussy too: it squirts with it - milk if ticked)
-        var caged = SelfActor() is { } caging && CageSquirtMode(caging.Address) != 0;
+        var caged = SelfActor() is { } caging && cages.CageSquirtMode(caging.Address) != 0;
         if(caged && !inside) CageSquirtStart(0.3);   // (in a cage set to squirt: out of its hole instead of cum)
         Count(ref config.StatCame);
         climaxInside = inside;
@@ -493,7 +493,7 @@ public sealed partial class Plugin {
         }
         if(inside) MarkGposeFilled(actor);   // (GPose: the actor it's in - full, to push out)
         if(inside) openHoles.CameIn(actor);   // (whoever's it's in: it stays open a while after - HoleOpen.cs)
-        else if(CageSquirtMode(actor) == 0) RemoteTipDripAfter(actor, clock.Elapsed.TotalSeconds + ClimaxLength);   // (not inside: their tip drips after, as yours does)
+        else if(cages.CageSquirtMode(actor) == 0) RemoteTipDripAfter(actor, clock.Elapsed.TotalSeconds + ClimaxLength);   // (not inside: their tip drips after, as yours does)
         PenisCame(actor);   // (and theirs goes soft after - PenisSoft.cs)
         RequestSkin(actor);
         foreach(var target in ShotTargets()) if(target != 0) RequestSkin(target);
@@ -677,7 +677,7 @@ public sealed partial class Plugin {
                     // (onto someone's skin on the way: it sticks there - yours only once it's clear of the tip)
                     var shooter = p.From != 0 ? p.From : me;
                     // (out of a cage's hole: clear of the cage first - its bars and plate are around the hole)
-                    var justOut = Array.IndexOf(shotTargets, shooter) >= 0 && ShooterTip(shooter, me, out var ownTip, out _) && Vector3.Distance(p.At, ownTip) < (CageOf(shooter) != null ? 0.1f : 0.035f);   // (just out of the tip: not yet - by distance, not time: pressed against you, it lands at once)
+                    var justOut = Array.IndexOf(shotTargets, shooter) >= 0 && ShooterTip(shooter, me, out var ownTip, out _) && Vector3.Distance(p.At, ownTip) < (cages.CageOf(shooter) != null ? 0.1f : 0.035f);   // (just out of the tip: not yet - by distance, not time: pressed against you, it lands at once)
                     if(ShotHit(shotTargets, shooter, justOut ? shooter : 0, was, p.At, 0.012f + 0.004f * p.Size, out var hit)) {
                         p.Stage = 4;
                         p.Since = now;
@@ -823,7 +823,7 @@ public sealed partial class Plugin {
     /// <summary>One throb's shots (a strand, a few drops) out of <paramref name="from"/>'s tip - its own aim.</summary>
     private void EmitPulse(nint from, int pulse, double now) {
         if(!CumOn) return;   // (cum off: the throbs, nothing out)
-        if(CageSquirtMode(ShooterOf(from)) != 0) return;   // (in a cage set to squirt: no cum - it squirts instead, FluidTest.cs)
+        if(cages.CageSquirtMode(ShooterOf(from)) != 0) return;   // (in a cage set to squirt: no cum - it squirts instead, FluidTest.cs)
         var style = fluidLooks.StyleOf(from);
         var strength = ClimaxPulseStrength[pulse];
         var strandLength = ClimaxPulseStrand[pulse];

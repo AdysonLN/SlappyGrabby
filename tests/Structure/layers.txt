@@ -119,6 +119,7 @@
   BoneShape
   BoneSpring
   CreatureSkins
+  DangleJoints
   DrawnBone
   DrawnNow
   FaceFitted
@@ -252,6 +253,7 @@
   Bellies
   BodyRoom
   BoxedGlass
+  Cages
   CameraHold
   CameraWay
   CameraZoom
@@ -266,6 +268,7 @@
   CumFloors
   CumGroup
   CumStyle
+  Dangles
   DpsBender
   DpsRecording
   DpsSounds
@@ -327,6 +330,7 @@
   GripState
   GripTables
   GripWork
+  HairFalls
   HairFile
   HairStrands
   Hand
@@ -365,6 +369,7 @@
   KeptPoint
   KeptStore
   KeptStrand
+  Knots
   Lean
   Leaning
   LeanMath
@@ -558,7 +563,6 @@
   ArmAnswers.cs
   Balloon.cs
   BodyView.cs
-  Cages.cs
   Carry.cs
   CharacterSigns.cs
   Climax.cs
@@ -570,7 +574,6 @@
   CumKeepSync.cs
   CumPullOut.cs
   CumStrands.cs
-  Dangle.cs
   Doings.cs
   Dps.cs
   DpsPresets.cs
@@ -603,7 +606,6 @@
   GposeScene.cs
   GposeStance.cs
   GrabTits.cs
-  HairFall.cs
   HandDemo.cs
   HandDps.cs
   HandDpsEdit.cs
@@ -624,7 +626,6 @@
   Interaction.cs
   Kiss.cs
   KissLegs.cs
-  Knot.cs
   LeadSwap.cs
   LeadWalk.cs
   LeanAgain.cs
@@ -728,9 +729,11 @@
   Watchers.cs
   WeaponFollow.cs
 5 Edges:
+  CageWindow
   CharacterStatus
   CommandWords
   CrowdList
+  DangleWindow
   DpsReset
   DpsSoundRows
   IpcFields
@@ -738,6 +741,7 @@
   PhoneButtons
   PhonePoseBar
   PickList
+  KnotRows
   PluginTip
   SharpFonts
   StateList

@@ -72,13 +72,13 @@ public sealed partial class Plugin {
                 new("face record", faceRecorder.Frame),
                 new("weapons", WeaponsNote),                 // (first: how each sits where the game's put it)
                 new("trace: start", () => { jitterWatch.LegTrace("start"); headWatch.Trace("start"); }),
-                new("hair start", HairStart),                // (first: the hair as the game left it)
+                new("hair start", hairFalls.HairStart),      // (first: the hair as the game left it)
                 new("test copy", copyForTests.Lay),
                 new("actors", LayActors),
                 new("trace: lay", () => headWatch.Trace("lay")),
                 new("balloon", ApplyBalloons),               // (first: everything after poses the body where it's drawn)
                 new("lineup: bodies", () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }),
-                new("dangle: penis", () => ApplyDangle(true)),
+                new("dangle: penis", () => dangles.ApplyDangle(true, config, balloons)),
                 new("physics", StepAndApply),
                 new("trace: physics", () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }),
                 new("crouch before hands", CrouchBeforeHands),
@@ -110,7 +110,7 @@ public sealed partial class Plugin {
                 new("trace: carry", () => { jitterWatch.LegTrace("carry"); headWatch.Trace("carry"); }),
                 new("kiss: pose", ApplyKiss),
                 new("trace: kiss", () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("pet"); }),
-                new("dangle", () => ApplyDangle(false)),
+                new("dangle", () => dangles.ApplyDangle(false, config, balloons)),
                 new("limits", ApplyJointLimits),
                 new("tipsy late", standing.PoseLate),
                 new("trace: dangle+limits", () => headWatch.Trace("dangle+limits")),
@@ -141,7 +141,7 @@ public sealed partial class Plugin {
                 new("expression capture", expressionCapture.Capture),   // (dev: your face as posed, taken before ours goes on it)
                 new("face capture", FaceCaptureFrame),       // (dev: /slappy face capture - the game's expressions, one after another, named)
                 new("faces", ApplyFaceMoods),
-                new("hair", HairEnd),                        // (the heads as posed: their hair hung from them)
+                new("hair", hairFalls.HairEnd),              // (the heads as posed: their hair hung from them)
                 new("trace: faces", () => headWatch.Trace("faces")),
                 new("mouth", openMouths.Apply),
                 new("throats", propFaces.Throats),

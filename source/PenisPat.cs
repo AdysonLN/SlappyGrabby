@@ -73,7 +73,7 @@ public sealed partial class Plugin {
         var forwardWorld = SafeNormal(Vector3.Transform(forward, turn), Vector3.UnitZ);
         Vector3 rootWorld, endWorld;
         // (a cage set up as one: from the hips out to its hole - it has no bones of its own, maybe)
-        if(CageOf(hold.Actor) is { } cage && CageHole(hold.Actor, cage, false, out var hole, out _) && CageHole(hold.Actor, new CageSetup { Hole = new Vector3(0f, -2f, 4f) }, false, out var hips, out _)) {
+        if(cages.CageOf(hold.Actor) is { } cage && cages.CageHole(hold.Actor, cage, false, out var hole, out _) && cages.CageHole(hold.Actor, new CageSetup { Hole = new Vector3(0f, -2f, 4f) }, false, out var hips, out _)) {
             rootWorld = hips;
             endWorld = hole;
         } else {

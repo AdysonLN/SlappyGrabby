@@ -57,6 +57,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly WindowSystem devWindows = new("GrabbySlappyDev");   // (the dev window: stays with the game's UI hidden)
     internal readonly SettingsWindow settingsWindow;
     private readonly OptionsWindow optionsWindow;
+    private readonly CageWindow cageWindow;
+    private readonly DangleWindow dangleWindow;
     internal readonly Window tuningWindow;
     internal readonly CharacterStatus characterStatus;
     private readonly HonorificTitle honorificTitle;
@@ -150,6 +152,10 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HeadWatch headWatch;
     private readonly FloorDebug floorDebug;
     private readonly TestCopy copyForTests;
+    private readonly HairFalls hairFalls;
+    private readonly Dangles dangles;
+    private readonly Cages cages;
+    private readonly Knots knots;
     private string hookProblem => renderOrder.Hooked ? string.Empty : "Couldn't hook into the game's rendering.\nRestart the game to fix it. If this is still here after that, a game update may have moved it.";
 
     public Plugin() {
@@ -157,11 +163,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         store = new SettingsStore(Interface.ConfigFile.FullName, SettingsToSave, SyncFileNow, line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
         scene = new Scene(kissStances, handsPosedNow);
         names = new Names(NameOf, PairOfCopy, LogActor, LogPair);
+        hairFalls = new HairFalls(actor => looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default);
         heldFaces = new HeldFaces(scene, remotes);
         facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);
         faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver));
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => actorsShown, who => RemoteFor(who)?.Crouch ?? 0f), LegsByHand, () => clock.Elapsed.TotalSeconds);
         unsafe {
+            cages = new Cages(() => mainConfig.Cages, RemoteFor, who => SceneMode && gposeSettings.TryGetValue(who, out var own) ? own : null, SettingsFor, HipFrame);
             leaning = new Leaning(crouching, scene, new(LipsClicked, who => SelfActor() is { } me && me.Address == who ? hands : RemoteFor(who)?.Hands, who => carryPosed.Contains(who) || carryCarriers.Contains(who)),
                 new(LeanLegs, CarryReachOnce, KissDone), Time);
         }
@@ -191,6 +199,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var voiceTakes = new VoiceTakes(sounds.Clips);
         soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, voiceTakes, () => propEffects!.Loops());
         var whose = new WhoseSettings(MineFor, StyleFor, PairSentNone, () => config);
+        knots = new Knots(whose);
         cumGroup = new CumGroup(mainConfig, remotes, new() { Pair = RemoteFor, Refused = TouchRefused, Allowed = PairTouchAllowed, Ident = IdentOf, Name = NameOf, NotHere = () => NoFollowHere });
         fluidLooks = new FluidLooks(whose);
         keptOwners = new KeptOwners(() => copyForTests!.Address);
@@ -232,7 +241,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, led.ContainsKey, CloneSay);
         measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, DpsHoleFor, DpsHoleWorld);
         leashPoints = new LeashPoints(whose, skinNow, measuredSpots, creatures);
-        measuredTips = new MeasuredTips(() => config.MeasuredSpots, new(PenisModeOf, who => CageOf(who) != null, who => tipFixes.TryGetValue(who, out var fix) ? fix.Delta : null,
+        measuredTips = new MeasuredTips(() => config.MeasuredSpots, new(PenisModeOf, who => cages.CageOf(who) != null, who => tipFixes.TryGetValue(who, out var fix) ? fix.Delta : null,
             who => PenisTipWorld(who, false, out var end, out var way, bare: true) && ShaftEndDrawn(who, out _, out var length) ? (end, way, length) : null));
         openMouths = new OpenMouths(whose);
         holeFits = new HoleFits(() => config.HolesFit, measuredSpots, (actor, cloud, points, which, keep) => SkinPointsNow(actor, cloud, points, which: which, keep: keep));
@@ -258,6 +267,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), AnimByOther, Who);
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
+        dangles = new Dangles(scene, lineUps, remotes, gposeStyles, new(MineFor, BalloonDangles, IsActor,
+            who => carryPosed.Contains(who) || carryCarriers.Contains(who), (who, zone) => AnyHandOn(who, zone)?.Stroking,
+            DangleHands, CarryLooseWithin, () => SceneMode, () => InPvPMatch, () => InCutscene));
         toysOnBodies = MakeToysOnBodies();
         surfaceLook = new SurfaceLook(overlay, picture, GhostHostReady, RpSpotUnder, IsStandIn);
         handleScreen = new HandleScreen(PhoneLensNow);
@@ -330,9 +342,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         devWindows.AddWindow(perfWindow);
         statsWindow = new StatsWindow(this);
         windows.AddWindow(statsWindow);
-        cageWindow = new CageWindow(this);
+        cageWindow = new CageWindow(this, cages, () => { LoadWearables(); return new(mainConfig.Cages, wearables, wearableNames); }, WornNow);
         windows.AddWindow(cageWindow);
-        dangleWindow = new DangleWindow(this);
+        dangleWindow = new DangleWindow(this, () => config);
         windows.AddWindow(dangleWindow);
         idleFaceWindow = new IdleFaceWindow(this);
         windows.AddWindow(idleFaceWindow);
@@ -406,6 +418,15 @@ public sealed partial class Plugin : IDalamudPlugin {
         NamePlates.OnPostDataUpdate += HideHiddenPlateNodes;
         AddonLifecycle.RegisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PreDraw, new[] { "_TargetCursor", "_TargetCursorGround" }, TargetArrowPreDraw);
         frameLists = MakeFrameLists();   // (last: from here on the frame runs - CodeReady)
+    }
+
+    private bool[] DangleHands(nint actor) {
+        var self = SelfActor()?.Address ?? 0;
+        var remote = actor == self ? null : RemoteFor(actor);
+        var handBusy = new bool[2];
+        for(var side = 0; side < 2; side++) handBusy[side] = signArms.ContainsKey((actor, side)) ||
+            (actor == self ? hands[side] != null : remote?.Hands[side] != null);
+        return handBusy;
     }
 
     private void OpenSettings() => settingsWindow.IsOpen = true;

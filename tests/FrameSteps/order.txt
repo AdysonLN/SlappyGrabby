@@ -17,13 +17,13 @@ Bones | timeline record | TimelineRecordFrame
 Bones | face record | faceRecorder.Frame
 Bones | weapons | WeaponsNote
 Bones | trace: start | () => { jitterWatch.LegTrace("start"); headWatch.Trace("start"); }
-Bones | hair start | HairStart
+Bones | hair start | hairFalls.HairStart
 Bones | test copy | copyForTests.Lay
 Bones | actors | LayActors
 Bones | trace: lay | () => headWatch.Trace("lay")
 Bones | balloon | ApplyBalloons
 Bones | lineup: bodies | () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }
-Bones | dangle: penis | () => ApplyDangle(true)
+Bones | dangle: penis | () => dangles.ApplyDangle(true, config, balloons)
 Bones | physics | StepAndApply
 Bones | trace: physics | () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }
 Bones | crouch before hands | CrouchBeforeHands
@@ -53,7 +53,7 @@ Bones | carried weapons | HideCarriedWeapons
 Bones | trace: carry | () => { jitterWatch.LegTrace("carry"); headWatch.Trace("carry"); }
 Bones | kiss: pose | ApplyKiss
 Bones | trace: kiss | () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("pet"); }
-Bones | dangle | () => ApplyDangle(false)
+Bones | dangle | () => dangles.ApplyDangle(false, config, balloons)
 Bones | limits | ApplyJointLimits
 Bones | tipsy late | standing.PoseLate
 Bones | trace: dangle+limits | () => headWatch.Trace("dangle+limits")
@@ -77,7 +77,7 @@ Bones | trace: finger-follow | () => headWatch.Trace("finger-follow")
 Bones | expression capture | expressionCapture.Capture
 Bones | face capture | FaceCaptureFrame
 Bones | faces | ApplyFaceMoods
-Bones | hair | HairEnd
+Bones | hair | hairFalls.HairEnd
 Bones | trace: faces | () => headWatch.Trace("faces")
 Bones | mouth | openMouths.Apply
 Bones | throats | propFaces.Throats

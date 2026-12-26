@@ -345,9 +345,9 @@ public sealed partial class Plugin {
         new("jiggle", text => jiggleSync.JiggleState(text, config), StateOut.Moves),
         new("react", text => JiggleSync.ReactState(text, config), StateOut.Looks),
         new("plaps", text => Plaps.State(text, config), StateOut.Looks),
-        new("knot", () => KnotState(config)),
+        new("knot", () => Knots.KnotState(config)),
         new("tip", text => TipState(text, config), StateOut.Looks),
-        new("cage", CageState),
+        new("cage", cages.CageState),
         new("moans", () => Voices.State(config)),
         new("faces", () => FaceMoodState(config)),
         new("idle face", () => IdleFaceState(mainConfig, phoneUp, heldFaces.Mine != 0)),
@@ -553,9 +553,9 @@ public sealed partial class Plugin {
         Part("jiggle", static (_, r, d) => JiggleSync.ReceiveJiggle(r, d));
         Part("react", static (_, r, d) => JiggleSync.ReceiveReact(r, d));
         Part("plaps", static (_, r, d) => Plaps.Receive(r, d));
-        Part("knot", static (_, r, d) => ReceiveKnot(r, d));
+        Part("knot", static (_, r, d) => Knots.ReceiveKnot(r, d));
         Part("tip", static (_, r, d) => ReceiveTip(r, d));
-        Part("cage", static (_, r, d) => ReceiveCage(r, d));
+        Part("cage", static (_, r, d) => Cages.ReceiveCage(r, d));
         Part("moans", static (_, r, d) => Voices.Receive(r, d));
         Part("faces", static (_, r, d) => ReceiveFaceMood(r, d));
         Part("idle face", static (_, r, d) => ReceiveIdleFace(r, d));

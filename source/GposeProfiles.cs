@@ -218,7 +218,7 @@ public sealed partial class Plugin {
         jiggleSync.JiggleState(text, own);
         JiggleSync.ReactState(text, own);
         Plaps.State(text, own);
-        text.Append(KnotState(own));
+        text.Append(Knots.KnotState(own));
         TipState(text, own);
         text.Append(Voices.State(own));
         text.Append(FaceMoodState(own));
@@ -239,7 +239,7 @@ public sealed partial class Plugin {
             JiggleSync.ReceiveJiggle(style, d);
             JiggleSync.ReceiveReact(style, d);
             Plaps.Receive(style, d);
-            ReceiveKnot(style, d);
+            Knots.ReceiveKnot(style, d);
             ReceiveTip(style, d);
             Voices.Receive(style, d);
             ReceiveFaceMood(style, d);

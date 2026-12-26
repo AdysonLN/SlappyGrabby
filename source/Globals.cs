@@ -42,6 +42,7 @@ global using static GrabbySlappy.OpenMouths;
 global using static GrabbySlappy.MouthSounds;
 global using static GrabbySlappy.SpotDefaults;
 global using static GrabbySlappy.ShaftBones;
+global using static GrabbySlappy.Dangles;
 global using static GrabbySlappy.ShaftPath;
 global using static GrabbySlappy.StandInBones;
 global using static GrabbySlappy.LeashPoints;

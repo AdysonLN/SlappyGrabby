@@ -283,7 +283,7 @@ public sealed partial class Plugin {
         Range("BellyDepthFrom", "BellyDepthTo", "Belly bulge: from this deep (m)", "Belly bulge: to this deep (m)", s => ref s.BellyDepthFrom, s => ref s.BellyDepthTo, 0f, BellyDeepest, 0.01f);
 
         group = "Loose limbs";
-        Choice("DangleStyle", "Loose limbs: style", s => ref s.DangleStyle, Array.ConvertAll(LooseStyles, s => s.Name));
+        Choice("DangleStyle", "Loose limbs: style", s => ref s.DangleStyle, DangleStyleNames());
         foreach(var (name, bit) in new[] { ("Head", LooseHead), ("Torso", LooseTorso), ("Hips", LooseHips), ("Arms", LooseArms), ("Hands", LooseHands), ("Fingers", LooseFingers), ("Legs", LooseLegs), ("Feet", LooseFeet), ("Tail", LooseTail), ("Penis", LoosePenis) }) {
             var slot = System.Numerics.BitOperations.TrailingZeroCount(bit);
             list.Add(IpcFlag<Settings>(group, $"dangle{name}", $"{name} loose", s => (s.DangleParts & bit) != 0, (s, v) => s.DangleParts = v ? s.DangleParts | bit : s.DangleParts & ~bit));
