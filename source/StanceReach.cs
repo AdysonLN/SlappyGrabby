@@ -73,6 +73,20 @@ internal readonly unsafe struct StanceReach {
             Left = leave?.Left == true ? null : left, Right = leave?.Left == false ? null : right
         };
 
+    /// <summary>Try the pelvis turn with the feet still pinned. Only turn the live pose if the legs fit.</summary>
+    internal void Tip(int hara, Quaternion turn) {
+        if(turn == Quaternion.Identity) return;
+        var pivot = model[hara].Position;
+        foreach(var index in Subtree(body, pose, hara)) {
+            if(index >= pose.Skeleton->Bones.Length) continue;
+            ref var bone = ref model[index];
+            bone = bone with {
+                Position = pivot + Vector3.Transform(bone.Position - pivot, turn),
+                Rotation = Quaternion.Normalize(turn * bone.Rotation)
+            };
+        }
+    }
+
     /// <summary>Parent first. Each joint turns where the moves before it have left it.</summary>
     internal void Put(ReadOnlySpan<ReachMove> moves, HashSet<int> touched) {
         foreach(ref readonly var move in moves) {

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using System.Security.Cryptography;
+using Ape.Posing;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 
 namespace GrabbySlappy.Tests;
@@ -20,6 +21,7 @@ internal static partial class Program {
     private static int failed;
     private static Headless h = null!;
     private static readonly List<string> said = [];
+    private static readonly Dictionary<int, (bool Mine, bool Theirs)> reaching = [];
     private static readonly List<(string What, bool Ok, string Saw)> held = [];
 
     private static readonly IPlayerCharacter Me = Headless.Someone("Testa Probe", 0, default), Pal = Headless.Someone("Proba Secunda", 2, default);
@@ -53,8 +55,10 @@ internal static partial class Program {
         var file = Path.Combine(Headless.Meta("Here"), "leaning.txt");
         if(args is ["write"]) { File.WriteAllLines(file, said); return 0; }
         TrialLegs();
+        KeepKneeling();
         var was = File.ReadAllLines(file);
-        foreach(var (before, now) in was.Zip(said)) Check(now.Split(" | ")[0], Near(before, now), $"{now}, and was {before}");
+        for(var i = 0; i < Math.Min(was.Length, said.Count); i++)
+            Check(said[i].Split(" | ")[0], Near(Compare(i, was[i]), Compare(i, said[i])), $"{said[i]}, and was {was[i]}");
         Check("as many as are written down", was.Length == said.Count, $"{said.Count}, {was.Length} in leaning.txt");
         foreach(var (what, ok, saw) in held) Check(what, ok, saw);
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
@@ -64,6 +68,16 @@ internal static partial class Program {
     private static void Check(string what, bool ok, string saw) {
         Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}{(ok ? "" : $": {saw}")}");
         if(!ok) failed++;
+    }
+
+    // APE can choose different legs. Check that body's supports and contact instead of its old
+    // coordinates, keeping the other body, timing and success of the lean in the comparison.
+    private static string Compare(int i, string line) {
+        if(!reaching.TryGetValue(i, out var legs)) return line;
+        var bodies = line.Split(" / ");
+        if(bodies.Length != 2) return line;
+        var end = bodies[0].LastIndexOf("leant ", StringComparison.Ordinal) + "leant ".Length;
+        return (legs.Mine ? bodies[0][..end] : bodies[0]) + (legs.Theirs ? "" : " / " + bodies[1]);
     }
 
     /// <summary>The same words, and no number off by more than the last place: another processor may round otherwise.</summary>
@@ -144,14 +158,17 @@ internal static partial class Program {
     /// <summary>The two of them, stood across from each other, and what happens to them frame by frame.</summary>
     private sealed class Two {
         internal readonly Figure Mine, Theirs;
+        internal readonly Dictionary<(Figure, string), Vector3> Standing = [];
         internal int Frame;
-        internal bool Leant;
+        internal bool Leant, LegsAsked;
         internal float Time => Frame * Dt;
 
         internal Two(float mine = 1, float theirs = 1, float apart = .5f) {
             h = Headless.Start();
             Headless.Around(Me, Pal);
             (Mine, Theirs) = (new(Me, Here, mine), new(Pal, Here + new Vector3(0, 0, apart), theirs, 180));
+            foreach(var who in new[] { Mine, Theirs })
+                foreach(var bone in new[] { "n_hara", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r" }) Standing[(who, bone)] = who.At(bone);
             h["KissCrouch"] = true;
             h["inBoneUpdate"] = true;
         }
@@ -169,10 +186,55 @@ internal static partial class Program {
             }
         }
 
-        internal void Lean(Ask ask) => Leant = Program.Lean(Mine.Address, ask);
+        internal void Lean(Ask ask) {
+            LegsAsked = ask.Legs;
+            Leant = Program.Lean(Mine.Address, ask);
+        }
     }
 
     private static Vector3 At(float x, float y, float z) => Here + new Vector3(x, y, z);
+
+    private static ReachGlide GlideOf(Figure f) => h.Call("scene.Stances.Of", f.Address) is { } stance
+        ? (ReachGlide)Headless.Field(stance.GetType(), "Glide")!.GetValue(stance)! : default;
+
+    private static void KeepKneeling() {
+        var two = new Two();
+        var ask = new Ask(At(0, .55f, .45f), -Vector3.UnitZ);
+        two.Go(15, t => t.Lean(ask));
+        two.Go(1, t => {
+            t.Lean(ask);
+            var one = GlideOf(t.Mine);
+            t.Lean(ask);
+            var twice = GlideOf(t.Mine);
+            Check("asking twice advances the legs once", one.Progress is > 0 and < 1 && twice.Progress == one.Progress,
+                $"{one.Progress} then {twice.Progress}");
+        });
+        two.Go(60, t => t.Lean(ask));
+        var held = GlideOf(two.Mine);
+        var stays = held.Progress == 1 && held.Posture.Sit.HasValue;
+        var start = two.Frame;
+        two.Go(40, t => {
+            var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (t.Frame - start + 1) * .005f);
+            t.Lean(ask with { At = Here + Vector3.Transform(ask.At - Here, yaw), Facing = Vector3.Transform(ask.Facing, yaw) });
+            var now = GlideOf(t.Mine);
+            stays &= now.Progress == 1 && now.Posture == held.Posture;
+        });
+        Check("a spot slid around within reach keeps the knees down", stays, $"{held.Posture} to {GlideOf(two.Mine).Posture}");
+    }
+
+    private static bool Supports(string what, Two two, Figure f) {
+        var glide = GlideOf(f);
+        if(glide.Progress == 0) return false;
+        var knees = glide.Posture.Sit.HasValue && glide.Progress >= .5f;
+        var unit = (two.Standing[(f, "n_hara")].Y - Here.Y) / .95f;
+        foreach(var side in new[] { "l", "r" }) {
+            var foot = (glide.Posture.Rise > 0 ? "j_asi_e_" : "j_asi_d_") + side;
+            var error = knees ? MathF.Abs(f.At("j_asi_b_" + side).Y - Here.Y - .055f * unit) : Vector3.Distance(f.At(foot), two.Standing[(f, foot)]);
+            Held($"{what}, {side}: {(knees ? "knee on the floor" : "foot planted")}", error < (knees ? .002f : .001f), $"{error * 1000:0.00} mm");
+        }
+        Held($"{what}: one glide", !glide.Releasing && (two.Frame == 15 ? glide.Progress < .5f : glide.Progress == 1), N(glide.Progress));
+        return true;
+    }
 
     private static void HandOverKneel() {
         var copy = Headless.Someone(Me.Name.TextValue, 201, default);
@@ -197,7 +259,15 @@ internal static partial class Program {
         void Case(string what, Two two, Action<Action<string>> play) {
             bits = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             string Bones(Figure f) => string.Join(" ", new[] { "n_hara", "j_sebo_c", "j_kao", "j_asi_b_l", "j_asi_d_l", "j_te_r" }.Select(b => N(f.At(b) - Here))) + " lips " + N(f.Lip() - Here);
-            play(when => said.Add($"{what}, {when} | {(two.Leant ? "leant" : "not leant")} {Bones(two.Mine)} / {Bones(two.Theirs)}"));
+            play(when => {
+                var name = $"{what}, {when}";
+                if(!show && two.LegsAsked && two.Frame > 1) {
+                    var mine = Supports(name, two, two.Mine);
+                    var theirs = Supports($"{name}, the other", two, two.Theirs);
+                    if(mine || theirs) reaching.Add(said.Count, (mine, theirs));
+                }
+                said.Add($"{name} | {(two.Leant ? "leant" : "not leant")} {Bones(two.Mine)} / {Bones(two.Theirs)}");
+            });
             if(show) said.Add($"{what} | bits {Convert.ToHexString(bits.GetHashAndReset())[..16]}");
         }
         void Through(string what, Two two, Action<Two> pose, int frames = 150, Action<string>? then = null) => Case(what, two, note => {
@@ -297,6 +367,7 @@ internal static partial class Program {
             var two = new Two(mine, theirs);
             Through(what, two, t => {
                 h["kissPosed"] = false;
+                t.LegsAsked = legs;
                 h.Call("KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), new Vector2(4 * MathF.Sin(t.Frame * .1f), 0), legs);
                 t.Leant = (bool)h.Get("kissPosed")!;
             }, then: w => Held($"{w}: their mouths meet", Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) < .03f, $"{Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) * 1000:0} mm apart"));
