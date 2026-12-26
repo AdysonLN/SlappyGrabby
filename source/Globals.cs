@@ -6,3 +6,6 @@ global using static GrabbySlappy.MeasuredBodies;
 global using static GrabbySlappy.PenisMeasure;
 global using static GrabbySlappy.SoundEngine;
 global using static GrabbySlappy.SoundClips;
+global using static GrabbySlappy.PlainMath;
+global using static GrabbySlappy.BoneMath;
+global using static GrabbySlappy.FaceMath;

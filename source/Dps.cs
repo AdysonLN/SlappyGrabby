@@ -1485,7 +1485,6 @@ public sealed partial class Plugin {
 
     // by character: its shaft's joints as we left them this frame - and what's done to them after that, as measured
     private readonly Dictionary<nint, (int Frame, hkQsTransformf[] Joints, float[] Kept)> dpsLeft = ByAddress.Map<(int Frame, hkQsTransformf[] Joints, float[] Kept)>();
-    internal static Quaternion DpsQ(hkQsTransformf t) => new(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W);
     private readonly Dictionary<nint, DpsAfter> dpsAfter = ByAddress.Map<DpsAfter>();
 
     private unsafe void DpsLeftAs(nint from, hkaPose* pose, int[] chain, float[] kept) {
@@ -1616,10 +1615,6 @@ public sealed partial class Plugin {
     private System.Text.StringBuilder? dpsLog;
     private long dpsLogUntil;
     private nint dpsLogWho;
-
-    internal static string LogN(float v) => v.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
-    internal static string LogV(Vector3 v) => $"[{LogN(v.X)},{LogN(v.Y)},{LogN(v.Z)}]";
-    internal static string LogQ(Quaternion q) => $"[{LogN(q.X)},{LogN(q.Y)},{LogN(q.Z)},{LogN(q.W)}]";
 
     private bool DpsLogging(nint from, nint on) => dpsLog != null && dpsLog.Length < 2_000_000 && (dpsLogWho == 0 || from == dpsLogWho || on == dpsLogWho);
 

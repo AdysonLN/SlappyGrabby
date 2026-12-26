@@ -770,13 +770,6 @@ public sealed partial class Plugin {
 
     internal static Vector3 Horizontal(Vector3 v) => new(v.X, 0, v.Z);
 
-    internal static float TurnToward(float from, float to, float most) {
-        var d = to - from;
-        while(d > MathF.PI) d -= 2 * MathF.PI;
-        while(d < -MathF.PI) d += 2 * MathF.PI;
-        return from + Math.Clamp(d, -most, most);
-    }
-
     /// <summary>Draws each led one where they're led (or blending back to where they are), walking the right way.</summary>
     private unsafe void StepLed(float dt) {
         if(led.Count == 0) return;

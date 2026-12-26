@@ -632,24 +632,6 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>Unit a turned toward unit b by this much of the way (0..1) - straight opposite: over toward <paramref name="over"/>.</summary>
-    internal static Vector3 Slerp(Vector3 a, Vector3 b, float t, Vector3 over) {
-        t = Math.Clamp(t, 0f, 1f);
-        var dot = Math.Clamp(Vector3.Dot(a, b), -1f, 1f);
-        var angle = MathF.Acos(dot);
-        if(angle < 1e-4f) return a;
-        if(angle > MathF.PI - 1e-3f) {
-            // (straight opposite: turned over toward the upper body)
-            var perp = Vector3.Cross(a, over);
-            if(perp.LengthSquared() < 1e-6f) perp = MathF.Abs(a.X) < 0.9f ? Vector3.Cross(a, Vector3.UnitX) : Vector3.Cross(a, Vector3.UnitZ);
-            var turned = Vector3.Transform(a, Quaternion.CreateFromAxisAngle(Vector3.Normalize(perp), angle * t));
-            if(Vector3.Dot(turned, over) < 0f) turned = Vector3.Transform(a, Quaternion.CreateFromAxisAngle(Vector3.Normalize(perp), -angle * t));
-            return Vector3.Normalize(turned);
-        }
-        var sin = MathF.Sin(angle);
-        return Vector3.Normalize(a * (MathF.Sin((1 - t) * angle) / sin) + b * (MathF.Sin(t * angle) / sin));
-    }
-
     /// <summary>A way the soft shaft and the balls move: how stiff (1/s²), how quickly it settles (0 bouncy - 1 no
     /// bounce), how much the body speeding up swings it, how far it hangs; the balls the same, and how far they go (m).</summary>
     internal readonly record struct SwingProfile(float Stiff, float Ratio, float Inertia, float Hang, float BallStiff, float BallRatio, float BallInertia, float BallMost);

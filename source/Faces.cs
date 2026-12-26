@@ -960,31 +960,6 @@ public sealed partial class Plugin {
         return set;
     }
 
-    internal static Vector3 V(FFXIVClientStructs.Havok.Common.Base.Math.Vector.hkVector4f v) => new(v.X, v.Y, v.Z);
-    internal static Quaternion Q(FFXIVClientStructs.Havok.Common.Base.Math.Quaternion.hkQuaternionf q) => new(q.X, q.Y, q.Z, q.W);
-
-    internal static (Vector3 At, Quaternion Turn, Vector3 Size) Relative(hkQsTransformf parent, hkQsTransformf child) {
-        var pTurn = Quaternion.Conjugate(Q(parent.Rotation));
-        var pSize = V(parent.Scale);
-        var at = Vector3.Transform(V(child.Translation) - V(parent.Translation), pTurn);
-        var size = V(child.Scale);
-        if(MathF.Abs(pSize.X) > 1e-5f && MathF.Abs(pSize.Y) > 1e-5f && MathF.Abs(pSize.Z) > 1e-5f) { at /= pSize; size /= pSize; }
-        return (at, Quaternion.Normalize(pTurn * Q(child.Rotation)), size);
-    }
-
-    internal static hkQsTransformf Compose(hkQsTransformf parent, (Vector3 At, Quaternion Turn, Vector3 Size) local) {
-        var pTurn = Q(parent.Rotation);
-        var pSize = V(parent.Scale);
-        var at = V(parent.Translation) + Vector3.Transform(local.At * pSize, pTurn);
-        var turn = Quaternion.Normalize(pTurn * local.Turn);
-        var size = pSize * local.Size;
-        var r = parent;
-        r.Translation.X = at.X; r.Translation.Y = at.Y; r.Translation.Z = at.Z;
-        r.Rotation.X = turn.X; r.Rotation.Y = turn.Y; r.Rotation.Z = turn.Z; r.Rotation.W = turn.W;
-        r.Scale.X = size.X; r.Scale.Y = size.Y; r.Scale.Z = size.Z;
-        return r;
-    }
-
     private static readonly (string Bone, float Share)[] TongueLiftShares = { ("j_f_bero_01", 0.6f), ("j_f_bero_02", 0.3f), ("j_f_bero_03", 0.1f) };
 
     /// <summary>The DPS window's Facial expressions section.</summary>

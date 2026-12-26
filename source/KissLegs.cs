@@ -74,11 +74,6 @@ public sealed partial class Plugin {
         public float Aside;                  // (how far to its side the hip's joint is)
     }
 
-    internal static Vector2 Pitch(float angle, Vector2 v) {   // (a positive angle: forward and down)
-        float c = MathF.Cos(angle), s = MathF.Sin(angle);
-        return new Vector2(c * v.X + s * v.Y, -s * v.X + c * v.Y);
-    }
-
     internal static float Wrap(float a) => a - MathF.Tau * MathF.Floor((a + MathF.PI) / MathF.Tau);
 
     internal static void SideBody(in KissSide b, Vector2 hips, ReadOnlySpan<float> ang, Span<Vector2> p, out float total) {

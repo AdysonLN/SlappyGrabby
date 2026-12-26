@@ -1,0 +1,116 @@
+using System;
+using System.Numerics;
+
+namespace GrabbySlappy;
+
+// The maths everybody calls: numbers, directions and turns, nothing of the game's in it. Used by name alone (Globals.cs).
+// What it gives is held by tests/PlainMath.
+internal static class PlainMath {
+    internal static Vector3 SafeNormal(Vector3 v, Vector3 fallback) =>
+        v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : fallback;
+
+    internal static float SmoothStep(float x) => x * x * (3 - 2 * x);
+
+    internal static float AngleDelta(float a, float b) {
+        var delta = (a - b) % MathF.Tau;
+        if(delta > MathF.PI) delta -= MathF.Tau;
+        if(delta < -MathF.PI) delta += MathF.Tau;
+        return delta;
+    }
+
+    internal static float WrapDegrees(float degrees) {
+        var wrapped = (degrees + 180f) % 360f;
+        if(wrapped < 0) wrapped += 360f;
+        return wrapped - 180f;
+    }
+
+    internal static float TurnToward(float from, float to, float most) {
+        var d = to - from;
+        while(d > MathF.PI) d -= 2 * MathF.PI;
+        while(d < -MathF.PI) d += 2 * MathF.PI;
+        return from + Math.Clamp(d, -most, most);
+    }
+
+    internal static Vector2 Pitch(float angle, Vector2 v) {   // (a positive angle: forward and down)
+        float c = MathF.Cos(angle), s = MathF.Sin(angle);
+        return new Vector2(c * v.X + s * v.Y, -s * v.X + c * v.Y);
+    }
+
+    /// <summary>The shortest turn taking direction <paramref name="from"/> to <paramref name="to"/>.</summary>
+    internal static Quaternion FromTo(Vector3 from, Vector3 to) {
+        if(from.LengthSquared() < 1e-10f || to.LengthSquared() < 1e-10f) return Quaternion.Identity;
+        from = Vector3.Normalize(from); to = Vector3.Normalize(to);
+        var dot = Vector3.Dot(from, to);
+        if(dot > 0.99999f) return Quaternion.Identity;
+        if(dot < -0.99999f) {
+            var axis = Vector3.Cross(from, Vector3.UnitX);
+            if(axis.LengthSquared() < 1e-6f) axis = Vector3.Cross(from, Vector3.UnitY);
+            return Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.PI);
+        }
+        var cross = Vector3.Cross(from, to);
+        return Quaternion.Normalize(new Quaternion(cross, 1 + dot));
+    }
+
+    /// <summary>The turn taking one frame (fingers, palm facing) onto another - both at once.</summary>
+    internal static Quaternion TurnFrame(Vector3 fromFingers, Vector3 fromFacing, Vector3 toFingers, Vector3 toFacing) {
+        static Matrix4x4 Basis(Vector3 f, Vector3 n) {
+            n = Vector3.Normalize(n);
+            f = SafeNormal(f - n * Vector3.Dot(f, n), SafeNormal(Vector3.Cross(n, Vector3.UnitX), Vector3.UnitY));
+            var s = Vector3.Cross(f, n);
+            return new Matrix4x4(f.X, f.Y, f.Z, 0, n.X, n.Y, n.Z, 0, s.X, s.Y, s.Z, 0, 0, 0, 0, 1);
+        }
+        var from = Basis(fromFingers, fromFacing);
+        var to = Basis(toFingers, toFacing);
+        var turn = Matrix4x4.Transpose(from) * to;
+        return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(turn));
+    }
+
+    /// <summary>A direction turned part of the way (0..1) round to another - along the arc between them, so its length and
+    /// its sweep stay even for one nearly opposite (round the given axis then).</summary>
+    internal static Vector3 TurnToward(Vector3 from, Vector3 to, float share, Vector3 axisIfOpposite) {
+        if(from.LengthSquared() < 1e-8f || to.LengthSquared() < 1e-8f) return to;
+        from = Vector3.Normalize(from);
+        to = Vector3.Normalize(to);
+        var angle = MathF.Acos(Math.Clamp(Vector3.Dot(from, to), -1f, 1f));
+        if(angle < 1e-3f || share >= 1) return to;
+        var axis = Vector3.Cross(from, to);
+        if(axis.LengthSquared() < 1e-5f) axis = axisIfOpposite - from * Vector3.Dot(axisIfOpposite, from);
+        if(axis.LengthSquared() < 1e-8f) return to;
+        return Vector3.Normalize(Vector3.Transform(from, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), angle * Math.Clamp(share, 0f, 1f))));
+    }
+
+    /// <summary>Unit a turned toward unit b by this much of the way (0..1) - straight opposite: over toward <paramref name="over"/>.</summary>
+    internal static Vector3 Slerp(Vector3 a, Vector3 b, float t, Vector3 over) {
+        t = Math.Clamp(t, 0f, 1f);
+        var dot = Math.Clamp(Vector3.Dot(a, b), -1f, 1f);
+        var angle = MathF.Acos(dot);
+        if(angle < 1e-4f) return a;
+        if(angle > MathF.PI - 1e-3f) {
+            // (straight opposite: turned over toward the upper body)
+            var perp = Vector3.Cross(a, over);
+            if(perp.LengthSquared() < 1e-6f) perp = MathF.Abs(a.X) < 0.9f ? Vector3.Cross(a, Vector3.UnitX) : Vector3.Cross(a, Vector3.UnitZ);
+            var turned = Vector3.Transform(a, Quaternion.CreateFromAxisAngle(Vector3.Normalize(perp), angle * t));
+            if(Vector3.Dot(turned, over) < 0f) turned = Vector3.Transform(a, Quaternion.CreateFromAxisAngle(Vector3.Normalize(perp), -angle * t));
+            return Vector3.Normalize(turned);
+        }
+        var sin = MathF.Sin(angle);
+        return Vector3.Normalize(a * (MathF.Sin((1 - t) * angle) / sin) + b * (MathF.Sin(t * angle) / sin));
+    }
+
+    /// <summary>A turn, taken this many times over (0: none).</summary>
+    internal static Quaternion ScaleTurn(Quaternion q, float by) {
+        q = Quaternion.Normalize(q);
+        if(q.W < 0) q = new Quaternion(-q.X, -q.Y, -q.Z, -q.W);
+        var axis = new Vector3(q.X, q.Y, q.Z);
+        var s = axis.Length();
+        if(s < 1e-6f || by <= 0f) return Quaternion.Identity;
+        var angle = 2f * MathF.Atan2(s, q.W) * by;
+        return Quaternion.CreateFromAxisAngle(axis / s, angle);
+    }
+
+    // ---------------------------------------------------------------- as text, for a recording
+
+    internal static string LogN(float v) => v.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+    internal static string LogV(Vector3 v) => $"[{LogN(v.X)},{LogN(v.Y)},{LogN(v.Z)}]";
+    internal static string LogQ(Quaternion q) => $"[{LogN(q.X)},{LogN(q.Y)},{LogN(q.Z)},{LogN(q.W)}]";
+}

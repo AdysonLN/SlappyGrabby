@@ -17,9 +17,6 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     // ---------------------------------------------------------------- what Customize+ & co do after us
 
-    internal static Matrix4x4 ToMatrix(Vector3 at, Quaternion turn, Vector3 scale) =>
-        Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at);
-
     /// <summary>Bone update (end): the bones as we leave them, to compare with how they're drawn.</summary>
     private unsafe void RecordPre(nint actor) {
         var pose = Pose(actor, out _);

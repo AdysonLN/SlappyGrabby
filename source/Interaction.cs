@@ -749,9 +749,6 @@ public sealed partial class Plugin {
         }
     }
 
-    internal static Vector3 SafeNormal(Vector3 v, Vector3 fallback) =>
-        v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : fallback;
-
     /// <summary>From world space into the character's model space (for a direction or a move).</summary>
     internal static Vector3 ToModel(Vector3 world, Target t) =>
         Vector3.Transform(world, Quaternion.Inverse(t.RootRotation)) / new Vector3(

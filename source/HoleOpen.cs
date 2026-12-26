@@ -296,6 +296,6 @@ public sealed partial class Plugin {
 
 internal sealed partial class Rig {
     // (the hip bone's directions as the shapes have them, against its own - and how big; none: it hasn't the bones)
-    internal (Plugin.M3 Turn, float Big)? HoleFit;
+    internal (FaceMath.M3 Turn, float Big)? HoleFit;
     internal bool HolesLooked;
 }

@@ -1290,34 +1290,6 @@ public sealed partial class Plugin {
         return bone.EndsWith("_l", StringComparison.Ordinal) ? 0 : bone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
     }
 
-    /// <summary>The turn taking one frame (fingers, palm facing) onto another - both at once.</summary>
-    internal static Quaternion TurnFrame(Vector3 fromFingers, Vector3 fromFacing, Vector3 toFingers, Vector3 toFacing) {
-        static Matrix4x4 Basis(Vector3 f, Vector3 n) {
-            n = Vector3.Normalize(n);
-            f = SafeNormal(f - n * Vector3.Dot(f, n), SafeNormal(Vector3.Cross(n, Vector3.UnitX), Vector3.UnitY));
-            var s = Vector3.Cross(f, n);
-            return new Matrix4x4(f.X, f.Y, f.Z, 0, n.X, n.Y, n.Z, 0, s.X, s.Y, s.Z, 0, 0, 0, 0, 1);
-        }
-        var from = Basis(fromFingers, fromFacing);
-        var to = Basis(toFingers, toFacing);
-        var turn = Matrix4x4.Transpose(from) * to;
-        return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(turn));
-    }
-
-    /// <summary>A direction turned part of the way (0..1) round to another - along the arc between them, so its length and
-    /// its sweep stay even for one nearly opposite (round the given axis then).</summary>
-    internal static Vector3 TurnToward(Vector3 from, Vector3 to, float share, Vector3 axisIfOpposite) {
-        if(from.LengthSquared() < 1e-8f || to.LengthSquared() < 1e-8f) return to;
-        from = Vector3.Normalize(from);
-        to = Vector3.Normalize(to);
-        var angle = MathF.Acos(Math.Clamp(Vector3.Dot(from, to), -1f, 1f));
-        if(angle < 1e-3f || share >= 1) return to;
-        var axis = Vector3.Cross(from, to);
-        if(axis.LengthSquared() < 1e-5f) axis = axisIfOpposite - from * Vector3.Dot(axisIfOpposite, from);
-        if(axis.LengthSquared() < 1e-8f) return to;
-        return Vector3.Normalize(Vector3.Transform(from, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), angle * Math.Clamp(share, 0f, 1f))));
-    }
-
     /// <summary>The skin round a spot (the skin points round the hand, your model space): its facing averaged over
     /// <paramref name="radius"/>, the way it curves most (round an arm / a thigh) and how rounded it is there (0 flat .. 1).</summary>
     // (only what faces the side `outward` is on: the skin round a spot goes on round a hem or a collar's edge onto the
@@ -2050,21 +2022,6 @@ public sealed partial class Plugin {
         var palmAxis = Vector3.Normalize(palmFace);
         var apart = MathF.Atan2(Vector3.Dot(Vector3.Cross(armWay, meant), palmAxis), Vector3.Dot(armWay, meant));
         return SafeNormal(Vector3.Transform(armWay, Quaternion.CreateFromAxisAngle(palmAxis, apart * sure)), fingerWay);
-    }
-
-    /// <summary>The shortest turn taking direction <paramref name="from"/> to <paramref name="to"/>.</summary>
-    internal static Quaternion FromTo(Vector3 from, Vector3 to) {
-        if(from.LengthSquared() < 1e-10f || to.LengthSquared() < 1e-10f) return Quaternion.Identity;
-        from = Vector3.Normalize(from); to = Vector3.Normalize(to);
-        var dot = Vector3.Dot(from, to);
-        if(dot > 0.99999f) return Quaternion.Identity;
-        if(dot < -0.99999f) {
-            var axis = Vector3.Cross(from, Vector3.UnitX);
-            if(axis.LengthSquared() < 1e-6f) axis = Vector3.Cross(from, Vector3.UnitY);
-            return Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.PI);
-        }
-        var cross = Vector3.Cross(from, to);
-        return Quaternion.Normalize(new Quaternion(cross, 1 + dot));
     }
 
     /// <summary>The palm's facing (model space), from the knuckles: out of the palm, the way the fingers curl.</summary>
@@ -3732,18 +3689,6 @@ public sealed partial class Plugin {
         }
     }
 
-    internal static hkQsTransformf Blend(hkQsTransformf a, hkQsTransformf b, float t) {
-        var result = b;
-        var at = Vector3.Lerp(ToVector(a.Translation), ToVector(b.Translation), t);
-        var turn = Quaternion.Slerp(new Quaternion(a.Rotation.X, a.Rotation.Y, a.Rotation.Z, a.Rotation.W),
-            new Quaternion(b.Rotation.X, b.Rotation.Y, b.Rotation.Z, b.Rotation.W), t);
-        var scale = Vector3.Lerp(ToVector(a.Scale), ToVector(b.Scale), t);
-        result.Translation.X = at.X; result.Translation.Y = at.Y; result.Translation.Z = at.Z;
-        result.Rotation.X = turn.X; result.Rotation.Y = turn.Y; result.Rotation.Z = turn.Z; result.Rotation.W = turn.W;
-        result.Scale.X = scale.X; result.Scale.Y = scale.Y; result.Scale.Z = scale.Z;
-        return result;
-    }
-
     /// <summary>Bends a finger: each joint turns toward the palm side by <paramref name="degrees"/>, carrying the rest.</summary>
     internal static unsafe void Curl(Body body, hkaPose* pose, string[] joints, Vector3 palmNormal, float degrees, HashSet<int> touched) {
         if(MathF.Abs(degrees) < 0.01f) return;
@@ -3760,8 +3705,6 @@ public sealed partial class Plugin {
             RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), degrees * MathF.PI / 180), touched);
         }
     }
-
-    internal static float SmoothStep(float x) => x * x * (3 - 2 * x);
 
     /// <summary>Test mode: the arm, the target and the palm's facing drawn over the game.</summary>
     private void DrawHandDebug() {

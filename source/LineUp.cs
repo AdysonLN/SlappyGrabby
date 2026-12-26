@@ -505,17 +505,4 @@ public sealed partial class Plugin {
         var shift = Vector3.Transform(Vector3.Transform(moved, boneTurn) * rootScale, rootTurn);
         return float.IsFinite(shift.X + shift.Y + shift.Z) && shift.Length() < 0.1f ? shift : Vector3.Zero;
     }
-
-    internal static float AngleDelta(float a, float b) {
-        var delta = (a - b) % MathF.Tau;
-        if(delta > MathF.PI) delta -= MathF.Tau;
-        if(delta < -MathF.PI) delta += MathF.Tau;
-        return delta;
-    }
-
-    internal static float WrapDegrees(float degrees) {
-        var wrapped = (degrees + 180f) % 360f;
-        if(wrapped < 0) wrapped += 360f;
-        return wrapped - 180f;
-    }
 }
