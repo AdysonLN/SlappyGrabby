@@ -5,12 +5,13 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using static GrabbySlappy.IpcFields;
 
 namespace GrabbySlappy;
 
-// IPC: what can be set over it - an actor's GPose settings, a carry's, a leash's... Each kind of thing has the one list of
-// fields: its schema, what it's set to now and what's set are all made from that list, so none can say other than the rest.
-public sealed partial class Plugin {
+/// <summary>IPC: what can be set over it - an actor's GPose settings, a carry's, a leash's... Each kind of thing has the one list of
+/// fields: its schema, what it's set to now and what's set are all made from that list, so none can say other than the rest.</summary>
+internal static class IpcFields {
     internal delegate ref bool FlagOf(Settings s);
     internal delegate ref int WholeOf(Settings s);
     internal delegate ref float NumberOf(Settings s);
@@ -88,7 +89,10 @@ public sealed partial class Plugin {
             return found;
         } catch(JsonException) { return null; }
     }
+}
 
+// The lists themselves: they go by what each feature has to pick from.
+public sealed partial class Plugin {
     // ---------------------------------------------------------------- an actor's GPose settings
 
     private IpcField<Settings>[]? ipcProfileFields;

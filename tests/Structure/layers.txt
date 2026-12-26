@@ -634,6 +634,7 @@
   CommandWords
   DpsReset
   DpsSoundRows
+  IpcFields
   PluginTip
   SharpFonts
   StateTrim

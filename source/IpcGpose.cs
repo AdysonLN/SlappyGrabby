@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using Dalamud.Plugin.Ipc;
+using static GrabbySlappy.IpcFields;
 
 namespace GrabbySlappy;
 
