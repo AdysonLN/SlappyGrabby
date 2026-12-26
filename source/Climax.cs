@@ -698,7 +698,7 @@ public sealed partial class Plugin {
                     if(p.At.Y <= p.Floor + 0.001f || now - p.Since > 4) {
                         p.Lay = SafeNormal(new Vector3(p.Speed.X, 0, p.Speed.Z), Vector3.UnitZ);
                         p.At = new Vector3(p.At.X, p.Floor + 0.0012f, p.At.Z);
-                        if(floorDebugOn) floorLandings.Enqueue(("shot", p.At, p.Floor));
+                        Landed("shot", p.At, p.Floor);
                         p.Stage = 2;
                         p.Since = now;
                     }

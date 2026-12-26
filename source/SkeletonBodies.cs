@@ -120,8 +120,8 @@ internal static unsafe partial class Skeletons {
     internal static readonly WrittenOn<Written> looseWritten = new();   // (static: RotateSubtree keeps it up to date)
     internal static readonly WrittenOn<Written> leashFaceWritten = new();
 
-    internal static int frozenStartsNow;   // (this frame: bones put back as the game had them, its pose not renewed)
-    internal static int frozenAfterOthersNow;   // (the same, the bone changed after us last frame - Customize+ & co)
+    private static int frozenStartsNow;   // (this frame: bones put back as the game had them, its pose not renewed)
+    private static int frozenAfterOthersNow;   // (the same, the bone changed after us last frame - Customize+ & co)
     private static (int Found, int Missed) jiggleCounts;
 
     /// <summary>How often StartOf found the jiggle still on a bone, and how often that alone told it from a new pose.</summary>
@@ -129,6 +129,21 @@ internal static unsafe partial class Skeletons {
         var counts = jiggleCounts;
         jiggleCounts = default;
         return counts;
+    }
+
+    // (the head watch reads them first, the finger watch takes them)
+    internal static (int Starts, int AfterOthers) FrozenStarts => (frozenStartsNow, frozenAfterOthersNow);
+
+    internal static (int Starts, int AfterOthers) TakeFrozenStarts() {
+        var counts = FrozenStarts;
+        frozenStartsNow = frozenAfterOthersNow = 0;
+        return counts;
+    }
+
+    private static hkQsTransformf FrozenStart(in Written last, bool afterOthers) {
+        if(afterOthers) frozenAfterOthersNow++;
+        else frozenStartsNow++;
+        return last.Base;
     }
 
     /// <summary>Where to start from: the bone as the game posed it - or, if the game didn't pose it again since our
@@ -144,17 +159,17 @@ internal static unsafe partial class Skeletons {
             current = jiggled.Base;
         }
         if(body.Last.TryGetValue(index, out var last) && last.Valid) {
-            if(Same(current, last.Result)) { frozenStartsNow++; return last.Base; }
+            if(Same(current, last.Result)) return FrozenStart(last, false);
             // (near, not exactly: a bone the game didn't animate again is worked out again from its parent - the same to a
             // hair, not to the bit)
-            if(Near(current, last.Result)) { frozenAfterOthersNow++; return last.Base; }
+            if(Near(current, last.Result)) return FrozenStart(last, true);
             // (not posed again by the game since, but changed after us - Customize+ & co: still last frame's bone, as it
             // was drawn. Taken as a new pose from the game, our change went on twice every other frame - the fingers
             // (posed on top of what they're given) shook)
             // (written last frame only: drawn since without our change, that's just the animation going slowly - and an arm taken up again a
             // second later began a frame where it had been then: the shoulder flicked as a slap set off)
             var drawn = renderFrame - last.Frame <= 1 ? body.Drawn : null;
-            if(drawn != null && index < drawn.Length && Near(current, drawn[index])) { frozenAfterOthersNow++; return last.Base; }
+            if(drawn != null && index < drawn.Length && Near(current, drawn[index])) return FrozenStart(last, true);
         }
         return current;
     }

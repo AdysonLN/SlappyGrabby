@@ -14,14 +14,25 @@ public sealed partial class Plugin {
     internal nint testClone => testCopy.Address;
     private Own testCopy = Own.None;
     private bool testCloneDrawn;
-    internal string testCloneNote = string.Empty;
-    internal float TestCloneDistance = 0.6f;
-    internal int TestCloneSpot;   // 0 in front facing you, 1 in front facing away, 2 on your left facing you, 3 on your right facing you
+    internal string testCloneNote { get; private set; } = string.Empty;
+    private float TestCloneDistance = 0.6f;
+    private int TestCloneSpot;   // 0 in front facing you, 1 in front facing away, 2 on your left facing you, 3 on your right facing you
     internal static readonly string[] TestCloneSpots = { "In front, facing you", "In front, back to you", "On your left, facing you", "On your right, facing you" };
-    internal int TestCloneLying;   // 0 standing, 1 on its back, 2 on its stomach
+    private int TestCloneLying;   // 0 standing, 1 on its back, 2 on its stomach
     internal static readonly string[] TestCloneLyings = { "Standing", "On its back", "On its stomach" };
-    internal Vector3 TestCloneOffset;   // (moved: cm - its left (+X), up (+Y), forward (+Z), as it faces)
-    internal Vector3 TestCloneTurn;     // (turned: degrees - tipped forward / back (X), turned (Y), rolled (Z) - round its feet)
+    private Vector3 TestCloneOffset;   // (moved: cm - its left (+X), up (+Y), forward (+Z), as it faces)
+    private Vector3 TestCloneTurn;     // (turned: degrees - tipped forward / back (X), turned (Y), rolled (Z) - round its feet)
+
+    internal (int Spot, float Distance, int Lying) TestClonePlacement => (TestCloneSpot, TestCloneDistance, TestCloneLying);
+    internal (Vector3 Offset, Vector3 Turn) TestCloneAdjustment => (TestCloneOffset, TestCloneTurn);
+
+    internal void PlaceTestClone(int spot, float distance) {
+        (TestCloneSpot, TestCloneDistance) = (spot, distance);
+        PlaceTestClone();
+    }
+
+    internal void SetTestCloneLying(int lying) => TestCloneLying = lying;
+    internal void AdjustTestClone(Vector3 offset, Vector3 turn) => (TestCloneOffset, TestCloneTurn) = (offset, turn);
 
     /// <summary>(The bone update, first) the copy laid down as set: its whole model tipped over round its feet and raised
     /// off the floor by its body's thickness - head away from you. Everything else (hands, the skin, the shots) goes by
@@ -50,9 +61,12 @@ public sealed partial class Plugin {
         skeleton->Transform.Rotation = turn;
     }
 
-    internal ushort testCloneAnim;   // (the animation it's locked into: 0 - none, its own)
-    internal bool testCloneFrozen;   // (its animation stopped where it is)
+    private ushort testCloneAnim;   // (the animation it's locked into: 0 - none, its own)
+    internal bool testCloneFrozen { get; private set; }   // (its animation stopped where it is)
     private bool testCloneWasFrozen;
+
+    internal bool TestCloneLocked => testCloneAnim != 0;
+    internal void SetTestCloneFrozen(bool frozen) => testCloneFrozen = frozen;
 
     /// <summary>(Every frame) the copy's animation held still - every one it plays, at no speed - or let run again.</summary>
     private unsafe void FreezeTestClone() {
@@ -66,7 +80,7 @@ public sealed partial class Plugin {
     /// <summary>The copy locked into the animation you're in now (standing, sat, an emote's loop...): it stays in it
     /// whatever you do after, till it's let go.</summary>
     internal unsafe void LockTestCloneAnim() {
-        if(!ObjectAlive(testClone) || Objects.LocalPlayer is not { } self) return;
+        if(!Presence.Has(testClone) || Objects.LocalPlayer is not { } self) return;
         var mine = ((CharacterStruct*)self.Address)->Timeline.TimelineSequencer.GetSlotTimeline(0);
         if(mine == 0) { testCloneNote = "no animation of yours to copy"; return; }
         var copy = (CharacterStruct*)testClone;
@@ -78,12 +92,13 @@ public sealed partial class Plugin {
 
     internal unsafe void FreeTestCloneAnim() {
         testCloneAnim = 0;
-        if(!ObjectAlive(testClone)) return;
+        if(!Presence.Has(testClone)) return;
         ((CharacterStruct*)testClone)->Timeline.BaseOverride = 0;
         testCloneNote = "animation let go";
     }
 
-    internal unsafe void SpawnTestClone() {
+    internal unsafe void SpawnTestClone(bool standingInFront = false) {
+        if(standingInFront) TestCloneSpot = TestCloneLying = 0;
         RemoveTestClone();
         if(Objects.LocalPlayer is not { } self) { testCloneNote = "no character"; return; }
         if(ownObjects.Make(out var clone) is not { } own) { testCloneNote = "no free slot for a copy"; return; }

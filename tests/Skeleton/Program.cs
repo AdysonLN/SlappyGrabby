@@ -117,8 +117,8 @@ internal static unsafe partial class Program {
     private static Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter? me;
 
     /// <summary>Somebody there and drawn: a body, and what's hung on one of its bones.</summary>
-    private static nint Drawn(Place body, Place hung, short on, bool self = false) => Drawn(body, hung, on, out _);
-    private static nint Drawn(Place body, Place hung, short on, out Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter one) {
+    private static nint Drawn(Place body, Place hung, short on, bool self = false) => Drawn(body, hung, on, out _, self);
+    private static nint Drawn(Place body, Place hung, short on, out Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter one, bool self = false) {
         one = Headless.Someone("Testb Probe", 1, default);
         if(self) Headless.Around(one); else Headless.Around(Me, one);
         return Dressed(one.Address, body, hung, on);
@@ -289,6 +289,27 @@ internal static unsafe partial class Program {
             var frames = h.Get("faceRecordFrames");
             return (h.Get("faceRecord") == null && frames is 0L && said.Count == 1 && said[0].Contains("writing failed - disk full"),
                 $"{frames} frames, {string.Join(" / ", said)}");
+        });
+        Case("pose record: the hand taken after the command but before the first frame is in both halves", () => {
+            var body = new Place(2).Make(Chain(1, 0, "n_root", "j_kao"));
+            var who = Drawn(body, new Place(1).Make(Chain(1, 0, "j_f_ago")), 1);
+            Phase();
+            Call("PoseRecordCommand", "one");
+            var type = Of("Plugin+PoseRecorder");
+            var now = type.GetProperty("Now", Headless.Any)!;
+            var recording = now.GetValue(null)!;
+            var hands = (Array)h.Get("handsOwn")!;
+            try {
+                hands.SetValue(Headless.New("HandHold", ("Actor", who)), 0);
+                type.GetMethod("Before", Headless.Any)!.Invoke(recording, null);
+                body.Pose->ModelPose.Data[0].Translation.Y = 2;
+                type.GetMethod("Drawn", Headless.Any)!.Invoke(recording, null);
+                var file = Headless.Field(type, "file")!.GetValue(recording)!;
+                var frames = (List<float[]>)Headless.Field(file.GetType(), "Frames")!.GetValue(file)!;
+                var frame = frames.Single();
+                // (one character, its root, two bones and the face, ten floats each way)
+                return (frame.Length == 80 && frame[11] == 1 && frame[51] == 2, frame.Length);
+            } finally { hands.SetValue(null, 0); now.SetValue(null, null); }
         });
         Case("what hangs off a bone", () => {
             var p = new Place(8).Make(new Bone("a", -1, default, Round(0)), new("b", 0, default, Round(0)), new("c", 1, default, Round(0)));
@@ -729,6 +750,22 @@ internal static unsafe partial class Program {
             var later = Under(2060, ours) && !Under(2060, drawn);
             var posed = !Under(2001, At(Vector3.UnitY, Round(40)));
             return (next && later && posed, $"{next} {later} {posed}");
+        });
+
+        Case("frozen starts: the head watch leaves both counts for the fingers, then they're gone even with logging off", () => {
+            (int, int) Counts() => ((int, int))Of("Skeletons").GetProperty("FrozenStarts", Headless.Any)!.GetValue(null)!;
+            Call("TakeFrozenStarts");
+            var body = BodyOf();
+            var (ours, drawn) = (At(Vector3.UnitY, Round(20)), At(Vector3.UnitY, Round(25)));
+            Note(body, 0, At(Vector3.UnitY, Round(0)), ours);
+            DrawnAs(body, drawn);
+            StartOf(body, 0, ours);
+            StartOf(body, 0, ours);
+            StartOf(body, 0, drawn);
+            Call("HeadWatchEnd");
+            var before = Counts();
+            Call("WatchFingers");
+            return (before == (2, 1) && Counts() == (0, 0), $"{before} -> {Counts()}");
         });
 
         // ---- how many

@@ -518,23 +518,27 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 if(ImGui.Button("Put it here again##testclone")) plugin.PlaceTestClone();
             }
+            var (spot, distance, _) = plugin.TestClonePlacement;
             ImGui.SetNextItemWidth(Width);
-            if(ImGui.Combo("Where##testclone", ref plugin.TestCloneSpot, TestCloneSpots, TestCloneSpots.Length)) plugin.PlaceTestClone();
+            if(ImGui.Combo("Where##testclone", ref spot, TestCloneSpots, TestCloneSpots.Length)) plugin.PlaceTestClone(spot, distance);
             ImGui.SetNextItemWidth(Width);
-            if(ImGui.SliderFloat("How far (m)##testclone", ref plugin.TestCloneDistance, 0.2f, 3f, "%.2f")) plugin.PlaceTestClone();
+            if(ImGui.SliderFloat("How far (m)##testclone", ref distance, 0.2f, 3f, "%.2f")) plugin.PlaceTestClone(spot, distance);
             if(plugin.testClone != 0) {
                 // (moved and turned on top of where it's put - drag, or Ctrl+click to type)
-                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcx", ref plugin.TestCloneOffset.X, 0.1f, 0f, 0f, "left %.1f cm"); ImGui.SameLine();
-                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcy", ref plugin.TestCloneOffset.Y, 0.1f, 0f, 0f, "up %.1f cm"); ImGui.SameLine();
-                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("Move##tcz", ref plugin.TestCloneOffset.Z, 0.1f, 0f, 0f, "fwd %.1f cm");
-                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcrx", ref plugin.TestCloneTurn.X, 0.2f, -180f, 180f, "tip %.1f\u00b0"); ImGui.SameLine();
-                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcry", ref plugin.TestCloneTurn.Y, 0.2f, -180f, 180f, "turn %.1f\u00b0"); ImGui.SameLine();
-                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("Rotate##tcrz", ref plugin.TestCloneTurn.Z, 0.2f, -180f, 180f, "roll %.1f\u00b0");
-                if(ImGui.Button("Reset move / rotate##testclone")) { plugin.TestCloneOffset = Vector3.Zero; plugin.TestCloneTurn = Vector3.Zero; }
+                var (offset, turn) = plugin.TestCloneAdjustment;
+                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcx", ref offset.X, 0.1f, 0f, 0f, "left %.1f cm"); ImGui.SameLine();
+                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcy", ref offset.Y, 0.1f, 0f, 0f, "up %.1f cm"); ImGui.SameLine();
+                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("Move##tcz", ref offset.Z, 0.1f, 0f, 0f, "fwd %.1f cm");
+                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcrx", ref turn.X, 0.2f, -180f, 180f, "tip %.1f\u00b0"); ImGui.SameLine();
+                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("##tcry", ref turn.Y, 0.2f, -180f, 180f, "turn %.1f\u00b0"); ImGui.SameLine();
+                ImGui.SetNextItemWidth(Width * 0.32f); ImGui.DragFloat("Rotate##tcrz", ref turn.Z, 0.2f, -180f, 180f, "roll %.1f\u00b0");
+                if(ImGui.Button("Reset move / rotate##testclone")) offset = turn = Vector3.Zero;
+                if((offset, turn) != plugin.TestCloneAdjustment) plugin.AdjustTestClone(offset, turn);
                 if(ImGui.Button("Lock into my animation##testclone")) plugin.LockTestCloneAnim();
                 if(ImGui.IsItemHovered()) PluginTip.Text("It does what you're doing now, and stays in it");
-                if(plugin.testCloneAnim != 0) { ImGui.SameLine(); if(ImGui.Button("Let it go##testcloneanim")) plugin.FreeTestCloneAnim(); }
-                UiToggle("Freeze its animation##testclonefreeze", ref plugin.testCloneFrozen);
+                if(plugin.TestCloneLocked) { ImGui.SameLine(); if(ImGui.Button("Let it go##testcloneanim")) plugin.FreeTestCloneAnim(); }
+                var frozen = plugin.testCloneFrozen;
+                if(UiToggle("Freeze its animation##testclonefreeze", ref frozen)) plugin.SetTestCloneFrozen(frozen);
                 if(plugin.fightSparring is not { Fighting: true, IsCopy: true }) { if(ImGui.Button("Fight the copy##testclone")) plugin.FightSpar(plugin.testClone); }
                 else if(ImGui.Button("Stop the fight##testclone")) plugin.FightCommand("leave");
                 ImGui.SameLine();

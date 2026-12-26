@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // folder. Customize+ off for it: its sizes and moves would be taken as part of the expression.
 public sealed partial class Plugin {
     private volatile string? expressionCaptureAsk;
-    internal string ExpressionFolder => Path.Combine(Interface.GetPluginConfigDirectory(), "expressions");
+    private string ExpressionFolder => Path.Combine(Interface.GetPluginConfigDirectory(), "expressions");
 
     internal void ExpressionCapture(string name) => expressionCaptureAsk = string.IsNullOrWhiteSpace(name) ? "expression" : name.Trim();
 

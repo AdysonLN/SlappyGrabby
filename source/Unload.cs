@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         new("holes seen through", HoleSeeThroughOff, Unloaded),
         new("slaps waiting", SlapsForget, Unloaded),
         new("line up", lineUps.Over, Unloaded),
-        new("face record", () => { var record = faceRecord; faceRecord = null; record?.Dispose(); }, Unloaded),
+        new("face record", CloseFaceRecord, Unloaded),
         new("face capture", () => faceCapture?.Dispose(), Unloaded),
         new("objects at once", ownObjects.AllGo, Unloaded),   // (our objects go at once, not queued for a bone update that won't come)
         new("loose models", () => propModels.End(phoneLight.Lit, phoneLight.Off), Unloaded),   // (while the game's thread still runs ours. The phone's light too)

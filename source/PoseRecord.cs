@@ -14,12 +14,13 @@ public sealed partial class Plugin {
     private void PoseRecordCommand(string label) {
         if(PoseRecorder.Now != null) { Chat.Print("[Slappy & Grabby] pose record: still at the last one."); return; }
         var clean = new string(label.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').Take(40).ToArray());
-        PoseRecorder.Now = new PoseRecorder(this, clean.Length > 0 ? clean : "pose");
+        new PoseRecorder(clean.Length > 0 ? clean : "pose", scene, filesAhead, () => hands, () => DpsPoseActors().Select(a => a.Address)).Start();
     }
 
     /// <summary>One recording: made by the command, done with itself after 60 frames. Everything but the writing on the game's thread.</summary>
-    internal sealed class PoseRecorder(Plugin p, string label) {
-        internal static PoseRecorder? Now;
+    internal sealed class PoseRecorder(string label, Scene scene, FilesAhead filesAhead, Func<HandHold?[]> held, Func<IEnumerable<nint>> gposeActors) {
+        internal static PoseRecorder? Now { get; private set; }
+        internal void Start() => Now = this;
         private const int Wanted = 60, MostActors = 8;
         private const double GiveUpAfter = 20;   // (seconds: the plugin off, a loading screen, nobody there)
 
@@ -63,18 +64,18 @@ public sealed partial class Plugin {
         private unsafe void Choose() {
             if(SelfActor() is not { } me) return;
             var all = new List<nint> { me.Address };
-            foreach(var hand in p.hands) if(hand != null) all.Add(hand.Actor);
-            foreach(var d in p.scene.Dps) { all.Add(d.From); all.Add(d.On); }
-            foreach(var c in p.scene.Carries) { all.Add(c.Carrier); all.Add(c.Carried); }
+            foreach(var hand in held()) if(hand != null) all.Add(hand.Actor);
+            foreach(var d in scene.Dps) { all.Add(d.From); all.Add(d.On); }
+            foreach(var c in scene.Carries) { all.Add(c.Carrier); all.Add(c.Carried); }
             all.AddRange(FollowedLast);
-            if(Client.IsGPosing) all.AddRange(p.DpsPoseActors().Select(a => a.Address));
+            if(Client.IsGPosing) all.AddRange(gposeActors());
             else if(Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter target) all.Add(target.Address);
 
             var chosen = new List<Who>();
             var actors = new List<PoseFile.Actor>();
             foreach(var address in all.Distinct()) {
                 if(chosen.Count == MostActors) break;
-                if(address == 0 || !p.ObjectAlive(address)) continue;
+                if(address == 0 || !Presence.Has(address)) continue;
                 if(Pose(address, out var skeleton) == null || DrawnLalafell(address)) continue;
                 var parts = new string[skeleton->PartialSkeletonCount][];
                 var bones = new nint[parts.Length];
@@ -87,7 +88,7 @@ public sealed partial class Plugin {
                     for(var b = 0; b < parts[i].Length; b++) parts[i][b] = pose->Skeleton->Bones[b].Name.String ?? string.Empty;
                 }
                 chosen.Add(new Who(address, (nint)skeleton, bones));
-                actors.Add(new PoseFile.Actor(address == me.Address ? "self" : $"#{p.ObjectPlace(address)}", parts));
+                actors.Add(new PoseFile.Actor(address == me.Address ? "self" : $"#{Presence.Place(address)}", parts));
             }
             file.Actors = actors.ToArray();
             who = chosen.ToArray();
@@ -100,7 +101,7 @@ public sealed partial class Plugin {
         /// <summary>Only what's there to be read, never brought in sync: that would change how others turn the bones after us. What can't be read isn't a number.</summary>
         private unsafe void ReadOne(in Who one, PoseFile.Actor actor, Span<float> into) {
             into.Fill(float.NaN);
-            if(!p.ObjectAlive(one.Address) || Pose(one.Address, out var skeleton) == null || (nint)skeleton != one.Skeleton) return;
+            if(!Presence.Has(one.Address) || Pose(one.Address, out var skeleton) == null || (nint)skeleton != one.Skeleton) return;
             if(Root(one.Address, out var at, out var turn, out var scale)) Put(into, at, turn, scale);
             var next = PoseFile.Floats;
             for(var i = 0; i < actor.Parts.Length; i++) {
@@ -127,7 +128,7 @@ public sealed partial class Plugin {
             var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "poses");
             var name = $"{file.Label}_{DateTime.Now:yyyyMMdd_HHmmss_fff}.pose";
             var done = $"pose record: {file.Frames.Count} frames of {who.Length} ({string.Join(", ", file.Actors.Select(a => a.Key))}) in poses\\{name}";
-            _ = p.filesAhead.Later(() => {
+            _ = filesAhead.Later(() => {
                 try {
                     Directory.CreateDirectory(folder);
                     file.Write(Path.Combine(folder, name));

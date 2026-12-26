@@ -80,9 +80,7 @@ public sealed partial class Plugin {
 
     /// <summary>The copy made (in front of you, facing you) - doing what you're doing.</summary>
     internal void TimelineSpawnPartner() {
-        TestCloneSpot = 0;
-        TestCloneLying = 0;
-        SpawnTestClone();
+        SpawnTestClone(standingInFront: true);
         timelineCopyMineAt = clock.Elapsed.TotalSeconds + 0.6;   // (once it's drawn: your animation on it)
     }
 

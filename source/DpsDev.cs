@@ -144,10 +144,11 @@ public sealed partial class Plugin {
                 ImGui.SameLine();
                 if(ImGui.Button("Remove##cumclone")) p.RemoveTestClone();
             }
+            var (spot, distance, lying) = p.TestClonePlacement;
             ImGui.SetNextItemWidth(220);
-            ImGui.Combo("Lying##cumclone", ref p.TestCloneLying, TestCloneLyings, TestCloneLyings.Length);
+            if(ImGui.Combo("Lying##cumclone", ref lying, TestCloneLyings, TestCloneLyings.Length)) p.SetTestCloneLying(lying);
             ImGui.SetNextItemWidth(220);
-            if(ImGui.SliderFloat("How far##cumclone", ref p.TestCloneDistance, 0.3f, 2.5f, "%.1f m")) p.PlaceTestClone();
+            if(ImGui.SliderFloat("How far##cumclone", ref distance, 0.3f, 2.5f, "%.1f m")) p.PlaceTestClone(spot, distance);
             ImGui.TextDisabled("Only on your screen. Shots land on it, and on you.");
         }
     }

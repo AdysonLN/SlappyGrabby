@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // against its parent, as a turn about X, Y and Z in its own rest axes (degrees) and the most it turned in all.
 // Only the game's animation is noted: a frame anything of ours poses you is skipped, and so is a bone still as we left it.
 public sealed partial class Plugin {
-    internal sealed class EmoteRange {
+    private sealed class EmoteRange {
         public float[] Min = { float.MaxValue, float.MaxValue, float.MaxValue };
         public float[] Max = { float.MinValue, float.MinValue, float.MinValue };
         public float Most;

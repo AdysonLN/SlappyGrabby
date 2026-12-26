@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // we leave them. Going back and forth (a move one way, then back the other way, over and over) is logged now and then
 // with what posed that character this frame - to find which part of the plugin fights which.
 public sealed partial class Plugin {
-    internal sealed class FingerTrack {
+    private sealed class FingerTrack {
         public readonly Vector3[] Last = new Vector3[6], Move = new Vector3[6];
         public readonly bool[] Known = new bool[6];
         public int Frames, Flips, FrozenFrames, FrozenAfterOthers, Cancelled;
@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     private DateTime fingerTracksSaidAt = DateTime.UtcNow;
 
     // ---- (debug logging on) legs shaking, carrying or carried: the knees and ankles against the hips, frame to frame
-    internal sealed class LegTrack {
+    private sealed class LegTrack {
         public readonly Vector3[] Last = new Vector3[4], Move = new Vector3[4];
         public readonly bool[] Known = new bool[4];
         public readonly int[] FlipsOf = new int[4];
@@ -43,7 +43,7 @@ public sealed partial class Plugin {
 
     private unsafe void LegTrace(string stage) {
         if(legTraceLeft <= 0) return;
-        if(!LoggingOn || !ObjectAlive(legTraceWho)) { legTraceLeft = 0; legTraceLine.Clear(); return; }
+        if(!LoggingOn || !Presence.Has(legTraceWho)) { legTraceLeft = 0; legTraceLine.Clear(); return; }
         var pose = Pose(legTraceWho, out _);
         if(pose == null) return;
         var body = HandBody(legTraceWho);
@@ -64,11 +64,10 @@ public sealed partial class Plugin {
     }
 
     private unsafe void WatchLegs(int frozen) {
-        if(!LoggingOn) { if(legTracks.Count > 0) legTracks.Clear(); return; }
         var seen = new HashSet<nint>(carryCarriers);
         seen.UnionWith(carryPosed);
         foreach(var actor in seen) {
-            if(!ObjectAlive(actor)) continue;
+            if(!Presence.Has(actor)) continue;
             var pose = Pose(actor, out _);
             if(pose == null) continue;
             var body = HandBody(actor);
@@ -108,15 +107,13 @@ public sealed partial class Plugin {
 
     /// <summary>End of the bone update: the fingers of everyone posed, against their hands.</summary>
     private unsafe void WatchFingers() {
-        var frozen = frozenStartsNow;
-        var frozenAfter = frozenAfterOthersNow;
-        frozenStartsNow = frozenAfterOthersNow = 0;
+        var (frozen, frozenAfter) = TakeFrozenStarts();
+        if(!LoggingOn) { legTracks.Clear(); fingerTracks.Clear(); return; }
         LegTraceEnd();
         WatchLegs(frozen);
-        if(!LoggingOn) { if(fingerTracks.Count > 0) fingerTracks.Clear(); return; }
         var seen = new HashSet<nint>();
         foreach(var actor in Followed) {
-            if(!seen.Add(actor) || !ObjectAlive(actor)) continue;
+            if(!seen.Add(actor) || !Presence.Has(actor)) continue;
             var pose = Pose(actor, out _);
             if(pose == null) continue;
             var body = HandBody(actor);

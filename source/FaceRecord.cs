@@ -39,11 +39,15 @@ public sealed partial class Plugin {
         FaceRecordStop($"{faceRecordFrames} frames written to face_record.jsonl in the plugin's folder.");
     }
 
-    private void FaceRecordStop(string what) {
+    private void CloseFaceRecord() {
         var record = faceRecord;
         faceRecord = null;
         // (Dispose flushes too, and closes the file even when that fails)
-        try { record?.Dispose(); }
+        record?.Dispose();
+    }
+
+    private void FaceRecordStop(string what) {
+        try { CloseFaceRecord(); }
         catch(Exception e) { what = $"writing failed - {e.Message}"; }
         Say($"[Slappy & Grabby] face record off: {what}");
     }

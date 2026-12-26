@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // with the frames round it written out: the head after each part of the bone update ("=" where a part didn't move it),
 // the root, and the oral's own state - which part moves it, and what it was going after.
 public sealed partial class Plugin {
-    internal sealed class HeadTrack {
+    private sealed class HeadTrack {
         public Vector3 Last, Move;        // (the head, world: as left last frame, and its move then)
         public Vector3 Head;              // (this frame's so far, model space)
         public Vector3 EndModel;          // (as left last frame, model space - the start the same: the game didn't pose it again)
@@ -36,10 +36,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Debug logging on) the watched heads after a part of the bone update: written down - "=" where it didn't move.</summary>
     private unsafe void HeadTrace(string stage) {
-        if(!LoggingOn) {
-            if(headTracks.Count > 0 || headWatched.Count > 0) { headTracks.Clear(); headWatched.Clear(); }
-            return;
-        }
+        if(!LoggingOn) return;
         if(stage == "start") {
             headWatched.Clear();
             foreach(var (key, run) in oralRuns)
@@ -48,7 +45,7 @@ public sealed partial class Plugin {
         if(headWatched.Count == 0) return;
         foreach(var actor in headWatched) {
             try {
-                if(!ObjectAlive(actor)) continue;
+                if(!Presence.Has(actor)) continue;
                 var pose = Pose(actor, out _);
                 if(pose == null) continue;
                 var body = HandBody(actor);
@@ -68,13 +65,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Debug logging on) end of the bone update: each watched head's move this frame - a buzz or a jump logged.</summary>
-    private void HeadWatchEnd(int frozen, int frozenAfter) {
-        if(!LoggingOn) return;
+    private void HeadWatchEnd() {
+        if(!LoggingOn) { headTracks.Clear(); headWatched.Clear(); return; }
+        var (frozen, frozenAfter) = FrozenStarts;
         var now = clock.Elapsed.TotalSeconds;
         foreach(var actor in headWatched) {
             try {
                 if(!headTracks.TryGetValue(actor, out var track) || track.Line.Length == 0) continue;
-                if(!ObjectAlive(actor) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) { track.Line.Clear(); continue; }
+                if(!Presence.Has(actor) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) { track.Line.Clear(); continue; }
                 // (not watched last frame: from nothing again - not a jump from where it was a while ago)
                 if(track.Seen != renderFrame - 1) { track.Known = false; track.HasMove = false; track.Streak = 0; track.Move = Vector3.Zero; track.Recent.Clear(); }
                 track.Seen = renderFrame;

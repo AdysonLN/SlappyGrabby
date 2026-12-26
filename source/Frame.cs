@@ -165,7 +165,7 @@ public sealed partial class Plugin {
                 new("held facing", heldPlayers.HoldHeldFacing),
                 new("trace: facing", () => HeadTrace("facing")),
                 new("weapons follow", WeaponsFollow),        // (last: the hands, the back, the hips as they've ended up)
-                new("head watch", () => HeadWatchEnd(frozenStartsNow, frozenAfterOthersNow)),   // (debug logging on: the head shaking while sucking - HeadWatch.cs)
+                new("head watch", HeadWatchEnd),   // (debug logging on: the head shaking while sucking - HeadWatch.cs)
                 new("finger watch", WatchFingers),
                 new("loose models unposed", looseModels.LooseUnposed),   // (what nobody's put anywhere this frame: not seen - LooseModels.cs)
                 new("first person head", povHead.Apply),      // (a test: your head shrunk in first person - last, after everything that poses it)

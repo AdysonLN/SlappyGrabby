@@ -103,7 +103,7 @@ Bones | trace: legs | () => LegTrace("dps")
 Bones | held facing | heldPlayers.HoldHeldFacing
 Bones | trace: facing | () => HeadTrace("facing")
 Bones | weapons follow | WeaponsFollow
-Bones | head watch | () => HeadWatchEnd(frozenStartsNow, frozenAfterOthersNow)
+Bones | head watch | HeadWatchEnd
 Bones | finger watch | WatchFingers
 Bones | loose models unposed | looseModels.LooseUnposed
 Bones | first person head | povHead.Apply

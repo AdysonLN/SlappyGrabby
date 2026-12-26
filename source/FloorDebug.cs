@@ -8,12 +8,16 @@ namespace GrabbySlappy;
 // (where the game has you - green), the world's own floor under it (blue), the furniture nearest under you, how high
 // your body's drawn over the dot (heels), and where cum from your hips would land and why (pink - the dot it went by).
 public sealed partial class Plugin {
-    internal bool floorDebugOn;
+    private bool floorDebugOn;
     // (while it's on: each piece of cum as it lands on the floor - what, where, the floor it was given)
     private readonly System.Collections.Concurrent.ConcurrentQueue<(string What, Vector3 At, float Floor)> floorLandings = new();
     private readonly System.Collections.Generic.HashSet<string> floorLandSaid = new();
     private double floorLandSaidAt;
     private double floorDebugSaidAt;
+
+    internal void Landed(string what, Vector3 at, float floor) {
+        if(floorDebugOn) floorLandings.Enqueue((what, at, floor));
+    }
 
     internal void FloorDebugToggle() {
         floorDebugOn = !floorDebugOn;
@@ -23,7 +27,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Every frame, UI) the floor debug drawn - and said in chat every few seconds.</summary>
     private unsafe void DrawFloorDebug() {
-        if(!floorDebugOn || SelfActor() is not { } self) { floorLandings.Clear(); return; }
+        if(!floorDebugOn || SelfActor() is not { } self) { if(!floorLandings.IsEmpty) floorLandings.Clear(); return; }
         // (each kind once a climax: where it really came down)
         if(clock.Elapsed.TotalSeconds - floorLandSaidAt > 8) floorLandSaid.Clear();
         while(floorLandings.TryDequeue(out var landed)) {
@@ -60,7 +64,7 @@ public sealed partial class Plugin {
         Mark(dot, 0xFF55DD55, $"you stand at {dot.Y:0.00}");
         if(world is { } w) Mark(new Vector3(dot.X + 0.25f, w, dot.Z), 0xFFDDAA33, $"world floor {w:0.00}");
         Mark(new Vector3(hips.X, land, hips.Z), 0xFFB469FF, $"cum lands {land:0.00}");
-        if(by != 0 && by != me && ObjectAlive(by)) Mark((Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)by)->Position, 0xFFB469FF, "its dot");
+        if(by != 0 && by != me && Presence.Has(by)) Mark((Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)by)->Position, 0xFFB469FF, "its dot");
         var now = clock.Elapsed.TotalSeconds;
         if(now - floorDebugSaidAt < 3) return;
         floorDebugSaidAt = now;

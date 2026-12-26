@@ -220,7 +220,7 @@ public sealed partial class Plugin {
                 if(!float.IsNaN(s.Floor) && p.At.Y <= s.Floor + StrandModelRadius * p.Width) {
                     p.State = 3;
                     p.At = new Vector3(p.At.X, s.Floor + StrandModelRadius * p.Width * 0.38f, p.At.Z);
-                    if(floorDebugOn) floorLandings.Enqueue(("rope", p.At, s.Floor));
+                    Landed("rope", p.At, s.Floor);
                     p.Normal = Vector3.UnitY;
                     p.Speed = Vector3.Zero;
                     continue;
