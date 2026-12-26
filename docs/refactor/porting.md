@@ -2,7 +2,7 @@
 
 For a contributor, or their agent, who has a branch or a habit from before the refactor.
 
-Describes `main` at `c4f2c2b`. Where this page and the code differ, the code is right.
+Describes `main` at `adb698a`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). The rules for new code: [architecture.md, section 7](architecture.md#7-rules-for-new-code). The members and caches that were replaced: [architecture.md, section 12](architecture.md#12-where-did-x-go).
 
@@ -99,7 +99,7 @@ An open pull request doesn't apply as a patch either: of those open at the time,
 
 ### Split out of `Plugin.cs`
 
-It had 1851 lines in `4787f92` and has 183 now.
+It had 1851 lines in `4787f92` and has 184 now.
 
 | What | Now in |
 |---|---|

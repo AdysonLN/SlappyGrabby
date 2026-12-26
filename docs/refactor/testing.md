@@ -1,6 +1,6 @@
 # Testing
 
-Describes `main` at `4cbfb97`. Where this page and the code differ, the code is right.
+Describes `main` at `adb698a`. Where this page and the code differ, the code is right.
 
 Start with [README.md](README.md). Timings and memory numbers: [performance.md](performance.md). What to do when a suite fails after a change: [porting.md, section 7](porting.md#7-what-will-fail-a-suite-and-what-to-do).
 
@@ -19,9 +19,9 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 
 ## 1. The state in short
 
-- 35 offline suites. All pass on `4cbfb97`, in a Debug build with 14 warnings. Run the suites before you start.
+- 35 offline suites. All pass on `adb698a`, in a Debug build with 14 warnings. Run the suites before you start.
 - `tests/Garbage/garbage.txt` says that 195 steps run (`ce84dee`). The suite only fails when fewer do, so write it again whenever you add one.
-- Two builds were checked in the game, by script: `b897906` and `46ca094`. **After `46ca094` only the first uses after one load of `c4f2c2b` are recorded here** (section 8).
+- Three builds were checked in the game, by script: `b897906`, `46ca094` and `c4f2c2b` (section 8). **Nothing after `c4f2c2b` was.**
 - No check with a second player, a real pair or an older version on the other side has been made.
 - The maintainer looked at the arm and liked it. Nobody has judged by eye the scripted checks below.
 - No CI runs the suites. `.github/workflows/publish.yml` only publishes. Run them yourself.
@@ -267,27 +267,41 @@ Also seen: taking the phone out or putting it away, an arm bone jumped 22.8 cm a
 | First use of the phone after a load | Step `phone` 89 ms |
 | 20 props put into the hand quickly | 0 left over, but 10 of the 20 calls gave nothing back. Reason unknown |
 
-Seen on this build: **a hand held on somebody is gone after GPose.** It is the same in the older 0.1.1824. By reading: `ApplyHands` cleared the hands while your copy in GPose wasn't there yet, before `GposeSaveHands` had kept them. Changed in `793e3ce`, by reading only: no suite tests it, and it hasn't been looked at in the game since.
+Seen on this build: **a hand held on somebody is gone after GPose.** It is the same in the older 0.1.1824. By reading: `ApplyHands` cleared the hands while your copy in GPose wasn't there yet, before `GposeSaveHands` had kept them. Changed in `793e3ce`; seen to work on the next build.
 
-### Build `c4f2c2b`, first uses only
+### Build `c4f2c2b` (end of stage 2)
 
-One load with logging on, before `f3fb6c8` and `2f16f9b`: first save 68 ms, first phone 80 ms, first look put on an actor 122 ms, compiling ahead 871 ms.
+No error line and no failed stop in the log in any of these.
 
-### Tried and not tested
-
-Whether effects in the game's picture cover the game's windows (#108). The session ended before anything was drawn.
+| Check | Result |
+|---|---|
+| Hand held on an upper arm, into GPose and out again: test copy 2 rounds, actor 2, out again after 0.3 s 2, with the step `gpose` failing 1 | Passed, 7 of 7. Back at full weight within 2.4 s each way. Not tried: a kiss, the hand lock, a pair |
+| Outfit changed while a hand is held; race changed and back (Glamourer) | Passed, once each. The hand stayed |
+| A sheathed weapon goes along with a carried copy, and is back after | Passed, once |
+| Legacy movement: phone, carry, fight | Passed, once each. Standard meanwhile, legacy again by 4 s after |
+| Leash on the test copy, by command | Passed, twice. It follows, comes off, nothing is left |
+| Eyes on the phone while it is out | Passed, once |
+| A fight with an actor, and with the test copy (#62) | Passed. Won after 11 hits, up again 8 s later, a second one refused meanwhile. Actor taken away in the middle: the fight ends |
+| Hand on the shoulder of a kneeling actor (#111) | Passed, once. Knee and neck as without the hand |
+| Actor, leash, cigarette, glass and three props out and away, twice | **One entry stayed in the list of loose models**, both times. Nothing else left. See [fixes.md](fixes.md#seen-in-the-game) |
+| 30 actors made and removed, 10 of them at once | Passed. None left, no `no cache exists` from Penumbra |
+| 10 reloads with an actor, a leash and 5 props out | Passed. Unload 1.03 to 1.15 s, load 1.20 to 1.32 s, no characters left. World models weren't counted a second way |
+| Do effects cover the game's windows (#108)? The drunk screen against the character window | No, neither at its usual moment nor with the way back forced. No upscaling, one resolution. Smoke, pour and ghost not looked at |
+| First uses after one load, before `f3fb6c8` and `2f16f9b` | First save 68 ms, first phone 80 ms, first look put on an actor 122 ms, compiling ahead 871 ms |
+| The arm, beside Slappy and PR 96's | The same as before the refactor: [performance.md, 1.9](performance.md#19-repeated-on-the-refactored-build) |
+| Frame times, three runs | [performance.md, 2.1](performance.md#21-frame-times) |
 
 ## 9. Not checked in the game yet
 
-### Everything after `46ca094`
+### Changes after `46ca094`
 
-Offline only, or by reading:
+Offline only or by reading, but for what section 8 has under `c4f2c2b`:
 
-- What is kept of a skeleton, and what was last written on bones (stage 2.4). Try race and outfit changes while a hand holds.
+- What is kept of a skeleton, and what was last written on bones (stage 2.4): paused poses, faces, tails, ears and hair, a crowd.
 - Less garbage per frame (stage 2.6), and whether frame times or hitches changed.
 - Trying again after errors in sound and voices; files written whole; exports written off the game's thread.
 - Stand-ins shown only once their model is their own.
-- Fights and leashes with your own actors (#62), Customize+ spacing and length (#95, #113), cum by the body as drawn (#110).
+- Fights and leashes with your own actors by a click (#62), kneeling yourself with a hand held (#111), Customize+ spacing and length (#95, #113), cum by the body as drawn (#110).
 - `ShaftJoints`, sweeping, floods.
 - Slap fights (#114; `2531ca0`, `5ba4b44`, `0773371`, `51dea60`), logging on:
   - Left, right, left, right as fast as it goes, on a copy's butt, face and thigh and on yourself: each lands, none on your own slapping arm. The same hand twice quickly: the second goes as the first lands.
@@ -325,15 +339,13 @@ Offline only, or by reading:
   - An actor with a look from a file made, removed, and unloaded while it still reads: no `actor_...` folder of this game is left in the temp folder.
   - A slap or two, a new known code, unload, load: the stats are as they were. A setting changed in the last second before unloading: kept.
   - Partial undressing, props in hand, DPS sounds, the body view and the `/slappy perf` report: as before.
-- A held hand kept through GPose (`793e3ce`). Hold a copy, an actor and a pair, go into GPose and out again: the hand is there within a few seconds each time. The same with a kiss, with the hand lock on, and going out within the first half second.
+- A held hand kept through GPose (`793e3ce`): with a pair, with a kiss, and with the hand lock on.
 - Walking with a pair tried again after an error (`102aab8`). Following, on a leash, carried: as before, and no line about walking under sync in the settings.
 - The six steps of `9f80e9f`: `gpose`, `hold pose`, `hold hands window`, `parked hands`, `slap back`, `late hands`. `/slappy step fail gpose 5` while following a pair: the walking goes on.
 - The first uses warmed up (`f3fb6c8`, `2f16f9b`). Three fresh loads, logging and `/slappy perf` on, a character with a sync code. The first setting changed: no `[hitch] 'save settings'`. The first phone out: how long `phone` still takes (80 and 89 ms before). `[warm] N methods in N ms`: not much more than the 871 to 1365 ms before, and no new `left for later`.
 - The phone out against a wall: the camera goes through it, and not any more once it is put away. The same with Cammy's own switch on.
 - The sound device looked for again (`a635051`). Change it in Windows, and for the game alone: ours goes along.
 - The arm as the phone goes out and away (nothing was changed). In Selfie, standing still, debug log on, the camera first behind you, then in front. With **Keep phone hand out of shot** off (dev window): no `[snap] j_te_l` line of 20 cm or more. With it on: the line comes, and the arm jumps in the same frame as the view cuts, not before or after. It is a saved setting: put it back.
-
-Kneeling (#111) and the changes around it are just after `46ca094` too.
 
 ### Never checked at all
 
@@ -353,7 +365,7 @@ Kneeling (#111) and the changes around it are just after `46ca094` too.
 | Movement | Legacy movement: following, carrying, phone, fight, logout in between |
 | Fights | The invitation, and when your keys are taken |
 | Liquids and undressing | Every kind, and clothes coming back in layers |
-| The arm | The measurements that were made on Slappy before the refactor, again on this build |
+| The arm | At 65 cm, over chest, hips and thighs, and every hold that isn't on measured skin |
 
 `Presence.Acts` stays off until who is gone has been watched in a zone change and among other people. See [architecture.md, section 10](architecture.md#10-switched-off-presenceacts).
 
@@ -375,6 +387,6 @@ Kneeling (#111) and the changes around it are just after `46ca094` too.
 - Whether the preview shows what the click then does.
 - Colours, swing, smoke, liquids, faces.
 - Sounds: loudness, timing, voices.
-- Whether effects lie over or under the game's windows as they should (#108).
+- Whether smoke, pours and ghosts lie under the game's windows as they should, also with upscaling (#108).
 - **Intimate features as a whole.** None of them was part of the scripted checks.
 - Whether a text in the settings is understood.

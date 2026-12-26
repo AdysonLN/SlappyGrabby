@@ -1,6 +1,6 @@
 # Fixes and improvements
 
-What the refactor fixed, improved, changed and removed, as of `main` at `4cbfb97`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 and 3.2. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
+What the refactor fixed, improved, changed and removed, as of `main` at `adb698a`: stages 0 and 1, the steps of stage 2, what was fixed since, and steps 3.1 and 3.2. Start with [README.md](README.md). The full list of game checks still owed is in [testing.md](testing.md#9-not-checked-in-the-game-yet).
 
 What Slappy (`e81d70f`) and upstream 0.1.1885 (`4787f92`) brought themselves is not listed here.
 
@@ -36,7 +36,7 @@ Each entry has one or more of these marks:
 
 | Mark | Meaning |
 |---|---|
-| **Game** | Seen in the running game. **Game 2** is build `b897906`, **Game 3** is build `46ca094`, both on 2026-12-25. One character indoors, sync off, no pair, neutral props only. |
+| **Game** | Seen in the running game. **Game 2** is build `b897906`, **Game 3** is build `46ca094`, **Game 5** is build `c4f2c2b`, all on 2026-12-25 and the night after it. One character indoors, sync off, no pair, neutral props only. |
 | **Test: X** | An offline suite, `tests/X`, covers it. It runs without the game. |
 | **Reading** | Only traced in the code. Nobody has seen the fault or the fix at work. |
 
@@ -44,7 +44,7 @@ Read this before relying on the list:
 
 - **No reported crash was reproduced.** The crash fixes close paths that were found by reading. None is proven to be the cause of a crash that a player reported.
 - "Game" means that the new behaviour was seen working. It does not mean that the old fault was seen first.
-- No fix after `46ca094` has a game result in here. That includes all of steps 2.4, 2.6, 2.8, 2.9 and 2.10, and everything after `bffbd96`.
+- Of the fixes after `46ca094` only those marked Game 5 have a game result. Nothing after `c4f2c2b` has one. What was looked at, and how often: [testing.md, section 8](testing.md#8-checked-in-the-game).
 - Nothing has been checked with a second player, with a pair on 0.1.1885, on a zone change, a teleport or a logout.
 
 ## Crashes and hard failures
@@ -150,7 +150,7 @@ Game 2 also resized the window and went in and out of GPose with a preview and s
 | A hand held on skin moved along while your other hand slid along a table or wall | The new arm had no guard for that case | It stays until the mouse has moved more than 2 px again | `03bfa75` | Reading |
 | A brief press while drunk was taken as a grab, not a slap | It was measured with the real mouse, but began with the mouse as drawn | Both use the mouse as drawn (`MoodMouse`) | `03bfa75` | Reading |
 | A hand resting on a partner in a DPS never went back there after a slap | The slap counted as your own choice to leave | It rests again, 3 s after it set off at the earliest | `03bfa75` | Reading |
-| A hand laid on somebody kneeling lifted them by up to 12 cm. Kneeling yourself, any hand of yours did it to you | The knees are set on the floor by where the bones were left last frame. A second user of that record had overwritten it with the pose before the kneel | What the legs go by is kept apart (`LegsDrawn`). From PR #111 by CalandraH, unchanged | `18e2bb6` | Test: LegsDrawn. It proves the class, not its use in `KissLegsApply` |
+| A hand laid on somebody kneeling lifted them by up to 12 cm. Kneeling yourself, any hand of yours did it to you | The knees are set on the floor by where the bones were left last frame. A second user of that record had overwritten it with the pose before the kneel | What the legs go by is kept apart (`LegsDrawn`). From PR #111 by CalandraH, unchanged | `18e2bb6` | Game 5: an actor kneeling, a hand on its shoulder, once: knee and neck stayed as without the hand. Test: LegsDrawn. It proves the class, not its use in `KissLegsApply` |
 | A held body part, tail, ear or lock of hair was twisted when the skeleton changed (race, a mod's bones) | How its bones stood was kept by bone number, and those were other bones now | Kept with the skeleton. The part is taken again as the new one has it | `cd1d746` | Test: Skeleton, for the body. Tails, ears and hair: Reading |
 | A click held on somebody as their "no touching" arrived, or as combat or a duty began, still slapped them | Each of those lets go of the click, and letting go of a click is a slap | Asked as the button comes up (`SlapAllowed`): grabbing allowed now, them still there, their Touch, for hair their hair too. `GrabAllowed` is the part that doesn't depend on keys | `2531ca0` | Test: SlapQueue. Found by reading |
 | Letting go of a grab as the other hand set off for a slap: that slap never landed, and pairs weren't told of it any more | `ReleaseHands` let go of both hands. In its first frame a slap has weight 0, and at 0 a hand let go of is dropped | It leaves the other hand's slap alone until that has landed. Nor is that slap taken for a hand resting on the same spot | `5ba4b44` | Test: SlapQueue. Found by reading |
@@ -214,18 +214,18 @@ Game 2: cup, glass, rose, mug and cigarette were out, in hands and changing colo
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
-| Legacy movement was lost after the game closed or you logged out with it switched (#48) | It was put back at the title screen, and the character's own settings came in after it | Put back only with the character there, read again 1.5 s later, and tried again until it holds. `LegacyWasOnOf` notes whose it was, so another character doesn't get it | `4e82f46` | Test: Movement. That the title screen is the cause: Reading |
+| Legacy movement was lost after the game closed or you logged out with it switched (#48) | It was put back at the title screen, and the character's own settings came in after it | Put back only with the character there, read again 1.5 s later, and tried again until it holds. `LegacyWasOnOf` notes whose it was, so another character doesn't get it | `4e82f46` | Test: Movement. Game 5: switched and put back with the phone, a carry and a fight, once each; not the game closing or a logout. That the title screen is the cause: Reading |
 | While carrying in a duty or walking up to somebody, legacy movement came back after 1.5 s | Two places asked for standard movement with different reasons | `StandardMovement` is the only one, asked once a frame with all reasons (`StandardWhy`) | `e18a77c` | Test: Movement |
 | Walking with a pair was off until a reload after one error | The hook on the game's movement was switched off | Only our part is left out, for 5 s, doubling to 60 s. The game's own movement goes on. The settings say so meanwhile | `102aab8` | Reading |
 | One failing part took out walking with a pair and up to five others, GPose's among them | Six parts were called at the start of the step `walk with pair` | Each is a step of its own, same place, same order: `hold pose`, `hold hands window`, `parked hands`, `slap back`, `gpose`, `late hands` | `9f80e9f` | Test: FrameSteps (the order) |
-| A leash couldn't be put on your own actor or test copy | They are players to the game, so they were refused as strangers | Allowed without a question. Pairs are told no more than with an NPC on the leash. The leash half of PR #62 by fakegoober | `4daedb1` | Test: Contracts (`OwnActor.cs`) |
+| A leash couldn't be put on your own actor or test copy | They are players to the game, so they were refused as strangers | Allowed without a question. Pairs are told no more than with an NPC on the leash. The leash half of PR #62 by fakegoober | `4daedb1` | Test: Contracts (`OwnActor.cs`). Game 5: on the test copy, by command, twice |
 
 ## Fights
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
 | An invite nobody answered took 1 to 5 and F from your hotbars for 30 s | The fight counted as running once you had asked | The keys are taken once somebody is in it with you | `0de2315` | Test: Movement |
-| You couldn't fight your own actor | - | New: `/slappy fight` on an actor of yours starts at once. It takes hits and does nothing back. Beaten, it lies there for 5 s. One at a time, and none that is carried or in a DPS. Nothing of it is sent. The fight half of PR #62 by fakegoober, as `FightSparring` | `aa43b20`, help text `907744f` | Test: Sparring, Gone. The hit that wins: Reading |
+| You couldn't fight your own actor | - | New: `/slappy fight` on an actor of yours starts at once. It takes hits and does nothing back. Beaten, it lies there for 5 s. One at a time, and none that is carried or in a DPS. Nothing of it is sent. The fight half of PR #62 by fakegoober, as `FightSparring` | `aa43b20`, help text `907744f` | Test: Sparring, Gone. Game 5: 11 hits, won, up again 8 s later, a second actor refused meanwhile, one taken away in the middle |
 | A fight with pairs counted as won while the test copy still stood | Only the pairs were counted | Not won until it is beaten too | `aa43b20` | Test: Sparring |
 
 ## Clothes
@@ -298,6 +298,7 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 | Unloading could hold the game up for far longer than 5 s | The hand's ghost, two lots of files, the stats and the known codes were waited for one after another, up to 5 s each | One wait for all of it, 5 s at most, and the log names who is still at it. The loose models keep their own wait | `79e2dc5`, `96ba63e` | Test: Background for the limit. Reading for the rest |
 | Work that waits for the game's thread would have held that one wait up to its end | Unloading has the game's thread | The skin's question to Penumbra, a photo's copy and the props' folder wait with the token. A message for the chat isn't queued any more by then | `5f3c80c` | Test: Background, for such a wait. Its use in the plugin: Reading |
 | A question about a skin, queued for the game's thread, still asked Penumbra after we had gone | Its turn came later | It answers nothing then | `4cbfb97` | Reading |
+| APE's thread that measures bodies went on after unloading: to the end of the body it was at, then 2 s waiting for the next | `Dispose` was only called when it was off or the zone changed, and it isn't counted as work of ours | It is told to end. It isn't waited for | `adb698a` | Reading. Test: StopAll (the order) |
 | Unloading would have waited for work nobody needs any more | APE's warm-up, a skin's reading and the undressing's lookup ran to their end | They stop between methods, models and mods | `4cbfb97` | Reading |
 
 If the order of stopping looks wrong in the game, `633bd16` is the commit to look at, for the wait for background work `96ba63e`.
@@ -308,7 +309,7 @@ If the order of stopping looks wrong in the game, `633bd16` is the commit to loo
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
-| A hand held on somebody was gone after GPose | Going in, your copy isn't there for about 30 frames. `ApplyHands` (`Hands.cs`) let go of both hands because of that, before `GposeSaveHands` (`GPose.cs`) had put them aside | Going in or out, they are kept until then | `793e3ce` | The fault: seen in Game 3, and in the older 0.1.1824. Cause and fix: Reading. No offline test is possible |
+| A hand held on somebody was gone after GPose | Going in, your copy isn't there for about 30 frames. `ApplyHands` (`Hands.cs`) let go of both hands because of that, before `GposeSaveHands` (`GPose.cs`) had put them aside | Going in or out, they are kept until then | `793e3ce` | The fault: seen in Game 3, and in the older 0.1.1824. The fix: Game 5, kept in all 7 rounds with the test copy and an actor. Cause: Reading. No offline test is possible |
 | With the plugin turned off in GPose, the DPS settings from before were written over later changes | Putting them back only ran with the plugin on | It runs either way | `fc2b0d6` | Test: SettingsStore |
 | A pair with your name (another world) and you got each other's settings, hands and DPS | Copies were found by name, and a GPose copy has no home world | Penumbra is asked whom each copy was made from (`Presence.CopyOf`, `IsCopyOf`, `OriginalOf`). Without Penumbra it goes by name, as before | `920aa5e` | Test: Contracts (`Copies.cs`) |
 
@@ -414,9 +415,12 @@ Kept on purpose, though it looks unused: the flip camera, the remote phone in ha
 
 | What | What is known |
 |---|---|
-| Penumbra logs "Recalculating effective file list ... failed, no cache exists" | Five times while actors were deleted right after being made. Probably the temporary collection is deleted too early (`ActorLookDrop`, `Actors.cs`). Matched by time only. No effect seen |
+| Penumbra logs "Recalculating effective file list ... failed, no cache exists" | Five times while actors were deleted right after being made. Probably the temporary collection is deleted too early (`ActorLookDrop`, `Actors.cs`). Matched by time only. No effect seen. On `c4f2c2b` thirty actors, ten of them removed at once, gave no such line |
+| After props, a leash and an actor are put away, one entry stays in the list of loose models (`loose`, `RpWeapon.cs`) | On `c4f2c2b`, 2 of 2 runs, five seconds after. Gone on reload. Whether anything of it is to be seen wasn't looked at. By reading, an entry goes 0.3 s after the last call that wants it, so something still asks for it each frame; what, isn't known (planned, 3.4) |
+| `rp props: pose` takes 11 to 14 ms about twice in 12 s with a cigarette's smoke and a glass out | On `c4f2c2b`, every run; 11 and 12.6 ms once each on `b897906`. Cause not looked for |
+| A forearm dragged back on somebody else can jerk by 16 to 22 mm in one frame | On `c4f2c2b`, at about 27 fps, in some runs. Slappy's own build does it too (17.7 mm), so it is the arm's, not the refactor's. At 29 fps it didn't show in 6 runs |
 | `j_te_l` jumps 23 to 26 cm in one frame as the phone is taken out or put away | From the log, twice. By reading it is meant, and nothing was changed: [decisions.md, 2.3](decisions.md#23-phone-features). It stays here until somebody has seen in the game that arm and view cut in the same frame. If they don't, it is a bug |
-| The first look put on an actor holds a frame up for 121 to 214 ms | On `46ca094` 214 ms, 97 of it compiling, and 98 ms more 0.3 s later. It was first put down to the phone, wrongly: that build's step `phone` also ran the actors, the log names the actor's look given to Penumbra 2 ms before the step's end, and the phone came out only two minutes later. On `c4f2c2b` the step `actors kept` took 121 ms, 1 of it compiling. Later looks were mostly under the 40 ms that are logged. The calls go to Penumbra and Glamourer (`UpdateActorLook`, `Actors.cs`); which one takes the time isn't measured. Next: time them apart |
+| The first look put on an actor holds a frame up for 121 to 214 ms | On `46ca094` 214 ms, 97 of it compiling, and 98 ms more 0.3 s later. It was first put down to the phone, wrongly: that build's step `phone` also ran the actors, the log names the actor's look given to Penumbra 2 ms before the step's end, and the phone came out only two minutes later. On `c4f2c2b` the step `actors kept` took 121 ms, 1 of it compiling, so compiling isn't all of it. Later looks were mostly under the 40 ms that are logged. The calls go to Penumbra and Glamourer (`UpdateActorLook`, `Actors.cs`); which one takes the time isn't measured. Next: time them apart |
 
 ### Arms
 
@@ -443,7 +447,8 @@ What the placed arm can't do is listed in [decisions.md, 2.1](decisions.md#21-ap
 - A driver that goes down some frames after smoke or screen effects are first made isn't noted.
 - A new swapchain isn't followed (planned, step 3.3).
 - A ghost can be a frame off while the camera turns: matrix and camera aren't taken together (planned, 3.3). By reading.
-- Effects are drawn after the nameplates and before the rest of the game's UI. If that moment is missed they can cover the UI. It is reported in PR #108 and has not been looked at in the game.
+- Effects are drawn after the nameplates and before the rest of the game's UI. If that moment is missed they go onto the screen itself. PR #108 reports that they cover the UI. In Game 5 the drunk screen didn't, either way: [decisions.md, 13](decisions.md#13-open-upstream-pull-requests). Not tried: upscaling, other resolutions.
+- Smoke whose part on the graphics card can't be made takes the whole renderer with it, ghosts included (planned, 3.3). By reading.
 
 ### State, copies, objects
 

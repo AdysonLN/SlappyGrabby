@@ -1,6 +1,6 @@
 # Architecture after the refactor (stages 0 to 2, 3.1 and 3.2)
 
-This describes `main` at **4cbfb97**. Where this text and the code differ, the code is right.
+This describes `main` at **adb698a**. Where this text and the code differ, the code is right.
 
 Start with [README.md](README.md). Not repeated here: why ([decisions.md](decisions.md)), each fix ([fixes.md](fixes.md)), numbers ([performance.md](performance.md)), bringing a branch over and how to add things ([porting.md](porting.md)), the suites and game checks ([testing.md](testing.md)).
 
@@ -25,7 +25,7 @@ Contents:
 
 - Two lines of work were merged: Slappy at `e81d70f` and upstream 0.1.1885 at `4787f92`. Their merge base is `ab69290`.
 - Merge `7997df4` brings in the last upstream commit, which only changed `repo.json`. Stages 0 and 1 landed **before** that merge (`1163ef5` came in with `183b102`, `e81d70f` with `8755657`). To see the refactor's own work, compare with both `e81d70f` and `4787f92`, not with `7997df4` alone.
-- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; what landed after `46ca094` hasn't been checked in the game. Of stage 3 the first two steps, 3.1 (`GameHooks`) and 3.2 (`Background`), have landed. The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
+- Stage 0 (one arm, contract tests, test runner, pose recording) and stage 1 (crash safety) are done. The steps of stage 2 (the shared owners below) have landed; part of them was looked at in the game, and nothing after `c4f2c2b` was ([testing.md, 8 and 9](testing.md#8-checked-in-the-game)). Of stage 3 the first two steps, 3.1 (`GameHooks`) and 3.2 (`Background`), have landed. The rest of it and stages 4 to 7 are planned: see [section 14](#14-planned-not-on-main-the-target-structure).
 - Stage 2 was then read as a whole, from `7997df4` to `bffbd96`. No step was found to undo another. The five commits `102aab8` to `c4f2c2b` came out of that.
 - **`Plugin` is still one very large `partial class`**: 318 files, 2767 fields. The refactor so far gave it owners for the dangerous and shared things. It didn't yet split the features.
 - Most of stages 1 and 2 landed on the offline suites alone. `fixes.md` says per fix what was seen in the game.
@@ -83,7 +83,7 @@ Step 2.1: `860ce2c` (move), `88ee0a3` (`private` to `internal`), `9992aa7` (`Glo
 
 **Order in the constructor.** It matters:
 
-1. The store reads the settings; known codes and counts are loaded.
+1. `Background.Failed` is set and `RenderOrder` made (nothing hooked yet). The store reads the settings, then the support log starts, so that a failing migration is in it. Known codes and counts are loaded.
 2. `Migrations.Run`. If it changed something: a copy of the old file, `Save()`, `Flush()`.
 3. Windows, UI and tick events, warm-up, listeners, commands.
 4. `PresenceStart`, then `CrashNote.Start`.
@@ -435,7 +435,7 @@ What follows for whoever uses it:
 - The name goes into the log and the support log: words of ours, nobody's name.
 - Sync's and the toys' loops run on it, but end by a token of their own in their rows (`sync`, `toy links`), before the wait.
 
-Not in it, on purpose: the warm-up's threads (`Warm.cs`, ended by `warm up`), the support log's writer, which has to outlive all rows that may fail, and the sound library's own threads. **Not in it yet:** `ArmWork` (`ArmHold.cs`) queues itself on the thread pool in every frame an arm is worked out. Nobody waits for it on unload, as before. Planned with stage 4.
+Not in it, on purpose: the warm-up's threads (`Warm.cs`, ended by `warm up`), the support log's writer, which has to outlive all rows that may fail, and the sound library's own threads. `Structure` counts `source` only, so what the submodules begin isn't seen by it: Aftertouch's `LatestJob` (waited for in the row `picture hooks`, 6 s at most), APE's thread that measures bodies (told to end in the row `measured bodies`, not waited for, `adb698a`) and its reading for the body view (`LiveBody`, neither). **Not in it yet:** `ArmWork` (`ArmHold.cs`) queues itself on the thread pool in every frame an arm is worked out. Nobody waits for it on unload, as before. Planned with stage 4.
 
 ## 6. The arms now
 
@@ -486,7 +486,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 
 ### Structure and limits.txt
 
-`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at 4cbfb97:
+`tests/Structure` reads the source and counts. **Numbers may only fall.** At the first count (`cd2f2c2`) and at `adb698a`:
 
 | Counted | First | Now |
 |---|---|---|
@@ -545,7 +545,7 @@ All 35 are listed with what each guards in [testing.md, section 5](testing.md#5-
 
 - Types saved as nested must stay nested where they are: `Plugin.LeashSkinLook`, `Settings.EmotePolicy`, `Settings.NoteWays`. Moving one out of `Plugin` breaks existing files.
 - Settings nothing uses any more, kept so that files keep them: `ArmRebuild`, `AvoidBody`, `ElbowFlip`, `ArmClearance` (the old arm; two are still touched by migrations), `PhoneEyesByGame`, `DelayedFollowDrawn`, `PenisCollides`, `PenisBendMost`, `CumDistance`, `ToyClears`, `ClimaxSound`. Don't delete them and don't reuse the names.
-- Added by the refactor: `DrawInPicture`, `LegacyWasOnOf`, `Migrated`, `Unknown`.
+- Added by the refactor: `DrawInPicture`, `LegacyWasOnOf`, `Migrated`, `Unknown`. With pull requests taken in: `PenisSoftTransfer`, `ShowStatuses`, `ShowAdultStatuses`.
 - The submodules `Ape` and `Aftertouch` aren't changed by the refactor.
 
 ## 10. Switched off: Presence.Acts

@@ -1,6 +1,6 @@
 # Performance: what was measured, how, and what wasn't
 
-Checked against `main` at 2f16f9b. Of what came after bffbd96, only first uses (2.3) and the support log offline (2.5) were measured.
+Checked against `main` at adb698a. In the game nothing after c4f2c2b was measured; offline the first uses (2.3) and the support log (2.5).
 Start with [README.md](README.md).
 
 ## 0. Read this first
@@ -8,9 +8,9 @@ Start with [README.md](README.md).
 | Question | Answer |
 |---|---|
 | Is APE's arm better than PR 96's? | In most of what was measured, not in all of it. Section 1.3 lists where PR 96's arm was better. |
-| Was that measured on the refactored build? | **No.** All arm numbers are from Slappy before the refactor. They are to be repeated on this build (1.9). |
-| Is the refactored plugin faster in the game? | **Not shown.** There is one run of each of two builds, made after stage 1, and those builds differ by more than the refactor (2.1). The held hand was cheaper, props and idle were dearer. |
-| Has stage 2 been measured in the game? | Its frame times haven't. Load times and a few hitches of 46ca094 were read (2.3). |
+| Was that measured on the refactored build? | **Yes, on c4f2c2b (1.9).** It is as good as before the refactor, within the scatter. All else in section 1 is from Slappy before the refactor. |
+| Is the refactored plugin faster in the game? | **Not shown.** After stage 1 one run of each of two builds, on c4f2c2b three (2.1). Each time the held hand was cheaper and idle, props and phone mostly dearer, by up to .3 ms, and the builds differ by more than the refactor. |
+| Has stage 2 been measured in the game? | Yes, on c4f2c2b (2.1). No scene is clearly better or worse than after stage 1. |
 | What is certain? | Garbage of the frame steps without a skeleton, counted offline (3.1). |
 | Known and not fixed | First look put on an actor 121 to 214 ms (2.3). Posing props about 1.1 ms a frame with eight out (2.1). |
 
@@ -205,12 +205,36 @@ Other costs brought down on the way (in the game, Debug, before the refactor):
 | Undoing Customize+ on the arms, 3 people | 541 µs a frame | 301 µs | 1cec09b: turns instead of inverted matrices; 77,400 bones within 4e-7 of the old formula |
 | Dragging over somebody for 40 s, hands' steps p99 / most | 12.9 / 16.2 ms | 7.2 / 11.2 ms | 199a183. Superseded by the background work |
 
-### 1.9 To be repeated on this build
+### 1.9 Repeated on the refactored build
 
-**Owed.** The numbers are from 37b5aec. What changed `ArmHold.cs`, `ArmTold.cs`, `HandGrasp.cs`, `PosedArm.cs` or `ArmPreview.cs` since:
-65d4f05 (Slappy: elbow drag, placed arms on APE), the merge 183b102, and of the refactor 064c834 (the other arms and the switch taken
-out), 88ee0a3 (access keywords), 521cf67 (what goes by an address) and cd92091 (caches by skeleton). `Hands.cs`, which calls them,
-changed more often. None of these was meant to change a hand resting on skin. That is no measurement.
+2026-12-26, one script for all three, one after another and then once more in the same order. **A** is Slappy 37b5aec with APE's arm, the
+final state of 1.2; **B** the same build with PR 96's; **C** is the refactor at c4f2c2b (Debug; the configuration of the other build isn't
+recorded). One character, dressed, and a copy of it 45 cm ahead. 34 to 35 ms a frame in every run. 18 clicks on the own body and 16 on the
+copy, once; 96 drags in a cell, 6 runs of 16. In brackets the lowest and highest run.
+
+| | Own, A | Own, B | Own, C | Copy, A | Copy, B | Copy, C |
+|---|---|---|---|---|---|---|
+| Clicks held | 18 of 18 | 18 | 18 | 16 of 16 | 16 | 16 |
+| ... hand within 8 cm | 18 | 17 | 18 | 16 | 16 | 16 |
+| Palm to the spot, median / p90 / most, cm | 2.5 / 3.9 / 7.1 | 2.7 / 7.0 / 12.5 | 2.5 / 4.2 / 7.0 | 2.4 / 3.8 / 6.1 | 2.9 / 3.2 / 3.3 | 2.4 / 3.8 / 6.1 |
+| Until the hand is there, median, s | .43 | .61 | .44 | .38 | .21 | .36 |
+| Drags: elbow changes its move by over 5 mm, % of frames | 1.90 [1.02-2.99] | .41 [.18-.55] | 1.55 [1.11-2.13] | .47 [0-1.02] | 2.71 [2.36-3.09] | .36 [.17-.60] |
+| ... by over 10 mm, %; the most, mm | 0; 9.9 | 0; 9.2 | .01; 11.1 | 0; 9.9 | .73; 30.7 | 0; 8.4 |
+| Drags: the most the hand turns in one frame | 11° | 6° | 8° | 7° | 73° | 7° |
+| Drags: way of the elbow for each metre of the spot | 1.51 | .60 | 1.42 | 1.18 | 1.50 | 1.16 |
+| Drags: palm to the mouse, median / p90, cm | 6.9 / 17.1 | 5.8 / 18.7 | 7.0 / 16.6 | 5.0 / 9.9 | 3.9 / 8.5 | 5.1 / 9.7 |
+| Hands' steps on the game's thread, mean / p99, ms | .57 / 3.25 | 7.37 / 34.59 | .58 / 3.61 | .68 / 3.26 | .82 / 4.79 | .65 / 2.98 |
+
+- **C is no worse than A** by more than the runs scatter: the refactor didn't change the arm.
+- **Where APE's arm is worse than PR 96's**, on both builds: small changes of the elbow and its way on your own body, about 1 cm further
+  from the mouse, and later there on another. PR 96's is far worse at clicks and cost on your own body, and at jerks and turns on another.
+- **Don't compare this table with 1.2.** Other spots and paths (neutral ones only: upper arm, forearm, shoulder to neck, collarbones), a
+  dressed body, another frame rate.
+- Before that, at about 27 fps, c4f2c2b was measured beside the Slappy build of that day, also the same within the scatter. There the
+  forearm dragged back on the copy jerked by up to 21.5 mm on the refactor and 17.7 mm on Slappy, in some runs. In the table above it didn't.
+- Not measured: 65 cm, drags over chest, hips and thighs, the depth in the body, fingertips, and every hold of `PlaceArm`.
+
+Of 3.1, 3.2 and the rest since c4f2c2b nothing was meant to change the arm. That is no measurement.
 
 The scripts that clicked and dragged are not in the repository. To do the same:
 
@@ -220,12 +244,13 @@ The scripts that clicked and dragged are not in the repository. To do the same:
 4. Each frame note the drawn bones of upper arm, forearm and hand, the asked spot, and the time of the hands' steps.
 5. Compare with 1.2 at a like frame rate (about 27 fps). PR 96's arm can be measured only at `old-arm-last`.
 
-As good as 1.2: the arm is settled. Worse: it's a fault of the refactor.
+If a later build is worse than C, beside C on the same day, it's a fault of the refactor.
 
 ## 2. The whole plugin in the game
 
-### 2.1 Frame times, one run each
+### 2.1 Frame times
 
+**After stage 1, one run each.**
 2026-12-25, the same script for both builds, 15 s a part, 60 fps cap, game window in front, indoors, sync off, logging and timings on,
 one character and a test copy of it. Recorded with the plugin's own recorder (4.2).
 
@@ -261,13 +286,34 @@ Ours, ms a frame. The game's own usual frame was 16.63 to 16.67 ms in every part
 | ... ours | 1, 26.6 ms (`rp props: pose` 11.1) | 0 |
 | ... our code's first use | 0 | 2, worst 58.7 ms |
 
-A spike is a frame half as long again as usual and at least 5 ms over. Phone in the hand, a crowd, GPose with posed actors, a DPS, a
-leash, kept fluids and a real pair were **not measured** on either build.
+A spike is a frame half as long again as usual and at least 5 ms over.
+
+**On c4f2c2b, three runs each.** 2026-12-25, the same scenes, 12 s a part, 60 fps cap, game window in front, Debug. Beside it Slappy's
+development build of that day (0.1.1824). Ours, ms a frame. The game's usual frame was 16.65 ms throughout.
+
+| Part | c4f2c2b: median, the three runs | ... p99 | c4f2c2b: mean | Slappy: mean |
+|---|---|---|---|---|
+| Idle | .44 / .62 / .60 | 1.19 / 1.39 / 1.55 | .58 / .72 / .73 | .61 / .52 / .57 |
+| One hand held on the copy | 1.14 / 1.15 / 1.23 | 2.23 / 2.23 / 2.18 | 1.27 / 1.35 / 1.39 | 1.61 / 1.45 / 1.53 |
+| ... with a smoking cigarette and a glass | 1.76 / 1.99 / 1.94 | 2.75 / 3.01 / 3.39 | 1.86 / 2.08 / 2.08 | 1.85 / 1.84 / 1.80 |
+| ... with eight props | 2.02 / 2.19 / 2.20 | 2.72 / 2.62 / 2.94 | not recorded | not comparable, it refuses more than 6 |
+| Phone in the hand | 1.20 / 1.17 / 1.17 | 1.54 / 1.46 / 1.38 | 1.21 / 1.19 / 1.18 | 1.09 / 1.06 / 1.04 |
+
+- Held hand cheaper than Slappy's; idle, props and phone mostly dearer, by up to .3 ms.
+- `rp props: pose` took 11.0 to 13.6 ms about twice in every run with smoke and a glass (frames of 27 to 29 ms). Slappy's report has no
+  such step and no such spike there. **Open**, cause not looked for.
+- The other long frames were garbage collections, and the first save (2.3).
+- `/slappy perf test` ran through its seven parts by itself, with nobody at the mouse: ours .37 median.
+
+A crowd, GPose with posed actors, a DPS, a leash, kept fluids and a real pair were **not measured** on any build.
 
 ### 2.2 Loading and unloading
 
 b897906, in the game, ten reloads in a row with an actor, a copy, a held hand, a leash and smoke out: loading .89 to 1.55 s, unloading
 1.02 to 1.05 s.
+
+c4f2c2b, ten reloads with an actor, a leash and five props out: loading 1.20 to 1.32 s, unloading 1.03 to 1.15 s. **Unloading wasn't timed
+since 3.2.**
 
 46ca094, five loads with logging on:
 
@@ -288,7 +334,7 @@ b897906, in the game, ten reloads in a row with an actor, a copy, a held hand, a
 | What | Measured | Build | State |
 |---|---|---|---|
 | First save after a load | 78 ms, 55 of it compiling | 46ca094, once | taken off the frame since (f3fb6c8), below. Not measured again in the game |
-| First save after a load | 68 ms | c4f2c2b, once | the same, before the fix too |
+| First save after a load | 68 ms; 77 ms, 72 of it compiling | c4f2c2b, twice | the same, before the fix too |
 | First phone after a load | step `phone` 89 ms | 46ca094, once | partly taken off the frame since (2f16f9b), below. Not measured again in the game |
 | First phone after a load | 80 ms, .9 of the frame's compiling | c4f2c2b, once | the same, before the fix too |
 | First phone after a load | 63.2 ms frame, phone 24.2 ms | b897906, once | the same case, another build |
@@ -486,8 +532,10 @@ What a step may cost, as set for the refactor: median not over .05 ms worse than
 
 | What | How | Why |
 |---|---|---|
-| The arm on this build | 1.9 | all of section 1 is from before the refactor |
-| Frame times of `main` now against e81d70f, 4787f92 and b897906, same configuration, three runs | `perf test`, `crowd`, `gpose`, `props` | 2.1 mixes the refactor with upstream's changes, and stage 2 isn't in it |
+| The arm at 65 cm and over the rest of the body | 1.9 | 1.9 has neutral spots at 45 cm only |
+| Frame times of `main` now against c4f2c2b, e81d70f and 4787f92, same configuration, three runs | `perf test`, `crowd`, `gpose`, `props` | 2.1 mixes the refactor with upstream's changes, and nothing since c4f2c2b is in it |
+| How long unloading takes since 3.2 | reloads with things out, as in 2.2 | one wait of 5 s at most is new |
+| What `rp props: pose` does in its 11 to 14 ms | timers inside the step | open, 2.1 |
 | A crowd of 40 or more, with somebody held | `perf test crowd` | `Presence`, `FirstTouch`, `Skeletons` go by the number of people |
 | Holds that go through `PlaceArm` | by eye and by pose recording | never compared |
 | Told arms with the present motion code, between two clients | | 1.8 is older than that code |

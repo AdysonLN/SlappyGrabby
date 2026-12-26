@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at 4cbfb97. Start with [README.md](README.md).
+What was decided in the refactor, why, what was turned down, and what follows for your code. State: 2026-12-26, `main` at adb698a. Start with [README.md](README.md).
 
 Everything here is on `main` unless it stands under a heading that says "planned".
 
@@ -41,7 +41,7 @@ The rules that follow from the decisions, with the suite that holds each: [archi
   1. A hand on skin with both bodies measured: APE's `ArmSolver` (`ArmHold.cs`, `HandGrasp.cs`; a pair's: `ArmTold.cs`).
   2. Every other hand: APE's `ArmPlacer` from the skeleton alone, through `PlaceArm` (`PosedArm.cs`). This covers grips, fingering, breasts, butt, tail, ears, hair, holding hands, slaps, hands in a kiss, GPose, unmeasured bodies and pairs on older versions.
   3. No sound arm (a number that is none, a skeleton without such an arm): the arm stays as the game animated it (`ArmAsAnimated`), and the hold's eased values start afresh.
-- **Basis:** the maintainer liked the arm in the game, on condition that the numbers back it. They do in most of what was measured, not in all of it. Pull request 96's arm was better at clicked hands on somebody else, at small changes of the elbow and depth in the body while dragging on yourself, and at how far the elbow travels. All of it was measured on Slappy fc608fe and 37b5aec, before the refactor. The same scripts on the refactored build are still owed. Numbers, with the cases that got worse: `performance.md`, 1.2 and 1.3.
+- **Basis:** the maintainer liked the arm in the game, on condition that the numbers back it. They do in most of what was measured, not in all of it. Pull request 96's arm was better at clicked hands on somebody else, at small changes of the elbow and depth in the body while dragging on yourself, and at how far the elbow travels. That was measured on Slappy fc608fe and 37b5aec, before the refactor. Measured again on c4f2c2b beside 37b5aec, with one script: the refactor's arm is the same within the scatter. Numbers, with the cases that got worse: `performance.md`, 1.2, 1.3 and 1.9.
 - **If the refactored build measures worse, that is a bug of the refactor to fix**, not a reason to bring the old arm back.
 - **Turned down:** a permanent switch between old and new. That is how the arms came to exist side by side.
 - **For you:**
@@ -327,7 +327,7 @@ Heads as read on 2026-12-25. If a pull request has a newer head, read what is ne
 | 109, statuses only | AdysonLN | One of 14 fixed lines over your name, seen by your pairs | 42e9fb2 (head 3bf8fcac) | See below |
 | 115 | Nyotee | Support log: the last three sessions, one file to send | aa62b09, 65c922e (head 9ef4ae9c) | See below |
 
-All seven are checked offline or by reading only, none has been seen in the game yet.
+All seven are checked offline or by reading. Of 111 and 62 the main case was also seen in the game, by script ([testing.md, section 8](testing.md#8-checked-in-the-game)); the other five weren't.
 
 What is different in #114, and why:
 
@@ -368,12 +368,6 @@ What is different in #115, and why. The maintainer took it on the condition that
 |---|---|---|---|
 | 103 | arandommug | Hide NSFW options | Rebuilt, off by default. Adult options go out of sight; permissions, questions and stop buttons stay visible. While it is on, DPS, undress and toy requests are declined by themselves. How others are shown doesn't change. Comes with the windows (7.3), after `Consents` (5.4) |
 
-### Waiting for a look in the game
-
-| PR | Author | Topic | Outcome |
-|---|---|---|---|
-| 108 | AdysonLN | Effects under the game's UI | By reading, effects are drawn after the nameplates and before the rest of the UI (`overNames: true` in `HandPreviewNative.cs`). When there is no such moment in a frame they are drawn over the UI. If the game shows effects covering the UI, the change is taken; if not, nothing changes |
-
 ### Not taken
 
 Where no reason is given, none was recorded. "Useful to know" is from reading the code, for whoever takes the idea up again.
@@ -381,6 +375,7 @@ Where no reason is given, none was recorded. "Useful to know" is from reading th
 | PR | Author | Topic | Outcome | Useful to know |
 |---|---|---|---|---|
 | 109, titles and hook notice | AdysonLN | Counts as Honorific title; notice for a failed hook | The maintainer wants the statuses only | - |
+| 108 | AdysonLN | Effects under the game's UI | It was to be taken only if effects are seen to cover the UI. On c4f2c2b the drunk screen didn't, neither at its usual moment nor by the way back | Effects are drawn after the nameplates and before the rest of the UI (`overNames: true` in `HandPreviewNative.cs`); when a frame has no such moment, onto the screen itself. One PC, no upscaling. Ghost, smoke and pour go the same way but weren't looked at against a window |
 | 16 | Kaori76Vale | Sync, auto-pair and touch off for new installs | New installs go on connecting and pairing by themselves | Two parts of the pull request already held here: with sync off, no auto-pair questions go out |
 | 19 | Kaori76Vale | How the sync and dev keys are stored | Not taken | It uses Windows DPAPI. As written, sync wouldn't work under Wine or Proton, and going back to 0.1.1885 would mean a new sync code. With the support log (#115) nobody needs to send the settings file, key included, with a bug report |
 | 105 | arandommug | DPS presets per actor | Not taken | Loading a preset by itself also clears the posed pairs (`dpsPose`), so settings and pairs would have to be loaded separately |
@@ -405,7 +400,7 @@ The layers, the stages and their steps are in [architecture.md, section 14](arch
 
 | Stage | Decision |
 |---|---|
-| Before 3 | Pull requests 114, 109 (statuses) and 115 have landed. 108 needs its look in the game before 3.3 |
+| Before 3 | Pull requests 114, 109 (statuses) and 115 have landed. 108 was looked at and isn't taken (section 13), so 3.3 doesn't wait for it |
 | `Presence.Acts` | Switched on only after a look in a crowd and through a zone change. Nothing in stage 3 may need it, and everything has to be right once it is on |
 | 3 | Each step is a move in place first, then the change. A class of layer 1 or 2 gets no `Plugin old`: what it needs comes in as functions |
 | 4 | No formula changes while cutting. The flags of `HandHold` stay flags, not one enum: they overlap (`TailDrag` and `Fondle` are set on existing holds) |

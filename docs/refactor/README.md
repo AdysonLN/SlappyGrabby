@@ -1,6 +1,6 @@
 # The refactor of Slappy & Grabby: start here
 
-For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `4cbfb97` (2026-12-26). Where a document and the code differ, the code is right.
+For contributors who know the plugin as it was, and for their coding agents. Read this page before you change anything. It describes `main` at `adb698a` (2026-12-26). Where a document and the code differ, the code is right.
 
 ## What it is and why
 
@@ -30,11 +30,11 @@ So `Plugin` is still one `partial class` over 318 files with 2767 fields. Don't 
 
 ### What is not tested
 
-- **Almost nothing after `46ca094` has a recorded game check.** That is much of stage 2, and all of 3.1 and 3.2. Recorded here are only the first uses after one load of `c4f2c2b`.
+- **Nothing after `c4f2c2b` has a recorded game check:** both first uses after a load, slap fights, statuses, the support log, 3.1 and 3.2. Of stage 2 only a part was looked at, on `c4f2c2b`, by script: [testing.md, sections 8 and 9](testing.md#8-checked-in-the-game).
 - **Never checked at all:** a second player, a pair on 0.1.1885, a zone change, a teleport, a logout, a crowd.
 - No reported crash was reproduced. The crash fixes close paths found by reading.
-- The arm's numbers are from before the refactor. They are to be measured again on this build.
-- Whether the plugin is faster in the game isn't shown. The one comparison there is was made after stage 1 and is mixed.
+- The arm was measured again on `c4f2c2b`: the same as before the refactor, within the scatter. Only hands on a few neutral spots; no grips or other placed arms.
+- Whether the plugin is faster in the game isn't shown. The comparisons there are, after stage 1 and on `c4f2c2b`, are mixed.
 - 35 offline suites pass, in a Debug build with 14 warnings. What that is worth, and what no suite holds: [testing.md](testing.md).
 
 ## Twelve things to know before you touch the code
