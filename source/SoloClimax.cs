@@ -232,6 +232,9 @@ internal sealed partial class Climaxes {
         }
         // (the feet: kept where they stand - the legs bend to them)
         var stood = new Footing(body, pose, scene.Stances.Of(actor));
+        using var lentHold = Spare.List(out List<(int Side, Vector3 At, Quaternion Turn)> hold);
+        for(var side = 0; side < 2; side++)
+            if(handSet?[side] is { } held && OnAnother(held, actor) && Read(pose, BoneIndex(body, pose, Limb(side).End), out var handAt, out var handTurn)) hold.Add((side, handAt, handTurn));
         using var lentFollow = Spare.List(out List<(int Side, Vector3 Local, Quaternion Rel)> follow);
         HipsFollowers(actor, body, pose, handSet, follow);
         climaxMoved.Add(actor);
@@ -259,6 +262,7 @@ internal sealed partial class Climaxes {
         Turn("j_kubi", front, 3f * e * MathF.Sin(ts * 0.9f) * back * deg);
         soloTouched.Clear();
         stood.PutBack(body, pose, root, soloTouched);
+        foreach(var (side, at, turn) in hold) WristTo(body, pose, side, at, turn, soloTouched);
         HipsFollow(body, pose, follow);
         // (the face's, hair's, ears' skeletons hung on the body: moved with it)
         MoveHungSkeletons(actor, pose, before);

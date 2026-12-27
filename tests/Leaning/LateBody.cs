@@ -80,6 +80,15 @@ internal static unsafe partial class Program {
         foreach(var alone in new[] { false, true }) kept = MathF.Max(kept, Moved(new(), alone, own, Posed(3, .1f), [Feet])[0]);
         Check("...with a hand going along with the hips too", kept < .0001f, $"{kept * 1000:0.00} mm");
 
+        // (a hand on the other one - or stroking them, which is somebody else's to bring back)
+        foreach(var stroking in new[] { false, true }) {
+            Scene(stroking ? "a hand stroking the other one" : "a hand on the other one");
+            var on = Empty;
+            on[0] = Headless.New("HandHold", ("Side", 0), ("Actor", Pal.Address), ("Zone", -1), ("Stroking", stroking));
+            var off = new[] { false, true }.Select(alone => Moved(new(), alone, on, Posed(3, .1f), [["j_te_l"]])[0]).ToArray();
+            Check(stroking ? "a stroking hand is left to its strokes" : "a hand on somebody else stays on them", stroking ? off.Min() > .01f : off.Max() < .0001f, $"{off[0] * 1000:0.00} and {off[1] * 1000:0.00} mm");
+        }
+
         // (their mouth on a spot)
         foreach(var share in new[] { .5f, 1f }) {
             Scene($"a mouth on a spot, {share:0.0} of the way");

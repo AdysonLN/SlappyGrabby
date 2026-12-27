@@ -104,7 +104,7 @@ internal sealed partial class Climaxes {
         using var lentFollow = Spare.List(out List<(int Side, Vector3 Local, Quaternion Rel)> follow);
         HipsFollowers(me, body, pose, handSet, follow);
         foreach(var (_, _, end, side) in ReceiverLimbs) {
-            if(side >= 0 && handSet != null && handSet[side] != null) continue;   // (a hand that's holding something: left to that)
+            if(side >= 0 && handSet?[side] is { } held && !OnAnother(held, me)) continue;   // (a hand on their own body goes with it, one stroking is brought back by StrokeFollow)
             if(!Read(pose, BoneIndex(body, pose, end), out var endAt, out var endTurn)) continue;
             if(side >= 0) hold.Add((side, endAt, endTurn));
             if(mine) others.CaptureThis(end, endAt);
@@ -151,6 +151,9 @@ internal sealed partial class Climaxes {
         var loose = 0.35f * MathF.Max(0f, 1f - clench * 2f) * tension;
         if(loose > 0.01f) { openHoles.Note(me, 0, 0.02f * loose, 1f, 1.2f); openHoles.Note(me, 1, 0.02f * loose, 1f, 1.2f); }
     }
+
+    /// <summary>A hand resting on somebody else: it stays on them, whatever the body it hangs from does.</summary>
+    private static bool OnAnother(HandHold held, nint me) => held is { Stroking: false, Releasing: false, Leash: false, Away: false } && held.Actor != me;
 
     /// <summary>The hands fingering their own body (pussy, butthole): where each is against the hips now - before the
     /// body's moved.</summary>
