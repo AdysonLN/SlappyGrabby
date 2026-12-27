@@ -311,7 +311,7 @@ internal static unsafe partial class MeasuredBodies {
         if(m.NowNeeds != needs || m.Rig != Skeletons.Of(pose)) return null;
         var into = glance == null ? m.Bones : glance.Room(measuredBody.Bones.Length);
         // (posed by a kiss, after this: as drawn last frame)
-        var drawn = !posed && body != null && body.KissPosedFrame >= renderFrame - 2 && body.ClimaxPosedFrame != renderFrame ? body.Drawn : null;
+        var drawn = !posed && body != null && body.KissPosedFrame >= renderFrame - 2 && !body.AsPosed ? body.Drawn : null;
         // (what Customize+ does: only as measured on the last frame's bones - left from longer ago, it has the change of
         // pose since then in it too)
         var customized = !posed && body != null && (m.Recorded == renderFrame ? m.RecordedBefore : m.Recorded) == renderFrame - 1;

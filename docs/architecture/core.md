@@ -1,6 +1,6 @@
 # The core: what every feature stands on
 
-This page describes the parts that no feature owns and every feature uses: how the plugin is made, how a frame runs, how things end, who is in the world, hooks, background work, our own objects, drawing in the game's picture, skins, scene facts, sound, settings, logs and measurements. The overview and the layers are in [ARCHITECTURE.md](../ARCHITECTURE.md). Arms, hands and legs are in [body.md](body.md), props, phone, leash and the other features in [features.md](features.md), pairs in [pairs.md](pairs.md) and windows in [windows.md](windows.md).
+This page describes the parts that no feature owns and every feature uses: how the plugin is made, how a frame runs, how things end, who is in the world, hooks, background work, our own objects, drawing in the game's picture, skins, scene facts, sound, settings, logs and measurements. The overview and the layers are in [ARCHITECTURE.md](../ARCHITECTURE.md). Arms, hands and legs are in [body.md](body.md), props and the phone in [props-and-phone.md](props-and-phone.md), leash, looks, fights and what else is done to people in [people.md](people.md), DPS in [dps.md](dps.md), pairs in [pairs.md](pairs.md) and windows in [windows.md](windows.md).
 
 All source files named here are in `source/`, all suites in `tests/`. Run a suite with `dotnet run --project tests/<Suite>` after a Debug build, or build and run together with `tests\run.ps1 <Suite>`.
 

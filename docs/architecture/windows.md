@@ -2,7 +2,7 @@
 
 Everything a player sees and presses that isn't in the world itself: the main window, the settings, the Quick Bar, questions, notes, commands and keys. All of it is drawn with ImGui in the windows' part of the frame. None of it holds a rule of a feature: a button calls the feature, and shows what the feature says about itself.
 
-The frame and the settings store are in [core.md](core.md), the permissions behind the questions in [pairs.md](pairs.md), and what a feature does when its button is pressed in [body.md](body.md) and [features.md](features.md).
+The frame and the settings store are in [core.md](core.md), the permissions behind the questions in [pairs.md](pairs.md), and what a feature does when its button is pressed in [body.md](body.md), [people.md](people.md), [props-and-phone.md](props-and-phone.md) and [dps.md](dps.md).
 
 ```mermaid
 flowchart TD
@@ -176,7 +176,7 @@ For developers only, write a page for the `DevPanel` instead: a class such as `L
 
 ## The phone's screen
 
-`PhoneToolbar` draws the phone's bar and what lies over the picture: buttons, the captions, the frame. It is a step of its own, "phone screen", so it is there while the other windows are hidden. If it throws, the step's cleanup puts the phone away, since a phone without its buttons can't be put away by hand. Its keys and dragging are in `PhoneControls`. The phone itself, its camera and its poses are in [features.md](features.md).
+`PhoneToolbar` draws the phone's bar and what lies over the picture: buttons, the captions, the frame. It is a step of its own, "phone screen", so it is there while the other windows are hidden. If it throws, the step's cleanup puts the phone away, since a phone without its buttons can't be put away by hand. Its keys and dragging are in `PhoneControls`. The phone itself, its camera and its poses are in [props-and-phone.md](props-and-phone.md).
 
 ## Commands
 

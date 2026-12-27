@@ -1,6 +1,6 @@
 # Pairs: state, consent and other plugins
 
-Two players who both use the plugin see the same thing, because each tells the other what they are doing and each works out the poses for themselves. This page describes how a player's state goes out and comes in, who may do what with whom, and what other plugins can ask of us. The frame, logs and settings are in [core.md](core.md), the windows for pairs in [windows.md](windows.md), the features that send something in [body.md](body.md) and [features.md](features.md).
+Two players who both use the plugin see the same thing, because each tells the other what they are doing and each works out the poses for themselves. This page describes how a player's state goes out and comes in, who may do what with whom, and what other plugins can ask of us. The frame, logs and settings are in [core.md](core.md), the windows for pairs in [windows.md](windows.md), the features that send something in [body.md](body.md), [people.md](people.md), [props-and-phone.md](props-and-phone.md) and [dps.md](dps.md).
 
 ```mermaid
 flowchart LR

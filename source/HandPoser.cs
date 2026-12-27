@@ -23,6 +23,7 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
     private const bool ChooseLooseGrip = true;   // (false: always keep the first way round an ear, tail or lock)
     private readonly HandSolve[] handSolves = HandSolve.Both();   // (the hands being posed, left and right, and with them the set they are: HandSolve.cs)
     private readonly ArmObstacles obstacles = new();
+    private readonly HandSetBones bones = new(crouching, handFrame, spares);
 
     internal void PrepareObstacles(int bones, int capacity) => obstacles.Prepare(bones, capacity);
 
@@ -71,22 +72,63 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
     internal void PoseGhost(PoseView copy, nint actor, HandSlots hands, List<nint> followed, GhostMesh mesh, float step) =>
         ApplyHandSet(copy, actor, hands, false, followed, false, false, false, false, mesh, step);
 
+    // (a hand DPS: the arm alone reaches the shaft, from the shoulder - no crouching, leaning or turning to it)
+    private static bool ArmAlone(HandSlots hands) {
+        foreach(var h in hands) if(h is { Stroking: true, Releasing: false }) return true;
+        return false;
+    }
+
+    private bool TakeSet(PoseView pose, nint actor, HandSlots hands, bool local, bool afterKiss, bool cheap, bool plainOnly, GhostMesh? mesh, float dt, out HandSet set) {
+        set = handSolves[0].Set;
+        if(pose.None || pose.ModelInSync == 0 || !Root(actor, pose.Stance, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        (set.Actor, set.Hands, set.Local, set.Cheap, set.AfterKiss, set.PlainOnly, set.Preview, set.Mesh, set.Dt) = (actor, hands, local, cheap, afterKiss, plainOnly, mesh != null, mesh, dt);
+        (set.Body, set.RootAt, set.RootTurn, set.RootScale, set.Touched, set.Starts) = (HandBody(actor), rootAt, rootTurn, rootScale, spares.Touched(), spares.Starts());
+        set.Pose = pose;
+        return true;
+    }
+
+    /// <summary>The body made ready for hands that are put on it once the mouths are done with it, or with who they hold: the arms put back and
+    /// kept for them, and - <paramref name="body"/> - the legs and the back taken to what they hold. (A mouth that has the legs: the back
+    /// goes with its lean, <see cref="TurnUnderLips"/>.)</summary>
+    internal unsafe void ReadyHandSet(nint actor, HandSlots hands, bool local, List<nint> followed, bool legs, bool body) {
+        if(!TakeSet(Pose(actor, out _), actor, hands, local, false, false, false, null, lastDt, out var set)) return;
+        using var timing = perf.Time("set: ready");
+        set.SlapTurns = -1;
+        set.MetArm = arms.MetArm(actor, hands, set.Pose, local, false, false, out _);
+        bones.PutBack(set, Elbows);
+        if(body) ReadyBody(set, legs && !ArmAlone(hands));
+        else if(legs && !ArmAlone(hands)) stances.AskBow(actor, set.Body, set.Pose.Live, hands, set.RootAt, set.RootTurn, set.RootScale);
+        set.BlendFrom = set.Starts;
+        // (nobody else takes an arm that's about to go somewhere. One beside a slap: free still, the body turns with that)
+        var kept = handFrame.Claim(actor);
+        for(var side = 0; side < 2; side++) {
+            if(hands[side] is not { } hold || hold.Weight <= 0f && hold.Releasing || hands[1 - side] is { Slap: true } || holdPoses.LeftFree(actor, side, hold).Owner) continue;
+            // (a leash: only the fist's)
+            var upper = BoneIndex(set.Body, set.Pose, Sided.Bone(hold.Leash ? "j_te_" : "j_ude_a_", SideName[side]));
+            if(upper >= 0) kept.UnionWith(Subtree(set.Body, set.Pose, hold.Leash ? upper : ArmTop(set.Body, set.Pose, side, upper)));
+        }
+        bones.Leave(set, followed);
+    }
+
+    /// <summary>(In the lean of a mouth that has their legs, those and the bow done) their back turned and bent to what their hands hold.</summary>
+    internal unsafe bool TurnUnderLips(nint actor, Body body, hkaPose* pose, HandSlots hands, bool local, bool legs, Quaternion headWas, HashSet<int> touched) {
+        if(BodyFor(actor).ReadyFrame == renderFrame || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        BodyFor(actor).ReadyFrame = renderFrame;
+        legs &= !ArmAlone(hands);
+        var headLook = legs ? HeadLookWeight(actor, lastDt) : 0f;
+        var turned = TurnToHands(actor, body, pose, hands, rootAt, rootTurn, rootScale, lastDt, local, legs, Leans(actor, local), touched, out var twisted);
+        if(twisted) touched.UnionWith(twistTouched);
+        if(headLook > 0f) KeepHeadOnTarget(actor, body, pose, headWas, headLook, touched);
+        return turned;
+    }
+
     private void ApplyHandSet(PoseView pose, nint actor, HandSlots hands, bool local, List<nint> followed, bool legs, bool afterKiss, bool cheap, bool plainOnly, GhostMesh? previewMesh, float dt) {
         var preview = previewMesh != null;
-        if(pose.None || pose.ModelInSync == 0 || !Root(actor, pose.Stance, out var rootAt, out var rootTurn, out var rootScale)) return;
-        var body = HandBody(actor);
         // (perf timings on: where a set of hands' time goes, part by part - "set: ...")
         var phase = perf.Time("set: 0 start, legs, body");
-        // (a hand DPS: the arm alone reaches the shaft, from the shoulder - no crouching, leaning or turning to it)
-        if(legs) foreach(var h in hands) if(h is { Stroking: true, Releasing: false }) { legs = false; break; }
-        // put back what the game had, if it didn't pose the arms again since our last change (a frozen pose)
-        var touched = spares.Touched();
-        var starts = spares.Starts();
-        var set = handSolves[0].Set;
-        (set.Actor, set.Hands, set.Local, set.Cheap, set.AfterKiss, set.PlainOnly, set.Preview, set.Mesh, set.Dt) = (actor, hands, local, cheap, afterKiss, plainOnly, preview, previewMesh, dt);
-        (set.Body, set.RootAt, set.RootTurn, set.RootScale, set.Touched, set.Starts) = (body, rootAt, rootTurn, rootScale, touched, starts);
-        set.Pose = pose;
-        PrepareBody(set, legs);
+        if(!TakeSet(pose, actor, hands, local, afterKiss, cheap, plainOnly, previewMesh, dt, out var set)) { PhaseEnd(ref phase); return; }
+        var (body, touched) = (set.Body, set.Touched);
+        PrepareBody(set, legs && !ArmAlone(hands));
         PhaseEnd(ref phase);
         var leftLast = LeftLast(set);
         // (someone passed out holds nothing: their arm goes down with them)
@@ -115,85 +157,33 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
         }
         if(set.MetBack is { } goesBack) arms.MeetDrawn(actor, body, pose.Live, set.MetArm, goesBack, touched);
         PhaseEnd(ref phase);
-        LeaveBody(set, followed);
+        bones.Leave(set, followed);
     }
 
     /// <summary>The body made ready for its hands: the arms put back as the game had them, then crouched, turned or bent to the reach.</summary>
     private unsafe void PrepareBody(HandSet set, bool legs) {
-        var (actor, hands, body, local, afterKiss, preview, dt, rootAt, rootTurn) = (set.Actor, set.Hands, set.Body, set.Local, set.AfterKiss, set.Preview, set.Dt, set.RootAt, set.RootTurn);
+        var (actor, hands, body, local, afterKiss, preview, dt) = (set.Actor, set.Hands, set.Body, set.Local, set.AfterKiss, set.Preview, set.Dt);
         var pose = set.Pose;
         var (rootScale, starts, touched) = (set.RootScale, set.Starts, set.Touched);
-        // (put back and crouched just now, before the hands (Crouch.cs): the arm started from as it is - the crouch's record
-        // read as a frozen pose put it back where it was standing, stretched from the crouched shoulder. What's noted under
-        // the bones the crouch moved stays the game's, as the crouch had it)
-        set.CrouchedNow = crouching.PosedNow(actor);
-        set.CrouchBases = null;
         set.MetArm = arms.MetArm(actor, hands, pose, local, preview, set.PlainOnly, out var meetGoal);   // (your other arm, coming to meet the hand on it: ArmMeet.cs)
-        for(var side = 0; side < 2; side++) {
-            if(hands[side] == null && side != set.MetArm) continue;
-            if(!preview) body.ArmWaiting(side, false);
-            var upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
-            if(upper < 0) { hands.Drop(side); continue; }
-            // (from the collarbone down - it's turned toward the reach too, so it eases back with the arm on letting go)
-            foreach(var index in Subtree(body, pose, ArmTop(body, pose, side, upper))) {
-                var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-                if(bone == null) continue;
-                // (after the kiss: the arm from where the kiss bent it - put back to what the kiss noted as the game's, it
-                // came off the bent shoulder; the game's under it stays what the kiss noted)
-                if(afterKiss) {
-                    starts[index] = *bone;
-                    (set.CrouchBases ??= new())[index] = body.Last.TryGetValue(index, out var kissWrote) && kissWrote.Valid && Same(*bone, kissWrote.Result) ? kissWrote.Base : *bone;
-                    continue;
-                }
-                // (its elbow swung by hand while it was doing nothing: from there - FreeElbow.cs)
-                if(Elbows.SwungFree(actor, side, index)) {
-                    starts[index] = *bone;
-                    (set.CrouchBases ??= new())[index] = GameUnder(body, actor, index, *bone);
-                    continue;
-                }
-                if(set.CrouchedNow != null) {
-                    starts[index] = *bone;
-                    (set.CrouchBases ??= new())[index] = set.CrouchedNow.Contains(index) && body.Last.TryGetValue(index, out var crouchWrote) && crouchWrote.Valid ? crouchWrote.Base : *bone;
-                    continue;
-                }
-                var start = StartOf(body, index, *bone);
-                *bone = start;
-                starts[index] = start;
-            }
-        }
+        if(!preview) for(var side = 0; side < 2; side++) if(hands[side] != null || side == set.MetArm) body.ArmWaiting(side, false);
+        bones.PutBack(set, Elbows);
         // (one hand's slap, nothing else on the body: that turns a little with it - SlapSwing.cs. The other hand sets off meanwhile: the
         // turn's still that slap's, till it hits - dropped there and then, the chest snapped back)
+        // (not a body a mouth has: that would take the lips off)
         set.SlapTurns = -1;
-        if(!preview && !afterKiss && set.CrouchedNow == null)
+        if(!preview && (!afterKiss || !set.PlainOnly && BodyFor(actor).KissPosedFrame != renderFrame) && set.CrouchedNow == null)
             for(var one = 0; one < 2 && set.SlapTurns < 0; one++)
                 if(hands[one] is { Slap: true, Strike.SlapHit: false } slapping && (hands[1 - one] == null || slapping.Strike.Swing?.Turned > 0) && slapping.Actor != actor && UpperBodyFree(actor, body, pose, one)) {
                     set.SlapTurns = one;
                     StartUpperBody(actor, body, pose, starts);
                 }
-        // (a grab too low or too far for the arms: the legs first - stepped in, crouched, down on the knees, as for a kiss: KissLegs.cs)
-        // (someone targeted: the game has the head on them - noted before the body's turned, leant or bent to the reach)
-        var headLook = legs ? HeadLookWeight(actor, dt) : 0f;
-        if(legs && local && LoggingOn && renderFrame % 60 == 0) Log.Trace("hands", $"head on the target: {headLook * 100:0}% (targeting {(handFrame.SelfTargeting ? "yes" : "no")})");
-        var headWas = Quaternion.Identity;
-        if(headLook > 0f && !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out headWas)) headLook = 0f;
-        if(legs) {
-            var kissedWas = BodyFor(actor).KissPosedFrame;
-            stances.HandsLegs(actor, body, pose.Live, hands, rootAt, rootTurn, rootScale);
-            if(local && kissedWas != renderFrame && BodyFor(actor).KissPosedFrame == renderFrame) arms.ArmLegsTook();
-        }
-        // (what a hand blends in from / out to: the arm as the body now has it - crouched, bowed. From the arm as it was
-        // before the legs moved the body, a hand reaching from a crouch - or let go in one - jumped half a metre: to where
-        // the arm would be standing up)
-        // (leant for the rebuilt arm as a hand DPS starts: back up from it, not dropped at once)
-        // (after a kiss too, for as long as the arm it leant for is kept - on a body the kiss itself didn't move)
-        var leant = !preview && !(afterKiss && (set.PlainOnly || BodyFor(actor).KissPosedFrame == renderFrame)) && (local ? arms.ArmLeant && Objects.LocalPlayer?.Address == actor : arms.ToldLeant(actor));
-        var twisted = (legs || leant) && HandsTwist(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, legs);
-        // (fingering out of the arm's reach - no legs for a hand DPS: bent forward at the lower back to it)
-        // (not for the ghost: it's worked out before the hands are, and this goes once a frame - the real bend was lost)
-        var bent = !preview && FingerReachBend(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, touched);
-        if(headLook > 0f) KeepHeadOnTarget(actor, body, pose, headWas, headLook, touched);
         set.BlendFrom = starts;
-        if(legs || twisted || bent) {
+        // (waited for a mouth, and readied before that: nothing more of the body's)
+        if(!(afterKiss && !set.PlainOnly && BodyFor(actor).ReadyFrame == renderFrame) && ReadyBody(set, legs)) {
+            // (what a hand blends in from / out to: the arm as the body now has it - crouched, bowed. From the arm as it was
+            // before the legs moved the body, a hand reaching from a crouch - or let go in one - jumped half a metre: to where
+            // the arm would be standing up)
             set.BlendFrom = spares.Starts();
             foreach(var index in starts.Keys) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -214,6 +204,42 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
             foreach(var index in Subtree(body, pose, BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[set.MetArm]))))
                 if(BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) set.BlendFrom[index] = *bone;
         }
+    }
+
+    /// <summary>The legs and the back taken to what the hands hold. True: something of it may have moved.</summary>
+    private unsafe bool ReadyBody(HandSet set, bool legs) {
+        var (actor, hands, body, local, preview, dt, rootAt, rootTurn, rootScale) = (set.Actor, set.Hands, set.Body, set.Local, set.Preview, set.Dt, set.RootAt, set.RootTurn, set.RootScale);
+        var pose = set.Pose;
+        var touched = set.Touched;
+        if(!preview) BodyFor(actor).ReadyFrame = renderFrame;
+        // (a grab too low or too far for the arms: the legs first - stepped in, crouched, down on the knees, as for a kiss: KissLegs.cs)
+        // (someone targeted: the game has the head on them - noted before the body's turned, leant or bent to the reach)
+        var headLook = legs ? HeadLookWeight(actor, dt) : 0f;
+        if(legs && local && LoggingOn && renderFrame % 60 == 0) Log.Trace("hands", $"head on the target: {headLook * 100:0}% (targeting {(handFrame.SelfTargeting ? "yes" : "no")})");
+        var headWas = Quaternion.Identity;
+        if(headLook > 0f && !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out headWas)) headLook = 0f;
+        if(legs) {
+            var kissedWas = BodyFor(actor).KissPosedFrame;
+            stances.HandsLegs(actor, body, pose.Live, hands, rootAt, rootTurn, rootScale);
+            if(local && kissedWas != renderFrame && BodyFor(actor).KissPosedFrame == renderFrame) arms.ArmLegsTook();
+        }
+        // (leant for the rebuilt arm as a hand DPS starts: back up from it, not dropped at once)
+        // (after a kiss too, for as long as the arm it leant for is kept - on a body the kiss itself didn't move)
+        var leant = !preview && !(set.AfterKiss && (set.PlainOnly || BodyFor(actor).KissPosedFrame == renderFrame)) && Leans(actor, local);
+        var turned = TurnToHands(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, legs, leant, preview ? null : touched, out _);
+        if(headLook > 0f) KeepHeadOnTarget(actor, body, pose, headWas, headLook, touched);
+        return legs || turned;
+    }
+
+    private bool Leans(nint actor, bool local) => local ? arms.ArmLeant && Objects.LocalPlayer?.Address == actor : arms.ToldLeant(actor);
+
+    /// <summary>The back turned, then bent, to what the hands hold. <paramref name="bent"/>: the bones bent; null: the ghost, not bent.</summary>
+    private unsafe bool TurnToHands(nint actor, Body body, PoseView pose, HandSlots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool legs, bool leant,
+        HashSet<int>? bent, out bool twisted) {
+        twisted = (legs || leant) && HandsTwist(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, legs);
+        // (fingering out of the arm's reach - no legs for a hand DPS: bent forward at the lower back to it)
+        // (not for the ghost: it's worked out before the hands are, and this goes once a frame - the real bend was lost)
+        return (bent != null && FingerReachBend(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, bent)) | twisted;
     }
 
     /// <summary>The right hand is posed first. (A hand on its owner's other arm, that arm holding something too: the held arm is posed
@@ -738,43 +764,6 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
         }
     }
 
-    /// <summary>Both hands are on: what was posed is noted, for a frozen pose and for whoever poses the body after the hands.</summary>
-    private unsafe void LeaveBody(HandSet set, List<nint> followed) {
-        var (actor, hands, body, afterKiss, preview, starts, touched) = (set.Actor, set.Hands, set.Body, set.AfterKiss, set.Preview, set.Starts, set.Touched);
-        var pose = set.Pose;
-        if(!ReferenceEquals(set.BlendFrom, starts)) spares.Back(set.BlendFrom);
-        if(preview) { spares.Back(starts); spares.Back(touched); return; }
-        // remember what was written on top of what, so a frozen pose doesn't stack it
-        foreach(var (index, start) in starts) {
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) continue;
-            // (crouched before us: the game's pose under both - the crouch's record kept where we didn't change it)
-            var under = set.CrouchBases != null && set.CrouchBases.TryGetValue(index, out var crouchBase) ? crouchBase : start;
-            if(touched.Contains(index)) body.Last[index] = new Written { Valid = true, Base = under, Result = *bone };
-            else if(!afterKiss && set.CrouchedNow?.Contains(index) != true && !Lowered(actor, index)) body.Last.Remove(index);
-        }
-        // (what the hands posed this frame: the leash's bends and the phone, later in the frame, carry on from it - they
-        // used to put the whole upper body back as the game had it first, wiping a grab with the other hand)
-        var posedNow = handFrame.Claim(actor);
-        if(set.SlapTurns < 0) posedNow.UnionWith(touched);
-        else {
-            // (the body only turned under it: whatever else is posed on it goes on from there. The other arm: only if its hand's doing something)
-            NoteLowered(actor, touched);
-            for(var side = 0; side < 2; side++) {
-                if(side != set.SlapTurns && hands[side] is not { Weight: > 0 }) continue;
-                var slapUpper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
-                if(slapUpper >= 0) foreach(var index in Subtree(body, pose, ArmTop(body, pose, side, slapUpper))) if(touched.Contains(index)) posedNow.Add(index);
-            }
-        }
-        spares.Back(starts);
-        spares.Back(touched);
-        if(!followed.Contains(actor)) followed.Add(actor);
-        foreach(var h in hands) if(h != null && !followed.Contains(h.Actor)) followed.Add(h.Actor);
-    }
-
-    /// <summary>Where an arm's posed from: the collarbone (it's turned toward a far reach), else the upper arm.</summary>
-    internal unsafe int ArmTop(Body body, PoseView pose, int side, int upper) {
-        var collar = BoneIndex(body, pose, side == 0 ? "j_sako_l" : "j_sako_r");
-        return collar >= 0 ? collar : upper;
-    }
+    /// <summary>Where an arm's posed from (HandSetBones).</summary>
+    internal unsafe int ArmTop(Body body, PoseView pose, int side, int upper) => HandSetBones.ArmTop(body, pose, side, upper);
 }

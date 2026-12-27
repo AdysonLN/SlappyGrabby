@@ -60,8 +60,8 @@ internal static unsafe partial class Program {
                 var found = Meeting<object>("Found");
                 ReachPosture? Chosen(string side) => ((ReachState)Headless.Field(found.GetType(), side)!.GetValue(found)!).Posture;
                 // (the distance between the knees comes with the legs, not with the choice)
-                Check($"{what}, both as chosen", Chosen("Mine") == a.Posture with { KneeWidth = null } && Chosen("Theirs") == b.Posture with { KneeWidth = null },
-                    $"chose {Chosen("Mine")} / {Chosen("Theirs")}, drew {a.Posture} / {b.Posture}");
+                Check($"{what}, both as chosen", Chosen("First") == a.Posture with { KneeWidth = null } && Chosen("Second") == b.Posture with { KneeWidth = null },
+                    $"chose {Chosen("First")} / {Chosen("Second")}, drew {a.Posture} / {b.Posture}");
                 var first = Meeting<int>("Made");
                 var steady = true;
                 var gap = 0f;

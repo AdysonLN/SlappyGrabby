@@ -1237,10 +1237,11 @@ internal sealed class HandGrabs(Settings config, Holds holds, HandPlans plans, H
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
-internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips handGrips, HandOverlay handOverlay, FreeArms freeArms, LooseChains looseChains, Actors ownActors,
-    Scene scene, Kissing kissing, KissBones kissBones, Oral oral, Dictionary<string, RemotePlayer> remotes, Perf perf,
+internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips handGrips, HandOverlay handOverlay, FreeArms freeArms, LooseChains looseChains,
+    MouthHands mouthHands, Dictionary<string, RemotePlayer> remotes, Perf perf,
     Func<bool> WasGposing, Action<List<nint>> ApplyGposeHands,
     Func<nint, HandSlots, bool, bool, bool> HandsWaitForPhone) {
+    private readonly MouthHands mouthHands = mouthHands;
     private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>Every frame: where each held part is now (it moves with its animation).</summary>
@@ -1294,59 +1295,21 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
         return nearest > HandsFullWithin ? 1 : 0;
     }
 
-    // holding hands while kissing: those arms posed after the kiss instead (Kiss.cs) - onto the other as the kiss has bent
-    // them both. Posed before it, the kiss bent the arms off the other's hands (and they snapped back as it let go)
-    private readonly List<(nint Who, HandSlots Set, bool Local, bool Cheap)> handsAfterKiss = new();
-
-    /// <summary>(Before the hands, a part of its own:) what they left for the parts after them the frame before. Those go on while
-    /// the hands are left out after errors, and would take it for this frame's.</summary>
-    internal void ForgetWaiting() => handsAfterKiss.Clear();
-
-    internal bool WaitForKiss(nint who, HandSlots set, bool local, bool cheap = false) {
-        if(!HandsAfterKissFor(who, set)) return false;
-        handsAfterKiss.Add((who, set, local, cheap));
-        return true;
-    }
-
-    internal bool HandsAfterKissFor(nint actor, HandSlots set) {
-        var kissed = kissing.InPose(actor) || scene.Stances.Has(actor);
-        // (a mouth on a shaft or a pussy: crouched or kneeling for it after the hands - a hand on your own shaft or pussy
-        // meanwhile reaches it where the body's gone down to, not where it stood)
-        // (...till it has let go of the body altogether: still easing out once it's over)
-        var mouth = scene.Mouths.Has(actor) || oral.Involves(actor);
-        if(!kissed && !mouth) return false;
-        foreach(var h in set) {
-            if(h is not { Leash: false }) continue;
-            if(kissed && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != actor) return true;
-            if(h.Actor == actor && h.Stroking && !h.Releasing) return true;
-        }
-        return false;
-    }
-
-    /// <summary>The hand holding put off till after the kiss (see above): posed now, the bodies as the kiss left them.</summary>
-    internal void HandsAfterKiss() {
-        if(handsAfterKiss.Count == 0) return;
-        var followed = new List<nint>();
-        foreach(var (who, set, local, cheap) in handsAfterKiss)
-            if(ObjectAlive(who)) using(perf.Time("hands: after the kiss")) {
-                // (the actor whose hands the mouse has: as its own, as yours are - Actors.cs)
-                if(local && who == ownActors.HandsShown && ownActors.HandsObject is { } asActor && asActor.Address == who) {
-                    handPoser.ApplyActorHands(who, new(set, asActor), followed, afterKiss: true);
-                } else handPoser.ApplyHandSet(who, set, local, followed, false, true, cheap);
-            }
-        handsAfterKiss.Clear();
-        foreach(var who in followed) kissBones.MarkDone(who);   // (noted with the kiss's: kissBones.KissRecord)
-    }
+    /// <summary>(Before the hands, a part of its own:) none waits for a mouth yet this frame, also while the hands are left out after errors.</summary>
+    internal void ForgetWaiting() => mouthHands.Forget();
 
     internal unsafe void ApplyHands() {
         handOverlay.Clear();
         using var lent1 = Spare.List(out List<nint> followed);
+        mouthHands.FindWaiting();
+        // (a body a phone turns: after it - PhoneHands.cs. Later still, if a mouth has who they hold)
+        bool Later(nint who, HandSlots set, bool local, bool cheap) =>
+            mouthHands.WaitsFor(who, set) && mouthHands.Wait(who, set, local, followed, cheap) || HandsWaitForPhone(who, set, local, cheap) || mouthHands.Wait(who, set, local, followed, cheap);
         if(holds.AnyHand) {
             var self = SelfActor();
             // (going into GPose, your copy there turns up some frames later: they're kept for it first - GposeSaveHands, in the UI after this)
             if(self == null) { if(Client.IsGPosing == WasGposing()) hands.Clear(); }
-            else if(WaitForKiss(self.Address, hands, true)) { }
-            else if(HandsWaitForPhone(self.Address, hands, true, false)) { }   // (a body a phone turns: after it - PhoneHands.cs)
+            else if(Later(self.Address, hands, true, false)) { }
             else using(perf.Time("hands: yours")) handPoser.ApplyHandSet(self.Address, hands, true, followed, true);
         }
         // paired players' hands (sync): the same, on their characters
@@ -1356,8 +1319,7 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
             if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null)) {
                 var detail = remote.Hands.PairDetail;
                 if(detail == 2) { HandsUnseen(remote.Owner, remote.Hands); continue; }
-                if(WaitForKiss(remote.Owner, remote.Hands, false, detail == 1)) continue;
-                if(HandsWaitForPhone(remote.Owner, remote.Hands, false, detail == 1)) continue;
+                if(Later(remote.Owner, remote.Hands, false, detail == 1)) continue;
                 perf.PairPosed(detail == 1);
                 using(perf.Time("hands: pairs'")) handPoser.ApplyHandSet(remote.Owner, remote.Hands, false, followed, true, cheap: detail == 1);
             }
@@ -1368,7 +1330,7 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
         foreach(var (who, set) in holds.Partners)
             if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail) {
                 if(detail == 2) { HandsUnseen(who, set); continue; }
-                if(WaitForKiss(who, set, false, detail == 1)) continue;
+                if(mouthHands.Wait(who, set, false, followed, detail == 1, legs: false)) continue;
                 using(perf.Time("hands: held ones' arms")) handPoser.ApplyHandSet(who, set, false, followed, cheap: detail == 1);
             }
         // (an elbow swung by hand with nothing held: recorded too - or what changes the arm after us is taken for a new pose, and swung again)

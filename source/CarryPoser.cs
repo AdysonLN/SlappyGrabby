@@ -953,12 +953,6 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         PutMove(body, pose, moves[2] with { Bone = hand }, touched);
     }
 
-    /// <summary>A hand the body's been leant away from under: its palm back where it was, turned as it was.</summary>
-    internal unsafe void PalmBack(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, int side, Vector3 palmTo, Quaternion handWas) {
-        if(!Read(pose, hand, out var wrist, out var handTurn) || !handPoser().PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
-        PalmTo(pose, body, touched, upper, fore, hand, new(palmTo, Quaternion.Normalize(handWas), Vector3.Transform(palmNow - wrist, Quaternion.Inverse(handTurn)), default, 0), MathF.PI);
-    }
-
     /// <summary>A pose taken from a posed pair (each bone's turn in the model) made into turns this skeleton's joints
     /// take against their parents, as the other poses have them - each bone's change from its own rest, against its
     /// parent's; the fingers against their hand. Once per skeleton.</summary>

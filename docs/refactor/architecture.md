@@ -1051,10 +1051,10 @@ Suite `tests/Leaning`. Commits `157ef818` (the test, before), `d47ecf54` (move),
 
 - **All that a lean goes by is in `Lean`.** Eight fields used to be set before the call and put back after it. A new wish is a new part of it, never a field.
 - **Asked**: `To(who, lean)`, `Mouth(who, out world)`, `LipsOf`, `LipsBase`, `LipsMeasured`, `LipsNow` (only this frame's), `Miss` (what was wrong with the last one). Told: `Forget(who)` when somebody has a new body.
-- **It has its own scratch.** Which bones a lean turns goes by a set that is handed on: to the legs, to a hand put back on its place, to what is noted of the kiss.
-- **Handed in**, in the constructor of `Plugin`: who is leant (`Leaning.People`: the lips you clicked, their hands, whether they are carried) and what is done with the rest of them (`Leaning.Limbs`: legs, a hand put back, what is noted after). Planned: 6.6b, 6.6c, 6.6f.
+- **It has its own scratch.** Which bones a lean turns goes by a set that is handed on: to the legs, to the bow and turn for the hands, to what is noted of the kiss.
+- **Handed in**, in the constructor of `Plugin`: who is leant (`Leaning.People`: the lips you clicked, whether they are carried) and what is done with the rest of them (`Leaning.Limbs`: legs, the bow and the turn their hands ask for, what is noted after).
 - **The legs are put down by `Stances`** (`KissLegs.cs`, `e4501f60`), which alone keeps and changes how somebody's legs are held, the bow to what the hands hold, and the arms put back after it. `KissLegsApply` goes through its steps: walked off, measured, which stance (`StanceFor`), hips, legs, height as drawn (`53b254a0`). It's asked by one `LegAim` and hands back how much the arms hang. A new posture is worked out by APE: 5.87. `LeanLegs` is a lean's only way to the legs, `HandsLegs` the hands'. How far a lick reaches eases in `Stances.EaseLick`.
-- The palm it puts back is `Arms.PalmOf`: the middle only, so `FlipPalm` has no say in it.
+- **A lean puts no hand anywhere.** Legs, bow to the hands, turn, the lips last. Both arms then hang as they did, and `MouthHands.Apply` puts the hands on once, after every mouth.
 - **APE bends the back** (`BodyReach.BendBack`, `ShapeBack`, `Pitch`, `Rock`, `Nod`, `RestoreArms`). `Leaning` gives the spot, how far into it (`ReachGoal.Weight`), the tilt and how far each joint may bend. After each call read the pose again (`StanceReach.Read`): the next one starts from the bones as they are then.
 - **`Bow = 0` in a goal is the look a kiss and a lick have always had** (the bow to what the hands hold is APE's own, a goal for each hand): each joint turns straight at the spot. Without it APE bows forward as the spot comes near the waist. That puts a head by a low spot elsewhere, up to 14 cm folded over by hand, and a back that reaches to the side stays in front instead of twisting to it.
 
@@ -1925,7 +1925,7 @@ APE works out how somebody squats, kneels or goes up on their toes. `Stances` (`
 - **The wheel up from the knees:** first both soles down, then the hips rise, over the same 1.35 s as down. Both at once had the feet catching up with hips that were leaving, at up to 49 mm a frame on the recorded idles. Now it's 36 at most, on the way down.
 - **A hand put on something while down** takes the wheel's stance over from where it is (`LeanTakesLegs`). The knees come up, the feet step to it, and it kneels again there. Onto the knees only from the deep squat (`Crouching.SquatDrop`), at any height they are to have there: from anywhere else `Kneel` begins at another height than the one shown. The feet get 1.35 s to come back under the hips, as on the wheel. `Swaying` holds joints to 40 mm and the hips' turn to 2 degrees a frame, from five heights, onto a table, off it and up.
 - **Out of GPose** the legs go back onto you in the bone update in which the copy is gone (`GposeSession.StanceMovesRun`), not when the windows are next gone through: by then they had been let go of.
-- **A kiss shared between two** is worked out by APE as well. `Kissing.KissShare` looks for where the two mouths meet: each spot is tried on a copy of both poses (`Stances.KissTrial`), and the least strain on the two together is taken. The posture found goes to each one's stance as `Lean.Shared`. The side-on solver, `LegSolver`, is gone (`32af2a5e`, `4488e421`).
+- **A kiss shared between two** is worked out by APE as well. `Kissing.KissShare` asks `BodyReach.Meet` where the two mouths meet, a millisecond a frame, on a copy of both poses (`Stances.KissTrial`): the spot with the least strain on the two together. The posture found goes to each one's stance as `Lean.Shared`. The side-on solver, `LegSolver`, is gone (`32af2a5e`, `4488e421`).
 
 To compare two builds on recorded idles, one recording a run:
 
@@ -2153,7 +2153,8 @@ Step 6.9a, and `Interaction.cs` split. Commits `44d24d9d` to `6c6ec2e4`. Suites:
 | `HandPlans` (`handPlans`) | `Hands.cs` | Which hand takes what, and whether it reaches. Begins nothing itself |
 | `HandGrips` (`handGrips`) | `Hands.cs` | How a hold begins and where its part is in this frame |
 | `HandGrabs` (`handGrabs`) | `Hands.cs` | Begins a grab with your hands, a test hold, ends one from the window |
-| `LiveHands` (`liveHands`) | `Hands.cs` | Poses everybody's hands in the bone update, or puts them off until after a kiss |
+| `LiveHands` (`liveHands`) | `Hands.cs` | Poses everybody's hands in the bone update |
+| `MouthHands` (`mouthHands`) | `MouthHands.cs` | Whose hands wait for a mouth, their body readied for them, and the hands put on after it |
 | `HandReach` (`handReach`) | `Hands.cs` | Lets go of what is out of reach and takes it again |
 | `HandFrame` (`handFrame`) | `Hands.cs` | Which bones the hands posed in this frame. The phone and the other arms start from there |
 | `HandOverlay` (`handOverlay`) | `Hands.cs` | What the debug drawing shows |
@@ -2179,7 +2180,8 @@ Step 6.9a, and `Interaction.cs` split. Commits `44d24d9d` to `6c6ec2e4`. Suites:
 - **The ghost and the real grab are planned by the same method,** `HandPlans.TryPlanHands`. What the ghost shows is what the click does. A new condition goes in there, not beside it.
 - **The hand lock is changed through `HandModes` only.** `ToggleLock` is the key and the status bar, `Unlock` lets everything go, `SetLock` is for GPose, which lets go of nothing. A press in combat counts as used up: the key has to come up first.
 - **Bones the hands posed are claimed with `handFrame.Claim`.** Whoever poses later in the frame begins with `StartAfterHands` and ends with `RememberAfterHands`, or the hands' pose is taken for the game's.
-- **Hands put off until after a kiss are for this frame only.** The step before the hands clears them (`ForgetWaiting`), also while the hands rest after an error.
+- **Hands a mouth moves are put on once, after it.** A set waits (`MouthHands.Wait`) if a mouth moves its owner or somebody it holds, or if it holds somebody whose own set waits. What the body does for the hands (`ReadyHandSet`: legs, bow, turn) is done once: at the hands' usual step, or inside the lean when the mouth has those legs. `MouthHands.Apply` then solves the arms on the bodies as they are now, never as they were drawn last. Suite: `KissHands`.
+- **Hands put off until after a kiss are for this frame only.** The step before the hands clears them (`MouthHands.Forget`), also while the hands rest after an error.
 - **`SlapSwing` moves its own time on,** nobody else sets it. `UntilHit` says how long until it lands.
 - The notes that say that hands are locked or mirrored: [5.82](#582-statusnotes-and-serverinfobar).
 
@@ -2443,6 +2445,7 @@ Solvers' lanes S13 and S19. Commits `0729be1a`, `e3cd8214`, `61d9aaa5`, `29302e7
 
 - **Never average two hands.** Each has its own goal with its own arm's reach. Averaged, one shoulder stayed up to 278 mm from where its arm needed it.
 - **`AfterKiss` says when a hand is posed, `PlainOnly` which solver it may use.** They were one, and a hand waiting for a kiss lost its measured arm.
+- **Whether hands ask for a bow is judged from the body as it stands** (`Stances.AskBow`), also while a mouth has its legs. Judged after the mouth's legs, the bow was gone under a lick and came back in one frame as it ended, 20 cm at the head.
 - `PutMove` is the one place where a move from APE is put on a pose.
 - The carry lines in `tests/Leaning/leaning.txt` are written anew only from a build whose carrying looks right.
 
@@ -2575,6 +2578,23 @@ Solvers' lane S10. Commit `f6b2e4de`. Suites: `PropArms` (every bone against the
 - **A hold that isn't worked out yet is waited for** (`Grips.Next`): the hand goes on with the one it has. Only a hand with none at all has it worked out in the frame.
 - **Stirring, pouring and ash tapped off hang on a hair.** A millionth of an arm's length more or less, and the old build too takes another way there for up to a second, by centimetres. Both ends are the same. Compare those with such a run beside them before you call it a fault.
 
+### 5.124 Mouths, stances and a sway: wishes here, sums in APE
+
+Steps L14b, L15b, 6.6f-b, rows 1, 6, 7, 15 and 19 of the solvers' list. Commits up to `0ce9303f`. Old and new builds side by side at 30, 60 and 144 fps, `Leaning -- frames` and `Swaying -- frames`: every bone within 1 mm and .25 degrees. Suites: `Leaning`, `KissHands`, `Swaying`, `Crouching`, `bodytests` in APE (beside the old sums). Not tried in the game.
+
+| Asked | By | APE |
+|---|---|---|
+| Where two mouths meet, and how each stands for it | `Kissing.KissShare` | `BodyReach.Meet`, `MeetingSearch` |
+| The hips turned to a spot | `Stances.ForSpot` | `BodyReach.YawTo` |
+| Another stance only where it's clearly better | `Stances` | `Solve` with a `ReachStay` |
+| The wheel's level for a kneel that's there already | `Stances` | `BodyReach.SeatForHeight` |
+| A swaying body let down till both feet reach | `StandingBody.LetDown` | `BodyReach.Settle` |
+| Its neck kept as it was | `StandingBody.BackUp` | `BodyReach.RestoreNeck` |
+
+- **A lean from before the hips turned from standing to kneeling comes off in .4 s** (`Leaning`, `LeanLeaves`), it isn't started over.
+- **How far a head stays upright in a sway is a wish** and stays in `RpTipsyBody.cs`, as does how much give the legs have.
+- **The search for a meeting goes by the clock.** Two runs of one build differ in when it's done. `Leaning -- frames` lets it finish before the first pose, else a comparison shows only that.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -2586,7 +2606,7 @@ Every arm is worked out by the submodule `Ape`. All that calls it is the class `
 
 - If a placed arm isn't sound (`ArmSound`), the arm stays as animated (`ArmAsAnimated`).
 - `BendArm`, `ReachArm`, `ReachInPlane` and `ReachLimb` bend a limb to a spot, with APE's maths.
-- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` only asks APE for the swing. Backs are still bent by sums of ours: `RpTipsyBody.cs`, `Kiss.cs`.
+- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` only asks APE for the swing.
 - **What `Arms` is handed:** `SkinNow`, and `ArmNeeds`, five questions about somebody: `Free` (nothing else poses that arm), `MayLean`, `Kissing`, `Holding`, `Riding`. It knows no `Plugin`. The answers are `ArmsTaken`'s and `ArmsAhead`'s, with whose bodies are to be got ready (`UpdateArmBody`) and which hold may go by its grasp (`GraspFor`). Something new that poses an arm is added to `ArmFree` there. Planned: steps 4.4 to 4.6 take that file apart.
 - **Its state is private.** What an arm keeps from frame to frame is told, not set: `PutArm.Afresh()`, `Reset()`, `ArmRise.To(at)`, `ToldArm.On(cloud, vertex)`, `arms.ArmLegsTook()`, `UseMoreArmExamples(on)`.
 - `ArmBody`, what is prepared of a body for APE, goes by its `Rig`: another skeleton at the same address gets one of its own (`e5a2e855`).
@@ -2616,7 +2636,7 @@ What a placed arm doesn't do, and why there is only this one: [decisions.md, 2.1
 | `PlaceShoulder`, `SolveArm` | The collarbone, then the arm | No arm to it: it stays as animated |
 | `BendFingers` | The fingers, then `HandReach.KeepOrLetGo` (out of reach, turned away) and `HandOverlay.NoteHand` (log and test views) | - |
 | `FinishHand` | Blended in or out, a slap swung, Customize+ undone; the ghost's hand taken down | - |
-| `LeaveBody` | Once a set: what was posed is noted | - |
+| `HandSetBones.Leave` | Once a set: what was posed is noted | - |
 
 - **False means: nothing more to do for this hand this frame.**
 - **`AimPalm` has a method for each kind of hold:** `AimAtShaft`, `AimAtLoosePart` (ear, tail, hair), `AimToFinger`, `AimAtPart` (breasts, butt), `AimAtHand`, then on measured skin `AimRoundShaft` or `AimOnSkin` (with `LandOnSkin`, `AnchoredNow` and `TouchAim`). A head and your own body are skin holds like any other.

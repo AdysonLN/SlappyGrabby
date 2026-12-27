@@ -514,6 +514,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `HandReach` | `Hands.cs` | Temporarily releases held hands that move out of reach or angle and re-attaches them when back. |
 | `HandRelease` | `Hands.cs` | Reasons a held hand transitions into releasing and optionally lets its pulled body part spring back. |
 | `HandSet` | `HandSolve.cs` | One character's hands while they're posed (ApplyHandSet): whose, on which pose, and what the body was made ready with. |
+| `HandSetBones` | `HandSetBones.cs` | The bones a set of hands takes up and leaves: put back as the game had them before it's posed, noted after. |
 | `HandSlots` | `HandSlots.cs` | Somebody's two hands and what each of them has. |
 | `HandSolve` | `HandSolve.cs` | One hand of a set on its way onto what it holds: what one part of the work finds out and a later one needs. |
 | `HandSpot` | `Hands.cs` | Where a hand landed on the skin and how it slides from there. |
@@ -930,6 +931,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `Contact` | `Contact.cs` | The skin round one hand, as drawn now, in the hand's owner's model space: what its palm is laid on and its fingers close onto. |
 | `CopyLooks` | `CopyLooks.cs` | Captures, compares, and applies native FFXIV character appearance and gear data on NPC copies. |
 | `CrouchFrame` | `CrouchFrame.cs` | Crouching, frame by frame: the key and the wheel, who has to be down before the hands reach, and the rest after the kisses. |
+| `CrouchLog` | `CrouchLog.cs` | What's written down about your crouch while the debug logging's on. |
 | `Crouching` | `Crouch.cs` | Crouching by hand: the crouch key held, the mouse wheel takes you down a notch at a time - squatting, then down on both knees, then sat back on the heels, then folded over ... |
 | `CumFloors` | `Surfaces.cs` | Used by name alone (Globals.cs). |
 | `Dangles` | `Dangle.cs` | Limp parts on yourself (/slappy dangle), picked part by part - arms, legs, torso, hips. |
@@ -972,6 +974,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `HoleSpots` | `HoleSpots.cs` | DPS: where somebody's spot is, as they're posed now, and the way in. |
 | `HonorificTitle` | `HonorificTitle.cs` | Your stats as your title, by the Honorific plugin: each stat with a message of its own (StatTitle.cs), shown as it goes up, or one after another. |
 | `Hugging` | `Hug.cs` | Hugging your target (/slappy hug, the Hug tile): from wherever you stand, both your hands go round them - onto their back from in front or the side, round their waist from behind. |
+| `HungArms` | `HungArms.cs` | A body's arms as they hang, kept so while the legs tip it under them - else they swing with the hips' lean, and swing back the moment something else has the legs. |
 | `IceInGlass` | `IceInGlass.cs` | One glass's ice (or marshmallows), begun as it's first asked for. |
 | `Jets` | `FluidActors.cs` and others | Simulates and syncs squirt and milk fluid jets and steady drips for you, your pairs, and local actors. |
 | `Jiggles` | `Jiggle.cs` and others | Jiggle under DPS: soft flesh simulated on top of the animation, both bodies. |
@@ -994,6 +997,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `MoanVoice` | `MoanVoice.cs` | When one person moans, and how far gone it sounds: by what touches them, how fast, and when they come. |
 | `Moaning` | `Moaning.cs` | Who has a reason to moan, and what their voice goes by (Voices). |
 | `MouseOwner` | `MouseOwner.cs` | One handle at a time, or one drag for each hand's button. |
+| `MouthHands` | `MouthHands.cs` | A mouth moves its owner, or who it's on: the hands of those, and any hand on them, are put on after it (Kiss.cs, Oral.cs) - once, on the bodies as it left them. |
 | `MouthSounds` | `MouthSounds.cs` | What a mouth does besides opening: sucking, gagging and licking are heard, counted, and felt by the two. |
 | `Names` | `Names.cs` | Who somebody is in the two logs. |
 | `NpcLook` | `CopyLooks.cs` | An NPC's look, as the game has it (enough to make it again anywhere). |

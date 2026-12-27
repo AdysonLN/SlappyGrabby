@@ -95,7 +95,7 @@ internal sealed partial class PhonePoser {
         if(handsAfterPhones.Count == 0) return;
         using var lent1 = Spare.List(out List<nint> followed);
         foreach(var (who, set, local, cheap) in handsAfterPhones) {
-            if(!ObjectAlive(who)) continue;
+            if(!ObjectAlive(who) || mouthHands.Wait(who, set, local, followed, cheap)) continue;
             handPoser.ApplyHandSet(who, set, local, followed, true, cheap: cheap);
         }
         handsAfterPhones.Clear();

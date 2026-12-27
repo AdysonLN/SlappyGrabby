@@ -36,18 +36,19 @@ internal readonly record struct Lean(Vector3 At, Vector3 Facing, float W, Vector
 /// <param name="time">Times a step of it, by its name.</param>
 internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.People people, Leaning.Limbs limbs, Func<string, PerfScope> time) {
     /// <param name="LipsClicked">Where they clicked their own lips, off where they are. Zero: they didn't.</param>
-    /// <param name="Hands">What their hands hold.</param>
     /// <param name="Carried">They're carried, or carry somebody: their body's somewhere else already.</param>
-    internal readonly record struct People(Func<nint, Vector3> LipsClicked, Func<nint, HandSlots?> Hands, Func<nint, bool> Carried);
+    internal readonly record struct People(Func<nint, Vector3> LipsClicked, Func<nint, bool> Carried);
 
     /// <param name="Legs">The legs put where the spot wants them. False: they don't help.</param>
-    /// <param name="PalmBack">An arm bent and swung to put its palm back on a spot, the hand turned as it was.</param>
+    /// <param name="Bow">The back bowed to what their hands hold, as much of it as goes with the lips.</param>
+    /// <param name="Turn">...and turned after it, their arms along. The hands themselves are put on once the mouths are done. False: neither.</param>
     /// <param name="Done">What's been turned is kept track of.</param>
     /// <param name="EaseLick">How far the back reaches as the knees come down.</param>
-    internal readonly record struct Limbs(LegsFor Legs, PalmOnto PalmBack, Posed Done, Func<KissStance, bool, float, float> EaseLick);
+    internal readonly record struct Limbs(LegsFor Legs, ForHands Bow, ForHands Turn, Posed Done, Func<KissStance, bool, float, float> EaseLick);
     /// <param name="hang">How much of an arm's hang is given back to it after: less, folded forward by hand.</param>
     internal delegate bool LegsFor(nint actor, Body body, hkaPose* pose, int count, float unit, Vector3 lips, Vector3 goal, Vector3 facing, Lean lean, HashSet<int> touched, out float hang);
-    internal delegate void PalmOnto(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, int side, Vector3 palmTo, Quaternion handWas);
+    /// <param name="headWas">How the head was turned before the legs.</param>
+    internal delegate bool ForHands(nint actor, Body body, hkaPose* pose, Quaternion headWas, HashSet<int> touched);
     internal delegate void Posed(nint actor, Body body, hkaPose* pose, int count, Dictionary<int, hkQsTransformf> before, HashSet<int> touched);
 
     // ---------------------------------------------------------------- where the lips are
@@ -170,6 +171,14 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
     private readonly Dictionary<int, hkQsTransformf> before = new();
     private readonly HashSet<int> touched = new();
 
+    // (the frame each one was last leant in, how far, whether the hips go down to a kneel; and what's left of a lean from before they did)
+    private readonly Dictionary<nint, (int Frame, float W, bool Kneel, float Left)> leantIn = ByAddress.Map<(int Frame, float W, bool Kneel, float Left)>();
+    private const float LeanLeaves = 0.4f;   // (s for all of one to come off while the hips get down)
+
+    /// <summary>Their body's leant for a mouth, since the frame before at least.</summary>
+    internal bool Has(nint who) => leantIn.TryGetValue(who, out var last) && last.Frame >= renderFrame - 1;
+    internal bool Any => leantIn.Count > 0;
+
     /// <summary>Why the last lean came to nothing.</summary>
     internal string Miss { get; private set; } = "";
 
@@ -213,26 +222,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         Quaternion armLeftWas = default, armRightWas = default;
         var hasLeft = armLeft >= 0 && armLeft < count && Read(pose, armLeft, out _, out armLeftWas);
         var hasRight = armRight >= 0 && armRight < count && Read(pose, armRight, out _, out armRightWas);
-        // (a hand that holds something: it stays on it - where its palm is now, and how the hand's turned, kept for after)
-        var holds = people.Hands(actor);
-        Span<bool> holding = stackalloc bool[2];
-        Span<Vector3> palmWas = stackalloc Vector3[2];
-        Span<Quaternion> handWas = stackalloc Quaternion[2];
-        Span<int> handBone = stackalloc int[2], foreBone = stackalloc int[2];
-        for(var side = 0; side < 2; side++) {
-            var n = SideName[side];
-            handBone[side] = BoneIndex(body, pose, "j_te_" + n);
-            foreBone[side] = BoneIndex(body, pose, "j_ude_b_" + n);
-            holding[side] = holds != null && side < holds.Length && holds[side] is { Releasing: false, Leash: false, Away: false } && handBone[side] >= 0 && foreBone[side] >= 0 &&
-                handBone[side] < count && foreBone[side] < count && PalmOf(body, pose, side, out _, out _, out palmWas[side]) && Read(pose, handBone[side], out _, out handWas[side]);
-            // (where the hand wanted to be, not where the arm got it to: from the lean, a spot that was out of reach standing
-            // up is reached - and a body that crouched after the hands were worked out is followed)
-            if(holding[side] && holds![side] is { } held && held.Arm.TargetFrame == renderFrame) {
-                var to = Vector3.Transform(held.Arm.TargetWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
-                // (eased in with the lean, and out with it: all at once, the hand snapped as a kiss began and ended)
-                if(float.IsFinite(to.X) && float.IsFinite(to.Y) && float.IsFinite(to.Z)) palmWas[side] = Vector3.Lerp(palmWas[side], to, Math.Clamp(w, 0f, 1f));
-            }
-        }
+        var hasHead = Read(pose, head, out _, out var headWas);
 
         leanPhase.Dispose();
         leanPhase = time("lean: 2 legs");
@@ -243,6 +233,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         var armsKissHang = 1f;   // (folded forward by hand: the arms go with the body, by that much)
         var lickReach = 1f;      // (a lick: how far the back's reach for her has eased in yet - LickLean)
         var hipsToGo = Vector3.Zero;   // (a lick: how far the hips have still to go to where the legs are taking them)
+        var (kneels, left) = (false, 0f);
         // (down by hand - the crouch key: those legs, whatever the spot - nothing's worked out for the kiss)
         if(askLegs) {
             // (out of reach whatever the legs do - they go up and down only: nothing of theirs touched, and the lean alone
@@ -259,9 +250,15 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
             var followHips = lean.Lick || lean.Paced || squat || lean.Shared.Posture is { Sit: not null };
             if(followHips && down != null && down.To.Kneel) {
                 var gotDown = down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f));
-                w = MathF.Min(w, gotDown);
+                // (leant already as they turn from their feet to their knees - still going up or down for a hand's hold: that comes off as the
+                // hips go, it doesn't end with a jerk of the head)
+                kneels = true;
+                if(leantIn.TryGetValue(actor, out var last) && last.Frame >= renderFrame - 1)
+                    left = !last.Kneel ? last.W : last.Frame == renderFrame ? last.Left : MathF.Max(0f, last.Left - lastDt / LeanLeaves);
+                w = MathF.Min(w, MathF.Max(gotDown, left));
                 // (...and its reach for her none of it till 70% of the way down, all of it once there)
                 if(lean.Lick) lickReach = Math.Clamp((gotDown - 0.7f) / 0.3f, 0f, 1f);
+                if(lean.Lick && left > 0f) lickReach = MathF.Max(lickReach, down.LickReach - lastDt / LeanLeaves);
             } else if(squat && down != null) w = float.Lerp(w, MathF.Min(w, SmoothStep(down.W)), lean.Blend);
             if(lean.Lick && down != null) lickReach = limbs.EaseLick(down, lean.Fresh, lickReach);
             // (reach from where the hips will be once they're down, so the back and neck
@@ -269,12 +266,24 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
             if(followHips && down != null && down.DoneFrame == renderFrame) hipsToGo = down.HipsToGo;
             if(squat) hipsToGo *= lean.Blend;
         }
-        if(!KissMouth(pose, head, restHead, lips, out var from, out _)) { Miss = "no mouth"; if(onLegs) limbs.Done(actor, body, pose, count, before, touched); return false; }
+        // (what their hands hold: the back goes some of the way to it before the lips, which come last - they're the ones that must be there)
+        if(hasHead) {
+            limbs.Bow(actor, body, pose, headWas, touched);
+            Quaternion leftBowed = default, rightBowed = default;
+            if(hasLeft) Read(pose, armLeft, out _, out leftBowed);
+            if(hasRight) Read(pose, armRight, out _, out rightBowed);
+            if(limbs.Turn(actor, body, pose, headWas, touched)) {
+                if(hasLeft && Read(pose, armLeft, out _, out var turned)) armLeftWas = Quaternion.Normalize(turned * Quaternion.Inverse(leftBowed) * armLeftWas);
+                if(hasRight && Read(pose, armRight, out _, out turned)) armRightWas = Quaternion.Normalize(turned * Quaternion.Inverse(rightBowed) * armRightWas);
+            }
+        }
+        if(!KissMouth(pose, head, restHead, lips, out var from, out _)) { Miss = "no mouth"; if(touched.Count > 0) limbs.Done(actor, body, pose, count, before, touched); return false; }
         // (too far to lean to: left alone - never bent double at something out of reach)
         // (with the legs in it, they've been worked out to reach: the lean's on from the start - it doesn't wait till the body's got near)
         if(!onLegs && Vector3.Distance(from, goal) > 0.75f * unit) {
             Miss = LoggingOn ? $"too far: {Vector3.Distance(from, goal) / unit:0.00} of a body away (0.75 at most), legs {legs}" : "too far";
             if(LoggingOn && (DateTime.UtcNow - farLogged).TotalSeconds > 1) { farLogged = DateTime.UtcNow; Log.Trace("kiss", $"too far to lean to: {Vector3.Distance(from, goal) / unit:0.00} of a body away (0.75 at most), legs {legs}"); }
+            if(touched.Count > 0) limbs.Done(actor, body, pose, count, before, touched);
             return false;
         }
         leanPhase.Dispose();
@@ -306,17 +315,12 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
             now.Put(moves[..ApeReach.Rock(now.Frame(MotionTransform.Identity, unit), Vector3.Transform(lean.Stroke, toMine) / rootScale * w, KissBobBendShare, KissBobBendMost * Degree, KissBobKnee, moves)], touched);
         }
         var after = StanceReach.Read(body, pose, ref model);
-        after.Put(moves[..ApeReach.RestoreArms(after.Frame(MotionTransform.Identity, unit), hasLeft && !holding[0] ? armLeftWas : null, hasRight && !holding[1] ? armRightWas : null, armsKissHang, moves)], touched);
-        // (the holding hands: the body's leant away from under them - each arm bent and swung to put its palm back where it
-        // was, the hand turned as it was)
-        for(var side = 0; side < 2; side++) {
-            var upper = side == 0 ? armLeft : armRight;
-            if(!holding[side] || upper < 0 || upper >= count) continue;
-            limbs.PalmBack(pose, body, touched, upper, foreBone[side], handBone[side], side, palmWas[side], handWas[side]);
-        }
+        after.Put(moves[..ApeReach.RestoreArms(after.Frame(MotionTransform.Identity, unit), hasLeft ? armLeftWas : null, hasRight ? armRightWas : null, armsKissHang, moves)], touched);
         leanPhase.Dispose();
         leanPhase = time("lean: 5 done");
         limbs.Done(actor, body, pose, count, before, touched);
+        ByAddress.MakeRoom(leantIn, 64, actor);
+        leantIn[actor] = (renderFrame, w, kneels, left);
         body.MouthTaken = w;
         leanPhase.Dispose();
         return true;

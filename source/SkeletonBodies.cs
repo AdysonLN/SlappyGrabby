@@ -38,6 +38,10 @@ internal sealed partial class Body {
     public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)
     public int KissPosedFrame = -10;           // (the last frame a kiss - or its crouch, a stance held after it - posed them)
     public int ClimaxPosedFrame = -10;         // (the last frame a climax moved them, after all that: as they are then, not as drawn last frame)
+    public int ReadyFrame = -10;               // (the last frame the body was taken to what its hands hold)
+    public int FinalFrame = -10;               // (the last frame the mouths were done with them, and the hands that waited for that go by them)
+    /// <summary>Their bones are to be read as they are now: all that takes them somewhere late in the frame has. Until then a body a kiss poses is read as drawn last frame.</summary>
+    public bool AsPosed => ClimaxPosedFrame == Skeletons.renderFrame || FinalFrame == Skeletons.renderFrame && Skeletons.OnBoneThread;
     private (int Frame, float Share) mouth = (-10, 0f);
     /// <summary>How far its mouth's on a spot this frame, 0..1: its back and head are taken by that (Leaning.To).</summary>
     public float MouthTaken { get => mouth.Frame == Skeletons.renderFrame ? mouth.Share : 0f; set => mouth = (Skeletons.renderFrame, Math.Clamp(value, 0f, 1f)); }
@@ -235,7 +239,7 @@ internal static unsafe partial class Skeletons {
     internal static unsafe void ObstacleBones(nint actor, Rig rig, PoseView pose, Span<Matrix4x4> model, bool other) {
         if(!other || !bodies.TryGetValue(actor, out var record) || record.PreRig != rig) record = null;
         // A kiss poses the other body later in the frame. The hand goes by its last drawn pose too (SkinBoneNow).
-        var last = record != null && record.KissPosedFrame >= renderFrame - 2 && record.ClimaxPosedFrame != renderFrame &&
+        var last = record != null && record.KissPosedFrame >= renderFrame - 2 && !record.AsPosed &&
             record.Drawn?.Length == pose.ModelPose.Length ? record.Drawn : null;
         var hidden = last == null && HiddenHead.Any && !pose.Copied;
         for(var i = 0; i < model.Length; i++) {

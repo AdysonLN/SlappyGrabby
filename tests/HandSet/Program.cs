@@ -769,7 +769,7 @@ internal static unsafe class Program {
             set.SetValue(Hold(0, "Penis", ("Actor", me), ("Stroking", true), ("Weight", .5f)), 0);
             return set.GetValue(0)!;
         }
-        var waiting = (ICollection)h.Get("liveHands.handsAfterKiss")!;
+        var waiting = (ICollection)h.Get("liveHands.mouthHands.handsAfterKiss")!;
         var runs = (IDictionary)h.Get("oral.oralRuns")!;
         // How far the hand came on before the kiss's place in the frame, how many waited for it, and how far it has come after it.
         (float Early, int Waited, float Late, int Left) Frame() {
@@ -782,7 +782,7 @@ internal static unsafe class Program {
             h["inBoneUpdate"] = true;
             h.Call("liveHands.ApplyHands");
             var (early, waited) = (Weight(), waiting.Count);
-            h.Call("liveHands.HandsAfterKiss");
+            h.Call("liveHands.mouthHands.Apply");
             h["inBoneUpdate"] = false;
             return (early, waited, Weight(), waiting.Count);
         }

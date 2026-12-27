@@ -87,11 +87,44 @@ internal sealed unsafe class Figure {
         return ((nint)pose, stands);
     }
 
+    private static List<(string Name, int On, Vector3 At, Quaternion Turn)> Rig(string file) {
+        float[] Of(string s) => s.Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        var all = new List<(string Name, int On, Vector3 At, Quaternion Turn)>();
+        var number = new Dictionary<string, int> { ["-1"] = -1 };
+        int Called(string name) => all.FindIndex(b => b.Name == name);
+        void Add(string name, int on, Vector3 off, Quaternion turn) {
+            var (at, turned) = on < 0 ? (Vector3.Zero, Quaternion.Identity) : (all[on].At, all[on].Turn);
+            all.Add((name, on, at + Vector3.Transform(off, turned), Quaternion.Normalize(turned * turn)));
+        }
+        foreach(var p in System.IO.File.ReadLines(file).Where(l => l.StartsWith("bone|", StringComparison.Ordinal)).Select(l => l.Split('|'))) {
+            var (off, turn) = (Of(p[4]), Of(p[5]));
+            number[p[1]] = all.Count;
+            Add(p[2], number[p[3]], new(off), new(turn[0], turn[1], turn[2], turn[3]));
+        }
+        foreach(var s in new[] { "l", "r" }) {
+            var wrist = Called($"j_te_{s}");
+            Vector3 Off(string name) => Vector3.Transform(all[Called(name)].At - all[wrist].At, Quaternion.Inverse(all[wrist].Turn));
+            var (index, middle, little) = (Off($"j_hito_a_{s}"), Off($"j_naka_a_{s}"), Off($"j_ko_a_{s}"));
+            Add($"j_kusu_a_{s}", wrist, (middle + little) / 2, Quaternion.Identity);
+            foreach(var f in new[] { "hito", "naka", "kusu", "ko" }) {
+                var knuckle = Called($"j_{f}_a_{s}");
+                var on = Vector3.Transform(Vector3.Normalize(middle), Quaternion.Inverse(all[knuckle].Turn) * all[wrist].Turn);
+                Add($"j_{f}_b_{s}", knuckle, on * .034f, Quaternion.Identity);
+            }
+            Add($"j_oya_a_{s}", wrist, index * .3f + (index - little) * .35f, Quaternion.Identity);
+            Add($"j_oya_b_{s}", all.Count - 1, index * .35f + (index - little) * .25f, Quaternion.Identity);
+            foreach(var (bone, above, along, bend) in new[] { ("b", "a", .356139f, .02166f), ("c", "b", .061938f, .042748f), ("d", "c", .393851f, -.497227f), ("e", "d", .117556f, -.309016f) })
+                Add($"j_asi_{bone}_{s}", Called($"j_asi_{above}_{s}"), new(along, 0, 0), new Quaternion(0, 0, bend, MathF.Sqrt(1 - bend * bend)));
+        }
+        return all;
+    }
+
     /// <param name="size">Against somebody as the table has them.</param>
     /// <param name="yaw">Which way they stand, degrees round from the world's +Z.</param>
     /// <param name="whole">Shins and eyes too, and seen: the ones who turn to a camera need them.</param>
     /// <param name="without">Bones a creature hasn't got: what hung on them hangs on the one below.</param>
-    internal Figure(IPlayerCharacter who, Vector3 at, float size = 1, float yaw = 0, bool whole = false, string[]? without = null) {
+    /// <param name="rig">The game's own bones and their axes (tests/ArmReach/rig.txt), whole fingers and the legs added: whose arms are placed by them.</param>
+    internal Figure(IPlayerCharacter who, Vector3 at, float size = 1, float yaw = 0, bool whole = false, string[]? without = null, string? rig = null) {
         Address = who.Address;
         var all = new List<(string Name, int On, Vector3 At, Quaternion Turn)>();
         void Add(string name, string on, Vector3 spot) {
@@ -99,7 +132,8 @@ internal sealed unsafe class Figure {
             while(without?.Contains(on) == true) on = Table.First(b => b.Name == on).On;
             all.Add((name, all.FindIndex(b => b.Name == on), spot * size, Turned(name)));
         }
-        foreach(var (name, hangs, spot) in whole ? [.. Table.TakeWhile(b => b.Name != "j_asi_d_l"), Shin, .. Table.SkipWhile(b => b.Name != "j_asi_d_l")] : Table) {
+        if(rig != null) all.AddRange(Rig(rig).Select(b => b with { At = b.At * size }));
+        else foreach(var (name, hangs, spot) in whole ? [.. Table.TakeWhile(b => b.Name != "j_asi_d_l"), Shin, .. Table.SkipWhile(b => b.Name != "j_asi_d_l")] : Table) {
             var on = whole && name == "j_asi_d_l" ? Shin.Name : hangs;
             Add(name, on, spot);
             if(!name.EndsWith("_l", StringComparison.Ordinal)) continue;
@@ -196,7 +230,7 @@ internal sealed unsafe class Figure {
     /// <summary>The mouth, moved on the face (m): the game's own animation of it.</summary>
     internal void Mouth(Vector3 by) { for(var i = 1; i <= Lips.Length; i++) { ref var t = ref face->ModelPose.Data[i].Translation; (t.X, t.Y, t.Z) = (t.X + by.X, t.Y + by.Y, t.Z + by.Z); } }
 
-    private Vector3 World(Vector3 model) => (Vector3)skeleton->Transform.Position + Vector3.Transform(model, skeleton->Transform.Rotation);
+    internal Vector3 World(Vector3 model) => (Vector3)skeleton->Transform.Position + Vector3.Transform(model, skeleton->Transform.Rotation);
     /// <summary>Where a bone of theirs is, in the world.</summary>
     internal Vector3 At(string bone) { var t = body->ModelPose.Data[Array.IndexOf(names, bone)].Translation; return World(new(t.X, t.Y, t.Z)); }
     /// <summary>How a bone of theirs is turned, in the model's own axes.</summary>
