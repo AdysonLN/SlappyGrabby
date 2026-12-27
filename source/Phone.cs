@@ -686,7 +686,6 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
     private Vector4 ownArmShown;
     private int ownArmTurn;
     private long ownArmAt;
-    private readonly Dictionary<nint, float> phoneTwist = ByAddress.Map<float>();   // (each phone holder's back turned toward it: radians, + to the left, eased)
     private readonly Dictionary<nint, float> phoneRound = ByAddress.Map<float>();   // (...each phone's, for how its holder's turned)
 
     // ------------------------------------------------------------------ the arm and the phone (bone update)
@@ -755,7 +754,6 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
 
     private void ForgetPhone(nint who) {
         phoneBodies.Forget(who);
-        phoneTwist.Remove(who);
         phoneFace.Remove(who);
         phoneRound.Remove(who);
     }
@@ -890,7 +888,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         // (picked up: the hips are the carry's at once - no feet to keep on the ground)
         var inCarry = InCarry(actor);
         if(inCarry && hipsHad != 0) {
-            if(phoneTwist.TryGetValue(actor, out var twistAll)) phoneTwist[actor] = twistAll - hipsHad;
+            if(rising.Twist is { } twistAll) rising.Twist = twistAll - hipsHad;
             rising.Hips = hipsHad = 0;
         }
         if(hipsIndex >= 0 && (hipsFree || MathF.Abs(hipsHad) > .002f)) trees.AddRange(Subtree(body, pose, hipsIndex));
@@ -977,7 +975,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
                     // low and out to its own side, the arm easy: where the whole arm sits best for the stick - StickArm.cs)
                     var armLong = armReach / phone.SelfieStretch;
                     // (all off the chest as it's turned toward the phone)
-                    var turnedBy = phoneTwist.TryGetValue(actor, out var stickTwist) ? stickTwist : 0f;
+                    var turnedBy = rising.Twist ?? 0f;
                     var twistTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turnedBy);
                     var fromMiddle = new Vector3(shoulderAt.X - head.X, 0, shoulderAt.Z - head.Z);
                     var stickShoulder = shoulderAt - fromMiddle + Vector3.Transform(fromMiddle, twistTurn);
@@ -1090,12 +1088,11 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
                 // (on the stick: with its arm, at the body's own pace)
                 var turnShare = sticking ? placedHands.tick60 ? 1 - MathF.Exp(-placedHands.tick60Dt * 5f) : 0 : 1 - MathF.Exp(-Math.Clamp(lastDt, 0f, 0.1f) * 5f);
                 var hipsNow = hipsHad + (wantHips - hipsHad) * turnShare;
-                var backHad = (phoneTwist.TryGetValue(actor, out var twistWas) ? twistWas : 0f) - hipsHad;
+                var backHad = (rising.Twist ?? 0f) - hipsHad;
                 var backNow = backHad + (wantBack - backHad) * turnShare;
-                ByAddress.MakeRoom(phoneTwist, 64, actor);
                 if(MathF.Abs(hipsNow) > .002f && (hipsIndex < 0 || !TurnHips(body, pose, hipsIndex, hipsNow, touched))) hipsNow = 0;
                 var twistNow = hipsNow + backNow;   // (all of it: how far the chest's turned)
-                phoneTwist[actor] = twistNow;
+                rising.Twist = twistNow;
                 rising.Hips = hipsNow;
                 if(MathF.Abs(twistNow) > 0.002f || MathF.Abs(hipsNow) > .002f) {
                     for(var j = 0; j < TwistJoints.Length; j++) {
@@ -1367,7 +1364,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         // the eyes (on the face's skeleton) on the phone too - what the head didn't turn the rest of the way
         if((p.Look && p.Eyes || filming) && lookShareNow > .5f && Read(pose, headIndex, out _, out var skull))
             LookEyesAt(actor, lookAt, weight, p, skull, RestTurn(pose, headIndex));
-        PoseHandWithPhone(actor, body, pose, starts, touched);
+        PoseHandWithPhone(actor, body, pose, rising.Twist, starts, touched);
         // (Customize+ & co's turns on the arm undone: it's drawn where it's posed - the phone with it)
         if(config.CancelArmChanges && BodyFor(actor).LocalDelta != null && CancelAfterUs(BodyFor(actor), body, pose, upper, hand, out _, fingers: false, share: weight))
             foreach(var index in Subtree(body, pose, upper)) touched.Add(index);

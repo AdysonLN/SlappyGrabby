@@ -66,7 +66,8 @@ internal sealed partial class PhonePoser {
     }
 
     /// <summary>(The phone's pass, the body turned) the other hand, on its own body.</summary>
-    private unsafe void PoseHandWithPhone(nint actor, Body body, hkaPose* pose, Dictionary<int, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf> starts, HashSet<int> touched) {
+    private unsafe void PoseHandWithPhone(nint actor, Body body, hkaPose* pose, float? chestTurn,
+        Dictionary<int, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf> starts, HashSet<int> touched) {
         if(!handsWithPhone.Remove(actor, out var waiting)) return;
         // (what the game had under the arm as the turn's carried it: the hands start from it as it is now, and note that)
         var other = 1 - phone.SideOf(actor);
@@ -77,7 +78,7 @@ internal sealed partial class PhonePoser {
                 if(bone != null && starts.TryGetValue(index, out var start)) body.Last[index] = new Written { Valid = true, Base = GameUnder(body, actor, index, start), Result = *bone };
             }
         skinNow.Forget(actor);
-        if(phoneTwist.TryGetValue(actor, out var twist) && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chestAt, out _)) {
+        if(chestTurn is { } twist && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chestAt, out _)) {
             phoneBodies.HandFrame(Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist), chestAt with { Y = 0 });
         }
         using var lent = Spare.List(out List<nint> followed);
