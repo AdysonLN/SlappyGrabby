@@ -14,13 +14,13 @@ public sealed partial class Plugin {
         armBodiesWanted.Clear();
         if(me != 0) WantArmBodies(me);
         arms.UpdateArmBodies(me, armBodiesWanted, grabMesh.PickedWithin(ArmPointIdle)?.Actor ?? 0);
-        for(var side = 0; side < 2; side++) arms.PrepareGrasp(side, me != 0 && config.MeasuredSpots ? hands[side] : null);
+        for(var side = 0; side < 2; side++) arms.PrepareGrasp(side, me != 0 ? hands[side] : null, config.MeasuredSpots);
     }
 
     /// <summary>Ready before the first reach, also in GPose where there's no measured body.</summary>
     private void PreparePlacedArms() {
         if(SelfActor() is { } self) Ready(self.Address, hands, true);
-        if(actorHandsShown != 0) PrepareArmContact(actorHandsShown);
+        if(ownActors.HandsShown != 0) PrepareArmContact(ownActors.HandsShown);
         if(handPreview.Request is { } preview) {
             PrepareArmContact(preview.Actor);
             PrepareArmContact(preview.Target.Actor);
@@ -121,5 +121,5 @@ public sealed partial class Plugin {
     internal bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
         hold.Arm.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
         (hold.Releasing && hold.Arm.Grasp == true || grip && hold.Stroking && !hold.Finger && testToy.ShaftOf(hold.Actor) == null || fingering && hold.Grip.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.Grip.FingerWhich)) &&
-        !LalaOnly(actor) && !LalaOnly(hold.Actor);
+        actor == Objects.LocalPlayer?.Address && !LalaOnly(actor) && !LalaOnly(hold.Actor);
 }

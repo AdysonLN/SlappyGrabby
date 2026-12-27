@@ -187,7 +187,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Stand-ins | `StandInFrame` (one found, shown, faded and put somewhere), `StandInBones` (its bones) |
 | A DPS's spots and bend | `HoleSpots`, `SpotDefaults`; `DpsBend` (the class `DpsBender`), `ShaftAfter`, `ShaftPath`, `ShaftBones`, `DpsRecording`. `DpsProp.cs` is the class `TestToy`; `StandInBones` is out of it |
 | The toy remote's toys on bodies | `RemoteToyModels`. `RemoteToyProps.cs` is the class `ToysOnBodies` |
-| A mouth brought to a spot | `Leaning` (out of `Kiss.cs`), `LegSolver` (out of `KissLegs.cs`) |
+| A mouth brought to a spot | `Leaning` (out of `Kiss.cs`), `Stances` and `KissShape` (`KissLegs.cs`). APE works the legs out |
 | Voices and a DPS's sounds | `Voices`, `MoanVoice`, `VoiceTakes`, `RecordedSounds` (four old files, renamed), `Tally`, `DpsSoundRows`, `ClimaxTimes`. `DpsSounds.cs` and `Plaps.cs` are classes of those names |
 | An elbow dragged | `ElbowPulls`, with `ArmJoints` |
 | Handles on the screen, fingers in a shape | `HandleScreen`, `HandleLens`; static: `FingerShape`, `BoneShape` |
@@ -228,6 +228,12 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Grabbing, picking, slaps | `Grabbing`, `GrabCircles`, `GrabMesh`, `SlapImpacts`, `GrabMath` (`Interaction.cs`), `MouseOwner`, `HandPreview`, `HandleGhost`, `FreeArms` (`FreeElbow.cs`). `Strength` is `GrabMath.Strength(config)`, `ToModel` is `GrabMath.ToModel` |
 | Springs, hair, ears, tails | `Springs` (`Bodies.cs`), `LooseChains`. `SpringFor` is `springs.Of`; a spring's fields are methods now: `Hold`, `Pull`, `Grab`, `LetGo` |
 | Leaning, swaying | `StandingBody`, `LeanStep`, `SurfaceBody.cs`. The bend search and the legs of `LeanMath` are APE's |
+| Holding hands, following, tail | `HandInHand`, `HoldHandsKey`, `Following`, `WalkSync`, `TailDrag`. `UpdateWalkWithPair` is `Following.Tick` |
+| A sign's hands moved | `SignEdits`, `SignHandles` (`SignEdit.cs`) |
+| A hand's DPS | `HandDps`, `DpsFingers`, `HandDpsEdit` |
+| Actors, GPose | `Actors`, `ActorsPanel`, `GposeSession`, `PoseExport`. `GposeActions.cs` is gone: each feature carries itself over |
+| Leash by mouse, undressing | `LeashMouse`, `SkinSpotPicker`, `Undressing`, `UndressControls` |
+| Kissing legs | `Stances`, `KissShape`; `LegSolver` is gone, APE bends the legs |
 | Notes of modes, count of pairs | `StatusNotes`, `ServerInfoBar` |
 | Signs | `Signs` (`HandSigns.cs`, `CharacterSigns.cs`, `SocialSigns.cs`, `SignFaces.cs`), `SignSelection`, `SignsWindow` |
 | Leading, leashes, balloons | `Leading` (`LeadWalk.cs`, `HandHolding.cs`, `LeadSwap.cs`, `Watchers.cs`, `MountRelease.cs`, `PairBreak.cs`), `LedAnimation`, `PairHolds`; `Leashes`, `LeashCommands`, `LeashYanks`, `LeashReach`, `Balloons` (`Leash.cs`, `LeashGPose.cs`, `LeashWindow.cs`, `Balloon.cs`) |
@@ -353,7 +359,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `KissMouthWorld`, `KissLipsOf`, `KissLipsBase` | `leaning`: `Mouth`, `LipsOf`, `LipsBase` | `381b7d93` |
 | `kissLipsSteady.Remove(who)`; looked into for this frame's lips | `leaning.Forget(who)`; `leaning.LipsNow(who)` | `381b7d93` |
 | `Plugin.KissUnit`, `Plugin.KissMouth` | The same names in `Leaning`, by name alone as before | `381b7d93` |
-| `Plugin.KissLegs`, `Plugin.KissSide`, `SideSolve`, `SideReach` and the other `Side...` | The same names in `LegSolver`, by name alone as before | `d47ecf54` |
+| `Plugin.KissLegs`, `Plugin.KissSide`, `SideSolve`, `SideReach` and the other `Side...` | `KissLegs` is in `KissShape` (`KissLegs.cs`), by name alone as before. The `Side...` ones are gone: APE works the legs out (`Ape.Posing.BodyReach`), for a kiss shared between two as well | `d47ecf54`, `32af2a5e`, `4488e421` |
 | `CarryReachOnce(pose, body, scratch, ...)` | The set of bones it touches in place of the scratch | `f4e2437c` |
 | `MoanImpact(...)`; `moanPeaks.Enqueue(...)`; `moanPace`, `moanPaced` set | `voices`: `Impact(...)`; `Peak(who, start, receiver)`; `Pace(group, often, coming)`, `Unpace()` | `a4a05b8f` |
 | `VoiceMaleOf(who)`, `HeadWorld(who)`, `faceActivity` | `voices.MaleOf(who)`, `Voices.HeadAt(who)`, `voices.Activity` | `a4a05b8f` |

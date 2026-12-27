@@ -734,7 +734,7 @@ Suite `tests/Scene`. Commits `b2e9b68` to `68e74d5`. Not tried in the game.
 | Fact | Class | One of them | Its maker |
 |---|---|---|---|
 | `scene.Dps` | `DpsLinks` (`DpsLinks.cs`) | `DpsLink`: from, on, which spot, the hole; on the butthole; a posed hand said to finger | `UpdateDps` (`Dps.cs`) |
-| `scene.Strokes` | `Strokes` (`SceneFacts.cs`) | `Stroke`: a hand stroking or fingering, a pair's too whose DPS this game wasn't told | `UpdateHandDps` (`HandDps.cs`) |
+| `scene.Strokes` | `Strokes` (`SceneFacts.cs`) | `Stroke`: a hand stroking or fingering, a pair's too whose DPS this game wasn't told | `HandDps` (`HandDps.cs`) |
 | `scene.Kisses` | `Kisses` (same) | `KissLink` | `UpdateKiss` (`Kiss.cs`) |
 | `scene.Mouths` | `Mouths` (same) | `OralLink`: a mouth that bobs or licks. One told to keep still isn't in it | `UpdateOral` (`Oral.cs`) |
 | `scene.Carries` | `Carries` (same) | `CarryPair` | `UpdateCarry` (`Frame.cs`), out of `Carrying` and `CarryPoser` |
@@ -793,7 +793,7 @@ Suites `tests/PluginStarts`, `tests/FirstUse`, `tests/Gone`. Commits `a5d220c` (
 - **`actorAnimations.Copy`** and **`Free`** lock and let go, `Keep` holds it there each frame.
 - **Penumbra tells `ActorAnimations` of each file loaded, on any thread.** That method reads only `you` and `listened`, each put in place whole, and two concurrent collections. The row `animation listener` in `Stops` ends it.
 - **What another plugin throws is logged once** (`ActorPlugin.Failed`), then again only after that plugin has started again. Before, some of it was logged each time and some never.
-- Both are handed the list `actors` itself, to read. The list, making an actor and the drawer are still `Plugin`'s (`Actors.cs`), and so is the type `ActorOne`, which holds the look and six fields only `ActorAnimations` writes. Planned: 6.7.
+- Both are handed the list `actors` itself, to read. The list and making an actor are `Actors`' (5.96). `ActorOne` holds the look and six fields only `ActorAnimations` writes.
 
 Leash stand-ins and props have their own calls to Penumbra (`StandInLooks.cs`, `PenumbraCalls.cs`).
 
@@ -1047,7 +1047,7 @@ Suite `tests/Leaning`. Commits `157ef818` (the test, before), `d47ecf54` (move),
 |---|---|---|
 | `Leaning` | `Leaning.cs` | Back, neck and head bent until somebody's mouth is on a spot: a kiss, a lick, a bob, a pair emote. Where their lips are, steady from frame to frame |
 | `Lean` | `Leaning.cs` | What is asked of one lean, as one value: the spot, which way the skin faces, how far into it, whether the legs help, a lick's nod and sway |
-| `LegSolver`, static | `LegSolver.cs` | The legs for a spot, seen from the side: standing, on tiptoes, on the knees. Only numbers in and out. By name alone |
+| `KissShape`, static | `KissLegs.cs` | `KissLegs`, how somebody's legs are for a spot, and the numbers the stance and the lean share: a knee's height above the floor, how far up on tiptoes, a lick's joint angles. By name alone. Which legs reach is APE's to say: "How the legs are worked out" |
 
 - **All that a lean goes by is in `Lean`.** Eight fields used to be set before the call and put back after it. A new wish is a new part of it, never a field.
 - **Asked**: `To(who, lean)`, `Mouth(who, out world)`, `LipsOf`, `LipsBase`, `LipsMeasured`, `LipsNow` (only this frame's), `Miss` (what was wrong with the last one). Told: `Forget(who)` when somebody has a new body.
@@ -1915,8 +1915,9 @@ APE works out how somebody squats, kneels or goes up on their toes. `Stances` (`
 - **A posture is kept as long as it nearly reaches.** Contact is lost at a wider distance than it is gained at, so an idle's sway changes nothing. A new one goes over standing only when the old one can't get there.
 - **Start from the bones as the game posed them**: `StanceReach.StartBone`. A paused pose still has our last frame in it; read from there, a body sinks a little more each frame.
 - **Between two ways of being down** (a kiss to the wheel, the wheel to tiptoe) it eases from what was shown. No joint may go more than 40 mm in a frame at 60 fps beyond what the animation does; `legs` checks it.
-- **Known:** upright on the knees they are up to 37 cm apart on an idle with the weight on one leg (19 before). APE is getting an input for it.
-- What is left of `LegSolver` is asked by a kiss that is shared between two. Planned: L12 to L15.
+- **The knees are given a distance** (`Stances.KneeWidth`): .185 across upright, .265 sat back on the heels, straight between by the sit, twice its spread for a lick (size one). It follows from the posture alone, so a kept posture keeps it.
+- **Known:** upright on the knees, on an idle with the weight on one leg, one knee lands up to 23 cm ahead of the other. To be mended in APE.
+- **A kiss shared between two** is worked out by APE as well. `Kissing.KissShare` looks for where the two mouths meet: each spot is tried on a copy of both poses (`Stances.KissTrial`), and the least strain on the two together is taken. The posture found goes to each one's stance as `Lean.Shared`. The side-on solver, `LegSolver`, is gone (`32af2a5e`, `4488e421`).
 
 To compare two builds on recorded idles, one recording a run:
 
@@ -2008,6 +2009,72 @@ To compare two builds, one recording a run:
 Swaying.Tests.exe surfaces-before <old GrabbySlappy.dll> <recording> <new file>
 Swaying.Tests.exe surfaces <recording> <the same file>
 ```
+
+### 5.93 Holding hands, following, dragging by the tail
+
+Steps 6.9b, 6.3j and 7.3h. Commits `4dbb256e` to `ce76a2b8`. Suites: `Movement`, `PassedOut`, `Gone`, `StopAll`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `HandInHand` (`handInHand`) | `HandHolding.cs` | Who holds hands with whom, and how the hands lie |
+| `HoldHandsKey` (`holdHandsKey`) | `HoldHandsKey.cs` | The key and the command: with whom, and whether it is on |
+| `Following` (`following`) | `WalkWithPair.cs`, `FollowNatural.cs`, `LeadSwap.cs` | You walk after a pair or are led by one; `Tick` decides once a frame |
+| `WalkSync` (`walkSync`) | `WalkWithPair.cs` | What of it pairs are told, and what they say |
+| `TailDrag` (`tailDrag`) | `TailDrag.cs` | Somebody pulled along by the tail |
+
+`Leading` stays the one place that knows who leads whom (5.83).
+
+### 5.94 A sign's hands moved by hand
+
+Step 6.8e. Commits `d32c46ea`, `a5e6a738`. File `SignEdit.cs`. `SignEdits` keeps the changes, for you and for somebody in your shot, and saves them once the drag is over. `SignHandles` draws the handles and takes the drag. Whose sign it is goes in as a `SignEditTarget`; neither looks for "the one being edited" itself.
+
+### 5.95 A hand that strokes: HandDps
+
+Step 6.5o. Commits `7a3230a2` to `d0caebf7`. Suites: `HandDps`, `ToyStrokes`, `Grips`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `HandDps` | `HandDps.cs` | The strokes of every hand: begun, moved on, ended |
+| `DpsFingers` (`dpsFingers`) | `HandDps.cs` | Answers about somebody's body: whose fingers are in, at what |
+| `HandDpsEdit` (`handDpsEdit`) | `HandDpsEdit.cs` | The handles for it |
+
+- **A hand's pickup and its movement are one phase, hand after hand.** The second hand follows the first one's phase of this frame, so the two loops can't be merged or swapped.
+- Voices and the DPS window read the same `scene.Strokes`. `FingersIn` is true only when the fingers have arrived.
+
+### 5.96 Actors and GPose
+
+Steps 6.7d and 6.7e. Commits `70db2660` to `2e1c12f0`. Suites: `OwnObjects`, `PoseCompare`, `Gone`, `HandSet`, `Presence`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Actors` (`ownActors`) | `Actors.cs` | Your spawned actors: the list, whose turn it is, making and sending away |
+| `ActorsPanel` | `ActorsPanel.cs` | Their drawer. It changes nothing itself, it calls `Actors`, `Crouching`, `PosedDps` |
+| `GposeSession` (`gposeSession`) | `GPose.cs` | Going into GPose and out: who becomes whom, what is carried over, scenes |
+| `GposeWindow` | `GPose.cs` | The window |
+| `PoseExport` | `GPose.cs` | Writes a pose file, off the frame |
+
+- **All four ways an actor can go end in one place** (`Actors`): its hands first, then its grab and the swing of its elbow. The next one at the same address inherits nothing.
+- **Hands, leashes and DPS carry themselves over** into GPose and back (`Holds.IntoGpose`, `OutOfGpose`); `GposeSession` only says when.
+- Who is whose copy is asked of `Presence` and kept for one phase of a frame.
+
+### 5.97 The leash by mouse, and undressing
+
+Steps 6.3m and 6.1i. Commits `6c1ca250` to `d2c6f0bc`. Suites: `Gone`, `HandleScreen`, `Camera`, `Contracts`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `LeashMouse` (`leashMouse`) | `Leash.cs` | Every click, drag and wheel turn on a leash. One button history, sampled each frame even if somebody else has the mouse |
+| `SkinSpotPicker` | `LeashSpot.cs` | The nearest spot of skin under the mouse. Clips, clamps and minions give it their own reach and depth |
+| `Undressing` (`undressing`) | `Undress.cs` | Which piece is which, what was taken off, putting it back |
+| `UndressControls` (`undressControls`) | `Undress.cs` | The key, a pair asking, your yes or no |
+
+### 5.98 Two who kiss
+
+Steps L12 and L13. Commits `8be528cf` to `28a34a6e`, `0a32f752`. Suite `Leaning` (`SharedKiss`, on recorded idles). Not tried in the game.
+
+- **Where two mouths meet is worked out for both at once** by APE, with both chosen stances kept. The lips end 2 to 5 mm apart, at every height that was tried from 0.6 to 1.6.
+- `Stances` (`KissLegs.cs`) holds each body's posture over the frames; `KissShape` has the sums that are only about a kiss. `LegSolver` is gone.
+- **Knees on the floor keep a set width:** 185 mm upright, 265 mm sitting on the heels, times your size.
 
 ## 6. The arms now
 

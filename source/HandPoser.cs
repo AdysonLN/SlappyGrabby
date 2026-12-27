@@ -318,7 +318,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             using(old.Time("hands: grasp"))
                 grasped = local ? arms.PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose.Live, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, solve.DirectedGrip ? this : null, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)
                     : arms.PoseToldGrasp(hold, side, actor, body, pose.Live, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt);
-        if(local && !grasped) hold.Arm.GraspTold = null;   // (placed as any other hand here, below: the pairs aren't told otherwise)
+        if(hold.Finger && hold.Stroking && !hold.Releasing && (!grasped || hold.Grip.FingerIn)) dpsSounds.Finger(hold, hold.Actor, hold.Grip.GripT, hold.Part.SurfaceWorld, hold.Grip.StrokeSpeed);
+        if(local && !grasped) arms.PlainGrasp(hold, side);
         if(grasped) {
             // Keep the hand's usual turn while waiting for the measured arm. No placed arm to try here.
             if(solve.DirectedGrip) AimDirectedGrip(solve, null, Matrix4x4.Identity, placed: false);
@@ -609,6 +610,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         // (what's eased from frame to frame starts afresh: eased on from no number, it stayed none for good)
         hold.Arm.SmoothFace = hold.Arm.SmoothFingers = hold.Spot.FacingFrom = hold.Spot.SpotLag = hold.Spot.SpotLagSpeed = Vector3.Zero;
         (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Grip.GripAroundKnown) = (0, Vector2.Zero, false);
+        if(set.Local && hold.Arm.Grasp == false && arms.FromGrasp(hold, side, actor, body, pose.Live, set.RootScale, touched, dt)) return false;
         if(!preview && hold.Releasing && hold.Weight <= 0) {
             hands.Drop(side);
             if(hold.Zone == LooseChains.HairZone) looseChains.ForgetHairIfFree(hold.Actor);

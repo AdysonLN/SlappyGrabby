@@ -23,7 +23,7 @@ public sealed partial class Plugin {
             WatchHands(watch, me, holds.Own);
         }
         foreach(var remote in remotes.Values) if(remote.Owner != 0) WatchHands(watch, remote.Owner, remote.Hands);
-        foreach(var a in actorsShown) if(a.Address != 0) WatchHands(watch, a.Address, a.Hands);
+        foreach(var a in ownActors.Shown) if(a.Address != 0) WatchHands(watch, a.Address, a.Hands);
         if(Client.IsGPosing) foreach(var (who, held) in holds.Others) WatchHands(watch, who, held);
         foreach(var (from, on, which, finger) in scene.Strokes)
             watch.See(new("hand dps", from, on, which * 2 + (finger ? 1 : 0), 0), this, static (p, d) =>

@@ -41,7 +41,7 @@ internal static class ArmSync {
             text.Append(",\"na\":"); arm.Write(text);
             if(hold.Arm.Meet != default) text.Append(",\"nm\":[").Append(F(hold.Arm.Meet.X)).Append(',').Append(F(hold.Arm.Meet.Y)).Append(',').Append(F(hold.Arm.Meet.Z)).Append(']');   // (your other arm come to meet it: ArmMeet.cs)
         }
-        if(hold is { Arm.Grasp: true, Arm.GraspTold: { } grasp }) { text.Append(",\"ng\":"); grasp.Write(text); }   // (a hand DPS held by its grasp: HandGrasp.cs)
+        if(hold.Arm.GraspTold is { } grasp && (hold.Arm.Grasp == true || grasp == ToldGrasp.Waiting)) { text.Append(",\"ng\":"); grasp.Write(text); }   // (a hand DPS by its grasp: HandGrasp.cs)
     }
 
     internal static (ToldArm? Arm, Vector3 Meet, ToldGrasp? Grasp) Read(JsonElement hold) =>
@@ -544,12 +544,12 @@ public sealed partial class Plugin {
         new("own spot", walkSync.SelfSpotState),
         new("phone", PhoneState),
         new("sign", signs.SignState),
-        new("elbows", () => grabbing.FreeElbowState(wasGposing)),
+        new("elbows", () => grabbing.FreeElbowState(gposeSession.WasGposing)),
         new("face", () => heldFaces.State(phoneUp)),
         new("crouch", crouching.State),
         new("dangle", () => DangleState(config)),
         new("follow", walkSync.FollowState),
-        new("undressing", UndressState),
+        new("undressing", undressControls.UndressState),
         new("hug", hugging.State),
         new("fight", fight.FightState),
         new("DPS", text => dpsSync.State(text, config)),
@@ -778,7 +778,7 @@ public sealed partial class Plugin {
         new("lips", KissControls.ReceiveLips),
         new("cleaning", hearts.ReceiveCleanSync),
         new("cum kept", keptFluidSync.ReceiveKeptSync),
-        new("undressing", ReceiveUndress),
+        new("undressing", undressControls.ReceiveUndress),
         new("hug", hugging.ReceiveHug),
         new("DPS", DpsSync.Receive),
         new("remote toy", toyRemote.ReceiveRemoteToy),
@@ -852,6 +852,7 @@ public sealed partial class Plugin {
             // (every number from a pair: finite and in range, or not taken - nothing they send can put a bone anywhere wild)
             if(h.TryGetProperty("c", out var c) && Vec(c, 0, 3) is { } clicked && clicked.Length() < 5) w.Clicked = clicked;
             (w.Arm, w.Meet, w.Grasp) = ArmSync.Read(h);
+            if(w.Grasp == ToldGrasp.Waiting && (!w.Stroking || zone != PenisZone)) w.Grasp = null;
             if(Str(h, "hb") is { Length: > 0 and <= 64 } hairLock) w.HairLock = hairLock;
             if(h.TryGetProperty("hd", out var hd) && Vec(hd, 0, 3) is { } heldSpot && heldSpot.Length() < 5) w.HeldSpot = heldSpot;
             w.HasIt = Int(h, "hk", 0) == 1;
@@ -1063,6 +1064,7 @@ public sealed partial class Plugin {
                 var newSlap = w is { SlapId: not 0 } && hold?.Strike.SlapId != w.SlapId;
                 // (let go, and only kept till their body's back up: the next one goes on from there)
                 if(w != null && hold is { Releasing: true, Arm.Told: not null, Weight: <= 0 }) { remote.Hands.Drop(side); hold = null; }
+                if(w != null && TakesOverGrasp(hold, w.Grasp)) hold = null;
                 // (the one before is just about to land here - theirs has: that first. Far from it yet: it lands now)
                 if(newSlap && hold is { Slap: true, Strike.SlapHit: false } landing) {
                     if((landing.Strike.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.Strike.SlapT < .16f) continue;
@@ -1292,7 +1294,7 @@ public sealed partial class Plugin {
         if(!Client.IsGPosing && !StrangersTest)
             foreach(var hold in hands) {
                 if(hold is not { Releasing: false }) continue;
-                if(hold.Actor == (SelfActor()?.Address ?? 0) || LocalOne(hold.Actor) || !IsPlayer(hold.Actor) || IsPair(hold.Actor)) { hold.Unpaired = -1; continue; }
+                if(hold.Actor == (SelfActor()?.Address ?? 0) || ownActors.IsLocal(hold.Actor) || !IsPlayer(hold.Actor) || IsPair(hold.Actor)) { hold.Unpaired = -1; continue; }
                 if(hold.Unpaired < 0) hold.Unpaired = clock.Elapsed.TotalSeconds;
                 else if(clock.Elapsed.TotalSeconds - hold.Unpaired > 8) hold.LetGo(HandRelease.Refused);
             }
