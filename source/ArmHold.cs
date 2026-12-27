@@ -603,18 +603,18 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
     }
 
     /// <summary>Whether this hold goes the new way: settled on its first frame - the bodies prepared by then - and kept,
-    /// so an arm never changes from one way to the other while it's held (but for a kiss or the like, which only the plain
-    /// way knows).</summary>
-    internal unsafe bool NewArmFor(HandHold hold, nint actor, PoseView pose, bool local, bool afterKiss) {
+    /// so an arm never changes from one way to the other while it's held (but for a kiss that has the body itself, or a phone, which
+    /// only the plain way knows: <paramref name="plainOnly"/>). When in the frame it's posed, before a kiss or after, doesn't matter.</summary>
+    internal unsafe bool NewArmFor(HandHold hold, nint actor, PoseView pose, bool local, bool plainOnly) {
         if(hold.Arm.NewArm == false) return false;
-        hold.Arm.NewArm = local && NewArmCould(hold, actor, pose, afterKiss);
+        hold.Arm.NewArm = local && NewArmCould(hold, actor, pose, plainOnly);
         if(hold.Arm.NewArm != true) hold.Arm.Told = null;
         return hold.Arm.NewArm == true;
     }
 
     /// <summary>...what it goes by, for the hover preview's too.</summary>
-    internal unsafe bool NewArmCould(HandHold hold, nint actor, PoseView pose, bool afterKiss) {
-        var plain = !afterKiss && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && !Client.IsGPosing &&
+    internal unsafe bool NewArmCould(HandHold hold, nint actor, PoseView pose, bool plainOnly) {
+        var plain = !plainOnly && ZoneDef.All[hold.Zone].Kind == ZoneKind.Skin && !Client.IsGPosing &&
             !(hold.Slap || hold.Pat || hold.Leash || hold.Finger || hold.Stroking || hold.Loose || hold.TailDrag || hold.Titjob || hold.Fondle || hold.Partner || hold.Test) &&
             (BodyFor(actor).KissPosedFrame is var kissed && kissed < renderFrame - 2 || kissed == handsLegsFrame && !needs.Kissing(actor));   // (your legs taken to the grab: before the arms, so it's in the pose)
         return plain && (hold.Arm.NewArm == true || SceneFor(hold, actor, pose) is { } scene && Fresh(actor, scene.Mine) && (scene.Theirs == null || Fresh(hold.Actor, scene.Theirs) && !LalaOnly(hold.Actor)));
