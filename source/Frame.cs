@@ -371,7 +371,7 @@ public sealed partial class Plugin {
                 new("actors kept", ownActors.UpdateActors),
                 new("phone crowd", () => phoneCrowd.Find(phoneUp)),
                 new("scene align", () => sceneAligns.Update(TimingIsTheirs)),        // (the actors of your own - Actors.cs)
-                new("standard movement", StandardMovementTick),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
+                new("standard movement", () => walker.StandardMovementTick(following.StandardWhyNow(phoneUp, fight.Active))),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
                 new("phone", UpdatePhone),
                 new("toybox", () => toybox.UpdateToybox(mouseOwner.Dragging is MouseOwner.Kind.Toy or MouseOwner.Kind.Elbow)),
                 new("rp props", () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); propBench.UpdateRpTest(); }, props.Clear),

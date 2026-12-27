@@ -264,8 +264,41 @@ internal sealed partial class Holds {
     internal View<nint, Slots> Partners => new(partners);
     internal void ClearPartners() => partners.Clear();
     internal void ForgetPartner(nint who) => partners.Remove(who);
-    internal void RetargetPartner(nint from, nint to) {
+
+    /// <summary>Your hand (not letting go) holding this one's hand: which of yours, and which of theirs.</summary>
+    internal bool HeldByMe(nint actor, out int side, out int zone) {
+        foreach(var h in ActingNow.Hands)
+            if(h is { Releasing: false } && h.Actor == actor && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) { side = h.Side; zone = h.Zone; return true; }
+        side = zone = -1;
+        return false;
+    }
+
+    /// <summary>Hands on one character moved onto another (the NPC and its copy): the spot found again on the new one.</summary>
+    internal void Retarget(nint from, nint to) {
+        foreach(var h in ActingNow.Hands)
+            if(h != null && h.Actor == from) {
+                h.Actor = to;
+                h.Spot.ClickedVertex = -1;
+                h.Spot.ClickedCloud = null;
+                h.Spot.ClickedHit = default;
+                h.Spot.SurfMesh = null;
+                h.Spot.SurfCloud = null;
+                h.Spot.SurfNear = null;
+                h.Spot.Anchor = h.Spot.Near = null;
+                h.Spot.AnchorCloud = null;
+                h.Spot.AnchorSign = h.Spot.NearSign = null;
+                h.Spot.Preset = null;
+                h.Spot.PresetVertex = -2;
+                (h.Spot.Way, h.Spot.RoundWayWas) = (default, default);
+            }
         if(partners.Remove(from, out var set)) partners[to] = set;
+    }
+
+    /// <summary>A copy that's gone: no hand of yours is on it any more, nor its own in yours.</summary>
+    internal void DropCopy(nint copy) {
+        var hands = ActingNow.Hands;
+        for(var i = 0; i < hands.Length; i++) if(hands[i]?.Actor == copy) hands.Drop(i);
+        ForgetPartner(copy);
     }
 
     /// <summary>Each hand being held (by your hand or a pair's) gets its arm moved to meet the one holding it; it lets

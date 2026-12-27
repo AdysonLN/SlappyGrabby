@@ -5,8 +5,6 @@ using Dalamud.Game.ClientState.Objects.SubKinds;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
-using FFXIVClientStructs.FFXIV.Client.System.String;
-using FFXIVClientStructs.FFXIV.Client.UI;
 using CharacterStruct = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using CharacterModes = FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
@@ -1289,67 +1287,6 @@ internal sealed class LedAnimation(Action<string> say) {
     }
 }
 
-public sealed partial class Plugin {
-    /// <summary>A paired player (sync) - they follow you for real.</summary>
-    private bool IsPair(nint actor) {
-        if(companions.PairOfCopy(actor) is var real and not 0) actor = real;   // (a pair's copy: who it's a copy of)
-        foreach(var (uid, peer) in pairRoster)
-            if(byIdent.TryGetValue(peer.Ident, out var here) && here == actor && pairRoster.OwnerOf(uid, out _)) return true;
-        return false;
-    }
-
-    private void StopLead() {
-        leading.EndLed();
-        standIns.KindsBack();   // (the game takes them away by their kind)
-        foreach(var own in ownObjects.All) ownObjects.LetGo(own);
-    }
-
-    private void CopyGone(nint copy, bool dropHands) {
-        if(dropHands) {
-            for(var i = 0; i < hands.Length; i++) if(hands[i]?.Actor == copy) hands.Drop(i);
-            holds.ForgetPartner(copy);
-        }
-        leading.ForgetLed(copy);
-        handBodies.Remove(copy);
-        ForgetSkin(copy);
-        Unfollow(copy);
-    }
-
-    /// <summary>Your hand (not letting go) holding this one's hand: which of yours, and which of theirs.</summary>
-    private bool HeldByMe(nint actor, out int side, out int zone) {
-        foreach(var h in hands)
-            if(h is { Releasing: false } && h.Actor == actor && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) { side = h.Side; zone = h.Zone; return true; }
-        side = zone = -1;
-        return false;
-    }
-
-    /// <summary>Hands on one character moved onto another (the NPC and its copy): the spot found again on the new one.</summary>
-    private void Retarget(nint from, nint to) {
-        carrying.CarryRetarget(from, to);
-        foreach(var h in hands)
-            if(h != null && h.Actor == from) {
-                h.Actor = to;
-                h.Spot.ClickedVertex = -1;
-                h.Spot.ClickedCloud = null;
-                h.Spot.ClickedHit = default;
-                h.Spot.SurfMesh = null;
-                h.Spot.SurfCloud = null;
-                h.Spot.SurfNear = null;
-                h.Spot.Anchor = h.Spot.Near = null;
-                h.Spot.AnchorCloud = null;
-                h.Spot.AnchorSign = h.Spot.NearSign = null;
-                h.Spot.Preset = null;
-                h.Spot.PresetVertex = -2;
-                (h.Spot.Way, h.Spot.RoundWayWas) = (default, default);
-            }
-        holds.RetargetPartner(from, to);
-        // (your leashes on them too - the copy's on the leash now, or the real one again)
-        leashes.Moved(from, to);
-        // (a balloon: the copy floats on where the real one was - the real one isn't let go of, floating off)
-        balloons.Retarget(from, to);
-    }
-}
-
 // Being led (a pair holds your hand and walks off).
 internal sealed partial class Following {
     private nint followingLeader;
@@ -1385,16 +1322,5 @@ internal sealed partial class Following {
         }
         if(!stillHeld) followingLeader = 0;
         PutTargetBack();
-    }
-}
-
-public sealed partial class Plugin {
-    /// <summary>Runs a game text command (as if typed in the chat box).</summary>
-    internal static unsafe void GameCommand(string command) {
-        var ui = UIModule.Instance();
-        if(ui == null) return;
-        var text = Utf8String.FromString(command);
-        ui->ProcessChatBoxEntry(text);
-        text->Dtor(true);
     }
 }

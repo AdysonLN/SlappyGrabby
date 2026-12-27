@@ -210,7 +210,7 @@ UiOn | test copy kept | copyForTests.Update
 UiOn | actors kept | ownActors.UpdateActors
 UiOn | phone crowd | () => phoneCrowd.Find(phoneUp)
 UiOn | scene align | () => sceneAligns.Update(TimingIsTheirs)
-UiOn | standard movement | StandardMovementTick
+UiOn | standard movement | () => walker.StandardMovementTick(following.StandardWhyNow(phoneUp, fight.Active))
 UiOn | phone | UpdatePhone
 UiOn | toybox | () => toybox.UpdateToybox(mouseOwner.Dragging is MouseOwner.Kind.Toy or MouseOwner.Kind.Elbow)
 UiOn | rp props | () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); propBench.UpdateRpTest(); } | props.Clear

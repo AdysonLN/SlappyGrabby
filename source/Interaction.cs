@@ -87,7 +87,7 @@ public sealed partial class Plugin {
         if(!RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
     }
 
-    private bool MayPickPlayer(nint actor) => IsPair(actor) || StrangersTest || ownActors.IsLocal(actor);   // (test: anyone; your test copy)
+    private bool MayPickPlayer(nint actor) => pairRoster.IsPair(actor) || StrangersTest || ownActors.IsLocal(actor);   // (test: anyone; your test copy)
 
     private void DropUnusedGrabBody(nint actor, Body body) {
         // nothing touched it: don't keep it - unless it's still in use: Customize+ measured on it (your own, while

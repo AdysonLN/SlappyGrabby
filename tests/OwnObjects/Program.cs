@@ -331,7 +331,8 @@ internal static class BuiltPlugin {
         Case("unloading: every copy of ours there still is, nobody else's", h => {
             Made(h, 10, Ours); Made(h, 11, OursToo); Made(h, 12, Gone);
             (inSlot[10], inSlot[11]) = (Ours, Theirs);
-            h.Call("StopLead");
+            foreach(var stop in (Array)h.Call("Stops", Enum.Parse(Headless.Dll.GetType("GrabbySlappy.LeftWhy", true)!, "Unloaded"))!)
+                if(stop!.GetType().GetProperty("Name")!.GetValue(stop) is "led and copies") ((Action)stop.GetType().GetProperty("Do")!.GetValue(stop)!)();
             return deleted.SequenceEqual([10]);
         });
         void Penumbra(List<string> deletes) => Headless.Plugins(new() {

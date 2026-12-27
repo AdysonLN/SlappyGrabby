@@ -794,7 +794,6 @@
   Forward/PropModels.cs
   Interaction.cs
   LeadSwap.cs
-  LeadWalk.cs
   LeanAgain.cs
   LeashSkins.cs
   LegHandle.cs
@@ -830,7 +829,6 @@
   RpTumble.cs
   SelfieStick.cs
   SurfaceHands.cs
-  WalkWithPair.cs
   Watchers.cs
 5 Edges:
   ActorsPanel

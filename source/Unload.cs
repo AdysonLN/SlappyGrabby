@@ -122,7 +122,11 @@ public sealed partial class Plugin {
         new("toy links", ownToys.ShutdownToys, Unloaded),
         new("leader", following.RestoreLeader, Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
         new("led", leading.EndLed, TurnedOff),
-        new("led and copies", StopLead, Unloaded),   // (every character we made with them)
+        new("led and copies", () => {
+            leading.EndLed();
+            standIns.KindsBack();   // (the game takes them away by their kind)
+            ownObjects.LetGoOfAll();
+        }, Unloaded),
         new("floated off", companions.BringBackFloatedOff, Unloaded, TurnedOff),
         new("leader's copy", following.EndLeaderCopy, TurnedOff),
         new("being led", () => following.End(Following.EndWhy.TurnedOff), TurnedOff),

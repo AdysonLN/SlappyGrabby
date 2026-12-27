@@ -1294,7 +1294,7 @@ public sealed partial class Plugin {
         if(!Client.IsGPosing && !StrangersTest)
             foreach(var hold in hands) {
                 if(hold is not { Releasing: false }) continue;
-                if(hold.Actor == (SelfActor()?.Address ?? 0) || ownActors.IsLocal(hold.Actor) || !IsPlayer(hold.Actor) || IsPair(hold.Actor)) { hold.Unpaired = -1; continue; }
+                if(hold.Actor == (SelfActor()?.Address ?? 0) || ownActors.IsLocal(hold.Actor) || !IsPlayer(hold.Actor) || pairRoster.IsPair(hold.Actor)) { hold.Unpaired = -1; continue; }
                 if(hold.Unpaired < 0) hold.Unpaired = clock.Elapsed.TotalSeconds;
                 else if(clock.Elapsed.TotalSeconds - hold.Unpaired > 8) hold.LetGo(HandRelease.Refused);
             }

@@ -1,6 +1,8 @@
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.System.String;
+using FFXIVClientStructs.FFXIV.Client.UI;
 
 namespace GrabbySlappy;
 
@@ -46,4 +48,13 @@ internal static class ChatLines {
 
     /// <summary>A line in chat from the plugin - unless they're turned off (General tab).</summary>
     internal static void Say(string text) { if(!ChatQuiet) Chat.Print(text); }
+
+    /// <summary>Runs a game text command (as if typed in the chat box).</summary>
+    internal static unsafe void GameCommand(string command) {
+        var ui = UIModule.Instance();
+        if(ui == null) return;
+        var text = Utf8String.FromString(command);
+        ui->ProcessChatBoxEntry(text);
+        text->Dtor(true);
+    }
 }
