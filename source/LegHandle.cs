@@ -179,7 +179,7 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right))) mine = true;
+            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, right: !ImGui.IsMouseClicked(ImGuiMouseButton.Left))) mine = true;
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
                 mouseOwner.BlockGrab();
@@ -191,7 +191,7 @@ public sealed partial class Plugin {
                     if(io.MouseDelta.X != 0) SetLeg(side, had with { Yaw = had.Yaw + io.MouseDelta.X * .45f });
                 } else if(held && FootRay(handle, io.MousePos, out var camera, out var way, out var looked)) {
                     // (to where the mouse is on the floor, held by the bit of it that was taken: not so much on from where it's got to by now)
-                    var shown = standing.LegOf(who, side) ?? had;
+                    var shown = standing.LegOf(who, side);
                     if(mouseOwner.TakeFirstMove(handle)) {
                         footStood = ankle - Vector3.Transform(shown.Foot + Vector3.UnitY * shown.Rises, facing) * size;
                         footOff = ankle - FootUnder(ankle.Y, ankle, camera, way);

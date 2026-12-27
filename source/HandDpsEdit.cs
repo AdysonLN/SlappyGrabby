@@ -62,7 +62,7 @@ internal sealed partial class HandDpsEdit(Settings mine, Holds holds, HandPoser 
             if(ImGui.Begin($"##dpshandgizmo{side}", flags) && mouseOwner.Allows(handle)) {
                 ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
                 hovered = ImGui.IsItemHovered();
-                if(ImGui.IsItemActivated()) mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right));
+                if(ImGui.IsItemActivated()) mouseOwner.TryTake(handle, right: !ImGui.IsMouseClicked(ImGuiMouseButton.Left));
                 held = ImGui.IsItemActive() && mouseOwner.Owns(handle);
                 if(hovered || held) {
                     mouseOwner.BlockGrab();
@@ -113,7 +113,7 @@ internal sealed partial class HandDpsEdit(Settings mine, Holds holds, HandPoser 
         if(ImGui.Begin($"##dpselbowgizmo{side}", flags) && mouseOwner.Allows(handle)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated()) mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right));
+            if(ImGui.IsItemActivated()) mouseOwner.TryTake(handle, right: !ImGui.IsMouseClicked(ImGuiMouseButton.Left));
             held = ImGui.IsItemActive() && mouseOwner.Owns(handle);
             if(hovered || held) {
                 mouseOwner.BlockGrab();

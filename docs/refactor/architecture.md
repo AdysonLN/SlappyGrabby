@@ -492,7 +492,7 @@ What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline
 | `Unfollow(actor)` | One of ours is let go of (a led copy) |
 | `BoneUpdate()` | Begins a new one. Only `OnRender` calls it, and only while the world is steady |
 
-- **What runs before the step `hands` asks `FollowedLast`.** Nobody has said anything yet by then. Today these are the springs (`StepAndApply`), which drop a body that nobody follows and nothing pulls, and the pose record.
+- **What runs before the step `hands` asks `FollowedLast`.** Nobody has said anything yet by then. Today these are the springs (`Springs.Step`), which drop a body that nobody follows and nothing pulls, and the pose record.
 - `FluidRecordPre` follows the liquids' people at the very end, so the joints' limits and the finger watch don't have them.
 - `RecordPre`, `UpdateDelta` and `CancelAfterUs` are static in `SkinNow.cs`: they work on the body's record, which is there once whoever asks. `DeltaDue` is still in `Plugin` (`Frame.cs`). Planned: stage 4.
 
@@ -830,7 +830,7 @@ Small things that nearly every feature uses. They were static members or fields 
 | `FrameTime` | `clock`, `random`, `lastDt`, `lastDtReal` |
 | `DpsReset` | The reset buttons of the DPS settings |
 
-- **The time is set only by `FrameTime.Next()`**, which `StepAndApply` calls once a bone update. **The screen comes in only by `Unseen.Screen()`**, which `FrameStart` calls once a frame.
+- **The time is set only by `FrameTime.Next()`**, which `Springs.Step` calls once a bone update. **The screen comes in only by `Unseen.Screen()`**, which `FrameStart` calls once a frame.
 - `Unseen` still asks two statics of others: `SelfActor` (`Plugin`) and `renderFrame` (`Skeletons`).
 - **A reset button is handed the settings it is for:** `ResetIcon(config, ...)` for the ones shown, yours or an actor's, `ResetIcon(mainConfig, ...)` for what is only ever yours. `DpsSectionIsDefault` and `DpsSectionReset` take the ones shown, and yours or null (`MineToo`); with null, what is yours alone is left out.
 - Who is left alone because of what they are (`LalaGuard` and its like) is still asked in `Bodies.cs`. Planned: U3.
@@ -1078,7 +1078,7 @@ Suites `tests/Fluids` (`VoiceCases.cs`, on the built plugin) and `tests/Sound` (
 - **`Tally` counts, others write.** `WriteCounts` in `Interaction.cs` takes all that waits. While a DPS goes on that is every half minute, and the half minute starts anew with every writing, whatever caused it.
 - What sounds are in is still in `Sounds` (5.15): whose are heard, how loud, from where.
 - `Voices` and `Plaps` ask `ActorSettings` (5.63), and read what a pair sent from `RemotePlayer`, which is in their own layer since `842d23c3`.
-- Still in `Plugin`: the strokes a minute (`moanStrokeRates`) and whose fingers are really in (`HandDps.cs`; planned: 6.5o). Who is coming is `Climaxes`' (5.86).
+- The strokes a minute come from `HandDps` (`StrokeRate`), whose fingers are really in from `scene.Strokes.FingersIn`. Who is coming is `Climaxes`' (5.86).
 
 ### 5.35 IpcGates: what other plugins can call
 
@@ -1557,7 +1557,7 @@ Steps 6.3d and 6.3e. Commits `30f2b7e2` to `114fae90`. Suites: `Movement`, `Plai
 
 `Walker` (`Walker.cs`, `WalkJumps.cs`, `ClickMove.cs`), `walker`: the hook on the game's movement input, steering, jumps after a pair, walking to a click, the camera in first person, walk or run, legacy movement off and back.
 
-- **It gets one `WalkOrder` a frame:** where to, which way to face, the pace, since when, and whether a leash or being carried holds you. `UpdateWalkWithPair` (`WalkWithPair.cs`) works it out. Nobody else writes into the walking.
+- **It gets one `WalkOrder` a frame:** where to, which way to face, the pace, since when, and whether a leash or being carried holds you. `Following.Tick` (`WalkWithPair.cs`) works it out. Nobody else writes into the walking.
 - **`Stop` ends an order, `End` is for turning off:** it also forgets a jump that was planned.
 - `WalkDetour` is the list of what happens to one input: read it, a leash or being carried holds you, your keys, the game's `/follow` stopped, then steering. Its order matters: your own key ends following before anything is steered.
 - The fields that say you are held are `volatile`, since nobody has watched which thread the game asks its movement on. `Presence.OnThread` is there to find out.
@@ -1939,8 +1939,75 @@ Step 6.5m. Commits `8e844d13` to `55184ace`. Suites: `DpsBend`, `Contracts`, `Fr
 
 - **Each frame** `UpdateBreastHands` (`Frame.cs`) runs the three one after another: the key adds its squeeze to what the hands have done.
 - **A delayed climax is kept for each one it is for.** Two at once both come, and a second press adds nothing.
-- `BreastGrips` is what they still ask of `Plugin`'s hands. It goes once grabbing (4.6) is a class.
+- `BreastGrips` is what they still ask of `Plugin`'s hands. It goes with 6.9a.
 - `Climaxes` asks `Tits`; `Tits` asks whether somebody is coming through a function, `GrabTits` is asked for its state by one. As classes they would need each other.
+
+### 5.89 Grabbing: the mouse, circles, the preview, slaps
+
+Step 4.6. Commits `8bb65382` to `07d4aad2`. Suites: `SlapQueue`, `HandleScreen`, `ElbowDrag`, `OverlayGate`, `LeanPreview`, `FrameSteps`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Grabbing` (`grabbing`) | `Interaction.cs`, `ElbowHandle.cs`, `HoldElbow.cs` | The press, the hand buttons, the overlay while the grab key is held, the drag, the slaps that wait, the elbow taken by the mouse |
+| `GrabCircles` | `Interaction.cs` | What can be taken hold of, and where its circle is |
+| `GrabMesh` (`grabMesh`) | `Interaction.cs` | The skin under the mouse, kept for a moment, and a hand slid along it |
+| `SlapImpacts` | `Interaction.cs` | A slap as it lands: spring, flesh, sound, ring |
+| `GrabMath` | `Interaction.cs` | Strength, directions, which zone belongs with which. No state |
+| `MouseOwner` (`mouseOwner`) | `MouseOwner.cs` | Which handle has the mouse. One at a time, or one drag for each hand's button |
+| `HandPreview` (`handPreview`), `HandPreviewPlan`, `HandPreviewMeshes` | `HandPreview*.cs` | The ghost of a hand before you click |
+| `HandleGhost` (`handleGhost`) | `HandleGhost.cs` | A hand that lights up as its handle |
+| `FreeArms` (`freeArms`) | `FreeElbow.cs` | An idle arm swung by its elbow |
+
+- **One handle has the mouse.** A new handle takes it from `mouseOwner` and lets go there; it keeps no "am I dragging" of its own. The button let go ends the drag even if the handle isn't drawn any more. A handle under the mouse stops a grab behind it with `BlockGrab`.
+- **The hands' buttons have a drag each** (`TryTakeByHand`): one hand slides along something while the other button takes an elbow. Two of a kind at once there are none.
+- **A drag begun by a hand's button ends in one place** (`MouseOwner.LetGo`), and `HandLetGo` says so whatever ended it. `LeanReleased` listens: a hand that slid along something comes off.
+- **Nobody outside changes the press.** `grabbing.PressedPart` says what is held; `ForgetGrabPress` ends it without the pull springing back.
+- **`Grabbing` has the actor's press as well as yours**, one of the two put by (`SwapPress`). What a pull hangs on asks `MouseOn` or `MousePulls`: those look at both.
+- **The preview plans with the same code as a click** (`HandPreviewPlan`, `HandPoser`), on skin of its own.
+- Its meshes go round: three of each, a new one only when a reader still has all of them (`HandPreviewMeshes`).
+- **Functions still handed in** ask for skin under the mouse (until 4.7), leaning hands (6.4n), a hand's start and end (6.9a). They go when those are classes.
+
+### 5.90 A hand round a shaft, measured
+
+Step A15b. Commits `cf2fbf0f` to `f989e756`. Suites: `Contracts` (`ArmAnew`), `HandSet`, `HandDps`, `Grips`. Not tried in the game.
+
+A hand that closes round something measured is held by APE's `ArmGrasp`; `HandGrasp.cs` gives it the tube and the body.
+
+- **APE draws it all the way**: out, on, over to another grip, back. The plain arm is posed below it, for as long as nothing is measured.
+- **A grasp that is lost goes over to the plain arm, eased, and stays there** for the rest of the hold. It doesn't switch to and fro.
+- **A grip that ends up inside a body is replaced** (`Regrip`). A pair is told the new one in the same words as before; an older plugin understands them.
+- Fingers over or under the shaft are chosen before the palm is turned (`TubeToward`), so a stroke keeps them.
+- `HandDps` and sounds ask if the fingers touch, not if the arm is on its way.
+
+### 5.91 Springs, hair, ears and tails
+
+Step 6.5k. Commits `021dd4c6` to `9dfbd9f1`. Suites: `SlapQueue` (springs held and let go), `Skeleton`, `Swaying`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Springs` (`springs`) | `Bodies.cs` | Every part that swings: found with `Of(body, zone)`, moved on once a bone update with `Step` |
+| `BoneSpring` | `Bodies.cs` | One of them |
+| `LooseChains` (`looseChains`) | `LooseChains.cs` | Hair, ears and tails: which bones, where a hand holds them, how far they bend towards it |
+
+- **A spring is told what happens to it**, its fields can't be set: `Grab` (pressed together), `Pull` (where to), `Hold` (both), `BendFrom` (which way is out), `Squeeze`, `LetGo`.
+- **A spring nobody holds any more is let go by `Springs.Step`**, which looks each time who still has a hand on it: yours, a pair's, or the mouse. Whoever takes a hand away needn't think of it.
+- Springs are physics, not posing: they stay here. What a hand or arm does is APE's.
+
+### 5.92 Leaning on tables and walls, drunk and on caffeine
+
+Steps L16 and L17. Commits `cf4c3ff5` to `25a1d961`. Suites: `Swaying` (with `surfaces`, on recorded idles), `LegsDrawn`, `LeanPreview`. Not tried in the game.
+
+- **One solve for the preview and for the body.** `SurfaceBody.cs` gives APE the planted feet, where the hands lie, the sway and the turn of the hips together. What the ghost shows is what you get.
+- **`StandingBody` keeps each body's step, legs and feet** over the frames. `LeanStep` says when a foot goes. Legs are solved once a frame, from the hips as they are after sway and turn.
+- A knee leaves the floor only once the feet carry the weight. Long strides take longer than short ones.
+- No joint goes more than 40 mm a frame at 60 fps beyond the animation; `surfaces` checks ten cases on each recording.
+
+To compare two builds, one recording a run:
+
+```
+Swaying.Tests.exe surfaces-before <old GrabbySlappy.dll> <recording> <new file>
+Swaying.Tests.exe surfaces <recording> <the same file>
+```
 
 ## 6. The arms now
 
@@ -1953,11 +2020,11 @@ Every arm is worked out by the submodule `Ape`. All that calls it is the class `
 
 - If a placed arm isn't sound (`ArmSound`), the arm stays as animated (`ArmAsAnimated`).
 - `BendArm`, `ReachArm`, `ReachInPlane` and `ReachLimb` bend a limb to a spot, with APE's maths.
-- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` and `PhoneArmSolver` only say where an elbow would be. Legs and backs are still bent by sums of ours: `KissLegs.cs`, `RpTipsyBody.cs`, `Kiss.cs`.
+- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` and `PhoneArmSolver` only say where an elbow would be. Backs are still bent by sums of ours: `RpTipsyBody.cs`, `Kiss.cs`.
 - **What `Arms` is handed:** `SkinNow`, and `ArmNeeds`, five questions about somebody: `Free` (nothing else poses that arm), `MayLean`, `Kissing`, `Holding`, `Riding`. It knows no `Plugin`. The answers are in `ArmAnswers.cs`, a part of `Plugin`, with whose bodies are to be got ready (`UpdateArmBody`) and which hold may go by its grasp (`GraspFor`). Something new that poses an arm is added to `ArmFree` there. Planned: steps 4.4 to 4.6 take that file apart.
 - **Its state is private.** What an arm keeps from frame to frame is told, not set: `PutArm.Afresh()`, `Reset()`, `ArmRise.To(at)`, `ToldArm.On(cloud, vertex)`, `arms.ArmLegsTook()`, `UseMoreArmExamples(on)`.
 - `ArmBody`, what is prepared of a body for APE, goes by its `Rig`: another skeleton at the same address gets one of its own (`e5a2e855`).
-- **Still in `Plugin`:** `PlaceArm` by the fingers' and the palm's way, and `PalmNormal`, for the setting `FlipPalm` (`Hands.cs`). `metDrag`, a drag that met an arm (`Interaction.cs`; planned: 4.6). `Arms` names `HandHold` (5.62), which is of a higher layer.
+- **Still in `Plugin`:** `PlaceArm` by the fingers' and the palm's way, and `PalmNormal`, for the setting `FlipPalm` (`Hands.cs`). `Arms` names `HandHold` (5.62), which is of a higher layer.
 - In `ApplyHandSet` and its parts `hands` is the set being posed, which hides the field of that name. Code there that means your own hands says `this.hands`. The hover's preview was handed the ghost's by that for a while (`c6d273a9`); no suite sees it.
 
 **A placed arm goes round bodies** (steps A4 to A14 of the arm's plan; `c1f8161e` to `83d8e798`; suites `HandSet`, `ArmReach`, `ElbowDrag`; not tried in the game).

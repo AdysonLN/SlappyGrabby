@@ -294,9 +294,8 @@ internal sealed partial class Signs {
 }
 
 internal sealed class SignsWindow(Signs signs, SignSelection selection, PairEmotes pairEmotes, Settings mainConfig, OptionsWindow optionsWindow,
-    Func<bool> IsDev, Action Save, SignsWindow.Bar bar, SignsWindow.Edits edits) : CharacterListWindow("Signs###GrabbySlappySigns") {
+    Func<bool> IsDev, Action Save, SignsWindow.Bar bar, SignEdits edits) : CharacterListWindow("Signs###GrabbySlappySigns") {
     internal sealed record Bar(Func<bool> Dragging, Func<string, bool> Source);
-    internal sealed record Edits(Func<Gesture, bool> Has, Action<Gesture> Reset);
 
     private bool pairs;
     private string gestureSearch = string.Empty, pairSearch = string.Empty;

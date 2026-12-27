@@ -182,7 +182,7 @@ public sealed partial class Plugin {
                 gposeDrawerOpen = true;
                 actorDrawerOpen = true;   // (...and the actors' panel)
                 gposeLockWas = handLock;
-                TailDragStop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
+                tailDrag.Stop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
                 handLock = true; GposeSaveHands(); GposeSceneEnter();
             } else {
                 if(gposeOpenedDps) dpsWindow.IsOpen = false;   // (up only for GPose: away with it)

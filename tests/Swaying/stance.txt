@@ -1,279 +1,65 @@
 where to stand for a table | at 0.006,0.390 round 0.000
 ...crouched | at 0.013,0.299 round 20.000
-what a table takes, where they are | over 46.136 -32.000 0.070 0.018 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.044,1.240,0.308 0.382,-0.267,0.058,0.883
-...the hips, the head | 0.000,-0.018,0.033 -0.144,0.110,-0.016,0.983 0.223,-0.082,0.019,0.971
-what a table takes, stood there | over 5.042 -10.579 0.030 0.004 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.138,1.337,0.050 0.044,-0.092,0.002,0.995
-...the hips, the head | 0.000,-0.004,0.025 -0.016,0.037,-0.001,0.999 0.025,-0.028,0.001,0.999
-what a table takes, upright, a wall | over 0.130 -2.063 0.006 0.038 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.141,1.302,-0.021 0.001,-0.018,0.000,1.000
-...the hips, the head | 0.000,-0.038,0.003 0.000,0.007,0.000,1.000 0.001,-0.005,0.000,1.000
-what a table takes, crouched | over 0.000 0.000 0.000 0.275 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.140,1.065,-0.046 0.000,0.000,0.000,1.000
-...the hips, the head | 0.000,-0.275,-0.016 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what a table takes, the feet put back | over 0.024 -0.420 0.000 0.000 13.667 9.361 0.000 0.000 0.000
-...a shoulder then | 0.349,1.270,0.026 0.119,-0.004,-0.081,0.990
-...the hips, the head | 0.147,-0.038,-0.035 -0.041,0.001,0.028,0.999 0.119,-0.001,-0.082,0.990
 how far round, how far off it, how far to go | 0.000 0.370 0.318
 up to it to do something | at 0.006,0.390 round 0.000
 where to stand for something low | at 0.022,0.291 round 0.000
 ...crouched | at 0.021,0.241 round 20.000
-what something low takes, where they are | over 25.749 32.000 0.070 0.538 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.157,0.793,0.050 0.217,0.273,-0.033,0.937
-...the hips, the head | 0.000,-0.538,0.016 -0.080,-0.111,0.009,0.991 0.125,0.083,-0.011,0.989
-what something low takes, stood there | over 7.191 15.632 0.044 0.470 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.136,0.872,-0.017 0.062,0.136,-0.005,0.989
-...the hips, the head | 0.000,-0.470,0.010 -0.023,-0.055,0.001,0.998 0.035,0.041,-0.001,0.999
-what something low takes, upright, a wall | over 0.426 16.507 0.047 0.481 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.129,0.859,-0.049 0.004,0.144,0.000,0.990
-...the hips, the head | 0.000,-0.481,0.018 -0.001,-0.058,0.000,0.998 0.002,0.043,0.000,0.999
-what something low takes, crouched | over 3.322 7.228 0.021 0.500 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.138,0.841,-0.041 0.029,0.063,-0.001,0.998
-...the hips, the head | 0.000,-0.500,-0.012 -0.010,-0.025,0.000,1.000 0.016,0.019,0.000,1.000
-what something low takes, the feet put back | over 0.769 7.496 0.000 0.402 22.672 -13.207 0.000 0.000 0.000
-...a shoulder then | -0.149,0.847,0.194 0.206,0.064,0.109,0.970
-...the hips, the head | -0.204,-0.496,0.075 -0.071,-0.026,-0.037,0.996 0.198,0.020,0.118,0.973
 how far round, how far off it, how far to go | 0.000 0.370 0.210
 up to it to do something | at 0.022,0.291 round 0.000
 where to stand for a wall | at -0.019,0.342 round 0.000
 ...crouched | at -0.015,0.536 round 20.000
-what a wall takes, where they are | over 41.855 -32.000 0.070 0.000 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.051,1.272,0.293 0.348,-0.269,0.053,0.897
-...the hips, the head | 0.000,0.000,0.037 -0.130,0.111,-0.015,0.985 0.202,-0.082,0.017,0.976
-what a wall takes, stood there | over 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.140,1.340,-0.030 0.000,0.000,0.000,1.000
-...the hips, the head | 0.000,0.000,0.000 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what a wall takes, upright, a wall | over 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.140,1.340,-0.030 0.000,0.000,0.000,1.000
-...the hips, the head | 0.000,0.000,0.000 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what a wall takes, crouched | over 13.324 -23.333 0.069 0.275 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.118,1.060,0.141 0.114,-0.202,0.012,0.973
-...the hips, the head | 0.000,-0.275,0.041 -0.042,0.081,-0.003,0.996 0.065,-0.061,0.004,0.996
-what a wall takes, the feet put back | over 0.014 -0.223 0.000 0.000 9.882 3.274 0.000 0.000 0.000
-...a shoulder then | 0.214,1.316,-0.056 0.086,-0.002,-0.028,0.996
-...the hips, the head | 0.052,-0.015,-0.093 -0.029,0.001,0.010,1.000 0.086,-0.001,-0.029,0.996
 how far round, how far off it, how far to go | 0.000 0.370 0.407
 up to it to do something | at -0.031,0.408 round 0.000
 where to stand for behind them | at 0.240,-0.158 round 115.276
 ...crouched | at 0.000,0.000 round 20.000
-what behind them takes, where they are | over 0.000 32.000 0.000 0.104 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.107,1.236,-0.108 0.000,0.276,0.000,0.961
-...the hips, the head | 0.000,-0.104,-0.006 0.000,-0.111,0.000,0.994 0.000,0.084,0.000,0.996
-what behind them takes, stood there | over 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.140,1.340,-0.030 0.000,0.000,0.000,1.000
-...the hips, the head | 0.000,0.000,0.000 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what behind them takes, upright, a wall | over 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.140,1.340,-0.030 0.000,0.000,0.000,1.000
-...the hips, the head | 0.000,0.000,0.000 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what behind them takes, crouched | over 0.000 0.000 0.000 0.275 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.140,1.065,-0.046 0.000,0.000,0.000,1.000
-...the hips, the head | 0.000,-0.275,-0.016 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what behind them takes, the feet put back | over 0.015 -0.265 0.000 0.000 8.054 6.839 0.000 0.000 0.000
-...a shoulder then | 0.294,1.305,-0.098 0.070,-0.002,-0.060,0.996
-...the hips, the head | 0.109,-0.016,-0.122 -0.024,0.001,0.020,1.000 0.070,-0.001,-0.060,0.996
 how far round, how far off it, how far to go | 0.000 0.370 0.232
 up to it to do something | at 0.240,-0.158 round 115.276
 where to stand for up high | at -0.017,0.094 round 0.000
 ...crouched | at 0.000,0.000 round 20.000
-what up high takes, where they are | over 0.000 -2.000 0.070 0.000 0.000 0.000 0.000 0.000 0.164
-...a shoulder then | 0.141,1.340,0.045 0.000,-0.017,0.000,1.000
-...the hips, the head | 0.000,0.000,0.070 0.000,0.007,0.000,1.000 0.000,-0.005,0.000,1.000
-what up high takes, stood there | over 0.000 -2.000 0.070 0.000 0.000 0.000 0.000 0.000 0.129
-...a shoulder then | 0.141,1.340,0.045 0.000,-0.017,0.000,1.000
-...the hips, the head | 0.000,0.000,0.070 0.000,0.007,0.000,1.000 0.000,-0.005,0.000,1.000
-what up high takes, upright, a wall | over 0.000 -2.000 0.070 0.000 0.000 0.000 0.000 0.000 0.129
-...a shoulder then | 0.141,1.340,0.045 0.000,-0.017,0.000,1.000
-...the hips, the head | 0.000,0.000,0.070 0.000,0.007,0.000,1.000 0.000,-0.005,0.000,1.000
-what up high takes, crouched | over 0.000 -2.000 0.070 0.275 0.000 0.000 0.000 0.000 0.399
-...a shoulder then | 0.141,1.065,0.028 0.000,-0.017,0.000,1.000
-...the hips, the head | 0.000,-0.275,0.054 0.000,0.007,0.000,1.000 0.000,-0.005,0.000,1.000
-what up high takes, the feet put back | over 4.540 32.000 0.000 0.000 0.000 0.000 0.000 0.000 0.227
-...a shoulder then | 0.116,1.342,-0.332 0.039,0.276,-0.006,0.960
-...the hips, the head | 0.000,0.000,-0.254 -0.014,-0.111,0.002,0.994 0.022,0.084,-0.002,0.996
 how far round, how far off it, how far to go | 0.000 0.370 0.061
 up to it to do something | at -0.017,0.094 round 0.000
 where to stand for both hands on a table | at -0.016,0.391 round 0.000
 ...crouched | at -0.004,0.252 round 20.000
-what both hands on a table takes, where they are | over 53.346 1.037 0.070 0.022 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.143,1.223,0.277 0.449,0.009,-0.002,0.894
-...the hips, the head | 0.000,-0.022,0.029 -0.167,-0.004,0.001,0.986 0.258,0.003,-0.001,0.966
-what both hands on a table takes, stood there | over 7.448 0.685 0.044 0.006 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.140,1.335,0.048 0.065,0.006,0.000,0.998
-...the hips, the head | 0.000,-0.006,0.037 -0.023,-0.002,0.000,1.000 0.036,0.002,0.000,0.999
-what both hands on a table takes, upright, a wall | over 0.145 0.203 0.007 0.042 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.140,1.298,-0.026 0.001,0.002,0.000,1.000
-...the hips, the head | 0.000,-0.042,0.004 0.000,-0.001,0.000,1.000 0.001,0.001,0.000,1.000
-what both hands on a table takes, crouched | over 0.000 0.000 0.000 0.275 0.000 0.000 0.000 0.000 0.000
-...a shoulder then | 0.140,1.065,-0.046 0.000,0.000,0.000,1.000
-...the hips, the head | 0.000,-0.275,-0.016 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what both hands on a table takes, the feet put back | over 0.015 0.019 0.000 0.000 12.707 -0.575 0.000 0.000 0.000
-...a shoulder then | 0.127,1.316,0.008 0.111,0.000,0.005,0.994
-...the hips, the head | -0.009,-0.022,-0.049 -0.038,0.000,-0.002,0.999 0.111,0.000,0.005,0.994
 how far round, how far off it, how far to go | 0.000 0.370 0.318
 up to it to do something | at -0.016,0.391 round 0.000
 where to stand for one low, one on a wall | at 0.002,0.317 round 0.000
 ...crouched | at 0.004,0.390 round 20.000
-what one low, one on a wall takes, where they are | over 66.000 4.443 0.070 0.127 0.000 0.000 0.000 0.192 0.085
-...a shoulder then | 0.155,1.069,0.305 0.544,0.036,-0.011,0.838
-...the hips, the head | 0.000,-0.127,0.017 -0.206,-0.015,0.003,0.978 0.317,0.011,-0.004,0.948
-what one low, one on a wall takes, stood there | over 48.000 -9.335 0.000 0.250 0.000 0.000 0.000 0.108 0.033
-...a shoulder then | 0.115,1.010,0.196 0.406,-0.079,0.018,0.910
-...the hips, the head | 0.000,-0.250,-0.052 -0.150,0.032,-0.005,0.988 0.232,-0.024,0.006,0.972
-what one low, one on a wall takes, upright, a wall | over 66.000 3.855 0.000 0.069 0.000 0.000 0.000 0.222 0.000
-...a shoulder then | 0.153,1.126,0.240 0.544,0.032,-0.010,0.838
-...the hips, the head | 0.000,-0.069,-0.050 -0.206,-0.013,0.003,0.978 0.317,0.010,-0.003,0.948
-what one low, one on a wall takes, crouched | over 66.000 -0.889 0.070 0.275 0.000 0.000 0.000 0.030 0.082
-...a shoulder then | 0.137,0.917,0.309 0.545,-0.007,0.002,0.839
-...the hips, the head | 0.000,-0.275,0.008 -0.206,0.003,-0.001,0.979 0.317,-0.002,0.001,0.948
-what one low, one on a wall takes, the feet put back | over 42.506 20.732 0.000 0.194 24.990 -0.215 0.000 0.028 0.138
-...a shoulder then | 0.193,0.902,0.361 0.551,0.165,-0.047,0.816
-...the hips, the head | -0.003,-0.279,0.091 -0.206,-0.071,0.014,0.976 0.412,0.055,0.002,0.909
 how far round, how far off it, how far to go | 0.000 0.370 0.239
 up to it to do something | at -0.002,0.371 round 0.000
 where to stand for a table, small | at 0.006,0.390 round 0.000
 ...crouched, small | at 0.013,0.299 round 20.000
-what a table takes, where they are, small | over 46.127 -32.000 0.070 0.018 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.027,0.769,0.191 0.382,-0.267,0.058,0.883
-...the hips, the head, small | 0.000,-0.011,0.020 -0.144,0.110,-0.016,0.983 0.223,-0.082,0.019,0.971
-what a table takes, stood there, small | over 5.042 -10.576 0.030 0.004 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.086,0.829,0.031 0.044,-0.092,0.002,0.995
-...the hips, the head, small | 0.000,-0.002,0.016 -0.016,0.037,-0.001,0.999 0.025,-0.028,0.001,0.999
-what a table takes, upright, a wall, small | over 0.130 -2.063 0.006 0.038 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.087,0.807,-0.013 0.001,-0.018,0.000,1.000
-...the hips, the head, small | 0.000,-0.023,0.002 0.000,0.007,0.000,1.000 0.001,-0.005,0.000,1.000
-what a table takes, crouched, small | over 0.000 0.000 0.000 0.275 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.087,0.660,-0.029 0.000,0.000,0.000,1.000
-...the hips, the head, small | 0.000,-0.171,-0.010 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what a table takes, the feet put back, small | over 0.024 -0.420 0.000 0.000 13.667 9.361 0.000 0.000 0.000
-...a shoulder then, small | 0.216,0.787,0.016 0.119,-0.004,-0.081,0.990
-...the hips, the head, small | 0.091,-0.024,-0.022 -0.041,0.001,0.028,0.999 0.119,-0.001,-0.082,0.990
 how far round, how far off it, how far to go, small | 0.000 0.370 0.083
 up to it to do something, small | at 0.006,0.390 round 0.000
 where to stand for something low, small | at 0.022,0.291 round 0.000
 ...crouched, small | at 0.021,0.241 round 20.000
-what something low takes, where they are, small | over 25.746 32.000 0.070 0.538 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.098,0.492,0.031 0.217,0.273,-0.033,0.937
-...the hips, the head, small | 0.000,-0.333,0.010 -0.080,-0.111,0.009,0.991 0.125,0.083,-0.011,0.989
-what something low takes, stood there, small | over 7.190 15.630 0.044 0.470 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.084,0.541,-0.011 0.062,0.136,-0.005,0.989
-...the hips, the head, small | 0.000,-0.291,0.006 -0.023,-0.055,0.001,0.998 0.035,0.041,-0.001,0.999
-what something low takes, upright, a wall, small | over 0.426 16.506 0.047 0.481 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.080,0.533,-0.030 0.004,0.144,0.000,0.990
-...the hips, the head, small | 0.000,-0.298,0.011 -0.001,-0.058,0.000,0.998 0.002,0.043,0.000,0.999
-what something low takes, crouched, small | over 3.321 7.227 0.021 0.500 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.085,0.522,-0.025 0.029,0.063,-0.001,0.998
-...the hips, the head, small | 0.000,-0.310,-0.007 -0.010,-0.025,0.000,1.000 0.016,0.019,0.000,1.000
-what something low takes, the feet put back, small | over 0.769 7.497 0.000 0.402 22.676 -13.210 0.000 0.000 0.000
-...a shoulder then, small | -0.093,0.525,0.120 0.206,0.064,0.109,0.970
-...the hips, the head, small | -0.126,-0.307,0.046 -0.071,-0.026,-0.037,0.996 0.198,0.020,0.118,0.973
 how far round, how far off it, how far to go, small | 0.000 0.370 0.016
 up to it to do something, small | at 0.022,0.291 round 0.000
 where to stand for a wall, small | at -0.019,0.342 round 0.000
 ...crouched, small | at -0.015,0.536 round 20.000
-what a wall takes, where they are, small | over 41.852 -32.000 0.070 0.000 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.032,0.789,0.182 0.348,-0.269,0.053,0.897
-...the hips, the head, small | 0.000,0.000,0.023 -0.130,0.111,-0.015,0.985 0.202,-0.082,0.017,0.976
-what a wall takes, stood there, small | over 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.087,0.831,-0.019 0.000,0.000,0.000,1.000
-...the hips, the head, small | 0.000,0.000,0.000 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what a wall takes, upright, a wall, small | over 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.087,0.831,-0.019 0.000,0.000,0.000,1.000
-...the hips, the head, small | 0.000,0.000,0.000 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what a wall takes, crouched, small | over 13.323 -23.332 0.069 0.275 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.073,0.657,0.087 0.114,-0.202,0.012,0.973
-...the hips, the head, small | 0.000,-0.171,0.026 -0.042,0.081,-0.003,0.996 0.065,-0.061,0.004,0.996
-what a wall takes, the feet put back, small | over 0.014 -0.223 0.000 0.000 9.882 3.274 0.000 0.000 0.000
-...a shoulder then, small | 0.133,0.816,-0.035 0.086,-0.002,-0.028,0.996
-...the hips, the head, small | 0.032,-0.009,-0.058 -0.029,0.001,0.010,1.000 0.086,-0.001,-0.029,0.996
 how far round, how far off it, how far to go, small | 0.000 0.370 0.138
 up to it to do something, small | at -0.025,0.450 round 0.000
 where to stand for behind them, small | at 0.240,-0.158 round 115.276
 ...crouched, small | at 0.000,0.000 round 20.000
-what behind them takes, where they are, small | over 0.000 32.000 0.000 0.104 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.067,0.767,-0.067 0.000,0.276,0.000,0.961
-...the hips, the head, small | 0.000,-0.064,-0.004 0.000,-0.111,0.000,0.994 0.000,0.084,0.000,0.996
-what behind them takes, stood there, small | over 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.087,0.831,-0.019 0.000,0.000,0.000,1.000
-...the hips, the head, small | 0.000,0.000,0.000 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what behind them takes, upright, a wall, small | over 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.087,0.831,-0.019 0.000,0.000,0.000,1.000
-...the hips, the head, small | 0.000,0.000,0.000 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what behind them takes, crouched, small | over 0.000 0.000 0.000 0.275 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.087,0.660,-0.029 0.000,0.000,0.000,1.000
-...the hips, the head, small | 0.000,-0.171,-0.010 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what behind them takes, the feet put back, small | over 0.015 -0.265 0.000 0.000 8.054 6.839 0.000 0.000 0.000
-...a shoulder then, small | 0.182,0.809,-0.061 0.070,-0.002,-0.060,0.996
-...the hips, the head, small | 0.067,-0.010,-0.076 -0.024,0.001,0.020,1.000 0.070,-0.001,-0.060,0.996
 how far round, how far off it, how far to go, small | 0.000 0.370 0.030
 up to it to do something, small | at 0.240,-0.158 round 115.276
 where to stand for up high, small | at -0.017,0.094 round 0.000
 ...crouched, small | at 0.000,0.000 round 20.000
-what up high takes, where they are, small | over 0.000 -2.000 0.070 0.000 0.000 0.000 0.000 0.000 0.102
-...a shoulder then, small | 0.087,0.831,0.028 0.000,-0.017,0.000,1.000
-...the hips, the head, small | 0.000,0.000,0.043 0.000,0.007,0.000,1.000 0.000,-0.005,0.000,1.000
-what up high takes, stood there, small | over 0.000 -2.000 0.070 0.000 0.000 0.000 0.000 0.000 0.080
-...a shoulder then, small | 0.087,0.831,0.028 0.000,-0.017,0.000,1.000
-...the hips, the head, small | 0.000,0.000,0.043 0.000,0.007,0.000,1.000 0.000,-0.005,0.000,1.000
-what up high takes, upright, a wall, small | over 0.000 -2.000 0.070 0.000 0.000 0.000 0.000 0.000 0.080
-...a shoulder then, small | 0.087,0.831,0.028 0.000,-0.017,0.000,1.000
-...the hips, the head, small | 0.000,0.000,0.043 0.000,0.007,0.000,1.000 0.000,-0.005,0.000,1.000
-what up high takes, crouched, small | over 0.000 -2.000 0.070 0.275 0.000 0.000 0.000 0.000 0.247
-...a shoulder then, small | 0.087,0.660,0.018 0.000,-0.017,0.000,1.000
-...the hips, the head, small | 0.000,-0.171,0.033 0.000,0.007,0.000,1.000 0.000,-0.005,0.000,1.000
-what up high takes, the feet put back, small | over 4.540 32.000 0.000 0.000 0.000 0.000 0.000 0.000 0.141
-...a shoulder then, small | 0.072,0.832,-0.206 0.039,0.276,-0.006,0.960
-...the hips, the head, small | 0.000,0.000,-0.157 -0.014,-0.111,0.002,0.994 0.022,0.084,-0.002,0.996
 how far round, how far off it, how far to go, small | 0.000 0.370 0.000
 up to it to do something, small | at -0.017,0.094 round 0.000
 where to stand for both hands on a table, small | at -0.016,0.391 round 0.000
 ...crouched, small | at -0.004,0.252 round 20.000
-what both hands on a table takes, where they are, small | over 53.221 1.035 0.070 0.022 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.089,0.759,0.171 0.448,0.009,-0.002,0.894
-...the hips, the head, small | 0.000,-0.014,0.018 -0.166,-0.004,0.001,0.986 0.257,0.003,-0.001,0.966
-what both hands on a table takes, stood there, small | over 7.460 0.694 0.044 0.006 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.087,0.828,0.030 0.065,0.006,0.000,0.998
-...the hips, the head, small | 0.000,-0.003,0.023 -0.023,-0.002,0.000,1.000 0.036,0.002,0.000,0.999
-what both hands on a table takes, upright, a wall, small | over 0.145 0.203 0.007 0.042 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.087,0.805,-0.016 0.001,0.002,0.000,1.000
-...the hips, the head, small | 0.000,-0.026,0.002 0.000,-0.001,0.000,1.000 0.001,0.001,0.000,1.000
-what both hands on a table takes, crouched, small | over 0.000 0.000 0.000 0.275 0.000 0.000 0.000 0.000 0.000
-...a shoulder then, small | 0.087,0.660,-0.029 0.000,0.000,0.000,1.000
-...the hips, the head, small | 0.000,-0.171,-0.010 0.000,0.000,0.000,1.000 0.000,0.000,0.000,1.000
-what both hands on a table takes, the feet put back, small | over 0.015 0.019 0.000 0.000 12.707 -0.575 0.000 0.000 0.000
-...a shoulder then, small | 0.079,0.816,0.005 0.111,0.000,0.005,0.994
-...the hips, the head, small | -0.006,-0.014,-0.030 -0.038,0.000,-0.002,0.999 0.111,0.000,0.005,0.994
 how far round, how far off it, how far to go, small | 0.000 0.370 0.083
 up to it to do something, small | at -0.016,0.391 round 0.000
 where to stand for one low, one on a wall, small | at 0.002,0.317 round 0.000
 ...crouched, small | at 0.004,0.390 round 20.000
-what one low, one on a wall takes, where they are, small | over 66.000 4.280 0.070 0.127 0.000 0.000 0.000 0.119 0.053
-...a shoulder then, small | 0.096,0.662,0.189 0.544,0.035,-0.011,0.838
-...the hips, the head, small | 0.000,-0.079,0.010 -0.206,-0.015,0.003,0.978 0.317,0.011,-0.004,0.948
-what one low, one on a wall takes, stood there, small | over 48.000 -10.687 0.000 0.259 0.000 0.000 0.000 0.062 0.026
-...a shoulder then, small | 0.069,0.620,0.123 0.406,-0.090,0.020,0.909
-...the hips, the head, small | 0.000,-0.161,-0.033 -0.150,0.037,-0.006,0.988 0.232,-0.027,0.007,0.972
-what one low, one on a wall takes, upright, a wall, small | over 53.861 -12.151 0.000 0.186 0.000 0.000 0.000 0.094 0.000
-...a shoulder then, small | 0.064,0.652,0.141 0.451,-0.101,0.026,0.886
-...the hips, the head, small | 0.000,-0.115,-0.032 -0.168,0.042,-0.007,0.985 0.260,-0.031,0.008,0.965
-what one low, one on a wall takes, crouched, small | over 66.000 -0.211 0.070 0.275 0.000 0.000 0.000 0.018 0.051
-...a shoulder then, small | 0.086,0.569,0.191 0.545,-0.002,0.001,0.839
-...the hips, the head, small | 0.000,-0.171,0.005 -0.206,0.001,0.000,0.979 0.317,-0.001,0.000,0.948
-what one low, one on a wall takes, the feet put back, small | over 42.824 19.343 0.000 0.194 24.763 -0.213 0.000 0.018 0.083
-...a shoulder then, small | 0.118,0.559,0.224 0.553,0.154,-0.044,0.818
-...the hips, the head, small | -0.002,-0.172,0.054 -0.206,-0.066,0.013,0.976 0.412,0.051,0.002,0.910
 how far round, how far off it, how far to go, small | 0.000 0.370 0.034
 up to it to do something, small | at -0.002,0.371 round 0.000
-a crouch of 0.000 | over 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000
-a crouch of 0.200 | over 0.000 0.000 0.000 0.110 0.000 0.000 0.000 0.200
-a crouch of 0.500 | over 0.000 0.000 0.000 0.275 0.000 0.000 0.000 0.500
-a crouch of 0.900 | over 0.000 0.000 0.000 0.495 0.000 0.000 0.000 0.900
-a crouch of 1.200 | over 0.000 0.000 0.000 0.625 0.000 0.000 1.000 1.200
-a crouch of 2.000 | over 0.000 0.000 0.000 0.700 0.000 0.000 1.000 1.400
-the knees, 0.000 down | 0.000 0.000
-the knees, 0.050 down | 1.440 0.009
-the knees, 0.200 down | 17.514 0.152
-the knees, 0.500 down | 42.000 0.164
+a crouch of 0.000 | down 0.000 kneel 0.000 0.000
+a crouch of 0.200 | down 0.110 kneel 0.000 0.200
+a crouch of 0.500 | down 0.275 kneel 0.000 0.500
+a crouch of 0.900 | down 0.495 kneel 0.000 0.900
+a crouch of 1.200 | down 0.625 kneel 1.000 1.200
+a crouch of 2.000 | down 0.700 kneel 1.000 1.400
 stopped at 0.300, a hand on it | at 0.200,0.320 round 10.000
 stopped at -0.200, a hand on it | at 0.200,-0.180 round 10.000
 stopped at -0.900, a hand on it | at 0.200,-0.430 round 10.000

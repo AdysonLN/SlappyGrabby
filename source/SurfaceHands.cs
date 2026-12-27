@@ -685,6 +685,7 @@ public sealed partial class Plugin {
             lean.Bends = LeanFingers(form, Array.ConvertAll(spot.Points, p => In(Own(p - b.Shoulder) - wrist) / knuckles), Array.ConvertAll(spot.Facing, w => In(Own(w))));
         }
         (lean.Wrist, lean.HandWay, lean.PalmWay) = (b.Shoulder + World(wrist), World(f), World(n));
+        b = standing.ArmPlanned(who, side, b, lean, goesOn);
         // (its far side, from here: not through it)
         if(spot.Thick <= 0 && spot.Out.Y <= .5f && Vector3.Dot(b.Shoulder - spot.At, spot.Out) < (spot.Post == default ? .04f : -.04f) * b.Scale) lean.Short += .3f;
         return lean;
@@ -1281,9 +1282,10 @@ public sealed partial class Plugin {
     /// <summary>That hand of yours has nothing else to do.</summary>
     private bool LeanCan(nint me, int side) => props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);
 
-    // Letting go of the handle leaves it there. Only the hand's own button lifts it.
+    // Letting go of the handle leaves it there. Taken by the hand's own button it goes, whatever ended that - but an actor's stays put: the
+    // mouse only slides yours.
     private void LeanReleased(MouseOwner.Handle up) {
-        if(!handLock && leans.TryGetValue((up.Who, up.Side), out var lean)) lean.Going = true;
+        if(up.Kind == MouseOwner.Kind.Lean && !handLock && up.Who == leanMe && leans.TryGetValue((up.Who, up.Side), out var lean)) lean.Going = true;
     }
 
     private nint leanMe;

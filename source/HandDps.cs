@@ -40,9 +40,9 @@ internal sealed partial class Holds {
 // On a woman with no shaft showing, the hand fingers her instead: down over her mound, rubbing her and curling a finger
 // into her pussy (her DPS spot) by turns, as the user posed it - each in-out hers: her moan, her face.
 internal sealed partial class HandDps(ActorSettings settings, Scene scene, Holds holds, HandPoser handPoser, DpsSession dps, DpsRates dpsRates,
-    DpsFingers dpsFingers, HoleSpots holeSpots, TestToy testToy, PatHands patHands, Shafts shafts, Climaxes climaxes, Oral oral, OpenMouths openMouths,
+    DpsFingers dpsFingers, HoleSpots holeSpots, TestToy testToy, PatHands patHands, Shafts shafts, Springs springs, Climaxes climaxes, Oral oral, OpenMouths openMouths,
     Voices voices, Tally tally, OwnToys ownToys, Names names, Dictionary<string, RemotePlayer>.ValueCollection pairs, DpsSession.People people,
-    Func<nint, Target, int, int> HandForTheirs, HandDps.FindTarget TargetFor, Func<Body, int, BoneSpring> SpringFor) {
+    Func<nint, Target, int, int> HandForTheirs, HandDps.FindTarget TargetFor) {
     internal delegate bool FindTarget(nint actor, int zone, out Target target);
     private Settings config => settings.Yours();
     private Holds.Slots hands => holds.ActingNow.Hands;
@@ -492,7 +492,7 @@ internal sealed partial class HandDps {
                     if(TargetFor(from, PenisZone, out _)) shafts.PatHit(from, on, hold.Grip.StrokeAmount, hold.Grip.StrokeSpeed);
                     tally.Stroke(from, on);
                 }
-                if(SpringFor(BodyFor(from), PenisZone) is { } patSpring) patSpring.Held = false;
+                springs.Of(BodyFor(from), PenisZone).Unpin();
                 handStrokeSeen.Remove(key);
                 continue;
             }
@@ -502,8 +502,8 @@ internal sealed partial class HandDps {
                 continue;
             }
             // (the shaft moves as animated - not stilled where the hand took it; fingering her: no shaft)
-            var spring = hold.Finger ? null : SpringFor(BodyFor(from), PenisZone);
-            if(spring != null) spring.Held = false;
+            var spring = hold.Finger ? null : springs.Of(BodyFor(from), PenisZone);
+            spring?.Unpin();
             if(hold.Finger) fingering.Add(key);
             if(hold.Finger && FingersInLately(hold)) fingersIn.Add(key);
             // (your toy: the hand down at the base - or the fingers deep - all the way in)
@@ -531,11 +531,9 @@ internal sealed partial class HandDps {
                     up = up.LengthSquared() > 1e-6f ? Vector3.Normalize(up) : Vector3.UnitY;
                     var pull = up * Math.Clamp(eased * 0.015f, -0.03f, 0.03f) * MathF.Max(hold.Grip.ShaftScale, 0.5f);
                     var (offset, turn) = GrabRules.GrabTargets(spring.Zone, GrabMath.ToModel(pull, t), t.Outward, t.SpinAxis, t.Size, GrabMath.Strength(config) * config.PullLimit);
-                    spring.BendDir = t.Outward;
-                    spring.BendUp = t.BodyUp;
+                    spring.BendFrom(t.Outward, t.BodyUp);
                     GrabRules.ClampBend(ref turn, t.Outward, t.BodyUp);
-                    spring.OffsetTarget = offset;
-                    spring.TurnTarget = turn;
+                    spring.Pull(offset, turn);
                 }
                 handStrokeSeen[key] = (grip, way, eased, movedAt);
             } else handStrokeSeen[key] = (grip, 0, 0f, -1);

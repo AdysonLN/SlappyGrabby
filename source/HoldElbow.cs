@@ -81,7 +81,7 @@ internal sealed partial class Grabbing {
     private bool UpdateHoldElbow(Vector2 mouse, double now, ImDrawListPtr draw, GrabInput input, int holding, bool grabOverlayUp) {
         const MouseOwner.Kind kind = MouseOwner.Kind.HoldElbow;
         holdElbowLight = null;
-        if(mouseOwner.Dragging is { } drag && drag != kind) return false;
+        if(mouseOwner is { Dragging: not null, ByHand: false }) return false;   // (your other hand sliding along something is no hindrance)
         if(!config.UseHands || holds.ActingNow.Self is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) { mouseOwner.End(kind); return false; }
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
@@ -99,13 +99,13 @@ internal sealed partial class Grabbing {
         for(var side = 0; side < 2; side++) {
             if(!ElbowJoints(side, out var arm, out var idle) || idle && holding >= 0) continue;
             if(!MouseOffElbow(me.Address, side, World(arm.Shoulder), World(arm.Elbow), World(arm.Wrist), mouse, radius, Screen, out at2[side], out var off, out lit[side], out var along) || off >= least) continue;
-            if(idle && mouseOwner.Dragging == null && (off > 0 || !MouseOnArm(me.Address, side))) continue;
+            if(idle && !mouseOwner.Drags(kind) && (off > 0 || !MouseOnArm(me.Address, side))) continue;
             least = off;
             near = off <= 50 * scale ? side : -1;
             over = off <= 0 && grabOverlayUp ? side : -1;
             (overIdle, overAlong) = (idle, along);
         }
-        if(mouseOwner.Dragging == null)
+        if(!mouseOwner.Drags(kind))
             for(var button = 0; button < 2; button++) {
                 if(!handClicked[button] || !grabOverlayUp) continue;
                 if(overIdle && button != over) continue;   // (the other hand's: it grabs the arm)
