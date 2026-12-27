@@ -704,7 +704,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         gposeLinks = new GposeLinks(mainConfig, posedDps, carrying, holds, holdPoses, leashes);
         dpsFrame = new DpsFrame(scene, actorSettings, dps, posedDps, consents, dpsPick, dpsBender, openMouths, dpsRecording, shafts, breastShape,
             remotes, dpsPeople, dpsBody, dpsWindow, dpsProfiles, () => NoFollowHere, new(gposeSession.RememberDpsBeforeGpose,
-                () => { if(dpsLiveAsks.Count > 0) UpdateDpsLiveAsks(); }));
+                () => UpdateDpsLiveAsks(phoneUp)));
         remoteToyWindow = new RemoteToyWindow(toyRemote, mainConfig, consents, remotes, NameOf, RemotePhoneAt, Save);
         windows.AddWindow(remoteToyWindow);
         timelineWindow = new TimelineWindow(timeline, sequence, copyForTests, playing);
