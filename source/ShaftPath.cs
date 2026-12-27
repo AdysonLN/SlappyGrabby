@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Ape.Posing;
 
 namespace GrabbySlappy;
 
@@ -8,62 +9,35 @@ internal static class ShaftPath {
     internal const float DpsPastStop = 0.08f;   // (what's past the point keeps this much of its length: bunched up just behind it)
     internal const float DpsSmallest = 0.2f;    // (and a joint all the way past it shrinks to this)
 
-    /// <summary>The line a shaft follows: through its points one after the other (its base, the spot, the point
-    /// between, the point inside) and straight on past the last - each corner rounded off (a curve, not a kink).
-    /// <paramref name="s"/>: how far along it.</summary>
-    internal static Vector3 DpsPath(Vector3[] p, float round, float s) {
-        var n = p.Length;
-        if(n < 2) return n == 1 ? p[0] : default;
-        using var lentAt = Spare.Array(n, out float[] at);   // (how far along each point is)
-        using var lentLen = Spare.Array(n, out float[] len);
-        for(var i = 0; i < n - 1; i++) { len[i] = Vector3.Distance(p[i + 1], p[i]); at[i + 1] = at[i] + len[i]; }
-        Vector3 Way(int i) => len[i] > 1e-6f ? (p[i + 1] - p[i]) / len[i] : i > 0 ? Way(i - 1) : Vector3.UnitZ;
-        // a corner: rounded within its reach either side (never more than a good part of the lines it joins)
-        for(var i = 1; i < n - 1; i++) {
-            var r = MathF.Min(round, MathF.Min(len[i - 1], len[i]) * 0.45f);
-            if(r < 1e-4f || MathF.Abs(s - at[i]) >= r) continue;
-            var t = (s - (at[i] - r)) / (2 * r);
-            Vector3 a = p[i] - Way(i - 1) * r, c = p[i] + Way(i) * r;
-            return Vector3.Lerp(Vector3.Lerp(a, p[i], t), Vector3.Lerp(p[i], c, t), t);
+    /// <summary>Bend this frame's joints and tip together, in model metres for a body or world metres for the test toy.
+    /// Kept gives the fraction of each stretch left. Shrunk starts at one and follows only the squeeze past the stop.</summary>
+    internal static bool Follow(in ShaftRoute way, Vector3[] at, Quaternion[] turn, ref Vector3 tipAt, float[] along, float tip, float[] shrunk, float[]? kept = null) {
+        Span<Vector3> joints = stackalloc Vector3[at.Length + 1];
+        Span<float> distance = stackalloc float[joints.Length];
+        Span<float> held = stackalloc float[joints.Length];
+        Span<float> mapped = stackalloc float[joints.Length];
+        Span<float> retained = kept == null ? stackalloc float[at.Length] : kept.AsSpan();
+        at.AsSpan().CopyTo(joints);
+        joints[^1] = tipAt;
+        along.AsSpan().CopyTo(distance);
+        distance[^1] = along[^1] + tip;
+        for(var i = 0; i < distance.Length; i++) {
+            held[i] = way.Held(distance[i]);
+            mapped[i] = way.Pushed(held[i]);
         }
-        if(s <= 0) return p[0] + Way(0) * s;
-        for(var i = 0; i < n - 1; i++) if(s < at[i + 1]) return p[i] + Way(i) * (s - at[i]);
-        return p[n - 1] + Way(n - 2) * (s - at[n - 1]);
-    }
-
-    /// <summary>A shaft bent along its way, joint by joint from its base: a body's and the test toy's alike.</summary>
-    /// <param name="at">Its joints, as they are and then as bent - with their turns, and its tip.</param>
-    /// <param name="along">How far along it each joint is, before; the tip that much past the last.</param>
-    /// <param name="shrunk">How much of each joint's own skin is left. (Only written where it's less than all.)</param>
-    /// <param name="kept">...and of its stretch of the shaft.</param>
-    internal static void Follow(in ShaftRoute way, Vector3[] at, Quaternion[] turn, ref Vector3 tipAt, float[] along, float tip, float[] shrunk, float[]? kept = null) {
-        var last = at.Length - 1;
-        for(var i = 0; i <= last; i++) {
-            var here = at[i];
-            var end = i < last ? along[i + 1] : along[i] + tip;
-            var now = (i < last ? at[i + 1] : tipAt) - here;
-            var want = way.At(end) - here;
-            if(now.LengthSquared() < 1e-10f || want.LengthSquared() < 1e-10f) continue;
-            // (this joint and all past it, round it)
-            var round = Quaternion.Slerp(Quaternion.Identity, FromTo(now, want), way.Weight);
-            for(var k = i + 1; k <= last; k++) at[k] = here + Vector3.Transform(at[k] - here, round);
-            tipAt = here + Vector3.Transform(tipAt - here, round);
-            for(var k = i; k <= last; k++) turn[k] = Quaternion.Normalize(round * turn[k]);
-            // (pushed in: the next joint slid back along this one, as much as its stretch of the shaft is past the point -
-            // and this joint's own skin shrunk by as much)
-            var span = end - along[i];
-            if(span < 1e-5f) continue;
-            var spanNow = way.Placed(end) - way.Placed(along[i]);
-            if(MathF.Abs(spanNow - span) < 1e-6f) continue;
-            var left = Math.Clamp(spanNow / span, 0.02f, 1f);
-            if(kept != null) kept[i] = left;
-            var by = ((i < last ? at[i + 1] : tipAt) - here) * (left - 1);
-            for(var k = i + 1; k <= last; k++) at[k] += by;
-            tipAt += by;
-            // (its skin: shrunk only by what's pushed into itself past the point - a knot's squeeze shortens, it doesn't thin)
-            var held = way.Held(end) - way.Held(along[i]);
-            if(end > way.Room && held > 1e-6f) shrunk[i] = MathF.Max(Math.Clamp(spanNow / held, 0.02f, 1f), DpsSmallest);
+        if(!PinSolver.FollowPath(way.Line, way.Round, distance, mapped, way.Weight, joints, turn, retained)) return false;
+        joints[..^1].CopyTo(at);
+        tipAt = joints[^1];
+        for(var i = 0; i < at.Length; i++) {
+            if(distance[i + 1] <= way.Room) continue;
+            var before = held[i + 1] - held[i];
+            var left = mapped[i + 1] - mapped[i];
+            // A knot easing off can ask for more than the full length. The skin still thins past the stop.
+            var span = distance[i + 1] - distance[i];
+            if(retained[i] == 1 && (span < 1e-5f || left - span < 1e-6f)) continue;
+            if(before > 1e-6f) shrunk[i] = Math.Clamp(left / before, DpsSmallest, 1f);
         }
+        return true;
     }
 }
 
@@ -87,5 +61,4 @@ internal readonly record struct ShaftRoute(Vector3[] Line, float Round, float Fa
     }
     /// <summary>...by both.</summary>
     internal float Placed(float s) => Pushed(Held(s));
-    internal Vector3 At(float s) => DpsPath(Line, Round, Placed(s));
 }

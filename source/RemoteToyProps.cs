@@ -209,7 +209,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
                 var end = i < J - 1 ? along[i + 1] : along[i] + tip;
                 if(end <= far * 0.98f) continue;   // (the handle, out of it: left straight)
                 var now = (i < J - 1 ? points[i + 1] : tipAt) - points[i];
-                var want = DpsPath(line, length * 0.22f, Pushed(end)) - points[i];
+                var want = Ape.Posing.PinSolver.PathPoint(line, length * 0.22f, Pushed(end)) - points[i];
                 if(now.LengthSquared() < 1e-10f || want.LengthSquared() < 1e-10f) continue;
                 var bend = Quaternion.Slerp(Quaternion.Identity, FromTo(now, want), weight);
                 for(var j = i + 1; j < J; j++) points[j] = points[i] + Vector3.Transform(points[j] - points[i], bend);

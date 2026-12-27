@@ -39,7 +39,7 @@ internal sealed class MainTiles {
 
     internal MainTiles(Settings config, HoldHandsKey holdHandsKey, Carrying carrying, TailDrag tailDrag,
         KissControls kissControls, Hugging hugging, Leashes leashes, LeashCommands leashCommands, Fight fight,
-        Func<bool> phoneUp, Action phoneCommand, Window dangleWindow, Window idleFaceWindow, SignSelection signSelection,
+        Phone phone, Window dangleWindow, Window idleFaceWindow, SignSelection signSelection,
         Window signsWindow, Props props, Window rpWindow, CharacterStatus characterStatus) {
         tiles = [
             new(Group.Together, "hold", FontAwesomeIcon.HandHoldingHeart, "Hands", Verb.Hold, KeyList.HoldHands,
@@ -76,7 +76,7 @@ internal sealed class MainTiles {
                 () => fight.On, () => fight.FightCommand(string.Empty),
                 "A fight with your target - or the fight's menu.  (/slappy fight)", OnTarget: true),
             new(Group.Fun, "phone", FontAwesomeIcon.MobileAlt, "Phone", Verb.Phone, null,
-                phoneUp, phoneCommand,
+                () => phone.IsOut, phone.Toggle,
                 "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
             new(Group.Fun, "dangle", FontAwesomeIcon.Feather, "Dangle", Verb.Dangle, null,
                 () => (config.DangleParts & LooseAll) != 0, dangleWindow.Toggle,
@@ -931,7 +931,7 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
 
 internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs, KissControls kissControls, Hugging hugging,
     Carrying carrying, Leashes leashes, Fight fight, AnimationSync animationSync, PropDoings propDoings, Toybox toybox,
-    ToyRemote toyRemote, GrabTits grabTits, Scene scene, Func<nint, string> nameOf, Func<bool> phoneUp, Action putPhoneAway) {
+    ToyRemote toyRemote, GrabTits grabTits, Scene scene, Func<nint, string> nameOf, Phone phone) {
     internal readonly record struct Row(FontAwesomeIcon Icon, string What, string Rest, string? EndId = null,
         string EndTip = "End this one", float? Deep = null, (int Current, Action<int> Switch)? Pick = null);
     internal readonly record struct Summary(bool Active, bool Changed, string? Message, string? Idle);
@@ -947,8 +947,8 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
             if(show(new(FontAwesomeIcon.FistRaised, "Fight", "you're in one", "fightnow"))) fight.FightCommand("leave");
             active = true;
         }
-        if(phoneUp()) {
-            if(show(new(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", "phonenow"))) putPhoneAway();
+        if(phone.IsOut) {
+            if(show(new(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", "phonenow"))) phone.PutAway();
             active = true;
         }
         // (a pending invitation or a note can show without an animation running)
@@ -1064,12 +1064,12 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
 }
 
 internal sealed class InteractionStop(Settings config, Consents consents, PropDoings propDoings, Signs signs,
-    WornFace wornFace, Fight fight, Action<string> letGo, Action putPhoneAway, Action save) {
+    WornFace wornFace, Fight fight, Action<string> letGo, Phone phone, Action save) {
     /// <summary>The main window's STOP ALL and /slappy stop.</summary>
     internal void StopAll(string why) {
         letGo(why);
         consents.EndOneTimePermissions();
-        putPhoneAway();
+        phone.PutAway();
         propDoings.PutPropsAway();
         // (your sign and your face too - unless they're set to be kept)
         if(!config.PreserveSign) signs.LowerSign();

@@ -533,7 +533,7 @@ internal sealed partial class Leading {
 public sealed partial class Plugin {
     /// <summary>All there is just now that needs standard movement.</summary>
     private StandardWhy StandardWhyNow =>
-        (following.Active ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (phoneUp ? StandardWhy.Phone : 0) | (fight.Active ? StandardWhy.Fight : 0);
+        (following.Active ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (phone.IsOut ? StandardWhy.Phone : 0) | (fight.Active ? StandardWhy.Fight : 0);
 
     private void StandardMovementTick() => walker.StandardMovementTick(StandardWhyNow);
     private bool LeashPlaceNowOn => config.LeashPlaceNow && IsDev();
