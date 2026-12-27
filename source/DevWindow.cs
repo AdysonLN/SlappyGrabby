@@ -129,13 +129,13 @@ public sealed partial class Plugin {
                 if(ImGui.SmallButton("Reset##" + label)) { value = def; changed = true; }
                 ImGui.EndDisabled();
             }
-            if(plugin.mySign != 0 && plugin.mySign != signEditFollows) { signEditFollows = plugin.mySign; signEdit = plugin.mySign; }
+            if(plugin.signSelection.PhoneSign is not 0 and var sign && sign != signEditFollows) signEditFollows = signEdit = sign;
             ImGui.TextWrapped("Signs are made from the phone's bar, with the hand not holding the phone. Settings for:");
             for(var i = 0; i < SignKeys.Length; i++) {
                 if(i % 4 != 0) ImGui.SameLine();
                 if(ImGui.RadioButton(SignLabels[i] + "##signedit", signEdit == i + 1)) signEdit = i + 1;
             }
-            var p = plugin.MySignPlace(signEdit);
+            var p = plugin.signs.MySignPlace(signEdit);
             var d = SignDefault(signEdit);
             ImGui.Spacing();
             if(signEdit == FlexSign) {
@@ -156,20 +156,21 @@ public sealed partial class Plugin {
                 Slider("Upper arm twisted (alone)##sg", ref p.UpperTwist, d.UpperTwist, -180f, 180f, "%.0f deg", "The upper arm twisted round its own length - only it (its skin): the elbow, forearm and hand don't move.");
                 Slider("Forearm twisted##sg", ref p.ForeTwist, d.ForeTwist, -180f, 180f, "%.0f deg", "The forearm twisted round its own length, the hand (and fingers) turning with it - the elbow and upper arm don't move.");
             }
+            if(changed) plugin.signs.SetMySignPlace(signEdit, p);
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.TextWrapped("Shapes from Blender (the Hand Signs add-on's JSON) - only on your screen till they're built in:");
             ImGui.SetNextItemWidth(Width * 1.6f);
             changed |= ImGui.InputText("##signfile", ref config.SignFile, 400);
             ImGui.SameLine();
-            if(ImGui.Button("Load##signfile")) signLoadSaid = plugin.LoadSignShapes(config.SignFile.Trim().Trim('"'));
+            if(ImGui.Button("Load##signfile")) signLoadSaid = plugin.signs.LoadSignShapes(config.SignFile.Trim().Trim('"'));
             ImGui.SameLine();
-            if(ImGui.Button("Built-in##signfile")) { plugin.BuiltInSigns(); signLoadSaid = "Back to the built-in shapes."; }
+            if(ImGui.Button("Built-in##signfile")) { plugin.signs.BuiltInSigns(); signLoadSaid = "Back to the built-in shapes."; }
             if(signLoadSaid.Length > 0) ImGui.TextDisabled(signLoadSaid);
             if(ImGui.Button("Copy placements##signs")) {
                 var text = new System.Text.StringBuilder();
                 for(var i = 0; i < SignKeys.Length; i++) {
-                    var q = plugin.MySignPlace(i + 1);
+                    var q = plugin.signs.MySignPlace(i + 1);
                     text.Append(System.FormattableString.Invariant($"[{SignKeys[i]}] dist {q.Dist:0.###} side {q.Side:0.###} up {q.Up:0.###} turn {q.Turn:0.#} tilt {q.Tilt:0.#} bulge {q.Bulge:0.###} twist {q.UpperTwist:0.#}/{q.ForeTwist:0.#}\n"));
                 }
                 ImGui.SetClipboardText(text.ToString());
@@ -584,7 +585,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) PluginTip.Text("They play one of the game's own animations as they're yanked - the hard landing stagger (normal/damage), unless another's picked below.");
                 if(config.LeashYankAnimOn) {
                     ImGui.SameLine();
-                    ImGui.TextDisabled(plugin.YankAnimName());
+                    ImGui.TextDisabled(plugin.leashYanks.YankAnimName());
                     ImGui.SetNextItemWidth(Width);
                     ImGui.InputText("Find an animation##yankfind", ref yankFind, 64);
                     if(ImGui.IsItemHovered()) PluginTip.Text("Part of an animation's name (e.g. landing, damage, stagger, knock) - Try plays it on the first one\non your leash (else your target, else you); Use makes it the yank's.");
@@ -592,8 +593,8 @@ public sealed partial class Plugin {
                         // (EndChild always - even when the box is scrolled out of sight and BeginChild says no: skipped, it
                         // broke the window - it jumped back to the top, with an error, every frame)
                         if(ImGui.BeginChild("##yankanims", new Vector2(0, 150 * UiScale), true))
-                            foreach(var (id, key) in plugin.FindAnimations(yankFind, 60)) {
-                                if(ImGui.SmallButton($"Try##t{id}")) plugin.TryAnimation(id);
+                            foreach(var (id, key) in plugin.leashYanks.FindAnimations(yankFind, 60)) {
+                                if(ImGui.SmallButton($"Try##t{id}")) plugin.leashYanks.TryAnimation(id);
                                 ImGui.SameLine();
                                 if(ImGui.SmallButton($"Use##u{id}")) { config.LeashYankAnim = key; changed = true; }
                                 ImGui.SameLine();
@@ -794,8 +795,8 @@ public sealed partial class Plugin {
                 ImGui.SetNextItemWidth(Width);
                 changed |= ImGui.SliderFloat("Made for a neck at", ref config.LeashBodyHeight, 0.8f, 2f, "%.2f m");
                 if(ImGui.IsItemHovered()) PluginTip.Text("Someone whose neck is this high gets the leash at its plain size (and the spots as set).");
-                foreach(var line in plugin.leashLines)
-                    ImGui.TextDisabled($"  {plugin.NameOf(line.Actor)}: {plugin.LeashBodyScaleKnown(line.Actor) * 100:0}%");
+                foreach(var line in plugin.leashes.Mine)
+                    ImGui.TextDisabled($"  {plugin.NameOf(line.Actor)}: {plugin.leashes.LeashBodyScaleKnown(line.Actor) * 100:0}%");
             }
             ImGui.SetNextItemWidth(Width);
             changed |= ImGui.SliderFloat("Keep apart", ref config.LeashKeepApart, 0.2f, 1.2f, "%.2f m");

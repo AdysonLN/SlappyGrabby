@@ -8,10 +8,10 @@ namespace GrabbySlappy;
 // Watching two others walk hand in hand: a pair of yours who leads someone by the hand sends where they are and where
 // they want them (the same as they tell the one they lead) - so on your screen both are copies too, placed by that,
 // walking together smoothly (the real ones hidden underneath, as for the two of them).
-public sealed partial class Plugin {
+internal sealed partial class Leading {
     private readonly HashSet<nint> watchedNow = new();
 
-    private unsafe void UpdateWatchers() {
+    internal unsafe void UpdateWatchers() {
         watchedNow.Clear();
         if((config.PairCopies || config.RealPairs) && Objects.LocalPlayer is { } self && !Client.IsGPosing) {
             var now = DateTime.UtcNow;
@@ -25,7 +25,7 @@ public sealed partial class Plugin {
                     if(!byIdent.TryGetValue(w.To, out var follower) || follower == 0 || follower == self.Address) continue;
                     if(!ObjectAlive(follower) || follower == leaderReal) continue;
                     // (a spot far from where they really are: not taken - as for you led by them, WalkWithPair.cs)
-                    if(LeaderReallyAt(remote.Owner) is { } really && Vector3.Distance(really, w.Leader) > 12) continue;
+                    if(people.LeaderReallyAt(remote.Owner) is { } really && Vector3.Distance(really, w.Leader) > 12) continue;
                     links.Add((remote, leaderReal, follower, w));
                 }
             }
@@ -59,7 +59,7 @@ public sealed partial class Plugin {
                     var (remote, leader, follower, w) = links[i];
                     // (hands with you, not placed yet: about to walk with you - left be)
                     if(IHoldHandOf(leader) || HoldsMyHand(remote, self.Address) || IHoldHandOf(follower) ||
-                       (RemoteFor(follower) is { } theirs && HoldsMyHand(theirs, self.Address))) continue;
+                       (people.RemoteFor(follower) is { } theirs && HoldsMyHand(theirs, self.Address))) continue;
                     // (what's sent is a moment old: carried on by how they move)
                     var ahead = (float)Math.Min((now - w.At).TotalSeconds, 0.3);
                     var going = new Vector3(w.Velocity.X, 0, w.Velocity.Y) * ahead;
@@ -135,7 +135,9 @@ public sealed partial class Plugin {
         }
         return l.At;
     }
+}
 
+public sealed partial class Plugin {
     // ------------------------------------------------------------------ let go of everything
 
     private int letGoCount;
@@ -165,14 +167,11 @@ public sealed partial class Plugin {
         holds.ReleaseAllHands(hands);
         handLock = false;
         FreeElbowsLetGo();   // (elbows swung by hand: back to the animation's)
-        foreach(var l in led.Values) if(!l.Watch) l.Releasing = true;
+        leading.LetGoLed();
         holdHandsMode.On = false;
         holdHandsCommand = false;
         holdHandsWith = 0;
-        // the leash: clipped on someone - unclipped, back in your hands; only carried - put away
-        if(leashLines.Count > 0) { leashCarrySkin = leashLines[0].Skin; leashLines.Clear(); leashCarry = true; }
-        else if(leashCarry) { HideMyLeashNow(); leashCarry = false; }
-        leashReachTo = 0;
+        leashes.LetGo();
         consents.SlipLeashes();                                  // (off pairs' leashes on your side at once - whatever theirs does)
         letGoCount++;                                   // (sent: pairs' hands on you let go)
         letGoUntil = DateTime.UtcNow.AddSeconds(2);     // (not walking with anyone meanwhile)
@@ -188,11 +187,11 @@ public sealed partial class Plugin {
         new("dragging by the tail", _ => TailDragStop(string.Empty)),
         new("locked hands", _ => Unlock()),
         new("hands on something", _ => holds.ReleaseAllHands(hands)),
-        new("leading somebody", _ => { foreach(var l in led.Values) if(!l.Watch) l.Releasing = true; }),
+        new("leading somebody", _ => leading.LetGoLed()),
         new("holding hands", _ => (holdHandsMode.On, holdHandsCommand, holdHandsWith) = (false, false, 0)),
         new("carrying", _ => carrying.CarryStop(string.Empty)),
         new("the phone", _ => PutPhoneAway()),
-        new("a sign", _ => mySign = 0),
+        new("a sign", _ => signSelection.LowerPhoneSign()),
         new("props", props.PutAway),   // (what's in the hands: gone. With loose props it would fall)
     ];
 }

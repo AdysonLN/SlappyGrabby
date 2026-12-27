@@ -25,8 +25,8 @@ public sealed partial class Plugin {
         var pressed = down && !minionMouseWas;
         minionMouseWas = down;
         var lines = new List<LeashLine>();
-        foreach(var line in leashLines) if(IsCompanion(line.Actor) && ObjectAlive(line.Actor)) lines.Add(line);
-        var carried = leashCarry && ThroatType(TypePart(leashCarrySkin)) && (leashReachTo == 0 || leashReachClipped);
+        foreach(var line in leashes.Mine) if(IsCompanion(line.Actor) && ObjectAlive(line.Actor)) lines.Add(line);
+        var carried = leashes.Carrying && Leashes.ThroatType(TypePart(leashes.CarrySkin)) && (leashes.Reaching == 0 || leashes.ReachClipped);
         var io = ImGui.GetIO();
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
         if(minionDragging != null && (!down || !ctrl || !lines.Contains(minionDragging))) {
@@ -43,7 +43,7 @@ public sealed partial class Plugin {
         foreach(var line in lines) who.Add((line.Actor, line));
         if(carried && minionDragging == null)
             foreach(var obj in Objects) {
-                if(!IsCompanion(obj.Address) || !MyMinion(self.Address, obj.Address) || LeashLineOf(obj.Address) != null) continue;   // (only your own minion)
+                if(!IsCompanion(obj.Address) || !MyMinion(self.Address, obj.Address) || leashes.LeashLineOf(obj.Address) != null) continue;   // (only your own minion)
                 if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach + 0.5f) continue;
                 who.Add((obj.Address, null));
             }
@@ -70,11 +70,11 @@ public sealed partial class Plugin {
         var spot = hit.Cloud.Points[hit.Index].Spot;
         if(hit.Line != null) {
             if(pressed) minionDragging = hit.Line;
-            if(minionDragging == hit.Line) hit.Line.MinionRest = spot;
+            if(minionDragging == hit.Line) Leashes.PlaceMinionClip(hit.Line, spot);
         } else if(pressed) {
             minionPicked = (hit.Actor, spot);
-            StartLeashReach(hit.Actor);
-            if(leashReachTo != hit.Actor) minionPicked = null;
+            leashReach.StartLeashReach(hit.Actor);
+            if(leashes.Reaching != hit.Actor) minionPicked = null;
             return true;
         }
         if(GameGui.WorldToScreen(hit.World, out var dot)) {

@@ -275,6 +275,7 @@
   Art
   Assist
   AutoPairs
+  Balloons
   BallShapes
   BarSips
   Bartending
@@ -370,6 +371,7 @@
   FightData
   FightRules
   FightSparring
+  FlameDrag
   Flood
   FloorDebug
   FloorWords
@@ -407,6 +409,7 @@
   HeldPart
   HeldPlayers
   HeldStandIns
+  HeldThings
   HoldPoseData
   HoldPoses
   Holds
@@ -420,6 +423,7 @@
   IdleFaces
   IdleLids
   IdlePose
+  IPropConsent
   Jets
   Jiggles
   JitterWatch
@@ -442,11 +446,20 @@
   KissBones
   Kissing
   Knots
+  Leading
   Lean
   Leaning
   LeanMath
+  LeashArms
+  Leashes
+  LeashLine
   LeashPoints
+  LeashReach
+  LeashRopes
   LeashTune
+  LeashYanks
+  LedAnimation
+  LedOne
   LineUps
   Lips
   LiveLook
@@ -476,6 +489,7 @@
   OwnPoint
   OwnToys
   PairEmotes
+  PairHolds
   PairRoster
   PairSounds
   Part
@@ -507,6 +521,8 @@
   PlacedHand
   PlacedHands
   PlacedPose
+  PlainLooks
+  PlainModels
   Plaps
   Playing
   Posable
@@ -519,21 +535,27 @@
   Prop
   PropArms
   PropBaker
+  PropBench
   PropBones
   PropCalm
   PropDoings
+  PropDyes
   PropEffects
+  PropExchanges
   PropFaces
   PropFiles
   PropFlash
   PropHands
   PropHeads
+  PropKeys
   PropLife
+  PropMessages
   PropModels
   PropMotion
   PropMouth
   PropMouths
   PropOver
+  PropOwners
   PropPack
   PropPicture
   PropPours
@@ -544,6 +566,7 @@
   PropsDrawn
   PropsFrame
   PropShaft
+  PropSharing
   PropSight
   PropsKept
   PropSmoke
@@ -571,6 +594,7 @@
   RemoteToySide
   Request
   RpCaffeine
+  RpEditSeen
   RpFlow
   RpGameSound
   RpGulp
@@ -582,10 +606,12 @@
   RpHow
   RpItem
   RpMix
+  RpMoreSaid
   RpOutData
   RpOutPose
   RpPlacedPick
   RpRecipes
+  RpSaid
   RpSleepy
   RpStream
   RpStrength
@@ -605,6 +631,10 @@
   ShotHits
   ShotPiece
   Shots
+  SignArm
+  SignExpression
+  Signs
+  SignSelection
   SignTables
   SignText
   SkeletonFinder
@@ -680,6 +710,7 @@
   Voices
   VoiceTakes
   Walker
+  WalkHold
   WalkOrder
   WalkPace
   WantedHold
@@ -692,8 +723,6 @@
 4 Features, not yet:
   Actors.cs
   ArmAnswers.cs
-  Balloon.cs
-  CharacterSigns.cs
   Doings.cs
   DpsRestHands.cs
   ElbowHandle.cs
@@ -716,7 +745,6 @@
   HandPreview.cs
   HandPreviewNative.cs
   Hands.cs
-  HandSigns.cs
   HoldElbow.cs
   HoldHandsKey.cs
   IdleFace.cs
@@ -725,15 +753,12 @@
   LeadWalk.cs
   LeanAgain.cs
   Leash.cs
-  LeashGPose.cs
   LeashNipple.cs
   LeashPets.cs
   LeashSkins.cs
   LeashSpot.cs
   LegHandle.cs
   MilkKey.cs
-  MountRelease.cs
-  PairBreak.cs
   PairEmotes.cs
   PairMove.cs
   PartialUndress.cs
@@ -753,37 +778,22 @@
   PropsMade.cs
   RemoteToy.cs
   RpAtTheBar.cs
-  RpBaking.cs
   RpBallGame.cs
   RpBallHold.cs
-  RpBookHold.cs
   RpBreaking.cs
-  RpFeed.cs
   RpGhost.cs
   RpGlass.cs
-  RpGymHold.cs
   RpHitThem.cs
   RpMore.cs
   RpPhone.cs
-  RpPistol.cs
   RpPlaced.cs
-  RpPropCount.cs
-  RpPropTest.cs
-  RpPurseHold.cs
-  RpSharing.cs
-  RpSharingHold.cs
-  RpShoulder.cs
-  RpSync.cs
   RpThrow.cs
-  RpTold.cs
   RpTossing.cs
   RpTumble.cs
   SelfieStick.cs
   SignEdit.cs
-  SignFaces.cs
   SlapBack.cs
   SlapSwing.cs
-  SocialSigns.cs
   StrokeFollow.cs
   SurfaceHands.cs
   TailDrag.cs
@@ -826,6 +836,8 @@
   JiggleSync
   KissControls
   KnownCodes
+  NearbyPairs
+  NoteStyle
   OnlineCount
   PairAudioUi
   PairList
@@ -839,13 +851,18 @@
   PhonePoseBar
   PickList
   KeyConditions
+  PropOffers
+  PropWords
   KnotRows
+  LeashCommands
   Look
   PluginTip
   RemoteToyWindow
+  ServerInfoBar
   ServerLink
   ShaftTipPick
   SharpFonts
+  SignsWindow
   SoundOptions
   StateIn
   StateList
@@ -853,6 +870,7 @@
   StateText
   StateTrim
   StatusLine
+  StatusNotes
   StatusWindow
   SupportSettings
   SyncClient
@@ -881,7 +899,6 @@
   IpcFields.cs
   IpcGpose.cs
   IpcLive.cs
-  LeashWindow.cs
   OptionsWindow.cs
   PhoneBarParts.cs
   PluginLinks.cs
@@ -892,14 +909,12 @@
   RemoteHands.cs
   RpMake.cs
   RpWindow.cs
-  ServerInfoBar.cs
   SettingsBrowser.cs
   SettingsCatalog.cs
   SettingsControls.cs
   SettingsOverview.cs
   SettingsWindow.cs
   StatsWindow.cs
-  StatusNotes.cs
   TuningWindow.cs
 6 Plugin:
   Plugin
@@ -987,6 +1002,8 @@ plain data, handed from one to another:
   KeptPoint
   KeptStrand
   KissStance
+  LeashLine
+  LedOne
   MeasuredNeeds
   NpcLook
   OutBody
@@ -1006,6 +1023,7 @@ plain data, handed from one to another:
   WantedLeash
 plain data, kept by the one class it stands in, which nobody else sees:
   Carrying.CarryOne
+  Leading.Retake
   Shafts.SoftState
   StandIns.StandIn
   ToyRemote.RemoteSession

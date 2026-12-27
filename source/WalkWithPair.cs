@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Types;
@@ -30,7 +31,6 @@ public sealed partial class Plugin {
     }
 
     private bool walkSaid, leadWasJumping;
-    private DateTime copyRetryAt;
     private float? turnOffset;   // turning on the spot with them: how you faced against them when it started
     private bool catchingUp;
     private readonly CammyFreeCam cammyFreeCam = new(() => clock.Elapsed.TotalSeconds);
@@ -85,7 +85,7 @@ public sealed partial class Plugin {
             if(onLeash && !followingPair && Objects.LocalPlayer is { } heldOne) {
                 stuck = SelfRiding();
                 foreach(var remote in remotes.Values)
-                    if(remote.Owner != 0 && LeashedBy(remote.Owner) &&
+                    if(remote.Owner != 0 && leashes.LeashedBy(remote.Owner) &&
                        (remote.Walk.Lead != null || (LeaderReallyAt(remote.Owner) is { } theirs && Vector3.Distance(theirs, heldOne.Position) > 20))) stuck = true;
             }
             if(!stuck) notWalkedSince = default;
@@ -111,12 +111,12 @@ public sealed partial class Plugin {
         if(holdingHand) cammyFreeCam.Off();
         // (a player on your leash: slow-walking too, like holding a hand - only minions / NPCs on it: you can run)
         var leashing = false;
-        foreach(var line in leashLines) if(!FreeFor(line) && ObjectAlive(line.Actor) && IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
+        foreach(var line in leashes.Mine) if(!leashes.FreeFor(line) && ObjectAlive(line.Actor) && IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
         // (a player you drag by the tail too (TailDrag.cs) - a pair: once agreed: they come along walking backwards - a walk
         // they can keep up with)
         if(config.LeadByHand && Objects.LocalPlayer is { } tailHolder)
             foreach(var h in hands)
-                if(TailLeadHold(h, tailHolder.Address) && IsPlayer(h!.Actor) && (!IsPair(h.Actor) || WalkAgreedWith(h.Actor))) leashing = true;
+                if(leading.TailLeadHold(h, tailHolder.Address) && IsPlayer(h!.Actor) && (!IsPair(h.Actor) || WalkAgreedWith(h.Actor))) leashing = true;
         // (carrying someone: slow-walking too - and on standard movement, like the one being led: StandardWhyNow; Carry.cs)
         var carryingSomeone = carrying.CarryingNow;
         var slowWalk = (holdingHand || leashing || carryingSomeone) && config.WalkWhenHolding;
@@ -164,11 +164,11 @@ public sealed partial class Plugin {
             // carries on through it rather than stopping and dropping their copy back to where they really are)
             // (or they're calling you over with their hold hands key - whitelisted only)
             var calling = lead.Calling && consents.HandsAgreed(remote);
-            if(LeashedBy(remote.Owner)) holdsMine = true;   // (on their leash - accepted: LeashConsent.cs)
-            if(holdsMine || IHoldHandOf(remote.Owner)) remote.Walk.JoinedAt = DateTime.UtcNow;
+            if(leashes.LeashedBy(remote.Owner)) holdsMine = true;   // (on their leash - accepted: LeashConsent.cs)
+            if(holdsMine || leading.IHoldHandOf(remote.Owner)) remote.Walk.JoinedAt = DateTime.UtcNow;
             else if(!calling && (DateTime.UtcNow - remote.Walk.JoinedAt).TotalSeconds > 1.5) { why = "they send where to walk, but your hands aren't joined here"; continue; }
             if(!WalkAgreed(remote)) { why = "hand holding / the leash not accepted yet"; continue; }
-            if(!calling && ILead(remote)) { why = "you lead (you pressed a movement key last)"; continue; }
+            if(!calling && leading.ILead(remote)) { why = "you lead (you pressed a movement key last)"; continue; }
             // (too far for a hand to be held: not this)
             // (fallen behind - a backpedal, a strafe, a wall: still following, running to catch up; only really far is it off -
             // the leader lets go of one stuck that far anyway)
@@ -216,7 +216,7 @@ public sealed partial class Plugin {
             } else turnOffset = null;
             // (dragged by the tail, not pulled just now (sent as face to face only while pulled): you stand as you are - not turned
             // to their facing, nor round with them as they turn on the spot; let go of, still as you are)
-            var tailStanding = !lead.FaceToFace && TailLead(remote) < 0;
+            var tailStanding = !lead.FaceToFace && leading.TailLead(remote) < 0;
             // (and right where they have you - not stepped on ahead by how they move: walking up to you, or round you, moves
             // nobody)
             if(tailStanding) { facing = float.NaN; turnOffset = null; target = lead.Spot; }
@@ -401,7 +401,7 @@ public sealed partial class Plugin {
         var offset = lead.Leader - lead.Spot;
         // (no further from you than comfortably holding hands - plus a little for the trail / drag behind them)
         var mySide = hands[0] is { Releasing: false } h0 && (h0.Actor == realLeader || h0.Actor == owner) ? 0 : 1;
-        var natural = NaturalApart(Objects.LocalPlayer?.Address ?? 0, mySide, realLeader, 1 - mySide);
+        var natural = leading.NaturalApart(Objects.LocalPlayer?.Address ?? 0, mySide, realLeader, 1 - mySide);
         var flat = new Vector2(offset.X, offset.Z);
         if(natural < 5 && flat.Length() > natural + 0.35f) {
             flat *= (natural + 0.35f) / flat.Length();
@@ -410,7 +410,14 @@ public sealed partial class Plugin {
         if(leaderCopyOffset is not { } eased || Vector3.Distance(eased, offset) > 2f) eased = offset;
         else eased = Vector3.Lerp(eased, offset, 1 - MathF.Exp(-dt * 8));
         leaderCopyOffset = eased;
-        var want = me + meStep + eased;
+        leading.PlaceLeader(owner, realLeader, obj, lead, me + meStep + eased, dt);
+    }
+}
+
+internal sealed partial class Leading {
+    private DateTime copyRetryAt;
+
+    internal unsafe void PlaceLeader(nint owner, nint realLeader, GameObjectStruct* obj, LeadInfo lead, Vector3 want, float dt) {
         if(!led.TryGetValue(owner, out var l) && !led.TryGetValue(realLeader, out l)) {
             if(owner != realLeader) return;   // (a copy with nothing leading it: being let go of)
             l = new LedOne {
@@ -450,9 +457,11 @@ public sealed partial class Plugin {
             l.Facing = MathF.Abs(turn) > 2.5f ? face : WrapPi(l.Facing + turn * (1 - MathF.Exp(-dt * 12)));
         }
     }
+}
 
+public sealed partial class Plugin {
     private void EndLeaderCopy() {
-        foreach(var l in led.Values) if(l.External && !l.Watch) l.Releasing = true;
+        leading.LetGoLeader();
         leaderCopyOffset = null;
     }
 
@@ -522,8 +531,8 @@ public sealed partial class Plugin {
         if(Objects.LocalPlayer is not { } self) return string.Empty;
         var text = new System.Text.StringBuilder();
         var told = 0;
-        var turning = SelfTurning() != 0 ? 1 : 0;
-        var movingNow = selfVelocity.LengthSquared() > 0.09f ? 1 : 0;
+        var turning = ledAnimation.SelfTurning() != 0 ? 1 : 0;
+        var movingNow = leading.OwnVelocity.LengthSquared() > 0.09f ? 1 : 0;
         void Tell(nint who, Vector3 spot, bool faceToFace, bool isLed, bool calling = false) {
             var to = IdentOf(who);
             if(to.Length == 0) { LeadWhy(who, "a pair, but not known as a player here - not told"); return; }
@@ -531,28 +540,27 @@ public sealed partial class Plugin {
             told++;
             if(text.Length > 0) text.Append(',');
             text.Append("{\"to\":\"").Append(to).Append("\",\"p\":[").Append(F(spot.X)).Append(',').Append(F(spot.Y)).Append(',').Append(F(spot.Z))
-                .Append("],\"v\":[").Append(F(selfVelocity.X)).Append(',').Append(F(selfVelocity.Z)).Append("],\"w\":").Append(Walker.WalkToggleOn() ? 1 : 0).Append(",\"j\":").Append(selfJumping ? 1 : 0)
+                .Append("],\"v\":[").Append(F(leading.OwnVelocity.X)).Append(',').Append(F(leading.OwnVelocity.Z)).Append("],\"w\":").Append(Walker.WalkToggleOn() ? 1 : 0).Append(",\"j\":").Append(leading.OwnJumping ? 1 : 0)
                 .Append(",\"r\":").Append(F(self.Rotation)).Append(",\"f\":").Append(faceToFace ? 1 : 0)
-                .Append(",\"t\":").Append(turning).Append(",\"mv\":").Append(movingNow).Append(",\"ld\":").Append(isLed ? 1 : 0).Append(",\"a\":").Append(SelfMoveTimeline()).Append(",\"dr\":").Append(F(SelfDrawnYaw(self.Rotation)))
+                .Append(",\"t\":").Append(turning).Append(",\"mv\":").Append(movingNow).Append(",\"ld\":").Append(isLed ? 1 : 0).Append(",\"a\":").Append(ledAnimation.SelfMoveTimeline()).Append(",\"dr\":").Append(F(ledAnimation.SelfDrawnYaw(self.Rotation)))
                 .Append(",\"m\":[").Append(F(self.Position.X)).Append(',').Append(F(self.Position.Y)).Append(',').Append(F(self.Position.Z)).Append(']')
                 .Append(calling ? ",\"c\":1}" : "}");
         }
-        foreach(var (who, l) in led) {
-            if(l.Releasing || l.External) continue;   // (the one leading you, as a copy: not yours to lead)
+        using var lent = Spare.List(out List<(nint Who, Vector3 At, bool FaceToFace)> spots);
+        leading.LeadSpots(spots);
+        foreach(var (who, at, face) in spots) {
             if(!IsPair(who)) {
                 // (a player who isn't your pair: they can't be told - but your pairs watching are, so on their screens
                 // they walk with you too, as on yours)
-                if(IsPlayer(who)) Tell(who, l.At, l.FaceToFace || (l.ByTail && l.TailPulled), true);
+                if(IsPlayer(who)) Tell(who, at, face, true);
                 else LeadWhy(who, "not a synced pair - not told where to walk");
                 continue;
             }
-            // (dragged by the tail: they face away from you - told as face to face, which turns them round from your way;
-            // standing, not - they stay facing as they are)
-            Tell(who, l.At, l.FaceToFace || (l.ByTail && l.TailPulled), true);
+            Tell(who, at, face, true);
         }
         // holding a pair's hand, not walked off yet: where they stand (so they turn with you on the spot)
         foreach(var h in hands) {
-            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || led.ContainsKey(h.Actor) || !ObjectAlive(h.Actor) || !IsPair(h.Actor) || !consents.HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
+            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || leading.IsLed(h.Actor) || !ObjectAlive(h.Actor) || !IsPair(h.Actor) || !consents.HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
             if(text.ToString().Contains(IdentOf(h.Actor))) continue;   // (both hands: once)
             Tell(h.Actor, ((GameObjectStruct*)h.Actor)->Position, holds.HoldsBoth(self.Address, h.Actor), false);
         }
@@ -586,7 +594,7 @@ public sealed partial class Plugin {
                 Turning = Int(e, "t", 0) == 1, Moving = Int(e, "mv", 1) == 1, Led = Int(e, "ld", 1) == 1, Anim = (ushort)Math.Clamp(Int(e, "a", 0), 0, ushort.MaxValue), At = DateTime.UtcNow,
                 Calling = Int(e, "c", 0) == 1, To = to };
             if(!float.IsFinite(lead.Facing) || MathF.Abs(lead.Facing) > 7f) lead.Facing = float.NaN;   // (a facing: within a turn - or not taken)
-            if(!MovementTimeline(lead.Anim)) lead.Anim = 0;   // (how they walk - nothing else played on whoever's led)
+            if(!ledAnimation.MovementTimeline(lead.Anim)) lead.Anim = 0;   // (how they walk - nothing else played on whoever's led)
             lead.DrawnFacing = Num(e, "dr", float.NaN);
             if(!float.IsFinite(lead.DrawnFacing) || MathF.Abs(lead.DrawnFacing) > 7f) lead.DrawnFacing = float.NaN;
             if(e.TryGetProperty("m", out var m) && m.ValueKind == System.Text.Json.JsonValueKind.Array && m.GetArrayLength() == 3) {

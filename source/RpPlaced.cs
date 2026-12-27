@@ -9,37 +9,41 @@ using SlappyProps;
 
 namespace GrabbySlappy;
 
+internal sealed class PropKeys {
+    internal const int RpNumbersUnder = 1_000_000;          // (a prop with a number from here on isn't taken in - by older plugins neither)
+    internal int Host { get; } = Random.Shared.Next(1, 999_000);   // (who touched it last, for this: a number of the day, nobody's code)
+    internal static string RpNewKey() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(5));
+}
+
 // Props put down, for you and your pairs to use: hovered, they light up; a click takes one, a drag slides it along, with a bottle in
 // hand it's poured into. Whoever touched one last has it: it's theirs to tell the others of, and goes when they do. Nobody's asked and
 // nothing's waited for - two at once are told apart by a count every screen compares the same way.
-public sealed partial class Plugin {
-    private const float RpPlacedWithin = 60, RpPlacedGrace = 15;     // (metres from whose it is, seconds: further, longer, and it's gone)
-    private const float RpPlacedFar = 2 * RpPlacedWithin;            // (...at once)
-    private readonly int rpHostName = Random.Shared.Next(1, 999_000);   // (who touched it last, for this: a number of the day, nobody's code)
+internal sealed partial class PropOwners(IPropConsent consent, PropKeys keys, Props props, PropHands propHands, PropDoings propDoings,
+    LooseModels looseModels, Dictionary<string, RemotePlayer> remotes, Action<long?> RpStopPlacing) {
     private readonly Dictionary<string, (int Touched, int Host)> rpNewest = new();   // (what each was last heard to be at - gone ones too: a late word brings none back)
-    private long rpPlacedOn, rpSliding, rpPressed;
-    private Vector2 rpPressedAt;
 
-    internal static string RpNewKey() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(5));
-    internal static bool RpNewer((int Touched, int Host) a, (int Touched, int Host) b) => a.Touched != b.Touched ? a.Touched > b.Touched : a.Host < b.Host;
+    internal event Action<long>? TakenElsewhere;
+    internal event Action<RpItem, RpSaid?>? Passed;
+
+    private static bool RpNewer((int Touched, int Host) a, (int Touched, int Host) b) => a.Touched != b.Touched ? a.Touched > b.Touched : a.Host < b.Host;
 
     /// <summary>Touched by you: one above that count. One nobody could read any more (RpSync.cs) isn't given: it has a new name then, and starts anew.</summary>
-    private void RpCountAbove(RpItem item, int count) {
-        (item.Touched, item.Host) = (count + 1, rpHostName);
-        if(item.Touched >= RpNumbersUnder) (item.Key, item.Touched, item.StillSay, item.Refused) = (RpNewKey(), 0, null, null);
+    internal void RpCountAbove(RpItem item, int count) {
+        (item.Touched, item.Host) = (count + 1, keys.Host);
+        if(item.Touched >= PropKeys.RpNumbersUnder) (item.Key, item.Touched, item.StillSay, item.Refused) = (PropKeys.RpNewKey(), 0, null, null);
     }
 
-    private void RpNote(string key, (int Touched, int Host) at) {
+    internal void RpNote(string key, (int Touched, int Host) at) {
         if(key.Length == 0) return;
         if(rpNewest.Count > 4000) rpNewest.Clear();
         if(!rpNewest.TryGetValue(key, out var had) || RpNewer(at, had)) rpNewest[key] = at;
     }
 
     /// <summary>Whether this is where it is now - not what someone still says who's had it since.</summary>
-    private bool RpStill(string key, int touched, int host) => key.Length == 0 || !rpNewest.TryGetValue(key, out var newest) || !RpNewer(newest, (touched, host));
+    internal bool RpStill(string key, int touched, int host) => key.Length == 0 || !rpNewest.TryGetValue(key, out var newest) || !RpNewer(newest, (touched, host));
 
     /// <summary>(Before the pairs' are looked at) who has what: anything of yours someone's taken since is theirs now.</summary>
-    private void RpWhoseIsIt() {
+    internal void RpWhoseIsIt() {
         foreach(var item in props.All) if(item.From.Length == 0) {
             RpKeepInHand(item);
             RpNote(item.Key, (item.Touched, item.Host));
@@ -54,7 +58,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Touched by you: yours from now on, where it is.</summary>
-    private bool RpAdopt(RpItem item) {
+    internal bool RpAdopt(RpItem item) {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return false;
         if(item.From.Length == 0) { RpCountAbove(item, item.Touched); RpNote(item.Key, (item.Touched, item.Host)); return true; }
         if(item.Key.Length == 0) { propDoings.Say("That one's not to be shared."); return false; }
@@ -63,18 +67,26 @@ public sealed partial class Plugin {
         if(slot == 0 || !propHands.RpTrack(me.Address) || !scene.Adopt(item.P.Id, me.Address)) return false;
         propHands.RpForgetEdit(item.P.Id);
         item.StillSay = RpWhoSays(item.Key);
-        (item.From, item.Theirs, item.Said, item.Slot, item.Near) = (string.Empty, 0, 0, slot, true);
+        item.BelongsTo(string.Empty, 0);
+        (item.Slot, item.Near) = (slot, true);
         RpCountAbove(item, item.Touched);
         RpNote(item.Key, (item.Touched, item.Host));
         return true;
     }
+}
+
+public sealed partial class Plugin {
+    private const float RpPlacedWithin = 60, RpPlacedGrace = 15;     // (metres from whose it is, seconds: further, longer, and it's gone)
+    internal const float RpPlacedFar = 2 * RpPlacedWithin;            // (...at once)
+    private long rpPlacedOn, rpSliding, rpPressed;
+    private Vector2 rpPressedAt;
 
     private void RpTakeUp(RpItem item, int side, bool asGripped = false) {
         // (your hand's on it already: that one)
         if(!asGripped && propDoings.Sips.RpBarAt(item.P.Id) is { Resting: true }) { propDoings.Sips.RpBarTake(item); return; }
         if(SelfActor() is not { } me || props.Scene is not { } scene) return;
         if(!propDoings.FreeHand(me.Address, side)) { propDoings.Say("Your hands are full."); return; }
-        if(!RpAdopt(item)) return;
+        if(!propOwners.RpAdopt(item)) return;
         if(!asGripped || item.P.Rig.Kind == "drink" && item.P.Pose > 0) item.P.AsGripped = null;
         propDoings.Say(scene.PickUp(me.Address, item.P.Id, RpHand(side)) ? string.Empty : scene.Reason);
         item.Resize = !asGripped;
@@ -168,12 +180,12 @@ public sealed partial class Plugin {
         else PluginTip.Show(name, hand < 0 ? "Your hands are full." : null, ("Take", "LMB"), ("Slide", "LMB + drag"), ("Lift", "Shift + drag"), ("More", "RMB"));
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) { rpMenuFor = here.P.Id; rpMenuOpens = true; return; }
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
-            if(pours != null) { if(RpAdopt(here)) propDoings.RpDo(pours, Use.Pour, here.P.Id, fast: io.KeyShift, hold: true); return; }
+            if(pours != null) { if(propOwners.RpAdopt(here)) propDoings.RpDo(pours, Use.Pour, here.P.Id, fast: io.KeyShift, hold: true); return; }
             (rpPressed, rpPressedAt) = (here.P.Id, io.MousePos);
         }
         if(rpPressed != here.P.Id) return;
         if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-            if(Vector2.Distance(io.MousePos, rpPressedAt) > 6 * UiScale) { rpPressed = 0; if(RpAdopt(here)) { if(io.KeyShift && RpTumbles(here.P)) RpLift(here, camera, way); else rpSliding = here.P.Id; } }
+            if(Vector2.Distance(io.MousePos, rpPressedAt) > 6 * UiScale) { rpPressed = 0; if(propOwners.RpAdopt(here)) { if(io.KeyShift && RpTumbles(here.P)) RpLift(here, camera, way); else rpSliding = here.P.Id; } }
             return;
         }
         rpPressed = 0;
@@ -206,7 +218,7 @@ public sealed partial class Plugin {
                 if(ImGui.Selectable(side == 0 ? "Take in left hand" : "Take in right hand")) RpTakeUp(item, side);
                 ImGui.EndDisabled();
             }
-            if(ImGui.Selectable("Put away") && RpAdopt(item)) props.Remove(item.P.Id);
+            if(ImGui.Selectable("Put away") && propOwners.RpAdopt(item)) props.Remove(item.P.Id);
         } else ImGui.CloseCurrentPopup();
         PluginTip.EndPopup();
     }

@@ -12,11 +12,9 @@ internal static partial class GripWork {
     internal static RpHow RpOutHow(Prop p) => p.Out != 0 && (p.Rig.Kind is "smoke" or "lipstick") ? RpHowOf(p.Type, p.Rig) with { Kind = RpHoldKind.Pinch, Upended = p.Out == 2 } : RpHowOf(p);
     /// <summary>Pinched with it the other way round: its end up out of something, taken from over it.</summary>
     private static RpGripped RpEnd(in RpHow how, RpGripped held) => how.Upended ? held with { Axis = -held.Axis } : held;
-}
 
-public sealed partial class Plugin {
     /// <summary>...where (its own axes, off its foot), along what, and how.</summary>
-    private static (Vector3 At, Vector3 Axis, RpHow How) RpTakeHow(Prop p) {
+    internal static (Vector3 At, Vector3 Axis, RpHow How) RpTakeHow(Prop p) {
         var (rig, held) = (p.Rig, RpHowOf(p.Type, p.Rig));
         var at = rig.Anchor;
         var how = held with { Second = true, Faces = false, Points = false, Barred = false, Flat = false, Upended = false, Turned = null, OverX = 0, OverY = 0, Pose = 0 };
@@ -43,9 +41,37 @@ public sealed partial class Plugin {
     }
 
     internal static string RpArmType(Prop p) => p.Out != 0 && (p.Rig.Kind is "smoke" or "lipstick") ? RpHoldType(p) + (p.Out == 2 ? ".up" : ".out") : RpHoldType(p);
+}
 
+internal sealed partial class PropExchanges {
+    internal void Passed(long id, bool shown, float size) {
+        var one = For(id);
+        (one.Passed, one.SwellFrom) = (shown, size);
+    }
+
+    internal bool JustPassed(long id) => exchanges.TryGetValue(id, out var one) && one.Passed;
+
+    /// <summary>Over to the size the new hand is used to as it takes hold anew.</summary>
+    internal float Swell(Prop p) => !exchanges.TryGetValue(p.Id, out var one) || one.Slid == null || one.SwellFrom <= 0 || p.Size <= 0
+        ? 1 : 1 + (one.SwellFrom / p.Size - 1) * (1 - SmoothStep(Math.Clamp(one.Slides, 0, 1)));
+
+    internal (SlappyProps.Pose From, float Slides)? Regrip(long id, Vector3 at, Quaternion turn, Vector3 wrist, Quaternion hand, float dt) {
+        if(!exchanges.TryGetValue(id, out var one)) return null;
+        if(one.Passed) {
+            var back = Quaternion.Inverse(hand);
+            (one.Passed, one.Slides) = (false, 0);
+            one.Slid = new(Vector3.Transform(at - wrist, back), Quaternion.Normalize(back * turn));
+        }
+        if(one.Slid is not { } from) return null;
+        one.Slides += Math.Clamp(dt, 0, .1f) / .50f;
+        if(one.Slides >= 1) one.Slid = null;
+        return (from, one.Slides);
+    }
+}
+
+internal sealed partial class PropHands {
     /// <summary>An empty hand on what somebody holds out: as that's drawn.</summary>
-    internal static RpOn RpTakes(RpItem item, PropScene.Taking takes) {
+    private static RpOn RpTakes(RpItem item, PropScene.Taking takes) {
         var p = item.P;
         var (at, axis, how) = RpTakeHow(p);
         var (stands, turn) = item.Shown ? (item.DrawnAt, item.DrawnTurn) : (p.Grip.At, p.Grip.Turn);
@@ -54,17 +80,12 @@ public sealed partial class Plugin {
 
     /// <summary>Just come out of another hand: in this one as it was taken hold of, and from that over to how it's held - in the hand all the while,
     /// wherever that goes.</summary>
-    internal static void RpRegrips(RpItem item, Vector3 wrist, Quaternion hand, float dt) {
-        if(item.Passed) {
-            var back = Quaternion.Inverse(hand);
-            (item.Passed, item.Slides) = (false, 0);
-            item.Slid = new(Vector3.Transform(item.DrawnAt - wrist, back), Quaternion.Normalize(back * item.DrawnTurn));
-        }
-        if(item.Slid is not { } from) return;
-        item.Slides += Math.Clamp(dt, 0, .1f) / .50f;
+    private void RpRegrips(RpItem item, Vector3 wrist, Quaternion hand, float dt) {
+        if(props.Exchanges.Regrip(item.P.Id, item.DrawnAt, item.DrawnTurn, wrist, hand, dt) is not { } grip) return;
         item.Way.Finish();
-        if(item.Slides >= 1) { item.Slid = null; return; }
-        var t = SmoothStep(item.Slides);
+        var (from, slides) = grip;
+        if(slides >= 1) return;
+        var t = SmoothStep(slides);
         var turn = Quaternion.Normalize(hand * from.Turn);
         // (round as it is, a cigarette's never spun about itself on the way)
         if(item.P.Rig.Kind == "smoke") turn = Quaternion.Normalize(FromTo(Vector3.Transform(Vector3.UnitZ, item.Turn), Vector3.Transform(Vector3.UnitZ, turn)) * item.Turn);

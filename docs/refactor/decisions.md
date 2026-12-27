@@ -57,13 +57,10 @@ Known gaps of the placed arm (way 2). None is a bug to patch around in a feature
 
 | Gap | What you see |
 |---|---|
-| Knows only the skeleton, no body to avoid | The arm can pass through a body: GPose, grips, breasts, butt, tail |
+| Knows bodies as capsules round their bones, not by their skin | The arm can still pass through what stands out from them: a big breast, wide clothing |
 | Always places, never says "can't" | Only distance, turning away and, for grips, the shoulder's range let go |
-| Doesn't know Slappy's shoulder limit | A grip or fingering on somebody else, far across your own body, can let go early |
-| Doesn't turn the collarbone | Slappy's own shoulder help still does that before APE |
-| Which way round a tail, ear or lock of hair | A fixed rule, overhand if it can |
-| Wrist at its limit | The palm tips off the spot, the arm doesn't aim again |
-| Grip "The top" and "Underneath" | The hand turns 45 degrees at most from the side grip (`GripTopTurn` in `Hands.cs`). What is comfortable for the arm isn't asked |
+| Which way round a tail, ear or lock of hair, for a grip a pair tells | A fixed rule, overhand if it can. For your own the less strained way is chosen |
+| Grip "The top" and "Underneath", for a grip a pair tells | The hand turns 45 degrees at most from the side grip. Your own turns as far as is comfortable |
 
 ### 2.2 Everybody has their own climax (issue 51)
 

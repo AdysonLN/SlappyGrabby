@@ -57,6 +57,7 @@ internal static class Program {
             var hang = new ArmHang(turns.Chest, Quaternion.Normalize(rest[arm.Collar].Rotation), turns.Shoulder,
                 Vector3.Distance(turns.Shoulder, turns.Elbow), Vector3.Distance(turns.Elbow, turns.Wrist));
             Reaches(name, arm, hang, turns);
+            Contact(name, arm, hang);
             Slides(name, arm, hang, turns);
             Broken(name, arm, hang, turns);
             Moved(name, arm, hang, turns);
@@ -92,6 +93,30 @@ internal static class Program {
         }
         Check(bad == 0 && near > 100 && miss < .002f, $"{name}: at {near} spots within the arm's length the wrist is there ({miss * 1000:0.0} mm off at most, {bad} without an arm, strain up to {strained:0.0})");
         Check(far > 100 && off < .005f, $"{name}: at {far} spots further off it's stretched toward them ({off * 1000:0.0} mm off that at most)");
+    }
+
+    private static void Contact(string name, ArmBones arm, in ArmHang hang) {
+        var wrist = hang.Shoulder + (arm.Left ? .32f : -.32f) * Vector3.UnitX;
+        var straight = ArmPlacer.Bend(arm, hang, wrist, Vector3.UnitY, Bones[arm.Hand].Reference.Rotation).Arm.Hand;
+        var middle = Bones.Single(b => b.Name == (arm.Left ? "j_naka_a_l" : "j_naka_a_r")).Reference.Position;
+        foreach(var (part, offset) in new[] { ("palm", middle * .6f), ("knuckle", middle) })
+            foreach(var bend in new[] { 20, 120 }) {
+                var hand = Quaternion.Normalize(straight * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, bend * MathF.PI / 180));
+                var goal = new PalmGoal(wrist + Vector3.Transform(offset, hand), hand, offset, Vector3.UnitY, 0);
+                var first = ArmPlacer.Solve(arm, hang, new(ArmPlacer.Wrist(goal), hand, goal.Elbow, 0), new(), Frame);
+                var got = ArmPlacer.Trial(arm, hang, goal, default, Frame, out _);
+                var actual = Posed(arm, hang, got.Pose).Wrist + Vector3.Transform(offset, got.Pose.Arm.Hand);
+                var miss = Vector3.Distance(goal.Point, actual);
+                var before = Vector3.Distance(goal.Point, first.Arm.Wrist + Vector3.Transform(offset, first.Arm.Hand));
+                Check(got.Pose.Found && miss < .002f && MathF.Abs(got.AskedDistance - .32f) < 1e-5f &&
+                    (bend == 20 ? got.Pose == first : before > .02f && got.TurnMiss > 10),
+                    $"{name} {part}, {bend} degrees of bend, {miss * 1000:0.00} mm off, {before * 1000:0.00} before");
+            }
+        var folded = ArmPlacer.Bend(arm, hang, hang.Shoulder, Vector3.UnitY, Bones[arm.Hand].Reference.Rotation);
+        var near = new PalmGoal(hang.Shoulder + Vector3.Transform(middle, folded.Arm.Hand), folded.Arm.Hand, middle, Vector3.UnitY, 0);
+        var shortOf = ArmPlacer.Trial(arm, hang, near, default, Frame, out _);
+        Check(shortOf.Pose.Found && Finite(shortOf.Pose) && shortOf.AskedDistance < 1e-5f && shortOf.Miss > .09f &&
+            Vector3.Distance(Posed(arm, hang, shortOf.Pose).Wrist, folded.Arm.Wrist) < 1e-5f, $"{name}: asked for the wrist at the shoulder, the elbow folds only as far as it goes");
     }
 
     private static void Slides(string name, ArmBones arm, in ArmHang hang, in ArmTurns turns) {

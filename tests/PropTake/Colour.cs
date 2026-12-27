@@ -14,7 +14,7 @@ internal static class Colour {
         var loose = (IDictionary)Of(h.Get("looseModels")!, "loose")!;
         void Do(string what, params object[] with) => colour.GetType().GetMethod(what, Headless.Any)!.Invoke(colour, with);
         object Taken(string type) {
-            object?[] a = [me, -1, type, 1f, null, (nint)Convert.ToInt64(h.Call("RpTestFree"))];
+            object?[] a = [me, -1, type, 1f, null, (nint)Convert.ToInt64(h.Call("propBench.RpTestFree"))];
             return h.Its("props").GetType().GetMethod("Equip", Headless.Any)!.Invoke(h.Its("props"), a) ?? throw new InvalidOperationException($"{type}: {a[4]}");
         }
         void Arrives(object item) => loose[Activator.CreateInstance(typeof(ValueTuple<nint, nint>), me, Of(item, "Slot"))!] =
