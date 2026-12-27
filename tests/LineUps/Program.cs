@@ -240,6 +240,30 @@ internal static unsafe class Program {
     // ---- how fast
 
     private static void Speed() {
+        Case("timeline closed after dropping the partner: play on, leaving a replacement animation alone", (h, wrong) => {
+            Dps(h, (pal, me, Pussy));
+            pal.Body->PlaybackSpeed = 1.5f;
+            h.Call("TimelinePause", true, (nint)0);
+            Near(wrong, "held", pal.Body->PlaybackSpeed, 0);
+            h["timelineWithPartner"] = false;
+            me.Face->hkaAnimationControl.Binding.ptr = third.Face->hkaAnimationControl.Binding.ptr;
+            Stop(h, "Unloaded", "timeline");
+            Near(wrong, "the partner", pal.Body->PlaybackSpeed, 1.5f);
+            Near(wrong, "the new animation", me.Face->PlaybackSpeed, 0);
+        });
+        foreach(var stop in new[] { false, true })
+            Case($"partner dropped: their own speed again {(stop ? "on stop" : "the next frame")}", (h, wrong) => {
+                Dps(h, (pal, me, Pussy));
+                pal.Body->PlaybackSpeed = 1.5f;
+                h.Call("SequenceStart", (nint)0, false);
+                Later(h, 5);
+                Step(h, "UiOn", "timeline sequence");
+                if(!(pal.Body->PlaybackSpeed > 1.5f)) wrong.Add("the partner never sped up");
+                h["timelineWithPartner"] = false;
+                if(stop) Stop(h, "TurnedOff", "sequence");
+                else Step(h, "UiOn", "timeline sequence");
+                Near(wrong, "the partner", pal.Body->PlaybackSpeed, 1.5f);
+            });
         Case("the speed you set: both play the DPS at it, the face's own little animation left be; sent, counted once", (h, wrong) => {
             Dps(h, (pal, me, Pussy));
             Speeds(h);

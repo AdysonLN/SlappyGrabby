@@ -65,7 +65,7 @@ internal static class Program {
 
     private static void Paced(Headless h, List<string> wrong, params IPlayerCharacter[] who) {
         var asked = h.Call("SequencedActors");
-        h.Call("dpsSpeeds.Update", h.Settings, asked, ((Dictionary<nint, float>)h.Get("seqSpeeds")!).Keys, false);
+        h.Call("dpsSpeeds.Update", h.Settings, asked, h.Call("sequence.get_Controlled"), false);
         var paced = (nint[])h.Get("dpsSpeeds.pacing")!;
         Is(wrong, "how many paced", paced.Length, who.Length);
         foreach(var actor in who) if(!paced.Contains(actor.Address)) wrong.Add($"missing from the sequence: slot {actor.ObjectIndex}");

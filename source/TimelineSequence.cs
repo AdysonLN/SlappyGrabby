@@ -49,7 +49,7 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
     private float seqBase = 1f;   // (the DPS speed it started from - already going fast, it comes on fast)
     private int seqPart = -1;
     private double seqPartAt;
-    private readonly Dictionary<nint, float> seqSpeeds = new();     // (each animation's own speed before)
+    private readonly Dictionary<nint, TimelineRecorder.SavedSpeed> seqSpeeds = new();
     private float seqFrame;                                          // (held: where - frames)
     private float seqHoldFrom, seqHoldTo;                            // (sliding into the hold: from where to where)
     private int seqFrames = 1;
@@ -85,7 +85,7 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         seqLead = watch ? by : 0;
         sharedClimax.Begin(by);
         if(by == 0) inputs.CountClimax();   // (the big heart's climax: one for the stats)
-        timeline.Stop(seqLead);
+        timeline.Stop();
         seqBase = watch ? dpsSpeeds.Watched(by) : dpsSpeeds.Base(config);
         seqAt = clock.Elapsed.TotalSeconds;
         seqPart = -1;
@@ -94,31 +94,31 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         if(inputs.IsDev() && LoggingOn) inputs.CaptureStart(total + 2);   // (the dev's, logging on: every frame of it written down - to see what went wrong)
     }
 
-    internal unsafe void SequenceStop() {
+    internal void SequenceStop() {
         if(!SequenceOn) return;
         seqAt = -1;
         seqPart = -1;
         seqCameAt = -1;
         seqOralPace = null;
         voices.Unpace();
-        // (each played on at its own speed again, or the other plugin's rate - only what's still playing)
-        foreach(var actor in timeline.TimelineActors(SequenceLead(), seqLead)) {
-            if(!ObjectAlive(actor)) continue;
-            foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
-                if(seqSpeeds.Remove(pointer, out var speed)) dpsSpeeds.PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
-        }
+        foreach(var (pointer, saved) in seqSpeeds) Release(pointer, saved);
         seqLead = 0;
         sharedClimax.Over();
-        seqSpeeds.Clear();
+    }
+
+    private unsafe void Release(nint pointer, TimelineRecorder.SavedSpeed saved) {
+        seqSpeeds.Remove(pointer);
+        var c = saved.StillPlaying(pointer);
+        if(c != null) dpsSpeeds.PlayAtOwn(saved.Actor, c, saved.Speed);
     }
 
     /// <summary>(Timing just given to the other plugin - AnimSync.cs) what it has of those: at their own speed again.</summary>
-    internal unsafe void SequenceReleaseTimed(IEnumerable<nint> animHeld, IReadOnlyList<(nint Giver, nint Receiver, int Hole)> posed) {
+    internal void SequenceReleaseTimed(IEnumerable<nint> animHeld, IReadOnlyList<(nint Giver, nint Receiver, int Hole)> posed) {
         if(seqSpeeds.Count == 0) return;
         foreach(var actor in posed.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
-            if(!inputs.SpeedByIpc(actor) || !ObjectAlive(actor)) continue;
-            foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
-                if(seqSpeeds.Remove(pointer, out var speed)) dpsSpeeds.PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
+            if(!inputs.SpeedByIpc(actor)) continue;
+            foreach(var (pointer, saved) in seqSpeeds)
+                if(saved.Actor == actor) Release(pointer, saved);
         }
     }
 
@@ -166,6 +166,8 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         var p = TestSequence[part];
         var into = t - partStart;
         var group = timeline.TimelineActors(who, seqLead);
+        foreach(var (pointer, saved) in seqSpeeds)
+            if(!group.Contains(saved.Actor)) Release(pointer, saved);
         voices.Pace(group, p.Moans, p.Name == "About to come" ? now + p.Length - into : double.PositiveInfinity);
         SequenceMood(group, p, now);
         // (only what plays this animation - the same length as it; the face's and the ears' own little ones left alone,
@@ -174,16 +176,20 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         foreach(var actor in group) {
             if(inputs.SpeedByIpc(actor)) continue;   // (its playing's the other plugin's: it comes, at that speed)
             var rate = inputs.AnimPaceOf(actor);
-            var lead = TimelineBase(actor, out _, out var leadLength);
+            if(TimelineBase(actor, out _, out var leadLength) == null) continue;
             foreach(var pointer in AnimationControls(actor)) {
                 var c = (hkaDefaultAnimationControl*)pointer;
                 var d = c->hkaAnimationControl.Binding.ptr->Animation.ptr->Duration;
-                if(lead != null && MathF.Abs(d - leadLength) < 0.05f) controls.Add((pointer, rate));
+                if(!float.IsFinite(d) || MathF.Abs(d - leadLength) >= 0.05f) continue;
+                controls.Add((pointer, rate));
+                var binding = (nint)c->hkaAnimationControl.Binding.ptr;
+                if(seqSpeeds.TryGetValue(pointer, out var saved) && rate == null) {
+                    if(saved.Actor == actor && saved.Binding == binding) continue;
+                    seqSpeeds.Remove(pointer);
+                }
+                if(rate != null || (float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed > 0))
+                    seqSpeeds[pointer] = new(actor, binding, AnimPace.Own(rate, dpsSpeeds.OwnSpeed(pointer, c->PlaybackSpeed)));
             }
-        }
-        foreach(var (pointer, rate) in controls) {
-            var c = (hkaDefaultAnimationControl*)pointer;
-            if(rate != null || (!seqSpeeds.ContainsKey(pointer) && float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed > 0)) seqSpeeds[pointer] = AnimPace.Own(rate, dpsSpeeds.OwnSpeed(pointer, c->PlaybackSpeed));
         }
         seqFrames = Math.Max(1, (int)MathF.Round(length * TimelineFps));
         var frameNow = time * TimelineFps;
@@ -241,7 +247,7 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
             seqOralPace = new(group, seqBase > 0.01f && float.IsFinite(speed) ? speed / seqBase : 1f);
             foreach(var (pointer, rate) in controls) {
                 var c = (hkaDefaultAnimationControl*)pointer;
-                var own = seqSpeeds.TryGetValue(pointer, out var s) ? s : 1f;
+                var own = seqSpeeds.TryGetValue(pointer, out var s) ? s.Speed : 1f;
                 c->PlaybackSpeed = AnimPace.From(rate, own) * speed;
             }
             return;

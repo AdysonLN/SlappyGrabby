@@ -37,7 +37,7 @@ internal sealed class TimelineRecorder(Scene scene, TestCopy copyForTests, Playi
     LineUps lineUps, OpenHoles openHoles, FilesAhead filesAhead) {
     private Dictionary<string, TimelineRecording>? timelineRecordings;
     private string TimelineFile => Path.Combine(Interface.GetPluginConfigDirectory(), "timeline_recordings.json");
-    private readonly Dictionary<nint, float> timelinePaused = new();   // (each animation held: its speed before)
+    private readonly Dictionary<nint, SavedSpeed> timelinePaused = new();
     private bool timelineTarget;                                      // (the target's animation, not yours)
     private bool timelineWithPartner = true;
     private volatile TimelineRecording? timelineRecordingNow;           // (being recorded: only while it plays)
@@ -120,27 +120,32 @@ internal sealed class TimelineRecorder(Scene scene, TestCopy copyForTests, Playi
 
     internal bool TimelinePausedNow => timelinePaused.Count > 0;
 
-    internal void Stop(nint watchedLead) {
-        if(TimelinePausedNow) TimelinePause(false, watchedLead);
+    // The target or partner can change while held, and the game can reuse a control for another animation.
+    internal readonly record struct SavedSpeed(nint Actor, nint Binding, float Speed) {
+        internal unsafe hkaDefaultAnimationControl* StillPlaying(nint pointer) {
+            if(!ObjectAlive(Actor) || !AnimationControls(Actor, includeEasedOut: true).Contains(pointer)) return null;
+            var c = (hkaDefaultAnimationControl*)pointer;
+            return (nint)c->hkaAnimationControl.Binding.ptr == Binding ? c : null;
+        }
+    }
+
+    internal unsafe void Stop() {
+        foreach(var (pointer, saved) in timelinePaused) {
+            var c = saved.StillPlaying(pointer);
+            if(c != null && c->PlaybackSpeed == 0f) c->PlaybackSpeed = saved.Speed;
+        }
+        timelinePaused.Clear();
     }
 
     internal unsafe void TimelinePause(bool pause, nint watchedLead) {
-        var group = TimelineActors(TimelineSubject, watchedLead);
-        if(pause) {
-            foreach(var actor in group)
-                foreach(var pointer in AnimationControls(actor)) {
-                    var c = (hkaDefaultAnimationControl*)pointer;
-                    if(!timelinePaused.ContainsKey(pointer) && float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed != 0f) timelinePaused[pointer] = dpsSpeeds.OwnSpeed(pointer, c->PlaybackSpeed);
-                    c->PlaybackSpeed = 0f;
-                }
-            return;
-        }
-        // (played on: only what's still playing on them - an animation since changed is left alone)
-        var live = new HashSet<nint>();
-        foreach(var actor in group) live.UnionWith(AnimationControls(actor, includeEasedOut: true));
-        foreach(var (pointer, speed) in timelinePaused)
-            if(live.Contains(pointer)) { var c = (hkaDefaultAnimationControl*)pointer; if(c->PlaybackSpeed == 0f) c->PlaybackSpeed = speed; }
-        timelinePaused.Clear();
+        if(!pause) { Stop(); return; }
+        foreach(var actor in TimelineActors(TimelineSubject, watchedLead))
+            foreach(var pointer in AnimationControls(actor)) {
+                var c = (hkaDefaultAnimationControl*)pointer;
+                if(float.IsFinite(c->PlaybackSpeed) && c->PlaybackSpeed != 0f)
+                    timelinePaused.TryAdd(pointer, new(actor, (nint)c->hkaAnimationControl.Binding.ptr, dpsSpeeds.OwnSpeed(pointer, c->PlaybackSpeed)));
+                c->PlaybackSpeed = 0f;
+            }
     }
 
     /// <summary>Everything they (and the partner) play put at this frame.</summary>
@@ -157,7 +162,7 @@ internal sealed class TimelineRecorder(Scene scene, TestCopy copyForTests, Playi
 
     // ---------------------------------------------------------------- recording (the bone update, first thing)
 
-    internal unsafe void TimelineRecordStart(nint watchedLead) {
+    internal unsafe void TimelineRecordStart() {
         var who = TimelineSubject;
         var (key, gamePath, file) = playing.TimelineNowOf(who);
         if(key.Length == 0) { Say("[Slappy & Grabby] nothing's playing to record."); return; }
@@ -187,7 +192,7 @@ internal sealed class TimelineRecorder(Scene scene, TestCopy copyForTests, Playi
                 timelinePartnerRecording = pRec;
             }
         }
-        Stop(watchedLead);
+        Stop();
         lineUps.SyncSoon(who, partner);
         timelineRecordingWho = who;
         timelineRecordingNow = rec;
@@ -289,7 +294,7 @@ internal sealed class TimelineWindow : Window {
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(480, 260), MaximumSize = new Vector2(4000, 4000) };
     }
 
-    public override void OnClose() { sequence.SequenceStop(); timeline.Stop(sequence.WatchedLead); }
+    public override void OnClose() { sequence.SequenceStop(); timeline.Stop(); }
 
     public override unsafe void Draw() {
         var target = timeline.UseTarget;
@@ -392,7 +397,7 @@ internal sealed class TimelineWindow : Window {
             ImGui.SameLine();
             if(ImGui.Button("Stop")) timeline.TimelineRecordStop();
         } else {
-            if(ImGui.Button(rec == null ? "Record this animation" : "Record it again")) timeline.TimelineRecordStart(sequence.WatchedLead);
+            if(ImGui.Button(rec == null ? "Record this animation" : "Record it again")) timeline.TimelineRecordStart();
             if(ImGui.IsItemHovered()) PluginTip.Text("Notes one full playthrough, frame by frame - only while this animation plays.");
             if(rec != null) { ImGui.SameLine(); ImGui.TextDisabled($"recorded: {rec.SeenCount} / {rec.Frames} frames"); }
         }

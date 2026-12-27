@@ -155,7 +155,7 @@ public sealed partial class Plugin {
         new("loose bodies", LooseModels.LooseBodiesGone, Unloaded),
         new("objects still waiting", ownObjects.DeleteQueuedObjects, Unloaded),   // (the bone update's off: they go at once)
         new("capture", CaptureStop, Unloaded),
-        new("timeline", () => timeline.Stop(sequence.WatchedLead), Unloaded),   // (an animation held on it: played on)
+        new("timeline", timeline.Stop, Unloaded),   // (an animation held on it: played on)
         new("posed DPS", () => posedDps.Clear(), LoggedOut),
         new("posed DPS over ipc", () => dpsPoseByIpc.Clear(), LoggedOut),
         new("timing over ipc", () => externalTiming = false, LoggedOut),
