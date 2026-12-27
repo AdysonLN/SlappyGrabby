@@ -234,8 +234,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(!hold.Slap) hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -dt / ReleaseTime : dt / (hold.Arm.NewArm == true ? ArmReachTime : ReachTime)), 0, 1);   // (eased: see the blend)
         // (held by the neck: the one held does nothing with that hand - left as the game has it. Its weight none too: let
         // go, or held another way, it starts from there - not from a hold it was never drawn in)
-        if(!hold.Releasing && hold.Actor != actor && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand && ObjectAlive(hold.Actor) &&
-           holdPoses.LeftFree(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone))) { hold.Weight = 0; return false; }
+        if(holdPoses.LeftFree(actor, side, hold).Owner) { hold.Weight = 0; return false; }
         if(slapHits) {
             try { hold.Strike.SlapImpact?.Invoke(); } catch(Exception ex) { Log.Warning($"[hands] the slap's hit failed ({ex})"); }
             hold.Strike.SlapImpact = null;

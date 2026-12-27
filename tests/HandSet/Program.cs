@@ -48,10 +48,11 @@ internal static unsafe class Program {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static int Run(bool write) {
         var file = Path.Combine(Headless.Meta("Here"), "hands.txt");
+        var startFrames = new Dictionary<string, int>();
         Around();
-        var now = Cases().Select(c => (c.Name, Lines: Posed(c.Name, c.Hands))).ToList();
+        var now = Cases().Select(c => (c.Name, Lines: Posed(c.Name, c.Hands, startFrames))).ToList();
         Around(fingers: true);
-        now.AddRange(SeenCases().Select(c => (Seen + c.Name, Lines: Posed(Seen + c.Name, c.Hands))));
+        now.AddRange(SeenCases().Select(c => (Seen + c.Name, Lines: Posed(Seen + c.Name, c.Hands, startFrames))));
         for(var side = 0; side < 2; side++)
             foreach(var (patch, away, round) in new[] { ("flat", 0.02f, 0f), ("round", 0.015f, 0.06f), ("too near", -0.005f, 0f), ("out of reach", 0.2f, 0f) }) {
                 now.Add(($"{Seen}the {(side == 0 ? "left" : "right")} hand's fingers on skin, {patch}", Wrapped(side, away, round)));
@@ -93,7 +94,7 @@ internal static unsafe class Program {
         Around(fingers: true);
         foreach(var (name, hands) in SeenCases()) WithGhost(Seen + name, hands);
         void WithGhost(string name, Func<object?[]> hands) {
-            var (alone, beside) = (now.First(n => n.Name == name).Lines, Posed(name, hands, beside: true));
+            var (alone, beside) = (now.First(n => n.Name == name).Lines, Posed(name, hands, startFrames, beside: true));
             var wrong = beside.Count != alone.Count ? $"{beside.Count} lines, {alone.Count} without" : beside.Zip(alone).Where(l => l.First != l.Second).Select(l => $"{l.First}   without: {l.Second}").FirstOrDefault();
             Check($"a ghost worked out before the hands in every frame, and they're as without it: {name}", wrong == null, wrong);
         }
@@ -365,6 +366,8 @@ internal static unsafe class Program {
                 ("ThumbToBase", flip), ("GripPointWorld", World(point)));
 
         var (full, part, rightWay) = (0, 0, true);
+        var atLimit = 0;
+        var keptFull = true;
         foreach(var (dir, up) in new[] { (-Vector3.UnitZ, Vector3.UnitY), (Vector3.UnitY, Vector3.UnitZ) })
         foreach(var side in new[] { 0, 1 }) foreach(var from in new[] { 1, 2 }) foreach(var flip in new[] { false, true })
         foreach(var at in new Vector3[] { new(.12f, 1.04f, .22f), new(.26f, 1.22f, .3f), new(-.07f, 1.26f, .25f), new(.06f, 1.37f, .3f) }) {
@@ -378,9 +381,23 @@ internal static unsafe class Program {
             rightWay &= Vector3.Dot(Vector3.Cross(fingers, face), dir) * (side == 1 ? 1 : -1) * (flip ? -1 : 1) > .85f;
             if(MathF.Abs(left) < .001f && MathF.Abs(turned) > MathF.PI / 4) full++;
             if(MathF.Abs(left) > .05f && MathF.Abs(turned) > .01f) part++;
+
+            // A full turn the arm can keep but couldn't take on the first reach.
+            if(MathF.Abs(left) < .05f) continue;
+            var toward = turned + left;
+            bool StaysFull(float sway) {
+                Headless.Set(hold, "GripTurn", toward + sway * MathF.PI / 180);
+                Pose(hold, side);
+                return (int)h.Get("handPoser.obstacles.placements")! == 2 &&
+                    MathF.Abs((float)Headless.HandValue(hold, "GripTurn")! - toward) < .0001f;
+            }
+            if(!StaysFull(0)) continue;
+            atLimit++;
+            keptFull &= StaysFull(-1.5f) && StaysFull(1.5f) && !StaysFull(2.5f);
         }
         Check("upright and horizontal, either thumb: all the way past 45 degrees where there's room, partway elsewhere",
             rightWay && full > 0 && part > 0, (rightWay, full, part));
+        Check("a full grip near the limit keeps its room through a sway under two degrees", atLimit > 0 && keptFull, atLimit);
         var point = new Vector3(.12f, 1.03f, .22f);
         var one = Grip(0, -Vector3.UnitZ, 1, point);
         var start = Pose(one, 0);
@@ -584,7 +601,19 @@ internal static unsafe class Program {
         Check("the pair's arm comes back where it was posed", Gather() == both && Wrist(hand) != before && End(2, Wrist(hand)));
         h["inBoneUpdate"] = false;
 
+        Rest();
+        Headless.Set(right, "Away", true);
+        foreach(var weight in new[] { .25f, 0f }) {
+            h.Call("BoneUpdate");
+            Headless.Set(right, "Weight", weight);
+            h.Call("MarkWaitingArms");
+            Check($"out of reach at weight {weight}: the arm waits only while easing back",
+                Gather() == (weight > 0 ? both - 3 : both) && End(2, before) == (weight == 0));
+        }
+
         h.Call("BoneUpdate");
+        Headless.Set(right, "Away", false);
+        Headless.Set(right, "Weight", 1f);
         Headless.Set(right, "Leash", true);
         h.Call("holds.handsOwn.Take", 0, Hold(0, "Hand"));
         h.Call("MarkWaitingArms");
@@ -592,6 +621,21 @@ internal static unsafe class Program {
             Gather() == both - 3 && !End(2, Wrist(free)) && End(2, Wrist(hand)));
         h.Call("BoneUpdate");
         Check("nothing stays marked into the next frame", Gather() == both);
+
+        h.Call("holdPoses.SceneHoldPickSet", people[0].Address, people[1].Address, 3);   // (by the neck)
+        model[1][free].Translation.Y -= .05f;
+        h.Call("MarkWaitingArms");
+        Check("their longer arm leads the neck hold even though you started it", Gather() == both - 3 && !End(2, Wrist(free)));
+        Rest();
+        h.Call("BoneUpdate");
+        h.Call("MarkWaitingArms");
+        Check("held by the neck, their hand hangs free from the first frame", Gather() == both && End(2, Wrist(free)));
+        h.Call("holds.UpdatePartners", h.Call("holds.get_ActingNow"), h.Get("remotes"));
+        h.Call("BoneUpdate");
+        h.Call("MarkWaitingArms");
+        Check("their hand still hangs free once it has its own hold",
+            ((IDictionary)h.Get("holds.partners")!).Contains(people[1].Address) && Gather() == both && End(2, Wrist(free)));
+
         Headless.Set(left, "Zone", Zone("Hand"));
         Headless.Set(solve, "Def", zones.GetValue(Zone("Hand")));
         Check("holding hands leaves the chosen elbow alone", Gather() == 0);
@@ -920,8 +964,11 @@ internal static unsafe class Program {
     }
 
     /// <summary>A second of it, frame by frame: where the arms are, and what the hands keep of it.</summary>
-    private static List<string> Posed(string name, Func<object?[]> hands, bool beside = false) {
+    private static List<string> Posed(string name, Func<object?[]> hands, Dictionary<string, int> startFrames, bool beside = false) {
         Begin(name.StartsWith(Seen));
+        // The hands take turns checking finger contact. Start the replay on the same hand.
+        if(beside) h["renderFrame"] = startFrames[name];
+        else startFrames.Add(name, (int)h.Get("renderFrame")!);
         var said = new List<string>();
         var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
         var two = hands();

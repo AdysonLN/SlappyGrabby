@@ -66,13 +66,14 @@ public sealed partial class Plugin {
         // UpdatePartners can change whom they hold before their turn.
         foreach(var (who, set) in holds.Partners) if(HandsDetail(who, set) < 2) Mark(who, set);
 
-        static void Mark(nint who, Holds.Slots set) {
+        void Mark(nint who, Holds.Slots set) {
             handBodies.TryGetValue(who, out var owner);
             for(var side = 0; side < 2; side++) {
-                if(set[side] is not { Leash: false } hold) continue;
-                owner?.ArmWaiting(side, true);
+                if(set[side] is not { Leash: false } hold || hold.Away && hold.Weight <= 0) continue;
+                var free = holdPoses.LeftFree(who, side, hold);
+                if(!free.Owner) owner?.ArmWaiting(side, true);
                 // On the first frame UpdatePartners hasn't made the answering hand yet.
-                if(!hold.Partner && !hold.Releasing && !hold.Away && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand &&
+                if(!free.Other && !hold.Partner && !hold.Releasing && !hold.Away && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand &&
                     handBodies.TryGetValue(hold.Actor, out var other)) other.ArmWaiting(ZoneDef.HandSideOf(hold.Zone), true);
             }
         }
