@@ -361,5 +361,47 @@ internal static unsafe class Program {
         Took("your arms known");
         for(var i = 0; i < 100; i++) { h.Call("propHands.RpTrack", me, false); times.Add(Ms(1, Pose)); }
         Took("props posed, nothing held");
+        Moved();
+    }
+
+    // A hand on the move over a table's edge, up a wall and along a rail, jumping once and let go of halfway through.
+    private static void Moved() {
+        h.Call("propHands.RpTrack", me, false);
+        var hands = h.Call("HandBody", me);
+        var pose = Headless.View(Pointer.Box(Body.Pose, typeof(hkaPose*)));
+        var leans = (IDictionary)h.Get("leans.resting|leans")!;
+        var body = ((IDictionary)h.Get("standing.leanBodies")!)[me]!;
+        void Put(object on, string name, object to) => Headless.Field(on.GetType(), name)!.SetValue(on, to);
+        foreach(var fps in new[] { 30, 60, 144 }) for(var side = 0; side < 2; side++) {
+            var shoulder = (Vector3)Of(Arms[Key(side)]!, "Shoulder");
+            float dt = 1f / fps, outward = side == 0 ? 1 : -1;
+            h["lastDt"] = dt;
+            foreach(var (what, up, keep) in new[] { ("a table", Vector3.UnitY, .24f), ("a deep table", Vector3.UnitY, .6f), ("a wall", -Vector3.UnitZ, .4f) }) {
+                object lean = Headless.New("LeanHand", ("Out", up), ("Way", Vector3.UnitZ), ("Keep", keep));
+                leans[Key(side)] = lean;
+                for(var i = 0; i <= 3 * fps; i++) {
+                    var t = (float)i / fps;
+                    var wrist = shoulder + new Vector3(outward * .12f * MathF.Sin(3 * t), -.05f + .10f * MathF.Sin(1.7f * t), .25f + .18f * MathF.Cos(2.2f * t) + (t is > 1 and < 1.4f ? .05f : 0));
+                    Put(lean, "At", Stood + wrist - up * .09f);
+                    if(t > 2.5f) Put(lean, "Going", true);
+                    var pole = (Vector3)h.Call("LeanElbow", me, side, hands, pose, wrist, -Vector3.UnitY)!;
+                    if(i % (fps / 10) == 0) Console.WriteLine($"MOVED elbow {what} {fps} {side} {t:0.00}: {pole.X:0.00000} {pole.Y:0.00000} {pole.Z:0.00000}");
+                }
+            }
+            foreach(var (what, thick, up, at) in new[] { ("a table", 0f, Vector3.UnitY, new Vector3(0, -.45f, .40f)), ("a wall", 0f, -Vector3.UnitZ, new Vector3(0, .05f, .32f)), ("a rail", .02f, Vector3.UnitY, new Vector3(.05f, -.2f, .30f)) }) {
+                object lean = Headless.New("LeanHand", ("At", Stood + shoulder + at), ("Wrist", Stood + shoulder + at + up * .03f), ("Out", up), ("Way", Vector3.UnitZ), ("Keep", .5f), ("Thick", thick), ("Along", Vector3.UnitX));
+                leans[Key(side)] = lean;
+                for(var i = 0; i <= 4 * fps; i++) {
+                    var t = (float)i / fps;
+                    var spot = (Vector3)Of(lean, "At");
+                    if(i % (fps / 10) == 0) Console.WriteLine($"MOVED slide {what} {fps} {side} {t:0.00}: {spot.X:0.00000} {spot.Y:0.00000} {spot.Z:0.00000}");
+                    // (away along the rail and back, the body with it)
+                    Body.Skeleton->Transform.Position = Stood + new Vector3(thick > 0 ? -.45f * MathF.Sin(MathF.Min(t, 3) * MathF.PI / 3) : 0, 0, 0);
+                    h.Call("standing.LeanSlides", me, body, thick > 0 ? 0f : MathF.Min(1, MathF.Max(0, 1.5f * MathF.Sin(MathF.Min(t, 3) * MathF.PI / 3))), dt);
+                }
+            }
+            Body.Skeleton->Transform.Position = Stood;
+            leans.Clear();
+        }
     }
 }
