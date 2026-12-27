@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using SlappyProps;
 
 namespace GrabbySlappy;
@@ -17,27 +18,21 @@ internal static partial class GripWork {
             // under it, up its back: the fingers spread behind, the thumb over its lower edge, in the fold
             for(var f = 1; f < 5; f++) RpSetFinger(shape, hand, f, f switch { 1 => 3, 2 => 1, 3 => 2, _ => 5 }, 10 + f, 16 + f, f switch { 1 => 13, 2 => 4, 3 => -5, _ => -15 });
             var at = new Vector3(knuckles.X * .80f + how.OverY * metre, knuckles.Y + skin * 1.02f + how.OverX * metre, knuckles.Z + .02f);
-            var thumb = RpThumbTo(hand, new Vector3(at.X - .008f * metre, at.Y + .0135f * metre + skin * .9f, at.Z + .10f), -Vector3.UnitY);
-            RpSetThumb(shape, hand, thumb.First, thumb.Second, -Vector3.UnitY);
+            RpSetThumb(shape, HandShapes.ThumbTo(hand[0], new Vector3(at.X - .008f * metre, at.Y + .0135f * metre + skin * .9f, at.Z + .10f), -Vector3.UnitY));
             return new RpGripped(how, shape, at, Vector3.UnitX, Vector3.UnitZ) { Press = -Vector3.UnitY };
         }
         if(how.Pose == 1) {
             // flat on the front of it
             for(var f = 1; f < 5; f++) RpSetFinger(shape, hand, f, 3, 8 + 2 * f, 14 + 3 * f, f switch { 1 => 8, 2 => 2, 3 => -3, _ => -9 });
-            var thumb = RpThumbTo(hand, new Vector3(hand.Root[0].X + .42f, skin * .95f, hand.Root[0].Z + .42f), Vector3.UnitY);
-            RpSetThumb(shape, hand, thumb.First, thumb.Second, Vector3.UnitY);
+            RpSetThumb(shape, HandShapes.ThumbTo(hand[0], new Vector3(hand.Root[0].X + .42f, skin * .95f, hand.Root[0].Z + .42f), Vector3.UnitY));
             return new RpGripped(how, shape, new Vector3(1.0f, knuckles.Y + skin * 1.02f + .11f + half, knuckles.Z - .05f), Vector3.UnitZ, Vector3.UnitY);
         } else {
             // hooked under its lower edge, the palm along the front of it
             var edge = float.MaxValue; for(var f = 1; f < 5; f++) edge = MathF.Min(edge, hand.Root[f].X + hand.Part[f, 0]); edge -= skin * 1.02f;
             var low = knuckles.Y + skin * 1.02f + .13f; var thick = 2 * half;
-            for(var f = 1; f < 5; f++) {
-                // (past the edge, across it, and up its other side if it's thin enough for that)
-                var past = hand.Root[f].X + hand.Part[f, 0]; var a = f == 4 ? 4f : 2f; var over = hand.Part[f, 1] - thick - (low - hand.Root[f].Y); var b = MathF.Min(94, 80 + 20 * (past - edge)); var c = over > skin * .6f ? 168f : 98 + 40 * Math.Clamp(1 + over / .35f, 0, 1);
-                RpSetFinger(shape, hand, f, a, b, c, f switch { 1 => 3, 2 => 1, 3 => -1, _ => -4 });
-            }
-            var thumb = RpThumbTo(hand, new Vector3(hand.Root[0].X + .46f, skin * .95f + .02f, hand.Root[0].Z + .34f), Vector3.UnitY);
-            RpSetThumb(shape, hand, thumb.First, thumb.Second, Vector3.UnitY);
+            // (past the edge, across it, and up its other side if it's thin enough for that)
+            for(var f = 1; f < 5; f++) RpSetFinger(shape, hand, f, HandShapes.Hook(hand[f], new(edge, low), thick, skin, f == 4 ? 4 : 2, f switch { 1 => 3, 2 => 1, 3 => -1, _ => -4 }));
+            RpSetThumb(shape, HandShapes.ThumbTo(hand[0], new Vector3(hand.Root[0].X + .46f, skin * .95f + .02f, hand.Root[0].Z + .34f), Vector3.UnitY));
             return new RpGripped(how, shape, new Vector3(edge - how.Cone * metre, low + half, knuckles.Z), Vector3.UnitZ, Vector3.UnitY);
         }
     }

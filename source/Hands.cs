@@ -918,13 +918,8 @@ internal sealed class HandPlans(Settings config, Holds holds, HandPreviewPlan pr
         distance = Vector3.Distance(shoulder, local);
         // a little slack: the palm sits past the wrist - and as far past your arm's length as a held spot can get before
         // the hand lets go (a hair less, so it doesn't take hold and let go straight away): grabbing reaches as far as holding
-        if(distance <= reach * GrabStretch + 0.06f) return true;
-        // (out of the arm's reach as you stand - but the legs take you to it: stepped in, crouched, down on the knees - KissLegs.cs;
-        // anything from the floor up to as high as the hand goes, not much more than half your height off)
-        if(!config.GrabCrouchOn || SelfRiding()) return false;
-        var size = shoulder.Y / 1.29f;
-        var flat = MathF.Sqrt(local.X * local.X + local.Z * local.Z);
-        return size > 0.1f && local.Y > -0.15f * size && local.Y < shoulder.Y + reach && flat <= reach * 0.9f + 0.35f * size;   // (bowed over, down on the knees: that much further forward - nobody's slid over to it)
+        // (out of it as you stand, the legs take you to it: stepped in, crouched, down on the knees - KissLegs.cs. Nobody's slid over to it)
+        return BodyReach.InReach(shoulder, reach, local, GrabStretch, 0.06f, legs: config.GrabCrouchOn && !SelfRiding());
     }
 
     /// <summary>How far past your arm's length you can take hold (times its length): the let-go distance, a hair less.</summary>

@@ -99,38 +99,20 @@ internal sealed partial class Leading {
     /// <summary>How far apart (centre to centre) two holding hands should stand at most: with a big height gap, closer -
     /// so the smaller one's arm goes up at an angle to the taller one's hanging hand, instead of straight out sideways.
     /// No limit (MaxValue) when they're about the same size.</summary>
-    private float CloserApart(nint me, int mySide, nint other, int otherSide) {
-        if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out _) ||
-           !ShoulderNow(other, otherSide, out var otherShoulder, out var otherArm, out _)) return float.MaxValue;
-        if(!Root(me, out var myCentre, out _, out _) || !Root(other, out var otherCentre, out _, out _)) return float.MaxValue;
-        var meSmall = myArm <= otherArm;
-        var (shoulderA, armA, centreA) = meSmall ? (myShoulder, myArm, myCentre) : (otherShoulder, otherArm, otherCentre);
-        var (shoulderB, armB, centreB) = meSmall ? (otherShoulder, otherArm, otherCentre) : (myShoulder, myArm, myCentre);
-        // the taller one's hand at its lowest (arm hanging) against where the smaller one's would sit relaxed
-        var lowest = shoulderB.Y - 0.96f * armB;
-        if(lowest <= shoulderA.Y - 0.55f * armA) return float.MaxValue;
-        // the smaller one's hand up there: reaching out only part of what its arm could, the rest of it going up
-        var reach = 0.92f * armA;
-        var rise = Math.Clamp(lowest - shoulderA.Y, -reach, reach);
-        var outSmall = MathF.Sqrt(MathF.Max(reach * reach - rise * rise, 0)) * 0.6f;
-        var outTall = 0.12f * armB;
-        static float Width(Vector3 shoulder, Vector3 centre) => new Vector2(shoulder.X - centre.X, shoulder.Z - centre.Z).Length();
-        return MathF.Max(Width(shoulderA, centreA) + outSmall + outTall + Width(shoulderB, centreB), 0.3f);
-    }
+    private float CloserApart(nint me, int mySide, nint other, int otherSide) =>
+        HoldsWith(me, mySide) is { } mine && HoldsWith(other, otherSide) is { } theirs && BodyReach.ApartAtMost(mine, theirs) is { } most ? MathF.Max(most, 0.3f) : float.MaxValue;
 
     /// <summary>How far apart two holding hands stand comfortably: shoulder to shoulder, each arm hanging out a little
     /// (not stretched out straight to reach) - by their own sizes.</summary>
     internal float NaturalApart(nint me, int mySide, nint other, int otherSide) {
-        if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out _) ||
-           !ShoulderNow(other, otherSide, out var otherShoulder, out var otherArm, out _)) return float.MaxValue;
-        if(!Root(me, out var myCentre, out _, out _) || !Root(other, out var otherCentre, out _, out _)) return float.MaxValue;
+        if(HoldsWith(me, mySide) is not { } mine || HoldsWith(other, otherSide) is not { } theirs) return float.MaxValue;
         // (arms round each other - /slappy cpose: close, as it was solved - HoldPoses.cs)
-        var close = holdPoses.Apart(me, other, myArm, otherArm, holds.FacingPair(me, other));   // (face to face too, its own ways)
-        if(close > 0) return Math.Clamp(close, 0.12f, 0.95f);
-        static float Width(Vector3 shoulder, Vector3 centre) => new Vector2(shoulder.X - centre.X, shoulder.Z - centre.Z).Length();
-        // (each hand ~25 degrees out from hanging straight down)
-        return Math.Clamp(Width(myShoulder, myCentre) + Width(otherShoulder, otherCentre) + 0.42f * (myArm + otherArm), 0.4f, 0.95f);
+        var close = holdPoses.Apart(me, other, mine.Length, theirs.Length, holds.FacingPair(me, other));   // (face to face too, its own ways)
+        return close > 0 ? Math.Clamp(close, 0.12f, 0.95f) : Math.Clamp(BodyReach.ApartFor(mine, theirs), 0.4f, 0.95f);
     }
+
+    private HoldingArm? HoldsWith(nint who, int side) =>
+        ShoulderNow(who, side, out var shoulder, out var arm, out _) && Root(who, out var centre, out _, out _) ? new(shoulder, centre, arm) : null;
 }
 
 internal sealed partial class Holds {

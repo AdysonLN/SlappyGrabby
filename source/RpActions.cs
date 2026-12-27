@@ -370,7 +370,7 @@ public sealed partial class PropScene
             if(!p.Uncapped&&(p.Rig.Tab.Length>0||Crowned(p)))Hear(j,6,age-.25f,p.Rig.Tab.Length>0?"can":"pop",p.Grip.At);
             if(!p.Uncapped&&age>.5f&&(p.Rig.Tab.Length>0||Crowned(p))){p.Uncapped=true;if(Crowned(p))p.Open=1;}p.Tilt=j.Sips.Tilt;
             // (a head that's down already comes up as much further)
-            head=Math.Clamp(j.Sips.Head-(MathF.Asin(Math.Clamp(forward.Y,-.9f,.9f))-p.Leant),0,42*MathF.PI/180);
+            head=Ape.Posing.HeadSolver.PitchNeeded(j.Sips.Head,forward,p.Leant,42*MathF.PI/180);
             if(j.Sips.Done){j.Left=true;j.LeftAt=age;}
         }
         else{p.AtLips=false;p.Away=1-Ease((age-j.LeftAt)/DrinkBack);p.Open=p.Uncapped?1:1-Ease((age-j.LeftAt-.35f)/.22f);}
