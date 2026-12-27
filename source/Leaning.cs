@@ -4,6 +4,7 @@ using System.Numerics;
 using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+using ApeReach = Ape.Posing.BodyReach;
 
 namespace GrabbySlappy;
 
@@ -164,13 +165,10 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
 
     private static readonly string[] KissChain = { "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_kubi", "j_kao" };
     private static readonly float[] KissMost = { 32f, 32f, 32f, 40f, 36f };   // (how far each of those may bend for it, degrees)
-    private readonly int[] chain = new int[5];
-    private readonly float[] used = new float[5];
+    private MotionTransform[] model = [];
     private DateTime farLogged;
     private readonly Dictionary<int, hkQsTransformf> before = new();
     private readonly HashSet<int> touched = new();
-    private float firstMost = 32f;   // (how far the bottom of the back may bend: more, down on the knees)
-    private float amount = 1f;   // (how much of what each joint may bend this one's given: the one who's kissed leans in less)
 
     /// <summary>Why the last lean came to nothing.</summary>
     internal string Miss { get; private set; } = "";
@@ -190,16 +188,10 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         var goal = Vector3.Transform(lean.At - rootAt, toMine) / rootScale;   // (the spot, in this one's own axes)
         var facing = lean.Facing == Vector3.Zero ? Vector3.Zero : Vector3.Transform(lean.Facing, toMine);
         if(!float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) { Miss = "the spot not finite"; return false; }
-        amount = Math.Clamp(lean.Amount, 0f, 1f);
 
         var body = HandBody(actor);
-        BoneIndex(body, pose, "j_kao");   // (first: a new skeleton forgets what was written on the old one)
-        for(var j = 0; j < KissChain.Length; j++) {
-            chain[j] = BoneIndex(body, pose, KissChain[j]);
-            if(chain[j] < 0) { Miss = "no " + KissChain[j]; return false; }
-            used[j] = 0f;
-        }
-        var head = chain[^1];
+        foreach(var bone in KissChain) if(BoneIndex(body, pose, bone) < 0) { Miss = "no " + bone; return false; }
+        var head = BoneIndex(body, pose, "j_kao");
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));
         if(count <= 0 || count > 4096 || head >= count) { Miss = "bad bone count"; return false; }
         var unit = KissUnit(body, pose, count);
@@ -246,7 +238,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         leanPhase = time("lean: 2 legs");
         // the legs first: stepped in, knees bent - or down on both knees, sat back as far as the spot's low (KissLegs.cs);
         // not for someone carried or carrying (their body's somewhere else already)
-        firstMost = KissMost[0];
+        var firstMost = KissMost[0];   // (how far the bottom of the back may bend: more, down on the knees)
         var onLegs = false;
         var armsKissHang = 1f;   // (folded forward by hand: the arms go with the body, by that much)
         var lickReach = 1f;      // (a lick: how far the back's reach for her has eased in yet - LickLean)
@@ -287,46 +279,34 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         }
         leanPhase.Dispose();
         leanPhase = time("lean: 3 reach, head");
-        var aim = Vector3.Lerp(from, goal - hipsToGo - facing * (0.003f * unit), w);   // (the lips on the skin, pressed in a hair - eased there)
-
+        goal -= hipsToGo + facing * (0.003f * unit);   // (the lips on the skin, pressed in a hair)
+        // (how much of what each joint may bend this one's given: the one who's kissed leans in less)
+        var bend = Math.Clamp(lean.Amount, 0f, 1f) * w;
+        var lipsOff = Vector3.Transform(lips, Quaternion.Inverse(restHead));   // (in the head joint's own axes)
         // (a lick, Oral.cs: a lean of its own instead)
-        var lick = lean.Lick;
-        if(lick) LickLean(actor, body, pose, head, restHead, lips, aim, w, Vector3.Transform(lean.Nod, toMine) / rootScale, lean.Sway, lickReach);
-        if(!lick) for(var pass = 0; pass < 4; pass++) Reach(body, pose, head, restHead, lips, aim, w, KissChain.Length, pass < 3 ? 0.4f : 1f, 0f);
-        // the head turned so the mouth faces the skin - never round by more than 35 degrees - then the back and the
-        // neck take the lips back onto the spot
-        if(!lick && KissMouth(pose, head, restHead, lips, out _, out var looks) && Read(pose, head, out var headPivot, out _)) {
-            var turn = Quaternion.Identity;
-            if(facing != Vector3.Zero) {
-                var onto = -Vector3.Normalize(facing);
-                var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(looks), onto), -1f, 1f));
-                const float most = 35f * MathF.PI / 180f;
-                if(angle > 0.02f && float.IsFinite(angle)) turn = Quaternion.Slerp(Quaternion.Identity, FromTo(looks, onto), w * MathF.Min(1f, most / angle));
-            }
-            // the kissing itself: the head rolled side to side (and turned a little with it), nodded up and down - on
-            // the spot: the lips are put back on it after
-            if(lean.Tilt != Vector2.Zero) {
-                var forward = SafeNormal(Vector3.Transform(looks, turn), Vector3.UnitZ);
-                var right = SafeNormal(Vector3.Cross(Vector3.UnitY, forward), Vector3.UnitX);
-                const float degree = MathF.PI / 180f;
-                var about = Quaternion.CreateFromAxisAngle(forward, lean.Tilt.X * w * degree) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, lean.Tilt.X * 0.35f * w * degree) *
-                    Quaternion.CreateFromAxisAngle(right, lean.Tilt.Y * w * degree);
-                turn = Quaternion.Normalize(about * turn);
-            }
-            if(turn != Quaternion.Identity && float.IsFinite(turn.W) && float.IsFinite(turn.X)) {
-                RotateSubtree(body, pose, head, headPivot, turn, touched);
-                for(var pass = 0; pass < 3; pass++) Reach(body, pose, head, restHead, lips, aim, w, KissChain.Length - 1, pass < 2 ? 0.5f : 1f, AfterTurn);
-                if(lean.Blend > 0f && KissMouth(pose, head, restHead, lips, out var after, out _))
-                    Meet(body, pose, after, aim, w, lean.Blend);
-            }
+        if(lean.Lick) LickLean(actor, body, pose, head, restHead, lips, unit, new(ReachPoint.HeadPoint, Vector3.Lerp(from, goal, w), lipsOff) { Weight = Math.Clamp(lickReach, 0f, 1f), Bow = 0f }, w, bend,
+            Vector3.Transform(lean.Nod, toMine) / rootScale, lean.Sway);
+        else {
+            // The head's turned so the mouth faces the skin, then the back and the neck take the lips back onto the spot. The kissing
+            // itself, on it: rolled side to side (and turned a little with it), nodded up and down.
+            Span<BackJoint> joints = stackalloc BackJoint[ApeReach.BackMoves];
+            for(var j = 0; j < joints.Length; j++) joints[j] = new((j == 0 ? firstMost : KissMost[j]) * Degree * bend, Extra: AfterTurn * Degree * bend);
+            joints[^1] = joints[^1] with { Extra = HeadRound * Degree };
+            Bend(body, pose, unit, new(ReachPoint.HeadPoint, goal, lipsOff, -facing) {
+                Weight = Math.Clamp(w, 0f, 1f), Tilt = new Vector3(lean.Tilt.X * .35f, lean.Tilt.Y, lean.Tilt.X) * (w * Degree), Meet = lean.Blend, Bow = 0f
+            }, joints);
         }
         leanPhase.Dispose();
         leanPhase = time("lean: 4 rock, arms");
-        // (a bob: all of the above for the middle of it, the face down the shaft - then the body rocked for where it is now)
-        if(!lick && lean.Stroke != Vector3.Zero) BobRock(body, pose, head, restHead, lips, Vector3.Transform(lean.Stroke, toMine) / rootScale * w);
-
-        if(hasLeft && !holding[0] && Read(pose, armLeft, out var leftAt, out var leftNow)) RotateSubtree(body, pose, armLeft, leftAt, Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(armLeftWas * Quaternion.Inverse(leftNow)), armsKissHang), touched);
-        if(hasRight && !holding[1] && Read(pose, armRight, out var rightAt, out var rightNow)) RotateSubtree(body, pose, armRight, rightAt, Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(armRightWas * Quaternion.Inverse(rightNow)), armsKissHang), touched);
+        // (a bob: all of the above for the middle of it, the face down the shaft - then the body rocked for where it is now: in a straight
+        // line, the head turned back as it was - slid along the shaft, not nodded)
+        Span<ReachMove> moves = stackalloc ReachMove[ApeReach.BackMoves];
+        if(!lean.Lick && lean.Stroke != Vector3.Zero) {
+            var now = StanceReach.Read(body, pose, ref model);
+            now.Put(moves[..ApeReach.Rock(now.Frame(MotionTransform.Identity, unit), Vector3.Transform(lean.Stroke, toMine) / rootScale * w, KissBobBendShare, KissBobBendMost * Degree, KissBobKnee, moves)], touched);
+        }
+        var after = StanceReach.Read(body, pose, ref model);
+        after.Put(moves[..ApeReach.RestoreArms(after.Frame(MotionTransform.Identity, unit), hasLeft && !holding[0] ? armLeftWas : null, hasRight && !holding[1] ? armRightWas : null, armsKissHang, moves)], touched);
         // (the holding hands: the body's leant away from under them - each arm bent and swung to put its palm back where it
         // was, the hand turned back as it was, the palm put back once more)
         for(var side = 0; side < 2; side++) {
@@ -356,203 +336,52 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         return float.IsFinite(at.X) && float.IsFinite(at.Y) && float.IsFinite(at.Z);
     }
 
-    private const float AfterTurn = 10f;   // (degrees the back and neck have in reserve to put the lips back after the head turns)
+    private const float Degree = MathF.PI / 180f;
+    private const float HeadRound = 35f, AfterTurn = 10f;   // (degrees: the head turned to the skin by no more; and what the back and neck have in reserve to put the lips back after it turns)
 
-    private float Room(int j, float w, float extra, ReadOnlySpan<float> most = default) =>
-        ((!most.IsEmpty ? most[j] : j == 0 ? firstMost : KissMost[j]) + extra) * amount * w * MathF.PI / 180f - used[j];
-
-    /// <summary>One pass up the back to the head: each joint turned a share of what would put the lips on the spot -
-    /// as far as it's still got room to bend (<paramref name="most"/>: how far each may, degrees - else as a kiss has it).</summary>
-    private void Reach(Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, Vector3 aim, float w, int joints, float share, float extra, ReadOnlySpan<float> most = default) {
-        for(var j = 0; j < joints; j++) {
-            if(!Read(pose, chain[j], out var pivot, out _) || !KissMouth(pose, head, restHead, lips, out var mouth, out _)) return;
-            Vector3 a = mouth - pivot, b = aim - pivot;
-            if(a.LengthSquared() < 1e-8f || b.LengthSquared() < 1e-8f) continue;
-            var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(a), Vector3.Normalize(b)), -1f, 1f));
-            var step = MathF.Min(angle * share, Room(j, w, extra, most));
-            if(!(step > 0.0005f) || !float.IsFinite(angle) || angle < 1e-5f) continue;
-            var turn = Quaternion.Slerp(Quaternion.Identity, FromTo(a, b), step / angle);
-            if(!float.IsFinite(turn.W) || !float.IsFinite(turn.X)) continue;
-            RotateSubtree(body, pose, chain[j], pivot, turn, touched);
-            used[j] += step;
-        }
-    }
-
-    // Turning the face can leave the mouth short along the neck. Use the bend left there
-    // to set the distance from the waist, then swing from the waist to meet the other mouth.
-    private void Meet(Body body, hkaPose* pose, Vector3 mouth, Vector3 aim, float w, float blend) {
-        if(!Read(pose, chain[0], out var low, out _) || !Read(pose, chain[3], out var neck, out _) ||
-           !TwoBone.InPlane(low, neck, mouth, aim, out var bend, out _)) return;
-        Quaternion Within(Quaternion turn, int j) {
-            var room = Room(j, w, AfterTurn);
-            var angle = 2f * MathF.Acos(Math.Min(MathF.Abs(turn.W), 1f));
-            if(!(room > 0f && angle > .0005f)) return Quaternion.Identity;
-            return Quaternion.Slerp(Quaternion.Identity, turn, MathF.Min(w, room / angle) * blend);
-        }
-        bend = Within(bend, 3);
-        RotateSubtree(body, pose, chain[3], neck, bend, touched);
-        var from = neck + Vector3.Transform(mouth - neck, bend);
-        var swing = Within(TwoBone.Between(from - low, aim - low), 0);
-        RotateSubtree(body, pose, chain[0], low, swing, touched);
+    /// <summary>The back, the neck and the head bent for the lips, each as far as it may.</summary>
+    private void Bend(Body body, hkaPose* pose, float unit, in ReachGoal goal, ReadOnlySpan<BackJoint> joints) {
+        var now = StanceReach.Read(body, pose, ref model);
+        Span<ReachMove> moves = stackalloc ReachMove[ApeReach.BackMoves];
+        Span<ReachMiss> misses = stackalloc ReachMiss[1];
+        now.Put(moves[..ApeReach.BendBack(now.Frame(MotionTransform.Identity, unit), [goal], moves, misses, joints)], touched);
     }
 
     private const float KissLickNodMost = 15f;                  // (a lick's nod: the neck's and the head's turn for it at most, degrees, each)
     private const float KissBobBendShare = 0.5f, KissBobBendMost = 12f;   // (a bob: how much of the bend a straight line needs the top of the back takes, and at most either way of the middle, degrees)
     private const float KissBobKnee = 0.04f;   // (...how near all the way straight (m short of it) it starts easing toward straight instead)
 
-    /// <summary>A bob's stroke (To, after the lips are on its middle): the body rocked forward or back from the bottom
-    /// of the back, and the top of the back bent a little with it, till the lips have moved <paramref name="by"/> (this
-    /// one's own axes) - in a straight line, the head turned back each time as it was: slid along the shaft, not nodded.</summary>
-    private void BobRock(Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, Vector3 by) {
-        if(by.LengthSquared() < 1e-8f) return;
-        int bottom = chain[0], top = chain[2];
-        if(!Read(pose, bottom, out var low, out _) || !Read(pose, top, out var high, out _) || !Read(pose, head, out var headAt, out var headWas)) return;
-        // (the head's turned back as it was after: the lips go as its pivot does - so it's the pivot that's moved by it)
-        var target = headAt + by;
-        // (a turn at the bottom of the back alone swings the head round it - on an arc, off the line: the top of the back
-        // bent first, as much as puts the head as far from the bottom as the spot is, then the bottom turned to it)
-        // (bent about the body's own left - hip to hip: forward and back only, never sideways, and the same way round
-        // through straight; the bend as an angle all the way round it: under 180 curled forward, over it arched back)
-        if(!Read(pose, BoneIndex(body, pose, "j_asi_a_l"), out var hipLeft, out _) || !Read(pose, BoneIndex(body, pose, "j_asi_a_r"), out var hipRight, out _)) return;
-        var axis = -SafeNormal(hipLeft - hipRight, Vector3.UnitX);
-        Vector3 down = low - high, up = headAt - high;
-        down -= axis * Vector3.Dot(down, axis);
-        up -= axis * Vector3.Dot(up, axis);
-        float lower = down.Length(), upper = up.Length();
-        if(lower < 1e-3f || upper < 1e-3f) return;
-        var now = MathF.Atan2(Vector3.Dot(axis, Vector3.Cross(down, up)), Vector3.Dot(down, up));
-        if(now < 0f) now += 2f * MathF.PI;
-        var toTarget = target - low;
-        toTarget -= axis * Vector3.Dot(toTarget, axis);
-        var toHead = headAt - low;
-        toHead -= axis * Vector3.Dot(toHead, axis);
-        // (how far open the back is for a reach - near all the way straight, eased toward it and never quite: the last of
-        // straightening takes a big turn for a little reach, which jumped with every wobble at the deep end of a stroke)
-        float longest = lower + upper, shortest = MathF.Abs(lower - upper), knee = MathF.Min(KissBobKnee, 0.25f * longest);
-        float OpenFor(float reach) {
-            if(reach > longest - knee) reach = longest - knee * MathF.Exp(-(reach - (longest - knee)) / knee);
-            reach = MathF.Max(reach, shortest);
-            return MathF.Acos(Math.Clamp((lower * lower + upper * upper - reach * reach) / (2f * lower * upper), -1f, 1f));
-        }
-        // (opened by as much more as the spot's further off than the head is now - none in the bob's middle; arched back: the
-        // other way round)
-        var want = OpenFor(toTarget.Length()) - OpenFor(toHead.Length());
-        if(now > MathF.PI) want = -want;
-        // (...only a share of it, smoothly through the stroke, and never more than a little either way of how the lean left
-        // it: the back not curled and arched for it - what's left, the shaft bends to)
-        var change = Math.Clamp(want * KissBobBendShare, -KissBobBendMost * MathF.PI / 180f, KissBobBendMost * MathF.PI / 180f);
-        if(MathF.Abs(change) > 1e-5f && float.IsFinite(change)) {
-            var bend = Quaternion.CreateFromAxisAngle(axis, change);
-            if(float.IsFinite(bend.W) && float.IsFinite(bend.X)) RotateSubtree(body, pose, top, high, bend, touched);
-        }
-        if(!Read(pose, head, out headAt, out _)) return;
-        Vector3 from = headAt - low, to = target - low;
-        if(from.LengthSquared() > 1e-6f && to.LengthSquared() > 1e-6f) {
-            var swing = FromTo(from, to);
-            if(float.IsFinite(swing.W) && float.IsFinite(swing.X)) RotateSubtree(body, pose, bottom, low, swing, touched);
-        }
-        if(!Read(pose, head, out headAt, out var headNow)) return;
-        var back = Quaternion.Normalize(headWas * Quaternion.Inverse(headNow));
-        if(float.IsFinite(back.W) && float.IsFinite(back.X)) RotateSubtree(body, pose, head, headAt, back, touched);
-    }
-
-    /// <summary>How far a turn is pitched about an axis (radians, the twist part of it: a positive one as
-    /// CreateFromAxisAngle(axis, +) turns).</summary>
-    internal static float PitchAbout(Quaternion q, Vector3 axis) {
-        if(q.W < 0f) q = Quaternion.Negate(q);
-        return 2f * MathF.Atan2(q.X * axis.X + q.Y * axis.Y + q.Z * axis.Z, q.W);
-    }
-
     /// <summary>A lick's lean (a <see cref="Lean.Lick"/>): the body put in the lick's shape - the back bowed forward,
     /// the neck and the head bent back - then the back alone, a little either way of that, puts the lips on the spot; last
     /// the lick itself: the neck and the head nodded, the lips slid by <paramref name="nod"/> (this one's own axes) along
     /// her skin, kept as far off it as the spot is - the body rocked a little under it by <paramref name="sway"/> (degrees).
-    /// <paramref name="reach"/>: how far the back's reach for the spot has eased in yet (0..1 - none till they're nearly
-    /// down on their knees).</summary>
-    private void LickLean(nint actor, Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, Vector3 aim, float w, Vector3 nod, float sway, float reach) {
-        const float deg = MathF.PI / 180f;
-        // (pitched about the body's own left - hip to hip: not turned or rolled with it; a positive turn tips the top of the
-        // body toward its front, as the legs' hinge does)
-        if(!Read(pose, BoneIndex(body, pose, "j_asi_a_l"), out var hipLeft, out _) || !Read(pose, BoneIndex(body, pose, "j_asi_a_r"), out var hipRight, out _)) return;
-        var left = SafeNormal(hipLeft - hipRight, Vector3.UnitX);
-        // the shape: each joint pitched to it against its rest - whatever the animation had pitched it (an idle tips the neck
-        // forward) undone as far as the lick's on; its roll and turn left as they are. Pitched now: the joint's turn against
-        // what it'd be at its rest under its parent as that is now (model space: joint · rest⁻¹ · parent⁻¹), its twist about
-        // the body's left. The hips' share less what the legs' hinge has tipped them already (that's eased in by itself)
-        var hinged = scene.Stances.Of(actor) is { } down && down.DoneFrame == renderFrame ? down.HingeDone / deg : 0f;
-        var parents = pose->Skeleton->ParentIndices;
-        var reference = pose->Skeleton->ReferencePose;
-        for(var j = 0; j < KissChain.Length; j++) {
-            var index = chain[j];
-            if(index < 0 || index >= parents.Length || index >= reference.Length || parents[index] < 0) continue;
-            if(!Read(pose, index, out var pivot, out var jointTurn) || !Read(pose, parents[index], out _, out var parentTurn)) continue;
-            var restLocal = reference[index].Rotation;
-            var off = Quaternion.Normalize(jointTurn * Quaternion.Inverse(new Quaternion(restLocal.X, restLocal.Y, restLocal.Z, restLocal.W)) * Quaternion.Inverse(parentTurn));
-            var now = PitchAbout(off, left) / deg;
-            if(!float.IsFinite(now)) now = 0f;
-            var by = (KissLickAngles[j] - now) * w;
-            // (the hinge counts toward a forward bow - never bent back past the animation's for it)
-            if(j == 0 && by > 0f) by = MathF.Max(by - hinged, 0f);
-            if(MathF.Abs(by) < 0.01f) continue;
-            var turn = Quaternion.CreateFromAxisAngle(left, by * deg);
-            if(float.IsFinite(turn.W) && float.IsFinite(turn.X)) RotateSubtree(body, pose, index, pivot, turn, touched);
+    /// </summary>
+    /// <param name="spot">The lips' spot. Its weight: how far the back's reach for it has eased in yet - none till they're nearly down on their
+    /// knees: the body goes down in its shape, not tipped over at her from half stood.</param>
+    private void LickLean(nint actor, Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, float unit, in ReachGoal spot, float w, float bend, Vector3 nod, float sway) {
+        // (the hips' share less what the legs' hinge has tipped them already: that's eased in by itself)
+        var hinged = scene.Stances.Of(actor) is { } down && down.DoneFrame == renderFrame ? down.HingeDone : 0f;
+        Span<BackJoint> joints = stackalloc BackJoint[ApeReach.BackMoves];
+        Span<float> shape = stackalloc float[ApeReach.BackMoves];
+        for(var j = 0; j < joints.Length; j++) {
+            joints[j] = new(KissLickSlack[j] * Degree * bend);
+            shape[j] = KissLickAngles[j] * Degree;
         }
-        // the lips onto the spot: the back alone, each joint at most the slack off its shape (used: none of it yet) -
-        // the bottom of it first, the face kept up. Getting down: none of it till
-        // nearly there, then eased in - the lips taken from where the shape has them toward the spot by reach, not
-        // lunged at her as far as the slack lets (the body goes down in its shape, not tipped over at her from half stood)
-        var to = KissMouth(pose, head, restHead, lips, out var shaped, out _) ? Vector3.Lerp(shaped, aim, Math.Clamp(reach, 0f, 1f)) : aim;
-        for(var pass = 0; pass < 4; pass++) Reach(body, pose, head, restHead, lips, to, w, 1, pass < 3 ? 0.5f : 1f, 0f, KissLickSlack);
-        for(var pass = 0; pass < 3; pass++) Reach(body, pose, head, restHead, lips, to, w, 3, pass < 2 ? 0.5f : 1f, 0f, KissLickSlack);
+        var now = StanceReach.Read(body, pose, ref model);
+        ApeReach.ShapeBack(now.Frame(MotionTransform.Identity, unit), shape, w, joints, hinged);
+        Bend(body, pose, unit, spot, joints);
         // a little of the lick in the body, as the reference rocks: the bottom of the back tipped back toward the top of each
         // lick and in toward the bottom of it, the middle and the top of the back half that each the other way - the chest
         // moved, not tipped; the lips a little off her at the top, a little in at the bottom. Getting down: none of it yet
-        var rock = sway * w * Math.Clamp(reach, 0f, 1f);
-        if(MathF.Abs(rock) > 0.001f)
-            for(var j = 0; j < 3; j++) {
-                if(chain[j] < 0 || !Read(pose, chain[j], out var rockAt, out _)) continue;
-                var turn = Quaternion.CreateFromAxisAngle(left, (j == 0 ? -rock : 0.5f * rock) * deg);
-                if(float.IsFinite(turn.W) && float.IsFinite(turn.X)) RotateSubtree(body, pose, chain[j], rockAt, turn, touched);
-            }
-        // the lick: the neck and the head pitched about the head's own left-right, together - as near as two turns can get
-        // the lips slid up her or down by the nod and nowhere else (not into her, not off her, not across her: least squares
-        // over all three ways, exact while her up lies in the plane they nod in - square on to her - and less far, never
-        // wild, as she's turned from it); then once more for what's left. The head may turn against the neck: the head
-        // turning as the lips slide over her. The back holds as rocked under it
+        var rock = sway * w * spot.Weight!.Value * Degree;
+        now = StanceReach.Read(body, pose, ref model);
+        Span<ReachMove> moves = stackalloc ReachMove[3];
+        now.Put(moves[..ApeReach.Pitch(now.Frame(MotionTransform.Identity, unit), [-rock, .5f * rock, .5f * rock], moves)], touched);
+        // the lick: the neck and the head pitched about the head's own left-right, together - the lips slid up her or down by the nod and
+        // nowhere else, as near as two turns get. The back holds as rocked under it
         if(nod == Vector3.Zero || !Read(pose, head, out _, out var headTurn) || !KissMouth(pose, head, restHead, lips, out var start, out _)) return;
-        var axis = SafeNormal(Vector3.Transform(Vector3.UnitX, Quaternion.Normalize(headTurn * Quaternion.Inverse(restHead))), Vector3.UnitX);
-        var wanted = nod * w;
-        const float most = KissLickNodMost * deg;
-        float neckDone = 0f, headDone = 0f;   // (the two passes' together: never past what each may)
-        for(var pass = 0; pass < 2; pass++) {
-            if(!Read(pose, chain[3], out var neckAt, out _) || !Read(pose, head, out var headAt, out _) || !KissMouth(pose, head, restHead, lips, out var mouth, out _)) return;
-            // (where a positive turn of each moves the lips - as far as they are from its joint; and how far they've still to go)
-            Vector3 byNeck = Vector3.Cross(axis, mouth - neckAt), byHead = Vector3.Cross(axis, mouth - headAt);
-            var toGo = wanted - (mouth - start);
-            // (JᵀJ θ = Jᵀ r, a hair added down its middle - never singular, whichever way she's turned)
-            float n11 = Vector3.Dot(byNeck, byNeck), n12 = Vector3.Dot(byNeck, byHead), n22 = Vector3.Dot(byHead, byHead);
-            var ridge = 1e-4f * (n11 + n22) + 1e-12f;
-            n11 += ridge; n22 += ridge;
-            float g1 = Vector3.Dot(byNeck, toGo), g2 = Vector3.Dot(byHead, toGo);
-            var det = n11 * n22 - n12 * n12;
-            var neck = (g1 * n22 - n12 * g2) / det;
-            var turnHead = (n11 * g2 - n12 * g1) / det;
-            if(!float.IsFinite(neck) || !float.IsFinite(turnHead)) return;
-            // (more than either may: both cut down together, as far as fits - the lips slide less far, the same way)
-            var fits = 1f;
-            if(MathF.Abs(neck) > 1e-7f) fits = MathF.Min(fits, ((neck > 0f ? most : -most) - neckDone) / neck);
-            if(MathF.Abs(turnHead) > 1e-7f) fits = MathF.Min(fits, ((turnHead > 0f ? most : -most) - headDone) / turnHead);
-            fits = Math.Clamp(fits, 0f, 1f);
-            neck *= fits;
-            turnHead *= fits;
-            neck = Math.Clamp(neckDone + neck, -most, most) - neckDone;
-            turnHead = Math.Clamp(headDone + turnHead, -most, most) - headDone;
-            neckDone += neck;
-            headDone += turnHead;
-            var turn = Quaternion.CreateFromAxisAngle(axis, neck);
-            if(MathF.Abs(neck) > 1e-6f && float.IsFinite(turn.W) && float.IsFinite(turn.X)) RotateSubtree(body, pose, chain[3], neckAt, turn, touched);
-            turn = Quaternion.CreateFromAxisAngle(axis, turnHead);
-            if(MathF.Abs(turnHead) > 1e-6f && float.IsFinite(turn.W) && float.IsFinite(turn.X) && Read(pose, head, out var headNow, out _)) RotateSubtree(body, pose, head, headNow, turn, touched);
-        }
+        now = StanceReach.Read(body, pose, ref model);
+        var axis = Vector3.Transform(Vector3.UnitX, headTurn * Quaternion.Inverse(restHead));
+        now.Put(moves[..ApeReach.Nod(now.Frame(MotionTransform.Identity, unit), start, start + nod * w, axis, KissLickNodMost * Degree, moves)], touched);
     }
 }
