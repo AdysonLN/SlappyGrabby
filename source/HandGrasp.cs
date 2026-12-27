@@ -44,12 +44,20 @@ internal sealed partial class Arms {
         private readonly ToldGrasp words = new(hold.Finger);
         private bool back, there;
         private float lost;
+        private int seen = -1;
         public HandHold Hold => hold;
         public ArmScene Scene { get; private set; } = scene;
         public GraspTube Tube { get; } = new(MeasuredRingsMost + 2);
         public ArmState State => grasp.State;
         public bool Shown => grasp.Driver.Shown.Reaches;
         public bool GoingPlain { get; private set; }
+        public bool Missed(int through) => seen >= 0 && seen < through;
+
+        public void GoPlain() {
+            GoingPlain = Shown;
+            back = false;   // (even on the way back, start from the last arm drawn)
+            if(!GoingPlain) hold.Weight = 0;
+        }
 
         // A new reading of their body doesn't change the arm that holds it.
         public ArmScene On(ArmScene? ready) {
@@ -59,6 +67,7 @@ internal sealed partial class Arms {
 
         // The frame is empty when the measurement is missing. Show keeps the last arm a moment, fingers and all.
         public ArmProgress Show(in ArmFrame frame, in Matrix4x4 metres, bool otherToCome, float share, Vector3 facing, in GraspOpening opening, float depth, float deepest, float dt) {
+            seen = renderFrame;
             var surface = Scene.Surface;
             if(GoingPlain || hold.Releasing || hold.OwnerOut) {
                 if(!back) {
@@ -98,8 +107,7 @@ internal sealed partial class Arms {
                     lost += Math.Clamp(dt, 0f, 0.1f);
                 }
                 if(state == ArmState.Refused || lost > GraspLostFor) {
-                    GoingPlain = Shown;
-                    if(!Shown) hold.Weight = 0;
+                    GoPlain();
                     GraspNot(hold, side, state == ArmState.Refused ? "no arm holds it" : "its arm can't follow");
                     return GoingPlain ? ArmProgress.Moving : ArmProgress.Home;
                 }
@@ -130,15 +138,18 @@ internal sealed partial class Arms {
     private const int GraspFingers = 0b10;                           // the middle finger in, as the old pose has it
 
     /// <summary>UI, after the hands have been chosen. The search and its driver belong to this hold alone.</summary>
-    internal void PrepareGrasp(int side, HandHold? hold) {
+    internal void PrepareGrasp(int side, HandHold? hold, bool enabled) {
         var mine = graspHands[side];
-        if(hold == null || !(hold.Stroking || hold.Finger) || hold.Pat || hold.Slap) {
-            graspHands[side] = null;
-            return;
-        }
         if(mine?.Hold != hold) graspHands[side] = mine = null;
-        if(hold.Arm.Grasp == false) {
-            if(mine?.GoingPlain != true || armScenes.TryGetValue(hold.Actor, out var current) && current.Mine.Rig != mine.Scene.Mine.Rig) graspHands[side] = null;
+        if(hold == null) return;
+        // The bone update has run. If it skipped this arm, its last pose isn't the one on screen any more.
+        if(mine != null && mine.Missed(renderFrame)) {
+            if(hold.Arm.Grasp == true) (hold.Arm.Grasp, hold.Arm.GraspTold, hold.Weight) = (null, null, 0);
+            graspHands[side] = mine = null;
+        }
+        // The plain arm still needs the driver until the hand has gone over to it.
+        if(!enabled || hold.Arm.Grasp == false || !(hold.Stroking || hold.Finger) || hold.Pat || hold.Slap) {
+            if(mine?.Shown != true || armScenes.TryGetValue(hold.Actor, out var current) && current.Mine.Rig != mine.Scene.Mine.Rig) graspHands[side] = null;
             return;
         }
         if(hold.Releasing || !armScenes.TryGetValue(hold.Actor, out var scene) || mine?.Scene.Mine == scene.Mine) return;
@@ -168,7 +179,7 @@ internal sealed partial class Arms {
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
         var tree = Subtree(body, pose, ArmRoot(body, pose, side));
         var mine = graspHands[side];
-        if(mine == null || mine.Hold != hold || !SkeletonOf(mine.Scene.Mine, pose))
+        if(mine == null || mine.Hold != hold || mine.Missed(renderFrame - 1) || !SkeletonOf(mine.Scene.Mine, pose))
             return GraspWaits(hold, side, pose, tree, blendFrom, dt, "the bodies aren't prepared", armMaking is { IsCompleted: false });
         var current = SceneFor(hold, actor, pose);
         var scene = mine.On(current);
@@ -223,9 +234,17 @@ internal sealed partial class Arms {
         return false;
     }
 
-    /// <summary>After a loss the plain arm, as posed this frame, is the animation the driver goes back to. True until it's there.</summary>
+    /// <summary>The hold no longer goes by a grasp, even if the driver still has the arm out.</summary>
+    internal void PlainGrasp(HandHold hold, int side) {
+        hold.Arm.GraspTold = null;
+        if(hold.Arm.Grasp != true) return;
+        hold.Arm.Grasp = false;
+        if(graspHands[side] is { } mine && mine.Hold == hold && !mine.Missed(renderFrame - 1)) mine.GoPlain();
+    }
+
+    /// <summary>The plain arm, as posed this frame, is the animation the driver goes back to. True until it's there.</summary>
     internal unsafe bool FromGrasp(HandHold hold, int side, nint actor, Body body, hkaPose* pose, Vector3 rootScale, HashSet<int> touched, float dt) {
-        if(graspHands[side] is not { GoingPlain: true } mine || mine.Hold != hold) return false;
+        if(graspHands[side] is not { GoingPlain: true } mine || mine.Hold != hold || mine.Missed(renderFrame - 1)) return false;
         var scene = mine.Scene;
         var made = scene.Mine;
         if(!SkeletonOf(made, pose)) return false;

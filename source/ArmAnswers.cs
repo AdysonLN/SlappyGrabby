@@ -14,7 +14,7 @@ public sealed partial class Plugin {
         armBodiesWanted.Clear();
         if(me != 0) WantArmBodies(me);
         arms.UpdateArmBodies(me, armBodiesWanted, PickedWithin(ArmPointIdle)?.Actor ?? 0);
-        for(var side = 0; side < 2; side++) arms.PrepareGrasp(side, me != 0 && config.MeasuredSpots ? hands[side] : null);
+        for(var side = 0; side < 2; side++) arms.PrepareGrasp(side, me != 0 ? hands[side] : null, config.MeasuredSpots);
     }
 
     /// <summary>Ready before the first reach, also in GPose where there's no measured body.</summary>

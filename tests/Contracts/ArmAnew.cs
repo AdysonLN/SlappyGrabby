@@ -53,9 +53,9 @@ internal static class ArmAnew {
         var scene = Headless.New("ArmScene", ("mine", made), ("on", (nint)1));
         ((System.Collections.IDictionary)h.Get("arms.armScenes")!)[(nint)1] = scene;
         var hands = (Array)h.Get("arms.graspHands")!;
-        (object, object, GraspTube, ShowGrasp) Take(bool finger = false) {
-            var next = Headless.New("HandHold", ("Actor", (nint)1), ("Stroking", true), ("Finger", finger));
-            h.Call("arms.PrepareGrasp", Side, next);
+        (object, object, GraspTube, ShowGrasp) Take(bool finger = false, object? again = null) {
+            var next = again ?? Headless.New("HandHold", ("Actor", (nint)1), ("Stroking", true), ("Finger", finger));
+            h.Call("arms.PrepareGrasp", Side, next, true);
             var prepared = hands.GetValue(Side)!;
             return (next, prepared, (GraspTube)Of(prepared, "Tube")!, prepared.GetType().GetMethod("Show", Headless.Any)!.CreateDelegate<ShowGrasp>(prepared));
         }
@@ -151,8 +151,8 @@ internal static class ArmAnew {
         if(Draw(missing: true) != ArmProgress.Moving) wrong.Add("the arm vanished with the body");
         for(var i = 0; i < 120 && Draw(missing: true) != ArmProgress.Home; i++) { }
         if(!model.AsSpan().SequenceEqual(rest)) wrong.Add("kept reaching for a missing body");
-        h.Call("arms.PrepareGrasp", Side, null);
-        h.Call("arms.PrepareGrasp", 1 - Side, hold);
+        h.Call("arms.PrepareGrasp", Side, null, true);
+        h.Call("arms.PrepareGrasp", 1 - Side, hold, true);
         if(hands.GetValue(Side) != null || hands.GetValue(1 - Side) is not { } other || Of(other, "Shown") is not false) wrong.Add("the other hand took the arm too");
 
         (hold, hand, tube, show) = Take();
@@ -165,31 +165,53 @@ internal static class ArmAnew {
         var lift = Matrix4x4.CreateRotationZ(-.3f, rest[Array.FindIndex(body.Bones.ToArray(), b => b.Name == "j_ude_a_r")].Translation);
         for(var i = 0; i < plain.Length; i++) if(body.BoneRegions[i] == BodyData.RightArm) plain[i] *= lift;
         var placed = rigs[Side].Read(plain, Matrix4x4.Identity);
-        foreach(var timeout in new[] { false, true }) {
+        foreach(var why in new[] { "refused", "timeout", "turned off", "pat", "after a kiss" }) {
             (hold, hand, tube, show) = Take();
             for(var i = 0; i < 240 && Draw() != ArmProgress.There; i++) { }
             model.CopyTo(last, 0);
-            // At 12 frames a second the six lost frames take half a second. Only the search takes it past that.
-            var dt = timeout ? 1 / 12f : 1 / 60f;
-            for(var i = 0; i < 6; i++) Draw(away: 1, dt: dt);
-            if(Headless.HandValue(hold, "Grasp") is not true || !model.AsSpan().SequenceEqual(last)) wrong.Add("let go too soon");
-            for(var i = 0; i < (timeout ? 1 : 6) && Headless.HandValue(hold, "Grasp") is not false; i++) Draw(away: 1, dt: dt);
-            if((ArmState)Of(hand, "State")! != (timeout ? ArmState.Searching : ArmState.Refused) || Headless.HandValue(hold, "GraspTold") != null)
-                wrong.Add("wrong end of a lost grasp");
-            h.Call("arms.PrepareGrasp", Side, hold);
-            if(hands.GetValue(Side) != hand) { wrong.Add("dropped before going over"); continue; }
+            if(why is "refused" or "timeout") {
+                // At 12 frames a second the six lost frames take half a second. Only the search takes it past that.
+                var timeout = why == "timeout";
+                var dt = timeout ? 1 / 12f : 1 / 60f;
+                for(var i = 0; i < 6; i++) Draw(away: 1, dt: dt);
+                if(Headless.HandValue(hold, "Grasp") is not true || !model.AsSpan().SequenceEqual(last)) wrong.Add("let go too soon");
+                for(var i = 0; i < (timeout ? 1 : 6) && Headless.HandValue(hold, "Grasp") is not false; i++) Draw(away: 1, dt: dt);
+                if((ArmState)Of(hand, "State")! != (timeout ? ArmState.Searching : ArmState.Refused) || Headless.HandValue(hold, "GraspTold") != null)
+                    wrong.Add("wrong end of a lost grasp");
+            } else {
+                // The UI can know it's over before the pose does, or the pose alone can know.
+                Headless.Set(hold, "Pat", why == "pat");
+                h.Call("arms.PrepareGrasp", Side, hold, why != "turned off");
+                h.Call("arms.PlainGrasp", hold, Side);
+                if(Headless.HandValue(hold, "GraspTold") != null || Of(hand, "GoingPlain") is not true) wrong.Add($"{why}: kept the grasp");
+            }
+            h.Call("arms.PrepareGrasp", Side, hold, true);
+            if(hands.GetValue(Side) != hand) { wrong.Add($"{why}: dropped before going over"); continue; }
             var between = false;
             for(var i = 0; i < 120; i++) {
+                h.Call("arms.PlainGrasp", hold, Side);
                 plain.CopyTo(model, 0);
                 var progress = show(placed, Matrix4x4.Identity, false, 0, default, default, 0, 0, 1 / 60f);
-                if(i == 0 && !model.AsSpan().SequenceEqual(last)) wrong.Add("jumped off the last arm drawn");
+                if(i == 0 && !model.AsSpan().SequenceEqual(last)) wrong.Add($"{why}: jumped off the last arm drawn");
                 if(progress == ArmProgress.Home) break;
                 between |= Vector3.Distance(model[wrist].Translation, last[wrist].Translation) > .01f && Vector3.Distance(model[wrist].Translation, plain[wrist].Translation) > .01f;
             }
-            h.Call("arms.PrepareGrasp", Side, hold);
+            h.Call("arms.PrepareGrasp", Side, hold, true);
             if(!between || !model.AsSpan().SequenceEqual(plain) || hands.GetValue(Side) != null || Headless.HandValue(hold, "Grasp") is not false)
-                wrong.Add("didn't go over and stay plain");
+                wrong.Add($"{why}: didn't go over and stay plain");
         }
+
+        // A whole bone update without this arm: the next reach starts on the arm that's there now.
+        (hold, hand, tube, show) = Take();
+        for(var i = 0; i < 240 && Draw() != ArmProgress.There; i++) { }
+        if(Of(hand, "Shown") is not true) wrong.Add("no arm before the missed frame");
+        h.Call("BoneUpdate");
+        (hold, hand, tube, show) = Take(again: hold);
+        var again = Draw();
+        if(!model.AsSpan().SequenceEqual(rest) || Headless.HandValue(hold, "GraspTold") != null) wrong.Add("replayed the arm from before a missed frame");
+        for(var i = 0; i < 240 && again != ArmProgress.There; i++) again = Draw();
+        if(again != ArmProgress.There || Headless.HandValue(hold, "Grasp") is not true) wrong.Add("never reached again after a missed frame");
+
         // A palm facing down belongs higher on the tube. A pair gets only the grip, without the preferred side.
         float Height(Vector3 facing) {
             (hold, hand, tube, show) = Take();
