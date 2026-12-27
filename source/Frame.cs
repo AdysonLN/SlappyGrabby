@@ -172,7 +172,7 @@ public sealed partial class Plugin {
                 new("phones", () => ApplyPhones(held)),
                 new("crowd", () => crowdLooks.Apply(phoneUp)),
                 new("hands after phones", HandsAfterPhones),
-                new("signs", ApplySigns),                    // (after the phones: face contacts need the final head turn toward the lens)
+                new("signs", signs.ApplySigns),                    // (after the phones: face contacts need the final head turn toward the lens)
                 new("stand-ins unheld", () => standIns.HideUnheld(held)),
                 new("fight: pose", fight.ApplyFight),
                 new("trace: leash+fight", () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }),

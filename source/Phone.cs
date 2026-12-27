@@ -85,7 +85,7 @@ public sealed partial class Plugin {
         phoneUp = true;
         phoneCam = 0;
         wornFace.KeepForPhone();
-        phoneFaces.TakeUp(Mine);   // (made with the phone's free hand, as it was)
+        phoneFaces.TakeUp(signSelection.Mine);   // (made with the phone's free hand, as it was)
         Log.Information("[phone] out");
     }
 
@@ -127,7 +127,7 @@ public sealed partial class Plugin {
         phoneFramePan = default;
         phoneViewDistance = 1;
         phoneFrameRequest = null;
-        LowerPhoneSign();
+        signSelection.LowerPhoneSign();
         heldFaces.Stop();
         phoneBackKept = phoneBackTurning = false;
         phoneCaption.Clear();
@@ -1228,9 +1228,9 @@ public sealed partial class Plugin {
         handPoser.PlaceArm(body, pose, phoneSide, wristGoes, fit != null ? gripTop : top, fit != null ? gripPalm : screen, pole, 0, PutArmOf(phonePuts, actor), touched);
         if(sticking) LeashGripFingers(body, pose, phoneSide, touched);
         else if(fit != null)
-            PoseSignFingers(body, pose, phoneSide, BoneIndex(body, pose, $"iv_hito_c_{s}") >= 0 ? fit.Fingers : fit.FingersTwo, touched);
+            handPoser.PoseSignFingers(body, pose, phoneSide, BoneIndex(body, pose, $"iv_hito_c_{s}") >= 0 ? fit.Fingers : fit.FingersTwo, touched);
         else if(MathF.Abs(p.FingerBend - 1) < .001f && MathF.Abs(p.ThumbBend - 1) < .001f && MathF.Abs(p.ThumbAcross) < .001f)
-            PoseSignFingers(body, pose, phoneSide, PortraitFingers, touched);
+            handPoser.PoseSignFingers(body, pose, phoneSide, PortraitFingers, touched);
         else handPoser.PoseFingers(body, pose, phoneSide, touched, 0, PhoneGrip(p));
         // the wrist alone, as set: the hand (fingers and phone with it) turned round the wrist - bent back / forward, to
         // the side, twisted - the arm not moved at all

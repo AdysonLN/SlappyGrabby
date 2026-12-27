@@ -613,6 +613,10 @@
   ShotHits
   ShotPiece
   Shots
+  SignArm
+  SignExpression
+  Signs
+  SignSelection
   SignTables
   SignText
   SkeletonFinder
@@ -698,7 +702,6 @@
   Actors.cs
   ArmAnswers.cs
   Balloon.cs
-  CharacterSigns.cs
   Climax.cs
   ClimaxCapture.cs
   ClimaxHeart.cs
@@ -726,7 +729,6 @@
   HandPreview.cs
   HandPreviewNative.cs
   Hands.cs
-  HandSigns.cs
   HoldElbow.cs
   HoldHandsKey.cs
   IdleFace.cs
@@ -778,10 +780,8 @@
   RpTumble.cs
   SelfieStick.cs
   SignEdit.cs
-  SignFaces.cs
   SlapBack.cs
   SlapSwing.cs
-  SocialSigns.cs
   SoloClimax.cs
   StrokeFollow.cs
   SurfaceHands.cs
@@ -850,6 +850,7 @@
   ServerLink
   ShaftTipPick
   SharpFonts
+  SignsWindow
   SoundOptions
   StateIn
   StateList

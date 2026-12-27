@@ -48,7 +48,7 @@ public sealed partial class Plugin {
     private PropHands MakePropHands() => new(props, propFaces, propEffects, faces, leaning, tipsiness, grips, handPoser, placedHands, toyPosing, () => standing, () => config,
         new(() => LeanAny, LeanOf, LeanOwners, LeanForget, LeanReached, LeanArm, LeanRoundReady, LeanAim, LeanElbow),
         new(RpBallClear, RpFollows, RpThrowPast, RpThrowHand),
-        new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, HandsPosed, PoseSignFingers, CurrentTransform,
+        new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, HandsPosed, handPoser.PoseSignFingers, CurrentTransform,
             (who, cloud, points, keep, which) => SkinPointsNow(who, cloud, points, which: which, keep: keep)));
 
     private PropDoings MakePropDoings() => new(props, toybox, propWaits, propModels, propHands, drinkColour, grips, () => config, Save,

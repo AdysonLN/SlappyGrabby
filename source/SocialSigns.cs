@@ -4,7 +4,7 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin
+internal sealed partial class Signs
 {
     internal static (Vector3 Wrist, Vector3 Fingers, Vector3 Palm, Vector3 Contact) SocialContact(
         SignArm arm, float hand, Vector3 lips, Quaternion head, Vector3? landmark = null, Vector3? digit = null)
@@ -55,7 +55,7 @@ public sealed partial class Plugin
         return null;
     }
     private string PointState(SignChoice s) => s.Kind == Gesture.Point && PointAim() is { } at ? PointText(at) : "";
-    private void DrawPointMode()
+    internal void DrawPointMode()
     {
         if (ImGui.RadioButton("Ahead", pointMode == 0)) { pointMode = 0; pickPoint = false; }
         ImGui.SameLine();
@@ -76,7 +76,7 @@ public sealed partial class Plugin
         else if (pointMode == 2) ImGui.TextDisabled("Aiming at the picked spot.");
     }
 
-    private int MatchingLook(nint actor)
+    internal int MatchingLook(nint actor)
     {
         for (int i = 0; i < 2; i++)
         {

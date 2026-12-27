@@ -252,7 +252,7 @@ public sealed partial class Plugin {
 
     // (the ones past the names are the hands' own, in between)
     private bool QuickSignThere(Gesture kind) =>
-        (int)kind > 0 && (int)kind < GestureNames.Length && GestureNames[(int)kind].Length != 0 && SignShown(kind) && SignAllowed(SelfActor()?.Address ?? 0, kind);
+        (int)kind > 0 && (int)kind < GestureNames.Length && GestureNames[(int)kind].Length != 0 && signSelection.SignShown(kind) && SignAllowed(SelfActor()?.Address ?? 0, kind);
 
     private QuickAction QuickSign(Gesture kind) =>
         new("sign:" + kind, GestureNames[(int)kind], SignIcon(kind), Look.Violet, Look.VioletLit, () => {
@@ -262,17 +262,17 @@ public sealed partial class Plugin {
         }, () => QuickSignPress(kind)) { PressName = () => QuickSignUp == kind ? "Lower hands" : "Make the sign" };
 
     // (the phone out: its free hand's)
-    private Gesture QuickSignUp => (phoneUp ? phoneFaces.Sign : Mine).Kind;
+    private Gesture QuickSignUp => (phoneUp ? phoneFaces.Sign : signSelection.Mine).Kind;
 
     private void QuickSignPress(Gesture kind) {
         var next = QuickSignUp == kind ? Gesture.None : kind;
         if(phoneUp) { phoneFaces.Pick(next); return; }
         pairEmotes.Stop();
-        if(next != Gesture.Point) CancelPointPick();
+        if(next != Gesture.Point) signs.CancelPointPick();
         // (moved by hand: kept from one sign to another of its sort, as in their window)
-        var was = Mine;
+        var was = signSelection.Mine;
         var other = PairedSign(was.Kind) != PairedSign(next) || SuggestiveSign(was.Kind) != SuggestiveSign(next);
-        Raise(other ? new(next, was.Sides, was.Animate, Face: was.Face, Tongue: was.Tongue)
+        signSelection.Raise(other ? new(next, was.Sides, was.Animate, Face: was.Face, Tongue: was.Tongue)
             : new(next, was.Sides, was.Animate, was.Height, was.Width, was.Reach, was.Tilt, was.Face, was.Tongue));
     }
 

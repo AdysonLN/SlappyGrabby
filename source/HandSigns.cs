@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -12,26 +10,28 @@ namespace GrabbySlappy;
 // makes a sign (a finger heart, peace, ...), or flexes (a fist by the head, the bicep bulging). Each finger joint's way
 // (and its roll) is kept in the hand's own frame - fingers / out of the palm / across - as made in Blender (the Hand
 // Signs add-on exports them). Pairs are sent only which sign and where it's held; their plugin has the shapes.
-public sealed partial class Plugin {
-    private Dictionary<string, float[]> signShapes = new(BuiltInSignShapes);
+internal sealed partial class Signs(Settings config, SignSelection selection, PairEmotes pairEmotes, Fight fight, Holds holds, Scene scene,
+    HandPoser handPoser, PlacedHands placedHands, Leaning leaning, Faces faces, PhoneFaces phoneFaces, PhoneCrowd phoneCrowd,
+    PhoneCamera phoneCamera, PhoneShape phoneShape, Dictionary<string, RemotePlayer> remotes, Func<nint, RemotePlayer?> RemoteFor,
+    Signs.Phone phone, Signs.AfterHands after, Signs.Edits edits, Func<nint, int, bool> leading, Func<nint, bool> BalloonDangles,
+    float HandsOffBeyond, Dictionary<nint, PutArm> selfieSignArms) {
+    internal readonly record struct View(int Camera, bool ArmKnown, Vector3 LiveOffset, Vector3 Offset, Vector3 Up, float Fov);
+    internal sealed record Phone(Func<bool> Up, Func<nint, int> SideOf, Func<nint, bool> Lowering, Func<nint, bool> CrowdBusy, Func<View> ViewNow);
+    internal sealed record AfterHands(Func<Body, nint, int, hkQsTransformf, hkQsTransformf> Start,
+        Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> Remember, Func<nint, int, bool> Lowered);
+    internal sealed record Edits(Func<nint, SignArm, SignEditData?> Of, Func<SignChoice, string> State);
 
-    private int mySign;                                    // (0: none; 1..8 - SignKeys[n - 1])
+    private Dictionary<string, float[]> signShapes = new(BuiltInSignShapes);
     private readonly Dictionary<nint, float> signWeight = ByAddress.Map<float>();
     private readonly Dictionary<nint, float[]> signShown = ByAddress.Map<float[]>();      // (the fingers as drawn - eased toward the sign's)
     private readonly Dictionary<nint, int> signLastOf = ByAddress.Map<int>();         // (the sign drawn - held while it eases out)
     private readonly Dictionary<nint, SignPlace> signPlaceShown = ByAddress.Map<SignPlace>(); // (where it's held as drawn - eased)
     private readonly Dictionary<nint, int> signPlaceOf = ByAddress.Map<int>();
 
-    internal int PhoneSign => mySign;
-    internal void LowerPhoneSign() => mySign = 0;
-
     private void ForgetSign(nint who) {
         selfieSignArms.Remove(who);
         signWeight.Remove(who); signShown.Remove(who); signLastOf.Remove(who); signPlaceShown.Remove(who); signPlaceOf.Remove(who);
     }
-
-    /// <summary>A sign you can make: the heart's only for the dev for now (it's being remade).</summary>
-    internal bool SignOffered(int sign) => sign != 1 || IsDev();
 
     internal SignPlace MySignPlace(int sign) {
         if(sign < 1 || sign > SignKeys.Length) return SignDefault(1);
@@ -43,19 +43,19 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The side the signs are made with: the hand not holding the phone.</summary>
-    private int SignSideOf(nint actor) => 1 - PhoneSideOf(actor);
+    private int SignSideOf(nint actor) => 1 - phone.SideOf(actor);
 
     /// <summary>Added to your state: the sign you're making and where it's held.</summary>
-    private string SignState() {
-        if(!phoneUp || mySign == 0) {
-            var sign = phoneUp ? phoneFaces.Sign : Mine;
+    internal string SignState() {
+        if(!phone.Up() || selection.PhoneSign == 0) {
+            var sign = phone.Up() ? phoneFaces.Sign : selection.Mine;
             return config.Enabled && !fight.Active && sign.Kind != Gesture.None && SelfActor() is { } me && SignAllowed(me.Address, sign.Kind)
-                ? CharacterSignState(sign) + SignEditState(sign) + PointState(sign) : string.Empty;
+                ? CharacterSignState(sign) + edits.State(sign) + PointState(sign) : string.Empty;
         }
-        return PhoneSignState(mySign, MySignPlace(mySign));
+        return PhoneSignState(selection.PhoneSign, MySignPlace(selection.PhoneSign));
     }
 
-    private void ReceiveSign(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    internal static void ReceiveSign(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.Signs.RaisedSign = ReadCharacterSign(d);
         remote.Signs.PointAim = remote.Signs.RaisedSign?.Kind == Gesture.Point ? ReadPoint(d) : null;
         ReceiveSignEdit(remote, d);
@@ -65,10 +65,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Every frame after the phones, pose signs on the available hands.</summary>
-    private unsafe void ApplySigns() {
+    internal unsafe void ApplySigns() {
         using var lent1 = Spare.List(out List<(nint Who, int Sign, SignPlace Place)> wanted);
-        if(mySign != 0 && !SignOffered(mySign)) LowerPhoneSign();
-        if(SelfActor() is { } self && phoneUp && mySign != 0) wanted.Add((self.Address, mySign, MySignPlace(mySign)));
+        if(selection.PhoneSign != 0 && !selection.SignOffered(selection.PhoneSign)) selection.LowerPhoneSign();
+        if(SelfActor() is { } self && phone.Up() && selection.PhoneSign != 0) wanted.Add((self.Address, selection.PhoneSign, MySignPlace(selection.PhoneSign)));
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && remote.Phone.PhoneUp && remote.Signs.Sign != 0 && remote.Signs.SignHeld != null && ObjectAlive(remote.Owner))
                 wanted.Add((remote.Owner, remote.Signs.Sign, remote.Signs.SignHeld));
@@ -118,8 +118,8 @@ public sealed partial class Plugin {
         var body = HandBody(actor);
         var side = raised?.Side ?? SignSideOf(actor);
         if(!done && ArmBonesOf(body, pose, side) == null) return;
-        var onPhone = actor == SelfActor()?.Address ? phoneUp : RemoteFor(actor)?.Phone.PhoneUp == true;
-        if(onPhone && side == PhoneSideOf(actor)) return;
+        var onPhone = actor == SelfActor()?.Address ? phone.Up() : RemoteFor(actor)?.Phone.PhoneUp == true;
+        if(onPhone && side == phone.SideOf(actor)) return;
         var s = SideName[side];
         int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
         int chestIndex = BoneIndex(body, pose, "j_sebo_c"), headIndex = BoneIndex(body, pose, "j_kao");
@@ -138,7 +138,7 @@ public sealed partial class Plugin {
         foreach(var index in Subtree(body, pose, top)) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            var start = StartAfterHands(body, actor, index, *bone);
+            var start = after.Start(body, actor, index, *bone);
             // The phone has already moved the chest and both shoulders. Keep
             // that transform for the solve, but remember the unposed base.
             if(!onPhone) *bone = start;
@@ -146,7 +146,7 @@ public sealed partial class Plugin {
         }
         if(bodyTurns) handPoser.StartUpperBody(actor, body, pose, starts);
         if(done) {
-            if(!onPhone) foreach(var index in starts.Keys) if(!scene.Posed.Has(actor, index) && !Lowered(actor, index)) body.Last.Remove(index);
+            if(!onPhone) foreach(var index in starts.Keys) if(!scene.Posed.Has(actor, index) && !after.Lowered(actor, index)) body.Last.Remove(index);
             return;
         }
         var animated = Read(pose, upper, out var animUpper, out _) && Read(pose, hand, out var animHand, out _) ? animHand - animUpper : Vector3.Zero;
@@ -281,7 +281,7 @@ public sealed partial class Plugin {
                 forward=offset.Z;
             }
             // (the hand's edit - moved in the body's frame, turned round the wrist: SignEdit.cs)
-            var edit = SignEditOf(actor, raised);
+            var edit = edits.Of(actor, raised);
             var ours = actor == SelfActor()?.Address || phoneCrowd.Looks(actor);
             var bodyWay = Quaternion.Inverse(heading);
             var comesWith = UsualSignEdit(raised.Placed, raised.Choice.Kind, side, onPhone);
@@ -342,7 +342,7 @@ public sealed partial class Plugin {
             if(SignLoose(raised, onPhone, contact != null) is > 0 and var loose && length > .01f && Root(actor, out var standsAt, out var standsTurn, out var standsScale)) {
                 var toTable = HandPlace.Arm / (length * MathF.Max(standsScale.Y, .05f));
                 var middle = standsAt + Vector3.Transform((paired ? chest : shoulder) * standsScale, standsTurn);
-                var (move, turned) = raised.Life.Step(Math.Clamp(lastDt, 0, .1f), loose * weight, (uint)(paired ? 40 : 40 + side) + (uint)raised.Choice.Kind * 16, SignEditOf(actor, raised) ?? SignEditData.None,
+                var (move, turned) = raised.Life.Step(Math.Clamp(lastDt, 0, .1f), loose * weight, (uint)(paired ? 40 : 40 + side) + (uint)raised.Choice.Kind * 16, edits.Of(actor, raised) ?? SignEditData.None,
                     middle * toTable, Quaternion.Normalize(standsTurn * heading), Vector3.Transform(animated, bodyWay) * (HandPlace.Arm / length), outward, paired, RpClock);
                 spot += Body(move * length);
                 var out_ = spot - shoulder;
@@ -378,7 +378,7 @@ public sealed partial class Plugin {
         var swung = handPoser.PlaceArm(body, pose, side, wristGoes, fingersWay, palmWay, pole, elbowSwing, raised?.Put ?? PutArmOf(selfieSignArms, actor), touched);
         if(raised != null && onPhone && Read(pose, hand, out var solved, out _)) raised.GizmoAt = solved;
         if(raised != null) raised.Joints = ArmJointsOf(pose, upper, fore, hand, heading, swung);
-        PoseSignFingers(body, pose, side, shape, touched);
+        handPoser.PoseSignFingers(body, pose, side, shape, touched);
         // the upper arm twisted round its own length as set - that bone alone (its skin): nothing below it moves. The
         // forearm's twist carries the hand round with it (fingers too) - the wrist stays where it is
         TwistBoneAlone(pose, upper, fore, place.UpperTwist * outward, touched);
@@ -399,7 +399,7 @@ public sealed partial class Plugin {
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            RememberAfterHands(body, actor, index, start, *bone, touched.Contains(index));
+            after.Remember(body, actor, index, start, *bone, touched.Contains(index));
         }
         // Keep subsequent controllers from undoing the sign.
         placedHands.NotePlaced(actor, body, pose, top, touched, bodyTurns);
@@ -437,14 +437,15 @@ public sealed partial class Plugin {
         var way = SafeNormal(lens - face, Vector3.Transform(Vector3.UnitZ, heading));
         var vertical = Vector3.Transform(Vector3.UnitY, heading);
         float fov = 0;
-        if(phoneUp && phoneCam == 0 && phoneCamera.OnPhone && SelfActor()?.Address == actor &&
+        var view = phone.ViewNow();
+        if(phone.Up() && view.Camera == 0 && phoneCamera.OnPhone && SelfActor()?.Address == actor &&
             Root(actor, out var origin, out var rot, out var scale) &&
             CameraPosition(out var eye) && CameraOrbit(out var orbit, out _)) {
             var inv = Quaternion.Inverse(rot);
             lens = Vector3.Transform(eye - origin, inv) / scale;
             way = SafeNormal(Vector3.Transform(orbit, inv) / scale, way);
-            vertical = Vector3.Transform(config.PhoneFlipCamera ? myPhoneUp : Vector3.UnitY, inv);
-            fov = phoneFovNow;
+            vertical = Vector3.Transform(config.PhoneFlipCamera ? view.Up : Vector3.UnitY, inv);
+            fov = view.Fov;
         }
         return CameraSignGoal(face, lens, way, vertical, side, hand, fov, place, MathF.Min(phoneShape.Aspect, phoneShape.Screen));
     }
@@ -478,15 +479,11 @@ public sealed partial class Plugin {
     /// held, a pair's as sent. No phone: straight out in front.</summary>
     private Vector3 SignCameraOffset(nint actor) {
         if(SelfActor() is { } me && me.Address == actor) {
-            if(!phoneUp) return new Vector3(0, 0, 0.6f);
-            return phoneCam == 0 && myArmKnown && float.IsFinite(myLiveOffset.X) ? myLiveOffset : phoneOffset;
+            if(!phone.Up()) return new Vector3(0, 0, 0.6f);
+            var view = phone.ViewNow();
+            return view.Camera == 0 && view.ArmKnown && float.IsFinite(view.LiveOffset.X) ? view.LiveOffset : view.Offset;
         }
         return RemoteFor(actor) is { Phone.PhoneUp: true } r && float.IsFinite(r.Phone.PhoneOffsetShown.X) ? r.Phone.PhoneOffsetShown : new Vector3(0, 0, 0.6f);
-    }
-
-    /// <summary>The fingers put the way a sign has them, in the hand's frame now.</summary>
-    private unsafe void PoseSignFingers(Body body, PoseView pose, int side, float[] shape, HashSet<int> touched) {
-        if(handPoser.HandFrame(body, pose, side, out var f, out var n, out var sAxis)) PutFingers(body, pose, side, shape, f, n, sAxis, touched);
     }
 
     /// <summary>Signs from a Blender export (the Hand Signs add-on's JSON) - only on your screen till they're built in.</summary>
@@ -519,6 +516,13 @@ public sealed partial class Plugin {
     internal static float SignLoose(SignArm arm, bool onPhone, bool touches) =>
         onPhone || touches || arm.Choice.Duo != null || arm.Choice.Kind == Gesture.CrossedArms || SuggestiveSign(arm.Choice.Kind) || AtFace(arm.Choice.Kind) ? 0 :
         (PairedSign(arm.Choice.Kind) ? .7f : 1) * (arm.Choice.Animate ? .5f : 1);
+}
+
+internal sealed unsafe partial class HandPoser {
+    /// <summary>The fingers put the way a sign has them, in the hand's frame now.</summary>
+    internal void PoseSignFingers(Body body, PoseView pose, int side, float[] shape, HashSet<int> touched) {
+        if(HandFrame(body, pose, side, out var f, out var n, out var sAxis)) PutFingers(body, pose, side, shape, f, n, sAxis, touched);
+    }
 }
 
 /// <summary>Where a sign's held (the flex: Side - out along the upper arm, Up - up along the forearm, Dist - forward).</summary>

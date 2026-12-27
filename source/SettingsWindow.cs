@@ -36,7 +36,7 @@ public sealed partial class Plugin {
 
         internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] CharacterTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
             ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy faces - or /slappy face <name>)"),
-            ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.Mine.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
+            ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.signSelection.Mine.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
             ("props", FontAwesomeIcon.GlassMartiniAlt, "RP Props", plugin.props.AnyMine, plugin.rpWindow.Toggle, "Drinks, smokes, a news camera: hold them and use them.  (/slappy props)"),
             ("status", FontAwesomeIcon.CommentDots, "Status", plugin.characterStatus.Mine != 0, plugin.characterStatus.Window.Toggle, "Show a status over your name: AFK, Chilling and more. Pairs near you see it too.  (/slappy status - or /slappy status <name>)"),
         };
@@ -442,7 +442,7 @@ public sealed partial class Plugin {
             if(plugin.phoneUp) plugin.PutPhoneAway();
             plugin.propDoings.PutPropsAway();
             // (your sign and your face too - unless they're set to be kept)
-            if(!plugin.mainConfig.PreserveSign) plugin.LowerSign();
+            if(!plugin.mainConfig.PreserveSign) plugin.signs.LowerSign();
             if(!plugin.mainConfig.PreserveEmotion && (plugin.mainConfig.IdleFace != 0 || plugin.mainConfig.IdleFaceMouth != 0)) {
                 plugin.wornFace.Wear(0);
                 plugin.mainConfig.IdleFaceMouth = 0;

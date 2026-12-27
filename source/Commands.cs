@@ -71,7 +71,7 @@ public sealed partial class Plugin {
                 case Verb.Bar: QuickBarToggle(); return;
                 case Verb.BarSettings: quickBarWindow.OpenFor(-1); return;
                 case Verb.Photo: PhotoCommand(); return;
-                case Verb.SignsOff: LowerSign(); return;
+                case Verb.SignsOff: signs.LowerSign(); return;
                 case Verb.FaceRecord: faceRecorder.Toggle(); return;
                 case Verb.FaceCapture: faceCaptureWindow.Toggle(); return;
                 case Verb.Face: FaceByName(rest); return;
@@ -271,12 +271,12 @@ public sealed partial class Plugin {
 
     private void SignByName(string name) {
         var key = CommandWords.NameKey(name);
-        if(key is "none" or "off" or "clear" or "stop") { if(phoneUp) phoneFaces.Pick(Gesture.None); else LowerSign(); return; }
+        if(key is "none" or "off" or "clear" or "stop") { if(phoneUp) phoneFaces.Pick(Gesture.None); else signs.LowerSign(); return; }
         var actor = SelfActor()?.Address ?? 0;
         var found = Gesture.None;
         for(var i = 1; i < GestureNames.Length; i++) {
             var kind = (Gesture)i;
-            if(GestureNames[i].Length == 0 || !SignShown(kind) || !SignAllowed(actor, kind)) continue;
+            if(GestureNames[i].Length == 0 || !signSelection.SignShown(kind) || !SignAllowed(actor, kind)) continue;
             var own = CommandWords.NameKey(GestureNames[i]);
             if(own == key) { found = kind; break; }
             if(found == Gesture.None && own.StartsWith(key, StringComparison.Ordinal) && key.Length >= 3) found = kind;
@@ -288,7 +288,7 @@ public sealed partial class Plugin {
             phoneFaces.Pick(found);
         } else {
             pairEmotes.Stop();
-            PickSign(found);
+            signSelection.PickSign(found);
         }
         Say($"[Slappy & Grabby] sign: {GestureNames[(int)found]}.");
     }

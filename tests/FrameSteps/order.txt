@@ -45,7 +45,7 @@ Bones | leash | () => ApplyLeashes(held)
 Bones | phones | () => ApplyPhones(held)
 Bones | crowd | () => crowdLooks.Apply(phoneUp)
 Bones | hands after phones | HandsAfterPhones
-Bones | signs | ApplySigns
+Bones | signs | signs.ApplySigns
 Bones | stand-ins unheld | () => standIns.HideUnheld(held)
 Bones | fight: pose | fight.ApplyFight
 Bones | trace: leash+fight | () => { jitterWatch.LegTrace("leash+fight"); headWatch.Trace("leash+fight"); }

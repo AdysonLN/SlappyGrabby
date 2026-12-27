@@ -106,7 +106,7 @@ public sealed partial class Plugin {
         SignEditData? Said(int side) {
             if((sign.ActiveSides & (1 << side)) == 0 || SignEditRead(MySignEdit(sign.Kind, side, phoneUp)) is not { } e) return null;
             // (where it really is: a pair with an older plugin puts it there as said)
-            if(SelfActor() is { } me && ArmForEdit(me.Address, side, sign.Kind) is { } arm) {
+            if(SelfActor() is { } me && signs.ArmForEdit(me.Address, side, sign.Kind) is { } arm) {
                 e = e with { Move = arm.Placed.Taken(e.Move) };
                 if(e.Swing != 0) e = e with { Elbow = ElbowPull(arm.Joints.Way) };
             }
@@ -124,7 +124,7 @@ public sealed partial class Plugin {
     /// <summary>(Each frame, before the clicks are looked at) the handles on your raised sign hands - and the drags on them.</summary>
     private void DrawSignGizmos() {
         signGizmoBusy = false;
-        var choice = phoneUp ? phoneFaces.Sign : Mine;
+        var choice = phoneUp ? phoneFaces.Sign : signSelection.Mine;
         var editing = phoneUp ? !GameGui.GameUiHidden : signsWindow.IsOpen && !pairEmotes.DuoOn;
         if(!editing || SelfActor() is not { } me) { EndSignDrag(); return; }
         // (yours - and those of whoever's sign is open in the list of people around)
@@ -143,7 +143,7 @@ public sealed partial class Plugin {
         var scale = UiScale;
         var anyHeld = false;
         for(var side = 0; side < 2; side++) {
-            if((choice.ActiveSides & (1 << side)) == 0 || ArmForEdit(who, side, choice.Kind) is not { } arm || renderFrame - arm.GizmoFrame > 3) continue;
+            if((choice.ActiveSides & (1 << side)) == 0 || signs.ArmForEdit(who, side, choice.Kind) is not { } arm || renderFrame - arm.GizmoFrame > 3) continue;
             var frame = Quaternion.Normalize(rootTurn * arm.GizmoHeading);
             var edit = SignEditOf(who, arm) ?? SignEditData.None;
             var hand = rootAt + Vector3.Transform(arm.GizmoAt * rootScale, rootTurn);
@@ -210,9 +210,9 @@ public sealed partial class Plugin {
         }
         // (the elbows: once no hand's under the mouse)
         for(var side = 0; side < 2; side++) {
-            if((choice.ActiveSides & (1 << side)) == 0 || ArmForEdit(who, side, choice.Kind) is not { } arm) continue;
+            if((choice.ActiveSides & (1 << side)) == 0 || signs.ArmForEdit(who, side, choice.Kind) is not { } arm) continue;
             var edit = SignEditOf(who, arm) ?? SignEditData.None;
-            var other = choice.ActiveSides == 3 ? ArmForEdit(who, 1 - side, choice.Kind) : null;
+            var other = choice.ActiveSides == 3 ? signs.ArmForEdit(who, 1 - side, choice.Kind) : null;
             if(ElbowHandle(signGizmoOf == null ? "sign" : "crowd", who, side, arm.Joints, edit.Swing, other != null, out var swing)) {
                 SetSignEdit(choice.Kind, side, edit with { Swing = swing, Elbow = arm.Placed.Usual.Elbow }, false);
                 if(other != null && io.KeyCtrl)
