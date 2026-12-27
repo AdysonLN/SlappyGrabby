@@ -83,41 +83,13 @@ internal sealed class TuningWindow : Window {
         }
 
         var def = parts[selected].Zones[0].Get();
-        var changed = false;
-        var r = def.Radius; var f = def.Frequency; var d = def.Damping; var pull = def.MaxPull * 100; var angle = def.MaxAngle;
-        var move = def.MoveShare; var tilt = def.TiltShare; var kick = def.SlapKick; var spin = def.SlapSpin;
-        var bulge = def.SlapBulge * 100; var squeeze = def.Squeeze * 100; var limit = def.PullLimit * 100;
-        var fingerAngle = def.FingerAngle;
-        ImGui.TextDisabled("Feel");
-        changed |= Slider("Bounce speed (Hz)", ref f, 0.3f, 8f, "%.2f", "How fast it wobbles (before the Bounce speed setting).");
-        changed |= Slider("Damping", ref d, 0.02f, 1f, "%.2f", "0 = wobbles forever, 1 = no wobble at all.");
-        ImGui.TextDisabled("Grab");
-        changed |= Slider("Pull limit (%)", ref limit, 5f, 300f, "%.0f", "This part's share of the Pull limit setting.");
-        changed |= Slider("Max slide (cm)", ref pull, 0f, 20f, "%.1f", "How far the bone itself can be moved.");
-        changed |= Slider("Max angle (deg)", ref angle, 0f, 120f, "%.0f", "How far it can tilt / twist / bend.");
-        changed |= Slider("Slide share", ref move, 0f, 2f, "%.2f", "How much of a drag moves it.");
-        changed |= Slider("Tilt share", ref tilt, 0f, 3f, "%.2f", "How much of a drag tilts / twists / bends it.");
-        changed |= Slider("Squeeze (%)", ref squeeze, 0f, 20f, "%.1f", "How much it squashes while held.");
-        ImGui.TextDisabled("Slap");
-        changed |= Slider("Push (m/s)", ref kick, 0f, 5f, "%.2f", "How hard a slap pushes it.");
-        changed |= Slider("Swing (deg)", ref spin, 0f, 60f, "%.0f", "How much a slap swings / twists it.");
-        changed |= Slider("Bulge (%)", ref bulge, 0f, 30f, "%.1f", "How much a slap squashes it (it springs back out).");
-        ImGui.TextDisabled("Hand grab");
-        changed |= Slider("Finger direction (deg)", ref fingerAngle, -180f, 180f, "%.0f",
-            "Where the fingers point when a hand grabs this part: 0 = up the body, 90 = toward the middle, 180 = down.");
-        ImGui.TextDisabled("Circle");
-        changed |= Slider("Circle size (m)", ref r, 0.02f, 0.3f, "%.3f", "The circle's radius on a normal-sized character.");
-        if(changed) {
-            var updated = def with {
-                Radius = r, Frequency = f, Damping = d, MaxPull = pull / 100, MaxAngle = angle, MoveShare = move, TiltShare = tilt,
-                SlapKick = kick, SlapSpin = spin, SlapBulge = bulge / 100, Squeeze = squeeze / 100, PullLimit = limit / 100,
-                FingerAngle = fingerAngle,
-            };
-            // left and right get the same numbers (each keeps its own bones)
-            foreach(var (get, set) in parts[selected].Zones) {
-                var own = get();
-                set(updated with { Name = own.Name, Bone = own.Bone, Carry = own.Carry, Chains = own.Chains, Kind = own.Kind });
-            }
+        var group = string.Empty;
+        foreach(var number in ZoneNumber.All) {
+            if(number.Group != group) ImGui.TextDisabled(group = number.Group);
+            var value = number.Get(def) * number.Shown;
+            if(!Slider(number.Label, ref value, number.Least, number.Most, number.Format, number.Tip)) continue;
+            // (left and right get the same one)
+            foreach(var (get, set) in parts[selected].Zones) set(number.With(get(), value / number.Shown));
         }
 
         if(def.Kind == ZoneKind.Penis) {

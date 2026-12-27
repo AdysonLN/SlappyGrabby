@@ -10,13 +10,13 @@ internal sealed class PhoneDevPage(Settings config, PhoneDevPage.PhoneNow phone)
     /// <param name="Mode">0 selfie, 1 back camera, 2 "look at me"</param>
     internal readonly record struct PhoneNow(Func<bool> Out, Action Toggle, Func<int> Mode, Action<int> SetMode);
 
-    private int phoneEditMode = 2, phoneEditFollows = -1;
+    private int phoneEditMode = 2, phoneEditFollows = -1;   // (which mode's settings are shown: follows the mode you switch to)
     private static readonly string[] editNames = { "Selfie", "Back", "Me", "Others see", "Toy remote" };
     private PhonePose EditPose(int m) => m switch { 0 => config.PhoneSelfie, 1 => config.PhoneBack, 3 => config.PhoneSeen, 4 => config.PhoneRemote, _ => config.PhoneMe };
     private void SetEditPose(int m, PhonePose to) {
         if(m == 0) config.PhoneSelfie = to; else if(m == 1) config.PhoneBack = to; else if(m == 3) config.PhoneSeen = to; else if(m == 4) config.PhoneRemote = to; else config.PhoneMe = to;
     }
-    private static readonly Settings PhoneDefaults = new();   // (the shared phone settings' defaults - for the sliders' resets)   // (which mode's settings are shown: follows the mode you switch to)
+    private static readonly Settings PhoneDefaults = new();   // (the shared phone settings' defaults - for the sliders' resets)
 
     /// <summary>The selfie phone: each mode (Selfie, Back, Me) has its own settings - the one you're in is shown (or
     /// pick one). The camera's own settings (Selfie) and the phone's size are shared.</summary>

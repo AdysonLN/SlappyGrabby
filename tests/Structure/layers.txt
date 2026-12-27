@@ -105,6 +105,7 @@
   WrittenFiles
   ZoneDef
   ZoneKind
+  ZoneNumber
 1 Base, not yet:
   LessGarbage.cs
 2 Scene:
