@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -31,31 +32,34 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The whole body turned round at the hips, and each foot put back where it was, turned a little with it.</summary>
-    private unsafe void TurnHips(Body body, hkaPose* pose, int hips, float turn, HashSet<int> touched) {
-        if(!Read(pose, hips, out var pivot, out _)) return;
-        Span<(int Thigh, int Knee, int Foot, Vector3 KneeAt, Vector3 FootAt, Quaternion FootTurn, bool Known)> legs = stackalloc (int, int, int, Vector3, Vector3, Quaternion, bool)[2];
-        for(var side = 0; side < 2; side++) {
-            var s = SideName[side];
-            int thigh = BoneIndex(body, pose, $"j_asi_a_{s}"), knee = BoneIndex(body, pose, $"j_asi_c_{s}"), foot = BoneIndex(body, pose, $"j_asi_d_{s}");
-            var known = Read(pose, knee, out var kneeAt, out _) & Read(pose, foot, out var footAt, out var footTurn) && thigh >= 0;
-            legs[side] = (thigh, knee, foot, kneeAt, footAt, footTurn, known);
+    private unsafe bool TurnHips(Body body, hkaPose* pose, int hips, float turn, HashSet<int> touched) {
+        // A turn easing out can outlast the frame the legs were free.
+        if(Lowered(body.Actor, hips) || HandsPosed(body.Actor, hips) || PhoneBodyTaken(body.Actor)) return false;
+        if(pose->Skeleton == null || pose->Skeleton->Bones.Length is <= 0 or > 4096) return false;
+        using var lent = Spare.Array(pose->Skeleton->Bones.Length, out MotionTransform[] model);
+        var reach = StanceReach.Read(body, pose, ref model);
+        if(!reach.Frame(MotionTransform.Identity, 1).Valid) return false;
+        var names = BoneNames(body, pose);
+        var pivot = model[hips].Position;
+        var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn);
+        var half = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn * .5f);
+        var toes = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn * .2f);
+        FootTarget Pin(string knee, string foot) {
+            var ankle = model[names[foot]];
+            // Halfway round, a little ahead so a straight leg still has a way to bend.
+            var ahead = model[names[knee]].Position + Vector3.UnitZ * .06f;
+            return new(ankle.Position, toes * ankle.Rotation, pivot + Vector3.Transform(ahead - pivot, half) - ankle.Position);
         }
-        RotateSubtree(body, pose, hips, pivot, Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn), touched);
-        foreach(var leg in legs) {
-            if(!leg.Known || !Read(pose, leg.Thigh, out var hipAt, out _)) continue;
-            // (the knee over the foot, turned half of the way)
-            var half = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn * .5f);
-            var middle = Vector3.Lerp(hipAt, leg.FootAt, .5f);
-            var forward = Vector3.Transform(leg.KneeAt - pivot, half) + pivot - middle;
-            var line = SafeNormal(leg.FootAt - hipAt, -Vector3.UnitY);
-            forward -= line * Vector3.Dot(forward, line);
-            // (a leg near straight: its knee's own way says little - ahead, half turned)
-            var ahead = Vector3.Transform(Vector3.UnitZ, half);
-            ReachArm(body, pose, leg.Thigh, leg.Knee, leg.Foot, leg.FootAt, forward + ahead * .06f, touched);
-            if(!Read(pose, leg.Foot, out var footNow, out var footTurnNow)) continue;
-            var goes = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn * .2f) * leg.FootTurn;
-            RotateSubtree(body, pose, leg.Foot, footNow, Quaternion.Normalize(goes * Quaternion.Inverse(footTurnNow)), touched);
-        }
+
+        // Try the turn about n_hara in the actor's axes. Both feet have to fit before the live pose changes.
+        var frame = reach.Frame(new(pivot - Vector3.Transform(pivot, yaw), yaw, Vector3.One), 1,
+            Pin("j_asi_b_l", "j_asi_d_l"), Pin("j_asi_b_r", "j_asi_d_r"));
+        Span<ReachMove> moves = stackalloc ReachMove[BodyReach.LegMoves];
+        var result = BodyReach.PlaceHips(frame, pivot, moves);
+        if(!result.Found) return false;
+        reach.Put(moves[..result.MoveCount], touched);
+        RotateSubtree(body, pose, hips, pivot, yaw, touched);
+        return true;
     }
 
     // (where the eyes are off the head's joint, at rest: each face's own)

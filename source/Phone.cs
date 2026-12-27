@@ -1063,10 +1063,10 @@ public sealed partial class Plugin {
                 var backNow = backHad + (wantBack - backHad) * turnShare;
                 ByAddress.MakeRoom(phoneTwist, 64, actor);
                 ByAddress.MakeRoom(phoneHips, 64, actor);
+                if(MathF.Abs(hipsNow) > .002f && (hipsIndex < 0 || !TurnHips(body, pose, hipsIndex, hipsNow, touched))) hipsNow = 0;
                 var twistNow = hipsNow + backNow;   // (all of it: how far the chest's turned)
                 phoneTwist[actor] = twistNow;
                 phoneHips[actor] = hipsNow;
-                if(hipsIndex >= 0 && MathF.Abs(hipsNow) > .002f) TurnHips(body, pose, hipsIndex, hipsNow, touched);
                 if(MathF.Abs(twistNow) > 0.002f || MathF.Abs(hipsNow) > .002f) {
                     for(var j = 0; j < TwistJoints.Length; j++) {
                         var spineJoint = BoneIndex(body, pose, TwistJoints[j]);

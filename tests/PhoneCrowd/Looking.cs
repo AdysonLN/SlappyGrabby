@@ -112,11 +112,23 @@ internal static class Looking {
             if(mode == CharacterModes.InPositionLoop && at.Z < 0) Check($"{what}: too far round, she stays as she is", Off(one.Body.Faces("j_kao"), rest) < .1f && one.Weight == 0, one.Weight);
             else {
                 Check($"{what}: her face is to it", far < 16 && one.Weight == 1, $"{far:0.0} degrees off, {one.Weight}");
-                Check($"{what}: her feet stay", Vector3.Distance(one.Feet, feet) < .02f, Vector3.Distance(one.Feet, feet));
+                var hips = one.Body.Faces("n_hara");
+                var toes = Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(hips.X, hips.Z) * .2f));
+                foreach(var side in new[] { "l", "r" }) {
+                    var ankle = "j_asi_d_" + side;
+                    var miss = Vector3.Distance(one.Body.At(ankle), still.At(ankle));
+                    Check($"{what}: {side} foot stays and turns a fifth of the way", miss < .0001f && Off(one.Body.Faces(ankle), toes) < .1f, miss);
+                    Check($"{what}: {side} calf keeps its bend", Off(one.Body.Faces("j_asi_b_" + side), one.Body.Faces("j_asi_c_" + side)) < .1f);
+                }
             }
         }
 
         var her = new One(Here + new Vector3(1.5f, 1.7f, 0)).Go(8);
+        her.Go(Dt, also: () => H.Call("NoteLowered", Her.Address, new HashSet<int> { 1 }));   // (n_hara)
+        Check("a crouch takes the hips even mid-turn", Off(her.Body.Faces("n_hara"), rest) < .1f && her.Weight == 1);
+        her.Go(Dt, also: () => her.Body.Unreadable("j_asi_b_l"));
+        Check("an unreadable knee leaves the hips and both feet alone", Off(her.Body.Faces("n_hara"), rest) < .1f && Vector3.Distance(her.Feet, feet) < 1e-4f);
+        her.Go(8);
         her.Drop();
         her.Go(.1f);
         Check("let go of: she turns back, not at once", her.Weight is > .5f and < 1, her.Weight);

@@ -103,7 +103,7 @@ public sealed partial class Plugin {
         if(count <= 0 || count > 4096) return false;
         for(var i = 0; i < count; i++) {
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone != null) *bone = StartOf(body, i, *bone);
+            if(bone != null) StanceReach.StartBone(body, i, bone, fromStart: true);
         }
         return true;
     }
