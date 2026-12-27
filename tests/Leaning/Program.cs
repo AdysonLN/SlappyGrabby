@@ -81,6 +81,7 @@ internal static partial class Program {
         HandsReachDown();
         FingerPitch();
         LeashBends();
+        LeashBendsCreatures();
         LeashCarried();
         LeashAllocates();
         var was = File.ReadAllLines(file);
@@ -147,12 +148,12 @@ internal static partial class Program {
         internal bool Leant, LegsAsked, ByHand, Shared;
         internal float Time => Frame * Dt;
 
-        internal Two(float mine = 1, float theirs = 1, float apart = .5f) {
+        internal Two(float mine = 1, float theirs = 1, float apart = .5f, string[]? without = null) {
             h = Headless.Start();
             Headless.Around(Me, Pal);
-            (Mine, Theirs) = (new(Me, Here, mine), new(Pal, Here + new Vector3(0, 0, apart), theirs, 180));
+            (Mine, Theirs) = (new(Me, Here, mine, without: without), new(Pal, Here + new Vector3(0, 0, apart), theirs, 180));
             foreach(var who in new[] { Mine, Theirs })
-                foreach(var bone in new[] { "n_hara", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r" }) Standing[(who, bone)] = who.At(bone);
+                foreach(var bone in new[] { "n_hara", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r" }) if(without?.Contains(bone) != true) Standing[(who, bone)] = who.At(bone);
             h["KissCrouch"] = true;
             h["inBoneUpdate"] = true;
         }
