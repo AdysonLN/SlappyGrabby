@@ -329,10 +329,10 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             // (the palm as posed: a kiss's lean carries the hand to it - Leaning.Reach)
             if(PalmNormal(body, pose, side, out _, out _, out var graspPalm)) hold.Arm.IntendedPalm = hold.Arm.TargetWorld = set.ToWorld(graspPalm);
             hold.Arm.TargetFrame = renderFrame;
-            // (the shaft and the hand on it go together: a climax's lift, the hand carried - StrokeFollow.cs)
+            // (the measured grip still lifts the shaft with it - StrokeFollow.cs)
             if(solve.StrokeChain >= 0 && !hold.Releasing && !hold.Away && hold.Weight > .01f && !testToy.Held(hold.Actor) && Read(pose, hand, out var graspWrist, out var graspWristTurn))
                 strokeFollow.Add(new StrokeFollow.StrokeLink(hold, actor, side, hold.Actor, solve.StrokeChain, solve.StrokeT, solve.StrokePoint, solve.StrokeDir,
-                    set.ToWorld(graspWrist), Quaternion.Normalize(rootTurn * graspWristTurn), SmoothStep(hold.Weight)));
+                    set.ToWorld(graspWrist), Quaternion.Normalize(rootTurn * graspWristTurn), SmoothStep(hold.Weight), ByGrasp: true));
             if(hold.Releasing && hold.Weight <= 0 && hold.Arm.Grasp != true) hands.Drop(side);
             return false;
         }
@@ -757,12 +757,14 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             // stretch off - and past 30 cm left as it was, so it flicked between the two)
             if(hold.Finger && hold.Grip.FollowFrame == renderFrame) FingerFollowNote(hold, body, pose.Live, side, rootAt, rootTurn, rootScale);
         }
-        if(set.Local && hold.Arm.Grasp == false && arms.FromGrasp(hold, side, actor, body, pose.Live, rootScale, touched, set.Dt) && hold.Releasing) return;
-        if(!set.Local && hold.Arm.Grasp == true && hold.Arm.GraspTold == null && arms.FromToldGrasp(hold, side, actor, body, pose.Live, rootScale, touched, set.Dt) && hold.Releasing) return;
+        var fromGrasp = set.Local
+            ? hold.Arm.Grasp == false && arms.FromGrasp(hold, side, actor, body, pose.Live, rootScale, touched, set.Dt)
+            : hold.Arm.Grasp == true && hold.Arm.GraspTold == null && arms.FromToldGrasp(hold, side, actor, body, pose.Live, rootScale, touched, set.Dt);
+        if(fromGrasp && hold.Releasing) return;
         if(solve.StrokeChain >= 0 && !hold.Releasing && !hold.Away && w > .01f && !testToy.Held(hold.Actor) &&
            Read(pose, hand, out var wristAt, out var wristTurn))
             strokeFollow.Add(new StrokeFollow.StrokeLink(hold, actor, side, hold.Actor, solve.StrokeChain, solve.StrokeT, solve.StrokePoint, solve.StrokeDir,
-                set.ToWorld(wristAt), Quaternion.Normalize(rootTurn * wristTurn), w));
+                set.ToWorld(wristAt), Quaternion.Normalize(rootTurn * wristTurn), w, ByGrasp: fromGrasp));
         if(hold.Releasing && hold.Weight <= 0) {
             hands.Drop(side);
             if(hold.Zone == LooseChains.HairZone) looseChains.ForgetHairIfFree(hold.Actor);
