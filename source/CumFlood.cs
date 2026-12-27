@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // stand-ins, six tubes end to end). The pool: blobs on the floor (the blobs' model - one stand-in), each growing as
 // the stream lands by it; staying, they're kept with the rest (CumKeep.cs). Sent: your pairs see yours, you see theirs.
 internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots holeSpots, OpenHoles openHoles, Bellies bellies,
-    FluidLooks fluidLooks, KeptFluid keptFluid, Drips drips, KeptDrawing.Needs.StandIn standInFor) {
+    FluidLooks fluidLooks, KeptFluid keptFluid, Drips drips, PropModels propModels) {
     private const double FloodOpenFor = 0.6;     // (the hole opening, before it pours)
     private const float FloodEvery = 0.03f;      // (a point let out this often while it pours)
     private const int FloodMost = 40;            // (points falling at once)
@@ -287,7 +287,7 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
         }
         var anchor = known ? mouth : (Root(me, out var meAt, out _, out _) ? meAt : camera);
         for(var slot = 0; slot < FluidSlots.FloodStreams.Length; slot++) {
-            if(!standInFor(me, FluidSlots.FloodStreams[slot], fluidLooks.LookOf(me), anchor, 4f, CumSolid, out var stand, nameof(DrawFlood))) continue;
+            if(!propModels.StandInFor(me, FluidSlots.FloodStreams[slot], fluidLooks.LookOf(me), anchor, 4f, CumSolid, out var stand, nameof(DrawFlood))) continue;
             FoldBlobs(stand, 0, anchor);   // (the one cum model: its blobs not used here)
             for(var tube = 0; tube < StrandTubes; tube++) {
                 var index = slot * StrandTubes + tube;
@@ -308,7 +308,7 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
         }
         // the pools
         var poolAt = floodPools.Count > 0 ? floodPools[0].At : anchor;
-        if(!standInFor(me, FluidSlots.FloodPool, fluidLooks.LookOf(me), poolAt, 4f, CumSolid, out var pools, nameof(DrawFlood))) return;
+        if(!propModels.StandInFor(me, FluidSlots.FloodPool, fluidLooks.LookOf(me), poolAt, 4f, CumSolid, out var pools, nameof(DrawFlood))) return;
         FoldTubes(pools, 0, poolAt);   // (its strands not used here)
         for(var k = 0; k < ShotPerStandIn; k++) {
             if(k >= floodPools.Count) { PutShotBone(pools, k, poolAt, Quaternion.Identity, new Vector3(0.0001f)); continue; }

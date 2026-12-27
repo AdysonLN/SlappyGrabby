@@ -23,7 +23,7 @@ internal static class StandInCases {
             var a = Headless.New("StandIns+StandIn", [("Address", stand.Address), ("Stage", 2), ("Skin", look), ("DrawnAt", DateTime.UtcNow), .. with]);
             h.Put("standIns.ours", new object[] { me.Address, 7 }, a);
             draw->IsVisible = before;
-            h.Call("ShowStandIn", stand.Address, me.Address, (nint)7);
+            h.Call("propModels.Show", stand.Address, me.Address, (nint)7);
             return draw->IsVisible;
         }
         Check("a toy just drawn, its model not looked at yet: hidden", !Shown("dpsprop/silver", true));

@@ -73,7 +73,7 @@ internal static unsafe class Smoke {
         Item("cigar", "rp_cigar", There + new Vector3(.8f, 0, 0));
         Headless.Set(P("cigar"), "Lit", true);
         // (a floor under it, a metre down)
-        var under = (Dictionary<(int, int), (float, int)>)Of(items["cigar"], "Under")!;
+        var under = (Dictionary<(int, int), (float, int)>)Of(Of(items["cigar"], "Ground")!, "known")!;
         for(var x = -12; x <= 12; x++) for(var z = -12; z <= 12; z++) under[((int)MathF.Floor((There.X + .8f) / .06f) + x, (int)MathF.Floor(There.Z / .06f) + z)] = (There.Y - 1, int.MaxValue);
         Item("lighter", "rp_lighter", There + new Vector3(-.4f, 0, .2f));
         Item("torch", "rp_torch", There + new Vector3(-.8f, 0, .2f));

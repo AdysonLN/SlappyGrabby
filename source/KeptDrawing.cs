@@ -6,12 +6,9 @@ using System.Numerics;
 namespace GrabbySlappy;
 
 /// <summary>The kept cum's stand-ins: which has whose colour, for whose body, and what's on their bones this frame.</summary>
-internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow, KeptDrawing.Needs needs) {
+internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow, PropModels propModels, KeptDrawing.Needs needs) {
     internal sealed class Needs {
-        internal delegate bool StandIn(nint holder, nint slot, string? look, Vector3 at, float size, float? fade, out StandInFrame stand, string reader = nameof(KeptDrawing));
         internal delegate bool SkinSpot(nint actor, int vertex, int[] around, out Vector3 at, out Vector3 normal, out Quaternion rootTurn, OwnPoint? own = null);
-        /// <summary>A stand-in found, shown and put somewhere.</summary>
-        internal required StandIn StandInFor { get; init; }
         /// <summary>Where a point of somebody's skin is now, and its facing.</summary>
         internal required SkinSpot SkinSpotNow { get; init; }
         /// <summary>Your cum's look.</summary>
@@ -464,7 +461,7 @@ internal sealed unsafe class KeptDrawing(KeptOwners keptOwners, SkinNow skinNow,
 
     /// <summary>A kept stand-in got ready: made visible, faded in to the Solid setting, put at its spot.</summary>
     private bool KeptStandIn(nint me, nint slot, string look, Vector3 spot, float size, double now, out StandInFrame stand) {
-        var there = needs.StandInFor(me, slot, look, spot, size, null, out stand);
+        var there = propModels.StandInFor(me, slot, look, spot, size, null, out stand, nameof(KeptDrawing));
         if(stand.Actor == 0 || there && !stand.Shown || !keptSlotSince.ContainsKey(slot)) keptSlotSince[slot] = now;   // (fading in from when it's there, and shown)
         if(there) stand.Fade(CumSolid * (float)Math.Clamp((now - keptSlotSince[slot]) / 0.5, 0.02, 1));
         return there;

@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 // falls to the floor (the game's own ground, as the chains find it) - a puddle there that spreads, then sinks away -
 // and back inside, waiting. Nothing sticks to the skin yet: the test is the look - the pieces, the material, the motion.
 internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots holeSpots, Scene scene, Names names,
-    FluidLooks fluidLooks, Puddles puddles, Strings strings, PropModels propModels, Func<nint, nint, bool> standInChecked,
+    FluidLooks fluidLooks, Puddles puddles, Strings strings, PropModels propModels,
     Func<nint, bool> isActor, Func<nint, RemotePlayer?> remoteFor) {
     internal const string DripType = "drip";
     private string DripLook => LookKey(DripType, "silver", whose.Yours().CumColor);
@@ -205,7 +205,7 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
         }
 
         // onto the stand-in's bones: each set's head (4k), tail (4k+1), drop (4k+2), puddle (4k+3); the rest away inside
-        stand.Show(standInChecked(who, FluidSlots.Drip));
+        stand.Show(propModels.Checked(who, FluidSlots.Drip));
         stand.Fade(CumSolid);   // (the slider: 1 solid)
         stand.Place(rootAt, 2f);
         void Put(int bone, Vector3 at, Quaternion turn, float grow) => PutTubeBone(stand, bone, 0f, at, turn, MathF.Max(grow, 0.0001f), 0);

@@ -17,7 +17,7 @@ namespace GrabbySlappy;
 // (PropBaker.cs) - on one bone, in as few pieces as it has materials - and put where it is once. A hand, a kick, a drop more in it: its own
 // model again, and the plain one stays till that's there, in the hand too.
 internal sealed partial class PlainModels(Settings config, Props props, PropPack propPack, PropModels propModels, LooseModels looseModels,
-    OwnObjects ownObjects, StandInLooks standInLooks, PropMessages propMessages, Func<long, bool> sliding) {
+    OwnObjects ownObjects, StandInLooks standInLooks, PropMessages propMessages, PlacedProps placedProps) {
     private const double RpBakeAfter = 3, RpBakeEvery = .12, RpBakeKept = 60;   // (seconds: nothing changed for so long; one new a moment; not wanted for so long: gone)
     private const int RpBakesMost = 160;                         // (different ones at once)
     private bool rpPlainTry;                                    // (dev: /slappy prop test plain)
@@ -74,7 +74,7 @@ internal sealed partial class PlainModels {
         var p = item.P;
         return p is { Placed: true, Busy: false, Making: false, Wants: null, On: null, Pack: null, Lit: false, Clearing: false } && p.Glow <= .01f && p.Haze <= .01f && p.Rig.Kind is not ("rope" or "hose" or "hookah" or "vapor" or "flash") &&
             item is { Going: false, Near: true, Shown: true, Spilling: false, Lent: false, Way: { WasIn: false, Over: >= 1 } } && item.There >= .999f && item.PutBy < 0 && (p.Rig.Kind != "drink" || p.Rig.Can || item.Stands is 0 or 1) &&
-            !sliding(p.Id) && !propMessages.AimedAt(p.Id);
+            !placedProps.Sliding(p.Id) && !propMessages.AimedAt(p.Id);
     }
 
     /// <summary>(The UI, every frame) who's been standing for long enough.</summary>

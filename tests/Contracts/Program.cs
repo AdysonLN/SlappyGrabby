@@ -93,6 +93,7 @@ internal static class Program {
         Tried();
         Named();
         Commands();
+        QuickIds.Run(Here, Check);
         Console.WriteLine(failed == 0 ? "all as it was" : $"{failed} failed");
         return failed;
     }

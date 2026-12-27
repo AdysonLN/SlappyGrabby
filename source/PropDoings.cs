@@ -75,8 +75,7 @@ public sealed partial class Plugin {
 
 internal sealed partial class PropDoings {
     // Props on a surface (6.4o), and the hands that rest there (6.4n).
-    internal sealed record Placed(Func<RpItem, bool> Adopt, Func<nint, Vector3, int> HandFor, Action<RpItem, int, bool> TakeUp,
-        Action<long> StartPlacing, Func<long, bool> IsPlacing);
+    internal sealed record Placed(Func<RpItem, bool> Adopt, PlacedProps Props);
     internal sealed record Surfaces(Func<StandingBody> Body, Leans Leans, LeanView View,
         Action<nint, int> Remember, Func<nint, int, bool> Can, Func<nint, int, RpArmView, LeanHand, LeanSpot, bool> Put);
     internal sealed record Others(Func<bool> PhoneUp, Func<int> PhoneSide, Func<int, bool> HandBusy, Action KeepNone,
