@@ -903,6 +903,7 @@
   LeashCommands
   LeashMouse
   Look
+  MainPanel
   MainTiles
   PluginTip
   RemoteToyWindow
@@ -910,6 +911,7 @@
   ServerInfoBar
   ServerLink
   SettingsConnection
+  SettingsWindow
   ShaftTipPick
   SharpFonts
   SignHandles
@@ -959,7 +961,6 @@
   RemoteHands.cs
   RpMake.cs
   RpWindow.cs
-  SettingsWindow.cs
   StatsWindow.cs
   TuningWindow.cs
 6 Plugin:

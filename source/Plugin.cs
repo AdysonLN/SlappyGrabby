@@ -691,9 +691,15 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (each window samples the same buttons at its own pace)
         MainTiles MakeTiles() => new(mainConfig, holdHandsKey, carrying, tailDrag, kissControls, hugging, leashes, leashCommands,
             fight, () => phoneUp, PhoneCommand, dangleWindow!, idleFaceWindow, signSelection, signsWindow!, props, rpWindow, characterStatus!);
-        var rightNow = new Lazy<RightNow>(() => new(mainConfig, holds, handGrabs, kissControls, hugging, carrying, leashes, fight,
-            animationSync, propDoings, toybox, toyRemote, grabTits!, scene, NameOf, () => phoneUp, PutPhoneAway));
-        settingsWindow = new SettingsWindow(this, new Lazy<MainTiles>(MakeTiles), rightNow, why => interactionStop!.StopAll(why), bindings, dpsButtons);
+        // (registered first, before the windows its buttons open)
+        var mainPanel = new Lazy<MainPanel>(() => new(mainConfig, bindings, MakeTiles(),
+            new RightNow(mainConfig, holds, handGrabs, kissControls, hugging, carrying, leashes, fight,
+                animationSync, propDoings, toybox, toyRemote, grabTits!, scene, NameOf, () => phoneUp, PutPhoneAway),
+            interactionStop!, Ghosts, introWindow, devWindow, statsWindow, optionsWindow!,
+            quickBarWindow, QuickBarToggle, () => quickDrag != null, QuickDragSource,
+            dpsButtons.Value, hearts!, dpsCommands!, pluginLinks, animationSync,
+            pairListView!, syncToolbar!, remotes.Values, onlineCount!, serverLink!, Save));
+        settingsWindow = new SettingsWindow(mainPanel, () => frameLists?.Resting, () => hookProblem);
         windows.AddWindow(settingsWindow);
         var pairMenu = new PairSettingsMenu(mainConfig, pairList, pairSounds, consents, animationSync,
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true),

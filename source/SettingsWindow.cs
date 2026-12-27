@@ -109,799 +109,830 @@ internal sealed class MainTiles {
     }
 }
 
-public sealed partial class Plugin {
-    internal sealed class SettingsWindow : Window {
-        private readonly Plugin plugin;
-        private readonly Lazy<MainTiles> mainTiles;
-        private readonly Lazy<RightNow> rightNow;
-        private readonly Func<RightNow.Row, bool> showRow;
-        private readonly Action<string> stopAll;
-        private readonly KeyBindings bindings;
-        private readonly Lazy<DpsButtons> dpsButtons;
+internal sealed class SettingsWindow : Window {
+    private readonly Lazy<MainPanel> panel;
+    private readonly Func<string?> resting;
+    private readonly Func<string> hookProblem;
 
-        public SettingsWindow(Plugin plugin, Lazy<MainTiles> mainTiles, Lazy<RightNow> rightNow, Action<string> stopAll,
-            KeyBindings bindings, Lazy<DpsButtons> dpsButtons) : base($"Slappy & Grabby {BuildVersion}###GrabbySlappy") {
-            this.plugin = plugin;
-            this.mainTiles = mainTiles;
-            this.rightNow = rightNow;
-            showRow = NowRow;
-            this.stopAll = stopAll;
-            this.bindings = bindings;
-            this.dpsButtons = dpsButtons;
-            // (as wide as it's dragged - what fits shows more: icons, then their names, then Together and Fun side by
-            // side; vertical resizing affects the open pair list only. Ctrl + wheel scales everything.)
-            Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
-            Size = new Vector2(680, 420);
-            SizeCondition = ImGuiCond.FirstUseEver;
+    internal SettingsWindow(Lazy<MainPanel> panel, Func<string?> resting, Func<string> hookProblem)
+        : base($"Slappy & Grabby {BuildVersion}###GrabbySlappy") {
+        this.panel = panel;
+        this.resting = resting;
+        this.hookProblem = hookProblem;
+        // (as wide as it's dragged - what fits shows more: icons, then their names, then Together and Fun side by
+        // side; vertical resizing affects the open pair list only. Ctrl + wheel scales everything.)
+        Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
+        Size = new Vector2(680, 420);
+        SizeCondition = ImGuiCond.FirstUseEver;
+    }
+
+    public override void PreDraw() {
+        ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
+        panel.Value.PreDraw();
+    }
+
+    public override void PostDraw() => ImGui.PopStyleColor();
+    public override void OnOpen() => panel.Value.Open();
+
+    public override void Draw() {
+        var scroll = panel.Value.Draw(resting(), hookProblem());
+        Flags = scroll ? Flags & ~ImGuiWindowFlags.NoScrollWithMouse : Flags | ImGuiWindowFlags.NoScrollWithMouse;
+    }
+}
+
+internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles rows, RightNow rightNow, InteractionStop interactionStop,
+    GhostPicture ghosts, Window introWindow, Window devWindow, Window statsWindow, OptionsWindow optionsWindow,
+    QuickBarWindow quickBarWindow, Action toggleBar, Func<bool> barDragging, Func<string, bool> dragSource,
+    DpsButtons dpsButtons, ClimaxHearts hearts, DpsCommands dpsCommands, PluginLinks pluginLinks, AnimationSync animationSync,
+    PairListView pairListView, SyncToolbar syncToolbar, Dictionary<string, RemotePlayer>.ValueCollection remotes,
+    OnlineCount onlineCount, ServerLink serverLink, Action saveSettings) {
+    private Func<RightNow.Row, bool>? showRow;
+    private bool syncOpen;
+    private Vector2 sizeLeast, sizeMost;
+    private const float MinZoom = 0.7f, MaxZoom = 2.5f;
+    private const string ZoomKey = "GrabbySlappy";   // (its entry in WindowZooms: the window's id, as the other windows' are)
+    private float kept = -1f;      // (how big it's drawn - Ctrl + the wheel; -1: not read from the config yet)
+    private double scaleNoticeUntil;
+    private string scalePercent = string.Empty;
+
+    // Use the previous frame's measured bounds when dragging a window edge.
+    internal void PreDraw() {
+        if(sizeMost.X > 0f) ImGui.SetNextWindowSizeConstraints(sizeLeast, sizeMost);
+        foldHoveredBefore = foldHovered;
+        foldHovered = null;
+    }
+
+    // (a click on a card's bare part - its title, the space past its buttons - folds or unfolds it; dragged from there,
+    // the window just moves)
+    private string? foldPressed, foldHovered, foldHoveredBefore;
+
+    /// <summary>A click (not a drag) on a card's bare part, the mouse inside it: true as it's let go.</summary>
+    private bool FoldClick(string id, bool inside) {
+        var over = inside && ImGui.IsWindowHovered() && !ImGui.IsAnyItemHovered();
+        if(over) foldHovered = id;
+        if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) foldPressed = id;
+        if(foldPressed != id) return false;
+        if(ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4 * Scale)) { foldPressed = null; return false; }
+        if(!ImGui.IsMouseReleased(ImGuiMouseButton.Left)) return false;
+        foldPressed = null;
+        return over;
+    }
+
+    // (sync: folded away each time the window opens)
+    internal void Open() {
+        syncOpen = false;
+        lastSyncState = null;
+        draftOrder = null;
+        draggingSection = -1;
+        // (the first time: the introduction over it)
+        if(!config.IntroSeen) introWindow.IsOpen = true;
+    }
+
+    internal bool Draw(string? resting, string hookProblem) {
+        var style = ImGui.GetStyle();
+        Notices(resting);
+        var left = ImGui.GetCursorPosX();
+        var padding = style.WindowPadding;
+        var size = ImGui.GetWindowSize();
+        var changed = pairListView.BeginFrame(size.Y, ImGui.IsMouseDown(ImGuiMouseButton.Left));
+        changed |= UpdateZoom();
+        using var windowZoom = new WindowZoom(kept);
+        ImGui.SetWindowFontScale(1f);
+        using var zoomed = SharpFonts.Begin(kept);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, style.FramePadding * kept);
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, style.ItemSpacing * kept);
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, style.ItemInnerSpacing * kept);
+        ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, style.CellPadding * kept);
+        ImGui.PushStyleVar(ImGuiStyleVar.IndentSpacing, style.IndentSpacing * kept);
+        ImGui.PushStyleVar(ImGuiStyleVar.GrabMinSize, style.GrabMinSize * kept);
+
+        rows.Refresh();
+        var widths = Measure(size.X - padding.X * 2);
+        if(!string.IsNullOrEmpty(hookProblem)) {
+            ExpressionNotice(widths.Layout, "Grabbing is off", hookProblem);
+            ImGui.Spacing();
         }
+        bindings.CaptureFromPopup();
+        changed |= DrawSections(left, widths);
+        if(changed) saveSettings();
+        var scroll = Fit(size, padding, widths);
+        ImGui.PopStyleVar(6);
+        DrawScaleNotice();
+        return scroll;
+    }
 
-        private bool syncOpen;
-        private Vector2 sizeLeast, sizeMost;
-        private const float MinZoom = 0.7f, MaxZoom = 2.5f;
-        private const string ZoomKey = "GrabbySlappy";   // (its entry in WindowZooms: the window's id, as the other windows' are)
-        private float kept = -1f;      // (how big it's drawn - Ctrl + the wheel; -1: not read from the config yet)
-        private double scaleNoticeUntil;
-        private string scalePercent = string.Empty;
-
-        // Use the previous frame's measured bounds when dragging a window edge.
-        public override void PreDraw() {
-            // (the Dalamud theme's own window and title bar, as the other windows)
-            ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
-            if(sizeMost.X > 0f) ImGui.SetNextWindowSizeConstraints(sizeLeast, sizeMost);
-            foldHoveredBefore = foldHovered;
-            foldHovered = null;
+    private void Notices(string? resting) {
+        // (parts of the bone update that keep failing: left out for up to a minute, then tried again - FrameSteps.cs)
+        if(resting is { Length: > 0 }) {
+            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.75f, 0.4f, 1f));
+            ImGui.TextWrapped($"Paused after errors, tried again by itself: {resting}.");
+            ImGui.PopStyleColor();
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Everything else goes on. What went wrong is in /xllog.");
+            ImGui.Spacing();
         }
-
-        public override void PostDraw() => ImGui.PopStyleColor();
-
-        // (a click on a card's bare part - its title, the space past its buttons - folds or unfolds it; dragged from there,
-        // the window just moves)
-        private string? foldPressed, foldHovered, foldHoveredBefore;
-
-        /// <summary>A click (not a drag) on a card's bare part, the mouse inside it: true as it's let go.</summary>
-        private bool FoldClick(string id, bool inside) {
-            var over = inside && ImGui.IsWindowHovered() && !ImGui.IsAnyItemHovered();
-            if(over) foldHovered = id;
-            if(over && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) foldPressed = id;
-            if(foldPressed != id) return false;
-            if(ImGui.IsMouseDragging(ImGuiMouseButton.Left, 4 * Scale)) { foldPressed = null; return false; }
-            if(!ImGui.IsMouseReleased(ImGuiMouseButton.Left)) return false;
-            foldPressed = null;
-            return over;
+        // (the last game closed with us in it: what was running, till it's clicked or the plugin's loaded again)
+        if(CrashNote.Now is { Closed.Length: > 0 } crash) {
+            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.75f, 0.4f, 1f));
+            ImGui.TextWrapped(crash.Closed);
+            ImGui.PopStyleColor();
+            if(ImGui.IsItemHovered()) ImGui.SetTooltip("Tell this if you report a crash. Click: hide it.");
+            if(ImGui.IsItemClicked()) crash.Closed = string.Empty;
+            ImGui.Spacing();
         }
+        ghosts.PictureOffNotice();
+    }
 
-        // (sync: folded away each time the window opens)
-        public override void OnOpen() {
-            syncOpen = false;
-            lastSyncState = null;
-            draftOrder = null;
-            draggingSection = -1;
-            // (the first time: the introduction over it)
-            if(!plugin.config.IntroSeen) plugin.introWindow.IsOpen = true;
+    private bool UpdateZoom() {
+        // (none kept yet: the size last picked for any window, as the other windows open)
+        if(kept < 0) kept = Math.Clamp(config.WindowZooms.TryGetValue(ZoomKey, out var savedZoom) ? savedZoom : config.LastWindowZoom, MinZoom, MaxZoom);
+        if(!ZoomDrag.Wheel(ref kept, MinZoom, MaxZoom)) return false;
+        config.WindowZooms[ZoomKey] = config.LastWindowZoom = kept;
+        scalePercent = $"{MathF.Round(kept * 100)}%";
+        scaleNoticeUntil = ImGui.GetTime() + 1.4;
+        return true;
+    }
+
+    private readonly record struct Widths(float Layout, float Least, float SideWide, float Together, float Fun);
+
+    // (as wide as it's dragged - what fits shows more: icons, their names too, then Together and Fun side by side)
+    private Widths Measure(float available) {
+        var tiles = rows.Together;
+        var fun = rows.Fun;
+        var togetherWide = TileRowWidth(tiles, true);
+        var funWide = TileRowWidth(fun, true);
+        var footer = 56 * Scale + (devWindow.DrawConditions() ? 6 : 5) * 30 * Scale + 70 * Scale + 30 * Scale;
+        var least = MathF.Max(MathF.Max(footer, DpsRowWidth(false)), MathF.Max(MathF.Max(TileRowWidth(tiles, false), TileRowWidth(fun, false)), 330 * Scale));
+
+        var sideWide = MathF.Max(togetherWide + BlockGap + funWide, least);
+        return new(Math.Clamp(available, least, sideWide), least, sideWide, togetherWide, funWide);
+    }
+
+    private bool DrawSections(float left, Widths widths) {
+        var layout = widths.Layout;
+        if(!MainLayout.Valid(config.SectionOrder)) config.SectionOrder = MainLayout.Default();
+        var changed = draftOrder != null && EditBar(layout);
+        var editing = draftOrder != null;
+        var order = draftOrder ?? config.SectionOrder;
+        var origin = editing ? ImGui.GetCursorScreenPos() : default;
+        Span<float> edges = stackalloc float[order.Length + 1];
+        var moving = draggingSection;
+        var target = moving;
+        var nudgeFrom = -1;
+        var nudgeBy = 0;
+        var blend = 1f;
+        if(editing) {
+            edges[0] = 0;
+            for(var i = 0; i < order.Length; i++)
+                edges[i + 1] = edges[i] + editHeight[(int)order[i]];
+            if(moving >= 0) {
+                var mouse = ImGui.GetMousePos() - origin;
+                if(mouse.X >= 0 && mouse.X <= layout && mouse.Y >= -BlockGap && mouse.Y <= edges[^1] + BlockGap)
+                    target = MainLayout.DropIndex(edges, moving, mouse.Y - grabOffset);
+            }
+            blend = MainLayout.Blend(ImGui.GetIO().DeltaTime);
         }
-
-        public override void Draw() {
-            var config = plugin.config;
-            var changed = false;
-            var style = ImGui.GetStyle();
-            // (parts of the bone update that keep failing: left out for up to a minute, then tried again - FrameSteps.cs)
-            if(plugin.frameLists?.Resting is { Length: > 0 } resting) {
-                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.75f, 0.4f, 1f));
-                ImGui.TextWrapped($"Paused after errors, tried again by itself: {resting}.");
-                ImGui.PopStyleColor();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Everything else goes on. What went wrong is in /xllog.");
-                ImGui.Spacing();
-            }
-            // (the last game closed with us in it: what was running, till it's clicked or the plugin's loaded again)
-            if(CrashNote.Now is { Closed.Length: > 0 } crash) {
-                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1f, 0.75f, 0.4f, 1f));
-                ImGui.TextWrapped(crash.Closed);
-                ImGui.PopStyleColor();
-                if(ImGui.IsItemHovered()) ImGui.SetTooltip("Tell this if you report a crash. Click: hide it.");
-                if(ImGui.IsItemClicked()) crash.Closed = string.Empty;
-                ImGui.Spacing();
-            }
-            plugin.Ghosts.PictureOffNotice();
-            // ---- the window: as wide as it's dragged - what fits shows more (icons; their names too; then Together
-            // and Fun side by side), as tall as what's in it. The text: Dalamud's own size - and Ctrl + the wheel on top, kept
-            // (none kept yet: the size last picked for any window, as the other windows open)
-            var left = ImGui.GetCursorPosX();
-            var padding = style.WindowPadding;
-            var size = ImGui.GetWindowSize();
-            changed |= plugin.pairListView.BeginFrame(size.Y, ImGui.IsMouseDown(ImGuiMouseButton.Left));
-            if(kept < 0) kept = Math.Clamp(config.WindowZooms.TryGetValue(ZoomKey, out var savedZoom) ? savedZoom : config.LastWindowZoom, MinZoom, MaxZoom);
-            if(ZoomDrag.Wheel(ref kept, MinZoom, MaxZoom)) {
-                config.WindowZooms[ZoomKey] = config.LastWindowZoom = kept;
-                changed = true;
-                scalePercent = $"{MathF.Round(kept * 100)}%";
-                scaleNoticeUntil = ImGui.GetTime() + 1.4;
-            }
-            using var windowZoom = new WindowZoom(kept);
-            ImGui.SetWindowFontScale(1f);
-            using var zoomed = SharpFonts.Begin(kept);
-            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, style.FramePadding * kept);
-            ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, style.ItemSpacing * kept);
-            ImGui.PushStyleVar(ImGuiStyleVar.ItemInnerSpacing, style.ItemInnerSpacing * kept);
-            ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, style.CellPadding * kept);
-            ImGui.PushStyleVar(ImGuiStyleVar.IndentSpacing, style.IndentSpacing * kept);
-            ImGui.PushStyleVar(ImGuiStyleVar.GrabMinSize, style.GrabMinSize * kept);
-            var rows = mainTiles.Value;
-            rows.Refresh();
-            var tiles = rows.Together;
-            var fun = rows.Fun;
-            var character = rows.Character;
-            var togetherWide = TileRowWidth(tiles, true);
-            var funWide = TileRowWidth(fun, true);
-            var footer = 56 * Scale + (plugin.IsDev() ? 6 : 5) * 30 * Scale + 70 * Scale + 30 * Scale;
-            var least = MathF.Max(MathF.Max(footer, DpsRowWidth(false)), MathF.Max(MathF.Max(TileRowWidth(tiles, false), TileRowWidth(fun, false)), 330 * Scale));
-
-            var sideWide = MathF.Max(togetherWide + BlockGap + funWide, least);
-            var layout = Math.Clamp(size.X - padding.X * 2, least, sideWide);
-            if(!string.IsNullOrEmpty(plugin.hookProblem)) {
-                ExpressionNotice(layout, "Grabbing is off", plugin.hookProblem);
-                ImGui.Spacing();
-            }
-            // (a key being set from a button's right-click: caught here, the keybinds tab not open - and a mouse button just
-            // set let go of: till then no key's button takes a click)
-            if((plugin.keys.Capturing != 0 || plugin.keys.CaptureMouseGuard > 0) && plugin.keys.UpdateKeyCapture(config)) plugin.Save();
-
-            if(!MainLayout.Valid(config.SectionOrder)) config.SectionOrder = MainLayout.Default();
-            if(draftOrder != null) changed |= EditBar(layout);
-            var editing = draftOrder != null;
-            var order = draftOrder ?? config.SectionOrder;
-            var origin = editing ? ImGui.GetCursorScreenPos() : default;
-            Span<float> edges = stackalloc float[order.Length + 1];
-            var moving = draggingSection;
-            var target = moving;
-            var nudgeFrom = -1;
-            var nudgeBy = 0;
-            var blend = 1f;
+        // Paint the lifted card last. Positions are relative to the window so scrolling remains independent.
+        for(var pass = 0; pass < order.Length; pass++) {
+            var i = pass;
+            if(moving >= 0 && pass >= moving) i = pass == order.Length - 1 ? moving : pass + 1;
+            var section = order[i];
+            var key = (int)section;
+            var start = Vector2.Zero;
+            var hovered = false;
+            var arrow = 0;
             if(editing) {
-                edges[0] = 0;
-                for(var i = 0; i < order.Length; i++)
-                    edges[i + 1] = edges[i] + editHeight[(int)order[i]];
-                if(moving >= 0) {
-                    var mouse = ImGui.GetMousePos() - origin;
-                    if(mouse.X >= 0 && mouse.X <= layout && mouse.Y >= -BlockGap && mouse.Y <= edges[^1] + BlockGap)
-                        target = MainLayout.DropIndex(edges, moving, mouse.Y - grabOffset);
+                var y = MainLayout.RowPosition(edges, i, moving, target);
+                if(i == moving) {
+                    y = Math.Clamp(ImGui.GetMousePos().Y - origin.Y - grabOffset, 0, MathF.Max(0, edges[^1] - editHeight[key]));
+                } else if(editHeight[key] > 0) {
+                    y = MainLayout.Slide(editY[key], y, blend);
                 }
-                blend = MainLayout.Blend(ImGui.GetIO().DeltaTime);
+                editY[key] = y;
+                start = origin + new Vector2(0, MathF.Round(y));
+                var h = section == MainSection.Toolbar ? 34 * Scale : RowHeight;
+                var centre = start + new Vector2(layout / 2, h / 2);
+                var button = 26 * Scale;
+                ImGui.PushID(key);
+                for(var direction = -1; direction <= 1; direction += 2) {
+                    if(i + direction < 0 || i + direction >= order.Length) continue;
+                    ImGui.SetCursorScreenPos(centre + new Vector2(direction * GripOffset - button / 2, -button / 2));
+                    if(ImGui.InvisibleButton(direction < 0 ? "##up" : "##down", new Vector2(button)) && moving < 0) {
+                        nudgeFrom = i;
+                        nudgeBy = direction;
+                    }
+                    if(ImGui.IsItemHovered()) arrow = direction;
+                }
+                ImGui.SetCursorScreenPos(start);
+                ImGui.InvisibleButton("##move", new Vector2(layout, h));
+                hovered = ImGui.IsItemHovered();
+                if(ImGui.IsItemActive() && moving < 0) {
+                    if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) grabOffset = ImGui.GetMousePos().Y - start.Y;
+                    if(ImGui.IsMouseDragging(ImGuiMouseButton.Left)) draggingSection = i;
+                }
+                ImGui.PopID();
+                ImGui.SetCursorScreenPos(start);
+                if(i == moving) {
+                    var draw = ImGui.GetWindowDrawList();
+                    draw.AddRectFilled(start, start + new Vector2(layout, editHeight[key] - BlockGap),
+                        ImGui.GetColorU32(ImGuiCol.WindowBg), 8 * Scale);
+                }
             }
-            // Paint the lifted card last. Positions are relative to the window so scrolling remains independent.
-            for(var pass = 0; pass < order.Length; pass++) {
-                var i = pass;
-                if(moving >= 0 && pass >= moving) i = pass == order.Length - 1 ? moving : pass + 1;
-                var section = order[i];
-                var key = (int)section;
-                var start = Vector2.Zero;
-                var hovered = false;
-                var arrow = 0;
-                if(editing) {
-                    var y = MainLayout.RowPosition(edges, i, moving, target);
-                    if(i == moving) {
-                        y = Math.Clamp(ImGui.GetMousePos().Y - origin.Y - grabOffset, 0, MathF.Max(0, edges[^1] - editHeight[key]));
-                    } else if(editHeight[key] > 0) {
-                        y = MainLayout.Slide(editY[key], y, blend);
-                    }
-                    editY[key] = y;
-                    start = origin + new Vector2(0, MathF.Round(y));
-                    var h = section == MainSection.Toolbar ? 34 * Scale : RowHeight;
-                    var centre = start + new Vector2(layout / 2, h / 2);
-                    var button = 26 * Scale;
-                    ImGui.PushID(key);
-                    for(var direction = -1; direction <= 1; direction += 2) {
-                        if(i + direction < 0 || i + direction >= order.Length) continue;
-                        ImGui.SetCursorScreenPos(centre + new Vector2(direction * GripOffset - button / 2, -button / 2));
-                        if(ImGui.InvisibleButton(direction < 0 ? "##up" : "##down", new Vector2(button)) && moving < 0) {
-                            nudgeFrom = i;
-                            nudgeBy = direction;
-                        }
-                        if(ImGui.IsItemHovered()) arrow = direction;
-                    }
-                    ImGui.SetCursorScreenPos(start);
-                    ImGui.InvisibleButton("##move", new Vector2(layout, h));
-                    hovered = ImGui.IsItemHovered();
-                    if(ImGui.IsItemActive() && moving < 0) {
-                        if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) grabOffset = ImGui.GetMousePos().Y - start.Y;
-                        if(ImGui.IsMouseDragging(ImGuiMouseButton.Left)) draggingSection = i;
-                    }
-                    ImGui.PopID();
-                    ImGui.SetCursorScreenPos(start);
-                    if(i == moving) {
-                        var draw = ImGui.GetWindowDrawList();
-                        draw.AddRectFilled(start, start + new Vector2(layout, editHeight[key] - BlockGap),
-                            ImGui.GetColorU32(ImGuiCol.WindowBg), 8 * Scale);
-                    }
-                }
 
-                ImGui.BeginDisabled(editing || (!config.Enabled && section != MainSection.Toolbar));
-                switch(section) {
-                    case MainSection.Toolbar:
-                        changed |= CompactToolbar(layout, i == order.Length - 1);
-                        break;
-                    case MainSection.RightNow:
-                        DrawRightNow();
-                        break;
-                    case MainSection.Together:
-                    case MainSection.Fun:
-                        if(!editing && layout >= sideWide - 1f && i + 1 < order.Length && MainLayout.ShareRow(section, order[i + 1])) {
-                            var top = ImGui.GetCursorScreenPos();
-                            var available = layout - BlockGap;
-                            var first = section == MainSection.Together ? togetherWide : funWide;
-                            var share = MathF.Round(available * first / (togetherWide + funWide));
-                            DrawActions(section, share);
-                            ImGui.SetCursorScreenPos(top + new Vector2(share + BlockGap, 0));
-                            DrawActions(order[++i], available - share);
-                            ImGui.SetCursorScreenPos(new Vector2(top.X, top.Y + RowHeight + BlockGap));
-                            DrawCharacter();
-                        } else {
-                            DrawActions(section, layout);
-                            if(section == MainSection.Fun) DrawCharacter();
-                        }
-                        break;
-                    case MainSection.Dps:
-                        changed |= DpsRow(layout, layout >= DpsRowWidth(true));
-                        break;
-                    case MainSection.Sync:
-                        DrawSyncCard();
-                        break;
-                }
-                ImGui.EndDisabled();
-                if(editing) {
-                    var height = ImGui.GetCursorScreenPos().Y - start.Y;
-                    editHeight[key] = height;
-                    if(moving < 0) edges[i + 1] = edges[i] + height;
-                    EditHandle(section, start, new Vector2(start.X + layout, start.Y + height - BlockGap),
-                        hovered, moving == i, arrow, i, order.Length);
-                }
-                if(!editing) pass = i; // A wide row may have consumed two sections.
-            }
+            ImGui.BeginDisabled(editing || (!config.Enabled && section != MainSection.Toolbar));
+            changed |= DrawSection(order, ref i, editing, left, widths);
+            ImGui.EndDisabled();
             if(editing) {
-                ImGui.SetCursorScreenPos(origin + new Vector2(0, edges[^1]));
-                if(nudgeFrom >= 0) MainLayout.Move(order, nudgeFrom, nudgeFrom + nudgeBy);
-                if(moving >= 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-                    if(ImGui.IsMouseReleased(ImGuiMouseButton.Left)) MainLayout.Move(order, moving, target);
-                    draggingSection = -1;
-                }
+                var height = ImGui.GetCursorScreenPos().Y - start.Y;
+                editHeight[key] = height;
+                if(moving < 0) edges[i + 1] = edges[i] + height;
+                EditHandle(section, start, new Vector2(start.X + layout, start.Y + height - BlockGap),
+                    hovered, moving == i, arrow, i, order.Length);
             }
-
-            // (your own character's: the face, the signs, the props, the status - a row of its own under Fun, its own colour)
-            void DrawCharacter() => TileRow("character", "CHARACTER", Violet, VioletLit, character, layout, layout >= TileRowWidth(character, true) - 1f);
-
-            void DrawActions(MainSection section, float width) {
-                if(section == MainSection.Together)
-                    TileRow("together", "TOGETHER", Coral, CoralLit, tiles, width, width >= togetherWide - 1f);
-                else TileRow("fun", "FUN", Teal, TealLit, fun, width, width >= funWide - 1f);
-            }
-
-            void DrawRightNow() {
-                var stopWidth = ImGui.CalcTextSize("STOP ALL").X + 42 * Scale;
-                BeginCard(Coral);
-                var cardStartY = ImGui.GetCursorPosY();
-                nowLeft = left + CardInset;
-                nowRight = nowLeft + layout - CardInset * 2 - stopWidth - 12 * Scale;
-                var summary = rightNow.Value.Rows(showRow);
-                changed |= summary.Changed;
-                if(summary.Message != null) {
-                    ImGui.AlignTextToFramePadding();
-                    ImGui.TextColored(summary.Active ? Amber : Muted, summary.Message);
-                }
-                if(summary.Idle != null) NowRow(new(FontAwesomeIcon.Film, "Animation", summary.Idle));
-                var rowsEnd = ImGui.GetCursorPosY();
-                var height = MathF.Max(rowsEnd - cardStartY - style.ItemSpacing.Y, 30 * Scale);
-                ImGui.SetCursorPos(new Vector2(nowLeft + layout - CardInset * 2 - stopWidth, cardStartY));
-                if(StopButton(new Vector2(stopWidth, height), summary.Active)) {
-                    stopAll("settings button");
-                    Say("[Slappy & Grabby] stopped everything.");
-                }
-                if(ImGui.IsItemHovered()) PluginTip.Show("Stop all", "End current interactions, including DPS, leashes and fights. /slappy stop", ("Stop all", "LMB"));
-                ImGui.SetCursorPosY(MathF.Max(rowsEnd, cardStartY + height + style.ItemSpacing.Y));
-                EndCard(layout);
-            }
-
-            void DrawSyncCard() {
-                // (its row the same folded or not - how many pairs near you, connected and how many online, in green; unfolded:
-                // the settings under it)
-                CompactSync(layout);
-                if(syncOpen) {
-                    BeginCard(Sky);
-                    // (in one column as wide as the card's inside: the drop-downs and fields that run to the edge stop at the
-                    // card's edge, not the window's)
-                    ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, new Vector2(style.CellPadding.X, 0));
-                    var fitted = ImGui.BeginTable("##synccard", 1, ImGuiTableFlags.None, new Vector2(layout - CardInset * 2, 0));
-                    ImGui.PopStyleVar();
-                    if(fitted) {
-                        ImGui.TableNextColumn();
-                        changed |= plugin.syncToolbar.DrawSyncSettings();
-                        ImGui.EndTable();
-                    }
-                    EndCard(layout);
-                }
-            }
-
-            if(changed) plugin.Save();
-            // Subtract only the list viewport. Cards above and below Sync keep their measured heights.
-            var view = ImGui.GetMainViewport();
-            var tall = ImGui.GetCursorPosY() + padding.Y;
-            Flags = tall > view.Size.Y && !ImGui.GetIO().KeyCtrl ? Flags & ~ImGuiWindowFlags.NoScrollWithMouse : Flags | ImGuiWindowFlags.NoScrollWithMouse;
-            var wanted = new Vector2(MathF.Round(layout + padding.X * 2), MathF.Round(MathF.Min(tall, view.Size.Y)));
-            var bounds = plugin.pairListView.Measure(tall,view.Size.Y);
-            sizeLeast = new Vector2(MathF.Ceiling(least + padding.X * 2), bounds.Min);
-            sizeMost = new Vector2(MathF.Ceiling(sideWide + padding.X * 2), bounds.Max);
-            if(MathF.Abs(size.X - wanted.X) > 1f || size.Y != wanted.Y) {
-                // (only a side that's really off - the width as it was dragged, else it creeps a pixel each time)
-                ImGui.SetWindowSize(new Vector2(MathF.Abs(size.X - wanted.X) > 1f ? wanted.X : size.X, wanted.Y));
-                // (made wider - Dalamud's text made bigger, say - on the screen before: moved left just enough to stay on it)
-                var at = ImGui.GetWindowPos();
-                var right = view.Pos.X + view.Size.X;
-                if(wanted.X > size.X + 1f && at.X + size.X <= right + 1f && at.X + wanted.X > right)
-                    ImGui.SetWindowPos(new Vector2(MathF.Max(view.Pos.X, right - wanted.X), at.Y));
-            }
-            ImGui.PopStyleVar(6);
-            DrawScaleNotice();
+            if(!editing) pass = i; // A wide row may have consumed two sections.
         }
-
-        private void DrawScaleNotice() {
-            var remaining = scaleNoticeUntil - ImGui.GetTime();
-            if(remaining <= 0) return;
-            const string title = "Plugin Interface Scale";
-            var alpha = MathF.Min(1f, (float)remaining / 0.25f);
-            var pos = ImGui.GetWindowPos();
-            var size = ImGui.GetWindowSize();
-            var center = pos + size / 2;
-            var font = ImGui.GetFontSize();
-            // Keep the notice readable even when the window itself is zoomed out.
-            var unit = MathF.Min(20 * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale, MathF.Min(size.X / 14, size.Y / 6));
-            var titleScale = unit / font;
-            var numberScale = titleScale * 2.2f;
-            var width = MathF.Max(ImGui.CalcTextSize(title).X * titleScale, ImGui.CalcTextSize(scalePercent).X * numberScale);
-            var half = new Vector2(width / 2 + unit, 2.25f * unit);
-            var draw = ImGui.GetForegroundDrawList(ImGui.GetWindowViewport());
-            draw.PushClipRect(pos, pos + size, true);
-            draw.AddRectFilled(pos, pos + size, ImGui.GetColorU32(new Vector4(0, 0, 0, 0.5f * alpha)), ImGui.GetStyle().WindowRounding);
-            draw.AddRectFilled(center - half, center + half, ImGui.GetColorU32(new Vector4(0.06f, 0.07f, 0.09f, 0.91f * alpha)), unit * 0.55f);
-            BigText(draw, center - new Vector2(ImGui.CalcTextSize(title).X * titleScale / 2, 1.7f * unit),
-                title, new Vector4(1, 1, 1, alpha), titleScale);
-            BigText(draw, center - new Vector2(ImGui.CalcTextSize(scalePercent).X * numberScale / 2, 0.45f * unit),
-                scalePercent, new Vector4(Teal.X, Teal.Y, Teal.Z, alpha), numberScale);
-            draw.PopClipRect();
-        }
-
-        // ---------------------------------------------------------------- the rows: small buttons
-
-        /// <summary>The plugin's on / off switch (its version on hover) - in the footer, big window and small.</summary>
-        private bool OnOffSwitch(Vector2 switchAt) {
-            var config = plugin.config;
-            var changed = false;
-            var draw = ImGui.GetWindowDrawList();
-            var switchSize = new Vector2(44 * Scale, 20 * Scale);
-            ImGui.SetCursorScreenPos(switchAt);
-            if(ImGui.InvisibleButton("##compacton", switchSize)) { config.Enabled = !config.Enabled; changed = true; }
-            Tip($"The whole plugin on or off.  (version {BuildVersion})");
-            var on = config.Enabled;
-            draw.AddRectFilled(switchAt, switchAt + switchSize, ImGui.GetColorU32(on ? ImGuiCol.CheckMark : ImGuiCol.FrameBg), switchSize.Y / 2);
-            var contrast = ImGui.GetColorU32(on ? ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg] with { W = 1 } : ImGui.GetStyle().Colors[(int)ImGuiCol.Text]);   // (the theme's own, as the other switches)
-            var knob = switchSize.Y / 2 - 2 * Scale;
-            draw.AddCircleFilled(switchAt + new Vector2(on ? switchSize.X - switchSize.Y / 2 : switchSize.Y / 2, switchSize.Y / 2), knob, contrast, 20);
-            var word = on ? "ON" : "OFF";
-            var wordSize = ImGui.CalcTextSize(word) * 0.75f;
-            draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.75f, switchAt + new Vector2(on ? 7 * Scale : switchSize.X - wordSize.X - 7 * Scale, (switchSize.Y - wordSize.Y) / 2), contrast, word);
-            return changed;
-        }
-
-        private MainSection[]? draftOrder;
-
-        private int draggingSection = -1;
-        private float grabOffset;
-        private readonly float[] editHeight = new float[(int)MainSection.Sync + 1];
-        private readonly float[] editY = new float[(int)MainSection.Sync + 1];
-        private static float GripOffset => MathF.Max(56 * Scale, ImGui.CalcTextSize("Right Now").X / 2 + 24 * Scale);
-
-        private bool EditBar(float width) {
-            var top = ImGui.GetCursorScreenPos();
-            var gap = 5 * Scale;
-            var height = MathF.Max(26 * Scale, ImGui.GetFrameHeight());
-            var labelWidth = ImGui.CalcTextSize("Edit layout").X;
-            var full = ImGui.CalcTextSize("Cancel").X + 40 * Scale;
-            var names = width >= labelWidth + full * 3 + gap * 5;
-            var size = new Vector2(names ? full : height, height);
-            var buttons = size.X * 3 + gap * 2;
-            var draw = ImGui.GetWindowDrawList();
-            var text = top + new Vector2(0, (height - ImGui.GetFontSize()) / 2);
-            draw.AddText(text, ImGui.GetColorU32(Sky), "Edit layout");
-            const string hint = "Drag sections to reorder";
-            if(width > labelWidth + ImGui.CalcTextSize(hint).X + buttons + gap * 6)
-                draw.AddText(text + new Vector2(labelWidth + gap * 3, 0), ImGui.GetColorU32(Muted), hint);
-            ImGui.SetCursorScreenPos(top + new Vector2(width - buttons, 0));
-            if(ActionTile("layoutReset", FontAwesomeIcon.Redo, names ? "Reset" : null, size, false, Amber, AmberLit, coloured: true))
-                draftOrder = MainLayout.Default();
-            if(ImGui.IsItemHovered()) PluginTip.Action("Restore default order");
-            ImGui.SameLine(0, gap);
-            var cancel = ActionTile("layoutCancel", FontAwesomeIcon.Times, names ? "Cancel" : null, size, false, Coral, CoralLit, coloured: true);
-            if(ImGui.IsItemHovered()) PluginTip.Action("Discard changes");
-            ImGui.SameLine(0, gap);
-            var save = ActionTile("layoutSave", FontAwesomeIcon.Save, names ? "Save" : null, size, true, Sky, Sky);
-            if(ImGui.IsItemHovered()) PluginTip.Action("Save layout");
-            if(save) plugin.config.SectionOrder = draftOrder!;
-            if(save || cancel) {
-                draftOrder = null;
+        if(editing) {
+            ImGui.SetCursorScreenPos(origin + new Vector2(0, edges[^1]));
+            if(nudgeFrom >= 0) MainLayout.Move(order, nudgeFrom, nudgeFrom + nudgeBy);
+            if(moving >= 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
+                if(ImGui.IsMouseReleased(ImGuiMouseButton.Left)) MainLayout.Move(order, moving, target);
                 draggingSection = -1;
             }
-            ImGui.SetCursorScreenPos(top + new Vector2(0, height + BlockGap));
-            return save;
         }
+        return changed;
+    }
 
-        private static void EditHandle(MainSection section, Vector2 start, Vector2 end, bool hovered, bool dragging,
-            int arrow, int index, int count) {
-            var (label, colour) = section switch {
-                MainSection.Toolbar => ("Toolbar", White),
-                MainSection.RightNow => ("Right Now", Coral),
-                MainSection.Together => ("Together", Coral),
-                MainSection.Fun => ("Fun", Teal),
-                MainSection.Dps => ("DPS", Amber),
-                _ => ("Sync", Sky)
-            };
-            // A child window (the pair list) renders above the main draw list.
-            var draw = dragging ? ImGui.GetForegroundDrawList(ImGui.GetWindowViewport()) : ImGui.GetWindowDrawList();
-            if(dragging) {
-                var window = ImGui.GetWindowPos();
-                draw.PushClipRect(window + new Vector2(0, ImGui.GetFrameHeight()), window + ImGui.GetWindowSize(), true);
-            }
-            var hot = hovered || dragging;
-            var radius = 8 * Scale;
-            draw.AddRectFilled(start, end, ImGui.GetColorU32(new Vector4(0.04f, 0.04f, 0.05f, hot ? 0.28f : 0.50f)), radius);
-            draw.AddRect(start, end, ImGui.GetColorU32(colour with { W = hot ? 1f : 0.42f }), radius, ImDrawFlags.None, (hot ? 2 : 1) * Scale);
-            var centre = new Vector2((start.X + end.X) / 2, start.Y + (section == MainSection.Toolbar ? 17 * Scale : RowHeight / 2));
-            var size = ImGui.CalcTextSize(label);
-            var offset = GripOffset;
-            var half = new Vector2(offset + 13 * Scale, 13 * Scale);
-            draw.AddRectFilled(centre - half, centre + half, ImGui.GetColorU32(dragging ? colour : new Vector4(0.09f, 0.09f, 0.10f, 1)), half.Y);
-            var tint = dragging ? new Vector4(0.08f, 0.08f, 0.09f, 1) : colour;
-            var ink = ImGui.GetColorU32(tint);
-            for(var x = 0; x < 2; x++)
-                for(var y = -1; y <= 1; y++)
-                    draw.AddCircleFilled(centre + new Vector2(-size.X / 2 + (x * 4 - 9) * Scale, y * 4 * Scale), 1.3f * Scale, ink, 8);
-            draw.AddText(centre - size / 2 + new Vector2(6 * Scale, 0), ink, label);
-            for(var direction = -1; direction <= 1; direction += 2) {
-                var point = centre + new Vector2(direction * offset, 0);
-                var enabled = index + direction >= 0 && index + direction < count;
-                if(arrow == direction) draw.AddCircleFilled(point, 11 * Scale, ImGui.GetColorU32(tint with { W = 0.25f }));
-                IconText(draw, point, direction < 0 ? FontAwesomeIcon.ChevronUp : FontAwesomeIcon.ChevronDown,
-                    enabled ? tint : tint with { W = 0.2f }, 0.76f);
-            }
-            if(dragging) draw.PopClipRect();
-            if(hot && arrow == 0) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
+    private bool DrawSection(MainSection[] order, ref int index, bool editing, float left, Widths widths) {
+        var layout = widths.Layout;
+        switch(order[index]) {
+            case MainSection.Toolbar:
+                return CompactToolbar(layout, index == order.Length - 1);
+            case MainSection.RightNow:
+                return DrawRightNow(left, layout);
+            case MainSection.Together:
+            case MainSection.Fun:
+                DrawTiles(order, ref index, editing, widths);
+                return false;
+            case MainSection.Dps:
+                return DpsRow(layout, layout >= DpsRowWidth(true));
+            case MainSection.Sync:
+                return DrawSyncCard(layout);
+            default:
+                return false;
         }
+    }
 
-        private bool CompactToolbar(float layout, bool footer) {
-            var draw = ImGui.GetWindowDrawList();
+    private void DrawTiles(MainSection[] order, ref int index, bool editing, Widths widths) {
+        var section = order[index];
+        var layout = widths.Layout;
+        if(!editing && layout >= widths.SideWide - 1f && index + 1 < order.Length && MainLayout.ShareRow(section, order[index + 1])) {
             var top = ImGui.GetCursorScreenPos();
-            var lineY = top.Y;
-            if(footer) top.Y += 8 * Scale;
-            var height = 28 * Scale;
-            // (on / off: the whole plugin - at the left, its name's in the title bar already)
-            var changed = OnOffSwitch(top + new Vector2(2 * Scale, (height - 20 * Scale) / 2));
-            // (the round buttons and the split link at the right)
-            var round = 24 * Scale;
-            var linkWidth = MathF.Max(ImGui.CalcTextSize("Discord").X, ImGui.CalcTextSize("Ko-Fi").X) + 22 * Scale;
-            var count = plugin.IsDev() ? 6 : 5;
-            ImGui.SetCursorScreenPos(new Vector2(top.X + layout - linkWidth - count * (round + 5 * Scale), top.Y + (height - round) / 2));
-            if(plugin.IsDev()) {
-                if(RoundIcon("dev", FontAwesomeIcon.Wrench, round)) plugin.devWindow.Toggle();
-                if(ImGui.IsItemHovered()) PluginTip.Action("Dev tools");
-                ImGui.SameLine(0, 5 * Scale);
+            var available = layout - BlockGap;
+            var first = section == MainSection.Together ? widths.Together : widths.Fun;
+            var share = MathF.Round(available * first / (widths.Together + widths.Fun));
+            DrawActions(section, share);
+            ImGui.SetCursorScreenPos(top + new Vector2(share + BlockGap, 0));
+            DrawActions(order[++index], available - share);
+            ImGui.SetCursorScreenPos(new Vector2(top.X, top.Y + RowHeight + BlockGap));
+            DrawCharacter();
+        } else {
+            DrawActions(section, layout);
+            if(section == MainSection.Fun) DrawCharacter();
+        }
+
+        // (your own character's: the face, the signs, the props, the status - a row of its own under Fun, its own colour)
+        void DrawCharacter() => TileRow("character", "CHARACTER", Violet, VioletLit, rows.Character, layout, layout >= TileRowWidth(rows.Character, true) - 1f);
+
+        void DrawActions(MainSection which, float width) {
+            if(which == MainSection.Together)
+                TileRow("together", "TOGETHER", Coral, CoralLit, rows.Together, width, width >= widths.Together - 1f);
+            else TileRow("fun", "FUN", Teal, TealLit, rows.Fun, width, width >= widths.Fun - 1f);
+        }
+    }
+
+    private bool DrawRightNow(float left, float layout) {
+        var style = ImGui.GetStyle();
+        var stopWidth = ImGui.CalcTextSize("STOP ALL").X + 42 * Scale;
+        BeginCard(Coral);
+        var cardStartY = ImGui.GetCursorPosY();
+        nowLeft = left + CardInset;
+        nowRight = nowLeft + layout - CardInset * 2 - stopWidth - 12 * Scale;
+        var summary = rightNow.Rows(showRow ??= NowRow);
+        if(summary.Message != null) {
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextColored(summary.Active ? Amber : Muted, summary.Message);
+        }
+        if(summary.Idle != null) NowRow(new(FontAwesomeIcon.Film, "Animation", summary.Idle));
+        var rowsEnd = ImGui.GetCursorPosY();
+        var height = MathF.Max(rowsEnd - cardStartY - style.ItemSpacing.Y, 30 * Scale);
+        ImGui.SetCursorPos(new Vector2(nowLeft + layout - CardInset * 2 - stopWidth, cardStartY));
+        if(StopButton(new Vector2(stopWidth, height), summary.Active)) {
+            interactionStop.StopAll("settings button");
+            Say("[Slappy & Grabby] stopped everything.");
+        }
+        if(ImGui.IsItemHovered()) PluginTip.Show("Stop all", "End current interactions, including DPS, leashes and fights. /slappy stop", ("Stop all", "LMB"));
+        ImGui.SetCursorPosY(MathF.Max(rowsEnd, cardStartY + height + style.ItemSpacing.Y));
+        EndCard(layout);
+        return summary.Changed;
+    }
+
+    private bool DrawSyncCard(float layout) {
+        // (its row the same folded or not - how many pairs near you, connected and how many online, in green; unfolded:
+        // the settings under it)
+        CompactSync(layout);
+        if(!syncOpen) return false;
+        var changed = false;
+        BeginCard(Sky);
+        // (in one column as wide as the card's inside: the drop-downs and fields that run to the edge stop at the
+        // card's edge, not the window's)
+        ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, new Vector2(ImGui.GetStyle().CellPadding.X, 0));
+        var fitted = ImGui.BeginTable("##synccard", 1, ImGuiTableFlags.None, new Vector2(layout - CardInset * 2, 0));
+        ImGui.PopStyleVar();
+        if(fitted) {
+            ImGui.TableNextColumn();
+            changed |= syncToolbar.DrawSyncSettings();
+            ImGui.EndTable();
+        }
+        EndCard(layout);
+        return changed;
+    }
+
+    private bool Fit(Vector2 size, Vector2 padding, Widths widths) {
+        // Subtract only the list viewport. Cards above and below Sync keep their measured heights.
+        var view = ImGui.GetMainViewport();
+        var tall = ImGui.GetCursorPosY() + padding.Y;
+        var scroll = tall > view.Size.Y && !ImGui.GetIO().KeyCtrl;
+        var wanted = new Vector2(MathF.Round(widths.Layout + padding.X * 2), MathF.Round(MathF.Min(tall, view.Size.Y)));
+        var bounds = pairListView.Measure(tall, view.Size.Y);
+        sizeLeast = new Vector2(MathF.Ceiling(widths.Least + padding.X * 2), bounds.Min);
+        sizeMost = new Vector2(MathF.Ceiling(widths.SideWide + padding.X * 2), bounds.Max);
+        if(MathF.Abs(size.X - wanted.X) > 1f || size.Y != wanted.Y) {
+            // (only a side that's really off - the width as it was dragged, else it creeps a pixel each time)
+            ImGui.SetWindowSize(new Vector2(MathF.Abs(size.X - wanted.X) > 1f ? wanted.X : size.X, wanted.Y));
+            // (made wider - Dalamud's text made bigger, say - on the screen before: moved left just enough to stay on it)
+            var at = ImGui.GetWindowPos();
+            var right = view.Pos.X + view.Size.X;
+            if(wanted.X > size.X + 1f && at.X + size.X <= right + 1f && at.X + wanted.X > right)
+                ImGui.SetWindowPos(new Vector2(MathF.Max(view.Pos.X, right - wanted.X), at.Y));
+        }
+        return scroll;
+    }
+
+    private void DrawScaleNotice() {
+        var remaining = scaleNoticeUntil - ImGui.GetTime();
+        if(remaining <= 0) return;
+        const string title = "Plugin Interface Scale";
+        var alpha = MathF.Min(1f, (float)remaining / 0.25f);
+        var pos = ImGui.GetWindowPos();
+        var size = ImGui.GetWindowSize();
+        var center = pos + size / 2;
+        var font = ImGui.GetFontSize();
+        // Keep the notice readable even when the window itself is zoomed out.
+        var unit = MathF.Min(20 * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale, MathF.Min(size.X / 14, size.Y / 6));
+        var titleScale = unit / font;
+        var numberScale = titleScale * 2.2f;
+        var width = MathF.Max(ImGui.CalcTextSize(title).X * titleScale, ImGui.CalcTextSize(scalePercent).X * numberScale);
+        var half = new Vector2(width / 2 + unit, 2.25f * unit);
+        var draw = ImGui.GetForegroundDrawList(ImGui.GetWindowViewport());
+        draw.PushClipRect(pos, pos + size, true);
+        draw.AddRectFilled(pos, pos + size, ImGui.GetColorU32(new Vector4(0, 0, 0, 0.5f * alpha)), ImGui.GetStyle().WindowRounding);
+        draw.AddRectFilled(center - half, center + half, ImGui.GetColorU32(new Vector4(0.06f, 0.07f, 0.09f, 0.91f * alpha)), unit * 0.55f);
+        BigText(draw, center - new Vector2(ImGui.CalcTextSize(title).X * titleScale / 2, 1.7f * unit),
+            title, new Vector4(1, 1, 1, alpha), titleScale);
+        BigText(draw, center - new Vector2(ImGui.CalcTextSize(scalePercent).X * numberScale / 2, 0.45f * unit),
+            scalePercent, new Vector4(Teal.X, Teal.Y, Teal.Z, alpha), numberScale);
+        draw.PopClipRect();
+    }
+
+    // ---------------------------------------------------------------- the rows: small buttons
+
+    /// <summary>The plugin's on / off switch (its version on hover) - in the footer, big window and small.</summary>
+    private bool OnOffSwitch(Vector2 switchAt) {
+        var changed = false;
+        var draw = ImGui.GetWindowDrawList();
+        var switchSize = new Vector2(44 * Scale, 20 * Scale);
+        ImGui.SetCursorScreenPos(switchAt);
+        if(ImGui.InvisibleButton("##compacton", switchSize)) { config.Enabled = !config.Enabled; changed = true; }
+        Tip($"The whole plugin on or off.  (version {BuildVersion})");
+        var on = config.Enabled;
+        draw.AddRectFilled(switchAt, switchAt + switchSize, ImGui.GetColorU32(on ? ImGuiCol.CheckMark : ImGuiCol.FrameBg), switchSize.Y / 2);
+        var contrast = ImGui.GetColorU32(on ? ImGui.GetStyle().Colors[(int)ImGuiCol.WindowBg] with { W = 1 } : ImGui.GetStyle().Colors[(int)ImGuiCol.Text]);   // (the theme's own, as the other switches)
+        var knob = switchSize.Y / 2 - 2 * Scale;
+        draw.AddCircleFilled(switchAt + new Vector2(on ? switchSize.X - switchSize.Y / 2 : switchSize.Y / 2, switchSize.Y / 2), knob, contrast, 20);
+        var word = on ? "ON" : "OFF";
+        var wordSize = ImGui.CalcTextSize(word) * 0.75f;
+        draw.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.75f, switchAt + new Vector2(on ? 7 * Scale : switchSize.X - wordSize.X - 7 * Scale, (switchSize.Y - wordSize.Y) / 2), contrast, word);
+        return changed;
+    }
+
+    private MainSection[]? draftOrder;
+
+    private int draggingSection = -1;
+    private float grabOffset;
+    private readonly float[] editHeight = new float[(int)MainSection.Sync + 1];
+    private readonly float[] editY = new float[(int)MainSection.Sync + 1];
+    private static float GripOffset => MathF.Max(56 * Scale, ImGui.CalcTextSize("Right Now").X / 2 + 24 * Scale);
+
+    private bool EditBar(float width) {
+        var top = ImGui.GetCursorScreenPos();
+        var gap = 5 * Scale;
+        var height = MathF.Max(26 * Scale, ImGui.GetFrameHeight());
+        var labelWidth = ImGui.CalcTextSize("Edit layout").X;
+        var full = ImGui.CalcTextSize("Cancel").X + 40 * Scale;
+        var names = width >= labelWidth + full * 3 + gap * 5;
+        var size = new Vector2(names ? full : height, height);
+        var buttons = size.X * 3 + gap * 2;
+        var draw = ImGui.GetWindowDrawList();
+        var text = top + new Vector2(0, (height - ImGui.GetFontSize()) / 2);
+        draw.AddText(text, ImGui.GetColorU32(Sky), "Edit layout");
+        const string hint = "Drag sections to reorder";
+        if(width > labelWidth + ImGui.CalcTextSize(hint).X + buttons + gap * 6)
+            draw.AddText(text + new Vector2(labelWidth + gap * 3, 0), ImGui.GetColorU32(Muted), hint);
+        ImGui.SetCursorScreenPos(top + new Vector2(width - buttons, 0));
+        if(ActionTile("layoutReset", FontAwesomeIcon.Redo, names ? "Reset" : null, size, false, Amber, AmberLit, coloured: true))
+            draftOrder = MainLayout.Default();
+        if(ImGui.IsItemHovered()) PluginTip.Action("Restore default order");
+        ImGui.SameLine(0, gap);
+        var cancel = ActionTile("layoutCancel", FontAwesomeIcon.Times, names ? "Cancel" : null, size, false, Coral, CoralLit, coloured: true);
+        if(ImGui.IsItemHovered()) PluginTip.Action("Discard changes");
+        ImGui.SameLine(0, gap);
+        var save = ActionTile("layoutSave", FontAwesomeIcon.Save, names ? "Save" : null, size, true, Sky, Sky);
+        if(ImGui.IsItemHovered()) PluginTip.Action("Save layout");
+        if(save) config.SectionOrder = draftOrder!;
+        if(save || cancel) {
+            draftOrder = null;
+            draggingSection = -1;
+        }
+        ImGui.SetCursorScreenPos(top + new Vector2(0, height + BlockGap));
+        return save;
+    }
+
+    private static void EditHandle(MainSection section, Vector2 start, Vector2 end, bool hovered, bool dragging,
+        int arrow, int index, int count) {
+        var (label, colour) = section switch {
+            MainSection.Toolbar => ("Toolbar", White),
+            MainSection.RightNow => ("Right Now", Coral),
+            MainSection.Together => ("Together", Coral),
+            MainSection.Fun => ("Fun", Teal),
+            MainSection.Dps => ("DPS", Amber),
+            _ => ("Sync", Sky)
+        };
+        // A child window (the pair list) renders above the main draw list.
+        var draw = dragging ? ImGui.GetForegroundDrawList(ImGui.GetWindowViewport()) : ImGui.GetWindowDrawList();
+        if(dragging) {
+            var window = ImGui.GetWindowPos();
+            draw.PushClipRect(window + new Vector2(0, ImGui.GetFrameHeight()), window + ImGui.GetWindowSize(), true);
+        }
+        var hot = hovered || dragging;
+        var radius = 8 * Scale;
+        draw.AddRectFilled(start, end, ImGui.GetColorU32(new Vector4(0.04f, 0.04f, 0.05f, hot ? 0.28f : 0.50f)), radius);
+        draw.AddRect(start, end, ImGui.GetColorU32(colour with { W = hot ? 1f : 0.42f }), radius, ImDrawFlags.None, (hot ? 2 : 1) * Scale);
+        var centre = new Vector2((start.X + end.X) / 2, start.Y + (section == MainSection.Toolbar ? 17 * Scale : RowHeight / 2));
+        var size = ImGui.CalcTextSize(label);
+        var offset = GripOffset;
+        var half = new Vector2(offset + 13 * Scale, 13 * Scale);
+        draw.AddRectFilled(centre - half, centre + half, ImGui.GetColorU32(dragging ? colour : new Vector4(0.09f, 0.09f, 0.10f, 1)), half.Y);
+        var tint = dragging ? new Vector4(0.08f, 0.08f, 0.09f, 1) : colour;
+        var ink = ImGui.GetColorU32(tint);
+        for(var x = 0; x < 2; x++)
+            for(var y = -1; y <= 1; y++)
+                draw.AddCircleFilled(centre + new Vector2(-size.X / 2 + (x * 4 - 9) * Scale, y * 4 * Scale), 1.3f * Scale, ink, 8);
+        draw.AddText(centre - size / 2 + new Vector2(6 * Scale, 0), ink, label);
+        for(var direction = -1; direction <= 1; direction += 2) {
+            var point = centre + new Vector2(direction * offset, 0);
+            var enabled = index + direction >= 0 && index + direction < count;
+            if(arrow == direction) draw.AddCircleFilled(point, 11 * Scale, ImGui.GetColorU32(tint with { W = 0.25f }));
+            IconText(draw, point, direction < 0 ? FontAwesomeIcon.ChevronUp : FontAwesomeIcon.ChevronDown,
+                enabled ? tint : tint with { W = 0.2f }, 0.76f);
+        }
+        if(dragging) draw.PopClipRect();
+        if(hot && arrow == 0) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
+    }
+
+    private bool CompactToolbar(float layout, bool footer) {
+        var draw = ImGui.GetWindowDrawList();
+        var top = ImGui.GetCursorScreenPos();
+        var lineY = top.Y;
+        if(footer) top.Y += 8 * Scale;
+        var height = 28 * Scale;
+        // (on / off: the whole plugin - at the left, its name's in the title bar already)
+        var changed = OnOffSwitch(top + new Vector2(2 * Scale, (height - 20 * Scale) / 2));
+        // (the round buttons and the split link at the right)
+        var round = 24 * Scale;
+        var linkWidth = MathF.Max(ImGui.CalcTextSize("Discord").X, ImGui.CalcTextSize("Ko-Fi").X) + 22 * Scale;
+        var count = devWindow.DrawConditions() ? 6 : 5;
+        ImGui.SetCursorScreenPos(new Vector2(top.X + layout - linkWidth - count * (round + 5 * Scale), top.Y + (height - round) / 2));
+        if(devWindow.DrawConditions()) {
+            if(RoundIcon("dev", FontAwesomeIcon.Wrench, round)) devWindow.Toggle();
+            if(ImGui.IsItemHovered()) PluginTip.Action("Dev tools");
+            ImGui.SameLine(0, 5 * Scale);
+        }
+        if(RoundIcon("layout", FontAwesomeIcon.Edit, round)) {
+            Array.Clear(editHeight);
+            draftOrder = (MainSection[])config.SectionOrder.Clone();
+        }
+        if(ImGui.IsItemHovered()) PluginTip.Action("Edit layout");
+        ImGui.SameLine(0, 5 * Scale);
+        if(RoundIcon("quickbar", FontAwesomeIcon.GripHorizontal, round)) toggleBar();
+        if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) quickBarWindow.OpenFor(-1);
+        if(ImGui.IsItemHovered()) PluginTip.Show(null, null, (config.QuickBar.On ? "Hide the Quick Bar" : "Show the Quick Bar", "LMB"), ("Quick Bar settings", "RMB"));
+        ImGui.SameLine(0, 5 * Scale);
+        if(RoundIcon("stats", FontAwesomeIcon.ChartBar, round)) statsWindow.Toggle();
+        if(ImGui.IsItemHovered()) PluginTip.Action("Your stats");
+        ImGui.SameLine(0, 5 * Scale);
+        if(RoundIcon("keys", FontAwesomeIcon.Keyboard, round)) optionsWindow.ShowKeys();
+        if(ImGui.IsItemHovered()) PluginTip.Action("Keybinds");
+        ImGui.SameLine(0, 5 * Scale);
+        if(RoundIcon("settings", FontAwesomeIcon.Cog, round)) optionsWindow.Toggle();
+        if(ImGui.IsItemHovered()) PluginTip.Action("Settings");
+        // (Discord over Ko-Fi, split across)
+        ImGui.SetCursorScreenPos(new Vector2(top.X + layout - linkWidth, top.Y));
+        SplitLinks(linkWidth, height, 0.72f);
+        if(!footer) lineY = top.Y + height + 6 * Scale;
+        draw.AddRectFilledMultiColor(new Vector2(top.X, lineY), new Vector2(top.X + layout, lineY + 2 * Scale),
+            ImGui.GetColorU32(Coral), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Coral));
+        ImGui.SetCursorScreenPos(new Vector2(top.X, (footer ? top.Y + height : lineY) + BlockGap));
+        return changed;
+    }
+
+    /// <summary>The sync row: a row's card - the chevron at the right unfolds it. Returns where its buttons start and how
+    /// tall it is.</summary>
+    private (Vector2 Start, float Height) CompactRowBegin(string id, string title, FontAwesomeIcon? icon, Vector4 accent, ref bool open, float width, ref bool changed) {
+        var draw = ImGui.GetWindowDrawList();
+        var at = ImGui.GetCursorScreenPos();
+        var (start, height) = RowBegin(title, icon, accent, width);
+        // (the chevron: unfolds it)
+        var chevron = 28 * Scale;
+        ImGui.SetCursorScreenPos(at + new Vector2(width - chevron - 6 * Scale, (height - chevron) / 2));
+        // (unfolded already - the sync row stays as its own header: the chevron folds it again)
+        var wasOpen = open;
+        if(ImGui.InvisibleButton("##unfold" + id, new Vector2(chevron, chevron))) { open = !wasOpen; changed = true; }
+        IconText(draw, ImGui.GetItemRectMin() + new Vector2(chevron / 2, chevron / 2), wasOpen ? FontAwesomeIcon.ChevronUp : FontAwesomeIcon.ChevronDown, ImGui.IsItemHovered() || foldHoveredBefore == "row" + id ? Soft : Muted, 0.8f);
+        return (start, height);
+    }
+
+    /// <summary>A compact row's end: a click on its bare part (not between its buttons) unfolds or folds it.</summary>
+    private void CompactRowEnd(string id, Vector2 rowAt, float width, float height, ref bool open, ref bool changed, float buttonsFrom = 0, float buttonsTo = 0) {
+        var x = ImGui.GetMousePos().X;
+        var pad = 4 * Scale;
+        var bare = ImGui.IsMouseHoveringRect(rowAt, rowAt + new Vector2(width, height)) && (buttonsTo <= buttonsFrom || x < buttonsFrom - pad || x > buttonsTo + pad);
+        if(FoldClick("row" + id, bare)) { open = !open; changed = true; }
+        ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + height + BlockGap));
+    }
+
+    private void TileRow(string id, string title, Vector4 accent, Vector4 lit, IReadOnlyList<MainTiles.Tile> tiles, float width, bool names) {
+        var rowAt = ImGui.GetCursorScreenPos();
+        var (start, height) = RowBegin(title, id switch { "together" => FontAwesomeIcon.UserFriends, "character" => FontAwesomeIcon.UserCircle, _ => FontAwesomeIcon.Gamepad }, accent, width);
+        var lead = ActionLead;
+        start.X = rowAt.X + lead;
+        var w = (width - lead - CardInset - (tiles.Count - 1) * 6 * Scale) / tiles.Count;
+        if(id == "character") w = MathF.Min(w, 150 * Scale);   // (a row of one or two: not one button the whole way across)
+        var round = 30 * Scale;
+        var x = 0f;
+        for(var i = 0; i < tiles.Count; i++) {
+            var t = tiles[i];
+            ImGui.SetCursorScreenPos(start + new Vector2(x, (height - round) / 2));
+            var (waiting, missing) = t.Now();
+            if(ActionTile(id + t.Id, waiting ? FontAwesomeIcon.Clock : t.Icon, names ? t.Label : null,
+                new Vector2(w, round), t.Lit || waiting, accent, lit, missing, coloured: true) && !barDragging()) t.Do();   // (dragged to the Quick Bar and back: not a click)
+            dragSource("main:" + t.Id);
+            if(ImGui.IsItemHovered()) {
+                var key = t.Combo(config);
+                var target = t.OnTarget ? Targets.Target : null;
+                var heading = target == null ? t.Label : $"{t.Label} - Target: {target.Name.TextValue}";
+                var detail = waiting ? "Waiting for a response.\n" + t.Tip : missing ? "Select a target first.\n" + t.Tip : t.Tip;
+                var menu = t.Key == null ? "Command" : "Keybind and command";
+                if(key != 0) PluginTip.Show(heading, detail, (t.Label, "LMB"), ("Keybind", ComboLabel(key)), (menu, "RMB"));
+                else PluginTip.Show(heading, detail, (t.Label, "LMB"), (menu, "RMB"));
             }
-            if(RoundIcon("layout", FontAwesomeIcon.Edit, round)) {
-                Array.Clear(editHeight);
-                draftOrder = (MainSection[])plugin.config.SectionOrder.Clone();
-            }
-            if(ImGui.IsItemHovered()) PluginTip.Action("Edit layout");
-            ImGui.SameLine(0, 5 * Scale);
-            if(RoundIcon("quickbar", FontAwesomeIcon.GripHorizontal, round)) plugin.QuickBarToggle();
-            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) plugin.quickBarWindow.OpenFor(-1);
-            if(ImGui.IsItemHovered()) PluginTip.Show(null, null, (plugin.mainConfig.QuickBar.On ? "Hide the Quick Bar" : "Show the Quick Bar", "LMB"), ("Quick Bar settings", "RMB"));
-            ImGui.SameLine(0, 5 * Scale);
-            if(RoundIcon("stats", FontAwesomeIcon.ChartBar, round)) plugin.statsWindow.Toggle();
-            if(ImGui.IsItemHovered()) PluginTip.Action("Your stats");
-            ImGui.SameLine(0, 5 * Scale);
-            if(RoundIcon("keys", FontAwesomeIcon.Keyboard, round)) plugin.optionsWindow.ShowKeys();
-            if(ImGui.IsItemHovered()) PluginTip.Action("Keybinds");
-            ImGui.SameLine(0, 5 * Scale);
-            if(RoundIcon("settings", FontAwesomeIcon.Cog, round)) plugin.optionsWindow.Toggle();
-            if(ImGui.IsItemHovered()) PluginTip.Action("Settings");
-            // (Discord over Ko-Fi, split across)
-            ImGui.SetCursorScreenPos(new Vector2(top.X + layout - linkWidth, top.Y));
-            SplitLinks(linkWidth, height, 0.72f);
-            if(!footer) lineY = top.Y + height + 6 * Scale;
-            draw.AddRectFilledMultiColor(new Vector2(top.X, lineY), new Vector2(top.X + layout, lineY + 2 * Scale),
-                ImGui.GetColorU32(Coral), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Coral));
-            ImGui.SetCursorScreenPos(new Vector2(top.X, (footer ? top.Y + height : lineY) + BlockGap));
-            return changed;
+            bindings.BindPopup(t.Id, t.Label, t.Key, t.Command, t.KeyTip);
+            x += w + 6 * Scale;
         }
+        ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + height + BlockGap));
+    }
 
-        /// <summary>The sync row: a row's card - the chevron at the right unfolds it. Returns where its buttons start and how
-        /// tall it is.</summary>
-        private (Vector2 Start, float Height) CompactRowBegin(string id, string title, FontAwesomeIcon? icon, Vector4 accent, ref bool open, float width, ref bool changed) {
-            var draw = ImGui.GetWindowDrawList();
-            var at = ImGui.GetCursorScreenPos();
-            var (start, height) = RowBegin(title, icon, accent, width);
-            // (the chevron: unfolds it)
-            var chevron = 28 * Scale;
-            ImGui.SetCursorScreenPos(at + new Vector2(width - chevron - 6 * Scale, (height - chevron) / 2));
-            // (unfolded already - the sync row stays as its own header: the chevron folds it again)
-            var wasOpen = open;
-            if(ImGui.InvisibleButton("##unfold" + id, new Vector2(chevron, chevron))) { open = !wasOpen; changed = true; }
-            IconText(draw, ImGui.GetItemRectMin() + new Vector2(chevron / 2, chevron / 2), wasOpen ? FontAwesomeIcon.ChevronUp : FontAwesomeIcon.ChevronDown, ImGui.IsItemHovered() || foldHoveredBefore == "row" + id ? Soft : Muted, 0.8f);
-            return (start, height);
-        }
+    private static readonly bool CharacterRowShown = true;
+    private static float ActionLead => MathF.Max(MathF.Max(RowLead("TOGETHER", true), CharacterRowShown ? RowLead("CHARACTER", true) : 0f), RowLead("DPS (18+)", true)) + 14 * Scale;
 
-        /// <summary>A compact row's end: a click on its bare part (not between its buttons) unfolds or folds it.</summary>
-        private void CompactRowEnd(string id, Vector2 rowAt, float width, float height, ref bool open, ref bool changed, float buttonsFrom = 0, float buttonsTo = 0) {
-            var x = ImGui.GetMousePos().X;
-            var pad = 4 * Scale;
-            var bare = ImGui.IsMouseHoveringRect(rowAt, rowAt + new Vector2(width, height)) && (buttonsTo <= buttonsFrom || x < buttonsFrom - pad || x > buttonsTo + pad);
-            if(FoldClick("row" + id, bare)) { open = !open; changed = true; }
-            ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + height + BlockGap));
-        }
+    private static float TileRowWidth(IReadOnlyList<MainTiles.Tile> tiles, bool names) {
+        var widest = 30 * Scale;
+        if(names) for(var i = 0; i < tiles.Count; i++) widest = MathF.Max(widest, ImGui.CalcTextSize(tiles[i].Label).X + 34 * Scale);
+        return ActionLead + CardInset + tiles.Count * widest + (tiles.Count - 1) * 6 * Scale;
+    }
 
-        private void TileRow(string id, string title, Vector4 accent, Vector4 lit, IReadOnlyList<MainTiles.Tile> tiles, float width, bool names) {
-            var rowAt = ImGui.GetCursorScreenPos();
-            var (start, height) = RowBegin(title, id switch { "together" => FontAwesomeIcon.UserFriends, "character" => FontAwesomeIcon.UserCircle, _ => FontAwesomeIcon.Gamepad }, accent, width);
-            var lead = ActionLead;
-            start.X = rowAt.X + lead;
-            var w = (width - lead - CardInset - (tiles.Count - 1) * 6 * Scale) / tiles.Count;
-            if(id == "character") w = MathF.Min(w, 150 * Scale);   // (a row of one or two: not one button the whole way across)
-            var round = 30 * Scale;
-            var x = 0f;
-            for(var i = 0; i < tiles.Count; i++) {
-                var t = tiles[i];
-                ImGui.SetCursorScreenPos(start + new Vector2(x, (height - round) / 2));
-                var (waiting, missing) = t.Now();
-                if(ActionTile(id + t.Id, waiting ? FontAwesomeIcon.Clock : t.Icon, names ? t.Label : null,
-                    new Vector2(w, round), t.Lit || waiting, accent, lit, missing, coloured: true) && plugin.quickDrag == null) t.Do();   // (dragged to the Quick Bar and back: not a click)
-                plugin.QuickDragSource("main:" + t.Id);
-                if(ImGui.IsItemHovered()) {
-                    var key = t.Combo(plugin.config);
-                    var target = t.OnTarget ? Targets.Target : null;
-                    var heading = target == null ? t.Label : $"{t.Label} - Target: {target.Name.TextValue}";
-                    var detail = waiting ? "Waiting for a response.\n" + t.Tip : missing ? "Select a target first.\n" + t.Tip : t.Tip;
-                    var menu = t.Key == null ? "Command" : "Keybind and command";
-                    if(key != 0) PluginTip.Show(heading, detail, (t.Label, "LMB"), ("Keybind", ComboLabel(key)), (menu, "RMB"));
-                    else PluginTip.Show(heading, detail, (t.Label, "LMB"), (menu, "RMB"));
-                }
-                bindings.BindPopup(t.Id, t.Label, t.Key, t.Command, t.KeyTip);
-                x += w + 6 * Scale;
-            }
-            ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + height + BlockGap));
-        }
+    private static float DpsControls => ActionLead + 38 * Scale + 2 * RoleWidth + 10 * Scale;
+    // (the buttons at the DPS row's right: its settings - and Plappy's library, only while it runs)
+    private float DpsRight => (pluginLinks.PlappyOpens ? 76 : 42) * Scale;
+    private float DpsRowWidth(bool names) {
+        var cell = 24 * Scale;
+        var spots = DpsButtons.Spots;
+        if(names) foreach(var spot in spots) cell = MathF.Max(cell, ImGui.CalcTextSize(spot.Short).X + 6 * Scale);
+        return DpsControls + spots.Length * cell + (spots.Length - 1) * 4 * Scale + DpsRight;
+    }
 
-        private static readonly bool CharacterRowShown = true;
-        private static float ActionLead => MathF.Max(MathF.Max(RowLead("TOGETHER", true), CharacterRowShown ? RowLead("CHARACTER", true) : 0f), RowLead("DPS (18+)", true)) + 14 * Scale;
-
-        private static float TileRowWidth(IReadOnlyList<MainTiles.Tile> tiles, bool names) {
-            var widest = 30 * Scale;
-            if(names) for(var i = 0; i < tiles.Count; i++) widest = MathF.Max(widest, ImGui.CalcTextSize(tiles[i].Label).X + 34 * Scale);
-            return ActionLead + CardInset + tiles.Count * widest + (tiles.Count - 1) * 6 * Scale;
-        }
-
-        private static float DpsControls => ActionLead + 38 * Scale + 2 * RoleWidth + 10 * Scale;
-        // (the buttons at the DPS row's right: its settings - and Plappy's library, only while it runs)
-        private float DpsRight => (plugin.pluginLinks.PlappyOpens ? 76 : 42) * Scale;
-        private float DpsRowWidth(bool names) {
-            var cell = 24 * Scale;
+    private bool DpsRow(float width, bool names) {
+        var rowAt = ImGui.GetCursorScreenPos();
+        var changed = false;
+        var (_, rowHeight) = RowBegin("DPS (18+)", FontAwesomeIcon.Fire, Amber, width);
+        var height = 30 * Scale;
+        var top = rowAt.Y + (rowHeight - height) / 2;
+        {
+            ImGui.SetCursorScreenPos(new Vector2(rowAt.X + ActionLead, top));
+            if(ActionTile("heartcompact", FontAwesomeIcon.Heart, null, new Vector2(height), hearts.HeartForced, DpsPink, DpsPinkLit))
+                hearts.HeartToggle();
+            if(ImGui.IsItemHovered()) PluginTip.Action(hearts.HeartForced ? "Hide heart controls" : "Show heart controls");
+            changed |= CompactRoleSwitch(new Vector2(rowAt.X + ActionLead + 38 * Scale, top), height, ref config.CompactBottom);
+            var bottom = config.CompactBottom;
+            var key = bottom ? "r" : "g";
+            var gap = 4 * Scale;
             var spots = DpsButtons.Spots;
-            if(names) foreach(var spot in spots) cell = MathF.Max(cell, ImGui.CalcTextSize(spot.Short).X + 6 * Scale);
-            return DpsControls + spots.Length * cell + (spots.Length - 1) * 4 * Scale + DpsRight;
+            var cell = (width - DpsControls - DpsRight - (spots.Length - 1) * gap) / spots.Length;
+            for(var i = 0; i < spots.Length; i++) {
+                var spot = spots[i];
+                var which = spot.Which;
+                var lit = dpsButtons.Lit(which, bottom);
+                ImGui.SetCursorScreenPos(new Vector2(rowAt.X + DpsControls + i * (cell + gap), top));
+                if(ActionTile($"dps{key}{which}", null, names ? spot.Short : spot.Letter, new Vector2(cell, height), lit, Amber, AmberLit) && !barDragging())
+                    dpsButtons.DpsSpotClicked(which, bottom);
+                dragSource($"dps:{(bottom ? "bot" : "top")}:{which}");
+                var command = DpsButtons.DpsCommandText(which, bottom);
+                if(ImGui.IsItemHovered()) PluginTip.Show(spot.Name, command, (bottom ? "Receive" : "Give", "LMB"), ("Command", "RMB"));
+                bindings.BindPopup($"{key}{which}", spot.Name, null, command);
+            }
+            dpsButtons.DpsPartPicker();
         }
-
-        private bool DpsRow(float width, bool names) {
-            var config = plugin.config;
-            var rowAt = ImGui.GetCursorScreenPos();
-            var changed = false;
-            var (_, rowHeight) = RowBegin("DPS (18+)", FontAwesomeIcon.Fire, Amber, width);
-            var height = 30 * Scale;
-            var top = rowAt.Y + (rowHeight - height) / 2;
-            {
-                ImGui.SetCursorScreenPos(new Vector2(rowAt.X + ActionLead, top));
-                if(ActionTile("heartcompact", FontAwesomeIcon.Heart, null, new Vector2(height), plugin.hearts.HeartForced, DpsPink, DpsPinkLit))
-                    plugin.hearts.HeartToggle();
-                if(ImGui.IsItemHovered()) PluginTip.Action(plugin.hearts.HeartForced ? "Hide heart controls" : "Show heart controls");
-                changed |= CompactRoleSwitch(new Vector2(rowAt.X + ActionLead + 38 * Scale, top), height, ref config.CompactBottom);
-                var bottom = config.CompactBottom;
-                var key = bottom ? "r" : "g";
-                var gap = 4 * Scale;
-                var spots = DpsButtons.Spots;
-                var buttons = dpsButtons.Value;
-                var cell = (width - DpsControls - DpsRight - (spots.Length - 1) * gap) / spots.Length;
-                for(var i = 0; i < spots.Length; i++) {
-                    var spot = spots[i];
-                    var which = spot.Which;
-                    var lit = buttons.Lit(which, bottom);
-                    ImGui.SetCursorScreenPos(new Vector2(rowAt.X + DpsControls + i * (cell + gap), top));
-                    if(ActionTile($"dps{key}{which}", null, names ? spot.Short : spot.Letter, new Vector2(cell, height), lit, Amber, AmberLit) && plugin.quickDrag == null)
-                        buttons.DpsSpotClicked(which, bottom);
-                    plugin.QuickDragSource($"dps:{(bottom ? "bot" : "top")}:{which}");
-                    var command = DpsButtons.DpsCommandText(which, bottom);
-                    if(ImGui.IsItemHovered()) PluginTip.Show(spot.Name, command, (bottom ? "Receive" : "Give", "LMB"), ("Command", "RMB"));
-                    bindings.BindPopup($"{key}{which}", spot.Name, null, command);
-                }
-                buttons.DpsPartPicker();
-            }
-            if(plugin.pluginLinks.PlappyOpens) {
-                ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 70 * Scale, top));
-                if(ActionTile("plappy", FontAwesomeIcon.Film, null, new Vector2(height), plugin.animationSync.AnimOn || plugin.animationSync.AnimAsks().Count > 0, Amber, AmberLit)) PluginLinks.OpenPlappy();
-                if(ImGui.IsItemHovered()) PluginTip.Show("Plappy", "Plappy's library: pick a partner animation and play it with your pairs - again: away.  (/plappy)", ("Plappy", "LMB"), ("Command", "RMB"));
-                bindings.BindPopup("plappy", "Plappy", null, "/plappy");
-            }
-            ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 36 * Scale, top));
-            if(ActionTile("dpssettings", FontAwesomeIcon.SlidersH, null, new Vector2(height), false, Amber, AmberLit)) plugin.dpsCommands.OpenDps(true);
-            if(ImGui.IsItemHovered()) PluginTip.Action("DPS Settings");
-            ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + rowHeight + BlockGap));
-            return changed;
+        if(pluginLinks.PlappyOpens) {
+            ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 70 * Scale, top));
+            if(ActionTile("plappy", FontAwesomeIcon.Film, null, new Vector2(height), animationSync.AnimOn || animationSync.AnimAsks().Count > 0, Amber, AmberLit)) PluginLinks.OpenPlappy();
+            if(ImGui.IsItemHovered()) PluginTip.Show("Plappy", "Plappy's library: pick a partner animation and play it with your pairs - again: away.  (/plappy)", ("Plappy", "LMB"), ("Command", "RMB"));
+            bindings.BindPopup("plappy", "Plappy", null, "/plappy");
         }
+        ImGui.SetCursorScreenPos(new Vector2(rowAt.X + width - 36 * Scale, top));
+        if(ActionTile("dpssettings", FontAwesomeIcon.SlidersH, null, new Vector2(height), false, Amber, AmberLit)) dpsCommands.OpenDps(true);
+        if(ImGui.IsItemHovered()) PluginTip.Action("DPS Settings");
+        ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + rowHeight + BlockGap));
+        return changed;
+    }
 
-        private string? lastSyncState, lastOnlineCount;
-        private string connectedLabel = "Connected";
-        private double? syncTransitionStart;
+    private string? lastSyncState, lastOnlineCount;
+    private string connectedLabel = "Connected";
+    private double? syncTransitionStart;
 
-        /// <summary>The folded Sync: how many pairs are near you, and the connection at the right.</summary>
-        private void CompactSync(float width) {
-            var config = plugin.config;
-            var changed = false;
-            var draw = ImGui.GetWindowDrawList();
-            var rowAt = ImGui.GetCursorScreenPos();
-            var near = 0;
-            foreach(var remote in plugin.remotes.Values) if(remote.Owner != 0) near++;
-            var (_, height) = CompactRowBegin("sync", $"SYNC ({near})", FontAwesomeIcon.Wifi, Sky, ref syncOpen, width, ref changed);
-            var enabled = config.Enabled && config.SyncEnabled;
-            if(enabled) plugin.onlineCount.KeepOnlineCount();
-            var state = !config.Enabled ? "Slappy is off" : !config.SyncEnabled ? "Offline" : plugin.serverLink.SyncStatus;
-            if(state == "Off") state = "Offline";
-            var connected = state == "Connected";
-            var pending = state is "Connecting..." or "Signing in...";
-            var now = ImGui.GetTime();
-            if(state != lastSyncState) {
-                // The first visible frame establishes a baseline, including after a reconnect while hidden.
-                syncTransitionStart = lastSyncState == null ? null : now;
-                lastSyncState = state;
-            }
-            if(connected) {
-                var count = plugin.onlineCount.Text;
-                if(count != lastOnlineCount) {
-                    lastOnlineCount = count;
-                    connectedLabel = $"Connected  ·  {count}";
-                }
-            }
-            var status = connected ? connectedLabel : state;
-            var offline = state == "Offline";
-            var colour = !enabled || offline ? Muted : connected ? Good : Wait;
-            // Reserve the entire ellipsis so the label and spinner stay in place.
-            var size = ImGui.CalcTextSize(status);
-            var textAt = rowAt + new Vector2(width - 40 * Scale - size.X, (height - size.Y) / 2);
-            var centre = textAt + new Vector2(-8 * Scale, size.Y / 2);
-            var elapsed = (float)(now - syncTransitionStart.GetValueOrDefault());
-            if(pending) {
-                var phase = (int)(elapsed * 4) % 3;
-                status = (state, phase) switch {
-                    ("Connecting...", 0) => "Connecting.",
-                    ("Connecting...", 1) => "Connecting..",
-                    ("Signing in...", 0) => "Signing in.",
-                    ("Signing in...", 1) => "Signing in..",
-                    _ => state
-                };
-                var angle = elapsed * MathF.Tau;
-                draw.PathArcTo(centre - new Vector2(2 * Scale, 0), 5 * Scale, angle, angle + 1.45f * MathF.PI, 16);
-                draw.PathStroke(ImGui.GetColorU32(colour), ImDrawFlags.None, 2 * Scale);
-            } else draw.AddCircleFilled(centre, 3.5f * Scale, ImGui.GetColorU32(colour));
-            // Only the main window's Sync label animates. A count refresh never restarts it.
-            var duration = pending ? 0.24f : 0.75f;
-            var reveal = syncTransitionStart.HasValue && (pending || connected || offline) && elapsed < duration;
-            if(reveal) {
-                var t = Math.Clamp(elapsed / duration, 0f, 1f);
-                var progress = t * t * (3 - 2 * t);
-                if(!pending) {
-                    var radius = offline ? 12 - 8 * t : 4 + 8 * t;
-                    draw.AddCircle(centre, radius * Scale, ImGui.GetColorU32(colour with { W = 1 - t }), 24, 1.5f * Scale);
-                }
-                draw.PushClipRect(textAt - new Vector2(Scale), textAt + new Vector2(size.X * progress, size.Y + Scale), true);
-            }
-            draw.AddText(textAt, ImGui.GetColorU32(colour), status);
-            if(reveal) draw.PopClipRect();
-            if(draftOrder == null) CompactRowEnd("sync", rowAt, width, height, ref syncOpen, ref changed);
-            else ImGui.SetCursorScreenPos(rowAt + new Vector2(0, height + BlockGap));
+    /// <summary>The folded Sync: how many pairs are near you, and the connection at the right.</summary>
+    private void CompactSync(float width) {
+        var changed = false;
+        var draw = ImGui.GetWindowDrawList();
+        var rowAt = ImGui.GetCursorScreenPos();
+        var near = 0;
+        foreach(var remote in remotes) if(remote.Owner != 0) near++;
+        var (_, height) = CompactRowBegin("sync", $"SYNC ({near})", FontAwesomeIcon.Wifi, Sky, ref syncOpen, width, ref changed);
+        var enabled = config.Enabled && config.SyncEnabled;
+        if(enabled) onlineCount.KeepOnlineCount();
+        var state = !config.Enabled ? "Slappy is off" : !config.SyncEnabled ? "Offline" : serverLink.SyncStatus;
+        if(state == "Off") state = "Offline";
+        var connected = state == "Connected";
+        var pending = state is "Connecting..." or "Signing in...";
+        var now = ImGui.GetTime();
+        if(state != lastSyncState) {
+            // The first visible frame establishes a baseline, including after a reconnect while hidden.
+            syncTransitionStart = lastSyncState == null ? null : now;
+            lastSyncState = state;
         }
-
-        // ---------------------------------------------------------------- right now: its rows
-
-        private float nowLeft, nowRight;   // (where the rows fit beside STOP ALL)
-
-        /// <summary>One row: its icon, what (muted), the rest - a depth bar if there is one - and an x if it can end.</summary>
-        private bool NowRow(RightNow.Row row) {
-            var (icon, what, rest, endId, endTip, deep, pick) = row;
-            var draw = ImGui.GetWindowDrawList();
-            var at = ImGui.GetCursorScreenPos();
-            var line = ImGui.GetTextLineHeight();
-            IconText(draw, at + new Vector2(8 * Scale, line / 2), icon, Coral, 0.9f);
-            ImGui.SetCursorScreenPos(at + new Vector2(24 * Scale, 0));
-            ImGui.TextColored(Muted, what);
-            ImGui.SameLine(nowLeft + 110 * Scale);
-            // (wrapped short of STOP ALL - and of the x, if there is one)
-            ImGui.PushTextWrapPos(nowRight - (endId != null ? 22 * Scale : 0f));
-            ImGui.PushStyleColor(ImGuiCol.Text, Soft);
-            ImGui.TextUnformatted(rest);
-            ImGui.PopStyleColor();
-            ImGui.PopTextWrapPos();
-            if(pick is { } choose) {
-                // (the spot: a dropdown, as tall as the line)
-                ImGui.SameLine(0, 4 * Scale);
-                ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(6 * Scale, 0));
-                ImGui.SetNextItemWidth(ImGui.CalcTextSize("butthole").X + ImGui.GetFrameHeight() + 14 * Scale);
-                var current = choose.Current;
-                if(DpsButtons.SpotCombo("##spot" + endId, ref current) && current != choose.Current) choose.Switch(current);
-                ImGui.PopStyleVar();
-                Tip("Switch to another spot - right away, as you are now");
+        if(connected) {
+            var count = onlineCount.Text;
+            if(count != lastOnlineCount) {
+                lastOnlineCount = count;
+                connectedLabel = $"Connected  ·  {count}";
             }
-            var ended = false;
-            if(endId != null) {
-                ImGui.SameLine(nowRight - 18 * Scale);
-                ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0, 0, 0, 0));
-                try {
-                    using var iconFont = SharpFonts.Icon();
-                    ended = ImGui.SmallButton(FontAwesomeIcon.Times.ToIconString() + "##" + endId);
-                } finally { ImGui.PopStyleColor(); }
-                Tip(endTip);
+        }
+        var status = connected ? connectedLabel : state;
+        var offline = state == "Offline";
+        var colour = !enabled || offline ? Muted : connected ? Good : Wait;
+        // Reserve the entire ellipsis so the label and spinner stay in place.
+        var size = ImGui.CalcTextSize(status);
+        var textAt = rowAt + new Vector2(width - 40 * Scale - size.X, (height - size.Y) / 2);
+        var centre = textAt + new Vector2(-8 * Scale, size.Y / 2);
+        var elapsed = (float)(now - syncTransitionStart.GetValueOrDefault());
+        if(pending) {
+            var phase = (int)(elapsed * 4) % 3;
+            status = (state, phase) switch {
+                ("Connecting...", 0) => "Connecting.",
+                ("Connecting...", 1) => "Connecting..",
+                ("Signing in...", 0) => "Signing in.",
+                ("Signing in...", 1) => "Signing in..",
+                _ => state
+            };
+            var angle = elapsed * MathF.Tau;
+            draw.PathArcTo(centre - new Vector2(2 * Scale, 0), 5 * Scale, angle, angle + 1.45f * MathF.PI, 16);
+            draw.PathStroke(ImGui.GetColorU32(colour), ImDrawFlags.None, 2 * Scale);
+        } else draw.AddCircleFilled(centre, 3.5f * Scale, ImGui.GetColorU32(colour));
+        // Only the main window's Sync label animates. A count refresh never restarts it.
+        var duration = pending ? 0.24f : 0.75f;
+        var reveal = syncTransitionStart.HasValue && (pending || connected || offline) && elapsed < duration;
+        if(reveal) {
+            var t = Math.Clamp(elapsed / duration, 0f, 1f);
+            var progress = t * t * (3 - 2 * t);
+            if(!pending) {
+                var radius = offline ? 12 - 8 * t : 4 + 8 * t;
+                draw.AddCircle(centre, radius * Scale, ImGui.GetColorU32(colour with { W = 1 - t }), 24, 1.5f * Scale);
             }
-            if(deep is { } inside) {
-                // (how deep: a bar under it, and the centimetres)
-                var windowX = ImGui.GetWindowPos().X;
-                var barLeft = windowX + nowLeft + 110 * Scale;
-                var barY = ImGui.GetCursorScreenPos().Y + 2 * Scale;
-                var barWidth = MathF.Max(40 * Scale, windowX + nowRight - barLeft - 80 * Scale);
-                var share = Math.Clamp(inside / 0.25f, 0f, 1f);
-                draw.AddRectFilled(new Vector2(barLeft, barY), new Vector2(barLeft + barWidth, barY + 5 * Scale), ImGui.GetColorU32(TileBg), 3 * Scale);
-                if(share > 0) draw.AddRectFilledMultiColor(new Vector2(barLeft, barY), new Vector2(barLeft + barWidth * share, barY + 5 * Scale),
-                    ImGui.GetColorU32(Coral), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Coral));
-                draw.AddText(new Vector2(barLeft + barWidth + 8 * Scale, barY - line / 2 + 3 * Scale), ImGui.GetColorU32(Muted), $"{inside * 100f:0.0} cm deep");
-                dpsButtons.Value.DepthMarks(draw, endId ?? what + rest, inside, barLeft, barY, barWidth);
-                ImGui.Dummy(new Vector2(1, 9 * Scale));
-            }
-            return ended;
+            draw.PushClipRect(textAt - new Vector2(Scale), textAt + new Vector2(size.X * progress, size.Y + Scale), true);
         }
+        draw.AddText(textAt, ImGui.GetColorU32(colour), status);
+        if(reveal) draw.PopClipRect();
+        if(draftOrder == null) CompactRowEnd("sync", rowAt, width, height, ref syncOpen, ref changed);
+        else ImGui.SetCursorScreenPos(rowAt + new Vector2(0, height + BlockGap));
+    }
 
-        // ---------------------------------------------------------------- the pieces it's drawn with
+    // ---------------------------------------------------------------- right now: its rows
 
-        private Vector2 cardTop;
-        private Vector4 cardAccent;
+    private float nowLeft, nowRight;   // (where the rows fit beside STOP ALL)
 
-        /// <summary>A card: everything up to EndCard drawn on a rounded panel with a coloured edge.</summary>
-        private void BeginCard(Vector4 accent) {
-            var draw = ImGui.GetWindowDrawList();
-            draw.ChannelsSplit(2);
-            draw.ChannelsSetCurrent(1);
-            cardTop = ImGui.GetCursorScreenPos();
-            cardAccent = accent;
-            ImGui.SetCursorScreenPos(cardTop + new Vector2(CardInset, CardInset * 0.8f));
-            ImGui.Indent(CardInset);
+    /// <summary>One row: its icon, what (muted), the rest - a depth bar if there is one - and an x if it can end.</summary>
+    private bool NowRow(RightNow.Row row) {
+        var (icon, what, rest, endId, endTip, deep, pick) = row;
+        var draw = ImGui.GetWindowDrawList();
+        var at = ImGui.GetCursorScreenPos();
+        var line = ImGui.GetTextLineHeight();
+        IconText(draw, at + new Vector2(8 * Scale, line / 2), icon, Coral, 0.9f);
+        ImGui.SetCursorScreenPos(at + new Vector2(24 * Scale, 0));
+        ImGui.TextColored(Muted, what);
+        ImGui.SameLine(nowLeft + 110 * Scale);
+        // (wrapped short of STOP ALL - and of the x, if there is one)
+        ImGui.PushTextWrapPos(nowRight - (endId != null ? 22 * Scale : 0f));
+        ImGui.PushStyleColor(ImGuiCol.Text, Soft);
+        ImGui.TextUnformatted(rest);
+        ImGui.PopStyleColor();
+        ImGui.PopTextWrapPos();
+        if(pick is { } choose) {
+            // (the spot: a dropdown, as tall as the line)
+            ImGui.SameLine(0, 4 * Scale);
+            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(6 * Scale, 0));
+            ImGui.SetNextItemWidth(ImGui.CalcTextSize("butthole").X + ImGui.GetFrameHeight() + 14 * Scale);
+            var current = choose.Current;
+            if(DpsButtons.SpotCombo("##spot" + endId, ref current) && current != choose.Current) choose.Switch(current);
+            ImGui.PopStyleVar();
+            Tip("Switch to another spot - right away, as you are now");
         }
-
-        private void EndCard(float width) {
-            ImGui.Unindent(CardInset);
-            var draw = ImGui.GetWindowDrawList();
-            var bottom = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().ItemSpacing.Y + CardInset * 0.8f;   // (inset as at the top)
-            draw.ChannelsSetCurrent(0);
-            var rounding = 10 * Scale;
-            draw.AddRectFilled(cardTop, new Vector2(cardTop.X + width, bottom), ImGui.GetColorU32(PanelBackground), rounding);
-            draw.AddRectFilled(cardTop, new Vector2(cardTop.X + 3 * Scale, bottom), ImGui.GetColorU32(cardAccent), rounding, ImDrawFlags.RoundCornersLeft);
-            draw.ChannelsMerge();
-            ImGui.SetCursorScreenPos(new Vector2(cardTop.X, bottom + BlockGap));
+        var ended = false;
+        if(endId != null) {
+            ImGui.SameLine(nowRight - 18 * Scale);
+            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0, 0, 0, 0));
+            try {
+                using var iconFont = SharpFonts.Icon();
+                ended = ImGui.SmallButton(FontAwesomeIcon.Times.ToIconString() + "##" + endId);
+            } finally { ImGui.PopStyleColor(); }
+            Tip(endTip);
         }
-
-        private static void Section(string title) {
-            ImGui.Spacing();
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), title);
-            ImGui.Separator();
-            ImGui.Spacing();
+        if(deep is { } inside) {
+            // (how deep: a bar under it, and the centimetres)
+            var windowX = ImGui.GetWindowPos().X;
+            var barLeft = windowX + nowLeft + 110 * Scale;
+            var barY = ImGui.GetCursorScreenPos().Y + 2 * Scale;
+            var barWidth = MathF.Max(40 * Scale, windowX + nowRight - barLeft - 80 * Scale);
+            var share = Math.Clamp(inside / 0.25f, 0f, 1f);
+            draw.AddRectFilled(new Vector2(barLeft, barY), new Vector2(barLeft + barWidth, barY + 5 * Scale), ImGui.GetColorU32(TileBg), 3 * Scale);
+            if(share > 0) draw.AddRectFilledMultiColor(new Vector2(barLeft, barY), new Vector2(barLeft + barWidth * share, barY + 5 * Scale),
+                ImGui.GetColorU32(Coral), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Amber), ImGui.GetColorU32(Coral));
+            draw.AddText(new Vector2(barLeft + barWidth + 8 * Scale, barY - line / 2 + 3 * Scale), ImGui.GetColorU32(Muted), $"{inside * 100f:0.0} cm deep");
+            dpsButtons.DepthMarks(draw, endId ?? what + rest, inside, barLeft, barY, barWidth);
+            ImGui.Dummy(new Vector2(1, 9 * Scale));
         }
+        return ended;
+    }
+
+    // ---------------------------------------------------------------- the pieces it's drawn with
+
+    private Vector2 cardTop;
+    private Vector4 cardAccent;
+
+    /// <summary>A card: everything up to EndCard drawn on a rounded panel with a coloured edge.</summary>
+    private void BeginCard(Vector4 accent) {
+        var draw = ImGui.GetWindowDrawList();
+        draw.ChannelsSplit(2);
+        draw.ChannelsSetCurrent(1);
+        cardTop = ImGui.GetCursorScreenPos();
+        cardAccent = accent;
+        ImGui.SetCursorScreenPos(cardTop + new Vector2(CardInset, CardInset * 0.8f));
+        ImGui.Indent(CardInset);
+    }
+
+    private void EndCard(float width) {
+        ImGui.Unindent(CardInset);
+        var draw = ImGui.GetWindowDrawList();
+        var bottom = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().ItemSpacing.Y + CardInset * 0.8f;   // (inset as at the top)
+        draw.ChannelsSetCurrent(0);
+        var rounding = 10 * Scale;
+        draw.AddRectFilled(cardTop, new Vector2(cardTop.X + width, bottom), ImGui.GetColorU32(PanelBackground), rounding);
+        draw.AddRectFilled(cardTop, new Vector2(cardTop.X + 3 * Scale, bottom), ImGui.GetColorU32(cardAccent), rounding, ImDrawFlags.RoundCornersLeft);
+        draw.ChannelsMerge();
+        ImGui.SetCursorScreenPos(new Vector2(cardTop.X, bottom + BlockGap));
+    }
+
+    private static void Section(string title) {
+        ImGui.Spacing();
+        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), title);
+        ImGui.Separator();
+        ImGui.Spacing();
     }
 }
 
@@ -1061,12 +1092,17 @@ internal sealed class InteractionStop(Settings config, Consents consents, PropDo
 }
 
 internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyConditions, KissControls kissControls, Action save) {
+    // (a key set from a popup: catch it even with the keybinds tab closed, and wait for the mouse to let go)
+    internal void CaptureFromPopup() {
+        if((keys.Capturing != 0 || keys.CaptureMouseGuard > 0) && keys.UpdateKeyCapture(config)) save();
+    }
+
     /// <summary>(The climax heart) its popup, opened by a right-click: the heart's, Cum's or Aimed cum's keybind and command.</summary>
     internal void HeartBindPopup(int which) {
         var (name, command) = which switch { 20 => ("Cum", CommandTable.Text(Verb.Cum)), 21 => ("Aimed cum", CommandTable.Text(Verb.Aim)), _ => ("Climax", CommandTable.Text(Verb.Climax)) };
         ImGui.TextColored(Soft, name);
         ImGui.Separator();
-        if((keys.Capturing != 0 || keys.CaptureMouseGuard > 0) && keys.UpdateKeyCapture(config)) save();
+        CaptureFromPopup();
         if(ImGui.BeginTable("##heartbindtable", 4, ImGuiTableFlags.SizingFixedFit)) {
             ImGui.TableSetupColumn("what", ImGuiTableColumnFlags.WidthFixed, 70 * Scale);
             ImGui.TableSetupColumn("key", ImGuiTableColumnFlags.WidthFixed, 170 * Scale);
