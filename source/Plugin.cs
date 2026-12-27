@@ -19,6 +19,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal delegate nint RenderDelegate(nint a1, nint a2, nint a3, int a4);
 
     private readonly SettingsStore store;
+    private readonly DevKey devKey;
     private readonly Keys keys;
     private readonly Holds holds;
     private Holds.Slots hands => holds.ActingNow.Hands;
@@ -28,6 +29,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HandDemoWindow handDemoWindow;
     private readonly StrokeFollow strokeFollow;
     private readonly KeyConditions keyConditions;
+    internal bool IsDev() => devKey.IsDev();
+    internal bool StrangersTest => devKey.StrangersTest;
     internal Settings config => store.Mine;
     private Settings mainConfig => store.Mine;   // (yours, always)
     /// <summary>The DPS speed - yours always (the heart's wheel, the slider), even while an actor's settings are being drawn.</summary>
@@ -52,7 +55,10 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Wearables clothes = new();
     private readonly CageWindow cageWindow;
     private readonly DangleWindow dangleWindow;
-    internal readonly Window tuningWindow;
+    private readonly DevWindow devWindow;
+    private readonly TuningWindow tuningWindow;
+    private readonly IntroWindow introWindow;
+    private readonly StatsWindow statsWindow;
     private readonly StatusNotes statusNotes;
     private readonly ServerInfoBar serverInfoBar;
     internal readonly CharacterStatus characterStatus;
@@ -326,6 +332,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             static who => PassedOut.Is(who) || PassedOut.Me);
         Background.Failed = (name, ex) => Log.Error(ex, $"[background] '{new OurText(name)}' failed");
         store = new SettingsStore(Interface.ConfigFile.FullName, () => actorSettings!.ToSave(), () => pairList!.SyncFileNow(), line => Log.Error($"{new Instead(line, "[settings] couldn't be saved")}"));
+        devKey = new DevKey(mainConfig);
         autoPairs = new AutoPairs(mainConfig);
         pairRoster = new PairRoster(mainConfig, autoPairs, byIdent, RemoteFor);
         pairList = new PairList(store, pairRoster, Save, () => soundPlayer!.Clear());
@@ -731,7 +738,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var mainPanel = new Lazy<MainPanel>(() => new(mainConfig, bindings, MakeTiles(),
             new RightNow(mainConfig, holds, handGrabs, kissControls, hugging, carrying, leashes, fight,
                 animationSync, propDoings, toybox, toyRemote, grabTits!, scene, NameOf, () => phoneUp, PutPhoneAway),
-            interactionStop!, Ghosts, introWindow, devWindow, statsWindow, optionsWindow!,
+            interactionStop!, Ghosts, introWindow!, devWindow!, statsWindow!, optionsWindow!,
             quickBarWindow, QuickBarToggle, () => quickDrag != null, QuickDragSource,
             dpsButtons.Value, hearts!, dpsCommands!, pluginLinks, animationSync,
             pairListView!, syncToolbar!, remotes.Values, onlineCount!, serverLink!, Save));
@@ -743,7 +750,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(pairPermissions = new PairPermissionsWindow(mainConfig, pairRoster, pairList, pairSounds, consents, pairMenu, () => serverLink!, Save));
         var spotPage = new DpsSpotPage(actorSettings, dpsProfiles, dps, dpsPick, measuredSpots, testToy);
         var shaftPage = new DpsShaftPage(mainConfig, actorSettings, dpsProfiles, cages, clothes, penisModes, shafts, shaftTipPick, measuredTips, () => cageWindow!.IsOpen = true);
-        var statsPage = new OptionsWindow.StatsPage(adult => { requestedStatsTab = adult; statsWindow.IsOpen = true; }, ResetStats, () => honorificTitle!);
+        var statsPage = new OptionsWindow.StatsPage(adult => statsWindow!.OpenOn(adult), ResetStats, () => honorificTitle!);
         var dropdowns = new DpsDropdowns(actorSettings);
         handDpsEdit = new HandDpsEdit(mainConfig, holds, handPoser, mouseOwner, handleScreen, Save, dropdowns.DpsSection);
         var dpsPages = new DpsPages(mainConfig, actorSettings, dps, handDpsEdit, dpsHands, oral, climaxes, () => sequence!.SequenceOn,
@@ -755,10 +762,15 @@ public sealed partial class Plugin : IDalamudPlugin {
             new UndressPage(undressing, undressControls, clothes), spotPage, dropdowns, dpsPages, setup, actorSettings,
             dpsProfiles, testToy, Save, c => { if(keys.UpdateKeyCapture(c)) Save(); }, bindings.BindingButton);
         windows.AddWindow(optionsWindow);
-        devWindow = new DevWindow(this, puddles);
-        devWindows.AddWindow(devWindow);
-        tuningWindow = new TuningWindow(this);
+        tuningWindow = new TuningWindow(devKey, new HandTuning(mainConfig, handGrabs, skinDots, oral, handOverlay, Save));
         windows.AddWindow(tuningWindow);
+        // (what some of its tabs show is made further down)
+        devWindow = new DevWindow(devKey, new Lazy<DevPanel>(() => new(mainConfig, onlineCount!, syncToolbar!, plaps, springs, tuningWindow,
+            new TestCopyPage(copyForTests, fight),
+            new LeashDevPage(mainConfig, leashYanks, new LeashSpotRows(mainConfig, leashes, leashMouse, NameOf), new LeashSkinTuner(mainConfig, standInLooks, propModels)),
+            new PhoneDevPage(mainConfig, new(() => phoneUp, PhoneCommand, () => phoneCam, mode => phoneCam = mode)),
+            new SignsDevPage(mainConfig, signs!, signSelection), new DevDistance(puddles), Save)));
+        devWindows.AddWindow(devWindow);
         windows.AddWindow(leashCommands.MakeWindow(false, dpsActors.DpsPoseActors, dpsActors.DpsPoseTarget, leashYanks));
         windows.AddWindow(leashCommands.MakeWindow(true, dpsActors.DpsPoseActors, dpsActors.DpsPoseTarget, leashYanks));
         windows.AddWindow(carrying.MakeCarryWindow());
@@ -834,7 +846,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(dpsConfigWindow);
         perfWindow = new PerfWindowView(perf);
         devWindows.AddWindow(perfWindow);
-        statsWindow = new StatsWindow(this);
+        statsWindow = new StatsWindow(mainConfig);
         windows.AddWindow(statsWindow);
         cageWindow = new CageWindow(this, cages, () => { var (items, names) = clothes.ForCages(); return new(mainConfig.Cages, items, names); }, undressing.WornNow);
         windows.AddWindow(cageWindow);
@@ -889,7 +901,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         handDemoWindow = new HandDemoWindow(handDemo, holds);
         windows.AddWindow(handDemoWindow);
         windows.AddWindow(leashCommands.MakePicker());
-        introWindow = new IntroWindow(this, bindings);
+        introWindow = new IntroWindow(mainConfig, bindings, Save);
         windows.AddWindow(introWindow);
         // Dalamud hides plugin drawing in GPose by default - and the grab / slap overlay is drawing, so keep it on there
         Interface.UiBuilder.DisableGposeUiHide = true;

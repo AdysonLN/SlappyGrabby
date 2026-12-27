@@ -27,7 +27,7 @@ public sealed partial class Plugin {
         Log.Act("command", $"/slappy {new OurText(CommandWords.Known(arg))}");
         foreach(var (call, who, rest) in CommandTable.Matches(arg)) {
             if(who == CommandTable.Gate.Dev && !IsDev()) return;
-            if(who == CommandTable.Gate.Tuning && !TuningAllowed()) return;
+            if(who == CommandTable.Gate.Tuning && !devKey.TuningAllowed()) return;
             switch(call) {
                 case Verb.Tuning: tuningWindow.Toggle(); return;
                 case Verb.Caffeine: CaffeineCommand(rest); return;
