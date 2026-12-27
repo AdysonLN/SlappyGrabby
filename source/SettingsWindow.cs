@@ -130,6 +130,8 @@ internal sealed class SettingsWindow : Window {
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
+    internal void Open() => IsOpen = true;
+
     public override void PreDraw() {
         ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
         panel.Value.PreDraw();

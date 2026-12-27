@@ -1,39 +1,21 @@
 using System;
-using System.Linq;
+using static GrabbySlappy.Endings;
 using static GrabbySlappy.LeftWhy;
 
 namespace GrabbySlappy;
 
-// Everything let go of: unloaded, turned off, logged out.
+// Everything let go of: unloaded, turned off, logged out. How it's run: Endings.cs.
 public sealed partial class Plugin {
     public void Dispose() {
         using var noted = CrashNote.Now?.During(CrashNote.Phase.Unload);
-        StopAll(Unloaded);
-    }
-
-    private void TurnOffEverything() {
-        StopAll(TurnedOff);
-        Say("[Slappy & Grabby] turned off - everything stopped, sync disconnected.");
-    }
-
-    /// <summary>Logged out (to the title, a data centre visit...): everything that remembers a character let go of - none of
-    /// them are there any more, and after logging in again an old address could be someone else.</summary>
-    private void OnLogout(int type, int code) => StopAll(LoggedOut);
-
-    /// <summary>One thing let go of, stopped or put back, and what for.</summary>
-    internal sealed record Stop(string Name, Action Do, params LeftWhy[] For);
-
-    /// <summary>Everything that ends then, in order, each on its own: one that fails doesn't leave a hook or a handler behind in code that's gone.</summary>
-    private void StopAll(LeftWhy why) {
-        foreach(var stop in Stops(why).Where(s => s.For.Contains(why)))
-            try { stop.Do(); } catch(Exception ex) { try { Log.Warning(ex, $"[stop] {why}: '{new OurText(stop.Name)}' failed"); } catch(Exception) { } }
+        endings.StopAll(Unloaded);
     }
 
     /// <summary>What there is to stop: a part has one place, and says at which of the three it ends - something new goes in here once.
     /// The order is held by tests/StopAll/order.txt.</summary>
     private Stop[] Stops(LeftWhy why) => new Stop[] {
         // ---- nothing new begun, and what's in the middle of something done with
-        new("warm up", () => warmStop = true, Unloaded),
+        new("warm up", warmUp.Stop, Unloaded),
         new("drawing in the picture", () => picture.TurnOff("it's being unloaded."), Unloaded),   // (the windows and the tick still run for a while: no graphics hooks made any more)
         new("hooks made", GameHooks.Close, Unloaded),   // (the same: none anew, none back after it's been taken off)
         new("background work stopped", Background.Close, Unloaded),   // (none begun any more but what has to be done; waited for near the end, all of it at once)
@@ -75,13 +57,13 @@ public sealed partial class Plugin {
         new("toy remote", () => toyRemote.Stop(null), TurnedOff, LoggedOut),
         new("toy remotes felt", toyRemote.Logout, LoggedOut),
         new("fight", fight.Stop, TurnedOff),   // (knocked out too: nothing gets you up while it's off)
-        new("undressing", () => { partialSelf = null; partialLookups.Clear(); }, TurnedOff),   // (nothing looked up comes off later)
+        new("undressing", partialUndressing.Forget, TurnedOff),   // (nothing looked up comes off later)
 
         // ---- the hooks and handlers
         new("ipc", ipc.StopIpc, Unloaded),
         new("animation listener", actorAnimations.Off, Unloaded),   // (Penumbra's file loads: not into code that's gone)
         new("penumbra listener", PluginStarts.Unlisten, Unloaded),
-        new("undressed parts", () => PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
+        new("undressed parts", () => partialUndressing.PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
         new("walk hook", walker.StopHook, Unloaded),
         new("draw count", propBench.RpCountGone, Unloaded),
         new("draw count rested", propBench.RpCountStop, TurnedOff),   // (what's drawn isn't looked at while it's off: not noted for nothing)
@@ -90,21 +72,21 @@ public sealed partial class Plugin {
         new("flip camera hook", phoneFlipCamera.Off, Unloaded),
         new("phone snap", phoneSnap.Off, Unloaded),
         new("phone mouse", phoneMouse.Off, Unloaded),
-        new("drawing", () => Interface.UiBuilder.Draw -= OnDraw, Unloaded),
+        new("drawing", () => Interface.UiBuilder.Draw -= frames.OnDraw, Unloaded),
         new("fonts", SharpFonts.Stop, Unloaded),
-        new("tick", () => Framework.Update -= OnFrameworkUpdate, Unloaded),
+        new("tick", () => Framework.Update -= frames.OnFrameworkUpdate, Unloaded),
         new("measured bodies", MeasuredDrop, Unloaded),   // (APE measures them on a thread of its own, that waits 2 s for the next one: told to end. After the windows, which would begin another)
         new("pair menu", () => ContextMenu.OnMenuOpened -= pairPermissions.OnPairMenuOpened, Unloaded),
-        new("logout listener", () => Client.Logout -= OnLogout, Unloaded),
+        new("logout listener", () => Client.Logout -= endings.OnLogout, Unloaded),
         new("server info bar", serverInfoBar.RemoveServerInfoBar, Unloaded),
 
         // ---- what's given back bit by bit, every frame, while it's on: all of it now
         new("phone", phone.PutAway, Unloaded, TurnedOff, LoggedOut),
         new("camera zoom", cameraZoom.LetGo, Unloaded, TurnedOff),   // (as it was. The phone never has the camera with this held: it lets it go first - Phone.cs)
         new("faces", heldFaces.Release, Unloaded, TurnedOff),
-        new("commands", () => { foreach(var name in CommandNames) Commands.RemoveHandler(name); }, Unloaded),
-        new("main button", () => Interface.UiBuilder.OpenMainUi -= OpenSettings, Unloaded),
-        new("settings button", () => Interface.UiBuilder.OpenConfigUi -= OpenSettings, Unloaded),
+        new("commands", SlashCommands.Unlisten, Unloaded),
+        new("main button", () => Interface.UiBuilder.OpenMainUi -= settingsWindow.Open, Unloaded),
+        new("settings button", () => Interface.UiBuilder.OpenConfigUi -= settingsWindow.Open, Unloaded),
         new("counts", () => { knownCodes.SaveKnownCodes(true, true); statCounts.Save(true); }, Unloaded),
         new("legacy movement", walker.LegacyMovementBack, Unloaded, TurnedOff),
         new("walking", walker.RestoreWalkToggle, Unloaded, TurnedOff),   // (your walk / run as it was)
@@ -130,7 +112,7 @@ public sealed partial class Plugin {
         new("floated off", companions.BringBackFloatedOff, Unloaded, TurnedOff),
         new("leader's copy", following.EndLeaderCopy, TurnedOff),
         new("being led", () => following.End(Following.EndWhy.TurnedOff), TurnedOff),
-        new("crouch wheel", () => { phoneMouse.WheelForCrouch(false); crouching.Over(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
+        new("crouch wheel", () => { phoneMouse.WheelForCrouch(false); crouching.Over(); }, TurnedOff),   // (standing, in GPose too: CrouchFrame doesn't run while it's off)
         new("carried weapons", () => { carryPoser.ClearCarryPoses(); weaponFollow.HideCarried(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
         new("sounds", sounds.Stop, Unloaded),   // (waited for with the rest, below)
         new("sequence", sequence.SequenceStop, Unloaded, TurnedOff),   // (while it's still known who's in a DPS, and the actors are there: played on at their own speed)
@@ -178,9 +160,4 @@ public sealed partial class Plugin {
         new("support log", SupportSessions.Stop, Unloaded),   // (what failed above is in it)
         new("crash note", CrashNote.Stop, Unloaded),   // (it tells how far unloading got)
     };
-
-    /// <summary>None of ours left running in code that's gone.</summary>
-    private static void BackgroundEnds() {
-        if(Background.Left(TimeSpan.FromSeconds(5)) is { Length: > 0 } left) Log.Warning($"[background] unloading, and still at work: {new OurText(string.Join(", ", left))}");
-    }
 }

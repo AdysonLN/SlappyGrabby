@@ -60,7 +60,7 @@ internal static unsafe class Smoke {
         control->ViewProjectionMatrix = Matrix4x4.CreateLookAt(There + new Vector3(0, .6f, -4), There, Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(1, 1.6f, .1f, 500);
         Headless.Asked(typeof(GameControl), "Instance", (nint)control);
         // (what's shown is to be found where it's shown)
-        h["frameLists"] = RuntimeHelpers.GetUninitializedObject(Headless.PluginType.GetNestedType("FrameLists", Headless.Any)!);
+        h["frames.frameLists"] = RuntimeHelpers.GetUninitializedObject(Headless.Kind("FrameLists")!);
         var overlay = h.Get("overlay")!;
         var hooks = Headless.Field(overlay.GetType(), "hooks")!;
         hooks.SetValue(overlay, RuntimeHelpers.GetUninitializedObject(hooks.FieldType));

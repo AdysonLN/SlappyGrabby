@@ -10,6 +10,7 @@ internal sealed class Names(Pairs pairs, ActorSettings actorSettings, Func<nint,
 
     /// <summary>Someone in a log line, by their address.</summary>
     internal Someone Who(nint actor) => new(pairs.NameOf(actor), AsOf(actor));
+    internal Someone Who(RemotePlayer remote) => Who(remote.Owner != 0 ? remote.Owner : remote.BoundActor, remote.Uid);
     internal Someone Who(nint actor, string uid) => new(actor != 0 ? pairs.NameOf(actor) : "a pair", APair(uid).As);
     /// <summary>A pair by their code. (Any thread.)</summary>
     internal static Someone APair(string uid) => new(uid, Numbered("pair", uid));

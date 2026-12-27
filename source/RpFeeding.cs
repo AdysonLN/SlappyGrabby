@@ -120,9 +120,10 @@ public sealed partial class PropScene
     static ActorPose Towards(ActorPose b,Vector3 at)
     {
         var m=b.Lips;float big=b.Reach/.524f;var neck=m.At+m.Axis(new Vector3(0,-.045f,-.085f)*big);
-        Vector3 face=m.Axis(Z),way=Unit(at-m.At,face);var axis=Vector3.Cross(face,way);if(axis.LengthSquared()<1e-6f)return b;
-        var by=Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis),MathF.Min(MathF.Acos(Math.Clamp(Vector3.Dot(face,way),-1,1))*.52f,34*MathF.PI/180)*.7f);
-        return b with {Lips=new(neck+Vector3.Transform(m.At-neck,by),Quaternion.Normalize(by*m.Turn)),Seam=b.Seam==default?default:neck+Vector3.Transform(b.Seam-neck,by)};
+        // (as RpHead has it: so much of the way, no further than that, and most of it by then)
+        var there=Ape.Posing.HeadSolver.Predict(new(m.At,m.Turn,Vector3.One),neck,at,.52f,34*MathF.PI/180,.7f);
+        if(there.Rotation==m.Turn)return b;var by=Quaternion.Normalize(there.Rotation*Quaternion.Inverse(m.Turn));
+        return b with {Lips=new(there.Position,there.Rotation),Seam=b.Seam==default?default:neck+Vector3.Transform(b.Seam-neck,by)};
     }
 
     // (a breath out after a puff: how much of it is still to come, s)

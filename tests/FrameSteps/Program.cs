@@ -15,9 +15,9 @@ internal static class Program {
 
     private static int Main(string[] args) {
         if(args is ["child", var folder]) return Child(folder);
-        var source = Path.Combine(Here(), "..", "..", "source", "Frame.cs");
+        Order Source() => new(new[] { "Frame.cs", "Frames.cs" }.Select(f => File.ReadAllText(Path.Combine(Here(), "..", "..", "source", f))).ToArray());
         var order = Path.Combine(Here(), "order.txt");
-        if(args is ["write"]) { File.WriteAllLines(order, new Order(File.ReadAllText(source)).Lines()); return 0; }
+        if(args is ["write"]) { File.WriteAllLines(order, Source().Lines()); return 0; }
         OnItsOwn();
         Resting();
         Forgiven();
@@ -28,7 +28,7 @@ internal static class Program {
         MadeToFail();
         Spread();
         LeashFails(File.ReadAllLines(order));
-        Source(new Order(File.ReadAllText(source)), File.ReadAllLines(order));
+        InSource(Source(), File.ReadAllLines(order));
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} FAILED");
         return failed == 0 ? 0 : 1;
     }
@@ -246,7 +246,7 @@ internal static class Program {
         Check("a list that isn't spread: all of it in the first frame", all == 3);
     }
 
-    private static void Source(Order source, string[] kept) {
+    private static void InSource(Order source, string[] kept) {
         var now = source.Lines().ToArray();
         var differ = Enumerable.Range(0, Math.Max(now.Length, kept.Length)).Where(i => i >= now.Length || i >= kept.Length || now[i] != kept[i]).ToArray();
         Check("the frame's parts are in the order kept in order.txt", differ.Length == 0,

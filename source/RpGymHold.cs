@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using SlappyProps;
 
@@ -23,8 +24,7 @@ internal static partial class GripWork {
         var away = new Vector3(-MathF.Sin(b * rad), MathF.Cos(b * rad), 0);                       // (off the fingers, to the thumb)
         var axis = Vector3.Normalize(new Vector3(MathF.Cos(b * rad), MathF.Sin(b * rad), 0) * .46f + Vector3.UnitZ * .89f);
         var at = on + away * (RpHandForm.Skin * .98f + how.Radius * metre) + new Vector3(MathF.Cos(b * rad), MathF.Sin(b * rad), 0) * .10f + axis * .05f;
-        var thumb = RpThumbTo(hand, at + away * (how.Radius * metre + RpHandForm.Skin * .90f) + axis * .10f, -away);
-        RpSetThumb(shape, hand, thumb.First, thumb.Second, -away);
+        RpSetThumb(shape, HandShapes.ThumbTo(hand[0], at + away * (how.Radius * metre + RpHandForm.Skin * .90f) + axis * .10f, -away));
         return new RpGripped(how, shape, at, axis, Vector3.Normalize(Vector3.Cross(axis, away))) { Press = -away };
     }
 }

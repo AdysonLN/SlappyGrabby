@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using SlappyProps;
 
 namespace GrabbySlappy;
@@ -17,25 +18,9 @@ internal static partial class GripWork {
         var knuckles = (hand.Root[1] + hand.Root[2] + hand.Root[3] + hand.Root[4]) / 4;
         var on = new Vector3(knuckles.X * .72f, knuckles.Y + .13f, knuckles.Z * .6f + hand.Root[1].Z * .12f);
         var at = on + Vector3.UnitY * radius;
-        var round = radius + skin * .92f;
-        for(var f = 1; f < 5; f++) {
-            var swing = f switch { 1 => 11f, 2 => 3f, 3 => -5f, _ => -15f };
-            // (each part bent till its end's on it - the ball's skin under the finger's)
-            Span<float> bend = stackalloc float[3]; var from = hand.Root[f]; var before = -6f;
-            for(var k = 0; k < 3; k++) {
-                float best = before, least = float.MaxValue;
-                for(var a = before - (k == 0 ? 8 : 2); a < before + 62; a += 1.5f) { var end = from + RpWay(a, swing) * hand.Part[f, k]; var off = MathF.Abs(Vector3.Distance(end, at) - round) + .0006f * MathF.Abs(a - before); if(off < least) (least, best) = (off, a); }
-                bend[k] = best; from += RpWay(best, swing) * hand.Part[f, k]; before = best;
-            }
-            RpSetFinger(shape, hand, f, bend[0], bend[1], bend[2], swing);
-        }
-        // the thumb: out to its own side, its pad on it
-        var way = Vector3.Normalize(new Vector3(.42f, 0, 1)); (Vector3 First, Vector3 Second, float Off) thumb = default; var near = float.MaxValue; Vector3 pads = Vector3.UnitY;
-        for(var lift = -.75f; lift < .3f; lift += .05f) for(var out_ = .1f; out_ < 1.1f; out_ += .1f) {
-            var d = Vector3.Normalize(new Vector3(out_, 0, 1) * MathF.Cos(lift) + Vector3.UnitY * MathF.Sin(lift)); var spot = at + d * (radius + skin); var got = RpThumbTo(hand, spot, -d); var cost = got.Off * 4 + MathF.Abs(out_ - .45f) * .1f;
-            if(cost < near) (near, thumb, pads) = (cost, got, -d);
-        }
-        RpSetThumb(shape, hand, thumb.First, thumb.Second, pads);
+        for(var f = 1; f < 5; f++) RpSetFinger(shape, hand, f, HandShapes.OnSphere(hand[f], at, radius + skin * .92f, f switch { 1 => 11f, 2 => 3f, 3 => -5f, _ => -15f }));
+        // (the thumb: out to its own side, its pad on it)
+        RpSetThumb(shape, HandShapes.ThumbOnSphere(hand[0], at, radius + skin));
         return new RpGripped(how, shape, at, Vector3.UnitX, Vector3.UnitZ);
     }
 
@@ -45,8 +30,7 @@ internal static partial class GripWork {
         RpSetFinger(shape, hand, 1, 3, 8, 10, 1);
         for(var f = 2; f < 5; f++) RpSetFinger(shape, hand, f, 66 + 5 * f, 150 + 4 * f, 190 + 4 * f, -2);
         var tip = RpFingerAt(hand, 1, 3, 8, 10, 1, 3); var last = RpFingerAt(hand, 1, 3, 8, 10, 1, 2); var up = Vector3.Normalize(tip - last);
-        var knee = RpFingerAt(hand, 2, 76, 158, 198, -2, 1); var thumb = RpThumbTo(hand, knee + new Vector3(.02f, .16f, .02f), -Vector3.UnitY);
-        RpSetThumb(shape, hand, thumb.First, thumb.Second, -Vector3.UnitY);
+        var knee = RpFingerAt(hand, 2, 76, 158, 198, -2, 1); RpSetThumb(shape, HandShapes.ThumbTo(hand[0], knee + new Vector3(.02f, .16f, .02f), -Vector3.UnitY));
         return new RpGripped(how, shape, tip + up * (radius + .055f), up, RpAcross(up, Vector3.UnitZ, Vector3.UnitY));
     }
 }

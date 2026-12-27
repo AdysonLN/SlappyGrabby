@@ -124,7 +124,7 @@ internal sealed class Cages(Func<List<CageSetup>> mine, Func<nint, RemotePlayer?
 }
 
 /// <summary>"Setup cages": gear pieces picked as cages - and each one's hole and drip point.</summary>
-internal sealed class CageWindow(Plugin plugin, Cages fitted, Func<CageWindow.Pieces> pieces, Func<int, Dictionary<int, ulong>?> wornItems)
+internal sealed class CageWindow(Action Save, Cages fitted, Func<CageWindow.Pieces> pieces, Func<int, Dictionary<int, ulong>?> wornItems)
     : ZoomWindow("Slappy & Grabby - Cages###GrabbySlappyCages", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     internal readonly record struct Pieces(List<CageSetup> Cages, Dictionary<int, List<(uint Id, string Name)>>? BySlot, Dictionary<uint, string>? Names);
 
@@ -222,7 +222,7 @@ internal sealed class CageWindow(Plugin plugin, Cages fitted, Func<CageWindow.Pi
                 if(cage != wornNow) ImGui.TextDisabled("Not worn now - the points are shown where they'd be.");
             }
         }
-        if(changed) plugin.Save();
+        if(changed) Save();
     }
 
     private static bool Cm(string label, ref float value, float most, string? tip) {

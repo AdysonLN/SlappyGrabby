@@ -262,7 +262,7 @@ internal static partial class Program {
         Headless.Dll.GetType("GrabbySlappy.Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
         one?.Stand();   // (null: the recorded animation is already on it)
         if(Own) h.Call("standing.Update");
-        h.Call("CrouchBeforeHands");
+        h.Call("crouchFrame.BeforeHands");
         h.Call("standing.PoseBeforeHands|TipsyBodies");
     }
     private static void After() => h.Call("standing.PoseLate|TipsyLate");

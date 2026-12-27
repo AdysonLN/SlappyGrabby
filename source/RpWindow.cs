@@ -10,11 +10,6 @@ using static GrabbySlappy.PropDyes;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
-    /// <summary>What someone's mixed and kept: a name, how it looks, how strong.</summary>
-    public sealed class RpKeptMix { public string Name = string.Empty; public Vector3 Colour; public float Strength, Wakes; }
-}
-
 internal static partial class PropNames {
     // (which of its tabs each is on: RpTabs)
     internal enum RpTab { Bar, Cafe, Snacks, Smokes, More = 5 }   // (4 was the gifts': the numbers are kept in the settings)
