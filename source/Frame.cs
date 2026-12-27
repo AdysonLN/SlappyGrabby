@@ -74,7 +74,7 @@ public sealed partial class Plugin {
         pullOutRope.CleanRope();
     }
 
-    private FrameLists MakeFrameLists() {
+    private FrameLists MakeFrameLists(System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt) {
         var clear = ClearScoped;
         Action<string, Action> timed = RunStep, drawn = RunUiStep;
         Action<string, Exception> say = (line, ex) => Log.Error(ex, $"Slappy & Grabby: {new OurText(line)}.");

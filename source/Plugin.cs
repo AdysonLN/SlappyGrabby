@@ -139,6 +139,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HandleScreen handleScreen;
     private readonly HandleGhost handleGhost;
     private readonly Grabbing grabbing;
+    private readonly SlapImpacts slapImpacts;
     private readonly MouseOwner mouseOwner = new();
     private readonly DpsSpeeds dpsSpeeds;
     private readonly SpotShifts spotShifts;
@@ -313,6 +314,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         ownToys = new OwnToys(() => config, Save, from => toyPosing!.ToyFrom(from));   // (before the jiggles: they tell it)
         jiggles = new Jiggles(whose, new Reactions(whose, JiggleRandom), plaps, voices, tally, mouthSounds,
             new(ownToys.ToyDepthNote, ownToys.ToyStrokeNote, ownToys.ToyHitNote), actor => toyPosing!.IsStandIn(actor), who => WornParts(who).BulgeBone, CarryLooseWithin);
+        var slapsFelt = new System.Collections.Concurrent.ConcurrentQueue<Action>();   // (felt in the bone update, with the rest that jiggles)
+        slapImpacts = new SlapImpacts(config, holds, jiggles, slapsFelt, ownToys, sounds.Clips, soundPlayer, SpringFor, TargetFor, Count);
         bellies = new Bellies(jiggles.JiggleFill);
         jiggleSync = new JiggleSync(bellies, OralMine);
         propEffects = MakePropEffects();
@@ -517,7 +520,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         NamePlates.OnNamePlateUpdate += characterStatus.Write;   // (first: a hidden one shows none)
         hiddenNamePlates.Listen();
         targetCircle.Listen();
-        frameLists = MakeFrameLists();   // (last: from here on the frame runs - CodeReady)
+        frameLists = MakeFrameLists(slapsFelt);   // (last: from here on the frame runs - CodeReady)
     }
 
     private PerfDoing PerfDoingNow() {

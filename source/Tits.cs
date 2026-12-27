@@ -512,12 +512,12 @@ public sealed partial class Plugin {
             var spring = SpringFor(BodyFor(me), zone);
             spring.Held = true;
             // (the grab gives a breast only so much of a pull - about 0.43 of what's asked: asked for more, so it really goes)
-            var local = ToModel(stroke, t) * 2.3f;
+            var local = GrabMath.ToModel(stroke, t) * 2.3f;
             local.X += (side == 0 ? -1f : 1f) * (0.012f + 0.014f * run.Hold);   // (model X: the body's left - each pressed in toward the other)
-            var (offset, turn) = GrabRules.GrabTargets(spring.Zone, local, t.Outward, t.SpinAxis, t.Size, Strength * MathF.Max(config.PullLimit, 3f), t.Lever);
+            var (offset, turn) = GrabRules.GrabTargets(spring.Zone, local, t.Outward, t.SpinAxis, t.Size, GrabMath.Strength(config) * MathF.Max(config.PullLimit, 3f), t.Lever);
             spring.OffsetTarget = offset;
             spring.TurnTarget = turn;
-            spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze * (1f + 0.6f * run.Hold);
+            spring.BulgeTarget = -spring.Zone.Squeeze * GrabMath.Strength(config) * config.GrabSqueeze * (1f + 0.6f * run.Hold);
             if(LoggingOn && side == 0 && mine) titsPullLogged = FormattableString.Invariant($"asked {local.X * 100:0.0}/{local.Y * 100:0.0}/{local.Z * 100:0.0}cm got {offset.X * 100:0.0}/{offset.Y * 100:0.0}/{offset.Z * 100:0.0}cm");
         }
     }
@@ -525,7 +525,7 @@ public sealed partial class Plugin {
     /// <summary>The breast zone each hand takes: the left hand the left one.</summary>
     internal static int TitsZone(int side) {
         for(var i = 0; i < ZoneDef.All.Length; i++)
-            if(ZoneDef.All[i].Kind == ZoneKind.Breasts && SideOf(i) == side) return i;
+            if(ZoneDef.All[i].Kind == ZoneKind.Breasts && GrabMath.SideOf(i) == side) return i;
         return -1;
     }
 

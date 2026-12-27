@@ -1045,7 +1045,7 @@ public sealed partial class Plugin {
                 // (the one before is just about to land here - theirs has: that first. Far from it yet: it lands now)
                 if(newSlap && hold is { Slap: true, Strike.SlapHit: false } landing) {
                     if((landing.Strike.Swing?.Kind.Takes ?? SlapNormal.Takes) - landing.Strike.SlapT < .16f) continue;
-                    SlapLandsNow(landing);
+                    SlapImpacts.SlapLandsNow(landing);
                 }
                 if(hold is { Releasing: true } && !newSlap) continue;
                 nint target = 0;
@@ -1093,7 +1093,7 @@ public sealed partial class Plugin {
                         SlapAfter(hold, remote.Hands[side]);
                         var slapping = hold;
                         var by = remote;
-                        hold.Strike.SlapImpact = () => RemoteSlapHit(by, slapping);
+                        hold.Strike.SlapImpact = () => slapImpacts.RemoteSlapHit(by, slapping);
                     }
                     if(w.Finger) {
                         hold.Finger = true;
@@ -1152,7 +1152,7 @@ public sealed partial class Plugin {
                 }
                 if(hold.Spot.ClickedRest is { } rest && hold.Spot.ClickedCloud == null && Skin(target) is { } cloud) {
                     var kind = ZoneDef.All[hold.Zone].Kind;
-                    var sideOfPart = SideOf(hold.Zone);
+                    var sideOfPart = GrabMath.SideOf(hold.Zone);
                     var best = -1;
                     var bestDistance = float.MaxValue;
                     var lalaSkin = DrawnLalafell(target) || DrawnLalafell(owner);

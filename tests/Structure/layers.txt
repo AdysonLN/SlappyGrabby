@@ -151,6 +151,7 @@
   GhostSkins
   GhostSkinVertex
   GhostVertex
+  GrabMath
   GrabRules
   HandleLens
   HandleScreen
@@ -583,6 +584,7 @@
   SignTables
   SignText
   SkeletonFinder
+  SlapImpacts
   SlapQueue
   SlapRun
   Slosh

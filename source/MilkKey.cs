@@ -40,8 +40,8 @@ public sealed partial class Plugin {
                 squeezing.Add((h.Actor, h.Zone));
                 // (squeezed a little more with each: on top of the grab's own squeeze - Grab Tits': as it has it this frame)
                 var spring = SpringFor(BodyFor(h.Actor), h.Zone);
-                var grabs = h.Fondle ? spring.BulgeTarget : -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
-                spring.BulgeTarget = grabs - spring.Zone.Squeeze * Strength * MilkHandSqueeze * pulse;
+                var grabs = h.Fondle ? spring.BulgeTarget : -spring.Zone.Squeeze * GrabMath.Strength(config) * config.GrabSqueeze;
+                spring.BulgeTarget = grabs - spring.Zone.Squeeze * GrabMath.Strength(config) * MilkHandSqueeze * pulse;
             }
         } else milkKeyAt = -1;
         // (let go of - the key, or the breast: back to the grab's own squeeze, if the hand's still on it)
@@ -50,7 +50,7 @@ public sealed partial class Plugin {
             foreach(var h in hands)
                 if(h is { Releasing: false, Fondle: false } && h.Actor == was.Actor && h.Zone == was.Zone) {
                     var spring = SpringFor(BodyFor(was.Actor), was.Zone);
-                    spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
+                    spring.BulgeTarget = -spring.Zone.Squeeze * GrabMath.Strength(config) * config.GrabSqueeze;
                 }
         }
         milkSqueezed.Clear();

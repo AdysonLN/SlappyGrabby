@@ -588,7 +588,7 @@ public sealed partial class Plugin {
         if(self == null || !TryPlanHands(self, first, second, onlySide, clicked, reachFactor, preview: false, out var plan)) return false;
         var (pick, sides, looseAt) = plan;
         for(var i = 0; i < pick.Count; i++) {
-            SlapLandsNow(hands[sides[i]]);
+            SlapImpacts.SlapLandsNow(hands[sides[i]]);
             // hand lock: the hand moves on - the part it held (if another) springs back
             // (holding someone's hand: not let go - put aside while this hand's busy, and taken again after: ParkedHandsTick)
             if(hands[sides[i]] is { Releasing: false, Leash: false } holdingHand && ZoneDef.All[holdingHand.Zone].Kind == ZoneKind.Hand &&
@@ -866,7 +866,7 @@ public sealed partial class Plugin {
         // across it: the shaft bends like a normal grab (its own spring) - the hand just rides it
         var spring = SpringFor(BodyFor(t.Actor), t.Zone);
         spring.Held = true;
-        var (offset, turn) = GrabRules.GrabTargets(spring.Zone, ToModel(move - dir * along, t), t.Outward, t.SpinAxis, t.Size, Strength * config.PullLimit);
+        var (offset, turn) = GrabRules.GrabTargets(spring.Zone, GrabMath.ToModel(move - dir * along, t), t.Outward, t.SpinAxis, t.Size, GrabMath.Strength(config) * config.PullLimit);
         spring.BendDir = t.Outward;
         spring.BendUp = t.BodyUp;
         GrabRules.ClampBend(ref turn, t.Outward, t.BodyUp);
@@ -1006,13 +1006,13 @@ public sealed partial class Plugin {
         if(self == null || !HandsGrab(ZoneDef.All[zone]) || !TargetFor(self.Address, zone, out var t)) return;
         var side = hand switch { 1 => 0, 2 => 1, _ => HandFor(self.Address, t) };
         // a left cheek / breast: always the left hand, a right one the right hand (the choice only counts for the penis)
-        var sideOfPart = SideOf(zone);
+        var sideOfPart = GrabMath.SideOf(zone);
         if(sideOfPart >= 0) side = sideOfPart;
         hands.Take(side, HandHold.ForTest(side, self.Address, zone, t, hands[side]?.Weight ?? 0));
         StartGrip(hands[side]!, t.Centre);
         var spring = SpringFor(BodyFor(t.Actor), zone);
         spring.Held = true;
-        spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
+        spring.BulgeTarget = -spring.Zone.Squeeze * GrabMath.Strength(config) * config.GrabSqueeze;
     }
 
     /// <summary>The main window's x on a hand: that hand lets go - a hand DPS it's in over (else it'd take hold again), the

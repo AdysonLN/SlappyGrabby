@@ -474,7 +474,7 @@ public sealed partial class Plugin {
                     var up = hold.Part.UpWorld - dir * Vector3.Dot(hold.Part.UpWorld, dir);
                     up = up.LengthSquared() > 1e-6f ? Vector3.Normalize(up) : Vector3.UnitY;
                     var pull = up * Math.Clamp(eased * 0.015f, -0.03f, 0.03f) * MathF.Max(hold.Grip.ShaftScale, 0.5f);
-                    var (offset, turn) = GrabRules.GrabTargets(spring.Zone, ToModel(pull, t), t.Outward, t.SpinAxis, t.Size, Strength * config.PullLimit);
+                    var (offset, turn) = GrabRules.GrabTargets(spring.Zone, GrabMath.ToModel(pull, t), t.Outward, t.SpinAxis, t.Size, GrabMath.Strength(config) * config.PullLimit);
                     spring.BendDir = t.Outward;
                     spring.BendUp = t.BodyUp;
                     GrabRules.ClampBend(ref turn, t.Outward, t.BodyUp);

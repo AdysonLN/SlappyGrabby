@@ -6,6 +6,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Interface.Utility;
+using static GrabbySlappy.GrabMath;
 
 namespace GrabbySlappy;
 
@@ -17,6 +18,29 @@ internal readonly record struct Target(nint Actor, int Zone, Vector3 Centre, Vec
     float Along = float.NaN,   // an ear / the tail: how far along it this circle is (0 base .. 1 tip) - a hand holds it there
     float Lever = 0,           // an ear / the tail: how far out from its base (model units) - a pull there turns it that much
     string? Lock = null);      // hair: which lock (its tip bone) - the one taken when this is pressed
+
+internal static class GrabMath {
+    // the strength slider's 100% is 2x the parts' own push (it used to be the 200% setting)
+    internal static float Strength(Settings config) => config.Strength * 2f;
+
+    /// <summary>From world space into the character's model space (for a direction or a move).</summary>
+    internal static Vector3 ToModel(Vector3 world, Target t) =>
+        Vector3.Transform(world, Quaternion.Inverse(t.RootRotation)) / new Vector3(
+            MathF.Max(t.RootScale.X, 0.01f), MathF.Max(t.RootScale.Y, 0.01f), MathF.Max(t.RootScale.Z, 0.01f));
+
+    /// <summary>A part's side: 0 left, 1 right, -1 neither.</summary>
+    internal static int SideOf(int zone) {
+        var bone = ZoneDef.All[zone].Bone;
+        return bone.EndsWith("_l", StringComparison.Ordinal) ? 0 : bone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
+    }
+
+    internal static int PartnerZone(int zone) {
+        var def = ZoneDef.All[zone];
+        if(def.Kind is ZoneKind.Belly or ZoneKind.Penis) return -1;
+        for(var i = 0; i < ZoneDef.All.Length; i++) if(i != zone && ZoneDef.All[i].Kind == def.Kind) return i;
+        return -1;
+    }
+}
 
 internal sealed class Press {
     public Target Target;
@@ -78,9 +102,6 @@ public sealed partial class Plugin {
             foreach(var h in hands) if(h is { Releasing: false, Slap: false } && h.Zone == ZoneDef.SkinZone && h.Actor == p.Target.Actor && h.Spot.ClickedVertex == p.Vertex) p.Touch = h;
     }
     private readonly List<Target> targets = new();
-    private readonly List<(Vector2 At, float Pixels, double Time)> slapRings = new();
-    // the strength slider's 100% is 2x the parts' own push (it used to be the 200% setting)
-    private float Strength => config.Strength * 2f;
     internal int CapturingKey;      // 0 = no, 1 = the hold key, 2 = the group key
 
     // a body on the bind pose of the example character: hip to knee is 0.356 m
@@ -203,7 +224,7 @@ public sealed partial class Plugin {
             handPreview.Stop();
             ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             if(press != null && !handDown[SlapSide(press.Button)]) Release(now);
-            DrawRings(draw, now);
+            slapImpacts.DrawRings(draw, now);
             ImGui.End();
             return;
         }
@@ -213,7 +234,7 @@ public sealed partial class Plugin {
         UpdateGrabPress(mouse, now, input.UpDownMirror);
         if(grabOverlayUp) GrabWheel(acting.Hands, mouse);
         DrawGrabCircles(draw, mouse, hovered, pair);
-        DrawRings(draw, now);
+        slapImpacts.DrawRings(draw, now);
         ImGui.End();
     }
 
@@ -242,7 +263,7 @@ public sealed partial class Plugin {
         targets.Clear();
         handPreview.ForgetTargets();
         handPreview.Stop();
-        DrawRings(ImGui.GetForegroundDrawList(), now);
+        slapImpacts.DrawRings(ImGui.GetForegroundDrawList(), now);
     }
 
     private (bool FixedGrab, bool PreviewHover) FindGrabTargets(Acting acting) {
@@ -546,7 +567,7 @@ public sealed partial class Plugin {
     private void GrabPart(Target t) {
         var spring = SpringFor(BodyFor(t.Actor), t.Zone);
         spring.Held = true;
-        spring.BulgeTarget = -spring.Zone.Squeeze * Strength * config.GrabSqueeze;
+        spring.BulgeTarget = -spring.Zone.Squeeze * Strength(config) * config.GrabSqueeze;
     }
 
     private void WalkToGrab(Press walking) {
@@ -624,15 +645,6 @@ public sealed partial class Plugin {
             draw.AddCircle(t.Screen, t.Pixels, active ? gold : pink, 32, active ? 3f : 1.5f);
         }
         if(press is { Grabbing: true, Hands: false } && config.ShowCircles) draw.AddLine(press.StartMouse, mouse, gold, 2f);
-    }
-
-    private void DrawRings(ImDrawListPtr draw, double now) {
-        for(var i = slapRings.Count - 1; i >= 0; i--) {
-            var (at, pixels, time) = slapRings[i];
-            var age = (float)(now - time) / 0.3f;
-            if(age >= 1) { slapRings.RemoveAt(i); continue; }
-            draw.AddCircle(at, pixels * (1 + age), ImGui.GetColorU32(new Vector4(1f, 0.85f, 0.4f, 1 - age)), 32, 3f);
-        }
     }
 
     /// <summary>The circles of every part in reach: on screen, not too far from the camera, sized to the character.</summary>
@@ -846,11 +858,6 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>From world space into the character's model space (for a direction or a move).</summary>
-    internal static Vector3 ToModel(Vector3 world, Target t) =>
-        Vector3.Transform(world, Quaternion.Inverse(t.RootRotation)) / new Vector3(
-            MathF.Max(t.RootScale.X, 0.01f), MathF.Max(t.RootScale.Y, 0.01f), MathF.Max(t.RootScale.Z, 0.01f));
-
     /// <summary>Holding: the part follows the mouse, flat to the camera, as far as its limit lets it.</summary>
     private void Drag(Press grab, Vector2 mouse, bool upDownMirror) {
         DragOne(grab, grab.Target, mouse, upDownMirror);
@@ -877,7 +884,7 @@ public sealed partial class Plugin {
         var local = ToModel(move, t);
         if(mirror) local.X = -local.X;   // model X = the body's left / right
         if(mirror && upDownMirror) local.Y = -local.Y;   // (up / down mirrored too: one up, the other down)
-        var (offset, turn) = GrabRules.GrabTargets(spring.Zone, local, t.Outward, t.SpinAxis, t.Size, Strength * config.PullLimit, t.Lever);
+        var (offset, turn) = GrabRules.GrabTargets(spring.Zone, local, t.Outward, t.SpinAxis, t.Size, Strength(config) * config.PullLimit, t.Lever);
         if(spring.Zone.Chains != null) {
             spring.BendDir = t.Outward;
             spring.BendUp = t.BodyUp;
@@ -964,10 +971,10 @@ public sealed partial class Plugin {
         // (hair: the lock that was under the mouse is the one slapped)
         if(t.Lock is { } lockHit) PickHair(t.Actor, lockHit);
         // (by hand: harder - a real swing behind it)
-        if(config.UseHands && config.HandSlaps && HandSlap(click, () => SlapHit(t, pair, vertex, now, HandSlapBoost))) return;
+        if(config.UseHands && config.HandSlaps && HandSlap(click, () => slapImpacts.SlapHit(t, pair, vertex, now, SlapImpacts.HandSlapBoost))) return;
         if(click.Brief) return;
         slaps.Handless(click, now);
-        SlapHit(t, pair, vertex, now);
+        slapImpacts.SlapHit(t, pair, vertex, now);
     }
 
     /// <summary>(The UI, every frame) a click that waited goes as soon as its hand's free - if it still may.</summary>
@@ -1002,6 +1009,23 @@ public sealed partial class Plugin {
         var gone = 0;
         for(var side = 0; side < 2; side++) if(hands[side] is { } on && (on.Slap || side == holding || side == pickHand && !on.Releasing)) gone |= 1 << side;
         return gone;
+    }
+}
+
+internal sealed class SlapImpacts(Settings config, Holds holds, Jiggles jiggles, System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt,
+    OwnToys ownToys, SoundClips clips, Sounds soundPlayer, Func<Body, int, BoneSpring> SpringFor, SlapImpacts.FindTarget TargetFor, SlapImpacts.CountStat Count) {
+    internal delegate bool FindTarget(nint actor, int zone, out Target target);
+    internal delegate void CountStat(ref int stat);
+
+    private readonly List<(Vector2 At, float Pixels, double Time)> slapRings = new();
+
+    internal void DrawRings(ImDrawListPtr draw, double now) {
+        for(var i = slapRings.Count - 1; i >= 0; i--) {
+            var (at, pixels, time) = slapRings[i];
+            var age = (float)(now - time) / 0.3f;
+            if(age >= 1) { slapRings.RemoveAt(i); continue; }
+            draw.AddCircle(at, pixels * (1 + age), ImGui.GetColorU32(new Vector4(1f, 0.85f, 0.4f, 1 - age)), 32, 3f);
+        }
     }
 
     /// <summary>A slap cut short - that hand's wanted for something else: it lands now, never silently gone.</summary>
@@ -1053,9 +1077,8 @@ public sealed partial class Plugin {
         // (not to be found on the screen just now: about as it'd be)
         var there = TargetFor(actor, zone, out var cheek);
         var back = there ? cheek.Outward : -Vector3.UnitZ;
-        GrabRules.Slap(SpringFor(BodyFor(actor), zone), Vector3.Transform(push, Quaternion.Inverse(turn)), back, there ? cheek.SpinAxis : back, there ? cheek.Size : 1, MathF.Min(Strength * boost, HipMost) * HipToCheekShare, random);
+        GrabRules.Slap(SpringFor(BodyFor(actor), zone), Vector3.Transform(push, Quaternion.Inverse(turn)), back, there ? cheek.SpinAxis : back, there ? cheek.Size : 1, MathF.Min(Strength(config) * boost, HipMost) * HipToCheekShare, random);
     }
-    private readonly System.Collections.Concurrent.ConcurrentQueue<Action> slapsFelt = new();   // (felt in the bone update, with the rest that jiggles)
 
     /// <summary>Skin (or hair) that goes with the head.</summary>
     internal static bool SlapOnHead(SkinCloud cloud, SkinVertex v) {
@@ -1079,7 +1102,7 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's hand slap landing here: the part jolts (from their side), its sound - a group slap's two hands:
     /// each its own part, one sound. Their slap sounds: a few a second at most, however many come.</summary>
-    private void RemoteSlapHit(RemotePlayer remote, HandHold hold) {
+    internal void RemoteSlapHit(RemotePlayer remote, HandHold hold) {
         if(!ObjectAlive(hold.Actor)) return;
         if(Objects.LocalPlayer is { } slapped && slapped.Address == hold.Actor) Count(ref config.StatSlapsTaken);
         ownToys.ToyHitNote(ToyHit.Slap, hold.Strike.Slapper, hold.Actor, config.Strength * HandSlapBoost);   // (your toy: if it's you slapped)
@@ -1094,10 +1117,10 @@ public sealed partial class Plugin {
         var into = t.SlapWay != Vector3.Zero ? t.SlapWay
             : ToModel(SafeNormal(t.Centre - SlapCameFrom(hold, t.Centre), -Vector3.Transform(t.Outward, t.RootRotation)), t);
         if(spring.Zone.Chains != null) { spring.BendDir = t.Outward; spring.BendUp = t.BodyUp; }
-        GrabRules.Slap(spring, into, t.Outward, t.SpinAxis, t.Size, Strength * HandSlapBoost, random);
+        GrabRules.Slap(spring, into, t.Outward, t.SpinAxis, t.Size, Strength(config) * HandSlapBoost, random);
         var partner = PartnerZone(t.Zone);
         if(!hold.Strike.SlapGroup && partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
-            GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength * 0.35f * HandSlapBoost, random);
+            GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength(config) * 0.35f * HandSlapBoost, random);
         SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, null, -1, t.Centre, SlapCameFrom(hold, t.Centre), hold.Part.OutwardWorld);
         RemoteSlapHeard(remote, hold, t.Centre);
     }
@@ -1114,8 +1137,52 @@ public sealed partial class Plugin {
         SlapSound(at, remote.Owner);
     }
 
-    private const float HandSlapBoost = 1.4f;   // (a slap by hand: this much harder)
+    internal const float HandSlapBoost = 1.4f;   // (a slap by hand: this much harder)
 
+    /// <summary>A group slap hits both parts at full strength, with one count and one sound.</summary>
+    internal void SlapHit(Target t, Target? pair, int vertex, double now, float boost = 1f) {
+        Count(ref config.StatSlapsGiven);
+        ownToys.ToyHitNote(ToyHit.Slap, holds.ActingNow.Self?.Address ?? 0, t.Actor, config.Strength * boost);
+        if(pair is { } both) {
+            Full(t);
+            Full(both);
+        } else SlapOne(t, now, boost, vertex);
+        SlapSound(t.Centre);
+
+        void Full(Target one) {
+            GrabRules.Slap(SpringFor(BodyFor(one.Actor), one.Zone), SlapInto(one), one.Outward, one.SpinAxis, one.Size, Strength(config) * boost, random);
+            if(config.ShowCircles && one.Pixels > 0f) slapRings.Add((one.Screen, one.Pixels, now));
+        }
+    }
+
+    /// <summary>A slap: into the body from the camera's side (the cheek next to it feels it too, a bit).</summary>
+    private void SlapOne(Target t, double now, float boost, int vertex) {
+        var spring = SpringFor(BodyFor(t.Actor), t.Zone);
+        var into = SlapInto(t);
+        if(spring.Zone.Chains != null) { spring.BendDir = t.Outward; spring.BendUp = t.BodyUp; }   // its limits for the swing
+        GrabRules.Slap(spring, into, t.Outward, t.SpinAxis, t.Size, Strength(config) * boost, random);
+        var partner = PartnerZone(t.Zone);
+        if(partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
+            GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength(config) * 0.35f * boost, random);
+        if(config.ShowCircles && t.Pixels > 0f) slapRings.Add((t.Screen, t.Pixels, now));
+        SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, Skin(t.Actor), vertex, t.Centre, holds.ActingNow.Self is { } slapper ? slapper.Position + Vector3.UnitY * 1.2f : t.Centre + Vector3.Transform(t.Outward, t.RootRotation), Vector3.Transform(t.Outward, t.RootRotation), boost);
+    }
+
+    /// <summary>A slap's sound, there: one of the takes at random (none there yet: nothing).</summary>
+    private void SlapSound(Vector3 at, nint source = 0) {
+        if(clips.SlapTakes() is var takes and > 0) soundPlayer.Play($"slap_{random.Next(1, takes + 1)}", at, 0.9f, source: source);
+    }
+
+    /// <summary>Which way a slap pushes (model space): the part's own way (a butt cheek: from outside in),
+    /// or else away from the camera.</summary>
+    internal static Vector3 SlapInto(Target t) {
+        if(t.SlapWay != Vector3.Zero) return t.SlapWay;
+        var into = CameraPosition(out var camera) ? SafeNormal(t.Centre - camera, -t.Outward) : -t.Outward;
+        return ToModel(into, t);
+    }
+}
+
+public sealed partial class Plugin {
     private bool statsDirty;
     private DateTime statsSavedAt = DateTime.UtcNow;
     private void Count(ref int stat) { if(!mainConfig.StatsOn) return; stat++; statsDirty = true; }
@@ -1177,40 +1244,6 @@ public sealed partial class Plugin {
         if(countsFailed || now && countsAhead) { countsFailed = countsAhead = false; Save(); }
     }
 
-    /// <summary>A group slap hits both parts at full strength, with one count and one sound.</summary>
-    private void SlapHit(Target t, Target? pair, int vertex, double now, float boost = 1f) {
-        Count(ref config.StatSlapsGiven);
-        ownToys.ToyHitNote(ToyHit.Slap, holds.ActingNow.Self?.Address ?? 0, t.Actor, config.Strength * boost);
-        if(pair is { } both) {
-            Full(t);
-            Full(both);
-        } else SlapOne(t, now, boost, vertex);
-        SlapSound(t.Centre);
-
-        void Full(Target one) {
-            GrabRules.Slap(SpringFor(BodyFor(one.Actor), one.Zone), SlapInto(one), one.Outward, one.SpinAxis, one.Size, Strength * boost, random);
-            if(config.ShowCircles && one.Pixels > 0f) slapRings.Add((one.Screen, one.Pixels, now));
-        }
-    }
-
-    /// <summary>A slap: into the body from the camera's side (the cheek next to it feels it too, a bit).</summary>
-    private void SlapOne(Target t, double now, float boost, int vertex) {
-        var spring = SpringFor(BodyFor(t.Actor), t.Zone);
-        var into = SlapInto(t);
-        if(spring.Zone.Chains != null) { spring.BendDir = t.Outward; spring.BendUp = t.BodyUp; }   // its limits for the swing
-        GrabRules.Slap(spring, into, t.Outward, t.SpinAxis, t.Size, Strength * boost, random);
-        var partner = PartnerZone(t.Zone);
-        if(partner >= 0 && config.ZoneOn(ZoneDef.All[partner].Kind))
-            GrabRules.Slap(SpringFor(BodyFor(t.Actor), partner), t.SlapWay != Vector3.Zero ? -t.Outward : into, t.Outward, t.SpinAxis, t.Size, Strength * 0.35f * boost, random);
-        if(config.ShowCircles && t.Pixels > 0f) slapRings.Add((t.Screen, t.Pixels, now));
-        SlapFlesh(t.Actor, ZoneDef.All[t.Zone].Kind, Skin(t.Actor), vertex, t.Centre, holds.ActingNow.Self is { } slapper ? slapper.Position + Vector3.UnitY * 1.2f : t.Centre + Vector3.Transform(t.Outward, t.RootRotation), Vector3.Transform(t.Outward, t.RootRotation), boost);
-    }
-
-    /// <summary>A slap's sound, there: one of the takes at random (none there yet: nothing).</summary>
-    private void SlapSound(Vector3 at, nint source = 0) {
-        if(sounds.Clips.SlapTakes() is var takes and > 0) soundPlayer.Play($"slap_{random.Next(1, takes + 1)}", at, 0.9f, source: source);
-    }
-
     /// <summary>A slap with your hand (the button's - both for a group slap): it swings in, the hit when it lands, and
     /// it's straight back. False: no free hand / out of reach (the slap's done without one).</summary>
     private bool HandSlap(SlapQueue.Click click, Action hit) {
@@ -1235,14 +1268,6 @@ public sealed partial class Plugin {
             SlapShaftSide(swung);
         }
         return !first;
-    }
-
-    /// <summary>Which way a slap pushes (model space): the part's own way (a butt cheek: from outside in),
-    /// or else away from the camera.</summary>
-    internal static Vector3 SlapInto(Target t) {
-        if(t.SlapWay != Vector3.Zero) return t.SlapWay;
-        var into = CameraPosition(out var camera) ? SafeNormal(t.Centre - camera, -t.Outward) : -t.Outward;
-        return ToModel(into, t);
     }
 
     /// <summary>The mouse is your other hand's, sliding along a table or a wall - or hasn't moved since: the hand resting on skin stays where it is.</summary>
@@ -1357,19 +1382,6 @@ public sealed partial class Plugin {
         if((now - hold.Spot.SlidAt).TotalSeconds < 0.08) return false;
         hold.Spot.SlidAt = now;
         return true;
-    }
-
-    /// <summary>A part's side: 0 left, 1 right, -1 neither.</summary>
-    internal static int SideOf(int zone) {
-        var bone = ZoneDef.All[zone].Bone;
-        return bone.EndsWith("_l", StringComparison.Ordinal) ? 0 : bone.EndsWith("_r", StringComparison.Ordinal) ? 1 : -1;
-    }
-
-    internal static int PartnerZone(int zone) {
-        var def = ZoneDef.All[zone];
-        if(def.Kind is ZoneKind.Belly or ZoneKind.Penis) return -1;
-        for(var i = 0; i < ZoneDef.All.Length; i++) if(i != zone && ZoneDef.All[i].Kind == def.Kind) return i;
-        return -1;
     }
 
     private void EndGrab() {
