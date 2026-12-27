@@ -1,0 +1,79 @@
+# Methods that look as if they work out how a body reaches, bends, looks or stands (Solvers.cs says by what). That's APE's to do, for all plugins alike.
+# One that isn't here fails the suite. "dotnet run --project tests/Structure -- solvers" shows them all, and what gave them away.
+# Has one moved to APE, its line goes: by hand, or with "dotnet run --project tests/Structure -- lower".
+# A new line says why it isn't about a body's joints: "  Class.Method  # why". Under "still to go to APE" there are no new ones.
+
+still to go to APE, an arm, a hand or its fingers:
+  ArmAt.Eased
+  ArmAt.To
+  GripWork.RpBallHand
+  GripWork.RpBetween
+  GripWork.RpBox
+  GripWork.RpCradle
+  GripWork.RpCup
+  GripWork.RpFromTop
+  GripWork.RpInRings
+  GripWork.RpPads
+  GripWork.RpPinch
+  GripWork.RpThumbTo
+  GripWork.RpWrap
+  HandPoser.FingeringHand
+  HandPoser.PoseFingers
+  HandPoser.WrapFingers
+  LeanPlans.LeanFingersFor
+  LeanPlans.LeanRoundFor
+  PhoneArmSolver.Bend
+  PhoneArmSolver.Better
+  PhoneArmSolver.OwnArm
+  PhoneArmSolver.Strain
+  PhonePoser.FindPhoneSpot
+  PhonePoser.FitPhoneGrip
+  PhonePoser.KeepArmOutOfShot
+  PlacedHands.PlaceHand
+  PropHands.RpBringing.Round
+  PropHands.RpCarry.Costs
+  PropHands.RpCarry.Step
+  PropHands.RpEasiest
+  PropLife.On
+  PropScene.PickFeed
+  Signs.PoseSign
+  ToyPosing.PoseToyArm
+
+still to go to APE, a back, a head, legs or a whole body:
+  CarryPoser.CarryApply
+  CrowdLooks.LookAtCamera
+  Leaning.BobRock
+  Leaning.Reach
+  Leaning.To
+  PhonePoser.TurnToPhone
+  PropHeads.Lean
+  PropScene.Towards
+  Stances.HandsBack
+
+what hangs, swings or is soft on a body, moved by its weight and not by a joint's reach:
+  Climaxes.ThrobShaft
+  CumAim.ApplyCumAimShafts
+  Dangles.DangleOne
+  HairFalls.HairHang
+  Jiggles.JiggleOne
+  ShaftOpening.PenisTipWorld
+  Shafts.BallSwing
+  Shafts.SoftSwing
+  StrokeFollow.LiftHeldShafts
+
+things, not bodies: a toy, a hose, a towel, a straw, a drink, a body carried off whole by balloons:
+  Balloons.ApplyBalloons
+  GlassTops.Pose
+  HoseRope.Pose
+  PropScene.Fling
+  RpFlow.(constructor)
+  RpFlow.Head
+  ToyPosing.ApplyOneToy
+  ToysOnBodies.PlaceVibrator
+  TowelCloth.Pose
+
+only reads a pose, shows a handle, or takes off again what another plugin puts on:
+  EmoteRecorder.Frame
+  PhonePoser.SetPhoneHeading
+  SkinNow.CancelAfterUs
+  ToyboxWindow.DrawToyGizmos
