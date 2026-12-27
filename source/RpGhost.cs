@@ -11,16 +11,15 @@ namespace GrabbySlappy;
 
 // A prop being put down: a ghost of it - the hand previews' own - where the mouse is, as it'll stand or lie there. On anything
 // flat: a wall or a table's edge goes to what's under it. The wheel turns it, a click puts it down, a right-click doesn't.
-public sealed partial class Plugin {
+internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture ghosts, Overlay overlay, SurfaceLook surfaceLook, Func<long> leanLooks) {
     private readonly Dictionary<(string Type, bool Open), GhostKept.Shape> rpGhosts = new();
-    private float rpPlaceYaw;
     private long rpGhostSince;
 
-    private void DropRpGhost() {
+    internal void Drop() {
         rpGhostSince = 0;
         overlay.Hide(OverlayLayer.Prop);
         // (not while a hand's looking for something to take hold of: this comes by every frame with the window shut)
-        if(Environment.TickCount64 - leanLooks > 200) surfaceLook.Drop();
+        if(Environment.TickCount64 - leanLooks() > 200) surfaceLook.Drop();
     }
 
     /// <summary>A prop's own shape as a ghost's - as it is shut and full, one bone to it.</summary>
@@ -80,14 +79,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The ghost where the prop would be. False: it can't be drawn (yet) - a ring, then.</summary>
-    private bool ShowRpGhost(Prop p, Pose at, bool can) {
+    internal bool Show(Prop p, Pose at, bool can) {
         var now = Environment.TickCount64;
-        if(!(config.ShowPosePreview || config.ShowHandPreview) || !Ghosts.GhostHostReady(now, PictureFor.Preview) || RpGhostOf(p.Type, p.Rig.Kind == "book" && p.Pose == 2) is not { } shape) return false;
+        if(!(config.ShowPosePreview || config.ShowHandPreview) || !ghosts.GhostHostReady(now, PictureFor.Preview) || RpGhostOf(p.Type, p.Rig.Kind == "book" && p.Pose == 2) is not { } shape) return false;
         var bone = Matrix4x4.CreateTranslation(-p.Rig.Anchor) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn);
         if(shape.OnBone(bone) is not { } skin) return false;
         if(rpGhostSince == 0) rpGhostSince = now;
         var colour = can ? config.HandPreviewColor : new Vector3(1, .32f, .28f);
-        Ghosts.ShowGhost(OverlayLayer.Prop, new NativeGhostGeometry(-1, skin), at.At, new Vector4(colour, .62f), now, atOnce: true);
+        ghosts.ShowGhost(OverlayLayer.Prop, new NativeGhostGeometry(-1, skin), at.At, new Vector4(colour, .62f), now, atOnce: true);
         return now - overlay.LastDraw < 300 || now - rpGhostSince < 300;
     }
 
@@ -116,7 +115,9 @@ public sealed partial class Plugin {
         var n = SafeNormal(Vector3.Cross(b - a, c - a), Vector3.UnitY);
         return Vector3.Dot(n, way) > 0 ? -n : n;
     }
+}
 
+internal sealed partial class PropHandles {
     /// <summary>The mouse while something's being put down: on the world and not on a window, its clicks kept from the game.</summary>
     internal static (bool Over, bool Click, bool Cancel, float Wheel) RpPlaceMouse() {
         // (asked of the windows, not WantCaptureMouse: that's what's set here)
@@ -125,14 +126,14 @@ public sealed partial class Plugin {
         return (true, ImGui.IsMouseClicked(ImGuiMouseButton.Left), ImGui.IsMouseClicked(ImGuiMouseButton.Right), ImGui.GetIO().MouseWheel);
     }
 
-    private void RpPlaceClick(nint me) {
-        if(props.Scene is not { } scene || !scene.Props.TryGetValue(rpPlacing, out var p) || p.Placed || p.Owner != me) { rpPlacing = 0; DropRpGhost(); return; }
+    internal void RpPlaceClick(nint me) {
+        if(props.Scene is not { } scene || placedProps.PuttingDown(scene) is not { } p || p.Placed || p.Owner != me) { placedProps.StopPlacing(); propGhost.Drop(); return; }
         var io = ImGui.GetIO();
         var mouse = RpPlaceMouse();
-        if(mouse.Cancel || ImGui.IsKeyPressed(ImGuiKey.Escape)) { rpPlacing = 0; propDoings.Say(string.Empty); DropRpGhost(); return; }
-        if(!mouse.Over) { DropRpGhost(); return; }
+        if(mouse.Cancel || ImGui.IsKeyPressed(ImGuiKey.Escape)) { placedProps.StopPlacing(); propDoings.Say(string.Empty); propGhost.Drop(); return; }
+        if(!mouse.Over) { propGhost.Drop(); return; }
         if(io.KeyShift && RpThrowAim(me, p, mouse.Click)) return;   // (thrown there instead: RpTumble.cs)
-        rpPlaceYaw += mouse.Wheel * 15 * MathF.PI / 180;
+        var rpPlaceYaw = placedProps.TurnBy(mouse.Wheel * 15 * MathF.PI / 180);
         mouseOwner.BlockGrab();
         if(!Root(me, out var rootAt, out _, out _)) return;
         var flat = surfaceLook.SpotFor(tipsyScreen.Mouse(io.MousePos), rootAt, p, false, out var spot, out var why);
@@ -142,7 +143,7 @@ public sealed partial class Plugin {
         var yaw = MathF.Atan2(toMe.X, toMe.Z) + PropScene.LaidBy(p) + rpPlaceYaw;
         var can = flat && near && !p.Busy;
         if(near) propFaces.Heads.LookAt(me, spot, .25f);
-        if(!ShowRpGhost(p, PropScene.Resting(p.Rig, p.Size, spot, PropScene.PutWay(p, yaw)), can)) {
+        if(!propGhost.Show(p, PropScene.Resting(p.Rig, p.Size, spot, PropScene.PutWay(p, yaw)), can)) {
             var draw = ImGui.GetForegroundDrawList();
             Vector2? was = null;
             for(var i = 0; i <= 24; i++) {
@@ -156,6 +157,6 @@ public sealed partial class Plugin {
         if(!near) propDoings.Say("Too far away. Step closer.");
         else if(!flat) propDoings.Say(why);
         else if(!scene.Place(me, p.Id, spot, yaw)) propDoings.Say(scene.Reason);
-        else { propDoings.Say(string.Empty); rpPlacing = 0; DropRpGhost(); }
+        else { propDoings.Say(string.Empty); placedProps.StopPlacing(); propGhost.Drop(); }
     }
 }

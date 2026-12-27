@@ -149,7 +149,7 @@ public sealed partial class Plugin {
     /// <summary>What's to be done with a drink that's put down (its menu).</summary>
     private void RpDrinkMore(RpItem item, nint me) {
         var p = item.P;
-        var free = RpHandFor(me, p.Grip.At) >= 0 || propDoings.Sips.RpBarAt(p.Id) != null;
+        var free = propDoings.RpHandFor(me, p.Grip.At) >= 0 || propDoings.Sips.RpBarAt(p.Id) != null;
         void Line(string name, bool can, Action does) { ImGui.BeginDisabled(!can); if(ImGui.Selectable(name)) does(); ImGui.EndDisabled(); }
         var shut = p.Rig.Cap.Length > 0 || p.Rig.Tab.Length > 0;
         if(shut && !p.Uncapped) Line("Open it", true, () => { if(propOwners.RpAdopt(item)) props.Scene?.SetCap(p.Id, true); });

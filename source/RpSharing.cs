@@ -329,7 +329,7 @@ internal sealed partial class PropOwners {
         looseModels.LooseMoves((had, was), (to, slot));
         propHands.RpForgetEdit(item.P.Id);
         propDoings.ForgetPress(item.P.Id);
-        RpStopPlacing(item.P.Id);
+        placedProps.StopPlacing(item.P.Id);
         propDoings.PassedOn(item);
         (item.Slot, item.Near, item.Lent, item.Going, item.PutBy, item.Left) = (slot, true, false, false, -1, 0);
         item.Way.PassedTo(item.P.Side);

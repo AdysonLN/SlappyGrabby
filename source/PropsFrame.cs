@@ -27,7 +27,7 @@ internal sealed class PropsFrame {
     private readonly PropHands hands;
     private readonly PropDoings doings;
     private readonly Func<nint, int, bool> stowed;      // (that hand is on someone)
-    private readonly Action<float> walkedFrom;          // (yours left behind)
+    private readonly PlacedProps placed;
     private readonly PlainModels plain;
     private readonly Wrecks wrecks;
     private readonly HeadsOf heads;
@@ -38,11 +38,11 @@ internal sealed class PropsFrame {
     internal readonly PropSight Sight = new();
 
     internal PropsFrame(Props props, Settings config, PropModels models, LooseModels loose, PropFaces faces, PropEffects effects, DrinkColour colour,
-        PropHands hands, PropDoings doings, Func<nint, int, bool> stowed, Action<float> walkedFrom,
+        PropHands hands, PropDoings doings, Func<nint, int, bool> stowed, PlacedProps placed,
         PlainModels plain, Wrecks wrecks, HeadsOf heads, PropsDrawn.Others own, PropsKept kept) {
         (this.props, this.config, this.models, this.faces, this.effects, this.colour) = (props, config, models, faces, effects, colour);
         (this.hands, this.doings, this.plain, this.wrecks, this.heads) = (hands, doings, plain, wrecks, heads);
-        (this.stowed, this.walkedFrom) = (stowed, walkedFrom);
+        (this.stowed, this.placed) = (stowed, placed);
         this.kept = kept;
         calm = new(props, models, loose);
         drawn = new(props, models, faces, calm, hands, own);
@@ -78,7 +78,7 @@ internal sealed class PropsFrame {
         ends.Clear();
         foreach(var by in props.All) if(by.PutBy >= 0 && (by.PutBy += Math.Clamp(lastDt, 0, .1f)) > .15f) ends.Add(by.P.Id);
         foreach(var id in ends) props.Remove(id);
-        walkedFrom(Math.Clamp(lastDt, 0, .1f));
+        placed.RpPlacedLeft(Math.Clamp(lastDt, 0, .1f));
         Room.Step();
         plain.Step();
         foreach(var item in props.All) {

@@ -546,6 +546,7 @@
   PlacedHand
   PlacedHands
   PlacedPose
+  PlacedProps
   PlainLooks
   PlainModels
   Plaps
@@ -571,6 +572,7 @@
   PropFaces
   PropFiles
   PropFlash
+  PropGhost
   PropHands
   PropHeads
   PropKeys
@@ -800,12 +802,10 @@
   RpBallGame.cs
   RpBallHold.cs
   RpBreaking.cs
-  RpGhost.cs
   RpGlass.cs
   RpHitThem.cs
   RpMore.cs
   RpPhone.cs
-  RpPlaced.cs
   RpThrow.cs
   RpTossing.cs
   RpTumble.cs
@@ -869,6 +869,7 @@
   PhonePoseBar
   PickList
   KeyConditions
+  PropHandles
   PropOffers
   PropWords
   KnotRows

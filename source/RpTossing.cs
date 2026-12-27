@@ -33,12 +33,12 @@ public sealed partial class Plugin {
         Vector3 R(Vector3 v) => new(MathF.Round(v.X, 2), MathF.Round(v.Y, 2), MathF.Round(v.Z, 2));   // (as pairs are told)
         if(!scene.Toss(me.Address, held.P.Id, R(speed), R(spin), Math.Clamp(config.RpTossStays, 1, 60))) { propDoings.Say(scene.Reason); return false; }
         propDoings.Began(held);
-        if(rpPlacing == held.P.Id) { rpPlacing = 0; DropRpGhost(); }
+        if(placedProps.Placing(held.P.Id)) { placedProps.StopPlacing(); propGhost.Drop(); }
         return true;
     }
 
     private static unsafe (Vector3 At, Vector3 Normal)? RpHits(Vector3 from, Vector3 way, float far) =>
-        BGCollisionModule.RaycastMaterialFilter(from, way, out var hit, far) ? (hit.Point, RpNormal(hit, way)) : null;
+        BGCollisionModule.RaycastMaterialFilter(from, way, out var hit, far) ? (hit.Point, PropGhost.RpNormal(hit, way)) : null;
 
     private void RpTossReady(PropScene scene) { scene.Hits = RpHits; scene.Knocked += propEffects.Sparks.Knocks; scene.Fell_ += propEffects.Sparks.AshFalls; }
 
@@ -57,7 +57,7 @@ public sealed partial class Plugin {
             if(!rpBurntAt.TryGetValue(p.Id, out var since)) { rpBurntAt[p.Id] = now; continue; }
             if(now - since < 1.6) continue;
             rpBurntAt[p.Id] = now;
-            if(p.Mouth) { var free = RpHandFor((nint)p.Owner, p.Grip.At); if(free >= 0) propDoings.RpDo(item, Use.TakeOut, 0, free); }
+            if(p.Mouth) { var free = propDoings.RpHandFor((nint)p.Owner, p.Grip.At); if(free >= 0) propDoings.RpDo(item, Use.TakeOut, 0, free); }
             else if(p.Side != null) RpTossIt(item);
         }
     }
@@ -69,7 +69,7 @@ public sealed partial class Plugin {
     private bool RpTossAims() {
         if(rpAims == 0) return false;
         if(props.Scene is not { } scene || SelfActor() is not { } me || !props.Find(rpAims, out var item) || item.P is not { Side: { } hand, Busy: false } p || ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsKeyPressed(ImGuiKey.Escape) || !Root(me.Address, out var at, out var turn, out _)) { rpAims = 0; return false; }
-        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup) || !RpSpotUnder(tipsyScreen.Mouse(ImGui.GetIO().MousePos), out var spot)) return true;
+        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup) || !PropGhost.RpSpotUnder(tipsyScreen.Mouse(ImGui.GetIO().MousePos), out var spot)) return true;
         ImGui.SetNextFrameWantCaptureMouse(true);
         mouseOwner.BlockGrab();
         var off = spot - at;

@@ -1036,7 +1036,7 @@ public sealed partial class Plugin {
         return LeanCollides(camera, way);
     }
     private readonly Vector3?[] leanPlaces = new Vector3?[DepthProbe.Side * DepthProbe.Side];   // (a look's places, while it's gone through)
-    internal static LeanSpot? LeanCollides(Vector3 camera, Vector3 way) => BGCollisionModule.RaycastMaterialFilter(camera, way, out var hit, 30f) ? new LeanSpot(hit.Point, RpNormal(hit, way), Array.Empty<Vector3>(), Array.Empty<Vector3>()) : null;
+    internal static LeanSpot? LeanCollides(Vector3 camera, Vector3 way) => BGCollisionModule.RaycastMaterialFilter(camera, way, out var hit, 30f) ? new LeanSpot(hit.Point, PropGhost.RpNormal(hit, way), Array.Empty<Vector3>(), Array.Empty<Vector3>()) : null;
 
     /// <summary>Do two looks see the same: each place within what a look wavers by itself, but for a few at something's edge.</summary>
     internal static bool LeanAlike(Vector3?[] now, Vector3?[] was, Vector3 eye) {

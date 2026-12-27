@@ -112,7 +112,7 @@ internal sealed partial class PropDoings {
     /// <summary>A drink stirred: with its straw, with a spoon there is or one lent for it - by itself, if there's no hand for that.</summary>
     internal void RpStir(RpItem held) {
         if(SelfActor() is not { } me || props.Scene is not { } scene || held.P.Busy) return;
-        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : placed.HandFor(me.Address, held.P.Grip.At);
+        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : RpHandFor(me.Address, held.P.Grip.At);
         if(RpHeldAs(me.Address, p => p.Rig.Kind == "spoon", out var spoon)) { RpDo(spoon, Use.Stir, held.P.Id); return; }
         if(side < 0 || !FreeHand(me.Address, side)) { scene.StirIt(me.Address, held.P.Id); Say("Stirred."); return; }
         if(held.P.ByStraw && held.P.Side != null) { RpDo(held, Use.Stir); return; }
@@ -129,7 +129,7 @@ internal sealed partial class PropDoings {
         if(held.P.Placed && !placed.Adopt(held)) return;
         // (ice as you had it last: so the next one comes)
         if(top == Top.Ice && !Drinks.RpMakingDrink && config.RpIce != on) { config.RpIce = on; Save(); }
-        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : placed.HandFor(me.Address, held.P.Grip.At);
+        var side = held.P.Side is { } hand ? 1 - RpSide(hand) : RpHandFor(me.Address, held.P.Grip.At);
         if(!on || side < 0 || held.P.Busy || !FreeHand(me.Address, side)) { scene.SetTop(me.Address, held.P.Id, top, on); return; }
         void Now() {
             if(!scene.Props.ContainsKey(held.P.Id)) return;
@@ -217,7 +217,7 @@ public sealed partial class Plugin {
     /// <summary>What else there is on its menu.</summary>
     private void RpPlacedMore(RpItem item, nint me) {
         var p = item.P;
-        var free = RpHandFor(me, p.Grip.At);
+        var free = propDoings.RpHandFor(me, p.Grip.At);
         void Line(string name, bool can, Action does) { ImGui.BeginDisabled(!can); if(ImGui.Selectable(name)) does(); ImGui.EndDisabled(); }
         switch(p.Rig.Kind) {
             case "hookah":

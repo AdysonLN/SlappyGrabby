@@ -140,7 +140,7 @@ internal static unsafe class Program {
             return $"[{Id(i) - first} {Of(p, "Type")} {((long)Of(p, "Owner")! == me ? "mine" : "theirs")} {where}{((bool)Of(i, "Lent")! ? " lent" : "")}{((bool)Of(i, "Going")! ? " going" : "")}{((bool)Of(i, "Test")! ? " test" : "")}{((bool)Of(i, "Near")! ? "" : " far")}{((bool)Of(i, "Hidden")! ? " hidden" : "")} slot {Of(i, "Slot")}]";
         }
         var arms = string.Join(' ', new[] { (me, 0), (me, 1), (pal, 0), (pal, 1) }.Where(a => Weight(a.Item1, a.Item2) >= 0).Select(a => $"{(a.Item1 == me ? "my" : "their")}{a.Item2}{(Weight(a.Item1, a.Item2) >= 1 ? "up" : Weight(a.Item1, a.Item2) > 0 ? "way" : "0")}"));
-        return $"{string.Join(' ', Items.Select(One))} arms ({arms}) in the scene {((IDictionary)Of(Scene, "items")!).Count} colours {((IDictionary)Of(h.Get("drinkColour")!, "known")!).Count} placing {(long)h.Get("rpPlacing")! != 0}";
+        return $"{string.Join(' ', Items.Select(One))} arms ({arms}) in the scene {((IDictionary)Of(Scene, "items")!).Count} colours {((IDictionary)Of(h.Get("drinkColour")!, "known")!).Count} placing {(long)h.Get("placedProps.rpPlacing")! != 0}";
     }
     private static string N(params float[] v) => string.Join(' ', v.Select(f => f.ToString("0.0000", CultureInfo.InvariantCulture)));
     /// <summary>Where one's drawn, by whoever has it.</summary>
@@ -252,12 +252,12 @@ internal static unsafe class Program {
         Frames(60);
         See("in the hands, both" + Held, $"{All()} {Drawn(Items[0])} {Drawn(Items[1])}");
         See("in the hands, asked for", $"{Of(P(Do("props.Held", me, 0).Gave!), "Type")} {Of(P(Do("props.Has", me, 1).Gave!), "Type")} {Do("props.Held", pal, 0).Gave == null} count {Do("props.CountOf", me).Gave} {Do("props.CountOf", pal).Gave}");
-        h["rpPlacing"] = Id(Items[0]);
+        h["placedProps.rpPlacing"] = Id(Items[0]);
         Do("props.LetGo", Id(Items[0]));
         See("in the hands, let go", $"{All()} had {Do("props.Has", me, 0).Gave != null} held {Do("props.Held", me, 0).Gave != null}");
         Till("gone with its hand", () => Items.Length == 1);
         See("in the hands, gone", All());
-        h["rpPlacing"] = Id(Items[0]);
+        h["placedProps.rpPlacing"] = Id(Items[0]);
         Do("props.PutAway", me);
         See("in the hands, all put away", All());
         Till("all gone", () => Items.Length == 0 && Arms.Count == 0);
@@ -410,7 +410,7 @@ internal static unsafe class Program {
         var had = (float)Of(P(glass), "Fill")!;
         Till("it pours", () => (float)Of(P(glass), "Fill")! > had);
         See("cleared, while it's poured", $"{Of(P(from), "Busy")} {Items.Length} {(string)Of(P(bottle), "Type")!}");
-        h["rpPlacing"] = Id(bottle);
+        h["placedProps.rpPlacing"] = Id(bottle);
         Do("props.Clear");
         See("cleared, all gone", $"{All()} effects {(bool)Do("propEffects.get_Any").Gave!} heads {((ICollection)Of(Of(h.Get("propFaces")!, "Heads")!, "backs")!).Count}");
         Frames(3);

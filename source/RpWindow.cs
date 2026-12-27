@@ -17,12 +17,6 @@ public sealed partial class Plugin {
     public sealed class RpKeptMix { public string Name = string.Empty; public Vector3 Colour; public float Strength, Wakes; }
 
     private Window rpWindow = null!;
-    private long rpPlacing;                     // (the one being put down: the next click's where)
-    private bool RpPlacing => rpPlacing != 0;
-    private bool RpIsPlacing(long id) => rpPlacing == id;
-    private void RpStartPlacing(long id) => (rpPlacing, rpPlaceYaw) = (id, 0);
-    private void RpTogglePlacing(long id) => RpStartPlacing(RpIsPlacing(id) ? 0 : id);
-    private void RpStopPlacing(long? id = null) { if(id == null || rpPlacing == id) rpPlacing = 0; }
 
     // (which of its tabs each is on: RpTabs)
     internal enum RpTab { Bar, Cafe, Snacks, Smokes, More = 5 }   // (4 was the gifts': the numbers are kept in the settings)
@@ -485,7 +479,7 @@ public sealed partial class Plugin {
                     ImGui.SameLine(width - 2 * (ImGui.GetFrameHeight() + gap) + (many ? -ImGui.GetStyle().ScrollbarSize : ImGui.GetStyle().WindowPadding.X));
                     ImGui.BeginDisabled(item != null || down.P.Busy || hand >= 2);
                     if(Look.ToolButton("Pick up", FontAwesomeIcon.HandHolding, ImGui.GetFrameHeight(), Look.PanelAccent, true, item != null ? "That hand is full" : "Pick up"))
-                        p.RpTakeUp(down, hand);
+                        p.propDoings.RpTakeUp(down, hand);
                     ImGui.EndDisabled();
                     ImGui.SameLine();
                     if(Look.ToolButton("Remove", FontAwesomeIcon.Times, ImGui.GetFrameHeight(), Look.Coral, true)) p.props.Remove(down.P.Id);
@@ -497,7 +491,7 @@ public sealed partial class Plugin {
             Feeling();
 
             // ---- (its line's room kept, said or not)
-            ImGui.TextDisabled(p.propDoings.Drinks.RpMakingDrink ? p.propDoings.Drinks.RpMakingSays : p.propDoings.Said.Length > 0 ? p.propDoings.Said : p.RpPlacing ? "Click where. Wheel turns it, right-click cancels." : " ");
+            ImGui.TextDisabled(p.propDoings.Drinks.RpMakingDrink ? p.propDoings.Drinks.RpMakingSays : p.propDoings.Said.Length > 0 ? p.propDoings.Said : p.placedProps.IsPlacing ? "Click where. Wheel turns it, right-click cancels." : " ");
             ImGui.BeginDisabled(!p.props.All.Any(i => i.P.Owner == me.Address));
             if(Look.ToolButton("Reset position", FontAwesomeIcon.Redo, half, Look.PanelAccent, hint: "Put this hand back where it comes for this prop.") && item != null && config.RpEdits?.Remove($"{RpHoldType(item.P)}:{hand}") == true) p.Save();
             Look.PanelOutline(false);
@@ -808,8 +802,8 @@ public sealed partial class Plugin {
                     }
                     if(RpPutsDown && prop.Rig.Kind is not ("rope" or "hose") && !prop.Mouth && prop.Worn == 0) {
                         Next();
-                        if(Look.PanelChoice("Put down", third, p.RpIsPlacing(prop.Id), FontAwesomeIcon.ChevronCircleDown)) { p.RpTogglePlacing(prop.Id); p.propDoings.Say(string.Empty); }
-                        Look.PanelOutline(p.RpIsPlacing(prop.Id));
+                        if(Look.PanelChoice("Put down", third, p.placedProps.Placing(prop.Id), FontAwesomeIcon.ChevronCircleDown)) { p.placedProps.TogglePlacing(prop.Id); p.propDoings.Say(string.Empty); }
+                        Look.PanelOutline(p.placedProps.Placing(prop.Id));
                         if(ImGui.IsItemHovered()) PluginTip.Text("On a table, a counter or the ground near you.");
                     }
                     // (somebody near: for them)
@@ -945,18 +939,18 @@ public sealed partial class Plugin {
     private void DrawRpHandles() {
         RpShoutsDrawn();
         propBench.RpCountDrawn();
-        if(RpTossAims() || RpThrowAims() || propOffers.RpTheirsHover(RpPlacing || rpSliding != 0, GrabPressed, rpWindow is { IsOpen: true })) RpPlacedNone(); else RpPlacedHover();
+        if(RpTossAims() || RpThrowAims() || propOffers.RpTheirsHover(placedProps.IsPlacing || placedProps.IsSliding, GrabPressed, rpWindow is { IsOpen: true })) propHandles.RpPlacedNone(); else propHandles.RpPlacedHover(GrabPressed);
         if(rpEditDirty && mouseOwner.Dragging is not (MouseOwner.Kind.PropHand or MouseOwner.Kind.Elbow)) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
-        if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { mouseOwner.End(MouseOwner.Kind.PropHand); RpPlaceClick(placer.Address); return; }
-        if(rpPlacing == 0 && rpSliding == 0 && Environment.TickCount64 - leanLooks > 200) surfaceLook.Drop();
+        if(placedProps.IsPlacing && !GameGui.GameUiHidden && SelfActor() is { } placer) { mouseOwner.End(MouseOwner.Kind.PropHand); propHandles.RpPlaceClick(placer.Address); return; }
+        if(!placedProps.IsPlacing && !placedProps.IsSliding && Environment.TickCount64 - leanLooks > 200) surfaceLook.Drop();
         if(rpWindow is not { IsOpen: true } || GameGui.GameUiHidden || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) {
             mouseOwner.End(MouseOwner.Kind.PropHand);
-            rpPlacing = 0;
-            if(rpPlacedOn == 0 && rpSliding == 0 && Environment.TickCount64 - rpGrabPlaceAt > 120) DropRpGhost();
+            placedProps.StopPlacing();
+            if(!propHandles.OverPlaced && !placedProps.IsSliding && Environment.TickCount64 - rpGrabPlaceAt > 120) propGhost.Drop();
             return;
         }
-        if(overlay.Has(OverlayLayer.Prop) && rpPlacedOn == 0 && rpSliding == 0 && Environment.TickCount64 - rpGrabPlaceAt > 120) DropRpGhost();
+        if(overlay.Has(OverlayLayer.Prop) && !propHandles.OverPlaced && !placedProps.IsSliding && Environment.TickCount64 - rpGrabPlaceAt > 120) propGhost.Drop();
         var anyHeld = false;
         for(var side = 0; side < 2; side++) {
             var handle = new MouseOwner.Handle(MouseOwner.Kind.PropHand, me.Address, side);

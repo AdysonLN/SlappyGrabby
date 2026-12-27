@@ -64,7 +64,7 @@ public sealed partial class Plugin {
         // (bounced, tossed up till now: caught first. On a finger: into the hand first)
         rpAimsFrom = 0;
         if(PropScene.Plays(held.P) && props.Scene is { } scene) { if(held.P.Busy) { scene.Stop(held.P.Owner, held.P.Id); rpAimsFrom = RpClock + .1; } if(held.P is { Rig.Kind: "ball", Pose: 2 }) { scene.SetPose(held.P.Owner, held.P.Id, 1); rpAimsFrom = RpClock + .5; } }
-        if(rpPlacing == held.P.Id) { rpPlacing = 0; DropRpGhost(); }
+        if(placedProps.Placing(held.P.Id)) { placedProps.StopPlacing(); propGhost.Drop(); }
     }
 
     /// <summary>What's under the mouse, a wall too. Nothing there: far out that way.</summary>

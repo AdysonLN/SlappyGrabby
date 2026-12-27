@@ -84,7 +84,7 @@ public sealed partial class Plugin {
             if(into is not { } cup) return ("Pour", string.Empty, "Hold a cup in your other hand, or put one down.", null, null);
             return ("Pour", "Hold: keep pouring", string.Empty, () => propDoings.RpDo(item, Use.Pour, cup), () => propDoings.RpDo(item, Use.Pour, cup, fast: ImGui.GetIO().KeyShift, hold: true));
         }
-        if(use == Use.PutDown) return ("Put down", string.Empty, string.Empty, () => { RpStartPlacing(p.Id); propDoings.Say(string.Empty); b.Armed = false; }, null);
+        if(use == Use.PutDown) return ("Put down", string.Empty, string.Empty, () => { placedProps.StartPlacing(p.Id); propDoings.Say(string.Empty); b.Armed = false; }, null);
         if(use == Use.Puff) {
             var hand = b.Slot == 0 ? 0 : 1;
             return (p.Rig.Kind == "smoke" && !p.Lit ? "Light it and puff" : "Puff", "Hold: a longer one. Double click: by itself", string.Empty, () => propDoings.RpUseIt(item, Use.Puff, hand), () => propDoings.RpPuffHeld(item, hand));
@@ -154,7 +154,7 @@ public sealed partial class Plugin {
                 default: Put(1, new(RpUse(use).Name, RpUse(use).Icon, Off: busy, Tap: Press(use))); break;
             }
         }
-        if(RpPutsDown && p.Rig.Kind is not ("rope" or "hose") && !p.Mouth && p.Worn == 0 && main != Use.PutDown) to[3] = new("Put down", FontAwesomeIcon.ChevronCircleDown, Off: busy, Tap: () => { RpStartPlacing(p.Id); propDoings.Say(string.Empty); b.Armed = false; });
+        if(RpPutsDown && p.Rig.Kind is not ("rope" or "hose") && !p.Mouth && p.Worn == 0 && main != Use.PutDown) to[3] = new("Put down", FontAwesomeIcon.ChevronCircleDown, Off: busy, Tap: () => { placedProps.StartPlacing(p.Id); propDoings.Say(string.Empty); b.Armed = false; });
         to[4] = new("More", FontAwesomeIcon.Cog, "settings_base", Tap: () => RpShowWindow(b.Slot == 0 ? 0 : b.Slot == 1 ? 2 : 1), Cog: true);
         to[5] = new("Put away", FontAwesomeIcon.Times, "settings_base", Tap: () => props.LetGo(p.Id));
     }
@@ -296,7 +296,7 @@ public sealed partial class Plugin {
             var menu = bubbleMenu || ImGui.IsPopupOpen(string.Empty, ImGuiPopupFlags.AnyPopup);
             if(!menu) ImGuiP.BringWindowToDisplayFront(ImGuiP.GetCurrentWindow());
             var free = ImGui.IsWindowHovered(any) || bubblePress != null || !menu && !ImGui.IsAnyItemActive() && (!ImGui.IsMouseDown(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Left)) || menu && !ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | any | ImGuiHoveredFlags.AllowWhenBlockedByPopup);
-            BubbleFrame(me.Address, centre, k, now, Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f), free && !RpPlacing && !bubbleMenu ? ImGui.GetMousePos() : new Vector2(-1e5f));
+            BubbleFrame(me.Address, centre, k, now, Math.Clamp(ImGui.GetIO().DeltaTime, .0001f, .1f), free && !placedProps.IsPlacing && !bubbleMenu ? ImGui.GetMousePos() : new Vector2(-1e5f));
         }
         ImGui.End();
         ImGui.PopStyleVar(3);
@@ -342,7 +342,7 @@ public sealed partial class Plugin {
             elsewhere &= !OnSmall(b);
             b.Over = on && !others ? b.Over + dt : 0;
             var near = (BubbleReach + BubbleSmall * .75f + (b.Fan > .4f ? 34 : b.Gives > .4f || b.Feeds > .4f ? 12 : 0)) * k;
-            b.Armed = b.Gone < 0 && !bubbleDragged && !bubbleHolds && !RpPlacing && (b.Over > (many > 1 ? .12f : 0) || b.Armed && far < near && !elsewhere);
+            b.Armed = b.Gone < 0 && !bubbleDragged && !bubbleHolds && !placedProps.IsPlacing && (b.Over > (many > 1 ? .12f : 0) || b.Armed && far < near && !elsewhere);
             b.Open += ((b.Armed ? 1 : 0) - b.Open) * Follow(12);
             b.Grow += ((on ? 1 : 0) - b.Grow) * Follow(14);
             b.Dim += ((dims ? .45f : 1) - b.Dim) * Follow(12);
@@ -351,7 +351,7 @@ public sealed partial class Plugin {
             var goes = auto || propDoings.Sips.RpBarAt(b.Id) is { Goes: true } || propDoings.Drinks.RpMakingFor(p.Id) || doing is { } d && BubbleGoesOn(d.Action);
             if(on || b.Armed || p.Busy || goes || bubbleMenu && b.Id == bubblePickFor) b.Last = now;
             if(b.Id == bubblePickFor) bubbleMenuBy = (at, size);
-            var alpha = pop * b.Dim * (1 - .45f * BubbleEase((float)Math.Clamp((now - b.Last - 3.5) / 1.2, 0, 1))) * (RpIsPlacing(p.Id) ? .55f : 1);
+            var alpha = pop * b.Dim * (1 - .45f * BubbleEase((float)Math.Clamp((now - b.Last - 3.5) / 1.2, 0, 1))) * (placedProps.Placing(p.Id) ? .55f : 1);
             var fed = propOffers.BubbleFed(b.Item);
             var main = fed ?? BubbleMainOf(b);
             if(b.Open > .02f && b.Gone < 0) BubbleRound(draw, b, me, at, k, now, mouse, Follow); else b.Fan = 0;
@@ -503,7 +503,7 @@ public sealed partial class Plugin {
     /// <summary>What two of them do together, between them - while neither's open.</summary>
     private void BubbleBetween(ImDrawListPtr draw, nint me, Vector2 centre, float k, Vector2 mouse, bool anyArmed, Func<float, float> follow) {
         var link = BubbleTogether(me);
-        bubbleLinkOut += ((link != null && !anyArmed && !RpPlacing && !bubbleDragged ? 1 : 0) - bubbleLinkOut) * follow(12);
+        bubbleLinkOut += ((link != null && !anyArmed && !placedProps.IsPlacing && !bubbleDragged ? 1 : 0) - bubbleLinkOut) * follow(12);
         if(link is not { } l || bubbleLinkOut < .03f) return;
         float middle = 0; var lips = false;
         foreach(var b in bubbles) if(b.Gone < 0) { if(b.Slot == 1) lips = true; else middle += b.X / 2; }
@@ -522,7 +522,7 @@ public sealed partial class Plugin {
     private void BubbleGives(ImDrawListPtr draw, Vector2 centre, float k, Vector2 mouse, Func<float, float> follow) {
         var to = propSharing.RpGiveTo();
         foreach(var b in bubbles) {
-            var item = b.Item; var here = b.Gone < 0 && !RpPlacing && !bubbleDragged;
+            var item = b.Item; var here = b.Gone < 0 && !placedProps.IsPlacing && !bubbleDragged;
             var (gives, feeds, fed) = here ? propSharing.Giving(item, to != null) : (false, false, false);
             b.Gives += ((gives ? 1 : 0) - b.Gives) * follow(12); b.Feeds += ((feeds ? 1 : 0) - b.Feeds) * follow(12);
             // (out to its own side, further out while the others are; two of them: one over the other)

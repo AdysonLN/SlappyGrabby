@@ -148,7 +148,7 @@ public sealed partial class Plugin {
         var due = aimed ? RpComesTo(at, speed, PropScene.Plays(p)) : null;
         if(aimed && LoggingOn) Log.Trace("props", $"throw {p.Type}: from {at:0.00} at {speed:0.0}, comes to {(due is { } d ? $"{d.At:0.00} facing {d.Normal:0.00} after {d.K}" : "nothing")}");
         rpRun.Throw(t, at, grip.Turn, speed, spin, whom, meets, due);
-        if(rpPlacing == p.Id) { rpPlacing = 0; DropRpGhost(); }
+        if(placedProps.Placing(p.Id)) { placedProps.StopPlacing(); propGhost.Drop(); }
         propOwners.RpCountAbove(item, item.Touched); propOwners.RpNote(item.Key, (item.Touched, item.Host));
         return true;
     }
@@ -186,7 +186,7 @@ public sealed partial class Plugin {
     /// <summary>(Putting something down, Shift held) thrown there instead: aimed from here on.</summary>
     private bool RpThrowAim(nint me, Prop p, bool click) {
         if(!RpTumbles(p) || !props.Find(p.Id, out var item)) return false;
-        rpPlacing = 0; DropRpGhost(); if(rpAimsAt_ != p.Id) RpAimThrow(item);
+        placedProps.StopPlacing(); propGhost.Drop(); if(rpAimsAt_ != p.Id) RpAimThrow(item);
         return true;
     }
 

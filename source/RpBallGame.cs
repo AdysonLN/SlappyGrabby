@@ -12,7 +12,6 @@ namespace GrabbySlappy;
 // everyone the same, since all of them go through the same flight (TumbleRun.cs) - none of it's told.
 public sealed partial class Plugin {
     // ---- a hoop, a board: put up in front of you, slid to where it's to stand. A board by a wall hangs on that
-    private const float RpSetUpFar = 12;
     private void RpSetUp(string type) {
         if(SelfActor() is not { } me || props.Scene is null && !propPack.Ready() || !Root(me.Address, out var at, out var turn, out _)) return;
         foreach(var had in props.All.Where(i => i.From.Length == 0 && !i.Going && i.P.Type == type && i.P.Placed).ToArray()) props.Remove(had.P.Id);   // (one of each)
@@ -50,14 +49,14 @@ public sealed partial class Plugin {
     /// <summary>(Dragged) along with the mouse, turned with the wheel.</summary>
     private void RpSlideStand(PropScene scene, RpItem item, Vector2 mouse, Vector3 rootAt) {
         var yaw = item.P.PutYaw + ImGui.GetIO().MouseWheel * 15 * MathF.PI / 180;
-        if(RpSpotUnder(mouse, out var spot) && Vector3.Distance(spot, rootAt) < RpSetUpFar) { if(item.P.Pose == 0 || item.P.Rig.Kind != "dartboard") spot = Vector3.Lerp(item.P.PutAt, spot, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 16)); RpStandAt(scene, item, spot, yaw); }
+        if(PropGhost.RpSpotUnder(mouse, out var spot) && Vector3.Distance(spot, rootAt) < PlacedProps.RpSetUpFar) { if(item.P.Pose == 0 || item.P.Rig.Kind != "dartboard") spot = Vector3.Lerp(item.P.PutAt, spot, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 16)); RpStandAt(scene, item, spot, yaw); }
         else if(yaw != item.P.PutYaw) RpStandAt(scene, item, item.P.PutAt, yaw);
     }
     private void RpStandMenu(RpItem item, nint me) {
         var p = item.P;
         if(RpPlayWords(p.Type) is not { } words) return;
         if(p.Rig.Kind == "hoop") for(var i = 0; i < words.Poses.Length; i++) if(ImGui.Selectable(words.Poses[i], p.Pose == i) && propOwners.RpAdopt(item)) props.Scene?.SetPose(me, p.Id, i);
-        if(p.Rig.Kind == "dartboard" && ImGui.Selectable("Take my darts out")) RpDartsOut(me, RpHandFor(me, p.Grip.At));
+        if(p.Rig.Kind == "dartboard" && ImGui.Selectable("Take my darts out")) RpDartsOut(me, propDoings.RpHandFor(me, p.Grip.At));
         if(ImGui.BeginMenu("Colours")) {
             foreach(var (name, dyes) in words.Sets) if(ImGui.MenuItem(name, string.Empty, item.Dyes == dyes) && propOwners.RpAdopt(item)) { item.Dyes = dyes; (config.RpDyes ??= new())[p.Type] = dyes; Save(); }
             ImGui.EndMenu();
@@ -216,10 +215,10 @@ public sealed partial class Plugin {
         if(RpShape(p) is not { } s || SelfActor() is not { } me) return;
         var (at, turn) = rpRun.Things.TryGetValue(id, out var t) && t.Moving ? (t.At, t.Turn) : (RpMiddle(p, s, p.Grip), p.Grip.Turn);
         if(who == me.Address) {
-            var hand = RpHandFor(who, at);
+            var hand = propDoings.RpHandFor(who, at);
             if(hand < 0 || !config.RpCatch || item.From.Length == 0 || item.Key.Length == 0) { propMessages.MissedPass(id); return; }
             rpRun.Forget(id); rpFalls.Remove(id); rpBallsWere.Remove(id); scene.Lie(id, RpGripOf(p, s, at, turn), at - Vector3.UnitY * TumbleWords.Under(s, turn));
-            RpTakeUp(item, hand); return;
+            propDoings.RpTakeUp(item, hand); return;
         }
         // (between two others: stopped there till one of them says)
         if(item.From.Length > 0) { rpRun.Forget(id); rpBallsWere.Remove(id); props.Exchanges.Caught(id, RpClock); scene.Lie(id, RpGripOf(p, s, at, turn), at - Vector3.UnitY * TumbleWords.Under(s, turn)); return; }
@@ -249,7 +248,6 @@ public sealed partial class Plugin {
     /// <summary>One's come down somewhere: in a board, what it's worth - and what all of theirs in it are.</summary>
     // (three darts are a round, whoever throws them: added up as they come in, they don't stay in the board that long. A miss counts for nothing, but it counts)
     private readonly Dictionary<nint, (List<int> Points, double At)> rpRounds = ByAddress.Map<(List<int> Points, double At)>(); private int rpDartsThrown; private double rpDartAt;
-    private const double RpInBoard = 10;                    // (seconds one stays in the board)
     private void RpRound(RpItem dart, Vector3 top, int points) {
         var who = (nint)dart.P.Owner; if(!rpRounds.TryGetValue(who, out var round) || RpClock - round.At > 60 || RpClock < round.At) round = (new List<int>(), RpClock);
         round.Points.Add(points); rpRounds[who] = (round.Points, RpClock);

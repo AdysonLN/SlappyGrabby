@@ -89,7 +89,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
         propDoings.Say(string.Empty);
         // (the hand that's on it already: that one)
         if(rpBar is { } had && had.Id == item.P.Id && had.Stage == 5) { (had.Goes, had.Next) = (goes, 0); if(!only) (had.Stage, had.Since) = (1, clock.Elapsed.TotalSeconds); return; }
-        var side = placed.HandFor(me.Address, item.P.Grip.At);
+        var side = propDoings.RpHandFor(me.Address, item.P.Grip.At);
         if(side < 0) { propDoings.Say("Your hands are full."); return; }
         if(!placed.Adopt(item)) return;
         RpBarEnd();
@@ -119,7 +119,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
     /// <summary>Taken up for good, in the grip it's in.</summary>
     internal void RpBarTake(RpItem item) {
         if(rpBar is not { } bar || bar.Id != item.P.Id || !item.P.Placed) return;
-        placed.TakeUp(item, bar.Side, true);
+        propDoings.RpTakeUp(item, bar.Side, true);
         if(item.P.Placed) return;
         item.P.GoesBack = false;
         if(surfaces.On((nint)item.P.Owner, bar.Side) is { } lean && lean.Bar == bar.Id) lean.Going = true;
@@ -181,7 +181,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
                 // (in the grip it's in: how, known by now - else as any is)
                 if(on && arm is { Form: { } form } ready && !grips.Ready(RpCupHow(p), form, ready.HandLength * ready.WorldScale, p.Size, p.Rig.Anchor.Z) && waited < 1.5) break;
                 if(on) (bar.Hand, lean!.Going) = (lean, true);
-                if(on || waited > .05) { placed.TakeUp(item, bar.Side, on); if(p.Placed && ++bar.Tries > 4) To(9); else if(!p.Placed) To(2); }
+                if(on || waited > .05) { propDoings.RpTakeUp(item, bar.Side, on); if(p.Placed && ++bar.Tries > 4) To(9); else if(!p.Placed) To(2); }
                 break;
             case 2:                                          // drunk from
                 if(p.Side == null) { To(9); break; }
@@ -281,7 +281,7 @@ internal sealed partial class Bartending {
         if(from is { P.Ml: < 1 } && pours.Ml - pours.In > 2) { pours.Ml -= pours.In; pours.Had += pours.In; pours.In = 0; pours.From = 0; rpAdds.Enqueue(pours); }
     }
     internal static void RpAddSays(string much, string what) => PluginTip.Show(much, what);
-    private int RpAddHand(nint me, RpItem into) => into.P.Side is { } hand ? propDoings.FreeHand(me, 1 - RpSide(hand)) ? 1 - RpSide(hand) : -1 : placed.HandFor(me, into.P.Grip.At);
+    private int RpAddHand(nint me, RpItem into) => into.P.Side is { } hand ? propDoings.FreeHand(me, 1 - RpSide(hand)) ? 1 - RpSide(hand) : -1 : propDoings.RpHandFor(me, into.P.Grip.At);
 
     /// <summary>(The UI, every frame) the next of them, once the last's put away.</summary>
     internal void RpAddOn(float dt) {
@@ -327,7 +327,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The grab key held, nobody under the mouse) what's in a hand shown where it'd stand; that hand's button: put there. False: nothing of the kind.</summary>
     private bool RpPlaceByGrab(Vector2 mouse) {
-        if(props.Scene is not { } scene || rpPlacing != 0 || propDoings.RpOnWay || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
+        if(props.Scene is not { } scene || placedProps.IsPlacing || propDoings.RpOnWay || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
         RpItem? In(int side) => props.Has(me.Address, side) is { Lent: false, P: { Busy: false, Pack: null } } item && item.P.Rig.Kind is not ("rope" or "hose") ? item : null;
         var clicked = HandClicked(1) ? 1 : HandClicked(0) ? 0 : -1;
         var item = clicked >= 0 ? In(clicked) : In(1) ?? In(0);
@@ -336,10 +336,10 @@ public sealed partial class Plugin {
         var p = item.P;
         var flat = surfaceLook.SpotFor(mouse, rootAt, p, false, out var spot, out var why);
         var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
-        if(!flat) { if(clicked >= 0) propDoings.Say(why); if(overlay.Has(OverlayLayer.Prop)) DropRpGhost(); return clicked >= 0; }
+        if(!flat) { if(clicked >= 0) propDoings.Say(why); if(overlay.Has(OverlayLayer.Prop)) propGhost.Drop(); return clicked >= 0; }
         var toMe = rootAt - spot;
         var yaw = MathF.Atan2(toMe.X, toMe.Z) + PropScene.LaidBy(p);
-        ShowRpGhost(p, PropScene.Resting(p.Rig, p.Size, spot, PropScene.PutWay(p, yaw)), near);
+        propGhost.Show(p, PropScene.Resting(p.Rig, p.Size, spot, PropScene.PutWay(p, yaw)), near);
         rpGrabPlaceAt = Environment.TickCount64;
         if(near) propFaces.Heads.LookAt(me.Address, spot, .25f);
         leanWish = null;

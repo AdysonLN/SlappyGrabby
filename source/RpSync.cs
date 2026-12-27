@@ -254,7 +254,7 @@ internal sealed partial class PropWords {
     private RpItem? FindOrEquip(RemotePlayer remote, in RpSaid said, Vector3 theirsAt) {
         if(owners.FindTheirs(remote.Uid, said.Number, out var item)) return item;
         // (put down, between the lips: there, whatever their hands are full of)
-        if(said.Side < 0 && Vector3.Distance(said.At, theirsAt) > RpPlacedFar + 4) return null;
+        if(said.Side < 0 && Vector3.Distance(said.At, theirsAt) > PlacedProps.RpPlacedFar + 4) return null;
         item = props.Equip(remote.Owner, said.Side, said.Type, said.Fill, out _);
         if(item == null) return null;
         item.BelongsTo(remote.Uid, said.Number);
@@ -286,7 +286,7 @@ internal sealed partial class PropWords {
         if(said.Side < 0 && tells.Size > 0 && MathF.Abs(p.Size - tells.Size) > .002f) { p.Size = tells.Size; if(p.Placed && p.Lies == null && p.PutAt != Vector3.Zero) scene.Put(p.Id, p.PutAt, p.PutYaw); }
         if(said.Side is 0 or 1 && p.Placed && p.PutAt != Vector3.Zero && tells.Gripped == null) item.Resize = true;
         if(said.Side < 0) {
-            if(Vector3.Distance(said.At, theirsAt) > RpPlacedFar + 4) return false;
+            if(Vector3.Distance(said.At, theirsAt) > PlacedProps.RpPlacedFar + 4) return false;
             if(RpTossLies(scene, p, said.At, tells.Toss) || moving.Hears(item, said.At, tells.Lies, tells.Flies)) { }
             else if(!p.Placed || p.Lies != null || Vector3.DistanceSquared(p.PutAt, said.At) > 1e-6f || MathF.Abs(p.PutYaw - said.Yaw) > .001f) scene.Put(p.Id, said.At, said.Yaw);
         } else if(said.Side == 2) { if(!p.Mouth && said.Doing != (int)Use.ToLips) scene.PutInMouth(p.Id); }
