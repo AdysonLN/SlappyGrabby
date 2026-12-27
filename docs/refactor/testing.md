@@ -258,7 +258,7 @@ The plugin began as one class in many files. `Structure` keeps that from coming 
 | Is no part of `Plugin`: those there are stand in `layers.txt` under "not yet" | `Plugin` only makes the classes and hands them to each other |
 | Is named after a class in it. `HandPoserAim.cs` may hold a part of `HandPoser` | 224 of 688 files aren't, and nothing in them could be found by name |
 | Holds one class over 60 lines. Smaller ones, records and enums may stand beside their owner | 60 lines are about what one sees at once |
-| Has 500 lines at most | Nine of ten files have fewer |
+| Has 500 lines at most (`///` lines not counted) | Nine of ten files have fewer |
 | Is one class in one file | 91 classes are spread over several, one over 24 |
 | Keeps 30 fields and has 40 methods at most. Plain data (`layers.txt`) may have any number of fields | Nearly all of a thousand classes do |
 | Says in one sentence what it is for, in a `<summary>` above it | The map of all classes shows that sentence. 291 don't have one |

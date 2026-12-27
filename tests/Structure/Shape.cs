@@ -46,7 +46,7 @@ internal static class Shape {
             if(types.Count > 0 && !types.Any(t => t.Identifier.Text is var name && (file.StartsWith(name) || name.StartsWith(file))) && types.Any(t => t.Identifier.Text != "Plugin")) all.Add(new(Named, path, 1, $"it has {string.Join(", ", types.Select(t => t.Identifier.Text).Distinct().Take(6))}"));
             var own = types.Where(t => Counter.Lines(t) > OwnClass).Select(t => t.Identifier.Text).Distinct().ToList();
             all.Add(new(Several, path, own.Count, $"it has {string.Join(", ", own)}"));
-            all.Add(new(Long, path, tree.GetText().Lines.Count, "lines"));
+            all.Add(new(Long, path, tree.GetText().Lines.Count(l => !l.ToString().TrimStart().StartsWith("///")), "lines"));
         }
         foreach(var one in files.SelectMany(f => f.Tree.GetRoot().DescendantNodes().OfType<TypeDeclarationSyntax>().Select(t => (f.Path, Type: t))).GroupBy(t => FullName(t.Type)).Where(g => g.Key != "Plugin")) {
             var parts = one.Select(p => p.Path).Distinct().ToList();
