@@ -5,17 +5,13 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using Dalamud.Bindings.ImGui;
-using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
 // A sign's or a toy's elbow taken hold of: a band round it lit up as the hand is (HandleGhost.cs), dragged round the line from
 // the shoulder to the hand - the hand stays. Kept as an angle on top of where the elbow goes by itself, so it still follows the
 // hand moved after. Pairs are told the angle; an older plugin, about where that has the elbow.
-public sealed partial class Plugin {
-    private (nint Who, int Side, string Of)? elbowDrag;   // (the one in hand: whose, which, the sign's or the toy's)
-    private readonly ElbowPulls elbowPulls = new();
-
+internal sealed partial class Arms {
     /// <summary>The elbow's way swung round the arm's line (the same angle: outward on either side).</summary>
     internal static Vector3 ElbowSwung(Vector3 pole, Vector3 reach, float swing, float outward) =>
         swing == 0 ? pole : Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(SafeNormal(reach, Vector3.UnitZ), swing * outward));
@@ -26,6 +22,12 @@ public sealed partial class Plugin {
         var steps = new Vector3(MathF.Round(way.X * 8), MathF.Round(way.Y * 8), MathF.Round(way.Z * 8));
         return SafeNormal(steps, -Vector3.UnitY) * 2.9f;
     }
+}
+
+internal sealed partial class Grabbing {
+    internal delegate void ShowTip(string title, string detail, params (string Label, string Key)[] actions);
+
+    private readonly ElbowPulls elbowPulls = new();
 
     /// <summary>Where the camera is in somebody's own axes.</summary>
     private static Vector3? EyeIn(Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) =>
@@ -41,7 +43,7 @@ public sealed partial class Plugin {
         if(toScreen(elbow) is not { } at) return false;
         screen = at;
         off = Vector2.Distance(mouse, at) - radius;
-        var ready = HandleReady(who, side, part);
+        var ready = handleGhost.HandleReady(who, side, part);
         // (a knee: by its band, each way the same, or its circle)
         var arms = part == PosePart.Elbow;
         if(!arms && !ready) return true;
@@ -59,23 +61,24 @@ public sealed partial class Plugin {
 
     /// <summary>An elbow's handle: lit under the mouse, dragged round - a double click: back to by itself. True: changed, the
     /// new angle out. A hand under the mouse has it first.</summary>
-    private bool ElbowHandle(string of, nint who, int side, in ArmJoints arm, float swing, bool mirrors, out float now, PosePart part = PosePart.Elbow) {
+    internal bool ElbowHandle(string of, nint who, int side, in ArmJoints arm, float swing, bool mirrors, out float now, PosePart part = PosePart.Elbow) {
         now = swing;
-        var mine = elbowDrag == (who, side, of);
-        if(renderFrame - arm.Frame > 3 || (signGizmoBusy || signGizmoDrag >= 0 || toyboxWindow.Dragging || elbowDrag != null) && !mine) return false;
+        var handle = new MouseOwner.Handle(MouseOwner.Kind.Elbow, who, side, of);
+        var mine = mouseOwner.Owns(handle);
+        if(renderFrame - arm.Frame > 3 || !mouseOwner.AllowsHover(handle)) return false;
         if(!Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
         Vector3 World(Vector3 model) => rootAt + Vector3.Transform(model * rootScale, rootTurn);
         Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
         Vector3 shoulderW = World(arm.Shoulder), elbowW = World(arm.Elbow), wristW = World(arm.Wrist);
         var io = ImGui.GetIO();
-        var scale = UiScale;
+        var scale = uiScale();
         var radius = 17 * scale;
         if(!MouseOffElbow(who, side, shoulderW, elbowW, wristW, io.MousePos, radius, Screen, out var screen, out var off, out var lit, out var along, part)) return false;
-        var circle = !lit || !HandleSeen(who, side, part);
+        var circle = !lit || !handleGhost.HandleSeen(who, side, part);
         var over = off <= 0;
         if(!mine && off > 50 * scale) return false;
         if(lit) {
-            LightHandle(who, side, part, off, over, mine);
+            handleGhost.LightHandle(who, side, part, off, over, mine);
             if(!mine && !over && !circle) return false;
         }
         ImGui.SetNextWindowPos((mine || over ? io.MousePos : screen) - new Vector2(radius), ImGuiCond.Always);
@@ -86,13 +89,16 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2));
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated()) { elbowDrag = (who, side, of); elbowPulls.Take(arm, side, along, io.MousePos - (Screen(Vector3.Lerp(elbowW, wristW, along)) ?? screen)); mine = true; }
+            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle)) {
+                elbowPulls.Take(arm, side, along, io.MousePos - (Screen(Vector3.Lerp(elbowW, wristW, along)) ?? screen));
+                mine = true;
+            }
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
-                signGizmoBusy = true;
-                if(part == PosePart.Knee) PluginTip.Show("Knee", "The foot stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other leg", "Ctrl"));
-                else if(mirrors) PluginTip.Show("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other elbow", "Ctrl"));
-                else PluginTip.Show("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"));
+                mouseOwner.BlockGrab();
+                if(part == PosePart.Knee) showTip("Knee", "The foot stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other leg", "Ctrl"));
+                else if(mirrors) showTip("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other elbow", "Ctrl"));
+                else showTip("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"));
             }
             if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { changed = swing != 0 || part == PosePart.Knee; now = 0; }
             else if(held && elbowPulls.Goes(io.MouseDelta != Vector2.Zero)) {
@@ -104,7 +110,7 @@ public sealed partial class Plugin {
         }
         ImGui.End();
         ImGui.PopStyleVar();
-        if(mine && !held) elbowDrag = null;
+        if(mine && !held) mouseOwner.End(handle);
         if(circle) {
             var draw = ImGui.GetForegroundDrawList();
             draw.AddCircleFilled(screen, radius, held ? 0x7040B0FFu : hovered ? 0x50FFFFFFu : 0x30FFFFFFu);
@@ -112,16 +118,18 @@ public sealed partial class Plugin {
         }
         return changed;
     }
+}
 
+internal static partial class GhostSkins {
     // ---- the band: the piece of whatever's worn there, or of the skin, round the elbow
 
-    private const float ElbowBand = .3f, ForeBand = .6f;   // (from the elbow, of the way to the shoulder / the wrist)
+    internal const float ElbowBand = .3f, ForeBand = .6f;   // (from the elbow, of the way to the shoulder / the wrist)
 
     internal static bool ElbowBone(string bone, string side) => bone.EndsWith("_" + side, StringComparison.Ordinal) &&
         (bone.StartsWith("j_ude_", StringComparison.Ordinal) || bone.StartsWith("n_hhiji", StringComparison.Ordinal) || bone.StartsWith("iv_nitoukin", StringComparison.Ordinal));
     internal static bool ElbowBone(string bone) => ElbowBone(bone, "l") || ElbowBone(bone, "r");
 
-    internal static GhostHandMesh? CollectGhostElbow(SkinCloud cloud, MdlReader.MeshData mesh, int side, Func<string, RaceDeformer.Affine>? reshape) {
+    internal static GhostHandMesh? CollectGhostElbow(SkinCloud cloud, SkinMesh mesh, int side, bool reshape) {
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_ude_a_{s}", out var shoulder) || !cloud.Rest.TryGetValue($"j_ude_b_{s}", out var elbow) || !cloud.Rest.TryGetValue($"j_te_{s}", out var wrist)) return null;
         Vector3 up = shoulder.At - elbow.At, down = wrist.At - elbow.At;
@@ -139,7 +147,9 @@ public sealed partial class Plugin {
             return (off - (a > b ? up : down) * along).Length() > most ? float.NaN : a > b ? -a / band : b / below;
         }, band: true);
     }
+}
 
+internal sealed partial class Arms {
     // ---- told
 
     /// <summary>Each hand's angle, if there's any (",\"key\":[left,right]").</summary>

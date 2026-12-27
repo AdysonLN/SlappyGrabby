@@ -81,30 +81,30 @@ internal static class Program {
         });
         Case("a pair gone who only held a leash: the leash and who held it dropped together", h => {
             var remote = Remote(h, Gone, [null, null], Line(Me.Address));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return Owner(remote) == 0 && Leashes(remote) == 0;
         });
         Case("a pair gone with hands on you: all of it dropped", h => {
             var remote = Remote(h, Gone, [Hold(Me.Address), null], Line(Me.Address));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return Owner(remote) == 0 && Leashes(remote) == 0 && Hands(remote).All(x => x == null);
         });
         Case("a pair who's there: what's on you kept, what's on somebody gone dropped", h => {
             var remote = Remote(h, Pal.Address, [Hold(Me.Address), Hold(Gone, 1)], Line(Me.Address), Line(Gone, 1));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return Owner(remote) == Pal.Address && Leashes(remote) == 1 && Hands(remote) is [not null, null];
         });
         Case("your hands: on somebody there kept, on the test toy that's gone dropped", h => {
             h.Put(Headless.OwnHands, Hold(Pal.Address), Hold(Gone, 1));
             var toy = h.Get("testToy")!;
             Headless.Field(toy.GetType(), "shaft")!.SetValue(toy, Headless.New("PropShaft", ("Actor", Gone)));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return ((Array)h.Get(Headless.OwnHands)!).Cast<object?>().ToArray() is [not null, null];
         });
         Case("your hand on a copy the game took away: dropped, though it's still in our list", h => {
             h.Put(Headless.OwnHands, Hold(Gone), null);
             h.Put("npcClones|companions.npcClones", Headless.New("NpcClone", ("Clone", Gone)));
-            h.Call("DropGoneHolds");
+            h.Call("DropGoneHolds|holds.DropGoneHolds");
             return ((Array)h.Get(Headless.OwnHands)!).GetValue(0) == null;
         });
         Case("the test toy not there: nothing left of it for the hands", h => {
@@ -122,18 +122,50 @@ internal static class Program {
         Case("somebody gone isn't copied, nor put on a leash, nor reached for", h => {
             h.Call("StartClone|companions.StartClone", Gone, true);
             h["leashCarry|leashes.leashCarry"] = true;
-            h.Call("StartLeashReach|leashReach.StartLeashReach", Gone);
+            h.Call("leashReach.StartLeashReach", Gone, Headless.New("Leashes+ClipSpot"));
             h.Call("AttachLeash|leashCommands.AttachLeash", Gone, -1, null, false);
-            return Count(h, "npcClones|companions.npcClones") == 0 && Count(h, "leashLines|leashes.leashLines") == 0 && (nint)h.Get("leashReachTo|leashes.leashReachTo")! == 0;
+            return Count(h, "npcClones|companions.npcClones") == 0 && Count(h, "leashLines|leashes.leashLines") == 0 && (nint)h.Call("leashes.get_Reaching")! == 0;
+        });
+        Case("a handle gone while held doesn't pass its click to a leash", h => {
+            var handle = Headless.New("MouseOwner+Handle", ("Who", Gone));
+            if(!(bool)h.Call("mouseOwner.TryTake", handle, false)!) return false;
+            bool Click() => (bool)h.Get("leashMouse.pressed")! || (bool)h.Get("leashMouse.clicked")!;
+            h.Call("leashMouse.BeginFrame", true, true);
+            if(Click()) return false;
+            h.Call("mouseOwner.Gone", Gone);
+            h.Call("leashMouse.BeginFrame", true, false);
+            if(Click()) return false;
+            h.Call("leashMouse.BeginFrame", false, false);
+            h.Call("leashMouse.BeginFrame", true, false);
+            return (bool)h.Get("leashMouse.pressed")! && (bool)h.Get("leashMouse.clicked")!;
+        });
+        Case("a clip whose picker missed the release isn't dragged by the next press", h => {
+            h.Call("leashMouse.BeginFrame", true, false);
+            var line = Line(Gone);
+            h["leashMouse.spotDragging"] = line;
+            h.Call("leashMouse.BeginFrame", false, false);
+            if(h.Get("leashMouse.spotDragging") != line) return false;
+            h.Call("leashMouse.BeginFrame", true, false);
+            return h.Get("leashMouse.spotDragging") == null;
+        });
+        Case("a spot picked before they went away isn't used when they're back", h => {
+            h.Call("leashes.Carry", "classic");
+            h.Call("leashes.BeginReach", Pal.Address, Headless.New("Leashes+ClipSpot", ("Crotch", true)));
+            if((nint)h.Call("leashes.get_CrotchPicked")! != Pal.Address) return false;
+            Headless.Around(Me);
+            h.Call("leashReach.UpdateLeashReach");
+            Headless.Around(Me, Pal);
+            var line = h.Call("leashes.Clip", Pal.Address, 0, "classic", false, (Action)(() => { }))!;
+            return !(bool)Of(line, "Crotch")!;
         });
         Case("the one leading you gone: neither shown, copied nor followed", h => {
             var lead = Headless.New("LeadInfo", ("Leader", Vector3.One), ("Spot", Vector3.Zero), ("Moving", true));
-            h.Call("ShowLeader", Gone, lead, Vector3.Zero, false);
-            h.Call("LeaderCopy", Gone, lead, Vector3.Zero);
-            h.Call("FollowWithGame", Gone, lead, Me);
-            return (nint)h.Get("shownLeader")! == 0 && (nint)h.Get("gameFollowing")! == 0 && Count(h, "led|leading.led") == 0;
+            h.Call("ShowLeader|following.ShowLeader", Gone, lead, Vector3.Zero, false);
+            h.Call("LeaderCopy|following.LeaderCopy", Gone, lead, Vector3.Zero);
+            h.Call("FollowWithGame|following.FollowWithGame", Gone, lead, Me);
+            return (nint)h.Get("shownLeader|following.shownLeader")! == 0 && (nint)h.Get("gameFollowing|following.gameFollowing")! == 0 && Count(h, "led|leading.led") == 0;
         });
-        Case("somebody led gone: said without reading them", h => { h.Call("LeadWhy", Gone, "invented"); return true; });
+        Case("somebody led gone: said without reading them", h => { h.Call("LeadWhy|walkSync.LeadWhy", Gone, "invented"); return true; });
         Case("a minion taken away: its old address no longer counts, even with its kind still there", h => {
             var pet = Headless.Someone("", 1, default);
             unsafe { ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)pet.Address)->ObjectKind = FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Companion; }
@@ -157,7 +189,7 @@ internal static class Program {
             var hand = Enumerable.Range(0, 64).First(z => ZoneKind(z) == "Hand");
             h.Put(Headless.OwnHands, Headless.New("HandHold", ("Side", 0), ("Actor", Pal.Address), ("Zone", hand)), null);
             using var said = JsonDocument.Parse("{\"hswn\":1,\"hsw\":\"invented\"}");
-            h.Call("ReceiveHoldChain", remote, said.RootElement);
+            h.Call("handInHand.ReceiveHoldChain|ReceiveHoldChain", remote, said.RootElement);
             var now = ((Array)h.Get(Headless.OwnHands)!).GetValue(0)!;
             return (nint)Of(now, "Actor")! == Pal.Address && !(bool)Of(now, "Releasing")!;
         });
@@ -189,15 +221,47 @@ internal static class Program {
         });
 
         // ---- their skeleton and what they're drawn with
-        Case("the skin of a minion that has just gone: not read again", h => {
-            var (skins, was) = ((IDictionary)h.Get("creatures.creatureSkins")!, Headless.New("CreatureSkins+CreatureCloud", ("Signature", "what it was drawn with"), ("Done", true), ("CheckedAt", -10_000L)));
-            skins[Gone] = was;
-            h.Call("creatures.RequestCreatureSkin", Gone);
-            return skins[Gone] == was;
+        Case("a pose asked for before the actor went away skips their skeleton", h => {
+            h.Call("poseExport.Ask", Pal.Address);
+            Headless.Around(Me);
+            h.Call("poseExport.Frame");
+            if(h.Get("poseExport.Said") is not "They're gone.") return false;
+            h.Call("poseExport.Ask", Me.Address);
+            h.Call("poseExport.Frame");
+            return h.Get("poseExport.Said") is "Couldn't read their skeleton.";
+        });
+        Case("the skin of a minion that has just gone: dropped without reading the address", h => {
+            var skins = (IDictionary)h.Get("creatures.creatureSkins")!;
+            skins[Gone] = Headless.New("CreatureSkins+CreatureCloud", ("Done", true), ("CheckedAt", -10_000L));
+            return h.Call("creatures.CreatureSkin", Gone) == null && !skins.Contains(Gone);
+        });
+        Case("a minion redrawn while its skin was being read: checked before the first leash spot", h => {
+            var who = Me.Address;
+            var skins = (IDictionary)h.Get("creatures.creatureSkins")!;
+            var number = Headless.Kind("Presence")!.GetMethod("Number", Headless.Any)!.Invoke(null, [who]);
+            object Reading(ulong signature) {
+                var draw = Headless.New("SkinDraw", ("Actor", who), ("Number", number), ("Look", h.Call("looks.Look", who, signature)));
+                return skins[who] = Headless.New("CreatureSkins+CreatureCloud", ("Draw", draw));
+            }
+            object? Skin() => h.Call("creatures.CreatureSkin", who);
+            // The stand-in has no model. The cached look still says it had one when the worker started.
+            var old = Reading(123);
+            if(Skin() != null || skins[who] != old) return false;
+            Headless.Set(old, "Done", true);
+            if(Skin() != null || skins.Contains(who)) return false;
+            // Same address and signature, another draw.
+            var replaced = Reading(0);
+            h.Call("looks.Forget", who);
+            h.Call("looks.Look", who, 0UL);
+            Headless.Set(replaced, "Done", true);
+            if(Skin() != null || skins.Contains(who)) return false;
+            var same = Reading(0);
+            Headless.Set(same, "Done", true);
+            return Skin() == same && Skin() == same;
         });
         Case("whoever asks for a bone, the race or the models of somebody gone: none, and nothing noted for the next one there", h => {
             return !Finds("FindAnyBone") && !Finds("CachedAnyBone") && !(bool)h.Call("StillPartial", Gone, GoneToo)! && !((IDictionary)h.Get("anyBoneMissing")!).Contains((Gone, "j_kao"))
-                && (ushort)h.Call("DrawnRace", Gone, null)! == 0 && ((ICollection)h.Call("ModelFiles", Gone, null)!).Count == 0 && (long)h.Call("SkeletonsPrint", Gone)! == 0;
+                && (ushort)h.Call("DrawnRace", Gone, null)! == 0 && ((ICollection)h.Call("ModelFiles", Gone)!).Count == 0 && (long)h.Call("SkeletonsPrint", Gone)! == 0;
         });
         Case("...nor is anything of theirs moved or measured", h => {
             h.Call("MoveHungSkeletons", Gone, null, new Dictionary<int, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf>(), "a test");
@@ -205,6 +269,12 @@ internal static class Program {
             return Count(h, "measuring") == 0 && Count(h, "measuredFrom") == 0;
         });
 
+        Case("gone between the bone update and the windows: the skin request ends without reading the address", h => {
+            h.Call("RequestSkin", Gone, true);
+            if(!(bool)h.Call("SkinBeingRead", Gone)!) return false;
+            h.Call("TidySkins");
+            return !(bool)h.Call("SkinBeingRead", Gone)! && h.Call("Skin", Gone) == null;
+        });
         Case("a skin let go of: whoever is at the address next isn't said to have a tail because the last one had", h => {
             var (keeper, tails) = (h.Get("skins")!, (IDictionary)h.Get("tailKnown")!);
             ((IDictionary)Of(keeper, "there")!)[Pal.Address] = Headless.New("SkinCloud", ("Done", true));

@@ -59,28 +59,28 @@ internal sealed class DpsProfiles(ActorSettings actorSettings, DpsActors dpsActo
 internal sealed class DpsWindow : Window {
     public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
     public override void PostDraw() => ImGui.PopStyleColor();
-    private readonly SettingsWindow settingsWindow;
+    private readonly Lazy<DpsPanel> panel;
     private readonly ActorSettings actorSettings;
     private readonly LineUps lineUps;
     private readonly SceneAligns sceneAligns;
     private readonly Scene scene;
-    private readonly Action save, closeActorDrawer;
-    private readonly Action<Vector2, Vector2> drawActorDrawer, drawGposeDrawer;
+    private readonly Action save;
+    private readonly ActorsPanel actorsPanel;
+    private readonly Action<Vector2, Vector2, bool, float> drawGposeDrawer;
     private bool dpsWindowWasIn;
     private float alignDrawerShown;   // (how far out the drawer is: 0 in - 1 out)
-    internal bool AlignShowing => alignDrawerShown > 0.01f;
+    private bool AlignShowing => alignDrawerShown > 0.01f;
 
-    internal DpsWindow(SettingsWindow settingsWindow, ActorSettings actorSettings, LineUps lineUps, SceneAligns sceneAligns, Scene scene,
-        Action save, Action closeActorDrawer, Action<Vector2, Vector2> drawActorDrawer, Action<Vector2, Vector2> drawGposeDrawer)
+    internal DpsWindow(Lazy<DpsPanel> panel, ActorSettings actorSettings, LineUps lineUps, SceneAligns sceneAligns, Scene scene,
+        Action save, ActorsPanel actorsPanel, Action<Vector2, Vector2, bool, float> drawGposeDrawer)
         : base("DPS###GrabbySlappyDpsWindow", ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-        this.settingsWindow = settingsWindow;
+        this.panel = panel;
         this.actorSettings = actorSettings;
         this.lineUps = lineUps;
         this.sceneAligns = sceneAligns;
         this.scene = scene;
         this.save = save;
-        this.closeActorDrawer = closeActorDrawer;
-        this.drawActorDrawer = drawActorDrawer;
+        this.actorsPanel = actorsPanel;
         this.drawGposeDrawer = drawGposeDrawer;
         Size = new Vector2(540, 640);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -88,25 +88,26 @@ internal sealed class DpsWindow : Window {
     }
 
     // (closed - even mid DPS: the align nudge in again; opened again it starts in)
-    public override void OnClose() { lineUps.Drawer(false); alignDrawerShown = 0f; closeActorDrawer(); }
+    public override void OnClose() { lineUps.Drawer(false); alignDrawerShown = 0f; actorsPanel.Close(); }
 
     public override void Draw() {
+        var body = panel.Value;
         var was = SetZoom(1f);
         var size = ImGui.GetWindowSize();
         try {
-            if(settingsWindow.DrawDpsWindow(ImGui.GetContentRegionAvail().X)) save();
+            if(body.Draw(ImGui.GetContentRegionAvail().X)) save();
         } finally {
             SetZoom(was);
         }
         // (as tall as what's in it - every dropdown opened shown whole - up to most of the screen; past that the
         // settings scroll. Folded: just what's left. Its width's yours.)
-        var want = actorSettings.Yours().DpsSettingsOpen && settingsWindow.dpsWantHeight > 0 ? settingsWindow.dpsWantHeight : ImGui.GetCursorPosY();
+        var want = actorSettings.Yours().DpsSettingsOpen && body.WantHeight > 0 ? body.WantHeight : ImGui.GetCursorPosY();
         var cap = MathF.Min(780 * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale, ImGui.GetMainViewport().Size.Y * 0.85f);
         var fit = MathF.Min(MathF.Ceiling(want + ImGui.GetStyle().WindowPadding.Y), cap);
         if(MathF.Abs(fit - size.Y) > 0.5f) ImGui.SetWindowSize(new Vector2(size.X, fit));
         DrawAlignDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-        drawActorDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-        drawGposeDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+        actorsPanel.Draw(ImGui.GetWindowPos(), ImGui.GetWindowSize(), AlignShowing);
+        drawGposeDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize(), AlignShowing, actorsPanel.Bottom);
     }
 
     /// <summary>(The DPS window, auto align on) the drawer at its left: an arrow tab just under its title bar that slides
@@ -216,7 +217,7 @@ internal sealed class DpsWindow : Window {
 internal sealed class DpsConfigWindow : Window {
     public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
     public override void PostDraw() => ImGui.PopStyleColor();
-    private readonly OptionsWindow optionsWindow;
+    private readonly DpsSpotPage spots;
     private readonly ActorSettings actorSettings;
     private readonly DpsProfiles profiles;
     private readonly HolePresets presets;
@@ -224,10 +225,10 @@ internal sealed class DpsConfigWindow : Window {
     private readonly TestToy testToy;
     private readonly Action save;
 
-    internal DpsConfigWindow(OptionsWindow optionsWindow, ActorSettings actorSettings, DpsProfiles profiles, HolePresets presets,
+    internal DpsConfigWindow(DpsSpotPage spots, ActorSettings actorSettings, DpsProfiles profiles, HolePresets presets,
         HoleSeeThrough seeThrough, TestToy testToy, Action save)
         : base("Configure Holes###GrabbySlappyDpsConfig", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-        this.optionsWindow = optionsWindow;
+        this.spots = spots;
         this.actorSettings = actorSettings;
         this.profiles = profiles;
         this.presets = presets;
@@ -239,7 +240,7 @@ internal sealed class DpsConfigWindow : Window {
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(320, 60), MaximumSize = new Vector2(4000, 4000) };
     }
 
-    public override void OnOpen() => optionsWindow.CollapseSpots();
+    public override void OnOpen() => spots.CollapseSpots();
 
     // (the see-through's only while this window's up)
     public override void OnClose() => seeThrough.Off();
@@ -285,11 +286,11 @@ internal sealed class DpsConfigWindow : Window {
                 // (the test toy out: its settings the same dropdown as the DPS window's - the same settings, both at once)
                 if(testToy.On && (!SelfLalafell || Client.IsGPosing) && Look.DpsHazardHeader("Test Toy###holetoysettings")) {
                     ImGui.Indent();
-                    if(optionsWindow.DpsToySettings(actorSettings.Yours())) save();   // (as the DPS window: yours)
+                    if(spots.DpsToySettings(actorSettings.Yours())) save();   // (as the DPS window: yours)
                     ImGui.Unindent();
                 }
                 if(!SelfLalafell || Client.IsGPosing) { presets.Draw(global); ImGui.Spacing(); }
-                if(profiles.DrawDpsSettingsFor(optionsWindow.DpsConfig)) save();
+                if(profiles.DrawDpsSettingsFor(spots.DpsConfig)) save();
                 want = ImGui.GetCursorPosY();
             }
             ImGui.EndChild();

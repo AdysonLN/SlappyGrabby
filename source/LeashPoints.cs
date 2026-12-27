@@ -320,7 +320,7 @@ internal sealed class LeashPoints(ActorSettings whose, SkinNow skinNow, Measured
             var bestDistance = float.MaxValue;
             for(var i = 0; i < cloud.Vertices.Count; i++) {
                 if(cloud.Vertices[i].Kind == ZoneKind.Hand) continue;
-                var d = Vector3.DistanceSquared(cloud.Vertices[i].Rest, rest);
+                var d = Vector3.DistanceSquared(cloud.Vertices[i].WireRest, rest);
                 if(d < bestDistance) { bestDistance = d; index = i; }
             }
             RememberSpot(key, cloud, index);
@@ -350,7 +350,7 @@ internal sealed class LeashPoints(ActorSettings whose, SkinNow skinNow, Measured
         var best = float.MaxValue;
         foreach(var v in c.Vertices) {
             if(v.Kind != ZoneKind.Breasts || !v.PartBone.EndsWith("_l", StringComparison.Ordinal)) continue;
-            var d = Vector3.DistanceSquared(v.Rest, rest);
+            var d = Vector3.DistanceSquared(v.WireRest, rest);
             if(d < best) { best = d; left = v.Index; }
         }
         right = left >= 0 ? MirroredVertex(c, left) : -1;

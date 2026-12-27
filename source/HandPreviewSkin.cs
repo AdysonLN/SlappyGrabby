@@ -32,7 +32,7 @@ internal sealed record GhostSkinPose(GhostSkinMesh Mesh, Matrix4x4[] Bones);
 internal static partial class GhostSkins {
     internal const int GhostSkinBones = 256, GhostSkinWeights = 8;
 
-    internal static bool GhostSkinFits(GhostSkinMesh mesh, List<GhostSkin> skins) {
+    internal static bool GhostSkinFits(GhostSkinMesh mesh, IReadOnlyList<GhostSkin> skins) {
         if(mesh.From.Length != skins.Count) return false;
         for(var h = 0; h < skins.Count; h++)
             if(!ReferenceEquals(mesh.From[h], skins[h].Meshes) || mesh.BonesKnown[h] != skins[h].Bones.Count) return false;
@@ -54,7 +54,7 @@ internal static partial class GhostSkins {
     }
 
     /// <summary>The ghost's mesh for these hands (grown this much past the skin, metres) - null: more than the card's side takes (the processor poses it then).</summary>
-    internal static unsafe GhostSkinMesh? MakeGhostSkin(List<GhostSkin> skins, float grow = 0f) {
+    internal static unsafe GhostSkinMesh? MakeGhostSkin(IReadOnlyList<GhostSkin> skins, float grow = 0f) {
         var bones = new List<(int, string, Matrix4x4)>();
         var vertices = new List<GhostSkinVertex>();
         var indices = new List<int>();
@@ -138,7 +138,7 @@ internal static partial class GhostSkins {
     }
 
     /// <summary>The bones of a pose, each from the rest pose to the world round the anchor. False: not a number in it.</summary>
-    internal static bool GhostSkinBonesOf(GhostSkinMesh mesh, List<GhostSkin> skins, Vector3 anchor, out Matrix4x4[] bones) {
+    internal static bool GhostSkinBonesOf(GhostSkinMesh mesh, IReadOnlyList<GhostSkin> skins, Vector3 anchor, out Matrix4x4[] bones) {
         bones = new Matrix4x4[mesh.Bones.Length];
         Span<Matrix4x4> toWorld = stackalloc Matrix4x4[skins.Count];
         for(var h = 0; h < skins.Count; h++) {

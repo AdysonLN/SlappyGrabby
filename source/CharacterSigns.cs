@@ -293,10 +293,9 @@ internal sealed partial class Signs {
     }
 }
 
-internal sealed class SignsWindow(Signs signs, SignSelection selection, PairEmotes pairEmotes, Settings mainConfig, OptionsWindow optionsWindow,
-    Func<bool> IsDev, Action Save, SignsWindow.Bar bar, SignsWindow.Edits edits) : CharacterListWindow("Signs###GrabbySlappySigns") {
+internal sealed class SignsWindow(Signs signs, SignSelection selection, PairEmotes pairEmotes, Settings mainConfig, Func<float, bool> emoteSwitch,
+    Func<bool> IsDev, Action Save, SignsWindow.Bar bar, SignEdits edits) : CharacterListWindow("Signs###GrabbySlappySigns") {
     internal sealed record Bar(Func<bool> Dragging, Func<string, bool> Source);
-    internal sealed record Edits(Func<Gesture, bool> Has, Action<Gesture> Reset);
 
     private bool pairs;
     private string gestureSearch = string.Empty, pairSearch = string.Empty;
@@ -407,7 +406,7 @@ internal sealed class SignsWindow(Signs signs, SignSelection selection, PairEmot
         var listTop = ImGui.GetCursorPosY();
         if(ImGui.BeginChild(pairs ? "##pairlist" : "##signlist", new Vector2(wide, ListHeight()), false)) {
             if(filtered) ImGui.SetScrollY(0);
-            if(pairs) pairEmotes.DrawDuoMenu(size, query, optionsWindow, config, IsDev());
+            if(pairs) pairEmotes.DrawDuoMenu(size, query, emoteSwitch, IsDev());
             else {
                 Group("One hand", FontAwesomeIcon.HandPointer, Gesture.Wave, Gesture.MiddleFinger);
                 Group("Two hands", FontAwesomeIcon.Hands, Gesture.Heart, Gesture.Prayer);

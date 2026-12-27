@@ -39,7 +39,7 @@ internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Lea
     Func<bool> fighting, PhoneFaces phoneFaces, SignSelection signSelection, WornFace wornFace, HeldFaces heldFaces,
     PhoneMouse phoneMouse, PhoneCollision phoneCollision, PhoneCamera phoneCamera, PhoneShape phoneShape, PhoneLight phoneLight, PhoneCaption phoneCaption, PhoneControls controls,
     Func<nint, RemotePlayer?> RemoteFor, Func<System.Text.Json.JsonElement, string, int, int> Int, Action Save,
-    Action dropLeash, Action makeRoom, Action swapHand, Action EndSignDrag, Func<bool> signGizmoBusy, Func<bool> settingsOpen) {
+    Action dropLeash, Action makeRoom, Action swapHand, SignEdits signEdits, MouseOwner mouseOwner, Func<bool> settingsOpen) {
     // which hand holds the phone: the left (the right holds leash handles) - or the right, mirrored (yours: as set; a
     // pair's: as their plugin says)
     internal int SideOf(nint actor) =>
@@ -59,6 +59,8 @@ internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Lea
     internal bool IsOut => phoneUse != PhoneUse.Away;
     internal int Mode => phoneCam;
     internal bool SelfieUp => IsOut && phoneCam == 0;
+    /// <summary>The hand it's in, while it's out.</summary>
+    internal int? TakenHand => IsOut ? HandSide : null;
 
     internal PhonePose MyPose => phoneCam switch {
         0 => config.PhoneSelfie, 1 => config.PhoneBack,
@@ -143,7 +145,7 @@ internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Lea
 
     internal void PutAway() {
         if(!IsOut) return;
-        EndSignDrag();
+        signEdits.SignOver();
         SaveStickLength();
         phoneFaces.Forget();
         phoneUse = PhoneUse.Away;
@@ -249,13 +251,13 @@ internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Lea
     /// <summary>Every frame (UI): the camera held as the phone's, where the phone is, you turned to it.</summary>
     internal unsafe void Update() {
         var selfie = IsOut && WantedMode == 0;
-        phoneMouse.KeepRight(selfie && !signGizmoBusy());   // (a sign's handle under the mouse: the right button's its own)
+        phoneMouse.KeepRight(selfie && !mouseOwner.BlocksGrab);   // (a sign's handle under the mouse: the right button's its own)
         phoneShape.ScreenIs(ImGui.GetIO().DisplaySize);
         // (and a right click there swaps the phone's hand - not over the plugin's own windows, nor with the grab keys
         // held: that's a grab with your right hand)
         var rightClicks = phoneMouse.TakeRightClicks();
         if(IsOut) FreePhoneHand();   // (nothing's held in the hand the phone's in)
-        if(rightClicks > 0 && selfie && CanSwap && !signGizmoBusy() && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !keys.Down(config.Key) && !keys.Down(config.GroupKey)) swapHand();
+        if(rightClicks > 0 && selfie && CanSwap && !mouseOwner.BlocksGrab && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !keys.Down(config.Key) && !keys.Down(config.GroupKey)) swapHand();
         if(IsOut && (Objects.LocalPlayer == null || BetweenAreas || Client.IsGPosing)) PutAway();
         phoneCollision.Set(IsOut);   // (nothing in the camera's way while the phone's out - PhoneCollision.cs)
         if(!IsOut) { GiveCameraBack(); phoneLight.Off(); return; }
@@ -399,7 +401,7 @@ internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Lea
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
         var camera = manager != null ? manager->GetActiveCamera() : null;
         keys.Claim(config.PhoneAimKey);   // (in Selfie: the aim key's own - the other keys on it off)
-        var aimDown = !signGizmoBusy() && (controls.StickHeld || config.PhoneAimKey != 0 && keys.Capturing == 0 && keys.Down(config.PhoneAimKey));
+        var aimDown = !mouseOwner.BlocksGrab && (controls.StickHeld || config.PhoneAimKey != 0 && keys.Capturing == 0 && keys.Down(config.PhoneAimKey));
         if(!selfieStarted) StartSelfie(aimDown);
         SelfieAimKey(camera, aimDown);
         phoneCamera.LimitSelfiePitch(camera, selfieAiming, selfieAimHoldPitch, selfieAimPitch);
@@ -691,9 +693,7 @@ internal sealed partial class PhoneBodies {
 internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCamera phoneCamera, PhoneShape phoneShape, PhoneBodies phoneBodies,
     Scene scene, Holds handHolds, HandPoser handPoser, PlacedHands placedHands, LeashArms leashArms, SkinNow skinNow, PropModels propModels,
     Crouching crouching, Kissing kissing, Stances stances, Tits tits, Oral oral, Faces faces, Dictionary<string, RemotePlayer> remotes,
-    Func<nint, RemotePlayer?> RemoteFor, Func<nint, Holds.Slots, bool> HandsAfterKissFor,
-    Func<Body, nint, int, hkQsTransformf, hkQsTransformf> StartAfterHands,
-    Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberAfterHands, Action<nint, int, int, int, int> ClaimArm) {
+    Func<nint, RemotePlayer?> RemoteFor, LiveHands liveHands, HandFrame handFrame) {
     private const float PhoneThick = 0.0095f, PhoneSkinGap = 0.004f;
     private const float PhoneLensUp = .066f;   // (the lens in the phone's screen: this far up from its middle)
     private Vector4? ownArmMove;               // (yours in your own shot: moved this much off where it really is - solved / as shown)
@@ -1011,7 +1011,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             // (the body lowered or turned by the hands: the arm from where that has its shoulder)
-            var start = StartAfterHands(body, actor, index, *bone);
+            var start = handFrame.StartAfterHands(body, actor, index, *bone);
             *bone = start;
             work.Starts[index] = start;
         }
@@ -1605,7 +1605,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            RememberAfterHands(body, actor, index, start, *bone, touched.Contains(index));
+            handFrame.RememberAfterHands(body, actor, index, start, *bone, touched.Contains(index));
         }
         ByAddress.MakeRoom(phoneMoved, 64, actor);
         // Props still need this set. Reuse the holder's previous one for the next arm.
@@ -1613,7 +1613,13 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         phoneMoved[actor] = (renderFrame, touched);
         // JointLimits rotates unclaimed shoulders again later in this frame.
         // Reserve only this solved chain, leaving the free arm for the sign.
-        if(work.LiveSelfie && phoneCamera.OnPhone && config.PhoneHideHand) ClaimArm(actor, work.Collar, upper, fore, hand);
+        if(work.LiveSelfie && phoneCamera.OnPhone && config.PhoneHideHand) {
+            var claimed = handFrame.Claim(actor);
+            if(work.Collar >= 0) claimed.Add(work.Collar);
+            claimed.Add(upper);
+            claimed.Add(fore);
+            claimed.Add(hand);
+        }
     }
 
     private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> phoneMoved = ByAddress.Map<(int Frame, HashSet<int> Bones)>();                          // (what someone's phone posed this frame)
@@ -1632,10 +1638,10 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
     /// <summary>(After the phones) a bone's start: as a phone has just posed it - put back to the game's, the face was turned
     /// off the lens again and the arm came off a turned back.</summary>
     internal hkQsTransformf StartAfterPhone(Body body, nint who, int index, hkQsTransformf current) =>
-        PhoneMoved(who, index) ? current : StartAfterHands(body, who, index, current);
+        PhoneMoved(who, index) ? current : handFrame.StartAfterHands(body, who, index, current);
 
     internal void RememberAfterPhone(Body body, nint who, int index, hkQsTransformf start, hkQsTransformf result, bool touched) {
-        if(!PhoneMoved(who, index)) { RememberAfterHands(body, who, index, start, result, touched); return; }
+        if(!PhoneMoved(who, index)) { handFrame.RememberAfterHands(body, who, index, start, result, touched); return; }
         // (the game's under it as the phone had it)
         if(touched && body.Last.TryGetValue(index, out var had) && had.Valid) body.Last[index] = new Written { Valid = true, Base = had.Base, Result = result };
     }

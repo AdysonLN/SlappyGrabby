@@ -175,10 +175,9 @@ internal static unsafe partial class Program {
         h["RpLoose"] = false;
         h.Put("standIns.ours", toys.SelectMany((t, i) => new object[] { new object[] { me, Slots + i },
             Headless.New("StandIns+StandIn", ("Address", t.Who.Address), ("Stage", 2), ("FileChecked", true), ("DrawnAt", DateTime.UtcNow)) }).ToArray());
-        ((IDictionary)h.Get("penisShown")!)[me] = true;
-        ((IDictionary)h.Get("measuring")!)[me] = (byte)0;   // (its models aren't looked for: there are none)
         Phase();
         Dress();
+        h.Put("measuredFrom", me, new object[] { h.Call("looks.Look", me, 0UL)!, 0f, true, 0u, 0UL });   // (the made-up skin has no model files)
     }
     private static void Phase() => Headless.Dll.GetType("GrabbySlappy.Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
 
@@ -189,6 +188,12 @@ internal static unsafe partial class Program {
         for(var i = 0; i < 20 && !(There().Contains(me) && (bool)Of(There()[me]!, "Done")!); i++) { h.Call("TidySkins"); skins.GetType().GetMethod("Ask", Headless.Any)!.Invoke(skins, [me, false]); }
         var cloud = There()[me]!;
         var (bones, points) = ((IList)Of(cloud, "BoneNames")!, (IList)Of(cloud, "Vertices")!);
+        // (no model files, so no outfit to take the bones at rest from: straight from the body's own)
+        var rest = (Dictionary<string, (Vector3, Quaternion, Vector3)>)Of(cloud, "Rest")!;
+        var rig = h.Call("FindRig", Pointer.Box(Body.Pose->Skeleton, typeof(hkaSkeleton*)), true)!;
+        foreach(var bone in (Array)rig.GetType().GetProperty("Rest", Headless.Any)!.GetValue(rig)!)
+            rest[(string)Prop(bone!, "Name")] = ((Vector3, Quaternion, Vector3))Prop(bone!, "Model");
+        static object Prop(object on, string name) => on.GetType().GetProperty(name, Headless.Any)!.GetValue(on)!;
         foreach(var bone in new[] { "iv_ochinko_a", "iv_ochinko_b", "iv_ochinko_c", "iv_ochinko_d", "iv_ochinko_e", "iv_ochinko_f", "j_mune_l", "j_mune_r" }) bones.Add(bone);
         void Point(Vector3 at, Vector3 normal, int bone, int next, float share, string kind, float t, string part) => points.Add(Headless.New("SkinVertex", ("Rest", at), ("RestNormal", normal),
             ("Bones", new[] { bone, next }), ("Weights", new[] { 1 - share, share }), ("Kind", Enum.Parse(Headless.Dll.GetType("GrabbySlappy.ZoneKind")!, kind)), ("T", t), ("Chain", kind == "Penis" ? 0 : -1), ("PartBone", part), ("Index", points.Count)));

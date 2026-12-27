@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // test copy, an NPC), or your own with nobody targeted - playing with them: squeezing, rolling them round, pulling them
 // out, lifting and letting them bounce - one of those, or each in turn (picked on its row in the DPS window). Grabs like any other: the pulls go to
 // your pairs with your hands, and theirs need Touch on for you, as any grab does.
-internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Scene scene, Holds holds, BreastShape shape, BreastGrips grips,
+internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Scene scene, Holds holds, BreastShape shape, HandGrips grips, HandGrabs handGrabs, Springs springs,
     PropDoings propDoings, Jets jets, Climaxes climaxes, Sequence sequence, GrabbedBreasts grabbed, Names names, DpsActors dpsActors,
     Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
     GrabTits.People people, GrabTits.Permissions consents, Action Save, Func<bool> notHere, Func<bool> IsDev) {
@@ -165,7 +165,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
             // (the skin point the first lands on: the front of that breast - the other's the same, mirrored; none yet: a moment more)
             var found = shape.GrabTitsFrontVertex(who, 0, out _, out var vertex);
             if(!found && now - grabTitsAt < 3) return;
-            if(!grips.TryStartHands(targetL, targetR, null, found ? vertex : -1)) {
+            if(!handGrabs.TryStartHands(targetL, targetR, null, found ? vertex : -1)) {
                 if(now - grabTitsAt > 0.5) { Say($"[Slappy & Grabby] {(who == me ? "your" : people.NameOf(who) + "'s")} breasts are out of reach."); StopGrabTits("out of reach."); }
                 return;
             }
@@ -179,7 +179,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
                 var found = shape.GrabTitsFrontVertex(who, 0, out var cloud, out var vertex);
                 if(!found && now - grabTitsAt < 3) continue;
                 if(found && breast == 1 && cloud != null) vertex = MirroredVertex(cloud, vertex);
-                if(!grips.TryStartHands(breast == 0 ? targetL : targetR, null, side, vertex)) {
+                if(!handGrabs.TryStartHands(breast == 0 ? targetL : targetR, null, side, vertex)) {
                     if(now - grabTitsAt > 0.5 && !grabTitsPlaced) { Say($"[Slappy & Grabby] {(who == me ? "your" : people.NameOf(who) + "'s")} breasts are out of reach."); StopGrabTits("out of reach."); return; }
                     continue;
                 }
@@ -195,13 +195,10 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
             if(hold.Away) continue;
             // what the hand does to it now (model space: X the body's left, Y up; out: the way the breast faces)
             var (pull, squeeze) = GrabTitsNow(now, breast, SafeNormal(t.Outward, Vector3.UnitZ));
-            var spring = grips.SpringFor(BodyFor(who), zone);
-            spring.Held = true;
+            var spring = springs.Of(BodyFor(who), zone);
             // (a grab gives a breast only about 0.43 of the pull asked: asked for more, so it really moves)
-            var (offset, turn) = GrabRules.GrabTargets(spring.Zone, pull * 2.3f, t.Outward, t.SpinAxis, t.Size, grips.Strength() * MathF.Max(config.PullLimit, 3f), t.Lever);
-            spring.OffsetTarget = offset;
-            spring.TurnTarget = turn;
-            spring.BulgeTarget = -spring.Zone.Squeeze * grips.Strength() * config.GrabSqueeze * squeeze;
+            var (offset, turn) = GrabRules.GrabTargets(spring.Zone, pull * 2.3f, t.Outward, t.SpinAxis, t.Size, GrabMath.Strength(config) * MathF.Max(config.PullLimit, 3f), t.Lever);
+            spring.Hold(offset, turn, -spring.Zone.Squeeze * GrabMath.Strength(config) * config.GrabSqueeze * squeeze);
         }
         if(placed > 0) grabTitsPlaced = true;
     }
@@ -406,7 +403,7 @@ internal sealed partial class BreastShape {
 
     internal static int GrabTitsZone(int side) {
         for(var i = 0; i < ZoneDef.All.Length; i++)
-            if(ZoneDef.All[i].Kind == ZoneKind.Breasts && SideOf(i) == side) return i;
+            if(ZoneDef.All[i].Kind == ZoneKind.Breasts && GrabMath.SideOf(i) == side) return i;
         return -1;
     }
 }

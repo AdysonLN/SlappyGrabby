@@ -14,10 +14,14 @@ internal readonly unsafe struct StanceReach {
     private readonly PoseView pose;
     private readonly ReachRig rig;
     private readonly MotionTransform[] model;
+    private readonly int count;
     private readonly (bool Left, int[] Bones)? leave;
 
-    private StanceReach(Body body, PoseView pose, ReachRig rig, MotionTransform[] model, (bool Left, int[] Bones)? leave) =>
-        (this.body, this.pose, this.rig, this.model, this.leave) = (body, pose, rig, model, leave);
+    private StanceReach(Body body, PoseView pose, ReachRig rig, MotionTransform[] model, (bool Left, int[] Bones)? leave, bool trial) {
+        count = pose.Skeleton->Bones.Length;
+        (this.body, this.rig, this.model, this.leave) = (body, rig, model, leave);
+        this.pose = trial ? default : pose;
+    }
 
     internal static MotionTransform Transform(in hkQsTransformf bone) => new(ToVector(bone.Translation), TurnOf(bone), ToVector(bone.Scale));
 
@@ -30,7 +34,12 @@ internal readonly unsafe struct StanceReach {
         return start;
     }
 
-    internal static StanceReach Read(Body body, PoseView pose, ref MotionTransform[] scratch) {
+    internal static StanceReach Read(Body body, PoseView pose, ref MotionTransform[] scratch) => ReadPose(body, pose, ref scratch, false);
+
+    // A search can take several frames. Keep only the numbers, never the game's pose.
+    internal static StanceReach Trial(Body body, PoseView pose, ref MotionTransform[] scratch) => ReadPose(body, pose, ref scratch, true);
+
+    private static StanceReach ReadPose(Body body, PoseView pose, ref MotionTransform[] scratch, bool trial) {
         if(pose.None || pose.Skeleton == null) return default;
         var skeleton = pose.Skeleton;
         var count = skeleton->Bones.Length;
@@ -41,7 +50,12 @@ internal readonly unsafe struct StanceReach {
         if(rig.MissingBone != null) return default;
         if(scratch.Length < count) scratch = new MotionTransform[count];
         for(var i = 0; i < count; i++) {
-            if(pose.Copied || pose.ModelInSync != 0) scratch[i] = Transform(pose.ModelPose[i]);
+            if(trial) {
+                var current = pose.ModelPose[i];
+                // As in StartBone, leave this frame's other work in place.
+                scratch[i] = Transform(body.Last.TryGetValue(i, out var last) && last.Valid && last.Frame != renderFrame
+                    ? StartOf(body, i, current) : current);
+            } else if(pose.Copied || pose.ModelInSync != 0) scratch[i] = Transform(pose.ModelPose[i]);
             else {
                 var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
                 if(bone == null) return default;
@@ -54,9 +68,9 @@ internal readonly unsafe struct StanceReach {
         var left = Foot(pose, scratch, names["j_asi_d_l"], names.GetValueOrDefault("j_asi_e_l", -1));
         var right = Foot(pose, scratch, names["j_asi_d_r"], names.GetValueOrDefault("j_asi_e_r", -1));
         if(!left && !right) return default;
-        if(left && right) return new(body, pose, rig, scratch, null);
+        if(left && right) return new(body, pose, rig, scratch, null, trial);
         var thigh = names[left ? "j_asi_a_r" : "j_asi_a_l"];
-        return new(body, pose, rig, scratch, (!left, Subtree(body, pose, thigh)));
+        return new(body, pose, rig, scratch, (!left, Subtree(body, pose, thigh)), trial);
     }
 
     private static bool Foot(PoseView pose, MotionTransform[] model, int ankle, int toe) {
@@ -78,7 +92,7 @@ internal readonly unsafe struct StanceReach {
     }
 
     internal ReachFrame Frame(MotionTransform root, float unit, FootTarget? left = null, FootTarget? right = null) =>
-        rig == null ? default : new(rig, model.AsSpan(0, pose.Skeleton->Bones.Length), root, unit) {
+        rig == null ? default : new(rig, model.AsSpan(0, count), root, unit) {
             Left = leave?.Left == true ? null : left, Right = leave?.Left == false ? null : right
         };
 

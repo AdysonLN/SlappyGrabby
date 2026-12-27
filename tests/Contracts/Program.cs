@@ -50,6 +50,7 @@ internal static class Program {
         var source = Path.Combine(Here, "..", "..", "source");
         var writeSettings = args is ["settings"];
         Headless.Load(args.Length > 0 && !writeSettings ? args[0] : Path.Combine(source, "bin", "Debug", "GrabbySlappy.dll"));
+        if(args is [_, "skin", var cases]) { Hover.RaceSpots(cases, Check); return failed; }
         if(writeSettings) { SettingsNames.Run(Here, source, true, Check); return failed; }
         var now = Collect(source);
         Check("every setting gone for by its name is there", now["names"].Where(n => n.Value == Contract.NoSuch).Select(n => n.Key).ToArray(), $"{now["names"].Count} names");
@@ -74,6 +75,10 @@ internal static class Program {
         Gone.Run(Check);
         Unheld.Run(Check);
         Hover.Run(Check);
+        ReadAgain.Run(Check);
+        ReadFails.Run(Check);
+        ModelLocked.Run(Check);
+        ShaftKept.Run(Check);
         OwnActor.Run(Check);
         ActorsOwn.Run(Check);
         SettingsNames.Run(Here, source, false, Check);
@@ -95,14 +100,15 @@ internal static class Program {
     private static void Commands() {
         var h = Headless.Start();
         var wrong = new List<string>();
+        var tiles = h.TileCommands();
         foreach(var id in "hold carry tail kiss hug leash fight phone dangle balloon face signs props status".Split(' ')) {
             var words = id switch { "kiss" => "kiss target", "face" => "faces", _ => id };
-            if(!Equals(h.Call("settingsWindow.TileCommand", id), "/slappy " + words)) wrong.Add(id);
+            if(tiles.GetValueOrDefault(id) != "/slappy " + words) wrong.Add(id);
         }
         foreach(var bottom in new[] { false, true })
             foreach(var spot in "pussy butthole mouth lhand rhand tits".Split(' ')) {
                 var which = (int)h.Call("DpsWord|dpsCommands.DpsWord", spot)!;
-                if(which < 0 || !Equals(h.Call("settingsWindow.DpsCommandText", which, bottom), $"/slappy {(bottom ? "bot" : "top")} {spot}")) wrong.Add(spot);
+                if(which < 0 || !Equals(h.Call("DpsCommandText", which, bottom), $"/slappy {(bottom ? "bot" : "top")} {spot}")) wrong.Add(spot);
             }
         Check("the tiles show their commands, giving and receiving too", wrong, "so they do");
 

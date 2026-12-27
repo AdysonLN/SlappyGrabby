@@ -398,6 +398,33 @@ internal static unsafe partial class Program {
             found += $" {Wrist(0)} {Wrist(1)}";
             return (found == "1 -1 1 -1" && (int)Call("WristSkin", Headless.New("SkinCloud"), 0)! == -1, found);
         });
+        Case("flipping the palms measures the other face of both hands on the same skin", () => {
+            var skin = Headless.New("SkinCloud", ("Done", true));
+            var rest = (IDictionary)Headless.Field(skin.GetType(), "Rest")!.GetValue(skin)!;
+            var hands = (IList[])Headless.Field(skin.GetType(), "Hand")!.GetValue(skin)!;
+            void Joint(string name, Vector3 point) => rest[name] = (point, Quaternion.Identity, Vector3.One);
+            // With the same joints on both sides, the two palms face opposite ways.
+            for(var side = 0; side < 2; side++) {
+                var s = side == 0 ? "l" : "r";
+                Joint($"j_te_{s}", default);
+                Joint($"j_naka_a_{s}", new(.1f, 0, 0));
+                Joint($"j_hito_a_{s}", new(.1f, .02f, 0));
+                Joint($"j_ko_a_{s}", new(.1f, -.02f, 0));
+                foreach(var z in new[] { .01f, -.02f })
+                    for(var i = 0; i < 5; i++)
+                        hands[side].Add(Headless.New("HandPoint", ("Top", $"j_te_{s}"), ("Rest", new Vector3(.05f + i * .005f, 0, z))));
+            }
+            (float, float) Depths(bool flipped) {
+                h.Setting("FlipPalm", flipped);
+                return ((float)Call("PalmDepth", Me.Address, 0)!, (float)Call("PalmDepth", Me.Address, 1)!);
+            }
+            var skins = (IDictionary)h.Get("skins.there")!;
+            skins[Me.Address] = skin;
+            try {
+                var found = (Depths(false), Depths(true), Depths(false));
+                return (found == ((.01f, .02f), (.02f, .01f), (.01f, .02f)), found);
+            } finally { skins.Remove(Me.Address); h.Setting("FlipPalm", false); }
+        });
         Case("what was written on a pose: there till another skeleton's is at its place (core-25)", () => {
             var p = new Place(8).Make(Chain(1, 0, "a", "b"));
             Phase();
@@ -511,15 +538,16 @@ internal static unsafe partial class Program {
             Call("BoneUpdate");
             Call("Follow", there);
             Call("BoneUpdate");
-            Call("StepAndApply");
+            Call("springs.Step");
             var kept = bodies.Contains(there);
             Call("BoneUpdate");
-            Call("StepAndApply");
+            Call("springs.Step");
             return (kept && !bodies.Contains(there), kept);
         });
 
         // ---- where a skin is now (source/SkinNow.cs). Its bones rest at 0, so a point on one is where the bone is
         Headless.Asked(typeof(hkaPose), "GetSyncedPoseModelSpace", (nint)(delegate* unmanaged<hkaPose*, nint>)&ModelBones);
+        ChainConstraints();
         var at = Vector3.Zero;
         (nint Who, Place Body, Place Hung, object Skin) Skinned() {
             var (p, hung) = (new Place(8).Make(new("j_kosi", -1, at, Quaternion.Identity), new("j_te_l", 0, at, Quaternion.Identity)),

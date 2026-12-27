@@ -31,7 +31,7 @@ internal readonly record struct PlacedPose(Vector3 Elbow, Quaternion Collar, Vec
 
 /// <summary>A hand moved by its handle - a sign's, a toy's: the hand goes just where it's put and turned just as it's turned; the
 /// elbow, the collarbone and the upper body go with it (HandPlace.cs has where).</summary>
-internal sealed class PlacedHands(Plugin old) {
+internal sealed class PlacedHands(HandFrame handFrame, Action<nint, HashSet<int>> NoteLowered) {
     // The game poses bodies sixty times a second, whatever the screen draws. What's only for others to see, or hangs on a
     // body, is moved on at that pace too.
     internal bool tick60 = true;
@@ -133,7 +133,7 @@ internal sealed class PlacedHands(Plugin old) {
     /// <summary>What an arm's pose moved, noted for what comes after it this frame: the arm's its own, the rest of the body turned
     /// under it - the other hand starts from there.</summary>
     internal unsafe void NotePlaced(nint actor, Body body, hkaPose* pose, int top, HashSet<int> touched, bool turned) {
-        if(!old.handsPosedNow.TryGetValue(actor, out var posedNow)) old.handsPosedNow[actor] = posedNow = new HashSet<int>();
+        var posedNow = handFrame.Claim(actor);
         if(!turned) { posedNow.UnionWith(touched); return; }
         NoteLowered(actor, touched);
         foreach(var index in Subtree(body, pose, top)) if(touched.Contains(index)) posedNow.Add(index);

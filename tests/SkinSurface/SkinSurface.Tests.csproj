@@ -1,15 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
-	<!-- Offline checks of the skin's surface (source/SkinSurface.cs) on meshes made in code: dotnet run. -->
+	<!-- The parallel runner needs a project per suite. APE owns the checks and reports their failures. -->
 	<PropertyGroup>
-		<OutputType>Exe</OutputType>
 		<TargetFramework>net10.0</TargetFramework>
-		<Nullable>enable</Nullable>
-		<LangVersion>latest</LangVersion>
-		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
-		<AssemblyName>SkinSurface.Tests</AssemblyName>
+		<ApeTests>$(MSBuildThisFileDirectory)..\..\Ape\Ape.Tests\Ape.Tests.csproj</ApeTests>
+		<RunCommand>dotnet</RunCommand>
+		<RunArguments>run --no-build --configuration $(Configuration) --project "$(ApeTests)" -- skintests</RunArguments>
 	</PropertyGroup>
 	<ItemGroup>
-		<Compile Include="..\..\source\SkinSurface.cs" Link="SkinSurface.cs"/>
-		<Compile Include="..\..\source\HandWay.cs" Link="HandWay.cs"/>
+		<ProjectReference Include="$(ApeTests)" ReferenceOutputAssembly="false"/>
 	</ItemGroup>
 </Project>

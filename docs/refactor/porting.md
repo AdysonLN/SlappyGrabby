@@ -168,7 +168,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Settings | `Settings`, `SettingsStore`, `Migrations` |
 | Who is there, what is kept of them | `Presence`, `PresenceCopies`, `PresenceIdents`, `ByAddress`, `Skeletons`, `OwnObjects` (the rules), `OwnObjectsGame` (makes and deletes our characters, loose models and the phone's light), `LooseModels` (which loose models there are, taken out of `RpWeapon`), `FirstTouch` |
 | Bones | `SkeletonBones` (found and read), `SkeletonBodies` (each one's record, who is followed), `SkeletonMoves` (moved with all that hangs on them), all of the class `Skeletons` |
-| Skins | `SkinLibrary`, `SkinReading`, `SkinSurfaces`, `SkinBaseHands` (all the class `SkinLibrary`), `CreatureSkins` (minions, a class of its own), `SkinCloud`, `SkinKeeper` (how long, whose turn), `ModelShelf` (models just read), `WornLooks` (who is looked at when), `SkinNow` (where a skin is in this frame, out of `SkinTrack`) |
+| Skins | `SkinLibrary`, `SkinReading`, `SkinSurfaces`, `SkinBaseHands` (all the class `SkinLibrary`), `CreatureSkins` (minions, a class of its own), `SkinCloud`, `SkinKeeper` (how long, whose turn), `WornLooks` (who is looked at when), `ModPaths` (what Penumbra says of the files), `SkinRaces` (`RaceDeformer.cs`, only for pairs and saved spots), `SkinNow` (where a skin is in this frame, out of `SkinTrack`) |
 | Who is with whom | `Scene`, `DpsLinks` (every DPS going), `SceneFacts` (strokes, kisses, mouths, carries, whose legs are held, which bones the hands posed) |
 | Actors of yours | `ActorLooks` (with `McdfLook`, `McdfReader`), `ActorAnimations`, `ActorPlugins` (their calls to Penumbra, Glamourer and Customize+), all out of `Actors` |
 | Others' real characters held in place on your screen | `HeldPlayers`, a class of its own now |
@@ -181,13 +181,13 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Crouching | No new file: `Crouch.cs` is the class `Crouching`. What it asks of other features went to `Frame.cs`, what it does to the legs to `Stances` (`KissLegs.cs`) |
 | Legs, down to a spot or by the wheel | `Stances` (`KissLegs.cs`) as before, but APE works them out: `StanceReach.cs`, `Ape.Posing.BodyReach`. A change to how somebody squats or kneels upstream has to be said in what is asked of APE |
 | Mouths and holes | `MouthSounds`, `PosedBones` (bones posed over the game's). `MouthFace.cs` is the class `OpenMouths`, `HoleOpen.cs` is `OpenHoles`, `HoleFit.cs` is `HoleFits` |
-| Hands on something | No new file: `Hands.cs` has `Holds`, `Acting` and `HandHold` with its parts |
+| Hands on something | `Hands.cs` has `Holds`, `Acting` and `HandHold` with its parts, and the classes that plan, begin and pose them (5.100 in `architecture.md`) |
 | Actors' own settings | No new file: `GposeProfiles.cs` is the class `ActorSettings` |
 | Commands | `CommandTable` (the words), `Commands.cs` (what they do) |
 | Stand-ins | `StandInFrame` (one found, shown, faded and put somewhere), `StandInBones` (its bones) |
 | A DPS's spots and bend | `HoleSpots`, `SpotDefaults`; `DpsBend` (the class `DpsBender`), `ShaftAfter`, `ShaftPath`, `ShaftBones`, `DpsRecording`. `DpsProp.cs` is the class `TestToy`; `StandInBones` is out of it |
 | The toy remote's toys on bodies | `RemoteToyModels`. `RemoteToyProps.cs` is the class `ToysOnBodies` |
-| A mouth brought to a spot | `Leaning` (out of `Kiss.cs`), `LegSolver` (out of `KissLegs.cs`) |
+| A mouth brought to a spot | `Leaning` (out of `Kiss.cs`), `Stances` and `KissShape` (`KissLegs.cs`). APE works the legs out |
 | Voices and a DPS's sounds | `Voices`, `MoanVoice`, `VoiceTakes`, `RecordedSounds` (four old files, renamed), `Tally`, `DpsSoundRows`, `ClimaxTimes`. `DpsSounds.cs` and `Plaps.cs` are classes of those names |
 | An elbow dragged | `ElbowPulls`, with `ArmJoints` |
 | Handles on the screen, fingers in a shape | `HandleScreen`, `HandleLens`; static: `FingerShape`, `BoneShape` |
@@ -205,6 +205,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Bodies as drawn | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots`, `SoftLog` |
 | Parts of features | `StandardMovement`, `SharedClimax`, `FightSparring`, `SyncMessages`, `SlapQueue` |
 | What other plugins can call | `IpcGates`. `IpcFields.cs` has a static class of that name beside `Plugin`'s lists |
+| What a call from another plugin does | `GposeLinks`, `GposeActors`, `ExternalTiming`, `DpsLive.cs`, `SceneAlignPoints.cs`, `HeartRequests.cs`. `Ipc` only translates |
 | Statuses over names (#109) | `CharacterStatus`, `StatusLine` |
 | Support log (#115) | `SupportLog`, `LogLine`, `ActionWatch`, `SupportSettings`, and `Doings`, a part of `Plugin` |
 | Less garbage, measuring | `Spare`, `PoseFile`, `PoseRecord` |
@@ -225,6 +226,26 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Shafts | `Shafts` (`PenisSoft.cs`), `PenisModes`, `ShaftTips`, `ShaftTipPick`, `MeasuredTips`, `PatHands` |
 | Climaxes | `Climaxes` (`Climax.cs`, `ReceiverClimax.cs`, `SoloClimax.cs`), `ClimaxHearts` (`ClimaxHeart.cs`; `GposeHeart.cs` is gone into it), `ShaftOpening`; `Sequence` (`TimelineSequence.cs`), `TimelineRecorder` (`TimelineRec.cs`), `ClimaxCapture`, `FaceCapture` |
 | Breasts | `Tits`, `BreastShape` (`Tits.cs`), `GrabTits`, `GrabbedBreasts` (`GrabTits.cs`), `MilkKey`. The spot's numbers: `SpotDefaults.cs` |
+| Grabbing, picking, slaps | `Grabbing`, `GrabCircles`, `GrabMesh`, `SlapImpacts`, `GrabMath`, `MouseOwner`, `HandPreview`, `HandleGhost`, `FreeArms` (`FreeElbow.cs`). `Strength` is `GrabMath.Strength(config)`, `ToModel` is `GrabMath.ToModel` |
+| Springs, hair, ears, tails | `Springs` (`Bodies.cs`), `LooseChains`. `SpringFor` is `springs.Of`; a spring's fields are methods now: `Hold`, `Pull`, `Grab`, `LetGo` |
+| Leaning, swaying | `StandingBody`, `LeanStep`, `SurfaceBody.cs`. The bend search and the legs of `LeanMath` are APE's |
+| Hands on tables and walls | `Leans`, `LeanHand`, `LeanPicker`, `LeanPlans`, `LeanPoses`, `LeanPreview`, `LeanHandles`, `LeanFrame` (`SurfaceHands.cs`), `LeanAgain`; feet and knees: `LegHandles` |
+| Picking on the skin, landing on it | `SkinPicker`, `SkinLanding`, `SkinPoints`. `SkinSurface.cs` and `HandWay.cs` are APE's now |
+| Holding hands, following, tail | `HandInHand`, `HoldHandsKey`, `Following`, `WalkSync`, `TailDrag`. `UpdateWalkWithPair` is `Following.Tick` |
+| A sign's hands moved | `SignEdits`, `SignHandles` (`SignEdit.cs`) |
+| A hand's DPS | `HandDps`, `DpsFingers`, `HandDpsEdit` |
+| Actors, GPose | `Actors`, `ActorsPanel`, `GposeSession`, `PoseExport`. `GposeActions.cs` is gone: each feature carries itself over |
+| Leash by mouse, undressing | `LeashMouse`, `SkinSpotPicker`, `Undressing`, `UndressControls` |
+| Kissing legs | `Stances`, `KissShape`; `LegSolver` is gone, APE bends the legs |
+| Reading a model | `MdlReader` and `ModelShelf` are gone. An upstream change to how a model is read goes into APE's reader, or into what `SkinReading.cs` makes of an outfit |
+| A spot of skin that is saved or sent | `SkinVertex.WireRest`, not `Rest` |
+| Hand lock, mirror | `HandModes` |
+| Which hand, a grab begun, hands posed | `HandPlans`, `HandGrips`, `HandGrabs`; `LiveHands`, `HandReach`, `HandFrame`, `HandOverlay`, all in `Hands.cs` |
+| Slaps, resting hands, a held shaft | `SlapSwing`, `SlapBack`, `RestingHands` (`DpsRestHands.cs`), `StrokeFollow` |
+| What was in `Interaction.cs` | `Target`, `Press`, `Grabbing`, `GrabCircles`, `GrabMesh`, `GrabMath`, `SlapImpacts`, a file each. What is `Plugin`'s own is still there |
+| The settings window and its DPS pages | `OptionsWindow` (no longer in `Plugin`), `DpsPages`, `DpsShaftPage`, `DpsSpotPage`, `DpsPosePage`, `UndressPage`, `FaceRows` |
+| Letting go of everything | `LetGoOfAll`: a `letGo.Add` line in `Plugin`'s constructor. `LetGoOfEverything(why)` is `letGo.Now(why)` |
+| A key that acts once at a press, `xKeyWasDown` | `keys.Pressed(KeyList.X)` |
 | Notes of modes, count of pairs | `StatusNotes`, `ServerInfoBar` |
 | Signs | `Signs` (`HandSigns.cs`, `CharacterSigns.cs`, `SocialSigns.cs`, `SignFaces.cs`), `SignSelection`, `SignsWindow` |
 | Leading, leashes, balloons | `Leading` (`LeadWalk.cs`, `HandHolding.cs`, `LeadSwap.cs`, `Watchers.cs`, `MountRelease.cs`, `PairBreak.cs`), `LedAnimation`, `PairHolds`; `Leashes`, `LeashCommands`, `LeashYanks`, `LeashReach`, `Balloons` (`Leash.cs`, `LeashGPose.cs`, `LeashWindow.cs`, `Balloon.cs`) |
@@ -350,7 +371,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `KissMouthWorld`, `KissLipsOf`, `KissLipsBase` | `leaning`: `Mouth`, `LipsOf`, `LipsBase` | `381b7d93` |
 | `kissLipsSteady.Remove(who)`; looked into for this frame's lips | `leaning.Forget(who)`; `leaning.LipsNow(who)` | `381b7d93` |
 | `Plugin.KissUnit`, `Plugin.KissMouth` | The same names in `Leaning`, by name alone as before | `381b7d93` |
-| `Plugin.KissLegs`, `Plugin.KissSide`, `SideSolve`, `SideReach` and the other `Side...` | The same names in `LegSolver`, by name alone as before | `d47ecf54` |
+| `Plugin.KissLegs`, `Plugin.KissSide`, `SideSolve`, `SideReach` and the other `Side...` | `KissLegs` is in `KissShape` (`KissLegs.cs`), by name alone as before. The `Side...` ones are gone: APE works the legs out (`Ape.Posing.BodyReach`), for a kiss shared between two as well | `d47ecf54`, `32af2a5e`, `4488e421` |
 | `CarryReachOnce(pose, body, scratch, ...)` | The set of bones it touches in place of the scratch | `f4e2437c` |
 | `MoanImpact(...)`; `moanPeaks.Enqueue(...)`; `moanPace`, `moanPaced` set | `voices`: `Impact(...)`; `Peak(who, start, receiver)`; `Pace(group, often, coming)`, `Unpace()` | `a4a05b8f` |
 | `VoiceMaleOf(who)`, `HeadWorld(who)`, `faceActivity` | `voices.MaleOf(who)`, `Voices.HeadAt(who)`, `voices.Activity` | `a4a05b8f` |
@@ -478,7 +499,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `MeasuredUnrecorded` | Nothing: it was there for people left over in the old list | `4d7fb78` |
 | `skins`, `skinUpgrades` | `Skin(actor)`, `SkinBeingRead(actor)` | `52c578d`, `04a850f`, `1680c6b` |
 | `Signature(actor)` | `Worn(actor)`; null: not looked at yet | `e8afe73` |
-| `RequestSkin`, `ReadSkin`, `LoadSkin`, `ModelFiles`, `ReadModelBytes`, `RequestSurface`, `RequestCreatureSkin` and what belongs to them in `Plugin` | The same names in `SkinLibrary`. Those used outside by name alone, as before | `37bf362`, `258cf03` |
+| `RequestSkin`, `ReadSkin`, `LoadSkin`, `ModelFiles`, `ReadModelBytes`, `RequestSurface`, `RequestCreatureSkin` and what belongs to them in `Plugin` | `SkinLibrary`: `RequestSkin`, `RequestSurface` and `ModelFiles` by the same names, the reading is APE's (5.99 in `architecture.md`). `RequestCreatureSkin` is in `CreatureSkins`. Those used outside by name alone, as before | `37bf362`, `258cf03` |
 | `Measured...` and `RequestMeasure`, `PenisShown` in `Plugin` | The same names in `MeasuredBodies` and `PenisMeasure` | `0194564` |
 | `DpsAnal(from, on, which)` | `scene.Dps.Anal(from, on, which)` | `285539f` |
 | `FightDummyStart`, `UpdateFightDummy` | A fight with an actor of yours: `FightSparring.cs` | `aa43b20` |
@@ -490,7 +511,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `CumStart...`, `shotPieces`, `cumUntil`; `FloodStart(...)`, `StringDripStart(...)`, `DripTestStart(...)` | `shots.*`, `shots.Until`; `flood.FloodStart(...)`, `strings.StringDripStart(...)`, `drips.DripTestStart(...)` | `149f6031`, `66f8d3bc` |
 | `squirtLoop`, `milkLoop`, `fluidPicking = 1` | `jets.LoopJet(...)`, `jets.StartJet(...)`; `fluidPick.PickFluid(1, config)`, with the settings the page shows | `07551cfd` |
 | `droolPick = new DroolPick { ... }`, `droolPick = null` | `drool.PickSpot(who, tongue, yours)`, `drool.StopPicking()` | `7da113da`, `e3870ddf` |
-| `walkTarget = ...`, `walkFacing = ...`, `carriedLocked = ...` | A part of the `WalkOrder` that `UpdateWalkWithPair` gives; `walker.Stop()` | `11932f14`, `4ee1a0ae` |
+| `walkTarget = ...`, `walkFacing = ...`, `carriedLocked = ...` | A part of the `WalkOrder` that `Following.Tick` gives; `walker.Stop()` | `11932f14`, `4ee1a0ae` |
 | `CloneOf(who) != null`, a loop over `npcClones` | `companions.IsCopy(who)`, `.HasCopy(who)`, `.CopyOf(who, ...)`, `.RealOf(copy)` | `cf26ddbc`, `e6e70543` |
 | `WrapAngle(a)` | `WrapPi(a)` | `c781dc25` |
 | `toyInHand[side]`, `ToyboxTaken()`, `ToyStandInActor(who)` | `toybox.HeldIn(side)`, `toyPosing.Taken()`, `toyPosing.IsStandIn(who)` | `9bac5c1c` |

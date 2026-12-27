@@ -74,13 +74,11 @@ internal sealed class ToyRun {
 internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTests, Companions companions, Holds holds, TestToy testToy,
     HoleSpots holeSpots, MeasuredSpots measuredSpots, BreastShape breastShape, Names names, Dictionary<string, RemotePlayer> remotes,
     Dictionary<string, nint> byIdent, ToyRemote.People people, ToyRemote.Permissions consent, ToyRemote.Phone phone,
-    ToyRemote.Hands grab, Func<bool> noFollowHere, Action save) {
+    HandGrips handGrips, HandGrabs handGrabs, HandPreview.FindSkinTarget skinTarget, Func<bool> noFollowHere, Action save) {
     internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf, CarryPairUid PairUidHere);
     internal sealed record Permissions(Func<string, bool> Accepted, Action<string> EndFor, Action Expire, Action Clear,
         Func<string, Dictionary<string, RemoteToySide>, string> Request);
     internal sealed record Phone(Func<bool> Up, Action TakeOut, Action PutAway, Func<nint, int> SideOf);
-    internal delegate bool FindTarget(nint actor, int index, out Target target);
-    internal sealed record Hands(FindTarget TargetFor, FindTarget SkinTarget, Func<Target, int, int, bool> Start);
 
     internal static readonly string[] RemotePatternNames = { "Steady", "Pulse", "Wave", "Escalate", "Tease", "Heartbeat" };
     private const double RemoteAskSeconds = 40, RemoteGraceSeconds = 6;
@@ -453,7 +451,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         bool Free(int s) => s != phoneHand && hands[s] is not { Releasing: false };
         var side = Free(1) ? 1 : Free(0) ? 0 : -1;
         if(side < 0) return;
-        if(RemoteHandTarget(me.Address, run!.Gear[strongest], strongest, side, out var target, out var vertex) && grab.Start(target, side, vertex) &&
+        if(RemoteHandTarget(me.Address, run!.Gear[strongest], strongest, side, out var target, out var vertex) && handGrabs.TryStartHands(target, null, side, vertex) &&
            hands[side] is { Releasing: false } h && h.Actor == me.Address) { remoteHold = h; remoteHoldSide = side; remoteQuietSince = -1; }
     }
 
@@ -463,22 +461,22 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         target = default;
         vertex = -1;
         int Zone(ZoneKind wanted) {
-            for(var i = 0; i < ZoneDef.All.Length; i++) if(ZoneDef.All[i].Kind == wanted && SideOf(i) == side) return i;
+            for(var i = 0; i < ZoneDef.All.Length; i++) if(ZoneDef.All[i].Kind == wanted && GrabMath.SideOf(i) == side) return i;
             return -1;
         }
         switch(kind) {
             case RemoteVibe when gear is { Spot: 0 } && PussyVertex(me, out vertex):
-                if(grab.SkinTarget(me, vertex, out target)) return true;   // (a skin spot: not one of the zones TargetFor gives)
+                if(skinTarget(me, vertex, out target)) return true;   // (a skin spot: not one of the zones TargetFor gives)
                 break;
             case RemoteRing when PenisZone >= 0:
-                if(grab.TargetFor(me, PenisZone, out target)) return true;
+                if(handGrips.TargetFor(me, PenisZone, out target)) return true;
                 break;
             case RemoteClamps when BreastShape.GrabTitsZone(side) is var breast and >= 0:
                 if(breastShape.GrabTitsFrontVertex(me, 0, out var cloud, out var front)) vertex = side == 1 && cloud != null ? MirroredVertex(cloud, front) : front;
-                return grab.TargetFor(me, breast, out target);
+                return handGrips.TargetFor(me, breast, out target);
         }
         vertex = -1;
-        return Zone(ZoneKind.Butt) is var butt and >= 0 && grab.TargetFor(me, butt, out target);
+        return Zone(ZoneKind.Butt) is var butt and >= 0 && handGrips.TargetFor(me, butt, out target);
     }
 
     /// <summary>The skin point over the pussy (rest pose): just above and in front of the opening, facing out.</summary>
@@ -515,17 +513,17 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         ownItemBones.Add(file, (++itemUse, read));
     }
 
-    private static Task<HashSet<string>?> ReadItemBones(string file) =>
+    private static Task<HashSet<string>?> ReadItemBones(Ape.BodyReader reader, string file) =>
         Background.Run<HashSet<string>?>("worn piece's bones", _ => {
             try {
-                if(ReadModelBytes(file) is { } bytes) return new HashSet<string>(MdlReader.Read(bytes).AllBones, StringComparer.Ordinal);
+                if(OpenModel(reader, file) is { } model) return new HashSet<string>(model.AllBones.ToArray(), StringComparer.Ordinal);
             } catch(Exception ex) { Log.Debug($"[remote toy] reading {file}: {ex}"); }
             return null;
         });
 
     private HashSet<string>? BonesForFile(string file) {
         if(!ownItemBones.TryGetValue(file, out var entry)) {
-            KeepItemBones(file, ReadItemBones(file));
+            KeepItemBones(file, ReadItemBones(ModelReader, file));
             return null;
         }
         ownItemBones[file] = (++itemUse, entry.Read);

@@ -45,13 +45,13 @@ internal static class HeartArt {
 // speeding up, just more of it in your face and voice), Settings (the DPS window), Clean up, Push out; the last two
 // greyed till there's something for them - and Clean up out by itself the moment you've cum on you. Their names show
 // as you hover each. Drag the heart to move it; its size in the Cum settings.
-internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings, Scene scene, Climaxes climaxes, Sequence sequence, SharedClimax sharedClimax,
+internal sealed partial class ClimaxHearts(Settings config, ActorSettings actorSettings, Scene scene, Climaxes climaxes, Sequence sequence, SharedClimax sharedClimax,
     Shafts shafts, ShaftTips shaftTips, ShaftOpening opening, ShaftTipPick shaftTipPick, StandIns standIns, FloorDebug floorDebug, BodyView bodyView,
     DpsSpeeds dpsSpeeds, DpsCommands dpsCommands, Names names, PenisModes penisModes, HoleSpots holeSpots, ToyPosing toyPosing,
     KeptFluid keptFluid, Shots shots, Drips drips, Jets jets, Flood flood, CumAim cumAim, CumGroup cumGroup, GrabTits grabTits, GrabbedBreasts grabbedBreasts,
     ClimaxHearts.Controls controls) {
     internal sealed record Controls(Func<nint> HandsActor, Func<bool> ActorControlOn, Func<nint, bool> FingeredInWords,
-        Action Save, Action<float> SetSpeed, Action<string, int> HeartBindPopup, Action CountClimax);
+        Action Save, Action<float> SetSpeed, Action<int> HeartBindPopup, Action CountClimax);
 
     private bool heartDragged;
 
@@ -130,7 +130,6 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
     private int heartBindAsked, heartBindShown = 19, heartBindDrawnFrame = -10;   // (right-clicked: the heart 19, Cum 20, Aimed cum 21; the popup last drawn: the UI's frame number)
     private int cleanSyncCount;              // (you cleaned yourself: counted - the others' plugins clean you too)
 
-    internal void BindingDrawn() => heartBindDrawnFrame = ImGui.GetFrameCount();
     internal bool BindingOpen => ImGui.GetFrameCount() - heartBindDrawnFrame <= 1;
 
     /// <summary>(UI) the heart and its buttons - drawn while you stroke yourself, are in a DPS, or it's going.</summary>
@@ -381,7 +380,11 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
             // (right-clicked: its keybind and command - as the main window's buttons do)
             if(heartBindAsked != 0) { heartBindShown = heartBindAsked; heartBindAsked = 0; ImGui.OpenPopup("##heartbind"); }
             ImGui.PopStyleVar(3);
-            controls.HeartBindPopup("##heartbind", heartBindShown);
+            if(PluginTip.BeginPopup("##heartbind")) {
+                heartBindDrawnFrame = ImGui.GetFrameCount();
+                controls.HeartBindPopup(heartBindShown);
+                PluginTip.EndPopup();
+            }
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
             ImGui.PushStyleVar(ImGuiStyleVar.Alpha, Math.Clamp(config.HeartOpacity, 0.1f, 1f));
@@ -395,7 +398,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
     private void HeartWait(double now) => sharedClimax.Wait(now, sequence.SequenceYours, sequence.StartedAt, Sequence.SequenceBuild());
 
     /// <summary>The big heart pressed (or its key, or /slappy dps climax): you come - in a DPS, built up to by everyone in it.</summary>
-    internal void HeartClimax(bool inDps, double now) {
+    private void HeartClimax(bool inDps, double now) {
         // (an actor of yours controlled: it comes; nothing of yours started, nothing sent)
         if(!Client.IsGPosing && HeartGposeActor() is var controlled and not 0) { climaxes.GposeActorClimax(controlled); return; }
         if(inDps) { if(HeartInDpsCan(now)) HeartInDps(); }
@@ -427,7 +430,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
         return config.Enabled && !Client.IsGPosing ? heartCan : 0;
     }
 
-    internal bool HeartPress(int what) {
+    private bool QueuePress(int what) {
         if(what == 1 && HeartCumBusy) return false;
         heartPressed |= 1 << what;
         return true;
@@ -521,7 +524,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
         Client.IsGPosing ? (Targets.GPoseTarget is Dalamud.Game.ClientState.Objects.Types.ICharacter { ObjectIndex: >= 200 } t ? t.Address : 0) : controls.HandsActor();
 
     /// <summary>(The heart's Push out, a GPose actor targeted) theirs pushed out - the anus first, if both. False: not.</summary>
-    internal bool GposeActorPushOut(nint actor) {
+    private bool GposeActorPushOut(nint actor) {
         var hole = drips.PushOutHole(actor);
         if(hole < 0) return false;
         if(holeSpots.For(actor, hole) is not { Set: true }) { Say("[Slappy & Grabby] set up that hole first (Configure Holes)"); return false; }

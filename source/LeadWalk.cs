@@ -30,15 +30,14 @@ internal readonly record struct WalkHold(nint Who, WalkHold.Kind How, int Side, 
 internal sealed partial class Leading(Settings config, Holds holds, HoldPoses holdPoses, Carrying carrying,
     Companions companions, HeldPlayers heldPlayers, LedAnimation ledAnimation, Perf perf,
     Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent, Leading.People people, Leading.HandActions grip,
-    Leashes leashes, Func<bool> placeNow) {
+    Leashes leashes, LooseChains looseChains, Func<bool> placeNow) {
     internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, bool> IsPair, Func<nint, bool> LocalOne,
-        Func<nint, string> IdentOf, Func<nint, string> NameOf, Func<nint, Vector3?> LeaderReallyAt, Func<bool> StrangersTest,
+        Func<nint, string> IdentOf, Func<nint, string> NameOf, Func<nint, bool> IsPlayer, Func<bool> StrangersTest,
         Func<nint, bool> WalkAgreedWith, Func<RemotePlayer, bool> WalkAgreed, Func<string, bool> LeashCrossed, Func<nint> Following);
 
-    internal delegate bool LoosePoint(nint actor, ZoneDef zone, float t, out Vector3 at, out float length);
     internal delegate bool Reach(nint actor, int side, Vector3 world, out float reach, out float distance, Stance? stance = null);
-    internal sealed record HandActions(Action<HandHold, Vector3> StartGrip, Func<nint, bool> ParkedOn, Action<nint> CancelKey,
-        LoosePoint LoosePointWorld, Reach HandReaches, Func<TailDragOne?> Tail, Action<string> TailDragStop);
+    // (their owners need this class in turn: HandGrips, HoldHandsKey, HandPlans, TailDrag)
+    internal sealed record HandActions(Action<HandHold, Vector3> StartGrip, Action<nint> CancelKey, Reach HandReaches, Func<(nint Real, string Name)?> Tail, Action<string> TailDragStop);
 
     private Holds.Slots hands => holds.ActingNow.Hands;
 
@@ -268,7 +267,8 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         var carriedNow = carrySlot >= 0;
         if(carriedNow) { natural = 0.75f; closer = 0.75f; }
         // (both hands picked just now - the window, /slappy cpose: face to face at once, standing too)
-        var bothHeld = holds.HoldsBoth(self.Address, who) || holds.HoldsBoth(who, self.Address);
+        var bothMine = holds.HoldsBoth(self.Address, who);
+        var bothHeld = bothMine || holds.HoldsBoth(who, self.Address);
         if(!bothHeld) bothFaceNow.Remove(who);
         // (the further ways - by the neck, round the neck, on the shoulders - HoldPoses.cs: in place at once)
         var exactKind = !onLeash && !carriedNow && holdPoses.KindFor(self.Address, who, bothHeld) is var ek && ek >= 0 && HoldKinds[ek].Exact ? ek : -1;
@@ -284,7 +284,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         if(tight) closer = MathF.Min(closer, natural);
         // (the further ways - by the neck, round the neck, on the shoulders: no trailing or drag either, face to face too)
         var noDrag = tight || exactKind >= 0;
-        if(faceToFace && hands[0] is { } leftHold && hands[1] is { } rightHold &&
+        if(faceToFace && bothMine && hands[0] is { } leftHold && hands[1] is { } rightHold &&
            (leftHold.Zone != ZoneDef.HandZone(1) || rightHold.Zone != ZoneDef.HandZone(0))) {
             leftHold.Zone = ZoneDef.HandZone(1);
             rightHold.Zone = ZoneDef.HandZone(0);
@@ -695,7 +695,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         off = 0;
         var s = SideName[hold.Side];
         var body = HandBody(self);
-        if(!grip.LoosePointWorld(hold.Actor, ZoneDef.All[hold.Zone], 0, out var tailBase, out var length) ||
+        if(!looseChains.PointWorld(hold.Actor, ZoneDef.All[hold.Zone], 0, out var tailBase, out var length) ||
            !ModelPoint(self, body, $"j_ude_a_{s}", out var shoulder) || !ModelPoint(self, body, $"j_ude_b_{s}", out var elbow) ||
            !ModelPoint(self, body, $"j_te_{s}", out var wrist) || !Root(self, out var at, out var turn, out var scale)) return false;
         var shoulderWorld = at + Vector3.Transform(shoulder * scale, turn);
@@ -1348,25 +1348,25 @@ public sealed partial class Plugin {
         // (a balloon: the copy floats on where the real one was - the real one isn't let go of, floating off)
         balloons.Retarget(from, to);
     }
+}
 
-    // ---------------------------------------------------------------- being led (a pair holds your hand and walks off)
-
+// Being led (a pair holds your hand and walks off).
+internal sealed partial class Following {
     private nint followingLeader;
     private DateTime followAskedAt;
     private readonly Dictionary<string, Vector3> leadFrom = new();
 
+    internal void Forget(string uid) => leadFrom.Remove(uid);
+
     /// <summary>Every frame (UI thread): a pair holding your hand walks off - your game follows them (/follow).</summary>
-    private unsafe void UpdateBeingLed() {
+    internal unsafe void UpdateBeingLed() {
         var self = Objects.LocalPlayer;
         // (walking with them by the game's movement input instead: no /follow)
-        if(self == null || !config.FollowWhenLed || Client.IsGPosing || NoFollowHere || VanillaFollowOn || (config.WalkWithPair && walker.IsOn)) { leadFrom.Clear(); followingLeader = 0; if(self != null && (!config.WalkWithPair || !walker.IsOn)) PutTargetBack(); return; }
+        if(self == null || !config.FollowWhenLed || Client.IsGPosing || input.NoFollowHere() || VanillaFollowOn || (config.WalkWithPair && walker.IsOn)) { leadFrom.Clear(); followingLeader = 0; if(self != null && (!config.WalkWithPair || !walker.IsOn)) PutTargetBack(); return; }
         var stillHeld = false;
         foreach(var (uid, remote) in remotes) {
             if(remote.Owner == 0) { leadFrom.Remove(uid); continue; }
-            var holdsMine = false;
-            foreach(var h in remote.Hands)
-                if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor == self.Address) holdsMine = true;
-            if(!holdsMine || !WalkAgreed(remote)) { leadFrom.Remove(uid); continue; }   // (only one you accepted - like walking with them)
+            if(!HoldsMyHandOnly(remote, self.Address) || !people.WalkAgreed(remote)) { leadFrom.Remove(uid); continue; }   // (only one you accepted - like walking with them)
             var leader = ObjectAt(remote.Owner);
             if(leader == null) { leadFrom.Remove(uid); continue; }
             stillHeld = true;
@@ -1386,7 +1386,9 @@ public sealed partial class Plugin {
         if(!stillHeld) followingLeader = 0;
         PutTargetBack();
     }
+}
 
+public sealed partial class Plugin {
     /// <summary>Runs a game text command (as if typed in the chat box).</summary>
     internal static unsafe void GameCommand(string command) {
         var ui = UIModule.Instance();

@@ -493,8 +493,8 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(UiToggle("Thigh jiggle bones", ref config.ThighJiggleBones)) { if(config.ThighJiggleBones) config.Thighs = false; changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Text("The soft bones inside the thighs (iv_daitai_phys) instead of the thigh bone.");
-            if(plugin.missingBones.Count > 0)
-                ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "Not in the skeleton (can't move): " + string.Join(", ", plugin.missingBones));
+            if(plugin.springs.MissingBones.Count > 0)
+                ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "Not in the skeleton (can't move): " + string.Join(", ", plugin.springs.MissingBones));
             return changed;
         }
 
@@ -742,9 +742,9 @@ public sealed partial class Plugin {
             if(ImGui.SliderInt("Slap / grab time", ref ms, 80, 500, "%d ms")) { config.ClickTime = ms / 1000f; changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "Sets the threshold between a tap and a hold.", ("Slap", "Tap LMB"), ("Grab", "Hold LMB"));
             ImGui.SetNextItemWidth(Width);
-            var cm = Plugin.HandDistanceLocked ? Plugin.LockedHandDistance * 100 : config.HandDistance * 100;
-            ImGui.BeginDisabled(Plugin.HandDistanceLocked);
-            if(ImGui.SliderFloat("Hand distance", ref cm, Plugin.HandCloser * 100, Plugin.HandFurther * 100, "%+.1f cm")) { config.HandDistance = cm / 100; changed = true; }
+            var cm = ArmRun.HandDistanceLocked ? ArmRun.LockedHandDistance * 100 : config.HandDistance * 100;
+            ImGui.BeginDisabled(ArmRun.HandDistanceLocked);
+            if(ImGui.SliderFloat("Hand distance", ref cm, ArmRun.HandCloser * 100, ArmRun.HandFurther * 100, "%+.1f cm")) { config.HandDistance = cm / 100; changed = true; }
             ImGui.EndDisabled();
             ImGui.Spacing();
             if(UiToggle("Logging", ref config.DebugLog)) { LoggingOn = config.DebugLog; changed = true; }
@@ -803,7 +803,7 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text("How close two leashed ones (or one and you) can stand - the rings' size.");
             ImGui.TextDisabled(front ? "Angle: round from straight ahead of you, toward that hand's side (negative: past the front).\nDistance: how far out in front they're walked."
                 : "Angle: round from right behind you, toward that hand's side (negative: past behind).\nDistance: closer than it they stay put, further you pull them.");
-            plugin.leashSpotHovered = -1;
+            plugin.leashMouse.HoverSpot(-1);
             var hovered = -1;
             if(ImGui.BeginTable("##leashspots", 3, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg)) {
                 ImGui.TableSetupColumn("Spot", ImGuiTableColumnFlags.WidthFixed, 40);
@@ -828,7 +828,7 @@ public sealed partial class Plugin {
                 }
                 ImGui.EndTable();
             }
-            plugin.leashSpotHovered = hovered;
+            plugin.leashMouse.HoverSpot(hovered);
             var chain = 1.314f * config.LeashSize;
             for(var i = 0; i < 6; i++)
                 if(distances[i] > chain + 0.25f) {

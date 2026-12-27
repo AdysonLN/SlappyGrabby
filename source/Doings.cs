@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace GrabbySlappy;
 
 internal sealed class Doings(Scene scene, Names names, Holds holds, Phone phone, Fight fight, Hugging hugging, Toybox toybox,
-    Dictionary<string, RemotePlayer>.ValueCollection pairs, Func<ActorOne[]> actorsShown) {
+    Dictionary<string, RemotePlayer>.ValueCollection pairs, Actors ownActors) {
     /// <summary>(Every frame, UI, last.) All that's going on, shown to the watch: what's new or over makes a line.</summary>
     internal void WatchActions() {
         if(ActionWatch.Now is not { } watch) return;
@@ -21,7 +21,7 @@ internal sealed class Doings(Scene scene, Names names, Holds holds, Phone phone,
             WatchHands(watch, me, holds.Own);
         }
         foreach(var remote in pairs) if(remote.Owner != 0) WatchHands(watch, remote.Owner, remote.Hands);
-        foreach(var a in actorsShown()) if(a.Address != 0) WatchHands(watch, a.Address, a.Hands);
+        foreach(var a in ownActors.Shown) if(a.Address != 0) WatchHands(watch, a.Address, a.Hands);
         if(Client.IsGPosing) foreach(var (who, held) in holds.Others) WatchHands(watch, who, held);
         foreach(var (from, on, which, finger) in scene.Strokes)
             watch.See(new("hand dps", from, on, which * 2 + (finger ? 1 : 0), 0), names, static (p, d) =>

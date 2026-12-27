@@ -46,17 +46,15 @@ public sealed partial class Plugin {
     }
 
     private PropHands MakePropHands() => new(props, propFaces, propEffects, faces, leaning, tipsiness, grips, handPoser, placedHands, toyPosing, () => standing, () => config,
-        new(() => LeanAny, LeanOf, LeanOwners, LeanForget, LeanReached, LeanArm, LeanRoundReady, LeanAim, LeanElbow),
+        new(leans, leanPoses, leanView, LeanElbow),
         new(RpBallClear, RpFollows, RpThrowPast, RpThrowHand),
-        new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, phonePoser.StartAfterPhone, phonePoser.RememberAfterPhone, HandsPosed, handPoser.PoseSignFingers, CurrentTransform,
+        new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, phonePoser.StartAfterPhone, phonePoser.RememberAfterPhone, scene.Posed.Has, handPoser.PoseSignFingers, CurrentTransform,
             (who, cloud, points, keep, which) => SkinPointsNow(who, cloud, points, which: which, keep: keep)));
 
     private PropDoings MakePropDoings() => new(props, toybox, propWaits, propModels, propHands, drinkColour, grips, () => config, Save,
         new(item => propOwners.RpAdopt(item), RpHandFor, RpTakeUp, RpStartPlacing, RpIsPlacing),
-        new(() => standing, RpHandsBy, LeanArm, () => leanLooks = Environment.TickCount64,
-            (me, at, on) => { overlay.Show(OverlayLayer.Surface, new SurfaceWish(SurfaceUv(on), .05f, at, leanLooks, OverlayView())); LeanLookWide(me, at); },
-            at => leanLooks = Math.Max(leanLooks, at), LeanOf, (me, side, lean) => leans[(me, side)] = lean, LeanRemember, LeanCan,
-            (me, side, arm, lean, spot) => LeanPut(me, side, arm, lean, spot)),
+        new(() => standing, leans, leanView, (me, side) => leanAgain.Remember(me, side), (me, side) => leanAgain.Can(me, side),
+            (me, side, arm, lean, spot) => leanPlans.LeanPut(me, side, arm, lean, spot)),
         new(() => phone.IsOut, () => phone.HandSide, holds.HandBusy, () => propsFrame.KeepNone(), RpSmokeOf, item => RpTossIt(item), RpAimThrow, RpTossStep,
             id => rpSix.One == id, (item, use, target, does) => propSharing.RpUpToThem(item, use, target, does), dt => propSharing.RpSharingStep(dt)));
 
@@ -72,7 +70,7 @@ public sealed partial class Plugin {
     private PropEffects MakePropEffects() {
         var seen = new PropsSeen(props, () => propFaces.Mouths.Known, propFaces.Mouths.LipsOf, who => propsFrame!.Sight.Unseen(who), props.Holder,
             (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RpHits);
-        var shown = new PropPicture(overlay, GhostHostReady, () => PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => picture.Screen.On(Environment.TickCount64), () => viewSize);
+        var shown = new PropPicture(overlay, Ghosts.GhostHostReady, () => Ghosts.PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => picture.Screen.On(Environment.TickCount64), () => viewSize);
         var air = new SmokeAir(new Random());
         var flash = new PropFlash(props, () => propPack.Rigs, new(who => propModels.By(who, RpFlashSlot), PropBones.Put, ObjectAlive));
         var heard = new PropSounds(seen, sounds, new((name, at, volume, far, source) => soundPlayer.Play(name, at, volume, far: far, source: source), pairSounds.Allow, () => config.SoundVolume * soundPlayer.GameVolume(), soundPlayer.From, soundPlayer.Clip),

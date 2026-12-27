@@ -15,9 +15,9 @@ internal sealed unsafe partial class HandPoser {
         if(!(mine ? config.GrabTwist : remote?.Grabs.GrabTwist ?? true) || !phoneBodies.PhoneHipsFree(actor)) return false;
         if((mine ? old.FightActive || phone.IsOut : remote?.Fight.In == true || remote?.Phone.PhoneUp == true) || phoneBodies.InPhonePose(actor)) return false;
         var back = BoneIndex(body, pose, TwistJoints[0]);
-        if(back < 0 || old.HandsPosed(actor, back) || Lowered(actor, back)) return false;
+        if(back < 0 || scene.Posed.Has(actor, back) || Lowered(actor, back)) return false;
         var other = SideName[1 - side];
-        return !old.HandsPosed(actor, BoneIndex(body, pose, $"j_te_{other}")) && !old.HandsPosed(actor, BoneIndex(body, pose, $"j_ude_b_{other}"));
+        return !scene.Posed.Has(actor, BoneIndex(body, pose, $"j_te_{other}")) && !scene.Posed.Has(actor, BoneIndex(body, pose, $"j_ude_b_{other}"));
     }
 
     /// <summary>The upper body's bones as the game has them this frame, noted as an arm's are - it's about to be turned.</summary>
@@ -28,7 +28,7 @@ internal sealed unsafe partial class HandPoser {
             if(starts.ContainsKey(index)) continue;
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            var start = old.StartAfterHands(body, actor, index, *bone);
+            var start = handFrame.StartAfterHands(body, actor, index, *bone);
             *bone = start;
             starts[index] = start;
         }
@@ -74,7 +74,7 @@ internal sealed unsafe partial class HandPoser {
     private unsafe float HeadLookWeight(nint actor, float dt) {
         var chara = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
         // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
-        var targeting = Objects.LocalPlayer?.Address == actor || SelfActor()?.Address == actor && !Client.IsGPosing ? old.selfTargeting
+        var targeting = Objects.LocalPlayer?.Address == actor || SelfActor()?.Address == actor && !Client.IsGPosing ? handFrame.SelfTargeting
             : (ulong)chara->TargetId is not (0 or 0xE0000000UL);
         var on = targeting && !old.kissing.InPose(actor);
         if(on && old.oral.Involves(actor)) on = false;
@@ -161,7 +161,7 @@ internal sealed unsafe partial class HandPoser {
         ByAddress.MakeRoom(handsTwist, 64, actor);
         handsTwist[actor] = eased;
         var now = eased * most;
-        var lean = local && Objects.LocalPlayer?.Address == actor ? arms.ArmTrunkNow(hands, actor, on && old.LeanArms(actor) == 0, dt) : arms.ToldLeanNow(hands, actor, old.RemoteFor(actor)?.Grabs.Lean ?? default, on, dt);
+        var lean = local && Objects.LocalPlayer?.Address == actor ? arms.ArmTrunkNow(hands, actor, on && leans.ArmsOf(actor) == 0, dt) : arms.ToldLeanNow(hands, actor, old.RemoteFor(actor)?.Grabs.Lean ?? default, on, dt);
         if(MathF.Abs(now) < 0.002f && lean == default) { if(most <= 0.001f) { handsTwist.Remove(actor); twistWritten.Remove(actor); } return false; }
         // the spine as it is now: the game's (or the legs', this frame) - or, frozen since our turn last frame, as it was before it
         var root = BoneIndex(body, pose, TwistJoints[0]);

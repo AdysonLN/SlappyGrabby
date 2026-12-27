@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<!-- Slaps: which click goes when (source/SlapQueue.cs by itself on a made-up clock), then the clicks around it in the built dll, and that
-	     none goes where it isn't wanted (Interaction.cs), outside the game (tests/Contracts/Headless.cs). dotnet run, after a Debug build of source. No game. -->
+	     none goes where it isn't wanted (Grabbing.cs), outside the game (tests/Contracts/Headless.cs). dotnet run, after a Debug build of source. No game. -->
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
 		<TargetFramework>net10.0-windows</TargetFramework>

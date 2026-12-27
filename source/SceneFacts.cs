@@ -24,7 +24,10 @@ internal readonly struct PosedHands(Dictionary<nint, HashSet<int>> all) {
 }
 
 /// <summary>A hand stroking a shaft, or fingering: whose shaft or hole, whose hand, which (as a DPS's).</summary>
-internal readonly record struct Stroke(nint From, nint On, int Which, bool Finger);
+internal readonly record struct Stroke(nint From, nint On, int Which, bool Finger) {
+    // The hand can still be on its way. The voice waits for contact.
+    internal bool FingersIn { get; init; }
+}
 
 /// <summary>Every hand stroking or fingering now: the DPS here, and pairs' strokes this game wasn't told a DPS of. Moans and faces go by it.</summary>
 internal sealed class Strokes : Fact<Stroke> {
@@ -38,9 +41,15 @@ internal sealed class Strokes : Fact<Stroke> {
         return false;
     }
 
-    /// <summary>Anybody's fingers are in them.</summary>
+    /// <summary>Somebody is fingering them, even if the hand is still on its way.</summary>
     internal bool Fingered(nint who) {
         foreach(var s in All) if(s.From == who && s.Finger) return true;
+        return false;
+    }
+
+    /// <summary>Any hand's fingers have been in them lately. A hand too far away to pose counts as in.</summary>
+    internal bool FingersIn(nint who) {
+        foreach(var s in All) if(s.From == who && s.FingersIn) return true;
         return false;
     }
 

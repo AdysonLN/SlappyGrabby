@@ -135,7 +135,7 @@ internal sealed partial class PropDoings {
     private void RpLight(RpItem item) {
         if(props.Scene is not { } scene || SelfActor() is not { } me) return;
         for(var side = 1; side >= 0; side--) if(props.Has(me.Address, side) is { } had && had != item && RpLighterReady(had)) { RpDo(item, Use.LightUp, had.P.Id); return; }
-        foreach(var side in surfaces.HandsBy(me.Address)) {
+        foreach(var side in surfaces.Leans.HandsBy(me.Address)) {
             if(!FreeHand(me.Address, side)) continue;
             if(Equip(me.Address, side, "rp_lighter", 0) is not { } lent) return;
             lent.Lent = true;
@@ -934,8 +934,7 @@ public sealed partial class Plugin {
 
     // ---- the hands' handles, and a glass being put down (while the window's open)
 
-    private int rpDrag = -1;
-    private bool rpDragTurning, rpEditDirty;
+    private bool rpEditDirty;
 
     private void SetRpEdit(RpItem item, int side, SignEditData edit) {
         if(SignEditClamp(edit) is not { } e) return;
@@ -946,18 +945,24 @@ public sealed partial class Plugin {
     private void DrawRpHandles() {
         RpShoutsDrawn();
         propBench.RpCountDrawn();
-        if(RpTossAims() || RpThrowAims() || propOffers.RpTheirsHover(RpPlacing || rpSliding != 0, press != null, rpWindow is { IsOpen: true })) RpPlacedNone(); else RpPlacedHover();
-        if(rpEditDirty && rpDrag < 0 && elbowDrag == null) { rpEditDirty = false; Save(); }
+        if(RpTossAims() || RpThrowAims() || propOffers.RpTheirsHover(RpPlacing || rpSliding != 0, grabbing.GrabPressed, rpWindow is { IsOpen: true })) RpPlacedNone(); else RpPlacedHover();
+        if(rpEditDirty && mouseOwner.Dragging is not (MouseOwner.Kind.PropHand or MouseOwner.Kind.Elbow)) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
-        if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { rpDrag = -1; RpPlaceClick(placer.Address); return; }
-        if(rpPlacing == 0 && rpSliding == 0 && Environment.TickCount64 - leanLooks > 200) surfaceLook.Drop();
-        if(rpWindow is not { IsOpen: true } || GameGui.GameUiHidden || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) { rpDrag = -1; rpPlacing = 0; if(rpPlacedOn == 0 && rpSliding == 0 && Environment.TickCount64 - rpGrabPlaceAt > 120) DropRpGhost(); return; }
+        if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { mouseOwner.End(MouseOwner.Kind.PropHand); RpPlaceClick(placer.Address); return; }
+        if(rpPlacing == 0 && rpSliding == 0 && Environment.TickCount64 - leanView.LastLook > 200) surfaceLook.Drop();
+        if(rpWindow is not { IsOpen: true } || GameGui.GameUiHidden || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) {
+            mouseOwner.End(MouseOwner.Kind.PropHand);
+            rpPlacing = 0;
+            if(rpPlacedOn == 0 && rpSliding == 0 && Environment.TickCount64 - rpGrabPlaceAt > 120) DropRpGhost();
+            return;
+        }
         if(overlay.Has(OverlayLayer.Prop) && rpPlacedOn == 0 && rpSliding == 0 && Environment.TickCount64 - rpGrabPlaceAt > 120) DropRpGhost();
         var anyHeld = false;
         for(var side = 0; side < 2; side++) {
-            if(props.Has(me.Address, side) is not { } item || propHands.RpArmOf(me.Address, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || item.P.Busy && rpDrag != side) continue;
+            var handle = new MouseOwner.Handle(MouseOwner.Kind.PropHand, me.Address, side);
+            if(props.Has(me.Address, side) is not { } item || propHands.RpArmOf(me.Address, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || !mouseOwner.Allows(handle, item.P.Busy)) continue;
             var world = rootAt + Vector3.Transform(arm.GizmoAt * rootScale, rootTurn);
-            if(PoseHandle("prop", me.Address, side, world, rpDrag == side, ref rpDragTurning, out var move, out var turn, out var held)) {
+            if(PoseHandle(handle, world, out var move, out var turn, out var held)) {
                 var frame = Quaternion.Normalize(rootTurn * arm.Heading);
                 var edit = propHands.RpEditOf(item);
                 SetRpEdit(item, side, edit with {
@@ -965,49 +970,52 @@ public sealed partial class Plugin {
                     Turn = Quaternion.Normalize(Quaternion.Inverse(frame) * turn * frame * edit.Turn),
                 });
             }
-            if(held) { rpDrag = side; anyHeld = true; }
+            anyHeld |= held;
         }
-        if(!anyHeld) rpDrag = -1;
+        if(!anyHeld) mouseOwner.End(MouseOwner.Kind.PropHand);
         for(var side = 0; side < 2; side++)
             if(props.Held(me.Address, side) is { } item && propHands.RpArmOf(me.Address, side) is { } arm) {
                 var edit = propHands.RpEditOf(item);
-                if(ElbowHandle("prop", me.Address, side, arm.Joints, edit.Swing, false, out var swing)) SetRpEdit(item, side, edit with { Swing = swing });
+                if(grabbing.ElbowHandle("prop", me.Address, side, arm.Joints, edit.Swing, false, out var swing)) SetRpEdit(item, side, edit with { Swing = swing });
             }
     }
 
     /// <summary>A hand's handle - the hand itself lit, or a circle: dragged, turned, pushed away with the wheel. True: moved -
     /// how far and how it's turned (the world's).</summary>
-    private bool PoseHandle(string of, nint who, int side, Vector3 world, bool mine, ref bool turning, out Vector3 move, out Quaternion turn, out bool held) {
+    private bool PoseHandle(MouseOwner.Handle handle, Vector3 world, out Vector3 move, out Quaternion turn, out bool held) {
         (move, turn, held) = (Vector3.Zero, Quaternion.Identity, false);
         if(!GameGui.WorldToScreen(world, out var screen)) return false;
+        var who = handle.Who;
+        var side = handle.Side;
+        var mine = mouseOwner.Owns(handle);
         var io = ImGui.GetIO();
         var scale = UiScale;
         var radius = 22 * scale;
         var off = Vector2.Distance(io.MousePos, screen) - radius;
-        var own = HandleReady(who, side, PosePart.Hand) && MouseOffHand(who, side, io.MousePos, out off);
-        var circle = !own || !HandleSeen(who, side, PosePart.Hand);
+        var own = handleGhost.HandleReady(who, side, PosePart.Hand) && handleGhost.MouseOffHand(who, side, io.MousePos, out off);
+        var circle = !own || !handleGhost.HandleSeen(who, side, PosePart.Hand);
         var over = off <= 3 * scale;
-        if(!mine && (off > 50 * scale || signGizmoBusy)) return false;
+        if(!mine && (off > 50 * scale || mouseOwner.BlocksGrab)) return false;
         if(own) {
-            LightHandle(who, side, PosePart.Hand, off, over, mine);
+            handleGhost.LightHandle(who, side, PosePart.Hand, off, over, mine);
             if(!mine && !over && !circle) return false;
         }
         ImGui.SetNextWindowPos((own && (mine || over) ? io.MousePos : screen) - new Vector2(radius), ImGuiCond.Always);
         ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         bool hovered = false, changed = false;
-        if(ImGui.Begin($"##{of}hand{side}", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
+        if(ImGui.Begin($"##prophand{side}", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
             ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated()) turning = ImGui.IsMouseDown(ImGuiMouseButton.Right);
-            held = ImGui.IsItemActive();
+            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, right: !ImGui.IsMouseClicked(ImGuiMouseButton.Left))) mine = true;
+            held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
-                signGizmoBusy = true;
+                mouseOwner.BlockGrab();
                 PluginTip.Show("Hand", null, ("Move", "LMB + drag"), ("Rotate", "RMB + drag"), ("Roll", "Shift + RMB"), ("Closer or further", "Wheel"));
             }
             if(held && io.MouseDelta != Vector2.Zero) {
-                if(!turning) changed = handleScreen.ScreenMove(world, io.MouseDelta, out move);
+                if(!mouseOwner.Right) changed = handleScreen.ScreenMove(world, io.MouseDelta, out move);
                 else if(handleScreen.ScreenWays(world, out var right, out var down)) {
                     const float degrees = MathF.PI / 180 * .45f;
                     var across = Vector3.Normalize(right);

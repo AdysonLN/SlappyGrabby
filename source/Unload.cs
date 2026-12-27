@@ -41,7 +41,7 @@ public sealed partial class Plugin {
         new("measuring", perf.Stop, Unloaded),
         new("unsaved options", () => { optionsWindow.FlushChanges(); remoteToyWindow.FlushChanges(); }, Unloaded),
         new("holes seen through", holeSeeThrough.Off, Unloaded),
-        new("slaps waiting", SlapsForget, Unloaded),
+        new("slaps waiting", grabbing.SlapsForget, Unloaded),
         new("line up", lineUps.Over, Unloaded),
         new("face record", faceRecorder.Stop, Unloaded),
         new("face capture", capturedFaces.CloseFaceCapture, Unloaded),
@@ -64,7 +64,7 @@ public sealed partial class Plugin {
         new("note bars", statusNotes.RemoveNoteBars, Unloaded),
 
         // ---- everyone and everything let go of (the pairs told)
-        new("let go", () => LetGoOfEverything(why == LoggedOut ? "logged out" : "plugin turned off"), TurnedOff, LoggedOut),
+        new("let go", () => letGo.Now(why == LoggedOut ? "logged out" : "plugin turned off"), TurnedOff, LoggedOut),
         new("consents", consents.ConsentsForget, Unloaded, TurnedOff, LoggedOut),   // (every "once", and what's kept of it: ConsentRules.cs)
         new("toys", ownToys.StopToys, TurnedOff, LoggedOut),
         new("toys in hand", toybox.TurnOff, TurnedOff),
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
         new("undressing", () => { partialSelf = null; partialLookups.Clear(); }, TurnedOff),   // (nothing looked up comes off later)
 
         // ---- the hooks and handlers
-        new("ipc", StopIpc, Unloaded),
+        new("ipc", ipc.StopIpc, Unloaded),
         new("animation listener", actorAnimations.Off, Unloaded),   // (Penumbra's file loads: not into code that's gone)
         new("penumbra listener", PluginStarts.Unlisten, Unloaded),
         new("undressed parts", () => PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
@@ -120,17 +120,12 @@ public sealed partial class Plugin {
         new("target arrow", targetCircle.RestoreArrow, Unloaded, TurnedOff),
         new("sync", serverLink.StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
         new("toy links", ownToys.ShutdownToys, Unloaded),
-        new("leader", () => ShowLeader(0, null, default), Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
+        new("leader", following.RestoreLeader, Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
         new("led", leading.EndLed, TurnedOff),
         new("led and copies", StopLead, Unloaded),   // (every character we made with them)
         new("floated off", companions.BringBackFloatedOff, Unloaded, TurnedOff),
-        new("leader's copy", EndLeaderCopy, TurnedOff),
-        new("being led", () => {
-            carrying.EndCarryFollow();
-            walker.End();
-            followingPair = false;
-            followedOwner = 0;
-        }, TurnedOff),
+        new("leader's copy", following.EndLeaderCopy, TurnedOff),
+        new("being led", () => following.End(Following.EndWhy.TurnedOff), TurnedOff),
         new("crouch wheel", () => { phoneMouse.WheelForCrouch(false); crouching.Over(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
         new("carried weapons", () => { carryPoser.ClearCarryPoses(); weaponFollow.HideCarried(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
         new("sounds", sounds.Stop, Unloaded),   // (waited for with the rest, below)
@@ -145,11 +140,11 @@ public sealed partial class Plugin {
         new("gpose hands", holds.ClearOthers, LoggedOut),
         // (the listener stays on - it's never started again on login; what it learned about this character goes)
         new("animation files", actorAnimations.Forget, LoggedOut),
-        new("scene", () => { scene.Over(); dpsBeforeGpose = DpsLinks.None; }, TurnedOff, LoggedOut),   // (nor taken into GPose, if it's only turned on again in there)
+        new("scene", () => { scene.Over(); gposeSession.RememberDpsBeforeGpose(DpsLinks.None); }, TurnedOff, LoggedOut),   // (nor taken into GPose, if it's only turned on again in there)
         new("kneels", () => stances.KissStancesLetGo(why), TurnedOff, LoggedOut),
         new("DPS watch", lineUps.ForgetWatch, TurnedOff, LoggedOut),
         // (nothing looks after them while it's off: the game may take them, and what's then in their slots isn't ours)
-        new("actors", ActorsRemoveAll, Unloaded, TurnedOff, LoggedOut),   // (their collections, Customize+ profiles and Glamourer state with them)
+        new("actors", ownActors.ActorsRemoveAll, Unloaded, TurnedOff, LoggedOut),   // (their collections, Customize+ profiles and Glamourer state with them)
         new("leash objects", standIns.RemoveAll, Unloaded, TurnedOff, LoggedOut),
         new("test copy", copyForTests.Stop, TurnedOff, LoggedOut),   // (unloading: gone with the other copies)
         new("loose bodies", LooseModels.LooseBodiesGone, Unloaded),
@@ -157,20 +152,20 @@ public sealed partial class Plugin {
         new("capture", climaxCapture.CaptureStop, Unloaded),
         new("timeline", timeline.Stop, Unloaded),   // (an animation held on it: played on)
         new("posed DPS", () => posedDps.Clear(), LoggedOut),
-        new("posed DPS over ipc", () => dpsPoseByIpc.Clear(), LoggedOut),
-        new("timing over ipc", () => externalTiming = false, LoggedOut),
+        new("posed DPS over ipc", externalTiming.ClearIpcPoseMarks, LoggedOut),
+        new("timing over ipc", () => externalTiming.SetExternalTiming(false), LoggedOut),
         new("pairs' hands", DropAllRemotes, LoggedOut),
         // (by address: after logging in again that could be somebody else. What's made with ByAddress goes with "who was there")
         new("others' climaxes", climaxes.OtherClimaxesForget, LoggedOut),
         new("gpose settings", () => actorSettings.Edit(0), LoggedOut),   // (nobody's there with settings of their own. Yours from before GPose are kept: put back as it ends)
-        new("gpose legs", GposeStanceForget, LoggedOut),
+        new("gpose legs", gposeSession.GposeStanceForget, LoggedOut),
         new("windows", () => windows.RemoveAllWindows(), Unloaded),
         new("dev windows", () => devWindows.RemoveAllWindows(), Unloaded),
 
         new("action watch", () => ActionWatch.Now?.Forget(), TurnedOff, LoggedOut),
 
         // ---- last
-        new("who was there", () => Presence.Leave(why), Unloaded, TurnedOff, LoggedOut),   // (logged out: what's kept of them, ByAddress.cs - after the hands on them)
+        new("who was there", () => { if(why != TurnedOff) arms.DropGrasps(); Presence.Leave(why); }, Unloaded, TurnedOff, LoggedOut),   // (logged out: what's kept of them, ByAddress.cs - after the hands on them)
         new("support log's session", () => { if(SupportLog.Now is { } log) log.LoggedOut = true; }, LoggedOut),   // (the next character: another - Doings.cs)
         new("settings written", () => store.Flush(), LoggedOut),
         new("background work", BackgroundEnds, Unloaded),   // (after the last that begins any: files deleted, counts written)
@@ -188,13 +183,11 @@ public sealed partial class Plugin {
     private void ResetCharacterEffects(bool sessionEnding) {
         var oldFace = mainConfig.IdleFace;
         ClearCharacterSelections(sessionEnding);
-        if(signEditDirty) EndSignDrag();
-        else if(mainConfig.IdleFace != oldFace) Save();
+        if(!signEdits.SavePending() && mainConfig.IdleFace != oldFace) Save();
     }
 
     private void ClearCharacterSelections(bool sessionEnding) {
-        signGizmoBusy = false;
-        signGizmoDrag = -1;
+        mouseOwner.Clear();
         if(sessionEnding || !mainConfig.PreserveSign) signs.LowerSign();
         if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = mainConfig.IdleFaceMouth = 0;
     }

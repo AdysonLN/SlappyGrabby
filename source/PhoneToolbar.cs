@@ -18,11 +18,11 @@ internal sealed partial class Phone {
 
 internal sealed partial class PhoneToolbar(Settings config, Phone phone, PhoneControls controls, Keys keys,
     PhoneCamera phoneCamera, PhoneShape phoneShape, PhoneCaption phoneCaption, PhoneLight phoneLight, PhoneSnap phoneSnap, PhotoKey photoKey,
-    PhoneCrowd phoneCrowd, PhonePoseBar phonePoses, CrowdList crowdList, SettingsWindow settingsWindow, Window devWindow, Action Save) {
+    PhoneCrowd phoneCrowd, PhonePoseBar phonePoses, CrowdList crowdList, Window devWindow, Action Save) {
     private float crowdButtonAt;   // (the Group button's middle: its list drops from there)
 
     private void DrawPhoneToolbar() {
-        settingsWindow.UpdateKeyCapture(config);   // (the aim key can be set from the bar: taken here too with the settings shut)
+        if(keys.UpdateKeyCapture(config)) Save();   // (the aim key can be set from the bar: taken here too with the settings shut)
         var viewport = ImGui.GetMainViewport();
         var scale = UiScale;
         var pad = 10 * scale;

@@ -104,6 +104,10 @@ internal sealed class Crouching(Crouching.People people, Action<nint, float, boo
         yours = Wheel(yours, -notches * Step);   // (down: down - moving or not)
     }
 
+    // (an actor's own level outside GPose - the one the panel and Actor Controls share)
+    internal static void TurnActor(ActorOne actor, float notches) => actor.Crouch = Wheel(actor.Crouch, -notches * Step);
+    internal static void StandActor(ActorOne actor) => actor.Crouch = 0f;
+
     /// <summary>(The bone update) a kiss, a mouth's DPS or a grab has your legs: as low as this, on the wheel.</summary>
     internal void LegsAt(float level) {
         legsLevel = level;
