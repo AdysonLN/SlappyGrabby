@@ -72,6 +72,14 @@ internal static class ArmAnew {
         }
         var waiting = Sent(hold, 0);
         if(waiting == null || waiting != Headless.HandValue(hold, "GraspTold")) wrong.Add("the pair missed the wait for a grip");
+        // An empty grip on an ordinary hold still means nothing, even on the same part.
+        var zone = Wire.Zone("Penis");
+        Wire.Hear(h, Wire.PalUid, $$"""{"v":1,"h":[{"s":0,"z":{{zone}},"to":"self","ng":[]},{"s":1,"z":{{zone}},"to":"self","st":1,"ng":[]}]}""");
+        var remote = ((System.Collections.IDictionary)h.Get("remotes")!)[Wire.PalUid]!;
+        var wanted = (Array)Headless.PairValue(remote, "Wanted")!;
+        if(wanted.GetValue(0) is not { } plainHold || Of(plainHold, "Grasp") != null) wrong.Add("an empty grip changed an ordinary hold");
+        if(wanted.GetValue(1) is not { } stroke || Of(stroke, "Grasp") != waiting) wrong.Add("the pair's stroke didn't wait for its grip");
+
         var frame = rigs[Side].Read(rest, Matrix4x4.Identity);
         var wrist = Array.FindIndex(body.Bones.ToArray(), b => b.Name == "j_te_r");
         ArmProgress Draw(float at = .45f, float away = 0, bool missing = false, float dt = 1 / 60f, Vector3 facing = default) {
