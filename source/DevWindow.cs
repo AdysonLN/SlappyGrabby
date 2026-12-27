@@ -133,7 +133,7 @@ public sealed partial class Plugin {
                 if(i % 4 != 0) ImGui.SameLine();
                 if(ImGui.RadioButton(SignLabels[i] + "##signedit", signEdit == i + 1)) signEdit = i + 1;
             }
-            var p = plugin.MySignPlace(signEdit);
+            var p = plugin.MySignPlace(signEdit).Copy();
             var d = SignDefault(signEdit);
             ImGui.Spacing();
             if(signEdit == FlexSign) {
@@ -154,6 +154,7 @@ public sealed partial class Plugin {
                 Slider("Upper arm twisted (alone)##sg", ref p.UpperTwist, d.UpperTwist, -180f, 180f, "%.0f deg", "The upper arm twisted round its own length - only it (its skin): the elbow, forearm and hand don't move.");
                 Slider("Forearm twisted##sg", ref p.ForeTwist, d.ForeTwist, -180f, 180f, "%.0f deg", "The forearm twisted round its own length, the hand (and fingers) turning with it - the elbow and upper arm don't move.");
             }
+            if(changed) plugin.SetMySignPlace(signEdit, p);
             ImGui.Spacing();
             ImGui.Separator();
             ImGui.TextWrapped("Shapes from Blender (the Hand Signs add-on's JSON) - only on your screen till they're built in:");

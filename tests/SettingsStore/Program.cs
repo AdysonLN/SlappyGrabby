@@ -40,6 +40,7 @@ namespace GrabbySlappy.Tests {
                 Alone();
                 Unloading();
                 Built();
+                SignPlaces();
                 Older();
                 TurnedOff();
             } finally { try { Directory.Delete(Folder, true); } catch(IOException) { } }
@@ -248,6 +249,22 @@ namespace GrabbySlappy.Tests {
             Check("another character: the last one's pairs are in its file", File.Exists(first) && File.ReadAllText(first) is var pairs && pairs.Contains("TESTAPAL22") && pairs.Contains("INVENTEDKEY"));
             Flush(h);
             Check("...and nothing of it under the new one's", !File.Exists(second) && !Kept(h)["SyncPairs"]!.ToString().Contains("TESTAPAL22") && Kept(h)["CharacterSyncs"]!.ToString().Contains("TESTAPAL22"));
+        }
+
+        private static void SignPlaces() {
+            var h = Headless.Start();
+            h.Call("SetMySignPlace", 3, Headless.New("SignPlace", ("Dist", .125f)));
+            h.Call("Save");
+            Flush(h);
+            var saved = Kept(h)["SignPlaces"]!;
+            Check("the peace sign's placement is saved", saved["peace"]?.Value<float>("Dist") == .125f);
+
+            h = Headless.Start(File.ReadAllText(h.SettingsFile));
+            Check("the saved placement is used", (float)Of(h.Call("MySignPlace", 3)!, "Dist")! == .125f);
+            Check("the flex uses its default", (float)Of(h.Call("MySignPlace", 8)!, "Bulge")! == .2f);
+            h.Call("Save");
+            Flush(h);
+            Check("reading signs adds nothing to the file", JToken.DeepEquals(saved, Kept(h)["SignPlaces"]));
         }
 
         // ---- settings from before

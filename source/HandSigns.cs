@@ -32,8 +32,11 @@ public sealed partial class Plugin {
 
     internal SignPlace MySignPlace(int sign) {
         if(sign < 1 || sign > SignKeys.Length) return SignDefault(1);
-        if(!config.SignPlaces.TryGetValue(SignKeys[sign - 1], out var place)) config.SignPlaces[SignKeys[sign - 1]] = place = SignDefault(sign);
-        return place;
+        return config.SignPlaces.TryGetValue(SignKeys[sign - 1], out var place) ? place : SignDefault(sign);
+    }
+
+    internal void SetMySignPlace(int sign, SignPlace place) {
+        if(sign >= 1 && sign <= SignKeys.Length) config.SignPlaces[SignKeys[sign - 1]] = place;
     }
 
     /// <summary>The side the signs are made with: the hand not holding the phone.</summary>
