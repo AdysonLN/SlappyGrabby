@@ -325,7 +325,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
                 forward = local.Z;
             }
             // (moved: where the elbow, the collarbone and the upper body go for a hand there - as much of it as it's moved)
-            var arm = placed is { Share: > 0 } ? placedHands.PlaceHand(placed, shoulder, spot, fingersWay, palmWay, heading, length, outward, ours) : null;
+            var arm = placed is { Share: > 0 } ? placedHands.PlaceHand(placed, body, shoulder, spot, fingersWay, palmWay, heading, length, outward, ours) : null;
             var share = arm != null ? placed!.Share : 0;
             if(arm is { } goes && bodyTurns && placed!.Body > 0) bodyTurned = handPoser.TurnUpperBody(actor, body, pose, heading, goes.Body * (placed.Body * weight), outward, starts, touched);
             raised.PlaceHandle(spot, heading, length);
@@ -393,8 +393,8 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
         // the flex: the bicep bulging (the upper arm's own bone grown round, not along - the elbow stays)
         if(sign == FlexSign && place.Bulge > 0) BulgeBone(pose, upper, fore, Math.Clamp(place.Bulge, 0, 1), touched);
         if(raised != null) {
-            if(raised.Choice.Duo != null) { if(weight < .999f) BlendArm(pose, Subtree(body, pose, top), starts, touched, weight); }
-            else if(raised.Weight < 1) BlendArmRise(pose, Subtree(body, pose, top), fore, hand, starts, touched, raised.Weight);
+            if(raised.Choice.Duo != null) { if(weight < .999f) BlendArm(body, pose, Subtree(body, pose, top), starts, touched, weight); }
+            else if(raised.Weight < 1) BlendArmRise(body, pose, Subtree(body, pose, top), fore, hand, starts, touched, raised.Weight);
         } else foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null || weight >= 0.999f || !touched.Contains(index)) continue;

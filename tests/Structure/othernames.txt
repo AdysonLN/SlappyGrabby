@@ -14,10 +14,11 @@ rpReaches
 SendHands
 ShareCrowd
 
-# the game's, Dalamud's or .NET's
+# the game's, Dalamud's, APE's or .NET's
 Addresses
 Contains
 Enqueue
+Estimate
 LoadForType
 SerializeConfig
 

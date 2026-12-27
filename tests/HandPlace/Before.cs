@@ -1,16 +1,11 @@
 using System;
-using System.IO;
-using System.IO.Compression;
 using System.Numerics;
 
-namespace GrabbySlappy;
+namespace GrabbySlappy.Tests;
 
-// Where the elbow, the shoulder, the collarbone and the upper body go for a hand held anywhere round the body: worked out
-// offline for a grid of places (HandPlaceData.cs - "Hand pos object logic"), blended here, the arm then put exactly on the
-// place, its elbow swung to where the wrist is easiest. One circle to drag: the elbow follows. Pure - no bones here; the bones
-// are turned in HandPlaceArm.cs. All of it the LEFT arm's, x to its own side, y up, z ahead, in metres of the arm it was
-// worked out for (Arm long); the right arm is the same, mirrored.
-internal static partial class HandPlace {
+// The calculation from HandPlace.cs at 5e5b575c. Keep this side of the replay fixed.
+// Only the packed bytes are shared with the plugin.
+internal static class HandPlace {
     internal const float Upper = .2492f, Fore = .2112f, Arm = Upper + Fore;
     internal const float GripAlong = .060f, GripOut = .028f;   // (the middle of what's held, off the wrist: along the hand, out of the palm)
     private const float D = MathF.PI / 180;
@@ -300,7 +295,7 @@ internal static partial class HandPlace {
     internal static void Load() => _ = Tables.Value;
 
     private static (float[][], bool[][]) Unpack() {
-        using var from = new DeflateStream(new MemoryStream(Convert.FromBase64String(Packed)), CompressionMode.Decompress);
+        using var from = GrabbySlappy.HandPlace.Open();
         const int places = CountX * CountY * CountZ;
         var rows = new[] { new float[places * Columns], new float[places * Columns] };
         var inReach = new[] { new bool[places], new bool[places] };
@@ -373,7 +368,7 @@ internal sealed class HandPlaceArm {
     private const float D = MathF.PI / 180;
     private const int N = HandPlace.Joints;
     // (poses out to the side, ahead, up: a change-over goes by one of them when straight there is through the body)
-    private static readonly float[][] By = {
+    internal static readonly float[][] By = {
         new[] { -0.07846f, -0.01509f, -0.02090f, 0.05311f, -0.08697f, 0.40419f, 0.83693f, -0.47800f, 1.57008f, 0.18847f, -0.04920f, -0.00375f },
         new[] { -0.20721f, -0.07134f, -0.05229f, 0.13495f, -0.05092f, 0.25173f, 1.24630f, -0.80251f, 1.50218f, 0.21279f, -0.15113f, -0.01216f },
         new[] { -0.18153f, -0.08433f, -0.05607f, 0.30163f, 0.05172f, -0.55394f, 1.76891f, -0.74729f, 0.83931f, 0.21561f, -0.22635f, -0.01520f },

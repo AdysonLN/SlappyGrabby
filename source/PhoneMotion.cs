@@ -66,7 +66,7 @@ internal sealed partial class PhonePoser {
 
     /// <summary>The phone where it's drawn: in the hand - just changed hands, still in the other one, then over to this.</summary>
     private static (Vector3 At, Quaternion Turn) PhonePassed(PhoneHolder arm, (Vector3 At, Quaternion Turn) hand) {
-        var t = ArmSmooth((arm.Since - PhonePassFrom) / PhonePassTakes);
+        var t = Ape.Posing.MotionMath.Quintic((arm.Since - PhonePassFrom) / PhonePassTakes);
         if(arm.OldPhone is not { } was || t >= 1) { arm.OldPhone = null; return hand; }
         return (Vector3.Lerp(was.At, hand.At, t), Quaternion.Normalize(Quaternion.Slerp(was.Turn, hand.Turn, t)));
     }
@@ -124,7 +124,7 @@ internal sealed partial class PhonePoser {
             if(arm.Up) arm.Shown[index] = OffBone(*chest, *bone);
             else if(arm.Shown.TryGetValue(index, out var held)) *bone = OnBone(*chest, held, *bone);
         }
-        if(arm.Arm.At < 1) BlendArmRise(pose, tree, fore, hand, From(tree), touched, arm.Arm.At);
+        if(arm.Arm.At < 1) BlendArmRise(body, pose, tree, fore, hand, From(tree), touched, arm.Arm.At);
         if(arm.OldSide < 0) return;
         var s = SideName[arm.OldSide];
         var oldUpper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s));
@@ -141,7 +141,7 @@ internal sealed partial class PhonePoser {
             *bone = OnBone(*chest, had, *bone);
             touched.Add(index);
         }
-        BlendArmRise(pose, oldTree, oldFore, oldHand, From(oldTree), touched, arm.Old.At);
+        BlendArmRise(body, pose, oldTree, oldFore, oldHand, From(oldTree), touched, arm.Old.At);
     }
 
     /// <summary>How much of an arm's own life the one with the phone has: none in your own shot - that's kept still; on the stick only

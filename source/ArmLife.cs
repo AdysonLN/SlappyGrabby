@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -15,80 +16,23 @@ internal sealed partial class Arms {
         private float speed;
         /// <summary>That far up at once: it goes by another's clock, or comes in the place of something that was up.</summary>
         public void To(float at) => At = at;
-        public void Step(float dt, bool up, float takes) {
-            speed += ((up ? 1 : -1) / takes - speed) * (1 - MathF.Exp(-dt * 11));
-            At += speed * dt;
-            if(At is <= 0 or >= 1) (At, speed) = (Math.Clamp(At, 0, 1), 0);
-        }
+        public void Step(float dt, bool up, float takes) => At = MotionMath.Rise(At, ref speed, up ? 1 : 0, takes, dt);
         /// <summary>All of the arm together: what goes with it (the body, Customize+'s turns let go of).</summary>
-        public float Share => ArmSmooth(At);
+        public float Share => MotionMath.Quintic(At);
     }
 
-    /// <summary>Blends an arm (its bones parent first) between the animation's and ours, joint by joint: each bone's turn
-    /// and offset against its parent blended, then carried down the blended parent. Bone by bone in model space (as it
-    /// was), every bone took its own straight line - the arm coming back from a reach fell out of joint on the way: bones
-    /// pulled apart and squashed together, their turns not matching where they were, the skin warped.</summary>
-    internal static unsafe void BlendArm(PoseView pose, int[] tree, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float all, Func<int, float>? each = null,
-        Func<int, Quaternion, Quaternion>? then = null) {
-        var parents = pose.Skeleton->ParentIndices;
-        var ours = new Dictionary<int, hkQsTransformf>(tree.Length);
-        foreach(var index in tree) {
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone != null) ours[index] = *bone;
-        }
-        var done = new Dictionary<int, hkQsTransformf>(tree.Length);
-        foreach(var index in tree) {
-            if(!ours.TryGetValue(index, out var to)) continue;
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) continue;
-            var from = blendFrom.TryGetValue(index, out var f) ? f : to;
-            var parent = index < parents.Length ? parents[index] : -1;
-            var w = each?.Invoke(index) ?? all;
-            hkQsTransformf result;
-            if(parent >= 0 && done.TryGetValue(parent, out var parentNow) && ours.TryGetValue(parent, out var parentOurs)) {
-                var parentFrom = blendFrom.TryGetValue(parent, out var pf) ? pf : parentOurs;
-                // (its place and turn against its parent: in the animation's arm, and in ours)
-                static (Vector3 At, Quaternion Turn) Against(hkQsTransformf p, hkQsTransformf c) {
-                    var undo = Quaternion.Inverse(Quaternion.Normalize(TurnOf(p)));
-                    return (Vector3.Transform(ToVector(c.Translation) - ToVector(p.Translation), undo), Quaternion.Normalize(undo * TurnOf(c)));
-                }
-                var (fromAt, fromTurn) = Against(parentFrom, from);
-                var (toAt, toTurn) = Against(parentOurs, to);
-                if(!touched.Contains(index)) { fromAt = toAt; fromTurn = toTurn; }   // (not ours: it just rides along)
-                var at = Vector3.Lerp(fromAt, toAt, w);
-                var turn = Quaternion.Slerp(fromTurn, toTurn, w);
-                if(then != null) turn = then(index, turn);
-                var parentTurn = Quaternion.Normalize(TurnOf(parentNow));
-                result = to;
-                var modelAt = ToVector(parentNow.Translation) + Vector3.Transform(at, parentTurn);
-                var modelTurn = Quaternion.Normalize(parentTurn * turn);
-                var scale = Vector3.Lerp(ToVector(from.Scale), ToVector(to.Scale), w);
-                result.Translation.X = modelAt.X; result.Translation.Y = modelAt.Y; result.Translation.Z = modelAt.Z;
-                result.Rotation.X = modelTurn.X; result.Rotation.Y = modelTurn.Y; result.Rotation.Z = modelTurn.Z; result.Rotation.W = modelTurn.W;
-                result.Scale.X = scale.X; result.Scale.Y = scale.Y; result.Scale.Z = scale.Z;
-            } else result = touched.Contains(index) ? Blend(from, to, w) : to;
-            if(!float.IsFinite(result.Translation.X) || !float.IsFinite(result.Rotation.W)) result = Blend(from, to, w);
-            *bone = result;
-            done[index] = result;
-        }
-    }
-
-    // (from standing still to standing still, its change too)
-    internal static float ArmSmooth(float x) { x = Math.Clamp(x, 0, 1); return x * x * x * (10 - 15 * x + 6 * x * x); }
+    /// <summary>Between the animation and our reach, all joints at the same share.</summary>
+    internal static void BlendArm(Body body, PoseView pose, int[] tree, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched, float all) =>
+        ArmPairOf(body, pose)?.Blend.Apply(pose, tree, starts, touched, new Vector4(all), -1, -1, -1, 0, null);
 
     /// <summary>The arm part way up, joint by joint: the same way back down.</summary>
-    internal static unsafe void BlendArmRise(hkaPose* pose, int[] tree, int fore, int hand, System.Collections.Generic.Dictionary<int, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf> starts,
-        System.Collections.Generic.HashSet<int> touched, float at, System.Func<int, Quaternion, Quaternion>? then = null) {
-        var parents = pose->Skeleton->ParentIndices;
-        float upper = ArmSmooth(at / .94f), forearm = ArmSmooth((at - .03f) / .94f), wrist = ArmSmooth((at - .12f) / .88f), fingers = ArmSmooth((at - .08f) / .90f);
-        BlendArm(pose, tree, starts, touched, upper, index => {
-            for(var i = index; i >= 0 && i < parents.Length; i = parents[i]) {
-                if(i == hand) return index == hand ? wrist : fingers;
-                if(i == fore) return forearm;
-            }
-            return upper;
-        }, then: then);
-    }
+    internal static void BlendArmRise(Body body, PoseView pose, int[] tree, int fore, int hand, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched, float at) =>
+        ArmPairOf(body, pose)?.Blend.Apply(pose, tree, starts, touched, MotionMath.RiseWeights(at), -1, fore, hand, 0, null);
+
+    /// <summary>As above, letting the holder steady the local turns of the upper arm, forearm and wrist.</summary>
+    internal static void BlendArmRise<T>(Body body, PoseView pose, int[] tree, int fore, int hand, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched, float at,
+        int upper, T state, Func<T, int, Quaternion, Quaternion> steady) =>
+        ArmPairOf(body, pose)?.Blend.Apply(pose, tree, starts, touched, MotionMath.RiseWeights(at), upper, fore, hand, state, steady);
 
     /// <summary>Something said a few times a second, gone after smoothly every frame.</summary>
     internal sealed class SeenPoint {
@@ -102,6 +46,77 @@ internal sealed partial class Arms {
             shown += (half - shown) * k;
             if(Vector3.DistanceSquared(half, said) + Vector3.DistanceSquared(shown, said) < 1e-8f) half = shown = said;
             return shown;
+        }
+    }
+}
+
+internal sealed unsafe partial class Rig {
+    /// <summary>Scratch for the bone update, sized with the rig. Only this branch's entries are current.</summary>
+    internal sealed class ArmBlend {
+        private readonly int[] parents;
+        private readonly MotionTransform[] start, goal, result;
+        private readonly byte[] owned;
+        private readonly float[] weights;
+
+        public ArmBlend(PoseRig rig) {
+            var n = rig.Bones.Length;
+            parents = new int[n];
+            for(var i = 0; i < n; i++) parents[i] = rig.Bones[i].Parent;
+            start = new MotionTransform[n];
+            goal = new MotionTransform[n];
+            result = new MotionTransform[n];
+            owned = new byte[n];
+            weights = new float[n];
+        }
+
+        private static MotionTransform Model(in hkQsTransformf bone) => new(ToVector(bone.Translation), TurnOf(bone), ToVector(bone.Scale));
+
+        public void Apply<T>(PoseView pose, int[] tree, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched, Vector4 share,
+            int upper, int fore, int hand, T state, Func<T, int, Quaternion, Quaternion>? steady) {
+            if(tree.Length == 0) return;
+            var root = tree[0];
+            foreach(var i in tree) {
+                var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+                if(bone == null || (uint)i >= parents.Length) return;
+                goal[i] = Model(*bone);
+                start[i] = starts.TryGetValue(i, out var from) ? Model(from) : goal[i];
+                owned[i] = touched.Contains(i) ? (byte)1 : (byte)0;
+                var parent = parents[i];
+                if(i != root && (parent < root || parent >= i)) return;
+                weights[i] = i == hand ? share.Z : i == fore ? share.Y : i == root ? share.X
+                    : parent == hand ? share.W : weights[parent];
+            }
+            // APE leaves the buffer alone if any input is bad. Never write the previous arm.
+            result[root] = default;
+            MotionMath.BlendBranch(parents, tree, start, goal, owned, weights, result);
+            if(result[root].Rotation == default) return;
+            var shown = result;
+            if(steady != null) {
+                // A steadied turn carries the whole branch below it. The scales are already in model space.
+                shown = goal;
+                shown[root] = result[root];
+                foreach(var i in tree.AsSpan(1)) {
+                    var parent = parents[i];
+                    var local = MotionMath.Relative(result[parent], result[i]);
+                    var joint = i == upper ? 0 : i == fore ? 1 : i == hand ? 2 : -1;
+                    if(joint >= 0) local = local with { Rotation = steady(state, joint, local.Rotation) };
+                    var up = shown[parent];
+                    if(parent == root) up = up with { Rotation = Quaternion.Normalize(up.Rotation) };
+                    shown[i] = MotionMath.Compose(up, local) with { Scale = result[i].Scale };
+                }
+            }
+            foreach(var i in tree) {
+                ref readonly var t = ref shown[i];
+                if(!float.IsFinite(t.Position.LengthSquared() + t.Rotation.LengthSquared() + t.Scale.LengthSquared())) return;
+            }
+            foreach(var i in tree) {
+                var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+                if(bone == null) return;
+                ref readonly var t = ref shown[i];
+                bone->Translation.X = t.Position.X; bone->Translation.Y = t.Position.Y; bone->Translation.Z = t.Position.Z;
+                bone->Rotation.X = t.Rotation.X; bone->Rotation.Y = t.Rotation.Y; bone->Rotation.Z = t.Rotation.Z; bone->Rotation.W = t.Rotation.W;
+                bone->Scale.X = t.Scale.X; bone->Scale.Y = t.Scale.Y; bone->Scale.Z = t.Scale.Z;
+            }
         }
     }
 }
