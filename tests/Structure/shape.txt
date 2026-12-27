@@ -252,7 +252,6 @@ files named after no class in them, from before the rule:
   StickArm.cs
   StringDrip.cs
   SurfaceBody.cs
-  SurfaceHands.cs
   Surfaces.cs
   SweepCum.cs
   Sync.cs
@@ -338,7 +337,6 @@ files with several classes of their own, over 60 lines each, and how many:
   SkinPoints.cs 4
   SkinSurfaceGame.cs 2
   SoftSpacing.cs 2
-  SurfaceHands.cs 11
   Sync.cs 4
   TimelineRec.cs 2
   Tits.cs 2
@@ -373,7 +371,6 @@ files that are too long, over 500 lines, and how many they may have:
   HandPlaceData.cs 900
   HandPoser.cs 800
   HandPoserAim.cs 900
-  HandPoserFingers.cs 600
   HandPreview.cs 600
   HandSigns.cs 600
   Hands.cs 1700
@@ -382,9 +379,8 @@ files that are too long, over 500 lines, and how many they may have:
   Jiggle.cs 700
   KeptDrawing.cs 600
   Kiss.cs 1000
-  KissLegs.cs 1400
+  KissLegs.cs 1300
   LeadWalk.cs 1400
-  Leaning.cs 600
   Leash.cs 2300
   LooseChains.cs 1000
   OptionsWindow.cs 1700
@@ -412,10 +408,9 @@ files that are too long, over 500 lines, and how many they may have:
   SkinSurfaceGame.cs 900
   StandIns.cs 600
   SurfaceBody.cs 800
-  SurfaceHands.cs 1800
   Sync.cs 800
   Tits.cs 700
-  ToyPosing.cs 1200
+  ToyPosing.cs 1100
   WalkWithPair.cs 700
 
 classes in several files, and in how many:
@@ -524,7 +519,7 @@ classes with many fields, over 30, and how many they may have:
   GposeSession 45
   GrabTits 35
   Grabbing 55
-  HandPoser 50
+  HandPoser 45
   HandPreview 45
   HandSpot 50
   KeptFluidSync 45
