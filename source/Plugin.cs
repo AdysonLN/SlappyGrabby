@@ -1192,7 +1192,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     // ---- the test toy (DpsProp.cs)
 
     internal readonly TestToy testToy;
-    private unsafe TestToy MakeTestToy() => new(() => config, holeSpots, shaftNotes, propModels, new(() => config.DpsOn && !SelfLalafell, which => HoleIn(config, which)));
+    private unsafe TestToy MakeTestToy() => new(() => config, holeSpots, shaftNotes, holeFits, propModels, new(() => config.DpsOn && !SelfLalafell, which => HoleIn(config, which)));
 
     // ---- the props: what the scene asks, and who hears of what becomes of them
 

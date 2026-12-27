@@ -17,7 +17,7 @@ internal sealed class PropShaft {
 /// m8146b0001_dpsprop.mdl - a body's own shaft, weighted as it was to its six bones, with a toy's flared base in place of
 /// the rest - on the leash's skeleton: j_leash_00 the base, j_leash_01..06 the six joints). Shown, it goes in and out of the spot picked by itself - or each of your
 /// spots in turn - bent exactly as a pair's would, and you react to it as to a pair's: jiggle, impacts, sounds, moans, face.</summary>
-internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, ShaftNotes notes, PropModels models, TestToy.Others others) {
+internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, ShaftNotes notes, HoleFits fits, PropModels models, TestToy.Others others) {
     /// <summary>What it asks others: whether it may be there, your spots.</summary>
     internal sealed record Others(Func<bool> May, Func<int, DpsHole> Spot);
 
@@ -182,6 +182,7 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
     private const int J = 6;
     // (the model's skin round that line, where a hand holds it: 2.3 to 2.9 cm, measured off the .mdl - its base flares wider)
     private const float ShaftRadius = 0.027f;
+    private const float UsualRadius = 0.0175f;   // (the shaft the holes' shapes were made round: girth 1)
     private static string Look => LookKey(Type, "silver", new Vector3(1f, 0.22f, 0.62f));   // (bright pink)
 
     // (this frame's, world: its base, its joints and tip, and how much of each joint's own skin is left - smaller when pushed in past the point)
@@ -320,8 +321,14 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
         spotSeen = clock.Elapsed.TotalSeconds;
         Deep = MathF.Max(0f, (length - far) * weight);
         notes.Jiggles.Note(prop, self, hole, far, length, weight, toEntry, entry);
-        if(hole == 2) notes.Mouths.Note(self, length - far, weight);
-        else notes.Holes.Note(self, hole, length - far, weight, 1f);
+        // (as thick as its model is at this size: the mouth and the opening go by it, as for a body's shaft)
+        var radius = length / (Vector3.Distance(Vector3.Zero, Tip)) * ShaftRadius;
+        var girth = radius / UsualRadius;
+        if(hole == 2) notes.Mouths.Note(self, length - far, weight, girth);
+        else {
+            notes.Holes.Note(self, hole, length - far, weight, girth);
+            if(weight > 0.5f && length - far > 0f) fits.Note(self, hole, radius);   // (HoleFit.cs)
+        }
         if(weight <= 0.001f) return;
         using var lent = Spare.Array(4, out Vector3[] line);
         (line[0], line[1], line[2], line[3]) = (points[0], entry, midAt, insideAt);
