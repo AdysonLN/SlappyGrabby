@@ -939,7 +939,7 @@ Suite `tests/Crouching`. Commits `504611f2`, `9c150f2b` (asked, not looked up in
 | `SeenDown(who)`, `Forget(who)` | Down, or on their way up; something else has their legs now |
 | `Over()`, `State()`, `Read(json)` | The row `crouch wheel` in `Stops`; what a pair is told and what one says, unchanged |
 
-- **What asks other features is still `Plugin`'s**, in `Frame.cs`: `UpdateCrouch` (key, wheel, leaning, walked off), `CrouchBeforeHands`, `CrouchAfterKisses`. The wheel is counted by `PhoneMouse`, for the crouch and for the phone each by itself (5.42).
+- **What asks other features is `CrouchFrame`'s**, a step of the frame: `UpdateCrouch` (key, wheel, leaning, walked off), `CrouchBeforeHands`, `CrouchAfterKisses`. The wheel is counted by `PhoneMouse`, for the crouch and for the phone each by itself (5.42).
 - **What it does to the legs** is in the class `Stances` (`KissLegs.cs`): `LegsByHand`, `LegsShifted`, `LegsPosed`, `HeelsLiftModel`, `CrouchLog`. `Seated` is in `Leaning`. A lean's legs come from there too: 5.33. How they are worked out: 5.87.
 - An actor's level outside GPose is still kept in `ActorOne.Crouch`. Set it through `Set`.
 
@@ -1303,7 +1303,7 @@ Suites `tests/Props` (against `props.txt`), `tests/PropTake`, `tests/Tumble`. Co
 | `PropRoom`, `PropSight`, `PropCalm` | `RpRoom.cs`, `RpUnseen.cs`, `RpCalm.cs` | Whose have a model, whose nobody sees, what lies still |
 
 - **Whoever keeps something by a prop or by its holder hears of it:** `Taken`, `Leaves`, `Gone`, `Clearing`, `Cleared`, `Failed`, `Forgot`. `Props` writes to nobody. Who hears what is in `HearProps` (`PropsMade.cs`).
-- **Still `Plugin`'s:** `PropsMade.cs`, where it is put together. The arms that hold a prop, and what is done with one: [5.69](#569-prophands-and-propdoings). `Props.Scene` is handed out as it is: its callers ask it some forty different things.
+- It is put together in `Plugin`'s constructor. The arms that hold a prop, and what is done with one: [5.69](#569-prophands-and-propdoings). `Props.Scene` is handed out as it is: its callers ask it some forty different things.
 
 ### 5.47 Drunk, leaning, standing
 
@@ -1394,7 +1394,7 @@ Suites `tests/Contracts` (`Gone.cs`, `Looks.cs`, `Unheld.cs`), `tests/PropModels
 - **Asked every frame it's wanted:** `Want`, then `Of`. Most ask `propModels` instead, which chooses between a loose model and a stand-in (5.36).
 - `StandInLooks` knows no stand-in. Which looks are drawn now, and to draw one's again, is handed with the question.
 - When a look was last wanted is kept only once Penumbra has it. A colour given up while its files were written left a note for good before.
-- What Penumbra's start sets off is `UpdateStandIns` in `Frame.cs`. Which look a leash has is said by `Leashes.LookOf` (5.83).
+- What Penumbra's start sets off is `StandInsFrame`. Which look a leash has is said by `Leashes.LookOf` (5.83).
 
 ### 5.55 Leash points, a minion's skin
 
@@ -1619,7 +1619,7 @@ Steps 6.4i and 6.4j, with the refused claim (U9). Commits `c9567e76` to `8ca1c5b
 - **What is in your hand stays there** unless it is held out to that pair, or **Pairs can light and pour for me** is on (`RpKeepInHand`, `RpSharing.cs`). A higher count from anybody else is refused, and yours goes above it, so that every screen leaves it with you. Equal counts, both at once: the host decides, as for all that is shared.
 - **Whom you took something from may refuse in turn.** `RpItem.StillSay` has the pairs that said it was theirs as you took it. Their higher count stands until they have let go of it. Without this two plugins would raise their counts against each other for ever.
 - **A resting body that moves by less than a millimetre is the same body.** Another race, another number of bones or more than that, and both hands put down what they hold and are measured anew. The log has all four values before and after.
-- **Still `Plugin`'s:** a prop put where the grab key points (`RpPlaceByGrab`) and whether a hand is on someone (`RpStowed`), both in `RpAtTheBar.cs`, and the phone in a hand (`RpPhone.cs`). What stands on the ground, what is thrown and the windows have classes of their own (6.4o, p, r, s): `PlacedProps`, `PropHandles`, `PropGhost`, `Throwing`, `Tumbling`, `BallGame`, `Wrecks`, `PropsWindow`, `PropBubbles`, `PropMenus`.
+- A prop put where the grab key points is `PlaceByGrab`, whether a hand is on someone `Holds.Stowed`, the phone in a hand `PhoneInHand` (`RpPhone.cs`). What stands on the ground, what is thrown and the windows have classes of their own (6.4o, p, r, s): `PlacedProps`, `PropHandles`, `PropGhost`, `Throwing`, `Tumbling`, `BallGame`, `Wrecks`, `PropsWindow`, `PropBubbles`, `PropMenus`.
 
 ### 5.70 Carrying and CarryPoser
 
@@ -1715,7 +1715,7 @@ Steps 6.1e and 6.1c. Commits `9be242b2` to `71176713`. Suites: `AnimStatus`, `Co
 | `PerfWindowView` | `PerfWindow.cs` | The timing window |
 
 - **An answer survives a lost connection.** What you answered isn't asked again, and a no is sent once more on the new connection, in case it was lost. A yes isn't.
-- `perf.Time(name)` times a part, `perf.Phase(ref scope, name)` goes on to the next. In `Plugin` both have a short form in `source/Forward/Perf.cs`; don't use it in new code.
+- `perf.Time(name)` times a part, `perf.Phase(ref scope, name)` goes on to the next.
 - What is counted of the scene is handed to `Perf` by `Plugin` (`CountForPerf`). The five counters of the look for skin under the mouse are still `Plugin`'s (planned: 4.7).
 
 ### 5.75 The server's link and the pairs' lists
@@ -2501,6 +2501,33 @@ Solvers' lanes S7, S8, S9. Commits `7df1b4bd`, `edc7e884`, `2f4fadf9`. Suites: `
 - **Fingers are turned through `FingersOf` and `FingerBones` only,** never by `RotateSubtree`. `FingersOf` can be null for one frame on a skeleton seen for the first time.
 - **Sign tables have +z toward the little finger, APE toward the index.** It is flipped where they meet: `WristFor`, `ContactDigit`.
 
+### 5.121 Plugin only makes the parts and connects them
+
+The end of step 7.4b. Commits `0dd2ed82` to `8f982836`. Suites: `FrameSteps`, `StopAll`, `PluginStarts`, `Contracts`. Order of steps and stops as before. Not tried in the game.
+
+`partial class Plugin` stands in four files and may stand in no other:
+
+| File | What |
+|---|---|
+| `Plugin.cs` | The constructor makes every part, from the lowest layer up, and hands each what it needs |
+| `Frame.cs` | The lists of what runs in a frame, in order. One line a step, no work |
+| `Unload.cs` | The list of what ends, in order, and `Dispose` |
+| `StateTable.cs` | The words pairs are told and hear, a line each, naming who writes and who reads |
+
+| Class | What |
+|---|---|
+| `Frames` | Runs the lists on the game's tick, its bone update and the windows' drawing |
+| `FrameWatch` | Times a step, says what held a frame up |
+| `Endings` | Runs the stops: everything let go of, the plugin turned off, a logout |
+| `SlashCommands` | What is typed after `/slappy` |
+| `WarmUp` | Our code compiled ahead |
+| `CrouchFrame`, `KissFrame`, `ToysFrame`, `StandInsFrame`, `FluidClean`, `FrameStart` | A step that needs several features at once |
+| `ArmsAhead`, `ArmsTaken` | Whose bodies are readied before a frame; what else has hold of an arm |
+
+- **A new step of the frame** gets an owner (a feature's class, or a class of its own when it needs several features) and one line in `Frame.cs`.
+- **No class takes `Plugin`,** and nothing outside those four files names it. The global `using static` of `Plugin` is gone.
+- Two saved types stay nested in `Plugin` for ever, `LeashSkinLook` and `RpKeptMix`: their full names are in people's files.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -2513,7 +2540,7 @@ Every arm is worked out by the submodule `Ape`. All that calls it is the class `
 - If a placed arm isn't sound (`ArmSound`), the arm stays as animated (`ArmAsAnimated`).
 - `BendArm`, `ReachArm`, `ReachInPlane` and `ReachLimb` bend a limb to a spot, with APE's maths.
 - No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` only asks APE for the swing. Backs are still bent by sums of ours: `RpTipsyBody.cs`, `Kiss.cs`.
-- **What `Arms` is handed:** `SkinNow`, and `ArmNeeds`, five questions about somebody: `Free` (nothing else poses that arm), `MayLean`, `Kissing`, `Holding`, `Riding`. It knows no `Plugin`. The answers are in `ArmAnswers.cs`, a part of `Plugin`, with whose bodies are to be got ready (`UpdateArmBody`) and which hold may go by its grasp (`GraspFor`). Something new that poses an arm is added to `ArmFree` there. Planned: steps 4.4 to 4.6 take that file apart.
+- **What `Arms` is handed:** `SkinNow`, and `ArmNeeds`, five questions about somebody: `Free` (nothing else poses that arm), `MayLean`, `Kissing`, `Holding`, `Riding`. It knows no `Plugin`. The answers are `ArmsTaken`'s and `ArmsAhead`'s, with whose bodies are to be got ready (`UpdateArmBody`) and which hold may go by its grasp (`GraspFor`). Something new that poses an arm is added to `ArmFree` there. Planned: steps 4.4 to 4.6 take that file apart.
 - **Its state is private.** What an arm keeps from frame to frame is told, not set: `PutArm.Afresh()`, `Reset()`, `ArmRise.To(at)`, `ToldArm.On(cloud, vertex)`, `arms.ArmLegsTook()`, `UseMoreArmExamples(on)`.
 - `ArmBody`, what is prepared of a body for APE, goes by its `Rig`: another skeleton at the same address gets one of its own (`e5a2e855`).
 - **In `HandPoser`:** `PlaceArm` by the fingers' and the palm's way, and `PalmNormal`, for the setting `FlipPalm` (`HandPoser.cs`). `Arms` names `HandHold` (5.62), which is of a higher layer.
@@ -2646,7 +2673,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 - A record of functions counts by its own arguments, as `LooseModels.Looks` does, and not again where it is handed on.
 - Not seen: functions handed over in another way than a constructor's arguments, by a property or a method, and types that only pass through a `var`.
 
-- `source/Forward/` has two files, `Names.cs` and `Perf.cs`. `old.` counts classes that still reach back into `Plugin`: `HandPoser` 110 times, the toybox's window 10, others 5.
+- `source/Forward/` is gone and nothing reaches back into `Plugin` by `old.` any more (5.121).
 - **Ten limits went up in one commit after the first full run (`e6461d1a`).** Not because the code got worse: these ten count classes, not the parts of `Plugin`, and many classes came out of it. Its message says what each stands for and what takes it down.
 - Two checks have no number, nothing may be found: **a constructor gives each field one value, and none is used there before it has one** (`Making.cs`; working the second out from the first is allowed), and **every name a suite looks up by text is in the source** (`Named.cs`; names that aren't meant to be there stand in `othernames.txt`, with the reason).
 - **The numbers above are from before 5.71 to 5.74,** and ten limits are exceeded since: [testing.md, section 1](testing.md#1-the-state-in-short).
