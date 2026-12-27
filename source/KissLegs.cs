@@ -14,6 +14,7 @@ internal sealed class KissStance {
     internal readonly record struct ReachSpot(ReachGoal Goal, bool Tiptoe, bool Lick);
     internal ReachSpot? Spot;
     internal ReachState Choice;
+    internal ReachPoint? Contact;
     internal ReachGlide Glide;
     internal ReachState Pins;
     internal (float Weight, float Hinge, Vector3 Hips, FootTarget Left, FootTarget Right) Knelt;
@@ -312,10 +313,14 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
                 joints[i] = new(i < 3 ? KissLickSlack[i] * degree : 0f, Quaternion.CreateFromAxisAngle(Vector3.UnitX, SideLickShape(i) * degree));
         }
         var previous = stance != null && (stance.Held || stance.KissedFrame >= renderFrame - 2) ? stance.Choice : default;
-        var result = Choose(frame, goal, bounds, previous, stance?.To.Miss ?? 0f, joints, out var choice);
+        var touching = previous.Posture != null && stance is { Held: false } && stance.Contact == goal.Point;
+        var result = Choose(frame, goal, bounds, previous, touching, joints, out var choice);
         if(!result.Found || choice.Posture is not { } posture) return stance;
         var miss = result.Remaining.Length() / p.Unit;
-        if(miss > .25f) return stance;   // (too far even on these legs: leave the old ones alone)
+        if(miss > .25f) {
+            if(stance != null) stance.Contact = null;
+            return stance;   // (too far even on these legs: leave the old ones alone)
+        }
         if(stance == null) kissStances[p.Actor] = stance = new KissStance();
         if(previous.Posture != posture) {
             stance.Before = stance.To;
@@ -323,6 +328,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         }
         stance.Spot = spot;
         stance.Choice = choice;
+        stance.Contact = miss <= ContactRoom(goal.Point, touching && previous.Posture == posture) ? goal.Point : null;
         stance.HaraTo = result.Hips;
         // A hold must know it will reach even while its shoulder is still on the way down.
         stance.To = LegsOf(posture, new() {
@@ -336,28 +342,43 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         Spread = posture.Spread, Drop = posture.Drop - posture.Rise
     };
 
+    // Take contact at APE's distance. Once there, give the idle two centimetres of sway.
+    private const float SwayRoom = .02f;
+    private static float ContactRoom(ReachPoint point, bool touching) =>
+        (point == ReachPoint.HeadPoint ? .03f : .002f) + (touching ? SwayRoom : 0f);
+
     private static ReachResult Choose(in ReachFrame frame, in ReachGoal goal, in ReachBounds bounds, ReachState previous,
-        float lastMiss, ReadOnlySpan<BackJoint> joints, out ReachState choice) {
+        bool touching, ReadOnlySpan<BackJoint> joints, out ReachState choice) {
         Span<ReachMove> moves = stackalloc ReachMove[ApeReach.MaxMoves];
         Span<ReachMiss> misses = stackalloc ReachMiss[1];
+        ReachResult trial = default;
+        var search = previous;
         // Changing posture takes the glide all the way back through standing. Even after a long drag,
         // keep the one we have if the lips or hand still get there and the knees have room.
         if(previous.Posture is { } kept && (kept.Sit == null || kept.Spread == bounds.Spread &&
             (kept.Spread > 0f || kept.KneeAhead <= MathF.Max(0f, GoalAhead(frame, goal) - .02f) + .03f))) {
-            var room = goal.Point == ReachPoint.HeadPoint ? .03f : .002f;
             // A lick's knee limit follows the spot. Allow Solve's six centimetres of sway
             // for the knees already on the floor, without moving the limit for a new kneel.
             var trialBounds = kept.Spread > 0f && kept.KneeAhead <= bounds.KneeAhead + .06f
                 ? bounds with { KneeAhead = kept.KneeAhead } : bounds;
-            var trial = ApeReach.SolvePosture(frame, [goal], trialBounds, kept, moves, misses, previous, joints);
-            if(trial.Found && trial.Remaining.Length() <= room * frame.Unit) {
+            trial = ApeReach.SolvePosture(frame, [goal], trialBounds, kept, moves, misses, previous, joints);
+            if(trial.Found && trial.Remaining.Length() <= ContactRoom(goal.Point, touching) * frame.Unit) {
                 choice = previous;
                 return trial;
             }
             // Contact just lost, even within Solve's six centimetres: let it look again.
-            if(lastMiss <= room) previous = new(previous.LeftPole, previous.RightPole);
+            if(touching) search = new(previous.LeftPole, previous.RightPole);
         }
-        var result = ApeReach.Solve(frame, [goal], bounds, moves, misses, previous, joints);
+        var result = ApeReach.Solve(frame, [goal], bounds, moves, misses, search, joints);
+        // A slightly different sit can cost a whole trip up and down for a few millimetres.
+        // Keep the actual hips and miss together, and never trade away a real gain in reach.
+        if(trial.Found && previous.Posture is { } was && result.Next.Posture is { } next && next != was &&
+            was.Sit.HasValue == next.Sit.HasValue && (was.Rise > 0) == (next.Rise > 0) &&
+            MathF.Abs(was.KneeAhead - next.KneeAhead) <= .03f && Vector3.Distance(trial.Hips, result.Hips) <= .03f * frame.Unit &&
+            trial.Remaining.Length() <= result.Remaining.Length() + SwayRoom * frame.Unit) {
+            choice = previous;
+            return trial;
+        }
         choice = result.Next;
         return result;
 

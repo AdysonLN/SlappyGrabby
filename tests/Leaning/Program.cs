@@ -60,6 +60,7 @@ internal static partial class Program {
         KeepKneeling();
         RunFromKneel();
         KissWhileHolding();
+        HandDrag();
         LickSway();
         Wheel();
         WheelFromReach();

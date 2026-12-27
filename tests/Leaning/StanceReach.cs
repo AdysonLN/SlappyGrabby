@@ -89,6 +89,56 @@ internal static unsafe partial class Program {
         }
     }
 
+    private static void HandDrag() {
+        var two = new Two();
+        h["GrabCrouchOn"] = true;
+        var body = h.Call("HandBody", Me.Address)!;
+        var pose = Pointer.Box(two.Mine.Pose, typeof(hkaPose*));
+        var hands = (Array)h.Get(Headless.OwnHands)!;
+        var hold = Headless.New("HandHold", ("Actor", Pal.Address), ("Zone", -1));
+        hands.SetValue(hold, 0);
+        MotionTransform[] scratch = [];
+        var standing = ReadLegs(body, two.Mine.Pose, false, ref scratch).Frame;
+        Vector3 Bone(string name) => scratch[Enumerable.Range(0, scratch.Length).First(i => two.Mine.Pose->Skeleton->Bones[i].Name.String == name)].Position;
+        var elbow = Bone("j_ude_b_l");
+        var radius = .9f * (Vector3.Distance(Bone("j_ude_a_l"), elbow) + Vector3.Distance(elbow, Bone("j_te_l")) + .07f);
+        var bounds = new ReachBounds(0);
+        ReachState old = default, last = default;
+        var oldMiss = 0f;
+        var firstMiss = 0f;
+        int before = 0, after = 0;
+        two.Go(601, t => {
+            var spot = At(0, .8f, .35f + .001f * t.Frame);
+            var goal = new ReachGoal(ReachPoint.LeftHand, spot - Here, Radius: radius);
+            var frame = standing(MotionTransform.Identity, 1);
+            Span<ReachMove> moves = stackalloc ReachMove[ApeReach.MaxMoves];
+            Span<ReachMiss> ends = stackalloc ReachMiss[1];
+            // The old hand rule on the same upright body. The target stays beyond the knee stop.
+            var trial = old.Posture is { } kept ? ApeReach.SolvePosture(frame, [goal], bounds, kept, moves, ends, old) : default;
+            if(!trial.Found || trial.Remaining.Length() > .002f) {
+                var previous = oldMiss <= .002f ? new ReachState(old.LeftPole, old.RightPole) : old;
+                var fresh = ApeReach.Solve(frame, [goal], bounds, moves, ends, previous);
+                if(fresh.Found && fresh.Remaining.Length() <= .25f) {
+                    if(old.Posture != null && old.Posture != fresh.Next.Posture) before++;
+                    old = fresh.Next;
+                    oldMiss = fresh.Remaining.Length();
+                }
+            } else oldMiss = trial.Remaining.Length();
+
+            Headless.Set(hold, "SurfaceWorld", spot);
+            h.Call("stances.HandsLegs", Me.Address, body, pose, hands, Here, Quaternion.Identity, Vector3.One);
+            var stance = h.Call("scene.Stances.Of", Me.Address)!;
+            var now = (ReachState)Headless.Field(stance.GetType(), "Choice")!.GetValue(stance)!;
+            if(last.Posture is { } was && was != now.Posture) {
+                if(after == 0) firstMiss = ApeReach.SolvePosture(frame, [goal], bounds, was, moves, ends, last).Remaining.Length();
+                after++;
+            }
+            last = now;
+        });
+        Check("a hand dragged 60 cm in ten seconds", after > 0 && after <= before && firstMiss > .022f,
+            $"posture changes before {before}, after {after}, first changed at {firstMiss * 1000:F1} mm short");
+    }
+
     private static void RecordingHeaders() {
         var root = Directory.CreateTempSubdirectory();
         try {
