@@ -1009,7 +1009,7 @@ public sealed partial class Plugin {
         var view = ImGui.GetMainViewport();
         if(!MouseRay(mouse, out var camera, out var way)) return null;
         var byCollision = ImGui.GetIO().KeyShift;
-        var looks = !byCollision && !surfaceLook.Rests && GhostHostReady(now, PictureFor.Look);
+        var looks = !byCollision && !surfaceLook.Rests && Ghosts.GhostHostReady(now, PictureFor.Look);
         if(!looks && !byCollision) leanOnHand = -1;   // (nobody looks any more: what the last look said of your hand doesn't go on)
         if(looks && view.Size.Y > 1 && RpViewNow() is { } through) {
             var tall = new Vector3(through.M12, through.M22, through.M32).Length() / 2;
@@ -1147,7 +1147,7 @@ public sealed partial class Plugin {
     /// place the mouse is at now, not for where it was then. Not known: the body stays.</summary>
     private bool LeanInstead(Vector2 mouse, in Target target, int vertex) {
         var actor = target.Actor;
-        if(!config.GrabObjects || !config.UseHands || surfaceLook.Rests || !PictureOn || !PreviewsOn || mouseOwner.Dragging != null || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
+        if(!config.GrabObjects || !config.UseHands || surfaceLook.Rests || !Ghosts.PictureOn || !Ghosts.PreviewsOn || mouseOwner.Dragging != null || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
         LeanUnder(mouse, rootAt, null);                    // (looked at, for the next frames)
         var now = Environment.TickCount64;
         if(leanSeen.Patch is not { } seen || overlay.Seen is not { } last || !ReferenceEquals(last.Patch, seen) || now - last.At > 300 || leanSeen.Spot == null || !MouseRay(mouse, out var camera, out var way)) return false;
@@ -1216,7 +1216,7 @@ public sealed partial class Plugin {
     private void LeanGhost() {
         var now = Environment.TickCount64;
         var wish = Volatile.Read(ref leanWish);
-        var on = wish != null && now - wish.At < 120 && config.ShowHandPreview && PictureOn && overlay.Up;
+        var on = wish != null && now - wish.At < 120 && config.ShowHandPreview && Ghosts.PictureOn && overlay.Up;
         var dt = Math.Clamp(lastDt, 0, .1f);
         // (one hand to the other: out first)
         if(on && wish!.Side != leanGhostSide) { if(leanGhostLit < .1f) { leanGhostSide = wish.Side; leanGhostLit = 0; } else on = false; }
@@ -1266,7 +1266,7 @@ public sealed partial class Plugin {
         }
         if(leanGhosts[side].Posed(plan.At) is not { } skin) return;
         var pulse = wish.Far ? .45f + .55f * (.5f + .5f * MathF.Sin(now % 800 / 800f * MathF.Tau)) : 1f;
-        ShowGhost(OverlayLayer.Lean, new NativeGhostGeometry(-2 - side, skin), plan.At,
+        Ghosts.ShowGhost(OverlayLayer.Lean, new NativeGhostGeometry(-2 - side, skin), plan.At,
             new Vector4(wish.Far ? config.HandPreviewFarColor : config.HandPreviewColor, .66f * leanGhostLit * pulse), now);
     }
 

@@ -103,7 +103,10 @@ internal sealed class HandPreviewMeshes {
     }
 }
 
-internal sealed class HandPreview {
+internal sealed partial class HandPreview(Settings config, Perf perf, GhostPicture ghostPicture, Overlay overlay, OverlayGate picture,
+    HandPreviewMeshes previewMeshes, HandPreview.FindSkinTarget SkinTarget) {
+    internal delegate bool FindSkinTarget(nint actor, int vertex, out Target target);
+
     private readonly List<Target> hoverTargets = new();
     private readonly List<nint> hoverActors = new();
     private long searchAt;
@@ -137,16 +140,23 @@ internal sealed class HandPreview {
         hoverActors.Clear();
         hoverActors.AddRange(pickActors);
     }
-}
 
-public sealed partial class Plugin {
-    private readonly HandPreview handPreview = new();
     private HandPreviewRequest? handPreviewRequest;
-    private readonly HandPreviewMeshes previewMeshes = new();
     private float handPreviewOpacity;
     private Vector3 handPreviewAnchor, handPreviewVelocity;
     private long handPreviewLastSeen;
-    private int PreviewHand => handPreview.PreferredSide(phoneUp ? PhoneHandSide : null);
+
+    internal HandPreviewRequest? Request => Volatile.Read(ref handPreviewRequest);
+    internal bool Showing => previewMeshes.Displayed != null && handPreviewOpacity > 0;
+
+    internal void Expire(HandPreviewRequest request) {
+        if(ReferenceEquals(Interlocked.CompareExchange(ref handPreviewRequest, null, request), request))
+            previewMeshes.Publish(null);
+    }
+}
+
+public sealed partial class Plugin {
+    private readonly HandPreviewMeshes previewMeshes = new();
     private long handPreviewSolvedAt, handPreviewErrorAt;
     private double handPreviewSolveMs;
     private readonly HandHold?[] previewHolds = new HandHold?[2];
@@ -187,10 +197,12 @@ public sealed partial class Plugin {
         at.Y = theirs.Y;
         return new(request.Actor, at, turn);
     }
+}
 
-    private void StopHandPreview() {
+internal sealed partial class HandPreview {
+    internal void Stop() {
         Volatile.Write(ref handPreviewRequest, null);
-        HideNativeGhost();
+        ghostPicture.HideNativeGhost();
         if(previewMeshes.Displayed != null) nativeGhostGeneration++;
         previewMeshes.Display(null);
         handPreviewOpacity = 0f;
@@ -198,11 +210,11 @@ public sealed partial class Plugin {
         handPreviewVelocity = Vector3.Zero;
     }
 
-    private void UpdateHandPreview(Target? target, Target? partner, int vertex, SurfaceHit hit) {
-        using var time = Time("preview: all UI");
+    internal void Update(Acting acting, Target? target, Target? partner, int vertex, SurfaceHit hit, int? phoneSide) {
+        using var time = perf.Time("preview: all UI");
         var now = Environment.TickCount64;
         HandPreviewRequest? request = null;
-        if(target is { } hovered && SelfActor() is { } self) {
+        if(target is { } hovered && acting.Self is { } self) {
             RequestSkin(self.Address, ghostHand: true);
             var contact = hovered.Centre;
             if(config.SnapToSkin) {
@@ -210,7 +222,7 @@ public sealed partial class Plugin {
                 if(hovered.Zone != ZoneDef.SkinZone && vertex >= 0 && SkinTarget(hovered.Actor, vertex, out var skin))
                     contact = skin.Centre;
             }
-            request = new HandPreviewRequest(self.Address, hovered, partner, vertex, PreviewHand, contact, ImGui.GetMousePos(), now, OnlySide: phoneUp && partner == null, Hit: hit);
+            request = new HandPreviewRequest(self.Address, hovered, partner, vertex, PreferredSide(phoneSide), contact, ImGui.GetMousePos(), now, OnlySide: phoneSide != null && partner == null, Hit: hit);
         }
         Volatile.Write(ref handPreviewRequest, request);
 
@@ -244,7 +256,7 @@ public sealed partial class Plugin {
             }
         }
         handPreviewOpacity += ((show ? 1f : 0f) - handPreviewOpacity) * blend;
-        if(displayed == null || handPreviewOpacity <= 0.02f) { HideNativeGhost(); return; }
+        if(displayed == null || handPreviewOpacity <= 0.02f) { ghostPicture.HideNativeGhost(); return; }
         DrawNativeGhost(displayed, now);
     }
 
@@ -259,15 +271,17 @@ public sealed partial class Plugin {
         Glide(ref handPreviewAnchor, ref handPreviewVelocity, goal, dt, response, MathF.Exp(-response * dt));
     }
 
-    internal static void Glide(ref Vector3 at, ref Vector3 velocity, Vector3 goal, float dt, float response, float decay) {
+    private static void Glide(ref Vector3 at, ref Vector3 velocity, Vector3 goal, float dt, float response, float decay) {
         var error = at - goal;
         var rate = velocity + error * response;
         at = goal + (error + rate * dt) * decay;
         velocity = (velocity - rate * (response * dt)) * decay;
     }
+}
 
+public sealed partial class Plugin {
     private void DrawHandPreviewRender() {
-        if(Volatile.Read(ref handPreviewRequest) == null) { arms.DropArmLooks(config.ClickTime); return; }
+        if(handPreview.Request == null) { arms.DropArmLooks(config.ClickTime); return; }
         try {
             SolveHandPreview();
         } catch(Exception ex) {
@@ -290,21 +304,24 @@ public sealed partial class Plugin {
         before.Arm.CurlGoal.CopyTo(hold.Arm.CurlGoal, 0);
         (hold.Ghost.PreviewWrappedAt, hold.Ghost.PreviewWrapContact) = (before.Ghost.PreviewWrappedAt, before.Ghost.PreviewWrapContact);
     }
+}
 
+internal sealed partial class HandPreview {
     /// <summary>Whoever the preview's hand is on, and whose it is: Customize+ measured on them as with a real hand on them - without, the preview was put on a
     /// body without it (or, after a hand, on one from another pose).</summary>
-    private void PreviewMeasures(List<nint> measured) {
-        if(!config.ShowHandPreview || !PictureOn || Volatile.Read(ref handPreviewRequest) is not { } request || Environment.TickCount64 - request.At > 500) return;
+    internal void PreviewMeasures(List<nint> measured) {
+        if(!config.ShowHandPreview || !ghostPicture.PictureOn || Request is not { } request || Environment.TickCount64 - request.At > 500) return;
         if(!measured.Contains(request.Actor) && ObjectAlive(request.Actor)) measured.Add(request.Actor);
         if(!measured.Contains(request.Target.Actor) && ObjectAlive(request.Target.Actor)) measured.Add(request.Target.Actor);
     }
+}
 
+public sealed partial class Plugin {
     private unsafe void SolveHandPreview() {
         var now = Environment.TickCount64;
-        if(Volatile.Read(ref handPreviewRequest) is not { } request) return;
-        if(!config.ShowHandPreview || !PictureOn || now - request.At > 150) {
-            if(ReferenceEquals(Interlocked.CompareExchange(ref handPreviewRequest, null, request), request))
-                previewMeshes.Publish(null);
+        if(handPreview.Request is not { } request) return;
+        if(!config.ShowHandPreview || !Ghosts.PictureOn || now - request.At > 150) {
+            handPreview.Expire(request);
             return;
         }
         // ArmGhostDue marks a new answer seen. Leave it for next time if every mesh is still in use.

@@ -25,6 +25,11 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly WindowSystem devWindows = new("GrabbySlappyDev");   // (the dev window: stays with the game's UI hidden)
     private readonly Perf perf;
     private readonly PerfWindowView perfWindow;
+    // Whether anything may be drawn in the game's picture, and what went wrong with it (OverlayGate.cs). And all that's drawn there (Overlay.cs).
+    private readonly OverlayGate picture = new();
+    private readonly Overlay overlay;
+    internal GhostPicture Ghosts { get; }
+    private readonly HandPreview handPreview;
     internal readonly SettingsWindow settingsWindow;
     private readonly OptionsWindow optionsWindow;
     private readonly CageWindow cageWindow;
@@ -245,7 +250,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         soundRows = new DpsSoundRows(mainConfig, voiceTakes, soundPlayer);
         var graphics = new PerfGraphics();
         perf = new Perf(mainConfig, graphics, PerfDoingNow, CountForPerf, SayPicks, () => (viewSize, warmNote));
-        overlay = new Overlay(picture, () => PictureOn, () => PreviewsOn, () => perf.Measuring, graphics);
+        overlay = new Overlay(picture, () => GhostPicture.Drawing(mainConfig, picture), () => GhostPicture.Previews(mainConfig), () => perf.Measuring, graphics);
+        Ghosts = new GhostPicture(mainConfig, picture, overlay, () => frameLists != null);
+        handPreview = new HandPreview(config, perf, Ghosts, overlay, picture, previewMeshes, SkinTarget);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
         companions = new Companions(ownObjects, () => config.NpcsThroughTeleports, LocalOne, BalloonFloatsOff, new() {
             SelfSwim = SelfSwim, MovementTimeline = MovementTimeline, HeldByMe = HeldByMe, At = LedAt,
@@ -325,7 +332,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             scene.InCarryPose, (who, zone) => AnyHandOn(who, zone)?.Stroking,
             DangleHands, CarryLooseWithin, () => SceneMode, () => InPvPMatch, () => InCutscene));
         toysOnBodies = MakeToysOnBodies();
-        surfaceLook = new SurfaceLook(overlay, picture, GhostHostReady, RpSpotUnder, IsStandIn);
+        surfaceLook = new SurfaceLook(overlay, picture, Ghosts.GhostHostReady, RpSpotUnder, IsStandIn);
         handleScreen = new HandleScreen(PhoneLensNow);
         drinkColour = new DrinkColour(props, () => clock.Elapsed.TotalSeconds, (owner, slot) => propModels!.ModelOf(owner, slot), () => propPack.Folder);
         standInLooks = new StandInLooks(whose, filesAhead, propPack, () => clock.Elapsed.TotalSeconds);
@@ -345,7 +352,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             Grabs = () => grabTitsNow, GrabbedTitsNow = GrabbedTitsNow, FingeredInWords = FingeredInWords, HandFingers = HandFingers,
             OralLickOf = OralLickOf, ToyboxTaken = () => toyPosing!.Taken(), CageSquirtMode = cages.CageSquirtMode, CageOf = cages.CageOf, CageHole = cages.CageHole,
             StandInFor = StandInFor, DevOpen = () => dpsDevWindow.IsOpen,
-            AddLegMeasures = stances.AddLegMeasures, MeasureLegs = stances.MeasureLegs, PreviewMeasures = PreviewMeasures,
+            AddLegMeasures = stances.AddLegMeasures, MeasureLegs = stances.MeasureLegs, PreviewMeasures = handPreview.PreviewMeasures,
         });
         toyPosing = new ToyPosing(scene, handPoser, placedHands, holeSpots, testToy, propModels, jiggles, openMouths, openHoles, toysOnBodies, new() {
             Settings = () => config, RemoteFor = RemoteFor, PhoneUp = () => phoneUp, PhoneSideOf = PhoneSideOf,
@@ -368,7 +375,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 new(who => (Seated(who), standing!.Leant(who)), FightSkeletonOf, KissDone), EndsPassedOut(), () => RpClock);
         }
         standing = MakeStandingBody();
-        tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), GhostHostReady, () => RpClock);
+        tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), Ghosts.GhostHostReady, () => RpClock);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         StartSupportLog();
         LoadKnownCodes();
@@ -509,7 +516,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             return GrabSliding ? PerfDoing.Slide : PerfDoing.Grab;
         }
         if(GrabSliding) return PerfDoing.Slide;
-        return previewMeshes.Displayed != null && handPreviewOpacity > 0 ? PerfDoing.Preview : PerfDoing.Idle;
+        return handPreview.Showing ? PerfDoing.Preview : PerfDoing.Idle;
     }
 
     // Only the recorder asks for the props, toys and actors in the scene.

@@ -82,12 +82,12 @@ public sealed partial class Plugin {
     /// <summary>The ghost where the prop would be. False: it can't be drawn (yet) - a ring, then.</summary>
     private bool ShowRpGhost(Prop p, Pose at, bool can) {
         var now = Environment.TickCount64;
-        if(!(config.ShowPosePreview || config.ShowHandPreview) || !GhostHostReady(now, PictureFor.Preview) || RpGhostOf(p.Type, p.Rig.Kind == "book" && p.Pose == 2) is not { } shape) return false;
+        if(!(config.ShowPosePreview || config.ShowHandPreview) || !Ghosts.GhostHostReady(now, PictureFor.Preview) || RpGhostOf(p.Type, p.Rig.Kind == "book" && p.Pose == 2) is not { } shape) return false;
         var bone = Matrix4x4.CreateTranslation(-p.Rig.Anchor) * Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateFromQuaternion(at.Turn);
         if(shape.OnBone(bone) is not { } skin) return false;
         if(rpGhostSince == 0) rpGhostSince = now;
         var colour = can ? config.HandPreviewColor : new Vector3(1, .32f, .28f);
-        ShowGhost(OverlayLayer.Prop, new NativeGhostGeometry(-1, skin), at.At, new Vector4(colour, .62f), now, atOnce: true);
+        Ghosts.ShowGhost(OverlayLayer.Prop, new NativeGhostGeometry(-1, skin), at.At, new Vector4(colour, .62f), now, atOnce: true);
         return now - overlay.LastDraw < 300 || now - rpGhostSince < 300;
     }
 

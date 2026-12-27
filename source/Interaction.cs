@@ -157,7 +157,7 @@ public sealed partial class Plugin {
         UpdateUpDownMirror();
         UpdateHandButtons();
         SlapsWaitingTick(now);
-        DropUnusedNativeGhost();
+        handPreview.DropUnusedNativeGhost();
         var (held, group, grabOn) = GrabKeys(acting);
         grabOverlayUp = held;
         if(!held) { GrabKeyUp(now); return; }
@@ -172,7 +172,7 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
             ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNav);
         ImGui.PopStyleVar();
-        if(!open) { ResetSlidePick(); StopHandPreview(); ImGui.End(); return; }
+        if(!open) { ResetSlidePick(); handPreview.Stop(); ImGui.End(); return; }
         // (the mouse on it, not on a window over it: the wheel and leash clicks are the world's only then)
         grabOverlayUp = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         var mouse = tipsyScreen.Mouse(ImGui.GetMousePos());
@@ -182,7 +182,7 @@ public sealed partial class Plugin {
         // (an elbow of yours under the mouse, or in hand: the rest waits, held as it is)
         if(UpdateHoldElbow(mouse, group, now, draw)) {
             ResetSlidePick();
-            StopHandPreview();
+            handPreview.Stop();
             ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             if(press != null && !handDown[press.Button == ImGuiMouseButton.Right ? 1 : 0]) Release(now);
             DrawRings(draw, now);
@@ -191,7 +191,7 @@ public sealed partial class Plugin {
         }
 
         var pick = PickGrabTarget(hands, mouse, now, group, fixedGrab, previewHover);
-        var (hovered, pair) = AimGrab(pick, mouse, now, group, grabOn, viewport);
+        var (hovered, pair) = AimGrab(acting, pick, mouse, now, group, grabOn, viewport);
         UpdateGrabPress(acting, mouse, now);
         GrabWheel(hands, mouse);
         DrawGrabCircles(draw, mouse, hovered, pair);
@@ -223,7 +223,7 @@ public sealed partial class Plugin {
         }
         targets.Clear();
         handPreview.ForgetTargets();
-        StopHandPreview();
+        handPreview.Stop();
         DrawRings(ImGui.GetForegroundDrawList(), now);
     }
 
@@ -374,7 +374,7 @@ public sealed partial class Plugin {
         // hover samples can wait for the next preview update; a click always checks the current skin point
         var pickNow = DateTime.UtcNow;
         var pickAt = MeetMouse(mouse);   // (the mouse - your other arm come out from under it: ArmMeet.cs)
-        var pickHand = previewHover && !group ? PreviewHand : PickHandNow;
+        var pickHand = previewHover && !group ? handPreview.PreferredSide(phoneUp ? PhoneHandSide : null) : PickHandNow;
         var sincePick = (pickNow - lastPickAt).TotalMilliseconds;
         reprojected = default;
         sliding = !previewHover && config.UseHands && !handClicked[0] && !handClicked[1] &&
@@ -424,7 +424,7 @@ public sealed partial class Plugin {
         return (picked, pickedActor, pickedKind, pickedSide, pickedVertex, pickedHit);
     }
 
-    private (int Hovered, int Pair) AimGrab(GrabPick pick, Vector2 mouse, double now, bool group, bool grabOn, ImGuiViewportPtr viewport) {
+    private (int Hovered, int Pair) AimGrab(Acting acting, GrabPick pick, Vector2 mouse, double now, bool group, bool grabOn, ImGuiViewportPtr viewport) {
         var (hovered, meshVertex, meshHit, otherSlaps) = pick;
         // (a table, a wall seen right next to them: that, if it's what the mouse is on - SurfaceHands.cs)
         if(hovered >= 0 && press == null && grabOn && !group && !slideDown && LeanInstead(mouse, targets[hovered], meshVertex)) (hovered, meshVertex) = (-1, -1);
@@ -441,8 +441,8 @@ public sealed partial class Plugin {
         var canAim = hovered >= 0 && press == null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         if(config.UseHands && config.ShowHandPreview && press == null &&
            !handDown[0] && !handDown[1] && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem))
-            UpdateHandPreview(canAim ? targets[hovered] : null, pair >= 0 ? targets[pair] : null, meshVertex, meshHit);
-        else StopHandPreview();
+            handPreview.Update(acting, canAim ? targets[hovered] : null, pair >= 0 ? targets[pair] : null, meshVertex, meshHit, phoneUp ? PhoneHandSide : null);
+        else handPreview.Stop();
         if(canAim && (handClicked[0] || handClicked[1]) && !propDoings.RpFullPress(handClicked[1] || (handDown[1] && !handDown[0]) ? 1 : 0)) {
             press = new Press {
                 Target = targets[hovered], StartMouse = mouse, StartTime = now, Pair = pair >= 0 ? targets[pair] : null,

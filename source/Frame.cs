@@ -219,7 +219,7 @@ public sealed partial class Plugin {
                 new("faces as drawn", RecordFacesDrawn, ForgetFacesDrawn),
                 new("prop hands as drawn", () => { propHands.RecordRpHeads(); propHands.RecordRpHands(); }),
                 new("handle ghost", () => {
-                    try { overlay.Follow(); } catch(Exception ex) { OverlayFollowFailed(ex); }
+                    try { overlay.Follow(); } catch(Exception ex) { Ghosts.OverlayFollowFailed(ex); }
                     RecordHandleGhost();
                 }, DropHandleGhost),
                 new("shafts as drawn", RecordShaftsDrawn, softDrawnNow.Clear),

@@ -7,52 +7,34 @@ namespace GrabbySlappy;
 
 internal sealed record NativeGhostGeometry(int Generation, GhostSkinPose Skin, long At = 0, bool OutOfReach = false);
 internal sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, Matrix4x4? Through, Vector3 Eye, bool AtOnce = false) : IOverlayFrame {
+    internal const string GhostNoSmoothing = "the game's picture is drawn in a way it can't be put into (multisampled).";
     IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through, Eye = eye };
 }
 
-public sealed partial class Plugin {
-    private NativeGhostGeometry? nativeGhostGeometry;
-    private Task<NativeGhostGeometry?>? nativeGhostWork;
-    private HandPreviewResult? nativeGhostQueued;
-    private int nativeGhostQueuedGeneration;
-    private int nativeGhostGeneration;
-    // Whether anything may be drawn in the game's picture, and what went wrong with it (OverlayGate.cs). And all that's drawn there (Overlay.cs).
-    private readonly OverlayGate picture = new();
-    private readonly Overlay overlay;
-    /// <summary>Drawing in the game's picture: not turned off, by you or by trouble. (Yours always: the graphics hook asks too.)</summary>
-    private bool PictureOn => mainConfig.DrawInPicture && picture.Off == null;
-    private bool PreviewsOn => mainConfig.ShowHandPreview || mainConfig.ShowPosePreview;
+internal sealed class GhostPicture(Settings mainConfig, OverlayGate picture, Overlay overlay, Func<bool> loaded) {
     private long nativeGhostWaitingSince;
-    private readonly GhostMesh nativePosed = new();
-    private readonly GhostScratch nativeScratch = new();
-    private readonly GhostKept nativeKept = new("hand's ghost");   // (the worker's, both: the mesh as it stays on the card)
-    private GhostSkinMesh? nativePlainMesh;
 
-    private void HideNativeGhost() {
+    /// <summary>Drawing in the game's picture: not turned off, by you or by trouble. (Yours always: the graphics hook asks too.)</summary>
+    internal static bool Drawing(Settings settings, OverlayGate gate) => settings.DrawInPicture && gate.Off == null;
+    internal static bool Previews(Settings settings) => settings.ShowHandPreview || settings.ShowPosePreview;
+    internal bool PictureOn => Drawing(mainConfig, picture);
+    internal bool PreviewsOn => Previews(mainConfig);
+
+    internal void HideNativeGhost() {
         nativeGhostWaitingSince = 0;
         overlay.Hide(OverlayLayer.Preview);
     }
 
     // (from the bone update: the UI counts the failures and tells you)
-    private void OverlayFollowFailed(Exception ex) {
+    internal void OverlayFollowFailed(Exception ex) {
         picture.Report($"the game's picture changed, and its drawing couldn't follow ({ex.Message})");
         Log.Warning(ex, "[overlay] couldn't follow the game's picture");
-    }
-
-    // (nobody wants it any more, or it's off. The hooks stay, once made: taking them off and on again crashed)
-    private void DropUnusedNativeGhost() {
-        if(!overlay.Up || PictureOn && (PreviewsOn || overlay.Wanted)) return;
-        HideNativeGhost();
-        overlay.Hide(OverlayLayer.Handle);
-        nativeGhostGeometry = null;
-        nativeGhostQueued = null;
-        picture.RestTill(0);
     }
 
     /// <summary>It couldn't be drawn, and why. A few times running (or something that won't change): it's off till the next start,
     /// and you're told - there's no other way it's drawn. No setting's touched.</summary>
     /// <param name="sent">What the support log has of it, if <paramref name="why"/> is what an error says.</param>
-    private void GhostTrouble(string why, long now, bool forGood = false, Exception? ex = null, string? sent = null) {
+    internal void GhostTrouble(string why, long now, bool forGood = false, Exception? ex = null, string? sent = null) {
         HideNativeGhost();
         var what = new Instead(why, sent ?? why);
         if(ex != null) why = $"{why} ({ex.Message}).";
@@ -76,9 +58,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The drawing in place, or put there. False: not for that, not now - or it's gone wrong, and that's been said.</summary>
-    private bool GhostHostReady(long now, PictureFor who) {
-        if(picture.TakeProblem() is { } problem) { GhostTrouble(problem, now, problem == GhostNoSmoothing, sent: problem == GhostNoSmoothing ? problem : "an error while drawing."); return false; }
-        if(picture.Ask(who, frameLists != null, mainConfig.DrawInPicture, PreviewsOn, now) != OverlayGate.Answer.Yes) return false;
+    internal bool GhostHostReady(long now, PictureFor who) {
+        if(picture.TakeProblem() is { } problem) { GhostTrouble(problem, now, problem == NativeGhostFrame.GhostNoSmoothing, sent: problem == NativeGhostFrame.GhostNoSmoothing ? problem : "an error while drawing."); return false; }
+        if(picture.Ask(who, loaded(), mainConfig.DrawInPicture, PreviewsOn, now) != OverlayGate.Answer.Yes) return false;
         if(overlay.Up) return true;
         try {
             if(overlay.Start()) { Log.Information($"[overlay] drawing hooks made, for: {who}"); return true; }
@@ -87,8 +69,43 @@ public sealed partial class Plugin {
         return false;
     }
 
+    /// <summary>That's the ghost there from now on, with the camera it's seen through.</summary>
+    internal void ShowGhost(OverlayLayer layer, NativeGhostGeometry geometry, Vector3 anchor, Vector4 tint, long now, bool atOnce = false) {
+        if(CameraPosition(out var eye)) overlay.Show(layer, new NativeGhostFrame(geometry, anchor, tint, now, OverlayView(), eye, atOnce));
+        else overlay.Hide(layer);
+    }
+
+    internal bool NativeGhostTimedOut(long now, long lastDraw) {
+        // Allow hook warmup, then stop preparing meshes if the game never draws one.
+        if(now - lastDraw < 150) nativeGhostWaitingSince = 0;
+        else if(nativeGhostWaitingSince == 0) nativeGhostWaitingSince = now;
+        return nativeGhostWaitingSince != 0 && now - nativeGhostWaitingSince >= 500;
+    }
+}
+
+internal sealed partial class HandPreview {
+    private NativeGhostGeometry? nativeGhostGeometry;
+    private Task<NativeGhostGeometry?>? nativeGhostWork;
+    private HandPreviewResult? nativeGhostQueued;
+    private int nativeGhostQueuedGeneration;
+    private int nativeGhostGeneration;
+    private readonly GhostMesh nativePosed = new();
+    private readonly GhostScratch nativeScratch = new();
+    private readonly GhostKept nativeKept = new("hand's ghost");   // (the worker's, both: the mesh as it stays on the card)
+    private GhostSkinMesh? nativePlainMesh;
+
+    // (nobody wants it any more, or it's off. The hooks stay, once made: taking them off and on again crashed)
+    internal void DropUnusedNativeGhost() {
+        if(!overlay.Up || ghostPicture.PictureOn && (ghostPicture.PreviewsOn || overlay.Wanted)) return;
+        ghostPicture.HideNativeGhost();
+        overlay.Hide(OverlayLayer.Handle);
+        nativeGhostGeometry = null;
+        nativeGhostQueued = null;
+        picture.RestTill(0);
+    }
+
     private void DrawNativeGhost(HandPreviewResult pose, long now) {
-        if(!GhostHostReady(now, PictureFor.Preview)) return;
+        if(!ghostPicture.GhostHostReady(now, PictureFor.Preview)) return;
         if(nativeGhostWork is { IsCompleted: true } completed) {
             nativeGhostWork = null;
             if(completed.IsCanceled) return;   // (unloading)
@@ -96,7 +113,7 @@ public sealed partial class Plugin {
                 if(completed.GetAwaiter().GetResult() is { } geometry && geometry.Generation == nativeGhostGeneration)
                     nativeGhostGeometry = geometry;
             } catch(Exception ex) {
-                GhostTrouble("the hand's shape couldn't be made ready", now, ex: ex);
+                ghostPicture.GhostTrouble("the hand's shape couldn't be made ready", now, ex: ex);
                 return;
             }
         }
@@ -109,31 +126,16 @@ public sealed partial class Plugin {
             previewMeshes.Preparing(pose.Mesh, nativeGhostWork);
         }
         if(current == null || current.Generation != generation || now - current.At > 350) {
-            HideNativeGhost();
+            ghostPicture.HideNativeGhost();
             return;
         }
         if(now - overlay.LastDraw < 150) picture.Drawn();
         // (the moment to draw it came, but there was nothing to see - off the screen: no trouble)
-        if(NativeGhostTimedOut(now, Math.Max(overlay.LastDraw, overlay.LastReached))) {
-            GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
+        if(ghostPicture.NativeGhostTimedOut(now, Math.Max(overlay.LastDraw, overlay.LastReached))) {
+            ghostPicture.GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
             return;
         }
-        ShowGhost(OverlayLayer.Preview, current, handPreviewAnchor, PreviewTint(current.OutOfReach, now), now);
-    }
-
-    /// <summary>That's the ghost there from now on, with the camera it's seen through.</summary>
-    private void ShowGhost(OverlayLayer layer, NativeGhostGeometry geometry, Vector3 anchor, Vector4 tint, long now, bool atOnce = false) {
-        if(CameraPosition(out var eye)) overlay.Show(layer, new NativeGhostFrame(geometry, anchor, tint, now, OverlayView(), eye, atOnce));
-        else overlay.Hide(layer);
-    }
-
-    internal const string GhostNoSmoothing = "the game's picture is drawn in a way it can't be put into (multisampled).";
-
-    private bool NativeGhostTimedOut(long now, long lastDraw) {
-        // Allow hook warmup, then stop preparing meshes if the game never draws one.
-        if(now - lastDraw < 150) nativeGhostWaitingSince = 0;
-        else if(nativeGhostWaitingSince == 0) nativeGhostWaitingSince = now;
-        return nativeGhostWaitingSince != 0 && now - nativeGhostWaitingSince >= 500;
+        ghostPicture.ShowGhost(OverlayLayer.Preview, current, handPreviewAnchor, PreviewTint(current.OutOfReach, now), now);
     }
 
     /// <summary>The ghost for the card to pose itself: only its bones worked out here. Null: it can't (no skin read - the
@@ -146,7 +148,7 @@ public sealed partial class Plugin {
     }
 
     // (the same pose again: the same bones handed over, nothing's sent for it)
-    internal static NativeGhostGeometry GhostPosed(HandPreviewResult pose, int generation, NativeGhostGeometry? previous, GhostSkinMesh mesh, Matrix4x4[] bones) {
+    private static NativeGhostGeometry GhostPosed(HandPreviewResult pose, int generation, NativeGhostGeometry? previous, GhostSkinMesh mesh, Matrix4x4[] bones) {
         var skin = previous != null && previous.Generation == generation && ReferenceEquals(previous.Skin.Mesh, mesh) && previous.Skin.Bones.AsSpan().SequenceEqual(bones)
             ? previous.Skin : new GhostSkinPose(mesh, bones);
         return new NativeGhostGeometry(generation, skin, pose.Request.At, pose.OutOfReach);
@@ -166,7 +168,7 @@ public sealed partial class Plugin {
     /// <summary>A shape there are no bones for (the plain tubes, a hand whose skin can't be read), for the card all the same: every four
     /// of its points on a bone of their own - a corner and the ends of its three edges, wherever those are. So the mesh stays there, and
     /// each pose is only bones, eased into as any. Too many points for that: on one bone, made anew each time.</summary>
-    internal static unsafe GhostSkinMesh PlainGhost(GhostMesh mesh, Vector3 anchor, GhostSkinMesh? had, out Matrix4x4[] bones) {
+    private static unsafe GhostSkinMesh PlainGhost(GhostMesh mesh, Vector3 anchor, GhostSkinMesh? had, out Matrix4x4[] bones) {
         var points = mesh.Vertices;
         var whole = points.Length > GhostSkinBones * 4;
         bones = new Matrix4x4[whole ? 1 : (points.Length + 3) / 4];

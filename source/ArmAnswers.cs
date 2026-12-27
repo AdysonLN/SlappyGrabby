@@ -20,7 +20,7 @@ public sealed partial class Plugin {
     private void PreparePlacedArms() {
         if(SelfActor() is { } self) Ready(self.Address, hands);
         if(actorHandsShown != 0) PrepareArmContact(actorHandsShown);
-        if(handPreviewRequest is { } preview) {
+        if(handPreview.Request is { } preview) {
             PrepareArmContact(preview.Actor);
             PrepareArmContact(preview.Target.Actor);
             if(preview.Partner is { } beside) PrepareArmContact(beside.Actor);

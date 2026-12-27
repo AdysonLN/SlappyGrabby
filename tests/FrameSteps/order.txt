@@ -120,7 +120,7 @@ Bones | soft spacing off | SoftSpacingTakeOff
 Drawn | soft spacing as drawn | SoftSpacingAsDrawn | SoftSpacingOver
 Drawn | faces as drawn | RecordFacesDrawn | ForgetFacesDrawn
 Drawn | prop hands as drawn | () => { propHands.RecordRpHeads(); propHands.RecordRpHands(); }
-Drawn | handle ghost | () => { try { overlay.Follow(); } catch(Exception ex) { OverlayFollowFailed(ex); } RecordHandleGhost(); } | DropHandleGhost
+Drawn | handle ghost | () => { try { overlay.Follow(); } catch(Exception ex) { Ghosts.OverlayFollowFailed(ex); } RecordHandleGhost(); } | DropHandleGhost
 Drawn | shafts as drawn | RecordShaftsDrawn | softDrawnNow.Clear
 Drawn | shaft lengths as drawn | ShaftsAsDrawn | ForgetShaftsAsked
 Drawn | pose record as drawn | () => PoseRecorder.Now?.Drawn()

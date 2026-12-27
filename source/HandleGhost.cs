@@ -48,10 +48,10 @@ public sealed partial class Plugin {
         handleLit += (goal - handleLit) * (1 - MathF.Exp(-18f * dt));
         handleAt = now;
         if(handleLit < .02f) { handleLit = 0; overlay.Hide(OverlayLayer.Handle); }
-        else if(GhostHostReady(now, PictureFor.Preview) && now - handleSince > 250 && overlay.Has(OverlayLayer.Handle)) {
+        else if(Ghosts.GhostHostReady(now, PictureFor.Preview) && now - handleSince > 250 && overlay.Has(OverlayLayer.Handle)) {
             if(now - overlay.LastDraw < 150) picture.Drawn();
-            if(NativeGhostTimedOut(now, Math.Max(overlay.LastDraw, overlay.LastReached)))
-                GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
+            if(Ghosts.NativeGhostTimedOut(now, Math.Max(overlay.LastDraw, overlay.LastReached)))
+                Ghosts.GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
         }
     }
 
@@ -59,7 +59,7 @@ public sealed partial class Plugin {
 
     /// <summary>Can this hand (this elbow) be lit itself: the preview's on, and its skin read (asked for, if not).</summary>
     private bool HandleReady(nint who, int side, PosePart part) {
-        if(!config.ShowPosePreview || !PictureOn || picture.Rests(Environment.TickCount64)) return false;
+        if(!config.ShowPosePreview || !Ghosts.PictureOn || picture.Rests(Environment.TickCount64)) return false;
         RequestSkin(who, ghostHand: true);
         return Skin(who) is { } cloud && GhostOf(cloud, part)[side].Length > 0;
     }
@@ -126,6 +126,6 @@ public sealed partial class Plugin {
         var anchor = rootAt + Vector3.Transform(wrist * rootScale, rootTurn);
         if(ghost.Posed(anchor) is not { } skin) { overlay.Hide(OverlayLayer.Handle); return; }
         var colour = handleHeld ? Vector3.Lerp(config.HandPreviewColor, Vector3.One, .3f) : config.HandPreviewColor;
-        ShowGhost(OverlayLayer.Handle, new NativeGhostGeometry(-1, skin), anchor, new Vector4(colour, .6f * handleLit), now, atOnce: true);
+        Ghosts.ShowGhost(OverlayLayer.Handle, new NativeGhostGeometry(-1, skin), anchor, new Vector4(colour, .6f * handleLit), now, atOnce: true);
     }
 }

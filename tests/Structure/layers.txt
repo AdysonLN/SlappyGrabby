@@ -142,6 +142,7 @@
   GhostKept
   GhostHandMesh
   GhostMesh
+  GhostPicture
   GhostScratch
   GhostSkin
   GhostSkinMesh
@@ -692,7 +693,6 @@
   HandHolding.cs
   HandleGhost.cs
   HandPreview.cs
-  HandPreviewNative.cs
   Hands.cs
   HandSigns.cs
   HoldElbow.cs

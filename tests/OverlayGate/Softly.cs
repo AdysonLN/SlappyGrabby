@@ -119,7 +119,7 @@ internal static partial class Program {
         Try("smoke that can't be set up", BadSmoke);
         Try("another picture of the game's", OtherPicture);
         Try("a picture the hooks couldn't follow", () => {
-            h.Call("OverlayFollowFailed", new InvalidOperationException("a test's"));
+            h.Call("Ghosts.OverlayFollowFailed", new InvalidOperationException("a test's"));
             Check("the bone update leaves the failure for the UI to count", h.Get("picture.troubles") is 0 &&
                 h.Call("picture.TakeProblem") is string why && why.Contains("a test's"));
         });
