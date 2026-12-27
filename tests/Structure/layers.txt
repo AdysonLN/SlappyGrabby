@@ -485,6 +485,8 @@
   LeashYanks
   LedAnimation
   LedOne
+  LegHandles
+  LegPose
   LineUps
   Lips
   LiveLook
@@ -781,7 +783,6 @@
   LeashPets.cs
   LeashSkins.cs
   LeashSpot.cs
-  LegHandle.cs
   PairEmotes.cs
   PairMove.cs
   PartialUndress.cs

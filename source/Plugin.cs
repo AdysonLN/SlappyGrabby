@@ -166,6 +166,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Leaning leaning;
     private readonly Tipsiness tipsiness;
     private readonly TipsyScreen tipsyScreen;
+    private readonly LegHandles legHandles;
     private readonly StandingBody standing;
     private readonly PassedOut passedOut;
     private readonly PassedOutBubble passedOutBubble;
@@ -584,6 +585,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(SkinTarget, SkinHidesCircle, SkinReady), new(LeanInstead, AimAtSurface),
             new(ReachForGrab, DragGrip, TailDragClicked),
             new(SlapSpotNow, TrySwingHands, BeginSlapSwing));
+        legHandles = new LegHandles(mouseOwner, handleScreen, handleGhost, grabbing, RemoteFor, () => UiScale, PluginTip.Show);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, mouseOwner.BlockGrab, Image);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         StartSupportLog();

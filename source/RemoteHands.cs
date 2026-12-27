@@ -559,7 +559,7 @@ public sealed partial class Plugin {
         new("passing out", passedOut.State),
         new("leans", LeanState),
         new("stance", () => standing.State()),
-        new("legs", LegsState),
+        new("legs", legHandles.LegsState),
         new("jiggle", text => jiggleSync.JiggleState(text, config), StateOut.Moves),
         new("react", text => JiggleSync.ReactState(text, config), StateOut.Looks),
         new("plaps", text => Plaps.State(text, config), StateOut.Looks),
@@ -788,7 +788,7 @@ public sealed partial class Plugin {
         new("standing", static (r, d) => r.Standing.Stood = ReadStood(d)),
         new("leans", ReceiveLeans),
         new("stance", static (r, d) => { if(ReadStance(d) is var stood && stood != r.Standing.Stance) r.Standing.Stance = stood; }),
-        new("legs", static (r, d) => { if(ReadLegs(d) is var legs && !(legs != null && r.Standing.Legs != null && legs[0] == r.Standing.Legs[0] && legs[1] == r.Standing.Legs[1])) r.Standing.Legs = legs; }),
+        new("legs", static (r, d) => { if(LegHandles.ReadLegs(d) is var legs && !(legs != null && r.Standing.Legs != null && legs[0] == r.Standing.Legs[0] && legs[1] == r.Standing.Legs[1])) r.Standing.Legs = legs; }),
         new("carrying", carrying.ReceiveCarry),
         new("kiss", KissControls.ReceiveKiss),
         new("reach", static (r, d) => {

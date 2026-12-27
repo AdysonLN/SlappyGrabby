@@ -8,27 +8,28 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
-// Your legs posed by hand, where you've stepped up to something (SurfaceBody.cs): a foot taken hold of as a sign's hand is, moved over the
-// floor, lifted, turned; a knee swung round as an elbow is. Only there, and gone as you walk off. Pairs see them so.
-public sealed partial class Plugin {
-    /// <summary>A leg as it's been put: the foot off where it'd stand (the way they face; of a body that size, metres), turned out, toes down
-    /// (degrees), the knee swung round (radians, outward).</summary>
-    internal sealed record LegPose(Vector3 Foot, float Yaw = 0, float Pitch = 0, float Knee = 0) {
-        internal static readonly LegPose None = new(Vector3.Zero);
-        internal bool Any => Foot != Vector3.Zero || Yaw != 0 || Pitch != 0 || Knee != 0;
-        /// <summary>The same for the other leg.</summary>
-        internal LegPose Mirrored => this with { Foot = Foot with { X = -Foot.X }, Yaw = -Yaw };
-        /// <summary>As far as a leg goes. (Never under the floor: toes down, the heel's up.)</summary>
-        internal LegPose Within {
-            get {
-                var flat = new Vector2(Foot.X, Foot.Z);
-                if(flat.Length() > LegReach) flat *= LegReach / flat.Length();
-                return new(new(flat.X, Math.Clamp(Foot.Y, 0, LegLift), flat.Y), Math.Clamp(Yaw, -100, 100), Math.Clamp(Pitch, -40, 70), SwingWrap(Knee));
-            }
+/// <summary>A leg as it's been put: the foot off where it'd stand (the way they face; of a body that size, metres), turned out, toes down
+/// (degrees), the knee swung round (radians, outward).</summary>
+internal sealed record LegPose(Vector3 Foot, float Yaw = 0, float Pitch = 0, float Knee = 0) {
+    private const float LegReach = .62f, LegLift = .85f;
+    internal static readonly LegPose None = new(Vector3.Zero);
+    internal bool Any => Foot != Vector3.Zero || Yaw != 0 || Pitch != 0 || Knee != 0;
+    /// <summary>The same for the other leg.</summary>
+    internal LegPose Mirrored => this with { Foot = Foot with { X = -Foot.X }, Yaw = -Yaw };
+    /// <summary>As far as a leg goes. (Never under the floor: toes down, the heel's up.)</summary>
+    internal LegPose Within {
+        get {
+            var flat = new Vector2(Foot.X, Foot.Z);
+            if(flat.Length() > LegReach) flat *= LegReach / flat.Length();
+            return new(new(flat.X, Math.Clamp(Foot.Y, 0, LegLift), flat.Y), Math.Clamp(Yaw, -100, 100), Math.Clamp(Pitch, -40, 70), SwingWrap(Knee));
         }
     }
-    internal const float LegReach = .62f, LegLift = .85f;
+}
 
+// Your legs posed by hand, where you've stepped up to something (SurfaceBody.cs): a foot taken hold of as a sign's hand is, moved over the
+// floor, lifted, turned; a knee swung round as an elbow is. Only there, and gone as you walk off. Pairs see them so.
+internal sealed class LegHandles(MouseOwner mouseOwner, HandleScreen handleScreen, HandleGhost handleGhost, Grabbing grabbing,
+    Func<nint, RemotePlayer?> RemoteFor, Func<float> uiScale, Action<string, string?, (string Label, string Key)[]> showTip) {
     private readonly LegPose[] legPoses = { LegPose.None, LegPose.None };   // (yours, as put)
     private Vector3 footStood, footOff;                          // (held: where it'd stand if it weren't put anywhere; how far off the mouse it was taken hold of)
     private (Vector3 Eye, Matrix4x4 Through) footView;           // (held: the camera as it was then)
@@ -48,87 +49,19 @@ public sealed partial class Plugin {
         return Vector3.Distance(eye, eyeNow) > .6f || Vector3.Dot(Ahead(through), Ahead(now)) < .93f;
     }
 
-    private LegPose LegWanted(nint who, int side) => RemoteFor(who) is { } pair ? pair.Standing.Legs?[side] ?? LegPose.None : legPoses[side];
-    private bool FootDragged() => mouseOwner.Dragging == MouseOwner.Kind.Foot;
-    private void LegsBack() { legPoses[0] = legPoses[1] = LegPose.None; mouseOwner.End(MouseOwner.Kind.Foot); }
-
-    /// <summary>(The UI, with the other handles) your feet and knees, while you're stood at something.</summary>
-    private unsafe void DrawLegHandles() {
-        if(SelfActor() is not { } me || !(standing.On(me.Address) || standing.There(me.Address))) { if(legPoses[0].Any || legPoses[1].Any || FootDragged()) LegsBack(); return; }
-        // (the grab key held, the mouse on a hand that lies there: lit, it can be taken hold of)
-        if(LeanSide() < 0 && leanOnHand >= 0 && Environment.TickCount64 - leanOnHandAt < 120 && handleGhost.HandleReady(me.Address, leanOnHand, PosePart.Hand)) handleGhost.LightHandle(me.Address, leanOnHand, PosePart.Hand, 0, true, false);
-        // (the grab key held: it's a grab that's meant)
-        if(GameGui.GameUiHidden || !config.UseHands || LeanSide() >= 0 || grabbing.GrabPressed || keys.Down(config.Key) && !FootDragged() || !standing.Known(me.Address)) {
-            mouseOwner.End(MouseOwner.Kind.Foot);
-            return;
-        }
-        if(standing.On(me.Address)) {
-            var pose = Pose(me.Address, out _);
-            if(pose == null || pose->ModelInSync == 0 || !Root(me.Address, out _, out _, out _)) return;
-            for(var side = 0; side < 2; side++) LeanHandHandles(me.Address, side);
-        }
-        for(var side = 0; side < 2; side++) {
-            if(standing.LegForHandle(me.Address, side) is not { } leg) continue;
-            FootHandle(me.Address, side, leg);
-            if(FootDragged()) continue;
-            var had = legPoses[side];
-            if(grabbing.ElbowHandle("leg", me.Address, side, leg.Joints, had.Knee, true, out var swing, PosePart.Knee)) SetLeg(side, swing == 0 ? had with { Knee = 0, Pitch = 0 } : had with { Knee = swing });
-        }
+    internal LegPose LegWanted(nint who, int side) => RemoteFor(who) is { } pair ? pair.Standing.Legs?[side] ?? LegPose.None : legPoses[side];
+    internal bool FootDragged() => mouseOwner.Dragging == MouseOwner.Kind.Foot;
+    internal void ResetPoses() => legPoses[0] = legPoses[1] = LegPose.None;
+    internal void EndDrag() => mouseOwner.End(MouseOwner.Kind.Foot);
+    internal void LegsBack() {
+        if(legPoses[0].Any || legPoses[1].Any || FootDragged()) { ResetPoses(); EndDrag(); }
     }
 
-    /// <summary>A hand of yours on something, and its elbow: the hand slid along what it's on, the elbow swung about it.</summary>
-    private void LeanHandHandles(nint who, int side) {
-        if(!leans.TryGetValue((who, side), out var lean) || lean.Going || propHands.RpArmOf(who, side) is not { } arm || renderFrame - arm.Joints.Frame > 3 || FootDragged()) return;
-        if(mouseOwner.Dragging == null && lean.Bar == 0) LeanHandHandle(who, side, lean, arm);
-        if(LeanSide() >= 0) return;
-        if(grabbing.ElbowHandle("lean", who, side, arm.Joints with { Swing = lean.Elbow != 0 ? lean.Elbow : lean.Swing, Room = null }, lean.Elbow, false, out var swing)) lean.Elbow = swing;
-    }
-
-    private void LeanHandHandle(nint who, int side, LeanHand lean, in RpArmView arm) {
-        if(mouseOwner.BlocksGrab) return;
-        var world = arm.WristWorld + arm.FingersWorld * (.5f * arm.HandLength * arm.WorldScale);
-        if(!GameGui.WorldToScreen(world, out var at)) return;
-        var io = ImGui.GetIO();
-        var scale = UiScale;
-        var radius = 20 * scale;
-        var off = Vector2.Distance(io.MousePos, at) - radius;
-        var lit = handleGhost.HandleReady(who, side, PosePart.Hand) && handleGhost.MouseOffHand(who, side, io.MousePos, out off);
-        var circle = !lit || !handleGhost.HandleSeen(who, side, PosePart.Hand);
-        var over = off <= 3 * scale;
-        if(off > 50 * scale) return;
-        if(lit) {
-            handleGhost.LightHandle(who, side, PosePart.Hand, off, over, false);
-            if(!over && !circle) return;
-        }
-        ImGui.SetNextWindowPos((lit && over ? io.MousePos : at) - new Vector2(radius), ImGuiCond.Always);
-        ImGui.SetNextWindowSize(new Vector2(radius * 2), ImGuiCond.Always);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        var hovered = false;
-        if(ImGui.Begin($"##leanhand{side}", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing |
-            ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
-            ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
-            hovered = ImGui.IsItemHovered();
-            if(hovered) {
-                mouseOwner.BlockGrab();
-                PluginTip.Show("Hand", "It stays on what it's touching.", ("Slide", "LMB + drag"), ("Turn while sliding", "Wheel"), ("Take it off", "RMB"));
-                if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) lean.Going = true;
-                // (from here on by UpdateLeans, as with the grab key: as it lies, by as much as the mouse goes)
-                else if(ImGui.IsMouseClicked(ImGuiMouseButton.Left) && mouseOwner.TryTake(new(MouseOwner.Kind.Lean, who, side))) LeanGlideFrom(lean.At);
-            }
-        }
-        ImGui.End();
-        ImGui.PopStyleVar();
-        if(circle) {
-            var draw = ImGui.GetForegroundDrawList();
-            draw.AddCircleFilled(at, radius, hovered ? 0x50FFFFFFu : 0x30FFFFFFu);
-            draw.AddCircle(at, radius, hovered ? 0xFF40B0FFu : 0xE0FFFFFFu, 0, 2.5f * scale);
-        }
-    }
-
-    private void LeanGlideFrom(Vector3 at) {
-        leanTries = -1;
-        (leanAt, leanMouse, leanMoved, leanTurned) = (at, ImGui.GetMousePos(), 0, false);
-        leanWish = null;
+    internal void Draw(nint who, int side, in StandingBody.LegHandlePose leg) {
+        FootHandle(who, side, leg);
+        if(FootDragged()) return;
+        var had = legPoses[side];
+        if(grabbing.ElbowHandle("leg", who, side, leg.Joints, had.Knee, true, out var swing, PosePart.Knee)) SetLeg(side, swing == 0 ? had with { Knee = 0, Pitch = 0 } : had with { Knee = swing });
     }
 
     private void SetLeg(int side, LegPose to) {
@@ -144,7 +77,7 @@ public sealed partial class Plugin {
         Vector2? Screen(Vector3 world) => GameGui.WorldToScreen(world, out var at) || handleScreen.PhoneHandleProjection(world, out at, out _, out _) ? at : null;
         if(Screen(ankle) is not { } at) return;
         var io = ImGui.GetIO();
-        var scale = UiScale;
+        var scale = uiScale();
         var radius = 17 * scale;
         // (a toe's length on from its joint, a hand's breadth up the shin)
         var off = Vector2.Distance(io.MousePos, at) - radius;
@@ -170,7 +103,7 @@ public sealed partial class Plugin {
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
                 mouseOwner.BlockGrab();
-                PluginTip.Show("Foot", null, ("Move", "LMB + drag"), ("Lift", "Wheel"), ("Turn", "RMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other leg", "Ctrl"));
+                showTip("Foot", null, [("Move", "LMB + drag"), ("Lift", "Wheel"), ("Turn", "RMB + drag"), ("Back to automatic", "Double-click"), ("Mirror other leg", "Ctrl")]);
                 var had = legPoses[side];
                 if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) SetLeg(side, had with { Foot = Vector3.Zero, Yaw = 0, Pitch = 0 });
                 else if(held && mouseOwner.Right) {
@@ -224,9 +157,35 @@ public sealed partial class Plugin {
         return foot with { Y = had.Foot.Y };
     }
 
+    // ---- told ("hsl"): each leg that's been put, if any
+
+    internal string LegsState() {
+        if(!legPoses[0].Any && !legPoses[1].Any) return string.Empty;
+        var text = new StringBuilder(",\"hsl\":[");
+        for(var side = 0; side < 2; side++) {
+            var leg = legPoses[side];
+            if(side > 0) text.Append(',');
+            text.Append(CultureInfo.InvariantCulture, $"[{leg.Foot.X:0.###},{leg.Foot.Y:0.###},{leg.Foot.Z:0.###},{leg.Yaw:0},{leg.Pitch:0},{leg.Knee:0.##}]");
+        }
+        return text.Append(']').ToString();
+    }
+    internal static LegPose[]? ReadLegs(JsonElement d) {
+        if(!d.TryGetProperty("hsl", out var said) || said.ValueKind != JsonValueKind.Array || said.GetArrayLength() != 2) return null;
+        var legs = new LegPose[2];
+        for(var side = 0; side < 2; side++) {
+            if(said[side].ValueKind != JsonValueKind.Array || said[side].GetArrayLength() < 6) return null;
+            var v = new float[6];
+            for(var i = 0; i < 6; i++) if(!said[side][i].NumSingle(out v[i]) || !float.IsFinite(v[i])) return null;
+            legs[side] = new LegPose(new(v[0], v[1], v[2]), v[3], v[4], v[5]).Within;
+        }
+        return legs;
+    }
+}
+
+internal static partial class GhostSkins {
     // ---- what's lit: the foot, a band round the knee - of whatever's worn there, or the skin
 
-    private const float FootBand = .22f, KneeBand = .26f;        // (up the shin from the ankle; each way from the knee)
+    internal const float FootBand = .22f, KneeBand = .26f;        // (up the shin from the ankle; each way from the knee)
 
     internal static bool LegBone(string bone, string side) => bone.EndsWith("_" + side, StringComparison.Ordinal) &&
         (bone.StartsWith("j_asi_", StringComparison.Ordinal) || bone.StartsWith("n_hizasoubi", StringComparison.Ordinal) || bone.StartsWith("iv_asi", StringComparison.Ordinal));
@@ -256,29 +215,5 @@ public sealed partial class Plugin {
             var along = MathF.Max(a, b);
             return (off - (a > b ? thigh : -shin) * along).Length() > .4f * upper ? float.NaN : (a > b ? -a : b) / band;
         }, band: true);
-    }
-
-    // ---- told ("hsl"): each leg that's been put, if any
-
-    private string LegsState() {
-        if(!legPoses[0].Any && !legPoses[1].Any) return string.Empty;
-        var text = new StringBuilder(",\"hsl\":[");
-        for(var side = 0; side < 2; side++) {
-            var leg = legPoses[side];
-            if(side > 0) text.Append(',');
-            text.Append(CultureInfo.InvariantCulture, $"[{leg.Foot.X:0.###},{leg.Foot.Y:0.###},{leg.Foot.Z:0.###},{leg.Yaw:0},{leg.Pitch:0},{leg.Knee:0.##}]");
-        }
-        return text.Append(']').ToString();
-    }
-    internal static LegPose[]? ReadLegs(JsonElement d) {
-        if(!d.TryGetProperty("hsl", out var said) || said.ValueKind != JsonValueKind.Array || said.GetArrayLength() != 2) return null;
-        var legs = new LegPose[2];
-        for(var side = 0; side < 2; side++) {
-            if(said[side].ValueKind != JsonValueKind.Array || said[side].GetArrayLength() < 6) return null;
-            var v = new float[6];
-            for(var i = 0; i < 6; i++) if(!said[side][i].NumSingle(out v[i]) || !float.IsFinite(v[i])) return null;
-            legs[side] = new LegPose(new(v[0], v[1], v[2]), v[3], v[4], v[5]).Within;
-        }
-        return legs;
     }
 }
