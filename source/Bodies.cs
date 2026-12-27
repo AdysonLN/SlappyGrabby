@@ -53,14 +53,12 @@ internal sealed class Springs(Settings config, Holds holds, PlacedHands placedHa
     }
 
     /// <summary>Every frame, after the game has posed everyone: move the springs on and put them on the bones.</summary>
-    private readonly HashSet<nint> stepAlive = new();
     internal unsafe void Step() {
         FrameTime.Next();
         var dt = lastDt;
         placedHands.Tick60(dt);
         if(bodies.Count == 0) return;
-        var alive = stepAlive;
-        alive.Clear();
+        using var lentAlive = Spare.Set(out HashSet<nint> alive);
         foreach(var obj in Objects) alive.Add(obj.Address);
         List<nint>? gone = null;
         foreach(var (actor, body) in bodies) {
