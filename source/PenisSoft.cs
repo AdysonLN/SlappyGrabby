@@ -664,12 +664,7 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
                 // (in short steps, however long the frame took: the same swing at any frame rate, none of it shaky at a low one)
                 var steps = Math.Clamp((int)MathF.Ceiling(dt * 90f), 1, 6);
                 var step = dt / steps;
-                for(var i = 0; i < steps; i++) {
-                    var pull = (want - d) * stiff - spin * dampBy + (shove - d * Vector3.Dot(shove, d));
-                    spin += pull * step;
-                    if(spin.Length() > 25f) spin = Vector3.Normalize(spin) * 25f;
-                    d = SafeNormal(d + spin * step, want);
-                }
+                for(var i = 0; i < steps; i++) LimpLimb.Step(ref d, ref spin, default, 1, want, new(stiff, dampBy, shove - d * Vector3.Dot(shove, d), 1, 25, KeepAlong: true), step);
             } else {
                 // (no physics: it just hangs where it would - eased there, no swing)
                 spin = Vector3.Zero;
@@ -786,9 +781,7 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
             var spin = s.BallSpin[side];
             // (the two a little out of step)
             var push = shove * (side == 0 ? 1f : 0.85f);
-            spin += ((want - d) * stiff - spin * damp + (push - d * Vector3.Dot(push, d))) * dt;
-            if(spin.Length() > 30f) spin = Vector3.Normalize(spin) * 30f;
-            d = SafeNormal(d + spin * dt, want);
+            LimpLimb.Step(ref d, ref spin, default, 1, want, new(stiff, damp, push - d * Vector3.Dot(push, d), 1, 30, KeepAlong: true), dt);
             var swung = MathF.Acos(Math.Clamp(Vector3.Dot(d, hang), -1f, 1f));
             if(swung > most + 0.35f) { d = Slerp(hang, d, (most + 0.35f) / swung, hang); spin *= 0.3f; }
             if(!float.IsFinite(d.X + d.Y + d.Z + spin.X + spin.Y + spin.Z)) { d = want; spin = Vector3.Zero; }

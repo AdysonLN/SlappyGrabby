@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using System.Runtime.CompilerServices;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -115,15 +116,22 @@ internal static unsafe partial class Skeletons {
         return (at, turn, scale);
     }
 
-    internal static unsafe Quaternion RestTurn(PoseView pose, int index) {
+    internal static unsafe Quaternion RestTurn(PoseView pose, int index) => RestTurns(pose) is var turns && (uint)index < (uint)turns.Length ? turns[index] : Quaternion.Identity;
+
+    /// <summary>Each bone's turn at rest (model space).</summary>
+    internal static unsafe Quaternion[] RestTurns(PoseView pose) {
         var rig = Skeletons.Of(pose);
         if(rig.RestTurns is not { } turns) {
             turns = new Quaternion[Math.Min(pose.Skeleton->ParentIndices.Length, pose.Skeleton->ReferencePose.Length)];
             for(var i = 0; i < turns.Length; i++) turns[i] = RestTransform(pose, i).Turn;
             rig.RestTurns = turns;
         }
-        return (uint)index < (uint)turns.Length ? turns[index] : Quaternion.Identity;
+        return turns;
     }
+
+    /// <summary>A body to be put in a pose kept as turns from rest: how it stands now, and where it's posed.</summary>
+    internal static unsafe RestPose PoseFromRest(hkaPose* pose, int count, ReadOnlySpan<MotionTransform> start, Span<MotionTransform> posed) =>
+        new(new(pose->Skeleton->ParentIndices.Data, count), RestTurns(pose), start, posed);
 
     /// <summary>A bone's turn at the skeleton's rest (model space): its parents' rest turns and its own, all the way up.</summary>
     internal static unsafe bool ReferenceModelTurn(PoseView pose, int index, out Quaternion turn) {
