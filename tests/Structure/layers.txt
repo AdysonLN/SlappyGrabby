@@ -43,7 +43,6 @@
   KissShape
   LastJob
   LeftWhy
-  LegSolver
   Logging
   LogLine
   LookKeys

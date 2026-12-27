@@ -135,8 +135,6 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
     internal static unsafe bool Seated(nint actor) =>
         actor != 0 && ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.InPositionLoop;
 
-    internal static unsafe Vector2 KissFlat(hkaPose* pose, float unit, int index) { var at = RestTransform(pose, index).At; return new Vector2(at.Z, at.Y) / unit; }
-
     internal static float KissUnit(Body body, hkaPose* pose, int count) {
         var hara = BoneIndex(body, pose, "n_hara");
         var unit = hara >= 0 && hara < count ? pose->Skeleton->ReferencePose[hara].Translation.Y / CarryData.CarriedHipsHigh : 1f;
@@ -354,13 +352,13 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
 
     /// <summary>One pass up the back to the head: each joint turned a share of what would put the lips on the spot -
     /// as far as it's still got room to bend (<paramref name="most"/>: how far each may, degrees - else as a kiss has it).</summary>
-    private void Reach(Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, Vector3 aim, float w, int joints, float share, float extra, float[]? most = null) {
+    private void Reach(Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, Vector3 aim, float w, int joints, float share, float extra, ReadOnlySpan<float> most = default) {
         for(var j = 0; j < joints; j++) {
             if(!Read(pose, chain[j], out var pivot, out _) || !KissMouth(pose, head, restHead, lips, out var mouth, out _)) return;
             Vector3 a = mouth - pivot, b = aim - pivot;
             if(a.LengthSquared() < 1e-8f || b.LengthSquared() < 1e-8f) continue;
             var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(a), Vector3.Normalize(b)), -1f, 1f));
-            var room = ((most != null ? most[j] : j == 0 ? firstMost : KissMost[j]) + extra) * amount * w * MathF.PI / 180f - used[j];
+            var room = ((!most.IsEmpty ? most[j] : j == 0 ? firstMost : KissMost[j]) + extra) * amount * w * MathF.PI / 180f - used[j];
             var step = MathF.Min(angle * share, room);
             if(!(step > 0.0005f) || !float.IsFinite(angle) || angle < 1e-5f) continue;
             var turn = Quaternion.Slerp(Quaternion.Identity, FromTo(a, b), step / angle);
@@ -464,7 +462,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
             var off = Quaternion.Normalize(jointTurn * Quaternion.Inverse(new Quaternion(restLocal.X, restLocal.Y, restLocal.Z, restLocal.W)) * Quaternion.Inverse(parentTurn));
             var now = PitchAbout(off, left) / deg;
             if(!float.IsFinite(now)) now = 0f;
-            var by = ((j < 3 ? KissLickBow[j] : j == 3 ? -KissLickNeck : -KissLickHead) - now) * w;
+            var by = (KissLickAngles[j] - now) * w;
             // (the hinge counts toward a forward bow - never bent back past the animation's for it)
             if(j == 0 && by > 0f) by = MathF.Max(by - hinged, 0f);
             if(MathF.Abs(by) < 0.01f) continue;
@@ -472,7 +470,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
             if(float.IsFinite(turn.W) && float.IsFinite(turn.X)) RotateSubtree(body, pose, index, pivot, turn, touched);
         }
         // the lips onto the spot: the back alone, each joint at most the slack off its shape (used: none of it yet) -
-        // the bottom of it first, the face kept up (as it's planned: LegSolver.SideReachLick). Getting down: none of it till
+        // the bottom of it first, the face kept up. Getting down: none of it till
         // nearly there, then eased in - the lips taken from where the shape has them toward the spot by reach, not
         // lunged at her as far as the slack lets (the body goes down in its shape, not tipped over at her from half stood)
         var to = KissMouth(pose, head, restHead, lips, out var shaped, out _) ? Vector3.Lerp(shaped, aim, Math.Clamp(reach, 0f, 1f)) : aim;

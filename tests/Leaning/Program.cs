@@ -12,7 +12,7 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy.Tests;
 
-// A body leant till its mouth is on a spot (source/Leaning.cs), and the legs that take it there (source/LegSolver.cs, KissLegs.cs): the built
+// A body leant till its mouth is on a spot (source/Leaning.cs), and the legs that take it there (source/KissLegs.cs): the built
 // GrabbySlappy.dll outside the game (tests/Contracts/Headless.cs), on people made up here (Figure.cs), frame by frame. What came out before they
 // were taken out of Plugin is in leaning.txt; that somebody's lips do get where they're wanted is checked beside it.
 //   dotnet run            today's Debug build against leaning.txt
@@ -48,7 +48,6 @@ internal static partial class Program {
         if(args is ["legs", var folder, var reference]) return RecordedLegs(folder, reference, false);
         if(args is ["kiss-before", _, var idle, var old]) return RecordedKisses(idle, old, true);
         if(args is ["kiss", var same, var baseline]) return RecordedKisses(same, baseline, false);
-        Legs();
         Leans(args is ["show", ..]);
         if(args is ["show", ..]) {
             foreach(var line in said) Console.WriteLine(line);
@@ -70,6 +69,7 @@ internal static partial class Program {
         LickSway();
         Wheel();
         SquatWidth();
+        LegLengths();
         KissHeight();
         SharedKisses();
         WheelHeight();
@@ -106,51 +106,6 @@ internal static partial class Program {
         return x.Length == y.Length && x.Zip(y).All(p => p.First == p.Second || (float.TryParse(p.First, CultureInfo.InvariantCulture, out var m) &&
             float.TryParse(p.Second, CultureInfo.InvariantCulture, out var n) && MathF.Abs(m - n) < .0015f));
     }
-
-    // ---------------------------------------------------------------- the legs, side on
-
-    /// <summary>A body at rest, side on, as the legs are worked out for it: x ahead, y up, at size 1.</summary>
-    private static object Side(float hips, float back, float aside) {
-        Vector2 hara = new(0, hips), hip = new(.005f, hips - .07f), knee = new(.015f, .47f * hips / .95f), ankle = new(-.02f, .075f);
-        return Headless.New("KissSide", ("Hara", hara), ("Hip", hip), ("Knee", knee), ("Ankle", ankle), ("Thigh", Vector2.Distance(hip, knee)), ("Shin", Vector2.Distance(knee, ankle)), ("Aside", aside),
-            ("S0", new Vector2(-.01f, .14f) * back), ("S1", new Vector2(-.015f, .13f) * back), ("S2", new Vector2(-.005f, .18f) * back), ("S3", new Vector2(.025f, .08f) * back), ("S4", new Vector2(.09f, -.034f)));
-    }
-
-    private static void Legs() {
-        h = Headless.Start();
-        var solve = Of("SideSolve", 8);
-        foreach(var (name, side) in new[] { ("somebody", Side(.95f, 1, .085f)), ("long legs", Side(1.04f, .9f, .09f)), ("short legs", Side(.84f, 1.08f, .08f)) }) {
-            void One(string what, Vector2 to, Vector2 faces, float within = 0, bool tiptoe = false, bool bend = true, bool lick = false) {
-                var legs = solve.Invoke(null, [side, to, faces, MathF.Min(to.X - .02f, .6f), within, tiptoe, bend, lick])!;
-                string F(string field) => N((float)Headless.Field(legs.GetType(), field)!.GetValue(legs)!);
-                var kneels = (bool)Headless.Field(legs.GetType(), "Kneel")!.GetValue(legs)!;
-                said.Add($"legs of {name}, {what} at {N(to.X)},{N(to.Y)} | {(kneels ? "kneeling" : "standing")} drop {F("Drop")} sit {F("Sit")} knees {F("KneeZ")} apart {F("Spread")} hinge {F("Hinge")} short {F("Miss")} cost {F("Cost")}");
-            }
-            foreach(var high in new[] { 1.5f, 1.25f, 1f, .7f, .4f, .1f }) {
-                One("lips", new(.3f, high), Vector2.Zero);
-                One("lips, facing them", new(.35f, high), new(-1, 0));
-                One("a hand", new(.45f, high), Vector2.Zero, within: .5f);
-            }
-            foreach(var high in new[] { 1.62f, 1.55f }) One("lips, on tiptoes", new(.12f, high), new(-.95f, -.3f), tiptoe: true);
-            One("lips, legs left alone", new(.3f, 1f), Vector2.Zero, bend: false);
-            foreach(var (ahead, high) in new[] { (.35f, .85f), (.6f, .8f), (.45f, .6f), (.3f, .3f) }) One("a lick", new(ahead, high), new(-1, 0), lick: true);
-
-            foreach(var (drop, straight) in new[] { (0f, false), (.28f, false), (.3f, true), (.55f, true) }) {
-                object?[] args = [side, drop, 0f, 0f, null, straight];
-                var hips = (Vector2)Of("SideStanding", 6).Invoke(null, args)!;
-                var knee = (Vector2)args[4]!;
-                said.Add($"legs of {name}, {(straight ? "squatting" : "standing")} {N(drop)} down | hips {N(hips.X)},{N(hips.Y)} knee {N(knee.X)},{N(knee.Y)}");
-            }
-            foreach(var (sit, spread) in new[] { (-12f, 0f), (30f, 0f), (68f, 0f), (55f, .27f) }) {
-                var hips = (Vector2)Of("SideKneeling", 4).Invoke(null, [side, .12f, sit * MathF.PI / 180, spread])!;
-                said.Add($"legs of {name}, kneeling sat back {sit:0} apart {N(spread)} | hips {N(hips.X)},{N(hips.Y)}");
-            }
-        }
-    }
-
-    // (Plugin's in a build from before)
-    private static MethodInfo Of(string method, int args) => new[] { "LegSolver", "Plugin" }.Select(t => Headless.Dll.GetType("GrabbySlappy." + t)).OfType<Type>()
-        .SelectMany(t => t.GetMethods(Headless.Any)).First(m => m.Name == method && m.GetParameters().Length == args);
 
     // ---------------------------------------------------------------- the leans
 
@@ -310,6 +265,26 @@ internal static partial class Program {
         Check("squatting with toes turned in keeps the knees hip width apart",
             MathF.Abs(height - .4f) < .001f && MathF.Abs(width - .17f) < .01f && slip < .001f,
             $"hips at {height}, knees {width * 1000:F1} mm apart, toes moved {slip * 1000:F1} mm");
+    }
+
+    private static unsafe void LegLengths() {
+        var two = new Two();
+        var pose = two.Mine.Pose;
+        int Bone(string name) => Enumerable.Range(0, pose->ModelPose.Length).First(i => pose->Skeleton->Bones[i].Name.String == name);
+        void Squat(Two t) => h.Call("stances.LegsByHand", t.Mine.Address, .6f, false);
+        Crouch(.6f);
+        foreach(var (from, to) in new[] { ("j_asi_a_l", "j_asi_b_l"), ("j_asi_b_r", "j_asi_d_r") }) {
+            two.Go(1, t => {
+                ref var end = ref pose->ModelPose.Data[Bone(to)].Translation;
+                end = pose->ModelPose.Data[Bone(from)].Translation;
+                end.X += .04f;
+                Squat(t);
+            });
+            Check($"a leg only 4 cm from {from} to {to} waits", h.Call("scene.Stances.Of", Me.Address) == null, "took a stance");
+        }
+        two.Go(40, Squat);
+        var drop = two.Standing[(two.Mine, "n_hara")].Y - two.Mine.At("n_hara").Y;
+        Check("the squat starts once both legs can bend", drop > .1f, N(drop));
     }
 
     private static void KissHeight() {
@@ -622,6 +597,9 @@ internal static partial class Program {
         var ask = new Ask(At(0, .8f, .5f), -Vector3.UnitZ, Lick: true, Paced: true);
         two.Go(120, t => t.Lean(ask));
         var held = GlideOf(two.Mine);
+        var width = two.Mine.At("j_asi_b_l").X - two.Mine.At("j_asi_b_r").X;
+        Check("a lick leaves room between the knees", held.Posture.Sit.HasValue && MathF.Abs(width - .54f) < .002f,
+            $"{width * 1000:F1} mm apart");
         var start = two.Frame;
         var changed = -1;
         two.Go(20 * 60, t => {
