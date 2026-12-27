@@ -312,7 +312,7 @@ public sealed partial class Plugin {
                 new("group", cumGroup.Update),
                 new("hole fit", holeFits.Update),
                 new("dps rates", dpsRates.UpdateRates),
-                new("hand dps", UpdateHandDps),
+                new("hand dps", dpsHands.UpdateHandDps),
                 new("gpose settings", UpdateGposeProfiles),
                 new("climax", hearts.UpdateClimax),
                 new("kept cum", keptOwners.UpdateKeptOwners),
@@ -367,7 +367,7 @@ public sealed partial class Plugin {
                 new("rp tumble", UpdateRpTumble, RpTumbleClear),   // (on its own: one bad throw doesn't take everybody's props)
                 new("leans and tipsy", () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); }, () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }),
                 new("passed out", passedOut.Update, passedOut.Clear),
-                new("sign handles", () => { handleGhost.BeginHandles(); signHandles.Draw(phoneUp, phoneCam); DrawDpsHandGizmos(); DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }),
+                new("sign handles", () => { handleGhost.BeginHandles(); signHandles.Draw(phoneUp, phoneCam); handDpsEdit.DrawDpsHandGizmos(); DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }),
                 new("prop bubbles", DrawPropBubbles, () => bubbles.Clear()),
                 new("prop offers", propOffers.DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),

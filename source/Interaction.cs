@@ -613,14 +613,14 @@ public sealed partial class Plugin {
         if((p.Approaching || config.UseHands || zone.Kind == ZoneKind.Hand && IsPair(t.Actor)) &&
             TryStartHands(t, p.Pair, p.Pair == null ? p.Side : null, p.Vertex, reachFactor, p.Hit))
             return (Grabbing.GrabReach.Hold, string.Empty);
-        if(p.Approaching) return (DpsHasHandFor(p) ? Grabbing.GrabReach.Drag : Grabbing.GrabReach.Walk, handsMissWhy);
+        if(p.Approaching) return (dpsHands.DpsHasHandFor(p) ? Grabbing.GrabReach.Drag : Grabbing.GrabReach.Walk, handsMissWhy);
 
         var acting = holds.ActingNow;
         if(acting.Self is { } why)
             Log.Trace("hands", $"no hand on {Who(t.Actor)}'s {new OurText(zone.Name)}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
                 $"movement hook {walker.IsOn}, hands grab it {HandsGrab(zone)}, riding {SelfRiding()}, " +
                 $"{FlatDistance(ActorAt(t.Actor), why.Position):0.0} m away - {handsMissWhy}");
-        var walk = !DpsHasHandFor(p) && config.UseHands && config.GrabApproach && walker.IsOn && acting.Self is { } approacher &&
+        var walk = !dpsHands.DpsHasHandFor(p) && config.UseHands && config.GrabApproach && walker.IsOn && acting.Self is { } approacher &&
             t.Actor != approacher.Address && HandsGrab(zone) && !SelfRiding() && FlatDistance(ActorAt(t.Actor), approacher.Position) < 12f;
         return (walk ? Grabbing.GrabReach.Walk : Grabbing.GrabReach.Drag, handsMissWhy);
     }

@@ -6,6 +6,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using static GrabbySlappy.IpcFields;
+using static GrabbySlappy.StrokeSettings;
 
 namespace GrabbySlappy;
 
@@ -223,8 +224,8 @@ public sealed partial class Plugin {
             Hand("Speed", "strokes a minute", 10f, 240f, 1f, x => x.Speed, (x, v) => x.Speed = v);
             Hand("Amount", "how much of it", 0.1f, 1f, 0.01f, x => x.Amount, (x, v) => x.Amount = v);
             HandChoice("Motion", "on a penis", HandMotionNames, x => x.Motion, (x, v) => x.Motion = v);
-            HandChoice("From", "grip from", HandStrokeFroms, x => x.From, (x, v) => x.From = v);
-            HandChoice("Thumb", "thumb toward", HandThumbWays, x => x.Thumb, (x, v) => x.Thumb = v);
+            HandChoice("From", "grip from", HandDpsEdit.HandStrokeFroms, x => x.From, (x, v) => x.From = v);
+            HandChoice("Thumb", "thumb toward", HandDpsEdit.HandThumbWays, x => x.Thumb, (x, v) => x.Thumb = v);
             Hand("Left", "stroking, left / right (m)", -HandEditReach, HandEditReach, 0.001f, x => x.Left, (x, v) => x.Left = v);
             Hand("Up", "stroking, up / down (m)", -HandEditReach, HandEditReach, 0.001f, x => x.Up, (x, v) => x.Up = v);
             Hand("Thick", "stroking, thickness (m)", -0.02f, HandEditThick, 0.001f, x => x.Thick, (x, v) => x.Thick = v);

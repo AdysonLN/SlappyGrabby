@@ -8,6 +8,7 @@ using System.Text.Json;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using TrunkLean = Ape.TrunkLean;
+using static GrabbySlappy.StrokeSettings;
 
 namespace GrabbySlappy;
 

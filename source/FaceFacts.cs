@@ -92,7 +92,7 @@ public sealed partial class Plugin {
             if(!DpsLink.Hand(which)) Role(on, false, which == 2);   // (a hand's owner: no face for it)
             // (a hand on a pussy: she's the one taking it - whether or not the fingers are in her yet)
             // (...or fingering the butthole, whatever's in front)
-            Role(from, !(DpsLink.Hand(which) && (scene.Dps.Anal(from, on, which) || Fingered(from) == true)));
+            Role(from, !(DpsLink.Hand(which) && (scene.Dps.Anal(from, on, which) || dpsFingers.Fingered(from) == true)));
         }
         // (strokes this game wasn't told the DPS of - a pair on themselves: their face too; fingered: hers is the taking face)
         foreach(var (from, _, _, finger) in scene.Strokes) Role(from, !finger);
