@@ -6,7 +6,7 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy.Tests;
 
-// One bone twisted or grown, and nothing that hangs off it (source/BoneShape.cs). A hand's fingers put in a shape (source/FingerShape.cs).
+// One bone grown, and nothing that hangs off it (source/BoneShape.cs). A hand's fingers put in a shape (source/FingerShape.cs).
 internal static unsafe partial class Program {
     private static readonly string[] FingerJoints = ["oya_a", "oya_b", "hito_a", "hito_b", "hito_c", "naka_a", "naka_b", "naka_c", "kusu_a", "kusu_b", "kusu_c", "ko_a", "ko_b", "ko_c"];
 
@@ -58,25 +58,6 @@ internal static unsafe partial class Program {
     }
 
     private static void BoneAndFingerShapes() {
-        Case("a bone twisted: turned round its length, and all that hangs on it as it was", () => {
-            var p = ArmAndHand(0);
-            Phase();
-            var was = Bones(p);
-            var touched = new HashSet<int>();
-            Call("TwistBoneAlone", Ptr(p), 1, 2, 40f, touched);
-            var turn = p.Pose->ModelPose.Data[1].Rotation;
-            var along = Vector3.Normalize(SpotOf(p, 2) - SpotOf(p, 1));
-            var right = Same(new(turn.X, turn.Y, turn.Z, turn.W), Quaternion.CreateFromAxisAngle(along, 40 * MathF.PI / 180));
-            return (right && SpotOf(p, 1) == new Vector3(was[1].Translation.X, was[1].Translation.Y, was[1].Translation.Z) && OthersAsWere(p, was, 1) && touched.SetEquals([1]), $"{turn.X} {turn.Y} {turn.Z} {turn.W}, {touched.Count} touched");
-        });
-        Case("...by nothing: not touched", () => {
-            var p = ArmAndHand(0);
-            Phase();
-            var was = Bones(p);
-            var touched = new HashSet<int>();
-            Call("TwistBoneAlone", Ptr(p), 1, 2, 0f, touched);
-            return (AsWas(p, was) && touched.Count == 0, touched.Count);
-        });
         Case("a bone grown: round by all of it, along by a tenth, and all that hangs on it as it was", () => {
             var p = ArmAndHand(0);
             Phase();

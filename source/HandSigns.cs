@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -254,8 +255,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
                 fingersWay = Vector3.Transform(fingersWay, pitch);
                 palmWay = Vector3.Transform(palmWay, pitch);
                 spot -= fingersWay * handLength * (forwardSign ? .95f : .6f);
-                var offset = spot - shoulder;
-                if(offset.Length() > .97f * length) spot = shoulder + Vector3.Normalize(offset) * (.97f * length);
+                spot = ArmPlacer.Within(shoulder, spot, .97f * length);
             } else {
                 if(raised.Choice.Kind == Gesture.CrossedArms) {
                     spot = chest + Body(new Vector3(-outward*.22f, -.13f+.05f*outward, .32f+.035f*outward)) * length;
@@ -313,9 +313,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
                 // (a sign that touches - a fingertip on the lip: turned round that point, it stays on the lip)
                 spot += Body(edited.Move * length + raised.Pair.Turned(edited.Turn));
                 // (only as far as the arm reaches - the handle stays on the hand)
-                var fromShoulder = spot - shoulder;
-                var most = placed != null ? PlacedHands.ReachMost(placed) : .97f;
-                if(fromShoulder.Length() > length * most) spot = shoulder + Vector3.Normalize(fromShoulder) * length * most;
+                spot = ArmPlacer.Within(shoulder, spot, length * (placed != null ? PlacedHands.ReachMost(placed) : .97f));
                 var twist = Quaternion.Normalize(heading * edited.Turn * Quaternion.Inverse(heading));
                 fingersWay = Vector3.Transform(fingersWay, twist);
                 palmWay = Vector3.Transform(palmWay, twist);
@@ -348,9 +346,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
                 var middle = standsAt + Vector3.Transform((paired ? chest : shoulder) * standsScale, standsTurn);
                 var (move, turned) = raised.Life.Step(Math.Clamp(lastDt, 0, .1f), loose * weight, (uint)(paired ? 40 : 40 + side) + (uint)raised.Choice.Kind * 16, edits.Of(actor, raised, onPhone) ?? SignEditData.None,
                     middle * toTable, Quaternion.Normalize(standsTurn * heading), Vector3.Transform(animated, bodyWay) * (HandPlace.Arm / length), outward, paired, RpClock);
-                spot += Body(move * length);
-                var out_ = spot - shoulder;
-                if(out_.Length() > .99f * length) spot = shoulder + Vector3.Normalize(out_) * (.99f * length);
+                spot = ArmPlacer.Within(shoulder, spot + Body(move * length), .99f * length);
                 var by = Quaternion.Normalize(heading * turned * Quaternion.Inverse(heading));
                 (fingersWay, palmWay) = (Vector3.Transform(fingersWay, by), Vector3.Transform(palmWay, by));
             }
@@ -385,11 +381,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
             raised.Solved(ArmJointsOf(pose, upper, fore, hand, heading, swung), phoneWrist);
         }
         handPoser.PoseSignFingers(body, pose, side, shape, touched);
-        // the upper arm twisted round its own length as set - that bone alone (its skin): nothing below it moves. The
-        // forearm's twist carries the hand round with it (fingers too) - the wrist stays where it is
-        TwistBoneAlone(pose, upper, fore, place.UpperTwist * outward, touched);
-        if(place.ForeTwist != 0 && Read(pose, fore, out var foreAt, out _) && Read(pose, hand, out var wristAt, out _) && (wristAt - foreAt).LengthSquared() > 1e-8f)
-            RotateSubtree(body, pose, fore, foreAt, Degrees(Vector3.Normalize(wristAt - foreAt), Math.Clamp(place.ForeTwist, -180, 180) * outward), touched);
+        TwistArm(body, pose, side, place.UpperTwist, place.ForeTwist, touched);
         // the flex: the bicep bulging (the upper arm's own bone grown round, not along - the elbow stays)
         if(sign == FlexSign && place.Bulge > 0) BulgeBone(pose, upper, fore, Math.Clamp(place.Bulge, 0, 1), touched);
         if(raised != null) {
@@ -419,21 +411,19 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
         var thumb = arm.Choice.Kind == Gesture.CallMe;
         var j = thumb ? 0 : 2;
         var side = SideName[arm.Side];
+        var frame = new PalmFrame(wrist, f, n, arm.Side == 0 ? across : -across, palm);
         if(!Read(pose, BoneIndex(body, pose, $"{SignJoints[j]}_{side}"), out var a, out _) ||
            !Read(pose, BoneIndex(body, pose, $"{SignJoints[j+1]}_{side}"), out var b, out _)) return null;
-        var baseAt = (a - wrist) / palm;
-        var root = new Vector3(Vector3.Dot(baseAt, f), Vector3.Dot(baseAt, n),
-            Vector3.Dot(baseAt, across) * (arm.Side == 0 ? -1 : 1));
-        Vector3 Ray(int joint) => new(arm.Shape[6*joint], arm.Shape[6*joint+1], arm.Shape[6*joint+2]);
+        Vector3 Ray(int joint) => new(arm.Shape[6*joint], arm.Shape[6*joint+1], -arm.Shape[6*joint+2]);
+        var root = frame.Point(a);
         var first = Vector3.Distance(a,b) / palm;
         if(first is < .12f or > .95f || !float.IsFinite(first + root.LengthSquared())) return null;
-        var tip = root + first * Ray(j) + (thumb ? .39f : .52f) * Ray(j+1);
-        if(!thumb && arm.Choice.Kind == Gesture.CheekHook &&
-            Read(pose, BoneIndex(body, pose, $"iv_hito_c_{side}"), out var c, out _)) {
-            var last = .52f - Math.Clamp(Vector3.Distance(b,c) / palm, 0, .52f);
-            tip += last * (Ray(j+2) - Ray(j+1));
-        }
-        return tip;
+        // (how far the pad is past the second joint: with the last one's own bone it can bend there)
+        var beyond = thumb ? .39f : .52f;
+        var last = !thumb && arm.Choice.Kind == Gesture.CheekHook && Read(pose, BoneIndex(body, pose, $"iv_hito_c_{side}"), out var c, out _)
+            ? beyond - Math.Clamp(Vector3.Distance(b,c) / palm, 0, beyond) : 0;
+        var tip = new FingerMeasure(root, new(first, beyond - last, last), default, last > 0).Tip(Ray(j), Ray(j+1), Ray(j+2));
+        return tip with { Z = -tip.Z };   // (as the tables have it: WristFor)
     }
 
     private (Vector3 Spot, Vector3 Fingers, Vector3 Palm) PhoneSignGoal(nint actor, Vector3 head,

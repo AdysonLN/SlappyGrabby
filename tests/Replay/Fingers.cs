@@ -27,6 +27,7 @@ internal abstract unsafe class FingerReplay : Replay {
     private protected int side;
     private protected float palm, dt;
     protected object body = null!, view = null!;
+    protected object Raw => Pointer.Box(pose, typeof(hkaPose*));
     protected nint actor;
     private hkaPose* pose;
 
@@ -114,7 +115,9 @@ internal abstract unsafe class FingerReplay : Replay {
             bones.Add(new(name, up, at, own ? Quaternion.CreateFromYawPitchRoll(n * .7f, n * .45f, n * 1.1f) : bones[up].Turn));
         }
         Add("n_root", "", default);
-        Add($"j_ude_a_{s}", "n_root", new(out_ * .16f, 1.35f, 0));
+        Add("j_sebo_c", "n_root", new(0, 1.25f, -.02f));
+        Add($"j_sako_{s}", "j_sebo_c", new(out_ * .03f, 1.38f, -.01f));
+        Add($"j_ude_a_{s}", $"j_sako_{s}", new(out_ * .16f, 1.35f, 0));
         Add($"j_ude_b_{s}", $"j_ude_a_{s}", new(out_ * .24f, 1.12f, .2f));
         Add($"j_te_{s}", $"j_ude_b_{s}", wrist);
         Add($"n_hte_{s}", $"j_te_{s}", wrist);

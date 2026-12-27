@@ -90,6 +90,28 @@ internal sealed class FingersWas {
         }
     }
 
+    // Where the pad that touches is, from the knuckle and the sign's own fingers (a right hand's: across is to the little finger's side).
+    internal Vector3 ContactDigit(float[] shape, bool thumb, bool hook) {
+        var (f, n, across, palm) = Frame();
+        int j = thumb ? 0 : 2, a = Index(thumb ? "j_oya_a" : "j_hito_a"), b = Index(thumb ? "j_oya_b" : "j_hito_b"), c = Index("iv_hito_c");
+        var from = (At[a] - At[Index("j_te")]) / palm;
+        Vector3 Ray(int joint) => new(shape[6 * joint], shape[6 * joint + 1], shape[6 * joint + 2]);
+        var tip = new Vector3(Vector3.Dot(from, f), Vector3.Dot(from, n), Vector3.Dot(from, across) * mirror) + Vector3.Distance(At[a], At[b]) / palm * Ray(j) + (thumb ? .39f : .52f) * Ray(j + 1);
+        if(hook && c >= 0) tip += (.52f - Math.Clamp(Vector3.Distance(At[b], At[c]) / palm, 0, .52f)) * (Ray(j + 2) - Ray(j + 1));
+        return tip;
+    }
+
+    internal static Vector3 WristFor(int side, Vector3 fingers, Vector3 palm, float hand, Vector3 tip, Vector3 target) =>
+        target - hand * (tip.X * fingers + tip.Y * palm + tip.Z * (side == 0 ? -1 : 1) * Vector3.Cross(palm, fingers));
+
+    /// <summary>The upper arm's bone alone, then the forearm with the hand.</summary>
+    internal void Twist(float upper, float fore) {
+        int a = Index("j_ude_a"), b = Index("j_ude_b"), c = Index("j_te");
+        Quaternion Round(int from, int to, float degrees) => Quaternion.CreateFromAxisAngle(Vector3.Normalize(At[to] - At[from]), Math.Clamp(degrees, -180, 180) * -mirror * Rad);
+        Turn[a] = Quaternion.Normalize(Round(a, b, upper) * Turn[a]);
+        if(fore != 0) Rotate(b, At[b], Round(b, c, fore));
+    }
+
     // ---- round something by its size
 
     internal sealed record Row(float Size, float[] Bones, float[] ThumbAlong, float[] Place);
