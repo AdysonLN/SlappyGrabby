@@ -9,7 +9,7 @@ public sealed partial class Plugin {
     private float crowdButtonAt;   // (the Group button's middle: its list drops from there)
 
     private void DrawPhoneToolbar() {
-        settingsWindow.UpdateKeyCapture(config);   // (the aim key can be set from the bar: taken here too with the settings shut)
+        if(keys.UpdateKeyCapture(config)) Save();   // (the aim key can be set from the bar: taken here too with the settings shut)
         var viewport = ImGui.GetMainViewport();
         var scale = UiScale;
         var pad = 10 * scale;

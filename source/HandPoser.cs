@@ -10,8 +10,9 @@ namespace GrabbySlappy;
 /// <summary>Poses the hands of one character on whatever they hold: where the palm goes (HandPoserAim.cs), the arm to it, the fingers
 /// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own: the hands you see have one,
 /// the ghost of the hand under the mouse another. <paramref name="glance"/>: the ghost's, it leaves nothing on a measured body.</summary>
-internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, LooseChains looseChains, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
+internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, LooseChains looseChains, Arms arms, SkinNow skinNow, SkinLanding skinLanding, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
     HandDemo handDemo, StrokeFollow strokeFollow, HandFrame handFrame, HandReach handReach, HandOverlay handOverlay, Leans leans, MeasuredGlance? glance) {
+    private readonly SkinLanding landing = skinLanding;
     private Settings config => old.config;
 
     internal const float GlideSpeed = 9f;                            // how quickly the hand glides to a new spot (higher: quicker)
@@ -413,7 +414,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         // Not on the points (as before)
         var seated = solve.Contact.Touching && hold.Spot.SurfMesh != null && !hold.Slap && !hold.Pat && !solve.Grip && !solve.LooseGrip && !solve.Fingering && !solve.Met && def.Kind != ZoneKind.Hand;
         if(!seated) (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Spot.SeatDepths) = (0, Vector2.Zero, null);
-        else if(!solve.Set.Cheap) old.SeatHand(solve.Contact, hold, body, pose, side, solve.PalmTarget, solve.PalmFace, solve.FingerWay, SafeNormal(-solve.FacePosed, -solve.PalmFace), solve.HandGrow, solve.PalmDepth, solve.Unit, rootScale.Y, dt);
+        else if(!solve.Set.Cheap) landing.SeatHand(solve.Contact, hold, body, pose, side, solve.PalmTarget, solve.PalmFace, solve.FingerWay, SafeNormal(-solve.FacePosed, -solve.PalmFace), solve.HandGrow, solve.PalmDepth, solve.Unit, rootScale.Y, dt);
         var (seatLift, seatSlope) = seated ? (hold.Spot.SeatLift, hold.Spot.SeatSlope) : (0f, Vector2.Zero);
         // (lifted along the facing it's given, not the tilted one)
         (Vector3 Palm, Vector3 Face, Vector3 Fingers) Seated(Vector3 palm, Vector3 face, Vector3 fingers) {

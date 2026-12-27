@@ -196,7 +196,7 @@ internal static class ConsentAnswers {
         Headless.Set(toast, "choice", once);
         h.Put("consentToasts", "kiss", toast);
 
-        h.Call("settingsWindow.StopAll", "test");
+        h.Call(Headless.StopAll, "test");
         Expect(wrong, "after Stop All", Allowed(h), "touch");
         Expect(wrong, "undress spent", h.Call("UndressAgreed", Uid, true), false);
         Expect(wrong, "once awaiting the next frame", ((IDictionary)h.Get("consentToasts")!).Contains("kiss"), false);
