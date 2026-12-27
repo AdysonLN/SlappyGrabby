@@ -81,7 +81,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Save settings | `Save()` | `Interface.SavePluginConfig` |
 | Have settings on disk now | `store.Flush()` | saving twice |
 | Tell pairs of a setting that an actor of yours can have on its own | a writer that is handed its settings, called by a line of `MakeStateOut` with yours and by `RebuildStyle` with the actor's: see 5.24 | `config` in a helper it calls |
-| Tell pairs of anything new | a line at the end of `MakeStateOut` (`RemoteHands.cs`): see 5.11 | text added in `HandsState`, or a flag that says something has changed |
+| Tell pairs of anything new | a line at the end of `MakeStateOut` (`StateTable.cs`): see 5.11 | text added to the hands' words, or a flag that says something has changed |
 | Add a one-time settings change | a named entry in `Migrations.Named` | a higher `Version` |
 | Hook a function | `GameHook<T>`: `Ready` when it's wanted, `Off` in a row of `Stops` | `Interop.HookFromAddress`, or a `Hook<T>?` field |
 | Draw in the game's picture | ask `GhostHostReady(now, PictureFor.…)` first, then `overlay.Show(layer, frame)` every frame and `overlay.Hide(layer)` at the end: see 5.7 | the renderer directly, or a field that the graphics hook reads |
@@ -536,7 +536,7 @@ What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline
 
 ### 5.11 Your state going out, a pair's arriving
 
-**Going out** (`ac00ed40` to `8da7a3bb`; suites `Contracts`, in `Writers.cs`, and `Garbage`; not tried in the game). `StateOut` has an ordered list of 61 writers, each with a name. The list is `MakeStateOut` in `RemoteHands.cs`; `SendHands` asks it to send.
+**Going out** (`ac00ed40` to `8da7a3bb`; suites `Contracts`, in `Writers.cs`, and `Garbage`; not tried in the game). `StateOut` has an ordered list of 61 writers, each with a name. The list is `MakeStateOut` in `StateTable.cs`; `ServerLink.SendState` asks it to send.
 
 - **A writer** adds its words, each with its comma before it, to the `StringBuilder` it is handed, or answers with them. It writes nothing for what is off. The order is that of the words on the wire: a new writer goes last. An object whose method the list names directly has to be made before `MakeStateOut()` in `Plugin`'s constructor.
 - **Left out when it is too long:** `StateOut.Looks` or `StateOut.Moves` after a writer leaves it out whole. One that leaves out only a part of its words takes `without`, as props, leashes and both consents do. It is an argument now, not a field.
@@ -547,7 +547,7 @@ What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline
 
 **Arriving:**
 
-`StateIn` (`RemoteHands.cs`; `f1c183c1`, before that `13cbaa3`, `d9c87c1`) has an ordered list of readers, each with a name and a guard of its own. The list is `MakeStateIn`. Consent, touch, hair and letting go come first. A reader that throws costs only itself, and is said once for each pair. A new word gets a line of its own, after those. What a pair said is kept in `RemotePlayer`: [5.71](#571-remoteplayer-what-a-pair-said).
+`StateIn` (`RemoteHands.cs`; `f1c183c1`, before that `13cbaa3`, `d9c87c1`) has an ordered list of readers, each with a name and a guard of its own. The list is `MakeStateIn` in `StateTable.cs`. Consent, touch, hair and letting go come first. A reader that throws costs only itself, and is said once for each pair. A new word gets a line of its own, after those. What a pair said is kept in `RemotePlayer`: [5.71](#571-remoteplayer-what-a-pair-said).
 
 If your own state is too long for one message, props are left out first, then looks, then jiggle, mouth and holes, and then your yes to hands and leashes of those further off (`StateOut.Send`). Only if that isn't enough, `StateTrim.Fit` takes whole words out of the finished text, the longest first, and what you agree to last. Hands, refusals, "let go", counts and `duo` always stay. The lists `Must`, `Yes` and `Refused` in `StateTrim.cs` say which word is what. Why, and what it costs: [decisions.md](decisions.md#what-a-state-leaves-out-when-it-is-too-long).
 
@@ -883,7 +883,7 @@ Commits `ebc5441` (the test, before), `1ba102f`, `daa4f13`. Test: `tests/Contrac
 
 An actor of yours in GPose can have DPS settings of its own. What is drawn of it goes by the same text that a pair would get: `RebuildStyle` (`GPose.cs`) writes it from the actor's settings and reads it back.
 
-- **Twelve writers take the settings they write:** `DangleState`, `JiggleState`, `ReactState`, `Plaps.State`, `KnotState`, `TipState`, `Voices.State`, `FaceMoodState`, `DpsSpeeds.State`, `FluidLooks.State`, `PenisSoftState`, `LipsState`. `MakeStateOut` (`RemoteHands.cs`) hands them yours, `RebuildStyle` the actor's. Six of them write into a `StringBuilder` they are handed (`JiggleState`, `ReactState`, `Plaps.State`, `TipState`, `FluidLooks.State`, `PenisSoftState`), the others answer with their words. Before, it put the actor's in place of `config` and yours back afterwards.
+- **Twelve writers take the settings they write:** `DangleState`, `JiggleState`, `ReactState`, `Plaps.State`, `KnotState`, `TipState`, `Voices.State`, `FaceMoodState`, `DpsSpeeds.State`, `FluidLooks.State`, `PenisSoftState`, `LipsState`. `MakeStateOut` (`StateTable.cs`) hands them yours, `RebuildStyle` the actor's. Six of them write into a `StringBuilder` they are handed (`JiggleState`, `ReactState`, `Plaps.State`, `TipState`, `FluidLooks.State`, `PenisSoftState`), the others answer with their words. Before, it put the actor's in place of `config` and yours back afterwards.
 - **So do the helpers they call:** `Voices.MaleIn`, `Voices.FamilyIn`, `FluidLooks.Yours`, `OralMine`, `RateNow`, `RateSetting`, `BellyFillSent`. The argument is called `config` nearly everywhere, which hides the property of that name: a body can't read yours by mistake. A helper that isn't handed any still can. The test finds that.
 - **A speed changed in its row while it goes is yours alone.** `RateNow` knows your settings by being the object `mainConfig`, so hand over that object, not a copy.
 - `config` is swapped nowhere any more: it is always yours. The DPS pages are handed the settings they show, and whose settings somebody goes by is asked of `ActorSettings`: 5.63.
@@ -2414,6 +2414,61 @@ Solvers' lanes S13 and S19. Commits `0729be1a`, `e3cd8214`, `61d9aaa5`, `29302e7
 - `PutMove` is the one place where a move from APE is put on a pose.
 - The carry lines in `tests/Leaning/leaning.txt` are written anew only from a build whose carrying looks right.
 
+### 5.116 An arm that follows its handle: APE's driver
+
+Solvers' lane S5. APE: `ArmGuideDriver`, `ArmGuideSearch` (`docs/posing.md` there). Suites: `HandPlace` (beside a copy of the arm from before), `HandSet`, `ArmReach`, and `posingtests` in APE.
+
+- **`HandPlace`** keeps what is the plugin's: the table of examples, the arm they were made for, which hand, the edits, and a worker for long searches. The search, the way there and the easing are APE's.
+- **An easy arm is found within the frame. A strained one is searched for beside it** (up to 3 ms, 14 to 17 % of the frames of a usual drag) and comes a frame or more later. Measured against the old arm at 60 fps: median 0 mm, 24 mm at 95 % while dragging, the same at the end.
+- **APE starts no thread.** The driver hands out a `Request`, the caller runs `Find()` where it likes and gives the answer to the next `Step`. A late answer to an old question is dropped by the driver.
+- **The worker queues itself through `Background.Enter` only while there is something to search.** One that waited for work held a thread of the pool for as long as the plugin ran, and props' models loaded late.
+
+### 5.117 Pairs, their state and the typed commands
+
+Step 7.4b, second part. Commits `1826fa94` to `28ef171a`. Suites: `Contracts`, `SyncMessages`, `FrameSteps`, `StopAll`, `Gone`, `Garbage`, `PluginStarts`. Not tried in the game: it needs a pair.
+
+| Class | File | What |
+|---|---|---|
+| `Pairs` | `Pairs.cs` | Who around you is a pair: `For(actor)`, `ByCode`, `ByIdent`, `IdentOf`, `NameOf`, `RealOf` (who a copy is of) |
+| `PairRoster` | `PairRoster.cs` | Whether somebody may be a pair at all |
+| `RemoteStates` | `RemoteStates.cs` | A state arrives (`Take`), a pair goes (`Drop`) |
+| `RemoteHands` | `RemoteHands.cs` | Pairs' hands and leashes put on what they hold here, every frame |
+| `HandsSync`, `LeashSync` | files of their names | The words for hands and for leashes, written and read |
+| `HandAsking` | `HandAsking.cs` | May I hold your hand; letting go of everything when a pair says so |
+| `SwitchCommands` | `SwitchCommands.cs` | `/slappy` on, off, debug, mark |
+
+- **The table of fields** (`MakeStateOut`, `MakeStateIn`) is a file of its own now: `StateTable.cs`. It is part of `Plugin` because every line names an owner.
+- **Whoever keeps something of a pair by their code** drops it in `RemoteStates.Drop`.
+- **Ask `pairs.RealOf(actor)`** instead of writing out "whom it is a copy of, or themselves".
+- `RemoteStates` must not need `ServerLink`, which holds it: whether the session is still the same is asked there.
+
+### 5.118 Show 18+ options
+
+Step 7.3l (pull request 103, built anew). Commits `d706c32e`, `10d01d8c`. Suite: `AdultOptions`. Not tried in the game.
+
+- **One question, asked in few places:** `AdultOptions.AdultShown(config)`. Only windows, menus and `Consents` ask it, never what poses, sends or receives. The suite has the list of files that may.
+- **A new 18+ option** gets `Nsfw: true` in `SettingsCatalog.cs` and its name in the suite's list.
+- **Requests** for DPS, undressing or toys go by `Consents.DeclinesDps` and `DeclinesUndress`, not by the Auto deny settings. Hidden, they get a no by themselves.
+- **What hides a row or a tile keeps it while there is something in it to stop.**
+- Lists ask `SignShown`; commands and what is up already ask `SignKnown`.
+- Nothing that is saved or sent differs with it on or off.
+
+### 5.119 Ordinary holds: wishes here, sums in APE
+
+Solvers' lanes S6, S14, S18. Commits `d8c24a17`, `e86d8f1f`, `585680af`. Old and new builds side by side over 33 moves at 30, 60 and 144 fps: at most .3 mm and .24 degrees apart. Suites: `HandPlace` (11 cases beside the old sums), `HandSet`, `HandDps`. Not tried in the game.
+
+| Asked | By | APE |
+|---|---|---|
+| Palm on a spot, fingers a way | `HandPoser` | `ArmPlacer.Palm`, `FingersAcrossPalm`, `PalmContact.BeforeDrawn` |
+| Where the elbow goes | `HandPoser` | `ArmPlacer.Pole`, `ArmPlacer.ExamplePole`, eased by `MotionMath.EaseWay` |
+| A hand round a shaft | `HandPoserAim` | `ArmPlacer.Grip`, remembered in `GripTurnHistory` and `GripSearch` |
+| The back turned and bent for hands, the head kept where it looks | `HandPoserTorso` | `BodyReach.TurnBack`, `TurnFor`, `PitchForReach`, `HeadSolver.Keep` |
+| The other arm coming to meet a hand | `ArmMeet` | `ArmPlacer.Presentation`, `Present` |
+
+- **Ease the elbow's way whole, with `EaseWay`.** Never give the last pole back to `ArmPlacer.Pole`: it loses the part along the reach each frame, and a swinging reach turns the elbow for good (75 mm off).
+- **A grip moves on once a frame, by the frame's time.** What is slower than its easing goes by `Settled`, what is shown by `Last`.
+- **What stays here is what the scene wants:** which spot, which hand, when a bend sets in, and writing APE's answer to the bones (`PosedArm`).
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -2437,7 +2492,7 @@ Every arm is worked out by the submodule `Ape`. All that calls it is the class `
 - **What is got ready outside the bone update:** the arm's bones as APE wants them (`PlacedArms`, kept with the skeleton that owns them), the capsules of both bodies (`ArmObstacles`), and which arms are still to be posed this frame (the frame's step `waiting arms`, before the ghost). An arm that waits is left out until its turn, because it still stands as animated.
 - **The collarbone, the palm at the wrist's limit and the shoulder's range are APE's.** Slappy's own sums for them are gone.
 - **Two choices look different from before,** each behind one constant that puts the old way back: `ChooseLooseGrip` (`HandPoser.cs`), which way round an ear, a tail or a lock of hair is taken, and `ChooseGripTurn` (`HandPoserAim.cs`), how far a hand turns over or under a shaft. Neither goes for a grip a pair tells.
-- **A grip is kept while it can be:** a sway under two degrees starts no new search (`ArmObstacles.GripSearch`), and a turn that is there already is judged more kindly than one still to be reached.
+- **A grip is kept while it can be:** a sway under two degrees starts no new search (`GripTurnHistory` in APE), and a turn that is there already is judged more kindly than one still to be reached.
 
 What a placed arm doesn't do, and why there is only this one: [decisions.md, 2.1](decisions.md#21-apes-arm-is-the-only-one). The numbers: [performance.md, section 1](performance.md#1-the-arm).
 
@@ -2922,7 +2977,6 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - `bodies` and `handBodies` are open to every file, and several look in and take out. Planned: closed in 6.5, with the springs.
 - `BoneAt` still asks `Plugin` for the hand preview's own pose (`handPreviewPose`). Planned: 4.4.
 - `LooseModels` is handed its twelve questions as functions: it can't know the class that answers them, which is in a higher layer. The count of skeletons is out of it since U6.
-- `byIdent` (who has which identity) is still in `Plugin`, not in `Presence`.
 - Another character logging in while the plugin is turned off gets their own support log file only once it is on. Until then lines go into the last character's file, with its numbers for people. No name gets out by that. By reading.
 - `SupportLog.Now` and `ActionWatch.Now` are static, as `CrashNote.Now` is: a line can come from any thread and from classes that don't know `Plugin`.
 - Unloading can take up to 5 s longer when something in the background can't be cut short: 5.14 says what. On `36fe582` it took 1.0 to 1.6 s: [performance.md, 2.2](performance.md#22-loading-and-unloading).

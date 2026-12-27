@@ -928,8 +928,8 @@ A copy of the settings from before is kept beside them, named `settings_before_<
 
 ### A wire field
 
-1. **Write** it in a writer of its own, `new("name", XState)`, at the end of the list in `MakeStateOut` (`RemoteHands.cs`), under a short word no other field uses. Only when it isn't the default: a state without it must stay the same to the byte. Use `text.Number` and `StateList` (`StateText.cs`): it runs some 30 times a second. Then `dotnet run --project tests/Garbage -- write`.
-2. **Read** it in a line of its own in `MakeStateIn` (`RemoteHands.cs`), into a field in its feature's part of `RemotePlayer`:
+1. **Write** it in a writer of its own, `new("name", XState)`, at the end of the list in `MakeStateOut` (`StateTable.cs`), under a short word no other field uses. Only when it isn't the default: a state without it must stay the same to the byte. Use `text.Number` and `StateList` (`StateText.cs`): it runs some 30 times a second. Then `dotnet run --project tests/Garbage -- write`.
+2. **Read** it in a line of its own in `MakeStateIn` (`StateTable.cs`), into a field in its feature's part of `RemotePlayer`:
 
    ```csharp
    new("crouch", static (r, d) => r.Crouching.Crouch = Crouching.Read(d)),

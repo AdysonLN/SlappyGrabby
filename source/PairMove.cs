@@ -1,4 +1,5 @@
 using System.Numerics;
+using Ape.Posing;
 
 namespace GrabbySlappy;
 
@@ -23,21 +24,10 @@ internal readonly record struct PairHand(Vector3 Round, Vector3 Wrist, Vector3 M
         Vector3 atA = a.At(ea), atB = b.At(eb), middle = (atA + atB) / 2;
         atA = middle + move + Vector3.Transform(atA - middle, turn);
         atB = middle + move + Vector3.Transform(atB - middle, turn);
-        for(var i = 0; i < 12; i++) {
-            var back = Short(a, atA);
-            atA += back; atB += back;
-            var other = Short(b, atB);
-            atA += other; atB += other;
-            if(back == Vector3.Zero && other == Vector3.Zero) break;
-        }
+        // (how far both are to come back to be in their arms' reach: as one point, in the first arm's space)
+        var back = BodyReach.SharedPoint(atA, a.Shoulder, a.Most * a.Length, b.Shoulder - (atB - atA), b.Most * b.Length, ordered: true) - atA;
+        atA += back; atB += back;
         return (a.Put(atA, Quaternion.Normalize(turn * ea.Turn), ea), b.Put(atB, Quaternion.Normalize(turn * eb.Turn), eb));
-
-        // (how far a wrist's to come back to be in its arm's reach)
-        static Vector3 Short(PairHand h, Vector3 at) {
-            var off = at - h.Shoulder;
-            var most = h.Most * h.Length;
-            return off.Length() <= most + 1e-5f ? Vector3.Zero : Vector3.Normalize(off) * most - off;
-        }
     }
 }
 

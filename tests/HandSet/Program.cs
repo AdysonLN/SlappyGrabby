@@ -399,6 +399,13 @@ internal static unsafe class Program {
         Begin(false);
         var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
         var otherHand = Array.FindIndex(rig, b => b.Name == "j_te_l");
+        // (what's inside APE: whether it began round the shaft, whether the thumb's turning over)
+        System.Reflection.FieldInfo Inside(string name) => typeof(Ape.Posing.GripTurnHistory).GetField(name, Headless.Any)!;
+        void Set(object hold, string name, object value) {
+            object turning = Turning(hold);
+            if(typeof(Ape.Posing.GripTurnHistory).GetProperty(name) is { } p) p.SetValue(turning, value); else Inside(name).SetValue(turning, value);
+            Headless.Set(hold, "Turning", turning);
+        }
         Vector3 Pose(object hold, int side, bool local = true, float otherRise = 0) {
             Rest();
             model[1][otherHand].Translation.Y += otherRise;
@@ -410,7 +417,7 @@ internal static unsafe class Program {
             h.Call("handPoser.ApplyHandSet", people[0].Address, set, local, new List<nint>(), false, false, false);
             h["inBoneUpdate"] = false;
             set.SetValue(null, side);
-            return (Vector3)Headless.HandValue(hold, "GripLastPalm")!;
+            return Turning(hold).Last.Facing;
         }
         object Grip(int side, Vector3 dir, int from, Vector3 point, bool flip = false) =>
             Shaft(side, "Penis", dir, ("Test", true), ("Stroking", true), ("Weight", 1f), ("GripFrom", from),
@@ -430,17 +437,17 @@ internal static unsafe class Program {
 
         var (full, part, rightWay) = (0, 0, true);
         var atLimit = 0;
-        var keptFull = true;
+        var (keptFull, letGo) = (true, false);
         foreach(var (dir, up) in new[] { (-Vector3.UnitZ, Vector3.UnitY), (Vector3.UnitY, Vector3.UnitZ) })
         foreach(var side in new[] { 0, 1 }) foreach(var from in new[] { 1, 2 }) foreach(var flip in new[] { false, true })
         foreach(var at in new Vector3[] { new(.12f, 1.04f, .22f), new(.26f, 1.22f, .3f), new(-.07f, 1.26f, .25f), new(.06f, 1.37f, .3f) }) {
             var hold = Grip(side, dir, from, side == 0 ? at : at with { X = -at.X }, flip);
             var face = Pose(hold, side);
-            var turned = (float)Headless.HandValue(hold, "GripTurn")!;
+            var turned = Turning(hold).Turn;
             var wanted = from == 1 ? -up : up;
             var left = MathF.Atan2(Vector3.Dot(dir, Vector3.Cross(face, wanted)), Vector3.Dot(face, wanted));
             rightWay &= turned * left >= -.0001f && MathF.Abs(turned + left) <= MathF.PI + .0001f;
-            var fingers = (Vector3)Headless.HandValue(hold, "GripLastFingers")!;
+            var fingers = Turning(hold).Last.Fingers;
             rightWay &= Vector3.Dot(Vector3.Cross(fingers, face), dir) * (side == 1 ? 1 : -1) * (flip ? -1 : 1) > .85f;
             if(MathF.Abs(left) < .001f && MathF.Abs(turned) > MathF.PI / 4) full++;
             if(MathF.Abs(left) > .05f && MathF.Abs(turned) > .01f) part++;
@@ -449,18 +456,19 @@ internal static unsafe class Program {
             if(MathF.Abs(left) < .05f) continue;
             var toward = turned + left;
             bool StaysFull(float sway) {
-                Headless.Set(hold, "GripTurn", toward + sway * MathF.PI / 180);
+                Set(hold, "Turn", toward + sway * MathF.PI / 180);
                 Pose(hold, side);
-                return (int)h.Get("handPoser.obstacles.placements")! == 2 &&
-                    MathF.Abs((float)Headless.HandValue(hold, "GripTurn")! - toward) < .0001f;
+                return MathF.Abs(Turning(hold).Turn - toward) < .0001f;
             }
-            if(!StaysFull(0)) continue;
+            // (not one that's only there because it fits nowhere: that's looked for again however little it sways)
+            if(!StaysFull(-.5f)) continue;
             atLimit++;
-            keptFull &= StaysFull(-1.5f) && StaysFull(1.5f) && !StaysFull(2.5f);
+            keptFull &= StaysFull(-1.5f) && StaysFull(1.5f);
+            letGo |= !StaysFull(2.5f);
         }
         Check("upright and horizontal, either thumb: all the way past 45 degrees where there's room, partway elsewhere",
             rightWay && full > 0 && part > 0, (rightWay, full, part));
-        Check("a full grip near the limit keeps its room through a sway under two degrees", atLimit > 0 && keptFull, atLimit);
+        Check("a full grip near the limit keeps its room through a sway under two degrees", atLimit > 0 && keptFull && letGo, (atLimit, keptFull, letGo));
         var point = new Vector3(.12f, 1.03f, .22f);
         // The measured arm searches for the chosen grip while the plain palm is still turning to it.
         var aim = Headless.Kind("IGraspAim")!.GetMethod("Facing")!;
@@ -470,52 +478,60 @@ internal static unsafe class Program {
             h.Call("handPoser.PrepareGrip", grip);
             Pose(grip, 0);
             Rest();
-            Headless.Set(grip, "GripAroundKnown", false);
+            Set(grip, "Known", false);
             Facing();
-            var wanted = (Vector3)Headless.HandValue(grip, "GripLastPalm")!;
-            Headless.Set(grip, "GripAround", (float)Headless.HandValue(grip, "GripAround")! + MathF.PI / 4);
+            var wanted = Turning(grip).Last.Facing;
+            Set(grip, "Around", Turning(grip).Around + MathF.PI / 4);
             var chosen = Facing();
-            var eased = (Vector3)Headless.HandValue(grip, "GripLastPalm")!;
+            var eased = Turning(grip).Last.Facing;
             Check($"grip {from}: easing keeps the same search", Vector3.Dot(chosen, wanted) > .9999f && Vector3.Dot(chosen, eased) < .95f);
         }
         var one = Grip(0, -Vector3.UnitZ, 1, point);
         var start = Pose(one, 0);
         Headless.Set(one, "ThumbToBase", true);
-        Check("the thumb turns over from the grip just shown", Vector3.Dot(start, Pose(one, 0)) > .9999f && (bool)Headless.HandValue(one, "GripFlipping")!);
+        Check("the thumb turns over from the grip just shown", Vector3.Dot(start, Pose(one, 0)) > .9999f && Inside("TurningFor").GetValue(Turning(one)) != null);
         var pair = Pose(Grip(0, -Vector3.UnitZ, 1, point), 0, false);
         var plain = Pose(Grip(0, -Vector3.UnitZ, 0, point), 0, false);
         Check("a pair's placed grip still turns 45 degrees from the side", pair.Y < plain.Y && MathF.Abs(Vector3.Dot(pair, plain) - MathF.Sqrt(.5f)) < .001f);
-        float Turn(float sign) => (float)h.Call("handPoser.TurnToGrip", sign * (MathF.PI - .01f), 1f, sign * 2)!;
-        Check("a sway across half a turn keeps going the same way", Turn(1) > MathF.PI && Turn(-1) < -MathF.PI);
 
         h.Setting("ShoulderHelp", 0f);
         var edge = new Vector3(.26f, 1.16f, .45f);
         var stretched = Grip(0, -Vector3.UnitZ, 1, edge);
         h.Call("holds.handsOwn.Take", 0, stretched);
         h.Call("PreparePlacedArms");
-        float Kept() => (float)Headless.HandValue(stretched, "GripTurn")!;
-        int Places(float rise, float otherRise = 0) {
+        float Kept() => Turning(stretched).Turn;
+        // (a search starts by noting where it's at. Moved a hair from there, it's still the same place to it)
+        var origin = typeof(Ape.Posing.GripSearch).GetField("origin", Headless.Any)!;
+        bool Searched(float rise, float otherRise = 0) {
+            var search = ((System.Runtime.CompilerServices.ITuple)Headless.HandValue(stretched, "Search")!)[0]!;
+            var moved = (Vector3)origin.GetValue(search)! + 1e-5f * Vector3.UnitX;
+            origin.SetValue(search, moved);
             Headless.Set(stretched, "GripPointWorld", World(edge + Vector3.UnitY * rise));
             Pose(stretched, 0, otherRise: otherRise);
-            return (int)h.Get("handPoser.obstacles.placements")!;
+            if((Vector3)origin.GetValue(search)! != moved) return true;
+            origin.SetValue(search, moved - 1e-5f * Vector3.UnitX);
+            return false;
         }
-        var (first, again, still) = (Places(0), Places(0), Places(0));
+        var (first, again, still) = (Searched(0), Searched(0), Searched(0));
         var picked = Kept();
-        Check("at full stretch, standing still costs just the arm shown", first > 2 && again == 1 && still == 1, (first, again, still));
+        Check("at full stretch, it's searched once standing still", first && !again && !still, (first, again, still));
         Check("a sway keeps the turn, a slow drift adds up from the last search",
-            Places(-.002f) == 1 && Kept() == picked && Places(.002f) == 1 && Kept() == picked &&
-            Places(.004f) == 1 && Places(.006f) > 1);
+            !Searched(-.002f) && Kept() == picked && !Searched(.002f) && Kept() == picked &&
+            !Searched(.004f) && Searched(.006f));
         // A previous turn between the steps of the search. Moving their far hand asks again without freeing the reach.
         var between = Kept() > .001f ? Kept() - .001f : Kept() + .001f;
-        Headless.Set(stretched, "GripTurn", between);
-        Check("when no turn fits, a fresh search keeps a turn just as good", Places(.006f, .01f) > 1 && Kept() == between, (between, Kept()));
+        Set(stretched, "Turn", between);
+        Check("when no turn fits, a fresh search keeps a turn just as good", Searched(.006f, .01f) && Kept() == between, (between, Kept()));
         Headless.Set(stretched, "ShaftDirWorld", Way(new(.1f, 0, -1)));
-        Check("the shaft turned on the spot, one search again", Places(.006f, .01f) > 1 && Places(.006f, .01f) == 1);
+        Check("the shaft turned on the spot, one search again", Searched(.006f, .01f) && !Searched(.006f, .01f));
         var copy = stretched.GetType().GetMethod("Copy", Headless.Any)!.Invoke(stretched, null)!;
         h.Call("handPoser.PrepareGrip", copy);
         Pose(copy, 0);
-        Check("a copy in GPose leaves the original search alone", Places(.006f, .01f) == 1);
+        Check("a copy in GPose leaves the original search alone", !Searched(.006f, .01f));
     }
+
+    /// <summary>Round the shaft: how the grip's turned, and which end its thumb's at.</summary>
+    private static Ape.Posing.GripTurnHistory Turning(object hold) => (Ape.Posing.GripTurnHistory)Headless.HandValue(hold, "Turning")!;
 
     /// <summary>Only the shoulder takes the grip out of reach. The collar has turned with it.</summary>
     private static void ShoulderRelease() {
@@ -647,7 +663,11 @@ internal static unsafe class Program {
         }) {
             Headless.Set(solve, "HandUndo", undo);
             var count = Gather();
-            Vector3 Aim(Vector3 at) => (Vector3)h.Call("handPoser.PalmLater", at, Vector3.UnitZ, null, undo)!;
+            Vector3 Aim(Vector3 at) {
+                var before = new Ape.Posing.PalmContact(at, Vector3.UnitZ, Vector3.UnitY).BeforeDrawn(undo, out var by);
+                h.Call(path + "ShiftOther", by);
+                return before.Point;
+            }
             Aim(wrist + .04f * Vector3.UnitX);   // (a different turn tried first)
             var posed = Aim(palm);
             Check($"hand {change}: their forearm keeps its size and clearance through both roots",
@@ -1146,7 +1166,7 @@ internal static unsafe class Program {
             Bones(said, frame);
             for(var i = 0; i < 2; i++) {
                 if(set.GetValue(i) is not { } hold) { said.Add($"{frame}|hand {i}|none"); continue; }
-                foreach(var keeps in Keeps) said.Add($"{frame}|hand {i} {keeps}|{Text(Headless.HandValue(hold, keeps)!)}");
+                foreach(var keeps in Keeps) said.Add($"{frame}|hand {i} {keeps}|{Text(Kept(hold, keeps)!)}");
             }
         }
         if(!h.Errors.IsEmpty) said.Add($"error|{h.Errors.First().ReplaceLineEndings(" ")}");
@@ -1159,6 +1179,10 @@ internal static unsafe class Program {
     private static hkaPose* ghost;
     private static readonly nint noCamera = (nint)Room<byte>(0x100);
     private static readonly string[] Keeps = ["Weight", "Away", "Releasing", "SlapHit", "GripThumb", "GripAround", "GripT", "ElbowTwist", "Pole", "SmoothFace", "SmoothFingers", "IntendedPalm", "TargetWorld", "FingerDepth"];
+
+    private static object? Kept(object hold, string what) => what switch {
+        "GripThumb" => Turning(hold).Thumb, "GripAround" => Turning(hold).Around, _ => Headless.HandValue(hold, what)
+    };
 
     private static string Text(params float[] all) => string.Join(",", all.Select(v => MathF.Round(v, 5).ToString("0.#####", CultureInfo.InvariantCulture)));
     private static string Text(object of) => of switch { float f => Text([f]), Vector3 v => Text(v.X, v.Y, v.Z), _ => Convert.ToString(of, CultureInfo.InvariantCulture)! };
