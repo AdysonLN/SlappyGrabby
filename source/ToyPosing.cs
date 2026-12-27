@@ -23,7 +23,8 @@ internal sealed class ToyPosing {
         internal required int PenisZone { get; init; }
         internal required Func<nint, Vector3?> Tip { get; init; }
         internal required Func<int, string[]> BallBones { get; init; }
-        internal required ToyPlaces.TipWay NipplePoint { get; init; }
+        internal delegate bool TipWay(nint who, int side, out Vector3 point, out Vector3 outWay, bool front);
+        internal required TipWay NipplePoint { get; init; }
         internal required Func<nint, double> SoloT { get; init; }
         internal required Func<nint, float> SoloStrokeSpeed { get; init; }
         internal required Func<ToyRun[]> RemoteRuns { get; init; }
@@ -837,7 +838,7 @@ internal sealed class ToyPosing {
     // ---- the wand: whoever its head is held against - near a pussy, on a shaft, on breasts - feels it, as the toy remote's
     // toys are felt (RemoteToyProps.cs ToyReact): the flesh quivering, the body trembling, moans, the face. Stronger the
     // closer it is and the harder it buzzes.
-    private sealed class Wand(ToyPlaces.Line shaft, Action<nint, int, double> taken, ToysOnBodies toysOnBodies, HoleSpots spots, Others others) {
+    private sealed class Wand(ToysOnBodies.ShaftLine shaft, Action<nint, int, double> taken, ToysOnBodies toysOnBodies, HoleSpots spots, Others others) {
         private readonly Dictionary<nint, ToyRun> wandFelt = new();   // (this frame's, by who)
         // (your real toys - Toys.cs: the wand on you, yours on someone - this frame's, and when)
         private volatile float wandToyTaken, wandToyGiven;

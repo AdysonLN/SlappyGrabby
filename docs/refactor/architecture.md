@@ -1075,7 +1075,7 @@ Suites `tests/Fluids` (`VoiceCases.cs`, on the built plugin) and `tests/Sound` (
 - **What a voice goes by is one value**, `Voices.Person`: left alone or not, a hand's strokes a minute, the pace of a climax of their own, how long till they come. `UpdateMoans` in `Plugin.cs` makes it once a frame for everybody who is in something. A new reason to moan is a line there.
 - **Told to `Voices`**: `Impact`, `Peak`, `Pace` and `Unpace` for the climax sequence. Asked: `Activity`, for the faces; `MaleOf`. It tells the faces by two functions, `faces.Impact` and `faces.Heard` (5.43).
 - **Told to `DpsSounds`**: `Thrust` by the bend, `Stroke` and `Finger` by the hands, `Throbs` and `Beat` by two steps of the frame. All of it is on the game's thread.
-- **`Tally` counts, others write.** `WriteCounts` in `Interaction.cs` takes all that waits. While a DPS goes on that is every half minute, and the half minute starts anew with every writing, whatever caused it.
+- **`Tally` counts, others write.** `StatCounts.Write` takes all that waits. While a DPS goes on that is every half minute, and the half minute starts anew with every writing, whatever caused it.
 - What sounds are in is still in `Sounds` (5.15): whose are heard, how loud, from where.
 - `Voices` and `Plaps` ask `ActorSettings` (5.63), and read what a pair sent from `RemotePlayer`, which is in their own layer since `842d23c3`.
 - The strokes a minute come from `HandDps` (`StrokeRate`), whose fingers are really in from `scene.Strokes.FingersIn`. Who is coming is `Climaxes`' (5.86).
@@ -1157,7 +1157,7 @@ Suite `tests/PassedOut`. Commits `eebcaabb` (the test, before), `43943868`, `cd6
 
 - **`PassedOut.Is(who)` and `PassedOut.Me`** are static and may be asked on any thread: both are read from one object that is never changed, only replaced. `LalaGuard` asks them, `LalaOnly` doesn't, so an arm isn't placed otherwise because somebody passes out.
 - **`Clear` empties that too.** It runs when the plugin is turned off, at a logout, at unloading and when the step fails; else hands, kisses and DPS stay refused.
-- **What ends as you go down** is a list, `EndsPassedOut` in `Watchers.cs`, apart from who lets go when everything is let go of (`LetGoOfAll`: `letGo.Add` in `Plugin`'s constructor, in the order it runs). Each row is guarded by itself and logs `[out] ... couldn't be ended`. Something new that goes on with you gets a row there. Planned: 4.6 and 6.6 put their own methods in.
+- **What ends as you go down** is a list, given where `passedOut` is made in `Plugin.cs`, apart from who lets go when everything is let go of (`LetGoOfAll`: `letGo.Add` in `Plugin`'s constructor, in the order it runs). Each row is guarded by itself and logs `[out] ... couldn't be ended`. Something new that goes on with you gets a row there. Planned: 4.6 and 6.6 put their own methods in.
 - **The body is posed with its own scratch,** no longer the kiss's.
 - **Keys:** a movement key is kept from the game while you're out, unless Alt, Ctrl or Shift is held; Space always is (`Stops`). `WalkDetour` stops the walking either way. The fight has its own rule (`FightKeysTick`).
 - For what draws a face, a swaying body or the screen: `Lids(who)` (null: not out), `Wave(who)`, `Screen`. Planned: 6.4g asks them.
@@ -2158,7 +2158,7 @@ Step 6.9a, and `Interaction.cs` split. Commits `44d24d9d` to `6c6ec2e4`. Suites:
 | `SlapImpacts` | `SlapImpacts.cs` | What a slap does as it lands |
 | `GrabMath` | `GrabMath.cs` | Sums about a grab |
 
-`Interaction.cs` keeps what is `Plugin`'s own: whether anything may be grabbed (`GrabAllowed`), in a duty or not, the keys, the counts. `BreastGrips` is gone: `Tits`, `GrabTits` and hand holding take `HandGrips` and `HandGrabs`.
+`Interaction.cs` is a class of its own since (5.111). `BreastGrips` is gone: `Tits`, `GrabTits` and hand holding take `HandGrips` and `HandGrabs`.
 
 - **The ghost and the real grab are planned by the same method,** `HandPlans.TryPlanHands`. What the ghost shows is what the click does. A new condition goes in there, not beside it.
 - **The hand lock is changed through `HandModes` only.** `ToggleLock` is the key and the status bar, `Unlock` lets everything go, `SetLock` is for GPose, which lets go of nothing. A press in combat counts as used up: the key has to come up first.
@@ -2319,6 +2319,27 @@ Steps 6.6j, 6.6k and 6.1l. Commits up to `873418e2`. Suites: `PhoneCamera`, `Pho
 - **What is kept per holder goes into `PhoneHolder`** and goes with it. Ten maps by address were that before, and some outlived the phone.
 - The toy remote puts away only the phone it took out itself (`PutRemoteAway`).
 - Whoever is made after the phone gets `Phone`, not functions.
+
+### 5.111 What was left over in Plugin, first part
+
+Step 7.4b. Commits `67613ed6` to `420b92be`. Suites: `Contracts`, `FrameSteps`, `StopAll`, `PairEmotes`, `Movement`, `ToysOnBodies`, `HandSet`. Not tried in the game.
+
+| Class | What |
+|---|---|
+| `FaceReasons`, `IdleWearers` | What each face goes by; who may wear an idle face, and which |
+| `IdleFaceWindow` | The Face window |
+| `ArmsHeldBack` | Puts an arm past its limits back. The limits and the sum are APE's `JointLimits` |
+| `Interaction` | The grab keys and the mouse, frame by frame |
+| `PairEmotes`, `ToysOnBodies` | As before, asking their owners directly |
+| `StatCounts` | The statistics: counted, reset, read, written |
+| `Whereabouts`, static | On duty, in PvP, in a cutscene, the world loaded |
+| `BodyCommands`, `NamedCommands` | Typed commands about your body; those that take a name |
+| `HandSpares` | Lists and sets lent to the hand posers for a moment. Given back with `Back`, which empties them |
+
+- **A new count** is an `int` in `Settings` whose name begins with `Stat`, raised with `statCounts.Count(ref ...)`. Writing and resetting find it by that name.
+- **Something that must follow an NPC onto its copy** goes into the `Moved` lambda handed to `Companions` in `Plugin.cs`.
+- **A new command:** about the body in `BodyCommands`, one that takes a name in `NamedCommands`, one of a feature in that feature.
+- **How far an elbow or shoulder goes** is changed in APE. `ArmsHeldBack.Room` is only how far past that an arm may be before it is held back.
 
 ## 6. The arms now
 

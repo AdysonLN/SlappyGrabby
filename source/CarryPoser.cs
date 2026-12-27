@@ -27,6 +27,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
     internal sealed record CarryCopies(Func<nint, nint> PairOfCopy, Func<nint, nint> GposeCopyOf, Func<nint, nint> SwappedCopyOf);
     internal sealed record CarryPhones(Func<nint, int> Side, Func<nint, (nint Phone, Vector3 At, Quaternion Turn)?> Placed,
         Func<nint, nint, Vector3, Quaternion, bool> Place, Action<nint, HashSet<int>> NoteLowered);
+    private const float ElbowFold = 138f + 10f;   // (degrees: the game's own arms never fold theirs further than the first, and a little)
 
     internal readonly record struct ActiveCarry(nint Carrier, nint Carried, int Kind, CarryFit? Fit);
     private sealed class CarryEase { public int Kind; public float W, DragFloor, DragYaw, T, KUnit, DUnit; public nint Carrier, Carried; public bool DragOn, DragYawOn; public Vector3 DragAt; public CarryFit? Fit; }
@@ -986,7 +987,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         if(!handPoser().PalmNormal(body, pose, side, out _, out _, out var palmNow)) return;
         var goal = wrist + (palmTo - palmNow);   // (the wrist goes where that puts the palm)
         float upperLong = Vector3.Distance(shoulder, elbow), foreLong = Vector3.Distance(elbow, wrist);
-        if(!ArmRange(upperLong, foreLong, 0.995f, out var nearest, out var furthest) || !float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) return;
+        if(!Ape.Posing.JointLimits.ArmRange(upperLong, foreLong, 0.995f, ElbowFold, out var nearest, out var furthest) || !float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) return;
         // (a spot out of the arm's reach: the arm straight out at it, as far as it goes)
         ReachInPlane(body, pose, upper, fore, shoulder, elbow, wrist, goal, touched, near: nearest, far: furthest);
     }
@@ -1116,7 +1117,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             var palmNow = wrist + (s.NewAt[knuckle] - wrist) * 0.6f;
             var goal = Vector3.Lerp(wrist, palmTo - (palmNow - wrist), Math.Clamp(w, 0f, 1f));
             float upperLong = Vector3.Distance(shoulder, elbow), foreLong = Vector3.Distance(elbow, wrist);
-            if(!ArmRange(upperLong, foreLong, 0.995f, out var nearest, out var furthest) || !float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) continue;
+            if(!Ape.Posing.JointLimits.ArmRange(upperLong, foreLong, 0.995f, ElbowFold, out var nearest, out var furthest) || !float.IsFinite(goal.X) || !float.IsFinite(goal.Y) || !float.IsFinite(goal.Z)) continue;
             // the elbow bent as far as the distance takes, then the whole arm swung from the shoulder, so the wrist is there
             ReachInPlane(body, pose, upper, fore, shoulder, elbow, wrist, goal, s.Touched, near: nearest, far: furthest);
         }
