@@ -28,6 +28,7 @@ internal sealed class MeasuredTold {
     public Func<nint, Someone> Who = _ => default;
 }
 
+/// <summary>Priority level describing whether a character is held or leashed by you when scheduling body measurements.</summary>
 internal enum MeasuredTie { None, Held, Leashed }
 
 /// <summary>Room for the bones of a body that's only looked at (MeasuredBodies.MeasuredBones): whoever looks has their own.</summary>

@@ -6,6 +6,7 @@ using Aftertouch.Render;
 
 namespace GrabbySlappy;
 
+/// <summary>Analyzes depth-probed world geometry patches to find flat surfaces, edges, and bars for hand leans.</summary>
 internal static class LeanSpots {
     internal const float LeanRound = .15f;                        // (how far round the spot it's looked at, metres)
 

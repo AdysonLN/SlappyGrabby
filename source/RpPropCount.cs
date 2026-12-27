@@ -8,6 +8,7 @@ namespace GrabbySlappy;
 
 // (Dev) how many props there are, how many have their model, are in view - and how many of those the game really draws: it calls each model it
 // draws for its material, so those are counted there. In view and not drawn: the game's own limit, not ours. Only looked at while it's shown.
+/// <summary>Dev benchmark and draw-hook counter that tracks spawned, loaded, visible, and game-rendered RP props.</summary>
 internal sealed partial class PropBench {
     private bool rpCountOn;
     private readonly GameHook<RpDrawsOne> rpDrawHook = new("what the game draws");

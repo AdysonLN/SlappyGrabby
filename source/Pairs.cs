@@ -16,6 +16,9 @@ internal sealed class Pairs(Func<nint, nint> pairOfCopy) {
     internal Dictionary<string, RemotePlayer>.ValueCollection All => remotes.Values;
     internal Dictionary<string, nint> ByIdent => byIdent;
 
+    /// <summary>The real pair a copy is of (0: not a pair's copy).</summary>
+    internal nint PairOfCopy(nint actor) => pairOfCopy(actor);
+
     /// <summary>A pair's copy: who it's a copy of. Anyone else: themselves.</summary>
     internal nint RealOf(nint actor) => pairOfCopy(actor) is var real and not 0 ? real : actor;
 

@@ -21,7 +21,7 @@ internal sealed unsafe class HungArms {
 
     /// <param name="hang">How much of it: less, folded forward by hand.</param>
     /// <param name="holds">An arm that holds something is left.</param>
-    internal void PutBack(Body body, hkaPose* pose, float unit, float hang, Holds.Slots? holds, ref MotionTransform[] model, HashSet<int> touched) {
+    internal void PutBack(Body body, hkaPose* pose, float unit, float hang, HandSlots? holds, ref MotionTransform[] model, HashSet<int> touched) {
         Quaternion? Was(int side) => had[side] && !(holds != null && side < holds.Length && holds[side] is { Releasing: false }) ? were[side] : null;
         var now = StanceReach.Read(body, pose, ref model);
         Span<ReachMove> moves = stackalloc ReachMove[2];

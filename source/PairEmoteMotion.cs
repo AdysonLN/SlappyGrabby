@@ -5,8 +5,10 @@ using Ape.Posing;
 
 namespace GrabbySlappy;
 
+/// <summary>Target wrist pose, palm facing, and finger shapes for one hand in a duo emote.</summary>
 internal readonly record struct DuoGoal(Vector3 Wrist, Vector3 Fingers, Vector3 Palm, float[] Shape,
     float[]? Accent = null, float Mix = 0);
+/// <summary>Combined left and right hand goals and facial expression index for one participant in a duo emote.</summary>
 internal sealed record DuoPose(int Sides, DuoGoal Left, DuoGoal Right, int Expression)
 {
     public DuoGoal Goal(int side) => side == 0 ? Left : Right;
@@ -50,14 +52,14 @@ internal sealed partial class PairEmotes
             PoseBoth(self, preview.Actor.Address, local, preview.Reply, null, null);
         if (roster.Uid.Length == 0) return;
         if (local is { Stage: DuoStage.Playing, Preview: null }) Play(self, roster.Uid, local, null);
-        foreach (var remote in remotes.Values)
+        foreach (var remote in pairs.All)
             if (remote.Emote.Duo is { Stage: DuoStage.Playing } state && remote.Owner != 0)
                 Play(remote.Owner, remote.Uid, state, remote);
 
         void Play(nint a, string uid, DuoState s, RemotePlayer? from)
         {
             RemotePlayer? to = null;
-            if (s.Peer != roster.Uid && !remotes.TryGetValue(s.Peer, out to)) return;
+            if (s.Peer != roster.Uid && !pairs.ByCode.TryGetValue(s.Peer, out to)) return;
             var b = to?.Owner ?? self;
             var reply = to == null ? local : to.Emote.Duo;
             if (b == 0 || a == b || (a == self && from != null) || (b == self && to != null) ||

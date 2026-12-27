@@ -9,8 +9,8 @@ namespace GrabbySlappy;
 
 // The code each character's known by (CodePins, Sync.cs), in a file of their own: some thousands of them, most of what the settings
 // file was, written out again with every switch clicked. Here only when there's a new one, the last file kept beside it.
-internal sealed partial class KnownCodes(Settings mainConfig, FilesAhead filesAhead, Dictionary<string, nint> byIdent,
-    PairRoster roster, Func<nint, string> NameOf, Action Save) {
+internal sealed partial class KnownCodes(Settings mainConfig, FilesAhead filesAhead, Pairs pairs,
+    PairRoster roster, Action Save) {
     private bool codesNew;
     private DateTime codesSavedAt = DateTime.UtcNow;
     private Task codesWriting = Task.CompletedTask;

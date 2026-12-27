@@ -842,6 +842,7 @@ internal sealed class KeptFluidSync {
     }
 }
 
+/// <summary>Packs and unpacks persistent fluid blobs and strands into compact binary pages for pair sync.</summary>
 internal static class KeptSyncBytes {
     internal const int KeptSyncLayout = 1;              // (how a page is written: another - not read here)
     internal const int KeptSyncPageBytes = 1800;        // (a page's pieces at most - about 2.4 KB written out)

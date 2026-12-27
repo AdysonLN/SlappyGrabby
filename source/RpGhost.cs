@@ -117,6 +117,7 @@ internal sealed class PropGhost(Settings config, PropPack propPack, GhostPicture
     }
 }
 
+/// <summary>Handles world-space mouse picking, placement previews, sliding, and context interactions for placed RP props.</summary>
 internal sealed partial class PropHandles {
     /// <summary>The mouse while something's being put down: on the world and not on a window, its clicks kept from the game.</summary>
     internal static (bool Over, bool Click, bool Cancel, float Wheel) RpPlaceMouse() {

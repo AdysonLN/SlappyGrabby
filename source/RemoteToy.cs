@@ -72,13 +72,11 @@ internal sealed class ToyRun {
 // Asked first, as a DPS is (the same tick: DpsOk). The patterns run on each screen from what's sent - pattern, speed,
 // levels, the button - not the level itself every frame.
 internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTests, Companions companions, Holds holds, TestToy testToy,
-    HoleSpots holeSpots, MeasuredSpots measuredSpots, BreastShape breastShape, Names names, Dictionary<string, RemotePlayer> remotes,
-    Dictionary<string, nint> byIdent, ToyRemote.People people, ToyRemote.Permissions consent, ToyRemote.Phone phone,
-    HandGrips handGrips, HandGrabs handGrabs, HandPreview.FindSkinTarget skinTarget, Func<bool> noFollowHere, Action save) {
-    internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf, CarryPairUid PairUidHere);
+    HoleSpots holeSpots, MeasuredSpots measuredSpots, BreastShape breastShape, Names names, Pairs pairs,
+    PairRoster roster, ToyRemote.Permissions consent, Phone phone,
+    HandGrips handGrips, HandGrabs handGrabs, HandPreview.FindSkinTarget skinTarget, Action save) {
     internal sealed record Permissions(Func<string, bool> Accepted, Action<string> EndFor, Action Expire, Action Clear,
         Func<string, Dictionary<string, RemoteToySide>, string> Request);
-    internal sealed record Phone(Func<bool> Up, Action TakeOut, Action PutAway, Func<nint, int> SideOf);
 
     internal static readonly string[] RemotePatternNames = { "Steady", "Pulse", "Wave", "Escalate", "Tease", "Heartbeat" };
     private const double RemoteAskSeconds = 40, RemoteGraceSeconds = 6;
@@ -163,49 +161,49 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         var target = Targets.Target?.Address ?? 0;
         if(target == 0 || target == self.Address) return (self.Address, "my own toys");
         var who = companions.PairOfCopy(target) is var real and not 0 ? real : target;
-        return (who, copyForTests.Is(who) ? "my test copy" : people.NameOf(who));
+        return (who, copyForTests.Is(who) ? "my test copy" : pairs.NameOf(who));
     }
 
     internal void RemoteStart() {
         if(Objects.LocalPlayer is not { } self) return;
         if(!config.DpsOn) { config.DpsOn = true; save(); }   // (used: on)
-        if(noFollowHere() || Client.IsGPosing) { Say("[Slappy & Grabby] not in a duty, PvP or GPose."); return; }
+        if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] not in a duty, PvP or GPose."); return; }
         if(SelfLalafell) return;
         var (who, _) = RemoteTargetNow();
         if(who == 0 || DrawnLalafell(who)) return;
         var to = string.Empty;
         if(who != self.Address && !copyForTests.Is(who) && !scene.IsActor(who)) {
-            if(people.IdentOf(who) is not { Length: > 0 } id) { Say("[Slappy & Grabby] only your pairs (and your test copy)."); return; }
-            if(people.RemoteFor(who) is not { } remote) {
-                if(people.PairUidHere(id, out var why) is not { } uid) { Say($"[Slappy & Grabby] can't with {people.NameOf(who)}: {why}"); return; }
-                if(!remotes.ContainsKey(uid)) remotes[uid] = new RemotePlayer { Uid = uid };
-                remote = remotes[uid];
+            if(pairs.IdentOf(who) is not { Length: > 0 } id) { Say("[Slappy & Grabby] only your pairs (and your test copy)."); return; }
+            if(pairs.For(who) is not { } remote) {
+                if(roster.UidHere(id, out var why) is not { } uid) { Say($"[Slappy & Grabby] can't with {pairs.NameOf(who)}: {why}"); return; }
+                if(!pairs.ByCode.ContainsKey(uid)) pairs.ByCode[uid] = new RemotePlayer { Uid = uid };
+                remote = pairs.ByCode[uid];
             }
             var side = ToySideOf(remote.Uid);
-            if(!side.GearSent || !Array.Exists(side.Gear, g => g != null)) { Say($"[Slappy & Grabby] {people.NameOf(who)} has no toys set up for a remote (or DPS off, or an older version)."); return; }
+            if(!side.GearSent || !Array.Exists(side.Gear, g => g != null)) { Say($"[Slappy & Grabby] {pairs.NameOf(who)} has no toys set up for a remote (or DPS off, or an older version)."); return; }
             to = id;
         } else if(!Array.Exists(MyRemoteGear(), g => g.On)) { Say("[Slappy & Grabby] none of your toys is on - tick one in the remote's My toys tab."); return; }
         Stop(null);
         remoteSession = new RemoteSession { Target = who, To = to, AskedAt = clock.Elapsed.TotalSeconds };
         remoteBurst = false;
         if(to.Length == 0) Say($"[Slappy & Grabby] remote on {(who == self.Address ? "your own toys" : "your test copy's toys")}. /slappy remote stop ends it.");
-        else Say($"[Slappy & Grabby] asking {people.NameOf(who)} for their toys' remote...");
+        else Say($"[Slappy & Grabby] asking {pairs.NameOf(who)} for their toys' remote...");
         // (the phone in your hand while it's on - a remote's screen on it)
-        if(config.RemoteToyPhone) phone.TakeOut();
+        if(config.RemoteToyPhone) phone.TakeOut(forRemote: true);
     }
 
     internal void Stop(string? why) {
         if(remoteSession is { } over) Log.Act("toy remote", $"on {names.Who(over.Target)}: off");
         if(remoteSession is { } s && why != null)
-            Say(s.To.Length == 0 ? $"[Slappy & Grabby] remote {why}" : $"[Slappy & Grabby] remote on {people.NameOf(s.Target)}'s toys {why}");
+            Say(s.To.Length == 0 ? $"[Slappy & Grabby] remote {why}" : $"[Slappy & Grabby] remote on {pairs.NameOf(s.Target)}'s toys {why}");
         remoteSession = null;
         remoteBurst = false;
-        phone.PutAway();
+        phone.PutRemoteAway();
     }
 
     /// <summary>Your remote's on, and taken (yours, your copy's - or they've said yes).</summary>
     private bool RemoteConnected(RemoteSession s) =>
-        s.To.Length == 0 || (people.RemoteFor(s.Target) is { } theirs && ToySideOf(theirs.Uid).Accepts.Contains(Presence.MyIdent()));
+        s.To.Length == 0 || (pairs.For(s.Target) is { } theirs && ToySideOf(theirs.Uid).Accepts.Contains(Presence.MyIdent()));
 
     internal void StopAll(string mine) {
         if(remoteSession != null) Stop("stopped.");
@@ -227,8 +225,8 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
     internal (bool Connected, string Name, RemoteToyGear?[] Gear)? Current() {
         if(remoteSession is not { } s) return null;
         var connected = RemoteConnected(s);
-        var name = s.To.Length == 0 ? (copyForTests.Is(s.Target) ? "your test copy" : "your own toys") : people.NameOf(s.Target);
-        var gear = s.To.Length == 0 ? MyRemoteGear() : people.RemoteFor(s.Target) is { } theirs ? ToySideOf(theirs.Uid).Gear : new RemoteToyGear?[RemoteToyCount];
+        var name = s.To.Length == 0 ? (copyForTests.Is(s.Target) ? "your test copy" : "your own toys") : pairs.NameOf(s.Target);
+        var gear = s.To.Length == 0 ? MyRemoteGear() : pairs.For(s.Target) is { } theirs ? ToySideOf(theirs.Uid).Gear : new RemoteToyGear?[RemoteToyCount];
         return (connected, name, gear);
     }
 
@@ -286,10 +284,10 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
     internal void UpdateRemoteToys(bool open, Action<string> prompt) {
         var now = clock.Elapsed.TotalSeconds;
         if(remoteBurst && ImGui.GetFrameCount() - remoteBurstFrame > 2) remoteBurst = false;   // (the button not drawn: let go)
-        foreach(var uid in remoteToySides.Keys) if(!remotes.ContainsKey(uid)) remoteToySides.Remove(uid);
+        foreach(var uid in remoteToySides.Keys) if(!pairs.ByCode.ContainsKey(uid)) remoteToySides.Remove(uid);
         consent.Expire();
         var self = Objects.LocalPlayer;
-        var off = self == null || !config.DpsOn || noFollowHere() || Client.IsGPosing || SelfLalafell;
+        var off = self == null || !config.DpsOn || NoFollowHere || Client.IsGPosing || SelfLalafell;
         if(off) {
             if(remoteSession != null) Stop(self == null ? null : "stopped.");
             Forget();
@@ -301,7 +299,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         // yours: gone, or ended by them - over
         if(remoteSession is { } s) {
             if(s.To.Length == 0) { if(!ObjectAlive(s.Target)) Stop("stopped - they're gone."); }
-            else if(!ObjectAlive(s.Target) || people.RemoteFor(s.Target) is not { } theirs) {
+            else if(!ObjectAlive(s.Target) || pairs.For(s.Target) is not { } theirs) {
                 if(s.GoneSince < 0) s.GoneSince = now;
                 else if(now - s.GoneSince > RemoteGraceSeconds) Stop("stopped - they're gone.");
             } else {
@@ -309,7 +307,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
                 var side = ToySideOf(theirs.Uid);
                 if(side.Accepts.Contains(mine)) {
                     s.WasOn = true; s.LostSince = -1;
-                    if(!s.Said) { s.Said = true; Say($"[Slappy & Grabby] {people.NameOf(s.Target)} gave you their toys' remote. /slappy remote stop ends it."); }
+                    if(!s.Said) { s.Said = true; Say($"[Slappy & Grabby] {pairs.NameOf(s.Target)} gave you their toys' remote. /slappy remote stop ends it."); }
                 } else if(!s.WasOn) {
                     if(side.Denies.Contains(mine)) Stop("- they said no.");
                     else if(now - s.AskedAt > RemoteAskSeconds) Stop("- no answer.");
@@ -328,7 +326,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
             who = DrawnAs(who);   // (a pair walking with you: their copy's the one drawn - the real one's hidden under it)
             if(!runs.TryGetValue(who, out var run)) {
                 var shake = who == me || copyForTests.Is(who) ? (config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) : 0f)
-                    : people.RemoteFor(who) is { } r && remoteToySides.TryGetValue(r.Uid, out var their) ? their.Shake : 1f;
+                    : pairs.For(who) is { } r && remoteToySides.TryGetValue(r.Uid, out var their) ? their.Shake : 1f;
                 if(runs.Count == 0) next = TakeSpare();
                 run = runs.Count < next.Length ? next[runs.Count] : new ToyRun();
                 run.Receiver = who;
@@ -343,7 +341,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
             return run;
         }
         if(remoteSession is { } mineNow && RemoteConnected(mineNow) && !DrawnLalafell(mineNow.Target)) {
-            var gear = mineNow.To.Length == 0 ? MyRemoteGear() : people.RemoteFor(mineNow.Target) is { } theirs ? ToySideOf(theirs.Uid).Gear : null;
+            var gear = mineNow.To.Length == 0 ? MyRemoteGear() : pairs.For(mineNow.Target) is { } theirs ? ToySideOf(theirs.Uid).Gear : null;
             if(gear != null) {
                 mySource.Pattern = remotePattern;
                 mySource.Speed = remoteSpeed;
@@ -353,14 +351,14 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
             }
         }
         foreach(var (uid, side) in remoteToySides) {
-            if(side.To.Length == 0 || !remotes.TryGetValue(uid, out var remote) || remote.Owner == 0 || !ObjectAlive(remote.Owner)) continue;
-            side.Source.Who = people.NameOf(remote.Owner);
+            if(side.To.Length == 0 || !pairs.ByCode.TryGetValue(uid, out var remote) || remote.Owner == 0 || !ObjectAlive(remote.Owner)) continue;
+            side.Source.Who = pairs.NameOf(remote.Owner);
             if(side.To == mine) { if(consent.Accepted(uid)) RunOn(me, MyRemoteGear()).From.Add(side.Source); continue; }
-            if(!byIdent.TryGetValue(side.To, out var onWhom) || onWhom == 0 || onWhom == me || DrawnLalafell(onWhom)) continue;
-            if(people.RemoteFor(onWhom) is not { } receiver) continue;
+            if(!pairs.ByIdent.TryGetValue(side.To, out var onWhom) || onWhom == 0 || onWhom == me || DrawnLalafell(onWhom)) continue;
+            if(pairs.For(onWhom) is not { } receiver) continue;
             if(!remoteToySides.TryGetValue(receiver.Uid, out var theirSide)) continue;
             // (theirs on themselves - a test - or the one they're on has said yes to them)
-            if(onWhom != (companions.PairOfCopy(remote.Owner) is var realOwner and not 0 ? realOwner : remote.Owner) && !(people.IdentOf(remote.Owner) is { Length: > 0 } fromIdent && theirSide.Accepts.Contains(fromIdent))) continue;
+            if(onWhom != (companions.PairOfCopy(remote.Owner) is var realOwner and not 0 ? realOwner : remote.Owner) && !(pairs.IdentOf(remote.Owner) is { Length: > 0 } fromIdent && theirSide.Accepts.Contains(fromIdent))) continue;
             RunOn(onWhom, theirSide.Gear).From.Add(side.Source);
         }
         if(remoteToyPreview && open) RunOn(me, MyRemoteGear());
@@ -407,12 +405,12 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
     internal List<(string Label, Action Stop)> RemoteToyRows() {
         var rows = new List<(string, Action)>();
         if(remoteSession is { } s)
-            rows.Add((s.To.Length == 0 ? (copyForTests.Is(s.Target) ? "Remote  →  Test copy" : "Remote  →  You") : RemoteConnected(s) ? $"Remote  →  {people.NameOf(s.Target)}" : $"Remote  →  {people.NameOf(s.Target)} (asking)", () => Stop("stopped.")));
+            rows.Add((s.To.Length == 0 ? (copyForTests.Is(s.Target) ? "Remote  →  Test copy" : "Remote  →  You") : RemoteConnected(s) ? $"Remote  →  {pairs.NameOf(s.Target)}" : $"Remote  →  {pairs.NameOf(s.Target)} (asking)", () => Stop("stopped.")));
         var mine = Presence.MyIdent();
         foreach(var (uid, side) in remoteToySides)
-            if(side.To == mine && consent.Accepted(uid) && remotes.TryGetValue(uid, out var r) && r.Owner != 0) {
+            if(side.To == mine && consent.Accepted(uid) && pairs.ByCode.TryGetValue(uid, out var r) && r.Owner != 0) {
                 var id = uid;
-                rows.Add(($"{people.NameOf(r.Owner)}'s remote  →  You", () => consent.EndFor(id)));
+                rows.Add(($"{pairs.NameOf(r.Owner)}'s remote  →  You", () => consent.EndFor(id)));
             }
         return rows;
     }
@@ -433,7 +431,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         var most = allowed ? run!.Most : 0f;
         if(holding) {
             if(most < 0.2f) { if(remoteQuietSince < 0) remoteQuietSince = now; } else remoteQuietSince = -1;
-            var phoneInIt = phone.Up() && SelfActor() is { } holder && phone.SideOf(holder.Address) == remoteHoldSide;   // (the phone come out into that hand)
+            var phoneInIt = phone.IsOut && SelfActor() is { } holder && phone.SideOf(holder.Address) == remoteHoldSide;   // (the phone come out into that hand)
             if(!allowed || phoneInIt || (remoteQuietSince >= 0 && now - remoteQuietSince > 1.5)) {
                 remoteHold!.LetGo(HandRelease.GrabEnded);
                 remoteHold = null; remoteHoldSide = -1; remoteQuietSince = -1; remoteStrongSince = -1;
@@ -447,7 +445,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         var strongest = 0;
         for(var i = 1; i < RemoteToyCount; i++) if(run!.Felt[i] > run.Felt[strongest]) strongest = i;
         if(SelfActor() is not { } me) return;
-        var phoneHand = phone.Up() ? phone.SideOf(me.Address) : -1;   // (the phone's in that one: not that hand)
+        var phoneHand = phone.IsOut ? phone.SideOf(me.Address) : -1;   // (the phone's in that one: not that hand)
         bool Free(int s) => s != phoneHand && hands[s] is not { Releasing: false };
         var side = Free(1) ? 1 : Free(0) ? 0 : -1;
         if(side < 0) return;
@@ -553,7 +551,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         foreach(var (uid, side) in remoteToySides) if(side.To == mine) into.Add(uid);
     }
 
-    internal string RemoteToyOwner(string uid) => remotes.TryGetValue(uid, out var r) && r.Owner != 0 ? people.IdentOf(r.Owner) : string.Empty;
+    internal string RemoteToyOwner(string uid) => pairs.ByCode.TryGetValue(uid, out var r) && r.Owner != 0 ? pairs.IdentOf(r.Owner) : string.Empty;
 
     internal void ReceiveRemoteToy(RemotePlayer remote, JsonElement d) {
         var side = ToySideOf(remote.Uid);
@@ -600,6 +598,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
     }
 }
 
+/// <summary>Serializes your active remote toys, offsets, body shake strength, remote commands, and consent lists into sync JSON.</summary>
 internal static class ToyRemoteSync {
     internal static void Write(StringBuilder text, ToyRemote remote, Settings config, Consents consents) {
         if(!config.DpsOn || SelfLalafell) return;

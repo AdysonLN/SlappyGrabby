@@ -110,7 +110,7 @@ internal sealed partial class Climaxes {
                     var shaftWorked = StrokingYourself() || FingeringYourself() || toyOnShaft || (toy && penisModes.MeHasPenis);
                     if(FingeringYourself() || !penisModes.MeHasPenis || !shaftWorked || toyElsewhere) StartReceiver();
                     if(penisModes.MeHasPenis && shaftWorked) Start();
-                    others.CountClimax();
+                    others.StatCounts.CountClimax();
                 }
                 SoloMood(me, soloMine, t, now);
             }
@@ -188,7 +188,7 @@ internal sealed partial class Climaxes {
             if(!ObjectAlive(actor) || DrawnLalafell(actor) || FarFromCamera(actor)) continue;
             var t = now - run.At;
             if(t < 0) continue;
-            var set = others.RemoteFor(actor)?.Hands;
+            var set = others.Pairs.For(actor)?.Hands;
             if(run.SpasmOnly) { if(t < ReceiverLength) ReceiverBody(actor, set, t, false); continue; }
             if(t >= SoloLength) continue;
             SoloBuildBody(actor, set, t);
@@ -202,7 +202,7 @@ internal sealed partial class Climaxes {
     /// <summary>The build-up on one body, on top of its animation: the whole body down a little (the knees giving) and
     /// rocking, the hips tilting to and fro - quicker as it goes - the back arching and breathing, the head back. The feet
     /// stay where they stand; a hand fingering its own body goes with the hips.</summary>
-    private unsafe void SoloBuildBody(nint actor, Holds.Slots? handSet, double t) {
+    private unsafe void SoloBuildBody(nint actor, HandSlots? handSet, double t) {
         var e = SoloEnv(t);
         if(e <= 0.002f || scene.InCarryPose(actor)) return;
         var pose = Pose(actor, out _);

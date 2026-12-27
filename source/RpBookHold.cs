@@ -64,7 +64,7 @@ internal sealed partial class PropHands {
             var turn = Quaternion.Normalize(lies.Turn * Quaternion.Inverse(had.Turn));
             var wrist = Own(lies.At - Vector3.Transform(had.At, turn) - shoulder) * toTable;
             // (no further than an arm goes: let go of from there)
-            if(wrist.Length() > .97f * HandPlace.Arm) wrist *= .97f * HandPlace.Arm / wrist.Length();
+            wrist = ArmPlacer.Within(Vector3.Zero, wrist, .97f * HandPlace.Arm);
             var (f, n) = (Own(Vector3.Transform(Vector3.UnitZ, turn)), Own(Vector3.Transform(Vector3.UnitY, turn)));
             if(!arm.Brought) arm.Over.Sets(HandPlace.Shoulder + wrist, f, n);
             arm.Brought = true;
@@ -84,6 +84,7 @@ internal sealed partial class PropHands {
     }
 }
 
+/// <summary>Defines pose names, dye presets, and holding behavior for handheld props such as books, bubbles, bags, and gym gear.</summary>
 internal sealed partial class HeldThings {
     // ---- what they're called, their colours
 

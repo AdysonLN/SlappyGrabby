@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Ape.Posing;
 using SlappyProps;
 
 namespace GrabbySlappy;
@@ -35,7 +36,7 @@ internal sealed partial class PropHands {
         private SlappyProps.Pose standAt;
         private PropMouth mouth;
         private readonly float[] arm = new float[HandPlace.Joints];
-        private readonly Ape.Posing.ArmGuideDriver placed = new(HandPlace.Guide);      // (moved by its handle: its elbow as a sign's or a toy's goes, eased all the way)
+        private readonly ArmGuideDriver placed = new(HandPlace.Guide);      // (moved by its handle: its elbow as a sign's or a toy's goes, eased all the way)
         private SignEditData shown = SignEditData.None;    // (how you've moved it, as it's got to: a jump of it - a reset - gone over to)
         private float settles;                             // (just moved: the hand's still under the mouse)
         private Vector3 heldUp = Vector3.UnitY, spotOff;   // (what the solver's wrist didn't give of what was asked: that's kept to)
@@ -85,14 +86,19 @@ internal sealed partial class PropHands {
             if(again) {
                 var how = RpKeptHow(p);
                 var (inHand_, atMouth) = smoke ? RpSmokeHolds(how, p.Pose) : p.Grasp > 0 ? (how, RpHowOf(p.Type, p.Rig)) : (how, how);
-                HeldBy = grips.For(inHand_, form, palm, p.Size, p.Rig.Anchor.Z);
-                LipsBy = taking ? grips.For(RpPluckOf(RpHowOf(p.Type, p.Rig)), form, palm, p.Size, p.Rig.Anchor.Z) : atMouth == inHand_ ? HeldBy : grips.For(atMouth, form, palm, p.Size, p.Rig.Anchor.Z);
-                if(glass && !taking && RpNearNeck(p, atMouth, HandPlace.Arm / toTable) is { Up: > 0 } neck) {
-                    var by = grips.For(neck.How, form, palm, p.Size, p.Rig.Anchor.Z);
-                    LipsBy = by with { At = by.At - by.Axis * (neck.Up / palm) };
-                }
+                var atLipsHow = taking ? RpPluckOf(RpHowOf(p.Type, p.Rig)) : atMouth;
+                var up_ = 0f;
+                if(glass && !taking && RpNearNeck(p, atMouth, HandPlace.Arm / toTable) is { Up: > 0 } neck) (atLipsHow, up_) = (neck.How, neck.Up);
+                RpGripped? Next(RpHow way) => grips.Next(HeldBy, way, form, palm, p.Size, p.Rig.Anchor.Z);
+                var (carried, lipped) = (Next(inHand_), Next(atLipsHow));
+                // (not worked out yet: on as it's held till it is, and asked for again)
+                again = carried != null && lipped != null;
+                if(!again) worked = default;
+                if(again) (HeldBy, LipsBy) = (carried!, up_ > 0 ? lipped! with { At = lipped!.At - lipped.Axis * (up_ / palm) } : lipped!);
+            }
+            if(again) {
                 RpHandGrip Of(RpGripped g) => new(g.At * (palm * toTable), g.Axis, g.Side);
-                (held, atLips) = (Of(HeldBy), Of(LipsBy));
+                (held, atLips) = (Of(HeldBy!), Of(LipsBy!));
                 var size = p.Size * b.ToTable;
                 // (a glass: its rim, the nearest of it. A bottle: the lips over its opening - off one edge of a neck so narrow it flipped to the other)
                 mouth = taking ? default : straw ? new(GlassTops.StrawMouth(p.Rig, p.Tops).Along * size, GlassTops.StrawMouth(p.Rig, p.Tops).Out * size) : glass ? new((p.Rig.Rim[2] - p.Rig.Anchor.Z) * size, p.Rig.Cap.Length > 0 ? 0 : p.Rig.Wall[^1][1] * size) : new((p.Rig.Mouth.Length == 3 ? p.Rig.Mouth[2] + p.Pushed - p.Rig.Anchor.Z : 0) * size, 0);
@@ -144,25 +150,20 @@ internal sealed partial class PropHands {
                         (round, roundTo) = (0, 0);
                     } else
                     // (the hand turned with it, just as it's dragged - till no wrist does that: then round it, no more than it takes)
-                    if(other) round = roundTo = Strained(row.Held, spot, up, side, 0) ? Round(row.Held, spot, up, side, 0, true) : 0;
-                    else if(settles > 0 && MathF.Abs(round - roundTo) < 3 * D && (roundTo != 0 || Strained(arm, spot, up, side, 0))) roundTo = Round(arm, spot, up, side, roundTo, false);
+                    if(other) round = roundTo = Strained(row.Held, spot, up, side) ? Round(row.Held, spot, up, side, 0, true) : 0;
+                    else if(settles > 0 && MathF.Abs(round - roundTo) < 3 * D && (roundTo != 0 || Strained(arm, spot, up, side))) roundTo = Round(arm, spot, up, side, roundTo, false);
                     round = MathF.Abs(roundTo - round) < 1e-3f ? roundTo : round + Math.Clamp((roundTo - round) * (1 - MathF.Exp(-dt * 12)), -4 * dt, 4 * dt);
                     side = Vector3.Transform(side, Quaternion.CreateFromAxisAngle(up, round));
                     var (w, f, n) = held.Hand(spot, up, side);
-                    var off = w - HandPlace.Shoulder;
-                    if(off.Length() > .985f * HandPlace.Arm) { w = HandPlace.Shoulder + Vector3.Normalize(off) * (.985f * HandPlace.Arm); spot = held.In(w, f, n).Spot; }
+                    (var asked, w) = (w, ArmPlacer.Within(HandPlace.Shoulder, w, .985f * HandPlace.Arm));
+                    spot += w - asked;
                     // (the elbow: as it's held with while it's near there, more and more the solver's the further off it's put. Both go
                     // along with the hand, and neither's ever worked out afresh: that was the arm snapping over once it was let be)
                     if(other) placed.Reset(); else if(None(was) && stood <= 0) placed.From(arm);
-                    if(!HandPlace.Step(placed, HandPlace.Goal(w, f, n), dt).Found) return;
+                    var goes = HandPlace.Goal(w, f, n);
+                    if(!HandPlace.Step(placed, goes, dt).Found) return;
                     var share = PlacedHands.MovedShare(shown, SignEditData.None);
-                    Span<float> q = stackalloc float[HandPlace.Joints];
-                    PropMotion.Put(row.Held, w, f, n, 0, q);
-                    Ape.Posing.ArmGuidePose own = HandPlace.Guide.Pose(q), solved = HandPlace.Guide.Pose(placed.Now);
-                    var way = PlacedHands.ElbowBetween(Vector3.Normalize(own.Elbow - own.Shoulder), Vector3.Normalize(solved.Elbow - solved.Shoulder), w - HandPlace.Shoulder, share);
-                    float Mix(int joint) => row.Held[joint] + (placed.Now[joint] - row.Held[joint]) * share;
-                    PropMotion.Put(way, Mix(HandPlace.Lift), Mix(HandPlace.Forward), w, f, n, q);
-                    q.CopyTo(arm);
+                    if(!HandPlace.Guide.ElbowBetween(goes, row.Held, placed.Now, share, arm).Found) return;
                     var got = HandPlace.Guide.Pose(arm);
                     var had = held.In(got.Wrist, got.Fingers, got.Palm);
                     (spotOff, handOff, heldUp) = (spot - had.Spot, Quaternion.Normalize(Quaternion.Inverse(RpFrame(got.Fingers, got.Palm)) * RpFrame(f, n)), had.Up);
@@ -231,35 +232,24 @@ internal sealed partial class PropHands {
             }
             Spot = spotNow;
             Wrist = spotNow - grip.In(default, Fingers, Palm).Spot;
-            var reach = Wrist - HandPlace.Shoulder;
-            if(reach.Length() > .985f * HandPlace.Arm) { var short_ = Vector3.Normalize(reach) * (.985f * HandPlace.Arm) - reach; Wrist += short_; Spot += short_; }
+            var kept_ = ArmPlacer.Within(HandPlace.Shoulder, Wrist, .985f * HandPlace.Arm);
+            (Spot, Wrist) = (Spot + kept_ - Wrist, kept_);
             Elbow = SafeNormal(pose.Elbow - pose.Shoulder, -Vector3.UnitY);
-            Collar = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -o * Motion.Now[HandPlace.Forward]) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, o * Motion.Now[HandPlace.Lift]);
+            Collar = ArmGuide.Collar(Motion.Now, o > 0 ? MotionSide.Left : MotionSide.Right);
             Fresh = false;
         }
 
-        private float Costs(ReadOnlySpan<float> from, Vector3 spot, Vector3 up, Vector3 side, float by, out float off) {
-            var (w, f, n) = held.Hand(spot, up, Vector3.Transform(side, Quaternion.CreateFromAxisAngle(up, by)));
-            Span<float> q = stackalloc float[HandPlace.Joints];
-            PropMotion.Put(from, w, f, n, 40 * D, q);
-            var p = HandPlace.Guide.Pose(q);
-            off = MathF.Acos(Math.Clamp(Vector3.Dot(p.Fingers, f), -1, 1)) + MathF.Acos(Math.Clamp(Vector3.Dot(p.Palm, n), -1, 1));
-            return PropMotion.Cost(q, PlacedHands.GripOf(w, f, n), f, n) + .02f * MathF.Abs(by) / D;
-        }
+        private ArmGuideGoal GoalOf(Vector3 spot, Vector3 up, Vector3 side) { var (w, f, n) = held.Hand(spot, up, side); return HandPlace.Goal(w, f, n); }
 
-        private bool Strained(ReadOnlySpan<float> from, Vector3 spot, Vector3 up, Vector3 side, float by) { Costs(from, spot, up, side, by, out var off); return off > 60 * D; }
+        /// <summary>Whether that hand's further round than a wrist goes.</summary>
+        private bool Strained(ReadOnlySpan<float> from, Vector3 spot, Vector3 up, Vector3 side) {
+            Span<float> q = stackalloc float[HandPlace.Joints];
+            return HandPlace.Guide.Refit(GoalOf(spot, up, side), from, 40 * D, q) is { Found: true, TurnDegrees: > 60 };
+        }
 
         /// <summary>How far round what's held the hand has it easiest: a step from where it is, or looked for all the way round.</summary>
-        private float Round(ReadOnlySpan<float> from, Vector3 spot, Vector3 up, Vector3 side, float now, bool all) {
-            var best = now;
-            var least = Costs(from, spot, up, side, now, out _);
-            for(var k = all ? -11 : -1; k <= (all ? 12 : 1); k++) {
-                var by = all ? k * 15 * D : now + k * 6 * D;
-                var cost = Costs(from, spot, up, side, by, out _);
-                if(cost < least - .1f) (least, best) = (cost, by);
-            }
-            return best;
-        }
+        private float Round(ReadOnlySpan<float> from, Vector3 spot, Vector3 up, Vector3 side, float now, bool all) =>
+            HandPlace.Guide.RefitTurn(GoalOf(spot, up, side), spot, up, now, from, 40 * D, all ? new(15 * D, 11, 12, .1f, .02f) : new(6 * D, 1, 1, .1f, .02f));
 
         /// <summary>The prop as it's in that hand: off the shoulder, in the chest's frame (the world's metres).</summary>
         internal SlappyProps.Pose Prop(float outward, float toTable) =>
@@ -274,6 +264,7 @@ internal sealed partial class PropHands {
             if(HeldBy?.Shape is not { } a || LipsBy?.Shape is not { } c || ReferenceEquals(a, c) || Travel <= 0) return HeldBy?.Shape;
             if(Travel >= 1) return c;
             between ??= new float[a.Length];
+            // (straight across: these two are so near that no joint goes through nothing, and it's how a cigarette comes out between them)
             for(var i = 0; i < a.Length; i++) between[i] = a[i] + (c[i] - a[i]) * Travel;
             return between;
         }

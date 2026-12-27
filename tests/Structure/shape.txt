@@ -305,30 +305,28 @@ files with several classes of their own, over 60 lines each, and how many:
   WalkWithPair.cs 2
 
 files that are too long, over 500 lines, and how many they may have:
-  ActorLooks.cs 600
-  ArmHold.cs 1200
-  Bodies.cs 600
-  BodyView.cs 900
+  ArmHold.cs 1100
+  BodyView.cs 800
   Carry.cs 800
-  CarryPoser.cs 1400
+  CarryPoser.cs 1200
   Climax.cs 600
   ClimaxHeart.cs 600
   ConsentRules.cs 700
-  CumKeepSync.cs 1100
-  Dangle.cs 700
-  Dps.cs 1000
+  CumKeepSync.cs 1000
+  Dangle.cs 600
+  Dps.cs 900
   DpsPanel.cs 700
   FacePoses.cs 1000
   Fight.cs 700
-  FluidTest.cs 700
+  FluidTest.cs 600
   GPose.cs 800
   Grabbing.cs 700
   HairFall.cs 900
-  HandDps.cs 900
+  HandDps.cs 800
   HandGrasp.cs 600
   HandPlaceData.cs 900
   HandPoser.cs 800
-  HandPoserAim.cs 900
+  HandPoserAim.cs 800
   HandPreview.cs 600
   HandSigns.cs 600
   Hands.cs 1700
@@ -336,22 +334,22 @@ files that are too long, over 500 lines, and how many they may have:
   IdleFacePoses.cs 2000
   Jiggle.cs 700
   KeptDrawing.cs 600
-  Kiss.cs 1000
+  Kiss.cs 900
   KissLegs.cs 1300
-  LeadWalk.cs 1400
-  Leash.cs 2300
-  LooseChains.cs 1000
+  LeadWalk.cs 1300
+  Leash.cs 2200
+  LooseChains.cs 900
   OptionsWindow.cs 1700
   Oral.cs 600
-  PenisSoft.cs 1000
+  PenisSoft.cs 900
   Phone.cs 1800
   Plugin.cs 1300
   PropBubble.cs 800
-  PropHands.cs 1100
+  PropHands.cs 1000
   RemoteHands.cs 700
   RemoteToy.cs 700
   RpActions.cs 600
-  RpGrip.cs 700
+  RpGrip.cs 600
   RpLevel.cs 600
   RpOutData.cs 1100
   RpScene.cs 600
@@ -363,9 +361,9 @@ files that are too long, over 500 lines, and how many they may have:
   SignTables.cs 600
   SkinPoints.cs 800
   SkinReading.cs 1000
-  SkinSurfaceGame.cs 900
+  SkinSurfaceGame.cs 800
   StandIns.cs 600
-  SurfaceBody.cs 800
+  SurfaceBody.cs 700
   Sync.cs 800
   Tits.cs 700
   ToyPosing.cs 1100
@@ -405,7 +403,7 @@ classes in several files, and in how many:
   Jets 3
   JiggleSync 2
   Jiggles 2
-  Keys 5
+  Keys 4
   KnownCodes 3
   Leading 8
   LeashArms 2
@@ -493,7 +491,7 @@ classes with many fields, over 30, and how many they may have:
   Prop 160
   PropBubbles 35
   PropHandles 35
-  PropHands.RpArm 90
+  PropHands.RpArm 85
   PropHands.RpCarry 40
   PropScene 50
   PropScene.Job 35
@@ -512,7 +510,7 @@ classes with many fields, over 30, and how many they may have:
   Tits 35
   TowelCloth 40
   ToyPosing.ToyboxRun 55
-  ToyRemote 45
+  ToyRemote 40
   Tumble.Body 40
   Walker 55
 
@@ -538,8 +536,8 @@ classes with many methods, over 40, and how many they may have:
   Phone 80
   PhonePoser 70
   PropDoings 80
-  PropHands 120
-  PropScene 410
+  PropHands 110
+  PropScene 400
   PropSharing 50
   Shafts 60
   Skeletons 70
@@ -549,294 +547,3 @@ classes with many methods, over 40, and how many they may have:
   Tumbling 60
 
 classes that don't say what they're for, from before the rule:
-  Access
-  Acting
-  ActorLook
-  ActorOne
-  ActorsPanel
-  Always
-  AnimMark
-  Arms
-  BallGame
-  Balloons
-  BarSips
-  Bartending
-  BodyAims
-  BreastShape
-  BubbleArt
-  BubbleOut
-  CarryPair
-  CarryPoser
-  CarrySkeleton
-  CharacterListWindow
-  ChatLines
-  CleanOf
-  Consents
-  CopyLooks
-  CountStat
-  CumStrand
-  DangleJoints
-  DangleWindow
-  Doings
-  DpsActors
-  DpsButtons
-  DpsCommands
-  DpsDevFluids
-  DpsDropdowns
-  DpsFingers
-  DpsFrame
-  DpsPages
-  DpsPanel
-  DpsPosePage
-  DpsPresetPair
-  DpsProfiles
-  DpsShaftPage
-  DpsSpotPage
-  DpsSpots
-  DrawOffset
-  DrinkTables
-  DripPool
-  DroolMesh
-  DuoGoal
-  DuoKind
-  DuoPose
-  DuoRules
-  DuoStage
-  DuoState
-  Effect
-  EffectCues
-  ExpressionPreviews
-  FaceCaptureWindow
-  FaceCue
-  FaceMood
-  FaceMotion
-  FacePreview
-  FaceRegion
-  FaceRows
-  FaceWrite
-  Fight
-  FightData
-  FightWindow
-  FluidTypes
-  Following
-  FxKey
-  GhostHandMesh
-  GhostMesh
-  GhostPicture
-  GhostScratch
-  GhostSkin
-  GhostSkinPose
-  GhostSkins
-  GhostVertex
-  GposeActors
-  GposeHandPoser
-  GposeSession
-  GposeStyles
-  GrabCircles
-  GrabMath
-  GrabMesh
-  GrabRules
-  GrabbedBreasts
-  GripTables
-  GripWork
-  Hand
-  HandDemoWindow
-  HandGrabs
-  HandGrips
-  HandHold
-  HandInHand
-  HandModes
-  HandOverlay
-  HandPlans
-  HandPreview
-  HandPreviewRequest
-  HandPreviewResult
-  HandReach
-  HandRelease
-  HeartArt
-  HeldThings
-  HiddenNamePlates
-  HonorificPage
-  HonorificStat
-  IPropConsent
-  IdleExpressions
-  IdleLids
-  IdlePose
-  InteractionStop
-  IpcObjects
-  Jets
-  KeptBlob
-  KeptGroup
-  KeptPoint
-  KeptStrand
-  KeptSyncBytes
-  KeyBindings
-  KeyConditions
-  Keys
-  KnotRows
-  LeadInfo
-  Leading
-  LeanFingers
-  LeanHandles
-  LeanPicker
-  LeanPlans
-  LeanPreview
-  LeanSaid
-  LeanSpots
-  Leans
-  LeashArms
-  LeashCommands
-  LeashMouse
-  LeashPoints
-  LeashReach
-  LeashSkinTuner
-  LeashSpotRows
-  LeashYanks
-  Leashes
-  LedAnimation
-  LedOne
-  LogLine
-  Logging
-  Look
-  MainLayout
-  MainPanel
-  MainSection
-  MainTiles
-  Measured
-  MeasuredTie
-  MetaEdit
-  MetaGroup
-  MetaOption
-  ModMeta
-  ModOptions
-  NativeGhostFrame
-  NativeGhostGeometry
-  NearbyPairs
-  PairAccess
-  PairAudioUi
-  PairEmotes
-  PairHolds
-  PairList
-  PairListView
-  PairPermissionsWindow
-  PairRoster
-  PairRow
-  PairSettingsMenu
-  PairState
-  Part
-  PartialLookup
-  PartialPiece
-  PeerInfo
-  PerfCounts
-  PhoneBodies
-  PhoneFlipCamera
-  PhoneHolder
-  PhoneModel
-  PhonePoser
-  PhoneToolbar
-  PlacedProps
-  PlainLooks
-  Playing
-  PluginInfo
-  Pose
-  PosePart
-  PourState
-  PresenceGame
-  Press
-  Prop
-  PropBench
-  PropBubble
-  PropDoings
-  PropDyes
-  PropExchanges
-  PropHandles
-  PropKeys
-  PropMessages
-  PropMotion
-  PropNames
-  PropOffers
-  PropOwners
-  PropRig
-  PropScene
-  PropSharing
-  PropWaits
-  PropWords
-  PropsWindow
-  Puddles
-  PutBack
-  QuickBarWindow
-  QuickPickWindow
-  QuickState
-  RemotePlayer
-  RemoteToyWindow
-  Request
-  RightNow
-  RpMoreSaid
-  RpOutData
-  Settings
-  SettingsConnection
-  SettingsWindow
-  ShaftCurve
-  ShaftOpening
-  ShaftTipPick
-  ShaftTips
-  ShaftWear
-  Shafts
-  ShotPiece
-  Shots
-  SignArm
-  SignEdits
-  SignExpression
-  SignHandles
-  SignSelection
-  Signs
-  SignsWindow
-  SkinCloud
-  SkinDots
-  SkinLanding
-  SkinPicker
-  SkinVertex
-  SlapImpacts
-  SmokeFrame
-  SoundOptions
-  StandingBody
-  StatusWindow
-  StrandPoint
-  StringPhysics
-  StrokeFollow
-  StrokeSettings
-  SupportSessions
-  SurfaceSeen
-  SyncClient
-  SyncCodes
-  SyncEndpoint
-  SyncPair
-  SyncToolbar
-  TailFits
-  Throwing
-  TimelinePin
-  TimelineRecording
-  TimelineWindow
-  TitsData
-  Toggles
-  TongueRig
-  TouchPresets
-  ToyHit
-  ToyInput
-  ToyPanel
-  ToyRemoteSync
-  ToySettings
-  ToysOnBodies
-  Tumbling
-  TuningRows
-  UndressControls
-  Use
-  WalkOrder
-  WalkSync
-  Walker
-  WatchPeople
-  WatchPoses
-  Wearables
-  WhenLogging
-  ZoneKind
-  ZoomWindow

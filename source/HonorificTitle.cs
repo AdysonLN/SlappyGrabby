@@ -6,7 +6,7 @@ using Dalamud.Game.ClientState.Conditions;
 
 namespace GrabbySlappy;
 
-/// <summary>(Settings.HonorificStats, by the stat) whether it's shown as your title, and what it says then (none: as it comes).</summary>
+/// <summary>One stat as an Honorific title (Settings.HonorificStats, by the stat): whether it's shown, and what it says then (none: as it comes).</summary>
 public sealed class HonorificStat {
     public bool On;
     public string? Text;

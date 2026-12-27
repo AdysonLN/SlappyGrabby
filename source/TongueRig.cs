@@ -5,6 +5,7 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
+/// <summary>Retargets captured tongue bone positions and rotations onto a character's animated jaw and lower lip.</summary>
 internal static class TongueRig {
     // The tongue capture came from a female Miqo'te. Reference measurements are
     // local to the facial jaw, in metres. The lower lip and tongue share that frame.

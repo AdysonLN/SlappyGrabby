@@ -5,12 +5,15 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
+/// <summary>Versioned GPU-skinned ghost mesh snapshot and reach flag passed to the native overlay renderer.</summary>
 internal sealed record NativeGhostGeometry(int Generation, GhostSkinPose Skin, long At = 0, bool OutOfReach = false);
+/// <summary>One frame of native ghost preview overlay data including geometry, anchor, tint, and camera transform.</summary>
 internal sealed record NativeGhostFrame(NativeGhostGeometry Geometry, Vector3 Anchor, Vector4 Tint, long At, Matrix4x4? Through, Vector3 Eye, bool AtOnce = false) : IOverlayFrame {
     internal const string GhostNoSmoothing = "the game's picture is drawn in a way it can't be put into (multisampled).";
     IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through, Eye = eye };
 }
 
+/// <summary>Gates and manages the in-picture graphics overlay used by hand previews, smoke, pours, and screen effects.</summary>
 internal sealed class GhostPicture(Settings mainConfig, OverlayGate picture, Overlay overlay, Func<bool> loaded) {
     private long nativeGhostWaitingSince;
 

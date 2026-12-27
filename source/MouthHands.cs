@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 internal sealed class MouthHands(HandPoser handPoser, Holds holds, Actors ownActors, Scene scene, Leaning leaning, Stances stances, SkinNow skinNow, Kissing kissing, KissBones kissBones, Oral oral,
     Dictionary<string, RemotePlayer> remotes, Perf perf) {
     // (Legs: they may take their owner's legs and back to what they hold. Ready: those are there already, or go with the lean.)
-    private readonly record struct Waiting(nint Who, Holds.Slots Set, bool Local, bool Cheap, bool Legs, bool Ready);
+    private readonly record struct Waiting(nint Who, HandSlots Set, bool Local, bool Cheap, bool Legs, bool Ready);
     private readonly List<Waiting> handsAfterKiss = new();
     private readonly HashSet<nint> waiting = ByAddress.Set();   // (whose hands wait: one on their arm waits too)
 
@@ -34,17 +34,17 @@ internal sealed class MouthHands(HandPoser handPoser, Holds holds, Actors ownAct
             foreach(var (who, set) in holds.Others) more |= Finds(who, set);
         }
 
-        bool Finds(nint who, Holds.Slots set) => !waiting.Contains(who) && MouthWants(who, set) && waiting.Add(who);
+        bool Finds(nint who, HandSlots set) => !waiting.Contains(who) && MouthWants(who, set) && waiting.Add(who);
     }
 
     /// <summary>A mouth moves them or somebody they hold. (A leash alone: its hand's where the arm hangs.)</summary>
-    private bool MouthWants(nint who, Holds.Slots set) {
+    private bool MouthWants(nint who, HandSlots set) {
         foreach(var h in set) if(h is { Leash: false } && (MouthMoves(who) || h.Actor != who && (MouthMoves(h.Actor) || waiting.Contains(h.Actor)))) return true;
         return false;
     }
 
     /// <summary>Put off till the mouths are done. True: not posed now.</summary>
-    internal bool Wait(nint who, Holds.Slots set, bool local, List<nint> followed, bool cheap = false, bool legs = true) {
+    internal bool Wait(nint who, HandSlots set, bool local, List<nint> followed, bool cheap = false, bool legs = true) {
         if(MouthWants(who, set)) {
             // (a mouth that has their legs: the body goes to what the hands hold with its lean)
             var late = stances.LegsForLips(who);
@@ -97,7 +97,7 @@ internal sealed class MouthHands(HandPoser handPoser, Holds holds, Actors ownAct
     }
 
     /// <summary>Hands that go on after a mouth whether it moves anybody now or not.</summary>
-    internal bool WaitsFor(nint actor, Holds.Slots set) {
+    internal bool WaitsFor(nint actor, HandSlots set) {
         var kissed = kissing.InPose(actor) || scene.Stances.Has(actor);
         // (a mouth on a shaft or a pussy: crouched or kneeling for it after the hands - a hand on your own shaft or pussy
         // meanwhile reaches it where the body's gone down to, not where it stood)

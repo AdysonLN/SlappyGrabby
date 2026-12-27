@@ -91,13 +91,13 @@ internal static class Gates {
         const int Oral = 2, Rim = 3, LeftStroke = 6, LeftFinger = 8, Carry = 11, Hold = 12, Balloon = 14;
         var wrong = new List<string>();
         void Check(string what) { check(what, wrong, "as asked"); wrong.Clear(); }
-        object? Call(string gate, params object[] args) => h.Ipc["GrabbySlappy." + gate].Answers!.DynamicInvoke(args);
+        object? Answer(string gate, params object[] args) => h.Ipc["GrabbySlappy." + gate].Answers!.DynamicInvoke(args);
         void Expect(string gate, object expected, params object[] args) {
-            var answer = Show.Value(Call(gate, args));
+            var answer = Show.Value(Answer(gate, args));
             if(answer != Show.Value(expected)) wrong.Add($"{gate} {Show.Value(args)} gave {answer}, expected {Show.Value(expected)}");
         }
         void Number(string gate, int actor, string key, float expected) {
-            if(Call(gate, actor) is not string { Length: > 0 } json || !JsonSerializer.Deserialize<JsonElement>(json).TryGetProperty(key, out var value) || value.GetSingle() != expected)
+            if(Answer(gate, actor) is not string { Length: > 0 } json || !JsonSerializer.Deserialize<JsonElement>(json).TryGetProperty(key, out var value) || value.GetSingle() != expected)
                 wrong.Add($"{gate} for {actor} didn't give {key} = {expected}");
         }
         void Timing(bool posed, bool timed) {
@@ -112,15 +112,15 @@ internal static class Gates {
             Expect("Dps.Pose.Add", true, 202, 201, 4);
             Expect("Dps.Pose.Remove", true, 202, 201, 3);
             Timing(true, false);
-            Call("Dps.Pose.Clear");
+            Answer("Dps.Pose.Clear");
             Timing(false, false);
 
             Expect("Gpose.Link.Add", 0, 201, 202, LeftFinger, 0);
             Expect("Gpose.Links", new[] { (201, 202, LeftFinger, 0) });
             Expect("Dps.Pose.Pairs", new[] { (202, 201, 3) });
-            Call("Gpose.ExternalTiming", true);
+            Answer("Gpose.ExternalTiming", true);
             Timing(false, true);
-            Call("Gpose.ExternalTiming", false);
+            Answer("Gpose.ExternalTiming", false);
             Timing(false, false);
             Expect("Gpose.Link.Remove", true, 201, 202, LeftFinger);
             Expect("Dps.Pose.Pairs", Array.Empty<(int, int, int)>());
@@ -132,10 +132,10 @@ internal static class Gates {
             Expect("Gpose.Link.Add", 0, 201, 202, Rim, 0);
             Expect("Dps.Pose.Add", true, 202, 201, 2);
             Expect("Gpose.Links", new[] { (201, 202, Rim, 0) });
-            Call("Dps.Pose.Clear");
+            Answer("Dps.Pose.Clear");
             Expect("Dps.Pose.Add", true, 202, 201, 2);
             Expect("Gpose.Links", new[] { (202, 201, Oral, 0) });
-            Call("Dps.Pose.Clear");
+            Answer("Dps.Pose.Clear");
             Check("Dps.Pose.Add keeps the kind only while the link is active");
         }
 
@@ -150,7 +150,7 @@ internal static class Gates {
             Expect("Gpose.Link.SetOptions", false, 201, 202, Carry, """{"way":0,"turn":false}""");
             Expect("Gpose.Link.Options", """{"way":3,"nudgeLeft":2,"nudgeUp":0,"nudgeForward":0,"tip":0,"turn":0,"roll":0}""", 201, 202, Carry);
             Expect("Gpose.Links", new[] { (201, 202, Carry, 3), (201, 202, Hold, 1), (201, 202, Balloon, 0) });
-            Call("Gpose.Link.Clear");
+            Answer("Gpose.Link.Clear");
             Expect("Gpose.Links", Array.Empty<(int, int, int, int)>());
             Check("IPC lists every link and rejects a bad edit as a whole");
         }

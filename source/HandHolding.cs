@@ -11,6 +11,7 @@ namespace GrabbySlappy;
 // leader's), at a height between where each arm hangs to (the leader's 57% of an arm below its shoulder, the
 // follower's 101%), a little in front of them. Each palm, its facing and its fingers' way are kept in that pair's frame
 // (X: leader's shoulder to the follower's, Y: up, Z: back), sizes in arm lengths; the fingers exactly as posed.
+/// <summary>Computes meeting palm positions, orientations, and finger poses for side-by-side and face-to-face hand holding.</summary>
 internal sealed partial class HandInHand {
     private static readonly (string Joint, Quaternion K)[] HoldLead = new (string, Quaternion)[] { ("j_hito_a", new(0.1130f, -0.1130f, 0.4404f, 0.8834f)), ("j_hito_b", new(0.2167f, -0.2402f, 0.7833f, 0.5309f)), ("iv_hito_c", new(0.2167f, -0.2402f, 0.7833f, 0.5309f)), ("j_naka_a", new(0.0804f, -0.0804f, 0.3368f, 0.9347f)), ("j_naka_b", new(0.1591f, -0.2009f, 0.8394f, 0.4793f)), ("iv_naka_c", new(0.1591f, -0.2009f, 0.8394f, 0.4793f)), ("j_kusu_a", new(0.0428f, -0.0428f, 0.3951f, 0.9166f)), ("j_kusu_b", new(0.1154f, -0.1858f, 0.8451f, 0.4878f)), ("iv_kusu_c", new(0.1154f, -0.1858f, 0.8451f, 0.4878f)), ("j_ko_a", new(-0.0443f, 0.0443f, 0.3867f, 0.9201f)), ("j_ko_b", new(0.1010f, -0.0820f, 0.7931f, 0.5950f)), ("iv_ko_c", new(0.1010f, -0.0820f, 0.7931f, 0.5950f)), ("j_oya_a", new(-0.0215f, -0.0755f, -0.1320f, 0.9881f)), ("j_oya_b", new(0.1203f, -0.2021f, 0.1446f, 0.9611f)) };
     private static readonly (string Joint, Quaternion K)[] HoldFollow = new (string, Quaternion)[] { ("j_hito_a", new(0.0889f, 0.0889f, -0.4940f, 0.8603f)), ("j_hito_b", new(0.1023f, 0.1315f, -0.9666f, 0.1949f)), ("iv_hito_c", new(0.1023f, 0.1315f, -0.9666f, 0.1949f)), ("j_naka_a", new(0.0574f, 0.0574f, -0.5533f, 0.8290f)), ("j_naka_b", new(0.0189f, 0.0796f, -0.9741f, 0.2108f)), ("iv_naka_c", new(0.0189f, 0.0796f, -0.9741f, 0.2108f)), ("j_kusu_a", new(0.0026f, 0.0026f, -0.6309f, 0.7759f)), ("j_kusu_b", new(-0.0132f, 0.1063f, -0.9738f, 0.2006f)), ("iv_kusu_c", new(-0.0132f, 0.1063f, -0.9738f, 0.2006f)), ("j_ko_a", new(-0.0460f, -0.0460f, -0.6257f, 0.7773f)), ("j_ko_b", new(0.0147f, 0.2742f, -0.9540f, 0.1207f)), ("iv_ko_c", new(0.0147f, 0.2742f, -0.9540f, 0.1207f)), ("j_oya_a", new(0.0242f, -0.0109f, -0.0283f, 0.9992f)), ("j_oya_b", new(0.5825f, 0.0144f, 0.2192f, 0.7826f)) };
@@ -95,6 +96,7 @@ internal sealed partial class HandInHand {
     }
 }
 
+/// <summary>Coordinates leading pairs, NPCs, and actors by the hand, leash, or tail, including spacing, swaps, and walk packets.</summary>
 internal sealed partial class Leading {
     /// <summary>How far apart (centre to centre) two holding hands should stand at most: with a big height gap, closer -
     /// so the smaller one's arm goes up at an angle to the taller one's hanging hand, instead of straight out sideways.
@@ -138,9 +140,9 @@ internal sealed partial class Holds {
 
     /// <summary>One holding both the other's hands (yours, or a pair's): they face each other.</summary>
     internal bool HoldsBoth(nint holder, nint held) {
-        static bool Both(Slots set, nint held) => OnTheirHand(set[0], held) && OnTheirHand(set[1], held);
+        static bool Both(HandSlots set, nint held) => OnTheirHand(set[0], held) && OnTheirHand(set[1], held);
         if(SelfActor() is { } self && holder == self.Address && Both(ActingNow.Hands, held)) return true;
-        foreach(var remote in pairs) if(remote.Owner == holder && Both(remote.Hands, held)) return true;
+        foreach(var remote in pairs.All) if(remote.Owner == holder && Both(remote.Hands, held)) return true;
         return false;
     }
 
@@ -152,7 +154,7 @@ internal sealed partial class Holds {
         foreach(var h in ActingNow.Hands)
             if(h is { Releasing: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self.Address) return h.Actor;
         foreach(var p in Parked) if(p != null && p.Actor != self.Address) return p.Actor;
-        foreach(var remote in pairs) if(remote.Owner != 0 && HoldsMyHandOnly(remote, self.Address)) return remote.Owner;
+        foreach(var remote in pairs.All) if(remote.Owner != 0 && HoldsMyHandOnly(remote, self.Address)) return remote.Owner;
         return 0;
     }
 
@@ -161,7 +163,7 @@ internal sealed partial class Holds {
         if(ActingNow.Hands[side] is { Releasing: false, Leash: false } h && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && SelfActor() is { } me && h.Actor != me.Address) return h.Actor;
         if(Parked[side] is { } parked) return parked.Actor;   // (put aside for a grab)
         if(SelfActor() is not { } self) return 0;
-        foreach(var remote in pairs) {
+        foreach(var remote in pairs.All) {
             if(remote.Owner == 0) continue;
             foreach(var t in remote.Hands)
                 if(t is { Releasing: false, Leash: false } && t.Actor == self.Address && ZoneDef.All[t.Zone].Kind == ZoneKind.Hand && ZoneDef.HandSideOf(t.Zone) == side) return remote.Owner;
@@ -171,11 +173,11 @@ internal sealed partial class Holds {
 
     /// <summary>Which of your hands this one's in (0 left, 1 right; -1: neither).</summary>
     internal int HoldSideOf(nint who) {
-        var real = pairOfCopy(who) is var r and not 0 ? r : who;
+        var real = pairs.PairOfCopy(who) is var r and not 0 ? r : who;
         for(var s = 0; s < 2; s++) {
             var held = HoldSlotOf(s);
             if(held == 0) continue;
-            if(held == who || (pairOfCopy(held) is var hr and not 0 ? hr : held) == real) return s;
+            if(held == who || (pairs.PairOfCopy(held) is var hr and not 0 ? hr : held) == real) return s;
         }
         return -1;
     }
@@ -227,8 +229,8 @@ internal sealed partial class Holds {
 
     // ---------------------------------------------------------------- the held hand's arm
 
-    private readonly Dictionary<nint, Slots> partners = ByAddress.Map<Slots>();
-    internal View<nint, Slots> Partners => new(partners);
+    private readonly Dictionary<nint, HandSlots> partners = ByAddress.Map<HandSlots>();
+    internal View<nint, HandSlots> Partners => new(partners);
     internal void ClearPartners() => partners.Clear();
     internal void ForgetPartner(nint who) => partners.Remove(who);
 
@@ -242,7 +244,7 @@ internal sealed partial class Holds {
 
     /// <summary>A pair's hand is on this one, or it's a pair with a hand on somebody.</summary>
     internal bool ByPair(nint actor) {
-        foreach(var remote in pairs)
+        foreach(var remote in pairs.All)
             foreach(var hold in remote.Hands)
                 if(hold != null && (hold.Actor == actor || remote.Owner == actor)) return true;
         return false;
@@ -280,7 +282,7 @@ internal sealed partial class Holds {
     /// go (blending back) when that hand does.</summary>
     internal void UpdatePartners(Acting acting, Dictionary<string, RemotePlayer> remotes) {
         using var lent1 = Spare.Map(out Dictionary<(nint Actor, int Side), (nint Owner, HandHold By)> wanted);
-        void Consider(nint owner, Slots set) {
+        void Consider(nint owner, HandSlots set) {
             foreach(var h in set)
                 if(h is { Releasing: false, Away: false, Partner: false, Leash: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand)
                     wanted[(h.Actor, ZoneDef.HandSideOf(h.Zone))] = (owner, h);
@@ -294,7 +296,7 @@ internal sealed partial class Holds {
             // slowly, it'd still be put in their hand after its own. Out of reach and back down: not busy)
             var busy = acting.Self is { } me && who == me.Address ? acting.Hands[side] : null;
             if(busy == null && gposeHands.TryGetValue(who, out var own)) busy = own[side];
-            busy ??= remoteFor(who)?.Hands[side];
+            busy ??= pairs.For(who)?.Hands[side];
             // (each holding the other's: the same two hands - one takes over where the other is, no dropping down and up
             // again: its own from here on once it's as far up, and back to this one as soon as its own lets go)
             var joined = busy != null && busy.Actor == owner && busy.Zone == ZoneDef.HandZone(by.Side);
@@ -327,7 +329,7 @@ internal sealed partial class Holds {
     /// the same: there as long as the game has them (Presence), or a loose one's drawn.</summary>
     internal void DropGoneHolds() {
         var hands = ActingNow.Hands;
-        if(hands[0] == null && hands[1] == null && gposeHands.Count == 0 && partners.Count == 0 && pairs.Count == 0) return;
+        if(hands[0] == null && hands[1] == null && gposeHands.Count == 0 && partners.Count == 0 && pairs.All.Count == 0) return;
         bool Gone(nint actor) => actor != 0 && !Presence.Has(actor);
         for(var s = 0; s < hands.Length; s++)
             if(hands[s] is { } mine && Gone(mine.Actor)) {
@@ -335,8 +337,8 @@ internal sealed partial class Holds {
                 stopLeading(mine.Actor);
                 hands.Drop(s);
             }
-        void Drop(Slots set) { for(var s = 0; s < set.Length; s++) if(set[s] is { } h && Gone(h.Actor)) set.Drop(s); }
-        foreach(var remote in pairs) {
+        void Drop(HandSlots set) { for(var s = 0; s < set.Length; s++) if(set[s] is { } h && Gone(h.Actor)) set.Drop(s); }
+        foreach(var remote in pairs.All) {
             if(Gone(remote.Owner)) { remote.ClearOwner(); continue; }
             Drop(remote.Hands);
             var lost = false;

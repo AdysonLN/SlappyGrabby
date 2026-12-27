@@ -136,7 +136,6 @@ internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpot
             mouth = opening + outward * 0.003f;
         }
         // (what it lands on, under the opening: looked at again every half second - you move, you get on the bed)
-        var groundNow = Root(me, out var rootAt, out _, out _) ? rootAt.Y : mouth.Y - 1f;
         if(float.IsNaN(run.Floor)) {
             run.Floor = CumFloor(mouth, me);
             run.FloorAt = now;
@@ -245,6 +244,7 @@ internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpot
     }
 }
 
+/// <summary>Provides Verlet integration and distance-constraint helpers for simulating hanging fluid strings.</summary>
 internal static class StringPhysics {
     internal sealed class StringBit { public Vector3 At, Was; }
 

@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 // posed, and as drawn, Customize+ and all - written to poses\<label>_<time>.pose in the plugin's folder. "Looks the same"
 // measured: the same scene recorded with two builds and compared (tests/PoseCompare). It only reads. Off: two null tests a frame.
 /// <summary>One recording: made by the command, done with itself after 60 frames. Everything but the writing on the game's thread.</summary>
-internal sealed class PoseRecorder(string label, Scene scene, FilesAhead filesAhead, Func<IGameObject?> selfActor, Func<Holds.Slots> held, Func<IEnumerable<nint>> gposeActors) {
+internal sealed class PoseRecorder(string label, Scene scene, FilesAhead filesAhead, Func<IGameObject?> selfActor, Func<HandSlots> held, Func<IEnumerable<nint>> gposeActors) {
     /// <summary>/slappy poserecord [label] (dev).</summary>
     internal static void Command(string label, Scene scene, FilesAhead filesAhead, Holds holds, DpsActors dpsActors) {
         if(Now != null) { Chat.Print("[Slappy & Grabby] pose record: still at the last one."); return; }

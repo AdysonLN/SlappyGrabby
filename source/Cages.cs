@@ -28,7 +28,7 @@ public sealed class CageSetup {
 // Chastity cages: a gear piece picked for one (by body part, like the undress list), its hole and drip point set off
 // the hips - many have no bones of their own and hang off the hip bone. Wearing one: a flaccid penis (tapped, shoots
 // and drips from the hole). Yours is sent to pairs while you wear it.
-internal sealed class Cages(Func<List<CageSetup>> mine, Func<nint, RemotePlayer?> remoteFor, Func<nint, Settings?> actorSettings,
+internal sealed class Cages(Func<List<CageSetup>> mine, Pairs pairs, Func<nint, Settings?> actorSettings,
     Func<nint, Settings> settingsFor, Cages.Hips hipFrame) {
     internal unsafe delegate bool Hips(nint actor, hkaPose* pose, out Vector3 between, out Vector3 front, out Vector3 up);
 
@@ -45,7 +45,7 @@ internal sealed class Cages(Func<List<CageSetup>> mine, Func<nint, RemotePlayer?
     /// <summary>The cage this one wears now: yours (as you set them up), a GPose actor's own, a pair's as they sent it.</summary>
     internal CageSetup? CageOf(nint actor) {
         if(actor == 0) return null;
-        if(remoteFor(actor) is { } remote) return remote.Cages.Cage;
+        if(pairs.For(actor) is { } remote) return remote.Cages.Cage;
         if(actor == (SelfActor()?.Address ?? 0)) return CageWorn(actor, mine());
         if(actorSettings(actor) is { } own) return CageWorn(actor, own.Cages);
         return null;
@@ -97,7 +97,7 @@ internal sealed class Cages(Func<List<CageSetup>> mine, Func<nint, RemotePlayer?
     /// <summary>Coming in a cage: 0 cum as ever - 1 a squirting stream out of its hole, 2 a splash.</summary>
     internal int CageSquirtMode(nint actor) {
         if(actor == 0) return 0;
-        if(remoteFor(actor) is { } remote) return remote.Cages.Cage != null ? remote.Cages.CageSquirt : 0;
+        if(pairs.For(actor) is { } remote) return remote.Cages.Cage != null ? remote.Cages.CageSquirt : 0;
         var set = settingsFor(actor);
         return set.CageSquirt && CageOf(actor) != null ? 1 + Math.Clamp(set.CageSquirtStyle, 0, 1) : 0;
     }

@@ -106,7 +106,6 @@ internal sealed class PullOutRope(Settings mainConfig, ActorSettings whose, Hole
     /// <summary>The mess round the opening - once it's really out (not a stroke coming out and going back in).</summary>
     private void PullMess(nint me, Vector3 mouth, Vector3 outward, double now) {
         var thick = Math.Clamp(whose.Yours().CumThickness, 0.4f, 2.5f);
-        var ground = Root(me, out var rootAt, out _, out _) ? rootAt.Y : mouth.Y - 1f;
         var floor = CumFloor(mouth, me);
         var side = SafeNormal(Vector3.Cross(outward, Vector3.UnitY), Vector3.UnitX);
         var up = SafeNormal(Vector3.Cross(side, outward), Vector3.UnitY);

@@ -5,6 +5,7 @@ using Icon = Dalamud.Interface.FontAwesomeIcon;
 
 namespace GrabbySlappy;
 
+/// <summary>Builds the catalog of idle facial expressions with icons, motion gestures, durations, and baked bone poses.</summary>
 internal static class IdleExpressions {
     // Separate from the DPS catalogue. Existing idle IDs stay valid in settings
     // and idf. New IDs occupy their own range and are ignored by older clients.
@@ -415,6 +416,7 @@ internal sealed partial class FaceMotion {
     }
 }
 
+/// <summary>Left and right eyelid bone deltas split out of the blink pose for winking idle expressions.</summary>
 internal static class IdleLids {
     public static readonly FaceDelta[] Left = Array.FindAll(FaceBlink, d => d.Bone.EndsWith("_l", StringComparison.Ordinal));
     public static readonly FaceDelta[] Right = Array.FindAll(FaceBlink, d => d.Bone.EndsWith("_r", StringComparison.Ordinal));

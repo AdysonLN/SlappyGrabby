@@ -14,8 +14,10 @@ internal sealed record PartialModel(string[] Names, uint On, uint[] Pieces, char
 // Glamourer's -, whether that setting inherited from the parent collections before, and the setting right after
 internal sealed record PartialSwitch(Guid Collection, string Mod, string ModName, Guid GroupId, string Group, Guid OptionId, string Option, bool On,
     string? Previous, Guid PreviousId, string Source, bool Inherit, TempSetting? After);
+/// <summary>Action to take on redress for a temporary Penumbra mod option switched during partial undressing.</summary>
 internal enum PutBack { Nothing, SwitchBack, Tell }
 
+/// <summary>Inspects worn gear attributes and picks the least-intrusive Penumbra mod option that hides a piece.</summary>
 internal static class ModOptions {
     internal const int PartialKey = -2771;          // (our temporary settings' key: redress removes only these)
     internal const string PartialSource = "Slappy & Grabby";                       // (the name Penumbra shows on our temporary settings)

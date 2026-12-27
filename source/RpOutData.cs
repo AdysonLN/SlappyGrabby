@@ -1,6 +1,7 @@
 // (made outside the game: the falls, worked out with weight and limp joints - see the project notes. Not written by hand)
 namespace GrabbySlappy;
 
+/// <summary>Holds compressed fall, pass-out, and recovery animation clips at ten frames per second for RP blackout effects.</summary>
 internal static class RpOutData {
     /// <summary>For each way: going down and lying still, then getting up. Ten frames a second: the hips (3), then 18 turns (4), whole numbers of two bytes. Deflated.</summary>
     internal const string Clips =

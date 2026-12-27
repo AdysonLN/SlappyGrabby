@@ -130,6 +130,7 @@ internal static partial class SkinLibrary {
     }
 }
 
+/// <summary>Caches per-character skin-read flags recording whether an actor wears Eve's shaft mesh or a bulge bone.</summary>
 internal sealed class ShaftWear {
     // by character: what the last skin read found worn (being read again: as it was till that's done)
     private readonly ConcurrentDictionary<nint, (bool EveShaft, bool BulgeBone)> wornParts = ByAddress.Shared<(bool EveShaft, bool BulgeBone)>();

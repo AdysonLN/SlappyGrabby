@@ -75,7 +75,7 @@ internal sealed class KissStance {
 // APE chooses how to stand or kneel to reach a spot. The legs can stay down after the mouth or the hands have let go.
 internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Crouching crouching, Holds holds, SkinNow skinNow,
     Stances.People people, Stances.Contacts contacts, Leaning.Posed done, Func<string, PerfScope> time) {
-    internal readonly record struct People(Settings Mine, Func<nint, RemotePlayer?> RemoteFor, Func<nint, Settings> SettingsFor, Func<bool> Lifted);
+    internal readonly record struct People(Settings Mine, Pairs Pairs, Func<nint, Settings> SettingsFor, Func<bool> Lifted);
     internal readonly record struct Contacts(Func<nint, float?> KissWeightOf, Func<nint, int, float?> OralLegWeight, Func<bool> GposeNoCrouch);
 
     private readonly List<nint> kissScratch = new();
@@ -870,7 +870,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         foreach(var who in legMeasure) if(!measured.Contains(who) && Presence.Has(who)) measured.Add(who);
     }
 
-    internal Holds.Slots? StanceHands(nint who) => SelfActor() is { } me && me.Address == who ? holds.ActingNow.Hands : people.RemoteFor(who)?.Hands;
+    internal HandSlots? StanceHands(nint who) => SelfActor() is { } me && me.Address == who ? holds.ActingNow.Hands : people.Pairs.For(who)?.Hands;
 
     /// <summary>Keep what the game gave us, even where it hasn't posed somebody again since we had them last.</summary>
     private unsafe bool StanceStart(Body body, hkaPose* pose, int count, bool fromStart = false) {
@@ -930,7 +930,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
 
     /// <summary>...a mouth has the body: the bow to what the hands hold goes as the lips go in, and comes back as they come away. (With the
     /// lean, before the lips are put on their spot - it can't take them off it.) <paramref name="hands"/>: what they hold; null: let go of.</summary>
-    internal unsafe bool BowUnderLips(nint actor, Body body, hkaPose* pose, Holds.Slots? hands, Quaternion headWas, HashSet<int> touched) {
+    internal unsafe bool BowUnderLips(nint actor, Body body, hkaPose* pose, HandSlots? hands, Quaternion headWas, HashSet<int> touched) {
         if(handsBowFrame.TryGetValue(actor, out var seenIn) && seenIn == renderFrame) return false;   // (bowed already, before the mouth: it hasn't got the legs)
         var had = handsBowLast.TryGetValue(actor, out var last);
         HandsReach held = default;
@@ -968,7 +968,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
 
     /// <summary>Whether what the hands hold asks for a bow: seen from how they stand, before a mouth puts their legs anywhere. (By the same
     /// rule as with no mouth: it comes back to that one as the lips come away.)</summary>
-    internal unsafe void AskBow(nint actor, Body body, hkaPose* pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
+    internal unsafe void AskBow(nint actor, Body body, hkaPose* pose, HandSlots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
         if(!Bows(hands[0], actor) && !Bows(hands[1], actor) || pose->Skeleton == null || scene.InCarryPose(actor) || !Crouches(actor)) return;
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));
         var unit = KissUnit(body, pose, count);
@@ -1025,14 +1025,14 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     /// <summary>Whether they crouch and kneel to a grab: each one's own setting - yours here, a pair's as they sent it.</summary>
     private bool Crouches(nint actor) {
         // (...an actor of yours, anyone posed in GPose: as their settings have it - yours, till they've their own)
-        var crouches = SelfActor() is { } me && me.Address == actor ? people.Mine.GrabCrouchOn : people.RemoteFor(actor) is { } pair ? pair.Crouching.GrabCrouch
+        var crouches = SelfActor() is { } me && me.Address == actor ? people.Mine.GrabCrouchOn : people.Pairs.For(actor) is { } pair ? pair.Crouching.GrabCrouch
             : (scene.IsActor(actor) || Client.IsGPosing) && people.SettingsFor(actor).GrabCrouchOn;
         return crouches && crouching.Level(actor) <= 0.001f && !Seated(actor) && !contacts.GposeNoCrouch();   // (down by hand - the crouch key: the legs are where the wheel has them, nothing worked out for a grab)
     }
 
     /// <summary>What each hand holds that's worth a crouch or a bow: its shoulder that near it. Whether one can't get there as the body is,
     /// one that has to go down for it, and how far up the others have to.</summary>
-    private unsafe HandsReach HeldSpots(nint actor, Body body, hkaPose* pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float unit,
+    private unsafe HandsReach HeldSpots(nint actor, Body body, hkaPose* pose, HandSlots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float unit,
         out bool need, out bool low, out float rise) {
         HandsReach held = default;
         (need, low, rise) = (false, false, 0f);
@@ -1067,7 +1067,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     /// <summary>Someone's hands on what they hold: if that's out of the arms' reach as they stand (low down, too far
     /// off), their legs take them to it - and their back bends the rest - before the arms are posed. Down on the knees,
     /// they stay down after, as after a kiss.</summary>
-    internal unsafe void HandsLegs(nint actor, Body body, hkaPose* pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
+    internal unsafe void HandsLegs(nint actor, Body body, hkaPose* pose, HandSlots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) {
         using var timing = time("hands: legs");
         if(pose->Skeleton == null || scene.InCarryPose(actor)) return;
         var crouches = Crouches(actor);

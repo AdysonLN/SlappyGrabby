@@ -6,6 +6,7 @@ using Dalamud.Interface;
 
 namespace GrabbySlappy;
 
+/// <summary>Draws the Sync tab's toolbar tiles, pair entry, and search controls, plus dev walking-with-pairs and relay settings.</summary>
 internal sealed class SyncToolbar(Settings config, ServerLink serverLink, OnlineCount onlineCount, AutoPairs autoPairs,
     PairRoster pairRoster, PairSounds pairSounds, Walker walker, PairListView lists, Func<Settings, bool> drawConsent) {
     private SyncEndpoint? draftEndpoint = serverLink.Endpoint;

@@ -5,11 +5,14 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
+/// <summary>Extracted hand or limb mesh triangles, wrist fade distances, and rest bone inverses for a ghost preview.</summary>
 internal sealed record GhostHandMesh(HandPoint[] Vertices, float[] WristDistances, int[] Indices, float FadeLength, string[] Bones, Matrix4x4[] RestUndo, float[]? Along = null);
+/// <summary>Posed bone matrices and root transform snapshot used to skin a ghost hand preview on a worker thread.</summary>
 internal sealed record GhostSkin(GhostHandMesh[] Meshes, Dictionary<string, Matrix4x4> Bones,
     Vector3 RootAt, Quaternion RootTurn, Vector3 RootScale, Matrix4x4 Delta, bool Cancelling);
 
 // (one worker at a time)
+/// <summary>Reusable per-worker buffers for posed vertices, remapped indices, and edge cuts during ghost mesh skinning.</summary>
 internal sealed class GhostScratch {
     public Vector3?[] Posed = Array.Empty<Vector3?>();
     public int[] Mapped = Array.Empty<int>();

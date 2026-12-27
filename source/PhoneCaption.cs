@@ -13,6 +13,7 @@ internal sealed class PhoneCaption(Settings config, Action save) {
     private bool on, typed;                // (there; being typed)
     private int focus;                     // (frames left to take the keyboard)
     private DateTime endedAt;
+    /// <summary>Region of the photo caption bar currently being dragged: body, top edge, or bottom edge.</summary>
     private enum Part { None, Bar, Top, Bottom }
     private Part hold;                     // (what of the bar the mouse has)
     private Vector2 pressAt;               // (where it took it)

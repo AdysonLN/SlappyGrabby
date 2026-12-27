@@ -13,6 +13,7 @@ internal static class CarryData {
     /// <summary>The finger joints of a hand that holds on (each: against its hand; the left hand's and the right hand's as they are).</summary>
     internal static readonly string[] Fingers = { "j_hito_a", "j_hito_b", "iv_hito_c", "j_naka_a", "j_naka_b", "iv_naka_c", "j_kusu_a", "j_kusu_b", "iv_kusu_c", "j_ko_a", "j_ko_b", "iv_ko_c", "j_oya_a", "j_oya_b" };
 
+    /// <summary>Joint rotations, hip offsets, and hand contact anchors for one carry style at a given size ratio.</summary>
     internal sealed class Pose {
         public Vector3 Hips;               // the carried one's hips from the carrier's (carrier axes: X left, Y up, Z forward; metres on a carrier whose hips stand CarrierHipsHigh)
         public Quaternion HipsTurn;        // ...and the carried body's whole turn against the carrier

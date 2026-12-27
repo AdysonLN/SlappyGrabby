@@ -963,7 +963,7 @@ internal sealed partial class Arms(ArmNeeds needs, SkinNow skinNow) {
 
     /// <summary>How your upper body is leant this frame for your hands on someone, or on your own legs; back up once none is.</summary>
     /// <param name="on">It may. (A hand of yours on a table, a wall: not then, your body stays as it leans on that.)</param>
-    internal TrunkLean ArmTrunkNow(Holds.Slots set, nint actor, bool on, float dt) {
+    internal TrunkLean ArmTrunkNow(HandSlots set, nint actor, bool on, float dt) {
         var trunk = armTrunk;
         if(trunk.Frame < renderFrame - 2) {   // (a kiss, GPose: not posed here meanwhile)
             trunk.GiveUp();

@@ -4,6 +4,7 @@ using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
 
+/// <summary>Inspects a character's currently playing ActionTimeline and Penumbra animation path and builds timeline groups.</summary>
 internal sealed class Playing {
     internal const float TimelineFps = 30f;
     private readonly Dictionary<(nint, string), (double At, string File)> timelineResolved = ByAddress.Map<(nint, string), (double At, string File)>(k => k.Item1);

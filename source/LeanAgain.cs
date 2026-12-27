@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 // A hand that lay on something and was wanted for a moment - a lighter, a pack, a spoon, a bottle to pour from, a slap: back to the same spot once that's gone.
 internal sealed class LeanAgain(Leans leans, Props props, Toybox toybox, Holds holds, PropHands propHands, PropDoings propDoings,
     StandingBody standing, SlapBack slapBack, Phone phone) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>What it was on, and - a cup that stands there - how it had that.</summary>
     private sealed record LeanWas(LeanHand On, Vector3 At, double Since, Func<bool>? ReturnToGlass);

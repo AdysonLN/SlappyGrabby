@@ -6,6 +6,7 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
+/// <summary>Synced state, timing, and local actor preview info for an invited or playing duo emote.</summary>
 internal sealed record DuoState(string Peer, int Token, DuoKind Kind, DuoStage Stage, long At, int Play, bool Face)
 {
     internal sealed record ActorPreview(nint Initiator, ActorOne Actor, DuoState Reply);
@@ -22,11 +23,14 @@ internal sealed record DuoState(string Peer, int Token, DuoKind Kind, DuoStage S
     internal void MissedPose(string problem) => startProblem = problem;
 }
 
+/// <summary>Two-player synced hand and social emotes such as high five, handshake, rock paper scissors, and mirror.</summary>
 internal enum DuoKind { HighFive, Shake, Rps, Bump, Pinky, Heart, Double, Kiss, Secret, Thumb, Forehead, Clap, Mirror }
+/// <summary>Handshake lifecycle stage of a synced duo emote: invited, joined, playing, or declined.</summary>
 internal enum DuoStage { Invite, Joined, Playing, Declined }
 
-internal sealed partial class PairEmotes(Settings settings, Leaning leaning, PairRoster roster, Dictionary<string, RemotePlayer> remotes, SignSelection signs,
-    Holds holds, Fight fight, Actors actors, Phone phone, Func<nint, string> nameOf, PairEmotes.Consent consent)
+/// <summary>Coordinates synced two-player emotes, invitations, consent prompts, previews, and per-frame arm posing.</summary>
+internal sealed partial class PairEmotes(Settings settings, Leaning leaning, PairRoster roster, Pairs pairs, SignSelection signs,
+    Holds holds, Fight fight, Actors actors, Phone phone, PairEmotes.Consent consent)
 {
     internal delegate ConsentChoice Prompt(string id, RemotePlayer remote, string name, string message, int token, Action? extra);
     internal sealed class Consent
@@ -123,7 +127,7 @@ internal sealed partial class PairEmotes(Settings settings, Leaning leaning, Pai
     private RemotePlayer? DuoOffer()
     {
         if (DuoOn || roster.Uid.Length == 0 || !settings.Enabled || Busy()) return null;
-        foreach (var r in remotes.Values)
+        foreach (var r in pairs.All)
             if (r.Emote.Duo is { Stage: DuoStage.Invite } invite && invite.Peer == roster.Uid &&
                 invite.Token != r.Emote.AnsweredDuoToken && DuoNow - invite.At < 15000 &&
                 !(duoRefused.TryGetValue(r.Uid, out var until) && Environment.TickCount64 < until) &&
@@ -148,7 +152,7 @@ internal sealed partial class PairEmotes(Settings settings, Leaning leaning, Pai
                 ReplyDuo(from, ask, true);
                 return;
             }
-            var name = nameOf(from.BoundActor);
+            var name = pairs.NameOf(from.BoundActor);
             var answer = consent.Ask("duo", from, name, $"invites you to {DuoNames[(int)ask.Kind]}.",
                 ask.Token, ask.Kind == DuoKind.Rps ? PlayChoice : null);
             if (answer == ConsentChoice.Pending) return;
@@ -182,7 +186,7 @@ internal sealed partial class PairEmotes(Settings settings, Leaning leaning, Pai
             else if (now - s.At > Duration(s.Kind) * 1000) End("");
             return;
         }
-        if (!remotes.TryGetValue(s.Peer, out var peer) || !NearDuo(peer) || Busy() || roster.Uid.Length == 0)
+        if (!pairs.ByCode.TryGetValue(s.Peer, out var peer) || !NearDuo(peer) || Busy() || roster.Uid.Length == 0)
         {
             End("Pair unavailable, out of range or busy."); return;
         }
@@ -236,7 +240,7 @@ internal sealed partial class PairEmotes(Settings settings, Leaning leaning, Pai
         {
             var label = DuoNames[(int)s.Kind];
             var other = s.Preview?.Reply;
-            if (other == null && remotes.TryGetValue(s.Peer, out var r) && SameDuo(s, r.Emote.Duo, roster.Uid)) other = r.Emote.Duo;
+            if (other == null && pairs.ByCode.TryGetValue(s.Peer, out var r) && SameDuo(s, r.Emote.Duo, roster.Uid)) other = r.Emote.Duo;
             if (other != null)
             {
                 var start = s.Stage == DuoStage.Playing ? s : other;
@@ -282,12 +286,12 @@ internal sealed partial class PairEmotes(Settings settings, Leaning leaning, Pai
         var actor = duoActor;
         RemotePlayer? partner = null;
         if (actor == null)
-            foreach (var r in remotes.Values)
+            foreach (var r in pairs.All)
                 if (NearDuo(r) && (r.Uid == duoPeer || (duoPeer == null && r.Owner == Targets.Target?.Address))) partner = r;
         if (duoPeer == null && actor == null && partner == null)
             actor = actors.OfMine(Targets.Target?.Address ?? 0) ?? actors.Picked() ?? (shown.Length == 1 ? shown[0] : null);
         ImGui.SetNextItemWidth(size.X * 2 + ImGui.GetStyle().ItemSpacing.X);
-        var name = actor != null ? "Actor • " + actor.Label : partner == null ? "Choose pair or actor" : nameOf(partner.Owner);
+        var name = actor != null ? "Actor • " + actor.Label : partner == null ? "Choose pair or actor" : pairs.NameOf(partner.Owner);
         if (ImGui.BeginCombo("##duowho", name))
         {
             foreach (var a in shown)
@@ -295,7 +299,7 @@ internal sealed partial class PairEmotes(Settings settings, Leaning leaning, Pai
                 {
                     duoPeer = null; partner = null; duoActor = actor = a; duoNote = "";
                 }
-            foreach (var r in remotes.Values) if (NearDuo(r) && ImGui.Selectable(nameOf(r.Owner) + "##" + r.Uid, r == partner))
+            foreach (var r in pairs.All) if (NearDuo(r) && ImGui.Selectable(pairs.NameOf(r.Owner) + "##" + r.Uid, r == partner))
             {
                 duoActor = actor = null; duoPeer = r.Uid; partner = r; duoNote = "";
             }

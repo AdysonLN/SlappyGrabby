@@ -9,6 +9,7 @@ using static GrabbySlappy.Look;
 
 namespace GrabbySlappy;
 
+/// <summary>Draws DPS depth-range markers, the speed slider, and spot tiles with their body-part picker popup.</summary>
 internal sealed class DpsButtons(Settings config, DpsSession dps, DpsCommands dpsCommands, GrabTits grabTits,
     HandDpsEdit handDpsEdit, Action<float> setSpeed) {
     // (each depth bar's last two seconds: how shallow and how deep it went - marks on the bar to set things by)
@@ -143,6 +144,7 @@ internal sealed class DpsButtons(Settings config, DpsSession dps, DpsCommands dp
     }
 }
 
+/// <summary>Draws the DPS window body showing active interactions, give/receive role toggles, and settings sections.</summary>
 internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons buttons, KeyBindings bindings,
     DpsPick dpsPick, TestToy testToy, DpsRates dpsRates, DpsCommands dpsCommands, ClimaxHearts hearts,
     Toybox toybox, Window toyboxWindow, DpsPosePage dpsPosePage, LineUps lineUps, DpsProfiles dpsProfiles,
@@ -213,7 +215,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
         internal Action? Cog { get; init; }
     }
 
-    internal sealed class Now(Settings config, Scene scene, DpsSession dps, DpsSession.People people,
+    internal sealed class Now(Settings config, Scene scene, DpsSession dps, Pairs pairs,
         DpsActors dpsActors, PosedDps posedDps, DpsCommands dpsCommands, DpsRates dpsRates, Climaxes climaxes,
         TestToy testToy, GrabTits grabTits, ToyRemote toyRemote, Carrying carrying, Holds holds, HoldPoses holdPoses,
         Leashes leashes, Action save) {
@@ -251,7 +253,7 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
                 if(DpsLink.Hand(which)) {
                     var hand = which - DpsLeftHand;
                     var speed = on == me ? (config.HandStrokes is { Length: 2 } strokes ? strokes[hand].Speed : 0f)
-                        : people.RemoteFor(on)?.Hands[hand] is { Stroking: true } held ? held.Grip.StrokeSpeed : 0f;
+                        : pairs.For(on)?.Hands[hand] is { Stroking: true } held ? held.Grip.StrokeSpeed : 0f;
                     // (fingering her, not stroking: said so)
                     rows.Add(new(who, giving ? Amber : DpsPink, which, sw, fingers ? (speed > 0 ? $"fingering {speed:0} / min" : "fingering") : speed > 0 ? $"{speed:0} / min" : "stroking", null, () => dpsCommands.DpsEnd(f, o, w),
                         dpsRates.RateSlides(on, hand) ? (on, hand) : null, fingers ? "fingering " : string.Empty));

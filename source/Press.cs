@@ -4,6 +4,7 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
+/// <summary>Tracks an active mouse press for grabbing, sliding on skin, group mirroring, or approaching a target.</summary>
 internal sealed class Press {
     public Target Target;
     public Vector2 StartMouse;

@@ -25,6 +25,7 @@ internal sealed partial class Signs {
     }
 }
 
+/// <summary>Sampled facial expression, gaze, lip, and tongue weights driven by a raised hand sign or RP prop.</summary>
 internal readonly record struct SignExpression(Gesture Kind, float Weight, float Yaw, float Up,
     float Lids, float Smile, float Open, float Clearance, float Reach, float Curl, float Side) {
     public float PullLeft { get; init; }

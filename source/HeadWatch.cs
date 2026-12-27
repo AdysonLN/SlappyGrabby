@@ -141,7 +141,7 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
         oral.ReadRuns(runs);
         foreach(var run in runs) {
             if(run.On != actor) continue;
-            said.Append(FormattableString.Invariant($"{(run.Lick ? run.Rim ? "rim" : "lick" : "bob")} of {people.NameOf(run.From)}: w {run.Weight:0.00} phase {run.Phase:0.00}"));
+            said.Append(FormattableString.Invariant($"{(run.Lick ? run.Rim ? "rim" : "lick" : "bob")} of {people.Pairs.NameOf(run.From)}: w {run.Weight:0.00} phase {run.Phase:0.00}"));
             if(run.Frame != renderFrame) said.Append(" (not going)");
             if(run.Kneel) said.Append(" knelt");
             if(MathF.Abs(run.Pace - 1f) > 0.005f) said.Append(FormattableString.Invariant($" pace {run.Pace:0.00}"));

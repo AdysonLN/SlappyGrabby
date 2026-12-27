@@ -15,7 +15,7 @@ internal sealed partial class Holds {
         bool On(HandHold? hand) => hand is { GoesBack: false, Slap: false, Finger: false } && hand.Actor == actor && hand.Zone == zone;
         for(var s = 0; s < 2; s++) if(On(handsOwn[s]) || On(preGposeHands[s])) return true;
         try {
-            foreach(var pair in pairs)
+            foreach(var pair in pairs.All)
                 if((On(pair.Hands[0]) || On(pair.Hands[1])) && Presence.Has(pair.Owner)) return true;
             foreach(var (owner, set) in gposeHands)
                 if((On(set[0]) || On(set[1])) && Presence.Has(owner)) return true;

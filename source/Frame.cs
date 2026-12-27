@@ -65,7 +65,7 @@ public sealed partial class Plugin {
                 new("hands before", () => {   // (each frame, also while the hands themselves are left out)
                     held.Begin();
                     strokeFollow.Clear();
-                    mouthHands.Forget();
+                    liveHands.ForgetWaiting();
                     phonePoser.ForgetPhoneHands();
                     handFrame.ClearPosed();
                 }),
@@ -84,7 +84,7 @@ public sealed partial class Plugin {
                 new("carried weapons", weaponFollow.HideCarried),
                 new("trace: carry", () => { jitterWatch.LegTrace("carry"); headWatch.Trace("carry"); }),
                 new("kiss: pose", kissFrame.Apply),
-                new("trace: kiss", () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("pet"); }),
+                new("trace: kiss", () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("kiss"); }),
                 new("dangle", () => dangles.ApplyDangle(false, config, balloons)),
                 new("limits", armsHeldBack.Apply),
                 new("tipsy late", standing.PoseLate),

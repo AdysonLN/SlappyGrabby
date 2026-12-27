@@ -5,12 +5,17 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Ape.Posing;
 
 namespace SlappyProps;
 
+/// <summary>Which hand of a character holds or uses an RP prop.</summary>
 public enum Hand { Left, Right }
+/// <summary>Actions a character can perform with an RP prop in the prop scene.</summary>
 public enum Use { Pour, Sip, Finish, Puff, Shake, Present, Reveal, Smell, Talk, Interview, Film, Photo, Brush, Apply, CheckMirror, Tug, PutDown, LightUp, ToLips, TakeOut, Flick, TakeOne, Uncap, Recap, TakeFrom, Snip, Strike, ShakeOut, Tap, StubOut, RestOn, Taste, Kindle, HangUp, Stir, Dress, Bite, Eat, Play, Curl, Press, Fan, Wipe, Sling, Scarf, TakeOff, HandOver, LightFor, Catch, Toss, Read, Leaf, LeafBack, Blow, Throw, Dribble, Juggle, Feed }
+/// <summary>Cross-actor prop operations that require pair permission from the host.</summary>
 public enum Access { PourInto, Receive, PickUp, Interview, Light, Feed }
+/// <summary>Position and rotation of a prop or body socket in the prop scene.</summary>
 public readonly record struct Pose(Vector3 At, Quaternion Turn)
 {
     public Vector3 Axis(Vector3 axis)=>Vector3.Transform(axis,Turn);
@@ -24,12 +29,17 @@ public readonly record struct ActorPose(Pose Lips,Vector3 LeftGrip,Vector3 Right
     public Vector3 Grip(Hand side)=>side==Hand.Left?LeftGrip:RightGrip;
     public Vector3 Shoulder(Hand side)=>side==Hand.Left?LeftShoulder:RightShoulder;
 }
+/// <summary>Facial expression and gaze weights emitted by the prop scene for one actor.</summary>
 public readonly record struct FaceCue(long Actor,Use Action,float Mouth,float Pucker,float Swallow,float Inhale,float Exhale,float Lids=0,float Smile=0,float Show=1,float Back=0,
     Vector3 Look=default,float Looks=0,float Round=0);     // (Look: what they've their eyes on, off the middle of the shoulders, the chest's frame; how much. Round: the lips round something so thick, half of it, metres)
+/// <summary>Unique identifier for one active prop effect channel, serial, and cycle.</summary>
 public readonly record struct FxKey(long Item,long Serial,int Cycle,string Channel);
+/// <summary>One active prop visual or sound effect cue with its age in seconds.</summary>
 public readonly record struct Effect(FxKey Key,Cue Cue,float AgeSeconds);
+/// <summary>Command asking the prop scene to start an actor's action on a prop.</summary>
 public readonly record struct Request(long Actor,long Item,Use Action,long Target=0,float Ml=0,bool Amber=true,long Interviewee=0,Hand Into=Hand.Right,bool Fast=false,bool Hold=false,Top Top=Top.None,bool Sure=false,DragSaid Drag=default);     // (Sure: a pair's, who got there whatever it looks like from here. Fast: gulped down, poured quickly, a cap flicked off. Hold: a pour that goes on till it's let go of)
 
+/// <summary>Live runtime state of one RP prop instance, including its owner, fill, heat, and pose.</summary>
 public sealed partial class Prop
 {
     internal Prop(long id,string type,PropRig rig,long owner,Hand hand,float size,float fill)
@@ -200,8 +210,8 @@ public sealed partial class Prop
     public Quaternion? Lies {get;internal set;}                 // (put down some other way than on its foot: fallen, thrown - RpTumble.cs)
     public Part[] Parts {get;}
     // ---- (RpGym.cs)
-    public ArmAt? Arm {get;internal set;}                       // the whole arm that has it, if the scene has that worked out
-    internal ArmAt? PosedFrom;internal double PosedAt=-9;       // (over from another pose: how it was, since when)
+    public ArmSample? Arm {get;internal set;}                       // the whole arm that has it, if the scene has that worked out
+    internal ArmSample? PosedFrom;internal double PosedAt=-9;       // (over from another pose: how it was, since when)
     public float Spread {get;internal set;}                     // a fan: how far open
     internal bool SpreadKnown,Fanning,FaceSeen;internal Vector3 FaceOff;
     public int Worn {get;internal set;}                         // a towel in no hand: over the left shoulder, the right one, round the neck
@@ -491,7 +501,7 @@ public sealed partial class PropScene
         if(p.Held is {} held){p.Grip=new(a.Shoulder(p.Side.Value)+Vector3.Transform(held.At,chest),Quaternion.Normalize(chest*held.Turn));return;}
         var turn=Facing(Vector3.Transform(Z,chest));
         if(TwoHands.Idle.TryGetValue(p.Type,out var idle)){p.Grip=new(a.Grip(p.Side.Value),Quaternion.Normalize(turn*Mir(p.ByIt>0&&p.Rig.Kind=="food"?Rot(Y,.55f*Smooth(p.ByIt))*idle.Turn:idle.Turn,Sign(p.Side))));return;}   // (out to the side, past a box: its far end no longer across them)
-        p.Grip=new(a.Grip(p.Side.Value),p.Rig.Kind=="smoke"?SmokeRest(p,turn):p.Rig.Kind=="crate"?turn*Rot(Y,MathF.PI/2)*Upright:p.Rig.Kind=="pistol"?turn*PistolTurn(p.Pose,Sign(p.Side)):p.Rig.Kind=="purse"?turn*Rot(X,p.Rig.Lugs.Length==1?-.36f:0)*Rot(Y,Sign(p.Side)*MathF.PI/2)*Upright:p.Rig.Kind=="match"?turn*FromTo(new Vector3(Sign(p.Side)*-.18f,.93f,.32f)):p.Rig.Kind=="hose"?turn*FromTo(new Vector3(Sign(p.Side)*.30f,-.62f,.72f)):p.Type=="rp_mirror"?turn*Rot(Y,MathF.PI)*Upright:turn*Upright);
+        p.Grip=new(a.Grip(p.Side.Value),p.Rig.Kind=="smoke"?SmokeRest(p,turn):p.Rig.Kind=="crate"?turn*Rot(Y,MathF.PI/2)*Upright:p.Rig.Kind=="pistol"?turn*PistolTurn(p.Pose,Sign(p.Side)):p.Rig.Kind=="purse"?turn*Rot(X,p.Rig.Lugs.Length==1?-.36f:0)*Rot(Y,Sign(p.Side)*MathF.PI/2)*Upright:p.Rig.Kind=="match"?turn*TwoBone.Between(Z,new Vector3(Sign(p.Side)*-.18f,.93f,.32f)):p.Rig.Kind=="hose"?turn*TwoBone.Between(Z,new Vector3(Sign(p.Side)*.30f,-.62f,.72f)):p.Type=="rp_mirror"?turn*Rot(Y,MathF.PI)*Upright:turn*Upright);
     }
     // (stopped half way open, or with its cap off: shut from there, not shut at once)
     const float Mends=.30f;

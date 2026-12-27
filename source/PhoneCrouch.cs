@@ -27,7 +27,7 @@ internal sealed partial class PhonePoser {
     private bool PhoneLate(nint who) => InCarry(who) || PhoneBodyTaken(who);
 
     /// <summary>The hands take the legs to what they hold themselves, before the phone (KissLegs.cs: HandsLegs).</summary>
-    private bool HandsHaveLegs(nint who, Holds.Slots? set) {
+    private bool HandsHaveLegs(nint who, HandSlots? set) {
         if(set == null || mouthHands.WaitsFor(who, set)) return false;
         var holds = false;
         foreach(var h in set) {
@@ -43,7 +43,7 @@ internal sealed partial class PhonePoser {
         phoneHolders.Clear();
         foreach(var who in phoneBodies.Holders) phoneHolders.Add(who);
         if(phone.IsOut && SelfActor() is { } me) phoneHolders.Add(me.Address);
-        foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.Phone.PhoneUp) phoneHolders.Add(remote.Owner);
+        foreach(var remote in pairs.All) if(remote.Owner != 0 && remote.Phone.PhoneUp) phoneHolders.Add(remote.Owner);
         foreach(var who in phoneHolders) {
             if(!ObjectAlive(who) || PhoneLate(who)) continue;
             crouching.FirstIfDown(who);

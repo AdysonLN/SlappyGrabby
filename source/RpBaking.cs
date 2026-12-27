@@ -48,6 +48,7 @@ internal sealed partial class PlainModels(Settings config, Props props, PropPack
     internal void Released(nint model) => rpBakedModels.Remove(model);
 }
 
+/// <summary>Parses and formats baked static-model look keys for stationary RP props.</summary>
 internal static class PlainLooks {
     internal static bool RpIsBake(string look) => SkinPart(look).IndexOf("_b", StringComparison.Ordinal) > 0;
     /// <summary>The look it was made of.</summary>

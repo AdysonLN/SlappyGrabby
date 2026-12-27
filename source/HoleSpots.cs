@@ -6,12 +6,12 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 namespace GrabbySlappy;
 
 /// <summary>DPS: where somebody's spot is, as they're posed now, and the way in. It only answers.</summary>
-internal sealed class HoleSpots(Dictionary<string, RemotePlayer> remotes, MeasuredSpots measuredSpots, OpenMouths openMouths, HoleSpots.Others others) {
+internal sealed class HoleSpots(Pairs pairs, MeasuredSpots measuredSpots, OpenMouths openMouths, HoleSpots.Others others) {
     /// <summary>What it asks: whose a spot is, and how their breasts are.</summary>
     /// <param name="Own">One of an actor's with settings of its own. Null: it has none.</param>
     /// <param name="AsYours">An actor of yours, or your copy.</param>
     /// <param name="Depth">How much deeper in between the breasts their owner set it, m.</param>
-    internal sealed record Others(Func<nint, int, DpsHole?> Own, Func<nint, bool> AsYours, Func<int, DpsHole> Yours, Func<nint, string> Name, Cleavage Cleavage, Func<nint, float> Depth);
+    internal sealed record Others(Func<nint, int, DpsHole?> Own, Func<nint, bool> AsYours, Func<int, DpsHole> Yours, Cleavage Cleavage, Func<nint, float> Depth);
     internal unsafe delegate bool Cleavage(nint actor, Body body, hkaPose* pose, Vector3 chestAt, Quaternion chestTurn, out Vector3 at);
 
     /// <summary>Whose spot that is: yours on your own character (and its GPose copy), a pair's as they've set theirs up,
@@ -22,10 +22,10 @@ internal sealed class HoleSpots(Dictionary<string, RemotePlayer> remotes, Measur
         // (GPose: an actor with settings of its own - its own spots)
         if(others.Own(actor, which) is { } own) return own;
         if(others.AsYours(actor)) return others.Yours(which);   // (an actor of yours, your copy, with none of its own: as yours)
-        var name = others.Name(actor);
+        var name = pairs.NameOf(actor);
         if(Objects.LocalPlayer is { } self && (actor == self.Address || name == self.Name.TextValue)) return others.Yours(which);
-        foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && remote.Dps.Holes[which] is { Set: true } theirs && others.Name(remote.Owner) == name) return theirs;
+        foreach(var remote in pairs.All)
+            if(remote.Owner != 0 && remote.Dps.Holes[which] is { Set: true } theirs && pairs.NameOf(remote.Owner) == name) return theirs;
         return dpsDefaults[which];
     }
 

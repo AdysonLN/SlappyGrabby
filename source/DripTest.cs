@@ -5,15 +5,11 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-// The drip test (Test Toy settings): a click and it drips out of the spot picked - on your screen only. One stand-in of
-// the plugin's own (LeashFiles/m8146b0001_drip.mdl, on the leash's skeleton) carries three sets of pieces, each its own
-// bones: a drip on two (its head stays at the opening, its tail hangs and runs down), a drop on one, a puddle on one.
-// Each set goes round: tucked away inside - out at the opening - hangs, longer and thinner - lets go of a drop - the drop
-// falls to the floor (the game's own ground, as the chains find it) - a puddle there that spreads, then sinks away -
-// and back inside, waiting. Nothing sticks to the skin yet: the test is the look - the pieces, the material, the motion.
+// Hole drips: animates cum dripping from an opening into hanging drops and floor puddles on its own stand-in.
+// Runs for filled holes, floods, pull-outs, manual tests, and synced pairs.
 internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots holeSpots, Scene scene, Names names,
     FluidLooks fluidLooks, Puddles puddles, Strings strings, PropModels propModels,
-    Func<nint, bool> isActor, Func<nint, RemotePlayer?> remoteFor) {
+    Func<nint, bool> isActor, Pairs pairs) {
     internal const string DripType = "drip";
     private string DripLook => LookKey(DripType, "silver", whose.Yours().CumColor);
 
@@ -305,7 +301,7 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
         foreach(var (from, on, which, _) in scene.Dps) {
             if(from != giver || on == giver || which is not (0 or 1) || (on == me && !Client.IsGPosing)) continue;   // (GPose: whoever's yours as posed too - kept by actor)
             if(Client.IsGPosing || isActor(on)) gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;   // (an actor of yours, out of GPose: kept the same way)
-            else if(remoteFor(on) != null) continue;
+            else if(pairs.For(on) != null) continue;
             FillDripStart(on, which);
             Log.Event("fill", $"{names.Who(on)}: hole {which} filled");
         }

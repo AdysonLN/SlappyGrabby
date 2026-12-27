@@ -7,11 +7,13 @@ using SlappyProps;
 
 namespace GrabbySlappy;
 
+/// <summary>Which secondary radial submenu is currently fanned out from a prop bubble.</summary>
 internal enum BubbleOut { None, Held, Colour, Tops }
 
 /// <summary>One little one. Off: why it can't now. Out: what fans out of it.</summary>
 internal readonly record struct BubbleButton(string Name, FontAwesomeIcon Icon, string Glass = "cum_base", string Off = "", Action? Tap = null, Action? Hold = null, BubbleOut Out = BubbleOut.None, bool On = false, bool Cog = false, bool With = false);
 
+/// <summary>UI state, slot, animation timers, and fill color for one floating prop action bubble.</summary>
 internal sealed class PropBubble {
     public long Id;
     public int Slot;                                   // (0 the left hand, 1 the lips, 2 the right hand)
@@ -679,6 +681,7 @@ internal sealed class PropBubbles(Settings config, Props props, PropDoings propD
     }
 }
 
+/// <summary>Drawing helpers, timing defaults, and color brightening for floating prop bubbles and glass pills.</summary>
 internal static class BubbleArt {
     internal const float BubbleSmall = 34;
     // (how big they start, 1 on the slider)

@@ -12,6 +12,7 @@ internal readonly record struct LeashTune(float NippleOut, float CrotchOut, floa
     internal static readonly LeashTune DefaultTune = new(0.006f, 0.03f, 0f, 0.12f, 1f, 0.003f, 1.5f);
 }
 
+/// <summary>Resolves world attachment points for collars, nipple clamps, cuffs, plugs, rings, and minions on character bodies.</summary>
 internal sealed class LeashPoints(ActorSettings whose, SkinNow skinNow, MeasuredSpots measuredSpots, CreatureSkins creatures) {
     private Settings config => whose.Yours();
 
@@ -279,12 +280,6 @@ internal sealed class LeashPoints(ActorSettings whose, SkinNow skinNow, Measured
         point = rootAt + Vector3.Transform(hand.ModelPoint(new(config.LeashGripAlong, config.LeashGripOut, -config.LeashGripSide)) * rootScale, rootTurn);
         strapWay = SafeNormal(Vector3.Transform(Vector3.Cross(normal, fingers), rootTurn), Vector3.UnitX);
         return float.IsFinite(point.X);
-    }
-
-    /// <summary>The turn taking the axes X, Y, Z onto these three (orthonormal) ones.</summary>
-    internal static Quaternion Basis(Vector3 x, Vector3 y, Vector3 z) {
-        var m = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
-        return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(m));
     }
 
     // A player's or a minion's skin: indices last only as long as that very cloud. Clamps search just the left breast,

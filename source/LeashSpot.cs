@@ -13,6 +13,7 @@ internal sealed class SkinSpotPicker(CreatureSkins creatures, SkinSpotPicker.Poi
     internal delegate bool Points(nint actor, SkinCloud cloud, List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> output,
         ZoneKind? only = null, ZoneKind? also = null, List<SkinVertex>? which = null, Func<SkinVertex, bool>? keep = null);
 
+    /// <summary>Surface category being picked for leash attachment: character body, nipple clamps, or minion.</summary>
     internal enum Part { Body, Clamps, Minion }
     internal readonly record struct Hit(nint Actor, LeashLine? Line, Vector2 Dot, Vector3 Rest, SkinCloud? Cloud, SkinVertex? Vertex);
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> points = new();
@@ -292,7 +293,7 @@ internal sealed partial class LeashMouse {
                 Leashes.WheelClip(line, io.MouseWheel);
                 cameraZoom.Turned();
             }
-            var label = $"{NameOf(line.Actor)}'s clip: {line.SpotOut * 100:0} cm out  (Ctrl + wheel)";
+            var label = $"{pairs.NameOf(line.Actor)}'s clip: {line.SpotOut * 100:0} cm out  (Ctrl + wheel)";
             var labelAt = mouse + new Vector2(16, -18) * UiScale;
             ImGui.GetForegroundDrawList().AddText(labelAt + new Vector2(1, 1), 0xE0000000, label);
             ImGui.GetForegroundDrawList().AddText(labelAt, 0xFFFFFFFF, label);

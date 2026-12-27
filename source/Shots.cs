@@ -5,6 +5,7 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
+/// <summary>Runtime state of one flying, floor-settled, skin-stuck, or kept cum projectile piece.</summary>
 internal sealed class ShotPiece {
     public int Stage;              // (0 free, 1 flying, 2 on the floor, 3 soaking away, 4 on someone's skin, 5 fading off it, 6 kept - CumKeep.cs)
     public nint OnActor;           // (on skin: whose, which of their skin points - and which way it lies, their model space)
@@ -20,6 +21,7 @@ internal sealed class ShotPiece {
     public nint From;              // (whose it is - shot out of whose tip)
 }
 
+/// <summary>Simulates and renders cum shot projectiles and multi-point strands emitted during climaxes for you and nearby pairs.</summary>
 internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictionary<string, RemotePlayer> remotes, CumGroup cumGroup,
     FluidLooks fluidLooks, KeptFluid keptFluid, FloorDebug floorDebug, ShotHits hits, CumAim cumAim, CumEyes eyes, PropModels propModels, Shots.Needs needs) {
     internal sealed class Needs {

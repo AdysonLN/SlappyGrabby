@@ -11,9 +11,8 @@ using System.Threading.Tasks;
 
 namespace GrabbySlappy;
 
-/// <summary>Someone you added by their sync code.</summary>
-[Serializable]
 /// <summary>Your choices for one auto pair (by their character - kept for next time you meet).</summary>
+[Serializable]
 public sealed class AutoPairPref {
     public Settings.EmotePolicy? PairEmotes, AnimSync;
     public string Ident = string.Empty;  // their character's hash
@@ -45,21 +44,24 @@ public sealed class CodePin {
     public DateTime Seen;
 }
 
+/// <summary>Someone you added by their sync code.</summary>
+[Serializable]
 public sealed class SyncPair {
     public Settings.EmotePolicy? PairEmotes, AnimSync;
     public string Uid = string.Empty;
     public string Note = string.Empty;
     public bool HandsOk;                 // whitelisted for walking hand in hand (your yes - they still give theirs)
-    public bool LeashOk;
+    public bool LeashOk;                 // whitelisted to put you on their leashes (yours only - not both ways)
     public bool LewdOk;                  // (carrying you, their leashes: the 18+ ways too, no asking - ConsentRules.cs)
     public bool KissOk;                  // whitelisted to kiss you (no asking)
     public bool CarryOk;                 // whitelisted to pick you up and carry you (no asking)
     public bool TouchOk = true;          // their grabs and slaps on you are shown (off: not)
     public bool UndressOk;               // they can take your clothes off (the undress key) without you being asked
     public bool DpsOk;                   // DPS with you (their /slappy pussy | butthole | mouth) without you being asked
-    public bool Paused;                  // paused: not paired for now (the server isn't told about them) - kept in the list                 // whitelisted to put you on their leashes (yours only - not both ways)
+    public bool Paused;                  // paused: not paired for now (the server isn't told about them) - kept in the list
 }
 
+/// <summary>Validates, cleans, and formats sync codes and computes local character content IDs and ident hashes.</summary>
 internal static class SyncCodes {
     /// <summary>The character logged in (its content id - the same across renames / world visits); 0: none.</summary>
     internal static unsafe ulong LocalCharacterId() {
@@ -94,12 +96,14 @@ internal static class SyncCodes {
     }
 }
 
+/// <summary>Online presence, character ident, zone, and Plappy readiness reported by the sync server for one peer.</summary>
 internal sealed class PeerInfo {
     public bool Online;
     public string Ident = string.Empty, Zone = string.Empty;
     public bool AnimReady;   // (a plugin like Plappy runs there - kept here: a remote is dropped with each new body, and their next state may be 30 s off - AnimSync.cs)
 }
 
+/// <summary>Relationship level granting sync access to a peer: none, direct pair, or nearby auto-pair.</summary>
 internal enum PairAccess { None, Direct, Auto }
 
 internal sealed partial class PairRoster(Settings config, AutoPairs autoPairs, Pairs pairs) {
@@ -303,7 +307,7 @@ internal sealed partial class KnownCodes {
             return string.Empty;
         }
         // (only one around you, or known as theirs: made-up ones don't fill this)
-        if(byIdent.ContainsKey(ident) || pin?.Uid == uid) {
+        if(pairs.ByIdent.ContainsKey(ident) || pin?.Uid == uid) {
             if(pinActive.Count > 3000) pinActive.Clear();
             pinActive[ident] = (uid, now);
         }
@@ -314,7 +318,7 @@ internal sealed partial class KnownCodes {
     /// <summary>A character written down as this code's: only one really around you - a made-up one never is - and only so
     /// many new ones a code (else one pair could fill the list, and push the real ones out).</summary>
     private void PinHere(string uid, string ident) {
-        if(ident.Length == 0 || !byIdent.ContainsKey(ident)) return;
+        if(ident.Length == 0 || !pairs.ByIdent.ContainsKey(ident)) return;
         var now = DateTime.UtcNow;
         var known = mainConfig.CodePins.TryGetValue(ident, out var pin) && pin.Uid == uid;
         if(known && (now - pin!.Seen).TotalDays <= 1) return;
@@ -387,7 +391,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
 
     /// <summary>Your state, if there's something new in it or its time has come.</summary>
     /// <returns>It went out.</returns>
-    private bool SendState(Holds.Slots hands) => Active && roster.Uid.Length > 0 && stateOut.Send((hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing));
+    private bool SendState(HandSlots hands) => Active && roster.Uid.Length > 0 && stateOut.Send((hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing));
 
     private SyncClient? ConnectSync() {
         // (the code is the character's: none logged in - not connected; another one - their own code and pairs)
@@ -693,6 +697,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
 
 // ------------------------------------------------------------------ the connection (its own thread)
 
+/// <summary>Maintains the background WebSocket connection, reconnect backoff, and message queues for the sync server.</summary>
 internal sealed class SyncClient : IDisposable {
     private volatile string status = "Connecting...";
     private readonly ConcurrentQueue<string> inbox = new();

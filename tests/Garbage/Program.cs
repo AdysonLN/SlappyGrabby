@@ -176,6 +176,9 @@ internal static class Program {
         foreach(var (type, i) in new[] { "rp_highball", "rp_cup", "rp_can_cola", "rp_whiskey", "rp_lighter", "rp_ashtray" }.Select((t, i) => (t, i)))
             put.Invoke(scene, [Convert.ToInt64(Of(Of(Taken(-1, type), "P"), "Id")), at + new Vector3(i * .4f - 1, 0, 1), 0f]);
         string[] steps = ["rp props", "rp tumble", "leans and tipsy", "sign handles", "prop bubbles", "prop offers"];
+        // (a bubble comes up by the clock, and what's written of it then goes by how far it is: counted once it stands)
+        try { Frame("8 props", h, [], ["prop bubbles"]); } catch(Exception) { }
+        System.Threading.Thread.Sleep(2500);
         var from = all.Count;
         Frame("8 props", h, all, steps);
         Case("8 props: all there still, each step ran", ((ICollection)h.Get("props.items")!).Count == 8 && all.Count - from == steps.Length, $"{((ICollection)h.Get("props.items")!).Count} there, {string.Join(", ", all.Skip(from).Select(a => a.Part))}");

@@ -2,8 +2,10 @@ using System;
 
 namespace GrabbySlappy;
 
+/// <summary>Reorderable card sections displayed in the main plugin window.</summary>
 public enum MainSection { Toolbar, RightNow, Together, Fun, Dps, Sync }
 
+/// <summary>Computes main window section ordering, drag-and-drop insertion indices, and smooth row slide transitions.</summary>
 internal static class MainLayout {
     internal static MainSection[] Default() => Enum.GetValues<MainSection>();
 

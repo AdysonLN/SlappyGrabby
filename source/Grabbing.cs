@@ -412,7 +412,7 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
     private (GrabReach Result, string Why) ReachForGrab(Press p, float reachFactor) {
         var t = p.Target;
         var zone = ZoneDef.All[t.Zone];
-        if((p.Approaching || config.UseHands || zone.Kind == ZoneKind.Hand && people.IsPair(t.Actor)) &&
+        if((p.Approaching || config.UseHands || zone.Kind == ZoneKind.Hand && people.Roster.IsPair(t.Actor)) &&
             handGrabs.TryStartHands(t, p.Pair, p.Pair == null ? p.Side : null, p.Vertex, reachFactor, p.Hit))
             return (GrabReach.Hold, string.Empty);
         if(p.Approaching) return (dpsHands.DpsHasHandFor(p) ? GrabReach.Drag : GrabReach.Walk, handPlans.MissWhy);

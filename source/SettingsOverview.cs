@@ -10,12 +10,13 @@ using static GrabbySlappy.PluginInfo;
 
 namespace GrabbySlappy;
 
-internal sealed class SettingsConnection(PairRoster pairRoster, AutoPairs autoPairs, Dictionary<string, RemotePlayer>.ValueCollection remotes,
-    ServerLink serverLink, OnlineCount onlineCount, Func<nint, string> nameOf, Settings config, PluginLinks pluginLinks) {
+/// <summary>Gathers sync status, online count, auto-pair reports, nearby pairs, and support headers for the overview UI.</summary>
+internal sealed class SettingsConnection(PairRoster pairRoster, AutoPairs autoPairs, Pairs pairs,
+    ServerLink serverLink, OnlineCount onlineCount, Settings config, PluginLinks pluginLinks) {
     private string? nearbyNames;
     internal string SyncStatus => serverLink.SyncStatus;
     internal AutoPairs.AutoReport Report => autoPairs.Report;
-    internal string SupportHeader(string summary) => HeaderOf(summary, config, pluginLinks, remotes.Count(r => r.Owner != 0));
+    internal string SupportHeader(string summary) => HeaderOf(summary, config, pluginLinks, pairs.All.Count(r => r.Owner != 0));
 
     /// <summary>What an exported support log starts with.</summary>
     internal static string HeaderOf(string summary, Settings config, PluginLinks pluginLinks, int nearby) =>
@@ -31,7 +32,7 @@ internal sealed class SettingsConnection(PairRoster pairRoster, AutoPairs autoPa
         var direct = 0;
         var auto = 0;
         if(connected) {
-            foreach(var remote in remotes) {
+            foreach(var remote in pairs.All) {
                 if(remote.Owner == 0) continue;
                 if(pairRoster.AutoOnly(remote.Uid)) auto++;
                 else direct++;
@@ -46,10 +47,10 @@ internal sealed class SettingsConnection(PairRoster pairRoster, AutoPairs autoPa
             return;
         }
         var names = new StringBuilder();
-        foreach(var remote in remotes) {
+        foreach(var remote in pairs.All) {
             if(remote.Owner == 0) continue;
             if(names.Length > 0) names.AppendLine();
-            names.Append(Presence.NameAt(remote.BoundActor) ?? nameOf(remote.Owner));
+            names.Append(Presence.NameAt(remote.BoundActor) ?? pairs.NameOf(remote.Owner));
         }
         nearbyNames = names.ToString();
         if(nearbyNames.Length > 0) PluginTip.Text(nearbyNames);

@@ -18,9 +18,9 @@ namespace GrabbySlappy;
 /// <param name="clock">Seconds, the same on every screen.</param>
 internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary<string, RemotePlayer> remotes, PassedOut.Around around, PassedOut.Limbs limbs, PassedOut.End[] ends, Func<double> clock) {
     /// <param name="Me">Who you are now: in GPose, who you pose as.</param>
-    /// <param name="Pair">The pair a character is, their copy too.</param>
+    /// <param name="Pairs">The pair a character is, their copy too.</param>
     /// <param name="Kept">A duty, a fight, GPose: nobody passes out now, and whoever's out gets up.</param>
-    internal readonly record struct Around(Func<nint> Me, Func<nint, RemotePlayer?> Pair, Func<bool> Kept);
+    internal readonly record struct Around(Func<nint> Me, Pairs Pairs, Func<bool> Kept);
 
     /// <param name="Sits">Whether they're sat down, and whether they lean on something.</param>
     /// <param name="Shape">Which of its bones the floor poses know.</param>
@@ -218,7 +218,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
         float rises = RpOutPose.Rises(o.Way), falls = RpOutPose.Falls(o.Way);
         Span<Quaternion> turns = stackalloc Quaternion[RpOutPose.Bones];
         RpOutPose.Sample(o.Way, up, o.Stage == RpSleepy.Stage.Out ? falls : t, o.Mirror, turns, out var hips);
-        RpOutPose.Alive(o.Way, turns, clock(), (uint)Math.Max(1, who == around.Me() ? tipsiness.Seed : around.Pair(who)?.Drink.TipsySeed ?? 1), o.Stage == RpSleepy.Stage.Out ? SmoothStep(MathF.Min(t / 1.5f, 1)) : up ? 1 - SmoothStep(MathF.Min(t / .6f, 1)) : 0);
+        RpOutPose.Alive(o.Way, turns, clock(), (uint)Math.Max(1, who == around.Me() ? tipsiness.Seed : around.Pairs.For(who)?.Drink.TipsySeed ?? 1), o.Stage == RpSleepy.Stage.Out ? SmoothStep(MathF.Min(t / 1.5f, 1)) : up ? 1 - SmoothStep(MathF.Min(t / .6f, 1)) : 0);
         // (into it from whatever the game has them doing, and out of it into that again)
         var w = o.Stage == RpSleepy.Stage.Going ? SmoothStep(MathF.Min(t / .45f, 1)) : up ? 1 - SmoothStep(Math.Clamp((t - rises + .7f) / .7f, 0, 1)) : 1;
         if(w <= 0) return;
@@ -263,7 +263,7 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
     }
 
     /// <summary>A wave going over you, still up: the knees give a little, the head drops. On top of the drunk's sway.</summary>
-    internal float Wave(nint who) => who == around.Me() ? sleepy.Wave : around.Pair(who)?.PassingOut.OutWave ?? 0;
+    internal float Wave(nint who) => who == around.Me() ? sleepy.Wave : around.Pairs.For(who)?.PassingOut.OutWave ?? 0;
 
     /// <summary>Their lids: shut, and up again a little before they are. Null: they aren't out.</summary>
     internal float? Lids(nint who) => shown.TryGetValue(who, out var o) ? LidsOf(o) : null;

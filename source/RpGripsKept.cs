@@ -61,7 +61,8 @@ internal sealed class Grips(bool atOnce = false) {
             if(RpGripWork(how, hand, palm, size, spot) is { } found) return found;   // (null: no way was any good - a hand that can't be measured)
             Log.Warning($"[props] no grip found ({how.Kind}): a plain one");
         } catch(Exception ex) { Log.Warning(ex, $"[props] a grip couldn't be worked out ({how.Kind}): a plain one"); }
-        return Plain(how, hand, palm, size, spot);
+        // (never none: what's to be held would wait for it for good. A hand even that doesn't go with: as on any other)
+        try { return Plain(how, hand, palm, size, spot); } catch(Exception) { return Plain(how, new RpHandForm(), palm, size, spot); }
     }
 
     /// <summary>A hold with nothing looked for: what's held from under lies on the open palm, round all else the hand's half closed.</summary>
@@ -90,6 +91,9 @@ internal sealed class Grips(bool atOnce = false) {
         lock(all) work = Background.Run("grips", kept.Make, work);
         return null;
     }
+
+    /// <summary>The one after <paramref name="now"/>. Null: it isn't there yet, go on with that. Worked out in the frame only for a hand with nothing to go on with.</summary>
+    internal RpGripped? Next(RpGripped? now, in RpHow how, RpHandForm hand, float palm, float size, float spot) => now == null ? For(how, hand, palm, size, spot) : WhenReady(how, hand, palm, size, spot);
 
     /// <summary>The ways a prop's held that are needed now. A cigarette's in every pose come along: held another way, that's there too.</summary>
     /// <param name="arm">how long that hand's arm is (metres, as its palm)</param>

@@ -11,6 +11,7 @@ namespace GrabbySlappy;
 // A body as it stands: with a few drinks in it it sways, weaving as it walks; a hand on something, it's gone up to that and leans (SurfaceBody.cs). Both in
 // one go, over whatever the game's playing, before the hands and the props are put on it, so they go along. Only how it's drawn: where someone is stays
 // the game's.
+/// <summary>Poses a standing character's legs, hips, and torso for drunken swaying and leaning toward surfaces or placed hands.</summary>
 /// <param name="leans">Whose hands lie on what.</param>
 /// <param name="sways">Seconds, the same on every screen: everyone's sway goes by it.</param>
 internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remotes, Leans leans, Tipsiness tipsiness, Crouching crouching, PassedOut passedOut, Scene scene, Overlay overlay, StandingBody.Around around, Func<double> sways) {
@@ -18,7 +19,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
     internal sealed class Around {
         /// <summary>Who you are now: in GPose, who you pose as.</summary>
         internal required Func<nint> Me { get; init; }
-        internal required Func<nint, RemotePlayer?> Pair { get; init; }
+        internal required Pairs Pairs { get; init; }
         /// <summary>They have you on a leash.</summary>
         internal required Func<nint, bool> Leashed { get; init; }
         /// <summary>Something else poses them. The first: legs that crouch don't count. The second: hands on them do.</summary>
@@ -102,7 +103,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
     internal void PoseBeforeHands() {
         LeanBodiesRead();
         // (someone leaning on something: as a drunk is posed, with no drink in it)
-        foreach(var (who, body) in leanBodies) if(!swaying.ContainsKey(who) && (body.On || body.Stays || around.Pair(who) is { } pair && (pair.Standing.Stance != null || pair.Standing.Legs != null) || leans.At(who, 0) != null || leans.At(who, 1) != null)) swaying[who] = new() { Weight = body.On ? 1 : 0 };
+        foreach(var (who, body) in leanBodies) if(!swaying.ContainsKey(who) && (body.On || body.Stays || around.Pairs.For(who) is { } pair && (pair.Standing.Stance != null || pair.Standing.Legs != null) || leans.At(who, 0) != null || leans.At(who, 1) != null)) swaying[who] = new() { Weight = body.On ? 1 : 0 };
         if(swaying.Count == 0) return;
         foreach(var (who, t) in swaying) {
             if(!Presence.Has(who) || PassedOut.Is(who)) { t.Weight = t.Top = 0; continue; }

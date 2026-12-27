@@ -28,7 +28,7 @@ internal sealed partial class GposeSession {
             gposeStanceMoved[self.Address] = me.Address;
             stanceMoves.Enqueue((self.Address, me.Address));
         }
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             var who = remote.Owner;
             if(who == 0 || gposeStanceMoved.ContainsKey(who)) continue;
             var copy = GposeCopyOf(who);

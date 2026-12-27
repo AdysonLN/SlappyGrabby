@@ -4,6 +4,7 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
+/// <summary>Learns whether the game applies draw offsets in world or character-facing space and writes adjusted offsets.</summary>
 internal sealed class DrawOffset {
     private Vector3 lastWritten;
     private int mode, lastVote, votes;

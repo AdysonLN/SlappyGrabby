@@ -121,6 +121,7 @@ internal sealed class AutoPairs(Settings config) {
         Presence.NameAt(address,ident) ?? (autoNearby.TryGetValue(ident,out var near) ? near.Name : fallback);
 }
 
+/// <summary>Tracks your own sync code, direct and auto-paired peers, online status, and live actor resolution.</summary>
 internal sealed partial class PairRoster {
     private readonly HashSet<string> autoPairUids = new();       // auto pairs now (the server says)
 
@@ -148,6 +149,7 @@ internal sealed partial class PairRoster {
     }
 }
 
+/// <summary>Loads and saves per-character sync keys, direct pair lists, trusted codes, and auto-pair preferences.</summary>
 internal sealed partial class PairList {
     internal AutoPairPref? AutoPrefFor(string ident) => ident.Length == 0 ? null : config.AutoPairPrefs.FirstOrDefault(p => p.Ident == ident);
 

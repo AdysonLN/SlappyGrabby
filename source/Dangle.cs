@@ -439,6 +439,7 @@ internal sealed class Dangles(Scene scene, LineUps lineUps, Dictionary<string, R
     }
 }
 
+/// <summary>Clamps dangling bone rotations to anatomical limits and constrains knees to their hinge plane.</summary>
 internal static class DangleJoints {
     /// <summary>A bone kept inside the reach the game's animations give it: its turn off its rest pose against its parent,
     /// about the rest axes - each clamped to what was seen, 5 degrees spare (none on an axis it never turns about - a hinge
@@ -476,6 +477,7 @@ internal static class DangleJoints {
     }
 }
 
+/// <summary>Window for toggling loose limbs, choosing the dangle physics style, and adjusting per-part limpness.</summary>
 internal sealed class DangleWindow(Settings config, Action Save)
     : ZoomWindow("Loose Limbs###GrabbySlappyDangle", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     /// <summary>The loose parts, each ticked or not with how limp - in their window, and in the DPS one. Changed: true.</summary>

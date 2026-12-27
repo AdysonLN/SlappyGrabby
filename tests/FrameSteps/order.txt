@@ -37,7 +37,7 @@ Bones | holds gone | holds.DropGoneHolds
 Bones | waiting arms | () => { holds.GposeHandAsksRun(); armsAhead.MarkWaitingArms(); }
 Bones | hand preview | handPreview.DrawHandPreviewRender
 Bones | lean ghost | leanPreview.LeanGhost
-Bones | hands before | () => { held.Begin(); strokeFollow.Clear(); mouthHands.Forget(); phonePoser.ForgetPhoneHands(); handFrame.ClearPosed(); }
+Bones | hands before | () => { held.Begin(); strokeFollow.Clear(); liveHands.ForgetWaiting(); phonePoser.ForgetPhoneHands(); handFrame.ClearPosed(); }
 Bones | pose record | () => PoseRecorder.Now?.Before()
 Bones | hands | liveHands.ApplyHands
 Bones | trace: hands | () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }
@@ -53,7 +53,7 @@ Bones | carry: pose | carryPoser.ApplyCarry
 Bones | carried weapons | weaponFollow.HideCarried
 Bones | trace: carry | () => { jitterWatch.LegTrace("carry"); headWatch.Trace("carry"); }
 Bones | kiss: pose | kissFrame.Apply
-Bones | trace: kiss | () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("pet"); }
+Bones | trace: kiss | () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("kiss"); }
 Bones | dangle | () => dangles.ApplyDangle(false, config, balloons)
 Bones | limits | armsHeldBack.Apply
 Bones | tipsy late | standing.PoseLate

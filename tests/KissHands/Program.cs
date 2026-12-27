@@ -221,7 +221,7 @@ internal static unsafe class Program {
             }
             h["inBoneUpdate"] = true;
             h.Call("stances.BeginStances");
-            h.Call("mouthHands.Forget|liveHands.ForgetWaiting");
+            h.Call("liveHands.ForgetWaiting");
             h.Call("handFrame.ClearPosed");
             var standing = spots.Select(s => HandOnArm(s.Who, s.Side)).ToArray();
             h.Call("liveHands.ApplyHands");
@@ -244,12 +244,12 @@ internal static unsafe class Program {
             if(Headless.Kind("MouthHands") != null) {
                 h.Call("stances.MouthsDone");
                 var readied = new List<nint>();
-                h.Call("mouthHands.ReadyLeft", readied);
+                h.Call("liveHands.mouthHands.ReadyLeft", readied);
                 foreach(var who in readied) h.Call("kissBones.MarkDone", who);
             }
             h.Call("stances.HandsBowsLeft");
             h.Call("stances.KissStancesHold");
-            h.Call("mouthHands.Apply|liveHands.HandsAfterKiss");
+            h.Call("liveHands.mouthHands.Apply|liveHands.HandsAfterKiss");
             h.Call("kissBones.KissRecord");
             h["inBoneUpdate"] = false;
             if(scene.Changed) foreach(var one in people.Values) Change(one);

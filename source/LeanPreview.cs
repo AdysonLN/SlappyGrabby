@@ -8,7 +8,7 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 namespace GrabbySlappy;
 
     // ---- the preview: your own hand's ghost, put there
-
+/// <summary>Poses and renders a ghost hand preview showing where a hand will rest when leaning on a surface.</summary>
 internal sealed class LeanPreview(Settings config, Leans leans, LeanPicker picker, Grips grips, PropHands propHands, HandPoser handPoser,
     Overlay overlay, GhostPicture ghosts) {
     private float leanGhostLit;

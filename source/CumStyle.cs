@@ -11,6 +11,7 @@ namespace GrabbySlappy;
 // theirs (your copy - no plugin of its own - comes as you've set it).
 internal sealed record CumStyle(float Thickness, float Amount, float DistanceMin, float DistanceMax, float RopeMin, float RopeMax, bool Droplets, float Spread, System.Numerics.Vector3 Color, float Solid, bool Splats = false);
 
+/// <summary>Identifies fluid stand-in model types and distinguishes full cum-skeleton types from simple drips.</summary>
 internal static class FluidTypes {
     internal static bool CumType(string type) => type == Drips.DripType || type == CumShotType || type == CumSplatType || type == Shots.CumStrandType || type == Jets.SquirtType || type == Jets.MilkType || type == Drool.DroolType;
     internal static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == Jets.SquirtType || type == Jets.MilkType || type == Drool.DroolType;   // (on the cum skeleton: all its bones)

@@ -12,11 +12,13 @@ namespace GrabbySlappy;
 
 // A puff or a drink out of your own hand: held to a pair's lips, and once they've said yes they have as much of it as you give them. Theirs
 // alone to say: it's asked on their screen, they've had enough whenever they say so - and what's in it goes to their head, not yours.
+/// <summary>Manages sharing, handing over, lighting, pouring into, and feeding RP props between paired players.</summary>
 internal sealed partial class PropSharing {
     // ---- given
     private static bool RpFeedable(RpItem item) => item.From.Length == 0 && !item.P.Busy && !item.P.Placed && PropScene.Feeds(item.P);
 }
 
+/// <summary>Draws hover prompts, bubble actions, and consent choices for props offered to or from nearby pairs.</summary>
 internal sealed partial class PropOffers {
     internal static string RpFeedWords(Prop p, string name) => p.Rig.Kind == "drink" ? $"Let {name} drink" : $"Give {name} a puff";
     internal static FontAwesomeIcon RpFeedSign(Prop p) => p.Rig.Kind == "drink" ? FontAwesomeIcon.WineGlass : FontAwesomeIcon.Smoking;
@@ -158,9 +160,9 @@ internal sealed partial class PropHands {
         // (from how the arm is now: it goes over to what's near that, as RpBringing has it)
         Span<float> q = stackalloc float[HandPlace.Joints];
         var now = RpArmAngles((nint)p.Owner, RpSide(hand), RpCarries(p));
-        var cost = PropMotion.Solve(HandPlace.Shoulder + from * toTable, f, n, now, .12f, q, rough);
-        var bent = RpBringing.Folded(q, HandPlace.Shoulder + from * toTable, f);
-        cost += RpBringing.FoldCost(bent) + MathF.Max(0, bent - 30) + 60 * lean;
-        return (cost, shoulder + World(w), World(f), World(n));
+        var goal = HandPlace.Goal(HandPlace.Shoulder + from * toTable, f, n);
+        var fit = HandPlace.Guide.Hold(goal, now, .12f, q, rough);
+        if(!fit.Found) return (float.MaxValue, shoulder + World(w), World(f), World(n));
+        return (fit.Cost + MathF.Max(0, HandPlace.Guide.Folded(q, goal) - 30) + 60 * lean, shoulder + World(w), World(f), World(n));
     }
 }

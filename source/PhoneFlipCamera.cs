@@ -10,6 +10,7 @@ namespace GrabbySlappy;
 // render camera's). Which way round the game builds its view matrix is checked against its own first - if ours doesn't
 // match it, nothing's written (and it says so once).
 // (Nothing puts the hook on yet: On has no caller. Kept on purpose, to be finished.)
+/// <summary>Experimental camera hook (currently unwired) that overrides the selfie view matrix so the horizon rolls with flips.</summary>
 /// <param name="selfie">The selfie as it is now; null: there's none.</param>
 internal sealed class PhoneFlipCamera(Settings config, Func<PhoneFlipCamera.Selfie?> selfie) {
     /// <param name="Phone">Where it is; <paramref name="Top"/>: the way its top is.</param>

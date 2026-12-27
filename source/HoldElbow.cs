@@ -28,7 +28,7 @@ internal sealed unsafe partial class HandPoser {
 }
 
 internal sealed partial class Grabbing {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
     private readonly ElbowPulls holdElbowPulls = new();
     private Vector2 holdElbowMouse;                        // (the mouse a frame ago)
     private (int Side, double At, Vector2 Mouse) holdElbowTap = (-1, 0, default);

@@ -60,25 +60,25 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
 
     /// <summary>Poses one character's arms and hands onto what they hold. <paramref name="local"/>: yours (the debug
     /// overlay is drawn for these). <paramref name="cheap"/>: a pair's, some way off - without the fine work.</summary>
-    internal unsafe void ApplyHandSet(nint actor, Holds.Slots hands, bool local, List<nint> followed, bool legs = false, bool afterKiss = false, bool cheap = false) =>
+    internal unsafe void ApplyHandSet(nint actor, HandSlots hands, bool local, List<nint> followed, bool legs = false, bool afterKiss = false, bool cheap = false) =>
         ApplyHandSet(Pose(actor, out _), actor, hands, local, followed, legs, afterKiss, cheap, false, null, lastDt);
 
     /// <summary>The hand of someone a phone has turned, on their own body: from the arm as the turn left it, and the plain way only.</summary>
-    internal void ApplyBesidePhone(nint actor, Holds.Slots hands, bool local, List<nint> followed, bool cheap) =>
+    internal void ApplyBesidePhone(nint actor, HandSlots hands, bool local, List<nint> followed, bool cheap) =>
         ApplyHandSet(Pose(actor, out _), actor, hands, local, followed, false, true, cheap, true, null, lastDt);
 
     /// <summary>The ghost's hands, put on a copy of its owner's pose and taken down in <paramref name="mesh"/>. Asked of the ghost's own HandPoser:
     /// what it eases is nobody else's.</summary>
-    internal void PoseGhost(PoseView copy, nint actor, Holds.Slots hands, List<nint> followed, GhostMesh mesh, float step) =>
+    internal void PoseGhost(PoseView copy, nint actor, HandSlots hands, List<nint> followed, GhostMesh mesh, float step) =>
         ApplyHandSet(copy, actor, hands, false, followed, false, false, false, false, mesh, step);
 
     // (a hand DPS: the arm alone reaches the shaft, from the shoulder - no crouching, leaning or turning to it)
-    private static bool ArmAlone(Holds.Slots hands) {
+    private static bool ArmAlone(HandSlots hands) {
         foreach(var h in hands) if(h is { Stroking: true, Releasing: false }) return true;
         return false;
     }
 
-    private bool TakeSet(PoseView pose, nint actor, Holds.Slots hands, bool local, bool afterKiss, bool cheap, bool plainOnly, GhostMesh? mesh, float dt, out HandSet set) {
+    private bool TakeSet(PoseView pose, nint actor, HandSlots hands, bool local, bool afterKiss, bool cheap, bool plainOnly, GhostMesh? mesh, float dt, out HandSet set) {
         set = handSolves[0].Set;
         if(pose.None || pose.ModelInSync == 0 || !Root(actor, pose.Stance, out var rootAt, out var rootTurn, out var rootScale)) return false;
         (set.Actor, set.Hands, set.Local, set.Cheap, set.AfterKiss, set.PlainOnly, set.Preview, set.Mesh, set.Dt) = (actor, hands, local, cheap, afterKiss, plainOnly, mesh != null, mesh, dt);
@@ -90,7 +90,7 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
     /// <summary>The body made ready for hands that are put on it once the mouths are done with it, or with who they hold: the arms put back and
     /// kept for them, and - <paramref name="body"/> - the legs and the back taken to what they hold. (A mouth that has the legs: the back
     /// goes with its lean, <see cref="TurnUnderLips"/>.)</summary>
-    internal unsafe void ReadyHandSet(nint actor, Holds.Slots hands, bool local, List<nint> followed, bool legs, bool body) {
+    internal unsafe void ReadyHandSet(nint actor, HandSlots hands, bool local, List<nint> followed, bool legs, bool body) {
         if(!TakeSet(Pose(actor, out _), actor, hands, local, false, false, false, null, lastDt, out var set)) return;
         using var timing = perf.Time("set: ready");
         set.SlapTurns = -1;
@@ -111,7 +111,7 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
     }
 
     /// <summary>(In the lean of a mouth that has their legs, those and the bow done) their back turned and bent to what their hands hold.</summary>
-    internal unsafe bool TurnUnderLips(nint actor, Body body, hkaPose* pose, Holds.Slots hands, bool local, bool legs, Quaternion headWas, HashSet<int> touched) {
+    internal unsafe bool TurnUnderLips(nint actor, Body body, hkaPose* pose, HandSlots hands, bool local, bool legs, Quaternion headWas, HashSet<int> touched) {
         if(BodyFor(actor).ReadyFrame == renderFrame || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         BodyFor(actor).ReadyFrame = renderFrame;
         legs &= !ArmAlone(hands);
@@ -122,7 +122,7 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
         return turned;
     }
 
-    private void ApplyHandSet(PoseView pose, nint actor, Holds.Slots hands, bool local, List<nint> followed, bool legs, bool afterKiss, bool cheap, bool plainOnly, GhostMesh? previewMesh, float dt) {
+    private void ApplyHandSet(PoseView pose, nint actor, HandSlots hands, bool local, List<nint> followed, bool legs, bool afterKiss, bool cheap, bool plainOnly, GhostMesh? previewMesh, float dt) {
         var preview = previewMesh != null;
         // (perf timings on: where a set of hands' time goes, part by part - "set: ...")
         var phase = perf.Time("set: 0 start, legs, body");
@@ -234,7 +234,7 @@ internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs
     private bool Leans(nint actor, bool local) => local ? arms.ArmLeant && Objects.LocalPlayer?.Address == actor : arms.ToldLeant(actor);
 
     /// <summary>The back turned, then bent, to what the hands hold. <paramref name="bent"/>: the bones bent; null: the ghost, not bent.</summary>
-    private unsafe bool TurnToHands(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool legs, bool leant,
+    private unsafe bool TurnToHands(nint actor, Body body, PoseView pose, HandSlots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool legs, bool leant,
         HashSet<int>? bent, out bool twisted) {
         twisted = (legs || leant) && HandsTwist(actor, body, pose, hands, rootAt, rootTurn, rootScale, dt, local, legs);
         // (fingering out of the arm's reach - no legs for a hand DPS: bent forward at the lower back to it)

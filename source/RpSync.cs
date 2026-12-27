@@ -27,8 +27,8 @@ internal sealed partial class PropOwners {
 // What pairs are told of your props ("rpp"): each one's kind, which hand or where it's put down, how full, what it's doing. Their
 // screen has the pack too and works the rest out by itself. Older plugins don't know the word, and leave it.
 internal sealed partial class PropWords(Settings config, Props props, PropPack propPack, PropHands propHands, DrinkColour drinkColour,
-    PropOwners owners, PropSharing sharing, PropMessages messages, Dictionary<string, RemotePlayer> remotes, PairRoster pairRoster,
-    Func<nint, string> IdentOf, PlacedProps placedProps, Tumbling tumbling, Throwing throwing) {
+    PropOwners owners, PropSharing sharing, PropMessages messages, Pairs pairs, PairRoster pairRoster,
+    PlacedProps placedProps, Tumbling tumbling, Throwing throwing) {
     private const int RpSentLength = 24, RpSentNow = 33;   // (at least; as many as there are now)
 
     internal string RpState(int without) => RpStateOfMine(without) + sharing.RpSharingSays() + RpAskFor();
@@ -86,6 +86,7 @@ internal sealed partial class PropWords(Settings config, Props props, PropPack p
     }
 }
 
+/// <summary>Tracks per-prop sync history from paired players, deduplicating actions, drink mixes, and fill updates.</summary>
 internal sealed partial class PropMessages {
     // A prop on its way out can still be here when another comes with the same number of theirs.
     // PropOwners finds the live one by pair and number. Keep each one's history until it's gone.
@@ -200,7 +201,7 @@ internal sealed partial class PropWords {
     /// <summary>(The UI, every frame) pairs' props as they've said: made, changed, taken away.</summary>
     internal void UpdateRpPairs() {
         var any = false;
-        foreach(var remote in remotes.Values) any |= remote.Props.RpProps.Count > 0;
+        foreach(var remote in pairs.All) any |= remote.Props.RpProps.Count > 0;
         if(!any) foreach(var item in props.All) any |= item.From.Length > 0 || item.StillSay != null;
         if(!any) return;
         if(!propPack.Ready()) return;
@@ -211,7 +212,7 @@ internal sealed partial class PropWords {
         rpPairsAt = now;
         ForgetMissing();
         owners.IndexTheirs();
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             if(remote.Owner == 0 || !ObjectAlive(remote.Owner) || !Root(remote.Owner, out var theirsAt, out _, out _)) continue;
             foreach(var said in remote.Props.RpProps) {
                 if(!owners.RpStill(said.Key, said.Touched, said.Host)) continue;   // (someone's had it since)
@@ -235,11 +236,11 @@ internal sealed partial class PropWords {
 
     private void ForgetMissing() {
         rpSaidOf.Clear();
-        foreach(var remote in remotes.Values) for(var i = 0; i < remote.Props.RpProps.Count; i++) rpSaidOf.TryAdd((remote.Uid, remote.Props.RpProps[i].Number), i);
+        foreach(var remote in pairs.All) for(var i = 0; i < remote.Props.RpProps.Count; i++) rpSaidOf.TryAdd((remote.Uid, remote.Props.RpProps[i].Number), i);
         using var lentAll = Spare.List(props.All, out var all);
         foreach(var item in all) {
             if(item.From.Length == 0) continue;
-            if(remotes.TryGetValue(item.From, out var from) && from.Owner == item.P.Owner && rpSaidOf.TryGetValue((item.From, item.Theirs), out var on)) {
+            if(pairs.ByCode.TryGetValue(item.From, out var from) && from.Owner == item.P.Owner && rpSaidOf.TryGetValue((item.From, item.Theirs), out var on)) {
                 var said = from.Props.RpProps[on];
                 if(said.Type == item.P.Type && owners.RpStill(said.Key, said.Touched, said.Host)) continue;
             }

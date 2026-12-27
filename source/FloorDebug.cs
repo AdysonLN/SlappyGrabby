@@ -70,7 +70,7 @@ internal sealed class FloorDebug(WatchPeople people, Func<Vector3, float, float?
         var now = clock.Elapsed.TotalSeconds;
         if(now - lastReportAt < 3) return;
         lastReportAt = now;
-        var whose = by == 0 ? "" : by == me ? " - yours" : $" - {people.NameOf(by)}'s";
+        var whose = by == 0 ? "" : by == me ? " - yours" : $" - {people.Pairs.NameOf(by)}'s";
         Chat.Print($"[floor] you stand at {dot.Y:0.00} (drawn {drawnY - dot.Y:+0.00;-0.00} m off it), world floor {(world is { } ww ? ww.ToString("0.00") : "none")}, furniture: {furniture}. Cum lands {land:0.00}: {why}{whose}.");
     }
 }

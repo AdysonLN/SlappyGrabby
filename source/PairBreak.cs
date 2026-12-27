@@ -30,7 +30,7 @@ internal sealed partial class Leading {
             if(grace) { l.StuckFor = 0; continue; }
             if(!IHoldHandOf(who) && !l.ByTail) { l.StuckFor = 0; continue; }   // (it's their hand holding yours: theirs to let go of - dragged by the tail: yours)
             var real = companions.PairOfCopy(who) is var original and not 0 ? original : who;
-            if(!people.IsPair(real) || !companions.PairStillHere(who)) continue;
+            if(!people.Roster.IsPair(real) || !companions.PairStillHere(who)) continue;
             // (a held real one: where the server has them - where they're drawn is ours)
             // (the game's own idea of a held one creeps along from where we put them - what they say is where they are)
             var realAt = heldPlayers.TrueSpot(real) ?? (Vector3)((GameObjectStruct*)real)->Position;
@@ -41,7 +41,7 @@ internal sealed partial class Leading {
         }
         foreach(var who in broken) {
             var real = companions.PairOfCopy(who) is var original and not 0 ? original : who;
-            var retake = new Retake { Real = real, Ident = people.IdentOf(real), At = DateTime.UtcNow };
+            var retake = new Retake { Real = real, Ident = people.Pairs.IdentOf(real), At = DateTime.UtcNow };
             foreach(var h in hands)
                 if(h is { Releasing: false } && h.Actor == who && (ZoneDef.All[h.Zone].Kind == ZoneKind.Hand || (ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.TailDrag))) {
                     retake.Holds.Add((h.Side, h.Zone));   // (dragged by the tail: that hand lets go of it too - TailDrag.cs)
@@ -63,7 +63,7 @@ internal sealed partial class Leading {
             if(Presence.At(real) is null) continue;
             // (already holding hands again - taken by hand, the hold hands key, or their hand on yours: nothing to take back,
             // or it'd be both hands)
-            if(IHoldHandOf(real) || (people.RemoteFor(real) is { } remote && HoldsMyHand(remote, self.Address))) { retakes.RemoveAt(i); continue; }
+            if(IHoldHandOf(real) || (people.Pairs.For(real) is { } remote && HoldsMyHand(remote, self.Address))) { retakes.RemoveAt(i); continue; }
             // (one of those hands took something else meanwhile: no taking theirs back)
             var busy = false;
             foreach(var (side, _) in r.Holds) if(hands[side] is { Releasing: false } other && other.Actor != real) busy = true;

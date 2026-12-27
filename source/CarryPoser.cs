@@ -9,6 +9,7 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
+/// <summary>Cached bone indices, masks, dangle chains, and converted poses for one skeleton during carrying.</summary>
 internal sealed class CarrySkeleton(int ways) {
     public int Count, Hara = -1, Kosi = -1, Chest = -1;
     public readonly Dictionary<string, int> Named = new();
@@ -25,6 +26,7 @@ internal sealed class CarrySkeleton(int ways) {
     public readonly Dictionary<CarryData.Pose, CarryData.Pose> RawCarrier = new(), RawCarried = new();   // (a posed pair's pose, made for this skeleton - CarryRawFor)
 }
 
+/// <summary>Fits carry hand contacts to skin and applies carrier, carried, and dangling limb poses each frame.</summary>
 internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, CarryPoser.CarryPhones phones, Func<HandPoser> handPoser, string[] restBones) {
     internal sealed record CarryCopies(Func<nint, nint> PairOfCopy, Func<nint, nint> GposeCopyOf, Func<nint, nint> SwappedCopyOf);
     internal sealed record CarryPhones(Func<nint, int> Side, Func<nint, (nint Phone, Vector3 At, Quaternion Turn)?> Placed,

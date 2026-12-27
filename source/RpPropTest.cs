@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // count as any of the forty you may have. One you pick up is an ordinary one from then on. As many as the game takes: it stops adding by
 // itself once a model's refused, or there are hardly any frames left. Some a frame, those of a kind one after the other.
 internal sealed partial class PropBench(Settings config, Props props, PropPack propPack, PropModels propModels, LooseModels looseModels,
-    OwnObjects ownObjects, PropsFrame propsFrame, PlainModels plainModels, Func<IGameObject?> SelfActor, Func<bool> IsDev, Action Save,
+    OwnObjects ownObjects, PropsFrame propsFrame, PlainModels plainModels, Func<IGameObject?> SelfActor, DevKey devKey, Action Save,
     IEnumerable<(string Tab, string Title, (string Type, string Name)[] Props)> groups, Func<string, string> RpName,
     Func<Vector3, Vector3, float, (Vector3 At, Vector3 Normal)?> RpHits, Action<Prop> RpShape) {
     private const int RpTestUsual = 100;
@@ -131,7 +131,7 @@ internal sealed partial class PropBench(Settings config, Props props, PropPack p
 
     /// <summary>(Dev) /slappy prop dev: what they're drawn with now. old: the other way, or back.</summary>
     internal void LooseCommand(string arg) {
-        if(!IsDev()) return;
+        if(!devKey.IsDev()) return;
         if(arg.Equals("old", StringComparison.OrdinalIgnoreCase)) { config.RpLoose = !config.RpLoose; Save(); Chat.Print($"[Slappy & Grabby] props, toys, leashes, liquids as {(config.RpLoose ? "weapon models" : "stand-in characters")}"); return; }
         propModels.Tell(props.Count);
     }

@@ -16,7 +16,9 @@ internal sealed record ExprStyle(int Id, string Name, FaceDelta[] Face, float Fl
 // Two poses per preview. Match up the bones once, including neutral targets for bones
 // only present in one pose. The render loop reuses the same output buffer as the other styles.
 internal enum FaceBeat { Smile, Laugh, Surprise, Slow, Flutter }
+/// <summary>Facial bone group (eyes, brows, cheeks, mouth, or tongue) blended independently during expression previews.</summary>
 internal enum FaceRegion { Eyes, Brows, Cheeks, Mouth, Tongue }
+/// <summary>Accent bone deltas, per-bone face regions, and beat rhythm that animate a two-pose expression style.</summary>
 internal sealed record FacePreview(FaceDelta[] Accent, FaceRegion[] Regions, FaceBeat Beat);
 
 /// <summary>The styles there are, and what goes by which one it is. Used by name alone (Globals.cs).</summary>

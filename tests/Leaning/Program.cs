@@ -693,16 +693,14 @@ internal static partial class Program {
         }
     }
 
-    /// <summary>One frame of a kiss on their lips: where the two mouths meet, null if they weren't leant. (A build from before kept that in two fields.)</summary>
+    /// <summary>One frame of a kiss on their lips: where the two mouths meet, null if they weren't leant.</summary>
     private static Vector3? KissAt(Two t, float w, Vector2 tilt, bool legs) {
-        var kept = h.Get("kissing")!.GetType().GetField("kissPosed", Headless.Any) != null;
-        if(kept) h["kissing.kissPosed"] = false;
         object? Pose() => h.Call("kissing.KissPose", t.Mine.Address, t.Theirs.Address, -2, w, tilt, legs);
         var met = Pose();
         // (two builds side by side: the search for where they meet takes as many frames as the clock says - all of it in this one, before anything's posed)
         while(frames != null && ((System.Collections.IDictionary)h.Get("kissing.kissShares")!)[t.Mine.Address] is { } meeting && Is(meeting, "Searching") && !Is(meeting, "Shown")) met = Pose();
         static bool Is(object meeting, string what) => (bool)Headless.Field(meeting.GetType(), what)!.GetValue(meeting)!;
-        return !kept ? (Vector3?)met : (bool)h.Get("kissing.kissPosed")! ? (Vector3)h.Get("kissing.kissSpotWorld")! : null;
+        return (Vector3?)met;
     }
 
     private static unsafe void KissWhileHolding() {

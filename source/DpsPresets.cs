@@ -73,6 +73,7 @@ public sealed class DpsPreset {
     internal static JsonSerializerOptions DpsPresetJson { get; } = new() { IncludeFields = true };
 }
 
+/// <summary>Serializable giver, receiver, spot, and action kind saved as part of a GPose DPS preset.</summary>
 public sealed class DpsPresetPair {
     public string Giver = string.Empty, Receiver = string.Empty;
     public int Spot;
@@ -81,7 +82,7 @@ public sealed class DpsPresetPair {
 
 // DPS presets (the DPS window, above its dropdowns): every DPS setting saved under a name - and in GPose who's posed into
 // whom - loaded again (in GPose: the pairs found again by name among the actors there), or deleted (asked first).
-internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profiles, DpsActors dpsActors, PosedDps posedDps, Func<nint, string> nameOf, Action save) {
+internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profiles, DpsActors dpsActors, PosedDps posedDps, Pairs pairs, Action save) {
     private Settings config => actorSettings.Yours();
     internal IReadOnlyList<DpsPreset> All => config.DpsPresets ?? [];
     private string dpsPresetName = string.Empty;
@@ -157,7 +158,7 @@ internal sealed class DpsPresets(ActorSettings actorSettings, DpsProfiles profil
         var preset = new DpsPreset { Name = name, Settings = DpsPresetSave(source) };
         if(Client.IsGPosing) {
             var actors = dpsActors.DpsPoseActors();
-            string NameHere(nint who) { foreach(var (address, actorName) in actors) if(address == who) return actorName; return nameOf(who); }
+            string NameHere(nint who) { foreach(var (address, actorName) in actors) if(address == who) return actorName; return pairs.NameOf(who); }
             foreach(var (giver, receiver, spot) in posedDps.All)
                 preset.Pairs.Add(new DpsPresetPair { Giver = NameHere(giver), Receiver = NameHere(receiver), Spot = spot, Kind = posedDps.KindOf((giver, receiver, spot)) });
         }

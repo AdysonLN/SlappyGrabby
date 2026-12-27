@@ -28,8 +28,10 @@ internal readonly record struct Instead(string Text, string Sent) {
 
 /// <summary>When a line is built at all.</summary>
 internal interface ILogGate { static abstract bool On { get; } }
+/// <summary>Log gate that is always enabled so interpolated log lines are unconditionally built.</summary>
 internal readonly struct Always : ILogGate { public static bool On => true; }
 
+/// <summary>Interpolated log builder that formats a full Dalamud line alongside a redacted line for support logs.</summary>
 [InterpolatedStringHandler]
 internal readonly ref struct LogLine<TGate> where TGate : struct, ILogGate {
     internal const string Hidden = "(hidden)";

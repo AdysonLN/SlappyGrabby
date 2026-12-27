@@ -53,6 +53,7 @@ internal static class KeyList {
 // Key settings can be combos: Alt + Shift + L, or just Alt + Shift. Stored in the same int as before - the low byte
 // is the key (0: modifiers only), these bits the modifiers that go with it. An old single key (Alt, L...) still reads
 // the same.
+/// <summary>Reads keybind combos, tracks fresh key presses, captures new bindings, and enforces job and HUD conditions.</summary>
 internal sealed partial class Keys {
     private readonly Settings config;
 
@@ -167,7 +168,7 @@ internal sealed partial class Keys {
         }
     }
 
-    private int[] combosSet = System.Array.Empty<int>();   // (every key you've set - Frame.cs keeps it up to date)
+    private int[] combosSet = System.Array.Empty<int>();   // (every key you've set - Keys keeps it up to date)
 
     internal bool Binds(VirtualKey key) {
         foreach(var combo in combosSet) if(SplitCombo(combo).Key == key) return true;
@@ -279,5 +280,27 @@ internal sealed partial class Keys {
             return (true, false, chosen);
         }
         return (false, false, captureMods);
+    }
+
+    // Two commands can have the same combo. Each gets the press.
+    private readonly bool[] wasDown = new bool[KeyList.All.Length];
+
+    /// <summary>Pressed just now: once for each press. Asked every frame, by one: held since you were typing, setting a key or had the keys off, it
+    /// isn't a new press.</summary>
+    internal bool Pressed(KeyList.Row binding) {
+        ref var was = ref wasDown[binding.Number - 1];
+        var down = Held(binding.Field(config));
+        var pressed = down && !was && Capturing == 0 && !typingNow && !keysOff;
+        was = down || Capturing != 0;   // (the key being set is held as it's set: used up, till it's let go of)
+        return pressed;
+    }
+
+    internal readonly record struct CommandPresses(bool Carry, bool Leash, bool Hug, bool Climax, bool Cum, bool CumAim, bool TailDrag);
+
+    internal CommandPresses ReadCommands() {
+        // Every one is asked, whether it may do something now or not: a key still held afterwards isn't a new press.
+        var pressed = new CommandPresses(Pressed(KeyList.Carry), Pressed(KeyList.Leash), Pressed(KeyList.Hug),
+            Pressed(KeyList.Climax), Pressed(KeyList.Cum), Pressed(KeyList.CumAim), Pressed(KeyList.TailDrag));
+        return !config.Enabled || Objects.LocalPlayer == null ? default : pressed;
     }
 }

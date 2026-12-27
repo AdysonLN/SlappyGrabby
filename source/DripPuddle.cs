@@ -13,6 +13,7 @@ namespace GrabbySlappy;
 // Each one under you is sent as it lies (where, how wide), and your pairs' are laid here: whoever comes by sees it as big as it
 // is now, not starting small again from the next drop.
 
+/// <summary>State and growth timers for one kept floor puddle fed by fluid drops from a hole.</summary>
 internal sealed class DripPool {
     public KeptBlob Blob = null!;
     public string Key = string.Empty;
@@ -22,6 +23,7 @@ internal sealed class DripPool {
     public double LastAt;
 }
 
+/// <summary>Grows, eases, cleans up, and syncs floor puddles formed by dripping fluids for you and your pairs.</summary>
 /// <param name="mainConfig">Yours, always.</param>
 /// <param name="sweptHere">Swept a little while ago: a pair's isn't put back there.</param>
 internal sealed class Puddles(Settings mainConfig, Dictionary<string, RemotePlayer> remotes, KeptFluid kept, FluidLooks fluidLooks, Func<Vector3, bool> sweptHere) {

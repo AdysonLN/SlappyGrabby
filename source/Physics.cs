@@ -4,6 +4,7 @@ using Ape.Posing;
 
 namespace GrabbySlappy;
 
+/// <summary>Body part and skin surface categories for grabs, slaps, springs, and hand holds.</summary>
 public enum ZoneKind { Butt, Breasts, Belly, Thighs, Penis, Balls, Body, Skin, Hand, Ears, Tail, Hair }
 // Body: the torso's skin (for the arm not to go through it; touchable too). Skin: the rest of the body's skin (arms, legs,
 // neck...) - a hand can rest anywhere on it, it just doesn't pull anything.
@@ -135,6 +136,7 @@ public sealed record ZoneNumber(string Group, string Label, float Least, float M
     };
 }
 
+/// <summary>Computes spring drag offsets, tilt and twist targets, slap impulses, and shaft bend clamps for body zones.</summary>
 public static class GrabRules {
     /// <summary>
     /// Where a grab dragged to (model space, from where it was grabbed) becomes the bone's targets: a location

@@ -9,6 +9,7 @@ namespace GrabbySlappy;
 // What a slot of the Quick Action Bar can hold. The bar, its settings and its picker know only these: a new thing to put on it
 // is a new action from a source (QuickBarCatalog.cs), and nothing else changes.
 
+/// <summary>Live availability state of a Quick Bar action slot: idle, active, waiting, needs target, or unavailable.</summary>
 internal enum QuickState { Idle, On, Waiting, NeedsTarget, Unavailable }
 
 /// <summary>How an action is right now - and why, when it can't be done (short, for its tooltip).</summary>

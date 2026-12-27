@@ -5,11 +5,8 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-// The receiver's climax (a test for now - /slappy climax test): on top of whatever animation you're in, your body
-// builds up tense, then comes in waves - spasms that jerk the hips forward and arch the back, the thighs squeezing in,
-// a fine shake all through it - both holes clenching and letting go with each wave, moans and the face's reaction with
-// them; the waves weaker and further apart, then it trembles out. Pairs see it: each one's is run on the others' screens
-// from when it started (SoloClimax.cs runs everyone else's).
+// Receiver climax reactions: builds body tension and drives spasm waves through the hips, back, thighs, and holes, with moans and face reactions.
+// Runs locally for you and replays for synced pairs from their start time (SoloClimax.cs runs everyone else's).
 internal sealed partial class Climaxes {
     private double receiverClimaxAt = -100;
     private volatile bool receiverClimaxAsked;
@@ -64,7 +61,7 @@ internal sealed partial class Climaxes {
     /// <summary>The climax on one body, <paramref name="t"/> seconds into it - yours (<paramref name="mine"/>), or
     /// someone's shown here (a pair's, your copy's: SoloClimax.cs). Their hands' holds: left to those - but one fingering
     /// its own body goes with the hips, so the fingers stay where they are in it.</summary>
-    private unsafe void ReceiverBody(nint me, Holds.Slots? handSet, double t, bool mine) {
+    private unsafe void ReceiverBody(nint me, HandSlots? handSet, double t, bool mine) {
         var pose = Pose(me, out _);
         if(pose == null || pose->ModelInSync == 0) return;
         var body = HandBody(me);
@@ -156,7 +153,7 @@ internal sealed partial class Climaxes {
 
     /// <summary>The hands fingering their own body (pussy, butthole): where each is against the hips now - before the
     /// body's moved.</summary>
-    private unsafe void HipsFollowers(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Holds.Slots? handSet, List<(int Side, Vector3 Local, Quaternion Rel)> follow) {
+    private unsafe void HipsFollowers(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, HandSlots? handSet, List<(int Side, Vector3 Local, Quaternion Rel)> follow) {
         if(handSet == null || !Read(pose, BoneIndex(body, pose, "j_kosi"), out var hipsAt, out var hipsTurn)) return;
         var back = Quaternion.Inverse(hipsTurn);
         foreach(var (_, _, end, side) in ReceiverLimbs) {

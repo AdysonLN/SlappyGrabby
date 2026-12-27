@@ -13,6 +13,7 @@ using Verb = GrabbySlappy.CommandTable.Verb;
 
 namespace GrabbySlappy;
 
+/// <summary>Defines the action tiles in the Together, Fun, and Character groups shared by the main window and Quick Bar.</summary>
 internal sealed class MainTiles {
     internal enum Group { Together, Fun, Character, Hidden }
 
@@ -113,6 +114,7 @@ internal sealed class MainTiles {
     }
 }
 
+/// <summary>Main Slappy &amp; Grabby window hosting the collapsible action cards, active status list, and sync panel.</summary>
 internal sealed class SettingsWindow : Window {
     private readonly Lazy<MainPanel> panel;
     private readonly Func<string?> resting;
@@ -146,6 +148,7 @@ internal sealed class SettingsWindow : Window {
     }
 }
 
+/// <summary>Renders the main window body with zoom scaling, reorderable action cards, active rows, and sync toolbar.</summary>
 internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles rows, RightNow rightNow, InteractionStop interactionStop,
     GhostPicture ghosts, Window introWindow, Window devWindow, Window statsWindow, OptionsWindow optionsWindow,
     QuickBarWindow quickBarWindow, QuickBar quickBar,
@@ -943,9 +946,10 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
     }
 }
 
+/// <summary>Builds the list of currently active hands, kisses, hugs, carries, leashes, props, toys, and animations.</summary>
 internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs, KissControls kissControls, Hugging hugging,
     Carrying carrying, Leashes leashes, Fight fight, AnimationSync animationSync, PropDoings propDoings, Toybox toybox,
-    ToyRemote toyRemote, GrabTits grabTits, Scene scene, Func<nint, string> nameOf, Phone phone) {
+    ToyRemote toyRemote, GrabTits grabTits, Scene scene, Pairs pairs, Phone phone) {
     internal readonly record struct Row(FontAwesomeIcon Icon, string What, string Rest, string? EndId = null,
         string EndTip = "End this one", float? Deep = null, (int Current, Action<int> Switch)? Pick = null);
     internal readonly record struct Summary(bool Active, bool Changed, string? Message, string? Idle);
@@ -997,7 +1001,7 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
         foreach(var hand in holds.ActingNow.Hands) {
             if(hand is not { Releasing: false } || hand.Zone < 0 || hand.Zone >= ZoneDef.All.Length) continue;
             var zone = ZoneDef.All[hand.Zone];
-            var who = nameOf(hand.Actor);
+            var who = pairs.NameOf(hand.Actor);
             // (fingering: her vagina - there's no penis there - or her butthole)
             var part = hand.Finger ? (hand.Grip.FingerWhich == 1 ? "butthole" : "vagina") : zone.Name.ToLowerInvariant();
             var rest = hand.Leash ? $"on {who}'s leash" : zone.Kind == ZoneKind.Hand ? $"holding {who}'s hand" : $"on {who}'s {part}";
@@ -1010,23 +1014,23 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
 
     private bool Kiss(Func<Row, bool> show) {
         if(kissControls.TimedKissWaiting) {
-            if(show(new(FontAwesomeIcon.Clock, "Kiss", $"Waiting for {nameOf(kissControls.TimedKissTarget)}", "kissnow"))) kissControls.End();
+            if(show(new(FontAwesomeIcon.Clock, "Kiss", $"Waiting for {pairs.NameOf(kissControls.TimedKissTarget)}", "kissnow"))) kissControls.End();
         } else if(kissControls.KissingNow(out var kissed)) {
-            if(show(new(FontAwesomeIcon.Kiss, "Kiss", nameOf(kissed), "kissnow"))) kissControls.End();
+            if(show(new(FontAwesomeIcon.Kiss, "Kiss", pairs.NameOf(kissed), "kissnow"))) kissControls.End();
         } else return false;
         return true;
     }
 
     private bool Hug(Func<Row, bool> show) {
         if(hugging.Target == 0) return false;
-        if(show(new(FontAwesomeIcon.Heart, "Hug", nameOf(hugging.Target), "hugnow"))) hugging.End();
+        if(show(new(FontAwesomeIcon.Heart, "Hug", pairs.NameOf(hugging.Target), "hugnow"))) hugging.End();
         return true;
     }
 
     private bool Carries(Func<Row, bool> show) {
         var rows = carrying.CarryRows();
         foreach(var (target, name, on) in rows) {
-            var who = name.Length > 0 ? name : nameOf(target);
+            var who = name.Length > 0 ? name : pairs.NameOf(target);
             var icon = on ? FontAwesomeIcon.PeopleCarry : FontAwesomeIcon.Clock;
             if(show(new(icon, on ? "Carrying" : "Carry", on ? who : $"Waiting for {who}", $"carry{target:X}")))
                 carrying.StopCarryTarget(target);
@@ -1037,7 +1041,7 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
     private bool LeashRows(Func<Row, bool> show) {
         var lines = leashes.Snapshot();
         foreach(var line in lines)
-            if(show(new(FontAwesomeIcon.Link, "Leash", $"on {nameOf(line.Actor)}", $"leash{line.Actor:X}{line.Slot}")))
+            if(show(new(FontAwesomeIcon.Link, "Leash", $"on {pairs.NameOf(line.Actor)}", $"leash{line.Actor:X}{line.Slot}")))
                 leashes.Unclip(line.Actor);
         if(leashes.Count != 0 || !leashes.Carrying) return lines.Length > 0;
         if(show(new(FontAwesomeIcon.Link, "Leash", "in your hands", "leashcarry"))) leashes.PutAway(endReach: false);
@@ -1077,6 +1081,7 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
     }
 }
 
+/// <summary>Executes STOP ALL and /slappy stop, ending active interactions and resetting non-preserved character effects.</summary>
 internal sealed class InteractionStop(Settings config, Consents consents, PropDoings propDoings, Signs signs,
     WornFace wornFace, Fight fight, Action<string> letGo, Phone phone, MouseOwner mouseOwner, SignEdits signEdits, Action save) {
     /// <summary>The main window's STOP ALL and /slappy stop.</summary>
@@ -1116,6 +1121,7 @@ internal sealed class InteractionStop(Settings config, Consents consents, PropDo
     }
 }
 
+/// <summary>Draws keybind capture buttons and right-click popups for action tiles and the climax heart.</summary>
 internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyConditions, KissControls kissControls, Action save) {
     // (a key set from a popup: catch it even with the keybinds tab closed, and wait for the mouse to let go)
     internal void CaptureFromPopup() {

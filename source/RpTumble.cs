@@ -56,7 +56,7 @@ internal sealed class PropFlights {
 // on the game's own collision (RagAround.cs). Whoever set it going has it (RpPlaced.cs) and says it once: how it went off and how it ends.
 internal sealed partial class Tumbling(Settings config, Props props, PropOwners propOwners, PropMessages propMessages, PlacedProps placedProps,
     PropGhost propGhost, PropFaces propFaces, MouseOwner mouseOwner, Sounds soundPlayer, Wrecks wrecks, LeashYanks leashYanks,
-    Dictionary<string, nint> byIdent, Func<nint, string> IdentOf, IPropConsent consent, TumbleMap map) {
+    Pairs pairs, IPropConsent consent, TumbleMap map) {
     private sealed class RpFall { public int Word = -1, Heard = -1; public string Said = string.Empty; public double SaidTill; public bool Pending, Thrown; public Vector3 Foot; public string Broke = string.Empty, Hits = string.Empty, Via = string.Empty; }
     private readonly TumbleRun rpRun = new(map);
     private readonly Dictionary<long, RpFall> rpFalls = new();
@@ -173,7 +173,7 @@ internal sealed partial class Tumbling(Settings config, Props props, PropOwners 
         fall.SaidTill = RpClock + rpRun.Ahead * TumbleRun.Tick + 2;
         scene.Lie(id, RpGripOf(item.P, one.Thing.B.S, one.Thing.At, one.Thing.Turn), fall.Foot);
         fall.Broke = one.Breaks is { } broke ? TumbleWords.SayBroke(broke) : string.Empty;
-        fall.Hits = one.Hits is { } hit && IdentOf(one.Thing.Whom) is { Length: > 0 } whom ? TumbleWords.SayHit(hit) + whom : string.Empty;
+        fall.Hits = one.Hits is { } hit && pairs.IdentOf(one.Thing.Whom) is { Length: > 0 } whom ? TumbleWords.SayHit(hit) + whom : string.Empty;
         propMessages.Changed(item.P.Id);
     }
     private static string RpTurnSaid(Quaternion q) { var to = new StringBuilder(TumbleWords.Turned); TumbleWords.Say(to, q); return to.ToString(); }

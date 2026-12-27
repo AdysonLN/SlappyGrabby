@@ -126,6 +126,7 @@ internal sealed partial class Tumbling {
     }
 }
 
+/// <summary>RP Props picker window for equipping drinks, snacks, smokes, and props into hands, lips, or worn slots.</summary>
 internal sealed partial class PropsWindow {
     /// <summary>(The window, under a held one that can) whether it breaks.</summary>
     private void RpBreakSettings(float width, bool glass) {

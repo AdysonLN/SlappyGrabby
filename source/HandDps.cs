@@ -20,13 +20,13 @@ internal sealed partial class Holds {
     /// <summary>That hand of theirs is busy in a hand DPS.</summary>
     internal bool DpsHasHand(nint on, int side) => handDps.TryGetValue((on, side), out var going) && !going.Hold.Releasing;
 
-    internal void TakeDps(Slots set, (nint On, int Side) key, nint from, HandHold hold) {
+    internal void TakeDps(HandSlots set, (nint On, int Side) key, nint from, HandHold hold) {
         startGrip(hold);
         set.Take(key.Side, hold);
         handDps[key] = (from, hold);
     }
 
-    internal void EndDps(Slots? set, (nint On, int Side) key, HandHold hold, bool armless) {
+    internal void EndDps(HandSlots? set, (nint On, int Side) key, HandHold hold, bool armless) {
         if(set != null && set[key.Side] == hold && !hold.Releasing) hold.LetGo(HandRelease.DpsEnded);
         if(armless && set![key.Side] == hold) set.Drop(key.Side);
         handDps.Remove(key);
@@ -41,10 +41,9 @@ internal sealed partial class Holds {
 // into her pussy (her DPS spot) by turns, as the user posed it - each in-out hers: her moan, her face.
 internal sealed partial class HandDps(ActorSettings settings, Scene scene, Holds holds, HandPoser handPoser, DpsSession dps, DpsRates dpsRates,
     DpsFingers dpsFingers, HoleSpots holeSpots, TestToy testToy, PatHands patHands, Shafts shafts, Springs springs, Climaxes climaxes, Oral oral, OpenMouths openMouths,
-    Voices voices, Tally tally, OwnToys ownToys, Names names, Dictionary<string, RemotePlayer>.ValueCollection pairs, DpsSession.People people,
-    HandPlans handPlans, HandGrips handGrips) {
+    Voices voices, Tally tally, OwnToys ownToys, Names names, Pairs pairs, HandPlans handPlans, HandGrips handGrips) {
     private Settings config => settings.Yours();
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>...or one of yours that this press would send: nothing to walk over for.</summary>
     internal bool DpsHasHandFor(Press p) => (SelfActor()?.Address ?? 0) is var me and not 0 &&
@@ -54,7 +53,7 @@ internal sealed partial class HandDps(ActorSettings settings, Scene scene, Holds
     private readonly Dictionary<(nint On, int Side), double> handDpsWrongSince = ByAddress.Map<(nint On, int Side), double>(k => k.On);
 
     /// <summary>The hands that hold for this one: yours; in GPose, another actor's kept set (GPose.cs).</summary>
-    private Holds.Slots? HandSetOf(nint on, nint me) {
+    private HandSlots? HandSetOf(nint on, nint me) {
         if(on == me) return hands;
         // (GPose's actors - or, out of it, an actor of your own or a pet: no game of its own to hold for it)
         if(!Client.IsGPosing && !dps.LocalOrPet(on)) return null;
@@ -68,7 +67,8 @@ internal sealed partial class HandDps(ActorSettings settings, Scene scene, Holds
     internal float StrokeRate(nint who) => moanStrokeRates.GetValueOrDefault(who);
 }
 
-internal sealed class DpsFingers(Scene scene, TestToy testToy, PenisModes penisModes, Func<nint, RemotePlayer?> RemoteFor) {
+/// <summary>Determines whether a hand DPS on a character should finger a pussy or anus rather than stroke a shaft.</summary>
+internal sealed class DpsFingers(Scene scene, TestToy testToy, PenisModes penisModes, Pairs pairs) {
     /// <summary>Whether a hand DPS on this one fingers them: no penis on them (read off their skin - PenisMode.cs: no
     /// penis is a pussy), not a Lalafell, not the test toy. Null: not known yet (their skin's being read still).</summary>
     internal unsafe bool? Fingered(nint actor) {
@@ -76,7 +76,7 @@ internal sealed class DpsFingers(Scene scene, TestToy testToy, PenisModes penisM
         if(Pose(actor, out _) == null) return null;
         if(DrawnLalafell(actor)) return false;
         // (a pair's own, sent)
-        if(actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) is { Soft.PenisMode: { } sent }) return sent == PenisNone;
+        if(actor != (SelfActor()?.Address ?? 0) && pairs.For(actor) is { Soft.PenisMode: { } sent }) return sent == PenisNone;
         if(penisModes.SaysHasPussy(actor)) return true;   // ("I have a pussy": yours, an actor's - known before the skin's read)
         RequestSkin(actor);
         if(Skin(actor) is not { } cloud) return null;
@@ -205,6 +205,7 @@ internal sealed unsafe partial class HandPoser {
         Vector3.Transform(Vector3.Transform(at - before, Quaternion.Inverse(beforeTurn)), atTurn);
 }
 
+/// <summary>Accesses per-hand stroke settings and defines edit bounds for hand DPS positioning and elbow roll.</summary>
 internal static partial class StrokeSettings {
     // (whose hand: yours - or a GPose actor's own settings)
     internal static HandStroke HandStrokeOf(int side, Settings c) {
@@ -299,7 +300,7 @@ internal sealed partial class HandDps {
         }
     }
 
-    private bool TryTakeHand(Holds.Slots set, (nint On, int Side) key, nint from, bool anal) {
+    private bool TryTakeHand(HandSlots set, (nint On, int Side) key, nint from, bool anal) {
         var (on, side) = key;
         Vector3 centre, outward, up;
         float size;
@@ -419,7 +420,7 @@ internal sealed partial class HandDps {
     private void PairStrokes(float dt) {
         // pairs' strokes: run on this screen, frame by frame, from their speed, length and where in it they are - not glided
         // after the spot they send ~10 times a second (smooth at any speed)
-        foreach(var remote in pairs)
+        foreach(var remote in pairs.All)
             for(var side = 0; side < 2; side++) {
                 if(remote.Hands[side] is not { Stroking: true, Grip.StrokeRunHere: true, Releasing: false } h) continue;
                 // (their own climax, fingering themselves: coming - held deep here as on theirs)
@@ -443,7 +444,7 @@ internal sealed partial class HandDps {
     private void GatherStrokes(List<(nint From, nint On, int Which)> strokes) {
         // (the DPS here - and pairs' stroking hands this game doesn't know the DPS of: on themselves, say)
         foreach(var (from, on, which, _) in scene.Dps) if(DpsLink.Hand(which)) strokes.Add((from, on, which));
-        foreach(var remote in pairs) {
+        foreach(var remote in pairs.All) {
             if(remote.Owner == 0) continue;
             foreach(var h in remote.Hands)
                 if(h is { Stroking: true, Releasing: false } && h.Zone == PenisZone && !strokes.Contains((h.Actor, remote.Owner, h.Side == 0 ? DpsLeftHand : DpsRightHand)))
@@ -456,7 +457,7 @@ internal sealed partial class HandDps {
         HandHold? hold = null;
         if(on == me) hold = hands[side];
         else if((Client.IsGPosing || dps.LocalOrPet(on)) && holds.Others.TryGetValue(on, out var gposeSet)) hold = gposeSet[side];
-        else if(people.RemoteFor(on) is { } remote) {
+        else if(pairs.For(on) is { } remote) {
             // (that side's hand - both can be on the one: each its own)
             if(remote.Hands[side] is { Releasing: false } sided && sided.Actor == from && sided.Zone == PenisZone) hold = sided;
             else foreach(var h in remote.Hands) if(h is { Releasing: false } && h.Actor == from && h.Zone == PenisZone) { hold = h; break; }
@@ -566,6 +567,7 @@ internal sealed partial class HandDps {
     }
 }
 
+/// <summary>Evaluates a smooth Catmull-Rom position and tangent along a chain of shaft joints.</summary>
 internal static class ShaftCurve {
     /// <summary>A point that far along a chain of joints (0 the first, 1 the last; past 1: on out along the end) - on a
     /// smooth curve through them, not straight from joint to joint - and which way the curve runs there.</summary>

@@ -6,6 +6,7 @@ using SpotPoints = (System.Numerics.Vector3? Mid, System.Numerics.Vector3? Insid
 
 namespace GrabbySlappy;
 
+/// <summary>Reads and updates per-actor DPS hole settings, measured offsets, and crouch levels for GPose and IPC scenes.</summary>
 internal sealed class GposeActors(DpsActors dpsActors, ActorSettings actorSettings, GposeStyles actorStyles,
     MeasuredSpots measuredSpots, HoleSpots holeSpots, Climaxes climaxes, Crouching crouching) {
     internal static Vector3 SceneMidLimit => new(0.15f, 0.15f, 0.15f);

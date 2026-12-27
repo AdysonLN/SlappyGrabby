@@ -15,6 +15,7 @@ internal sealed record SurfaceWish(Vector2 At, float Radius, Vector3 Near, long 
     long IOverlayFrame.At => Asked;
     IOverlayFrame IOverlayFrame.Seen(Matrix4x4 through, Vector3 eye) => this with { Through = through };
 }
+/// <summary>Timestamped depth-buffer patch returned from the GPU for inspecting real-world surfaces when placing RP props.</summary>
 internal sealed record SurfaceSeen(DepthPatch Patch, long At);
 
 /// <summary>A prop's spot by the places that were seen: is it flat, is there room, does it go on far enough. No game in it.</summary>

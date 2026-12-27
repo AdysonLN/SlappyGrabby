@@ -1,6 +1,7 @@
 #nullable disable
 using System;
 using System.Numerics;
+using Ape.Posing;
 
 namespace SlappyProps;
 
@@ -409,7 +410,7 @@ public sealed class PurseSwing
             var spec=r.Hangs[i];var a=Own(AnchorOf(i,size));var rest=spec[6]>=0?Vector3.Zero:new Vector3(spec[0],spec[1],spec[2]);var turnNow=body;int b=(int)spec[4];
             for(int k=first[i];k<first[i+1];k++)
             {
-                var e=Own(hat[k]);var way=Unit(e-a,-Vector3.UnitZ);turnNow=Quaternion.Normalize(To(Vector3.Transform(-Vector3.UnitZ,turnNow),way)*turnNow);
+                var e=Own(hat[k]);var way=Unit(e-a,-Vector3.UnitZ);turnNow=Quaternion.Normalize(TwoBone.Between(Vector3.Transform(-Vector3.UnitZ,turnNow),way)*turnNow);
                 p[b]=Part.Map(rest,a,turnNow,Vector3.One);rest-=Vector3.UnitZ*spec[3];a=e;b++;
             }
         }
@@ -428,5 +429,4 @@ public sealed class PurseSwing
             p[first+i]=Part.Map(new(0,0,piece*i),o[i],Quaternion.CreateFromRotationMatrix(new(a.X,a.Y,a.Z,0,s.X,s.Y,s.Z,0,way.X,way.Y,way.Z,0,0,0,0,1)),Vector3.One);
         }
     }
-    static Quaternion To(Vector3 a,Vector3 b){float d=Vector3.Dot(a,b);if(d<-.9999f)return Quaternion.CreateFromAxisAngle(Unit(Vector3.Cross(a,MathF.Abs(a.X)<.9f?Vector3.UnitX:Vector3.UnitY),Vector3.UnitY),MathF.PI);var c=Vector3.Cross(a,b);return Quaternion.Normalize(new Quaternion(c,1+d));}
 }

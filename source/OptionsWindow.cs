@@ -27,6 +27,7 @@ public sealed class HandStroke {
     public float ElbowStroke, ElbowFinger, ElbowPat;   // the elbow swung round the arm's line - stroking, fingering, tapping (degrees; HandDpsEdit.cs)
 }
 
+/// <summary>Draws audio toggles, volume sliders, and hearing distance controls in the settings window.</summary>
 internal static class SoundOptions {
     internal static bool Sound(Settings config) {
         var changed = false;
@@ -68,6 +69,7 @@ internal static class SoundOptions {
     }
 }
 
+/// <summary>Draws the DPS facial expression toggles, style pickers, tongue angles, and drool spot pickers.</summary>
 internal sealed class FaceRows(Drool drool, FluidPick fluidPick) {
     /// <summary>The DPS window's Facial expressions section.</summary>
     internal bool DrawFaces(Settings config) {
@@ -151,6 +153,7 @@ internal sealed class FaceRows(Drool drool, FluidPick fluidPick) {
     }
 }
 
+/// <summary>Caches FFXIV equipment items by slot, facewear, smallclothes entries, and dye colors from Lumina sheets.</summary>
 internal sealed class Wearables {
     private Dictionary<int, List<(uint Id, string Name)>>? wearables;     // per slot, by name
     private Dictionary<uint, string>? wearableNames;
@@ -443,6 +446,7 @@ internal sealed partial class OptionsWindow : Window {
     }
 }
 
+/// <summary>Draws collapsible DPS settings headers with active-state highlighting, search filtering, and section resets.</summary>
 internal sealed class DpsDropdowns(ActorSettings actorSettings) {
     internal readonly record struct Header(int Number, string Title, bool IsNew = false, FontAwesomeIcon ResetIcon = FontAwesomeIcon.Redo);
 
@@ -519,6 +523,7 @@ internal sealed class DpsDropdowns(ActorSettings actorSettings) {
     }
 }
 
+/// <summary>Renders the collapsible DPS configuration sections and tracks which ones are currently active.</summary>
 internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings, DpsSession dps, HandDpsEdit handDpsEdit,
     HandDps dpsHands, Oral oral, Climaxes climaxes, Func<bool> sequenceOn, DpsSoundRows soundRows, Jets jets, FluidPick fluidPick,
     Drips drips, KeptFluid keptFluid, FaceRows faceRows, DpsShaftPage shaft, DpsSpotPage spots, DpsDropdowns dropdowns) {
@@ -1044,6 +1049,7 @@ internal sealed class DpsPages(Settings mainConfig, ActorSettings actorSettings,
     }
 }
 
+/// <summary>Draws penis, ball physics, tip opening, and chastity cage settings in the DPS options.</summary>
 internal sealed class DpsShaftPage(Settings mainConfig, ActorSettings actorSettings, DpsProfiles dpsProfiles, Cages cages,
     Wearables clothes, PenisModes penisModes, Shafts shafts, ShaftTipPick shaftTipPick, MeasuredTips measuredTips, Action openCages) {
     /// <summary>The Penis dropdown - and at its bottom, the cages set up.</summary>
@@ -1227,6 +1233,7 @@ internal sealed class DpsShaftPage(Settings mainConfig, ActorSettings actorSetti
     }
 }
 
+/// <summary>Draws pussy, anus, and oral hole offset sliders and test toy controls in the DPS options.</summary>
 internal sealed class DpsSpotPage(ActorSettings actorSettings, DpsProfiles dpsProfiles, DpsSession dps, DpsPick dpsPick,
     MeasuredSpots measuredSpots, TestToy testToy) {
     private static readonly int[] DpsOrder = { 0, 2, 1 };
@@ -1384,6 +1391,7 @@ internal sealed class DpsSpotPage(ActorSettings actorSettings, DpsProfiles dpsPr
     }
 }
 
+/// <summary>Draws the GPose giver, receiver, and action picker for staging posed DPS and pair interactions.</summary>
 internal sealed class DpsPosePage(Settings mainConfig, DpsActors dpsActors, PosedDps posedDps, ClimaxHearts hearts,
     TestToy testToy, Carrying carrying, Holds holds, Leashes leashes, Action save, Func<float, string, bool> speedSlider) {
     // (GPose: who's picked as the giver / the receiver, and the spot)

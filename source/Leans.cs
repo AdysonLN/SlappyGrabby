@@ -10,8 +10,10 @@ using static GrabbySlappy.LeanFingers;
 
 namespace GrabbySlappy;
 
+/// <summary>Synced state of one leaning hand including offset, surface normal, finger bends, and optional bar or elbow angle.</summary>
 internal sealed record LeanSaid(int Side, Vector3 At, Vector3 Out, Vector3 Fingers, float[] Bends, float Thick = 0, Vector3 Along = default, float Keep = 0, float Level = 0, float Elbow = 0);
 
+/// <summary>Stores active surface-leaning hands per actor, tracks GPose hand transfers, and serializes leans for pair sync.</summary>
 internal sealed class Leans(MouseOwner mouseOwner, Func<IGameObject?> selfActor) {
     private readonly Dictionary<(nint Who, int Side), LeanHand> resting = new();
     private nint leanMe;

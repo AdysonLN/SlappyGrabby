@@ -23,6 +23,7 @@ internal sealed class GripTable(GripRow[] rows, string[] joints) {
     internal void Mix(float[] of, float width, Span<float> mixed) => HandShapes.Sample(Sizes, of, of.Length / Sizes.Length, width, true, mixed);
 }
 
+/// <summary>Provides precomputed bar and cup hand-grip tables for two-bone and three-bone finger rigs.</summary>
 internal static partial class GripTables {
     internal static readonly string[] GripBones3 = { "j_hito_a", "j_hito_b", "iv_hito_c", "j_naka_a", "j_naka_b", "iv_naka_c", "j_kusu_a", "j_kusu_b", "iv_kusu_c",
                                                     "j_ko_a", "j_ko_b", "iv_ko_c", "j_oya_a", "j_oya_b" };

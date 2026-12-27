@@ -237,6 +237,7 @@ internal static unsafe partial class SkinLibrary {
 
     private sealed class SkinJob(SkinDraw draw, Ape.Game.DrawSnapshot? snapshot, SkinCloud? skin, Ape.BodyReader reader, double copyMs,
         SkinWorld<SkinCloud>.Ghost? ghost = null) {
+        /// <summary>Current pipeline stage of an asynchronous character skin and ghost-mesh read job.</summary>
         private enum Part { Paths, Outfit, Points, Ghost, Bare }
         private Part part;
         private ModPaths.Step step;

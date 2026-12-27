@@ -81,5 +81,5 @@ your state | soft | 360
 8 props | UiOn | rp props | 1416
 8 props | UiOn | leans and tipsy | 304
 8 props | UiOn | sign handles | 8
-8 props | UiOn | prop bubbles | 2160
+8 props | UiOn | prop bubbles | 2256
 8 props | UiOn | prop offers | 88

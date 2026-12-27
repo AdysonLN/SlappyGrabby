@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // (the moves - movable, like the phone's bars), the invite and the knocked-out prompt.
 internal sealed partial class Fight {
     internal void Accept(RemotePlayer remote, string name, double now) {
-        if(people.IdentOf(remote.Owner) is { Length: > 0 } ident) {
+        if(pairs.IdentOf(remote.Owner) is { Length: > 0 } ident) {
             if(!fightOn) FightStart();
             fightGone.Remove(ident);
             FightAdd(ident, now);
@@ -70,7 +70,7 @@ internal sealed partial class Fight {
             FightSide? side = null;
             if(Objects.LocalPlayer is { } self && self.Address == actor) side = fightMe;
             else if(actor == fightSparring.Who && actor != 0) side = fightSparring.Side;
-            else if(people.RemoteFor(actor) is { } remote) side = remote.Fight;
+            else if(pairs.For(actor) is { } remote) side = remote.Fight;
             if(side == null || !FightHeadOnScreen(actor, side, now, 0.62f, out var screen)) continue;
             var textSize = ImGui.CalcTextSize(text);
             // (up and a little out, quick at first; gone in the last third)
@@ -88,7 +88,8 @@ internal sealed partial class Fight {
     }
 }
 
-internal sealed class FightWindow(Fight fight, Consents consents, Settings config, Action Save, Func<nint, string> NameOf) {
+/// <summary>Draws the draggable fight action bar, knockout countdown overlay, overhead bars, and fight invite prompts.</summary>
+internal sealed class FightWindow(Fight fight, Consents consents, Settings config, Action Save, Pairs pairs) {
     private static readonly string[] FightKeyNames = { "1", "2", "3", "4", "5", "F" };
     private static readonly string[][] MoveLines = Array.ConvertAll(FightMoves, static move => move.Name.Split(' '));
     private static readonly string[] BlockLines = { "Block" };
@@ -228,7 +229,7 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
     /// <summary>A pair's invite waiting: accept (you're in their fight) or deny.</summary>
     private void UpdateFightAsk(double now) {
         if(consents.FightInvitation(now) is not { } remote) return;
-        var name = NameOf(remote.Owner);
+        var name = pairs.NameOf(remote.Owner);
         var message = "wants to fight you.";
         var answer = consents.ConsentPrompt("fight", remote, name, message);
         if(answer == ConsentChoice.Once) {

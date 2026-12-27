@@ -5,6 +5,7 @@ namespace GrabbySlappy;
 
 // Your actors' liquids (GPose, Actor Control): each by its own Liquids settings (edited with the actor picked) - squirting
 // and milk as it comes, dripping in a DPS as you do. Not your pairs' (theirs come from them), not your own copy.
+/// <summary>Simulates and syncs squirt and milk fluid jets and steady drips for you, your pairs, and local actors.</summary>
 internal sealed partial class Jets {
     private readonly List<(nint Who, bool Milk, double At)> actorFluidPending = new();
     private readonly Dictionary<nint, (double Fingered, double Dps)> actorDripSince = ByAddress.Map<(double Fingered, double Dps)>();
@@ -13,7 +14,7 @@ internal sealed partial class Jets {
     /// pair, not a Lalafell.</summary>
     internal unsafe bool FluidActor(nint who) {
         if(who == 0 || !needs.SceneMode() || who == (SelfActor()?.Address ?? 0) || !Presence.Has(who) || DrawnLalafell(who)) return false;
-        if(needs.RemoteFor(who) != null || needs.PosedPairOrSelf(who)) return false;
+        if(pairs.For(who) != null || needs.PosedPairOrSelf(who)) return false;
         if(needs.IsActor(who)) return true;
         return Client.IsGPosing && ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->ObjectIndex >= 200;
     }
