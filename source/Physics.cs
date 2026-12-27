@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Ape.Posing;
 
 namespace GrabbySlappy;
 
@@ -172,21 +173,23 @@ public static class GrabRules {
     /// a long way down, and well to the sides.</summary>
     public static float BendUp = 70f, BendDown = 150f, BendSide = 100f;   // (the tuning window can change them)
 
-    /// <summary>A chain's bend (axis * angle) kept inside its limits: split into up / down and side to side
-    /// (relative to the body's up), each clamped. True if anything had to be cut.</summary>
+    /// <summary>A chain's bend (model axis times radians) kept inside its limits relative to the body's up.
+    /// Twist is free. True if the spring hit a limit.</summary>
     public static bool ClampBend(ref Vector3 turn, Vector3 dir, Vector3 up) {
         if(dir.LengthSquared() < 1e-8f || up.LengthSquared() < 1e-8f) return false;
         dir = Vector3.Normalize(dir);
-        var pitchAxis = Vector3.Cross(dir, up);              // turning round this lifts the tip toward the body's up
-        if(pitchAxis.LengthSquared() < 1e-6f) return false;
-        pitchAxis = Vector3.Normalize(pitchAxis);
-        var sideAxis = Vector3.Normalize(Vector3.Cross(pitchAxis, dir));
-        float pitch = Vector3.Dot(turn, pitchAxis), side = Vector3.Dot(turn, sideAxis), twist = Vector3.Dot(turn, dir);
-        var rad = MathF.PI / 180;
-        var newPitch = Math.Clamp(pitch, -BendDown * rad, BendUp * rad);
-        var newSide = Math.Clamp(side, -BendSide * rad, BendSide * rad);
-        if(newPitch == pitch && newSide == side) return false;
-        turn = pitchAxis * newPitch + sideAxis * newSide + dir * twist;
+        if(Vector3.Cross(dir, up).LengthSquared() < 1e-6f) return false;
+        var (across, top) = ArmPlacer.GripFrame(dir, up, dir);
+        const float rad = MathF.PI / 180;
+        var pitch = Vector3.Dot(turn, -across);
+        var side = Vector3.Dot(turn, top);
+        var swing = new Vector3(0, pitch, side) / rad;
+        var range = new JointLimit(default, new(-BendDown, BendUp), new(-BendSide, BendSide));
+        var kept = JointLimits.Clamp(range, swing, default);
+        if(kept == swing) return false;
+        if(kept.Y != swing.Y) pitch = kept.Y * rad;
+        if(kept.Z != swing.Z) side = kept.Z * rad;
+        turn = -across * pitch + top * side + dir * Vector3.Dot(turn, dir);
         return true;
     }
 

@@ -60,6 +60,25 @@ internal static class Looks {
         var copied = looks.Look(7, ++clothes);
         check("a fresh copy counts as a look without another scan", copied.Worn != before && looks.Of(7) == copied.Worn && Seen() == "", null);
 
+        // ---- a model's file that couldn't be opened
+        looks = Make();
+        looks.Frame();
+        var incomplete = looks.Look(1, 5);
+        var tries = new List<long>();
+        for(now = 0; now < 60_000; now += 100) {
+            looks.Frame();
+            incomplete.Incomplete(now);   // (each reading finds it the same)
+            if(looks.Look(1, 5) is var again && again != incomplete) { tries.Add(now); check("...the one before isn't in use", incomplete.Changed && again.Worn != incomplete.Worn, null); incomplete = again; }
+        }
+        check("read without a model: again four seconds after each reading, three times", string.Join(" ", tries) == "4000 8100 12200", string.Join(" ", tries));
+        incomplete = looks.Look(1, 6);
+        incomplete.Incomplete(now);
+        now += WornLooks.Generation.RetryMs;
+        check("...drawn anew it has its three tries again", looks.Look(1, 6) != incomplete, null);
+        looks.Look(1, 6);
+        now += 60_000;
+        check("read whole: not again", looks.Look(1, 6) == looks.Look(1, 6), null);
+
         // ---- somebody else at the address
         looks = Make();
         number = 5;
@@ -132,9 +151,13 @@ internal static class Looks {
         check("measurements off: copies go, the skin and its version stay", otherDraw.Copy == null &&
             otherDraw.Answer(null, false).State == Ape.OutfitState.Pending && otherDraw.Version == light.Version &&
             on.Answer(outfit, true).Equals(bound), null);
-        otherDraw.Failed("missing");
+        otherDraw.Failed("missing", 1000);
         check("the crowd hears the failure once and can ask again", otherDraw.Answer(null, false).Failure == "missing" &&
             otherDraw.Answer(null, false).State == Ape.OutfitState.Pending, null);
+        check("...the draw rests for fifteen seconds after it, its ghost's hand doesn't", otherDraw.Rests(1000) && otherDraw.Rests(15_999) &&
+            !otherDraw.Rests(16_000) && !otherDraw.Rests(1000, ghost: true) && !on.Rests(1000), null);
+        otherDraw.GhostFailed(20_000);
+        check("...nor does a failed hand keep its skin waiting", otherDraw.Rests(20_001, ghost: true) && !otherDraw.Rests(20_001), null);
         crowd.Forget(9);
         var replacement = crowd.Look(9, clothes);
         check("a replacement can't take the worker's answer even in identical clothes", crowd.ForCrowd(9, otherDraw) == default &&

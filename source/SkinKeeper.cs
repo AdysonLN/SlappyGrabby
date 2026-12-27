@@ -10,8 +10,10 @@ internal abstract class KeptSkin {
     public string Ident = string.Empty;       // (who it's of, wherever they are. Empty: can't be told - not kept once they've gone)
     public uint Number;                       // (which one was at the address as it was last asked for: another by now, and it isn't theirs. 0: couldn't be told)
     public long CheckedAt;                    // when it was last asked for (ms)
+    public long Bytes;                        // (about, with the decoded outfit it was read from: set before it's Done)
     public bool IncludeGhostHand;             // requested while reading, attached once Done
     public volatile bool Done;
+    internal virtual bool Outdated => false;  // (of a draw that's gone, though they may wear the same again: not given out any more)
 }
 
 /// <summary>What it asks of the game.</summary>
@@ -28,6 +30,7 @@ internal sealed class SkinWorld<T> {
     internal required Func<nint, bool> Near { get; init; }          // there, and not far off
     internal required Func<nint, bool> There { get; init; }         // still to be read
     internal required Func<nint, bool> First { get; init; }         // read before the others: you, and whoever your hands are on
+    internal required Func<nint, bool, bool> Rests { get; init; }   // reading them - or their ghost's hand - failed a moment ago: not begun again yet
     internal required Action<nint, T> Read { get; init; }           // begins reading it, as they are now: Finish at once or on a later frame
     internal required Action<nint, Ghost> Upgrade { get; init; }
     internal required Action<nint, T, string> Changed { get; init; }   // about to be read again: what they had is another by now
@@ -45,6 +48,9 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
     internal const int AtOnce = 2;
     private const long WaitMs = 10_000;          // (nobody's asked again this long: they don't get a turn any more. One asked for only once is waited for less long than that - Hug.cs)
     private const long UnaskedMs = 120_000;      // (nobody's asked for it this long: every hold, every look of the mouse asks - and they're gone or far off)
+
+    internal const long MostBytes = 256L << 20;  // (over this much together, those not asked for go, near or not. In a mod's clothes one is 5 to 30 MB)
+    internal const long IdleMs = 30_000;         // (...this long, the one asked for longest ago first. Never yours, nor of whoever your hands are on)
 
     private readonly ConcurrentDictionary<nint, T> there = new();   // (read from any thread. Written under the lock)
     private readonly Dictionary<nint, SkinWorld<T>.Ghost> upgrades = new();
@@ -106,8 +112,8 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
             var (now, number) = (world.Now(), world.Number(who));
             string? worn = null;
             // (somebody else's: before it's asked what's worn, that may be said in a later frame only)
-            if(there.TryGetValue(who, out var old) && Another(who, old, number)) { Take(who); world.Dropped(who); }
-            else if(old != null) {
+            if(there.TryGetValue(who, out var old) && Another(who, old, number)) { Take(who); world.Dropped(who); old = null; }
+            if(old != null) {
                 if(!old.Done) {
                     if(waiting.TryGetValue(who, out var turn)) Wait(who, turn.Skin, now);
                     old.IncludeGhostHand |= ghostHand;
@@ -116,11 +122,15 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
                 old.CheckedAt = now;
                 worn = world.Worn(who);
                 if(worn == null) return;
-                if(worn == old.Signature) {
-                    if(ghostHand && !old.IncludeGhostHand && !upgrades.ContainsKey(who)) Begin(who, old);
+                if(worn == old.Signature && !old.Outdated) {
+                    if(ghostHand && !old.IncludeGhostHand && !upgrades.ContainsKey(who) && !world.Rests(who, true)) Begin(who, old);
                     return;
                 }
-                world.Changed(who, old, worn);
+            }
+            if(old == null && world.Rests(who, false)) world.Worn(who);   // (a look at them: drawn anew, it isn't the one that failed)
+            if(world.Rests(who, false)) return;
+            if(old != null) {
+                world.Changed(who, old, worn!);
                 ghostHand |= old.IncludeGhostHand;
                 Take(who);
             }
@@ -146,7 +156,7 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
     private void Turns() {
         if(waiting.Count == 0) return;
         var now = world.Now();
-        foreach(var (who, turn) in waiting) if(now - turn.At >= WaitMs || !world.There(who)) NoTurn(who, turn.Skin);
+        foreach(var (who, turn) in waiting) if(now - turn.At >= WaitMs || !world.There(who) || world.Rests(who, turn.Skin.Done)) NoTurn(who, turn.Skin);
         while(reading.Count + adding.Count < AtOnce && waiting.Count > 0) {
             var (next, best) = ((nint)0, (First: false, Asked: -1L));
             foreach(var (who, turn) in waiting) if((world.First(who), turn.Asked) is var its && its.CompareTo(best) > 0) (next, best) = (who, its);
@@ -222,6 +232,19 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
             if(now - tidiedAt is >= 0 and < 5000) return;
             tidiedAt = now;
             foreach(var (who, skin) in there) if(skin.Done && now - skin.CheckedAt >= UnaskedMs && !world.Near(who)) Drop(who);
+            Shrink(now);
+        }
+    }
+
+    private void Shrink(long now) {
+        var bytes = 0L;
+        foreach(var (_, skin) in there) if(skin.Done) bytes += skin.Bytes;
+        while(bytes > MostBytes) {
+            var (idle, least) = ((nint)0, now - IdleMs + 1);
+            foreach(var (who, skin) in there) if(skin.Done && skin.CheckedAt < least && !world.First(who)) (idle, least) = (who, skin.CheckedAt);
+            if(idle == 0) return;
+            bytes -= there[idle].Bytes;
+            Drop(idle);
         }
     }
 }

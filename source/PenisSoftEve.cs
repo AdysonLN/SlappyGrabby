@@ -2,6 +2,8 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
+using Ape;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -21,6 +23,7 @@ internal static partial class SkinLibrary {
         public (int From, int To)[] PointHangs = Array.Empty<(int, int)>();         // (each point's stretch of Hangs)
         public (int Bone, Vector3 Local, float Weight)[] Hangs = Array.Empty<(int, Vector3, float)>();   // (the point in that bone's own space, at rest)
         public (Vector3 At, Quaternion Turn, Vector3 Scale)[] Now = Array.Empty<(Vector3, Quaternion, Vector3)>();   // (this frame's, by Bones)
+        public Sweep[] Under = [];   // (one place per skin point, filled beside Now)
         public readonly float[] Radius = new float[ErectBones.Length];   // (m, model, hard: how thick about its own middle)
         public readonly float[] Up = new float[ErectBones.Length];       // (m, model, hard: how far its middle sits off the bones, toward its top side)
     }
@@ -30,7 +33,7 @@ internal static partial class SkinLibrary {
         for(var k = 0; k < at.Length; k++) { if(!cloud.Rest.TryGetValue(ErectBones[k], out var r)) return null; at[k] = r.At; }
         var fit = new ShaftFit();
         var points = new List<int>();
-        var round = new List<(float Up, float Across)>[at.Length];
+        var round = new List<Vector3>[at.Length];
         for(var k = 0; k < round.Length; k++) round[k] = new();
         for(var i = 0; i < cloud.Vertices.Count; i++) {
             var v = cloud.Vertices[i];
@@ -61,7 +64,8 @@ internal static partial class SkinLibrary {
             }
             if(best == float.MaxValue) continue;
             var up = Vector3.Dot(offBy, top);
-            round[joint].Add((up, (offBy - top * up).Length()));
+            // Fold both sides into the same cross section, with the top along Y.
+            round[joint].Add(new((offBy - top * up).Length(), up, 0));
         }
         if(points.Count < 8) return null;
         var found = false;
@@ -72,12 +76,12 @@ internal static partial class SkinLibrary {
             var list = round[from];
             if(list.Count < 8) continue;
             var middle = 0f;
-            foreach(var p in list) middle += p.Up / list.Count;
-            var far = new float[list.Count];
-            for(var i = 0; i < far.Length; i++) far[i] = MathF.Sqrt((list[i].Up - middle) * (list[i].Up - middle) + list[i].Across * list[i].Across);
-            Array.Sort(far);
+            foreach(var p in list) middle += p.Y / list.Count;
+            using var lent = Spare.Array(list.Count, out float[] far);
+            if(!Ape.HandSeat.Band(CollectionsMarshal.AsSpan(list), Vector3.UnitY * middle, Vector3.UnitZ, 0,
+                float.PositiveInfinity, .5f, far, out var radius)) continue;
             fit.Up[k] = middle;
-            fit.Radius[k] = far[far.Length / 2];
+            fit.Radius[k] = radius;
             found = true;
         }
         if(!found) return null;
@@ -92,6 +96,7 @@ internal static partial class SkinLibrary {
         var known = new Dictionary<int, int>();
         var hangs = new List<(int, Vector3, float)>();
         fit.PointHangs = new (int, int)[fit.Points.Length];
+        fit.Under = new Sweep[fit.Points.Length];
         for(var i = 0; i < fit.Points.Length; i++) {
             var v = cloud.Vertices[fit.Points[i]];
             var from = hangs.Count;
@@ -150,15 +155,13 @@ internal sealed partial class Shafts {
     private const float SoftRoundFits = 0.65f;   // (its round middle kept this much of its thickness off the parts under it - it rests on them: at this the
                                                  // real surfaces meet within about 1 mm)
 
-    private readonly List<Vector3> shaftUnder = new();              // (this frame's: those parts where they'll be drawn)
     private readonly float[] shaftUnderNeed = new float[ErectBones.Length];   // (...how far each joint's middle is kept off them)
     private readonly float[] shaftUnderUp = new float[ErectBones.Length];     // (...and how far that middle is off the bones, toward its top side)
 
     /// <summary>Eve's soft shaft: the parts under it, from her model - where they'll be drawn this frame (the balls' own
-    /// swing as last frame, as big as Customize+ makes them). False: not hers, or not read yet - the old guessed ball.</summary>
-    private unsafe bool ShaftUnder(nint actor, Body body, hkaPose* pose, SoftState s) {
-        shaftUnder.Clear();
-        if(!wear.Of(actor).EveShaft || Skin(actor) is not { } cloud || cloud.Fit is not { } fit) return false;
+    /// swing as last frame, as big as Customize+ makes them). Model metres, borrowed for this pose. Empty: use the guessed ball.</summary>
+    private unsafe ReadOnlySpan<Sweep> ShaftUnder(nint actor, Body body, hkaPose* pose, SoftState s) {
+        if(!wear.Of(actor).EveShaft || Skin(actor) is not { } cloud || cloud.Fit is not { } fit) return [];
         for(var k = 0; k < shaftUnderNeed.Length; k++) {
             var thick = s.WideAt[k] > 0.05f ? s.WideAt[k] : s.Across;
             // (by the root the skin follows the body as much as these bones: as thick as its model, only Customize+ counts - measured)
@@ -180,6 +183,8 @@ internal sealed partial class Shafts {
             }
             fit.Now[b] = (boneAt, boneTurn, scale);
         }
+        var count = 0;
+        var middle = Vector3.Zero;
         foreach(var (from, to) in fit.PointHangs) {
             var at = Vector3.Zero;
             var total = 0f;
@@ -192,26 +197,23 @@ internal sealed partial class Shafts {
             }
             if(total < 0.5f) continue;
             at /= total;
-            if(float.IsFinite(at.X + at.Y + at.Z)) shaftUnder.Add(at);
+            if(!float.IsFinite(at.X + at.Y + at.Z)) continue;
+            fit.Under[count++] = Sweep.Ball(at);
+            middle += at;
         }
-        if(shaftUnder.Count == 0) return false;
-        var middle = Vector3.Zero;
-        foreach(var p in shaftUnder) middle += p;
-        middle /= shaftUnder.Count;
+        if(count == 0) return [];
+        var under = fit.Under.AsSpan(0, count);
+        middle /= count;
         var reach = 0f;
-        foreach(var p in shaftUnder) reach = MathF.Max(reach, Vector3.DistanceSquared(p, middle));
+        foreach(ref readonly var p in under) reach = MathF.Max(reach, Vector3.DistanceSquared(p.A, middle));
         shaftUnderMiddle = middle;
         shaftUnderReach = MathF.Sqrt(reach);
-        return true;
+        return under;
     }
 
     private Vector3 shaftUnderMiddle;                                // (...a ball round all of them: its middle, and how far it reaches)
     private float shaftUnderReach;
     private Vector3 shaftBodyUp = Vector3.UnitY, shaftBodyFront = Vector3.UnitZ;   // (this frame's: the body's up and front, for its top side)
-    private readonly Vector3[] shaftArc = new Vector3[ErectBones.Length - 1];   // (this frame's: where each stretch hangs, one smooth curve)
-    private readonly Vector3[] arcHard = new Vector3[ErectBones.Length - 1];    // (...each stretch's way hard, and how long)
-    private readonly float[] arcLength = new float[ErectBones.Length - 1];
-    private readonly float[] hardRoom = new float[(ErectBones.Length - 1) * 2];   // (...the room it has there hard, middle and end of each stretch: never asked for more)
 
     /// <summary>The body's up and front this frame (front: toward the shaft's root, off the hips), for ShaftTop.</summary>
     private void ShaftBody(Vector3 bodyUp, Vector3 rootOffHips) {
@@ -241,26 +243,6 @@ internal sealed partial class Shafts {
         return part == 0 ? (shaftUnderUp[Math.Min(k, last)] + end) * 0.5f : end;
     }
 
-    /// <summary>How much room each stretch's middle and end has from what's under it, hard (some sit against it already;
-    /// past what it needs, only that it's past it).</summary>
-    private void ShaftHardRoom(Vector3 root) {
-        var at = root;
-        for(var k = 0; k < arcHard.Length; k++) {
-            var top = ShaftTop(arcHard[k]);
-            for(var part = 0; part < 2; part++) {
-                var p = at + arcHard[k] * (part == 0 ? arcLength[k] * 0.5f : arcLength[k]) + top * UpAt(k, part);
-                var room = Vector3.Distance(p, shaftUnderMiddle) - shaftUnderReach;   // (out of the ball round them all: at least that)
-                if(room < NeedAt(k, part)) {
-                    var near = float.MaxValue;
-                    foreach(var q in shaftUnder) near = MathF.Min(near, Vector3.DistanceSquared(p, q));
-                    room = MathF.Sqrt(near);
-                }
-                hardRoom[k * 2 + part] = room;
-            }
-            at += arcHard[k] * arcLength[k];
-        }
-    }
-
     // (how far along its whole bend each joint's stretch is: a bit more bend near the root than at the end. On her mesh the
     // last joint carries most of it as one piece, so an even split showed as a turn there)
     private static readonly float[] ArcAlong = [0f, 0.325f, 0.6f, 0.825f, 1f];
@@ -272,102 +254,37 @@ internal sealed partial class Shafts {
     // flips as it leans past, and the root would swing across with it)
     private const float ArcRootLean = 0.34f;
 
-    /// <summary>Eve's soft shaft hung as one smooth curve (<see cref="ArcAlong"/>) from its root, ending where its last
-    /// stretch would hang free: its first stretch toward <see cref="ArcRootDown"/> below level (eased there from its way hard
-    /// by <paramref name="eased"/>; see <see cref="ArcRootLean"/>), the lowest such curve that stays off what's under it -
-    /// raised only as far as that needs (at full softness above level only when nothing lower clears: leaning far back),
-    /// looked for from where it was last
-    /// (<paramref name="was"/>; NaN: nowhere). None does: as high as it may swing. Each stretch on its own instead lets the
-    /// first dive and the next climb back over. False: no curve to hang (it points straight down or up already).</summary>
-    private bool ShaftArc(Vector3 root, Vector3 freeLast, Vector3 ground, float upMost, float eased, ref float was) {
-        var u = arcHard[0];
-        var w = ground - u * Vector3.Dot(ground, u);
-        if(w.LengthSquared() < 1e-8f) return false;
-        var lean = Math.Clamp(w.Length() / ArcRootLean, 0f, 1f);   // (both unit: how far off straight up or down)
-        w = Vector3.Normalize(w);
-        // (angles from its root's way hard toward the ground - smaller is higher; level is a right angle short of the ground)
-        var level = MathF.Atan2(Vector3.Dot(ground, w), Vector3.Dot(ground, u)) - MathF.PI * 0.5f;
-        var first = eased * lean * MathF.Max(0f, level + ArcRootDown);
-        float last = MathF.Atan2(Vector3.Dot(freeLast, w), Vector3.Dot(freeLast, u));
-        var n = shaftArc.Length;
-        Vector3 Way(float start, int k) {
-            var a = start + (last - start) * ArcAlong[k];
-            return Vector3.Normalize(u * MathF.Cos(a) + w * MathF.Sin(a));
-        }
-        bool Clear(float start) {
-            var at = root;
-            for(var k = 0; k < n; k++) {
-                var d = Way(start, k);
-                if(!StretchClear(k, at, arcLength[k], d)) return false;
-                at += d * arcLength[k];
-            }
-            return true;
-        }
-        const float Near = 2f * MathF.PI / 180f, Step = 6f * MathF.PI / 180f, Fine = 0.25f * MathF.PI / 180f;
-        float clear = first, not = first;
-        if(!Clear(first)) {
-            // (from where it was last: still clear - a little lower too?; not - up from there. Then closer in between)
-            clear = float.NaN;
-            if(float.IsFinite(was) && was < first) {
-                var from = MathF.Max(was, -upMost);
-                if(Clear(from)) {
-                    clear = from;
-                    var below = from + Near;
-                    if(below < first) { if(Clear(below)) clear = below; else not = below; }
-                } else not = from;
-            }
-            for(var start = not - Step; float.IsNaN(clear); start -= Step) {
-                start = MathF.Max(start, -upMost);
-                if(Clear(start)) clear = start;
-                else if(start <= -upMost) break;
-                else not = start;
-            }
-            if(float.IsNaN(clear)) clear = not = -upMost;   // (nothing clears: as high as it goes)
-            while(not - clear > Fine) {
-                var mid = (clear + not) * 0.5f;
-                if(Clear(mid)) clear = mid; else not = mid;
-            }
-        }
-        for(var k = 0; k < n; k++) shaftArc[k] = Way(clear, k);
-        was = clear;
-        return true;
-    }
-
-    /// <summary>Whether one stretch of Eve's soft shaft, pointing <paramref name="d"/>, keeps its middle line off what's under it.</summary>
-    private bool StretchClear(int k, Vector3 from, float length, Vector3 d) {
-        var top = ShaftTop(d);
-        for(var part = 0; part < 2; part++) {
-            var at = from + d * (part == 0 ? length * 0.5f : length) + top * UpAt(k, part);
-            var need = MathF.Min(NeedAt(k, part), hardRoom[k * 2 + part]);
-            if(Vector3.Distance(at, shaftUnderMiddle) >= shaftUnderReach + need) continue;   // (out of reach of them all)
-            need *= need;
-            foreach(var p in shaftUnder) if(Vector3.DistanceSquared(at, p) < need) return false;
-        }
-        return true;
-    }
-
-    /// <summary>One stretch of Eve's soft shaft kept off the parts under it: its middle line (off its bones, toward its top
-    /// side) pushed out from the nearest of them to as far as the shaft's thick there.</summary>
-    private void ShaftOffUnder(int k, Vector3 from, float length, ref Vector3 d, ref Vector3 spin) {
+    /// <summary>The spring can swing past its clear arc. Check its middle and end again, damping the swing on contact.
+    /// A stretch already against the skin when hard only needs the room it had there. All in model metres.</summary>
+    private void ShaftOffUnder(ReadOnlySpan<Sweep> under, int k, Vector3 from, float length, Vector3 hardAt, Vector3 hard,
+        ref Vector3 d, ref Vector3 spin) {
+        var hardTop = ShaftTop(hard);
         for(var pass = 0; pass < 2; pass++) {
             var top = ShaftTop(d);
             // (its middle, then its end: a stretch longer than what's under it is round goes in between them)
             for(var part = 0; part < 2; part++) {
                 var along = part == 0 ? length * 0.5f : length;
-                var need = MathF.Min(NeedAt(k, part), hardRoom[k * 2 + part]);
-                var lift = top * UpAt(k, part);
+                var need = NeedAt(k, part);
+                var offset = UpAt(k, part);
+                var lift = top * offset;
                 var at = from + d * along + lift;
                 if(Vector3.Distance(at, shaftUnderMiddle) >= shaftUnderReach + need) continue;   // (out of reach of them all)
                 var nearest = -1;
                 var best = need * need;
-                for(var i = 0; i < shaftUnder.Count; i++) {
-                    var far = Vector3.DistanceSquared(at, shaftUnder[i]);
+                for(var i = 0; i < under.Length; i++) {
+                    var far = Vector3.DistanceSquared(at, under[i].A);
                     if(far < best) { best = far; nearest = i; }
                 }
-                if(nearest < 0) continue;
-                var off = at - shaftUnder[nearest];
-                if(off.LengthSquared() < 1e-12f) continue;
-                d = SafeNormal(shaftUnder[nearest] + Vector3.Normalize(off) * need - lift - from, d);
+                if(nearest < 0 || best < 1e-12f) continue;
+                var start = hardAt + hard * along + hardTop * offset;
+                if(Vector3.Distance(start, shaftUnderMiddle) < shaftUnderReach + need) {
+                    var room = need * need;
+                    foreach(ref readonly var p in under) room = MathF.Min(room, Vector3.DistanceSquared(start, p.A));
+                    need = MathF.Sqrt(room);
+                }
+                var push = Clearance.Separate(under[nearest], Sweep.Ball(at, need), d, need, ambiguous: 0);
+                if(push == default) continue;
+                d = SafeNormal(at + push - lift - from, d);
                 spin *= 0.3f;
                 softLogPushes++;
             }
@@ -383,12 +300,13 @@ internal sealed partial class Shafts {
     internal float SoftAcrossNow(nint actor) => softStates.TryGetValue(actor, out var s) ? s.Across : 1f;
 
     // (this frame's: measured once every plugin's done with the bones)
-    private readonly List<(nint Pose, SoftState State, int[] Bones, int[] Axes, float Length, float Across)> softDrawnNow = new();
+    private readonly List<(nint Pose, SoftState State, float Length, float Across)> softDrawnNow = new();
 
     /// <summary>Eve's soft shaft thinned across (its length's done already), as soft as it is.</summary>
     private unsafe void SoftThinEve(Body body, hkaPose* pose, SoftState s, float eased, float length, float free) {
         var across = s.Across = 1f - (1f - SoftAcrossFor(s.Shape > 0f ? s.Shape : 1f)) * eased;
-        int[] bones = new int[ErectBones.Length], axes = new int[ErectBones.Length];
+        var bones = s.DrawnBones;
+        var axes = s.DrawnAxes;
         for(var k = 0; k < bones.Length; k++) {
             bones[k] = BoneIndex(body, pose, ErectBones[k]);
             axes[k] = SoftAlongAxis(body, pose, Math.Min(k, ErectBones.Length - 2));
@@ -400,15 +318,17 @@ internal sealed partial class Shafts {
             if(axes[k] != 1) bone->Scale.Y *= by;
             if(axes[k] != 2) bone->Scale.Z *= by;
         }
-        if(free > 0.99f) softDrawnNow.Add(((nint)pose, s, bones, axes, length, across));   // (in someone: squeezed and pulled about, not its own shape)
+        if(free > 0.99f) softDrawnNow.Add(((nint)pose, s, length, across));   // (in someone: squeezed and pulled about, not its own shape)
     }
 
     /// <summary>(After every plugin's done with this frame's bones) how long for its width each of them is drawn, against
     /// its model - our own softening taken back out: what Customize+ makes of it.</summary>
     internal unsafe void RecordShaftsDrawn() {
-        foreach(var (p, s, bones, axes, length, across) in softDrawnNow) {
+        foreach(var (p, s, length, across) in softDrawnNow) {
             var pose = (hkaPose*)p;
             if(pose->Skeleton == null || pose->ModelInSync == 0) continue;
+            var bones = s.DrawnBones;
+            var axes = s.DrawnAxes;
             var rig = Skeletons.Of(pose);
             if(rig.SoftRest is not { } rest) {
                 rest = (0f, new Vector3[bones.Length]);
