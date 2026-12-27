@@ -4,6 +4,9 @@ using System.Linq;
 using System.Text.Json;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.FFXIV.Client.UI.Info;
 
 namespace GrabbySlappy;
 
@@ -11,6 +14,7 @@ namespace GrabbySlappy;
 // a direct pair or a syncshell, either - are paired with you here too, for as long as you're near each other, if you
 // both have "auto-pair" on. Nothing's added to your pairs list: the server matches you (each lists the other) and
 // it ends when one of you leaves or turns it off. Hand holding and leashes still ask first (no whitelist for them).
+// Never with anyone on your blacklist or mute list.
 internal sealed class AutoPairs(Settings config) {
     // (each sync plugin's "who are you syncing around me" - their characters' addresses; Mare's offshoots all have it)
     private static readonly (string Name, string Gate)[] SyncPlugins = {
@@ -87,6 +91,7 @@ internal sealed class AutoPairs(Settings config) {
                 if(fresh.Contains(obj.Address)) autoSeen[obj.Address] = (ident, seenNow);
                 else if(autoSeen.TryGetValue(obj.Address, out var seen) && (seen.Ident != ident || (seenNow - seen.At).TotalSeconds > AutoKeepSeconds)) autoSeen.Remove(obj.Address);
                 if(!autoSeen.ContainsKey(obj.Address)) continue;
+                if(listed(obj.Address)) continue;   // (left out of autoNearby too: ends one that's running)
                 if(idents.Count >= 100) continue;
                 autoNearby[ident] = (obj.Address, name);
                 if(!paused.Contains(ident)) idents.Add(ident);   // (paused: not this way either)
@@ -95,6 +100,18 @@ internal sealed class AutoPairs(Settings config) {
             foreach(var gone in autoSeen.Where(e => !here.Contains(e.Key) && (seenNow - e.Value.At).TotalSeconds > AutoKeepSeconds).Select(e => e.Key).ToList()) autoSeen.Remove(gone);
         }
         return idents;
+    }
+
+    private Func<nint, bool> listed = OnGameList;   // (a field: the tests have no game to ask)
+
+    /// <summary>On your blacklist or mute list (the game's own - the mute list is by account).</summary>
+    private static unsafe bool OnGameList(nint address) {
+        var other = (Character*)ObjectAt(address);
+        if(other == null) return false;
+        var blacklist = InfoProxyBlacklist.Instance();
+        var mutes = AgentMutelist.Instance();
+        return blacklist != null && blacklist->GetBlockResultType(other->AccountId, other->ContentId) != InfoProxyBlacklist.BlockResultType.NotBlocked
+            || mutes != null && mutes->IsMuted(other->AccountId);
     }
 
     // The redraw grace period is for discovery only. Permission needs the latest local IPC result.

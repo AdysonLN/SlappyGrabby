@@ -124,7 +124,7 @@ internal sealed class SyncToolbar(Settings config, ServerLink serverLink, Online
             else if(autoWait > 0) PluginTip.Text($"Enable Auto-Pair in {autoWait}s.");
             else {
                 var detected = autoPairs.Found.Count > 0 ? string.Join(", ", autoPairs.Found.Distinct()) : "None detected";
-                PluginTip.Show("Auto-Pair", "Both players must enable Auto-Pair and share a supported sync plugin. Direct pairs are unchanged." +
+                PluginTip.Show("Auto-Pair", "Both players must enable Auto-Pair and share a supported sync plugin. Never with anyone on your blacklist or mute list. Direct pairs are unchanged." +
                     (config.AutoPair ? $"\nDetected plugins: {detected}" : ""), (config.AutoPair ? "Disable" : "Enable", "LMB"));
             }
         }

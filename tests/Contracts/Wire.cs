@@ -267,6 +267,7 @@ internal static class Wire {
             Headless.Set(remote, "Owner", who.Address);
         }
         (h["syncSession"], h["fightInviteCount"], h["tipsiness.seed|tipsySeed"]) = (31337, 1, 1);
+        if(!Headless.Older) h["listed"] = (Func<nint, bool>)(_ => false);   // (no game here: nobody's on your blacklist)
         return h;
     }
 

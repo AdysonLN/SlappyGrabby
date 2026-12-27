@@ -77,6 +77,15 @@ internal static class Arrive {
         Bound("synced again", actor);
         Retry();
         Is(wrong, "a newer state arrived before the retry", remotes[uid] is { } back ? Of(back, "HairOff") : null, true);
+        void Listed(bool on) {
+            (h["listed"], h["autoAskedAt"]) = ((Func<nint, bool>)(who => on && who == actor), DateTime.MinValue);
+            h.Call("UpdateAutoPairs");
+            State();
+        }
+        Listed(true);
+        Bound("on your blacklist or mute list", null);
+        Listed(false);
+        Bound("off it again", actor);
         Take("""{"t":"autopairs","uids":[]}""");
         Bound("off the server's list", null);
         Here();
