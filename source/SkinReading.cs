@@ -392,6 +392,10 @@ internal static unsafe partial class SkinLibrary {
             for(var i = 0; i < cloud.BoneNames.Count; i++) cloud.Slots[cloud.BoneNames[i]] = i;
             MakePatches(cloud);
             cloud.PickScratch = new(cloud.BoneNames.Count, cloud.Patches!.Length);
+            // (as measured, without the surface, within a third: most of it is the outfit)
+            var drawn = 0L;
+            foreach(var worn in cloud.Outfit!.Slots.Span) foreach(var mesh in worn.Meshes.Span) drawn += mesh.Vertices.Length;
+            cloud.Bytes = (2 << 20) + 140 * drawn;
             unchanged = revisions.Still();
         }
     }

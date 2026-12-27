@@ -10,6 +10,7 @@ internal abstract class KeptSkin {
     public string Ident = string.Empty;       // (who it's of, wherever they are. Empty: can't be told - not kept once they've gone)
     public uint Number;                       // (which one was at the address as it was last asked for: another by now, and it isn't theirs. 0: couldn't be told)
     public long CheckedAt;                    // when it was last asked for (ms)
+    public long Bytes;                        // (about, with the decoded outfit it was read from: set before it's Done)
     public bool IncludeGhostHand;             // requested while reading, attached once Done
     public volatile bool Done;
     internal virtual bool Outdated => false;  // (of a draw that's gone, though they may wear the same again: not given out any more)
@@ -47,6 +48,9 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
     internal const int AtOnce = 2;
     private const long WaitMs = 10_000;          // (nobody's asked again this long: they don't get a turn any more. One asked for only once is waited for less long than that - Hug.cs)
     private const long UnaskedMs = 120_000;      // (nobody's asked for it this long: every hold, every look of the mouse asks - and they're gone or far off)
+
+    internal const long MostBytes = 256L << 20;  // (over this much together, those not asked for go, near or not. In a mod's clothes one is 5 to 30 MB)
+    internal const long IdleMs = 30_000;         // (...this long, the one asked for longest ago first. Never yours, nor of whoever your hands are on)
 
     private readonly ConcurrentDictionary<nint, T> there = new();   // (read from any thread. Written under the lock)
     private readonly Dictionary<nint, SkinWorld<T>.Ghost> upgrades = new();
@@ -228,6 +232,19 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
             if(now - tidiedAt is >= 0 and < 5000) return;
             tidiedAt = now;
             foreach(var (who, skin) in there) if(skin.Done && now - skin.CheckedAt >= UnaskedMs && !world.Near(who)) Drop(who);
+            Shrink(now);
+        }
+    }
+
+    private void Shrink(long now) {
+        var bytes = 0L;
+        foreach(var (_, skin) in there) if(skin.Done) bytes += skin.Bytes;
+        while(bytes > MostBytes) {
+            var (idle, least) = ((nint)0, now - IdleMs + 1);
+            foreach(var (who, skin) in there) if(skin.Done && skin.CheckedAt < least && !world.First(who)) (idle, least) = (who, skin.CheckedAt);
+            if(idle == 0) return;
+            bytes -= there[idle].Bytes;
+            Drop(idle);
         }
     }
 }

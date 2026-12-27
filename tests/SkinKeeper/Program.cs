@@ -68,6 +68,7 @@ internal static class Program {
         Turns();
         Failed();
         Redrawn();
+        TooMany();
         Looks.Run(Check);
         Console.WriteLine(failed == 0 ? "all fine" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
@@ -354,6 +355,30 @@ internal static class Program {
         Check("a skin of a draw that's gone, the same worn: read again", w.Reads.Count == 2 && !next.Old, w.Reads.Count);
         w.Keeper.Ask(1);
         Check("...once", w.Reads.Count == 2, w.Reads.Count);
+    }
+
+    /// <summary>A crowd close by in heavy clothes: together they don't take more than so much.</summary>
+    private static void TooMany() {
+        var w = new World();
+        const int Fit = 8;
+        for(nint who = 1; who <= Fit; who++) { w.Come(who, $"p{who}"); w.Read(who).Bytes = SkinKeeper<Skin>.MostBytes / Fit; w.Now += 1000; }
+        w.Now += 600_000;
+        w.Keeper.Tidy();
+        Check("as many as fit, near and long not asked for: all stay", w.Dropped.Count == 0, string.Join(" ", w.Dropped));
+        w.First.Add(1);
+        w.Keeper.Ask(2);
+        w.Come(9, "p9");
+        w.Read(9).Bytes = SkinKeeper<Skin>.MostBytes / Fit + 1;
+        w.Now += SkinKeeper<Skin>.IdleMs - 1;
+        w.Keeper.Tidy();
+        Check("one more: those not asked for longest go, none of those your hands are on, asked for since, or that would fit",
+            w.Dropped.SequenceEqual([3, 4]) && w.Keeper.Count == 7, string.Join(" ", w.Dropped));
+        for(nint who = 1; who <= 9; who++) if(w.Keeper.Of(who) is { } big) { big.Bytes = SkinKeeper<Skin>.MostBytes; w.Keeper.Ask(who); }
+        w.Now += 6000;
+        w.Keeper.Tidy();
+        Check("all of them asked for just now: they stay, however much it is", w.Keeper.Count == 7, w.Keeper.Count);
+        w.Keeper.Ask(3);
+        Check("one let go of is wanted: read again", w.Reads[^1].Who == 3 && w.Keeper.BeingRead(3), w.Whose);
     }
 
     private static void Turns() {
