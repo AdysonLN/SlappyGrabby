@@ -192,7 +192,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         p.Glide = 1f - MathF.Exp(-dt * 3f);
         if(stance.Choice.Posture is { } destination) {
             if(!keep && stance.Glide.Progress == 0f) { kissStances.Remove(actor); return false; }
-            if(!GlideToSpot(ref p, stance, destination, keep, dt, Math.Clamp(aim.W, 0f, 1f))) {
+            if(!GlideToSpot(ref p, stance, WithKnees(destination), keep, dt, Math.Clamp(aim.W, 0f, 1f))) {
                 // A running foot can be too high to put the knee down. The failed glide
                 // tipped only the trial pose. Start again from the animation, on the same clock.
                 if(!stance.Glide.Posture.Sit.HasValue || !ReadReach(ref p)) return kissing;
@@ -427,6 +427,15 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         return stance;
     }
 
+    // One hip a little lower had one knee go far out to the side, looking for the height. Give APE the distance
+    // between the knees instead: hip width upright, wider sat back, and a lick's as wide as it spreads them.
+    // It follows from the posture alone, so a kept one keeps it whatever the idle does.
+    private static float KneeWidth(float sit, float spread) =>
+        spread > 0f ? 2f * spread : float.Lerp(.185f, .265f, Math.Clamp(sit / MostSit, 0f, 1f));
+
+    private static ReachPosture WithKnees(in ReachPosture posture) =>
+        posture.Sit is { } sit ? posture with { KneeWidth = KneeWidth(sit, posture.Spread) } : posture;
+
     private static KissLegs LegsOf(in ReachPosture posture, KissLegs aim) => aim with {
         Ok = true, Kneel = posture.Sit.HasValue, Sit = posture.Sit ?? 0f, KneeZ = posture.KneeAhead,
         Spread = posture.Spread, Drop = posture.Drop - posture.Rise
@@ -444,7 +453,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         // Follow the animation in the chosen stance. A fresh choice here could undo the other mouth's share.
         if(shared.Posture is { } together) {
             choice = shared;
-            return ApeReach.SolvePosture(frame, [goal], bounds, together, moves, misses, shared);
+            return ApeReach.SolvePosture(frame, [goal], bounds, WithKnees(together), moves, misses, shared);
         }
         ReachResult trial = default;
         var search = previous;
@@ -456,7 +465,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             // for the knees already on the floor, without moving the limit for a new kneel.
             var trialBounds = kept.Spread > 0f && kept.KneeAhead <= bounds.KneeAhead + .06f
                 ? bounds with { KneeAhead = kept.KneeAhead } : bounds;
-            trial = ApeReach.SolvePosture(frame, [goal], trialBounds, kept, moves, misses, previous, joints);
+            trial = ApeReach.SolvePosture(frame, [goal], trialBounds, WithKnees(kept), moves, misses, previous, joints);
             if(trial.Found && trial.Remaining.Length() <= ContactRoom(goal.Point, touching) * frame.Unit) {
                 choice = previous;
                 return trial;
@@ -464,6 +473,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             // Contact just lost, even within Solve's six centimetres: let it look again.
             if(touching) search = new(previous.LeftPole, previous.RightPole);
         }
+        // (the knees' distance comes after: at most 2 mm of the hips' height hang on it)
         var result = ApeReach.Solve(frame, [goal], bounds, moves, misses, search, joints);
         // A slightly different sit can cost a whole trip up and down for a few millimetres.
         // Keep the actual hips and miss together, and never trade away a real gain in reach.
@@ -754,18 +764,16 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var legs = stance.To;
         if(transfer <= 0f) return drop < 0f ? ApeReach.Tiptoe(frame, -drop, moves, stance.Pins)
             : ApeReach.Squat(frame, drop, legs.Straight, moves, stance.Pins);
-        var target = new KneelTarget(p.Ground, legs.Sit, legs.KneeZ, legs.Spread, Drop: MathF.Max(0f, drop), Transfer: transfer);
+        var target = new KneelTarget(p.Ground, legs.Sit, legs.KneeZ, legs.Spread, Drop: MathF.Max(0f, drop), Transfer: transfer,
+            KneeWidth: KneeWidth(legs.Sit, legs.Spread));
         if(legs.Straight) {
             // At the last squat notch the knees take over at the same height and depth. On the way
             // up the wheel gives the height again, until the shorter thigh is upright.
             var squat = ApeReach.Squat(frame, target.Drop, true, moves, stance.Pins);
             if(!squat.Found) return default;
             var height = squat.Hips.Y + stance.CompKneel - stance.CompSquat;
-            target = target with { KneeAhead = null, HipY = height };
-            if(seat > 0f || mix < 1f) {
-                var from = WheelSit(p, height, frame.Model);
-                target = target with { HipY = null, Sit = float.Lerp(from, MostSit, seat) };
-            }
+            var sit = float.Lerp(WheelSit(p, height, frame.Model), MostSit, seat);
+            target = target with { KneeAhead = null, Sit = sit, HipY = seat > 0f || mix < 1f ? null : height, KneeWidth = KneeWidth(sit, 0f) };
             if(mix < 1f) {
                 // Ask APE where the open knee would land. With KneeAhead zero the hips
                 // are that far behind their place in the straight squat.
@@ -773,16 +781,11 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
                 if(!zero.Found) return default;
                 var ahead = Vector3.Transform(squat.Hips - zero.Hips, Quaternion.Conjugate(frame.Root.Rotation)).Z / p.Unit;
                 var was = stance.Glide.Posture;
-                var spread = 0f;
-                if(was.Spread > 0f) {
-                    // Zero means the natural width, not both knees together.
-                    var leg = p.Legs[0];
-                    var hip = frame.Model[leg.Thigh].Position;
-                    var knee = hip + Vector3.Transform(frame.Model[leg.Knee].Position - hip, moves[1].Rotation);
-                    spread = float.Lerp(was.Spread, MathF.Abs(knee.X) / p.Unit, mix);
-                }
-                target = target with { Sit = float.Lerp(was.Sit!.Value, target.Sit, mix),
-                    KneeAhead = float.Lerp(was.KneeAhead, ahead, mix), Spread = spread };
+                // The spread only places the hips here. Zero means knees straight ahead of them, not both together.
+                var spread = was.Spread > 0f ? float.Lerp(was.Spread, MathF.Abs(frame.Model[p.Legs[0].Thigh].Position.X) / p.Unit, mix) : 0f;
+                var from = was.Sit!.Value;
+                target = target with { Sit = float.Lerp(from, sit, mix), KneeAhead = float.Lerp(was.KneeAhead, ahead, mix),
+                    Spread = spread, KneeWidth = float.Lerp(KneeWidth(from, was.Spread), KneeWidth(sit, 0f), mix) };
             }
         }
         return ApeReach.Kneel(frame, target, moves, stance.Pins);

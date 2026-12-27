@@ -64,6 +64,7 @@ internal static partial class Program {
         WheelWhileRunning();
         StrideWhileKnelt();
         KneesFromAReach();
+        KneesOnUnevenHips();
         KissWhileHolding();
         HandDrag();
         LickSway();
@@ -559,6 +560,65 @@ internal static partial class Program {
             last = t.Mine.At("n_hara");
         });
         Check("a reach just begun, then the wheel down to the knees", squat && worst <= .04f && StanceValue(Me.Address, "Transfer") == 1f, $"squat {squat}, worst step {worst * 1000:F1} mm");
+    }
+
+    private static unsafe void KneesOnUnevenHips() {
+        // One side of the hips lower and the other higher, thighs as long as each other: the lower one's knee
+        // has room to spare on the floor.
+        static void Tip(Figure f, float by) {
+            var pose = f.Pose;
+            for(var i = 0; i < pose->ModelPose.Length; i++)
+                if(pose->Skeleton->Bones[i].Name.String is { } name && (name.StartsWith("j_asi_a_") || name.StartsWith("j_asi_b_")))
+                    pose->ModelPose.Data[i].Translation.Y += name.EndsWith('l') ? -by : by;
+        }
+        static float Apart(Two two) => two.Mine.At("j_asi_b_l").X - two.Mine.At("j_asi_b_r").X;
+        string[] watch = ["n_hara", "j_asi_b_l", "j_asi_b_r"];
+        const float uneven = .015f;
+        // The largest step of the hips and knees, and the narrowest and widest the knees have been.
+        static (float Step, float Least, float Most) Moves(Two two, string[] watch, int frames, Func<int, float> tip, Action<Two> pose) {
+            var last = watch.Select(two.Mine.At).ToArray();
+            float step = 0f, least = float.PositiveInfinity, most = 0f;
+            for(var n = 0; n < frames; n++) {
+                var by = tip(n);
+                two.Go(1, t => { Tip(t.Mine, by); pose(t); });
+                for(var i = 0; i < watch.Length; i++) {
+                    var now = two.Mine.At(watch[i]);
+                    step = MathF.Max(step, Vector3.Distance(last[i], now));
+                    last[i] = now;
+                }
+                (least, most) = (MathF.Min(least, Apart(two)), MathF.Max(most, Apart(two)));
+            }
+            return (step, least, most);
+        }
+
+        foreach(var lick in new[] { false, true }) {
+            var two = new Two();
+            var ask = lick ? new Ask(At(0, .8f, .5f), -Vector3.UnitZ, Lick: true, Paced: true) : new Ask(At(0, .55f, .45f), -Vector3.UnitZ);
+            Moves(two, watch, 1, _ => uneven, _ => { });
+            var down = Moves(two, watch, 2 * KneelFrames, _ => uneven, t => t.Lean(ask));
+            var held = GlideOf(two.Mine).Posture;
+            var wanted = lick ? .54f : float.Lerp(.185f, .265f, (held.Sit ?? 0f) / (68f * MathF.PI / 180f));
+            var what = $"{(lick ? "a lick" : "a kiss")} on uneven hips";
+            Check($"{what}: the knees as far apart as asked", held.Sit.HasValue && MathF.Abs(Apart(two) - wanted) < .002f && down.Step <= .04f,
+                $"{Apart(two) * 1000:F1} mm apart for {wanted * 1000:F1}, worst step {down.Step * 1000:F1} mm, {held}");
+            var kept = true;
+            var sway = Moves(two, watch, 240, n => uneven * MathF.Cos(n * Dt * MathF.Tau / 4), t => { t.Lean(ask); kept &= GlideOf(t.Mine).Posture == held; });
+            Check($"{what}: the same knees through the idle's sway", kept && sway.Most - sway.Least < .002f && sway.Step <= .04f,
+                $"{held} to {GlideOf(two.Mine).Posture}, {sway.Least * 1000:F1} to {sway.Most * 1000:F1} mm apart, worst step {sway.Step * 1000:F1} mm");
+            Crouch(2f);
+            var over = Moves(two, watch, 160, _ => uneven, _ => h.Call("stances.LegsByHand", Me.Address, 2f, false));
+            Check($"{what}, then the wheel: over to its knees", over.Step <= .04f && MathF.Abs(Apart(two) - .265f) < .002f,
+                $"{Apart(two) * 1000:F1} mm apart, worst step {over.Step * 1000:F1} mm");
+        }
+
+        var wheel = new Two();
+        Moves(wheel, watch, 1, _ => uneven, _ => { });
+        foreach(var (what, level, wanted) in new[] { ("sat on the heels", 2f, .265f), ("risen", 2.26f, .185f), ("up again", 0f, 0f) }) {
+            Crouch(level);
+            var way = Moves(wheel, watch, 160, _ => uneven, _ => h.Call("stances.LegsByHand", Me.Address, level, false));
+            Check($"the wheel on uneven hips, {what}: the knees as far apart as asked", way.Step <= .04f && (wanted == 0f || MathF.Abs(Apart(wheel) - wanted) < .002f),
+                $"{Apart(wheel) * 1000:F1} mm apart for {wanted * 1000:F1}, worst step {way.Step * 1000:F1} mm");
+        }
     }
 
     private static unsafe void KissWhileHolding() {
