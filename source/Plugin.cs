@@ -588,7 +588,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, dps, shafts, animByOther, Who);
         ownActors = new Actors(actorList, scene, actorSettings, copyForTests, ownObjects, companions, holds, leading, leashes, carrying, ledAnimation, lineUps,
             actorAnimations, actorLooks, () => fight!.SparringStillThere(), () => grabbing!, () => GposeSession.Puppet, UpdateInteraction);
-        liveHands = new LiveHands(handPoser, holds, handGrips, handOverlay, freeArms, looseChains, ownActors, scene, kissing, kissBones, remotes, perf,
+        liveHands = new LiveHands(handPoser, holds, handGrips, handOverlay, freeArms, looseChains, ownActors, scene, kissing, kissBones, oral, remotes, perf,
             () => gposeSession!.WasGposing, followed => gposeHandPoser!.ApplyGposeHands(followed), HandsWaitForPhone);
         gposeHandPoser = new GposeHandPoser(holds, ownActors, handPoser, liveHands, handGrips);
         fight = new Fight(mainConfig, scene, copyForTests, companions, carrying, dps, lineUps, handPoser, sounds, soundPlayer, remotes,

@@ -63,7 +63,7 @@ public sealed partial class Plugin {
             handsBodyMid = chestAt with { Y = 0 };
         }
         using var lent = Spare.List(out List<nint> followed);
-        try { handPoser.ApplyHandSet(actor, waiting.Set, waiting.Local, followed, false, true, waiting.Cheap); }
+        try { handPoser.ApplyBesidePhone(actor, waiting.Set, waiting.Local, followed, waiting.Cheap); }
         finally { handsBodyTurn = Quaternion.Identity; handsBodyMid = default; }
         if(upper >= 0) foreach(var index in Subtree(body, pose, handPoser.ArmTop(body, pose, other, upper))) touched.Add(index);
     }
