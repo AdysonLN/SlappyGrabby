@@ -290,7 +290,7 @@ public sealed partial class Plugin {
         if(ActorOfMine(who) is not { } actor) return;
         ActorHandsDrop(actor);
         holds.ForgetOther(actor.Address);
-        ForgetFreeSwing(actor.Address);
+        grabbing.ForgetFreeSwing(actor.Address);
         ownObjects.LetGo(actor.Own);
         actorLooks.Off(actor);
         actors.Remove(actor);

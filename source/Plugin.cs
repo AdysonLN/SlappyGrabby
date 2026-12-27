@@ -59,6 +59,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly CreatureSkins creatures = new();
     private readonly LeashPoints leashPoints;
     private readonly Arms arms;
+    private readonly FreeArms freeArms;
     private readonly HandPoser handPoser, ghostPoser;   // (the hands you see; the ghost of the one under the mouse)
     private readonly PlacedHands placedHands;
     private readonly RenderOrder renderOrder;
@@ -321,8 +322,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsBender = MakeDpsBender();
         testToy = MakeTestToy();
         placedHands = new PlacedHands(this);
-        handPoser = new HandPoser(this, holds, holdPoses, arms, skinNow, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, testToy, null);
-        ghostPoser = new HandPoser(this, holds, holdPoses, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, testToy, new MeasuredGlance());
+        freeArms = new FreeArms(crouching.PosedNow, Lowered, StartLowered, RememberLowered, NoteLowered);
+        handPoser = new HandPoser(this, holds, holdPoses, arms, skinNow, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, testToy, null) { Elbows = freeArms };
+        ghostPoser = new HandPoser(this, holds, holdPoses, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, testToy, new MeasuredGlance()) { Elbows = freeArms };
         handPreview = new HandPreview(config, perf, Ghosts, overlay, picture, arms, ghostSkin, ghostPoser, previewPlan,
             SkinTarget, TryPlanHands, NewPlannedHold, who => SelfActor() is { } self && self.Address == who ? self :
                 actorHandsObject is { } actor && actor.Address == who ? actor : null, () => previewLandingCloud = null);
@@ -340,7 +342,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         surfaceLook = new SurfaceLook(overlay, picture, Ghosts.GhostHostReady, RpSpotUnder, IsStandIn);
         handleScreen = new HandleScreen(PhoneLensNow);
         handleGhost = new HandleGhost(config, mouseOwner, handleScreen, Ghosts, overlay, picture);
-        grabbing = new Grabbing(config, holds, mouseOwner, handleScreen, handleGhost, FreeElbowSeen, SetFreeSwing,
+        grabbing = new Grabbing(config, holds, mouseOwner, handleScreen, handleGhost, freeArms, actorSettings, remotes.Values,
             () => UiScale, ComboLabel, PluginTip.Show);
         drinkColour = new DrinkColour(props, () => clock.Elapsed.TotalSeconds, (owner, slot) => propModels!.ModelOf(owner, slot), () => propPack.Folder);
         standInLooks = new StandInLooks(whose, filesAhead, propPack, () => clock.Elapsed.TotalSeconds);

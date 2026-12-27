@@ -107,7 +107,7 @@ internal static class Wire {
         // ---- signs, faces, the body's own
         yield return ("sign", h => {
             h["characterSign"] = Headless.New("SignChoice", ("Kind", 2), ("Sides", 3), ("Animate", false), ("Height", 1.5f), ("Width", -2f), ("Reach", 3.25f), ("Tilt", 10f), ("Face", true), ("Tongue", true));
-            h.Put("freeSwing", .5f, -.25f);
+            h.Put("grabbing.freeSwing|freeSwing", .5f, -.25f);
         });
         yield return ("sign.point", h => h["characterSign"] = Headless.New("SignChoice", ("Kind", Enum.Parse(Headless.Dll.GetType("GrabbySlappy.Plugin+Gesture")!, "Point")), ("Sides", 1)));
         yield return ("duo", h => h["duoState|pairEmotes.duoState"] = Headless.New("DuoState", ("Peer", PalUid), ("Token", 4711), ("Kind", 2), ("Stage", 2), ("At", 1700000000123L), ("Play", 1), ("Face", true)));

@@ -10,6 +10,8 @@ namespace GrabbySlappy;
 // An arm that's doing nothing: by its own hand's button only, the other hand's still grabs it (FreeElbow.cs).
 // Drawn on our see-through window over the screen, not one of its own: that has the mouse while the keys are held.
 internal sealed unsafe partial class HandPoser {
+    internal required FreeArms Elbows { private get; init; }
+
     private const float HoldElbowEase = 14f;               // (a second: a pair's, as told 10 times a second, and yours going back)
     private const float HoldElbowSpeed = 240f;             // (...and no quicker than this, degrees a second)
 

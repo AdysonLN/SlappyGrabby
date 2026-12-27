@@ -138,6 +138,7 @@
   FingerShape
   FirstTouch
   FluidSlots
+  FreeArms
   GameCamera
   GhostKept
   GhostHandMesh
@@ -682,7 +683,6 @@
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
-  FreeElbow.cs
   GPose.cs
   GposeActions.cs
   GposeHeart.cs

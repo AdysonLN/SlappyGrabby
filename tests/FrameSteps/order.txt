@@ -30,7 +30,7 @@ Bones | crouch before hands | CrouchBeforeHands
 Bones | tipsy | standing.PoseBeforeHands
 Bones | passed out bodies | passedOut.Pose
 Bones | trace: crouch-first | () => headWatch.Trace("crouch-first")
-Bones | free elbows | SwingFreeElbows
+Bones | free elbows | () => grabbing.SwingFreeElbows(actorHandsShown, grabOverlayUp)
 Bones | dps prop in hand | () => { if(testToy.InHands) testToy.Apply(); }
 Bones | soft | () => { ApplyPenisSoft(); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }
 Bones | holds gone | DropGoneHolds
@@ -62,7 +62,7 @@ Bones | dps prop | testToy.Apply
 Bones | remote toys: pose | () => toysOnBodies.PoseToys(ToysBuzzing, toyPosing.WandOn, clock.Elapsed.TotalSeconds)
 Bones | toybox: pose | toybox.PoseHeld
 Bones | rp props: pose | propsFrame.Pose
-Bones | free elbows seen | SeeFreeElbows
+Bones | free elbows seen | () => grabbing.SeeFreeElbows(actorHandsShown, grabOverlayUp)
 Bones | trace: dps | () => headWatch.Trace("dps")
 Bones | belly | ApplyBellyFill
 Bones | jiggle | () => { var strokesPossible = scene.Dps.Count != 0 || testToy.Actor != 0 || toyPosing.HasStandIns; jiggles.ApplyJiggle(slapsFelt, strokesPossible, scene.CarrierCount, scene.CarriedCount); MeasuredBodies.Jiggled(); }

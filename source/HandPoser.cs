@@ -134,7 +134,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                     continue;
                 }
                 // (its elbow swung by hand while it was doing nothing: from there - FreeElbow.cs)
-                if(old.SwungFree(actor, side, index)) {
+                if(Elbows.SwungFree(actor, side, index)) {
                     starts[index] = *bone;
                     (set.CrouchBases ??= new())[index] = old.GameUnder(body, actor, index, *bone);
                     continue;

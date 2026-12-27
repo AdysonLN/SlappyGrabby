@@ -242,7 +242,7 @@ public sealed partial class Plugin {
     private void GposeSaveHands() {
         holds.GposeSaveHands(hands, gposeHandTaken);
         preGposeKiss = kissMine; preGposeKissTilt = kissTilt; preGposeKissLocked = kissLocked; gposeKissTaken = false;
-        GposeSaveElbows();
+        grabbing.GposeSaveElbows();
         gposeOthersTaken.Clear();
         gposeRetargeted.Clear();
         // (every grab, hand held and kiss going - yours, your pairs', your actors': taken in, tried for a while)
@@ -374,7 +374,7 @@ public sealed partial class Plugin {
         holds.GposeGiveHandsBack(hands);
         foreach(var (hold, was) in gposeRetargeted) if(ObjectAlive(was)) hold.Actor = was;
         gposeRetargeted.Clear();
-        GposeGiveElbowsBack();
+        grabbing.GposeGiveElbowsBack();
         // (the kiss you were in: back in it)
         if(preGposeKiss is { } kiss && ObjectAlive(kiss.Actor)) { kissMine = kiss; kissTilt = preGposeKissTilt; kissLocked = preGposeKissLocked; }
         preGposeKiss = null;
