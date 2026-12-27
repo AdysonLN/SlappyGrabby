@@ -103,10 +103,12 @@ internal sealed class IntroWindow : Window {
         ImGui.PopStyleColor();
     }
 
-    private static void About() {
-        Body("A SFW and NSFW plugin that moves your character's bones live - for some silly results.");
-        Heading("SFW", T.Teal);
+    private void About() {
+        var adult = AdultOptions.AdultShown(config);
+        Body($"A {(adult ? "SFW and NSFW " : "")}plugin that moves your character's bones live - for some silly results.");
+        if(adult) Heading("SFW", T.Teal);
         Body("Grab, slap, hold hands, carry others - and kiss them!");
+        if(!adult) return;
         Heading("NSFW (18+)", T.Amber);
         Body("Grabs and slaps work on NSFW parts too. And the 18+ DPS system makes existing NSFW animations better: things go into the right holes, with jiggle, sounds, expressions and bulges.");
     }
@@ -152,33 +154,34 @@ internal sealed class IntroWindow : Window {
     }
 
     private bool Sounds() {
-        Body("Slappy has sounds that it plays for slaps, kisses, moving chains and 18+ features - feel free to configure them:");
+        Body($"Slappy has sounds that it plays for slaps, kisses{(AdultOptions.AdultShown(config) ? ", moving chains and 18+ features" : " and moving chains")} - feel free to configure them:");
         return SoundOptions.Sound(config);
     }
 
-    private static readonly (string Command, string What)[] CommandList = {
-        ("/slappy", "Opens this menu"),
-        ("/slappy settings", "Opens the settings"),
-        ("/slappy dps", "18+ DPS settings"),
-        ("/slappy carry", "Carry your target"),
-        ("/slappy handhold", "Hold your target's hand"),
-        ("/slappy leash", "Take a leash in your hands"),
-        ("/slappy fight", "Fight your target"),
-        ("/slappy gpose", "Slappy's controls in GPose"),
-        ("/slappy phone", "Pulls out a silly phone"),
-        ("/slappy cpose", "Switches the pose for hand holding and carrying"),
-        ("/slappy kiss", "Kiss mode - your hand kisses wherever it grabs"),
-        ("/slappy kiss target", "Kisses your target on the lips for a few seconds"),
-        ("/slappy hug", "Wraps your arms round your target - use it again to let go"),
-        ("/slappy animsync", "Syncs up the animations of everyone in a DPS"),
-        ("/slappy stop", "Lets go of everything"),
+    private static readonly (string Command, string What, bool Nsfw)[] CommandList = {
+        ("/slappy", "Opens this menu", false),
+        ("/slappy settings", "Opens the settings", false),
+        ("/slappy dps", "18+ DPS settings", true),
+        ("/slappy carry", "Carry your target", false),
+        ("/slappy handhold", "Hold your target's hand", false),
+        ("/slappy leash", "Take a leash in your hands", false),
+        ("/slappy fight", "Fight your target", false),
+        ("/slappy gpose", "Slappy's controls in GPose", false),
+        ("/slappy phone", "Pulls out a silly phone", false),
+        ("/slappy cpose", "Switches the pose for hand holding and carrying", false),
+        ("/slappy kiss", "Kiss mode - your hand kisses wherever it grabs", false),
+        ("/slappy kiss target", "Kisses your target on the lips for a few seconds", false),
+        ("/slappy hug", "Wraps your arms round your target - use it again to let go", false),
+        ("/slappy animsync", "Syncs up the animations of everyone in a DPS", true),
+        ("/slappy stop", "Lets go of everything", false),
     };
 
-    private static void Commands() {
+    private void Commands() {
         Body("Slappy also has lots of commands:");
         ImGui.Spacing();
         if(!ImGui.BeginTable("##introcommands", 2, ImGuiTableFlags.SizingFixedFit)) return;
-        foreach(var (command, what) in CommandList) {
+        foreach(var (command, what, nsfw) in CommandList) {
+            if(nsfw && !AdultOptions.AdultShown(config)) continue;
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
             ImGui.TextColored(T.Teal, command);
