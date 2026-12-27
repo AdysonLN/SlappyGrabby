@@ -395,6 +395,7 @@ internal static class Samples {
         Is("...one taken off", differences, new(differences, ["a  # why", "b  # why"], ["b  # why"]));
         Is("a saved name gone, in other places, one more", "MoanVoice", new(promised + "settings.txt", ["# a comment", "[Preset]", "MoanOn MoanVoice", "MoanRate"], ["[Preset]", "MoanRate MoanOn", "MoanNew"]));
         Is("a slot's id gone, another's label changed", "main:kiss", new(promised + "quickbar.txt", ["Fun | main:kiss | Kiss", "Fun | main:fight | Fight"], ["Fun | main:fight | Fighting"]));
+        Is("a saved name gone from presets, still in a section", "MoanOn", new(promised + "settings.txt", ["[Preset]", "MoanOn", "[Section 3]", "MoanOn MoanRate"], ["[Preset]", "[Section 3]", "MoanRate MoanOn"]));
         var both = Since.Against([new(promised + "settings.txt", ["[Preset]", "MoanOn CumEyes"], ["[Preset]", "MoanOn"]), new(promised + "neither.txt", ["# why", "Windows"], ["# why", "Windows CumEyes"])], "");
         Program.Check("...one that went from one list into the other isn't gone", both.All(c => c.Ok), string.Join(" / ", both.Where(c => !c.Ok).Select(c => c.Saw)));
         Program.Check("the checks changed: told", Since.Against([new(structure + "Shape.cs", ["a"], ["b"])], "").Any(c => c.Ok && $"{c.Saw}" == "Shape.cs"));

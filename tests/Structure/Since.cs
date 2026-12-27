@@ -58,7 +58,9 @@ internal static class Since {
             var name = file.Path[(file.Path.LastIndexOf('/') + 1)..];
             if(file.Path.StartsWith(Reference)) Kept(file, name);
             else if(Saved.Contains(file.Path)) {
-                foreach(var gone in Names(file, file.Was).Except(files.Where(f => Saved.Contains(f.Path)).SelectMany(f => Names(f, f.Now)))) Meant(gone, $"a saved name gone from {name}", "Settings and slots are read by it: put it back, and give what's new a new name (docs/refactor/architecture.md, section 9)");
+                // (moved to another place or file: it's still written down)
+                var moved = files.Where(f => Saved.Contains(f.Path)).SelectMany(f => Names(f, f.Now).Except(Names(f, f.Was))).Select(n => n.Name).ToHashSet();
+                foreach(var (at, gone) in Names(file, file.Was).Except(Names(file, file.Now)).Where(n => !moved.Contains(n.Name))) Meant(gone, $"a saved name gone from {name}{(at == "" ? "" : ", " + at)}", "Settings and slots are read by it: put it back, and give what's new a new name (docs/refactor/architecture.md, section 9)");
             }
             // (a list that's new hasn't been raised)
             else if(file.Path.StartsWith(Lists) && file.Was != null && name.EndsWith(".txt")) {
@@ -125,7 +127,15 @@ internal static class Since {
         return all;
     }
 
-    /// <summary>The names saved: every word that's no comment and no heading; of the Quick Bar's lines the id, in the middle.</summary>
-    private static IEnumerable<string> Names(Changed file, string[]? lines) => (lines ?? []).Where(l => l.Trim() is not ("" or ['#', ..] or ['[', ..]))
-        .SelectMany(l => file.Path.EndsWith("quickbar.txt") ? l.Split('|').Skip(1).Take(1) : l.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Select(n => n.Trim()).ToHashSet();
+    /// <summary>The names saved, each with the heading it's under, for one can be in a preset, a section and a pair's profile: every word that's
+    /// no comment and no heading; of the Quick Bar's lines the id, in the middle.</summary>
+    private static HashSet<(string At, string Name)> Names(Changed file, string[]? lines) {
+        var (all, at) = (new HashSet<(string, string)>(), "");
+        foreach(var line in (lines ?? []).Select(l => l.Trim())) {
+            if(line is "" or ['#', ..]) continue;
+            if(line is ['[', ..]) { at = line; continue; }
+            foreach(var name in file.Path.EndsWith("quickbar.txt") ? line.Split('|').Skip(1).Take(1) : line.Split(' ', StringSplitOptions.RemoveEmptyEntries)) all.Add((at, name.Trim()));
+        }
+        return all;
+    }
 }
