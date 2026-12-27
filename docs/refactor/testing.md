@@ -533,6 +533,11 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - Soap bubbles blown: they float and burst on a wall, a body, a hand.
   - All props put away with smoke in the air: nothing left hanging, nothing heard.
 - An actor's own settings, handed over (7.1a; `1ba102f`, `daa4f13`): in GPose an actor with DPS settings of its own that differ from yours in moans, jiggle, mouth, cum and balls. It goes by its own, you by yours, also after one of them is changed.
+- Held things by APE (S10; `f6b2e4de`):
+  - A cup, a bottle and a cigarette off a table, to the lips and back, both hands. Turned back halfway: no hop of the hand or the elbow.
+  - A drink stirred and poured, ash tapped off, a cigarette put out: the hand gets there in one smooth movement.
+  - A cup stays level while you walk, turn and are given another. A thing handed over and taken back.
+  - A ball and a book thrown, a dumbbell, a fan, a towel, a purse off the shoulder and on again.
 - How fingers lie round a thing, out of `Plugin` (6.4b; `0075f30`, `b064ed9`). The grips are the same offline, so a look in passing: a glass, a cigarette, a bag, a ball and a hand on a rail held as before, and a prop taken for the first time waits for its grip with the hand down.
 - Where a skin is now, kept by a class (4.0; `4c3d484` to `9c25944`):
   - Both hands on yourself, one of them on the other arm: neither trails by a frame. The same with a kiss, and with a climax during it: a hand stays on the moving hips.
