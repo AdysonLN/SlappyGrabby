@@ -142,10 +142,13 @@ public sealed partial class Plugin {
         var mine = new bool[2];
         for(var s = 0; s < 2; s++) {
             people[s] = holds.HoldSlotOf(s);
-            mine[s] = hands[s] is { Releasing: false, Leash: false } h && h.Actor == people[s];
+            mine[s] = Holds.OnTheirHand(hands[s], people[s]);
         }
         if(people[0] == 0 && people[1] == 0) return;
         if(people[0] != 0 && people[0] == people[1]) return;   // (both hands, one person: face to face)
+        // (before telling a chain to swap: a grab or leash stays in its hand)
+        for(var s = 0; s < 2; s++)
+            if(!mine[s] && hands[s] is { Releasing: false }) { Say("[Slappy & Grabby] that hand's busy."); return; }
         // a chain: the one in your hand holds someone else's too (or is held) - you swap places with them: whoever was on
         // their other side holds your hand now, and they go on past you (each one's own plugin sees to their own hands)
         var only = people[0] != 0 && people[1] == 0 ? 0 : people[1] != 0 && people[0] == 0 ? 1 : -1;
@@ -157,9 +160,6 @@ public sealed partial class Plugin {
             if(!mine[only]) return;   // (they hold your hand: their side moves it)
         }
         else if((people[0] != 0 && !mine[0]) || (people[1] != 0 && !mine[1])) { Say("[Slappy & Grabby] they're the one holding your hand - they can change that."); return; }
-        // (the hand they'd go to holds something else - a grab, a leash: that stays, nobody's moved onto it)
-        for(var s = 0; s < 2; s++)
-            if(people[1 - s] != 0 && people[s] == 0 && hands[s] is { Releasing: false }) { Say("[Slappy & Grabby] that hand's busy."); return; }
         var old = new[] { hands[0], hands[1] };
         for(var s = 0; s < 2; s++) {
             var who = people[1 - s];
@@ -221,8 +221,7 @@ public sealed partial class Plugin {
             for(var s = 0; s < 2; s++) {
                 var other = holds.HoldSlotOf(s);
                 if(other == 0 || (companions.PairOfCopy(other) is var o and not 0 ? o : other) == swapperReal) continue;
-                toward = s;
-                if(hands[s] is { Releasing: false } h && h.Actor == other) h.LetGo(HandRelease.HandsParted);
+                if(holds.ReleaseForSwap(s, other)) toward = s;
             }
             var mineOn = holds.MyHandOn(swapper) is var m and >= 0 ? m : holds.MyHandOn(swapperReal);
             if(toward >= 0 && mineOn >= 0 && mineOn != toward) MoveHoldTo(mineOn, toward);
@@ -233,7 +232,7 @@ public sealed partial class Plugin {
         for(var s = 0; s < 2; s++) {
             var other = holds.HoldSlotOf(s);
             if(other == 0 || (companions.PairOfCopy(other) is var o and not 0 ? o : other) != (companions.PairOfCopy(swapped) is var so and not 0 ? so : swapped)) continue;
-            if(hands[s] is { Releasing: false } h && h.Actor == other) h.LetGo(HandRelease.HandsParted);
+            if(!holds.ReleaseForSwap(s, other)) continue;
             Vector3 theirAt;
             unsafe { theirAt = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)swapperReal)->Position; }
             var hold = HandHold.TakeHand(s, swapperReal, theirAt);
@@ -319,7 +318,8 @@ public sealed partial class Plugin {
                     ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.62f, 0.12f, 0.12f, 0.9f));
                     ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.82f, 0.18f, 0.18f, 1f));
                     if(ImGui.Button($"x##holdgo{side}", new Vector2(height, height))) {
-                        if(plugin.hands[side] is { Releasing: false } h && h.Actor == who) h.LetGo(HandRelease.HandsParted);
+                        if(plugin.hands[side] is { } h && Holds.OnTheirHand(h, who)) h.LetGo(HandRelease.HandsParted);
+                        else if(plugin.holds.Parked[side]?.Actor == who) plugin.holds.ForgetParked(side);
                         else plugin.ReleaseHandsOn(who);
                         if(people[1 - side] == 0 || people[1 - side] == who) { plugin.holdHandsMode.On = false; plugin.holdHandsCommand = false; }
                     }

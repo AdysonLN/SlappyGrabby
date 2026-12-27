@@ -33,6 +33,7 @@ internal static class Arrive {
         Queues(check);
         KeptPages(check);
         HoldPicks(check);
+        BusyHand(check);
         Swaps(check);
         SwapWithYou(check);
     }
@@ -723,6 +724,38 @@ internal static class Arrive {
         check("both hands agree on the pose even when the picks come together", wrong, "the same way round for both");
     }
 
+    private static void BusyHand(Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var h = Wire.Start();
+        Wire.Wave(h);
+        var hands = (Array)h.Get(Headless.OwnHands)!;
+        var pal = (nint)Of(hands.GetValue(0), "Actor")!;
+        var me = ((IGameObject)h.Call("SelfActor")!).Address;
+        var grab = Headless.New("HandHold", ("Side", 1), ("Actor", pal), ("Zone", Wire.Zone("Hair")));
+        hands.SetValue(grab, 1);
+        Is(wrong, "one hand held, the other in their hair", h.Call("holds.SetBothHands", pal, true), false);
+        h.Call("holds.SetBothHands", pal, false);
+        Is(wrong, "back to one leaves the grab alone", Of(grab, "Releasing"), false);
+
+        hands.SetValue(null, 1);
+        Is(wrong, "the other hand free", h.Call("holds.SetBothHands", pal, true), true);
+        Is(wrong, "both hands joined", h.Call("holds.HoldsBoth", me, pal), true);
+        h.Call("holds.Park", 1, hands.GetValue(1));
+        hands.SetValue(grab, 1);
+        hands.SetValue(null, 0);
+        Is(wrong, "their hand still put aside", h.Call("holds.HoldSlotOf", 1), pal);
+        h.Call("SwapHoldSlots");
+        Is(wrong, "swapping with a hand put aside", hands.GetValue(0) == null && hands.GetValue(1) == grab, true);
+
+        var remote = ((IDictionary)h.Get("remotes")!)[Wire.OtherUid]!;
+        Headless.Set(remote, "HoldChainCount", 0);
+        h.Put("byIdent", "invented", pal);
+        using var said = JsonDocument.Parse("""{"hswn":1,"hsw":"invented"}""");
+        h.Call("ReceiveHoldChain", remote, said.RootElement);
+        Is(wrong, "their swap leaves the grab in place", hands.GetValue(1) == grab && Of(grab, "Releasing") is false, true);
+        check("a grab on the same person stays in its hand through a change of pose or sides", wrong, "so it does");
+    }
+
     // ---- swapping places along a chain
 
     /// <summary>One you hold hands with swaps places with somebody else, again and again: how often your hand goes along.</summary>
@@ -793,6 +826,14 @@ internal static class Arrive {
         other = hands.GetValue(1)!;
         Swap(4, "your hand on theirs, now a copy", true);
         Is(wrong, "their hand moved to your other side", Of(hands.GetValue(1), "Actor"), pal);
+
+        Wire.Wave(h);
+        hands = (Array)h.Get(Headless.OwnHands)!;
+        h.Call("holds.Park", 1, hands.GetValue(1));
+        other = Headless.New("HandHold", ("Side", 1), ("Actor", pal), ("Zone", Wire.Zone("Hair")));
+        hands.SetValue(other, 1);
+        Swap(5, "the other hand busy with a grab", false);
+        Is(wrong, "their hand can't move onto the grab", hands.GetValue(1) == other, true);
         check("a swap with you: your other hand lets go only for someone you hold hands with", wrong, "so it does");
     }
 }

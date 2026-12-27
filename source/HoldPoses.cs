@@ -129,8 +129,7 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
         var list = facing ? FaceKinds : SideKinds;
         var at = Array.IndexOf(list, KindFor(self.Address, partner, facing));
         // (both hands: only with your other hand free - else straight round to the first way)
-        var bothFree = holds.MyHandOn(partner) is var on and >= 0 && (holds.HoldSlotOf(1 - on) is var otherHand && (otherHand == 0 || otherHand == partner));
-        if(at == list.Length - 1 && holds.MyHandOn(partner) >= 0 && (facing || bothFree)) {
+        if(at == list.Length - 1 && holds.MyHandOn(partner) is var on and >= 0 && (facing || holds.FreeForHand(1 - on, partner))) {
             if(!facing) { if(holds.SetBothHands(partner, true)) { Pick(partner, 0, true); Say("[Slappy & Grabby] holding hands: both hands."); } return true; }
             if(holds.SetBothHands(partner, false)) { Pick(partner, 0, false); Say($"[Slappy & Grabby] holding hands: {HoldName(SideKinds[0], false).ToLowerInvariant()}."); }
             return true;

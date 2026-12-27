@@ -170,11 +170,13 @@ internal sealed partial class Holds {
             if(h != null && TailInHand(h, self)) held.Add(new(h.Actor, WalkHold.Kind.Tail, h.Side));
     }
 
+    // (a grab can be on the very person whose hand was put aside for it)
+    internal static bool OnTheirHand(HandHold? hold, nint who) =>
+        hold is { Releasing: false, Leash: false, Partner: false } && hold.Actor == who && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand;
+
     /// <summary>One holding both the other's hands (yours, or a pair's): they face each other.</summary>
     internal bool HoldsBoth(nint holder, nint held) {
-        static bool Both(Holds.Slots set, nint held) =>
-            set[0] is { Releasing: false, Partner: false } a && a.Actor == held && ZoneDef.All[a.Zone].Kind == ZoneKind.Hand &&
-            set[1] is { Releasing: false, Partner: false } b && b.Actor == held && ZoneDef.All[b.Zone].Kind == ZoneKind.Hand;
+        static bool Both(Slots set, nint held) => OnTheirHand(set[0], held) && OnTheirHand(set[1], held);
         if(SelfActor() is { } self && holder == self.Address && Both(ActingNow.Hands, held)) return true;
         foreach(var remote in pairs) if(remote.Owner == holder && Both(remote.Hands, held)) return true;
         return false;
@@ -219,18 +221,32 @@ internal sealed partial class Holds {
     /// <summary>Your hand that holds theirs - its side (-1: none of yours does).</summary>
     internal int MyHandOn(nint partner) {
         for(var s = 0; s < 2; s++)
-            if(ActingNow.Hands[s] is { Releasing: false, Leash: false } h && h.Actor == partner && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) return s;
+            if(OnTheirHand(ActingNow.Hands[s], partner)) return s;
         return -1;
     }
 
-    /// <summary>Both hands held (face to face) - or back to one. False: you don't hold their hand (they hold yours: theirs to change).</summary>
+    internal bool FreeForHand(int side, nint partner) {
+        if(ActingNow.Hands[side] is { Releasing: false }) return false;
+        var other = HoldSlotOf(side);
+        return other == 0 || other == partner;
+    }
+
+    // (their hand on yours leaves yours free to take the new one, a grab doesn't)
+    internal bool ReleaseForSwap(int side, nint partner) {
+        if(ActingNow.Hands[side] is not { Releasing: false } hold) return true;
+        if(!OnTheirHand(hold, partner)) return false;
+        hold.LetGo(HandRelease.HandsParted);
+        return true;
+    }
+
+    /// <summary>Both hands held (face to face) or back to one. Only the one holding can change it.</summary>
     internal unsafe bool SetBothHands(nint partner, bool both) {
         var mine = MyHandOn(partner);
         if(mine < 0) { Say("[Slappy & Grabby] they're the one holding your hand - they can change that."); return false; }
         var other = 1 - mine;
         if(both) {
-            if(ActingNow.Hands[other] is { Releasing: false } busy && busy.Actor == partner) return true;
-            if(ActingNow.Hands[other] is { Releasing: false }) { Say("[Slappy & Grabby] your other hand's busy."); return false; }
+            if(OnTheirHand(ActingNow.Hands[other], partner)) return true;
+            if(!FreeForHand(other, partner)) { Say("[Slappy & Grabby] your other hand's busy."); return false; }
             var them = ObjectAt(partner);
             if(them == null) return false;
             var theirAt = (Vector3)them->Position;
@@ -241,7 +257,7 @@ internal sealed partial class Holds {
             Log.Trace("hands", "hold pose: both hands");
         } else {
             // (the hand in the other side's hand let go - the one toward them kept)
-            if(ActingNow.Hands[other] is { Releasing: false } h && h.Actor == partner) h.LetGo(HandRelease.HandsParted);
+            if(ActingNow.Hands[other] is { } h && OnTheirHand(h, partner)) h.LetGo(HandRelease.HandsParted);
             Log.Trace("hands", "hold pose: back to one hand");
         }
         return true;

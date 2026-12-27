@@ -268,7 +268,8 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         var carriedNow = carrySlot >= 0;
         if(carriedNow) { natural = 0.75f; closer = 0.75f; }
         // (both hands picked just now - the window, /slappy cpose: face to face at once, standing too)
-        var bothHeld = holds.HoldsBoth(self.Address, who) || holds.HoldsBoth(who, self.Address);
+        var bothMine = holds.HoldsBoth(self.Address, who);
+        var bothHeld = bothMine || holds.HoldsBoth(who, self.Address);
         if(!bothHeld) bothFaceNow.Remove(who);
         // (the further ways - by the neck, round the neck, on the shoulders - HoldPoses.cs: in place at once)
         var exactKind = !onLeash && !carriedNow && holdPoses.KindFor(self.Address, who, bothHeld) is var ek && ek >= 0 && HoldKinds[ek].Exact ? ek : -1;
@@ -284,7 +285,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         if(tight) closer = MathF.Min(closer, natural);
         // (the further ways - by the neck, round the neck, on the shoulders: no trailing or drag either, face to face too)
         var noDrag = tight || exactKind >= 0;
-        if(faceToFace && hands[0] is { } leftHold && hands[1] is { } rightHold &&
+        if(faceToFace && bothMine && hands[0] is { } leftHold && hands[1] is { } rightHold &&
            (leftHold.Zone != ZoneDef.HandZone(1) || rightHold.Zone != ZoneDef.HandZone(0))) {
             leftHold.Zone = ZoneDef.HandZone(1);
             rightHold.Zone = ZoneDef.HandZone(0);
