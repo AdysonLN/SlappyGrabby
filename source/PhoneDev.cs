@@ -6,10 +6,7 @@ using static GrabbySlappy.DevRows;
 namespace GrabbySlappy;
 
 /// <summary>The dev window's Phone tab.</summary>
-internal sealed class PhoneDevPage(Settings config, PhoneDevPage.PhoneNow phone) {
-    /// <param name="Mode">0 selfie, 1 back camera, 2 "look at me"</param>
-    internal readonly record struct PhoneNow(Func<bool> Out, Action Toggle, Func<int> Mode, Action<int> SetMode);
-
+internal sealed class PhoneDevPage(Settings config, Phone phone) {
     private int phoneEditMode = 2, phoneEditFollows = -1;   // (which mode's settings are shown: follows the mode you switch to)
     private static readonly string[] editNames = { "Selfie", "Back", "Me", "Others see", "Toy remote" };
     private PhonePose EditPose(int m) => m switch { 0 => config.PhoneSelfie, 1 => config.PhoneBack, 3 => config.PhoneSeen, 4 => config.PhoneRemote, _ => config.PhoneMe };
@@ -47,11 +44,11 @@ internal sealed class PhoneDevPage(Settings config, PhoneDevPage.PhoneNow phone)
         var modeColour = new Vector4(0.20f, 0.45f, 0.70f, 1f);
         var otherColour = new Vector4(0.30f, 0.30f, 0.38f, 1f);
         string[] names = { "Selfie", "Back", "Me" };
-        if(ImGui.Button(phone.Out() ? "Put the phone away" : "Phone out")) phone.Toggle();
-        if(phone.Out()) {
+        if(ImGui.Button(phone.IsOut ? "Put the phone away" : "Phone out")) phone.Toggle();
+        if(phone.IsOut) {
             for(var m = 0; m < 3; m++) {
                 ImGui.SameLine();
-                if(ImGui.Button(names[m] + "##phmode")) phone.SetMode(m);
+                if(ImGui.Button(names[m] + "##phmode")) phone.WishMode(m);
             }
         }
         changed |= UiToggle("Show 1:1 frame##phg", ref config.PhoneGuideSquare);
@@ -66,7 +63,7 @@ internal sealed class PhoneDevPage(Settings config, PhoneDevPage.PhoneNow phone)
         ImGui.Spacing();
 
         // ---- which mode's settings: the one you're in (switching mode switches these), or pick one
-        if(phone.Out() && phone.Mode() != phoneEditFollows) { phoneEditFollows = phone.Mode(); phoneEditMode = Math.Clamp(phone.Mode(), 0, 2); }
+        if(phone.IsOut && phone.Mode != phoneEditFollows) { phoneEditFollows = phone.Mode; phoneEditMode = Math.Clamp(phone.Mode, 0, 2); }
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Settings for:");
         for(var m = 0; m < 5; m++) {

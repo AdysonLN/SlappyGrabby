@@ -53,10 +53,10 @@ internal static class Program {
         return read.ReadToEnd();
     }
 
-    private static string Export(SupportLog log, string header = "header") {
+    private static string Export(SupportLog log, string header = "header", Action? onWriter = null) {
         using var done = new ManualResetEventSlim();
         string? path = null;
-        log.Save(header, (at, _) => { path = at; done.Set(); });
+        log.Save(header, (at, _) => { path = at; onWriter?.Invoke(); done.Set(); });
         return done.Wait(10_000) && path != null ? File.ReadAllText(path) : throw new InvalidOperationException("no export");
     }
 
@@ -292,13 +292,19 @@ internal static class Program {
         Check("an export: the header, then the sessions, the oldest first", text.StartsWith("header") && text.IndexOf("old 3") is > 0 and var a && text.IndexOf("old 4") is var b && b > a && text.IndexOf("pair 1 pair 2") > b);
         Check("... one of them, and nothing else gone", Directory.GetFiles(folder, "SlappyGrabby-log-*").Length == 1 && File.Exists(Path.Combine(folder, "something else.txt")));
         Check("marks are counted", log.Mark() == 1 && log.Mark() == 2);
-        Thread.Sleep(1100);   // (another second: another name)
+        var at = DateTime.Now.AddMinutes(1);
+        var previous = FormattableString.Invariant($"session-{at:yyyy-MM-dd_HH-mm-ss}_{Environment.ProcessId}.log");
+        File.WriteAllText(Path.Combine(folder, previous), "before reload\n");
         log.LoggedOut = true;
-        var second = log.NewSession("second");
+        var second = log.NewSession("second", at);
         Check("another character: another file, people numbered anew, marks too", !log.LoggedOut && second == log.File && log.Named("pair", "b") == "pair 1" && log.Mark() == 1);
+        var third = log.NewSession("third", at);
         log.Line(SupportLog.Kind.Detail, null, "the last line", 2);
         log.Dispose();
-        Check("unloaded: what's waiting is written", ReadShared(Path.Combine(folder, second)).Contains("the last line") && Logs(folder).Length == 3);
+        Check("sessions in the same second keep separate files in order", Logs(folder).Select(Path.GetFileName).SequenceEqual([previous, second, third])
+            && ReadShared(Path.Combine(folder, previous)) == "before reload\n" && ReadShared(Path.Combine(folder, second)).StartsWith("second\n")
+            && ReadShared(Path.Combine(folder, third)).StartsWith("third\n"));
+        Check("unloaded: what's waiting is written", ReadShared(Path.Combine(folder, third)).Contains("the last line") && Logs(folder).Length == 3);
         var file = Path.Combine(top, "a file");
         File.WriteAllText(file, "");
         using var nowhere = new SupportLog(file, "x");
@@ -346,13 +352,20 @@ internal static class Program {
             Check("too many in a second: left out, and said", Regex.Matches(text, @"\[hands\] an act\n").Count is > 100 and <= 200 && text.Contains("lines left out"));
             var big = new string('x', 100_000);
             for(var i = 0; i < 70; i++) { log.Line(SupportLog.Kind.Act, null, big, 3); if(i % 10 == 9) Export(log); }
-            log.Line(SupportLog.Kind.Act, null, "after it was full", 3);
+            log.Line(SupportLog.Kind.Act, null, "an act after it was full", 3);
             log.Line(SupportLog.Kind.Warning, null, "a warning after it was full", 4);
-            Export(log);
+            // The writer can't open the new file until this returns.
+            Export(log, onWriter: () => {
+                log.NewSession("next");
+                log.Line(SupportLog.Kind.Act, "hands", "first action", 3);
+            });
         }
-        var file = new FileInfo(Logs(folder).Single());
+        var files = Logs(folder);
+        var file = new FileInfo(files[0]);
         var all = ReadShared(file.FullName);
-        Check("a full file: no more but warnings", file.Length is > 4 << 20 and < 7 << 20 && all.Contains("file is full") && !all.Contains("\nafter it was full") && !all.Contains(" after it was full\n    "), file.Length);
+        Check("a full file: no more but warnings", file.Length is > 4 << 20 and < 7 << 20 && all.Contains("file is full")
+            && !all.Contains("an act after it was full") && all.Contains("a warning after it was full"), file.Length);
+        Check("after a full file: the next session keeps its first action", files.Length == 2 && ReadShared(files[1]).Contains("[hands] first action"));
     }
 
     // ---------------------------------------------------------------- what goes on

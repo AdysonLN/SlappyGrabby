@@ -52,7 +52,7 @@ internal static unsafe class Program {
         internal readonly One It;
         internal Hold() => It = new("CameraHold", (Action)(() => First++));
         internal bool At(Camera* camera, float distance, float fov) {
-            var fresh = (bool)It.Do("At", Pointer.Box(camera, typeof(Camera*)), distance)!;
+            var fresh = (bool)It.Do("At", Pointer.Box(camera, typeof(Camera*)), distance, null)!;
             It.Do("Zoom", fov);
             return fresh;
         }
@@ -184,6 +184,94 @@ internal static unsafe class Program {
             Is(wrong, "held", Said(c), "0.6 0.6 0.6 0.6 tilt 0 way 0.7 -0.2 mode 1 fov 0.78 50 0.8 0.05");
             hold.It.Do("LetGo");
             Is(wrong, "after", Said(c), before);
+        });
+
+        Case("stopping the toy remote puts away only the phone it took out", wrong => {
+            Headless.Around(Headless.Someone(string.Empty, 0, default));
+            plugin["DpsOn"] = plugin["RemoteToyPhone"] = true;
+            plugin["RemoteToys"] = new[] { Headless.New("RemoteToyGear", ("On", true)) };
+            plugin.Call("toyRemote.RemoteStart");
+            Is(wrong, "the remote's phone", plugin.Call("phone.get_ForRemote"), true);
+            plugin.Call("toyRemote.Stop", (object?)null);
+            Is(wrong, "put away with the remote", plugin.Call("phone.get_IsOut"), false);
+
+            plugin.Call("toyRemote.RemoteStart");
+            plugin.Call("phone.Toggle");   // (away and out again before the remote's next update)
+            plugin.Call("phone.Toggle");
+            plugin.Call("phone.WishMode", 2);
+            plugin.Call("phone.ApplyPhoneMode");
+            Is(wrong, "your own hold in Me", plugin.Call("phone.get_ForRemote"), false);
+            plugin.Call("toyRemote.Stop", (object?)null);
+            Is(wrong, "still in your hand", plugin.Call("phone.get_IsOut"), true);
+            plugin.Call("phone.PutAway");
+            Headless.Around();
+        });
+
+        Case("from Selfie or Back to Me, the arm comes back with the camera", wrong => {
+            plugin["phoneUp"] = plugin["PhoneHideHand"] = true;
+            (int Mode, bool OnPhone, bool HideHand) Shot() =>
+                ((int)plugin.Get("phoneCam")!, (bool)plugin.Call("phoneCamera.get_OnPhone")!, (bool)plugin.Call("phone.get_HideHand")!);
+            foreach(var mode in new[] { 0, 1 }) {
+                plugin["phoneCam"] = plugin["phoneCamera.mode"] = mode;
+                plugin["phoneCamera.pivotKnown"] = true;
+                plugin.Call("phone.WishMode", 2);
+                Is(wrong, "after the click", Shot(), (mode, true, true));
+                plugin.Call("phone.ApplyPhoneMode");
+                Is(wrong, "at the camera update", Shot(), (2, false, false));
+            }
+        });
+
+        Case("selfie limits follow the camera, even when there's none at first", wrong => {
+            var phone = new One("PhoneCamera", plugin.Settings, null, (Action)(() => { }));
+            void Limit(Camera* c) => phone.Do("LimitSelfiePitch", Pointer.Box(c, typeof(Camera*)), false, 0f, 0f);
+            static (float, float) Limits(Camera* c) => (c->DirVMin, c->DirVMax);
+            var selfie = (Min: -phone.Is<float>("SelfieMostUp"), Max: phone.Is<float>("SelfieMostDown"));
+            Camera* first = NewCamera(), other = NewCamera();
+            (other->DirVMin, other->DirVMax) = (selfie.Min, 1.2f);   // (one limit already the phone's)
+            var before = Limits(other);
+            Limit(null);
+            Limit(first);
+            Is(wrong, "the first camera", Limits(first), selfie);
+            first->DirVMin = -.9f;   // (a camera profile changed it)
+            Limit(first);
+            Limit(other);
+            Is(wrong, "the first given back", Limits(first), (-.9f, .7f));
+            Is(wrong, "the next held", Limits(other), selfie);
+            Limit(null);
+            Is(wrong, "neither active", Limits(other), before);
+            Limit(first);
+            Gone(first);
+            Limit(null);
+            Is(wrong, "the one that's gone left alone", Limits(first), selfie);
+        });
+
+        Case("opening a selfie outside its limits gives the camera back at the original pitch", wrong => {
+            var phone = new One("PhoneCamera", Headless.New("Settings", ("PhoneSelfieUp", 0f)), null, (Action)(() => { }));
+            foreach(var held in new[] { false, true }) {
+                var c = NewCamera();
+                var camera = Pointer.Box(c, typeof(Camera*));
+                var before = c->DirV;
+                phone.Do("LimitSelfiePitch", camera, false, 0f, 0f);
+                Is(wrong, "inside the selfie", c->DirV, 0f);
+                phone.Do("LimitSelfiePitch", camera, false, 0f, 0f);
+                if(held) phone.Do("HoldCamera", camera, .6f);
+                phone.Do("RestoreSelfieLimits");
+                if(held) Is(wrong, "still on the phone", c->DirV, 0f);
+                phone.Do("Release");
+                Is(wrong, held ? "after the hold" : "away before the hold", c->DirV, before);
+            }
+        });
+
+        Case("tapping back to your face while the camera's pitch limits are reversed", wrong => {
+            var phone = new One("PhoneCamera", plugin.Settings, null, (Action)(() => { }));
+            var c = NewCamera();
+            var camera = Pointer.Box(c, typeof(Camera*));
+            (c->DirVMin, c->DirVMax) = (.5f, -.5f);
+            phone.Do("TurnBackToFace", camera, .7f, .8f);
+            Is(wrong, "only the horizontal turn", (c->DirH, c->DirV), (0f, -.2f));
+            (c->DirVMin, c->DirVMax) = (-.5f, .5f);
+            phone.Do("TurnBackToFace", camera, 0f, .8f);
+            Is(wrong, "pitch limited again", c->DirV, .5f);
         });
 
         Case("the phone's camera let go of: the game's look-at height back, once", wrong => {

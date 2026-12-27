@@ -1124,6 +1124,7 @@ Suite `tests/ElbowDrag`. Commits `7b5463d6` (move), `434621c0`, `ac2c6cd8`. Not 
 `ElbowPulls` (`ElbowPulls.cs`) turns an elbow, or any spot of the forearm, round the line from the shoulder to the hand, so that it is under the mouse. `Plugin` has two: `elbowPulls` (`ElbowHandle.cs`: signs, toys, props, an idle arm, a leaning hand, a knee) and `holdElbowPulls` (`HoldElbow.cs`: a hand on skin). Beside it `ArmJoints`, an arm as posed, with how far its elbow is swung and how far it could be.
 
 - **It keeps the angle that was asked for.** The arm as drawn comes later. What is still to go must not be measured from that one, or it is asked for twice.
+- `Pulled` takes the matrix from the model to the picture and the picture's size, and asks APE for the angle (5.109).
 - `Take` as the button goes down. Then in each frame: `Goes(moved)` says whether there is anything to do, also with the mouse at rest while it is on its way over; `Pulled` gives the angle; `Kept(angle)` says how far the arm really went, if it couldn't go all the way.
 - **Limits** come with `ArmJoints.Room`. Null: it goes all the way round. A hand leaning on something and a knee have none.
 - **On to a spot much nearer to the mouse,** by 32 pixels times the UI's size, further round: by time, not in one go, and through where the arm can go, even if that is the long way. It keeps to the way round it has begun.
@@ -2254,14 +2255,14 @@ Step 7.3j. Commits up to `47324a1f`. Suites: `Contracts` (the tiles against the 
 |---|---|---|
 | `SettingsWindow` | `SettingsWindow.cs` | The window itself: its size, position and title |
 | `MainPanel` | same | The sections and their layout. Draws, decides nothing about a feature |
-| `MainTiles` (`mainTiles`) | same | One table of every tile: its icon, text, key, command and what it does. The Quick Bar reads the same one |
+| `MainTiles` | same | One table of every tile: its icon, text, key, command and what it does. The Quick Bar reads the same one |
 | `RightNow` | same | What goes on right now, a row for each, and how each is ended |
 | `InteractionStop` (`interactionStop`) | same | STOP ALL, for the button, the key and the command |
 | `KeyBindings` | same | A key shown, set and cleared in a window |
 | `DpsPanel`, `DpsButtons` | `DpsPanel.cs` | The DPS row and panel. The buttons are shared with the toy window, the hearts and the intro |
 
 - **A new tile** is one row in `MainTiles`. The Quick Bar has it at once.
-- **A new thing that can go on** gets a row in `RightNow` and an entry in `LetGoOfAll` (5.103), so STOP ALL ends it.
+- **A new thing that can go on** gets a row in `RightNow` and an entry in `LetGoOfAll` (5.102), so STOP ALL ends it.
 
 ### 5.107 Chains that swing: simulation here, geometry in APE
 
@@ -2277,6 +2278,47 @@ Solvers' lane S24. Commits `38793814`, `4953e591`. Suites: `Skeleton` (`Chains.c
 | Pushed out of balls, legs and skin | `Clearance.Separate` with `Sweep`s |
 
 `TailFit` keeps its own weighting of the rings round a tail: APE's `Ring` needs six samples and weights them by their square, a tail often has fewer.
+
+### 5.108 Strokes, a shaft's bend and the chest: goals here, sums in APE
+
+Solvers' lanes S21 and S17. Commits up to `3eca0dca`. Suites: `DpsBend` (`DrivenChains.cs`, `Chest.cs`: old sums against new), `ShaftsDrawn`, `HandDps`, `OwnClimax`, `Crouching`. Not tried in the game.
+
+| Asked | By | APE |
+|---|---|---|
+| How far the grips lift the shaft | `StrokeFollow` | `PinSolver.FitAxis` |
+| A shaft bent along a line with rounded corners | `ShaftPath` | `PinSolver.FollowPath`, `PathPoint` |
+| The wrist following a pulse, a breast held | `StrokeFollow`, `Tits` | `ArmPlacer.ReachPalm` |
+| What Customize+ changed, applied and undone | `ShaftAfter` | `MotionMath` |
+| How low to crouch for a drop | `Tits` | `BodyReach.LevelForDrop` |
+
+- **Whoever wrote an arm this frame moves it again.** A measured grip still counts for the lift, but its arm is the grasp driver's (`Grip.ByGrasp`). Two writers on one arm bent it twice.
+- Which bits of skin count as a breast's middle stays here: it picks among measured points, APE only does the sums.
+
+### 5.109 Slaps, blows, shared hands and dragged elbows
+
+Solvers' lanes S20, S22, S23. Commits `5c851eb1`, `0385e2c4`, `383f62c9`. Suites: `Impact` (new: 1,200 slaps, blows and 40,000 shared spots, old sums against new), `ElbowDrag`, `SlapQueue`, `Sparring`, `HandSet`. Not tried in the game.
+
+- **A slap** (`SlapSwing`): times and amounts are here, the joints are `ArmPlacer.Strike` once and `StrikeMoves` each frame. `Before().Travel` counts in seconds of each joint's speed at the hit, not in radians.
+- **Two hands that meet** (`HoldPoses.Meet`, `HandHolding`, the kiss): `BodyReach.SharedPoint`. `ordered: false` when both people must work out the same spot by themselves. `ordered: true` ends within the second one's reach.
+- **A dragged elbow** (`ElbowPulls`): `ElbowSolver.Projected` finds the angle. It gets the matrix from the model to the picture and the picture's size. Keep the angle that was asked for. Reading it back from the drawn elbow makes it creep.
+
+### 5.110 The phone
+
+Steps 6.6j, 6.6k and 6.1l. Commits up to `873418e2`. Suites: `PhoneCamera`, `PhoneCrowd`, `HandSet`, `Swaying`, `SupportLog`, `Fluids`. Not tried in the game.
+
+| Class | What |
+|---|---|
+| `Phone` (`phone`) | Whether it's out, its mode, whose hand has it, what pairs are told |
+| `PhoneCamera` | The only one that writes to the game's camera for it, and the limits it gives back |
+| `PhoneBodies`, `PhoneHolder` | What each holder's body keeps from frame to frame |
+| `PhonePoser` | Arm, stick, chest, head, legs. The legs are APE's `BodyReach` |
+| `PhoneToolbar` | Draws |
+| `Doings`, `SupportSessions` | What went on, for the support log; its files and header |
+
+- **Ask for a mode with `WishMode`.** The camera's update applies it, so that arm and picture change in the same frame.
+- **What is kept per holder goes into `PhoneHolder`** and goes with it. Ten maps by address were that before, and some outlived the phone.
+- The toy remote puts away only the phone it took out itself (`PutRemoteAway`).
+- Whoever is made after the phone gets `Phone`, not functions.
 
 ## 6. The arms now
 

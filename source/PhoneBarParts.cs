@@ -7,7 +7,7 @@ using static GrabbySlappy.NoteStyle;
 namespace GrabbySlappy;
 
 // The buttons on and over the phone's bar for the shot's shape, its text, the torch and the shutter.
-public sealed partial class Plugin {
+internal sealed partial class PhoneToolbar {
     /// <summary>The shapes to pick from: each drawn as it is, its name under it.</summary>
     private void PhoneShapeButton(Vector2 size) {
         if(PhoneLabelled("shape", PhoneShape.All[phoneShape.Now].Name, size, phoneShape.Now != PhoneShape.Usual, ShapePicture)) ImGui.OpenPopup("##phoneshapes");

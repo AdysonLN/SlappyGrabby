@@ -432,7 +432,7 @@ internal static class Program {
         for(var t = dt; ; t += dt) {
             var (weight, hit) = ((float, bool))step.Invoke(swing, [dt, false])!;
             if(hit != (t >= takes)) throw new InvalidOperationException($"Unexpected slap timing at {t} s");
-            var (_, _, _, _, body) = ((float, float, float, float, float))before.Invoke(swing, null)!;
+            var (_, body) = ((System.Numerics.Vector4, float))before.Invoke(swing, null)!;
             var by = hit ? 0 : body * weight;
             var alone = t < from || t >= to;
             all.Add((dropped ? alone ? by : 0 : (float)turn.Invoke(swing, [by, alone])!) * 180 / MathF.PI);
