@@ -158,7 +158,7 @@ public sealed partial class Plugin {
         new("posed DPS", () => posedDps.Clear(), LoggedOut),
         new("posed DPS over ipc", externalTiming.ClearIpcPoseMarks, LoggedOut),
         new("timing over ipc", () => externalTiming.SetExternalTiming(false), LoggedOut),
-        new("pairs' hands", DropAllRemotes, LoggedOut),
+        new("pairs' hands", remoteStates.DropAll, LoggedOut),
         // (by address: after logging in again that could be somebody else. What's made with ByAddress goes with "who was there")
         new("others' climaxes", climaxes.OtherClimaxesForget, LoggedOut),
         new("gpose settings", () => actorSettings.Edit(0), LoggedOut),   // (nobody's there with settings of their own. Yours from before GPose are kept: put back as it ends)

@@ -55,7 +55,7 @@ public sealed partial class Plugin {
             if(obj is not ICharacter || obj.Address == me || Client.IsGPosing && obj.ObjectIndex < 200) continue;
             // (nowhere near that line: not looked at any closer)
             var off = obj.Position + Vector3.UnitY * .9f - eye; var along = Vector3.Dot(off, way);
-            if(along < .2f || along > far + 1.5f || (off - way * along).LengthSquared() > 2.2f * 2.2f || !(RpMayHit(obj) || pass && RemoteFor(obj.Address) != null) || RpBodyParts(obj.Address, default) is not { } parts) continue;
+            if(along < .2f || along > far + 1.5f || (off - way * along).LengthSquared() > 2.2f * 2.2f || !(RpMayHit(obj) || pass && pairs.For(obj.Address) != null) || RpBodyParts(obj.Address, default) is not { } parts) continue;
             var from = MathF.Max(0, along - 2.4f);
             if(RpOnParts(parts, eye + way * from, way, MathF.Min(far - from, 4.8f)) is not { } hit) continue;
             (best, far) = ((obj.Address, hit.Inside, parts), Vector3.Distance(eye, hit.At));
@@ -74,8 +74,8 @@ public sealed partial class Plugin {
     /// <summary>Whom a pair's throw hits, as they say - if that one's fine with being touched by them. 0: nobody.</summary>
     private nint RpHitsWhom(RpItem item, out TumbleRun.Met? met) {
         met = null; var said = propMessages.Tells(item.P.Id).Hits ?? string.Empty;
-        if(said.Length <= TumbleWords.Hit || !TumbleWords.ReadHit(said.AsSpan(0, TumbleWords.Hit), out var how) || !byIdent.TryGetValue(said[TumbleWords.Hit..], out var who) || !ObjectAlive(who)) return 0;
-        if(SelfActor() is { } me && me.Address == who ? !consents.PairTouchAllowed(item.From) : RemoteFor(who) is { } them && IdentOf((nint)item.P.Owner) is { Length: > 0 } by && them.Consent.Refuses(by)) return 0;
+        if(said.Length <= TumbleWords.Hit || !TumbleWords.ReadHit(said.AsSpan(0, TumbleWords.Hit), out var how) || !pairs.ByIdent.TryGetValue(said[TumbleWords.Hit..], out var who) || !ObjectAlive(who)) return 0;
+        if(SelfActor() is { } me && me.Address == who ? !consents.PairTouchAllowed(item.From) : pairs.For(who) is { } them && pairs.IdentOf((nint)item.P.Owner) is { Length: > 0 } by && them.Consent.Refuses(by)) return 0;
         met = how; return who;
     }
 

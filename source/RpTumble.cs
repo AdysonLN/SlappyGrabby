@@ -126,7 +126,7 @@ public sealed partial class Plugin {
         fall.SaidTill = RpClock + rpRun.Ahead * TumbleRun.Tick + 2;
         scene.Lie(id, RpGripOf(item.P, one.Thing.B.S, one.Thing.At, one.Thing.Turn), fall.Foot);
         fall.Broke = one.Breaks is { } broke ? TumbleWords.SayBroke(broke) : string.Empty;
-        fall.Hits = one.Hits is { } hit && IdentOf(one.Thing.Whom) is { Length: > 0 } whom ? TumbleWords.SayHit(hit) + whom : string.Empty;
+        fall.Hits = one.Hits is { } hit && pairs.IdentOf(one.Thing.Whom) is { Length: > 0 } whom ? TumbleWords.SayHit(hit) + whom : string.Empty;
         propMessages.Changed(item.P.Id);
     }
     private static string RpTurnSaid(Quaternion q) { var to = new StringBuilder(TumbleWords.Turned); TumbleWords.Say(to, q); return to.ToString(); }

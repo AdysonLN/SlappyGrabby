@@ -552,6 +552,7 @@
   PairHand
   PairHolds
   PairRoster
+  Pairs
   PairSounds
   Part
   PartGrip
@@ -815,7 +816,6 @@
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
-  LeadSwap.cs
   LeashSkins.cs
   PartialUndress.cs
   PropBubble.cs
@@ -874,8 +874,10 @@
   GposeActors
   GposeStyles
   GposeWindow
+  HandAsking
   HandDemoWindow
   HandDpsEdit
+  HandsSync
   HiddenNamePlates
   HoldHandsWindow
   HolePresets
@@ -890,6 +892,7 @@
   JiggleSync
   KissControls
   KnownCodes
+  LeashSync
   NamedCommands
   NearbyPairs
   NoteStyle
@@ -918,6 +921,8 @@
   MainPanel
   MainTiles
   PluginTip
+  RemoteHands
+  RemoteStates
   RemoteToyWindow
   RightNow
   ServerInfoBar
@@ -964,7 +969,6 @@
   QuickBarCatalog.cs
   QuickBarTypes.cs
   QuickBarWindow.cs
-  RemoteHands.cs
   RpMake.cs
   RpWindow.cs
   StatsWindow.cs
@@ -974,6 +978,7 @@
 6 Plugin, not yet:
   Frame.cs
   Plugin.cs
+  StateTable.cs
   Unload.cs
   Warm.cs
 

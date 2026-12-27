@@ -556,7 +556,7 @@ internal sealed class LeashLine {
 
 internal sealed partial class Leashes(Settings config, Companions companions, Carrying carrying,
     Dictionary<string, RemotePlayer>.ValueCollection pairs, Func<LeashLine, bool> LeashVisible, Func<LeashLine, bool> LeashAcceptedBy,
-    Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint> GposeCopyOf, List<LeashLine> lines, Func<LeashTune> myTune,
+    Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint> GposeCopyOf, List<LeashLine> lines,
     Names names, Func<nint, string> NameOf, Sounds soundPlayer, Action<nint> HideCarried, Action CountClip) {
     internal delegate bool FindFist(nint actor, int side, out Vector3 point, out Vector3 strapWay);
 
@@ -2019,7 +2019,14 @@ internal sealed partial class LeashArms {
 }
 
 internal sealed partial class Leashes {
-    internal LeashTune MyTune => myTune();
+    internal LeashTune MyTune => new(config.LeashNippleSkinOut, config.LeashCrotchOut, config.LeashCrotchDown, config.LeashRingAlong, config.LeashRingSize, config.LeashMinionOut, config.LeashSize);
+
+    /// <summary>The tuning of whoever holds this leash: yours, a pair's (as they sent it), or the defaults.</summary>
+    internal LeashTune TuneFor(nint holder) {
+        if(holder == 0 || (SelfActor() is { } me && me.Address == holder)) return MyTune;
+        return RemoteFor(holder)?.Leashes.Tune ?? DefaultTune;
+    }
+
     internal nint CrotchPicked => reaching.Spot.Crotch ? Reaching : 0;
 
     private ClipSpot PickedSpot(nint actor) => Reaching == actor ? reaching.Spot : default;

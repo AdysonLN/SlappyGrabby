@@ -356,7 +356,7 @@ internal static class Wire {
             Answer("Once");
             if(kind == upsideDown) Answer("Once", 0);
             Frame("asked again", kind);
-            h.Call("DropRemote", PalUid);
+            h.Call("remoteStates.Drop|DropRemote", PalUid);
             Frame("gone");
             if(h.Call("CarryAccepted", PalUid) is true) wrong.Add($"carry {kind}: once kept after they left");
         }
@@ -370,7 +370,7 @@ internal static class Wire {
             var h = Start();
             try {
                 put(h);
-                var text = Sent(h, "SendHands");
+                var text = Sent(h);
                 Writers.Heard(h);
                 using var message = JsonDocument.Parse(text);
                 // (moments, by their clocks: that they're there)
@@ -388,10 +388,12 @@ internal static class Wire {
         return said;
     }
 
-    /// <summary>What's put in the way to the server by that.</summary>
-    public static string Sent(Headless h, string by) {
+    /// <summary>What's put in the way to the server by that (null: your state).</summary>
+    public static string Sent(Headless h, string? by = null) {
         (h["sync"], h["syncUid"]) = (Headless.New("SyncClient"), "TESTASELF4");
-        h.Call(by);
+        if(by != null) h.Call(by);
+        else if(h.Its("serverLink").GetType().GetMethod("SendState", Headless.Any) != null) h.Call("serverLink.SendState", h.Get(Headless.OwnHands));
+        else h.Call("SendHands");
         return string.Join('\n', (IEnumerable<string>)Headless.Field(h.Get("sync")!.GetType(), "outbox")!.GetValue(h.Get("sync"))!);
     }
 

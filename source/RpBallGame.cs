@@ -114,7 +114,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>One of your pairs, with a hand for it.</summary>
-    private bool RpCanCatch(nint who) => who != 0 && RemoteFor(who) != null && propSharing.RpCanWith(who) && (props.Has(who, 0) == null || props.Has(who, 1) == null);
+    private bool RpCanCatch(nint who) => who != 0 && pairs.For(who) != null && propSharing.RpCanWith(who) && (props.Has(who, 0) == null || props.Has(who, 1) == null);
     private void RpPlayTip(Prop p, in RpGoal goal, nint them, string? why) {
         var name = RpName(p.Type);
         if(goal.What == RpAt.Someone) { if(consents.TouchRefused(goal.Who)) PluginTip.Show(name, why, ($"Pass to {propSharing.RpFirstName(goal.Who)}", "LMB"), ("Never mind", "RMB")); else PluginTip.Show(name, why, ($"Pass to {propSharing.RpFirstName(goal.Who)}", "LMB"), ("At them", "Shift + LMB"), ("Never mind", "RMB")); }
@@ -137,7 +137,7 @@ public sealed partial class Plugin {
         var p = item.P; var goal = s.Goal; if(goal.What == RpAt.Someone && ObjectAlive(goal.Who)) to = RpChestOf(goal.Who);
         var far = Vector3.Distance(from, to); var way = SafeNormal(new Vector3(to.X - from.X, 0, to.Z - from.Z), Vector3.UnitZ); var steady = 1 - Math.Clamp((tipsiness.Drunk - .15f) / .85f, 0, 1);
         spin = p.Rig.Kind == "dart" ? Vector3.Zero : Vector3.Cross(way, Vector3.UnitY) * (goal.What == RpAt.Hoop ? 11 : -5);
-        props.Exchanges.Thrown(p.Id, goal.What == RpAt.Someone && IdentOf(goal.Who) is { Length: >= 8 } ident ? ident[..8] : string.Empty);
+        props.Exchanges.Thrown(p.Id, goal.What == RpAt.Someone && pairs.IdentOf(goal.Who) is { Length: >= 8 } ident ? ident[..8] : string.Empty);
         item.Row = goal.What == RpAt.Hoop ? goal.Item : 0; item.ForBoard = goal.What == RpAt.Board ? goal.Item : 0;
         if(goal.What is RpAt.Hoop or RpAt.Board) to += BallShapes.Missed(way, far, p.Rig.Kind == "dart" ? .004f : .0025f, steady, rpLuck);   // (a hair of luck: it's the moment you pick that counts)
         return RpPlaySpeed(p, goal, from, to, s.Arc);
@@ -194,8 +194,8 @@ public sealed partial class Plugin {
         foreach(var item in props.All) if(props.Exchanges.WaitOver(item.P.Id, now) && item.From.Length == 0 && item.P.Placed) RpDropThere(item);
     }
     private nint RpWhoIs(string start) {
-        if(MyIdent().StartsWith(start, StringComparison.Ordinal)) return SelfActor()?.Address ?? 0;
-        foreach(var (ident, who) in byIdent) if(ident.StartsWith(start, StringComparison.Ordinal)) return who;
+        if(Presence.MyIdent().StartsWith(start, StringComparison.Ordinal)) return SelfActor()?.Address ?? 0;
+        foreach(var (ident, who) in pairs.ByIdent) if(ident.StartsWith(start, StringComparison.Ordinal)) return who;
         return 0;
     }
 
