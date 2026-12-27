@@ -279,10 +279,12 @@ internal static unsafe class Program {
         h["lastDt"] = .1f;
         var (me, other) = (people[0].Address, people[1].Address);
         h.Put("phoneBodies.holders", me, .05f, other, 1f);
-        h.Put("phoneSwing", me, .7f, other, .4f);
+        object Holder(nint who) => h.Call("phoneBodies.Want", who)!;
+        var swing = Headless.Field(Headless.Kind("PhoneHolder")!, "Swing")!;
+        swing.SetValue(Holder(me), .7f);
+        swing.SetValue(Holder(other), .4f);
         h.Call("ApplyPhone", me, new List<nint>(), null);
-        var swings = (Dictionary<nint, float>)h.Get("phoneSwing")!;
-        Check("putting my phone away forgets only my elbow's swing", !swings.ContainsKey(me) && swings.TryGetValue(other, out var kept) && kept == .4f);
+        Check("putting my phone away forgets only my elbow's swing", swing.GetValue(Holder(me)) == null && swing.GetValue(Holder(other)) is .4f);
     }
 
     /// <summary>The hand turns faster than 180 degrees a second while the wrist hardly moves.</summary>

@@ -686,7 +686,6 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
     Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberAfterHands, Action<nint, int, int, int, int> ClaimArm) {
     private const float PhoneThick = 0.0095f, PhoneSkinGap = 0.004f;
     private const float PhoneLensUp = .066f;   // (the lens in the phone's screen: this far up from its middle)
-    private readonly Dictionary<nint, float> phoneSwing = ByAddress.Map<float>();   // (each phone holder's elbow swung out from hanging, radians, eased)
     private Vector4? ownArmMove;               // (yours in your own shot: moved this much off where it really is - solved / as shown)
     private Vector4 ownArmShown;
     private int ownArmTurn;
@@ -756,24 +755,19 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         foreach(var who in recorded) { RecordPre(who); Follow(who); }
     }
 
-    private void ForgetPhone(nint who) {
-        phoneBodies.Forget(who);
-        phoneSwing.Remove(who);
-    }
-
     private unsafe void ApplyPhone(nint who, List<nint> recorded, HeldStandIns? held) {
         var item = phonesWanted.Find(w => w.Who == who);
         var up = item.Who != 0;
         var arm = phoneBodies.Want(who);
         PhoneArmStep(arm, phone.SideOf(who), up, lastDt);
         var w = arm.Whole.At;
-        if(!ObjectAlive(who)) { ForgetPhone(who); return; }
+        if(!ObjectAlive(who)) { phoneBodies.Forget(who); return; }
         var offset = up ? item.Offset : arm.Offset ?? phone.MeSpot;
         // (yours, selfie: worked out here from the camera as it is this very frame - not last frame's)
         var live = up && phone.Mode == 0 && GameCameraKnown && SelfActor() is { } liveSelf && liveSelf.Address == who;
         var hand = PoseArmWithPhone(who, offset, arm, w <= 0 && !up, live);
         if(SelfActor() is { } meNow && meNow.Address == who) phone.InHand(hand, up);
-        if(w <= 0 && !up) { ForgetPhone(who); return; }
+        if(w <= 0 && !up) { phoneBodies.Forget(who); return; }
         recorded.Add(who);
         // (it's changed hands: passed over)
         if(hand is { } now && Root(who, out var bodyAt, out var bodyTurn, out _)) {
@@ -1283,9 +1277,8 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
             Vector3 Own(Vector3 v) => new(Vector3.Dot(v, lateral), Vector3.Dot(v, armUp), Vector3.Dot(v, ahead));
             var swing = PhoneArmSolver.PhoneSwing(PhoneArmSolver.Shoulder + Own(wristGoes - swingFrom) * toOwn,
                 Own(gripTop), Own(gripPalm), Own(gripThumb), swingUpper * toOwn, swingFore * toOwn);
-            if(phoneSwing.TryGetValue(actor, out var swungWas)) swing = swungWas + (swing - swungWas) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 12));
-            ByAddress.MakeRoom(phoneSwing, 64, actor);
-            phoneSwing[actor] = swing;
+            if(rising.Swing is { } swungWas) swing = swungWas + (swing - swungWas) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 12));
+            rising.Swing = swing;
             var elbowWay = PhoneArmSolver.ElbowWay(SafeNormal(Own(wristGoes - swingFrom), Vector3.UnitZ), swing);
             pole = lateral * elbowWay.X + armUp * elbowWay.Y + ahead * elbowWay.Z;
         }
