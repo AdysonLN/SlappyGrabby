@@ -351,9 +351,8 @@ internal sealed class LeashYanks(Settings config, Leashes leashes, Leading leadi
 
 internal sealed partial class LeashMouse(Settings config, Keys keys, MouseOwner mouseOwner, Leashes leashes, LeashReach leashReach, LeashYanks leashYanks,
     LeashPoints leashPoints, CreatureSkins creatures, Leading leading, Consents consents, CameraZoom cameraZoom,
-    Sounds soundPlayer, Names names, Func<nint, string> NameOf, LeashMouse.Points SkinPointsNow) {
-    internal delegate bool Points(nint actor, SkinCloud cloud, List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> output,
-        ZoneKind? only = null, ZoneKind? also = null, List<SkinVertex>? which = null, Func<SkinVertex, bool>? keep = null);
+    Sounds soundPlayer, Names names, Func<nint, string> NameOf, SkinSpotPicker.Points skinPoints) {
+    private readonly SkinSpotPicker spots = new(creatures, skinPoints);
 
     private DateTime yankAt;
     private bool down, pressed, clicked, yankHolding;

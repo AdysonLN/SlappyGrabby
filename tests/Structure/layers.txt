@@ -664,6 +664,7 @@
   SignTables
   SignText
   SkeletonFinder
+  SkinSpotPicker
   SlapImpacts
   SlapQueue
   SlapRun

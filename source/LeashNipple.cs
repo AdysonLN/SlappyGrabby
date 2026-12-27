@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
@@ -11,8 +10,6 @@ namespace GrabbySlappy;
 // clamps go there. Kept as a spot on the skin (its rest-pose place on the left breast, the right one mirrored), so they
 // stay on it as the breasts move - and the others in sync see them there too.
 internal sealed partial class LeashMouse {
-    private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> nippleScratch = new();
-    private readonly List<SkinVertex> nippleWhich = new();
     private LeashLine? nippleDragging;
 }
 
@@ -34,7 +31,8 @@ internal sealed partial class LeashMouse {
     /// their chest). True: the mouse is this's (a press on the dot - not a grab).</summary>
     private unsafe bool UpdateNippleSpot(bool grabOverlayUp) {
         nippleWheelHover = false;
-        var lines = new List<LeashLine>();
+        var lines = spotLines;
+        lines.Clear();
         foreach(var line in leashes.Mine) if(TypePart(line.Skin) == "nipple" && ObjectAlive(line.Actor)) lines.Add(line);
         var carried = leashes.Carrying && TypePart(leashes.CarrySkin) == "nipple" && (leashes.Reaching == 0 || leashes.ReachClipped);
         var io = ImGui.GetIO();
@@ -52,45 +50,21 @@ internal sealed partial class LeashMouse {
         if(!CameraPosition(out var camera)) return false;
         var mouse = ImGui.GetMousePos();
         // whose breasts: theirs on your nipple chain - and, carrying one, whoever in reach the mouse is on
-        var who = new List<(nint Actor, LeashLine? Line)>();
-        foreach(var line in lines) who.Add((line.Actor, line));
+        var who = SpotTargets();
         if(carried && nippleDragging == null)
             foreach(var obj in Objects) {
                 if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || leashes.LeashLineOf(obj.Address) != null) continue;
                 if(obj.ObjectKind is not (Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc or Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc or
                     Dalamud.Game.ClientState.Objects.Enums.ObjectKind.BattleNpc)) continue;
                 if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach || !Allowed(obj) || !consents.Leashable(obj)) continue;
-                if(BodyUnderMouse(obj.Address, mouse) > 1.5f) continue;
                 who.Add((obj.Address, null));
             }
-        var wide = 40 * UiScale;
-        // the breast skin points near the mouse - of the front layer (not the far side), the nearest the mouse
-        var candidates = new List<(nint Actor, LeashLine? Line, SkinCloud Cloud, SkinVertex V, float Depth, float Distance)>();
-        var nearest = float.MaxValue;
-        foreach(var (actor, line) in who) {
-            RequestSkin(actor);
-            if(Skin(actor) is not { } cloud || !Root(actor, out var at, out var turn, out var scale)) continue;
-            if(!SkinPointsNow(actor, cloud, nippleScratch, only: ZoneKind.Breasts, which: nippleWhich)) continue;
-            for(var i = 0; i < nippleScratch.Count; i++) {
-                var world = at + Vector3.Transform(nippleScratch[i].Model * scale, turn);
-                if(!GameGui.WorldToScreen(world, out var screen)) continue;
-                var distance = Vector2.Distance(mouse, screen);
-                if(distance >= wide) continue;
-                var depth = Vector3.Distance(camera, world);
-                nearest = MathF.Min(nearest, depth);
-                candidates.Add((actor, line, cloud, nippleWhich[i], depth, distance));
-            }
-        }
-        (nint Actor, LeashLine? Line, SkinCloud Cloud, SkinVertex V)? pick = null;
-        var best = float.MaxValue;
-        foreach(var c in candidates)
-            if(c.Depth <= nearest + 0.035f && c.Distance < best) { best = c.Distance; pick = (c.Actor, c.Line, c.Cloud, c.V); }
-        if(nippleDragging != null && pick is { } other && other.Line != nippleDragging) pick = null;   // (dragging: only on theirs)
-        if(pick is not { } hit) return nippleDragging != null;
+        var pick = spots.Pick(SkinSpotPicker.Part.Clamps, who, nippleDragging, mouse, camera, UiScale);
+        if(pick is not { Cloud: { } cloud, Vertex: { } vertex } hit) return nippleDragging != null;
         // its spot as kept: on the left breast (picked on the right: its mirror there)
-        var leftIndex = hit.V.PartBone.EndsWith("_l", StringComparison.Ordinal) ? hit.V.Index : MirroredVertex(hit.Cloud, hit.V.Index);
+        var leftIndex = vertex.PartBone.EndsWith("_l", StringComparison.Ordinal) ? vertex.Index : MirroredVertex(cloud, vertex.Index);
         if(leftIndex < 0) return nippleDragging != null;
-        var rest = hit.Cloud.Vertices[leftIndex].Rest;
+        var rest = cloud.Vertices[leftIndex].Rest;
         if(hit.Line != null) {
             nippleWheelHover = true;   // (the camera's zoom kept by the leash's wheel code: over their breasts too)
             if(io.MouseWheel == 0) cameraZoom.Keep();
@@ -112,7 +86,7 @@ internal sealed partial class LeashMouse {
         var r = 4.5f * UiScale;
         for(var side = 0; side < 2; side++) {
             if(!leashPoints.NippleSpotNow(hit.Actor, rest, side, out var spot, out _, 0f) || !GameGui.WorldToScreen(spot, out var onScreen)) continue;
-            var mine = hit.V.PartBone.EndsWith(side == 0 ? "_l" : "_r", StringComparison.Ordinal);
+            var mine = vertex.PartBone.EndsWith(side == 0 ? "_l" : "_r", StringComparison.Ordinal);
             draw.AddCircleFilled(onScreen, mine ? r : r * 0.8f, mine ? 0xE0FFFFFF : 0x90FFFFFF);
             draw.AddCircle(onScreen, mine ? r : r * 0.8f, 0xC0000000, 16, 1.5f);
         }

@@ -60,7 +60,7 @@ internal static class Program {
 
     private static int Run() {
         Headless.Answer("IGameGui.WorldToScreen", args => { gameAsked++; args[1] = GameAt((Vector3)args[0]!); return gameSees; });
-        Headless.Start();
+        var h = Headless.Start();
 
         // (90 degrees high at 5 m: 10 m are the picture's height)
         var straight = Handles(Lens(new(0, 0, 5), Vector3.UnitZ, Vector3.UnitY, 90, new(100, 50), new(1600, 1000)));
@@ -104,7 +104,25 @@ internal static class Program {
         gameSees = false;
         Check("...one the game's camera doesn't see: no ways, no move", !Ways(game, default).Ok && Move(game, default, new(5, 5)) is { Ok: false, By: var none } && none == default);
 
+        LeashSpots(h);
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
+    }
+
+    private static void LeashSpots(Headless h) {
+        var dot = Vector2.Zero;
+        Headless.Answer("IGameGui.WorldToScreen", args => { args[1] = dot; return true; });
+        int Pick(string part, params (float Pixels, float Depth)[] points) {
+            h.Call("leashMouse.spots.Begin", Enum.Parse(Of("SkinSpotPicker+Part"), part), Vector2.Zero, Vector3.Zero, 2f);
+            for(var i = 0; i < points.Length; i++) {
+                dot = new(points[i].Pixels, 0);
+                h.Call("leashMouse.spots.Offer", (nint)(i + 1), null, new Vector3(0, 0, points[i].Depth), Vector3.Zero, null, null);
+            }
+            var hit = h.Call("leashMouse.spots.Best", (object?)null);
+            return hit == null ? 0 : (int)(nint)Headless.Field(hit.GetType(), "Actor")!.GetValue(hit)!;
+        }
+        Check("clip at double scale: 60 px is outside, 32 mm behind the front is in", Pick("Body", (2, 1.032f), (50, 1), (60, .5f)) == 1);
+        Check("minion: 32 mm is behind the front layer, first of two equally close wins", Pick("Minion", (2, 1.032f), (50, 1), (50, 1), (60, .5f)) == 2);
+        Check("clamps: just inside 80 px counts, the front layer ends at 35 mm", Pick("Clamps", (79, 1), (1, 1.036f), (65, 1.035f), (80, .5f)) == 3);
     }
 }
