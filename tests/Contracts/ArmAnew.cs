@@ -41,6 +41,7 @@ internal static class ArmAnew {
     }
 
     private delegate ArmProgress ShowGrasp(in ArmFrame frame, in Matrix4x4 metres, bool otherToCome, float share, Vector3 facing, in GraspOpening opening, float depth, float deepest, float dt);
+    private delegate ArmProgress ShowTold(in ArmFrame frame, Matrix4x4[] model, in Matrix4x4 metres, float share, in GraspOpening opening, float depth, float deepest, float dt, int queries);
 
     private static void Grasp(BodyData body, Action<string, IReadOnlyList<string>, string> check) {
         var wrong = new List<string>();
@@ -90,17 +91,62 @@ internal static class ArmAnew {
         Draw();
         if(Of(hand, "State") is not ArmState.Held || Headless.HandValue(hold, "GraspTold") is not { } words) wrong.Add("didn't take hold again");
         else {
-            var contact = ((GraspTold)Of(words, "Value")!).Hold;
+            var value = (GraspTold)Of(words, "Value")!;
+            var contact = value.Hold;
             var (centre, axis, _) = tube.At(.45f);
-            float low = float.MaxValue, high = float.MinValue;
+            // A pair has just the bones and the last message while the stroke runs on here.
+            var message = new StringBuilder("{\"ng\":");
+            Do(words, "Write", message);
+            using var json = JsonDocument.Parse(message.Append('}').ToString());
+            var read = words.GetType().GetMethod("Read", Headless.Any)!.Invoke(null, [json.RootElement]);
+            var pair = Headless.New("HandHold", ("Stroking", true), ("GraspTold", read));
+            var rig = new ArmRig(new BodyData(body.Bones.ToArray(), [], [], [], []), false);
+            var theirs = rig.Read(rest, Matrix4x4.Identity);
+            var received = Headless.New("ToldGrip", ("hold", pair), ("rig", rig));
+            var change = received.GetType().GetMethod("Replaced", Headless.Any)!;
+            GraspTold Turn(float around) => value with { Setting = value.Setting with { Around = around } };
+            if(change.Invoke(null, [Turn(179), Turn(-179)]) is not false || change.Invoke(null, [Turn(179), Turn(-140)]) is not true)
+                wrong.Add("the pair missed a change of grip across half a turn");
+            var shaft = (GraspTube)Of(received, "Tube")!;
+            shaft.Add(new(0, .86f, .1f), .018f);
+            shaft.Add(new(0, .9f, .28f), .018f);
+            var draw = received.GetType().GetMethod("Show", Headless.Any)!.CreateDelegate<ShowTold>(received);
+            var copy = (Matrix4x4[])rest.Clone();
+            ArmProgress Pair(float at = .45f, bool missing = false) {
+                rest.CopyTo(copy, 0);
+                return draw(missing ? default : theirs, copy, Matrix4x4.Identity, at, default, 0, 0, 1 / 60f, 250);
+            }
+            if(Pair() != ArmProgress.Moving) wrong.Add("the pair skipped the reach");
+            for(var i = 0; i < 240 && Pair() != ArmProgress.There; i++) { }
+            if(Vector3.Distance(Vector3.Transform(contact, copy[wrist]), Vector3.Transform(contact, model[wrist])) > .001f)
+                wrong.Add("the same words put the pair's hand elsewhere");
+            before = GC.GetAllocatedBytesForCurrentThread();
+            for(var i = 0; i < 60; i++) Pair();
+            bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            if(bytes != 0) wrong.Add($"{bytes} bytes in a second of a told grasp");
+            float low = float.MaxValue, high = float.MinValue, near = float.MaxValue, far = float.MinValue;
             for(var i = 0; i < 120; i++) {
-                Draw(.45f + .06f / tube.Length * MathF.Sin(MathF.Tau * 4 * i / 60));
+                var at = .45f + .06f / tube.Length * MathF.Sin(MathF.Tau * 4 * i / 60);
+                Draw(at);
+                Pair(at);
                 if(i < 60) continue;
                 var along = Vector3.Dot(Vector3.Transform(contact, model[wrist]) - centre, axis);
                 low = MathF.Min(low, along);
                 high = MathF.Max(high, along);
+                var there = Vector3.Dot(Vector3.Transform(contact, copy[wrist]) - centre, axis);
+                near = MathF.Min(near, there);
+                far = MathF.Max(far, there);
             }
             if(!(high - low >= .114f)) wrong.Add($"12 cm stroke at 4 Hz drawn as {(high - low) * 100:0.0} cm");
+            if(!(far - near >= .114f)) wrong.Add($"the pair's 12 cm stroke at 4 Hz drawn as {(far - near) * 100:0.0} cm");
+            copy.CopyTo(last, 0);
+            if(Pair(missing: true) != ArmProgress.Moving || !copy.AsSpan().SequenceEqual(last)) wrong.Add("the pair lost a frame of the hold");
+            Pair();
+            Headless.Set(pair, "Releasing", true);
+            Headless.Set(pair, "Weight", 0f);
+            if(Pair() != ArmProgress.Moving || Headless.HandValue(pair, "Grasp") is not true) wrong.Add("the pair let go in one frame");
+            for(var i = 0; i < 120 && Pair() != ArmProgress.Home; i++) { }
+            if(!copy.AsSpan().SequenceEqual(rest) || Headless.HandValue(pair, "Grasp") != null) wrong.Add("the pair didn't finish at home");
         }
         if(Draw(missing: true) != ArmProgress.Moving) wrong.Add("the arm vanished with the body");
         for(var i = 0; i < 120 && Draw(missing: true) != ArmProgress.Home; i++) { }
@@ -194,10 +240,12 @@ internal static class ArmAnew {
                     wrong.Add("the pair didn't get the replacement grip");
             }
         }
+        var people = (System.Collections.IDictionary)h.Get("arms.toldPeople")!;
+        people[(nint)1] = Headless.New("ToldPerson");
         var stops = (Array)h.Call("Stops", Enum.Parse(Headless.Kind("LeftWhy")!, "Unloaded"))!;
         var leaving = stops.Cast<object>().Single(s => Of(s, "Name") is "who was there");
         ((Action)Of(leaving, "Do")!)();
-        if(hands.GetValue(1 - Side) != null) wrong.Add("kept the grasp at unload");
+        if(hands.GetValue(1 - Side) != null || people.Count != 0) wrong.Add("kept a grasp at unload");
         check("a measured grasp reaches, follows a stroke and comes back", wrong, "both hands, a regrip told to a pair, short and long losses, refusal, release on the way, unload");
     }
 

@@ -37,6 +37,7 @@ public sealed partial class Plugin {
 
         void Ready(nint who, Holds.Slots set, bool chooseGrip = false) {
             PrepareArmContact(who);
+            if(set != hands && set.PairDetail < 2) arms.PrepareTold(who, set);
             // (both arms from the first frame: UpdatePartners runs in the bone update)
             foreach(var hold in set) {
                 if(hold == null) continue;

@@ -135,11 +135,15 @@ internal sealed partial class Arms {
         graspHands[side] = new(hold, scene, side);
     }
 
-    internal void DropGrasps() => Array.Clear(graspHands);
+    internal void DropGrasps() {
+        Array.Clear(graspHands);
+        toldPeople.Clear();
+    }
 
     /// <summary>A pair's hand DPS to be made from the grasp they told.</summary>
     internal static bool GoesToldGrasp(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
-        !afterKiss && hold.Arm.GraspTold != null && !hold.Slap && !hold.Pat && (grip && hold.Stroking && !hold.Finger || fingering) && !LalaOnly(actor) && !LalaOnly(hold.Actor);
+        !afterKiss && hold.Arm.GraspTold != null && !hold.Slap && !hold.Pat &&
+        (hold.Arm.Grasp == true || !hold.Releasing && (grip && hold.Stroking && !hold.Finger || fingering)) && !LalaOnly(actor) && !LalaOnly(hold.Actor);
 
     private bool ArmBodyFresh(nint who, ArmBody made) => Skin(who) is { } cloud && cloud.Surface == made.Mesh;
 
@@ -237,64 +241,118 @@ internal sealed partial class Arms {
         if(hold.Grip.FingerIn) hold.Grip.FingerInAt = clock.Elapsed.TotalSeconds;
     }
 
-    /// <summary>
-    /// A pair's hand DPS from the grasp they told, made on their bones here with this screen's own measure of the shaft or the
-    /// opening and the stroke as it runs here. False: not this way this frame (not measured here, their bones not ready, or no arm
-    /// comes of it here) - the plain way shows it.
-    /// </summary>
+    /// <summary>One grasp told by a pair. The stroke runs here, the choices come from them about ten times a second.</summary>
+    private sealed class ToldGrip(HandHold hold, ArmRig rig) {
+        private readonly ArmDriver driver = new(rig);
+        private ToldGrasp? last;
+        private GraspSetting eased;
+        private SolvedArm before;
+        private bool off;
+        private float lastAt, lastSpeed;
+        private int seen = -1;
+        public HandHold Hold => hold;
+        public GraspTube Tube { get; } = new(MeasuredRingsMost + 2);
+        public bool Missed => seen >= 0 && seen < renderFrame - 1;
+        public bool Shown => driver.Shown.Reaches;
+        public bool Held => before.Reaches;
+        public bool NeedsWay => !Shown && !off || driver.Request(out _, out _) != 0 ||
+            last != null && (hold.Releasing || hold.OwnerOut || last != hold.Arm.GraspTold);
+
+        // There's no new-grip bit. A turn further than a held grasp can go between messages is for the driver
+        // to go over to, as is a change of thumb. Small steps keep the held arm's own easing.
+        private static bool Replaced(in GraspTold a, in GraspTold b) =>
+            a.Inserted != b.Inserted || Apart(a.Turn, b.Turn) > ToldHandWithin ||
+            MathF.Abs(MathF.IEEERemainder(a.Setting.Around - b.Setting.Around, 360)) > 90 * ToldTakes ||
+            MathF.Abs(a.Setting.Swing - b.Setting.Swing) > 120 * ToldTakes ||
+            MathF.Abs(a.Setting.Raise - b.Setting.Raise) > 30 * ToldTakes || MathF.Abs(a.Setting.Forward - b.Setting.Forward) > 30 * ToldTakes;
+
+        public ArmProgress Show(in ArmFrame frame, Matrix4x4[] model, in Matrix4x4 metres, float share, in GraspOpening opening, float depth, float deepest, float dt, int queries) {
+            seen = renderFrame;
+            var told = hold.Arm.GraspTold;
+            var back = hold.Releasing || hold.OwnerOut || told == null;
+            var changed = false;
+            SolvedArm goal = default;
+            if(!back && told != null) {
+                var value = told.Value;
+                changed = last == null || last != told && Replaced(last.Value, value);
+                if(changed) before = default;   // (the driver takes the fingers over with the rest of the arm)
+                eased = changed ? value.Setting : ArmGrasp.Ease(eased, value.Setting, dt);
+                value = value with { Setting = eased };
+                var here = hold.Finger
+                    ? ArmGrasp.Build(rig, frame, opening, depth, deepest, value, before, dt)
+                    : ArmGrasp.Build(rig, frame, Tube, share, value, before, dt);
+                // They may stand further apart here. Take it again only well inside the limits.
+                off = !here.Reaches || !(ArmLimits.Keep(here.Angles).Most < (off ? 1.2f : 1.35f));
+                if(!off) (goal, hold.Away) = (here, false);
+            }
+            // Only the stroke's own acceleration counts, as in ArmGrasp.Show. In an opening the hand goes
+            // a quarter of the way with the finger. A moving body or a new grip adds nothing.
+            var at = hold.Finger ? depth * .25f : share;
+            var follows = goal.Reaches && !changed && dt > 1e-5f;
+            var speed = follows ? (at - lastAt) * (hold.Finger ? 1 : Tube.Length) / dt : 0;
+            var pushed = follows ? MathF.Abs(speed - lastSpeed) / dt : 0;
+            if(dt > 0) (lastAt, lastSpeed) = (at, speed);
+            if(told == null && last != null) dt = 0;   // (the plain arm takes over from the last frame drawn)
+            last = goal.Reaches ? told : null;
+            before = goal;
+            var was = Shown;
+            var progress = driver.Write(back || goal.Reaches ? frame : default, goal, model, metres, dt,
+                queries: queries, changed: changed, pushed: pushed, tube: Tube.Count >= 2 ? Tube : null);
+            hold.Arm.Grasp = progress == ArmProgress.Home ? null : true;
+            if(told != null && (was || goal.Reaches)) {
+                if(!was || !Shown) hold.Weight = 0;
+                if(progress == ArmProgress.There) hold.Weight = 1;
+            }
+            return progress;
+        }
+    }
+
+    private unsafe (ArmBody, ToldGrip)? ToldGripFor(HandHold hold, int side, nint actor, hkaPose* pose) {
+        if(ToldBody(actor, pose) is { Making.IsCompletedSuccessfully: true } person) {
+            var (made, sides) = person.Making.Result;
+            if(sides[side].Grasp is { Missed: false } grip && grip.Hold == hold) return (made, grip);
+        }
+        hold.Arm.Grasp = null;
+        return null;
+    }
+
+    private int ToldQueries(ToldGrip grip) => !grip.NeedsWay || RoomForToldWay() ? 250 : 0;
+
+    /// <summary>A pair's grasp, made on their bones with this screen's own measure and stroke. False: the plain way shows it.</summary>
     internal unsafe bool PoseToldGrasp(HandHold hold, int side, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest, float fit,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
-        if(hold.Arm.GraspTold is not { } told || ToldBody(actor, pose, out _) is not var (made, sides)) return false;
-        var arm = sides[side];
-        if(arm.Frame < renderFrame - 1 || arm.Hold != hold) {
-            (arm.Hold, arm.Arm, arm.From, arm.Weight, arm.Off, arm.Eased) = (hold, null, null, 0, false, null);
-            arm.Way.Release();
-        }
-        arm.Frame = renderFrame;
+        if(ToldGripFor(hold, side, actor, pose) is not var (made, grip)) return false;
         var tree = Subtree(body, pose, ArmRoot(body, pose, side));
         foreach(var index in tree)
             if(blendFrom.TryGetValue(index, out var from) && BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate) is var bone && bone != null) *bone = from;
         ReadArmBody(made, actor, body, pose, only: side);
         var metres = Matrix4x4.CreateScale(rootScale);
-        var rig = arm.Rig;
-        var frame = rig.Read(made.Model, metres);
-        if(!hold.Releasing) {
-            // (their choices come some ten times a second, in steps of a degree to four: gone toward at a held arm's own speeds, and
-            // the fingers at theirs, so the arm moves here as smoothly as it does for them. The first one: at once)
-            var eased = arm.Eased is { } sofar ? ArmGrasp.Ease(sofar, told.Value.Setting, dt) : told.Value.Setting;
-            arm.Eased = eased;
-            var value = told.Value with { Setting = eased };
-            var before = arm.Arm ?? default;
-            SolvedArm here = default;
-            if(fingering) {
-                if(MeasuredGraspOpening(hold.Actor, hold.Grip.FingerWhich, rootAt, rootTurn, out var opening)) here = ArmGrasp.Build(rig, frame, opening, depth, deepest, value, before, dt);
-            } else if(MeasuredShaftTube(hold.Actor, arm.Tube, rootAt, rootTurn, fit, hold.Grip.StrokeThick, hold.Grip.GripPointWorld, out var share))
-                here = ArmGrasp.Build(rig, frame, arm.Tube, share, value, before, dt);
-            // (they stand or are built otherwise here: an arm past what may be kept isn't shown - taken again only well inside it)
-            arm.Off = !here.Reaches || !(ArmLimits.Keep(here.Angles).Most < (arm.Off ? 1.2f : 1.35f));
-            if(arm.Off) {
-                (arm.Arm, arm.Weight) = (null, 0);
-                arm.Way.Release();
-                return false;
-            }
-            if(arm.Arm == null) hold.Weight = 0;   // (shown the plain way till now: this arm comes in from nothing, as a told arm does)
-            (arm.Arm, hold.Away) = (here, false);
-        }
-        if(arm.Arm is not { } goal || !frame.IsValid) return false;
-        if(arm.Way.Found && arm.Weight > 0) hold.Weight = arm.Weight;
-        if(hold.Weight >= 1 && !hold.Releasing) {
-            arm.Way.Release();
-            goal.Write(rig, frame, made.Model, metres);
-        } else {
-            if(!ToldWay(arm.Way, frame, made.Model, metres, goal)) hold.Weight = arm.Weight;
-            WayGoes(hold, arm.Way, arm.Weight, false, dt, frame, made.Model, metres, goal);
-            arm.Way.Write(hold.Weight, frame, goal, made.Model, metres);
-        }
-        arm.Weight = hold.Weight;
-        arm.Shown = goal;
-        arm.Out();   // (what a told arm goes on from, ArmTold.cs: this one, not the last of those)
-        WriteArmBones(made, pose, tree, touched);
-        if(fingering) GraspFingerNote(hold, depth, depth, true);
+        var frame = made.Rigs[side].Read(made.Model, metres);
+        var back = hold.Releasing || hold.OwnerOut;
+        var share = 0f;
+        GraspOpening opening = default;
+        var measured = hold.Finger
+            ? !back && fingering && MeasuredGraspOpening(hold.Actor, hold.Grip.FingerWhich, rootAt, rootTurn, out opening)
+            : (back || hold.Grip.HasChain) && MeasuredShaftTube(hold.Actor, grip.Tube, rootAt, rootTurn, fit, hold.Grip.StrokeThick, hold.Grip.GripPointWorld, out share);
+        if(!measured) grip.Tube.Clear();
+        var progress = grip.Show(measured || back ? frame : default, made.Model, metres, share, opening, depth, deepest, dt, ToldQueries(grip));
+        if(progress == ArmProgress.Home && !back) return false;
+        if(grip.Shown) WriteArmBones(made, pose, tree, touched);
+        if(hold.Finger) GraspFingerNote(hold, depth, depth, grip.Held && grip.Shown);
+        return true;
+    }
+
+    // They stopped telling a grasp but kept the hold. Go home to the arm the plain way just posed.
+    internal unsafe bool FromToldGrasp(HandHold hold, int side, nint actor, Body body, hkaPose* pose, Vector3 rootScale, HashSet<int> touched, float dt) {
+        if(ToldGripFor(hold, side, actor, pose) is not var (made, grip)) return false;
+        ReadArmBody(made, actor, body, pose, only: side);
+        var metres = Matrix4x4.CreateScale(rootScale);
+        var frame = made.Rigs[side].Read(made.Model, metres);
+        grip.Tube.Clear();
+        if(grip.Show(frame, made.Model, metres, 0, default, 0, 0, dt, ToldQueries(grip)) == ArmProgress.Home) return false;
+        WriteArmBones(made, pose, Subtree(body, pose, ArmRoot(body, pose, side)), touched);
+        hold.Arm.HasWantedHand = false;
+        hold.Grip.FollowFrame = -1;
         return true;
     }
 
