@@ -14,7 +14,6 @@ internal sealed partial class PhonePoser {
 
     private readonly HashSet<nint> phoneHolders = new();
     private readonly List<nint> phonesLate = new();                                 // (their phone's held after the kisses)
-    private readonly Dictionary<nint, float> phoneBackShare = ByAddress.Map<float>();
 
     /// <summary>A kiss, a mouth's DPS or a bob has their body: it moves them late in the frame.</summary>
     private bool PhoneBodyTaken(nint who) {
@@ -83,13 +82,8 @@ internal sealed partial class PhonePoser {
         var taken = PhoneBodyTaken(who);
         var head = PhoneShare(holder.HeadShare, taken ? 0f : 1f);
         holder.HeadShare = head;
-        var to = taken || InCarry(who) ? 0f : 1f;
-        if(!phoneBackShare.TryGetValue(who, out var back)) {
-            ByAddress.MakeRoom(phoneBackShare, 64, who);
-            back = to;
-        }
-        back = PhoneShare(back, to);
-        phoneBackShare[who] = back;
+        var back = PhoneShare(holder.BackShare, taken || InCarry(who) ? 0f : 1f);
+        holder.BackShare = back;
         return (SmoothStep(head), SmoothStep(back));
     }
 

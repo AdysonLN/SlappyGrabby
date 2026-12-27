@@ -15,7 +15,7 @@ internal sealed class PhoneHolder {
     internal float Hips;                                                   // (turned toward the lens, radians, + to the left, eased)
     internal float? Twist;                                                 // (the chest's turn, hips included. Even at zero the hand needs the chest's middle)
     internal (float Yaw, float Pitch)? Face;                               // (off the chest)
-    internal float? HeadShare;                                             // (how much of the head's turn is the phone's)
+    internal float? HeadShare, BackShare;                                  // (how much the phone turns the head and back)
     internal float? Swing;                                                 // (the elbow swung out from hanging, radians, eased)
     internal Rig? Rig;
     internal Dictionary<int, (Vector3 At, Quaternion Turn)> Shown = new(), OldShown = new();   // (each bone of it as posed - all the way up -, off the chest)
