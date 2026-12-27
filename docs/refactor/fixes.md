@@ -606,6 +606,12 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 57. **Partial undressing goes by the outfit that was clicked** (`da59bc7a`). If you change or are redrawn while it looks or asks, nothing comes off and the chat says so. While a temporary collection draws you, no option of your own collection is switched: the whole piece comes off.
 58. **A redraw no longer mixes two outfits** (`e856ecfc`, `70d52363`). What was read of the one before is thrown away, for minions too. The same clothes after a redraw are there without a new reading, and a mod's file replaced without a redraw is noticed.
 59. **The ghost's bare hands come from the mod that is worn,** and the timeline recorder names the mod's file of an animation (`e731d48b`, `6eeb5883`). Penumbra was asked under a name it doesn't have.
+60. **Asked to undress twice without moving the hand, the same part comes off** (`f6438bbb`). Once your skin had been read again, the second ask, and your own key, went for the whole piece. Both wait up to 3 s while it is being read; if it isn't there by then, it is the whole piece as before.
+61. **A skin that can't be read isn't tried again in every frame** (`aab04d2e`), but after 15 s or a redraw.
+62. **Somebody redrawn in the same clothes can be touched again** also when they were measured first (`de9d43e1`). They had no skin then till they wore something else.
+63. **A mod's model that couldn't be opened for a moment** comes in by itself within some seconds (`bdfab530`). It was missing till a redraw.
+64. **A shaft keeps its measured thickness over a redraw** in the same clothes (`6484cb88`), where the thickness setting was used till it was measured again.
+65. **Skins of a crowd take 256 MB at most** beyond those in use (`40e5f0a0`).
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 
