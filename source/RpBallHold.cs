@@ -51,15 +51,26 @@ internal static partial class GripWork {
     }
 }
 
-internal sealed class BallAir { public Vector3 From; public bool Up; public Quaternion Rolls = Quaternion.Identity; public float Floor; public int Hits; public bool Down; public double At; public (Vector3 At, Quaternion Turn) Root; public int Seen; public Vector3 Goes; }
-
 internal sealed partial class BallGame {
     // ---- off the hand: to the floor and up again, up in the air and down again; round and round on a finger
+    private sealed class BallAir {
+        public Vector3 From, Goes;
+        public bool Up, Down;
+        public Quaternion Rolls = Quaternion.Identity;
+        public float Floor;
+        public (Vector3 At, Quaternion Turn) Root;
+        public int Seen;
+    }
+
+    private readonly Dictionary<long, BallAir> rpBallAir = new();
 
     /// <summary>Where it's really seen: not always where the hand has it.</summary>
-    internal void RpBallOff(RpItem item, ref Vector3 at, ref Quaternion turn, float dt, float? floor) {
-        var p = item.P; var air = item.Air ??= new BallAir(); var r = p.Rig.Ball.Length > 0 ? p.Rig.Ball[0] * p.Size : .1f;
-        if(p.Side == null) { item.Air = null; return; }
+    internal void RpBallOff(RpItem item, ref Vector3 at, ref Quaternion turn, float dt) {
+        var p = item.P;
+        if(p.Side == null) { rpBallAir.Remove(p.Id); return; }
+        if(!rpBallAir.TryGetValue(p.Id, out var air)) rpBallAir[p.Id] = air = new BallAir();
+        var r = p.Rig.Ball.Length > 0 ? p.Rig.Ball[0] * p.Size : .1f;
+        float? floor = p.AirAt > 0 && RpUnder(item, at with { Y = at.Y - .1f }) is > -1e5f and var ground ? ground : null;
         // (where it left the hand goes along with whoever's it is: walking, running, turning, it's under their hand all the way down, not where that was)
         if(Root((nint)p.Owner, out var stands, out var faces, out _)) {
             var known = air.Seen != 0 && renderFrame - air.Seen <= 2; var goes = known && dt > 1e-4f ? ((stands - air.Root.At) with { Y = 0 }) / dt : Vector3.Zero; if(goes.Length() > 14) goes = Vector3.Zero;
@@ -83,7 +94,7 @@ internal sealed partial class BallGame {
         if(p.AirDown) {
             var half = all / 2; bool first = t_ < half; float high = MathF.Max((first ? air.From.Y : at.Y) - air.Floor - r, .02f), v = high / half - g * half / 2, s = first ? t_ : all - t_;
             on = Vector3.Lerp(air.From, at, p.AirAt) with { Y = air.Floor + r + MathF.Max(0, high - v * s - g * s * s / 2) };
-            if(!first && !air.Down) { air.Down = true; air.Hits++; RpBallKnocks(item, on - Vector3.UnitY * r, MathF.Abs(v) + g * half); }
+            if(!first && !air.Down) { air.Down = true; RpBallKnocks(item, on - Vector3.UnitY * r, MathF.Abs(v) + g * half); }
         } else { var v = (at.Y - air.From.Y) / all + g * all / 2; on = Vector3.Lerp(air.From, at, p.AirAt) with { Y = air.From.Y + v * t_ - g * t_ * t_ / 2 }; }
         // (pushed on ahead a little, on the move)
         var ahead = air.Goes * .055f; if(ahead.Length() > .28f) ahead *= .28f / ahead.Length(); on += ahead * (4 * p.AirAt * (1 - p.AirAt) * (p.AirDown ? 1 : .4f));

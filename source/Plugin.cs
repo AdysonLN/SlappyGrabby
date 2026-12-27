@@ -575,7 +575,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         wrecks = new Wrecks(looseModels, propModels, soundPlayer, propEffects, map.Hits.Invoke);
         tumbling = new Tumbling(mainConfig, props, propOwners, propMessages, placedProps, propGhost, propFaces, mouseOwner, soundPlayer, wrecks, leashYanks,
             byIdent, IdentOf, consents, map);
-        ballGame = new BallGame(mainConfig, props, propPack, propDoings, propOwners, propMessages, tipsiness, soundPlayer, tumbling, byIdent, IdentOf, Save, map);
+        ballGame = new BallGame(mainConfig, props, propPack, propDoings, propOwners, propMessages, tipsiness, soundPlayer, tumbling, byIdent, IdentOf, Save, map, RpUnder);
         throwing = new Throwing(mainConfig, props, propHands, propDoings, propWaits, propSharing, propMessages, propFaces, placedProps, propGhost,
             mouseOwner, soundPlayer, tumbling, ballGame, wrecks, propPack, propEffects, companions, consents, participants, map);
         propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, propMessages, remotes, pairRoster,

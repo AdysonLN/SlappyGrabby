@@ -219,13 +219,10 @@ internal sealed class RpItem {
     public HashSet<string>? StillSay;                  // (taken by you: the pairs who said it was theirs then, till they've let go of it - RpKeepInHand)
     public Dictionary<string, int>? Refused;           // (how often each pair's claim on it was refused, while you have it and they're there)
     public Part[]? DrinkParts;
-    public long Row;                                    // (a ball: which hoop at - RpBallGame.cs)
     public int Calm; public nint CalmModel; public Vector3 CalmAt; public FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[] CalmBones = [];   // (one of a lot: how long it's lain there as it is; what it was drawn with, where)
     public Part[] CalmParts = []; public AsIs CalmAs; public int CalmFor;   // (...and how it was as that began: RpCalm.cs)
     public Vector3 LevelUp; public float LevelFill = -1;   // (which way up its drink was last levelled for, how full)
     public bool Test;                                 // (one of a lot, only here: RpPropTest.cs)
-    public long ForBoard;
-    public BallAir? Air;                              // (a ball: off its hand, how it's rolled round)
     public EvenHand? Even;
     public string Dyes = string.Empty;
     public HoseRope? Rope; public float Astray;        // (a hose: how it hangs; how long it's been too far, or its hookah gone)

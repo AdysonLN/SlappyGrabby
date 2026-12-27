@@ -9,10 +9,9 @@ namespace GrabbySlappy;
 internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces, PropCalm calm, PropHands hands, PropsDrawn.Others others) {
     /// <param name="Many">The parts of one that's many: a pack, a bag of crisps.</param>
     /// <param name="Held">What swings or hangs from a hand or shoulder.</param>
-    /// <param name="Ball">A ball that's off its hand. (6.4s)</param>
-    internal sealed record Others(OwnParts Many, HeldThings Held, OffHand Ball);
+    /// <param name="Ball">A ball that's off its hand.</param>
+    internal sealed record Others(OwnParts Many, HeldThings Held, BallGame Ball);
     internal delegate Part[] OwnParts(RpItem item, Vector3 at, Quaternion turn);
-    internal delegate void OffHand(RpItem item, ref Vector3 at, ref Quaternion turn);
 
     /// <summary>Put down, too far off for a model, and just as it was: nothing to do for it.</summary>
     internal static bool Rests(RpItem item) =>
@@ -58,7 +57,7 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
             // (a glass: level all the way)
             if(p.Rig.Kind == "drink" && p.Side != null && !p.Busy && !p.Mouth) turn = Quaternion.Normalize(FromTo(Vector3.Transform(Vector3.UnitZ, turn), Vector3.Transform(Vector3.UnitZ, p.Grip.Turn)) * turn);
         } else way.Stay(at, turn, !p.Placed && Root(who, out var stoodAt, out var stoodTurn, out _) ? (who, stoodAt, stoodTurn) : default);
-        if(p.Rig.Kind == "ball") others.Ball(item, ref at, ref turn);
+        if(p.Rig.Kind == "ball") others.Ball.RpBallOff(item, ref at, ref turn, dt);
         item.Shown = true;
         way.Drawn(at, turn, lastDt);
         (item.DrawnAt, item.DrawnTurn) = (at, turn);

@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // everyone the same, since all of them go through the same flight (TumbleRun.cs) - none of it's told.
 internal sealed partial class BallGame(Settings config, Props props, PropPack propPack, PropDoings propDoings, PropOwners propOwners,
     PropMessages propMessages, Tipsiness tipsiness, Sounds soundPlayer, Tumbling tumbling, Dictionary<string, nint> byIdent,
-    Func<nint, string> IdentOf, Action Save, TumbleMap map) {
+    Func<nint, string> IdentOf, Action Save, TumbleMap map, Func<RpItem, Vector3, float> RpUnder) {
     // ---- a hoop, a board: put up in front of you, slid to where it's to stand. A board by a wall hangs on that
     internal void RpSetUp(string type) {
         if(SelfActor() is not { } me || props.Scene is null && !propPack.Ready() || !Root(me.Address, out var at, out var turn, out _)) return;
@@ -70,6 +70,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     internal enum RpAt { Spot, Hoop, Board, Someone }
     internal readonly record struct RpGoal(RpAt What, Vector3 At, long Item = 0, nint Who = 0);
     private readonly Random rpLuck = new();
+    private readonly Dictionary<long, long> rpTargets = new();   // (the hoop or board, known before the first step of the flight)
 
     internal static Vector3 RpRimOf(Prop hoop) => hoop.Grip.At + Vector3.Transform(BallShapes.Rim(hoop.Pose) * hoop.Size, hoop.Grip.Turn);
     internal static Vector3 RpBullOf(Prop board) => board.Grip.At + Vector3.Transform(new Vector3(0, BallShapes.BoardFace, BallShapes.BullHigh) * board.Size, board.Grip.Turn);
@@ -105,8 +106,10 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         var far = Vector3.Distance(from, to); var way = SafeNormal(new Vector3(to.X - from.X, 0, to.Z - from.Z), Vector3.UnitZ); var steady = 1 - Math.Clamp((tipsiness.Drunk - .15f) / .85f, 0, 1);
         spin = p.Rig.Kind == "dart" ? Vector3.Zero : Vector3.Cross(way, Vector3.UnitY) * (goal.What == RpAt.Hoop ? 11 : -5);
         props.Exchanges.Thrown(p.Id, goal.What == RpAt.Someone && IdentOf(goal.Who) is { Length: >= 8 } ident ? ident[..8] : string.Empty);
-        item.Row = goal.What == RpAt.Hoop ? goal.Item : 0; item.ForBoard = goal.What == RpAt.Board ? goal.Item : 0;
-        if(goal.What is RpAt.Hoop or RpAt.Board) to += BallShapes.Missed(way, far, p.Rig.Kind == "dart" ? .004f : .0025f, steady, rpLuck);   // (a hair of luck: it's the moment you pick that counts)
+        if(goal.What is RpAt.Hoop or RpAt.Board) {
+            rpTargets[p.Id] = goal.Item;
+            to += BallShapes.Missed(way, far, p.Rig.Kind == "dart" ? .004f : .0025f, steady, rpLuck);   // (a hair of luck: it's the moment you pick that counts)
+        } else rpTargets.Remove(p.Id);
         return RpPlaySpeed(p, goal, from, to, arc);
     }
 
@@ -132,8 +135,14 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         }
     }
 
-    internal bool RpGameToClear => rpBallsWere.Count > 0 || rpRounds.Count > 0 || rpRow != 0;
-    internal void RpGameStops() { rpBallsWere.Clear(); rpRounds.Clear(); rpRow = 0; }
+    internal void Forget(long id) {
+        rpTargets.Remove(id);
+        rpBallsWere.Remove(id);
+        rpBallAir.Remove(id);
+    }
+
+    internal bool RpGameToClear => rpTargets.Count > 0 || rpBallsWere.Count > 0 || rpRounds.Count > 0 || rpRow != 0;
+    internal void RpGameStops() { rpTargets.Clear(); rpBallsWere.Clear(); rpRounds.Clear(); rpRow = 0; }
     internal bool RpGameOn() { if(rpBallsWere.Count > 0) return true; foreach(var i in props.All) if(props.Exchanges.Waiting(i.P.Id) || propMessages.Tells(i.P.Id).Pass?.Length > 0) return true; return false; }
     /// <summary>(Every frame, after what's flying's been moved on) through a hoop, into a board, to a friend.</summary>
     internal void RpGameStep(PropScene scene) {
@@ -142,8 +151,8 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         foreach(var id in rpBallsWere.Keys) if(!tumbling.RpMoving(id)) rpBallsGone.Add(id);
         foreach(var id in rpBallsGone) {
             if(!rpBallsWere.Remove(id, out var last) || !props.Find(id, out var lay)) continue;
-            if(lay.From.Length == 0 && lay.Row != 0) { if(last.ScoredIn == 0) rpRow = 0; lay.Row = 0; }
             if(lay.P.Rig.Kind == "dart") RpDartIn(lay);
+            else if(rpTargets.Remove(id) && lay.From.Length == 0 && last.ScoredIn == 0) rpRow = 0;
         }
         List<(RpItem, nint)>? caught = null;
         using var lent = Spare.List(out List<RpShot> shots);
@@ -155,7 +164,10 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
             rpBallsWere[id] = (shot.At, scoredIn);
             if(!had || item.P.Rig.Kind == "dart") continue;
             // (well under it by now, not through: missed)
-            if(item.From.Length == 0 && item.Row != 0 && shot.At.Y < was.Y && props.Find(item.Row, out var aimed) && shot.At.Y < RpRimOf(aimed.P).Y - 1.2f) { item.Row = 0; if(scoredIn == 0) rpRow = 0; }
+            if(item.From.Length == 0 && shot.At.Y < was.Y && rpTargets.TryGetValue(id, out var target) && props.Find(target, out var aimed) && shot.At.Y < RpRimOf(aimed.P).Y - 1.2f) {
+                rpTargets.Remove(id);
+                if(scoredIn == 0) rpRow = 0;
+            }
             // (a pair's: in only if they say so - a hair's difference on the rim, and it'd count here and not there)
             if(item.From.Length > 0 && string.IsNullOrEmpty(propMessages.Tells(item.P.Id).Via)) continue;
             foreach(var hoop in props.All) {
@@ -247,8 +259,7 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     }
     /// <summary>One's come down somewhere: in a board, what it's worth - and what all of theirs in it are.</summary>
     private void RpDartIn(RpItem dart) {
-        var aimed = dart.ForBoard;
-        dart.ForBoard = 0;   // (picked up and dropped later, it isn't aimed at that board again)
+        rpTargets.Remove(dart.P.Id, out var aimed);   // (picked up and dropped later, it isn't aimed at that board again)
         foreach(var board in props.All) {
             if(board.P.Rig.Kind != "dartboard" || !board.P.Placed || RpDartOn(dart, board) is not { } at) continue;
             var (points, says) = BallShapes.Worth(at.X, at.Y); props.Flights.HitBoard(dart.P.Id, RpClock);

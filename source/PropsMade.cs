@@ -1,5 +1,4 @@
 using System;
-using System.Numerics;
 using SlappyProps;
 
 namespace GrabbySlappy;
@@ -37,6 +36,7 @@ public sealed partial class Plugin {
             props.Flights.Forget(item.P.Id);
             tumbling.RpTumbleGone(item.P.Id);
             throwing.RpTossGone(item.P.Id);
+            ballGame.Forget(item.P.Id);
             heldThings.Forget(item.P.Id);
             plainModels.Forget(item.P.Id);
             propHands.RpForgetEdit(item.P.Id);
@@ -66,11 +66,7 @@ public sealed partial class Plugin {
 
     private PropsFrame MakePropsFrame() => new(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
         propHands, propDoings, RpStowed, placedProps, plainModels, wrecks, new(RpHeadTaken, RpOnLens),
-        new(RpManyParts, heldThings, RpBallDrawn), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
-
-    /// <summary>A ball where it's drawn: off its hand, down to the floor there.</summary>
-    private void RpBallDrawn(RpItem item, ref Vector3 at, ref Quaternion turn) =>
-        ballGame.RpBallOff(item, ref at, ref turn, lastDtRp, item.P.AirAt > 0 ? RpUnder(item, at with { Y = at.Y - .1f }) is > -1e5f and var ground ? ground : null : null);
+        new(RpManyParts, heldThings, ballGame), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
 
     /// <summary>What's told of the props to what they do beside being there.</summary>
     private PropEffects MakePropEffects() {
