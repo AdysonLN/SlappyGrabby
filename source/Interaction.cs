@@ -74,7 +74,7 @@ public sealed partial class Plugin {
             if(lips || !(grabOn || group)) held = false;
             kissControls.UpdateKissInput(acting, mouth, lips, handModes.Locked, buttons.RightClicked, buttons.Left, buttons.Slide);
         }
-        return held ? new Grabbing.GrabInput(group, grabOn, GrabPhoneHand, PickHandNow, handModes.Mirror) : null;
+        return held ? new Grabbing.GrabInput(group, grabOn, GrabPhoneHand, grabbing.PickHandNow, handModes.Mirror) : null;
     }
 
     private void SayGrabKeyUp() =>
@@ -84,7 +84,7 @@ public sealed partial class Plugin {
 
     private void AimAtSurface(Vector2 mouse, bool grabOn) {
         // The group key alone can still put a prop down.
-        if(!RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
+        if(!RpPlaceByGrab(mouse) && grabOn) leanPicker.LeanHover(mouse);
     }
 
     private bool MayPickPlayer(nint actor) => IsPair(actor) || StrangersTest || ownActors.IsLocal(actor);   // (test: anyone; your test copy)

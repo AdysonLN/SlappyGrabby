@@ -38,6 +38,7 @@
   ILogGate
   Instead
   IpcGates
+  IpcObjects
   JsonNumbers
   KeyList
   KissShape
@@ -111,6 +112,7 @@
   CarryPair
   DpsLink
   DpsLinks
+  ExternalTiming
   Fact
   Kisses
   KissLink
@@ -166,7 +168,6 @@
   HandPreviewMeshes
   HandPreviewRequest
   HandPreviewResult
-  HandSeat
   HiddenHead
   IOverlayFrame
   KeptSkin
@@ -221,6 +222,8 @@
   SkinLibrary
   SkinMoves
   SkinNow
+  SkinPicker
+  SkinPoints
   SkinRaces
   SkinVertex
   SkinWorld
@@ -239,9 +242,7 @@
   StandInBones
   StandInFrame
   SurfaceHit
-  SurfaceMesh
   SurfaceSeen
-  SurfaceSource
   SurfaceWish
   TailFit
   TailFits
@@ -254,9 +255,6 @@
   WrittenOn
 3 Body, not yet:
   JointLimits.cs
-  SkinPoints.cs
-  SkinSurfaceGame.cs
-  SkinTrack.cs
 4 Features:
   Access
   Acting
@@ -403,6 +401,7 @@
   GripRow
   GposeActions
   GposeHandPoser
+  GposeLinks
   GposeSession
   Grabbing
   GrabCircles
@@ -436,8 +435,6 @@
   HandSet
   HandSolve
   HandSpot
-  HandWay
-  HandWayChoice
   HeadWatch
   HeartArt
   HeldFaces
@@ -485,8 +482,22 @@
   LeadInfo
   Leading
   Lean
+  LeanAgain
+  LeanFingers
+  LeanFrame
+  LeanHand
+  LeanHandles
   Leaning
   LeanMath
+  LeanPicker
+  LeanPlans
+  LeanPoses
+  LeanPreview
+  Leans
+  LeanSaid
+  LeanSpot
+  LeanSpots
+  LeanView
   LeashArms
   Leashes
   LeashLine
@@ -497,6 +508,8 @@
   LeashYanks
   LedAnimation
   LedOne
+  LegHandles
+  LegPose
   LetGoOfAll
   LineUps
   Lips
@@ -688,6 +701,8 @@
   SignTables
   SignText
   SkeletonFinder
+  SkinDots
+  SkinLanding
   SkinSpotPicker
   SlapArm
   SlapBack
@@ -795,9 +810,7 @@
   Interaction.cs
   LeadSwap.cs
   LeadWalk.cs
-  LeanAgain.cs
   LeashSkins.cs
-  LegHandle.cs
   PairEmotes.cs
   PartialUndress.cs
   Phone.cs
@@ -845,6 +858,7 @@
   Consents
   CrowdList
   DangleWindow
+  DpsButtons
   DpsCommands
   DpsConfigWindow
   DpsDevFluids
@@ -852,6 +866,7 @@
   DpsDropdowns
   DpsFrame
   DpsPages
+  DpsPanel
   DpsPick
   DpsPosePage
   DpsPresets
@@ -865,6 +880,7 @@
   FaceCaptureWindow
   FaceRows
   FightWindow
+  GposeActors
   GposeStyles
   GposeWindow
   HandDemoWindow
@@ -874,7 +890,10 @@
   HolePresets
   HoleSeeThrough
   HonorificPage
+  InteractionStop
+  Ipc
   IpcFields
+  IpcSettingsChanges
   JiggleSync
   KissControls
   KnownCodes
@@ -893,6 +912,7 @@
   PhoneButtons
   PhonePoseBar
   PickList
+  KeyBindings
   KeyConditions
   PropOffers
   PropWords
@@ -900,11 +920,15 @@
   LeashCommands
   LeashMouse
   Look
+  MainPanel
+  MainTiles
   PluginTip
   RemoteToyWindow
+  RightNow
   ServerInfoBar
   ServerLink
   SettingsConnection
+  SettingsWindow
   ShaftTipPick
   SharpFonts
   SignHandles
@@ -941,11 +965,6 @@
   Commands.cs
   DevWindow.cs
   IntroWindow.cs
-  Ipc.cs
-  IpcAlign.cs
-  IpcFields.cs
-  IpcGpose.cs
-  IpcLive.cs
   PhoneBarParts.cs
   QuickBar.cs
   QuickBarCatalog.cs
@@ -954,7 +973,6 @@
   RemoteHands.cs
   RpMake.cs
   RpWindow.cs
-  SettingsWindow.cs
   StatsWindow.cs
   TuningWindow.cs
 6 Plugin:
@@ -998,7 +1016,6 @@ plain data, read once from a file or a model and then only asked:
   PoseFile
   PropRig
   SkinVertex
-  SurfaceSource
   ZoneDef
 plain data, what is known of a skeleton, a body or a skin (docs/refactor/architecture.md, rule 15):
   Body
@@ -1055,6 +1072,9 @@ plain data, handed from one to another:
   RemoteToySide
   Press
   ShotPiece
+  SkinCloud.PickState
+  SkinCloud.SurfaceLanding
+  SkinCloud.SurfacePick
   StrandPoint
   StrapWay
   ToyHeld

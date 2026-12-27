@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
+using Ape.Posing;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -138,22 +140,28 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         return at + SafeNormal(-Vector3.UnitY * 0.85f + SafeNormal(away, Vector3.Zero) * 0.5f, -Vector3.UnitY) * 0.1f;
     }
 
+    internal static float LineLength(ReadOnlySpan<Vector3> line) {
+        var total = 0f;
+        for(var i = 1; i < line.Length; i++) total += Vector3.Distance(line[i - 1], line[i]);
+        return total;
+    }
+
     /// <summary>The point that far along a line (0 base .. 1 tip) and which way the line runs there - turning smoothly
     /// from one piece's way to the next's round each joint (at a joint itself, halfway between): a spot right on one (the
     /// tail dragged by its D bone) had which piece it was on decided by rounding, frame to frame, and the hand holding it
     /// flipped ~55° back and forth with it.</summary>
     private static bool AlongLine(List<Vector3> points, float t, out Vector3 at, out Vector3 dir, out float total) {
         at = dir = default;
-        total = 0;
-        for(var i = 1; i < points.Count; i++) total += Vector3.Distance(points[i - 1], points[i]);
+        var line = CollectionsMarshal.AsSpan(points);
+        total = LineLength(line);
         if(points.Count < 2 || total < 1e-5f) return false;
         var want = total * Math.Clamp(t, 0, 1);
+        at = PinSolver.PathPoint(line, 0, want);
         for(var i = 1; i < points.Count; i++) {
             var piece = Vector3.Distance(points[i - 1], points[i]);
             if(want > piece && i < points.Count - 1) { want -= piece; continue; }
             var way = SafeNormal(points[i] - points[i - 1], Vector3.UnitY);
             var u = MathF.Min(want, piece);
-            at = points[i - 1] + way * u;
             dir = way;
             // (near the joint before this piece: partway toward the piece before; near the one after: toward the next)
             if(i > 1) {
@@ -178,12 +186,15 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
     /// as how far along it (kept off the very base and tip) and where that is (world).</summary>
     internal bool Nearest(nint actor, ZoneDef zone, Vector3 fromWorld, out float t, out Vector3 atWorld) {
         t = 0.5f; atWorld = default;
-        var line = new List<Vector3>();
+        using var lent = Spare.List(out List<Vector3> line);
         if(!LooseLine(actor, zone, line) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        var points = CollectionsMarshal.AsSpan(line);
+        var length = LineLength(points);
+        if(length < 1e-5f) return false;
         var best = float.MaxValue;
         for(var k = 0; k <= 20; k++) {
             var along = 0.15f + 0.75f * k / 20;
-            if(!AlongLine(line, along, out var at, out _, out _)) return false;
+            var at = PinSolver.PathPoint(points, 0, length * along);
             var world = rootAt + Vector3.Transform(at * rootScale, rootTurn);
             var d = Vector3.DistanceSquared(world, fromWorld);
             if(d < best) { best = d; t = along; atWorld = world; }
@@ -194,9 +205,12 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
     /// <summary>The spot that far along an ear / the tail (world), and its whole length (world).</summary>
     internal bool PointWorld(nint actor, ZoneDef zone, float t, out Vector3 atWorld, out float length) {
         atWorld = default; length = 0;
-        var line = new List<Vector3>();
-        if(!LooseLine(actor, zone, line) || !AlongLine(line, t, out var at, out _, out var total) ||
-            !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        using var lent = Spare.List(out List<Vector3> line);
+        if(!LooseLine(actor, zone, line) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
+        var points = CollectionsMarshal.AsSpan(line);
+        var total = LineLength(points);
+        if(total < 1e-5f) return false;
+        var at = PinSolver.PathPoint(points, 0, total * Math.Clamp(t, 0, 1));
         atWorld = rootAt + Vector3.Transform(at * rootScale, rootTurn);
         length = total * rootScale.Y;
         return true;
@@ -234,8 +248,8 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         if(zone.Kind == ZoneKind.Hair) {
             var locks = HairChains(actor);
             if(locks.Count == 0) return false;
-            var chosen = hairPicked.TryGetValue(actor, out var picked) ? locks.Find(c => c.Key == picked) : null;
-            if(chosen == null && HeldHairLock(actor) is { } held && locks.Find(c => c.Key == held) is { } heldChain) {
+            var chosen = hairPicked.TryGetValue(actor, out var picked) ? LockByTip(locks, picked) : null;
+            if(chosen == null && HeldHairLock(actor) is { } held && LockByTip(locks, held) is { } heldChain) {
                 chosen = heldChain;
                 RememberHair(actor, held);
             }
@@ -389,34 +403,17 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         foreach(var link in links) line.Add(ToVector(starts[link].Translation));
         if(line.Count == 1) line.Add(OneBoneTip(actor, pose, links[0], starts[links[0]], driver.Zone.Kind));
         else line.Add(line[^1] + (line[^1] - line[^2]) * 0.6f);
-        var pivot = line[0];
-        if(!AlongLine(line, along, out var restSpot, out _, out _)) return;
+        var points = CollectionsMarshal.AsSpan(line);
         // (a held tail: the middle of its skin there, not the bones' line - it's that the hand holds (GripFromPose), so
         // it's that that's brought to the hand; not while the mouse drags it. A pair's hand: the spot they send is that middle too)
         var restOffset = Vector3.Zero;
         var fitted = (!dragged || drag.Pair) && driver.Zone.Kind is ZoneKind.Tail or ZoneKind.Ears && TailFitBent(actor, links, names, starts, along, null, out restOffset);
-        restSpot += restOffset;
-        // where the spot should be: where the mouse drags it (else as it is) - and held in a hand, if that's too far from
-        // you, toward you to a comfortable reach
-        var wanted = dragged ? drag.To : restSpot;
-        if(comfortable > 0) {
-            var fromShoulder = wanted - shoulderHere;
-            if(fromShoulder.Length() > comfortable) wanted = shoulderHere + SafeNormal(fromShoulder, Vector3.UnitZ) * comfortable;
-        }
-        // where the whole bend puts it now (pulls on top included), and the turn round the base still missing
+        var wanted = dragged ? drag.To : PinSolver.PathPoint(points, 0, LineLength(points) * Math.Clamp(along, 0, 1)) + restOffset;
         var bend = BoneSpring.SoftLimit(driver.Turn + sim.Reach, maxAngle);
-        using var lentBent = Spare.List(line, out var bent);
-        BendLine(bent, bend);
-        if(!AlongLine(bent, along, out var spotNow, out _, out _)) return;
-        if(fitted && TailFitBent(actor, links, names, starts, along, bend, out var bentOffset)) spotNow += bentOffset;
-        var missing = FromTo(spotNow - pivot, wanted - pivot);
-        var angle = 2 * MathF.Acos(Math.Clamp(missing.W, -1, 1));
-        if(angle > MathF.PI) angle -= 2 * MathF.PI;
-        var axis = new Vector3(missing.X, missing.Y, missing.Z);
-        if(axis.LengthSquared() < 1e-12f || !float.IsFinite(angle)) return;
+        var offset = fitted && TailFitBent(actor, links, names, starts, along, bend, out var bentOffset) ? bentOffset : Vector3.Zero;
         // (as the hand eases in - a pair's too)
         var step = Math.Clamp(dt * (dragged ? 14 : 8), 0, 1) * (hold?.Weight ?? (dragged && drag.Pair ? pairHold?.Weight ?? 0 : 1));
-        sim.Reach = BoneSpring.Limit(sim.Reach + Vector3.Normalize(axis) * angle * step, maxAngle * 1.2f);
+        PinSolver.BendAt(points, along, wanted, shoulderHere, comfortable, bend, offset, step, maxAngle * 1.2f, ref sim.Reach);
     }
 
     /// <summary>A tail in a hand of yours, held far enough off: how taut it's pulled (0 slack .. 1 straight, eased in and
@@ -439,9 +436,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         using var lent = Spare.List(out List<Vector3> line);
         foreach(var link in links) line.Add(ToVector(posed[link].Translation));
         line.Add(line[^1] + (line[^1] - line[^2]) * 0.6f);
-        var total = 0f;
-        for(var i = 1; i < line.Count; i++) total += Vector3.Distance(line[i - 1], line[i]);
-        var spot = total * hold.Grip.GripT;
+        var spot = LineLength(CollectionsMarshal.AsSpan(line)) * hold.Grip.GripT;
         var run = 0f;
         upTo = 0;
         for(var i = 1; i < line.Count; i++) {
@@ -458,22 +453,6 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         return SmoothStep(tautness) * SmoothStep(hold.Weight);
     }
     private const float TautArmLeast = 0.2f, TautEase = 0.15f;   // (m: the hand at least this far off your shoulder; over this much more, all taut)
-
-    /// <summary>A line bent by a whole bend shared evenly between its joints (each turning what comes after it).</summary>
-    internal static List<Vector3> BentLine(List<Vector3> line, Vector3 bend) {
-        var points = new List<Vector3>(line);
-        BendLine(points, bend);
-        return points;
-    }
-
-    /// <summary>...in place.</summary>
-    private static void BendLine(List<Vector3> points, Vector3 bend) {
-        var joints = points.Count - 1;
-        if(joints < 1) return;
-        var turn = BoneSpring.RotationOf(bend / joints);
-        for(var i = 0; i < joints; i++)
-            for(var j = i + 1; j < points.Count; j++) points[j] = points[i] + Vector3.Transform(points[j] - points[i], turn);
-    }
 
     /// <summary>Ears / tail: the chain bent by the zone's spring - each link swinging on its own (see the sim), turned
     /// round its own joint, carrying everything after it. False once it has settled (put back as it was).</summary>
@@ -561,7 +540,9 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
                 for(var i = 0; i <= tautUpTo; i++) {
                     var link = links[i];
                     var pivot = ToVector(result[link].Translation);
-                    var turn = Quaternion.Slerp(Quaternion.Identity, FromTo(ToVector(result[links[i + 1]].Translation) - pivot, way), taut);
+                    var now = ToVector(result[links[i + 1]].Translation) - pivot;
+                    if(Vector3.Dot(SafeNormal(now, way), way) > .99999f) continue;
+                    var turn = Quaternion.Slerp(Quaternion.Identity, TwoBone.Between(now, way), taut);
                     foreach(var b in under) if(Below(b, link)) result[b] = Moved(result[b], pivot, pivot, turn, 1);
                 }
             }
@@ -619,6 +600,11 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
     internal void RememberHair(nint actor, string key) => hairPicked[actor] = key;
 
     internal static bool HairBone(string name) => name.StartsWith("j_kami", StringComparison.Ordinal) || name.StartsWith("j_ex_h", StringComparison.Ordinal);
+
+    private static HairChain? LockByTip(List<HairChain> chains, string tip) {
+        foreach(var chain in chains) if(chain.Key == tip) return chain;
+        return null;
+    }
 
     /// <summary>The character's locks of hair, sorted by name (found again after a redraw, and once its skin's read).</summary>
     internal List<HairChain> HairChains(nint actor) {
@@ -705,7 +691,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
     /// (it stays the lock that hand has: a second hand takes the same one) other than <paramref name="mover"/> (a pair's
     /// hand gone over to another lock). False: not taken.</summary>
     internal bool PickHair(nint actor, string? key, HandHold? mover = null) {
-        if(string.IsNullOrEmpty(key) || !HairChains(actor).Exists(c => c.Key == key)) return false;
+        if(string.IsNullOrEmpty(key) || LockByTip(HairChains(actor), key) == null) return false;
         if(PickedHair(actor) == key) return true;
         if(hairPicked.ContainsKey(actor) && HandOnHairBut(actor, mover)) return false;
         RememberHair(actor, key);
@@ -785,8 +771,13 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         using var lent = Spare.List(out List<Vector3> line);
         foreach(var chain in HairChains(actor)) {
             if(!ChainLineShown(actor, (hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
-            for(var k = 0; k <= 10; k++)
-                if(AlongLine(line, k / 10f, out var at, out _, out _) && Vector3.DistanceSquared(at, spot) < best) { best = Vector3.DistanceSquared(at, spot); key = chain.Key; }
+            var points = CollectionsMarshal.AsSpan(line);
+            var length = LineLength(points);
+            if(length < 1e-5f) continue;
+            for(var k = 0; k <= 10; k++) {
+                var distance = Vector3.DistanceSquared(PinSolver.PathPoint(points, 0, length * (k / 10f)), spot);
+                if(distance < best) { best = distance; key = chain.Key; }
+            }
         }
         return key;
     }
@@ -820,8 +811,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
             foreach(var name in chain.Names) weight += weighted.GetValueOrDefault(name);
             if(weight <= 0.05f || weight < bestWeight - AboutAsMuch) continue;
             if(!ChainLineShown(actor, (hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
-            var total = 0f;
-            for(var k = 1; k < line.Count; k++) total += Vector3.Distance(line[k - 1], line[k]);
+            var total = LineLength(CollectionsMarshal.AsSpan(line));
             if(total < 1e-4f) continue;
             // (the spot on it nearest the point)
             float nearest = float.MaxValue, nearAlong = 0.6f, sofar = 0f;
@@ -853,11 +843,11 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         key = string.Empty; along = 0.6f; at = dir = default; lever = 0;
         var chains = HairChains(actor);
         if(chains.Count == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        var picked = hairPicked.TryGetValue(actor, out var pickedKey) ? chains.Find(c => c.Key == pickedKey) : null;
-        var line = new List<Vector3>();
+        var picked = hairPicked.TryGetValue(actor, out var pickedKey) ? LockByTip(chains, pickedKey) : null;
+        using var lent = Spare.List(out List<Vector3> line);
         // (the hair mesh under the mouse told the lock and how far along: that spot of it)
         if(!held && hairAim is { } aim && aim.Actor == actor) {
-            var aimed = chains.Find(c => c.Key == aim.Key);
+            var aimed = LockByTip(chains, aim.Key);
             if(aimed == null || !ChainLineShown(actor, (hkaPose*)aimed.Pose, aimed.Links, ZoneKind.Hair, line) || !AlongLine(line, aim.Along, out at, out dir, out var aimLength)) return false;
             key = aimed.Key;
             along = aim.Along;
@@ -873,12 +863,11 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         }
         var only = picked != null && HandOnHairBut(actor, null) ? picked : null;
         var mouse = ImGui.GetMousePos();
-        var found = new List<(HairChain Chain, float Along, Vector3 At, Vector3 Dir, float Lever, float Score, float Depth)>();
+        using var lentFound = Spare.List(out List<(HairChain Chain, float Along, Vector3 At, Vector3 Dir, float Lever, float Score, float Depth)> found);
         foreach(var chain in chains) {
             if(only != null && chain != only) continue;
             if(!ChainLineShown(actor, (hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
-            var total = 0f;
-            for(var k = 1; k < line.Count; k++) total += Vector3.Distance(line[k - 1], line[k]);
+            var total = LineLength(CollectionsMarshal.AsSpan(line));
             if(total < 1e-4f) continue;
             var sofar = 0f;
             for(var k = 1; k < line.Count; k++) {

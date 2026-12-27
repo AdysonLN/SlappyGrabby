@@ -247,7 +247,7 @@ internal struct HandSpot {
     internal TouchPreset? Preset;         // resting on the skin: the hand shape for that area (from the example poses) - the spot's own
     internal int PresetSide, PresetVertex = -2;
     internal int PresetApproach = -1;
-    internal HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> Way;   // ...the shape in use, and whether the hand carries its way (HandWay.cs)
+    internal Ape.HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> Way;   // ...the shape in use, and whether the hand carries its way
     internal Vector3 RoundWayWas;         // ...the way round a rounded part the fingers went last frame (zero: none yet)
     internal readonly TouchPreset? ShapeNow => Way.Started ? Way.Now.Preset : Preset;   // ...the fingers' own pose: kept while it's slid about
 }
@@ -742,7 +742,7 @@ internal sealed partial class Keys {
     [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern uint MapVirtualKeyW(uint code, uint mapType);
 }
 
-internal sealed class HandModes(Settings config, Keys keys, Holds holds, Action forgetHandPress, Action leansLetGo) {
+internal sealed class HandModes(Settings config, Keys keys, Holds holds, Leans leans, Action forgetHandPress) {
     // ---------------------------------------------------------------- up / down mirror (group grabs)
 
     private bool upDownMirror;      // group grabs: the other part mirrored up / down too (one up, the other down)
@@ -784,14 +784,14 @@ internal sealed class HandModes(Settings config, Keys keys, Holds holds, Action 
         handLock = false;
         holds.UnlockGrabs(holds.ActingNow.Hands);
         forgetHandPress();
-        leansLetGo();
+        leans.LetGo();
     }
 
     internal void LetGo() { if(handLock) Unlock(); }
 
     internal void Unlock() {
         handLock = false;
-        leansLetGo();
+        leans.LetGo();
         foreach(var hold in holds.ActingNow.Hands) if(hold is { Test: false }) hold.LetPartGo();
         ReleaseHands(locked: true);
         forgetHandPress();

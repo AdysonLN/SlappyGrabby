@@ -59,7 +59,7 @@ internal sealed class DpsProfiles(ActorSettings actorSettings, DpsActors dpsActo
 internal sealed class DpsWindow : Window {
     public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
     public override void PostDraw() => ImGui.PopStyleColor();
-    private readonly SettingsWindow settingsWindow;
+    private readonly Lazy<DpsPanel> panel;
     private readonly ActorSettings actorSettings;
     private readonly LineUps lineUps;
     private readonly SceneAligns sceneAligns;
@@ -71,10 +71,10 @@ internal sealed class DpsWindow : Window {
     private float alignDrawerShown;   // (how far out the drawer is: 0 in - 1 out)
     private bool AlignShowing => alignDrawerShown > 0.01f;
 
-    internal DpsWindow(SettingsWindow settingsWindow, ActorSettings actorSettings, LineUps lineUps, SceneAligns sceneAligns, Scene scene,
+    internal DpsWindow(Lazy<DpsPanel> panel, ActorSettings actorSettings, LineUps lineUps, SceneAligns sceneAligns, Scene scene,
         Action save, ActorsPanel actorsPanel, Action<Vector2, Vector2, bool, float> drawGposeDrawer)
         : base("DPS###GrabbySlappyDpsWindow", ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-        this.settingsWindow = settingsWindow;
+        this.panel = panel;
         this.actorSettings = actorSettings;
         this.lineUps = lineUps;
         this.sceneAligns = sceneAligns;
@@ -91,16 +91,17 @@ internal sealed class DpsWindow : Window {
     public override void OnClose() { lineUps.Drawer(false); alignDrawerShown = 0f; actorsPanel.Close(); }
 
     public override void Draw() {
+        var body = panel.Value;
         var was = SetZoom(1f);
         var size = ImGui.GetWindowSize();
         try {
-            if(settingsWindow.DrawDpsWindow(ImGui.GetContentRegionAvail().X)) save();
+            if(body.Draw(ImGui.GetContentRegionAvail().X)) save();
         } finally {
             SetZoom(was);
         }
         // (as tall as what's in it - every dropdown opened shown whole - up to most of the screen; past that the
         // settings scroll. Folded: just what's left. Its width's yours.)
-        var want = actorSettings.Yours().DpsSettingsOpen && settingsWindow.dpsWantHeight > 0 ? settingsWindow.dpsWantHeight : ImGui.GetCursorPosY();
+        var want = actorSettings.Yours().DpsSettingsOpen && body.WantHeight > 0 ? body.WantHeight : ImGui.GetCursorPosY();
         var cap = MathF.Min(780 * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale, ImGui.GetMainViewport().Size.Y * 0.85f);
         var fit = MathF.Min(MathF.Ceiling(want + ImGui.GetStyle().WindowPadding.Y), cap);
         if(MathF.Abs(fit - size.Y) > 0.5f) ImGui.SetWindowSize(new Vector2(size.X, fit));

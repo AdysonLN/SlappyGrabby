@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
+using SurfacePick = GrabbySlappy.SkinCloud.SurfacePick;
 
 namespace GrabbySlappy;
 
@@ -15,32 +16,15 @@ namespace GrabbySlappy;
 /// camera, -1 its inside (a sheet's other side, a lining). default (no Mesh): not on a surface.</summary>
 internal readonly record struct SurfaceHit(SurfaceMesh? Mesh, int Tri, Vector3 Bary, int Side);
 
-public sealed partial class Plugin {
-
-
+internal sealed partial class Holds {
     /// <summary>Whether one of your hands holds them or is reaching to.</summary>
-    private bool HeldBy(nint actor) {
-        foreach(var hold in hands) if(hold is { Releasing: false } && hold.Actor == actor) return true;
+    internal bool HeldBy(nint actor) {
+        foreach(var hold in ActingNow.Hands) if(hold is { Releasing: false } && hold.Actor == actor) return true;
         return false;
     }
+}
 
-    // ---------------------------------------------------------------- picking on the surface
-
-    private const float PickCoverMargin = 3f;   // (px: a patch covers a spot on the screen when its ball, put on the screen, reaches this near it)
-    private const int PickTries = 8;            // (beside what's under the cursor: this many of the points nearest it checked for being hidden, at most)
-
-    private bool? pickSurfaceForce;             // (DebugPickAt: the surface's pick or the points', whatever the setting)
-    private bool pickRanOnSurface;              // (the last MeshPick was the surface's)
-    private readonly List<SurfacePick> pickSurfaces = new();   // (the bodies a pick looked at, nearest first)
-    // what the last surface pick worked out (for the game checks to read): under the cursor - patches, vertices, triangles;
-    // beside it - the points tried, and the patches, vertices and triangles worked out for them
-    private int pickCoverPatches, pickCoverVertices, pickCoverTriangles;
-    private int pickBesideTried, pickBesidePatches, pickBesideVertices, pickBesideTriangles;
-    private int pickInsideSeen;                 // (under the cursor the inside of a closed piece: seen through an opening - not a result)
-    private nint pickNearWho;                   // (and the hit under the cursor nearest the camera: whose, its triangle (-1 none), how far)
-    private int pickNearTri;
-    private float pickNearDepth;
-
+internal sealed partial class SkinCloud {
     /// <summary>A pick's working arrays over one surface - the UI side's own (the bone update keeps its own): made for that
     /// surface, made again when the skin's surface is another one. Each bone, patch and vertex is worked out at most once a
     /// pick (Round), whichever spot asked for it first.</summary>
@@ -98,6 +82,25 @@ public sealed partial class Plugin {
             NoHair = noHair; Lala = lala; BusyLeft = busyLeft; BusyRight = busyRight;
         }
     }
+}
+
+internal sealed partial class SkinPicker {
+    // ---------------------------------------------------------------- picking on the surface
+
+    private const float PickCoverMargin = 3f;   // (px: a patch covers a spot on the screen when its ball, put on the screen, reaches this near it)
+    private const int PickTries = 8;            // (beside what's under the cursor: this many of the points nearest it checked for being hidden, at most)
+
+    private bool? pickSurfaceForce;             // (DebugPickAt: the surface's pick or the points', whatever the setting)
+    private bool pickRanOnSurface;              // (the last MeshPick was the surface's)
+    private readonly List<SurfacePick> pickSurfaces = new();   // (the bodies a pick looked at, nearest first)
+    // what the last surface pick worked out (for the game checks to read): under the cursor - patches, vertices, triangles;
+    // beside it - the points tried, and the patches, vertices and triangles worked out for them
+    private int pickCoverPatches, pickCoverVertices, pickCoverTriangles;
+    private int pickBesideTried, pickBesidePatches, pickBesideVertices, pickBesideTriangles;
+    private int pickInsideSeen;                 // (under the cursor the inside of a closed piece: seen through an opening - not a result)
+    private nint pickNearWho;                   // (and the hit under the cursor nearest the camera: whose, its triangle (-1 none), how far)
+    private int pickNearTri;
+    private float pickNearDepth;
 
     /// <summary>A bone of a pick's body, from the rest pose to where it is now in the world (once a pick).</summary>
     private bool SurfaceBoneNow(SurfacePick pick, int bone) {
@@ -147,10 +150,10 @@ public sealed partial class Plugin {
         Array.Clear(pick.Near);
         if(!ScreenProjection.TryGet(out var projection)) return float.MaxValue;
         float front;
-        using(Time("pick: bones"))
+        using(perf.Time("pick: bones"))
             front = PickBonesNear(pick.Who, pick.Cloud, mesh.Patches, mesh.BonePatches, mesh.BoneBalls, mesh.LooseVerts.Length > 0, pick.Near,
-                pick.At, pick.Turn, pick.Scale, spot, camera, PickCoverMargin * UiScale, pick.State, projection);
-        using(Time("pick: skin")) {
+                pick.At, pick.Turn, pick.Scale, spot, camera, PickCoverMargin * uiScale(), pick.State, projection);
+        using(perf.Time("pick: skin")) {
             for(var p = 0; p < pick.Near.Length; p++) {
                 if(!pick.Near[p] || pick.PatchRound[p] == pick.Round) continue;
                 pick.PatchRound[p] = pick.Round;
@@ -163,7 +166,7 @@ public sealed partial class Plugin {
             }
         }
         vertices += pick.FreshCount;
-        using(Time("pick: on screen")) {
+        using(perf.Time("pick: on screen")) {
             for(var i = 0; i < pick.FreshCount; i++) {
                 var v = pick.Fresh[i];
                 var world = pick.World[v];
@@ -259,9 +262,9 @@ public sealed partial class Plugin {
             // (your own arm and hand that's reaching or resting somewhere, or slapping: Grabbing.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
             // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - SurfaceHands.cs)
-            var resting = ownBody && !grabbing.GrabOnSkin ? LeanArms(who) : 0;
+            var resting = ownBody ? grabbing.RestingArms(who) : 0;
             var gone = resting | (ownBody ? grabbing.ArmsNotThere(pickHand) : 0);
-            pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || who == pickNoLoose || consents.HairRefused(who), LalaGuard(who),
+            pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || who == pickNoLoose || HairRefused(who), LalaGuard(who),
                 (gone & 1) != 0, (gone & 2) != 0);
             pickSurfaces.Add(pick);
             pickPatchesAll += pick.Near.Length;
@@ -270,7 +273,7 @@ public sealed partial class Plugin {
             pickPatchesNear += pickCoverPatches - patches;
             pickPointsSeen += pickCoverVertices - vertices;
             if(near < bestDepth)
-                using(Time("pick: on screen"))
+                using(perf.Time("pick: on screen"))
                     if(SurfaceHitAt(pick, mouse, ref pickCoverTriangles, out var tri, out var bary, out var depth) && depth < bestDepth) {
                         best = pick; bestTri = tri; bestBary = bary; bestDepth = depth;
                     }
@@ -282,7 +285,7 @@ public sealed partial class Plugin {
         pickNearDepth = bestDepth;
         // someone's hand right under the cursor, not hidden behind the skin there (its own skin is a few mm either side of
         // the hand's spot: only a surface in front by more than that hides it)
-        var under = PickUnderCursor * UiScale;
+        var under = PickUnderCursor * uiScale();
         var hand = -1;
         var handDepth = float.MaxValue;
         for(var c = 0; c < pickCandidates.Count; c++)
@@ -323,10 +326,10 @@ public sealed partial class Plugin {
         actor = 0; kind = default; side = -1; vertex = -1;
         foreach(var pick in pickSurfaces) {
             bool any;
-            using(Time("pick: skin")) any = PickSkin(pick.Who, pick.Cloud, pick.State, pickScratch);
+            using(perf.Time("pick: skin")) any = PickSkin(pick.Who, pick.Cloud, pick.State, pickScratch);
             if(!any) continue;
             pickPointsSeen += pickScratch.Count;
-            using var onScreen = Time("pick: on screen");
+            using var onScreen = perf.Time("pick: on screen");
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, v) = pickScratch[i];
                 if((pick.BusyLeft || pick.BusyRight) && ArmOrHandSide(v.PartBone) is var limb and >= 0 && (limb == 0 ? pick.BusyLeft : pick.BusyRight)) continue;
@@ -364,7 +367,7 @@ public sealed partial class Plugin {
     private bool SurfaceCovered(Vector2 spot, float depth, Vector3 camera) {
         foreach(var pick in pickSurfaces) {
             if(SurfaceCover(pick, spot, camera, ref pickBesidePatches, ref pickBesideVertices) >= depth) continue;   // (none of it that near)
-            using(Time("pick: on screen"))
+            using(perf.Time("pick: on screen"))
                 if(SurfaceHitAt(pick, spot, ref pickBesideTriangles, out _, out _, out var front) && front < depth) return true;
         }
         return false;
@@ -392,7 +395,7 @@ public sealed partial class Plugin {
         bool picked;
         SurfaceHit hit;
         pickSurfaceForce = surface;
-        try { picked = MeshPick(screen, camera, actors ?? grabbing.PickCandidates, out actor, out _, out _, out vertex, out hit); }
+        try { picked = MeshPick(screen, camera, actors ?? grabbing.Candidates(), out actor, out _, out _, out vertex, out hit); }
         finally { pickSurfaceForce = null; }
         onSurface = pickRanOnSurface;
         if(onSurface) { nearActor = pickNearWho; nearTri = pickNearTri; nearDepth = pickNearDepth; insideSeen = pickInsideSeen > 0; }
@@ -442,15 +445,9 @@ public sealed partial class Plugin {
         kind = mesh.Kind[mesh.NearestCorner(tri, bary)];
         return true;
     }
+}
 
-    // ---------------------------------------------------------------- a hand landing on the surface (bone update)
-
-    private const float SurfaceFloodReach = 0.16f;   // (m along the surface, at rest: the skin round a landing, for the palm and fingers)
-    private const int SurfaceFloodMost = 450;        // (...thinned to this many at most)
-    private const float SurfaceCloseBy = 0.095f;      // (m, at rest: of those, what a facing's read from - Contact.Around - and a little more)
-    private const float SurfaceLandNear = 0.04f;     // (m: the surface nearest a spot is looked for in the patches whose ball comes this near it)
-    private const float SurfaceLayers = 0.01f;       // (m: surface this much further off than the nearest is as near - of those, the one facing the shoulder)
-
+internal sealed partial class SkinCloud {
     /// <summary>A landing's working arrays over one surface - the bone update's own (the pick keeps its own): made for that
     /// surface, made again when the skin's surface is another one. Each vertex is worked out at most once a landing (Round).</summary>
     internal sealed class SurfaceLanding {
@@ -498,10 +495,20 @@ public sealed partial class Plugin {
 
         public bool InFlood(int v) => FloodMark[Mesh.Weld[v]] == FloodRound;
     }
+}
+
+internal sealed partial class SkinLanding {
+    // ---------------------------------------------------------------- a hand landing on the surface (bone update)
+
+    private const float SurfaceFloodReach = 0.16f;   // (m along the surface, at rest: the skin round a landing, for the palm and fingers)
+    private const int SurfaceFloodMost = 450;        // (...thinned to this many at most)
+    private const float SurfaceCloseBy = 0.095f;      // (m, at rest: of those, what a facing's read from - Contact.Around - and a little more)
+    private const float SurfaceLandNear = 0.04f;     // (m: the surface nearest a spot is looked for in the patches whose ball comes this near it)
+    private const float SurfaceLayers = 0.01f;       // (m: surface this much further off than the nearest is as near - of those, the one facing the shoulder)
 
     /// <summary>A surface vertex where it's drawn now and its outward facing (its character's model space), from its bones
     /// as they are this frame (SkinBoneNow, as SkinPointNow moves a skin point). False if none of its bones is found.</summary>
-    private unsafe bool SurfaceVertexNow(SkinNow skinNow, Body body, hkaPose* pose, SkinCloud cloud, SurfaceMesh mesh, int v, out Vector3 at, out Vector3 normal) {
+    private unsafe bool SurfaceVertexNow(Body body, hkaPose* pose, SkinCloud cloud, SurfaceMesh mesh, int v, out Vector3 at, out Vector3 normal) {
         at = normal = default;
         var sum = Vector3.Zero;
         var facing = Vector3.Zero;
@@ -526,13 +533,13 @@ public sealed partial class Plugin {
 
     /// <summary>The spot at <paramref name="bary"/> on a surface triangle as drawn now, and its facing: its corners' outward
     /// blended, times <paramref name="sign"/> (the triangle's own facing where they cancel out - a two-sided card).</summary>
-    private unsafe bool SurfaceSpotNow(SkinNow skinNow, Body body, hkaPose* pose, SkinCloud cloud, SurfaceMesh mesh, int tri, Vector3 bary, int sign, out Vector3 at, out Vector3 facing) {
+    private unsafe bool SurfaceSpotNow(Body body, hkaPose* pose, SkinCloud cloud, SurfaceMesh mesh, int tri, Vector3 bary, int sign, out Vector3 at, out Vector3 facing) {
         at = facing = default;
         if((uint)tri >= (uint)mesh.TriCount) return false;
         var corners = mesh.Tri;
-        if(!SurfaceVertexNow(skinNow, body, pose, cloud, mesh, corners[tri * 3], out var a, out var na) ||
-           !SurfaceVertexNow(skinNow, body, pose, cloud, mesh, corners[tri * 3 + 1], out var b, out var nb) ||
-           !SurfaceVertexNow(skinNow, body, pose, cloud, mesh, corners[tri * 3 + 2], out var c, out var nc)) return false;
+        if(!SurfaceVertexNow(body, pose, cloud, mesh, corners[tri * 3], out var a, out var na) ||
+           !SurfaceVertexNow(body, pose, cloud, mesh, corners[tri * 3 + 1], out var b, out var nb) ||
+           !SurfaceVertexNow(body, pose, cloud, mesh, corners[tri * 3 + 2], out var c, out var nc)) return false;
         at = a * bary.X + b * bary.Y + c * bary.Z;
         var n = na * bary.X + nb * bary.Y + nc * bary.Z;
         var face = Vector3.Cross(b - a, c - a);
@@ -579,9 +586,9 @@ public sealed partial class Plugin {
     /// <paramref name="spot"/> - it lands on the surface nearest there, of the skin round that landing (before thinning)
     /// only, so never onto another layer; false: none there (that landing stays).
     /// </summary>
-    internal unsafe bool AnchorSurface(SkinNow skinNow, HandHold hold, SkinCloud cloud, SurfaceMesh mesh, ZoneKind kind, Vector3 spot, Vector3 shoulder, bool slid = false) {
+    internal unsafe bool AnchorSurface(HandHold hold, SkinCloud cloud, SurfaceMesh mesh, ZoneKind kind, Vector3 spot, Vector3 shoulder, bool slid = false) {
         if(slid && (hold.Spot.SurfMesh != mesh || hold.Spot.SurfCloud != cloud)) return false;
-        using var timing = Time("hands: landing on skin");
+        using var timing = perf.Time("hands: landing on skin");
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
         var body = BodyFor(hold.Actor);
@@ -596,29 +603,29 @@ public sealed partial class Plugin {
         string how;
         var clicked = hold.Spot.ClickedCloud == cloud && hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedVertex < cloud.Vertices.Count ? hold.Spot.ClickedVertex : -1;
         if(slid) {
-            using(Time("landing: flood")) {
+            using(perf.Time("landing: flood")) {
                 mesh.Flood(hold.Spot.SurfTri, hold.Spot.SurfBary, SurfaceFloodReach, offArm, scratch.Flood);
                 scratch.MarkFlood();
             }
             bool InFloodTakes(int v) => scratch.InFlood(v) && Takes(v);
-            using(Time("landing: nearest"))
-                if(!SurfaceClosest(skinNow, scratch, body, pose, cloud, spot, shoulder, InFloodTakes, out tri, out bary)) return false;
+            using(perf.Time("landing: nearest"))
+                if(!SurfaceClosest(scratch, body, pose, cloud, spot, shoulder, InFloodTakes, out tri, out bary)) return false;
             how = "slid by the wheel, the surface nearest";
         } else if(HitFor(hold.Spot.ClickedHit, mesh, clicked)) {
             (tri, bary, side) = (hold.Spot.ClickedHit.Tri, hold.Spot.ClickedHit.Bary, hold.Spot.ClickedHit.Side);
             how = "the spot clicked";
         } else if(clicked >= 0 && CornerOf(mesh, built.PointToSurface[clicked], out tri, out bary)) how = "the clicked point's surface vertex";
         else {
-            using(Time("landing: nearest"))
-                if(!SurfaceClosest(skinNow, scratch, body, pose, cloud, spot, shoulder, Takes, out tri, out bary)) return false;
+            using(perf.Time("landing: nearest"))
+                if(!SurfaceClosest(scratch, body, pose, cloud, spot, shoulder, Takes, out tri, out bary)) return false;
             how = "the surface nearest";
         }
-        if(!SurfaceSpotNow(skinNow, body, pose, cloud, mesh, tri, bary, 1, out var at, out var outward)) return false;
+        if(!SurfaceSpotNow(body, pose, cloud, mesh, tri, bary, 1, out var at, out var outward)) return false;
         // (slid: still on the piece it was on - facing as it did there)
         var sign = slid ? hold.Spot.SurfSign : mesh.LandingSign(tri, side, outward, shoulder - at);
         var flood = scratch.Flood;
         int flooded;
-        using(Time("landing: flood")) {
+        using(perf.Time("landing: flood")) {
             mesh.Flood(tri, bary, SurfaceFloodReach, offArm, flood);
             flooded = flood.Count;
             SurfaceMesh.Thin(flood, SurfaceFloodMost);
@@ -631,7 +638,7 @@ public sealed partial class Plugin {
         hold.Spot.SurfBary = bary;
         hold.Spot.SurfSign = sign;
         hold.Spot.SurfNear = flood.ToArray();
-        var rest = mesh.Rest[mesh.Tri[tri * 3]] * bary.X + mesh.Rest[mesh.Tri[tri * 3 + 1]] * bary.Y + mesh.Rest[mesh.Tri[tri * 3 + 2]] * bary.Z;
+        var rest = mesh.RestAt(tri, bary);
         hold.Spot.SurfClose = Array.FindAll(hold.Spot.SurfNear, v => Vector3.Distance(mesh.Rest[v], rest) < SurfaceCloseBy);
         hold.Spot.SurfFlooded = flooded;
         hold.Spot.SurfSheet = piece >= 0 && piece < mesh.Sheet.Length && mesh.Sheet[piece];
@@ -662,7 +669,7 @@ public sealed partial class Plugin {
     /// a thin part; a sheet faces either way). Only the patches whose ball comes near the spot are worked out (a triangle
     /// costs about 50 ns: all of them would be milliseconds).
     /// </summary>
-    private unsafe bool SurfaceClosest(SkinNow skinNow, SurfaceLanding scratch, Body body, hkaPose* pose, SkinCloud cloud, Vector3 spot, Vector3 shoulder, Func<int, bool> takes,
+    private unsafe bool SurfaceClosest(SkinCloud.SurfaceLanding scratch, Body body, hkaPose* pose, SkinCloud cloud, Vector3 spot, Vector3 shoulder, Func<int, bool> takes,
         out int tri, out Vector3 bary) {
         tri = -1;
         bary = default;
@@ -684,7 +691,7 @@ public sealed partial class Plugin {
                 if(scratch.VertexRound[v] == round) continue;
                 scratch.VertexRound[v] = round;
                 // (a vertex not found: NaN, so no triangle of it is ever the nearest)
-                scratch.Now[v] = SurfaceVertexNow(skinNow, body, pose, cloud, mesh, v, out var at, out _) ? at : new Vector3(float.NaN);
+                scratch.Now[v] = SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out _) ? at : new Vector3(float.NaN);
             }
             scratch.AddTris(tris);
         }
@@ -708,8 +715,8 @@ public sealed partial class Plugin {
     /// <summary>The counterpart of AnchorNow for a hand landed on the surface (AnchorSurface): the spot it landed on and its
     /// facing as drawn now (target's model space); and the surface round it into the hand's Contact, so the palm and fingers find it as they find the points. False when the
     /// surface it landed on isn't the skin's any more (dropped, built again: it lands again).</summary>
-    internal unsafe bool SurfaceAnchorNow(SkinNow skinNow, HandSolve solve, out Vector3 spot, out Vector3 facing) {
-        using var timing = Time("hands: skin under hand");
+    internal unsafe bool SurfaceAnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing) {
+        using var timing = perf.Time("hands: skin under hand");
         var (hold, contact) = (solve.Hold, solve.Contact);
         spot = facing = default;
         var cloud = hold.Spot.SurfCloud;
@@ -719,16 +726,16 @@ public sealed partial class Plugin {
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
         var body = BodyFor(hold.Actor);
-        if(!SurfaceSpotNow(skinNow, body, pose, cloud, mesh, hold.Spot.SurfTri, hold.Spot.SurfBary, hold.Spot.SurfSign, out spot, out facing)) return false;
+        if(!SurfaceSpotNow(body, pose, cloud, mesh, hold.Spot.SurfTri, hold.Spot.SurfBary, hold.Spot.SurfSign, out spot, out facing)) return false;
         // (for the game checks: where it is, and where the spot clicked is)
         hold.Spot.SurfSpotNow = spot;
         hold.Spot.SurfFacingNow = facing;
         var hit = hold.Spot.ClickedHit;
-        hold.Spot.SurfHitNow = hit.Mesh == mesh && SurfaceSpotNow(skinNow, body, pose, cloud, mesh, hit.Tri, hit.Bary, 1, out var hitAt, out _) ? hitAt : new Vector3(float.NaN);
+        hold.Spot.SurfHitNow = hit.Mesh == mesh && SurfaceSpotNow(body, pose, cloud, mesh, hit.Tri, hit.Bary, 1, out var hitAt, out _) ? hitAt : new Vector3(float.NaN);
         contact.Clear();
         var sign = hold.Spot.SurfSign;   // (the flood is all of one piece: one way for all of it)
         foreach(var v in near) {
-            if(!SurfaceVertexNow(skinNow, body, pose, cloud, mesh, v, out var at, out var normal) || normal == Vector3.Zero) continue;
+            if(!SurfaceVertexNow(body, pose, cloud, mesh, v, out var at, out var normal) || normal == Vector3.Zero) continue;
             contact.Add(solve.ToMine(at), SafeNormal(solve.TurnToMine(normal * sign), Vector3.UnitZ));
         }
         return contact.Points.Length >= 8;
@@ -745,7 +752,7 @@ public sealed partial class Plugin {
         spot = facing = clicked = new Vector3(float.NaN);
         flooded = kept = 0;
         sheet = false;
-        if(side is not (0 or 1) || hands[side] is not { } hold) return false;
+        if(side is not (0 or 1) || holds.ActingNow.Hands[side] is not { } hold) return false;
         path = hold.Spot.LandedHow;
         if(hold.Spot.SurfMesh == null || !Root(hold.Actor, out var at, out var turn, out var scale)) return path.Length > 0;
         flooded = hold.Spot.SurfFlooded;
@@ -765,10 +772,6 @@ public sealed partial class Plugin {
     private const float SeatTiltFrom = 0.005f;  // (m, in the world: only a hand that would sink is tilted - in full with a sample this far inside as posed)
     private const float SeatTiltMost = 15f;  // (degrees: tilted onto the skin no further than this - the lift takes the rest)
     private const float SeatReach = 0.03f;  // (m, in the world: how far round a sample the skin's looked for - none that near: out of it)
-    // (each skeleton's hands, left and right: the five samples against the palm's middle, in the hand's own frame - along the
-    // fingers, along the palm's facing, across - from the skeleton's reference pose, and FlipPalm as they're turned for; null:
-    // the bones weren't there, at TriedAt)
-    internal readonly record struct SeatSamples(Vector3[]? Offsets, bool Flipped, long TriedAt);
     private const long SeatRetry = 1000;   // (ms: bones that weren't readable looked for again this often, not every frame)
     private bool seatReadout;   // (DebugSeat has been read: the samples' height as posed worked out too - five more lookups a frame)
 
@@ -834,7 +837,7 @@ public sealed partial class Plugin {
     /// </summary>
     internal unsafe void SeatHand(Contact contact, HandHold hold, Body body, PoseView pose, int side, Vector3 palm, Vector3 face, Vector3 fingers, Vector3 way,
         float grow, float palmDepth, float unit, float scale, float dt) {
-        using var timing = Time("hands: seat");
+        using var timing = perf.Time("hands: seat");
         var offsets = SeatOffsets(body, pose, side);
         if(offsets == null || contact.Points.Length < 8) return;
         var at = contact.Points;
@@ -865,7 +868,7 @@ public sealed partial class Plugin {
         seatReadout = true;
         depths = null;
         lift = pitch = roll = 0;
-        if(side is not (0 or 1) || hands[side] is not { } hold || !Root(SelfActor()?.Address ?? 0, out _, out _, out var scale)) return false;
+        if(side is not (0 or 1) || holds.ActingNow.Hands[side] is not { } hold || !Root(SelfActor()?.Address ?? 0, out _, out _, out var scale)) return false;
         depths = hold.Spot.SeatDepths is { } d ? (float[])d.Clone() : null;
         lift = hold.Spot.SeatLift * scale.Y * 100;
         pitch = MathF.Asin(Math.Clamp(hold.Spot.SeatSlope.X, -1, 1)) * 180 / MathF.PI;
@@ -875,5 +878,9 @@ public sealed partial class Plugin {
 }
 
 internal sealed partial class Rig {
-    internal readonly Plugin.SeatSamples?[] HandSeats = new Plugin.SeatSamples?[2];   // (SeatOffsets)
+    // (each skeleton's hands, left and right: the five samples against the palm's middle, in the hand's own frame - along the
+    // fingers, along the palm's facing, across - from the skeleton's reference pose, and FlipPalm as they're turned for; null:
+    // the bones weren't there, at TriedAt)
+    internal readonly record struct SeatSamples(Vector3[]? Offsets, bool Flipped, long TriedAt);
+    internal readonly SeatSamples?[] HandSeats = new SeatSamples?[2];   // (SeatOffsets)
 }
