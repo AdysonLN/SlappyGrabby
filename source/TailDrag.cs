@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Ape.Posing;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 
@@ -192,8 +193,8 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
         using var lent = Spare.List(out List<Vector3> line);
         if(!looseChains.ChainLine(actor, pose, links, ZoneKind.Tail, line) || line.Count < 5) return TailDragAlongElse;
         var points = CollectionsMarshal.AsSpan(line);
-        var toD = LooseChains.LineLength(points[..4]);   // (line[3]: the D bone's joint)
-        var total = LooseChains.LineLength(points);
+        var toD = PinSolver.PathLength(points[..4]);   // (line[3]: the D bone's joint)
+        var total = PinSolver.PathLength(points);
         return total > 1e-5f ? Math.Clamp(toD / total, 0.1f, 0.95f) : TailDragAlongElse;
     }
 

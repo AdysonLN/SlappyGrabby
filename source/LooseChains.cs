@@ -140,12 +140,6 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         return at + SafeNormal(-Vector3.UnitY * 0.85f + SafeNormal(away, Vector3.Zero) * 0.5f, -Vector3.UnitY) * 0.1f;
     }
 
-    internal static float LineLength(ReadOnlySpan<Vector3> line) {
-        var total = 0f;
-        for(var i = 1; i < line.Length; i++) total += Vector3.Distance(line[i - 1], line[i]);
-        return total;
-    }
-
     /// <summary>The point that far along a line (0 base .. 1 tip) and which way the line runs there - turning smoothly
     /// from one piece's way to the next's round each joint (at a joint itself, halfway between): a spot right on one (the
     /// tail dragged by its D bone) had which piece it was on decided by rounding, frame to frame, and the hand holding it
@@ -153,7 +147,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
     private static bool AlongLine(List<Vector3> points, float t, out Vector3 at, out Vector3 dir, out float total) {
         at = dir = default;
         var line = CollectionsMarshal.AsSpan(points);
-        total = LineLength(line);
+        total = PinSolver.PathLength(line);
         if(points.Count < 2 || total < 1e-5f) return false;
         var want = total * Math.Clamp(t, 0, 1);
         at = PinSolver.PathPoint(line, 0, want);
@@ -189,7 +183,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         using var lent = Spare.List(out List<Vector3> line);
         if(!LooseLine(actor, zone, line) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var points = CollectionsMarshal.AsSpan(line);
-        var length = LineLength(points);
+        var length = PinSolver.PathLength(points);
         if(length < 1e-5f) return false;
         var best = float.MaxValue;
         for(var k = 0; k <= 20; k++) {
@@ -208,7 +202,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         using var lent = Spare.List(out List<Vector3> line);
         if(!LooseLine(actor, zone, line) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
         var points = CollectionsMarshal.AsSpan(line);
-        var total = LineLength(points);
+        var total = PinSolver.PathLength(points);
         if(total < 1e-5f) return false;
         var at = PinSolver.PathPoint(points, 0, total * Math.Clamp(t, 0, 1));
         atWorld = rootAt + Vector3.Transform(at * rootScale, rootTurn);
@@ -408,7 +402,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         // it's that that's brought to the hand; not while the mouse drags it. A pair's hand: the spot they send is that middle too)
         var restOffset = Vector3.Zero;
         var fitted = (!dragged || drag.Pair) && driver.Zone.Kind is ZoneKind.Tail or ZoneKind.Ears && TailFitBent(actor, links, names, starts, along, null, out restOffset);
-        var wanted = dragged ? drag.To : PinSolver.PathPoint(points, 0, LineLength(points) * Math.Clamp(along, 0, 1)) + restOffset;
+        var wanted = dragged ? drag.To : PinSolver.PathPoint(points, 0, PinSolver.PathLength(points) * Math.Clamp(along, 0, 1)) + restOffset;
         var bend = BoneSpring.SoftLimit(driver.Turn + sim.Reach, maxAngle);
         var offset = fitted && TailFitBent(actor, links, names, starts, along, bend, out var bentOffset) ? bentOffset : Vector3.Zero;
         // (as the hand eases in - a pair's too)
@@ -436,7 +430,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         using var lent = Spare.List(out List<Vector3> line);
         foreach(var link in links) line.Add(ToVector(posed[link].Translation));
         line.Add(line[^1] + (line[^1] - line[^2]) * 0.6f);
-        var spot = LineLength(CollectionsMarshal.AsSpan(line)) * hold.Grip.GripT;
+        var spot = PinSolver.PathLength(CollectionsMarshal.AsSpan(line)) * hold.Grip.GripT;
         var run = 0f;
         upTo = 0;
         for(var i = 1; i < line.Count; i++) {
@@ -772,7 +766,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         foreach(var chain in HairChains(actor)) {
             if(!ChainLineShown(actor, (hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
             var points = CollectionsMarshal.AsSpan(line);
-            var length = LineLength(points);
+            var length = PinSolver.PathLength(points);
             if(length < 1e-5f) continue;
             for(var k = 0; k <= 10; k++) {
                 var distance = Vector3.DistanceSquared(PinSolver.PathPoint(points, 0, length * (k / 10f)), spot);
@@ -811,7 +805,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
             foreach(var name in chain.Names) weight += weighted.GetValueOrDefault(name);
             if(weight <= 0.05f || weight < bestWeight - AboutAsMuch) continue;
             if(!ChainLineShown(actor, (hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
-            var total = LineLength(CollectionsMarshal.AsSpan(line));
+            var total = PinSolver.PathLength(CollectionsMarshal.AsSpan(line));
             if(total < 1e-4f) continue;
             // (the spot on it nearest the point)
             float nearest = float.MaxValue, nearAlong = 0.6f, sofar = 0f;
@@ -867,7 +861,7 @@ internal sealed class LooseChains(Settings config, Holds holds, Dictionary<strin
         foreach(var chain in chains) {
             if(only != null && chain != only) continue;
             if(!ChainLineShown(actor, (hkaPose*)chain.Pose, chain.Links, ZoneKind.Hair, line)) continue;
-            var total = LineLength(CollectionsMarshal.AsSpan(line));
+            var total = PinSolver.PathLength(CollectionsMarshal.AsSpan(line));
             if(total < 1e-4f) continue;
             var sofar = 0f;
             for(var k = 1; k < line.Count; k++) {
