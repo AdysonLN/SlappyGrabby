@@ -266,6 +266,9 @@ internal static class Program {
         Check("a handle no longer drawn lets go with its button", mouse.Dragging == null && mouse.TryTake(sign));
         mouse.Buttons(false, true);
         Check("the left button lets go even with the right still down", mouse.Dragging == null && mouse.TryTake(sign));
+        mouse.Buttons(true, true);
+        mouse.Buttons(true, false);
+        Check("a left drag begun with the right already down goes on without it", mouse.Owns(sign) && !mouse.Right);
         mouse.Gone(sign.Who);
         Check("the drag ends when the actor goes away", mouse.Dragging == null);
 

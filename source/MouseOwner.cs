@@ -23,6 +23,7 @@ internal sealed class MouseOwner {
     internal void ResetHover() => BlocksGrab = false;
     internal bool AllowsHover(Handle handle) => Allows(handle, BlocksGrab);
 
+    /// <param name="right">The button that was clicked: the right one. (Not whether that's down: it may have been before.)</param>
     internal bool TryTake(Handle handle, bool right = false) {
         if(held != null) return false;
         held = handle;
