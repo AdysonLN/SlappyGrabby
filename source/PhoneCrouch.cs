@@ -60,7 +60,7 @@ public sealed partial class Plugin {
 
     /// <summary>The hands take the legs to what they hold themselves, before the phone (KissLegs.cs: HandsLegs).</summary>
     private bool HandsHaveLegs(nint who, Holds.Slots? set) {
-        if(set == null || HandsAfterKissFor(who, set)) return false;
+        if(set == null || liveHands.HandsAfterKissFor(who, set)) return false;
         var holds = false;
         foreach(var h in set) {
             if(h == null || h.Releasing) continue;

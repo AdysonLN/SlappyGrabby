@@ -29,6 +29,7 @@ internal sealed partial class Arms {
         private readonly float[] n = numbers;
         public bool IsNone => n.Length == 0;
         public Vector3 Spot => new(n[0], n[1], n[2]);                // on the held one's skin, at rest
+        internal Vector3 DrawnSpot => Cloud != null && Vertex >= 0 ? Cloud.Vertices[Vertex].FromWire(Spot) : Spot;
         public Vector3 Wrist => new(n[3], n[4], n[5]);               // from there, metres
         public Quaternion Hand => Quaternion.Normalize(new(n[6], n[7], n[8], n[9]));
         public float Swing => n[10];
@@ -105,7 +106,7 @@ internal sealed partial class Arms {
     }
 
     private sealed class ToldSide(ArmRig rig) : ArmMoves(rig) {
-        public ToldGrip? Grasp;
+        public ToldGrip? Grasp { get; private set; }
         public HandHold? Hold;
         public ToldArm? Told;          // what it goes by...
         public float Left;             // ...the seconds it takes there still...
@@ -118,6 +119,11 @@ internal sealed partial class Arms {
         public bool Off;               // it's no arm here: they stand further apart, say
         public bool Came, Ahead;       // an arm was told of last frame; ...and it came while their body was on its way to a lean: it's for that body as it'll be then
         public int Frame = -10;
+
+        public void PrepareGrasp(HandHold hold) {
+            if(Grasp is not { } grip || grip.Missed) Grasp = new(hold, Rig);
+            else if(grip.Hold != hold) grip.Take(hold);
+        }
     }
 
     private readonly Dictionary<nint, ToldPerson> toldPeople = ByAddress.Map<ToldPerson>();
@@ -167,6 +173,7 @@ internal sealed partial class Arms {
             }
         }
         if(vertex < 0) return last ?? ToldArm.None;
+        rest = cloud.Vertices[vertex].ToWire(rest);
         if(!(rest.Length() < 5) || !(Vector3.Distance(wrist, there) < 0.5f)) return ToldArm.None;
         var still = Quaternion.Conjugate(lies);
         var told = ToldArm.Of(rest, Vector3.Transform(wrist - there, still), Quaternion.Normalize(still * hand), arm.Swing, arm.Raise, arm.Forward, arm.Grip);
@@ -213,22 +220,22 @@ internal sealed partial class Arms {
     private unsafe bool SkinAt(Body body, hkaPose* pose, SkinCloud cloud, ToldArm told, Vector3 scale, out Vector3 at, out Quaternion lies) {
         (at, lies) = (default, Quaternion.Identity);
         if(told.Vertex < 0 || told.Vertex >= cloud.Vertices.Count || !SkinMove(body, pose, cloud, cloud.Vertices[told.Vertex], out var move)) return false;
-        at = Vector3.Transform(told.Spot, move) * scale;
+        at = Vector3.Transform(told.DrawnSpot, move) * scale;
         lies = RigidTurn(move);
         return true;
     }
 
     /// <summary>The skin point nearest a spot at rest, facing about that way: the other thigh is as near between two. None so
     /// near: the nearest there is.</summary>
-    internal static int SkinNearest(SkinCloud cloud, Vector3 rest, Vector3 facing) {
+    internal static int SkinNearest(SkinCloud cloud, Vector3 rest, Vector3 facing, bool wire = false) {
         var (best, off) = (-1, float.MaxValue);
-        foreach(var i in RestNear(cloud, rest)) {
+        foreach(var i in RestNear(cloud, rest, wire)) {
             var v = cloud.Vertices[i];
-            var d = Vector3.DistanceSquared(v.Rest, rest);
+            var d = Vector3.DistanceSquared(v.RestAt(wire), rest);
             if(d < off && Vector3.Dot(v.RestNormal, facing) > 0.2f) (best, off) = (i, d);
         }
         if(best >= 0) return best;
-        for(var i = 0; i < cloud.Vertices.Count; i++) if(Vector3.DistanceSquared(cloud.Vertices[i].Rest, rest) is var d && d < off) (best, off) = (i, d);
+        for(var i = 0; i < cloud.Vertices.Count; i++) if(Vector3.DistanceSquared(cloud.Vertices[i].RestAt(wire), rest) is var d && d < off) (best, off) = (i, d);
         return best;
     }
 
@@ -270,8 +277,7 @@ internal sealed partial class Arms {
         if(!person.Making.IsCompletedSuccessfully) return;
         for(var side = 0; side < 2; side++) {
             if(hands[side] is not { Arm.GraspTold: not null } hold) continue;
-            var arm = person.Making.Result.Sides[side];
-            if(arm.Grasp is not { } grip || grip.Hold != hold || grip.Missed) arm.Grasp = new(hold, arm.Rig);
+            person.Making.Result.Sides[side].PrepareGrasp(hold);
         }
     }
 
@@ -352,7 +358,7 @@ internal sealed partial class Arms {
             var undo = Quaternion.Inverse(rootTurn);
             var to = Quaternion.Normalize(undo * theirTurn);
             var shift = Vector3.Transform(theirAt - rootAt, undo);
-            if(told.Cloud != cloud) told.On(cloud, SkinNearest(cloud, told.Spot, new ArmTold(default, told.Hand, 0, 0, 0, default).Outward(rig)));
+            if(told.Cloud != cloud) told.On(cloud, SkinNearest(cloud, told.Spot, new ArmTold(default, told.Hand, 0, 0, 0, default).Outward(rig), wire: true));
             if(SkinAt(theirBody, theirPose, cloud, told, theirScale, out var spot, out var lies)) {
                 // another arm, or shown again: gone to at once, as on their screen (Aim) - or over to it, not through them. On its way still, from where it comes to a stand on that
                 var news = arm.Told != told;

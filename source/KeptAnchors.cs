@@ -47,7 +47,7 @@ internal static class KeptAnchors {
         if(vertex < 0 || vertex >= cloud.Vertices.Count) return default;
         var v = cloud.Vertices[vertex];
         var normal = SafeNormal(v.RestNormal, Vector3.Zero);
-        return new KeptAnchor(true, v.Rest, normal, v.OwnSkin, v.Model, v.OwnSkin ? KeptWornAlong(cloud, v.Rest, normal) : null);
+        return new KeptAnchor(true, v.Rest, normal, v.OwnSkin, v.Model, v.OwnSkin ? KeptWornAlong(cloud, v.Rest, normal) : null, OldRest: v.OldRest);
     }
 
     /// <summary>The point a kept one goes on in a new reading: the nearest of the same kind that cum sticks to, facing
@@ -59,13 +59,14 @@ internal static class KeptAnchors {
         var most = anchor.OwnSkin ? KeptOnSkinMost : KeptOnWornMost;
         var best = most * most;
         var found = -1;
-        foreach(var i in RestNear(cloud, anchor.Rest)) {
+        foreach(var i in RestNear(cloud, anchor.Rest, anchor.Sent)) {
             var v = cloud.Vertices[i];
             if(v.OwnSkin != anchor.OwnSkin || (!anchor.OwnSkin && !anchor.Sent && v.Model != anchor.Model) || !CumSticksTo(cloud, v)) continue;
             if(anchor.Normal != Vector3.Zero && Vector3.Dot(SafeNormal(v.RestNormal, anchor.Normal), anchor.Normal) < 0.3f) continue;
-            var d = Vector3.DistanceSquared(v.Rest, anchor.Rest);
+            var d = Vector3.DistanceSquared(v.RestAt(anchor.Sent), anchor.Rest);
             if(d < best) { best = d; found = i; }
         }
+        if(found >= 0 && anchor.Sent) anchor = anchor with { Rest = cloud.Vertices[found].FromWire(anchor.Rest) };
         // (sent by the one it's on, with something worn right there on their screen too: shown as they show it)
         if(found >= 0 && anchor.OwnSkin && !(anchor.Sent && anchor.WornThen == null) && KeptWornOver(cloud, anchor)) { wornOver = true; return -1; }
         return found;

@@ -63,7 +63,7 @@ internal sealed partial class LeashMouse {
         // its spot as kept: on the left breast (picked on the right: its mirror there)
         var leftIndex = vertex.PartBone.EndsWith("_l", StringComparison.Ordinal) ? vertex.Index : MirroredVertex(cloud, vertex.Index);
         if(leftIndex < 0) return nippleDragging != null;
-        var rest = cloud.Vertices[leftIndex].Rest;
+        var rest = cloud.Vertices[leftIndex].WireRest;
         if(hit.Line != null) {
             WheelHere(io.MouseWheel);
             // Ctrl + the wheel: the clamps further out of the skin / in closer (this one's own - not the leash's length)

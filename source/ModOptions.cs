@@ -30,11 +30,15 @@ internal static class ModOptions {
 
     /// <summary>The model to weigh a pick by: its clothing pieces other than the one under the hand (each distinct set of
     /// submesh attributes that can be hidden; skin ones left out).</summary>
-    internal static PartialModel WeighModel(MdlReader mdl, uint parts, uint on, char letter) {
+    internal static PartialModel WeighModel(Ape.DecodedModel mdl, uint parts, uint on, char letter) {
         var pieces = new HashSet<uint>();
-        foreach(var mesh in mdl.Meshes)
-            if(!IsBodySkinMaterial(mesh.Material)) foreach(var other in mesh.Pieces) if(other != 0 && other != parts) pieces.Add(other);
-        return new PartialModel(mdl.Attributes, on, pieces.ToArray(), letter);
+        // A switch can show a piece that's hidden now, even a whole mesh.
+        foreach(var mesh in mdl.Meshes.Span) {
+            if(IsBodySkinMaterial(mesh.Material)) continue;
+            foreach(var other in mesh.Parts.Span)
+                if(other.Attributes != 0 && other.Attributes != parts) pieces.Add(other.Attributes);
+        }
+        return new PartialModel(mdl.Attributes.ToArray(), on, pieces.ToArray(), letter);
     }
 
     /// <summary>An .imc file's attributes for one part (head 0 .. feet 4) and variant. Penumbra's ImcFile: the default
@@ -50,11 +54,11 @@ internal static class ModOptions {
 
     /// <summary>A piece's attributes something can switch off: the gear's variant ones (atr_tv_a..j for a top) and
     /// Penumbra's atrx_ ones.</summary>
-    internal static List<string> Switchable(MdlReader mdl, uint parts, char letter) {
+    internal static List<string> Switchable(Ape.DecodedModel mdl, uint parts, char letter) {
         var switchable = new List<string>();
         for(var b = 0; b < mdl.Attributes.Length && b < 32; b++) {
             if((parts & (1u << b)) == 0) continue;
-            var name = mdl.Attributes[b];
+            var name = mdl.Attributes.Span[b];
             if(name.StartsWith("atrx_", StringComparison.Ordinal) ||
                name.Length == 8 && name.StartsWith($"atr_{letter}v_", StringComparison.Ordinal) && name[7] is >= 'a' and <= 'j') switchable.Add(name);
         }
