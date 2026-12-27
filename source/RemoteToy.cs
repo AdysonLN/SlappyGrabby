@@ -674,9 +674,6 @@ public sealed partial class Plugin {
             NippleAt = (nint who, Vector3 rest, int side, out Vector3 point, out Vector3 outWay, float outBy) => leashPoints.NippleSpotNow(who, rest, side, out point, out outWay, outBy),
             Nipple = leashPoints.NipplePoint, Size = leashes.LeashBodyScale,
         },
-        new() {
-            Of = LeashActorOf, Want = WantLeashActor, Show = ShowStandIn, Loose = () => propModels.Loose,
-            PhoneComing = () => phoneUp && SelfActor() is { } me && LeashActorOf(me.Address, PhoneSlot) == 0,
-        },
+        propModels, () => phoneUp && SelfActor() is { } me && propModels.Of(me.Address, PhoneSlot) == 0,
         skinNow, jiggles, voices, soundPlayer, faces.Drive);
 }

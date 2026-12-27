@@ -116,7 +116,7 @@ internal sealed partial class PropHands {
     }
 }
 
-internal sealed partial class HeldThings(Props props, PropHands propHands, Func<RpItem, Vector3, float> RpUnder) {
+internal sealed partial class HeldThings(Props props, PropHands propHands) {
     private sealed class FanTassel { public Vector3 A, B, Va, Vb, Root; public bool Set; }
 
     private sealed class Worn {
@@ -128,14 +128,14 @@ internal sealed partial class HeldThings(Props props, PropHands propHands, Func<
         public readonly Func<Vector3, float> Ground;
 
         // (the cloth and the bag work off where the wearer stands)
-        public Worn(RpItem item, Func<RpItem, Vector3, float> under) => Ground = v => under(item, Root + v) - Root.Y;
+        public Worn(RpItem item) => Ground = v => item.Ground.Under(Root + v) - Root.Y;
     }
 
     private readonly Dictionary<long, FanTassel> tassels = new();
     private readonly Dictionary<long, Worn> worn = new();
 
     private Worn Wearing(RpItem item, Vector3 root) {
-        if(!worn.TryGetValue(item.P.Id, out var wear)) worn[item.P.Id] = wear = new Worn(item, RpUnder);
+        if(!worn.TryGetValue(item.P.Id, out var wear)) worn[item.P.Id] = wear = new Worn(item);
         wear.Root = root;
         return wear;
     }

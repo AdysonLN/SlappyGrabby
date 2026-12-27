@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // everyone the same, since all of them go through the same flight (TumbleRun.cs) - none of it's told.
 internal sealed partial class BallGame(Settings config, Props props, PropPack propPack, PropDoings propDoings, PropOwners propOwners,
     PropMessages propMessages, Tipsiness tipsiness, Sounds soundPlayer, Tumbling tumbling, Dictionary<string, nint> byIdent,
-    Func<nint, string> IdentOf, Action Save, TumbleMap map, Func<RpItem, Vector3, float> RpUnder) {
+    Func<nint, string> IdentOf, Action Save, TumbleMap map) {
     // ---- a hoop, a board: put up in front of you, slid to where it's to stand. A board by a wall hangs on that
     internal void RpSetUp(string type) {
         if(SelfActor() is not { } me || props.Scene is null && !propPack.Ready() || !Root(me.Address, out var at, out var turn, out _)) return;

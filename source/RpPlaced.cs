@@ -164,9 +164,7 @@ internal sealed class PlacedProps(Props props, Func<long> lifted, Func<long, boo
 internal sealed partial class PropHandles(Settings config, Props props, PlacedProps placedProps, PropGhost propGhost, PropModels propModels,
     PropDoings propDoings, PropOwners propOwners, PropFaces propFaces, MouseOwner mouseOwner, SurfaceLook surfaceLook, TipsyScreen tipsyScreen,
     PropHands propHands, HandleGhost handleGhost, HandleScreen handleScreen, Grabbing grabbing, PropOffers propOffers, Overlay overlay, Action Save, LeanView leanView,
-    Func<RpItem, nint, int, (string Name, Action Does)?> RpPlacedFirst, Action<RpItem, nint> RpPlacedMore,
-    Action<PropScene, RpItem, Vector2, Vector3> RpSlideStand, Func<Prop, bool> RpTumbles, Action<RpItem, Vector3, Vector3> RpLift,
-    Action<Vector3, Vector3, Vector2> RpLiftStep, Func<nint, Prop, bool, bool> RpThrowAim) {
+    PropMenus menus, BallGame ballGame, Tumbling tumbling, Throwing throwing) {
     private long rpPlacedOn, rpPressed;
     private Vector2 rpPressedAt;
     private bool OverPlaced => rpPlacedOn != 0;
@@ -227,12 +225,12 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         ImGui.End();
         var io = ImGui.GetIO();
         var mouse = tipsyScreen.Mouse(io.MousePos);
-        if(placedProps.Lifting) { RpLiftStep(rootAt, camera, mouse); return; }
+        if(placedProps.Lifting) { tumbling.RpLiftStep(rootAt, camera, mouse); return; }
         // (being slid along)
         if(placedProps.IsSliding) {
             if(placedProps.Slid is not { } slid || !slid.P.Placed || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { placedProps.StopSliding(); surfaceLook.Drop(); return; }
             ImGui.SetNextFrameWantCaptureMouse(true);
-            if(PropScene.Fixture(slid.P.Rig.Kind)) { RpSlideStand(scene, slid, mouse, rootAt); propGhost.Show(slid.P, slid.P.Grip, true); propFaces.Heads.LookAt(me.Address, slid.P.PutAt, .25f); return; }
+            if(PropScene.Fixture(slid.P.Rig.Kind)) { ballGame.RpSlideStand(scene, slid, mouse, rootAt); propGhost.Show(slid.P, slid.P.Grip, true); propFaces.Heads.LookAt(me.Address, slid.P.PutAt, .25f); return; }
             var flat = surfaceLook.SpotFor(mouse, rootAt, slid.P, true, out var spot, out _);
             var can = flat && Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f && MathF.Abs(spot.Y - slid.P.PutAt.Y) < .12f;
             if(can) scene.Put(slid.P.Id, Vector3.Lerp(slid.P.PutAt, spot, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 16)), slid.P.PutYaw + io.MouseWheel * 15 * MathF.PI / 180);
@@ -265,7 +263,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         }
         if(rpPressed != here.P.Id) return;
         if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-            if(Vector2.Distance(io.MousePos, rpPressedAt) > 6 * UiScale) { rpPressed = 0; if(propOwners.RpAdopt(here)) { if(io.KeyShift && RpTumbles(here.P)) RpLift(here, camera, way); else placedProps.StartSliding(here); } }
+            if(Vector2.Distance(io.MousePos, rpPressedAt) > 6 * UiScale) { rpPressed = 0; if(propOwners.RpAdopt(here)) { if(io.KeyShift && tumbling.RpTumbles(here.P)) tumbling.RpLift(here, camera, way); else placedProps.StartSliding(here); } }
             return;
         }
         rpPressed = 0;

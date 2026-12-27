@@ -1112,7 +1112,7 @@ Suite `tests/PropModels`. Commits `8ddbee0d` (the test, before), `dd37b9f5`, `44
 - **A `Posable` is for the moment it's asked for.** Don't keep it. `There` first. `Place` puts it somewhere, and hides a stand-in that is still there beside a weapon. `Posed` says it was put somewhere in this frame: a loose model nobody put anywhere isn't shown at the frame's end.
 - **The pack:** `Ready()` begins the reading and is true once it's done. What went wrong is `Problem`, and it's tried again after 30 s.
 - `SkinTuned(skin)` when a leash skin's settings have changed: what is drawn with it is made anew.
-- **`source/Forward/PropModels.cs`** has `WantLeashActor` and `LeashActorOf` for the phone, the leash, toys and liquids while they are parts of `Plugin`. New code asks `propModels`. Planned: gone with the last of them, 6.4q.
+- **Whoever draws something is handed `PropModels` itself** (6.4q): the phone, the leash, toys and liquids too. It is made early in `Plugin`'s constructor, before the first of them.
 - `PropModels` is also where a loose model or a stand-in is chosen: `Show`, `Checked`, `Hide`. `LooseLooks` asks `StandInLooks` for the leash's files.
 - **Still in `Plugin`:** a plain model's look (`RpBaking.cs`), handed to `PropPack`.
 - **Plain models** (`2e9a3167`, `dc53e01b`; `/slappy prop test plain`, for developers, off until asked for). A prop that only stands there is drawn after 3 s with a copy of itself on one bone, and put where it is once. `rpBakedModels` has the ones the game has loaded, from `LooseModels`' arrival to its end; whoever poses a model by its bones asks `RpIsPlain` first. A look that fails is tried again by itself, ever later, and after two failed loads with the usual skeleton; the prop shows its own model meanwhile. The files are deleted a minute after nobody wants them, also with no prop left.
@@ -1616,7 +1616,7 @@ Steps 6.4i and 6.4j, with the refused claim (U9). Commits `c9567e76` to `8ca1c5b
 - **What is in your hand stays there** unless it is held out to that pair, or **Pairs can light and pour for me** is on (`RpKeepInHand`, `RpSharing.cs`). A higher count from anybody else is refused, and yours goes above it, so that every screen leaves it with you. Equal counts, both at once: the host decides, as for all that is shared.
 - **Whom you took something from may refuse in turn.** `RpItem.StillSay` has the pairs that said it was theirs as you took it. Their higher count stands until they have let go of it. Without this two plugins would raise their counts against each other for ever.
 - **A resting body that moves by less than a millimetre is the same body.** Another race, another number of bones or more than that, and both hands put down what they hold and are measured anew. The log has all four values before and after.
-- **Still `Plugin`'s:** putting down and where (planned: 6.4o), the menus in `RpMake.cs` (6.4p), throwing (6.4r), what leaning asks (6.4n) and the holds of their own, like dumbbells and bags (6.4u). They are handed in as functions, in `PropsMade.cs`.
+- **Still `Plugin`'s:** a prop put where the grab key points (`RpPlaceByGrab`) and whether a hand is on someone (`RpStowed`), both in `RpAtTheBar.cs`, and the phone in a hand (`RpPhone.cs`). What stands on the ground, what is thrown and the windows have classes of their own (6.4o, p, r, s): `PlacedProps`, `PropHandles`, `PropGhost`, `Throwing`, `Tumbling`, `BallGame`, `Wrecks`, `PropsWindow`, `PropBubbles`, `PropMenus`.
 
 ### 5.70 Carrying and CarryPoser
 
@@ -2391,7 +2391,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 - A record of functions counts by its own arguments, as `LooseModels.Looks` does, and not again where it is handed on.
 - Not seen: functions handed over in another way than a constructor's arguments, by a property or a method, and types that only pass through a `var`.
 
-- `source/Forward/` has two files, `PropModels.cs` (5.36) and `Names.cs`. `old.` counts classes that still reach back into `Plugin`: `HandPoser` 110 times, the toybox's window 10, others 5.
+- `source/Forward/` has two files, `Names.cs` and `Perf.cs`. `old.` counts classes that still reach back into `Plugin`: `HandPoser` 110 times, the toybox's window 10, others 5.
 - **Ten limits went up in one commit after the first full run (`e6461d1a`).** Not because the code got worse: these ten count classes, not the parts of `Plugin`, and many classes came out of it. Its message says what each stands for and what takes it down.
 - Two checks have no number, nothing may be found: **a constructor gives each field one value, and none is used there before it has one** (`Making.cs`; working the second out from the first is allowed), and **every name a suite looks up by text is in the source** (`Named.cs`; names that aren't meant to be there stand in `othernames.txt`, with the reason).
 - **The numbers above are from before 5.71 to 5.74,** and ten limits are exceeded since: [testing.md, section 1](testing.md#1-the-state-in-short).

@@ -158,7 +158,7 @@ public sealed partial class Plugin {
         if(pose == null || skeleton == null) return false;
         int tip = LeashBone(pose, "j_leash_00"), handle = LeashBone(pose, "j_leash_01");
         if(tip < 0 || handle < 0 || Vector3.DistanceSquared(grip, end) < 1e-6f) return false;
-        ShowStandIn(stick, holder, StickSlot);
+        propModels.Show(stick, holder, StickSlot);
         // (kept between its ends, big enough for both: the game culls it by where it stands)
         PlaceStandIn(stick, skeleton, (grip + end) / 2, 3f);
         var root = skeleton->Transform;

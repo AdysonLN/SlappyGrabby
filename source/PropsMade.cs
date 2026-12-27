@@ -64,12 +64,12 @@ public sealed partial class Plugin {
 
     private PropsFrame MakePropsFrame() => new(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
         propHands, propDoings, RpStowed, placedProps, plainModels, wrecks, new(RpHeadTaken, RpOnLens),
-        new(RpManyParts, heldThings, ballGame), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
+        new(heldThings, ballGame), new(props, propPack, drinkColour, who => propHands.RpTrack(who), side => toybox.HeldIn(side) >= 0, propDoings));
 
     /// <summary>What's told of the props to what they do beside being there.</summary>
     private PropEffects MakePropEffects() {
         var seen = new PropsSeen(props, () => propFaces.Mouths.Known, propFaces.Mouths.LipsOf, who => propsFrame!.Sight.Unseen(who), props.Holder,
-            (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RagAround.RpHits);
+            (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RagAround.RpHits);
         var shown = new PropPicture(overlay, Ghosts.GhostHostReady, () => Ghosts.PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => picture.Screen.On(Environment.TickCount64), () => viewSize);
         var air = new SmokeAir(new Random());
         var flash = new PropFlash(props, () => propPack.Rigs, new(who => propModels.By(who, RpFlashSlot), PropBones.Put, ObjectAlive));

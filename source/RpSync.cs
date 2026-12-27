@@ -28,10 +28,7 @@ internal sealed partial class PropOwners {
 // screen has the pack too and works the rest out by itself. Older plugins don't know the word, and leave it.
 internal sealed partial class PropWords(Settings config, Props props, PropPack propPack, PropHands propHands, DrinkColour drinkColour,
     PropOwners owners, PropSharing sharing, PropMessages messages, Dictionary<string, RemotePlayer> remotes, PairRoster pairRoster,
-    Func<nint, string> IdentOf, PropWords.Moving moving) {
-    internal sealed record Moving(Func<long, bool> Dragged, Func<RpItem, bool> Waits, Action<RpItem, Action<char, string>> Toss,
-        Action<RpItem, Action<char, string>> Tumble, Func<RpItem, Vector3, string, string, bool> Hears);
-
+    Func<nint, string> IdentOf, PlacedProps placedProps, Tumbling tumbling, Throwing throwing) {
     private const int RpSentLength = 24, RpSentNow = 33;   // (at least; as many as there are now)
 
     internal string RpState(int without) => RpStateOfMine(without) + sharing.RpSharingSays() + RpAskFor();
@@ -287,7 +284,7 @@ internal sealed partial class PropWords {
         if(said.Side is 0 or 1 && p.Placed && p.PutAt != Vector3.Zero && tells.Gripped == null) item.Resize = true;
         if(said.Side < 0) {
             if(Vector3.Distance(said.At, theirsAt) > PlacedProps.RpPlacedFar + 4) return false;
-            if(RpTossLies(scene, p, said.At, tells.Toss) || moving.Hears(item, said.At, tells.Lies, tells.Flies)) { }
+            if(RpTossLies(scene, p, said.At, tells.Toss) || tumbling.RpTumbleHears(item, said.At, tells.Lies, tells.Flies)) { }
             else if(!p.Placed || p.Lies != null || Vector3.DistanceSquared(p.PutAt, said.At) > 1e-6f || MathF.Abs(p.PutYaw - said.Yaw) > .001f) scene.Put(p.Id, said.At, said.Yaw);
         } else if(said.Side == 2) { if(!p.Mouth && said.Doing != (int)Use.ToLips) scene.PutInMouth(p.Id); }
         else if(said.Side > 2) { if(p.Worn != said.Side - 2 && said.Doing < 0) scene.Wear(p.Id, said.Side - 2); }

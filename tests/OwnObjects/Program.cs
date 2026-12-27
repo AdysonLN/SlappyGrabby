@@ -463,9 +463,9 @@ internal static class BuiltPlugin {
             var me = Headless.Someone("Testa Probe", 0, new(100, 5, 80));
             Headless.Around(me);
             nint At(nint who) => (nint)System.Reflection.Pointer.Unbox(h.Call("ObjectAt", who, "the test")!);
-            var known = (bool)h.Call("ObjectAlive", body)! && (nint)h.Call("LeashActorOf", Ours, (nint)1)! == body;
+            var known = (bool)h.Call("ObjectAlive", body)! && (nint)h.Call("propModels.Of", Ours, (nint)1)! == body;
             // (who has to hide it asks its owner)
-            h.Call("HideNow", Ours, (nint)1);
+            h.Call("propModels.Hide", Ours, (nint)1);
             return known && At(body) == 0 && At(me.Address) == me.Address && (((SceneDraw*)model)->Flags & 1) == 0;
         });
 

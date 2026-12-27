@@ -661,8 +661,8 @@ public sealed partial class Plugin {
             // (a kiss or a DPS moves them yet this frame: after it - what they hold not taken for left lying about)
             phonesLate.Add(who);
             if(phonesWanted.Find(w => w.Who == who) is not { Who: not 0 } late) continue;
-            if(LeashActorOf(who, StickSlot) is var rod and not 0 && StickVecOf(who) != null) held.Add(rod);
-            if(late.Show && LeashActorOf(who, PhoneSlot) is var phone and not 0) held.Add(phone);
+            if(propModels.Of(who, StickSlot) is var rod and not 0 && StickVecOf(who) != null) held.Add(rod);
+            if(late.Show && propModels.Of(who, PhoneSlot) is var phone and not 0) held.Add(phone);
         }
         RecordPhones(recorded);
         held.Done(HeldStandIns.Whose.Phones);
@@ -706,19 +706,19 @@ public sealed partial class Plugin {
         if(up && hand is { } grip && stickEnds.TryGetValue(who, out var stick)) {
             // (on a stick: the stick from the fist to its far end - yours through the phone's camera too - and the
             // phone, where it's shown, on that end)
-            WantLeashActor(who, StickSlot, StickLookOf(item.Look));
-            var rod = LeashActorOf(who, StickSlot);
+            propModels.Want(who, StickSlot, StickLookOf(item.Look));
+            var rod = propModels.Of(who, StickSlot);
             if(rod != 0 && PlaceStick(rod, who, grip.At, stick.End)) held?.Add(rod);
             if(!item.Show) return;
-            WantLeashActor(who, PhoneSlot, item.Look);
-            var onStick = LeashActorOf(who, PhoneSlot);
+            propModels.Want(who, PhoneSlot, item.Look);
+            var onStick = propModels.Of(who, PhoneSlot);
             if(onStick != 0 && PlacePhone(onStick, who, stick.PhoneAt, stick.PhoneTurn)) { held?.Add(onStick); phonePlaced[who] = (onStick, stick.PhoneAt, stick.PhoneTurn); }
             return;
         }
         if(!up || !item.Show) return;   // (yours in Selfie / Back: the camera's on it - no phone made at all, none left lying about)
         // the phone itself: on its stand-in's first bone, in the hand
-        WantLeashActor(who, PhoneSlot, item.Look);
-        var phone = LeashActorOf(who, PhoneSlot);
+        propModels.Want(who, PhoneSlot, item.Look);
+        var phone = propModels.Of(who, PhoneSlot);
         if(phone == 0 || hand is not { } h) return;
         if(PlacePhone(phone, who, h.At, h.Turn)) { held?.Add(phone); phonePlaced[who] = (phone, h.At, h.Turn); }
     }
@@ -1486,7 +1486,7 @@ public sealed partial class Plugin {
         if(pose == null || skeleton == null) return false;
         if(!phoneBone.TryGetValue(phone, out var index) || index < 0) phoneBone[phone] = index = LeashBone(pose, "j_leash_00");
         if(index < 0) return false;
-        ShowStandIn(phone, holder, PhoneSlot);
+        propModels.Show(phone, holder, PhoneSlot);
         // (kept where the phone is, a little big: the game culls it by where it stands - left at the feet, the phone
         // vanished with the camera up by the face)
         PlaceStandIn(phone, skeleton, at, 2f);

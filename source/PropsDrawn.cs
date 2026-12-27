@@ -7,11 +7,9 @@ namespace GrabbySlappy;
 /// <summary>(The bone update) each prop put where it is: in the hand as that's ended up, or where it was put down - with what's in it, on it,
 /// hanging off it.</summary>
 internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces, PropCalm calm, PropHands hands, PropsDrawn.Others others) {
-    /// <param name="Many">The parts of one that's many: a pack, a bag of crisps.</param>
     /// <param name="Held">What swings or hangs from a hand or shoulder.</param>
     /// <param name="Ball">A ball that's off its hand.</param>
-    internal sealed record Others(OwnParts Many, HeldThings Held, BallGame Ball);
-    internal delegate Part[] OwnParts(RpItem item, Vector3 at, Quaternion turn);
+    internal sealed record Others(HeldThings Held, BallGame Ball);
 
     /// <summary>Put down, too far off for a model, and just as it was: nothing to do for it.</summary>
     internal static bool Rests(RpItem item) =>
@@ -77,7 +75,7 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
     /// <summary>A prop's parts - a drink's own with them, level however its glass is held.</summary>
     private Part[] Parts(RpItem item, Vector3 at, Quaternion turn, float dt) {
         var p = item.P;
-        if(p.Rig.Many != 0 || p.Rig.Kind == "fan") return others.Held.Parts(item, at, turn) ?? others.Many(item, at, turn);
+        if(p.Rig.Many != 0 || p.Rig.Kind == "fan") return others.Held.Parts(item, at, turn) ?? RpManyParts(item, at, turn);
         if(p.Rig.Kind != "drink") return p.Parts;
         item.Drink ??= DrinkLevel.For(p.Rig);
         if(item.Drink is not { } drink) return p.Parts;
@@ -106,6 +104,22 @@ internal sealed class PropsDrawn(Props props, PropModels models, PropFaces faces
             p.StrawAt = item.StrawBy;
             GlassTops.Pose(item.DrinkParts, p.Rig, item.Dropped ? p.Tops & (Top.Salt | Top.Lid) : p.Tops, drink, p.Fill, item.Stands, item.StrawBy + p.Turns);
         }
+        return item.DrinkParts;
+    }
+
+    // ---- parts of a big one: its glass and what's behind it, the hose a rope of its own
+    private Part[] RpManyParts(RpItem item, Vector3 at, Quaternion turn) {
+        var p = item.P;
+        if(item.DrinkParts == null) { item.DrinkParts = new Part[DrinkLevel.Bones]; Array.Fill(item.DrinkParts, Part.Identity); }
+        Array.Copy(p.Parts, item.DrinkParts, p.Parts.Length);
+        if(p.Rig.Kind != "hose") return item.DrinkParts;
+        var rope = item.Rope ??= new HoseRope(p.Rig);
+        if(p.On == null || p.Pack != null || !props.Find(p.On.Id, out var pipe) || !pipe.Shown) return item.DrinkParts;
+        var port = p.On.Rig.Ports[p.Notch];
+        Vector3 World(Vector3 socket) => pipe.DrawnAt + Vector3.Transform((socket - p.On.Rig.Anchor) * p.On.Size, pipe.DrawnTurn);
+        var end = at + Vector3.Transform((new Vector3(0, 0, p.Rig.Chain[1]) - p.Rig.Anchor) * p.Size, turn);
+        rope.Step(lastDtRp, end, Vector3.Transform(Vector3.UnitZ, turn), World(new(port[0], port[1], port[2])), Vector3.Transform(Vector3.Normalize(new(port[3], port[4], port[5])), pipe.DrawnTurn), p.Size, item.Ground.Under);
+        rope.Pose(item.DrinkParts, p.Rig, at, turn, p.Size);
         return item.DrinkParts;
     }
 

@@ -226,7 +226,7 @@ internal sealed class RpItem {
     public EvenHand? Even;
     public string Dyes = string.Empty;
     public HoseRope? Rope; public float Astray;        // (a hose: how it hangs; how long it's been too far, or its hookah gone)
-    public readonly Dictionary<(int, int), (float Y, int At)> Under = new(); public int UnderAt, UnderN;   // (...and what's under it)
+    public readonly PropGround Ground = new();         // (what's under it)
     public readonly IceInGlass Ice = new();
     public float Stands, StrawBy;                      // (put down: its saucer in under it; which way round its straw is)
     public bool Flipped, Spilling, Dropped;            // (a glass turned over: its drink running out - and what floated in it gone too)

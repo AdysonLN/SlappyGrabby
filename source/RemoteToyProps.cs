@@ -38,18 +38,8 @@ internal sealed class ToyPlaces {
     internal required Func<nint, float> Size { get; init; }
 }
 
-/// <summary>What a toy is drawn by: a stand-in of its own, by its holder and slot.</summary>
-internal sealed class ToyStands {
-    internal required Func<nint, nint, nint> Of { get; init; }
-    internal required Action<nint, nint, string> Want { get; init; }
-    internal required Action<nint, nint, nint> Show { get; init; }
-    /// <summary>They come without a character: as many at once as are asked for.</summary>
-    internal required Func<bool> Loose { get; init; }
-    /// <summary>Your phone's is still to come.</summary>
-    internal required Func<bool> PhoneComing { get; init; }
-}
-
-internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow skinNow, Jiggles jiggles, Voices voices, Sounds sounds, Action<nint, float, int> faceDrive) {
+/// <param name="phoneComing">Your phone's model is still to come.</param>
+internal sealed class ToysOnBodies(ToyPlaces places, PropModels models, Func<bool> phoneComing, SkinNow skinNow, Jiggles jiggles, Voices voices, Sounds sounds, Action<nint, float, int> faceDrive) {
     private readonly Retries<(nint Who, int Toy)> remoteToyRests = new();   // (one toy that failed: left out for a while, the others go on. RemoteToyCount: how they take them)
     private readonly Random toyRandom = new();      // (the bone update's own)
 
@@ -136,21 +126,21 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
         pose = null;
         skeleton = null;
         var key = (actor, RemoteToySlots[kind]);
-        var prop = stands.Of(actor, RemoteToySlots[kind]);
-        if(prop == 0 && !stands.Loose() && !toyStandInsAsked.Contains(key)) {
+        var prop = models.Of(actor, RemoteToySlots[kind]);
+        if(prop == 0 && !models.Loose && !toyStandInsAsked.Contains(key)) {
             // (made one at a time, each once the one before is drawn: several made at once loaded each other's models - a
             // whole leash drawn for each toy, the phone drawn as a plug)
             var now = clock.Elapsed.TotalSeconds;
-            toyStandInsAsked.RemoveWhere(k => stands.Of(k.Actor, k.Slot) != 0 || now - toyStandInAskedAt > 5);
-            if(toyStandInsAsked.Count > 0 || stands.PhoneComing() || now - toyStandInAskedAt < 0.5) return 0;
+            toyStandInsAsked.RemoveWhere(k => models.Of(k.Actor, k.Slot) != 0 || now - toyStandInAskedAt > 5);
+            if(toyStandInsAsked.Count > 0 || phoneComing() || now - toyStandInAskedAt < 0.5) return 0;
             toyStandInsAsked.Add(key);
             toyStandInAskedAt = now;
         }
-        stands.Want(actor, RemoteToySlots[kind], look);
+        models.Want(actor, RemoteToySlots[kind], look);
         if(prop == 0) return 0;
         pose = MinionPose(prop, out skeleton);
         if(pose == null || skeleton == null) return 0;
-        stands.Show(prop, actor, RemoteToySlots[kind]);
+        models.Show(prop, actor, RemoteToySlots[kind]);
         return prop;
     }
 

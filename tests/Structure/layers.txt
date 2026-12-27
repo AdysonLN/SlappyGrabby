@@ -607,6 +607,7 @@
   PropFlash
   PropFlights
   PropGhost
+  PropGround
   PropHands
   PropHeads
   PropKeys
@@ -780,7 +781,6 @@
   ToySent
   ToysOnBodies
   ToySource
-  ToyStands
   ToyStroke
   Tube
   Tumble
@@ -812,7 +812,6 @@
   FaceFacts.cs
   Forward/Names.cs
   Forward/Perf.cs
-  Forward/PropModels.cs
   IdleFace.cs
   Interaction.cs
   LeadSwap.cs
@@ -835,7 +834,6 @@
   PropsMade.cs
   RemoteToy.cs
   RpAtTheBar.cs
-  RpMore.cs
   RpPhone.cs
   SelfieStick.cs
   SurfaceHands.cs

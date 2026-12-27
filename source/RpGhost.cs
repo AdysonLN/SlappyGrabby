@@ -132,7 +132,7 @@ internal sealed partial class PropHandles {
         var mouse = RpPlaceMouse();
         if(mouse.Cancel || ImGui.IsKeyPressed(ImGuiKey.Escape)) { placedProps.StopPlacing(); propDoings.Say(string.Empty); propGhost.Drop(); return; }
         if(!mouse.Over) { propGhost.Drop(); return; }
-        if(io.KeyShift && RpThrowAim(me, p, mouse.Click)) return;   // (thrown there instead: RpTumble.cs)
+        if(io.KeyShift && throwing.RpThrowAim(me, p, mouse.Click)) return;   // (thrown there instead: RpTumble.cs)
         var rpPlaceYaw = placedProps.TurnBy(mouse.Wheel * 15 * MathF.PI / 180);
         mouseOwner.BlockGrab();
         if(!Root(me, out var rootAt, out _, out _)) return;

@@ -15,7 +15,6 @@ internal sealed class ToyPosing {
         internal required Func<nint, int> PhoneSideOf { get; init; }
         internal required Func<nint, int, (float Weight, Vector3 WristOwn, Vector3 Fingers, Vector3 Palm)?> FromProp { get; init; }
         internal required Func<nint, int, float?> PropWeight { get; init; }
-        internal required Action<nint, nint, nint> ShowStandIn { get; init; }
         internal required Func<Body, nint, int, hkQsTransformf, hkQsTransformf> StartAfterHands { get; init; }
         internal required Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberAfterHands { get; init; }
         internal required Func<double> RpClock { get; init; }
@@ -411,7 +410,7 @@ internal sealed class ToyPosing {
         if(prop == 0) return false;
         var standPose = MinionPose(prop, out var skeleton);
         if(standPose == null || skeleton == null) return true;
-        others.ShowStandIn(prop, actor, slot);
+        models.Show(prop, actor, slot);
         PlaceStandIn(prop, skeleton, baseAt, 2f);
         var root = skeleton->Transform;
         var standAt = (Vector3)root.Position;

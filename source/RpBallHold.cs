@@ -70,7 +70,7 @@ internal sealed partial class BallGame {
         if(p.Side == null) { rpBallAir.Remove(p.Id); return; }
         if(!rpBallAir.TryGetValue(p.Id, out var air)) rpBallAir[p.Id] = air = new BallAir();
         var r = p.Rig.Ball.Length > 0 ? p.Rig.Ball[0] * p.Size : .1f;
-        float? floor = p.AirAt > 0 && RpUnder(item, at with { Y = at.Y - .1f }) is > -1e5f and var ground ? ground : null;
+        float? floor = p.AirAt > 0 && item.Ground.Under(at with { Y = at.Y - .1f }) is > -1e5f and var ground ? ground : null;
         // (where it left the hand goes along with whoever's it is: walking, running, turning, it's under their hand all the way down, not where that was)
         if(Root((nint)p.Owner, out var stands, out var faces, out _)) {
             var known = air.Seen != 0 && renderFrame - air.Seen <= 2; var goes = known && dt > 1e-4f ? ((stands - air.Root.At) with { Y = 0 }) / dt : Vector3.Zero; if(goes.Length() > 14) goes = Vector3.Zero;
