@@ -40,7 +40,7 @@ internal static class ArmSync {
             text.Append(",\"na\":"); arm.Write(text);
             if(hold.Arm.Meet != default) text.Append(",\"nm\":[").Append(F(hold.Arm.Meet.X)).Append(',').Append(F(hold.Arm.Meet.Y)).Append(',').Append(F(hold.Arm.Meet.Z)).Append(']');   // (your other arm come to meet it: ArmMeet.cs)
         }
-        if(hold is { Arm.Grasp: true, Arm.GraspTold: { } grasp }) { text.Append(",\"ng\":"); grasp.Write(text); }   // (a hand DPS held by its grasp: HandGrasp.cs)
+        if(hold.Arm.GraspTold is { } grasp && (hold.Arm.Grasp == true || grasp == ToldGrasp.Waiting)) { text.Append(",\"ng\":"); grasp.Write(text); }   // (a hand DPS by its grasp: HandGrasp.cs)
     }
 
     internal static (ToldArm? Arm, Vector3 Meet, ToldGrasp? Grasp) Read(JsonElement hold) =>

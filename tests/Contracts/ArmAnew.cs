@@ -60,6 +60,18 @@ internal static class ArmAnew {
             return (next, prepared, (GraspTube)Of(prepared, "Tube")!, prepared.GetType().GetMethod("Show", Headless.Any)!.CreateDelegate<ShowGrasp>(prepared));
         }
         var (hold, hand, tube, show) = Take();
+        object? Sent(object one, int count) {
+            var sync = Headless.Kind("ArmSync")!;
+            var text = new StringBuilder("{\"s\":1");
+            sync.GetMethod("Write", Headless.Any)!.Invoke(null, [text, one]);
+            using var sent = JsonDocument.Parse(text.Append('}').ToString());
+            var size = sent.RootElement.TryGetProperty("ng", out var numbers) ? numbers.GetArrayLength() : -1;
+            if(size != count) wrong.Add($"sent ng of length {size}, expected {count}");
+            var read = sync.GetMethod("Read", Headless.Any)!.Invoke(null, [sent.RootElement])!;
+            return Of(read, "Item3");
+        }
+        var waiting = Sent(hold, 0);
+        if(waiting == null || waiting != Headless.HandValue(hold, "GraspTold")) wrong.Add("the pair missed the wait for a grip");
         var frame = rigs[Side].Read(rest, Matrix4x4.Identity);
         var wrist = Array.FindIndex(body.Bones.ToArray(), b => b.Name == "j_te_r");
         ArmProgress Draw(float at = .45f, float away = 0, bool missing = false, float dt = 1 / 60f, Vector3 facing = default) {
@@ -95,11 +107,8 @@ internal static class ArmAnew {
             var contact = value.Hold;
             var (centre, axis, _) = tube.At(.45f);
             // A pair has just the bones and the last message while the stroke runs on here.
-            var message = new StringBuilder("{\"ng\":");
-            Do(words, "Write", message);
-            using var json = JsonDocument.Parse(message.Append('}').ToString());
-            var read = words.GetType().GetMethod("Read", Headless.Any)!.Invoke(null, [json.RootElement]);
-            var pair = Headless.New("HandHold", ("Stroking", true), ("GraspTold", read));
+            var read = Sent(hold, 24);
+            var pair = Headless.New("HandHold", ("Stroking", true), ("GraspTold", waiting));
             var rig = new ArmRig(new BodyData(body.Bones.ToArray(), [], [], [], []), false);
             var theirs = rig.Read(rest, Matrix4x4.Identity);
             var side = Headless.New("ToldSide", ("rig", rig));
@@ -122,6 +131,11 @@ internal static class ArmAnew {
                 rest.CopyTo(copy, 0);
                 return draw(missing ? default : theirs, copy, Matrix4x4.Identity, at, default, 0, 0, 1 / 60f, 250);
             }
+            // Until the next message nothing reaches, even when the ordinary blend has advanced.
+            Headless.Set(pair, "Weight", 1f);
+            if(Pair() != ArmProgress.Moving || !copy.AsSpan().SequenceEqual(rest) || Headless.HandValue(pair, "Weight") is not 0f)
+                wrong.Add("the pair started a plain reach before the grip arrived");
+            Headless.Set(pair, "GraspTold", read);
             if(Pair() != ArmProgress.Moving) wrong.Add("the pair skipped the reach");
             for(var i = 0; i < 240 && Pair() != ArmProgress.There; i++) { }
             if(Vector3.Distance(Vector3.Transform(contact, copy[wrist]), Vector3.Transform(contact, model[wrist])) > .001f)
@@ -132,8 +146,10 @@ internal static class ArmAnew {
             if(bytes != 0) wrong.Add($"{bytes} bytes in a second of a told grasp");
             // Same words, another hold on that side. The wrist starts near the old grip, far from the animation.
             copy.CopyTo(last, 0);
-            pair = Headless.New("HandHold", ("Stroking", true), ("GraspTold", read));
+            pair = Headless.New("HandHold", ("Stroking", true), ("GraspTold", waiting));
             draw = Receive(pair);
+            if(Pair() != ArmProgress.Moving || !copy.AsSpan().SequenceEqual(last)) wrong.Add("the pair dropped the arm while waiting for the next grip");
+            Headless.Set(pair, "GraspTold", read);
             var over = Pair(.65f);
             if(Vector3.Distance(copy[wrist].Translation, last[wrist].Translation) > .03f) wrong.Add("the pair's new hold jumped back to the animation");
             for(var i = 0; i < 240 && over != ArmProgress.There; i++) over = Pair(.65f);
@@ -175,6 +191,7 @@ internal static class ArmAnew {
         for(var i = 0; i < 10 && Headless.HandValue(hold, "Grasp") is not false; i++) Draw(away: 1);
         if(Of(hand, "State") is not ArmState.Refused || Headless.HandValue(hold, "Grasp") is not false || Of(hand, "GoingPlain") is not false || !model.AsSpan().SequenceEqual(rest))
             wrong.Add("a first refusal moved the arm");
+        if(Sent(hold, -1) != null) wrong.Add("a refusal left the pair waiting");
 
         // The plain arm differs from both the animation and the measured hold.
         var plain = (Matrix4x4[])rest.Clone();
@@ -224,7 +241,7 @@ internal static class ArmAnew {
         h.Call("BoneUpdate");
         (hold, hand, tube, show) = Take(again: hold);
         var again = Draw();
-        if(!model.AsSpan().SequenceEqual(rest) || Headless.HandValue(hold, "GraspTold") != null) wrong.Add("replayed the arm from before a missed frame");
+        if(!model.AsSpan().SequenceEqual(rest) || Headless.HandValue(hold, "GraspTold") != waiting) wrong.Add("replayed the arm from before a missed frame");
         for(var i = 0; i < 240 && again != ArmProgress.There; i++) again = Draw();
         if(again != ArmProgress.There || Headless.HandValue(hold, "Grasp") is not true) wrong.Add("never reached again after a missed frame");
 
@@ -284,11 +301,11 @@ internal static class ArmAnew {
         (hold, hand, tube, show) = Take(finger: true);
         rest.CopyTo(model, 0);
         if(show(frame, Matrix4x4.Identity, false, 0, default, opening, .02f, .027f, 1 / 60f) != ArmProgress.Moving ||
-           !model.AsSpan().SequenceEqual(last) || Headless.HandValue(hold, "GraspTold") != null)
+           !model.AsSpan().SequenceEqual(last) || Headless.HandValue(hold, "GraspTold") != waiting)
             wrong.Add("lost the arm or kept the shaft's grip while looking for an opening");
         Finger(hold, dt => show(frame, Matrix4x4.Identity, false, 0, default, opening, .02f, .027f, dt), "own finger");
         model.CopyTo(last, 0);   // (one frame on the way home)
-        if(Headless.HandValue(hold, "GraspTold") is { } fingerWords) {
+        if(Sent(hold, 23) is { } fingerWords) {
             var pair = Headless.New("HandHold", ("Finger", true), ("GraspTold", fingerWords));
             var received = Headless.New("ToldGrip", ("hold", pair), ("rig", rigs[Side]));
             var draw = received.GetType().GetMethod("Show", Headless.Any)!.CreateDelegate<ShowTold>(received);
@@ -315,19 +332,12 @@ internal static class ArmAnew {
         bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         if(bytes != 0) wrong.Add($"{bytes} bytes changing grip");
         if(!replaced) wrong.Add("the buried grip wasn't replaced while held");
+        else if(Sent(hold, 24) is not { } grip) wrong.Add("missing grip or share");
         else {
-            var sync = Headless.Kind("ArmSync")!;
-            var text = new StringBuilder("{\"s\":1");
-            sync.GetMethod("Write", Headless.Any)!.Invoke(null, [text, hold]);
-            using var sent = JsonDocument.Parse(text.Append('}').ToString());
-            var read = sync.GetMethod("Read", Headless.Any)!.Invoke(null, [sent.RootElement])!;
-            if(Of(read, "Item3") is not { } grip || sent.RootElement.GetProperty("ng").GetArrayLength() != 24) wrong.Add("missing grip or share");
-            else {
-                var told = (GraspTold)Of(grip, "Value")!;
-                var arm = ArmGrasp.Build(rigs[Side], frame, tube, grasp.Along, told);
-                if(!arm.Reaches || MathF.Abs(told.Along - grasp.Along) > .0001f || Vector3.Distance(arm.Joints(frame).Elbow, grasp.Pose.Joints(frame).Elbow) > .001f)
-                    wrong.Add("the pair didn't get the replacement grip");
-            }
+            var told = (GraspTold)Of(grip, "Value")!;
+            var arm = ArmGrasp.Build(rigs[Side], frame, tube, grasp.Along, told);
+            if(!arm.Reaches || MathF.Abs(told.Along - grasp.Along) > .0001f || Vector3.Distance(arm.Joints(frame).Elbow, grasp.Pose.Joints(frame).Elbow) > .001f)
+                wrong.Add("the pair didn't get the replacement grip");
         }
         var people = (System.Collections.IDictionary)h.Get("arms.toldPeople")!;
         people[(nint)1] = Headless.New("ToldPerson");
