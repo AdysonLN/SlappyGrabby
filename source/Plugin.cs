@@ -288,6 +288,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly EmoteRecorder emoteRecorder;
     private readonly FaceRecorder faceRecorder;
     private readonly FaceCapture capturedFaces;
+    private readonly IdleWearers idleWearers;
+    private readonly FaceReasons faceReasons;
     private readonly FaceCaptureWindow faceCaptureWindow;
     private readonly ClimaxCapture climaxCapture;
     private readonly ExpressionCapture expressionCapture;
@@ -807,6 +809,10 @@ public sealed partial class Plugin : IDalamudPlugin {
                 () => new(phoneCam, myArmKnown, myLiveOffset, phoneOffset, myPhoneUp, phoneFovNow)),
             new(handFrame.StartAfterHands, handFrame.RememberAfterHands, Lowered), signEdits,
             (who, side) => leashArms.Fist(who, side) || leashArms.Carrying(who), balloons.Dangles, LiveHands.HandsOffBeyond, selfieSignArms);
+        idleWearers = new IdleWearers(mainConfig, scene, actorSettings, heldFaces, capturedFaces, phoneCrowd, signs, pairEmotes, props, propFaces, tipsiness, ledAnimation,
+            remotes, RemoteFor, () => phoneUp);
+        faceReasons = new FaceReasons(mainConfig, scene, actorSettings, faces, idleWearers, drool, voices, climaxes, dpsFingers, grabbedBreasts, testToy, toyPosing, toyRemote,
+            propFaces, phoneCrowd, crowdLooks, handFrame, RemoteFor, new(() => phoneUp && phoneCam == 0, RemoteHeldShown));
         signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, width => optionsWindow.EmoteSwitch(ref mainConfig.PairEmotes, width), IsDev, Save,
             new(() => quickDrag != null, QuickDragSource), signEdits);
         windows.AddWindow(signsWindow);

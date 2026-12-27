@@ -222,7 +222,7 @@ public sealed partial class Plugin {
                 new("trace: finger-follow", () => headWatch.Trace("finger-follow")),
                 new("expression capture", expressionCapture.Capture),   // (dev: your face as posed, taken before ours goes on it)
                 new("face capture", capturedFaces.Frame),       // (dev: /slappy face capture - the game's expressions, one after another, named)
-                new("faces", ApplyFaceMoods),
+                new("faces", faceReasons.Apply),
                 new("hair", hairFalls.HairEnd),              // (the heads as posed: their hair hung from them)
                 new("trace: faces", () => headWatch.Trace("faces")),
                 new("mouth", openMouths.Apply),
@@ -267,7 +267,7 @@ public sealed partial class Plugin {
             // (after the game's own part: the faces and mouths as drawn - Customize+ and all - before anything's taken away)
             Drawn: List(CrashNote.Phase.Bones, false,
                 new("soft spacing as drawn", shafts.SoftSpacingAsDrawn, shafts.SoftSpacingOver),
-                new("faces as drawn", RecordFacesDrawn, ForgetFacesDrawn),
+                new("faces as drawn", () => { faces.Record(); PosedBones.Drawn(); }, () => { faces.ForgetDrawn(); PosedBones.ForgetDrawn(); }),
                 new("prop hands as drawn", () => { propHands.RecordRpHeads(); propHands.RecordRpHands(); }),
                 new("handle ghost", () => {
                     try { overlay.Follow(); } catch(Exception ex) { Ghosts.OverlayFollowFailed(ex); }

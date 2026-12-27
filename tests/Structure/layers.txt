@@ -376,6 +376,7 @@
   FacePoseExport
   FacePoses
   FacePreview
+  FaceReasons
   FaceRecorder
   FaceRegion
   Faces
@@ -459,6 +460,7 @@
   IdleFaces
   IdleLids
   IdlePose
+  IdleWearers
   IPropConsent
   Jets
   Jiggles
@@ -787,7 +789,6 @@
 4 Features, not yet:
   ArmAnswers.cs
   Doings.cs
-  FaceFacts.cs
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs

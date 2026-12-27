@@ -58,10 +58,16 @@ internal record struct FaceFacts {
     public readonly bool InDps => Giving || Taking;
 }
 
-// What everybody's face goes by, found out in one place, once a frame.
-public sealed partial class Plugin {
+/// <summary>What everybody's face goes by, found out in one place, once a frame.</summary>
+internal sealed class FaceReasons(Settings config, Scene scene, ActorSettings actorSettings, Faces faces, IdleWearers idle, Drool drool, Voices voices,
+    Climaxes climaxes, DpsFingers dpsFingers, GrabbedBreasts grabbedBreasts, TestToy testToy, ToyPosing toyPosing, ToyRemote toyRemote, PropFaces propFaces,
+    PhoneCrowd phoneCrowd, CrowdLooks crowdLooks, HandFrame handFrame, Func<nint, RemotePlayer?> RemoteFor, FaceReasons.Phones phone) {
+    /// <param name="Selfie">Yours is up, for a selfie.</param>
+    /// <param name="Held">How a pair has theirs up, as far as it's shown.</param>
+    internal readonly record struct Phones(Func<bool> Selfie, Func<nint, PhonePose?> Held);
+
     /// <summary>(The bone update, before the mouth's) the faces: what's so of everybody, and worn.</summary>
-    private void ApplyFaceMoods() {
+    internal void Apply() {
         var picking = drool.BeginDroolPickFrame();
         using var lent = Spare.Map(out Dictionary<nint, FaceFacts> facts);
         if(config.Enabled) {
@@ -72,7 +78,7 @@ public sealed partial class Plugin {
                 f.Buzzed |= !f.InDps;
                 f.Taking = true;
             }
-            MayWearIdle(facts);
+            idle.MayWear(facts);
         }
         foreach(var (who, _) in faces) FactsOf(facts, who);
         if(picking is { } pick) FactsOf(facts, pick.Actor);
@@ -80,11 +86,7 @@ public sealed partial class Plugin {
         faces.Step(facts, picking);
     }
 
-    /// <summary>(Render, after the game's own - every plugin done with the bones) the bones as they're drawn.</summary>
-    private void RecordFacesDrawn() { faces.Record(); PosedBones.Drawn(); }
-    private void ForgetFacesDrawn() { faces.ForgetDrawn(); PosedBones.ForgetDrawn(); }
-
-    private static ref FaceFacts FactsOf(Dictionary<nint, FaceFacts> facts, nint who) => ref CollectionsMarshal.GetValueRefOrAddDefault(facts, who, out _);
+    internal static ref FaceFacts FactsOf(Dictionary<nint, FaceFacts> facts, nint who) => ref CollectionsMarshal.GetValueRefOrAddDefault(facts, who, out _);
 
     /// <summary>Who gives and who takes, whatever it is.</summary>
     private void FaceRoles(Dictionary<nint, FaceFacts> facts) {
@@ -115,18 +117,6 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>Everyone who might have an idle face on.</summary>
-    private void MayWearIdle(Dictionary<nint, FaceFacts> facts) {
-        if(SelfActor() is { } me) FactsOf(facts, me.Address).MayDemo = !SelfLalafell && !DrawnLalafell(me.Address);
-        if(pairEmotes.CurrentDuo?.Preview is { } preview && pairEmotes.PreviewActorReady(preview.Actor)) Look(preview.Actor.Address);
-        foreach(var remote in remotes.Values) Look(remote.Owner);
-        foreach(var one in phoneCrowd.Looking) if(one.Given) Look(one.Who);
-        if(props.Scene is { } said) foreach(var cue in said.Faces) Look((nint)cue.Actor);
-        foreach(var who in tipsiness.Everyone) Look(who);
-
-        void Look(nint who) { if(who != 0) FactsOf(facts, who); }
-    }
-
     /// <summary>The rest of what's so of one of them.</summary>
     private unsafe void FillFacts(nint who, ref FaceFacts f) {
         if(!ObjectAlive(who)) return;
@@ -136,87 +126,29 @@ public sealed partial class Plugin {
         f.Dps = FaceSettingsOf(who);
         f.Over = propFaces.FaceOver(who);
         f.Kissing = scene.Kisses.Lips(who);
-        f.Idle = IdleFaceFor(who);
+        f.Idle = idle.Of(who);
         if(f.InDps && !f.Lalafell) {
-            var (reactive, inEmotes) = (f.Dps.On, IdleFaceThroughEmotes(who));
+            var (reactive, inEmotes) = (f.Dps.On, idle.ThroughEmotes(who));
             // (a pair's: only the switch turned off is told. Else it may be on, or theirs a version that doesn't know it - as ever, then: the DPS's)
             if(inEmotes && SelfActor()?.Address != who && phoneCrowd.FaceOf(who) == null && RemoteFor(who) != null) (reactive, inEmotes) = (true, false);
             if(!IdleFaces.ChosenWorn(true, reactive, f.Idle is { Chosen: true }, inEmotes, f.Mouth)) f.Idle = null;
         }
-        f.GivesWay = f.Idle != null && !IdleFaceThroughEmotes(who) && !JustIdling(who);
+        f.GivesWay = f.Idle != null && !idle.ThroughEmotes(who) && !idle.JustIdling(who);
         var you = SelfActor()?.Address == who;
-        f.Selfie = you && phoneUp && phoneCam == 0;
+        f.Selfie = you && phone.Selfie();
         // (a selfie - yours, or a pair's: on the camera. Looking at your camera, as you told them: on that)
-        f.Lens = (you ? f.Selfie && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes : RemoteFor(who) is { Phone.PhoneUp: true } && RemoteHeldShown(who) is { Look: true, Eyes: true }) ? 1
+        f.Lens = (you ? f.Selfie && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes : RemoteFor(who) is { Phone.PhoneUp: true } && phone.Held(who) is { Look: true, Eyes: true }) ? 1
             : crowdLooks.Weight(who);
         // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
         f.Targets = you ? handFrame.SelfTargeting && !Client.IsGPosing : (ulong)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who)->TargetId is not (0 or 0xE0000000UL);
     }
 
     private FaceChoice FaceSettingsOf(nint actor) {
-        if(!MineFor(actor) && StyleFor(actor) is { } remote) {
+        if(!actorSettings.Mine(actor) && actorSettings.StyleOf(actor) is { } remote) {
             var tongue = new Vector2(TongueTurn(remote.Expression.FaceTongueLift), TongueTurn(remote.Expression.FaceTongueSide));
             return remote.Expression.Faces is { } f ? new(f.On, f.Strength, f.Style, f.Tongue, f.GiverStyle, f.GiverTongue, f.Drool, tongue) : default(FaceChoice) with { TongueSet = tongue };
         }
-        var s = mainConfig;
+        var s = config;
         return new(s.FacesOn, s.FaceStrength, s.FaceStyle, s.FaceTongue, s.FaceGiverStyle, s.FaceGiverTongue, s.FaceDrool, new(TongueTurn(s.FaceTongueLift), TongueTurn(s.FaceTongueSide)));
-    }
-
-    /// <summary>The idle face this actor wears now, if any: yours, or a pair's as they sent it.</summary>
-    private WornIdle? IdleFaceFor(nint actor) {
-        if(!config.Enabled || actor == 0) return null;
-        WornIdle face;
-        if(SelfActor() is { } me && me.Address == actor) {
-            if(phoneUp && heldFaces.Mine != 0) return null;
-            if(capturedFaces.Running) return null;   // (the game's own face being written down: FaceCapture.cs)
-            var c = mainConfig;
-            face = new(c.IdleFace, c.IdleFaceStrength, c.IdleFaceTongue, c.IdleFaceDrool,
-                c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleMouthStrength),
-                c.IdleFaceLinked ? ClampIdleStrength(c.IdleFaceStrength) : MouthStrength(c.IdleCheekStrength),
-                CombinedMouth(c), default);
-        } else if(phoneCrowd.FaceOf(actor) is { } given) {
-            var strong = ClampIdleStrength(given.Strength);   // (one you gave them for the shot: PhoneCrowdUi.cs)
-            face = new(given.Face, strong, given.Tongue, given.Drool, given.Linked ? strong : MouthStrength(given.MouthStrength),
-                given.Linked ? strong : MouthStrength(given.CheekStrength), CombinedMouth(given.Combine, given.Face, given.Mouth), default);
-        } else if(RemoteFor(actor) is { } remote) {
-            if(remote.Phone.PhoneUp && remote.Expression.Face != 0) return null;
-            var its = remote.Expression.IdleFace ?? default;
-            face = new(its.Style, its.Strength, its.Tongue, its.Drool, its.Mouth, its.Cheeks, its.MouthStyle, default);
-        } else if(ownActors.Is(actor) || signs.HasSignArm(actor, 0) || signs.HasSignArm(actor, 1) || propFaces.FaceOf(actor) != null || tipsiness.LidsOf(actor) >= .02f || tipsiness.LevelOf(actor).Wired > .02f) {
-            face = new(0, 0, false, false, 0, 0, -1, default);
-        } else return null;
-        var tongue = IdleTongueOf(actor);
-        if(signs.MatchingLook(actor) is var match && match > 0) return new(match, 1f, false, false, 1f, 1f, -1, default, tongue);
-        var sign = tipsiness.FaceOf(actor, propFaces.FaceFor(actor) ?? signs.SignFaceFor(actor));
-        if(IdleLookFor(face.Style) == null && face.MouthStyle <= 0)
-            return sign.Weight > 0 ? new(0, 1f, false, false, 1f, 1f, -1, sign, tongue) : null;
-        return face with { Strength = ClampIdleStrength(face.Strength), Sign = sign, TongueSet = tongue, Chosen = true };
-    }
-
-    private Vector2 IdleTongueOf(nint actor) {
-        if(phoneCrowd.FaceOf(actor) is { } given) return new(TongueTurn(given.TongueLift), TongueTurn(given.TongueSide));
-        if(!MineFor(actor) && StyleFor(actor) is { } remote) return new(TongueTurn(remote.Expression.IdleTongueLift), TongueTurn(remote.Expression.IdleTongueSide));
-        return new(TongueTurn(mainConfig.IdleFaceTongueLift), TongueTurn(mainConfig.IdleFaceTongueSide));
-    }
-
-    /// <summary>Yours as set (the phone out: always); a pair's as they say; anyone else's: over it, as ever.</summary>
-    private bool IdleFaceThroughEmotes(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? phoneUp || mainConfig.IdleFaceInEmotes : phoneCrowd.FaceOf(actor) != null || RemoteFor(actor) is not { } remote || remote.Expression.IdleFaceInEmotes;
-
-    /// <summary>Just standing or sitting there - its idle (any of them), a sit - with nothing played on top: an idle's
-    /// own look is no expression to give way to.</summary>
-    private unsafe bool JustIdling(nint actor) {
-        try {
-            var character = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor;
-            var mode = character->Mode;
-            var sitting = mode == FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.InPositionLoop;
-            if(!sitting && mode != FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.Normal) return false;
-            var ids = character->Timeline.TimelineSequencer.TimelineIds;
-            // (an emote on top - the upper body's, an expression's: not just idling)
-            for(var slot = 1; slot < ids.Length; slot++) if(ids[slot] != 0) return false;
-            if(sitting || ids[0] == 0) return true;
-            var key = ledAnimation.TimelineKey(ids[0]);
-            return key.Length == 0 || key.Contains("idle", StringComparison.OrdinalIgnoreCase) || key.Contains("pose", StringComparison.OrdinalIgnoreCase);
-        } catch(Exception) { return false; }
     }
 }
