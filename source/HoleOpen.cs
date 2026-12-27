@@ -168,13 +168,14 @@ internal sealed class OpenHoles(ActorSettings whose, Scene scene, HoleFits fits)
             if(!on || strength <= 0.001f || FarFromCamera(key.Actor)) continue;
             // (nothing in it any more: back to as set as it closes - not at once)
             h.Fit = inUse ? fits.Of(key, h.Open) : h.Fit + (1f - h.Fit) * (1 - MathF.Exp(-dt * 4f));
-            try { PoseHole(key.Actor, key.Which, SmoothStep(Math.Clamp(h.Open, 0f, 1f)) * Math.Clamp(strength, 0f, 2f) * h.Fit, Math.Clamp((h.Girth - 1.2f) / 0.8f, 0f, 1f)); }
+            var set = SmoothStep(Math.Clamp(h.Open, 0f, 1f)) * Math.Clamp(strength, 0f, 2f);
+            try { PoseHole(key.Actor, key.Which, set * h.Fit, set * MathF.Min(h.Fit, HoleFits.MostGrown), Math.Clamp((h.Girth - 1.2f) / 0.8f, 0f, 1f)); }
             catch(Exception ex) { Log.Warning($"[hole] {ex}"); }
         }
         if(gone != null) foreach(var key in gone) states.Remove(key);
     }
 
-    private unsafe void PoseHole(nint actor, int which, float amount, float thick) {
+    private unsafe void PoseHole(nint actor, int which, float amount, float grown, float thick) {
         if(amount < 0.002f) return;
         MeasuredBodies.Opened(actor);   // (its measured spot stays as it was closed)
         var pose = Pose(actor, out _);
@@ -196,7 +197,7 @@ internal sealed class OpenHoles(ActorSettings whose, Scene scene, HoleFits fits)
             if(i < 0 || i >= count || !PosedBones.PutBack(pose, i, out var s)) continue;
             // (the shape: part of the way round a usual one, all the way round a thick one - as much as it's open)
             var move = Vector3.Lerp(smallMove, bigMove, thick) * amount;
-            var grow = 1f + (smallScale + (bigScale - smallScale) * thick - 1f) * amount;
+            var grow = 1f + (smallScale + (bigScale - smallScale) * thick - 1f) * grown;
             var local = new Vector3((float)(o[0, 0] * move.X + o[0, 1] * move.Y + o[0, 2] * move.Z), (float)(o[1, 0] * move.X + o[1, 1] * move.Y + o[1, 2] * move.Z),
                 (float)(o[2, 0] * move.X + o[2, 1] * move.Y + o[2, 2] * move.Z)) * fit.Big;
             var by = Vector3.Transform(local * hipScale, hipTurn);

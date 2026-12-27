@@ -12,6 +12,11 @@ internal sealed class HoleFits(Func<bool> on, MeasuredSpots measuredSpots, HoleF
     /// <summary>Where the points of a body's skin that are to be kept are now, and which they are.</summary>
     internal delegate bool SkinPoints(nint actor, SkinCloud cloud, List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> output, List<SkinVertex> which, Func<SkinVertex, bool> keep);
 
+    // (how much further than set it may open: the bones are moved that far, but grown only as far as MostGrown -
+    // past it they ballooned)
+    private const float Most = 4f;
+    internal const float MostGrown = 2.2f;
+
     private sealed class HoleFitted {
         public volatile float Radius;      // (how thick what's in it is, at the opening - m, half across; the bend's)
         public double Seen;                // (last in it)
@@ -61,7 +66,7 @@ internal sealed class HoleFits(Func<bool> on, MeasuredSpots measuredSpots, HoleF
                 if(!EdgeHalf(key.Actor, key.Which, out var half)) continue;
                 f.Half = half;
                 // (toward the shaft's own thickness there - a part of the way each time, so it settles, not hunts)
-                f.Fit = HandSeat.CorrectWidth(f.Fit, half, f.Radius, 0.45f, new(0.88f, 1.15f), new(0.5f, 2.2f), minimum: 0.004f);
+                f.Fit = HandSeat.CorrectWidth(f.Fit, half, f.Radius, 0.45f, new(0.88f, 1.15f), new(0.5f, Most), minimum: 0.004f);
                 if(LoggingOn && now - loggedAt > 1) {
                     loggedAt = now;
                     Log.Trace("hole fit", $"{(key.Which == 0 ? "pussy" : "anus")}: shaft {f.Radius * 200:0.0} cm across, opening {half * 200:0.0} cm - opens x{f.Fit:0.00} of its setting");
