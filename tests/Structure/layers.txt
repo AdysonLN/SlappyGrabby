@@ -384,6 +384,7 @@
   HandPlaceArm
   HandPoser
   HandPreview
+  HandPreviewPlan
   HandRelease
   HandSet
   HandSolve

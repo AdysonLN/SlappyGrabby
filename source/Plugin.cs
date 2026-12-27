@@ -29,6 +29,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly OverlayGate picture = new();
     private readonly Overlay overlay;
     internal GhostPicture Ghosts { get; }
+    private readonly HandPreviewPlan previewPlan = new();
     private readonly HandPreview handPreview;
     internal readonly SettingsWindow settingsWindow;
     private readonly OptionsWindow optionsWindow;
@@ -252,7 +253,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         perf = new Perf(mainConfig, graphics, PerfDoingNow, CountForPerf, SayPicks, () => (viewSize, warmNote));
         overlay = new Overlay(picture, () => GhostPicture.Drawing(mainConfig, picture), () => GhostPicture.Previews(mainConfig), () => perf.Measuring, graphics);
         Ghosts = new GhostPicture(mainConfig, picture, overlay, () => frameLists != null);
-        handPreview = new HandPreview(config, perf, Ghosts, overlay, picture, previewMeshes, SkinTarget);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
         companions = new Companions(ownObjects, () => config.NpcsThroughTeleports, LocalOne, BalloonFloatsOff, new() {
             SelfSwim = SelfSwim, MovementTimeline = MovementTimeline, HeldByMe = HeldByMe, At = LedAt,
@@ -321,6 +321,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         placedHands = new PlacedHands(this);
         handPoser = new HandPoser(this, holds, holdPoses, arms, skinNow, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, testToy, null);
         ghostPoser = new HandPoser(this, holds, holdPoses, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, testToy, new MeasuredGlance());
+        handPreview = new HandPreview(config, perf, Ghosts, overlay, picture, arms, ghostSkin, ghostPoser, previewPlan,
+            SkinTarget, TryPlanHands, NewPlannedHold, who => SelfActor() is { } self && self.Address == who ? self :
+                actorHandsObject is { } actor && actor.Address == who ? actor : null, () => previewLandingCloud = null);
         spotShifts = new SpotShifts(() => config.MeasuredSpots, holeSpots, measuredSpots);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, myDps, new((who, ident, which, bottom) => DpsBegin(who, ident, which, bottom), DpsMakeWay, HardAtOnce), animByOther, Who);
         animationSync = new AnimationSync(mainConfig, syncPeers, remotes, new() {

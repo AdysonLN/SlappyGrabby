@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -103,9 +104,45 @@ internal sealed class HandPreviewMeshes {
     }
 }
 
+// The same planner chooses the hands for a grab. Only a preview can reuse its plan on the next try.
+internal sealed class HandPreviewPlan {
+    private readonly List<Target> targets = new(2);
+    private readonly int[][] sides = [new int[1], new int[2]];
+    private readonly float[][] looseAt = [new float[1], new float[2]];
+    private int triedSides;
+    private readonly Holds.Slots attempt = new();
+
+    internal void BeginPass() => triedSides = 0;
+
+    internal (List<Target> Targets, int[] Sides, float[] LooseAt) Start(bool pair) {
+        targets.Clear();
+        var index = pair ? 1 : 0;
+        return (targets, sides[index], looseAt[index]);
+    }
+
+    internal bool TrySide(int bit) {
+        if((triedSides & bit) != 0) return false;
+        triedSides |= bit;
+        return true;
+    }
+
+    internal Holds.Slots BeginAttempt() {
+        attempt.Clear();
+        return attempt;
+    }
+
+    // Posing can drop a hand before the other one lands.
+    internal bool Paired => attempt[0] != null && attempt[1] != null;
+}
+
 internal sealed partial class HandPreview(Settings config, Perf perf, GhostPicture ghostPicture, Overlay overlay, OverlayGate picture,
-    HandPreviewMeshes previewMeshes, HandPreview.FindSkinTarget SkinTarget) {
+    Arms arms, SkinNow ghostSkin, HandPoser ghostPoser, HandPreviewPlan previewPlan, HandPreview.FindSkinTarget SkinTarget,
+    HandPreview.PlanHands TryPlanHands, HandPreview.MakeHold NewPlannedHold, Func<nint, IGameObject?> previewActor, Action forgetLanding) {
     internal delegate bool FindSkinTarget(nint actor, int vertex, out Target target);
+    internal delegate bool PlanHands(IGameObject self, Target first, Target? second, int? onlySide, int clicked, float reachFactor,
+        bool preview, out (List<Target> Targets, int[] Sides, float[] LooseAt) plan, bool anyReach, Stance? stance);
+    internal delegate HandHold MakeHold(Target target, int side, float along, int clicked, bool mirrored, float weight, bool preview,
+        HandHold? continuing, SurfaceHit clickedHit);
 
     private readonly List<Target> hoverTargets = new();
     private readonly List<nint> hoverActors = new();
@@ -149,25 +186,18 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
     internal HandPreviewRequest? Request => Volatile.Read(ref handPreviewRequest);
     internal bool Showing => previewMeshes.Displayed != null && handPreviewOpacity > 0;
 
-    internal void Expire(HandPreviewRequest request) {
+    private void Expire(HandPreviewRequest request) {
         if(ReferenceEquals(Interlocked.CompareExchange(ref handPreviewRequest, null, request), request))
             previewMeshes.Publish(null);
     }
-}
 
-public sealed partial class Plugin {
     private readonly HandPreviewMeshes previewMeshes = new();
     private long handPreviewSolvedAt, handPreviewErrorAt;
     private double handPreviewSolveMs;
     private readonly HandHold?[] previewHolds = new HandHold?[2];
     // Scratch data stays on the bone update thread. Only the completed mesh is published.
     private hkQsTransformf[] previewTransforms = Array.Empty<hkQsTransformf>();
-    private readonly Holds.Slots previewAttempt = new();
     private readonly List<nint> previewFollowed = new();
-    private readonly List<Target> previewTargets = new(2);
-    private readonly int[][] previewSides = [new int[1], new int[2]];
-    private readonly float[][] previewLooseAt = [new float[1], new float[2]];
-    private int previewTriedSides;
 
     /// <summary>Where you'd stand to take it: facing the spot, on the side it faces, the grabbing shoulder an arm's
     /// easy reach from it (on their floor).</summary>
@@ -197,9 +227,7 @@ public sealed partial class Plugin {
         at.Y = theirs.Y;
         return new(request.Actor, at, turn);
     }
-}
 
-internal sealed partial class HandPreview {
     internal void Stop() {
         Volatile.Write(ref handPreviewRequest, null);
         ghostPicture.HideNativeGhost();
@@ -277,11 +305,9 @@ internal sealed partial class HandPreview {
         at = goal + (error + rate * dt) * decay;
         velocity = (velocity - rate * (response * dt)) * decay;
     }
-}
 
-public sealed partial class Plugin {
-    private void DrawHandPreviewRender() {
-        if(handPreview.Request == null) { arms.DropArmLooks(config.ClickTime); return; }
+    internal void DrawHandPreviewRender() {
+        if(Request == null) { arms.DropArmLooks(config.ClickTime); return; }
         try {
             SolveHandPreview();
         } catch(Exception ex) {
@@ -297,16 +323,14 @@ public sealed partial class Plugin {
 
     /// <summary>The ghost at a new spot, eased over from how it was drawn: its seat, the collarbone and the fingers' curl.
     /// Not its turn: the way it's in use is fallen back on where the arm comes straight at the skin (HandWay.OnSkin).</summary>
-    internal static void EaseGhostFrom(HandHold hold, HandHold before) {
+    private static void EaseGhostFrom(HandHold hold, HandHold before) {
         (hold.Spot.SeatLift, hold.Spot.SeatSlope) = (before.Spot.SeatLift, before.Spot.SeatSlope);
         hold.Arm.Put.EaseCollarFrom(before.Arm.Put);
         before.Arm.Curl.CopyTo(hold.Arm.Curl, 0);
         before.Arm.CurlGoal.CopyTo(hold.Arm.CurlGoal, 0);
         (hold.Ghost.PreviewWrappedAt, hold.Ghost.PreviewWrapContact) = (before.Ghost.PreviewWrappedAt, before.Ghost.PreviewWrapContact);
     }
-}
 
-internal sealed partial class HandPreview {
     /// <summary>Whoever the preview's hand is on, and whose it is: Customize+ measured on them as with a real hand on them - without, the preview was put on a
     /// body without it (or, after a hand, on one from another pose).</summary>
     internal void PreviewMeasures(List<nint> measured) {
@@ -314,14 +338,12 @@ internal sealed partial class HandPreview {
         if(!measured.Contains(request.Actor) && ObjectAlive(request.Actor)) measured.Add(request.Actor);
         if(!measured.Contains(request.Target.Actor) && ObjectAlive(request.Target.Actor)) measured.Add(request.Target.Actor);
     }
-}
 
-public sealed partial class Plugin {
     private unsafe void SolveHandPreview() {
         var now = Environment.TickCount64;
-        if(handPreview.Request is not { } request) return;
-        if(!config.ShowHandPreview || !Ghosts.PictureOn || now - request.At > 150) {
-            handPreview.Expire(request);
+        if(Request is not { } request) return;
+        if(!config.ShowHandPreview || !ghostPicture.PictureOn || now - request.At > 150) {
+            Expire(request);
             return;
         }
         // ArmGhostDue marks a new answer seen. Leave it for next time if every mesh is still in use.
@@ -334,18 +356,14 @@ public sealed partial class Plugin {
            !ObjectAlive(request.Actor) || !ObjectAlive(request.Target.Actor) || request.Partner is { } other && !ObjectAlive(other.Actor)) return;
         var step = Math.Clamp((now - handPreviewSolvedAt) * 0.001f, 0.016f, 0.1f);
         handPreviewSolvedAt = now;
-        using var time = Time("preview: IK");
+        using var time = perf.Time("preview: IK");
         var started = Stopwatch.GetTimestamp();
         var source = Pose(request.Actor, out _);
         if(source == null || source->ModelInSync == 0) return;
         var count = source->ModelPose.Length;
         if(count <= 0 || count > 4096) return;
 
-        var self = SelfActor();
-        if(self?.Address != request.Actor) {
-            if(actorHandsObject is not { } actor || actor.Address != request.Actor) return;
-            self = actor;
-        }
+        if(previewActor(request.Actor) is not { } self) return;
         if(previewTransforms.Length < count) previewTransforms = new hkQsTransformf[count];
         var copy = previewTransforms;
         var followed = previewFollowed;
@@ -359,16 +377,15 @@ public sealed partial class Plugin {
             var scratch = *source;
             scratch.ModelPose.Data = storage;
             bool Solve(PoseView view, int? side) {
-                var planning = Time("preview: plan");
+                var planning = perf.Time("preview: plan");
                 var planned = TryPlanHands(self, request.Target, request.Partner, side, request.Vertex, 1f, preview: true, out var plan, anyReach: far, view.Stance);
                 planning.Dispose();
                 if(!planned) return false;
-                using(Time("preview: pose copy"))
+                using(perf.Time("preview: pose copy"))
                     new ReadOnlySpan<hkQsTransformf>(source->ModelPose.Data, count).CopyTo(copy);
-                var prepare = Time("preview: prepare");
+                var prepare = perf.Time("preview: prepare");
                 followed.Clear();
-                var holds = previewAttempt;
-                holds.Clear();
+                var holds = previewPlan.BeginAttempt();
                 for(var i = 0; i < plan.Targets.Count; i++) {
                     var target = plan.Targets[i];
                     var hand = plan.Sides[i];
@@ -399,7 +416,7 @@ public sealed partial class Plugin {
 
                 prepare.Dispose();
                 var start = mesh.Count;
-                previewLandingCloud = null;
+                forgetLanding();
                 // (its own way of knowing where the skin is: worked out before the hands, it asks before the legs and the lean have moved the body - a
                 // real hand would go where the skin would be without them. Posed since it last asked, or your other arm put to meet the hand: read again)
                 ghostSkin.Forget(request.Actor);
@@ -407,9 +424,9 @@ public sealed partial class Plugin {
                 if(request.Partner is { } beside) ghostSkin.Forget(beside.Actor);
                 arms.BeginArmGhost();
                 try {
-                    using(Time("preview: apply"))
+                    using(perf.Time("preview: apply"))
                         ghostPoser.PoseGhost(view, request.Actor, holds, followed, mesh, step);
-                } finally { previewLandingCloud = null; }
+                } finally { forgetLanding(); }
                 if(mesh.Count == start && !arms.GhostNow.Waits) return false;
                 for(var i = 0; i < plan.Sides.Length; i++) {
                     var hand = plan.Sides[i];
@@ -428,7 +445,7 @@ public sealed partial class Plugin {
             for(var pass = 0; pass < 2 && sideMask == 0; pass++) {
                 if(pass == 1 && request.Target.Actor == request.Actor) break;
                 far = pass == 1;
-                previewTriedSides = 0; // the virtual stance changes reach for both arms
+                previewPlan.BeginPass(); // the virtual stance changes reach for both arms
                 // use private model transforms; native bone access can dirty the live pose's other arrays
                 var view = PoseView.Copy(&scratch, far ? StanceBefore(request, keptSide) : null);
                 if(keptSide is { } side) {
@@ -438,7 +455,7 @@ public sealed partial class Plugin {
                 }
             }
         }
-        using var publish = Time("preview: publish");
+        using var publish = perf.Time("preview: publish");
         for(var hand = 0; hand < previewHolds.Length; hand++)
             if((sideMask & (1 << hand)) == 0) previewHolds[hand] = null;
         var skinRead = Skin(request.Actor) is { } cloud ? cloud.Read : 0;
@@ -458,7 +475,9 @@ public sealed partial class Plugin {
         var elapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         handPreviewSolveMs += (elapsed - handPreviewSolveMs) * 0.35;
     }
+}
 
+public sealed partial class Plugin {
     internal unsafe void CaptureGhostHand(GhostMesh mesh, Body body, PoseView pose, int side,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling) {
         if(Skin(body.Actor) is { } cloud &&

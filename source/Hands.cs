@@ -633,14 +633,14 @@ public sealed partial class Plugin {
     private bool TryPlanHands(IGameObject self, Target first, Target? second, int? onlySide, int clicked, float reachFactor,
         bool preview, out (List<Target> Targets, int[] Sides, float[] LooseAt) plan, bool anyReach = false, Stance? stance = null) {
         plan = default;
-        var pick = preview ? previewTargets : new List<Target>(2);
-        if(preview) pick.Clear();
+        var scratch = preview ? previewPlan.Start(second != null) : default;
+        var pick = scratch.Targets ?? new List<Target>(2);
         pick.Add(first);
         if(second is { } s) pick.Add(s);
         foreach(var t in pick) if(!HandsGrab(ZoneDef.All[t.Zone])) return false;
         // which hand: on yourself the same side (left hand on your left breast); on someone else the other way round
         // (your right hand on their left); the belly / penis: the hand on that side of you
-        var sides = preview ? previewSides[pick.Count - 1] : new int[pick.Count];
+        var sides = scratch.Sides ?? new int[pick.Count];
         var fixedPreview = preview && pick.Count == 1 && onlySide.HasValue;
         if(!fixedPreview)
             for(var i = 0; i < pick.Count; i++) sides[i] = HandFor(self.Address, pick[i], stance);
@@ -692,11 +692,10 @@ public sealed partial class Plugin {
         // Skip duplicate reach checks and IK only after applying all side overrides.
         if(preview && pick.Count == 1) {
             var bit = 1 << sides[0];
-            if((previewTriedSides & bit) != 0) return false;
-            previewTriedSides |= bit;
+            if(!previewPlan.TrySide(bit)) return false;
         }
         // an ear / the tail / a lock of hair: the hand takes the bit of it nearest its shoulder (your own tail: near the base)
-        var looseAt = preview ? previewLooseAt[pick.Count - 1] : new float[pick.Count];
+        var looseAt = scratch.LooseAt ?? new float[pick.Count];
         for(var i = 0; i < pick.Count; i++) {
             looseAt[i] = float.NaN;
             var zoneDef = ZoneDef.All[pick[i].Zone];
