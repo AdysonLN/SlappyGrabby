@@ -25,6 +25,8 @@ internal sealed class ActorLook {
     public int Stage;          // (1 being read - not drawn yet; 2 its mods on, waiting to be drawn; 3 all on)
     public int Checks;         // (looked at again after it's all on: whether it kept it)
     public bool OthersCollection;   // (given another collection by someone else - Brio, by hand: theirs, left alone)
+    public ActorPreset? Preset;     // (made from a preset: its collection and design put on it)
+    public int Hold;                // (frames not drawn yet: Penumbra lists a collection's files a frame after it's first given)
     public double Since;
 }
 
@@ -33,8 +35,7 @@ internal sealed class ActorLook {
 /// <param name="actors">Every actor out: the list itself, kept by whoever makes them (Actors.cs).</param>
 /// <param name="clock">Seconds.</param>
 /// <param name="changed">Told when what they're called in the lists may be another.</param>
-internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations animations, ActorPenumbra penumbra, OwnObjects ownObjects, Func<double> clock, Action changed) {
-    private const string ModTag = "SlappyActor";
+internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations animations, ActorPenumbra penumbra, ActorNameCollections nameCollections, OwnObjects ownObjects, Func<double> clock, Action changed) {
     private readonly ActorGlamourer glamourer = new();
     private readonly ActorCustomize customize = new();
 
@@ -51,6 +52,11 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
         var reading = Background.Run("actor's look read", stopping => { McdfReader.SweepOld(Path.GetDirectoryName(folder)!, keep); return McdfReader.Load(path, folder, stopping); });
         Begin(actor, new ActorLook { File = path, Folder = folder, Reading = reading }, "Reading the file...");
     }
+
+    /// <summary>A preset put on it: its sizes (the profile's own text) - its collection and design as it gets there.</summary>
+    internal void Put(ActorOne actor, ActorPreset preset, string sizes, string note) =>
+        // (a copy: changing the preset while it's read can't change what's being put on)
+        Begin(actor, new ActorLook { Preset = preset.Copy(), Reading = Task.FromResult(new McdfLook { Description = preset.Name.Trim(), CustomizePlus = sizes }) }, note);
 
     private void Begin(ActorOne actor, ActorLook look, string note) {
         TakeOff(actor);
@@ -139,8 +145,10 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
     /// True: not to be drawn yet.</summary>
     internal unsafe bool Update(ActorOne actor) {
         if(actor.Look is not { } look) return false;
+        if(look.Hold > 0) { look.Hold--; return true; }
         var now = clock();
-        var index = ((GameObjectStruct*)actor.Address)->ObjectIndex;
+        var at = (GameObjectStruct*)actor.Address;
+        var index = at->ObjectIndex;
         if(look.Stage == 1) {
             if(look.Reading is not { IsCompleted: true } reading) return true;
             if(reading.IsFaulted || reading.IsCanceled) {
@@ -159,6 +167,16 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
                 actor.Note = "Couldn't set it up for a look of its own - shown as you.";
                 return false;
             }
+            // (a preset's: its collection assigned to the name - the design and sizes once it's drawn)
+            if(look.Preset is { } preset) {
+                if(preset.Collection is { } wanted) {
+                    if(nameCollections.Assign(index, actor.Name, ((CharacterStruct*)at)->HomeWorld, wanted.Id)) look.Hold = 2;
+                    else actor.Note = $"Penumbra didn't give it \"{wanted.Name}\".";
+                }
+                look.Stage = 2;
+                look.Since = now;
+                return look.Hold > 0;
+            }
             // (its mods: a collection of its own in Penumbra, this actor's alone)
             actor.Note = string.Empty;
             try {
@@ -167,7 +185,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
                 took.Done("collection");
                 if(made == 0 && collection != Guid.Empty) {
                     look.Collection = collection;
-                    var added = penumbra.Add(ModTag, collection, look.Read.Redirects, look.Read.Manipulations, 0);
+                    var added = penumbra.Add(ActorPenumbra.LookTag, collection, look.Read.Redirects, look.Read.Manipulations, 0);
                     took.Done("mod");
                     var assigned = penumbra.Give(collection, index);
                     took.Done("given to it");
@@ -197,6 +215,7 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
                     Log.Warning($"[actor] Glamourer answered {answer} to the look (0: taken){new OurText(took.Said)}");
                     if(answer != 0) said.Add($"Glamourer wouldn't take its look ({answer})");
                 } catch(Exception ex) { said.Add("Glamourer isn't there"); glamourer.Failed("the look couldn't be put on", ex); }
+            if(look.Preset?.Design is { } design && !glamourer.PutDesign(design.Id, index)) said.Add($"Couldn't put on the design \"{design.Name}\"");
             if(look.Sizes == Guid.Empty && look.Read is { CustomizePlus.Length: > 0 } sized && Objects.LocalPlayer is { } self)
                 try {
                     var (code, profile) = customize.Put(sized.CustomizePlus, index);
@@ -265,11 +284,13 @@ internal sealed class ActorLooks(IReadOnlyList<ActorOne> actors, ActorAnimations
     /// for that name, or a redraw, may have put over it.</summary>
     private unsafe void MakeSure(ActorOne actor, ActorLook look, ushort index) {
         if(((GameObjectStruct*)actor.Address)->DrawObject == null || look.Read is not { } read) return;
+        if(look.Preset?.Design is { } design) glamourer.PutDesign(design.Id, index);
         var redrawn = false;
         // (its own collection given again only at the first look - just made, a redraw may have lost it. Later, another
         // collection on it is someone's choice (Brio, by hand - other mods, animations): left alone. Given ours back each
         // time, the two took turns drawing it again, on and on)
-        if(look.Collection != Guid.Empty && !look.OthersCollection)
+        // (a preset actor's own collection is behind its name's assignment as Penumbra names it: not asked)
+        if(look.Collection != Guid.Empty && !look.OthersCollection && look.Preset == null)
             try {
                 var (valid, id) = penumbra.Has(index);
                 if(valid && id != look.Collection && look.Checks > 1) {

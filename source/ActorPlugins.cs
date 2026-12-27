@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Dalamud.Plugin.Ipc;
 
 namespace GrabbySlappy;
@@ -48,6 +49,7 @@ internal sealed partial class ModPaths {
 
 /// <summary>Penumbra: which files somebody's drawn with.</summary>
 internal sealed class ActorPenumbra() : ActorPlugin("Penumbra") {
+    internal const string LookTag = "SlappyActor";   // (the mod an actor's own collection holds its files in)
     private ICallGateSubscriber<nint, string, string, object?>? loading;
     private Action<nint, string, string>? told;
 
@@ -76,6 +78,27 @@ internal sealed class ActorPenumbra() : ActorPlugin("Penumbra") {
         var (valid, _, (id, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(index);
         return (valid, id);
     }
+    internal Dictionary<Guid, string> Collections() => Interface.GetIpcSubscriber<Dictionary<Guid, string>>("Penumbra.GetCollections.V5").InvokeFunc();
+
+    /// <summary>What's assigned to an actor's name itself (null: nothing), and whether Penumbra could say.</summary>
+    internal (bool Known, Guid? Collection) AssignedTo(int index) {
+        var (valid, individual, (id, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(index);
+        return (valid, valid && individual ? id : null);
+    }
+
+    /// <summary>A collection assigned to the name of the one at this index, for good (Penumbra saves it). Null: none.</summary>
+    internal int Assign(int index, Guid? collection) =>
+        Interface.GetIpcSubscriber<int, Guid?, bool, bool, (int, (Guid, string)?)>("Penumbra.SetCollectionForObject.V5").InvokeFunc(index, collection, true, true).Item1;
+
+    /// <summary>Whether Penumbra goes by this one itself, not by another character it's a copy of.</summary>
+    internal bool IsOwn(int index) {
+        var parent = Interface.GetIpcSubscriber<int, int>("Penumbra.GetCutsceneParentIndex.V5").InvokeFunc(index);
+        return parent == -1 || parent == index;
+    }
+
+    /// <summary>The other changes of the mods one is drawn with, its own text.</summary>
+    internal string ManipulationsOf(int index) => Interface.GetIpcSubscriber<int, string>("Penumbra.GetMetaManipulations.V5").InvokeFunc(index) ?? string.Empty;
+
     internal void Redraw(int index) => Interface.GetIpcSubscriber<int, int, object?>("Penumbra.RedrawObject.V5").InvokeAction(index, 0);
 
     /// <summary>One of ours gone, with the mods in it. None: nothing's asked.</summary>
@@ -110,6 +133,18 @@ internal sealed class ActorGlamourer() : ActorPlugin("Glamourer") {
 
     internal int Put(string state, ushort index) => Interface.GetIpcSubscriber<object, int, uint, ulong, int>("Glamourer.ApplyState").InvokeFunc(state, index, 0u, Both);
 
+    internal Dictionary<Guid, string> Designs() => Interface.GetIpcSubscriber<Dictionary<Guid, string>>("Glamourer.GetDesignList.V2").InvokeFunc();
+
+    /// <summary>A saved design put on one. False: it wasn't taken.</summary>
+    internal bool PutDesign(Guid design, ushort index) {
+        try {
+            var answer = Interface.GetIpcSubscriber<Guid, int, uint, ulong, int>("Glamourer.ApplyDesign").InvokeFunc(design, index, 0u, Both);
+            if(answer is 0 or 1) return true;
+            Log.Warning($"[actor] Glamourer answered {answer} to the design");
+        } catch(Exception ex) { Log.Warning($"[actor] Glamourer: {ex}"); }
+        return false;
+    }
+
     /// <summary>What it keeps for a name of ours forgotten: an actor given that name later doesn't come up in it.</summary>
     internal void Forget(string name) {
         if(name.Length == 0) return;
@@ -130,6 +165,15 @@ internal sealed class ActorCustomize() : ActorPlugin("Customize+") {
         if(Of(index) is not (0, { } profile)) return string.Empty;
         var (code, sizes) = Interface.GetIpcSubscriber<Guid, (int, string?)>("CustomizePlus.Profile.GetByUniqueId").InvokeFunc(profile);
         return code == 0 && sizes != null ? sizes : string.Empty;
+    }
+
+    internal IEnumerable<(Guid Id, string Name)> Profiles() =>
+        Interface.GetIpcSubscriber<IList<(Guid, string, string, List<(string, ushort, byte, ushort)>, int, bool)>>("CustomizePlus.Profile.GetList").InvokeFunc().Select(p => (p.Item1, p.Item2));
+
+    /// <summary>A saved profile's own text. None: it's gone, or it doesn't say.</summary>
+    internal string Text(Guid profile) {
+        var (code, text) = Interface.GetIpcSubscriber<Guid, (int, string?)>("CustomizePlus.Profile.GetByUniqueId").InvokeFunc(profile);
+        return code == 0 ? text ?? string.Empty : string.Empty;
     }
 
     internal (int Code, Guid? Profile) Put(string sizes, ushort index) =>

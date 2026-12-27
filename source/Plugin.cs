@@ -562,7 +562,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         var penumbra = new ActorPenumbra();
         var actorList = new List<ActorOne>();
         actorAnimations = new ActorAnimations(actorList, penumbra);
-        actorLooks = new ActorLooks(actorList, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, () => ownActors!.ActorsChanged());
+        var nameCollections = new ActorNameCollections(mainConfig, Save, penumbra, () => clock.Elapsed.TotalSeconds);
+        var actorPresets = new ActorPresets(mainConfig, Save);
+        actorLooks = new ActorLooks(actorList, actorAnimations, penumbra, nameCollections, ownObjects, () => clock.Elapsed.TotalSeconds, () => ownActors!.ActorsChanged());
 
         // ---- leashes, leading and walking
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, who => WalkSync.SaysWhere(pairs.For(who)), who => leading!.IsLed(who), companions.CloneSay);
@@ -696,7 +698,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         bodyView = new BodyView(new BodyAims(mainConfig, holeSpots, spotShifts, openMouths, measuredSpots), dpsPick, WorldSteady);
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, dps, shafts, animByOther, names.Who);
         ownActors = new Actors(actorList, scene, actorSettings, copyForTests, ownObjects, companions, holds, leading, leashes, carrying, ledAnimation, lineUps,
-            actorAnimations, actorLooks, () => fight!.SparringStillThere(), () => grabbing!, () => GposeSession.Puppet, (acting, mouth) => interaction!.Update(acting, mouth));
+            actorAnimations, actorLooks, actorPresets, nameCollections, () => fight!.SparringStillThere(), () => grabbing!, () => GposeSession.Puppet, (acting, mouth) => interaction!.Update(acting, mouth));
         mouthHands = new MouthHands(handPoser, holds, ownActors, scene, leaning, stances, skinNow, kissing, kissBones, oral, pairs.ByCode, perf);
         liveHands = new LiveHands(handPoser, holds, handGrips, handOverlay, freeArms, looseChains, mouthHands, pairs.ByCode, perf,
             () => gposeSession!.WasGposing, followed => gposeHandPoser!.ApplyGposeHands(followed),
@@ -946,7 +948,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(gposeWindow);
         holdHandsWindow = new HoldHandsWindow(holds, handInHand, holdPoses, leading, pairs, Save);
         windows.AddWindow(holdHandsWindow);
-        actorsPanel = new ActorsPanel(ownActors, crouching, dpsActors, posedDps, dpsActors.GposeActorName, handModes);
+        actorsPanel = new ActorsPanel(ownActors, crouching, dpsActors, posedDps, dpsActors.GposeActorName, handModes, new ActorPresetsWindow(actorPresets, ownActors));
         // (the commands need the window, the panel first needs them when drawn)
         var panel = new Lazy<DpsPanel>(() => new(mainConfig,
             new(mainConfig, scene, dps, pairs, dpsActors, posedDps, dpsCommands!, dpsRates, climaxes,

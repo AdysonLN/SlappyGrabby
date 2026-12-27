@@ -56,6 +56,9 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 
 | Class | File | What it is for |
 |---|---|---|
+| `ActorAssignment` | `ActorPreset.cs` | A collection assigned to a preset's name in Penumbra - which saves it: kept till it's taken back. |
+| `ActorLink` | `ActorPreset.cs` | A collection, design or profile a preset uses: its id and the name it had when picked. |
+| `ActorPreset` | `ActorPreset.cs` | A look for a spawned actor, as saved. |
 | `AdultOptions` | `AdultOptions.cs` | 18+ options out of sight (Settings, Interface): your windows and menus don't offer them, and requests for DPS, undressing, toys ... |
 | `AskedAhead` | `FilesAhead.cs` | What's asked for every frame till it's there, by name. |
 | `Background` | `Background.cs` | All that's worked on off the game's thread: begun here and nowhere else (tests/Structure), kept while it runs, what it throws said once a name. |
@@ -361,9 +364,11 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `ActorGlamourer` | `ActorPlugins.cs` | Glamourer: what somebody wears, and their body. |
 | `ActorLook` | `ActorLooks.cs` | Staged state of an appearance being loaded and applied to a spawned actor via Penumbra, Glamourer, and Customize+. |
 | `ActorLooks` | `ActorLooks.cs` | What an actor is drawn with that isn't yours: a look put on it, made sure of, given again once another plugin has started again, and taken off it. |
+| `ActorNameCollections` | `ActorNameCollections.cs` | The Penumbra collections assigned to actor presets' names: each written down when assigned, and taken back when its actor goes. |
 | `ActorOne` | `Actors.cs` | State, offsets, look, and hands for one client-side spawned actor in the Actors panel. |
 | `ActorPenumbra` | `ActorPlugins.cs` | Penumbra: which files somebody's drawn with. |
 | `ActorPlugin` | `ActorPlugins.cs` | Another plugin, as somebody who asks it things knows it: that it fails is said once, and then not till it has started again. |
+| `ActorPresets` | `ActorPresets.cs` | The actor presets: yours, kept in the settings, those of Plappy and Instant Edit, and what one can be made of. |
 | `Actors` | `Actors.cs` | Actors of your own (the DPS window's pink tab): characters beside you, on your screen only - each a clone of you, or a look somebody saved to an MCDF file ... |
 | `McdfLook` | `ActorLooks.cs` | A look read from an MCDF file: what it wears and its body (Glamourer's own text), its sizes (a Customize+ profile), its mods' manipulations (Penumbra's own text) ... |
 | `McdfReader` | `ActorLooks.cs` | Reading MCDF files - the files character sync plugins save a character's look into. |
@@ -1261,6 +1266,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 
 | Class | File | What it is for |
 |---|---|---|
+| `ActorPresetsWindow` | `ActorPresetsWindow.cs` | The actor presets as the player sees them: in the spawn menu, and in a window where they're edited. |
 | `ActorsPanel` | `ActorsPanel.cs` | Slide-out drawer on the DPS window for spawning, targeting, offsetting, and posing local actors. |
 | `BodyCommands` | `BodyCommands.cs` | What's typed about your body: hard or soft, cum and what else runs, how full your belly is. |
 | `BodyView` | `BodyView.cs` | /slappy test body: a character's body as APE reads it, drawn over the game in colours (again, or its window closed: off) - to see that the surface sits on the drawn body ... |

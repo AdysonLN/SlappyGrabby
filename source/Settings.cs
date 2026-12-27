@@ -313,6 +313,8 @@ public sealed class Settings : IPluginConfiguration {
     public bool IdleFaceCombine;             // (two expressions: the eyes from one, the mouth and cheeks from another)
     public int IdleFaceMouth;                // (combined: the mouth's expression - 0: none, the mouth left as it is)
     public List<IdleFacePreset>? IdleFaceFavorites = new();   // (saved idle faces, by name - IdleFace.cs)
+    public List<ActorPreset> ActorPresets = new();            // looks for spawned actors (ActorPresets.cs)
+    public List<ActorAssignment> ActorAssignments = new();    // (collections they're assigned in Penumbra, to be taken back)
     public bool IdleFaceTongue, IdleFaceDrool;  // ...the tongue out; drool off the lips (or the tongue)
     public string? FacePoseFolder;             // (where Export Pose saved last)
     public float IdleFaceTongueLift;            // ...the tongue tipped up (+) or down (-), degrees

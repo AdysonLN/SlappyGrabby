@@ -52,12 +52,40 @@ internal sealed class ActorAnimations(IReadOnlyList<ActorOne> actors, ActorPenum
         actor.AnimAsked.Clear();
         actor.AnimRestarts = 0;
         LoadedNow(self);
+        OwnCollection(actor);
         LendKnown(actor);
         Lend(actor);
         actor.Anim = mine;
         // (started over, whatever it was in: loaded again, by its mods as they are now)
         StartOver(actor);
         Watch();
+    }
+
+    /// <summary>A collection of the actor's own (the files it's drawn with now), before anything temporary goes on it: a
+    /// preset's collection is the user's - maybe on the user too.</summary>
+    private unsafe void OwnCollection(ActorOne actor) {
+        if(actor.Look is not { Preset: not null } look || look.Collection != Guid.Empty || actor.Name.Length == 0) return;
+        var obj = ObjectAt(actor.Address);
+        if(obj == null) return;
+        var index = obj->ObjectIndex;
+        try {
+            if(penumbra.Files(index) is not { } paths) return;
+            var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var (actual, gamePaths) in paths) {
+                var file = actual[(actual.LastIndexOf('|') + 1)..];
+                if(!OnDisk(file)) continue;
+                foreach(var gamePath in gamePaths) files[gamePath] = file;
+            }
+            var changes = penumbra.ManipulationsOf(index);
+            var (made, collection) = penumbra.Make(actor.Name);
+            if(made != 0 || collection == Guid.Empty) return;
+            var added = penumbra.Add(ActorPenumbra.LookTag, collection, files, changes, 0);
+            var assigned = penumbra.Give(collection, index);
+            if(added is not (0 or 1) || assigned != 0) {
+                penumbra.Delete(collection);
+                Log.Warning($"[actor] no collection of its own for {AnActor(actor)} ({added}/{assigned})");
+            } else look.Collection = collection;
+        } catch(Exception ex) { Log.Warning($"[actor] no collection of its own for {AnActor(actor)}: {ex}"); }
     }
 
     private const string LentTag = "SlappyActorAnim";

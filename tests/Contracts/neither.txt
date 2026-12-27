@@ -101,3 +101,6 @@ ElbowEase GrabSqueeze MoveCarriedBones ShoulderHelp PenisRadius TailRadius EarRa
 MoreArmExamples SteadyElbows PenisAdaptiveGrip PenisGripTilt PenisHandDistance SnapToSkin WrapFingers ThumbOpen
 BreastTune ButtTune FlipPalm HandDebug ClickTime CancelArmChanges NpcsThroughTeleports KeepNpcsInView
 GposeAutoOpen GrabCrouchOn
+
+# Actor presets are looks for spawned actors, and the assignments to take back are Penumbra's state: neither is DPS settings.
+ActorPresets ActorAssignments

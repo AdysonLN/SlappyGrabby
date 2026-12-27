@@ -69,7 +69,7 @@ internal sealed class ActorOne {
 // moved a little from where it stands, crouched (Actor Offset - gone again once it's led anywhere).
 internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSettings actorSettings, TestCopy copyForTests, OwnObjects ownObjects,
     Companions companions, Holds holds, Leading leading, Leashes leashes, Carrying carrying, LedAnimation ledAnimation, LineUps lineUps,
-    ActorAnimations actorAnimations, ActorLooks actorLooks, Action sparringStillThere, Func<Grabbing> grabbing, Func<nint> puppet,
+    ActorAnimations actorAnimations, ActorLooks actorLooks, ActorPresets presets, ActorNameCollections nameCollections, Action sparringStillThere, Func<Grabbing> grabbing, Func<nint> puppet,
     Action<Acting, Lips> updateInteraction) {
     private const int ActorsMost = 6;
     // (each with a look of its own needs a name of its own: who it is to Penumbra, Glamourer and Customize+)
@@ -234,7 +234,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
 
     /// <summary>A new actor: one of our own client characters, made from you - a clone of you (yours to the other plugins:
     /// your mods, your outfit, your sizes) or, for a look of its own, nobody's: named, and no longer a copy of anyone.</summary>
-    private unsafe ActorOne? ActorSpawn(bool ownLook) {
+    private unsafe ActorOne? ActorSpawn(bool ownLook, string? called = null) {
         if(Objects.LocalPlayer is not { } self) { actorSaid = "No character."; return null; }
         if(actors.Count >= ActorsMost) { actorSaid = $"{ActorsMost} actors at most."; return null; }
         if(ownObjects.Make(out var made, out var crowded) is not { } own) { actorSaid = crowded ?? "No free slot for an actor."; return null; }
@@ -257,9 +257,12 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
                 copy->SubKind = subKind;
             }
             companions.Unparent(copy->ObjectIndex);
-            var name = ActorNames.FirstOrDefault(n => actors.All(a => a.Name != n)) ?? string.Empty;
+            var name = called ?? ActorNames.FirstOrDefault(n => actors.All(a => a.Name != n)) ?? string.Empty;
             if(name.Length > 0 && NameActor(actor.Address, name)) {
+                // (assignments left by actors gone without being removed, or before a restart: taken back through this one)
                 actor.Name = name;
+                nameCollections.TakeBack(actor, NameActor);
+                NameActor(actor.Address, name);
                 // (a name used before - by an actor gone, or one from before the plugin restarted: what Glamourer kept for it
                 // forgotten, or that look comes back on this one)
                 actorLooks.Forget(name);
@@ -314,6 +317,21 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
         actorLooks.Put(actor, path);
     }
 
+    internal void SpawnActorPreset(ActorPreset preset) {
+        var name = preset.Name.Trim();
+        if(presets.Problem(name, preset.Id) is { } why) { actorSaid = $"{name}: {why}"; return; }
+        if(Objects.Any(o => string.Equals(o.Name.TextValue, name, StringComparison.OrdinalIgnoreCase))) { actorSaid = $"{name} is already here."; return; }
+        var sizes = presets.ProfileText(preset.Profile);
+        if(ActorSpawn(true, name) is not { } actor) return;
+        var note = preset.Profile is { } profile && sizes.Length == 0 ? $"The profile \"{profile.Name}\" couldn't be read." : string.Empty;
+        actorLooks.Put(actor, preset, sizes, note);
+    }
+
+    /// <summary>A preset changed or deleted: the actors made from it go, the next is made anew.</summary>
+    internal void RemoveOfPreset(Guid id) {
+        foreach(var actor in actors.Where(a => a.Look?.Preset?.Id == id).ToArray()) Remove(actor.Address);
+    }
+
     /// <summary>A name of its own (and your home world) on an actor of ours: who it is to Penumbra, Glamourer and
     /// Customize+. False: it couldn't be given one - or it would be yours.</summary>
     private unsafe bool NameActor(nint actor, string name) {
@@ -341,6 +359,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
         if(actorHandsLast == actor) { actorHandsShown = 0; actorHandsObject = null; actorHandsLast = null; }
         holds.ForgetOther(actor.Address);
         grabbing().ForgetFreeSwing(actor.Address);
+        nameCollections.TakeBack(actor, NameActor);
         ownObjects.LetGo(actor.Own);
         actorLooks.Off(actor);
         actors.Remove(actor);
@@ -359,6 +378,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     /// its way; drawn once it's ready; you targeted or not; its offset gone while it's led; kept in its locked animation.</summary>
     internal unsafe void UpdateActors() {
         actorAnimations.You(YouNow());   // (your animation mods, as they're loaded: remembered - Copy Anim)
+        if(actors.Count > 0 || nameCollections.Any) SeeToNames();
         actorLooks.OthersStarted(PluginStarts.Glamourer(), PluginStarts.Customize());
         if(actors.Count == 0) { actorAnimations.NobodyOut(); return; }
         actorAnimations.Update();
@@ -396,6 +416,14 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
             if(!walked) actorAnimations.Keep(a, chara);
         }
         if(changed) ActorsChanged();
+    }
+
+    private void SeeToNames() {
+        var leaving = Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.LoggingOut] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas]
+            || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
+        if(!leaving) nameCollections.TakeBackOwn();
+        // (a zone change or logout: gone while they're still there, so what was assigned to their names can be taken back)
+        else if(actors.Any(a => a.Look?.Preset != null)) ActorsRemoveAll();
     }
 
     /// <summary>(The bone update, first) each actor moved off where it stands by its offset: its whole model, round its feet.</summary>
