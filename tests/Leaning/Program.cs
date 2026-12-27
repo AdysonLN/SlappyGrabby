@@ -694,12 +694,21 @@ internal static partial class Program {
         // ---- mouth to mouth
         foreach(var (what, mine, theirs, legs) in new[] { ("two as tall as each other kiss", 1f, 1f, true), ("a tall one kisses a small one", 1.12f, .88f, true), ("a small one kisses a tall one", .88f, 1.12f, true), ("two kiss, no legs", 1f, .9f, false) }) {
             var two = new Two(mine, theirs);
+            // Only the one starting the kiss has turned off crouching. The other can still rise.
+            float ToeSlip(string toe) => Vector3.Distance(two.Theirs.At(toe), two.Standing[(two.Theirs, toe)]);
+            var slip = 0f;
             Through(what, two, t => {
                 h["kissPosed"] = false;
                 t.LegsAsked = legs;
                 h.Call("KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), new Vector2(4 * MathF.Sin(t.Frame * .1f), 0), legs);
                 t.Leant = (bool)h.Get("kissPosed")!;
+                if(!legs) slip = MathF.Max(slip, MathF.Max(ToeSlip("j_asi_e_l"), ToeSlip("j_asi_e_r")));
             }, then: w => Held($"{w}: their mouths meet", Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) < .03f, $"{Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) * 1000:0} mm apart"));
+            if(!legs) {
+                var heel = two.Theirs.At("j_asi_d_l").Y - two.Standing[(two.Theirs, "j_asi_d_l")].Y;
+                Held($"{what}: the other rises over planted toes", heel > .02f && slip < .001f,
+                    $"heel up {heel * 1000:F1} mm, toes moved {slip * 1000:F2} mm");
+            }
         }
 
         // ---- where a mouth is
