@@ -101,7 +101,6 @@ internal sealed class StrokeFollow(Scene scene, CumAim cumAim, Oral oral, Shafts
         if(climaxMoved.Count == 0) return;
         strokeAdjusted.Clear();
         climaxes.AddTouchedTo(strokeAdjusted);
-        Span<ReachMove> moves = stackalloc ReachMove[3];
         foreach(var link in strokeLinks) {
             var actor = link.Holder;
             if(!climaxMoved.Contains(actor) && (link.ByGrasp || !climaxMoved.Contains(link.Shaft))) continue;
@@ -113,11 +112,8 @@ internal sealed class StrokeFollow(Scene scene, CumAim cumAim, Oral oral, Shafts
             var upper = BoneIndex(body, pose, limb.Upper);
             // The grasp driver owns the whole arm, even on the way back to a placed grip.
             if(!link.ByGrasp) {
-                var fore = BoneIndex(body, pose, limb.Lower);
                 var hand = BoneIndex(body, pose, limb.End);
                 if(!Root(actor, out var root, out var turn, out var scale) ||
-                   !Read(pose, upper, out var shoulder, out var upperTurn) ||
-                   !Read(pose, fore, out var elbow, out var foreTurn) ||
                    !Read(pose, hand, out var wrist, out var current) ||
                    !StrokeShaftNow(link.Shaft, link.Chain, link.T, out var point, out var dir, out _)) continue;
                 var (wanted, rotation) = link.WristTarget(point, dir);
@@ -127,17 +123,9 @@ internal sealed class StrokeFollow(Scene scene, CumAim cumAim, Oral oral, Shafts
                 var off = Vector3.DistanceSquared(wrist, target);
                 if(!float.IsFinite(off) || off > .45f * .45f || !float.IsFinite(targetTurn.W)) continue;
                 if(off < 1e-8f && MathF.Abs(Quaternion.Dot(current, targetTurn)) > .999999f) continue;
-                var arm = new ArmTurns(Quaternion.Identity, shoulder, upperTurn, elbow, foreTurn, wrist, current);
                 // The grip offset is already in the wrist target. Blend that point in model space.
-                var goal = new PalmGoal(Vector3.Lerp(wrist, target, link.Weight), Quaternion.Slerp(current, targetTurn, link.Weight),
-                    default, new Vector3(link.Side == 0 ? 1f : -1f, -.4f, -.35f), 0);
-                if(!ArmPlacer.ReachPalm(arm, goal, keepPlane: true, near: 0, far: float.PositiveInfinity, faceMost: MathF.PI, moves, out _)) continue;
                 using var lent = Spare.Set(out HashSet<int> touched);
-                ReadOnlySpan<int> bones = [upper, fore, hand];
-                foreach(ref readonly var move in moves) {
-                    var bone = bones[move.Bone];
-                    if(Read(pose, bone, out var pivot, out _)) RotateSubtree(body, pose, bone, pivot, move.Rotation, touched);
-                }
+                if(!WristTo(body, pose, link.Side, Vector3.Lerp(wrist, target, link.Weight), Quaternion.Slerp(current, targetTurn, link.Weight), touched)) continue;
                 // Customize+ compares the drawn wrist with the solver's requested
                 // transform on the next frame. Carry that reference along too.
                 if(link.Hold.Arm.HasWantedHand && Read(pose, hand, out var final, out var finalTurn)) {

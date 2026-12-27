@@ -152,6 +152,7 @@
   FingerShape
   FirstTouch
   FluidSlots
+  Footing
   FreeArms
   GameCamera
   GhostKept

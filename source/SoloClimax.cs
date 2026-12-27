@@ -231,10 +231,11 @@ internal sealed partial class Climaxes {
             RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(axis, angle), soloTouched);
         }
         // (the feet: kept where they stand - the legs bend to them)
-        using var lent1 = Spare.List(out List<(string Upper, string Lower, string End, Vector3 At, Quaternion Turn)> feet);
-        foreach(var (upper, lower, end, side) in ReceiverLimbs)
-            if(side < 0 && Read(pose, BoneIndex(body, pose, end), out var endAt, out var endTurn)) feet.Add((upper, lower, end, endAt, endTurn));
-        using var lentFollow = Spare.List(out List<(string Upper, string Lower, string End, Vector3 Local, Quaternion Rel)> follow);
+        var stood = new Footing(body, pose, scene.Stances.Of(actor));
+        using var lentHold = Spare.List(out List<(int Side, Vector3 At, Quaternion Turn)> hold);
+        for(var side = 0; side < 2; side++)
+            if(handSet?[side] is { } held && OnAnother(held, actor) && Read(pose, BoneIndex(body, pose, Limb(side).End), out var handAt, out var handTurn)) hold.Add((side, handAt, handTurn));
+        using var lentFollow = Spare.List(out List<(int Side, Vector3 Local, Quaternion Rel)> follow);
         HipsFollowers(actor, body, pose, handSet, follow);
         climaxMoved.Add(actor);
         // the rocking: from a little under once a second to over twice, as it builds - stopping as it hits
@@ -243,9 +244,11 @@ internal sealed partial class Climaxes {
         var rock = MathF.Sin(MathF.Tau * (0.9f * tb + 1.3f / (2f * (float)SoloBuild) * tb * tb + 2.2f * MathF.Max(0f, ts - (float)SoloBuild)));
         var rocking = t < SoloBuild ? SmoothStep((float)(t / SoloBuild)) : MathF.Max(0f, 1f - (float)(t - SoloBuild) / 0.6f);
         var breath = MathF.Sin(ts * (2.4f + 1.6f * e));
+        // (a mouth on a spot stays there: only the hips tilt then)
+        var back = 1f - body.MouthTaken;
         // the whole body: down a little, wavering - not sat down - and to and fro with the rocking
         var drop = Seated(actor) ? 0f : e * (0.022f + 0.006f * MathF.Sin(ts * 1.7f));
-        var shift = new Vector3(0f, -drop, 0f) + front * (0.005f * rock * rocking);
+        var shift = (new Vector3(0f, -drop, 0f) + front * (0.005f * rock * rocking)) * back;
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
@@ -253,11 +256,13 @@ internal sealed partial class Climaxes {
         }
         // the hips against the fingers, the back arching and breathing, the head going back - rolling a little
         Turn("j_kosi", left, (1f * e + 3f * rock * rocking) * deg);
-        Turn("j_sebo_b", left, -(3.5f * e + 1f * breath * e) * deg);
-        Turn("j_sebo_c", left, -(1.5f * e + 0.6f * breath * e) * deg);
-        Turn("j_kubi", left, -8f * e * deg);
-        Turn("j_kubi", front, 3f * e * MathF.Sin(ts * 0.9f) * deg);
-        foreach(var (upper, lower, end, at, turn) in feet) ReachLimb(body, pose, upper, lower, end, at, turn);
+        Turn("j_sebo_b", left, -(3.5f * e + 1f * breath * e) * back * deg);
+        Turn("j_sebo_c", left, -(1.5f * e + 0.6f * breath * e) * back * deg);
+        Turn("j_kubi", left, -8f * e * back * deg);
+        Turn("j_kubi", front, 3f * e * MathF.Sin(ts * 0.9f) * back * deg);
+        soloTouched.Clear();
+        stood.PutBack(body, pose, root, soloTouched);
+        foreach(var (side, at, turn) in hold) WristTo(body, pose, side, at, turn, soloTouched);
         HipsFollow(body, pose, follow);
         // (the face's, hair's, ears' skeletons hung on the body: moved with it)
         MoveHungSkeletons(actor, pose, before);

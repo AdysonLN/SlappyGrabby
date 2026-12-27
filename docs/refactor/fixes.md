@@ -636,6 +636,7 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 87. **Show 18+ options** (Settings, Interface; pull request 103, built anew): switched off, no window lists anything 18+, and a pair's request for DPS, undressing or toys gets a no by itself. What runs can still be stopped. Nothing saved is changed (`d706c32e`, `10d01d8c`).
 88. **A hand walking back along a rail or an edge** goes as far as the arm gets, without steps. It used to go in tenths of the way, up to 12 mm behind (`6481dbb4`).
 89. **A hand left on a wall as you turn your back** came down from across your body with a jerk, 76 mm in one frame. The further across it is, the slower it comes down now, up to 1.3 s (`10342298`).
+90. **Body movement late in the frame** (climaxes) leaves feet, knees and hands where they are: feet slid up to 20 mm, knees up to 67 mm, a hand on somebody 43 mm, lips on a spot 85 mm. A nearly straight knee could bend backwards. While somebody is carried, neither's hips and back move with it (`5c2c4cc2`, `597320a8`, `00c49b84`).
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 using OralSet = (bool Bob, float BobSpeed, float BobFrom, float BobTo, bool Lick, float LickSpeed, float LickLength, bool Tongue, float LickVolume);
@@ -127,5 +128,12 @@ internal sealed class Carries : Fact<CarryPair> {
     internal bool Moves(nint who) {
         foreach(var c in All) if(c.Weight > .001f && (c.Carrier == who || c.Carried == who)) return true;
         return false;
+    }
+
+    /// <summary>...how far, 0..1.</summary>
+    internal float Share(nint who) {
+        var most = 0f;
+        foreach(var c in All) if(c.Carrier == who || c.Carried == who) most = MathF.Max(most, c.Weight);
+        return MathF.Min(most, 1f);
     }
 }

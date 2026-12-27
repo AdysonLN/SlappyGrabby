@@ -607,13 +607,13 @@ internal sealed unsafe partial class HandPoser {
     /// <summary>(The bone update, once every body's where it's going to be this frame) the hands fingering someone -
     /// themselves, or another: posed with the rest of the hands, but the body they're in may have moved since (a mouth
     /// bobbing or leaning to a DPS, a crouch) - each put back where it was posed against those hips, the arm bending to it.</summary>
-    internal void ApplyFingerFollow(Climaxes climaxes, Dictionary<string, RemotePlayer>.ValueCollection pairs) {
-        if(SelfActor() is { } self) FingerFollow(self.Address, holds.ActingNow.Hands, climaxes);
+    internal void ApplyFingerFollow(Dictionary<string, RemotePlayer>.ValueCollection pairs) {
+        if(SelfActor() is { } self) FingerFollow(self.Address, holds.ActingNow.Hands);
         foreach(var remote in pairs)
-            if(remote.Owner != 0 && (remote.Hands[0] is { Finger: true } || remote.Hands[1] is { Finger: true }) && ObjectAlive(remote.Owner)) FingerFollow(remote.Owner, remote.Hands, climaxes);
+            if(remote.Owner != 0 && (remote.Hands[0] is { Finger: true } || remote.Hands[1] is { Finger: true }) && ObjectAlive(remote.Owner)) FingerFollow(remote.Owner, remote.Hands);
     }
 
-    private static void FingerFollow(nint actor, HandSlots set, Climaxes climaxes) {
+    private static void FingerFollow(nint actor, HandSlots set) {
         for(var side = 0; side < 2 && side < set.Length; side++) {
             if(set[side] is not { Finger: true, Releasing: false, Away: false } hold || hold.Grip.FollowFrame != renderFrame || hold.Weight < 0.99f) continue;
             var pose = Pose(actor, out _);
@@ -637,7 +637,8 @@ internal sealed unsafe partial class HandPoser {
             var arm = Subtree(body, pose, upper);
             var before = new hkQsTransformf[arm.Length];
             for(var i = 0; i < arm.Length; i++) { var bone = BoneAt(pose, arm[i], hkaPose.PropagateOrNot.DontPropagate); if(bone != null) before[i] = *bone; }
-            climaxes.ReachLimb(body, pose, $"j_ude_a_{s}", $"j_ude_b_{s}", $"j_te_{s}", want, wantTurn);
+            using var lent = Spare.Set(out HashSet<int> touched);
+            WristTo(body, pose, side, want, wantTurn, touched);
             // (the hands' own record of these bones kept true to what's drawn: a frozen pose is still put back right)
             for(var i = 0; i < arm.Length; i++) {
                 var bone = BoneAt(pose, arm[i], hkaPose.PropagateOrNot.DontPropagate);
