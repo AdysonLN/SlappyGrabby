@@ -12,6 +12,11 @@ namespace GrabbySlappy;
 /// (Presence.AsOf), and another one gets a new Rig: whatever was kept on the last goes with it.
 /// So nothing's kept by a skeleton's address anywhere else: it's a field of Rig, or holds the Rig it was made for and compares that.</summary>
 internal static unsafe partial class Skeletons {
+    [ThreadStatic] private static bool inBoneUpdate;   // (inside the bone update, on its thread - the UI may be the same thread)
+    internal static bool OnBoneThread => inBoneUpdate;
+    internal static void BeginBoneUpdate() => inBoneUpdate = true;
+    internal static void EndBoneUpdate() => inBoneUpdate = false;
+
     private const int Most = 1024;   // (a crowd's: bodies, faces, hair, hats)
     private static readonly ConcurrentDictionary<nint, Rig> known = new();
 

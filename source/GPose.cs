@@ -76,7 +76,7 @@ public sealed partial class Plugin {
 
     /// <summary>(GPose) An actor's name as the DPS lists show it - one with none: "Actor 206".</summary>
     internal string GposeActorName(nint actor) {
-        foreach(var (address, name) in DpsPoseActors()) if(address == actor) return name;
+        foreach(var (address, name) in dpsActors.DpsPoseActors()) if(address == actor) return name;
         foreach(var o in Objects) if(o.Address == actor) return o.Name.TextValue.Length > 0 ? o.Name.TextValue : $"Actor {o.ObjectIndex}";
         return "-";
     }
@@ -127,12 +127,12 @@ public sealed partial class Plugin {
         JiggleSync.ReactState(text, own);
         Plaps.State(text, own);
         text.Append(Knots.KnotState(own));
-        TipState(text, own);
+        ShaftTips.TipState(text, own);
         text.Append(Voices.State(own));
         text.Append(FaceMoodState(own));
         text.Append(dpsSpeeds.State(own));
         FluidLooks.State(text, own);
-        PenisSoftState(text, own);
+        shafts.PenisSoftState(text, own);
         var json = text.Append(KissControls.LipsState(own)).Append('}').ToString();
         // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
         if(mirror && actorSettings.KeepMirror(actor, json)) return true;
@@ -145,12 +145,12 @@ public sealed partial class Plugin {
             JiggleSync.ReceiveReact(style, d);
             Plaps.Receive(style, d);
             Knots.ReceiveKnot(style, d);
-            ReceiveTip(style, d);
+            ShaftTips.ReceiveTip(style, d);
             Voices.Receive(style, d);
             ReceiveFaceMood(style, d);
             DpsSpeeds.Receive(style, d);
             FluidLooks.Receive(style, d);
-            ReceivePenisSoft(style, d);
+            Shafts.ReceivePenisSoft(style, d);
             KissControls.ReceiveLips(style, d);
             // (yours, not settings: not theirs)
             style.Body.BellyFill = 0f;
@@ -334,7 +334,7 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav;
         if(gposeDrawerOpen) {
             // (under whichever of the other two panels is out)
-            var alignBottom = alignDrawerShown > 0.01f ? windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + 8f * scale * 2 + ImGui.GetFrameHeight() * 5 + style.ItemSpacing.Y * 4 : 0f;
+            var alignBottom = dpsWindow.AlignShowing ? windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + 8f * scale * 2 + ImGui.GetFrameHeight() * 5 + style.ItemSpacing.Y * 4 : 0f;
             var top = MathF.Max(tabTop, MathF.Max(alignBottom, actorPanelBottom) + 4f * scale);
             ImGui.SetNextWindowPos(new Vector2(right ? windowAt.X + windowSize.X + tab : windowAt.X - tab - wide, top), ImGuiCond.Always);
             ImGui.SetNextWindowSize(new Vector2(wide, 0f), ImGuiCond.Always);

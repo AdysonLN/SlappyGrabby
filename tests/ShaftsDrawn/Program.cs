@@ -30,16 +30,17 @@ internal static class Program {
     /// <summary>What Customize+ makes of it: bigger about its base, all of it moved.</summary>
     private static Vector3[] Bigger(Vector3[] of, float by, Vector3 moved = default) => of.Select(p => of[0] + (p - of[0]) * by + moved).ToArray();
     private static bool Near(Vector3[] a, Vector3[] b, float within = 1e-5f) => a.Zip(b).All(p => Vector3.Distance(p.First, p.Second) < within);
+    private static Quaternion[] Turns(int count, float degrees = 0) => Enumerable.Repeat(Turned(degrees), count).ToArray();
 
     private static void Frame(ShaftsDrawn on, Vector3[] posed, float turn, Vector3[] drawn) {
         var shaft = on.Of(Someone, 0, Rig, posed.Length);
-        shaft.Leave(posed, Turned(turn));
+        shaft.Leave(posed, Turns(posed.Length, turn));
         shaft.Draw(drawn);
         on.Over();
     }
     private static Vector3[] Next(ShaftsDrawn on, Vector3[] posed, float turn = 0) {
         var now = posed.ToArray();
-        on.Of(Someone, 0, Rig, posed.Length).AsDrawn(now, Turned(turn));
+        on.Of(Someone, 0, Rig, posed.Length).AsDrawn(now, Turns(posed.Length, turn));
         on.Over();
         return now;
     }
@@ -71,6 +72,26 @@ internal static class Program {
             Frame(on, Straight(), 0, drawn);
             return (Near(Next(on, Straight()), drawn), null);
         });
+        Case("a scale on the whole shaft: still twice as long when it bends", () => {
+            var shaft = new ShaftsDrawn().Of(Someone, 0, Rig, 3);
+            Vector3 a = new(0, 0, 0.02f);
+            shaft.Leave([Vector3.Zero, a, 2 * a], Turns(3));
+            shaft.Draw([Vector3.Zero, 2 * a, 4 * a]);
+            Vector3[] now = [Vector3.Zero, a, a - Vector3.UnitY * 0.02f];
+            var drawn = Bigger(now, 2);
+            shaft.AsDrawn(now, [Turned(0), Turned(90), Turned(90)]);
+            return (Near(now, drawn), now[^1]);
+        });
+        Case("a hand on a bend: each bone's offset goes with its own turn", () => {
+            var shaft = new ShaftsDrawn().Of(Someone, 0, Rig, 3);
+            Vector3 a = new(0, 0, 0.02f), b = new(0, -0.02f, 0.02f);
+            shaft.Leave([Vector3.Zero, a, b], [Turned(0), Turned(90), Turned(90)]);
+            shaft.Draw([Vector3.Zero, a - Vector3.UnitY * 0.005f, b - Vector3.UnitY * 0.01f]);
+            // (the bend goes the other way next frame, the base stays put)
+            Vector3[] now = [Vector3.Zero, a, a + Vector3.UnitY * 0.02f];
+            shaft.AsDrawn(now, [Turned(0), Turned(-90), Turned(-90)]);
+            return (Near(now, [Vector3.Zero, a + Vector3.UnitY * 0.005f, a + Vector3.UnitY * 0.03f]), now[1]);
+        });
         Case("taken off again: back to as posed within half a second", () => {
             var on = new ShaftsDrawn();
             Frame(on, Straight(), 0, Bigger(Straight(), 3));
@@ -96,7 +117,7 @@ internal static class Program {
         Case("drawn, but not known how it was left: not measured", () => {
             var on = new ShaftsDrawn();
             on.Of(Someone, 0, Rig, 6).Draw(Bigger(Straight(), 2));
-            on.Of(Someone, 0, Rig, 6).Leave(Straight(), Quaternion.Identity);
+            on.Of(Someone, 0, Rig, 6).Leave(Straight(), Turns(6));
             on.Over();   // (the measuring failed: what was left then isn't for a later frame)
             on.Of(Someone, 0, Rig, 6).Draw(Bigger(Straight(), 2));
             on.Over();
@@ -106,7 +127,7 @@ internal static class Program {
             var on = new ShaftsDrawn();
             Frame(on, Straight(), 0, Bigger(Straight(), 2));
             var now = Straight();
-            on.Of(Someone, 0, new object(), 6).AsDrawn(now, Quaternion.Identity);
+            on.Of(Someone, 0, new object(), 6).AsDrawn(now, Turns(6));
             return (Near(now, Straight()), now[^1]);
         });
         Case("asked for twice in a frame: measured once, and not in a frame nobody asks", () => {

@@ -96,7 +96,7 @@ public sealed partial class Plugin {
     /// <summary>(Timing just given to the other plugin - AnimSync.cs) what it has of those: at their own speed again.</summary>
     private unsafe void SequenceReleaseTimed(IEnumerable<nint> animHeld) {
         if(seqSpeeds.Count == 0) return;
-        foreach(var actor in dpsPose.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
+        foreach(var actor in posedDps.All.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
             if(!SpeedByIpc(actor) || !ObjectAlive(actor)) continue;
             foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
                 if(seqSpeeds.Remove(pointer, out var speed)) dpsSpeeds.PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
@@ -270,18 +270,18 @@ public sealed partial class Plugin {
         var giving = false; var givingInHole = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
             if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
-            if(from == me) { giving = true; if(!DpsHand(which) && which != DpsTits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
-            if(on == me && !DpsHand(which) && which != DpsTits) taking = true;
+            if(from == me) { giving = true; if(!DpsLink.Hand(which) && which != DpsTits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
+            if(on == me && !DpsLink.Hand(which) && which != DpsTits) taking = true;
         }
         // (yours in a hole: it throbs, and it stays in there - nothing shot out; in a hand: it shoots; taking
         // it with one of your own: you shoot, from the moment you come)
         if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
         if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
-        if(taking && !giving && MeHasPenis) ClimaxStart();
+        if(taking && !giving && penisModes.MeHasPenis) ClimaxStart();
         if(!Client.IsGPosing) {
             // (your hand, mouth or breasts on them - nothing of yours in it: your heart's still yours - as its Cum, SoloClimax)
             if(!taking && !FingeredNow(me) && scene.Dps.Has(me)) {
-                if(!MeHasPenis) ReceiverClimaxStart();
+                if(!penisModes.MeHasPenis) ReceiverClimaxStart();
                 else if(!giving) ClimaxStart();
             }
             return;
@@ -295,7 +295,7 @@ public sealed partial class Plugin {
             foreach(var (from, on, which, _) in scene.Dps) {
                 if(!LocalOne(from) || (on != me && !LocalOne(on)) || !cameHere.Add(from)) continue;
                 if(OralLicked(from, on, which) || HandFingers(from, on, which)) OtherReceiverStart(from);
-                if(!OralLicked(from, on, which) && Fingered(from) != true) OtherClimaxStart(from, !DpsHand(which) && which != DpsTits);
+                if(!OralLicked(from, on, which) && Fingered(from) != true) OtherClimaxStart(from, !DpsLink.Hand(which) && which != DpsTits);
             }
         }
         GposeGroupClimax(me);   // (GPose: the posed actors come too)

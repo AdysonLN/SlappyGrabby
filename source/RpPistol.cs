@@ -77,10 +77,10 @@ namespace GrabbySlappy {
         }
     }
 
-    public sealed partial class Plugin {
+    internal sealed partial class HeldThings {
         // ---- what it's called, its colours as they go together
         internal static readonly string[] RpPistolPoses = { "Down", "Up", "At the chest", "Ahead" };
-        private static readonly string[] RpPistolPoseTips = { "By your side.", "By your shoulder, pointing up.", "Held in front of you, pointing up.", "Arm out in front of you." };
+        internal static readonly string[] RpPistolPoseTips = { "By your side.", "By your shoulder, pointing up.", "Held in front of you, pointing up.", "Arm out in front of you." };
         internal static readonly string[] RpPistolDyes = { "Top", "Bottom", "Small parts", "Glitter" };
         internal static readonly (string Name, string Dyes)[] RpPistolSets = {
             ("Pink top, black bottom", "f0559f1c1b20f0559fffd9ec"), ("Black top, pink bottom", "1f1e24f58ab9f0559f6a6974"), ("Black", "1f1e242624291514174a4954"), ("Baby pink", "f7b3cffbd3e2f3f0f2ffffff"),

@@ -13,8 +13,8 @@ public sealed partial class Plugin {
     /// <summary>That actor wears a penis - read off their skin (not read yet: asked for, and not till it is).</summary>
     private bool GposeActorHasPenis(nint actor) {
         if(actor == 0 || DrawnLalafell(actor)) return false;
-        if(Skin(actor) is not { } cloud) { RequestSkin(actor); return penisModes.TryGetValue(actor, out var was) && was.Mode != PenisNone; }
-        return PenisModeOf(actor) != PenisNone;
+        if(Skin(actor) is not { } cloud) { RequestSkin(actor); return penisModes.LastHadPenis(actor); }
+        return penisModes.PenisModeOf(actor) != PenisNone;
     }
 
     /// <summary>(The heart's Cum, a GPose actor targeted; an actor of yours controlled) they come, nobody else - as you do
@@ -24,7 +24,7 @@ public sealed partial class Plugin {
         var giving = false; var inside = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
             if(OralLicked(from, on, which) || HandFingers(from, on, which)) { if(from == actor) taking = true; continue; }   // (licked, fingered)
-            var hole = !DpsHand(which) && which != DpsTits;
+            var hole = !DpsLink.Hand(which) && which != DpsTits;
             if(from == actor) { giving = true; if(hole) inside = true; }
             else if(on == actor && hole) taking = true;
         }
@@ -39,7 +39,7 @@ public sealed partial class Plugin {
     private bool GposeActorPushOut(nint actor) {
         var hole = drips.PushOutHole(actor);
         if(hole < 0) return false;
-        if(DpsHoleFor(actor, hole) is not { Set: true }) { Say("[Slappy & Grabby] set up that hole first (Configure Holes)"); return false; }
+        if(holeSpots.For(actor, hole) is not { Set: true }) { Say("[Slappy & Grabby] set up that hole first (Configure Holes)"); return false; }
         flood.AskActorFlood(actor, hole);
         drips.ActorPushedOut(actor, hole);
         return true;
@@ -52,7 +52,7 @@ public sealed partial class Plugin {
         foreach(var (from, on, which, _) in scene.Dps) {
             jets.ActorFluidsOnClimax(on, fromHeartButton); jets.ActorFluidsOnClimax(from, fromHeartButton);   // (everyone in it: their liquids - each once)
             if(OralLicked(from, on, which) || !came.Add(from) || !GposeActorHasPenis(from)) continue;
-            OtherClimaxStart(from, !DpsHand(which) && which != DpsTits);
+            OtherClimaxStart(from, !DpsLink.Hand(which) && which != DpsTits);
         }
     }
 }

@@ -218,6 +218,11 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Shortcuts | `Keys` and `KeyList` (`KeyCombos.cs`, `KeyConditions.cs`, `CommandKeys.cs`) |
 | Liquids that stay, with pairs | `KeptFluidSync` and `KeptSyncBytes` (`CumKeepSync.cs`) |
 | Fights and the toy remote | `Fight` and `FightWindow`; `ToyRemote` (`RemoteToy.cs`), `RemoteToyWindow` |
+| Kissing, hugging, mouths | `KissControls`, `Lips`, `Kissing`, `KissBones` (`Kiss.cs`); `Hugging` and a part of `Holds` (`Hug.cs`); `Oral`, `OralPace` (`Oral.cs`) |
+| Props with pairs | `PropOwners`, `PropWords`, `PropMessages` (`RpSync.cs`, `RpTold.cs`), `PropSharing`, `PropOffers`, `FlameDrag` (`RpSharing.cs`, `RpFeed.cs`); held and worn: `HeldThings` |
+| DPS | `DpsSession`, `PosedDps`, `DpsCommands`, `DpsFrame` (`Dps.cs`); `DpsPick`, `DpsSync`, `DpsRates`; the windows: `DpsWindow`, `DpsConfigWindow` (`DpsWindows.cs`), `BodyView` |
+| Shafts | `Shafts` (`PenisSoft.cs`), `PenisModes`, `ShaftTips`, `ShaftTipPick`, `MeasuredTips`, `PatHands` |
+| Notes of modes, count of pairs | `StatusNotes`, `ServerInfoBar` |
 | Honorific's page | `HonorificPage` |
 
 What each does is in [architecture.md](architecture.md).
@@ -411,6 +416,12 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `carryKeyWas`, `leashKeyWas` and the other five | `keys.ReadCommands()`, once a frame | `6159dc1d` |
 | `fightOn`, `fightMe.Down`, `FightActive`, `FightState(text)` | `fight`: `On`, `Down`, `Active`, `FightState(text)` | `16834cb3` |
 | `remoteToyFelt`, `toyRuns`, `UpdateRemoteToys()` | `toyRemote.Felt`, its runs (borrowed, not kept), `remoteToyWindow.UpdateRemoteToys()` | `72c5ea99` |
+| `kissWeight`, `kissDone`, `KissDone(...)`, `kissTarget` | `kissing`: `InPose`, `Weight`, `Count`; `kissBones`: `Moved`, `KissDone`; `kissControls.Mine` | `300930f2` |
+| `hugOn` | `hugging`: `Target`, `Start()`, `End()` | `fb4d383d` |
+| `OralSetOf`, `OralLickOf`, `OralOnPussy` | `oral`: `SetOf`, `LickOf`, `OnPussy`; `Oral.SettingsOf` | `d285d138` |
+| `myDps`, `DpsHoleWorld(...)`, `DpsHoleFor(...)` | `dps`: `With`, `Has`, `Count`; `holeSpots`: `World`, `For` | `ae43bfa8`, `633dd928` |
+| `PenisModeOf(who)`, `softStates` | `penisModes.PenisModeOf(who)`; `shafts` is asked for what was drawn | `3a904b3f`, `07002b6e` |
+| `Plugin.inBoneUpdate` | `Skeletons.inBoneUpdate` | `3a904b3f` |
 | `KeptFluid.Needs`' five functions, `RemotePlayer.Liquids.KeptIn` | `KeptFluid`'s events; inside `KeptFluidSync` | `922e06fc`, `a9e9055f` |
 | `PassedOut(who)`, `outCold.Contains(who)`; `OutNow`, `outColdMe` | `PassedOut.Is(who)`; `PassedOut.Me` | `43943868` |
 | `OutLetsGo()`: a line in it for what ends as you pass out | A row in `EndsPassedOut` (`Watchers.cs`) | `43943868` |

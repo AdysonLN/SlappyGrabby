@@ -117,9 +117,9 @@ public sealed partial class Plugin {
                     // (a toy on you: in you, on your pussy or breasts - your body comes; with a shaft, it shoots too - on the
                     // shaft or the balls only: just that)
                     var toy = toyPosing.ToyOnMe(out var toyOnShaft, out var toyElsewhere);
-                    var shaftWorked = StrokingYourself() || FingeringYourself() || toyOnShaft || (toy && MeHasPenis);
-                    if(FingeringYourself() || !MeHasPenis || !shaftWorked || toyElsewhere) ReceiverClimaxStart();
-                    if(MeHasPenis && shaftWorked) ClimaxStart();
+                    var shaftWorked = StrokingYourself() || FingeringYourself() || toyOnShaft || (toy && penisModes.MeHasPenis);
+                    if(FingeringYourself() || !penisModes.MeHasPenis || !shaftWorked || toyElsewhere) ReceiverClimaxStart();
+                    if(penisModes.MeHasPenis && shaftWorked) ClimaxStart();
                     CountClimax();
                 }
                 SoloMood(me, soloMine, t, now);

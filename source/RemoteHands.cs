@@ -551,10 +551,10 @@ public sealed partial class Plugin {
         new("undressing", UndressState),
         new("hug", hugging.State),
         new("fight", fight.FightState),
-        new("DPS", DpsState),
+        new("DPS", text => dpsSync.State(text, config)),
         new("remote toy", text => ToyRemoteSync.Write(text, toyRemote, config, consents)),
         new("toybox", toybox.State),
-        new("props", (text, without) => text.Append(RpState(without))),
+        new("props", (text, without) => text.Append(propWords.RpState(without))),
         new("tipsiness", () => tipsiness.State()),
         new("passing out", passedOut.State),
         new("leans", LeanState),
@@ -564,22 +564,22 @@ public sealed partial class Plugin {
         new("react", text => JiggleSync.ReactState(text, config), StateOut.Looks),
         new("plaps", text => Plaps.State(text, config), StateOut.Looks),
         new("knot", () => Knots.KnotState(config)),
-        new("tip", text => TipState(text, config), StateOut.Looks),
+        new("tip", text => ShaftTips.TipState(text, config), StateOut.Looks),
         new("cage", cages.CageState),
         new("moans", () => Voices.State(config)),
         new("faces", () => FaceMoodState(config)),
         new("idle face", () => IdleFaceState(mainConfig, phoneUp, heldFaces.Mine != 0)),
         new("DPS speed", () => dpsSpeeds.State(config)),
-        new("rates", RateState),
+        new("rates", dpsRates.RateState),
         new("climax", ClimaxSyncState),
         new("cum style", text => FluidLooks.State(text, config), StateOut.Looks),
-        new("penis mode", PenisModeState),
-        new("soft", text => PenisSoftState(text, config)),
-        new("soft spacing", SoftSpacingState),
+        new("penis mode", penisModes.PenisModeState),
+        new("soft", text => shafts.PenisSoftState(text, config)),
+        new("soft spacing", shafts.SoftSpacingState),
         new("lips", () => KissControls.LipsState(config), StateOut.Looks),
         new("cleaning", CleanSyncState),
         new("cum kept", keptFluidSync.KeptSyncSaysState),
-    ], json => serverLink.Send(json), StateStamp, keptFluidSync.KeptSyncState, RpTellSome);
+    ], json => serverLink.Send(json), StateStamp, keptFluidSync.KeptSyncState, propWords.RpTellSome);
 
     /// <summary>The moment it's sent, for whoever plays along with it.</summary>
     private string StateStamp() => (pairEmotes.CurrentDuo is { Preview: null } && config.Enabled ? FormattableString.Invariant($",\"duoSent\":{DuoNow}") : string.Empty) + animationSync.AnimStamp();
@@ -726,7 +726,7 @@ public sealed partial class Plugin {
     private void ReceiveState(string uid, nint owner, JsonElement root) {
         if(uid.Length == 0 || !root.TryGetProperty("d", out var d) || d.ValueKind != JsonValueKind.Object) return;
         if(!d.TryGetProperty("h", out var list) || list.ValueKind != JsonValueKind.Array) return;
-        if(serverLink.NotePairSession(uid, Int(d, "ses", 0))) rpToldTo.Remove(uid);   // (their new session needs the props again too)
+        if(serverLink.NotePairSession(uid, Int(d, "ses", 0))) propWords.NewSession(uid);   // (their new session needs the props again too)
         if(remotes.TryGetValue(uid, out var previous) && previous.BoundActor != 0 && previous.BoundActor != owner)
             DropRemote(uid);
         var back = !remotes.TryGetValue(uid, out var remote);
@@ -762,27 +762,27 @@ public sealed partial class Plugin {
         new("react", JiggleSync.ReceiveReact),
         new("plaps", Plaps.Receive),
         new("knot", Knots.ReceiveKnot),
-        new("tip", ReceiveTip),
+        new("tip", ShaftTips.ReceiveTip),
         new("cage", Cages.ReceiveCage),
         new("moans", Voices.Receive),
         new("faces", ReceiveFaceMood),
         new("idle face", ReceiveIdleFace),
         new("status", static (r, d) => r.Status = StatusLine.Known(Int(d, "stl", 0))),
         new("DPS speed", DpsSpeeds.Receive),
-        new("rates", ReceiveRates),
+        new("rates", DpsRates.ReceiveRates),
         new("climax", ReceiveClimaxSync),
         new("cum style", FluidLooks.Receive),
-        new("penis mode", ReceivePenisMode),
-        new("soft", ReceivePenisSoft),
+        new("penis mode", PenisModes.ReceivePenisMode),
+        new("soft", Shafts.ReceivePenisSoft),
         new("lips", KissControls.ReceiveLips),
         new("cleaning", ReceiveCleanSync),
         new("cum kept", keptFluidSync.ReceiveKeptSync),
         new("undressing", ReceiveUndress),
         new("hug", hugging.ReceiveHug),
-        new("DPS", ReceiveDps),
+        new("DPS", DpsSync.Receive),
         new("remote toy", toyRemote.ReceiveRemoteToy),
         new("toybox", Toybox.ReceiveToybox),
-        new("props", ReceiveRpProps),
+        new("props", PropWords.ReceiveRpProps),
         new("tipsiness", Tipsiness.Receive),
         new("passing out", passedOut.Receive),
         new("standing", static (r, d) => r.Standing.Stood = ReadStood(d)),
@@ -1114,7 +1114,7 @@ public sealed partial class Plugin {
                     if(w.Finger) {
                         hold.Finger = true;
                         hold.Grip.FingerWhich = w.FingerAnal ? 1 : 0;
-                        hold.Grip.FingerHole = DpsHoleFor(target, hold.Grip.FingerWhich);
+                        hold.Grip.FingerHole = holeSpots.For(target, hold.Grip.FingerWhich);
                         RefreshHold(hold);
                     }
                     remote.Hands.Take(side, hold);

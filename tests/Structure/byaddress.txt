@@ -154,8 +154,8 @@ by model: those let go of, till they aren't in the world any more:
   RetiredModels.there
 
 by model, not by whose it is. The plain ones are to go as their model does (nobody makes any yet, source/RpBaking.cs), the drawn ones once nobody counts:
-  Plugin.rpBakedModels
-  Plugin.rpDrawn
+  PlainModels.rpBakedModels
+  PropBench.rpDrawn
 
 only compared, never read: whoever's gone isn't shown to it any more, and what they did is over 0.3 s later:
   ActionWatch.going

@@ -201,7 +201,7 @@ public sealed partial class Plugin {
         private void DrawPose() {
             var config = plugin.config;
             var scale = UiScale;
-            var actors = plugin.DpsPoseActors();
+            var actors = plugin.dpsActors.DpsPoseActors();
             string NameOfActor(nint a) { foreach(var (address, name) in actors) if(address == a) return name; return "..."; }
             if(poseSkin.Length == 0) poseSkin = plugin.PickedLook();
             ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), "GPose");
@@ -216,7 +216,7 @@ public sealed partial class Plugin {
                         look = ImGui.Button($"{Dalamud.Interface.FontAwesomeExtensions.ToIconString(Dalamud.Interface.FontAwesomeIcon.Eye)}##eye{label}");
                     } finally { if(!known) ImGui.EndDisabled(); }
                     if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Target them in GPose.");
-                    if(look && known) plugin.DpsPoseTarget(picked);
+                    if(look && known) plugin.dpsActors.DpsPoseTarget(picked);
                     ImGui.SameLine();
                     ImGui.SetNextItemWidth(190 * scale);
                     if(!ImGui.BeginCombo(label, NameOfActor(picked))) return;
