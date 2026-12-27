@@ -66,14 +66,8 @@ jobs:
           Invoke-WebRequest https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile "$env:RUNNER_TEMP\dalamud.zip"
           Expand-Archive "$env:RUNNER_TEMP\dalamud.zip" "$env:APPDATA\XIVLauncher\addon\Hooks\dev"
 
-      # Not all of source/ is in the repository. The manifest, without which nothing builds, and the props' pack are in the release beside it.
-      # The sounds, the leashes' models and the heart's pictures aren't: run.ps1 leaves out the suites that need them, and says which.
-      - name: What the last release has of the files that aren't here
-        run: |
-          Expand-Archive latest.zip "$env:RUNNER_TEMP\release"
-          Copy-Item "$env:RUNNER_TEMP\release\GrabbySlappy.json" source
-          New-Item -ItemType Directory source\RpProps | Out-Null
-          Copy-Item "$env:RUNNER_TEMP\release\GrabbySlappy.RpProps.zip" source\RpProps\RpProps.zip
+      - name: The sounds, models and pictures that aren't in git, out of the last release
+        run: tests\assets.ps1
 
       - name: Build and suites
         run: |

@@ -35,7 +35,7 @@ Start with [README.md](README.md). Timings and memory numbers: [performance.md](
 | Windows, x64 | The projects are `net10.0-windows`. Some suites start the built plugin |
 | .NET 10 SDK | `Structure` and `FrameSteps` read the source with the compiler that comes with it |
 | PowerShell 7 | For `tests/run.ps1` |
-| Dalamud's dev files | `%appdata%\XIVLauncher\addon\Hooks\dev\`, or where the variable `DALAMUD_HOME` points |
+| Dalamud's dev files | `%appdata%\XIVLauncher\addon\Hooks\dev\`, or where the variable `DALAMUD_HOME` points. The game started with Dalamud once puts them there; without the game, unpack `https://goatcorp.github.io/dalamud-distrib/latest.zip` there |
 | The submodules | `git submodule update --init --recursive`: `Ape` at `ee9eb54`, `Aftertouch` at `ca58f0c` |
 | The untracked assets | See below |
 
@@ -45,17 +45,16 @@ The game doesn't have to run, and isn't touched.
 
 ### Assets that aren't in the repository
 
-They belong in `source/`. They weren't in upstream's repository either; ask the maintainer for them. Two of them are also in `latest.zip` at the repository's root, the released 0.1.1933: `GrabbySlappy.RpProps.zip` (the same file as `RpProps/RpProps.zip`, compared by hash) and a `GrabbySlappy.json` (the packager's output, with a version in it).
+They belong in `source/`, and git ignores them there. **`tests\assets.ps1` fetches all of them** out of `latest.zip` at the repository's root, the released 0.1.1933: compared byte by byte, they are the same files the release was built from. What is there already it leaves alone. Work that needs new ones: ask the maintainer for them.
 
 | Path in `source/` | What | Without it |
 |---|---|---|
 | `Sounds/` | Sounds and sound sets, embedded | The plugin builds and is silent |
 | `LeashFiles/` | Leash and toy models and materials, embedded | Builds; those can't be made |
 | `HeartUi/` | Pictures for the heart, embedded | Builds; they are missing |
-| `RpProps/` | One zip, copied beside the dll as `GrabbySlappy.RpProps.zip` | Builds; no props. Cases in `Contracts` that wait for the props fail |
-| `GrabbySlappy.json` | The packager's manifest | **Nothing builds**, not in Debug either. `latest.zip` has it |
+| `RpProps/` | One zip, copied beside the dll as `GrabbySlappy.RpProps.zip` | Builds; no props |
 
-- **0.1.1933 needs newer ones:** another prop pack (94 props: 32 new ones, 13 gone, most of the others changed), 48 more files in `Sounds/`, and `LeashFiles/skl_m8146b0001_one.sklb`. With the pack of 0.1.1885 the plugin builds and the new props are missing. `PropTake` and `Contracts` then test another pack than the one released.
+- **Files from an older release don't do:** 0.1.1933 has another prop pack (94 props), 48 more files in `Sounds/`, and `LeashFiles/skl_m8146b0001_one.sklb`. The plugin builds with the old ones, and `PropTake` and `Contracts` then test another pack than the one released. Delete the four folders and fetch them again.
 - `source/Ears/SlappyEars.dll` was built from `SlappyEars.c` with `Build.ps1` (LLVM 23.1.7). Keep the dll and `SlappyEars.txt` together after a rebuild. `Sound` checks both SHA-256 hashes, using git's LF endings for the source. No suite loads the dll. The seat, timing, reload and crash note cases use made-up equalizers.
 - **The build says nothing about a missing folder.** They are wildcards in the project file. `run.ps1` says it at the start, and which suites it leaves out for it.
 - `LeashFiles/m8146b0001_dpsprop.mdl` has to be the one upstream released. Another version of it has been around.
@@ -82,7 +81,7 @@ tests\run.ps1 -AtOnce 1            # one after another, on a busy machine
 
 - **`-Quick` is for every commit:** `Structure`; `Contracts -- promises`, which is what's saved, sent and refused against the references; `SettingsStore`, `SupportLog`, `FrameSteps`, `StopAll`, `Presence`, `Gone` and `Counts`. Under two minutes on a PC whose every core was busy with something else, the build included.
 - The suites run side by side, up to six at once. `Garbage`, which counts bytes, and those that wait for threads and files (`Background`, `FilesAhead`, `Hooks`, `CrashNote`, `SettingsStore`, `FirstUse`) come after the others, one by one.
-- **What is missing is said first, once.** Without a submodule, Dalamud's files or the manifest nothing builds, and it stops there and says how to get them. Without the other untracked files it leaves out the suites that need them, by name, and says so again at the end. A suite you name yourself runs all the same.
+- **What is missing is said first, once.** Without a submodule or Dalamud's files nothing builds, and it stops there and says how to get them. Without the untracked assets it leaves out the suites that need them, by name, and says so again at the end. A suite you name yourself runs all the same.
 
 | Exit code | Meaning |
 |---|---|
@@ -117,6 +116,7 @@ They change what a suite compares with. Run one only when the change is meant, a
 
 | Command | Writes |
 |---|---|
+| `dotnet run --project tests/Structure -- map` | `docs/architecture/classes.md`, from the comments above the classes and `layers.txt` |
 | `dotnet run --project tests/Structure -- lower` | `limits.txt`, `shape.txt` and `solvers.txt`, only downwards: smaller numbers, and lines for what is gone taken off |
 | `dotnet run --project tests/FrameSteps -- write` | `order.txt` |
 | `dotnet run --project tests/StopAll -- write` | `order.txt` |
@@ -166,7 +166,7 @@ What to do for each message: [porting.md, section 7](porting.md#7-what-will-fail
 | Suite | Guards |
 |---|---|
 | `Contracts` | Built dll. Saved types with fields, types and defaults; lists sent by number; settings asked for by name; IPC names, types and answers; old settings files as they are migrated; what pairs are told; what is made of what they say, broken words included. Compared with `1163ef5`, `03bfa75` and `cc2c698` (what only 0.1.1933 says is in `reference/states-1933.txt`). Also: refusals arrive in a state that is too long, far too long or partly broken, and what pairs send over and over is limited, but for sets of cum (`Arrive`), people who are gone (`Gone`, `Hover`), which stand-ins go out of sight when nobody holds them, also with the leashes' or the phones' step failing (`Unheld`), your own actors (`OwnActor`), an actor with settings of its own (`ActorsOwn`: every setting changed alone, in yours and in the actor's; the text has to be what yours would be with the same settings. The 114 that show in it are listed there), who writes your state (`Writers`: every one but five is heard in a case, no word is said twice, every word has been decided on, one that throws keeps its last words and the rest goes on), GPose copies of two people with one name (`Copies`), auto pairs' choices (`PairChoices`), sync ended (`SyncOff`), a stand-in's look (`Looks`), the IPC's gates (`Gates`: what all 47 answer from either thread, in and out of GPose and with something failing, against `reference/gates.txt`; each registered once and taken back once, also when one can't be; nothing left behind by a call. The arguments are made up and nobody has a skeleton, so mostly it is what a gate refuses with), undressing (`Clothes`), a hold on skin that ends the same whatever the hand held before, on a made-up body (`ArmAnew`; it needs the built `Ape.dll` too), trying again after an error (`Tried`), and that a name with a dot finds what is inside a feature and a wrong one is said (`Named`) |
-| `Structure` | Counts in the source against `limits.txt`, static members of `Plugin` used outside it among them; every class against `layers.txt`, which says its layer; what is kept by an address against `byaddress.txt`; that a constructor gives each field one value before it is used (`Making.cs`); that every name a suite looks up by text is in the source, but for those in `othernames.txt` (`Named.cs`); how files and classes are cut, against `shape.txt`, and that no solver is written in the plugin, against `solvers.txt` ([below](#how-files-and-classes-are-cut)); and its own samples: for each rule what breaks it and what only looks alike, and for `moved` |
+| `Structure` | Counts in the source against `limits.txt`, static members of `Plugin` used outside it among them; every class against `layers.txt`, which says its layer; what is kept by an address against `byaddress.txt`; that a constructor gives each field one value before it is used (`Making.cs`); that every name a suite looks up by text is in the source, but for those in `othernames.txt` (`Named.cs`); how files and classes are cut, against `shape.txt`; that the map of the classes is up to date (`Map.cs`); that no solver is written in the plugin, against `solvers.txt` ([below](#how-files-and-classes-are-cut)); and its own samples: for each rule what breaks it and what only looks alike, and for `moved` |
 | `FrameSteps` | Each step on its own, rests after repeated errors, first runs spread over frames, the leashes' step failing with phones, crowd and signs going on, and the order (`order.txt`) |
 | `StopAll` | Built dll. What ends on unload, off and logout, in which order (`order.txt`), and that one part that throws doesn't stop the rest. Turned off or logged out with a DPS, a stroke, a kiss, a mouth and a carry going: none is left, nor a DPS kept for GPose. Kneeling, or crouched by the wheel: turned off nobody is held down and it is over once bones aren't posed, logged out at once |
 | `Garbage` | Built dll. Bytes each step leaves per frame, against `garbage.txt`, alone and with a pair, and how many steps ran. Only the lists `Tick`, `Skins`, `Bones`, `Drawn`, `UiFirst`, `UiOn`. A step that throws without the game isn't counted. No skeleton, prop, toy or leash is in it. Beside the lists what each of the 62 writers of your state leaves, with a pair there |
@@ -262,12 +262,15 @@ The plugin began as one class in many files. `Structure` keeps that from coming 
 | Has 500 lines at most | Nine of ten files have fewer |
 | Is one class in one file | 91 classes are spread over several, one over 24 |
 | Keeps 30 fields and has 40 methods at most. Plain data (`layers.txt`) may have any number of fields | Nearly all of a thousand classes do |
+| Says in one sentence what it is for, in a `<summary>` above it | The map of all classes shows that sentence. 291 don't have one |
 
 - `shape.txt` names the old ones that are beyond a line, and how far each may go. These numbers only fall. They are rounded up a little, so a mend in an old file passes and going on in it doesn't.
 - **Solvers belong to APE:** how an arm, a back, a head or legs reach, bend, look or stand. `Structure` knows them by their sums, whatever they are called: a joint's angle from three lengths, a bone turned by a turn worked out there, the cheapest of many ways tried in a loop, a turn made on from itself until it fits, bounds halved. All but the first two count only where the method names a part of a body.
 - `solvers.txt` names what is still in the plugin. Under "still to go to APE" nothing new is added. A glass, a rope or a towel that is worked out by the same sums stands under what it is, with its reason beside it: `Class.Method  # why`.
 - What it doesn't see: a solver that hides its sums in small helpers, or one that is added to a method already listed.
 - `-- plain` does it all without a build, without Dalamud and without the submodules, in half a minute. Only two numbers need the game's own types: casts of an address, and the game's structs in windows.
+
+**The map:** [classes.md](../architecture/classes.md) has every class with its layer, its file and that sentence. `dotnet run --project tests/Structure -- map` writes it, without a build. Do so after a class is new, gone, renamed, moved to another file or layer, or described otherwise: the suite fails when the page is out of date. After a merge conflict in it, take either side and write it anew.
 
 **Before each commit:** `git config core.hooksPath tests/githooks` switches on a hook that runs `-- plain` when `source` or `tests/Structure` is in the commit. It is off until you do.
 
@@ -280,7 +283,7 @@ The plugin began as one class in many files. `Structure` keeps that from coming 
    | It fails when | |
    |---|---|
    | a number in `limits.txt` or `shape.txt` is higher, or a line of `limits.txt` new or gone | the line of a `ThreadStatic` field may go with the field |
-   | something is new in `shape.txt`, under "still to go to APE" in `solvers.txt`, or among the parts of `Plugin` in `layers.txt` | |
+   | something is new in `shape.txt`, under "still to go to APE" in `solvers.txt`, or among the parts of `Plugin` in `layers.txt` | a rule that is new brings its first list with it |
    | another new line in `solvers.txt` has no reason beside it | the other lists have it above |
    | a file in `tests/Contracts/reference` is changed or gone | a new file, and more lines in `differences.txt`, are fine |
    | a name is gone from the saved ones: `settings.txt`, `neither.txt`, `quickbar.txt` in `tests/Contracts` | from one into another is fine |
@@ -292,7 +295,7 @@ The plugin began as one class in many files. `Structure` keeps that from coming 
    ```
 
    It then passes, and the line stands in the summary of the run for whoever reviews it, beside what is new in the other lists and which of the checks themselves were changed. Try it before you push: `dotnet run --project tests/Structure -- since main`.
-2. **`suites`**, on Windows: Dalamud's current files, the submodules, the manifest and the props' pack out of `latest.zip`, then `tests\run.ps1`. `Fluids` needs the sounds and `PropModels` the leashes' models, which aren't in the repository: they are left out, and the summary says so. `Contracts` runs without its part on stand-ins' looks. Run these three at home.
+2. **`suites`**, on Windows: Dalamud's current files, the submodules, the assets by `tests\assets.ps1`, then `tests\run.ps1`: every suite.
 
 - On the day of a game patch the second job can fail for Dalamud's files alone. The first doesn't need them.
 - The submodules are fetched from their own repositories. A commit of theirs that isn't pushed there fails the second job at its first step.

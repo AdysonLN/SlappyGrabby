@@ -20,9 +20,10 @@ internal sealed record Shaped(string Rule, string Name, int Count, string At);
 // - fields: what a class keeps for each of it, properties that keep something and what a primary constructor is handed included; what's made
 //   once for all (const, static readonly) not. Plain data (layers.txt) may have any number, Plugin has its own number in limits.txt
 // - methods: those written in it, without those of the classes in it
+// - what a class is for: Map.cs looks for it, for those that stand in no other
 internal static class Shape {
     public const int OwnClass = 60;
-    internal const string Named = "files named after no class in them", Several = "files with several classes of their own", Long = "files that are too long", Spread = "classes in several files", Fields = "classes with many fields", Methods = "classes with many methods";
+    internal const string Named = "files named after no class in them", Several = "files with several classes of their own", Long = "files that are too long", Spread = "classes in several files", Fields = "classes with many fields", Methods = "classes with many methods", Unsaid = "classes that don't say what they're for";
 
     // (Most: what a new one may have. Step: what an old one's number is rounded up to)
     private static readonly (string Rule, int Most, int Step, string Instead)[] Rules = [
@@ -32,6 +33,7 @@ internal static class Shape {
         (Spread, 1, 1, "Don't write another part of it. Make a class of its own, hand it what it needs when it's made, and let the old one ask it"),
         (Fields, 30, 5, "It does more than one thing: take out some of the fields, with the methods that use them, into a class of their own"),
         (Methods, 40, 10, "It does more than one thing: take out the methods that share some of its fields into a class of their own"),
+        (Unsaid, 0, 1, "Say in one sentence what it is for, in a <summary> above it: the map of all classes shows it (docs/architecture/classes.md)"),
     ];
     private const string Docs = "(docs/refactor/testing.md, section 5, How files and classes are cut)";
 
@@ -65,6 +67,9 @@ internal static class Shape {
 
     /// <summary>What an old one may have: its number, rounded up.</summary>
     public static int Rounded(Shaped one) => Rules.Single(r => r.Rule == one.Rule) is var rule ? (one.Count + rule.Step - 1) / rule.Step * rule.Step : 0;
+
+    /// <summary>Which rule a heading of shape.txt is for. Null: none.</summary>
+    internal static string? RuleOf(string reason) => Rules.Select(r => r.Rule).FirstOrDefault(reason.StartsWith);
 
     private static bool For(Entry entry, Shaped one) => entry.Name == one.Name && entry.Reason.StartsWith(one.Rule);
 
