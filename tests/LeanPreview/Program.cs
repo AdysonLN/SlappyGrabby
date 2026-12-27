@@ -383,7 +383,7 @@ internal static unsafe class Program {
                 leans[Key(side)] = lean;
                 for(var i = 0; i <= 3 * fps; i++) {
                     var t = (float)i / fps;
-                    var wrist = shoulder + new Vector3(outward * .12f * MathF.Sin(3 * t), -.05f + .10f * MathF.Sin(1.7f * t), .25f + .18f * MathF.Cos(2.2f * t) + (t is > 1 and < 1.4f ? .05f : 0));
+                    var wrist = shoulder + new Vector3(outward * .05f * MathF.Sin(3 * t), -.02f + .05f * MathF.Sin(1.7f * t), .24f + .22f * MathF.Cos(2.2f * t) + (t is > 1 and < 1.4f ? .05f : 0));
                     Put(lean, "At", Stood + wrist - up * .09f);
                     if(t > 2.5f) Put(lean, "Going", true);
                     var pole = (Vector3)h.Call("LeanElbow", me, side, hands, pose, wrist, -Vector3.UnitY)!;
