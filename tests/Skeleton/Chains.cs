@@ -49,7 +49,9 @@ internal static unsafe partial class Program {
 
         (bool, object?) Drag(string name, string prefix, float degrees) {
             var p = new Place(2).Make(new("j_kosi", -1, default, Round(0)), new("j_ude_a_l", 0, y, Round(0)));
-            var chain = new Place(2).Make(new(prefix + "a", -1, default, Round(0)), new(prefix + "b", 0, z * .1f, Round(0)));
+            // Pin needs a fixed parent to recover the first link's rest turn between frames.
+            var chain = new Place(3).Make(new("n_root", -1, default, Round(0)),
+                new(prefix + "a", 0, default, Round(0)), new(prefix + "b", 1, z * .1f, Round(0)));
             var who = Drawn(p, chain, 0, self: true);
             var stood = ((CharacterBase*)((GameObject*)who)->DrawObject)->Skeleton;
             stood->Transform.Rotation = Quaternion.Identity;
@@ -68,6 +70,8 @@ internal static unsafe partial class Program {
                 var sim = ((IDictionary)h.Get("looseChains.looseSims")!)[key]!;
                 var reach = Headless.Field(sim.GetType(), "Reach")!;
                 var first = -.14f * MathF.PI / 2;
+                var firstPull = (Vector3)reach.GetValue(sim)!;
+                if(!(Vector3.Distance(firstPull, x * first) < 1e-5f)) return (false, ("first pull", firstPull));
                 var half = degrees * rad * MathF.Tanh(first / (degrees * rad)) / 2;
                 var spot = Vector3.Transform(.1f * z, Quaternion.CreateFromAxisAngle(x, half)) +
                     Vector3.Transform(.02f * z, Quaternion.CreateFromAxisAngle(x, 2 * half));
@@ -78,7 +82,7 @@ internal static unsafe partial class Program {
                 if(name == "Hair") return (right, pull);
                 Call("looseChains.EndDrag", key);
                 Call("looseChains.Bend", who, driver, .01f);
-                var tip = SpotOf(chain, 1);
+                var tip = SpotOf(chain, 2);
                 return (right && Vector3.Distance(tip, y * .1f) < 1e-5f, (pull, tip));
             } finally {
                 Call("looseChains.EndDrag", key);
