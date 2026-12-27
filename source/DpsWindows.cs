@@ -64,14 +64,15 @@ internal sealed class DpsWindow : Window {
     private readonly LineUps lineUps;
     private readonly SceneAligns sceneAligns;
     private readonly Scene scene;
-    private readonly Action save, closeActorDrawer;
-    private readonly Action<Vector2, Vector2> drawActorDrawer, drawGposeDrawer;
+    private readonly Action save;
+    private readonly ActorsPanel actorsPanel;
+    private readonly Action<Vector2, Vector2, bool, float> drawGposeDrawer;
     private bool dpsWindowWasIn;
     private float alignDrawerShown;   // (how far out the drawer is: 0 in - 1 out)
-    internal bool AlignShowing => alignDrawerShown > 0.01f;
+    private bool AlignShowing => alignDrawerShown > 0.01f;
 
     internal DpsWindow(SettingsWindow settingsWindow, ActorSettings actorSettings, LineUps lineUps, SceneAligns sceneAligns, Scene scene,
-        Action save, Action closeActorDrawer, Action<Vector2, Vector2> drawActorDrawer, Action<Vector2, Vector2> drawGposeDrawer)
+        Action save, ActorsPanel actorsPanel, Action<Vector2, Vector2, bool, float> drawGposeDrawer)
         : base("DPS###GrabbySlappyDpsWindow", ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
         this.settingsWindow = settingsWindow;
         this.actorSettings = actorSettings;
@@ -79,8 +80,7 @@ internal sealed class DpsWindow : Window {
         this.sceneAligns = sceneAligns;
         this.scene = scene;
         this.save = save;
-        this.closeActorDrawer = closeActorDrawer;
-        this.drawActorDrawer = drawActorDrawer;
+        this.actorsPanel = actorsPanel;
         this.drawGposeDrawer = drawGposeDrawer;
         Size = new Vector2(540, 640);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -88,7 +88,7 @@ internal sealed class DpsWindow : Window {
     }
 
     // (closed - even mid DPS: the align nudge in again; opened again it starts in)
-    public override void OnClose() { lineUps.Drawer(false); alignDrawerShown = 0f; closeActorDrawer(); }
+    public override void OnClose() { lineUps.Drawer(false); alignDrawerShown = 0f; actorsPanel.Close(); }
 
     public override void Draw() {
         var was = SetZoom(1f);
@@ -105,8 +105,8 @@ internal sealed class DpsWindow : Window {
         var fit = MathF.Min(MathF.Ceiling(want + ImGui.GetStyle().WindowPadding.Y), cap);
         if(MathF.Abs(fit - size.Y) > 0.5f) ImGui.SetWindowSize(new Vector2(size.X, fit));
         DrawAlignDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-        drawActorDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-        drawGposeDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+        actorsPanel.Draw(ImGui.GetWindowPos(), ImGui.GetWindowSize(), AlignShowing);
+        drawGposeDrawer(ImGui.GetWindowPos(), ImGui.GetWindowSize(), AlignShowing, actorsPanel.Bottom);
     }
 
     /// <summary>(The DPS window, auto align on) the drawer at its left: an arrow tab just under its title bar that slides

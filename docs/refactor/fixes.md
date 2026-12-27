@@ -493,7 +493,7 @@ Step 2.6. These change nothing a player should see. **No time was measured for a
 | DPS, soft shafts, faces, floods, climaxes | `e07ab8e` |
 | A stand-in's rest pose is worked out once for each skeleton (step 2.4; Test: Skeleton) | `68d9f00` |
 | Every skeleton's rest pose is worked out once, for skins, minions and the shaft's measuring too (`Rig.Rest`; step 3.7) | `5d5083e` |
-| A model is read and parsed once for the points, the surface and the shaft's measuring, not up to three times (`ModelShelf`; step 3.7; Test: SkinKeeper) | `bab2e9a` |
+| A model is read and parsed once for the points, the surface and the shaft's measuring, not up to three times (step 3.7). Since `4b3df3e5` a whole outfit is, by APE's reader (steps M9 to M16; Test: SkinKeeper) | `bab2e9a` |
 | What somebody wears is looked at once in half a second for all who ask, two people in a frame (`WornLooks`; step 3.7; Test: SkinKeeper) | `e8afe73` |
 | Asking for a skin's surface copies nothing in the frame any more (step 3.7) | `611519c` |
 | The reverb isn't worked out while nothing is in it (Test: Sound). On the output's thread, not the game's: [performance.md, 2.6](performance.md#26-sound) | `91f3515` |
@@ -589,6 +589,23 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 40. **An actor's elbow lights up, not yours,** when you point at it with their hands in use (`3af1834c`).
 41. **The preview is drawn again after the screen's size or mode changed,** also if nothing was grabbed since (`6b0f70d1`).
 42. **A hand round something measured is replaced or eased away** when it can't stay as it is, where it used to jump (`71763beb`, `a9898ff4`).
+43. **A part springs back as soon as the last hand is gone,** whichever way it went: the phone took it, a pair left, Stop All (`021dd4c6`). It used to stay pulled.
+44. **At tables and walls your hips and knees are some centimetres nearer** than before, the ghost is exactly where you will stand, and knees no longer jump when you step or get up (`07fa71ee` to `25a1d961`).
+45. **What an actor pulls with the mouse stays pulled** with its hands off, until the button comes up (`91f86082`).
+46. **A handle dragged with the left button goes on when the right one comes up** (`017e471a`). It used to end there.
+47. **A hand that slid along something comes off, whatever ended the drag** (`7392c959`), unless the hand lock is on.
+48. **An actor that leaves takes its hands with it,** however it goes (`70db2660`). The next one at its place in memory used to get its grabs and the swing of its elbow.
+49. **A pose export of somebody who has just gone** is skipped (`dfc7c873`). It read freed memory.
+50. **A leash:** a spot you had picked is forgotten if you walk off before you get there (`e5582626`), a button held down is no second click (`989bbc61`), and the camera's zoom is free again once the picker is gone (`8b0843e0`).
+51. **A hand that pats after another one stroked** no longer keeps the old stroke (`713fe510`). Voices wait until fingers are really in (`d0caebf7`).
+52. **Mouths meet in a shared kiss,** 2 to 5 mm apart at any two heights tried. They missed each other by up to 65 mm (`f826df30`, `28a34a6e`).
+53. **Kneeling knees keep a set width** (`0a32f752`), up to 37 cm apart before on an idle with the weight on one leg.
+54. **Touch points lie on the skin as the game draws it** also where a piece was made for another race (`83fd71f0`, `bb9687a1`). By the models they were up to 17 mm off on Miqo'te and Au Ra women, 15 mm on Viera women, and up to 185 mm on bones the race's table doesn't list. Lalafell weren't measured by themselves. Saved spots stay where they were put.
+55. **Hidden parts aren't felt.** A shaft that is wholly hidden gives hands no thickness any more (`9fefb304`), and where one mod file supplies several pieces, each has its own hidden parts (`ecb49d45`).
+56. **The hand lock stays off when its key is pressed in combat** (`44d24d9d`). It let go and locked again at once. A key still held when combat ends does nothing until it is pressed anew.
+57. **Partial undressing goes by the outfit that was clicked** (`da59bc7a`). If you change or are redrawn while it looks or asks, nothing comes off and the chat says so. While a temporary collection draws you, no option of your own collection is switched: the whole piece comes off.
+58. **A redraw no longer mixes two outfits** (`e856ecfc`, `70d52363`). What was read of the one before is thrown away, for minions too. The same clothes after a redraw are there without a new reading, and a mod's file replaced without a redraw is noticed.
+59. **The ghost's bare hands come from the mod that is worn,** and the timeline recorder names the mod's file of an animation (`e731d48b`, `6eeb5883`). Penumbra was asked under a name it doesn't have.
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 

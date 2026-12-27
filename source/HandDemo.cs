@@ -1,7 +1,6 @@
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
@@ -9,30 +8,21 @@ namespace GrabbySlappy;
 // the usual one - how the skin under the mouse is picked, its thumb, how fast it turns (its fingers' way: HandWay.cs, no
 // choice here - upstream's six ways went by its own aim, which this one's replaced). Only on this
 // client and only while the plugin's loaded (nothing saved, nothing sent): a pair sees the usual way.
-public sealed partial class Plugin {
+internal sealed class HandDemo {
     // (what everyone gets: the straight wrist, facing + wall picking, the thumb laid by the palm, your own elbow steady, the quicker turn - picked
     // in game against the others. "Classic": how it was before - each of them at 0 / the old values)
-    private const int HandPickUsual = 3;
-    private const float HandTurnUsual = 32f, HandThumbSpreadUsual = 32f;
-    private static int handDemoPick = HandPickUsual;     // the skin under the mouse (HandDemoPicks)
-    internal static float handDemoTurnEase = HandTurnUsual;
-    internal static bool handDemoShapes = true;           // the areas' own finger poses
-    internal static bool handDemoSteadyOwn = true;        // your own body: the elbow kept steady whatever the setting
-    internal static bool handDemoThumb = true;            // the open hand's thumb: laid level with the palm, then onto the skin
-    internal static float handDemoThumbSpread = HandThumbSpreadUsual;   // (degrees out from the fingers' way)
-
-    private static readonly (string Name, string What)[] HandDemoPicks = {
-        ("Classic", "Skin facing away from the camera is never picked."),
-        ("Depth only", "Only skin hidden by nearer skin right by it is left out (as before 0.1.1645)."),
-        ("Camera wall", "Only skin on the camera's side of a wall through the torso (hips to neck - it lies down when you do), turned to the camera. Drawn on you while this window is open."),
-        ("Facing + wall (default)", "Both."),
-    };
-
-    internal Window handDemoWindow = null!;
+    internal const int HandPickUsual = 3;
+    internal const float HandTurnUsual = 32f, HandThumbSpreadUsual = 32f;
+    internal int Pick { get; set; } = HandPickUsual;     // the skin under the mouse (HandDemoPicks)
+    internal float TurnEase { get; set; } = HandTurnUsual;
+    internal bool Shapes { get; set; } = true;           // the areas' own finger poses
+    internal bool SteadyOwn { get; set; } = true;        // your own body: the elbow kept steady whatever the setting
+    internal bool Thumb { get; set; } = true;            // the open hand's thumb: laid level with the palm, then onto the skin
+    internal float ThumbSpread { get; set; } = HandThumbSpreadUsual;   // (degrees out from the fingers' way)
 
     /// <summary>The picking wall: through the torso, along it (hips to neck - lying down, it lies down too), turned round
     /// that line to face the camera. Its middle, the way it faces, and its two ways along itself (world).</summary>
-    private bool HandDemoWall(nint who, Vector3 at, Quaternion turn, Vector3 scale, Vector3 camera, out Vector3 middle, out Vector3 facing, out Vector3 along, out Vector3 across) {
+    internal static bool HandDemoWall(nint who, Vector3 at, Quaternion turn, Vector3 scale, Vector3 camera, out Vector3 middle, out Vector3 facing, out Vector3 along, out Vector3 across) {
         middle = facing = along = across = default;
         var body = BodyFor(who);
         if(!ModelPoint(who, body, "j_kosi", out var hipsModel) || !ModelPoint(who, body, "j_kubi", out var neckModel)) return false;
@@ -48,12 +38,22 @@ public sealed partial class Plugin {
         across = Vector3.Cross(along, facing);
         return true;
     }
+}
+
+internal sealed class HandDemoWindow(HandDemo demo, Holds holds)
+    : ZoomWindow("Hand Demo###GrabbySlappyHandDemo", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+    private static readonly (string Name, string What)[] HandDemoPicks = {
+        ("Classic", "Skin facing away from the camera is never picked."),
+        ("Depth only", "Only skin hidden by nearer skin right by it is left out (as before 0.1.1645)."),
+        ("Camera wall", "Only skin on the camera's side of a wall through the torso (hips to neck - it lies down when you do), turned to the camera. Drawn on you while this window is open."),
+        ("Facing + wall (default)", "Both."),
+    };
 
     /// <summary>The wall drawn on your own character (the demo window open, a wall in use).</summary>
-    private void DrawHandDemoWall() {
-        if(handDemoPick < 2 || handDemoWindow == null || !handDemoWindow.IsOpen || SelfActor() is not { } me) return;
+    internal void DrawHandDemoWall() {
+        if(demo.Pick < 2 || !IsOpen || holds.ActingNow.Self is not { } me) return;
         if(!CameraPosition(out var camera) || !Root(me.Address, out var at, out var turn, out var scale)) return;
-        if(!HandDemoWall(me.Address, at, turn, scale, camera, out var middle, out _, out var along, out var across)) return;
+        if(!HandDemo.HandDemoWall(me.Address, at, turn, scale, camera, out var middle, out _, out var along, out var across)) return;
         var size = MathF.Max(scale.Y, 0.3f);
         float tall = 1.1f * size, wide = 0.6f * size;
         Span<Vector2> corner = stackalloc Vector2[4];
@@ -68,47 +68,49 @@ public sealed partial class Plugin {
         if(GameGui.WorldToScreen(middle + along * tall, out var top) && GameGui.WorldToScreen(middle - along * tall, out var bottom)) draw.AddLine(top, bottom, 0xC040C0FFu, 1.5f);
     }
 
-    internal sealed class HandDemoWindow(Plugin plugin)
-        : ZoomWindow("Hand Demo###GrabbySlappyHandDemo", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
-        protected override void DrawBody() {
-            ImGui.TextColored(Look.Soft, "Skin under the mouse");
-            for(var i = 0; i < HandDemoPicks.Length; i++) {
-                if(ImGui.RadioButton($"{i}. {HandDemoPicks[i].Name}##hdp{i}", handDemoPick == i)) handDemoPick = i;
-                if(ImGui.IsItemHovered()) PluginTip.Text(HandDemoPicks[i].What);
-            }
-            ImGui.Separator();
-            UiToggle("Area finger poses##hdshapes", ref handDemoShapes);
-            if(ImGui.IsItemHovered()) PluginTip.Text("Off: the open hand everywhere, its fingers only laid on the skin.");
-            UiToggle("Steady elbow on your own body##hdsteady", ref handDemoSteadyOwn);
-            if(ImGui.IsItemHovered()) PluginTip.Text("On (default): kept steady even with Steady elbows off in the settings. Off: as that setting says.");
-            UiToggle("Thumb laid by the palm##hdthumb", ref handDemoThumb);
-            if(ImGui.IsItemHovered()) PluginTip.Text("The open hand's thumb: set level with the palm, then dropped onto the skin, its tip bending over it. Only with no area finger pose.");
-            if(handDemoThumb) ImGui.SliderFloat("Thumb spread##hdthumbspread", ref handDemoThumbSpread, 0f, 80f, "%.0f");
-            ImGui.SliderFloat("Turn speed##hdturn", ref handDemoTurnEase, 2f, 40f, "%.0f");
-            if(ImGui.IsItemHovered()) PluginTip.Text($"How quickly the hand turns to a new way. Default {HandTurnUsual:0}, classic {HandPoser.HandTurnEase:0}.");
-            if(ImGui.Button("Defaults##hdreset")) {
-                handDemoPick = HandPickUsual;
-                handDemoTurnEase = HandTurnUsual;
-                handDemoShapes = handDemoThumb = handDemoSteadyOwn = true;
-                handDemoThumbSpread = HandThumbSpreadUsual;
-            }
-            ImGui.SameLine();
-            if(ImGui.Button("Classic##hdclassic")) {
-                handDemoPick = 0;
-                handDemoTurnEase = HandPoser.HandTurnEase;
-                handDemoShapes = handDemoSteadyOwn = true;
-                handDemoThumb = false;
-                handDemoThumbSpread = 40f;
-            }
-            if(ImGui.IsItemHovered()) PluginTip.Text("All of it as it was before.");
-            ImGui.Separator();
-            for(var side = 0; side < 2; side++) {
-                var hold = plugin.hands[side];
-                var name = side == 0 ? "Left" : "Right";
-                if(hold == null || hold.Releasing) { ImGui.TextColored(Look.Muted, $"{name}: -"); continue; }
-                if(hold.Zone != ZoneDef.SkinZone) { ImGui.TextColored(Look.Muted, $"{name}: {ZoneDef.All[hold.Zone].Kind}"); continue; }
-                ImGui.TextColored(Look.Muted, $"{name}: {hold.Spot.Preset?.Name ?? "no area"}");
-            }
+    protected override void DrawBody() {
+        ImGui.TextColored(Look.Soft, "Skin under the mouse");
+        for(var i = 0; i < HandDemoPicks.Length; i++) {
+            if(ImGui.RadioButton($"{i}. {HandDemoPicks[i].Name}##hdp{i}", demo.Pick == i)) demo.Pick = i;
+            if(ImGui.IsItemHovered()) PluginTip.Text(HandDemoPicks[i].What);
+        }
+        ImGui.Separator();
+        var shapes = demo.Shapes;
+        if(UiToggle("Area finger poses##hdshapes", ref shapes)) demo.Shapes = shapes;
+        if(ImGui.IsItemHovered()) PluginTip.Text("Off: the open hand everywhere, its fingers only laid on the skin.");
+        var steadyOwn = demo.SteadyOwn;
+        if(UiToggle("Steady elbow on your own body##hdsteady", ref steadyOwn)) demo.SteadyOwn = steadyOwn;
+        if(ImGui.IsItemHovered()) PluginTip.Text("On (default): kept steady even with Steady elbows off in the settings. Off: as that setting says.");
+        var thumb = demo.Thumb;
+        if(UiToggle("Thumb laid by the palm##hdthumb", ref thumb)) demo.Thumb = thumb;
+        if(ImGui.IsItemHovered()) PluginTip.Text("The open hand's thumb: set level with the palm, then dropped onto the skin, its tip bending over it. Only with no area finger pose.");
+        var thumbSpread = demo.ThumbSpread;
+        if(demo.Thumb && ImGui.SliderFloat("Thumb spread##hdthumbspread", ref thumbSpread, 0f, 80f, "%.0f")) demo.ThumbSpread = thumbSpread;
+        var turnEase = demo.TurnEase;
+        if(ImGui.SliderFloat("Turn speed##hdturn", ref turnEase, 2f, 40f, "%.0f")) demo.TurnEase = turnEase;
+        if(ImGui.IsItemHovered()) PluginTip.Text($"How quickly the hand turns to a new way. Default {HandDemo.HandTurnUsual:0}, classic {HandPoser.HandTurnEase:0}.");
+        if(ImGui.Button("Defaults##hdreset")) {
+            demo.Pick = HandDemo.HandPickUsual;
+            demo.TurnEase = HandDemo.HandTurnUsual;
+            demo.Shapes = demo.Thumb = demo.SteadyOwn = true;
+            demo.ThumbSpread = HandDemo.HandThumbSpreadUsual;
+        }
+        ImGui.SameLine();
+        if(ImGui.Button("Classic##hdclassic")) {
+            demo.Pick = 0;
+            demo.TurnEase = HandPoser.HandTurnEase;
+            demo.Shapes = demo.SteadyOwn = true;
+            demo.Thumb = false;
+            demo.ThumbSpread = 40f;
+        }
+        if(ImGui.IsItemHovered()) PluginTip.Text("All of it as it was before.");
+        ImGui.Separator();
+        for(var side = 0; side < 2; side++) {
+            var hold = holds.ActingNow.Hands[side];
+            var name = side == 0 ? "Left" : "Right";
+            if(hold == null || hold.Releasing) { ImGui.TextColored(Look.Muted, $"{name}: -"); continue; }
+            if(hold.Zone != ZoneDef.SkinZone) { ImGui.TextColored(Look.Muted, $"{name}: {ZoneDef.All[hold.Zone].Kind}"); continue; }
+            ImGui.TextColored(Look.Muted, $"{name}: {hold.Spot.Preset?.Name ?? "no area"}");
         }
     }
 }

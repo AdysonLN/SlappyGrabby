@@ -212,7 +212,7 @@ internal static unsafe partial class Program {
         internal readonly List<Vector3> NewHips = [], OldHips = [], NewKnees = [], OldKnees = [], NewSpread = [], OldSpread = [];
         internal string Where = "";
 
-        private static string MiddleAndWorst(List<float> mm) {
+        internal static string MiddleAndWorst(List<float> mm) {
             mm.Sort();
             return $"{(mm[(mm.Count - 1) / 2] + mm[mm.Count / 2]) / 2:F2} / {mm[^1]:F2}";
         }
@@ -221,6 +221,8 @@ internal static unsafe partial class Program {
             Console.WriteLine($"{name}, median / worst mm, hips {MiddleAndWorst(Hips)}, knees {MiddleAndWorst(Knees)}, foot {Slip:F2}, floor {Floor:F2}, step {Jump:F2} {Where}");
             static Vector3 Mean(List<Vector3> all) => 1000 * all.Aggregate(Vector3.Zero, (a, b) => a + b) / Math.Max(1, all.Count);
             Console.WriteLine($"    settled, from the animation (right, up, ahead): hips new {Mean(NewHips):F0} old {Mean(OldHips):F0}, knees new {Mean(NewKnees):F0} old {Mean(OldKnees):F0}; left knee from the right one new {Mean(NewSpread):F0} old {Mean(OldSpread):F0}; old's worst step of these three {OldJump:F1}");
+            static string Most(List<Vector3> all) => FormattableString.Invariant($"{1000 * all.Max(v => MathF.Abs(v.X)):F0} mm across and {1000 * all.Max(v => MathF.Abs(v.Z)):F0} ahead");
+            Console.WriteLine($"    settled, one knee from the other at most {Most(NewSpread)}, was {Most(OldSpread)}");
             Check(name, Slip <= 1 && Floor <= 2 && Jump <= 40, "foot, knee or step outside tolerance");
         }
     }

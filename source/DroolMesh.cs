@@ -12,14 +12,15 @@ internal static class DroolMesh {
     // deformations as the body. Keep its selectable surfaces separate.
     internal sealed class DroolSurface {
         public readonly List<HandPoint> Points = new();
+        public readonly List<Vector3> WireRest = new();
         public readonly List<(int A, int B, int C)> Triangles = new();
         public Vector3 Saved;
         public DroolHit Resolved;
     }
 
     internal readonly record struct DroolHit(int A, int B, int C, Vector3 Blend) {
-        public Vector3 Rest(DroolSurface surface) => surface.Points[A].Rest * Blend.X +
-            surface.Points[B].Rest * Blend.Y + surface.Points[C].Rest * Blend.Z;
+        public Vector3 Rest(DroolSurface surface) => surface.WireRest[A] * Blend.X +
+            surface.WireRest[B] * Blend.Y + surface.WireRest[C] * Blend.Z;
         public Vector3 Position(Vector3[] points) => points[A] * Blend.X + points[B] * Blend.Y + points[C] * Blend.Z;
     }
 
@@ -30,11 +31,13 @@ internal static class DroolMesh {
     internal static bool IsDroolBone(string name) => IsTongueBone(name) ||
         (name.StartsWith("j_", StringComparison.Ordinal) && name.Contains("lip_", StringComparison.Ordinal));
 
-    internal static void CollectDroolMesh(SkinCloud cloud, MdlReader.MeshData mesh, Func<string, RaceDeformer.Affine>? reshape) {
+    internal static void CollectDroolMesh(SkinCloud cloud, SkinMesh mesh, bool reshaped, Func<string, SkinRaces.Affine>? oldShape) {
         var kinds = Array.ConvertAll(mesh.Bones, b => IsTongueBone(b) ? 2 : IsDroolBone(b) ? 1 : 0);
         var map = new int[mesh.Vertices.Count]; // positive lip, negative tongue, zero outside
         for(var i = 0; i < map.Length; i++) {
-            var (position, _, slots, weights) = mesh.Vertices[i];
+            var vertex = mesh.Vertices[i];
+            var slots = vertex.Indices;
+            var weights = vertex.Weights;
             var count = Math.Min(slots.Length, weights.Length);
             float lip = 0, tongue = 0;
             for(var k = 0; k < count; k++) {
@@ -43,16 +46,17 @@ internal static class DroolMesh {
                 else if(kinds[slots[k]] == 1) lip += weights[k];
             }
             if(Math.Max(lip, tongue) < .20f) continue;
-            var point = HandPointOf(cloud, mesh.Bones, slots, weights, count, string.Empty, position, reshape);
+            var point = HandPointOf(cloud, mesh, i, string.Empty, reshaped);
             if(point == null || !ValidDroolRest(point.Rest) || !Array.Exists(point.Bones, IsDroolBone)) continue;
             // Undo the rest scale too, before applying the live scale for each bone.
             for(var k = 0; k < point.Bones.Length; k++) point.Locals[k] /= cloud.Rest[point.Bones[k]].Scale;
             var surface = tongue > lip ? cloud.Tongue : cloud.Lip;
             surface.Points.Add(point);
+            surface.WireRest.Add(SavedRest(point, vertex.Position, oldShape));
             map[i] = tongue > lip ? -surface.Points.Count : surface.Points.Count;
         }
-        if(mesh.Triangles is not { } indices) return;
-        for(var i = 0; i + 2 < indices.Count; i += 3) {
+        var indices = mesh.Triangles.Span;
+        for(var i = 0; i + 2 < indices.Length; i += 3) {
             var a = indices[i]; var b = indices[i + 1]; var c = indices[i + 2];
             if(a < 0 || b < 0 || c < 0) continue;
             a = map[a]; b = map[b]; c = map[c];
@@ -82,15 +86,15 @@ internal static class DroolMesh {
     // keeping the exact sub-triangle position when the same mesh is available.
     internal static DroolHit ResolveDroolHit(DroolSurface surface, Vector3 rest) {
         if(surface.Saved == rest) return surface.Resolved;
-        var points = surface.Points;
+        var points = surface.WireRest;
         var best = float.MaxValue;
         var hit = default(DroolHit);
         for(var i = 0; i < points.Count; i++) {
-            var distance = Vector3.DistanceSquared(rest, points[i].Rest);
+            var distance = Vector3.DistanceSquared(rest, points[i]);
             if(distance < best) { best = distance; hit = new(i, i, i, Vector3.UnitX); }
         }
         foreach(var (a, b, c) in surface.Triangles) {
-            if(!DroolWeights(rest, points[a].Rest, points[b].Rest, points[c].Rest, out var blend)) continue;
+            if(!DroolWeights(rest, points[a], points[b], points[c], out var blend)) continue;
             var test = new DroolHit(a, b, c, blend);
             var distance = Vector3.DistanceSquared(rest, test.Rest(surface));
             if(distance < best) { best = distance; hit = test; }

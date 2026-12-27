@@ -36,6 +36,8 @@ internal sealed unsafe class SkinNow(SkinMoves moves) {
     private readonly Dictionary<nint, List<Kept>> kept = ByAddress.Map<List<Kept>>();
     private (nint Actor, Kept Of)? last;   // (asked for thousands of points in a row)
 
+    internal void Prepare(nint actor, SkinCloud cloud) => Array.Fill(Of(actor, cloud).Frame, -1);
+
     /// <summary>What's known of that skin on them.</summary>
     private Kept Of(nint actor, SkinCloud cloud) {
         if(last is { } had && had.Actor == actor && had.Of.Bones == cloud.BoneNames) return had.Of;

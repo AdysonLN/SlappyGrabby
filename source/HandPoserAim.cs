@@ -69,6 +69,7 @@ internal sealed unsafe partial class HandPoser {
             hold.Grip.GripTurn = arc is { } fit ? GripRoom(fit, x, y, z, wantAround, toward, before, thumbNow, slant) : 0f;
             // A pair's grip and the starting turn for a measured grasp keep the original 45 degrees.
             wantAround += arc.HasValue ? hold.Grip.GripTurn : Math.Clamp(toward, -MathF.PI / 4, MathF.PI / 4);
+            if(arc is { } placed) GripDirections(x * MathF.Cos(wantAround) + y * MathF.Sin(wantAround), x, z * thumbNow, handed, slant, out placed.Solve.FacePosed, out _);
             // (the thumb's end changed - the hand turned over to its own side: the turn-over swings the palm round, so
             // the way round the shaft goes there at once - not a second, slower swing on top of it)
             if(hold.Grip.GripAroundThumb != thumbNow) { hold.Grip.GripAround = wantAround; hold.Grip.GripAroundKnown = true; hold.Grip.GripAroundThumb = thumbNow; }
@@ -399,7 +400,6 @@ internal sealed unsafe partial class HandPoser {
         solve.StrokeT = hold.Grip.GripT;
         solve.StrokePoint = solve.StrokeDir = default;
         solve.ShaftArmGrip = false;
-        if(hold.Finger && hold.Stroking && !hold.Releasing) dpsSounds.Finger(hold, hold.Actor, hold.Grip.GripT, hold.Part.SurfaceWorld, hold.Grip.StrokeSpeed);
         if(solve.Grip) AimAtShaft(solve);
         AimAtLoosePart(solve);
         AimToFinger(solve);
@@ -432,8 +432,8 @@ internal sealed unsafe partial class HandPoser {
         var pose = set.Pose;
         var (hold, side) = (solve.Hold, solve.Side);
         // (a stroking hand: the shaft as posed this very frame)
-        if(hold.Stroking && old.StrokeShaftNow(hold.Actor, hold.Grip.ChainIndex, solve.StrokeT, out solve.StrokePoint, out solve.StrokeDir, out solve.StrokeChain))
-            old.SmoothStroke(hold, solve.StrokePoint, solve.StrokeDir, dt);
+        if(hold.Stroking && StrokeShaftNow(hold.Actor, hold.Grip.ChainIndex, solve.StrokeT, out solve.StrokePoint, out solve.StrokeDir, out solve.StrokeChain))
+            SmoothStroke(hold, solve.StrokePoint, solve.StrokeDir, dt);
         // the shaft where the hand is (it follows the hand: see the chain posing)
         var gripPoint = Vector3.Transform(hold.Grip.GripPointWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
         var z = SafeNormal(Vector3.Transform(hold.Grip.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitZ);
@@ -624,7 +624,7 @@ internal sealed unsafe partial class HandPoser {
             // her pussy opened a little round them (HoleOpen.cs) - by the one hand in her, never as well as a DPS into it
             // (nor the test toy in your own: DpsProp.cs opens it then) - and only once they're really in her, as deep as
             // they are (last frame's: measured once posed, below)
-            if(old.FingersIn(hold) && old.FingerHandOn(hold.Actor, hold.Grip.FingerWhich) == hold && !old.HoleTaken(hold.Actor, hold.Grip.FingerWhich) && !(testToy.Working == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
+            if(FingersIn(hold) && holds.FingerHandOn(hold.Actor, hold.Grip.FingerWhich) == hold && !scene.Dps.Takes(hold.Actor, hold.Grip.FingerWhich) && !(testToy.Working == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
                 openHoles.Note(hold.Actor, hold.Grip.FingerWhich, MathF.Max(hold.Grip.FingerDepth, 0f), FingerOpen * SmoothStep(hold.Weight), 1f);
         }
     }
@@ -664,7 +664,7 @@ internal sealed unsafe partial class HandPoser {
             var k = widthWorld / solve.PartGrip.Width / MathF.Max(rootScale.Y, 0.01f);
             solve.PalmFace = SafeNormal(InBody(solve.PartGrip.Palm), solve.PalmFace);
             solve.FingerWay = SafeNormal(InBody(hold.Actor == actor ? solve.PartGrip.Fingers : solve.PartGrip.OthersFingers), solve.FingerWay);
-            if(solve.CrossingPart && PartShapeFor(def.Kind, false, 0, true) is { } crossShape) {
+            if(solve.CrossingPart && TouchPresets.PartShapeFor(def.Kind, false, 0, true) is { } crossShape) {
                 // (the palm on the part's middle, facing it - flattened onto the skin below; the fingers as posed)
                 solve.PalmFace = SafeNormal(InBody(solve.PartGrip.Palm * new Vector3(-1, 1, 1)), solve.PalmFace);   // (from its inner side, not the outer)
                 solve.FingerWay = SafeNormal(InBody(crossShape.Dir), solve.FingerWay);
@@ -719,8 +719,8 @@ internal sealed unsafe partial class HandPoser {
                 meetShape = null;
                 meetElbow = null;
                 solve.Met = meetFacing
-                    ? old.FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead)
-                    : old.HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead);
+                    ? HandInHand.FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead)
+                    : HandInHand.HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead);
             }
         }
         if(solve.Met) {
@@ -966,18 +966,18 @@ internal sealed unsafe partial class HandPoser {
         var reachOn = SafeNormal(onSkinAt - shoulderAt, fingers);
         // the area's hand shape (cheek, head, shoulder, back...): its fingers' way on that body
         // (someone else: from in front of them, behind or beside - each its own hand shapes)
-        var approach = hold.Actor != actor ? old.ApproachOf(actor, hold.Actor, set.Pose.Stance) : 0;
+        var approach = hold.Actor != actor ? TouchPresets.ApproachOf(actor, hold.Actor, set.Pose.Stance) : 0;
         var clickedHere = hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedCloud == skinCloud && hold.Spot.ClickedVertex < skinCloud.Vertices.Count;
         if(hold.Spot.PresetVertex != hold.Spot.ClickedVertex || hold.Spot.PresetApproach != approach) {
             hold.Spot.PresetVertex = hold.Spot.ClickedVertex;
             hold.Spot.PresetApproach = approach;
             hold.Spot.Preset = clickedHere
-                ? PresetFor(skinCloud, skinCloud.Vertices[hold.Spot.ClickedVertex], approach, out hold.Spot.PresetSide, hold.Actor != actor, side) : null;
+                ? TouchPresets.PresetFor(skinCloud, skinCloud.Vertices[hold.Spot.ClickedVertex], approach, out hold.Spot.PresetSide, hold.Actor != actor, side) : null;
         }
         var shape = hold.Spot.Preset;
         var shapeSide = hold.Spot.PresetSide;
         var (outwardSpot, reachSpot) = (outward, reachOn);
-        var bodyFrame = old.BodyFrameNow(hold.Actor, out var bodyLeft, out var areaUp, out var bodyForward);
+        var bodyFrame = BodyFrameNow(hold.Actor, out var bodyLeft, out var areaUp, out var bodyForward);
         // (a hand shape's way here, flat on the spot's skin; null: none. Where the shape's way is nearly along
         // the skin's facing - the tummy's on the side of the waist - its flat part pointed anywhere, 30 degrees a
         // frame along a slide: there the arm's way instead, smoothly - and where that's along the facing too,

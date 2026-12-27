@@ -99,7 +99,7 @@ internal sealed class LegHandles(MouseOwner mouseOwner, HandleScreen handleScree
             ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoScrollWithMouse)) {
             ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             hovered = ImGui.IsItemHovered();
-            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right))) mine = true;
+            if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, right: !ImGui.IsMouseClicked(ImGuiMouseButton.Left))) mine = true;
             held = ImGui.IsItemActive() && mine;
             if(hovered || held) {
                 mouseOwner.BlockGrab();
@@ -191,7 +191,7 @@ internal static partial class GhostSkins {
         (bone.StartsWith("j_asi_", StringComparison.Ordinal) || bone.StartsWith("n_hizasoubi", StringComparison.Ordinal) || bone.StartsWith("iv_asi", StringComparison.Ordinal));
     internal static bool LegBone(string bone) => LegBone(bone, "l") || LegBone(bone, "r");
 
-    internal static GhostHandMesh? CollectGhostLeg(SkinCloud cloud, MdlReader.MeshData mesh, int side, bool foot, Func<string, RaceDeformer.Affine>? reshape) {
+    internal static GhostHandMesh? CollectGhostLeg(SkinCloud cloud, SkinMesh mesh, int side, bool foot, bool reshape) {
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_asi_a_{s}", out var hip) || !cloud.Rest.TryGetValue($"j_asi_b_{s}", out var knee) || !cloud.Rest.TryGetValue($"j_asi_d_{s}", out var ankle)) return null;
         Vector3 thigh = hip.At - knee.At, shin = knee.At - ankle.At;

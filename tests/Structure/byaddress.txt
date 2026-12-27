@@ -20,8 +20,8 @@ filled anew each frame, or each time it's worked out:
   Crouching.early
   Unseen.offScreenNow
   Plugin.deltaAlive
-  Plugin.gposeOthersTaken
-  Plugin.handsPosedNow
+  GposeSession.gposeOthersTaken
+  HandFrame.handsPosedNow
   Plugin.jointLimitActors
   Kissing.kissSeen
   KissBones.kissDone
@@ -40,22 +40,21 @@ filled anew each frame, or each time it's worked out:
   LooseModels.loosePosed
   StandIns.wants
   Climaxes.climaxMoved
-  Plugin.strokeLifted
-  Plugin.strokeAdjusted
+  StrokeFollow.strokeLifted
+  StrokeFollow.strokeAdjusted
   BreastShape.titsBent
   Tits.titsOthers
   Wand.wandFelt
   Leading.watchedNow
   PairEmotes.duoSigns
   Climaxes.soloPace
-  Plugin.moanStrokeRates
+  HandDps.moanStrokeRates
   FirstTouch.touched
   PropSight.were
   RagAround.had
 
 another one takes its place each time, whole:
   AutoPairs.autoHandledFound
-  Plugin.fingersInNow
   Leading.tailLedNow
   Voices.activity
   Cold.who
@@ -104,7 +103,7 @@ handed on by the one who had it, who's gone by then: out of GPose, or a copy tha
   StandingBody.leanBodies
   Oral.oralLegs
   Oral.oralRuns
-  Plugin.gposeStanceMoved
+  GposeSession.gposeStanceMoved
   Crouching.gposeLevels
   Leans.resting
   LeashRopes.ropes

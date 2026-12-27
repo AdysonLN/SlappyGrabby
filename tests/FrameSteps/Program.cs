@@ -256,7 +256,7 @@ internal static class Program {
         // (its room is shared with the objects made and taken away, and what the render thread's at)
         Check("the crash note has room for them, and some left", names.Length <= CrashNote.MostNames - 30, names.Length);
         Check("...and for each name whole", names.All(n => System.Text.Encoding.UTF8.GetByteCount(n) <= 47));
-        Check("only the bone update's own steps rest", source.Lists.Where(l => l.Rests).Select(l => l.Name).SequenceEqual(new[] { "Skins", "Bones" }));
+        Check("only the bone update's own steps rest", source.Lists.Where(l => l.Rests).Select(l => l.Name).SequenceEqual(new[] { "Bones" }));
         Check("the last thing as drawn is taking objects away", source.Lists.Single(l => l.Name == "Drawn").Steps[^1].Run == "ownObjects.DeleteQueuedObjects");
         Check("the step the grab key asks about is one of the bones'", source.Lists.Single(l => l.Name == "Bones").Steps.Any(s => s.Name == source.Const("HandsStep")));
         Check("the game's original: called on both ways through, outside every guard", source.OriginalAlwaysRuns(out var why), why);

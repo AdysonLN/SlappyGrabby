@@ -92,7 +92,7 @@ public sealed partial class Plugin {
             if(!DpsLink.Hand(which)) Role(on, false, which == 2);   // (a hand's owner: no face for it)
             // (a hand on a pussy: she's the one taking it - whether or not the fingers are in her yet)
             // (...or fingering the butthole, whatever's in front)
-            Role(from, !(DpsLink.Hand(which) && (scene.Dps.Anal(from, on, which) || Fingered(from) == true)));
+            Role(from, !(DpsLink.Hand(which) && (scene.Dps.Anal(from, on, which) || dpsFingers.Fingered(from) == true)));
         }
         // (strokes this game wasn't told the DPS of - a pair on themselves: their face too; fingered: hers is the taking face)
         foreach(var (from, _, _, finger) in scene.Strokes) Role(from, !finger);
@@ -150,7 +150,7 @@ public sealed partial class Plugin {
         f.Lens = (you ? f.Selfie && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes : RemoteFor(who) is { Phone.PhoneUp: true } && RemoteHeldShown(who) is { Look: true, Eyes: true }) ? 1
             : crowdLooks.Weight(who);
         // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
-        f.Targets = you ? selfTargeting && !Client.IsGPosing : (ulong)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who)->TargetId is not (0 or 0xE0000000UL);
+        f.Targets = you ? handFrame.SelfTargeting && !Client.IsGPosing : (ulong)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who)->TargetId is not (0 or 0xE0000000UL);
     }
 
     private FaceChoice FaceSettingsOf(nint actor) {
@@ -182,7 +182,7 @@ public sealed partial class Plugin {
             if(remote.Phone.PhoneUp && remote.Expression.Face != 0) return null;
             var its = remote.Expression.IdleFace ?? default;
             face = new(its.Style, its.Strength, its.Tongue, its.Drool, its.Mouth, its.Cheeks, its.MouthStyle, default);
-        } else if(IsActor(actor) || signs.HasSignArm(actor, 0) || signs.HasSignArm(actor, 1) || propFaces.FaceOf(actor) != null || tipsiness.LidsOf(actor) >= .02f || tipsiness.LevelOf(actor).Wired > .02f) {
+        } else if(ownActors.Is(actor) || signs.HasSignArm(actor, 0) || signs.HasSignArm(actor, 1) || propFaces.FaceOf(actor) != null || tipsiness.LidsOf(actor) >= .02f || tipsiness.LevelOf(actor).Wired > .02f) {
             face = new(0, 0, false, false, 0, 0, -1, default);
         } else return null;
         var tongue = IdleTongueOf(actor);

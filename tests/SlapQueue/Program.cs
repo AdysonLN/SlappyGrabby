@@ -35,6 +35,8 @@ internal static class Program {
         NotWanted();
         OnItsWay();
         SpringPulls();
+        ActorPulls();
+        Slid();
         SpringSlap();
         InTurn();
         Dropped();
@@ -149,9 +151,9 @@ internal static class Program {
         Fresh();
         Hands(Hold(Left, slap: false), Hold(Right, slap: true));
         h["grabbing.press"] = Press(Left, On(other), grabbing: true, hands: true, at: 1);
-        h.Call("ReleaseHands", false, false);
+        h.Call("handModes.ReleaseHands", false, false);
         Check("the left let go of: the right's slap still lands", Going(Left) && !Going(Right));
-        h.Call("ReleaseHands", false, true);
+        h.Call("handModes.ReleaseHands", false, true);
         Check("everything let go of: that too", Going(Right));
         // (a slap lands on what the other hand has hold of, and that hand goes on to something else)
         Fresh();
@@ -193,14 +195,13 @@ internal static class Program {
         h.Call("springs.Step");
         Check("the phone takes a hand from Grab Tits: the pull goes", Going(Left) && Free());
 
-        var own = h.Get("holds.handsOwn");
         Hands(Hand("Test"), null);
         Pull();
-        h.Call("holds.GposeSaveHands", own, new bool[2]);
+        h.Call("holds.IntoGpose");
         h.Call("springs.Step");
         Check("a test hold kept for after GPose stays pulled", Held());
-        h.Call("holds.GposeGiveHandsBack", own);
-        h.Call("holds.LeaveTarget", other.Address, own);
+        h.Call("holds.OutOfGpose");
+        h.Call("holds.LeaveTarget", other.Address);
         Hands(null, null);
         h.Call("springs.Step");
         Check("another GPose actor's hand keeps the pull too", Held());
@@ -224,6 +225,88 @@ internal static class Program {
         Check("the other half of a mouse grab stays pulled without a hand", Held());
         h.Call("LetGoOfEverything", "test");
         Check("let go of everything ends the mouse grab too", Free() && h.Get("grabbing.press") == null);
+    }
+
+    /// <summary>What an actor pulls with the mouse, no hand on it: its press is put by while the bones are posed.</summary>
+    private static void ActorPulls() {
+        Fresh();
+        object Spring(string kind) => h.Call("springs.Of", h.Call("BodyFor", other.Address), Zone(kind))!;
+        object? Read(object spring, string name) => Headless.Field(spring.GetType(), name)!.GetValue(spring);
+        void PutBy(object? grab) { h["grabbing.press"] = grab; h.Call("grabbing.SwapPress"); }
+
+        var breast = Spring("Breasts");
+        void Pull() => breast.GetType().GetMethod("Hold", Headless.Any)!.Invoke(breast, [-Vector3.UnitY, Vector3.UnitX, -.03f]);
+        bool Held() => (bool)Read(breast, "Held")!;
+        PutBy(Press(Left, On(other, "Breasts"), grabbing: true));
+        Pull();
+        h.Call("springs.Step");
+        Check("an actor's mouse pull stays without a hand", Held());
+        h.Call("grabbing.SwapPress");
+        h.Call("springs.Step");
+        Check("...as the mouse works for it, too", Held());
+        PutBy(Press(Left, On(me), grabbing: true));
+        h["grabbing.press"] = Press(Left, On(other, "Breasts"), grabbing: true);
+        h.Call("springs.Step");
+        Check("...and yours with an actor's put by", Held());
+        h["grabbing.press"] = null;
+        PutBy(null);
+        h.Call("springs.Step");
+        Check("...let go of: free", !Held());
+
+        var tail = Spring("Tail");
+        var part = (other.Address, (string)Read(Read(tail, "Zone")!, "Name")!);
+        var drags = (IDictionary)h.Get("looseChains.looseDrag")!;
+        bool Dragged() {
+            var reach = h.Get("looseChains")!.GetType().GetMethod("UpdateReach", Headless.Any)!;
+            var takes = reach.GetParameters();
+            h.Call("looseChains.UpdateReach", other.Address, tail, Activator.CreateInstance(takes[2].ParameterType, true), Activator.CreateInstance(takes[3].ParameterType),
+                Activator.CreateInstance(takes[4].ParameterType), null, 1f, 1f / 60, null);
+            return drags.Count > 0;
+        }
+        void Drag() => h.Call("looseChains.Drag", part, .5f, Vector3.UnitY, false);
+        PutBy(Press(Left, On(other, "Tail"), grabbing: true));
+        Drag();
+        Check("a tail an actor drags with the mouse stays dragged", Dragged());
+        h.Call("grabbing.SwapPress");
+        Check("...yours as well", Dragged());
+        h["grabbing.press"] = null;
+        Check("...let go of: not any more", !Dragged());
+
+        PutBy(Press(Left, On(other, "Breasts"), grabbing: true));
+        Pull();
+        h.Call("grabbing.EndGrab");
+        Check("grabs ended: an actor's without a hand too", !Held() && h.Get("grabbing.otherPress") == null);
+        PutBy(Press(Left, On(other, "Breasts"), grabbing: true, hands: true));
+        h.Call("grabbing.EndGrab");
+        Check("...with its hand: that lets go with its button", h.Get("grabbing.otherPress") != null);
+    }
+
+    /// <summary>A hand slid along something by its button: whatever ends that, it comes off - unless it's locked.</summary>
+    private static void Slid() {
+        Fresh();
+        var lean = Enum.Parse(Headless.Kind("MouseOwner+Kind")!, "Lean");
+        var leans = (IDictionary)h.Get("leans.resting")!;
+        h["leans.leanMe"] = me.Address;
+        bool? ComesOff(Action ends, bool byHand = true, IGameObject? whose = null) {
+            var who = (whose ?? me).Address;
+            var hand = Headless.New("LeanHand");
+            leans.Clear();
+            leans[(who, Left)] = hand;
+            var handle = Headless.New("MouseOwner+Handle", ("Kind", lean), ("Who", who), ("Side", Left));
+            var taken = (bool)(byHand ? h.Call("mouseOwner.TryTakeByHand", handle, Left) : h.Call("mouseOwner.TryTake", handle, false))!;
+            ends();
+            if(!taken || (int)h.Call("mouseOwner.Side", lean)! != -1) { h.Call("mouseOwner.Clear"); return null; }   // (not taken, or not over)
+            return (bool)Headless.Field(hand.GetType(), "Going")!.GetValue(hand)!;
+        }
+        void Up() => h.Call("grabbing.MapHandButtons", false, false, false);
+        Check("a slid hand comes off as its button comes up", ComesOff(Up) == true);
+        Check("...as the mouse is taken from it", ComesOff(() => h.Get("mouseOwner")!.GetType().GetMethod("End", Headless.Any, [lean.GetType()])!.Invoke(h.Get("mouseOwner"), [lean])) == true);
+        Check("...as everything of the character's is cleared", ComesOff(() => h.Call("mouseOwner.Clear")) == true);
+        Check("...as whose it is goes", ComesOff(() => h.Call("mouseOwner.Gone", me.Address)) == true);
+        Check("slid by its handle it stays", ComesOff(() => h.Call("mouseOwner.Buttons", false, false), byHand: false) == false);
+        Check("an actor's stays where it was put", ComesOff(() => h.Call("mouseOwner.Clear"), whose: other) == false);
+        h["handModes.handLock"] = true;
+        Check("with the hand lock it stays", ComesOff(Up) == false);
     }
 
     private sealed class EvenSlap : Random {
@@ -330,18 +413,22 @@ internal static class Program {
     /// <summary>One hand's slap, the other hand there from <paramref name="from"/> to <paramref name="to"/> (s): the body's turn each frame (degrees), the
     /// last one the hit's. <paramref name="dropped"/>: as it was, the turn there only while the other hand isn't.</summary>
     private static float[] Turns(double from, double to, bool dropped = false) {
-        var of = Headless.Dll.GetType("GrabbySlappy.Plugin+SlapSwing", true)!;
-        var kind = Headless.Field(Headless.PluginType, "SlapNormal")!.GetValue(null)!;
+        var of = Headless.Dll.GetType("GrabbySlappy.SlapSwing", true)!;
+        var kind = Headless.Field(of, "SlapNormal")!.GetValue(null)!;
         var takes = (float)kind.GetType().GetProperty("Takes")!.GetValue(kind)!;
-        var swing = Activator.CreateInstance(of)!;
-        of.GetField("Kind")!.SetValue(swing, kind);
+        var swing = Activator.CreateInstance(of, Headless.Any, null, [kind, null], null)!;
+        var step = of.GetMethod("Step", Headless.Any)!;
+        var before = of.GetMethod("Before", Headless.Any)!;
+        var turn = of.GetMethod("Turn", Headless.Any)!;
         var all = new System.Collections.Generic.List<float> { 0 };
-        for(var t = 1 / 60f; ; t += 1 / 60f) {
-            var hit = t >= takes;
-            var before = of.GetMethod("Before")!.Invoke(swing, [takes - t])!;
-            var by = hit ? 0 : (float)before.GetType().GetField("Item5")!.GetValue(before)! * (float)of.GetMethod("WeightBefore")!.Invoke(swing, [t])!;
+        const float dt = 1 / 60f;
+        for(var t = dt; ; t += dt) {
+            var (weight, hit) = ((float, bool))step.Invoke(swing, [dt, false])!;
+            if(hit != (t >= takes)) throw new InvalidOperationException($"Unexpected slap timing at {t} s");
+            var (_, _, _, _, body) = ((float, float, float, float, float))before.Invoke(swing, null)!;
+            var by = hit ? 0 : body * weight;
             var alone = t < from || t >= to;
-            all.Add((dropped ? alone ? by : 0 : (float)of.GetMethod("Turn")!.Invoke(swing, [by, alone])!) * 180 / MathF.PI);
+            all.Add((dropped ? alone ? by : 0 : (float)turn.Invoke(swing, [by, alone])!) * 180 / MathF.PI);
             if(hit) return all.ToArray();
         }
     }

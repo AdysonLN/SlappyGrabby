@@ -63,7 +63,7 @@ internal sealed class SceneAligns(SpotShifts shifts, Func<nint, bool> isActor, F
             if(!Movable(done.Mover)) continue;
             var obj = (GameObjectStruct*)done.Mover;
             // (an actor of yours: its own offset off - this is where it stands now)
-            if(actorOf(done.Mover) is { } mine) { mine.Offset = Vector3.Zero; mine.Turn = 0f; }
+            if(actorOf(done.Mover) is { } mine) Actors.ClearOffset(mine);
             var place = new Place { At = (Vector3)obj->Position + done.By, Rotation = obj->Rotation + done.Turn };
             ByAddress.MakeRoom(places, 64, done.Mover);
             places[done.Mover] = place;

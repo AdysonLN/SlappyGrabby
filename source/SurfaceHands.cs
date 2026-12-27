@@ -695,9 +695,10 @@ internal sealed class Leans(MouseOwner mouseOwner, Func<IGameObject?> selfActor)
         mouseOwner.End(MouseOwner.Kind.Lean);
     }
 
-    // Letting go of the handle leaves it there. Only the hand's own button lifts it.
+    // Letting go of the handle leaves it there. Taken by the hand's own button it goes, whatever ended that - but an actor's stays put: the
+    // mouse only slides yours.
     internal void LeanReleased(MouseOwner.Handle up, bool handLock) {
-        if(!handLock && At(up.Who, up.Side) is { } lean) lean.LetGo();
+        if(up.Kind == MouseOwner.Kind.Lean && !handLock && up.Who == leanMe && At(up.Who, up.Side) is { } lean) lean.LetGo();
     }
 
     // ---- what pairs are told ("hso"): which hand, where off your own spot, its facing, the fingers' way, their bends

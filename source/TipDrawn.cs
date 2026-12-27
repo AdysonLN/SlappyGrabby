@@ -43,7 +43,7 @@ internal sealed partial class ShaftTips(ActorSettings actorSettings, PenisModes 
             foreach(var name in chain) { if(!ModelPoint(actor, body, name, out var p)) break; points.Add(rootAt + Vector3.Transform(p * rootScale, rootTurn)); }
             if(points.Count < 2) continue;
             for(var i = 1; i < points.Count; i++) length += Vector3.Distance(points[i - 1], points[i]);
-            if(length < 0.01f || !ShaftCurveAt(points, 1f, out var at, out _)) { length = 0; continue; }
+            if(length < 0.01f || !ShaftCurve.At(points, 1f, out var at, out _)) { length = 0; continue; }
             end = Vector3.Transform(at - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
             return float.IsFinite(end.X + end.Y + end.Z);
         }

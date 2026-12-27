@@ -120,17 +120,12 @@ public sealed partial class Plugin {
         new("target arrow", targetCircle.RestoreArrow, Unloaded, TurnedOff),
         new("sync", serverLink.StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
         new("toy links", ownToys.ShutdownToys, Unloaded),
-        new("leader", () => ShowLeader(0, null, default), Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
+        new("leader", following.RestoreLeader, Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
         new("led", leading.EndLed, TurnedOff),
         new("led and copies", StopLead, Unloaded),   // (every character we made with them)
         new("floated off", companions.BringBackFloatedOff, Unloaded, TurnedOff),
-        new("leader's copy", EndLeaderCopy, TurnedOff),
-        new("being led", () => {
-            carrying.EndCarryFollow();
-            walker.End();
-            followingPair = false;
-            followedOwner = 0;
-        }, TurnedOff),
+        new("leader's copy", following.EndLeaderCopy, TurnedOff),
+        new("being led", () => following.End(Following.EndWhy.TurnedOff), TurnedOff),
         new("crouch wheel", () => { phoneMouse.WheelForCrouch(false); crouching.Over(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
         new("carried weapons", () => { carryPoser.ClearCarryPoses(); weaponFollow.HideCarried(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
         new("sounds", sounds.Stop, Unloaded),   // (waited for with the rest, below)
@@ -145,11 +140,11 @@ public sealed partial class Plugin {
         new("gpose hands", holds.ClearOthers, LoggedOut),
         // (the listener stays on - it's never started again on login; what it learned about this character goes)
         new("animation files", actorAnimations.Forget, LoggedOut),
-        new("scene", () => { scene.Over(); dpsBeforeGpose = DpsLinks.None; }, TurnedOff, LoggedOut),   // (nor taken into GPose, if it's only turned on again in there)
+        new("scene", () => { scene.Over(); gposeSession.RememberDpsBeforeGpose(DpsLinks.None); }, TurnedOff, LoggedOut),   // (nor taken into GPose, if it's only turned on again in there)
         new("kneels", () => stances.KissStancesLetGo(why), TurnedOff, LoggedOut),
         new("DPS watch", lineUps.ForgetWatch, TurnedOff, LoggedOut),
         // (nothing looks after them while it's off: the game may take them, and what's then in their slots isn't ours)
-        new("actors", ActorsRemoveAll, Unloaded, TurnedOff, LoggedOut),   // (their collections, Customize+ profiles and Glamourer state with them)
+        new("actors", ownActors.ActorsRemoveAll, Unloaded, TurnedOff, LoggedOut),   // (their collections, Customize+ profiles and Glamourer state with them)
         new("leash objects", standIns.RemoveAll, Unloaded, TurnedOff, LoggedOut),
         new("test copy", copyForTests.Stop, TurnedOff, LoggedOut),   // (unloading: gone with the other copies)
         new("loose bodies", LooseModels.LooseBodiesGone, Unloaded),
@@ -163,7 +158,7 @@ public sealed partial class Plugin {
         // (by address: after logging in again that could be somebody else. What's made with ByAddress goes with "who was there")
         new("others' climaxes", climaxes.OtherClimaxesForget, LoggedOut),
         new("gpose settings", () => actorSettings.Edit(0), LoggedOut),   // (nobody's there with settings of their own. Yours from before GPose are kept: put back as it ends)
-        new("gpose legs", GposeStanceForget, LoggedOut),
+        new("gpose legs", gposeSession.GposeStanceForget, LoggedOut),
         new("windows", () => windows.RemoveAllWindows(), Unloaded),
         new("dev windows", () => devWindows.RemoveAllWindows(), Unloaded),
 
@@ -188,8 +183,7 @@ public sealed partial class Plugin {
     private void ResetCharacterEffects(bool sessionEnding) {
         var oldFace = mainConfig.IdleFace;
         ClearCharacterSelections(sessionEnding);
-        if(signEditDirty) EndSignDrag();
-        else if(mainConfig.IdleFace != oldFace) Save();
+        if(!signEdits.SavePending() && mainConfig.IdleFace != oldFace) Save();
     }
 
     private void ClearCharacterSelections(bool sessionEnding) {

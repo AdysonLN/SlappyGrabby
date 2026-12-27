@@ -45,7 +45,7 @@ public sealed partial class Plugin {
                 case Verb.Cum: CumNowCommand(); return;
                 case Verb.Floor: floorDebug.Toggle(); return;
                 case Verb.Body: bodyView.Toggle(); return;
-                case Verb.TestGpose: GposeSettingsDebug(); return;
+                case Verb.TestGpose: gposeWindow.GposeSettingsDebug(actorSettings); return;
                 case Verb.Gape: TestGapeCommand(arg); return;
                 case Verb.Belly: BellyCommand(); return;
                 case Verb.PushOut: PushOutCommand(); return;
@@ -85,8 +85,8 @@ public sealed partial class Plugin {
                 case Verb.Capture: climaxCapture.CaptureCommand(); return;
                 case Verb.Skeletons: SkeletonFinder.Command(); return;
                 case Verb.HandDemo: handDemoWindow.Toggle(); return;
-                case Verb.Redress: RedressCommand(); return;
-                case Verb.DressTarget: RedressTargetCommand(); return;
+                case Verb.Redress: undressing.RedressCommand(); return;
+                case Verb.DressTarget: undressControls.RedressTargetCommand(); return;
                 case Verb.Toys: if(ownToys.ToysCommand(rest)) return; continue;
                 case Verb.Remote: remoteToyWindow.RemoteToyCommand(rest); return;
                 case Verb.Dps: if(dpsCommands.DpsCommandText(rest)) return; continue;
@@ -96,14 +96,14 @@ public sealed partial class Plugin {
                 case Verb.PropTest: propBench.RpPropTest(rest); return;
                 case Verb.Throw: RpThrowNow(rest); return;
                 case Verb.Gpose: GposeCommand(); return;
-                case Verb.Hold: HoldCommand(); return;
-                case Verb.Yank: YankCommand(); return;
+                case Verb.Hold: holdHandsKey.Command(); return;
+                case Verb.Yank: leashCommands.YankCommand(leashYanks); return;
                 case Verb.Unleash: UnleashCommand(); return;
                 case Verb.Leash: leashCommands.LeashCommand(rest.Length == 0 ? null : rest); return;
                 case Verb.Phone: PhoneCommand(); return;
                 case Verb.ChangePose: leashCommands.ChangePose(); return;
                 case Verb.Carry: carrying.CarryCommand(); return;
-                case Verb.Tail: TailDragCommand(); return;
+                case Verb.Tail: tailDrag.Command(); return;
                 case Verb.Kiss: kissControls.Start(); return;
                 case Verb.Sync: lineUps.SyncAll(); return;
                 case Verb.KissTarget: kissControls.Timed(); return;
@@ -234,7 +234,7 @@ public sealed partial class Plugin {
 
     private void GposeCommand() {
         dpsWindow.IsOpen = true;
-        gposeDrawerOpen = true;
+        gposeWindow.OpenGposeDrawer();
     }
 
     private void UnleashCommand() {

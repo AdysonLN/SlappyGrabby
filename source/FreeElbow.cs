@@ -74,13 +74,13 @@ internal sealed partial class Grabbing {
         void One(nint who) {
             if(who == 0 || !freeSwung.Add(who)) return;
             for(var side = 0; side < 2; side++)
-                freeArms.SwingFreeElbow(who, side, config.Enabled ? FreeSwingOf(who, you, side) : 0, who == mouse && (grabOverlayUp || mouseOwner.Dragging == MouseOwner.Kind.HoldElbow) && held?[side] == null);
+                freeArms.SwingFreeElbow(who, side, config.Enabled ? FreeSwingOf(who, you, side) : 0, who == mouse && (grabOverlayUp || mouseOwner.Drags(MouseOwner.Kind.HoldElbow)) && held?[side] == null);
         }
     }
 
     /// <summary>(After everything that poses arms) yours that nothing else took: where they are, for the mouse.</summary>
     internal unsafe void SeeFreeElbows(nint actorHandsShown, bool grabOverlayUp) {
-        if(!grabOverlayUp && mouseOwner.Dragging != MouseOwner.Kind.HoldElbow) return;
+        if(!grabOverlayUp && !mouseOwner.Drags(MouseOwner.Kind.HoldElbow)) return;
         var me = FreeElbowMouse(actorHandsShown, out var held);
         if(me == 0) return;
         var pose = Pose(me, out _);

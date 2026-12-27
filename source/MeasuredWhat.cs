@@ -7,10 +7,11 @@ namespace GrabbySlappy;
 
 // What's kept of a measured body (MeasuredBodies): of the one who has it, of what's worn, and of its bones as they are now.
 
-internal sealed class Measured(nint draw, ushort index, uint entity, int rank) {
+internal sealed class Measured(nint draw, ushort index, uint entity, uint number, int rank) {
     public readonly nint Draw = draw;           // (what's drawn for it, and its place among the objects: someone else
     public readonly ushort Index = index;       // at the same address has others - MeasuredSame)
     public readonly uint Entity = entity;       // (whose it is)
+    public readonly uint Number = number;       // (copies can share an entity id)
     public int Rank = rank;                     // (MeasuredRank, a moment ago)
     public bool Here = true;                    // (not let go of)
     public long AskedAt;
@@ -51,21 +52,35 @@ internal struct MeasuredBone {
 
 /// <summary>The bones looked at for one person: the outfit's, and at the end what the surface to hit needs beside them, while
 /// there is one (ShotHits.cs). Made again whenever the surface is another object - a better one can come for the same measures -
-/// so nothing in here is ever for another surface. Never changed once made: the UI makes it, the bone update reads it.</summary>
+/// so nothing in here is ever for another surface. The UI prepares the arrays, only the bone update poses hits in them.</summary>
 internal sealed class MeasuredNeeds {
+    public readonly WornLooks.Generation Draw;
     public readonly BodyMeasures Of;
     public readonly int Own;                  // (how many are the outfit's: a place in its Needs is the same place in All)
     public readonly int[] All;
     public readonly HitSurface? Hits;
     public readonly int[] ForHits = [];       // (the surface's bones: their places in All)
     public readonly bool[] Take = [];         // (which of the surface's Parts are landed on)
+    private PosedHits? scratch;
 
-    public MeasuredNeeds(BodyMeasures of, int[] own, HitSurface? hits) {
-        (Of, Own, All, Hits) = (of, own.Length, own, hits);
+    public MeasuredNeeds(WornLooks.Generation draw, BodyMeasures of, int[] own, HitSurface? hits) {
+        (Draw, Of, Own, All, Hits) = (draw, of, own.Length, own, hits);
         if(hits == null) return;
         var all = All = own.Concat(hits.Bones).Distinct().ToArray();   // (own's are each there once, so they stay where they are)
         ForHits = Array.ConvertAll(hits.Bones, b => Array.IndexOf(all, b));
         Take = hits.Where(part => ShotTakes(of, part));
+    }
+
+    // The first Set makes all the arrays for this surface. Do it before the bone update.
+    internal void PrepareHits(Matrix4x4[] seen) {
+        if(Hits == null || scratch != null) return;
+        var made = new PosedHits();
+        if(made.Set(Hits, seen)) scratch = made;
+    }
+
+    internal bool PoseHits(Matrix4x4[] bones, out PosedHits? posed) {
+        posed = scratch;
+        return posed != null && Hits != null && posed.Set(Hits, bones);
     }
 }
 

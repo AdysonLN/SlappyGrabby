@@ -75,7 +75,7 @@ internal sealed partial class Holds {
     internal void FitSoftGrips(nint actor, Vector3[] joints, float total) {
         void Fit(HandHold? hold) {
             if(hold == null || hold.Actor != actor || hold.Finger || hold.Zone < 0 || hold.Zone >= ZoneDef.All.Length || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis) return;
-            if(!ShaftCurveAt(joints, hold.Grip.GripT, out var gripAt, out var gripDir)) return;
+            if(!ShaftCurve.At(joints, hold.Grip.GripT, out var gripAt, out var gripDir)) return;
             hold.Grip.GripPointWorld = gripAt;
             hold.Grip.ShaftDirWorld = gripDir;
             hold.Grip.ChainBase = joints[0];

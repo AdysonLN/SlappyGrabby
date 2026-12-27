@@ -868,12 +868,12 @@ internal static class KeptSyncBytes {
         w.Write((byte)0);   // (its look - set as the page is made)
         w.Write((byte)((b.Anchor.OwnSkin ? 1 : 0) | (behind ? 2 : 0) | (behind && b.BehindAnchor.OwnSkin ? 4 : 0) |
                        (KeptSyncBare(cloud, b.Anchor) ? 8 : 0) | (behind && KeptSyncBare(cloud, b.BehindAnchor) ? 16 : 0)));
-        KeptSyncSpot(w, b.Anchor.Rest);
+        KeptSyncSpot(w, b.Anchor.WireRest);
         KeptSyncWay(w, b.Anchor.Normal);
         w.Write((Half)KeptSyncFinite(b.Size));
         w.Write((Half)KeptSyncFinite(b.Streak));
         KeptSyncWay(w, b.Lay);
-        if(behind) { KeptSyncSpot(w, b.BehindAnchor.Rest); KeptSyncWay(w, b.BehindAnchor.Normal); }
+        if(behind) { KeptSyncSpot(w, b.BehindAnchor.WireRest); KeptSyncWay(w, b.BehindAnchor.Normal); }
         w.Flush();
         return bytes.ToArray();
     }
@@ -894,7 +894,7 @@ internal static class KeptSyncBytes {
                 case 2:
                     if(!p.Anchor.Known) return null;
                     w.Write((byte)((p.Anchor.OwnSkin ? 1 : 0) | (KeptSyncBare(cloud, p.Anchor) ? 2 : 0)));
-                    KeptSyncSpot(w, p.Anchor.Rest);
+                    KeptSyncSpot(w, p.Anchor.WireRest);
                     KeptSyncWay(w, p.Anchor.Normal);
                     break;
                 case 3:

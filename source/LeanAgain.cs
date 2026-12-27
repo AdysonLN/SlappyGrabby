@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 
 // A hand that lay on something and was wanted for a moment - a lighter, a pack, a spoon, a bottle to pour from, a slap: back to the same spot once that's gone.
 internal sealed class LeanAgain(Leans leans, Props props, Toybox toybox, Holds holds, PropHands propHands, PropDoings propDoings,
-    StandingBody standing, Func<int, bool> onPhone, Func<int, bool> handBusy, Action<int> forgetSlap) {
+    StandingBody standing, SlapBack slapBack, Func<int, bool> onPhone, Func<int, bool> handBusy) {
     private Holds.Slots hands => holds.ActingNow.Hands;
 
     /// <summary>What it was on, and - a cup that stands there - how it had that.</summary>
@@ -18,11 +18,11 @@ internal sealed class LeanAgain(Leans leans, Props props, Toybox toybox, Holds h
     internal bool Can(nint me, int side) => props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !onPhone(side) && !handBusy(side);
 
     /// <summary>A hand of yours with nothing else to do (Can) - or it's on somebody, and can go from there straight to something else. (Not a leash, a hand that's held, what isn't by the mouse.)</summary>
-    internal bool May(nint me, int side) => Can(me, side) || props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !onPhone(side) && holds.SlapMay(hands[side], Acting.Current?.Actor != null) && hands[side] is { } on && ZoneDef.All[on.Zone].Kind != ZoneKind.Hand;
+    internal bool May(nint me, int side) => Can(me, side) || props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !onPhone(side) && slapBack.SlapMay(hands[side]) && hands[side] is { } on && ZoneDef.All[on.Zone].Kind != ZoneKind.Hand;
 
     /// <summary>What it held on somebody, let go of.</summary>
     internal void LeanLeaves(int side) {
-        forgetSlap(side);
+        slapBack.Forget(side);
         if(hands[side] is not { } on) return;
         on.LetGo(HandRelease.Lean);
     }
