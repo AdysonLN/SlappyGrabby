@@ -1,7 +1,7 @@
 # Builds source in Debug and runs the offline suites here and in APE. Ends with 0 when all of it passed.
 #   tests\run.ps1                  all of them
 #   tests\run.ps1 Structure,Counts these
-#   tests\run.ps1 Ape.skintests    APE's surface and hand checks
+#   tests\run.ps1 SkinSurface      APE's surface and hand checks
 # The build is a whole one, so that its warnings are all there to be counted.
 param([string[]] $Only)
 $ErrorActionPreference = 'Stop'
@@ -10,8 +10,9 @@ $ape = Join-Path $PSScriptRoot '..\Ape\Ape.Tests\Ape.Tests.csproj'
 $needGame = @('PerfBench')   # (not offline)
 
 # APE returns after the first named suite. Some checks only run with no arguments.
+# SkinSurface already runs skintests.
 $apeModes = @(
-    'skintests', 'pointtests', 'readertests', 'shapetests', 'partstests', 'crowdtests', 'hittests',
+    'pointtests', 'readertests', 'shapetests', 'partstests', 'crowdtests', 'hittests',
     'posingtests', 'bodytests', 'elbowtests', 'steadytests', 'contacttests', 'grasptests', 'armtests'
 )
 $suites = @(
@@ -26,6 +27,7 @@ $suites = @(
     }
 )
 if ($Only) {
+    $Only = $Only -replace '^Ape\.skintests$', 'SkinSurface'
     $unknown = @($Only | Where-Object { $_ -notin $suites.Name })
     if ($unknown) { Write-Host "no such suite: $($unknown -join ', ')"; exit 2 }
     $suites = @($suites | Where-Object { $_.Name -in $Only })
