@@ -61,7 +61,7 @@ public sealed partial class Plugin {
         if(partialSelf is { } stale && (DateTime.UtcNow - stale.StartedAt).TotalSeconds > 15) partialSelf = null;   // (not handled in time: the plugin was off)
         if(partialSelf is { } mine && (mine.Done || (DateTime.UtcNow - mine.StartedAt).TotalSeconds > 10)) {
             partialSelf = null;
-            if(!FinishPartial(mine, "you")) TakeOff(mine.Slot, "you");
+            if(!FinishPartial(mine, "you")) undressing.TakeOff(mine.Slot, "you");
         }
         if(partialWatch is { } watch && Objects.LocalPlayer is { } self) {
             var hidden = PieceHidden(self.Address, watch.Model, watch.File, watch.Attributes, watch.Attribute);

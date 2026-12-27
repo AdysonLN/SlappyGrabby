@@ -21,14 +21,14 @@ internal static class OwnActor {
         void Is(string what, object? now, object wanted) { if(!Equals(now, wanted)) wrong.Add($"{what}: {now}"); }
         object? Agreed(nint who) => h.Call("LeashAcceptedBy", Headless.New("LeashLine", ("Actor", who)));
         // (an NPC on it: nobody named, only how your leashes are)
-        h.Put("leashLines", Headless.New("LeashLine", ("Actor", Headless.Someone("Invented Vendor", 230, default).Address), ("Slot", 0)));
+        h.Put("leashLines|leashes.leashLines", Headless.New("LeashLine", ("Actor", Headless.Someone("Invented Vendor", 230, default).Address), ("Slot", 0)));
         var npc = Said();
-        h.Put("leashLines");
+        h.Put("leashLines|leashes.leashLines");
         foreach(var (who, name, own) in new[] { (actor, "an actor", true), (copy, "the test copy", true), (stranger, "a stranger", false) }) {
             Is($"{name} can be clicked", h.Call("Leashable", who), own);
             Is($"{name} has agreed", Agreed(who.Address), own);
-            h.Call("AttachLeash", who.Address, -1, null, false);
-            Is($"{name} is on it", h.Call("LeashLineOf", who.Address) != null, own);
+            h.Call("AttachLeash|leashCommands.AttachLeash", who.Address, -1, null, false);
+            Is($"{name} is on it", h.Call("LeashLineOf|leashes.LeashLineOf", who.Address) != null, own);
         }
         Is("a pair not asked yet has agreed", Agreed(pal.Address), false);
         if(!npc.Contains("\"ll\":[]")) wrong.Add($"an NPC on it is told of: {npc}");

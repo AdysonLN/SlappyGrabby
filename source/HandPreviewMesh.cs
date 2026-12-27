@@ -125,7 +125,7 @@ internal static partial class GhostSkins {
             }
         }
         if(bones.Count == 0) return false;
-        output.Skins.Add(new GhostSkin(meshes, bones, rootAt, rootTurn, rootScale, delta, cancelling));
+        output.AddSkin(new GhostSkin(meshes, bones, rootAt, rootTurn, rootScale, delta, cancelling));
         return true;
     }
 

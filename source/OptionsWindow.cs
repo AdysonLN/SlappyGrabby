@@ -26,12 +26,6 @@ public sealed class HandStroke {
     public float ElbowStroke, ElbowFinger, ElbowPat;   // the elbow swung round the arm's line - stroking, fingering, tapping (degrees; HandDpsEdit.cs)
 }
 
-/// <summary>What a piece of clothing turns into when it's taken off (nothing, unless picked) - and its dyes.</summary>
-public sealed class UndressPiece {
-    public uint Item;        // (the game's item; 0: nothing)
-    public byte Dye1, Dye2;  // (the game's dyes; 0: none)
-}
-
 internal static class SoundOptions {
     internal static bool Sound(Settings config) {
         var changed = false;
@@ -157,30 +151,15 @@ public sealed partial class Plugin {
         return changed;
     }
 
-    // (Glamourer's slots: ears 9, neck 10, wrists 11, right ring 12, left ring 14)
-    private static readonly (int Slot, string Name)[] UndressExtras = { (9, "Earrings"), (10, "Necklace"), (11, "Bracelets"), (12, "Right ring"), (14, "Left ring"), (UndressFacewear, "Facewear") };
-    private const int UndressFacewear = 100;   // (not one of Glamourer's equipment slots: its "bonus item" - glasses and the like; no dyes)
-    // (every row, named and ordered as Glamourer's own equipment list)
-    private static readonly (int Slot, string Name)[] UndressRows = {
-        (3, "Head"), (4, "Body"), (5, "Hands"), (7, "Legs"), (8, "Feet"), (9, "Ears"), (10, "Neck"), (11, "Wrists"), (12, "Right Ring"), (14, "Left Ring"), (UndressFacewear, "Facewear"),
-    };
-    private static readonly (int Slot, string Name)[] UndressPieceNames = { (3, "Head"), (4, "Body"), (5, "Hands"), (7, "Legs"), (8, "Feet") };
-
-    internal static int GoesWith(Dictionary<int, int> with, int slot) =>
-        with.TryGetValue(slot, out var picked) ? picked : UndressSlotKnown(slot) ? slot : 0;
-
     private Dictionary<int, List<(uint Id, string Name)>>? wearables;     // per slot, by name
     private Dictionary<uint, string>? wearableNames;
     private List<(byte Id, string Name, Vector4 Colour)>? dyes;
-
-    private const string UndressSmallclothes = "Smallclothes (NPC)";
-    internal static uint UndressSmallclothesId(int slot) => uint.MaxValue - 256u - (uint)slot;   // (as Glamourer numbers it)
 
     /// <summary>The game's clothes per slot and its dyes, read once.</summary>
     private void LoadWearables() {
         if(wearables != null) return;
         var bySlot = new Dictionary<int, List<(uint, string)>>();
-        foreach(var (slot, _) in UndressRows) bySlot[slot] = new List<(uint, string)>();
+        foreach(var (slot, _) in Undressing.Rows) bySlot[slot] = new List<(uint, string)>();
         var names = new Dictionary<uint, string>();
         var dyeList = new List<(byte, string, Vector4)>();
         try {
@@ -231,11 +210,22 @@ public sealed partial class Plugin {
         public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
         public override void PostDraw() => ImGui.PopStyleColor();
         private readonly Plugin plugin;
+        private readonly CumGroup cumGroup;
+        private readonly Jets jets;
+        private readonly FluidPick fluidPick;
+        private readonly Drips drips;
+        private readonly KeptFluid keptFluid;
         private string itemFind = string.Empty, dyeFind = string.Empty;
         private const int MostShown = 250;
 
-        public OptionsWindow(Plugin plugin) : base("Slappy & Grabby - Settings###GrabbySlappyOptions") {
+        public OptionsWindow(Plugin plugin, CumGroup cumGroup, Jets jets, FluidPick fluidPick, Drips drips, KeptFluid keptFluid)
+            : base("Slappy & Grabby - Settings###GrabbySlappyOptions") {
             this.plugin = plugin;
+            this.cumGroup = cumGroup;
+            this.jets = jets;
+            this.fluidPick = fluidPick;
+            this.drips = drips;
+            this.keptFluid = keptFluid;
             Size = new Vector2(1040, 620);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(360, 240), MaximumSize = new Vector2(4000, 4000) };
@@ -391,12 +381,12 @@ public sealed partial class Plugin {
                 if(ToolButton("Stop",FontAwesomeIcon.Stop,stopWidth,Look.Coral)) plugin.dpsCommands.DpsStopAll();
                 if(ImGui.IsItemHovered()) PluginTip.Text("End all your DPS interactions. You can also use /slappy stop.");
                 ImGui.SameLine();
-                if(ToolButton("Group with target",FontAwesomeIcon.Users,groupWidth,PageColour(Page.DPS))) plugin.cumGroup.Toggle();
+                if(ToolButton("Group with target",FontAwesomeIcon.Users,groupWidth,PageColour(Page.DPS))) cumGroup.Toggle();
                 if(ImGui.IsItemHovered()) PluginTip.Text("Toggle your target in the climax group. No active DPS is required.");
-                if(plugin.cumGroup.Added > 0) {
-                    if(ToolButton("Clear group",FontAwesomeIcon.Times,12*Em,Secondary)) plugin.cumGroup.Clear();
+                if(cumGroup.Added > 0) {
+                    if(ToolButton("Clear group",FontAwesomeIcon.Times,12*Em,Secondary)) cumGroup.Clear();
                     ImGui.SameLine();
-                    ImGui.TextDisabled($"{plugin.cumGroup.Added} added");
+                    ImGui.TextDisabled($"{cumGroup.Added} added");
                 }
             }
             GroupHeading("Presets", Page.DPS);
@@ -410,7 +400,7 @@ public sealed partial class Plugin {
         internal bool DpsSections(Settings config) {
             var changed = false;
             // (your hands' strokes - each its own dropdown, green while that hand's going)
-            changed |= plugin.HandDpsSettings(config, Scale);
+            changed |= plugin.handDpsEdit.HandDpsSettings(config, Scale);
             if(dpsResetDone) { dpsResetDone = false; changed = true; }
             // (lit while they're in use: something in your pussy or butthole - or yours in someone's)
             var takingLow = TakingIn(0) || TakingIn(1);
@@ -422,7 +412,7 @@ public sealed partial class Plugin {
             var titsNow = titsBusy || TakingIn(DpsTits);
             var mouthNow = TakingIn(2) || plugin.dps.GivingIn(2) || plugin.oral.LickingNow();
             var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
-            if(DpsSection(config, 17, "Sounds###dpssounds", anyNow || plugin.ClimaxOn || plugin.SequenceOn, isNew: true)) {
+            if(DpsSection(config, 17, "Sounds###dpssounds", anyNow || plugin.climaxes.ClimaxOn || plugin.sequence.SequenceOn, isNew: true)) {
                 ImGui.Indent();
                 changed |= DpsSoundsBody(config);
                 ImGui.Unindent();
@@ -621,7 +611,7 @@ public sealed partial class Plugin {
                 changed |= KnotRows.DrawKnot(config);
                 ImGui.Unindent();
             }
-            if(DpsSection(config, 14, "Climax###dpsclimax", plugin.ClimaxOn, isNew: true)) {
+            if(DpsSection(config, 14, "Climax###dpsclimax", plugin.climaxes.ClimaxOn, isNew: true)) {
                 ImGui.Indent();
                 changed |= UiToggle("Enable Climax UI##climaxui", ref config.ClimaxUi);
                 if(ImGui.IsItemHovered()) PluginTip.Show("Heart button", "Cum, settings, clean up and push out.", ("Adjust DPS speed", "Wheel"));
@@ -642,10 +632,10 @@ public sealed partial class Plugin {
                 if(!config.ClimaxUi) ImGui.EndDisabled();
                 ImGui.Unindent();
             }
-            if(DpsSection(config, 18, "Liquids###dpsliquids", plugin.jets.JetsBusy, isNew: true)) {
+            if(DpsSection(config, 18, "Liquids###dpsliquids", jets.JetsBusy, isNew: true)) {
                 ImGui.Indent();
                 // (where the milk comes out - clicked on a nipple, the other mirrored)
-                if(ImGui.Button(plugin.fluidPick.Picking == 2 ? "Picking... (Esc: cancel)##liqnipple" : "Pick nipple spot##liqnipple")) plugin.fluidPick.PickFluid(2, config);
+                if(ImGui.Button(fluidPick.Picking == 2 ? "Picking... (Esc: cancel)##liqnipple" : "Pick nipple spot##liqnipple")) fluidPick.PickFluid(2, config);
                 if(ImGui.IsItemHovered()) PluginTip.Show(null, "The same spot applies to both sides. Defaults to the breast tips.", ("Select a nipple", "LMB"));
                 if(config.MilkSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##liqnipple")) { config.MilkSpotSet = false; changed = true; } }
                 ImGui.SetNextItemWidth(160 * Scale);
@@ -662,7 +652,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) PluginTip.Text("Coming makes your breasts squirt milk - and the heart gets a Shoot milk button beside Cum / Squirt\n(those two on their own don't bring milk).");
                 changed |= ResetIcon(config, nameof(Settings.LactateOnClimax));
                 // (where squirting and the drips come out - clicked on your pussy)
-                if(ImGui.Button(plugin.fluidPick.Picking == 1 ? "Picking... (Esc: cancel)##liqpussy" : "Pick pussy liquid spot##liqpussy")) plugin.fluidPick.PickFluid(1, config);
+                if(ImGui.Button(fluidPick.Picking == 1 ? "Picking... (Esc: cancel)##liqpussy" : "Pick pussy liquid spot##liqpussy")) fluidPick.PickFluid(1, config);
                 if(ImGui.IsItemHovered()) PluginTip.Show(null, "Defaults to the vaginal opening in Configure Holes.", ("Select origin on body", "LMB"));
                 if(config.SquirtSpotSet) { ImGui.SameLine(); if(ImGui.Button("Clear##liqpussy")) { config.SquirtSpotSet = false; changed = true; } }
                 ImGui.SetNextItemWidth(160 * Scale);
@@ -675,16 +665,16 @@ public sealed partial class Plugin {
                 changed |= UiToggle("Pussy squirt climax##squirtclimax", ref config.SquirtOnClimax);
                 if(ImGui.IsItemHovered()) PluginTip.Text("With a pussy: coming makes you squirt - a stream, or bursting round what's in it.");
                 changed |= ResetIcon(config, nameof(Settings.SquirtOnClimax));
-                ImGui.TextDisabled(plugin.EditingAnActor && !plugin.fluidPick.FluidYours(config) ? "This actor's - only on your screen." : "Your pairs see them within 8 m of you.");
-                plugin.fluidPick.DrawFluidSpots(config);
+                ImGui.TextDisabled(plugin.EditingAnActor && !fluidPick.FluidYours(config) ? "This actor's - only on your screen." : "Your pairs see them within 8 m of you.");
+                fluidPick.DrawFluidSpots(config);
                 ImGui.Unindent();
             }
-            if(DpsSection(config, 12, "Cum###dpscum", plugin.drips.DripTestBusy || plugin.ClimaxOn || takingLow || givingLow || givingHand || plugin.dps.GivingIn(2) || titsBusy)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
+            if(DpsSection(config, 12, "Cum###dpscum", drips.DripTestBusy || plugin.climaxes.ClimaxOn || takingLow || givingLow || givingHand || plugin.dps.GivingIn(2) || titsBusy)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
                 ImGui.Indent();
                 changed |= CumSettings(config);
                 ImGui.Unindent();
             }
-            if(DpsSection(config, 13, "Penis###dpspenis", plugin.ClimaxOn)) {
+            if(DpsSection(config, 13, "Penis###dpspenis", plugin.climaxes.ClimaxOn)) {
                 ImGui.Indent();
                 changed |= PenisSettings(config);
                 ImGui.Unindent();
@@ -837,8 +827,8 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text("Landing on or by an eye shuts that eye.");
             changed |= ResetIcon(config, nameof(Settings.CumEyeClose));
             ImGui.SameLine();
-            ImGui.BeginDisabled(plugin.keptFluid.Count == 0);
-            if(ImGui.Button("Clean up##cum")) plugin.keptFluid.AskCleanAll();
+            ImGui.BeginDisabled(keptFluid.Count == 0);
+            if(ImGui.Button("Clean up##cum")) keptFluid.AskCleanAll();
             ImGui.EndDisabled();
             ImGui.EndDisabled();
             return changed;
@@ -1175,10 +1165,10 @@ public sealed partial class Plugin {
                 var rightEdge = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
                 if(rightEdge - side > back.X + 330 * Scale) {
                     ImGui.SetCursorPos(new Vector2(rightEdge - side, back.Y));
-                    var up = plugin.heartForced;
+                    var up = plugin.hearts.HeartForced;
                     var pressed = Look.ActionButton("##dpsposeheart", Dalamud.Interface.FontAwesomeIcon.Heart,
                         null, new Vector2(side), up, Look.Coral, PanelSelection);
-                    if(pressed) plugin.HeartToggle();
+                    if(pressed) plugin.hearts.HeartToggle();
                     if(ImGui.IsItemHovered()) PluginTip.Text(up ? "Put the climax heart away" : "Bring up the climax heart");
                     ImGui.SetCursorPos(back);
                 }
@@ -1224,12 +1214,12 @@ public sealed partial class Plugin {
             if(ImGui.Button("Add##dpspose", new Vector2(90 * Scale, 0))) {
                 switch(action.Type) {
                     case 0: plugin.posedDps.Add(poseGiver, poseReceiver, action.Hole); break;                      // (the giver's, into the receiver's spot)
-                    case 1: plugin.DpsPoseAddHand(poseGiver, poseReceiver, action.Hole, action.Kind); break;      // (the giver's hand, on the receiver)
+                    case 1: plugin.posedDps.DpsPoseAddHand(poseGiver, poseReceiver, action.Hole, action.Kind); break;      // (the giver's hand, on the receiver)
                     case 2: plugin.carrying.SceneCarryAdd(poseGiver, poseReceiver); break;
-                    case 3: plugin.GposeHandHold(poseGiver, poseReceiver); break;
-                    case 4: plugin.GposeLeashAdd(poseGiver, poseReceiver, false); break;
-                    case 5: plugin.GposeLeashAdd(poseGiver, poseReceiver, true); break;
-                    case 6: plugin.DpsPoseAddRim(poseGiver, poseReceiver); break;                                 // (the giver's mouth, on the receiver's anus)
+                    case 3: plugin.holds.GposeHandHold(poseGiver, poseReceiver); break;
+                    case 4: plugin.leashes.GposeLeashAdd(poseGiver, poseReceiver, false); break;
+                    case 5: plugin.leashes.GposeLeashAdd(poseGiver, poseReceiver, true); break;
+                    case 6: plugin.posedDps.DpsPoseAddRim(poseGiver, poseReceiver); break;                                 // (the giver's mouth, on the receiver's anus)
                 }
             }
             if(!ok) ImGui.EndDisabled();
@@ -1321,7 +1311,7 @@ public sealed partial class Plugin {
             var titsNow = titsBusy || TakingIn(DpsTits);
             var mouthNow = TakingIn(2) || plugin.dps.GivingIn(2) || plugin.oral.LickingNow();
             var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
-            changed |= plugin.soundRows.Own(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn || plugin.SoloSeqOn, plugin.FingeringAnyNow());
+            changed |= plugin.soundRows.Own(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.climaxes.ClimaxOn || plugin.sequence.SequenceOn, plugin.sequence.SequenceOn || plugin.climaxes.SoloSeqOn, plugin.dpsHands.FingeringAnyNow());
             // (the impacts, moans and mouth sounds: each its own dropdown in here)
             if(LitTreeNode("Plap impact sounds##sndimpacts", takingLow || givingLow)) {
             const string offReceiver = "Impacts sound off the one being entered - their sound, as loud as they set it.\nThe mouth has none.";
@@ -1421,7 +1411,7 @@ public sealed partial class Plugin {
             var square = ImGui.GetFrameHeight();
             var itemWidth = 300 * Scale;
             var labelWidth = 90 * Scale;
-            foreach(var (slot, name) in UndressRows) {
+            foreach(var (slot, name) in Undressing.Rows) {
                 wearAs.TryGetValue(slot, out var piece);
                 // the two dyes (facewear has none)
                 if(slot == UndressFacewear) ImGui.Dummy(new Vector2(square * 2 + style.ItemInnerSpacing.X, square));
@@ -1451,7 +1441,7 @@ public sealed partial class Plugin {
                     ImGui.SetNextItemWidth(150 * Scale);
                     if(ImGui.BeginCombo($"##with{slot}", goesWith == 0 ? "Stays on" : $"Off with {PieceName(goesWith)}")) {
                         if(ImGui.Selectable("Stays on", goesWith == 0)) { SetGoesWith(wearWith, slot, 0); changed = true; }
-                        foreach(var (pieceSlot, pieceName) in UndressPieceNames)
+                        foreach(var (pieceSlot, pieceName) in Undressing.Pieces)
                             if(ImGui.Selectable($"Off with {pieceName}", goesWith == pieceSlot)) { SetGoesWith(wearWith, slot, pieceSlot); changed = true; }
                         ImGui.EndCombo();
                     }
@@ -1460,10 +1450,10 @@ public sealed partial class Plugin {
             }
             if(underwearShown && !config.UnderwearOn) ImGui.EndDisabled();
             ImGui.Spacing();
-            if(ImGui.Button("Get dressed again")) plugin.RedressCommand();
+            if(ImGui.Button("Get dressed again")) plugin.undressing.RedressCommand();
             if(ImGui.IsItemHovered()) PluginTip.Text("Same as /slappy redress: what you wore before the first piece came off, back on.");
             ImGui.SameLine();
-            if(ImGui.Button("Redress target")) plugin.RedressTargetCommand();
+            if(ImGui.Button("Redress target")) plugin.undressControls.RedressTargetCommand();
             if(ImGui.IsItemHovered()) PluginTip.Text("Same as /slappy dress target: your target (a pair) is asked to put back on what they wore before it came off.\nIt's their game that does it - they're asked first, unless they've ticked Undress for you.");
             return changed;
         }
@@ -1502,22 +1492,6 @@ public sealed partial class Plugin {
                 PluginTip.EndPopup();
             }
             return done;
-        }
-
-        /// <summary>(Kept only when it isn't the slot's default.)</summary>
-        private static void SetGoesWith(Dictionary<int, int> with, int slot, int with_) {
-            if(with_ == (UndressSlotKnown(slot) ? slot : 0)) with.Remove(slot);
-            else with[slot] = with_;
-        }
-
-        private static UndressPiece PieceFor(Dictionary<int, UndressPiece> wearAs, int slot) {
-            if(!wearAs.TryGetValue(slot, out var piece) || piece == null) wearAs[slot] = piece = new UndressPiece();
-            return piece;
-        }
-
-        private static string PieceName(int slot) {
-            foreach(var (s, name) in UndressPieceNames) if(s == slot) return name;
-            return "Stays on";
         }
 
         /// <summary>A piece's clothes to pick from, with a search box.</summary>

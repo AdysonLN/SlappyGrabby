@@ -48,7 +48,7 @@ public sealed partial class Plugin {
     private PropHands MakePropHands() => new(props, propFaces, propEffects, faces, leaning, tipsiness, grips, handPoser, placedHands, toyPosing, () => standing, () => config,
         new(() => LeanAny, LeanOf, LeanOwners, LeanForget, LeanReached, LeanArm, LeanRoundReady, LeanAim, LeanElbow),
         new(RpBallClear, RpFollows, RpThrowPast, RpThrowHand),
-        new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, HandsPosed, PoseSignFingers, CurrentTransform,
+        new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, HandsPosed, handPoser.PoseSignFingers, CurrentTransform,
             (who, cloud, points, keep, which) => SkinPointsNow(who, cloud, points, which: which, keep: keep)));
 
     private PropDoings MakePropDoings() => new(props, toybox, propWaits, propModels, propHands, drinkColour, grips, () => config, Save,
@@ -72,7 +72,7 @@ public sealed partial class Plugin {
     private PropEffects MakePropEffects() {
         var seen = new PropsSeen(props, () => propFaces.Mouths.Known, propFaces.Mouths.LipsOf, who => propsFrame!.Sight.Unseen(who), props.Holder,
             (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .3f ? (arm.WristWorld, arm.FingersWorld) : null, RpUnder, RpHits);
-        var shown = new PropPicture(overlay, GhostHostReady, () => PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => picture.Screen.On(Environment.TickCount64), () => viewSize);
+        var shown = new PropPicture(overlay, Ghosts.GhostHostReady, () => Ghosts.PictureOn, () => picture.Smoke.On(Environment.TickCount64), () => picture.Screen.On(Environment.TickCount64), () => viewSize);
         var air = new SmokeAir(new Random());
         var flash = new PropFlash(props, () => propPack.Rigs, new(who => propModels.By(who, RpFlashSlot), PropBones.Put, ObjectAlive));
         var heard = new PropSounds(seen, sounds, new((name, at, volume, far, source) => soundPlayer.Play(name, at, volume, far: far, source: source), pairSounds.Allow, () => config.SoundVolume * soundPlayer.GameVolume(), soundPlayer.From, soundPlayer.Clip),
@@ -88,7 +88,7 @@ public sealed partial class Plugin {
 
     /// <summary>Their face is somebody else's to say: a face picked for a phone, one that's captured or shown as an example.</summary>
     private bool RpFaceElsewhere(nint who) => !config.Enabled || who == faces.Demo.Actor ||
-        (SelfActor()?.Address == who ? phoneUp && heldFaces.Mine != 0 || FaceCapturing : RemoteFor(who) is { Phone.PhoneUp: true } remote && remote.Expression.Face != 0);
+        (SelfActor()?.Address == who ? phoneUp && heldFaces.Mine != 0 || capturedFaces.Running : RemoteFor(who) is { Phone.PhoneUp: true } remote && remote.Expression.Face != 0);
 
     /// <summary>What a swallow asks, and how the neck is written: as the mouth is.</summary>
     private unsafe PropThroats.Others RpThroatOthers => new(openMouths.ThroatBusy, FarFromCamera, PosedBones.PutBack, PosedBones.Write);

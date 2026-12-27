@@ -18,25 +18,25 @@ public sealed partial class Plugin {
     internal static class MainTiles {
         // (the rows' buttons: the Quick Bar reads them here too - one added to a row can go on it, nothing else to do)
         internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] TogetherTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
-            ("hold", FontAwesomeIcon.HandHoldingHeart, "Hands", plugin.AnyHandHeld(), plugin.HoldCommand, "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)"),
+            ("hold", FontAwesomeIcon.HandHoldingHeart, "Hands", plugin.holdHandsKey.AnyHandHeld(), plugin.holdHandsKey.Command, "Your target's hand taken (within 5 m) - their hand again: let go. Nobody targeted: let go of everyone.  (/slappy hold)"),
             ("carry", FontAwesomeIcon.PeopleCarry, "Carry", plugin.carrying.CarryingNow, () => plugin.carrying.CarryCommand(), "Pick up your target (stand right by them) - a pair, who's asked first, or an NPC. Up to four at once.\nOn someone you carry: puts them down. Nobody targeted: the list of who you carry.  (/slappy carry)"),
             // (Tail Drag: hidden from the main window for now - /slappy tail and its keybind still work)
-            // ("tail", FontAwesomeIcon.Paw, "Tail Drag", plugin.tailDrag != null, plugin.TailDragCommand, "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)"),
+            // ("tail", FontAwesomeIcon.Paw, "Tail Drag", plugin.tailDrag.Dragged != null, plugin.tailDrag.Command, "A hand takes your target's tail (stand right by them) - walking off, you drag them along behind you by it.\nA pair is asked first (as for carrying), an NPC isn't. On them again: let go. Nobody targeted: who you drag.  (/slappy tail)"),
             ("kiss", FontAwesomeIcon.Kiss, "Kiss", plugin.kissControls.TimedKissLanded, plugin.kissControls.Timed, "A short kiss on your target, right by you - a pair is asked first, unless they always allow you.  (/slappy kiss target)"),
             ("hug", FontAwesomeIcon.Heart, "Hug", plugin.hugging.Target != 0, plugin.hugging.Start, "Your arms round your target, from wherever you stand by them - again: let go.  (/slappy hug)"),
-            ("leash", FontAwesomeIcon.Link, "Leash", plugin.leashLines.Count > 0 || plugin.leashCarry, () => plugin.LeashCommand(null), "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)"),
+            ("leash", FontAwesomeIcon.Link, "Leash", plugin.leashes.Count > 0 || plugin.leashes.Carrying, () => plugin.leashCommands.LeashCommand(null), "Pick a leash and take it in your hands, then hold Ctrl or Alt and click someone close to clip it on.  (/slappy leash)"),
         };
 
         internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] FunTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
             ("fight", FontAwesomeIcon.FistRaised, "Fight", plugin.fight.On, () => plugin.fight.FightCommand(string.Empty), "A fight with your target - or the fight's menu.  (/slappy fight)"),
             ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.phoneUp, plugin.PhoneCommand, "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
             ("dangle", FontAwesomeIcon.Feather, "Dangle", (plugin.config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "Which of your limbs hang loose.  (/slappy dangle)"),
-            ("balloon", BalloonIcon, "Balloon", plugin.leashLines.Exists(l => l.Balloon), plugin.BalloonButton, "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)"),
+            ("balloon", BalloonIcon, "Balloon", plugin.leashes.HasBalloons, plugin.leashCommands.BalloonButton, "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)"),
         };
 
         internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] CharacterTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
             ("face", FontAwesomeIcon.Smile, "Face", plugin.mainConfig.IdleFace != 0, plugin.idleFaceWindow.Toggle, "Pick an idle face - worn out of a DPS. Pairs near you see it too.  (/slappy faces - or /slappy face <name>)"),
-            ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.characterSign.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
+            ("signs", FontAwesomeIcon.HandPaper, "Signs", plugin.signSelection.Mine.Kind != Gesture.None, plugin.signsWindow.Toggle, "Raise either hand or both and make a sign.  (/slappy signs - or /slappy sign <name>)"),
             ("props", FontAwesomeIcon.GlassMartiniAlt, "RP Props", plugin.props.AnyMine, plugin.rpWindow.Toggle, "Drinks, smokes, a news camera: hold them and use them.  (/slappy props)"),
             ("status", FontAwesomeIcon.CommentDots, "Status", plugin.characterStatus.Mine != 0, plugin.characterStatus.Window.Toggle, "Show a status over your name: AFK, Chilling and more. Pairs near you see it too.  (/slappy status - or /slappy status <name>)"),
         };
@@ -146,7 +146,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemClicked()) crash.Closed = string.Empty;
                 ImGui.Spacing();
             }
-            plugin.PictureOffNotice();
+            plugin.Ghosts.PictureOffNotice();
             // ---- the window: as wide as it's dragged - what fits shows more (icons; their names too; then Together
             // and Fun side by side), as tall as what's in it. The text: Dalamud's own size - and Ctrl + the wheel on top, kept
             // (none kept yet: the size last picked for any window, as the other windows open)
@@ -332,8 +332,8 @@ public sealed partial class Plugin {
                 } else if(plugin.kissControls.KissingNow(out var kissed)) { if(NowRow(FontAwesomeIcon.Kiss, "Kiss", plugin.NameOf(kissed), null, "kissnow")) plugin.kissControls.End(); anything = true; }
                 if(plugin.hugging.Target != 0) { if(NowRow(FontAwesomeIcon.Heart, "Hug", plugin.NameOf(plugin.hugging.Target), null, "hugnow")) plugin.hugging.End(); anything = true; }
                 foreach(var c in plugin.carrying.CarryRows()) { if(NowRow(c.On ? FontAwesomeIcon.PeopleCarry : FontAwesomeIcon.Clock, c.On ? "Carrying" : "Carry", (c.On ? "" : "Waiting for ") + (c.Name.Length > 0 ? c.Name : plugin.NameOf(c.Target)), null, $"carry{c.Target:X}")) plugin.carrying.StopCarryTarget(c.Target); anything = true; }
-                foreach(var l in plugin.leashLines.ToArray()) { if(NowRow(FontAwesomeIcon.Link, "Leash", $"on {plugin.NameOf(l.Actor)}", null, $"leash{l.Actor:X}{l.Slot}")) plugin.UnclipLeash(l.Actor); anything = true; }
-                if(plugin.leashLines.Count == 0 && plugin.leashCarry) { if(NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null, "leashcarry")) { plugin.HideMyLeashNow(); plugin.leashCarry = false; } anything = true; }
+                foreach(var l in plugin.leashes.Snapshot()) { if(NowRow(FontAwesomeIcon.Link, "Leash", $"on {plugin.NameOf(l.Actor)}", null, $"leash{l.Actor:X}{l.Slot}")) plugin.leashes.Unclip(l.Actor); anything = true; }
+                if(plugin.leashes.Count == 0 && plugin.leashes.Carrying) { if(NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null, "leashcarry")) plugin.leashes.PutAway(endReach: false); anything = true; }
                 if(plugin.fight.On) { if(NowRow(FontAwesomeIcon.FistRaised, "Fight", "you're in one", null, "fightnow")) plugin.fight.FightCommand("leave"); anything = true; }
                 if(plugin.phoneUp) { if(NowRow(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", null, "phonenow")) plugin.PutPhoneAway(); anything = true; }
                 var animOn = plugin.animationSync.AnimOn;
@@ -345,7 +345,7 @@ public sealed partial class Plugin {
                 foreach(var (label, stop) in plugin.toyRemote.RemoteToyRows()) { if(NowRow(FontAwesomeIcon.Bolt, "Toy remote", label, null, $"remotenow{remoteRow++}")) stop(); anything = true; }
                 if((config.DangleParts & LooseAll) != 0) { if(NowRow(FontAwesomeIcon.Feather, "Dangle", "your limbs hang loose", null, "danglenow")) { config.DangleParts = 0; changed = true; } anything = true; }
                 if(!anything) {
-                    var dps = plugin.GrabbingTits;
+                    var dps = plugin.grabTits.GrabbingTits;
                     if(plugin.scene.Dps.Count > 0 && SelfActor() is { } me && plugin.scene.Dps.Has(me.Address)) dps = true;
                     if(dps || !animShown) {
                         ImGui.AlignTextToFramePadding();
@@ -442,7 +442,7 @@ public sealed partial class Plugin {
             if(plugin.phoneUp) plugin.PutPhoneAway();
             plugin.propDoings.PutPropsAway();
             // (your sign and your face too - unless they're set to be kept)
-            if(!plugin.mainConfig.PreserveSign) plugin.LowerSign();
+            if(!plugin.mainConfig.PreserveSign) plugin.signs.LowerSign();
             if(!plugin.mainConfig.PreserveEmotion && (plugin.mainConfig.IdleFace != 0 || plugin.mainConfig.IdleFaceMouth != 0)) {
                 plugin.wornFace.Wear(0);
                 plugin.mainConfig.IdleFaceMouth = 0;
@@ -632,10 +632,10 @@ public sealed partial class Plugin {
 
         /// <summary>The heart's button: its buttons out (Cum, Clean up) - or away again. Lit while it's out.</summary>
         private bool HeartRound(string id, float size) {
-            var lit = plugin.heartForced;
+            var lit = plugin.hearts.HeartForced;
             var pressed = RoundTile("heart" + id, FontAwesomeIcon.Heart, null, size, lit, DpsPink, DpsPinkLit);
             Tip(lit ? "The heart: away again (/slappy climax)" : "The heart, with its buttons - Cum, Clean up (/slappy climax)");
-            if(pressed) plugin.HeartToggle();
+            if(pressed) plugin.hearts.HeartToggle();
             return pressed;
         }
 
@@ -697,9 +697,9 @@ public sealed partial class Plugin {
             var top = rowAt.Y + (rowHeight - height) / 2;
             {
                 ImGui.SetCursorScreenPos(new Vector2(rowAt.X + ActionLead, top));
-                if(ActionTile("heartcompact", FontAwesomeIcon.Heart, null, new Vector2(height), plugin.heartForced, DpsPink, DpsPinkLit))
-                    plugin.HeartToggle();
-                if(ImGui.IsItemHovered()) PluginTip.Action(plugin.heartForced ? "Hide heart controls" : "Show heart controls");
+                if(ActionTile("heartcompact", FontAwesomeIcon.Heart, null, new Vector2(height), plugin.hearts.HeartForced, DpsPink, DpsPinkLit))
+                    plugin.hearts.HeartToggle();
+                if(ImGui.IsItemHovered()) PluginTip.Action(plugin.hearts.HeartForced ? "Hide heart controls" : "Show heart controls");
                 changed |= CompactRoleSwitch(new Vector2(rowAt.X + ActionLead + 38 * Scale, top), height, ref config.CompactBottom);
                 var bottom = config.CompactBottom;
                 var key = bottom ? "r" : "g";
@@ -707,7 +707,7 @@ public sealed partial class Plugin {
                 var cell = (width - DpsControls - DpsRight - (CompactSpots.Length - 1) * gap) / CompactSpots.Length;
                 for(var i = 0; i < CompactSpots.Length; i++) {
                     var (which, letter, name) = CompactSpots[i];
-                    var lit = (bottom ? plugin.dps.ReceivingIn(which) : plugin.dps.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);
+                    var lit = (bottom ? plugin.dps.ReceivingIn(which) : plugin.dps.GivingIn(which)) || (which == DpsTits && plugin.grabTits.GrabbingTits);
                     ImGui.SetCursorScreenPos(new Vector2(rowAt.X + DpsControls + i * (cell + gap), top));
                     if(ActionTile($"dps{key}{which}", null, names ? DpsShortSpots[which] : letter, new Vector2(cell, height), lit, Amber, AmberLit) && plugin.quickDrag == null)
                         DpsSpotClicked(which, bottom);
@@ -816,7 +816,7 @@ public sealed partial class Plugin {
         /// <summary>(The climax heart) its popup, opened by a right-click: the heart's, Cum's or Aimed cum's keybind and command.</summary>
         internal void HeartBindPopup(string popup, int which) {
             if(!PluginTip.BeginPopup(popup)) return;
-            plugin.heartBindDrawnFrame = ImGui.GetFrameCount();
+            plugin.hearts.BindingDrawn();
             var config = plugin.config;
             var (name, command) = which switch { 20 => ("Cum", CommandTable.Text(Verb.Cum)), 21 => ("Aimed cum", CommandTable.Text(Verb.Aim)), _ => ("Climax", CommandTable.Text(Verb.Climax)) };
             ImGui.TextColored(Soft, name);
@@ -866,8 +866,8 @@ public sealed partial class Plugin {
             if(which == DpsTits) {
                 ImGui.TextDisabled("Tits");
                 var titjob = partPickBottom ? plugin.dps.ReceivingIn(DpsTits) : plugin.dps.GivingIn(DpsTits);
-                if(ImGui.Selectable("Grab Tits##titsgrab", plugin.GrabbingTits)) { plugin.ToggleGrabTits(); ImGui.CloseCurrentPopup(); }
-                if(ImGui.IsItemHovered()) PluginTip.Text(plugin.GrabbingTits ? "Let go." : "Both your hands on your target's breasts - nobody targeted: your own -\nsqueezing, rolling, pulling and lifting them.");
+                if(ImGui.Selectable("Grab Tits##titsgrab", plugin.grabTits.GrabbingTits)) { plugin.grabTits.ToggleGrabTits(); ImGui.CloseCurrentPopup(); }
+                if(ImGui.IsItemHovered()) PluginTip.Text(plugin.grabTits.GrabbingTits ? "Let go." : "Both your hands on your target's breasts - nobody targeted: your own -\nsqueezing, rolling, pulling and lifting them.");
                 if(ImGui.Selectable("Titjob##titsjob", titjob)) { plugin.dpsCommands.DpsCommand(DpsTits, partPickBottom); ImGui.CloseCurrentPopup(); }
                 PluginTip.EndPopup();
                 return;
@@ -876,16 +876,16 @@ public sealed partial class Plugin {
             var front = plugin.dps.DpsFrontWord(which, partPickBottom);
             ImGui.TextDisabled(which == 2 ? "Mouth on" : DpsLink.Hand(which) ? (which == DpsLeftHand ? "Left hand on" : "Right hand on") : DpsNames[which]);
             // (your hand on a penis: stroked - or tapped, whether it's read as the flaccid one or not)
-            var tapPick = DpsLink.Hand(which) && plugin.HandIsMine(partPickBottom);
-            var tapping = tapPick && plugin.HandMotionOf(which) == 2;
+            var tapPick = DpsLink.Hand(which) && plugin.handDpsEdit.HandIsMine(partPickBottom);
+            var tapping = tapPick && plugin.handDpsEdit.HandMotionOf(which) == 2;
             if(ImGui.Selectable($"{front}##partfront", going == false && !tapping)) {
                 // (picked: stroked - whatever the shaft's read as, flaccid or caged; switched over while going: HandDps sees it)
-                if(tapPick) plugin.SetHandMotion(which, 1);
+                if(tapPick) plugin.handDpsEdit.SetHandMotion(which, 1);
                 if(going != false) plugin.dpsCommands.DpsCommand(which, partPickBottom, false);
                 ImGui.CloseCurrentPopup();
             }
             if(tapPick && ImGui.Selectable("Tapping##parttap", going == false && tapping)) {
-                plugin.SetHandMotion(which, 2);
+                plugin.handDpsEdit.SetHandMotion(which, 2);
                 if(going != false) plugin.dpsCommands.DpsCommand(which, partPickBottom, false);
                 ImGui.CloseCurrentPopup();
             }
@@ -1382,11 +1382,11 @@ public sealed partial class Plugin {
                     var posed = Client.IsGPosing;
                     if(!posed && from != me.Address && on != me.Address) continue;
                     // (fingering her: the hand's the one giving, she's taking - the other way round from a shaft)
-                    var fingers = DpsLink.Hand(which) && plugin.FingeringNow(from, on, which);
+                    var fingers = DpsLink.Hand(which) && plugin.scene.Strokes.Fingers(from, on, which);
                     var giving = fingers ? on == me.Address : from == me.Address;
                     var other = giving ? (fingers ? from : on) : (fingers ? on : from);
                     // (a posed hand: whose hand it is first - the one doing it)
-                    var who = posed ? (from == on ? $"{plugin.dpsActors.ShownNameOf(from)}, on themselves" : DpsLink.Hand(which) || plugin.DpsPoseRim(from, on, which) ? $"{plugin.dpsActors.ShownNameOf(on)}  →  {plugin.dpsActors.ShownNameOf(from)}" : $"{plugin.dpsActors.ShownNameOf(from)}  →  {plugin.dpsActors.ShownNameOf(on)}")
+                    var who = posed ? (from == on ? $"{plugin.dpsActors.ShownNameOf(from)}, on themselves" : DpsLink.Hand(which) || plugin.posedDps.DpsPoseRim(from, on, which) ? $"{plugin.dpsActors.ShownNameOf(on)}  →  {plugin.dpsActors.ShownNameOf(from)}" : $"{plugin.dpsActors.ShownNameOf(from)}  →  {plugin.dpsActors.ShownNameOf(on)}")
                         : from == on ? "You, on yourself" : giving ? $"You  →  {plugin.dpsActors.ShownNameOf(other)}" : $"{plugin.dpsActors.ShownNameOf(other)}  →  You";
                     Action<int>? sw = plugin.dps.CanSwitchDps(from, on, which) ? hole => plugin.dpsCommands.SwitchDps(from, on, which, hole) : null;
                     var (f, o, w) = (from, on, which);
@@ -1401,7 +1401,7 @@ public sealed partial class Plugin {
                         // (the mouth, moved by its owner's settings: its speed - licking: nothing's in anything, no depth)
                         var moved = false; var licks = false;
                         if(plugin.scene.Mouths.Between(from, on) is { } oral) { moved = true; licks = oral.Lick; }
-                        if(!moved) licks = plugin.OralLicked(from, on, which);
+                        if(!moved) licks = plugin.climaxes.OralLicked(from, on, which);
                         var kind = licks ? DpsRates.RateLick : DpsRates.RateBob;
                         rows.Add((who, giving ? Amber : DpsPink, which, sw, licks ? "licking" : null, licks ? null : plugin.dpsCommands.DpsInsideNow(from, on, which) ?? 0f, () => plugin.dpsCommands.DpsEnd(f, o, w),
                             moved && plugin.dpsRates.RateSlides(on, kind) ? (on, kind) : null, licks ? "licking " : string.Empty));
@@ -1421,9 +1421,9 @@ public sealed partial class Plugin {
             rowCogs.Clear();
             rowModes.Clear();
             // (Grab Tits: your hands on them - what they do, picked where the depth would be)
-            if(plugin.GrabbingTits) {
-                rowModes[rows.Count] = (Plugin.GrabTitsModeNames, plugin.config.GrabTitsMode, to => { plugin.SetGrabTitsMode(to); });
-                rows.Add((plugin.GrabTitsWho, Amber, -1, null, null, null, () => plugin.ToggleGrabTits(), null, "Grab Tits"));
+            if(plugin.grabTits.GrabbingTits) {
+                rowModes[rows.Count] = (GrabTits.GrabTitsModeNames, plugin.config.GrabTitsMode, to => { plugin.grabTits.SetGrabTitsMode(to); });
+                rows.Add((plugin.grabTits.GrabTitsWho, Amber, -1, null, null, null, () => plugin.grabTits.ToggleGrabTits(), null, "Grab Tits"));
             }
             // (the toy remote: yours on someone's toys, a pair's on yours - RemoteToy.cs)
             foreach(var (remoteLabel, remoteStop) in plugin.toyRemote.RemoteToyRows()) rows.Add((remoteLabel, DpsPink, -1, null, null, null, remoteStop, null, "Toy remote"));
@@ -1450,12 +1450,12 @@ public sealed partial class Plugin {
                     };
                     rows.Add(($"{plugin.dpsActors.ShownNameOf(c)}  →  {plugin.dpsActors.ShownNameOf(d)}", Teal, -1, null, null, null, () => plugin.carrying.SceneCarryRemove(c, d), null, "Carry"));
                 }
-                foreach(var (giver, receiver, hold) in plugin.GposeHandHolds()) {
+                foreach(var (giver, receiver, hold) in plugin.holds.GposeHandHolds()) {
                     var (g, r, h) = (giver, receiver, hold);
                     rowPicks[rows.Count] = (HoldPoses.SceneHoldNames, plugin.holdPoses.SceneHoldPick(g, r), to => plugin.holdPoses.SceneHoldPickSet(g, r, to));
                     rows.Add(($"{plugin.dpsActors.ShownNameOf(g)}  →  {plugin.dpsActors.ShownNameOf(r)}", Teal, -1, null, null, null, () => h.LetGo(HandRelease.GPose), null, "Hand hold"));
                 }
-                foreach(var (holder, line) in plugin.poseLeashes.ToArray()) {
+                foreach(var (holder, line) in plugin.leashes.PoseSnapshot()) {
                     var (h, l) = (holder, line.Actor);
                     var ln = line;
                     // (the cog: this leash's own - its length, the hand it's in, its look, its clip - and the chain's, all of them)
@@ -1463,18 +1463,18 @@ public sealed partial class Plugin {
                         var config = plugin.config;
                         var length = Math.Max((int)MathF.Round(ln.Length * 100), 10);
                         ImGui.SetNextItemWidth(150 * Scale);
-                        if(ImGui.SliderInt(ln.Balloon ? "String length##plen" : "Chain length##plen", ref length, 10, 100, "%d%%")) ln.Length = Math.Clamp(length / 100f, 0.1f, 1f);
-                        if(ImGui.Button($"{(ln.Side == 0 ? "Left hand" : "Right hand")}##pside")) { ln.Side = 1 - ln.Side; plugin.PoseLeashesChanged(); }
+                        if(ImGui.SliderInt(ln.Balloon ? "String length##plen" : "Chain length##plen", ref length, 10, 100, "%d%%")) Leashes.SetPoseLength(ln, Math.Clamp(length / 100f, 0.1f, 1f));
+                        if(ImGui.Button($"{(ln.Side == 0 ? "Left hand" : "Right hand")}##pside")) plugin.leashes.SetPoseHand(ln, 1 - ln.Side);
                         if(ImGui.IsItemHovered()) PluginTip.Action("Switch hands");
                         if(!ln.Balloon) {
                             ImGui.SetNextItemWidth(150 * Scale);
                             if(ImGui.BeginCombo("Look##plook", LeashSkinName(ln.Skin))) {
                                 foreach(var (skinId, skinName, _) in LeashSkins)
                                     if(ImGui.Selectable(skinName, skinId == SkinPart(ln.Skin)) && skinId != SkinPart(ln.Skin))
-                                        plugin.PoseLeashAdd(h, l, ln.Side, KnownSkin(LookKey(TypePart(ln.Skin), skinId, HandlePart(ln.Skin))));
+                                        plugin.leashes.PoseLeashAdd(h, l, ln.Side, KnownSkin(LookKey(TypePart(ln.Skin), skinId, HandlePart(ln.Skin))));
                                 ImGui.EndCombo();
                             }
-                            if(ln.SpotRest != null && ImGui.Button("Clip back##pclip")) { ln.SpotRest = null; ln.SpotOut = 0; }
+                            if(ln.SpotRest != null && ImGui.Button("Clip back##pclip")) Leashes.ClipBack(ln);
                         }
                         ImGui.Separator();
                         var size = (int)MathF.Round(Math.Clamp(config.LeashChainScale, 0.5f, 2f) * 100);
@@ -1489,7 +1489,7 @@ public sealed partial class Plugin {
                             ImGui.TextDisabled("Ctrl + click / drag on the leashed one: where it's clipped on.");
                         }
                     };
-                    rows.Add(($"{plugin.dpsActors.ShownNameOf(h)}  →  {plugin.dpsActors.ShownNameOf(l)}", Teal, -1, null, null, null, () => plugin.GposeLeashRemove(h, l), null, line.Balloon ? "Balloon" : "Leash"));
+                    rows.Add(($"{plugin.dpsActors.ShownNameOf(h)}  →  {plugin.dpsActors.ShownNameOf(l)}", Teal, -1, null, null, null, () => plugin.leashes.RemovePoseLeash(h, l), null, line.Balloon ? "Balloon" : "Leash"));
                 }
             }
             for(var i = 0; i < rows.Count; i++) {
@@ -1707,7 +1707,7 @@ public sealed partial class Plugin {
                     var column = k % across;
                     var row = k / across;
                     ImGui.SetCursorScreenPos(spotsAt + new Vector2(column * (tile + gap), row * (tileHeight + gap)));
-                    var lit = (bottom ? plugin.dps.ReceivingIn(which) : plugin.dps.GivingIn(which)) || (which == DpsTits && plugin.GrabbingTits);   // (as the main window's)
+                    var lit = (bottom ? plugin.dps.ReceivingIn(which) : plugin.dps.GivingIn(which)) || (which == DpsTits && plugin.grabTits.GrabbingTits);   // (as the main window's)
                     if(TextTile($"dpsgo{(bottom ? "r" : "g")}{which}", DpsShortSpots[which], tile, tileHeight, lit, bottom ? DpsPinkLit : AmberLit)) DpsSpotClicked(which, bottom);
                     BindPopup($"{(bottom ? "r" : "g")}{which}", DpsWindowSpots[which], null, DpsCommandText(which, bottom));
                 }

@@ -6,6 +6,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using static GrabbySlappy.IpcFields;
+using static GrabbySlappy.StrokeSettings;
 
 namespace GrabbySlappy;
 
@@ -223,8 +224,8 @@ public sealed partial class Plugin {
             Hand("Speed", "strokes a minute", 10f, 240f, 1f, x => x.Speed, (x, v) => x.Speed = v);
             Hand("Amount", "how much of it", 0.1f, 1f, 0.01f, x => x.Amount, (x, v) => x.Amount = v);
             HandChoice("Motion", "on a penis", HandMotionNames, x => x.Motion, (x, v) => x.Motion = v);
-            HandChoice("From", "grip from", HandStrokeFroms, x => x.From, (x, v) => x.From = v);
-            HandChoice("Thumb", "thumb toward", HandThumbWays, x => x.Thumb, (x, v) => x.Thumb = v);
+            HandChoice("From", "grip from", HandDpsEdit.HandStrokeFroms, x => x.From, (x, v) => x.From = v);
+            HandChoice("Thumb", "thumb toward", HandDpsEdit.HandThumbWays, x => x.Thumb, (x, v) => x.Thumb = v);
             Hand("Left", "stroking, left / right (m)", -HandEditReach, HandEditReach, 0.001f, x => x.Left, (x, v) => x.Left = v);
             Hand("Up", "stroking, up / down (m)", -HandEditReach, HandEditReach, 0.001f, x => x.Up, (x, v) => x.Up = v);
             Hand("Thick", "stroking, thickness (m)", -0.02f, HandEditThick, 0.001f, x => x.Thick, (x, v) => x.Thick = v);
@@ -365,13 +366,13 @@ public sealed partial class Plugin {
     private IpcField<IpcLink>[] MakeIpcLeashFields(bool balloon) {
         var group = balloon ? "Balloon" : "Leash";
         var list = new List<IpcField<IpcLink>> {
-            IpcNumber<IpcLink>(group, "length", balloon ? "String length" : "Chain length", 0.1f, 1f, 0.01f, l => l.Line!.Length, (l, v) => l.Line!.Length = v),
-            IpcChoice<IpcLink>(group, "hand", "Hand", new[] { "Left hand", "Right hand" }, l => l.Line!.Side, (l, v) => { if(l.Line!.Side != v) { l.Line.Side = v; PoseLeashesChanged(); } }),
+            IpcNumber<IpcLink>(group, "length", balloon ? "String length" : "Chain length", 0.1f, 1f, 0.01f, l => l.Line!.Length, (l, v) => Leashes.SetPoseLength(l.Line!, v)),
+            IpcChoice<IpcLink>(group, "hand", "Hand", new[] { "Left hand", "Right hand" }, l => l.Line!.Side, (l, v) => leashes.SetPoseHand(l.Line!, v)),
         };
         if(!balloon) {
-            list.Add(IpcChoice<IpcLink>(group, "look", "Look", IpcLeashLooks, l => IpcLeashLookOf(l.Line!), (l, v) => { if(IpcLeashLookOf(l.Line!) != v) l.Line!.Skin = IpcLeashLook(l.Line.Skin, v); }));
+            list.Add(IpcChoice<IpcLink>(group, "look", "Look", IpcLeashLooks, l => IpcLeashLookOf(l.Line!), (l, v) => { if(IpcLeashLookOf(l.Line!) != v) Leashes.SetPoseLook(l.Line!, IpcLeashLook(l.Line!.Skin, v)); }));
             // (where it's clipped is picked with the mouse, on the one on it: only taken back from here)
-            list.Add(IpcFlag<IpcLink>(group, "clipMoved", "Clip on the spot picked (off: back)", l => l.Line!.SpotRest != null, (l, v) => { if(!v) { l.Line!.SpotRest = null; l.Line.SpotOut = 0; } }));
+            list.Add(IpcFlag<IpcLink>(group, "clipMoved", "Clip on the spot picked (off: back)", l => l.Line!.SpotRest != null, (l, v) => { if(!v) Leashes.ClipBack(l.Line!); }));
         }
         // (these two: every leash's - kept in your settings)
         list.Add(IpcNumber<IpcLink>(group, "chainScale", balloon ? "String scale, all of them" : "Chain scale, all of them", 0.5f, 2f, 0.01f, _ => mainConfig.LeashChainScale, (_, v) => { mainConfig.LeashChainScale = v; IpcSaveSoon(); }));

@@ -52,7 +52,7 @@ internal static unsafe partial class Program {
 
     private static HashSet<int> PutShape(Place p, int side, float[] shape, object body) {
         var touched = new HashSet<int>();
-        Call("PoseSignFingers", body, Ptr(p), side, shape, touched);
+        Call("handPoser.PoseSignFingers", body, Ptr(p), side, shape, touched);
         return touched;
     }
 

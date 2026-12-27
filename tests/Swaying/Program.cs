@@ -18,7 +18,7 @@ namespace GrabbySlappy.Tests;
 //   dotnet run            today's Debug build, against stance.txt and swaying.txt, which are from before they were classes of their own
 //   dotnet run -- write   writes both: only when a body's meant to stand otherwise
 //   dotnet run -- show [<dll>]   the same (of another build), all bones to the bit: two builds that say the same pose the same
-internal static class Program {
+internal static partial class Program {
     private static int failed;
     private static Headless h = null!;
     private static readonly IPlayerCharacter Me = Headless.Someone("Testa Probe", 0, default), Pal = Headless.Someone("Proba Secunda", 2, default);
@@ -28,7 +28,11 @@ internal static class Program {
     private static double time;
 
     private static int Main(string[] args) {
-        Headless.Load(args is ["show", var other] ? other : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        Headless.Load(args switch {
+            ["show", var other] => other,
+            ["surfaces-before", var before, _, _] => before,
+            _ => Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll")
+        });
         return Run(args);
     }
 
@@ -36,6 +40,8 @@ internal static class Program {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static int Run(string[] args) {
         Figure.Answers();
+        if(args is ["surfaces-before", _, var recording, var fileBefore]) return RecordedSurfaces(recording, fileBefore, true);
+        if(args is ["surfaces", var folder, var reference]) return RecordedSurfaces(folder, reference, false);
         var show = args is ["show", ..];
         List<string> worked = new(), stood = new();
         Worked(worked);
@@ -45,10 +51,20 @@ internal static class Program {
             var file = Path.Combine(Headless.Meta("Here"), name);
             if(args is ["write"]) { File.WriteAllLines(file, now); continue; }
             var was = File.ReadAllLines(file);
-            foreach(var (before, said) in was.Zip(now)) Check(said.Split(" | ")[0], Near(before, said), $"{said}, and was {before}");
+            foreach(var (before, said) in was.Zip(now)) Check(said.Split(" | ")[0], Near(Compare(before), Compare(said)), $"{said}, and was {before}");
             Check("as many as are written down", was.Length == now.Count, $"{now.Count}, {was.Length} in {name}");
         }
         if(args is ["write"]) return 0;
+        AtSurface(false);
+        AtSurface(false, swayAfter: false, both: true);
+        AtSurface(true);
+        StrideAndKneel();
+        RiseAtWall();
+        KneesBack();
+        TapHeel(false);
+        TapHeel(true);
+        LegHandles(10, .13f);
+        LegHandles(-20, .05f);
         Who();
         SatDown();
         Leaves();
@@ -60,6 +76,29 @@ internal static class Program {
     private static void Check(string what, bool ok, string saw = "") {
         Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}{(ok || saw == "" ? "" : $": {saw}")}");
         if(!ok) failed++;
+    }
+
+    // The feet now stay on their pins all the way down. Compare the same height and sway
+    // above the hips, wherever the shins put them along the floor.
+    private static string Compare(string line) {
+        // The lean now takes its shape from the rig. Keep the checks on when it takes over and
+        // releases the body. Stood checks the step and the wheel, AtSurface checks the bend.
+        if(line.Contains(" | posed ") && Surface(line)) {
+            var end = line.LastIndexOf(" | posed ", StringComparison.Ordinal) + " | posed ".Length;
+            return line[..line.IndexOf(' ', end)];
+        }
+        if(!line.Contains(" | posed ") || line.Contains(" | posed none ") || line.Contains(" | posed 19 ")) return line;
+        var parts = line.Split(' ');
+        var at = parts.Length - Bones.Length;
+        // APE takes the knee's way from the animation and toes. Keep the checks on both ankles.
+        if(!line.StartsWith("drunk, crouched by hand, ", StringComparison.Ordinal))
+            return string.Join(" ", parts[..(at + 4)].Concat(parts[(at + 5)..]));
+        var depth = float.Parse(parts[at].Split(',')[2], CultureInfo.InvariantCulture);
+        for(var i = at; i < at + 4; i++) {
+            var xyz = parts[i].Split(',');
+            parts[i] = $"{xyz[0]},{xyz[1]},{N(float.Parse(xyz[2], CultureInfo.InvariantCulture) - depth)}";
+        }
+        return string.Join(" ", parts[..(at + 4)]);
     }
 
     /// <summary>The same words, and no number off by more than the last place: another processor may round otherwise.</summary>
@@ -91,7 +130,7 @@ internal static class Program {
         Vector2 v => $"{N(v.X)},{N(v.Y)}",
         Vector3 v => N(v),
         Quaternion q => $"{N(q.X)},{N(q.Y)},{N(q.Z)},{N(q.W)}",
-        _ when it.GetType().Name == "LeanBend" => "over " + string.Join(" ", new[] { "Over", "Turn", "Ahead", "Down", "Tilt", "Aside", "Kneel" }.Select(f => N(F(it, f)))),
+        _ when it.GetType().Name == "LeanBend" => $"down {N(F(it, "Down"))} kneel {N(F(it, "Kneel"))}",
         _ when it.GetType().Name == "LeanStance" => $"at {Said((Vector2)it.GetType().GetProperty("Step")!.GetValue(it)!)} round {N(F(it, "Yaw"))}",
         System.Runtime.CompilerServices.ITuple t => string.Join(" ", Enumerable.Range(0, t.Length).Select(i => Said(t[i]!))),
         _ => Convert.ToString(it, CultureInfo.InvariantCulture)!,
@@ -114,21 +153,13 @@ internal static class Program {
                 var at = Of("LeanPlace", [one, l, r, 0f])!;
                 Says($"where to stand for {name}{tall}", at);
                 Says($"...crouched{tall}", Of("LeanPlace", [one, l, r, .5f, 20f])!);
-                foreach(var (how, stands, feet, level, isWall) in new (string, object, Vector2, float, bool)[] { ("where they are", Activator.CreateInstance(at.GetType())!, default, 0f, false), ("stood there", at, default, 0f, false), ("upright, a wall", at, default, 0f, true), ("crouched", at, default, .5f, false), ("the feet put back", at, new Vector2(0, -.25f), 0f, false) }) {
-                    var args = new object?[] { one, l, r, stands, feet, level, isWall, 0f, 0f };
-                    var bend = Of("LeanNeeds", args)!;
-                    Says($"what {name} takes, {how}{tall}", (bend, (float)args[7]!, (float)args[8]!));
-                    Says($"...a shoulder then{tall}", Of("LeanTo", [one, 0, bend])!);
-                    Says($"...the hips, the head{tall}", ((Vector3)Of("LeanHips", [bend, size])!, (Quaternion)Of("LeanHead", bend)!, (Quaternion)Of("LeanPart", [bend, 0])!));
-                }
                 if((l ?? r) is { } wrist) {
-                    Says($"how far round, how far off it, how far to go{tall}", ((float)Of("LeanPast", [one, l != null ? 0 : 1, wrist, at])!, (float)Of("LeanKeeps", [one, wrist, .2f, .3f, false, 1f])!, (float)Of("LeanGoes", [one, wrist, 0f])!));
+                    Says($"how far round, how far off it, how far to go{tall}", ((float)Of("LeanPast", [one, l != null ? 0 : 1, wrist, at])!, (float)Of("LeanKeeps", [.2f, .3f, false, 1f])!, (float)Of("LeanGoes", [one, wrist, 0f])!));
                     Says($"up to it to do something{tall}", Of("LeanStands", [one, l, r, .4f])!);
                 }
             }
         }
         foreach(var level in new[] { 0f, .2f, .5f, .9f, 1.2f, 2f }) Says($"a crouch of {N(level)}", (Of("LeanCrouch", level)!, (float)Of("LeanNoBow", level)!));
-        foreach(var down in new[] { 0f, .05f, .2f, .5f }) Says($"the knees, {N(down)} down", ((float)Of("LeanSpread", down)!, (float)Of("LeanKneeRoom", down)!));
         var stance = Headless.Kind("LeanStance")!;
         object At(float x, float z, float yaw) => Activator.CreateInstance(stance, new Vector2(x, z), yaw)!;
         foreach(var on in new[] { true, false }) foreach(var may in new[] { .3f, -.2f, -.9f }) Says($"stopped at {N(may)}{(on ? ", a hand on it" : "")}", Of("LeanStop", [At(.2f, .6f, 10), new Vector2(0, 1), may, on])!);
@@ -156,10 +187,10 @@ internal static class Program {
     }
 
     /// <summary>How much there is in them now, as it's shown.</summary>
-    private static void In(IPlayerCharacter who, float drunk, float high = 0, float wired = 0) {
+    private static void In(IPlayerCharacter who, float drunk, float high = 0, float wired = 0, bool walks = true) {
         var people = (IDictionary)h.Get("tipsiness.people|tipsies")!;
         var of = people.GetType().GetGenericArguments()[1];
-        if(of.IsValueType) { people[who.Address] = Activator.CreateInstance(of, drunk, high, wired, 77, true); return; }
+        if(of.IsValueType) { people[who.Address] = Activator.CreateInstance(of, drunk, high, wired, 77, walks); return; }
         if(!people.Contains(who.Address)) people.Add(who.Address, Activator.CreateInstance(of, true));
         foreach(var (name, value) in new (string, object)[] { ("Drunk", drunk), ("High", high), ("Wired", wired), ("Seed", 77) }) Headless.Set(people[who.Address]!, name, value);
     }
@@ -220,35 +251,71 @@ internal static class Program {
     }
 
     /// <summary>A frame of it: the game poses them, then what comes before the hands and what comes after the kisses.</summary>
-    private static void Step(Figure one) {
+    private static void Step(Figure? one) {
         h["renderFrame"] = ++frame;
         time += Dt;
         h["lastDt"] = Dt;
         Headless.Dll.GetType("GrabbySlappy.Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
-        one.Stand();
+        one?.Stand();   // (null: the recorded animation is already on it)
         if(Own) h.Call("standing.Update");
         h.Call("CrouchBeforeHands");
         h.Call("standing.PoseBeforeHands|TipsyBodies");
     }
     private static void After() => h.Call("standing.PoseLate|TipsyLate");
 
+    private static bool Surface(string what) => what.Contains("on a table") || what.Contains("on a wall") || what.Contains("while leant");
+
     private static List<string> Stood(string what, Action<int, Figure> does, bool show) {
         Start();
         var one = new Figure(Me, Here, 1.04f);
         using var bits = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var pins = Bones[5..].Select(b => (Bone: b, At: one.At(b))).ToArray();
+        var slip = 0f;
         var said = new List<string>();
         for(var i = 0; i < 160; i++) {
             does(i, one);
             Step(one);
             var posed = Posed(Me.Address);
+            if(!show && what == "caffeine, sat" && i == 20) OneHeel(one);
             After();
+            if(!show && Surface(what) && i is 20 or 159) {
+                var hips = one.At("n_hara") - Here;
+                var left = one.At("j_asi_d_l") - Here;
+                var right = one.At("j_asi_d_r") - Here;
+                if(i == 20 && !what.EndsWith("crouched before"))
+                    Check($"{what}, one step under way", MathF.Max(left.Z, right.Z) > .1f && MathF.Min(left.Z, right.Z) < .02f);
+                if(i == 159) {
+                    var ok = what switch {
+                        "a hand on a table, then walked off" => Vector3.Distance(hips, new(0, .988f, -1.98f)) < .002f,
+                        "drunk, moved to a kiss while leant" => Vector3.Distance(hips, new(0, .988f, 0)) < .002f,
+                        "a hand on a table, crouched there" => MathF.Abs(hips.Y - .5304f) < .002f,
+                        "a hand on a table, crouched before" => MathF.Abs(hips.Y - .702f) < .002f,
+                        "a hand on a wall, on the knees there" => MathF.Abs(hips.Y - .338f) < .002f,
+                        "a hand on a table, a foot put" => left.Y > right.Y + .05f && left.Z < right.Z - .15f,
+                        _ => hips.Z > .3f && left.Z > .3f && right.Z > .3f
+                    };
+                    Check($"{what}, settled", ok, $"hips {N(hips)}, feet {N(left)} {N(right)}");
+                }
+            }
+            if(what == "drunk, crouched by hand")
+                foreach(var (bone, at) in pins) slip = MathF.Max(slip, Vector3.Distance(at, one.At(bone)));
             one.Into(bits);
             if(i is 20 or 59 or 75 or 159) said.Add($"{what}, {i} | posed {posed} {string.Join(" ", Bones.Select(b => N(one.At(b) - Here)))}" + (show ? $" bits {Convert.ToHexString(bits.GetCurrentHash())[..16]}" : ""));
         }
+        if(!show && what == "drunk, crouched by hand") Check("feet stay planted under the sway", slip <= .001f, $"{slip * 1000} mm");
         return said;
     }
 
     // ---------------------------------------------------------------- who's posed
+
+    private static unsafe void OneHeel(Figure one) {
+        var posed = h.Call("crouching.PosedNow", Me.Address) as HashSet<int>;
+        var legs = posed?.Select(i => one.Pose->Skeleton->Bones[i].Name.String ?? string.Empty)
+            .Where(name => name.StartsWith("j_asi_", StringComparison.Ordinal)).ToArray() ?? [];
+        Check("sat down with caffeine, only the tapping leg is posed",
+            one.At("j_asi_d_l").Y > one.At("j_asi_d_r").Y + .01f && legs.Length > 0 && legs.All(name => name.EndsWith("_l", StringComparison.Ordinal)),
+            string.Join(", ", legs));
+    }
 
     private static void Who() {
         Start();

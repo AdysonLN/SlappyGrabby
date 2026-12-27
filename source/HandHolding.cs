@@ -10,10 +10,7 @@ namespace GrabbySlappy;
 // leader's), at a height between where each arm hangs to (the leader's 57% of an arm below its shoulder, the
 // follower's 101%), a little in front of them. Each palm, its facing and its fingers' way are kept in that pair's frame
 // (X: leader's shoulder to the follower's, Y: up, Z: back), sizes in arm lengths; the fingers exactly as posed.
-public sealed partial class Plugin {
-    /// <summary>Can you take this one's hand: with "grab with hands" on, anyone's - and a synced pair's always.</summary>
-    private bool HoldsHandsWith(nint actor) => config.UseHands || IsPair(actor);
-
+internal sealed partial class HandInHand {
     private static readonly (string Joint, Quaternion K)[] HoldLead = new (string, Quaternion)[] { ("j_hito_a", new(0.1130f, -0.1130f, 0.4404f, 0.8834f)), ("j_hito_b", new(0.2167f, -0.2402f, 0.7833f, 0.5309f)), ("iv_hito_c", new(0.2167f, -0.2402f, 0.7833f, 0.5309f)), ("j_naka_a", new(0.0804f, -0.0804f, 0.3368f, 0.9347f)), ("j_naka_b", new(0.1591f, -0.2009f, 0.8394f, 0.4793f)), ("iv_naka_c", new(0.1591f, -0.2009f, 0.8394f, 0.4793f)), ("j_kusu_a", new(0.0428f, -0.0428f, 0.3951f, 0.9166f)), ("j_kusu_b", new(0.1154f, -0.1858f, 0.8451f, 0.4878f)), ("iv_kusu_c", new(0.1154f, -0.1858f, 0.8451f, 0.4878f)), ("j_ko_a", new(-0.0443f, 0.0443f, 0.3867f, 0.9201f)), ("j_ko_b", new(0.1010f, -0.0820f, 0.7931f, 0.5950f)), ("iv_ko_c", new(0.1010f, -0.0820f, 0.7931f, 0.5950f)), ("j_oya_a", new(-0.0215f, -0.0755f, -0.1320f, 0.9881f)), ("j_oya_b", new(0.1203f, -0.2021f, 0.1446f, 0.9611f)) };
     private static readonly (string Joint, Quaternion K)[] HoldFollow = new (string, Quaternion)[] { ("j_hito_a", new(0.0889f, 0.0889f, -0.4940f, 0.8603f)), ("j_hito_b", new(0.1023f, 0.1315f, -0.9666f, 0.1949f)), ("iv_hito_c", new(0.1023f, 0.1315f, -0.9666f, 0.1949f)), ("j_naka_a", new(0.0574f, 0.0574f, -0.5533f, 0.8290f)), ("j_naka_b", new(0.0189f, 0.0796f, -0.9741f, 0.2108f)), ("iv_naka_c", new(0.0189f, 0.0796f, -0.9741f, 0.2108f)), ("j_kusu_a", new(0.0026f, 0.0026f, -0.6309f, 0.7759f)), ("j_kusu_b", new(-0.0132f, 0.1063f, -0.9738f, 0.2006f)), ("iv_kusu_c", new(-0.0132f, 0.1063f, -0.9738f, 0.2006f)), ("j_ko_a", new(-0.0460f, -0.0460f, -0.6257f, 0.7773f)), ("j_ko_b", new(0.0147f, 0.2742f, -0.9540f, 0.1207f)), ("iv_ko_c", new(0.0147f, 0.2742f, -0.9540f, 0.1207f)), ("j_oya_a", new(0.0242f, -0.0109f, -0.0283f, 0.9992f)), ("j_oya_b", new(0.5825f, 0.0144f, 0.2192f, 0.7826f)) };
 
@@ -28,7 +25,7 @@ public sealed partial class Plugin {
     /// <summary>Two characters holding hands: where this one's palm goes, its facing and its fingers' way (world).
     /// Lead: the smaller one (its hand behind); the bigger one's hand is always the one in front.
     /// The same answer for both characters, either way round.</summary>
-    internal unsafe bool HandMeet(nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead) {
+    internal static unsafe bool HandMeet(nint me, int mySide, nint other, int otherSide, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead) {
         palm = face = fingers = default;
         lead = false;
         if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out var myForward) ||
@@ -78,7 +75,7 @@ public sealed partial class Plugin {
     /// <summary>Holding both hands, face to face: each pair of hands meets between the shoulders on that side, at
     /// about the waist, palm to palm (each palm toward the other one, the fingers down and a little out). The same
     /// spot for both characters.</summary>
-    internal unsafe bool FaceMeet(nint me, int mySide, nint other, int otherSide, Stance? stance, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead) {
+    internal static unsafe bool FaceMeet(nint me, int mySide, nint other, int otherSide, Stance? stance, out Vector3 palm, out Vector3 face, out Vector3 fingers, out bool lead) {
         palm = face = fingers = default;
         lead = false;
         if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out var myForward, stance) ||
@@ -111,7 +108,9 @@ public sealed partial class Plugin {
         fingers = SafeNormal(-Vector3.UnitY * 0.8f + outward * 0.5f, -Vector3.UnitY);
         return true;
     }
+}
 
+internal sealed partial class Leading {
     /// <summary>How far apart (centre to centre) two holding hands should stand at most: with a big height gap, closer -
     /// so the smaller one's arm goes up at an angle to the taller one's hanging hand, instead of straight out sideways.
     /// No limit (MaxValue) when they're about the same size.</summary>
@@ -136,7 +135,7 @@ public sealed partial class Plugin {
 
     /// <summary>How far apart two holding hands stand comfortably: shoulder to shoulder, each arm hanging out a little
     /// (not stretched out straight to reach) - by their own sizes.</summary>
-    private float NaturalApart(nint me, int mySide, nint other, int otherSide) {
+    internal float NaturalApart(nint me, int mySide, nint other, int otherSide) {
         if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out _) ||
            !ShoulderNow(other, otherSide, out var otherShoulder, out var otherArm, out _)) return float.MaxValue;
         if(!Root(me, out var myCentre, out _, out _) || !Root(other, out var otherCentre, out _, out _)) return float.MaxValue;
@@ -147,16 +146,32 @@ public sealed partial class Plugin {
         // (each hand ~25 degrees out from hanging straight down)
         return Math.Clamp(Width(myShoulder, myCentre) + Width(otherShoulder, otherCentre) + 0.42f * (myArm + otherArm), 0.4f, 0.95f);
     }
-
-    private void DropGoneHolds() => holds.DropGoneHolds(hands, remotes);
 }
 
 internal sealed partial class Holds {
+    // (a plain hold on a tail drags nobody, nor does a hand out of reach for now)
+    internal static bool TailInHand(HandHold h, nint self) =>
+        h is { Releasing: false, Away: false, TailDrag: true } && ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.Actor != self;
+
+    internal void AddWalkHolds(nint self, List<WalkHold> held) {
+        var hands = ActingNow.Hands;
+        foreach(var h in hands)
+            if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self)
+                held.Add(new(h.Actor, WalkHold.Kind.Hand, h.Side));
+        // (a hand put aside for a grab: still walking together)
+        foreach(var p in parkedHands)
+            if(p != null && p.Actor != self) held.Add(new(p.Actor, WalkHold.Kind.Hand, p.Side));
+        foreach(var h in hands)
+            if(h != null && TailInHand(h, self)) held.Add(new(h.Actor, WalkHold.Kind.Tail, h.Side));
+    }
+
+    // (a grab can be on the very person whose hand was put aside for it)
+    internal static bool OnTheirHand(HandHold? hold, nint who) =>
+        hold is { Releasing: false, Leash: false, Partner: false } && hold.Actor == who && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand;
+
     /// <summary>One holding both the other's hands (yours, or a pair's): they face each other.</summary>
     internal bool HoldsBoth(nint holder, nint held) {
-        static bool Both(Holds.Slots set, nint held) =>
-            set[0] is { Releasing: false, Partner: false } a && a.Actor == held && ZoneDef.All[a.Zone].Kind == ZoneKind.Hand &&
-            set[1] is { Releasing: false, Partner: false } b && b.Actor == held && ZoneDef.All[b.Zone].Kind == ZoneKind.Hand;
+        static bool Both(Slots set, nint held) => OnTheirHand(set[0], held) && OnTheirHand(set[1], held);
         if(SelfActor() is { } self && holder == self.Address && Both(ActingNow.Hands, held)) return true;
         foreach(var remote in pairs) if(remote.Owner == holder && Both(remote.Hands, held)) return true;
         return false;
@@ -201,18 +216,32 @@ internal sealed partial class Holds {
     /// <summary>Your hand that holds theirs - its side (-1: none of yours does).</summary>
     internal int MyHandOn(nint partner) {
         for(var s = 0; s < 2; s++)
-            if(ActingNow.Hands[s] is { Releasing: false, Leash: false } h && h.Actor == partner && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) return s;
+            if(OnTheirHand(ActingNow.Hands[s], partner)) return s;
         return -1;
     }
 
-    /// <summary>Both hands held (face to face) - or back to one. False: you don't hold their hand (they hold yours: theirs to change).</summary>
+    internal bool FreeForHand(int side, nint partner) {
+        if(ActingNow.Hands[side] is { Releasing: false }) return false;
+        var other = HoldSlotOf(side);
+        return other == 0 || other == partner;
+    }
+
+    // (their hand on yours leaves yours free to take the new one, a grab doesn't)
+    internal bool ReleaseForSwap(int side, nint partner) {
+        if(ActingNow.Hands[side] is not { Releasing: false } hold) return true;
+        if(!OnTheirHand(hold, partner)) return false;
+        hold.LetGo(HandRelease.HandsParted);
+        return true;
+    }
+
+    /// <summary>Both hands held (face to face) or back to one. Only the one holding can change it.</summary>
     internal unsafe bool SetBothHands(nint partner, bool both) {
         var mine = MyHandOn(partner);
         if(mine < 0) { Say("[Slappy & Grabby] they're the one holding your hand - they can change that."); return false; }
         var other = 1 - mine;
         if(both) {
-            if(ActingNow.Hands[other] is { Releasing: false } busy && busy.Actor == partner) return true;
-            if(ActingNow.Hands[other] is { Releasing: false }) { Say("[Slappy & Grabby] your other hand's busy."); return false; }
+            if(OnTheirHand(ActingNow.Hands[other], partner)) return true;
+            if(!FreeForHand(other, partner)) { Say("[Slappy & Grabby] your other hand's busy."); return false; }
             var them = ObjectAt(partner);
             if(them == null) return false;
             var theirAt = (Vector3)them->Position;
@@ -223,7 +252,7 @@ internal sealed partial class Holds {
             Log.Trace("hands", "hold pose: both hands");
         } else {
             // (the hand in the other side's hand let go - the one toward them kept)
-            if(ActingNow.Hands[other] is { Releasing: false } h && h.Actor == partner) h.LetGo(HandRelease.HandsParted);
+            if(ActingNow.Hands[other] is { } h && OnTheirHand(h, partner)) h.LetGo(HandRelease.HandsParted);
             Log.Trace("hands", "hold pose: back to one hand");
         }
         return true;
@@ -288,8 +317,9 @@ internal sealed partial class Holds {
     /// leashes, on someone gone or their own, with them. The UI pass lets go of them only after this frame's hands, and
     /// reading a gone character's skeleton crashed the game. Copies of someone, the leash stand-ins and the test toy go by
     /// the same: there as long as the game has them (Presence), or a loose one's drawn.</summary>
-    internal void DropGoneHolds(Slots hands, Dictionary<string, RemotePlayer> remotes) {
-        if(hands[0] == null && hands[1] == null && gposeHands.Count == 0 && partners.Count == 0 && remotes.Count == 0) return;
+    internal void DropGoneHolds() {
+        var hands = ActingNow.Hands;
+        if(hands[0] == null && hands[1] == null && gposeHands.Count == 0 && partners.Count == 0 && pairs.Count == 0) return;
         bool Gone(nint actor) => actor != 0 && !Presence.Has(actor);
         for(var s = 0; s < hands.Length; s++)
             if(hands[s] is { } mine && Gone(mine.Actor)) {
@@ -298,7 +328,7 @@ internal sealed partial class Holds {
                 hands.Drop(s);
             }
         void Drop(Slots set) { for(var s = 0; s < set.Length; s++) if(set[s] is { } h && Gone(h.Actor)) set.Drop(s); }
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs) {
             if(Gone(remote.Owner)) { remote.ClearOwner(); continue; }
             Drop(remote.Hands);
             var lost = false;

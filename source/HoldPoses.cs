@@ -24,7 +24,7 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
 
     /// <summary>What <paramref name="a"/> picked for holding <paramref name="b"/>'s hand (At 0: nothing picked).</summary>
     private (int Step, double At) HoldPickOf(nint a, nint b) {
-        if(!sceneHoldPicks.IsEmpty && sceneHoldPicks.TryGetValue((a, b), out var posed)) return (posed, 1);   // (GPose: picked in the row)
+        if(sceneHoldPicks.TryGetValue((a, b), out var posed)) return (posed, 1);   // (GPose: picked in the row)
         if(Client.IsGPosing) { a = gposeOriginalOf(a); b = gposeOriginalOf(b); }
         if(Objects.LocalPlayer is { } meReal && a == meReal.Address) a = SelfActor()?.Address ?? a;
         var realB = pairOfCopy(b) is var rb and not 0 ? rb : b;
@@ -129,8 +129,7 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
         var list = facing ? FaceKinds : SideKinds;
         var at = Array.IndexOf(list, KindFor(self.Address, partner, facing));
         // (both hands: only with your other hand free - else straight round to the first way)
-        var bothFree = holds.MyHandOn(partner) is var on and >= 0 && (holds.HoldSlotOf(1 - on) is var otherHand && (otherHand == 0 || otherHand == partner));
-        if(at == list.Length - 1 && holds.MyHandOn(partner) >= 0 && (facing || bothFree)) {
+        if(at == list.Length - 1 && holds.MyHandOn(partner) is var on and >= 0 && (facing || holds.FreeForHand(1 - on, partner))) {
             if(!facing) { if(holds.SetBothHands(partner, true)) { Pick(partner, 0, true); Say("[Slappy & Grabby] holding hands: both hands."); } return true; }
             if(holds.SetBothHands(partner, false)) { Pick(partner, 0, false); Say($"[Slappy & Grabby] holding hands: {HoldName(SideKinds[0], false).ToLowerInvariant()}."); }
             return true;
@@ -150,10 +149,16 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
         arm = 0;
         var pose = Pose(actor, out _);
         if(pose == null || !Root(actor, stance, out var at, out var turn, out var scale)) return false;
-        var body = BodyFor(actor);
-        var s = SideName[side];
-        if(!Read(pose, BoneIndex(body, pose, $"j_ude_a_{s}"), out var upper, out _) || !Read(pose, BoneIndex(body, pose, $"j_ude_b_{s}"), out var elbow, out _) ||
-           !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _)) return false;
+        // A redraw can get here before the UI has prepared the arms. Leave the name table to the UI.
+        var rig = FindRig(pose->Skeleton, make: false);
+        int Bone(string name) {
+            if(rig?.PlacedArms != null) return rig.Names.GetValueOrDefault(name, -1);
+            for(var i = 0; i < pose->Skeleton->Bones.Length; i++) if(StillBone(pose, i, name)) return i;
+            return -1;
+        }
+        if(!Read(pose, Bone(side == 0 ? "j_ude_a_l" : "j_ude_a_r"), out var upper, out _) ||
+           !Read(pose, Bone(side == 0 ? "j_ude_b_l" : "j_ude_b_r"), out var elbow, out _) ||
+           !Read(pose, Bone(side == 0 ? "j_te_l" : "j_te_r"), out var wrist, out _)) return false;
         shoulder = at + Vector3.Transform(upper * scale, turn);
         arm = (Vector3.Distance(upper, elbow) + Vector3.Distance(elbow, wrist)) * scale.Y;
         forward = Vector3.Transform(Vector3.UnitZ, turn);
@@ -275,12 +280,16 @@ internal sealed class HoldPoses(Holds holds, Func<nint, nint> gposeOriginalOf, F
     internal static bool LeadOf(HoldKind kind, nint me, float myArm, nint other, float otherArm) =>
         MathF.Abs(myArm - otherArm) > 0.002f ? (kind.Exact ? myArm > otherArm : myArm < otherArm) : me < other;
 
-    /// <summary>This hand's left as the game has it: held by a way where the one held does nothing with their hands (by the neck).</summary>
-    internal bool LeftFree(nint actor, int side, nint other, int otherSide) {
+    /// <summary>In a neck hold only the leader reaches. Either one can have started the hold.</summary>
+    internal (bool Owner, bool Other) LeftFree(nint actor, int side, HandHold hold) {
+        var other = hold.Actor;
+        if(hold.Releasing || other == actor || ZoneDef.All[hold.Zone].Kind != ZoneKind.Hand || !ObjectAlive(other)) return default;
         var kindIndex = KindFor(actor, other, holds.FacingPair(actor, other));
-        if(kindIndex < 0 || !HoldKinds[kindIndex].BFree) return false;
-        if(!ShoulderNow(actor, side, out _, out var myArm, out _) || !ShoulderNow(other, otherSide, out _, out var otherArm, out _)) return false;
-        return !LeadOf(HoldKinds[kindIndex], actor, myArm, other, otherArm);
+        if(kindIndex < 0 || !HoldKinds[kindIndex].BFree) return default;
+        var otherSide = ZoneDef.HandSideOf(hold.Zone);
+        if(!ShoulderNow(actor, side, out _, out var myArm, out _) || !ShoulderNow(other, otherSide, out _, out var otherArm, out _)) return default;
+        var lead = LeadOf(HoldKinds[kindIndex], actor, myArm, other, otherArm);
+        return (!lead, lead);
     }
 
     /// <summary>How far apart they stand for the way they hold hands now (centre to centre) - 0: as ever.</summary>

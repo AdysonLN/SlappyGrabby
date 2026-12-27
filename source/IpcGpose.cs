@@ -36,7 +36,7 @@ public sealed partial class Plugin {
         ipcGates.Add<int, string>("Gpose.Actor.State", IpcActorState, string.Empty);
         ipcGates.Add<int, float, bool>("Gpose.Actor.SetCrouch", IpcActorCrouch, false);
         ipcGates.Add<int, bool>("Gpose.Actor.Climax", IpcActorClimax, false);
-        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => IpcActorToChange(index) is var actor and not 0 && drips.GposeActorFilled(actor) && GposeActorPushOut(actor), false);
+        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => IpcActorToChange(index) is var actor and not 0 && drips.GposeActorFilled(actor) && hearts.GposeActorPushOut(actor), false);
         ipcGates.Add<int, bool>("Gpose.Actor.CleanUp", index => {
             if(IpcActorToChange(index) is not (var actor and not 0)) return false;
             keptFluid.AskClean(actor);
@@ -98,15 +98,14 @@ public sealed partial class Plugin {
         foreach(var one in posedDps.All) {
             var (giver, receiver, hole) = one;
             // (a hand, a rimjob: the list has the one it's done to first)
-            if(DpsLink.Hand(hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 1, hole == DpsLeftHand ? 0 : 1, dpsPoseKinds.GetValueOrDefault(one));
-            else if(DpsPoseRim(giver, receiver, hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 6);
+            if(DpsLink.Hand(hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 1, hole == DpsLeftHand ? 0 : 1, posedDps.KindOf(one));
+            else if(posedDps.DpsPoseRim(giver, receiver, hole)) Add(new IpcLink { Doer = receiver, Other = giver, Dps = one }, 6);
             else Add(new IpcLink { Doer = giver, Other = receiver, Dps = one }, 0, hole);
         }
         foreach(var c in carrying.SceneCarries) Add(new IpcLink { Doer = c.Carrier, Other = c.Carried, Carry = c, Kind = c.Way }, 2);
-        // (a hand just asked for: there already - it's taken at the next bone update)
-        foreach(var (giver, receiver) in GposeHandHolds().Select(h => (h.Giver, h.Receiver)).Concat(gposeHandAsks).Distinct().ToList())
+        foreach(var (giver, receiver) in holds.GposeHandPairs())
             Add(new IpcLink { Doer = giver, Other = receiver, Kind = holdPoses.SceneHoldPick(giver, receiver) }, 3);
-        foreach(var (holder, line) in poseLeashes) Add(new IpcLink { Doer = holder, Other = line.Actor, Line = line, Kind = line.Balloon ? 0 : IpcLeashLookOf(line) }, line.Balloon ? 5 : 4);
+        foreach(var (holder, line) in leashes.Posed) Add(new IpcLink { Doer = holder, Other = line.Actor, Line = line, Kind = line.Balloon ? 0 : IpcLeashLookOf(line) }, line.Balloon ? 5 : 4);
         return links;
     }
 
@@ -140,10 +139,10 @@ public sealed partial class Plugin {
         switch(act.Type) {
             case 0 or 1 or 6:
                 var pair = act.Type == 0 ? (doer, other, act.Hole) : (other, doer, act.Type == 6 ? 2 : act.Hole == 0 ? DpsLeftHand : DpsRightHand);
-                dpsPoseKinds.Remove(pair);   // (the same two the other way, a rimjob for a mouth: not still that)
+                posedDps.ForgetKind(pair);   // (the same two the other way, a rimjob for a mouth: not still that)
                 if(act.Type == 0) posedDps.Add(doer, other, act.Hole);
-                else if(act.Type == 1) DpsPoseAddHand(doer, other, act.Hole, act.Kind);
-                else DpsPoseAddRim(doer, other);
+                else if(act.Type == 1) posedDps.DpsPoseAddHand(doer, other, act.Hole, act.Kind);
+                else posedDps.DpsPoseAddRim(doer, other);
                 full = posedDps.All.Count >= 16;
                 break;
             case 2:
@@ -152,12 +151,12 @@ public sealed partial class Plugin {
                 break;
             case 3:
                 holdPoses.SceneHoldPickSet(doer, other, kind);
-                if(IpcFind(doer, other, action) == null) GposeHandHold(doer, other);
+                if(IpcFind(doer, other, action) == null) holds.GposeHandHold(doer, other);
                 break;
             case 4 or 5:
-                GposeLeashAdd(doer, other, act.Type == 5);
-                foreach(var (holder, line) in poseLeashes) if(act.Type == 4 && holder == doer && line.Actor == other) line.Skin = IpcLeashLook(line.Skin, kind);
-                full = poseLeashes.Count >= 12;
+                leashes.GposeLeashAdd(doer, other, act.Type == 5);
+                foreach(var (holder, line) in leashes.Posed) if(act.Type == 4 && holder == doer && line.Actor == other) Leashes.SetPoseLook(line, IpcLeashLook(line.Skin, kind));
+                full = leashes.PoseFull;
                 break;
         }
         return IpcFind(doer, other, action) != null ? IpcOk : full ? IpcFull : IpcRuleRefused;
@@ -180,12 +179,8 @@ public sealed partial class Plugin {
         switch(link.Type) {
             case 0 or 1 or 6: posedDps.Remove(link.Dps); break;
             case 2: carrying.SceneCarryRemove(link.Doer, link.Other); break;
-            case 3:
-                // (asked for and not taken yet: not taken)
-                for(var n = gposeHandAsks.Count; n > 0 && gposeHandAsks.TryDequeue(out var ask); n--) if(ask != (link.Doer, link.Other)) gposeHandAsks.Enqueue(ask);
-                foreach(var (giver, receiver, hold) in GposeHandHolds()) if(giver == link.Doer && receiver == link.Other) hold.LetGo(HandRelease.GPose);
-                break;
-            default: GposeLeashRemove(link.Doer, link.Other); break;
+            case 3: holds.GposeHandLetGo(link.Doer, link.Other); break;
+            default: leashes.RemovePoseLeash(link.Doer, link.Other); break;
         }
     }
 
@@ -281,7 +276,7 @@ public sealed partial class Plugin {
         var own = SettingsFor(actor);
         if(ReferenceEquals(own, mainConfig)) own = actorSettings.StartProfile(actor);
         IpcActorPut(actor, own, values, json);
-        RebuildStyle(actor);
+        actorStyles.RebuildStyle(actorSettings, actor);
         return true;
     }
 
@@ -291,7 +286,7 @@ public sealed partial class Plugin {
         return IpcJson(w => {
             w.WriteStartObject();
             w.WriteBoolean("offered", offered);
-            w.WriteBoolean("hasPenis", offered && GposeActorHasPenis(actor));
+            w.WriteBoolean("hasPenis", offered && climaxes.GposeActorHasPenis(actor));
             // (every spot's somewhere, as it comes: these are the ones set up on this body)
             w.WriteStartArray("holes");
             if(offered) for(var i = 0; i < 3; i++) if(IpcHoleSetUp(holeSpots.For(actor, i), i)) w.WriteStringValue(DpsNames[i]);
@@ -318,17 +313,16 @@ public sealed partial class Plugin {
         if(actor == 0) return false;
         var me = SelfActor()?.Address ?? 0;
         var now = clock.Elapsed.TotalSeconds;
-        if(actor == me && (ClimaxOn || SoloSeqOn)) return false;
-        fromHeartButton = true;
-        try { if(actor == me) SoloClimax(me, now); else GposeActorClimax(actor); } finally { fromHeartButton = false; }
+        if(actor == me && (climaxes.ClimaxOn || climaxes.SoloSeqOn)) return false;
+        climaxes.HeartCumFor(actor, me, now);
         return true;
     }
 
     /// <summary>As the big heart in a DPS: everyone posed in one comes together.</summary>
     private bool IpcGroupClimax() {
-        if(!IpcGposeReady || SelfActor() == null || SelfLalafell || SequenceOn || dpsSpeeds.Group().Count == 0) return false;
-        HeartClimax(true, clock.Elapsed.TotalSeconds);
-        return SequenceOn;
+        if(!IpcGposeReady || SelfActor() == null || SelfLalafell || sequence.SequenceOn || dpsSpeeds.Group().Count == 0) return false;
+        hearts.HeartClimax(true, clock.Elapsed.TotalSeconds);
+        return sequence.SequenceOn;
     }
 
     // ---------------------------------------------------------------- whose timing it is

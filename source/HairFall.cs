@@ -16,7 +16,7 @@ namespace GrabbySlappy;
 // tipped after that, the head took the hair with it, stiff - a long lock stuck out in line with the head. So each lock's
 // worked out hanging still twice, by the game's own rules (HairStrands): from the head as the game had it, and from the
 // head as we've left it. The turn between the two goes on top of the game's swing, eased - within the lock's own limits.
-internal sealed class HairFalls(Func<nint, (nint Pose, List<int>? Under)> heldHair) {
+internal sealed class HairFalls(LooseChains looseChains) {
     private const float HairTipOn = 2f, HairTipOff = 0.5f;   // (degrees the head's tipped by us: from here on, and until)
     private const float HairFallTime = 0.12f, HairHandTime = 0.3f;   // (s: the fall eased; a lock let go of by a hand, ours again)
 
@@ -173,7 +173,7 @@ internal sealed class HairFalls(Func<nint, (nint Pose, List<int>? Under)> heldHa
             var rest = RestTransform(HairPose((Skeleton*)at, id / step), id % step);
             return (rest.At, rest.Turn);
         }
-        var strands = HairStrands.Build(files, name => names.TryGetValue(name, out var id) ? id : -1, Parent, Rest, HairBone);
+        var strands = HairStrands.Build(files, name => names.TryGetValue(name, out var id) ? id : -1, Parent, Rest, LooseChains.HairBone);
         if(strands == null) return;
         hair.Reads = Array.ConvertAll(strands.Reads, id => (id / step, id % step));
         hair.Bones = Array.ConvertAll(strands.Bones, id => (id / step, id % step, Parent(id) % step));
@@ -245,7 +245,7 @@ internal sealed class HairFalls(Func<nint, (nint Pose, List<int>? Under)> heldHa
         foreach(var i in strands.Roots)
             tipped = MathF.Max(tipped, HairStrands.Degrees(Vector3.Transform(downWas, Quaternion.Inverse(hair.Was[i].Turn)), Vector3.Transform(downNow, Quaternion.Inverse(hair.Now[i].Turn))));
         if(!float.IsFinite(tipped)) return;
-        var held = heldHair(actor);
+        var held = looseChains.PulledHair(actor);
         bool InHand(int i) => held.Under != null && held.Pose == (nint)HairPose(skeleton, hair.Bones[i].Partial) && held.Under.Contains(hair.Bones[i].Bone);
         if(!hair.On) {
             if(tipped < HairTipOn) return;

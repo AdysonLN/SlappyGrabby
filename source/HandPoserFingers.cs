@@ -200,7 +200,9 @@ internal sealed unsafe partial class HandPoser {
     /// <summary>How much nearer the knuckles than the palm's middle a shaft this thick sits (model space) - Grip hand logic.</summary>
     private unsafe float GripAlongPalm(Body body, PoseView pose, int side, float diameter) {
         var palm = GripHandLength(body, pose, side);
-        return palm * MathF.Max(0f, GripPlaceAt(false, Math.Clamp(diameter / (2.11f * palm), 0.02f, 6f))[0] - 0.6f);
+        // Only the distance along the hand is needed here, not a new array of all five numbers.
+        GripMix(BarRows3, MathF.Log(Math.Clamp(diameter / (2.11f * palm), 0.02f, 6f)), out var a, out var b, out var t);
+        return palm * MathF.Max(0f, a.Place[0] + (b.Place[0] - a.Place[0]) * t - 0.6f);
     }
 
     /// <summary>The hand's length: wrist to the middle finger's knuckle (your model space).</summary>

@@ -1,102 +1,3 @@
-legs of somebody, lips at 0.300,1.500 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.272 short 0.057 cost 4.541
-legs of somebody, lips, facing them at 0.350,1.500 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.394 short 0.102 cost 6.589
-legs of somebody, a hand at 0.450,1.500 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.000 short 0.000 cost 0.000
-legs of somebody, lips at 0.300,1.250 | standing drop 0.060 sit 0.000 knees 0.000 apart 0.000 hinge 0.286 short 0.000 cost 0.904
-legs of somebody, lips, facing them at 0.350,1.250 | standing drop 0.060 sit 0.000 knees 0.000 apart 0.000 hinge 0.340 short 0.002 cost 2.033
-legs of somebody, a hand at 0.450,1.250 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.000 short 0.000 cost 0.000
-legs of somebody, lips at 0.300,1.000 | kneeling drop 0.000 sit -0.091 knees 0.120 apart 0.000 hinge 0.065 short 0.000 cost 0.835
-legs of somebody, lips, facing them at 0.350,1.000 | kneeling drop 0.000 sit -0.209 knees 0.120 apart 0.000 hinge 0.045 short 0.002 cost 1.168
-legs of somebody, a hand at 0.450,1.000 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.075 short 0.000 cost 0.086
-legs of somebody, lips at 0.300,0.700 | kneeling drop 0.000 sit 0.510 knees 0.120 apart 0.000 hinge 0.454 short 0.000 cost 1.885
-legs of somebody, lips, facing them at 0.350,0.700 | kneeling drop 0.000 sit 0.546 knees 0.120 apart 0.000 hinge 0.522 short 0.000 cost 2.810
-legs of somebody, a hand at 0.450,0.700 | standing drop 0.200 sit 0.000 knees 0.000 apart 0.000 hinge 0.199 short 0.000 cost 1.172
-legs of somebody, lips at 0.300,0.400 | kneeling drop 0.000 sit 0.519 knees 0.120 apart 0.000 hinge 0.921 short 0.000 cost 3.720
-legs of somebody, lips, facing them at 0.350,0.400 | kneeling drop 0.000 sit 0.584 knees 0.120 apart 0.000 hinge 0.928 short 0.000 cost 3.967
-legs of somebody, a hand at 0.450,0.400 | kneeling drop 0.000 sit 0.419 knees 0.120 apart 0.000 hinge 0.240 short 0.000 cost 2.096
-legs of somebody, lips at 0.300,0.100 | kneeling drop 0.000 sit 0.377 knees 0.120 apart 0.000 hinge 1.658 short 0.043 cost 7.259
-legs of somebody, lips, facing them at 0.350,0.100 | kneeling drop 0.000 sit -0.096 knees 0.120 apart 0.000 hinge 1.798 short 0.018 cost 6.529
-legs of somebody, a hand at 0.450,0.100 | kneeling drop 0.000 sit 1.187 knees 0.120 apart 0.000 hinge 0.506 short 0.000 cost 3.576
-legs of somebody, lips, on tiptoes at 0.120,1.620 | standing drop -0.055 sit 0.000 knees 0.000 apart 0.000 hinge 0.096 short 0.082 cost 5.863
-legs of somebody, lips, on tiptoes at 0.120,1.550 | standing drop -0.055 sit 0.000 knees 0.000 apart 0.000 hinge 0.058 short 0.006 cost 1.794
-legs of somebody, lips, legs left alone at 0.300,1.000 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.663 short 0.047 cost 5.885
-legs of somebody, a lick at 0.350,0.850 | kneeling drop 0.000 sit 1.012 knees 0.460 apart 0.270 hinge 0.000 short 0.014 cost 1.479
-legs of somebody, a lick at 0.600,0.800 | kneeling drop 0.000 sit 1.187 knees 0.700 apart 0.270 hinge 0.000 short 0.006 cost 1.251
-legs of somebody, a lick at 0.450,0.600 | kneeling drop 0.000 sit 1.187 knees 0.560 apart 0.270 hinge 0.000 short 0.166 cost 14.177
-legs of somebody, a lick at 0.300,0.300 | kneeling drop 0.000 sit 1.187 knees 0.120 apart 0.270 hinge 0.000 short 0.359 cost 23.214
-legs of somebody, standing 0.000 down | hips 0.000,0.950 knee 0.015,0.470
-legs of somebody, standing 0.280 down | hips -0.084,0.670 knee 0.254,0.361
-legs of somebody, squatting 0.300 down | hips -0.046,0.650 knee 0.284,0.330
-legs of somebody, squatting 0.550 down | hips -0.131,0.400 knee 0.284,0.330
-legs of somebody, kneeling sat back -12 apart 0.000 | hips 0.200,0.526
-legs of somebody, kneeling sat back 30 apart 0.000 | hips -0.090,0.480
-legs of somebody, kneeling sat back 68 apart 0.000 | hips -0.265,0.279
-legs of somebody, kneeling sat back 55 apart 0.270 | hips -0.185,0.335
-legs of long legs, lips at 0.300,1.500 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.302 short 0.035 cost 3.743
-legs of long legs, lips, facing them at 0.350,1.500 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.429 short 0.075 cost 5.458
-legs of long legs, a hand at 0.450,1.500 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.000 short 0.000 cost 0.000
-legs of long legs, lips at 0.300,1.250 | standing drop 0.060 sit 0.000 knees 0.000 apart 0.000 hinge 0.349 short 0.000 cost 1.179
-legs of long legs, lips, facing them at 0.350,1.250 | standing drop 0.060 sit 0.000 knees 0.000 apart 0.000 hinge 0.406 short 0.002 cost 2.338
-legs of long legs, a hand at 0.450,1.250 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.000 short 0.000 cost 0.000
-legs of long legs, lips at 0.300,1.000 | kneeling drop 0.000 sit -0.132 knees 0.120 apart 0.000 hinge 0.046 short 0.000 cost 0.822
-legs of long legs, lips, facing them at 0.350,1.000 | kneeling drop 0.000 sit -0.209 knees 0.120 apart 0.000 hinge 0.052 short 0.001 cost 1.016
-legs of long legs, a hand at 0.450,1.000 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.116 short 0.000 cost 0.193
-legs of long legs, lips at 0.300,0.700 | kneeling drop 0.000 sit 0.396 knees 0.120 apart 0.000 hinge 0.506 short 0.000 cost 2.002
-legs of long legs, lips, facing them at 0.350,0.700 | kneeling drop 0.000 sit 0.414 knees 0.120 apart 0.000 hinge 0.571 short 0.001 cost 2.918
-legs of long legs, a hand at 0.450,0.700 | standing drop 0.280 sit 0.000 knees 0.000 apart 0.000 hinge 0.203 short 0.000 cost 1.392
-legs of long legs, lips at 0.300,0.400 | kneeling drop 0.000 sit 0.281 knees 0.120 apart 0.000 hinge 1.166 short 0.000 cost 4.030
-legs of long legs, lips, facing them at 0.350,0.400 | kneeling drop 0.000 sit 0.291 knees 0.120 apart 0.000 hinge 1.122 short 0.000 cost 4.265
-legs of long legs, a hand at 0.450,0.400 | kneeling drop 0.000 sit 0.419 knees 0.120 apart 0.000 hinge 0.276 short 0.000 cost 2.116
-legs of long legs, lips at 0.300,0.100 | kneeling drop 0.000 sit 0.474 knees 0.120 apart 0.000 hinge 1.658 short 0.123 cost 10.006
-legs of long legs, lips, facing them at 0.350,0.100 | kneeling drop 0.000 sit 0.237 knees 0.120 apart 0.000 hinge 1.798 short 0.108 cost 9.549
-legs of long legs, a hand at 0.450,0.100 | kneeling drop 0.000 sit 1.187 knees 0.120 apart 0.000 hinge 0.596 short 0.000 cost 4.218
-legs of long legs, lips, on tiptoes at 0.120,1.620 | standing drop -0.055 sit 0.000 knees 0.000 apart 0.000 hinge 0.092 short 0.045 cost 4.362
-legs of long legs, lips, on tiptoes at 0.120,1.550 | standing drop -0.028 sit 0.000 knees 0.000 apart 0.000 hinge 0.059 short 0.002 cost 1.062
-legs of long legs, lips, legs left alone at 0.300,1.000 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.663 short 0.077 cost 8.075
-legs of long legs, a lick at 0.350,0.850 | kneeling drop 0.000 sit 0.942 knees 0.460 apart 0.270 hinge 0.000 short 0.000 cost 0.975
-legs of long legs, a lick at 0.600,0.800 | kneeling drop 0.000 sit 1.012 knees 0.700 apart 0.270 hinge 0.000 short 0.009 cost 1.493
-legs of long legs, a lick at 0.450,0.600 | kneeling drop 0.000 sit 1.187 knees 0.560 apart 0.270 hinge 0.000 short 0.100 cost 11.681
-legs of long legs, a lick at 0.300,0.300 | kneeling drop 0.000 sit 1.187 knees 0.410 apart 0.270 hinge 0.000 short 0.344 cost 22.652
-legs of long legs, standing 0.000 down | hips 0.000,1.040 knee 0.015,0.515
-legs of long legs, standing 0.280 down | hips -0.084,0.760 knee 0.275,0.403
-legs of long legs, squatting 0.300 down | hips -0.020,0.740 knee 0.318,0.358
-legs of long legs, squatting 0.550 down | hips -0.139,0.490 knee 0.318,0.358
-legs of long legs, kneeling sat back -12 apart 0.000 | hips 0.210,0.571
-legs of long legs, kneeling sat back 30 apart 0.000 | hips -0.113,0.520
-legs of long legs, kneeling sat back 68 apart 0.000 | hips -0.307,0.296
-legs of long legs, kneeling sat back 55 apart 0.270 | hips -0.228,0.365
-legs of short legs, lips at 0.300,1.500 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.254 short 0.109 cost 6.693
-legs of short legs, lips, facing them at 0.350,1.500 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.360 short 0.162 cost 8.823
-legs of short legs, a hand at 0.450,1.500 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.000 short 0.000 cost 0.000
-legs of short legs, lips at 0.300,1.250 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.235 short 0.000 cost 0.509
-legs of short legs, lips, facing them at 0.350,1.250 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.267 short 0.003 cost 1.735
-legs of short legs, a hand at 0.450,1.250 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.000 short 0.000 cost 0.000
-legs of short legs, lips at 0.300,1.000 | kneeling drop 0.000 sit -0.182 knees 0.120 apart 0.000 hinge 0.034 short 0.000 cost 0.819
-legs of short legs, lips, facing them at 0.350,1.000 | kneeling drop 0.000 sit -0.209 knees 0.120 apart 0.000 hinge 0.071 short 0.001 cost 0.993
-legs of short legs, a hand at 0.450,1.000 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.023 short 0.000 cost 0.008
-legs of short legs, lips at 0.300,0.700 | kneeling drop 0.000 sit 0.623 knees 0.120 apart 0.000 hinge 0.395 short 0.000 cost 1.739
-legs of short legs, lips, facing them at 0.350,0.700 | kneeling drop 0.000 sit 0.680 knees 0.120 apart 0.000 hinge 0.464 short 0.000 cost 2.698
-legs of short legs, a hand at 0.450,0.700 | standing drop 0.120 sit 0.000 knees 0.000 apart 0.000 hinge 0.177 short 0.000 cost 0.866
-legs of short legs, lips at 0.300,0.400 | kneeling drop 0.000 sit 0.894 knees 0.120 apart 0.000 hinge 0.690 short 0.000 cost 3.155
-legs of short legs, lips, facing them at 0.350,0.400 | kneeling drop 0.000 sit 0.886 knees 0.120 apart 0.000 hinge 0.739 short 0.000 cost 3.732
-legs of short legs, a hand at 0.450,0.400 | kneeling drop 0.000 sit 0.419 knees 0.120 apart 0.000 hinge 0.198 short 0.000 cost 2.032
-legs of short legs, lips at 0.300,0.100 | kneeling drop 0.000 sit 0.349 knees 0.120 apart 0.000 hinge 1.588 short 0.008 cost 5.043
-legs of short legs, lips, facing them at 0.350,0.100 | kneeling drop 0.000 sit 0.231 knees 0.120 apart 0.000 hinge 1.621 short 0.001 cost 4.715
-legs of short legs, a hand at 0.450,0.100 | kneeling drop 0.000 sit 1.187 knees 0.120 apart 0.000 hinge 0.436 short 0.000 cost 3.195
-legs of short legs, lips, on tiptoes at 0.120,1.620 | standing drop -0.055 sit 0.000 knees 0.000 apart 0.000 hinge 0.098 short 0.153 cost 8.703
-legs of short legs, lips, on tiptoes at 0.120,1.550 | standing drop -0.055 sit 0.000 knees 0.000 apart 0.000 hinge 0.096 short 0.079 cost 5.723
-legs of short legs, lips, legs left alone at 0.300,1.000 | standing drop 0.000 sit 0.000 knees 0.000 apart 0.000 hinge 0.439 short 0.039 cost 5.239
-legs of short legs, a lick at 0.350,0.850 | kneeling drop 0.000 sit 1.148 knees 0.455 apart 0.270 hinge 0.000 short 0.000 cost 0.864
-legs of short legs, a lick at 0.600,0.800 | kneeling drop 0.000 sit 1.187 knees 0.700 apart 0.270 hinge 0.000 short 0.032 cost 2.474
-legs of short legs, a lick at 0.450,0.600 | kneeling drop 0.000 sit 1.012 knees 0.120 apart 0.270 hinge 0.000 short 0.167 cost 15.462
-legs of short legs, a lick at 0.300,0.300 | kneeling drop 0.000 sit 1.187 knees 0.120 apart 0.270 hinge 0.000 short 0.353 cost 22.984
-legs of short legs, standing 0.000 down | hips 0.000,0.840 knee 0.015,0.416
-legs of short legs, standing 0.280 down | hips -0.084,0.560 knee 0.227,0.312
-legs of short legs, squatting 0.300 down | hips -0.071,0.540 knee 0.242,0.295
-legs of short legs, squatting 0.550 down | hips -0.109,0.290 knee 0.242,0.295
-legs of short legs, kneeling sat back -12 apart 0.000 | hips 0.189,0.472
-legs of short legs, kneeling sat back 30 apart 0.000 | hips -0.062,0.432
-legs of short legs, kneeling sat back 68 apart 0.000 | hips -0.214,0.258
-legs of short legs, kneeling sat back 55 apart 0.270 | hips -0.130,0.297
 a spot at the chest, the first frame | leant 0.000,0.950,0.000 0.017,1.206,0.070 0.046,1.326,0.283 0.090,0.470,0.015 0.095,0.075,-0.020 -0.318,0.883,0.216 lips 0.040,1.244,0.333 / 0.000,0.950,0.500 0.000,1.220,0.525 0.000,1.480,0.505 -0.090,0.470,0.485 -0.095,0.075,0.520 0.350,0.920,0.480 lips 0.000,1.446,0.415
 a spot at the chest, a quarter of a second in | leant 0.000,0.950,0.000 0.017,1.206,0.070 0.046,1.326,0.283 0.090,0.470,0.015 0.095,0.075,-0.020 -0.318,0.883,0.216 lips 0.040,1.244,0.333 / 0.000,0.950,0.500 0.000,1.220,0.525 0.000,1.480,0.505 -0.090,0.470,0.485 -0.095,0.075,0.520 0.350,0.920,0.480 lips 0.000,1.446,0.415
 a spot at the chest, there | leant 0.000,0.950,0.000 0.017,1.206,0.070 0.046,1.326,0.283 0.090,0.470,0.015 0.095,0.075,-0.020 -0.318,0.883,0.216 lips 0.040,1.244,0.333 / 0.000,0.950,0.500 0.000,1.220,0.525 0.000,1.480,0.505 -0.090,0.470,0.485 -0.095,0.075,0.520 0.350,0.920,0.480 lips 0.000,1.446,0.415
@@ -155,8 +56,8 @@ a small one kisses a tall one, the first frame | not leant 0.000,0.836,0.000 0.0
 a small one kisses a tall one, a quarter of a second in | leant 0.000,0.837,0.000 -0.003,1.075,0.012 -0.009,1.301,0.062 0.079,0.415,0.014 0.084,0.067,-0.017 -0.314,0.807,0.072 lips 0.000,1.313,0.145 / 0.000,1.060,0.501 0.004,1.360,0.464 0.010,1.526,0.254 -0.101,0.523,0.478 -0.106,0.081,0.523 0.399,0.998,0.335 lips 0.000,1.421,0.235
 a small one kisses a tall one, there | leant 0.000,0.884,0.015 -0.005,1.122,0.026 -0.012,1.337,0.106 0.079,0.462,0.028 0.084,0.114,-0.003 -0.317,0.851,0.092 lips 0.001,1.338,0.190 / 0.000,0.930,0.540 0.005,1.215,0.452 0.014,1.415,0.240 -0.101,0.462,0.290 -0.106,0.084,0.522 0.401,0.845,0.314 lips 0.000,1.330,0.174
 two kiss, no legs, the first frame | not leant 0.000,0.950,0.000 0.000,1.220,-0.025 0.000,1.480,-0.005 0.090,0.470,0.015 0.095,0.075,-0.020 -0.350,0.920,0.020 lips 0.000,1.446,0.085 / 0.000,0.855,0.500 0.000,1.098,0.523 0.000,1.332,0.504 -0.081,0.423,0.486 -0.085,0.068,0.518 0.315,0.828,0.482 lips 0.000,1.301,0.424
-two kiss, no legs, a quarter of a second in | leant 0.000,0.950,0.000 -0.004,1.216,0.041 -0.011,1.439,0.176 0.090,0.470,0.015 0.095,0.075,-0.020 -0.357,0.903,0.138 lips 0.000,1.379,0.250 / 0.000,0.856,0.500 0.004,1.099,0.489 0.011,1.331,0.441 -0.081,0.424,0.486 -0.085,0.068,0.518 0.321,0.825,0.429 lips 0.000,1.333,0.355
-two kiss, no legs, there | leant 0.000,0.950,0.000 -0.005,1.207,0.073 -0.014,1.408,0.241 0.090,0.470,0.015 0.095,0.075,-0.020 -0.359,0.882,0.188 lips 0.000,1.350,0.317 / 0.000,0.880,0.493 0.004,1.122,0.474 0.013,1.350,0.408 -0.081,0.448,0.479 -0.085,0.092,0.511 0.323,0.846,0.407 lips 0.000,1.348,0.323
+two kiss, no legs, a quarter of a second in | leant 0.000,0.950,0.000 -0.004,1.216,0.041 -0.011,1.439,0.176 0.090,0.470,0.015 0.095,0.075,-0.020 -0.357,0.903,0.138 lips 0.000,1.379,0.250 / 0.000,0.858,0.500 0.004,1.101,0.490 0.010,1.333,0.441 -0.081,0.426,0.486 -0.086,0.070,0.517 0.321,0.827,0.430 lips 0.000,1.333,0.355
+two kiss, no legs, there | leant 0.000,0.950,0.000 -0.005,1.207,0.073 -0.014,1.408,0.241 0.090,0.470,0.015 0.095,0.075,-0.020 -0.359,0.882,0.188 lips 0.000,1.350,0.317 / 0.000,0.880,0.500 0.004,1.122,0.478 0.013,1.348,0.409 -0.081,0.448,0.476 -0.086,0.092,0.502 0.323,0.845,0.410 lips 0.000,1.348,0.323
 a mouth, as the face has it | 0.000,1.446,0.089
 ...opened a tenth of a second ago: on its way | 0.000,1.439,0.092
 ...a second ago: there | 0.000,1.426,0.099

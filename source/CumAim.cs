@@ -110,7 +110,7 @@ internal sealed class CumAim(Scene scene, KeptOwners keptOwners, CumAim.Needs ne
         return true;
     }
 
-    /// <summary>(ClimaxStart) you come, aimed: which climax of yours the aim's for - sent with it.</summary>
+    /// <summary>Which climax of yours the aim's for - sent with it.</summary>
     internal void CumAimStarted(nint me, int climaxStartCount) {
         var now = clock.Elapsed.TotalSeconds;
         if(cumAims.TryGetValue(me, out var aim) && now < aim.Until) { climaxAimCount = climaxStartCount; aim.Until = now + ClimaxLength + 1.2; }

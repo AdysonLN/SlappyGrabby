@@ -6,7 +6,6 @@ filled anew each frame, or each time it's worked out:
   KeptDrawing.bodyLooks
   KeptDrawing.held
   KeptDrawing.perBody
-  Plugin.stepAlive
   Presence.copies
   Scene.carryPosed
   Scene.carryCarriers
@@ -21,16 +20,14 @@ filled anew each frame, or each time it's worked out:
   Crouching.early
   Unseen.offScreenNow
   Plugin.deltaAlive
-  Plugin.freeSwung
-  Plugin.gposeOthersTaken
+  GposeSession.gposeOthersTaken
   Plugin.handsPosedNow
   Plugin.jointLimitActors
   Kissing.kissSeen
   KissBones.kissDone
   Stances.legMeasure
-  Plugin.leadPresent
-  Plugin.leashCancelled
-  Plugin.leashFistPosed
+  LeashArms.leashCancelled
+  LeashArms.leashFistPosed
   HeldStandIns.held
   MeasuredBodies.measuredUsed
   Oral.oralPosedOn
@@ -42,24 +39,23 @@ filled anew each frame, or each time it's worked out:
   Plugin.pairHasPart
   LooseModels.loosePosed
   StandIns.wants
-  Plugin.climaxMoved
+  Climaxes.climaxMoved
   Plugin.strokeLifted
   Plugin.strokeAdjusted
-  Plugin.titsBent
-  Plugin.titsOthers
+  BreastShape.titsBent
+  Tits.titsOthers
   Wand.wandFelt
-  Plugin.watchedNow
+  Leading.watchedNow
   PairEmotes.duoSigns
-  Plugin.soloPace
-  Plugin.moanStrokeRates
+  Climaxes.soloPace
+  HandDps.moanStrokeRates
   FirstTouch.touched
   PropSight.were
   RagAround.had
 
 another one takes its place each time, whole:
   AutoPairs.autoHandledFound
-  Plugin.fingersInNow
-  Plugin.tailLedNow
+  Leading.tailLedNow
   Voices.activity
   Cold.who
   Consents.shotRefused
@@ -97,8 +93,8 @@ by a weapon's model, and forgotten when it wasn't there in a frame:
 
 by an animation's own control: whoever stopped it plays it on, those still there:
   LineUps.frozen
-  Plugin.timelinePaused
-  Plugin.seqSpeeds
+  TimelineRecorder.timelinePaused
+  Sequence.seqSpeeds
   DpsSpeeds.ownSpeeds
   DpsSpeeds.whose
 
@@ -107,16 +103,16 @@ handed on by the one who had it, who's gone by then: out of GPose, or a copy tha
   StandingBody.leanBodies
   Oral.oralLegs
   Oral.oralRuns
-  Plugin.gposeStanceMoved
+  GposeSession.gposeStanceMoved
   Crouching.gposeLevels
   Plugin.leans
-  Plugin.ropes
-  Plugin.balloons
-  Plugin.balloonAway
+  LeashRopes.ropes
+  Balloons.balloons
+  Balloons.balloonAway
 
 more than what's kept ends with them: the hold let go, the walk stopped, the copy, the model or the things in their hands taken away:
   HeldPlayers.held
-  Plugin.led
+  Leading.led
   Holds.handDps
   StandIns.ours
   LooseModels.loose

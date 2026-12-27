@@ -8,9 +8,7 @@ namespace GrabbySlappy;
 
 /// <summary>The people around, dropped down from the phone's bar: who's listed (NPCs, players, how near), and each one's look at the
 /// camera, hand sign and face. It stays open while you move the camera about - the bar's button shuts it.</summary>
-/// <param name="shown">A sign that's in the lists.</param>
-/// <param name="endSignDrag">A hand being moved about is let go of.</param>
-internal sealed class CrowdList(Settings mine, PhoneCrowd crowd, WornFace yours, PickList lists, DroolPicking drool, Func<Gesture, bool> shown, Action save, Action endSignDrag) {
+internal sealed class CrowdList(Settings mine, PhoneCrowd crowd, WornFace yours, PickList lists, DroolPicking drool, SignSelection selection, SignEdits edits, Action save) {
     private float rowsTall;        // (the rows, as they came out last frame)
 
     /// <summary>Over its button (<paramref name="button"/>: its middle), above all that's over the bar (no room there: under it).</summary>
@@ -122,19 +120,19 @@ internal sealed class CrowdList(Settings mine, PhoneCrowd crowd, WornFace yours,
     }
 
     private void Pose(CrowdOne one, bool face) {
-        endSignDrag();
+        edits.SignOver();
         crowd.Pose(one, face);
     }
 
     private void Raise(CrowdOne one, Gesture kind) {
-        endSignDrag();
+        edits.SignOver();
         one.Raise(kind);
     }
 
     private void SignRow(CrowdOne one, float row, float gap) {
         var kinds = new List<Gesture> { Gesture.None };
         for(var i = 1; i < GestureNames.Length; i++)
-            if(GestureNames[i].Length != 0 && shown((Gesture)i) && SignAllowed(one.Who, (Gesture)i)) kinds.Add((Gesture)i);
+            if(GestureNames[i].Length != 0 && selection.SignShown((Gesture)i) && SignAllowed(one.Who, (Gesture)i)) kinds.Add((Gesture)i);
         var sign = one.Sign;
         var at = Math.Max(0, kinds.IndexOf(sign.Kind));
         ImGui.Indent(2 * gap);
@@ -156,7 +154,7 @@ internal sealed class CrowdList(Settings mine, PhoneCrowd crowd, WornFace yours,
         ImGui.SameLine();
         ImGui.BeginDisabled(sign.Kind == Gesture.None || PairedSign(sign.Kind));
         // (theirs as you see them: 1 their left, 2 their right, 3 both)
-        if(PhoneButton((sign.ActiveSides switch { 1 => "L", 2 => "R", _ => "LR" }) + "##hand", new Vector2(row))) { endSignDrag(); one.Raise(sign with { Sides = sign.Sides switch { 2 => 1, 1 => 3, _ => 2 } }); }
+        if(PhoneButton((sign.ActiveSides switch { 1 => "L", 2 => "R", _ => "LR" }) + "##hand", new Vector2(row))) { edits.SignOver(); one.Raise(sign with { Sides = sign.Sides switch { 2 => 1, 1 => 3, _ => 2 } }); }
         ImGui.EndDisabled();
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Their hand: right, left or both.");
         ImGui.Unindent(2 * gap);

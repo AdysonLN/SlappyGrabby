@@ -42,19 +42,19 @@ internal static class Wire {
         yield return ("leash", h => {
             var first = Headless.New("LeashLine", ("Actor", Pal.Address), ("Side", 1), ("Slot", 0), ("CuffFront", true), ("Length", .6f), ("Crotch", true), ("NippleOut", .01f), ("NippleRest", new Vector3(.08f, 1.2f, .11f)));
             var second = Headless.New("LeashLine", ("Actor", Other.Address), ("Side", 0), ("Slot", 1), ("Balloon", true), ("SpotRest", new Vector3(0, 1.31f, .07f)), ("SpotOut", .02f));
-            h.Put("leashLines", first, second);
+            h.Put("leashLines|leashes.leashLines", first, second);
             (h["LeashMode"], h["LeashClearance"], h["LeashChainScale"], h["LeashSize"]) = (2, .12f, 1.4f, 1.3f);
-            (h["leashCarry"], h["yankCount"], h["yankTo"]) = (true, 3, Pal.Address);
+            (h["leashCarry|leashes.leashCarry"], h["yankCount|leashYanks.yankCount"], h["yankTo|leashYanks.yankTo"]) = (true, 3, Pal.Address);
         });
-        yield return ("follow", h => (h["followingPair"], h["followedOwner"], h["claimCount"], h["letGoCount"]) = (true, Pal.Address, 4, 9));
-        yield return ("lead", h => h.Put("led", Pal.Address, Headless.New("LedOne")));
+        yield return ("follow", h => (h["followingPair|following.followingPair"], h["followedOwner|following.followedOwner"], h["claimCount|leading.claimCount"], h["letGoCount"]) = (true, Pal.Address, 4, 9));
+        yield return ("lead", h => h.Put("led|leading.led", Pal.Address, Headless.New("LedOne")));
         yield return ("carry", h => h.Put("carries|carrying.carries", Headless.New("CarryOne", ("To", Ident(Pal)), ("Kind", 2), ("Slot", 1), ("Fit", Headless.New("CarryFit", ("Kind", 2), ("Near", true), ("Nudge", new Vector3(.1f, 0, -.05f)), ("Turn", new Vector3(5, -10, 2.5f))))), Headless.New("CarryOne", ("To", Ident(Other)), ("Kind", 12))));
         // ---- asked, agreed, refused
         yield return ("consent", h => {
             var later = DateTime.UtcNow.AddHours(1);
             foreach(var denied in new[] { "handsDenied", "leashDenied", "kissDenied", "remoteToyDenied", "fightDenied" }) h.Put(denied, OtherUid, later);
             h.Put("handsUnticked", OtherUid, DateTime.UtcNow);
-            (h["holdHandsDown"], h["holdHandsWith"]) = (true, Pal.Address);
+            (h["holdHandsDown|holdHandsKey.holdHandsDown"], h["holdHandsWith|holdHandsKey.holdHandsWith"]) = (true, Pal.Address);
             h["SyncPairs"] = new[] { Headless.New("SyncPair", ("Uid", PalUid), ("HandsOk", true)) };
             h.Put("syncPeers", PalUid, Headless.New("PeerInfo", ("Online", true), ("Ident", Ident(Pal)), ("Zone", "0:0")));
             h["lastHere"] = "here";
@@ -100,16 +100,16 @@ internal static class Wire {
         yield return ("hug", h => h["hugging.hugOn|hugOn"] = Pal.Address);
         yield return ("undress", h => (h["undressCount"], h["undressTo"], h["undressSlot"]) = (2, Ident(Pal), 4));
         yield return ("holdhands", h => {
-            (h["holdPoses.holdPoseStep|holdPoseStep"], h["holdPoses.holdPoseAt|holdPoseAt"], h["holdNudgeAt"]) = (3, 1700000000.125, 1700000100.5);
-            (h["holdChainTo"], h["holdChainCount"], h["holdChainUntil"]) = (Ident(Other), 5, DateTime.UtcNow.AddMinutes(5));
+            (h["holdPoses.holdPoseStep|holdPoseStep"], h["holdPoses.holdPoseAt|holdPoseAt"], h["holdNudgeAt|leading.holdNudgeAt"]) = (3, 1700000000.125, 1700000100.5);
+            (h["handInHand.holdChainTo|holdChainTo"], h["handInHand.holdChainCount|holdChainCount"], h["handInHand.holdChainUntil|holdChainUntil"]) = (Ident(Other), 5, DateTime.UtcNow.AddMinutes(5));
             h.Put("holdPoses.myHoldPoses|myHoldPoses", Pal.Address, new object[] { 2, 1700000050.25 });
         });
         // ---- signs, faces, the body's own
         yield return ("sign", h => {
             h["characterSign"] = Headless.New("SignChoice", ("Kind", 2), ("Sides", 3), ("Animate", false), ("Height", 1.5f), ("Width", -2f), ("Reach", 3.25f), ("Tilt", 10f), ("Face", true), ("Tongue", true));
-            h.Put("freeSwing", .5f, -.25f);
+            h.Put("grabbing.freeSwing|freeSwing", .5f, -.25f);
         });
-        yield return ("sign.point", h => h["characterSign"] = Headless.New("SignChoice", ("Kind", Enum.Parse(Headless.Dll.GetType("GrabbySlappy.Plugin+Gesture")!, "Point")), ("Sides", 1)));
+        yield return ("sign.point", h => h["characterSign"] = Headless.New("SignChoice", ("Kind", Enum.Parse(Headless.Kind("Gesture")!, "Point")), ("Sides", 1)));
         yield return ("duo", h => h["duoState|pairEmotes.duoState"] = Headless.New("DuoState", ("Peer", PalUid), ("Token", 4711), ("Kind", 2), ("Stage", 2), ("At", 1700000000123L), ("Play", 1), ("Face", true)));
         yield return ("crouch", h => { h["crouching.yours|crouchLevel"] = .6f; h["GrabCrouchOn"] = true; });
         yield return ("legs", h => h.Put("legPoses", Headless.New("LegPose", ("Foot", new Vector3(.1f, .05f, -.2f)), ("Yaw", 12f), ("Pitch", -6f), ("Knee", .4f)), Headless.New("LegPose", ("Foot", new Vector3(0, 0, .3f)))));
@@ -148,8 +148,8 @@ internal static class Wire {
             (h["climaxAimSentAt|cumAim.climaxAimSentAt"], h["climaxAimSentLocal|cumAim.climaxAimSentLocal"], h["climaxAimSentOn|cumAim.climaxAimSentOn"]) = (new Vector3(101.5f, 6.25f, 79), new Vector3(.1f, .2222f, .3f), 0x1002u);
             (h["floodSentCount|flood.floodSentCount"], h["floodSentHole|flood.floodSentHole"], h["floodSentExtreme|flood.floodSentExtreme"], h["holeDripCount|drips.holeDripCount"], h["holeDripHole|drips.holeDripHole"], h["holeDripStringy|drips.holeDripStringy"]) = (2, 1, true, 3, 1, true);
             (h["squirtSent|jets.squirtSent"], h["milkSent|jets.milkSent"], h["puddleState|puddles.puddleState"], h["soloSeqCount"]) = (4, 6, ",\"pdl\":[1,2]", 2);
-            h["milkHands"] = new object[] { new object[] { Pal.Address, 3 } };
-            (h["grabTitsOf"], h["grabTitsClimaxCount"]) = (Pal.Address, 2);
+            h["milkHands|milkKey.milkHands"] = new object[] { new object[] { Pal.Address, 3 } };
+            (h["grabTitsOf|grabTits.grabTitsOf"], h["grabTitsClimaxCount|grabTits.grabTitsClimaxCount"]) = (Pal.Address, 2);
             h.Put("cumGroup.added", Ident(Pal));
             Headless.Set(h.Get("soloMine")!, "At", ((System.Diagnostics.Stopwatch)h.Get("clock")!).Elapsed.TotalSeconds);
         });

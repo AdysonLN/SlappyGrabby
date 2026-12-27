@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Numerics;
+using Ape.Posing;
+using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
+
+namespace GrabbySlappy;
+
+/// <summary>One pose and the bones lent to APE for it. A trial has its own copy of the pose and its own scratch.</summary>
+internal readonly unsafe struct StanceReach {
+    private readonly Body body;
+    private readonly PoseView pose;
+    private readonly ReachRig rig;
+    private readonly MotionTransform[] model;
+    private readonly int count;
+    private readonly (bool Left, int[] Bones)? leave;
+
+    private StanceReach(Body body, PoseView pose, ReachRig rig, MotionTransform[] model, (bool Left, int[] Bones)? leave, bool trial) {
+        count = pose.Skeleton->Bones.Length;
+        (this.body, this.rig, this.model, this.leave) = (body, rig, model, leave);
+        this.pose = trial ? default : pose;
+    }
+
+    internal static MotionTransform Transform(in hkQsTransformf bone) => new(ToVector(bone.Translation), TurnOf(bone), ToVector(bone.Scale));
+
+    // Both the solve and the moves start here. Take last frame's stance off a paused pose,
+    // keeping what the hands and other poses have already done this frame.
+    internal static hkQsTransformf StartBone(Body body, int index, hkQsTransformf* bone, bool fromStart = false) {
+        var start = StartOf(body, index, *bone);
+        if(fromStart || !Same(start, *bone) && body.Last.TryGetValue(index, out var last) && last.Valid && last.Frame != renderFrame)
+            *bone = start;
+        return start;
+    }
+
+    internal static StanceReach Read(Body body, PoseView pose, ref MotionTransform[] scratch) => ReadPose(body, pose, ref scratch, false);
+
+    // A search can take several frames. Keep only the numbers, never the game's pose.
+    internal static StanceReach Trial(Body body, PoseView pose, ref MotionTransform[] scratch) => ReadPose(body, pose, ref scratch, true);
+
+    private static StanceReach ReadPose(Body body, PoseView pose, ref MotionTransform[] scratch, bool trial) {
+        if(pose.None || pose.Skeleton == null) return default;
+        var skeleton = pose.Skeleton;
+        var count = skeleton->Bones.Length;
+        if(count is <= 0 or > 4096 || count > pose.ModelPose.Length || count > pose.LocalPose.Length ||
+           count > skeleton->ParentIndices.Length || count > skeleton->ReferencePose.Length) return default;
+        var names = BoneNames(body, pose);
+        var rig = body.Rig!.StanceRig;
+        if(rig.MissingBone != null) return default;
+        if(scratch.Length < count) scratch = new MotionTransform[count];
+        for(var i = 0; i < count; i++) {
+            if(trial) {
+                var current = pose.ModelPose[i];
+                // As in StartBone, leave this frame's other work in place.
+                scratch[i] = Transform(body.Last.TryGetValue(i, out var last) && last.Valid && last.Frame != renderFrame
+                    ? StartOf(body, i, current) : current);
+            } else if(pose.Copied || pose.ModelInSync != 0) scratch[i] = Transform(pose.ModelPose[i]);
+            else {
+                var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+                if(bone == null) return default;
+                scratch[i] = Transform(*bone);
+            }
+        }
+
+        // APE needs both lengths. With one foot unreadable, borrow what's missing only for the solve:
+        // that leg follows the hips as it is, while the other still bends.
+        var left = Foot(pose, scratch, names["j_asi_d_l"], names.GetValueOrDefault("j_asi_e_l", -1));
+        var right = Foot(pose, scratch, names["j_asi_d_r"], names.GetValueOrDefault("j_asi_e_r", -1));
+        if(!left && !right) return default;
+        if(left && right) return new(body, pose, rig, scratch, null, trial);
+        var thigh = names[left ? "j_asi_a_r" : "j_asi_a_l"];
+        return new(body, pose, rig, scratch, (!left, Subtree(body, pose, thigh)), trial);
+    }
+
+    private static bool Foot(PoseView pose, MotionTransform[] model, int ankle, int toe) {
+        bool Known(int i) {
+            var bone = model[i];
+            var at = float.IsFinite(bone.Position.LengthSquared());
+            if(at && bone.Rotation.LengthSquared() is > 0 and < float.PositiveInfinity) return true;
+            var parent = pose.Skeleton->ParentIndices[i];
+            if(parent < 0) return false;
+            var up = model[parent];
+            var rest = Transform(pose.Skeleton->ReferencePose[i]);
+            model[i] = bone with {
+                Position = at ? bone.Position : up.Position + Vector3.Transform(up.Scale * rest.Position, up.Rotation),
+                Rotation = Quaternion.Normalize(up.Rotation * rest.Rotation)
+            };
+            return false;
+        }
+        return Known(ankle) & (toe < 0 || Known(toe));
+    }
+
+    internal ReachFrame Frame(MotionTransform root, float unit, FootTarget? left = null, FootTarget? right = null) =>
+        rig == null ? default : new(rig, model.AsSpan(0, count), root, unit) {
+            Left = leave?.Left == true ? null : left, Right = leave?.Left == false ? null : right
+        };
+
+    /// <summary>Try the pelvis turn with the feet still pinned. Only turn the live pose if the legs fit.</summary>
+    internal void Tip(int hara, Quaternion turn) {
+        if(turn == Quaternion.Identity) return;
+        var pivot = model[hara].Position;
+        foreach(var index in Subtree(body, pose, hara)) {
+            if(index >= pose.Skeleton->Bones.Length) continue;
+            ref var bone = ref model[index];
+            bone = bone with {
+                Position = pivot + Vector3.Transform(bone.Position - pivot, turn),
+                Rotation = Quaternion.Normalize(turn * bone.Rotation)
+            };
+        }
+    }
+
+    /// <summary>Parent first. Each joint turns where the moves before it have left it.</summary>
+    internal void Put(ReadOnlySpan<ReachMove> moves, HashSet<int> touched) {
+        foreach(ref readonly var move in moves) {
+            if(leave is { } leg && leg.Bones.AsSpan().Contains(move.Bone)) continue;
+            MoveSubtree(body, pose, move.Bone, move.Translation, touched);
+            if(move.Rotation != Quaternion.Identity && Skeletons.Read(pose, move.Bone, out var pivot, out _))
+                RotateSubtree(body, pose, move.Bone, pivot, move.Rotation, touched);
+        }
+    }
+}
+
+internal sealed unsafe partial class Rig {
+    private ReachRig? stanceRig;
+
+    /// <summary>In the game's bone order, with the local scales the game rested them at.</summary>
+    internal ReachRig StanceRig {
+        get {
+            if(stanceRig != null) return stanceRig;
+            var bones = ImmutableArray.CreateBuilder<RigBone>(At->Bones.Length);
+            for(var i = 0; i < At->Bones.Length; i++) {
+                // (of two with the same name, Slappy takes the first)
+                var name = At->Bones[i].Name.String is { } own && Names.GetValueOrDefault(own, -1) == i ? own : $"#{i}";
+                bones.Add(new(name, At->ParentIndices[i], StanceReach.Transform(At->ReferencePose[i])));
+            }
+            return stanceRig = ReachRig.Prepare(new PoseRig("live", bones.MoveToImmutable()));
+        }
+    }
+}

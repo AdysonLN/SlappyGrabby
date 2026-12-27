@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -16,6 +17,13 @@ internal sealed record PartGrip(float Width, Vector3 Offset, Vector3 Palm, Vecto
     (string Joint, string Next, Vector3 Way)[] Joints, Vector3 Elbow);   // Elbow: which way it bends (body frame), on yourself
 
 internal sealed unsafe partial class HandPoser {
+    private const bool ChooseGripTurn = true;   // (false: top and underneath as on a pair)
+
+    // Both bodies have been prepared on the UI thread by now.
+    internal void PrepareGrip(HandHold hold) {
+        if(ChooseGripTurn && hold.Stroking && hold.Grip.GripFrom is 1 or 2) obstacles.PrepareGrip(hold);
+    }
+
     /// <summary>The penis grip made for where the arm comes from - so it holds it as a hand would from in front, behind,
     /// the side, above or below, either hand, theirs or your own. A hand wraps a rod across its palm: the hand points on
     /// the way the forearm comes (square to the shaft - the fingers go round it), the palm against its side, the thumb
@@ -24,7 +32,7 @@ internal sealed unsafe partial class HandPoser {
     /// runs along the shaft. Returns the palm's side of the shaft (out from its middle), its facing and the fingers' way
     /// (your model space); false: off (the one grip as it came from the animation).</summary>
     private bool ShaftGripFromArm(HandHold hold, int side, Vector3 shaftAt, Vector3 z, Vector3 x, Vector3 y, Vector3 shoulder,
-        out Vector3 radial, out Vector3 palmFace, out Vector3 fingerWay) {
+        out Vector3 radial, out Vector3 palmFace, out Vector3 fingerWay, GripArc? arc = null) {
         radial = palmFace = fingerWay = default;
         if(!AdaptiveGrip(hold)) return false;
         var reach = shaftAt - shoulder;
@@ -37,31 +45,35 @@ internal sealed unsafe partial class HandPoser {
         var hand = SafeNormal(across + down * 0.2f, down);
         var handed = side == 1 ? 1f : -1f;
         var sideways = Vector3.UnitX - z * Vector3.Dot(Vector3.UnitX, z);   // (your left-right, square to the shaft)
+        var slant = Math.Clamp((float.IsNaN(hold.Grip.GripTilt) ? config.PenisGripTilt : hold.Grip.GripTilt) + 10f * MathF.Abs(az), 0f, 30f) * MathF.PI / 180;   // (more and the fingers lie along it: no wrap)
         // where round the shaft the hand is: eased there, never jumped - the arm moving (or the shoulder going over the
         // shaft's line, where that way swings right round) slid the hand round it, not flipped it to the other side
         var wantAround = MathF.Atan2(Vector3.Dot(hand, y), Vector3.Dot(hand, x));
+        if(!arc.HasValue || !hold.Grip.GripAroundKnown) hold.Grip.Search?.Forget();
         if(hold.Grip.GripFrom is 1 or 2) {
             // (over the top: the palm faces down onto it - the fingers across it, curling round its far side; underneath: up)
-            var thumbNow = hold.Grip.GripThumb != 0 ? hold.Grip.GripThumb : 1;
-            var fingersAcross = (side == 1 ? 1f : -1f) * thumbNow * (hold.Grip.GripFrom == 1 ? -1f : 1f);
-            // (turned there from the side grip - where the arm comes from - only as far as GripTopTurn: all the way, an
-            // upright shaft's top can be the side facing your own belly, and the arm reached in to it)
-            var toward = (fingersAcross > 0 ? 0f : MathF.PI) - wantAround;
-            while(toward > MathF.PI) toward -= 2 * MathF.PI;
-            while(toward < -MathF.PI) toward += 2 * MathF.PI;
-            // (well round to the other side: the way round it's turned already, not whichever is a hair shorter this frame)
-            if(MathF.Abs(toward) > 120 * MathF.PI / 180 && hold.Grip.GripAroundKnown) {
-                var turned = hold.Grip.GripAround - wantAround;
-                while(turned > MathF.PI) turned -= 2 * MathF.PI;
-                while(turned < -MathF.PI) turned += 2 * MathF.PI;
-                if(MathF.Abs(turned) > 1e-3f && MathF.Sign(turned) != MathF.Sign(toward)) toward -= 2 * MathF.PI * MathF.Sign(toward);
+            var thumbNow = arc.HasValue ? (hold.Grip.ThumbToBase ? -1 : 1) : (hold.Grip.GripThumb != 0 ? hold.Grip.GripThumb : 1);
+            var fingersAcross = handed * thumbNow * (hold.Grip.GripFrom == 1 ? -1f : 1f);
+            float? before = null;   // (zero can be a full turn too, when the side grip is already there)
+            if(hold.Grip.GripAroundKnown) {
+                if(arc.HasValue) {
+                    if(hold.Grip.GripAroundThumb == thumbNow && hold.Grip.Search?.ChangedFrom(hold.Grip.GripFrom) != true)
+                        before = hold.Grip.GripTurn;
+                } else {
+                    before = hold.Grip.GripAround - wantAround;
+                    while(before > MathF.PI) before -= MathF.Tau;
+                    while(before < -MathF.PI) before += MathF.Tau;
+                }
             }
-            const float room = GripTopTurn * MathF.PI / 180;
-            wantAround += Math.Clamp(toward, -room, room);
+            var toward = TurnToGrip(wantAround, fingersAcross, before ?? 0);
+            hold.Grip.GripTurn = arc is { } fit ? GripRoom(fit, x, y, z, wantAround, toward, before, thumbNow, slant) : 0f;
+            // A pair's grip and the starting turn for a measured grasp keep the original 45 degrees.
+            wantAround += arc.HasValue ? hold.Grip.GripTurn : Math.Clamp(toward, -MathF.PI / 4, MathF.PI / 4);
+            if(arc is { } placed) GripDirections(x * MathF.Cos(wantAround) + y * MathF.Sin(wantAround), x, z * thumbNow, handed, slant, out placed.Solve.FacePosed, out _);
             // (the thumb's end changed - the hand turned over to its own side: the turn-over swings the palm round, so
             // the way round the shaft goes there at once - not a second, slower swing on top of it)
             if(hold.Grip.GripAroundThumb != thumbNow) { hold.Grip.GripAround = wantAround; hold.Grip.GripAroundKnown = true; hold.Grip.GripAroundThumb = thumbNow; }
-        }
+        } else hold.Grip.GripTurn = 0;
         var now = DateTime.UtcNow;
         if(!hold.Grip.GripAroundKnown) { hold.Grip.GripAround = wantAround; hold.Grip.GripAroundKnown = true; }
         else {
@@ -113,10 +125,7 @@ internal sealed unsafe partial class HandPoser {
                 Log.Debug($"[grip] {(side == 1 ? "right" : "left")} hand: turned over to its own side (lean {lean:0.00})");
             }
         } else hold.Grip.GripWrongSince = null;
-        var thumbWay = z * hold.Grip.GripThumb;
-        palmFace = SafeNormal(Vector3.Cross(thumbWay * handed, hand), x);
-        var slant = Math.Clamp((float.IsNaN(hold.Grip.GripTilt) ? config.PenisGripTilt : hold.Grip.GripTilt) + 10f * MathF.Abs(az), 0f, 30f) * MathF.PI / 180;   // (more and the fingers lie along it: no wrap)
-        fingerWay = SafeNormal(hand * MathF.Cos(slant) + thumbWay * MathF.Sin(slant), hand);
+        GripDirections(hand, x, z * hold.Grip.GripThumb, handed, slant, out palmFace, out fingerWay);
         // turning over: from how it held it to the new way, over about a third of a second (the palm swings round the shaft)
         if(hold.Grip.GripFlipping) {
             var t = (float)(now - hold.Grip.GripFlipAt).TotalSeconds / 0.35f;
@@ -135,7 +144,116 @@ internal sealed unsafe partial class HandPoser {
         return true;
     }
 
-    private const float GripTopTurn = 45f;   // ("The top" / "Underneath": turned this far from the side grip at most)
+    // Near a half turn, keep going round the same way through a sway.
+    private static float TurnToGrip(float from, float across, float before) {
+        var toward = (across > 0 ? 0f : MathF.PI) - from;
+        while(toward > MathF.PI) toward -= MathF.Tau;
+        while(toward < -MathF.PI) toward += MathF.Tau;
+        if(MathF.Abs(toward) > 120 * MathF.PI / 180 && MathF.Abs(before) > 1e-3f && MathF.Sign(before) != MathF.Sign(toward))
+            toward -= MathF.Tau * MathF.Sign(toward);
+        return toward;
+    }
+
+    private static void GripDirections(Vector3 hand, Vector3 x, Vector3 thumb, float handed, float slant, out Vector3 face, out Vector3 fingers) {
+        face = SafeNormal(Vector3.Cross(thumb * handed, hand), x);
+        fingers = SafeNormal(hand * MathF.Cos(slant) + thumb * MathF.Sin(slant), hand);
+    }
+
+    private readonly record struct GripArc(HandSolve Solve, Vector3 At, float Outward, float Along, Vector3? Under, Matrix4x4 Undo) {
+        internal Vector3 Point(Vector3 face, Vector3 fingers) => At - face * Outward - fingers * Along;
+    }
+
+    // Fit the ring first. A stroke can change its middle, its axis and its thickness in AimRoundShaft.
+    private void AimDirectedGrip(HandSolve solve, Vector3? under, Matrix4x4 undo, bool placed) {
+        var (set, hold, side) = (solve.Set, solve.Hold, solve.Side);
+        var tube = solve.Tube.GetValueOrDefault();
+        ShaftFrame(hold, set.RootTurn, tube.Dir, out var x, out var y);
+        var depth = solve.OnSkin ? solve.PalmDepth : .01f * (hold.Part.Size / GripSize);
+        var along = GripAlongPalm(set.Body, set.Pose, side, 2f * tube.Radius);
+        var arc = new GripArc(solve, tube.At, tube.Radius + depth + config.PenisHandDistance * solve.Unit, along, under, undo);
+        solve.ShaftArmGrip = ShaftGripFromArm(hold, side, tube.At, tube.Dir, x, y, solve.Shoulder,
+            out var radial, out var face, out var fingers, placed ? arc : null);
+        if(solve.ShaftArmGrip) {
+            solve.PalmFace = face;
+            solve.FingerWay = fingers;
+            solve.PalmTarget = arc.Point(face, fingers);
+        } else {
+            var mirror = side == 0 ? -1f : 1f;
+            radial = SafeNormal(x * GripOffset.X * mirror + y * GripOffset.Y, -x * mirror);
+            solve.PalmFace = -radial;
+            solve.PalmTarget = tube.At + radial * arc.Outward;
+        }
+        solve.Surface = solve.OnSkin ? tube.At + radial * tube.Radius : tube.At;
+    }
+
+    // Try the whole reach, collar included, without advancing either the arm or the grip.
+    private float GripRoom(GripArc arc, Vector3 x, Vector3 y, Vector3 z, float from, float toward, float? previous, int thumb, float slant) {
+        var solve = arc.Solve;
+        if(MathF.Abs(toward) < 1e-4f) { solve.Hold.Grip.Search?.Forget(); return toward; }
+        var (body, pose, side) = (solve.Set.Body, solve.Set.Pose, solve.Side);
+        if(ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var collar) ||
+            !Read(pose, arm.Collar, out var pivot, out _) || !PalmNormal(body, pose, side, out var normal, out var along, out var centre)) {
+            solve.Hold.Grip.Search?.Forget();
+            return 0;
+        }
+        var palm = new PalmFrame(now, normal, along, centre, false);
+        var hang = HangOf(now, collar);
+        var rule = PutPalm.FollowRule(solve.Set.BodyUp, config.ShoulderHelp);
+        (ArmHang Hang, PalmGoal Goal) Aim(float turn) {
+            var angle = from + turn;
+            var hand = SafeNormal(x * MathF.Cos(angle) + y * MathF.Sin(angle), x);
+            GripDirections(hand, x, z * thumb, side == 1 ? 1f : -1f, slant, out var face, out var fingers);
+            var point = PalmLater(arc.Point(face, fingers), face, arc.Under, arc.Undo);
+            face = SafeNormal(Vector3.TransformNormal(face, arc.Undo), face);
+            fingers = SafeNormal(Vector3.TransformNormal(fingers, arc.Undo), fingers);
+            var goal = palm.At(point, fingers, face, solve.Hold.Arm.ElbowTwist);
+            var delta = ArmPlacer.Follow(hang, pivot, point, rule, Quaternion.Identity, 1f);
+            var moved = ArmPlacer.Turn(hang, pivot, delta);
+            var dir = SafeNormal(ArmPlacer.Wrist(goal) - moved.Shoulder, -Vector3.UnitY);
+            var bend = ElbowPole(solve, dir, Vector3.Transform(now.Elbow - now.Shoulder, delta));
+            return (moved, goal with { Elbow = GripElbow(solve, dir, bend) });
+        }
+        PalmPlacement Try(float turn) {
+            var aimed = Aim(turn);
+            return obstacles.Place(arm, aimed.Hang, aimed.Goal, default, 0, pivot, out _);
+        }
+
+        static bool Fits(in PalmPlacement p, bool keeping) => p.Pose.Found && p.Miss <= .001f && p.TurnMiss <= 5 && p.Depth <= .01f &&
+            (keeping ? p.Pose.Strain.Most : p.Take.Most) <= 1;
+
+        // On a still grip SolveArm places the kept turn once, with its history.
+        var before = previous ?? 0;
+        var target = Aim(toward);
+        if(solve.Hold.Grip.Search is { } search && search.Keep(obstacles, new(arm, target.Hang, target.Goal, pivot,
+            arc.At, z, toward, solve.Hold.Grip.GripFrom, thumb))) return before;
+        var full = obstacles.Place(arm, target.Hang, target.Goal, default, 0, pivot, out _);
+        // A sway small enough to skip the search still counts as keeping the grip when we ask again.
+        if(Fits(full, previous.HasValue && ArmObstacles.GripSearch.SameTurn(before, toward))) return toward;
+
+        // Even when nothing fits, a sway shouldn't start the choice over from the side grip.
+        var kept = before == toward ? full : Try(before);
+        var start = before * toward > 0 && MathF.Abs(before) < MathF.Abs(toward) && Fits(kept, true) ? before : 0f;
+        var best = kept;
+        var turnBest = before;
+        if(ArmPlacer.Prefer(best, full)) { best = full; turnBest = toward; }
+        var far = toward;
+        const int steps = 8;
+        for(var i = steps - 1; i >= 0; i--) {
+            var turn = start + (toward - start) * i / steps;
+            var tried = turn == before ? kept : Try(turn);
+            if(Fits(tried, i == 0 && start != 0)) {
+                for(var j = 0; j < 4; j++) {
+                    var half = (turn + far) * .5f;
+                    if(Fits(Try(half), false)) turn = half;
+                    else far = half;
+                }
+                return turn;
+            }
+            if(ArmPlacer.Prefer(best, tried)) { best = tried; turnBest = turn; }
+            far = turn;
+        }
+        return turnBest;
+    }
 
     /// <summary>The grip's frame round the shaft (x: across it, y: its "up" side, z: along it), carried from the
     /// penis's rest direction (out front, a bit down) by the turn to where it points now - so it never flips, even
@@ -282,7 +400,6 @@ internal sealed unsafe partial class HandPoser {
         solve.StrokeT = hold.Grip.GripT;
         solve.StrokePoint = solve.StrokeDir = default;
         solve.ShaftArmGrip = false;
-        if(hold.Finger && hold.Stroking && !hold.Releasing) dpsSounds.Finger(hold, hold.Actor, hold.Grip.GripT, hold.Part.SurfaceWorld, hold.Grip.StrokeSpeed);
         if(solve.Grip) AimAtShaft(solve);
         AimAtLoosePart(solve);
         AimToFinger(solve);
@@ -315,8 +432,8 @@ internal sealed unsafe partial class HandPoser {
         var pose = set.Pose;
         var (hold, side) = (solve.Hold, solve.Side);
         // (a stroking hand: the shaft as posed this very frame)
-        if(hold.Stroking && old.StrokeShaftNow(hold.Actor, hold.Grip.ChainIndex, solve.StrokeT, out solve.StrokePoint, out solve.StrokeDir, out solve.StrokeChain))
-            old.SmoothStroke(hold, solve.StrokePoint, solve.StrokeDir, dt);
+        if(hold.Stroking && StrokeShaftNow(hold.Actor, hold.Grip.ChainIndex, solve.StrokeT, out solve.StrokePoint, out solve.StrokeDir, out solve.StrokeChain))
+            SmoothStroke(hold, solve.StrokePoint, solve.StrokeDir, dt);
         // the shaft where the hand is (it follows the hand: see the chain posing)
         var gripPoint = Vector3.Transform(hold.Grip.GripPointWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
         var z = SafeNormal(Vector3.Transform(hold.Grip.ShaftDirWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitZ);
@@ -340,6 +457,11 @@ internal sealed unsafe partial class HandPoser {
         if(hold.Stroking && hold.Grip.StrokeThick != 0) tube = tube with { Radius = MathF.Max(0.004f, tube.Radius + hold.Grip.StrokeThick / MathF.Max(rootScale.Y, 0.01f)) };
         solve.Tube = tube;
         solve.FingerThick = 0.008f * scaleBy * solve.HandGrow;
+        solve.DirectedGrip = ChooseGripTurn && hold.Stroking && hold.Grip.GripFrom is 1 or 2 && ChooseGrip(set);
+        if(solve.DirectedGrip) {
+            solve.Surface = gripPoint;
+            return;
+        }
         // the palm sits on the same side of the shaft as in the animation (that side, off the surface by a palm's
         // thickness) - so a thicker shaft only moves it straight out, it never slides round
         var radial = SafeNormal(x * GripOffset.X * mirror + y * GripOffset.Y, -x * mirror);
@@ -502,7 +624,7 @@ internal sealed unsafe partial class HandPoser {
             // her pussy opened a little round them (HoleOpen.cs) - by the one hand in her, never as well as a DPS into it
             // (nor the test toy in your own: DpsProp.cs opens it then) - and only once they're really in her, as deep as
             // they are (last frame's: measured once posed, below)
-            if(old.FingersIn(hold) && old.FingerHandOn(hold.Actor, hold.Grip.FingerWhich) == hold && !old.HoleTaken(hold.Actor, hold.Grip.FingerWhich) && !(testToy.Working == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
+            if(FingersIn(hold) && old.FingerHandOn(hold.Actor, hold.Grip.FingerWhich) == hold && !scene.Dps.Takes(hold.Actor, hold.Grip.FingerWhich) && !(testToy.Working == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
                 openHoles.Note(hold.Actor, hold.Grip.FingerWhich, MathF.Max(hold.Grip.FingerDepth, 0f), FingerOpen * SmoothStep(hold.Weight), 1f);
         }
     }
@@ -597,8 +719,8 @@ internal sealed unsafe partial class HandPoser {
                 meetShape = null;
                 meetElbow = null;
                 solve.Met = meetFacing
-                    ? old.FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead)
-                    : old.HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead);
+                    ? HandInHand.FaceMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), set.Pose.Stance, out meetPalm, out meetFace, out meetFingers, out meetLead)
+                    : HandInHand.HandMeet(actor, side, hold.Actor, ZoneDef.HandSideOf(hold.Zone), out meetPalm, out meetFace, out meetFingers, out meetLead);
             }
         }
         if(solve.Met) {
@@ -669,14 +791,15 @@ internal sealed unsafe partial class HandPoser {
             if(hold.Grip.StrokeMeshKnown) {
                 tube = tube with { At = solve.ToMine(strokeLine + hold.Grip.StrokeOff), Dir = SafeNormal(solve.TurnToMine(hold.Grip.StrokeAxis), tube.Dir), Radius = hold.Grip.StrokeRadius };
                 solve.Tube = tube;
+                solve.FingerThick = FingerThickness * solve.HandGrow;
+                solve.OnSkin = true;
+                if(solve.DirectedGrip) return;
                 var radialNow = -solve.PalmFace;
                 radialNow = SafeNormal(radialNow - tube.Dir * Vector3.Dot(radialNow, tube.Dir), radialNow);
                 solve.PalmFace = -radialNow;
                 solve.PalmTarget = tube.At + radialNow * (tube.Radius + solve.PalmDepth + config.PenisHandDistance * solve.Unit);
                 if(solve.ShaftArmGrip) solve.PalmTarget -= solve.FingerWay * GripAlongPalm(body, pose, side, 2f * tube.Radius);
-                solve.FingerThick = FingerThickness * solve.HandGrow;
                 solve.Surface = tube.At + radialNow * tube.Radius;
-                solve.OnSkin = true;
             }
         }
     }
