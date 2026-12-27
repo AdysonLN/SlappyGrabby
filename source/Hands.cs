@@ -742,7 +742,7 @@ internal sealed partial class Keys {
     [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern uint MapVirtualKeyW(uint code, uint mapType);
 }
 
-internal sealed class HandModes(Settings config, Keys keys, Holds holds, Action forgetHandPress, Action leansLetGo) {
+internal sealed class HandModes(Settings config, Keys keys, Holds holds, Leans leans, Action forgetHandPress) {
     // ---------------------------------------------------------------- up / down mirror (group grabs)
 
     private bool upDownMirror;      // group grabs: the other part mirrored up / down too (one up, the other down)
@@ -784,14 +784,14 @@ internal sealed class HandModes(Settings config, Keys keys, Holds holds, Action 
         handLock = false;
         holds.UnlockGrabs(holds.ActingNow.Hands);
         forgetHandPress();
-        leansLetGo();
+        leans.LetGo();
     }
 
     internal void LetGo() { if(handLock) Unlock(); }
 
     internal void Unlock() {
         handLock = false;
-        leansLetGo();
+        leans.LetGo();
         foreach(var hold in holds.ActingNow.Hands) if(hold is { Test: false }) hold.LetPartGo();
         ReleaseHands(locked: true);
         forgetHandPress();

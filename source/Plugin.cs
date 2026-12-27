@@ -201,6 +201,16 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Leaning leaning;
     private readonly Tipsiness tipsiness;
     private readonly TipsyScreen tipsyScreen;
+    private readonly Leans leans;
+    private readonly LeanAgain leanAgain;
+    private readonly LeanPoses leanPoses;
+    private readonly LeanPlans leanPlans;
+    private readonly LeanView leanView;
+    private readonly LeanPicker leanPicker;
+    private readonly LeanPreview leanPreview;
+    private readonly LeanHandles leanHandles;
+    private readonly LeanFrame leanFrame;
+    private readonly LegHandles legHandles;
     private readonly StandingBody standing;
     private readonly PassedOut passedOut;
     private readonly PassedOutBubble passedOutBubble;
@@ -325,7 +335,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         ledAnimation = new LedAnimation(note => companions!.CloneSay(note));
         holds = new Holds(RemoteFor, who => leading!.ForgetLed(who), hold => handGrips!.StartGrip(hold, hold.Part.SurfaceWorld),
             remotes.Values, who => companions!.PairOfCopy(who), who => leading!.FaceNow(who));
-        handModes = new HandModes(mainConfig, keys, holds, () => grabbing!.ForgetHandPress(), LeansLetGo);
+        leans = new Leans(mouseOwner, SelfActor);
+        handModes = new HandModes(mainConfig, keys, holds, leans, () => grabbing!.ForgetHandPress());
         holdPoses = new HoldPoses(holds, GposeSession.GposeOriginalOf, who => companions!.PairOfCopy(who), RemoteFor, IdentOf);
         carryPoser = new CarryPoser(scene, new(who => companions!.PairOfCopy(who), GposeSession.GposeCopyOf, who => companions!.CopyOf(who, swappedOnly: true)),
             new(CarryPhoneSide, who => phonePlaced.TryGetValue(who, out var placed) ? placed : null, PlacePhone, NoteLowered),
@@ -539,9 +550,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         handReach = new HandReach(mainConfig, scene, holds, kissing, leading, springs, looseChains, ShoulderLimit, JointLimitRoom);
         handOverlay = new HandOverlay(mainConfig, () => ShowSkin, HandSkin);
         handPoser = new HandPoser(this, holds, holdPoses, looseChains, arms, skinNow, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts,
-            handDemo, strokeFollow, handFrame, handReach, handOverlay, null) { Elbows = freeArms };
+            handDemo, strokeFollow, handFrame, handReach, handOverlay, leans, null) { Elbows = freeArms };
         ghostPoser = new HandPoser(this, holds, holdPoses, looseChains, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts,
-            handDemo, strokeFollow, handFrame, handReach, handOverlay, new MeasuredGlance()) { Elbows = freeArms };
+            handDemo, strokeFollow, handFrame, handReach, handOverlay, leans, new MeasuredGlance()) { Elbows = freeArms };
         handGrips = new HandGrips(mainConfig, grabCircles, testToy, holeSpots, patHands, springs, looseChains, handPoser);
         slapImpacts = new SlapImpacts(config, holds, jiggles, slapsFelt, ownToys, sounds.Clips, soundPlayer, springs, handGrips, Count);
         handPreview = new HandPreview(config, perf, Ghosts, overlay, picture, arms, ghostSkin, ghostPoser, previewPlan,
@@ -637,13 +648,15 @@ public sealed partial class Plugin : IDalamudPlugin {
             oral, openMouths, voices, tally, ownToys, names, remotes.Values, dpsPeople, handPlans, handGrips);
         toybox = new Toybox(() => config, Save, remotes, props, toyPosing, new(RemoteFor, IdentOf, localOne, dpsFingers.Fingered, penisModes.PenisModeOf, NameOf), consents, keys);
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
+        leanView = new LeanView(overlay, standIns);
+        leanPoses = new LeanPoses(config, grips, mouseOwner, propFaces);
         propHands = MakePropHands();
         heldThings = new HeldThings(props, propHands, RpUnder);
         propDoings = MakePropDoings();
         slapBack = new SlapBack(holds, handModes, propDoings, consents.TouchRefused);
-        restingHands = new RestingHands(mainConfig, scene, holds, hugging, propDoings, arms, skinNow, names, LeanArms);
+        restingHands = new RestingHands(mainConfig, scene, holds, hugging, propDoings, arms, skinNow, names, leans);
         propOwners = new PropOwners(consents, propKeys, props, propHands, propDoings, looseModels, remotes, RpStopPlacing);
-        propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, RpHandsBy, RpSmokeOf);
+        propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, leans, RpSmokeOf);
         propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, propMessages, remotes, pairRoster,
             IdentOf, new(id => rpSliding == id || rpLifted == id, RpTumbleWaits, RpTossSay, RpTumbleSay, RpTumbleHears));
         plainModels = new PlainModels(mainConfig, props, propPack, propModels, looseModels, ownObjects, standInLooks, propMessages, id => rpSliding == id);
@@ -656,19 +669,27 @@ public sealed partial class Plugin : IDalamudPlugin {
                 new(who => (Seated(who), standing!.Leant(who)), fight.FightSkeletonOf, kissBones.KissDone), EndsPassedOut(), () => RpClock);
         }
         standing = MakeStandingBody();
+        leanPlans = new LeanPlans(leans, leanPoses, standing, propHands, grips, LeanFingers);
+        leanAgain = new LeanAgain(leans, props, toybox, holds, propHands, propDoings, standing, slapBack, side => phoneUp && PhoneHandSide == side, HandBusy);
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), Ghosts.GhostHostReady, () => RpClock);
         grabbing = new Grabbing(config, holds, mouseOwner, handleScreen, handleGhost, freeArms, actorSettings, remotes.Values,
             () => UiScale, ComboLabel, PluginTip.Show, perf, names, tipsyScreen, propDoings, grabCircles, grabMesh, handPreview, slapImpacts, springs, looseChains,
             handModes, handPlans, handGrips, handGrabs, slapBack, dpsHands, walker, leadPeople,
             new(() => GrabPhoneHand, SayGrabKeyUp, Save),
             new(GrabAllowed, consents.TouchRefused, consents.HairRefused),
-            new(SkinTarget, SkinHidesCircle, SkinReady), new(LeanInstead, AimAtSurface),
+            new(SkinTarget, SkinHidesCircle, SkinReady), new((Vector2 mouse, in Target target, int vertex) => leanPicker!.LeanInstead(mouse, in target, vertex), AimAtSurface),
             (t, button) => tailDrag!.Clicked(t, button));
         tailDrag = new TailDrag(mainConfig, holds, carrying, carryPoser, carryPeople, leashes, leading, looseChains, grabbing, handPlans, handGrips,
             consents.TouchRefused, consents.TailDragAccepted);
         following = new Following(mainConfig, walker, holds, holdHandsKey, leading, leadPeople, companions, carrying, leashes, grabbing, names, remotes, consents, letGo,
             new(IsDev, () => NoFollowHere, Count, () => SaveStats()));
         walkSync = new WalkSync(following, leading, leadPeople, ledAnimation, holds, holdHandsKey, consents);
+        legHandles = new LegHandles(mouseOwner, handleScreen, handleGhost, grabbing, RemoteFor, () => UiScale, PluginTip.Show);
+        leanPicker = new LeanPicker(config, leans, leanAgain, leanPlans, leanView, standing, props, propPack, propHands, handPreview, surfaceLook, overlay, Ghosts,
+            mouseOwner, phoneMouse, grabbing, HandBusy, SkinTarget, PickUnderCursor, () => UiScale);
+        leanPreview = new LeanPreview(config, leans, leanPicker, grips, propHands, handPoser, overlay, Ghosts);
+        leanHandles = new LeanHandles(config, leans, leanPicker, standing, propHands, mouseOwner, grabbing, handleGhost, legHandles, keys, () => UiScale, PluginTip.Show);
+        leanFrame = new LeanFrame(config, leans, leanAgain, leanPicker, leanPoses, standing, propPack, props, propHands, mouseOwner, remotes.Values);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, mouseOwner.BlockGrab, Image);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         StartSupportLog();
@@ -735,7 +756,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             dpsWindow, remotes, toyRemote, dpsLiveAsks, grabTits, () => NoFollowHere, Save);
         // (who lets go when everything's let go of, in this order: tests/StopAll/order.txt)
         letGo.Add("slaps waiting", grabbing.SlapsForget);
-        letGo.Add("hands leaning on something", LeansLetGo);
+        letGo.Add("hands leaning on something", leans.LetGo);
         letGo.Add("the hand lock", handModes.LetGo);
         letGo.Add("a partner animation", animationSync.AnimStop);   // (and the DPS it brought)
         letGo.Add("a kiss", kissControls.End);   // (one kept on too: by the hand lock, a kiss key set to toggle)
@@ -856,7 +877,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         PresenceStart();
         Presence.Gone += actorSettings.StopEditing;
         Presence.Gone += mouseOwner.Gone;
-        mouseOwner.HandLetGo += LeanReleased;
+        mouseOwner.HandLetGo += up => leans.LeanReleased(up, handModes.Locked);
         // (a hug asks just once and gives up after 4 s - behind a crowd asked for every frame it might never get its turn)
         UseSkins(() => config.SurfaceSkin, actor => hugging.WaitsFor(actor) || HeldBy(actor), () => SelfActor()?.Address ?? 0);
         Presence.Gone += SkinGone;

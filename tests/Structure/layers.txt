@@ -485,8 +485,22 @@
   LeadInfo
   Leading
   Lean
+  LeanAgain
+  LeanFingers
+  LeanFrame
+  LeanHand
+  LeanHandles
   Leaning
   LeanMath
+  LeanPicker
+  LeanPlans
+  LeanPoses
+  LeanPreview
+  Leans
+  LeanSaid
+  LeanSpot
+  LeanSpots
+  LeanView
   LeashArms
   Leashes
   LeashLine
@@ -497,6 +511,8 @@
   LeashYanks
   LedAnimation
   LedOne
+  LegHandles
+  LegPose
   LetGoOfAll
   LineUps
   Lips
@@ -795,9 +811,7 @@
   Interaction.cs
   LeadSwap.cs
   LeadWalk.cs
-  LeanAgain.cs
   LeashSkins.cs
-  LegHandle.cs
   PairEmotes.cs
   PartialUndress.cs
   Phone.cs

@@ -612,6 +612,7 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 63. **The hips are level on both knees** (`33ae75ef`). On an idle with the weight on one leg one knee landed up to 235 mm ahead of the other, upright; now 12 mm at most.
 64. **Coming up from the knees with the wheel** the soles go down first and the hips rise after (`33ae75ef`). Hips and feet went over 40 mm in a frame at 60 fps.
 65. **Out of GPose you are still down on your knees** (`c9b149b8`). You were drawn standing and knelt down again over 1.3 seconds. The same for pairs.
+66. **An actor's hand on a table or a wall can be slid** with the mouse (`f69ef1fb`). The drag ended a frame after it began. Your own hand and foot handles are hidden meanwhile.
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 
