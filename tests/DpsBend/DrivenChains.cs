@@ -93,5 +93,38 @@ internal static unsafe partial class Program {
                 MathF.Abs(kept[0] - .8f) < Near && shrunk[0] == 1 && MathF.Abs(kept[2] - left) < Near &&
                 MathF.Abs(Vector3.Distance(at[2], tip) - .1f * left) < Near && MathF.Abs(shrunk[2] - MathF.Max(.2f, left)) < Near);
         }
+
+        // Half released, the knot adds .01 m. The stretch stays full even as the skin thins.
+        Vector3[] straight = [default, .12f * z, .125f * z, .2f * z];
+        var easing = Activator.CreateInstance(Of("ShaftRoute"), straight, 0f, .12f, .125f, .5f, (.1f, .5f, 0f));
+        float[] skin = [1, 1], stretch = [1, 1];
+        Of("ShaftPath").GetMethod("Follow", Headless.Any)!.Invoke(null, [easing, new Vector3[] { default, .128f * z },
+            new[] { Quaternion.Identity, Quaternion.Identity }, .2f * z, new float[] { 0, .128f }, .072f, skin, stretch]);
+        var pushed = .138f + (.125f + .013f * .08f - .138f) * .5f;
+        Check("skin past the stop as the knot lets go", stretch[0] == 1 && MathF.Abs(skin[0] - pushed / .138f) < Near);
+    }
+
+    private static void DrawnChain() {
+        var (x, y, z) = (Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ);
+        var change = Activator.CreateInstance(Of("ShaftAfter+Change"), 2)!;
+        ((Vector3[])In(change, "Shift")!)[0] = .01f * z;
+        ((Quaternion[])In(change, "Turn")!)[0] = Round(x, 20);
+        ((bool[])In(change, "Carried")!)[1] = true;
+        ((float[])In(change, "Grow")!)[1] = 1.3f;
+        ((Quaternion[])In(change, "Lean")!)[1] = Round(y, 15);
+        ((Quaternion[])In(change, "CarriedTurn")!)[1] = Round(z, 12);
+        Vector3[] at = [y, y + .08f * z], drawn = new Vector3[2], back = new Vector3[2];
+        Quaternion[] turn = [Round(y, 35), Round(x, 10)], facing = new Quaternion[2], restored = new Quaternion[2];
+        var apply = Of("ShaftAfter").GetMethod("Apply", Headless.Any)!;
+        apply.Invoke(null, [change, at, turn, drawn, facing, false]);
+        var first = at[0] + Vector3.Transform(.01f * z, turn[0]);
+        var parent = Quaternion.Normalize(turn[0] * Round(x, 20));
+        var local = Vector3.Transform(at[1] - at[0], Quaternion.Inverse(turn[0]));
+        var end = first + Vector3.Transform(Vector3.Transform(local, Round(y, 15)) * 1.3f, parent);
+        var carried = Quaternion.Normalize(parent * Quaternion.Inverse(turn[0]) * turn[1] * Round(z, 12));
+        Check("the second joint leans and grows in the first one's space", Vector3.Distance(drawn[1], end) < Near && (facing[1] - carried).Length() < Near);
+        apply.Invoke(null, [change, drawn, facing, back, restored, true]);
+        for(var i = 0; i < 2; i++) Check($"undo the drawn change at joint {i}",
+            Vector3.Distance(back[i], at[i]) < Near && (restored[i] - turn[i]).Length() < Near);
     }
 }
