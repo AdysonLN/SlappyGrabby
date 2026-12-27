@@ -88,8 +88,8 @@ internal sealed class PlacedHands(HandFrame handFrame, Action<nint, HashSet<int>
         h.Frame = renderFrame;
         if(fresh) h.Afresh();
         var to = wrist + want.Move;
-        var most = ReachMost(h);
-        h.Goal = want.Move != Vector3.Zero && to.Length() > most ? Vector3.Normalize(to) * most - wrist : want.Move;
+        var near = ArmPlacer.Within(default, to, ReachMost(h));
+        h.Goal = want.Move == Vector3.Zero || near == to ? want.Move : near - wrist;
         h.GoalOf = want.Move;
         var k = fresh ? 1 : 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 30);
         var move = Vector3.Lerp(h.Shown.Move, h.Goal, k);
@@ -127,14 +127,11 @@ internal sealed class PlacedHands(HandFrame handFrame, Action<nint, HashSet<int>
         if(!float.IsFinite(p.Grip.LengthSquared())) { h.Arm.Reset(); h.Solved = false; return null; }
         // (the elbow's way, never faster than an elbow goes: by the body the easiest one can flip from one step to the next)
         var way = Vector3.Normalize(p.Elbow - p.Shoulder);
-        if(renderFrame - h.ElbowFrame <= 5 && h.Elbow != Vector3.Zero) {
-            var off = MathF.Acos(Math.Clamp(Vector3.Dot(h.Elbow, way), -1, 1));
-            var most = 7f * Math.Clamp(lastDt, .0005f, .1f);
-            if(off > most) way = MotionMath.TurnToward(h.Elbow, way, most / off, Vector3.UnitZ);
-        }
+        if(renderFrame - h.ElbowFrame <= 5 && h.Elbow != Vector3.Zero)
+            way = MotionMath.EaseWay(h.Elbow, way, float.PositiveInfinity, 7, Vector3.UnitZ, MathF.Max(lastDt, .0005f));
         (h.Elbow, h.ElbowFrame) = (way, renderFrame);
         return new PlacedPose(Model(way),
-            Quaternion.CreateFromAxisAngle(Vector3.UnitY, -outward * q[HandPlace.Forward]) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, outward * q[HandPlace.Lift]),
+            ArmGuide.Collar(q, outward > 0 ? MotionSide.Left : MotionSide.Right),
             new Vector3(q[ArmGuide.Twist], q[ArmGuide.Lean], q[ArmGuide.Side]));
     }
 

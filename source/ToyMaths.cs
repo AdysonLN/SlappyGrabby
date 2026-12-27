@@ -160,32 +160,10 @@ internal static class ToyMaths {
         return true;
     }
 
-    internal static float LineLength(List<Vector3> line) {
-        var total = 0f;
-        for(var i = 1; i < line.Count; i++) total += Vector3.Distance(line[i], line[i - 1]);
-        return total;
-    }
-
     // (leave 12 mm at the base if there's room, even if less than 30 mm of the tip fits inside)
     internal static float SleeveOpening(float shaftLength, float travel) {
         var most = MathF.Max(0f, shaftLength - 0.012f);
         return shaftLength - Math.Clamp(travel, MathF.Min(0.03f, most), most);
-    }
-
-    /// <summary>The point `s` along a line (and its way there) - before its start or past its end, on along its first / last bit.</summary>
-    internal static void LineAt(List<Vector3> line, float s, out Vector3 at, out Vector3 way) {
-        if(s <= 0f) { way = SafeNormal(line[1] - line[0], Vector3.UnitZ); at = line[0] + way * s; return; }
-        for(var i = 1; i < line.Count; i++) {
-            var piece = Vector3.Distance(line[i], line[i - 1]);
-            if(s <= piece || i == line.Count - 1) {
-                way = SafeNormal(line[i] - line[i - 1], Vector3.UnitZ);
-                at = line[i - 1] + way * s;
-                return;
-            }
-            s -= piece;
-        }
-        way = Vector3.UnitZ;
-        at = line[^1];
     }
 
     /// <summary>In motion: the way the hand comes at a spot - from where it's been put - and the way the toy leaves it: straight

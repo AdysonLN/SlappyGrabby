@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
+using Ape.Posing;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using Skeleton = FFXIVClientStructs.FFXIV.Client.Graphics.Render.Skeleton;
@@ -241,12 +243,12 @@ internal sealed class ToysOnBodies(Settings config, ToyRemote toyRemote, HoleSpo
         // (a penis drawn only - the bones are there without one)
         if(PenisShown(actor) != true || !Root(actor, out _, out var bodyTurn, out var bodyScale)) return;
         var body = MathF.Max(bodyScale.Y, 0.3f);
-        var length = shaft(actor, out var line, out var lineRadius) ? LineLength(line) : 0f;
+        var length = shaft(actor, out var line, out var lineRadius) ? PinSolver.PathLength(CollectionsMarshal.AsSpan(line)) : 0f;
         var alongShaft = Math.Clamp(RemoteRingAlong + (length > 0.02f ? gear.Offset.Z * body / length : 0f), 0f, 0.92f);
         // (measured, and not moved by hand: round it as measured - MeasuredParts.cs)
         if(!(gear.Offset == Vector3.Zero && MeasuredShaftRing(actor, RemoteRingAlong, penisModes.PenisModeOf(actor) == PenisFlaccid, out var centre, out var way, out var radius)) &&
            !ShaftSkinRing(actor, alongShaft, out centre, out way, out radius)) {
-            if(length > 0.02f) { LineAt(line, alongShaft * length, out centre, out way); radius = lineRadius; }
+            if(length > 0.02f) { centre = PinSolver.PathPoint(CollectionsMarshal.AsSpan(line), 0, alongShaft * length, out way); radius = lineRadius; }
             else if(LeashPoints.ShaftRing(actor, out centre, out way, leashes.MyTune, measured: false)) radius = config.PenisRadius * body;
             else return;
         }

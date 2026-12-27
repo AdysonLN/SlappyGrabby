@@ -120,8 +120,8 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         return carried && arm.Carry is { } c ? c.Motion.Now : arm.Placed.Arm.Now;
     }
 
-    internal float RpGripCost(nint who, int side, Vector3 at, Vector3 fingers, Vector3 palm, float atMost) =>
-        HandPlace.Guide.Estimate(new(at, fingers, palm), rpArms[(who, side)].Placed.Arm.Sheet, atMost);
+    /// <summary>Which of the guide's sheets that arm goes by.</summary>
+    internal int RpArmSheet(nint who, int side) => rpArms[(who, side)].Placed.Arm.Sheet;
 
     internal void RpArmsClear() => rpArms.Clear();
 
