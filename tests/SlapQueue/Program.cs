@@ -155,7 +155,7 @@ internal static class Program {
         Check("everything let go of: that too", Going(Right));
         // (a slap lands on what the other hand has hold of, and that hand goes on to something else)
         Fresh();
-        var spring = h.Call("SpringFor", h.Call("BodyFor", other.Address), Zone("Butt"))!;
+        var spring = h.Call("springs.Of", h.Call("BodyFor", other.Address), Zone("Butt"))!;
         bool Held() => (bool)Headless.Field(spring.GetType(), "Held")!.GetValue(spring)!;
         spring.GetType().GetMethod("Grab", Headless.Any)!.Invoke(spring, [1f, 1f]);
         var letGo = Headless.Kind("HandHold")!.GetMethod("LetPartGo", Headless.Any)!;
@@ -168,7 +168,7 @@ internal static class Program {
     private static void SpringPulls() {
         Fresh();
         var zone = Zone("Breasts");
-        var spring = h.Call("SpringFor", h.Call("BodyFor", me.Address), zone)!;
+        var spring = h.Call("springs.Of", h.Call("BodyFor", me.Address), zone)!;
         object Hand(string kind) => Headless.New("HandHold", ("Actor", me.Address), ("Zone", zone), (kind, true));
         void Pull() => spring.GetType().GetMethod("Hold", Headless.Any)!.Invoke(spring, [-Vector3.UnitY, Vector3.UnitX, -.03f]);
         object Read(string name) => Headless.Field(spring.GetType(), name)!.GetValue(spring)!;
@@ -177,7 +177,7 @@ internal static class Program {
 
         Hands(Hand("Titjob"), null);
         Pull();
-        h.Call("StepAndApply");
+        h.Call("springs.Step");
         Check("a titjob keeps its pull", Held());
         h.Call("LetGoOfEverything", "test");
         Check("let go of everything: the breast is free at once", Free());
@@ -190,37 +190,37 @@ internal static class Program {
         Pull();
         h.Setting("PhoneRightHand", false);
         h.Call("FreePhoneHand");
-        h.Call("StepAndApply");
+        h.Call("springs.Step");
         Check("the phone takes a hand from Grab Tits: the pull goes", Going(Left) && Free());
 
         var own = h.Get("holds.handsOwn");
         Hands(Hand("Test"), null);
         Pull();
         h.Call("holds.GposeSaveHands", own, new bool[2]);
-        h.Call("StepAndApply");
+        h.Call("springs.Step");
         Check("a test hold kept for after GPose stays pulled", Held());
         h.Call("holds.GposeGiveHandsBack", own);
         h.Call("holds.LeaveTarget", other.Address, own);
         Hands(null, null);
-        h.Call("StepAndApply");
+        h.Call("springs.Step");
         Check("another GPose actor's hand keeps the pull too", Held());
         h.Call("holds.ForgetOther", other.Address);
-        h.Call("StepAndApply");
+        h.Call("springs.Step");
         Check("the last hand gone: free", Free());
 
         Headless.HandItems(pair).SetValue(Hand("Fondle"), Left);
         Pull();
-        h.Call("StepAndApply");
+        h.Call("springs.Step");
         Check("a pair's hand still on it: held", Held());
         Headless.Around(me);
-        h.Call("StepAndApply");
+        h.Call("springs.Step");
         Check("the pair gone, even before the hand is dropped: free", Free());
 
         var grab = Press(Left, Headless.New("Target", ("Actor", me.Address), ("Zone", h.Call("PartnerZone", zone))), grabbing: true);
         Headless.Set(grab, "Pair", On(me, "Breasts"));
         h["grabbing.press"] = grab;
         Pull();
-        h.Call("StepAndApply");
+        h.Call("springs.Step");
         Check("the other half of a mouse grab stays pulled without a hand", Held());
         h.Call("LetGoOfEverything", "test");
         Check("let go of everything ends the mouse grab too", Free() && h.Get("grabbing.press") == null);
@@ -233,7 +233,7 @@ internal static class Program {
 
     private static void SpringSlap() {
         Fresh();
-        var spring = h.Call("SpringFor", h.Call("BodyFor", me.Address), Zone("Breasts"))!;
+        var spring = h.Call("springs.Of", h.Call("BodyFor", me.Address), Zone("Breasts"))!;
         void Act(string name, params object[] args) => spring.GetType().GetMethod(name, Headless.Any)!.Invoke(spring, args);
         object Read(string name) => Headless.Field(spring.GetType(), name)!.GetValue(spring)!;
         Act("Hold", .02f * Vector3.UnitX, .1f * Vector3.UnitY, -.03f);
