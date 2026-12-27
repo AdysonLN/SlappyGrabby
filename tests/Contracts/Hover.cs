@@ -239,13 +239,13 @@ internal static class Hover {
         check("partial undress: apply, undo, changed assignment, temporary draw, wrong owner and redraw", wrong, "one switch and one undo");
     }
 
-    private static object Load(Headless h, Ape.Outfit outfit) {
+    internal static object Load(Headless h, Ape.Outfit outfit) {
         var cloud = Headless.New("SkinCloud", ("Outfit", outfit));
         h.Call("LoadSkin", cloud);
         return cloud;
     }
 
-    private static object[] Items(object it, string field) => ((System.Collections.IEnumerable)Of(it, field)!).Cast<object>().ToArray();
+    internal static object[] Items(object it, string field) => ((System.Collections.IEnumerable)Of(it, field)!).Cast<object>().ToArray();
 
     private static void Labels(Headless h, string glove, Action<string, IReadOnlyList<string>, string> check) {
         static MadeFiles.Mesh Mesh(string material, float[] x, params string[] bones) => new(material,
@@ -488,5 +488,5 @@ internal static class Hover {
         } finally { h["gameRaces"] = old; }
     }
 
-    private static object? Of(object it, string name) => it.GetType().GetProperty(name, Headless.Any)?.GetValue(it) ?? Headless.Field(it.GetType(), name)?.GetValue(it);
+    internal static object? Of(object it, string name) => it.GetType().GetProperty(name, Headless.Any)?.GetValue(it) ?? Headless.Field(it.GetType(), name)?.GetValue(it);
 }

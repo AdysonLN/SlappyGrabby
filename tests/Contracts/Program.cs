@@ -75,6 +75,7 @@ internal static class Program {
         Gone.Run(Check);
         Unheld.Run(Check);
         Hover.Run(Check);
+        ReadAgain.Run(Check);
         OwnActor.Run(Check);
         ActorsOwn.Run(Check);
         SettingsNames.Run(Here, source, false, Check);

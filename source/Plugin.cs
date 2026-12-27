@@ -414,7 +414,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         undressing = new Undressing(mainConfig, skinNow, Count, PutPartsBack);
         undressControls = new UndressControls(mainConfig, keys, holds, undressing, consents, participants, remotes, () => InPvPMatch, new() {
             Looking = () => partialSelf is { Done: false },
-            Start = (slot, hand) => (partialSelf = StartPartial(slot, hand)) != null,
+            Start = StartOwnPartial,
             AnyOff = () => partialSwitches.Count != 0,
             Agreed = PartialAgreed, Waiting = PartialWaiting, TakeOff = TakePartOff, Found = PartialFor,
         });
