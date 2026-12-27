@@ -102,7 +102,12 @@ public sealed partial class Plugin {
     /// <summary>(The UI, every frame, after the props) what's on its way, a step on.</summary>
     private void UpdateRpTumble() {
         UpdateRpWrecks(Math.Clamp(lastDt, 0, .1f));
-        if(!config.Enabled || !config.RpTumble || props.Scene is not { } scene || props.Count == 0 || SelfActor() is not { } me) { if(rpRun.Things.Count > 0 || rpSwings.Count > 0 || props.All.Any(i => i.P.Wind > 0)) { RpAllDown(); RpTumbleStops(); } rpLifted = 0; return; }
+        if(!config.Enabled || !config.RpTumble || props.Scene is not { } scene || props.Count == 0 || SelfActor() is not { } me) {
+            // (the last prop may be gone while its throw or a round of darts is still going)
+            if(!rpRun.Idle || rpRun.Things.Count > 0 || rpSwings.Count > 0 || rpBallsWere.Count > 0 || rpRounds.Count > 0 || props.All.Any(i => i.P.Wind > 0)) { RpAllDown(); RpTumbleStops(); }
+            rpLifted = 0;
+            return;
+        }
         if(!Root(me.Address, out var here, out _, out _)) return;   // (you're being drawn anew: all of it waits that long, and goes on - what flies, a throw, a round of darts)
         if(!rpRunReady) { rpRunReady = true; TumbleRun.Warm(); rpRun.Look = (world, at, reach) => {
             // (nothing of the kind near it: asked the other way what's under it. Nothing there either - over an edge: it falls on)
@@ -119,14 +124,13 @@ public sealed partial class Plugin {
             if(!props.Find(id, out var item)) { rpRunGone.Add(id); continue; }
             var p = item.P;
             if(p.Smashed) { if(t.Told) rpRunBroke.Add(id); continue; }
-            if(!p.Placed || p.Busy) { rpRunGone.Add(id); continue; }
             // (come to stand after all: standing, as if it had been put there)
             if(!t.Moving && p.Lies is { } lies && RpUpright(p, lies)) { var foot = t.At - Vector3.UnitY * TumbleWords.Under(t.B.S, t.Turn); scene.Put(id, foot, RpYawOf(lies)); if(item.From.Length == 0) rpFalls.Remove(id); continue; }
-            if(t.Lost) { rpRunGone.Add(id); if(item.From.Length == 0) props.Remove(id); continue; }
+            if(t.Lost) { if(item.From.Length == 0) props.Remove(id); else rpRunGone.Add(id); continue; }
             if(t.At == RpMiddle(p, t.B.S, p.Grip) && t.Turn == p.Grip.Turn) continue;
             if(t.Moving || p.Lies != null) scene.Lie(id, RpGripOf(p, t.B.S, t.At, t.Turn), rpFalls.TryGetValue(id, out var f) && !t.B.Held ? f.Foot : t.At - Vector3.UnitY * TumbleWords.Under(t.B.S, t.Turn));
         }
-        foreach(var id in rpRunGone) { rpRun.Forget(id); rpFalls.Remove(id); }
+        foreach(var id in rpRunGone) RpTumbleGone(id);
         RpGameStep(scene);
         rpRunGone.Clear();
         foreach(var id in rpRunBroke) rpRun.Forget(id);          // (in pieces: what's been said of it is still to be told for a while)
@@ -146,7 +150,12 @@ public sealed partial class Plugin {
         var room = RpRoomForOne();
         foreach(var item in props.All) {
             var p = item.P;
-            if(!p.Placed || p.Busy || item.Going || p.On != null || p.Pack != null || RpShape(p) is not { } s) continue;
+            if(!p.Placed || p.Busy) {
+                // (picked up since the last throw: out of the way before the first step)
+                if(!p.Smashed && rpRun.Things.ContainsKey(p.Id)) RpTumbleGone(p.Id);
+                continue;
+            }
+            if(item.Going || p.On != null || p.Pack != null || RpShape(p) is not { } s) continue;
             var t = rpRun.Rest(p.Id, s, RpMiddle(p, s, p.Grip), p.Grip.Turn, !RpTumbles(p) || !RpMayMove(item, room) || p.Rig.Kind == "dart");
             if(item.From.Length == 0) t.B.Breaks = RpBreaksAt(item);
         }
@@ -173,8 +182,10 @@ public sealed partial class Plugin {
     private static string RpTurnSaid(Quaternion q) { var to = new StringBuilder(TumbleWords.Turned); TumbleWords.Say(to, q); return to.ToString(); }
     private RpFall RpFallOf(long id) { if(!rpFalls.TryGetValue(id, out var f)) rpFalls[id] = f = new RpFall(); return f; }
 
-    // (we may have heard how it lies without ever seeing it fly)
-    private void RpTumbleGone(long id) => rpFalls.Remove(id);
+    private void RpTumbleGone(long id) {
+        rpRun.Forget(id);      // (even at rest, or the next throw can hit it)
+        rpFalls.Remove(id);    // (we may have heard how it lies without ever seeing it fly)
+    }
 
     // ---------------------------------------------------------------- dropped, thrown, lifted, kicked
 

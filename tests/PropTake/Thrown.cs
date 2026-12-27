@@ -105,6 +105,24 @@ internal static unsafe class Thrown {
         put.Invoke(scene, [id, back, 0f]);
         for(var i = 0; i < 600 && h.Get("rpRun.Idle") is false; i++) step();
         check(items.Contains(id) && Theirs().Length == 1 && items.Contains(Id(mine)) && h.Get("rpRun.Idle") is true, "...and all of it comes to rest");
+
+        var bodies = (IList)h.Get("rpRun.T.All")!;
+        bool Gone(long which) => !things.Contains(which) && !bodies.Cast<object>().Any(b => (long)Of(b, "Id") == which);
+        var before = bodies.Count;
+        h.Call("props.Remove", Id(mine));
+        check(Gone(Id(mine)) && bodies.Count == before - 1, "...put away while all is still, it can't be hit by the next throw");
+
+        h.Call("RpRunSet");
+        check(things.Contains(id) && h.Call("props.scene.PickUp", (long)me, id, h.Call("props.RpHand", 0)) is true, "...the other can is picked up");
+        h.Call("RpRunSet");
+        check(items.Contains(id) && Gone(id), "...still in the hand, out of the way before the first step");
+        h.Call("props.Clear");
+
+        var last = Item(default, 0);
+        check(h.Call("RpLetFly", last, Vector3.UnitX, Vector3.Zero, (nint)0, null, false) is true && h.Get("rpRun.Idle") is false, "one last throw");
+        h.Call("props.Remove", Id(last));
+        step();
+        check(h.Get("rpRun.Idle") is true && Gone(Id(last)), "...the last prop put away in mid-air, the run stops");
         h.Call("props.Clear");
     }
 }
