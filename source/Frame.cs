@@ -237,7 +237,7 @@ public sealed partial class Plugin {
                 new("climax capture", () => climaxCapture.Frame(sequence.Now, climaxes.Mine)),
                 new("sound demo: frame", climaxes.SoundThrobs),
                 new("trace: climax", () => headWatch.Trace("climax")),
-                new("gpose export", GposeExportFrame),
+                new("gpose export", poseExport.Frame),
                 new("snap watch", snapWatch.Check),
                 new("trace: legs", () => jitterWatch.LegTrace("dps")),
                 new("held facing", heldPlayers.HoldHeldFacing),

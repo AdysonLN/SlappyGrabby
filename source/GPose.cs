@@ -383,7 +383,7 @@ public sealed partial class Plugin {
     private void GposeClear() {
         gposePuppet = 0;
         holds.ClearOthers();
-        exportAsked.Clear();
+        poseExport.Clear();
         hands.Clear();
         press = null;
     }
@@ -410,93 +410,14 @@ public sealed partial class Plugin {
         foreach(var set in holds.Others.Values) foreach(var hold in set) RefreshHold(hold);
     }
 
-    // ---- export: the pose as it's drawn at the end of a frame (everything we did in it), every skeleton's bones by
-    // name in model space - as Brio's .pose files have them
-    private readonly HashSet<nint> exportAsked = ByAddress.Set();
-    private string exportSaid = string.Empty;
-
-    private string PosesFolder => System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "Poses");
-
-    /// <summary>(Render, last.) Exports asked for: the pose taken now, its file written off the game's thread.</summary>
-    private unsafe void GposeExportFrame() {
-        if(exportAsked.Count == 0) return;
-        var asked = exportAsked.ToList();
-        exportAsked.Clear();
-        foreach(var who in asked) {
-            try {
-                var json = PoseJson(who);
-                if(json == null) { exportSaid = "Couldn't read their skeleton."; continue; }
-                var folder = PosesFolder;
-                var stamp = $"pose_{DateTime.Now:yyyyMMdd_HHmmss}";
-                filesAhead.Surely(() => PoseWrite(folder, stamp, json));
-            } catch(Exception ex) { PoseNotSaved(ex); }
-        }
-    }
-
-    /// <summary>(Off the game's thread, one after another.)</summary>
-    private void PoseWrite(string folder, string stamp, string json) {
-        try {
-            System.IO.Directory.CreateDirectory(folder);
-            // (two in the same second - both asked at once: _2, _3, not one written over the other)
-            var file = System.IO.Path.Combine(folder, $"{stamp}.pose");
-            for(var n = 2; System.IO.File.Exists(file); n++) file = System.IO.Path.Combine(folder, $"{stamp}_{n}.pose");
-            System.IO.File.WriteAllText(file, json);
-            exportSaid = $"Saved {System.IO.Path.GetFileName(file)}";
-            Log.Information($"[gpose] pose saved: {file}");
-        } catch(Exception ex) { PoseNotSaved(ex); }
-    }
-
-    private void PoseNotSaved(Exception ex) {
-        exportSaid = $"Couldn't save it ({ex.GetType().Name}).";
-        Log.Warning($"[gpose] pose export failed: {ex}");
-    }
-
-    internal static string F3(Vector3 v) => FormattableString.Invariant($"{v.X}, {v.Y}, {v.Z}");
-    internal static string Q4(Quaternion q) => FormattableString.Invariant($"{q.X}, {q.Y}, {q.Z}, {q.W}");
-    internal static string BoneJson(Vector3 at, Quaternion turn, Vector3 scale) =>
-        $"{{\"Position\":\"{F3(at)}\",\"Rotation\":\"{Q4(turn)}\",\"Scale\":\"{F3(scale)}\"}}";
-
-    /// <summary>A Brio .pose file of this actor as drawn now (null: no skeleton).</summary>
-    internal static unsafe string? PoseJson(nint actor) {
-        var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return null;
-        var skeleton = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw)->Skeleton;
-        if(skeleton == null || skeleton->PartialSkeletons == null) return null;
-        var bones = new System.Text.StringBuilder();
-        var seen = new HashSet<string>();
-        for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
-            var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
-            if(pose == null || pose->Skeleton == null) continue;
-            var names = pose->Skeleton->Bones;
-            var count = Math.Min(names.Length, pose->ModelPose.Length);
-            // (each further skeleton's first bone is the one it hangs on - the body's own: left to it)
-            for(var i = p == 0 ? 0 : 1; i < count; i++) {
-                var name = names[i].Name.String;
-                if(string.IsNullOrEmpty(name) || !seen.Add(name)) continue;
-                var t = pose->ModelPose[i];
-                if(bones.Length > 0) bones.Append(',');
-                bones.Append('"').Append(name).Append("\":").Append(BoneJson(
-                    new Vector3(t.Translation.X, t.Translation.Y, t.Translation.Z),
-                    new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W),
-                    new Vector3(t.Scale.X, t.Scale.Y, t.Scale.Z)));
-            }
-        }
-        if(bones.Length == 0) return null;
-        Root(actor, out var at, out var turn, out var scale);
-        var none = BoneJson(Vector3.Zero, Quaternion.Identity, Vector3.Zero);
-        var model = BoneJson(at, turn, scale);
-        return "{\"FileExtension\":\".pose\",\"FileVersion\":3,\"TypeName\":\"Brio Pose\",\"ModelId\":0," +
-            $"\"ModelDifference\":{none},\"ModelAbsoluteValues\":{model}," +
-            $"\"Bones\":{{{bones}}},\"MainHand\":{{}},\"OffHand\":{{}},\"Prop\":{{}},\"Ornament\":{{}}," +
-            $"\"Position\":\"{F3(at)}\",\"Rotation\":\"{Q4(turn)}\",\"Scale\":\"{F3(scale)}\"}}";
-    }
-
     // (a plain window, not a ZoomWindow: resizing it gives what's in it more or less room - text and buttons keep Dalamud's size)
     internal sealed class GposeWindow : Window {
         private readonly Plugin plugin;
+        private readonly PoseExport poseExport;
 
-        public GposeWindow(Plugin plugin) : base("Slappy & Grabby - GPose###GrabbySlappyGpose", ImGuiWindowFlags.NoCollapse) {
+        public GposeWindow(Plugin plugin, PoseExport poseExport) : base("Slappy & Grabby - GPose###GrabbySlappyGpose", ImGuiWindowFlags.NoCollapse) {
             this.plugin = plugin;
+            this.poseExport = poseExport;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(380, 200), MaximumSize = new Vector2(4000, 4000) };
             Size = new Vector2(480, 560);
             SizeCondition = ImGuiCond.FirstUseEver;
@@ -559,7 +480,7 @@ public sealed partial class Plugin {
             ImGui.Separator();
             ImGui.TextUnformatted(me != null ? $"Grabbing and kissing as: {plugin.NameOf(me.Address)}" : "Target someone in GPose.");
             if(me != null) {
-                if(ImGui.Button("Export pose##gposeexportme")) plugin.exportAsked.Add(me.Address);
+                if(ImGui.Button("Export pose##gposeexportme")) poseExport.Ask(me.Address);
             }
             // everyone else with grabs kept
             var others = plugin.holds.Others.Keys.Where(a => me == null || a != me.Address).ToList();
@@ -569,20 +490,109 @@ public sealed partial class Plugin {
                     if(!ObjectAlive(who)) continue;
                     ImGui.TextUnformatted(plugin.NameOf(who));
                     ImGui.SameLine();
-                    if(ImGui.SmallButton($"Export pose##gposeexport{who}")) plugin.exportAsked.Add(who);
+                    if(ImGui.SmallButton($"Export pose##gposeexport{who}")) poseExport.Ask(who);
                     ImGui.SameLine();
                     if(ImGui.SmallButton($"Let go##gposeletgo{who}") && plugin.holds.Others.TryGetValue(who, out var set))
                         foreach(var h in set) h?.LetGo(HandRelease.GPose);
                 }
             }
             ImGui.Separator();
-            if(plugin.exportSaid.Length > 0) ImGui.TextDisabled(plugin.exportSaid);
-            if(ImGui.SmallButton("Open the poses folder##gposefolder")) {
-                try {
-                    System.IO.Directory.CreateDirectory(plugin.PosesFolder);
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = plugin.PosesFolder, UseShellExecute = true });
-                } catch(Exception) { }
+            if(poseExport.Said.Length > 0) ImGui.TextDisabled(poseExport.Said);
+            if(ImGui.SmallButton("Open the poses folder##gposefolder")) PoseExport.OpenFolder();
+        }
+    }
+}
+
+// The pose as it's drawn at the end of a frame (everything we did in it), every skeleton's bones by
+// name in model space - as Brio's .pose files have them
+internal sealed class PoseExport(FilesAhead filesAhead) {
+    private readonly HashSet<nint> exportAsked = ByAddress.Set();
+    private string exportSaid = string.Empty;
+
+    internal void Ask(nint actor) => exportAsked.Add(actor);
+    internal void Clear() => exportAsked.Clear();
+    internal string Said => exportSaid;
+
+    internal static string PosesFolder => System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "Poses");
+
+    /// <summary>(Render, last.) Exports asked for: the pose taken now, its file written off the game's thread.</summary>
+    internal unsafe void Frame() {
+        if(exportAsked.Count == 0) return;
+        var asked = exportAsked.ToList();
+        exportAsked.Clear();
+        foreach(var who in asked) {
+            try {
+                var json = PoseJson(who);
+                if(json == null) { exportSaid = "Couldn't read their skeleton."; continue; }
+                var folder = PosesFolder;
+                var stamp = $"pose_{DateTime.Now:yyyyMMdd_HHmmss}";
+                filesAhead.Surely(() => PoseWrite(folder, stamp, json));
+            } catch(Exception ex) { PoseNotSaved(ex); }
+        }
+    }
+
+    /// <summary>(Off the game's thread, one after another.)</summary>
+    private void PoseWrite(string folder, string stamp, string json) {
+        try {
+            System.IO.Directory.CreateDirectory(folder);
+            // (two in the same second - both asked at once: _2, _3, not one written over the other)
+            var file = System.IO.Path.Combine(folder, $"{stamp}.pose");
+            for(var n = 2; System.IO.File.Exists(file); n++) file = System.IO.Path.Combine(folder, $"{stamp}_{n}.pose");
+            System.IO.File.WriteAllText(file, json);
+            exportSaid = $"Saved {System.IO.Path.GetFileName(file)}";
+            Log.Information($"[gpose] pose saved: {file}");
+        } catch(Exception ex) { PoseNotSaved(ex); }
+    }
+
+    private void PoseNotSaved(Exception ex) {
+        exportSaid = $"Couldn't save it ({ex.GetType().Name}).";
+        Log.Warning($"[gpose] pose export failed: {ex}");
+    }
+
+    private static string F3(Vector3 v) => FormattableString.Invariant($"{v.X}, {v.Y}, {v.Z}");
+    private static string Q4(Quaternion q) => FormattableString.Invariant($"{q.X}, {q.Y}, {q.Z}, {q.W}");
+    internal static string BoneJson(Vector3 at, Quaternion turn, Vector3 scale) =>
+        $"{{\"Position\":\"{F3(at)}\",\"Rotation\":\"{Q4(turn)}\",\"Scale\":\"{F3(scale)}\"}}";
+
+    /// <summary>A Brio .pose file of this actor as drawn now (null: no skeleton).</summary>
+    private static unsafe string? PoseJson(nint actor) {
+        var draw = ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->GameObject.DrawObject;
+        if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return null;
+        var skeleton = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw)->Skeleton;
+        if(skeleton == null || skeleton->PartialSkeletons == null) return null;
+        var bones = new System.Text.StringBuilder();
+        var seen = new HashSet<string>();
+        for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
+            var pose = skeleton->PartialSkeletons[p].GetHavokPose(0);
+            if(pose == null || pose->Skeleton == null) continue;
+            var names = pose->Skeleton->Bones;
+            var count = Math.Min(names.Length, pose->ModelPose.Length);
+            // (each further skeleton's first bone is the one it hangs on - the body's own: left to it)
+            for(var i = p == 0 ? 0 : 1; i < count; i++) {
+                var name = names[i].Name.String;
+                if(string.IsNullOrEmpty(name) || !seen.Add(name)) continue;
+                var t = pose->ModelPose[i];
+                if(bones.Length > 0) bones.Append(',');
+                bones.Append('"').Append(name).Append("\":").Append(BoneJson(
+                    new Vector3(t.Translation.X, t.Translation.Y, t.Translation.Z),
+                    new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W),
+                    new Vector3(t.Scale.X, t.Scale.Y, t.Scale.Z)));
             }
         }
+        if(bones.Length == 0) return null;
+        Root(actor, out var at, out var turn, out var scale);
+        var none = BoneJson(Vector3.Zero, Quaternion.Identity, Vector3.Zero);
+        var model = BoneJson(at, turn, scale);
+        return "{\"FileExtension\":\".pose\",\"FileVersion\":3,\"TypeName\":\"Brio Pose\",\"ModelId\":0," +
+            $"\"ModelDifference\":{none},\"ModelAbsoluteValues\":{model}," +
+            $"\"Bones\":{{{bones}}},\"MainHand\":{{}},\"OffHand\":{{}},\"Prop\":{{}},\"Ornament\":{{}}," +
+            $"\"Position\":\"{F3(at)}\",\"Rotation\":\"{Q4(turn)}\",\"Scale\":\"{F3(scale)}\"}}";
+    }
+
+    internal static void OpenFolder() {
+        try {
+            System.IO.Directory.CreateDirectory(PosesFolder);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = PosesFolder, UseShellExecute = true });
+        } catch(Exception) { }
     }
 }

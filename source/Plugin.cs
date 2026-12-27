@@ -130,6 +130,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly WeaponFollow weaponFollow;
     private readonly PropFaces propFaces;
     private readonly HeldFaces heldFaces;
+    private readonly PoseExport poseExport;
     private readonly FacePoseExport facePose;
     internal readonly Faces faces;
     private readonly ToysOnBodies toysOnBodies;
@@ -286,7 +287,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         names = new Names(NameOf, actor => companions!.PairOfCopy(actor), LogActor, LogPair);
         hairFalls = new HairFalls(actor => looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default);
         heldFaces = new HeldFaces(scene, remotes);
-        facePose = new FacePoseExport(mainConfig, Save, () => PosesFolder);
+        poseExport = new PoseExport(filesAhead);
+        facePose = new FacePoseExport(mainConfig, Save);
         faces = new Faces(facePose, (who, at, receiver) => voices!.Peak(who, at, receiver), (who, face) => drool!.OnFace(who, face));
         crouching = new Crouching(new(() => SelfActor()?.Address ?? 0, () => ownActors!.Shown, who => RemoteFor(who)?.Crouching.Crouch ?? 0f),
             (who, level, first) => stances!.LegsByHand(who, level, first), () => clock.Elapsed.TotalSeconds);
@@ -590,7 +592,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(leashCommands.MakeWindow(false, dpsActors.DpsPoseActors, dpsActors.DpsPoseTarget, leashYanks));
         windows.AddWindow(leashCommands.MakeWindow(true, dpsActors.DpsPoseActors, dpsActors.DpsPoseTarget, leashYanks));
         windows.AddWindow(carrying.MakeCarryWindow());
-        gposeWindow = new GposeWindow(this);
+        gposeWindow = new GposeWindow(this, poseExport);
         windows.AddWindow(gposeWindow);
         holdHandsWindow = new HoldHandsWindow(this);
         windows.AddWindow(holdHandsWindow);

@@ -103,7 +103,7 @@ Bones | cum eyes | cumEyes.ApplyCumEyes
 Bones | climax capture | () => climaxCapture.Frame(sequence.Now, climaxes.Mine)
 Bones | sound demo: frame | climaxes.SoundThrobs
 Bones | trace: climax | () => headWatch.Trace("climax")
-Bones | gpose export | GposeExportFrame
+Bones | gpose export | poseExport.Frame
 Bones | snap watch | snapWatch.Check
 Bones | trace: legs | () => jitterWatch.LegTrace("dps")
 Bones | held facing | heldPlayers.HoldHeldFacing

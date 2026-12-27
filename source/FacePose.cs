@@ -13,8 +13,7 @@ namespace GrabbySlappy;
 // expression - the head and the face's own bones, nothing else (Brio takes a file of only those for one). Which moment of
 // it is picked on a slider: a while of the expression's kept, frame by frame, as long as the window's open - and the frame
 // the slider's on is held on your face.
-/// <param name="poses">The folder with your poses: where one goes, till you've picked another.</param>
-internal sealed class FacePoseExport(Settings settings, Action save, Func<string> poses) {
+internal sealed class FacePoseExport(Settings settings, Action save) {
     private sealed class Ask {
         public required nint Actor;
         public required string Name;
@@ -100,14 +99,14 @@ internal sealed class FacePoseExport(Settings settings, Action save, Func<string
             if(string.IsNullOrEmpty(bone) || (bone != "j_kao" && !bone.StartsWith("j_f_", StringComparison.Ordinal) && !bone.StartsWith("j_bero", StringComparison.Ordinal))) continue;
             var (at, turn, size) = (ToVector(result[i].Translation), Quaternion.Normalize(TurnOf(result[i])), ToVector(result[i].Scale));
             if(!float.IsFinite(at.LengthSquared() + turn.LengthSquared() + size.LengthSquared())) continue;
-            bones.Append(bones.Length == 0 ? "" : ",").Append('"').Append(bone).Append("\":").Append(BoneJson(at, turn, size));
+            bones.Append(bones.Length == 0 ? "" : ",").Append('"').Append(bone).Append("\":").Append(PoseExport.BoneJson(at, turn, size));
         }
         // (no tags: LivePose can't read them, and loads nothing of the file)
         // (no place or turn of the whole character in it: only the face is anyone's to load)
-        var none = BoneJson(Vector3.Zero, Quaternion.Identity, Vector3.Zero);
+        var none = PoseExport.BoneJson(Vector3.Zero, Quaternion.Identity, Vector3.Zero);
         ask.Json = "{\"FileExtension\":\".pose\",\"FileVersion\":3,\"TypeName\":\"Brio Pose\",\"ModelId\":0," +
             FormattableString.Invariant($"\"RaceSexId\":\"{DrawnRace(actor, out _):0000}\",") +
-            $"\"ModelDifference\":{none},\"ModelAbsoluteValues\":{BoneJson(Vector3.Zero, Quaternion.Identity, Vector3.One)}," +
+            $"\"ModelDifference\":{none},\"ModelAbsoluteValues\":{PoseExport.BoneJson(Vector3.Zero, Quaternion.Identity, Vector3.One)}," +
             $"\"Bones\":{{{bones}}},\"MainHand\":{{}},\"OffHand\":{{}},\"Prop\":{{}},\"Ornament\":{{}}}}";
     }
 
@@ -125,7 +124,7 @@ internal sealed class FacePoseExport(Settings settings, Action save, Func<string
         Open = false;
         var folder = settings.FacePoseFolder;
         if(string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) {
-            folder = poses();
+            folder = PoseExport.PosesFolder;   // (where one goes till you've picked another folder)
             try { Directory.CreateDirectory(folder); } catch(Exception) { folder = null; }
         }
         var name = new StringBuilder();

@@ -537,6 +537,7 @@
   Posable
   Pose
   PosedDps
+  PoseExport
   PoseFile
   PoseRecorder
   PourState
