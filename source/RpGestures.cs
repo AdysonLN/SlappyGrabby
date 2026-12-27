@@ -3,6 +3,7 @@
 using System;
 using System.Numerics;
 using Ape.Posing;
+using static SlappyProps.PropTurns;
 
 namespace SlappyProps;
 
@@ -89,7 +90,8 @@ public sealed partial class PropScene
                 goal=p.Rig.Kind=="gift"?new(m.At+forward*.29f+outward*.09f-Y*.33f,turn*Upright):
                     // (its screen out, the arm behind it: its other end in the hand, let turn round in that on the way up)
                     p.Rig.Kind=="console"?new(m.At+forward*.24f+outward*.03f-Y*.27f,turn*Rot(X,-.17f)*Upright):
-                    p.Rig.Kind=="purse"&&p.Rig.Lugs.Length==1?new(m.At+forward*.25f-outward*.02f-Y*.27f,turn*Rot(X,-.17f)*Upright):new(ahead+forward*.12f+outward*.055f,turn*Upright);
+                    p.Rig.Kind=="purse"&&p.Rig.Lugs.Length==1?new(m.At+forward*.25f-outward*.02f-Y*.27f,turn*Rot(X,-.17f)*Upright):
+                    p.Rig.Kind=="food"?new(ahead+forward*.12f+outward*.055f,turn*FoodShown(p.Type,side)):new(ahead+forward*.12f+outward*.055f,turn*Upright);
                 faces.Add(new(p.Owner,j.R.Action,0,0,0,0,0,0,.70f,window));
                 // (a flat bag: by its end while it's shown, no hand over the front of it)
                 p.Offered=p.Rig.Kind=="purse"&&p.Rig.Lugs.Length==1&&age>.12f&&u<j.Hold+.45f;

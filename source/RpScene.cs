@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Ape.Posing;
+using static SlappyProps.PropTurns;
 
 namespace SlappyProps;
 
@@ -250,7 +251,6 @@ public sealed partial class Prop
 // Single authority per scene. All methods and frame output consumption on the same thread.
 public sealed partial class PropScene
 {
-    public static readonly Quaternion Upright=Quaternion.CreateFromAxisAngle(Vector3.UnitX,-MathF.PI/2);
     readonly IReadOnlyDictionary<string,PropRig> catalog;
     readonly Dictionary<long,Prop> items=new();
     readonly Dictionary<long,ActorPose> actors=new();

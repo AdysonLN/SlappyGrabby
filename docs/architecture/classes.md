@@ -765,6 +765,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `PropSparks` | `PropSparks.cs` | Ash knocked off a cigarette: flakes of it coming down, a few sparks that go out on the way, a breath of dust. |
 | `PropSteam` | `PropSteam.cs` | Steam off what's hot: a cup of coffee, tea, chocolate - thin curls off the top of it, less and less as it cools (Prop.Heat). |
 | `PropThroats` | `RpThroat.cs` | A swallow, on the neck: its bone tipped about the nape, so the front of the throat goes up and down again while the nape stays, and a little deeper as the mouthful goes past ... |
+| `PropTurns` | `PropTurns.cs` | How a thing is turned: stood up, or from two ways of its own to two others. |
 | `PropWait` | `PropDoings.cs` | One of each at a time. |
 | `PropWaits` | `PropDoings.cs` | Tracks pending two-prop or sequential actions waiting on model load, lighter lighting, or cigar cutting. |
 | `Props` | `RpProps.cs` | RP props: drinks, smokes, flowers, a microphone, a camera... held, put down, poured, drunk from. |

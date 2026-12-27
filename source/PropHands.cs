@@ -532,7 +532,8 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(!second) TurnProp();
         if(brought) BringHand();
         else arm.Turns = 0;
-        if(!second && p.Pack == null) p.Grip = to;
+        // (where it's wanted: without what's already made up for, or that would count as missing too and grow till the arm was straight)
+        if(!second && p.Pack == null) p.Grip = brought ? to with { At = to.At - past } : to;
         if(!second) arm.HeldTurn = to.Turn;
         if(!second && !brought) arm.Over.Known = p.Pack == null && !p.Busy;
         arm.WristOwn = PlacedHands.OwnSide(wrist, outward) / (arm.Length * scale);

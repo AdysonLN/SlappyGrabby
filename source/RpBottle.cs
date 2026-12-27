@@ -4,6 +4,7 @@ using GrabbySlappy;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using static SlappyProps.PropTurns;
 
 namespace SlappyProps;
 

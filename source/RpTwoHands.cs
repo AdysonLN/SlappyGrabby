@@ -1,4 +1,5 @@
 using System.Numerics;
+using static SlappyProps.PropTurns;
 
 namespace SlappyProps;
 

@@ -19,6 +19,7 @@ namespace GrabbySlappy.Tests;
 // An arm with something in its hand, as it's drawn: taken, carried, to the lips and back, tipped, broken off halfway, poured, thrown, held to
 // somebody else - and the head that goes with it. The built dll outside the game (tests/Contracts/Headless.cs), two made-up people whose chest
 // and head move all the while. numbers.bin was written by the build before APE worked these arms out (dad697b2), four frames of each second.
+// (Not "ash tapped", "poured", "cut", "held out" and "fed, a glass": those since what was made up for no longer counted as missing too.)
 //   dotnet run                                         today's Debug build against numbers.bin
 //   dotnet run -- record <dll> <file> <fps> [<case>]   every frame there is of a build
 //   dotnet run -- against <old> <new>                  two of those, bone by bone
@@ -58,6 +59,7 @@ internal static unsafe class Program {
             Errors();
             return 0;
         }
+        if(args is ["foods"]) { Foods(true); Errors(); return failed; }
         var numbers = Path.Combine(Here, "numbers.bin");
         using var kept = new MemoryStream();
         using(var to = new BinaryWriter(kept, System.Text.Encoding.UTF8, true)) foreach(var one in Cases()) if(Kept(one.Name)) Record(one, 60, to, 15, true);
@@ -65,9 +67,57 @@ internal static unsafe class Program {
         using var were = new MemoryStream();
         using(var from = new DeflateStream(File.OpenRead(numbers), CompressionMode.Decompress)) from.CopyTo(were);
         Compare(were.ToArray(), kept.ToArray(), true, (name, off) => Check(off.Fits || Tie(name) && off.FitsATie, $"{name}: as it was{(off.Fits ? "" : ", but for a moment on the way")}", off));
+        Foods(false);
         Errors();
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
+    }
+    /// <summary>Food held up for all to see, and given to somebody: the arm not wrung for it. (It was stood up straight: the elbow beside the shoulder,
+    /// the forearm hanging from that, the wrist bent by 90 degrees. And what was made up for counted as missing too: it grew till the arm was straight,
+    /// and its elbow went up and round.)</summary>
+    private static void Foods(bool all) {
+        dt = 1 / 60f;
+        moves = true;
+        mySkeleton->Transform.Scale = palSkeleton->Transform.Scale = new(1);
+        var rigs = (IDictionary)Of(h.Its("propPack"), "rigs")!;
+        var wrung = new List<string>();
+        foreach(var type in rigs.Keys.Cast<string>().Where(k => rigs[k]!.GetType().GetProperty("Kind")!.GetValue(rigs[k]) is "food").Order()) foreach(var side in new[] { 0, 1 }) foreach(var use in new[] { "Present", "HandOver" }) {
+            t = 0;
+            for(var i = 0; i < 4; i++) Frame();
+            var a = Taken(me, side, type);
+            Taken(pal, 1, "rp_mic");
+            for(var i = 0; i < 90; i++) Frame();
+            Asks(a, use, who: use == "HandOver" ? pal : 0);
+            float bent = 0, high = -1;
+            for(var i = 0; i < 300; i++) {
+                Frame();
+                bent = MathF.Max(bent, Bent(myPose, side));
+                high = MathF.Max(high, Raised(myPose, side));
+            }
+            var saw = $"{type}, {(side == 0 ? "left" : "right")}, {use}: wrist {bent:0}, elbow {high * 1000:0} mm from the shoulder's height";
+            if(all) Console.WriteLine(saw);
+            if(bent > (use == "Present" ? 55 : 75) || high > -.05f) wrung.Add(saw);
+            Do("props.Clear");
+            for(var i = 0; i < 120; i++) Frame();
+            now += TimeSpan.FromSeconds(100);
+            frame += 1000;
+            Do("props.Forget", me);
+            Do("props.Forget", pal);
+        }
+        foreach(var no in said) Console.WriteLine($"  {no}");
+        Check(wrung.Count == 0 && said.Count == 0, "food shown and handed over: no arm is wrung for it", string.Join("; ", wrung));
+        said.Clear();
+    }
+    /// <summary>How far the elbow's above the shoulder, m.</summary>
+    private static float Raised(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* of, int side) => At(of, Bone(of, $"j_ude_b_{"lr"[side]}")).Y - At(of, Bone(of, $"j_ude_a_{"lr"[side]}")).Y;
+    /// <summary>How far the hand's bent off the forearm, degrees.</summary>
+    private static float Bent(FFXIVClientStructs.Havok.Animation.Rig.hkaPose* of, int side) {
+        int fore = Bone(of, $"j_ude_b_{"lr"[side]}"), hand = Bone(of, $"j_te_{"lr"[side]}");
+        var rest = of->Skeleton->ReferencePose[hand];
+        var along = Vector3.Normalize(new Vector3(rest.Translation.X, rest.Translation.Y, rest.Translation.Z));
+        var straight = Turn(of, fore) * new Quaternion(rest.Rotation.X, rest.Rotation.Y, rest.Rotation.Z, rest.Rotation.W);
+        var arm = Vector3.Transform(along, Turn(of, fore));
+        return MathF.Acos(Math.Clamp(Vector3.Dot(arm, Vector3.Transform(Vector3.Transform(arm, Quaternion.Inverse(straight)), Turn(of, hand))), -1, 1)) * Degrees;
     }
     /// <summary>(All the sizes: only when two builds are held against each other.)</summary>
     private static bool Kept(string name) => !name.Contains(", size ") || name.EndsWith("right, size 1") || name.EndsWith("left, size 0.55");

@@ -660,6 +660,7 @@
   PropScene
   PropsDrawn
   PropsFrame
+  PropTurns
   PropShaft
   PropSharing
   PropSight

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Ape.Posing;
+using static SlappyProps.PropTurns;
 
 namespace SlappyProps;
 
@@ -67,6 +68,7 @@ public sealed partial class PropScene
             // (across between them, its end up: room for a finger and a thumb on either end)
             "smoke" or "sweet" or "match" or "spoon"=>facing*TwoBone.Between(Z,OutWay with {X=OutWay.X*s}),
             "cutter"=>facing*TwoBone.Between(Z,new(-.80f*s,.62f,-.60f)),
+            "food"=>facing*FoodShown(p.Type,s),
             // (by its handle: that runs from the one to the other)
             "crate"=>facing*Rot(Y,MathF.PI/2)*Upright,
             _=>facing*Upright,
