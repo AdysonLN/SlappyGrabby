@@ -55,7 +55,7 @@ Bones | trace: carry | () => { jitterWatch.LegTrace("carry"); headWatch.Trace("c
 Bones | kiss: pose | ApplyKiss
 Bones | trace: kiss | () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("pet"); }
 Bones | dangle | () => dangles.ApplyDangle(false, config, balloons)
-Bones | limits | ApplyJointLimits
+Bones | limits | armsHeldBack.Apply
 Bones | tipsy late | standing.PoseLate
 Bones | trace: dangle+limits | () => headWatch.Trace("dangle+limits")
 Bones | dps: pose | dpsBender.Apply

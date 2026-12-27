@@ -193,7 +193,7 @@ public sealed partial class Plugin {
                 new("kiss: pose", ApplyKiss),
                 new("trace: kiss", () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("pet"); }),
                 new("dangle", () => dangles.ApplyDangle(false, config, balloons)),
-                new("limits", ApplyJointLimits),
+                new("limits", armsHeldBack.Apply),
                 new("tipsy late", standing.PoseLate),
                 new("trace: dangle+limits", () => headWatch.Trace("dangle+limits")),
                 new("dps: pose", dpsBender.Apply),

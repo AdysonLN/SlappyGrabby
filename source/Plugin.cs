@@ -288,6 +288,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly EmoteRecorder emoteRecorder;
     private readonly FaceRecorder faceRecorder;
     private readonly FaceCapture capturedFaces;
+    private readonly ArmsHeldBack armsHeldBack;
     private readonly IdleWearers idleWearers;
     private readonly FaceReasons faceReasons;
     private readonly FaceCaptureWindow faceCaptureWindow;
@@ -538,7 +539,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         freeArms = new FreeArms(crouching.PosedNow, Lowered, StartLowered, RememberLowered, NoteLowered);
         strokeFollow = new StrokeFollow(scene, cumAim, oral, shafts, skinNow,
             (nint actor, int chain, float grip, out Vector3 at, out Vector3 dir, out int used) => handPoser!.StrokeShaftNow(actor, chain, grip, out at, out dir, out used));
-        handReach = new HandReach(mainConfig, scene, holds, kissing, leading, springs, looseChains, ShoulderLimit, JointLimitRoom);
+        armsHeldBack = new ArmsHeldBack(scene, freeArms);
+        handReach = new HandReach(mainConfig, scene, holds, kissing, leading, springs, looseChains);
         handOverlay = new HandOverlay(mainConfig, () => ShowSkin, HandSkin);
         handPoser = new HandPoser(this, holds, holdPoses, looseChains, arms, skinNow, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts,
             handDemo, strokeFollow, handFrame, handReach, handOverlay, null) { Elbows = freeArms };
