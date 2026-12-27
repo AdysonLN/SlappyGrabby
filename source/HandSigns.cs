@@ -14,9 +14,8 @@ namespace GrabbySlappy;
 // Signs add-on exports them). Pairs are sent only which sign and where it's held; their plugin has the shapes.
 internal sealed partial class Signs(Settings config, SignSelection selection, PairEmotes pairEmotes, Fight fight, Holds holds, Scene scene,
     HandPoser handPoser, PlacedHands placedHands, Leaning leaning, Faces faces, PhoneFaces phoneFaces, PhoneCrowd phoneCrowd,
-    Pairs pairs, Signs.Phone phone, Signs.AfterHands after, SignEdits edits, Func<nint, int, bool> leading, Func<nint, bool> BalloonDangles,
+    Pairs pairs, Phone phone, PhoneBodies phoneBodies, Signs.AfterHands after, SignEdits edits, Func<nint, int, bool> leading, Func<nint, bool> BalloonDangles,
     float HandsOffBeyond, Dictionary<nint, PutArm> selfieSignArms) {
-    internal sealed record Phone(Func<bool> Up, Func<nint, int> SideOf, Func<nint, bool> Lowering, Func<nint, bool> CrowdBusy, Func<nint, bool, PhoneShot> ShotFor);
     internal sealed record AfterHands(Func<Body, nint, int, hkQsTransformf, hkQsTransformf> Start,
         Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> Remember, Func<nint, int, bool> Lowered);
 
@@ -51,7 +50,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
 
     /// <summary>Added to your state: the sign you're making and where it's held.</summary>
     internal string SignState() {
-        var onPhone = phone.Up();
+        var onPhone = phone.IsOut;
         if(!onPhone || selection.PhoneSign == 0) {
             var sign = onPhone ? phoneFaces.Sign : selection.Mine;
             if(!config.Enabled || fight.Active || sign.Kind == Gesture.None || SelfActor() is not { } me || !SignAllowed(me.Address, sign.Kind)) return string.Empty;
@@ -75,7 +74,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
     internal unsafe void ApplySigns() {
         using var lent1 = Spare.List(out List<(nint Who, int Sign, SignPlace Place)> wanted);
         if(selection.PhoneSign != 0 && !selection.SignOffered(selection.PhoneSign)) selection.LowerPhoneSign();
-        if(SelfActor() is { } self && phone.Up() && selection.PhoneSign != 0) wanted.Add((self.Address, selection.PhoneSign, PlaceForPose(selection.PhoneSign)));
+        if(SelfActor() is { } self && phone.IsOut && selection.PhoneSign != 0) wanted.Add((self.Address, selection.PhoneSign, PlaceForPose(selection.PhoneSign)));
         foreach(var remote in pairs.All)
             if(remote.Owner != 0 && remote.Phone.PhoneUp && remote.Signs.Sign != 0 && remote.Signs.SignHeld != null && ObjectAlive(remote.Owner))
                 wanted.Add((remote.Owner, remote.Signs.Sign, remote.Signs.SignHeld));
@@ -125,7 +124,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
         var body = HandBody(actor);
         var side = raised?.Side ?? SignSideOf(actor);
         if(!done && ArmBonesOf(body, pose, side) == null) return;
-        var onPhone = actor == SelfActor()?.Address ? phone.Up() : pairs.For(actor)?.Phone.PhoneUp == true;
+        var onPhone = actor == SelfActor()?.Address ? phone.IsOut : pairs.For(actor)?.Phone.PhoneUp == true;
         if(onPhone && side == phone.SideOf(actor)) return;
         var s = SideName[side];
         int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));

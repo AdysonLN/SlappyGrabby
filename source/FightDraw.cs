@@ -88,7 +88,7 @@ internal sealed partial class Fight {
     }
 }
 
-internal sealed class FightWindow(Fight fight, Consents consents, Settings config, Action Save, Func<nint, string> NameOf) {
+internal sealed class FightWindow(Fight fight, Consents consents, Settings config, Action Save, Pairs pairs) {
     private static readonly string[] FightKeyNames = { "1", "2", "3", "4", "5", "F" };
     private static readonly string[][] MoveLines = Array.ConvertAll(FightMoves, static move => move.Name.Split(' '));
     private static readonly string[] BlockLines = { "Block" };
@@ -228,7 +228,7 @@ internal sealed class FightWindow(Fight fight, Consents consents, Settings confi
     /// <summary>A pair's invite waiting: accept (you're in their fight) or deny.</summary>
     private void UpdateFightAsk(double now) {
         if(consents.FightInvitation(now) is not { } remote) return;
-        var name = NameOf(remote.Owner);
+        var name = pairs.NameOf(remote.Owner);
         var message = "wants to fight you.";
         var answer = consents.ConsentPrompt("fight", remote, name, message);
         if(answer == ConsentChoice.Once) {

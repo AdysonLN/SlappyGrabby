@@ -18,7 +18,7 @@ public sealed class UndressPiece {
 //     own character - so it's their Glamourer, their choice, and whoever syncs with them sees it as they do.
 //   - anyone else (NPCs, players who aren't pairs): nothing.
 // What was worn is remembered the first time, and "/slappy redress" puts it all back.
-internal sealed class Undressing(Settings config, SkinNow skinNow, CountStat Count, Func<bool> PutPartsBack) {
+internal sealed class Undressing(Settings config, SkinNow skinNow, StatCounts statCounts, Func<bool> PutPartsBack) {
     // (Glamourer's slots: head 3, body 4, hands 5, legs 7, feet 8)
     private static readonly (int Slot, string Name)[] UndressSlots = { (3, "headwear"), (4, "top"), (5, "gloves"), (7, "legwear"), (8, "shoes") };
     internal static string UndressName(int slot) { foreach(var s in UndressSlots) if(s.Slot == slot) return s.Name; return "clothes"; }
@@ -151,7 +151,7 @@ internal sealed class Undressing(Settings config, SkinNow skinNow, CountStat Cou
             }
             if(!any) { Say($"[Slappy & Grabby] nothing is set to come off with your {UndressName(slot)} (the cog's Undress tab)."); return; }
             if(result == 0) {
-                Count(ref config.StatUndressed);
+                statCounts.Count(ref config.StatUndressed);
                 if(toUnderwear) underwearOn.Add(slot); else underwearOn.Remove(slot);
                 Say(toUnderwear ? $"[Slappy & Grabby] your {UndressName(slot)} came off down to your underwear ({by}) - /slappy redress puts everything back."
                     : $"[Slappy & Grabby] your {UndressName(slot)} came off ({by}) - /slappy redress puts everything back.");
@@ -244,7 +244,7 @@ internal sealed partial class Holds {
 }
 
 internal sealed class UndressControls(Settings config, Keys keys, Holds holds, Undressing undressing, Consents consents,
-    Consents.Participants people, Dictionary<string, RemotePlayer> remotes, Func<bool> inPvPMatch, PartialUndressing parts) {
+    Consents.Participants people, Dictionary<string, RemotePlayer> remotes, PartialUndressing parts) {
     private const int UndressRedress = 99;    // (sent in the slot's place: not a piece off - everything back on)
     private int undressCount;                 // (sent: a new one is a new ask)
     private string undressTo = string.Empty;  // whose (their character's hash)
@@ -252,7 +252,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
 
     /// <summary>Every frame: the undress key.</summary>
     internal void UpdateUndressKey() {
-        if(!keys.Pressed(KeyList.Undress) || !config.Enabled || inPvPMatch() || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
+        if(!keys.Pressed(KeyList.Undress) || !config.Enabled || InPvPMatch || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
         if(Objects.LocalPlayer is not { } self) return;
         var last = holds.LastPlaced();
         if(last == null) { Say("[Slappy & Grabby] put a hand where the clothes should come off first."); return; }
@@ -328,7 +328,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
         if(!isNew || !(UndressSlotKnown(slot) || slot == UndressRedress) || to.Length == 0 || to != Presence.MyIdent()) return;
         undressing.ForgetOthersClothes();
         if(slot == UndressRedress && !undressing.HasOutfit && !parts.AnyOff) return;   // (nothing was taken off)
-        if(!config.Enabled || SelfLalafell || inPvPMatch()) return;
+        if(!config.Enabled || SelfLalafell || InPvPMatch) return;
         if((DateTime.UtcNow - remote.Undress.UndressAskedAt).TotalSeconds < 1) return;   // (not a stream of them)
         remote.Undress.UndressAskedAt = DateTime.UtcNow;
         remote.Undress.UndressWanted = slot;

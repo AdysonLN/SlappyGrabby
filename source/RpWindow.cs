@@ -203,7 +203,7 @@ internal sealed partial class PropDoings {
                 if(Said.Length == 0) Say("Your other hand is busy.");
                 return hand;
             case Use.TakeOut or Use.TakeOff: {
-                var phone = others.PhoneUp() ? others.PhoneSide() : -1;
+                var phone = others.Phone.IsOut ? others.Phone.HandSide : -1;
                 var free = props.Held(me.Address, 1) == null && phone != 1 ? 1 : props.Held(me.Address, 0) == null && phone != 0 ? 0 : -1;
                 if(free < 0) { Say("Both hands are full."); return hand; }
                 RpDo(held, use, 0, free);

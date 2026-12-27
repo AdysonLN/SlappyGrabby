@@ -93,7 +93,7 @@ internal sealed partial class Tumbling {
     /// <summary>Whom a pair's throw hits and how, if that one's fine with being touched by them.</summary>
     private (nint Who, TumbleRun.Met? How) RpHitsWhom(RpItem item, string? said) {
         if(said == null || said.Length <= TumbleWords.Hit || !TumbleWords.ReadHit(said.AsSpan(0, TumbleWords.Hit), out var how)) return default;
-        if(!byIdent.TryGetValue(said[TumbleWords.Hit..], out var who) || !ObjectAlive(who) || !consent.MayHit(who, from: (item.From, (nint)item.P.Owner))) return default;
+        if(!pairs.ByIdent.TryGetValue(said[TumbleWords.Hit..], out var who) || !ObjectAlive(who) || !consent.MayHit(who, from: (item.From, (nint)item.P.Owner))) return default;
         return (who, how);
     }
 

@@ -540,7 +540,7 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
 
 // The kisses on screen, including the ones still easing out.
 internal sealed class Kissing(Settings config, Scene scene, Holds holds, Crouching crouching, Leaning leaning, Stances stances,
-    SkinNow skinNow, KissBones bones, Pairs pairs, CountStat countStat) {
+    SkinNow skinNow, KissBones bones, Pairs pairs, StatCounts statCounts) {
     internal const float ShownWithin = 16f;   // (others' kisses: shown this far from the camera, m)
 
     // (the kisses' sounds: which lot - picked in the little window that's up while kissing's on; 0: none)
@@ -594,8 +594,8 @@ internal sealed class Kissing(Settings config, Scene scene, Holds holds, Crouchi
                     kissSound[who] = (true, held, default);
                     // (a kiss that landed: counted - yours given, or one on you)
                     if(holds.ActingNow.Self is { } me) {
-                        if(who == me.Address) countStat(ref config.StatKissesGiven);
-                        else if(to.Target == me.Address) countStat(ref config.StatKissesTaken);
+                        if(who == me.Address) statCounts.Count(ref config.StatKissesGiven);
+                        else if(to.Target == me.Address) statCounts.Count(ref config.StatKissesTaken);
                     }
                 }
                 // (held on: a wet one every second - whatever's picked for the one as the lips come off; no sound picked: none)

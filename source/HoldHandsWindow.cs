@@ -264,7 +264,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
 // Holding hands: a small window like the carry one - who, the ways of holding them (both hands one of them), where they
 // stand (left / right, forward / back of you), and let go. Opens as the hands join; gone once nobody's hand is held.
 internal sealed class HoldHandsWindow(Holds holds, HandInHand handInHand, HoldPoses holdPoses, Leading leading,
-    Func<nint, string> nameOf, Action save)
+    Pairs pairs, Action save)
     : ZoomWindow("Holding hands###GrabbySlappyHoldHands", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     private nint holdWindowFor;   // (who it was opened for: a new partner opens it again)
     private int dragFrom = -1;
@@ -309,7 +309,7 @@ internal sealed class HoldHandsWindow(Holds holds, HandInHand handInHand, HoldPo
                 // (over each: the way you hold that one's hand)
                 if(who != 0) ImGui.TextUnformatted(holds.FacingPair(self.Address, who) ? HoldName(holdPoses.KindFor(self.Address, who, true), true) : HoldName(holdPoses.KindFor(self.Address, who, false), false));
                 else ImGui.TextDisabled(" ");
-                var label = $"{(who != 0 ? nameOf(who) : "-")}##holdslot{side}";
+                var label = $"{(who != 0 ? pairs.NameOf(who) : "-")}##holdslot{side}";
                 if(who == 0) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.2f, 0.35f));
                 if(dragFrom == side) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.25f, 0.45f, 0.75f, 0.9f));
                 var clicked = ImGui.Button(label, new Vector2(who != 0 ? width - height - 3 * scale : width, height));

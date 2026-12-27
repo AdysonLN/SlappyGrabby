@@ -4,14 +4,12 @@ using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy;
 
-internal delegate void CountStat(ref int stat);
-
 // Hugging your target (/slappy hug, the Hug tile): from wherever you stand, both your hands go round them - onto their
 // back from in front or the side, round their waist from behind. It's two hands resting on their skin (as clicking
 // does), so the arms wrap round them, you lean / crouch in to reach and pairs see it through sync as any touch.
 // One-sided: they hug you back with their own /slappy hug. Again (or another target): let go.
 internal sealed class Hugging(Settings config, Holds holds, Companions companions, Names names,
-    Pairs pairs, Func<IGameObject, bool> allowed, Func<bool> inPvPMatch, CountStat count) {
+    Pairs pairs, Func<IGameObject, bool> allowed, StatCounts statCounts) {
     private const float HugWithin = 1.1f;   // (metres between the two of you, at size 1)
     private nint hugOn;                     // (who's hugged - 0: nobody)
     private nint hugPending;                // (their skin still being read: the hands go once it is)
@@ -31,7 +29,7 @@ internal sealed class Hugging(Settings config, Holds holds, Companions companion
         if(onMe && !remote.Hug.HuggingMe && (now - remote.Hug.HugCountedAt).TotalSeconds > 5 && remote.Owner != 0 && ObjectAlive(remote.Owner) && holds.ActingNow.Self is { } me &&
            Root(me.Address, out var meAt, out _, out _) && Root(remote.Owner, out var theyAt, out _, out _) && Vector3.Distance(meAt, theyAt) < 3) {
             remote.Hug.HugCountedAt = now;
-            count(ref config.StatHugsTaken);
+            statCounts.Count(ref config.StatHugsTaken);
         }
         remote.Hug.HuggingMe = onMe;
     }
@@ -40,7 +38,7 @@ internal sealed class Hugging(Settings config, Holds holds, Companions companion
         if(hugOn != 0 || hugPending != 0) { End(); return; }
         if(Objects.LocalPlayer is not { } self) return;
         if(!config.Enabled) { Say("[Slappy & Grabby] the plugin's turned off."); return; }
-        if(inPvPMatch() || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
+        if(InPvPMatch || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
         if(Targets.Target is not { } target || target.Address == self.Address) { Say("[Slappy & Grabby] target someone right by you to hug them."); return; }
         if(!allowed(target) || companions.HiddenForClone(target.Address)) { Say("[Slappy & Grabby] you can't hug them."); return; }
         if(!HugNear(self.Address, target.Address)) { Say("[Slappy & Grabby] get right by them to hug them."); return; }
@@ -143,7 +141,7 @@ internal sealed class Hugging(Settings config, Holds holds, Companions companion
         if(picked[0] < 0 || picked[1] < 0) return false;
         holds.TakeHug(who, cloud, picked, myAt, theirAt, theirTurn, theirScale);
         hugOn = who;
-        count(ref config.StatHugsGiven);
+        statCounts.Count(ref config.StatHugsGiven);
         Log.Event("hug", $"{names.Who(who)}: {(behind ? "from behind" : "face on")}, {(waist ? "waist" : "upper back")} - skin {picked[0]} / {picked[1]}");
         return true;
     }

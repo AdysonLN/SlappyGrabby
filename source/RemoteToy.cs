@@ -73,11 +73,10 @@ internal sealed class ToyRun {
 // levels, the button - not the level itself every frame.
 internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTests, Companions companions, Holds holds, TestToy testToy,
     HoleSpots holeSpots, MeasuredSpots measuredSpots, BreastShape breastShape, Names names, Pairs pairs,
-    PairRoster roster, ToyRemote.Permissions consent, ToyRemote.Phone phone,
-    HandGrips handGrips, HandGrabs handGrabs, HandPreview.FindSkinTarget skinTarget, Func<bool> noFollowHere, Action save) {
+    PairRoster roster, ToyRemote.Permissions consent, Phone phone,
+    HandGrips handGrips, HandGrabs handGrabs, HandPreview.FindSkinTarget skinTarget, Action save) {
     internal sealed record Permissions(Func<string, bool> Accepted, Action<string> EndFor, Action Expire, Action Clear,
         Func<string, Dictionary<string, RemoteToySide>, string> Request);
-    internal sealed record Phone(Func<bool> Up, Action TakeOut, Action PutAway, Func<nint, int> SideOf);
 
     internal static readonly string[] RemotePatternNames = { "Steady", "Pulse", "Wave", "Escalate", "Tease", "Heartbeat" };
     private const double RemoteAskSeconds = 40, RemoteGraceSeconds = 6;
@@ -168,7 +167,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
     internal void RemoteStart() {
         if(Objects.LocalPlayer is not { } self) return;
         if(!config.DpsOn) { config.DpsOn = true; save(); }   // (used: on)
-        if(noFollowHere() || Client.IsGPosing) { Say("[Slappy & Grabby] not in a duty, PvP or GPose."); return; }
+        if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] not in a duty, PvP or GPose."); return; }
         if(SelfLalafell) return;
         var (who, _) = RemoteTargetNow();
         if(who == 0 || DrawnLalafell(who)) return;
@@ -190,7 +189,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         if(to.Length == 0) Say($"[Slappy & Grabby] remote on {(who == self.Address ? "your own toys" : "your test copy's toys")}. /slappy remote stop ends it.");
         else Say($"[Slappy & Grabby] asking {pairs.NameOf(who)} for their toys' remote...");
         // (the phone in your hand while it's on - a remote's screen on it)
-        if(config.RemoteToyPhone) phone.TakeOut();
+        if(config.RemoteToyPhone) phone.TakeOut(forRemote: true);
     }
 
     internal void Stop(string? why) {
@@ -199,7 +198,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
             Say(s.To.Length == 0 ? $"[Slappy & Grabby] remote {why}" : $"[Slappy & Grabby] remote on {pairs.NameOf(s.Target)}'s toys {why}");
         remoteSession = null;
         remoteBurst = false;
-        phone.PutAway();
+        phone.PutRemoteAway();
     }
 
     /// <summary>Your remote's on, and taken (yours, your copy's - or they've said yes).</summary>
@@ -288,7 +287,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         foreach(var uid in remoteToySides.Keys) if(!pairs.ByCode.ContainsKey(uid)) remoteToySides.Remove(uid);
         consent.Expire();
         var self = Objects.LocalPlayer;
-        var off = self == null || !config.DpsOn || noFollowHere() || Client.IsGPosing || SelfLalafell;
+        var off = self == null || !config.DpsOn || NoFollowHere || Client.IsGPosing || SelfLalafell;
         if(off) {
             if(remoteSession != null) Stop(self == null ? null : "stopped.");
             Forget();
@@ -432,7 +431,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         var most = allowed ? run!.Most : 0f;
         if(holding) {
             if(most < 0.2f) { if(remoteQuietSince < 0) remoteQuietSince = now; } else remoteQuietSince = -1;
-            var phoneInIt = phone.Up() && SelfActor() is { } holder && phone.SideOf(holder.Address) == remoteHoldSide;   // (the phone come out into that hand)
+            var phoneInIt = phone.IsOut && SelfActor() is { } holder && phone.SideOf(holder.Address) == remoteHoldSide;   // (the phone come out into that hand)
             if(!allowed || phoneInIt || (remoteQuietSince >= 0 && now - remoteQuietSince > 1.5)) {
                 remoteHold!.LetGo(HandRelease.GrabEnded);
                 remoteHold = null; remoteHoldSide = -1; remoteQuietSince = -1; remoteStrongSince = -1;
@@ -446,7 +445,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         var strongest = 0;
         for(var i = 1; i < RemoteToyCount; i++) if(run!.Felt[i] > run.Felt[strongest]) strongest = i;
         if(SelfActor() is not { } me) return;
-        var phoneHand = phone.Up() ? phone.SideOf(me.Address) : -1;   // (the phone's in that one: not that hand)
+        var phoneHand = phone.IsOut ? phone.SideOf(me.Address) : -1;   // (the phone's in that one: not that hand)
         bool Free(int s) => s != phoneHand && hands[s] is not { Releasing: false };
         var side = Free(1) ? 1 : Free(0) ? 0 : -1;
         if(side < 0) return;

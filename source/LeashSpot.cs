@@ -292,7 +292,7 @@ internal sealed partial class LeashMouse {
                 Leashes.WheelClip(line, io.MouseWheel);
                 cameraZoom.Turned();
             }
-            var label = $"{NameOf(line.Actor)}'s clip: {line.SpotOut * 100:0} cm out  (Ctrl + wheel)";
+            var label = $"{pairs.NameOf(line.Actor)}'s clip: {line.SpotOut * 100:0} cm out  (Ctrl + wheel)";
             var labelAt = mouse + new Vector2(16, -18) * UiScale;
             ImGui.GetForegroundDrawList().AddText(labelAt + new Vector2(1, 1), 0xE0000000, label);
             ImGui.GetForegroundDrawList().AddText(labelAt, 0xFFFFFFFF, label);

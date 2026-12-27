@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // your pairs with your hands, and theirs need Touch on for you, as any grab does.
 internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Scene scene, Holds holds, BreastShape shape, HandGrips grips, HandGrabs handGrabs, Springs springs,
     PropDoings propDoings, Jets jets, Climaxes climaxes, Sequence sequence, GrabbedBreasts grabbed, Names names, DpsActors dpsActors,
-    Pairs pairs, Func<nint, bool> playerRefused, GrabTits.Permissions consents, Action Save, Func<bool> notHere, DevKey devKey) {
+    Pairs pairs, Func<nint, bool> playerRefused, GrabTits.Permissions consents, Action Save, DevKey devKey) {
     internal sealed record Permissions(Func<nint, bool> TouchRefused, Func<RemotePlayer, bool> DpsOkFrom, Func<string, bool> PairTouchAllowed);
 
     private nint grabTitsOf;          // whose breasts (0: not grabbing)
@@ -44,7 +44,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
     internal void ToggleGrabTits() {
         if(grabTitsOf != 0) { StopGrabTits("let go."); return; }
         if(Objects.LocalPlayer is not { } self || SelfActor() is not { } me) return;
-        if(!config.Enabled || !config.UseHands || SelfLalafell || notHere() || Client.IsGPosing) { Say("[Slappy & Grabby] not now."); return; }
+        if(!config.Enabled || !config.UseHands || SelfLalafell || NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] not now."); return; }
         if(!config.DpsOn) { config.DpsOn = true; Save(); }   // (used: on)
         var target = Targets.Target?.Address ?? 0;
         var who = target == 0 || target == self.Address || target == me.Address ? me.Address : target;

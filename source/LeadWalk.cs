@@ -1298,7 +1298,7 @@ internal sealed partial class Following {
     internal unsafe void UpdateBeingLed() {
         var self = Objects.LocalPlayer;
         // (walking with them by the game's movement input instead: no /follow)
-        if(self == null || !config.FollowWhenLed || Client.IsGPosing || input.NoFollowHere() || VanillaFollowOn || (config.WalkWithPair && walker.IsOn)) { leadFrom.Clear(); followingLeader = 0; if(self != null && (!config.WalkWithPair || !walker.IsOn)) PutTargetBack(); return; }
+        if(self == null || !config.FollowWhenLed || Client.IsGPosing || NoFollowHere || VanillaFollowOn || (config.WalkWithPair && walker.IsOn)) { leadFrom.Clear(); followingLeader = 0; if(self != null && (!config.WalkWithPair || !walker.IsOn)) PutTargetBack(); return; }
         var stillHeld = false;
         foreach(var (uid, remote) in remotes) {
             if(remote.Owner == 0) { leadFrom.Remove(uid); continue; }

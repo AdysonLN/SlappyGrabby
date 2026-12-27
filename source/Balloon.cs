@@ -83,7 +83,7 @@ internal sealed partial class Leashes {
 }
 
 internal sealed class Balloons(Settings config, Leashes leashes, Companions companions,
-    Func<nint, bool> IsPlayer, Balloons.FindHand HandAt) {
+    Pairs pairs, Balloons.FindHand HandAt) {
     internal delegate bool FindHand(nint holder, int side, out Vector3 hand);
 
     private sealed class BalloonFloat {
@@ -172,7 +172,7 @@ internal sealed class Balloons(Settings config, Leashes leashes, Companions comp
             else if(leashes.OnAnyLeash(actor)) balloonAway.Remove(actor);
             else if(Client.IsGPosing) balloonAway.Remove(actor);   // (GPose: nobody floats off - back down)
             else if(b.Weight > 0.25f || balloonAway.ContainsKey(actor)) {
-                if(!balloonAway.TryGetValue(actor, out var aw)) balloonAway[actor] = aw = (now, standAt, !IsPlayer(actor));
+                if(!balloonAway.TryGetValue(actor, out var aw)) balloonAway[actor] = aw = (now, standAt, !pairs.IsPlayer(actor));
                 var timeUp = now - aw.Since > BalloonAwayFor;
                 var moved = !aw.Npc && Vector3.Distance(standAt, aw.RealAt) > 0.3f;   // (a player who walks off: back to where they really are)
                 if(timeUp || moved) {

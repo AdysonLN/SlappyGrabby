@@ -92,11 +92,10 @@ internal sealed partial class PropExchanges {
 // whatever it's held to. What's theirs stays theirs to say: whoever takes a thing has it from then on, on every screen the same way as with
 // what's put down (a count, RpPlaced.cs); a smoke burns once its owner's screen says so; a glass is as full as its owner has it.
 internal sealed partial class PropSharing(Settings config, IPropConsent consent, Props props, PropHands propHands, PropDoings propDoings, PropWaits propWaits,
-    PropOwners owners, Scene activity, Faces faces, Companions companions, Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
-    Func<nint, string> NameOf, Leans leans, Func<string, string> RpSmokeOf) {
+    PropOwners owners, Scene activity, Faces faces, Companions companions, Pairs pairs, Leans leans, Func<string, string> RpSmokeOf) {
     internal const float RpNearThem = 3.4f;                 // (metres between two of you: further off nothing's offered)
 
-    internal string RpFirstName(nint who) => NameOf(who).Split(' ')[0];
+    internal string RpFirstName(nint who) => pairs.NameOf(who).Split(' ')[0];
 
     // ---- who there is
     /// <summary>Somebody with the plugin, there and awake: things can be given to them.</summary>
@@ -118,7 +117,7 @@ internal sealed partial class PropSharing(Settings config, IPropConsent consent,
         var all = new List<(RemotePlayer Of, float Far)>();
         if(SelfActor() is not { } me || !Root(me.Address, out var here, out var turned, out _)) return new();
         var ahead = Vector3.Transform(Vector3.UnitZ, turned);
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             if(!RpCanWith(remote.Owner) || remote.Owner == me.Address || !Root(remote.Owner, out var there, out _, out _)) continue;
             var off = (there - here) with { Y = 0 };
             if(off.Length() > RpNearThem || MathF.Abs(there.Y - here.Y) > 1.6f) continue;
@@ -136,7 +135,7 @@ internal sealed partial class PropSharing(Settings config, IPropConsent consent,
         var on = Targets?.Target?.Address ?? 0;
         if(on == 0) return null;
         if(companions.PairOfCopy(on) is var real and not 0) on = real;
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             if(remote.Owner != on || on == 0) continue;
             var near = SelfActor() is { } me && Root(me.Address, out var here, out _, out _) && Root(on, out var there, out _, out _) && ((there - here) with { Y = 0 }).Length() <= RpNearThem && MathF.Abs(there.Y - here.Y) <= 1.6f;
             return (on, RpFirstName(on), !RpCanWith(on) ? "They can't take it now." : near ? string.Empty : "Step closer to them.");
@@ -403,7 +402,7 @@ internal sealed partial class PropSharing {
     }
 
     /// <summary>Whom something's done with - known to the scene from then on.</summary>
-    internal nint RpWhoIs(string ident, Use use) => use is Use.HandOver or Use.LightFor or Use.Feed && ident.Length > 0 && byIdent.TryGetValue(ident, out var who) && who != 0 && propHands.RpTrack(who) ? who : 0;
+    internal nint RpWhoIs(string ident, Use use) => use is Use.HandOver or Use.LightFor or Use.Feed && ident.Length > 0 && pairs.ByIdent.TryGetValue(ident, out var who) && who != 0 && propHands.RpTrack(who) ? who : 0;
 
     /// <summary>(The UI, every frame.)</summary>
     internal void RpSharingStep(float dt) {
@@ -415,7 +414,7 @@ internal sealed partial class PropSharing {
         RpFlameNear(scene, me.Address, now);
         RpFedStep(scene, me.Address);
         // a pair's hand on its way to something that's held out - or: not now
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             if(remote.Props.RpShares is not { } says) { remote.Props.RpSharesAt = 0; continue; }
             if(!RpCanWith(remote.Owner) || owners.RpByKey(says.Key) is not (not 0 and var id)) continue;
             if(says.What == 2) {

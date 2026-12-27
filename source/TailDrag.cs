@@ -60,7 +60,7 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
     private void Start(IPlayerCharacter self, nint who) {
         if(tailDrag != null) { Say($"[Slappy & Grabby] you're dragging {tailDrag.Name} by the tail already - let go of them first (/slappy tail on them)."); return; }
         if(!config.Enabled) { Say("[Slappy & Grabby] the plugin is off."); return; }
-        if(people.NoFollowHere() || Client.IsGPosing) { Say("[Slappy & Grabby] no dragging by the tail in a duty, PvP or GPose."); return; }
+        if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] no dragging by the tail in a duty, PvP or GPose."); return; }
         if(people.SelfRiding()) { Say("[Slappy & Grabby] not from a mount."); return; }
         // (carrying, or asked to - your arms are the carry's - or carried; them on your leash, you on theirs: not this as well)
         if(carrying.CarryCount > 0) { Say("[Slappy & Grabby] not while you carry someone (or have asked to) - put them down first."); return; }
@@ -153,7 +153,7 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
             return;
         }
         if(Objects.LocalPlayer is not { } self) { Stop(string.Empty); return; }
-        if(!config.Enabled || people.NoFollowHere()) { Stop("let go of their tail."); return; }
+        if(!config.Enabled || NoFollowHere) { Stop("let go of their tail."); return; }
         if(carrying.CarryingNow) { Stop("you carry someone now - you let go of their tail."); return; }
         var now = clock.Elapsed.TotalSeconds;
         if(Root(self.Address, out var here, out _, out _) && Root(hold.Actor, out var there, out _, out _)) {

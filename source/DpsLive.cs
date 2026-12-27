@@ -42,7 +42,7 @@ internal sealed partial class Consents {
 internal sealed partial class DpsCommands {
     internal string? DpsLiveUnavailable() {
         if(!config.Enabled || !config.DpsOn) return "it's switched off in Slappy & Grabby.";
-        if(noFollowHere() || Client.IsGPosing) return "not in a duty, PvP or GPose.";
+        if(NoFollowHere || Client.IsGPosing) return "not in a duty, PvP or GPose.";
         return null;
     }
 

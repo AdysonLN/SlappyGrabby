@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // held. Only from someone with milk on (any of their Liquids' milk ticks): yours and your actors' here - a pair's by
 // their own plugin, asked by what's sent with your hands; everyone near sees it (sent with the liquids).
 internal sealed class MilkKey(Settings config, Keys keys, ActorSettings actorSettings, Holds holds, Springs springs, Jets jets,
-    Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent, Func<nint, string> IdentOf) {
+    Pairs pairs) {
     private const float MilkHandSqueeze = 0.6f;   // (how much harder than a grab's own squeeze, at the most)
 
     // (whose breasts your hands milk now, and which: 1 their left, 2 their right - the UI's, read by the bone update)
@@ -66,7 +66,7 @@ internal sealed class MilkKey(Settings config, Keys keys, ActorSettings actorSet
         if(list.Length == 0 || SelfActor() is not { } me) return string.Empty;
         var text = new System.Text.StringBuilder();
         foreach(var (on, sides) in list) {
-            var to = on == me.Address ? "self" : IdentOf(on);
+            var to = on == me.Address ? "self" : pairs.IdentOf(on);
             if(to.Length == 0) continue;
             text.Append(text.Length == 0 ? ",\"mk\":[" : ",").Append("[\"").Append(to).Append("\",").Append(sides & 3).Append(']');
         }
@@ -95,11 +95,11 @@ internal sealed class MilkKey(Settings config, Keys keys, ActorSettings actorSet
         }
         // (a pair's hands on yours)
         if(me != 0 && !SelfLalafell && MilkOnFor(config))
-            foreach(var remote in remotes.Values) {
+            foreach(var remote in pairs.All) {
                 // (milked by a pair: only with DPS allowed with them)
                 if(remote.Owner == 0 || remote.Liquids.MilkHands.Length == 0 || !remote.Consent.DpsOkNow) continue;
                 foreach(var (to, sides) in remote.Liquids.MilkHands)
-                    if(to != "self" && byIdent.TryGetValue(to, out var found) && found == me) jets.MilkByHand(0, sides);
+                    if(to != "self" && pairs.ByIdent.TryGetValue(to, out var found) && found == me) jets.MilkByHand(0, sides);
             }
     }
 }

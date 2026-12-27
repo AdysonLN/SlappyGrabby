@@ -17,8 +17,6 @@ internal sealed class CumGroup(Settings mine, Pairs pairs, CumGroup.Needs needs)
         internal required Func<nint, bool> Refused { get; init; }
         /// <summary>You have it on for them.</summary>
         internal required Func<string, bool> Allowed { get; init; }
-        /// <summary>In a duty.</summary>
-        internal required Func<bool> NotHere { get; init; }
     }
 
     private const float Within = 30f;
@@ -34,7 +32,7 @@ internal sealed class CumGroup(Settings mine, Pairs pairs, CumGroup.Needs needs)
 
     /// <summary>Your target into the group - or out of it again.</summary>
     internal void Toggle() {
-        if(SelfLalafell || needs.NotHere()) { Say("[Slappy & Grabby] not here."); return; }
+        if(SelfLalafell || NoFollowHere) { Say("[Slappy & Grabby] not here."); return; }
         if(Targets.Target is not { } target || pairs.For(target.Address) is not { } remote || remote.Owner == 0) { Say("[Slappy & Grabby] target a pair first."); return; }
         if(DrawnLalafell(remote.Owner)) return;
         var ident = pairs.IdentOf(remote.Owner);

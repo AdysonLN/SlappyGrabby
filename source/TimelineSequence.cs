@@ -11,10 +11,7 @@ namespace GrabbySlappy;
 // receiver's spasms fired with it); then slid to the shallowest frame to rest - barely rocking - and back at it.
 // Everything you and the partner play goes by it together, so the two stay in step. On your screen only.
 internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder timeline, SharedClimax sharedClimax, Climaxes climaxes,
-    DpsSpeeds dpsSpeeds, DpsSounds dpsSounds, Faces faces, Voices voices, PenisModes penisModes, Sequence.Inputs inputs) {
-    internal sealed record Inputs(Func<nint, bool> SpeedByIpc, Func<nint, float?> AnimPaceOf, Func<nint, bool> LocalOne,
-        Func<nint, nint, int, bool> HandFingers, Func<nint, bool?> Fingered, Action CountClimax, Func<bool> IsDev, Action<double> CaptureStart);
-
+    DpsSpeeds dpsSpeeds, DpsSounds dpsSounds, Faces faces, Voices voices, PenisModes penisModes, AnimationSync animationSync, DpsFingers dpsFingers, StatCounts statCounts, DevKey devKey, Func<nint, bool> localOne, Action<double> captureStart) {
     private sealed class SeqPart {
         public required string Name { get; init; }
         public required double Length { get; init; }
@@ -82,7 +79,7 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
     internal void SequenceStart(nint by = 0, bool watch = false) {
         if(SequenceOn) SequenceStop();
         sharedClimax.Begin(by);
-        if(by == 0) inputs.CountClimax();   // (the big heart's climax: one for the stats)
+        if(by == 0) statCounts.CountClimax();   // (the big heart's climax: one for the stats)
         timeline.Stop();
         seqBase = watch ? dpsSpeeds.Watched(by) : dpsSpeeds.Base(config);
         var start = clock.Elapsed.TotalSeconds;
@@ -91,7 +88,7 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         current = new(start, -1, start, lead, watched, timeline.TimelineActors(lead, watched).AsReadOnly(), 0, null, seqFrame);
         seqSpeeds.Clear();
         var total = Duration;
-        if(inputs.IsDev() && LoggingOn) inputs.CaptureStart(total + 2);   // (the dev's, logging on: every frame of it written down - to see what went wrong)
+        if(devKey.IsDev() && LoggingOn) captureStart(total + 2);   // (the dev's, logging on: every frame of it written down - to see what went wrong)
     }
 
     internal void SequenceStop() {
@@ -113,7 +110,7 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
     internal void SequenceReleaseTimed(IEnumerable<nint> animHeld, IReadOnlyList<(nint Giver, nint Receiver, int Hole)> posed) {
         if(seqSpeeds.Count == 0) return;
         foreach(var actor in posed.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
-            if(!inputs.SpeedByIpc(actor)) continue;
+            if(!animationSync.HoldsSpeed(actor)) continue;
             foreach(var (pointer, saved) in seqSpeeds)
                 if(saved.Actor == actor) Release(pointer, saved);
         }
@@ -270,8 +267,8 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         // they came apart from the head held at another time)
         var controls = new List<(nint At, float? Pace)>();   // (Pace: the rate the other plugin has it at, if it does)
         foreach(var actor in group) {
-            if(inputs.SpeedByIpc(actor)) continue;   // (its playing's the other plugin's: it comes, at that speed)
-            var rate = inputs.AnimPaceOf(actor);
+            if(animationSync.HoldsSpeed(actor)) continue;   // (its playing's the other plugin's: it comes, at that speed)
+            var rate = animationSync.AnimPaceOf(actor);
             if(TimelineBase(actor, out _, out var leadLength) == null) continue;
             foreach(var pointer in AnimationControls(actor)) {
                 var c = (hkaDefaultAnimationControl*)pointer;
@@ -300,7 +297,7 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         seqGivers.Clear();
         seqTakers.Clear();
         foreach(var (from, on, which, _) in scene.Dps) {
-            var reversed = climaxes.OralLicked(from, on, which) || inputs.HandFingers(from, on, which);
+            var reversed = climaxes.OralLicked(from, on, which) || dpsFingers.HandFingers(from, on, which);
             var (giver, taker) = reversed ? (on, from) : (from, on);
             if(group.Contains(giver)) seqGivers.Add(giver);
             if(group.Contains(taker)) seqTakers.Add(taker);
@@ -347,9 +344,9 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         {
             var cameHere = new HashSet<nint>();
             foreach(var (from, on, which, _) in scene.Dps) {
-                if(!inputs.LocalOne(from) || (on != me && !inputs.LocalOne(on)) || !cameHere.Add(from)) continue;
-                if(climaxes.OralLicked(from, on, which) || inputs.HandFingers(from, on, which)) climaxes.StartOtherReceiver(from);
-                if(!climaxes.OralLicked(from, on, which) && inputs.Fingered(from) != true) climaxes.StartOther(from, !DpsLink.Hand(which) && which != DpsLink.Tits);
+                if(!localOne(from) || (on != me && !localOne(on)) || !cameHere.Add(from)) continue;
+                if(climaxes.OralLicked(from, on, which) || dpsFingers.HandFingers(from, on, which)) climaxes.StartOtherReceiver(from);
+                if(!climaxes.OralLicked(from, on, which) && dpsFingers.Fingered(from) != true) climaxes.StartOther(from, !DpsLink.Hand(which) && which != DpsLink.Tits);
             }
         }
         climaxes.GposeGroupClimax(me);   // (GPose: the posed actors come too)

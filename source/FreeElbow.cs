@@ -102,9 +102,7 @@ internal sealed partial class Grabbing {
 }
 
 // The hands start from the swung arm. Joint limits spare it only while its joints are as we left them.
-internal sealed class FreeArms(Func<nint, HashSet<int>?> crouchedNow, Func<nint, int, bool> Lowered,
-    Func<Body, nint, int, hkQsTransformf, hkQsTransformf> StartLowered,
-    Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberLowered, Action<nint, HashSet<int>> NoteLowered) {
+internal sealed class FreeArms(Func<nint, HashSet<int>?> crouchedNow) {
     private sealed class FreeArm {
         public float Shown;                    // (degrees outward: as drawn)
         public ElbowRoom Room;

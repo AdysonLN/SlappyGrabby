@@ -303,7 +303,7 @@ internal sealed partial class KnownCodes {
             return string.Empty;
         }
         // (only one around you, or known as theirs: made-up ones don't fill this)
-        if(byIdent.ContainsKey(ident) || pin?.Uid == uid) {
+        if(pairs.ByIdent.ContainsKey(ident) || pin?.Uid == uid) {
             if(pinActive.Count > 3000) pinActive.Clear();
             pinActive[ident] = (uid, now);
         }
@@ -314,7 +314,7 @@ internal sealed partial class KnownCodes {
     /// <summary>A character written down as this code's: only one really around you - a made-up one never is - and only so
     /// many new ones a code (else one pair could fill the list, and push the real ones out).</summary>
     private void PinHere(string uid, string ident) {
-        if(ident.Length == 0 || !byIdent.ContainsKey(ident)) return;
+        if(ident.Length == 0 || !pairs.ByIdent.ContainsKey(ident)) return;
         var now = DateTime.UtcNow;
         var known = mainConfig.CodePins.TryGetValue(ident, out var pin) && pin.Uid == uid;
         if(known && (now - pin!.Seen).TotalDays <= 1) return;

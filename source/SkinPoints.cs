@@ -319,7 +319,7 @@ internal sealed partial class Grabbing {
 
 // Picking parts on the body itself, on the points or on the surface (SkinSurfaceGame.cs).
 internal sealed partial class SkinPicker(Settings config, SkinNow skinNow, HandDemo handDemo, Perf perf, Func<float> uiScale,
-    Func<nint, bool> IsPair, Func<nint, bool> HairRefused, SkinPicker.Grab grabbing) {
+    PairRoster roster, Func<nint, bool> HairRefused, SkinPicker.Grab grabbing) {
     // The press and the hand in use can change between two picks in the same frame.
     internal sealed record Grab(Func<int> Hand, Func<IReadOnlyList<nint>> Candidates, Func<nint, bool> SlidesOnSelf,
         Func<nint, int> RestingArms, Func<int, int> ArmsNotThere);
@@ -557,7 +557,7 @@ internal sealed partial class SkinPicker(Settings config, SkinNow skinNow, HandD
             float front;
             using(perf.Time("pick: bones")) front = PickBonesNear(who, cloud, at, turn, scale, mouse, camera, wide + cell * 2, state, projection);
             // (someone else's hands, to hold them: not by their bones' skin - looked at whatever)
-            if((config.UseHands || IsPair(who)) && SelfActor() is { } holder && who != holder.Address) front = 0;
+            if((config.UseHands || roster.IsPair(who)) && SelfActor() is { } holder && who != holder.Address) front = 0;
             if(front == float.MaxValue) continue;
             pickBodies.Add((who, cloud, at, turn, scale, front, state, surface));
             RequestSurface(who);   // (only the bodies near the mouse: their surface, built if it isn't there)

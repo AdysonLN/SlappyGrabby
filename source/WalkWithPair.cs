@@ -31,10 +31,7 @@ internal sealed class LeadInfo {
 // Any key or stick of yours takes over at once (and for a couple of seconds after).
 internal sealed partial class Following(Settings config, Walker walker, Holds holds, HoldHandsKey holdHandsKey,
     Leading leading, Leading.People people, Companions companions, Carrying carrying, Leashes leashes,
-    Grabbing grabbing, Names names, Dictionary<string, RemotePlayer> remotes, Consents consents, LetGoOfAll letGo, Following.Input input) {
-    internal delegate void CountStat(ref int stat);
-    internal sealed record Input(Func<bool> IsDev, Func<bool> NoFollowHere, CountStat Count, Action SaveStats);
-
+    Grabbing grabbing, Names names, Dictionary<string, RemotePlayer> remotes, Consents consents, LetGoOfAll letGo, DevKey devKey, StatCounts statCounts, Action saveStats) {
     private Holds.Slots hands => holds.ActingNow.Hands;
     internal bool Active => followingPair;
     internal nint Owner => followingPair ? followedOwner : 0;
@@ -48,7 +45,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
     internal StandardWhy StandardWhyNow(bool phoneUp, bool fighting) =>
         (Active ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (phoneUp ? StandardWhy.Phone : 0) | (fighting ? StandardWhy.Fight : 0);
 
-    private bool VanillaFollowOn => config.VanillaFollow && input.IsDev();
+    private bool VanillaFollowOn => config.VanillaFollow && devKey.IsDev();
     private bool statOnLeash, statHoldingHand;
     private DateTime notWalkedSince;       // (on a leash or carried, but you can't be walked: since when)
 
@@ -67,13 +64,13 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         }
         walker.CancelIdleJump();
         // (a duty / PvP: nothing walks you anywhere)
-        if(input.NoFollowHere()) {
+        if(NoFollowHere) {
             if(followingPair) Finish("in a duty / PvP");
             WalkWhy("in a duty / PvP - nobody leads you here");
             Go();
             return;
         }
-        if(walker.UpdateClickMove(config.ClickMoveTest && input.IsDev(), out var click, out var clickFace)) { Go(click, clickFace); walker.StuckJump(true); return; }
+        if(walker.UpdateClickMove(config.ClickMoveTest && devKey.IsDev(), out var click, out var clickFace)) { Go(click, clickFace); walker.StuckJump(true); return; }
         if(UpdateGrabApproach(out var goal, out var grabFace)) { Go(goal, grabFace); return; }
         if(!config.WalkWithPair || !walker.IsOn || Client.IsGPosing || SelfRiding() || Objects.LocalPlayer is not { } self) {
             var whyNot = !config.WalkWithPair ? "off in settings" : !walker.IsOn ? "no movement hook" : "gpose / riding / not logged in";
@@ -161,11 +158,11 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         if(!stuck) notWalkedSince = default;
         else if(notWalkedSince == default) notWalkedSince = DateTime.UtcNow;
         var walkedByThem = config.WalkWithPair && (notWalkedSince == default || (DateTime.UtcNow - notWalkedSince).TotalSeconds < 2);
-        var carryLocked = carrying.CarriedBy != 0 && walkedByThem && config.Enabled && !Client.IsGPosing && !input.NoFollowHere();   // (carried: moved by the one carrying you, like on a leash - Carry.cs)
-        if(onAnyLeash && !statOnLeash) input.Count(ref config.StatTimesLeashed);
+        var carryLocked = carrying.CarriedBy != 0 && walkedByThem && config.Enabled && !Client.IsGPosing && !NoFollowHere;   // (carried: moved by the one carrying you, like on a leash - Carry.cs)
+        if(onAnyLeash && !statOnLeash) statCounts.Count(ref config.StatTimesLeashed);
         statOnLeash = onAnyLeash;
-        var leashLocked = onLeash && walkedByThem && config.Enabled && !Client.IsGPosing && !VanillaFollowOn && !input.NoFollowHere();
-        var onTheirLeash = onLeash && config.Enabled && !Client.IsGPosing && !input.NoFollowHere();
+        var leashLocked = onLeash && walkedByThem && config.Enabled && !Client.IsGPosing && !VanillaFollowOn && !NoFollowHere;
+        var onTheirLeash = onLeash && config.Enabled && !Client.IsGPosing && !NoFollowHere;
         return (onTheirLeash, leashLocked, carryLocked);
     }
 
@@ -177,9 +174,9 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
                 if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != holder.Address) holdingHand = true;
         if(Objects.LocalPlayer is { } heldBy)
             foreach(var remote in remotes.Values) if(HoldsMyHand(remote, heldBy.Address)) holdingHand = true;
-        if(holdingHand && !statHoldingHand) input.Count(ref config.StatHandsHeld);
+        if(holdingHand && !statHoldingHand) statCounts.Count(ref config.StatHandsHeld);
         statHoldingHand = holdingHand;
-        input.SaveStats();
+        saveStats();
         if(holdHandsKey.Down) holdingHand = true;   // (the hold hands key held: slow-walking at once)
         if(holdingHand) cammyFreeCam.Off();
         // (a player on your leash: slow-walking too, like holding a hand - only minions / NPCs on it: you can run)

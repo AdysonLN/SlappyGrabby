@@ -63,7 +63,7 @@ internal readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, 
 internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
     CarryPoser poser, Carrying.CarryPeople people, Consents consents, Action Save) {
     internal sealed record CarryPeople(Pairs Pairs, PairRoster Roster, Func<nint, nint> RealOf, Func<nint, bool> IsNpcCopy, Func<nint, nint> LedKey,
-        Func<nint, bool> LocalOne, Func<bool> SelfRiding, Func<bool> NoFollowHere, Func<string?> Dragging);
+        Func<nint, bool> LocalOne, Func<bool> SelfRiding, Func<string?> Dragging);
 
     /// <summary>One you carry (or have asked to).</summary>
     internal sealed class CarryOne {
@@ -161,7 +161,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         if(people.Dragging() is { } dragging) { Say($"[Slappy & Grabby] you're dragging {dragging} by the tail - let go of their tail first (/slappy tail on them)."); return; }
         if(carries.Count >= CarryMost) { Say($"[Slappy & Grabby] you carry {CarryMost} already - put someone down first (/slappy carries)."); return; }
         if(!config.Enabled) { Say("[Slappy & Grabby] the plugin is off."); return; }
-        if(people.NoFollowHere() || Client.IsGPosing) { Say("[Slappy & Grabby] no carrying in a duty, PvP or GPose."); return; }
+        if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] no carrying in a duty, PvP or GPose."); return; }
         if(people.SelfRiding()) { Say("[Slappy & Grabby] not from a mount."); return; }
         if(Root(self.Address, out var here, out _, out _) && Root(who, out var there, out _, out _) && Vector3.Distance(here, there) > CarryPickUpWithin) {
             Say("[Slappy & Grabby] too far away - stand right by them to pick them up.");
