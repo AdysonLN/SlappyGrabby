@@ -223,6 +223,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | DPS | `DpsSession`, `PosedDps`, `DpsCommands`, `DpsFrame` (`Dps.cs`); `DpsPick`, `DpsSync`, `DpsRates`; the windows: `DpsWindow`, `DpsConfigWindow` (`DpsWindows.cs`), `BodyView` |
 | Shafts | `Shafts` (`PenisSoft.cs`), `PenisModes`, `ShaftTips`, `ShaftTipPick`, `MeasuredTips`, `PatHands` |
 | Notes of modes, count of pairs | `StatusNotes`, `ServerInfoBar` |
+| Leading, leashes, balloons | `Leading` (`LeadWalk.cs`, `HandHolding.cs`, `LeadSwap.cs`, `Watchers.cs`, `MountRelease.cs`, `PairBreak.cs`), `LedAnimation`, `PairHolds`; `Leashes`, `LeashCommands`, `LeashYanks`, `LeashReach`, `Balloons` (`Leash.cs`, `LeashGPose.cs`, `LeashWindow.cs`, `Balloon.cs`) |
 | Honorific's page | `HonorificPage` |
 
 What each does is in [architecture.md](architecture.md).
@@ -422,6 +423,8 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `myDps`, `DpsHoleWorld(...)`, `DpsHoleFor(...)` | `dps`: `With`, `Has`, `Count`; `holeSpots`: `World`, `For` | `ae43bfa8`, `633dd928` |
 | `PenisModeOf(who)`, `softStates` | `penisModes.PenisModeOf(who)`; `shafts` is asked for what was drawn | `3a904b3f`, `07002b6e` |
 | `Plugin.inBoneUpdate` | `Skeletons.inBoneUpdate` | `3a904b3f` |
+| `led.ContainsKey(who)`, `led[who]` | `leading.IsLed(who)`, `Leads(who)`, `SpotOf(who)`; to change: `YankStep`, `TurnLedTo`, `ForgetLed` | `f0222efa`, `45ba26fa` |
+| `leashLines`, `leashCarry` | `leashes`: `Snapshot()`, `Count`, `Carrying`, `PutAway`, `TakeOff` | `3ad82ee0`, `7615ed6b` |
 | `KeptFluid.Needs`' five functions, `RemotePlayer.Liquids.KeptIn` | `KeptFluid`'s events; inside `KeptFluidSync` | `922e06fc`, `a9e9055f` |
 | `PassedOut(who)`, `outCold.Contains(who)`; `OutNow`, `outColdMe` | `PassedOut.Is(who)`; `PassedOut.Me` | `43943868` |
 | `OutLetsGo()`: a line in it for what ends as you pass out | A row in `EndsPassedOut` (`Watchers.cs`) | `43943868` |
