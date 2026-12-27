@@ -419,7 +419,7 @@ internal static partial class Program {
         var actor = Headless.Someone("", 2, default);
         Headless.Around(me, actor);
         var skin = Headless.New("SkinCloud", ("Signature", h.Call("Worn", actor.Address)), ("IncludeGhostHand", true), ("Done", true));
-        var elbows = (Array)Headless.Field(skin.GetType(), "GhostElbow")!.GetValue(skin)!;
+        var elbows = (Array)skin.GetType().GetProperty("GhostElbow", Headless.Any)!.GetValue(skin)!;
         elbows.SetValue(Array.CreateInstance(Headless.Kind("GhostHandMesh")!, 1), 1);
         ((IDictionary)h.Get("skins.there")!)[actor.Address] = skin;
 

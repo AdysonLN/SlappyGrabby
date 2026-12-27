@@ -5,6 +5,7 @@
 # A class that stands in another has the outer one's layer. One name a line, by the alphabet: two that add one seldom meet.
 
 1 Base:
+  AdultOptions
   Always
   AskedAhead
   AutoPairPref
@@ -147,6 +148,7 @@
   DroolMesh
   FaceFitted
   FightSkeleton
+  FingerBones
   FingerShape
   FirstTouch
   FluidSlots
@@ -415,6 +417,7 @@
   GrabMesh
   Grips
   GripState
+  GripTable
   GripTables
   GripWork
   HairFalls

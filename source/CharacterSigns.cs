@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 
@@ -28,7 +29,7 @@ internal static partial class SignTables {
     }
 }
 
-internal sealed class SignSelection(Func<bool> IsDev) {
+internal sealed class SignSelection(Settings config, Func<bool> IsDev) {
     private volatile SignChoice characterSign = new();
     private int mySign;                                    // (0: none; 1..8 - SignKeys[n - 1])
 
@@ -38,7 +39,9 @@ internal sealed class SignSelection(Func<bool> IsDev) {
     internal int PhoneSign => mySign;
     internal void LowerPhoneSign() => mySign = 0;
 
-    internal bool SignShown(Gesture kind) => !DevOnlySign(kind) || IsDev();
+    internal bool SignKnown(Gesture kind) => !DevOnlySign(kind) || IsDev();
+    /// <summary>One the lists offer: the 18+ ones only with 18+ options shown. (A command makes one either way)</summary>
+    internal bool SignShown(Gesture kind) => SignKnown(kind) && (!SuggestiveSign(kind) || AdultOptions.AdultShown(config));
     internal static bool SignAllowed(nint actor, Gesture kind) {
         if(!SuggestiveSign(kind)) return true;
         if(actor == 0 || LalaGuard(actor)) return false;
@@ -152,7 +155,7 @@ internal sealed class SignArm(int side, SignChoice choice) {
 
 internal sealed partial class Signs {
     // Measure the contact point in the same palm frame as GestureShape.
-    // Solve back to the wrist so changing the angle doesn't break contact.
+    // APE has the wrist for it, so changing the angle doesn't break contact.
     internal static (Vector3 Wrist, Vector3 Fingers, Vector3 Palm, Vector3 Contact) CloseSignGoal(
         SignArm arm, float reach, float hand, Vector3 chest, Quaternion body, Vector3 lips, Quaternion head, bool lowerLip = false) {
         var place = arm.Place;
@@ -202,10 +205,13 @@ internal sealed partial class Signs {
                 target = lips + Vector3.Transform(offset * hand, head);
             }
         }
-        var little = -side * Vector3.Cross(palm, fingers);
-        var wrist = target - (contact.X * fingers + contact.Y * palm + contact.Z * little) * hand;
-        return (wrist, fingers, palm, target);
+        return (WristFor(arm.Side, fingers, palm, hand, contact, target), fingers, palm, target);
     }
+
+    /// <summary>The wrist of a hand turned that way with a point of it on <paramref name="target"/>. The point's as the signs have it, in palm lengths:
+    /// along the fingers, out of the palm, to the little finger's side (for APE the index's side is plus).</summary>
+    private static Vector3 WristFor(int side, Vector3 fingers, Vector3 palm, float hand, Vector3 point, Vector3 target) =>
+        PalmFrame.Facing(side == 0 ? MotionSide.Left : MotionSide.Right, fingers, palm, hand).Reaching(point with { Z = -point.Z }, target).Wrist;
 
     private readonly Dictionary<(nint Who, int Side), SignArm> signArms = ByAddress.Map<(nint Who, int Side), SignArm>(k => k.Who);
     private readonly List<(nint Who, int Side)> signArmKeys = new();

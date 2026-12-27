@@ -70,14 +70,10 @@ internal static class LeanMath {
     internal static Quaternion LeanY(float degrees) => Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees * MathF.PI / 180);
     /// <summary>Follow the same turns as the pose, from the hips up to the shoulder.</summary>
     internal static (Vector3 At, Quaternion By) LeanShoulder(in LeanBase from, int side, in LeanBend bend) {
-        var turn = LeanBend.Turn(bend.Pelvis);
-        var at = from.Hips + bend.Hips * from.Unit + Vector3.Transform(from.Waist - from.Hips, turn);
-        turn = LeanBend.Turn(bend.Waist) * turn;
-        at += Vector3.Transform(from.Chest - from.Waist, turn);
-        turn = LeanBend.Turn(bend.Chest) * turn;
-        at += Vector3.Transform(from.Top - from.Chest, turn);
-        turn = LeanBend.Turn(bend.Top) * turn;
-        return (at + Vector3.Transform(from.Shoulder(side) - from.Top, turn), Quaternion.Normalize(turn));
+        var frame = new ReachFrame(from.Rig, from.Model, MotionTransform.Identity, from.Unit);
+        ApeReach.ShoulderAfter(frame, bend.Hips * from.Unit, LeanBend.Turn(bend.Pelvis), [LeanBend.Turn(bend.Waist), LeanBend.Turn(bend.Chest), LeanBend.Turn(bend.Top)],
+            side == 0 ? MotionSide.Left : MotionSide.Right, out var at, out var turn);
+        return (at, turn);
     }
 
     /// <summary>The crouch key's level as legs: down on the feet, then on the knees as low as that, on down onto the heels; risen on them.</summary>

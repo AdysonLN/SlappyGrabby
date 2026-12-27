@@ -592,7 +592,7 @@ internal sealed partial class SkinPicker(Settings config, SkinNow skinNow, HandD
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, point) = pickScratch[i];
                 var partKind = point.Kind;
-                // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - SurfaceHands.cs)
+                // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - LeanView.cs)
                 if(ownBody && resting != 0 && ArmOrHandSide(point.PartBone) is var rests and >= 0 && (resting >> rests & 1) != 0) continue;
                 if(gone != 0 && ArmOrHandSide(point.PartBone) is var limb and >= 0 && (gone >> limb & 1) != 0) continue;
                 // (put on the screen once: near the mouse or not at all)

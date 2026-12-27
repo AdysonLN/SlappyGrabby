@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using Ape;
+using Ape.Posing;
 using SolvedArm = Ape.ArmPose;
 using ArmPath = Ape.ArmWay;
 
@@ -203,17 +204,12 @@ internal sealed partial class Arms {
 
     /// <summary>What takes the skin at a point of it from rest to where it's drawn (their model space).</summary>
     private unsafe bool SkinMove(Body body, hkaPose* pose, SkinCloud cloud, SkinVertex v, out Matrix4x4 move) {
-        move = default;
-        var total = 0f;
-        for(var k = 0; k < v.Bones.Length; k++) {
-            if(!skinNow.SkinBoneNow(body, pose, cloud, v.Bones[k], out var m)) continue;
-            move += m * v.Weights[k];
-            total += v.Weights[k];
-        }
-        if(total < 0.01f) return false;
-        move *= 1 / total;
-        move.M44 = 1;
-        return float.IsFinite(move.M41 + move.M42 + move.M43 + move.M11 + move.M22 + move.M33);
+        Span<Matrix4x4> bones = stackalloc Matrix4x4[v.Bones.Length];
+        Span<float> weights = stackalloc float[v.Bones.Length];
+        var read = 0;
+        for(var k = 0; k < v.Bones.Length; k++)
+            if(skinNow.SkinBoneNow(body, pose, cloud, v.Bones[k], out bones[read])) weights[read++] = v.Weights[k];
+        return SkinMath.Blend(bones[..read], weights[..read], out move);
     }
 
     /// <summary>Where a told arm's spot is and how the skin lies there now: as they're turned, metres from where they stand.</summary>
@@ -228,15 +224,11 @@ internal sealed partial class Arms {
     /// <summary>The skin point nearest a spot at rest, facing about that way: the other thigh is as near between two. None so
     /// near: the nearest there is.</summary>
     internal static int SkinNearest(SkinCloud cloud, Vector3 rest, Vector3 facing, bool wire = false) {
-        var (best, off) = (-1, float.MaxValue);
-        foreach(var i in RestNear(cloud, rest, wire)) {
-            var v = cloud.Vertices[i];
-            var d = Vector3.DistanceSquared(v.RestAt(wire), rest);
-            if(d < off && Vector3.Dot(v.RestNormal, facing) > 0.2f) (best, off) = (i, d);
-        }
-        if(best >= 0) return best;
-        for(var i = 0; i < cloud.Vertices.Count; i++) if(Vector3.DistanceSquared(cloud.Vertices[i].RestAt(wire), rest) is var d && d < off) (best, off) = (i, d);
-        return best;
+        var near = new NearestFacing(rest, facing, .2f);
+        foreach(var i in RestNear(cloud, rest, wire)) near.Offer(i, cloud.Vertices[i].RestAt(wire), cloud.Vertices[i].RestNormal);
+        if(near.Index >= 0) return near.Index;
+        for(var i = 0; i < cloud.Vertices.Count; i++) near.Offer(i, cloud.Vertices[i].RestAt(wire), cloud.Vertices[i].RestNormal);
+        return near.Any;
     }
 
     // ---- theirs, shown

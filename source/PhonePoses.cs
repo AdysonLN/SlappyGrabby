@@ -33,7 +33,7 @@ internal sealed class PhoneFaces(Settings mine, WornFace worn, HeldFaces held, S
 
     /// <summary>One that was up as the phone came out goes on, if one hand can make it.</summary>
     internal void TakeUp(SignChoice raised) {
-        if(raised is { Kind: not Gesture.None, Duo: null } && PhoneGesture(raised.Kind) && selection.SignShown(raised.Kind))
+        if(raised is { Kind: not Gesture.None, Duo: null } && PhoneGesture(raised.Kind) && selection.SignKnown(raised.Kind))
             sign = sign with { Kind = raised.Kind, Animate = raised.Animate, Face = raised.Face, Tongue = raised.Tongue };
     }
 

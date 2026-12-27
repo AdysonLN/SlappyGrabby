@@ -44,6 +44,8 @@ internal sealed record QuickSource(string Name, FontAwesomeIcon Icon, Vector4 Ac
     public QuickGlance? Glance { get; init; }
     /// <summary>What to call one of its ids that isn't there (now). Null: not one of its own.</summary>
     public Func<string, string?>? NameOf { get; init; }
+    /// <summary>Whether the picker has it now. Null: always.</summary>
+    public Func<bool>? Listed { get; init; }
 }
 
 /// <summary>How things are, looked at ten times a second at most.</summary>

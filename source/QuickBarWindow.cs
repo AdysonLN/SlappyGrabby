@@ -245,7 +245,7 @@ internal sealed class QuickPickWindow : CharacterListWindow {
         var em = ImGui.GetFontSize();
         stale = false;
         fitted = em;
-        sources = catalog.Sources;
+        sources = Array.FindAll(catalog.Sources, s => s.Listed?.Invoke() != false);
         if(category != null && !Array.Exists(sources, s => s.Name == category)) category = null;
         var chip = ChipWidth(sources.Length, width);
         chipNames = Array.TrueForAll(sources, s => ImGui.CalcTextSize(s.Name).X + 34 * UiScale <= chip);
