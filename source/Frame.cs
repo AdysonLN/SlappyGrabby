@@ -569,8 +569,8 @@ public sealed partial class Plugin {
             watch = FreezeWatch();
             renderOrder.LookAtRenderOrder();
             Presence.Begin("the bone update");
-            // (the plugin off: no bones touched - a moment after, once everything's let go)
-            var posing = config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 0.5;
+            // (the plugin off: no bones touched - a moment after, once everything's let go and whoever knelt is up again)
+            var posing = config.Enabled || offAt == default || (DateTime.UtcNow - offAt).TotalSeconds < 1.4;
             if(!posing) stances.KissStancesOver();
             if(!WorldSteady()) return watch;
             BoneUpdate();
