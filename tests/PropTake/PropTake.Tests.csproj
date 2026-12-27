@@ -16,6 +16,8 @@
 		<DalamudLibPath Condition="$(DALAMUD_HOME) != ''">$(DALAMUD_HOME)/</DalamudLibPath>
 	</PropertyGroup>
 	<ItemGroup>
+		<ProjectReference Include="..\..\Ape\Ape\Ape.csproj"/>
+		<Compile Include="..\..\source\HandPlaceData.cs" Link="HandPlaceData.cs"/>
 		<Compile Include="..\Contracts\Headless.cs" Link="Headless.cs"/>
 		<Compile Include="..\Contracts\StandIn.cs" Link="StandIn.cs"/>
 		<Compile Include="..\LeanPreview\Body.cs" Link="Body.cs"/>

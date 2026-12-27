@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
 /// <summary>One hand moved off where it comes: how far it's got, and its arm.</summary>
 internal sealed class PlacedHand {
-    public readonly HandPlaceArm Arm = new();
+    public ArmGuideState Arm { get; } = new();
     public SignEditData Shown = SignEditData.None;   // (as it's got to; Elbow: the older pull, eased out once it's moved)
     public float Share, Body;                        // (how much the arm's from the table; how much the upper body helps)
     public int Frame = -100;
@@ -30,7 +31,7 @@ internal sealed class PlacedHand {
 internal readonly record struct PlacedPose(Vector3 Elbow, Quaternion Collar, Vector3 Body);
 
 /// <summary>A hand moved by its handle - a sign's, a toy's: the hand goes just where it's put and turned just as it's turned; the
-/// elbow, the collarbone and the upper body go with it (HandPlace.cs has where).</summary>
+/// elbow, the collarbone and the upper body follow the guide.</summary>
 internal sealed class PlacedHands(Plugin old) {
     // The game poses bodies sixty times a second, whatever the screen draws. What's only for others to see, or hangs on a
     // body, is moved on at that pace too.
@@ -51,10 +52,10 @@ internal sealed class PlacedHands(Plugin old) {
     }
 
     // (the table's arm is the left one: a way in the chest's frame to it and back, the right mirrored)
-    internal static Vector3 OwnSide(Vector3 v, float outward) => v with { X = v.X * outward };
-    internal static Quaternion OwnSide(Quaternion q, float outward) => outward > 0 ? q : new Quaternion(q.X, -q.Y, -q.Z, q.W);
+    internal static Vector3 OwnSide(Vector3 v, float outward) => outward > 0 ? v : MotionMirror.Position(v);
+    internal static Quaternion OwnSide(Quaternion q, float outward) => outward > 0 ? q : MotionMirror.Rotation(q);
 
-    internal static Vector3 GripOf(Vector3 wrist, Vector3 fingers, Vector3 palm) => wrist + fingers * HandPlace.GripAlong + palm * HandPlace.GripOut;
+    internal static Vector3 GripOf(Vector3 wrist, Vector3 fingers, Vector3 palm) => HandPlace.Goal(wrist, fingers, palm).Grip;
 
     /// <summary>How far off the shoulder a hand goes, in arm lengths: a little further with the upper body leaning after it.</summary>
     internal static float ReachMost(PlacedHand h) => .97f + .08f * h.Body;
@@ -73,14 +74,14 @@ internal sealed class PlacedHands(Plugin old) {
         var k = fresh ? 1 : 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 30);
         var move = Vector3.Lerp(h.Shown.Move, h.Goal, k);
         if(h.Goal == Vector3.Zero && move.LengthSquared() < 1e-8f) move = Vector3.Zero;
-        h.Shown = new SignEditData(move, fresh ? want.Turn : Quaternion.Normalize(Quaternion.Slerp(h.Shown.Turn, want.Turn, k)), Vector3.Lerp(h.Shown.Elbow, want.Elbow, k),
+        h.Shown = new SignEditData(move, fresh ? want.Turn : MotionMath.Slerp(h.Shown.Turn, want.Turn, k), Vector3.Lerp(h.Shown.Elbow, want.Elbow, k),
             MathF.Abs(SwingWrap(want.Swing - h.Shown.Swing)) < 1e-4f ? want.Swing : SwingBetween(h.Shown.Swing, want.Swing, k));
     }
 
     /// <summary>How much of an edit is a hand moved off its usual place: none - the arm as the sign has it; all - the table's.</summary>
     internal static float MovedShare(SignEditData edit, SignEditData usual) {
         var turned = 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(edit.Turn, usual.Turn)), 0, 1));
-        return SmoothStep(Math.Clamp(MathF.Max(Vector3.Distance(edit.Move, usual.Move) / .22f, turned / (45 * MathF.PI / 180)), 0, 1));
+        return MotionMath.SmoothStep(Math.Clamp(MathF.Max(Vector3.Distance(edit.Move, usual.Move) / .22f, turned / (45 * MathF.PI / 180)), 0, 1));
     }
 
     internal void EaseShare(PlacedHand h, float share, bool bodyFree) {
@@ -98,37 +99,33 @@ internal sealed class PlacedHands(Plugin old) {
         Vector3 Own(Vector3 v) => OwnSide(Vector3.Transform(v, toChest), outward);
         Vector3 Model(Vector3 v) => Vector3.Transform(OwnSide(v, outward), heading);
         Vector3 f = Own(SafeNormal(fingers, Vector3.UnitZ)), n = Own(SafeNormal(palm, -Vector3.UnitX));
-        var at = GripOf(HandPlace.Shoulder + Own(wrist - shoulder) * (HandPlace.Arm / length), f, n);
+        var goal = HandPlace.Goal(HandPlace.Shoulder + Own(wrist - shoulder) * (HandPlace.Arm / length), f, n);
+        var at = goal.Grip;
         if(!float.IsFinite(at.LengthSquared() + f.LengthSquared() + n.LengthSquared())) return null;
         // (still, and there: nothing to work out again)
         var same = h.Solved && h.Arm.Settled && Vector3.DistanceSquared(at, h.At) < 2.5e-7f && Vector3.Dot(f, h.Fingers) > .99999f && Vector3.Dot(n, h.Palm) > .99999f;
         if(!h.Solved || !same && (everyFrame || tick60)) {
-            h.Arm.Step(at, f, n, Math.Clamp(everyFrame ? lastDt : tick60Dt, .0005f, .1f));
+            if(!HandPlace.Step(h.Arm, goal, Math.Clamp(everyFrame ? lastDt : tick60Dt, .0005f, .1f)).Found) return null;
             (h.At, h.Fingers, h.Palm, h.Solved) = (at, f, n, true);
         }
         var q = h.Arm.Now;
-        var p = HandPlace.Pose(q);
+        var p = HandPlace.Guide.Pose(q);
         if(!float.IsFinite(p.Grip.LengthSquared())) { h.Arm.Reset(); h.Solved = false; return null; }
         // (the elbow's way, never faster than an elbow goes: by the body the easiest one can flip from one step to the next)
         var way = Vector3.Normalize(p.Elbow - p.Shoulder);
         if(renderFrame - h.ElbowFrame <= 5 && h.Elbow != Vector3.Zero) {
             var off = MathF.Acos(Math.Clamp(Vector3.Dot(h.Elbow, way), -1, 1));
             var most = 7f * Math.Clamp(lastDt, .0005f, .1f);
-            if(off > most) way = TurnToward(h.Elbow, way, most / off, Vector3.UnitZ);
+            if(off > most) way = MotionMath.TurnToward(h.Elbow, way, most / off, Vector3.UnitZ);
         }
         (h.Elbow, h.ElbowFrame) = (way, renderFrame);
         return new PlacedPose(Model(way),
             Quaternion.CreateFromAxisAngle(Vector3.UnitY, -outward * q[HandPlace.Forward]) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, outward * q[HandPlace.Lift]),
-            new Vector3(q[HandPlace.Twist], q[HandPlace.Lean], q[HandPlace.Side]));
+            new Vector3(q[ArmGuide.Twist], q[ArmGuide.Lean], q[ArmGuide.Side]));
     }
 
     /// <summary>The elbow's way between two, round the line from the shoulder to the hand.</summary>
-    internal static Vector3 ElbowBetween(Vector3 a, Vector3 b, Vector3 reach, float share) {
-        var dir = SafeNormal(reach, Vector3.UnitZ);
-        a = SafeNormal(a - dir * Vector3.Dot(a, dir), -Vector3.UnitY);
-        b = SafeNormal(b - dir * Vector3.Dot(b, dir), a);
-        return TurnToward(a, b, share, dir);
-    }
+    internal static Vector3 ElbowBetween(Vector3 a, Vector3 b, Vector3 reach, float share) => ArmPlacer.BetweenPoles(a, b, reach, share);
 
     /// <summary>What an arm's pose moved, noted for what comes after it this frame: the arm's its own, the rest of the body turned
     /// under it - the other hand starts from there.</summary>

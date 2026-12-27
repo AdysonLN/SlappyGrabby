@@ -1,28 +1,13 @@
 using System;
-using System.Linq;
 using System.Numerics;
-using Ape;
 using Ape.Posing;
-using GrabbySlappy.Tests;
+using ReferenceArm = GrabbySlappy.HandPlace;
 using static GrabbySlappy.Tests.Replay;
 
-namespace GrabbySlappy;
-
-internal static partial class HandPlace {
-    // The old clearance loop stopped before the two shoulders.
-    internal static ArmGuide MakeGuide() {
-        var (rows, valid) = Tables.Value;
-        var blocks = Blocks.Take(ArmBlocks).ToArray();
-        return new ArmGuide(new(Waist, Collar, Shoulder, Upper, Fore, new(GripAlong, GripOut)),
-            First, new(Cell), CountX, CountY, CountZ, rows.SelectMany(r => r).ToArray(),
-            valid.SelectMany(r => r).Select(b => (byte)(b ? 1 : 0)).ToArray(), HandPlaceArm.By.SelectMany(r => r).ToArray(),
-            blocks.Select(b => new Sweep(b.A, b.B, b.R, b.R2)).ToArray(), blocks.Select(b => (byte)(b.Chest ? 1 : 0)).ToArray(),
-            WayAt.Select((angle, i) => new Vector3(angle, MostUp[i], EasyUp[i])).ToArray());
-    }
-}
+namespace GrabbySlappy.Tests;
 
 internal static class Guide {
-    private static readonly ArmGuide Arm = HandPlace.MakeGuide();
+    private static readonly ArmGuide Arm = ReferenceArm.Guide;
 
     [Fixture]
     private static void Grid() {
@@ -44,11 +29,51 @@ internal static class Guide {
         var before = new HandPlaceArm();
         foreach(var by in HandPlaceArm.By) {
             var p = HandPlace.Pose(by);
-            var goal = new ArmGuideGoal(p.Grip, p.Fingers, p.Palm);
+            var goal = ReferenceArm.Goal(p.Wrist, p.Fingers, p.Palm);
             var cost = before.Try(p.Grip, p.Fingers, p.Palm);
             var bounded = before.Try(p.Grip, p.Fingers, p.Palm, cost * .1f);
             Require(MathF.Abs(Arm.Estimate(goal, -1) - cost) < .02f && MathF.Abs(Arm.Estimate(goal, -1, cost * .1f) - bounded) < .02f,
                 $"estimate and cutoff at {p.Grip}");
+        }
+    }
+
+    private delegate float Solve(Vector3 wrist, Vector3 fingers, Vector3 palm, ReadOnlySpan<float> near, float keep, Span<float> best, bool rough);
+
+    [Fixture]
+    private static void FixedTrunk() {
+        var solve = Headless.Kind("PropMotion")!.GetMethod("Solve", Headless.Any)!.CreateDelegate<Solve>();
+        const float degree = MathF.PI / 180;
+        var near = HandPlaceArm.By[0];
+        Span<float> row = stackalloc float[HandPlace.Columns], q = stackalloc float[HandPlace.Joints];
+        Span<float> best = stackalloc float[HandPlace.Joints], now = stackalloc float[HandPlace.Joints];
+        foreach(var by in HandPlaceArm.By)
+        foreach(var rough in new[] { true, false }) {
+            var hand = HandPlace.Pose(by);
+            var at = hand.Wrist + hand.Fingers * HandPlace.GripAlong + hand.Palm * HandPlace.GripOut;
+            var keep = rough ? 0 : .12f;
+            var least = float.MaxValue;
+            var any = HandPlace.Near(0, at) || HandPlace.Near(1, at);
+            for(var table = 0; table < 2; table++) {
+                if(any && !HandPlace.Near(table, at)) continue;
+                for(var corner = -1; corner < (rough ? 0 : 8); corner++) {
+                    if(corner < 0) HandPlace.Look(table, at, null, row); else HandPlace.Corner(table, at, corner).CopyTo(row);
+                    row[..3].Clear();
+                    HandPlace.Give(at, row, hand.Fingers, hand.Palm, 180 * degree, 0, 0, q, out _);
+                    var (cost, deep) = HandPlace.Uneasy(q);
+                    var p = HandPlace.Pose(q);
+                    var off = MathF.Acos(Math.Clamp(Vector3.Dot(hand.Fingers, p.Fingers), -1, 1)) + MathF.Acos(Math.Clamp(Vector3.Dot(hand.Palm, p.Palm), -1, 1));
+                    var apart = 0f;
+                    for(var i = 3; i < q.Length; i++) apart += MathF.Abs(q[i] - near[i]) * (i >= 9 ? 2 : 1);
+                    cost = cost + 3000 * MathF.Max(0, deep - .004f) + .25f * off / degree + 400 * MathF.Max(0, Vector3.Distance(p.Grip, at) - .001f);
+                    cost += keep * (apart / degree);
+                    if(cost >= least) continue;
+                    least = cost;
+                    q.CopyTo(best);
+                }
+            }
+            var got = solve(hand.Wrist, hand.Fingers, hand.Palm, near, keep, now, rough);
+            Require(MathF.Abs(got - least) < .02f, $"fixed trunk at {at}, rough {rough}, cost {least} to {got}");
+            for(var i = 0; i < best.Length; i++) Require(MathF.Abs(now[i] - best[i]) < .25f * degree, $"fixed trunk at {at}, rough {rough}, joint {i}");
         }
     }
 
@@ -57,8 +82,6 @@ internal static class Guide {
         foreach(var fps in Rates) {
             var before = new HandPlaceArm();
             var state = new ArmGuideState();
-            var candidate = new float[ArmGuide.Joints];
-            var via = new float[ArmGuide.Joints];
             var wrist = new Replay($"wrist at {fps} fps");
             var elbow = new Replay($"elbow at {fps} fps", 2, .5f);
             var shoulder = new Replay($"shoulder at {fps} fps", 2, .5f);
@@ -69,9 +92,7 @@ internal static class Guide {
                 grip.X += .03f * MathF.Sin(5 * t);
                 var goal = new ArmGuideGoal(grip, Vector3.UnitZ, -Vector3.UnitX);
                 before.Step(grip, goal.Fingers, goal.Palm, 1f / fps);
-                Require(Arm.Aim(goal, state, candidate).Found, $"no candidate at {fps} fps, frame {i}");
-                var curved = Arm.Plan(state.Now, candidate, via, out _);
-                var fit = Arm.Step(goal, state, 1f / fps, candidate, curved ? via : [], candidate);
+                var fit = ReferenceArm.Step(state, goal, 1f / fps);
                 Require(fit.Found, $"no step at {fps} fps, frame {i}");
                 var a = HandPlace.Pose(before.Now);
                 var b = Arm.Pose(state.Now);

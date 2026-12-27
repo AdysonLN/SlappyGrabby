@@ -42,7 +42,7 @@ public sealed partial class Plugin {
                 }
                 var others = new Thread[Math.Clamp(Environment.ProcessorCount / 2, 1, 4) - 1];
                 for(var i = 0; i < others.Length; i++) others[i] = Quiet(Compile);
-                HandPlace.Load();
+                _ = HandPlace.Guide;
                 WarmTables();
                 WarmSaving();
                 WarmGates();

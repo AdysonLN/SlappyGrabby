@@ -1,13 +1,11 @@
 using System;
-using System.IO;
-using System.IO.Compression;
 using System.Numerics;
 
-namespace GrabbySlappy;
+namespace GrabbySlappy.Tests;
 
 // The calculation from HandPlace.cs at 5e5b575c. Keep this side of the replay fixed.
 // Only the packed bytes are shared with the plugin.
-internal static partial class HandPlace {
+internal static class HandPlace {
     internal const float Upper = .2492f, Fore = .2112f, Arm = Upper + Fore;
     internal const float GripAlong = .060f, GripOut = .028f;   // (the middle of what's held, off the wrist: along the hand, out of the palm)
     private const float D = MathF.PI / 180;
@@ -297,7 +295,7 @@ internal static partial class HandPlace {
     internal static void Load() => _ = Tables.Value;
 
     private static (float[][], bool[][]) Unpack() {
-        using var from = new DeflateStream(new MemoryStream(Convert.FromBase64String(Packed)), CompressionMode.Decompress);
+        using var from = GrabbySlappy.HandPlace.Open();
         const int places = CountX * CountY * CountZ;
         var rows = new[] { new float[places * Columns], new float[places * Columns] };
         var inReach = new[] { new bool[places], new bool[places] };

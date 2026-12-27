@@ -35,7 +35,7 @@ internal sealed partial class PropHands {
         private SlappyProps.Pose standAt;
         private PropMouth mouth;
         private readonly float[] arm = new float[HandPlace.Joints];
-        private readonly HandPlaceArm placed = new();      // (moved by its handle: its elbow as a sign's or a toy's goes, eased all the way)
+        private readonly Ape.Posing.ArmGuideState placed = new();      // (moved by its handle: its elbow as a sign's or a toy's goes, eased all the way)
         private SignEditData shown = SignEditData.None;    // (how you've moved it, as it's got to: a jump of it - a reset - gone over to)
         private float settles;                             // (just moved: the hand's still under the mouse)
         private Vector3 heldUp = Vector3.UnitY, spotOff;   // (what the solver's wrist didn't give of what was asked: that's kept to)
@@ -114,7 +114,7 @@ internal sealed partial class PropHands {
             settles = moved && !other ? .3f : MathF.Max(0, settles - dt);
             static bool None(in SignEditData e) => e.Move == Vector3.Zero && 1 - MathF.Abs(e.Turn.W) < 1e-6f;
             if(again || moved || standing > 0 || stood > 0 || !None(shown) && (settles > 0 || !placed.Settled || round != roundTo)) {
-                var at = HandPlace.Pose(row.Held);
+                var at = HandPlace.Guide.Pose(row.Held);
                 var (spot, up, side) = held.In(at.Wrist, at.Fingers, at.Palm);
                 // (its front ahead - a flat one's under the thumb)
                 var press = p.Rig.Kind == "vape" ? at.Fingers * RpPress.X + at.Palm * RpPress.Y : -Vector3.UnitZ;
@@ -154,16 +154,16 @@ internal sealed partial class PropHands {
                     // (the elbow: as it's held with while it's near there, more and more the solver's the further off it's put. Both go
                     // along with the hand, and neither's ever worked out afresh: that was the arm snapping over once it was let be)
                     if(other) placed.Reset(); else if(None(was)) placed.From(arm);
-                    placed.Step(PlacedHands.GripOf(w, f, n), f, n, dt);
+                    if(!HandPlace.Step(placed, HandPlace.Goal(w, f, n), dt).Found) return;
                     var share = PlacedHands.MovedShare(shown, SignEditData.None);
                     Span<float> q = stackalloc float[HandPlace.Joints];
                     PropMotion.Put(row.Held, w, f, n, 0, q);
-                    HandPlace.Posed own = HandPlace.Pose(q), solved = HandPlace.Pose(placed.Now);
+                    Ape.Posing.ArmGuidePose own = HandPlace.Guide.Pose(q), solved = HandPlace.Guide.Pose(placed.Now);
                     var way = PlacedHands.ElbowBetween(Vector3.Normalize(own.Elbow - own.Shoulder), Vector3.Normalize(solved.Elbow - solved.Shoulder), w - HandPlace.Shoulder, share);
                     float Mix(int joint) => row.Held[joint] + (placed.Now[joint] - row.Held[joint]) * share;
                     PropMotion.Put(way, Mix(HandPlace.Lift), Mix(HandPlace.Forward), w, f, n, q);
                     q.CopyTo(arm);
-                    var got = HandPlace.Pose(arm);
+                    var got = HandPlace.Guide.Pose(arm);
                     var had = held.In(got.Wrist, got.Fingers, got.Palm);
                     (spotOff, handOff, heldUp) = (spot - had.Spot, Quaternion.Normalize(Quaternion.Inverse(RpFrame(got.Fingers, got.Palm)) * RpFrame(f, n)), had.Up);
                 }
@@ -215,7 +215,7 @@ internal sealed partial class PropHands {
             Motion.Step(dt, held, atLips, mouth, want, lips, Own(Vector3.UnitY), glass, heldUp, life, new PropLife.Body(b.Shoulder * b.ToTable, b.Chest, b.Arm, b.Time, p.Fill, o));
 
             // the hand, just as asked: what the solver's wrist left out put back while it's held
-            var pose = HandPlace.Pose(Motion.Now);
+            var pose = HandPlace.Guide.Pose(Motion.Now);
             var there = Motion.Travel;
             var grip = RpHandGrip.Between(held, atLips, there);
             var hand = Quaternion.Normalize(RpFrame(pose.Fingers, pose.Palm) * Quaternion.Slerp(Quaternion.Identity, handOff, 1 - there));
@@ -242,7 +242,7 @@ internal sealed partial class PropHands {
             var (w, f, n) = held.Hand(spot, up, Vector3.Transform(side, Quaternion.CreateFromAxisAngle(up, by)));
             Span<float> q = stackalloc float[HandPlace.Joints];
             PropMotion.Put(from, w, f, n, 40 * D, q);
-            var p = HandPlace.Pose(q);
+            var p = HandPlace.Guide.Pose(q);
             off = MathF.Acos(Math.Clamp(Vector3.Dot(p.Fingers, f), -1, 1)) + MathF.Acos(Math.Clamp(Vector3.Dot(p.Palm, n), -1, 1));
             return PropMotion.Cost(q, PlacedHands.GripOf(w, f, n), f, n) + .02f * MathF.Abs(by) / D;
         }
