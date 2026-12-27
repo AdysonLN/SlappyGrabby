@@ -103,15 +103,50 @@ internal sealed class HandPreviewMeshes {
     }
 }
 
+internal sealed class HandPreview {
+    private readonly List<Target> hoverTargets = new();
+    private readonly List<nint> hoverActors = new();
+    private long searchAt;
+    private nint searchActor;
+    private bool searchGpose;
+    private int lastHand = -1;
+
+    internal void RememberHand(int side) => lastHand = side;
+
+    // (the phone out: either button grabs with the free hand - so that's the one shown)
+    internal int PreferredSide(int? phoneSide) => phoneSide is { } side ? 1 - side : lastHand;
+
+    internal void ForgetTargets() => searchActor = 0;
+
+    internal bool TryHoverTargets(nint actor, long now, List<Target> targets, List<nint> pickActors) {
+        if(actor == 0 || actor != searchActor || Client.IsGPosing != searchGpose || now - searchAt >= 45) return false;
+        // (found a few frames ago: whoever's gone since left out)
+        targets.Clear();
+        foreach(var found in hoverTargets) if(ObjectAlive(found.Actor)) targets.Add(found);
+        pickActors.Clear();
+        foreach(var found in hoverActors) if(ObjectAlive(found)) pickActors.Add(found);
+        return true;
+    }
+
+    internal void KeepHoverTargets(nint actor, long now, List<Target> targets, List<nint> pickActors) {
+        searchActor = actor;
+        searchAt = now;
+        searchGpose = Client.IsGPosing;
+        hoverTargets.Clear();
+        hoverTargets.AddRange(targets);
+        hoverActors.Clear();
+        hoverActors.AddRange(pickActors);
+    }
+}
+
 public sealed partial class Plugin {
+    private readonly HandPreview handPreview = new();
     private HandPreviewRequest? handPreviewRequest;
     private readonly HandPreviewMeshes previewMeshes = new();
     private float handPreviewOpacity;
     private Vector3 handPreviewAnchor, handPreviewVelocity;
     private long handPreviewLastSeen;
-    private int lastPreviewHand = -1;
-    // (the phone out: either button grabs with the free hand - so that's the one shown)
-    private int PreviewHand => phoneUp ? 1 - PhoneHandSide : lastPreviewHand;
+    private int PreviewHand => handPreview.PreferredSide(phoneUp ? PhoneHandSide : null);
     private long handPreviewSolvedAt, handPreviewErrorAt;
     private double handPreviewSolveMs;
     private readonly HandHold?[] previewHolds = new HandHold?[2];

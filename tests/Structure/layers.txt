@@ -382,6 +382,7 @@
   HandPlace
   HandPlaceArm
   HandPoser
+  HandPreview
   HandRelease
   HandSet
   HandSolve

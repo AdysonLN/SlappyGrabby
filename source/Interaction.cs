@@ -222,7 +222,7 @@ public sealed partial class Plugin {
             Release(now);
         }
         targets.Clear();
-        previewSearchActor = 0;
+        handPreview.ForgetTargets();
         StopHandPreview();
         DrawRings(ImGui.GetForegroundDrawList(), now);
     }
@@ -240,26 +240,12 @@ public sealed partial class Plugin {
         if(fixedGrab) {
             targets.Clear();
             pickActors.Clear();
-            previewSearchActor = 0;
+            handPreview.ForgetTargets();
             if(fixedGrab) lastPickAt = default;
-        } else if(previewHover && searchActor != 0 && searchActor == previewSearchActor &&
-           Client.IsGPosing == previewSearchGpose && searchAt - previewSearchAt < 45) {
-            // (found a few frames ago: whoever's gone since left out)
-            targets.Clear();
-            foreach(var found in previewSearchTargets) if(ObjectAlive(found.Actor)) targets.Add(found);
-            pickActors.Clear();
-            foreach(var found in previewSearchActors) if(ObjectAlive(found)) pickActors.Add(found);
-        } else {
+        } else if(!previewHover || !handPreview.TryHoverTargets(searchActor, searchAt, targets, pickActors)) {
             using(Time("preview: target search")) FindTargets(acting);
-            previewSearchActor = searchActor;
-            if(previewHover) {
-                previewSearchAt = searchAt;
-                previewSearchGpose = Client.IsGPosing;
-                previewSearchTargets.Clear();
-                previewSearchTargets.AddRange(targets);
-                previewSearchActors.Clear();
-                previewSearchActors.AddRange(pickActors);
-            }
+            if(previewHover) handPreview.KeepHoverTargets(searchActor, searchAt, targets, pickActors);
+            else handPreview.ForgetTargets();
         }
         return (fixedGrab, previewHover);
     }
@@ -615,11 +601,6 @@ public sealed partial class Plugin {
 
     /// <summary>The circles of every part in reach: on screen, not too far from the camera, sized to the character.</summary>
     private readonly List<nint> pickActors = new();   // (everyone whose skin the mouse can land on - circles or not)
-    private readonly List<Target> previewSearchTargets = new();
-    private readonly List<nint> previewSearchActors = new();
-    private long previewSearchAt;
-    private nint previewSearchActor;
-    private bool previewSearchGpose;
 
     private IReadOnlyList<nint> PickCandidates => pickActors;
 

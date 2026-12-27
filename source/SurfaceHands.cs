@@ -1075,7 +1075,7 @@ public sealed partial class Plugin {
         leanOnHandAt = leanOnHand >= 0 ? now : 0;
         if(leanOnHand is >= 0 and var lying && HandClicked(lying) && leans.TryGetValue((me.Address, lying), out var its) && !its.Going && its.Bar == 0) {
             if(!mouseOwner.TryTakeByHand(new(MouseOwner.Kind.Lean, me.Address, lying), lying)) return;
-            lastPreviewHand = lying;
+            handPreview.RememberHand(lying);
             LeanGlideFrom(its.At);
             return;
         }
@@ -1109,7 +1109,7 @@ public sealed partial class Plugin {
             LeanLeaves(clicked);
             standing.FromCrouch();
             leans[(me.Address, clicked)] = lean;
-            lastPreviewHand = clicked;
+            handPreview.RememberHand(clicked);
             LeanGlideFrom(spot.Seen);
             return;
         }

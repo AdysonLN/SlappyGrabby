@@ -599,7 +599,7 @@ public sealed partial class Plugin {
             else if(hands[sides[i]] is { } before && (before.Actor != pick[i].Actor || before.Zone != pick[i].Zone)) before.LetPartGo();
             hands.Take(sides[i], NewPlannedHold(pick[i], sides[i], looseAt[i], clicked, i != 0, hands[sides[i]]?.Weight ?? 0, preview: false, clickedHit: clickedHit));
         }
-        if(pick.Count == 1) lastPreviewHand = sides[0];
+        if(pick.Count == 1) handPreview.RememberHand(sides[0]);
         return true;
     }
 
