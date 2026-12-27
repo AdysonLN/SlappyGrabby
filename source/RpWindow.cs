@@ -119,6 +119,16 @@ internal static partial class PropNames {
 internal sealed partial class PropDoings {
     internal RpItem? RpInMouth(nint who) => props.Scene?.InMouth(who) is { } p && props.Find(p.Id, out var item) ? item : null;
 
+    // (the camera's only held, nobody's interviewed yet)
+    private static bool RpHasButton(Use use) => use is not (Use.Interview or Use.Film or Use.Photo);
+
+    // (out of its pack first. Stir and toppings are further down. A click on Drink is a sip)
+    internal static bool RpWindowButton(Prop p, Use use) => p.Pack == null && RpHasButton(use)
+        && !(p.Rig.Kind == "drink" && use is Use.Stir or Use.Dress or Use.Sip);
+
+    internal static bool RpCanPutDown(Prop p) => RpPutsDown && p.Rig.Kind is not ("rope" or "hose") && !p.Mouth && p.Worn == 0;
+    internal static bool RpNeedsLight(Prop p) => p.Rig.Kind == "smoke" && !p.Lit;
+
     /// <summary>A cigarette lit: by the lighter in a hand, or one that's only there for it. No hand for one: lit all the same.</summary>
     private void RpLight(RpItem item) {
         if(props.Scene is not { } scene || SelfActor() is not { } me) return;
@@ -191,7 +201,7 @@ internal sealed partial class PropDoings {
         if(RpUseMore(held, use, ref hand)) return hand;
         switch(use) {
             case Use.LightUp: RpLight(held); return hand;
-            case Use.Puff when held.P.Rig.Kind == "smoke" && !held.P.Lit: RpLightThenPuff(held); return hand;
+            case Use.Puff when RpNeedsLight(held.P): RpLightThenPuff(held); return hand;
             case Use.TakeOne:
                 if(props.Has(me.Address, 1 - hand) != null) { Say("Your other hand is full."); return hand; }
                 if(RpTakeOne(me.Address, 1 - hand)) return 1 - hand;
@@ -763,9 +773,7 @@ internal sealed class PropsWindow(Settings mainConfig, PropPack propPack, Props 
                 if(ImGui.IsItemHovered()) PluginTip.Action(propDoings.Auto(held) ? "Stop, auto puff too" : "Stop: " + name);
             } else {
                 foreach(var use in PropScene.Actions(prop)) {
-                    if(prop.Pack != null) continue;      // (about to be taken out of its pack)
-                    if(use is Use.Interview or Use.Film or Use.Photo) continue;   // (someone else's face: not yet. The camera: only to be held)
-                    if(prop.Rig.Kind == "drink" && use is Use.Stir or Use.Dress or Use.Sip) continue;   // (further down; a sip: a click on Drink)
+                    if(!PropDoings.RpWindowButton(prop, use)) continue;
                     Next();
                     var (name, icon, tip) = RpUse(use);
                     var next = use == Use.LightUp && held.Fresh;   // (just out of its pack: that's what's next)
@@ -791,14 +799,14 @@ internal sealed class PropsWindow(Settings mainConfig, PropPack propPack, Props 
                         }
                     }
                     Look.PanelOutline(next);
-                    if(ImGui.IsItemHovered() && !loop) PluginTip.Text(use == Use.Puff && prop.Rig.Kind == "smoke" && !prop.Lit ? "Lit first, if your other hand's free." : tip);
+                    if(ImGui.IsItemHovered() && !loop) PluginTip.Text(use == Use.Puff && PropDoings.RpNeedsLight(prop) ? "Lit first, if your other hand's free." : tip);
                 }
                 if(PluginTip.BeginPopup("##rpinto")) {
                     foreach(var glass in scene.PourTargets(me.Address, prop.Id).ToArray())
                         if(ImGui.Selectable($"{RpName(glass.Type)}, {glass.Fill * 100:0}% ({(glass.Side is { } at ? ToyHandNames[RpSide(at)].ToLowerInvariant() : "put down")})##{glass.Id}")) propDoings.RpDo(held, Use.Pour, glass.Id);
                     PluginTip.EndPopup();
                 }
-                if(RpPutsDown && prop.Rig.Kind is not ("rope" or "hose") && !prop.Mouth && prop.Worn == 0) {
+                if(PropDoings.RpCanPutDown(prop)) {
                     Next();
                     if(Look.PanelChoice("Put down", third, placedProps.Placing(prop.Id), FontAwesomeIcon.ChevronCircleDown)) { placedProps.TogglePlacing(prop.Id); propDoings.Say(string.Empty); }
                     Look.PanelOutline(placedProps.Placing(prop.Id));
@@ -876,13 +884,14 @@ internal sealed class PropsWindow(Settings mainConfig, PropPack propPack, Props 
                     Look.PanelOutline(false);
                 }
                 // (what it can have in it and on it: ice, a straw, all of it)
-                if(GlassTops.Can(prop.Rig) != 0) {
+                var tops = PropMenus.RpTops(prop);
+                if(tops.Can != 0) {
                     Next();
-                    var any = PropMenus.RpTopsOn(prop) != 0;
+                    var any = tops.On != 0;
                     if(Look.PanelChoice("Toppings", third, any, FontAwesomeIcon.Lemon)) ImGui.OpenPopup("##rptops");
                     Look.PanelOutline(any);
                     if(ImGui.IsItemHovered()) PluginTip.Text("Ice, a straw, cream, a slice: your other hand puts it on.");
-                    if(PluginTip.BeginPopup("##rptops")) { menus.RpDrawTops(held); PluginTip.EndPopup(); }
+                    if(PluginTip.BeginPopup("##rptops")) { menus.RpDrawTops(held, tops); PluginTip.EndPopup(); }
                 }
                 // (nothing's poured into a bottle)
                 if(PropScene.PoursOut(prop.Rig) && !prop.Rig.Can && prop.Fill < .98f) {
@@ -890,7 +899,7 @@ internal sealed class PropsWindow(Settings mainConfig, PropPack propPack, Props 
                     if(Look.PanelChoice("Fill up", third, false, FontAwesomeIcon.Fill)) scene.Stock(me.Address, prop.Id, prop.Capacity, prop.Liquid);
                     Look.PanelOutline(false);
                 }
-                if(prop.Rig.Kind == "drink" && prop.Rig.Cap.Length == 0 && prop.Rig.Spout.Length == 0 && !prop.Rig.Can) {
+                if(PropScene.Open(prop.Rig)) {
                     Next();
                     if(Look.PanelChoice("Add", third, false, FontAwesomeIcon.EyeDropper)) ImGui.OpenPopup("##rpadd");
                     Look.PanelOutline(false);

@@ -134,14 +134,18 @@ internal sealed class PropMenus(Props props, PropDoings propDoings, PropOwners p
         return picked;
     }
 
-    /// <summary>What's on it, what floats in it with it.</summary>
-    internal static Top RpTopsOn(Prop p) => p.Tops & ~(Top.Ice | Top.Fluff) | (p.IceOn ? GlassTops.Can(p.Rig) & (Top.Ice | Top.Fluff) : 0);
+    /// <summary>What the glass can have and what's on it, including ice or marshmallows.</summary>
+    internal static (Top Can, Top On) RpTops(Prop p) {
+        var can = GlassTops.Can(p.Rig);
+        const Top floating = Top.Ice | Top.Fluff;
+        return (can, p.Tops & ~floating | (p.IceOn ? can & floating : 0));
+    }
+
     /// <summary>All it can have on it, each on or off.</summary>
-    internal void RpDrawTops(RpItem item) {
-        var (can, on) = (GlassTops.Can(item.P.Rig), RpTopsOn(item.P));
+    internal void RpDrawTops(RpItem item, (Top Can, Top On) tops) {
         foreach(var (top, word, _) in Bartending.RpTopNames) {
-            if((can & top) == 0) continue;
-            var has = (on & top) != 0;
+            if((tops.Can & top) == 0) continue;
+            var has = (tops.On & top) != 0;
             if(UiToggle(word, ref has)) propDoings.RpDress(item, top, has);
         }
     }
@@ -162,7 +166,8 @@ internal sealed class PropMenus(Props props, PropDoings propDoings, PropOwners p
         if(!p.Rig.Can && !shut && p.Rig.Spout.Length == 0) {
             Line("Stir it", p.Fill > 0, () => { if(propOwners.RpAdopt(item)) propDoings.RpStir(item); });
             if(ImGui.BeginMenu("Add")) { if(RpDrawAdd(ImGui.GetFontSize(), out var slowly, true) is { } thing && propOwners.RpAdopt(item)) propDoings.Drinks.RpAdd(item, thing, slowly); ImGui.EndMenu(); }
-            if(GlassTops.Can(p.Rig) != 0 && ImGui.BeginMenu("Toppings")) { RpDrawTops(item); ImGui.EndMenu(); }
+            var tops = RpTops(p);
+            if(tops.Can != 0 && ImGui.BeginMenu("Toppings")) { RpDrawTops(item, tops); ImGui.EndMenu(); }
             if(propDoings.Drinks.RpMakingFor(p.Id)) Line("Stop making it", true, propDoings.Drinks.RpMakingEnd);
             else if(ImGui.BeginMenu("Make a drink")) { if(RpDrawFor(p.Type, ImGui.GetFontSize()) is { } made) propDoings.Drinks.RpMakeIn(item, made); ImGui.EndMenu(); }
         }
