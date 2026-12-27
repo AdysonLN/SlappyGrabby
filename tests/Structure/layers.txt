@@ -220,6 +220,8 @@
   SkinLibrary
   SkinMoves
   SkinNow
+  SkinPicker
+  SkinPoints
   SkinRaces
   SkinVertex
   SkinWorld
@@ -251,7 +253,6 @@
   WrittenOn
 3 Body, not yet:
   JointLimits.cs
-  SkinPoints.cs
   SkinSurfaceGame.cs
   SkinTrack.cs
 4 Features:
@@ -681,6 +682,7 @@
   SignTables
   SignText
   SkeletonFinder
+  SkinDots
   SkinSpotPicker
   SlapArm
   SlapBack
@@ -1044,6 +1046,8 @@ plain data, handed from one to another:
   RemoteToySide
   Press
   ShotPiece
+  SkinCloud.PickState
+  SkinCloud.SurfacePick
   StrandPoint
   StrapWay
   ToyHeld

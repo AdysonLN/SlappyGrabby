@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using FFXIVClientStructs.Havok.Animation.Rig;
+using SurfacePick = GrabbySlappy.SkinCloud.SurfacePick;
 
 namespace GrabbySlappy;
 
@@ -16,31 +17,14 @@ namespace GrabbySlappy;
 internal readonly record struct SurfaceHit(SurfaceMesh? Mesh, int Tri, Vector3 Bary, int Side);
 
 public sealed partial class Plugin {
-
-
     /// <summary>Whether one of your hands holds them or is reaching to.</summary>
     private bool HeldBy(nint actor) {
         foreach(var hold in hands) if(hold is { Releasing: false } && hold.Actor == actor) return true;
         return false;
     }
+}
 
-    // ---------------------------------------------------------------- picking on the surface
-
-    private const float PickCoverMargin = 3f;   // (px: a patch covers a spot on the screen when its ball, put on the screen, reaches this near it)
-    private const int PickTries = 8;            // (beside what's under the cursor: this many of the points nearest it checked for being hidden, at most)
-
-    private bool? pickSurfaceForce;             // (DebugPickAt: the surface's pick or the points', whatever the setting)
-    private bool pickRanOnSurface;              // (the last MeshPick was the surface's)
-    private readonly List<SurfacePick> pickSurfaces = new();   // (the bodies a pick looked at, nearest first)
-    // what the last surface pick worked out (for the game checks to read): under the cursor - patches, vertices, triangles;
-    // beside it - the points tried, and the patches, vertices and triangles worked out for them
-    private int pickCoverPatches, pickCoverVertices, pickCoverTriangles;
-    private int pickBesideTried, pickBesidePatches, pickBesideVertices, pickBesideTriangles;
-    private int pickInsideSeen;                 // (under the cursor the inside of a closed piece: seen through an opening - not a result)
-    private nint pickNearWho;                   // (and the hit under the cursor nearest the camera: whose, its triangle (-1 none), how far)
-    private int pickNearTri;
-    private float pickNearDepth;
-
+internal sealed partial class SkinCloud {
     /// <summary>A pick's working arrays over one surface - the UI side's own (the bone update keeps its own): made for that
     /// surface, made again when the skin's surface is another one. Each bone, patch and vertex is worked out at most once a
     /// pick (Round), whichever spot asked for it first.</summary>
@@ -98,6 +82,25 @@ public sealed partial class Plugin {
             NoHair = noHair; Lala = lala; BusyLeft = busyLeft; BusyRight = busyRight;
         }
     }
+}
+
+internal sealed partial class SkinPicker {
+    // ---------------------------------------------------------------- picking on the surface
+
+    private const float PickCoverMargin = 3f;   // (px: a patch covers a spot on the screen when its ball, put on the screen, reaches this near it)
+    private const int PickTries = 8;            // (beside what's under the cursor: this many of the points nearest it checked for being hidden, at most)
+
+    private bool? pickSurfaceForce;             // (DebugPickAt: the surface's pick or the points', whatever the setting)
+    private bool pickRanOnSurface;              // (the last MeshPick was the surface's)
+    private readonly List<SurfacePick> pickSurfaces = new();   // (the bodies a pick looked at, nearest first)
+    // what the last surface pick worked out (for the game checks to read): under the cursor - patches, vertices, triangles;
+    // beside it - the points tried, and the patches, vertices and triangles worked out for them
+    private int pickCoverPatches, pickCoverVertices, pickCoverTriangles;
+    private int pickBesideTried, pickBesidePatches, pickBesideVertices, pickBesideTriangles;
+    private int pickInsideSeen;                 // (under the cursor the inside of a closed piece: seen through an opening - not a result)
+    private nint pickNearWho;                   // (and the hit under the cursor nearest the camera: whose, its triangle (-1 none), how far)
+    private int pickNearTri;
+    private float pickNearDepth;
 
     /// <summary>A bone of a pick's body, from the rest pose to where it is now in the world (once a pick).</summary>
     private bool SurfaceBoneNow(SurfacePick pick, int bone) {
@@ -147,10 +150,10 @@ public sealed partial class Plugin {
         Array.Clear(pick.Near);
         if(!ScreenProjection.TryGet(out var projection)) return float.MaxValue;
         float front;
-        using(Time("pick: bones"))
+        using(perf.Time("pick: bones"))
             front = PickBonesNear(pick.Who, pick.Cloud, mesh.Patches, mesh.BonePatches, mesh.BoneBalls, mesh.LooseVerts.Length > 0, pick.Near,
-                pick.At, pick.Turn, pick.Scale, spot, camera, PickCoverMargin * UiScale, pick.State, projection);
-        using(Time("pick: skin")) {
+                pick.At, pick.Turn, pick.Scale, spot, camera, PickCoverMargin * uiScale(), pick.State, projection);
+        using(perf.Time("pick: skin")) {
             for(var p = 0; p < pick.Near.Length; p++) {
                 if(!pick.Near[p] || pick.PatchRound[p] == pick.Round) continue;
                 pick.PatchRound[p] = pick.Round;
@@ -163,7 +166,7 @@ public sealed partial class Plugin {
             }
         }
         vertices += pick.FreshCount;
-        using(Time("pick: on screen")) {
+        using(perf.Time("pick: on screen")) {
             for(var i = 0; i < pick.FreshCount; i++) {
                 var v = pick.Fresh[i];
                 var world = pick.World[v];
@@ -259,9 +262,9 @@ public sealed partial class Plugin {
             // (your own arm and hand that's reaching or resting somewhere, or slapping: Grabbing.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
             // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - SurfaceHands.cs)
-            var resting = ownBody && !grabbing.GrabOnSkin ? LeanArms(who) : 0;
+            var resting = ownBody ? grabbing.RestingArms(who) : 0;
             var gone = resting | (ownBody ? grabbing.ArmsNotThere(pickHand) : 0);
-            pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || who == pickNoLoose || consents.HairRefused(who), LalaGuard(who),
+            pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || who == pickNoLoose || HairRefused(who), LalaGuard(who),
                 (gone & 1) != 0, (gone & 2) != 0);
             pickSurfaces.Add(pick);
             pickPatchesAll += pick.Near.Length;
@@ -270,7 +273,7 @@ public sealed partial class Plugin {
             pickPatchesNear += pickCoverPatches - patches;
             pickPointsSeen += pickCoverVertices - vertices;
             if(near < bestDepth)
-                using(Time("pick: on screen"))
+                using(perf.Time("pick: on screen"))
                     if(SurfaceHitAt(pick, mouse, ref pickCoverTriangles, out var tri, out var bary, out var depth) && depth < bestDepth) {
                         best = pick; bestTri = tri; bestBary = bary; bestDepth = depth;
                     }
@@ -282,7 +285,7 @@ public sealed partial class Plugin {
         pickNearDepth = bestDepth;
         // someone's hand right under the cursor, not hidden behind the skin there (its own skin is a few mm either side of
         // the hand's spot: only a surface in front by more than that hides it)
-        var under = PickUnderCursor * UiScale;
+        var under = PickUnderCursor * uiScale();
         var hand = -1;
         var handDepth = float.MaxValue;
         for(var c = 0; c < pickCandidates.Count; c++)
@@ -323,10 +326,10 @@ public sealed partial class Plugin {
         actor = 0; kind = default; side = -1; vertex = -1;
         foreach(var pick in pickSurfaces) {
             bool any;
-            using(Time("pick: skin")) any = PickSkin(pick.Who, pick.Cloud, pick.State, pickScratch);
+            using(perf.Time("pick: skin")) any = PickSkin(pick.Who, pick.Cloud, pick.State, pickScratch);
             if(!any) continue;
             pickPointsSeen += pickScratch.Count;
-            using var onScreen = Time("pick: on screen");
+            using var onScreen = perf.Time("pick: on screen");
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, v) = pickScratch[i];
                 if((pick.BusyLeft || pick.BusyRight) && ArmOrHandSide(v.PartBone) is var limb and >= 0 && (limb == 0 ? pick.BusyLeft : pick.BusyRight)) continue;
@@ -364,7 +367,7 @@ public sealed partial class Plugin {
     private bool SurfaceCovered(Vector2 spot, float depth, Vector3 camera) {
         foreach(var pick in pickSurfaces) {
             if(SurfaceCover(pick, spot, camera, ref pickBesidePatches, ref pickBesideVertices) >= depth) continue;   // (none of it that near)
-            using(Time("pick: on screen"))
+            using(perf.Time("pick: on screen"))
                 if(SurfaceHitAt(pick, spot, ref pickBesideTriangles, out _, out _, out var front) && front < depth) return true;
         }
         return false;
@@ -392,7 +395,7 @@ public sealed partial class Plugin {
         bool picked;
         SurfaceHit hit;
         pickSurfaceForce = surface;
-        try { picked = MeshPick(screen, camera, actors ?? grabbing.PickCandidates, out actor, out _, out _, out vertex, out hit); }
+        try { picked = MeshPick(screen, camera, actors ?? grabbing.Candidates(), out actor, out _, out _, out vertex, out hit); }
         finally { pickSurfaceForce = null; }
         onSurface = pickRanOnSurface;
         if(onSurface) { nearActor = pickNearWho; nearTri = pickNearTri; nearDepth = pickNearDepth; insideSeen = pickInsideSeen > 0; }
@@ -442,7 +445,9 @@ public sealed partial class Plugin {
         kind = mesh.Kind[mesh.NearestCorner(tri, bary)];
         return true;
     }
+}
 
+public sealed partial class Plugin {
     // ---------------------------------------------------------------- a hand landing on the surface (bone update)
 
     private const float SurfaceFloodReach = 0.16f;   // (m along the surface, at rest: the skin round a landing, for the palm and fingers)

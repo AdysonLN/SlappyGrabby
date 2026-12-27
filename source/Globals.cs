@@ -18,6 +18,8 @@ global using static GrabbySlappy.DrawnModel;
 global using static GrabbySlappy.CopyLooks;
 global using static GrabbySlappy.LineUpBones;
 global using static GrabbySlappy.SkinLibrary;
+global using static GrabbySlappy.SkinPoints;
+global using static GrabbySlappy.SkinPicker;
 global using static GrabbySlappy.CreatureSkins;
 global using static GrabbySlappy.DroolMesh;
 global using static GrabbySlappy.SkinNow;

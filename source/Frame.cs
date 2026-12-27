@@ -391,7 +391,7 @@ public sealed partial class Plugin {
                 new("zoom lock", leashMouse.UpdateZoomLock),
                 new("hand debug", () => { leading.DrawLeadDebug(); leashMouse.DrawLeashSpots(); handOverlay.DrawHandDebug(); }),
                 new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
-                new("draw skin dots", DrawSkin)),
+                new("draw skin dots", () => skinDots.DrawSkin(handOverlay))),
             UiLast: List(CrashNote.Phase.Ui, false,
                 // (the game's UI hidden: our windows hidden with it - the grabbing on bodies goes on; open again with the UI)
                 new("windows", () => { if(!GameGui.GameUiHidden) windows.Draw(); }),

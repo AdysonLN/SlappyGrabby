@@ -1158,7 +1158,7 @@ public sealed partial class Plugin {
         var still = now - leanOver.At < 150 && leanOver.Actor == actor;
         if(!still) leanBesideAt = 0;
         var was = still ? leanOver.Off : leanWish is { } shown && now - shown.At < 150;
-        var skinAt = vertex >= 0 && SkinTarget(actor, vertex, out var skin) ? (At: skin.Centre, On: skin.Screen, Near: .05f) : (At: target.Centre, On: target.Screen, Near: .12f);
+        var skinAt = vertex >= 0 && skinPicker.SkinTarget(actor, vertex, out var skin) ? (At: skin.Centre, On: skin.Screen, Near: .05f) : (At: target.Centre, On: target.Screen, Near: .12f);
         var beside = Vector2.Distance(mouse, skinAt.On);
         var there = LeanSeenAt(seen, camera, way);
         var flesh = false;

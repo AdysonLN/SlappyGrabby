@@ -333,7 +333,7 @@ internal sealed unsafe partial class HandPoser {
         if(!HandFrame(body, pose, side, out var f, out var n, out _)) return;
         var hinge = SafeNormal(Vector3.Cross(f, n), Vector3.UnitX);   // turning round it takes the fingers toward the palm side
         var s = SideName[side];
-        var useSkin = old.HasHandSkin(body.Actor, side);
+        var useSkin = HasHandSkin(body.Actor, side);
         var dt = Math.Clamp(hold.Ghost.PreviewStep > 0f ? hold.Ghost.PreviewStep : lastDt, 0, 0.1f);
         // the camera far from the hand (or the hand off screen): nobody can see the fingers touch - no working out
         // where they would (each keeps its last curl; the plain grip if it never had one)
@@ -428,13 +428,13 @@ internal sealed unsafe partial class HandPoser {
                 // (posed once, sorted by which joint each hangs off - not twice over)
                 singleBone.Clear();
                 foreach(var k in Subtree(body, pose, a)) singleBone.Add(k);
-                old.fingerSkinBones.Clear();
-                old.HandSkinOn(body, pose, body.Actor, side, singleBone, handPoints, old.fingerSkinBones);
+                fingerSkinBones.Clear();
+                HandSkinOn(body, pose, body.Actor, side, singleBone, handPoints, fingerSkinBones);
                 var setB = wrapTipBones;
                 setB.Clear();
                 foreach(var k in subB) setB.Add(k);
                 var step = Math.Max(1, handPoints.Count / 16);
-                for(var k = 0; k < handPoints.Count; k += step) { points.Add(handPoints[k]); onB.Add(setB.Contains(old.fingerSkinBones[k])); }
+                for(var k = 0; k < handPoints.Count; k += step) { points.Add(handPoints[k]); onB.Add(setB.Contains(fingerSkinBones[k])); }
             }
             if(points.Count == 0 && fresh) {
                 thickness = solve.FingerThick;
