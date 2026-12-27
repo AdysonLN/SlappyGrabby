@@ -395,7 +395,7 @@ public sealed partial class Plugin {
         var camera = manager != null ? manager->GetActiveCamera() : null;
         keys.Claim(config.PhoneAimKey);   // (in Selfie: the aim key's own - the other keys on it off)
         var aimDown = !signGizmoBusy && (phoneStickHeld || config.PhoneAimKey != 0 && keys.Capturing == 0 && keys.Down(config.PhoneAimKey));
-        if(!selfieStarted) StartSelfie(camera, aimDown);
+        if(!selfieStarted) StartSelfie(aimDown);
         SelfieAimKey(camera, aimDown);
         phoneCamera.LimitSelfiePitch(camera, selfieAiming, selfieAimHoldPitch, selfieAimPitch);
         var io = ImGui.GetIO();
@@ -407,11 +407,10 @@ public sealed partial class Plugin {
         return myArmKnown ? myLiveOffset : SelfieHold + held * SelfieReachAt(held);
     }
 
-    private unsafe void StartSelfie(Camera* camera, bool aimDown) {
+    private void StartSelfie(bool aimDown) {
         selfieStarted = true; selfieFar = 1; selfieTurnStarted = false; selfieRound = 0;
         selfieAiming = selfieAimReturning = false; selfieAimYaw = selfieAimPitch = 0;   // (each selfie starts on your face)
         selfieAimKeyWas = aimDown;   // (the key already held as it opens - Shift for something else: not a press)
-        phoneCamera.RememberSelfieLimits(camera);
     }
 
     private unsafe void SelfieAimKey(Camera* camera, bool aimDown) {

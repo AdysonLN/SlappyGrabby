@@ -95,32 +95,32 @@ internal sealed class PhoneCamera(Settings config, Func<Vector3, Vector3?> held,
     private float selfieVMinWas, selfieVMaxWas, selfieUpSet, selfieDownSet;
     private nint selfieLimitCamera;
 
-    internal unsafe void RememberSelfieLimits(Camera* camera) {
-        if(camera != null) {
-            selfieVMinWas = camera->DirVMin; selfieVMaxWas = camera->DirVMax; selfieLimitCamera = (nint)camera;
-            selfieUpSet = -selfieVMinWas; selfieDownSet = selfieVMaxWas;   // (nothing of ours on it yet)
-        }
-    }
-
     internal unsafe void LimitSelfiePitch(Camera* camera, bool selfieAiming, float selfieAimHoldPitch, float selfieAimPitch) {
+        // The game can change cameras while the same selfie is up.
+        var fresh = (nint)camera != selfieLimitCamera;
+        if(fresh) {
+            RestoreSelfieLimits();
+            selfieLimitCamera = (nint)camera;
+        }
+        if(camera == null) return;
+        // (changed by something else meanwhile - a camera profile: that's what's put back after)
+        if(fresh || camera->DirVMin != -selfieUpSet) selfieVMinWas = camera->DirVMin;
+        if(fresh || camera->DirVMax != selfieDownSet) selfieVMaxWas = camera->DirVMax;
+
         // up / down: the camera's own limits (its height turn: less is higher up) - so far above your face, so far below
         // (aiming: so far either side of the way it's held; aimed: the usual, turned by the aim)
-        if(camera != null && (nint)camera == selfieLimitCamera) {
-            // (changed by something else meanwhile - a camera profile: that's what's put back after)
-            if(camera->DirVMin != -selfieUpSet) selfieVMinWas = camera->DirVMin;
-            if(camera->DirVMax != selfieDownSet) selfieVMaxWas = camera->DirVMax;
-            var most = selfieAiming ? selfieAimHoldPitch + SelfieAimMost : SelfieMostUp + selfieAimPitch;
-            var least = selfieAiming ? selfieAimHoldPitch - SelfieAimMost : -SelfieMostDown + selfieAimPitch;
-            camera->DirVMin = -Math.Clamp(most, -CameraPitchMost, CameraPitchMost);
-            camera->DirVMax = -Math.Clamp(least, -CameraPitchMost, CameraPitchMost);
-            selfieUpSet = -camera->DirVMin; selfieDownSet = camera->DirVMax;
-            camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);
-        }
+        var most = selfieAiming ? selfieAimHoldPitch + SelfieAimMost : SelfieMostUp + selfieAimPitch;
+        var least = selfieAiming ? selfieAimHoldPitch - SelfieAimMost : -SelfieMostDown + selfieAimPitch;
+        camera->DirVMin = -Math.Clamp(most, -CameraPitchMost, CameraPitchMost);
+        camera->DirVMax = -Math.Clamp(least, -CameraPitchMost, CameraPitchMost);
+        selfieUpSet = -camera->DirVMin; selfieDownSet = camera->DirVMax;
+        camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);
     }
 
     internal unsafe void RestoreSelfieLimits() {
         var camera = (Camera*)selfieLimitCamera;   // (the one it was held on, in front now or not)
-        if(!IsOne(selfieLimitCamera)) return;   // (the game hasn't got it any more: left alone)
+        selfieLimitCamera = 0;
+        if(camera == null || !IsOne((nint)camera)) return;   // (the game hasn't got it any more: left alone)
         if(camera->DirVMin == -selfieUpSet) camera->DirVMin = selfieVMinWas;
         if(camera->DirVMax == selfieDownSet) camera->DirVMax = selfieVMaxWas;
         if(camera->DirVMin <= camera->DirVMax) camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);

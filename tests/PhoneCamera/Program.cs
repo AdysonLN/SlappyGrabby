@@ -221,6 +221,30 @@ internal static unsafe class Program {
             }
         });
 
+        Case("selfie limits follow the camera, even when there's none at first", wrong => {
+            var phone = new One("PhoneCamera", plugin.Settings, null, (Action)(() => { }));
+            void Limit(Camera* c) => phone.Do("LimitSelfiePitch", Pointer.Box(c, typeof(Camera*)), false, 0f, 0f);
+            static (float, float) Limits(Camera* c) => (c->DirVMin, c->DirVMax);
+            var selfie = (Min: -phone.Is<float>("SelfieMostUp"), Max: phone.Is<float>("SelfieMostDown"));
+            Camera* first = NewCamera(), other = NewCamera();
+            (other->DirVMin, other->DirVMax) = (selfie.Min, 1.2f);   // (one limit already the phone's)
+            var before = Limits(other);
+            Limit(null);
+            Limit(first);
+            Is(wrong, "the first camera", Limits(first), selfie);
+            first->DirVMin = -.9f;   // (a camera profile changed it)
+            Limit(first);
+            Limit(other);
+            Is(wrong, "the first given back", Limits(first), (-.9f, .7f));
+            Is(wrong, "the next held", Limits(other), selfie);
+            Limit(null);
+            Is(wrong, "neither active", Limits(other), before);
+            Limit(first);
+            Gone(first);
+            Limit(null);
+            Is(wrong, "the one that's gone left alone", Limits(first), selfie);
+        });
+
         Case("the phone's camera let go of: the game's look-at height back, once", wrong => {
             var c = NewCamera();
             ref var lift = ref *(float*)((byte*)c + 0x234);
