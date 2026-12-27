@@ -55,14 +55,23 @@ internal sealed class WornLooks {
         late.Clear();
     }
 
+    internal void DropMeasures() {
+        foreach(var (_, last) in known) last.Draw.DropMeasures();
+    }
+
+    // A measurement alone keeps the resolved slots, never the bound meshes. A later grab can bind those slots.
+    internal sealed record Prepared(Ape.OutfitInput Input, ModPaths Paths, Ape.OutfitAnswer Measures);
+
     // Only the same draw can take a reading begun before. Even a change back gets a fresh turn.
     internal sealed class Generation(ulong signature, long turn, long since) {
         private Files? revisions;
         private volatile bool replaced;
+        private string? failure;
+        internal Prepared? Copy { get; private set; }
         internal Ape.OutfitVersion Version { get; private set; } = new(signature, 0);
         internal string Worn { get; private set; } = signature == 0 ? string.Empty : $"{signature:x}/{turn}";
         internal bool Changed => replaced || revisions is { Changed: true };
-        internal void Invalidate() => replaced = true;
+        internal void Invalidate() { replaced = true; DropMeasures(); }
         internal bool Matches(ulong signature) {
             if(signature != Version.Draw) Invalidate();
             return !Changed;
@@ -70,22 +79,50 @@ internal sealed class WornLooks {
         internal void Check() => revisions?.Check();
         internal bool Settled(long now) => now - since >= 100;   // (as in Crowd: a redraw loads one piece at a time)
 
-        // Keep only the version after eviction. A later binding must still describe the same input.
-        internal bool Accept(Files files, Ape.OutfitVersion version) {
-            if(Changed || files.Changed || version.Draw != Version.Draw || version.Files != files.Revision || version.Content == 0) return false;
-            if(revisions != null) {
-                if(Version != version) replaced = true;
-                return !replaced;
+        internal void DropMeasures() { Copy = null; failure = null; }
+        internal void Failed(string reason) => failure = reason;
+
+        internal Ape.OutfitAnswer Answer(Ape.Outfit? skin, bool hits) {
+            if(Changed) return Ape.OutfitAnswer.Pending;
+            if(skin != null) {
+                var answer = Ape.OutfitAnswer.Ready(Version, skin);
+                if(answer.Version == Version) return answer;
+                Invalidate();
+                return Ape.OutfitAnswer.Pending;
             }
-            revisions = files;
-            Version = version;
-            Worn = version.Content.ToString("x16");
+            if(failure is { } why) {
+                failure = null;   // (the crowd times the next try)
+                return Ape.OutfitAnswer.Failed(Version, why);
+            }
+            return !hits && Copy != null ? Copy.Measures : Ape.OutfitAnswer.Pending;
+        }
+
+        // Keep only the version after eviction. A later binding must still describe the same input.
+        internal bool Accept(Files files, Ape.OutfitVersion version, Prepared? copy = null) {
+            if(Changed || files.Changed || version.Draw != Version.Draw || version.Files != files.Revision || version.Content == 0) return false;
+            if(revisions != null && Version != version) { Invalidate(); return false; }
+            if(revisions == null) {
+                revisions = files;
+                Version = version;
+                Worn = version.Content.ToString("x16");
+            }
+            Copy = copy;
+            failure = null;
             return true;
         }
     }
 
-    internal bool Current(nint who, Generation draw) =>
-        Seen(who, out var last) && last.Draw == draw && !draw.Changed;
+    internal Generation? Known(nint who) =>
+        Seen(who, out var last) && !last.Draw.Changed ? last.Draw : null;
+
+    internal bool Current(nint who, Generation draw) => Known(who) == draw;
+
+    // APE takes the previous answer in Update. Check the draw it was reading even inside the half second.
+    internal Ape.OutfitVersion ForCrowd(nint who, Generation? reading) {
+        if(Of(who) == null || Known(who) is not { } draw) return default;
+        if(reading != null && (draw != reading || !draw.Matches(look(who)))) return default;
+        return draw.Version;
+    }
 
     /// <summary>Null until there's been a look. Somebody else at the address can't wear what the last one wore.</summary>
     internal string? Of(nint who) {

@@ -50,6 +50,63 @@ internal static unsafe partial class SkinLibrary {
     /// looked at yet, ask again.</summary>
     internal static string? Worn(nint actor) => looks.Of(actor);
 
+    internal static CrowdOutfits Outfits { get; } = new();
+
+    /// <summary>LiveCrowd asks in priority order, on the UI frame. Only the first missing copy gets a turn.
+    /// It goes behind the skins on the tick. The crowd does the measuring on its own worker.</summary>
+    internal sealed class CrowdOutfits : Ape.IOutfitSource {
+        private (nint Actor, WornLooks.Generation? Draw) reading;
+
+        internal Ape.Game.LiveCrowd Open() => new(SkinCapture, this);
+        public Ape.OutfitVersion Current(nint character) {
+            var pending = character == reading.Actor ? reading.Draw : null;
+            var version = looks.ForCrowd(character, pending);
+            if(pending != null && version.Draw == 0) reading = default;
+            return version;
+        }
+        internal WornLooks.Generation? Known(nint actor) => looks.Known(actor);
+        internal bool Matches(nint actor, WornLooks.Generation draw) =>
+            draw.Matches(ObjectAt(actor) == null ? 0 : SkinCapture.DrawSignature(actor));
+
+        public Ape.OutfitAnswer Acquire(nint character, bool hits) {
+            if(looks.Known(character) is not { } draw || draw.Version.Draw == 0) return Ape.OutfitAnswer.Pending;
+            var skin = Skin(character);
+            var answer = draw.Answer(skin != null && skin.Draw == draw ? skin.Outfit : null, hits);
+            if(answer.State == Ape.OutfitState.Failed) return answer;
+            if(answer.State == Ape.OutfitState.Ready) {
+                if(!Matches(character, draw)) return Ape.OutfitAnswer.Pending;
+                reading = (character, draw);
+                return answer;
+            }
+            if(hits) RequestSkin(character);
+            else if(measuringOutfit == null && !SkinBeingRead(character) && draw.Settled(Environment.TickCount64))
+                BeginMeasures(character, draw);
+            return Ape.OutfitAnswer.Pending;
+        }
+
+        private static void BeginMeasures(nint actor, WornLooks.Generation draw) {
+            var obj = ObjectAt(actor);
+            if(obj == null) return;
+            var snapshot = SkinCapture.Snapshot(actor);
+            if(!draw.Matches(snapshot?.Signature ?? 0) || snapshot == null) return;
+            measuringOutfit = new(new(actor, Presence.Number(actor), obj->ObjectIndex, (nint)obj->DrawObject, draw),
+                snapshot, null, SkinCapture.Reader);
+            skinJobs.Add(measuringOutfit);
+        }
+
+        internal void Forget(nint actor) {
+            if(reading.Actor == actor) reading = default;
+            if(measuringOutfit?.Actor == actor) measuringOutfit.Failed();
+            looks.Known(actor)?.DropMeasures();
+        }
+
+        internal void Clear() {
+            reading = default;
+            measuringOutfit?.Failed();
+            looks.DropMeasures();
+        }
+    }
+
     /// <summary>Skins let go of, of those who've gone or are far off: some MB each. Wanted again, they're read again.</summary>
     internal static void TidySkins() {
         looks.Frame();
@@ -155,8 +212,15 @@ internal static unsafe partial class SkinLibrary {
         try {
             var obj = ObjectAt(actor);
             if(obj == null || cloud.Number != Presence.Number(actor)) { skins.Finish(actor, cloud, false); return; }
-            var snapshot = SkinCapture.Snapshot(actor);
-            var draw = looks.Look(actor, snapshot?.Signature ?? 0);   // (it may have waited for its turn)
+            // A shot or grab can arrive while the crowd is waiting for its copy, or after it was measured.
+            var draw = looks.Known(actor);
+            var joining = measuringOutfit != null && measuringOutfit.For(draw);
+            Ape.Game.DrawSnapshot? snapshot = null;
+            if(draw == null || !joining && draw.Copy == null || !draw.Matches(SkinCapture.DrawSignature(actor))) {
+                joining = false;
+                snapshot = SkinCapture.Snapshot(actor);
+                draw = looks.Look(actor, snapshot?.Signature ?? 0);   // (it may have waited for its turn)
+            }
             cloud.Signature = draw.Worn;
             var pose = Pose(actor, out _);
             if(pose != null) {
@@ -171,12 +235,18 @@ internal static unsafe partial class SkinLibrary {
                 cloud.Race = DrawnRace(actor, out var raceFrom);
                 cloud.RaceFrom = raceFrom;
             }
-            if(pose == null || snapshot == null) {
+            if(pose == null || draw.Version.Draw == 0) {
                 cloud.Note = $"Nothing to read: {snapshot?.Slots.Length ?? 0} models, skeleton {(pose == null ? "missing" : "ok")}.";
                 skins.Finish(actor, cloud, true);
                 return;
             }
-            skinJobs.Add(new(new(actor, cloud.Number, obj->ObjectIndex, (nint)obj->DrawObject, draw), snapshot, cloud, SkinCapture.Reader));
+            if(joining) {
+                measuringOutfit!.Include(cloud);
+                measuringOutfit = null;
+            } else {
+                var ahead = skinJobs.Count - (measuringOutfit != null ? 1 : 0);
+                skinJobs.Insert(ahead, new(new(actor, cloud.Number, obj->ObjectIndex, (nint)obj->DrawObject, draw), snapshot, cloud, SkinCapture.Reader));
+            }
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start reading the skin.");
             cloud.Note = "Couldn't start reading the skin.";

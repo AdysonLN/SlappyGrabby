@@ -113,6 +113,36 @@ internal static class Looks {
         var input = new Ape.OutfitInput(201, [new(0, new(["root"], [-1], [new(default, System.Numerics.Quaternion.Identity, System.Numerics.Vector3.One)]))], []);
         var outfit = reader.Open(input);
         Ape.OutfitVersion Version(ulong draw, WornLooks.Files files) => Ape.OutfitAnswer.Ready(new(draw, files.Revision), outfit).Version;
+
+        var crowd = Make();
+        var on = crowd.Look(8, clothes);
+        var same = new WornLooks.Files();
+        var light = reader.PrepareMeasures(on.Version, input);
+        var copy = new WornLooks.Prepared(input, new ModPaths(), light);
+        check("measures alone can start without binding the outfit", on.Accept(same, light.Version, copy) &&
+            on.Answer(null, false).Equals(light), on.Version);
+        check("late hits wait for a binding of the same copy", on.Answer(null, true).State == Ape.OutfitState.Pending &&
+            on.Copy == copy, null);
+        var bound = on.Copy is { } saved ? Ape.OutfitAnswer.Ready(on.Version, reader.Open(saved.Input)) : default;
+        check("one bound outfit for hits and measures, no second copy", on.Accept(same, bound.Version) && on.Copy == null &&
+            on.Answer(outfit, true).Equals(bound) && on.Answer(outfit, false).Equals(bound), on.Version);
+        var otherDraw = crowd.Look(9, clothes);
+        otherDraw.Accept(same, light.Version, copy);
+        crowd.DropMeasures();
+        check("measurements off: copies go, the skin and its version stay", otherDraw.Copy == null &&
+            otherDraw.Answer(null, false).State == Ape.OutfitState.Pending && otherDraw.Version == light.Version &&
+            on.Answer(outfit, true).Equals(bound), null);
+        otherDraw.Failed("missing");
+        check("the crowd hears the failure once and can ask again", otherDraw.Answer(null, false).Failure == "missing" &&
+            otherDraw.Answer(null, false).State == Ape.OutfitState.Pending, null);
+        crowd.Forget(9);
+        var replacement = crowd.Look(9, clothes);
+        check("a replacement can't take the worker's answer even in identical clothes", crowd.ForCrowd(9, otherDraw) == default &&
+            crowd.ForCrowd(9, null) == replacement.Version, replacement.Version);
+        clothes++;
+        check("changed on the worker's last frame, even inside half a second", crowd.ForCrowd(8, on) == default &&
+            on.Answer(outfit, true).State == Ape.OutfitState.Pending, on.Changed);
+
         var path = Path.GetTempFileName();
         try {
             var files = new WornLooks.Files();
