@@ -27,8 +27,10 @@ internal static class LeanMath {
 
     /// <summary>Where it stands, off the game's own place: so far along its own x and z (of a body that size, metres), turned so much (degrees).</summary>
     internal readonly record struct LeanStance(Vector2 Step, float Yaw) {
-        internal float To(in LeanStance other) => Vector2.Distance(Step, other.Step) + MathF.Abs(MathF.IEEERemainder(Yaw - other.Yaw, 360)) / 200;
-        internal static LeanStance Between(in LeanStance a, in LeanStance b, float t) => new(Vector2.Lerp(a.Step, b.Step, t), MathF.IEEERemainder(a.Yaw + MathF.IEEERemainder(b.Yaw - a.Yaw, 360) * t, 360));
+        internal StandPlace Place => new(Step, Yaw * MathF.PI / 180);
+        internal static LeanStance Of(in StandPlace at) => new(at.Step, at.Yaw * 180 / MathF.PI);
+        internal float To(in LeanStance other) => Place.To(other.Place);
+        internal static LeanStance Between(in LeanStance a, in LeanStance b, float t) => Of(StandPlace.Between(a.Place, b.Place, t));
         /// <summary>...gone on from by so much of the way, metres; turned back quicker.</summary>
         internal LeanStance Less(float by, float turned) {
             var far = Step.Length();
@@ -64,9 +66,8 @@ internal static class LeanMath {
     internal sealed record LeanStood(Vector2 Off, float Yaw, float Level);
 
     internal const float LeanDown = .55f, LeanBack = .45f;      // (at most; Back: off what's there, stood too near)
-    internal const float LeanStepMost = 1.05f, LeanStride = .33f, LeanStepTime = .36f, LeanClear = .15f;   // (to it at most; one foot past the other; a step's seconds; the hips off what's there)
+    internal const float LeanStride = .33f, LeanStepTime = .36f, LeanClear = .15f;   // (one foot past the other; a step's seconds; the hips off what's there)
     private const float LeanEasy = .86f, LeanReach = .95f, LeanMost = .975f;   // (how straight an arm is: stood where it likes; before the body helps it; at all)
-    private const float LeanAcross = 55, LeanAway = 105;         // (how far round to either side of a shoulder a hand stays on something, degrees)
     internal static Quaternion LeanY(float degrees) => Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees * MathF.PI / 180);
     /// <summary>Follow the same turns as the pose, from the hips up to the shoulder.</summary>
     internal static (Vector3 At, Quaternion By) LeanShoulder(in LeanBase from, int side, in LeanBend bend) {
@@ -85,40 +86,9 @@ internal static class LeanMath {
     /// <summary>Where to stand for it: each hand's shoulder as far off as an arm has it easy, on the way it's come from; turned to it, if it's gone to.
     /// faces: turned so already (degrees), as they mean to be. ease: how straight the arm.</summary>
     internal static LeanStance LeanPlace(in LeanBase from, Vector3? left, Vector3? right, float level, float? faces = null, float ease = LeanEasy) {
-        if(left == null && right == null) return default;
-        var crouch = LeanCrouch(level);
-        var yaw = faces ?? 0;
-        var step = Vector2.Zero;
-        // (turned, the shoulder's elsewhere: again)
-        for(var again = 0; again < 3; again++) {
-            var turn = LeanY(yaw);
-            var sum = Vector2.Zero;
-            var n = 0;
-            for(var side = 0; side < 2; side++) {
-                if((side == 0 ? left : right) is not { } wrist) continue;
-                var off = Vector3.Transform(from.Shoulder(side) - from.Pivot, turn);
-                Vector2 shoulder = new(from.Pivot.X + off.X, from.Pivot.Z + off.Z), at = new(wrist.X, wrist.Z);
-                float arm = from.Arm(side) * ease, up = from.Shoulder(side).Y - crouch.Down * from.Unit - wrist.Y;
-                // (easy: the elbow still bent. What's low, or high up, from closer)
-                var easy = MathF.Max(MathF.Sqrt(MathF.Max(0, arm * arm - up * up)), .24f * from.Unit);
-                var line = shoulder - at;
-                var far = line.Length();
-                if(far < .02f) continue;
-                sum += at + line * (easy / far) - shoulder;
-                n++;
-            }
-            if(n == 0) return new(default, yaw);
-            step = sum / (n * from.Unit);
-            if(faces != null) break;
-            // (going up to it, it's faced; just reached for, only what's well to a side is)
-            var ways = Vector2.Zero;
-            for(var side = 0; side < 2; side++) if((side == 0 ? left : right) is { } wrist && Vector3.Transform(from.Shoulder(side) - from.Pivot, turn) is var off) ways += new Vector2(wrist.X, wrist.Z) - new Vector2(from.Pivot.X + off.X, from.Pivot.Z + off.Z) - step * from.Unit;
-            var toward = ways.Length() < .02f ? 0 : MathF.Atan2(ways.X, ways.Y) * 180 / MathF.PI;
-            var walks = step.Length() > .15f;
-            yaw = MathF.Abs(toward) <= (walks ? 12 : 38) ? 0 : toward - MathF.Sign(toward) * (walks ? 8 : 24);
-        }
-        if(step.Length() > LeanStepMost) step *= LeanStepMost / step.Length();
-        return new(step.Length() < .05f ? default : step, yaw);
+        var body = new StandBody(from.Pivot, from.Left, from.Right, from.ArmLeft, from.ArmRight, from.Unit);
+        var at = LeanStance.Of(ApeReach.StandFor(body, left, right, ease, LeanCrouch(level).Down, faces * MathF.PI / 180));
+        return faces is { } yaw && (left ?? right) != null ? at with { Yaw = yaw } : at;
     }
 
     private const float LeanOverIt = .64f;                        // (something done over it, a bottle in the hand: nearer than to lean a hand on it)
@@ -146,17 +116,8 @@ internal static class LeanMath {
         goals = goals[..n];
 
         // Feet put back by hand lean the whole body from the ankles. Keep both pins where they were put.
-        var root = MotionTransform.Identity with { Position = new Vector3(feet.Shift.X, 0, feet.Shift.Y) * from.Unit };
-        if(feet.Shift != default && n > 0) {
-            var middle = n == 1 ? goals[0].Target : (goals[0].Target + goals[1].Target) / 2;
-            var way = SafeWay(new(middle.X - from.Pivot.X, middle.Z - from.Pivot.Z));
-            var back = MathF.Max(0, -Vector2.Dot(feet.Shift, way));
-            var ankles = (from.Model[from.LeftFoot].Position.Y + from.Model[from.RightFoot].Position.Y) / 2;
-            var height = MathF.Max(.1f, from.Hips.Y - ankles);
-            var tilt = Quaternion.CreateFromAxisAngle(new(way.Y, 0, -way.X), MathF.Min(38 * MathF.PI / 180, MathF.Atan2(back * from.Unit, height)));
-            var about = from.Hips with { Y = ankles };
-            root = root with { Position = root.Position + about - Vector3.Transform(about, tilt), Rotation = tilt };
-        }
+        var root = n == 0 ? MotionTransform.Identity with { Position = new Vector3(feet.Shift.X, 0, feet.Shift.Y) * from.Unit }
+            : ApeReach.TipFromAnkles(new(from.Rig, from.Model, MotionTransform.Identity, from.Unit), feet.Shift, n == 1 ? goals[0].Target : (goals[0].Target + goals[1].Target) / 2, from.Pivot);
         var frame = new ReachFrame(from.Rig, from.Model, root, from.Unit) { Left = feet.Left, Right = feet.Right };
         Span<ReachMove> moves = stackalloc ReachMove[ApeReach.MaxMoves];
         Span<ReachMiss> misses = stackalloc ReachMiss[2];
@@ -166,41 +127,20 @@ internal static class LeanMath {
         joints[4] = new(55 * MathF.PI / 180);
         if(!frame.ValidFor(ReachPoint.HeadPoint)) joints = joints[..3];
         var crouch = LeanCrouch(level);
-        ReachResult result;
-        int turns;
-        var choose = level <= 0 && n > 0;
-        if(choose) {
-            var bounds = new ReachBounds(from.Floor, Drop: LeanDown, Sit: null, Surface: LeanEdge(from, stands, walls));
-            result = ApeReach.Solve(frame, goals, bounds, moves, misses, joints: joints);
-            turns = result.MoveCount - ApeReach.LegMoves;
-        } else {
-            // The wheel sets the height, also on the knees. Only the back is free to reach farther.
-            result = crouch.Kneel > 0
-                ? ApeReach.Kneel(frame, new(from.Floor, 0, Drop: Crouching.SquatDrop, HipY: from.Hips.Y - crouch.Down * from.Unit, LevelHips: Stances.LevelHips), moves)
-                : ApeReach.Squat(frame, crouch.Down, true, moves);
-            turns = 0;
-        }
-        // A wide stance may already have used some of the extra drop. Count it once,
-        // separately from the height the wheel or the reach asked for.
-        var down = result.Next.Posture?.Drop ?? crouch.Down;
-        var asked = root.Position + Vector3.Transform(from.Hips - Vector3.UnitY * (down * from.Unit), root.Rotation);
-        var extra = crouch.Kneel > 0 ? 0 : MathF.Max(0, (asked.Y - result.Hips.Y) / from.Unit);
-        var give = MathF.Min(extra, LeanGive(feet.Placed));
-        var hips = result.Hips + Vector3.UnitY * ((extra - give) * from.Unit);
-        if(result.Found && n > 0 && (!choose || extra > give)) {
-            var moved = root with { Position = hips - Vector3.Transform(from.Hips, root.Rotation) };
-            var upper = new ReachFrame(from.Rig, from.Model, moved, from.Unit);
-            turns = ApeReach.BendBack(upper, goals, moves[ApeReach.LegMoves..], misses, joints);
-        }
-        if(!result.Found || n > 0 && turns != joints.Length)
-            return new(stands, default, new(left == null ? 0 : from.Unit, right == null ? 0 : from.Unit));
+        // The wheel sets the height, also on the knees. Only the back is free to reach farther.
+        var result = level <= 0 && n > 0 ? ApeReach.Solve(frame, goals, new(from.Floor, Drop: LeanDown, Sit: null, Surface: LeanEdge(from, stands, walls)), moves, misses, joints: joints)
+            : crouch.Kneel > 0 ? ApeReach.Kneel(frame, new(from.Floor, 0, Drop: Crouching.SquatDrop, HipY: from.Hips.Y - crouch.Down * from.Unit, LevelHips: Stances.LevelHips), moves)
+            : ApeReach.Squat(frame, crouch.Down, true, moves);
+        // A wide stance pulls the hips lower than the wheel or the reach asked for. Give that much, the back does the rest.
+        result = ApeReach.FinishReach(frame, result, crouch.Kneel > 0 ? null : crouch.Down, LeanGive(feet.Placed), goals, moves, misses, out var give, joints);
+        if(!result.Found) return new(stands, default, new(left == null ? 0 : from.Unit, right == null ? 0 : from.Unit));
 
-        var shift = (hips - from.Hips) / from.Unit;
+        var shift = (result.Hips - from.Hips) / from.Unit;
         var bend = new LeanBend(-shift.Y, crouch.Kneel, new(shift.X, shift.Z), root.Rotation, Give: give);
         if(n == 0) return new(stands, bend, default);
         var backMoves = moves[ApeReach.LegMoves..];
         Quaternion About(Quaternion q) => Quaternion.Normalize(root.Rotation * q * Quaternion.Conjugate(root.Rotation));
-        var up = turns == ApeReach.BackMoves ? About(backMoves[4].Rotation) : Quaternion.Identity;
+        var up = joints.Length == ApeReach.BackMoves ? About(backMoves[4].Rotation) : Quaternion.Identity;
         bend = bend with { Waist = About(backMoves[0].Rotation), Chest = About(backMoves[1].Rotation), Top = About(backMoves[2].Rotation),
             Head = up * Quaternion.Slerp(Quaternion.Identity, Quaternion.Conjugate(root.Rotation), .68f) };
         static float Short(in ReachMiss miss, float arm) => MathF.Max(0, miss.Remaining.Length() - (LeanMost - LeanReach) * arm);
@@ -259,16 +199,8 @@ internal static class LeanMath {
     }
 
     /// <summary>How much further round than a hand on that goes, stood so (degrees; to its left +): 0: it's fine.</summary>
-    internal static float LeanPast(in LeanBase from, int side, Vector3 wrist, LeanStance stands) {
-        var its = stands.Back(wrist, from.Pivot, from.Unit) - from.Shoulder(side);
-        var flat = new Vector2(its.X, its.Z);
-        // (right under the shoulder it's no way round at all)
-        var much = SmoothStep(Math.Clamp((flat.Length() / from.Unit - .07f) / .12f, 0, 1));
-        var outward = side == 0 ? 1f : -1f;
-        var round = MathF.Atan2(flat.X * outward, flat.Y) * 180 / MathF.PI;
-        if(round < -120) round += 360;                           // (round behind: that's the outward way still)
-        return round > LeanAway ? (round - LeanAway) * outward * much : round < -LeanAcross ? (round + LeanAcross) * outward * much : 0;
-    }
+    internal static float LeanPast(in LeanBase from, int side, Vector3 wrist, LeanStance stands) =>
+        ApeReach.RoundPastArm(from.Shoulder(side), stands.Back(wrist, from.Pivot, from.Unit), side == 0 ? MotionSide.Left : MotionSide.Right, from.Unit) * 180 / MathF.PI;
 
     /// <summary>(Folded over the knees: not with a hand on something. Sat on the heels.)</summary>
     internal static float LeanNoBow(float level) => level is > Crouching.Sat and <= Crouching.Most ? Crouching.Sat : level;

@@ -59,11 +59,8 @@ internal sealed partial class StandingBody {
         public void Step(float dt) {
             if(Done >= 1) { Lift = 0; return; }
             Done = MathF.Min(1, Done + dt / seconds);
-            At = Done >= 1 ? To : LeanStance.Between(From, To, Done * Done * (3 - 2 * Done));
-            // A straight knee moves with the square root of the lift. A cubic at either
-            // end lets the knee start and finish at rest too.
-            var arc = 4 * Done * (1 - Done);
-            Lift = arc * arc * arc * Math.Clamp(.025f + .10f * From.To(To), 0, .07f);
+            var at = BodyReach.Step(From.Place, To.Place, Done, out Lift);
+            At = Done >= 1 ? To : LeanStance.Of(at);
         }
     }
     private readonly Dictionary<nint, LeanBody> leanBodies = new();   // (handed on by hand to a copy in GPose: MovedTo)
@@ -439,22 +436,11 @@ internal sealed partial class StandingBody {
         float a = one.At.To(body.Goal), b = two.At.To(body.Goal);
         float off = MathF.Max(Vector2.Distance(one.At.Step, body.Goal.Step), Vector2.Distance(two.At.Step, body.Goal.Step)), round = MathF.Max(MathF.Abs(MathF.IEEERemainder(one.At.Yaw - body.Goal.Yaw, 360)), MathF.Abs(MathF.IEEERemainder(two.At.Yaw - body.Goal.Yaw, 360)));
         // (still turning: after it once it's well round. A step's worth it, or it isn't taken)
-        const float lastStep = .02f;
         var waits = Environment.TickCount64 - body.TurnedAt < 220;
-        if(!(off > .05f || round > (waits ? 28 : 7) || body.Last >= 0 && MathF.Max(a, b) > lastStep)) { body.Last = -1; return; }
-        // (the one that's behind; both alike, the one on the side it turns or goes to - never the same twice while there's a way to go)
-        var which = MathF.Abs(a - b) > .02f ? a > b ? 0 : 1 : body.Last >= 0 && MathF.Max(a, b) > .1f ? 1 - body.Last : MathF.IEEERemainder(body.Goal.Yaw - one.At.Yaw, 360) + (body.Goal.Step.X - one.At.Step.X) * 60 >= 0 ? 0 : 1;
-        var (goes, stays) = which == 0 ? (one, two) : (two, one);
-        var way = body.Goal.Step - stays.At.Step;
-        var length = way.Length();
-        var rest = MathF.IEEERemainder(body.Goal.Yaw - stays.At.Yaw, 360);
-        // (well round first, on the spot more or less, then off: or the legs go through each other)
-        var stride = LeanStride * Math.Clamp(1.5f - MathF.Abs(rest) / 90, .12f, 1);
-        // Split the distance if a full stride would leave too little for the trailing foot to follow.
-        // Otherwise the hips settle halfway short of the preview.
-        if(length > stride && length - stride <= lastStep) stride = length * .5f;
-        goes.Go(new(length > stride ? stays.At.Step + way * (stride / length) : body.Goal.Step, MathF.IEEERemainder(stays.At.Yaw + Math.Clamp(rest, -55, 55), 360)), s.Scale * body.Base.Unit);
-        body.Last = which;
+        if(!(off > .05f || round > (waits ? 28 : 7) || body.Last >= 0 && MathF.Max(a, b) > BodyReach.LastStep)) { body.Last = -1; return; }
+        var (which, to) = BodyReach.NextStep(one.At.Place, two.At.Place, body.Goal.Place, LeanStride, body.Last < 0 ? null : (MotionSide)body.Last);
+        body.Last = (int)which;
+        body.Feet[body.Last].Go(LeanStance.Of(to), s.Scale * body.Base.Unit);
     }
 
     /// <summary>...and never into it, walked on or not: no further than its front.</summary>
@@ -475,7 +461,7 @@ internal sealed partial class StandingBody {
     /// <summary>The hips over the feet, but round with where they mean to face - no further than legs go.</summary>
     private static void LeanHipsOn(in OneStep s) {
         var (body, dt) = (s.Body, s.Dt);
-        var between = LeanStance.Between(body.Feet[0].At, body.Feet[1].At, .5f);
+        var between = LeanStance.Of(BodyReach.HipsBetween(body.Feet[0].At.Place, body.Feet[1].At.Place, body.Goal.Yaw * MathF.PI / 180, s.Gone ? 0 : MathF.PI / 4));
         // (going on as one step follows the other, not stopping dead between them)
         var step = Vector2.Lerp(body.Stands.Step, between.Step, 1 - MathF.Exp(-dt * (s.Gone ? 24 : 13)));
         if(Vector2.DistanceSquared(step, between.Step) < 1e-8f) step = between.Step;
@@ -485,16 +471,12 @@ internal sealed partial class StandingBody {
             (body.Stands, body.Turns) = (new(step, MathF.IEEERemainder(between.Yaw + MathF.IEEERemainder(body.Stands.Yaw - between.Yaw, 360) * MathF.Exp(-dt * 24), 360)), 0);
             return;
         }
-        var turns = MathF.IEEERemainder(body.Goal.Yaw - between.Yaw, 360);
-        var to = between.Yaw + Math.Clamp(turns, -45, 45);
         // (round on a spring: at once at full speed, the head jerked with it)
-        const float stiff = 7.5f;
-        var gap = MathF.IEEERemainder(body.Stands.Yaw - to, 360);
-        var push = (body.Turns + gap * stiff) * dt;
-        var fades = MathF.Exp(-stiff * dt);
-        body.Turns = (body.Turns - push * stiff) * fades;
-        body.Stands = new(step, MathF.IEEERemainder(to + (gap + push) * fades, 360));
-        if(MathF.Abs(gap) < .02f && MathF.Abs(body.Turns) < .2f) (body.Stands, body.Turns) = (new(step, MathF.IEEERemainder(to, 360)), 0);
+        var gap = MathF.IEEERemainder(body.Stands.Yaw - between.Yaw, 360);
+        Vector3 off = new(gap, 0, 0), turns = new(body.Turns, 0, 0);
+        MotionMath.Spring(ref off, ref turns, default, 7.5f, dt);
+        (body.Stands, body.Turns) = (new(step, MathF.IEEERemainder(between.Yaw + off.X, 360)), turns.X);
+        if(MathF.Abs(gap) < .02f && MathF.Abs(body.Turns) < .2f) (body.Stands, body.Turns) = (new(step, MathF.IEEERemainder(between.Yaw, 360)), 0);
     }
 
     /// <summary>Then over to it: hardly on the way, all of it once it's there. No hand on it, the crouch key: down where they stand.</summary>

@@ -75,16 +75,9 @@ internal sealed partial class PhonePoser {
     /// <summary>The back turned round from the waist up, as a hand's reach turns it. False: that body has no whole back.</summary>
     internal static unsafe bool TurnBack(Body body, hkaPose* pose, float turn, HashSet<int> touched) {
         if(pose->Skeleton == null || pose->Skeleton->Bones.Length is <= 0 or > 4096) return false;
-        BoneNames(body, pose);
-        var count = pose->Skeleton->Bones.Length;
-        using var lent = Spare.Array(count, out MotionTransform[] model);
-        for(var i = 0; i < count; i++) {
-            var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) return false;
-            model[i] = StanceReach.Transform(*bone);
-        }
+        using var lent = Spare.Array(pose->Skeleton->Bones.Length, out MotionTransform[] model);
         Span<ReachMove> moves = stackalloc ReachMove[3];
-        moves = moves[..BodyReach.TurnBack(new(body.Rig!.StanceRig, model.AsSpan(0, count), MotionTransform.Identity), Quaternion.Identity, new(turn, 0, 0), HandPoser.TwistShare, moves)];
+        moves = moves[..BodyReach.TurnBack(StanceReach.Back(body, pose, ref model), Quaternion.Identity, new(turn, 0, 0), HandPoser.TwistShare, moves)];
         foreach(ref readonly var move in moves) PutMove(body, pose, move, touched);
         return !moves.IsEmpty;
     }
