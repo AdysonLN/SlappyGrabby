@@ -664,7 +664,7 @@ internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Lea
 public sealed partial class Plugin {
     private const float PhoneThick = 0.0095f, PhoneSkinGap = 0.004f;
     private const float PhoneLensUp = .066f;   // (the lens in the phone's screen: this far up from its middle)
-    internal readonly Dictionary<nint, float> phoneWeight = ByAddress.Map<float>();
+    private readonly Dictionary<nint, float> phoneWeight = ByAddress.Map<float>();
     private readonly Dictionary<nint, float> phoneSwing = ByAddress.Map<float>();   // (each phone holder's elbow swung out from hanging, radians, eased)
     private Vector4? ownArmMove;               // (yours in your own shot: moved this much off where it really is - solved / as shown)
     private Vector4 ownArmShown;
@@ -675,13 +675,18 @@ public sealed partial class Plugin {
 
     // ------------------------------------------------------------------ the arm and the phone (bone update)
 
-    /// <summary>Every frame, after the leashes: the phones up - the arm holding it, the phone in the hand, the head
-    /// turned to look at it (selfie: at the camera - it's where the phone is).</summary>
     // (each phone as put in its hand this frame - whoever's posed after that (carried: Carry.cs) takes it along)
     private readonly Dictionary<nint, (nint Phone, Vector3 At, Quaternion Turn)> phonePlaced = new();
 
     private readonly List<(nint Who, Vector3 Offset, string Look, bool Show)> phonesWanted = new();
 
+    // (the arm is spoken for even at zero, when the phone first comes out)
+    internal bool InPhonePose(nint who) => phoneWeight.ContainsKey(who);
+    private float? Weight(nint who) => phoneWeight.TryGetValue(who, out var w) ? w : null;
+    private (nint Phone, Vector3 At, Quaternion Turn)? Placed(nint who) => phonePlaced.TryGetValue(who, out var placed) ? placed : null;
+
+    /// <summary>Every frame, after the leashes: the phones up - the arm holding it, the phone in the hand, the head
+    /// turned to look at it (selfie: at the camera - it's where the phone is).</summary>
     private void ApplyPhones(HeldStandIns held) {
         phonePlaced.Clear();
         stickEnds.Clear();
@@ -765,7 +770,7 @@ public sealed partial class Plugin {
             if(!item.Show) return;
             propModels.Want(who, PhoneSlot, item.Look);
             var onStick = propModels.Of(who, PhoneSlot);
-            if(onStick != 0 && PlacePhone(onStick, who, stick.PhoneAt, stick.PhoneTurn)) { held?.Add(onStick); phonePlaced[who] = (onStick, stick.PhoneAt, stick.PhoneTurn); }
+            if(onStick != 0) PlaceHeldPhone(onStick, who, stick.PhoneAt, stick.PhoneTurn, held);
             return;
         }
         if(!up || !item.Show) return;   // (yours in Selfie / Back: the camera's on it - no phone made at all, none left lying about)
@@ -773,7 +778,7 @@ public sealed partial class Plugin {
         propModels.Want(who, PhoneSlot, item.Look);
         var model = propModels.Of(who, PhoneSlot);
         if(model == 0 || hand is not { } h) return;
-        if(PlacePhone(model, who, h.At, h.Turn)) { held?.Add(model); phonePlaced[who] = (model, h.At, h.Turn); }
+        PlaceHeldPhone(model, who, h.At, h.Turn, held);
     }
 
     // the hand round the phone: the fingers along its back (a little bent, the tips over its edge), the thumb on its
@@ -1011,7 +1016,7 @@ public sealed partial class Plugin {
         // shoulder moves with the chest, the arm reaches from there)
         var lookShareNow = 1f;
         if(p.Look || filming) {
-            phoneTurnedAt[actor] = renderFrame;
+            NotePhoneTurn(actor);
             var (lookShare, backShare) = PhoneLookShare(actor);   // (none of it while a kiss or a DPS has the head and back)
             lookShareNow = lookShare;
             backShare *= 1 - tilted;
@@ -1524,6 +1529,12 @@ public sealed partial class Plugin {
     private Vector3 PhoneModelSize(nint holder) {
         var scale = Root(holder, out _, out _, out var hs) ? hs.Y : 1f;
         return new(Math.Clamp(phone.SizeOf(holder), .4f, 3f) * scale);
+    }
+
+    private void PlaceHeldPhone(nint model, nint who, Vector3 at, Quaternion turn, HeldStandIns? held = null) {
+        if(!PlacePhone(model, who, at, turn)) return;
+        held?.Add(model);
+        phonePlaced[who] = (model, at, turn);
     }
 
     /// <summary>The phone's stand-in: kept by its holder, its first bone (the phone's model) where the hand has it.</summary>

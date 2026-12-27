@@ -650,7 +650,7 @@ internal static class ToyRemoteSync {
 
 public sealed partial class Plugin {
     /// <summary>Your phone where your hand has it this frame. Null: it hasn't.</summary>
-    private (Vector3 At, Quaternion Turn, float Size)? RemotePhoneAt() => phone.IsOut && phone.Mode == 2 && !GameGui.GameUiHidden && SelfActor() is { } me && phonePlaced.TryGetValue(me.Address, out var placed) && Root(me.Address, out _, out _, out var scale)
+    private (Vector3 At, Quaternion Turn, float Size)? RemotePhoneAt() => phone.IsOut && phone.Mode == 2 && !GameGui.GameUiHidden && SelfActor() is { } me && Placed(me.Address) is { } placed && Root(me.Address, out _, out _, out var scale)
         ? (placed.At, placed.Turn, Math.Clamp(phone.SizeOf(me.Address), 0.4f, 3f) * scale.Y) : null;
 
     /// <summary>What's told of bodies to the toys on them (RemoteToyProps.cs).</summary>

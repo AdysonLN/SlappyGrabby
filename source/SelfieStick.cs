@@ -110,6 +110,7 @@ internal sealed partial class Phone {
 public sealed partial class Plugin {
     // (each stick as held this frame: its far end, and the phone on it - the world's)
     private readonly Dictionary<nint, (Vector3 End, Vector3 PhoneAt, Quaternion PhoneTurn)> stickEnds = new();
+    private bool OnStick(nint who) => stickEnds.ContainsKey(who);
 
     // (each fist on a stick, and the stick's far end off it, as last moved on: sixty times a second, as the body it's on is)
     private readonly Dictionary<nint, (int Frame, Vector3 Grip, Vector3 End, float Swing)> stickHeld = ByAddress.Map<(int Frame, Vector3 Grip, Vector3 End, float Swing)>();
@@ -136,7 +137,7 @@ public sealed partial class Plugin {
     /// <summary>The arm as posed for the phone or the stick, eased over from the other one just after a switch.
     /// <paramref name="root"/>: the collar bone (or the upper arm).</summary>
     private unsafe void EaseArmSwitch(nint actor, Body body, hkaPose* pose, int root, bool stick, HashSet<int> touched) {
-        var now = PhoneClock;
+        var now = Phone.Clock;
         if(!armSwitches.TryGetValue(actor, out var arm)) {
             ByAddress.MakeRoom(armSwitches, 64, actor);
             armSwitches[actor] = arm = new ArmSwitch { Stick = stick };

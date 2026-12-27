@@ -84,7 +84,7 @@ public sealed partial class Plugin {
     private bool RpHeadTaken(nint who) => faces.Busy(who) || scene.CarryMoved(who);
 
     /// <summary>A phone has turned them to its lens this frame.</summary>
-    private bool RpOnLens(nint who) => phoneTurnedAt.TryGetValue(who, out var turned) && turned == renderFrame;
+    private bool RpOnLens(nint who) => PhoneTurned(who, thisFrame: true);
 
     /// <summary>Their face is somebody else's to say: a face picked for a phone, one that's captured or shown as an example.</summary>
     private bool RpFaceElsewhere(nint who) => !config.Enabled || who == faces.Demo.Actor ||

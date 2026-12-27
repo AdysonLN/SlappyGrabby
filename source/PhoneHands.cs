@@ -16,20 +16,27 @@ public sealed partial class Plugin {
     // (the body turned by a phone, as its hands are posed after it: how far round the chest is, and the middle it's turned
     // about. An arm's own side, "in toward the chest" and the example poses go by the chest - by the way the character
     // stands, a chest a quarter turn round had its shoulder past the middle, and the elbow was sent through the chest)
-    internal Quaternion handsBodyTurn = Quaternion.Identity;
+    internal Quaternion HandsBodyTurn { get; private set; } = Quaternion.Identity;
     private Vector3 handsBodyMid;
-    internal Vector3 OffBody(Vector3 way) => Vector3.Transform(way, Quaternion.Conjugate(handsBodyTurn));   // (a way, off the chest)
+    internal Vector3 OffBody(Vector3 way) => Vector3.Transform(way, Quaternion.Conjugate(HandsBodyTurn));   // (a way, off the chest)
     internal Vector3 InBodyFrame(Vector3 at) => OffBody(at - handsBodyMid);                                  // (a place, from its middle)
 
-    private bool PhoneTurned(nint actor) => phoneTurnedAt.TryGetValue(actor, out var at) && at >= renderFrame - 2;
+    private void NotePhoneTurn(nint who) => phoneTurnedAt[who] = renderFrame;
+    private bool PhoneTurned(nint actor, bool thisFrame = false) =>
+        phoneTurnedAt.TryGetValue(actor, out var at) && (thisFrame ? at == renderFrame : at >= renderFrame - 2);
 
     /// <summary>...and how they're drawn is measured each frame (a crowd's aren't - what was last measured of them could be old).</summary>
     private bool PhoneDrawn(nint actor) => PhoneTurned(actor) && Follows(actor);
 
+    private void ForgetPhoneHands() {
+        handsWithPhone.Clear();
+        handsAfterPhones.Clear();
+    }
+
     /// <summary>These hands are put off till the phones have turned who they're on (true: not posed now).</summary>
     private bool HandsWaitForPhone(nint actor, Holds.Slots set, bool local, bool cheap) {
         if(phoneTurnedAt.IsEmpty) return false;
-        if(phoneWeight.TryGetValue(actor, out var up)) {
+        if(Weight(actor) is { } up) {
             // (all the way up: while it's still coming up or going down, the old way - along with the turn)
             var side = phone.SideOf(actor);
             if(up < .999f || !PhoneTurned(actor) || set[side] != null || set[1 - side] is not { Leash: false } own || own.Actor != actor) return false;
@@ -59,12 +66,12 @@ public sealed partial class Plugin {
             }
         skinNow.Forget(actor);
         if(phoneTwist.TryGetValue(actor, out var twist) && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chestAt, out _)) {
-            handsBodyTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist);
+            HandsBodyTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist);
             handsBodyMid = chestAt with { Y = 0 };
         }
         using var lent = Spare.List(out List<nint> followed);
         try { handPoser.ApplyHandSet(actor, waiting.Set, waiting.Local, followed, false, true, waiting.Cheap); }
-        finally { handsBodyTurn = Quaternion.Identity; handsBodyMid = default; }
+        finally { HandsBodyTurn = Quaternion.Identity; handsBodyMid = default; }
         if(upper >= 0) foreach(var index in Subtree(body, pose, handPoser.ArmTop(body, pose, other, upper))) touched.Add(index);
     }
 

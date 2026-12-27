@@ -26,7 +26,7 @@ public sealed partial class Plugin {
 
     /// <summary>...crouched: the crouch key's legs don't count.</summary>
     private bool CrowdBusy(nint who, bool crouched = false, bool handsToo = true) {
-        if(phoneWeight.ContainsKey(who) || kissing.InPose(who) || !crouched && scene.Stances.Has(who) || scene.InCarryPose(who)) return true;
+        if(InPhonePose(who) || kissing.InPose(who) || !crouched && scene.Stances.Has(who) || scene.InCarryPose(who)) return true;
         if(scene.Dps.Has(who, handsToo)) return true;
         return scene.Mouths.Has(who);
     }
@@ -82,6 +82,8 @@ public sealed partial class Plugin {
         rig.EyesAt = found;
         return found;
     }
+
+    private void ForgetPhoneFace(nint who) => phoneFace.Remove(who);
 
     /// <summary>The neck and the head turned, off the chest as it's been left, for the face to be square to the lens.</summary>
     private unsafe void FaceLens(nint actor, Body body, hkaPose* pose, int neck, int head, Vector3 lens, Quaternion chest, HashSet<int> touched, float share = 1f) {

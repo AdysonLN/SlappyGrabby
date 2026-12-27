@@ -477,7 +477,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         obstacles.Gather(solve, config.ShoulderHelp > 0);
         // steady elbows: how your upper body is turned from its rest (the animation's lean / twist) - the elbow's way
         // is kept against that, so it goes with you as you lean, but an emote's arm swing doesn't drag it about
-        solve.ChestTurn = old.handsBodyTurn;   // (a body turned by a phone: the elbow's kept way turns with it - PhoneHands.cs)
+        solve.ChestTurn = old.HandsBodyTurn;   // (a body turned by a phone: the elbow's kept way turns with it - PhoneHands.cs)
         var chestBone = BoneIndex(body, pose, "j_sebo_c");
         // (a hand on your own body: always steady - its elbow where it was, turned with your chest. Taken from the
         // animation's elbow each frame it swayed back and forth with the idle's breathing, the hand not moving at all)
@@ -569,7 +569,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             var acrossAt = old.InBodyFrame(wristTarget).X;
             var crossing = hold.Actor == actor && (side == 0 ? acrossAt < -0.02f : acrossAt > 0.02f);
             if(!solve.Grip && !solve.LooseGrip && !solve.Fingering && def.Kind != ZoneKind.Hand && (hold.Actor != actor || crossing)) {
-                var examplePole = Vector3.Transform(ArmExamplePole(old.OffBody(wristTarget - solve.Shoulder), side, hold.Actor == actor, out var sure), old.handsBodyTurn);
+                var examplePole = Vector3.Transform(ArmExamplePole(old.OffBody(wristTarget - solve.Shoulder), side, hold.Actor == actor, out var sure), old.HandsBodyTurn);
                 if(sure > 0 && examplePole != Vector3.Zero)
                     pole = SafeNormal(Vector3.Lerp(pole, SafeNormal(examplePole - dir * Vector3.Dot(examplePole, dir), pole), sure), pole);
             }

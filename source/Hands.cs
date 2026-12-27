@@ -1355,8 +1355,7 @@ public sealed partial class Plugin {
     private void ForgetHandsPosed() {
         strokeLinks.Clear();
         handsAfterKiss.Clear();
-        handsWithPhone.Clear();
-        handsAfterPhones.Clear();
+        ForgetPhoneHands();
         handsPosedNow.Clear();
     }
 

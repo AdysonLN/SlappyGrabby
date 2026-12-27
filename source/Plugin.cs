@@ -267,7 +267,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             remotes.Values, who => companions!.PairOfCopy(who), who => leading!.FaceNow(who));
         holdPoses = new HoldPoses(holds, GposeOriginalOf, who => companions!.PairOfCopy(who), RemoteFor, IdentOf);
         carryPoser = new CarryPoser(scene, new(who => companions!.PairOfCopy(who), GposeCopyOf, who => companions!.CopyOf(who, swappedOnly: true)),
-            new(CarryPhoneSide, who => phonePlaced.TryGetValue(who, out var placed) ? placed : null, PlacePhone, NoteLowered),
+            new(CarryPhoneSide, Placed, PlacePhone, NoteLowered),
             () => handPoser!, FightRestBones);
         var leashLines = new List<LeashLine>();
         var participants = new Consents.Participants(RemoteFor, who => companions!.PairOfCopy(who), NameOf, IdentOf, Who, IsPlayer, IsPair, LocalOne, () => StrangersTest, IAskHands, ReleaseHandsOn);
@@ -308,7 +308,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         capturedFaces = new FaceCapture(faces, heldFaces, SelfActor);
         expressionCapture = new ExpressionCapture(SelfActor, who => faces.Of(who) != null);
         var people = new WatchPeople(SelfActor, Who, NameOf);
-        var poses = new WatchPoses(kissing.Weight, () => leashArms!, phoneWeight);
+        var poses = new WatchPoses(kissing.Weight, () => leashArms!, InPhonePose);
         snapWatch = new SnapWatch(scene, people, poses, stances.BowToHands, () => kissControls!.Mine.Spot?.Actor ?? 0, () => hands, () => handLock);
         jitterWatch = new JitterWatch(scene, crouching, people, poses, stances.BowingToHands, SideName);
         headWatch = new HeadWatch(scene, crouching, people, poses, new(traces => oral!.Traces(traces), who => dpsBender!.Metres(who, out var eased) ? eased : null, who => dpsBender!.MetresRaw(who, out var raw) ? raw : null, leaning.LipsNow, who => openMouths!.Now(who)), Seated);
@@ -362,8 +362,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         unsafe {
             crowdLooks = new CrowdLooks(phoneCrowd, scene, new() {
                 Busy = who => CrowdBusy(who), HipsFree = PhoneHipsFree, TurnHips = TurnHips, TurnFace = FaceLens, TurnEyes = LookEyesAt,
-                Turned = who => phoneTurnedAt[who] = renderFrame,   // (a hand on them: put on them as they're turned - PhoneHands.cs)
-                Forget = who => phoneFace.Remove(who),
+                Turned = NotePhoneTurn,   // (a hand on them: put on them as they're turned - PhoneHands.cs)
+                Forget = ForgetPhoneFace,
             });
         }
         fluidPick = new FluidPick(skinNow, whose, Save, SkinPointsNow);
@@ -654,7 +654,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         });
         signs = new Signs(mainConfig, signSelection, pairEmotes, fight, holds, scene, handPoser, placedHands, leaning, faces,
             phoneFaces, phoneCrowd, remotes, RemoteFor,
-            new(() => phone.IsOut, phone.SideOf, phoneWeight.ContainsKey, who => CrowdBusy(who), phone.ShotFor),
+            new(() => phone.IsOut, phone.SideOf, InPhonePose, who => CrowdBusy(who), phone.ShotFor),
             new(StartAfterHands, RememberAfterHands, Lowered), new(SignEditOf, SignEditState),
             (who, side) => leashArms.Fist(who, side) || leashArms.Carrying(who), balloons.Dangles, HandsOffBeyond, ByAddress.Map<PutArm>());
         signsWindow = new SignsWindow(signs, signSelection, pairEmotes, mainConfig, optionsWindow, IsDev, Save,
