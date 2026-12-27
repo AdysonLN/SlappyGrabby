@@ -98,7 +98,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
 
     /// <summary>The hand off it.</summary>
     internal void RpBarEnd() {
-        if(rpBar is { } bar && SelfActor() is { } me && surfaces.On(me.Address, bar.Side) is { } lean && lean.Bar == bar.Id) lean.Going = true;
+        if(rpBar is { } bar && SelfActor() is { } me && surfaces.On(me.Address, bar.Side) is { } lean && lean.Bar == bar.Id) lean.LetGo();
         if(rpBar is { } over && props.Find(over.Id, out var item)) { item.P.GoesBack = false; if(item.P.Placed) item.P.AsGripped = null; }
         rpBar = null;
     }
@@ -106,7 +106,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
     /// <summary>A hand wanted for something else: off what it's on.</summary>
     internal void RpHandOff(nint me, int side) {
         surfaces.Remember(me, side);
-        if(surfaces.On(me, side) is { } lean) lean.Going = true;
+        if(surfaces.On(me, side) is { } lean) lean.LetGo();
         if(rpBar is { } bar && bar.Side == side) RpBarEnd();
     }
 
@@ -122,7 +122,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
         placed.TakeUp(item, bar.Side, true);
         if(item.P.Placed) return;
         item.P.GoesBack = false;
-        if(surfaces.On((nint)item.P.Owner, bar.Side) is { } lean && lean.Bar == bar.Id) lean.Going = true;
+        if(surfaces.On((nint)item.P.Owner, bar.Side) is { } lean && lean.Bar == bar.Id) lean.LetGo();
         rpBar = null;
     }
 
@@ -180,7 +180,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
                 if(!p.Placed) { To(2); break; }
                 // (in the grip it's in: how, known by now - else as any is)
                 if(on && arm is { Form: { } form } ready && !grips.Ready(RpCupHow(p), form, ready.HandLength * ready.WorldScale, p.Size, p.Rig.Anchor.Z) && waited < 1.5) break;
-                if(on) (bar.Hand, lean!.Going) = (lean, true);
+                if(on) { bar.Hand = lean; lean!.LetGo(); }
                 if(on || waited > .05) { placed.TakeUp(item, bar.Side, on); if(p.Placed && ++bar.Tries > 4) To(9); else if(!p.Placed) To(2); }
                 break;
             case 2:                                          // drunk from
@@ -196,7 +196,7 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
             case 4:                                          // and the hand stays
                 if(!p.Placed) { if(waited > 4) To(9); break; }
                 // (the very same grip as before, not another found for it)
-                if(!on && bar.Hand is { } same && p.AsGripped != null && surfaces.Can(me.Address, bar.Side)) { (same.Going, same.GoneFor, same.FarFor) = (false, 0, 0); surfaces.Rest(me.Address, bar.Side, same); bar.Hand = null; on = true; }
+                if(!on && bar.Hand is { } same && p.AsGripped != null && surfaces.Can(me.Address, bar.Side)) { same.Resume(); surfaces.Rest(me.Address, bar.Side, same); bar.Hand = null; on = true; }
                 if(on || RpBarHand(me.Address, item, bar.Side)) { To(5); bar.Next = now + 9 + 16 * Random.Shared.NextDouble(); }
                 else if(waited > 2.2) To(9);
                 break;

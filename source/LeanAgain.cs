@@ -44,7 +44,7 @@ internal sealed class LeanAgain(Leans leans, Props props, Toybox toybox, Holds h
                 if(leanWas[side] is { } old && !ReferenceEquals(old.On, on)) leanWas[side] = null;
                 if(Can(me, side)) { leanWas[side] = null; continue; }
                 if(held is { Lent: true } or { P.Brought: true } || hands[side] is { Slap: true }) Remember(me, side); else leanWas[side] = null;
-                on.Going = true;
+                on.LetGo();
             }
             if(leanWas[side] is not { } was) continue;
             // (walked off, or it's been put to something else meanwhile)
@@ -53,9 +53,7 @@ internal sealed class LeanAgain(Leans leans, Props props, Toybox toybox, Holds h
             if(held != null || hands[side] != null || propDoings.LeanWanted(me, side) || !Can(me, side)) continue;
             leanWas[side] = null;
             if(was.ReturnToGlass != null && !was.ReturnToGlass()) continue;
-            (was.On.Going, was.On.GoneFor, was.On.FarFor) = (false, 0, 0);
-            was.On.ForgetLift();
-            if(propHands.RpArmWeight(me, side) is null or <= 0) was.On.Shown = false;   // (from beside it, onto it)
+            was.On.PutBack(propHands.RpArmWeight(me, side) is null or <= 0);   // (from beside it, onto it)
             leans.Rest(me, side, was.On);
         }
     }

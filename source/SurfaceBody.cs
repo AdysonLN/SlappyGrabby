@@ -340,9 +340,9 @@ internal sealed partial class StandingBody {
             wrist = LeanGoesDown(body.Base, wrist, s.Level, lean.Pole || lean.Wall);
             if(side == 0) s.Left = wrist; else s.Right = wrist;
             // (which way it's in front of them: as it was when the hand went there, whichever way they walk round it since)
-            if(lean.Way == Vector3.Zero || Vector3.DistanceSquared(lean.WayFor, lean.Stands) > .09f) (lean.Way, lean.WayFor) = (SafeNormal(new Vector3(lean.Stands.X - s.Hips.X, 0, lean.Stands.Z - s.Hips.Z), Vector3.Transform(Vector3.UnitZ, rootTurn)), lean.Stands);
+            if(lean.NeedsWay) lean.Face(SafeNormal(new Vector3(lean.Stands.X - s.Hips.X, 0, lean.Stands.Z - s.Hips.Z), Vector3.Transform(Vector3.UnitZ, rootTurn)));
             body.Stops[side] = (lean.Stands, lean.Way, LeanKeeps(lean.Keep, s.Level, lean.Pole, s.Scale), !lean.Going, lean.Pole);
-            if(!lean.Stood) { lean.Stood = true; s.Fresh = true; }
+            s.Fresh |= lean.MarkStood();
             s.Wall |= lean.Wall;
         }
         // (a hand pouring into what stands there: down and over to that too)
@@ -416,7 +416,7 @@ internal sealed partial class StandingBody {
         body.Goal = trial.Stands;
         for(var side = 0; side < 2; side++) {
             body.Past[side] = MathF.Abs(past[side]) > 38 ? body.Past[side] + s.Dt : 0;
-            if(s.Mine && body.Past[side] > .10f && leans.At(s.Who, side) is { } lean) lean.Going = body.Unwinds = true;
+            if(s.Mine && body.Past[side] > .10f && leans.At(s.Who, side) is { } lean) { body.Unwinds = true; lean.LetGo(); }
         }
     }
 
@@ -537,7 +537,7 @@ internal sealed partial class StandingBody {
         for(var side = 0; side < 2; side++) {
             if(leans.At(me, side) is not { Going: false } lean || lean.Bar != 0 || around.Slides() == side || lean.Wrist == Vector3.Zero || body.ToGo > .10f) continue;
             var flat = lean.Thick <= 0 && MathF.Abs(lean.Out.Y) > .5f;
-            if(lean.Home == Vector3.Zero) lean.Home = lean.At;
+            lean.RememberHome();
             if(flat && level <= 0 && lean.Home == lean.At) continue;
             // (as they're stood, crouched - and leant, by the feet: not bent over for it)
             var bend = level > 0 ? body.Bend with { Waist = default, Chest = default, Top = default } : body.Bend;
@@ -561,7 +561,7 @@ internal sealed partial class StandingBody {
                 var need = level <= 0 || from.Length() <= .95f * arm ? 0 : back - MathF.Sqrt(MathF.Max(0, .92f * .92f * arm * arm - from.LengthSquared() + back * back));
                 var sinks = level <= 0 ? 0 : SmoothStep(Math.Clamp((lean.At.Y + .16f * scale - shoulder.Y) / (.14f * scale), 0, 1));
                 by = lean.Home - lean.Way * Math.Clamp(MathF.Max(need, sinks * toEdge), 0, toEdge) - lean.At;
-                if(level <= 0 && by.Length() < .003f) { lean.Wrist += lean.Home - lean.At; lean.At = lean.Home; continue; }
+                if(level <= 0 && by.Length() < .003f) { lean.BackHome(); continue; }
             } else if(off > .95f * arm && near.Length() > .01f) {
                 // (so far along: to where the arm gets to it)
                 var away = shoulder - lean.Wrist - near;
@@ -573,11 +573,11 @@ internal sealed partial class StandingBody {
                 var share = 1f;
                 while(share > .05f && Vector3.Distance(shoulder, lean.Wrist + home * share) > .93f * arm) share -= .1f;
                 by = home * MathF.Max(share, 0);
-                if(home.Length() < .003f) { lean.Wrist += lean.Home - lean.At; lean.At = lean.Home; continue; }
+                if(home.Length() < .003f) { lean.BackHome(); continue; }
             }
             if(by.Length() < .002f) continue;
             by *= MathF.Min(1, MathF.Min(1 - MathF.Exp(-dt * 7), .9f * dt / by.Length()));
-            (lean.At, lean.Wrist, lean.SlidAt) = (lean.At + by, lean.Wrist + by, Environment.TickCount64);
+            lean.SlideBy(by);
         }
     }
 
@@ -588,7 +588,7 @@ internal sealed partial class StandingBody {
     /// <summary>The grip gives the wrist. The edge still goes by the spot under the palm.</summary>
     internal (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward) ArmPlanned(nint who, int side, (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward) now, LeanHand plan, bool goesOn) {
         var arm = ArmAt(who, side, now, plan.Wrist, plan.Stands, plan.Keep, plan.Pole, plan.Wall, goesOn, out var lacks);
-        plan.Short = MathF.Max(plan.Short, lacks);
+        plan.AllowForReach(lacks);
         return arm;
     }
 
