@@ -116,7 +116,7 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         var (uid, spot, receive, at) = dpsLiveAsks[0];
         if(now - at > DpsLiveAskSeconds || !config.DpsOn || consents.DpsToldNo(uid) || !remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) { dpsLiveAsks.RemoveAt(0); return; }
-        if(IsOut || Client.IsGPosing) return;
+        if(phone.IsOut || Client.IsGPosing) return;
         var name = NameOf(remote.Owner);
         var where = $"{(spot == DpsTits ? "between" : "in")} {(receive ? "your" : "their")} {DpsNames[spot]}";
         var answer = consents.DpsAcceptedFor(remote, spot, !receive) ? ConsentChoice.Once : consents.ConsentPrompt(id, remote, name, $"- the animation puts {(receive ? "theirs" : "yours")} {where}.");

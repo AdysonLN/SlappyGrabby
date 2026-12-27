@@ -37,7 +37,7 @@ public sealed partial class Plugin {
 
     /// <summary>All there is just now that needs standard movement.</summary>
     private StandardWhy StandardWhyNow =>
-        (followingPair ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (IsOut ? StandardWhy.Phone : 0) | (fight.Active ? StandardWhy.Fight : 0);
+        (followingPair ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (phone.IsOut ? StandardWhy.Phone : 0) | (fight.Active ? StandardWhy.Fight : 0);
 
     private void StandardMovementTick() => walker.StandardMovementTick(StandardWhyNow);
 

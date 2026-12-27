@@ -29,7 +29,7 @@ public sealed partial class Plugin {
 
         internal static (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] FunTiles(Plugin plugin) => new (string Id, FontAwesomeIcon Icon, string Label, bool Lit, Action Do, string Tip)[] {
             ("fight", FontAwesomeIcon.FistRaised, "Fight", plugin.fight.On, () => plugin.fight.FightCommand(string.Empty), "A fight with your target - or the fight's menu.  (/slappy fight)"),
-            ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.IsOut, plugin.PhoneCommand, "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
+            ("phone", FontAwesomeIcon.MobileAlt, "Phone", plugin.phone.IsOut, plugin.phone.Toggle, "A phone in your hand - selfies, the back camera, or watch yourself hold it.  (/slappy phone)"),
             ("dangle", FontAwesomeIcon.Feather, "Dangle", (plugin.config.DangleParts & LooseAll) != 0, plugin.dangleWindow.Toggle, "Which of your limbs hang loose.  (/slappy dangle)"),
             ("balloon", BalloonIcon, "Balloon", plugin.leashes.HasBalloons, plugin.leashCommands.BalloonButton, "Your target on a string, floating above your hand like a balloon - an NPC or a pair. Nobody targeted: the Balloons window.  (/slappy balloon)"),
         };
@@ -335,7 +335,7 @@ public sealed partial class Plugin {
                 foreach(var l in plugin.leashes.Snapshot()) { if(NowRow(FontAwesomeIcon.Link, "Leash", $"on {plugin.NameOf(l.Actor)}", null, $"leash{l.Actor:X}{l.Slot}")) plugin.leashes.Unclip(l.Actor); anything = true; }
                 if(plugin.leashes.Count == 0 && plugin.leashes.Carrying) { if(NowRow(FontAwesomeIcon.Link, "Leash", "in your hands", null, "leashcarry")) plugin.leashes.PutAway(endReach: false); anything = true; }
                 if(plugin.fight.On) { if(NowRow(FontAwesomeIcon.FistRaised, "Fight", "you're in one", null, "fightnow")) plugin.fight.FightCommand("leave"); anything = true; }
-                if(plugin.IsOut) { if(NowRow(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", null, "phonenow")) plugin.PutPhoneAway(); anything = true; }
+                if(plugin.phone.IsOut) { if(NowRow(FontAwesomeIcon.MobileAlt, "Phone", "in your hand", null, "phonenow")) plugin.phone.PutAway(); anything = true; }
                 var animOn = plugin.animationSync.AnimOn;
                 var animShown = NowAnimation(animOn);
                 anything |= animOn;
@@ -439,7 +439,7 @@ public sealed partial class Plugin {
         internal void StopAll(string why) {
             plugin.LetGoOfEverything(why);
             plugin.consents.EndOneTimePermissions();
-            if(plugin.IsOut) plugin.PutPhoneAway();
+            if(plugin.phone.IsOut) plugin.phone.PutAway();
             plugin.propDoings.PutPropsAway();
             // (your sign and your face too - unless they're set to be kept)
             if(!plugin.mainConfig.PreserveSign) plugin.signs.LowerSign();

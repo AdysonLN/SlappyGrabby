@@ -124,5 +124,5 @@ public sealed partial class Plugin {
 
     /// <summary>How much of an arm's own life the one with the phone has: none in your own shot - that's kept still; on the stick only
     /// the hand, its far end stays.</summary>
-    private float PhoneLoose(bool isSelf, bool sticking) => isSelf && phoneCam != 2 ? 0 : sticking ? .4f : .8f;
+    private float PhoneLoose(bool isSelf, bool sticking) => isSelf && phone.Mode != 2 ? 0 : sticking ? .4f : .8f;
 }

@@ -74,7 +74,7 @@ public sealed partial class Plugin {
     private unsafe void LowerPhoneHolders() {
         phoneHolders.Clear();
         phoneHolders.UnionWith(phoneWeight.Keys);
-        if(IsOut && SelfActor() is { } me) phoneHolders.Add(me.Address);
+        if(phone.IsOut && SelfActor() is { } me) phoneHolders.Add(me.Address);
         foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.Phone.PhoneUp) phoneHolders.Add(remote.Owner);
         foreach(var who in phoneHolders) {
             if(!ObjectAlive(who) || PhoneLate(who)) continue;

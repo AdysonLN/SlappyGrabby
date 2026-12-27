@@ -258,7 +258,7 @@ public sealed partial class Plugin {
 
     /// <summary>(The UI, every frame.)</summary>
     private void DrawPropBubbles() {
-        if(!config.Enabled || !config.RpBubble || GameGui.GameUiHidden || IsOut || SelfActor() is not { } me || props.Scene == null || props.Count == 0 && bubbles.Count == 0) { bubbles.Clear(); bubblePress = null; bubbleInput = false; return; }
+        if(!config.Enabled || !config.RpBubble || GameGui.GameUiHidden || phone.IsOut || SelfActor() is not { } me || props.Scene == null || props.Count == 0 && bubbles.Count == 0) { bubbles.Clear(); bubblePress = null; bubbleInput = false; return; }
         var now = clock.Elapsed.TotalSeconds;
         BubbleGather(me.Address, now);
         if(bubbles.Count == 0) { bubblePress = null; bubbleInput = false; return; }

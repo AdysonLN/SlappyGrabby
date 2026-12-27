@@ -6,13 +6,13 @@ namespace GrabbySlappy;
 // How a phone's held: fitted offline to the hand's own skeleton and the phone's size, so the fingers lie along its back
 // and round the far edge, the thumb's on the near bezel, and nothing goes through it. The phone's tipped off the palm (it
 // rests on the fingers, not flat in the hand), which leaves the wrist near straight with the arm held out.
-public sealed partial class Plugin {
+internal static partial class PhoneModel {
     /// <summary>One fit. Ratio: the phone's size to the hand's. At (from the wrist), Screen, Top: along the fingers / out
     /// of the palm / toward the thumb, a hand of the usual size. Fingers: as <see cref="HandPoser.PoseSignFingers"/> takes them -
     /// with three joints to a finger, and with two.</summary>
     internal sealed record PhoneFit(float Ratio, Vector3 At, Vector3 Screen, Vector3 Top, float[] Fingers, float[] FingersTwo);
 
-    private const float PhoneFitHand = .0754f;   // (wrist to the middle knuckle, the hand they're fitted to)
+    internal const float PhoneFitHand = .0754f;   // (wrist to the middle knuckle, the hand they're fitted to)
 
     private static readonly PhoneFit[] PhoneFits = {
         new(0.7f, new(0.0673f, 0.0344f, -0.0108f), new(-0.2744f, 0.9616f, 0f), new(0.6999f, 0.1998f, 0.6857f),

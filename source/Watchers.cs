@@ -190,7 +190,7 @@ public sealed partial class Plugin {
         new("leading somebody", _ => leading.LetGoLed()),
         new("holding hands", _ => (holdHandsMode.On, holdHandsCommand, holdHandsWith) = (false, false, 0)),
         new("carrying", _ => carrying.CarryStop(string.Empty)),
-        new("the phone", _ => PutPhoneAway()),
+        new("the phone", _ => phone.PutAway()),
         new("a sign", _ => signSelection.LowerPhoneSign()),
         new("props", props.PutAway),   // (what's in the hands: gone. With loose props it would fall)
     ];

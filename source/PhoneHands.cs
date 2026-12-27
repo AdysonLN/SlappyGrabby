@@ -31,7 +31,7 @@ public sealed partial class Plugin {
         if(phoneTurnedAt.IsEmpty) return false;
         if(phoneWeight.TryGetValue(actor, out var up)) {
             // (all the way up: while it's still coming up or going down, the old way - along with the turn)
-            var side = PhoneSideOf(actor);
+            var side = phone.SideOf(actor);
             if(up < .999f || !PhoneTurned(actor) || set[side] != null || set[1 - side] is not { Leash: false } own || own.Actor != actor) return false;
             handsWithPhone[actor] = (set, local, cheap);
             return true;
@@ -50,7 +50,7 @@ public sealed partial class Plugin {
     private unsafe void PoseHandWithPhone(nint actor, Body body, hkaPose* pose, Dictionary<int, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf> starts, HashSet<int> touched) {
         if(!handsWithPhone.Remove(actor, out var waiting)) return;
         // (what the game had under the arm as the turn's carried it: the hands start from it as it is now, and note that)
-        var other = 1 - PhoneSideOf(actor);
+        var other = 1 - phone.SideOf(actor);
         var upper = BoneIndex(body, pose, $"j_ude_a_{SideName[other]}");
         if(upper >= 0)
             foreach(var index in Subtree(body, pose, handPoser.ArmTop(body, pose, other, upper))) {

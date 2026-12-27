@@ -43,7 +43,7 @@ Bones | hands | ApplyHands
 Bones | trace: hands | () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }
 Bones | leash | () => leashRopes.ApplyLeashes(held, crotchPicked)
 Bones | phones | () => ApplyPhones(held)
-Bones | crowd | () => crowdLooks.Apply(IsOut)
+Bones | crowd | () => crowdLooks.Apply(phone.IsOut)
 Bones | hands after phones | HandsAfterPhones
 Bones | signs | signs.ApplySigns
 Bones | stand-ins unheld | () => standIns.HideUnheld(held)
@@ -204,13 +204,13 @@ UiOn | sounds | soundPlayer.Tick
 UiOn | leash actors | UpdateStandIns
 UiOn | render order | () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)
 UiOn | soft spacing profile | shafts.SoftProfileUpdate
-UiOn | held faces | () => heldFaces.Apply(IsOut || faceCaptureWindow.IsOpen)
+UiOn | held faces | () => heldFaces.Apply(phone.IsOut || faceCaptureWindow.IsOpen)
 UiOn | test copy kept | copyForTests.Update
 UiOn | actors kept | UpdateActors
-UiOn | phone crowd | () => phoneCrowd.Find(IsOut)
+UiOn | phone crowd | () => phoneCrowd.Find(phone.IsOut)
 UiOn | scene align | () => sceneAligns.Update(TimingIsTheirs)
 UiOn | standard movement | StandardMovementTick
-UiOn | phone | UpdatePhone
+UiOn | phone | phone.Update
 UiOn | toybox | () => toybox.UpdateToybox(toyboxWindow.Dragging || elbowDrag != null)
 UiOn | rp props | () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); propBench.UpdateRpTest(); } | props.Clear
 UiOn | rp tumble | UpdateRpTumble | RpTumbleClear
@@ -231,4 +231,4 @@ UiLast | quick bar | DrawQuickBar
 UiLast | dev windows | devWindows.Draw
 UiLast | perf test | perfWindow.DrawPerfTest
 UiLast | consent notifications | () => consents.CloseConsentToasts()
-UiLast | phone screen | DrawPhoneScreen | PutPhoneAway
+UiLast | phone screen | phoneToolbar.Draw | phone.PutAway

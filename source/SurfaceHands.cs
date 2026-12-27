@@ -548,7 +548,7 @@ public sealed partial class Plugin {
     /// <summary>What a body that leans on them, or sways, is told of the rest (StandingBody).</summary>
     private unsafe StandingBody MakeStandingBody() => new(remotes, leans, tipsiness, crouching, passedOut, scene, overlay, new() {
         Me = () => SelfActor()?.Address ?? 0, Pair = RemoteFor, Leashed = leashes.LeashedBy, Busy = CrowdBusy, Kissed = kissing.InPose, Carried = scene.InCarryPose,
-        Phones = phoneWeight.ContainsKey, AtLips = propHands.RpAtLips, Holds = () => HandBusy(0) || HandBusy(1), Looks = () => Environment.TickCount64 - leanLooks < 500, Slides = () => leanSide,
+        Phones = phoneWeight.ContainsKey, AtLips = propHands.RpAtLips, Holds = () => holds.HandBusy(0) || holds.HandBusy(1), Looks = () => Environment.TickCount64 - leanLooks < 500, Slides = () => leanSide,
         Lies = (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .45f && arm.Type.StartsWith("lean", StringComparison.Ordinal),
         Leg = LegWanted, LegsBack = () => legPoses[0] = legPoses[1] = LegPose.None, LegDragged = () => footDrag != null, TakeStance = stances.Take,
         HeelsLift = stances.HeelsLiftModel, Skin = LeanSkinOf, Posed = kissBones.KissDone,
@@ -1131,7 +1131,7 @@ public sealed partial class Plugin {
             var one = ask.Next++;
             if(!LeanMay(me, one) || propHands.RpArmOf(me, one) is not { } arm || LeanPlan(me, one, arm, LeanNext(me, one, ask.For), 0) is not { } plan) continue;
             // (the one that gets there, the easier; the one it was, unless the other's a good deal better)
-            plan.Cost += (leanWish is { } last && last.Side == one ? -8 : 0) + (plan.Short > LeanSlack ? 200 : 0) + (HandBusy(one) ? 60 : 0);   // (one that's on somebody: only if the other can't)
+            plan.Cost += (leanWish is { } last && last.Side == one ? -8 : 0) + (plan.Short > LeanSlack ? 200 : 0) + (holds.HandBusy(one) ? 60 : 0);   // (one that's on somebody: only if the other can't)
             if(ask.Best == null || plan.Cost < ask.Best.Cost) (ask.Best, ask.Side) = (plan, one);
             // (the other hand's the next frame: both in one were a good part of it)
             if(ask.Next < 2) { if(leanWish is { } shown) leanWish = shown with { At = now }; return; }
@@ -1271,7 +1271,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand of yours with nothing else to do (LeanCan) - or it's on somebody, and can go from there straight to something else. (Not a leash, a hand that's held, what isn't by the mouse.)</summary>
-    private bool LeanMay(nint me, int side) => LeanCan(me, side) || props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(IsOut && PhoneHandSide == side) && SlapMay(hands[side]) && hands[side] is { } on && ZoneDef.All[on.Zone].Kind != ZoneKind.Hand;
+    private bool LeanMay(nint me, int side) => LeanCan(me, side) || props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(phone.IsOut && phone.HandSide == side) && SlapMay(hands[side]) && hands[side] is { } on && ZoneDef.All[on.Zone].Kind != ZoneKind.Hand;
     /// <summary>What it held on somebody, let go of.</summary>
     private void LeanLeaves(int side) {
         slapBack[side] = null;
@@ -1279,7 +1279,7 @@ public sealed partial class Plugin {
         on.LetGo(HandRelease.Lean);
     }
     /// <summary>That hand of yours has nothing else to do.</summary>
-    private bool LeanCan(nint me, int side) => props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(IsOut && PhoneHandSide == side) && !HandBusy(side);
+    private bool LeanCan(nint me, int side) => props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(phone.IsOut && phone.HandSide == side) && !holds.HandBusy(side);
 
     private nint leanMe;
     /// <summary>(The UI, every frame) yours slid along and let go of; pairs' as they've said.</summary>

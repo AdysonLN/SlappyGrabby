@@ -6,14 +6,67 @@ using static GrabbySlappy.NoteStyle;
 
 namespace GrabbySlappy;
 
-// The phone bar's stick (held: aiming, as the aim key does; pushed: the camera turns) and the aim key's note above the bar.
-public sealed partial class Plugin {
+// Putting the phone away lets go of the bar and the stick, even with the game's UI hidden.
+internal sealed class PhoneControls(Settings config, Action Save) {
+    private Vector2? phoneBarDrag;   // (the bars being dragged: where they are now)
     private Vector2? phoneBarPress;   // (the left button went down on the bar here - dragged far enough: the bar moves)
     private Vector2 phoneBarPressAt;
     private bool phoneBarMoving;
     private bool phoneStickHeld;
     private Vector2 phoneStick;       // (-1..1 each way, screen axes: +x right, +y down)
 
+    internal bool Moving => phoneBarMoving;
+    internal bool StickHeld => phoneStickHeld;
+    internal Vector2 Stick => phoneStick;
+
+    internal void Clear() {
+        phoneStickHeld = phoneBarMoving = false;
+        phoneStick = default;
+        phoneBarPress = phoneBarDrag = null;
+    }
+
+    internal void HoldStick(bool held, Vector2 push) {
+        phoneStickHeld = held;
+        phoneStick = push;
+    }
+
+    private static Vector2 Keep(ImGuiViewportPtr viewport, Vector2 size, Vector2 p) =>
+        Vector2.Clamp(p, viewport.Pos, viewport.Pos + viewport.Size - size);
+
+    internal Vector2 BarAt(ImGuiViewportPtr viewport, Vector2 size, Vector2 home) =>
+        Keep(viewport, size, phoneBarDrag ?? (config.PhoneBarAt is { } share ? viewport.Pos + share * viewport.Size : home));
+
+    internal void PressBar(Vector2 at) {
+        phoneBarPress = ImGui.GetIO().MousePos;
+        phoneBarPressAt = at;
+    }
+
+    internal void BarHome() {
+        phoneBarDrag = config.PhoneBarAt = null;
+        phoneBarPress = null;
+        Save();
+    }
+
+    internal void DragBar(ImGuiViewportPtr viewport, Vector2 size) {
+        // (held anywhere on the bar - its buttons too - and dragged: the bar moves; the stick's own hold is the camera's)
+        var io = ImGui.GetIO();
+        if(phoneBarPress is { } press && ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
+            if(!phoneBarMoving && Vector2.Distance(io.MousePos, press) > io.MouseDragThreshold) phoneBarMoving = true;
+            if(phoneBarMoving) phoneBarDrag = Keep(viewport, size, phoneBarPressAt + io.MousePos - press);
+        } else if(phoneBarPress != null) {
+            if(phoneBarDrag is { } dropped) {
+                config.PhoneBarAt = (Keep(viewport, size, dropped) - viewport.Pos) / viewport.Size;
+                Save();
+            }
+            phoneBarPress = null;
+            phoneBarDrag = null;
+        }
+        if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) phoneBarMoving = false;
+    }
+}
+
+// The phone bar's stick (held: aiming, as the aim key does; pushed: the camera turns) and the aim key's note above the bar.
+internal sealed partial class PhoneToolbar {
     /// <summary>The stick: a round pad of its own by the bar's left end (no room there: by its right).</summary>
     private void DrawPhoneStick(Vector2 bar, Vector2 barSize, ImGuiViewportPtr viewport) {
         var scale = UiScale;
@@ -29,9 +82,9 @@ public sealed partial class Plugin {
                                        ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoMove |
                                        ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
         try {
-            if(!ImGui.Begin("##slappyphonestick", flags)) { phoneStickHeld = false; phoneStick = Vector2.Zero; return; }
+            if(!ImGui.Begin("##slappyphonestick", flags)) { controls.HoldStick(false, Vector2.Zero); return; }
             ImGui.InvisibleButton("##stick", new Vector2(across));
-            phoneStickHeld = ImGui.IsItemActive();
+            var phoneStickHeld = ImGui.IsItemActive();
             var hovered = ImGui.IsItemHovered();
             if(hovered && !phoneStickHeld) PluginTip.Text("Hold to aim. Drag while holding to turn the camera.");
             var centre = at + new Vector2(across / 2);
@@ -40,8 +93,8 @@ public sealed partial class Plugin {
             if(phoneStickHeld) {
                 offset = ImGui.GetIO().MousePos - centre;
                 if(offset.Length() > reach) offset *= reach / offset.Length();
-                phoneStick = offset / reach;
-            } else phoneStick = Vector2.Zero;
+                controls.HoldStick(true, offset / reach);
+            } else controls.HoldStick(false, Vector2.Zero);
             var draw = ImGui.GetWindowDrawList();
             var accent = new Vector4(.7f, .55f, 1f, 1f);
             draw.AddCircleFilled(centre, reach, ImGui.GetColorU32(new Vector4(.055f, .055f, .09f, .96f)), 48);
@@ -55,7 +108,7 @@ public sealed partial class Plugin {
             var iconFont = SharpFonts.For(px, true);
             var glyphSize = Measure(iconFont, px, glyph);
             draw.AddText(iconFont, px, knobAt - glyphSize / 2, ImGui.GetColorU32(new Vector4(.96f, .95f, 1, 1)), glyph);
-            if(phoneStickHeld) phoneCamera.PhoneStickTurn(phoneStick, ImGui.GetIO().DeltaTime);
+            if(phoneStickHeld) phoneCamera.PhoneStickTurn(controls.Stick, ImGui.GetIO().DeltaTime);
         } finally {
             ImGui.End();
             ImGui.PopStyleVar(2);

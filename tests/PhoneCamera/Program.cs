@@ -191,32 +191,32 @@ internal static unsafe class Program {
             plugin["DpsOn"] = plugin["RemoteToyPhone"] = true;
             plugin["RemoteToys"] = new[] { Headless.New("RemoteToyGear", ("On", true)) };
             plugin.Call("toyRemote.RemoteStart");
-            Is(wrong, "the remote's phone", plugin.Call("get_PhoneForRemote"), true);
+            Is(wrong, "the remote's phone", plugin.Call("phone.get_ForRemote"), true);
             plugin.Call("toyRemote.Stop", (object?)null);
-            Is(wrong, "put away with the remote", plugin.Call("get_IsOut"), false);
+            Is(wrong, "put away with the remote", plugin.Call("phone.get_IsOut"), false);
 
             plugin.Call("toyRemote.RemoteStart");
-            plugin.Call("PhoneCommand");   // (away and out again before the remote's next update)
-            plugin.Call("PhoneCommand");
-            plugin.Call("WishMode", 2);
-            plugin.Call("ApplyPhoneMode");
-            Is(wrong, "your own hold in Me", plugin.Call("get_PhoneForRemote"), false);
+            plugin.Call("phone.Toggle");   // (away and out again before the remote's next update)
+            plugin.Call("phone.Toggle");
+            plugin.Call("phone.WishMode", 2);
+            plugin.Call("phone.ApplyPhoneMode");
+            Is(wrong, "your own hold in Me", plugin.Call("phone.get_ForRemote"), false);
             plugin.Call("toyRemote.Stop", (object?)null);
-            Is(wrong, "still in your hand", plugin.Call("get_IsOut"), true);
-            plugin.Call("PutPhoneAway");
+            Is(wrong, "still in your hand", plugin.Call("phone.get_IsOut"), true);
+            plugin.Call("phone.PutAway");
             Headless.Around();
         });
 
         Case("from Selfie or Back to Me, the arm comes back with the camera", wrong => {
             plugin["phoneUp"] = plugin["PhoneHideHand"] = true;
             (int Mode, bool OnPhone, bool HideHand) Shot() =>
-                ((int)plugin.Get("phoneCam")!, (bool)plugin.Call("phoneCamera.get_OnPhone")!, (bool)plugin.Call("get_HidePhoneHand")!);
+                ((int)plugin.Get("phoneCam")!, (bool)plugin.Call("phoneCamera.get_OnPhone")!, (bool)plugin.Call("phone.get_HideHand")!);
             foreach(var mode in new[] { 0, 1 }) {
                 plugin["phoneCam"] = plugin["phoneCamera.mode"] = mode;
                 plugin["phoneCamera.pivotKnown"] = true;
-                plugin.Call("WishMode", 2);
+                plugin.Call("phone.WishMode", 2);
                 Is(wrong, "after the click", Shot(), (mode, true, true));
-                plugin.Call("ApplyPhoneMode");
+                plugin.Call("phone.ApplyPhoneMode");
                 Is(wrong, "at the camera update", Shot(), (2, false, false));
             }
         });

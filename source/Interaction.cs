@@ -103,12 +103,12 @@ public sealed partial class Plugin {
             handButtonClicked[button] = handButton[button] && !was;
             // (the phone out: either button is the free hand's. Settled as the button goes down - the phone put away or
             // changing hands with it held: still that hand's, till it's let go)
-            if(handButtonClicked[button]) handOfButton[button] = IsOut ? 1 - PhoneHandSide : button;
+            if(handButtonClicked[button]) handOfButton[button] = phone.IsOut ? 1 - phone.HandSide : button;
         }
         for(var side = 0; side < 2; side++) {
             handWas[side] = handDown[side];
             // (the hand the phone's in: not that one's to grab with)
-            handDown[side] = !(IsOut && side == PhoneHandSide) &&
+            handDown[side] = !(phone.IsOut && side == phone.HandSide) &&
                 ((handButton[0] && handOfButton[0] == side) || (handButton[1] && handOfButton[1] == side));
             handClicked[side] = handDown[side] && !handWas[side];
         }
@@ -882,7 +882,7 @@ public sealed partial class Plugin {
     private bool SlapStillMeant(SlapQueue.Click click) {
         if(!SlapAllowed(click.Target) || click.By != (SelfActor()?.Address ?? 0)) return false;
         for(var side = 0; side < 2; side++)
-            if(click.Needs(side) && (press is { Grabbing: true } p && (p.Pair != null || SlapSide(p.Button) == side) || propDoings.RpHandFull(side) || IsOut && PhoneHandSide == side ||
+            if(click.Needs(side) && (press is { Grabbing: true } p && (p.Pair != null || SlapSide(p.Button) == side) || propDoings.RpHandFull(side) || phone.IsOut && phone.HandSide == side ||
                hands[side] is { Slap: false, Releasing: false } holds && holds != click.Had(side))) return false;
         return true;
     }

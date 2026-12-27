@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // a prop in its way changes too. Both hands full: one of the props is put away for it.
 public sealed partial class Plugin {
     /// <summary>The phone's in that hand - yours, a pair's.</summary>
-    private bool PhoneIn(nint who, int side) => phoneWeight.TryGetValue(who, out var up) && up > 0 && PhoneSideOf(who) == side;
+    private bool PhoneIn(nint who, int side) => phoneWeight.TryGetValue(who, out var up) && up > 0 && phone.SideOf(who) == side;
 }
 
 internal sealed partial class PropDoings {

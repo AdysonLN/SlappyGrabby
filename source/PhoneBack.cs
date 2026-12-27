@@ -7,7 +7,7 @@ namespace GrabbySlappy;
 // square to what's filmed, your head and eyes on its screen. The arm goes round to where you film first; your feet follow
 // once it's a way off to a side. The camera itself is at your eyes' height - steady while you
 // stand, and with your steps as you walk and run: down as each foot lands, over to the side it lands on.
-public sealed partial class Plugin {
+internal sealed partial class Phone {
     private bool phoneBackKept;                       // ("Me" after the back camera: held as it was there)
     private float phoneBackYaw, phoneBackPitch;       // (the way it films, off the way you face: radians, + to your left / up)
     private bool phoneBackTurning;                    // (your feet following it round)
@@ -15,7 +15,7 @@ public sealed partial class Plugin {
     private long phoneBackAt;
 
     /// <summary>The phone's held to film with: the back camera, or "Me" after it.</summary>
-    private bool PhoneFilming => phoneCam == 1 || phoneCam == 2 && phoneBackKept && !PhoneForRemote;
+    internal bool Filming => phoneCam == 1 || phoneCam == 2 && phoneBackKept && !ForRemote;
 
     /// <summary>The way it films, in your body's frame - as far round as the arm goes.</summary>
     private void AimBackPhone() {
@@ -86,6 +86,12 @@ public sealed partial class Plugin {
     private float phoneWalkSpeed, phoneStepForce;
     private double phoneShakeClock;
 
+    internal unsafe void Film(Quaternion turn, bool feetFree, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Quaternion rootTurn) {
+        myBackTurn = turn;
+        phoneTurnFree = feetFree;
+        ReadSteps(body, pose, rootTurn);
+    }
+
     /// <summary>(Bone update) how your feet are, as the game has them: which one's ahead, the way you're going.</summary>
     private unsafe void ReadSteps(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Quaternion rootTurn) {
         var swing = 0f;
@@ -149,7 +155,7 @@ public sealed partial class Plugin {
         if(phoneFovNow != phoneFovGlid) phoneFovGoal = float.NaN;
         if(notches != 0) {
             var from = float.IsFinite(phoneFovGoal) ? phoneFovGoal : phoneFovNow;
-            phoneFovGoal = Math.Clamp(2 * MathF.Atan(MathF.Tan(.5f * from) * MathF.Pow(.86f, notches)), PhoneFovLow, PhoneFovHigh);
+            phoneFovGoal = Math.Clamp(2 * MathF.Atan(MathF.Tan(.5f * from) * MathF.Pow(.86f, notches)), FovLow, FovHigh);
         }
         if(!float.IsFinite(phoneFovGoal)) return;
         float here = MathF.Log(MathF.Tan(.5f * phoneFovNow)), there = MathF.Log(MathF.Tan(.5f * phoneFovGoal));

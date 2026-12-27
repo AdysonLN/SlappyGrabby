@@ -510,16 +510,19 @@
   PassedOutBubble
   PatHands
   PenisModes
+  Phone
   PhoneArmSolver
   PhoneCamera
   PhoneCrowd
   PhoneCaption
   PhoneCollision
+  PhoneControls
   PhoneFaces
   PhoneFlipCamera
   PhoneGlide
   PhoneHeadSolver
   PhoneLight
+  PhoneModel
   PhoneMouse
   PhoneSaid
   PhoneShape
@@ -769,15 +772,11 @@
   PairMove.cs
   PartialUndress.cs
   Phone.cs
-  PhoneBack.cs
   PhoneCarry.cs
   PhoneCrouch.cs
   PhoneFraming.cs
-  PhoneGrip.cs
   PhoneHands.cs
   PhoneMotion.cs
-  PhoneStick.cs
-  PhoneToolbar.cs
   PhoneTurn.cs
   PropBubble.cs
   PropDoings.cs
@@ -854,6 +853,7 @@
   PerfWindowView
   PhoneButtons
   PhonePoseBar
+  PhoneToolbar
   PickList
   KeyConditions
   PropOffers
@@ -905,7 +905,6 @@
   IpcGpose.cs
   IpcLive.cs
   OptionsWindow.cs
-  PhoneBarParts.cs
   PluginLinks.cs
   QuickBar.cs
   QuickBarCatalog.cs

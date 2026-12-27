@@ -79,7 +79,7 @@ public sealed partial class Plugin {
 
         protected override void DrawBody() {
             if(!config.Enabled) { ImGui.TextDisabled("Enable Slappy to select an expression."); return; }
-            if(plugin.IsOut && plugin.phonePoses.FaceChoice()) return;
+            if(plugin.phone.IsOut && plugin.phonePoses.FaceChoice()) return;
             changed = false;
             em = ImGui.GetFontSize();
             gap = ImGui.GetStyle().ItemSpacing.X;
@@ -115,7 +115,7 @@ public sealed partial class Plugin {
             if(plugin.facePose.Open) Moment();
             MeasureFooter(listTop, footerStart);
             if(changed) {
-                if(plugin.IsOut) plugin.phoneFaces.Unlink();
+                if(plugin.phone.IsOut) plugin.phoneFaces.Unlink();
                 plugin.Save();
             }
         }
@@ -175,15 +175,15 @@ public sealed partial class Plugin {
         /// <summary>Over an animation's own expression too, or giving way to it while it plays.</summary>
         private void InEmotes() {
             // (the phone out: always over it)
-            var inEmotes = config.IdleFaceInEmotes || plugin.IsOut;
-            ImGui.BeginDisabled(plugin.IsOut);
+            var inEmotes = config.IdleFaceInEmotes || plugin.phone.IsOut;
+            ImGui.BeginDisabled(plugin.phone.IsOut);
             if(Look.PanelChoice("Play in emotes", width, inEmotes, FontAwesomeIcon.Running)) {
                 config.IdleFaceInEmotes = !config.IdleFaceInEmotes;
                 changed = true;
             }
             Look.PanelOutline(inEmotes);
             ImGui.EndDisabled();
-            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(plugin.IsOut ? "Always on while the phone is out." : "On: your expression stays on through emotes and animations.\nOff: an animation that has its own expression shows that instead, and yours comes back after.\nIn a DPS, On: yours is worn instead of Reactive faces. Off: only while Reactive faces are off.");
+            if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(plugin.phone.IsOut ? "Always on while the phone is out." : "On: your expression stays on through emotes and animations.\nOff: an animation that has its own expression shows that instead, and yours comes back after.\nIn a DPS, On: yours is worn instead of Reactive faces. Off: only while Reactive faces are off.");
         }
 
         /// <summary>What else has a say in your face now.</summary>
