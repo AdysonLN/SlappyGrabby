@@ -71,6 +71,9 @@ internal static class LookKeys {
         ("cockring", "Penis ring"),
     };
 
+    /// <summary>The 18+ ones: asked about on their own, and not offered while 18+ options are out of sight. The handcuffs aren't.</summary>
+    internal static bool LewdType(string type) => type is "nipple" or "plug" or "cockring";
+
     internal static string LeashTypeName(string key) {
         var type = TypePart(key);
         foreach(var (id, name) in LeashTypes) if(id == type) return name;

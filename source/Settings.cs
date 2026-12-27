@@ -108,7 +108,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool GrabApproach;
     public bool GposePuppet = true;       // (GPose: your GPose target grabs and kisses)
     public bool GposeWindowOpens = true;  // (GPose: its window opens on going in)
-    public bool GrabObjects = true;   // (a hand on walls, tables, whatever's there: SurfaceHands.cs)
+    public bool GrabObjects = true;   // (a hand on walls, tables, whatever's there: LeanPicker.cs)
     public bool GrabTwist = true; // (the upper body turns toward someone held off to the side / behind)
     public bool HairOff;          // (your hair can't be grabbed - by anyone, you too)
     public bool HandSlaps = true;              // a click (a slap) with hands on: your hand swings in and slaps it (if it reaches)           // grabbing someone out of your hand's reach: you walk over to them (the button held), then grab
@@ -541,6 +541,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool ServerInfoBar;                  // the server info bar (top right): pairs near you - an X while not connected / off
     public bool ShowStatuses = true;            // pairs' statuses over their names (CharacterStatus.cs) - yours is there either way
     public bool ShowAdultStatuses;              // ...their 18+ ones too
+    public bool ShowNsfwOptions = true;         // DPS, undressing and toys in the windows and menus (AdultOptions.cs) - off: requests for them get a no too
     public System.Numerics.Vector3 GrabTitsSpot;   // Grab Tits: where the left breast's hand lands (the skin's rest pose) - kept from a grab of yours taken over
     public System.Numerics.Vector3 GrabTitsSpotOff;
     public bool GrabTitsSpotSet;

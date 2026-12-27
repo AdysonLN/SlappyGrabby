@@ -81,7 +81,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Save settings | `Save()` | `Interface.SavePluginConfig` |
 | Have settings on disk now | `store.Flush()` | saving twice |
 | Tell pairs of a setting that an actor of yours can have on its own | a writer that is handed its settings, called by a line of `MakeStateOut` with yours and by `RebuildStyle` with the actor's: see 5.24 | `config` in a helper it calls |
-| Tell pairs of anything new | a line at the end of `MakeStateOut` (`RemoteHands.cs`): see 5.11 | text added in `HandsState`, or a flag that says something has changed |
+| Tell pairs of anything new | a line at the end of `MakeStateOut` (`StateTable.cs`): see 5.11 | text added to the hands' words, or a flag that says something has changed |
 | Add a one-time settings change | a named entry in `Migrations.Named` | a higher `Version` |
 | Hook a function | `GameHook<T>`: `Ready` when it's wanted, `Off` in a row of `Stops` | `Interop.HookFromAddress`, or a `Hook<T>?` field |
 | Draw in the game's picture | ask `GhostHostReady(now, PictureFor.…)` first, then `overlay.Show(layer, frame)` every frame and `overlay.Hide(layer)` at the end: see 5.7 | the renderer directly, or a field that the graphics hook reads |
@@ -536,7 +536,7 @@ What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline
 
 ### 5.11 Your state going out, a pair's arriving
 
-**Going out** (`ac00ed40` to `8da7a3bb`; suites `Contracts`, in `Writers.cs`, and `Garbage`; not tried in the game). `StateOut` has an ordered list of 61 writers, each with a name. The list is `MakeStateOut` in `RemoteHands.cs`; `SendHands` asks it to send.
+**Going out** (`ac00ed40` to `8da7a3bb`; suites `Contracts`, in `Writers.cs`, and `Garbage`; not tried in the game). `StateOut` has an ordered list of 61 writers, each with a name. The list is `MakeStateOut` in `StateTable.cs`; `ServerLink.SendState` asks it to send.
 
 - **A writer** adds its words, each with its comma before it, to the `StringBuilder` it is handed, or answers with them. It writes nothing for what is off. The order is that of the words on the wire: a new writer goes last. An object whose method the list names directly has to be made before `MakeStateOut()` in `Plugin`'s constructor.
 - **Left out when it is too long:** `StateOut.Looks` or `StateOut.Moves` after a writer leaves it out whole. One that leaves out only a part of its words takes `without`, as props, leashes and both consents do. It is an argument now, not a field.
@@ -547,7 +547,7 @@ What a liquid is drawn with goes one way since `e207ed9a` to `4621796f` (offline
 
 **Arriving:**
 
-`StateIn` (`RemoteHands.cs`; `f1c183c1`, before that `13cbaa3`, `d9c87c1`) has an ordered list of readers, each with a name and a guard of its own. The list is `MakeStateIn`. Consent, touch, hair and letting go come first. A reader that throws costs only itself, and is said once for each pair. A new word gets a line of its own, after those. What a pair said is kept in `RemotePlayer`: [5.71](#571-remoteplayer-what-a-pair-said).
+`StateIn` (`RemoteHands.cs`; `f1c183c1`, before that `13cbaa3`, `d9c87c1`) has an ordered list of readers, each with a name and a guard of its own. The list is `MakeStateIn` in `StateTable.cs`. Consent, touch, hair and letting go come first. A reader that throws costs only itself, and is said once for each pair. A new word gets a line of its own, after those. What a pair said is kept in `RemotePlayer`: [5.71](#571-remoteplayer-what-a-pair-said).
 
 If your own state is too long for one message, props are left out first, then looks, then jiggle, mouth and holes, and then your yes to hands and leashes of those further off (`StateOut.Send`). Only if that isn't enough, `StateTrim.Fit` takes whole words out of the finished text, the longest first, and what you agree to last. Hands, refusals, "let go", counts and `duo` always stay. The lists `Must`, `Yes` and `Refused` in `StateTrim.cs` say which word is what. Why, and what it costs: [decisions.md](decisions.md#what-a-state-leaves-out-when-it-is-too-long).
 
@@ -883,7 +883,7 @@ Commits `ebc5441` (the test, before), `1ba102f`, `daa4f13`. Test: `tests/Contrac
 
 An actor of yours in GPose can have DPS settings of its own. What is drawn of it goes by the same text that a pair would get: `RebuildStyle` (`GPose.cs`) writes it from the actor's settings and reads it back.
 
-- **Twelve writers take the settings they write:** `DangleState`, `JiggleState`, `ReactState`, `Plaps.State`, `KnotState`, `TipState`, `Voices.State`, `FaceMoodState`, `DpsSpeeds.State`, `FluidLooks.State`, `PenisSoftState`, `LipsState`. `MakeStateOut` (`RemoteHands.cs`) hands them yours, `RebuildStyle` the actor's. Six of them write into a `StringBuilder` they are handed (`JiggleState`, `ReactState`, `Plaps.State`, `TipState`, `FluidLooks.State`, `PenisSoftState`), the others answer with their words. Before, it put the actor's in place of `config` and yours back afterwards.
+- **Twelve writers take the settings they write:** `DangleState`, `JiggleState`, `ReactState`, `Plaps.State`, `KnotState`, `TipState`, `Voices.State`, `FaceMoodState`, `DpsSpeeds.State`, `FluidLooks.State`, `PenisSoftState`, `LipsState`. `MakeStateOut` (`StateTable.cs`) hands them yours, `RebuildStyle` the actor's. Six of them write into a `StringBuilder` they are handed (`JiggleState`, `ReactState`, `Plaps.State`, `TipState`, `FluidLooks.State`, `PenisSoftState`), the others answer with their words. Before, it put the actor's in place of `config` and yours back afterwards.
 - **So do the helpers they call:** `Voices.MaleIn`, `Voices.FamilyIn`, `FluidLooks.Yours`, `OralMine`, `RateNow`, `RateSetting`, `BellyFillSent`. The argument is called `config` nearly everywhere, which hides the property of that name: a body can't read yours by mistake. A helper that isn't handed any still can. The test finds that.
 - **A speed changed in its row while it goes is yours alone.** `RateNow` knows your settings by being the object `mainConfig`, so hand over that object, not a copy.
 - `config` is swapped nowhere any more: it is always yours. The DPS pages are handed the settings they show, and whose settings somebody goes by is asked of `ActorSettings`: 5.63.
@@ -996,7 +996,7 @@ All in `RpSurface.cs`. `SurfaceLook` asks `Overlay` for a look at the scene's de
 - **`SpotFor` each frame while something is being put down or slid, then `Drop`.** With Shift, or while looking rests after a failure (`Rests`), it goes by the game's collision instead.
 - **A look is gone through once**, for one prop: the same look for the same prop gives the same spot. Its places are copied into one array that is kept.
 - **"Not on someone" counts for 100 ms and for 1 cm round**: people walk, and a look wavers by a few mm with the mouse at rest. Before, it was asked each frame, with a list of all bones of everybody within 4 m.
-- The leaning hands (`SurfaceHands.cs`, 5.103) share the look: they ask `HowFar` and `Rests`, and tell what they saw with `Saw`.
+- The leaning hands (`LeanView.cs`, 5.103) share the look: they ask `HowFar` and `Rests`, and tell what they saw with `Saw`.
 - Each frame still makes one `SurfaceWish`, which is handed to the graphics hook.
 
 ### 5.31 Lining up, how fast a DPS goes, a scene lined up
@@ -1055,6 +1055,8 @@ Suite `tests/Leaning`. Commits `157ef818` (the test, before), `d47ecf54` (move),
 - **Handed in**, in the constructor of `Plugin`: who is leant (`Leaning.People`: the lips you clicked, their hands, whether they are carried) and what is done with the rest of them (`Leaning.Limbs`: legs, a hand put back, what is noted after). Planned: 6.6b, 6.6c, 6.6f.
 - **The legs are put down by `Stances`** (`KissLegs.cs`, `e4501f60`), which alone keeps and changes how somebody's legs are held, the bow to what the hands hold, and the arms put back after it. `KissLegsApply` goes through its steps: walked off, measured, which stance (`StanceFor`), hips, legs, height as drawn (`53b254a0`). It's asked by one `LegAim` and hands back how much the arms hang. A new posture is worked out by APE: 5.87. `LeanLegs` is a lean's only way to the legs, `HandsLegs` the hands'. How far a lick reaches eases in `Stances.EaseLick`.
 - The palm it puts back is `Arms.PalmOf`: the middle only, so `FlipPalm` has no say in it.
+- **APE bends the back** (`BodyReach.BendBack`, `ShapeBack`, `Pitch`, `Rock`, `Nod`, `RestoreArms`). `Leaning` gives the spot, how far into it (`ReachGoal.Weight`), the tilt and how far each joint may bend. After each call read the pose again (`StanceReach.Read`): the next one starts from the bones as they are then.
+- **`Bow = 0` in a goal is the look a kiss and a lick have always had** (the bow to what the hands hold is APE's own, a goal for each hand): each joint turns straight at the spot. Without it APE bows forward as the spot comes near the waist. That puts a head by a low spot elsewhere, up to 14 cm folded over by hand, and a back that reaches to the side stays in front instead of twisting to it.
 
 ### 5.34 Voices, a DPS's sounds, and what is counted
 
@@ -1915,10 +1917,11 @@ APE works out how somebody squats, kneels or goes up on their toes. `Stances` (`
 - **Feet stay where the animation has them, to the bit.** What bends is above them. Kneeling, the knees rest on the floor and the feet lie behind.
 - **A posture is kept as long as it nearly reaches.** Contact is lost at a wider distance than it is gained at, so an idle's sway changes nothing. A new one goes over standing only when the old one can't get there.
 - **Start from the bones as the game posed them**: `StanceReach.StartBone`. A paused pose still has our last frame in it; read from there, a body sinks a little more each frame.
+- **The height as drawn** (`MatchDrawnHeight`) is `BodyReach.SupportHeight`. What it eases from is `KissStance.Drawn`, one a stance. A measurement that's missing goes in as NaN, never as zero: zero says the feet are drawn where they were left.
 - **Between two ways of being down** (a kiss to the wheel, the wheel to tiptoe) it eases from what was shown. No joint may go more than 40 mm in a frame at 60 fps beyond what the animation does; `legs` checks it.
 - **The knees are given a distance** (`Stances.KneeWidth`): .185 across upright, .265 sat back on the heels, straight between by the sit, twice its spread for a lick (size one). It follows from the posture alone, so a kept posture keeps it.
 - **On the knees the hips come level** (`Stances.LevelHips`, APE's `KneelTarget.LevelHips`), as both knees take the weight, and the back turns the other way so that the chest stays upright. On an idle with the weight on one leg one knee landed up to 235 mm ahead of the other, upright; now 12 mm at most on ten recorded idles. Chest and head sit up to 31 mm from where they were.
-- **`HipsLevel` keeps that turn** for the moments a kneel can't be worked out: running off, a stride that lifts a foot too high, a reach the wheel takes over before the knees are down. There `PlaceHips` only puts the hips somewhere, and they'd tilt back in one frame. With a hand on something, or drunk, `StandingBody.LegsToPins` has the same knees' distance and level hips.
+- **`HipsLevel` keeps that turn** for the moments a kneel can't be worked out: running off, a stride that lifts a foot too high, a reach the wheel takes over before the knees are down. There `PlaceHips` only puts the hips somewhere, and they'd tilt back in one frame. It's APE's now, as is the way between two placements (`Between`) and the feet eased from the last ones shown to the animation's (`Follow`): `Stances` only says how far. With a hand on something, or drunk, `StandingBody.LegsToPins` has the same knees' distance and level hips.
 - **The wheel up from the knees:** first both soles down, then the hips rise, over the same 1.35 s as down. Both at once had the feet catching up with hips that were leaving, at up to 49 mm a frame on the recorded idles. Now it's 36 at most, on the way down.
 - **A hand put on something while down** takes the wheel's stance over from where it is (`LeanTakesLegs`). The knees come up, the feet step to it, and it kneels again there. Onto the knees only from the deep squat (`Crouching.SquatDrop`), at any height they are to have there: from anywhere else `Kneel` begins at another height than the one shown. The feet get 1.35 s to come back under the hips, as on the wheel. `Swaying` holds joints to 40 mm and the hips' turn to 2 degrees a frame, from five heights, onto a table, off it and up.
 - **Out of GPose** the legs go back onto you in the bone update in which the copy is gone (`GposeSession.StanceMovesRun`), not when the windows are next gone through: by then they had been let go of.
@@ -2200,19 +2203,22 @@ Step 6.4n. Commits `912ceb4f` to `f69ef1fb`. Suites: `LeanPreview`, `Leaning`, `
 
 | Class | File | What |
 |---|---|---|
-| `Leans` (`leans`) | `SurfaceHands.cs` | Which hands rest on something, yours, an actor's and pairs', and what of it is sent |
-| `LeanHand` | `SurfaceHands.cs` | One resting hand. It alone changes its state: held, sliding, let go of |
-| `LeanPicker` (`leanPicker`) | `SurfaceHands.cs` | What the mouse points at, and the click that puts a hand there |
-| `LeanPlans` | `SurfaceHands.cs` | Whether and how a hand gets there, tried beside the frame |
-| `LeanPoses` | `SurfaceHands.cs` | The hand's shape on a table, a wall or a rail |
-| `LeanView`, `LeanPreview`, `LeanHandles` | `SurfaceHands.cs` | What the depth picture shows; the ghost; the handles to turn and move it by |
-| `LeanFrame` | `SurfaceHands.cs` | The step `leans and tipsy`: slides, lets go of what is out of reach |
+| `Leans` (`leans`) | `Leans.cs` | Which hands rest on something, yours, an actor's and pairs', and what of it is sent |
+| `LeanHand` | `LeanHand.cs` | One resting hand. It alone changes its state: held, sliding, let go of |
+| `LeanPicker` (`leanPicker`) | `LeanPicker.cs` | What the mouse points at, and the click that puts a hand there |
+| `LeanPlans` | `LeanPlans.cs` | Whether and how a hand gets there, tried beside the frame |
+| `LeanPoses` | `LeanPoses.cs` | The hand's shape on a table, a wall or a rail |
+| `LeanView`, `LeanPreview`, `LeanHandles` | A file each | What the depth picture shows; the ghost; the handles to turn and move it by |
+| `LeanFrame` | `LeanFrame.cs` | The step `leans and tipsy`: slides, lets go of what is out of reach |
 | `LeanAgain` | `LeanAgain.cs` | A leaning hand that goes to a cup, a lighter or a slap and comes back |
 | `LegHandles`, `LegPose` | `LegHandle.cs` | The handles for feet and knees |
 
 - **`Leans` knows no pickers, plans or windows.** They ask it, and tell it through its methods. What ends the mouse's drag is `MouseOwner.HandLetGo`.
 - **A hand is slid for the one whose hand it is.** `LeanFrame` asks who the drag belongs to, which can be an actor. An actor's hand stays where it was put when the button comes up.
-- **The bends of the fingers on a sampled surface** (`LeanFingers`) and the elbow clear of a table's edge (`LeanElbow`) are still worked out here. They go to APE.
+- **APE works out the hand and the arm**: the fingers' bends on what's seen (`HandShapes.Close`, `LayThumb`), how the open hand lies (`FlatHand`), the elbow's swing off an edge (`ArmPlacer.EdgeSwing`), how far a hand slides to stay in reach (`SlideIntoReach`, `KeepInReach`) and where the shoulder goes with the body (`BodyReach.ShoulderAfter`). Here are only the numbers of this scene: how far each link closes, the fan of the fingers, where a palm's middle is.
+- **`LeanElbow` takes `EdgeSwing`, not `ClearEdge`.** `ClearEdge` keeps a swing that still clears, so the elbow would come down up to 9 degrees elsewhere than it went up. The easing and the user's own swing stay here.
+- **A hand goes back along a rail as far as the arm gets, without steps.** It used to go in tenths of the way, up to 12 mm behind.
+- **`LeanStep` and `LeanSlides` still say when**: which foot goes, how long it takes, when a hand is out of reach and where it was put. `LegHandle` only limits a drag of the mouse.
 
 ### 5.104 What other plugins ask for
 
@@ -2426,6 +2432,61 @@ Solvers' lanes S13 and S19. Commits `0729be1a`, `e3cd8214`, `61d9aaa5`, `29302e7
 - `PutMove` is the one place where a move from APE is put on a pose.
 - The carry lines in `tests/Leaning/leaning.txt` are written anew only from a build whose carrying looks right.
 
+### 5.116 An arm that follows its handle: APE's driver
+
+Solvers' lane S5. APE: `ArmGuideDriver`, `ArmGuideSearch` (`docs/posing.md` there). Suites: `HandPlace` (beside a copy of the arm from before), `HandSet`, `ArmReach`, and `posingtests` in APE.
+
+- **`HandPlace`** keeps what is the plugin's: the table of examples, the arm they were made for, which hand, the edits, and a worker for long searches. The search, the way there and the easing are APE's.
+- **An easy arm is found within the frame. A strained one is searched for beside it** (up to 3 ms, 14 to 17 % of the frames of a usual drag) and comes a frame or more later. Measured against the old arm at 60 fps: median 0 mm, 24 mm at 95 % while dragging, the same at the end.
+- **APE starts no thread.** The driver hands out a `Request`, the caller runs `Find()` where it likes and gives the answer to the next `Step`. A late answer to an old question is dropped by the driver.
+- **The worker queues itself through `Background.Enter` only while there is something to search.** One that waited for work held a thread of the pool for as long as the plugin ran, and props' models loaded late.
+
+### 5.117 Pairs, their state and the typed commands
+
+Step 7.4b, second part. Commits `1826fa94` to `28ef171a`. Suites: `Contracts`, `SyncMessages`, `FrameSteps`, `StopAll`, `Gone`, `Garbage`, `PluginStarts`. Not tried in the game: it needs a pair.
+
+| Class | File | What |
+|---|---|---|
+| `Pairs` | `Pairs.cs` | Who around you is a pair: `For(actor)`, `ByCode`, `ByIdent`, `IdentOf`, `NameOf`, `RealOf` (who a copy is of) |
+| `PairRoster` | `PairRoster.cs` | Whether somebody may be a pair at all |
+| `RemoteStates` | `RemoteStates.cs` | A state arrives (`Take`), a pair goes (`Drop`) |
+| `RemoteHands` | `RemoteHands.cs` | Pairs' hands and leashes put on what they hold here, every frame |
+| `HandsSync`, `LeashSync` | files of their names | The words for hands and for leashes, written and read |
+| `HandAsking` | `HandAsking.cs` | May I hold your hand; letting go of everything when a pair says so |
+| `SwitchCommands` | `SwitchCommands.cs` | `/slappy` on, off, debug, mark |
+
+- **The table of fields** (`MakeStateOut`, `MakeStateIn`) is a file of its own now: `StateTable.cs`. It is part of `Plugin` because every line names an owner.
+- **Whoever keeps something of a pair by their code** drops it in `RemoteStates.Drop`.
+- **Ask `pairs.RealOf(actor)`** instead of writing out "whom it is a copy of, or themselves".
+- `RemoteStates` must not need `ServerLink`, which holds it: whether the session is still the same is asked there.
+
+### 5.118 Show 18+ options
+
+Step 7.3l (pull request 103, built anew). Commits `d706c32e`, `10d01d8c`. Suite: `AdultOptions`. Not tried in the game.
+
+- **One question, asked in few places:** `AdultOptions.AdultShown(config)`. Only windows, menus and `Consents` ask it, never what poses, sends or receives. The suite has the list of files that may.
+- **A new 18+ option** gets `Nsfw: true` in `SettingsCatalog.cs` and its name in the suite's list.
+- **Requests** for DPS, undressing or toys go by `Consents.DeclinesDps` and `DeclinesUndress`, not by the Auto deny settings. Hidden, they get a no by themselves.
+- **What hides a row or a tile keeps it while there is something in it to stop.**
+- Lists ask `SignShown`; commands and what is up already ask `SignKnown`.
+- Nothing that is saved or sent differs with it on or off.
+
+### 5.119 Ordinary holds: wishes here, sums in APE
+
+Solvers' lanes S6, S14, S18. Commits `d8c24a17`, `e86d8f1f`, `585680af`. Old and new builds side by side over 33 moves at 30, 60 and 144 fps: at most .3 mm and .24 degrees apart. Suites: `HandPlace` (11 cases beside the old sums), `HandSet`, `HandDps`. Not tried in the game.
+
+| Asked | By | APE |
+|---|---|---|
+| Palm on a spot, fingers a way | `HandPoser` | `ArmPlacer.Palm`, `FingersAcrossPalm`, `PalmContact.BeforeDrawn` |
+| Where the elbow goes | `HandPoser` | `ArmPlacer.Pole`, `ArmPlacer.ExamplePole`, eased by `MotionMath.EaseWay` |
+| A hand round a shaft | `HandPoserAim` | `ArmPlacer.Grip`, remembered in `GripTurnHistory` and `GripSearch` |
+| The back turned and bent for hands, the head kept where it looks | `HandPoserTorso` | `BodyReach.TurnBack`, `TurnFor`, `PitchForReach`, `HeadSolver.Keep` |
+| The other arm coming to meet a hand | `ArmMeet` | `ArmPlacer.Presentation`, `Present` |
+
+- **Ease the elbow's way whole, with `EaseWay`.** Never give the last pole back to `ArmPlacer.Pole`: it loses the part along the reach each frame, and a swinging reach turns the elbow for good (75 mm off).
+- **A grip moves on once a frame, by the frame's time.** What is slower than its easing goes by `Settled`, what is shown by `Last`.
+- **What stays here is what the scene wants:** which spot, which hand, when a bend sets in, and writing APE's answer to the bones (`PosedArm`).
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -2437,7 +2498,7 @@ Every arm is worked out by the submodule `Ape`. All that calls it is the class `
 
 - If a placed arm isn't sound (`ArmSound`), the arm stays as animated (`ArmAsAnimated`).
 - `BendArm`, `ReachArm`, `ReachInPlane` and `ReachLimb` bend a limb to a spot, with APE's maths.
-- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` only says where an elbow would be. Backs are still bent by sums of ours: `RpTipsyBody.cs`, `Kiss.cs`.
+- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` only asks APE for the swing. Backs are still bent by sums of ours: `RpTipsyBody.cs`, `Kiss.cs`.
 - **What `Arms` is handed:** `SkinNow`, and `ArmNeeds`, five questions about somebody: `Free` (nothing else poses that arm), `MayLean`, `Kissing`, `Holding`, `Riding`. It knows no `Plugin`. The answers are in `ArmAnswers.cs`, a part of `Plugin`, with whose bodies are to be got ready (`UpdateArmBody`) and which hold may go by its grasp (`GraspFor`). Something new that poses an arm is added to `ArmFree` there. Planned: steps 4.4 to 4.6 take that file apart.
 - **Its state is private.** What an arm keeps from frame to frame is told, not set: `PutArm.Afresh()`, `Reset()`, `ArmRise.To(at)`, `ToldArm.On(cloud, vertex)`, `arms.ArmLegsTook()`, `UseMoreArmExamples(on)`.
 - `ArmBody`, what is prepared of a body for APE, goes by its `Rig`: another skeleton at the same address gets one of its own (`e5a2e855`).
@@ -2449,7 +2510,7 @@ Every arm is worked out by the submodule `Ape`. All that calls it is the class `
 - **What is got ready outside the bone update:** the arm's bones as APE wants them (`PlacedArms`, kept with the skeleton that owns them), the capsules of both bodies (`ArmObstacles`), and which arms are still to be posed this frame (the frame's step `waiting arms`, before the ghost). An arm that waits is left out until its turn, because it still stands as animated.
 - **The collarbone, the palm at the wrist's limit and the shoulder's range are APE's.** Slappy's own sums for them are gone.
 - **Two choices look different from before,** each behind one constant that puts the old way back: `ChooseLooseGrip` (`HandPoser.cs`), which way round an ear, a tail or a lock of hair is taken, and `ChooseGripTurn` (`HandPoserAim.cs`), how far a hand turns over or under a shaft. Neither goes for a grip a pair tells.
-- **A grip is kept while it can be:** a sway under two degrees starts no new search (`ArmObstacles.GripSearch`), and a turn that is there already is judged more kindly than one still to be reached.
+- **A grip is kept while it can be:** a sway under two degrees starts no new search (`GripTurnHistory` in APE), and a turn that is there already is judged more kindly than one still to be reached.
 
 What a placed arm doesn't do, and why there is only this one: [decisions.md, 2.1](decisions.md#21-apes-arm-is-the-only-one). The numbers: [performance.md, section 1](performance.md#1-the-arm).
 
@@ -2934,7 +2995,6 @@ Limits of the structure. Open bugs are in `fixes.md`.
 - `bodies` and `handBodies` are open to every file, and several look in and take out. Planned: closed in 6.5, with the springs.
 - `BoneAt` still asks `Plugin` for the hand preview's own pose (`handPreviewPose`). Planned: 4.4.
 - `LooseModels` is handed its twelve questions as functions: it can't know the class that answers them, which is in a higher layer. The count of skeletons is out of it since U6.
-- `byIdent` (who has which identity) is still in `Plugin`, not in `Presence`.
 - Another character logging in while the plugin is turned off gets their own support log file only once it is on. Until then lines go into the last character's file, with its numbers for people. No name gets out by that. By reading.
 - `SupportLog.Now` and `ActionWatch.Now` are static, as `CrashNote.Now` is: a line can come from any thread and from classes that don't know `Plugin`.
 - Unloading can take up to 5 s longer when something in the background can't be cut short: 5.14 says what. On `36fe582` it took 1.0 to 1.6 s: [performance.md, 2.2](performance.md#22-loading-and-unloading).

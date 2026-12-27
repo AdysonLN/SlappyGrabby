@@ -62,7 +62,7 @@ internal static class SupportSettings {
         PhoneSelfieUp PhoneSelfieDown PhoneSelfieLowFar PhoneArmDown PhoneArmForward PhoneArmSide PhoneArmStretch PhoneShoulderShare PhoneShoulderMost
         PhoneFlipCamera PhoneEyesMost PhoneEyesAimUp PhoneEyesAimSide PhoneHoldUp PhoneHoldForward PhoneChestShare PhoneNeckShare PhoneLookMost
         PhoneEyesUp PhoneEyesForward LeashPicker LeashReach LeashKeepApart LeashShowSpots LeashPlaceNow Sounds
-        ServerInfoBar ShowStatuses ShowAdultStatuses GrabTitsSpotSet GrabTitsMode GrabTitsSpeed PovHead PovHeadSink PovHeadSize RpSounds SoundLeash
+        ServerInfoBar ShowStatuses ShowAdultStatuses ShowNsfwOptions GrabTitsSpotSet GrabTitsMode GrabTitsSpeed PovHead PovHeadSink PovHeadSize RpSounds SoundLeash
         SoundSlaps SoundKiss SoundDps SoundChainMoving SoundLeashVolume SoundDpsOthers SoundVolume SoundDistance LeadDrag WalkWhenHolding PairCopies
         MatchFacing FollowWhenLed SyncEnabled AutoPair ToysOn ToysMax ToysPlapsTaken ToysPlapsGiven ToysPlapsStrength
         ToysDepthTaken ToysDepthGiven ToysDepthStrength ToysDepthMouth ToysDepthTits ToysDepthHands ToysSlapsTaken ToysSlapsGiven ToysSlapsStrength

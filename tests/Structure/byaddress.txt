@@ -36,7 +36,7 @@ filled anew each frame, or each time it's worked out:
   PhonePoser.phoneHolders
   PhonePoser.handsWithPhone
   PropSight.unseen
-  Plugin.pairHasPart
+  RemoteHands.pairHasPart
   LooseModels.loosePosed
   StandIns.wants
   Climaxes.climaxMoved
@@ -97,7 +97,7 @@ by an animation's own control: whoever stopped it plays it on, those still there
   DpsSpeeds.ownSpeeds
   DpsSpeeds.whose
 
-handed on by the one who had it, who's gone by then: out of GPose, or a copy that takes over (GposeStance.cs, Crouch.cs, SurfaceHands.cs, LeadWalk.cs). Sees itself that somebody isn't there:
+handed on by the one who had it, who's gone by then: out of GPose, or a copy that takes over (GposeStance.cs, Crouch.cs, Leans.cs, LeadWalk.cs). Sees itself that somebody isn't there:
   Stances.kissStances
   StandingBody.leanBodies
   Oral.oralLegs

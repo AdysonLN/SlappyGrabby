@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // them - told where, like being led), and the hands join as soon as they're there. Let go of the key: the hands part.
 internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Leading leading, Leading.People people,
     Leashes leashes, LeashReach leashReach, Companions companions, Names names, Func<RemotePlayer, bool> handsAgreed,
-    Action<nint> releaseHandsOn, HandGrips handGrips) {
+    HandGrips handGrips) {
     private Holds.Slots hands => holds.ActingNow.Hands;
     private const float HoldHandsRange = 5f, HoldHandsGrab = 1.0f, HoldHandsBeside = 0.7f;
     private readonly KeyMode holdHandsMode = new();
@@ -47,7 +47,7 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
     private void HoldHandsTogglePress(Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter self) {
         var target = PickHoldHands(self);
         if(target != 0 && (leading.IHoldHandOf(target) || target == holdHandsWith)) {
-            if(!leashes.MyLeashOn(target)) releaseHandsOn(target);
+            if(!leashes.MyLeashOn(target)) LetGoOf(target);
             leashes.CancelReach(target);
             if(target == holdHandsWith) { holdHandsWith = 0; holdHandsDown = false; holdHandsJoined = false; }
             if(!AnyHandHeld()) holdHandsMode.On = false;
@@ -92,7 +92,7 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
             if(holdHandsDown && holdHandsWith != 0) {
                 leashes.CancelReach(holdHandsWith);
                 // (clipped on: they stay on the leash - let go of everything unclips)
-                if(!leashes.MyLeashOn(holdHandsWith)) releaseHandsOn(holdHandsWith);
+                if(!leashes.MyLeashOn(holdHandsWith)) LetGoOf(holdHandsWith);
                 Log.Trace("hold hands", "key let go - hands part");
             }
             holdHandsDown = false;
@@ -186,6 +186,17 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
             var myLeft = Vector3.Transform(Vector3.UnitX, Quaternion.CreateFromAxisAngle(Vector3.UnitY, self.Rotation));
             return self.Position + myLeft * (side == 0 ? HoldHandsBeside : -HoldHandsBeside);
         }
+    }
+
+    /// <summary>Your hands off theirs - the ones put aside for a grab too.</summary>
+    internal void LetGoOf(nint actor) {
+        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var copy = companions.PairCopyOf(real);
+        for(var s = 0; s < holds.Parked.Length; s++)
+            if(holds.Parked[s] is { } p && (p.Actor == real || (copy != 0 && p.Actor == copy))) holds.ForgetParked(s);
+        foreach(var h in hands)
+            if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && (h.Actor == real || (copy != 0 && h.Actor == copy)))
+                h.LetGo(HandRelease.HandsParted);
     }
 }
 

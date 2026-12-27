@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 /// <param name="hit">Someone's face is told of an impact on them: how fast.</param>
 /// <param name="said">...and of what they're heard saying: from when (s on the clock), its samples.</param>
 internal sealed class Voices(ActorSettings whose, VoiceTakes takes, Sounds sounds, Plaps plaps, Action<nint, float> hit, Action<nint, double, float[]> said) {
-    /// <summary>What a voice goes by, of somebody who's in something: asked once a frame, for all of them in one place (UpdateMoans).</summary>
+    /// <summary>What a voice goes by, of somebody who's in something: asked once a frame, for all of them in one place (Moaning).</summary>
     /// <param name="Silent">Nothing's to be heard or felt of them now: gone, or left alone.</param>
     /// <param name="Stroke">A hand on them: strokes a minute. 0: none.</param>
     /// <param name="Pace">How often they moan, against as they've set it: in a climax of their own.</param>

@@ -66,7 +66,7 @@ internal sealed partial class Arms {
         private const int Owner = 1, Other = 2;
         private Matrix4x4[] model = [];
         private BodyLink[] links = [], unshifted = [];
-        private int count, otherCount, held, collar = -1, placements;
+        private int count, otherCount, held, collar = -1;
         private bool pending;
         private Quaternion drawnHand;
 
@@ -79,65 +79,13 @@ internal sealed partial class Arms {
         }
 
         internal void PrepareGrip(HandHold hold) {
-            if(hold.Grip.Search == null || hold.Grip.Search.Capacity < links.Length)
-                hold.Grip.Search = new GripSearch(links.Length);
-        }
-
-        internal readonly record struct GripAim(ArmBones Arm, ArmHang Hang, PalmGoal Goal, Vector3 Pivot,
-            Vector3 Shaft, Vector3 Axis, float Toward, int From, int Thumb);
-
-        /// <summary>One grip's last full search. Compare with that frame so a slow drift still adds up.</summary>
-        internal sealed class GripSearch(int capacity) {
-            private readonly BodyLink[] saved = new BodyLink[capacity];
-            internal int Capacity => saved.Length;
-            private int count = -1, held, collar;
-            private bool pending;
-            private Quaternion hand;
-            private GripAim last;
-            private const float Shift = .005f, Degrees = 2, Turn = Degrees * MathF.PI / 180;
-
-            internal void Forget() => count = -1;
-            internal bool ChangedFrom(int from) => count >= 0 && last.From != from;
-            internal static bool SameTurn(float a, float b) => MathF.Abs(a - b) < Turn;
-
-            internal bool Keep(ArmObstacles now, in GripAim aim) {
-                if(count == now.count && AimStill(aim) && BodiesStill(now)) return true;
-                last = aim;
-                (pending, held, collar, hand) = (now.pending, now.held, now.collar, now.drawnHand);
-                count = now.count <= saved.Length ? now.count : -1;
-                if(count >= 0) now.links.AsSpan(0, count).CopyTo(saved);
-                return false;
-            }
-
-            private bool AimStill(in GripAim aim) =>
-                last.Arm == aim.Arm && last.From == aim.From && last.Thumb == aim.Thumb &&
-                Near(last.Shaft, aim.Shaft) && Alike(last.Axis, aim.Axis) && SameTurn(last.Toward, aim.Toward) &&
-                Near(last.Pivot, aim.Pivot) && Near(last.Hang.Shoulder, aim.Hang.Shoulder) &&
-                Close(last.Hang.Chest, aim.Hang.Chest) && Close(last.Hang.Collar, aim.Hang.Collar) &&
-                Near(last.Goal.Point, aim.Goal.Point) && Near(last.Goal.InHand, aim.Goal.InHand) &&
-                Close(last.Goal.Hand, aim.Goal.Hand) && Alike(last.Goal.Elbow, aim.Goal.Elbow) &&
-                MathF.Abs(last.Goal.Swing - aim.Goal.Swing) < Degrees;
-
-            private bool BodiesStill(ArmObstacles now) {
-                if(pending != now.pending || held != now.held || collar != now.collar || !Close(hand, now.drawnHand)) return false;
-                for(var i = 0; i < count; i++) {
-                    if(saved[i].Part != now.links[i].Part) return false;
-                    var (a, b) = (saved[i].Shape, now.links[i].Shape);
-                    if(!Near(a.A, b.A) || !Near(a.B, b.B) ||
-                        MathF.Abs(a.RadiusA - b.RadiusA) >= Shift || MathF.Abs(a.RadiusB - b.RadiusB) >= Shift) return false;
-                }
-                return true;
-            }
-
-            private static bool Near(Vector3 a, Vector3 b) => Vector3.DistanceSquared(a, b) < Shift * Shift;
-            private static bool Alike(Vector3 a, Vector3 b) => Vector3.Dot(a, b) > MathF.Cos(Turn);
-            private static bool Close(Quaternion a, Quaternion b) => MathF.Abs(Quaternion.Dot(a, b)) > MathF.Cos(Turn / 2);
+            if(hold.Grip.Search is not { } had || had.Room < links.Length) hold.Grip.Search = (new GripSearch(links.Length), links.Length);
         }
 
         /// <summary>Before even the collar turns: what the animation already had inside a body costs nothing.</summary>
         internal unsafe void Gather(HandSolve solve, bool follow) {
             var (set, hold) = (solve.Set, solve.Hold);
-            count = otherCount = placements = 0;
+            count = otherCount = 0;
             held = hold.Actor == set.Actor ? Owner : Other;
             pending = solve.Nth == 0 && set.Hands[1 - solve.Side] is { Leash: false };
             drawnHand = Quaternion.Identity;
@@ -146,7 +94,13 @@ internal sealed partial class Arms {
             if(solve.Def.Kind == ZoneKind.Hand) return;
             if(follow) collar = ArmRoot(set.Body, set.Pose, solve.Side);
             Add(Owner, set.Actor, set.Pose, Matrix4x4.Identity, solve);
-            if(count == 0 || held == Owner || hold.Actor == 0) return;
+            if(count == 0) return;
+            if(held != Owner && hold.Actor != 0) AddHeld(solve);
+            links.AsSpan(0, count).CopyTo(unshifted);
+        }
+
+        private unsafe void AddHeld(HandSolve solve) {
+            var (set, hold) = (solve.Set, solve.Hold);
             var pose = Pose(hold.Actor, out _);
             if(pose == null || !Root(hold.Actor, out var at, out var turn, out var scale)) return;
             if(pose->ModelInSync == 0 && (set.Pose.Copied || pose->GetSyncedPoseModelSpace() == null)) return;
@@ -156,18 +110,16 @@ internal sealed partial class Arms {
                 Matrix4x4.CreateScale(Vector3.One / set.RootScale);
             var own = count;
             Add(Other, hold.Actor, pose, toMine, solve);
-            if(solve.HandUndo.IsIdentity) return;
             otherCount = count - own;
-            links.AsSpan(own, otherCount).CopyTo(unshifted);
         }
 
         // Only the spot's shift belongs to their body. The turn and size are the hand's alone.
         // Each grip tried starts from the same body, including the one finally shown.
         internal void ShiftOther(Vector3 shift) {
-            for(var i = 0; i < otherCount; i++) {
+            for(var i = count - otherCount; i < count; i++) {
                 var link = unshifted[i];
                 var shape = link.Shape;
-                links[count - otherCount + i] = link with { Shape = shape with { A = shape.A + shift, B = shape.B + shift } };
+                links[i] = link with { Shape = shape with { A = shape.A + shift, B = shape.B + shift } };
             }
         }
 
@@ -186,6 +138,12 @@ internal sealed partial class Arms {
             count += added;
         }
 
+        /// <summary>What a grip's turns are tried with. APE takes the bodies as they were gathered and shifts a copy for each turn.</summary>
+        internal GripPlacement Trials(ArmBones arm, in ArmTurns now, Quaternion turn, in PalmRest palm, Vector3 pivot, in CollarRule rule) =>
+            new(arm, now, turn, palm, pivot, rule, unshifted.AsSpan(0, count), Owner, drawnHand) {
+                CollarDegrees = collar == arm.Collar ? 10 : 0, Scratch = links.AsSpan(0, count), Held = (new Ape.Part(held, 0), .08f), OtherPending = pending
+            };
+
         // Compare both fully turned, with the same bodies and no head start from the arm last shown.
         internal unsafe bool Prefer(PoseView pose, ArmBones arm, in ArmHang hang, in PalmGoal current, in PalmGoal other) {
             if(!Read(pose, arm.Collar, out var pivot, out _)) return false;
@@ -196,11 +154,9 @@ internal sealed partial class Arms {
 
         // The hand and forearm may touch the held body within a palm's length of the spot.
         internal PalmPlacement Place(ArmBones arm, in ArmHang hang, in PalmGoal goal, in ArmPlaceHistory before, float seconds,
-            Vector3 pivot, out ArmPlaceHistory next) {
-            placements++;
-            return ArmPlacer.Place(arm, hang, goal, before, seconds, out next, links.AsSpan(0, count), Owner, drawnHand, pending,
+            Vector3 pivot, out ArmPlaceHistory next) =>
+            ArmPlacer.Place(arm, hang, goal, before, seconds, out next, links.AsSpan(0, count), Owner, drawnHand, pending,
                 held: (new Ape.Part(held, 0), goal.Point, .08f), collar: (pivot, collar == arm.Collar ? 10f : 0f));
-        }
     }
 
     /// <summary>A sign, toy, phone or prop gives the wrist itself. Keep its swing and roll as long as it's up.</summary>

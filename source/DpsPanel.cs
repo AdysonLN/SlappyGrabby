@@ -86,6 +86,9 @@ internal sealed class DpsButtons(Settings config, DpsSession dps, DpsCommands dp
     internal bool Lit(int which, bool bottom) =>
         (bottom ? dps.ReceivingIn(which) : dps.GivingIn(which)) || (which == DpsTits && grabTits.GrabbingTits);
 
+    /// <summary>Any going on with you, or asked for: there's something to stop here.</summary>
+    internal bool AnyOn => dps.AnyWithYou || grabTits.GrabbingTits;
+
     // (the mouth, a hand: clicked - which part, picked from a little list: in front, or the butthole)
     private int partPickWhich = -1;
     private bool partPickBottom, partPickOpen;
@@ -547,12 +550,15 @@ internal sealed class DpsPanel(Settings config, DpsPanel.Now now, DpsButtons but
             HeartRound("dpswindow", heartSize);
             changed |= DpsSwitch("dpsautoalign", "Align", ref config.AutoAlign, new Vector2(left + inner, segAt.Y + (segment.Y - 18 * Scale) / 2));
             Tip("Lined up on your partner before it starts - SimpleHeels moves you; animations synced with them.");
-            // (Toys: right after Give / Receive - lit while one's held)
+            // (Toys: right after Give / Receive - lit while one's held, and there then with 18+ options out of sight too)
+            var toysOut = toyboxWindow.IsOpen || toybox.Holds;
             var toysSize = new Vector2(ImGui.CalcTextSize("Toys").X + 36 * Scale, segment.Y);
             var toysAt = new Vector2(segAt.X + segmentWidth + 8 * Scale, segAt.Y);
-            ImGui.SetCursorScreenPos(toysAt);
-            if(ToyButton("dpstoybox", "Toys", toysSize, toyboxWindow.IsOpen || toybox.Holds)) toyboxWindow.Toggle();
-            Tip("Toys to hold in either hand");
+            if(toysOut || AdultOptions.AdultShown(config)) {
+                ImGui.SetCursorScreenPos(toysAt);
+                if(ToyButton("dpstoybox", "Toys", toysSize, toysOut)) toyboxWindow.Toggle();
+                Tip("Toys to hold in either hand");
+            } else toysSize.X = 0;
             if(active) {
                 // (Stop all: between the switch and Auto align - only while something's going on)
                 var stopSize = new Vector2(ImGui.CalcTextSize("STOP").X + 14 * Scale, ImGui.GetTextLineHeight() + 4 * Scale);
