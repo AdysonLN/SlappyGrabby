@@ -10,9 +10,7 @@ using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy {
     /// <summary>(Stand in for the plugin's: what a click keeps, SlapQueue.cs.)</summary>
-    internal static class Plugin {
-        internal readonly record struct Target(nint Actor);
-    }
+    internal readonly record struct Target(nint Actor);
     internal sealed class HandHold;
     internal readonly record struct SurfaceHit;
 }

@@ -144,19 +144,27 @@
   FingerShape
   FirstTouch
   FluidSlots
+  FreeArms
   GameCamera
   GhostKept
   GhostHandMesh
+  GhostMesh
+  GhostPicture
   GhostScratch
   GhostSkin
   GhostSkinMesh
   GhostSkinPose
   GhostSkins
   GhostSkinVertex
+  GhostVertex
+  GrabMath
   GrabRules
   HandleLens
   HandleScreen
   HandPoint
+  HandPreviewMeshes
+  HandPreviewRequest
+  HandPreviewResult
   HandSeat
   HiddenHead
   IOverlayFrame
@@ -176,6 +184,8 @@
   MeasuredTold
   ModelShelf
   MouthPlace
+  NativeGhostFrame
+  NativeGhostGeometry
   NativeGhostGpu
   OpeningPlace
   Overlay
@@ -191,6 +201,7 @@
   PictureFrames
   PictureView
   PosedBones
+  PosePart
   PourFrame
   PoseView
   RaceDeformer
@@ -235,6 +246,7 @@
   TailFit
   TailFits
   TitsData
+  Target
   TouchArea
   Unseen
   WornLooks
@@ -390,6 +402,8 @@
   GrabTits
   GripRow
   GposeActions
+  Grabbing
+  GrabCircles
   Grips
   GripState
   GripTables
@@ -399,10 +413,13 @@
   HairStrands
   Hand
   HandHold
+  HandleGhost
   HandLife
   HandPlace
   HandPlaceArm
   HandPoser
+  HandPreview
+  HandPreviewPlan
   HandRelease
   HandSet
   HandSolve
@@ -483,6 +500,7 @@
   MoanVoice
   ModMeta
   ModOptions
+  MouseOwner
   MouthSounds
   MovingStyles
   Names
@@ -539,6 +557,7 @@
   PoseRecorder
   PourState
   PovHead
+  Press
   Prop
   PropArms
   PropBaker
@@ -645,6 +664,7 @@
   SignTables
   SignText
   SkeletonFinder
+  SlapImpacts
   SlapQueue
   SlapRun
   Slosh
@@ -732,13 +752,11 @@
   ArmAnswers.cs
   Doings.cs
   DpsRestHands.cs
-  ElbowHandle.cs
   FaceFacts.cs
   FollowNatural.cs
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
-  FreeElbow.cs
   GPose.cs
   GposeActions.cs
   GposeScene.cs
@@ -747,11 +765,7 @@
   HandDps.cs
   HandDpsEdit.cs
   HandHolding.cs
-  HandleGhost.cs
-  HandPreview.cs
-  HandPreviewNative.cs
   Hands.cs
-  HoldElbow.cs
   HoldHandsKey.cs
   IdleFace.cs
   Interaction.cs
@@ -1015,6 +1029,7 @@ plain data, handed from one to another:
   PeerInfo
   PerfGraphics
   RemoteToySide
+  Press
   ShotPiece
   StrandPoint
   StrapWay

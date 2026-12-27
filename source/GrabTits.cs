@@ -198,10 +198,10 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
             var spring = grips.SpringFor(BodyFor(who), zone);
             spring.Held = true;
             // (a grab gives a breast only about 0.43 of the pull asked: asked for more, so it really moves)
-            var (offset, turn) = GrabRules.GrabTargets(spring.Zone, pull * 2.3f, t.Outward, t.SpinAxis, t.Size, grips.Strength() * MathF.Max(config.PullLimit, 3f), t.Lever);
+            var (offset, turn) = GrabRules.GrabTargets(spring.Zone, pull * 2.3f, t.Outward, t.SpinAxis, t.Size, GrabMath.Strength(config) * MathF.Max(config.PullLimit, 3f), t.Lever);
             spring.OffsetTarget = offset;
             spring.TurnTarget = turn;
-            spring.BulgeTarget = -spring.Zone.Squeeze * grips.Strength() * config.GrabSqueeze * squeeze;
+            spring.BulgeTarget = -spring.Zone.Squeeze * GrabMath.Strength(config) * config.GrabSqueeze * squeeze;
         }
         if(placed > 0) grabTitsPlaced = true;
     }
@@ -406,7 +406,7 @@ internal sealed partial class BreastShape {
 
     internal static int GrabTitsZone(int side) {
         for(var i = 0; i < ZoneDef.All.Length; i++)
-            if(ZoneDef.All[i].Kind == ZoneKind.Breasts && SideOf(i) == side) return i;
+            if(ZoneDef.All[i].Kind == ZoneKind.Breasts && GrabMath.SideOf(i) == side) return i;
         return -1;
     }
 }

@@ -193,8 +193,7 @@ public sealed partial class Plugin {
     }
 
     private void ClearCharacterSelections(bool sessionEnding) {
-        signGizmoBusy = false;
-        signGizmoDrag = -1;
+        mouseOwner.Clear();
         if(sessionEnding || !mainConfig.PreserveSign) signs.LowerSign();
         if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = mainConfig.IdleFaceMouth = 0;
     }
