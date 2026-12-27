@@ -78,6 +78,8 @@ internal static partial class Program {
         WheelFromReach();
         WheelUpFromKnees();
         PausedLegs();
+        HandsReachDown();
+        FingerPitch();
         LeashBends();
         LeashCarried();
         LeashAllocates();
