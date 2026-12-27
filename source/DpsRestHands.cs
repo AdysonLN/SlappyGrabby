@@ -35,10 +35,10 @@ internal sealed class RestingHands(Settings config, Scene scene, Holds holds, Hu
     private int dpsRestWhere;
     private double dpsRestSeen;
 
-    private bool DpsRestWanted => config.DpsRestHands > 0 && config.MeasuredSpots && config.UseHands && config.Enabled;
+    internal bool DpsRestWanted => config.DpsRestHands > 0 && config.MeasuredSpots && config.UseHands && config.Enabled;
 
     /// <summary>Who your hands may rest on: the first you're in a DPS with that isn't one into a hand (0: nobody).</summary>
-    private nint DpsRestPartner(nint me) {
+    internal nint DpsRestPartner(nint me) {
         if(me == 0) return 0;
         foreach(var (from, on, which, _) in scene.Dps) {
             // (not into a hand - nor between your own breasts: those hands are the titjob's, Tits.cs)

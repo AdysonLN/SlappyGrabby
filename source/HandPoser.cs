@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 /// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own: the hands you see have one,
 /// the ghost of the hand under the mouse another. <paramref name="glance"/>: the ghost's, it leaves nothing on a measured body.</summary>
 internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
-    HandDemo handDemo, StrokeFollow strokeFollow, MeasuredGlance? glance) {
+    HandDemo handDemo, StrokeFollow strokeFollow, HandFrame handFrame, HandReach handReach, HandOverlay handOverlay, MeasuredGlance? glance) {
     private Settings config => old.config;
 
     internal const float GlideSpeed = 9f;                            // how quickly the hand glides to a new spot (higher: quicker)
@@ -162,7 +162,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         // (a grab too low or too far for the arms: the legs first - stepped in, crouched, down on the knees, as for a kiss: KissLegs.cs)
         // (someone targeted: the game has the head on them - noted before the body's turned, leant or bent to the reach)
         var headLook = legs ? HeadLookWeight(actor, dt) : 0f;
-        if(legs && local && LoggingOn && renderFrame % 60 == 0) Log.Trace("hands", $"head on the target: {headLook * 100:0}% (targeting {(old.selfTargeting ? "yes" : "no")})");
+        if(legs && local && LoggingOn && renderFrame % 60 == 0) Log.Trace("hands", $"head on the target: {headLook * 100:0}% (targeting {(handFrame.SelfTargeting ? "yes" : "no")})");
         var headWas = Quaternion.Identity;
         if(headLook > 0f && !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out headWas)) headLook = 0f;
         if(legs) {
@@ -684,8 +684,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                     Curl(body, pose, Sided.Finger(finger, s), solve.PalmFacing, config.FingerCurl, touched);
                 Curl(body, pose, Sided.Finger("oya", s), solve.PalmFacing, config.ThumbCurl, touched);
             }
-            old.KeepOrLetGo(solve);
-            old.NoteHand(solve);
+            handReach.KeepOrLetGo(solve);
+            handOverlay.NoteHand(solve, handPoints);
         }
     }
 
@@ -781,7 +781,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         }
         // (what the hands posed this frame: the leash's bends and the phone, later in the frame, carry on from it - they
         // used to put the whole upper body back as the game had it first, wiping a grab with the other hand)
-        if(!old.handsPosedNow.TryGetValue(actor, out var posedNow)) old.handsPosedNow[actor] = posedNow = new HashSet<int>();
+        var posedNow = handFrame.Claim(actor);
         if(set.SlapTurns < 0) posedNow.UnionWith(touched);
         else {
             // (the body only turned under it: whatever else is posed on it goes on from there. The other arm: only if its hand's doing something)

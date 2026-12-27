@@ -150,7 +150,7 @@ public sealed partial class Plugin {
         f.Lens = (you ? f.Selfie && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes : RemoteFor(who) is { Phone.PhoneUp: true } && RemoteHeldShown(who) is { Look: true, Eyes: true }) ? 1
             : crowdLooks.Weight(who);
         // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
-        f.Targets = you ? selfTargeting && !Client.IsGPosing : (ulong)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who)->TargetId is not (0 or 0xE0000000UL);
+        f.Targets = you ? handFrame.SelfTargeting && !Client.IsGPosing : (ulong)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)who)->TargetId is not (0 or 0xE0000000UL);
     }
 
     private FaceChoice FaceSettingsOf(nint actor) {

@@ -561,6 +561,15 @@ internal sealed class HandHold {
 internal static unsafe partial class Skeletons {
     internal static readonly string[] Fingers = { "hito", "naka", "kusu", "ko" };
 
+    private static Func<(IGameObject? Actor, nint Puppet)> actingAs = null!;
+    internal static void UseActing(Func<(IGameObject? Actor, nint Puppet)> read) => actingAs = read;
+
+    /// <summary>You, your GPose copy or target, or the actor whose hands are in use.</summary>
+    internal static IGameObject? SelfActor() {
+        var (actor, puppet) = actingAs();
+        return actor ?? Presence.You(puppet);
+    }
+
     internal static float ActorRotation(nint actor) => ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)actor)->Rotation;
 
     internal static bool ToSelfModel(nint actor, Vector3 world, out Vector3 local, Stance? stance = null) {
@@ -1273,55 +1282,16 @@ internal sealed class HandGrabs(Settings config, Holds holds, HandPlans plans, H
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
-public sealed partial class Plugin {
-    /// <summary>What a hand did last frame, for the debug overlay (world space).</summary>
-    internal struct HandDebug {
-        public bool Valid;
-        public Vector3 Shoulder, Elbow, Wrist, Target, Surface, PalmCentre, PalmNormal;
-        public float Reach, Distance;
-        public bool InReach;
-        public bool Tube;                           // the penis: the tube the fingers wrap
-        public Vector3 TubeAt, TubeDir;
-        public float TubeRadius;
-        public string TubeNote;
-        public string SkinInfo;
-        public Vector3[]? HandPoints, ContactPoints;
-        public Vector3[]? DrawnHand;                // the hand's skin points as posed by us and drawn (Customize+ too), world
-    }
-
-    private readonly Holds holds;
+internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips handGrips, HandOverlay handOverlay, FreeArms freeArms,
+    Scene scene, Kissing kissing, KissBones kissBones, Dictionary<string, RemotePlayer> remotes, Perf perf,
+    Func<bool> WasGposing, Func<nint, IGameObject?> ActorHands, Action<List<nint>> ApplyGposeHands,
+    Func<nint, Holds.Slots, bool, bool, bool> HandsWaitForPhone, Action<nint> ForgetHairIfFree) {
     private Holds.Slots hands => holds.ActingNow.Hands;
-    private readonly HandDebug[] handDebug = new HandDebug[2];
-
-    /// <summary>You, your GPose copy or target, or the actor whose hands are in use.</summary>
-    internal static IGameObject? SelfActor() => Acting.Current?.Actor ?? Presence.You(gposePuppet);
-
-    /// <summary>Out of reach: the part springs back, its pull kept to put back.</summary>
-    private void LetPartGoForNow(HandHold hold) {
-        if(!bodies.TryGetValue(hold.Actor, out var body) || body.Springs[hold.Zone] is not { } spring) return;
-        hold.Part.KeptOffset = spring.OffsetTarget;
-        hold.Part.KeptTurn = spring.TurnTarget;
-        hold.Part.KeptBulge = spring.BulgeTarget;
-        spring.Held = false;
-        spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
-        spring.BulgeTarget = 0;
-    }
-
-    /// <summary>Back in reach: the part is held and pulled again as it was.</summary>
-    private void TakePartAgain(HandHold hold) {
-        var spring = SpringFor(BodyFor(hold.Actor), hold.Zone);
-        spring.Held = true;
-        spring.OffsetTarget = hold.Part.KeptOffset;
-        spring.TurnTarget = hold.Part.KeptTurn;
-        spring.BulgeTarget = hold.Part.KeptBulge;
-        // (a lock of hair: that one pulled again - the one this hand has)
-        if(hold.Wrap.HairLock != null && hold.Zone == HairZone) PickHair(hold.Actor, hold.Wrap.HairLock, hold);
-    }
 
     /// <summary>Every frame: where each held part is now (it moves with its animation).</summary>
-    private void RefreshHands() {
+    internal void RefreshHands() {
         // (pairs' hands that aren't posed this frame - far off, off the screen: nothing looked up for them)
-        using(Time("refresh: pairs'"))
+        using(perf.Time("refresh: pairs'"))
             foreach(var remote in remotes.Values) {
                 if(remote.Hands[0] == null && remote.Hands[1] == null) continue;
                 if(remote.Owner != 0 && HandsDetail(remote.Owner, remote.Hands) >= 2) continue;
@@ -1332,18 +1302,15 @@ public sealed partial class Plugin {
             if(hold is { Releasing: false } && SlidOnto(hold) != ZoneKind.Skin && ObjectAlive(hold.Actor) && LalaGuard(hold.Actor)) hold.LetGo(HandRelease.Guard);
             handGrips.RefreshHold(hold);
         }
-        RefreshGposeHands();
     }
 
-    internal volatile bool selfTargeting;                           // (you have someone targeted - from the game's update)
-
     private const float HandsFullWithin = 8f;  // metres from the camera: nearer, hands are posed in full
-    private const float HandsOffBeyond = 25f;   // ...and further than this, not at all
+    internal const float HandsOffBeyond = 25f;   // ...and further than this, not at all
 
     /// <summary>How much of someone's hands is posed this frame: 0 in full, 1 without the fine work, 2 not at all - by
     /// how far from the camera they and what they hold are, and whether any of it is on the screen. Yours, and anything
     /// on you: always in full.</summary>
-    private unsafe int HandsDetail(nint actor, Holds.Slots set) {
+    internal static unsafe int HandsDetail(nint actor, Holds.Slots set) {
         if(!CameraPosition(out var camera) || viewSize.X < 1 || viewSize.Y < 1) return 0;
         var me = SelfActor()?.Address ?? 0;
         var nearest = float.MaxValue;
@@ -1376,7 +1343,17 @@ public sealed partial class Plugin {
     // them both. Posed before it, the kiss bent the arms off the other's hands (and they snapped back as it let go)
     private readonly List<(nint Who, Holds.Slots Set, bool Local)> handsAfterKiss = new();
 
-    private bool HandsAfterKissFor(nint actor, Holds.Slots set) {
+    /// <summary>(Before the hands, a part of its own:) what they left for the parts after them the frame before. Those go on while
+    /// the hands are left out after errors, and would take it for this frame's.</summary>
+    internal void ForgetWaiting() => handsAfterKiss.Clear();
+
+    internal bool WaitForKiss(nint who, Holds.Slots set, bool local) {
+        if(!HandsAfterKissFor(who, set)) return false;
+        handsAfterKiss.Add((who, set, local));
+        return true;
+    }
+
+    internal bool HandsAfterKissFor(nint actor, Holds.Slots set) {
         var kissed = kissing.InPose(actor) || scene.Stances.Has(actor);
         // (a mouth on a shaft or a pussy: crouched or kneeling for it after the hands - a hand on your own shaft or pussy
         // meanwhile reaches it where the body's gone down to, not where it stood)
@@ -1391,13 +1368,13 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The hand holding put off till after the kiss (see above): posed now, the bodies as the kiss left them.</summary>
-    private void HandsAfterKiss() {
+    internal void HandsAfterKiss() {
         if(handsAfterKiss.Count == 0) return;
         var followed = new List<nint>();
         foreach(var (who, set, local) in handsAfterKiss)
-            if(ObjectAlive(who)) using(Time("hands: after the kiss")) {
+            if(ObjectAlive(who)) using(perf.Time("hands: after the kiss")) {
                 // (the actor whose hands the mouse has: as its own, as yours are - Actors.cs)
-                if(local && who == actorHandsShown && actorHandsObject is { } asActor && asActor.Address == who) {
+                if(local && ActorHands(who) is { } asActor) {
                     handPoser.ApplyActorHands(who, new(set, asActor), followed, afterKiss: true);
                 } else handPoser.ApplyHandSet(who, set, local, followed, false, true);
             }
@@ -1405,32 +1382,16 @@ public sealed partial class Plugin {
         foreach(var who in followed) kissBones.MarkDone(who);   // (noted with the kiss's: kissBones.KissRecord)
     }
 
-    /// <summary>(Before the hands, a part of its own:) what they left for the parts after them the frame before. Those go on while
-    /// the hands are left out after errors, and would take it for this frame's.</summary>
-    private void ForgetHandsPosed() {
-        strokeFollow.Clear();
-        handsAfterKiss.Clear();
-        handsWithPhone.Clear();
-        handsAfterPhones.Clear();
-        handsPosedNow.Clear();
-    }
-
-    // The preview and the hands must agree which arms will leave their animated pose this frame.
-    private void PrepareHands() {
-        if(!gposeHandAsks.IsEmpty) GposeHandAsksRun();   // (GPose's Action list: a hand held - GposeActions.cs)
-        MarkWaitingArms();
-    }
-
-    private unsafe void ApplyHands() {
-        for(var i = 0; i < 2; i++) handDebug[i].Valid = false;
+    internal unsafe void ApplyHands() {
+        handOverlay.Clear();
         using var lent1 = Spare.List(out List<nint> followed);
         if(holds.AnyHand) {
             var self = SelfActor();
             // (going into GPose, your copy there turns up some frames later: they're kept for it first - GposeSaveHands, in the UI after this)
-            if(self == null) { if(Client.IsGPosing == wasGposing) hands.Clear(); }
-            else if(HandsAfterKissFor(self.Address, hands)) handsAfterKiss.Add((self.Address, hands, true));
+            if(self == null) { if(Client.IsGPosing == WasGposing()) hands.Clear(); }
+            else if(WaitForKiss(self.Address, hands, true)) { }
             else if(HandsWaitForPhone(self.Address, hands, true, false)) { }   // (a body a phone turns: after it - PhoneHands.cs)
-            else using(Time("hands: yours")) handPoser.ApplyHandSet(self.Address, hands, true, followed, true);
+            else using(perf.Time("hands: yours")) handPoser.ApplyHandSet(self.Address, hands, true, followed, true);
         }
         // paired players' hands (sync): the same, on their characters
         // (off the screen or far from the camera: not posed at all; some way off: posed, without the fine work - the
@@ -1439,27 +1400,27 @@ public sealed partial class Plugin {
             if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null)) {
                 var detail = remote.Hands.PairDetail;
                 if(detail == 2) { HandsUnseen(remote.Owner, remote.Hands); continue; }
-                if(HandsAfterKissFor(remote.Owner, remote.Hands)) { handsAfterKiss.Add((remote.Owner, remote.Hands, false)); continue; }
+                if(WaitForKiss(remote.Owner, remote.Hands, false)) continue;
                 if(HandsWaitForPhone(remote.Owner, remote.Hands, false, detail == 1)) continue;
                 perf.PairPosed(detail == 1);
-                using(Time("hands: pairs'")) handPoser.ApplyHandSet(remote.Owner, remote.Hands, false, followed, true, cheap: detail == 1);
+                using(perf.Time("hands: pairs'")) handPoser.ApplyHandSet(remote.Owner, remote.Hands, false, followed, true, cheap: detail == 1);
             }
         // (GPose: the other actors' grabs, kept)
-        using(Time("hands: gpose")) ApplyGposeHands(followed);
+        using(perf.Time("hands: gpose")) ApplyGposeHands(followed);
         // hands being held: their arms come to meet the hand holding them
-        using(Time("hands: partners find")) holds.UpdatePartners(holds.ActingNow, remotes);
+        using(perf.Time("hands: partners find")) holds.UpdatePartners(holds.ActingNow, remotes);
         foreach(var (who, set) in holds.Partners)
             if((set[0] != null || set[1] != null) && HandsDetail(who, set) is var detail) {
                 if(detail == 2) { HandsUnseen(who, set); continue; }
-                if(HandsAfterKissFor(who, set)) { handsAfterKiss.Add((who, set, false)); continue; }
-                using(Time("hands: held ones' arms")) handPoser.ApplyHandSet(who, set, false, followed, cheap: detail == 1);
+                if(WaitForKiss(who, set, false)) continue;
+                using(perf.Time("hands: held ones' arms")) handPoser.ApplyHandSet(who, set, false, followed, cheap: detail == 1);
             }
         // (an elbow swung by hand with nothing held: recorded too - or what changes the arm after us is taken for a new pose, and swung again)
         freeArms.FollowFreeElbows(followed);
         // (the rebuilt arm: Customize+'s changes to you known all the time - there from a hold's first frame)
         if(!Client.IsGPosing && Objects.LocalPlayer is { } you && !followed.Contains(you.Address)) followed.Add(you.Address);
         // the bones as we leave them (the hands' owners, and whoever is held): compared with how they're drawn, for Customize+ & co
-        using(Time("hands: C+ record")) foreach(var a in followed) { RecordPre(a); Follow(a); }
+        using(perf.Time("hands: C+ record")) foreach(var a in followed) { RecordPre(a); Follow(a); }
     }
 
     /// <summary>A pair's hands not posed this frame (off the screen, far off): only their time goes on - a slap that's over
@@ -1475,6 +1436,32 @@ public sealed partial class Plugin {
             if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
         }
     }
+}
+
+internal sealed class HandReach(Settings config, Scene scene, Holds holds, Kissing kisses, Leading leading,
+    Func<Body, int, BoneSpring> SpringFor, Func<nint, string?, HandHold?, bool> PickHair,
+    Func<int, Ape.Posing.JointLimit> ShoulderLimit, float jointLimitRoom) {
+    /// <summary>Out of reach: the part springs back, its pull kept to put back.</summary>
+    private void LetPartGoForNow(HandHold hold) {
+        if(!bodies.TryGetValue(hold.Actor, out var body) || body.Springs[hold.Zone] is not { } spring) return;
+        hold.Part.KeptOffset = spring.OffsetTarget;
+        hold.Part.KeptTurn = spring.TurnTarget;
+        hold.Part.KeptBulge = spring.BulgeTarget;
+        spring.Held = false;
+        spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
+        spring.BulgeTarget = 0;
+    }
+
+    /// <summary>Back in reach: the part is held and pulled again as it was.</summary>
+    private void TakePartAgain(HandHold hold) {
+        var spring = SpringFor(BodyFor(hold.Actor), hold.Zone);
+        spring.Held = true;
+        spring.OffsetTarget = hold.Part.KeptOffset;
+        spring.TurnTarget = hold.Part.KeptTurn;
+        spring.BulgeTarget = hold.Part.KeptBulge;
+        // (a lock of hair: that one pulled again - the one this hand has)
+        if(hold.Wrap.HairLock != null && hold.Zone == HairZone) PickHair(hold.Actor, hold.Wrap.HairLock, hold);
+    }
 
     /// <summary>Out of the arm's reach, or turned away: let go of for now, and taken again once it's back.</summary>
     internal unsafe void KeepOrLetGo(HandSolve solve) {
@@ -1487,7 +1474,7 @@ public sealed partial class Plugin {
         // (and someone else round behind you - you turned away: the same)
         if(!preview && !hold.Test && !hold.Slap && solve.Reach > 0) {
             var turnedAway = 0f;
-            var kissing = this.kissing.Weight(actor) is > 0.01f;
+            var kissing = kisses.Weight(actor) is > 0.01f;
             // (how far past what a shoulder does this reach takes it - let go of past it, taken again only well
             // inside it: no flickering at the edge. Not holding hands - that's its own - nor leaning into a kiss)
             // (nor a plain hold - a hand on the skin, breasts, butt: by the shoulder as posed, a hand on your own back let go
@@ -1500,7 +1487,7 @@ public sealed partial class Plugin {
                 var upper = pair.Pose.Bones[solve.Upper];
                 if(Read(pose, solve.Upper, out _, out var turn) && Read(pose, upper.Parent, out _, out var parent))
                     shoulderOver = Ape.Posing.ArmPlacer.ShoulderOver(upper.Reference.Rotation, Quaternion.Inverse(parent) * turn,
-                        ShoulderLimit(side), hold.Away ? JointLimitRoom - 10f : JointLimitRoom);
+                        ShoulderLimit(side), hold.Away ? jointLimitRoom - 10f : jointLimitRoom);
             }
             if(hold.Actor != actor && def.Kind != ZoneKind.Hand) {
                 // (from your chest, against the way your chest faces as animated - not the model's +Z: sat on a
@@ -1579,9 +1566,34 @@ public sealed partial class Plugin {
             }
         }
     }
+}
+
+internal sealed class HandOverlay(Settings config, Func<bool> ShowSkin,
+    Func<Body, PoseView, nint, int, HashSet<int>?, List<Vector3>, int> HandSkin) {
+    /// <summary>What a hand did last frame, for the debug overlay (world space).</summary>
+    internal struct HandDebug {
+        public bool Valid;
+        public Vector3 Shoulder, Elbow, Wrist, Target, Surface, PalmCentre, PalmNormal;
+        public float Reach, Distance;
+        public bool InReach;
+        public bool Tube;                           // the penis: the tube the fingers wrap
+        public Vector3 TubeAt, TubeDir;
+        public float TubeRadius;
+        public string TubeNote;
+        public string SkinInfo;
+        public Vector3[]? HandPoints, ContactPoints;
+        public Vector3[]? DrawnHand;                // the hand's skin points as posed by us and drawn (Customize+ too), world
+    }
+
+    private readonly HandDebug[] handDebug = new HandDebug[2];
+    internal HandDebug At(int side) => handDebug[side];
+
+    internal void Clear() {
+        for(var i = 0; i < 2; i++) handDebug[i].Valid = false;
+    }
 
     /// <summary>For the log and the test views.</summary>
-    internal unsafe void NoteHand(HandSolve solve) {
+    internal unsafe void NoteHand(HandSolve solve, List<Vector3> handPoints) {
         var set = solve.Set;
         var (actor, body, local, preview, rootTurn, rootScale) = (set.Actor, set.Body, set.Local, set.Preview, set.RootTurn, set.RootScale);
         var pose = set.Pose;
@@ -1596,7 +1608,7 @@ public sealed partial class Plugin {
         var tube = solve.Tube.GetValueOrDefault();
         // (what only the test views show - texts, the skin as dots - only while one's open: DrawHandDebug, DrawSkin)
         var debugged = local && config.HandDebug;
-        if(debugged || local && ShowSkin) HandSkin(body, pose, actor, side, null, handPoser.handPoints);
+        if(debugged || local && ShowSkin()) HandSkin(body, pose, actor, side, null, handPoints);
         if(local) handDebug[side] = new HandDebug {
             Valid = true, Shoulder = set.ToWorld(solve.Shoulder), Elbow = set.ToWorld(solve.NewElbow), Wrist = set.ToWorld(solve.Reached),
             Target = set.ToWorld(solve.PalmTarget), Surface = set.ToWorld(solve.Surface), PalmCentre = set.ToWorld(solve.PalmAt),
@@ -1609,43 +1621,23 @@ public sealed partial class Plugin {
                     $"skin: {(solve.Grip ? $"shaft {tube.Radius * rootScale.Y * 200:0.0} cm thick here" : $"{solve.Contact.Points.Length} skin pts round the hand")}, palm skin {(solve.MeasuredDepth > 0 ? $"{solve.MeasuredDepth * rootScale.Y * 100:0.0} cm deep" : "unknown")}, Customize+ moves your hand {Vector3.Distance(solve.PalmAt, Vector3.Transform(solve.PalmAt, solve.HandDelta)) * rootScale.Y * 100:0.0} cm")
                 : "skin: not on it (not read yet / none near)",
             ContactPoints = debugged ? DebugPoints(solve.Contact.Points, 150, set.ToWorld) : null,
-            HandPoints = debugged && handPoser.handPoints.Count > 0 ? DebugPoints(CollectionsMarshal.AsSpan(handPoser.handPoints), 150, set.ToWorld) : null,
-            DrawnHand = ShowSkin ? CaptureHand(handPoser.handPoints, solve.HandDelta, set.ToWorld) : null,
+            HandPoints = debugged && handPoints.Count > 0 ? DebugPoints(CollectionsMarshal.AsSpan(handPoints), 150, set.ToWorld) : null,
+            DrawnHand = ShowSkin() ? CaptureHand(handPoints, solve.HandDelta, set.ToWorld) : null,
             TubeNote = debugged && solve.Tube != null ? string.Create(System.Globalization.CultureInfo.InvariantCulture,
                 $"tube {tube.Radius * rootScale.Y * 200:0.0} cm thick = {(MeasuredRadius(hold.Actor) > 0 ? $"measured {MeasuredRadius(hold.Actor) * 200:0.0} x fit {config.PenisFit:0.00}" : $"setting {config.PenisRadius * 200:0.0}")} x scale {hold.Grip.ShaftScale:0.00}{(tube.Slope != 0 ? $" - by its rings here, tapering {tube.Slope:0.00}" : string.Empty)}") +
                 (MeasuredRadius(hold.Actor) > 0 ? string.Empty : $"\n{(measuring.ContainsKey(hold.Actor) ? "measuring..." : measureNote)}") : string.Empty,
         };
     }
 
-    internal readonly Dictionary<nint, HashSet<int>> handsPosedNow = new();
-
-    internal bool HandsPosed(nint actor, int index) => scene.Posed.Has(actor, index);
-
-    /// <summary>(Later in the frame than the hands) a bone's start: as the hands left it if they posed it this frame,
-    /// else put back as the game had it.</summary>
-    internal hkQsTransformf StartAfterHands(Body body, nint actor, int index, hkQsTransformf current) =>
-        HandsPosed(actor, index) ? current : StartLowered(body, actor, index, current);
-
-    /// <summary>(Later in the frame than the hands) what was written on top of what: a bone the hands posed keeps the
-    /// game's pose under it as the hands had it.</summary>
-    private void RememberAfterHands(Body body, nint actor, int index, hkQsTransformf start, hkQsTransformf result, bool touched) {
-        if(HandsPosed(actor, index)) {
-            if(touched && body.Last.TryGetValue(index, out var handsHad) && handsHad.Valid)
-                body.Last[index] = new Written { Valid = true, Base = handsHad.Base, Result = result };
-            return;
-        }
-        RememberLowered(body, actor, index, start, result, touched);
-    }
-
     /// <summary>Your hand's skin points as they end up drawn: our pose (fingers wrapped) with Customize+'s change on top.</summary>
-    internal static Vector3[]? CaptureHand(List<Vector3> points, Matrix4x4 delta, Func<Vector3, Vector3> toWorld) {
+    private static Vector3[]? CaptureHand(List<Vector3> points, Matrix4x4 delta, Func<Vector3, Vector3> toWorld) {
         if(points.Count == 0) return null;
         var result = new Vector3[points.Count];
         for(var i = 0; i < points.Count; i++) result[i] = toWorld(Vector3.Transform(points[i], delta));
         return result;
     }
 
-    internal static Vector3[] DebugPoints(ReadOnlySpan<Vector3> points, int most, Func<Vector3, Vector3> toWorld) {
+    private static Vector3[] DebugPoints(ReadOnlySpan<Vector3> points, int most, Func<Vector3, Vector3> toWorld) {
         var step = Math.Max(1, points.Length / most);
         var result = new List<Vector3>();
         for(var i = 0; i < points.Length; i += step) result.Add(toWorld(points[i]));
@@ -1653,9 +1645,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Test mode: the arm, the target and the palm's facing drawn over the game.</summary>
-    private void DrawHandDebug() {
-        leading.DrawLeadDebug();
-        DrawLeashSpots();
+    internal void DrawHandDebug() {
         if(!config.HandDebug) return;
         var draw = ImGui.GetForegroundDrawList();
         uint bone = ImGui.GetColorU32(new Vector4(0.4f, 0.9f, 1f, 1f)), target = ImGui.GetColorU32(new Vector4(1f, 0.85f, 0.3f, 1f));
@@ -1704,5 +1694,38 @@ public sealed partial class Plugin {
                 draw.AddLine(p, tip, palm, 2f);
             }
         }
+    }
+}
+
+/// <summary>What the hands have posed so far this frame. The phone and the other arms start from there.</summary>
+internal sealed class HandFrame(Scene scene, Dictionary<nint, HashSet<int>> posed,
+    Func<Body, nint, int, hkQsTransformf, hkQsTransformf> StartLowered,
+    Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberLowered) {
+    private readonly Dictionary<nint, HashSet<int>> handsPosedNow = posed;
+    private volatile bool selfTargeting;   // (you have someone targeted - from the game's update)
+
+    internal bool SelfTargeting => selfTargeting;
+    internal void NoteTarget(bool targeting) => selfTargeting = targeting;
+    internal void ClearPosed() => handsPosedNow.Clear();
+
+    internal HashSet<int> Claim(nint actor) {
+        if(!handsPosedNow.TryGetValue(actor, out var bones)) handsPosedNow[actor] = bones = new HashSet<int>();
+        return bones;
+    }
+
+    /// <summary>(Later in the frame than the hands) a bone's start: as the hands left it if they posed it this frame,
+    /// else put back as the game had it.</summary>
+    internal hkQsTransformf StartAfterHands(Body body, nint actor, int index, hkQsTransformf current) =>
+        scene.Posed.Has(actor, index) ? current : StartLowered(body, actor, index, current);
+
+    /// <summary>(Later in the frame than the hands) what was written on top of what: a bone the hands posed keeps the
+    /// game's pose under it as the hands had it.</summary>
+    internal void RememberAfterHands(Body body, nint actor, int index, hkQsTransformf start, hkQsTransformf result, bool touched) {
+        if(scene.Posed.Has(actor, index)) {
+            if(touched && body.Last.TryGetValue(index, out var handsHad) && handsHad.Valid)
+                body.Last[index] = new Written { Valid = true, Base = handsHad.Base, Result = result };
+            return;
+        }
+        RememberLowered(body, actor, index, start, result, touched);
     }
 }

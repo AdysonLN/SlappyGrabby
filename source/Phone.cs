@@ -815,12 +815,12 @@ public sealed partial class Plugin {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
             // (the body lowered or turned by the hands: the arm from where that has its shoulder)
-            var start = StartAfterHands(body, actor, index, *bone);
+            var start = handFrame.StartAfterHands(body, actor, index, *bone);
             *bone = start;
             starts[index] = start;
         }
         if(done) {
-            foreach(var index in starts.Keys) if(!HandsPosed(actor, index) && !Lowered(actor, index)) body.Last.Remove(index);
+            foreach(var index in starts.Keys) if(!scene.Posed.Has(actor, index) && !Lowered(actor, index)) body.Last.Remove(index);
             return null;
         }
         // (the arm and hand from the skeleton's own rest, off the shoulder as animated - not the animation's twists: a sit
@@ -981,7 +981,7 @@ public sealed partial class Plugin {
             int otherUpper = BoneIndex(body, pose, $"j_ude_a_{otherName}"), otherFore = BoneIndex(body, pose, $"j_ude_b_{otherName}"), otherHand = BoneIndex(body, pose, $"j_te_{otherName}");
             Vector3 otherShoulderWas = default, otherElbowWas = default, otherWristWas = default;
             var otherTurnWas = Quaternion.Identity;
-            var otherHeld = otherUpper >= 0 && otherFore >= 0 && otherHand >= 0 && HandsPosed(actor, otherHand) &&
+            var otherHeld = otherUpper >= 0 && otherFore >= 0 && otherHand >= 0 && scene.Posed.Has(actor, otherHand) &&
                 Read(pose, otherUpper, out otherShoulderWas, out _) && Read(pose, otherFore, out otherElbowWas, out _) && Read(pose, otherHand, out otherWristWas, out otherTurnWas);
             // (what on yourself it holds, by where the hand is: by the head - the head; by the chest - the chest;
             // lower - the hips, they turn too)
@@ -1360,14 +1360,14 @@ public sealed partial class Plugin {
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            RememberAfterHands(body, actor, index, start, *bone, touched.Contains(index));
+            handFrame.RememberAfterHands(body, actor, index, start, *bone, touched.Contains(index));
         }
         ByAddress.MakeRoom(phoneMoved, 64, actor);
         phoneMoved[actor] = (renderFrame, touched);
         // JointLimits rotates unclaimed shoulders again later in this frame.
         // Reserve only this solved chain, leaving the free arm for the sign.
         if(liveSelfie && phoneCamera.OnPhone && config.PhoneHideHand) {
-            if(!handsPosedNow.TryGetValue(actor, out var claimed)) handsPosedNow[actor] = claimed = new HashSet<int>();
+            var claimed = handFrame.Claim(actor);
             if(collar >= 0) claimed.Add(collar);
             claimed.Add(upper);
             claimed.Add(fore);
@@ -1382,7 +1382,7 @@ public sealed partial class Plugin {
     private bool PhoneMoved(nint who, int index) => phoneMoved.TryGetValue(who, out var had) && had.Frame == renderFrame && had.Bones.Contains(index);
 
     /// <summary>The hands, a body let down or a phone have posed this one this frame.</summary>
-    private bool PosedByOthers(nint who, int index) => HandsPosed(who, index) || Lowered(who, index) || PhoneMoved(who, index);
+    private bool PosedByOthers(nint who, int index) => scene.Posed.Has(who, index) || Lowered(who, index) || PhoneMoved(who, index);
 
     /// <summary>(The head's gone on from where a phone had it) the eyes on its lens again, if they were on it this frame.</summary>
     private void EyesOnLensAgain(nint who, Quaternion skull, Quaternion restHead) {
@@ -1392,10 +1392,10 @@ public sealed partial class Plugin {
     /// <summary>(After the phones) a bone's start: as a phone has just posed it - put back to the game's, the face was turned
     /// off the lens again and the arm came off a turned back.</summary>
     private hkQsTransformf StartAfterPhone(Body body, nint who, int index, hkQsTransformf current) =>
-        PhoneMoved(who, index) ? current : StartAfterHands(body, who, index, current);
+        PhoneMoved(who, index) ? current : handFrame.StartAfterHands(body, who, index, current);
 
     private void RememberAfterPhone(Body body, nint who, int index, hkQsTransformf start, hkQsTransformf result, bool touched) {
-        if(!PhoneMoved(who, index)) { RememberAfterHands(body, who, index, start, result, touched); return; }
+        if(!PhoneMoved(who, index)) { handFrame.RememberAfterHands(body, who, index, start, result, touched); return; }
         // (the game's under it as the phone had it)
         if(touched && body.Last.TryGetValue(index, out var had) && had.Valid) body.Last[index] = new Written { Valid = true, Base = had.Base, Result = result };
     }

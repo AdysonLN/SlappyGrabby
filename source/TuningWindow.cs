@@ -269,7 +269,7 @@ public sealed partial class Plugin {
             if(changed) plugin.Save();
 
             for(var side = 0; side < 2; side++) {
-                var d = plugin.handDebug[side];
+                var d = plugin.handOverlay.At(side);
                 if(!d.Valid) continue;
                 ImGui.TextUnformatted(string.Create(CultureInfo.InvariantCulture,
                     $"{(side == 0 ? "Left" : "Right")} hand: {d.Distance:0.00} m to reach, arm {d.Reach:0.00} m - {(d.InReach ? "in reach" : "TOO FAR")}"));

@@ -413,18 +413,21 @@
   HairFile
   HairStrands
   Hand
+  HandFrame
   HandGrabs
   HandGrips
   HandHold
   HandleGhost
   HandLife
   HandModes
+  HandOverlay
   HandPlace
   HandPlaceArm
   HandPlans
   HandPoser
   HandPreview
   HandPreviewPlan
+  HandReach
   HandRelease
   HandSet
   HandSolve
@@ -490,6 +493,7 @@
   LedOne
   LineUps
   Lips
+  LiveHands
   LiveLook
   LookMaterials
   LooseGrip
@@ -776,7 +780,6 @@
   HandDps.cs
   HandDpsEdit.cs
   HandHolding.cs
-  Hands.cs
   HoldHandsKey.cs
   IdleFace.cs
   Interaction.cs

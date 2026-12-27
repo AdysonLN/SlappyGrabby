@@ -95,7 +95,7 @@ public sealed partial class Plugin {
         // your hands that hold something (white): where the bone update left their skin (already worked out there)
         var white = ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.85f));
         for(var side = 0; side < 2; side++)
-            if(handDebug[side] is { Valid: true, DrawnHand: { } drawnHand })
+            if(handOverlay.At(side) is { Valid: true, DrawnHand: { } drawnHand })
                 foreach(var world in drawnHand) if(GameGui.WorldToScreen(world, out var held)) draw.AddCircleFilled(held, 1.4f, white);
         // where to show the skin: round each hand's spot, and round the spot under the mouse - that part's skin
         var focus = new List<(nint Actor, ZoneKind Kind, Vector3 World)>();

@@ -396,7 +396,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(who) || (set[0] == null && set[1] == null)) { (done ??= new()).Add(who); continue; }
             // (the actor whose hands the mouse has - Actor Hands: posed as yours are, as its own)
             if(who == actorHandsShown && actorHandsObject is { } asActor && asActor.Address == who) {
-                if(HandsAfterKissFor(who, set)) { handsAfterKiss.Add((who, set, true)); continue; }
+                if(liveHands.WaitForKiss(who, set, true)) continue;
                 handPoser.ApplyActorHands(who, new(set, asActor), followed, afterKiss: false);
                 continue;
             }

@@ -22,7 +22,7 @@ filled anew each frame, or each time it's worked out:
   Unseen.offScreenNow
   Plugin.deltaAlive
   Plugin.gposeOthersTaken
-  Plugin.handsPosedNow
+  HandFrame.handsPosedNow
   Plugin.jointLimitActors
   Kissing.kissSeen
   KissBones.kissDone

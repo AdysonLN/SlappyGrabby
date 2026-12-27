@@ -476,7 +476,7 @@ internal static unsafe class Program {
             var rest = collar * new Quaternion(r.X, r.Y, r.Z, r.W);
             bool Away(float past, int frames = 1) {
                 Turn(upper, rest * Quaternion.CreateFromAxisAngle(axis, (edge + past) * MathF.PI / 180));
-                for(var i = 0; i < frames; i++) h.Call("KeepOrLetGo", solve);
+                for(var i = 0; i < frames; i++) h.Call("handReach.KeepOrLetGo", solve);
                 return (bool)Headless.HandValue(hold, "Away")!;
             }
             Check($"{kind}, shoulder {side} about {axis}: let go past 15° for over .3 s, back inside 5°",
