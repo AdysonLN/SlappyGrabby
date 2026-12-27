@@ -4,8 +4,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 
 namespace GrabbySlappy.Tests;
 
@@ -47,7 +49,26 @@ internal static class Program {
         Pieces.Look();
         FontAfterThrow();
         ZoomAfterThrow();
+        BubbleWithPopup();
         return failed == 0 ? 0 : 1;
+    }
+
+    private static void BubbleWithPopup() {
+        var free = Headless.Kind("PropBubbles")!.GetMethod("BubbleWindowFree", Headless.Any)!.CreateDelegate<Func<bool, Func<ImGuiHoveredFlags, bool>, bool>>();
+        // (the mouse stays over the bubble. Until it takes input its window has NoInputs)
+        var input = false;
+        var covered = false;
+        bool Hovered(ImGuiHoveredFlags flags) => (flags & ImGuiHoveredFlags.AllowWhenBlockedByPopup) != 0 &&
+            (covered ? (flags & ImGuiHoveredFlags.AnyWindow) != 0 : input);
+        var changes = 0;
+        for(var frame = 0; frame < 6; frame++) {
+            var next = free(true, Hovered);
+            if(next != input) changes++;
+            input = next;
+        }
+        Case("Effects open, the bubble takes input once and keeps it", input && changes == 1);
+        covered = true;
+        Case("Effects open, another window over the bubble keeps the mouse", !free(true, Hovered));
     }
 
     private static void FontAfterThrow() {
@@ -97,6 +118,7 @@ internal static class Program {
             all.Add(($"your state | {part.GetType().GetProperty("Name")!.GetValue(part)}", Math.Max(0, Count(() => write(text.Clear(), 0)))));
         }
         Standing(all);
+        Out(all);
         return all;
     }
 
@@ -119,18 +141,53 @@ internal static class Program {
             if(i % 2 == 1) { Headless.Set(item, "Test", false); Headless.Set(item, "From", "TESTPAL22"); Headless.Set(item, "Key", $"theirs{i}"); }
         }
         h["lastDt"] = 1 / 60f;
-        foreach(var (list, name, method) in new[] { ("UiOn", "rp tumble", "UpdateRpTumble"), ("one flies", "what stands there", "RpRunSet") })
-            all.Add(($"40 props | {list} | {name}", Count(Headless.PluginType.GetMethod(method, Headless.Any)!.CreateDelegate<Action>(h.Plugin))));
+        foreach(var (list, name, method, on) in new[] { ("UiOn", "rp tumble", "UpdateRpTumble", h.Its("throwing")), ("one flies", "what stands there", "RpRunSet", h.Its("tumbling")) })
+            all.Add(($"40 props | {list} | {name}", Count(on.GetType().GetMethod(method, Headless.Any)!.CreateDelegate<Action>(on))));
         // (it leaves before all that while you aren't drawn)
-        Case("40 props: you're there, all of it's looked at", h.Get("rpStoodWas") is Vector3 stood && stood == at && ((IDictionary)h.Get("rpRun.Things")!).Count == 40);
+        Case("40 props: you're there, all of it's looked at", h.Get("tumbling.rpStoodWas") is Vector3 stood && stood == at && ((IDictionary)h.Get("tumbling.rpRun.Things")!).Count == 40);
+    }
+
+    /// <summary>Eight of yours out: a glass in one hand, a cigarette burning in the other, six put down. What looks at them in the UI's part of a frame.
+    /// (Posing them: tests/Props, that has a body, models and a camera for it.)</summary>
+    private static unsafe void Out(List<(string Part, long Bytes)> all) {
+        var at = new Vector3(100, 5, 80);
+        // (the game's camera: what it's asked for is where that's kept)
+        var place = (nint*)NativeMemory.AllocZeroed(16);
+        *place = (nint)NativeMemory.AllocZeroed(0x1000);
+        Headless.Asked(typeof(CameraManager), "Instance", (nint)place);
+        var camera = (Camera*)NativeMemory.AllocZeroed((nuint)sizeof(Camera));
+        CameraManager.Instance()->Cameras[0] = camera;
+        ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object*)camera)->Position = at + new Vector3(0, 2.2f, -3.5f);
+        Headless.Answer("IGameGui.ScreenToWorld", args => { args[1] = at + new Vector3(0, .1f, 1); return true; });   // (the mouse on what's put down)
+        var h = Headless.Start();
+        IPlayerCharacter me = Headless.Someone("Testa Probe", 0, at);
+        Headless.Around(me);
+        Body.Give(me.Address, at);
+        for(var until = Environment.TickCount64 + 20_000; !(bool)h.Call("propPack.Ready")! && Environment.TickCount64 < until;) System.Threading.Thread.Sleep(20);
+        h["lastDt"] = 1 / 60f;
+        var (take, scene) = (h.Its("props").GetType().GetMethod("Equip", Headless.Any)!, h.Call("props.SceneNow")!);
+        var put = scene.GetType().GetMethod("Put", [typeof(long), typeof(Vector3), typeof(float)])!;
+        object Taken(int side, string type) {
+            object?[] a = [me.Address, side, type, 1f, null, (nint)0];
+            return take.Invoke(h.Its("props"), a) ?? throw new InvalidOperationException($"{type}: {a[4]}");
+        }
+        Taken(0, "rp_wine");
+        Headless.Set(Of(Taken(1, "rp_burn_cigarette"), "P"), "Lit", true);
+        foreach(var (type, i) in new[] { "rp_highball", "rp_cup", "rp_can_cola", "rp_whiskey", "rp_lighter", "rp_ashtray" }.Select((t, i) => (t, i)))
+            put.Invoke(scene, [Convert.ToInt64(Of(Of(Taken(-1, type), "P"), "Id")), at + new Vector3(i * .4f - 1, 0, 1), 0f]);
+        string[] steps = ["rp props", "rp tumble", "leans and tipsy", "sign handles", "prop bubbles", "prop offers"];
+        var from = all.Count;
+        Frame("8 props", h, all, steps);
+        Case("8 props: all there still, each step ran", ((ICollection)h.Get("props.items")!).Count == 8 && all.Count - from == steps.Length, $"{((ICollection)h.Get("props.items")!).Count} there, {string.Join(", ", all.Skip(from).Select(a => a.Part))}");
     }
     private static object Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
 
-    private static void Frame(string scene, Headless h, List<(string, long)> all) {
+    private static void Frame(string scene, Headless h, List<(string, long)> all, string[]? only = null) {
         var lists = h.Get("frameLists")!;
         foreach(var list in new[] { "Tick", "Bones", "Drawn", "UiFirst", "UiOn" }) {
             var its = lists.GetType().GetProperty(list, Headless.Any)!;
             foreach(var step in (Array)Headless.Field(its.PropertyType, "steps")!.GetValue(its.GetValue(lists))!) {
+                if(only != null && !only.Contains((string)Headless.Field(step.GetType(), "Name")!.GetValue(step)!)) continue;
                 var run = (Action)Headless.Field(step.GetType(), "Run")!.GetValue(step)!;
                 // (what asks the game itself for something throws: there's none. Nothing to count)
                 try { all.Add(($"{scene} | {list} | {Headless.Field(step.GetType(), "Name")!.GetValue(step)}", Count(run))); } catch(Exception) { }

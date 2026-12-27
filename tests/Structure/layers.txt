@@ -288,6 +288,7 @@
   Art
   Assist
   AutoPairs
+  BallGame
   Balloons
   BallShapes
   BarSips
@@ -563,7 +564,6 @@
   PartialPiece
   PartialSwitch
   PassedOut
-  PassedOutBubble
   PatHands
   PenisModes
   Phone
@@ -591,6 +591,7 @@
   PlacedHand
   PlacedHands
   PlacedPose
+  PlacedProps
   PlainLooks
   PlainModels
   Plaps
@@ -618,6 +619,9 @@
   PropFaces
   PropFiles
   PropFlash
+  PropFlights
+  PropGhost
+  PropGround
   PropHands
   PropHeads
   PropKeys
@@ -627,6 +631,7 @@
   PropMotion
   PropMouth
   PropMouths
+  PropNames
   PropOver
   PropOwners
   PropPack
@@ -793,9 +798,11 @@
   ToyStroke
   Tube
   Tumble
+  TumbleMap
   TumbleRun
   TumbleShapes
   TumbleWords
+  Tumbling
   Undressing
   Use
   Voices
@@ -812,36 +819,27 @@
   Wearables
   WornFace
   WornIdle
+  Wrecks
 4 Features, not yet:
   ArmAnswers.cs
   Forward/Names.cs
   Forward/Perf.cs
-  Forward/PropModels.cs
   LeadSwap.cs
   LeashSkins.cs
   PartialUndress.cs
-  PropBubble.cs
   PropDoings.cs
   PropsMade.cs
   RpAtTheBar.cs
-  RpBallGame.cs
-  RpBallHold.cs
-  RpBreaking.cs
-  RpGhost.cs
-  RpGlass.cs
-  RpHitThem.cs
-  RpMore.cs
   RpPhone.cs
-  RpPlaced.cs
-  RpThrow.cs
-  RpTossing.cs
-  RpTumble.cs
   SurfaceHands.cs
 5 Edges:
   ActorsPanel
   ArmSync
   BodyCommands
   BodyView
+  BubbleArt
+  BubbleButton
+  BubbleOut
   CageWindow
   CharacterListWindow
   CharacterStatus
@@ -910,6 +908,7 @@
   PairRow
   PairSettingsMenu
   PairState
+  PassedOutBubble
   PerfWindowView
   PhoneButtons
   PhoneDevPage
@@ -918,7 +917,12 @@
   PickList
   KeyBindings
   KeyConditions
+  PropBubble
+  PropBubbles
+  PropHandles
+  PropMenus
   PropOffers
+  PropsWindow
   PropWords
   KnotRows
   LeashCommands
@@ -972,6 +976,7 @@
   SyncToolbar
   TargetCircle
   TestCopyPage
+  Throwing
   TimelineWindow
   ToyboxWindow
   ToyPanel
@@ -991,7 +996,6 @@
 5 Edges, not yet:
   Commands.cs
   RemoteHands.cs
-  RpMake.cs
   RpWindow.cs
 6 Plugin:
   Plugin
@@ -1090,6 +1094,7 @@ plain data, handed from one to another:
   PhoneHolder
   RemoteToySide
   Press
+  PropBubble
   ShotPiece
   SkinCloud.PickState
   SkinCloud.SurfaceLanding

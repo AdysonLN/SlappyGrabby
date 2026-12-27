@@ -14,6 +14,7 @@ namespace GrabbySlappy;
 internal interface IPropConsent {
     bool LetIn { get; }
     bool Allows(nint who);
+    bool MayHit(nint who, bool player = true, (string Uid, nint Owner)? from = null);
     bool? Feed { get; }
 }
 
@@ -329,9 +330,9 @@ internal sealed partial class PropOwners {
         looseModels.LooseMoves((had, was), (to, slot));
         propHands.RpForgetEdit(item.P.Id);
         propDoings.ForgetPress(item.P.Id);
-        RpStopPlacing(item.P.Id);
+        placedProps.Forget(item.P.Id);
         propDoings.PassedOn(item);
-        (item.Slot, item.Near, item.Lent, item.Going, item.PutBy, item.Left) = (slot, true, false, false, -1, 0);
+        (item.Slot, item.Near, item.Lent, item.Going, item.PutBy) = (slot, true, false, false, -1);
         item.Way.PassedTo(item.P.Side);
         props.Exchanges.Passed(item.P.Id, item.Shown, item.P.Size);
         item.Resize = true;

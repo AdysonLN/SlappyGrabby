@@ -45,7 +45,7 @@ internal sealed partial class Bartending(PropDoings propDoings, Props props, Toy
         glass ??= propDoings.Equip(who, hand, r.Glass, 0);
         if(glass == null) return;
         RpMakeIn(glass, r, how == RpMakeHow.Placed);
-        if(how == RpMakeHow.Placed && rpMaking != null) placed.StartPlacing(glass.P.Id);
+        if(how == RpMakeHow.Placed && rpMaking != null) placed.Props.StartPlacing(glass.P.Id);
     }
 
     /// <summary>Into that hand: the glass for it, or the same glass over again.</summary>
@@ -108,7 +108,7 @@ internal sealed partial class Bartending(PropDoings propDoings, Props props, Toy
         m.Since = now;
         switch(m.Stage) {
             case 0:
-                if(m.Placed ? !p.Placed : !p.Placed && glass.Way.Over < 1) { if(m.Placed && !placed.IsPlacing(p.Id)) RpMakingEnd(); return; }
+                if(m.Placed ? !p.Placed : !p.Placed && glass.Way.Over < 1) { if(m.Placed && !placed.Props.Placing(p.Id)) RpMakingEnd(); return; }
                 m.Stage = 1;
                 scene.Make(p.Id, true);                      // (from here on it's held up before them, and looked at)
                 break;

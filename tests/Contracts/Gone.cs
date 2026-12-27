@@ -12,7 +12,7 @@ internal static class Gone {
         var stand = Headless.Someone("", 240, default);
         const long slot = 77;
         void Is(string what, nint wanted) {
-            var now = (nint)h.Call("StandInOf", me.Address, (nint)slot)!;
+            var now = (nint)h.Call("propModels.StandInOf", me.Address, (nint)slot)!;
             if(now != wanted) wrong.Add($"{what}: {(now == 0 ? "none" : now == stand.Address ? "its address" : "another address")}");
         }
         void Stage(int stage) => h.Put("standIns.ours", new object[] { me.Address, (nint)slot }, Headless.New("StandIns+StandIn", ("Index", (ushort)40), ("Address", stand.Address), ("Stage", stage)));

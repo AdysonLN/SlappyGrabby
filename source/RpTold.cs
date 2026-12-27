@@ -81,14 +81,14 @@ internal sealed partial class PropWords {
     }
 
     /// <summary>In a hand, between the lips, at something or used for it, slid along: told of each time.</summary>
-    private bool RpTellNow(PropScene scene, RpItem item) => !item.P.Placed || item.P.Busy || item.Spilling || moving.Dragged(item.P.Id) || scene.Doing(item.P.Id) != null || messages.AimedAt(item.P.Id);
+    private bool RpTellNow(PropScene scene, RpItem item) => !item.P.Placed || item.P.Busy || item.Spilling || placedProps.Sliding(item.P.Id) || tumbling.Lifted == item.P.Id || scene.Doing(item.P.Id) != null || messages.AimedAt(item.P.Id);
 
     private string RpTellAll(PropScene scene, nint mine) {
         var now = RpClock;
         rpTelling.Clear();
         messages.Gather(scene, props, mine, rpTelling);
         foreach(var one in rpTelling) {
-            if(one.Text.Length > 0 && (moving.Waits(one.Item) || one.Recent(now) && !RpTellNow(scene, one.Item))) continue;
+            if(one.Text.Length > 0 && (tumbling.RpTumbleWaits(one.Item) || one.Recent(now) && !RpTellNow(scene, one.Item))) continue;
             one.Looked(RpTell(scene, one.Item), now);
         }
         var text = new StringBuilder(",\"rpp\":[");
