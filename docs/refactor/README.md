@@ -79,6 +79,7 @@ All rules, and which suite holds each: [ARCHITECTURE.md](../ARCHITECTURE.md#the-
 
 | Question | File |
 |---|---|
+| How does the refactor get into the repository and released? | [applying.md](applying.md) |
 | What do I use instead of my old call? | [architecture.md, 2](architecture.md#2-quick-lookup-what-to-use-instead-of-what), examples in [porting.md, 6](porting.md#6-old-call-or-habit-new-one) |
 | Where did this file, method or field go? | [porting.md, 4 and 5](porting.md#4-files-that-are-gone-moved-or-split), fields and caches in [architecture.md, 12](architecture.md#12-where-did-x-go) |
 | How do I bring my branch over? | [porting.md, 3](porting.md#3-port-a-branch-step-by-step) |
