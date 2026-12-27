@@ -12,6 +12,19 @@ using SolvedArm = Ape.ArmPose;
 
 namespace GrabbySlappy;
 
+internal sealed unsafe partial class HandPoser {
+    // Choose on the fitted ring, before the measured arm is asked. If it refuses, the plain arm keeps that turn.
+    private Vector3 GraspFacing(HandSolve solve) {
+        if(!solve.DirectedGrip) return default;
+        solve.HandUndo = Matrix4x4.Invert(solve.HandDelta, out var undo) ? undo : Matrix4x4.Identity;
+        PrepareReach(solve);
+        AimDirectedGrip(solve, null, solve.HandUndo, placed: true);
+        solve.FacePosed = solve.PalmFace;
+        solve.DirectedGrip = false;   // (don't turn the grip a second time this frame)
+        return solve.ShaftArmGrip ? solve.PalmFace : default;
+    }
+}
+
 // A hand DPS held by the shape of what it holds (APE's ArmGrasp, its docs/arm.md "Round a shaft, into an opening"): a
 // stroking hand round the measured shaft, a fingering hand's middle finger into the measured opening - the whole arm worked
 // out, out of both bodies. Behind Measured spots; whatever it can't hold goes the plain way (Hands.cs).
@@ -41,7 +54,7 @@ internal sealed partial class Arms {
         }
 
         // The frame is empty when the measurement is missing. Show keeps the last arm a moment, fingers and all.
-        public ArmProgress Show(in ArmFrame frame, in Matrix4x4 metres, bool otherToCome, float share, in GraspOpening opening, float depth, float deepest, float dt) {
+        public ArmProgress Show(in ArmFrame frame, in Matrix4x4 metres, bool otherToCome, float share, Vector3 facing, in GraspOpening opening, float depth, float deepest, float dt) {
             var surface = Scene.Surface;
             if(GoingPlain || hold.Releasing || hold.OwnerOut) {
                 if(!back) {
@@ -67,7 +80,7 @@ internal sealed partial class Arms {
                 var was = grasp.State;
                 var state = hold.Finger
                     ? grasp.Finger(frame, opening, depth, deepest, GraspFingers, surface, left[..own], dt)
-                    : grasp.Tube(frame, Tube, share, !hold.Grip.ThumbToBase, surface, left[..own], left[own..count], dt);
+                    : grasp.TubeToward(frame, Tube, share, !hold.Grip.ThumbToBase, Vector3.TransformNormal(-facing, metres), surface, left[..own], left[own..count], dt);
                 if(state != was && (state is ArmState.Held or ArmState.Refused or ArmState.Lost) && LoggingOn)
                     Log.Information($"[grasp] your {new OurText(SideName[side])} hand {(hold.Finger ? "fingering" : "on the shaft")}: {state} ({grasp.Queries} questions, {grasp.Room * 1000:0.0} mm off the body)");
                 if(state == ArmState.Held) {
@@ -136,7 +149,8 @@ internal sealed partial class Arms {
     /// way poses it - refused, lost, waited for too long (then for the rest of the hold), or letting go of one never held.
     /// </summary>
     /// <param name="fit">How close round a shaft it goes (the PenisFit setting).</param>
-    internal unsafe bool PoseGrasp(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest, float fit,
+    /// <param name="facing">Where the palm faces in your model, zero to leave the choice to the arm.</param>
+    internal unsafe bool PoseGrasp(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest, float fit, Vector3 facing,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
         var tree = Subtree(body, pose, ArmRoot(body, pose, side));
         var mine = graspHands[side];
@@ -162,7 +176,7 @@ internal sealed partial class Arms {
             ? !back && fingering && MeasuredGraspOpening(hold.Actor, hold.Grip.FingerWhich, rootAt, rootTurn, out opening)
             : MeasuredShaftTube(hold.Actor, mine.Tube, rootAt, rootTurn, fit, hold.Grip.StrokeThick, hold.Grip.GripPointWorld, out share));
         if(!measured) mine.Tube.Clear();
-        var progress = mine.Show(measured || back ? frame : default, metres, otherToCome, share, opening, depth, deepest, dt);
+        var progress = mine.Show(measured || back ? frame : default, metres, otherToCome, share, facing, opening, depth, deepest, dt);
         if(hold.Arm.Grasp == false) return false;
         if(progress == ArmProgress.Home && !back && mine.State != ArmState.Held)
             return GraspWaits(hold, side, pose, tree, blendFrom, dt, !ready ? "the bodies aren't prepared" : measured ? "still looking" :
@@ -206,7 +220,7 @@ internal sealed partial class Arms {
         scene.Frame.Bind(scene.Input, renderFrame);
         var metres = Matrix4x4.CreateScale(rootScale);
         var frame = made.Rigs[side].Read(made.Model, metres);
-        if(mine.Show(frame, metres, false, 0, default, 0, 0, dt) == ArmProgress.Home) return false;
+        if(mine.Show(frame, metres, false, 0, default, default, 0, 0, dt) == ArmProgress.Home) return false;
         WriteArmBones(made, pose, Subtree(body, pose, ArmRoot(body, pose, side)), touched);
         // The wrist the plain way asked for isn't where the hand is yet.
         hold.Arm.HasWantedHand = false;

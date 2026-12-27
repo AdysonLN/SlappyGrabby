@@ -40,7 +40,7 @@ internal static class ArmAnew {
         Grasp(body, check);
     }
 
-    private delegate ArmProgress ShowGrasp(in ArmFrame frame, in Matrix4x4 metres, bool otherToCome, float share, in GraspOpening opening, float depth, float deepest, float dt);
+    private delegate ArmProgress ShowGrasp(in ArmFrame frame, in Matrix4x4 metres, bool otherToCome, float share, Vector3 facing, in GraspOpening opening, float depth, float deepest, float dt);
 
     private static void Grasp(BodyData body, Action<string, IReadOnlyList<string>, string> check) {
         var wrong = new List<string>();
@@ -61,13 +61,13 @@ internal static class ArmAnew {
         var (hold, hand, tube, show) = Take();
         var frame = rigs[Side].Read(rest, Matrix4x4.Identity);
         var wrist = Array.FindIndex(body.Bones.ToArray(), b => b.Name == "j_te_r");
-        ArmProgress Draw(float at = .45f, float away = 0, bool missing = false, float dt = 1 / 60f) {
+        ArmProgress Draw(float at = .45f, float away = 0, bool missing = false, float dt = 1 / 60f, Vector3 facing = default) {
             rest.CopyTo(model, 0);
             tube.Clear();
-            if(missing) return show(default, Matrix4x4.Identity, false, 0, default, 0, 0, dt);
+            if(missing) return show(default, Matrix4x4.Identity, false, 0, facing, default, 0, 0, dt);
             tube.Add(new(0, .86f, .1f + away), .018f);
             tube.Add(new(0, .9f, .28f + away), .018f);
-            return show(frame, Matrix4x4.Identity, false, at, default, 0, 0, dt);
+            return show(frame, Matrix4x4.Identity, false, at, facing, default, 0, 0, dt);
         }
 
         // Release while the arm is still on its way, even if the ordinary blend has run out.
@@ -135,7 +135,7 @@ internal static class ArmAnew {
             var between = false;
             for(var i = 0; i < 120; i++) {
                 plain.CopyTo(model, 0);
-                var progress = show(placed, Matrix4x4.Identity, false, 0, default, 0, 0, 1 / 60f);
+                var progress = show(placed, Matrix4x4.Identity, false, 0, default, default, 0, 0, 1 / 60f);
                 if(i == 0 && !model.AsSpan().SequenceEqual(last)) wrong.Add("jumped off the last arm drawn");
                 if(progress == ArmProgress.Home) break;
                 between |= Vector3.Distance(model[wrist].Translation, last[wrist].Translation) > .01f && Vector3.Distance(model[wrist].Translation, plain[wrist].Translation) > .01f;
@@ -144,6 +144,23 @@ internal static class ArmAnew {
             if(!between || !model.AsSpan().SequenceEqual(plain) || hands.GetValue(Side) != null || Headless.HandValue(hold, "Grasp") is not false)
                 wrong.Add("didn't go over and stay plain");
         }
+        // A palm facing down belongs higher on the tube. A pair gets only the grip, without the preferred side.
+        float Height(Vector3 facing) {
+            (hold, hand, tube, show) = Take();
+            for(var i = 0; i < 240; i++) {
+                if(Draw(facing: facing) != ArmProgress.There) continue;
+                var told = (GraspTold)Of(Headless.HandValue(hold, "GraspTold")!, "Value")!;
+                var at = ((ArmGrasp)Of(hand, "grasp")!).Along;
+                var copy = (Matrix4x4[])rest.Clone();
+                ArmGrasp.Build(rigs[Side], frame, tube, at, told).Write(rigs[Side], frame, copy, Matrix4x4.Identity);
+                var palm = Vector3.Transform(told.Hold, model[wrist]);
+                if(Vector3.Distance(palm, Vector3.Transform(told.Hold, copy[wrist])) > .001f) wrong.Add("the pair missed the side of the grip");
+                return palm.Y - tube.At(at).At.Y;
+            }
+            return float.NaN;
+        }
+        if(!(Height(-Vector3.UnitY) > Height(Vector3.UnitY))) wrong.Add("top and underneath on the measured shaft");
+
         // Put a 4 cm ball of skin round the elbow. A new grip moves the solved elbow at once, ahead of the arm drawn.
         (hold, hand, tube, show) = Take();
         for(var i = 0; i < 240 && Draw() != ArmProgress.There; i++) { }
