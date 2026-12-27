@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 //  - the penis: every skin point knows how far along the shaft it is (from the rest pose), so the cross-section at
 //    the hand is simply the points that far along - their middle, direction and thickness, as they are now;
 //  - breasts / butt: the hand sticks to the skin points it landed on (they move, it moves with them - no jumping);
-//  - the palm: its skin's depth below the palm bones is measured once from your hand's mesh.
+//  - the palm: its depth is measured from your hand's mesh, and again if the palm flips.
 internal sealed partial class SkinLanding(Settings config, SkinNow skinNow, Perf perf, Holds holds, HandPreviewPlan? previewPlan = null) {
     internal static bool Close(Matrix4x4 a, Matrix4x4 b) {
         const float e = 1e-3f;
@@ -428,6 +428,8 @@ internal sealed partial class SkinLanding(Settings config, SkinNow skinNow, Perf
     /// along the palm's facing - from your hand's mesh (rest pose). 0 if unknown.</summary>
     internal float PalmDepth(nint self, int side) {
         if(Skin(self) is not { } cloud) return 0;
+        var flipped = config.FlipPalm;
+        cloud.CheckPalmFacing(flipped);
         if(cloud.PalmDepth[side] >= 0) return cloud.PalmDepth[side];
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_te_{s}", out var wrist) || !cloud.Rest.TryGetValue($"j_naka_a_{s}", out var middle) ||
@@ -437,7 +439,7 @@ internal sealed partial class SkinLanding(Settings config, SkinNow skinNow, Perf
         }
         var centre = Vector3.Lerp(wrist.At, middle.At, 0.6f);
         var normal = SafeNormal(Vector3.Cross(middle.At - wrist.At, index.At - little.At) * (side == 0 ? 1 : -1), Vector3.UnitZ);
-        if(config.FlipPalm) normal = -normal;
+        if(flipped) normal = -normal;
         var depths = new List<float>();
         foreach(var hp in cloud.Hand[side]) {
             if(hp.Top != $"j_te_{s}") continue;
@@ -451,5 +453,15 @@ internal sealed partial class SkinLanding(Settings config, SkinNow skinNow, Perf
         depths.Sort();
         cloud.PalmDepth[side] = depths[(int)(depths.Count * 0.8f)];
         return cloud.PalmDepth[side];
+    }
+}
+
+internal sealed partial class SkinCloud {
+    private bool palmDepthFlipped;
+
+    internal void CheckPalmFacing(bool flipped) {
+        if(palmDepthFlipped == flipped) return;
+        Array.Fill(PalmDepth, -1f);
+        palmDepthFlipped = flipped;
     }
 }
