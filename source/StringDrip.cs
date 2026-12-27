@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // stays) and what's left springs back up to the opening to start again. A rope of nine points, the first held at the
 // opening, drawn as two of the strands' tubes end to end; the falling piece a third. One per person.
 internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpots holeSpots, MeasuredTips measuredTips,
-    FluidLooks fluidLooks, Puddles puddles, Strings.TipWorld penisTipWorld, Func<nint, TipSettings?> tipSettingsOf, KeptDrawing.Needs.StandIn standInFor) {
+    FluidLooks fluidLooks, Puddles puddles, Strings.TipWorld penisTipWorld, Func<nint, TipSettings?> tipSettingsOf, PropModels propModels) {
     internal delegate bool TipWorld(nint actor, bool drawn, out Vector3 at, out Vector3 dir, bool bare = false, bool skinTip = false);
 
     private const int StringPoints = 9;
@@ -211,7 +211,7 @@ internal sealed class Strings(Settings mainConfig, ActorSettings whose, HoleSpot
     /// <summary>The string as two tubes end to end (thick at the bead and the opening, thin where it's drawn out), the
     /// falling piece as a third.</summary>
     private void DrawString(Run run, nint me, Vector3 mouth) {
-        if(!standInFor(me, FluidSlots.StringDrip, fluidLooks.LookOf(me), mouth, 3f, CumSolid, out var stand, nameof(DrawString))) return;   // (whose it is: their colour)
+        if(!propModels.StandInFor(me, FluidSlots.StringDrip, fluidLooks.LookOf(me), mouth, 3f, CumSolid, out var stand, nameof(DrawString))) return;   // (whose it is: their colour)
         CameraPosition(out var camera);
         var thick = Math.Clamp(fluidLooks.StyleOf(me).Thickness, 0.4f, 2.5f);   // (and their thickness)
         // (how thin the middle's drawn: the longer it is, the thinner - never to nothing)

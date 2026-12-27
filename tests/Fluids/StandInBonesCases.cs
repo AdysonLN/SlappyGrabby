@@ -85,7 +85,7 @@ internal static unsafe class StandInBonesCases {
         void There(string look, bool its) => h.Put("standIns.ours", new object[] { me, Slot }, Headless.New("StandIns+StandIn", ("Address", stand), ("Stage", 2), ("Skin", look), ("DrawnAt", DateTime.UtcNow), ("FileChecked", its), ("ModelOk", its), ("Dumped", true), ("VerifiedAt", DateTime.UtcNow)));
         (bool There, object Its) For(float? fade) {
             object?[] asked = [me, (nint)Slot, null, Stood, Size, fade, null, "test"];
-            return ((bool)h.Call("StandInFor", asked)!, asked[6]!);
+            return ((bool)h.Call("propModels.StandInFor", asked)!, asked[6]!);
         }
         object? Of(object frame, string what) => frame.GetType().GetProperty(what, Headless.Any)!.GetValue(frame);
 

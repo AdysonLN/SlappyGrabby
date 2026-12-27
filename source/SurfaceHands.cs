@@ -1420,7 +1420,7 @@ internal sealed class LeanPicker(Settings config, Leans leans, LeanAgain leanAga
         return LeanCollides(camera, way);
     }
     private readonly Vector3?[] leanPlaces = new Vector3?[DepthProbe.Side * DepthProbe.Side];   // (a look's places, while it's gone through)
-    private static LeanSpot? LeanCollides(Vector3 camera, Vector3 way) => BGCollisionModule.RaycastMaterialFilter(camera, way, out var hit, 30f) ? new LeanSpot(hit.Point, RpNormal(hit, way), Array.Empty<Vector3>(), Array.Empty<Vector3>()) : null;
+    private static LeanSpot? LeanCollides(Vector3 camera, Vector3 way) => BGCollisionModule.RaycastMaterialFilter(camera, way, out var hit, 30f) ? new LeanSpot(hit.Point, PropGhost.RpNormal(hit, way), Array.Empty<Vector3>(), Array.Empty<Vector3>()) : null;
 
     /// <summary>What the preview's being worked out for: one hand a frame, then the better of the two's shown.</summary>
     private sealed class LeanAsk {
