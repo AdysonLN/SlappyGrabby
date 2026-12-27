@@ -1047,7 +1047,7 @@ Suite `tests/Leaning`. Commits `157ef818` (the test, before), `d47ecf54` (move),
 |---|---|---|
 | `Leaning` | `Leaning.cs` | Back, neck and head bent until somebody's mouth is on a spot: a kiss, a lick, a bob, a pair emote. Where their lips are, steady from frame to frame |
 | `Lean` | `Leaning.cs` | What is asked of one lean, as one value: the spot, which way the skin faces, how far into it, whether the legs help, a lick's nod and sway |
-| `LegSolver`, static | `LegSolver.cs` | The legs for a spot, seen from the side: standing, on tiptoes, on the knees. Only numbers in and out. By name alone |
+| `KissShape`, static | `KissLegs.cs` | `KissLegs`, how somebody's legs are for a spot, and the numbers the stance and the lean share: a knee's height above the floor, how far up on tiptoes, a lick's joint angles. By name alone. Which legs reach is APE's to say: "How the legs are worked out" |
 
 - **All that a lean goes by is in `Lean`.** Eight fields used to be set before the call and put back after it. A new wish is a new part of it, never a field.
 - **Asked**: `To(who, lean)`, `Mouth(who, out world)`, `LipsOf`, `LipsBase`, `LipsMeasured`, `LipsNow` (only this frame's), `Miss` (what was wrong with the last one). Told: `Forget(who)` when somebody has a new body.
@@ -1915,8 +1915,9 @@ APE works out how somebody squats, kneels or goes up on their toes. `Stances` (`
 - **A posture is kept as long as it nearly reaches.** Contact is lost at a wider distance than it is gained at, so an idle's sway changes nothing. A new one goes over standing only when the old one can't get there.
 - **Start from the bones as the game posed them**: `StanceReach.StartBone`. A paused pose still has our last frame in it; read from there, a body sinks a little more each frame.
 - **Between two ways of being down** (a kiss to the wheel, the wheel to tiptoe) it eases from what was shown. No joint may go more than 40 mm in a frame at 60 fps beyond what the animation does; `legs` checks it.
-- **Known:** upright on the knees they are up to 37 cm apart on an idle with the weight on one leg (19 before). APE is getting an input for it.
-- What is left of `LegSolver` is asked by a kiss that is shared between two. Planned: L12 to L15.
+- **The knees are given a distance** (`Stances.KneeWidth`): .185 across upright, .265 sat back on the heels, straight between by the sit, twice its spread for a lick (size one). It follows from the posture alone, so a kept posture keeps it.
+- **Known:** upright on the knees, on an idle with the weight on one leg, one knee lands up to 23 cm ahead of the other. To be mended in APE.
+- **A kiss shared between two** is worked out by APE as well. `Kissing.KissShare` looks for where the two mouths meet: each spot is tried on a copy of both poses (`Stances.KissTrial`), and the least strain on the two together is taken. The posture found goes to each one's stance as `Lean.Shared`. The side-on solver, `LegSolver`, is gone (`32af2a5e`, `4488e421`).
 
 To compare two builds on recorded idles, one recording a run:
 
