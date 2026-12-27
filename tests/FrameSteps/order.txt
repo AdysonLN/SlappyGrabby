@@ -151,7 +151,7 @@ UiOn | tidy held | heldPlayers.TidyHeld
 UiOn | floor to copies | companions.CopyFloorToCopies
 UiOn | being led | UpdateBeingLed
 UiOn | let go key | UpdateLetGoKey
-UiOn | undress | () => { UpdateUndressKey(); UpdateUndressConsent(); }
+UiOn | undress | () => { undressControls.UpdateUndressKey(); UpdatePartialUndress(); undressControls.UpdateUndressConsent(); }
 UiOn | fight | fightWindow.UpdateFight
 UiOn | lineup | () => lineUps.Update(config, sequence.SequencedActors(), WorldSteady(), ! NoFollowHere)
 UiOn | dps | dpsFrame.UpdateDps
