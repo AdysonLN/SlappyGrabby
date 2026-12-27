@@ -70,6 +70,7 @@ internal static unsafe class Program {
         SharedRoom();
         PassingInCombat();
         PairHit();
+        DartRounds();
         OffersGone();
         BurntGone();
         LeftBehind();
@@ -713,6 +714,41 @@ internal static unsafe class Program {
         Check((nint)no[0]! == 0 && no[1] == null && (nint)yes[0]! == me && yes[1] != null, "a pair's throw hits you only with their Touch tick on");
         here.Remove("TESTME");
         pairs.Remove(pair);
+        Clear();
+    }
+
+    private static void DartRounds() {
+        bool Another() {
+            if(Do("ballGame.RpDartNext", me, 0, "").Gave is not { } dart) return false;
+            Do("props.Remove", Id(dart));
+            return true;
+        }
+        void Score(object dart, int points) => Do("ballGame.RpRound", dart, Stood, points);
+        var presence = Headless.Kind("Presence")!;
+        void Phase() => presence.GetMethod("Begin", Headless.Any)!.Invoke(null, ["the tick"]);
+
+        Check(Another() && Another(), "two darts thrown, a third ready");
+        Clear();
+        Phase();
+        Check(Another() && Another(), "cleared after two, the next round still has three darts");
+
+        var ours = Taken(me, -1, "rp_dart"); var other = Theirs(-1, "rp_dart", 1);
+        Score(ours, 20); Score(other, 50); Score(ours, 0);
+        Check(!Another(), "the third left the hand, no fourth while it flies");
+        Headless.Around(mine);
+        presence.GetMethod("Leave", Headless.Any)!.Invoke(null, [Enum.Parse(Headless.Kind("LeftWhy")!, "Zone"), ""]);
+        Headless.Around(mine, theirs);
+        var rounds = (IDictionary)h.Get("ballGame.rpRounds")!;
+        Check(rounds.Count == 1 && rounds.Contains(me), "one player left, only their round is gone");
+
+        Score(other, 50);
+        Headless.Around(mine); Phase();
+        Headless.Around(mine, theirs); Phase();
+        Do("ballGame.RpRoundsHere");
+        Check(rounds.Count == 1 && rounds.Contains(me), "the next player at the same address starts without the old score");
+        Score(ours, 7);
+        var shouts = (IList)h.Get("ballGame.rpShouts")!;
+        Check(rounds.Count == 0 && shouts.Count > 0 && Of(shouts[^1]!, "Says") is "Total 27", "a miss counts towards the three, with no points");
         Clear();
     }
 

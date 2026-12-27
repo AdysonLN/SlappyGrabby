@@ -199,15 +199,46 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     }
 
     // ---- darts: three of them, one after the other
-    /// <summary>One's come down somewhere: in a board, what it's worth - and what all of theirs in it are.</summary>
-    // (three darts are a round, whoever throws them: added up as they come in, they don't stay in the board that long. A miss counts for nothing, but it counts)
-    private readonly Dictionary<nint, (List<int> Points, double At)> rpRounds = ByAddress.Map<(List<int> Points, double At)>(); private int rpDartsThrown; private double rpDartAt;
-    private void RpRound(RpItem dart, Vector3 top, int points) {
-        var who = (nint)dart.P.Owner; if(!rpRounds.TryGetValue(who, out var round) || RpClock - round.At > 60 || RpClock < round.At) round = (new List<int>(), RpClock);
-        round.Points.Add(points); rpRounds[who] = (round.Points, RpClock);
-        if(round.Points.Count < 3) return;
-        RpShoutAt(top + Vector3.UnitY * .22f, $"Total {round.Points.Sum()}", true); rpRounds.Remove(who);
+    // (the next dart can be in the hand before the last one lands, so each counts its own three)
+    private readonly record struct DartRound(uint Number, (int Count, double At) Hand = default, (int Count, int Total, double At) Board = default);
+    private readonly Dictionary<nint, DartRound> rpRounds = ByAddress.Map<DartRound>();
+
+    internal void RpRoundsLeft(LeftWhy why) {
+        if(why != LeftWhy.Zone) { rpRounds.Clear(); return; }
+        foreach(var who in rpRounds.Keys) if(!ObjectAlive(who)) rpRounds.Remove(who);
     }
+
+    // (even with Gone off, whoever comes to the same address starts from nothing)
+    internal void RpRoundsHere() {
+        if(rpRounds.Count == 0) return;
+        var now = RpClock;
+        foreach(var (who, round) in rpRounds) {
+            var number = Presence.Number(who);
+            var gone = number == 0 ? !ObjectAlive(who) : round.Number != 0 && number != round.Number;
+            if(gone || now - Math.Max(round.Hand.At, round.Board.At) is < 0 or > 60) rpRounds.Remove(who);
+            else if(round.Number == 0 && number != 0) rpRounds[who] = round with { Number = number };
+        }
+    }
+
+    private DartRound RpRoundOf(nint who, double now) {
+        var round = rpRounds.GetValueOrDefault(who);
+        return new(Presence.Number(who), now - round.Hand.At is >= 0 and <= 60 ? round.Hand : default,
+            now - round.Board.At is >= 0 and <= 60 ? round.Board : default);
+    }
+
+    private void RpKeepRound(nint who, DartRound round) {
+        if(round.Hand.Count == 0 && round.Board.Count == 0) rpRounds.Remove(who);
+        else rpRounds[who] = round;
+    }
+
+    // (a miss counts for nothing, but it counts)
+    private void RpRound(RpItem dart, Vector3 top, int points) {
+        var who = (nint)dart.P.Owner; var now = RpClock; var round = RpRoundOf(who, now);
+        var count = round.Board.Count + 1; var total = round.Board.Total + points;
+        RpKeepRound(who, round with { Board = count == 3 ? default : (count, total, now) });
+        if(count == 3) RpShoutAt(top + Vector3.UnitY * .22f, $"Total {total}", true);
+    }
+    /// <summary>One's come down somewhere: in a board, what it's worth - and what all of theirs in it are.</summary>
     private void RpDartIn(RpItem dart) {
         foreach(var board in props.All) {
             if(board.P.Rig.Kind != "dartboard" || !board.P.Placed || RpDartOn(dart, board) is not { } at) continue;
@@ -223,15 +254,15 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     private Vector2? RpDartOn(RpItem dart, RpItem board) => RpShape(dart.P) is { } s ? BallShapes.OnBoard(RpMiddle(dart.P, s, dart.P.Grip), dart.P.Grip.Turn, s.Tip, board.P.Grip.At, board.P.Grip.Turn, board.P.Size) : null;
     internal int RpDartsOf(nint me) => props.All.Count(i => i.P.Rig.Kind == "dart" && !i.Going && i.From.Length == 0 && i.P.Owner == me && i.P.Placed);
     internal RpItem? RpDartNext(nint me, int side, string dyes) {
-        if(RpClock - rpDartAt > 60) rpDartsThrown = 0;
-        rpDartAt = RpClock;
-        if(++rpDartsThrown >= 3) { rpDartsThrown = 0; propDoings.Say("That was three. Click the board for the next ones."); return null; }
+        var now = RpClock; var round = RpRoundOf(me, now); var count = round.Hand.Count + 1;
+        RpKeepRound(me, round with { Hand = count == 3 ? default : (count, now) });
+        if(count == 3) { propDoings.Say("That was three. Click the board for the next ones."); return null; }
         if(!propDoings.FreeHand(me, side) || propDoings.Equip(me, side, "rp_dart", 1) is not { } one) return null;
         if(dyes.Length > 0) one.Dyes = dyes;
         return one;
     }
     internal void RpDartsOut(nint me, int hand) {
-        rpDartsThrown = 0; rpRounds.Remove(me);
+        rpRounds.Remove(me);
         foreach(var one in props.All.Where(i => i.P.Rig.Kind == "dart" && i.From.Length == 0 && i.P.Owner == me && i.P.Placed).ToArray()) props.Remove(one.P.Id);
         if(hand >= 0 && props.Has(me, 0)?.P.Rig.Kind != "dart" && props.Has(me, 1)?.P.Rig.Kind != "dart") propDoings.Equip(me, hand, "rp_dart", 1);
     }

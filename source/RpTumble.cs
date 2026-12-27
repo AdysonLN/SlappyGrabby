@@ -354,6 +354,7 @@ internal sealed partial class Throwing {
         if(!Root(me.Address, out var here, out _, out _)) return;   // (you're being drawn anew: all of it waits that long, and goes on - what flies, a throw, a round of darts)
         tumbling.RpReadyRun();
         var dt = Math.Clamp(lastDt, 0, .1f);
+        ballGame.RpRoundsHere();
         RpWinds(scene, dt);
         var stepped = tumbling.RpTumbleStep(scene, me.Address, here, dt);
         if(stepped || ballGame.RpGameOn()) ballGame.RpGameStep(scene);
