@@ -78,6 +78,7 @@ internal static class Program {
         ReadAgain.Run(Check);
         ReadFails.Run(Check);
         ModelLocked.Run(Check);
+        ShaftKept.Run(Check);
         OwnActor.Run(Check);
         ActorsOwn.Run(Check);
         SettingsNames.Run(Here, source, false, Check);

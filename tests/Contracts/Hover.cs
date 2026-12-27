@@ -155,14 +155,21 @@ internal static class Hover {
         check("shaft alone and with skin: raw upper median, each slot's mask and shapes", wrong, "one read, same radius");
 
         wrong = new();
-        h.Put("measuredFrom", who, new object[] { h.Call("looks.Look", who, 123UL)!, radius, true });
+        Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+        var number = (uint)Headless.Kind("Presence")!.GetMethod("Number", Headless.Any)!.Invoke(null, [who])!;
+        void Measured(uint whose, ulong content) => h.Put("measuredFrom", who, new object[] { h.Call("looks.Look", who, 123UL)!, radius, true, whose, content });
+        void Redrawn() { h.Call("looks.Forget", who); h.Call("looks.Look", who, 123UL); }
+        if(number == 0) wrong.Add("no number to tell them by");
+        Measured(number, 0);
         if(!Equals(h.Call("MeasuredRadius", who), radius)) wrong.Add("no radius with body measurements off");
-        h.Call("looks.Forget", who);
-        h.Call("looks.Look", who, 123UL);
+        Redrawn();
+        if(!Equals(h.Call("MeasuredRadius", who), 0f)) wrong.Add("a radius measured from half their clothes kept over a redraw");
+        Measured(number + 1, 5);
+        Redrawn();
         if(!Equals(h.Call("MeasuredRadius", who), 0f)) wrong.Add("a replacement got its predecessor's radius");
         h.Call("ForgetMeasurements");
         h.Call("looks.Forget", who);
-        check("a measured radius belongs to one draw even at the same address", wrong, "forgotten");
+        check("a measured radius belongs to one person even at the same address", wrong, "forgotten");
     }
 
     private static void Clothing(Headless h, string top, string glove, Action<string, IReadOnlyList<string>, string> check) {
