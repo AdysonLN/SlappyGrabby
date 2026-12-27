@@ -373,6 +373,7 @@
   GripRow
   GposeActions
   Grabbing
+  GrabCircles
   Grips
   GripState
   GripTables
