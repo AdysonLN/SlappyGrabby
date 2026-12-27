@@ -177,4 +177,46 @@ internal static partial class Program {
         }
         Check($"sway and turn with both feet planted at a {place}", sway > .005f && slip <= .001f, $"sway {sway * 1000:F2} mm, slip {slip * 1000:F2} mm");
     }
+
+    private static void KneesBack() {
+        Start();
+        var one = new Figure(Me, Here, whole: true);
+        OnWall();
+        Level(1);
+        for(var i = 0; i < 180; i++) Step(one);
+        LetGo();
+        for(var i = 0; i < 90; i++) Step(one);
+        string[] bones = ["n_hara", "j_asi_b_l", "j_asi_b_r", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r"];
+        var start = bones.Select(one.At).ToArray();
+        var last = start.ToArray();
+        float slip = 0, jump = 0;
+        void Hold(float level, int frames, bool planted) {
+            Level(level);
+            for(var i = 0; i < frames; i++) {
+                Step(one);
+                for(var j = 0; j < bones.Length; j++) {
+                    var at = one.At(bones[j]);
+                    jump = MathF.Max(jump, Vector3.Distance(last[j], at));
+                    if(planted && j >= 3) slip = MathF.Max(slip, Vector3.Distance(start[j], at));
+                    last[j] = at;
+                }
+            }
+        }
+        Hold(1.2f, 14, true);
+        Hold(1, 60, true);
+        Hold(1.2f, 120, false);
+        Check("both knees on the floor", last[1..3].All(knee => MathF.Abs(knee.Y - Here.Y - .055f) < .001f));
+        Hold(1, 100, false);
+        Hold(1, 1, true);
+        Check("turn back before lifting the feet, and return to the same pins from both knees", slip <= .001f, $"{slip * 1000:F2} mm");
+        Check("no jump onto the knees or off them", jump <= .04f, $"{jump * 1000:F2} mm");
+
+        // All the way apart is more than these legs can span at the lowest allowed height.
+        Level(0);
+        h["legPoses"] = new[] { New("LegPose", ("Foot", new Vector3(.62f, 0, 0))), New("LegPose", ("Foot", new Vector3(-.62f, 0, 0))) };
+        for(var i = 0; i < 180; i++) Step(one);
+        var drop = Here.Y + .95f - one.At("n_hara").Y;
+        var width = Vector3.Distance(one.At("j_asi_d_l"), one.At("j_asi_d_r"));
+        Check("feet placed by hand lower the hips at most .22", MathF.Abs(drop - .22f) < .001f && width > 1.2f, $"drop {drop}, width {width}");
+    }
 }

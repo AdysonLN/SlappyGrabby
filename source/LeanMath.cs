@@ -12,13 +12,13 @@ namespace GrabbySlappy;
 internal static class LeanMath {
     // The turns APE gives back, about the joints each parent has moved. Distances are at size one.
     internal readonly record struct LeanBend(float Down, float Kneel = 0, Vector2 Shift = default, Quaternion Pelvis = default,
-        Quaternion Waist = default, Quaternion Chest = default, Quaternion Top = default, Quaternion Head = default) {
+        Quaternion Waist = default, Quaternion Chest = default, Quaternion Top = default, Quaternion Head = default, float Give = 0) {
         internal Vector3 Hips => new(Shift.X, -Down, Shift.Y);
         internal static Quaternion Turn(Quaternion q) => q == default ? Quaternion.Identity : q;
         private static Quaternion Between(Quaternion a, Quaternion b, float k) => a == b ? a : Quaternion.Normalize(Quaternion.Slerp(Turn(a), Turn(b), k));
         internal LeanBend Toward(in LeanBend to, float k) => new(float.Lerp(Down, to.Down, k), float.Lerp(Kneel, to.Kneel, k),
             Vector2.Lerp(Shift, to.Shift, k), Between(Pelvis, to.Pelvis, k), Between(Waist, to.Waist, k), Between(Chest, to.Chest, k),
-            Between(Top, to.Top, k), Between(Head, to.Head, k));
+            Between(Top, to.Top, k), Between(Head, to.Head, k), float.Lerp(Give, to.Give, k));
         private static float Degrees(Quaternion q) => 360 / MathF.PI * MathF.Atan2(new Vector3(q.X, q.Y, q.Z).Length(), MathF.Abs(q.W));
         internal float Over => Degrees(Turn(Top) * Turn(Chest) * Turn(Waist));
         internal float Tilt => Degrees(Turn(Pelvis));
@@ -37,8 +37,8 @@ internal static class LeanMath {
             return new(far <= by ? default : Step * ((far - by) / far), yaw);
         }
         /// <summary>The same place with the body's own way round turned by that (degrees): faces: still facing the same way too.</summary>
-        internal LeanStance Kept(float by, bool faces) {
-            var step = Vector3.Transform(new Vector3(Step.X, 0, Step.Y), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -by * MathF.PI / 180));
+        internal LeanStance Kept(float by, bool faces, Vector3 pivot) {
+            var step = Vector3.Transform(pivot + new Vector3(Step.X, 0, Step.Y), LeanY(-by)) - pivot;
             return new(new(step.X, step.Z), faces ? MathF.IEEERemainder(Yaw - by, 360) : Yaw);
         }
         internal Quaternion Turn => Quaternion.CreateFromAxisAngle(Vector3.UnitY, Yaw * MathF.PI / 180);
@@ -67,7 +67,6 @@ internal static class LeanMath {
     internal const float LeanStepMost = 1.05f, LeanStride = .33f, LeanStepTime = .36f, LeanClear = .15f;   // (to it at most; one foot past the other; a step's seconds; the hips off what's there)
     private const float LeanEasy = .86f, LeanReach = .95f, LeanMost = .975f;   // (how straight an arm is: stood where it likes; before the body helps it; at all)
     private const float LeanAcross = 55, LeanAway = 105;         // (how far round to either side of a shoulder a hand stays on something, degrees)
-    internal static Quaternion LeanX(float degrees) => Quaternion.CreateFromAxisAngle(Vector3.UnitX, degrees * MathF.PI / 180);
     internal static Quaternion LeanY(float degrees) => Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees * MathF.PI / 180);
     /// <summary>Follow the same turns as the pose, from the hips up to the shoulder.</summary>
     internal static (Vector3 At, Quaternion By) LeanShoulder(in LeanBase from, int side, in LeanBend bend) {
@@ -135,7 +134,8 @@ internal static class LeanMath {
     }
     internal static Vector2 SafeWay(Vector2 way) => way.LengthSquared() < 1e-6f ? Vector2.UnitY : Vector2.Normalize(way);
 
-    internal readonly record struct LeanPins(FootTarget Left, FootTarget Right, Vector2 Shift);
+    internal static float LeanGive(bool placed) => placed ? .22f : .07f;
+    internal readonly record struct LeanPins(FootTarget Left, FootTarget Right, Vector2 Shift, bool Placed);
     internal readonly record struct LeanTrial(LeanStance Stands, LeanBend Bend, Vector2 Short) {
         internal float Toil(float down, float unit) => Bend.Over + 45 * MathF.Max(0, Bend.Down - down) + 2500 * MathF.Max(Short.X, Short.Y) / unit;
     }
@@ -172,7 +172,8 @@ internal static class LeanMath {
         var crouch = LeanCrouch(level);
         ReachResult result;
         int turns;
-        if(level <= 0 && n > 0) {
+        var choose = level <= 0 && n > 0;
+        if(choose) {
             var bounds = new ReachBounds(from.Floor, Drop: LeanDown, Sit: null, Surface: LeanEdge(from, stands, walls));
             result = ApeReach.Solve(frame, goals, bounds, moves, misses, joints: joints);
             turns = result.MoveCount - ApeReach.LegMoves;
@@ -182,17 +183,24 @@ internal static class LeanMath {
                 ? ApeReach.Kneel(frame, new(from.Floor, 0, Drop: Crouching.SquatDrop, HipY: from.Hips.Y - crouch.Down * from.Unit), moves)
                 : ApeReach.Squat(frame, crouch.Down, true, moves);
             turns = 0;
-            if(result.Found && n > 0) {
-                var moved = root with { Position = result.Hips - Vector3.Transform(from.Hips, root.Rotation) };
-                var upper = new ReachFrame(from.Rig, from.Model, moved, from.Unit);
-                turns = ApeReach.BendBack(upper, goals, moves[ApeReach.LegMoves..], misses, joints);
-            }
+        }
+        // A wide stance may already have used some of the extra drop. Count it once,
+        // separately from the height the wheel or the reach asked for.
+        var down = result.Next.Posture?.Drop ?? crouch.Down;
+        var asked = root.Position + Vector3.Transform(from.Hips - Vector3.UnitY * (down * from.Unit), root.Rotation);
+        var extra = crouch.Kneel > 0 ? 0 : MathF.Max(0, (asked.Y - result.Hips.Y) / from.Unit);
+        var give = MathF.Min(extra, LeanGive(feet.Placed));
+        var hips = result.Hips + Vector3.UnitY * ((extra - give) * from.Unit);
+        if(result.Found && n > 0 && (!choose || extra > give)) {
+            var moved = root with { Position = hips - Vector3.Transform(from.Hips, root.Rotation) };
+            var upper = new ReachFrame(from.Rig, from.Model, moved, from.Unit);
+            turns = ApeReach.BendBack(upper, goals, moves[ApeReach.LegMoves..], misses, joints);
         }
         if(!result.Found || n > 0 && turns != joints.Length)
             return new(stands, default, new(left == null ? 0 : from.Unit, right == null ? 0 : from.Unit));
 
-        var shift = (result.Hips - from.Hips) / from.Unit;
-        var bend = new LeanBend(-shift.Y, crouch.Kneel, new(shift.X, shift.Z), root.Rotation);
+        var shift = (hips - from.Hips) / from.Unit;
+        var bend = new LeanBend(-shift.Y, crouch.Kneel, new(shift.X, shift.Z), root.Rotation, Give: give);
         if(n == 0) return new(stands, bend, default);
         var backMoves = moves[ApeReach.LegMoves..];
         Quaternion About(Quaternion q) => Quaternion.Normalize(root.Rotation * q * Quaternion.Conjugate(root.Rotation));
@@ -216,31 +224,6 @@ internal static class LeanMath {
             edge = new Plane(-into, Vector3.Dot(from.Pivot, into) + room * from.Unit);
         }
         return edge;
-    }
-
-    /// <summary>How far out to the side a crouch has the knees (degrees).</summary>
-    internal static float LeanSpread(float down) => 42 * SmoothStep(Math.Clamp(down / .45f, 0, 1));
-    /// <summary>The legs of a crouch: the knees out over the toes; on the knees, those on the floor and the shins back from them. hips: once moved. hip:
-    /// each leg's joint, to: where each foot's to be. pitch: how far its toes go down (degrees); knee: the way it bends (none: as ever).</summary>
-    internal static void LeanLegs(in LeanBend bend, Quaternion faces, float unit, float floor, ReadOnlySpan<Vector3> hip, Span<Vector3> to, Span<float> pitch, Span<Vector3> knee, float thigh, float shin) {
-        for(var side = 0; side < 2; side++) {
-            pitch[side] = 0;
-            knee[side] = default;
-            if(bend.Down < .02f && bend.Kneel <= 0) continue;
-            var outward = side == 0 ? 1f : -1f;
-            var spread = LeanSpread(bend.Down) * (1 - .6f * bend.Kneel);
-            knee[side] = Vector3.Transform(Vector3.Transform(Vector3.UnitZ, LeanY(outward * spread)), faces);
-            if(bend.Kneel <= 0) continue;
-            var high = hip[side].Y - floor - .055f * unit;
-            var ahead = MathF.Sqrt(MathF.Max(0, thigh * thigh - high * high));
-            var way = Vector3.Transform(Vector3.Transform(Vector3.UnitZ, LeanY(outward * 9)), faces);
-            var on = new Vector3(hip[side].X, floor + .055f * unit, hip[side].Z) + way * ahead;
-            var foot = on - way * shin + Vector3.UnitY * (-.006f * unit);
-            var k = SmoothStep(bend.Kneel);
-            to[side] = Vector3.Lerp(to[side], foot, k) + Vector3.UnitY * (.09f * unit * MathF.Sin(MathF.PI * k));
-            pitch[side] = 130 * k;                               // (the toes back, the top of the foot on the floor)
-            knee[side] = Vector3.Lerp(knee[side], SafeNormal(on - hip[side], way), k);
-        }
     }
 
     /// <summary>Not into what's there: each hand's own, the knees' room with it once it's down.</summary>

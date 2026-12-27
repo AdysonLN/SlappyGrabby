@@ -48,10 +48,15 @@ internal sealed partial class StandingBody {
     private sealed class LeanFoot {
         public LeanStance At, From, To;
         public float Done = 1, Lift;
-        public void Go(in LeanStance to) => (From, To, Done) = (At, to, 0);
+        private float seconds;
+        public void Go(in LeanStance to, float size) {
+            (From, To, Done) = (At, to, 0);
+            // Going past the other foot can take two strides. Smoothstep peaks at 1.5 times the mean speed.
+            seconds = MathF.Max(LeanStepTime, 1.5f * From.To(To) * size / 2.25f);
+        }
         public void Step(float dt) {
             if(Done >= 1) { Lift = 0; return; }
-            Done = MathF.Min(1, Done + dt / LeanStepTime);
+            Done = MathF.Min(1, Done + dt / seconds);
             At = Done >= 1 ? To : LeanStance.Between(From, To, Done * Done * (3 - 2 * Done));
             // (off the floor softly: straight up, the hips popped up with it)
             Lift = MathF.Sin(MathF.PI * Done) * MathF.Sin(MathF.PI * Done) * Math.Clamp(.025f + .10f * From.To(To), 0, .07f);
@@ -171,11 +176,13 @@ internal sealed partial class StandingBody {
     /// <summary>(The bone update) the legs taken over from the crouch as low as it has them: up from there, or on down.</summary>
     private void LeanTakesLegs(nint who, Swaying t) {
         if(!On(who) || crouching.Level(who) > .001f || !crouching.SeenDown(who) || !Free(who) || !leanBodies.TryGetValue(who, out var body)) return;
-        if(around.TakeStance(who) is { } stance) {
-            var w = SmoothStep(Math.Clamp(stance.W, 0, 1));
-            var its = LeanCrouch(LeanLevelOf(who));
-            body.Bend = body.Bend with { Down = MathF.Max(body.Bend.Down, (stance.To.Kneel ? MathF.Max(its.Down, .41f) : MathF.Min(stance.To.Drop, LeanDown)) * w), Kneel = stance.To.Kneel ? w : body.Bend.Kneel };
+        if(around.TakeStance(who) is { Shown: true } stance) {
+            // APE may have sat the squat back, or already put some weight on the knees.
+            var shift = (stance.HaraShown - body.Base.Hips) / body.Base.Unit;
+            body.Bend = body.Bend with { Down = -shift.Y, Shift = new(shift.X, shift.Z), Kneel = stance.Transfer };
             body.Aims = body.Bend;
+            t.Pins = stance.Pins;
+            t.Low = 0;
             t.Weight = 1;
         }
         crouching.Forget(who);
@@ -188,7 +195,7 @@ internal sealed partial class StandingBody {
             var ankle = b.Model[side == 0 ? b.LeftFoot : b.RightFoot];
             return new(ankle.Position + (leg.Foot + Vector3.UnitY * leg.Rises) * b.Unit, Quaternion.Normalize(leg.Turns * ankle.Rotation), Swing: leg.Knee);
         }
-        return new(At(0), At(1), LeanOverFeet(body.Legs[0], body.Legs[1]));
+        return new(At(0), At(1), LeanOverFeet(body.Legs[0], body.Legs[1]), body.Legs[0].Any || body.Legs[1].Any);
     }
 
     /// <summary>One frame of a body that leans: what it's worked out from.</summary>
@@ -269,9 +276,10 @@ internal sealed partial class StandingBody {
             // (turned where they are: they go round with it on their spot - and the feet, on the floor, after them)
             var by = MathF.IEEERemainder(yaw - body.RootYaw, 360);
             if(MathF.Abs(by) > .01f) {
-                foreach(var foot in body.Feet) (foot.At, foot.From, foot.To) = (foot.At.Kept(by, true), foot.From.Kept(by, true), foot.To.Kept(by, true));
-                body.Goal = body.Goal.Kept(by, false);
-                body.Stands = body.Stands.Kept(by, true);
+                var pivot = body.Base.Pivot / body.Base.Unit;
+                foreach(var foot in body.Feet) (foot.At, foot.From, foot.To) = (foot.At.Kept(by, true, pivot), foot.From.Kept(by, true, pivot), foot.To.Kept(by, true, pivot));
+                body.Goal = body.Goal.Kept(by, false, pivot);
+                body.Stands = body.Stands.Kept(by, true, pivot);
                 body.TurnedAt = Environment.TickCount64;
                 body.Unwinds |= !held;
             }
@@ -399,7 +407,7 @@ internal sealed partial class StandingBody {
         var rest = MathF.IEEERemainder(body.Goal.Yaw - stays.At.Yaw, 360);
         // (well round first, on the spot more or less, then off: or the legs go through each other)
         var stride = LeanStride * Math.Clamp(1.5f - MathF.Abs(rest) / 90, .12f, 1);
-        goes.Go(new(length > stride ? stays.At.Step + way * (stride / length) : body.Goal.Step, MathF.IEEERemainder(stays.At.Yaw + Math.Clamp(rest, -55, 55), 360)));
+        goes.Go(new(length > stride ? stays.At.Step + way * (stride / length) : body.Goal.Step, MathF.IEEERemainder(stays.At.Yaw + Math.Clamp(rest, -55, 55), 360)), s.Scale * body.Base.Unit);
         body.Last = which;
     }
 
@@ -452,12 +460,21 @@ internal sealed partial class StandingBody {
         (body.Short[0], body.Short[1]) = (trial.Short.X, trial.Short.Y);
         var near = 1 - SmoothStep(Math.Clamp((body.ToGo - .04f) / .22f, 0, 1));
         var goal = default(LeanBend).Toward(trial.Bend, near) with { Down = trial.Bend.Down * (.45f + .55f * near) };
+        // Get down to the squat before putting weight on the knees. On the way up wait for
+        // the feet to take it back. APE eases both halves of the transfer from the same pins.
+        var transfer = body.Bend.Kneel;
+        var squat = MathF.Min(Crouching.SquatDrop, goal.Down);
+        var to = goal.Kneel > 0 && (transfer > 0 || body.Bend.Down >= squat - .02f) ? goal.Kneel : 0;
+        var pace = dt / (.65f * MathF.Max(1, s.Scale * body.Base.Unit));
+        transfer = Math.Clamp(to, transfer - pace, transfer + pace);
+        if(transfer > 0 && goal.Kneel == 0)
+            goal = goal with { Down = MathF.Max(goal.Down, MathF.Min(body.Bend.Down, Crouching.SquatDrop)), Shift = body.Bend.Shift };
         // (setting off gently: a straight leg's knee goes a long way for a little of it)
         // (a long way down or up again takes its time: the head went off with a jolt)
         var way = MathF.Max(MathF.Abs(goal.Down - body.Bend.Down), MathF.Max(MathF.Abs(goal.Over - body.Bend.Over) / 80, MathF.Abs(goal.Tilt - body.Bend.Tilt) / 45));
         var eases = 1 / (1 + 2.4f * way);
         body.Aims = body.Aims.Toward(goal, 1 - MathF.Exp(-dt * 9 * eases));
-        body.Bend = body.Bend.Toward(body.Aims, 1 - MathF.Exp(-dt * 13 * eases));
+        body.Bend = body.Bend.Toward(body.Aims, 1 - MathF.Exp(-dt * 13 * eases)) with { Kneel = transfer };
         if(goal.Next && body.Bend.Next && body.Aims.Next) body.Bend = body.Aims = default;
     }
 

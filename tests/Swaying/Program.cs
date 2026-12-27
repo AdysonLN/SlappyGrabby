@@ -55,9 +55,10 @@ internal static partial class Program {
             Check("as many as are written down", was.Length == now.Count, $"{now.Count}, {was.Length} in {name}");
         }
         if(args is ["write"]) return 0;
-        AtSurface(false, swayAfter: false);
+        AtSurface(false);
         AtSurface(false, swayAfter: false, both: true);
-        AtSurface(true, swayAfter: false);
+        AtSurface(true);
+        KneesBack();
         Who();
         SatDown();
         Leaves();
@@ -80,9 +81,12 @@ internal static partial class Program {
             var end = line.LastIndexOf(" | posed ", StringComparison.Ordinal) + " | posed ".Length;
             return line[..line.IndexOf(' ', end)];
         }
-        if(!line.StartsWith("drunk, crouched by hand, ", StringComparison.Ordinal)) return line;
+        if(!line.Contains(" | posed ") || line.Contains(" | posed none ") || line.Contains(" | posed 19 ")) return line;
         var parts = line.Split(' ');
         var at = parts.Length - Bones.Length;
+        // APE takes the knee's way from the animation and toes. Keep the checks on both ankles.
+        if(!line.StartsWith("drunk, crouched by hand, ", StringComparison.Ordinal))
+            return string.Join(" ", parts[..(at + 4)].Concat(parts[(at + 5)..]));
         var depth = float.Parse(parts[at].Split(',')[2], CultureInfo.InvariantCulture);
         for(var i = at; i < at + 4; i++) {
             var xyz = parts[i].Split(',');
@@ -150,7 +154,6 @@ internal static partial class Program {
             }
         }
         foreach(var level in new[] { 0f, .2f, .5f, .9f, 1.2f, 2f }) Says($"a crouch of {N(level)}", (Of("LeanCrouch", level)!, (float)Of("LeanNoBow", level)!));
-        foreach(var down in new[] { 0f, .05f, .2f, .5f }) Says($"the knees, {N(down)} down", (float)Of("LeanSpread", down)!);
         var stance = Headless.Kind("LeanStance")!;
         object At(float x, float z, float yaw) => Activator.CreateInstance(stance, new Vector2(x, z), yaw)!;
         foreach(var on in new[] { true, false }) foreach(var may in new[] { .3f, -.2f, -.9f }) Says($"stopped at {N(may)}{(on ? ", a hand on it" : "")}", Of("LeanStop", [At(.2f, .6f, 10), new Vector2(0, 1), may, on])!);
