@@ -168,6 +168,23 @@ internal static class Looking {
         Console.WriteLine($"     somebody looking leaves {most} bytes a frame");
         Check("somebody looking leaves little", most <= Bytes, $"{most} bytes, {Bytes} at most");
         HungShifts(her.Body);
+        HolderInCrowd();
+    }
+
+    private static unsafe void HolderInCrowd() {
+        var one = new One(Here + new Vector3(0, 1.5f, 1));
+        H.Put("phoneBodies.holders|phoneWeight", Her.Address, 1f);
+        var body = H.Call("HandBody", Her.Address);
+        var pose = Pointer.Box(one.Body.Pose, typeof(hkaPose*));
+        int Index(string name) => (int)H.Call("BoneIndex", body, pose, name)!;
+        int neck = Index("j_kubi"), head = Index("j_kao");
+        void Aim(float x) => H.Call("FaceLens", Her.Address, body, pose, neck, head, new Vector3(x, 1.5f, 1), Quaternion.Identity, new HashSet<int>(), 1f);
+
+        one.Go(Dt, also: () => Aim(1));
+        var before = one.Body.Faces("j_kao").X;
+        one.Go(Dt, also: () => Aim(-1));
+        var after = one.Body.Faces("j_kao").X;
+        Check("picked in the crowd, she still eases toward her own phone", after > 0 && after < before, (before, after));
     }
 
     private static unsafe void HungShifts(Figure body) {

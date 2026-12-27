@@ -84,7 +84,10 @@ internal sealed partial class PhonePoser {
         return found;
     }
 
-    internal void ForgetPhoneFace(nint who) => phoneFace.Remove(who);
+    internal void ForgetPhoneFace(nint who) {
+        // The crowd skips a holder every frame. Their own phone still needs the last turn.
+        if(!phoneBodies.InPhonePose(who)) phoneFace.Remove(who);
+    }
 
     /// <summary>The neck and the head turned, off the chest as it's been left, for the face to be square to the lens.</summary>
     internal unsafe void FaceLens(nint actor, Body body, hkaPose* pose, int neck, int head, Vector3 lens, Quaternion chest, HashSet<int> touched, float share = 1f) {
