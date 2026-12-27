@@ -146,7 +146,7 @@ public sealed partial class Plugin {
                 new("test copy", copyForTests.Lay),
                 new("actors", LayActors),
                 new("trace: lay", () => headWatch.Trace("lay")),
-                new("balloon", ApplyBalloons),               // (first: everything after poses the body where it's drawn)
+                new("balloon", balloons.ApplyBalloons),      // (first: everything after poses the body where it's drawn)
                 new("lineup: bodies", () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }),
                 new("dangle: penis", () => dangles.ApplyDangle(true, config, balloons)),
                 new("physics", StepAndApply),
@@ -291,7 +291,7 @@ public sealed partial class Plugin {
                 new("leash consent", consents.UpdateLeashConsent),
                 new("balloons off", companions.DespawnFloatedOff),
                 new("lead", () => {
-                    using(heldPlayers.Placing()) UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime);
+                    using(heldPlayers.Placing()) leading.UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime);
                 }),
                 new("tidy held", heldPlayers.TidyHeld),
                 new("floor to copies", companions.CopyFloorToCopies),
@@ -336,13 +336,13 @@ public sealed partial class Plugin {
                 // (it failed: nothing of a moment ago goes on steering you / holding your keys)
                 new("walk with pair", UpdateWalkWithPair, walker.Stop),
                 new("first person camera", walker.TurnFirstPersonCamera),
-                new("watching pairs", UpdateWatchers),
+                new("watching pairs", leading.UpdateWatchers),
                 new("target circle", targetCircle.Update),
                 new("C+ undo (draw)", UndoDeltas),
                 new("refresh hands", () => { DropGoneHolds(); RefreshHands(); }),
                 new("arm body", UpdateArmBody),
-                new("leash reach", UpdateLeashReach),
-                new("leash window", UpdateLeashWindow),
+                new("leash reach", leashReach.UpdateLeashReach),
+                new("leash window", leashCommands.UpdateLeashWindow),
                 new("rope grounds", UpdateRopeGrounds),
                 new("moans", UpdateMoans),
                 new("mouth sounds", mouthSounds.Update),
@@ -506,7 +506,7 @@ public sealed partial class Plugin {
         if(pressed.CumAim) CumAimCommand();
         if(pressed.Carry) carrying.CarryCommand();
         if(pressed.TailDrag) TailDragCommand();
-        if(pressed.Leash) LeashCommand(null);
+        if(pressed.Leash) leashCommands.LeashCommand(null);
         if(pressed.Hug) hugging.Start();
     }
 

@@ -275,6 +275,7 @@
   Art
   Assist
   AutoPairs
+  Balloons
   BallShapes
   BarSips
   Bartending
@@ -440,11 +441,18 @@
   KissBones
   Kissing
   Knots
+  Leading
   Lean
   Leaning
   LeanMath
+  Leashes
+  LeashLine
   LeashPoints
+  LeashReach
   LeashTune
+  LeashYanks
+  LedAnimation
+  LedOne
   LineUps
   Lips
   LiveLook
@@ -474,6 +482,7 @@
   OwnPoint
   OwnToys
   PairEmotes
+  PairHolds
   PairRoster
   PairSounds
   Part
@@ -689,6 +698,7 @@
   Voices
   VoiceTakes
   Walker
+  WalkHold
   WalkOrder
   WalkPace
   WantedHold
@@ -701,7 +711,6 @@
 4 Features, not yet:
   Actors.cs
   ArmAnswers.cs
-  Balloon.cs
   Climax.cs
   ClimaxCapture.cs
   ClimaxHeart.cs
@@ -737,15 +746,12 @@
   LeadWalk.cs
   LeanAgain.cs
   Leash.cs
-  LeashGPose.cs
   LeashNipple.cs
   LeashPets.cs
   LeashSkins.cs
   LeashSpot.cs
   LegHandle.cs
   MilkKey.cs
-  MountRelease.cs
-  PairBreak.cs
   PairEmotes.cs
   PairMove.cs
   PartialUndress.cs
@@ -843,6 +849,7 @@
   PropOffers
   PropWords
   KnotRows
+  LeashCommands
   Look
   PluginTip
   RemoteToyWindow
@@ -886,7 +893,6 @@
   IpcFields.cs
   IpcGpose.cs
   IpcLive.cs
-  LeashWindow.cs
   OptionsWindow.cs
   PhoneBarParts.cs
   PluginLinks.cs
@@ -988,6 +994,8 @@ plain data, handed from one to another:
   KeptPoint
   KeptStrand
   KissStance
+  LeashLine
+  LedOne
   MeasuredNeeds
   NpcLook
   OutBody
@@ -1007,6 +1015,7 @@ plain data, handed from one to another:
   WantedLeash
 plain data, kept by the one class it stands in, which nobody else sees:
   Carrying.CarryOne
+  Leading.Retake
   Shafts.SoftState
   StandIns.StandIn
   ToyRemote.RemoteSession

@@ -99,9 +99,9 @@ public sealed partial class Plugin {
                 case Verb.Hold: HoldCommand(); return;
                 case Verb.Yank: YankCommand(); return;
                 case Verb.Unleash: UnleashCommand(); return;
-                case Verb.Leash: LeashCommand(rest.Length == 0 ? null : rest); return;
+                case Verb.Leash: leashCommands.LeashCommand(rest.Length == 0 ? null : rest); return;
                 case Verb.Phone: PhoneCommand(); return;
-                case Verb.ChangePose: ChangePose(); return;
+                case Verb.ChangePose: leashCommands.ChangePose(); return;
                 case Verb.Carry: carrying.CarryCommand(); return;
                 case Verb.Tail: TailDragCommand(); return;
                 case Verb.Kiss: kissControls.Start(); return;
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
                 case Verb.KissTarget: kissControls.Timed(); return;
                 case Verb.Hug: hugging.Start(); return;
                 case Verb.GrabTits: ToggleGrabTits(); return;
-                case Verb.Balloon: BalloonCommand(); return;
+                case Verb.Balloon: leashCommands.BalloonCommand(); return;
                 case Verb.Carries: CarriesCommand(); return;
                 case Verb.Leashes: LeashesCommand(); return;
                 case Verb.Settings: optionsWindow.IsOpen = true; return;
@@ -247,7 +247,7 @@ public sealed partial class Plugin {
     }
 
     private void LeashesCommand() {
-        if(leashLines.Count > 0) leashWindow.Toggle();
+        if(leashes.Count > 0) leashCommands.ToggleWindow();
         else Say("[Slappy & Grabby] nobody's on your leash.");
     }
 

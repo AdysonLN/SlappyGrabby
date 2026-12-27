@@ -269,11 +269,11 @@ internal static class ConsentAnswers {
         var holder = Wire.Start();
         holder["syncUid"] = Uid;
         var actor = (nint)Headless.PairValue(Pair(holder, Wire.OtherUid), "Owner")!;
-        holder.Put("leashLines", Headless.New("LeashLine", ("Actor", actor), ("Side", 0), ("Slot", 0)),
+        holder.Put("leashLines|leashes.leashLines", Headless.New("LeashLine", ("Actor", actor), ("Side", 0), ("Slot", 0)),
             Headless.New("LeashLine", ("Actor", actor), ("Side", 0), ("Slot", 1), ("Crotch", true)),
             Headless.New("LeashLine", ("Actor", actor), ("Side", 1), ("Slot", 0), ("Balloon", true)));
         Wire.Hear(holder, Wire.OtherUid, state);
-        var mine = (IList)holder.Get("leashLines")!;
+        var mine = (IList)holder.Get("leashLines|leashes.leashLines")!;
         object? Visible(int i) => holder.Call("LeashVisible|LeashAcceptedBy", mine[i]);
         using var sent = JsonDocument.Parse(holder.Call("stateOut.Write", 0)!.ToString()!);
         for(var i = 0; i < 3; i++) {
@@ -299,11 +299,11 @@ internal static class ConsentAnswers {
         var plain = mine[0]!;
         Wire.Hear(holder, Wire.OtherUid, refusal);
         Expect(wrong, "0.1.1933 refusal takes all off", mine.Count, 0);
-        holder.Put("leashLines", plain);
+        holder.Put("leashLines|leashes.leashLines", plain);
         holder.Call("UpdateLeashConsent");
         Expect(wrong, "still refused next frame", mine.Count, 0);
         Wire.Hear(holder, Wire.OtherUid, """{"v":1,"h":[]}""");
-        holder.Put("leashLines", plain, Headless.New("LeashLine", ("Actor", actor), ("Slot", 1), ("Crotch", true)));
+        holder.Put("leashLines|leashes.leashLines", plain, Headless.New("LeashLine", ("Actor", actor), ("Slot", 1), ("Crotch", true)));
         Wire.Hear(holder, Wire.OtherUid, $$"""{"v":1,"h":[],"lk":["{{Uid}}"],"ln":["{{Uid}}"],"lx":[["{{Uid}}",0,1]]}""");
         Expect(wrong, "only the refused line comes off", mine.Count == 1 && mine[0] == plain, true);
         Wire.Hear(holder, Wire.OtherUid, refusal);   // (the refused line has gone, so lx has gone too)

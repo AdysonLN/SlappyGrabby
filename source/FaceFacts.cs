@@ -235,7 +235,7 @@ public sealed partial class Plugin {
             // (an emote on top - the upper body's, an expression's: not just idling)
             for(var slot = 1; slot < ids.Length; slot++) if(ids[slot] != 0) return false;
             if(sitting || ids[0] == 0) return true;
-            var key = TimelineKey(ids[0]);
+            var key = ledAnimation.TimelineKey(ids[0]);
             return key.Length == 0 || key.Contains("idle", StringComparison.OrdinalIgnoreCase) || key.Contains("pose", StringComparison.OrdinalIgnoreCase);
         } catch(Exception) { return false; }
     }
