@@ -314,6 +314,7 @@ internal static unsafe partial class Program {
         Slaps("an arm that's nearly straight", () => Some(.95f, .9999f), false, (_, by) => by < .1f);
         Hurt();
         Aims();
+        Meetings();
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
