@@ -85,14 +85,14 @@ public sealed partial class Plugin {
                 anyFree = true;
                 if(!TailDragReaches(self.Address, side, shown, along, out var at)) continue;
                 hold = HandHold.ForTail(side, shown, TailZone, at, hands[side]?.Weight ?? 0);
-                if(TargetFor(shown, TailZone, out var t)) {
+                if(handGrips.TargetFor(shown, TailZone, out var t)) {
                     hold.Part.OutwardWorld = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
                     hold.Part.UpWorld = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation));
                     hold.Part.Size = t.Size;
                 }
                 if(hands[side] is { } before) before.LetPartGo();
                 hands.Take(side, hold);
-                StartGrip(hold, at);
+                handGrips.StartGrip(hold, at);
                 hold.Grip.GripT = hold.Grip.StartT = along;
                 LooseGripFromPose(hold);
                 break;
@@ -191,8 +191,8 @@ public sealed partial class Plugin {
     /// the tail bends to meet the hand, so a bit out of reach is fine.</summary>
     private bool TailDragReaches(nint self, int side, nint actor, float along, out Vector3 at) {
         if(!LoosePointWorld(actor, ZoneDef.All[TailZone], along, out at, out var lineLength)) return false;
-        HandReaches(self, side, at, out var reach, out var distance);
+        handPlans.HandReaches(self, side, at, out var reach, out var distance);
         var takenAgain = reach * (1 + config.LetGoPast / 100f - 0.13f);
-        return reach > 0 && (distance - lineLength * along * 0.8f <= MathF.Min(reach + 0.06f, takenAgain) || distance <= MathF.Min(reach * GrabStretch + 0.06f, takenAgain));
+        return reach > 0 && (distance - lineLength * along * 0.8f <= MathF.Min(reach + 0.06f, takenAgain) || distance <= MathF.Min(reach * handPlans.GrabStretch + 0.06f, takenAgain));
     }
 }

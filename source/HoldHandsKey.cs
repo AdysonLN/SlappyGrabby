@@ -153,7 +153,7 @@ public sealed partial class Plugin {
         if(hands[mySide] is { Releasing: false } busy && busy.Actor != holdHandsWith) return;
         var hold = HandHold.TakeHand(mySide, holdHandsWith, theirAt);
         hands.Take(mySide, hold);
-        StartGrip(hold, hold.Part.SurfaceWorld);
+        handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
         Log.Trace("hold hands", "holding hands");
     }
 

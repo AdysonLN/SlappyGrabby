@@ -413,12 +413,15 @@
   HairFile
   HairStrands
   Hand
+  HandGrabs
+  HandGrips
   HandHold
   HandleGhost
   HandLife
   HandModes
   HandPlace
   HandPlaceArm
+  HandPlans
   HandPoser
   HandPreview
   HandPreviewPlan

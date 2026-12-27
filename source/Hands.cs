@@ -110,6 +110,46 @@ internal sealed partial class Holds {
         return null;
     }
 
+    internal bool AnyHand => ActingNow.Hands[0] != null || ActingNow.Hands[1] != null;
+
+    /// <summary>The first hand fingering that one's pussy (0) or butthole (1) - yours, a pair's, a GPose actor's.</summary>
+    internal HandHold? FingerHandOn(nint actor, int which) {
+        bool Is(HandHold? h) => h != null && !h.Releasing && !h.Away && h.Actor == actor && h.Finger && h.Grip.FingerWhich == which;
+        foreach(var hold in ActingNow.Hands) if(Is(hold)) return hold;
+        foreach(var remote in pairs)
+            foreach(var hold in remote.Hands) if(Is(hold)) return hold;
+        if(Others.Count > 0)
+            try {
+                foreach(var set in Others.Values)
+                    foreach(var hold in set) if(Is(hold)) return hold;
+            } catch(InvalidOperationException) { }
+        return null;
+    }
+
+    /// <summary>Any hand holding this part - yours or a paired player's.</summary>
+    internal HandHold? AnyHandOn(nint actor, int zone) {
+        // (never a fingering hand: it has the hole, not the part - a shaft there too is left as it is)
+        if(HandOn(ActingNow.Hands, actor, zone) is { } mine) return mine;
+        foreach(var remote in pairs)
+            foreach(var hold in remote.Hands)
+                if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
+        // (GPose: the other actors' hands too - the part they hold is held the same whoever's targeted)
+        if(Others.Count > 0)
+            try {
+                foreach(var set in Others.Values)
+                    foreach(var hold in set)
+                        if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
+            } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
+        return null;
+    }
+
+    /// <summary>A hand put aside holding this one's (see ParkedHandsTick).</summary>
+    internal bool ParkedOn(nint actor) {
+        var real = pairOfCopy(actor) is var r and not 0 ? r : actor;
+        foreach(var p in Parked) if(p != null && (p.Actor == actor || p.Actor == real || pairOfCopy(p.Actor) == real)) return true;
+        return false;
+    }
+
     /// <summary>Lets go of the hands held by the mouse (test holds stay; locked hands stay unless <paramref name="locked"/>; a hand DPS's stay,
     /// they're let go of as it ends).</summary>
     internal void ReleaseHands(Acting acting, bool handLock, bool tests = false, bool locked = false) {
@@ -343,6 +383,12 @@ internal struct ArmRun {
     internal float ToldWaited;            // ...(a pair's: seconds waited till it can be shown)
     internal Vector3 Meet;                // ...on the owner's other arm: how that comes to meet it, degrees (ArmMeet.cs), none: it doesn't - told with it
     internal Vector3? MeetNot;            // ...(yours: the spot no arm held it at even so)
+
+    // the hand distance: closer (-) or further (+) than the example pose, metres
+    internal const float HandCloser = -0.02f, HandFurther = 0.04f;   // 0 = just touching the skin
+    // (for now: the hand distance fixed at +0.1 cm - no wheel, no slider - to see how it does with just that)
+    internal const bool HandDistanceLocked = false;   // (a dev setting now: the slider in the dev / tuning windows - no wheel for it)
+    internal const float LockedHandDistance = 0.001f;
 
     internal readonly float Distance(Settings config) => HandDistanceLocked ? LockedHandDistance : float.IsNaN(Wheel) ? config.HandDistance : Wheel;
 
@@ -580,6 +626,49 @@ internal sealed unsafe partial class HandPoser {
         hold.Grip.FollowRel = Quaternion.Normalize(hipsBack * Quaternion.Normalize(rootTurn * handTurn));
     }
 
+    /// <summary>(The bone update, once every body's where it's going to be this frame) the hands fingering someone -
+    /// themselves, or another: posed with the rest of the hands, but the body they're in may have moved since (a mouth
+    /// bobbing or leaning to a DPS, a crouch) - each put back where it was posed against those hips, the arm bending to it.</summary>
+    internal void ApplyFingerFollow(Climaxes climaxes, Dictionary<string, RemotePlayer>.ValueCollection pairs) {
+        if(SelfActor() is { } self) FingerFollow(self.Address, holds.ActingNow.Hands, climaxes);
+        foreach(var remote in pairs)
+            if(remote.Owner != 0 && (remote.Hands[0] is { Finger: true } || remote.Hands[1] is { Finger: true }) && ObjectAlive(remote.Owner)) FingerFollow(remote.Owner, remote.Hands, climaxes);
+    }
+
+    private static void FingerFollow(nint actor, Holds.Slots set, Climaxes climaxes) {
+        for(var side = 0; side < 2 && side < set.Length; side++) {
+            if(set[side] is not { Finger: true, Releasing: false, Away: false } hold || hold.Grip.FollowFrame != renderFrame || hold.Weight < 0.99f) continue;
+            var pose = Pose(actor, out _);
+            if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
+            var herPose = hold.Actor == actor ? pose : Pose(hold.Actor, out _);
+            if(herPose == null || herPose->ModelInSync == 0 || !Root(hold.Actor, out var herAt, out var herTurn, out var herScale)) continue;
+            if(!Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_kosi"), out var hipsModel, out var hipsModelTurn)) continue;
+            var hipsTurn = Quaternion.Normalize(herTurn * hipsModelTurn);
+            var wantWorld = herAt + Vector3.Transform(hipsModel * herScale, herTurn) + Vector3.Transform(hold.Grip.FollowLocal, hipsTurn);
+            var toMine = Quaternion.Inverse(rootTurn);
+            var want = Vector3.Transform(wantWorld - rootAt, toMine) / rootScale;
+            var wantTurn = Quaternion.Normalize(toMine * hipsTurn * hold.Grip.FollowRel);
+            var body = HandBody(actor);
+            var s = SideName[side];
+            var upper = BoneIndex(body, pose, $"j_ude_a_{s}");
+            if(upper < 0 || !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wristNow, out _)) continue;
+            // (where it is already - or so far off something else is wrong: left)
+            var off = Vector3.Distance(wristNow, want);
+            // (a crouch or a kneel - theirs, or yours to a mouth - can take the hips half a metre or more: still followed)
+            if(!(off > 0.0003f) || off > 1.2f || !float.IsFinite(wantTurn.W)) continue;
+            var arm = Subtree(body, pose, upper);
+            var before = new hkQsTransformf[arm.Length];
+            for(var i = 0; i < arm.Length; i++) { var bone = BoneAt(pose, arm[i], hkaPose.PropagateOrNot.DontPropagate); if(bone != null) before[i] = *bone; }
+            climaxes.ReachLimb(body, pose, $"j_ude_a_{s}", $"j_ude_b_{s}", $"j_te_{s}", want, wantTurn);
+            // (the hands' own record of these bones kept true to what's drawn: a frozen pose is still put back right)
+            for(var i = 0; i < arm.Length; i++) {
+                var bone = BoneAt(pose, arm[i], hkaPose.PropagateOrNot.DontPropagate);
+                if(bone != null && body.Last.TryGetValue(arm[i], out var last) && last.Valid && SameBone(last.Result, before[i])) body.Last[arm[i]] = new Written { Valid = true, Base = last.Base, Result = *bone };
+            }
+            if(LoggingOn && renderFrame % 120 == 0 && off > 0.005f) Log.Trace("hands", $"fingering hand put back on the hips it's in: {off * 100f:0.0} cm off after the body moved (side {side})");
+        }
+    }
+
     /// <summary>Bends a finger: each joint turns toward the palm side by <paramref name="degrees"/>, carrying the rest.</summary>
     private static void Curl(Body body, PoseView pose, string[] joints, Vector3 palmNormal, float degrees, HashSet<int> touched) {
         if(MathF.Abs(degrees) < 0.01f) return;
@@ -711,94 +800,14 @@ internal sealed class HandModes(Settings config, Keys keys, Holds holds, Action 
     internal void ReleaseHands(bool tests = false, bool locked = false) => holds.ReleaseHands(holds.ActingNow, handLock, tests, locked);
 }
 
-// "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
-// just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
-// Everything is done on your own bones after the game has posed you, like the jiggles.
-public sealed partial class Plugin {
-    /// <summary>What a hand did last frame, for the debug overlay (world space).</summary>
-    internal struct HandDebug {
-        public bool Valid;
-        public Vector3 Shoulder, Elbow, Wrist, Target, Surface, PalmCentre, PalmNormal;
-        public float Reach, Distance;
-        public bool InReach;
-        public bool Tube;                           // the penis: the tube the fingers wrap
-        public Vector3 TubeAt, TubeDir;
-        public float TubeRadius;
-        public string TubeNote;
-        public string SkinInfo;
-        public Vector3[]? HandPoints, ContactPoints;
-        public Vector3[]? DrawnHand;                // the hand's skin points as posed by us and drawn (Customize+ too), world
-    }
+internal sealed class HandPlans(Settings config, Holds holds, HandPreviewPlan previewPlan, Func<int, bool> RpHandFull,
+    Func<nint, Vector3, int, Vector3> CrouchShown, HandPlans.Nearest LooseNearest, HandPlans.Point LoosePointWorld, Func<string, bool> FirstLoose) {
+    internal delegate bool Nearest(nint actor, ZoneDef zone, Vector3 fromWorld, out float t, out Vector3 atWorld);
+    internal delegate bool Point(nint actor, ZoneDef zone, float t, out Vector3 atWorld, out float length);
 
-    private readonly Holds holds;
-    private Holds.Slots hands => holds.ActingNow.Hands;
-    private readonly HandDebug[] handDebug = new HandDebug[2];
+    internal string MissWhy { get; private set; } = string.Empty;   // (the last time a hand didn't reach: why - for the log)
 
-    /// <summary>You, your GPose copy or target, or the actor whose hands are in use.</summary>
-    internal static IGameObject? SelfActor() => Acting.Current?.Actor ?? Presence.You(gposePuppet);
-
-    // the hand distance: closer (-) or further (+) than the example pose, metres
-    internal const float HandCloser = -0.02f, HandFurther = 0.04f;   // 0 = just touching the skin
-    // (for now: the hand distance fixed at +0.1 cm - no wheel, no slider - to see how it does with just that)
-    internal const bool HandDistanceLocked = false;   // (a dev setting now: the slider in the dev / tuning windows - no wheel for it)
-    internal const float LockedHandDistance = 0.001f;
-
-    private bool AnyHand => hands[0] != null || hands[1] != null;
-
-    // ---------------------------------------------------------------- starting / stopping (UI thread)
-
-    /// <summary>A grab in hand mode: your nearest hand (both with the group key) takes it, if they reach.
-    /// False = out of reach: use the normal mouse grab.</summary>
-    private string handsMissWhy = string.Empty;   // (the last time a hand didn't reach: why - for the log)
-
-    private bool TryStartHands(Target first, Target? second, int? onlySide = null, int clicked = -1, float reachFactor = 1f, SurfaceHit clickedHit = default) {
-        var self = SelfActor();
-        if(self == null || !TryPlanHands(self, first, second, onlySide, clicked, reachFactor, preview: false, out var plan)) return false;
-        var (pick, sides, looseAt) = plan;
-        for(var i = 0; i < pick.Count; i++) {
-            SlapImpacts.SlapLandsNow(hands[sides[i]]);
-            // hand lock: the hand moves on - the part it held (if another) springs back
-            // (holding someone's hand: not let go - put aside while this hand's busy, and taken again after: ParkedHandsTick)
-            if(hands[sides[i]] is { Releasing: false, Leash: false } holdingHand && ZoneDef.All[holdingHand.Zone].Kind == ZoneKind.Hand &&
-               holdingHand.Actor != self.Address && ZoneDef.All[pick[i].Zone].Kind != ZoneKind.Hand) {
-                holds.Park(sides[i], holdingHand);
-                Log.Trace("hands", $"holding hands: your {new OurText(SideName[sides[i]])} hand's put aside for a grab - taken again after");
-            }
-            else if(hands[sides[i]] is { } before && (before.Actor != pick[i].Actor || before.Zone != pick[i].Zone)) before.LetPartGo();
-            hands.Take(sides[i], NewPlannedHold(pick[i], sides[i], looseAt[i], clicked, i != 0, hands[sides[i]]?.Weight ?? 0, preview: false, clickedHit: clickedHit));
-        }
-        if(pick.Count == 1) handPreview.RememberHand(sides[0]);
-        return true;
-    }
-
-    private HandHold NewPlannedHold(Target target, int side, float along, int clicked, bool mirrored, float weight, bool preview,
-        HandHold? continuing = null, SurfaceHit clickedHit = default) {
-        var hold = HandHold.Planned(side, target, weight, continuing);
-        StartGrip(hold, target.Centre, preview, target.Lock);
-        if(!float.IsNaN(along)) {
-            hold.Grip.GripT = along;
-            LooseGripFromPose(hold);
-        }
-        // use the clicked skin point, mirrored for the second hand of a group grab
-        var spot = -1;
-        SkinCloud? cloud = null;
-        if(clicked >= 0 && Skin(target.Actor) is { } found && clicked < found.Vertices.Count) {
-            spot = mirrored ? MirroredVertex(found, clicked) : clicked;
-            if(spot >= 0) {
-                cloud = found;
-                var vertex = found.Vertices[spot];
-                if(vertex.Kind == ZoneKind.Penis && !float.IsNaN(vertex.T)) hold.Grip.GripT = Math.Clamp(vertex.T, HandPoser.GripMin, HandPoser.GripMax);
-            }
-        }
-        var hit = spot >= 0 && !mirrored ? clickedHit : default;   // (the mirrored hand's spot wasn't clicked: found from its point)
-        if(hold.Spot.ClickedVertex != spot || hold.Spot.ClickedCloud != cloud || hold.Spot.ClickedHit != hit) hold.Spot.AnchorWheel = float.NaN;
-        hold.Spot.ClickedVertex = spot;
-        hold.Spot.ClickedCloud = cloud;
-        hold.Spot.ClickedHit = hit;
-        return hold;
-    }
-
-    private bool TryPlanHands(IGameObject self, Target first, Target? second, int? onlySide, int clicked, float reachFactor,
+    internal bool TryPlanHands(IGameObject self, Target first, Target? second, int? onlySide, int clicked, float reachFactor,
         bool preview, out (List<Target> Targets, int[] Sides, float[] LooseAt) plan, bool anyReach = false, Stance? stance = null) {
         plan = default;
         var scratch = preview ? previewPlan.Start(second != null) : default;
@@ -851,11 +860,11 @@ public sealed partial class Plugin {
         // (one that's busy in a hand DPS takes hold of nobody: the normal grab, no other hand sent instead)
         for(var i = 0; i < pick.Count; i++)
             if(holds.DpsHasHand(self.Address, sides[i])) {
-                if(!preview) handsMissWhy = $"the {(sides[i] == 0 ? "left" : "right")} hand's busy in a hand DPS";
+                if(!preview) MissWhy = $"the {(sides[i] == 0 ? "left" : "right")} hand's busy in a hand DPS";
                 return false;
             }
         // (a hand that has something in it takes hold of nobody)
-        for(var i = 0; i < pick.Count; i++) if(propDoings.RpHandFull(sides[i])) return false;
+        for(var i = 0; i < pick.Count; i++) if(RpHandFull(sides[i])) return false;
         // Automatic selection and explicit fallback can resolve to the same arm.
         // Skip duplicate reach checks and IK only after applying all side overrides.
         if(preview && pick.Count == 1) {
@@ -887,7 +896,7 @@ public sealed partial class Plugin {
                 var takenAgain = looseReach * (1 + config.LetGoPast / 100f - 0.13f);
                 var fits = looseReach > 0 && (looseDistance - lineLength * nearT * 0.8f <= MathF.Min(looseReach + 0.06f, takenAgain) ||
                     reachFactor >= 1f && looseDistance <= MathF.Min(looseReach * GrabStretch + 0.06f, takenAgain));
-                if(!preview && looseSaid.Add($"hand {zoneDef.Name} {fits}"))
+                if(!preview && FirstLoose($"hand {zoneDef.Name} {fits}"))
                     Log.Trace("zones", $"{new OurText(zoneDef.Name)}: hand {(fits ? "reaches" : "doesn't reach")} it ({looseDistance:0.00} of {looseReach:0.00} - at {nearT:0.00} along)");
                 if(!fits && !anyReach) return false;
             }
@@ -897,10 +906,10 @@ public sealed partial class Plugin {
             // (holding hands: they meet halfway - checked as you go, like any hold)
             if(!float.IsNaN(looseAt[i])) continue;   // (checked above)
             if(ZoneDef.All[pick[i].Zone].Kind == ZoneKind.Hand) continue;
-            var aimAt = pick[i].Centre + outward * (0.03f + (HandDistanceLocked ? LockedHandDistance : config.HandDistance));
+            var aimAt = pick[i].Centre + outward * (0.03f + (ArmRun.HandDistanceLocked ? ArmRun.LockedHandDistance : config.HandDistance));
             var reaches = HandReaches(self.Address, sides[i], aimAt, out var armReach, out var armDistance, stance);
             // (why not, for the log: how far the shoulder is from it, the arm's reach, how much higher / lower it is)
-            if(!preview) handsMissWhy = $"{(sides[i] == 0 ? "left" : "right")} hand {armDistance:0.00} m from it, reaches {armReach * GrabStretch + 0.06f:0.00}, it's {aimAt.Y - ActorAt(self.Address).Y:0.00} m up from your feet";
+            if(!preview) MissWhy = $"{(sides[i] == 0 ? "left" : "right")} hand {armDistance:0.00} m from it, reaches {armReach * GrabStretch + 0.06f:0.00}, it's {aimAt.Y - ActorAt(self.Address).Y:0.00} m up from your feet";
             if(!reaches && !anyReach) return false;
             // (walking over to it: not at the very edge of reach - that much closer first)
             if(reachFactor < 1f && armDistance > (armReach + 0.06f) * reachFactor) return false;
@@ -911,10 +920,10 @@ public sealed partial class Plugin {
 
     /// <summary>Holding one of their hands and taking the other: your free hand takes it (whichever button) - both hands, face to face once you
     /// move. Else the hand it was.</summary>
-    private int HandForTheirs(nint self, Target t, int side) {
+    internal int HandForTheirs(nint self, Target t, int side) {
         if(ZoneDef.All[t.Zone].Kind == ZoneKind.Hand && t.Actor != self)
             for(var other = 0; other < 2; other++)
-                if(hands[other] is { Releasing: false } held && held.Actor == t.Actor && ZoneDef.All[held.Zone].Kind == ZoneKind.Hand && held.Zone != t.Zone) return 1 - other;
+                if(holds.ActingNow.Hands[other] is { Releasing: false } held && held.Actor == t.Actor && ZoneDef.All[held.Zone].Kind == ZoneKind.Hand && held.Zone != t.Zone) return 1 - other;
         return side;
     }
 
@@ -926,88 +935,68 @@ public sealed partial class Plugin {
         return ToSelfModel(self, t.Centre, out var local, stance) && local.X < 0 ? 1 : 0;
     }
 
-    /// <summary>Any hand holding this part - yours or a paired player's.</summary>
-    /// <summary>(The bone update, once every body's where it's going to be this frame) the hands fingering someone -
-    /// themselves, or another: posed with the rest of the hands, but the body they're in may have moved since (a mouth
-    /// bobbing or leaning to a DPS, a crouch) - each put back where it was posed against those hips, the arm bending to it.</summary>
-    private unsafe void ApplyFingerFollow() {
-        if(!config.Enabled) return;
-        if(SelfActor() is { } self) FingerFollow(self.Address, hands);
-        foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && (remote.Hands[0] is { Finger: true } || remote.Hands[1] is { Finger: true }) && ObjectAlive(remote.Owner)) FingerFollow(remote.Owner, remote.Hands);
+    internal static bool HandsGrab(ZoneDef def) => def.Kind is ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Skin or ZoneKind.Hand or ZoneKind.Penis
+        or ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair or ZoneKind.Balls;
+
+    /// <summary>Can that hand get its wrist near <paramref name="world"/>? (shoulder to point, against arm length)</summary>
+    internal bool HandReaches(nint actor, int side, Vector3 world, out float reach, out float distance, Stance? stance = null) {
+        reach = distance = 0;
+        var body = HandBody(actor);
+        var s = SideName[side];
+        if(!ModelPoint(actor, body, $"j_ude_a_{s}", out var shoulder) || !ModelPoint(actor, body, $"j_ude_b_{s}", out var elbow) ||
+            !ModelPoint(actor, body, $"j_te_{s}", out var wrist) || !ToSelfModel(actor, world, out var local, stance)) return false;
+        reach = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist);
+        distance = Vector3.Distance(shoulder, local);
+        // a little slack: the palm sits past the wrist - and as far past your arm's length as a held spot can get before
+        // the hand lets go (a hair less, so it doesn't take hold and let go straight away): grabbing reaches as far as holding
+        if(distance <= reach * GrabStretch + 0.06f) return true;
+        // (out of the arm's reach as you stand - but the legs take you to it: stepped in, crouched, down on the knees - KissLegs.cs;
+        // anything from the floor up to as high as the hand goes, not much more than half your height off)
+        if(!config.GrabCrouchOn || SelfRiding()) return false;
+        var size = shoulder.Y / 1.29f;
+        var flat = MathF.Sqrt(local.X * local.X + local.Z * local.Z);
+        return size > 0.1f && local.Y > -0.15f * size && local.Y < shoulder.Y + reach && flat <= reach * 0.9f + 0.35f * size;   // (bowed over, down on the knees: that much further forward - nobody's slid over to it)
     }
 
-    private unsafe void FingerFollow(nint actor, Holds.Slots set) {
-        for(var side = 0; side < 2 && side < set.Length; side++) {
-            if(set[side] is not { Finger: true, Releasing: false, Away: false } hold || hold.Grip.FollowFrame != renderFrame || hold.Weight < 0.99f) continue;
-            var pose = Pose(actor, out _);
-            if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return;
-            var herPose = hold.Actor == actor ? pose : Pose(hold.Actor, out _);
-            if(herPose == null || herPose->ModelInSync == 0 || !Root(hold.Actor, out var herAt, out var herTurn, out var herScale)) continue;
-            if(!Read(herPose, BoneIndex(HandBody(hold.Actor), herPose, "j_kosi"), out var hipsModel, out var hipsModelTurn)) continue;
-            var hipsTurn = Quaternion.Normalize(herTurn * hipsModelTurn);
-            var wantWorld = herAt + Vector3.Transform(hipsModel * herScale, herTurn) + Vector3.Transform(hold.Grip.FollowLocal, hipsTurn);
-            var toMine = Quaternion.Inverse(rootTurn);
-            var want = Vector3.Transform(wantWorld - rootAt, toMine) / rootScale;
-            var wantTurn = Quaternion.Normalize(toMine * hipsTurn * hold.Grip.FollowRel);
-            var body = HandBody(actor);
-            var s = SideName[side];
-            var upper = BoneIndex(body, pose, $"j_ude_a_{s}");
-            if(upper < 0 || !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wristNow, out _)) continue;
-            // (where it is already - or so far off something else is wrong: left)
-            var off = Vector3.Distance(wristNow, want);
-            // (a crouch or a kneel - theirs, or yours to a mouth - can take the hips half a metre or more: still followed)
-            if(!(off > 0.0003f) || off > 1.2f || !float.IsFinite(wantTurn.W)) continue;
-            var arm = Subtree(body, pose, upper);
-            var before = new hkQsTransformf[arm.Length];
-            for(var i = 0; i < arm.Length; i++) { var bone = BoneAt(pose, arm[i], hkaPose.PropagateOrNot.DontPropagate); if(bone != null) before[i] = *bone; }
-            climaxes.ReachLimb(body, pose, $"j_ude_a_{s}", $"j_ude_b_{s}", $"j_te_{s}", want, wantTurn);
-            // (the hands' own record of these bones kept true to what's drawn: a frozen pose is still put back right)
-            for(var i = 0; i < arm.Length; i++) {
-                var bone = BoneAt(pose, arm[i], hkaPose.PropagateOrNot.DontPropagate);
-                if(bone != null && body.Last.TryGetValue(arm[i], out var last) && last.Valid && SameBone(last.Result, before[i])) body.Last[arm[i]] = new Written { Valid = true, Base = last.Base, Result = *bone };
-            }
-            if(LoggingOn && renderFrame % 120 == 0 && off > 0.005f) Log.Trace("hands", $"fingering hand put back on the hips it's in: {off * 100f:0.0} cm off after the body moved (side {side})");
+    /// <summary>How far past your arm's length you can take hold (times its length): the let-go distance, a hair less.</summary>
+    internal float GrabStretch => 1 + MathF.Max(0, config.LetGoPast / 100f - 0.05f);
+}
+
+internal sealed class HandGrips(Settings config, GrabCircles grabCircles, TestToy testToy, HoleSpots holeSpots, PatHands patHands,
+    Func<Body, int, BoneSpring> SpringFor, HandGrips.FindFinger FingerSpot, Action<HandHold> LooseGripFromPose,
+    Func<nint, List<HairChain>> HairChains, Func<nint, string?> HairPicked, Action<nint, string> SetHair) {
+    internal delegate bool FindFinger(nint actor, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 up, int which);
+
+    internal HandHold NewPlannedHold(Target target, int side, float along, int clicked, bool mirrored, float weight, bool preview,
+        HandHold? continuing = null, SurfaceHit clickedHit = default) {
+        var hold = HandHold.Planned(side, target, weight, continuing);
+        StartGrip(hold, target.Centre, preview, target.Lock);
+        if(!float.IsNaN(along)) {
+            hold.Grip.GripT = along;
+            LooseGripFromPose(hold);
         }
+        // use the clicked skin point, mirrored for the second hand of a group grab
+        var spot = -1;
+        SkinCloud? cloud = null;
+        if(clicked >= 0 && Skin(target.Actor) is { } found && clicked < found.Vertices.Count) {
+            spot = mirrored ? MirroredVertex(found, clicked) : clicked;
+            if(spot >= 0) {
+                cloud = found;
+                var vertex = found.Vertices[spot];
+                if(vertex.Kind == ZoneKind.Penis && !float.IsNaN(vertex.T)) hold.Grip.GripT = Math.Clamp(vertex.T, HandPoser.GripMin, HandPoser.GripMax);
+            }
+        }
+        var hit = spot >= 0 && !mirrored ? clickedHit : default;   // (the mirrored hand's spot wasn't clicked: found from its point)
+        if(hold.Spot.ClickedVertex != spot || hold.Spot.ClickedCloud != cloud || hold.Spot.ClickedHit != hit) hold.Spot.AnchorWheel = float.NaN;
+        hold.Spot.ClickedVertex = spot;
+        hold.Spot.ClickedCloud = cloud;
+        hold.Spot.ClickedHit = hit;
+        return hold;
     }
-
-    /// <summary>The first hand fingering that one's pussy (0) or butthole (1) - yours, a pair's, a GPose actor's.</summary>
-    internal HandHold? FingerHandOn(nint actor, int which) {
-        bool Is(HandHold? h) => h != null && !h.Releasing && !h.Away && h.Actor == actor && h.Finger && h.Grip.FingerWhich == which;
-        foreach(var hold in hands) if(Is(hold)) return hold;
-        foreach(var remote in remotes.Values)
-            foreach(var hold in remote.Hands) if(Is(hold)) return hold;
-        if(holds.Others.Count > 0)
-            try {
-                foreach(var set in holds.Others.Values)
-                    foreach(var hold in set) if(Is(hold)) return hold;
-            } catch(InvalidOperationException) { }
-        return null;
-    }
-
-    private HandHold? AnyHandOn(nint actor, int zone) {
-        // (never a fingering hand: it has the hole, not the part - a shaft there too is left as it is)
-        if(HandOn(actor, zone) is { } mine) return mine;
-        foreach(var remote in remotes.Values)
-            foreach(var hold in remote.Hands)
-                if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
-        // (GPose: the other actors' hands too - the part they hold is held the same whoever's targeted)
-        if(holds.Others.Count > 0)
-            try {
-                foreach(var set in holds.Others.Values)
-                    foreach(var hold in set)
-                        if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
-            } catch(InvalidOperationException) { }   // (changed under us this frame: next frame)
-        return null;
-    }
-
-    /// <summary>The hand holding this part of this character, if one of yours is.</summary>
-    private HandHold? HandOn(nint actor, int zone, int preferSide) => holds.HandOn(hands, actor, zone, preferSide);
-    private HandHold? HandOn(nint actor, int zone) => holds.HandOn(hands, actor, zone);
 
     /// <summary>Moving the mouse while a hand holds the penis: along the shaft strokes (the hand slides), across it
     /// pulls the shaft with the hand.</summary>
-    private void DragGrip(HandHold hold, Target t, Vector2 mouse, Vector2 startMouse) {
+    internal void DragGrip(HandHold hold, Target t, Vector2 mouse, Vector2 startMouse) {
         const float step = 0.02f;
         var at3 = hold.Grip.GripPointWorld;
         if(!GameGui.WorldToScreen(at3, out var at) ||
@@ -1031,88 +1020,7 @@ public sealed partial class Plugin {
         spring.TurnTarget = turn;
     }
 
-    private void ParkedHandsTick() => holds.ParkedHandsTick(hands);
-
-    /// <summary>A hand put aside holding this one's (see ParkedHandsTick).</summary>
-    private bool ParkedOn(nint actor) {
-        var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
-        foreach(var p in holds.Parked) if(p != null && (p.Actor == actor || p.Actor == real || companions.PairOfCopy(p.Actor) == real)) return true;
-        return false;
-    }
-
-    /// <summary>Out of reach: the part springs back, its pull kept to put back.</summary>
-    private void LetPartGoForNow(HandHold hold) {
-        if(!bodies.TryGetValue(hold.Actor, out var body) || body.Springs[hold.Zone] is not { } spring) return;
-        hold.Part.KeptOffset = spring.OffsetTarget;
-        hold.Part.KeptTurn = spring.TurnTarget;
-        hold.Part.KeptBulge = spring.BulgeTarget;
-        spring.Held = false;
-        spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
-        spring.BulgeTarget = 0;
-    }
-
-    /// <summary>Back in reach: the part is held and pulled again as it was.</summary>
-    private void TakePartAgain(HandHold hold) {
-        var spring = SpringFor(BodyFor(hold.Actor), hold.Zone);
-        spring.Held = true;
-        spring.OffsetTarget = hold.Part.KeptOffset;
-        spring.TurnTarget = hold.Part.KeptTurn;
-        spring.BulgeTarget = hold.Part.KeptBulge;
-        // (a lock of hair: that one pulled again - the one this hand has)
-        if(hold.Wrap.HairLock != null && hold.Zone == HairZone) PickHair(hold.Actor, hold.Wrap.HairLock, hold);
-    }
-
-    /// <summary>The test hold from the Tuning window: a hand on one of your own parts, until let go.</summary>
-    internal void TestHold(int zone, int hand) {
-        var self = SelfActor();
-        if(self == null || !HandsGrab(ZoneDef.All[zone]) || !TargetFor(self.Address, zone, out var t)) return;
-        var side = hand switch { 1 => 0, 2 => 1, _ => HandFor(self.Address, t) };
-        // a left cheek / breast: always the left hand, a right one the right hand (the choice only counts for the penis)
-        var sideOfPart = GrabMath.SideOf(zone);
-        if(sideOfPart >= 0) side = sideOfPart;
-        hands.Take(side, HandHold.ForTest(side, self.Address, zone, t, hands[side]?.Weight ?? 0));
-        StartGrip(hands[side]!, t.Centre);
-        var spring = SpringFor(BodyFor(t.Actor), zone);
-        spring.Held = true;
-        spring.BulgeTarget = -spring.Zone.Squeeze * GrabMath.Strength(config) * config.GrabSqueeze;
-    }
-
-    /// <summary>The main window's x on a hand: that hand lets go - a hand DPS it's in over (else it'd take hold again), the
-    /// test toy put away or down to the other hand.</summary>
-    internal void EndHandFromUi(int side) {
-        if(side is < 0 or > 1 || hands[side] is not { } hold) return;
-        var me = SelfActor()?.Address ?? 0;
-        var which = side == 0 ? DpsLeftHand : DpsRightHand;
-        foreach(var (from, on, w, _) in scene.Dps) if(on == me && w == which) dpsCommands.DpsEnd(from, on, w);
-        if(testToy.Held(hold.Actor)) testToy.Drop(side);
-        holds.ForgetParked(side);
-        hold.LetGo(HandRelease.GrabEnded);
-    }
-
-    internal void TestRelease() {
-        foreach(var hold in hands) if(hold is { Test: true }) hold.LetGo(HandRelease.Test);
-    }
-
-    internal bool TestHolding => hands[0] is { Test: true, Releasing: false } || hands[1] is { Test: true, Releasing: false };
-
-    /// <summary>Every frame: where each held part is now (it moves with its animation).</summary>
-    private void RefreshHands() {
-        // (pairs' hands that aren't posed this frame - far off, off the screen: nothing looked up for them)
-        using(Time("refresh: pairs'"))
-            foreach(var remote in remotes.Values) {
-                if(remote.Hands[0] == null && remote.Hands[1] == null) continue;
-                if(remote.Owner != 0 && HandsDetail(remote.Owner, remote.Hands) >= 2) continue;
-                foreach(var hold in remote.Hands) RefreshHold(hold);
-            }
-        foreach(var hold in hands) {
-            // (slid onto a breast or the butt, and one of you is a Lalafell now: let go)
-            if(hold is { Releasing: false } && SlidOnto(hold) != ZoneKind.Skin && ObjectAlive(hold.Actor) && LalaGuard(hold.Actor)) hold.LetGo(HandRelease.Guard);
-            RefreshHold(hold);
-        }
-        RefreshGposeHands();
-    }
-
-    private void RefreshHold(HandHold? hold) {
+    internal void RefreshHold(HandHold? hold) {
         {
             if(hold == null || hold.Releasing) return;
             // (an ear / the tail / a lock of hair: its bones are ours while a hand has it - BendLooseChain holds it still and
@@ -1166,7 +1074,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A slap on the penis: from the side - the palm flat against the shaft, coming from your side of it.</summary>
-    private void SlapShaftSide(HandHold hold) {
+    internal void SlapShaftSide(HandHold hold) {
         if(!hold.Slap || ZoneDef.All[hold.Zone].Kind != ZoneKind.Penis || !hold.Grip.HasChain) return;
         var slapperAt = hold.Strike.Slapper;
         if(slapperAt == 0 && SelfActor() is { } me) slapperAt = me.Address;
@@ -1182,7 +1090,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A new hold: on the penis, the hand starts where it was grabbed (the circle's spot along the shaft).</summary>
-    private void StartGrip(HandHold hold, Vector3 grabbedAt, bool preview = false, string? hoverLock = null) {
+    internal void StartGrip(HandHold hold, Vector3 grabbedAt, bool preview = false, string? hoverLock = null) {
         if(hold.Finger) return;   // (fingering her: no shaft to find or measure)
         if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) {
             // an ear / the tail / a lock of hair: held a bit past its middle, like a rope
@@ -1191,10 +1099,10 @@ public sealed partial class Plugin {
             // the hand's out of reach and the lock has settled)
             if(hold.Zone == HairZone) {
                 var locks = HairChains(hold.Actor);
-                var requested = preview ? hoverLock : hairPicked.GetValueOrDefault(hold.Actor);
+                var requested = preview ? hoverLock : HairPicked(hold.Actor);
                 var key = requested != null && locks.Exists(c => c.Key == requested) ? requested : locks.Count > 0 ? locks[0].Key : null;
                 hold.Wrap.HairLock = key;
-                if(!preview && key != null) hairPicked[hold.Actor] = key;
+                if(!preview && key != null) SetHair(hold.Actor, key);
             }
             LooseGripFromPose(hold);
             if(!preview && config.SnapToSkin && SelfActor() is { } self) { RequestSkin(self.Address); RequestSurface(self.Address); }
@@ -1246,10 +1154,9 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>The penis's base and tip (the chain that shows: erect if there is one), for the hand to wrap round.</summary>
     /// <summary>The test toy's shaft for a hand that holds it: where along it the hand is, which way it runs there, its
     /// ends and length - as a body's own shaft gives them.</summary>
-    internal static void PropGrip(HandHold hold, PropShaft toy) {
+    private static void PropGrip(HandHold hold, PropShaft toy) {
         var points = new List<Vector3>(toy.Points);
         if(points.Count < 2) return;
         var total = 0f;
@@ -1267,6 +1174,7 @@ public sealed partial class Plugin {
         hold.Grip.HasChain = true;
     }
 
+    /// <summary>The penis's base and tip (the chain that shows: erect if there is one), for the hand to wrap round.</summary>
     private void ChainFor(HandHold hold) {
         hold.Grip.HasChain = false;
         if(testToy.ShaftOf(hold.Actor) is { } toy) { PropGrip(hold, toy); return; }
@@ -1287,13 +1195,10 @@ public sealed partial class Plugin {
         }
     }
 
-    internal static bool HandsGrab(ZoneDef def) => def.Kind is ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Skin or ZoneKind.Hand or ZoneKind.Penis
-        or ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair or ZoneKind.Balls;
-
     private readonly List<Target> scratch = new();
 
     /// <summary>One part's circle (centre, outward...) on a character, whatever the part toggles say.</summary>
-    private bool TargetFor(nint actor, int zone, out Target target) {
+    internal bool TargetFor(nint actor, int zone, out Target target) {
         target = default;
         if(!CameraPosition(out var camera)) return false;
         scratch.Clear();
@@ -1303,29 +1208,133 @@ public sealed partial class Plugin {
         foreach(var t in scratch) if(t.Zone == zone) { target = t; return true; }
         return false;
     }
+}
 
-    /// <summary>Can that hand get its wrist near <paramref name="world"/>? (shoulder to point, against arm length)</summary>
-    private bool HandReaches(nint actor, int side, Vector3 world, out float reach, out float distance, Stance? stance = null) {
-        reach = distance = 0;
-        var body = HandBody(actor);
-        var s = SideName[side];
-        if(!ModelPoint(actor, body, $"j_ude_a_{s}", out var shoulder) || !ModelPoint(actor, body, $"j_ude_b_{s}", out var elbow) ||
-            !ModelPoint(actor, body, $"j_te_{s}", out var wrist) || !ToSelfModel(actor, world, out var local, stance)) return false;
-        reach = Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, wrist);
-        distance = Vector3.Distance(shoulder, local);
-        // a little slack: the palm sits past the wrist - and as far past your arm's length as a held spot can get before
-        // the hand lets go (a hair less, so it doesn't take hold and let go straight away): grabbing reaches as far as holding
-        if(distance <= reach * GrabStretch + 0.06f) return true;
-        // (out of the arm's reach as you stand - but the legs take you to it: stepped in, crouched, down on the knees - KissLegs.cs;
-        // anything from the floor up to as high as the hand goes, not much more than half your height off)
-        if(!config.GrabCrouchOn || SelfRiding()) return false;
-        var size = shoulder.Y / 1.29f;
-        var flat = MathF.Sqrt(local.X * local.X + local.Z * local.Z);
-        return size > 0.1f && local.Y > -0.15f * size && local.Y < shoulder.Y + reach && flat <= reach * 0.9f + 0.35f * size;   // (bowed over, down on the knees: that much further forward - nobody's slid over to it)
+internal sealed class HandGrabs(Settings config, Holds holds, HandPlans plans, HandGrips grips, HandPreview handPreview,
+    Scene scene, TestToy testToy, Action<nint, nint, int> DpsEnd, Func<Body, int, BoneSpring> SpringFor) {
+    private Holds.Slots hands => holds.ActingNow.Hands;
+
+    /// <summary>A grab in hand mode: your nearest hand (both with the group key) takes it, if they reach.
+    /// False = out of reach: use the normal mouse grab.</summary>
+    internal bool TryStartHands(Target first, Target? second, int? onlySide = null, int clicked = -1, float reachFactor = 1f, SurfaceHit clickedHit = default) {
+        var self = SelfActor();
+        if(self == null || !plans.TryPlanHands(self, first, second, onlySide, clicked, reachFactor, preview: false, out var plan)) return false;
+        var (pick, sides, looseAt) = plan;
+        for(var i = 0; i < pick.Count; i++) {
+            SlapImpacts.SlapLandsNow(hands[sides[i]]);
+            // hand lock: the hand moves on - the part it held (if another) springs back
+            // (holding someone's hand: not let go - put aside while this hand's busy, and taken again after: ParkedHandsTick)
+            if(hands[sides[i]] is { Releasing: false, Leash: false } holdingHand && ZoneDef.All[holdingHand.Zone].Kind == ZoneKind.Hand &&
+               holdingHand.Actor != self.Address && ZoneDef.All[pick[i].Zone].Kind != ZoneKind.Hand) {
+                holds.Park(sides[i], holdingHand);
+                Log.Trace("hands", $"holding hands: your {new OurText(SideName[sides[i]])} hand's put aside for a grab - taken again after");
+            }
+            else if(hands[sides[i]] is { } before && (before.Actor != pick[i].Actor || before.Zone != pick[i].Zone)) before.LetPartGo();
+            hands.Take(sides[i], grips.NewPlannedHold(pick[i], sides[i], looseAt[i], clicked, i != 0, hands[sides[i]]?.Weight ?? 0, preview: false, clickedHit: clickedHit));
+        }
+        if(pick.Count == 1) handPreview.RememberHand(sides[0]);
+        return true;
     }
 
-    /// <summary>How far past your arm's length you can take hold (times its length): the let-go distance, a hair less.</summary>
-    private float GrabStretch => 1 + MathF.Max(0, config.LetGoPast / 100f - 0.05f);
+    /// <summary>The test hold from the Tuning window: a hand on one of your own parts, until let go.</summary>
+    internal void TestHold(int zone, int hand) {
+        var self = SelfActor();
+        if(self == null || !HandPlans.HandsGrab(ZoneDef.All[zone]) || !grips.TargetFor(self.Address, zone, out var t)) return;
+        var side = hand switch { 1 => 0, 2 => 1, _ => HandPlans.HandFor(self.Address, t) };
+        // a left cheek / breast: always the left hand, a right one the right hand (the choice only counts for the penis)
+        var sideOfPart = GrabMath.SideOf(zone);
+        if(sideOfPart >= 0) side = sideOfPart;
+        hands.Take(side, HandHold.ForTest(side, self.Address, zone, t, hands[side]?.Weight ?? 0));
+        grips.StartGrip(hands[side]!, t.Centre);
+        var spring = SpringFor(BodyFor(t.Actor), zone);
+        spring.Held = true;
+        spring.BulgeTarget = -spring.Zone.Squeeze * GrabMath.Strength(config) * config.GrabSqueeze;
+    }
+
+    /// <summary>The main window's x on a hand: that hand lets go - a hand DPS it's in over (else it'd take hold again), the
+    /// test toy put away or down to the other hand.</summary>
+    internal void EndHandFromUi(int side) {
+        if(side is < 0 or > 1 || hands[side] is not { } hold) return;
+        var me = SelfActor()?.Address ?? 0;
+        var which = side == 0 ? DpsLeftHand : DpsRightHand;
+        foreach(var (from, on, w, _) in scene.Dps) if(on == me && w == which) DpsEnd(from, on, w);
+        if(testToy.Held(hold.Actor)) testToy.Drop(side);
+        holds.ForgetParked(side);
+        hold.LetGo(HandRelease.GrabEnded);
+    }
+
+    internal void TestRelease() {
+        foreach(var hold in hands) if(hold is { Test: true }) hold.LetGo(HandRelease.Test);
+    }
+
+    internal bool TestHolding => hands[0] is { Test: true, Releasing: false } || hands[1] is { Test: true, Releasing: false };
+}
+
+// "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
+// just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
+// Everything is done on your own bones after the game has posed you, like the jiggles.
+public sealed partial class Plugin {
+    /// <summary>What a hand did last frame, for the debug overlay (world space).</summary>
+    internal struct HandDebug {
+        public bool Valid;
+        public Vector3 Shoulder, Elbow, Wrist, Target, Surface, PalmCentre, PalmNormal;
+        public float Reach, Distance;
+        public bool InReach;
+        public bool Tube;                           // the penis: the tube the fingers wrap
+        public Vector3 TubeAt, TubeDir;
+        public float TubeRadius;
+        public string TubeNote;
+        public string SkinInfo;
+        public Vector3[]? HandPoints, ContactPoints;
+        public Vector3[]? DrawnHand;                // the hand's skin points as posed by us and drawn (Customize+ too), world
+    }
+
+    private readonly Holds holds;
+    private Holds.Slots hands => holds.ActingNow.Hands;
+    private readonly HandDebug[] handDebug = new HandDebug[2];
+
+    /// <summary>You, your GPose copy or target, or the actor whose hands are in use.</summary>
+    internal static IGameObject? SelfActor() => Acting.Current?.Actor ?? Presence.You(gposePuppet);
+
+    /// <summary>Out of reach: the part springs back, its pull kept to put back.</summary>
+    private void LetPartGoForNow(HandHold hold) {
+        if(!bodies.TryGetValue(hold.Actor, out var body) || body.Springs[hold.Zone] is not { } spring) return;
+        hold.Part.KeptOffset = spring.OffsetTarget;
+        hold.Part.KeptTurn = spring.TurnTarget;
+        hold.Part.KeptBulge = spring.BulgeTarget;
+        spring.Held = false;
+        spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
+        spring.BulgeTarget = 0;
+    }
+
+    /// <summary>Back in reach: the part is held and pulled again as it was.</summary>
+    private void TakePartAgain(HandHold hold) {
+        var spring = SpringFor(BodyFor(hold.Actor), hold.Zone);
+        spring.Held = true;
+        spring.OffsetTarget = hold.Part.KeptOffset;
+        spring.TurnTarget = hold.Part.KeptTurn;
+        spring.BulgeTarget = hold.Part.KeptBulge;
+        // (a lock of hair: that one pulled again - the one this hand has)
+        if(hold.Wrap.HairLock != null && hold.Zone == HairZone) PickHair(hold.Actor, hold.Wrap.HairLock, hold);
+    }
+
+    /// <summary>Every frame: where each held part is now (it moves with its animation).</summary>
+    private void RefreshHands() {
+        // (pairs' hands that aren't posed this frame - far off, off the screen: nothing looked up for them)
+        using(Time("refresh: pairs'"))
+            foreach(var remote in remotes.Values) {
+                if(remote.Hands[0] == null && remote.Hands[1] == null) continue;
+                if(remote.Owner != 0 && HandsDetail(remote.Owner, remote.Hands) >= 2) continue;
+                foreach(var hold in remote.Hands) handGrips.RefreshHold(hold);
+            }
+        foreach(var hold in hands) {
+            // (slid onto a breast or the butt, and one of you is a Lalafell now: let go)
+            if(hold is { Releasing: false } && SlidOnto(hold) != ZoneKind.Skin && ObjectAlive(hold.Actor) && LalaGuard(hold.Actor)) hold.LetGo(HandRelease.Guard);
+            handGrips.RefreshHold(hold);
+        }
+        RefreshGposeHands();
+    }
+
     internal volatile bool selfTargeting;                           // (you have someone targeted - from the game's update)
 
     private const float HandsFullWithin = 8f;  // metres from the camera: nearer, hands are posed in full
@@ -1415,7 +1424,7 @@ public sealed partial class Plugin {
     private unsafe void ApplyHands() {
         for(var i = 0; i < 2; i++) handDebug[i].Valid = false;
         using var lent1 = Spare.List(out List<nint> followed);
-        if(AnyHand) {
+        if(holds.AnyHand) {
             var self = SelfActor();
             // (going into GPose, your copy there turns up some frames later: they're kept for it first - GposeSaveHands, in the UI after this)
             if(self == null) { if(Client.IsGPosing == wasGposing) hands.Clear(); }

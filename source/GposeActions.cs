@@ -55,7 +55,7 @@ public sealed partial class Plugin {
             var side = SideToward(from->Position, from->Rotation, to->Position);
             var hold = HandHold.TakeHand(side, receiver, (Vector3)to->Position);
             set.Take(side, hold);
-            StartGrip(hold, hold.Part.SurfaceWorld);
+            handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
         }
     }
 

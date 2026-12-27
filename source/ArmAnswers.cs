@@ -56,7 +56,7 @@ public sealed partial class Plugin {
 
     /// <summary>Before the first reach, leave room for the arms the hands will move later this frame.</summary>
     private void MarkWaitingArms() {
-        if(AnyHand && SelfActor() is { } me) Mark(me.Address, hands);
+        if(holds.AnyHand && SelfActor() is { } me) Mark(me.Address, hands);
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0 || remote.Hands[0] == null && remote.Hands[1] == null) continue;
             remote.Hands.PairDetail = HandsDetail(remote.Owner, remote.Hands);

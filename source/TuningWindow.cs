@@ -154,10 +154,10 @@ public sealed partial class Plugin {
                 ImGui.EndCombo();
             }
             ImGui.SameLine();
-            if(plugin.TestHolding) {
-                if(ImGui.Button("Let go")) plugin.TestRelease();
+            if(plugin.handGrabs.TestHolding) {
+                if(ImGui.Button("Let go")) plugin.handGrabs.TestRelease();
             } else if(ImGui.Button("Hold")) {
-                plugin.TestHold(testZone, testHand);
+                plugin.handGrabs.TestHold(testZone, testHand);
                 config.HandDebug = true;
             }
             if(ImGui.IsItemHovered()) PluginTip.Text("Puts a hand on that part of your own character until you let go.");
@@ -177,9 +177,9 @@ public sealed partial class Plugin {
             changed |= GripTune("Breast grip", config.TuneFor(ZoneKind.Breasts));
             changed |= GripTune("Butt grip", config.TuneFor(ZoneKind.Butt));
 
-            var cm = Plugin.HandDistanceLocked ? Plugin.LockedHandDistance * 100 : config.HandDistance * 100;
-            ImGui.BeginDisabled(Plugin.HandDistanceLocked);
-            if(Slider("Hand distance (cm)", ref cm, Plugin.HandCloser * 100, Plugin.HandFurther * 100, "%+.1f", "Closer (-) or further (+) than the example grip.")) { config.HandDistance = cm / 100; changed = true; }
+            var cm = ArmRun.HandDistanceLocked ? ArmRun.LockedHandDistance * 100 : config.HandDistance * 100;
+            ImGui.BeginDisabled(ArmRun.HandDistanceLocked);
+            if(Slider("Hand distance (cm)", ref cm, ArmRun.HandCloser * 100, ArmRun.HandFurther * 100, "%+.1f", "Closer (-) or further (+) than the example grip.")) { config.HandDistance = cm / 100; changed = true; }
             ImGui.EndDisabled();
             changed |= Slider("Finger curl (deg)", ref config.FingerCurl, -20f, 90f, "%.0f", "Per finger joint. Negative opens the hand.");
             changed |= Slider("Thumb curl (deg)", ref config.ThumbCurl, -45f, 90f, "%.0f", "Per thumb joint.");

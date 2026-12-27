@@ -41,7 +41,7 @@ internal sealed partial class Holds {
 public sealed partial class Plugin {
     /// <summary>...or one of yours that this press would send: nothing to walk over for.</summary>
     private bool DpsHasHandFor(Press p) => (SelfActor()?.Address ?? 0) is var me and not 0 &&
-        (p.Pair != null ? holds.DpsHasHand(me, 0) || holds.DpsHasHand(me, 1) : holds.DpsHasHand(me, HandForTheirs(me, p.Target, SlapSide(p.Button))));
+        (p.Pair != null ? holds.DpsHasHand(me, 0) || holds.DpsHasHand(me, 1) : holds.DpsHasHand(me, handPlans.HandForTheirs(me, p.Target, SlapSide(p.Button))));
     private readonly Dictionary<(nint On, int Side), double> handDpsPhase = ByAddress.Map<(nint On, int Side), double>(k => k.On);
     // (since when a hand's hold has been the wrong way for the body - fingering a shaft, stroking a pussy)
     private readonly Dictionary<(nint On, int Side), double> handDpsWrongSince = ByAddress.Map<(nint On, int Side), double>(k => k.On);
@@ -294,7 +294,7 @@ public sealed partial class Plugin {
                         }
                         outward = -inward;
                         size = 1;
-                    } else if(TargetFor(from, PenisZone, out var t)) {
+                    } else if(handGrips.TargetFor(from, PenisZone, out var t)) {
                         centre = t.Centre;
                         outward = Vector3.Normalize(Vector3.Transform(t.Outward, t.RootRotation));
                         up = Vector3.Normalize(Vector3.Transform(t.BodyUp, t.RootRotation));
@@ -305,7 +305,7 @@ public sealed partial class Plugin {
                     }
                     if(set[side] is { } before && !before.Releasing) before.LetGo(HandRelease.Replaced);
                     var hold = HandHold.ForDps(side, from, PenisZone, new(centre, outward, up, size), finger, pussy, anal);
-                    StartGrip(hold, centre);
+                    handGrips.StartGrip(hold, centre);
                     holds.TakeDps(set, key, from, hold);
                     // (the second hand on a shaft the first already strokes: a little behind it)
                     handDpsPhase[key] = holds.Dps.TryGetValue((on, 1 - side), out var first) && first.From == from && handDpsPhase.TryGetValue((on, 1 - side), out var firstAt) ? firstAt - (patHands.PatsOn(from) ? Math.PI : 0.9) : 0;   // (tapping: the hands take turns)
@@ -427,7 +427,7 @@ public sealed partial class Plugin {
             hold.Pat = !hold.Finger && from != toyActor && patHands.PatsFor(from, hold.Grip.PatMode);
             if(hold.Pat) {
                 if(patHands.PatLanded(key, hold.Grip.StrokePhase)) {
-                    if(TargetFor(from, PenisZone, out _)) shafts.PatHit(from, on, hold.Grip.StrokeAmount, hold.Grip.StrokeSpeed);
+                    if(handGrips.TargetFor(from, PenisZone, out _)) shafts.PatHit(from, on, hold.Grip.StrokeAmount, hold.Grip.StrokeSpeed);
                     tally.Stroke(from, on);
                 }
                 if(SpringFor(BodyFor(from), PenisZone) is { } patSpring) patSpring.Held = false;
@@ -469,7 +469,7 @@ public sealed partial class Plugin {
                 var moving = dt > 0 ? (grip - last.Grip) / dt : 0f;
                 var eased = last.Speed + (moving - last.Speed) * (1f - MathF.Exp(-dt * 4f));
                 // (as a grab pulls it: its spring chases the pull - up as the hand goes to the tip, down as it comes back)
-                if(spring != null && TargetFor(from, PenisZone, out var t)) {
+                if(spring != null && handGrips.TargetFor(from, PenisZone, out var t)) {
                     var dir = hold.Grip.ShaftDirWorld.LengthSquared() > 1e-6f ? Vector3.Normalize(hold.Grip.ShaftDirWorld) : Vector3.UnitZ;
                     var up = hold.Part.UpWorld - dir * Vector3.Dot(hold.Part.UpWorld, dir);
                     up = up.LengthSquared() > 1e-6f ? Vector3.Normalize(up) : Vector3.UnitY;

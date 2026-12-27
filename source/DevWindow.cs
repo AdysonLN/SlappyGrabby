@@ -742,9 +742,9 @@ public sealed partial class Plugin {
             if(ImGui.SliderInt("Slap / grab time", ref ms, 80, 500, "%d ms")) { config.ClickTime = ms / 1000f; changed = true; }
             if(ImGui.IsItemHovered()) PluginTip.Show(null, "Sets the threshold between a tap and a hold.", ("Slap", "Tap LMB"), ("Grab", "Hold LMB"));
             ImGui.SetNextItemWidth(Width);
-            var cm = Plugin.HandDistanceLocked ? Plugin.LockedHandDistance * 100 : config.HandDistance * 100;
-            ImGui.BeginDisabled(Plugin.HandDistanceLocked);
-            if(ImGui.SliderFloat("Hand distance", ref cm, Plugin.HandCloser * 100, Plugin.HandFurther * 100, "%+.1f cm")) { config.HandDistance = cm / 100; changed = true; }
+            var cm = ArmRun.HandDistanceLocked ? ArmRun.LockedHandDistance * 100 : config.HandDistance * 100;
+            ImGui.BeginDisabled(ArmRun.HandDistanceLocked);
+            if(ImGui.SliderFloat("Hand distance", ref cm, ArmRun.HandCloser * 100, ArmRun.HandFurther * 100, "%+.1f cm")) { config.HandDistance = cm / 100; changed = true; }
             ImGui.EndDisabled();
             ImGui.Spacing();
             if(UiToggle("Logging", ref config.DebugLog)) { LoggingOn = config.DebugLog; changed = true; }

@@ -131,7 +131,7 @@ public sealed partial class Plugin {
         if(Horizontal(theirAt - self.Position).Length() > 1.5f) { Say("[Slappy & Grabby] stand right by them to take their hand."); return; }
         var hold = HandHold.TakeHand(side, who, theirAt);
         hands.Take(side, hold);
-        StartGrip(hold, hold.Part.SurfaceWorld);
+        handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
         if(RemoteFor(who) is { } asked && !consents.HandsAgreed(asked)) Say($"[Slappy & Grabby] asked {NameOf(who)} to hold hands - waiting for them to accept.");
         Log.Trace("hands", $"holding hands ({new OurText(SideName[side])} hand) from the window");
     }
@@ -167,7 +167,7 @@ public sealed partial class Plugin {
             var was = old[1 - s]!;
             var hold = HandHold.RetakeHand(s, who, ZoneDef.HandZone(1 - s), was);
             hands.Take(s, hold);
-            StartGrip(hold, hold.Part.SurfaceWorld);
+            handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
             leading.SwapSide(who, s, now: true);
         }
         leading.StartSideSwap();
@@ -238,7 +238,7 @@ public sealed partial class Plugin {
             unsafe { theirAt = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)swapperReal)->Position; }
             var hold = HandHold.TakeHand(s, swapperReal, theirAt);
             hands.Take(s, hold);
-            StartGrip(hold, hold.Part.SurfaceWorld);
+            handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
             leading.SwapSide(swapperReal, s);
             leading.StartSideSwap();
             return;
@@ -251,7 +251,7 @@ public sealed partial class Plugin {
         var hold = HandHold.RetakeHand(to, was.Actor, ZoneDef.HandZone(1 - to), was);
         hands.Drop(from);
         hands.Take(to, hold);
-        StartGrip(hold, hold.Part.SurfaceWorld);
+        handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
         leading.SwapSide(was.Actor, to);
         leading.StartSideSwap();
     }

@@ -522,7 +522,7 @@ public sealed partial class Plugin {
         // (with hands too: the part follows the mouse and the hand follows the part - except the penis in a hand:
         // there the hand moves, strokes along it and pulls it about)
         if(press.Hands && PressHand(press) is { Grip.HasChain: true } gripHold)
-            DragGrip(gripHold, press.Target, mouse, press.StartMouse);
+            handGrips.DragGrip(gripHold, press.Target, mouse, press.StartMouse);
         else if(press.Target.Zone != ZoneDef.SkinZone) Drag(press, mouse, upDownMirror);   // (resting on the skin: nothing to pull)
     }
 
@@ -534,18 +534,18 @@ public sealed partial class Plugin {
         var t = p.Target;
         var zone = ZoneDef.All[t.Zone];
         if((p.Approaching || config.UseHands || zone.Kind == ZoneKind.Hand && IsPair(t.Actor)) &&
-            TryStartHands(t, p.Pair, p.Pair == null ? SlapSide(p.Button) : null, p.Vertex, reachFactor, p.Hit))
+            handGrabs.TryStartHands(t, p.Pair, p.Pair == null ? SlapSide(p.Button) : null, p.Vertex, reachFactor, p.Hit))
             return (GrabReach.Hold, string.Empty);
-        if(p.Approaching) return (DpsHasHandFor(p) ? GrabReach.Drag : GrabReach.Walk, handsMissWhy);
+        if(p.Approaching) return (DpsHasHandFor(p) ? GrabReach.Drag : GrabReach.Walk, handPlans.MissWhy);
 
         var acting = holds.ActingNow;
         if(acting.Self is { } why)
             Log.Trace("hands", $"no hand on {Who(t.Actor)}'s {new OurText(zone.Name)}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
-                $"movement hook {walker.IsOn}, hands grab it {HandsGrab(zone)}, riding {SelfRiding()}, " +
-                $"{FlatDistance(ActorAt(t.Actor), why.Position):0.0} m away - {handsMissWhy}");
+                $"movement hook {walker.IsOn}, hands grab it {HandPlans.HandsGrab(zone)}, riding {SelfRiding()}, " +
+                $"{FlatDistance(ActorAt(t.Actor), why.Position):0.0} m away - {handPlans.MissWhy}");
         var walk = !DpsHasHandFor(p) && config.UseHands && config.GrabApproach && walker.IsOn && acting.Self is { } approacher &&
-            t.Actor != approacher.Address && HandsGrab(zone) && !SelfRiding() && FlatDistance(ActorAt(t.Actor), approacher.Position) < 12f;
-        return (walk ? GrabReach.Walk : GrabReach.Drag, handsMissWhy);
+            t.Actor != approacher.Address && HandPlans.HandsGrab(zone) && !SelfRiding() && FlatDistance(ActorAt(t.Actor), approacher.Position) < 12f;
+        return (walk ? GrabReach.Walk : GrabReach.Drag, handPlans.MissWhy);
     }
 
     private void StartGrab(Press p) {
@@ -1022,7 +1022,7 @@ public sealed partial class Plugin {
 
     /// <summary>What was clicked, where that is by now: they may be walking.</summary>
     private Target SlapSpotNow(Target t, int vertex) =>
-        t.Lock == null && float.IsNaN(t.Along) && (t.Zone == ZoneDef.SkinZone ? SkinTarget(t.Actor, vertex, out var here) : TargetFor(t.Actor, t.Zone, out here)) ? here : t;
+        t.Lock == null && float.IsNaN(t.Along) && (t.Zone == ZoneDef.SkinZone ? SkinTarget(t.Actor, vertex, out var here) : handGrips.TargetFor(t.Actor, t.Zone, out here)) ? here : t;
 
     /// <summary>Not for somebody else's hands meanwhile (an actor's, yours again), nor with one that's grabbing now, has something in it, or has taken
     /// hold of what it didn't have at the click.</summary>
@@ -1290,7 +1290,7 @@ public sealed partial class Plugin {
         var (left, right) = (hands[0], hands[1]);
         SlapBack.SlapKeeps(left);
         SlapBack.SlapKeeps(right);
-        if(!TryStartHands(click.Target, click.Pair, side, click.Vertex, clickedHit: click.Hit)) return false;
+        if(!handGrabs.TryStartHands(click.Target, click.Pair, side, click.Vertex, clickedHit: click.Hit)) return false;
         var first = true;
         for(var s = 0; s < 2; s++) {
             var before = s == 0 ? left : right;
@@ -1301,7 +1301,7 @@ public sealed partial class Plugin {
             HandPoser.SlapAfter(swung, before);
             slapBack.SlapLeaves(s, before);
             if(first) { swung.Strike.SlapImpact = hit; first = false; }
-            SlapShaftSide(swung);
+            handGrips.SlapShaftSide(swung);
         }
         return !first;
     }

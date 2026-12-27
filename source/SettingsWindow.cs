@@ -959,7 +959,7 @@ public sealed partial class Plugin {
                 var part = h.Finger ? (h.Grip.FingerWhich == 1 ? "butthole" : "vagina") : zone.Name.ToLowerInvariant();
                 var what = h.Leash ? $"on {who}'s leash" : zone.Kind == ZoneKind.Hand ? $"holding {who}'s hand" : $"on {who}'s {part}";
                 if(NowRow(zone.Kind == ZoneKind.Hand ? FontAwesomeIcon.HandHoldingHeart : FontAwesomeIcon.HandPaper, h.Side == 0 ? "Left hand" : "Right hand", what, null, $"hand{h.Side}"))
-                    plugin.EndHandFromUi(h.Side);
+                    plugin.handGrabs.EndHandFromUi(h.Side);
             }
             return any;
         }

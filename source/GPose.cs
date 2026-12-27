@@ -407,7 +407,7 @@ public sealed partial class Plugin {
     }
 
     private void RefreshGposeHands() {
-        foreach(var set in holds.Others.Values) foreach(var hold in set) RefreshHold(hold);
+        foreach(var set in holds.Others.Values) foreach(var hold in set) handGrips.RefreshHold(hold);
     }
 
     // ---- export: the pose as it's drawn at the end of a frame (everything we did in it), every skeleton's bones by

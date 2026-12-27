@@ -323,7 +323,7 @@ public sealed partial class Plugin {
     private unsafe void UpdateReach(nint actor, BoneSpring driver, LooseSim sim, List<int> links,
         Dictionary<int, hkQsTransformf> starts, hkaPose* pose, float maxAngle, float dt, string[]? names) {
         var zone = Array.IndexOf(ZoneDef.All, driver.Zone);
-        var hold = zone >= 0 ? HandOn(actor, zone) : null;
+        var hold = zone >= 0 ? holds.HandOn(hands, actor, zone) : null;
         if(hold is { Weight: <= 0 }) hold = null;
         var key = (actor, driver.Zone.Name);
         // (a drag that's over: the mouse's - no hand keeping it, and the mouse let go; a pair's - no hand of theirs on it any
@@ -498,7 +498,7 @@ public sealed partial class Plugin {
         // (a hand on it holds it, the mouse's or not: a hand kept after the button's let go - locked, a tail you drag them by,
         // a pair's - left its own sway playing, and the hand chased it back and forth)
         var zoneIndex = Array.IndexOf(ZoneDef.All, driver.Zone);
-        var held = driver.Held || zoneIndex >= 0 && (HandOn(actor, zoneIndex) is { Weight: > 0 } || PairHandOn(actor, zoneIndex) is { Weight: > 0 });
+        var held = driver.Held || zoneIndex >= 0 && (holds.HandOn(hands, actor, zoneIndex) is { Weight: > 0 } || PairHandOn(actor, zoneIndex) is { Weight: > 0 });
         using var lentPinned = Spare.Map(out Dictionary<int, hkQsTransformf> into);
         var pinned = Pin(under, starts, into, pose, null, held, dt, ref sim.PinLocal, ref sim.PinWeight);
         foreach(var b in under) result[b] = pinned[b];

@@ -49,7 +49,7 @@ public sealed partial class Plugin {
             for(var z = 0; z < body.Springs.Length; z++) {
                 if(body.Springs[z] is not { } spring) continue;
                 if(dt > 0) {
-                    if(spring.Zone.Chains != null && AnyHandOn(actor, z) != null) {
+                    if(spring.Zone.Chains != null && holds.AnyHandOn(actor, z) != null) {
                         // a hand holds it: it goes where it's pulled, smoothly - no bounce (the hand would shake with it)
                         var ease = 1 - MathF.Exp(-dt * 12);
                         spring.Turn += (spring.TurnTarget - spring.Turn) * ease;
@@ -133,7 +133,7 @@ public sealed partial class Plugin {
         else if(GrabRules.ClampBend(ref driver.Turn, driver.BendDir, driver.BendUp)) driver.Spin *= 0.3f;
         var moving = !driver.Resting || driver.Held;
         // held in a hand: the shaft up to the hand follows the hand, the rest wiggles on past it
-        var grip = AnyHandOn(body.Actor, zone);
+        var grip = holds.AnyHandOn(body.Actor, zone);
         var gripBend = Vector3.Zero;   // the bend (axis * angle) the part up to the hand needs
         var gripLinks = 0f;            // how far along (in links) the hand is
         var chain0Length = chains[0].Length;

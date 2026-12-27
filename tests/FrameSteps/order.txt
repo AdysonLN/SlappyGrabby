@@ -71,7 +71,7 @@ Bones | remote clamps | () => { using var read = toyRemote.ReadRuns(buzzingOnly 
 Bones | pat kicks | shafts.ApplyPatKicks
 Bones | trace: jiggle | () => headWatch.Trace("jiggle")
 Bones | climax pose | () => { climaxes.ApplyReceiverClimax(); strokeFollow.LiftHeldShafts(climaxes); climaxes.PoseClimaxShafts(); }
-Bones | finger follow | ApplyFingerFollow
+Bones | finger follow | () => { if(config.Enabled) handPoser.ApplyFingerFollow(climaxes, remotes.Values); }
 Bones | stroke grips | () => strokeFollow.FollowStrokeGrips(climaxes)
 Bones | leash: tied | leashRopes.TieLeashes
 Bones | trace: finger-follow | () => headWatch.Trace("finger-follow")
@@ -183,7 +183,7 @@ UiOn | touch | UpdateTouchRefused
 UiOn | hold hands key | UpdateHoldHandsKey
 UiOn | hold pose | holdPoses.Tick
 UiOn | hold hands window | HoldHandsWindowTick
-UiOn | parked hands | ParkedHandsTick
+UiOn | parked hands | () => holds.ParkedHandsTick(hands)
 UiOn | slap back | slapBack.SlapBackTick
 UiOn | gpose | GposeTick
 UiOn | late hands | LateHandsTick

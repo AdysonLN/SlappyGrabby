@@ -206,7 +206,7 @@ public sealed partial class Plugin {
                 // Finish this frame's body motion and shaft lift before sampling any
                 // attachments. Both hands see the same final pose, including pulses.
                 new("climax pose", () => { climaxes.ApplyReceiverClimax(); strokeFollow.LiftHeldShafts(climaxes); climaxes.PoseClimaxShafts(); }),
-                new("finger follow", ApplyFingerFollow),
+                new("finger follow", () => { if(config.Enabled) handPoser.ApplyFingerFollow(climaxes, remotes.Values); }),
                 new("stroke grips", () => strokeFollow.FollowStrokeGrips(climaxes)),
                 new("leash: tied", leashRopes.TieLeashes),              // (last: the hands and collars as they've ended up)
                 new("trace: finger-follow", () => headWatch.Trace("finger-follow")),
@@ -333,7 +333,7 @@ public sealed partial class Plugin {
                 new("hold hands key", UpdateHoldHandsKey),
                 new("hold pose", holdPoses.Tick),
                 new("hold hands window", HoldHandsWindowTick),
-                new("parked hands", ParkedHandsTick),
+                new("parked hands", () => holds.ParkedHandsTick(hands)),
                 new("slap back", slapBack.SlapBackTick),
                 new("gpose", GposeTick),
                 new("late hands", LateHandsTick),

@@ -86,9 +86,10 @@ internal static class Program {
         // (yours on the same shaft)
         Fresh();
         Hands(grab = Hold(Left, "Penis"), stroking);
-        Check("both on the shaft: the mouse moves its own, whichever button", h.Call("HandOn", other.Address, Zone("Penis"), Left) == grab && h.Call("HandOn", other.Address, Zone("Penis"), Right) == grab);
+        var slots = h.Get("holds.handsOwn");
+        Check("both on the shaft: the mouse moves its own, whichever button", h.Call("holds.HandOn", slots, other.Address, Zone("Penis"), Left) == grab && h.Call("holds.HandOn", slots, other.Address, Zone("Penis"), Right) == grab);
         Hands(null, stroking);
-        Check("...the stroking one alone: none, though there's a hand on it", h.Call("HandOn", other.Address, Zone("Penis"), Right) == null && h.Call("HandOn", other.Address, Zone("Penis")) == stroking);
+        Check("...the stroking one alone: none, though there's a hand on it", h.Call("holds.HandOn", slots, other.Address, Zone("Penis"), Right) == null && h.Call("holds.HandOn", slots, other.Address, Zone("Penis")) == stroking);
     }
 
     private static void Lock() {
@@ -128,16 +129,12 @@ internal static class Program {
     }
 
     /// <summary>Whether these would be taken by hand, were they in reach.</summary>
-    private static bool Planned(object first, object? pair, int? side) {
-        object?[] asked = [me, first, pair, side, -1, 1f, false, null, true];
-        // (since step 4.4 how somebody stands is handed on too)
-        var takes = Headless.PluginType.GetMethods(Headless.Any).Single(m => m.Name == "TryPlanHands").GetParameters().Length;
-        return (bool)h.Call("TryPlanHands", takes > asked.Length ? [.. asked, null] : asked)!;
-    }
+    private static bool Planned(object first, object? pair, int? side) =>
+        (bool)h.Call("handPlans.TryPlanHands", me, first, pair, side, -1, 1f, false, null, true, null)!;
 
     private static void Taken() {
         Fresh();
-        Check("a press with the stroking hand's button: no hand, and it's said why", !Planned(On(), null, Right) && ((string)h.Get("handsMissWhy")!).Contains("right hand's busy in a hand DPS"), h.Get("handsMissWhy"));
+        Check("a press with the stroking hand's button: no hand, and it's said why", !Planned(On(), null, Right) && ((string)h.Get("handPlans.MissWhy")!).Contains("right hand's busy in a hand DPS"), h.Get("handPlans.MissWhy"));
         Check("...with the other: that hand", Planned(On(), null, Left));
         Check("...both cheeks: no hand", !Planned(On(), On(nth: 1), null));
         Check("...and the stroking hand's as it was", Stays && Hand(Left) == null);

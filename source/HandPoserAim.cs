@@ -624,7 +624,7 @@ internal sealed unsafe partial class HandPoser {
             // her pussy opened a little round them (HoleOpen.cs) - by the one hand in her, never as well as a DPS into it
             // (nor the test toy in your own: DpsProp.cs opens it then) - and only once they're really in her, as deep as
             // they are (last frame's: measured once posed, below)
-            if(old.FingersIn(hold) && old.FingerHandOn(hold.Actor, hold.Grip.FingerWhich) == hold && !old.HoleTaken(hold.Actor, hold.Grip.FingerWhich) && !(testToy.Working == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
+            if(old.FingersIn(hold) && holds.FingerHandOn(hold.Actor, hold.Grip.FingerWhich) == hold && !old.HoleTaken(hold.Actor, hold.Grip.FingerWhich) && !(testToy.Working == 0 && hold.Actor == (SelfActor()?.Address ?? 0)))
                 openHoles.Note(hold.Actor, hold.Grip.FingerWhich, MathF.Max(hold.Grip.FingerDepth, 0f), FingerOpen * SmoothStep(hold.Weight), 1f);
         }
     }
