@@ -41,7 +41,7 @@ internal sealed partial class Arms {
     /// <summary>One hand of yours held this way.</summary>
     private sealed class GraspHand(HandHold hold, ArmScene scene, int side) {
         private readonly ArmGrasp grasp = new(scene.Mine.Rigs[side]) { Regrip = true };
-        private readonly ToldGrasp words = new(hold.Finger);
+        private ToldGrasp words = new(hold.Finger);
         private bool back, there;
         private float lost;
         private int seen = -1;
@@ -52,6 +52,17 @@ internal sealed partial class Arms {
         public bool Shown => grasp.Driver.Shown.Reaches;
         public bool GoingPlain { get; private set; }
         public bool Missed(int through) => seen >= 0 && seen < through;
+
+        // A new hold while the arm is out. Release starts a fresh search but keeps the driver.
+        public void Take(HandHold next) {
+            grasp.Release();
+            Tube.Clear();
+            hold = next;
+            words = new(hold.Finger);   // (the last hold's words may still be going out)
+            back = there = GoingPlain = false;
+            lost = 0;
+            (hold.Arm.Grasp, hold.Arm.GraspTold) = (true, null);
+        }
 
         public void GoPlain() {
             GoingPlain = Shown;
@@ -105,8 +116,12 @@ internal sealed partial class Arms {
                 } else if(state == ArmState.Lost || state == ArmState.Searching && lost > 0) {
                     // APE keeps the same arm through the search after a loss.
                     lost += Math.Clamp(dt, 0f, 0.1f);
+                } else if(state == ArmState.Searching && Shown && hold.Arm.GraspTold == null) {
+                    // Give the new grip the usual wait, keeping the arm where it was, even halfway home.
+                    hold.Arm.GraspWaited += Math.Clamp(dt, 0f, 0.1f);
+                    dt = 0;
                 }
-                if(state == ArmState.Refused || lost > GraspLostFor) {
+                if(state == ArmState.Refused || lost > GraspLostFor || hold.Arm.GraspWaited > GraspWait) {
                     GoPlain();
                     GraspNot(hold, side, state == ArmState.Refused ? "no arm holds it" : "its arm can't follow");
                     return GoingPlain ? ArmProgress.Moving : ArmProgress.Home;
@@ -137,22 +152,29 @@ internal sealed partial class Arms {
     private const float GraspLostFor = 0.5f;                         // seconds a held arm that can't follow keeps its last pose before it goes the plain way
     private const int GraspFingers = 0b10;                           // the middle finger in, as the old pose has it
 
-    /// <summary>UI, after the hands have been chosen. The search and its driver belong to this hold alone.</summary>
+    /// <summary>UI, after the hands have been chosen. The driver stays with the hand across holds.</summary>
     internal void PrepareGrasp(int side, HandHold? hold, bool enabled) {
+        if(hold == null) { graspHands[side] = null; return; }
         var mine = graspHands[side];
-        if(mine?.Hold != hold) graspHands[side] = mine = null;
-        if(hold == null) return;
         // The bone update has run. If it skipped this arm, its last pose isn't the one on screen any more.
         if(mine != null && mine.Missed(renderFrame)) {
-            if(hold.Arm.Grasp == true) (hold.Arm.Grasp, hold.Arm.GraspTold, hold.Weight) = (null, null, 0);
+            if(mine.Hold == hold && hold.Arm.Grasp == true) (hold.Arm.Grasp, hold.Arm.GraspTold, hold.Weight) = (null, null, 0);
             graspHands[side] = mine = null;
         }
+        var canTake = (hold.Stroking || hold.Finger) && !hold.Slap && hold.Arm.Grasp != false;
+        var plain = !enabled || !canTake || hold.Pat;
+        if(plain && mine == null) return;
+        armScenes.TryGetValue(hold.Actor, out var scene);
+        if(mine != null && mine.Hold != hold) {
+            if(canTake && mine.Shown && (scene == null || scene.Mine == mine.Scene.Mine)) mine.Take(hold);
+            else graspHands[side] = mine = null;
+        }
         // The plain arm still needs the driver until the hand has gone over to it.
-        if(!enabled || hold.Arm.Grasp == false || !(hold.Stroking || hold.Finger) || hold.Pat || hold.Slap) {
-            if(mine?.Shown != true || armScenes.TryGetValue(hold.Actor, out var current) && current.Mine.Rig != mine.Scene.Mine.Rig) graspHands[side] = null;
+        if(plain) {
+            if(mine?.Shown != true || scene != null && scene.Mine.Rig != mine.Scene.Mine.Rig) graspHands[side] = null;
             return;
         }
-        if(hold.Releasing || !armScenes.TryGetValue(hold.Actor, out var scene) || mine?.Scene.Mine == scene.Mine) return;
+        if(hold.Releasing || scene == null || mine?.Scene.Mine == scene.Mine) return;
         graspHands[side] = new(hold, scene, side);
     }
 
@@ -293,7 +315,14 @@ internal sealed partial class Arms {
         public bool Missed => seen >= 0 && seen < renderFrame - 1;
         public bool Shown => driver.Shown.Reaches;
         public bool NeedsWay => !Shown && !off || driver.Request(out _, out _) != 0 ||
-            last != null && (hold.Releasing || hold.OwnerOut || last != hold.Arm.GraspTold);
+            (hold.Releasing || hold.OwnerOut ? last != null : !off && last != hold.Arm.GraspTold);
+
+        public void Take(HandHold next) {
+            hold = next;
+            Tube.Clear();
+            off = there = false;
+            last = null;   // (even the same words on another body are a change of grip)
+        }
 
         // There's no new-grip bit. A turn further than a held grasp can go between messages is for the driver
         // to go over to, as is a change of thumb. Small steps keep the held arm's own easing.

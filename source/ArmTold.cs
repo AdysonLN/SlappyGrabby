@@ -105,7 +105,7 @@ internal sealed partial class Arms {
     }
 
     private sealed class ToldSide(ArmRig rig) : ArmMoves(rig) {
-        public ToldGrip? Grasp;
+        public ToldGrip? Grasp { get; private set; }
         public HandHold? Hold;
         public ToldArm? Told;          // what it goes by...
         public float Left;             // ...the seconds it takes there still...
@@ -118,6 +118,11 @@ internal sealed partial class Arms {
         public bool Off;               // it's no arm here: they stand further apart, say
         public bool Came, Ahead;       // an arm was told of last frame; ...and it came while their body was on its way to a lean: it's for that body as it'll be then
         public int Frame = -10;
+
+        public void PrepareGrasp(HandHold hold) {
+            if(Grasp is not { } grip || grip.Missed) Grasp = new(hold, Rig);
+            else if(grip.Hold != hold) grip.Take(hold);
+        }
     }
 
     private readonly Dictionary<nint, ToldPerson> toldPeople = ByAddress.Map<ToldPerson>();
@@ -270,8 +275,7 @@ internal sealed partial class Arms {
         if(!person.Making.IsCompletedSuccessfully) return;
         for(var side = 0; side < 2; side++) {
             if(hands[side] is not { Arm.GraspTold: not null } hold) continue;
-            var arm = person.Making.Result.Sides[side];
-            if(arm.Grasp is not { } grip || grip.Hold != hold || grip.Missed) arm.Grasp = new(hold, arm.Rig);
+            person.Making.Result.Sides[side].PrepareGrasp(hold);
         }
     }
 
