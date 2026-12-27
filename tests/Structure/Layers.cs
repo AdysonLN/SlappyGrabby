@@ -21,6 +21,8 @@ internal sealed class Layers {
     /// <summary>Classes that only hold something for others: their fields may be open.</summary>
     public HashSet<string> Plain { get; } = [];
 
+    /// <summary>What layers.txt calls each layer.</summary>
+    public SortedDictionary<int, string> Names { get; } = [];
     /// <summary>The layer of a class or of a file of Plugin's. 0: nobody has said.</summary>
     public int Of(string owner) => of.GetValueOrDefault(owner);
 
@@ -34,6 +36,7 @@ internal sealed class Layers {
                 plain = line.StartsWith(PlainHead);
                 files = line.TrimEnd().EndsWith($"{NotYet}:");
                 layer = !plain && line.TrimEnd().EndsWith(':') && line[0] is >= '1' and <= '6' ? line[0] - '0' : 0;
+                if(layer > 0 && !files) read.Names[layer] = line.TrimEnd()[2..^1];
                 if(layer == 0 && !plain) read.wrong.Add(("a layer's line begins with its number and ends in \":\"", false, line));
                 continue;
             }

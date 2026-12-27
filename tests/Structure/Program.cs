@@ -14,8 +14,10 @@ namespace GrabbySlappy.Tests;
 //                                                             every constructor: when it gives a field a value twice, or uses one that has none yet,
 //                                                             the other suites: when one looks for a name that source hasn't got (othernames.txt: it isn't meant to),
 //                                                             against shape.txt: when a new file or class is too big, spread over files or named otherwise, or an old one grew,
-//                                                             and against solvers.txt: when a method works out how a body reaches, bends, looks or stands, which is APE's
+//                                                             against solvers.txt: when a method works out how a body reaches, bends, looks or stands, which is APE's,
+//                                                             and against docs/architecture/classes.md: when that isn't what "map" would write
 //   dotnet run --project tests/Structure -- plain             the same without a build, Dalamud or the submodules, but for two numbers that need the game's types
+//   dotnet run --project tests/Structure -- map               writes docs/architecture/classes.md: every class with its layer, its file and what it's for. No build needed
 //   dotnet run --project tests/Structure -- since <commit>    what was changed in the lists and in what's promised others since the branch left that commit: fails when a
 //                                                             number rose, an exception came without a reason or something promised is gone, and no commit says why (Since.cs)
 //   dotnet run --project tests/Structure -- lower             writes the numbers that fell into limits.txt and shape.txt, and takes off what's gone from shape.txt and solvers.txt
@@ -42,6 +44,7 @@ internal static class Program {
     private static int Main(string[] args) {
         var limits = Path.Combine(Here(), "limits.txt");
         var root = Path.GetFullPath(Path.Combine(Here(), "..", ".."));
+        var map = Path.Combine(root, "docs", "architecture", "classes.md");
         try {
             var layers = Layers.Read(File.ReadAllLines(Path.Combine(Here(), "layers.txt")));
             switch(args) {
@@ -57,16 +60,21 @@ internal static class Program {
                     Say(Keyed.Against(List("byaddress.txt"), Keyed.All(source)));
                     Say(Making.Against(source));
                     Say(Named.Against(source, Named.Suites(root), List("othernames.txt")));
-                    Say(Shape.Against(List("shape.txt"), Shape.All(source.Own, layers.Plain)));
+                    Say(Shape.Against(List("shape.txt"), Shapes(source.Own, layers)));
                     Say(Solvers.Against(List("solvers.txt"), Solvers.All(source.Own)));
+                    Say([Map.Against(File.Exists(map) ? File.ReadAllLines(map) : [], Map.Written(layers, Map.Classes(source.Own)))]);
                     if(args.Length > 0) Console.WriteLine($"     (not counted without the game's types: {string.Join(", ", Counter.NeedGame)})");
                     Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
                     return failed == 0 ? 0 : 1;
                 case ["lower"]:
                     var built = Counter.Source(root);
-                    File.WriteAllLines(limits, Counter.Lowered(File.ReadAllLines(limits), Counter.Count(built, layers).ToDictionary(c => c.Name, c => c.Total)));
-                    File.WriteAllLines(Path.Combine(Here(), "shape.txt"), Shape.Lowered(List("shape.txt"), Shape.All(built.Own, layers.Plain)));
-                    File.WriteAllLines(Path.Combine(Here(), "solvers.txt"), Solvers.Lowered(List("solvers.txt"), Solvers.All(built.Own)));
+                    Write(limits, Counter.Lowered(File.ReadAllLines(limits), Counter.Count(built, layers).ToDictionary(c => c.Name, c => c.Total)));
+                    Write(Path.Combine(Here(), "shape.txt"), Shape.Lowered(List("shape.txt"), Shapes(built.Own, layers)));
+                    Write(Path.Combine(Here(), "solvers.txt"), Solvers.Lowered(List("solvers.txt"), Solvers.All(built.Own)));
+                    return 0;
+                case ["map"]:
+                    Directory.CreateDirectory(Path.GetDirectoryName(map)!);
+                    Write(map, Map.Written(layers, Map.Classes(Counter.Trees(Moved.OnDisk(root)))));
                     return 0;
                 case ["since", var commit]:
                     foreach(var (what, ok, saw) in Since.Against(root, commit)) Check(what, ok, saw);
@@ -87,13 +95,21 @@ internal static class Program {
                 case ["moved", var commit]: return Moves(root, commit + "~1", commit);
                 case ["moved", var a, var b]: return Moves(root, a, b);
                 default:
-                    Console.Error.WriteLine("nothing, plain, since <commit>, lower, report, report <name>, keyed, solvers, solvers <commit or folder>, moved, moved <commit> or moved <a> <b>");
+                    Console.Error.WriteLine("nothing, plain, map, since <commit>, lower, report, report <name>, keyed, solvers, solvers <commit or folder>, moved, moved <commit> or moved <a> <b>");
                     return 2;
             }
         } catch(StructureException e) {
             Console.Error.WriteLine(e.Message);
             return 2;
         }
+    }
+
+    private static List<Shaped> Shapes(IReadOnlyList<(string Path, Microsoft.CodeAnalysis.SyntaxTree Tree)> files, Layers layers) => [.. Shape.All(files, layers.Plain), .. Map.Unsaid(files)];
+
+    /// <summary>A file's lines, ending as they did: git has them as Windows does or as the others do, by how it's set up.</summary>
+    private static void Write(string path, IReadOnlyList<string> lines) {
+        var end = File.Exists(path) && !File.ReadAllText(path).Contains("\r\n") ? "\n" : Environment.NewLine;
+        File.WriteAllText(path, string.Concat(lines.Select(l => l + end)));
     }
 
     private static int Shows(List<Solving> found) {
