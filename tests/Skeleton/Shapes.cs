@@ -52,6 +52,7 @@ internal static unsafe partial class Program {
 
     private static HashSet<int> PutShape(Place p, int side, float[] shape, object body) {
         var touched = new HashSet<int>();
+        Rig(p).GetType().GetMethod("PrepareArms", Headless.Any)!.Invoke(Rig(p), null);   // (APE knows the skeleton: in the game it does from the frame before)
         Call("handPoser.PoseSignFingers", body, Ptr(p), side, shape, touched);
         return touched;
     }

@@ -143,6 +143,7 @@
   DroolMesh
   FaceFitted
   FightSkeleton
+  FingerBones
   FingerShape
   FirstTouch
   FluidSlots
@@ -409,6 +410,7 @@
   GrabMesh
   Grips
   GripState
+  GripTable
   GripTables
   GripWork
   HairFalls
