@@ -188,7 +188,7 @@ internal static unsafe class Scenes {
             Headless.Set(pal, "PhoneSize", 1f);
         } else {
             h["phone.phoneCam"] = scene.Use switch { Use.Selfie => 0, Use.Back => 1, _ => 2 };
-            h["phoneUp"] = true;
+            h["phoneUse"] = "Mine";
             h["phone.phoneFovNow"] = scene.Fov;
             h["phoneShape.screen"] = scene.Screen;
             h["phoneCamera.pivotKnown"] = scene.Use != Use.Me;
@@ -206,7 +206,7 @@ internal static unsafe class Scenes {
             var half = t >= Lasts * .5f;
             if(half && scene.Also == "swap") h.Setting("PhoneRightHand", !scene.Right);
             if(half && scene.Also == "to stick") { h.Setting("PhoneStick", true); h.Setting("PhoneStickLength", .4f); }
-            if(half && scene.Also == "away") { if(pal != null) Headless.Set(pal, "PhoneUp", false); else h["phoneUp"] = false; }
+            if(half && scene.Also == "away") { if(pal != null) Headless.Set(pal, "PhoneUp", false); else h["phoneUse"] = "Away"; }
             Headless.Dll.GetType("GrabbySlappy.Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
             h.Call("BoneUpdate");
             h["lastDt"] = dt;
@@ -247,9 +247,6 @@ internal static unsafe class Scenes {
             }
             before = now;
             var poser = h.Its("phonePoser");
-            // (only builds from before arms.txt have this one)
-            if(Headless.Field(poser.GetType(), "ownArmAt") is { } arm && (long)arm.GetValue(poser)! != 0)
-                arm.SetValue(poser, System.Diagnostics.Stopwatch.GetTimestamp() - (long)(dt * System.Diagnostics.Stopwatch.Frequency));
             Do(standIns, "Begin");
             Do(poser, "ApplyPhones", standIns);
             if(h.Errors.FirstOrDefault(e => !e.Contains("[hook]")) is { } wrong) throw new InvalidOperationException($"{scene.Name}: {wrong}");
