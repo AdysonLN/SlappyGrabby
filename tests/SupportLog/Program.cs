@@ -292,13 +292,19 @@ internal static class Program {
         Check("an export: the header, then the sessions, the oldest first", text.StartsWith("header") && text.IndexOf("old 3") is > 0 and var a && text.IndexOf("old 4") is var b && b > a && text.IndexOf("pair 1 pair 2") > b);
         Check("... one of them, and nothing else gone", Directory.GetFiles(folder, "SlappyGrabby-log-*").Length == 1 && File.Exists(Path.Combine(folder, "something else.txt")));
         Check("marks are counted", log.Mark() == 1 && log.Mark() == 2);
-        Thread.Sleep(1100);   // (another second: another name)
+        var at = DateTime.Now.AddMinutes(1);
+        var previous = FormattableString.Invariant($"session-{at:yyyy-MM-dd_HH-mm-ss}_{Environment.ProcessId}.log");
+        File.WriteAllText(Path.Combine(folder, previous), "before reload\n");
         log.LoggedOut = true;
-        var second = log.NewSession("second");
+        var second = log.NewSession("second", at);
         Check("another character: another file, people numbered anew, marks too", !log.LoggedOut && second == log.File && log.Named("pair", "b") == "pair 1" && log.Mark() == 1);
+        var third = log.NewSession("third", at);
         log.Line(SupportLog.Kind.Detail, null, "the last line", 2);
         log.Dispose();
-        Check("unloaded: what's waiting is written", ReadShared(Path.Combine(folder, second)).Contains("the last line") && Logs(folder).Length == 3);
+        Check("sessions in the same second keep separate files in order", Logs(folder).Select(Path.GetFileName).SequenceEqual([previous, second, third])
+            && ReadShared(Path.Combine(folder, previous)) == "before reload\n" && ReadShared(Path.Combine(folder, second)).StartsWith("second\n")
+            && ReadShared(Path.Combine(folder, third)).StartsWith("third\n"));
+        Check("unloaded: what's waiting is written", ReadShared(Path.Combine(folder, third)).Contains("the last line") && Logs(folder).Length == 3);
         var file = Path.Combine(top, "a file");
         File.WriteAllText(file, "");
         using var nowhere = new SupportLog(file, "x");
