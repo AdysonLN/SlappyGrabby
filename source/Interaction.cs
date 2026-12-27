@@ -392,7 +392,7 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
 
     private void UpdateGrabPress(Vector2 mouse, double now, bool upDownMirror) {
         // (your other hand slid along something meanwhile: what this one holds stays as it's pulled)
-        if(press != null && mouseOwner.Dragging == MouseOwner.Kind.Lean) {
+        if(press != null && mouseOwner.Drags(MouseOwner.Kind.Lean)) {
             if(ImGui.GetIO().MouseDelta is var slid && slid != Vector2.Zero) press.StartMouse += slid;
             press.LeanMouse = mouse;
         }
@@ -1023,7 +1023,7 @@ internal sealed partial class Grabbing {
 
     /// <summary>The mouse is your other hand's, sliding along a table or a wall - or hasn't moved since: the hand resting on skin stays where it is.</summary>
     private bool LeanHeldStill(Press p, Vector2 mouse) {
-        if(mouseOwner.Dragging == MouseOwner.Kind.Lean) return true;
+        if(mouseOwner.Drags(MouseOwner.Kind.Lean)) return true;
         if(p.LeanMouse is not { } stood) return false;
         if(Vector2.Distance(stood, mouse) <= 2 * uiScale()) return true;
         p.LeanMouse = null;

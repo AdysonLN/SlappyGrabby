@@ -346,6 +346,22 @@ internal static class Program {
         mouse.TryTakeByHand(holding, 0);
         mouse.HandButtons(false, true);
         Check("a free elbow uses its own hand's button", Over(holding) && mouse.Dragging == null);
+
+        var slides = lean with { Side = 0 };
+        var swung = holding with { Side = 1 };
+        Check("one hand slides, the other button takes an elbow", mouse.TryTakeByHand(slides, 0) && mouse.TryTakeByHand(swung, 1) && mouse.Owns(slides) && mouse.Owns(swung));
+        Check("...each of them known by its kind", mouse.Drags(lean.Kind) && mouse.Drags(holding.Kind) && mouse.Side(lean.Kind) == 0 && mouse.Side(holding.Kind) == 1);
+        Check("...and nothing more beside them", !mouse.TryTake(sign) && !mouse.TryTakeByHand(slides with { Side = 1 }, 1) && !mouse.Allows(sign) && !mouse.Right);
+        mouse.HandButtons(true, false);
+        Check("the elbow let go of: the other hand slides on", Over(swung) && mouse.Owns(slides) && !mouse.Drags(holding.Kind));
+        Check("a second hand's slide has to wait for the first", !mouse.TryTakeByHand(slides with { Side = 1 }, 1));
+        mouse.TryTakeByHand(swung, 1);
+        mouse.HandButtons(false, true);
+        Check("the slide let go of: the elbow stays in hand", Over(slides) && mouse.Owns(swung) && mouse.ByHand);
+        mouse.TryTakeByHand(slides, 0);
+        mouse.Clear();
+        Check("both at once let go of: each of them said", Over(slides, swung) && mouse.Dragging == null && !mouse.ByHand);
+        Check("a handle keeps the hands' buttons out", mouse.TryTake(sign) && !mouse.TryTakeByHand(swung, 1));
     }
 
     private static int Main() {
