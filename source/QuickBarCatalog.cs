@@ -4,80 +4,72 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using SlappyProps;
+using static GrabbySlappy.QuickCatalog;
 using QuickTile = GrabbySlappy.MainTiles.Tile;
 
 namespace GrabbySlappy;
 
-// Everything the Quick Action Bar can hold, read from the lists there are already: the main window's buttons, the props, the
-// signs, the faces, the DPS spots. One added to any of those can go on the bar - nothing to do here.
-public sealed partial class Plugin {
-    private QuickSource[]? quickSources;
-    private QuickSource[] QuickSources => quickSources ??= new[] {
-        QuickTiles("Together", FontAwesomeIcon.UserFriends, Look.Coral, Look.CoralLit, quickTiles.Together),
-        QuickTiles("Fun", FontAwesomeIcon.Gamepad, Look.Teal, Look.TealLit, quickTiles.Fun),
-        QuickTiles("Character", FontAwesomeIcon.UserCircle, Look.Violet, Look.VioletLit, quickTiles.Character),
-        new QuickSource("Props", FontAwesomeIcon.GlassMartiniAlt, Look.Violet, QuickProps, QuickPropFind),
-        new QuickSource("Signs", FontAwesomeIcon.HandPaper, Look.Violet, QuickSigns, QuickSignFind),
-        new QuickSource("Faces", FontAwesomeIcon.Smile, Look.Violet, QuickFaces, QuickFaceFind),
-        new QuickSource("DPS", FontAwesomeIcon.Fire, Look.Amber, QuickDps, QuickDpsFind),
-    };
+/// <summary>Everything the Quick Action Bar can hold: a list each feature adds its buttons to (in Plugin). It knows none of them: what's in a
+/// group, how it is and what it does is the group's own. Those there are now, below, read the lists there are already: the main window's buttons,
+/// the props, the signs, the faces, the DPS spots. One added to any of those can go on the bar - nothing to do here.</summary>
+internal sealed class QuickCatalog {
+    private readonly Dictionary<string, (QuickSource Source, QuickAction Action)?> found = new();
+    private double foundAt = double.NegativeInfinity;
 
-    // ---------------------------------------------------------------- by id
+    /// <summary>The groups, in the picker's order.</summary>
+    internal QuickSource[] Sources { get; private set; } = Array.Empty<QuickSource>();
 
-    private readonly Dictionary<string, QuickAction?> quickFound = new();
-    private double quickFoundAt = double.NegativeInfinity;
+    internal void Add(params QuickSource[] more) => Sources = [.. Sources, .. more];
 
     /// <summary>What an id does. Null: nobody's, or not for you (now).</summary>
-    private QuickAction? QuickFind(string id) {
+    internal QuickAction? Find(string id) {
         // (looked for again once a second, found or not: favourites come and go, DPS is turned off, you're someone else)
         var now = ImGui.GetTime();
-        if(now - quickFoundAt > 1) { quickFound.Clear(); quickFoundAt = now; }
-        if(quickFound.TryGetValue(id, out var found)) return found;
-        foreach(var source in QuickSources) if((found = source.Find(id)) != null) break;
-        return quickFound[id] = found;
+        if(now - foundAt > 1) { found.Clear(); foundAt = now; }
+        if(!found.TryGetValue(id, out var one)) {
+            foreach(var source in Sources) if(source.Find(id) is { } action) { one = (source, action); break; }
+            found[id] = one;
+        }
+        one?.Source.Glance?.Look();
+        return one?.Action;
+    }
+
+    /// <summary>One of an action's doings done - and how things are is looked at again right after.</summary>
+    internal void Do(Action doing) {
+        foreach(var source in Sources) source.Glance?.Again();
+        doing();
+    }
+
+    /// <summary>What to call it - one that isn't there (any more, or on this character) too: by its id.</summary>
+    internal string Label(string id) {
+        if(Find(id) is { } action) return action.Label;
+        foreach(var source in Sources) if(source.NameOf?.Invoke(id) is { } name) return name;
+        return id[(id.IndexOf(':') + 1)..];
     }
 
     internal static string? QuickRest(string id, string prefix) => id.StartsWith(prefix, StringComparison.Ordinal) ? id[prefix.Length..] : null;
 
-    private static readonly QuickNow QuickOff = new(QuickState.Unavailable, "Slappy is switched off.");
+    internal static readonly QuickNow QuickOff = new(QuickState.Unavailable, "Slappy is switched off.");
+}
 
-    // ---------------------------------------------------------------- how things are (what costs something to ask: ten times a second)
+/// <summary>The main window's buttons: a group for each of its rows.</summary>
+internal sealed class QuickTiles(Settings config, MainTiles tiles) {
+    private readonly QuickGlance glance = new(tiles.Refresh);
 
-    private double quickSeenAt = double.NegativeInfinity;
-    private readonly MainTiles quickTiles;
-    private readonly bool[] quickDpsLit = new bool[DpsNames.Length * 2], quickDpsAsked = new bool[DpsNames.Length * 2];
-    private bool quickHandFree;
+    internal QuickSource[] Sources => [
+        Row("Together", FontAwesomeIcon.UserFriends, Look.Coral, Look.CoralLit, tiles.Together),
+        Row("Fun", FontAwesomeIcon.Gamepad, Look.Teal, Look.TealLit, tiles.Fun),
+        Row("Character", FontAwesomeIcon.UserCircle, Look.Violet, Look.VioletLit, tiles.Character),
+    ];
 
-    private void QuickLook() {
-        var now = ImGui.GetTime();
-        if(now - quickSeenAt < .1) return;
-        quickSeenAt = now;
-        quickTiles.Refresh();
-        quickHandFree = SelfActor() is { } me && QuickFreeHand(me.Address) >= 0;
-        for(var i = 0; i < quickDpsLit.Length; i++) quickDpsLit[i] = config.DpsOn && (i % 2 == 1 ? dps.ReceivingIn(i / 2) : dps.GivingIn(i / 2));
-        // (asked, and not on yet: a click now takes it back)
-        Array.Clear(quickDpsAsked);
-        for(var i = 0; i < dps.Count; i++) {
-            var mine = dps.RequestAt(i);
-            if(mine.Hole * 2 + 1 < quickDpsAsked.Length) quickDpsAsked[mine.Hole * 2 + (mine.Bottom ? 1 : 0)] = true;
-        }
-    }
-
-    /// <summary>Something's been pressed: looked at again right after.</summary>
-    private void QuickLookAgain() => quickSeenAt = double.NegativeInfinity;
-
-    // ---------------------------------------------------------------- the main window's buttons
-
-    private QuickSource QuickTiles(string name, FontAwesomeIcon icon, Vector4 accent, Vector4 fill, IReadOnlyList<QuickTile> row) {
-        return new QuickSource(name, icon, accent, All, id => QuickRest(id, "main:") is { } tile && Seen(tile) is { } t ? Make(t) : null);
+    private QuickSource Row(string name, FontAwesomeIcon icon, Vector4 accent, Vector4 fill, IReadOnlyList<QuickTile> row) {
+        return new QuickSource(name, icon, accent, All, id => QuickRest(id, "main:") is { } tile && Seen(tile) is { } t ? Make(t) : null) { Glance = glance };
 
         IEnumerable<QuickAction> All() {
-            QuickLook();
             foreach(var t in row) yield return Make(t);
         }
 
         QuickTile? Seen(string id) {
-            QuickLook();
             for(var i = 0; i < row.Count; i++) if(row[i].Id == id) return row[i];
             return null;
         }
@@ -85,22 +77,29 @@ public sealed partial class Plugin {
         QuickAction Make(QuickTile tile) {
             var id = tile.Id;
             return new QuickAction("main:" + id, tile.Label, tile.Icon, accent, fill, () => {
-                if(!mainConfig.Enabled) return QuickOff;
+                if(!config.Enabled) return QuickOff;
                 if(Seen(id) is not { } t) return new(QuickState.Unavailable);
                 var (waiting, missing) = t.Now();
                 return new(waiting ? QuickState.Waiting : t.Lit ? QuickState.On : missing ? QuickState.NeedsTarget : QuickState.Idle);
             }, () => {
                 if(Seen(id) is not { } t) return;
-                QuickLookAgain();
                 t.Do();
-            }) { Tip = tile.Tip, Key = () => tile.Combo(config), OnTarget = tile.OnTarget,
-                Other = id == "phone" ? phoneSnap.Take : null, OtherName = id == "phone" ? () => phone.IsOut && !phoneSnap.Taking ? "Take photo" : null : null };
+            }) { Tip = tile.Tip, Key = () => tile.Combo(config), OnTarget = tile.OnTarget, Other = tile.Other, OtherName = tile.OtherName };
         }
     }
+}
 
-    // ---------------------------------------------------------------- props
+/// <summary>The props: held, used and put away.</summary>
+internal sealed class QuickProps(Settings config, PropPack propPack, Props props, PropDoings propDoings, PropWaits propWaits, Holds holds, DevKey devKey,
+    BallGame ballGame, PlacedProps placedProps) {
+    private bool quickHandFree;
 
-    private IEnumerable<QuickAction> QuickProps() {
+    internal QuickSource Source => new("Props", FontAwesomeIcon.GlassMartiniAlt, Look.Violet, QuickPropsAll, QuickPropFind) {
+        Glance = new(() => quickHandFree = SelfActor() is { } me && QuickFreeHand(me.Address) >= 0),
+        NameOf = id => QuickRest(id, "prop:") is { } type ? RpName(type) : null,
+    };
+
+    private IEnumerable<QuickAction> QuickPropsAll() {
         foreach(var (_, _, icon, props) in RpGroups)
             foreach(var (type, name) in props)
                 if(!RpDevOnly(type) || devKey.IsDev()) yield return QuickProp(type, name, icon);
@@ -118,7 +117,7 @@ public sealed partial class Plugin {
         new("prop:" + type, type == "rp_rocks" ? name + " glass" : name /* (its bottle has the same name) */, QuickPropIcon(type) is { } use ? RpUse(use).Icon : group, Look.Violet, Look.VioletLit, () => QuickPropNow(type), () => QuickPropPress(type)) {
             Letter = name[..1],
             PressName = () => QuickPropPressName(type),
-            Stop = () => { if(SelfActor() is { } me && QuickHeld(me.Address, type) is { } item) { QuickLookAgain(); props.LetGo(item.P.Id); } },
+            Stop = () => { if(SelfActor() is { } me && QuickHeld(me.Address, type) is { } item) props.LetGo(item.P.Id); },
             StopName = "Put away",
             Other = () => QuickPropOtherPress(type),
             OtherName = () => QuickPropOther(type)?.Name,
@@ -143,16 +142,18 @@ public sealed partial class Plugin {
         return best;
     }
 
+    /// <summary>Put up on the ground, not held (a hoop, a dart board): no hand needed.</summary>
+    private bool QuickStands(string type) => propPack.Rigs?.TryGetValue(type, out var rig) == true && PropScene.Fixture(rig.Kind);
+
     private int QuickFreeHand(nint me) => propDoings.FreeHand(me, 1) ? 1 : propDoings.FreeHand(me, 0) ? 0 : -1;
 
     private QuickNow QuickPropNow(string type) {
-        if(!mainConfig.Enabled) return QuickOff;
+        if(!config.Enabled) return QuickOff;
         // (the first look starts them loading, as opening their window does - and again a while after that failed)
         if(!propPack.Ready()) return new(QuickState.Unavailable, propPack.Problem.Length > 0 ? "The props couldn't be loaded." : "Getting the props ready...");
         if(SelfActor() is not { } me) return new(QuickState.Unavailable);
         if(QuickHeld(me.Address, type) != null) return new(QuickState.On);
-        QuickLook();
-        return quickHandFree ? default : new(QuickState.Unavailable, "Both hands are full.");
+        return quickHandFree || QuickStands(type) ? default : new(QuickState.Unavailable, "Both hands are full.");
     }
 
     /// <summary>What a prop's mostly for: what a click on its bubble does. Null: nothing - an empty glass, the camera (only to be held).</summary>
@@ -169,9 +170,8 @@ public sealed partial class Plugin {
 
     private void QuickPropPress(string type) {
         if(!propPack.Ready() || SelfActor() is not { } me) return;
-        QuickLookAgain();
         propDoings.Say(string.Empty);
-        if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) ballGame.RpSetUp(type);
+        if(QuickStands(type)) ballGame.RpSetUp(type);
         else if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
         else if(QuickFreeHand(me.Address) is var hand and >= 0) {
             // (out of a pack, if there's a hand for one - not one that's holding someone)
@@ -235,15 +235,17 @@ public sealed partial class Plugin {
 
     private void QuickPropOtherPress(string type) {
         if(QuickPropOther(type) is not { } other) return;
-        QuickLookAgain();
         propDoings.Say(string.Empty);
         other.Do();
         if(propDoings.Said.Length > 0) Say("[Slappy & Grabby] " + propDoings.Said);
     }
+}
 
-    // ---------------------------------------------------------------- signs
+/// <summary>The hand signs: made with both hands, or with the one the phone leaves free.</summary>
+internal sealed class QuickSigns(Settings config, Phone phone, PhoneFaces phoneFaces, SignSelection signSelection, PairEmotes pairEmotes, Signs signs) {
+    internal QuickSource Source => new("Signs", FontAwesomeIcon.HandPaper, Look.Violet, QuickSignsAll, QuickSignFind);
 
-    private IEnumerable<QuickAction> QuickSigns() {
+    private IEnumerable<QuickAction> QuickSignsAll() {
         for(var i = 1; i < GestureNames.Length; i++) if(QuickSignThere((Gesture)i)) yield return QuickSign((Gesture)i);
     }
 
@@ -256,7 +258,7 @@ public sealed partial class Plugin {
 
     private QuickAction QuickSign(Gesture kind) =>
         new("sign:" + kind, GestureNames[(int)kind], SignIcon(kind), Look.Violet, Look.VioletLit, () => {
-            if(!mainConfig.Enabled) return QuickOff;
+            if(!config.Enabled) return QuickOff;
             if(phone.IsOut && !PhoneGesture(kind)) return new(QuickState.Unavailable, "It takes both hands - put the phone away first.");
             return new(QuickSignUp == kind ? QuickState.On : QuickState.Idle);
         }, () => QuickSignPress(kind)) { PressName = () => QuickSignUp == kind ? "Lower hands" : "Make the sign" };
@@ -275,10 +277,13 @@ public sealed partial class Plugin {
         signSelection.Raise(other ? new(next, was.Sides, was.Animate, Face: was.Face, Tongue: was.Tongue)
             : new(next, was.Sides, was.Animate, was.Height, was.Width, was.Reach, was.Tilt, was.Face, was.Tongue));
     }
+}
 
-    // ---------------------------------------------------------------- faces
+/// <summary>The faces you wear: your saved ones and the expressions.</summary>
+internal sealed class QuickFaces(Settings config, Phone phone, PhoneFaces phoneFaces, WornFace wornFace, HeldFaces heldFaces, Action Save) {
+    internal QuickSource Source => new("Faces", FontAwesomeIcon.Smile, Look.Violet, QuickFacesAll, QuickFaceFind);
 
-    private IEnumerable<QuickAction> QuickFaces() {
+    private IEnumerable<QuickAction> QuickFacesAll() {
         foreach(var pick in wornFace.Picks()) {
             if(pick.Saved is { } fav) yield return QuickFavorite(fav);
             else if(IdleLookFor(pick.Id) is { } look) yield return QuickFace(pick.Id, look);
@@ -291,7 +296,7 @@ public sealed partial class Plugin {
     }
 
     private IdleFacePreset? QuickFavoriteNamed(string name) {
-        if(mainConfig.IdleFaceFavorites is { } favorites) foreach(var fav in favorites) if(fav.Name == name) return fav;
+        if(config.IdleFaceFavorites is { } favorites) foreach(var fav in favorites) if(fav.Name == name) return fav;
         return null;
     }
 
@@ -302,10 +307,10 @@ public sealed partial class Plugin {
         // (a favourite with the same expression in it: that's what's on, not this)
         bool Worn() => !QuickFaceHidden && wornFace.Pick() == new FacePick(id);
         return new QuickAction($"face:{id}", look.Style.Name, look.Icon, Look.Violet, Look.VioletLit,
-            () => !mainConfig.Enabled ? QuickOff : new(Worn() ? QuickState.On : QuickState.Idle),
+            () => !config.Enabled ? QuickOff : new(Worn() ? QuickState.On : QuickState.Idle),
             () => {
                 // (combined with another mouth: that goes too, or taking it off would leave half a face)
-                if(Worn()) { if(!phone.IsOut) mainConfig.IdleFaceMouth = 0; QuickWear(new(0)); }
+                if(Worn()) { if(!phone.IsOut) config.IdleFaceMouth = 0; QuickWear(new(0)); }
                 else QuickWear(new(id));
             }) { PressName = () => Worn() ? "Take off" : "Wear" };
     }
@@ -315,14 +320,14 @@ public sealed partial class Plugin {
         var name = fav.Name;
         bool Worn() => !QuickFaceHidden && QuickFavoriteNamed(name) is { } one && wornFace.Is(one);
         return new QuickAction("facefav:" + name, name, FavoriteIcon(fav), Look.Violet, Look.VioletLit,
-            () => !mainConfig.Enabled ? QuickOff : QuickFavoriteNamed(name) == null ? new(QuickState.Unavailable, "That favorite was deleted.") : new(Worn() ? QuickState.On : QuickState.Idle),
+            () => !config.Enabled ? QuickOff : QuickFavoriteNamed(name) == null ? new(QuickState.Unavailable, "That favorite was deleted.") : new(Worn() ? QuickState.On : QuickState.Idle),
             () => {
                 if(QuickFavoriteNamed(name) is not { } one) return;
                 if(!Worn()) { QuickWear(new(0, one)); return; }
                 // (on since before the plugin loaded: nothing kept to go back to, so what came with it goes with it)
-                if(!wornFace.GoesBack) { mainConfig.IdleFaceMouth = 0; mainConfig.IdleFaceTongue = mainConfig.IdleFaceDrool = false; }
+                if(!wornFace.GoesBack) { config.IdleFaceMouth = 0; config.IdleFaceTongue = config.IdleFaceDrool = false; }
                 QuickWear(new(0));
-            }) { PressName = () => Worn() ? "Take off" : "Wear" };
+            }) { PressName = () => Worn() ? "Take off" : "Wear", LogName = "facefav" };
     }
 
     private void QuickWear(FacePick pick) {
@@ -330,17 +335,32 @@ public sealed partial class Plugin {
         wornFace.Wear(pick);
         Save();
     }
+}
 
-    // ---------------------------------------------------------------- DPS
+/// <summary>A DPS with your target, by the spot.</summary>
+internal sealed class QuickDps(Settings config, DpsSession dps, LineUps lineUps, DpsCommands dpsCommands) {
+    private readonly bool[] quickDpsLit = new bool[DpsNames.Length * 2], quickDpsAsked = new bool[DpsNames.Length * 2];
 
-    private IEnumerable<QuickAction> QuickDps() {
+    internal QuickSource Source => new("DPS", FontAwesomeIcon.Fire, Look.Amber, QuickDpsAll, QuickDpsFind) { Glance = new(QuickLook) };
+
+    private void QuickLook() {
+        for(var i = 0; i < quickDpsLit.Length; i++) quickDpsLit[i] = config.DpsOn && (i % 2 == 1 ? dps.ReceivingIn(i / 2) : dps.GivingIn(i / 2));
+        // (asked, and not on yet: a click now takes it back)
+        Array.Clear(quickDpsAsked);
+        for(var i = 0; i < dps.Count; i++) {
+            var mine = dps.RequestAt(i);
+            if(mine.Hole * 2 + 1 < quickDpsAsked.Length) quickDpsAsked[mine.Hole * 2 + (mine.Bottom ? 1 : 0)] = true;
+        }
+    }
+
+    private IEnumerable<QuickAction> QuickDpsAll() {
         if(!config.DpsOn || SelfLalafell) yield break;
         for(var i = 0; i < quickDpsLit.Length; i++) yield return QuickDpsSpot(i / 2, i % 2 == 1);
     }
 
     private QuickAction? QuickDpsFind(string id) {
         if(QuickRest(id, "dps:") == null) return null;
-        foreach(var action in QuickDps()) if(action.Id == id) return action;
+        foreach(var action in QuickDpsAll()) if(action.Id == id) return action;
         return null;
     }
 
@@ -349,14 +369,13 @@ public sealed partial class Plugin {
         new($"dps:{(bottom ? "bot" : "top")}:{which}", (bottom ? "Bottom: " : "Top: ") + DpsButtons.SpotAt(which).Name,
             bottom ? FontAwesomeIcon.ArrowDown : FontAwesomeIcon.ArrowUp,
             Look.Amber, bottom ? Look.DpsPinkLit : Look.AmberLit, () => {
-                if(!mainConfig.Enabled) return QuickOff;
+                if(!config.Enabled) return QuickOff;
                 if(!config.DpsOn) return new(QuickState.Unavailable, "DPS is switched off.");
                 if(NoFollowHere || Client.IsGPosing) return new(QuickState.Unavailable, "Not in a duty, PvP or GPose.");
                 if(lineUps.GoingFor(which, bottom)) return new(QuickState.Waiting);
-                QuickLook();
                 if(quickDpsLit[which * 2 + (bottom ? 1 : 0)]) return new(QuickState.On);
                 if(quickDpsAsked[which * 2 + (bottom ? 1 : 0)]) return new(QuickState.Waiting);
                 // (a hand: on yourself, with nobody targeted)
                 return new(Targets.Target == null && !DpsLink.Hand(which) ? QuickState.NeedsTarget : QuickState.Idle);
-            }, () => { QuickLookAgain(); dpsCommands.DpsCommand(which, bottom); }) { Letter = DpsButtons.SpotAt(which).Letter, PressName = () => bottom ? "Receive" : "Give", OnTarget = true };
+            }, () => dpsCommands.DpsCommand(which, bottom)) { Letter = DpsButtons.SpotAt(which).Letter, PressName = () => bottom ? "Receive" : "Give", OnTarget = true };
 }
