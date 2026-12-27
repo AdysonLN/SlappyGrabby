@@ -62,6 +62,11 @@ internal sealed partial class Keys {
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);
 
+    // (a mouse button: straight from the mouse - the game's key state doesn't have them all; only with the game in front)
+    internal static bool MouseKey(VirtualKey key) => key is VirtualKey.LBUTTON or VirtualKey.RBUTTON or VirtualKey.MBUTTON or VirtualKey.XBUTTON1 or VirtualKey.XBUTTON2;
+    internal static bool MouseKeyDown(VirtualKey key) => (GetAsyncKeyState((int)key) & 0x8000) != 0 && GameInFront();
+    internal static bool KeyDown(VirtualKey key) => MouseKey(key) ? MouseKeyDown(key) : Services.Keys.IsVirtualKeyValid(key) && Services.Keys[key];
+
     /// <summary>The game's window is the one in front (a click elsewhere isn't on the game).</summary>
     internal static bool GameInFront() {
         GetWindowThreadProcessId(GetForegroundWindow(), out var process);

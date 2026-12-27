@@ -30,6 +30,7 @@
   GameHook
   GameHooks
   GatedLog
+  HandSpares
   HandStroke
   HolePreset
   HonorificStat
@@ -98,14 +99,14 @@
   SyncPair
   TipSettings
   ToyRoute
+  Turns
   UndressPiece
   WarmList
   WhenLogging
+  Whereabouts
   WrittenFiles
   ZoneDef
   ZoneKind
-1 Base, not yet:
-  LessGarbage.cs
 2 Scene:
   Carries
   CarryFit
@@ -128,6 +129,7 @@
   ArmJoints
   ArmNeeds
   Arms
+  ArmsHeldBack
   AudioSessions
   Body
   BodyKind
@@ -253,8 +255,6 @@
   WornLooks
   Written
   WrittenOn
-3 Body, not yet:
-  JointLimits.cs
 4 Features:
   Access
   Acting
@@ -348,8 +348,10 @@
   Drool
   DroolPicking
   DuoGoal
+  DuoKind
   DuoPose
   DuoRules
+  DuoStage
   DuoState
   Ears
   EarsDll
@@ -375,6 +377,7 @@
   FacePoseExport
   FacePoses
   FacePreview
+  FaceReasons
   FaceRecorder
   FaceRegion
   Faces
@@ -457,6 +460,7 @@
   IdleFaces
   IdleLids
   IdlePose
+  IdleWearers
   IPropConsent
   Jets
   Jiggles
@@ -733,6 +737,7 @@
   StandingBody
   StandInLooks
   StandIns
+  StatCounts
   StatTitle
   StrandPoint
   StrapWay
@@ -777,14 +782,12 @@
   ToyLink
   ToyMaths
   ToyMixer
-  ToyPlaces
   ToyPosing
   ToyRemote
   ToyRun
   ToySent
   ToysOnBodies
   ToySource
-  ToyStands
   ToyStroke
   Tube
   Tumble
@@ -809,21 +812,15 @@
   WornIdle
 4 Features, not yet:
   ArmAnswers.cs
-  FaceFacts.cs
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
-  IdleFace.cs
-  Interaction.cs
   LeadSwap.cs
-  LeadWalk.cs
   LeashSkins.cs
-  PairEmotes.cs
   PartialUndress.cs
   PropBubble.cs
   PropDoings.cs
   PropsMade.cs
-  RemoteToy.cs
   RpAtTheBar.cs
   RpBallGame.cs
   RpBallHold.cs
@@ -838,11 +835,10 @@
   RpTossing.cs
   RpTumble.cs
   SurfaceHands.cs
-  WalkWithPair.cs
-  Watchers.cs
 5 Edges:
   ActorsPanel
   ArmSync
+  BodyCommands
   BodyView
   CageWindow
   CharacterListWindow
@@ -885,6 +881,8 @@
   HolePresets
   HoleSeeThrough
   HonorificPage
+  IdleFaceWindow
+  Interaction
   InteractionStop
   Ipc
   IpcFields
@@ -892,6 +890,7 @@
   JiggleSync
   KissControls
   KnownCodes
+  NamedCommands
   NearbyPairs
   NoteStyle
   OnlineCount

@@ -23,6 +23,15 @@ internal sealed partial class LeashCommands {
     private void ClosePicker() => leashPickWindow.IsOpen = false;
     internal void ToggleWindow() => leashWindow.Toggle();
 
+    internal void UnleashCommand() {
+        Say(consents.SlipLeashes() ? "[Slappy & Grabby] slipped off the leash - it can't go back on you for 30 seconds." : "[Slappy & Grabby] you aren't on anyone's leash.");
+    }
+
+    internal void LeashesCommand() {
+        if(leashes.Count > 0) ToggleWindow();
+        else Say("[Slappy & Grabby] nobody's on your leash.");
+    }
+
     private static bool SameColour(Vector3? a, Vector3? b) => a is { } x && b is { } y ? Vector3.Distance(x, y) < 0.01f : a == null && b == null;
 
     // the handle colours to pick from (null: the skin's own leather)

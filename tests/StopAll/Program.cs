@@ -298,9 +298,9 @@ internal static class Program {
         Check("...nor is an error said", h.Errors.IsEmpty, string.Join(" / ", h.Errors));
         FaceRecording(h);
         Captures(h);
-        var stats = (string)Headless.Dll.GetType("GrabbySlappy.Plugin", true)!.GetProperty("StatsFile", Headless.Any)!.GetValue(null)!;
+        var stats = (string)Headless.Dll.GetType("GrabbySlappy.StatCounts", true)!.GetProperty("StatsFile", Headless.Any)!.GetValue(null)!;
         File.Delete(stats);
-        h["statsDirty"] = true;
+        h["statCounts.dirty"] = true;
         using var goes = new System.Threading.ManualResetEventSlim();
         var files = h.Get("filesAhead")!;
         // (a leash's texture still being written, longer than all of the rest takes)

@@ -73,7 +73,7 @@ internal static class SettingsNames {
             if(settings.GetField(name)?.FieldType != (name.EndsWith("On") ? typeof(bool) : typeof(float))) wrong.Add(name);
         SectionResets(h, source, sections, arrows.Concat(sounds), wrong);
 
-        var counts = (FieldInfo[])Headless.Field(Headless.PluginType, "CountFields")!.GetValue(null)!;
+        var counts = (FieldInfo[])Headless.Field(Headless.Dll.GetType("GrabbySlappy.StatCounts") ?? Headless.PluginType, "CountFields")!.GetValue(null)!;
         Keep("Counts", counts.Select(f => f.Name));
         foreach(var f in counts)
             if(f.DeclaringType != settings || f.IsStatic || f.FieldType != typeof(int)) wrong.Add(f.Name);
