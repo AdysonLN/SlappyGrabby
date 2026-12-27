@@ -743,6 +743,8 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
 - Shafts (6.5l; `3a904b3f` to `07002b6e`): soft and hard, tapped, in a cage, with spacing on and off. **A stroking hand on a soft, swinging shaft must not lag behind it or wobble** (`891992ef`). A hand on one whose bones Customize+ moves one by one.
 - The DPS windows (6.5q; `d6267589`, `506c31e4`): each opened, a spot set by click, a preset saved, loaded and deleted, the body made see-through and given back, the drawn body turned.
 - Notes (7.3f; `b4690238`, `08e83f59`): hands locked and mirrored, each way of showing it, clicked in the info bar; the count of pairs near.
+- Leading (6.3i; `f0222efa` to `5d3c46b1`): an NPC and a pair by either hand, face to face, by the tail, two on leashes; standing, walking, running, turning, upstairs, jumping, swimming; a pair stuck behind a wall; mounting; two others seen walking hand in hand; let go of, and nobody left standing beside where they are.
+- Leashes and balloons (6.3k; `3ad82ee0` to `383ca8fd`): clipped on by hand, by command and by window, carried, put away, yanked, taken off; two on one, one with several; a balloon; pets; GPose's leashes edited; distant ropes that come back into range; the same seen by a pair.
 - **What came with 0.1.1933** (`cdcb813`, `0f41bd2`, `e700a23`). None of it was looked at on this build. The log after each:
   - **First: load, unload, load again,** also with a glass in the air at that moment: no error, nothing of ours left in the world.
   - A glass and a bottle thrown, left and right hand, on foot and sitting: the arm swings and lets go where the hand is, and the elbow doesn't jump. At a wall, off a table, kicked: it breaks or lies, nothing floats.
