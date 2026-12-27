@@ -12,10 +12,10 @@ using SolvedArm = Ape.ArmPose;
 
 namespace GrabbySlappy;
 
-internal sealed unsafe partial class HandPoser {
-    // Choose on the fitted ring, before the measured arm is asked. If it refuses, the plain arm keeps that turn.
-    private Vector3 GraspFacing(HandSolve solve) {
-        if(!solve.DirectedGrip) return default;
+internal sealed unsafe partial class HandPoser : Arms.IGraspAim {
+    // If the measured arm refuses, the plain arm keeps the turn chosen on the fitted ring.
+    Vector3 Arms.IGraspAim.Facing(int side) {
+        var solve = handSolves[side];
         solve.HandUndo = Matrix4x4.Invert(solve.HandDelta, out var undo) ? undo : Matrix4x4.Identity;
         PrepareReach(solve);
         AimDirectedGrip(solve, null, solve.HandUndo, placed: true);
@@ -33,6 +33,11 @@ internal sealed unsafe partial class HandPoser {
 //  - the shaft stands for itself as a tube: its own mesh is left out of the questions (BodyData.Shaft);
 //  - the pairs are told the choices (GraspTold), and make the hand again on their own measure of the shaft or the opening.
 internal sealed partial class Arms {
+    // Choosing the turn advances it. Leave the starting turn alone until there's a measured shaft.
+    internal interface IGraspAim {
+        Vector3 Facing(int side);
+    }
+
     /// <summary>One hand of yours held this way.</summary>
     private sealed class GraspHand(HandHold hold, ArmScene scene, int side) {
         private readonly ArmGrasp grasp = new(scene.Mine.Rigs[side]) { Regrip = true };
@@ -153,8 +158,8 @@ internal sealed partial class Arms {
     /// way poses it - refused, lost, waited for too long (then for the rest of the hold), or letting go of one never held.
     /// </summary>
     /// <param name="fit">How close round a shaft it goes (the PenisFit setting).</param>
-    /// <param name="facing">Where the palm faces in your model, zero to leave the choice to the arm.</param>
-    internal unsafe bool PoseGrasp(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest, float fit, Vector3 facing,
+    /// <param name="aim">Where the palm faces in your model, null to leave the choice to the arm.</param>
+    internal unsafe bool PoseGrasp(HandHold hold, int side, bool otherToCome, nint actor, Body body, hkaPose* pose, bool fingering, float depth, float deepest, float fit, IGraspAim? aim,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Dictionary<int, hkQsTransformf> blendFrom, HashSet<int> touched, float dt) {
         var tree = Subtree(body, pose, ArmRoot(body, pose, side));
         var mine = graspHands[side];
@@ -180,6 +185,7 @@ internal sealed partial class Arms {
             ? !back && fingering && MeasuredGraspOpening(hold.Actor, hold.Grip.FingerWhich, rootAt, rootTurn, out opening)
             : MeasuredShaftTube(hold.Actor, mine.Tube, rootAt, rootTurn, fit, hold.Grip.StrokeThick, hold.Grip.GripPointWorld, out share));
         if(!measured) mine.Tube.Clear();
+        var facing = aim != null && measured && frame.IsValid && !back ? aim.Facing(side) : default;
         var progress = mine.Show(measured || back ? frame : default, metres, otherToCome, share, facing, opening, depth, deepest, dt);
         if(hold.Arm.Grasp == false) return false;
         if(progress == ArmProgress.Home && !back && mine.State != ArmState.Held)
