@@ -149,7 +149,7 @@ public sealed partial class Plugin {
                 new("balloon", balloons.ApplyBalloons),      // (first: everything after poses the body where it's drawn)
                 new("lineup: bodies", () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }),
                 new("dangle: penis", () => dangles.ApplyDangle(true, config, balloons)),
-                new("physics", StepAndApply),
+                new("physics", springs.Step),
                 new("trace: physics", () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }),
                 new("crouch before hands", CrouchBeforeHands),
                 new("tipsy", standing.PoseBeforeHands),

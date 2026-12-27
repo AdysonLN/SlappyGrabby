@@ -430,7 +430,7 @@ public sealed partial class Plugin {
                     if(TargetFor(from, PenisZone, out _)) shafts.PatHit(from, on, hold.Grip.StrokeAmount, hold.Grip.StrokeSpeed);
                     tally.Stroke(from, on);
                 }
-                SpringFor(BodyFor(from), PenisZone).Unpin();
+                springs.Of(BodyFor(from), PenisZone).Unpin();
                 handStrokeSeen.Remove(key);
                 continue;
             }
@@ -446,7 +446,7 @@ public sealed partial class Plugin {
                 continue;
             }
             // (the shaft moves as animated - not stilled where the hand took it; fingering her: no shaft)
-            var spring = hold.Finger ? null : SpringFor(BodyFor(from), PenisZone);
+            var spring = hold.Finger ? null : springs.Of(BodyFor(from), PenisZone);
             spring?.Unpin();
             if(hold.Finger) fingering.Add(key);
             if(hold.Finger && FingersInLately(hold)) fingersIn.Add(from);

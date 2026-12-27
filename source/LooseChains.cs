@@ -9,18 +9,7 @@ using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
 
-// Ears, tails and hair: their bones aren't in the body's own skeleton but in the extra ones the game attaches (the face's
-// skeleton holds the ears, the tail its own, the hair its own) - so they're looked up in all of them. Pulled, the chain
-// bends toward the pull, shared along its links (the tip turns the most), and everything hanging off it goes along.
-public sealed partial class Plugin {
-    private readonly HashSet<string> looseSaid = new();
-    private readonly List<Vector3> circlePoints = new();   // (scratch: an ear / tail as a line)
-
-    private bool FirstLooseLog(string key) => looseSaid.Add(key);
-
-    // Used up before the next part's circles are asked for.
-    private IReadOnlyList<Vector3>? CircleLine(nint actor, ZoneDef zone) => LooseLine(actor, zone, circlePoints) ? circlePoints : null;
-
+internal static unsafe partial class Skeletons {
     /// <summary>The bones of the character's other skeletons (face, hair, tail...) that the body's doesn't have, with
     /// their rest transforms (model space): each from the nearest bone above it the body's skeleton does have.</summary>
     internal static unsafe void AddOtherSkeletons(nint actor, Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)> rest, Dictionary<string, string> parentsOut) {
@@ -60,15 +49,48 @@ public sealed partial class Plugin {
         }
     }
 
+    /// <summary>Which skeletons the character has now (0: none) - a redraw, new hair, changes it.</summary>
+    internal static unsafe long SkeletonsPrint(nint actor) {
+        if(!Presence.Has(actor)) return 0;
+        var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
+        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return 0;
+        var characterBase = (CharacterBase*)draw;
+        if(characterBase->GetModelType() != CharacterBase.ModelType.Human) return 0;
+        var skeleton = characterBase->Skeleton;
+        if(skeleton == null || skeleton->PartialSkeletons == null) return 0;
+        var print = new HashCode();
+        for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
+            var partial = skeleton->PartialSkeletons[p].GetHavokPose(0);
+            print.Add((nint)partial);
+            if(partial != null && partial->Skeleton != null) print.Add(Skeletons.Of(partial));
+        }
+        return ((long)print.ToHashCode() << 1) | 1;
+    }
+}
+
+// Ears, tails and hair: their bones aren't in the body's own skeleton but in the extra ones the game attaches (the face's
+// skeleton holds the ears, the tail its own, the hair its own) - so they're looked up in all of them. Pulled, the chain
+// bends toward the pull, shared along its links (the tip turns the most), and everything hanging off it goes along.
+internal sealed class LooseChains(Settings config, Holds holds, Dictionary<string, RemotePlayer>.ValueCollection pairs,
+    Crouching crouching, SkinNow skinNow, SkinMoves moves, Func<Press?> pressed) {
+    private Holds.Slots hands => holds.ActingNow.Hands;
+    private readonly HashSet<string> looseSaid = new();
+    private readonly List<Vector3> circlePoints = new();   // (scratch: an ear / tail as a line)
+
+    internal bool FirstLog(string key) => looseSaid.Add(key);
+
+    // Used up before the next part's circles are asked for.
+    internal IReadOnlyList<Vector3>? CircleLine(nint actor, ZoneDef zone) => LooseLine(actor, zone, circlePoints) ? circlePoints : null;
+
     /// <summary>An ear / tail / the lock of hair being pulled as a line (model space), base to tip (see ChainLine).</summary>
     private unsafe bool LooseLine(nint actor, ZoneDef zone, List<Vector3> points) {
         points.Clear();
-        return LooseChain(actor, zone, out var pose, out var links, out _) && ChainLineShown(actor, pose, links, zone.Kind, points);
+        return Chain(actor, zone, out var pose, out var links, out _) && ChainLineShown(actor, pose, links, zone.Kind, points);
     }
 
     /// <summary>(Off the bone update) a point of theirs (model space) moved as the crouch moved that part of them this frame
     /// - the game's pose has them standing. Not crouched, or in the bone update: as it is.</summary>
-    private Vector3 CrouchShown(nint actor, Vector3 model, int part) => OnBoneThread ? model : crouching.Moved(actor, model, part, out _);
+    internal Vector3 CrouchShown(nint actor, Vector3 model, int part) => OnBoneThread ? model : crouching.Moved(actor, model, part, out _);
 
     /// <summary>ChainLine where it's drawn: off the bone update, a crouched one's hair / ears moved with their head and a
     /// tail with their hips (the game's pose has them standing - CrouchShown).</summary>
@@ -76,14 +98,14 @@ public sealed partial class Plugin {
         if(!ChainLine(actor, pose, links, kind, points)) return false;
         var part = kind == ZoneKind.Tail ? Crouching.ShiftHips : Crouching.ShiftHead;
         for(var i = 0; i < points.Count; i++) points[i] = CrouchShown(actor, points[i], part);
-        var shift = PhoneHungShift(actor, pose);
+        var shift = moves.PhoneHung(actor, pose);
         if(shift != Matrix4x4.Identity) for(var i = 0; i < points.Count; i++) points[i] = Vector3.Transform(points[i], shift);
         return true;
     }
 
     /// <summary>A chain as a line (model space), base to tip: through its links' joints and on past the last one to about
     /// where the tip is (a single bone: see OneBoneTip).</summary>
-    private unsafe bool ChainLine(nint actor, hkaPose* pose, List<int> links, ZoneKind kind, List<Vector3> points) {
+    internal unsafe bool ChainLine(nint actor, hkaPose* pose, List<int> links, ZoneKind kind, List<Vector3> points) {
         points.Clear();
         hkQsTransformf last = default;
         foreach(var link in links) {
@@ -120,7 +142,7 @@ public sealed partial class Plugin {
     /// from one piece's way to the next's round each joint (at a joint itself, halfway between): a spot right on one (the
     /// tail dragged by its D bone) had which piece it was on decided by rounding, frame to frame, and the hand holding it
     /// flipped ~55° back and forth with it.</summary>
-    internal static bool AlongLine(List<Vector3> points, float t, out Vector3 at, out Vector3 dir, out float total) {
+    private static bool AlongLine(List<Vector3> points, float t, out Vector3 at, out Vector3 dir, out float total) {
         at = dir = default;
         total = 0;
         for(var i = 1; i < points.Count; i++) total += Vector3.Distance(points[i - 1], points[i]);
@@ -154,7 +176,7 @@ public sealed partial class Plugin {
 
     /// <summary>The spot on an ear / the tail nearest a point (world) - where a hand reaching from there takes it -
     /// as how far along it (kept off the very base and tip) and where that is (world).</summary>
-    private bool LooseNearest(nint actor, ZoneDef zone, Vector3 fromWorld, out float t, out Vector3 atWorld) {
+    internal bool Nearest(nint actor, ZoneDef zone, Vector3 fromWorld, out float t, out Vector3 atWorld) {
         t = 0.5f; atWorld = default;
         var line = new List<Vector3>();
         if(!LooseLine(actor, zone, line) || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -170,7 +192,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The spot that far along an ear / the tail (world), and its whole length (world).</summary>
-    private bool LoosePointWorld(nint actor, ZoneDef zone, float t, out Vector3 atWorld, out float length) {
+    internal bool PointWorld(nint actor, ZoneDef zone, float t, out Vector3 atWorld, out float length) {
         atWorld = default; length = 0;
         var line = new List<Vector3>();
         if(!LooseLine(actor, zone, line) || !AlongLine(line, t, out var at, out _, out var total) ||
@@ -183,10 +205,10 @@ public sealed partial class Plugin {
     /// <summary>A hand on an ear / the tail (UI thread): where it holds it (that far along it, as it's drawn now -
     /// bent and swinging) and which way it runs there. (Also from the bone update, once it's bent: see ApplyHandSet.)
     /// Not found for a moment: the last one kept (half a second) - not the hand's other frame for a frame (it flipped).</summary>
-    internal unsafe void LooseGripFromPose(HandHold hold) {
+    internal unsafe void GripFromPose(HandHold hold) {
         var zone = ZoneDef.All[hold.Zone];
         using var lent = Spare.List(out List<Vector3> line);
-        if(!LooseChain(hold.Actor, zone, out var pose, out var links, out var names) || !ChainLineShown(hold.Actor, pose, links, zone.Kind, line) ||
+        if(!Chain(hold.Actor, zone, out var pose, out var links, out var names) || !ChainLineShown(hold.Actor, pose, links, zone.Kind, line) ||
             !AlongLine(line, hold.Grip.GripT, out var at, out var dir, out var total) || !Root(hold.Actor, out var rootAt, out var rootTurn, out var rootScale)) {
             if((DateTime.UtcNow - hold.Wrap.LooseAt).TotalSeconds > 0.5) hold.Loose = false;
             return;
@@ -207,7 +229,7 @@ public sealed partial class Plugin {
 
     /// <summary>The first of a zone's chains this character has (its links, in whichever skeleton holds them) - hair: the
     /// lock being pulled (see PickHair; none taken: the one a hand has, out of reach for now - else the first).</summary>
-    private unsafe bool LooseChain(nint actor, ZoneDef zone, out hkaPose* pose, out List<int> links, out string[]? names) {
+    internal unsafe bool Chain(nint actor, ZoneDef zone, out hkaPose* pose, out List<int> links, out string[]? names) {
         pose = null; links = Rig.NoLinks; names = null;
         if(zone.Kind == ZoneKind.Hair) {
             var locks = HairChains(actor);
@@ -253,7 +275,7 @@ public sealed partial class Plugin {
     // Each link of a tail / ear swings on its own: it has weight (it keeps going the way it went), a joint spring that
     // pulls it toward its share of the bend (stiff at the base, loose toward the tip), and drag. A link's spring pushes
     // its parent back the other way, so a swing at the base runs down the tail as a wave and the tip whips after it.
-    internal sealed class LooseSim {
+    private sealed class LooseSim {
         public Vector3[] Angle = Array.Empty<Vector3>();   // each link's turn so far from the base (model space, axis * angle)
         public Vector3[] Speed = Array.Empty<Vector3>();
         public Vector3 Reach;   // held in a hand: the extra bend that brings the held spot to meet the hand (axis * angle)
@@ -270,21 +292,21 @@ public sealed partial class Plugin {
     // pair's hand has it there (RemoteHands.cs)
     private readonly Dictionary<(nint Actor, string Zone), (float Along, Vector3 To, bool Pair)> looseDrag = ByAddress.Map<(nint Actor, string Zone), (float Along, Vector3 To, bool Pair)>(k => k.Actor);
 
-    private void DragLoose((nint Actor, string Zone) part, float along, Vector3 to, bool pair) => looseDrag[part] = (along, to, pair);
-    private void EndLooseDrag((nint Actor, string Zone) part) => looseDrag.Remove(part);
+    internal void Drag((nint Actor, string Zone) part, float along, Vector3 to, bool pair) => looseDrag[part] = (along, to, pair);
+    internal void EndDrag((nint Actor, string Zone) part) => looseDrag.Remove(part);
 
-    private (nint Pose, List<int>? Under) PulledHair(nint actor) =>
+    internal (nint Pose, List<int>? Under) PulledHair(nint actor) =>
         looseSims.TryGetValue((actor, ZoneDef.All[HairZone].Name), out var pulled) ? (pulled.Pose, pulled.Under) : default;
 
     /// <summary>How a part swings: joint stiffness at the base (Hz), how much looser the tip is (0..1), damping, drag.</summary>
-    internal static (float Hz, float TipLoose, float Damping, float Drag) LooseFeel(ZoneKind kind) => kind switch {
+    private static (float Hz, float TipLoose, float Damping, float Drag) LooseFeel(ZoneKind kind) => kind switch {
         ZoneKind.Tail => (2.6f, 0.75f, 0.16f, 0.6f),   // a tail: soft, the tip trailing a long way behind
         ZoneKind.Hair => (2.0f, 0.6f, 0.3f, 1.0f),     // a lock of hair: softer still and calm - it falls back, it doesn't flick
         _ => (4.2f, 0.45f, 0.22f, 0.8f),               // an ear: springier, it flicks
     };
 
     /// <summary>Moves a part's links on by <paramref name="dt"/>: each pulled toward its share of the bend.</summary>
-    internal static bool StepLoose(LooseSim sim, Vector3 bend, ZoneKind kind, float maxAngle, float dt) {
+    private static bool StepLoose(LooseSim sim, Vector3 bend, ZoneKind kind, float maxAngle, float dt) {
         var n = sim.Angle.Length;
         var (hz, tipLoose, damping, drag) = LooseFeel(kind);
         var steps = Math.Clamp((int)MathF.Ceiling(dt / (1f / 240)), 1, 16);
@@ -334,14 +356,14 @@ public sealed partial class Plugin {
     private unsafe void UpdateReach(nint actor, BoneSpring driver, LooseSim sim, List<int> links,
         Dictionary<int, hkQsTransformf> starts, hkaPose* pose, float maxAngle, float dt, string[]? names) {
         var zone = Array.IndexOf(ZoneDef.All, driver.Zone);
-        var hold = zone >= 0 ? HandOn(actor, zone) : null;
+        var hold = zone >= 0 ? holds.HandOn(hands, actor, zone) : null;
         if(hold is { Weight: <= 0 }) hold = null;
         var key = (actor, driver.Zone.Name);
         // (a drag that's over: the mouse's - no hand keeping it, and the mouse let go; a pair's - no hand of theirs on it any
         // more, or yours has it: yours wins)
         var pairHold = zone >= 0 ? PairHandOn(actor, zone) : null;
         if(looseDrag.TryGetValue(key, out var was) && (was.Pair ? pairHold == null || hold != null
-               : hold == null && !(press is { } p && p.Target.Actor == actor && p.Target.Zone == zone))) EndLooseDrag(key);
+               : hold == null && !(pressed() is { } p && p.Target.Actor == actor && p.Target.Zone == zone))) EndDrag(key);
         var dragged = looseDrag.TryGetValue(key, out var drag);
         if((hold == null && !dragged) || !Root(actor, out var tAt, out var tTurn, out var tScale)) {
             sim.Reach *= MathF.Exp(-dt * 6);
@@ -352,7 +374,7 @@ public sealed partial class Plugin {
         var toPart = Quaternion.Inverse(tTurn);
         Vector3 shoulderHere = default;
         var comfortable = 0f;
-        if(hold != null && SelfActor() is { } self && Root(self.Address, out var mAt, out var mTurn, out var mScale)) {
+        if(hold != null && holds.ActingNow.Self is { } self && Root(self.Address, out var mAt, out var mTurn, out var mScale)) {
             var handBody = HandBody(self.Address);
             if(ModelPoint(self.Address, handBody, Sided.Bone("j_ude_a_", SideName[hold.Side]), out var shoulder) && ModelPoint(self.Address, handBody, Sided.Bone("j_ude_b_", SideName[hold.Side]), out var elbow) &&
                 ModelPoint(self.Address, handBody, Sided.Bone("j_te_", SideName[hold.Side]), out var wrist)) {
@@ -369,7 +391,7 @@ public sealed partial class Plugin {
         else line.Add(line[^1] + (line[^1] - line[^2]) * 0.6f);
         var pivot = line[0];
         if(!AlongLine(line, along, out var restSpot, out _, out _)) return;
-        // (a held tail: the middle of its skin there, not the bones' line - it's that the hand holds (LooseGripFromPose), so
+        // (a held tail: the middle of its skin there, not the bones' line - it's that the hand holds (GripFromPose), so
         // it's that that's brought to the hand; not while the mouse drags it. A pair's hand: the spot they send is that middle too)
         var restOffset = Vector3.Zero;
         var fitted = (!dragged || drag.Pair) && driver.Zone.Kind is ZoneKind.Tail or ZoneKind.Ears && TailFitBent(actor, links, names, starts, along, null, out restOffset);
@@ -409,7 +431,7 @@ public sealed partial class Plugin {
         HandHold? hold = null;
         foreach(var h in hands)
             if(h is { Finger: false } && h.Actor == actor && h.Zone == zone && h.Weight > 0 && (hold == null || h.Weight > hold.Weight)) hold = h;
-        if(hold == null || SelfActor() is not { } self || !Root(actor, out var tAt, out var tTurn, out var tScale) ||
+        if(hold == null || holds.ActingNow.Self is not { } self || !Root(actor, out var tAt, out var tTurn, out var tScale) ||
            !Root(self.Address, out var mAt, out var mTurn, out var mScale)) return 0;
         if(!ModelPoint(self.Address, HandBody(self.Address), Sided.Bone("j_ude_a_", SideName[hold.Side]), out var shoulder)) return 0;
         toward = Vector3.Transform(mAt + Vector3.Transform(shoulder * mScale, mTurn) - tAt, Quaternion.Inverse(tTurn)) / tScale;
@@ -455,10 +477,10 @@ public sealed partial class Plugin {
 
     /// <summary>Ears / tail: the chain bent by the zone's spring - each link swinging on its own (see the sim), turned
     /// round its own joint, carrying everything after it. False once it has settled (put back as it was).</summary>
-    private unsafe bool BendLooseChain(nint actor, BoneSpring driver, float dt) {
+    internal unsafe bool Bend(nint actor, BoneSpring driver, float dt) {
         var key = (actor, driver.Zone.Name);
-        if(!LooseChain(actor, driver.Zone, out var pose, out var links, out var names) || links.Count == 0) {
-            if(FirstLooseLog($"{driver.Zone.Name}?")) Log.Warning($"[zones] {new OurText(driver.Zone.Name)}: none of its bones are in this character's skeletons");
+        if(!Chain(actor, driver.Zone, out var pose, out var links, out var names) || links.Count == 0) {
+            if(FirstLog($"{driver.Zone.Name}?")) Log.Warning($"[zones] {new OurText(driver.Zone.Name)}: none of its bones are in this character's skeletons");
             looseSims.Remove(key);
             if(driver.Zone.Kind == ZoneKind.Hair) hairPicked.TryRemove(actor, out _);
             return false;
@@ -493,7 +515,7 @@ public sealed partial class Plugin {
         var sim = looseSims.TryGetValue(key, out var was) ? was : null;
         if(sim == null || !ReferenceEquals(sim.Names, names) || sim.Angle.Length != links.Count) {
             var chainKey = string.Join(",", names!);
-            if(FirstLooseLog($"{driver.Zone.Name}:{chainKey}")) Log.Trace("zones", $"{new OurText(driver.Zone.Name)}: bending {string.Join(" > ", names![..links.Count])}");
+            if(FirstLog($"{driver.Zone.Name}:{chainKey}")) Log.Trace("zones", $"{new OurText(driver.Zone.Name)}: bending {string.Join(" > ", names![..links.Count])}");
             if(sim != null && sim.Chain != chainKey) { LoosePutBack(actor, sim); sim = null; }
             if(sim == null || sim.Angle.Length != links.Count) {
                 sim = new LooseSim { Angle = new Vector3[links.Count], Speed = new Vector3[links.Count], Chain = chainKey };
@@ -509,7 +531,7 @@ public sealed partial class Plugin {
         // (a hand on it holds it, the mouse's or not: a hand kept after the button's let go - locked, a tail you drag them by,
         // a pair's - left its own sway playing, and the hand chased it back and forth)
         var zoneIndex = Array.IndexOf(ZoneDef.All, driver.Zone);
-        var held = driver.Held || zoneIndex >= 0 && (HandOn(actor, zoneIndex) is { Weight: > 0 } || PairHandOn(actor, zoneIndex) is { Weight: > 0 });
+        var held = driver.Held || zoneIndex >= 0 && (holds.HandOn(hands, actor, zoneIndex) is { Weight: > 0 } || PairHandOn(actor, zoneIndex) is { Weight: > 0 });
         using var lentPinned = Spare.Map(out Dictionary<int, hkQsTransformf> into);
         var pinned = Pin(under, starts, into, pose, null, held, dt, ref sim.PinLocal, ref sim.PinWeight);
         foreach(var b in under) result[b] = pinned[b];
@@ -579,45 +601,27 @@ public sealed partial class Plugin {
     /// <summary>A lock of hair: its bones, base to tip, in the skeleton that holds them. Known by its tip bone (where locks
     /// branch they share their first bones; the tip is each one's own).</summary>
     internal sealed class HairChain {
-        public nint Pose;
-        public List<int> Links = new();
-        public string[] Names = Array.Empty<string>();
-        public string Key => Names[^1];
+        internal nint Pose { get; init; }
+        internal List<int> Links { get; init; } = new();
+        internal string[] Names { get; init; } = Array.Empty<string>();
+        internal string Key => Names[^1];
     }
-    internal sealed record HairSet(long Print, SkinCloud? Skin, List<HairChain> Chains);
+    private sealed record HairSet(long Print, SkinCloud? Skin, List<HairChain> Chains);
     private static readonly List<HairChain> NoHair = new();   // (never changed)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, HairSet> hairSets = ByAddress.Shared<HairSet>();       // (asked from the bone update too)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, string> hairPicked = ByAddress.Shared<string>();     // whose hair: the lock being pulled
-    internal static readonly int HairZone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Hair);
+    internal static int HairZone { get; } = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Hair);
     private (nint Actor, string Key, float Along)? hairAim;   // (the hair mesh under the mouse: the lock and spot HairSpot gives - see HairTarget)
 
-    private void AimHair((nint Actor, string Key, float Along)? aim) => hairAim = aim;
-    private void ForgetHairSet(nint actor) => hairSets.TryRemove(actor, out _);
-    private string? PickedHair(nint actor) => hairPicked.GetValueOrDefault(actor);
-    private void RememberHair(nint actor, string key) => hairPicked[actor] = key;
+    internal void AimHair((nint Actor, string Key, float Along)? aim) => hairAim = aim;
+    internal void ForgetHairSet(nint actor) => hairSets.TryRemove(actor, out _);
+    internal string? PickedHair(nint actor) => hairPicked.GetValueOrDefault(actor);
+    internal void RememberHair(nint actor, string key) => hairPicked[actor] = key;
 
     internal static bool HairBone(string name) => name.StartsWith("j_kami", StringComparison.Ordinal) || name.StartsWith("j_ex_h", StringComparison.Ordinal);
 
-    /// <summary>Which skeletons the character has now (0: none) - a redraw, new hair, changes it.</summary>
-    internal static unsafe long SkeletonsPrint(nint actor) {
-        if(!Presence.Has(actor)) return 0;
-        var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
-        if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return 0;
-        var characterBase = (CharacterBase*)draw;
-        if(characterBase->GetModelType() != CharacterBase.ModelType.Human) return 0;
-        var skeleton = characterBase->Skeleton;
-        if(skeleton == null || skeleton->PartialSkeletons == null) return 0;
-        var print = new HashCode();
-        for(var p = 0; p < skeleton->PartialSkeletonCount; p++) {
-            var partial = skeleton->PartialSkeletons[p].GetHavokPose(0);
-            print.Add((nint)partial);
-            if(partial != null && partial->Skeleton != null) print.Add(Skeletons.Of(partial));
-        }
-        return ((long)print.ToHashCode() << 1) | 1;
-    }
-
     /// <summary>The character's locks of hair, sorted by name (found again after a redraw, and once its skin's read).</summary>
-    private List<HairChain> HairChains(nint actor) {
+    internal List<HairChain> HairChains(nint actor) {
         var print = SkeletonsPrint(actor);
         if(print == 0) return NoHair;
         var skin = Skin(actor);
@@ -631,7 +635,7 @@ public sealed partial class Plugin {
 
     /// <summary>The bones the character's hair is weighted to (its skin's hair points); null: its skin not read yet (or no
     /// hair found in it).</summary>
-    internal static HashSet<string>? HairWeighted(SkinCloud? skin) {
+    private static HashSet<string>? HairWeighted(SkinCloud? skin) {
         if(skin == null) return null;
         var bones = new HashSet<string>();
         foreach(var v in skin.Vertices) {
@@ -647,7 +651,7 @@ public sealed partial class Plugin {
     /// skeleton's j_kami ones (every body has those) the hair is weighted to - many hairs' front locks are. Its skin not
     /// read yet: all of those, unless the hair's a custom rig (j_ex_hair_NN: made with its own bones only). How many came
     /// from the body skeleton: <paramref name="fromBody"/>.</summary>
-    internal static unsafe List<HairChain> FindHairChains(nint actor, HashSet<string>? weighted, out int fromBody) {
+    private static unsafe List<HairChain> FindHairChains(nint actor, HashSet<string>? weighted, out int fromBody) {
         fromBody = 0;
         var own = new List<HairChain>();
         var body = new List<HairChain>();
@@ -700,7 +704,7 @@ public sealed partial class Plugin {
     /// <summary>Hair: that lock (by its tip bone) is the one pulled from now on - unless a hand's on their hair already
     /// (it stays the lock that hand has: a second hand takes the same one) other than <paramref name="mover"/> (a pair's
     /// hand gone over to another lock). False: not taken.</summary>
-    private bool PickHair(nint actor, string? key, HandHold? mover = null) {
+    internal bool PickHair(nint actor, string? key, HandHold? mover = null) {
         if(string.IsNullOrEmpty(key) || !HairChains(actor).Exists(c => c.Key == key)) return false;
         if(PickedHair(actor) == key) return true;
         if(hairPicked.ContainsKey(actor) && HandOnHairBut(actor, mover)) return false;
@@ -712,7 +716,7 @@ public sealed partial class Plugin {
     private bool HandOnHairBut(nint actor, HandHold? but) {
         bool On(HandHold? h) => h != null && h != but && !h.Releasing && h.Actor == actor && h.Zone == HairZone;
         foreach(var h in hands) if(On(h)) return true;
-        foreach(var remote in remotes.Values) foreach(var h in remote.Hands) if(On(h)) return true;
+        foreach(var remote in pairs) foreach(var h in remote.Hands) if(On(h)) return true;
         try {
             foreach(var set in holds.Others.Values) foreach(var h in set) if(On(h)) return true;
         } catch(InvalidOperationException) { }   // (changed under us this frame)
@@ -724,7 +728,7 @@ public sealed partial class Plugin {
     private string? HeldHairLock(nint actor) {
         static string? On(HandHold? h, nint actor) => h is { Releasing: false } && h.Actor == actor && h.Zone == HairZone ? h.Wrap.HairLock : null;
         foreach(var h in hands) if(On(h, actor) is { } mine) return mine;
-        foreach(var remote in remotes.Values) foreach(var h in remote.Hands) if(On(h, actor) is { } theirs) return theirs;
+        foreach(var remote in pairs) foreach(var h in remote.Hands) if(On(h, actor) is { } theirs) return theirs;
         try {
             foreach(var set in holds.Others.Values) foreach(var h in set) if(On(h, actor) is { } posed) return posed;
         } catch(InvalidOperationException) { }   // (changed under us this frame)
@@ -732,19 +736,19 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand on their hair gone: the lock forgotten, if no other hand has it and it isn't still swinging back (then
-    /// its settling forgets it - see BendLooseChain). Settled while the hand was out of reach, nothing else would.</summary>
+    /// its settling forgets it - see Bend). Settled while the hand was out of reach, nothing else would.</summary>
     internal void ForgetHairIfFree(nint actor) {
         if(HairZone < 0 || HandOnHairBut(actor, null) || looseSims.ContainsKey((actor, ZoneDef.All[HairZone].Name))) return;
         hairPicked.TryRemove(actor, out _);
     }
 
-    private static readonly int TailZone = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Tail);
+    internal static int TailZone { get; } = Array.FindIndex(ZoneDef.All, z => z.Kind == ZoneKind.Tail);
 
     /// <summary>A hand on their tail (yours, a pair's, GPose's - out of reach for now too).</summary>
-    private bool HandOnTail(nint actor) {
+    internal bool HandOnTail(nint actor) {
         bool On(HandHold? h) => h != null && !h.Releasing && h.Actor == actor && h.Zone == TailZone;
         foreach(var h in hands) if(On(h)) return true;
-        foreach(var remote in remotes.Values) foreach(var h in remote.Hands) if(On(h)) return true;
+        foreach(var remote in pairs) foreach(var h in remote.Hands) if(On(h)) return true;
         try {
             foreach(var set in holds.Others.Values) foreach(var h in set) if(On(h)) return true;
         } catch(InvalidOperationException) { }   // (changed under us this frame)
@@ -753,7 +757,7 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's hand on this part.</summary>
     private HandHold? PairHandOn(nint actor, int zone) {
-        foreach(var remote in remotes.Values)
+        foreach(var remote in pairs)
             foreach(var hold in remote.Hands)
                 if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
         return null;
@@ -762,9 +766,9 @@ public sealed partial class Plugin {
     /// <summary>The bone the tail / the lock being pulled hangs from (its first bone's parent: the hips, the head), as posed
     /// now (model space) - a held spot is sent in its frame: the same spot on a pair's screen, whatever that bone's animation
     /// is doing.</summary>
-    private unsafe bool LooseBase(nint actor, int zone, out Vector3 at, out Quaternion turn) {
+    internal unsafe bool Base(nint actor, int zone, out Vector3 at, out Quaternion turn) {
         at = default; turn = Quaternion.Identity;
-        if((uint)zone >= (uint)ZoneDef.All.Length || !LooseChain(actor, ZoneDef.All[zone], out var pose, out var links, out _) || links.Count == 0) return false;
+        if((uint)zone >= (uint)ZoneDef.All.Length || !Chain(actor, ZoneDef.All[zone], out var pose, out var links, out _) || links.Count == 0) return false;
         var parents = pose->Skeleton->ParentIndices;
         if(links[0] >= parents.Length) return false;
         int parent = parents[links[0]];
@@ -775,7 +779,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The lock passing nearest a spot (model space) - its tip bone; empty: no hair found.</summary>
-    private unsafe string HairNearest(nint actor, Vector3 spot) {
+    internal unsafe string HairNearest(nint actor, Vector3 spot) {
         var key = string.Empty;
         var best = float.MaxValue;
         using var lent = Spare.List(out List<Vector3> line);
@@ -792,7 +796,7 @@ public sealed partial class Plugin {
     /// crown: none (a hand rests there). With a hand on their hair already, only that lock.</summary>
     private readonly Dictionary<string, float> hairVertexWeights = new();   // (HairAtVertex's: kept, not made each frame the mouse is on hair)
     private readonly List<Vector3> hairVertexLine = new();
-    private unsafe bool HairAtVertex(nint actor, int vertex, out string key, out float along) {
+    internal unsafe bool HairAtVertex(nint actor, int vertex, out string key, out float along) {
         key = string.Empty; along = 0.6f;
         if(Skin(actor) is not { } cloud || vertex < 0 || vertex >= cloud.Vertices.Count) return false;
         var v = cloud.Vertices[vertex];
@@ -845,7 +849,7 @@ public sealed partial class Plugin {
     /// <paramref name="held"/>, on the lock being pulled (none: the first), a bit past its middle - where a hand on it is
     /// looked for. As the lock (its tip bone), how far along it, where (model space), which way it runs there and how far
     /// out from its base (model units).</summary>
-    private unsafe bool HairSpot(nint actor, Vector3 camera, float radius, bool held, out string key, out float along, out Vector3 at, out Vector3 dir, out float lever) {
+    internal unsafe bool HairSpot(nint actor, Vector3 camera, float radius, bool held, out string key, out float along, out Vector3 at, out Vector3 dir, out float lever) {
         key = string.Empty; along = 0.6f; at = dir = default; lever = 0;
         var chains = HairChains(actor);
         if(chains.Count == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return false;

@@ -25,12 +25,14 @@ internal sealed partial class Holds {
 }
 
 // The characters being touched: their springs, and writing them onto the bones every frame.
-public sealed partial class Plugin {
+internal sealed class Springs(Settings config, Holds holds, PlacedHands placedHands, LooseChains looseChains,
+    Func<Press?> pressed, Func<nint, int, HandHold?> anyHandOn) {
     // the bounce slider's 100% is 1.5x the parts' own spring speeds (it used to be the 150% setting)
     private const float BounceScale = 1.5f;
-    internal readonly HashSet<string> missingBones = new();
+    private readonly HashSet<string> missingBones = new();
+    internal IReadOnlyCollection<string> MissingBones => missingBones;
 
-    private BoneSpring SpringFor(Body body, int zone) =>
+    internal BoneSpring Of(Body body, int zone) =>
         ZoneDef.All[zone].Kind is ZoneKind.Skin or ZoneKind.Hand ? new BoneSpring(DefFor(zone))      // (a hand resting on the skin pulls nothing: a spring that goes nowhere)
             : body.Springs[zone] ??= new BoneSpring(DefFor(zone));
 
@@ -43,16 +45,16 @@ public sealed partial class Plugin {
         return def;
     }
 
-    private bool MousePulls(nint actor, int zone) => press is { Grabbing: true } p &&
+    private bool MousePulls(nint actor, int zone) => pressed() is { Grabbing: true } p &&
         (p.Target.Actor == actor && p.Target.Zone == zone || p.Pair is { } other && other.Actor == actor && other.Zone == zone);
 
-    private static void LetGoOfSprings() {
+    internal static void LetGo() {
         foreach(var body in bodies.Values) foreach(var spring in body.Springs) spring?.LetGo();
     }
 
     /// <summary>Every frame, after the game has posed everyone: move the springs on and put them on the bones.</summary>
     private readonly HashSet<nint> stepAlive = new();
-    private unsafe void StepAndApply() {
+    internal unsafe void Step() {
         FrameTime.Next();
         var dt = lastDt;
         placedHands.Tick60(dt);
@@ -75,12 +77,12 @@ public sealed partial class Plugin {
             for(var z = 0; z < body.Springs.Length; z++) {
                 if(body.Springs[z] is not { } spring) continue;
                 if(dt > 0) {
-                    if(spring.Zone.Chains != null && AnyHandOn(actor, z) != null) spring.FollowHand(dt);
+                    if(spring.Zone.Chains != null && anyHandOn(actor, z) != null) spring.FollowHand(dt);
                     else spring.Step(dt, config.Bounce * BounceScale);
                 }
                 // ears, tail, hair: their bones are in the other skeletons (face, tail, hair...)
                 if(spring.Zone.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) {
-                    if(!BendLooseChain(actor, spring, dt)) body.Springs[z] = null;
+                    if(!looseChains.Bend(actor, spring, dt)) body.Springs[z] = null;
                     continue;
                 }
                 if(spring.Zone.Chains != null) {
@@ -116,7 +118,7 @@ public sealed partial class Plugin {
                 var result = Moved(start, pivot, pivot + spring.Offset, turn, grow);
                 *bone = result;
                 body.Last[index] = new Written { Valid = true, Base = animated[index], Result = result };
-                var sizeLog = LoggingOn && spring.Zone.Kind == ZoneKind.Breasts && renderFrame - zoneScaleLogFrame >= 600 && SelfActor()?.Address == actor;   // (yours, now and then: a crowd's filled the log)
+                var sizeLog = LoggingOn && spring.Zone.Kind == ZoneKind.Breasts && renderFrame - zoneScaleLogFrame >= 600 && holds.ActingNow.Self?.Address == actor;   // (yours, now and then: a crowd's filled the log)
                 if(sizeLog) { zoneScaleLogFrame = renderFrame; ZoneScaleLog(actor, spring.Zone.Bone, body, index, spring, rawBefore, rawFrozen, animated[index], result, body.PinWeight[z]); MuneBonesLog(actor); }
                 // the bones hanging off it go along, turning round the same point
                 if(config.MoveCarriedBones) foreach(var childIndex in carried) {
@@ -156,7 +158,7 @@ public sealed partial class Plugin {
         }
         var moving = !driver.Resting || driver.Held;
         // held in a hand: the shaft up to the hand follows the hand, the rest wiggles on past it
-        var grip = AnyHandOn(body.Actor, zone);
+        var grip = anyHandOn(body.Actor, zone);
         var gripBend = Vector3.Zero;   // the bend (axis * angle) the part up to the hand needs
         var gripLinks = 0f;            // how far along (in links) the hand is
         var chain0Length = chains[0].Length;
@@ -272,7 +274,7 @@ public sealed partial class Plugin {
     /// <summary>The bones that go with a part's bone: its listed soft bones (the breasts' iv bones), any other bone named
     /// for it (a modded top's own breast bones - nf_shrt_j_mune_l, nf_bra_j_mune_l...: left behind, that top stayed put while
     /// the breast moved) and everything hanging under all of those. Worked out once per skeleton.</summary>
-    internal static unsafe int[] CarriedBones(Body body, hkaPose* pose, ZoneDef zone) {
+    private static unsafe int[] CarriedBones(Body body, hkaPose* pose, ZoneDef zone) {
         BoneIndex(body, pose, zone.Bone);   // (checks the skeleton's the same - else the cache is cleared)
         if(body.Carried.TryGetValue(zone.Bone, out var cached)) return cached;
         var list = new List<int>();
@@ -310,11 +312,11 @@ public sealed partial class Plugin {
         Log.Trace("zone size", $"{(Objects.LocalPlayer is { } me && me.Address == actor ? "YOU" : "THEM")} {ZoneDefName(spring)} {bone}: found {S(found)}{(frozen ? " (as we left it)" : "")} at {found.Translation.X:0.000}/{found.Translation.Y:0.000}/{found.Translation.Z:0.000}, start {S(start)}, written {S(written)} at {written.Translation.X:0.000}/{written.Translation.Y:0.000}/{written.Translation.Z:0.000}, drawn last frame {drawn}; Customize+ taken as x{delta} (post {post}); held {spring.Held}, squeeze {spring.Bulge:0.000} -> {spring.BulgeTarget:0.000}, pin {pin:0.00}");
     }
 
-    internal static string ZoneDefName(BoneSpring spring) => spring.Zone.Name;
+    private static string ZoneDefName(BoneSpring spring) => spring.Zone.Name;
 
     /// <summary>Debug: every skeleton on them with breast bones (a modded body's iv bones may be in one of its own) -
     /// which, hung on what, and each such bone's size and place now.</summary>
-    internal static unsafe void MuneBonesLog(nint actor) {
+    private static unsafe void MuneBonesLog(nint actor) {
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return;
         var skeleton = ((CharacterBase*)draw)->Skeleton;
@@ -336,7 +338,9 @@ public sealed partial class Plugin {
         }
         Log.Trace("zone size", line.ToString());
     }
+}
 
+internal static unsafe partial class Skeletons {
     // ---------------------------------------------------------------- held parts keep still
 
     /// <summary>
@@ -375,6 +379,13 @@ public sealed partial class Plugin {
         }
         return result;
     }
+}
+
+internal static partial class BodyKind {
+    private static Func<IGameObject?> actingBody = null!;
+    private static Func<nint, bool> passedOut = null!;
+
+    internal static void UseBodyGuards(Func<IGameObject?> acting, Func<nint, bool> outCold) => (actingBody, passedOut) = (acting, outCold);
 
     // Lalafell are left out (they look like children) - as they're drawn: a Lalafell made another race with
     // Glamourer / Mare is drawn as that race (allowed); anyone made a Lalafell that way is drawn as one (left out).
@@ -383,15 +394,139 @@ public sealed partial class Plugin {
 
     /// <summary>Lalafell (as they're drawn) - or you one: grabs, slaps and hand holding, yes; but nothing of the breasts,
     /// butt, thighs, penis or balls, or the skin round the hips.</summary>
-    internal static bool LalaGuard(nint actor) => LalaOnly(actor) || PassedOut.Is(actor) || PassedOut.Me;
+    internal static bool LalaGuard(nint actor) => LalaOnly(actor) || passedOut(actor);
     /// <summary>...a Lalafell only, passed out or not: how an arm's placed doesn't change because somebody passes out, nor what they've put over their name.</summary>
     internal static bool LalaOnly(nint actor) => SelfLalafell || DrawnLalafell(actor) || ActingLalafell;
     /// <summary>...or the one whose hands the mouse has instead of yours (Actor Hands; GPose: your target there).</summary>
-    private static bool ActingLalafell => (Acting.Current?.Actor != null || GposePuppetOn) && SelfActor() is { } acting && DrawnLalafell(acting.Address);
+    private static bool ActingLalafell => actingBody() is { } acting && DrawnLalafell(acting.Address);
     internal static bool LalaOff(ZoneKind kind) => kind is ZoneKind.Butt or ZoneKind.Breasts or ZoneKind.Thighs or ZoneKind.Penis or ZoneKind.Balls;
 
     internal static unsafe bool Allowed(IGameObject obj) {
         if(obj is not ICharacter || IsMinion(obj.Address)) return false;   // (minions: no body like ours - only kissed, Pet.cs)
-        return !DrawnLalafell(obj.Address) && !PassedOut.Is(obj.Address) && !PassedOut.Me;
+        return !DrawnLalafell(obj.Address) && !passedOut(obj.Address);
+    }
+}
+
+/// <summary>
+/// The spring on one bone: a location offset, a rotation offset (axis * angle) and a scale (bulge), each pulled back
+/// to its target (nothing, or where a grab holds it) and slowed by damping - so a let-go or a slap wobbles and settles.
+/// Everything is in the character's model space.
+/// </summary>
+public sealed class BoneSpring {
+    public ZoneDef Zone { get; }
+    public Vector3 Offset { get; private set; }    // location (model space, metres)
+    public Vector3 Turn { get; private set; }      // rotation as axis * angle (radians)
+    public float Bulge { get; private set; }       // scale: 0 = normal, 0.1 = 10% bigger
+    private Vector3 velocity, spin;
+    private float bulgeSpeed;
+    public Vector3 OffsetTarget { get; private set; }
+    public Vector3 TurnTarget { get; private set; }
+    public float BulgeTarget { get; private set; }
+    public bool Held { get; private set; }
+    // chains: which way it points and the body's up, for its up / down / side limits
+    internal Vector3 BendDir { get; private set; }
+    internal Vector3 BendUp { get; private set; }
+
+    public BoneSpring(ZoneDef zone) => Zone = zone;
+
+    internal void Grab(float strength, float squeeze) {
+        Held = true;
+        BulgeTarget = -Zone.Squeeze * strength * squeeze;
+    }
+
+    internal void Hold(Vector3 offset, Vector3 turn, float? bulge = null) {
+        Held = true;
+        Pull(offset, turn);
+        if(bulge is { } size) BulgeTarget = size;
+    }
+
+    internal void Pull(Vector3 offset, Vector3 turn) => (OffsetTarget, TurnTarget) = (offset, turn);
+    internal void Squeeze(float bulge) => BulgeTarget = bulge;
+    internal void BendFrom(Vector3 dir, Vector3 up) => (BendDir, BendUp) = (dir, up);
+
+    // A stroke still tugs at it, but the bones go on moving with the animation.
+    internal void Unpin() => Held = false;
+
+    internal void LetGo(bool squeezeOnly = false) {
+        Held = false;
+        if(!squeezeOnly) OffsetTarget = TurnTarget = Vector3.Zero;
+        BulgeTarget = 0;
+    }
+
+    internal void Slap(Vector3 push, Vector3 swing, Vector3 twist, float squash) {
+        velocity += push;
+        spin += swing;
+        spin += twist;
+        bulgeSpeed -= squash;
+    }
+
+    // A hand holds it: no bounce (the hand would shake with it).
+    internal void FollowHand(float dt) {
+        var ease = 1 - MathF.Exp(-dt * 12);
+        Turn += (TurnTarget - Turn) * ease;
+        Offset += (OffsetTarget - Offset) * ease;
+        spin = velocity = Vector3.Zero;
+    }
+
+    internal void HitLimit(Vector3 turn) {
+        Turn = turn;
+        spin *= 0.3f;
+    }
+
+    internal void StepLink(Vector3 turn, bool held, float dt, float softness) {
+        TurnTarget = turn;
+        if(held) { Turn = turn; spin = Vector3.Zero; }
+        else if(dt > 0) Step(dt, softness);
+    }
+
+    public bool Resting =>
+        !Held && Offset.LengthSquared() < 1e-8f && velocity.LengthSquared() < 1e-6f &&
+        Turn.LengthSquared() < 1e-7f && spin.LengthSquared() < 1e-5f && MathF.Abs(Bulge) < 1e-4f && MathF.Abs(bulgeSpeed) < 1e-3f;
+
+    /// <summary>Moves the spring on by <paramref name="dt"/> seconds (in small steps, so it stays steady at low frame rates).</summary>
+    public void Step(float dt, float softness) {
+        var w = 2 * MathF.PI * Zone.Frequency * softness;
+        var c = 2 * Zone.Damping * w;
+        // (the squeeze / swell: its own quicker spring, near enough not bouncing - on the part's own, a breast let go of
+        // took seconds to come back to size, wobbling bigger and smaller on the way)
+        var bw = w * 2.5f;
+        var bc = 2 * MathF.Max(Zone.Damping, 0.8f) * bw;
+        var steps = Math.Clamp((int)MathF.Ceiling(dt / (1f / 240)), 1, 16);
+        var h = dt / steps;
+        // (a chain's bend has its own up / down / side limits instead)
+        var maxTurn = (Zone.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair ? Zone.MaxAngle / 1.6f : Zone.Chains != null ? 179f / 1.6f : Zone.MaxAngle) * MathF.PI / 180;
+        for(var i = 0; i < steps; i++) {
+            velocity += (-w * w * (Offset - OffsetTarget) - c * velocity) * h;
+            Offset += velocity * h;
+            spin += (-w * w * (Turn - TurnTarget) - c * spin) * h;
+            Turn += spin * h;
+            bulgeSpeed += (-bw * bw * (Bulge - BulgeTarget) - bc * bulgeSpeed) * h;
+            Bulge += bulgeSpeed * h;
+        }
+        // hard stops well past the soft limit, so nothing can ever fly off
+        Offset = Limit(Offset, Zone.MaxPull * 1.6f);
+        Turn = Limit(Turn, maxTurn * 1.6f);
+        Bulge = Math.Clamp(Bulge, -0.25f, 0.35f);
+        if(!Held && Resting) { Offset = velocity = Turn = spin = Vector3.Zero; Bulge = bulgeSpeed = 0; }
+    }
+
+    public static Vector3 Limit(Vector3 v, float max) {
+        var length = v.Length();
+        return length > max && length > 0 ? v * (max / length) : v;
+    }
+
+    /// <summary>Soft limit: grows normally at first, then eases off and never passes <paramref name="max"/>.</summary>
+    public static Vector3 SoftLimit(Vector3 v, float max) {
+        var length = v.Length();
+        if(length < 1e-6f || max <= 0) return Vector3.Zero;
+        return v * (max * MathF.Tanh(length / max) / length);
+    }
+
+    public Quaternion Rotation => RotationOf(Turn);
+
+    /// <summary>A turn given as axis * angle (radians) as a rotation.</summary>
+    public static Quaternion RotationOf(Vector3 turn) {
+        var angle = turn.Length();
+        return angle < 1e-6f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(turn / angle, angle);
     }
 }

@@ -610,7 +610,7 @@ public sealed partial class Plugin {
         StartGrip(hold, target.Centre, preview, target.Lock);
         if(!float.IsNaN(along)) {
             hold.Grip.GripT = along;
-            LooseGripFromPose(hold);
+            looseChains.GripFromPose(hold);
         }
         // use the clicked skin point, mirrored for the second hand of a group grab
         var spot = -1;
@@ -705,11 +705,11 @@ public sealed partial class Plugin {
             var handBody = HandBody(self.Address);
             if(!ModelPoint(self.Address, handBody, $"j_ude_a_{SideName[sides[i]]}", out var shoulderModel) ||
                 !Root(self.Address, stance, out var selfAt, out var selfTurn, out var selfScale)) continue;
-            var shoulderWorld = selfAt + Vector3.Transform(CrouchShown(self.Address, shoulderModel, Crouching.ShiftChest) * selfScale, selfTurn);
+            var shoulderWorld = selfAt + Vector3.Transform(looseChains.CrouchShown(self.Address, shoulderModel, Crouching.ShiftChest) * selfScale, selfTurn);
             // (the circle you took, else the bit nearest the shoulder)
             var nearT = pick[i].Along;
-            if(float.IsNaN(nearT)) nearT = LooseNearest(pick[i].Actor, zoneDef, shoulderWorld, out var nt, out _) ? nt : 0.5f;
-            if(LoosePointWorld(pick[i].Actor, zoneDef, nearT, out var nearAt, out var lineLength)) {
+            if(float.IsNaN(nearT)) nearT = looseChains.Nearest(pick[i].Actor, zoneDef, shoulderWorld, out var nt, out _) ? nt : 0.5f;
+            if(looseChains.PointWorld(pick[i].Actor, zoneDef, nearT, out var nearAt, out var lineLength)) {
                 looseAt[i] = nearT;
                 // it comes to meet the hand (it bends toward it) - so a bit out of reach is fine: as far as that bit of it can swing
                 // (and never further than a hand let go of it takes it again from - taken past that, it let go straight away and
@@ -721,7 +721,7 @@ public sealed partial class Plugin {
                 var takenAgain = looseReach * (1 + config.LetGoPast / 100f - 0.13f);
                 var fits = looseReach > 0 && (looseDistance - lineLength * nearT * 0.8f <= MathF.Min(looseReach + 0.06f, takenAgain) ||
                     reachFactor >= 1f && looseDistance <= MathF.Min(looseReach * GrabStretch + 0.06f, takenAgain));
-                if(!preview && FirstLooseLog($"hand {zoneDef.Name} {fits}"))
+                if(!preview && looseChains.FirstLog($"hand {zoneDef.Name} {fits}"))
                     Log.Trace("zones", $"{new OurText(zoneDef.Name)}: hand {(fits ? "reaches" : "doesn't reach")} it ({looseDistance:0.00} of {looseReach:0.00} - at {nearT:0.00} along)");
                 if(!fits && !anyReach) return false;
             }
@@ -866,7 +866,7 @@ public sealed partial class Plugin {
         var along = Vector3.Dot(move, dir);
         hold.Grip.GripT = Math.Clamp(hold.Grip.StartT + along / MathF.Max(hold.Grip.ShaftLength, 0.02f), HandPoser.GripMin, HandPoser.GripMax);
         // across it: the shaft bends like a normal grab (its own spring) - the hand just rides it
-        var spring = SpringFor(BodyFor(t.Actor), t.Zone);
+        var spring = springs.Of(BodyFor(t.Actor), t.Zone);
         var (offset, turn) = GrabRules.GrabTargets(spring.Zone, ToModel(move - dir * along, t), t.Outward, t.SpinAxis, t.Size, Strength * config.PullLimit);
         spring.BendFrom(t.Outward, t.BodyUp);
         GrabRules.ClampBend(ref turn, t.Outward, t.BodyUp);
@@ -894,9 +894,9 @@ public sealed partial class Plugin {
 
     /// <summary>Back in reach: the part is held and pulled again as it was.</summary>
     private void TakePartAgain(HandHold hold) {
-        SpringFor(BodyFor(hold.Actor), hold.Zone).Hold(hold.Part.KeptOffset, hold.Part.KeptTurn, hold.Part.KeptBulge);
+        springs.Of(BodyFor(hold.Actor), hold.Zone).Hold(hold.Part.KeptOffset, hold.Part.KeptTurn, hold.Part.KeptBulge);
         // (a lock of hair: that one pulled again - the one this hand has)
-        if(hold.Wrap.HairLock != null && hold.Zone == HairZone) PickHair(hold.Actor, hold.Wrap.HairLock, hold);
+        if(hold.Wrap.HairLock != null && hold.Zone == LooseChains.HairZone) looseChains.PickHair(hold.Actor, hold.Wrap.HairLock, hold);
     }
 
     // ---------------------------------------------------------------- up / down mirror (group grabs)
@@ -1003,7 +1003,7 @@ public sealed partial class Plugin {
         if(sideOfPart >= 0) side = sideOfPart;
         hands.Take(side, HandHold.ForTest(side, self.Address, zone, t, hands[side]?.Weight ?? 0));
         StartGrip(hands[side]!, t.Centre);
-        SpringFor(BodyFor(t.Actor), zone).Grab(Strength, config.GrabSqueeze);
+        springs.Of(BodyFor(t.Actor), zone).Grab(Strength, config.GrabSqueeze);
     }
 
     /// <summary>The main window's x on a hand: that hand lets go - a hand DPS it's in over (else it'd take hold again), the
@@ -1047,7 +1047,7 @@ public sealed partial class Plugin {
             // (an ear / the tail / a lock of hair: its bones are ours while a hand has it - BendLooseChain holds it still and
             // pulls it to the hand. Only a mouse press made that before: a hand on it from anything else - /slappy tail, a
             // pair's - left it playing its own sway, and the hand chased it)
-            if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair && ObjectAlive(hold.Actor)) SpringFor(BodyFor(hold.Actor), hold.Zone);
+            if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair && ObjectAlive(hold.Actor)) springs.Of(BodyFor(hold.Actor), hold.Zone);
             // (the test toy in your hands: its shaft as placed)
             if(testToy.ShaftOf(hold.Actor) is { } toy) {
                 PropGrip(hold, toy);
@@ -1071,7 +1071,7 @@ public sealed partial class Plugin {
             if(!TargetFor(hold.Actor, hold.Zone, out var t)) {
                 // (an ear / the tail / a lock of hair: its grip found all the same - it doesn't need the circle (off the screen
                 // with the camera close), and a grip left from frames ago held on to nothing)
-                if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) LooseGripFromPose(hold);
+                if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) looseChains.GripFromPose(hold);
                 return;
             }
             hold.Part.SurfaceWorld = t.Centre;
@@ -1089,7 +1089,7 @@ public sealed partial class Plugin {
                 hold.Grip.StartT = hold.Grip.GripT;
             }
             if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Penis) { GripFromPose(hold); SlapShaftSide(hold); patHands.PatFrame(hold); }
-            else if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) LooseGripFromPose(hold);
+            else if(ZoneDef.All[hold.Zone].Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair) looseChains.GripFromPose(hold);
             if(config.SnapToSkin) { RequestSkin(hold.Actor); RequestSurface(hold.Actor); }
         }
     }
@@ -1120,14 +1120,14 @@ public sealed partial class Plugin {
             hold.Grip.GripT = ZoneDef.All[hold.Zone].Kind is ZoneKind.Tail or ZoneKind.Hair ? 0.5f : 0.55f;
             // (a lock of hair: the one being pulled - none yet, the first - named on the hand, so it's still that one while
             // the hand's out of reach and the lock has settled)
-            if(hold.Zone == HairZone) {
-                var locks = HairChains(hold.Actor);
-                var requested = preview ? hoverLock : PickedHair(hold.Actor);
+            if(hold.Zone == LooseChains.HairZone) {
+                var locks = looseChains.HairChains(hold.Actor);
+                var requested = preview ? hoverLock : looseChains.PickedHair(hold.Actor);
                 var key = requested != null && locks.Exists(c => c.Key == requested) ? requested : locks.Count > 0 ? locks[0].Key : null;
                 hold.Wrap.HairLock = key;
-                if(!preview && key != null) RememberHair(hold.Actor, key);
+                if(!preview && key != null) looseChains.RememberHair(hold.Actor, key);
             }
-            LooseGripFromPose(hold);
+            looseChains.GripFromPose(hold);
             if(!preview && config.SnapToSkin && SelfActor() is { } self) { RequestSkin(self.Address); RequestSurface(self.Address); }
             return;
         }
@@ -1404,7 +1404,7 @@ public sealed partial class Plugin {
             else hold.Weight = Math.Clamp(hold.Weight + (hold.GoesBack ? -lastDt / ReleaseTime : lastDt / HandPoser.ReachTime), 0, 1);
             if(!hold.Releasing || hold.Weight > 0) continue;
             set.Drop(side);
-            if(hold.Zone == HairZone) ForgetHairIfFree(hold.Actor);
+            if(hold.Zone == LooseChains.HairZone) looseChains.ForgetHairIfFree(hold.Actor);
         }
     }
 
