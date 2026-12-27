@@ -87,12 +87,21 @@ internal static unsafe partial class SkinLibrary {
                 return answer;
             }
             if(hits) RequestSkin(character);
-            else if(measuringOutfit == null && !SkinBeingRead(character) && draw.Settled(Environment.TickCount64))
-                BeginMeasures(character, draw);
+            else BeginMeasures(character, draw);
             return Ape.OutfitAnswer.Pending;
         }
 
+        // The shaft needs the drawn slots even with whole-body measurements off. Don't start the crowd or build skin points for it.
+        internal (Ape.OutfitInput Input, Ape.Outfit? Outfit, ModPaths.Source Collection, Ape.BodyReader Reader)? ForShaft(nint actor, WornLooks.Generation draw) {
+            if(Skin(actor) is { Input: { } input, Outfit: { } outfit } skin && skin.Draw == draw)
+                return (input, outfit, skin.Collection, SkinCapture.Reader);
+            if(draw.Copy is { } copy) return (copy.Input, null, copy.Paths.CollectionOfDraw, SkinCapture.Reader);
+            BeginMeasures(actor, draw);
+            return null;
+        }
+
         private static void BeginMeasures(nint actor, WornLooks.Generation draw) {
+            if(measuringOutfit != null || SkinBeingRead(actor) || !draw.Settled(Environment.TickCount64)) return;
             var obj = ObjectAt(actor);
             if(obj == null) return;
             var snapshot = CopyDraw(actor, out var copyMs);

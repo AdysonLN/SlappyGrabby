@@ -131,7 +131,7 @@ public sealed partial class Plugin {
                 new("combo keys", keys.ComboKeysTick),       // (a key combo held: its key kept from the game - KeyCombos.cs)
                 new("bone updates a frame", CheckBoneUpdatesPerFrame),
                 new("ipc changes", IpcGposeTick),
-                new("skin paths", () => { if(WorldSteady()) ResolveSkinPaths(); }),
+                new("skin paths", () => { if(WorldSteady()) { ResolveSkinPaths(); CheckShaftCollection(); } }),
                 new("ask sync plugins", () => autoPairs.AskSyncPlugins(serverLink.Active), autoPairs.ForgetSyncPlugins),
                 new("save settings", () => store.Tick(clock.Elapsed.TotalSeconds))),   // (on or off - SettingsStore.cs)
             // (the bone update, before the game's own part. "trace: ..." only do something while one's written to the log)
@@ -268,7 +268,7 @@ public sealed partial class Plugin {
                 new("frame start", FrameStart),
                 new("server info bar", serverInfoBar.UpdateServerInfoBar),
                 new("toys", UpdateToys, ownToys.StopToys),   // (on or off: toys off with the plugin)
-                new("tidy skins", () => { if(WorldSteady()) TidySkins(); else SkinsBetweenAreas(); }),
+                new("tidy skins", () => { if(WorldSteady()) { TidySkins(); UpdateShaftMeasures(); } else { SkinsBetweenAreas(); ForgetMeasurements(); } }),
                 new("measured bodies", UpdateMeasured, MeasuredDrop),   // (off: let go of; before anything that asks for one)
                 new("status notes", statusNotes.UpdateStatusNotes, () => { statusNotes.CloseNoteToasts(); statusNotes.RemoveNoteBars(); }),
                 new("statuses", characterStatus.Tick),   // (on or off: off the name plates with the plugin - CharacterStatus.cs)

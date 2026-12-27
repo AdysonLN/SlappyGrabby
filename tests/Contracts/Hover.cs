@@ -81,6 +81,49 @@ internal static class Hover {
         Mouth(h, check);
         Clothing(h, game, glove, check);
         Switch(h, who, check);
+        Shaft(h, who, check);
+    }
+
+    private static void Shaft(Headless h, nint who, Action<string, IReadOnlyList<string>, string> check) {
+        const string bone = "iv_ochinko_a", tip = "iv_ochinko_b";
+        const float radius = 1f / 64;
+        // Twelve points each side of the median. The shape swaps in points that follow the bone by less than half.
+        var points = Enumerable.Range(0, 48).Select(i => new Vector3((i % 2 == 0 ? 1 : -1) * (i < 12 ? radius / 2 : radius), 0, i / 32f)).ToArray();
+        var weights = new (string, byte)[points.Length][];
+        for(var i = 0; i < weights.Length; i++) weights[i] = i < 24 ? [(bone, 128), ("missing", 127)] : [(bone, 127), ("missing", 64), ("other", 64)];
+        var file = MadeFiles.Model(["visible"], new MadeFiles.Mesh("body", points, [.. points.Select(_ => Vector3.UnitX)], weights,
+            [new([.. Enumerable.Range(0, 24)], 1)], [[.. Enumerable.Range(0, 24).Select(i => (i, i + 24))]]));
+        var pbd = MadeFiles.Races((101, -1, []), (201, 0, [(bone, Matrix4x4.CreateScale(2))]));
+        var reads = 0;
+        var reader = new Ape.BodyReader(path => { if(path != "body") return pbd; reads++; return file; });
+        var rig = new Ape.SkeletonInput([bone, tip], [-1, 0], [new(default, Quaternion.Identity, Vector3.One), new(Vector3.UnitZ, Quaternion.Identity, Vector3.One)]);
+        var chains = new List<(string[], Vector3[])> { (new[] { bone, tip }, new[] { Vector3.Zero, Vector3.UnitZ }) };
+        var wrong = new List<string>();
+        void Expect(string what, float want, params Ape.ModelSlot[] slots) {
+            var input = new Ape.OutfitInput(201, [new(0, rig)], slots);
+            foreach(var bind in new[] { false, true }) {
+                var size = h.Call("Measure", reader, input, bind ? reader.Open(input) : null, chains)!;
+                if(!Equals(Of(size, "Shown"), want > 0) || !Equals(Of(size, "Radius"), want)) wrong.Add($"{what}, bound {bind}: {size}");
+            }
+        }
+        Ape.ModelSlot Slot(int slot, uint mask, uint shapes = 0, bool hidden = false) => new(slot, new("body", "c0101e0001_top.mdl", mask, shapes, hidden));
+        Expect("ordinary", radius, Slot(1, 1));
+        Expect("same file, second slot shown", radius, Slot(1, 0), Slot(2, 1));
+        Expect("mesh hidden", 0, Slot(1, 0));
+        Expect("slot hidden", 0, Slot(1, 1, hidden: true));
+        Expect("raw weight below half", 0, Slot(1, 1, 1));
+        if(reads != 1) wrong.Add($"{reads} reads");
+        check("shaft alone and with skin: raw upper median, each slot's mask and shapes", wrong, "one read, same radius");
+
+        wrong = new();
+        h.Put("measuredFrom", who, new object[] { h.Call("looks.Look", who, 123UL)!, radius, true });
+        if(!Equals(h.Call("MeasuredRadius", who), radius)) wrong.Add("no radius with body measurements off");
+        h.Call("looks.Forget", who);
+        h.Call("looks.Look", who, 123UL);
+        if(!Equals(h.Call("MeasuredRadius", who), 0f)) wrong.Add("a replacement got its predecessor's radius");
+        h.Call("ForgetMeasurements");
+        h.Call("looks.Forget", who);
+        check("a measured radius belongs to one draw even at the same address", wrong, "forgotten");
     }
 
     private static void Clothing(Headless h, string top, string glove, Action<string, IReadOnlyList<string>, string> check) {

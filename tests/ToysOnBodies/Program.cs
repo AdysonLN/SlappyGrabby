@@ -175,10 +175,9 @@ internal static unsafe partial class Program {
         h["RpLoose"] = false;
         h.Put("standIns.ours", toys.SelectMany((t, i) => new object[] { new object[] { me, Slots + i },
             Headless.New("StandIns+StandIn", ("Address", t.Who.Address), ("Stage", 2), ("FileChecked", true), ("DrawnAt", DateTime.UtcNow)) }).ToArray());
-        ((IDictionary)h.Get("penisShown")!)[me] = true;
-        ((IDictionary)h.Get("measuring")!)[me] = (byte)0;   // (its models aren't looked for: there are none)
         Phase();
         Dress();
+        h.Put("measuredFrom", me, new object[] { h.Call("looks.Look", me, 0UL)!, 0f, true });   // (the made-up skin has no model files)
     }
     private static void Phase() => Headless.Dll.GetType("GrabbySlappy.Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
 
