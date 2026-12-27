@@ -866,13 +866,14 @@ public sealed partial class Plugin : IDalamudPlugin {
         // (a hand's strokes are counted with no DPS on: not written for each)
         if(tally.Due(now, scene.Dps.Count == 0 ? 5 : 30)) WriteCounts();
         using var lent1 = Spare.Set(out HashSet<nint> inIt);
+        var strokes = scene.Strokes;
         // (the one with it in their mouth: no moans from that - their sucks and gags are its sounds)
         // (fingering her - or maybe, not known yet: from the fingers really in her, not the hand on its way - HandDps.cs)
         foreach(var (from, on, which, _) in scene.Dps) {
-            if(!DpsLink.Hand(which) || (dpsFingers.Fingered(from) == false && !scene.Dps.Anal(from, on, which)) || dpsHands.FingersInNow(from)) inIt.Add(from);
+            if(!DpsLink.Hand(which) || (dpsFingers.Fingered(from) == false && !scene.Dps.Anal(from, on, which)) || strokes.FingersIn(from)) inIt.Add(from);
             if(which is not (2 or DpsLeftHand or DpsRightHand or DpsTits)) inIt.Add(on);
         }
-        foreach(var (from, _, _, finger) in scene.Strokes) if(!finger || dpsHands.FingersInNow(from)) inIt.Add(from);   // (a stroke this game wasn't told the DPS of: a pair on themselves)
+        foreach(var (from, _, _, finger) in strokes) if(!finger || strokes.FingersIn(from)) inIt.Add(from);   // (a stroke this game wasn't told the DPS of: a pair on themselves)
         foreach(var (_, on) in grabbedBreasts.BreastGrabs()) inIt.Add(on);   // (their breasts played with: they moan)
         foreach(var run in toyRemote.Runs) if(run.Active) inIt.Add(run.Receiver);   // (their toys buzzing on a remote - RemoteToy.cs)
         foreach(var (toyOn, toySpot) in toyPosing.Taken()) if(toySpot != 2) inIt.Add(toyOn);   // (a Toybox toy in them, a sleeve or the wand on them)

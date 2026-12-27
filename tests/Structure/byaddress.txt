@@ -56,7 +56,6 @@ filled anew each frame, or each time it's worked out:
 
 another one takes its place each time, whole:
   AutoPairs.autoHandledFound
-  HandDps.fingersInNow
   Leading.tailLedNow
   Voices.activity
   Cold.who

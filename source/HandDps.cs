@@ -65,11 +65,8 @@ internal sealed partial class HandDps(ActorSettings settings, Scene scene, Holds
     private readonly Dictionary<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)> handStrokeSeen = ByAddress.Map<(nint From, nint On, int Which), (float Grip, int Way, float Speed, double MovedAt)>(k => k.From, k => k.On);
     // (strokes a minute, whoever has a hand on them - each frame anew: their voice and face go by it)
     private readonly Dictionary<nint, float> moanStrokeRates = new();
-    // (whoever has fingers really in her now - her moans wait for them)
-    private HashSet<nint> fingersInNow = new();
 
     internal float StrokeRate(nint who) => moanStrokeRates.GetValueOrDefault(who);
-    internal bool FingersInNow(nint who) => fingersInNow.Contains(who);
 }
 
 internal sealed class DpsFingers(Scene scene, TestToy testToy, PenisModes penisModes, Func<nint, RemotePlayer?> RemoteFor) {
@@ -98,13 +95,10 @@ internal sealed partial class HandDps {
     /// <summary>A DPS into their pussy (0) or butthole (1) right now.</summary>
     private bool HoleTaken(nint actor, int hole) => scene.Dps.Takes(actor, hole);
 
-    /// <summary>(The DPS window) whether that hand DPS is fingering her.</summary>
-    internal bool FingeringNow(nint from, nint on, int which) => scene.Strokes.Fingers(from, on, which);
-
     /// <summary>(UI) a hand fingering someone - yours, or on you.</summary>
     internal bool FingeringAnyNow() {
         foreach(var going in holds.Dps.Values) if(going.Hold.Finger) return true;
-        return SelfActor() is { } me && climaxes.FingeredNow(me.Address);
+        return SelfActor() is { } me && scene.Strokes.Fingered(me.Address);
     }
 }
 
@@ -478,7 +472,7 @@ internal sealed partial class HandDps {
         GatherStrokes(strokes);
         var counted = strokes.Count;
         using var lentFingering = Spare.Set(out HashSet<(nint, nint, int)> fingering);
-        using var lentIn = Spare.Set(out HashSet<nint> fingersIn);
+        using var lentIn = Spare.Set(out HashSet<(nint, nint, int)> fingersIn);
         var toyTug = 0f;
         // (your hands on the test toy: stroking it too - but nobody moans for it, nothing's counted, no face for it)
         if(toyActor != 0 && me != 0)
@@ -511,7 +505,7 @@ internal sealed partial class HandDps {
             var spring = hold.Finger ? null : SpringFor(BodyFor(from), PenisZone);
             if(spring != null) spring.Held = false;
             if(hold.Finger) fingering.Add(key);
-            if(hold.Finger && FingersInLately(hold)) fingersIn.Add(from);
+            if(hold.Finger && FingersInLately(hold)) fingersIn.Add(key);
             // (your toy: the hand down at the base - or the fingers deep - all the way in)
             if(!hold.Finger) ownToys.ToyStrokeNote(from, on, which, MathF.Max(1.08f - grip, 0f) * MathF.Max(hold.Grip.ShaftLength, 0.05f));
             else if(FingersInLately(hold)) ownToys.ToyStrokeNote(from, on, which, grip * 0.06f);
@@ -547,9 +541,11 @@ internal sealed partial class HandDps {
             } else handStrokeSeen[key] = (grip, 0, 0f, -1);
         }
         using var lentNow = Spare.List(out List<Stroke> now);
-        for(var i = 0; i < counted; i++) now.Add(new(strokes[i].From, strokes[i].On, strokes[i].Which, fingering.Contains(strokes[i])));
+        for(var i = 0; i < counted; i++) {
+            var hand = strokes[i];
+            now.Add(new(hand.From, hand.On, hand.Which, fingering.Contains(hand)) { FingersIn = fingersIn.Contains(hand) });
+        }
         scene.Publish(Strokes.Of(scene.Strokes, now));
-        if(!fingersInNow.SetEquals(fingersIn)) fingersInNow = new(fingersIn);
         testToy.Tug(toyTug);
         KeepStrokes(seen);
         patHands.KeepPats(seen);

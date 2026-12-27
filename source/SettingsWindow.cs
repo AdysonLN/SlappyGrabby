@@ -1382,7 +1382,7 @@ public sealed partial class Plugin {
                     var posed = Client.IsGPosing;
                     if(!posed && from != me.Address && on != me.Address) continue;
                     // (fingering her: the hand's the one giving, she's taking - the other way round from a shaft)
-                    var fingers = DpsLink.Hand(which) && plugin.dpsHands.FingeringNow(from, on, which);
+                    var fingers = DpsLink.Hand(which) && plugin.scene.Strokes.Fingers(from, on, which);
                     var giving = fingers ? on == me.Address : from == me.Address;
                     var other = giving ? (fingers ? from : on) : (fingers ? on : from);
                     // (a posed hand: whose hand it is first - the one doing it)
