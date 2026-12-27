@@ -296,8 +296,8 @@ internal static class ArmAnew {
             for(var i = 0; i < 600; i++) {
                 var progress = Step();
                 if(progress == ArmProgress.There) {
-                    if(!sawReach || h.Call("FingersIn", one) is not true) wrong.Add($"{who}: no contact on arrival");
-                    if(Step(0) != ArmProgress.Moving || h.Call("FingersIn", one) is not true) wrong.Add($"{who}: a pause lost contact");
+                    if(!sawReach || h.Call("handPoser.FingersIn", one) is not true) wrong.Add($"{who}: no contact on arrival");
+                    if(Step(0) != ArmProgress.Moving || h.Call("handPoser.FingersIn", one) is not true) wrong.Add($"{who}: a pause lost contact");
                     if(one == hold) Headless.Set(one, "Releasing", true);
                     else {
                         var old = Headless.HandValue(one, "GraspTold")!;
@@ -306,7 +306,7 @@ internal static class ArmAnew {
                         Headless.Set(one, "GraspTold", Do(Activator.CreateInstance(old.GetType(), [true])!, "Of", next, null));
                     }
                     Step();
-                    if(h.Call("FingersIn", one) is true || h.Call("FingersInLately", one) is true) wrong.Add($"{who}: still in after setting off again");
+                    if(h.Call("handPoser.FingersIn", one) is true || h.Call("dpsHands.FingersInLately", one) is true) wrong.Add($"{who}: still in after setting off again");
                     return;
                 }
                 if(progress == ArmProgress.Moving && Headless.HandValue(one, "Grasp") is true) sawReach = true;
