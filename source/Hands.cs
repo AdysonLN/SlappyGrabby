@@ -94,6 +94,12 @@ internal sealed partial class Holds {
     internal Slots Own => handsOwn;
     internal Acting ActingNow => Acting.Current ?? new Acting(handsOwn);
 
+    /// <summary>That hand's on someone: a prop in it is out of the way till it's back.</summary>
+    internal bool Stowed(nint who, int side) {
+        var held = SelfActor()?.Address == who ? ActingNow.Hands : remoteFor(who)?.Hands;
+        return held != null && held[side] is { Releasing: false };
+    }
+
     internal void ClearHands(Slots hands) {
         for(var s = 0; s < 2; s++) { hands.Drop(s); parkedHands[s] = null; preGposeHands[s] = null; }
     }

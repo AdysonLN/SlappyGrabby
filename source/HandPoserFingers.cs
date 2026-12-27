@@ -327,7 +327,7 @@ internal sealed unsafe partial class HandPoser {
     private unsafe void WrapFingers(HandSolve solve) {
         var (contact, onSkin, round, tube) = (solve.Contact, solve.Contact.Touching, solve.Tube != null, solve.Tube.GetValueOrDefault());
         if(!round && !onSkin || !config.WrapFingers || solve.Set.Cheap) return;
-        using var timing = old.Time("hands: fingers wrap");
+        using var timing = perf.Time("hands: fingers wrap");
         var (body, side, touched, hold) = (solve.Set.Body, solve.Side, solve.Set.Touched, solve.Hold);
         var pose = solve.Set.Pose;
         if(!HandFrame(body, pose, side, out var f, out var n, out _)) return;
@@ -424,7 +424,7 @@ internal sealed unsafe partial class HandPoser {
             // every frame regardless)
             var fresh = seen && (float.IsNaN(hold.Arm.CurlGoal[i]) || (hold.Ghost.PreviewStep > 0f ? hold.Ghost.PreviewWrapNow : (renderFrame + side) % 2 == 0));
             if(useSkin && fresh) {
-                using var handSkin = old.Time("wrap: hand skin");
+                using var handSkin = perf.Time("wrap: hand skin");
                 // (posed once, sorted by which joint each hangs off - not twice over)
                 singleBone.Clear();
                 foreach(var k in Subtree(body, pose, a)) singleBone.Add(k);
@@ -447,7 +447,7 @@ internal sealed unsafe partial class HandPoser {
             float target;
             if(!fresh) target = float.IsNaN(hold.Arm.CurlGoal[i]) ? 0 : hold.Arm.CurlGoal[i];
             else {
-            using var search = old.Time("wrap: touch search");
+            using var search = perf.Time("wrap: touch search");
             if(needPatch) { patch = contact.Patch(); needPatch = false; }
             // only the part of the digit that curling moves counts: the skin right at its knuckle sits where the palm is
             // (on the skin) whatever the curl - counting it, every curl looks "in" and the finger flew wide open

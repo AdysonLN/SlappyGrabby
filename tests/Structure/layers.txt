@@ -286,6 +286,8 @@
   AnimTold
   ArmAt
   ArmRun
+  ArmsAhead
+  ArmsTaken
   Art
   Assist
   AutoPairs
@@ -453,7 +455,6 @@
   HeldPlayers
   HeldStandIns
   HeldThings
-  HipsLevel
   HoldHandsKey
   HoldPoseData
   HoldPoses
@@ -589,6 +590,7 @@
   PhoneGlide
   PhoneHeadSolver
   PhoneHolder
+  PhoneInHand
   PhoneLight
   PhoneModel
   PhoneMouse
@@ -598,6 +600,7 @@
   PhoneShot
   PhoneSnap
   PhotoKey
+  PlaceByGrab
   PlacedHand
   PlacedHands
   PlacedPose
@@ -833,16 +836,8 @@
   WornIdle
   Wrecks
 4 Features, not yet:
-  ArmAnswers.cs
-  Forward/Names.cs
-  Forward/Perf.cs
   LeashSkins.cs
   PartialUndress.cs
-  PropDoings.cs
-  PropsMade.cs
-  RpAtTheBar.cs
-  RpPhone.cs
-  SurfaceHands.cs
 5 Edges:
   ActorsPanel
   ArmSync

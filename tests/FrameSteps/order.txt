@@ -32,9 +32,9 @@ Bones | passed out bodies | passedOut.Pose
 Bones | trace: crouch-first | () => headWatch.Trace("crouch-first")
 Bones | free elbows | () => grabbing.SwingFreeElbows(ownActors.HandsShown, interaction.OverlayUp)
 Bones | dps prop in hand | () => { if(testToy.InHands) testToy.Apply(); }
-Bones | soft | () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }
+Bones | soft | () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(perf.Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }
 Bones | holds gone | holds.DropGoneHolds
-Bones | waiting arms | () => { holds.GposeHandAsksRun(); MarkWaitingArms(); }
+Bones | waiting arms | () => { holds.GposeHandAsksRun(); armsAhead.MarkWaitingArms(); }
 Bones | hand preview | handPreview.DrawHandPreviewRender
 Bones | lean ghost | leanPreview.LeanGhost
 Bones | hands before | () => { held.Begin(); strokeFollow.Clear(); liveHands.ForgetWaiting(); phonePoser.ForgetPhoneHands(); handFrame.ClearPosed(); }
@@ -194,7 +194,7 @@ UiOn | watching pairs | leading.UpdateWatchers
 UiOn | target circle | targetCircle.Update
 UiOn | C+ undo (draw) | drawnDeltas.Update
 UiOn | refresh hands | () => { holds.DropGoneHolds(); liveHands.RefreshHands(); gposeHandPoser.RefreshGposeHands(); }
-UiOn | arm body | UpdateArmBody
+UiOn | arm body | armsAhead.UpdateArmBody
 UiOn | leash reach | leashReach.UpdateLeashReach
 UiOn | leash window | leashCommands.UpdateLeashWindow
 UiOn | rope grounds | leashRopes.UpdateRopeGrounds
@@ -217,7 +217,7 @@ UiOn | rp props | () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); props
 UiOn | rp tumble | throwing.UpdateRpTumble | throwing.RpTumbleClear
 UiOn | leans and tipsy | () => { leanFrame.UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }
 UiOn | passed out | passedOut.Update | passedOut.Clear
-UiOn | sign handles | () => { handleGhost.BeginHandles(); signHandles.Draw(); handDpsEdit.DrawDpsHandGizmos(); handDemoWindow.DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); ballGame.RpShoutsDrawn(static() => UiScale, Look.BigText); propBench.RpCountDrawn(); propHandles.Draw(throwing.RpTossAims(tipsyScreen) || throwing.RpThrowAims(propBubbles.Input, tipsyScreen), rpWindow.IsOpen, rpGrabPlaceAt); leanHandles.DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }
+UiOn | sign handles | () => { handleGhost.BeginHandles(); signHandles.Draw(); handDpsEdit.DrawDpsHandGizmos(); handDemoWindow.DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); ballGame.RpShoutsDrawn(static() => UiScale, Look.BigText); propBench.RpCountDrawn(); propHandles.Draw(throwing.RpTossAims(tipsyScreen) || throwing.RpThrowAims(propBubbles.Input, tipsyScreen), rpWindow.IsOpen, placeByGrab.ShownAt); leanHandles.DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }
 UiOn | prop bubbles | propBubbles.Draw | propBubbles.Clear
 UiOn | prop offers | propOffers.DrawRpOffers
 UiOn | passed out bubble | passedOutBubble.Draw

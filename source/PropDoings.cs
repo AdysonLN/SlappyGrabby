@@ -69,10 +69,6 @@ internal sealed class PropWaits {
     }
 }
 
-public sealed partial class Plugin {
-    private readonly PropWaits propWaits = new();
-}
-
 internal sealed partial class PropDoings {
     // Props on a surface (6.4o), and the hands that rest there (6.4n).
     internal sealed record Placed(Func<RpItem, bool> Adopt, PlacedProps Props);

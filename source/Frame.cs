@@ -53,12 +53,12 @@ public sealed partial class Plugin {
                 // (the test toy in your hands: placed first - the hands hold it where it is this frame)
                 new("dps prop in hand", () => { if(testToy.InHands) testToy.Apply(); }),
                 // (before the hands: a hand on a soft shaft holds it where it hangs)
-                new("soft", () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }),
+                new("soft", () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); using(perf.Time("soft: aimed shafts")) cumAim.ApplyCumAimShafts(); }),
                 new("holds gone", holds.DropGoneHolds),
                 // The preview and the hands must agree which arms will leave their animated pose this frame.
                 new("waiting arms", () => {
                     holds.GposeHandAsksRun();   // (GPose's Action list: a hand held - GPose.cs)
-                    MarkWaitingArms();
+                    armsAhead.MarkWaitingArms();
                 }),
                 new("hand preview", handPreview.DrawHandPreviewRender),
                 new("lean ghost", leanPreview.LeanGhost),
@@ -248,7 +248,7 @@ public sealed partial class Plugin {
                 new("target circle", targetCircle.Update),
                 new("C+ undo (draw)", drawnDeltas.Update),
                 new("refresh hands", () => { holds.DropGoneHolds(); liveHands.RefreshHands(); gposeHandPoser.RefreshGposeHands(); }),
-                new("arm body", UpdateArmBody),
+                new("arm body", armsAhead.UpdateArmBody),
                 new("leash reach", leashReach.UpdateLeashReach),
                 new("leash window", leashCommands.UpdateLeashWindow),
                 new("rope grounds", leashRopes.UpdateRopeGrounds),
@@ -272,7 +272,7 @@ public sealed partial class Plugin {
                 new("leans and tipsy", () => { leanFrame.UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); }, () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }),
                 new("passed out", passedOut.Update, passedOut.Clear),
                 new("sign handles", () => { handleGhost.BeginHandles(); signHandles.Draw(); handDpsEdit.DrawDpsHandGizmos(); handDemoWindow.DrawHandDemoWall(); toyboxWindow.DrawToyGizmos();
-                    ballGame.RpShoutsDrawn(static () => UiScale, Look.BigText); propBench.RpCountDrawn(); propHandles.Draw(throwing.RpTossAims(tipsyScreen) || throwing.RpThrowAims(propBubbles.Input, tipsyScreen), rpWindow.IsOpen, rpGrabPlaceAt);
+                    ballGame.RpShoutsDrawn(static () => UiScale, Look.BigText); propBench.RpCountDrawn(); propHandles.Draw(throwing.RpTossAims(tipsyScreen) || throwing.RpThrowAims(propBubbles.Input, tipsyScreen), rpWindow.IsOpen, placeByGrab.ShownAt);
                     leanHandles.DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }),
                 new("prop bubbles", propBubbles.Draw, propBubbles.Clear),
                 new("prop offers", propOffers.DrawRpOffers),
