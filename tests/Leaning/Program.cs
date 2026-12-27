@@ -755,6 +755,13 @@ internal static partial class Program {
         heights[Me.Address] = .012f;
         void Move(bool entering, nint from, nint to) {
             Headless.Answer("IClientState.IsGPosing", _ => entering);
+            if(!entering) {
+                // The bones come before the windows, and the copy has gone by then.
+                h["renderFrame"] = (int)h.Get("renderFrame")! + 1;
+                Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+                h.Call("StanceMovesRun");
+                h.Call("stances.KissStancesHold");
+            }
             h.Call("GposeStanceTick");
             h.Call("StanceMovesRun");
             var gone = Stance(from) == null && !heights.ContainsKey(from);

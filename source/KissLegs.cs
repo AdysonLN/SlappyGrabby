@@ -76,6 +76,7 @@ internal sealed class KissStance {
     // as shown, eased; as measured squatting (kept once on the knees) and on the knees; frames waited, standing, to measure)
     public float CompShown, CompSquat, CompKneel;
     public int Waited;
+    public float? StandDrop;       // (how far down the feet are drawn standing, as it was when these legs were handed to a copy or back)
     public int SolvedFrame = -1;   // (debug: the last frame a new way of standing was worked out)
     public KissLegs Before;        // (debug: ...and the one before it)
     // (where the legs are drawn: gliding after where the spot wants them - a hand slid down a body takes them down smoothly)
@@ -108,7 +109,9 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     internal void HandOver(nint from, nint to) {
         if(Take(from) is not { } stance) return;
         kissStances[to] = stance;
-        if(legStandDrop.Remove(from, out var drop)) legStandDrop[to] = drop;
+        // (kept with the legs too: what's known by a copy's address goes with the copy, before they're handed back)
+        if(legStandDrop.Remove(from, out var drop)) stance.StandDrop = drop;
+        if(stance.StandDrop is { } stood) legStandDrop[to] = stood;
         else legStandDrop.Remove(to);
         kissMoves.Remove(from);
         kissMoves.Remove(to);
