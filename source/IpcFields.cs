@@ -336,54 +336,52 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- a link's options
 
-    private static readonly IpcField<IpcLink>[] IpcNoFields = Array.Empty<IpcField<IpcLink>>();
-    private IpcField<IpcLink>[]? ipcCarryFields, ipcHoldFields, ipcLeashFields, ipcBalloonFields;
+    private static readonly IpcField<GposeLink>[] IpcNoFields = Array.Empty<IpcField<GposeLink>>();
+    private IpcField<GposeLink>[]? ipcCarryFields, ipcHoldFields, ipcLeashFields, ipcBalloonFields;
 
     /// <summary>What can be set on a link of that action (its type as the DPS tab's list has it) - as its row's cog there.</summary>
-    private IpcField<IpcLink>[] IpcLinkFields(int type) => type switch {
+    private IpcField<GposeLink>[] IpcLinkFields(int type) => type switch {
         2 => ipcCarryFields ??= MakeIpcCarryFields(),
-        3 => ipcHoldFields ??= new[] { IpcChoice<IpcLink>("Hand hold", "way", "Way", HoldPoses.SceneHoldNames, l => holdPoses.SceneHoldPick(l.Doer, l.Other), (l, v) => holdPoses.SceneHoldPickSet(l.Doer, l.Other, v)) },
+        3 => ipcHoldFields ??= new[] { IpcChoice<GposeLink>("Hand hold", "way", "Way", LinkKinds(3), l => l.Kind, (l, v) => l.Kind = v) },
         4 => ipcLeashFields ??= MakeIpcLeashFields(false),
         5 => ipcBalloonFields ??= MakeIpcLeashFields(true),
         _ => IpcNoFields,
     };
 
-    internal static IpcField<IpcLink>[] MakeIpcCarryFields() {
+    internal static IpcField<GposeLink>[] MakeIpcCarryFields() {
         const string group = "Carry";
-        IpcField<IpcLink> Slide(string key, string label, float most, float step, Func<SceneCarry, float> get, Action<SceneCarry, float> set) =>
-            IpcNumber<IpcLink>(group, key, label, -most, most, step, l => get(l.Carry!), (l, v) => set(l.Carry!, v));
+        IpcField<GposeLink> Slide(string key, string label, float most, float step, Func<GposeLink, float> get, Action<GposeLink, float> set) =>
+            IpcNumber(group, key, label, -most, most, step, get, set);
         return new[] {
-            IpcChoice<IpcLink>(group, "way", "Way", CarryData.CarryOrderNames, l => l.Carry!.Way, (l, v) => l.Carry!.Way = v),
-            Slide("nudgeLeft", "Left / right (m)", 2f, 0.001f, c => c.Nudge.X, (c, v) => c.Nudge.X = v),
-            Slide("nudgeUp", "Up / down (m)", 2f, 0.001f, c => c.Nudge.Y, (c, v) => c.Nudge.Y = v),
-            Slide("nudgeForward", "Forward / back (m)", 2f, 0.001f, c => c.Nudge.Z, (c, v) => c.Nudge.Z = v),
-            Slide("tip", "Tip fwd / back (degrees)", 180f, 0.2f, c => c.Turn.X, (c, v) => c.Turn.X = v),
-            Slide("turn", "Turn (degrees)", 180f, 0.2f, c => c.Turn.Y, (c, v) => c.Turn.Y = v),
-            Slide("roll", "Roll (degrees)", 180f, 0.2f, c => c.Turn.Z, (c, v) => c.Turn.Z = v),
+            IpcChoice<GposeLink>(group, "way", "Way", LinkKinds(2), l => l.Kind, (l, v) => l.Kind = v),
+            Slide("nudgeLeft", "Left / right (m)", 2f, 0.001f, l => l.NudgeLeft, (l, v) => l.NudgeLeft = v),
+            Slide("nudgeUp", "Up / down (m)", 2f, 0.001f, l => l.NudgeUp, (l, v) => l.NudgeUp = v),
+            Slide("nudgeForward", "Forward / back (m)", 2f, 0.001f, l => l.NudgeForward, (l, v) => l.NudgeForward = v),
+            Slide("tip", "Tip fwd / back (degrees)", 180f, 0.2f, l => l.Tip, (l, v) => l.Tip = v),
+            Slide("turn", "Turn (degrees)", 180f, 0.2f, l => l.Turn, (l, v) => l.Turn = v),
+            Slide("roll", "Roll (degrees)", 180f, 0.2f, l => l.Roll, (l, v) => l.Roll = v),
         };
     }
 
-    private IpcField<IpcLink>[] MakeIpcLeashFields(bool balloon) {
+    private IpcField<GposeLink>[] MakeIpcLeashFields(bool balloon) {
         var group = balloon ? "Balloon" : "Leash";
-        var list = new List<IpcField<IpcLink>> {
-            IpcNumber<IpcLink>(group, "length", balloon ? "String length" : "Chain length", 0.1f, 1f, 0.01f, l => l.Line!.Length, (l, v) => Leashes.SetPoseLength(l.Line!, v)),
-            IpcChoice<IpcLink>(group, "hand", "Hand", new[] { "Left hand", "Right hand" }, l => l.Line!.Side, (l, v) => leashes.SetPoseHand(l.Line!, v)),
+        var list = new List<IpcField<GposeLink>> {
+            IpcNumber<GposeLink>(group, "length", balloon ? "String length" : "Chain length", 0.1f, 1f, 0.01f, l => l.Length, (l, v) => l.Length = v),
+            IpcChoice<GposeLink>(group, "hand", "Hand", new[] { "Left hand", "Right hand" }, l => l.Hand, (l, v) => l.Hand = v),
         };
         if(!balloon) {
-            list.Add(IpcChoice<IpcLink>(group, "look", "Look", IpcLeashLooks, l => IpcLeashLookOf(l.Line!), (l, v) => { if(IpcLeashLookOf(l.Line!) != v) Leashes.SetPoseLook(l.Line!, IpcLeashLook(l.Line!.Skin, v)); }));
-            // (where it's clipped is picked with the mouse, on the one on it: only taken back from here)
-            list.Add(IpcFlag<IpcLink>(group, "clipMoved", "Clip on the spot picked (off: back)", l => l.Line!.SpotRest != null, (l, v) => { if(!v) Leashes.ClipBack(l.Line!); }));
+            list.Add(IpcChoice<GposeLink>(group, "look", "Look", LinkKinds(4), l => l.Kind, (l, v) => l.Kind = v));
+            list.Add(IpcFlag<GposeLink>(group, "clipMoved", "Clip on the spot picked (off: back)", l => l.ClipMoved, (l, v) => l.ClipMoved = v));
         }
         // (these two: every leash's - kept in your settings)
-        list.Add(IpcNumber<IpcLink>(group, "chainScale", balloon ? "String scale, all of them" : "Chain scale, all of them", 0.5f, 2f, 0.01f, _ => mainConfig.LeashChainScale, (_, v) => { mainConfig.LeashChainScale = v; IpcSaveSoon(); }));
-        if(!balloon) list.Add(IpcNumber<IpcLink>(group, "clearance", "Keeps off the body, all of them (m)", 0f, 0.5f, 0.01f, _ => mainConfig.LeashClearance, (_, v) => { mainConfig.LeashClearance = v; IpcSaveSoon(); }));
+        list.Add(IpcNumber<GposeLink>(group, "chainScale", balloon ? "String scale, all of them" : "Chain scale, all of them", 0.5f, 2f, 0.01f, l => l.ChainScale, (l, v) => { l.ChainScale = v; IpcSaveSoon(); }));
+        if(!balloon) list.Add(IpcNumber<GposeLink>(group, "clearance", "Keeps off the body, all of them (m)", 0f, 0.5f, 0.01f, l => l.Clearance, (l, v) => { l.Clearance = v; IpcSaveSoon(); }));
         return list.ToArray();
     }
 
-    // (made when asked for: LeashSkins is another file's static - set up after this file's own)
-    private static string[] IpcLeashLooks => ipcLeashLooks ??= Array.ConvertAll(LeashSkins, s => s.Name);
-    private static string[]? ipcLeashLooks;
-    internal static int IpcLeashLookOf(LeashLine line) => Math.Max(Array.FindIndex(LeashSkins, s => s.Id == SkinPart(line.Skin)), 0);
+    private static string[] LeashLooks => leashLooks ??= Array.ConvertAll(LeashSkins, s => s.Name);
+    private static string[]? leashLooks;
+    private static int LeashLookOf(LeashLine line) => Math.Max(Array.FindIndex(LeashSkins, s => s.Id == SkinPart(line.Skin)), 0);
     /// <summary>That look, on a leash of the type (and with the handle) it had.</summary>
-    internal static string IpcLeashLook(string had, int look) => KnownSkin(LookKey(TypePart(had), LeashSkins[look].Id, HandlePart(had)));
+    private static string LeashLook(string had, int look) => KnownSkin(LookKey(TypePart(had), LeashSkins[look].Id, HandlePart(had)));
 }

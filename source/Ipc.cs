@@ -68,14 +68,18 @@ public sealed partial class Plugin {
         var actors = dpsActors.DpsPoseActors();
         if(!actors.Any(a => a.Address == giver) || !actors.Any(a => a.Address == receiver)) return false;
         var was = dpsPoseByIpc.Contains((giver, receiver));
+        var added = AddSceneDps(giver, receiver, spot);
+        // (marked again - also when it wasn't added but the pair's other hand, put there through IPC too, still is)
+        if(added || (was && posedDps.All.Any(p => p.Giver == giver && p.Receiver == receiver))) dpsPoseByIpc.Add((giver, receiver));
+        return added;
+    }
+
+    private bool AddSceneDps(nint giver, nint receiver, int spot) {
         // (a link removed since the last frame still has its kind until the next one)
         var link = (giver, receiver, spot);
         if(!posedDps.Contains(link)) posedDps.ForgetKind(link);
         posedDps.Add(giver, receiver, spot);
-        var added = posedDps.Contains(link);   // (16 already: not added)
-        // (marked again - also when it wasn't added but the pair's other hand, put there through IPC too, still is)
-        if(added || (was && posedDps.All.Any(p => p.Giver == giver && p.Receiver == receiver))) dpsPoseByIpc.Add((giver, receiver));
-        return added;
+        return posedDps.Contains(link);   // (16 already: not added)
     }
 
     private bool IpcDpsPoseRemove(int giverIndex, int receiverIndex, int spot) {
