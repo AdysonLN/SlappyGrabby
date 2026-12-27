@@ -188,7 +188,7 @@ public sealed partial class Plugin {
     private void ResetCharacterEffects(bool sessionEnding) {
         var oldFace = mainConfig.IdleFace;
         ClearCharacterSelections(sessionEnding);
-        if(!SaveSignEdits() && mainConfig.IdleFace != oldFace) Save();
+        if(!signEdits.SavePending() && mainConfig.IdleFace != oldFace) Save();
     }
 
     private void ClearCharacterSelections(bool sessionEnding) {

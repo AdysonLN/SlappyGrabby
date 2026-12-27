@@ -216,7 +216,7 @@ UiOn | rp props | () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); props
 UiOn | rp tumble | UpdateRpTumble | RpTumbleClear
 UiOn | leans and tipsy | () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }
 UiOn | passed out | passedOut.Update | passedOut.Clear
-UiOn | sign handles | () => { handleGhost.BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }
+UiOn | sign handles | () => { handleGhost.BeginHandles(); signHandles.Draw(phoneUp, phoneCam); DrawDpsHandGizmos(); DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }
 UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
 UiOn | prop offers | propOffers.DrawRpOffers
 UiOn | passed out bubble | passedOutBubble.Draw
