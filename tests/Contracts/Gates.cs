@@ -88,7 +88,7 @@ internal static class Gates {
         Body.Give(a.Address, a.Position);
         Body.Give(b.Address, b.Position);
         (h["Enabled"], h["DpsOn"], h["FaceStrength"]) = (true, true, .5f);
-        const int LeftFinger = 8, Carry = 11, Hold = 12, Balloon = 14;
+        const int Oral = 2, Rim = 3, LeftStroke = 6, LeftFinger = 8, Carry = 11, Hold = 12, Balloon = 14;
         var wrong = new List<string>();
         void Check(string what) { check(what, wrong, "as asked"); wrong.Clear(); }
         object? Call(string gate, params object[] args) => h.Ipc["GrabbySlappy." + gate].Answers!.DynamicInvoke(args);
@@ -125,6 +125,18 @@ internal static class Gates {
             Expect("Gpose.Link.Remove", true, 201, 202, LeftFinger);
             Expect("Dps.Pose.Pairs", Array.Empty<(int, int, int)>());
             Check("IPC keeps the two orders of a hand and who times it");
+
+            // (no frame between removing a link and putting the same spot back)
+            Expect("Dps.Pose.Add", true, 202, 201, 3);
+            Expect("Gpose.Links", new[] { (201, 202, LeftStroke, 0) });
+            Expect("Gpose.Link.Add", 0, 201, 202, Rim, 0);
+            Expect("Dps.Pose.Add", true, 202, 201, 2);
+            Expect("Gpose.Links", new[] { (201, 202, Rim, 0) });
+            Call("Dps.Pose.Clear");
+            Expect("Dps.Pose.Add", true, 202, 201, 2);
+            Expect("Gpose.Links", new[] { (202, 201, Oral, 0) });
+            Call("Dps.Pose.Clear");
+            Check("Dps.Pose.Add keeps the kind only while the link is active");
         }
 
         void Links() {
