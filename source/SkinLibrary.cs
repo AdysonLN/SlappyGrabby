@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
@@ -32,14 +31,14 @@ internal static unsafe partial class SkinLibrary {
         There = who => Presence.Has(who), First = who => heldBy(who) || who == YourBody(),
         Read = BeginReading, Changed = SayWornChanged, Dropped = SayDropped,
     });
-    private static readonly WornLooks looks = new(Signature, () => Environment.TickCount64, Presence.Number, ByAddress.Map<(string Worn, long At, uint Number)>());
+    private static readonly WornLooks looks = new(who => ObjectAt(who) == null ? 0 : SkinCapture.DrawSignature(who), () => Environment.TickCount64, Presence.Number);
     internal static int skinReads;   // (every reading of anyone's skin, counted - SkinCloud.Read)
 
     /// <summary>That one's skin as it was read. Null: none, or not through yet. (Any thread. Asked for with RequestSkin.)</summary>
     internal static SkinCloud? Skin(nint actor) => skins.Of(actor);
 
     /// <summary>Whether that one's skin is being read right now, or waits for its turn: there's none till it's through.</summary>
-    internal static bool SkinBeingRead(nint actor) => skins.BeingRead(actor);
+    internal static bool SkinBeingRead(nint actor) => skins.BeingRead(actor) || Skin(actor) == null && looks.Asked(actor);
 
     internal static int SkinCount => skins.Count;
 
@@ -48,21 +47,30 @@ internal static unsafe partial class SkinLibrary {
     internal static string? Worn(nint actor) => looks.Of(actor);
 
     /// <summary>Skins let go of, of those who've gone or are far off: some MB each. Wanted again, they're read again.</summary>
-    internal static void TidySkins() { looks.Frame(); skins.Tidy(); models.Tidy(); }
+    internal static void TidySkins() {
+        looks.Frame();
+        looks.Take(static (who, need) => {
+            if(!Presence.Has(who)) return;
+            skins.Ask(who, (need & WornLooks.Need.Ghost) != 0);
+            if((need & WornLooks.Need.Surface) != 0) StartSurface(who);
+        });
+        skins.Tidy();
+        models.Tidy();
+    }
 
     /// <summary>They've gone.</summary>
-    internal static void SkinGone(nint who) => skins.Gone(who);
+    internal static void SkinGone(nint who) { looks.Forget(who); skins.Gone(who); }
 
     /// <summary>Everybody's left behind. (Another zone: whoever is still there keeps theirs. Not while nobody counts as gone yet.)</summary>
     internal static void SkinsLeft(LeftWhy why) {
-        if(why == LeftWhy.LoggedOut) skins.Clear();
+        if(why == LeftWhy.LoggedOut) { looks.Clear(); skins.Clear(); }
         else if(why == LeftWhy.Zone && Presence.Acts) skins.Forget(who => !Presence.Has(who));
     }
 
     /// <summary>A copy of ours, taken away: somebody else is at its address next.</summary>
-    internal static void ForgetSkin(nint who) { skins.Forget(one => one == who); tailKnown.TryRemove(who, out _); }
+    internal static void ForgetSkin(nint who) { looks.Forget(who); skins.Forget(one => one == who); tailKnown.TryRemove(who, out _); }
 
-    internal static void ForgetSkins() { skins.Clear(); models.Clear(); tailKnown.Clear(); }
+    internal static void ForgetSkins() { looks.Clear(); skins.Clear(); models.Clear(); tailKnown.Clear(); }
 
     /// <summary>Who's at an address, to know them by at another: a player by their hash, the others by the number the game has for them. Empty: neither.</summary>
     private static string IdentAt(nint who) => Presence.At(who) switch {
@@ -98,9 +106,7 @@ internal static unsafe partial class SkinLibrary {
 
     /// <summary>The same - and each one's shape keys and attributes switched on as drawn now (a modded body's flat chest
     /// is often a shape of its big one; a part hidden, an attribute off).</summary>
-    internal static unsafe List<string> ModelFiles(nint actor, Dictionary<string, (uint Attributes, uint Shapes)>? masks) => ModelFiles(actor, masks, null);
-
-    private static List<string> ModelFiles(nint actor, Dictionary<string, (uint Attributes, uint Shapes)>? masks, List<int>? slots) {
+    internal static unsafe List<string> ModelFiles(nint actor, Dictionary<string, (uint Attributes, uint Shapes)>? masks) {
         var files = new List<string>();
         if(!Presence.Has(actor)) return files;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
@@ -114,7 +120,6 @@ internal static unsafe partial class SkinLibrary {
             if(bar >= 0) name = name[(bar + 1)..];
             if(name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase) && !files.Contains(name)) {
                 files.Add(name);
-                slots?.Add(i);
                 if(masks != null) masks[name] = (model->EnabledAttributeIndexMask, model->EnabledShapeKeyIndexMask);
             }
         }
@@ -122,15 +127,18 @@ internal static unsafe partial class SkinLibrary {
     }
 
     /// <summary>A character's skin is wanted: read once, and again when what's worn has changed.</summary>
-    internal static void RequestSkin(nint actor, bool ghostHand = false) => skins.Ask(actor, ghostHand);
+    internal static void RequestSkin(nint actor, bool ghostHand = false) =>
+        looks.Ask(actor, ghostHand ? WornLooks.Need.Skin | WornLooks.Need.Ghost : WornLooks.Need.Skin);
 
     /// <summary>The skeleton's rest pose here, the models in the background.</summary>
     private static unsafe void BeginReading(nint actor, SkinCloud cloud) {
         try {
-            cloud.Signature = looks.Look(actor);   // (it may have waited for its turn)
+            var obj = ObjectAt(actor);
+            if(obj == null || cloud.Number != Presence.Number(actor)) { skins.Finish(actor, cloud, false); return; }
+            var snapshot = SkinCapture.Snapshot(actor);
+            var draw = looks.Look(actor, snapshot?.Signature ?? 0);   // (it may have waited for its turn)
+            cloud.Signature = draw.Worn;
             var pose = Pose(actor, out _);
-            var slots = new List<int>();
-            var files = ModelFiles(actor, cloud.Masks, slots);
             if(pose != null) {
                 var bones = Skeletons.Of(pose).Rest;
                 foreach(var bone in bones) {
@@ -143,30 +151,38 @@ internal static unsafe partial class SkinLibrary {
                 cloud.Race = DrawnRace(actor, out var raceFrom);
                 cloud.RaceFrom = raceFrom;
             }
-            if(pose == null || files.Count == 0) {
-                cloud.Note = $"Nothing to read: {files.Count} models, skeleton {(pose == null ? "missing" : "ok")}.";
+            if(pose == null || snapshot == null) {
+                cloud.Note = $"Nothing to read: {snapshot?.Slots.Length ?? 0} models, skeleton {(pose == null ? "missing" : "ok")}.";
                 cloud.Done = true;
                 return;
             }
-            var obj = ObjectAt(actor);
-            if(obj == null || cloud.Number != Presence.Number(actor)) { skins.Finish(actor, cloud, false); return; }
-            skinJobs.Enqueue(new(actor, cloud.Number, obj->ObjectIndex, (nint)obj->DrawObject, SkinCapture.DrawSignature(actor), cloud, files, slots));
+            skinJobs.Enqueue(new(actor, cloud.Number, obj->ObjectIndex, (nint)obj->DrawObject, draw, snapshot, cloud));
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start reading the skin.");
             cloud.Note = "Couldn't start reading the skin.";
             cloud.Done = true;
         }
     }
-    /// <summary>What a character is drawn with: race + model files (the models change with outfits, race, mods).</summary>
-    private static unsafe string Signature(nint actor) {
-        if(!Presence.Has(actor)) return string.Empty;
-        try {
-            var masks = new Dictionary<string, (uint Attributes, uint Shapes)>();
-            var files = ModelFiles(actor, masks);
-            return $"{DrawnRace(actor, out _)}|{string.Join("|", files.Select(f => masks.TryGetValue(f, out var m) ? $"{f}#{m.Attributes:x}#{m.Shapes:x}" : f))}";
-        } catch {
-            return string.Empty;
+
+    /// <summary>One input in drawing order. The same file in another slot can stand for another piece and show different parts.</summary>
+    private static Ape.OutfitInput OutfitOf(Ape.Game.DrawSnapshot draw, ModPaths paths) {
+        var slots = new Ape.ModelSlot[draw.Slots.Length];
+        var votes = new Dictionary<ushort, int>();
+        for(var i = 0; i < slots.Length; i++) {
+            var (slot, file, attributes, shapes, hidden) = draw.Slots[i];
+            var game = paths.GamePath(file, slot, draw.Race);
+            var race = RaceDeformer.RaceOf(game ?? file);
+            if(race == 0 && game != null) race = RaceDeformer.RaceOf(file);
+            slots[i] = new(slot, new(file, game, attributes, shapes, hidden), race);
+            if(!hidden && race != 0 && race != draw.Race) votes[race] = votes.GetValueOrDefault(race) + 1;
         }
+        // A renamed mod file may say nothing. Ties go to the first race worn.
+        var guess = draw.Race;
+        var most = 0;
+        foreach(var (race, count) in votes) if(count > most) (guess, most) = (race, count);
+        for(var i = 0; i < slots.Length; i++)
+            if(slots[i].MadeFor == 0) slots[i] = slots[i] with { MadeFor = guess };
+        return new(draw.Race, draw.Partials, slots, paths.RaceFile);
     }
 
     // (each one's tail as last read: kept while their skin's read again - an outfit / redraw - so a tail leash doesn't jump

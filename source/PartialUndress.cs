@@ -127,7 +127,7 @@ public sealed partial class Plugin {
                 if(bar >= 0) name = name[(bar + 1)..];
                 if(!name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)) continue;
                 var worn = human != null ? (&human->Head)[i] : character->DrawData.Equipment((DrawDataContainer.EquipmentSlot)i);
-                models.Add((i, name, cloud.GamePaths.GetValueOrDefault(name, name), model->EnabledAttributeIndexMask, model->EnabledShapeKeyIndexMask, worn.Id, worn.Variant));
+                models.Add((i, name, cloud.GamePath(i, name), model->EnabledAttributeIndexMask, model->EnabledShapeKeyIndexMask, worn.Id, worn.Variant));
             }
             if(models.Count == 0) return null;
             // Penumbra: your collection, every mod's settings as they are now (temporary ones too), where the mods are

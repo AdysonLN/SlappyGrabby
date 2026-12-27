@@ -1,33 +1,81 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Threading;
 
 namespace GrabbySlappy;
 
-/// <summary>What everybody's drawn with, looked at for whoever asks: each one once in half a second, and two of them in a frame. It goes over every
-/// model somebody wears, and in a crowd everybody was asked for in the same frame. Asked for past that: as it was last seen, and looked at in one of
-/// the next frames. The game's own thread. No game in here (tests/SkinKeeper).</summary>
-/// <param name="look">Looks at one. Empty: they aren't there.</param>
-/// <param name="now">Milliseconds.</param>
-/// <param name="number">Which one it is that's at an address: another number, another one. 0: can't be told (Presence.Number).</param>
-/// <param name="known">Where it's kept, by address: dropped with who was there (ByAddress.cs).</param>
-internal sealed class WornLooks(Func<nint, string> look, Func<long> now, Func<nint, uint> number, Dictionary<nint, (string Worn, long At, uint Number)> known) {
+/// <summary>What everybody's drawn with. Two looks a frame, one per person in half a second. A copy for a reading
+/// counts as a look too. On the game's thread, except for the files themselves (tests/SkinKeeper).</summary>
+internal sealed class WornLooks {
     internal const long FreshMs = 500;
     internal const int AFrame = 2;
 
-    private readonly Queue<nint> late = new();   // (asked for with no look left: first in, first looked at - in a big crowd the same few had them all)
-    private int left = AFrame;
+    [Flags]
+    internal enum Need : byte { Skin = 1, Ghost = 2, Surface = 4 }
 
-    /// <summary>What they're drawn with, half a second old at most - older if there was no look left. Null: not looked at yet.</summary>
-    internal string? Of(nint who) {
-        var had = Seen(who, out var last);
-        if(had && now() - last.At < FreshMs) return last.Worn;
-        if(left > 0) return Look(who);
-        if(!late.Contains(who)) late.Enqueue(who);
-        return had ? last.Worn : null;
+    private readonly Func<nint, ulong> look;
+    private readonly Func<long> now;
+    private readonly Func<nint, uint> number;
+    private readonly Dictionary<nint, (Generation Draw, long At, uint Number)> known = ByAddress.Map<(Generation, long, uint)>();
+    private readonly Dictionary<nint, (Need What, uint Number)> wanted = ByAddress.Map<(Need, uint)>();
+    private readonly Queue<nint> late = new();   // (in a big crowd the same few had all the looks)
+    private int left = AFrame;
+    private long next;
+
+    internal WornLooks(Func<nint, ulong> look, Func<long> now, Func<nint, uint> number) {
+        (this.look, this.now, this.number) = (look, now, number);
+        wanted.EnsureCapacity(Presence.ListSize);
     }
 
-    /// <summary>As they were last looked at. Somebody else at the address by now: not looked at yet.</summary>
-    private bool Seen(nint who, out (string Worn, long At, uint Number) last) {
+    /// <summary>In the bone update too. Several hands asking for the same body get one turn together.</summary>
+    internal void Ask(nint who, Need what) {
+        if(who == 0) return;
+        var its = number(who);
+        if(wanted.TryGetValue(who, out var old) && old.Number == its) what |= old.What;
+        wanted[who] = (what, its);
+    }
+
+    internal bool Asked(nint who) => wanted.TryGetValue(who, out var one) && one.Number == number(who);
+
+    internal void Take(Action<nint, Need> use) {
+        foreach(var (who, one) in wanted) if(one.Number == number(who)) use(who, one.What);
+        wanted.Clear();
+    }
+
+    internal void Forget(nint who) { known.Remove(who); wanted.Remove(who); }
+    internal void Clear() { known.Clear(); wanted.Clear(); late.Clear(); }
+
+    // Only the same draw can take a reading begun before. Even a change back gets a fresh turn.
+    internal sealed class Generation(ulong signature, long turn) {
+        private Files? revisions;
+        private bool replaced;
+        internal ulong Signature { get; } = signature;
+        internal string Worn { get; } = signature == 0 ? string.Empty : $"{signature:x}/{turn}";
+        internal bool Changed => replaced || revisions is { Changed: true };
+        internal void Check() => revisions?.Check();
+
+        // An upgrade can finish before the next look at the files.
+        internal bool Accept(Files files) {
+            revisions ??= files;
+            if(revisions.Revision != files.Revision) replaced = true;
+            return !Changed && !files.Changed;
+        }
+    }
+
+    internal bool Current(nint who, Generation draw) =>
+        Seen(who, out var last) && last.Draw == draw && !draw.Changed;
+
+    /// <summary>Null until there's been a look. Somebody else at the address can't wear what the last one wore.</summary>
+    internal string? Of(nint who) {
+        var had = Seen(who, out var last) && !last.Draw.Changed;
+        if(had && now() - last.At < FreshMs) return last.Draw.Worn;
+        if(left > 0) return Look(who, look(who)).Worn;
+        if(!late.Contains(who)) late.Enqueue(who);
+        return had ? last.Draw.Worn : null;
+    }
+
+    private bool Seen(nint who, out (Generation Draw, long At, uint Number) last) {
         if(!known.TryGetValue(who, out last)) return false;
         var its = number(who);
         if(its == 0 || its == last.Number) return true;
@@ -36,20 +84,63 @@ internal sealed class WornLooks(Func<nint, string> look, Func<long> now, Func<ni
         return true;
     }
 
-    /// <summary>The same as it is this moment.</summary>
-    internal string Look(nint who) {
+    /// <summary>Use the signature from the copy itself when a reading begins.</summary>
+    internal Generation Look(nint who, ulong signature) {
         left--;
-        var worn = look(who);
-        // (the same words again: the same string, so that comparing them all day costs nothing)
-        if(known.TryGetValue(who, out var last) && last.Worn == worn) worn = last.Worn;
+        Generation draw;
+        if(Seen(who, out var last) && last.Draw.Signature == signature && !last.Draw.Changed) {
+            draw = last.Draw;
+            draw.Check();
+        } else draw = new(signature, ++next);
         ByAddress.MakeRoom(known, 256, who);
-        known[who] = (worn, now(), number(who));
-        return worn;
+        known[who] = (draw, now(), number(who));
+        return draw;
     }
 
-    /// <summary>Each frame: its looks. One for those who came too late in the frames before.</summary>
     internal void Frame() {
         left = AFrame;
-        while(left == AFrame && late.TryDequeue(out var who)) if(!Seen(who, out var last) || now() - last.At >= FreshMs) Look(who);
+        while(left == AFrame && late.TryDequeue(out var who))
+            if(!Seen(who, out var last) || last.Draw.Changed || now() - last.At >= FreshMs) Look(who, look(who));
+    }
+
+    /// <summary>A mod can replace a file in place, without a redraw. Keep the same two numbers as the reader.
+    /// Filled and checked on the reading worker before handing it to the frame. After that only Check's worker looks.</summary>
+    internal sealed class Files : IThreadPoolWorkItem {
+        private const string Job = "worn files";
+        private readonly Dictionary<string, (FileInfo Info, long Length, long Written)> disk = new(StringComparer.OrdinalIgnoreCase);
+        private volatile bool busy, changed;
+        internal bool Changed => changed;
+        internal ulong Revision { get; private set; }
+
+        internal void Add(string? path) {
+            if(path == null || !Path.IsPathRooted(path) || disk.ContainsKey(path)) return;
+            var info = new FileInfo(path);
+            var (length, written) = Stamp(info);
+            disk.Add(path, (info, length, written));
+            Revision = ((Revision ^ (ulong)length) * 1099511628211 ^ (ulong)written) * 1099511628211;
+        }
+
+        internal static (long, long) Stamp(FileInfo file) {
+            file.Refresh();
+            return file.Exists ? (file.Length, file.LastWriteTimeUtc.Ticks) : (-1, 0);
+        }
+
+        internal bool Still() {
+            foreach(var (_, file) in disk)
+                if(Stamp(file.Info) != (file.Length, file.Written)) return false;
+            return true;
+        }
+
+        internal void Check() {
+            if(busy || changed || disk.Count == 0) return;
+            busy = true;
+            if(!Background.Enter(Job, this)) busy = false;
+        }
+
+        void IThreadPoolWorkItem.Execute() {
+            try { changed = !Still(); }
+            catch(Exception) { changed = true; }
+            finally { busy = false; Background.Leave(Job); }
+        }
     }
 }

@@ -27,12 +27,26 @@ internal static class Hover {
         // (the path lookup is covered by FilesAhead, publication by SkinKeeper)
         wrong = new();
         const string file = @"Z:\no such\0a1b2c.mdl", game = "chara/equipment/e0436/model/c0201e0436_top.mdl";
+        var glove = E("0201", "glv");
+        var draw = new Ape.Game.DrawSnapshot(201, [new(0, new([], [], [])), new(3, new([], [], []))],
+            [new(1, file, 1, 2, false), new(2, file, 4, 8, false), new(4, "hidden.mdl", 16, 32, true)], 123);
+        var paths = Headless.New("ModPaths");
+        ((Dictionary<string, List<string>>)Of(paths, "models")!)[file.Replace('\\', '/')] = [glove, game];
+        var input = (Ape.OutfitInput)h.Call("OutfitOf", draw, paths)!;
+        if(input.Slots is not [
+            { Slot: 1, Model: { File: file, Attributes: 1, Shapes: 2, GamePath: game } },
+            { Slot: 2, Model: { File: file, Attributes: 4, Shapes: 8 } },
+            { Slot: 4, Model.Hidden: true }
+        ] || input.Slots[1].Model.GamePath != glove || input.Partials is not [{ Ordinal: 0 }, { Ordinal: 3 }]) wrong.Add("slots or partials lost");
+        check("one file worn twice keeps both game paths and both masks", wrong, "three slots, two partials");
+
+        wrong = new();
         var cloud = Headless.New("SkinCloud", ("Race", (ushort)201));
-        var paths = (Dictionary<string, string>)Of(cloud, "GamePaths")!;
-        paths[file] = game;
-        h.Call("LoadSkin", cloud, new List<string> { file }, paths, Array.CreateInstance(Headless.Kind("BaseHandFile")!, 0), null);
+        h.Call("LoadSkin", cloud, input, Array.CreateInstance(Headless.Kind("BaseHandFile")!, 0), null);
         if(Of(cloud, "Done") is true) wrong.Add("given out before the tick checked the draw");
-        if(!((string)Of(cloud, "Note")!).Contains("0a1b2c.mdl (as c0201e0436_top.mdl)")) wrong.Add($"its note: {Of(cloud, "Note")}");
+        var note = (string)Of(cloud, "Note")!;
+        if(!note.Contains("0a1b2c.mdl (as c0201e0436_top.mdl)") || !note.Contains("0a1b2c.mdl (as c0201e0000_glv.mdl)") ||
+            note.Contains("hidden.mdl")) wrong.Add($"its note: {note}");
         check("the worker uses the game path and leaves publication to the tick", wrong, "so it is");
     }
 

@@ -79,9 +79,7 @@ internal static unsafe partial class SkinLibrary {
     /// <summary>A model as it's drawn (null: no such file), kept a moment for whoever reads it next. (Not on the game's thread.)</summary>
     internal static MdlReader? ReadModel(string file, Dictionary<string, (uint Attributes, uint Shapes)>? masks = null, bool rigidToo = false) =>
         models.Take(new(file, masks != null && masks.TryGetValue(file, out var shown) ? shown : null, rigidToo));
-    private static void ModelsDone(List<string> files, Dictionary<string, (uint Attributes, uint Shapes)> masks) {
-        foreach(var file in files) models.Drop(new(file, masks.TryGetValue(file, out var shown) ? shown : null));
-    }
+    private static WornModel Shown(Ape.ModelInput model) => new(model.File, (model.Attributes, model.Shapes));
 
     private static Ape.Game.CharacterCapture? skinCapture;
     private static Ape.Game.CharacterCapture SkinCapture => skinCapture ??= new(Interface, Data, RawLog);
@@ -103,13 +101,17 @@ internal static unsafe partial class SkinLibrary {
         }
     }
 
-    private sealed class SkinJob(nint actor, uint number, ushort index, nint draw, ulong signature, SkinCloud cloud, List<string> files, List<int> slots) {
+    private sealed class SkinJob(nint actor, uint number, ushort index, nint draw, WornLooks.Generation generation,
+        Ape.Game.DrawSnapshot snapshot, SkinCloud cloud) {
         private readonly ModPaths paths = new();
+        private readonly WornLooks.Files revisions = new();
+        private Ape.OutfitInput input = null!;
+        private bool unchanged;
         private Task? work;
         private ushort[] races = [];
         private string[] hands = [];
 
-        internal void Finish(bool current) => skins.Finish(actor, cloud, current);
+        internal void Finish(bool current) => skins.Finish(actor, cloud, current && generation.Accept(revisions));
 
         private bool SameActor() {
             var obj = ObjectAt(actor);
@@ -117,10 +119,10 @@ internal static unsafe partial class SkinLibrary {
         }
 
         private ModPaths.Source? Current() {
-            if(!skins.Pending(actor, cloud) || !SameActor() || signature == 0) return null;
+            if(!skins.Pending(actor, cloud) || !SameActor() || !looks.Current(actor, generation)) return null;
             // An invalid index can silently give the default collection. Some copies aren't in the table.
             var source = Presence.Place(actor) == index ? ModPaths.Drawing(actor, draw) : default;
-            return SameActor() && SkinCapture.DrawSignature(actor) == signature ? source : null;
+            return SameActor() && looks.Current(actor, generation) && SkinCapture.DrawSignature(actor) == snapshot.Signature ? source : null;
         }
 
         internal ModPaths.Step Next(ref bool asked) {
@@ -134,7 +136,8 @@ internal static unsafe partial class SkinLibrary {
             }
             if(!work.IsCompleted) return ModPaths.Step.Later;
             if(!work.IsCompletedSuccessfully || !paths.Still(Current())) return ModPaths.Step.Gone;
-            return hands.Length == 0 ? ModPaths.Step.Ready : ReadHands();
+            if(hands.Length != 0) return ReadHands();
+            return unchanged ? ModPaths.Step.Ready : ModPaths.Step.Gone;
         }
 
         private ModPaths.Step ReadHands() {
@@ -144,30 +147,36 @@ internal static unsafe partial class SkinLibrary {
             if(resolved == null || !paths.Still(Current())) return ModPaths.Step.Gone;
             work = Background.Run("skin", _ => {
                 var inPlace = paths.HandFiles(games, resolved, ModPaths.ResolvePaths);
-                LoadSkin(cloud, files, cloud.GamePaths, BaseHandFiles(races, games, inPlace));
+                Read(BaseHandFiles(races, games, inPlace));
             });
             return ModPaths.Step.Later;
         }
 
         private void ReadFiles() {
-            paths.Match(files, ModPaths.ResolvePaths);
-            for(var i = 0; i < files.Count; i++)
-                if(paths.GamePath(files[i], slots[i], cloud.Race) is { } game) cloud.GamePaths[files[i]] = game;
+            paths.Match(Array.ConvertAll(snapshot.Slots, slot => slot.File), ModPaths.ResolvePaths);
+            input = OutfitOf(snapshot, paths);
+            foreach(var slot in input.Slots) revisions.Add(slot.Model.File);
+            revisions.Add(input.RaceFile);
             if(cloud.IncludeGhostHand) {
                 races = BaseHandRaces(cloud.Race, paths.RaceFile);
                 hands = BaseHandModels(races);
                 if(hands.Length > 0) return;
             }
-            LoadSkin(cloud, files, cloud.GamePaths, []);
+            Read([]);
+        }
+
+        private void Read(BaseHandFile[] baseHands) {
+            LoadSkin(cloud, input, baseHands);
+            unchanged = revisions.Still();
         }
     }
 
     /// <param name="surfaceFor">A second, quiet read of a skin already read (SkinSurfaceGame.cs RequestSurface): then
     /// every mesh's triangles are read too, and the surface is built from them for that skin - this one's thrown away.</param>
-    internal static void LoadSkin(SkinCloud cloud, List<string> files, Dictionary<string, string> gamePaths, BaseHandFile[] baseHands,
+    internal static void LoadSkin(SkinCloud cloud, Ape.OutfitInput input, BaseHandFile[] baseHands,
         (SkinCloud Real, System.Diagnostics.Stopwatch Clock)? surfaceFor = null) {
-        // a file's name for its race / slot: the game path it stands in for, if known
-        string Known(string file) => gamePaths.TryGetValue(file, out var game) && !string.IsNullOrEmpty(game) ? game : file;
+        cloud.Input = input;
+        static string Known(Ape.ModelSlot worn) => worn.Model.GamePath ?? worn.Model.File;
         var parts = SkinBones();
         var report = new List<string>();
         var forSurface = surfaceFor != null;
@@ -178,8 +187,8 @@ internal static unsafe partial class SkinLibrary {
         var found = new Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>>();   // by part: each mesh's points
         var eveMeshes = new HashSet<string>();   // (those with the material of Eve's penis)
         var groupNames = new Dictionary<string, string>();
-        var handFound = new[] { new Dictionary<string, List<HandPoint>>(), new Dictionary<string, List<HandPoint>>() };
-        var ghostFound = new[] { new Dictionary<string, List<GhostHandMesh>>(), new Dictionary<string, List<GhostHandMesh>>() };
+        var handFound = new[] { new Dictionary<Ape.ModelSlot, List<HandPoint>>(), new Dictionary<Ape.ModelSlot, List<HandPoint>>() };
+        var ghostFound = new[] { new Dictionary<Ape.ModelSlot, List<GhostHandMesh>>(), new Dictionary<Ape.ModelSlot, List<GhostHandMesh>>() };
         // (every piece worn there: what's under another isn't seen - the ghost's hidden behind it as the piece is)
         var elbows = new[] { new List<GhostHandMesh>(), new List<GhostHandMesh>() };
         List<GhostHandMesh>[] feet = { new(), new() }, knees = { new(), new() };
@@ -201,24 +210,19 @@ internal static unsafe partial class SkinLibrary {
         }
         try {
             EnsureRaceDeformer();
-            // a renamed mod file doesn't say its race: assume the one most of the other models are made for
-            // (other than the character's own - e.g. Midlander-woman bodies worn by every race)
-            var votes = new Dictionary<ushort, int>();
-            foreach(var file in files) {
-                var race = RaceDeformer.RaceOf(Known(file));
-                if(race != 0 && race != cloud.Race) votes[race] = votes.GetValueOrDefault(race) + 1;
-            }
-            ushort guessRace = cloud.Race;
-            var bestVotes = 0;
-            foreach(var (race, n) in votes) if(n > bestVotes) { bestVotes = n; guessRace = race; }
-            foreach(var file in files) {
+            var seen = new HashSet<string>();
+            foreach(var worn in input.Slots) {
                 if(Background.Stopping.IsCancellationRequested) return;   // (unloading waits for us, on the game's thread)
+                if(worn.Model.Hidden) continue;
+                var file = worn.Model.File;
+                var piece = seen.Add(file) ? file : $"{file}#{worn.Slot}";
+                var known = Known(worn);
                 var shortName = Path.GetFileName(file);
-                if(Known(file) != file) shortName += $" (as {Path.GetFileName(Known(file))})";
-                var named = RaceDeformer.RaceOf(Known(file));
-                var modelRace = named != 0 ? named : guessRace;
+                if(known != file) shortName += $" (as {Path.GetFileName(known)})";
+                var named = RaceDeformer.RaceOf(known);
+                var modelRace = worn.MadeFor;
                 var reshape = ModelReshape(cloud, modelRace);
-                var slot = SlotOf(Path.GetFileName(Known(file)));
+                var slot = SlotOf(Path.GetFileName(known));
                 var handModel = slot is "glv" or "top" or "body";
                 var ghostModel = cloud.IncludeGhostHand && handModel;
                 // every bone a vertex is weighted to that the skeleton has (the game blends them all), their weights to one,
@@ -255,7 +259,7 @@ internal static unsafe partial class SkinLibrary {
                 var legModel = cloud.IncludeGhostHand && (slot is "sho" or "dwn" or "top" or "body");
                 MdlReader mdl;
                 try {
-                    if(ReadModel(file, cloud.Masks) is not { } read) { report.Add($"{shortName}: not found ({file})"); continue; }
+                    if(models.Take(Shown(worn.Model)) is not { } read) { report.Add($"{shortName}: not found ({file})"); continue; }
                     mdl = read;
                 } catch(Exception ex) {
                     report.Add($"{shortName}: unreadable ({ex.GetType().Name}: {file})");
@@ -271,7 +275,7 @@ internal static unsafe partial class SkinLibrary {
                 // which slot it is: rings, bracelets, earrings... are worn on the body, they aren't its skin;
                 // the hands' skin is in the gloves / hands model (or a body model)
                 // (the low-poly body every character has loaded and never drawn - b0003: its tail isn't one you see)
-                var hiddenBody = System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(Known(file)), @"c\d{4}b0003",
+                var hiddenBody = System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(known), @"c\d{4}b0003",
                     System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 var counts = new Dictionary<ZoneKind, int>();
                 // (hair: only the hair on the head - to rest a hand on it; eyes, lashes, the inside of the mouth: not skin)
@@ -281,8 +285,8 @@ internal static unsafe partial class SkinLibrary {
                     if(ghostModel && !hiddenBody && !mesh.Hidden && mesh.Triangles is { Count: > 0 })
                         for(var side = 0; side < 2; side++)
                             if(CollectGhostHand(cloud, mesh, handBones, side, reshape) is { } ghost) {
-                                if(!ghostFound[side].TryGetValue(file, out var models)) ghostFound[side][file] = models = new();
-                                models.Add(ghost);
+                                if(!ghostFound[side].TryGetValue(worn, out var meshes)) ghostFound[side][worn] = meshes = new();
+                                meshes.Add(ghost);
                             }
                     if(ghostModel && !hiddenBody && !mesh.Hidden && mesh.Triangles is { Count: > 0 })
                         for(var side = 0; side < 2; side++)
@@ -294,7 +298,7 @@ internal static unsafe partial class SkinLibrary {
                         }
                     if(mesh.Hidden) continue;   // (none of it drawn - every piece hidden by an attribute, as partial undress does: not on the body now)
                     // each mesh on its own (a model can hold the body and an accessory - a chain, a piercing - side by side)
-                    var group = $"{file}#{meshNo}";
+                    var group = $"{piece}#{meshNo}";
                     groupNames[group] = $"{Path.GetFileName(file)} mesh {meshNo}{(mesh.Material.Length > 0 ? $" ({Path.GetFileName(mesh.Material)})" : string.Empty)}";
                     var nails = IsNailMaterial(mesh.Material);
                     var hairMesh = IsHairMaterial(mesh.Material);
@@ -326,7 +330,7 @@ internal static unsafe partial class SkinLibrary {
                             if(nails) continue;
                             var hp = HandPointOf(cloud, mesh.Bones, slots, weights, n, mesh.Bones[slots[top]], p, reshape);
                             if(hp == null || PastFingertip(cloud, hp)) continue;
-                            if(!handFound[handSide].TryGetValue(file, out var handList)) handFound[handSide][file] = handList = new();
+                            if(!handFound[handSide].TryGetValue(worn, out var handList)) handFound[handSide][worn] = handList = new();
                             handList.Add(hp);
                             handCount++;
                             continue;
@@ -390,7 +394,7 @@ internal static unsafe partial class SkinLibrary {
                 var parts2 = new List<string>();
                 foreach(var (k, c) in counts) parts2.Add($"{k} {c}");
                 if(handCount > 0) parts2.Add($"Hands {handCount}");
-                report.Add($"{shortName} (v{mdl.Version & 0xFF}, race {modelRace:0000}{(named == 0 ? " (guessed)" : string.Empty)}{(reshape != null ? $" -> {cloud.Race:0000}" : string.Empty)}): {mdl.Meshes.Count} meshes, {vertices} verts{(cloud.Masks.TryGetValue(file, out var shownMask) ? $" (drawn: {mdl.Meshes.Sum(m => m.Vertices.Count)} of {mdl.Meshes.Sum(m => m.Total)}; attributes {shownMask.Attributes:x}, shapes {shownMask.Shapes:x})" : string.Empty)}{(parts2.Count > 0 ? ", " + string.Join(", ", parts2) : string.Empty)}");
+                report.Add($"{shortName} (v{mdl.Version & 0xFF}, race {modelRace:0000}{(named == 0 ? " (guessed)" : string.Empty)}{(reshape != null ? $" -> {cloud.Race:0000}" : string.Empty)}): {mdl.Meshes.Count} meshes, {vertices} verts (drawn: {mdl.Meshes.Sum(m => m.Vertices.Count)} of {mdl.Meshes.Sum(m => m.Total)}; attributes {worn.Model.Attributes:x}, shapes {worn.Model.Shapes:x}){(parts2.Count > 0 ? ", " + string.Join(", ", parts2) : string.Empty)}");
                 // (the second read, for the surface: quiet - its one line comes with the surface)
                 if(!forSurface) Log.Trace("skin", $"{Path.GetFileName(file)}: {report[^1]}");
             }
@@ -411,10 +415,9 @@ internal static unsafe partial class SkinLibrary {
                 if(feet[side].Sum(mesh => mesh.Indices.Length) <= 60_000) cloud.GhostFoot[side] = feet[side].ToArray();
                 if(knees[side].Sum(mesh => mesh.Indices.Length) <= 27_000) cloud.GhostKnee[side] = knees[side].ToArray();
 
-                string? bestFile = null;
-                foreach(var (file, list) in handFound[side]) if(bestFile == null || list.Count > handFound[side][bestFile].Count) bestFile = file;
-                if(bestFile == null) continue;
-                var chosen = handFound[side][bestFile];
+                if(handFound[side].Count == 0) continue;
+                var (best, chosen) = handFound[side].MaxBy(entry => entry.Value.Count);
+                var bestFile = best.Model.File;
                 // only a real hand: plenty of points, on the palm and on at least three fingers (a cuff or a bit of
                 // sleeve weighted to the wrist isn't one)
                 var fingersCovered = new HashSet<string>();
@@ -425,7 +428,7 @@ internal static unsafe partial class SkinLibrary {
                 }
                 var sideName = side == 0 ? "left" : "right";
                 // (gloves are low on points: fewer will do there)
-                var glove = SlotOf(Path.GetFileName(Known(bestFile))) == "glv";
+                var glove = SlotOf(Path.GetFileName(Known(best))) == "glv";
                 if(chosen.Count < (glove ? 80 : 300) || onPalm < (glove ? 10 : 40) || fingersCovered.Count < 3) {
                     kept.Add($"no {sideName} hand (best: {Path.GetFileName(bestFile)}, {chosen.Count} pts, {onPalm} on the palm, {fingersCovered.Count} fingers - not a hand)");
                     continue;

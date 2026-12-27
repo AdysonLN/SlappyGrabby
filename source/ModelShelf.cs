@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 
 namespace GrabbySlappy;
 
 /// <summary>A model as it's drawn on somebody: its file, and the attributes and shape keys switched on (null: all of it).</summary>
-internal readonly record struct WornModel(string File, (uint Attributes, uint Shapes)? Shown, bool RigidToo = false);
+internal readonly record struct WornModel(string File, (uint Attributes, uint Shapes)? Shown, bool RigidToo = false) {
+    internal (long Length, long Written) Revision { get; } = Path.IsPathRooted(File) ? WornLooks.Files.Stamp(new FileInfo(File)) : default;
+}
 
 /// <summary>The models just read, for whoever wants the same one: a skin's points, its surface and the penis's measuring go through the same files one
 /// after the other. Each is read and gone through once, also when two ask for it at the same time, and let go of when it's done with or 10 s old:

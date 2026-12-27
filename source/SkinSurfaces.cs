@@ -31,7 +31,11 @@ internal static unsafe partial class SkinLibrary {
     /// few). Every call keeps it from being dropped; once a second, the others not asked for in two minutes are dropped,
     /// and the ones asked for longest ago past SurfacesKept (never yours).
     /// </summary>
-    internal static unsafe void RequestSurface(nint actor) {
+    internal static void RequestSurface(nint actor) {
+        if(surfacesOn()) looks.Ask(actor, WornLooks.Need.Skin | WornLooks.Need.Surface);
+    }
+
+    private static void StartSurface(nint actor) {
         if(!surfacesOn() || actor == 0 || Skin(actor) is not { } cloud) return;
         var now = Environment.TickCount64;
         cloud.SurfaceUsedAt = now;
@@ -40,36 +44,34 @@ internal static unsafe partial class SkinLibrary {
         // (sweeping the mouse over a crowd: not a build for everyone at once)
         var self = YourBody();
         if(Volatile.Read(ref surfaceBuilds) > 0 && actor != self && !heldBy(actor)) return;
-        var started = false;
+        if(cloud.Input is { } input && Worn(actor) == cloud.Signature) ReadSurface(cloud, input, now, self);
+    }
+
+    // Keep the worker's closure off the path taken every frame.
+    private static void ReadSurface(SkinCloud cloud, Ape.OutfitInput input, long now, nint self) {
+        cloud.SurfaceBuilding = true;
+        Interlocked.Increment(ref surfaceBuilds);
         try {
-            // (what's worn changed: the skin's about to be read again anyway - its surface after that)
-            if(Worn(actor) != cloud.Signature) return;
-            if(cloud.Masks.Count == 0) return;
-            cloud.SurfaceBuilding = true;
-            Interlocked.Increment(ref surfaceBuilds);
-            started = true;
             var clock = Stopwatch.StartNew();
             Background.Run("skin's surface", _ => {
                 // a second reading of the same models, with the real one's skeleton, race and masks - thrown away after
-                var files = new List<string>(cloud.Masks.Keys);
                 try {
                     var shadow = new SkinCloud { Signature = cloud.Signature, CheckedAt = now, Race = cloud.Race, RaceFrom = cloud.RaceFrom };
                     foreach(var (name, rest) in cloud.Rest) shadow.Rest[name] = rest;
                     foreach(var (name, parent) in cloud.Parents) shadow.Parents[name] = parent;
-                    foreach(var (file, mask) in cloud.Masks) shadow.Masks[file] = mask;
-                    LoadSkin(shadow, files, cloud.GamePaths, Array.Empty<BaseHandFile>(), (cloud, clock));   // (the same files: what they stand in for is known)
+                    LoadSkin(shadow, input, [], (cloud, clock));
                 } finally {
                     if(cloud.Surface == null) cloud.SurfaceFailedAt = Environment.TickCount64;
-                    ModelsDone(files, cloud.Masks);   // (the points and the surface: nobody wants them again soon)
                     cloud.SurfaceBuilding = false;
                     Interlocked.Decrement(ref surfaceBuilds);
                     TrimSurfaces(Environment.TickCount64, self);
+                    foreach(var slot in input.Slots) if(!slot.Model.Hidden) models.Drop(Shown(slot.Model));
                 }
             });
         } catch(Exception ex) {
             cloud.SurfaceFailedAt = now;
             cloud.SurfaceBuilding = false;
-            if(started) Interlocked.Decrement(ref surfaceBuilds);
+            Interlocked.Decrement(ref surfaceBuilds);
             Log.Warning(ex, "[skin] couldn't start building the surface");
         }
     }

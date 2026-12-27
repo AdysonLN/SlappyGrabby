@@ -64,8 +64,14 @@ internal sealed partial class SkinCloud : KeptSkin {
     public readonly Dictionary<long, int[]> Worn = new();
     // (Vertices by RestGridSize cube at rest - made with them, so a look round a spot is a few cubes' points)
     public Dictionary<long, List<int>>? RestGrid;
-    public readonly Dictionary<string, (uint Attributes, uint Shapes)> Masks = new();   // (each model's shapes / attributes on, as read)
-    public readonly Dictionary<string, string> GamePaths = new();   // (a mod's file -> the game file it stands in for, empty: not known. There with Done)
+    public Ape.OutfitInput? Input;   // (as read, including the game path and masks of each slot)
+
+    internal string GamePath(int slot, string file) {
+        if(Input != null) foreach(var worn in Input.Slots)
+            if(worn.Slot == slot && worn.Model.File == file) return worn.Model.GamePath ?? file;
+        return file;
+    }
+
     // the skin in small patches, each following one bone: where its middle is against that bone (the bone's own
     // space, rest pose) and how far from it its furthest point is - to tell which of the skin is near the mouse
     // without working every point of it out

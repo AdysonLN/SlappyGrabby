@@ -22,8 +22,9 @@
 		<Reference Include="FFXIVClientStructs"><HintPath>$(DalamudLibPath)FFXIVClientStructs.dll</HintPath><Private>false</Private></Reference>
 		<Reference Include="InteropGenerator.Runtime"><HintPath>$(DalamudLibPath)InteropGenerator.Runtime.dll</HintPath><Private>false</Private></Reference>
 		<Reference Include="Newtonsoft.Json"><HintPath>$(DalamudLibPath)Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
-		<!-- (the plugin's own, beside it: ArmAnew.cs) -->
+		<!-- (the plugin's own, beside it: ArmAnew.cs, Hover.cs) -->
 		<Reference Include="Ape"><HintPath>..\..\source\bin\Debug\Ape.dll</HintPath><Private>false</Private></Reference>
+		<Reference Include="Ape.Game"><HintPath>..\..\source\bin\Debug\Ape.Game.dll</HintPath><Private>false</Private></Reference>
 		<AssemblyMetadata Include="Here" Value="$(MSBuildProjectDirectory)"/>
 		<AssemblyMetadata Include="Dalamud" Value="$(DalamudLibPath)"/>
 	</ItemGroup>
