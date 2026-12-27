@@ -285,7 +285,8 @@ internal static unsafe partial class SkinLibrary {
                 lines.Add($"  piece {p}: {size[p]} vertices{(Own(p) ? ", own skin" : string.Empty)}, {(mesh.Sign[p] < 0 ? "turned over" : "as wound")}" +
                           $"{(mesh.Sheet[p] ? ", a sheet" : string.Empty)}, {Agreement(p):0.0}% agree with the file's normals, {models[p].Count} meshes");
             Log.Information($"[skin] {summary}");
-            return (new SkinCloud.BuiltSurface(mesh, surf, new(mesh, cloud.BoneNames), new(mesh, cloud)), string.Join("\n", lines));
+            return (new SkinCloud.BuiltSurface(mesh, surf, new(mesh, cloud.BoneNames), new(mesh, cloud),
+                new(mesh, v => mesh.Kind[v] is not ((byte)ZoneKind.Hair or (byte)ZoneKind.Tail or (byte)ZoneKind.Ears))), string.Join("\n", lines));
         } catch(Exception ex) {
             Log.Warning(ex, "[skin] building the surface failed - the skin's points are kept as they are");
             return (null, $"surface: failed ({ex.GetType().Name}: {ex.Message})");
