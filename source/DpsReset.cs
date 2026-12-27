@@ -101,7 +101,7 @@ internal static class DpsReset {
 
     // (what's in each dropdown - by its number; "M:" yours alone: not put back while editing an actor)
     internal static readonly Dictionary<int, string[]> DpsSectionResets = new() {
-        [0] = new[] { nameof(Settings.HandStrokes) },
+        [0] = new[] { nameof(Settings.HandStrokes), nameof(Settings.HandTiming) },
         [17] = new[] {
             nameof(Settings.SndStrokeOn), nameof(Settings.SndStrokeVolume), nameof(Settings.SndFingerOn), nameof(Settings.SndFingerVolume),
             nameof(Settings.SndTitsOn), nameof(Settings.SndTitsVolume), nameof(Settings.SndSquelchOn), nameof(Settings.SndSquelchVolume),

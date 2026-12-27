@@ -292,6 +292,7 @@ public sealed class Settings : IPluginConfiguration {
     public float MoanVolume = 1f;               // ...this loud (up to 2)
     public bool IntroSeen;                      // the introduction (IntroWindow.cs) skipped or done: never shown again
     public HandStroke[] HandStrokes = { new(), new() };
+    public int HandTiming;                      // ...two hands stroking: 0 each on its own, 1 in sync, 2 against each other
     public List<CageSetup> Cages = new();       // gear pieces set up as chastity cages (Cages.cs)
     public bool CageSquirt;                     // ...coming in one: it squirts out of the hole instead of cum
     public int CageSquirtStyle;                 // ...as a stream (0) or a splash (1)

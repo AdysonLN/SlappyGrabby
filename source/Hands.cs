@@ -269,6 +269,7 @@ internal struct ShaftGrip {
     internal float StrokeSpeed, StrokeAmount;   // (a stroking hand: strokes a minute, how much of the shaft - its owner's)
     internal double StrokePhase;                // (...how far into its stroke: a pair's is run here, frame by frame)
     internal double StrokePhaseFix;             // (...and what's left to make up to theirs - taken in gently)
+    internal bool StrokeAgainst;                // (...its owner's two hands stroke against each other)
     internal bool StrokeRunHere;           // (a pair's stroke run on this screen, not glided after their spot)
 
     internal DpsHole? FingerHole;          // (...her pussy's spot as set up - found on the UI side)

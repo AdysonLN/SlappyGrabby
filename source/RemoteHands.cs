@@ -54,7 +54,7 @@ internal static class ArmSync {
 internal sealed class WantedHold {
     public int Side, Zone;
     public string To = string.Empty;
-    public bool FingerAnal;   // (fingering the butthole)
+    public bool FingerAnal, Against;   // (fingering the butthole; their two hands stroking against each other)
     public float Grip = float.NaN, Wheel, Elbow;
     public int GripFrom;
     public bool Stroking;
@@ -602,6 +602,7 @@ internal sealed class RemoteHands(Settings config, Scene scene, Pairs pairs, Pai
                     // (a stroke: run here - its spot not glided after; where in the stroke theirs is: made up to gently)
                     hold.Grip.StrokeSpeed = w.Speed;
                     hold.Grip.StrokeAmount = w.Amount;
+                    hold.Grip.StrokeAgainst = w.Against;
                     if(!hold.Grip.StrokeRunHere) { hold.Grip.StrokePhase = w.Phase; hold.Grip.StrokePhaseFix = 0; hold.Grip.StrokeRunHere = true; }
                     else {
                         var off = w.Phase - hold.Grip.StrokePhase;

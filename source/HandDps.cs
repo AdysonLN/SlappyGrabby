@@ -216,15 +216,6 @@ internal static partial class StrokeSettings {
 }
 
 internal sealed partial class HandDps {
-    /// <summary>Where along the shaft a stroke is (0 base .. 1 last joint): the top just under the tip, the bottom as
-    /// far down as the amount set takes it.</summary>
-    private static float HandStrokeGrip(double phase, float lowest, float amountSet) {
-        const float top = 1.08f;   // (past the last joint: over the tip)
-        var amount = Math.Clamp(amountSet, 0.1f, 1f);
-        var bottom = MathF.Max(lowest, top - amount * 0.98f);
-        return bottom + (top - bottom) * (0.5f - 0.5f * MathF.Cos((float)phase));
-    }
-
     /// <summary>Every frame (UI): your hands in a hand DPS taken hold / stroking / let go; everyone's strokes counted.</summary>
     internal void UpdateHandDps() {
         moanStrokeRates.Clear();
@@ -358,6 +349,7 @@ internal sealed partial class HandDps {
         var from = both[side];
         var hold = holds.Dps[key].Hold;
         var stroke = HandStrokeOf(side, settings.Of(on));
+        var timing = settings.Of(on).HandTiming;
         var phase = handDpsPhase.TryGetValue(key, out var p) ? p : 0;
         // (your own climax, fingering yourself: quicker as it builds, slow after - SoloClimax.cs)
         // (your hand: as fast as its row in the DPS window has it now - set there by you or the one it's on; DpsRates.cs)
@@ -371,7 +363,14 @@ internal sealed partial class HandDps {
         hold.Pat = patting;
         if(patting) speedNow = Math.Clamp(stroke.PatSpeed, 20f, 200f);
         phase += dt * speedNow / 60.0 * Math.PI * 2;
-        if(phase > Math.PI * 2) phase -= Math.PI * 2;
+        // (timed together: the right hand keeps the left one's time)
+        var linked = false;
+        if(side == 1 && timing is 1 or 2 && !patting && !hold.Finger && holds.Dps.TryGetValue((on, 0), out var lead) && lead.Hold is { Finger: false, Pat: false, Releasing: false }) {
+            linked = true;
+            speedNow = lead.Hold.Grip.StrokeSpeed;
+            phase = StrokeSums.Follow(phase, handDpsPhase.GetValueOrDefault((on, 0)), timing == 2, dt);
+        }
+        phase -= Math.Floor(phase / (Math.PI * 2)) * Math.PI * 2;
         handDpsPhase[key] = phase;
         // (both hands on the one shaft - not one of them fingering the butthole meanwhile)
         var two = both[0] != 0 && both[0] == both[1] && !(holds.Dps.TryGetValue((on, 1 - side), out var otherHand) && otherHand.Hold.Finger);
@@ -382,13 +381,16 @@ internal sealed partial class HandDps {
         var heldAt = 0.0;
         var soloHold = on == me && from == me && hold.Finger && climaxes.SoloHoldPhase(me, out heldAt);
         if(soloHold) { phase = heldAt; handDpsPhase[key] = phase; }
+        // (on one shaft, timed together: the right hand takes the left one's amount, so they don't run into each other)
+        var amountNow = linked && two ? HandStrokeOf(0, settings.Of(on)).Amount : stroke.Amount;
+        hold.Grip.StrokeAgainst = timing == 2;
         // (fingering: how deep - 0 just in .. 1 as deep as it goes)
-        var gripWanted = hold.Finger ? FingerStroke(phase) : StrokeUnderLips(from, hold, StrokeGripAt(hold, phase, stroke.Amount, two, side));
+        var gripWanted = hold.Finger ? FingerStroke(phase) : StrokeUnderLips(from, hold, StrokeSums.GripAt(hold, phase, amountNow, two, side));
         if(patting) gripWanted = PatHands.PatGrip;
         hold.Grip.GripT = climaxHold || soloHold ? hold.Grip.GripT + (gripWanted - hold.Grip.GripT) * MathF.Min(1f, dt * 10f) : gripWanted;
         hold.Grip.StrokeSpeed = speedNow;
         // (patting: how hard - sent as the stroke's amount, so a pair's screen pats as hard)
-        hold.Grip.StrokeAmount = Math.Clamp(patting ? stroke.PatStrength : stroke.Amount, 0.1f, 1f);
+        hold.Grip.StrokeAmount = Math.Clamp(patting ? stroke.PatStrength : amountNow, 0.1f, 1f);
         hold.Grip.StrokePhase = phase;
         hold.Grip.StartT = hold.Grip.GripT;
         hold.Grip.GripGoal = float.NaN;
@@ -436,7 +438,7 @@ internal sealed partial class HandDps {
                 h.Grip.StrokePhase += dt * h.Grip.StrokeSpeed / 60.0 * Math.PI * 2 + fix;
                 h.Grip.StrokePhase -= Math.Floor(h.Grip.StrokePhase / (Math.PI * 2)) * Math.PI * 2;
                 var two = remote.Hands[1 - side] is { Stroking: true, Finger: false, Releasing: false } o && o.Actor == h.Actor;
-                h.Grip.GripT = h.Finger ? FingerStroke(h.Grip.StrokePhase) : h.Pat ? PatHands.PatGrip : StrokeUnderLips(h.Actor, h, StrokeGripAt(h, h.Grip.StrokePhase, h.Grip.StrokeAmount, two, side));
+                h.Grip.GripT = h.Finger ? FingerStroke(h.Grip.StrokePhase) : h.Pat ? PatHands.PatGrip : StrokeUnderLips(h.Actor, h, StrokeSums.GripAt(h, h.Grip.StrokePhase, h.Grip.StrokeAmount, two, side));
                 h.Grip.GripGoal = float.NaN;
             }
     }
@@ -664,16 +666,6 @@ internal sealed partial class HandDps {
         return lowest + (grip - lowest) * (top - lowest) / (1.08f - lowest);
     }
 
-    /// <summary>Where along the shaft a stroking hand is, that far into its stroke - the same sum on every screen.</summary>
-    private static float StrokeGripAt(HandHold hold, double phase, float amount, bool two, int side) {
-        // (never down against the body: the hand's middle half a hand and a bit from the base)
-        var lowest = Math.Clamp(0.065f / MathF.Max(hold.Grip.ShaftLength, 0.05f), HandPoser.GripMin + 0.03f, 0.6f);
-        // (both hands on the one shaft: the left one's strokes stop a hand's width short of the bottom, the right's a
-        // hand's width short of the top - each its own speed and length, never on top of each other)
-        var handWidth = Math.Clamp(0.09f / MathF.Max(hold.Grip.ShaftLength, 0.05f), 0.12f, 0.45f);
-        if(two && side == 1) return MathF.Max(lowest, HandStrokeGrip(phase, lowest + handWidth, amount) - handWidth);
-        return HandStrokeGrip(phase, two ? MathF.Min(lowest + handWidth, 0.9f) : lowest, amount);
-    }
 
 
     /// <summary>Whether a hand fingers them (true) or takes a shaft (false); null - their models not read yet. Tapping
@@ -698,6 +690,7 @@ internal sealed partial class HandDpsEdit {
         set.Motion = motion;
         Save();
     }
+    internal static string[] HandTimingNames { get; } = ["Each on its own", "In sync", "Against each other"];
     internal static string[] HandThumbWays { get; } = ["The tip", "The base"];
     internal static string[] HandStrokeFroms { get; } = ["The side", "The top", "Underneath"];
 
@@ -723,6 +716,13 @@ internal sealed partial class HandDpsEdit {
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, colour * new Vector4(1.15f, 1.15f, 1.15f, 1f));
             if(ImGui.Button(pick == 0 ? "Left##handspick" : "Right##handspick", new Vector2(70 * scale, 0))) handsPicked = pick;
             ImGui.PopStyleColor(2);
+        }
+        {
+            var timing = Math.Clamp(config.HandTiming, 0, 2);
+            ImGui.SetNextItemWidth(MathF.Min(200 * scale, ImGui.CalcItemWidth()));
+            if(ImGui.Combo("Two hands##handtiming", ref timing, HandTimingNames, HandTimingNames.Length)) { config.HandTiming = timing; changed = true; }
+            if(ImGui.IsItemHovered()) PluginTip.Text("When both hands stroke. In sync or against each other,\nthe right hand keeps the left hand's speed.");
+            changed |= DpsReset.ResetIcon(config, nameof(Settings.HandTiming));
         }
         {
             var side = handsPicked;

@@ -46,7 +46,7 @@ public sealed class DpsPreset {
         nameof(PresetSettings.MoanVolume), nameof(PresetSettings.MoanRate),
         nameof(PresetSettings.KnotOn), nameof(PresetSettings.KnotAtCm), nameof(PresetSettings.KnotGiveCm), nameof(PresetSettings.DangleParts),
         nameof(PresetSettings.DangleNoLeft), nameof(PresetSettings.DangleNoRight), nameof(PresetSettings.DangleStrength),
-        nameof(PresetSettings.DangleStyle), nameof(PresetSettings.HandStrokes), nameof(PresetSettings.DpsHoles),
+        nameof(PresetSettings.DangleStyle), nameof(PresetSettings.HandStrokes), nameof(PresetSettings.HandTiming), nameof(PresetSettings.DpsHoles),
         nameof(PresetSettings.CumColor), nameof(PresetSettings.CumGlow), nameof(PresetSettings.CumThickness), nameof(PresetSettings.CumRopeThickMin),
         nameof(PresetSettings.CumRopeThickMax), nameof(PresetSettings.CumDistanceMin), nameof(PresetSettings.CumDistanceMax),
         nameof(PresetSettings.CumEyeClose), nameof(PresetSettings.CumDroplets), nameof(PresetSettings.CumSplats), nameof(PresetSettings.CumAmount),

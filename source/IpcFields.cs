@@ -214,6 +214,9 @@ internal sealed partial class Ipc {
         Number("TitsBob", "Body bob", s => ref s.TitsBob, 0f, 3f);
         Number("TitsDepth", "Titjob depth (m)", s => ref s.TitsDepth, -0.1f, 0.04f, 0.001f);
 
+        group = "Both hands";
+        Choice("HandTiming", "Two hands stroking", s => ref s.HandTiming, HandDpsEdit.HandTimingNames);
+
         for(var h = 0; h < 2; h++) {
             var side = h;
             var hand = side == 0 ? "Left" : "Right";

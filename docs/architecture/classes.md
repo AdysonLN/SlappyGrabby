@@ -1057,6 +1057,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `StringPhysics` | `StringDrip.cs` | Provides Verlet integration and distance-constraint helpers for simulating hanging fluid strings. |
 | `Strings` | `StringDrip.cs` | The stringy drip (Cum settings: Stringy drip test): something thick hanging out of the hole - a bead at the opening that grows heavy, sags ... |
 | `StrokeFollow` | `StrokeFollow.cs` | Adjusts held shafts and gripping arms during climax leans so hands stay locked onto the moving shaft. |
+| `StrokeSums` | `StrokeSums.cs` | Where a stroking hand is on a shaft: one, two on the same one, and two timed together. |
 | `SupportSessions` | `Doings.cs` and others | Starts, rotates, and stops support log sessions and formats their version and settings headers. |
 | `Sweeps` | `SweepCum.cs` | Sweeping it up: whoever does the /sweep emote - you, a pair, an actor of yours - clears the cum lying on the floor within a metre of them (not what's on anyone's body). |
 | `SweptSpots` | `SweptSpots.cs` | Where the floor was swept a while ago (SweepCum.cs). |
