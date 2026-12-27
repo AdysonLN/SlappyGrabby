@@ -121,7 +121,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     }
 
     internal float RpGripCost(nint who, int side, Vector3 at, Vector3 fingers, Vector3 palm, float atMost) =>
-        rpArms[(who, side)].Placed.Arm.Try(at, fingers, palm, atMost);
+        HandPlace.Guide.Estimate(new(at, fingers, palm), rpArms[(who, side)].Placed.Arm.Sheet, atMost);
 
     internal void RpArmsClear() => rpArms.Clear();
 
@@ -419,12 +419,12 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
 
     /// <summary>The hand turned round what it holds to where the arm has it easiest: a step either way from where it is, and now
     /// and then all the way round - taken only if it's clearly better, so it doesn't go back and forth.</summary>
-    internal static float RpRollFor(HandPlaceArm arm, RpGripped hold, Vector3 grip, Vector3 axis, Vector3 side, float knuckles, float toTable, float roll, bool allRound) {
+    internal static float RpRollFor(int sheet, RpGripped hold, Vector3 grip, Vector3 axis, Vector3 side, float knuckles, float toTable, float roll, bool allRound) {
         axis = SafeNormal(axis, Vector3.UnitY);
         // (atMost: a way that costs as much or more isn't taken - how much more needn't be known)
         float Cost(float r, float atMost = 1e30f) {
             var (w, f, n) = hold.Hand(grip, axis, Vector3.Transform(side, Quaternion.CreateFromAxisAngle(axis, r)), knuckles);
-            return arm.Try(PlacedHands.GripOf(HandPlace.Shoulder + w * toTable, f, n), f, n, atMost);
+            return HandPlace.Guide.Estimate(HandPlace.Goal(HandPlace.Shoulder + w * toTable, f, n), sheet, atMost);
         }
         var best = roll;
         var least = Cost(roll);
@@ -496,7 +496,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         arm.GripWorld = (on?.At ?? to.At) + past;
         var grip = Own(arm.GripWorld - shoulder);
         // (how a hand is there by itself - eased: from one part of the tables to another it can turn a good way)
-        var (fingers, palm) = arm.Placed.Arm.Natural(HandPlace.Shoulder + grip * (HandPlace.Arm / (arm.Length * scale)));
+        var (fingers, palm) = HandPlace.Guide.Natural(HandPlace.Shoulder + grip * (HandPlace.Arm / (arm.Length * scale)), arm.Placed.Arm.Sheet);
         var type = on?.Type ?? RpArmType(p);
         var size = on?.Size ?? p.Size;
         var moved = arm.Weight > .2f && arm.Hold != null && (arm.Type != type || !second && p.Brought && p.Busy && !arm.WasBusy);   // (or a pack out of a pocket, by a hand that's still up from something)
@@ -608,7 +608,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
                 going = false;
             }
             if(hold.How.Faces || on?.Toward != null) arm.Roll = arm.RollShown = arm.HoldRoll = 0;
-            else if(k == 1 && !(carrying && !second)) { arm.RollBy = 0; arm.Roll = arm.RollShown = arm.HoldRoll = RpRollFor(arm.Placed.Arm, hold, grip, axis, sideWay, knuckles, toTable, 0, true); (arm.RollGrip, arm.RollAxis) = (grip, axis); }
+            else if(k == 1 && !(carrying && !second)) { arm.RollBy = 0; arm.Roll = arm.RollShown = arm.HoldRoll = RpRollFor(arm.Placed.Arm.Sheet, hold, grip, axis, sideWay, knuckles, toTable, 0, true); (arm.RollGrip, arm.RollAxis) = (grip, axis); }
             else if(brought) {
                 // (looked for once, all the way round: the one that's nearest to how the arm is)
                 if(!arm.Brought) { arm.Roll = arm.Over.Round(hold, grip, axis, sideWay, knuckles, toTable); arm.RollBy = 0; }
@@ -616,7 +616,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
             }
             else if(placedHands.tick60 && (second || going || set) && (set || Vector3.DistanceSquared(grip, arm.RollGrip) > 1e-6f || Vector3.Dot(axis, arm.RollAxis) < .99995f)) {
                 if(going && arm.WasAway <= 0 && !carrying) { arm.Roll = arm.RollShown = arm.HoldRoll; arm.RollBy = 0; }
-                arm.Roll = RpRollFor(arm.Placed.Arm, hold, grip, axis, sideWay, knuckles, toTable, arm.Roll, ++arm.RollFrame % 8 == 0 && !(carrying && !second));
+                arm.Roll = RpRollFor(arm.Placed.Arm.Sheet, hold, grip, axis, sideWay, knuckles, toTable, arm.Roll, ++arm.RollFrame % 8 == 0 && !(carrying && !second));
                 (arm.RollGrip, arm.RollAxis) = (grip, axis);
             }
             arm.RollShown = SwingBetween(arm.RollShown, arm.Roll, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 10));
@@ -887,7 +887,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         var spot = shoulder + Vector3.Transform(reach, arm.Heading) * arm.Length;
         Vector3 fingersWay = Vector3.Transform(arm.Fingers, arm.Heading), palmWay = Vector3.Transform(arm.Palm, arm.Heading);
         // (what the arm's own way was in is what the next one starts from: the chest's frame)
-        var goes = arm.Carried is { } carried ? carried : placedHands.PlaceHand(arm.Placed, shoulder, spot, fingersWay, palmWay, arm.Heading, arm.Length, outward, mine);
+        var goes = arm.Carried is { } carried ? carried : placedHands.PlaceHand(arm.Placed, body, shoulder, spot, fingersWay, palmWay, arm.Heading, arm.Length, outward, mine);
         // (on a hand that's palm up: the elbow in by the side - out where it usually is, no wrist turns that far)
         if(goes is { } flat && arm.Carried == null && arm.Hold?.How.Kind is RpHoldKind.Palm or RpHoldKind.Cup)
             goes = flat with { Elbow = Vector3.Transform(flat.Elbow, Quaternion.CreateFromAxisAngle(SafeNormal(spot - shoulder, Vector3.UnitZ), -outward * RpTucked)) };
@@ -919,7 +919,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(arm.HandFrame < renderFrame - 5) rise.Forget();
         if(arm.Weight < 1 || rise.Off) {
             var dt = Math.Clamp(lastDt, .0005f, .1f);
-            BlendArmRise(pose, Subtree(body, pose, top), fore, hand, arm.Starts, touched, arm.Weight, (index, turn) => index == upper ? rise.Step(0, turn, dt, arm.Rising < 0 ? arm.Weight : 1) : index == fore ? rise.Step(1, turn, dt, arm.Rising < 0 ? arm.Weight : 1) : index == hand ? rise.Step(2, turn, dt, arm.Rising < 0 ? arm.Weight : 1) : turn);
+            BlendArmRise(body, pose, Subtree(body, pose, top), fore, hand, arm.Starts, touched, arm.Weight, upper, (rise, dt, up: arm.Rising < 0 ? arm.Weight : 1), static (s, bone, turn) => s.rise.Step(bone, turn, s.dt, s.up));
         } else rise.Forget();
         arm.Joints = ArmJointsOf(pose, upper, fore, hand, arm.Heading, swung);
         arm.GizmoAt = Read(pose, hand, out var at, out _) ? at : spot;

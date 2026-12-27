@@ -433,7 +433,6 @@
   HandModes
   HandOverlay
   HandPlace
-  HandPlaceArm
   HandPlans
   HandPoser
   HandPreview

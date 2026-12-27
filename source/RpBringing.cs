@@ -27,7 +27,7 @@ internal sealed partial class PropHands {
         }
 
         /// <summary>The arm it set off from, all of it.</summary>
-        internal ArmAt Arm { get { var p = HandPlace.Pose(from); return ArmAt.Of(p.Elbow - p.Shoulder, wrist - p.Elbow, fingers, palm); } }
+        internal ArmAt Arm { get { var p = HandPlace.Guide.Pose(from); return ArmAt.Of(p.Elbow - p.Shoulder, wrist - p.Elbow, fingers, palm); } }
         /// <summary>What's in it, as it had that where it set off from.</summary>
         internal SlappyProps.Pose InHand => inHand;
 
@@ -79,7 +79,7 @@ internal sealed partial class PropHands {
         }
 
         /// <summary>How far the hand's really bent on that arm, there (degrees): what a solver's wrist doesn't give is put on it all the same.</summary>
-        internal static float Folded(ReadOnlySpan<float> arm, Vector3 wrist, Vector3 fingers) => MathF.Acos(Math.Clamp(Vector3.Dot(SafeNormal(wrist - HandPlace.Pose(arm).Elbow, -Vector3.UnitY), fingers), -1, 1)) / D;
+        internal static float Folded(ReadOnlySpan<float> arm, Vector3 wrist, Vector3 fingers) => MathF.Acos(Math.Clamp(Vector3.Dot(SafeNormal(wrist - HandPlace.Guide.Pose(arm).Elbow, -Vector3.UnitY), fingers), -1, 1)) / D;
         internal static float FoldCost(float bent) => 1.6f * MathF.Max(0, bent - 45) + 2.4f * MathF.Max(0, bent - 65);
 
         /// <summary>How far round it is in the hand there from how it's held.</summary>
@@ -95,7 +95,7 @@ internal sealed partial class PropHands {
             Span<float> mid = stackalloc float[HandPlace.Joints];
             for(var k = 1; k <= 10; k++) {
                 for(var i = 0; i < mid.Length; i++) mid[i] = from[i] + (there[i] - from[i]) * k * .1f;
-                var at = HandPlace.Pose(mid);
+                var at = HandPlace.Guide.Pose(mid);
                 var hand = RpFrame(at.Fingers, at.Palm) * Quaternion.Slerp(offA, offB, k * .1f);
                 var now = Quaternion.Normalize(RpFrame(PlacedHands.OwnSide(Vector3.Transform(Vector3.UnitZ, hand), outward), PlacedHands.OwnSide(Vector3.Transform(Vector3.UnitY, hand), outward)) * Between(inThere, k * .1f).Turn);
                 sum += 2 * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(was, now)), 0, 1));
@@ -125,7 +125,7 @@ internal sealed partial class PropHands {
             for(var i = 0; i < next.Length; i++) there[i] += Math.Clamp(Math.Clamp(next[i], first[i] - room, first[i] + room) - there[i], -rate * dt, rate * dt);
             if(nowhere) much = 1;
             for(var i = 0; i < next.Length; i++) going[i] = from[i] + (there[i] - from[i]) * much;
-            HandPlace.Posed at = HandPlace.Pose(going), a = HandPlace.Pose(from), b = HandPlace.Pose(there);
+            Ape.Posing.ArmGuidePose at = HandPlace.Guide.Pose(going), a = HandPlace.Guide.Pose(from), b = HandPlace.Guide.Pose(there);
             // (what the solver's wrist leaves out at either end: put back, as much as it's there)
             var offA = Quaternion.Normalize(Quaternion.Inverse(RpFrame(a.Fingers, a.Palm)) * RpFrame(this.fingers, this.palm));
             var offB = Quaternion.Normalize(Quaternion.Inverse(RpFrame(b.Fingers, b.Palm)) * RpFrame(fingers, palm));
