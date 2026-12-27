@@ -35,7 +35,7 @@ internal static partial class Program {
     private static int Main(string[] args) {
         Headless.Load(args switch {
             ["show", var other] => other,
-            ["frames" or "late", var other, ..] => other,
+            ["frames" or "late" or "limp", var other, ..] => other,
             ["legs-before" or "kiss-before", var before, _, _] => before,
             _ => Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll")
         });
@@ -50,7 +50,7 @@ internal static partial class Program {
         if(args is ["legs", var folder, var reference]) return RecordedLegs(folder, reference, false);
         if(args is ["kiss-before", _, var idle, var old]) return RecordedKisses(idle, old, true);
         if(args is ["kiss", var same, var baseline]) return RecordedKisses(same, baseline, false);
-        if(args is ["frames" or "late", _, var into, ..]) return Recorded(into, args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : 60, late: args[0] == "late");
+        if(args is ["frames" or "late" or "limp", _, var into, ..]) return Recorded(into, args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : 60, late: args[0] == "late", limp: args[0] == "limp");
         if(args is ["against", var older, var newer]) return Against(older, newer);
         Leans(args is ["show", ..]);
         Carries(args is ["show", ..]);
@@ -88,6 +88,9 @@ internal static partial class Program {
         LeashBendsCreatures();
         LeashCarried();
         LeashAllocates();
+        CarryChanges();
+        LimpSteps();
+        KnockedDown();
         LateBody();
         var was = File.ReadAllLines(file);
         for(var i = 0; i < Math.Min(was.Length, said.Count); i++)
