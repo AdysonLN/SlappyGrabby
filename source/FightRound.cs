@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 
 // What's round someone about to fall: the ground at a few places, a wall if there's one. A handful of looks along the game's own collision,
 // once as they go down - not every frame.
-public sealed partial class Plugin {
+internal sealed partial class Fight {
     /// <param name="reach">How far round them (metres).</param>
     internal static void LookRound(RagWorld world, Vector3 at, float reach = 2.4f) {
         world.Clear(at);

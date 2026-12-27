@@ -76,7 +76,7 @@ public sealed partial class Plugin {
 
     /// <summary>(GPose) An actor's name as the DPS lists show it - one with none: "Actor 206".</summary>
     internal string GposeActorName(nint actor) {
-        foreach(var (address, name) in DpsPoseActors()) if(address == actor) return name;
+        foreach(var (address, name) in dpsActors.DpsPoseActors()) if(address == actor) return name;
         foreach(var o in Objects) if(o.Address == actor) return o.Name.TextValue.Length > 0 ? o.Name.TextValue : $"Actor {o.ObjectIndex}";
         return "-";
     }
@@ -127,13 +127,13 @@ public sealed partial class Plugin {
         JiggleSync.ReactState(text, own);
         Plaps.State(text, own);
         text.Append(Knots.KnotState(own));
-        TipState(text, own);
+        ShaftTips.TipState(text, own);
         text.Append(Voices.State(own));
         text.Append(FaceMoodState(own));
         text.Append(dpsSpeeds.State(own));
         FluidLooks.State(text, own);
-        PenisSoftState(text, own);
-        var json = text.Append(LipsState(own)).Append('}').ToString();
+        shafts.PenisSoftState(text, own);
+        var json = text.Append(KissControls.LipsState(own)).Append('}').ToString();
         // (your own, mirrored: built again only when something's changed - what's going on it (how soft, how full) is kept)
         if(mirror && actorSettings.KeepMirror(actor, json)) return true;
         try {
@@ -145,13 +145,13 @@ public sealed partial class Plugin {
             JiggleSync.ReceiveReact(style, d);
             Plaps.Receive(style, d);
             Knots.ReceiveKnot(style, d);
-            ReceiveTip(style, d);
+            ShaftTips.ReceiveTip(style, d);
             Voices.Receive(style, d);
             ReceiveFaceMood(style, d);
             DpsSpeeds.Receive(style, d);
             FluidLooks.Receive(style, d);
-            ReceivePenisSoft(style, d);
-            ReceiveLips(style, d);
+            Shafts.ReceivePenisSoft(style, d);
+            KissControls.ReceiveLips(style, d);
             // (yours, not settings: not theirs)
             style.Body.BellyFill = 0f;
             style.Soft.PenisSoftNow = null;
@@ -214,7 +214,7 @@ public sealed partial class Plugin {
         var now = SelfActor()?.Address ?? 0;
         holds.TakeTarget(now, hands);
         press = null;
-        if(now != was) { kissMine = null; kissLocked = false; kissTilt = default; }   // (the same one still - your own actor, named as the target: its kiss stays)
+        if(now != was) kissControls.Mine.End();   // (the same one still - your own actor, named as the target: its kiss stays)
         Log.Trace("gpose", $"your hands are {(now == 0 ? "nobody's" : NameOf(now))} now");
     }
 
@@ -232,16 +232,16 @@ public sealed partial class Plugin {
 
     private float gposeTakeFor;   // (s left to try taking the hands over)
 
-    private (nint Actor, int Vertex)? preGposeKiss;   // (the kiss you were in going in - and how the head was tilted)
-    private Vector2 preGposeKissTilt;
-    private bool preGposeKissLocked, gposeKissTaken;
+    private readonly Lips preGposeLips = new();
+    private bool gposeKissTaken;
     private readonly bool[] gposeHandTaken = new bool[2];
     private readonly HashSet<(nint Owner, int Side)> gposeOthersTaken = new();
     private readonly List<(HandHold Hold, nint Was)> gposeRetargeted = new();   // (an actor's hand on you: on your actor there - and back)
 
     private void GposeSaveHands() {
         holds.GposeSaveHands(hands, gposeHandTaken);
-        preGposeKiss = kissMine; preGposeKissTilt = kissTilt; preGposeKissLocked = kissLocked; gposeKissTaken = false;
+        preGposeLips.CopyFrom(kissControls.Mine);
+        gposeKissTaken = false;
         preGposeSwing = (freeSwing[0], freeSwing[1]);
         gposeOthersTaken.Clear();
         gposeRetargeted.Clear();
@@ -282,7 +282,7 @@ public sealed partial class Plugin {
             if(onto == 0) continue;
             gposeHandTaken[s] = true;
             if(mine[s] == null) mine.Take(s, Taken(h, onto));
-            gposeCrouch = true;   // (as it was going: the legs down to it there too - Crouch to reach)
+            kissing.SetGposeCrouch(true);   // (as it was going: the legs down to it there too - Crouch to reach)
         }
         // your pairs'
         foreach(var remote in remotes.Values) {
@@ -302,13 +302,13 @@ public sealed partial class Plugin {
             for(var s = 0; s < 2; s++)
                 if(a.Hands[s] is { Releasing: false } h && h.Actor == self.Address) { gposeRetargeted.Add((h, h.Actor)); h.Actor = me.Address; }
         // the kiss
-        if(!gposeKissTaken && preGposeKiss is { } kiss) {
+        if(!gposeKissTaken && preGposeLips.Spot is { } kiss) {
             var onto = There(kiss.Actor);
             if(onto != 0 && posedAs.Address != me.Address) missing = true;   // (posed as someone else just now: once it's you again)
             else if(onto != 0) {
                 gposeKissTaken = true;
-                kissMine = (onto, kiss.Vertex); kissTilt = preGposeKissTilt; kissLocked = true;
-                gposeCrouch = true;
+                kissControls.Mine.CopyFrom(preGposeLips, onto);
+                kissing.SetGposeCrouch(true);
             }
         }
         if(!missing) Log.Event("gpose", "grabs, hands held and kisses going: taken into GPose");
@@ -334,7 +334,7 @@ public sealed partial class Plugin {
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav;
         if(gposeDrawerOpen) {
             // (under whichever of the other two panels is out)
-            var alignBottom = alignDrawerShown > 0.01f ? windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + 8f * scale * 2 + ImGui.GetFrameHeight() * 5 + style.ItemSpacing.Y * 4 : 0f;
+            var alignBottom = dpsWindow.AlignShowing ? windowAt.Y + ImGui.GetFontSize() + style.FramePadding.Y * 2 + 4f * scale + 8f * scale * 2 + ImGui.GetFrameHeight() * 5 + style.ItemSpacing.Y * 4 : 0f;
             var top = MathF.Max(tabTop, MathF.Max(alignBottom, actorPanelBottom) + 4f * scale);
             ImGui.SetNextWindowPos(new Vector2(right ? windowAt.X + windowSize.X + tab : windowAt.X - tab - wide, top), ImGuiCond.Always);
             ImGui.SetNextWindowSize(new Vector2(wide, 0f), ImGuiCond.Always);
@@ -376,8 +376,8 @@ public sealed partial class Plugin {
         gposeRetargeted.Clear();
         (freeSwing[0], freeSwing[1]) = preGposeSwing;
         // (the kiss you were in: back in it)
-        if(preGposeKiss is { } kiss && ObjectAlive(kiss.Actor)) { kissMine = kiss; kissTilt = preGposeKissTilt; kissLocked = preGposeKissLocked; }
-        preGposeKiss = null;
+        if(preGposeLips.Spot is { } kiss && ObjectAlive(kiss.Actor)) kissControls.Mine.CopyFrom(preGposeLips);
+        preGposeLips.ForgetSpot();
     }
 
     private void GposeClear() {
@@ -540,7 +540,8 @@ public sealed partial class Plugin {
             }
             if(plugin.config.HandLockKey != 0) { ImGui.SameLine(); ImGui.TextDisabled($"({ComboLabel(plugin.config.HandLockKey)})"); }
             // (GPose only: the legs take them down to a grab or a kiss - off, anyone down gets back up)
-            UiToggle("Crouch to reach##gposecrouch", ref plugin.gposeCrouch);
+            var crouch = plugin.kissing.GposeCrouch;
+            if(UiToggle("Crouch to reach##gposecrouch", ref crouch)) plugin.kissing.SetGposeCrouch(crouch);
             // (off: the DPS window isn't brought up going into GPose - up already, it stays; /slappy dps still brings it up)
             if(UiToggle("Auto Open in GPose##gposeautoopen", ref plugin.config.GposeAutoOpen)) plugin.Save();
             // letting go: each hand, the kiss, or all of it
@@ -549,11 +550,11 @@ public sealed partial class Plugin {
             ImGui.SameLine();
             if(ImGui.Button("Right hand##gposeletr")) hands[1]?.LetGo(HandRelease.GPose);
             ImGui.SameLine();
-            if(ImGui.Button("Kiss##gposeletk")) { plugin.kissMine = null; plugin.kissLocked = false; }
+            if(ImGui.Button("Kiss##gposeletk")) plugin.kissControls.Mine.End(keepTilt: true);
             ImGui.SameLine();
             if(ImGui.Button("All##gposeleta")) {
                 foreach(var h in hands) h?.LetGo(HandRelease.GPose);
-                plugin.kissMine = null; plugin.kissLocked = false;
+                plugin.kissControls.Mine.End(keepTilt: true);
             }
             ImGui.Separator();
             ImGui.TextUnformatted(me != null ? $"Grabbing and kissing as: {plugin.NameOf(me.Address)}" : "Target someone in GPose.");

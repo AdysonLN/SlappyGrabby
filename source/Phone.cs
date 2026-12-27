@@ -43,12 +43,12 @@ public sealed partial class Plugin {
         _ => PhoneForRemote ? config.PhoneRemote : PhoneFilming ? config.PhoneBack : MeFromSelfie ? config.PhoneSeen : config.PhoneMe
     };
     /// <summary>Out for the toy remote (RemoteToy.cs): held as you'd use it - its own hold, not "Me" (nor a selfie's).</summary>
-    private bool PhoneForRemote => phoneCam == 2 && remotePhoneOut;
+    private bool PhoneForRemote => phoneCam == 2 && toyRemote.PhoneOut;
     // "Me" after a selfie: the phone left where it last was in the selfie - what pairs see (it's sent to them) - not
     // the "Me" spot. (Till you've taken one since the phone came out: the "Me" spot)
     private Vector3? lastSelfieOffset;
     private Vector3? myPhoneFaces;   // (the way your selfie phone's screen faces - as the camera's turned; your body's frame)
-    private bool MeFromSelfie => phoneCam == 2 && lastSelfieOffset != null && !phoneBackKept && !remotePhoneOut;
+    private bool MeFromSelfie => phoneCam == 2 && lastSelfieOffset != null && !phoneBackKept && !toyRemote.PhoneOut;
     /// <summary>"Others see": the phone moved from where the selfie has it (in the body's frame - side mirrored in the right hand).</summary>
     /// <summary>"Others see": the selfie's spot brought in / out from your face as its arm's stretched against Selfie's, then moved.</summary>
     private Vector3 SeenSpot(Vector3 selfieSpot) {
@@ -121,7 +121,7 @@ public sealed partial class Plugin {
         phoneStickHeld = phoneBarMoving = false;
         phoneStick = default;
         phoneBarPress = phoneBarDrag = null;
-        if(CapturingKey == 18 && !settingsWindow.IsOpen) CancelCapture();   // (the aim key being set from the bar)
+        if(keys.Capturing == 18 && !settingsWindow.IsOpen) keys.Cancel();   // (the aim key being set from the bar)
         myArmKnown = myBodyYawKnown = myPhoneKnown = phoneSettled = false;
         phoneCamWas = -1;
         phoneFramePan = default;
@@ -204,7 +204,7 @@ public sealed partial class Plugin {
         // held: that's a grab with your right hand)
         var rightClicks = phoneMouse.TakeRightClicks();
         if(phoneUp) FreePhoneHand();   // (nothing's held in the hand the phone's in)
-        if(rightClicks > 0 && phoneUp && phoneCam == 0 && PhoneHandCanSwap && !signGizmoBusy && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !ComboDown(config.Key) && !ComboDown(config.GroupKey)) propDoings.SwapPhoneHand();
+        if(rightClicks > 0 && phoneUp && phoneCam == 0 && PhoneHandCanSwap && !signGizmoBusy && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !keys.Down(config.Key) && !keys.Down(config.GroupKey)) propDoings.SwapPhoneHand();
         if(phoneUp && (Objects.LocalPlayer == null || BetweenAreas || Client.IsGPosing)) PutPhoneAway();
         phoneCollision.Set(phoneUp);   // (nothing in the camera's way while the phone's out - PhoneCollision.cs)
         if(!phoneUp) { GiveCameraBack(); phoneLight.Off(); return; }
@@ -374,8 +374,8 @@ public sealed partial class Plugin {
     private unsafe Vector3 SelfieUi(GameObjectStruct* me, Quaternion toModel, bool still, float dt) {
         var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
         var camera = manager != null ? manager->GetActiveCamera() : null;
-        phoneAimClaim = config.PhoneAimKey;   // (in Selfie: the aim key's own - the other keys on it off)
-        var aimDown = !signGizmoBusy && (phoneStickHeld || config.PhoneAimKey != 0 && CapturingKey == 0 && ComboDown(config.PhoneAimKey));
+        keys.Claim(config.PhoneAimKey);   // (in Selfie: the aim key's own - the other keys on it off)
+        var aimDown = !signGizmoBusy && (phoneStickHeld || config.PhoneAimKey != 0 && keys.Capturing == 0 && keys.Down(config.PhoneAimKey));
         if(!selfieStarted) {
             selfieStarted = true; selfieFar = 1; selfieTurnStarted = false; selfieRound = 0;
             selfieAiming = selfieAimReturning = false; selfieAimYaw = selfieAimPitch = 0;   // (each selfie starts on your face)
@@ -409,8 +409,8 @@ public sealed partial class Plugin {
         } else if(aimDown && selfieAiming && !selfieAimReturning && !selfieAimOtherKey) {
             // (another key pressed with it - Shift + 1 on a hotbar: letting go isn't a tap)
             var ownKey = SplitCombo(config.PhoneAimKey).Key;
-            foreach(var key in Keys.GetValidVirtualKeys())
-                if(key != ownKey && ModFlag(key) == 0 && !MouseKey(key) && Keys[key]) { selfieAimOtherKey = true; break; }
+            foreach(var key in Services.Keys.GetValidVirtualKeys())
+                if(key != ownKey && ModFlag(key) == 0 && !MouseKey(key) && Services.Keys[key]) { selfieAimOtherKey = true; break; }
         } else if(!aimDown && selfieAiming && !selfieAimReturning) {
             var tap = !selfieAimOtherKey && (DateTime.UtcNow - selfieAimPressedAt).TotalSeconds < 0.3 &&
                 MathF.Abs(WrapPi(selfieAimYaw - selfieAimYawAtPress)) < 0.02f && MathF.Abs(selfieAimPitch - selfieAimPitchAtPress) < 0.02f;
@@ -507,7 +507,7 @@ public sealed partial class Plugin {
     private nint selfieLimitCamera;
 
     private unsafe void EndSelfieCamera() {
-        phoneAimClaim = 0;
+        keys.Claim(0);
         if(!selfieStarted) return;
         selfieStarted = false;
         selfieAiming = selfieAimReturning = false;
@@ -1566,8 +1566,8 @@ public sealed partial class Plugin {
 
     /// <summary>Space is the phone's: a photo as it's held.</summary>
     private bool PhotoKeyOurs() {
-        if(!phoneUp || !config.Enabled || typingNow || CapturingKey != 0 || FightActive || !GameInFront() || ModsDown() != 0) return false;
-        foreach(var combo in combosSet) if(SplitCombo(combo).Key == PhotoKey.Space) return false;   // (a key of yours already)
+        if(!phoneUp || !config.Enabled || keys.Typing || keys.Capturing != 0 || fight.Active || !GameInFront() || ModsDown() != 0) return false;
+        if(keys.Binds(PhotoKey.Space)) return false;   // (a key of yours already)
         return true;
     }
     private bool PhotoKeyMayKeep() => ledAnimation.SelfSwim() == 0 && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InFlight];

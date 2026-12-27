@@ -36,10 +36,10 @@ public sealed partial class Plugin {
 
     /// <summary>Whether nothing else poses this arm: only then it's this one's to move.</summary>
     private bool ArmFree(nint actor, int side) {
-        if(Client.IsGPosing || phoneWeight.ContainsKey(actor) || kissWeight.ContainsKey(actor) || scene.InCarryPose(actor) || balloons.Dangles(actor) ||
+        if(Client.IsGPosing || phoneWeight.ContainsKey(actor) || kissing.InPose(actor) || scene.InCarryPose(actor) || balloons.Dangles(actor) ||
            signWeight.ContainsKey(actor) || signArms.ContainsKey((actor, side)) || holds.Partners.TryGetValue(actor, out var held) && held[side] != null ||
            cuffs.ContainsKey(actor) || carryWeight.ContainsKey(actor) || leashFistPosed.ContainsKey((actor, side)) || frontArmWeight.GetValueOrDefault(actor) > 0) return false;
-        if(SelfActor()?.Address == actor ? FightActive || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
+        if(SelfActor()?.Address == actor ? this.fight.Active || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
         if(scene.Dps.Has(actor)) return false;
         foreach(var t in toybox.Now) if(t.Actor == actor && t.Toy.Side == side) return false;
         // (something in that hand, or it lies on a table, a wall: that's where it stays)
@@ -47,7 +47,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Whether you may lean for a hand: as HandsTwist asks for it.</summary>
-    private bool ArmMayLean(nint actor) => config.GrabTwist && !scene.InCarryPose(actor) && !kissWeight.ContainsKey(actor) &&
+    private bool ArmMayLean(nint actor) => config.GrabTwist && !scene.InCarryPose(actor) && !kissing.InPose(actor) &&
         !(hands[0] is { Stroking: true, Releasing: false } || hands[1] is { Stroking: true, Releasing: false });
 
     /// <summary>Whether this hold of yours may go by the grasp this frame: the settings, a stroking grip or fingering, nothing the

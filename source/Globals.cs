@@ -1,10 +1,12 @@
 // What a class taken out of Plugin still uses of it, by name alone: its static members and the types in it. And what's used that way of the ones taken out.
 global using static GrabbySlappy.Plugin;
 global using static GrabbySlappy.Services;
+global using static GrabbySlappy.Keys;
 global using static GrabbySlappy.Logging;
 global using static GrabbySlappy.ChatLines;
 global using static GrabbySlappy.PresenceGame;
 global using static GrabbySlappy.Consents;
+global using static GrabbySlappy.SyncCodes;
 global using static GrabbySlappy.Skeletons;
 global using static GrabbySlappy.DrawnNow;
 global using static GrabbySlappy.DrawnModel;
@@ -33,6 +35,7 @@ global using static GrabbySlappy.Unseen;
 global using static GrabbySlappy.FrameTime;
 global using static GrabbySlappy.Perf;
 global using static GrabbySlappy.DpsReset;
+global using static GrabbySlappy.DpsSpots;
 global using static GrabbySlappy.PictureView;
 global using static GrabbySlappy.PictureFrames;
 global using static GrabbySlappy.DrinkColour;
@@ -95,3 +98,5 @@ global using static GrabbySlappy.CarryPoser;
 global using static GrabbySlappy.Leading;
 global using static GrabbySlappy.PairHolds;
 global using static GrabbySlappy.LedAnimation;
+global using static GrabbySlappy.FightRules;
+global using static GrabbySlappy.Fight;

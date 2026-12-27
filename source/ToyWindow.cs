@@ -55,7 +55,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
     private readonly ToyPosing posing;
     private readonly HandleScreen handleScreen;
     private readonly Handles handles;
-    private readonly Action noteCombos;
+    private readonly Keys keys;
     private int toyPicked;                          // (the Toybox: the toy whose colours and size are shown)
 
     private static readonly string[] SideNames = { "Left", "Right" };
@@ -70,14 +70,14 @@ internal sealed class ToyboxWindow : ZoomWindow {
     private int hand = 1;             // (the one a picked toy goes in)
     private bool colourDirty;
 
-    internal ToyboxWindow(Plugin plugin, Toybox box, ToyPosing posing, HandleScreen handleScreen, Handles handles, Action noteCombos)
+    internal ToyboxWindow(Plugin plugin, Toybox box, ToyPosing posing, HandleScreen handleScreen, Handles handles, Keys keys)
         : base("Toys (Experimental)###GrabbySlappyToybox", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize) {
         this.plugin = plugin;
         this.box = box;
         this.posing = posing;
         this.handleScreen = handleScreen;
         this.handles = handles;
-        this.noteCombos = noteCombos;
+        this.keys = keys;
     }
 
     protected override void DrawBody() {
@@ -189,13 +189,13 @@ internal sealed class ToyboxWindow : ZoomWindow {
         ImGui.SameLine();
         ImGui.BeginDisabled(config.ToyMotionKey == 0);
         if(Look.ToolButton("Clear shortcut", FontAwesomeIcon.Times, ImGui.GetFrameHeight(), Look.PanelAccent, true)) {
-            plugin.CancelCapture();
+            keys.Cancel();
             config.ToyMotionKey = 0;
-            noteCombos();
+            keys.NoteCombos();
             save = true;
         }
         ImGui.EndDisabled();
-        if(plugin.CapturingKey == 24 || plugin.CaptureMouseGuard > 0) plugin.settingsWindow.UpdateKeyCapture(config);
+        if(keys.Capturing == 24 || keys.CaptureMouseGuard > 0) plugin.settingsWindow.UpdateKeyCapture(config);
         if(!wand || strokes) {
             PanelLabel("Pattern");
             ImGui.SetNextItemWidth(width - PanelLabelWidth - ImGui.GetFrameHeight() - gap);

@@ -75,13 +75,13 @@ public sealed partial class Plugin {
         var toggled = true;
         bool on;
         if(toggled) {
-            var keyDown = config.HoldHandsKey != 0 && CapturingKey == 0 && ComboDown(config.HoldHandsKey);
+            var keyDown = config.HoldHandsKey != 0 && keys.Capturing == 0 && keys.Down(config.HoldHandsKey);
             var pressed = (keyDown && !holdHandsKeyWas) || holdHandsPress;
             holdHandsKeyWas = keyDown;
             holdHandsPress = false;
             if(pressed && config.Enabled && !Client.IsGPosing && Objects.LocalPlayer is { } presser) HoldHandsTogglePress(presser);
             on = holdHandsMode.On;
-        } else on = KeyOn(holdHandsMode, config.HoldHandsKey, false);
+        } else on = keys.KeyOn(holdHandsMode, config.HoldHandsKey, false);
         // (GPose: left as it is - the hand held going in is held there, and still held coming out)
         if(Client.IsGPosing) return;
         var down = config.Enabled && on;

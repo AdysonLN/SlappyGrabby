@@ -67,7 +67,7 @@ public sealed partial class Plugin {
         if(config.Enabled) {
             FaceRoles(facts);
             // (their toys buzzing on a remote: the taking face - RemoteToy.cs)
-            foreach(var run in toyRuns) if(run.Active && run.Receiver != 0) {
+            using(var read = toyRemote.ReadRuns()) foreach(var run in read.Runs) if(run.Active && run.Receiver != 0) {
                 ref var f = ref FactsOf(facts, run.Receiver);
                 f.Buzzed |= !f.InDps;
                 f.Taking = true;
@@ -89,10 +89,10 @@ public sealed partial class Plugin {
     /// <summary>Who gives and who takes, whatever it is.</summary>
     private void FaceRoles(Dictionary<nint, FaceFacts> facts) {
         foreach(var (from, on, which, _) in scene.Dps) {
-            if(!DpsHand(which)) Role(on, false, which == 2);   // (a hand's owner: no face for it)
+            if(!DpsLink.Hand(which)) Role(on, false, which == 2);   // (a hand's owner: no face for it)
             // (a hand on a pussy: she's the one taking it - whether or not the fingers are in her yet)
             // (...or fingering the butthole, whatever's in front)
-            Role(from, !(DpsHand(which) && (scene.Dps.Anal(from, on, which) || Fingered(from) == true)));
+            Role(from, !(DpsLink.Hand(which) && (scene.Dps.Anal(from, on, which) || Fingered(from) == true)));
         }
         // (strokes this game wasn't told the DPS of - a pair on themselves: their face too; fingered: hers is the taking face)
         foreach(var (from, _, _, finger) in scene.Strokes) Role(from, !finger);

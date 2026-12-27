@@ -62,7 +62,7 @@ internal sealed class PropPack(Func<string, Dictionary<string, string>?> baked, 
 
     /// <summary>(Off the game's thread, one after another: FilesAhead) the files a prop's stand-in's drawn with - null: not one of these.</summary>
     internal Dictionary<string, string>? Paths(string key) {
-        if(RpIsBake(key)) return baked(key);
+        if(PlainLooks.RpIsBake(key)) return baked(key);
         var type = TypePart(key);
         if(rigs is not { } all || !Has(type)) return null;
         var paths = new Dictionary<string, string>(leash());

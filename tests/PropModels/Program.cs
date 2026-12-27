@@ -341,14 +341,14 @@ internal static class Program {
 
     private static bool PlainModels() {
         Start();
-        h.Call("RpPropTest", "plain");
-        if(!(bool)h.Get("rpPlainTry")!) return false;
+        h.Call("propBench.RpPropTest", "plain");
+        if(!(bool)h.Get("plainModels.rpPlainTry")!) return false;
         const string look = "rp_rocks/classic_b12345678";
-        var bakes = (IDictionary)h.Get("rpBakes")!;
-        var models = (IDictionary)h.Get("rpBakedModels")!;
+        var bakes = (IDictionary)h.Get("plainModels.rpBakes")!;
+        var models = (IDictionary)h.Get("plainModels.rpBakedModels")!;
         var file = Path.Combine(h.Folder, "plain.mdl");
         File.WriteAllBytes(file, [1]);
-        bakes[look] = Headless.New("RpBake", ("Look", look), ("File", file), ("Ready", true), ("UsedAt", -100d));
+        bakes[look] = Headless.New("PlainModels+RpBake", ("Look", look), ("File", file), ("Ready", true), ("UsedAt", -100d));
         // (the game has loaded the right file)
         Headless.Set(h.Get("looseModels.<looks>P")!, "Wrong", (Func<object, byte, string?>)((_, _) => null));
         var at = Thing();
@@ -364,15 +364,15 @@ internal static class Program {
         }
         for(var i = 0; i < 6; i++) {
             var bad = $"rp_rocks/classic_b{i:x8}";
-            bakes[bad] = Headless.New("RpBake", ("Look", bad), ("Ready", true));
+            bakes[bad] = Headless.New("PlainModels+RpBake", ("Look", bad), ("Ready", true));
             Ask("LooseFails", bad, 0d, "not loaded");
             if(!Rests(bad, 0) || Rests(bad, double.MaxValue)) return false;
         }
         if(Rests(look, 0) || ((IDictionary)Kept("looseBad")!).Count != 0) return false;
-        h.Call("RpPropTest", "plain");
-        h["rpBakeTidied"] = -100d;
+        h.Call("propBench.RpPropTest", "plain");
+        h["plainModels.rpBakeTidied"] = -100d;
         h.Call("propsFrame.Update");
-        return !(bool)h.Get("rpPlainTry")! && !bakes.Contains(look) && Till(() => !File.Exists(file), gone => gone);
+        return !(bool)h.Get("plainModels.rpPlainTry")! && !bakes.Contains(look) && Till(() => !File.Exists(file), gone => gone);
     }
 
     // ---- unloading

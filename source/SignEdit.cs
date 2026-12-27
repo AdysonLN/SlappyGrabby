@@ -54,7 +54,7 @@ public sealed partial class Plugin {
         if(first || (said == null && arm.EditShown == null)) return arm.EditShown = said;
         // (followed twice over: it neither jumps nor sets off with a jerk each time they say something - RpSync.cs)
         var seen = arm.EditSeen ??= new RpEditSeen(arm.EditShown ?? SignEditData.None);
-        seen.Goal = said ?? SignEditData.None;
+        seen.AimAt(said ?? SignEditData.None);
         seen.Step(lastDt);
         var shown = seen.Shown;
         // (there, and nothing said any more: none again)

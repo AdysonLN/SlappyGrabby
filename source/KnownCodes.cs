@@ -9,7 +9,8 @@ namespace GrabbySlappy;
 
 // The code each character's known by (CodePins, Sync.cs), in a file of their own: some thousands of them, most of what the settings
 // file was, written out again with every switch clicked. Here only when there's a new one, the last file kept beside it.
-public sealed partial class Plugin {
+internal sealed partial class KnownCodes(Settings mainConfig, FilesAhead filesAhead, Dictionary<string, nint> byIdent,
+    PairRoster roster, Func<nint, string> NameOf, Action Save) {
     private bool codesNew;
     private DateTime codesSavedAt = DateTime.UtcNow;
     private Task codesWriting = Task.CompletedTask;
@@ -19,7 +20,7 @@ public sealed partial class Plugin {
 
     /// <summary>(Loading, before anything's saved.) Those in the file and any still in the settings: together, in the file from now on.
     /// It can't be read or written: they stay in the settings, as they were, and the file's left alone.</summary>
-    private void LoadKnownCodes() {
+    internal void LoadKnownCodes() {
         Settings.CodesApart = false;
         var path = KnownCodesFile;
         var pins = mainConfig.CodePins ??= new();
@@ -66,7 +67,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A new one, or one seen again: written within a minute (at once when you said so, or unloading).</summary>
-    private void SaveKnownCodes(bool now = false, bool last = false) {
+    internal void SaveKnownCodes(bool now = false, bool last = false) {
         if(codesFailed) (codesFailed, codesNew) = (false, true);
         if(codesNew && (now || (DateTime.UtcNow - codesSavedAt).TotalSeconds >= 60) && (last || codesWriting.IsCompleted)) {
             codesNew = false;

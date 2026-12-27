@@ -8,13 +8,13 @@ namespace GrabbySlappy;
 
 // The shaft's tip as its owner set it up (sent to pairs): the clicked tip (erect, soft), where the fluid comes out and
 // which way it shoots (erect, soft), and where the drip hangs off it. Pairs see theirs where they put it.
-public sealed partial class Plugin {
-    internal sealed record TipSettings(
-        bool Set, Vector3 Tip, bool SetF, Vector3 TipF,
-        float Along, float Up, float Side, float Pitch, float Yaw,
-        float AlongF, float UpF, float SideF, float PitchF, float YawF,
-        float DripAlong, float DripUp, float DripSide);
+internal sealed record TipSettings(
+    bool Set, Vector3 Tip, bool SetF, Vector3 TipF,
+    float Along, float Up, float Side, float Pitch, float Yaw,
+    float AlongF, float UpF, float SideF, float PitchF, float YawF,
+    float DripAlong, float DripUp, float DripSide);
 
+internal sealed partial class ShaftTips {
     internal static TipSettings TipSettingsFrom(Settings s) => new(
         s.PenisTipSet, s.PenisTip, s.PenisTipSetF, s.PenisTipF,
         s.CumTipAlong, s.CumTipUp, s.CumTipSide, s.CumTipPitch, s.CumTipYaw,
@@ -22,27 +22,25 @@ public sealed partial class Plugin {
         s.DripTipAlong, s.DripTipUp, s.DripTipSide);
 
     /// <summary>A shaft's tip set up: yours - a pair's as they sent it (an actor's own, in GPose). None: not known.</summary>
-    private TipSettings? TipSettingsOf(nint actor) {
+    internal TipSettings? TipSettingsOf(nint actor) {
         if(actor == 0) return null;
-        if(MineFor(actor)) return TipSettingsFrom(config);
-        return StyleFor(actor)?.Soft.Tip;
+        if(actorSettings.Mine(actor)) return TipSettingsFrom(actorSettings.Yours());
+        return actorSettings.StyleOf(actor)?.Soft.Tip;
     }
 
     /// <summary>Nothing about that shaft's tip was put anywhere by hand: the tip, and where the cum and the drip start off it, are
     /// as they come (a pair's come rounded) - or nothing's known of it. Which way it shoots can be set and it's still left alone.</summary>
-    internal static bool TipLeftAlone(TipSettings? tips, bool flaccid) {
+    internal bool TipLeftAlone(TipSettings? tips, bool flaccid) {
         if(tips == null) return true;
         static bool Same(float a, float b) => MathF.Abs(a - b) < 0.0055f;
-        var usual = SettingsDefaults;
         return (flaccid ? !tips.SetF && Same(tips.AlongF, usual.CumTipAlongF) && Same(tips.UpF, usual.CumTipUpF) && Same(tips.SideF, usual.CumTipSideF)
                 : Vector3.Distance(tips.Tip, Settings.DefaultPenisTip) < 1e-4f && Same(tips.Along, usual.CumTipAlong) && Same(tips.Up, usual.CumTipUp) && Same(tips.Side, usual.CumTipSide)) &&
             Same(tips.DripAlong, usual.DripTipAlong) && Same(tips.DripUp, usual.DripTipUp) && Same(tips.DripSide, usual.DripTipSide);
     }
 
     private const float TipOffsetMost = 30f;     // (cm / deg kept to)
-    internal const float TipPointMost = 0.3f;     // (the clicked tip: this far from its bone at most, m)
 
-    private void TipState(StringBuilder text, Settings config) {
+    internal static void TipState(StringBuilder text, Settings config) {
         if(SelfLalafell) return;
         var t = TipSettingsFrom(config);
         text.Append(CultureInfo.InvariantCulture,

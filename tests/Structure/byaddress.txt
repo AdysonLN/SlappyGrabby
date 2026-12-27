@@ -25,14 +25,14 @@ filled anew each frame, or each time it's worked out:
   Plugin.gposeOthersTaken
   Plugin.handsPosedNow
   Plugin.jointLimitActors
-  Plugin.kissSeen
-  Plugin.kissDone
+  Kissing.kissSeen
+  KissBones.kissDone
   Stances.legMeasure
   Plugin.leashCancelled
   Plugin.leashFistPosed
   HeldStandIns.held
   MeasuredBodies.measuredUsed
-  Plugin.oralPosedOn
+  Oral.oralPosedOn
   Plugin.phonePlaced
   Plugin.stickEnds
   Plugin.phoneHolders
@@ -56,7 +56,7 @@ filled anew each frame, or each time it's worked out:
   RagAround.had
 
 another one takes its place each time, whole:
-  Plugin.autoHandledFound
+  AutoPairs.autoHandledFound
   Plugin.fingersInNow
   Leading.tailLedNow
   Voices.activity
@@ -64,7 +64,7 @@ another one takes its place each time, whole:
   Consents.shotRefused
 
 kept a little while after they've gone, on purpose: back from a redraw they're still the same. Forgets by itself, autoSeen knows them by their hash too:
-  Plugin.autoSeen
+  AutoPairs.autoSeen
   LineUps.wereOn
   LineUps.draws
   LineUps.redrawSyncAt
@@ -104,8 +104,8 @@ by an animation's own control: whoever stopped it plays it on, those still there
 handed on by the one who had it, who's gone by then: out of GPose, or a copy that takes over (GposeStance.cs, Crouch.cs, SurfaceHands.cs, LeadWalk.cs). Sees itself that somebody isn't there:
   Stances.kissStances
   StandingBody.leanBodies
-  Plugin.oralLegs
-  Plugin.oralRuns
+  Oral.oralLegs
+  Oral.oralRuns
   Plugin.gposeStanceMoved
   Crouching.gposeLevels
   Plugin.leans
@@ -153,8 +153,8 @@ by model: those let go of, till they aren't in the world any more:
   RetiredModels.there
 
 by model, not by whose it is. The plain ones are to go as their model does (nobody makes any yet, source/RpBaking.cs), the drawn ones once nobody counts:
-  Plugin.rpBakedModels
-  Plugin.rpDrawn
+  PlainModels.rpBakedModels
+  PropBench.rpDrawn
 
 only compared, never read: whoever's gone isn't shown to it any more, and what they did is over 0.3 s later:
   ActionWatch.going

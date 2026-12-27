@@ -35,7 +35,7 @@ public sealed partial class Plugin {
             minionDragging = null;
             return down;
         }
-        if((lines.Count == 0 && !carried) || !ctrl || typingNow || Client.IsGPosing || Objects.LocalPlayer is not { } self) return false;
+        if((lines.Count == 0 && !carried) || !ctrl || keys.Typing || Client.IsGPosing || Objects.LocalPlayer is not { } self) return false;
         if(io.WantCaptureMouse && !grabOverlayUp) return false;
         if(!CameraPosition(out var camera)) return false;
         var mouse = ImGui.GetMousePos();

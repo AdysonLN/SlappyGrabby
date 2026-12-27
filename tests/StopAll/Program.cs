@@ -122,7 +122,7 @@ internal static class Program {
             var listener = Delegate.CreateDelegate(on.EventHandlerType!, left, typeof(Program).GetMethod(nameof(Note), Headless.Any)!.MakeGenericMethod(on.EventHandlerType!.GetGenericArguments()));
             on.GetAddMethod(true)!.Invoke(null, [listener]);
             WereOn(h).Add(((nint)0x10, (nint)0x20), 1.0);
-            h["hugHands"] = null;
+            h["holds.hugHands|hugHands"] = null;
             var told = Failing(() => call(h));
             on.GetRemoveMethod(true)!.Invoke(null, [listener]);
             Check($"{why}, one part throws: named in the log, it alone", told.Count == 1 && told[0].StartsWith($"[stop] {why}: 'hug' failed"), string.Join(" / ", told));

@@ -37,7 +37,7 @@ public sealed partial class Plugin {
             spotDragging = null;
             return down;   // (the button still down: not a grab starting under it)
         }
-        if(lines.Count == 0 || !ctrl || typingNow || Objects.LocalPlayer is null) return false;
+        if(lines.Count == 0 || !ctrl || keys.Typing || Objects.LocalPlayer is null) return false;
         if(io.WantCaptureMouse && !grabOverlayUp) return false;   // (over a window - not our own see-through one, up while Ctrl's held)
         if(!CameraPosition(out var camera)) return false;
         var mouse = ImGui.GetMousePos();

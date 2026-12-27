@@ -353,7 +353,7 @@ public sealed partial class Plugin {
         if(inDps) return HeartInDpsCan(now);
         if(GrabbingTits && grabTitsOf != (SelfActor()?.Address ?? 0)) return !DrawnLalafell(grabTitsOf) && SoloT(grabTitsOf) < 0 && GrabTitsHeartT < 0;
         if(SoloSeqOn || OnYourself()) return !SoloSeqOn && !ClimaxOn && !ReceiverClimaxOn && !SequenceOn;
-        return !ClimaxOn && MeHasPenis;
+        return !ClimaxOn && penisModes.MeHasPenis;
     }
 
     // ------------------------------------------------ what the heart can do now: for its buttons, and told over IPC (IpcLive.cs)
@@ -380,7 +380,7 @@ public sealed partial class Plugin {
 
     /// <summary>Something for Cum to come out of - no penis, a pussy: the same button, it squirts.</summary>
     private (bool Penis, bool Pussy) HeartCums(nint actor, bool mine) {
-        var penis = actor != 0 ? GposeActorHasPenis(actor) : MeHasPenis;
+        var penis = actor != 0 ? GposeActorHasPenis(actor) : penisModes.MeHasPenis;
         return (penis, !penis && (mine ? jets.MeHasPussy : jets.FluidActor(actor) && FingeredInWords(actor)));
     }
 
@@ -439,7 +439,7 @@ public sealed partial class Plugin {
                 if(HeartGposeActor() is var actor and not 0 && actor != me) { fromHeartButton = true; try { GposeActorClimax(actor); } finally { fromHeartButton = false; } }
                 else { fromHeartButton = true; try { SoloClimax(me, now); } finally { fromHeartButton = false; } }
                 break;
-            case 1: OpenDps(true); break;
+            case 1: dpsCommands.OpenDps(true); break;
             case 2:
                 if(Client.IsGPosing) keptFluid.AskCleanAll();   // (GPose: every bit of it, everywhere)
                 else if(HeartGposeActor() is var cleaned and not 0) keptFluid.AskClean(cleaned);   // (an actor of yours controlled: what's on it)
@@ -463,20 +463,20 @@ public sealed partial class Plugin {
         var givingInHole = false; var giving = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
             if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
-            if(from == me) { giving = true; if(!DpsHand(which) && which != DpsTits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
-            if(on == me && !DpsHand(which) && which != DpsTits) taking = true;
+            if(from == me) { giving = true; if(!DpsLink.Hand(which) && which != DpsTits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
+            if(on == me && !DpsLink.Hand(which) && which != DpsTits) taking = true;
         }
         if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
-        else if(!MeHasPenis) ReceiverClimaxStart();   // (a pussy, nothing in it: your body comes - and squirts)
+        else if(!penisModes.MeHasPenis) ReceiverClimaxStart();   // (a pussy, nothing in it: your body comes - and squirts)
         if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
-        else if((taking && MeHasPenis) || (!giving && !taking)) ClimaxStart();
+        else if((taking && penisModes.MeHasPenis) || (!giving && !taking)) ClimaxStart();
         for(var i = 0; i < soloBeats.Length; i++) soloBeats[i] = ClimaxPulses[Math.Min(i, ClimaxPulses.Length - 1)];
         soloAt = now;
         soloBeatNext = 0;
     }
 
     /// <summary>A mouth on her pussy (Oral.cs): she's the one taking it - the licker gives, with no shaft in anything.</summary>
-    private bool OralLicked(nint from, nint on, int which) => which == 2 && OralOnPussy(from, on);
+    private bool OralLicked(nint from, nint on, int which) => which == 2 && oral.OnPussy(from, on);
 
     /// <summary>Someone's fingers in you now (fingering - no penis: nothing to shoot, your body comes).</summary>
     private bool FingeredNow(nint me) => scene.Strokes.Fingered(me);

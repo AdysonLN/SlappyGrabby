@@ -6,18 +6,12 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-// Soft, on Eve's own penis: shorter AND thinner. (Every other model keeps the shape it had - PenisSoft.cs: 45% shorter,
-// 8% thinner. On Eve's that looked like a stump.) How much thinner: as its own flaccid model is against its hard one -
-// 0.37 as long there is 0.58 as thick - and by how it's really drawn, Customize+ and all: made thick for its length, it
-// gives up more of its width; made long and thin, less. The same size all over: as the model has it.
-public sealed partial class Plugin {
-    internal const string EveShaftMaterial = "eve_futa";
-    private const float SoftWidthPower = 0.55f;                      // (as thick as its length to this power)
-    private const float SoftShapePower = 0.5f;                       // (how much of its drawn shape counts)
-    private const float SoftThinnest = 0.5f, SoftThickest = 0.92f;   // (all the way soft: never thinner / thicker than this, against hard)
-    private const float SoftBaseKeeps = 0.35f;                       // (its first joint keeps this much of what the rest loses: it's grown onto the body)
-    private const float SoftRoundFits = 0.65f;   // (its round middle kept this much of its thickness off the parts under it - it rests on them: at this the
-                                                 // real surfaces meet within about 1 mm)
+internal static partial class SkinLibrary {
+    private const string EveShaftMaterial = "eve_futa";
+    // (each ball's bones - both, whichever the body has: the penis models weight the balls to iv_kougan, some bodies to
+    // the physics one)
+    private static readonly string[][] BallBoneNames = { new[] { "iv_kougan_l", "iv_kintama_phys_l" }, new[] { "iv_kougan_r", "iv_kintama_phys_r" } };
+    internal static string[] BallBonesFor(int side) => BallBoneNames[side];
 
     // (Eve's, read with the skin: the parts under her shaft, and the shaft round each joint - its bones run along its underside, not its middle)
     internal sealed class ShaftFit {
@@ -31,7 +25,7 @@ public sealed partial class Plugin {
         public readonly float[] Up = new float[ErectBones.Length];       // (m, model, hard: how far its middle sits off the bones, toward its top side)
     }
 
-    internal static ShaftFit? FitShaft(SkinCloud cloud) {
+    private static ShaftFit? FitShaft(SkinCloud cloud) {
         var at = new Vector3[ErectBones.Length];
         for(var k = 0; k < at.Length; k++) { if(!cloud.Rest.TryGetValue(ErectBones[k], out var r)) return null; at[k] = r.At; }
         var fit = new ShaftFit();
@@ -93,7 +87,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Which bones the parts under the shaft hang off, and each of their points in those bones' own space.</summary>
-    internal static void HangPoints(SkinCloud cloud, ShaftFit fit) {
+    private static void HangPoints(SkinCloud cloud, ShaftFit fit) {
         var bones = new List<(string, int)>();
         var known = new Dictionary<int, int>();
         var hangs = new List<(int, Vector3, float)>();
@@ -118,6 +112,44 @@ public sealed partial class Plugin {
         fit.Now = new (Vector3, Quaternion, Vector3)[bones.Count];
     }
 
+    /// <summary>(As the skin's read) whether the erect shaft worn is Eve's own: the mesh with her material is the shaft - not
+    /// just its root, with another mod's shaft put on it. (Something worn over it covers as much as it does: still hers.)</summary>
+    private static bool EveShaftWorn(Dictionary<string, List<SkinVertex>>? shafts, HashSet<string> eves) {
+        int hers = 0, others = 0;
+        if(shafts != null)
+            foreach(var (mesh, list) in shafts) {
+                var covers = Coverage(list.FindAll(v => Array.IndexOf(ErectBones, v.PartBone) >= 0));
+                if(eves.Contains(mesh)) hers = Math.Max(hers, covers); else others = Math.Max(others, covers);
+            }
+        return hers > 0 && hers * 2 >= others;
+    }
+}
+
+internal sealed class ShaftWear {
+    // by character: what the last skin read found worn (being read again: as it was till that's done)
+    private readonly ConcurrentDictionary<nint, (bool EveShaft, bool BulgeBone)> wornParts = ByAddress.Shared<(bool EveShaft, bool BulgeBone)>();
+
+    internal (bool EveShaft, bool BulgeBone) Of(nint actor) {
+        if(Skin(actor) is { } cloud) {
+            ByAddress.MakeRoom(wornParts, 64, actor);
+            return wornParts[actor] = (cloud.EveShaft, cloud.BulgeBone);
+        }
+        return wornParts.TryGetValue(actor, out var was) ? was : default;
+    }
+}
+
+// Soft, on Eve's own penis: shorter AND thinner. (Every other model keeps the shape it had - PenisSoft.cs: 45% shorter,
+// 8% thinner. On Eve's that looked like a stump.) How much thinner: as its own flaccid model is against its hard one -
+// 0.37 as long there is 0.58 as thick - and by how it's really drawn, Customize+ and all: made thick for its length, it
+// gives up more of its width; made long and thin, less. The same size all over: as the model has it.
+internal sealed partial class Shafts {
+    private const float SoftWidthPower = 0.55f;                      // (as thick as its length to this power)
+    private const float SoftShapePower = 0.5f;                       // (how much of its drawn shape counts)
+    private const float SoftThinnest = 0.5f, SoftThickest = 0.92f;   // (all the way soft: never thinner / thicker than this, against hard)
+    private const float SoftBaseKeeps = 0.35f;                       // (its first joint keeps this much of what the rest loses: it's grown onto the body)
+    private const float SoftRoundFits = 0.65f;   // (its round middle kept this much of its thickness off the parts under it - it rests on them: at this the
+                                                 // real surfaces meet within about 1 mm)
+
     private readonly List<Vector3> shaftUnder = new();              // (this frame's: those parts where they'll be drawn)
     private readonly float[] shaftUnderNeed = new float[ErectBones.Length];   // (...how far each joint's middle is kept off them)
     private readonly float[] shaftUnderUp = new float[ErectBones.Length];     // (...and how far that middle is off the bones, toward its top side)
@@ -126,7 +158,7 @@ public sealed partial class Plugin {
     /// swing as last frame, as big as Customize+ makes them). False: not hers, or not read yet - the old guessed ball.</summary>
     private unsafe bool ShaftUnder(nint actor, Body body, hkaPose* pose, SoftState s) {
         shaftUnder.Clear();
-        if(!WornParts(actor).EveShaft || Skin(actor) is not { } cloud || cloud.Fit is not { } fit) return false;
+        if(!wear.Of(actor).EveShaft || Skin(actor) is not { } cloud || cloud.Fit is not { } fit) return false;
         for(var k = 0; k < shaftUnderNeed.Length; k++) {
             var thick = s.WideAt[k] > 0.05f ? s.WideAt[k] : s.Across;
             // (by the root the skin follows the body as much as these bones: as thick as its model, only Customize+ counts - measured)
@@ -342,33 +374,9 @@ public sealed partial class Plugin {
         }
     }
 
-
-    // by character: what the last skin read found worn (being read again: as it was till that's done)
-    private readonly ConcurrentDictionary<nint, (bool EveShaft, bool BulgeBone)> wornParts = ByAddress.Shared<(bool EveShaft, bool BulgeBone)>();
-
-    private (bool EveShaft, bool BulgeBone) WornParts(nint actor) {
-        if(Skin(actor) is { } cloud) {
-            ByAddress.MakeRoom(wornParts, 64, actor);
-            return wornParts[actor] = (cloud.EveShaft, cloud.BulgeBone);
-        }
-        return wornParts.TryGetValue(actor, out var was) ? was : default;
-    }
-
-    /// <summary>(As the skin's read) whether the erect shaft worn is Eve's own: the mesh with her material is the shaft - not
-    /// just its root, with another mod's shaft put on it. (Something worn over it covers as much as it does: still hers.)</summary>
-    internal static bool EveShaftWorn(Dictionary<string, List<SkinVertex>>? shafts, HashSet<string> eves) {
-        int hers = 0, others = 0;
-        if(shafts != null)
-            foreach(var (mesh, list) in shafts) {
-                var covers = Coverage(list.FindAll(v => Array.IndexOf(ErectBones, v.PartBone) >= 0));
-                if(eves.Contains(mesh)) hers = Math.Max(hers, covers); else others = Math.Max(others, covers);
-            }
-        return hers > 0 && hers * 2 >= others;
-    }
-
     /// <summary>How thick it is all the way soft, against hard. <paramref name="shape"/>: how long for its width it's drawn,
     /// against its model (1: as the model).</summary>
-    internal static float SoftAcrossFor(float shape) =>
+    private static float SoftAcrossFor(float shape) =>
         Math.Clamp(MathF.Pow(SoftLength, SoftWidthPower) * MathF.Pow(shape, SoftShapePower), SoftThinnest, SoftThickest);
 
     /// <summary>How much thinner a soft shaft is drawn now than hard - for a hand round it (not Eve's: 1).</summary>
@@ -397,7 +405,7 @@ public sealed partial class Plugin {
 
     /// <summary>(After every plugin's done with this frame's bones) how long for its width each of them is drawn, against
     /// its model - our own softening taken back out: what Customize+ makes of it.</summary>
-    private unsafe void RecordShaftsDrawn() {
+    internal unsafe void RecordShaftsDrawn() {
         foreach(var (p, s, bones, axes, length, across) in softDrawnNow) {
             var pose = (hkaPose*)p;
             if(pose->Skeleton == null || pose->ModelInSync == 0) continue;
@@ -444,8 +452,10 @@ public sealed partial class Plugin {
                 if(float.IsFinite(after)) s.BallAfter[slot] = Ease(s.BallAfter[slot], Math.Clamp(after, 0.2f, 5f));
             }
         }
-        softDrawnNow.Clear();
+        ForgetDrawn();
     }
+
+    internal void ForgetDrawn() => softDrawnNow.Clear();
 }
 
 internal sealed partial class Rig {

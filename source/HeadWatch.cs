@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople people, WatchPoses poses, HeadWatch.Oral oral, Func<nint, bool> seated) {
     /// <param name="Metres">How long a shaft is now (m), eased. MetresRaw: as measured.</param>
     /// <param name="Lips">Where someone's lips are this frame (their own space): as they're gone to, and as read.</param>
-    internal sealed record Oral(IReadOnlyDictionary<(nint From, nint On), OralRun> Runs, Func<nint, float?> Metres, Func<nint, float?> MetresRaw,
+    internal sealed record Oral(Action<List<OralTrace>> ReadRuns, Func<nint, float?> Metres, Func<nint, float?> MetresRaw,
         Func<nint, (Vector3 Local, Vector3 Raw)?> Lips, Func<nint, (float Open, float Wants, float In)?> Mouth);
 
     private sealed class Track {
@@ -31,6 +31,7 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
 
     private readonly Dictionary<nint, Track> tracks = ByAddress.Map<Track>();
     private readonly List<nint> watched = new();
+    private readonly List<OralTrace> runs = new();
     private DateTime summedAt = DateTime.UtcNow;
     // (a buzz: this many reversals running, each move over this (m); a jump: a frame's move this far off the one before
     // (m) - more at a low frame rate: this many m/s² of a change)
@@ -42,8 +43,9 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
         if(!LoggingOn) return;
         if(stage == "start") {
             watched.Clear();
-            foreach(var (key, run) in oral.Runs)
-                if((run.Weight > 0f || run.Frame >= renderFrame - 2) && !watched.Contains(key.On)) watched.Add(key.On);
+            oral.ReadRuns(runs);
+            foreach(var run in runs)
+                if((run.Weight > 0f || run.Frame >= renderFrame - 2) && !watched.Contains(run.On)) watched.Add(run.On);
         }
         if(watched.Count == 0) return;
         foreach(var actor in watched) {
@@ -69,7 +71,7 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
 
     /// <summary>(Debug logging on) end of the bone update: each watched head's move this frame - a buzz or a jump logged.</summary>
     internal void End() {
-        if(!LoggingOn) { tracks.Clear(); watched.Clear(); return; }
+        if(!LoggingOn) { tracks.Clear(); watched.Clear(); runs.Clear(); return; }
         var (frozen, frozenAfter) = FrozenStarts;
         var now = clock.Elapsed.TotalSeconds;
         foreach(var actor in watched) {
@@ -136,9 +138,10 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
 
     private string OralState(nint actor, Vector3 rootAt) {
         var said = new StringBuilder();
-        foreach(var (key, run) in oral.Runs) {
-            if(key.On != actor) continue;
-            said.Append(FormattableString.Invariant($"{(run.Lick ? run.Rim ? "rim" : "lick" : "bob")} of {people.NameOf(key.From)}: w {run.Weight:0.00} phase {run.Phase:0.00}"));
+        oral.ReadRuns(runs);
+        foreach(var run in runs) {
+            if(run.On != actor) continue;
+            said.Append(FormattableString.Invariant($"{(run.Lick ? run.Rim ? "rim" : "lick" : "bob")} of {people.NameOf(run.From)}: w {run.Weight:0.00} phase {run.Phase:0.00}"));
             if(run.Frame != renderFrame) said.Append(" (not going)");
             if(run.Kneel) said.Append(" knelt");
             if(MathF.Abs(run.Pace - 1f) > 0.005f) said.Append(FormattableString.Invariant($" pace {run.Pace:0.00}"));
@@ -148,7 +151,7 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
             said.Append(" goal ").Append(Mm(run.Goal - rootAt));
             if(!run.Lick) said.Append(" base ").Append(Mm(run.Base - rootAt)).Append(" entry ").Append(Mm(run.Entry - rootAt))
                 .Append(FormattableString.Invariant($" fix {run.DepthFix * 1000f:0.0} settled {run.Settled:0.0}"))
-                .Append(FormattableString.Invariant($" shaft {(oral.Metres(key.From) is { } eased ? eased * 1000f : -1f):0.0} (measured {(oral.MetresRaw(key.From) is { } raw ? raw * 1000f : -1f):0.0})"));
+                .Append(FormattableString.Invariant($" shaft {(oral.Metres(run.From) is { } eased ? eased * 1000f : -1f):0.0} (measured {(oral.MetresRaw(run.From) is { } raw ? raw * 1000f : -1f):0.0})"));
             said.Append("; ");
         }
         if(oral.Lips(actor) is { } lips) said.Append("lips ").Append(Mm(lips.Local)).Append(" (read ").Append(Mm(lips.Raw)).Append("); ");
@@ -161,7 +164,7 @@ internal sealed class HeadWatch(Scene scene, Crouching crouching, WatchPeople pe
     private string PosedBy(nint actor) {
         var dps = 0;
         foreach(var d in scene.Dps) if(d.From == actor || d.On == actor) dps++;
-        return ((scene.Posed.Has(actor) ? "hands " : "") + (poses.Kiss.ContainsKey(actor) ? "kissing " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
+        return ((scene.Posed.Has(actor) ? "hands " : "") + (poses.KissWeight(actor) != null ? "kissing " : "") + (scene.Stances.Has(actor) ? "legs-stance " : "") +
             (poses.Carry.ContainsKey(actor) ? "carrying " : "") + (scene.CarryMoved(actor) ? "carried " : "") + (crouching.Level(actor) > 0.001f ? "crouch-key " : "") +
             (poses.Phone.ContainsKey(actor) ? "phone " : "") + (seated(actor) ? "sat " : "") + (BodyFor(actor).LocalDelta != null ? "C+ " : "") +
             (dps > 0 ? $"dps x{dps} " : "")).Trim();

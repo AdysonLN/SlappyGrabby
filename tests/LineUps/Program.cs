@@ -197,7 +197,7 @@ internal static unsafe class Program {
     private static string Sent(Headless h) => (string)Do(SpeedsOf(h), "State|DpsSpeedState", h.Settings)!;
     private static float Speed(Headless h) => (float)Headless.Field(Headless.SettingsType, "DpsSpeed")!.GetValue(h.Settings)!;
     private static int Paced(Headless h) => ((Array)(Headless.Field(SpeedsOf(h).GetType(), "pacing") ?? Headless.Field(SpeedsOf(h).GetType(), "animPacing"))!.GetValue(SpeedsOf(h))!).Length;
-    private static int Mine(Headless h) => ((ICollection)h.Get("myDps")!).Count;
+    private static int Mine(Headless h) => ((ICollection)h.Get("myDps|dps.myDps")!).Count;
     private static void Begin(Headless h, Drawn who, int which, bool bottom) {
         if(LinesOf(h) == h.Plugin) Do(h.Plugin, "LineUpThenDps", who.At, "", which, bottom);
         else Do(LinesOf(h), "Begin", h.Settings, who.At, "", which, bottom);
@@ -478,7 +478,7 @@ internal static unsafe class Program {
             Push(h, default, 0);
             Near(wrong, "back (m)", Vector3.Distance(me.Bone(Hole), hole), 0);
             was = heels.Count;
-            ((IList)h.Get("myDps")!).Clear();
+            ((IList)h.Get("myDps|dps.myDps")!).Clear();
             Lines(h);
             Later(h, 3);
             Lines(h);
@@ -489,10 +489,10 @@ internal static unsafe class Program {
             bool For() => Headless.Field(LinesOf(h).GetType(), "linedUpFor")!.GetValue(LinesOf(h)) != null;
             Begin(h, pal, Pussy, true);
             Run(h, wrong);
-            h.Call("SwitchDps", pal.At, me.At, Pussy, Finger);
+            h.Call("SwitchDps|dpsCommands.SwitchDps", pal.At, me.At, Pussy, Finger);
             Lines(h);
             Is(wrong, "lined up for it", For(), true);
-            ((IList)h.Get("myDps")!).Clear();
+            ((IList)h.Get("myDps|dps.myDps")!).Clear();
             Lines(h);
             Is(wrong, "lined up for one that's over", For(), false);
         });

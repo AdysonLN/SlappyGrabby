@@ -129,7 +129,7 @@ internal static class Looking {
         Check("the phone put away: she turns back too", Off(her.Body.Faces("j_kao"), rest) < .1f && her.Weight == 0);
 
         her = new One(Here + new Vector3(1.5f, 1.7f, 0)).Go(8);
-        ((System.Collections.IDictionary)H.Get("kissWeight")!)[Her.Address] = 1f;
+        ((System.Collections.IDictionary)H.Get("kissing.kissWeight|kissWeight")!)[Her.Address] = 1f;
         her.Go(Dt);
         Check("kissed meanwhile: hers is the kiss's body", her.Weight == 0 && Off(her.Body.Faces("j_kao"), rest) < .1f, her.Weight);
 

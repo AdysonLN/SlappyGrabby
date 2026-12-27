@@ -68,7 +68,7 @@ internal static class ActorsOwn {
         wrong.Clear();
         const int Bob = 2;
         h["OralBobSpeed"] = 40f;
-        var (live, when) = ((float[])h.Get("rateLive")!, (float[])h.Get("rateLiveSetting")!);
+        var (live, when) = ((float[])h.Get("rateLive|dpsRates.rateLive")!, (float[])h.Get("rateLiveSetting|dpsRates.rateLiveSetting")!);
         var speeds = h.Call("actorSettings.CopyOf", h.Settings)!;
         foreach(var set in new[] { 40f, 90f }) {
             (live[Bob], when[Bob]) = (77f, 40f);
@@ -77,8 +77,16 @@ internal static class ActorsOwn {
             var style = ((IDictionary)h.Get("actorSettings.gposeStyles")!)[actor]!;
             var mouth = (System.Runtime.CompilerServices.ITuple)Headless.PairValue(style, "Oral")!;
             if(mouth[1] is not float bobs || bobs != set) wrong.Add($"set to {set}: theirs goes at {mouth[1]}");
-            if(h.Call("RateNow", Bob, h.Settings) is not 77f) wrong.Add($"theirs set to {set}: yours no longer goes at 77");
+            if(h.Call("RateNow|dpsRates.RateNow", Bob, h.Settings) is not 77f) wrong.Add($"theirs set to {set}: yours no longer goes at 77");
         }
+        // (the actor has its settings already, before its look is made)
+        Headless.Answer("IClientState.IsGPosing", _ => true);
+        try {
+            h.Call("actorSettings.SetStyle", actor, null, null);
+            Headless.Set(speeds, "OralBobSpeed", 65f);
+            var mouth = (System.Runtime.CompilerServices.ITuple)h.Call("oral.SetOf", actor)!;
+            if(mouth[1] is not 65f) wrong.Add($"before its look is made the actor bobs at {mouth[1]} instead of 65");
+        } finally { Headless.Answer("IClientState.IsGPosing", _ => false); }
         check("a speed you've changed while it goes is yours alone", wrong, "so it is");
         Presets(check);
         Mirror(check);

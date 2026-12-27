@@ -75,7 +75,7 @@ public sealed partial class Plugin {
         private static void Tip(string text) { if(ImGui.IsItemHovered()) PluginTip.Text(text); }
 
         private bool Option(string label, FontAwesomeIcon icon, ref bool value, string tip) {
-            var changed = PermissionCheck(label, icon, ref value);
+            var changed = Look.PermissionCheck(label, icon, ref value);
             Tip(tip);
             edited |= changed;
             return changed;

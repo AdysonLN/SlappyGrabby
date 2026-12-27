@@ -96,14 +96,14 @@ internal sealed partial class PropDoings {
         if(item.P.Rig.Kind == "bong") { RpUseIt(item, Use.Puff, hand); if(Said.Length > 0) { rpAutoAt = now + 8; rpAutoTo = item.P.Id; } return; }
         // (the hand's on someone: a little later)
         if(item.P.Side != null && others.HandBusy(hand) || !props.Scene!.Start(new Request(me, item.P.Id, Use.Puff, Drag: props.Scene.PickDrag(item.P, rpAutoSort)))) { (rpAutoAt, rpAutoTo) = (now + 1.5 + 2 * Random.Shared.NextDouble(), item.P.Id); return; }
-        item.Said++;
+        Began(item);
     }
 
     /// <summary>Its ash knocked off: into a tray that's right there, or beside you. Nobody goes anywhere for it.</summary>
     private bool RpAutoKnocks(nint me, RpItem item) {
         if(item.P is not { Side: { } side, Lit: true, Busy: false } || item.Going || props.Scene is not { } scene || others.HandBusy(RpSide(side))) return false;
         if(!(RpTrayNear(me) is { P.Busy: false } tray && scene.Start(new Request(me, item.P.Id, Use.Tap, tray.P.Id))) && !scene.Start(new Request(me, item.P.Id, Use.Tap))) return false;
-        item.Said++;
+        Began(item);
         return true;
     }
 

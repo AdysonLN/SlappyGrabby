@@ -273,7 +273,7 @@ public sealed partial class Plugin {
             var partner = people[0] != 0 ? people[0] : people[1];
             var facing = plugin.holds.FacingPair(self.Address, partner);
             var keep = false;
-            var swapWidth = plugin.IconButtonWidth(Dalamud.Interface.FontAwesomeIcon.ArrowsAltH);
+            var swapWidth = Look.IconButtonWidth(Dalamud.Interface.FontAwesomeIcon.ArrowsAltH);
             // (as wide as its columns, whatever the window is now - see the carry window's)
             if(ImGui.BeginTable("##holdslots", 3, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoHostExtendX, new Vector2(width * 2 + swapWidth + ImGui.GetStyle().CellPadding.X * 6, 0))) {
                 ImGui.TableSetupColumn("##l", ImGuiTableColumnFlags.WidthFixed, width);
@@ -285,7 +285,7 @@ public sealed partial class Plugin {
                     if(column == 1) {
                         // (the arrows: the two swapped over)
                         ImGui.Dummy(new Vector2(0, ImGui.GetTextLineHeightWithSpacing() - ImGui.GetStyle().ItemSpacing.Y));
-                        if(IconButton("holdswap", Dalamud.Interface.FontAwesomeIcon.ArrowsAltH)) plugin.SwapHoldSlots();
+                        if(Look.IconButton("holdswap", Dalamud.Interface.FontAwesomeIcon.ArrowsAltH)) plugin.SwapHoldSlots();
                         continue;
                     }
                     var side = column == 0 ? 0 : 1;
