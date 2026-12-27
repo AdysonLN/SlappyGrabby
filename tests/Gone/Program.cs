@@ -122,9 +122,41 @@ internal static class Program {
         Case("somebody gone isn't copied, nor put on a leash, nor reached for", h => {
             h.Call("StartClone|companions.StartClone", Gone, true);
             h["leashCarry|leashes.leashCarry"] = true;
-            h.Call("StartLeashReach|leashReach.StartLeashReach", Gone);
+            h.Call("leashReach.StartLeashReach", Gone, Headless.New("Leashes+ClipSpot"));
             h.Call("AttachLeash|leashCommands.AttachLeash", Gone, -1, null, false);
-            return Count(h, "npcClones|companions.npcClones") == 0 && Count(h, "leashLines|leashes.leashLines") == 0 && (nint)h.Get("leashReachTo|leashes.leashReachTo")! == 0;
+            return Count(h, "npcClones|companions.npcClones") == 0 && Count(h, "leashLines|leashes.leashLines") == 0 && (nint)h.Call("leashes.get_Reaching")! == 0;
+        });
+        Case("a handle gone while held doesn't pass its click to a leash", h => {
+            var handle = Headless.New("MouseOwner+Handle", ("Who", Gone));
+            if(!(bool)h.Call("mouseOwner.TryTake", handle, false)!) return false;
+            bool Click() => (bool)h.Get("leashMouse.pressed")! || (bool)h.Get("leashMouse.clicked")!;
+            h.Call("leashMouse.BeginFrame", true, true);
+            if(Click()) return false;
+            h.Call("mouseOwner.Gone", Gone);
+            h.Call("leashMouse.BeginFrame", true, false);
+            if(Click()) return false;
+            h.Call("leashMouse.BeginFrame", false, false);
+            h.Call("leashMouse.BeginFrame", true, false);
+            return (bool)h.Get("leashMouse.pressed")! && (bool)h.Get("leashMouse.clicked")!;
+        });
+        Case("a clip whose picker missed the release isn't dragged by the next press", h => {
+            h.Call("leashMouse.BeginFrame", true, false);
+            var line = Line(Gone);
+            h["leashMouse.spotDragging"] = line;
+            h.Call("leashMouse.BeginFrame", false, false);
+            if(h.Get("leashMouse.spotDragging") != line) return false;
+            h.Call("leashMouse.BeginFrame", true, false);
+            return h.Get("leashMouse.spotDragging") == null;
+        });
+        Case("a spot picked before they went away isn't used when they're back", h => {
+            h.Call("leashes.Carry", "classic");
+            h.Call("leashes.BeginReach", Pal.Address, Headless.New("Leashes+ClipSpot", ("Crotch", true)));
+            if((nint)h.Call("leashes.get_CrotchPicked")! != Pal.Address) return false;
+            Headless.Around(Me);
+            h.Call("leashReach.UpdateLeashReach");
+            Headless.Around(Me, Pal);
+            var line = h.Call("leashes.Clip", Pal.Address, 0, "classic", false, (Action)(() => { }))!;
+            return !(bool)Of(line, "Crotch")!;
         });
         Case("the one leading you gone: neither shown, copied nor followed", h => {
             var lead = Headless.New("LeadInfo", ("Leader", Vector3.One), ("Spot", Vector3.Zero), ("Moving", true));

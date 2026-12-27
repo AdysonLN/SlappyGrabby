@@ -116,6 +116,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     internal readonly Kissing kissing;
     private readonly KissControls kissControls;
     private readonly Hugging hugging;
+    private readonly Undressing undressing;
+    private readonly UndressControls undressControls;
     internal readonly Oral oral;
     private readonly PropPack propPack;
     private readonly Props props;
@@ -151,6 +153,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly LeashCommands leashCommands;
     private readonly LeashYanks leashYanks;
     private readonly LeashReach leashReach;
+    private readonly LeashMouse leashMouse;
     private readonly LeashArms leashArms;
     private readonly LeashRopes leashRopes;
     private readonly Walker walker;
@@ -227,6 +230,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HandleScreen handleScreen;
     private readonly HandleGhost handleGhost;
     private readonly Grabbing grabbing;
+    private bool grabOverlayUp;   // (the grab keys held: our see-through window over the screen is up, the mouse on it - "over a window", but not one over it)
     private readonly GrabCircles grabCircles;
     private readonly GrabMesh grabMesh;
     private readonly SlapImpacts slapImpacts;
@@ -407,6 +411,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         kissControls = new KissControls(mainConfig, keys, scene, holds, companions, heldFaces, leaning, soundPlayer, consents, participants,
             remotes.Values, byIdent, () => InPvPMatch, PickForKiss, Save);
         hugging = new Hugging(mainConfig, holds, companions, names, IdentOf, Allowed, () => InPvPMatch, Count);
+        undressing = new Undressing(mainConfig, skinNow, Count, PutPartsBack);
+        undressControls = new UndressControls(mainConfig, keys, holds, undressing, consents, participants, remotes, () => InPvPMatch, new() {
+            Looking = () => partialSelf is { Done: false },
+            Start = (slot, hand) => (partialSelf = StartPartial(slot, hand)) != null,
+            AnyOff = () => partialSwitches.Count != 0,
+            Agreed = PartialAgreed, Waiting = PartialWaiting, TakeOff = TakePartOff, Found = PartialFor,
+        });
         phoneCamera = new PhoneCamera(mainConfig, SelfieAimedWay, cameraZoom.LetGo);
         phoneFlipCamera = new PhoneFlipCamera(mainConfig, FlipSelfie);
         phoneShape = new PhoneShape(mainConfig);
@@ -450,13 +461,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         actorLooks = new ActorLooks(actorList, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, () => ownActors!.ActorsChanged());
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, who => WalkSync.SaysWhere(RemoteFor(who)), who => leading!.IsLed(who), companions.CloneSay);
         leashes = new Leashes(mainConfig, companions, carrying, remotes.Values, consents.LeashVisible, consents.LeashAcceptedBy,
-            RemoteFor, GposeSession.GposeCopyOf, leashLines,
+            RemoteFor, GposeSession.GposeCopyOf, leashLines, () => MyTune,
             names, NameOf, soundPlayer, holder => propModels!.Hide(holder, 0), () => Count(ref config.StatLeashesClipped));
         balloons = new Balloons(mainConfig, leashes, companions, IsPlayer,
             (nint holder, int side, out System.Numerics.Vector3 hand) =>
                 leashRopes!.FistDrawn(holder, side, PhoneTurned(holder) || InCarry(holder), out hand) || leashArms!.FistPoint(holder, side, out hand, out _));
         leashCommands = new LeashCommands(mainConfig, leashes, balloons, carrying, holds, holdPoses, consents, companions, remotes.Values,
-            names, NameOf, soundPlayer, Save, PutPhoneAway, TakePickedSpot, (holder, leashed) => leashRopes!.SayIfNoLeashMinion(holder, leashed));
+            names, NameOf, soundPlayer, Save, PutPhoneAway, (holder, leashed) => leashRopes!.SayIfNoLeashMinion(holder, leashed));
         var leadPeople = new Leading.People(RemoteFor, IsPair, localOne, IdentOf, NameOf, IsPlayer, () => StrangersTest, WalkAgreedWith,
             WalkAgreed, consents.LeashCrossed, () => following!.Owner);
         handPlans = new HandPlans(mainConfig, holds, previewPlan, looseChains, side => propDoings!.RpHandFull(side));
@@ -537,10 +548,12 @@ public sealed partial class Plugin : IDalamudPlugin {
             (from, on, which) => dpsCommands!.DpsEnd(from, on, which));
         tits = new Tits(mainConfig, scene, breastShape, dpsBender, holeSpots, dpsSpeeds, crouching, leaning, kissing, oral, handPoser, holds, handGrips, springs, ownToys,
             RemoteFor, (from, now) => climaxes!.Of(from).Shot(now, after: 0.5) != null);
-        leashArms = new LeashArms(mainConfig, leashes, holds, scene, handPoser, leashPoints, RemoteFor, PickedClip,
+        leashArms = new LeashArms(mainConfig, leashes, holds, scene, handPoser, leashPoints, RemoteFor,
             new(Lowered, NoteLowered, StartLowered, RememberLowered, handFrame.StartAfterHands, handFrame.RememberAfterHands));
         leashYanks = new LeashYanks(mainConfig, leashes, leading, ledAnimation, soundPlayer, names, leashArms.FistPoint);
-        leashReach = new LeashReach(mainConfig, leashes, leading, leadPeople, soundPlayer, PickedClip, leashArms, who => leashCommands.AttachLeash(who));
+        leashReach = new LeashReach(mainConfig, leashes, leading, leadPeople, soundPlayer, leashPoints, leashArms, who => leashCommands.AttachLeash(who));
+        leashMouse = new LeashMouse(mainConfig, keys, mouseOwner, leashes, leashReach, leashYanks, leashPoints, creatures, leading, consents, cameraZoom,
+            soundPlayer, names, NameOf, SkinPointsNow);
         holdHandsKey = new HoldHandsKey(mainConfig, keys, holds, leading, leadPeople, leashes, leashReach, companions, names,
             consents.HandsAgreed, ReleaseHandsOn, handGrips);
         handInHand = new HandInHand(holds, holdHandsKey, holdPoses, leading, leadPeople, companions, names, remotes, byIdent,
@@ -589,7 +602,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 model => plainModels!.RpBakeLoaded(model), model => plainModels!.Released(model), (look, why) => plainModels!.RpBakeFails(look, why)));
         propModels = new PropModels(mainConfig, ownObjects, looseModels, looks, standIns);
         leashRopes = new LeashRopes(mainConfig, leashes, leashArms, leashYanks, holds, companions, leashPoints, skinNow,
-            propModels, standIns, standInLooks, soundPlayer, perf, RemoteFor, TuneFor, NippleEnd);
+            propModels, standIns, standInLooks, soundPlayer, perf, RemoteFor, TuneFor);
         strings = new Strings(mainConfig, whose, holeSpots, measuredTips, fluidLooks, puddles, shaftOpening.PenisTipWorld, shaftTips.TipSettingsOf, StandInFor);
         drips = new Drips(mainConfig, whose, holeSpots, scene, names, fluidLooks, puddles, strings, propModels, StandInChecked, ownActors.Is, RemoteFor);
         flood = new Flood(mainConfig, whose, holeSpots, openHoles, bellies, fluidLooks, keptFluid, drips, StandInFor);
@@ -733,7 +746,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         devWindows.AddWindow(perfWindow);
         statsWindow = new StatsWindow(this);
         windows.AddWindow(statsWindow);
-        cageWindow = new CageWindow(this, cages, () => { LoadWearables(); return new(mainConfig.Cages, wearables, wearableNames); }, WornNow);
+        cageWindow = new CageWindow(this, cages, () => { LoadWearables(); return new(mainConfig.Cages, wearables, wearableNames); }, undressing.WornNow);
         windows.AddWindow(cageWindow);
         dangleWindow = new DangleWindow(this, () => config);
         windows.AddWindow(dangleWindow);

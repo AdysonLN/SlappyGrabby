@@ -689,6 +689,7 @@
   SignTables
   SignText
   SkeletonFinder
+  SkinSpotPicker
   SlapArm
   SlapBack
   SlapImpacts
@@ -768,6 +769,7 @@
   TumbleRun
   TumbleShapes
   TumbleWords
+  Undressing
   Use
   Voices
   VoiceTakes
@@ -794,11 +796,7 @@
   LeadSwap.cs
   LeadWalk.cs
   LeanAgain.cs
-  Leash.cs
-  LeashNipple.cs
-  LeashPets.cs
   LeashSkins.cs
-  LeashSpot.cs
   LegHandle.cs
   PairEmotes.cs
   PartialUndress.cs
@@ -832,7 +830,6 @@
   RpTumble.cs
   SelfieStick.cs
   SurfaceHands.cs
-  Undress.cs
   WalkWithPair.cs
   Watchers.cs
 5 Edges:
@@ -894,6 +891,7 @@
   PropWords
   KnotRows
   LeashCommands
+  LeashMouse
   Look
   PluginTip
   RemoteToyWindow
@@ -924,6 +922,7 @@
   ToySettings
   Toggles
   UiTidy
+  UndressControls
   WalkSync
   WindowScale
   Zoom

@@ -180,7 +180,7 @@ public sealed partial class Plugin {
                 new("pose record", () => PoseRecorder.Now?.Before()),
                 new(HandsStep, liveHands.ApplyHands),
                 new("trace: hands", () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }),
-                new("leash", () => leashRopes.ApplyLeashes(held, crotchPicked)),
+                new("leash", () => leashRopes.ApplyLeashes(held, leashes.CrotchPicked)),
                 new("phones", () => ApplyPhones(held)),
                 new("crowd", () => crowdLooks.Apply(phoneUp)),
                 new("hands after phones", HandsAfterPhones),
@@ -312,7 +312,7 @@ public sealed partial class Plugin {
                 new("floor to copies", companions.CopyFloorToCopies),
                 new("being led", following.UpdateBeingLed),
                 new("let go key", UpdateLetGoKey),
-                new("undress", () => { UpdateUndressKey(); UpdateUndressConsent(); }),
+                new("undress", () => { undressControls.UpdateUndressKey(); UpdatePartialUndress(); undressControls.UpdateUndressConsent(); }),
                 new("fight", fightWindow.UpdateFight),
                 new("lineup", () => lineUps.Update(config, sequence.SequencedActors(), WorldSteady(), !NoFollowHere)),
                 new("dps", dpsFrame.UpdateDps),
@@ -385,11 +385,11 @@ public sealed partial class Plugin {
                 new("face pose export", facePose.Update),
                 new("interaction", () => {
                     handFrame.NoteTarget(Targets.Target != null || Targets.SoftTarget != null);
-                    if(!fight.Down && !PassedOut.Me && !drool.UpdateDroolPick() && !mouseOwner.BlocksGrab && !dpsPick.UpdateDpsPick(mainConfig) && !shaftTipPick.UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) ownActors.UpdateInteractionAs(handModes.Locked, kissControls.Mine);
+                    if(!fight.Down && !PassedOut.Me && !drool.UpdateDroolPick() && !mouseOwner.BlocksGrab && !dpsPick.UpdateDpsPick(mainConfig) && !shaftTipPick.UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !leashMouse.Update(grabOverlayUp)) ownActors.UpdateInteractionAs(handModes.Locked, kissControls.Mine);
                     else if(mouseOwner.ByHand) UpdateHandButtons();   // (even over another picker the hand can let go)
                 }, grabbing.EndGrab),
-                new("zoom lock", UpdateZoomLock),
-                new("hand debug", () => { leading.DrawLeadDebug(); DrawLeashSpots(); handOverlay.DrawHandDebug(); }),
+                new("zoom lock", leashMouse.UpdateZoomLock),
+                new("hand debug", () => { leading.DrawLeadDebug(); leashMouse.DrawLeashSpots(); handOverlay.DrawHandDebug(); }),
                 new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
                 new("draw skin dots", DrawSkin)),
             UiLast: List(CrashNote.Phase.Ui, false,
@@ -534,6 +534,7 @@ public sealed partial class Plugin {
 
     private void FrameStart() {
         if(mouseOwner is { Dragging: not null, ByHand: false }) mouseOwner.Buttons(ImGui.IsMouseDown(ImGuiMouseButton.Left), ImGui.IsMouseDown(ImGuiMouseButton.Right));
+        leashMouse.BeginFrame(MouseKeyDown(Dalamud.Game.ClientState.Keys.VirtualKey.LBUTTON), ImGui.IsMouseClicked(ImGuiMouseButton.Left));
         perf.PerfFrame(perfWindow.IsOpen);
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         Unseen.Screen(view.Pos, view.Size);

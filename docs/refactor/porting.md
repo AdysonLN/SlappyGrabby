@@ -228,6 +228,12 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Grabbing, picking, slaps | `Grabbing`, `GrabCircles`, `GrabMesh`, `SlapImpacts`, `GrabMath`, `MouseOwner`, `HandPreview`, `HandleGhost`, `FreeArms` (`FreeElbow.cs`). `Strength` is `GrabMath.Strength(config)`, `ToModel` is `GrabMath.ToModel` |
 | Springs, hair, ears, tails | `Springs` (`Bodies.cs`), `LooseChains`. `SpringFor` is `springs.Of`; a spring's fields are methods now: `Hold`, `Pull`, `Grab`, `LetGo` |
 | Leaning, swaying | `StandingBody`, `LeanStep`, `SurfaceBody.cs`. The bend search and the legs of `LeanMath` are APE's |
+| Holding hands, following, tail | `HandInHand`, `HoldHandsKey`, `Following`, `WalkSync`, `TailDrag`. `UpdateWalkWithPair` is `Following.Tick` |
+| A sign's hands moved | `SignEdits`, `SignHandles` (`SignEdit.cs`) |
+| A hand's DPS | `HandDps`, `DpsFingers`, `HandDpsEdit` |
+| Actors, GPose | `Actors`, `ActorsPanel`, `GposeSession`, `PoseExport`. `GposeActions.cs` is gone: each feature carries itself over |
+| Leash by mouse, undressing | `LeashMouse`, `SkinSpotPicker`, `Undressing`, `UndressControls` |
+| Kissing legs | `Stances`, `KissShape`; `LegSolver` is gone, APE bends the legs |
 | Notes of modes, count of pairs | `StatusNotes`, `ServerInfoBar` |
 | Signs | `Signs` (`HandSigns.cs`, `CharacterSigns.cs`, `SocialSigns.cs`, `SignFaces.cs`), `SignSelection`, `SignsWindow` |
 | Leading, leashes, balloons | `Leading` (`LeadWalk.cs`, `HandHolding.cs`, `LeadSwap.cs`, `Watchers.cs`, `MountRelease.cs`, `PairBreak.cs`), `LedAnimation`, `PairHolds`; `Leashes`, `LeashCommands`, `LeashYanks`, `LeashReach`, `Balloons` (`Leash.cs`, `LeashGPose.cs`, `LeashWindow.cs`, `Balloon.cs`) |

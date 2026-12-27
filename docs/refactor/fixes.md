@@ -591,6 +591,15 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 42. **A hand round something measured is replaced or eased away** when it can't stay as it is, where it used to jump (`71763beb`, `a9898ff4`).
 43. **A part springs back as soon as the last hand is gone,** whichever way it went: the phone took it, a pair left, Stop All (`021dd4c6`). It used to stay pulled.
 44. **At tables and walls your hips and knees are some centimetres nearer** than before, the ghost is exactly where you will stand, and knees no longer jump when you step or get up (`07fa71ee` to `25a1d961`).
+45. **What an actor pulls with the mouse stays pulled** with its hands off, until the button comes up (`91f86082`).
+46. **A handle dragged with the left button goes on when the right one comes up** (`017e471a`). It used to end there.
+47. **A hand that slid along something comes off, whatever ended the drag** (`7392c959`), unless the hand lock is on.
+48. **An actor that leaves takes its hands with it,** however it goes (`70db2660`). The next one at its place in memory used to get its grabs and the swing of its elbow.
+49. **A pose export of somebody who has just gone** is skipped (`dfc7c873`). It read freed memory.
+50. **A leash:** a spot you had picked is forgotten if you walk off before you get there (`e5582626`), a button held down is no second click (`989bbc61`), and the camera's zoom is free again once the picker is gone (`8b0843e0`).
+51. **A hand that pats after another one stroked** no longer keeps the old stroke (`713fe510`). Voices wait until fingers are really in (`d0caebf7`).
+52. **Mouths meet in a shared kiss,** 2 to 5 mm apart at any two heights tried. They missed each other by up to 65 mm (`f826df30`, `28a34a6e`).
+53. **Kneeling knees keep a set width** (`0a32f752`), up to 37 cm apart before on an idle with the weight on one leg.
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 
