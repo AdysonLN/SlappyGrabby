@@ -226,10 +226,16 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         return who.ObjectIndex >= 200 ? actor : Presence.CopyOf(who)?.Address ?? 0;
     }
 
+    // (both hands ask, each way round. Without Penumbra that's a search by name)
+    private static readonly Dictionary<nint, nint> originals = ByAddress.Map<nint>();
+    private static int originalsAsOf = -1;
+
     /// <summary>The character a GPose actor stands in for (itself if it's not one).</summary>
     internal static nint GposeOriginalOf(nint actor) {
         if(Presence.At(actor) is not { ObjectIndex: >= 200 } copy) return actor;
-        return Presence.OriginalOf(copy)?.Address ?? actor;
+        if(originalsAsOf != Presence.AsOf) { originals.Clear(); originalsAsOf = Presence.AsOf; }
+        if(originals.TryGetValue(actor, out var original) && (original == actor || Presence.Place(original) >= 0)) return original;
+        return originals[actor] = Presence.OriginalOf(copy)?.Address ?? actor;
     }
 
     private float gposeTakeFor;   // (s left to try taking the hands over)
@@ -446,13 +452,6 @@ internal sealed class GposeWindow : Window {
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
-    /// <summary>(GPose) Your own character as posed there (its copy of you).</summary>
-    private bool GposeSelf(nint actor) {
-        if(!Client.IsGPosing || SelfActor() is not { } self) return false;
-        // (only the one the plugin goes by as you - every other actor, a clone of you too, is one of its own)
-        return actor == self.Address;
-    }
-
     /// <summary>/slappy test gpose: whose DPS settings are whose, said in chat - each actor, the one being edited, a few
     /// of each one's settings (and which settings object - the same number twice: the same settings).</summary>
     internal void GposeSettingsDebug(ActorSettings actorSettings) {
@@ -460,13 +459,14 @@ internal sealed class GposeWindow : Window {
         static string Of(Settings s) =>
             $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(s) % 10000} moans {(s.MoanOn ? "on" : "off")} v{s.MoanVoice}, plap {s.PlapSound}, cum ({s.CumColor.X:0.00},{s.CumColor.Y:0.00},{s.CumColor.Z:0.00}), dyn.penis {(s.PenisRests ? "on" : "off")}, jiggle {string.Join("", Array.ConvertAll(s.JiggleOn ?? Array.Empty<bool>(), b => b ? "1" : "0"))}";
         var target = Targets.GPoseTarget?.Address ?? 0;
+        var self = SelfActor()?.Address;   // (only the one the plugin goes by as you - every other actor, a clone of you too, is one of its own)
         Chat.Print($"[gpose] you: {Of(config)}");
         Chat.Print($"[gpose] editing: {(actorSettings.EditedActor == 0 ? "you" : dpsActors.GposeActorName(actorSettings.EditedActor))}, GPose target: {(target == 0 ? "none" : dpsActors.GposeActorName(target))}");
         foreach(var o in Objects) {
             if(o.ObjectIndex < 200 || o is not Dalamud.Game.ClientState.Objects.Types.ICharacter) continue;
             var a = o.Address;
             var own = actorSettings.Own(a) is { } s ? Of(s) : "no settings of its own (yours / none)";
-            Chat.Print($"[gpose] {o.ObjectIndex} {dpsActors.GposeActorName(a)}{(GposeSelf(a) ? " (you)" : "")}{(a == actorSettings.EditedActor ? " [editing]" : "")}: {own}{(actorSettings.HasStyle(a) ? "" : (actorSettings.HasOwn(a) ? " - NOT APPLIED" : ""))}");
+            Chat.Print($"[gpose] {o.ObjectIndex} {dpsActors.GposeRowName(o)}{(a == self ? " (you)" : "")}{(a == actorSettings.EditedActor ? " [editing]" : "")}: {own}{(actorSettings.HasStyle(a) ? "" : (actorSettings.HasOwn(a) ? " - NOT APPLIED" : ""))}");
         }
     }
 
@@ -555,7 +555,7 @@ internal sealed class GposeWindow : Window {
         if(ImGui.BeginCombo("Actor##gposeactor", current != null ? dpsActors.GposeActorName(current.Address) : "-")) {
             foreach(var obj in Objects) {
                 if(obj.ObjectIndex < 200 || obj is not ICharacter || standIns.IsOne(obj.Address)) continue;   // (our own stand-ins - fluid, leashes: not actors)
-                var label = $"{dpsActors.GposeActorName(obj.Address)}##gposeactor{obj.ObjectIndex}";
+                var label = $"{dpsActors.GposeRowName(obj)}##gposeactor{obj.ObjectIndex}";
                 if(ImGui.Selectable(label, current != null && current.Address == obj.Address)) {
                     try { Targets.GPoseTarget = obj; } catch(Exception) { }
                 }

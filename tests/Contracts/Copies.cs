@@ -50,6 +50,12 @@ internal static class Copies {
             h.Call("GposePairsFind");
             var pairs = ((IDictionary)h.Get("actorSettings.gposePairs")!).Keys.Cast<nint>().ToArray();
             if(!pairs.SequenceEqual(theirs == 0 ? [] : [posed[0].Address])) wrong.Add($"{what}: {pairs.Length} go by the pair's settings{(pairs.Contains(posed[^1].Address) ? ", yours too" : "")}");
+            if(theirs != 0 && called != name) {
+                Headless.Around([me, .. posed]);
+                Is("theirs after they leave", h.Call("GposeOriginalOf", posed[0].Address), theirs);
+                Headless.Around([me, pal, .. posed]);
+                Is("theirs when they're back", h.Call("GposeOriginalOf", posed[0].Address), 2);
+            }
         }
     }
 }

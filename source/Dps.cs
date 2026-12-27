@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
@@ -695,12 +696,32 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
 }
 
 internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIns, Func<nint, string?> actorLabelOf, Func<nint, string> nameOf) {
+    // (the same names in every row. Only the names are kept - who can take part is checked when asked)
+    private readonly Dictionary<nint, string> gposeNames = ByAddress.Map<string>();
+    private int namesAsOf = -1;
+
+    private string? ListedName(nint actor) {
+        if(!Client.IsGPosing) {
+            foreach(var (address, name) in DpsPoseActors()) if(address == actor) return name;
+            return null;
+        }
+        if(namesAsOf != Presence.AsOf) {
+            gposeNames.Clear();
+            foreach(var (address, name) in DpsPoseActors()) gposeNames.TryAdd(address, name);
+            namesAsOf = Presence.AsOf;
+        }
+        return gposeNames.GetValueOrDefault(actor);
+    }
+
     /// <summary>(GPose) An actor's name as the DPS lists show it - one with none: "Actor 206".</summary>
     internal string GposeActorName(nint actor) {
-        foreach(var (address, name) in DpsPoseActors()) if(address == actor) return name;
-        foreach(var o in Objects) if(o.Address == actor) return o.Name.TextValue.Length > 0 ? o.Name.TextValue : $"Actor {o.ObjectIndex}";
+        if(ListedName(actor) is { } name) return name;
+        foreach(var o in Objects) if(o.Address == actor) return UnlistedName(o);
         return "-";
     }
+
+    internal string GposeRowName(IGameObject actor) => ListedName(actor.Address) ?? UnlistedName(actor);
+    private static string UnlistedName(IGameObject actor) => actor.Name.TextValue is { Length: > 0 } name ? name : $"Actor {actor.ObjectIndex}";
 
     /// <summary>The characters standing in GPose (not Lalafell), with their names - a number added where two share one.</summary>
     internal unsafe List<(nint Address, string Name)> DpsPoseActors() {
