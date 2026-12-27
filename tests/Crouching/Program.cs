@@ -63,7 +63,7 @@ internal static class Program {
             Rest();
             return string.Join(", ", Legs);
         }
-        /// <summary>(As CrouchAfterKisses in Frame.cs.)</summary>
+        /// <summary>(As CrouchFrame.AfterKisses.)</summary>
         internal void Rest() { Do("ApplyYou"); Do("ApplyPair", Pal.Address, Pair); Do("ApplyOthers"); }
     }
 

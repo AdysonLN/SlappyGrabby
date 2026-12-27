@@ -201,7 +201,7 @@ internal static unsafe class Program {
         See($"the neck, {name}", Bone("j_kubi"));
         See($"the head, {name}", Bone("j_kao"));
         See($"back by, {name}", Kept(Backs)[me]);
-        See($"its eyes on, {name}", Kept(Gazes)[me] is ITuple g ? new[] { g[0], g[4] } : null);
+        See($"its eyes on, {name}", Kept(Gazes)[me] is ITuple g ? new[] { g[0], Of(g[3]!, "point") ?? Vector3.Zero } : null);   // (where they are by now: APE's GazeHistory keeps that)
         See($"the lips, {name}", Kept(Known)[me] is ITuple l ? new[] { Of(l[0]!, "At"), Of(l[0]!, "Turn"), l[1] } : null);
         See($"where they meet, {name}", Kept(Seams)[me]);
         See($"off the bones, {name}", Kept(Offs)[me] is ITuple o ? new[] { o[0], o[1], o[2] } : null);

@@ -29,6 +29,8 @@ internal static class Program {
     private static int Run(bool write) {
         Hands();
         Worked();
+        Was.GripPlaceAt = (cup, width) => (float[])Ask("GripPlaceAt", cup, width)!;
+        Measured.Run(Check, Holds, Method("RpGripWork", 5), at => Ask("RpFormFrom", at)!);
         Props();
         Kept();
         var file = Path.Combine(Headless.Meta("Here"), "numbers.txt");
@@ -54,8 +56,9 @@ internal static class Program {
     // ---- by name, wherever it is
 
     private static IEnumerable<Type> Ours => Headless.Dll.GetTypes().Where(t => t.FullName!.StartsWith("GrabbySlappy.") && !t.Name.Contains('<'));
-    private static object? Ask(string name, params object?[] args) =>
-        Ours.SelectMany(t => t.GetMethods(Headless.Any | BindingFlags.DeclaredOnly)).Single(m => m.Name == name && m.IsStatic && m.GetParameters().Length == args.Length).Invoke(null, args);
+    private static MethodInfo Method(string name, int parameters) =>
+        Ours.SelectMany(t => t.GetMethods(Headless.Any | BindingFlags.DeclaredOnly)).Single(m => m.Name == name && m.IsStatic && m.GetParameters().Length == parameters);
+    private static object? Ask(string name, params object?[] args) => Method(name, args.Length).Invoke(null, args);
     private static object? Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on);
 
     private static string Said(object? of) => of switch {

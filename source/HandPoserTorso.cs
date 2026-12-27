@@ -12,9 +12,9 @@ internal sealed unsafe partial class HandPoser {
     /// <summary>Is the upper body free to go with a hand: stood on their own, no one's hands, phone, kiss or DPS on it.</summary>
     internal unsafe bool UpperBodyFree(nint actor, Body body, PoseView pose, int side) {
         var mine = SelfActor()?.Address == actor;
-        var remote = mine ? null : old.pairs.For(actor);
+        var remote = mine ? null : pairs.For(actor);
         if(!(mine ? config.GrabTwist : remote?.Grabs.GrabTwist ?? true) || !phoneBodies.PhoneHipsFree(actor)) return false;
-        if((mine ? old.FightActive || phone.IsOut : remote?.Fight.In == true || remote?.Phone.PhoneUp == true) || phoneBodies.InPhonePose(actor)) return false;
+        if((mine ? fighting() || phone.IsOut : remote?.Fight.In == true || remote?.Phone.PhoneUp == true) || phoneBodies.InPhonePose(actor)) return false;
         var back = BoneIndex(body, pose, TwistJoints[0]);
         if(back < 0 || scene.Posed.Has(actor, back) || Lowered(actor, back)) return false;
         var other = SideName[1 - side];
@@ -83,8 +83,8 @@ internal sealed unsafe partial class HandPoser {
         // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
         var targeting = Objects.LocalPlayer?.Address == actor || SelfActor()?.Address == actor && !Client.IsGPosing ? handFrame.SelfTargeting
             : (ulong)chara->TargetId is not (0 or 0xE0000000UL);
-        var on = targeting && !old.kissing.InPose(actor);
-        if(on && old.oral.Involves(actor)) on = false;
+        var on = targeting && !kissing.InPose(actor);
+        if(on && oral.Involves(actor)) on = false;
         var look = twistLook.TryGetValue(actor, out var was) ? was : 0f;
         look = Math.Clamp(look + (on ? 1f : -1f) * Math.Clamp(dt, 0f, 0.1f) * 4f, 0f, 1f);
         ByAddress.MakeRoom(twistLook, 64, actor);
@@ -128,9 +128,9 @@ internal sealed unsafe partial class HandPoser {
     /// grabbing someone and turning round, the body twists to keep them, not just the arm. Done after the legs (a crouch),
     /// before the arms are posed. True: turned some.</summary>
     private unsafe bool HandsTwist(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool may) {
-        using var timing = old.Time("hands: twist");
-        var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : old.pairs.For(actor)?.Grabs.GrabTwist ?? true;
-        if(!may || scene.InCarryPose(actor) || old.kissing.InPose(actor)) on = false;
+        using var timing = perf.Time("hands: twist");
+        var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : pairs.For(actor)?.Grabs.GrabTwist ?? true;
+        if(!may || scene.InCarryPose(actor) || kissing.InPose(actor)) on = false;
         // how far round it wants: from each hand's spot, by how much that hand's on
         Span<Vector3> spots = stackalloc Vector3[2];
         Span<float> weights = stackalloc float[2];
@@ -144,7 +144,7 @@ internal sealed unsafe partial class HandPoser {
                 var spot = stances.HoldSpotNow(hold);
                 if(float.IsFinite(spot.LengthSquared())) (spots[held], weights[held++]) = (spot, hold.Weight);
             }
-        var lean = local && Objects.LocalPlayer?.Address == actor ? arms.ArmTrunkNow(hands, actor, on && leans.ArmsOf(actor) == 0, dt) : arms.ToldLeanNow(hands, actor, old.pairs.For(actor)?.Grabs.Lean ?? default, on, dt);
+        var lean = local && Objects.LocalPlayer?.Address == actor ? arms.ArmTrunkNow(hands, actor, on && leans.ArmsOf(actor) == 0, dt) : arms.ToldLeanNow(hands, actor, pairs.For(actor)?.Grabs.Lean ?? default, on, dt);
         if(!handsTwist.TryGetValue(actor, out var yaw) && held == 0 && lean == default) { twistWritten.Remove(actor); return false; }
         // (eased toward it; on only as much as the hands are - let go, it comes back with the arm, never left behind)
         Span<Quaternion> leaning = stackalloc Quaternion[lean == default ? 0 : 3];
@@ -205,8 +205,8 @@ internal sealed unsafe partial class HandPoser {
     /// different, let up only once well in reach; eased, and on only as much as the fingering hand is. After the legs and
     /// the turn, before the arms are posed; the bones moved go in <paramref name="touched"/>. True: bent some.</summary>
     private unsafe bool FingerReachBend(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, HashSet<int> touched) {
-        using var timing = old.Time("hands: reach bend");
-        var on = !Seated(actor) && !scene.InCarryPose(actor) && !old.kissing.InPose(actor);
+        using var timing = perf.Time("hands: reach bend");
+        var on = !Seated(actor) && !scene.InCarryPose(actor) && !kissing.InPose(actor);
         // (their mouth on someone: the body's where the mouth needs it - a bend would take the head off it)
         if(scene.Mouths.By(actor)) on = false;
         using var lentSpine = Spare.Array(3, out int[] spine);

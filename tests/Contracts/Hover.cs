@@ -184,7 +184,7 @@ internal static class Hover {
         var outfit = reader.Open(new(201, [new(0, skeleton)], [new(1, new("shared", top, 1)), new(2, new("shared", glove, 12)),
             new(3, new("shared", null, 2, 0, true)), new(5, new("shared", null, 2))]));
         var wrong = new List<string>();
-        var hit = h.Call("FindPiece", outfit, Vector3.Zero, Vector3.UnitZ);
+        var hit = h.Call("partialUndressing.FindPiece", outfit, Vector3.Zero, Vector3.UnitZ);
         if(hit is not ValueTuple<Ape.BoundSlot, uint> { Item1.Slot: 2, Item2: 4 } || reader.FilesRead != 1)
             wrong.Add($"picked {hit} after {reader.FilesRead} reads");
         var options = Headless.Kind("ModOptions")!;
@@ -223,11 +223,11 @@ internal static class Hover {
             },
             ["RemoveAllTemporaryModSettings"] = _ => 0,
         });
-        void Take() => h.Call("SwitchPart", part, "you", draw, id);
+        void Take() => h.Call("partialUndressing.SwitchPart", part, "you", draw, id);
         try {
             Take();
             assigned = Guid.NewGuid();
-            h.Call("PutPartsBack");
+            h.Call("partialUndressing.PutPartsBack");
             if(switched is not [3, 2]) wrong.Add("the option didn't go on and back off in the original collection");
             Take();
             (assigned, owner) = (id, who + 1);
@@ -240,7 +240,7 @@ internal static class Hover {
             h.Call("looks.Look", who, 0UL);
             Take();
             var pending = Headless.New("PartialLookup", ("Draw", draw), ("Done", true));
-            if(h.Call("FinishPartial", pending, "you") is not true) wrong.Add("a redraw let the whole slot come off");
+            if(h.Call("partialUndressing.FinishPartial", pending, "you") is not true) wrong.Add("a redraw let the whole slot come off");
             if(switched.Count != 2) wrong.Add("a stale or ambiguous request switched a part");
         } finally { Headless.Plugins(null); h.Call("looks.Forget", who); }
         check("partial undress: apply, undo, changed assignment, temporary draw, wrong owner and redraw", wrong, "one switch and one undo");
@@ -354,7 +354,7 @@ internal static class Hover {
         if(picture == null || Of(picture, "Body") != body || outfit.Measures.Shape != body.Shape() || Ape.HitSurface.From(body) == null)
             wrong.Add("body view, measures or hits");
         h.Call("WornGhost", cloud);
-        if(h.Call("FindPiece", outfit, Vector3.Zero, Vector3.UnitZ) is not ValueTuple<Ape.BoundSlot, uint> { Item1.Slot: 1 })
+        if(h.Call("partialUndressing.FindPiece", outfit, Vector3.Zero, Vector3.UnitZ) is not ValueTuple<Ape.BoundSlot, uint> { Item1.Slot: 1 })
             wrong.Add("no cloth on the skin");
         var shaft = h.Call("Measure", reader, input, outfit, new List<(string[], Vector3[])>())!;
         if(Of(shaft, "Shown") is not false) wrong.Add("a shaft on an empty chain");

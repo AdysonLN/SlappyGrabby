@@ -82,7 +82,7 @@ internal static class SoundCases {
             $"{Kept(h, "soundPlayer", "asked").Count} {Kept(h, "soundPlayer", "askedClips").Count} {Kept(h, "pairSounds", "channels").Count}");
         h.Ask("soundPlayer", "Play", "slap_1");
         h.Ask("soundPlayer", "PlayClip", new float[8], null, 1f, 5f, false, (nint)0);
-        h.Call("OnLogout", 0, 0);
+        h.Call("endings.OnLogout", 0, 0);
         Check("logged out: nothing asked for stays, and no channel", Kept(h, "soundPlayer", "asked").Count == 0 && Kept(h, "soundPlayer", "askedClips").Count == 0 && Kept(h, "pairSounds", "channels").Count == 0);
     }
 }

@@ -9,7 +9,7 @@ using static GrabbySlappy.LeanFingers;
 namespace GrabbySlappy;
 
 // What the props' arms ask of a hand lying on something. The palm is measured once its skin is known.
-internal sealed class LeanPoses(Settings config, Grips grips, MouseOwner mouseOwner, PropFaces propFaces) {
+internal sealed class LeanPoses(Settings config, Grips grips, MouseOwner mouseOwner, PropFaces propFaces, Leans leans) {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Who, int Side), (RpHandForm? Form, bool Skin, FlatHand Sole)> leanSoles = ByAddress.Shared<(nint Who, int Side), (RpHandForm? Form, bool Skin, FlatHand Sole)>(k => k.Who);   // (asked for from the bones too)
     /// <summary>That hand's: by its skin, once that's known.</summary>
     internal FlatHand LeanSoleFor(nint who, int side, RpHandForm? form) {
@@ -20,6 +20,31 @@ internal sealed class LeanPoses(Settings config, Grips grips, MouseOwner mouseOw
         ByAddress.MakeRoom(leanSoles, 48, (who, side));
         leanSoles[(who, side)] = had = (form, under != null || LeanSkinKnown(who), LeanSoleOf(CollectionsMarshal.AsSpan(under ?? LeanUnderOf(form!))));
         return had.Sole;
+    }
+
+    /// <summary>(As it's posed) the elbow's way, turned up and out as far as keeps the forearm off what the hand lies on: a high bar's edge, a table you're
+    /// low at. All in the body's own space.</summary>
+    internal Vector3 LeanElbow(nint who, int side, Body body, PoseView pose, Vector3 spot, Vector3 pole) {
+        if(leans.At(who, side) is not { } lean || !Root(who, out var rootAt, out var rootTurn, out var rootScale) ||
+           ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var collar)) return pole;
+        var line = spot - now.Shoulder;
+        var want = lean.Elbow;
+        if(want == 0 && lean.Thick <= 0 && line.Length() > .01f && !lean.Going) {
+            // The same lengths and fold as the arm about to be posed, after the collar has lifted.
+            var hang = HangOf(now, collar);
+            var placed = ArmPlacer.Bend(arm, hang, spot, pole, Quaternion.Identity);
+            if(!placed.Found) return pole;
+            // A hint nearly along the arm leaves the choice of side to APE. Swing from that side too.
+            pole = SafeNormal(placed.Arm.Off, pole);
+            var scale = MathF.Max(rootScale.Y, .05f);
+            var back = Quaternion.Inverse(rootTurn);
+            // (a table's: from its front edge on. Up a wall: all of it)
+            var way = MathF.Abs(lean.Out.Y) > .5f ? Vector3.Transform(lean.Way, back) : default;
+            want = ArmPlacer.EdgeSwing(hang, spot, pole, Vector3.Transform(lean.At - rootAt, back) / rootScale, Vector3.Transform(lean.Out, back), way,
+                MathF.Max(.02f, (lean.Keep - LeanClear * scale) / scale), arm.Left ? MotionSide.Left : MotionSide.Right, HandPlace.Arm);
+        }
+        lean.SwingBy((want - lean.Swing) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9)));
+        return MathF.Abs(lean.Swing) < .003f ? pole : Vector3.Transform(pole, (now with { Wrist = spot }).SwingTurn(arm, lean.Swing * 180 / MathF.PI));
     }
     private bool LeanSkinKnown(nint who) => Skin(who) != null;
 

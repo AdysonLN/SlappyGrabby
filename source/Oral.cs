@@ -210,11 +210,11 @@ internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kis
     private const float OralBobFixAfter = 0.5f, OralBobFixTime = 2f, OralBobFixMost = 0.03f;
 
     /// <summary>A mouth that bobs, down by hand (the crouch key, yours or a pair's): crouched now, before the bob measures
-    /// it against the shaft - not at standing height, out of reach, with the crouch laid only after (CrouchAfterKisses).</summary>
+    /// it against the shaft - not at standing height, out of reach, with the crouch laid only after (CrouchFrame.AfterKisses).</summary>
     private void OralCrouchFirst(nint on) => crouching.Down(on);
 
     /// <summary>The one with the shaft (or the one licked), down by hand: crouched now, before the mouth's goal is measured
-    /// from their body - not from where they'd be standing up. Once a frame (not again after, CrouchAfterKisses).</summary>
+    /// from their body - not from where they'd be standing up. Once a frame (not again after, CrouchFrame.AfterKisses).</summary>
     private void OralCrouchOwner(nint from, Stances stances) {
         // (still down on their knees from their own mouth's reach - a bob, a lick, a kiss: their legs put there now too)
         // (...their own mouth still going on someone: that has their legs - before this, or after: not both)

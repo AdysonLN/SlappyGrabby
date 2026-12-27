@@ -50,7 +50,8 @@ internal sealed class ToyboxWindow : ZoomWindow {
     internal sealed record Handles(Func<nint, int, PosePart, bool> Ready, Func<nint, int, PosePart, bool> Seen,
         Action<nint, int, PosePart, float, bool, bool> Light, OffHand Off, Elbow Turn);
 
-    private readonly Plugin plugin;
+    private readonly Settings config;
+    private readonly Action Save;
     private readonly Toybox box;
     private readonly ToyPosing posing;
     private readonly HandleScreen handleScreen;
@@ -72,9 +73,10 @@ internal sealed class ToyboxWindow : ZoomWindow {
     private int hand = 1;             // (the one a picked toy goes in)
     private bool colourDirty;
 
-    internal ToyboxWindow(Plugin plugin, Toybox box, ToyPosing posing, HandleScreen handleScreen, MouseOwner mouseOwner, Handles handles, Keys keys, KeyBindings bindings)
+    internal ToyboxWindow(Settings config, Action Save, Toybox box, ToyPosing posing, HandleScreen handleScreen, MouseOwner mouseOwner, Handles handles, Keys keys, KeyBindings bindings)
         : base("Toys (Experimental)###GrabbySlappyToybox", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize) {
-        this.plugin = plugin;
+        this.config = config;
+        this.Save = Save;
         this.box = box;
         this.posing = posing;
         this.handleScreen = handleScreen;
@@ -85,7 +87,6 @@ internal sealed class ToyboxWindow : ZoomWindow {
     }
 
     protected override void DrawBody() {
-        var config = plugin.config;
         if(SelfLalafell) { ImGui.TextDisabled("Not for Lalafell."); return; }
         if(!config.DpsOn) { ImGui.TextDisabled("Turn DPS on to use toys."); return; }
         var em = ImGui.GetFontSize();
@@ -199,7 +200,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
             save = true;
         }
         ImGui.EndDisabled();
-        if((keys.Capturing == 24 || keys.CaptureMouseGuard > 0) && keys.UpdateKeyCapture(config)) plugin.Save();
+        if((keys.Capturing == 24 || keys.CaptureMouseGuard > 0) && keys.UpdateKeyCapture(config)) Save();
         if(!wand || strokes) {
             PanelLabel("Pattern");
             ImGui.SetNextItemWidth(width - PanelLabelWidth - ImGui.GetFrameHeight() - gap);
@@ -245,7 +246,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
         ImGui.EndDisabled();
 
         if(colourDirty && !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { colourDirty = false; save = true; }
-        if(save) plugin.Save();
+        if(save) Save();
     }
 
     /// <summary>One of a toy's two colours: clicked, the ones to pick from.</summary>
@@ -311,7 +312,6 @@ internal sealed class ToyboxWindow : ZoomWindow {
     // ---------------------------------------------------------------- the hand's handles (yours, while the Toybox is open - gone once Motion's on)
 
     internal void DrawToyGizmos() {
-        var config = plugin.config;
         if(!IsOpen || GameGui.GameUiHidden || SelfActor() is not { } me ||
            !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) {
             mouseOwner.End(MouseOwner.Kind.Toy);
@@ -379,7 +379,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
                     } else if(hovered && io.MouseWheel != 0 && CameraPosition(out var camera) && (world - camera).LengthSquared() > 1e-6f) {
                         if(run.DepthSpan > 0f) (config.ToyDepthMin, config.ToyDepth) = ShiftDepth(config.ToyDepthMin, config.ToyDepth, io.MouseWheel * 0.04f);
                         else MoveToyHand(run, kind, s, edit with { Move = posing.TakenMove(me.Address, s, edit.Move), Elbow = Vector3.Zero }, Vector3.Normalize(world - camera) * (io.MouseWheel * 0.02f), rootTurn, rootScale, true);
-                        plugin.Save();
+                        Save();
                     }
                 }
                 ImGui.End();
@@ -404,7 +404,6 @@ internal sealed class ToyboxWindow : ZoomWindow {
     /// <summary>A toy's hand moved (world). In motion: round the spot - and nearer it or further off, the strokes deeper or
     /// shallower, as wide as they are.</summary>
     private void MoveToyHand(ToyPosing.Handle run, int kind, int side, SignEditData edit, Vector3 move, Quaternion rootTurn, Vector3 rootScale, bool first) {
-        var config = plugin.config;
         if(run.DepthSpan > 0f) {
             // (from where the motion has the hand: the same line to the spot as where it was put, only nearer - what's dragged is
             // what moves)

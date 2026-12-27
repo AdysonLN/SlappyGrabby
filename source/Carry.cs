@@ -486,14 +486,31 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
 
     internal readonly record struct CarryRequests(nint By, int Slot, string Asking, ConsentKind For);
 
-    internal void CarryWithoutPlayer() {
+    /// <summary>(Every frame, UI) who carries whom, what's asked and answered, and how they're held.</summary>
+    internal void UpdateCarry() {
+        var dt = Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
+        var now = clock.Elapsed.TotalSeconds;
+        if(Objects.LocalPlayer is not { } self) { CarryWithoutPlayer(); return; }
+        var mine = Presence.MyIdent();
+        var off = !config.Enabled || NoFollowHere;   // (GPose: carried on, on the GPose actors - CarryShown)
+        using var lent = Spare.List(out List<ActiveCarry> active);
+        FindMyCarries(self.Address, mine, off, now, active);
+        var pairs = FindPairCarries(self.Address, mine, off, active);
+        FindSceneCarries(active);
+        var tail = !off && pairs.Asking.Length == 0 ? TailDragAsking(self.Address) : string.Empty;
+        CarryAnswers(self.Address, mine, pairs, tail);
+        consents.DrawKissPrompt();
+        UpdateCarryPoses(self.Address, now, dt, active);
+    }
+
+    private void CarryWithoutPlayer() {
         EndCarryFollow();
         consents.EndCarryAsk();
         foreach(var c in carries) c.On = false;
         poser.ClearCarryPoses();
     }
 
-    internal void FindMyCarries(nint self, string mine, bool off, double now, List<ActiveCarry> active) {
+    private void FindMyCarries(nint self, string mine, bool off, double now, List<ActiveCarry> active) {
         if(carries.Count == 0) return;
         if(off) { CarryStop("everyone put down."); return; }
 
@@ -539,7 +556,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         }
     }
 
-    internal CarryRequests FindPairCarries(nint self, string mine, bool off, List<ActiveCarry> active) {
+    private CarryRequests FindPairCarries(nint self, string mine, bool off, List<ActiveCarry> active) {
         nint by = 0;
         var bySlot = 0;
         var asking = string.Empty;
@@ -580,13 +597,13 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         return new(by, bySlot, asking, askingFor);
     }
 
-    internal void FindSceneCarries(List<ActiveCarry> active) {
+    private void FindSceneCarries(List<ActiveCarry> active) {
         if(sceneCarries.Count == 0) return;
         sceneCarries.RemoveAll(c => !Client.IsGPosing || !Presence.Has(c.Carrier) || !Presence.Has(c.Carried));
         foreach(var c in sceneCarries) active.Add(new(c.Carrier, c.Carried, c.One.Kind, c.One.Fit));
     }
 
-    internal string TailDragAsking(nint self) {
+    private string TailDragAsking(nint self) {
         // (a pair's hand on your tail to drag you along by it - asked as carrying is: TailDrag.cs)
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && DragsMyTail(remote, self, false) && !consents.TailDragAccepted(remote.Uid) &&
@@ -594,7 +611,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         return string.Empty;
     }
 
-    internal void CarryAnswers(nint self, string mine, CarryRequests pairs, string tail) {
+    private void CarryAnswers(nint self, string mine, CarryRequests pairs, string tail) {
         consents.KeepCarryOnce(mine, self);   // (whoever stopped asking: their "yes" is used up)
         carriedByOwner = pairs.By;
         carriedSlot = pairs.Slot;
@@ -602,7 +619,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         else consents.DrawCarryPrompt(pairs.Asking, pairs.For);
     }
 
-    internal void UpdateCarryPoses(nint self, double now, float dt, List<ActiveCarry> active) {
+    private void UpdateCarryPoses(nint self, double now, float dt, List<ActiveCarry> active) {
         using var lent = Spare.List(out List<CarryPair> next);
         poser.EaseCarries(now, dt, active, next);
         CarryHandFits(self);

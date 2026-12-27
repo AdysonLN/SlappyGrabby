@@ -121,7 +121,7 @@ internal static class Program {
 
     /// <summary>One that throws: said, with its name - and all after it done.</summary>
     private static void OnItsOwn() {
-        foreach(var (why, call) in new (string, Action<Headless>)[] { (TurnedOff, h => h.Call("TurnOffEverything")), (LoggedOut, h => h.Call("OnLogout", 0, 0)) }) {
+        foreach(var (why, call) in new (string, Action<Headless>)[] { (TurnedOff, h => h.Call("endings.TurnOffEverything")), (LoggedOut, h => h.Call("endings.OnLogout", 0, 0)) }) {
             var h = Start();
             var left = new List<string>();
             var on = Headless.Dll.GetType("GrabbySlappy.Presence", true)!.GetEvent("Left", Headless.Any)!;
@@ -155,7 +155,7 @@ internal static class Program {
     /// <summary>What was going on - a DPS, a stroke, a kiss, a mouth, somebody carried - is over with it, each of them.</summary>
     private static void SceneOver() {
         if(Headless.Dll.GetType("GrabbySlappy.Scene") == null) return;   // (a build from before it)
-        foreach(var (why, call) in new (string, Action<Headless>)[] { (TurnedOff, h => h.Call("TurnOffEverything")), (LoggedOut, h => h.Call("OnLogout", 0, 0)) }) {
+        foreach(var (why, call) in new (string, Action<Headless>)[] { (TurnedOff, h => h.Call("endings.TurnOffEverything")), (LoggedOut, h => h.Call("endings.OnLogout", 0, 0)) }) {
             var h = Start();
             var facts = h.Get("scene")!.GetType().GetFields(Headless.Any).Where(f => f.FieldType.GetMethod("Of", Headless.Any) is { IsStatic: true }).ToArray();
             string Going() => string.Join(", ", facts.Where(f => (int)f.FieldType.GetProperty("Count", Headless.Any)!.GetValue(f.GetValue(h.Get("scene")))! > 0).Select(f => f.FieldType.Name).Order());
@@ -185,29 +185,29 @@ internal static class Program {
         var kept = (IDictionary)h.Get("stances.kissStances")!;
         object Kneel() { var one = Headless.New("KissStance", ("Held", true), ("W", 1f), ("KissedFrame", 7)); kept[(nint)0x10] = one; return one; }
         var stance = Kneel();
-        void Bones() => h.Call("BonesBefore", h.Get("frameLists"));
+        void Bones() => h.Call("frames.BonesBefore", h.Get("frames.frameLists"));
         bool Held() => (bool)Headless.Field(stance.GetType(), "Held")!.GetValue(stance)!;
         int Kissed() => (int)Headless.Field(stance.GetType(), "KissedFrame")!.GetValue(stance)!;
         var on = (kept.Count, Held());
         Bones();
         Check("on: whoever kneels stays down", on == (1, true) && kept.Count == 1 && Held());
         h["Enabled"] = false;
-        h["offAt"] = DateTime.UtcNow;
+        h["frames.offAt"] = DateTime.UtcNow;
         var crouching = h.Its("crouching");
         float Level() => (float)Headless.Field(crouching.GetType(), "yours")!.GetValue(crouching)!;
         Headless.Set(crouching, "yours", .6f);
         var posed = (IDictionary)Headless.Field(crouching.GetType(), "gposeLevels")!.GetValue(crouching)!;
         posed[(nint)0x20] = .6f;   // (your own copy in GPose, somebody else picked there: handed back to you on the way out)
-        var told = Failing(() => h.Call("TurnOffEverything"));
+        var told = Failing(() => h.Call("endings.TurnOffEverything"));
         Check("turned off: a crouch by the wheel is over", Level() == 0 && posed.Count == 0, $"{Level()} {posed.Count}");
         Bones();
         Check("turned off: not held down any more, and still there to be let up", told.Count == 0 && kept.Count == 1 && !Held() && Kissed() < 0, $"{kept.Count} {Held()} {Kissed()} {string.Join(" / ", told)}");
-        h["offAt"] = DateTime.UtcNow.AddSeconds(-2);
+        h["frames.offAt"] = DateTime.UtcNow.AddSeconds(-2);
         Bones();
         Check("...the bones not posed any more: nobody's left to be down when it's on again", kept.Count == 0, kept.Count);
         h["Enabled"] = true;
         Kneel();
-        told = Failing(() => h.Call("OnLogout", 0, 0));
+        told = Failing(() => h.Call("endings.OnLogout", 0, 0));
         Check("logged out: nobody kneels", kept.Count == 0 && told.Count == 0, $"{kept.Count} {string.Join(" / ", told)}");
     }
 
@@ -229,7 +229,7 @@ internal static class Program {
         string[] kept = ["bodies", "leashes.leashBodyScales", "openHoles.clits", "actorSettings.gposeSettings", "actorSettings.gposeStyles", "actorSettings.gposePairs", "gposeStanceMoved", "stanceMoves", "otherClimaxAsked", "otherClimaxes"];
         string Left() => string.Join(", ", kept.Where(k => ((ICollection)h.Get(k)!).Count > 0));
         Check("(somebody in each)", Left() == string.Join(", ", kept), Left());
-        var told = Failing(() => h.Call("OnLogout", 0, 0));
+        var told = Failing(() => h.Call("endings.OnLogout", 0, 0));
         Check("logged out: forgotten in each", Left().Length == 0 && told.Count == 0 && (nint)h.Get("actorSettings.gposeEditing")! == 0, Left() + string.Join(" / ", told));
         Check("...yours from before GPose are not", h.Get("actorSettings.gposeMineBefore") is "{}");
     }
@@ -293,7 +293,7 @@ internal static class Program {
     /// <summary>With nothing going on, none of it fails: what a part goes by is there.</summary>
     private static void Ends() {
         var h = Start();
-        var told = Failing(() => { h.Call("OnLogout", 0, 0); h.Call("TurnOffEverything"); h.Call("TurnOffEverything"); });
+        var told = Failing(() => { h.Call("endings.OnLogout", 0, 0); h.Call("endings.TurnOffEverything"); h.Call("endings.TurnOffEverything"); });
         Check("logged out, turned off and once more: nothing fails", told.Count == 0, string.Join(" / ", told));
         Check("...nor is an error said", h.Errors.IsEmpty, string.Join(" / ", h.Errors));
         FaceRecording(h);

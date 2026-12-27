@@ -244,17 +244,7 @@ internal sealed partial class Holds {
 }
 
 internal sealed class UndressControls(Settings config, Keys keys, Holds holds, Undressing undressing, Consents consents,
-    Consents.Participants people, Dictionary<string, RemotePlayer> remotes, Func<bool> inPvPMatch, UndressControls.Parts parts) {
-    internal sealed class Parts {
-        internal required Func<bool> Looking { get; init; }
-        internal required Func<int, HandHold, bool> Start { get; init; }
-        internal required Func<bool> AnyOff { get; init; }
-        internal required Func<RemotePlayer, bool> Agreed { get; init; }
-        internal required Func<RemotePlayer, nint, bool> Waiting { get; init; }
-        internal required Func<RemotePlayer, string, bool> TakeOff { get; init; }
-        internal required Func<RemotePlayer, PartialOption?> Found { get; init; }
-    }
-
+    Consents.Participants people, Dictionary<string, RemotePlayer> remotes, Func<bool> inPvPMatch, PartialUndressing parts) {
     private const int UndressRedress = 99;    // (sent in the slot's place: not a piece off - everything back on)
     private int undressCount;                 // (sent: a new one is a new ask)
     private string undressTo = string.Empty;  // whose (their character's hash)
@@ -269,7 +259,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
         var who = people.PairOfCopy(last.Actor) is var real and not 0 ? real : last.Actor;
         if(!undressing.UndressSlotOf(last, out var slot)) return;
         if(who == self.Address) {
-            if(parts.Looking()) { Say("[Slappy & Grabby] still finding the piece under your hand - a moment."); return; }
+            if(parts.Looking) { Say("[Slappy & Grabby] still finding the piece under your hand - a moment."); return; }
             if(!parts.Start(slot, last)) undressing.TakeOff(slot, "you");   // (look up the piece under the hand first - PartialUndress.cs)
             return;
         }
@@ -337,7 +327,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
         remote.Undress.UndressCount = count;   // (the first heard: only remembered - what was asked before you met isn't asked now)
         if(!isNew || !(UndressSlotKnown(slot) || slot == UndressRedress) || to.Length == 0 || to != Presence.MyIdent()) return;
         undressing.ForgetOthersClothes();
-        if(slot == UndressRedress && !undressing.HasOutfit && !parts.AnyOff()) return;   // (nothing was taken off)
+        if(slot == UndressRedress && !undressing.HasOutfit && !parts.AnyOff) return;   // (nothing was taken off)
         if(!config.Enabled || SelfLalafell || inPvPMatch()) return;
         if((DateTime.UtcNow - remote.Undress.UndressAskedAt).TotalSeconds < 1) return;   // (not a stream of them)
         remote.Undress.UndressAskedAt = DateTime.UtcNow;
