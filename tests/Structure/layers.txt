@@ -269,9 +269,11 @@
   ActorGlamourer
   ActorLook
   ActorLooks
+  ActorOne
   ActorPenumbra
   ActorPlugin
   ActorPose
+  Actors
   ActorSettings
   AnimationSync
   AnimBy
@@ -404,6 +406,8 @@
   GrabTits
   GripRow
   GposeActions
+  GposeHandPoser
+  GposeSession
   Grabbing
   GrabCircles
   GrabMesh
@@ -570,6 +574,7 @@
   Posable
   Pose
   PosedDps
+  PoseExport
   PoseFile
   PoseRecorder
   PourState
@@ -779,17 +784,12 @@
   WornFace
   WornIdle
 4 Features, not yet:
-  Actors.cs
   ArmAnswers.cs
   Doings.cs
   FaceFacts.cs
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
-  GPose.cs
-  GposeActions.cs
-  GposeScene.cs
-  GposeStance.cs
   IdleFace.cs
   Interaction.cs
   LeadSwap.cs
@@ -837,6 +837,7 @@
   WalkWithPair.cs
   Watchers.cs
 5 Edges:
+  ActorsPanel
   ArmSync
   BodyView
   CageWindow
@@ -862,6 +863,8 @@
   DpsWindow
   FaceCaptureWindow
   FightWindow
+  GposeStyles
+  GposeWindow
   HandDemoWindow
   HandDpsEdit
   HiddenNamePlates
@@ -1019,6 +1022,7 @@ plain data, what is known of a skeleton, a body or a skin (docs/refactor/archite
   TailFit
 plain data, handed from one to another:
   ActorLook
+  ActorOne
   AnimSide
   BodyRoom
   CarryFit

@@ -625,7 +625,7 @@ public sealed partial class Plugin {
         return (walk ? Grabbing.GrabReach.Walk : Grabbing.GrabReach.Drag, handPlans.MissWhy);
     }
 
-    private bool MayPickPlayer(nint actor) => IsPair(actor) || StrangersTest || LocalOne(actor);   // (test: anyone; your test copy)
+    private bool MayPickPlayer(nint actor) => IsPair(actor) || StrangersTest || ownActors.IsLocal(actor);   // (test: anyone; your test copy)
 
     private void DropUnusedGrabBody(nint actor, Body body) {
         // nothing touched it: don't keep it - unless it's still in use: Customize+ measured on it (your own, while

@@ -189,6 +189,15 @@ internal static class Program {
         });
 
         // ---- their skeleton and what they're drawn with
+        Case("a pose asked for before the actor went away skips their skeleton", h => {
+            h.Call("poseExport.Ask", Pal.Address);
+            Headless.Around(Me);
+            h.Call("poseExport.Frame");
+            if(h.Get("poseExport.Said") is not "They're gone.") return false;
+            h.Call("poseExport.Ask", Me.Address);
+            h.Call("poseExport.Frame");
+            return h.Get("poseExport.Said") is "Couldn't read their skeleton.";
+        });
         Case("the skin of a minion that has just gone: not read again", h => {
             var (skins, was) = ((IDictionary)h.Get("creatures.creatureSkins")!, Headless.New("CreatureSkins+CreatureCloud", ("Signature", "what it was drawn with"), ("Done", true), ("CheckedAt", -10_000L)));
             skins[Gone] = was;

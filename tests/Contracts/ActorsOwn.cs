@@ -28,7 +28,7 @@ internal static class ActorsOwn {
         var own = (IDictionary)h.Get("actorSettings.gposeSettings")!;
         string TextOf(object settings) {
             own[actor] = settings;
-            h.Call("RebuildStyle", actor, true);
+            h.Call("actorStyles.RebuildStyle", h.Get("actorSettings"), actor, true);
             return (string)h.Get("actorSettings.gposeSelfMirrorJson")!;
         }
 

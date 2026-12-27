@@ -195,14 +195,13 @@ internal static class Program {
         h.Call("springs.Step");
         Check("the phone takes a hand from Grab Tits: the pull goes", Going(Left) && Free());
 
-        var own = h.Get("holds.handsOwn");
         Hands(Hand("Test"), null);
         Pull();
-        h.Call("holds.GposeSaveHands", own, new bool[2]);
+        h.Call("holds.IntoGpose");
         h.Call("springs.Step");
         Check("a test hold kept for after GPose stays pulled", Held());
-        h.Call("holds.GposeGiveHandsBack", own);
-        h.Call("holds.LeaveTarget", other.Address, own);
+        h.Call("holds.OutOfGpose");
+        h.Call("holds.LeaveTarget", other.Address);
         Hands(null, null);
         h.Call("springs.Step");
         Check("another GPose actor's hand keeps the pull too", Held());

@@ -1268,9 +1268,9 @@ internal sealed class HandGrabs(Settings config, Holds holds, HandPlans plans, H
 // "Grab with hands": your own character reaches out and grabs the part with a hand - the arm bends to put the palm
 // just off the surface, facing it, and the fingers curl. Out of reach, the normal mouse grab is used instead.
 // Everything is done on your own bones after the game has posed you, like the jiggles.
-internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips handGrips, HandOverlay handOverlay, FreeArms freeArms, LooseChains looseChains,
+internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips handGrips, HandOverlay handOverlay, FreeArms freeArms, LooseChains looseChains, Actors ownActors,
     Scene scene, Kissing kissing, KissBones kissBones, Dictionary<string, RemotePlayer> remotes, Perf perf,
-    Func<bool> WasGposing, Func<nint, IGameObject?> ActorHands, Action<List<nint>> ApplyGposeHands,
+    Func<bool> WasGposing, Action<List<nint>> ApplyGposeHands,
     Func<nint, Holds.Slots, bool, bool, bool> HandsWaitForPhone) {
     private Holds.Slots hands => holds.ActingNow.Hands;
 
@@ -1360,7 +1360,7 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
         foreach(var (who, set, local) in handsAfterKiss)
             if(ObjectAlive(who)) using(perf.Time("hands: after the kiss")) {
                 // (the actor whose hands the mouse has: as its own, as yours are - Actors.cs)
-                if(local && ActorHands(who) is { } asActor) {
+                if(local && who == ownActors.HandsShown && ownActors.HandsObject is { } asActor && asActor.Address == who) {
                     handPoser.ApplyActorHands(who, new(set, asActor), followed, afterKiss: true);
                 } else handPoser.ApplyHandSet(who, set, local, followed, false, true);
             }

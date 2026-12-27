@@ -207,7 +207,7 @@ internal static class Restarts {
             for(var i = 0; i < 10; i++) Frame(h);
             Looks(h, "Off", One(h));
         }, [.. put, .. off, "forget Slappy Actor"]);
-        Case("an actor sent away: its look with it, and what Glamourer kept for its name", h => Actor(h), h => h.Call("ActorRemove", inSlot[10]), [.. off, "forget Slappy Actor"]);
+        Case("an actor sent away: its look with it, and what Glamourer kept for its name", h => Actor(h), h => h.Call("ownActors.Remove|ActorRemove", inSlot[10]), [.. off, "forget Slappy Actor"]);
         Case("...all of them, turned off", h => Actor(h), h => h.Call("ActorsRemoveAll"), [.. off, "forget Slappy Actor"]);
 
         Case("...gone by itself, another zone: the same", h => Actor(h), _ => inSlot[10] = 0, [.. off, "forget Slappy Actor"]);
@@ -224,7 +224,7 @@ internal static class Restarts {
         Case("...let go with none set: nobody's asked", Lender, h => { Animations(h, "Free", One(h)); asked.Add(Left(One(h), "AnimsLent", "Anim")); }, "nothing left");
         Case("...the actor sent away in it: not listened to any more, what was lent goes with its collection", Lender, h => {
             Animations(h, "Copy", One(h), Me.Address);
-            h.Call("ActorRemove", inSlot[10]);
+            h.Call("ownActors.Remove|ActorRemove", inSlot[10]);
             asked.Add($"{Listened(h)}");
         }, ["animations", .. off, "forget Slappy Actor", "0"]);
         Case("...a clone made again in it: lent to its new collection too", Lender, h => { Animations(h, "Copy", One(h), Me.Address); PenumbraStarts(h); }, ["animations", "delete", .. mods, "animations", "redraw 210", .. looked]);

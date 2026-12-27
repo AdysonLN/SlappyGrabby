@@ -544,7 +544,7 @@ public sealed partial class Plugin {
         new("own spot", walkSync.SelfSpotState),
         new("phone", PhoneState),
         new("sign", signs.SignState),
-        new("elbows", () => grabbing.FreeElbowState(wasGposing)),
+        new("elbows", () => grabbing.FreeElbowState(gposeSession.WasGposing)),
         new("face", () => heldFaces.State(phoneUp)),
         new("crouch", crouching.State),
         new("dangle", () => DangleState(config)),
@@ -1292,7 +1292,7 @@ public sealed partial class Plugin {
         if(!Client.IsGPosing && !StrangersTest)
             foreach(var hold in hands) {
                 if(hold is not { Releasing: false }) continue;
-                if(hold.Actor == (SelfActor()?.Address ?? 0) || LocalOne(hold.Actor) || !IsPlayer(hold.Actor) || IsPair(hold.Actor)) { hold.Unpaired = -1; continue; }
+                if(hold.Actor == (SelfActor()?.Address ?? 0) || ownActors.IsLocal(hold.Actor) || !IsPlayer(hold.Actor) || IsPair(hold.Actor)) { hold.Unpaired = -1; continue; }
                 if(hold.Unpaired < 0) hold.Unpaired = clock.Elapsed.TotalSeconds;
                 else if(clock.Elapsed.TotalSeconds - hold.Unpaired > 8) hold.LetGo(HandRelease.Refused);
             }

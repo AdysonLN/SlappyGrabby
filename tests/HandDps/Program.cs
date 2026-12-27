@@ -176,10 +176,11 @@ internal static class Program {
         var all = (IDictionary)h.Get("gposeHands|holds.gposeHands")!;
         all[other.Address] = Headless.Fit(kept, slots.GetType());
         var grab = Hold(Left);
-        h.Call("ActorHandsTogether|holds.ActorHandsTogether", actor);
+        object[] together = Headless.Kind("Actors") == null ? [actor] : [other.Address, slots];
+        h.Call("ActorHandsTogether|holds.ActorHandsTogether", together);
         Check("an actor's stroking hand is among those the mouse has", its.GetValue(Right) == stroking && all[other.Address] == slots);
         its.SetValue(grab, Left);
-        h.Call("ActorHandsTogether|holds.ActorHandsTogether", actor);
+        h.Call("ActorHandsTogether|holds.ActorHandsTogether", together);
         Check("...and stays there with a grab of its other one", its.GetValue(Left) == grab && its.GetValue(Right) == stroking && all[other.Address] == slots);
         h.Call("ActorHandsDrop", actor);
         Check("its hands no longer the mouse's: the grab lets go, the stroking one stays", Going(grab) && !Going(stroking));
@@ -226,7 +227,7 @@ internal static class Program {
         try {
             object?[] One(int which) => [me.Address, other.Address, which];
             h.Put("dpsPose|posedDps.dpsPose", One(2), One(3), One(4), One(0));
-            h.Put("dpsPoseKinds", One(2), 2, One(3), 2, One(4), 1);
+            h.Put("dpsPoseKinds|posedDps.dpsPoseKinds", One(2), 2, One(3), 2, One(4), 1);
             object Now() { h.Call("UpdateDps|dpsFrame.UpdateDps"); return Headless.Field(h.Get("scene")!.GetType(), "Dps")!.GetValue(h.Get("scene"))!; }
             object? Asked(object of, string what, params object[] args) => of.GetType().GetMethod(what, Headless.Any, args.Select(a => a.GetType()).ToArray())!.Invoke(of, args);
             var now = Now();
@@ -235,7 +236,7 @@ internal static class Program {
             Check("...a mouth and a hand on the butthole", Which("Anal") == "2 3", Which("Anal"));
             Check("...a hand that fingers", Which("Finger") == "4", Which("Finger"));
             Check("...the next frame, nothing changed: the same", ReferenceEquals(Now(), now));
-            h.Put("dpsPoseKinds");
+            h.Put("dpsPoseKinds|posedDps.dpsPoseKinds");
             now = Now();
             Check("...nothing said of them any more: strokes, and a mouth on what's in front", Which("Anal") == "" && Which("Finger") == "" && (int)now.GetType().GetProperty("Count", Headless.Any)!.GetValue(now)! == 4);
             h.Get("scene")!.GetType().GetMethod("Over", Headless.Any)!.Invoke(h.Get("scene"), null);
