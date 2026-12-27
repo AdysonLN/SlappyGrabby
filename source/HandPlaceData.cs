@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.IO.Compression;
 using System.Numerics;
@@ -9,7 +10,7 @@ using Ape.Posing;
 namespace GrabbySlappy;
 
 /// <summary>The arm the examples were made for. Reference metres, X outward, Y up, Z forward.
-/// The same guide serves both sides. Each hand keeps its own search and travel history.</summary>
+/// The same guide serves both sides. Each hand has an ArmGuideDriver of its own.</summary>
 internal static class HandPlace {
     internal const float Upper = .2492f, Fore = .2112f, Arm = Upper + Fore;
     internal static readonly Vector3 Shoulder = new(.1177f, 1.2934f, -.0137f);
@@ -25,157 +26,34 @@ internal static class HandPlace {
     internal static ArmGuideGoal Goal(Vector3 wrist, Vector3 fingers, Vector3 palm) =>
         new(wrist + fingers * Grip.X + palm * Grip.Y, fingers, palm);
 
-    /// <summary>One arm in the chest's frame. Only numbers go to the worker. The game keeps advancing
-    /// the arm it drew, even while the next elbow and the path to it are being looked for.</summary>
-    internal sealed class Motion(Worker worker) {
-        private readonly ArmGuideState shown = new();
-        private readonly Search job = new();
-        private readonly float[] target = new float[Joints], middle = new float[Joints];
-        private ArmGuideGoal aimed;
-        private bool known, guided, detour, pending;
-        private int revision;
-        internal ReadOnlySpan<float> Now => shown.Now;
-        internal bool Moving => shown.Moving;
-        internal bool Settled { get; private set; }
-        internal int Sheet { get; private set; } = -1;
-
-        internal void Reset() {
-            revision++;
-            shown.Reset();
-            Sheet = -1;
-            known = guided = Settled = false;
-        }
-
-        internal void From(ReadOnlySpan<float> arm) {
-            Reset();
-            shown.From(arm);
-            known = shown.Settled;
-        }
-
-        internal void Ask(in ArmGuideGoal goal) {
-            if(pending) return;
-            job.Set(revision, goal, known ? Now : default);
-            pending = true;
-            worker.Post(job);
-        }
-
-        // A moving goal can still use the same neighbourhood of the grid. A jump or a reversal can't.
-        private static bool Near(in ArmGuideGoal a, in ArmGuideGoal b) =>
-            Vector3.DistanceSquared(a.Grip, b.Grip) <= Cell * Cell && Vector3.Dot(a.Fingers, b.Fingers) > .9f && Vector3.Dot(a.Palm, b.Palm) > .9f;
-
-        internal static bool Same(in ArmGuideGoal a, in ArmGuideGoal b) =>
-            Vector3.DistanceSquared(a.Grip, b.Grip) < 2.5e-7f && Vector3.Dot(a.Fingers, b.Fingers) > .99999f && Vector3.Dot(a.Palm, b.Palm) > .99999f;
-
-        /// <summary>Draw once, in seconds. APE refits the eased arm to the live grip. The requested wrist stays put.</summary>
-        internal ArmGuideFit Advance(in ArmGuideGoal goal, float dt) {
-            if(pending && job.Stamp == revision && !Near(job.Asked, goal)) revision++;
-            if(pending && job.Ready) {
-                pending = false;
-                if(job.Stamp == revision) {
-                    if(job.Take(goal, Now, target, middle)) (aimed, Sheet, detour, guided) = (job.Asked, job.Sheet, job.Curved, true);
-                    else revision++;   // (don't favour a corner that was refused)
-                }
-            }
-            if(guided && !Near(aimed, goal)) guided = false;
-            // First use: just the blended examples, no corners or swing search. Never promote this to a settled answer.
-            if(!known && !guided && !Guide.Fit(goal, default, 0, true, 0, target, rough: true).Found) return default;
-            Span<float> drawn = stackalloc float[Joints];
-            var frame = Guide.Step(goal, shown, dt, guided || !known ? target : Now, guided && detour ? middle : default, drawn);
-            if(frame.Found) known = true;
-            Settled = frame.Found && guided && !pending && Same(aimed, goal) && shown.Settled;
-            return frame;
-        }
-
-        internal ArmGuideFit Step(in ArmGuideGoal goal, float dt) {
-            var frame = Advance(goal, dt);
-            if(frame.Found && !Settled) Ask(goal);
-            return frame;
-        }
+    /// <summary>An arm a step on, and its next search given to the worker.</summary>
+    internal static ArmGuideFit Step(ArmGuideDriver arm, in ArmGuideGoal goal, float dt) {
+        var frame = arm.Step(goal, dt);
+        if(arm.Request() is { } search) Searches.Post(search);
+        return frame;
     }
 
-    // One slot per arm. From posting until Ready, only the worker writes here. A reset invalidates
-    // the answer without touching the search, which may still be reading the old arm.
-    internal sealed class Search {
-        private readonly float[] start = new float[Joints], candidate = new float[Joints], via = new float[Joints];
-        private readonly ArmGuideState search = new();
-        private ArmGuideFit fit;
-        private int searched;
-        private bool hasStart;
-        private volatile bool ready;
-        internal Search? Next { get; set; }
-        internal int Stamp { get; private set; }
-        internal ArmGuideGoal Asked { get; private set; }
-        internal bool Ready => ready;
-        internal int Sheet { get; private set; }
-        internal bool Curved { get; private set; }
-
-        internal void Set(int revision, in ArmGuideGoal goal, ReadOnlySpan<float> now) {
-            (Asked, Stamp, hasStart) = (goal, revision, !now.IsEmpty);
-            now.CopyTo(start);
-            ready = false;
-        }
-
-        internal void Find() {
-            fit = default;
-            try {
-                if(searched != Stamp) { search.Reset(); searched = Stamp; }
-                var found = Guide.Aim(Asked, search, candidate, hasStart ? start : default);
-                // A crossing needs more than 50 degrees in one joint. Skip the search if even the sum falls short.
-                Curved = found.Found && hasStart && Guide.Apart(start, candidate) >= 50 && Guide.Plan(start, candidate, via, out _);
-                Sheet = search.Sheet;
-                fit = found;
-            } finally { ready = true; }
-        }
-
-        internal bool Take(in ArmGuideGoal goal, ReadOnlySpan<float> now, Span<float> target, Span<float> middle) {
-            if(!fit.Found || hasStart && Guide.Apart(start, now) > 50) return false;
-            if(Asked != goal) {
-                // Don't accept an elbow that puts the live grip deeper into the body.
-                Span<float> live = stackalloc float[Joints];
-                var check = Guide.Refit(goal, candidate, 0, live);
-                if(!check.Found || check.Depth > fit.Depth + .0005f) return false;
-            }
-            candidate.AsSpan().CopyTo(target);
-            if(Curved) via.AsSpan().CopyTo(middle);
-            return true;
-        }
-    }
-
-    /// <summary>One worker for all hands. A batch is detached in one go so the next frame can post while it runs.</summary>
+    /// <summary>One worker for the searches of all hands.</summary>
     internal sealed class Worker {
-        private Search? waiting;
+        private readonly ConcurrentQueue<ArmGuideSearch> waiting = new();
         private readonly AutoResetEvent work = new(false);
-        private int running;
         private bool reported;
 
-        internal void Post(Search job) {
-            Search? first;
-            do {
-                first = Volatile.Read(ref waiting);
-                job.Next = first;
-            } while(Interlocked.CompareExchange(ref waiting, job, first) != first);
-            if(first == null) work.Set();
-        }
-
-        internal void Batch(CancellationToken stopping = default, Action<string, Exception>? failed = null) {
-            var job = Interlocked.Exchange(ref waiting, null);
-            while(job != null && !stopping.IsCancellationRequested) {
-                var rest = job.Next;
-                job.Next = null;
-                try { job.Find(); }
-                catch(Exception ex) when(failed != null) {
-                    if(!reported) { reported = true; failed("placed arms", ex); }
-                }
-                job = rest;
-            }
+        internal void Post(ArmGuideSearch search) {
+            waiting.Enqueue(search);
+            work.Set();
         }
 
         internal void Run(CancellationToken stopping, Action<string, Exception>? failed) {
-            if(Interlocked.Exchange(ref running, 1) != 0) return;
             using var wake = stopping.Register(static signal => ((AutoResetEvent)signal!).Set(), work);
             while(!stopping.IsCancellationRequested) {
                 work.WaitOne();
-                Batch(stopping, failed);
+                while(!stopping.IsCancellationRequested && waiting.TryDequeue(out var search)) {
+                    try { search.Find(); }
+                    catch(Exception ex) when(failed != null) {
+                        if(!reported) { reported = true; failed("placed arms", ex); }
+                    }
+                }
             }
         }
     }
