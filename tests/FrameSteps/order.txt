@@ -162,7 +162,7 @@ UiOn | shots refused | consents.UpdateShotRefused | consents.ClearShotRefusals
 UiOn | group | cumGroup.Update
 UiOn | hole fit | holeFits.Update
 UiOn | dps rates | dpsRates.UpdateRates
-UiOn | hand dps | UpdateHandDps
+UiOn | hand dps | dpsHands.UpdateHandDps
 UiOn | gpose settings | UpdateGposeProfiles
 UiOn | climax | hearts.UpdateClimax
 UiOn | kept cum | keptOwners.UpdateKeptOwners
@@ -216,7 +216,7 @@ UiOn | rp props | () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); props
 UiOn | rp tumble | UpdateRpTumble | RpTumbleClear
 UiOn | leans and tipsy | () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }
 UiOn | passed out | passedOut.Update | passedOut.Clear
-UiOn | sign handles | () => { handleGhost.BeginHandles(); DrawSignGizmos(); DrawDpsHandGizmos(); DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }
+UiOn | sign handles | () => { handleGhost.BeginHandles(); DrawSignGizmos(); handDpsEdit.DrawDpsHandGizmos(); DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }
 UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
 UiOn | prop offers | propOffers.DrawRpOffers
 UiOn | passed out bubble | passedOutBubble.Draw

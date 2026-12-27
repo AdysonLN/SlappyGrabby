@@ -212,6 +212,7 @@
   RpHandForm
   ScreenMood
   ShaftBones
+  ShaftCurve
   ShaftPath
   ShaftRoute
   ShaftsDrawn
@@ -327,6 +328,7 @@
   Dangles
   DpsActors
   DpsBender
+  DpsFingers
   DpsRates
   DpsRecording
   DpsSession
@@ -413,6 +415,7 @@
   HairFile
   HairStrands
   Hand
+  HandDps
   HandHold
   HandleGhost
   HandLife
@@ -687,6 +690,7 @@
   StrapWay
   StringPhysics
   Strings
+  StrokeSettings
   SurfaceLook
   SurfaceSpots
   Sweeps
@@ -763,8 +767,6 @@
   GposeScene.cs
   GposeStance.cs
   HandDemo.cs
-  HandDps.cs
-  HandDpsEdit.cs
   HandHolding.cs
   Hands.cs
   HoldHandsKey.cs
@@ -847,6 +849,7 @@
   DpsWindow
   FaceCaptureWindow
   FightWindow
+  HandDpsEdit
   HiddenNamePlates
   HolePresets
   HoleSeeThrough

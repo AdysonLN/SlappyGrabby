@@ -421,7 +421,7 @@ public sealed partial class Plugin {
         internal bool DpsSections(Settings config) {
             var changed = false;
             // (your hands' strokes - each its own dropdown, green while that hand's going)
-            changed |= plugin.HandDpsSettings(config, Scale);
+            changed |= plugin.handDpsEdit.HandDpsSettings(config, Scale);
             if(dpsResetDone) { dpsResetDone = false; changed = true; }
             // (lit while they're in use: something in your pussy or butthole - or yours in someone's)
             var takingLow = TakingIn(0) || TakingIn(1);
@@ -1332,7 +1332,7 @@ public sealed partial class Plugin {
             var titsNow = titsBusy || TakingIn(DpsTits);
             var mouthNow = TakingIn(2) || plugin.dps.GivingIn(2) || plugin.oral.LickingNow();
             var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
-            changed |= plugin.soundRows.Own(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.climaxes.ClimaxOn || plugin.sequence.SequenceOn, plugin.sequence.SequenceOn || plugin.climaxes.SoloSeqOn, plugin.FingeringAnyNow());
+            changed |= plugin.soundRows.Own(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.climaxes.ClimaxOn || plugin.sequence.SequenceOn, plugin.sequence.SequenceOn || plugin.climaxes.SoloSeqOn, plugin.dpsHands.FingeringAnyNow());
             // (the impacts, moans and mouth sounds: each its own dropdown in here)
             if(LitTreeNode("Plap impact sounds##sndimpacts", takingLow || givingLow)) {
             const string offReceiver = "Impacts sound off the one being entered - their sound, as loud as they set it.\nThe mouth has none.";

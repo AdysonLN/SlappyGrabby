@@ -113,7 +113,7 @@ internal static class Program {
         Check("...with the other: that hand", Planned(On(), null, Left));
         Check("...both cheeks: no hand", !Planned(On(), On(nth: 1), null));
         Check("...and the stroking hand's as it was", Stays && Hand(Left) == null);
-        bool Walks(object press) => !(bool)h.Call("DpsHasHandFor", press)!;
+        bool Walks(object press) => !(bool)h.Call("DpsHasHandFor|dpsHands.DpsHasHandFor", press)!;
         Check("nobody walks over for the stroking hand, nor for both", !Walks(Press(Right, On())) && !Walks(Press(Left, On(), On(nth: 1))) && Walks(Press(Left, On())));
         // (one of their hands held already: the free hand takes the other, whichever button)
         Hands(Hold(Left, "Hand"), stroking);

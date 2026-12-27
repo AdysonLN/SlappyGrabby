@@ -876,16 +876,16 @@ public sealed partial class Plugin {
             var front = plugin.dps.DpsFrontWord(which, partPickBottom);
             ImGui.TextDisabled(which == 2 ? "Mouth on" : DpsLink.Hand(which) ? (which == DpsLeftHand ? "Left hand on" : "Right hand on") : DpsNames[which]);
             // (your hand on a penis: stroked - or tapped, whether it's read as the flaccid one or not)
-            var tapPick = DpsLink.Hand(which) && plugin.HandIsMine(partPickBottom);
-            var tapping = tapPick && plugin.HandMotionOf(which) == 2;
+            var tapPick = DpsLink.Hand(which) && plugin.handDpsEdit.HandIsMine(partPickBottom);
+            var tapping = tapPick && plugin.handDpsEdit.HandMotionOf(which) == 2;
             if(ImGui.Selectable($"{front}##partfront", going == false && !tapping)) {
                 // (picked: stroked - whatever the shaft's read as, flaccid or caged; switched over while going: HandDps sees it)
-                if(tapPick) plugin.SetHandMotion(which, 1);
+                if(tapPick) plugin.handDpsEdit.SetHandMotion(which, 1);
                 if(going != false) plugin.dpsCommands.DpsCommand(which, partPickBottom, false);
                 ImGui.CloseCurrentPopup();
             }
             if(tapPick && ImGui.Selectable("Tapping##parttap", going == false && tapping)) {
-                plugin.SetHandMotion(which, 2);
+                plugin.handDpsEdit.SetHandMotion(which, 2);
                 if(going != false) plugin.dpsCommands.DpsCommand(which, partPickBottom, false);
                 ImGui.CloseCurrentPopup();
             }
@@ -1382,7 +1382,7 @@ public sealed partial class Plugin {
                     var posed = Client.IsGPosing;
                     if(!posed && from != me.Address && on != me.Address) continue;
                     // (fingering her: the hand's the one giving, she's taking - the other way round from a shaft)
-                    var fingers = DpsLink.Hand(which) && plugin.FingeringNow(from, on, which);
+                    var fingers = DpsLink.Hand(which) && plugin.dpsHands.FingeringNow(from, on, which);
                     var giving = fingers ? on == me.Address : from == me.Address;
                     var other = giving ? (fingers ? from : on) : (fingers ? on : from);
                     // (a posed hand: whose hand it is first - the one doing it)

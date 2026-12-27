@@ -27,7 +27,7 @@ internal static class VoiceCases {
         internal static (float Stroke, float Energy)? Going(nint who) => ((IDictionary)h.Get("voices.activity")!)[who] is ITuple now ? ((float)now[0]!, (float)now[1]!) : null;
         internal static int VoicesKept => ((ICollection)h.Get("voices.voices")!).Count;
         internal static void Pace(nint[] who, float pace, double comesAt = double.PositiveInfinity) => h.Call("voices.Pace", who, pace, comesAt);
-        internal static void Strokes(nint who, float rate) => ((IDictionary)h.Get("moanStrokeRates")!)[who] = rate;
+        internal static void Strokes(nint who, float rate) => ((IDictionary)h.Get("moanStrokeRates|dpsHands.moanStrokeRates")!)[who] = rate;
         internal static void CountImpact(nint from, nint on) => h.Call("tally.Impact", from, on);
         internal static bool Waiting => (bool)h.Get("tally.Waiting")!;
         internal static float Wet(nint on, int which) => ((IDictionary)h.Get("dpsSounds.holeWet")!)[(on, which)] is ITuple wet ? (float)wet[0]! : 0;

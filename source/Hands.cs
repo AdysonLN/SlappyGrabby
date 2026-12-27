@@ -1071,7 +1071,7 @@ public sealed partial class Plugin {
             // (fingering her: her pussy's spot - as she has it set up now - nothing of a shaft)
             if(hold.Finger) {
                 hold.Grip.FingerHole = holeSpots.For(hold.Actor, hold.Grip.FingerWhich);
-                if(FingerSpot(hold.Actor, hold.Grip.FingerHole, out var pussyAt, out var pussyIn, out var pussyUp, hold.Grip.FingerWhich)) {
+                if(handPoser.FingerSpot(hold.Actor, hold.Grip.FingerHole, out var pussyAt, out var pussyIn, out var pussyUp, hold.Grip.FingerWhich)) {
                     hold.Part.SurfaceWorld = pussyAt;
                     hold.Part.OutwardWorld = -pussyIn;
                     hold.Part.UpWorld = pussyUp;
@@ -1176,7 +1176,7 @@ public sealed partial class Plugin {
             for(var i = 1; i < points.Count; i++) total += Vector3.Distance(points[i - 1], points[i]);
             if(total < 1e-4f) continue;
             // (on a smooth curve through the joints - the hand glides round the shaft's bend, no kink at each joint)
-            if(ShaftCurveAt(points, hold.Grip.GripT, out var curveAt, out var curveDir)) {
+            if(ShaftCurve.At(points, hold.Grip.GripT, out var curveAt, out var curveDir)) {
                 hold.Grip.GripPointWorld = curveAt;
                 hold.Grip.ShaftDirWorld = curveDir;
             }
@@ -1198,7 +1198,7 @@ public sealed partial class Plugin {
         var total = 0f;
         for(var i = 1; i < points.Count; i++) total += Vector3.Distance(points[i - 1], points[i]);
         if(total < 1e-4f) return;
-        if(ShaftCurveAt(points, hold.Grip.GripT, out var curveAt, out var curveDir)) {
+        if(ShaftCurve.At(points, hold.Grip.GripT, out var curveAt, out var curveDir)) {
             hold.Grip.GripPointWorld = curveAt;
             hold.Grip.ShaftDirWorld = curveDir;
         }

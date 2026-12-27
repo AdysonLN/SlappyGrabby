@@ -79,7 +79,7 @@ public sealed partial class Plugin {
             foreach(var grip in strokeLinks) {
                 if(grip.Holder != actor || grip.Shaft != actor || grip.Chain != link.Chain) continue;
                 if(!Read(pose, BoneIndex(body, pose, Climaxes.Limb(grip.Side).End), out var wrist, out var handTurn) ||
-                   !StrokeShaftNow(actor, grip.Chain, grip.T, out var point, out var direction, out _)) continue;
+                   !handPoser.StrokeShaftNow(actor, grip.Chain, grip.T, out var point, out var direction, out _)) continue;
                 var carried = grip.CarriedPoint(root + Vector3.Transform(wrist * scale, turn), turn * handTurn);
                 var radius = Vector3.Transform(point - root, back) / scale - start;
                 var pull = Vector3.Transform(carried - point, back) / scale;
@@ -111,7 +111,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(actor) || !ObjectAlive(link.Shaft) || LalaGuard(actor) || LalaGuard(link.Shaft)) continue;
             var pose = Pose(actor, out _);
             if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var root, out var turn, out var scale) ||
-               !StrokeShaftNow(link.Shaft, link.Chain, link.T, out var point, out var dir, out _)) continue;
+               !handPoser.StrokeShaftNow(link.Shaft, link.Chain, link.T, out var point, out var dir, out _)) continue;
             var body = HandBody(actor);
             var limb = Climaxes.Limb(link.Side);
             if(!Read(pose, BoneIndex(body, pose, limb.End), out var wrist, out var current)) continue;
