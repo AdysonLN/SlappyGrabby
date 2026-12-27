@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
@@ -14,7 +15,7 @@ namespace GrabbySlappy;
 // as it plays, as far as the shoulder and the wrist stay natural (APE's ElbowSolver). It goes under everything else that poses
 // the arm - the hands, a sign, a toy: those start from it, and it's there again after. Pairs are told the angle.
 public sealed partial class Plugin {
-    internal sealed class FreeArm {
+    private sealed class FreeArm {
         public float Shown;                    // (degrees outward: as drawn)
         public ElbowRoom Room;
         public ArmTurns Left;                  // (the arm as it was left for the others: did they leave it alone too?)
@@ -26,7 +27,10 @@ public sealed partial class Plugin {
     private readonly float[] freeSwing = new float[2];   // (yours, as dragged: radians outward - and your GPose copy's)
     private readonly ConcurrentDictionary<nint, float[]> othersSwing = ByAddress.Shared<float[]>();   // (...of whoever else you've worked on: an actor, someone targeted in GPose)
     private (float Left, float Right) preGposeSwing;     // (yours as you went into GPose: so for your pairs meanwhile, and for you after)
-    private readonly HashSet<nint> freeSwung = new();
+
+    private void GposeSaveElbows() => preGposeSwing = (freeSwing[0], freeSwing[1]);
+    private void GposeGiveElbowsBack() => (freeSwing[0], freeSwing[1]) = preGposeSwing;
+    private void ForgetFreeSwing(nint who) => othersSwing.TryRemove(who, out _);
 
     private nint FreeElbowYou() => (Client.IsGPosing ? GposeSelfCopy() : null)?.Address ?? Objects.LocalPlayer?.Address ?? 0;
 
@@ -68,12 +72,12 @@ public sealed partial class Plugin {
     private void SwingFreeElbows() {
         var you = FreeElbowYou();
         var mouse = FreeElbowMouse(out var held);
-        freeSwung.Clear();
+        using var lent = Spare.Set(out HashSet<nint> freeSwung);
         One(mouse);
         One(you);
         foreach(var who in othersSwing.Keys)
             if(ObjectAlive(who)) One(who);
-            else othersSwing.TryRemove(who, out _);
+            else ForgetFreeSwing(who);
         foreach(var remote in remotes.Values) One(remote.Owner);
         ByAddress.MakeRoom(freeArms, 64);
 
@@ -96,13 +100,13 @@ public sealed partial class Plugin {
         if(!known) freeArms[(who, side)] = free = new FreeArm();
         // (crouched before the hands: from where the crouch has it, the game's under both)
         var crouched = crouching.PosedNow(who);
-        var starts = SpareStarts();
+        using var lentStarts = Spare.Map(out Dictionary<int, hkQsTransformf> starts);
         if(wanted != 0 || free!.Shown != 0) foreach(var index in Subtree(body, pose, arm.Upper)) {
             // (as the game has it: not as it was left last frame, if it hasn't posed it since)
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone != null) starts[index] = *bone = crouched?.Contains(index) == true ? *bone : StartLowered(body, who, index, *bone);
         }
-        var touched = SpareSet();
+        using var lentTouched = Spare.Set(out HashSet<int> touched);
         if(ReadArm(pose, arm, out var turns, out var collar)) {
             const float rad = MathF.PI / 180;
             free!.Shown = ElbowSolver.Follow(arm, turns, wanted / rad, free.Shown, lastDt, out free.Room);
@@ -126,12 +130,18 @@ public sealed partial class Plugin {
             else if(touched.Contains(index) && body.Last.TryGetValue(index, out var had) && had.Valid) body.Last[index] = new Written { Valid = true, Base = had.Base, Result = *bone };
         }
         if(touched.Count > 0) NoteLowered(who, touched);   // (the others start from here - not from the game's)
-        HandBack(starts);
-        HandBack(touched);
+    }
+
+    private void FollowFreeElbows(List<nint> followed) {
+        foreach(var ((who, _), free) in freeArms)
+            if(free.Frame == renderFrame && free.Shown != 0 && !followed.Contains(who)) followed.Add(who);
     }
 
     /// <summary>Swung by hand this frame, before the hands: what comes after starts from there.</summary>
     internal bool SwungFree(nint who, int side, int index) => freeArms.TryGetValue((who, side), out var free) && free.Frame == renderFrame && free.Shown != 0 && Lowered(who, index);
+
+    private unsafe bool FreeArmStillSwung(nint who, int side, int index, Body body, hkaPose* pose) =>
+        SwungFree(who, side, index) && FreeArmLeft(who, side, body, pose, out _);
 
     /// <summary>The arm still as it was left there - the body under it may have moved, nothing else has turned its joints?</summary>
     private unsafe bool FreeArmLeft(nint who, int side, Body body, hkaPose* pose, out FreeArm? free) {

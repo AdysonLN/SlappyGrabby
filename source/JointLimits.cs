@@ -97,7 +97,7 @@ public sealed partial class Plugin {
             // in the reach itself)
             if(scene.Posed.Has(actor, index)) continue;
             // (an elbow swung by hand, the arm left so since: within its own ranges already)
-            if(ArmOrHandSide(name) is var armSide and >= 0 && SwungFree(actor, armSide, index) && FreeArmLeft(actor, armSide, hand, pose, out _)) continue;
+            if(ArmOrHandSide(name) is var armSide and >= 0 && FreeArmStillSwung(actor, armSide, index, hand, pose)) continue;
             var turn = Quaternion.Normalize(new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W));
             var upTurn = Quaternion.Normalize(new Quaternion(up->Rotation.X, up->Rotation.Y, up->Rotation.Z, up->Rotation.W));
             var r = pose->Skeleton->ReferencePose[index].Rotation;
