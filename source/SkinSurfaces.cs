@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace GrabbySlappy;
 
 // The skin as a surface (SkinSurface.cs), for the few characters that need it: built when asked for (the bodies near
-// the mouse, a hold's target, your own), by a second, quiet read of their models in the background, and dropped again
+// the mouse, a hold's target, your own), from their labelled meshes in the background, and dropped again
 // when nothing has asked for it for a while: a character's models hold many more vertices than its kept skin points,
 // and a busy zone has many skins read - so it's decimated (6 mm, the hair 12 mm), and only built for those (one at a
 // time, at most SurfacesKept of others' at once).
@@ -57,38 +57,20 @@ internal static unsafe partial class SkinLibrary {
             if(surfaceJobs[i].Publish()) surfaceJobs.RemoveAt(i);
     }
 
-    // A cached cloud can come back at another address while this runs. Even its points stay untouched until publication.
+    // A cached cloud can come back at another address while this runs. Only the frame can publish the result.
     private sealed class SurfaceJob(SkinDraw draw, SkinCloud cloud, Ape.OutfitInput input) {
-        private readonly Stopwatch clock = Stopwatch.StartNew();
         private Task work = null!;
         private ModPaths.Step step;
         private bool unchanged;
-        private SurfaceMesh? mesh;
-        private int[] surf = [];
-        private SurfacePick? pick;
-        private SurfaceLanding? landing;
+        private SkinCloud.BuiltSurface? built;
         private string note = string.Empty;
 
         internal void Start() => work = Background.Run("skin's surface", _ => {
             var files = FilesOf(input);
             if(files.Revision != draw.Look.Version.Files) return;
-            try {
-                var shadow = new SkinCloud { Signature = cloud.Signature, Race = cloud.Race, RaceFrom = cloud.RaceFrom };
-                foreach(var (name, rest) in cloud.Rest) shadow.Rest[name] = rest;
-                foreach(var (name, parent) in cloud.Parents) shadow.Parents[name] = parent;
-                LoadSkin(shadow, input, [], this);
-                unchanged = files.Still();
-            } finally {
-                foreach(var slot in input.Slots) if(!slot.Model.Hidden) models.Drop(Shown(slot.Model));
-            }
+            (built, note) = BuildSurface(cloud);
+            unchanged = files.Still();
         });
-
-        internal void Build(SkinCloud shadow, List<(SkinVertex?[] Became, List<int>? Triangles, bool Hair)> meshes) {
-            (mesh, surf, note) = BuildSurface(cloud, shadow, meshes, clock);
-            if(mesh == null) return;
-            pick = new(mesh, cloud.BoneNames);
-            landing = new(mesh, cloud);
-        }
 
         internal void CheckCollection() {
             if(step != ModPaths.Step.Later || !work.IsCompleted) return;
@@ -104,16 +86,13 @@ internal static unsafe partial class SkinLibrary {
             cloud.SurfaceBuilding = false;
             if(step == ModPaths.Step.Gone) return true;
             if(work.IsCompletedSuccessfully && !unchanged) { draw.Look.Invalidate(); return true; }
-            if(!work.IsCompletedSuccessfully || mesh == null || pick == null || landing == null) {
+            if(!work.IsCompletedSuccessfully || built == null) {
                 cloud.SurfaceFailedAt = Environment.TickCount64;
                 cloud.SurfaceNote = note;
                 return true;
             }
-            for(var n = 0; n < surf.Length; n++) cloud.Vertices[n].Surf = surf[n];
-            cloud.SurfacePickScratch = pick;
-            cloud.SurfaceLandScratch = landing;
             cloud.SurfaceNote = note;
-            cloud.Surface = mesh;
+            cloud.Built = built;
             return true;
         }
     }
@@ -152,9 +131,7 @@ internal static unsafe partial class SkinLibrary {
 
     /// <summary>Let go of a surface together with the pick's and landing's arrays over it.</summary>
     internal static void DropSurface(SkinCloud cloud, string note) {
-        cloud.Surface = null;
-        cloud.SurfacePickScratch = null;
-        cloud.SurfaceLandScratch = null;
+        cloud.Built = null;
         cloud.SurfaceNote = note;
     }
 
@@ -172,69 +149,76 @@ internal static unsafe partial class SkinLibrary {
         return best;
     }
 
-    /// <summary>
-    /// The surface of a skin (<paramref name="cloud"/>) from a second reading of its models (<paramref name="shadow"/>):
-    /// each drawn mesh's vertices (the skin point each became - none: not skin) and triangles (where all three corners are
-    /// skin), decimated, built. Nothing of the shadow's numbering is kept: bones go by name into the
-    /// real skin's, each surface vertex stands for the real skin's nearest kept point of its kind, and each kept point
-    /// gets the nearest surface vertex of its kind. Published in that order - the points' Surf, the
-    /// surface last; a failure leaves the surface as it was (none). Its summary is logged, and with the pieces that matter
-    /// (each own skin piece of some size, any other big one whose winding disagrees with the file's normals: how D3 is
-    /// checked) it's the surface note.
-    /// </summary>
-    private static (SurfaceMesh? Mesh, int[] Surf, string Note) BuildSurface(SkinCloud cloud, SkinCloud shadow,
-        List<(SkinVertex?[] Became, List<int>? Triangles, bool Hair)> meshes, Stopwatch clock) {
-        var readMs = clock.Elapsed.TotalMilliseconds;
+    // Corners index the drawn view. An incomplete triangle at a part's end can't borrow the next part's corners.
+    private static void AddFaces(SurfaceSource source, SkinCloud.LabelledMesh skin, int[] index) {
+        void Add(ReadOnlySpan<int> corners) {
+            for(var t = 0; t + 2 < corners.Length; t += 3) {
+                int a = corners[t], b = corners[t + 1], c = corners[t + 2];
+                if((uint)a >= (uint)index.Length || (uint)b >= (uint)index.Length || (uint)c >= (uint)index.Length) continue;
+                if(index[a] < 0 || index[b] < 0 || index[c] < 0) continue;
+                source.AddTri(index[a], index[b], index[c]);
+            }
+        }
+
+        var drawn = skin.Mesh.Drawn.Corners.Span;
+        var parts = skin.Mesh.Source.Parts.Span;
+        if(parts.IsEmpty) { Add(drawn); return; }
+        foreach(var part in parts) {
+            if((part.Attributes & ~skin.Attributes) != 0) continue;
+            Add(drawn[..part.Count]);
+            drawn = drawn[part.Count..];
+        }
+    }
+
+    /// <summary>Decimate the labelled meshes and map the kept points both ways. A dropped surface
+    /// leaves the classification and the outfit in the cloud for the next build.</summary>
+    private static (SkinCloud.BuiltSurface? Built, string Note) BuildSurface(SkinCloud cloud) {
+        var clock = Stopwatch.StartNew();
         try {
-            var slotOf = new Dictionary<string, int>(StringComparer.Ordinal);
-            for(var b = 0; b < cloud.BoneNames.Count; b++) slotOf.TryAdd(cloud.BoneNames[b], b);
             var source = new SurfaceSource();
-            var vertices = new List<SkinVertex>();
+            var normals = new List<Vector3>();
             var bones = new ushort[SurfaceSource.Slots];
             var shares = new float[SurfaceSource.Slots];
             var weights = new byte[SurfaceSource.Slots];
-            var armSide = new Dictionary<int, byte>();
-            var hairModels = new HashSet<int>();   // (the hair's meshes, by SkinVertex.Model: decimated coarser)
-            var unposed = 0;                       // (skin the points leave out, with a bone the real skin's points don't use: left out)
-            foreach(var (became, triangles, hair) in meshes) {
-                var index = new int[became.Length];
-                for(var i = 0; i < became.Length; i++) {
-                    index[i] = -1;
-                    if(became[i] is not { } v) continue;
-                    if(hair) hairModels.Add(v.Model);
-                    // (its bones by name in the real skin's list: one not there is left out, the rest share its weight - but
-                    // skin only the surface has is left out whole then: posed by the rest of its bones it would stand where
-                    // no skin is, a finger held straight by the hand's bone)
-                    int slots = 0, main = -1;
-                    float total = 0, most = 0;
-                    var lost = false;
-                    for(var k = 0; k < v.Bones.Length && k < v.Weights.Length && slots < SurfaceSource.Slots; k++) {
-                        if(!(v.Weights[k] > 0)) continue;
-                        if((uint)v.Bones[k] >= (uint)shadow.BoneNames.Count || !slotOf.TryGetValue(shadow.BoneNames[v.Bones[k]], out var slot)) { lost = true; continue; }
+            var armSide = new byte[cloud.BoneNames.Count];
+            for(var b = 0; b < armSide.Length; b++) armSide[b] = ArmOrHandSide(cloud.BoneNames[b]) is var limb and >= 0 ? (byte)limb : (byte)255;
+            var hairModels = new HashSet<int>();
+            var unposed = 0;
+            foreach(var skin in cloud.Meshes) {
+                if(skin.HiddenBody) continue;
+                var bound = skin.Mesh;
+                var index = new int[skin.Labels.Length];
+                Array.Fill(index, -1);
+                for(var i = 0; i < index.Length; i++) {
+                    var label = skin.Labels[i];
+                    if(label.Kind == SkinCloud.Label.Excluded) continue;
+                    if(skin.Hair) hairModels.Add(skin.Model);
+                    var v = bound.Vertices.Span[i];
+                    var influences = bound.Influences.Span.Slice(v.FirstInfluence, v.Count);
+                    var first = bound.Drawn.OriginalVertices.Span[i] * bound.Source.Slots;
+                    // Every point candidate numbered all its bones. A surface-only finger missing even one
+                    // would stand straight out from the hand instead of bending, so leave it out whole.
+                    int slots = 0, main = 0;
+                    var total = 0f;
+                    foreach(var influence in influences) {
+                        var slot = cloud.PointBones[influence.Bone];
+                        if(slot < 0) break;
                         bones[slots] = (ushort)slot;
-                        shares[slots] = v.Weights[k];
-                        total += v.Weights[k];
-                        if(v.Weights[k] > most) { most = v.Weights[k]; main = slot; }
+                        shares[slots] = bound.Source.Weights.Span[first + influence.Slot] / 255f;
+                        total += shares[slots];
+                        if(shares[slots] > shares[main]) main = slots;
                         slots++;
                     }
-                    if(v.SurfaceOnly && lost) { unposed++; continue; }
-                    if(slots == 0) continue;
-                    for(var k = 0; k < slots; k++) weights[k] = (byte)Math.Clamp(MathF.Round(shares[k] / total * 255), 0, 255);
-                    // (the arm or hand it's on, as the rest of the plugin tells it: the shoulder cap and the hands are in now)
-                    if(!armSide.TryGetValue(main, out var side)) armSide[main] = side = ArmOrHandSide(cloud.BoneNames[main]) is var limb and >= 0 ? (byte)limb : (byte)255;
-                    // (skin the points leave out: no kind, no touch zone - it hides what's behind it, it's never the pick)
-                    index[i] = v.SurfaceOnly
-                        ? source.AddVertex(v.Rest, bones.AsSpan(0, slots), weights.AsSpan(0, slots), SurfaceSource.NoKind, 0, side, v.OwnSkin, v.Model, -1)
-                        : source.AddVertex(v.Rest, bones.AsSpan(0, slots), weights.AsSpan(0, slots), (byte)v.Kind, (byte)v.Area, side, v.OwnSkin, v.Model, -1);
-                    vertices.Add(v);
+                    if(slots != influences.Length || slots == 0) { unposed++; continue; }
+                    // Keep the point reader's float rounding before the surface packs the shares into bytes.
+                    var sum = 0f;
+                    for(var k = 0; k < slots; k++) { shares[k] /= total; sum += shares[k]; }
+                    for(var k = 0; k < slots; k++) weights[k] = (byte)Math.Clamp(MathF.Round(shares[k] / sum * 255), 0, 255);
+                    index[i] = source.AddVertex(v.Rest, bones.AsSpan(0, slots), weights.AsSpan(0, slots), label.Kind,
+                        (byte)label.Area, armSide[bones[main]], skin.OwnSkin, skin.Model, -1);
+                    normals.Add(v.Normal);
                 }
-                if(triangles == null) continue;
-                for(var t = 0; t + 2 < triangles.Count; t += 3) {
-                    int a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
-                    if((uint)a >= (uint)index.Length || (uint)b >= (uint)index.Length || (uint)c >= (uint)index.Length) continue;
-                    if(index[a] < 0 || index[b] < 0 || index[c] < 0) continue;
-                    source.AddTri(index[a], index[b], index[c]);
-                }
+                AddFaces(source, skin, index);
             }
             var small = source.Decimate(SurfaceCell, out var taken, model => hairModels.Contains(model) ? SurfaceHairCell : SurfaceCell);
             for(var i = 0; i < small.Rest.Count; i++)
@@ -277,7 +261,7 @@ internal static unsafe partial class SkinLibrary {
                 if(p < 0) continue;
                 size[p]++;
                 if(mesh.OwnSkin[i]) own[p]++;
-                var file = vertices[taken[i]].RestNormal;
+                var file = normals[taken[i]];
                 if(file.LengthSquared() < 1e-8f || mesh.Normal[i] == Vector3.Zero) continue;
                 counted[p]++;
                 if(Vector3.Dot(mesh.Normal[i], file) > 0) agree[p]++;
@@ -307,17 +291,16 @@ internal static unsafe partial class SkinLibrary {
                           $"{source.Tri.Count / 3} triangles; {mesh.Dropped} dropped), {withPoint} of {mesh.Rest.Length} with a point, " +
                           $"{noKind} with no kind (skin the points leave out; {unposed} more left out - a bone the points don't use), {onIt} of {surf.Length} points on it, " +
                           $"{pieces} pieces ({turned} turned over, {sheets} sheets), " +
-                          $"{bytes / 1048576.0:0.00} MB ({bytes} bytes, {bytes / Math.Max(mesh.Rest.Length, 1)} a vertex), the shadow read took " +
-                          $"{clock.Elapsed.TotalMilliseconds:0} ms in all (the surface {clock.Elapsed.TotalMilliseconds - readMs:0} ms of it)";
+                          $"{bytes / 1048576.0:0.00} MB ({bytes} bytes, {bytes / Math.Max(mesh.Rest.Length, 1)} a vertex), built in {clock.Elapsed.TotalMilliseconds:0} ms";
             var lines = new List<string> { summary };
             foreach(var p in shown)
                 lines.Add($"  piece {p}: {size[p]} vertices{(Own(p) ? ", own skin" : string.Empty)}, {(mesh.Sign[p] < 0 ? "turned over" : "as wound")}" +
                           $"{(mesh.Sheet[p] ? ", a sheet" : string.Empty)}, {Agreement(p):0.0}% agree with the file's normals, {models[p].Count} meshes");
             Log.Information($"[skin] {summary}");
-            return (mesh, surf, string.Join("\n", lines));
+            return (new SkinCloud.BuiltSurface(mesh, surf, new(mesh, cloud.BoneNames), new(mesh, cloud)), string.Join("\n", lines));
         } catch(Exception ex) {
             Log.Warning(ex, "[skin] building the surface failed - the skin's points are kept as they are");
-            return (null, [], $"surface: failed ({ex.GetType().Name}: {ex.Message})");
+            return (null, $"surface: failed ({ex.GetType().Name}: {ex.Message})");
         }
     }
 

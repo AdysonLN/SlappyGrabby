@@ -42,8 +42,7 @@ internal static class Hover {
         check("one file worn twice keeps both game paths and both masks", wrong, "three slots, two partials");
 
         wrong = new();
-        var cloud = Headless.New("SkinCloud", ("Race", (ushort)201));
-        h.Call("LoadSkin", cloud, input, Array.CreateInstance(Headless.Kind("BaseHandFile")!, 0), null);
+        var cloud = Load(h, new Ape.BodyReader(_ => null).Open(input));
         if(Of(cloud, "Done") is true) wrong.Add("given out before the frame checked the draw");
         var note = (string)Of(cloud, "Note")!;
         if(!note.Contains("0a1b2c.mdl (as c0201e0436_top.mdl)") || !note.Contains("0a1b2c.mdl (as c0201e0000_glv.mdl)") ||
@@ -76,6 +75,13 @@ internal static class Hover {
         if(Inspect(123, 1) != null) wrong.Add("an old file revision was shown");
         check("body view with measurements off: one decode for two draws of the same outfit", wrong, $"{reader.FilesRead} file");
         Labels(h, glove, check);
+        Surface(h, game, check);
+    }
+
+    private static object Load(Headless h, Ape.Outfit outfit) {
+        var cloud = Headless.New("SkinCloud", ("Outfit", outfit));
+        h.Call("LoadSkin", cloud, Array.CreateInstance(Headless.Kind("BaseHandFile")!, 0));
+        return cloud;
     }
 
     private static object[] Items(object it, string field) => ((System.Collections.IEnumerable)Of(it, field)!).Cast<object>().ToArray();
@@ -96,8 +102,7 @@ internal static class Hover {
         string[] names = ["j_sebo_a", "j_kosi", "j_asi_b_l", "j_asi_a_l", "j_kao", "helper", .. fingers];
         var skeleton = new Ape.SkeletonInput(names, [.. names.Select(_ => -1)], [.. names.Select(_ => new Ape.BoneTransform(default, Quaternion.Identity, Vector3.One))]);
         var input = new Ape.OutfitInput(201, [new(0, skeleton)], [new(2, new("glove", glove))]);
-        var cloud = Headless.New("SkinCloud");
-        h.Call("LoadBoundSkin", cloud, new Ape.BodyReader(_ => file).Open(input));
+        var cloud = Load(h, new Ape.BodyReader(_ => file).Open(input));
 
         var wrong = new List<string>();
         string Label(object label) => ((byte)Of(label, "Kind")!) switch {
@@ -126,18 +131,87 @@ internal static class Hover {
         // The two steps don't commute. Only the earlier one lists the hips.
         wrong = new();
         var pbd = MadeFiles.Races((101, -1, []), (201, 0, [("j_sebo_a", Matrix4x4.CreateTranslation(.01f, 0, 0)),
-            ("j_kosi", Matrix4x4.CreateTranslation(.03f, 0, 0))]), (801, 1, [("j_sebo_a", Matrix4x4.CreateScale(2))]));
+            ("j_kosi", Matrix4x4.CreateTranslation(.08f, 0, 0))]), (801, 1, [("j_sebo_a", Matrix4x4.CreateScale(2))]));
         var body = MadeFiles.Model([], Mesh("coat", [0, .1f, .2f], "j_sebo_a", "j_kosi", "j_asi_b_l"));
         var reader = new Ape.BodyReader(path => path == "coat" ? body : pbd);
         var old = h.Get("raceDeformer");
         try {
             h["raceDeformer"] = Activator.CreateInstance(Headless.Kind("RaceDeformer")!, pbd);
-            cloud = Headless.New("SkinCloud");
-            h.Call("LoadBoundSkin", cloud, reader.Open(new(801, input.Partials, [new(1, new("coat", "c0101e0001_top.mdl"), 101)])));
+            cloud = Load(h, reader.Open(new(801, input.Partials, [new(1, new("coat", "c0101e0001_top.mdl"), 101)])));
             var spots = Items(cloud, "Vertices").Select(p => (((Vector3)Of(p, "Rest")!).X, ((Vector3)Of(p, "WireRest")!).X)).ToArray();
-            if(!spots.SequenceEqual(new[] { (.02f, .01f), (.1f, .1f + .03f), (.2f, .2f) })) wrong.Add(string.Join(" ", spots));
+            if(!spots.SequenceEqual(new[] { (.02f, .01f), (.1f, .1f + .08f), (.2f, .2f) })) wrong.Add(string.Join(" ", spots));
+            Wire.Wave(h);
+            var hold = ((Array)h.Get(Headless.OwnHands)!).GetValue(0)!;
+            Headless.Set(hold, "ClickedCloud", cloud);
+            Headless.Set(hold, "ClickedVertex", 1);
+            using var sent = System.Text.Json.JsonDocument.Parse(Wire.Sent(h, "SendHands"));
+            if(sent.RootElement.GetProperty("d").GetProperty("h")[0].GetProperty("c")[0].GetSingle() != .18f) wrong.Add("click moved on the wire");
+            var nearest = Headless.Kind("Arms")!.GetMethod("SkinNearest", Headless.Any)!;
+            var spot = new Vector3(.182f, 0, 0);
+            if(nearest.Invoke(null, [cloud, spot, -Vector3.UnitZ, true]) is not 1 ||
+               nearest.Invoke(null, [cloud, spot, -Vector3.UnitZ, false]) is not 2) wrong.Add("the arm followed the wrong point");
+            var point = Items(cloud, "Vertices")[1];
+            var drawn = (Vector3)point.GetType().GetMethod("FromWire", Headless.Any)!.Invoke(point, [spot])!;
+            var back = (Vector3)point.GetType().GetMethod("ToWire", Headless.Any)!.Invoke(point, [drawn])!;
+            if(MathF.Abs(drawn.X - .102f) > 1e-6f || Vector3.Distance(back, spot) > 1e-6f) wrong.Add("the arm lost its offset");
+            var anchors = Headless.Kind("KeptAnchors")!;
+            var local = anchors.GetMethod("KeptAnchorOf", Headless.Any)!.Invoke(null, [cloud, 1]);
+            var blob = Headless.New("KeptBlob", ("Anchor", local));
+            var bytes = (byte[])h.Call("KeptSyncBlobBytes", blob, cloud)!;
+            var received = h.Call("KeptSyncAnchor", spot, -Vector3.UnitZ, false, false);
+            if(BitConverter.ToInt16(bytes, 3) != 1800 || anchors.GetMethod("KeptPlace", Headless.Any)!.Invoke(null, [cloud, received, null]) is not 1)
+                wrong.Add("a kept spot moved on the wire");
         } finally { h["raceDeformer"] = old; }
         check("a race change keeps the old spot beside the drawn point", wrong, "two steps, an unlisted bone and an unchanged point");
+    }
+
+    private static void Surface(Headless h, string game, Action<string, IReadOnlyList<string>, string> check) {
+        // The second point is thinned, but still on the surface. The last triangle needs an unnumbered finger.
+        Vector3[] places = [default, new(.008f, 0, 0), new(.064f, 0, 0), new(0, .064f, 0), new(.064f, .064f, 0), new(.1f, .032f, 0)];
+        var file = MadeFiles.Model([], new MadeFiles.Mesh("cloth", places, [.. places.Select(_ => Vector3.UnitZ)],
+            [.. places.Select((_, i) => new[] { (i == 5 ? "j_te_l" : "j_sebo_a", (byte)255) })],
+            [new([0, 1, 3, 1, 2, 3, 2, 4, 3, 2, 5, 4])]));
+        var reader = new Ape.BodyReader(_ => file);
+        var rest = new Ape.BoneTransform(default, Quaternion.Identity, Vector3.One);
+        var cloud = Load(h, reader.Open(new(201, [new(0, new(["j_sebo_a", "j_te_l"], [-1, 0], [rest, rest]))], [new(1, new("cloth", game))])));
+        var wrong = new List<string>();
+        var labels = Of(cloud, "Meshes");
+        var reads = h.Get("skinReads");
+        object? previous = null;
+        for(var pass = 0; pass < 2; pass++) {
+            var result = h.Call("BuildSurface", cloud)!;
+            if(Of(result, "Item1") is not { } built) { wrong.Add($"{Of(result, "Item2")}"); break; }
+            if(Of(cloud, "Surface") != null) wrong.Add("the worker published the surface");
+            Headless.Set(cloud, "Built", built);
+            var mesh = Of(built, "Mesh")!;
+            var pick = Of(built, "Pick")!;
+            var reverse = (int[])Of(built, "PointToSurface")!;
+            var points = (int[])Of(mesh, "Point")!;
+            if(mesh == previous || Of(cloud, "Surface") != mesh || Of(pick, "Mesh") != mesh || Of(Of(built, "Landing")!, "Mesh") != mesh ||
+                points is not [0, 0, 2, 1, 3] || reverse is not [0, 3, 2, 4]) { wrong.Add("surface or point order"); break; }
+            Headless.Set(pick, "Cloud", cloud);
+            Array.Fill((bool[])Of(pick, "Near")!, true);
+            Array.Fill((bool[])Of(pick, "Ok")!, true);
+            Array.Fill((float[])Of(pick, "Depth")!, 1f);
+            var screen = (Vector2[])Of(pick, "Screen")!;
+            var positions = (Vector3[])Of(mesh, "Rest")!;
+            for(var i = 0; i < screen.Length; i++) screen[i] = new Vector2(positions[i].X, positions[i].Y) * 1000;
+            foreach(var (x, y, expected) in new[] { (2, 2, 0), (50, 4, 1), (4, 50, 2), (56, 60, 3), (80, 32, -1) }) {
+                object?[] at = [pick, new Vector2(x, y), 0, null, null, null];
+                var corner = h.Call("SurfaceHitAt", at) is true ? (int)h.Call("SurfaceCorner", pick, at[3], at[4])! : -1;
+                if((corner >= 0 ? points[corner] : -1) != expected) wrong.Add($"pick {x},{y}");
+            }
+            for(var i = 0; i < reverse.Length; i++) {
+                object?[] anchor = [mesh, reverse[i], null, null];
+                if(h.Call("CornerOf", anchor) is not true || !Equals(mesh.GetType().GetMethod("RestAt")!.Invoke(mesh, [anchor[2], anchor[3]]),
+                    Of(Items(cloud, "Vertices")[i], "Rest"))) wrong.Add($"anchor {i}");
+            }
+            h.Call("DropSurface", cloud, "idle");
+            previous = mesh;
+        }
+        if(reader.FilesRead != 1 || !Equals(h.Get("skinReads"), reads) || Of(cloud, "Meshes") != labels || Of(cloud, "Built") != null)
+            wrong.Add("the surface kept its scratch or read the skin again");
+        check("one skin through surface eviction", wrong, "same picks and landing corners twice");
     }
 
     // The same folder as APE's races check. Count the spots somebody could actually pick.
@@ -162,8 +236,7 @@ internal static class Hover {
                         [.. s.Reference.Select(r => new Ape.BoneTransform(new(r[0], r[1], r[2]), new(r[3], r[4], r[5], r[6]), new(r[7], r[8], r[9])))])));
                     var slots = sheet.Models.Select((m, i) => new Ape.ModelSlot(i, m));
                     var outfit = reader.Open(new(sheet.Race, [.. partials], [.. slots]));
-                    var cloud = Headless.New("SkinCloud");
-                    h.Call("LoadBoundSkin", cloud, outfit);
+                    var cloud = Load(h, outfit);
                     var mm = Items(cloud, "Vertices").Select(p => 1000 * Vector3.Distance((Vector3)Of(p, "Rest")!, (Vector3)Of(p, "WireRest")!)).ToArray();
                     var over = mm.Count(d => d > 1);
                     moved += over;

@@ -100,7 +100,7 @@ public sealed partial class Plugin {
         // its spot as kept: on the left breast (picked on the right: its mirror there)
         var leftIndex = hit.V.PartBone.EndsWith("_l", StringComparison.Ordinal) ? hit.V.Index : MirroredVertex(hit.Cloud, hit.V.Index);
         if(leftIndex < 0) return nippleDragging != null;
-        var rest = hit.Cloud.Vertices[leftIndex].Rest;
+        var rest = hit.Cloud.Vertices[leftIndex].WireRest;
         if(hit.Line != null) {
             nippleWheelHover = true;   // (the camera's zoom kept by the leash's wheel code: over their breasts too)
             if(io.MouseWheel == 0) cameraZoom.Keep();

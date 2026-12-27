@@ -74,13 +74,11 @@ internal static unsafe partial class SkinLibrary {
 
     internal static byte[]? ReadModelBytes(string file) => Path.IsPathRooted(file) ? File.ReadAllBytes(file) : Data.GetFile(file)?.Data;
 
-    // (every mesh's triangles: the surface's made of them, a ghost's hands, the lips)
     private static readonly ModelShelf models = new(worn => ReadModelBytes(worn.File) is { } bytes ? MdlReader.Read(bytes, worn.RigidToo, worn.Shown, _ => true) : null, () => Environment.TickCount64);
 
     /// <summary>A model as it's drawn (null: no such file), kept a moment for whoever reads it next. (Not on the game's thread.)</summary>
     internal static MdlReader? ReadModel(string file, Dictionary<string, (uint Attributes, uint Shapes)>? masks = null, bool rigidToo = false) =>
         models.Take(new(file, masks != null && masks.TryGetValue(file, out var shown) ? shown : null, rigidToo));
-    private static WornModel Shown(Ape.ModelInput model) => new(model.File, (model.Attributes, model.Shapes));
 
     private static Ape.Game.CharacterCapture? skinCapture;
     private static Ape.Game.CharacterCapture SkinCapture => skinCapture ??= new(Interface, Data, RawLog);
@@ -308,7 +306,7 @@ internal static unsafe partial class SkinLibrary {
             if(part == Part.Outfit) {
                 // A skin joined while only the copy was in progress. Bind that same input.
                 if(target.Outfit == null) { step = ModPaths.Step.Later; Start(); return false; }
-                back = skins.Back(draw.Actor, target, old => old.Outfit == target.Outfit && old.Collection == target.Collection && old.Race == target.Race);
+                back = skins.Back(draw.Actor, target, old => old.Outfit == target.Outfit && old.Collection == target.Collection);
                 if(back == null) {
                     step = ModPaths.Step.Later;
                     if(hands.Length != 0) part = Part.Hands;
@@ -351,7 +349,7 @@ internal static unsafe partial class SkinLibrary {
                 answer = Ape.OutfitAnswer.Ready(version, target.Outfit);
                 target.Signature = answer.Version.Content.ToString("x16");
                 if(target.IncludeGhostHand) {
-                    races = BaseHandRaces(target.Race, paths.RaceFile);
+                    races = BaseHandRaces(target.Outfit.Race, paths.RaceFile);
                     hands = BaseHandModels(races);
                 }
             }
@@ -359,7 +357,7 @@ internal static unsafe partial class SkinLibrary {
         }
 
         private void Read(SkinCloud cloud, BaseHandFile[] baseHands) {
-            LoadSkin(cloud, cloud.Input!, baseHands);
+            LoadSkin(cloud, baseHands);
             _ = cloud.RestUndo;
             cloud.Slots = new(cloud.BoneNames.Count);
             for(var i = 0; i < cloud.BoneNames.Count; i++) cloud.Slots[cloud.BoneNames[i]] = i;
@@ -369,7 +367,7 @@ internal static unsafe partial class SkinLibrary {
         }
     }
 
-    private static void LoadBoundSkin(SkinCloud cloud, Ape.Outfit outfit) => new SkinBuilder(cloud, outfit).Read();
+    private static void LoadSkin(SkinCloud cloud, BaseHandFile[] baseHands) => new SkinBuilder(cloud, cloud.Outfit!).Read(baseHands);
 
     // Only the worker needs the candidates. The surface keeps their labels, even for points we don't keep.
     private sealed class SkinBuilder(SkinCloud cloud, Ape.Outfit outfit) {
@@ -383,7 +381,7 @@ internal static unsafe partial class SkinLibrary {
         private readonly Dictionary<Ape.BoundSlot, List<HandPoint>>[] hands = [new(), new()];
         private readonly List<string> report = new(), kept = new();
 
-        public void Read() {
+        public void Read(BaseHandFile[] baseHands) {
             cloud.Race = outfit.Race;
             var bones = outfit.Bones.Span;
             for(var i = 0; i < bones.Length; i++) {
@@ -413,14 +411,18 @@ internal static unsafe partial class SkinLibrary {
             kept.Add($"belly bulging by {(cloud.BulgeBone ? BulgeBoneName : "the spine")} ({bulgeWhy})");
             Log.Event("skin", $"{kept[^1]}, Eve's shaft {cloud.EveShaft}");
             for(var side = 0; side < 2; side++) KeepHand(side);
+            if(baseHands.Length > 0) LoadBaseGhostHands(cloud, baseHands, handBones, kept);
             ChooseThighs();
             cloud.Meshes = [.. meshes.Values];
+            cloud.PointBones = boneSlots;
             KeepPoints();
             MeasureAlongShaft(cloud);
             if(cloud.EveShaft) cloud.Fit = FitShaft(cloud);
             cloud.HasTail = cloud.Vertices.Exists(v => v.Kind == ZoneKind.Tail);
             for(var i = 0; i < cloud.Vertices.Count; i++) cloud.Vertices[i].Index = i;
             cloud.RestGrid = MakeRestGrid(cloud);
+            if(cloud.Vertices.Exists(v => v.OldRest is { } old && CubeKey(old, RestGridSize) != CubeKey(v.Rest, RestGridSize)))
+                cloud.WireGrid = MakeRestGrid(cloud, true);
             cloud.Note = $"Drawn as race {cloud.Race:0000} ({cloud.RaceFrom}).\nUsing: {string.Join(", ", kept)}.\n" + string.Join("\n", report);
         }
 
@@ -454,7 +456,7 @@ internal static unsafe partial class SkinLibrary {
                 if(material.Contains(EveShaftMaterial, StringComparison.OrdinalIgnoreCase)) eveMeshes.Add(group);
                 var labels = new SkinCloud.Label[mesh.Vertices.Length];
                 Array.Fill(labels, new SkinCloud.Label(SkinCloud.Label.Excluded, TouchArea.None));
-                var skin = new SkinCloud.LabelledMesh(worn.Slot, mesh, StringComparer.OrdinalIgnoreCase.GetHashCode(group),
+                var skin = new SkinCloud.LabelledMesh(worn.Slot, worn.Input.Attributes, mesh, StringComparer.OrdinalIgnoreCase.GetHashCode(group),
                     IsSkinMaterial(material), IsHairMaterial(material), hiddenBody, labels);
                 meshes.Add(group, skin);
                 vertices += labels.Length;
@@ -680,348 +682,6 @@ internal static unsafe partial class SkinLibrary {
         }
     }
 
-    /// <param name="surfaceFor">A second, quiet read of a skin already read (SkinSurfaceGame.cs RequestSurface): then
-    /// every mesh's triangles are read too, and the surface is built from them for that skin - this one's thrown away.</param>
-    private static void LoadSkin(SkinCloud cloud, Ape.OutfitInput input, BaseHandFile[] baseHands, SurfaceJob? surfaceFor = null) {
-        cloud.Input = input;
-        static string Known(Ape.ModelSlot worn) => worn.Model.GamePath ?? worn.Model.File;
-        var parts = SkinBones();
-        var report = new List<string>();
-        var forSurface = surfaceFor != null;
-        // (for the surface: each drawn mesh's vertices - the skin point each became, none: not skin - its triangles, and
-        // whether it's hair: decimated coarser)
-        var surfaceMeshes = new List<(SkinVertex?[] Became, List<int>? Triangles, bool Hair)>();
-        // per part: each file's vertices for it (only the file with the most is kept - the body, not a piercing)
-        var found = new Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>>();   // by part: each mesh's points
-        var eveMeshes = new HashSet<string>();   // (those with the material of Eve's penis)
-        var groupNames = new Dictionary<string, string>();
-        var handFound = new[] { new Dictionary<Ape.ModelSlot, List<HandPoint>>(), new Dictionary<Ape.ModelSlot, List<HandPoint>>() };
-        var ghostFound = new[] { new Dictionary<Ape.ModelSlot, List<GhostHandMesh>>(), new Dictionary<Ape.ModelSlot, List<GhostHandMesh>>() };
-        // (every piece worn there: what's under another isn't seen - the ghost's hidden behind it as the piece is)
-        var elbows = new[] { new List<GhostHandMesh>(), new List<GhostHandMesh>() };
-        List<GhostHandMesh>[] feet = { new(), new() }, knees = { new(), new() };
-        var handBones = new Dictionary<string, int>();
-        for(var side = 0; side < 2; side++) {
-            var sn = side == 0 ? "l" : "r";
-            handBones[$"j_te_{sn}"] = side;
-            foreach(var f in new[] { "hito", "naka", "kusu", "ko" }) { handBones[$"j_{f}_a_{sn}"] = side; handBones[$"j_{f}_b_{sn}"] = side; handBones[$"iv_{f}_c_{sn}"] = side; }
-            handBones[$"j_oya_a_{sn}"] = side; handBones[$"j_oya_b_{sn}"] = side;
-        }
-        var used = new List<int>();   // (one vertex's bones and weights: the same two lists for all of them)
-        var ws = new List<float>();
-        var boneSlot = new Dictionary<string, int>();
-        int Slot(string bone) {
-            if(boneSlot.TryGetValue(bone, out var slot)) return slot;
-            boneSlot[bone] = cloud.BoneNames.Count;
-            cloud.BoneNames.Add(bone);
-            return cloud.BoneNames.Count - 1;
-        }
-        try {
-            EnsureRaceDeformer();
-            var seen = new HashSet<string>();
-            foreach(var worn in input.Slots) {
-                if(Background.Stopping.IsCancellationRequested) return;   // (unloading waits for us, on the game's thread)
-                if(worn.Model.Hidden) continue;
-                var file = worn.Model.File;
-                var piece = seen.Add(file) ? file : $"{file}#{worn.Slot}";
-                var known = Known(worn);
-                var shortName = Path.GetFileName(file);
-                if(known != file) shortName += $" (as {Path.GetFileName(known)})";
-                var named = RaceDeformer.RaceOf(known);
-                var modelRace = worn.MadeFor;
-                var reshape = ModelReshape(cloud, modelRace);
-                var slot = SlotOf(Path.GetFileName(known));
-                var handModel = slot is "glv" or "top" or "body";
-                var ghostModel = cloud.IncludeGhostHand && handModel;
-                // every bone a vertex is weighted to that the skeleton has (the game blends them all), their weights to one,
-                // and where it is and faces at rest - made for another race: reshaped onto this skeleton first, per bone by its
-                // weights (as the game does). A kept point's, and a vertex only the surface takes; null: none of its bones
-                SkinVertex? Shaped(Vector3 p, Vector3 normal, MdlReader.Slots slots, MdlReader.SlotWeights weights, int n, string[] meshBones) {
-                    var used = new List<int>();
-                    var ws = new List<float>();
-                    for(var k = 0; k < n; k++) {
-                        if(weights[k] <= 0 || slots[k] >= meshBones.Length) continue;
-                        var bone = meshBones[slots[k]];
-                        if(!cloud.Rest.ContainsKey(bone)) continue;
-                        used.Add(Slot(bone));
-                        ws.Add(weights[k]);
-                    }
-                    if(used.Count == 0) return null;
-                    var total = 0f;
-                    foreach(var w in ws) total += w;
-                    for(var k = 0; k < ws.Count; k++) ws[k] /= total;
-                    var pos = p;
-                    var facing = normal;
-                    if(reshape != null) {
-                        pos = Vector3.Zero;
-                        facing = Vector3.Zero;
-                        for(var k = 0; k < used.Count; k++) {
-                            var m = reshape(cloud.BoneNames[used[k]]);
-                            pos += m.Apply(p) * ws[k];
-                            facing += (m.Apply(normal) - m.Apply(Vector3.Zero)) * ws[k];
-                        }
-                        facing = facing.LengthSquared() > 1e-8f ? Vector3.Normalize(facing) : Vector3.Zero;
-                    }
-                    return new SkinVertex { Rest = pos, RestNormal = facing, Bones = used.ToArray(), Weights = ws.ToArray() };
-                }
-                var legModel = cloud.IncludeGhostHand && (slot is "sho" or "dwn" or "top" or "body");
-                MdlReader mdl;
-                try {
-                    if(models.Take(Shown(worn.Model)) is not { } read) { report.Add($"{shortName}: not found ({file})"); continue; }
-                    mdl = read;
-                } catch(Exception ex) {
-                    report.Add($"{shortName}: unreadable ({ex.GetType().Name}: {file})");
-                    if(!forSurface) Log.Warning($"[skin] couldn't read {file}: {ex}");
-                    continue;
-                }
-                // Include mouth materials here only. Other pickers still exclude them.
-                if(!forSurface)
-                    foreach(var mesh in mdl.Meshes)
-                        if(!mesh.Hidden && Array.Exists(mesh.Bones, IsDroolBone))
-                            CollectDroolMesh(cloud, mesh, reshape);
-                int vertices = 0, handCount = 0;
-                // which slot it is: rings, bracelets, earrings... are worn on the body, they aren't its skin;
-                // the hands' skin is in the gloves / hands model (or a body model)
-                // (the low-poly body every character has loaded and never drawn - b0003: its tail isn't one you see)
-                var hiddenBody = System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(known), @"c\d{4}b0003",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-                var counts = new Dictionary<ZoneKind, int>();
-                // (hair: only the hair on the head - to rest a hand on it; eyes, lashes, the inside of the mouth: not skin)
-                var skinMeshes = mdl.Meshes.FindAll(m => !IsEyesOrMouth(m.Material));
-                for(var meshNo = 0; meshNo < skinMeshes.Count; meshNo++) {
-                    var mesh = skinMeshes[meshNo];
-                    if(ghostModel && !hiddenBody && !mesh.Hidden && mesh.Triangles is { Count: > 0 })
-                        for(var side = 0; side < 2; side++)
-                            if(CollectGhostHand(cloud, mesh, handBones, side, reshape) is { } ghost) {
-                                if(!ghostFound[side].TryGetValue(worn, out var meshes)) ghostFound[side][worn] = meshes = new();
-                                meshes.Add(ghost);
-                            }
-                    if(ghostModel && !hiddenBody && !mesh.Hidden && mesh.Triangles is { Count: > 0 })
-                        for(var side = 0; side < 2; side++)
-                            if(CollectGhostElbow(cloud, mesh, side, reshape) is { } band) elbows[side].Add(band);
-                    if(legModel && !mesh.Hidden && mesh.Triangles is { Count: > 0 })
-                        for(var side = 0; side < 2; side++) {
-                            if(CollectGhostLeg(cloud, mesh, side, true, reshape) is { } foot) feet[side].Add(foot);
-                            if(CollectGhostLeg(cloud, mesh, side, false, reshape) is { } knee) knees[side].Add(knee);
-                        }
-                    if(mesh.Hidden) continue;   // (none of it drawn - every piece hidden by an attribute, as partial undress does: not on the body now)
-                    // each mesh on its own (a model can hold the body and an accessory - a chain, a piercing - side by side)
-                    var group = $"{piece}#{meshNo}";
-                    groupNames[group] = $"{Path.GetFileName(file)} mesh {meshNo}{(mesh.Material.Length > 0 ? $" ({Path.GetFileName(mesh.Material)})" : string.Empty)}";
-                    var nails = IsNailMaterial(mesh.Material);
-                    var hairMesh = IsHairMaterial(mesh.Material);
-                    var ownSkin = IsSkinMaterial(mesh.Material);
-                    if(mesh.Material.Contains(EveShaftMaterial, StringComparison.OrdinalIgnoreCase)) eveMeshes.Add(group);
-                    var model = StringComparer.OrdinalIgnoreCase.GetHashCode(group);   // (the piece itself: one mesh of one model - a jacket and the top under it can be one file)
-                    var became = forSurface ? new SkinVertex?[mesh.Vertices.Count] : null;
-                    if(became != null && !hiddenBody) surfaceMeshes.Add((became, mesh.Triangles, hairMesh));   // (the body never drawn: no surface to land on)
-                    // (for the surface: a drawn vertex the points leave out is still skin there - without it the shoulders and
-                    // the wrists were holes the mouse saw through the body, measured 2026-12-20)
-                    SkinVertex? SurfaceOnly(Vector3 p, Vector3 normal, MdlReader.Slots slots, MdlReader.SlotWeights weights, int n) {
-                        var only = Shaped(p, normal, slots, weights, n, mesh.Bones);
-                        if(only != null) { only.SurfaceOnly = true; only.OwnSkin = ownSkin; only.Model = model; }
-                        return only;
-                    }
-                    var vertexNo = -1;
-                    foreach(var (p, normal, slots, weights) in mesh.Vertices) {
-                        vertices++;
-                        vertexNo++;
-                        var n = Math.Min(slots.Length, weights.Length);
-                        // the hands: a point that mostly follows one hand / finger bone, kept in that bone's own space
-                        var top = -1;
-                        for(var k = 0; k < n; k++) if(slots[k] < mesh.Bones.Length && (top < 0 || weights[k] > weights[top])) top = k;
-                        if(handModel && top >= 0 && weights[top] >= 0.5f && handBones.TryGetValue(mesh.Bones[slots[top]], out var handSide) &&
-                            cloud.Rest.ContainsKey(mesh.Bones[slots[top]])) {
-                            // (the surface has the hand's skin as it's drawn, nails too - it closes the wrist)
-                            if(became != null) became[vertexNo] = SurfaceOnly(p, normal, slots, weights, n);
-                            // (nails aren't the finger: a long nail would stop the finger short of the skin)
-                            if(nails) continue;
-                            var hp = HandPointOf(cloud, mesh.Bones, slots, weights, n, mesh.Bones[slots[top]], p, reshape);
-                            if(hp == null || PastFingertip(cloud, hp)) continue;
-                            if(!handFound[handSide].TryGetValue(worn, out var handList)) handFound[handSide][worn] = handList = new();
-                            handList.Add(hp);
-                            handCount++;
-                            continue;
-                        }
-                        // hair: only on the head, as skin to rest a hand on (pubic hair, fur: nothing)
-                        // (on the head: mostly following its bones - one, or a few where a lock's bones meet)
-                        if(hairMesh) {
-                            var onHead = 0f;
-                            for(var k = 0; k < n; k++)
-                                if(weights[k] > 0 && slots[k] < mesh.Bones.Length && HeadBone(mesh.Bones[slots[k]])) onHead += weights[k];
-                            if(top < 0 || onHead < 0.5f) continue;
-                        }
-                        // how much this vertex follows each part: its weights on that part's bones
-                        ZoneKind? kind = null;
-                        var partBone = string.Empty;
-                        float best = 0, sum = 0;
-                        for(var k = 0; k < n; k++) {
-                            if(weights[k] <= 0 || slots[k] >= mesh.Bones.Length) continue;
-                            sum += weights[k];
-                            if(parts.TryGetValue(mesh.Bones[slots[k]], out var partKind) && weights[k] > best) { best = weights[k]; kind = partKind; partBone = mesh.Bones[slots[k]]; }
-                        }
-                        // ears / the tail: only what mostly follows them (not the head's or the hips' skin next to them)
-                        if(kind is ZoneKind.Ears or ZoneKind.Tail && sum > 0 && best / sum < 0.4f) { kind = null; best = 0; }
-                        if(kind == ZoneKind.Tail && hiddenBody) { kind = null; best = 0; }
-                        // the torso (waist, belly, hips, chest): for the arms to stay out of
-                        if(kind == null || best < 0.05f) {
-                            // the torso (for the arms to stay out of) and the rest of the body's skin (arms, legs, neck...):
-                            // by its weights on those bones together (at a joint a point is split between two of them)
-                            float torsoWeight = 0, touchWeight = 0, topTouch = 0;
-                            var touchBone = string.Empty;
-                            for(var k = 0; k < n; k++) {
-                                if(weights[k] <= 0 || slots[k] >= mesh.Bones.Length) continue;
-                                var bone = mesh.Bones[slots[k]];
-                                if(TorsoBones.Contains(bone)) torsoWeight += weights[k];
-                                if(TouchBone(bone)) {
-                                    touchWeight += weights[k];
-                                    if(weights[k] > topTouch) { topTouch = weights[k]; touchBone = bone; }
-                                }
-                            }
-                            if(sum > 0 && torsoWeight / sum >= 0.5f) { kind = ZoneKind.Body; best = 1; }
-                            else if(sum > 0 && touchWeight / sum >= 0.5f) { kind = ZoneKind.Skin; best = 1; partBone = touchBone; }
-                        }
-                        if(kind == null || best < 0.05f || sum <= 0) {
-                            // (not a point - mostly a twist / helper bone's, n_hkata, n_hhiji, n_hte - but drawn: the surface's)
-                            if(became != null) became[vertexNo] = SurfaceOnly(p, normal, slots, weights, n);
-                            continue;
-                        }
-                        if(Shaped(p, normal, slots, weights, n, mesh.Bones) is not { } skinVertex) continue;
-                        var facing = skinVertex.RestNormal;
-                        if(!found.TryGetValue(kind.Value, out var byFile)) found[kind.Value] = byFile = new();
-                        if(!byFile.TryGetValue(group, out var list)) byFile[group] = list = new();
-                        // (skin to rest a hand on: which touch zone it's in - by the bone it follows most)
-                        var area = kind is ZoneKind.Body or ZoneKind.Skin && top >= 0
-                            ? AreaOf(mesh.Bones[slots[top]], facing.LengthSquared() > 1e-8f ? facing : normal, hairMesh) : TouchArea.None;
-                        skinVertex.Kind = kind.Value; skinVertex.PartBone = partBone; skinVertex.Area = area; skinVertex.OwnSkin = ownSkin; skinVertex.Model = model;
-                        list.Add(skinVertex);
-                        if(became != null) became[vertexNo] = skinVertex;
-                        counts[kind.Value] = counts.GetValueOrDefault(kind.Value) + 1;
-                    }
-                }
-                var parts2 = new List<string>();
-                foreach(var (k, c) in counts) parts2.Add($"{k} {c}");
-                if(handCount > 0) parts2.Add($"Hands {handCount}");
-                report.Add($"{shortName} (v{mdl.Version & 0xFF}, race {modelRace:0000}{(named == 0 ? " (guessed)" : string.Empty)}{(reshape != null ? $" -> {cloud.Race:0000}" : string.Empty)}): {mdl.Meshes.Count} meshes, {vertices} verts (drawn: {mdl.Meshes.Sum(m => m.Vertices.Count)} of {mdl.Meshes.Sum(m => m.Total)}; attributes {worn.Model.Attributes:x}, shapes {worn.Model.Shapes:x}){(parts2.Count > 0 ? ", " + string.Join(", ", parts2) : string.Empty)}");
-                // (the second read, for the surface: quiet - its one line comes with the surface)
-                if(!forSurface) Log.Trace("skin", $"{Path.GetFileName(file)}: {report[^1]}");
-            }
-            var kept = new List<string>();
-            cloud.EveShaft = EveShaftWorn(found.GetValueOrDefault(ZoneKind.Penis), eveMeshes);
-            cloud.BulgeBone = BulgeBoneWorn(cloud, found, out var bulgeWhy);
-            kept.Add($"belly bulging by {(cloud.BulgeBone ? BulgeBoneName : "the spine")} ({bulgeWhy})");
-            Log.Event("skin", $"{kept[^1]}, Eve's shaft {cloud.EveShaft}");
-            for(var side = 0; side < 2; side++) {
-                var visibleHand = ghostFound[side]
-                    .Where(entry => handFound[side].TryGetValue(entry.Key, out var points) &&
-                        CompleteHand(points, side) && entry.Value.Sum(mesh => mesh.Indices.Length) <= 27_000)
-                    .OrderByDescending(entry => SlotOf(Path.GetFileName(Known(entry.Key))) == "glv")
-                    .ThenByDescending(entry => handFound[side][entry.Key].Count)
-                    .FirstOrDefault();
-                if(visibleHand.Value != null) cloud.GhostHand[side] = visibleHand.Value.ToArray();
-                if(elbows[side].Sum(mesh => mesh.Indices.Length) <= 27_000) cloud.GhostElbow[side] = elbows[side].ToArray();
-                if(feet[side].Sum(mesh => mesh.Indices.Length) <= 60_000) cloud.GhostFoot[side] = feet[side].ToArray();
-                if(knees[side].Sum(mesh => mesh.Indices.Length) <= 27_000) cloud.GhostKnee[side] = knees[side].ToArray();
-
-                if(handFound[side].Count == 0) continue;
-                var (best, chosen) = handFound[side].MaxBy(entry => entry.Value.Count);
-                var bestFile = best.Model.File;
-                // only a real hand: plenty of points, on the palm and on at least three fingers (a cuff or a bit of
-                // sleeve weighted to the wrist isn't one)
-                var fingersCovered = new HashSet<string>();
-                var onPalm = 0;
-                foreach(var hp in chosen) {
-                    if(hp.Top.StartsWith("j_te_", StringComparison.Ordinal)) onPalm++;
-                    else fingersCovered.Add(hp.Top.Split('_')[1]);
-                }
-                var sideName = side == 0 ? "left" : "right";
-                // (gloves are low on points: fewer will do there)
-                var glove = SlotOf(Path.GetFileName(Known(best))) == "glv";
-                if(chosen.Count < (glove ? 80 : 300) || onPalm < (glove ? 10 : 40) || fingersCovered.Count < 3) {
-                    kept.Add($"no {sideName} hand (best: {Path.GetFileName(bestFile)}, {chosen.Count} pts, {onPalm} on the palm, {fingersCovered.Count} fingers - not a hand)");
-                    continue;
-                }
-                var step = Math.Max(1f, chosen.Count / 600f);
-                for(var f = 0f; f < chosen.Count; f += step) cloud.Hand[side].Add(chosen[(int)f]);
-                kept.Add($"{sideName} hand from {Path.GetFileName(bestFile)}");
-            }
-            if(baseHands.Length > 0) LoadBaseGhostHands(cloud, baseHands, handBones, kept);
-            // the thighs come from one model (the one covering them most - stockings, say); what the others have of them
-            // is still skin to rest a hand on
-            if(found.TryGetValue(ZoneKind.Thighs, out var thighFiles) && thighFiles.Count > 1) {
-                string? thighBest = null;
-                var thighCover = new Dictionary<string, int>();
-                foreach(var (file, list) in thighFiles) { thighCover[file] = Coverage(list); if(thighBest == null || thighCover[file] > thighCover[thighBest]) thighBest = file; }
-                if(!found.TryGetValue(ZoneKind.Skin, out var skinFiles)) found[ZoneKind.Skin] = skinFiles = new();
-                foreach(var (file, list) in thighFiles) {
-                    if(file == thighBest) continue;
-                    var moved = new List<SkinVertex>();
-                    foreach(var v in list) { v.Kind = ZoneKind.Skin; moved.Add(v); }
-                    skinFiles[file + "#thighs"] = moved;
-                    groupNames[file + "#thighs"] = groupNames.GetValueOrDefault(file, file) + " (thighs)";
-                }
-                foreach(var file in new List<string>(thighFiles.Keys)) if(file != thighBest) thighFiles.Remove(file);
-            }
-            var onePiece = new Dictionary<int, int[]>();   // (each piece's [piece], shared by all the cubes only it is in)
-            foreach(var (kind, byFile) in found) {
-                // (what's worn over the body, from every model - not hair, ears, a tail or a penis: they aren't worn over it)
-                if(kind is not (ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Penis or ZoneKind.Balls))
-                    foreach(var list in byFile.Values)
-                        foreach(var v in list) {
-                            if(v.OwnSkin || v.Area == TouchArea.Hair) continue;
-                            var cube = CubeKey(v.Rest, 0.01f);
-                            if(!cloud.Worn.TryGetValue(cube, out var pieces)) cloud.Worn[cube] = onePiece.TryGetValue(v.Model, out var one) ? one : onePiece[v.Model] = [v.Model];
-                            else if(Array.IndexOf(pieces, v.Model) < 0) cloud.Worn[cube] = [.. pieces, v.Model];
-                        }
-                // the model that covers the most of that part (by area: a detailed chain / piercing has lots of points
-                // but covers little - the body covers it all)
-                var cover = new Dictionary<string, int>();
-                foreach(var (file, list) in byFile) cover[file] = Coverage(list);
-                string? bestFile = null;
-                foreach(var file in byFile.Keys) if(bestFile == null || cover[file] > cover[bestFile]) bestFile = file;
-                var chosen = byFile[bestFile!];
-                // the penis can be split over several models (shaft, head, skin...): all of them covering a real piece;
-                // the rest of the body's skin is over several (arms in the top / gloves, legs in the trousers...): all of
-                // those covering more than a hand's area
-                if(kind is ZoneKind.Penis or ZoneKind.Skin or ZoneKind.Body) {
-                    var merged = new List<SkinVertex>(chosen);
-                    var from = new List<string> { groupNames.GetValueOrDefault(bestFile!, bestFile!) };
-                    foreach(var (file, list) in byFile)
-                        if(file != bestFile && (kind == ZoneKind.Penis ? cover[file] >= cover[bestFile!] / 4 : cover[file] >= 40)) {
-                            merged.AddRange(list);
-                            from.Add(groupNames.GetValueOrDefault(file, file));
-                        }
-                    chosen = merged;
-                    bestFile = string.Join(" + ", from);
-                }
-                // thin out (drawing / searching every vertex isn't needed); the body's skin evenly by area (one point per
-                // small cube - a dense mesh in one place mustn't leave another bare)
-                if(kind is ZoneKind.Skin or ZoneKind.Body) {
-                    var taken = new HashSet<(int, int, int)>();
-                    const float cube = 0.012f;
-                    foreach(var v in chosen)
-                        if(taken.Add(((int)MathF.Floor(v.Rest.X / cube), (int)MathF.Floor(v.Rest.Y / cube), (int)MathF.Floor(v.Rest.Z / cube))))
-                            cloud.Vertices.Add(v);
-                } else {
-                    var step = Math.Max(1f, (float)chosen.Count / MaxPointsPerPart);
-                    for(var f = 0f; f < chosen.Count; f += step) cloud.Vertices.Add(chosen[(int)f]);
-                }
-                kept.Add($"{kind} from {(kind is ZoneKind.Penis or ZoneKind.Skin or ZoneKind.Body ? bestFile : groupNames.GetValueOrDefault(bestFile!, bestFile!))}");
-            }
-            MeasureAlongShaft(cloud);
-            if(cloud.EveShaft) cloud.Fit = FitShaft(cloud);
-            cloud.HasTail = cloud.Vertices.Exists(v => v.Kind == ZoneKind.Tail);
-            for(var i = 0; i < cloud.Vertices.Count; i++) cloud.Vertices[i].Index = i;
-            cloud.RestGrid = MakeRestGrid(cloud);
-            cloud.Note = $"Drawn as race {cloud.Race:0000} ({cloud.RaceFrom}).\nUsing: {(kept.Count > 0 ? string.Join(", ", kept) : "nothing")}.\n" + string.Join("\n", report);
-            // (the second read: its surface, for the skin it was read for - its own failure caught inside)
-            surfaceFor?.Build(cloud, surfaceMeshes);
-        } catch(Exception ex) {
-            Log.Warning(ex, "Reading the skin failed.");
-            cloud.Note = $"Reading the skin failed: {ex.Message}\n" + string.Join("\n", report);
-        }
-    }
-
     private static readonly System.Text.RegularExpressions.Regex SlotInName = new(@"_([a-z]{3})(?:_[^.]*)?\.mdl$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     /// <summary>The equipment slot a model file is for, from its name (c0201e0436_glv.mdl: "glv"); "body" for a body
@@ -1131,10 +791,10 @@ internal static unsafe partial class SkinLibrary {
     internal const float RestGridSize = 0.025f;   // (m: the furthest anything's looked for round a spot - the 27 cubes round it hold it all)
 
     /// <summary>The points by RestGridSize cube at rest (made once, with them).</summary>
-    internal static Dictionary<long, List<int>> MakeRestGrid(SkinCloud cloud) {
+    private static Dictionary<long, List<int>> MakeRestGrid(SkinCloud cloud, bool wire = false) {
         var grid = new Dictionary<long, List<int>>(cloud.Vertices.Count / 4);
         for(var i = 0; i < cloud.Vertices.Count; i++) {
-            var key = CubeKey(cloud.Vertices[i].Rest, RestGridSize);
+            var key = CubeKey(cloud.Vertices[i].RestAt(wire), RestGridSize);
             if(!grid.TryGetValue(key, out var cube)) grid[key] = cube = new List<int>();
             cube.Add(i);
         }
@@ -1142,8 +802,9 @@ internal static unsafe partial class SkinLibrary {
     }
 
     /// <summary>The points in the 27 RestGridSize cubes round a spot at rest (all within RestGridSize of it among them).</summary>
-    internal static IEnumerable<int> RestNear(SkinCloud cloud, Vector3 rest) {
-        if(cloud.RestGrid is not { } grid) yield break;
+    internal static IEnumerable<int> RestNear(SkinCloud cloud, Vector3 rest, bool wire = false) {
+        var grid = wire ? cloud.WireGrid ?? cloud.RestGrid : cloud.RestGrid;
+        if(grid == null) yield break;
         var (x, y, z) = ((long)MathF.Floor(rest.X / RestGridSize), (long)MathF.Floor(rest.Y / RestGridSize), (long)MathF.Floor(rest.Z / RestGridSize));
         for(var dx = -1; dx <= 1; dx++)
             for(var dy = -1; dy <= 1; dy++)

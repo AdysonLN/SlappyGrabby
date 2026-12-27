@@ -85,7 +85,7 @@ public sealed partial class Plugin {
         if(pick is not { } hit) return spotDragging != null;
         if(pressed) spotDragging = hit.Line;
         if(spotDragging == hit.Line) {
-            hit.Line.SpotRest = hit.V.Rest;   // (dragged: the clip follows the dot)
+            hit.Line.SpotRest = hit.V.WireRest;   // (dragged: the clip follows the dot)
             hit.Line.Crotch = false;
         }
         if(GameGui.WorldToScreen(hit.World, out var dot)) {

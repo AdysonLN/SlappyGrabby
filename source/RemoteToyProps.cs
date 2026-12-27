@@ -419,7 +419,7 @@ internal sealed class ToysOnBodies(ToyPlaces places, ToyStands stands, SkinNow s
                 var best = float.MinValue;
                 var rest = Vector3.Zero;
                 foreach(var v in cloud.Vertices)
-                    if(v.Kind == ZoneKind.Breasts && v.PartBone.EndsWith("_l", StringComparison.Ordinal) && v.Rest.Z > best) { best = v.Rest.Z; rest = v.Rest; }
+                    if(v.Kind == ZoneKind.Breasts && v.PartBone.EndsWith("_l", StringComparison.Ordinal) && v.Rest.Z > best) { best = v.Rest.Z; rest = v.WireRest; }
                 ByAddress.MakeRoom(toyNippleRest, 128, actor);
                 toyNippleRest[actor] = known = (cloud, rest);
             }

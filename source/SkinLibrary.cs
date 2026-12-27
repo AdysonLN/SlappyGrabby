@@ -216,7 +216,7 @@ internal static unsafe partial class SkinLibrary {
     internal static void RequestSkin(nint actor, bool ghostHand = false) =>
         looks.Ask(actor, ghostHand ? WornLooks.Need.Skin | WornLooks.Need.Ghost : WornLooks.Need.Skin);
 
-    /// <summary>The skeleton's rest pose here, the models in the background.</summary>
+    /// <summary>Copy the draw here. Its partials and models are bound together on the worker.</summary>
     private static unsafe void BeginReading(nint actor, SkinCloud cloud) {
         try {
             var obj = ObjectAt(actor);
@@ -232,24 +232,13 @@ internal static unsafe partial class SkinLibrary {
                 draw = looks.Look(actor, snapshot?.Signature ?? 0);   // (it may have waited for its turn)
             }
             cloud.Signature = draw.Worn;
-            var pose = Pose(actor, out _);
-            if(pose != null) {
-                var bones = Skeletons.Of(pose).Rest;
-                foreach(var bone in bones) {
-                    if(bone.Name.Length == 0) continue;
-                    cloud.Rest[bone.Name] = bone.Model;
-                    if(bone.Parent >= 0) cloud.Parents[bone.Name] = bones[bone.Parent].Name;
-                }
-                // (and the other skeletons' bones: the ears in the face's, the tail in its own)
-                AddOtherSkeletons(actor, cloud.Rest, cloud.Parents);
-                cloud.Race = DrawnRace(actor, out var raceFrom);
-                cloud.RaceFrom = raceFrom;
-            }
-            if(pose == null || draw.Version.Draw == 0) {
-                cloud.Note = $"Nothing to read: {snapshot?.Slots.Length ?? 0} models, skeleton {(pose == null ? "missing" : "ok")}.";
+            if(draw.Version.Draw == 0) {
+                cloud.Note = "Nothing to read: missing models or skeleton.";
                 skins.Finish(actor, cloud, true);
                 return;
             }
+            _ = DrawnRace(actor, out var raceFrom);
+            cloud.RaceFrom = raceFrom;
             if(joining) {
                 measuringOutfit!.Include(cloud);
                 measuringOutfit = null;

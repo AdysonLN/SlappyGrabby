@@ -628,7 +628,7 @@ public sealed partial class Plugin {
                 if(hold.Stroking && hold.Grip.PatMode != 0) text.Append(",\"pk\":").Append(hold.Grip.PatMode);
                 if(hold.Grip.PatTurn != Vector3.Zero) text.Append(",\"pt\":[").Append(F(MathF.Round(hold.Grip.PatTurn.X))).Append(',').Append(F(MathF.Round(hold.Grip.PatTurn.Y))).Append(',').Append(F(MathF.Round(hold.Grip.PatTurn.Z))).Append(']');
                 if(hold.Spot.ClickedVertex >= 0 && hold.Spot.ClickedCloud is { } cloud && hold.Spot.ClickedVertex < cloud.Vertices.Count) {
-                    var rest = cloud.Vertices[hold.Spot.ClickedVertex].Rest;
+                    var rest = cloud.Vertices[hold.Spot.ClickedVertex].WireRest;
                     text.Append(",\"c\":[").Append(F(rest.X)).Append(',').Append(F(rest.Y)).Append(',').Append(F(rest.Z)).Append(']');
                 }
                 ArmSync.Write(text, hold);
@@ -1178,7 +1178,7 @@ public sealed partial class Plugin {
                         if(kind == ZoneKind.Skin ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind) continue;
                         if(lalaSkin && (LalaOff(v.Kind) || v.Area == TouchArea.Hips)) continue;
                         if(sideOfPart >= 0 && !v.PartBone.EndsWith(sideOfPart == 0 ? "_l" : "_r", StringComparison.Ordinal)) continue;
-                        var dist = Vector3.DistanceSquared(v.Rest, rest);
+                        var dist = Vector3.DistanceSquared(v.WireRest, rest);
                         if(dist < bestDistance) { bestDistance = dist; best = v.Index; }
                     }
                     if(best >= 0) {

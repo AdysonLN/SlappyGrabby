@@ -10,6 +10,10 @@ internal sealed partial class SkinVertex {
     public Vector3 Rest;          // rest pose position (model space)
     internal Vector3? OldRest;    // a pair or a saved spot still knows the point before the race steps were corrected
     internal Vector3 WireRest => OldRest ?? Rest;
+    internal Vector3 RestAt(bool wire) => wire ? WireRest : Rest;
+    // A told arm can land between points. Keep its offset from the point it follows.
+    internal Vector3 ToWire(Vector3 spot) => OldRest is { } old ? spot + (old - Rest) : spot;
+    internal Vector3 FromWire(Vector3 spot) => OldRest is { } old ? spot + (Rest - old) : spot;
     public Vector3 RestNormal;    // the surface's facing there (out of the skin)
     public int[] Bones = null!;   // into SkinCloud.BoneNames
     public float[] Weights = null!;
@@ -18,13 +22,10 @@ internal sealed partial class SkinVertex {
     public int Chain = -1;        // penis: which chain (erect / flaccid)
     public string PartBone = string.Empty;   // the part bone it follows most (its side: _l / _r)
     public int Index = -1;                   // its place in its cloud's list (-1: not kept - thinned out)
-    public int Surf = -1;                    // kept: its vertex of the cloud's surface (SkinCloud.Surface), -1 none
     public TouchArea Area;                   // skin a hand rests on: which of the touch zones it's in (None: not one)
     public int MainBone = -1;                // the patch of skin it's in (into SkinCloud.Patches) - set with them
     public bool OwnSkin;                     // the body's or face's own skin (its skin material) - not something worn over it
     public int Model;                        // which piece it's from - one mesh of one model file (worn: the same piece again, or not)
-    public bool SurfaceOnly;                 // (the surface's read only: skin the points leave out - the shoulder cap, elbow, hands -
-                                             // only Rest, RestNormal, Bones, Weights, OwnSkin, Model set; never a point)
 }
 
 /// <summary>The zones a hand just rests on (the skin's other parts can't be grabbed at all).</summary>
@@ -59,8 +60,9 @@ internal sealed partial class SkinCloud : KeptSkin {
     internal readonly record struct Label(byte Kind, TouchArea Area) {
         internal const byte Excluded = 254;
     }
-    internal sealed record LabelledMesh(int Slot, Ape.BoundMesh Mesh, int Model, bool OwnSkin, bool Hair, bool HiddenBody, Label[] Labels);
+    internal sealed record LabelledMesh(int Slot, uint Attributes, Ape.BoundMesh Mesh, int Model, bool OwnSkin, bool Hair, bool HiddenBody, Label[] Labels);
     internal LabelledMesh[] Meshes = [];
+    internal int[] PointBones = [];   // outfit bone to BoneNames, -1 if no point candidate used it
 
     public readonly DroolSurface Lip = new(), Tongue = new();
     public readonly List<string> BoneNames = new();
@@ -73,6 +75,7 @@ internal sealed partial class SkinCloud : KeptSkin {
     public readonly Dictionary<long, int[]> Worn = new();
     // (Vertices by RestGridSize cube at rest - made with them, so a look round a spot is a few cubes' points)
     public Dictionary<long, List<int>>? RestGrid;
+    internal Dictionary<long, List<int>>? WireGrid;   // only when the old spots fall in different cubes
     public Ape.OutfitInput? Input;   // (as read, including the game path and masks of each slot)
     public Ape.Outfit? Outfit;
     public WornLooks.Generation? Draw;
@@ -119,12 +122,10 @@ internal sealed partial class SkinCloud : KeptSkin {
     public Dictionary<string, int>? Slots;    // (each of BoneNames' place in it, for ShotHits)
     public readonly float[] PalmDepth = { -1, -1 };
     public readonly int[] WristPoint = { -2, -2 };   // (by side: the point at the wrist, into Vertices - -1: none, -2: not looked for yet)
-    // the skin as a surface of triangles (SkinSurfaceGame.cs): built when asked for (RequestSurface), dropped again
-    // when not asked for a while - null: none now. Published last, after the kept points' Surf: read those only while it
-    // isn't null
-    public volatile SurfaceMesh? Surface;
-    public SurfacePick? SurfacePickScratch;            // (the mouse's look over that surface: the pick's own arrays, UI side only)
-    public SurfaceLanding? SurfaceLandScratch;         // (a hand landing on that surface: its own arrays, the bone update only)
+    // A landing keeps its own mesh and point map even if the UI drops the surface meanwhile.
+    internal sealed record BuiltSurface(SurfaceMesh Mesh, int[] PointToSurface, SurfacePick Pick, SurfaceLanding Landing);
+    internal volatile BuiltSurface? Built;
+    internal SurfaceMesh? Surface => Built?.Mesh;
     public string SurfaceNote = string.Empty;          // (its summary and pieces, for the dev window)
     public long SurfaceUsedAt;                         // (ms: last asked for)
     public long SurfaceFailedAt = long.MinValue / 2;   // (ms: its last build failed then - not tried again for a while)

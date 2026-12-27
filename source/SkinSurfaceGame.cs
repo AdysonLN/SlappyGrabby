@@ -254,7 +254,7 @@ public sealed partial class Plugin {
             // (all this one could have is behind the skin found under the cursor already: not it, nor the ones after it)
             if(front > bestDepth) break;
             pickBodiesSeen++;
-            var pick = cloud.SurfacePickScratch;
+            var pick = cloud.Built?.Pick;
             if(pick == null || pick.Mesh != surface) continue;
             // (your own arm and hand that's reaching or resting somewhere, or slapping: Interaction.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
@@ -400,7 +400,7 @@ public sealed partial class Plugin {
         var pose = Pose(actor, out _);
         if(pose != null && Root(actor, out var at, out var turn, out var scale) && skinNow.SkinPointNow(BodyFor(actor), pose, cloud, cloud.Vertices[vertex], out var model, out _))
             vertexWorld = at + Vector3.Transform(model * scale, turn);
-        if(hit.Mesh != null && cloud.SurfacePickScratch is { } pick && pick.Mesh == hit.Mesh) {
+        if(hit.Mesh != null && cloud.Built?.Pick is { } pick && pick.Mesh == hit.Mesh) {
             var corners = hit.Mesh.Tri;
             hitWorld = pick.World[corners[hit.Tri * 3]] * hit.Bary.X + pick.World[corners[hit.Tri * 3 + 1]] * hit.Bary.Y + pick.World[corners[hit.Tri * 3 + 2]] * hit.Bary.Z;
         }
@@ -585,8 +585,8 @@ public sealed partial class Plugin {
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
         var body = BodyFor(hold.Actor);
-        var scratch = cloud.SurfaceLandScratch;
-        if(scratch == null || scratch.Mesh != mesh) return false;
+        if(cloud.Built is not { } built || built.Mesh != mesh) return false;
+        var scratch = built.Landing;
         var ownArm = SurfaceOwnArm(hold);
         var offArm = ownArm >= 0 ? scratch.OffArm[ownArm] : null;
         bool Takes(int v) => SurfaceTakes(mesh, kind, ownArm, v);
@@ -607,7 +607,7 @@ public sealed partial class Plugin {
         } else if(HitFor(hold.Spot.ClickedHit, mesh, clicked)) {
             (tri, bary, side) = (hold.Spot.ClickedHit.Tri, hold.Spot.ClickedHit.Bary, hold.Spot.ClickedHit.Side);
             how = "the spot clicked";
-        } else if(clicked >= 0 && CornerOf(mesh, cloud.Vertices[clicked].Surf, out tri, out bary)) how = "the clicked point's surface vertex";
+        } else if(clicked >= 0 && CornerOf(mesh, built.PointToSurface[clicked], out tri, out bary)) how = "the clicked point's surface vertex";
         else {
             using(Time("landing: nearest"))
                 if(!SurfaceClosest(skinNow, scratch, body, pose, cloud, spot, shoulder, Takes, out tri, out bary)) return false;
