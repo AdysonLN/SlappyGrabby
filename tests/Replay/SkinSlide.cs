@@ -17,7 +17,6 @@ internal sealed class SkinSlide : Replay {
         var h = Headless.Start();
         var pose = new Figure(actor, default).Pose;
         var body = h.Call("BodyFor", actor.Address);
-        var skinNow = h.Get("skinNow");
         var cloud = Headless.New("SkinCloud");
         var names = (List<string>)Headless.Field(cloud.GetType(), "BoneNames")!.GetValue(cloud)!;
         names.AddRange(["n_root", "n_hara"]);
@@ -73,10 +72,10 @@ internal sealed class SkinSlide : Replay {
                 var stretch = Vector3.UnitY * (.03f * MathF.Sin(t));
                 pose->ModelPose.Data[0] = Figure.Bone(shift, turn);
                 pose->ModelPose.Data[1] = Figure.Bone(shift + stretch, turn);
-                object?[] anchor = [skinNow, body, Pointer.Box(pose, typeof(hkaPose*)), cloud, mesh, 1, bary, side, null, null];
+                object?[] anchor = [body, Pointer.Box(pose, typeof(hkaPose*)), cloud, mesh, 1, bary, side, null, null];
                 if(h.Call("SurfaceSpotNow", anchor) is not true) throw new InvalidDataException($"Lost anchor at frame {i}");
-                var at = (Vector3)anchor[8]!;
-                var facing = (Vector3)anchor[9]!;
+                var at = (Vector3)anchor[7]!;
+                var facing = (Vector3)anchor[8]!;
                 var expected = shift + Vector3.Transform(new Vector3(x / 1000, .02f, 0), turn) + stretch * (x / 100 * 2 / 3);
                 var normal = Vector3.Transform(Vector3.UnitZ, turn);
                 var offset = .006f * MathF.Cos(3 * t);

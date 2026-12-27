@@ -253,8 +253,6 @@
   WrittenOn
 3 Body, not yet:
   JointLimits.cs
-  SkinSurfaceGame.cs
-  SkinTrack.cs
 4 Features:
   Access
   Acting
@@ -683,6 +681,7 @@
   SignText
   SkeletonFinder
   SkinDots
+  SkinLanding
   SkinSpotPicker
   SlapArm
   SlapBack
@@ -1047,6 +1046,7 @@ plain data, handed from one to another:
   Press
   ShotPiece
   SkinCloud.PickState
+  SkinCloud.SurfaceLanding
   SkinCloud.SurfacePick
   StrandPoint
   StrapWay

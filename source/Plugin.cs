@@ -542,14 +542,16 @@ public sealed partial class Plugin : IDalamudPlugin {
             (nint actor, int chain, float grip, out Vector3 at, out Vector3 dir, out int used) => handPoser!.StrokeShaftNow(actor, chain, grip, out at, out dir, out used));
         handReach = new HandReach(mainConfig, scene, holds, kissing, leading, springs, looseChains, ShoulderLimit, JointLimitRoom);
         handOverlay = new HandOverlay(mainConfig, () => skinDots.ShowSkin, HandSkin);
-        handPoser = new HandPoser(this, holds, holdPoses, looseChains, arms, skinNow, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts,
+        var skinLanding = new SkinLanding(mainConfig, skinNow, perf, holds);
+        handPoser = new HandPoser(this, holds, holdPoses, looseChains, arms, skinNow, skinLanding, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts,
             handDemo, strokeFollow, handFrame, handReach, handOverlay, null) { Elbows = freeArms };
-        ghostPoser = new HandPoser(this, holds, holdPoses, looseChains, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts,
+        var ghostLanding = new SkinLanding(mainConfig, ghostSkin, perf, holds, previewPlan);
+        ghostPoser = new HandPoser(this, holds, holdPoses, looseChains, arms, ghostSkin, ghostLanding, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts,
             handDemo, strokeFollow, handFrame, handReach, handOverlay, new MeasuredGlance()) { Elbows = freeArms };
         handGrips = new HandGrips(mainConfig, grabCircles, testToy, holeSpots, patHands, springs, looseChains, handPoser);
         handPreview = new HandPreview(config, perf, Ghosts, overlay, picture, arms, ghostSkin, ghostPoser, previewPlan,
             skinPicker.SkinTarget, handPlans.TryPlanHands, handGrips.NewPlannedHold, who => SelfActor() is { } self && self.Address == who ? self :
-                ownActors!.HandsObject is { } actor && actor.Address == who ? actor : null, () => previewLandingCloud = null);
+                ownActors!.HandsObject is { } actor && actor.Address == who ? actor : null, ghostLanding.ForgetPreview);
         handGrabs = new HandGrabs(mainConfig, holds, handPlans, handGrips, handPreview, scene, testToy, springs,
             (from, on, which) => dpsCommands!.DpsEnd(from, on, which));
         tits = new Tits(mainConfig, scene, breastShape, dpsBender, holeSpots, dpsSpeeds, crouching, leaning, kissing, oral, handPoser, holds, handGrips, springs, ownToys,
@@ -831,7 +833,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         Presence.Gone += mouseOwner.Gone;
         mouseOwner.HandLetGo += LeanReleased;
         // (a hug asks just once and gives up after 4 s - behind a crowd asked for every frame it might never get its turn)
-        UseSkins(() => config.SurfaceSkin, actor => hugging.WaitsFor(actor) || HeldBy(actor), () => SelfActor()?.Address ?? 0);
+        UseSkins(() => config.SurfaceSkin, actor => hugging.WaitsFor(actor) || holds.HeldBy(actor), () => SelfActor()?.Address ?? 0);
         Presence.Gone += SkinGone;
         Presence.Left += SkinsLeft;
         UseMeasured(new() {

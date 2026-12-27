@@ -28,7 +28,6 @@ internal sealed class GripRing : Replay {
                 points.Add(Headless.New("SkinVertex", ("Rest", at), ("RestNormal", normal), ("Chain", 0),
                     ("T", .5f + .05f * ring), ("Bones", new[] { ring + 1 }), ("Weights", new[] { 1f })));
             }
-        var skinNow = h.Get("skinNow");
         var before = new Sample[fps + 1];
         var after = new Sample[before.Length];
         h.Call("BeginBoneUpdate");
@@ -40,10 +39,10 @@ internal sealed class GripRing : Replay {
                 var axis = Vector3.Transform(Vector3.UnitZ, turn);
                 for(var ring = -1; ring <= 1; ring++)
                     pose->ModelPose.Data[ring + 1] = Figure.Bone(axis * (.01f * ring * (1 - MathF.Cos(t))), turn);
-                object?[] section = [skinNow, hold, cloud, null, null, null];
+                object?[] section = [hold, cloud, null, null, null];
                 if(h.Call("PenisRing", section) is not true) throw new InvalidDataException($"Lost ring at frame {i}");
                 before[i] = new(i, axis * .1f, axis, 0);
-                after[i] = new(i, (Vector3)section[3]!, (Vector3)section[4]!, .018f - (float)section[5]!);
+                after[i] = new(i, (Vector3)section[2]!, (Vector3)section[3]!, .018f - (float)section[4]!);
             }
         } finally { h.Call("EndBoneUpdate"); }
         return Compare(before, after, mm: 1, degrees: .25f, contactMm: .5f);
