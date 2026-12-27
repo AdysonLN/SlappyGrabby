@@ -71,9 +71,9 @@ The members below are the ones to ask. The last column names the classes that as
 | the elbow bent for a target, nothing else | `ArmPlacer.Bend`, `ArmPlacer.ReachPalm`, `ArmTurns`, `TwoBone.Toward`, `TwoBone.Between` | `Arms`, `CarryPoser`, `Tits`, `Fight`, `PropScene`, `LooseChains` |
 | a slap that lands and goes back | `ArmStrike`, `ArmPlacer.Strike`, `ArmPlacer.StrikeMoves` | `SlapSwing` |
 | a hand shown toward the camera | `ArmPlacer.Present`, `ArmPlacer.Presentation` | `Arms` |
-| an arm after a learned example, followed over frames | `ArmGuide`, `ArmGuideDriver`, `ArmGuideSearch`, `ArmGuideFit`, `ArmGuideWay`, `ArmGuide.Easiest` | `HandPlace`, `PlacedHands`, `PropHands`, `LeanPlans` |
+| an arm after a learned example, followed over frames | `ArmGuide`, `ArmGuideDriver`, `ArmGuideSearch`, `ArmGuideFit`, `ArmGuideWay`, `ArmGuide.Easiest`, `ArmGuide.Hold` | `HandPlace`, `PlacedHands`, `PropHands`, `LeanPlans` |
 | something taken from one hold into another | `ArmTransfer`, `IArmMiss` (what has to arrive), `ArmGuide.Land`, `ArmGuide.EaseTurn`, `ArmGuide.RefitTurn` | `PropHands`, `PropMotion` |
-| an arm keeping pace with a moving goal | `ArmGuide.Follow`, `ArmGuide.Travel` | `PropMotion` |
+| an arm keeping pace with a moving goal, hung as the world pulls | `ArmGuide.Follow`, `ArmGuide.Travel`, `ArmGuide.AboutShoulder`, `ArmGuide.TurnHand` | `PropMotion` |
 | an arm played from made samples | `ArmSample` (`ArmSample.Of`, `ArmSample.Through`, `ArmSample.Between`, `ArmSample.ForearmTurn`, `ArmSample.TurnHand`, `ArmSample.AboutShoulder`) | `PropScene`, `SceneArm`, `PropHands` |
 | the elbow dragged or left swinging by the mouse | `ElbowSolver.Projected`, `ElbowSolver.Follow`, `ElbowSolver.Swung` | `ElbowPulls`, `FreeArms` |
 
