@@ -852,6 +852,7 @@
   DpsWindow
   FaceCaptureWindow
   FightWindow
+  GposeActors
   GposeStyles
   GposeWindow
   HandDpsEdit

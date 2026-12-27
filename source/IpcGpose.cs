@@ -36,7 +36,7 @@ public sealed partial class Plugin {
         ipcGates.Add<int, string>("Gpose.Actor.Settings", index => IpcGposeActor(index) is var actor and not 0 ? IpcActorSettings(actor) : string.Empty, string.Empty);
         ipcGates.Add<int, string, bool>("Gpose.Actor.SetSettings", IpcActorSet, false);
         ipcGates.Add<int, string>("Gpose.Actor.State", IpcActorState, string.Empty);
-        ipcGates.Add<int, float, bool>("Gpose.Actor.SetCrouch", (index, level) => CrouchSceneActor(IpcActorToChange(index), level), false);
+        ipcGates.Add<int, float, bool>("Gpose.Actor.SetCrouch", (index, level) => gposeActors.CrouchSceneActor(IpcActorToChange(index), level), false);
         ipcGates.Add<int, bool>("Gpose.Actor.Climax", index => hearts.GposeActorCum(IpcActorToChange(index)), false);
         ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => hearts.GposePushOut(IpcActorToChange(index)), false);
         ipcGates.Add<int, bool>("Gpose.Actor.CleanUp", index => hearts.GposeCleanUp(IpcActorToChange(index)), false);
@@ -67,7 +67,7 @@ public sealed partial class Plugin {
     private bool IpcGposeReady => Client.IsGPosing && config.Enabled;
 
     /// <summary>That GPose actor - one the DPS tab offers (0: not).</summary>
-    private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && SceneActorsOffered(actor) ? actor : 0;
+    private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && gposeActors.SceneActorsOffered(actor) ? actor : 0;
     private nint IpcActorToChange(int index) => IpcGposeReady ? IpcGposeActor(index) : 0;
 
     internal static bool IpcActionOk(int action) => action >= 0 && action < GposeActions.PoseActions.Length;
@@ -126,34 +126,11 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the actors
 
-    /// <summary>One actor, or both in a pair, on the DPS tab's list.</summary>
-    private bool SceneActorsOffered(nint actor, nint other = 0) {
-        var actors = dpsActors.DpsPoseActors();
-        return actors.Any(a => a.Address == actor) && (other == 0 || actors.Any(a => a.Address == other));
-    }
-
     // (among the values, no field: the points of its spots that are where they were measured, not set by anyone)
     private const string IpcMeasured = "measuredSpots";
 
-    /// <summary>An actor's settings. Its spots' middle and inside points as they are on that body: left as they come, on a
-    /// measured one, they're on its canal or in its mouth, not where the numbers kept say (as the sliders have it). Which those
-    /// are is told too: all of it kept and sent back later - a scene's - leaves them as they come, on whatever body it is then.</summary>
-    private (Settings Profile, SpotPoints[] Measured) SceneActorSettings(nint actor) {
-        var own = actorSettings.Of(actor);
-        var measured = new SpotPoints[3];
-        var seen = new DpsHole[3];
-        for(var i = 0; i < 3; i++) {
-            var set = HoleIn(own, i);
-            var hole = seen[i] = CopyHole(set);
-            measured[i] = SpotMeasured(actor, i, set);
-            if(measured[i].Mid is { } mid) hole.Mid = mid;
-            if(measured[i].Inside is { } inside) hole.Inside = inside;
-        }
-        return (own.WithSpots(seen), measured);
-    }
-
     private string IpcActorSettings(nint actor) {
-        var (profile, measured) = SceneActorSettings(actor);
+        var (profile, measured) = gposeActors.SceneActorSettings(actor);
         return IpcValues(IpcProfileFields, profile, w => {
             if(measured.All(p => p.Mid == null && p.Inside == null)) return;
             void Point(string key, Vector3 at) {
@@ -168,44 +145,6 @@ public sealed partial class Plugin {
             }
             w.WriteEndObject();
         });
-    }
-
-    /// <summary>A spot's middle and inside points where they're measured to be (within what can be set) - null: as set.</summary>
-    private SpotPoints SpotMeasured(nint actor, int which, DpsHole hole) {
-        var (mid, inside) = measuredSpots.Inner(actor, which, hole);
-        return (SameSpotPoint(mid, hole.Mid) ? null : Vector3.Clamp(mid, -SceneMidLimit, SceneMidLimit), SameSpotPoint(inside, hole.Inside) ? null : Vector3.Clamp(inside, -SceneInsideLimit, SceneInsideLimit));
-    }
-
-    /// <summary>(Half a step of theirs)</summary>
-    private static bool SameSpotPoint(Vector3 a, Vector3 b) => Vector3.Distance(a, b) < 0.0005f;
-
-    /// <summary>What's sent goes from what was told: a spot's point that's moved goes from where it is on that body, and the
-    /// rest of the spot stays there (as with the sliders: SpotSlider, KeepSpot); one sent back as it was told is still as it was.</summary>
-    /// <param name="apply">Sets the values and gives back which points were measured when the scene was saved.</param>
-    private void SetSceneActorSettings(nint actor, Func<Settings, SpotPoints[]> apply) {
-        // (none of its own yet - or yours themselves, on your own character: a copy of yours to start from)
-        var own = actorSettings.Of(actor);
-        if(ReferenceEquals(own, actorSettings.Yours())) own = actorSettings.StartProfile(actor);
-        var before = new (DpsHole Set, Vector3 At, Vector3? Mid, Vector3? Inside)[3];
-        for(var i = 0; i < 3; i++) {
-            var set = CopyHole(HoleIn(own, i));
-            var (mid, inside) = SpotMeasured(actor, i, set);
-            before[i] = (set, measuredSpots.At(actor, i, set), mid, inside);
-        }
-        for(var i = 0; i < 3; i++) (HoleIn(own, i).Mid, HoleIn(own, i).Inside) = (before[i].Mid ?? before[i].Set.Mid, before[i].Inside ?? before[i].Set.Inside);
-        var told = apply(own);
-        for(var i = 0; i < 3; i++) {
-            var hole = HoleIn(own, i);
-            var (set, at, mid, inside) = before[i];
-            // (its start moved: the rest kept where it was - but the mouth's, that's where the face has it)
-            var moved = i != 2 && (!SameSpotPoint(hole.StartBy, set.StartBy) || MathF.Abs(hole.InOut - set.InOut) >= 0.0005f);
-            if(moved) hole.At = at;
-            if(told[i].Mid is { } midTold && SameSpotPoint(hole.Mid, midTold) && MathF.Abs(hole.MidAlong - dpsDefaults[i].MidAlong) < 0.0005f) hole.Mid = dpsDefaults[i].Mid;
-            else if(mid is { } m && SameSpotPoint(hole.Mid, m) && MathF.Abs(hole.MidAlong - set.MidAlong) < 0.0005f && !moved) hole.Mid = set.Mid;
-            if(told[i].Inside is { } insideTold && SameSpotPoint(hole.Inside, insideTold)) hole.Inside = dpsDefaults[i].Inside;
-            else if(inside is { } n && SameSpotPoint(hole.Inside, n)) hole.Inside = set.Inside;
-        }
-        actorStyles.RebuildStyle(actorSettings, actor);
     }
 
     private static SpotPoints[] IpcMeasuredRead(string json) {
@@ -231,7 +170,7 @@ public sealed partial class Plugin {
     private bool IpcActorSet(int index, string json) {
         var actor = IpcActorToChange(index);
         if(actor == 0 || IpcRead(IpcProfileFields, json) is not { } values) return false;
-        SetSceneActorSettings(actor, own => {
+        gposeActors.SetSceneActorSettings(actor, own => {
             foreach(var (field, value) in values) field.Set(own, value);
             return IpcMeasuredRead(json);
         });
@@ -242,7 +181,7 @@ public sealed partial class Plugin {
         if(!Client.IsGPosing || IpcActorAt(index) is not (var actor and not 0) || Objects[index] is not Dalamud.Game.ClientState.Objects.Types.ICharacter) return string.Empty;
         var offered = IpcGposeActor(index) != 0;
         using var lent = Spare.List(out List<int> holes);
-        var state = offered ? SceneActorState(actor, holes) : default;
+        var state = offered ? gposeActors.SceneActorState(actor, holes) : default;
         return IpcJson(w => {
             w.WriteStartObject();
             w.WriteBoolean("offered", offered);
@@ -254,23 +193,6 @@ public sealed partial class Plugin {
             w.WriteBoolean("canCrouch", state.CanCrouch);
             w.WriteEndObject();
         });
-    }
-
-    private (bool HasPenis, float Crouch, bool CanCrouch) SceneActorState(nint actor, List<int> holes) {
-        var hasPenis = climaxes.GposeActorHasPenis(actor);
-        // (every spot's somewhere, as it comes: these are the ones set up on this body)
-        for(var i = 0; i < 3; i++) {
-            var hole = holeSpots.For(actor, i);
-            if(hole.Set && (hole.At != dpsDefaults[i].At || hole.Way != dpsDefaults[i].Way)) holes.Add(i);
-        }
-        return (hasPenis, crouching.Level(actor), actorSettings.Yours().Enabled && !Seated(actor));
-    }
-
-    private bool CrouchSceneActor(nint actor, float level) {
-        if(actor == 0 || !float.IsFinite(level) || Seated(actor)) return false;
-        level = Math.Clamp(level, 0f, Crouching.Top);
-        crouching.Set(actor, level);
-        return true;
     }
 
     // ---------------------------------------------------------------- told when something's changed

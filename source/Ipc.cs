@@ -55,7 +55,7 @@ public sealed partial class Plugin {
         var giver = IpcActorAt(giverIndex);
         var receiver = IpcActorAt(receiverIndex);
         if(giver == 0 || receiver == 0 || (giver == receiver && !DpsLink.Hand(spot))) return false;
-        if(!SceneActorsOffered(giver, receiver)) return false;
+        if(!gposeActors.SceneActorsOffered(giver, receiver)) return false;
         var wasMarked = externalTiming.IpcPoseMarked(giver, receiver);
         var added = gposeLinks.AddSceneDps(giver, receiver, spot);
         externalTiming.MarkIpcPose(giver, receiver, added, wasMarked);

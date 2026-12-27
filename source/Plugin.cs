@@ -152,6 +152,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly GposeStyles actorStyles;
     private readonly GposeSession gposeSession;
     private readonly GposeLinks gposeLinks;
+    private readonly GposeActors gposeActors;
     private readonly GposeHandPoser gposeHandPoser;
     private readonly GposeWindow gposeWindow;
     private readonly FacePoseExport facePose;
@@ -703,6 +704,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 () => gposeWindow.IsOpen = false),
             new(() => handLock, on => handLock = on), NameOf);
         gposeLinks = new GposeLinks(mainConfig, posedDps, carrying, holds, holdPoses, leashes);
+        gposeActors = new GposeActors(dpsActors, actorSettings, actorStyles, measuredSpots, holeSpots, climaxes, crouching);
         dpsFrame = new DpsFrame(scene, actorSettings, dps, posedDps, dpsCommands, consents, dpsPick, dpsBender, openMouths, dpsRecording, shafts, breastShape,
             remotes, dpsPeople, dpsBody, dpsWindow, dpsProfiles, () => NoFollowHere, new(gposeSession.RememberDpsBeforeGpose, () => phoneUp));
         remoteToyWindow = new RemoteToyWindow(toyRemote, mainConfig, consents, remotes, NameOf, RemotePhoneAt, Save);

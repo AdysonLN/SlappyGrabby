@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using static GrabbySlappy.GposeActors;
 using static GrabbySlappy.GposeLinks;
 using static GrabbySlappy.IpcFields;
 using static GrabbySlappy.StrokeSettings;
@@ -326,8 +326,6 @@ public sealed partial class Plugin {
 
     private static readonly (string Key, string Mid, string Inside)[] IpcSpotKeys =
         Array.ConvertAll(new[] { "pussy", "anus", "mouth" }, key => (key, key + "Mid", key + "Inside"));
-    private static Vector3 SceneMidLimit => new(0.15f, 0.15f, 0.15f);
-    private static Vector3 SceneInsideLimit => new(0.15f, 0.25f, 0.2f);
 
     private static readonly string[] HandMotionNames = { "By itself", "Always stroked", "Always tapped" };
 
