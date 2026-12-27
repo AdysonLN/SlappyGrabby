@@ -18,14 +18,18 @@ internal static unsafe partial class Program {
 
     [UnmanagedCallersOnly] private static nint NoGround(nint a, nint b, nint c, nint d) => 0;
 
-    private static void CarryChanges() {
-        // (no camera: nobody's too far from it. No ground to be found either: dragged along at the carrier's height)
+    /// <summary>No camera: nobody's too far from it. No ground to be found either: dragged along at the carrier's height.</summary>
+    private static void NoGame() {
         Headless.Asked(typeof(CameraManager), "Instance", (nint)NativeMemory.AllocZeroed((nuint)sizeof(nint)));
         var game = (nint*)NativeMemory.AllocZeroed((nuint)sizeof(nint));
         *game = (nint)NativeMemory.AllocZeroed((nuint)sizeof(Framework));
         ((Framework*)*game)->BGCollisionModule = (BGCollisionModule*)NativeMemory.AllocZeroed(0x1000);
         Headless.Asked(typeof(Framework), "Instance", (nint)game);
         Headless.Asked(typeof(BGCollisionModule), "RaycastMaterialFilter", (nint)(delegate* unmanaged<nint, nint, nint, nint, nint>)&NoGround);
+    }
+
+    private static void CarryChanges() {
+        NoGame();
         var random = new Random(15);
         float R(float a, float b) => a + (b - a) * random.NextSingle();
         var active = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(Headless.Kind("CarryPoser+ActiveCarry")!))!;

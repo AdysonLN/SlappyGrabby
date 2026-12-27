@@ -10,6 +10,7 @@ namespace GrabbySlappy.Tests;
 
 // Two builds on the same moves, frame by frame:
 //   dotnet run -- frames <dll> <new file> [fps]   every bone of every frame of what's below
+//   dotnet run -- frames <dll> <new file> <fps> limp   only what hangs or lies limp (LimpMoves.cs)
 //   dotnet run -- against <old file> <new file>   how far apart they are: legs, back and head, arms, lips
 internal static unsafe partial class Program {
     private static BinaryWriter? frames;
@@ -23,9 +24,11 @@ internal static unsafe partial class Program {
         foreach(var one in who) one.Into(frames);
     }
 
-    private static int Recorded(string file, float fps) {
+    private static int Recorded(string file, float fps, bool limp) {
         Dt = 1 / fps;
         using(frames = new BinaryWriter(File.Create(file))) {
+            Limps();
+            if(limp) return 0;
             Leans(true);
             foreach(var (name, play) in new (string, Action)[] { ("wheel", Wheel), ("squat", SquatWidth), ("kiss height", KissHeight), ("wheel height", WheelHeight), ("wheel from a reach", WheelFromReach),
                 ("wheel up from the knees", WheelUpFromKnees), ("run from a kneel", RunFromKneel), ("knees from a reach", KneesFromAReach), ("a stride knelt", StrideWhileKnelt),

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
+using Ape.Posing;
 using Dalamud.Game.ClientState.Keys;
 using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -245,30 +246,17 @@ internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary
             if(bone == null) return;
             before[i] = StartOf(body, i, *bone);
         }
-        Span<Quaternion> rest = stackalloc Quaternion[count], startDelta = stackalloc Quaternion[count], newDelta = stackalloc Quaternion[count], newTurn = stackalloc Quaternion[count], startTurn = stackalloc Quaternion[count];
-        Span<Vector3> newAt = stackalloc Vector3[count];
+        Span<MotionTransform> start = stackalloc MotionTransform[count], posed = stackalloc MotionTransform[count];
+        for(var i = 0; i < count; i++) start[i] = StanceReach.Transform(before[i]);
+        var lying = PoseFromRest(pose, count, start, posed);
         for(var i = 0; i < count; i++) {
-            int parent = parents[i];
-            var linked = parent >= 0 && parent < i;
-            var local = reference[i].Rotation;
-            var localTurn = Quaternion.Normalize(new Quaternion(local.X, local.Y, local.Z, local.W));
-            rest[i] = linked ? Quaternion.Normalize(rest[parent] * localTurn) : localTurn;
-            var start = before[i];
-            startTurn[i] = Quaternion.Normalize(new Quaternion(start.Rotation.X, start.Rotation.Y, start.Rotation.Z, start.Rotation.W));
-            var startAt = ToVector(start.Translation);
-            startDelta[i] = Quaternion.Normalize(startTurn[i] * Quaternion.Inverse(rest[i]));
-            if(!linked || !float.IsFinite(startTurn[i].W)) { newDelta[i] = startDelta[i]; newTurn[i] = startTurn[i]; newAt[i] = startAt; continue; }
-            var from = Quaternion.Normalize(Quaternion.Inverse(startDelta[parent]) * startDelta[i]);
+            if(!lying.Hangs(i)) { lying.Leave(i); continue; }
+            var from = lying.Change(i);
             var at = o.Mirror ? info.Mirror[i] : info.Data[i];
             var to = map.Mine[i] >= 0 ? turns[map.Mine[i]] : at >= 0 && like[at].LengthSquared() > .5f ? FightTurn(like[at], o.Mirror) : info.RestIfMissing[i] ? Quaternion.Identity : from;
-            newDelta[i] = Quaternion.Normalize(newDelta[parent] * Quaternion.Slerp(from, to, w));
-            newTurn[i] = Quaternion.Normalize(newDelta[i] * rest[i]);
-            var off = Vector3.Transform(startAt - ToVector(before[parent].Translation), Quaternion.Inverse(startTurn[parent]));
-            newAt[i] = i == info.Hara ? Vector3.Lerp(startAt, hips * size, w) : newAt[parent] + Vector3.Transform(off, newTurn[parent]);
-            if(!float.IsFinite(newTurn[i].W + newAt[i].X + newAt[i].Y + newAt[i].Z)) { newDelta[i] = startDelta[i]; newTurn[i] = startTurn[i]; newAt[i] = startAt; continue; }
-            var put = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
-            put->Translation.X = newAt[i].X; put->Translation.Y = newAt[i].Y; put->Translation.Z = newAt[i].Z;
-            put->Rotation.X = newTurn[i].X; put->Rotation.Y = newTurn[i].Y; put->Rotation.Z = newTurn[i].Z; put->Rotation.W = newTurn[i].W;
+            var turn = Quaternion.Slerp(from, to, w);
+            if(!(i == info.Hara ? lying.Put(i, lying.Turned(parents[i]) * turn, Vector3.Lerp(start[i].Position, hips * size, w)) : lying.Put(i, turn))) continue;
+            Place(BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate), posed[i]);
             touched.Add(i);
         }
         if(touched.Count > 0) limbs.Done(who, body, pose, count, before, touched);

@@ -265,9 +265,8 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
 
     private sealed class CarryScratch {
         public hkQsTransformf[] Starts = Array.Empty<hkQsTransformf>();
-        public Quaternion[] Rest = Array.Empty<Quaternion>(), StartTurn = Array.Empty<Quaternion>(), StartDelta = Array.Empty<Quaternion>(),
-            NewDelta = Array.Empty<Quaternion>(), NewTurn = Array.Empty<Quaternion>(), PureDelta = Array.Empty<Quaternion>();
-        public Vector3[] NewAt = Array.Empty<Vector3>(), PureAt = Array.Empty<Vector3>();
+        public Quaternion[] Rest = [];
+        public MotionTransform[] Start = [], New = [], Pure = [];   // (as it stands, as it's posed)
         public bool PureOk;   // (the carrier: hips and spine as the pose alone has them - what the carried one's place was measured against)
         public readonly Dictionary<int, hkQsTransformf> Before = new();
         public readonly HashSet<int> Touched = new();
@@ -278,10 +277,11 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         public void Ensure(int count) {
             if(Starts.Length >= count) return;
             Starts = new hkQsTransformf[count]; Was = new hkQsTransformf[count];
-            Rest = new Quaternion[count]; StartTurn = new Quaternion[count]; StartDelta = new Quaternion[count];
-            NewDelta = new Quaternion[count]; NewTurn = new Quaternion[count]; PureDelta = new Quaternion[count];
-            NewAt = new Vector3[count]; PureAt = new Vector3[count];
+            Start = new MotionTransform[count]; New = new MotionTransform[count]; Pure = new MotionTransform[count];
         }
+
+        public unsafe RestPose Posed(hkaPose* pose, int count) => PoseFromRest(pose, count, Start, New);
+        public unsafe RestPose AsPosed(hkaPose* pose, int count) => PoseFromRest(pose, count, Start, Pure);
     }
 
     private readonly CarryScratch carryScratchCarrier = new(), carryScratchCarried = new();
@@ -391,17 +391,15 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         return right ? info.FreeRightArm = free : info.FreeLeftArm = free;
     }
 
-    private struct Dangle { public Vector3 At, Speed, Goal; public bool On; }
-
     private sealed class DangleRun {
         public int Kind = -1;
         public double Seen;
-        public Dangle[] Parts = Array.Empty<Dangle>();
+        public LimpState[] Parts = [];
         // (this frame)
         public (int Bone, int Tip)[] Bones = Array.Empty<(int, int)>();
         public int[] Slot = Array.Empty<int>();
         public Vector3 RootAt, RootScale;
-        public readonly (Vector3 From, Vector3 To, float Wide)[] Bodies = new (Vector3, Vector3, float)[4];   // (what's kept out of: body parts as rods this wide, world)
+        public readonly Sweep[] Bodies = new Sweep[4];   // (what's kept out of: body parts as rods this wide, world)
         public int BodyCount;
         public float Floor = float.NaN;
         public Quaternion RootTurn = Quaternion.Identity;
@@ -435,7 +433,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             carryDangles[actor] = run = new DangleRun();
         }
         // (another way of being carried, or not carried a moment: everything hangs still to begin with)
-        if(run.Kind != kind || run.Parts.Length != specs.Length || now - run.Seen > 0.5) { run.Kind = kind; run.Parts = new Dangle[specs.Length]; }
+        if(run.Kind != kind || run.Parts.Length != specs.Length || now - run.Seen > 0.5) { run.Kind = kind; run.Parts = new LimpState[specs.Length]; }
         run.Seen = now;
         run.Bones = bones;
         run.Slot = slot;
@@ -446,45 +444,10 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
 
     /// <summary>One loose part, a frame on: a weight on a spring toward where the pose has its end (world), kept its own
     /// length from what it hangs on. Where that weight is now.</summary>
-    private static Vector3 DangleStep(ref Dangle part, in DangleSpec spec, Vector3 pivot, Vector3 goal, float length, float dt, DangleRun run) {
-        if(!part.On || Vector3.Distance(part.At, goal) > length * 2.5f + 0.3f || !float.IsFinite(part.At.X) || !float.IsFinite(part.Speed.X)) {
-            part = new Dangle { At = goal, Goal = goal, On = true };
-            return goal;
-        }
-        // (how the pose's own spot moves: only what it does differently from that swings it - walking steadily, nothing trails)
-        var goalSpeed = (goal - part.Goal) / dt;
-        if(goalSpeed.Length() > 25f) goalSpeed = Vector3.Zero;
-        part.Goal = goal;
-        const int steps = 2;
-        var h = dt / steps;
-        for(var n = 0; n < steps; n++) {
-            var pull = (goal - part.At) * spec.Stiff - (part.Speed - goalSpeed) * spec.Damp;
-            pull.Y -= spec.Fall;
-            part.Speed += pull * h;
-            part.At += part.Speed * h;
-            if(spec.Kept) {
-                // (out of the bodies: to the nearest spot on each one's surface - and not through the floor)
-                for(var b = 0; b < run.BodyCount; b++) {
-                    var (from, to, wide) = run.Bodies[b];
-                    var along = to - from;
-                    var u = along.LengthSquared() > 1e-8f ? Math.Clamp(Vector3.Dot(part.At - from, along) / along.LengthSquared(), 0f, 1f) : 0f;
-                    var off = part.At - (from + along * u);
-                    var gap = off.Length();
-                    if(gap < wide && gap > 1e-5f) {
-                        var outward = off / gap;
-                        part.At += outward * (wide - gap);
-                        var into = Vector3.Dot(part.Speed, outward);
-                        if(into < 0) part.Speed -= outward * into;
-                    }
-                }
-                if(float.IsFinite(run.Floor) && part.At.Y < run.Floor) { part.At.Y = run.Floor; if(part.Speed.Y < 0) part.Speed.Y = 0; }
-            }
-            var arm = part.At - pivot;
-            var far = arm.Length();
-            if(far > 1e-4f) part.At = pivot + arm / far * length;
-        }
-        return part.At;
-    }
+    private static Vector3 DangleStep(ref LimpState part, in DangleSpec spec, Vector3 pivot, Vector3 goal, DangleRun run) =>
+        // (only what the pose's own spot does differently from the body swings it - walking steadily, nothing trails. Out of the bodies, and not through the floor)
+        LimpLimb.Hang(ref part, pivot, goal, goal, new(spec.Stiff, spec.Damp, new(0, -spec.Fall, 0), 2, WithGoal: true, MostCarried: 25f, KeepAlong: true), run.Dt,
+            spec.Kept ? run.Bodies.AsSpan(0, run.BodyCount) : default, spec.Kept ? run.Floor : float.NaN);
 
     /// <summary>Every frame (render): the carriers and the carried, posed.</summary>
     private double carryLoggedAt;
@@ -663,46 +626,47 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         Vector3 hipsModel;
         Quaternion turnModel;
         var chest = k.Info.Chest;
+        var now = k.Scratch.Posed(k.Pose, k.Count);
+        var pure = k.Scratch.AsPosed(k.Pose, k.Count);
         if(chest >= 0 && k.Scratch.PureOk) {
-            var back = Quaternion.Inverse(k.Scratch.PureDelta[chest]);
-            hipsModel = k.Scratch.NewAt[chest] + Vector3.Transform(Vector3.Transform(hipsPose - k.Scratch.PureAt[chest], back), k.Scratch.NewDelta[chest]);
-            turnModel = k.Scratch.NewDelta[chest] * back * turnPose;
+            var back = Quaternion.Inverse(pure.Turned(chest));
+            hipsModel = k.Scratch.New[chest].Position + Vector3.Transform(Vector3.Transform(hipsPose - k.Scratch.Pure[chest].Position, back), now.Turned(chest));
+            turnModel = now.Turned(chest) * back * turnPose;
         } else {
             // (no chest to go by: against the hips, turned as they sway)
-            var sway = k.Scratch.StartDelta[k.Info.Kosi];
+            var sway = now.StartTurned(k.Info.Kosi);
             hipsModel = ToVector(k.Scratch.Starts[k.Info.Hara].Translation) + Vector3.Transform(hipsPose - ToVector(k.Scratch.Starts[k.Info.Hara].Translation), sway);
             turnModel = sway * turnPose;
         }
         p.HipsWorld = k.At + Vector3.Transform(hipsModel * k.Scale, k.Turn);
         p.TurnWorld = k.Turn * turnModel;
         if(c.Kind == CarryData.Astride && chest >= 0 && k.Scratch.PureOk && k.Info.Named.TryGetValue("j_kubi", out var kNeck) && kNeck < k.Count && k.Pose->Skeleton->ParentIndices[kNeck] == chest) {
-            var along = Vector3.Transform(ToVector(k.Scratch.Starts[kNeck].Translation) - ToVector(k.Scratch.Starts[chest].Translation), Quaternion.Inverse(k.Scratch.StartTurn[chest]));
-            p.AstrideNeck = k.Scratch.PureAt[chest] + Vector3.Transform(along, Quaternion.Normalize(k.Scratch.PureDelta[chest] * k.Scratch.Rest[chest]));
+            p.AstrideNeck = pure.At(kNeck);
             p.AstrideHips = hipsPose;
             p.AstrideChest = chest;
             p.Astride = true;
         }
         if(k.Info.Named.TryGetValue("j_kao", out var kHead) && kHead < k.Count) {
             p.Trunk = true;
-            p.TrunkFrom = k.At + Vector3.Transform(k.Scratch.NewAt[k.Info.Kosi] * k.Scale, k.Turn);
-            p.TrunkTo = k.At + Vector3.Transform(k.Scratch.NewAt[kHead] * k.Scale, k.Turn);
-            p.SeatTo = k.At + Vector3.Transform((k.Scratch.NewAt[k.Info.Kosi] - Vector3.UnitY * 0.45f * c.Size) * k.Scale, k.Turn);
+            p.TrunkFrom = k.At + Vector3.Transform(k.Scratch.New[k.Info.Kosi].Position * k.Scale, k.Turn);
+            p.TrunkTo = k.At + Vector3.Transform(k.Scratch.New[kHead].Position * k.Scale, k.Turn);
+            p.SeatTo = k.At + Vector3.Transform((k.Scratch.New[k.Info.Kosi].Position - Vector3.UnitY * 0.45f * c.Size) * k.Scale, k.Turn);
         }
         if(c.Kind == CarryData.StandOn && k.Info.Named.TryGetValue("j_ude_a_l", out var kShoulderL) && k.Info.Named.TryGetValue("j_ude_a_r", out var kShoulderR) && kShoulderL < k.Count && kShoulderR < k.Count) {
-            p.StandOn = (k.Scratch.NewAt[kShoulderL] + k.Scratch.NewAt[kShoulderR]) * 0.5f;
+            p.StandOn = (k.Scratch.New[kShoulderL].Position + k.Scratch.New[kShoulderR].Position) * 0.5f;
             p.Standing = true;
         }
         // (sat on the carrier's arm: that upper arm as it's posed now - where the hips go, below)
         if(p.Same.SeatJoint.Length > 0 && k.Info.Named.TryGetValue(p.Same.SeatJoint, out var seatBone) && seatBone < k.Count) {
-            p.SeatOn = k.Scratch.NewAt[seatBone];
-            p.SeatTurn = k.Scratch.NewDelta[seatBone];
+            p.SeatOn = k.Scratch.New[seatBone].Position;
+            p.SeatTurn = now.Turned(seatBone);
             p.Seated = true;
         }
         if(!p.More && CarryData.ByContact[c.Kind]) {
             for(var side = 0; side < 2; side++) {
                 if(!k.Info.Named.TryGetValue(Sided.Bone("j_te_", SideName[side]), out var wrist) || !k.Info.Named.TryGetValue(Sided.Bone("j_naka_a_", SideName[side]), out var knuckle) || wrist >= k.Count || knuckle >= k.Count) continue;
                 // (the palm: 0.6 of the way from the wrist to the middle finger's knuckle)
-                var palm = k.At + Vector3.Transform((k.Scratch.NewAt[wrist] + (k.Scratch.NewAt[knuckle] - k.Scratch.NewAt[wrist]) * 0.6f) * k.Scale, k.Turn);
+                var palm = k.At + Vector3.Transform((k.Scratch.New[wrist].Position + (k.Scratch.New[knuckle].Position - k.Scratch.New[wrist].Position) * 0.6f) * k.Scale, k.Turn);
                 if(side == 0) { p.PalmLeft = palm; p.HasLeft = true; } else { p.PalmRight = palm; p.HasRight = true; }
             }
         }
@@ -714,8 +678,9 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         if(p.Astride) {
             var kWide = c.Size * k.Scale.Y;
             var mix = kWide > 0.01f ? Math.Clamp((0.3f * kWide + 0.7f * p.Wide) / kWide, 0.4f, 1.6f) : 1f;
-            var back = Quaternion.Inverse(k.Scratch.PureDelta[p.AstrideChest]);
-            var model = k.Scratch.NewAt[p.AstrideChest] + Vector3.Transform(Vector3.Transform(p.AstrideNeck + (p.AstrideHips - p.AstrideNeck) * mix - k.Scratch.PureAt[p.AstrideChest], back), k.Scratch.NewDelta[p.AstrideChest]);
+            var back = Quaternion.Inverse(k.Scratch.AsPosed(k.Pose, k.Count).Turned(p.AstrideChest));
+            var model = k.Scratch.New[p.AstrideChest].Position + Vector3.Transform(Vector3.Transform(p.AstrideNeck + (p.AstrideHips - p.AstrideNeck) * mix - k.Scratch.Pure[p.AstrideChest].Position, back),
+                k.Scratch.Posed(k.Pose, k.Count).Turned(p.AstrideChest));
             if(float.IsFinite(model.X) && float.IsFinite(model.Y) && float.IsFinite(model.Z)) p.HipsWorld = k.At + Vector3.Transform(model * k.Scale, k.Turn);
         }
         // stood on the shoulders: the soles on the top of them - the hips the rider's own standing height above, upright,
@@ -758,13 +723,13 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         }
     }
 
-    private static void CarryClearance(in CarryPair c, in CarryBody k, in CarryBody d, ref CarryPlacement p) {
+    private static unsafe void CarryClearance(in CarryPair c, in CarryBody k, in CarryBody d, ref CarryPlacement p) {
         // (their trunk as it'll lie: from the hips to the neck)
         p.NeckWorld = p.HipsWorld;
         p.HasNeck = false;
         if(d.Info.Named.TryGetValue("j_kubi", out var dNeck) && dNeck < d.Count) {
             var spine = ToVector(d.Scratch.Starts[dNeck].Translation) - ToVector(d.Scratch.Starts[d.Info.Hara].Translation);
-            var lies = Vector3.Transform(Vector3.Transform(spine, Quaternion.Inverse(d.Scratch.StartDelta[d.Info.Hara])), p.HipsTurn);
+            var lies = Vector3.Transform(Vector3.Transform(spine, Quaternion.Inverse(d.Scratch.Posed(d.Pose, d.Count).StartTurned(d.Info.Hara))), p.HipsTurn);
             p.NeckWorld = p.HipsWorld + Vector3.Transform(lies * d.Scale, d.Turn);
             p.HasNeck = float.IsFinite(p.NeckWorld.X) && float.IsFinite(p.NeckWorld.Y) && float.IsFinite(p.NeckWorld.Z);
         }
@@ -805,12 +770,12 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             loose.Floor = k.At.Y + 0.03f;
             if(p.Trunk) {
                 var wide = 0.165f * c.Size * k.Scale.Y;
-                loose.Bodies[loose.BodyCount++] = (p.TrunkFrom, p.TrunkTo, wide);
-                loose.Bodies[loose.BodyCount++] = (p.TrunkFrom, p.SeatTo, wide);
+                loose.Bodies[loose.BodyCount++] = new(p.TrunkFrom, p.TrunkTo, wide, wide);
+                loose.Bodies[loose.BodyCount++] = new(p.TrunkFrom, p.SeatTo, wide, wide);
             }
             // (their own trunk)
             var own = 0.125f * p.Wide;
-            if(p.HasNeck && float.IsFinite(own) && own > 0.02f) loose.Bodies[loose.BodyCount++] = (p.HipsWorld, p.NeckWorld, own);
+            if(p.HasNeck && float.IsFinite(own) && own > 0.02f) loose.Bodies[loose.BodyCount++] = new(p.HipsWorld, p.NeckWorld, own, own);
         }
         return loose;
     }
@@ -824,9 +789,10 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             for(var side = 0; side < 2; side++) {
                 if(p.Fit.Joint[side].Length == 0 || !d.Info.Named.TryGetValue(p.Fit.Joint[side], out var on) || on >= d.Count) continue;
                 if(k.Scratch.Kept != null && phones.Side(c.Carrier) == side) continue;   // (the phone's in that hand)
-                var skin = d.Scratch.NewAt[on] + Vector3.Transform(p.Fit.At[side] + p.Fit.Out[side] * (CarryPalmDeep * p.Unit), d.Scratch.NewDelta[on]);
+                var turned = d.Scratch.Posed(d.Pose, d.Count).Turned(on);
+                var skin = d.Scratch.New[on].Position + Vector3.Transform(p.Fit.At[side] + p.Fit.Out[side] * (CarryPalmDeep * p.Unit), turned);
                 var world = d.At + Vector3.Transform(skin * d.Scale, d.Turn);
-                var faces = Vector3.Transform(Vector3.Transform(Vector3.Transform(p.Fit.Out[side], d.Scratch.NewDelta[on]), d.Turn), toCarrier);   // (the skin's facing there, in the carrier's own axes)
+                var faces = Vector3.Transform(Vector3.Transform(Vector3.Transform(p.Fit.Out[side], turned), d.Turn), toCarrier);   // (the skin's facing there, in the carrier's own axes)
                 CarryReach(k.Pose, k.Body, k.Scratch.Touched, k.Info, k.Count, side, Vector3.Transform(world - k.At, toCarrier) / k.Scale, faces, c.Weight, side);
                 reached = true;
             }
@@ -1060,22 +1026,19 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             if(i < 0 || length >= chain.Length) return false;   // (not under the hips, or too deep)
             chain[length++] = i;
         }
-        var delta = hipsTurn;
-        var at = Vector3.Zero;
+        // (posed for good only later, CarryApply: till then there's room for these few)
+        var body = s.Posed(pose, info.Count);
+        s.New[info.Hara] = new(Vector3.Zero, Quaternion.Normalize(hipsTurn * s.Rest[info.Hara]), Vector3.One);
         for(var n = length - 1; n >= 0; n--) {
             var bone = chain[n];
-            int parent = parents[bone];
-            var was = Quaternion.Normalize(Quaternion.Inverse(s.StartDelta[parent]) * s.StartDelta[bone]);
             var own = info.Data[bone];
             var to = own >= 0 && own < same.Carried.Length && own < tall.Carried.Length && !float.IsNaN(same.Carried[own].W) && !float.IsNaN(tall.Carried[own].W)
-                ? Quaternion.Slerp(same.Carried[own], tall.Carried[own], t) : info.Rest[bone] ? Quaternion.Identity : was;
-            var off = Vector3.Transform(ToVector(s.Starts[bone].Translation) - ToVector(s.Starts[parent].Translation), Quaternion.Inverse(s.StartTurn[parent]));
-            at += Vector3.Transform(off, Quaternion.Normalize(delta * s.Rest[parent]));
-            delta = Quaternion.Normalize(delta * to);
+                ? Quaternion.Slerp(same.Carried[own], tall.Carried[own], t) : info.Rest[bone] ? Quaternion.Identity : body.Change(bone);
+            if(!body.Put(bone, to)) return false;
         }
-        from = at;
-        turned = delta;
-        return float.IsFinite(at.X) && float.IsFinite(at.Y) && float.IsFinite(at.Z) && float.IsFinite(delta.W);
+        from = s.New[joint].Position;
+        turned = body.Turned(joint);
+        return float.IsFinite(turned.W);
     }
 
     /// <summary>Dragged: the carried one's hands kept on the carrier's leg as it moves - each arm bent and swung (elbow,
@@ -1097,8 +1060,8 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             var palmTo = Vector3.Transform(palmWorld - cAt, toModel) / cScale;
             if(!CarryArm(info, count, side, out var upper, out var fore, out var hand) || !info.Named.TryGetValue(Sided.Bone("j_naka_a_", SideName[side]), out var knuckle) || knuckle >= count) continue;
             // (the palm: 0.6 of the way from the wrist to the middle finger's knuckle)
-            var toPalm = (s.NewAt[knuckle] - s.NewAt[hand]) * 0.6f;
-            var to = Vector3.Lerp(s.NewAt[hand] + toPalm, palmTo, Math.Clamp(w, 0f, 1f));
+            var toPalm = (s.New[knuckle].Position - s.New[hand].Position) * 0.6f;
+            var to = Vector3.Lerp(s.New[hand].Position + toPalm, palmTo, Math.Clamp(w, 0f, 1f));
             // (the elbow bent as far as the distance takes, the arm swung from the shoulder - the hand turned along with it, the wrist where
             // the palm would be on its place had it not been)
             PalmTo(pose, body, s.Touched, upper, fore, hand, new(to - toPalm, Quaternion.Identity, default, default, 0), 0);
@@ -1155,17 +1118,8 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             s.Kept = arm;
             s.KeptHand = keptHand;
         }
-        var parents = pose->Skeleton->ParentIndices;
-        var reference = pose->Skeleton->ReferencePose;
-        for(var i = 0; i < count; i++) {
-            int parent = parents[i];
-            var local = reference[i].Rotation;
-            var localTurn = Quaternion.Normalize(new Quaternion(local.X, local.Y, local.Z, local.W));
-            s.Rest[i] = parent >= 0 && parent < i ? Quaternion.Normalize(s.Rest[parent] * localTurn) : localTurn;
-            var start = s.Starts[i].Rotation;
-            s.StartTurn[i] = Quaternion.Normalize(new Quaternion(start.X, start.Y, start.Z, start.W));
-            s.StartDelta[i] = Quaternion.Normalize(s.StartTurn[i] * Quaternion.Inverse(s.Rest[i]));
-        }
+        s.Rest = RestTurns(pose);
+        for(var i = 0; i < count; i++) s.Start[i] = StanceReach.Transform(s.Starts[i]);
         return true;
     }
 
@@ -1181,22 +1135,22 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
         var fingers1 = carrier ? tall.CarrierFingers : tall.CarriedFingers;
         var lean = Quaternion.Slerp(same.CarrierHips, tall.CarrierHips, t);
         s.PureOk = carrier && info.Hara >= 0 && info.Chest >= 0;
+        var body = s.Posed(pose, count);
+        var pure = s.AsPosed(pose, count);
         for(var i = 0; i < count; i++) {
             int parent = parents[i];
-            var startAt = ToVector(s.Starts[i].Translation);
-            s.NewDelta[i] = s.StartDelta[i]; s.NewTurn[i] = s.StartTurn[i]; s.NewAt[i] = startAt;
-            if(parent < 0 || parent >= i || !float.IsFinite(s.StartTurn[i].W)) continue;
+            var startAt = s.Start[i].Position;
+            body.Leave(i);
+            if(!body.Hangs(i)) continue;
             // (the carrier's hips and spine as the pose alone has them, standing still: what the carried one's place
             // was measured against - each bone as far from its parent as it is now)
             if(carrier && info.Chain[i]) {
-                if(i == info.Hara) { s.PureDelta[i] = lean; s.PureAt[i] = startAt; }
+                if(i == info.Hara) pure.Put(i, lean, startAt);
                 else if(info.Chain[parent]) {
                     var own = info.Data[i];
                     // (a spine joint the pose leaves to the game - NaN: as it stands, not bent)
                     var poseTurn = info.Spine[i] && own >= 0 && own < data0.Length && own < data1.Length && !float.IsNaN(data0[own].W) && !float.IsNaN(data1[own].W) ? Quaternion.Slerp(data0[own], data1[own], t) : Quaternion.Identity;
-                    s.PureDelta[i] = Quaternion.Normalize(s.PureDelta[parent] * poseTurn);
-                    var along = Vector3.Transform(startAt - ToVector(s.Starts[parent].Translation), Quaternion.Inverse(s.StartTurn[parent]));
-                    s.PureAt[i] = s.PureAt[parent] + Vector3.Transform(along, Quaternion.Normalize(s.PureDelta[parent] * s.Rest[parent]));
+                    pure.Put(i, poseTurn);
                 } else s.PureOk = false;
             }
             // (the carrier's tail: the game's alone - posed against a carried body the game animates itself, it shook)
@@ -1204,27 +1158,18 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             if(measureOnly && !(only != null && i < only.Length && only[i])) continue;   // (posed already: only where things are - but for the one arm that's still to hold someone)
             // (the arm with the phone: as it is against what it hangs on - carried along, nothing more)
             if(s.Kept != null && i < s.Kept.Length && s.Kept[i]) {
-                var keptDelta = Quaternion.Normalize(s.NewDelta[parent] * Quaternion.Normalize(Quaternion.Inverse(s.StartDelta[parent]) * s.StartDelta[i]));
-                var keptTurn = Quaternion.Normalize(keptDelta * s.Rest[i]);
-                var keptAt = s.NewAt[parent] + Vector3.Transform(Vector3.Transform(startAt - ToVector(s.Starts[parent].Translation), Quaternion.Inverse(s.StartTurn[parent])), s.NewTurn[parent]);
-                if(!float.IsFinite(keptTurn.W) || !float.IsFinite(keptAt.X) || !float.IsFinite(keptAt.Y) || !float.IsFinite(keptAt.Z)) continue;
-                s.NewDelta[i] = keptDelta; s.NewTurn[i] = keptTurn; s.NewAt[i] = keptAt;
-                var keptBone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+                var keptBone = body.Put(i, body.Change(i)) ? BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate) : null;
                 if(keptBone == null) continue;
-                keptBone->Translation.X = keptAt.X; keptBone->Translation.Y = keptAt.Y; keptBone->Translation.Z = keptAt.Z;
-                keptBone->Rotation.X = keptTurn.X; keptBone->Rotation.Y = keptTurn.Y; keptBone->Rotation.Z = keptTurn.Z; keptBone->Rotation.W = keptTurn.W;
+                Place(keptBone, s.New[i]);
                 s.Touched.Add(i);
                 continue;
             }
             if(carrier && !info.Upper[i]) {
                 // (the hips: left as they walk - but what hangs on them above leans as the pose's hips do)
-                if(i == info.Kosi) {
-                    s.NewDelta[i] = Quaternion.Normalize(Quaternion.Slerp(s.StartDelta[i], s.StartDelta[i] * lean, w));
-                    s.NewTurn[i] = Quaternion.Normalize(s.NewDelta[i] * s.Rest[i]);
-                }
+                if(i == info.Kosi) body.Put(i, Quaternion.Slerp(body.StartTurned(i), body.StartTurned(i) * lean, w), startAt);
                 continue;
             }
-            var from = Quaternion.Normalize(Quaternion.Inverse(s.StartDelta[parent]) * s.StartDelta[i]);
+            var from = body.Change(i);
             var at = info.Data[i];
             Quaternion to;
             // (a joint the pose says nothing of - NaN: left as the game has it)
@@ -1238,53 +1183,37 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
             // (NaN in the pose: the game's, as animated - not the rest pose the joints the poses don't list go to)
             else if(at >= 0 && at < data0.Length && float.IsNaN(data0[at].W)) to = from;
             else to = info.Rest[i] && info.Finger[i] < 0 ? Quaternion.Identity : from;
-            var delta = Quaternion.Normalize(s.NewDelta[parent] * Quaternion.Slerp(from, to, w));
+            var delta = Quaternion.Normalize(body.Turned(parent) * Quaternion.Slerp(from, to, w));
             // (the fingers of a hand that holds on: as the pose has them against that hand)
             var finger = info.Finger[i];
             int hand = info.Hand[i], side = info.Side[i];
             if(finger >= 0 && hand >= 0 && hand < i && side < 2 && side < fingers0.Length && fingers0[side] is { } f0 && finger < f0.Length) {
                 var f1 = side < fingers1.Length && fingers1[side] is { } other && finger < other.Length ? other : f0;
-                var held = Quaternion.Normalize(s.NewDelta[hand] * Quaternion.Slerp(f0[finger], f1[finger], t));
-                delta = Quaternion.Normalize(Quaternion.Slerp(Quaternion.Normalize(s.NewDelta[parent] * from), held, w));
+                var held = Quaternion.Normalize(body.Turned(hand) * Quaternion.Slerp(f0[finger], f1[finger], t));
+                delta = Quaternion.Normalize(Quaternion.Slerp(Quaternion.Normalize(body.Turned(parent) * from), held, w));
             }
             var hips = !carrier && i == info.Hara;
-            if(hips) delta = Quaternion.Normalize(Quaternion.Slerp(s.StartDelta[i], hipsTurn, w));
-            var turn = Quaternion.Normalize(delta * s.Rest[i]);
-            // (its place: as far from its parent as it was - the body's own lengths - turned with the parent)
-            var off = Vector3.Transform(startAt - ToVector(s.Starts[parent].Translation), Quaternion.Inverse(s.StartTurn[parent]));
-            var newAt = hips ? Vector3.Lerp(startAt, hipsAt, w) : s.NewAt[parent] + Vector3.Transform(off, s.NewTurn[parent]);
+            if(hips) delta = Quaternion.Normalize(Quaternion.Slerp(body.StartTurned(i), hipsTurn, w));
+            var newAt = hips ? Vector3.Lerp(startAt, hipsAt, w) : body.At(i);
             // (hanging loose: swung off the pose to where its weight has got to)
             var slot = dangle != null && i < dangle.Slot.Length ? dangle.Slot[i] : -1;
             if(dangle != null && slot >= 0 && slot < dangle.Parts.Length && slot < dangle.Bones.Length) {
                 var tip = dangle.Bones[slot].Tip;
-                var posed = Vector3.Transform(Vector3.Transform(ToVector(s.Starts[tip].Translation) - startAt, Quaternion.Inverse(s.StartTurn[i])), turn);
+                var posed = Vector3.Transform(s.Start[tip].Position - startAt, delta * Quaternion.Inverse(body.StartTurned(i)));
                 var pivot = dangle.RootAt + Vector3.Transform(newAt * dangle.RootScale, dangle.RootTurn);
                 var goal = dangle.RootAt + Vector3.Transform((newAt + posed) * dangle.RootScale, dangle.RootTurn);
                 var length = Vector3.Distance(pivot, goal);
                 if(length > 0.02f && float.IsFinite(length)) {
                     var spec = CarryDangles[dangle.Kind][slot];
-                    var hangs = DangleStep(ref dangle.Parts[slot], spec, pivot, goal, length, dangle.Dt, dangle);
-                    var swung = Vector3.Transform(hangs - pivot, Quaternion.Inverse(dangle.RootTurn));
-                    if(swung.LengthSquared() > 1e-8f && posed.LengthSquared() > 1e-8f) {
-                        var cos = Math.Clamp(Vector3.Dot(Vector3.Normalize(posed), Vector3.Normalize(swung)), -1f, 1f);
-                        var angle = MathF.Acos(cos);
-                        var most = spec.Most * MathF.PI / 180;
-                        if(angle > 0.002f && float.IsFinite(angle)) {
-                            var swing = Quaternion.Slerp(Quaternion.Identity, FromTo(posed, swung), Math.Clamp(w, 0f, 1f) * MathF.Min(1f, most / angle));
-                            if(float.IsFinite(swing.W) && float.IsFinite(swing.X)) {
-                                delta = Quaternion.Normalize(swing * delta);
-                                turn = Quaternion.Normalize(swing * turn);
-                            }
-                        }
-                    }
+                    var hangs = DangleStep(ref dangle.Parts[slot], spec, pivot, goal, dangle);
+                    LimpLimb.Within(posed, Vector3.Transform(hangs - pivot, Quaternion.Inverse(dangle.RootTurn)), spec.Most * MathF.PI / 180, out var swing);
+                    if(swing != Quaternion.Identity) delta = Quaternion.Normalize(Quaternion.Slerp(Quaternion.Identity, swing, Math.Clamp(w, 0f, 1f)) * delta);
                 }
             }
-            if(!float.IsFinite(turn.W) || !float.IsFinite(turn.X) || !float.IsFinite(newAt.X) || !float.IsFinite(newAt.Y) || !float.IsFinite(newAt.Z)) continue;
-            s.NewDelta[i] = delta; s.NewTurn[i] = turn; s.NewAt[i] = newAt;
+            if(!body.Put(i, delta, newAt)) continue;
             var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
-            bone->Translation.X = newAt.X; bone->Translation.Y = newAt.Y; bone->Translation.Z = newAt.Z;
-            bone->Rotation.X = turn.X; bone->Rotation.Y = turn.Y; bone->Rotation.Z = turn.Z; bone->Rotation.W = turn.W;
+            Place(bone, s.New[i]);
             s.Touched.Add(i);
         }
     }

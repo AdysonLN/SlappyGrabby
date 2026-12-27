@@ -50,7 +50,7 @@ internal static partial class Program {
         if(args is ["legs", var folder, var reference]) return RecordedLegs(folder, reference, false);
         if(args is ["kiss-before", _, var idle, var old]) return RecordedKisses(idle, old, true);
         if(args is ["kiss", var same, var baseline]) return RecordedKisses(same, baseline, false);
-        if(args is ["frames", _, var into, ..]) return Recorded(into, args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : 60);
+        if(args is ["frames", _, var into, ..]) return Recorded(into, args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : 60, args.Length > 4 && args[4] == "limp");
         if(args is ["against", var older, var newer]) return Against(older, newer);
         Leans(args is ["show", ..]);
         Carries(args is ["show", ..]);
@@ -89,6 +89,8 @@ internal static partial class Program {
         LeashCarried();
         LeashAllocates();
         CarryChanges();
+        LimpSteps();
+        KnockedDown();
         var was = File.ReadAllLines(file);
         for(var i = 0; i < Math.Min(was.Length, said.Count); i++)
             Check(said[i].Split(" | ")[0], Near(Compare(i, was[i]), Compare(i, said[i])), $"{said[i]}, and was {was[i]}");
