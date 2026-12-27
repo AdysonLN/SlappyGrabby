@@ -329,13 +329,13 @@ files that are too long, over 500 lines, and how many they may have:
   HandPoserAim.cs 800
   HandPreview.cs 600
   HandSigns.cs 600
-  Hands.cs 1700
+  Hands.cs 1600
   IdleFace.cs 600
   IdleFacePoses.cs 2000
   Jiggle.cs 700
   KeptDrawing.cs 600
   Kiss.cs 900
-  KissLegs.cs 1300
+  KissLegs.cs 1200
   LeadWalk.cs 1300
   Leash.cs 2200
   LooseChains.cs 900

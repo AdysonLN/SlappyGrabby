@@ -153,6 +153,7 @@ Game 2 also resized the window and went in and out of GPose with a preview and s
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
+| Both hands stayed stretched out into the air after somebody who was moved away at once | With no arm to lay the palm on them, the fingertips reached out however far they were. Nothing asked how far that is worth it | They reach out as far past the arm's length as any hold does ("Let go past arm's length"), then the hand lets go | `2b73112a` | Test: HandPlace |
 | With some hair mods on, an arm vanished as its hand touched somebody | A point of the skin came out as no number, and the arm was posed by it | Such a point is no spot | `3b82860c` | Reading |
 | Posing your copy in GPose changed the held hand's own finger curls and contact spots | Both shared the same arrays | The copy has its own | `15ba2a02` | Test: HandSet |
 | For developers: a hand's readout could show the GPose copy's palm | The same, for the palm's samples | The same | `f99dec1d` | Test: HandSet |
