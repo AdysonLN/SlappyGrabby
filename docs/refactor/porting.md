@@ -205,6 +205,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Bodies as drawn | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots`, `SoftLog` |
 | Parts of features | `StandardMovement`, `SharedClimax`, `FightSparring`, `SyncMessages`, `SlapQueue` |
 | What other plugins can call | `IpcGates`. `IpcFields.cs` has a static class of that name beside `Plugin`'s lists |
+| What a call from another plugin does | `GposeLinks`, `GposeActors`, `ExternalTiming`, `DpsLive.cs`, `SceneAlignPoints.cs`, `HeartRequests.cs`. `Ipc` only translates |
 | Statuses over names (#109) | `CharacterStatus`, `StatusLine` |
 | Support log (#115) | `SupportLog`, `LogLine`, `ActionWatch`, `SupportSettings`, and `Doings`, a part of `Plugin` |
 | Less garbage, measuring | `Spare`, `PoseFile`, `PoseRecord` |
@@ -228,6 +229,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Grabbing, picking, slaps | `Grabbing`, `GrabCircles`, `GrabMesh`, `SlapImpacts`, `GrabMath`, `MouseOwner`, `HandPreview`, `HandleGhost`, `FreeArms` (`FreeElbow.cs`). `Strength` is `GrabMath.Strength(config)`, `ToModel` is `GrabMath.ToModel` |
 | Springs, hair, ears, tails | `Springs` (`Bodies.cs`), `LooseChains`. `SpringFor` is `springs.Of`; a spring's fields are methods now: `Hold`, `Pull`, `Grab`, `LetGo` |
 | Leaning, swaying | `StandingBody`, `LeanStep`, `SurfaceBody.cs`. The bend search and the legs of `LeanMath` are APE's |
+| Hands on tables and walls | `Leans`, `LeanHand`, `LeanPicker`, `LeanPlans`, `LeanPoses`, `LeanPreview`, `LeanHandles`, `LeanFrame` (`SurfaceHands.cs`), `LeanAgain`; feet and knees: `LegHandles` |
 | Holding hands, following, tail | `HandInHand`, `HoldHandsKey`, `Following`, `WalkSync`, `TailDrag`. `UpdateWalkWithPair` is `Following.Tick` |
 | A sign's hands moved | `SignEdits`, `SignHandles` (`SignEdit.cs`) |
 | A hand's DPS | `HandDps`, `DpsFingers`, `HandDpsEdit` |

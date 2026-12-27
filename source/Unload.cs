@@ -78,7 +78,7 @@ public sealed partial class Plugin {
         new("undressing", () => { partialSelf = null; partialLookups.Clear(); }, TurnedOff),   // (nothing looked up comes off later)
 
         // ---- the hooks and handlers
-        new("ipc", StopIpc, Unloaded),
+        new("ipc", ipc.StopIpc, Unloaded),
         new("animation listener", actorAnimations.Off, Unloaded),   // (Penumbra's file loads: not into code that's gone)
         new("penumbra listener", PluginStarts.Unlisten, Unloaded),
         new("undressed parts", () => PutPartsBack(), Unloaded),   // (partial undressing: our temporary mod settings don't outlive us)
@@ -156,8 +156,8 @@ public sealed partial class Plugin {
         new("capture", climaxCapture.CaptureStop, Unloaded),
         new("timeline", timeline.Stop, Unloaded),   // (an animation held on it: played on)
         new("posed DPS", () => posedDps.Clear(), LoggedOut),
-        new("posed DPS over ipc", () => dpsPoseByIpc.Clear(), LoggedOut),
-        new("timing over ipc", () => externalTiming = false, LoggedOut),
+        new("posed DPS over ipc", externalTiming.ClearIpcPoseMarks, LoggedOut),
+        new("timing over ipc", () => externalTiming.SetExternalTiming(false), LoggedOut),
         new("pairs' hands", DropAllRemotes, LoggedOut),
         // (by address: after logging in again that could be somebody else. What's made with ByAddress goes with "who was there")
         new("others' climaxes", climaxes.OtherClimaxesForget, LoggedOut),

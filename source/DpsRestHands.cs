@@ -26,7 +26,7 @@ internal sealed partial class Holds {
 // leaves them be. Needs MeasuredSpots; never in GPose (put back after), in a hug, on a hand DPS, with a
 // titjob between your breasts, on a Lalafell or a child (not measured).
 internal sealed class RestingHands(Settings config, Scene scene, Holds holds, Hugging hugging, PropDoings propDoings,
-    Arms arms, SkinNow skinNow, Names names, Func<nint, int> LeanArms) {
+    Arms arms, SkinNow skinNow, Names names, Leans leans) {
     private const float DpsRestNear = 0.03f;   // (m, at rest: the skin point taken is this near the measured spot at most)
     private const double DpsRestGrace = 2, DpsRestRetry = 3;   // (s: a DPS gone this long is over - a redraw, a frame unresolved isn't; a hand Slappy took off rests again after this)
     private readonly bool[] dpsRestLeft = new bool[2];   // (taken off by something else, or nowhere to go: not again with them)
@@ -88,7 +88,7 @@ internal sealed class RestingHands(Settings config, Scene scene, Holds holds, Hu
         }
         if(partner == 0 || LalaGuard(partner)) return;
         bool Free(int side) => hands[side] == null && holds.Parked[side] == null && !dpsRestLeft[side] && now >= dpsRestRetryAt[side] &&
-            propDoings.FreeHand(me, side) && (LeanArms(me) >> side & 1) == 0;   // (nor one with something in it, or on a table)
+            propDoings.FreeHand(me, side) && (leans.ArmsOf(me) >> side & 1) == 0;   // (nor one with something in it, or on a table)
         if(!Free(0) && !Free(1)) return;
         RequestSkin(partner);
         RequestSurface(partner);

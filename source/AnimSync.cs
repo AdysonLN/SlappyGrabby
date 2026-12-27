@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Dalamud.Plugin.Ipc;
+using static GrabbySlappy.IpcObjects;
 
 namespace GrabbySlappy;
 
@@ -24,7 +25,7 @@ internal sealed class AnimSide {
 // which part, when it starts, never a file - goes along with your state, and is only handed on from those you've let: the
 // Consent tab's Animation Sync, each pair's own, or the prompt. While it plays, timing and places are that plugin's.
 internal sealed class AnimationSync(Settings config, IReadOnlyDictionary<string, PeerInfo> syncPeers, Dictionary<string, RemotePlayer> remotes,
-    AnimationSync.Pairs pairs, LineUps lineUps, DpsSpeeds dpsSpeeds, AnimationSync.Timing timing) {
+    AnimationSync.Pairs pairs, LineUps lineUps, DpsSpeeds dpsSpeeds, ExternalTiming timing, Action<IEnumerable<nint>> releaseSequence) {
     private const int AnimVersion = 1, AnimPacketMax = 2000, AnimTitleMax = 60, AnimMost = 7;
     private const float AnimReach = 5;   // (m: nobody farther away asks, or is asked)
     private const int AnimHereFor = 5000, AnimNoFor = 3000, AnimMutedFor = 20000, AnimLostFor = 5000;
@@ -43,8 +44,6 @@ internal sealed class AnimationSync(Settings config, IReadOnlyDictionary<string,
         internal required Prompt Ask { get; init; }
         internal required Action Save { get; init; }
     }
-
-    internal sealed record Timing(Func<bool> External, Func<nint, bool> PoseTimed, Func<nint, bool> Posed, Action<IEnumerable<nint>> ReleaseSequence);
 
     private string syncUid => pairs.Uid();
     private static readonly JsonSerializerOptions AnimJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -300,9 +299,9 @@ internal sealed class AnimationSync(Settings config, IReadOnlyDictionary<string,
     private volatile bool animHeldPaced;   // (held by HoldPlace: how fast they play is still ours)
 
     /// <summary>The other plugin times and places this one now: not started over or lined up here - nor sped up, unless it's
-    /// left that to us (SpeedByIpc).</summary>
+    /// left that to us (HoldsSpeed).</summary>
     internal bool AnimHeld(nint actor) => actor != 0 && Environment.TickCount64 - animHeldAt < AnimHereFor && Array.IndexOf(animHeld, actor) >= 0;
-    internal bool HoldsSpeed(nint actor) => AnimHeld(actor) && !animHeldPaced;
+    internal bool HoldsSpeed(nint actor) => (AnimHeld(actor) && !animHeldPaced) || timing.PoseTimedByIpc(actor);
 
     private float animPace = 1f;                 // (Anim.Pace: how fast some of those held by HoldPlace play by the other plugin's doing...)
     private nint[] animPaceOn = Array.Empty<nint>();   // (...which of them...)
@@ -315,18 +314,18 @@ internal sealed class AnimationSync(Settings config, IReadOnlyDictionary<string,
     /// <summary>What of this one's animation is the other plugin's now, all of it in one answer.</summary>
     internal AnimBy AnimByOther(nint actor) {
         var held = AnimHeld(actor);
-        var posed = timing.External() && timing.PoseTimed(actor);
-        return new(held, held || posed, (held && !animHeldPaced) || posed, timing.Posed(actor), AnimPaceOf(actor));
+        var posed = timing.PoseTimedByIpc(actor);
+        return new(held, held || posed, (held && !animHeldPaced) || posed, timing.PosedByIpc(actor), AnimPaceOf(actor));
     }
 
     /// <summary>(Timing just given to the other plugin - or a DPS posed while it has it) what the line-ups, the speed and the sequence
     /// have of their animations: let go of now - not at the next frame, over what it's set by then. Nothing when the timing's ours,
     /// or only how fast it plays is (Anim.HoldPlace).</summary>
     internal void ReleaseTimedByIpc() {
-        if(!timing.External() && animHeld.Length == 0) return;
+        if(!timing.TimingIsTheirs && animHeld.Length == 0) return;
         lineUps.ForgetTimed();
         dpsSpeeds.ReleaseTimed();
-        timing.ReleaseSequence(animHeld);
+        releaseSequence(animHeld);
     }
 
     private bool AnimHolding => animHeld.Length > 0 && Environment.TickCount64 - animHeldAt < AnimHereFor;

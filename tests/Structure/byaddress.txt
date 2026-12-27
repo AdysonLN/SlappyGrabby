@@ -105,7 +105,7 @@ handed on by the one who had it, who's gone by then: out of GPose, or a copy tha
   Oral.oralRuns
   GposeSession.gposeStanceMoved
   Crouching.gposeLevels
-  Plugin.leans
+  Leans.resting
   LeashRopes.ropes
   Balloons.balloons
   Balloons.balloonAway

@@ -39,6 +39,7 @@
   ILogGate
   Instead
   IpcGates
+  IpcObjects
   JsonNumbers
   KeyList
   KissShape
@@ -112,6 +113,7 @@
   CarryPair
   DpsLink
   DpsLinks
+  ExternalTiming
   Fact
   Kisses
   KissLink
@@ -407,6 +409,7 @@
   GripRow
   GposeActions
   GposeHandPoser
+  GposeLinks
   GposeSession
   Grabbing
   GrabCircles
@@ -490,8 +493,22 @@
   LeadInfo
   Leading
   Lean
+  LeanAgain
+  LeanFingers
+  LeanFrame
+  LeanHand
+  LeanHandles
   Leaning
   LeanMath
+  LeanPicker
+  LeanPlans
+  LeanPoses
+  LeanPreview
+  Leans
+  LeanSaid
+  LeanSpot
+  LeanSpots
+  LeanView
   LeashArms
   Leashes
   LeashLine
@@ -502,6 +519,8 @@
   LeashYanks
   LedAnimation
   LedOne
+  LegHandles
+  LegPose
   LetGoOfAll
   LineUps
   Lips
@@ -795,9 +814,7 @@
   Forward/Perf.cs
   Forward/PropModels.cs
   LeadSwap.cs
-  LeanAgain.cs
   LeashSkins.cs
-  LegHandle.cs
   PartialUndress.cs
   Phone.cs
   PhoneBack.cs
@@ -863,6 +880,7 @@
   FaceCaptureWindow
   FaceRows
   FightWindow
+  GposeActors
   GposeStyles
   GposeWindow
   HandDemoWindow
@@ -874,7 +892,9 @@
   HonorificPage
   IdleFaceWindow
   Interaction
+  Ipc
   IpcFields
+  IpcSettingsChanges
   JiggleSync
   KissControls
   KnownCodes
@@ -942,11 +962,6 @@
   Commands.cs
   DevWindow.cs
   IntroWindow.cs
-  Ipc.cs
-  IpcAlign.cs
-  IpcFields.cs
-  IpcGpose.cs
-  IpcLive.cs
   PhoneBarParts.cs
   QuickBar.cs
   QuickBarCatalog.cs

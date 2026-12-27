@@ -135,7 +135,7 @@ internal sealed partial class PropDoings {
     private void RpLight(RpItem item) {
         if(props.Scene is not { } scene || SelfActor() is not { } me) return;
         for(var side = 1; side >= 0; side--) if(props.Has(me.Address, side) is { } had && had != item && RpLighterReady(had)) { RpDo(item, Use.LightUp, had.P.Id); return; }
-        foreach(var side in surfaces.HandsBy(me.Address)) {
+        foreach(var side in surfaces.Leans.HandsBy(me.Address)) {
             if(!FreeHand(me.Address, side)) continue;
             if(Equip(me.Address, side, "rp_lighter", 0) is not { } lent) return;
             lent.Lent = true;
@@ -949,7 +949,7 @@ public sealed partial class Plugin {
         if(rpEditDirty && mouseOwner.Dragging is not (MouseOwner.Kind.PropHand or MouseOwner.Kind.Elbow)) { rpEditDirty = false; Save(); }
         // (being put down: from the bubble too, the window shut)
         if(rpPlacing != 0 && !GameGui.GameUiHidden && SelfActor() is { } placer) { mouseOwner.End(MouseOwner.Kind.PropHand); RpPlaceClick(placer.Address); return; }
-        if(rpPlacing == 0 && rpSliding == 0 && Environment.TickCount64 - leanLooks > 200) surfaceLook.Drop();
+        if(rpPlacing == 0 && rpSliding == 0 && Environment.TickCount64 - leanView.LastLook > 200) surfaceLook.Drop();
         if(rpWindow is not { IsOpen: true } || GameGui.GameUiHidden || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out var rootTurn, out var rootScale)) {
             mouseOwner.End(MouseOwner.Kind.PropHand);
             rpPlacing = 0;

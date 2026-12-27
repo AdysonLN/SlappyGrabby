@@ -20,7 +20,7 @@ public sealed partial class Plugin {
         rpGhostSince = 0;
         overlay.Hide(OverlayLayer.Prop);
         // (not while a hand's looking for something to take hold of: this comes by every frame with the window shut)
-        if(Environment.TickCount64 - leanLooks > 200) surfaceLook.Drop();
+        if(Environment.TickCount64 - leanView.LastLook > 200) surfaceLook.Drop();
     }
 
     /// <summary>A prop's own shape as a ghost's - as it is shut and full, one bone to it.</summary>

@@ -996,7 +996,7 @@ All in `RpSurface.cs`. `SurfaceLook` asks `Overlay` for a look at the scene's de
 - **`SpotFor` each frame while something is being put down or slid, then `Drop`.** With Shift, or while looking rests after a failure (`Rests`), it goes by the game's collision instead.
 - **A look is gone through once**, for one prop: the same look for the same prop gives the same spot. Its places are copied into one array that is kept.
 - **"Not on someone" counts for 100 ms and for 1 cm round**: people walk, and a look wavers by a few mm with the mouse at rest. Before, it was asked each frame, with a list of all bones of everybody within 4 m.
-- The leaning hands (`SurfaceHands.cs`) share the look: they ask `HowFar` and `Rests`, and tell what they saw with `Saw`. Planned: 6.4n.
+- The leaning hands (`SurfaceHands.cs`, 5.103) share the look: they ask `HowFar` and `Rests`, and tell what they saw with `Saw`.
 - Each frame still makes one `SurfaceWish`, which is handed to the graphics hook.
 
 ### 5.31 Lining up, how fast a DPS goes, a scene lined up
@@ -1917,8 +1917,9 @@ APE works out how somebody squats, kneels or goes up on their toes. `Stances` (`
 - **Between two ways of being down** (a kiss to the wheel, the wheel to tiptoe) it eases from what was shown. No joint may go more than 40 mm in a frame at 60 fps beyond what the animation does; `legs` checks it.
 - **The knees are given a distance** (`Stances.KneeWidth`): .185 across upright, .265 sat back on the heels, straight between by the sit, twice its spread for a lick (size one). It follows from the posture alone, so a kept posture keeps it.
 - **On the knees the hips come level** (`Stances.LevelHips`, APE's `KneelTarget.LevelHips`), as both knees take the weight, and the back turns the other way so that the chest stays upright. On an idle with the weight on one leg one knee landed up to 235 mm ahead of the other, upright; now 12 mm at most on ten recorded idles. Chest and head sit up to 31 mm from where they were.
-- **`HipsLevel` keeps that turn** for the moments a kneel can't be worked out: running off, a stride that lifts a foot too high, a reach the wheel takes over before the knees are down. There `PlaceHips` only puts the hips somewhere, and they'd tilt back in one frame. A hand put on something while kneeling doesn't take it along yet.
+- **`HipsLevel` keeps that turn** for the moments a kneel can't be worked out: running off, a stride that lifts a foot too high, a reach the wheel takes over before the knees are down. There `PlaceHips` only puts the hips somewhere, and they'd tilt back in one frame. With a hand on something, or drunk, `StandingBody.LegsToPins` has the same knees' distance and level hips.
 - **The wheel up from the knees:** first both soles down, then the hips rise, over the same 1.35 s as down. Both at once had the feet catching up with hips that were leaving, at up to 49 mm a frame on the recorded idles. Now it's 36 at most, on the way down.
+- **A hand put on something while down** takes the wheel's stance over from where it is (`LeanTakesLegs`). The knees come up, the feet step to it, and it kneels again there. Onto the knees only from the deep squat (`Crouching.SquatDrop`), at any height they are to have there: from anywhere else `Kneel` begins at another height than the one shown. The feet get 1.35 s to come back under the hips, as on the wheel. `Swaying` holds joints to 40 mm and the hips' turn to 2 degrees a frame, from five heights, onto a table, off it and up.
 - **Out of GPose** the legs go back onto you in the bone update in which the copy is gone (`GposeSession.StanceMovesRun`), not when the windows are next gone through: by then they had been let go of.
 - **A kiss shared between two** is worked out by APE as well. `Kissing.KissShare` looks for where the two mouths meet: each spot is tried on a copy of both poses (`Stances.KissTrial`), and the least strain on the two together is taken. The posture found goes to each one's stance as `Lean.Shared`. The side-on solver, `LegSolver`, is gone (`32af2a5e`, `4488e421`).
 
@@ -2188,6 +2189,44 @@ Step 6.3n, `9bff8fb6`. Suite: `StopAll`, which holds the order. Not tried in the
 
 - **Something new that goes on with you gets a `letGo.Add` line** in `Plugin`'s constructor, at its place in the order, and a line in `tests/StopAll/order.txt`.
 - One that fails is logged and doesn't keep the others from letting go, nor pairs from being told.
+
+### 5.103 Hands on tables and walls
+
+Step 6.4n. Commits `912ceb4f` to `f69ef1fb`. Suites: `LeanPreview`, `Leaning`, `Swaying`, `LegsDrawn`, `SurfaceLook`, `SlapQueue`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Leans` (`leans`) | `SurfaceHands.cs` | Which hands rest on something, yours, an actor's and pairs', and what of it is sent |
+| `LeanHand` | `SurfaceHands.cs` | One resting hand. It alone changes its state: held, sliding, let go of |
+| `LeanPicker` (`leanPicker`) | `SurfaceHands.cs` | What the mouse points at, and the click that puts a hand there |
+| `LeanPlans` | `SurfaceHands.cs` | Whether and how a hand gets there, tried beside the frame |
+| `LeanPoses` | `SurfaceHands.cs` | The hand's shape on a table, a wall or a rail |
+| `LeanView`, `LeanPreview`, `LeanHandles` | `SurfaceHands.cs` | What the depth picture shows; the ghost; the handles to turn and move it by |
+| `LeanFrame` | `SurfaceHands.cs` | The step `leans and tipsy`: slides, lets go of what is out of reach |
+| `LeanAgain` | `LeanAgain.cs` | A leaning hand that goes to a cup, a lighter or a slap and comes back |
+| `LegHandles`, `LegPose` | `LegHandle.cs` | The handles for feet and knees |
+
+- **`Leans` knows no pickers, plans or windows.** They ask it, and tell it through its methods. What ends the mouse's drag is `MouseOwner.HandLetGo`.
+- **A hand is slid for the one whose hand it is.** `LeanFrame` asks who the drag belongs to, which can be an actor. An actor's hand stays where it was put when the button comes up.
+- **The bends of the fingers on a sampled surface** (`LeanFingers`) and the elbow clear of a table's edge (`LeanElbow`) are still worked out here. They go to APE.
+
+### 5.104 What other plugins ask for
+
+Step 7.2b. Commits `7eadae92` to `1b410163`. Suites: `Contracts` (names, signatures, answers), `FrameSteps`, `LineUps`. Not tried in the game.
+
+`Ipc` (`ipc`) translates and nothing else: it checks arguments, calls an owner and packs the answer. The gates themselves are `IpcGates`' ([5.35](#535-ipcgates-what-other-plugins-can-call)).
+
+| Class | File | What |
+|---|---|---|
+| `Ipc` | `Ipc.cs`, `IpcFields.cs`, `IpcGpose.cs`, `IpcAlign.cs`, `IpcLive.cs` | Registers the gates; the fields other plugins can read and set; tells them of changes once a tick (`ipc changes`) |
+| `GposeLinks` | `GposeLinks.cs` | Everything between two actors in GPose as one list: DPS, carrying, held hands, leashes |
+| `GposeActors` | `GposeActors.cs` | An actor's settings, measured spots, climax and crouch |
+| `ExternalTiming` | `ExternalTiming.cs` | Whether another plugin sets the time or poses a pair. `AnimationSync` and `PosedDps` ask it |
+| `Consents`, `DpsCommands`, `DpsFrame`, a part each | `DpsLive.cs` | A DPS another plugin starts live: the question, the start and end, each frame |
+| `SceneAligns`, `ClimaxHearts`, a part each | `SceneAlignPoints.cs`, `HeartRequests.cs` | Points measured for lining up; the heart pressed from outside |
+
+- **A new gate** is a line in `Ipc` and a method on the owner. The owner knows nothing of JSON, names or versions, and what it does is what the windows do.
+- **A change is told by `IpcSettingsChanges.Touch`,** which is all that others know of the IPC.
 
 ## 6. The arms now
 
@@ -2606,6 +2645,7 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `EmoteRecord.cs`, `FaceRecord.cs`, `SnapWatch.cs`, `JitterWatch.cs`, `HeadWatch.cs`, `FloorDebug.cs`, `TestClone.cs`: their fields | Inside the classes of 5.53 (`472fefe4`, `2ed35907`) |
 | `CharacterSignState`, `ReadCharacterSign`, `ReadPoint`, `SignEditRead`, `SignEditClamp`, `SignEditKept` | `SignText` (`722efae4`) |
 | `Ipc.cs`: `ipcVersion`, `ipcIsEnabled`, `ipcDpsIsOn` and the other gates; `IpcGpose.cs`: `ipcGposeOff` | Inside `IpcGates`, `ipcGates` (`59338f06`): 5.35 |
+| `IpcGpose.cs`: `TimingIsTheirs`, `PosedByIpc`, `SpeedByIpc`, `dpsPoseByIpc`; `ipcSettingsTouched`; `dpsLiveAsks` | `ExternalTiming`; `IpcSettingsChanges`; `Consents` (`595e2930`, `3daeed89`, `1d3a1eac`): 5.104 |
 | `IpcFields.cs`: `IpcField<T>`, `IpcSchema`, `IpcValues`, `IpcRead` and the rest that needs no feature | The static class `IpcFields`, in the same file (`1d6ea4a4`) |
 | `handsOwn`, `gposeHands`, `parkedHands`, `handDps` in `Plugin` | `holds.Own`, `.Others`, `.Parked`, `.Dps` (`31e97cf6`): 5.62 |
 | `handsScoped`, `selfScoped` | `Acting` (`1e4f0460`): 5.62 |
