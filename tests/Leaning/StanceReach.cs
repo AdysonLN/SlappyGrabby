@@ -212,7 +212,7 @@ internal static unsafe partial class Program {
         internal readonly List<Vector3> NewHips = [], OldHips = [], NewKnees = [], OldKnees = [], NewSpread = [], OldSpread = [];
         internal string Where = "";
 
-        private static string MiddleAndWorst(List<float> mm) {
+        internal static string MiddleAndWorst(List<float> mm) {
             mm.Sort();
             return $"{(mm[(mm.Count - 1) / 2] + mm[mm.Count / 2]) / 2:F2} / {mm[^1]:F2}";
         }

@@ -34,7 +34,7 @@ internal static partial class Program {
     private static int Main(string[] args) {
         Headless.Load(args switch {
             ["show", var other] => other,
-            ["legs-before", var before, _, _] => before,
+            ["legs-before" or "kiss-before", var before, _, _] => before,
             _ => Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll")
         });
         return Run(args);
@@ -46,6 +46,8 @@ internal static partial class Program {
         Figure.Answers();
         if(args is ["legs-before", _, var recording, var fileBefore]) return RecordedLegs(recording, fileBefore, true);
         if(args is ["legs", var folder, var reference]) return RecordedLegs(folder, reference, false);
+        if(args is ["kiss-before", _, var idle, var old]) return RecordedKisses(idle, old, true);
+        if(args is ["kiss", var same, var baseline]) return RecordedKisses(same, baseline, false);
         Legs();
         Leans(args is ["show", ..]);
         if(args is ["show", ..]) {
@@ -69,6 +71,7 @@ internal static partial class Program {
         Wheel();
         SquatWidth();
         KissHeight();
+        SharedKisses();
         WheelHeight();
         WheelFromReach();
         PausedLegs();
