@@ -14,7 +14,7 @@ $needGame = @('PerfBench')   # (not offline)
 $quickOnes = @('Structure', 'Contracts', 'FrameSteps', 'StopAll', 'SettingsStore', 'SupportLog', 'Presence', 'Gone', 'Counts')
 # (they count bytes or wait for threads and files: beside others they fail for nothing)
 $alone = @('Garbage', 'Background', 'FilesAhead', 'Hooks', 'CrashNote', 'SettingsStore', 'FirstUse')
-# What isn't in the repository (docs/refactor/testing.md, section 2), and which suites need it. The plugin builds without.
+# What isn't in the repository (assets.ps1 gets it), and which suites need it. The plugin builds without.
 $assets = [ordered]@{
     'source\Sounds' = @('Fluids')
     'source\LeashFiles' = @('PropModels')
@@ -63,18 +63,14 @@ if ($modules) {
 }
 $dalamud = $env:DALAMUD_HOME ? $env:DALAMUD_HOME : "$env:APPDATA\XIVLauncher\addon\Hooks\dev"
 if (!(Test-Path (Join-Path $dalamud 'Dalamud.dll'))) {
-    Write-Host "MISSING Dalamud's dev files, looked for in ${dalamud}: nothing builds without them. Start the game with Dalamud once, or set DALAMUD_HOME to where they are."
-    exit 1
-}
-if (!(Test-Path (Join-Path $root 'source\GrabbySlappy.json'))) {
-    Write-Host 'MISSING source\GrabbySlappy.json, which isn''t in the repository: nothing builds without it. The last release has it, in latest.zip.'
+    Write-Host "MISSING Dalamud's dev files, looked for in ${dalamud}: nothing builds without them. Start the game with Dalamud once, or unpack https://goatcorp.github.io/dalamud-distrib/latest.zip there. Elsewhere: set DALAMUD_HOME to it."
     exit 1
 }
 $skipped = @()
 foreach ($asset in $assets.Keys) {
     if (Test-Path (Join-Path $root "$asset\*")) { continue }
     $cant = @($assets[$asset] | Where-Object { $_ -in $suites.Name })
-    Write-Host "MISSING $asset, which isn't in the repository: the plugin builds without it.$($asset -eq 'source\RpProps' ? ' The last release has it, in latest.zip: GrabbySlappy.RpProps.zip.' : '') $($cant ? "$($named ? "Can't be trusted" : 'Left out'): $($cant -join ', ')" : 'No suite here needs it')"
+    Write-Host "MISSING $asset, which isn't in the repository: the plugin builds without it. Get it with: tests\assets.ps1. $($cant ? "$($named ? "Can't be trusted" : 'Left out'): $($cant -join ', ')" : 'No suite here needs it')"
     if (!$named) { $skipped += $cant }
 }
 $skipped = @($skipped | Select-Object -Unique)
