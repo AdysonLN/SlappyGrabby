@@ -282,7 +282,7 @@ The plugin began as one class in many files. `Structure` keeps that from coming 
    | It fails when | |
    |---|---|
    | a number in `limits.txt` or `shape.txt` is higher, or a line of `limits.txt` new or gone | the line of a `ThreadStatic` field may go with the field |
-   | something is new in `shape.txt`, under "still to go to APE" in `solvers.txt`, or among the parts of `Plugin` in `layers.txt` | |
+   | something is new in `shape.txt`, under "still to go to APE" in `solvers.txt`, or among the parts of `Plugin` in `layers.txt` | a rule that is new brings its first list with it |
    | another new line in `solvers.txt` has no reason beside it | the other lists have it above |
    | a file in `tests/Contracts/reference` is changed or gone | a new file, and more lines in `differences.txt`, are fine |
    | a name is gone from the saved ones: `settings.txt`, `neither.txt`, `quickbar.txt` in `tests/Contracts` | from one into another is fine |

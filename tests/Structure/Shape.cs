@@ -68,6 +68,9 @@ internal static class Shape {
     /// <summary>What an old one may have: its number, rounded up.</summary>
     public static int Rounded(Shaped one) => Rules.Single(r => r.Rule == one.Rule) is var rule ? (one.Count + rule.Step - 1) / rule.Step * rule.Step : 0;
 
+    /// <summary>Which rule a heading of shape.txt is for. Null: none.</summary>
+    internal static string? RuleOf(string reason) => Rules.Select(r => r.Rule).FirstOrDefault(reason.StartsWith);
+
     private static bool For(Entry entry, Shaped one) => entry.Name == one.Name && entry.Reason.StartsWith(one.Rule);
 
     public static List<(string What, bool Ok, object? Saw)> Against(IEnumerable<string> lines, IReadOnlyList<Shaped> found) {
