@@ -2214,7 +2214,10 @@ Step 6.4n. Commits `912ceb4f` to `f69ef1fb`. Suites: `LeanPreview`, `Leaning`, `
 
 - **`Leans` knows no pickers, plans or windows.** They ask it, and tell it through its methods. What ends the mouse's drag is `MouseOwner.HandLetGo`.
 - **A hand is slid for the one whose hand it is.** `LeanFrame` asks who the drag belongs to, which can be an actor. An actor's hand stays where it was put when the button comes up.
-- **The bends of the fingers on a sampled surface** (`LeanFingers`) and the elbow clear of a table's edge (`LeanElbow`) are still worked out here. They go to APE.
+- **APE works out the hand and the arm**: the fingers' bends on what's seen (`HandShapes.Close`, `LayThumb`), how the open hand lies (`FlatHand`), the elbow's swing off an edge (`ArmPlacer.EdgeSwing`), how far a hand slides to stay in reach (`SlideIntoReach`, `KeepInReach`) and where the shoulder goes with the body (`BodyReach.ShoulderAfter`). Here are only the numbers of this scene: how far each link closes, the fan of the fingers, where a palm's middle is.
+- **`LeanElbow` takes `EdgeSwing`, not `ClearEdge`.** `ClearEdge` keeps a swing that still clears, so the elbow would come down up to 9 degrees elsewhere than it went up. The easing and the user's own swing stay here.
+- **A hand goes back along a rail as far as the arm gets, without steps.** It used to go in tenths of the way, up to 12 mm behind.
+- **`LeanStep` and `LeanSlides` still say when**: which foot goes, how long it takes, when a hand is out of reach and where it was put. `LegHandle` only limits a drag of the mouse.
 
 ### 5.104 What other plugins ask for
 
@@ -2260,7 +2263,7 @@ Every arm is worked out by the submodule `Ape`. All that calls it is the class `
 
 - If a placed arm isn't sound (`ArmSound`), the arm stays as animated (`ArmAsAnimated`).
 - `BendArm`, `ReachArm`, `ReachInPlane` and `ReachLimb` bend a limb to a spot, with APE's maths.
-- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` and `PhoneArmSolver` only say where an elbow would be. Backs are still bent by sums of ours: `RpTipsyBody.cs`, `Kiss.cs`.
+- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` only asks APE for the swing, and `PhoneArmSolver` only says where an elbow would be. Backs are still bent by sums of ours: `RpTipsyBody.cs`, `Kiss.cs`.
 - **What `Arms` is handed:** `SkinNow`, and `ArmNeeds`, five questions about somebody: `Free` (nothing else poses that arm), `MayLean`, `Kissing`, `Holding`, `Riding`. It knows no `Plugin`. The answers are in `ArmAnswers.cs`, a part of `Plugin`, with whose bodies are to be got ready (`UpdateArmBody`) and which hold may go by its grasp (`GraspFor`). Something new that poses an arm is added to `ArmFree` there. Planned: steps 4.4 to 4.6 take that file apart.
 - **Its state is private.** What an arm keeps from frame to frame is told, not set: `PutArm.Afresh()`, `Reset()`, `ArmRise.To(at)`, `ToldArm.On(cloud, vertex)`, `arms.ArmLegsTook()`, `UseMoreArmExamples(on)`.
 - `ArmBody`, what is prepared of a body for APE, goes by its `Rig`: another skeleton at the same address gets one of its own (`e5a2e855`).

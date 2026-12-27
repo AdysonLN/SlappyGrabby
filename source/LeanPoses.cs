@@ -2,26 +2,28 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.InteropServices;
+using Ape.Posing;
 using static GrabbySlappy.LeanFingers;
 
 namespace GrabbySlappy;
 
 // What the props' arms ask of a hand lying on something. The palm is measured once its skin is known.
 internal sealed class LeanPoses(Settings config, Grips grips, MouseOwner mouseOwner, PropFaces propFaces) {
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Who, int Side), (RpHandForm? Form, bool Skin, LeanSole Sole)> leanSoles = ByAddress.Shared<(nint Who, int Side), (RpHandForm? Form, bool Skin, LeanSole Sole)>(k => k.Who);   // (asked for from the bones too)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Who, int Side), (RpHandForm? Form, bool Skin, FlatHand Sole)> leanSoles = ByAddress.Shared<(nint Who, int Side), (RpHandForm? Form, bool Skin, FlatHand Sole)>(k => k.Who);   // (asked for from the bones too)
     /// <summary>That hand's: by its skin, once that's known.</summary>
-    internal LeanSole LeanSoleFor(nint who, int side, RpHandForm? form) {
+    internal FlatHand LeanSoleFor(nint who, int side, RpHandForm? form) {
         var known = leanSoles.TryGetValue((who, side), out var had);
         if(known && (had.Skin || !LeanSkinKnown(who)) && (form == null || had.Form is { } was && was.Like(form))) return had.Sole;
         var under = LeanSkinUnder(who, side);
-        if(under == null && form == null) return new LeanSole(.26f, .1f, .1f);
+        if(under == null && form == null) return LeanSole;
         ByAddress.MakeRoom(leanSoles, 48, (who, side));
-        leanSoles[(who, side)] = had = (form, under != null || LeanSkinKnown(who), LeanSoleOf(under ?? LeanUnderOf(form!)));
+        leanSoles[(who, side)] = had = (form, under != null || LeanSkinKnown(who), LeanSoleOf(CollectionsMarshal.AsSpan(under ?? LeanUnderOf(form!))));
         return had.Sole;
     }
     private bool LeanSkinKnown(nint who) => Skin(who) != null;
 
-    /// <summary>The skin of someone's palm and the ball of their thumb, the hand open (as LeanSole has it). Null: not known.</summary>
+    /// <summary>The skin of someone's palm and the ball of their thumb, the hand open (as LeanSoleOf has it). Null: not known.</summary>
     private List<Vector3>? LeanSkinUnder(nint who, int side) {
         if(Skin(who) is not { } cloud) return null;
         var s = SideName[side];
@@ -82,21 +84,8 @@ internal sealed class LeanPoses(Settings config, Grips grips, MouseOwner mouseOw
         // (drawn a little off where it's posed - Customize+ and the like: there, less that)
         if(drawnOff is { } by) wrist -= Own(Vector3.Transform(by, b.Frame) * b.Scale);
         // (a little too far off, this moment: along what it's on toward you, not off it or down into it)
-        var most = .97f * length * b.Scale;
-        if(wrist.Length() > most) {
-            var on = Own(bar ? lean.ShownAlong : lean.ShownOut);
-            var off = Vector3.Dot(wrist, on);
-            var across = wrist - on * off;
-            var short_ = wrist * (most / wrist.Length());
-            // (what keeps it on: a wall's as far off as it is, a rail too. Not got to at all yet: straight at it, as far as the arm goes)
-            var stays = bar ? across.Length() : MathF.Abs(off);
-            if(stays < most) {
-                var rest = MathF.Sqrt(most * most - stays * stays);
-                var along = bar ? across + on * (MathF.Sign(off) * rest) : on * off + across * (rest / MathF.Max(across.Length(), 1e-4f));
-                short_ = Vector3.Lerp(short_, along, SmoothStep(Math.Clamp((most - stays) / (.22f * most), 0, 1)));
-            }
-            wrist = short_;
-        }
+        // (what keeps it on: a wall's as far off as it is, a rail too. Not got to at all yet: straight at it, as far as the arm goes)
+        wrist = ArmPlacer.KeepInReach(wrist, Own(bar ? lean.ShownAlong : lean.ShownOut), bar, .97f * length * b.Scale, .22f);
         if(!bar) lean.ShapeShown(form);
         return (hold, spot, wrist, f, n, anew);
     }

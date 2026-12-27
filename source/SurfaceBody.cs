@@ -559,24 +559,20 @@ internal sealed partial class StandingBody {
                 // (how far it goes on towards you: as seen when it was put there)
                 var toEdge = MathF.Max(0, (lean.Edge >= 0 ? lean.Edge : lean.Keep - LeanClear * scale) - .075f * scale);
                 var home = lean.Wrist + lean.Home - lean.At;
-                var from = shoulder - home;
-                var back = -Vector3.Dot(from, lean.Way);
-                var need = level <= 0 || from.Length() <= .95f * arm ? 0 : back - MathF.Sqrt(MathF.Max(0, .92f * .92f * arm * arm - from.LengthSquared() + back * back));
+                var need = level <= 0 || Vector3.Distance(shoulder, home) <= .95f * arm ? 0 : ArmPlacer.SlideIntoReach(home - shoulder, -lean.Way, .92f * arm);
                 var sinks = level <= 0 ? 0 : SmoothStep(Math.Clamp((lean.At.Y + .16f * scale - shoulder.Y) / (.14f * scale), 0, 1));
                 by = lean.Home - lean.Way * Math.Clamp(MathF.Max(need, sinks * toEdge), 0, toEdge) - lean.At;
                 if(level <= 0 && by.Length() < .003f) { lean.BackHome(); continue; }
             } else if(off > .95f * arm && near.Length() > .01f) {
                 // (so far along: to where the arm gets to it)
-                var away = shoulder - lean.Wrist - near;
-                var may = MathF.Sqrt(MathF.Max(0, .92f * .92f * arm * arm - away.LengthSquared()));
-                by = near * MathF.Max(0, 1 - may / near.Length());
+                var way = Vector3.Normalize(near);
+                by = way * ArmPlacer.SlideIntoReach(lean.Wrist - shoulder, way, .92f * arm);
             } else if(lean.Home != lean.At) {
                 var home = Along(lean.Home - lean.At);
+                var far = home.Length();
+                if(far < .003f) { lean.BackHome(); continue; }
                 // (back as far as it gets)
-                var share = 1f;
-                while(share > .05f && Vector3.Distance(shoulder, lean.Wrist + home * share) > .93f * arm) share -= .1f;
-                by = home * MathF.Max(share, 0);
-                if(home.Length() < .003f) { lean.BackHome(); continue; }
+                by = home * MathF.Max(0, 1 - ArmPlacer.SlideIntoReach(lean.Wrist + home - shoulder, home / -far, .93f * arm) / far);
             }
             if(by.Length() < .002f) continue;
             by *= MathF.Min(1, MathF.Min(1 - MathF.Exp(-dt * 7), .9f * dt / by.Length()));
