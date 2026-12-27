@@ -4,19 +4,35 @@ using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
 
+// The offset is from the head. Only your own selfie has a live lens, in the world's axes.
+internal readonly record struct PhoneShot(Vector3 Offset, (Vector3 Eye, Vector3 Way, Vector3 Up, float Fov)? Lens = null, float Aspect = 0);
+
 public sealed partial class Plugin {
     private Vector2? phoneFrameRequest;
     private Vector2 phoneFramePan;
     private float phoneViewDistance = 1;
     private bool phoneLockDistance = true;
 
+    private (Vector3 Eye, Vector3 Way, Vector3 Up, float Fov)? SelfieLens() =>
+        SelfieUp && phoneCamera.OnPhone && CameraPosition(out var eye) && CameraOrbit(out var way, out _)
+            ? (eye, way, config.PhoneFlipCamera ? myPhoneUp : Vector3.UnitY, phoneFovNow) : null;
+
+    /// <summary>What the hand shows a sign to. No phone: straight out in front.</summary>
+    private PhoneShot ShotFor(nint actor, bool withLens) {
+        var ahead = new Vector3(0, 0, .6f);
+        if(SelfActor()?.Address != actor)
+            return new(RemoteFor(actor) is { Phone.PhoneUp: true } r && float.IsFinite(r.Phone.PhoneOffsetShown.X) ? r.Phone.PhoneOffsetShown : ahead);
+        if(!phoneUp) return new(ahead);
+        var offset = SelfieUp && myArmKnown && float.IsFinite(myLiveOffset.X) ? myLiveOffset : phoneOffset;
+        return withLens && SelfieLens() is { } lens ? new(offset, lens, MathF.Min(phoneShape.Aspect, phoneShape.Screen)) : new(offset);
+    }
+
     /// <summary>The lens of the phone you hold up, while what you see is its picture. Null: it isn't.</summary>
     private HandleLens? PhoneLensNow() {
-        if(!phoneUp || phoneCam != 0 || !phoneCamera.OnPhone ||
-            !CameraPosition(out var eye) || !CameraOrbit(out var way, out _)) return null;
+        if(SelfieLens() is not { } lens) return null;
         var view = ImGui.GetMainViewport();
-        var (across, up) = PhoneAxes(-way, config.PhoneFlipCamera ? myPhoneUp : Vector3.UnitY);
-        return new(eye, way, across, up, phoneFovNow, view.Pos, view.Size);
+        var (across, up) = PhoneAxes(-lens.Way, lens.Up);
+        return new(lens.Eye, lens.Way, across, up, lens.Fov, view.Pos, view.Size);
     }
 
     internal static float SelfieLensDistance(float reach, float scale, float toward, float distance) =>

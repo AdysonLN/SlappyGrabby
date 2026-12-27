@@ -145,7 +145,7 @@ public sealed partial class Plugin {
         }
         f.GivesWay = f.Idle != null && !IdleFaceThroughEmotes(who) && !JustIdling(who);
         var you = SelfActor()?.Address == who;
-        f.Selfie = you && phoneUp && phoneCam == 0;
+        f.Selfie = you && SelfieUp;
         // (a selfie - yours, or a pair's: on the camera. Looking at your camera, as you told them: on that)
         f.Lens = (you ? f.Selfie && config.PhoneSelfie.Look && config.PhoneSelfie.Eyes : RemoteFor(who) is { Phone.PhoneUp: true } && RemoteHeldShown(who) is { Look: true, Eyes: true }) ? 1
             : crowdLooks.Weight(who);

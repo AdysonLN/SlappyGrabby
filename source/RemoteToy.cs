@@ -72,7 +72,7 @@ internal sealed class ToyRun {
 // Asked first, as a DPS is (the same tick: DpsOk). The patterns run on each screen from what's sent - pattern, speed,
 // levels, the button - not the level itself every frame.
 internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTests, Companions companions, Holds holds, TestToy testToy,
-    HoleSpots holeSpots, MeasuredSpots measuredSpots, BreastShape breastShape, Names names, WornFace wornFace, Dictionary<string, RemotePlayer> remotes,
+    HoleSpots holeSpots, MeasuredSpots measuredSpots, BreastShape breastShape, Names names, Dictionary<string, RemotePlayer> remotes,
     Dictionary<string, nint> byIdent, ToyRemote.People people, ToyRemote.Permissions consent, ToyRemote.Phone phone,
     ToyRemote.Hands grab, Func<bool> noFollowHere, Action save) {
     internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf, CarryPairUid PairUidHere);
@@ -195,7 +195,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         if(to.Length == 0) Say($"[Slappy & Grabby] remote on {(who == self.Address ? "your own toys" : "your test copy's toys")}. /slappy remote stop ends it.");
         else Say($"[Slappy & Grabby] asking {people.NameOf(who)} for their toys' remote...");
         // (the phone in your hand while it's on - a remote's screen on it)
-        if(config.RemoteToyPhone && phone.TakeOut()) { remotePhoneOut = true; wornFace.KeepForPhone(); }
+        if(config.RemoteToyPhone && phone.TakeOut()) remotePhoneOut = true;
     }
 
     internal void Stop(string? why) {
@@ -653,16 +653,8 @@ internal static class ToyRemoteSync {
 }
 
 public sealed partial class Plugin {
-    private bool TakeOutRemotePhone() {
-        if(phoneUp || leashes.Carrying) return false;
-        propDoings.PhoneMakeRoom();
-        phoneUp = true;
-        phoneCam = 2;
-        return true;
-    }
-
     /// <summary>Your phone where your hand has it this frame. Null: it hasn't.</summary>
-    private (Vector3 At, Quaternion Turn, float Size)? RemotePhoneAt() => phoneUp && phoneCam == 2 && !GameGui.GameUiHidden && SelfActor() is { } me && phonePlaced.TryGetValue(me.Address, out var phone) && Root(me.Address, out _, out _, out var scale)
+    private (Vector3 At, Quaternion Turn, float Size)? RemotePhoneAt() => IsOut && Mode == 2 && !GameGui.GameUiHidden && SelfActor() is { } me && phonePlaced.TryGetValue(me.Address, out var phone) && Root(me.Address, out _, out _, out var scale)
         ? (phone.At, phone.Turn, Math.Clamp(PhoneSizeOf(me.Address), 0.4f, 3f) * scale.Y) : null;
 
     /// <summary>What's told of bodies to the toys on them (RemoteToyProps.cs).</summary>

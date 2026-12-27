@@ -150,7 +150,7 @@ public sealed partial class Plugin {
 
             bool Handle(int s, Vector3 world, float radius, uint lit) {
                 if(!GameGui.WorldToScreen(world, out var screen) && !handleScreen.PhoneHandleProjection(world, out screen, out _, out _)) return false;
-                if(phoneUp && phoneCam == 0) {
+                if(SelfieUp) {
                     // Allow recovery of a wrist beyond a tight crop.
                     var viewport = ImGui.GetMainViewport();
                     var edge = new Vector2(radius + 4 * scale);

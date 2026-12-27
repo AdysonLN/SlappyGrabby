@@ -217,8 +217,8 @@ public sealed partial class Plugin {
             var modeColour = new Vector4(0.20f, 0.45f, 0.70f, 1f);
             var otherColour = new Vector4(0.30f, 0.30f, 0.38f, 1f);
             string[] names = { "Selfie", "Back", "Me" };
-            if(ImGui.Button(plugin.phoneUp ? "Put the phone away" : "Phone out")) plugin.PhoneCommand();
-            if(plugin.phoneUp) {
+            if(ImGui.Button(plugin.IsOut ? "Put the phone away" : "Phone out")) plugin.PhoneCommand();
+            if(plugin.IsOut) {
                 for(var m = 0; m < 3; m++) {
                     ImGui.SameLine();
                     if(ImGui.Button(names[m] + "##phmode")) plugin.WishMode(m);
@@ -236,7 +236,7 @@ public sealed partial class Plugin {
             ImGui.Spacing();
 
             // ---- which mode's settings: the one you're in (switching mode switches these), or pick one
-            if(plugin.phoneUp && plugin.phoneCam != phoneEditFollows) { phoneEditFollows = plugin.phoneCam; phoneEditMode = Math.Clamp(plugin.phoneCam, 0, 2); }
+            if(plugin.IsOut && plugin.Mode != phoneEditFollows) { phoneEditFollows = plugin.Mode; phoneEditMode = Math.Clamp(plugin.Mode, 0, 2); }
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("Settings for:");
             for(var m = 0; m < 5; m++) {

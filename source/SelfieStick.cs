@@ -154,29 +154,17 @@ public sealed partial class Plugin {
     internal static string StickLookOf(string phoneLook) => LookKey(StickType, "silver", HandlePart(phoneLook));
 
     private unsafe bool PlaceStick(nint stick, nint holder, Vector3 grip, Vector3 end) {
-        var pose = MinionPose(stick, out var skeleton);
-        if(pose == null || skeleton == null) return false;
-        int tip = LeashBone(pose, "j_leash_00"), handle = LeashBone(pose, "j_leash_01");
+        if(!StandInFrame.Find(stick, out var stand)) return false;
+        int tip = LeashBoneN(stand.Pose, 0), handle = LeashBoneN(stand.Pose, 1);
         if(tip < 0 || handle < 0 || Vector3.DistanceSquared(grip, end) < 1e-6f) return false;
-        ShowStandIn(stick, holder, StickSlot);
+        stand.Show(propModels.Checked(holder, StickSlot));
         // (kept between its ends, big enough for both: the game culls it by where it stands)
-        PlaceStandIn(stick, skeleton, (grip + end) / 2, 3f);
-        var root = skeleton->Transform;
-        var rootAt = (Vector3)root.Position;
-        Quaternion rootTurn = root.Rotation;
-        var rootScale = MathF.Max(root.Scale.Y, 0.01f);
-        var toModel = Quaternion.Inverse(rootTurn);
-        var holderScale = Root(holder, out _, out _, out var hs) ? hs.Y : 1f;
-        var k = Math.Clamp(PhoneSizeOf(holder), 0.4f, 3f) * holderScale / rootScale;
-        var q = Quaternion.Normalize(toModel * FromTo(-Vector3.UnitZ, Vector3.Normalize(end - grip)));
+        stand.Place((grip + end) / 2, 3f);
+        var size = PhoneModelSize(holder);
+        var turn = stand.ToModel * FromTo(-Vector3.UnitZ, Vector3.Normalize(end - grip));
         bool Put(int index, Vector3 at) {
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) return false;
-            var t = Vector3.Transform(at - rootAt, toModel) / rootScale;
-            bone->Translation.X = t.X; bone->Translation.Y = t.Y; bone->Translation.Z = t.Z; bone->Translation.W = 1;
-            bone->Rotation.X = q.X; bone->Rotation.Y = q.Y; bone->Rotation.Z = q.Z; bone->Rotation.W = q.W;
-            bone->Scale.X = bone->Scale.Y = bone->Scale.Z = k; bone->Scale.W = 1;
-            return true;
+            var bone = BoneAt(stand.Pose, index, hkaPose.PropagateOrNot.DontPropagate);
+            return bone != null && PutBone(stand, bone, at, turn, size);
         }
         return Put(handle, grip) && Put(tip, end);
     }

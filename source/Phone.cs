@@ -25,7 +25,7 @@ public sealed partial class Plugin {
     private float MyPhoneMirror => config.PhoneRightHand ? -1f : 1f;   // (+1: as set, in the left hand; -1: mirrored)
     private const float PhoneThick = 0.0095f, PhoneSkinGap = 0.004f;
 
-    internal bool phoneUp;
+    private bool phoneUp;
     private int phoneCam;                         // 0 selfie, 1 back camera, 2 "look at me" (the camera free)
     private int? phoneModeWanted;
     private DateTime phoneCamChangedAt;
@@ -34,9 +34,12 @@ public sealed partial class Plugin {
     private readonly PhoneSaid phoneSaid = new();
     private static double PhoneClock => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
     internal readonly Dictionary<nint, float> phoneWeight = ByAddress.Map<float>();
-    private readonly Dictionary<nint, int> phoneBone = ByAddress.Map<int>();
     private Vector3? phoneCaseDraft;
     private Vector2? phoneBarDrag;   // (the bars being dragged: where they are now)
+
+    internal bool IsOut => phoneUp;
+    internal int Mode => phoneCam;
+    internal bool SelfieUp => phoneUp && phoneCam == 0;
 
     internal PhonePose MyPhonePose => phoneCam switch {
         0 => config.PhoneSelfie, 1 => config.PhoneBack,
@@ -80,13 +83,19 @@ public sealed partial class Plugin {
         bool leftBusy = HandBusy(0), rightBusy = HandBusy(1);
         if(leftBusy != rightBusy) config.PhoneRightHand = leftBusy;
         else if(leftBusy && rightBusy) config.PhoneRightHand = Random.Shared.Next(2) == 1;
-        propDoings.PhoneMakeRoom();   // (your props: RpPhone.cs)
-        FreePhoneHand();
-        phoneUp = true;
-        phoneCam = 0;
-        wornFace.KeepForPhone();
+        TakeOut(forRemote: false);
         phoneFaces.TakeUp(signSelection.Mine);   // (made with the phone's free hand, as it was)
         Log.Information("[phone] out");
+    }
+
+    private bool TakeOut(bool forRemote) {
+        if(forRemote && (phoneUp || leashes.Carrying)) return false;
+        propDoings.PhoneMakeRoom();   // (your props: RpPhone.cs)
+        if(!forRemote) FreePhoneHand();
+        phoneUp = true;
+        phoneCam = forRemote ? 2 : 0;
+        wornFace.KeepForPhone();
+        return true;
     }
 
     // ---- the phone's hand and the hands that hold: 0 left, 1 right
@@ -168,7 +177,7 @@ public sealed partial class Plugin {
         + (SelfieStickOn ? SelfieStickOut * myBodyScale : 0);   // (on the stick: that much further out)
 
     /// <summary>What the flip camera's to show (PhoneFlipCamera.cs).</summary>
-    private PhoneFlipCamera.Selfie? FlipSelfie() => !phoneUp || phoneCam != 0 || !myPhoneKnown || !float.IsFinite(myChestUp.X) ? null
+    private PhoneFlipCamera.Selfie? FlipSelfie() => !SelfieUp || !myPhoneKnown || !float.IsFinite(myChestUp.X) ? null
         : new(myPhoneAt, myPhoneUp, myFaceAt, SelfieLensOut(phoneLockDistance && myArmKnown ? myArmReach : Vector3.Distance(myFaceAt, myPhoneAt)), myBodyScale, phoneFramePan, MyPhoneMirror);
 
     private void FollowPhone(in PhoneCamera.View view) {
@@ -672,8 +681,8 @@ public sealed partial class Plugin {
             // (a kiss or a DPS moves them yet this frame: after it - what they hold not taken for left lying about)
             phonesLate.Add(who);
             if(phonesWanted.Find(w => w.Who == who) is not { Who: not 0 } late) continue;
-            if(LeashActorOf(who, StickSlot) is var rod and not 0 && StickVecOf(who) != null) held.Add(rod);
-            if(late.Show && LeashActorOf(who, PhoneSlot) is var phone and not 0) held.Add(phone);
+            if(propModels.Of(who, StickSlot) is var rod and not 0 && StickVecOf(who) != null) held.Add(rod);
+            if(late.Show && propModels.Of(who, PhoneSlot) is var phone and not 0) held.Add(phone);
         }
         RecordPhones(recorded);
         held.Done(HeldStandIns.Whose.Phones);
@@ -717,19 +726,19 @@ public sealed partial class Plugin {
         if(up && hand is { } grip && stickEnds.TryGetValue(who, out var stick)) {
             // (on a stick: the stick from the fist to its far end - yours through the phone's camera too - and the
             // phone, where it's shown, on that end)
-            WantLeashActor(who, StickSlot, StickLookOf(item.Look));
-            var rod = LeashActorOf(who, StickSlot);
+            propModels.Want(who, StickSlot, StickLookOf(item.Look));
+            var rod = propModels.Of(who, StickSlot);
             if(rod != 0 && PlaceStick(rod, who, grip.At, stick.End)) held?.Add(rod);
             if(!item.Show) return;
-            WantLeashActor(who, PhoneSlot, item.Look);
-            var onStick = LeashActorOf(who, PhoneSlot);
+            propModels.Want(who, PhoneSlot, item.Look);
+            var onStick = propModels.Of(who, PhoneSlot);
             if(onStick != 0 && PlacePhone(onStick, who, stick.PhoneAt, stick.PhoneTurn)) { held?.Add(onStick); phonePlaced[who] = (onStick, stick.PhoneAt, stick.PhoneTurn); }
             return;
         }
         if(!up || !item.Show) return;   // (yours in Selfie / Back: the camera's on it - no phone made at all, none left lying about)
         // the phone itself: on its stand-in's first bone, in the hand
-        WantLeashActor(who, PhoneSlot, item.Look);
-        var phone = LeashActorOf(who, PhoneSlot);
+        propModels.Want(who, PhoneSlot, item.Look);
+        var phone = propModels.Of(who, PhoneSlot);
         if(phone == 0 || hand is not { } h) return;
         if(PlacePhone(phone, who, h.At, h.Turn)) { held?.Add(phone); phonePlaced[who] = (phone, h.At, h.Turn); }
     }
@@ -1491,31 +1500,23 @@ public sealed partial class Plugin {
         }
     }
 
+    private Vector3 PhoneModelSize(nint holder) {
+        var scale = Root(holder, out _, out _, out var hs) ? hs.Y : 1f;
+        return new(Math.Clamp(PhoneSizeOf(holder), .4f, 3f) * scale);
+    }
+
     /// <summary>The phone's stand-in: kept by its holder, its first bone (the phone's model) where the hand has it.</summary>
     private unsafe bool PlacePhone(nint phone, nint holder, Vector3 at, Quaternion turn) {
-        var pose = MinionPose(phone, out var skeleton);
-        if(pose == null || skeleton == null) return false;
-        if(!phoneBone.TryGetValue(phone, out var index) || index < 0) phoneBone[phone] = index = LeashBone(pose, "j_leash_00");
+        if(!StandInFrame.Find(phone, out var stand)) return false;
+        var index = LeashBoneN(stand.Pose, 0);
         if(index < 0) return false;
-        ShowStandIn(phone, holder, PhoneSlot);
+        stand.Show(propModels.Checked(holder, PhoneSlot));
         // (kept where the phone is, a little big: the game culls it by where it stands - left at the feet, the phone
         // vanished with the camera up by the face)
-        PlaceStandIn(phone, skeleton, at, 2f);
-        var root = skeleton->Transform;
-        var rootAt = (Vector3)root.Position;
-        Quaternion rootTurn = root.Rotation;
-        var rootScale = MathF.Max(root.Scale.Y, 0.01f);
-        var toModel = Quaternion.Inverse(rootTurn);
-        var holderScale = Root(holder, out _, out _, out var hs) ? hs.Y : 1f;
-        var k = Math.Clamp(PhoneSizeOf(holder), 0.4f, 3f) * holderScale / rootScale;
-        var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(bone == null) return false;
-        var t = Vector3.Transform(at - rootAt, toModel) / rootScale;
-        var q = Quaternion.Normalize(toModel * turn);
-        bone->Translation.X = t.X; bone->Translation.Y = t.Y; bone->Translation.Z = t.Z; bone->Translation.W = 1;
-        bone->Rotation.X = q.X; bone->Rotation.Y = q.Y; bone->Rotation.Z = q.Z; bone->Rotation.W = q.W;
-        bone->Scale.X = bone->Scale.Y = bone->Scale.Z = k; bone->Scale.W = 1;
-        return true;
+        stand.Place(at, 2f);
+        var size = PhoneModelSize(holder);
+        var bone = BoneAt(stand.Pose, index, hkaPose.PropagateOrNot.DontPropagate);
+        return bone != null && PutBone(stand, bone, at, stand.ToModel * turn, size);
     }
 
     // ------------------------------------------------------------------ the viewfinder (UI - drawn with the game's UI hidden too)

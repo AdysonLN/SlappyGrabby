@@ -523,6 +523,7 @@
   PhoneMouse
   PhoneSaid
   PhoneShape
+  PhoneShot
   PhoneSnap
   PhotoKey
   PlacedHand

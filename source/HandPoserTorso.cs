@@ -13,7 +13,7 @@ internal sealed unsafe partial class HandPoser {
         var mine = SelfActor()?.Address == actor;
         var remote = mine ? null : old.RemoteFor(actor);
         if(!(mine ? config.GrabTwist : remote?.Grabs.GrabTwist ?? true) || !old.PhoneHipsFree(actor)) return false;
-        if((mine ? old.FightActive || old.phoneUp : remote?.Fight.In == true || remote?.Phone.PhoneUp == true) || old.phoneWeight.ContainsKey(actor)) return false;
+        if((mine ? old.FightActive || old.IsOut : remote?.Fight.In == true || remote?.Phone.PhoneUp == true) || old.phoneWeight.ContainsKey(actor)) return false;
         var back = BoneIndex(body, pose, TwistJoints[0]);
         if(back < 0 || old.HandsPosed(actor, back) || old.Lowered(actor, back)) return false;
         var other = SideName[1 - side];

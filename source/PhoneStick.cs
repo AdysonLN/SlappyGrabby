@@ -11,7 +11,7 @@ public sealed partial class Plugin {
     private Vector2? phoneBarPress;   // (the left button went down on the bar here - dragged far enough: the bar moves)
     private Vector2 phoneBarPressAt;
     private bool phoneBarMoving;
-    internal bool phoneStickHeld;
+    private bool phoneStickHeld;
     private Vector2 phoneStick;       // (-1..1 each way, screen axes: +x right, +y down)
 
     private const float PhoneStickTurnRate = 1.8f;   // (radians a second, pushed all the way)
