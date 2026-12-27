@@ -61,12 +61,6 @@ internal sealed partial class Arms {
         static float Part(float x, int next) => next == 1 ? x - (int)x : 1 - (x - (int)x);
     }
 
-    /// <summary>The elbow's way off the line from the shoulder to the hand: hanging, swung out this far.</summary>
-    internal static Vector3 StickElbow(Vector3 reachWay, float swing, float outward) {
-        var down = SafeNormal(reachWay * reachWay.Y - Vector3.UnitY, Vector3.UnitZ);
-        return down * MathF.Cos(swing) + Vector3.Cross(reachWay, down) * (outward * MathF.Sin(swing));
-    }
-
     // Both bodies, left thigh first. Where they meet, reversing them puts the fist somewhere else.
     internal static unsafe int StickThighs(Body body, hkaPose* pose, float scale, Span<Ape.Sweep> limbs) {
         var count = 0;

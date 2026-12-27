@@ -246,15 +246,6 @@ internal static unsafe class Program {
             MathF.Abs(low + .4f * MathF.Atan(.25f)) < .0001f && MathF.Abs(high - 31 * MathF.PI / 180) < .0001f &&
             MathF.Abs(stick - .4f * 1.15f * .25f * MathF.PI / 2) < .0001f, (low, high, stick));
 
-        // Two 25 cm bones put the elbow halfway along the reach, with 1 mm to spare at either end.
-        var shoulder = new Vector3(0, 1.5f, 0);
-        var elbow = shoulder + .25f * Vector3.UnitZ;
-        foreach(var (reach, along) in new[] { (0f, .002f), (.4f, .8f), (.7f, .998f) }) {
-            var fore = (Vector3)h.Call("StickForearm", shoulder, elbow, elbow + .25f * Vector3.UnitY, shoulder + reach * Vector3.UnitX, Vector3.UnitX, -Vector3.UnitY)!;
-            var expected = new Vector3(along, MathF.Sqrt(1 - along * along), 0);
-            Check($"stick forearm at {reach} m with the elbow down", Vector3.Distance(fore, expected) < .0001f, fore);
-        }
-
         int BoneAt(string name) => Array.FindIndex(rig, b => b.Name == name);
         var hips = model[0][BoneAt("j_kosi")].Translation;
         var grip = new Vector3(hips.X, hips.Y + .1f, hips.Z);
