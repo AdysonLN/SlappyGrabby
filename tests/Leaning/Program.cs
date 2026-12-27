@@ -77,6 +77,9 @@ internal static partial class Program {
         WheelFromReach();
         WheelUpFromKnees();
         PausedLegs();
+        LeashBends();
+        LeashCarried();
+        LeashAllocates();
         var was = File.ReadAllLines(file);
         for(var i = 0; i < Math.Min(was.Length, said.Count); i++)
             Check(said[i].Split(" | ")[0], Near(Compare(i, was[i]), Compare(i, said[i])), $"{said[i]}, and was {was[i]}");
