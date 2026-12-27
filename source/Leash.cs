@@ -526,7 +526,10 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
 
     internal IReadOnlyList<LeashLine> Mine => leashLines;
     internal LeashLine[] Snapshot() => leashLines.ToArray();
+    internal LeashLine? FirstNonBalloon => leashLines.Find(l => !l.Balloon);
     internal bool HasBalloons => leashLines.Exists(l => l.Balloon);
+    internal bool HasCuffs => leashLines.Exists(l => TypePart(l.Skin) == "cuffs");
+    internal bool HandsFull => leashLines.Count >= PerHand * 2;
     internal bool Carrying => leashCarry;
     internal string CarrySkin => leashCarrySkin;
     internal bool CarryBalloon => leashCarryBalloon;
@@ -736,14 +739,21 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
         LeashesOffGone(gone);
     }
 
+    internal LeashLine? AtSpot(int side, int slot) {
+        for(var i = leashLines.Count - 1; i >= 0; i--) {
+            var line = leashLines[i];
+            if(line.Side == side && line.Slot == slot) return line;
+        }
+        return null;
+    }
+
     /// <summary>A leash moved to another spot (a hand, and which of its leashes) - whoever's there takes its old one.</summary>
     internal void Move(LeashLine line, int side, int slot) {
+        if(!leashLines.Contains(line)) return;   // (unclipped while dragging)
         if(line.Side == side && line.Slot == slot) return;
         var was = new Dictionary<LeashLine, (int, int)>();
         foreach(var l in leashLines) was[l] = (l.Side, l.Slot);
-        LeashLine? there = null;
-        foreach(var other in leashLines) if(other != line && other.Side == side && other.Slot == slot) there = other;
-        if(there != null) {
+        if(AtSpot(side, slot) is { } there) {
             (there.Side, there.Slot) = (line.Side, line.Slot);
             (line.Side, line.Slot) = (side, slot);
         } else {
@@ -943,7 +953,7 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
                 Log.Information("[leash] mode free");
                 return;
             }
-            var cuffs = leashes.Mine.Any(l => TypePart(l.Skin) == "cuffs")
+            var cuffs = leashes.HasCuffs
                 ? (leashes.LeashFront ? " (cuffed behind their back)" : " (cuffed in front)") : string.Empty;
             Say((leashes.LeashFront ? "[Slappy & Grabby] leash: you walk them in front of you." : "[Slappy & Grabby] leash: you pull them along behind you.") + cuffs);
             Log.Information($"[leash] mode {(leashes.LeashFront ? "in front" : "behind")}");
@@ -953,11 +963,6 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
         if(holdPoses.Next()) return;
         Say("[Slappy & Grabby] nothing to change the pose of right now (/slappy cpose works with a leash out, or holding hands).");
     }
-
-    /// <summary>/slappy leash: a leash out, carried in both hands, to clip on (the hold hands key, or Ctrl / Alt + click on
-    /// a throat) - holding hands with someone: straight onto them. Carrying one: put away. Leashes on people already: another
-    /// one out (up to 6).</summary>
-    private unsafe void ToggleLeash() => ToggleLeash(null);
 
     /// <summary>/slappy leash: carrying one - put away; else the skins to pick from (picked: <see cref="ToggleLeash(string)"/>).
     /// "/slappy leash gold": that one, no picking.</summary>
@@ -976,7 +981,7 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
     }
 
     /// <summary>A leash taken out (or put away) - in this skin (null: the last one picked).</summary>
-    internal unsafe void ToggleLeash(string? skin) {
+    internal void ToggleLeash(string? skin) {
         if(Objects.LocalPlayer is not { } self) return;
         if(skin != null && !leashes.Carrying) { config.LeashSkin = skin; Save(); }
         if(!leashes.Carrying) PutPhoneAway();   // (the leash in both hands: the phone put away)
@@ -987,7 +992,7 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
             Log.Information("[leash] put away");
             return;
         }
-        if(leashes.Count >= Leashes.PerHand * 2) { Say("[Slappy & Grabby] six leashes is all your hands can hold."); return; }
+        if(leashes.HandsFull) { Say("[Slappy & Grabby] six leashes is all your hands can hold."); return; }
         if(leashes.Count == 0) {
             // your hand holds someone's hand: that hand takes a leash - they're on it
             foreach(var h in hands) {
@@ -1014,8 +1019,8 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
 
     /// <summary>A leash clipped onto someone - its handle in the hand with the fewest leashes (the right, if even), or the
     /// one asked for.</summary>
-    internal unsafe void AttachLeash(nint who, int side = -1, string? skin = null, bool balloon = false) {
-        if(!ObjectAlive(who) || Objects.LocalPlayer is not { } self || leashes.LeashLineOf(who) != null) return;
+    internal void AttachLeash(nint who, int side = -1, string? skin = null, bool balloon = false) {
+        if(!ObjectAlive(who) || Objects.LocalPlayer is not { } self || leashes.MyLeashOn(who)) return;
         // (a balloon: Lalafell too - who doesn't want a balloon Lalafell)
         if(!balloon && DrawnLalafell(who)) return;   // (left out - like grabs; a minion drawn as one too)
         if(!balloon && !IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] your leash only goes on a minion."); return; }
@@ -1040,7 +1045,7 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
     internal delegate bool FindClip(nint actor, out Vector3 point);
 
     /// <summary>Clipping the carried leash on someone: the clip hand reaches to their throat first, then it's on.</summary>
-    internal unsafe void StartLeashReach(nint who) {
+    internal void StartLeashReach(nint who) {
         if(!ObjectAlive(who) || (leashes.Reaching != 0 && !leashes.ReachClipped)) return;
         if(!leashes.CarryBalloon && DrawnLalafell(who)) return;   // (AttachLeash wouldn't clip it on)
         // (only someone right by you - within arm's reach, near enough)
@@ -1073,7 +1078,7 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
     private static unsafe float LeashApart(Vector3 from, nint who) => Horizontal((Vector3)((GameObjectStruct*)who)->Position - from).Length();
 
     /// <summary>Every frame (UI): the reach goes on; there - clipped on.</summary>
-    internal unsafe void UpdateLeashReach() {
+    internal void UpdateLeashReach() {
         if(leashes.Reaching == 0) { leashTurned.Clear(); return; }
         if(!leashes.Carrying && !leashes.ReachClipped || !ObjectAlive(leashes.Reaching)) { UnturnLeashed(); leashes.EndReach(); return; }
         if(!leashes.ReachClipped) {
@@ -1136,8 +1141,7 @@ public sealed partial class Plugin {
         for(var side = 0; side < 2; side++)
             for(var slot = 0; slot < Leashes.PerHand; slot++) {
                 var way = leashes.LeashSpotWay(self.Rotation, side, slot);
-                LeashLine? taken = null;
-                foreach(var line in leashes.Mine) if(line.Side == side && line.Slot == slot) taken = line;
+                var taken = leashes.AtSpot(side, slot);
                 var spot = at + way * (leashes.LeashSpot(side, slot).Distance * (taken != null ? leashes.LeashBodyScaleKnown(taken.Actor) * taken.Length : 1));
                 var hue = side == 0 ? new Vector4(0.35f, 0.75f, 1f, 1f) : new Vector4(1f, 0.55f, 0.35f, 1f);
                 if(taken == null) hue.W = 0.45f;
@@ -1184,7 +1188,7 @@ public sealed partial class Plugin {
         var bestStart = bestDistance;
         foreach(var obj in Objects) {
             // (event NPCs are the game's own client-side objects - their indices are past 200, so no index limit here)
-            if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || leashes.LeashLineOf(obj.Address) != null) continue;
+            if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || leashes.MyLeashOn(obj.Address)) continue;
             if(obj.ObjectKind is not (ObjectKind.Pc or ObjectKind.EventNpc or ObjectKind.BattleNpc) && !IsHumanizedPet(obj.Address)) continue;
             if(Vector3.Distance(obj.Position, self.Position) > LeashClickRange || !Allowed(obj) || !consents.Leashable(obj)) continue;   // (players: pairs only - LeashConsent.cs)
             if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach) continue;   // (only someone close enough to reach)
@@ -1218,7 +1222,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Your leash hidden right now - before anything lets go of it (putting it away, let go of everything).</summary>
-    private void HideMyLeashNow() { if(Objects.LocalPlayer is { } me) HideNow(me.Address, 0); }
+    private void HideMyLeashNow() { if(Objects.LocalPlayer is { } me) propModels.Hide(me.Address, 0); }
 
     // ------------------------------------------------------------------ the minion
 
@@ -1226,8 +1230,8 @@ public sealed partial class Plugin {
     private unsafe nint LeashMinion(nint holder, nint leashed) {
         // the plugin's own leash for the holder (no minion needed) - asked for here, made on the UI thread
         if(holder != 0) {
-            WantLeashActor(holder, leashed, leashes.LookOf(holder, leashed));
-            var own = LeashActorOf(holder, leashed);
+            propModels.Want(holder, leashed, leashes.LookOf(holder, leashed));
+            var own = propModels.Of(holder, leashed);
             if(own != 0 && MinionPose(own, out _) is var ownPose && ownPose != null && LeashBone(ownPose, "j_leash_00") >= 0) return own;
             if(!standInLooks.OwnFailed) return 0;   // (being made - a moment)
         }
@@ -1266,7 +1270,7 @@ public sealed partial class Plugin {
             var minion = LeashMinion(holder, leashed);
             if(minion == 0) return;
             standIns.Add(minion);
-            if(minion == LeashActorOf(holder, leashed)) ShowStandIn(minion, holder, leashed);
+            if(minion == propModels.Of(holder, leashed)) propModels.Show(minion, holder, leashed);
             else if(((GameObjectStruct*)minion)->DrawObject is var shown && shown != null && !shown->IsVisible) shown->IsVisible = true;   // (a real minion)
             if(!ropes.TryGetValue((holder, leashed), out var rope)) {
                 // (an NPC's copy taking over on the leash - or the real one back: the same leash carries on, no click)
@@ -1636,7 +1640,7 @@ public sealed partial class Plugin {
         var samples = ground.Samples;
         // the minion kept between the two: the game culls it by where it stands - wandered off (or off screen while
         // the leash isn't), the whole leash vanished with it
-        if(IsStandIn(minion)) {
+        if(standIns.IsOne(minion)) {
             // (the plugin's own: held up in the middle of the leash and made big - the game culls it by where it stands and
             // how big its model is. Pinned on the floor (and minion-sized), looking at the hand or the neck from close up
             // the leash vanished. Its bones are posed against its size, so it's drawn the same)

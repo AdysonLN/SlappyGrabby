@@ -217,7 +217,7 @@ public sealed partial class Plugin {
             } else turnOffset = null;
             // (dragged by the tail, not pulled just now (sent as face to face only while pulled): you stand as you are - not turned
             // to their facing, nor round with them as they turn on the spot; let go of, still as you are)
-            var tailStanding = !lead.FaceToFace && TailLead(remote) < 0;
+            var tailStanding = !lead.FaceToFace && leading.TailLead(remote) < 0;
             // (and right where they have you - not stepped on ahead by how they move: walking up to you, or round you, moves
             // nobody)
             if(tailStanding) { facing = float.NaN; turnOffset = null; target = lead.Spot; }

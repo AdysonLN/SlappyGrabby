@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
@@ -153,11 +152,10 @@ internal sealed partial class LeashCommands {
         private LeashLine? dragging;
         private readonly Dictionary<(int Side, int Slot), (Vector2 Min, Vector2 Max)> spots = new();
 
-        private bool Mine(LeashLine l) => l.Balloon == balloons;
-
         public override void PreDraw() {
             // (nobody on one any more: closed)
-            if(!leashes.Mine.Any(Mine) && (balloons || !Client.IsGPosing)) { IsOpen = false; dragging = null; }
+            var empty = balloons ? !leashes.HasBalloons : leashes.FirstNonBalloon == null;
+            if(empty && (balloons || !Client.IsGPosing)) { IsOpen = false; dragging = null; }
             base.PreDraw();
         }
 
@@ -269,7 +267,7 @@ internal sealed partial class LeashCommands {
             // free mode: the chain's length - the rest of it taken up into your hand (every leash; one alone: the mouse
             // wheel over it)
             // (every mode: walking them, they walk that much closer too - no shorter than 30% there, or they'd be in you)
-            if(leashes.Mine.FirstOrDefault(l => !l.Balloon) is { } firstLeash) {
+            if(leashes.FirstNonBalloon is { } firstLeash) {
                 var free = leashes.LeashFree;
                 var least = leashes.LeastLengthPercent;
                 var length = Math.Max((int)MathF.Round(firstLeash.Length * 100), least);
@@ -329,9 +327,8 @@ internal sealed partial class LeashCommands {
                     ImGui.TableNextRow();
                     for(var side = 0; side < 2; side++) {
                         ImGui.TableNextColumn();
-                        LeashLine? line = null;
-                        foreach(var l in leashes.Mine) if(l.Side == side && l.Slot == slot) line = l;
-                        if(line != null && !Mine(line)) { DrawTakenElsewhere(line, width, height); continue; }
+                        var line = leashes.AtSpot(side, slot);
+                        if(line != null && line.Balloon != balloons) { DrawTakenElsewhere(line, width, height); continue; }
                         var name = line != null ? NameOf(line.Actor) + (line.Length < 0.995f ? $"  {line.Length * 100:0}%" : string.Empty) +
                             (consents.LeashAcceptedBy(line) ? string.Empty : "  (asking)") : "-";
                         var label = $"{slot + 1}.  {(line == dragging && line != null ? "..." : name)}##spot{side}{slot}";
@@ -406,7 +403,7 @@ internal sealed partial class LeashCommands {
             // another leash out (as /slappy leash): greyed when all six hands' places are taken - or one's already out
             {
                 ImGui.Spacing();
-                var full = leashes.Count >= Leashes.PerHand * 2;
+                var full = leashes.HandsFull;
                 var addWidth = 140 * scale;
                 ImGui.SetCursorPosX(MathF.Max((ImGui.GetWindowContentRegionMax().X - addWidth) / 2, ImGui.GetCursorPosX()));
                 var noTarget = balloons && commands.BalloonTarget() == 0;
@@ -428,7 +425,7 @@ internal sealed partial class LeashCommands {
                     draw.AddRect(rect.Min, rect.Max, ImGui.GetColorU32(new Vector4(1f, 0.85f, 0.3f, 1f)), 4 * scale, ImDrawFlags.None, 2 * scale);
                 draw.AddText(mouse + new Vector2(14, 4) * scale, ImGui.GetColorU32(new Vector4(1, 1, 1, 1)), NameOf(dragging.Actor));
                 if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-                    if(over is { } drop && leashes.Mine.Contains(dragging)) leashes.Move(dragging, drop.Side, drop.Slot);
+                    if(over is { } drop) leashes.Move(dragging, drop.Side, drop.Slot);
                     dragging = null;
                 }
             }
@@ -458,7 +455,7 @@ internal sealed partial class LeashCommands {
     /// <summary>Every frame (UI): the leashes window opened when someone's first clipped on.</summary>
     internal void UpdateLeashWindow() {
         leashes.UpdatePoseLeashes();
-        var empty = !leashes.Mine.Any(l => !l.Balloon);
+        var empty = leashes.FirstNonBalloon == null;
         if(!empty && leashWindowWasEmpty && config.LeashWindow) leashWindow.IsOpen = true;
         leashWindowWasEmpty = empty;
         var noBalloons = !leashes.HasBalloons;

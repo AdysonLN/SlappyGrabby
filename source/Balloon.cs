@@ -44,7 +44,7 @@ internal sealed partial class LeashCommands {
     /// <summary>Who'd be made a balloon now: your target - someone (an NPC, a pair), not you, not on your leash yet. 0: nobody.</summary>
     internal nint BalloonTarget() {
         var self = SelfActor()?.Address ?? 0;
-        return Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self && leashes.LeashLineOf(t.Address) == null ? t.Address : 0;
+        return Targets.Target is Dalamud.Game.ClientState.Objects.Types.ICharacter t && t.Address != self && !leashes.MyLeashOn(t.Address) ? t.Address : 0;
     }
 
     /// <summary>(The main window's Balloon button) your target made a balloon - nobody targeted: the Balloons window.</summary>
@@ -66,7 +66,7 @@ internal sealed partial class Leashes {
             return;
         }
         if(SelfActor() is { } me)
-            foreach(var line in Mine)
+            foreach(var line in leashLines)
                 if(line.Balloon && line.Actor != 0 && (RemoteFor(line.Actor) == null || LeashAcceptedBy(line))) into.Add((line.Actor, me.Address, line.Side, line.Length));   // (a pair: once they've said yes)
         foreach(var remote in pairs) {
             if(remote.Owner == 0) continue;
@@ -76,7 +76,7 @@ internal sealed partial class Leashes {
 
     /// <summary>On someone's leash - a balloon's or not (one brought back down: still on it).</summary>
     internal bool OnAnyLeash(nint actor) {
-        foreach(var line in Mine) if(line.Actor == actor) return true;
+        foreach(var line in leashLines) if(line.Actor == actor) return true;
         foreach(var remote in pairs) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == actor) return true;
         return false;
     }

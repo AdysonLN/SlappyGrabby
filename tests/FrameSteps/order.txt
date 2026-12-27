@@ -145,7 +145,7 @@ UiOn | pair emotes | pairEmotes.UpdateDuo
 UiOn | animation sync | animationSync.UpdateAnimSync
 UiOn | leash consent | consents.UpdateLeashConsent
 UiOn | balloons off | companions.DespawnFloatedOff
-UiOn | lead | () => { using(heldPlayers.Placing()) UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); }
+UiOn | lead | () => { using(heldPlayers.Placing()) leading.UpdateLead(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime); }
 UiOn | tidy held | heldPlayers.TidyHeld
 UiOn | floor to copies | companions.CopyFloorToCopies
 UiOn | being led | UpdateBeingLed
@@ -188,7 +188,7 @@ UiOn | gpose | GposeTick
 UiOn | late hands | LateHandsTick
 UiOn | walk with pair | UpdateWalkWithPair | walker.Stop
 UiOn | first person camera | walker.TurnFirstPersonCamera
-UiOn | watching pairs | UpdateWatchers
+UiOn | watching pairs | leading.UpdateWatchers
 UiOn | target circle | targetCircle.Update
 UiOn | C+ undo (draw) | UndoDeltas
 UiOn | refresh hands | () => { DropGoneHolds(); RefreshHands(); }

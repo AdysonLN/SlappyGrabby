@@ -45,7 +45,7 @@ internal sealed partial class Leading {
 
     /// <summary>Dragged by the tail only (no hand held either way - that's walking hand in hand; not each other - then
     /// whoever pressed last leads, as hand in hand): 1 you drag them, -1 they drag you, 0 neither.</summary>
-    private int TailLead(RemotePlayer remote) {
+    internal int TailLead(RemotePlayer remote) {
         if(remote.Owner == 0 || Objects.LocalPlayer is not { } self || IHoldHandOf(remote.Owner) || HoldsMyHandOnly(remote, self.Address)) return 0;
         var mine = MyTailDragOn(remote.Owner) != null;
         var theirs = DragsMyTail(remote, self.Address);
