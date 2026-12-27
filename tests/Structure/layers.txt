@@ -704,7 +704,6 @@
   SkinDots
   SkinLanding
   SkinSpotPicker
-  SlapArm
   SlapBack
   SlapImpacts
   SlapKind
