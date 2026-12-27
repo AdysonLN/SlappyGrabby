@@ -438,7 +438,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         }
         tally = new Tally(mainConfig);
         statCounts = new StatCounts(mainConfig, tally, filesAhead, Save);
-        kissing = new Kissing(mainConfig, scene, holds, crouching, leaning, stances, skinNow, kissBones, pairs.For, statCounts.Count);
+        kissing = new Kissing(mainConfig, scene, holds, crouching, leaning, stances, skinNow, kissBones, pairs, statCounts);
         Func<nint, AnimBy> animByOther = actor => animationSync!.AnimByOther(actor);
         dpsSpeeds = new DpsSpeeds(scene, pairs.ByCode, pairs.For, actorSettings.StyleOf, animByOther);
         arms = new Arms(new() {

@@ -312,7 +312,7 @@ internal static partial class Program {
         two.Go(150, t => {
             // Lower moves the body. The face has its own skeleton.
             t.Mine.Mouth(-Vector3.UnitY * t.Mine.Lower);
-            h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), Vector2.Zero, true);
+            KissAt(t, MathF.Min(1, t.Time * 3), Vector2.Zero, true);
         });
         var gap = Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip());
         Check("two mouths meet with the taller one idling low", gap <= .02f, $"{gap * 1000:F1} mm apart");
@@ -693,6 +693,18 @@ internal static partial class Program {
         }
     }
 
+    /// <summary>One frame of a kiss on their lips: where the two mouths meet, null if they weren't leant. (A build from before kept that in two fields.)</summary>
+    private static Vector3? KissAt(Two t, float w, Vector2 tilt, bool legs) {
+        var kept = h.Get("kissing")!.GetType().GetField("kissPosed", Headless.Any) != null;
+        if(kept) h["kissing.kissPosed"] = false;
+        object? Pose() => h.Call("kissing.KissPose", t.Mine.Address, t.Theirs.Address, -2, w, tilt, legs);
+        var met = Pose();
+        // (two builds side by side: the search for where they meet takes as many frames as the clock says - all of it in this one, before anything's posed)
+        while(frames != null && ((System.Collections.IDictionary)h.Get("kissing.kissShares")!)[t.Mine.Address] is { } meeting && Is(meeting, "Searching") && !Is(meeting, "Shown")) met = Pose();
+        static bool Is(object meeting, string what) => (bool)Headless.Field(meeting.GetType(), what)!.GetValue(meeting)!;
+        return !kept ? (Vector3?)met : (bool)h.Get("kissing.kissPosed")! ? (Vector3)h.Get("kissing.kissSpotWorld")! : null;
+    }
+
     private static unsafe void KissWhileHolding() {
         var two = new Two();
         h["GrabCrouchOn"] = true;
@@ -904,9 +916,7 @@ internal static partial class Program {
             float ToeSlip(string toe) => Vector3.Distance(two.Theirs.At(toe), two.Standing[(two.Theirs, toe)]);
             var slip = 0f;
             Through(what, two, t => {
-                h["kissing.kissPosed|kissPosed"] = false;
-                h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), new Vector2(4 * MathF.Sin(t.Frame * .1f), 0), legs);
-                t.Leant = (bool)h.Get("kissing.kissPosed|kissPosed")!;
+                t.Leant = KissAt(t, MathF.Min(1, t.Time * 3), new Vector2(4 * MathF.Sin(t.Frame * .1f), 0), legs) != null;
                 if(!legs) slip = MathF.Max(slip, MathF.Max(ToeSlip("j_asi_e_l"), ToeSlip("j_asi_e_r")));
             }, then: w => Held($"{w}: their mouths meet", Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) <= .02f, $"{Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) * 1000:0} mm apart"));
             if(!legs) {
@@ -919,8 +929,9 @@ internal static partial class Program {
         // (down only when the kiss starts, standing again in the very same place)
         var rise = new Two();
         rise.Theirs.Lower = .2f;
-        void Kiss(Two t) => h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, 1f, Vector2.Zero, true);
-        float Across() => ((Vector3)h.Get("kissing.kissSpotWorld|kissSpotWorld")!).Z - Here.Z;
+        Vector3 met = default;
+        void Kiss(Two t) => met = KissAt(t, 1f, Vector2.Zero, true) ?? met;
+        float Across() => met.Z - Here.Z;
         rise.Go(1, Kiss);
         var failedAt = show ? 0 : Meeting<int>("Made");
         rise.Theirs.Lower = 0;
