@@ -1078,7 +1078,7 @@ Suites `tests/Fluids` (`VoiceCases.cs`, on the built plugin) and `tests/Sound` (
 - **`Tally` counts, others write.** `WriteCounts` in `Interaction.cs` takes all that waits. While a DPS goes on that is every half minute, and the half minute starts anew with every writing, whatever caused it.
 - What sounds are in is still in `Sounds` (5.15): whose are heard, how loud, from where.
 - `Voices` and `Plaps` ask `ActorSettings` (5.63), and read what a pair sent from `RemotePlayer`, which is in their own layer since `842d23c3`.
-- Still in `Plugin`: the strokes a minute (`moanStrokeRates`) and whose fingers are really in (`HandDps.cs`; planned: 6.5o), who is coming (planned: 6.5p).
+- Still in `Plugin`: the strokes a minute (`moanStrokeRates`) and whose fingers are really in (`HandDps.cs`; planned: 6.5o). Who is coming is `Climaxes`' (5.86).
 
 ### 5.35 IpcGates: what other plugins can call
 
@@ -1544,7 +1544,7 @@ Steps 6.2e, 6.2g, 6.2f and 6.2b. Commits `f569f96f` to `92a60d49`, and `e3870ddf
 | `Drool` (`drool`) | `Drool.cs`, `DroolPick.cs` | The thread off lip or tongue, and picking where it starts |
 | `DroolMesh`, static | `DroolMesh.cs` | Tongue and lip out of a face's skin |
 
-- **`Plugin` still decides when.** Who comes and in what rhythm (`Climax.cs`), the heart's button (`ClimaxHeart.cs`) and the key for milk by hand are planned: 6.5m and 6.5p. They call `shots`, `jets` and the others.
+- **When, isn't theirs to say.** Who comes and in what rhythm is `Climaxes`' (5.86), the heart's button `ClimaxHearts`', the key for milk by hand still `Plugin`'s (planned: 6.5m). They call `shots`, `jets` and the others.
 - **Key 0 is you,** in `Jets`, `Strings` and `Drips`. In GPose whoever is targeted counts as you too, under their own address. Yours and theirs on the same body share one stand-in, so then only yours runs.
 - **Up to four people have a string and a drip at once,** you first, then the nearest (`Strings.MostRuns`, `MakeRoom`). There is still one flood and one rope.
 - **What is picked goes where its button stands.** `FluidPick.FluidYours(settings)`: these are yours, shown while an actor's are edited. `FluidPickWho(yours)` gives the body. Hand both pickers the settings the page is drawn with.
@@ -1879,6 +1879,24 @@ Step 6.3l. Commits `cdce4cfe` and `3f548819`. Suites: `Gone`, `StopAll`, `FrameS
 - `LeashArms` (`leashArms`; same files) has the arms that go with one: fists, bends towards a pull, cuffs, arms carrying one. **Does a leash have that arm?** `ArmBusy(who, side)`; closer: `Fist(who, side)`, `Cuffed(who)`, `Carrying(who)`.
 - `PoseLeash` calls its parts one after another: ends, laid out anew, relaxed, kept off, turned, written. An end that can't be found leaves the whole method.
 - **Left as it was on purpose:** how often a rope is relaxed when nothing moves, and the lock round the grounds. Both wait for a measurement in the game with three leashes.
+
+### 5.86 Climaxes, their sequence and the recorders
+
+Steps 6.5p, 6.7g, 6.1k and 6.2i. Commits `7e117066` to `99fbfc04`. Suites: `OwnClimax`, `LineUps`, `AnimPace`, `Fluids`, `StopAll`, `Gone`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `Climaxes` (`climaxes`) | `Climax.cs`, `ReceiverClimax.cs`, `SoloClimax.cs` | Who is coming and how far along: yours, the other one's, somebody's on their own; the body moved with it; what pairs are told |
+| `ClimaxHearts` (`hearts`) | `ClimaxHeart.cs` | The big heart and the small button, the commands, the same for an actor in GPose |
+| `ShaftOpening` (`shaftOpening`) | `Climax.cs` | Where it leaves a shaft, and which way |
+| `Sequence` (`sequence`) | `TimelineSequence.cs` | The build-up played before one, out of a recording |
+| `TimelineRecorder` (`timeline`), `TimelineWindow` | `TimelineRec.cs` | An animation paused, moved along, recorded |
+| `ClimaxCapture` (`climaxCapture`), `FaceCapture` (`capturedFaces`) | `ClimaxCapture.cs`, `FaceCapture.cs` | Dev: what a climax and a face did, written to a file |
+
+- **Is somebody coming?** `climaxes.Of(who)` answers with a `Timing`, for you as for anybody. Whose climax a heart starts is still said by `SharedClimax`, not here.
+- **The sequence is one value that is swapped whole** (`sequence.Now`): its part, who is in it, its pace, the frame held. The UI and the bone update never see half of a change.
+- **A speed changed by the recorder or the sequence is given back to the very animation it was changed on** (`SavedSpeed`). Another animation in its place is left alone.
+- **No liquid goes through `Plugin` any more.** What flies is `Shots`, `Jets`, `Drool`, `Flood`, `Drips`, `Strings` and `PullOutRope`; what stays is `KeptFluid`, `Puddles` and `Sweeps`. A new one is a class of its own, made in `Plugin`'s constructor, with a step in `Frame.cs`, a row in `Unload.cs`, and its state for pairs if they are to see it.
 
 ## 6. The arms now
 
@@ -2330,6 +2348,8 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `RpSync.cs`, `RpTold.cs`, `RpSharing.cs`, `RpFeed.cs`, `RpPlaced.cs` in `Plugin` | `PropOwners`, `PropWords`, `PropMessages`, `PropSharing`, `PropOffers`, `FlameDrag`: 5.80 |
 | `RpBaking.cs`, `RpPropTest.cs`, `RpPropCount.cs` in `Plugin` | `PlainModels`, `PlainLooks`, `PropBench`: 5.80 |
 | `Dps.cs` in `Plugin`: `myDps`, `dpsHeld`; `DpsHoleWorld`, `DpsHoleFor` | `DpsSession`, `PosedDps`, `DpsCommands`, `DpsFrame`: 5.81; `holeSpots.World`, `holeSpots.For` |
+| `Climax.cs`, `ReceiverClimax.cs`, `SoloClimax.cs`, `ClimaxHeart.cs`, `GposeHeart.cs` in `Plugin`: `climaxMoved`, `soloPace`, `PenisTipWorld` | `Climaxes`, `ClimaxHearts`, `ShaftOpening`: 5.86 |
+| `TimelineRec.cs`, `TimelineSequence.cs`, `ClimaxCapture.cs`, `FaceCapture.cs` in `Plugin` | `TimelineRecorder`, `Sequence`, `ClimaxCapture`, `FaceCapture`: 5.86 |
 | `HandSigns.cs`, `CharacterSigns.cs`, `SocialSigns.cs`, `SignFaces.cs` in `Plugin`: `characterSign`, `mySign`, `signArms`, `signWeight` | `SignSelection`, `Signs`, `SignsWindow`: 5.84 |
 | `LeadWalk.cs`, `LeadSwap.cs`, `MountRelease.cs`, `PairBreak.cs`, `Watchers.cs` in `Plugin`: `led`, `idled`, `selfVelocity`, `tailLedNow` | `Leading`, `LedAnimation`, `DrawOffset`: 5.83 |
 | `Leash.cs`, `LeashGPose.cs`, `Balloon.cs` in `Plugin`: `leashLines`, `leashCarry`, `poseLeashes` | `Leashes`, `Balloons`, `LeashCommands`, `LeashYanks`, `LeashReach`: 5.83 |

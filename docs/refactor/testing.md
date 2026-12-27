@@ -741,6 +741,10 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
 - Props with a pair (6.4k, t, u, v; `f65739ed` to `13dcd75d`): handed over, lit, poured, fed, thrown and caught, refused, taken back; the owner leaves in the middle. A purse, a book, dumbbells and a pistol held; everything worn. Dyes.
 - DPS (6.5n; `2da12a1a` to `633dd928`): started, asked for, refused, switched and stopped, by both sides, with an actor, a pair and in GPose; the paces two share.
 - Shafts (6.5l; `3a904b3f` to `07002b6e`): soft and hard, tapped, in a cage, with spacing on and off. **A stroking hand on a soft, swinging shaft must not lag behind it or wobble** (`891992ef`). A hand on one whose bones Customize+ moves one by one.
+- Climaxes (6.5p, 6.7g; `7e117066` to `087b4bb0`): by the big heart, the small button, the commands; yours, a pair's, both together, on your own; an actor's in GPose; the sequence to its end, cancelled, its partner changed or gone in the middle: nobody stays paused or too fast.
+- **Cum out of a soft shaft** (`99fbfc04`): still, swinging, and made longer in Customize+; tip measured and tip clicked. It starts at the tip, not beside it or between the thighs.
+- The timeline recorder and the captures (6.1k; `eae218e9`, `fb8b7be4`): recorded, paused, moved along, partner put there, stopped; a face captured.
+- All liquids once (6.2i; `8e5bff79`), and the plugin unloaded while one flies.
 - The DPS windows (6.5q; `d6267589`, `506c31e4`): each opened, a spot set by click, a preset saved, loaded and deleted, the body made see-through and given back, the drawn body turned.
 - Notes (7.3f; `b4690238`, `08e83f59`): hands locked and mirrored, each way of showing it, clicked in the info bar; the count of pairs near.
 - Leading (6.3i; `f0222efa` to `5d3c46b1`): an NPC and a pair by either hand, face to face, by the tail, two on leashes; standing, walking, running, turning, upstairs, jumping, swimming; a pair stuck behind a wall; mounting; two others seen walking hand in hand; let go of, and nobody left standing beside where they are.
