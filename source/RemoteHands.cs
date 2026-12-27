@@ -667,7 +667,7 @@ public sealed partial class Plugin {
             var tuned = !(Same(tune.NippleOut, DefaultTune.NippleOut) && Same(tune.CrotchOut, DefaultTune.CrotchOut) && Same(tune.CrotchDown, DefaultTune.CrotchDown)
                           && Same(tune.RingAlong, DefaultTune.RingAlong) && Same(tune.RingSize, DefaultTune.RingSize) && Same(tune.MinionOut, DefaultTune.MinionOut) && Same(tune.Size, DefaultTune.Size));
             if(tuned && looks) text.Append(FormattableString.Invariant($",\"lt\":[{tune.NippleOut:0.####},{tune.CrotchOut:0.####},{tune.CrotchDown:0.####},{tune.RingAlong:0.####},{tune.RingSize:0.###},{tune.MinionOut:0.####},{tune.Size:0.###}]"));
-            if(LastYank is { Count: > 0, Target: not 0 } yank && IdentOf(yank.Target) is { Length: > 0 } yanked)
+            if(leashYanks.LastYank is { Count: > 0, Target: not 0 } yank && IdentOf(yank.Target) is { Length: > 0 } yanked)
                 text.Append(",\"yk\":").Append(yank.Count).Append(",\"ykt\":\"").Append(yanked).Append('"');
         }
     }
@@ -899,7 +899,7 @@ public sealed partial class Plugin {
            remote.Leashes.WantedLeashes.Any(w => w.To == yankTo && (yankTo == yankMine ? consents.IAcceptLeash(remote.Uid, w) : consents.LeashTakenBy(yankedHere, w, remote.Uid))) &&
            (DateTime.UtcNow - remote.Leashes.YankedAt).TotalSeconds >= 0.35) {   // (as often as your own clicks can - not a stream of them)
             remote.Leashes.YankedAt = DateTime.UtcNow;
-            TriggerYank(remote.Owner, yankedHere);
+            leashYanks.TriggerYank(remote.Owner, yankedHere);
         }
         remote.Leashes.YankCount = theirYanks;
     }

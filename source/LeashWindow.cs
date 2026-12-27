@@ -13,8 +13,8 @@ namespace GrabbySlappy;
 internal sealed partial class LeashCommands {
     private Window leashWindow = null!, balloonWindow = null!, leashPickWindow = null!;
 
-    internal Window MakeWindow(bool forBalloons, Func<List<(nint Address, string Name)>> actors, Action<nint> target, Action<nint, nint> yank) {
-        var window = new LeashWindow(leashes, this, config, consents, Save, NameOf, actors, target, yank, forBalloons);
+    internal Window MakeWindow(bool forBalloons, Func<List<(nint Address, string Name)>> actors, Action<nint> target, LeashYanks yanks) {
+        var window = new LeashWindow(leashes, this, config, consents, Save, NameOf, actors, target, yanks, forBalloons);
         if(forBalloons) balloonWindow = window;
         else leashWindow = window;
         return window;
@@ -148,7 +148,7 @@ internal sealed partial class LeashCommands {
     // (the same window twice: your leashes - and, apart, your balloons: no modes, no lengths, no types - just colours)
     private sealed class LeashWindow(Leashes leashes, LeashCommands commands, Settings config, Consents consents,
         Action Save, Func<nint, string> NameOf, Func<List<(nint Address, string Name)>> DpsPoseActors,
-        Action<nint> DpsPoseTarget, Action<nint, nint> TriggerYank, bool balloons)
+        Action<nint> DpsPoseTarget, LeashYanks yanks, bool balloons)
         : ZoomWindow(balloons ? "Balloons###GrabbySlappyBalloons" : "Leashes###GrabbySlappyLeashes", ImGuiWindowFlags.AlwaysAutoResize) {
         private LeashLine? dragging;
         private readonly Dictionary<(int Side, int Slot), (Vector2 Min, Vector2 Max)> spots = new();
@@ -347,7 +347,7 @@ internal sealed partial class LeashCommands {
                             if(!balloons && ImGui.IsItemHovered() && !ImGui.GetIO().KeyCtrl && ImGui.GetIO().MouseWheel is var turn and not 0)
                                 leashes.WheelLength(line, turn);
                             // (a click - not a drag: a yank)
-                            if(clicked && dragging == null && config.LeashYankOnClick) TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
+                            if(clicked && dragging == null && config.LeashYankOnClick) yanks.TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
                             if(ImGui.IsItemHovered() && dragging == null)
                                 {
                                     var actions = new System.Collections.Generic.List<(string, string)>();
@@ -366,7 +366,7 @@ internal sealed partial class LeashCommands {
                                     if(ImGui.SliderInt("Leash##len", ref length, 30, 100, "%d%%")) Leashes.SetLength(line, length / 100f);
                                     if(ImGui.IsItemHovered()) PluginTip.Show(null, "Adjust how far out the clip sits.", ("Adjust over player", "Ctrl + Wheel"));
                                 }
-                                if(ImGui.Selectable("Yank")) TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
+                                if(ImGui.Selectable("Yank")) yanks.TriggerYank(Objects.LocalPlayer?.Address ?? 0, line.Actor);
                                 if(line.SpotRest != null && ImGui.Selectable("Clip back where it goes")) Leashes.ClipBack(line);
                                 if(line.SpotRest != null && ImGui.IsItemHovered()) PluginTip.Show(null, "You selected a custom clip position.", ("Pick on player", "Ctrl + LMB"), ("Restore default here", "LMB"));
                                 if(ImGui.BeginMenu($"Leash: {LeashSkinName(line.Skin)}")) {

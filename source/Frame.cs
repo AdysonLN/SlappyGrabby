@@ -300,7 +300,7 @@ public sealed partial class Plugin {
                 new("C+ undo (draw)", UndoDeltas),
                 new("refresh hands", () => { DropGoneHolds(); RefreshHands(); }),
                 new("arm body", UpdateArmBody),
-                new("leash reach", UpdateLeashReach),
+                new("leash reach", leashReach.UpdateLeashReach),
                 new("leash window", leashCommands.UpdateLeashWindow),
                 new("rope grounds", UpdateRopeGrounds),
                 new("moans", UpdateMoans),

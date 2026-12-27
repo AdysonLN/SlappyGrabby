@@ -73,7 +73,7 @@ public sealed partial class Plugin {
             if(minionDragging == hit.Line) Leashes.PlaceMinionClip(hit.Line, spot);
         } else if(pressed) {
             minionPicked = (hit.Actor, spot);
-            StartLeashReach(hit.Actor);
+            leashReach.StartLeashReach(hit.Actor);
             if(leashes.Reaching != hit.Actor) minionPicked = null;
             return true;
         }

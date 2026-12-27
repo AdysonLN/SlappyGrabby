@@ -79,6 +79,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Leashes leashes;
     private readonly Balloons balloons;
     private readonly LeashCommands leashCommands;
+    private readonly LeashYanks leashYanks;
+    private readonly LeashReach leashReach;
     private readonly Walker walker;
     private readonly WeaponFollow weaponFollow;
     private readonly PropFaces propFaces;
@@ -296,18 +298,21 @@ public sealed partial class Plugin : IDalamudPlugin {
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, who => leading!.IsLed(who), companions.CloneSay);
         leashes = new Leashes(mainConfig, companions, carrying, remotes.Values, consents.LeashVisible, consents.LeashAcceptedBy,
-            RemoteFor, GposeCopyOf, leashLines, leashBodyScales,
+            RemoteFor, GposeCopyOf, leashLines, NeckHeight,
             names, NameOf, soundPlayer, HideMyLeashNow, () => Count(ref config.StatLeashesClipped));
         balloons = new Balloons(mainConfig, leashes, companions, IsPlayer,
             (nint holder, int side, out System.Numerics.Vector3 hand) => FistDrawn(holder, side, out hand) || FistPoint(holder, side, out hand, out _));
         leashCommands = new LeashCommands(mainConfig, leashes, balloons, carrying, holds, holdPoses, consents, companions, remotes.Values,
             names, NameOf, soundPlayer, Save, PutPhoneAway, TakePickedSpot, SayIfNoLeashMinion);
-        leading = new Leading(mainConfig, holds, holdPoses, carrying, companions, heldPlayers, ledAnimation, perf, remotes, byIdent,
-            new(RemoteFor, IsPair, LocalOne, IdentOf, NameOf, LeaderReallyAt, () => StrangersTest, WalkAgreedWith, WalkAgreed, consents.LeashCrossed,
-                () => followingPair ? followedOwner : 0),
+        var leadPeople = new Leading.People(RemoteFor, IsPair, LocalOne, IdentOf, NameOf, LeaderReallyAt, () => StrangersTest, WalkAgreedWith,
+            WalkAgreed, consents.LeashCrossed, () => followingPair ? followedOwner : 0);
+        leading = new Leading(mainConfig, holds, holdPoses, carrying, companions, heldPlayers, ledAnimation, perf, remotes, byIdent, leadPeople,
             new((hold, at) => StartGrip(hold, at), ParkedOn, real => { if(holdHandsWith == real) { holdHandsMode.On = false; holdHandsWith = 0; } },
                 LoosePointWorld, HandReaches, () => tailDrag, TailDragStop),
             leashes, () => LeashPlaceNowOn);
+        leashYanks = new LeashYanks(mainConfig, leashes, leading, ledAnimation, soundPlayer, names, FistPoint);
+        leashReach = new LeashReach(mainConfig, leashes, leading, leadPeople, soundPlayer, PickedClip, FistPoint,
+            carryWeight.ContainsKey, who => leashCommands.AttachLeash(who));
         walker = new Walker(mainConfig, Save, new(() => config, () => press is { Approaching: true }, leading.ClaimLead), ledAnimation.SelfSwim, companions.CloneSay);
         measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, DpsHoleFor, DpsHoleWorld);
         leashPoints = new LeashPoints(whose, skinNow, measuredSpots, creatures);
@@ -416,8 +421,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         devWindows.AddWindow(devWindow);
         tuningWindow = new TuningWindow(this);
         windows.AddWindow(tuningWindow);
-        windows.AddWindow(leashCommands.MakeWindow(false, DpsPoseActors, DpsPoseTarget, TriggerYank));
-        windows.AddWindow(leashCommands.MakeWindow(true, DpsPoseActors, DpsPoseTarget, TriggerYank));
+        windows.AddWindow(leashCommands.MakeWindow(false, DpsPoseActors, DpsPoseTarget, leashYanks));
+        windows.AddWindow(leashCommands.MakeWindow(true, DpsPoseActors, DpsPoseTarget, leashYanks));
         windows.AddWindow(carrying.MakeCarryWindow());
         gposeWindow = new GposeWindow(this);
         windows.AddWindow(gposeWindow);

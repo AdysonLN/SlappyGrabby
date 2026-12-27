@@ -581,7 +581,7 @@ public sealed partial class Plugin {
                 if(ImGui.IsItemHovered()) PluginTip.Text("They play one of the game's own animations as they're yanked - the hard landing stagger (normal/damage), unless another's picked below.");
                 if(config.LeashYankAnimOn) {
                     ImGui.SameLine();
-                    ImGui.TextDisabled(plugin.YankAnimName());
+                    ImGui.TextDisabled(plugin.leashYanks.YankAnimName());
                     ImGui.SetNextItemWidth(Width);
                     ImGui.InputText("Find an animation##yankfind", ref yankFind, 64);
                     if(ImGui.IsItemHovered()) PluginTip.Text("Part of an animation's name (e.g. landing, damage, stagger, knock) - Try plays it on the first one\non your leash (else your target, else you); Use makes it the yank's.");
@@ -589,8 +589,8 @@ public sealed partial class Plugin {
                         // (EndChild always - even when the box is scrolled out of sight and BeginChild says no: skipped, it
                         // broke the window - it jumped back to the top, with an error, every frame)
                         if(ImGui.BeginChild("##yankanims", new Vector2(0, 150 * UiScale), true))
-                            foreach(var (id, key) in plugin.FindAnimations(yankFind, 60)) {
-                                if(ImGui.SmallButton($"Try##t{id}")) plugin.TryAnimation(id);
+                            foreach(var (id, key) in plugin.leashYanks.FindAnimations(yankFind, 60)) {
+                                if(ImGui.SmallButton($"Try##t{id}")) plugin.leashYanks.TryAnimation(id);
                                 ImGui.SameLine();
                                 if(ImGui.SmallButton($"Use##u{id}")) { config.LeashYankAnim = key; changed = true; }
                                 ImGui.SameLine();

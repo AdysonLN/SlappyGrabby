@@ -105,7 +105,7 @@ public sealed partial class Plugin {
         } else if(pressed) {
             // carried: this spot - and clipped on there (the hand reaching to their chest)
             nipplePicked = (hit.Actor, rest);
-            StartLeashReach(hit.Actor);
+            leashReach.StartLeashReach(hit.Actor);
             if(leashes.Reaching != hit.Actor) nipplePicked = null;   // (too far after all)
             return true;
         }

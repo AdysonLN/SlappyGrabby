@@ -421,7 +421,9 @@
   Leashes
   LeashLine
   LeashPoints
+  LeashReach
   LeashTune
+  LeashYanks
   LedAnimation
   LedOne
   LineUps

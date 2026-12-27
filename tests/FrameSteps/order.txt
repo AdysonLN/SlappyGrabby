@@ -193,7 +193,7 @@ UiOn | target circle | targetCircle.Update
 UiOn | C+ undo (draw) | UndoDeltas
 UiOn | refresh hands | () => { DropGoneHolds(); RefreshHands(); }
 UiOn | arm body | UpdateArmBody
-UiOn | leash reach | UpdateLeashReach
+UiOn | leash reach | leashReach.UpdateLeashReach
 UiOn | leash window | leashCommands.UpdateLeashWindow
 UiOn | rope grounds | UpdateRopeGrounds
 UiOn | moans | UpdateMoans

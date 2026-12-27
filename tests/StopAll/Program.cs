@@ -194,7 +194,7 @@ internal static class Program {
         var h = Start();
         nint who = 0x10, copy = 0x20;
         h.Put("bodies", who, Headless.New("Body", ("Actor", who)));
-        ((IDictionary)h.Get("leashBodyScales")!).Add(who, 1.2f);
+        ((IDictionary)h.Get("leashes.leashBodyScales")!).Add(who, 1.2f);
         h.Put("openHoles.clits", new object[] { who, new object[] { default(System.Numerics.Vector3), 1 } });
         ((IDictionary)h.Get("actorSettings.gposeSettings")!).Add(who, h.Settings);
         ((IDictionary)h.Get("actorSettings.gposeStyles")!).Add(who, Headless.New("RemotePlayer", ("Owner", who)));
@@ -204,7 +204,7 @@ internal static class Program {
         h.Put("otherClimaxes", Headless.New("OtherClimax", ("Actor", who)));
         foreach(var (queue, item) in new (string, object)[] { ("stanceMoves", (who, copy)), ("otherClimaxAsked", (who, true)) }) h.Get(queue)!.GetType().GetMethod("Enqueue")!.Invoke(h.Get(queue), [item]);
         h["actorSettings.gposeMineBefore"] = "{}";
-        string[] kept = ["bodies", "leashBodyScales", "openHoles.clits", "actorSettings.gposeSettings", "actorSettings.gposeStyles", "actorSettings.gposePairs", "gposeStanceMoved", "stanceMoves", "otherClimaxAsked", "otherClimaxes"];
+        string[] kept = ["bodies", "leashes.leashBodyScales", "openHoles.clits", "actorSettings.gposeSettings", "actorSettings.gposeStyles", "actorSettings.gposePairs", "gposeStanceMoved", "stanceMoves", "otherClimaxAsked", "otherClimaxes"];
         string Left() => string.Join(", ", kept.Where(k => ((ICollection)h.Get(k)!).Count > 0));
         Check("(somebody in each)", Left() == string.Join(", ", kept), Left());
         var told = Failing(() => h.Call("OnLogout", 0, 0));

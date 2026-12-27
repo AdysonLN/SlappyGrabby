@@ -66,7 +66,7 @@ public sealed partial class Plugin {
             var real = companions.PairOfCopy(target.Address) is var r and not 0 ? r : target.Address;
             if(leashes.LeashLineOf(real) != null) who = real;
         }
-        TriggerYank(self.Address, who);
+        leashYanks.TriggerYank(self.Address, who);
     }
     private float holdHandsLostFor;   // (on toggle: how long there's been nobody to hold hands with)
     private bool holdHandsJoined;     // (the hands joined since it went on - parted after that, on toggle: off)
@@ -114,7 +114,7 @@ public sealed partial class Plugin {
             holdHandsLostFor = 0;
             holdHandsJoined = false;
             // (the leash carried: the key clips it on them instead - let go of the key, it's unclipped, back in your hands)
-            if(leashes.Carrying && pick != 0 && !leashes.MyLeashOn(pick)) { StartLeashReach(pick); return; }
+            if(leashes.Carrying && pick != 0 && !leashes.MyLeashOn(pick)) { leashReach.StartLeashReach(pick); return; }
             if(pick != 0 && RemoteFor(pick) is { } askedPair && !consents.HandsAgreed(askedPair))
                 Say($"[Slappy & Grabby] asked {NameOf(pick)} to hold hands - waiting for them to accept.");
             if(holdHandsWith == 0) Log.Trace("hold hands", "key held - nobody to hold hands with in 5 m");
