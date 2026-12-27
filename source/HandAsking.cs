@@ -88,9 +88,10 @@ internal sealed class HandAsking(Settings config, Pairs pairs, PairRoster roster
         var letGo = Int(d, "lg", -1);
         if(letGo >= 0) {
             if(remote.Grabs.LetGoCount >= 0 && letGo > remote.Grabs.LetGoCount && remote.Owner != 0) {
-                holdHandsKey.LetGoOf(remote.Owner);
+                holdHandsKey.LetGoOf(remote.Owner, all: true);
                 // (your hold hands key on toggle, holding hands with them: off too)
                 var real = pairs.RealOf(remote.Owner);
+                if(grabbing.PressedPart is { } pressed && pairs.RealOf(pressed.Actor) == real) grabbing.Release(clock.Elapsed.TotalSeconds);
                 holdHandsKey.Stop(real);
                 // (on your leash: they slipped off it)
                 foreach(var line in leashes.Mine.ToList())

@@ -176,15 +176,20 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
         }
     }
 
-    /// <summary>Your hands off theirs - the ones put aside for a grab too.</summary>
-    internal void LetGoOf(nint actor) {
+    /// <summary>Your hands holding theirs let go (the ones put aside for a grab too) - with <paramref name="all"/>, your hands anywhere on them.</summary>
+    internal void LetGoOf(nint actor, bool all = false) {
         var real = companions.PairOfCopy(actor) is var r and not 0 ? r : actor;
         var copy = companions.PairCopyOf(real);
         for(var s = 0; s < holds.Parked.Length; s++)
             if(holds.Parked[s] is { } p && (p.Actor == real || (copy != 0 && p.Actor == copy))) holds.ForgetParked(s);
-        foreach(var h in hands)
-            if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && (h.Actor == real || (copy != 0 && h.Actor == copy)))
-                h.LetGo(HandRelease.HandsParted);
+        foreach(var h in hands) {
+            if(h is not { Releasing: false } || (h.Actor != real && (copy == 0 || h.Actor != copy))) continue;
+            if(ZoneDef.All[h.Zone].Kind != ZoneKind.Hand) {
+                if(!all) continue;
+                h.LetPartGo();
+            }
+            h.LetGo(HandRelease.HandsParted);
+        }
     }
 }
 
