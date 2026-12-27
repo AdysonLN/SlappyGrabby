@@ -67,8 +67,8 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text(canSwap ? "Switch the hand holding the phone." : "Your other hand is holding someone. Let go to switch hands.");
             ImGui.SameLine();
             // (one button for the three: the next one with each click)
-            if(PhoneLabelled("mode", phoneCam switch { 0 => "Selfie", 1 => "Back", _ => "Me" }, tab, true, PhonePicture(FontAwesomeIcon.Camera))) phoneCam = (phoneCam + 1) % 3;
-            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) phoneCam = (phoneCam + 2) % 3;
+            if(PhoneLabelled("mode", phoneCam switch { 0 => "Selfie", 1 => "Back", _ => "Me" }, tab, true, PhonePicture(FontAwesomeIcon.Camera))) WishMode((WantedPhoneMode + 1) % 3);
+            if(ImGui.IsItemClicked(ImGuiMouseButton.Right)) WishMode((WantedPhoneMode + 2) % 3);
             if(ImGui.IsItemHovered()) PluginTip.Show(phoneCam switch { 0 => "Selfie", 1 => "Back", _ => "Me" }, phoneCam switch {
                 0 => "Drag to orbit. Scroll to bring the phone closer or further - on the stick, to change its length." + (config.PhoneAimKey == 0 ? "" :
                     $"\nHold {ComboLabel(config.PhoneAimKey)} to aim or tap to center."),

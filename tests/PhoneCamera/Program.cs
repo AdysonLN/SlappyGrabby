@@ -186,6 +186,20 @@ internal static unsafe class Program {
             Is(wrong, "after", Said(c), before);
         });
 
+        Case("from Selfie or Back to Me, the arm comes back with the camera", wrong => {
+            plugin["phoneUp"] = plugin["PhoneHideHand"] = true;
+            (int Mode, bool OnPhone, bool HideHand) Shot() =>
+                ((int)plugin.Get("phoneCam")!, (bool)plugin.Call("phoneCamera.get_OnPhone")!, (bool)plugin.Call("get_HidePhoneHand")!);
+            foreach(var mode in new[] { 0, 1 }) {
+                plugin["phoneCam"] = plugin["phoneCamera.mode"] = mode;
+                plugin["phoneCamera.pivotKnown"] = true;
+                plugin.Call("WishMode", 2);
+                Is(wrong, "after the click", Shot(), (mode, true, true));
+                plugin.Call("ApplyPhoneMode");
+                Is(wrong, "at the camera update", Shot(), (2, false, false));
+            }
+        });
+
         Case("the phone's camera let go of: the game's look-at height back, once", wrong => {
             var c = NewCamera();
             ref var lift = ref *(float*)((byte*)c + 0x234);

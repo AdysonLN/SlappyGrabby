@@ -26,8 +26,8 @@ public sealed partial class Plugin {
     private const float PhoneThick = 0.0095f, PhoneSkinGap = 0.004f;
 
     internal bool phoneUp;
-    internal int phoneCam;                        // 0 selfie, 1 back camera, 2 "look at me" (the camera free)
-    private int phoneCamWas = -1;
+    private int phoneCam;                         // 0 selfie, 1 back camera, 2 "look at me" (the camera free)
+    private int? phoneModeWanted;
     private DateTime phoneCamChangedAt;
     private volatile bool phoneSettled;
     private Vector3 phoneOffset = new(0.10f, 0.05f, 0.42f);   // where the phone is: from your head (model space), eased
@@ -123,7 +123,8 @@ public sealed partial class Plugin {
         phoneBarPress = phoneBarDrag = null;
         if(keys.Capturing == 18 && !settingsWindow.IsOpen) keys.Cancel();   // (the aim key being set from the bar)
         myArmKnown = myBodyYawKnown = myPhoneKnown = phoneSettled = false;
-        phoneCamWas = -1;
+        phoneModeWanted = null;
+        phoneCamChangedAt = default;
         phoneFramePan = default;
         phoneViewDistance = 1;
         phoneFrameRequest = null;
@@ -196,15 +197,35 @@ public sealed partial class Plugin {
         phoneCamera.Zoom(phoneFovNow);
     }
 
+    // The buttons run after the camera. Keep the arm out of the shot until the view changes too.
+    private void WishMode(int mode) => phoneModeWanted = mode;
+    private int WantedPhoneMode => phoneModeWanted ?? phoneCam;
+    private bool HidePhoneHand => phoneUp && phoneCam is 0 or 1 && phoneCamera.OnPhone && config.PhoneHideHand;
+
+    private void ApplyPhoneMode() {
+        var mode = WantedPhoneMode;
+        if(mode != phoneCam || phoneCamChangedAt == default) {
+            phoneCamChangedAt = DateTime.UtcNow;
+            EndPhoneShake();
+            phoneFrameRequest = mode is 0 or 1 ? Vector2.Zero : null;
+            phoneSettled = false;
+        }
+        if(mode != 0) EndSelfieCamera();
+        if(mode == 2) { GiveCameraBack(); phoneLight.Off(); }
+        phoneCam = mode;
+        phoneModeWanted = null;
+    }
+
     /// <summary>Every frame (UI): the camera held as the phone's, where the phone is, you turned to it.</summary>
     private unsafe void UpdatePhone() {
-        phoneMouse.KeepRight(phoneUp && phoneCam == 0 && !signGizmoBusy);   // (a sign's handle under the mouse: the right button's its own)
+        var selfie = phoneUp && WantedPhoneMode == 0;
+        phoneMouse.KeepRight(selfie && !signGizmoBusy);   // (a sign's handle under the mouse: the right button's its own)
         phoneShape.ScreenIs(ImGui.GetIO().DisplaySize);
         // (and a right click there swaps the phone's hand - not over the plugin's own windows, nor with the grab keys
         // held: that's a grab with your right hand)
         var rightClicks = phoneMouse.TakeRightClicks();
         if(phoneUp) FreePhoneHand();   // (nothing's held in the hand the phone's in)
-        if(rightClicks > 0 && phoneUp && phoneCam == 0 && PhoneHandCanSwap && !signGizmoBusy && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !keys.Down(config.Key) && !keys.Down(config.GroupKey)) propDoings.SwapPhoneHand();
+        if(rightClicks > 0 && selfie && PhoneHandCanSwap && !signGizmoBusy && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !keys.Down(config.Key) && !keys.Down(config.GroupKey)) propDoings.SwapPhoneHand();
         if(phoneUp && (Objects.LocalPlayer == null || BetweenAreas || Client.IsGPosing)) PutPhoneAway();
         phoneCollision.Set(phoneUp);   // (nothing in the camera's way while the phone's out - PhoneCollision.cs)
         if(!phoneUp) { GiveCameraBack(); phoneLight.Off(); return; }
@@ -221,13 +242,7 @@ public sealed partial class Plugin {
         var wanted = phoneOffset;
         var me = (GameObjectStruct*)self.Address;
         var still = leading.OwnVelocity.Length() < 0.4f;
-        if(phoneCam != phoneCamWas) {
-            phoneCamWas = phoneCam;
-            phoneCamChangedAt = DateTime.UtcNow;
-            EndPhoneShake();
-            phoneFrameRequest = phoneCam is 0 or 1 ? Vector2.Zero : null;
-            phoneSettled = false;
-        }
+        ApplyPhoneMode();
         if(phoneCam == 0) {
             // selfie: the camera's put on the phone (PhoneCamera.cs); you turn the game's camera as always - that's the
             // way out from your face the phone's held
@@ -238,7 +253,6 @@ public sealed partial class Plugin {
             phoneLight.Place(myFaceAt - (CameraPosition(out var lensAt) ? lensAt : myFaceAt), myBodyScale);
         } else if(phoneCam == 1) {
             // the back camera: the camera on the phone looking out, the phone held out in front - you turned the way it looks
-            EndSelfieCamera();
             phoneBackKept = true;
             if(myBodyYawKnown) { AimBackPhone(); ShakeBackPhone(self.Position, dt); }
             FollowPhone(new(false, myPhoneKnown, BackPhoneLens(me->Position, myBodyScale), 0, myBodyScale, phoneFramePan, MyPhoneMirror));
@@ -252,9 +266,6 @@ public sealed partial class Plugin {
             wanted = BackPhoneSpot();
         } else {
             // "look at me": the camera's yours - the phone up in front, a little to the side, as for a selfie
-            EndSelfieCamera();
-            GiveCameraBack();
-            phoneLight.Off();
             wanted = PhoneForRemote ? SpotOf(config.PhoneRemote) : PhoneFilming ? BackPhoneSpot() : lastSelfieOffset is { } left ? SeenSpot(left) : MeSpot;
         }
         // (eased only just after a mode change - moving to its new spot; otherwise straight there, no lag behind the camera)
@@ -1308,7 +1319,7 @@ public sealed partial class Plugin {
             foreach(var index in Subtree(body, pose, upper)) touched.Add(index);
         // The prop, network pose and camera pivot above always use the real
         // grip. Only redirect the rendered arm in our own view through the lens.
-        if(isSelf && phoneUp && phoneCam is 0 or 1 && !sticking && phoneCamera.OnPhone && config.PhoneHideHand &&
+        if(isSelf && !sticking && HidePhoneHand &&
             CameraPosition(out var eye) && CameraOrbit(out var orbit, out _) &&
             Read(pose, upper, out var joint, out _) && Read(pose, fore, out var bendAt, out _) && Read(pose, hand, out var end, out _)) {
             var inv = Quaternion.Inverse(rootTurn);

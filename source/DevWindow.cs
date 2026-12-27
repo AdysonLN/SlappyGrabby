@@ -221,7 +221,7 @@ public sealed partial class Plugin {
             if(plugin.phoneUp) {
                 for(var m = 0; m < 3; m++) {
                     ImGui.SameLine();
-                    if(ImGui.Button(names[m] + "##phmode")) plugin.phoneCam = m;
+                    if(ImGui.Button(names[m] + "##phmode")) plugin.WishMode(m);
                 }
             }
             changed |= UiToggle("Show 1:1 frame##phg", ref config.PhoneGuideSquare);
