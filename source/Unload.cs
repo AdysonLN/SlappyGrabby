@@ -57,7 +57,7 @@ public sealed partial class Plugin {
         new("pair voices", soundPlayer.Clear, LoggedOut),
         new("first person head", povHead.Back, Unloaded),   // (your head, shrunk in first person: as it was)
         new("drool pick", drool.StopPicking, Unloaded, TurnedOff, LoggedOut),
-        new("character effects", () => ResetCharacterEffects(true), Unloaded, LoggedOut),   // (turned off: a step of its own, with what's to be kept kept - Frame.cs)
+        new("character effects", () => interactionStop.ResetCharacterEffects(true), Unloaded, LoggedOut),   // (turned off: a step of its own, with what's to be kept kept - Frame.cs)
         new("DPS speed", () => dpsSpeeds.Restore(mainConfig), Unloaded, LoggedOut),                               // (turned off: the same)
         new("consent notifications", () => consents.CloseConsentToasts(true), Unloaded, LoggedOut),
         new("note notifications", statusNotes.CloseNoteToasts, Unloaded),
@@ -182,17 +182,5 @@ public sealed partial class Plugin {
     /// <summary>None of ours left running in code that's gone.</summary>
     private static void BackgroundEnds() {
         if(Background.Left(TimeSpan.FromSeconds(5)) is { Length: > 0 } left) Log.Warning($"[background] unloading, and still at work: {new OurText(string.Join(", ", left))}");
-    }
-
-    private void ResetCharacterEffects(bool sessionEnding) {
-        var oldFace = mainConfig.IdleFace;
-        ClearCharacterSelections(sessionEnding);
-        if(!signEdits.SavePending() && mainConfig.IdleFace != oldFace) Save();
-    }
-
-    private void ClearCharacterSelections(bool sessionEnding) {
-        mouseOwner.Clear();
-        if(sessionEnding || !mainConfig.PreserveSign) signs.LowerSign();
-        if(!mainConfig.PreserveEmotion) mainConfig.IdleFace = mainConfig.IdleFaceMouth = 0;
     }
 }

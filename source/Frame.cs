@@ -290,7 +290,7 @@ public sealed partial class Plugin {
                 new("statuses", characterStatus.Tick),   // (on or off: off the name plates with the plugin - CharacterStatus.cs)
                 new("honorific title", honorificTitle.UpdateHonorificTitle, honorificTitle.TakeTitleOff)),   // (so too - HonorificTitle.cs)
             UiTurnOff: List(CrashNote.Phase.Ui, false,
-                new("reset character effects", () => ResetCharacterEffects(false)),
+                new("reset character effects", () => interactionStop.ResetCharacterEffects(false)),
                 new("turn off", TurnOffEverything),
                 new("restore DPS speed", () => dpsSpeeds.Restore(mainConfig))),
             UiOff: List(CrashNote.Phase.Ui, false,
@@ -359,7 +359,7 @@ public sealed partial class Plugin {
                 new("leash reach", leashReach.UpdateLeashReach),
                 new("leash window", leashCommands.UpdateLeashWindow),
                 new("rope grounds", leashRopes.UpdateRopeGrounds),
-                new("moans", UpdateMoans),
+                new("moans", moaning.Update),
                 new("mouth sounds", mouthSounds.Update),
                 new("sound demo", sequence.SoundBeat),
                 new("sounds", soundPlayer.Tick),

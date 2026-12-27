@@ -1064,7 +1064,7 @@ internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs
 }
 
 internal sealed class InteractionStop(Settings config, Consents consents, PropDoings propDoings, Signs signs,
-    WornFace wornFace, Fight fight, Action<string> letGo, Phone phone, Action save) {
+    WornFace wornFace, Fight fight, Action<string> letGo, Phone phone, MouseOwner mouseOwner, SignEdits signEdits, Action save) {
     /// <summary>The main window's STOP ALL and /slappy stop.</summary>
     internal void StopAll(string why) {
         letGo(why);
@@ -1081,6 +1081,24 @@ internal sealed class InteractionStop(Settings config, Consents consents, PropDo
         // (the limbs stop hanging loose - all of them)
         if((config.DangleParts & LooseAll) != 0 && !config.PermaDangle) { config.DangleParts = 0; save(); }
         if(fight.On) fight.FightCommand("leave");
+    }
+
+    internal void Command(string arg) {
+        StopAll("/slappy " + arg.ToLowerInvariant());
+        Say("[Slappy & Grabby] let go of everything - hands, leashes, walking with anyone.");
+    }
+
+    /// <summary>What of your own look ends with the character, or with the plugin turned off: not what's set to be kept.</summary>
+    internal void ResetCharacterEffects(bool sessionEnding) {
+        var oldFace = config.IdleFace;
+        ClearCharacterSelections(sessionEnding);
+        if(!signEdits.SavePending() && config.IdleFace != oldFace) save();
+    }
+
+    private void ClearCharacterSelections(bool sessionEnding) {
+        mouseOwner.Clear();
+        if(sessionEnding || !config.PreserveSign) signs.LowerSign();
+        if(!config.PreserveEmotion) config.IdleFace = config.IdleFaceMouth = 0;
     }
 }
 

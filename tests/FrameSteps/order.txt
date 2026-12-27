@@ -134,7 +134,7 @@ UiFirst | measured bodies | UpdateMeasured | MeasuredDrop
 UiFirst | status notes | statusNotes.UpdateStatusNotes | () => { statusNotes.CloseNoteToasts(); statusNotes.RemoveNoteBars(); }
 UiFirst | statuses | characterStatus.Tick
 UiFirst | honorific title | honorificTitle.UpdateHonorificTitle | honorificTitle.TakeTitleOff
-UiTurnOff | reset character effects | () => ResetCharacterEffects(false)
+UiTurnOff | reset character effects | () => interactionStop.ResetCharacterEffects(false)
 UiTurnOff | turn off | TurnOffEverything
 UiTurnOff | restore DPS speed | () => dpsSpeeds.Restore(mainConfig)
 UiOff | sync while off | () => { if((DateTime.UtcNow - offAt).TotalSeconds < 1.5) UpdateSync(); else if(serverLink.Active) serverLink.StopSync(); }
@@ -198,7 +198,7 @@ UiOn | arm body | UpdateArmBody
 UiOn | leash reach | leashReach.UpdateLeashReach
 UiOn | leash window | leashCommands.UpdateLeashWindow
 UiOn | rope grounds | leashRopes.UpdateRopeGrounds
-UiOn | moans | UpdateMoans
+UiOn | moans | moaning.Update
 UiOn | mouth sounds | mouthSounds.Update
 UiOn | sound demo | sequence.SoundBeat
 UiOn | sounds | soundPlayer.Tick

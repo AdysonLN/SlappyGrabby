@@ -530,10 +530,12 @@
   McdfReader
   MeasuredSpots
   MeasuredTips
+  MeasuredTurns
   MetaEdit
   MetaGroup
   MetaOption
   MilkKey
+  Moaning
   MoanVoice
   ModMeta
   ModOptions
@@ -567,6 +569,7 @@
   PassedOutBubble
   PatHands
   PenisModes
+  PerfScene
   Phone
   PhoneArmSolver
   PhoneBodies
@@ -957,6 +960,7 @@
   StatusNotes
   StatusWindow
   SupportSettings
+  SwitchCommands
   SyncClient
   SyncMessages
   SyncToolbar

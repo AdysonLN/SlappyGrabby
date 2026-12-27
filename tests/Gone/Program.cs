@@ -179,7 +179,7 @@ internal static class Program {
         Case("your leash hidden, its stand-in gone", h => {
             h.Put("standIns.ours", new object[] { Me.Address, 0 }, Headless.New("StandIns+StandIn", ("Address", Gone), ("Stage", 2)));
             h.Call("leashes.HideMyLeashNow");
-            h.Call("SayCumActors");
+            h.Call("shots.SayActors", h.Get("propModels"));
             return true;
         });
         Case("a chain swap by a copy that's gone: your hand stays where it is", h => {

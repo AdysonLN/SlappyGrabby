@@ -9,6 +9,10 @@ namespace GrabbySlappy;
 /// written here. Only switches, numbers and choices - no key, code, pair, name, folder, address or anything typed, and nothing counted.
 /// No game in here: tests/SupportLog holds the list against Settings.cs.</summary>
 internal static class SupportSettings {
+    /// <summary>What an exported support log starts with.</summary>
+    internal static string Header(string summary, Settings config, PluginLinks pluginLinks, int nearby) =>
+        SupportSessions.Header(summary, SupportSessions.Versions(), pluginLinks.PluginsSaid(), config.SyncPairs.Count, nearby, Changed(config, SettingsDefaults));
+
     internal static readonly string[] May = """
         Enabled InGpose InDuty Key GroupKey HandLockKey ChatMuted DebugLog PerfLog LeadStrangersTest RealPairs HoldHandsToggle UndressKey UnderwearOn
         PartialUndress LetGoKey HoldHandsKey UpDownMirrorKey ReachTo8 DefHandsOk DefLeashOk DefCarryOk DefKissOk DefUndressOk DefDpsOk DefTouchOk

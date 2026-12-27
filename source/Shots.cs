@@ -285,6 +285,13 @@ internal sealed partial class Shots(Scene scene, TestCopy copyForTests, Dictiona
         return false;
     }
 
+    /// <summary>(Dev) how many stand-in actors the cum has on screen now - and how many pieces they carry.</summary>
+    internal void SayActors(PropModels propModels) {
+        var (made, ready, shown, kept) = propModels.Liquids();
+        var (flying, settling, strands) = Counts();
+        Chat.Print($"[Slappy & Grabby] cum actors: {shown} shown ({ready} ready, {made} made - {kept} of them for what's kept). Pieces: {keptFluid.Count} kept, {flying} flying, {settling} settling, {strands} strands.");
+    }
+
     internal (int Flying, int Settling, int Strands) Counts() {
         int flying = 0, settling = 0, strands = 0;
         foreach(var p in shotPieces) { if(p.Stage == 1) flying++; else if(p.Stage is 2 or 3 or 4 or 5) settling++; }
