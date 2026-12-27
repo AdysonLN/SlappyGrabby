@@ -23,7 +23,7 @@ namespace GrabbySlappy;
 // the face styles are made of (FaceDelta).
 internal sealed class FaceCapture(Faces faces, HeldFaces heldFaces, Func<IGameObject?> selfActor) {
     private StreamWriter? faceCapture;
-    private double faceCaptureAt, faceCaptureStarted;
+    private double faceCaptureAt;
     private nint faceCaptureSkeleton;
     private int faceCaptureCount;
     private ushort faceCaptureTimeline;
@@ -46,7 +46,6 @@ internal sealed class FaceCapture(Faces faces, HeldFaces heldFaces, Func<IGameOb
             faceCaptureCount = 0;
             faceCaptureTimeline = 0;
             faceCaptureFrames.Clear();
-            faceCaptureStarted = clock.Elapsed.TotalSeconds;
             if(!FaceCaptureWrite("{\"session\":\"" + DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) + "\"}")) return;
             Say("[Slappy & Grabby] face capture on: pick the faces one after another - each is written down under its name. Your idle face is off meanwhile. Close the window: stop.");
         }

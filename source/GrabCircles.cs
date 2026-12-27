@@ -169,16 +169,13 @@ internal sealed class GrabCircles(Settings config, Companions companions, LooseC
                         SayLooseCircles(zone, line.Count - 1);
                         continue;
                     }
-                    var placed = false;
                     foreach(var chain in zone.Chains) {
                         Vector3 chainBase, chainTip;
                         if(!ModelPoint(actor, body, chain[0], out chainBase) || !ModelPoint(actor, body, chain[^1], out chainTip)) continue;
                         var along = SafeNormal(chainTip - chainBase, forward);
                         AddCircle(z, zone, Vector3.Lerp(chainBase, chainTip, 0.85f), along, along, Vector3.Zero);
-                        placed = true;
                         break;
                     }
-                    _ = placed;
                     continue;
                 }
                 Vector3 centre, outward, spin;

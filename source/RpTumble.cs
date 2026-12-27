@@ -248,8 +248,6 @@ internal sealed partial class Tumbling(Settings config, Props props, PropOwners 
         rpRun.T.Legs.Clear();
         var v = dt > 1e-4f ? (here - rpStoodWas) / dt : Vector3.Zero; rpStoodWas = here; if(v.Length() > 14) v = Vector3.Zero;
         rpFeetSpeed = Vector3.Lerp(rpFeetSpeed, v, 1 - MathF.Exp(-dt * 14));
-        RpMoreLegs(rpRun.T.Legs);
-        if(rpRun.T.Legs.Count > 0) return true;
         if(!RpKicks || rpFeetSpeed.LengthSquared() < .3f * .3f || Conditions[ConditionFlag.InCombat] || SelfRiding()) return false;
         var near = false;
         foreach(var item in props.All) if(item.P is { Placed: true } && MathF.Abs(item.P.Grip.At.Y - here.Y) < .7f && Vector2.DistanceSquared(new(item.P.Grip.At.X, item.P.Grip.At.Z), new(here.X, here.Z)) < 1.1f) { near = true; break; }
@@ -266,8 +264,6 @@ internal sealed partial class Tumbling(Settings config, Props props, PropOwners 
         }
         return true;
     }
-    /// <summary>(What else can knock things over: a limp body, if there is one - RpTumbleLimp.cs)</summary>
-    partial void RpMoreLegs(List<Tumble.Leg> legs);
 
     /// <summary>Something's hit something: heard, if it's glass or a ball, and not too often.</summary>
     private void RpKnocks(Tumble.Knock k) {

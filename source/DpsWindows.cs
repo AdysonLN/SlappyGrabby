@@ -282,7 +282,6 @@ internal sealed class DpsConfigWindow : Window {
                     ImGui.SetCursorScreenPos(new Vector2(rowAt.X, rowAt.Y + pillHeight + ImGui.GetStyle().ItemSpacing.Y));
                 }
                 seeThrough.On();
-                actorSettings.FollowGposeTarget();   // (GPose: another actor targeted - its settings shown)
                 profiles.DrawGposeProfilePicker(global);
                 // (the test toy out: its settings the same dropdown as the DPS window's - the same settings, both at once)
                 if(testToy.On && (!SelfLalafell || Client.IsGPosing) && Look.DpsHazardHeader("Test Toy###holetoysettings")) {

@@ -77,17 +77,12 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
     private bool holdHandsJoined;     // (the hands joined since it went on - parted after that, on toggle: off)
 
     internal unsafe void Tick() {
-        var toggled = true;
-        bool on;
-        if(toggled) {
-            var pressed = keys.Pressed(KeyList.HoldHands) || holdHandsPress;
-            holdHandsPress = false;
-            if(pressed && config.Enabled && !Client.IsGPosing && Objects.LocalPlayer is { } presser) HoldHandsTogglePress(presser);
-            on = holdHandsMode.On;
-        } else on = keys.KeyOn(holdHandsMode, config.HoldHandsKey, false);
+        var pressed = keys.Pressed(KeyList.HoldHands) || holdHandsPress;
+        holdHandsPress = false;
+        if(pressed && config.Enabled && !Client.IsGPosing && Objects.LocalPlayer is { } presser) HoldHandsTogglePress(presser);
         // (GPose: left as it is - the hand held going in is held there, and still held coming out)
         if(Client.IsGPosing) return;
-        var down = config.Enabled && on;
+        var down = config.Enabled && holdHandsMode.On;
         if(!down) {
             if(holdHandsDown && holdHandsWith != 0) {
                 leashes.CancelReach(holdHandsWith);
@@ -119,8 +114,7 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
             if(leashes.Carrying && pick != 0 && !leashes.MyLeashOn(pick)) { leashReach.StartLeashReach(pick); return; }
             if(pick != 0 && people.Pairs.For(pick) is { } askedPair && !handsAgreed(askedPair))
                 Say($"[Slappy & Grabby] asked {people.Pairs.NameOf(pick)} to hold hands - waiting for them to accept.");
-            if(holdHandsWith == 0) Log.Trace("hold hands", "key held - nobody to hold hands with in 5 m");
-            else Log.Trace("hold hands", $"key held - holding hands with {names.Who(holdHandsWith)}");
+            Log.Trace("hold hands", $"key held - holding hands with {names.Who(holdHandsWith)}");
         }
         // (on toggle: nobody to hold hands with - gone, out of range - for 5 s: it goes off)
         var lost = holdHandsWith == 0 || !ObjectAlive(holdHandsWith) ||
@@ -128,12 +122,12 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
         holdHandsLostFor = lost ? holdHandsLostFor + Math.Clamp(Dalamud.Bindings.ImGui.ImGui.GetIO().DeltaTime, 0, 0.1f) : 0;
         // (on toggle: the hands were holding and have parted - walked too far apart, let go some other way: off at once)
         if(holdHandsWith != 0 && leading.IHoldHandOf(holdHandsWith)) holdHandsJoined = true;
-        else if(toggled && holdHandsJoined && !leashes.MyLeashOn(holdHandsWith) && leashes.Reaching != holdHandsWith) {
+        else if(holdHandsJoined && !leashes.MyLeashOn(holdHandsWith) && leashes.Reaching != holdHandsWith) {
             holdHandsMode.On = false;
             Log.Trace("hold hands", "toggle: the hands parted - off");
             return;
         }
-        if(toggled && holdHandsLostFor > 5) {
+        if(holdHandsLostFor > 5) {
             holdHandsMode.On = false;
             Log.Trace("hold hands", "toggle: nobody to hold hands with for 5 s - off");
             return;
