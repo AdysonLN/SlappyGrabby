@@ -52,7 +52,7 @@ internal static class Looking {
             Camera(cameraAt);
             before = Headless.Field(Headless.PluginType, "crowdShown") != null;
             Step();
-            H["phoneUp"] = true;
+            H["phoneUse"] = "Mine";
             if(before) {
                 H["crowdOpen"] = true;
                 H.Call("FindCrowd");

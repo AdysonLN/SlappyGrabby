@@ -214,6 +214,12 @@ internal sealed partial class Signs {
 
     internal bool HasSignArm(nint who, int side) => signArms.ContainsKey((who, side));
 
+    /// <summary>A hand of theirs, by side, that's making a sign or holds on to something.</summary>
+    internal bool[] HandsBusy(nint actor) {
+        var held = (SelfActor()?.Address ?? 0) == actor ? holds.ActingNow.Hands : RemoteFor(actor)?.Hands;
+        return [HasSignArm(actor, 0) || held?[0] != null, HasSignArm(actor, 1) || held?[1] != null];
+    }
+
     // The phone's old signs reserve both arms until they're all the way down.
     internal bool InSign(nint who, int side) => signWeight.ContainsKey(who) || HasSignArm(who, side);
 

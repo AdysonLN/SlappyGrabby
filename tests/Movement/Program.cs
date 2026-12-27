@@ -168,14 +168,15 @@ namespace GrabbySlappy.Tests {
         /// <summary>All that needs it counts, whatever else is going on (it was two callers, each knowing some of it).</summary>
         private static void Reasons() {
             var h = Headless.Start();
-            string Now() => h.Call("following.StandardWhyNow", h.Get("phoneUp"), h.Call("fight.get_Active"))!.ToString()!;
+            string Now() => h.Call("following.StandardWhyNow", h.Call("phone.get_IsOut"), h.Call("fight.get_Active"))!.ToString()!;
             Check("built: no reason", Now() == "None", Now());
-            h["phoneUp"] = true;
+            h["phoneUse"] = "Mine";
             Check("...the phone out", Now() == "Phone", Now());
             h["fightOn"] = true;
             h["followingPair|following.followingPair"] = true;
             Check("...following and in a fight with it", Now() == "Following, Phone, Fight", Now());
-            h["phoneUp"] = h["fightOn"] = h["followingPair|following.followingPair"] = false;
+            h["phoneUse"] = "Away";
+            h["fightOn"] = h["followingPair|following.followingPair"] = false;
             h.Put("carries|carrying.carries", Headless.New("CarryOne", ("On", true)));
             Check("...carrying alone", Now() == "Carrying", Now());
         }

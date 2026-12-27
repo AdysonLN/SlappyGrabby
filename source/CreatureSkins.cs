@@ -21,6 +21,10 @@ internal sealed unsafe class CreatureSkins {
     private readonly Dictionary<nint, CreatureCloud> creatureSkins = ByAddress.Map<CreatureCloud>();
     private readonly Dictionary<nint, Body> creatureBodies = ByAddress.Map<Body>();
 
+    /// <summary>The minion they have out (0: none).</summary>
+    internal static unsafe nint CompanionOf(nint actor) =>
+        actor == 0 ? 0 : (nint)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->CompanionData.CompanionObject;
+
     internal static unsafe bool IsCompanion(nint actor) {
         var obj = ObjectAt(actor);   // (a leash can still be on a minion the game took away)
         return obj != null && obj->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Companion;

@@ -13,6 +13,13 @@ namespace GrabbySlappy;
 // measured: the same scene recorded with two builds and compared (tests/PoseCompare). It only reads. Off: two null tests a frame.
 /// <summary>One recording: made by the command, done with itself after 60 frames. Everything but the writing on the game's thread.</summary>
 internal sealed class PoseRecorder(string label, Scene scene, FilesAhead filesAhead, Func<IGameObject?> selfActor, Func<Holds.Slots> held, Func<IEnumerable<nint>> gposeActors) {
+    /// <summary>/slappy poserecord [label] (dev).</summary>
+    internal static void Command(string label, Scene scene, FilesAhead filesAhead, Holds holds, DpsActors dpsActors) {
+        if(Now != null) { Chat.Print("[Slappy & Grabby] pose record: still at the last one."); return; }
+        var clean = new string(label.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').Take(40).ToArray());
+        new PoseRecorder(clean.Length > 0 ? clean : "pose", scene, filesAhead, SelfActor, () => holds.ActingNow.Hands, () => dpsActors.DpsPoseActors().Select(a => a.Address)).Start();
+    }
+
     internal static PoseRecorder? Now { get; private set; }
     internal void Start() => Now = this;
     private const int Wanted = 60, MostActors = 8;
