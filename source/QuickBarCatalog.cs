@@ -142,6 +142,9 @@ internal sealed class QuickProps(Settings config, PropPack propPack, Props props
         return best;
     }
 
+    /// <summary>Put up on the ground, not held (a hoop, a dart board): no hand needed.</summary>
+    private bool QuickStands(string type) => propPack.Rigs?.TryGetValue(type, out var rig) == true && PropScene.Fixture(rig.Kind);
+
     private int QuickFreeHand(nint me) => propDoings.FreeHand(me, 1) ? 1 : propDoings.FreeHand(me, 0) ? 0 : -1;
 
     private QuickNow QuickPropNow(string type) {
@@ -150,7 +153,7 @@ internal sealed class QuickProps(Settings config, PropPack propPack, Props props
         if(!propPack.Ready()) return new(QuickState.Unavailable, propPack.Problem.Length > 0 ? "The props couldn't be loaded." : "Getting the props ready...");
         if(SelfActor() is not { } me) return new(QuickState.Unavailable);
         if(QuickHeld(me.Address, type) != null) return new(QuickState.On);
-        return quickHandFree ? default : new(QuickState.Unavailable, "Both hands are full.");
+        return quickHandFree || QuickStands(type) ? default : new(QuickState.Unavailable, "Both hands are full.");
     }
 
     /// <summary>What a prop's mostly for: what a click on its bubble does. Null: nothing - an empty glass, the camera (only to be held).</summary>
@@ -168,7 +171,7 @@ internal sealed class QuickProps(Settings config, PropPack propPack, Props props
     private void QuickPropPress(string type) {
         if(!propPack.Ready() || SelfActor() is not { } me) return;
         propDoings.Say(string.Empty);
-        if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) RpSetUp(type);
+        if(QuickStands(type)) RpSetUp(type);
         else if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
         else if(QuickFreeHand(me.Address) is var hand and >= 0) {
             // (out of a pack, if there's a hand for one - not one that's holding someone)
