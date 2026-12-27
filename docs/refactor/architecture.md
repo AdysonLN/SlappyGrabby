@@ -2304,14 +2304,14 @@ Solvers' lanes S20, S22, S23. Commits `5c851eb1`, `0385e2c4`, `383f62c9`. Suites
 
 ### 5.110 The phone
 
-Steps 6.6j, 6.6k and 6.1l. Commits up to `873418e2`. Suites: `PhoneCamera`, `PhoneCrowd`, `HandSet`, `Swaying`, `SupportLog`, `Fluids`. Not tried in the game.
+Steps 6.6j, 6.6k and 6.1l. Commits up to `873418e2`. Suites: `PhoneArm`, `PhoneCamera`, `PhoneCrowd`, `HandSet`, `Swaying`, `SupportLog`, `Fluids`. Not tried in the game.
 
 | Class | What |
 |---|---|
 | `Phone` (`phone`) | Whether it's out, its mode, whose hand has it, what pairs are told |
 | `PhoneCamera` | The only one that writes to the game's camera for it, and the limits it gives back |
 | `PhoneBodies`, `PhoneHolder` | What each holder's body keeps from frame to frame |
-| `PhonePoser` | Arm, stick, chest, head, legs. The legs are APE's `BodyReach` |
+| `PhonePoser` | What the arm, the stick, the chest, the head and the legs are asked to do. How they get there is APE's |
 | `PhoneToolbar` | Draws |
 | `Doings`, `SupportSessions` | What went on, for the support log; its files and header |
 
@@ -2319,6 +2319,24 @@ Steps 6.6j, 6.6k and 6.1l. Commits up to `873418e2`. Suites: `PhoneCamera`, `Pho
 - **What is kept per holder goes into `PhoneHolder`** and goes with it. Ten maps by address were that before, and some outlived the phone.
 - The toy remote puts away only the phone it took out itself (`PutRemoteAway`).
 - Whoever is made after the phone gets `Phone`, not functions.
+
+**Wishes here, sums in APE** (solver lane S11; `PhoneArmSolver` and `PhoneHeadSolver` are gone):
+
+| What | Decided here | Worked out by APE |
+|---|---|---|
+| Hips, back | When they may turn, at which pace | `HeadSolver.ShareYaw`, `BodyReach.PlaceHips` and `TurnBack` |
+| Chest toward the lens | Its share and the most it turns (`PhonePose`) | `HeadSolver.Predict` |
+| Neck and head, the crowd's too | What to look at, how much of it (a kiss or a DPS has the head) | `HeadSolver.Look` |
+| Eyes | The most they turn; none with eyes rolled back | `HeadSolver.Eyes` |
+| Arm of the fitted grip | Where the phone goes, the grip | `PinSolver.SoftDistance`, `ArmPlacer.ComfortableSwing`, `ElbowWay` |
+| Fist round the stick | Where the grip goes (`StickArm`'s table), the swing | `ArmPlacer.FitAxis` |
+| Wrist and arm turned by hand | The degrees | `ArmPlacer.Adjust` |
+| Your arm out of your own picture | The lens and the picture's shape | `ArmPlacer.OutsideView` |
+
+- **The arm out of the picture is shown, not real.** The phone in the hand, the camera's pivot and what pairs are told go by the real grip, taken before `KeepArmOutOfShot`. Don't take any of them from the bones after it.
+- **`OwnArm` is the only place that knows APE's arm frame**: X out to the phone hand's side, .46 m long. It is a mirror for the right hand, so only directions and spots go through it, never a turn.
+- `OutsideView` keeps last frame's answer in `ownArm`. More than five frames without it and it starts anew. Between two arms about as good, rounding alone decides: two builds can differ by centimetres for a moment without anything being wrong. `PhoneArm`'s `frames` with a nudge shows how much of a difference is that.
+- `PhoneHolder.Face` is one `GazeHistory` for a person, handed over from the crowd's when they take their phone out. Ask for it with `FaceOf`; it goes on easing while something else has the head.
 
 ### 5.111 What was left over in Plugin, first part
 
@@ -2419,7 +2437,7 @@ Every arm is worked out by the submodule `Ape`. All that calls it is the class `
 
 - If a placed arm isn't sound (`ArmSound`), the arm stays as animated (`ArmAsAnimated`).
 - `BendArm`, `ReachArm`, `ReachInPlane` and `ReachLimb` bend a limb to a spot, with APE's maths.
-- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` and `PhoneArmSolver` only say where an elbow would be. Backs are still bent by sums of ours: `RpTipsyBody.cs`, `Kiss.cs`.
+- No arm is worked out by hand any more. The last, `TitsHandBy` in `Tits.cs`, asks `ReachArm` since `e5a45faf`. `LeanElbow` only says where an elbow would be. Backs are still bent by sums of ours: `RpTipsyBody.cs`, `Kiss.cs`.
 - **What `Arms` is handed:** `SkinNow`, and `ArmNeeds`, five questions about somebody: `Free` (nothing else poses that arm), `MayLean`, `Kissing`, `Holding`, `Riding`. It knows no `Plugin`. The answers are in `ArmAnswers.cs`, a part of `Plugin`, with whose bodies are to be got ready (`UpdateArmBody`) and which hold may go by its grasp (`GraspFor`). Something new that poses an arm is added to `ArmFree` there. Planned: steps 4.4 to 4.6 take that file apart.
 - **Its state is private.** What an arm keeps from frame to frame is told, not set: `PutArm.Afresh()`, `Reset()`, `ArmRise.To(at)`, `ToldArm.On(cloud, vertex)`, `arms.ArmLegsTook()`, `UseMoreArmExamples(on)`.
 - `ArmBody`, what is prepared of a body for APE, goes by its `Rig`: another skeleton at the same address gets one of its own (`e5a2e855`).

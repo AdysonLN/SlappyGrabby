@@ -566,7 +566,6 @@
   PatHands
   PenisModes
   Phone
-  PhoneArmSolver
   PhoneBodies
   PhoneCamera
   PhoneCrowd
@@ -576,7 +575,6 @@
   PhoneFaces
   PhoneFlipCamera
   PhoneGlide
-  PhoneHeadSolver
   PhoneHolder
   PhoneLight
   PhoneModel

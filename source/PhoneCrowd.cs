@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using ObjectKind = Dalamud.Game.ClientState.Objects.Enums.ObjectKind;
@@ -313,7 +314,7 @@ internal sealed unsafe class CrowdLooks(PhoneCrowd crowd, Scene scene, CrowdLook
         var on = look.Looks && look.Wait <= 0;
         look.Weight = Math.Clamp(look.Weight + (on ? dt : -dt) * look.Quick, 0, 1);
         // as much of the body as it takes: the head has the first of it, then the back and the hips - the feet stay put
-        var (hipsGo, backGo) = on && !headOnly ? PhoneHeadSolver.Body(look.Round, free) : (0f, 0f);
+        var (hipsGo, backGo) = on && !headOnly ? HeadSolver.ShareYaw(look.Round, free) : (0f, 0f);
         float Toward(float now, float goal) => now + Math.Clamp((goal - now) * (1 - MathF.Exp(-dt * look.Quick * 1.8f)), -3 * dt, 3 * dt);
         if(headOnly) look.Hips = look.Back = 0;
         else { look.Hips = Toward(look.Hips, hipsGo); look.Back = Toward(look.Back, backGo); }
@@ -327,12 +328,7 @@ internal sealed unsafe class CrowdLooks(PhoneCrowd crowd, Scene scene, CrowdLook
         var w = SmoothStep(look.Weight);
         var touched = new HashSet<int>();
         if(MathF.Abs(look.Hips) >= little && (hips < 0 || !needs.TurnHips(body, pose, hips, look.Hips, touched))) look.Hips = 0;
-        if(MathF.Abs(look.Back) >= little)
-            for(var j = 0; j < TwistJoints.Length; j++) {
-                var joint = BoneIndex(body, pose, TwistJoints[j]);
-                if(joint >= 0 && Read(pose, joint, out var pivot, out _))
-                    RotateSubtree(body, pose, joint, pivot, Quaternion.CreateFromAxisAngle(Vector3.UnitY, look.Back * HandPoser.TwistShare[j]), touched);
-            }
+        if(MathF.Abs(look.Back) >= little && !PhonePoser.TurnBack(body, pose, look.Back, touched)) look.Back = 0;
         chestFull = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(Vector3.UnitY, look.Hips + look.Back) * chestFull);
         needs.TurnFace(who, body, pose, neck, head, lens, chestFull, touched, w);
         MoveHungSkeletons(who, pose, starts);

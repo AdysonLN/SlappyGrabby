@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Ape.Posing;
 using Dalamud.Bindings.ImGui;
 
 namespace GrabbySlappy;
@@ -74,20 +75,16 @@ internal sealed partial class Phone {
 }
 
 internal sealed partial class PhonePoser {
-    private static Quaternion PhoneLookTurn(Vector3 ray, Quaternion frame, PhonePose p, float share, float limit) {
-        var facing = Vector3.Transform(Vector3.UnitZ, frame);
+    /// <summary>What a joint does of the way to look along that ray, facing as it does: its share, up to the limit (degrees).</summary>
+    private static Quaternion PhoneLookTurn(Vector3 ray, Quaternion facing, PhonePose p, float share, float limit, float weight) {
         // Rotate the eye offset with the skull. Solve from the pivot:
         // the vector to the lens has a fixed up component in head space.
         var forward = MathF.Sqrt(MathF.Max(0, ray.LengthSquared() - p.EyesUp * p.EyesUp));
-        var from = SafeNormal(Vector3.Transform(new Vector3(0, p.EyesUp, MathF.Max(forward, p.EyesForward)), frame), facing);
-        var to = SafeNormal(ray, from);
-        var angle = MathF.Acos(Math.Clamp(Vector3.Dot(from, to), -1, 1));
+        var up = MathF.Atan2(p.EyesUp, MathF.Max(forward, p.EyesForward));
+        var looks = new MotionTransform(Vector3.Zero, Quaternion.Normalize(facing * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -up)), Vector3.One);
         var most = Math.Clamp(MathF.Min(limit, p.LookMost), 0, 120) * MathF.PI / 180;
-        var turn = FromTo(from, to);
-        // Give each joint its share of the full remaining angle before
-        // limiting it. Large side angles used to starve the neck.
-        var fraction = MathF.Min(Math.Clamp(share, 0, 1), most / MathF.Max(angle, .0001f));
-        return Quaternion.Slerp(Quaternion.Identity, turn, fraction);
+        var turned = HeadSolver.Predict(looks, Vector3.Zero, ray, Math.Clamp(share, 0, 1), most, weight);
+        return turned == default ? Quaternion.Identity : Quaternion.Normalize(turned.Rotation * Quaternion.Inverse(looks.Rotation));
     }
 }
 
