@@ -1142,7 +1142,7 @@ Suites `tests/HandleScreen` and `tests/Skeleton` (`Shapes.cs`). Commits `4ca2eaa
 | `FingerShape` | `FingerShape.cs` | The joints a shape names, and how fingers are put in it: signs, the phone's hand, props, hands on a surface. Static, by name alone |
 
 - `HandleScreen` is handed the lens as a function (`PhoneLensNow`, `PhoneFraming.cs`), which gives null while the phone's picture isn't what you see. Planned: 6.6, with the phone.
-- `PutFingers` asks nothing of the plugin: the hand's frame, which goes by the setting for the palm's side, is handed to it by `PoseSignFingers` (`HandSigns.cs`). Planned: 4.4.
+- `PutFingers` asks nothing of the plugin: the hand's frame, which goes by the setting for the palm's side, is handed to it by `Signs.PoseSignFingers` (`HandSigns.cs`).
 
 ### 5.39 Passing out
 
@@ -1254,7 +1254,7 @@ Suite `tests/Signs`, and `tests/Contracts` for the text. Commits `722efae4` (mov
 | `SignText` | Their words for pairs, out and in: `hsg`, `hsgf`, `sg`, `hspa`, `hsga`, `hsgw`. The text is the same as before |
 
 - Both are static, by name alone, and keep nothing. `SignText` works on values: whose sign it is and where it is kept of a pair stays with the signs.
-- **Still `Plugin`'s:** the types `Gesture` and `SignChoice`, by whose names `Contracts` asks (planned: 7.4b); `SignAllowed`, which reads the race, `SocialContact`, `CloseSignGoal`, `CameraSignGoal` and all that poses an arm (planned: 6.8d); `SwingState` and `ReceiveSwing` in `ElbowHandle.cs`, which `hsgw` goes through (planned: 4.6).
+- What reads the race or poses an arm is in `Signs`: [5.84](#584-signs). **Still `Plugin`'s:** `SwingState` and `ReceiveSwing` in `ElbowHandle.cs`, which `hsgw` goes through (planned: 4.6).
 
 ### 5.45 The liquids that stay
 
@@ -1856,6 +1856,21 @@ Steps 6.3i and 6.3k. Commits `f0222efa` to `383ca8fd`. Suites: `Contracts`, `Fra
 - **All leashes for drawing come from `Leashes.LeashesOf`,** yours, pairs' and GPose's, once a frame. The look, the length and the bend of one are asked with `LookOf`.
 - **Still in `Plugin`:** the ropes and what draws them (planned: 6.3l), clicking a spot for a clip (6.3m), GPose's own actions (6.7e), following a pair (6.3j).
 
+### 5.84 Signs
+
+Step 6.8d. Commits `1126f9df` to `f03ad5b1`. Suites: `Signs`, `SettingsStore`, `FrameSteps`, `StopAll`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `SignSelection` (`signSelection`) | `CharacterSigns.cs` | Which sign is up, on you and at the phone |
+| `Signs` (`signs`) | `HandSigns.cs`, `CharacterSigns.cs`, `SocialSigns.cs`, `SignFaces.cs` | The arms, the fingers and the face of everybody who makes one, and what is told to pairs of yours |
+| `SignsWindow` (`signsWindow`) | `CharacterSigns.cs` | The window |
+| `SignTables`, `SignText`, static | `SignTables.cs`, `CharacterSigns.cs` | What each sign is: 5.44 |
+
+- **Is somebody making one?** `signs.InSign(who, side)`. To put one up: `signSelection.PickSign(kind)`; to end yours: `signs.LowerSign()`.
+- **Your saved place for a sign at the phone is a copy** (`MySignPlace`); it is changed with `SetMySignPlace` only. Reading one no longer writes a default into the settings.
+- **Still handed in from `Plugin`:** the phone's side and camera (planned: 6.6k), what a sign was edited to (6.8e).
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -2306,6 +2321,7 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `RpSync.cs`, `RpTold.cs`, `RpSharing.cs`, `RpFeed.cs`, `RpPlaced.cs` in `Plugin` | `PropOwners`, `PropWords`, `PropMessages`, `PropSharing`, `PropOffers`, `FlameDrag`: 5.80 |
 | `RpBaking.cs`, `RpPropTest.cs`, `RpPropCount.cs` in `Plugin` | `PlainModels`, `PlainLooks`, `PropBench`: 5.80 |
 | `Dps.cs` in `Plugin`: `myDps`, `dpsHeld`; `DpsHoleWorld`, `DpsHoleFor` | `DpsSession`, `PosedDps`, `DpsCommands`, `DpsFrame`: 5.81; `holeSpots.World`, `holeSpots.For` |
+| `HandSigns.cs`, `CharacterSigns.cs`, `SocialSigns.cs`, `SignFaces.cs` in `Plugin`: `characterSign`, `mySign`, `signArms`, `signWeight` | `SignSelection`, `Signs`, `SignsWindow`: 5.84 |
 | `LeadWalk.cs`, `LeadSwap.cs`, `MountRelease.cs`, `PairBreak.cs`, `Watchers.cs` in `Plugin`: `led`, `idled`, `selfVelocity`, `tailLedNow` | `Leading`, `LedAnimation`, `DrawOffset`: 5.83 |
 | `Leash.cs`, `LeashGPose.cs`, `Balloon.cs` in `Plugin`: `leashLines`, `leashCarry`, `poseLeashes` | `Leashes`, `Balloons`, `LeashCommands`, `LeashYanks`, `LeashReach`: 5.83 |
 | `PenisSoft.cs`, `PenisMode.cs`, `PenisPat.cs`, `TipDrawn.cs` in `Plugin`: `softStates`, `PenisModeOf`, `inBoneUpdate` | `Shafts`, `PenisModes`, `PatHands`, `ShaftTips`, `Skeletons.inBoneUpdate`: 5.81 |
