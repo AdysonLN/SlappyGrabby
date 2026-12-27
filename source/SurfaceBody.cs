@@ -52,15 +52,18 @@ internal sealed partial class StandingBody {
         private float seconds;
         public void Go(in LeanStance to, float size) {
             (From, To, Done) = (At, to, 0);
-            // Going past the other foot can take two strides. Smoothstep peaks at 1.5 times the mean speed.
-            seconds = MathF.Max(LeanStepTime, 1.5f * From.To(To) * size / 2.25f);
+            // Going past the other foot can take two strides. Leave time for the knee to swing
+            // ahead of the ankle. Smoothstep peaks at 1.5 times the mean speed.
+            seconds = MathF.Max(LeanStepTime, 1.5f * From.To(To) * size / 1.65f);
         }
         public void Step(float dt) {
             if(Done >= 1) { Lift = 0; return; }
             Done = MathF.Min(1, Done + dt / seconds);
             At = Done >= 1 ? To : LeanStance.Between(From, To, Done * Done * (3 - 2 * Done));
-            // (off the floor softly: straight up, the hips popped up with it)
-            Lift = MathF.Sin(MathF.PI * Done) * MathF.Sin(MathF.PI * Done) * Math.Clamp(.025f + .10f * From.To(To), 0, .07f);
+            // A straight knee moves with the square root of the lift. A cubic at either
+            // end lets the knee start and finish at rest too.
+            var arc = 4 * Done * (1 - Done);
+            Lift = arc * arc * arc * Math.Clamp(.025f + .10f * From.To(To), 0, .07f);
         }
     }
     private readonly Dictionary<nint, LeanBody> leanBodies = new();   // (handed on by hand to a copy in GPose: MovedTo)
@@ -506,7 +509,8 @@ internal sealed partial class StandingBody {
         var transfer = body.Bend.Kneel;
         var squat = MathF.Min(Crouching.SquatDrop, goal.Down);
         var to = goal.Kneel > 0 && (transfer > 0 || body.Bend.Down >= squat - .02f) ? goal.Kneel : 0;
-        var pace = dt / (.65f * MathF.Max(1, s.Scale * body.Base.Unit));
+        // As on the wheel, allow .85 seconds after the squat for the knees and toes to roll over.
+        var pace = dt / (.85f * MathF.Max(1, s.Scale * body.Base.Unit));
         transfer = Math.Clamp(to, transfer - pace, transfer + pace);
         if(transfer > 0 && goal.Kneel == 0)
             goal = goal with { Down = MathF.Max(goal.Down, MathF.Min(body.Bend.Down, Crouching.SquatDrop)), Shift = body.Bend.Shift };

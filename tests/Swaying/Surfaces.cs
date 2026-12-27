@@ -282,6 +282,36 @@ internal static partial class Program {
         Check($"sway and turn with both feet planted at a {place}", sway > .005f && slip <= .001f, $"sway {sway * 1000:F2} mm, slip {slip * 1000:F2} mm");
     }
 
+    // The trailing leg is nearly straight just as the first foot lands. A still animation
+    // leaves the whole step of each joint to the approach and the transfer onto the knees.
+    private static void StrideAndKneel() {
+        Start();
+        const float size = 1.2f;
+        var one = new Figure(Me, Here, size, whole: true);
+        Hand(0, Here + new Vector3(.14f, 1.4f, .85f) * size, -Vector3.UnitZ, Here + new Vector3(.14f, 1.34f, .80f) * size);
+        string[] bones = ["n_hara", "j_asi_b_l", "j_asi_b_r", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r"];
+        var last = bones.Select(one.At).ToArray();
+        var firstStep = last[3].Z + .33f * size;
+        var upright = last[0].Y;
+        var worst = (Step: 0f, Bone: "", Tick: 0);
+        for(var tick = 0; tick < 480; tick++) {
+            if(tick == 100) LetGo();
+            Level(Math.Clamp((120 - Math.Abs(tick - 220)) / 40f, 0, 1.2f));
+            Step(one);
+            for(var j = 0; j < bones.Length; j++) {
+                var at = one.At(bones[j]);
+                var step = Vector3.Distance(last[j], at);
+                if(step > worst.Step) worst = (step, bones[j], tick);
+                last[j] = at;
+            }
+            if(tick == 22) Check("first foot down in .36 seconds", MathF.Abs(MathF.Max(last[3].Z, last[4].Z) - firstStep) < .001f);
+            if(tick == 99) Check("both feet past the first step", MathF.Min(last[3].Z, last[4].Z) > firstStep);
+            if(tick == 220) Check("both knees down after the approach", last[1..3].All(knee => MathF.Abs(knee.Y - Here.Y - .055f * size) < .001f));
+        }
+        Check("upright again after kneeling", MathF.Abs(last[0].Y - upright) < .001f);
+        Check("no jump through the stride, kneel and return", worst.Step <= .04f, $"{worst.Bone} {worst.Step * 1000:F2} mm at tick {worst.Tick}");
+    }
+
     private static void KneesBack() {
         Start();
         var one = new Figure(Me, Here, whole: true);

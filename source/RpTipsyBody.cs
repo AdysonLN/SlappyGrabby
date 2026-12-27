@@ -367,6 +367,12 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
     private static float LetDown(in OneBody b, float was, ref Vector3 hips, Quaternion turn) {
         var down = 0f;
         var limit = MathF.Max(0, LeanGive(b.Put(0).Any || b.Put(1).Any) - b.Lean.Give) * b.Unit;
+        // Allow for landing before the foot comes down. Keeping half the stride in
+        // reserve leaves a little bend in both knees as the feet trade the weight.
+        var feet = b.Leant?.Feet;
+        if(feet != null && feet[0].Done >= 1 && feet[1].Done >= 1) feet = null;
+        var size = b.Unit * b.StepWeight;
+        var halfStrideSquared = feet == null ? 0 : Vector2.DistanceSquared(feet[0].At.Step, feet[1].At.Step) * (.25f * size * size);
         for(var side = 0; side < 2; side++) {
             ref var leg = ref b.Legs[side];
             var hip = hips + Vector3.Transform(leg.HipAt - b.Hips, turn);
@@ -383,9 +389,12 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
                 if(b.Put(side).Foot != default) leg.Pin = leg.Pin with { At = leg.Pin.At - past };
                 else hips += past;
             }
-            down = MathF.Max(down, -line.Y - MathF.Sqrt(MathF.Max(0, most * most - flat)));
+            var lift = feet == null ? 0 : feet[side].Lift * size;
+            down = MathF.Max(down, -line.Y + lift - MathF.Sqrt(MathF.Max(0, most * most - flat - halfStrideSquared)));
         }
         down = MathF.Min(down, limit);
+        // The stride already eases in. Lagging behind it would lock the knee just before touchdown.
+        if(feet != null && down > was) return down;
         var low = float.Lerp(was, down, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * (down > was ? 20 : 10)));
         if(b.Leant == null && low <= down + .002f * b.Unit || MathF.Abs(low - down) < 1e-4f * b.Unit) return down;
         return MathF.Min(low, limit);
