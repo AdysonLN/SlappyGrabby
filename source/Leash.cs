@@ -21,8 +21,7 @@ namespace GrabbySlappy;
 internal sealed partial class LeashRopes(Settings config, Leashes leashes, LeashArms leashArms, LeashYanks leashYanks,
     Holds holds, Companions companions, LeashPoints leashPoints, SkinNow skinNow, PropModels propModels,
     StandIns standIns, StandInLooks standInLooks, Sounds soundPlayer, Perf perf, Func<nint, RemotePlayer?> RemoteFor,
-    Func<nint, LeashTune> TuneFor, LeashRopes.FindClamp NippleEnd) {
-    internal delegate bool FindClamp(nint holder, nint leashed, LeashLine? line, int side, out Vector3 point, out Vector3 outWay);
+    Func<nint, LeashTune> TuneFor) {
 
     internal const int LeashBones = 16;               // j_leash_00 .. j_leash_15 (15 the handle)
     private const float LeashLink = 0.0876f;          // between bone heads (metres, as modelled)
@@ -130,7 +129,7 @@ internal sealed partial class Leashes {
 }
 
 internal sealed partial class LeashArms(Settings config, Leashes leashes, Holds holds, Scene scene, HandPoser handPoser,
-    LeashPoints leashPoints, Func<nint, RemotePlayer?> RemoteFor, Leashes.FindClip PickedClip, LeashArms.Bones bones) {
+    LeashPoints leashPoints, Func<nint, RemotePlayer?> RemoteFor, LeashArms.Bones bones) {
     internal sealed record Bones(Func<nint, int, bool> Lowered, Action<nint, HashSet<int>> NoteLowered,
         Func<Body, nint, int, hkQsTransformf, hkQsTransformf> StartLowered,
         Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberLowered,
@@ -350,15 +349,22 @@ internal sealed class LeashYanks(Settings config, Leashes leashes, Leading leadi
     internal string YankAnimName() => YankAnimId() is var id and not 0 ? ledAnimation.TimelineKey(id) : "(none found)";
 }
 
-public sealed partial class Plugin {
+internal sealed partial class LeashMouse(Settings config, Keys keys, Leashes leashes, LeashReach leashReach, LeashYanks leashYanks,
+    LeashPoints leashPoints, CreatureSkins creatures, Leading leading, Consents consents, CameraZoom cameraZoom,
+    Sounds soundPlayer, Names names, Func<nint, string> NameOf, LeashMouse.Points SkinPointsNow) {
+    internal delegate bool Points(nint actor, SkinCloud cloud, List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> output,
+        ZoneKind? only = null, ZoneKind? also = null, List<SkinVertex>? which = null, Func<SkinVertex, bool>? keep = null);
+
     private DateTime yankAt;
     private bool yankMouseWas, yankHolding;
-    private bool grabOverlayUp;   // (the grab keys held: our see-through window over the screen is up, the mouse on it - "over a window", but not one over it)
     private (LeashLine Line, DateTime At)? leashLengthShown;
-    internal bool yankHoverNow;   // (this frame: Ctrl over one on your leash - set by the yank click)
+    private bool yankHoverNow;   // (this frame: Ctrl over one on your leash - set by the yank click)
+
+    internal bool Update(bool grabOverlayUp) => UpdateNippleSpot(grabOverlayUp) || UpdateMinionSpot(grabOverlayUp) ||
+        UpdateLeashSpot(grabOverlayUp) || UpdateLeashClick() || UpdateYankClick(grabOverlayUp);
 
     /// <summary>Every frame (after the clicks): the zoom held while Ctrl's over one on your leash.</summary>
-    private void UpdateZoomLock() {
+    internal void UpdateZoomLock() {
         var ctrl = Dalamud.Bindings.ImGui.ImGui.GetIO().KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
         var over = yankHoverNow || nippleWheelHover || spotWheelHover;
         // (anywhere on the body of one on your leash - not only where the clicks look: those flickered off a frame now
@@ -373,7 +379,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Every frame (UI): clicking a leash's chain - or Ctrl / Alt + clicking the one on it - yanks it.</summary>
-    private unsafe bool UpdateYankClick() {
+    private unsafe bool UpdateYankClick(bool grabOverlayUp) {
         if(!config.LeashYank || leashes.Count == 0 || Objects.LocalPlayer is not { } self || Client.IsGPosing) return false;
         var io = Dalamud.Bindings.ImGui.ImGui.GetIO();
         if(io.WantCaptureMouse && !grabOverlayUp) return false;   // (over a window - but not our own see-through one, up while the grab keys are held: Ctrl's one of them)
@@ -408,7 +414,7 @@ public sealed partial class Plugin {
             leashLengthShown = (hit, DateTime.UtcNow);
             if(wheel != 0) {
                 leashes.WheelLength(hit, wheel);
-                Log.Information($"[leash] {Who(hit.Actor)}'s leash {hit.Length * 100:0}% (wheel {wheel})");
+                Log.Information($"[leash] {names.Who(hit.Actor)}'s leash {hit.Length * 100:0}% (wheel {wheel})");
                 if(leashLengthShown is { } now)
                     Dalamud.Bindings.ImGui.ImGui.GetForegroundDrawList().AddText(mouse + new Vector2(16, -18) * UiScale,
                         0xFFFFFFFF, $"{NameOf(now.Line.Actor)}'s leash: {now.Line.Length * 100:0}%  (Ctrl + wheel)");
@@ -534,10 +540,9 @@ internal sealed class LeashLine {
 
 internal sealed partial class Leashes(Settings config, Companions companions, Carrying carrying,
     Dictionary<string, RemotePlayer>.ValueCollection pairs, Func<LeashLine, bool> LeashVisible, Func<LeashLine, bool> LeashAcceptedBy,
-    Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint> GposeCopyOf, List<LeashLine> lines,
+    Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint> GposeCopyOf, List<LeashLine> lines, Func<LeashTune> myTune,
     Names names, Func<nint, string> NameOf, Sounds soundPlayer, Action<nint> HideCarried, Action CountClip) {
     internal delegate bool FindFist(nint actor, int side, out Vector3 point, out Vector3 strapWay);
-    internal delegate bool FindClip(nint actor, out Vector3 point);
 
     internal const int PerHand = 3;
     internal const int HandleSide = 1;   // the handle's hand (the clip's in the other while carried)
@@ -670,9 +675,10 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
         return right <= left ? 1 : 0;
     }
 
-    internal readonly record struct ClipSpot(bool Crotch, Vector3? Minion, Vector3? Nipple);
+    private readonly record struct ClipSpot(bool Crotch, Vector3? Minion, Vector3? Nipple);
 
-    internal unsafe LeashLine Clip(nint actor, int side, string look, bool balloon, ClipSpot spot, Action ClosePicker) {
+    internal unsafe LeashLine Clip(nint actor, int side, string look, bool balloon, Action ClosePicker) {
+        var spot = TakePickedSpot(actor);
         var type = TypePart(look);
         var added = new LeashLine {
             Actor = actor, Side = side, Slot = -1,   // (the hand's first free spot)
@@ -969,7 +975,7 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
 internal sealed partial class LeashCommands(Settings config, Leashes leashes, Balloons balloons, Carrying carrying,
     Holds holds, HoldPoses holdPoses, Consents consents, Companions companions, Dictionary<string, RemotePlayer>.ValueCollection pairs,
     Names names, Func<nint, string> NameOf, Sounds soundPlayer, Action Save, Action PutPhoneAway,
-    Func<nint, Leashes.ClipSpot> TakePickedSpot, Action<nint, nint> SayIfNoLeashMinion) {
+    Action<nint, nint> SayIfNoLeashMinion) {
     private Holds.Slots hands => holds.ActingNow.Hands;
 
     /// <summary>/slappy cpose: the pose of what you're doing changed - on a leash: them pulled along behind you, or walked
@@ -1065,7 +1071,7 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
         balloon |= leashes.Carrying && leashes.CarryBalloon;   // (a balloon's string in your hand: clipped on, they float)
         var look = skin ?? (leashes.Carrying ? leashes.CarrySkin : leashes.PickedLook());
         if(balloon) { look = Leashes.BalloonCord(look); balloons.Retarget(who, who); companions.BalloonBack(who); }
-        var added = leashes.Clip(who, side, look, balloon, TakePickedSpot(who), ClosePicker);
+        var added = leashes.Clip(who, side, look, balloon, ClosePicker);
         if(!consents.SayLeashWaiting(added))
             Say($"[Slappy & Grabby] {NameOf(who)} is on your leash ({leashes.Count} on) - /slappy leash for another one.");
         SayIfNoLeashMinion(self.Address, who);
@@ -1074,7 +1080,7 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
 }
 
 internal sealed class LeashReach(Settings config, Leashes leashes, Leading leading, Leading.People people, Sounds soundPlayer,
-    Leashes.FindClip PickedClip, LeashArms leashArms, Action<nint> AttachLeash) {
+    LeashPoints leashPoints, LeashArms leashArms, Action<nint> AttachLeash) {
 
     /// <summary>Clipping the carried leash on someone: the clip hand reaches to their throat first, then it's on.</summary>
     internal void StartLeashReach(nint who) {
@@ -1097,7 +1103,7 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
         // (where it goes is well below your hand - a minion on the ground: you kneel down to it - the game's own /kneel,
         // everyone sees it; moving gets you up)
         if(config.LeashKneel && Objects.LocalPlayer is { } kneeler && leading.OwnVelocity.Length() < 0.4f &&
-           PickedClip(who, out var clipAt) && leashArms.FistPoint(kneeler.Address, 1 - Leashes.HandleSide, out var handAt, out _) &&
+           leashes.PickedClip(leashPoints, who, out var clipAt) && leashArms.FistPoint(kneeler.Address, 1 - Leashes.HandleSide, out var handAt, out _) &&
            clipAt.Y < handAt.Y - config.LeashKneelBelow) {
             Log.Information($"[leash] kneeling to clip it on ({handAt.Y - clipAt.Y:0.00} m below the hand)");
             GameCommand("/kneel");
@@ -1159,12 +1165,12 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
     }
 }
 
-public sealed partial class Plugin {
+internal sealed partial class LeashMouse {
     private bool leashMouseWas;
     private const float LeashClickRange = 12f;       // (how far off a throat can be clicked to clip the leash on)
 
     /// <summary>Dev: the six spots drawn on the ground round you (the taken ones bright, with who's there).</summary>
-    private unsafe void DrawLeashSpots() {
+    internal unsafe void DrawLeashSpots() {
         if(!config.LeashShowSpots || Objects.LocalPlayer is not { } self || Client.IsGPosing) return;
         var draw = Dalamud.Bindings.ImGui.ImGui.GetForegroundDrawList();
         var at = self.Position;
@@ -1202,6 +1208,7 @@ public sealed partial class Plugin {
     }
 
     private int leashSpotHovered = -1;   // (dev window: the spot whose controls the mouse is over - drawn yellow)
+    internal void HoverSpot(int slot) => leashSpotHovered = slot;
 
     /// <summary>Every frame (UI): carrying the leash, Ctrl / Alt held - the throats in reach are marked; a click on one
     /// clips it on.</summary>
@@ -1238,10 +1245,10 @@ public sealed partial class Plugin {
         // (clicked on them, not on a spot: a nipple chain's clamps on the tips - but not while already reaching: the
         // button still down from picking the spot read as a new click here, and lost the spot)
         if(leashes.Reaching != 0 && !leashes.ReachClipped) return true;
-        nipplePicked = null;
+        leashes.PickClamps(null);
         // (a throat leash clicked on their crotch: clipped on there - the chastity cage)
-        crotchPicked = Leashes.ThroatType(TypePart(leashes.CarrySkin)) && CrotchPoint(best, out var crotchAt, out _, MyTune) && GameGui.WorldToScreen(crotchAt, out var crotchOn) &&
-            Vector2.Distance(crotchOn, mouse) < 45f * UiScale ? best : 0;
+        leashes.PickCrotch(Leashes.ThroatType(TypePart(leashes.CarrySkin)) && CrotchPoint(best, out var crotchAt, out _, leashes.MyTune) && GameGui.WorldToScreen(crotchAt, out var crotchOn) &&
+            Vector2.Distance(crotchOn, mouse) < 45f * UiScale ? best : 0);
         leashReach.StartLeashReach(best);
         return true;   // (the click is the leash's - not a grab)
     }
@@ -2001,18 +2008,22 @@ internal sealed partial class LeashArms {
     }
 }
 
-public sealed partial class Plugin {
-    private Leashes.ClipSpot PickedSpot(nint actor) => new(crotchPicked == actor,
+internal sealed partial class Leashes {
+    internal LeashTune MyTune => myTune();
+    internal nint CrotchPicked => crotchPicked;
+    internal void PickCrotch(nint actor) => crotchPicked = actor;
+
+    private ClipSpot PickedSpot(nint actor) => new(crotchPicked == actor,
         minionPicked is { } minion && minion.Actor == actor ? minion.Spot : null,
         nipplePicked is { } nipple && nipple.Actor == actor ? nipple.Spot : null);
 
-    private bool PickedClip(nint actor, out Vector3 point) {
+    internal bool PickedClip(LeashPoints leashPoints, nint actor, out Vector3 point) {
         var spot = PickedSpot(actor);
-        return leashPoints.ClipSpot(actor, TypePart(leashes.CarrySkin), out point, MyTune, spot.Crotch, spot.Minion, spot.Nipple);
+        return leashPoints.ClipSpot(actor, TypePart(CarrySkin), out point, MyTune, spot.Crotch, spot.Minion, spot.Nipple);
     }
 
     // The reach still needs the spot until the clip goes on.
-    private Leashes.ClipSpot TakePickedSpot(nint actor) {
+    private ClipSpot TakePickedSpot(nint actor) {
         var spot = PickedSpot(actor);
         nipplePicked = null;
         minionPicked = null;
@@ -2067,7 +2078,7 @@ internal sealed partial class LeashArms {
             var foreWay = Vector3.Normalize(new Vector3(-outward * Tan(config.CarryForeIn), Tan(config.CarryForeUp), 1f));   // (straight out: the hands a shoulder width apart)
             RotateSubtree(body, pose, fore, elbow, FromTo(wrist - elbow, foreWay), touched);
             // clipping it on: this hand goes to their throat (stopping just short of it - the clip's in the fist)
-            if(side == clipSide && reachTo != 0 && reach > 0 && PickedClip(reachTo, out var throatWorld) &&
+            if(side == clipSide && reachTo != 0 && reach > 0 && leashes.PickedClip(leashPoints, reachTo, out var throatWorld) &&
                Root(actor, out var rootAt, out var rootTurn, out var rootScale) && Read(pose, upper, out shoulder, out _) && Read(pose, hand, out wrist, out _)) {
                 var throat = Vector3.Transform(throatWorld - rootAt, Quaternion.Inverse(rootTurn)) / rootScale;
                 var goal = throat - SafeNormal(throat - shoulder, Vector3.UnitZ) * 0.07f;

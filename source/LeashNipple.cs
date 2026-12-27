@@ -10,12 +10,14 @@ namespace GrabbySlappy;
 // little dot on their skin under the mouse (and its mirror on the other breast) - click, or hold and drag it about: the
 // clamps go there. Kept as a spot on the skin (its rest-pose place on the left breast, the right one mirrored), so they
 // stay on it as the breasts move - and the others in sync see them there too.
-public sealed partial class Plugin {
+internal sealed partial class LeashMouse {
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> nippleScratch = new();
     private readonly List<SkinVertex> nippleWhich = new();
     private LeashLine? nippleDragging;
     private bool nippleMouseWas;
+}
 
+internal sealed partial class LeashRopes {
     /// <summary>A clamp's place: on its picked spot if it has one, else on the breast's tip (its bones).</summary>
     private bool NippleEnd(nint holder, nint leashed, LeashLine? line, int side, out Vector3 point, out Vector3 outWay) {
         var more = line?.NippleOut ?? 0;   // (this one's own: Ctrl + the wheel over their breasts)
@@ -25,11 +27,13 @@ public sealed partial class Plugin {
         point += outWay * more;
         return true;
     }
+}
 
+internal sealed partial class LeashMouse {
     /// <summary>Ctrl over the breasts of one on your nipple chain - or, carrying a nipple chain, of someone in reach: the
     /// dot, and clicking / dragging it (carried: the click picks the spot and clips it on there - the hand reaching to
     /// their chest). True: the mouse is this's (a press on the dot - not a grab).</summary>
-    private unsafe bool UpdateNippleSpot() {
+    private unsafe bool UpdateNippleSpot(bool grabOverlayUp) {
         nippleWheelHover = false;
         var down = GameInFront() && (GetAsyncKeyState(0x01) & 0x8000) != 0;   // (a click in another window isn't one here)
         var pressed = down && !nippleMouseWas;
@@ -43,7 +47,7 @@ public sealed partial class Plugin {
         if(nippleDragging != null && (!down || !ctrl || !lines.Contains(nippleDragging))) {
             if(lines.Contains(nippleDragging) && nippleDragging.NippleRest is { } placed && leashPoints.NippleSpotNow(nippleDragging.Actor, placed, 0, out var clampAt, out _))
                 soundPlayer.Play("clip_click", clampAt, 0.6f, 0.75f);
-            Log.Information($"[leash] nipple clamps placed on {Who(nippleDragging.Actor)}");
+            Log.Information($"[leash] nipple clamps placed on {names.Who(nippleDragging.Actor)}");
             nippleDragging = null;
             return down;   // (the button still down: not a grab starting under it)
         }
@@ -104,9 +108,9 @@ public sealed partial class Plugin {
             if(nippleDragging == hit.Line) Leashes.PlaceClamps(hit.Line, rest);   // (dragged: the clamps follow the dot)
         } else if(pressed) {
             // carried: this spot - and clipped on there (the hand reaching to their chest)
-            nipplePicked = (hit.Actor, rest);
+            leashes.PickClamps((hit.Actor, rest));
             leashReach.StartLeashReach(hit.Actor);
-            if(leashes.Reaching != hit.Actor) nipplePicked = null;   // (too far after all)
+            if(leashes.Reaching != hit.Actor) leashes.PickClamps(null);   // (too far after all)
             return true;
         }
         // the dots: under the mouse, and its mirror
@@ -121,7 +125,11 @@ public sealed partial class Plugin {
         return pressed || nippleDragging != null;
     }
 
+    private bool nippleWheelHover;   // (this frame: Ctrl over the breasts of one on your nipple chain - the wheel's theirs)
+}
+
+internal sealed partial class Leashes {
     /// <summary>Carrying a nipple chain: the spot picked for its clamps on whoever it's being clipped on (null: the tips).</summary>
     private (nint Actor, Vector3 Spot)? nipplePicked;
-    private bool nippleWheelHover;   // (this frame: Ctrl over the breasts of one on your nipple chain - the wheel's theirs)
+    internal void PickClamps((nint Actor, Vector3 Spot)? spot) => nipplePicked = spot;
 }

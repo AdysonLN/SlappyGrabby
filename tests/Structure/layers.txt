@@ -772,11 +772,7 @@
   LeadSwap.cs
   LeadWalk.cs
   LeanAgain.cs
-  Leash.cs
-  LeashNipple.cs
-  LeashPets.cs
   LeashSkins.cs
-  LeashSpot.cs
   LegHandle.cs
   PairEmotes.cs
   PairMove.cs
@@ -873,6 +869,7 @@
   PropWords
   KnotRows
   LeashCommands
+  LeashMouse
   Look
   PluginTip
   RemoteToyWindow

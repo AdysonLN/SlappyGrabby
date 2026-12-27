@@ -11,8 +11,12 @@ namespace GrabbySlappy;
 // clipped on there (hold and drag on it after to move it). The spot is a point of the minion's own model, so it moves
 // with whatever bone moves that part of it. The minion isn't walked about - it goes where it goes (yours follows you).
 // (Their models aren't people's: read on their own - CreatureSkins.cs.)
-public sealed partial class Plugin {
+internal sealed partial class Leashes {
     private (nint Actor, Vector3 Spot)? minionPicked;   // (carrying a leash: the spot picked on the minion it's being clipped on)
+    internal void PickMinion((nint Actor, Vector3 Spot)? spot) => minionPicked = spot;
+}
+
+internal sealed partial class LeashMouse {
     private LeashLine? minionDragging;
     private bool minionMouseWas;
 
@@ -20,7 +24,7 @@ public sealed partial class Plugin {
 
     /// <summary>Ctrl over a minion: carrying a chain / leather / retractable leash - one in reach, the dot where it'd
     /// go, a click clips it on there; one already on your leash - click / drag to move it. True: the mouse is this's.</summary>
-    private unsafe bool UpdateMinionSpot() {
+    private unsafe bool UpdateMinionSpot(bool grabOverlayUp) {
         var down = GameInFront() && (GetAsyncKeyState(0x01) & 0x8000) != 0;   // (a click in another window isn't one here)
         var pressed = down && !minionMouseWas;
         minionMouseWas = down;
@@ -30,7 +34,7 @@ public sealed partial class Plugin {
         var io = ImGui.GetIO();
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
         if(minionDragging != null && (!down || !ctrl || !lines.Contains(minionDragging))) {
-            if(lines.Contains(minionDragging) && minionDragging.MinionRest is { } placed && leashPoints.MinionSpotNow(minionDragging.Actor, placed, out var at, out _, MyTune))
+            if(lines.Contains(minionDragging) && minionDragging.MinionRest is { } placed && leashPoints.MinionSpotNow(minionDragging.Actor, placed, out var at, out _, leashes.MyTune))
                 soundPlayer.Play("clip_click", at, 0.6f, 0.75f);
             minionDragging = null;
             return down;
@@ -72,9 +76,9 @@ public sealed partial class Plugin {
             if(pressed) minionDragging = hit.Line;
             if(minionDragging == hit.Line) Leashes.PlaceMinionClip(hit.Line, spot);
         } else if(pressed) {
-            minionPicked = (hit.Actor, spot);
+            leashes.PickMinion((hit.Actor, spot));
             leashReach.StartLeashReach(hit.Actor);
-            if(leashes.Reaching != hit.Actor) minionPicked = null;
+            if(leashes.Reaching != hit.Actor) leashes.PickMinion(null);
             return true;
         }
         if(GameGui.WorldToScreen(hit.World, out var dot)) {

@@ -803,7 +803,7 @@ public sealed partial class Plugin {
             if(ImGui.IsItemHovered()) PluginTip.Text("How close two leashed ones (or one and you) can stand - the rings' size.");
             ImGui.TextDisabled(front ? "Angle: round from straight ahead of you, toward that hand's side (negative: past the front).\nDistance: how far out in front they're walked."
                 : "Angle: round from right behind you, toward that hand's side (negative: past behind).\nDistance: closer than it they stay put, further you pull them.");
-            plugin.leashSpotHovered = -1;
+            plugin.leashMouse.HoverSpot(-1);
             var hovered = -1;
             if(ImGui.BeginTable("##leashspots", 3, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg)) {
                 ImGui.TableSetupColumn("Spot", ImGuiTableColumnFlags.WidthFixed, 40);
@@ -828,7 +828,7 @@ public sealed partial class Plugin {
                 }
                 ImGui.EndTable();
             }
-            plugin.leashSpotHovered = hovered;
+            plugin.leashMouse.HoverSpot(hovered);
             var chain = 1.314f * config.LeashSize;
             for(var i = 0; i < 6; i++)
                 if(distances[i] > chain + 0.25f) {
