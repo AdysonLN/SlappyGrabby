@@ -186,7 +186,7 @@ internal sealed class ToyLink : IDisposable {
                     if(devicesChanged) {
                         devicesChanged = false;
                         devices = Snapshot(client);
-                        status = $"Connected - {devices.Length} toy{(devices.Length == 1 ? "" : "s")}";
+                        status = $"Connected - {devices.Length} device{(devices.Length == 1 ? "" : "s")}";
                         try {
                             var present = new HashSet<uint>(client.Devices.Select(device => device.Index));
                             foreach(var index in toys.Keys.Where(index => !present.Contains(index)).ToList()) toys.Remove(index);
@@ -339,7 +339,7 @@ internal sealed class ToyLink : IDisposable {
     }
 }
 
-/// <summary>(Settings.ToysRoutes, by the toy's name) what one toy takes of the Toys tab's rows - a toy with none: all of it.</summary>
+/// <summary>(Settings.ToysRoutes, by the device's name) what one device takes of the Devices tab's rows - a device with none: all of it.</summary>
 public sealed class ToyRoute {
     public bool Impacts = true, Depth = true, Slaps = true;   // the rows it buzzes with
     public bool Remote = true;                                // ...and a pair's toy remote (RemoteToy.cs)

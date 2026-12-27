@@ -283,7 +283,7 @@ internal sealed class RemoteToyWindow : Window {
             var shake = Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) * 100f;
             if(ImGui.SliderFloat("##remoteshakestrength", ref shake, 0f, 300f, "%.0f%%")) { config.RemoteToyShakeStrength = Math.Clamp(shake / 100f, 0f, 3f); changed = true; }
         }
-        ImGui.TextDisabled("Your face, moans and real toys (the Toys tab's Remote row) go by their own settings.");
+        ImGui.TextDisabled("Your face, moans and devices (the Devices tab's Remote row) go by their own settings.");
         // (who has your remote now - and ending it)
         using var lent = Spare.List(out List<string> drivers);
         toys.Drivers(Presence.MyIdent(), drivers);

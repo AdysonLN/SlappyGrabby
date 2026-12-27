@@ -181,7 +181,7 @@ internal sealed class OwnToys(Func<Settings> settings, Action Save, Func<nint, n
         StopToys();
         Log.Debug($"[toys] stopped - {new OurText(why)}");
         if(config.ToysOn) { config.ToysOn = false; Save(); }
-        Say("[Slappy & Grabby] toys stopped and turned off - /slappy toys on to turn them back on.");
+        Say("[Slappy & Grabby] devices stopped and turned off - /slappy toys on to turn them back on.");
     }
 
     /// <summary>/slappy toys on | off | stop - false: not one of those.</summary>
@@ -189,13 +189,13 @@ internal sealed class OwnToys(Func<Settings> settings, Action Save, Func<nint, n
         if(what.Equals("stop", StringComparison.OrdinalIgnoreCase)) { ToysPanic("/slappy toys stop"); return true; }
         if(what.Equals("on", StringComparison.OrdinalIgnoreCase)) {
             if(!config.ToysOn) { config.ToysOn = true; Save(); }
-            Say($"[Slappy & Grabby] toys on - connecting to Intiface Central at {config.ToysUrl} (it has to be running, its server started).");
+            Say($"[Slappy & Grabby] devices on - connecting to Intiface Central at {config.ToysUrl} (it has to be running, its server started).");
             return true;
         }
         if(what.Equals("off", StringComparison.OrdinalIgnoreCase)) {
             StopToys();
             if(config.ToysOn) { config.ToysOn = false; Save(); }
-            Say("[Slappy & Grabby] toys off.");
+            Say("[Slappy & Grabby] devices off.");
             return true;
         }
         return false;
@@ -221,18 +221,18 @@ internal sealed class OwnToys(Func<Settings> settings, Action Save, Func<nint, n
     }
 }
 
-/// <summary>Draws the Settings window's Toys tab for Intiface Central connection, device routing, and panic-stop controls.</summary>
+/// <summary>Draws the Settings window's Devices tab for Intiface Central connection, device routing, and panic-stop controls.</summary>
 internal sealed class ToySettings {
     internal delegate bool Toggle(string label, ref bool value);
     private string toyUrlEdit = string.Empty;
     private bool toyUrlEditing;
 
-    /// <summary>The settings' Toys tab.</summary>
+    /// <summary>The settings' Devices tab.</summary>
     internal bool DrawToys(Settings config, OwnToys toys, float scale, Toggle UiToggle) {
         var changed = false;
         ImGui.Spacing();
-        if(UiToggle("Connect to my toys (18+)##toyson", ref config.ToysOn)) { changed = true; if(!config.ToysOn) toys.StopToys(); }
-        if(ImGui.IsItemHovered()) PluginTip.Text("Your toys buzz with what happens to you - impacts and depth in a DPS, slaps.\nNeeds Intiface Central running on this PC, its server started (intiface.com/central).\nNothing leaves this PC: only what you give or take reaches your toys, and none of it is sent anywhere.");
+        if(UiToggle("Connect to my devices (18+)##toyson", ref config.ToysOn)) { changed = true; if(!config.ToysOn) toys.StopToys(); }
+        if(ImGui.IsItemHovered()) PluginTip.Text("Your devices buzz with what happens to you - impacts and depth in a DPS, slaps.\nNeeds Intiface Central running on this PC, its server started (intiface.com/central).\nNothing leaves this PC: only what you give or take reaches your devices, and none of it is sent anywhere.");
         // (the address: taken once it's typed, not on every letter)
         if(!toyUrlEditing) toyUrlEdit = config.ToysUrl;
         ImGui.SetNextItemWidth(220 * scale);
@@ -255,13 +255,13 @@ internal sealed class ToySettings {
         ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.7f, 0.12f, 0.12f, 1f));
         ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.85f, 0.18f, 0.18f, 1f));
         ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.95f, 0.25f, 0.25f, 1f));
-        if(ImGui.Button("Stop all toys##toysstop", new Vector2(160 * scale, ImGui.GetFrameHeight() * 1.5f))) toys.ToysPanic("the Stop button");
+        if(ImGui.Button("Stop all devices##toysstop", new Vector2(160 * scale, ImGui.GetFrameHeight() * 1.5f))) toys.ToysPanic("the Stop button");
         ImGui.PopStyleColor(3);
-        if(ImGui.IsItemHovered()) PluginTip.Text("Every toy stops at once, and toys are turned off.\nAlso: the stop key (Keybinds), /slappy toys stop");
+        if(ImGui.IsItemHovered()) PluginTip.Text("Every device stops at once, and devices are turned off.\nAlso: the stop key (Keybinds), /slappy toys stop");
         ImGui.SameLine();
         ImGui.BeginDisabled(!connected);
         if(ImGui.Button("Scan##toysscan")) toys.ScanToys();
-        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Look for toys again - turn yours on first.");
+        if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Look for devices again - turn yours on first.");
         ImGui.SameLine();
         if(ImGui.Button("Test##toystest")) toys.TestToys();
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("Half a second at the max intensity - a stroker strokes once.");
@@ -269,7 +269,7 @@ internal sealed class ToySettings {
         // (the toys found: each ticked unless you've unticked it)
         if(connected) {
             var devices = toys.ToyDevices;
-            if(devices.Length == 0) ImGui.TextDisabled("No toys found yet - turn yours on and press Scan.");
+            if(devices.Length == 0) ImGui.TextDisabled("No devices found yet - turn yours on and press Scan.");
             foreach(var device in devices) {
                 var on = !config.ToysDevicesOff.Contains(device.Name);
                 if(UiToggle($"{device.Shown}##toydevice{device.Name}", ref on)) {
@@ -291,16 +291,16 @@ internal sealed class ToySettings {
                 // (a stroker and nothing else: nothing a level would drive)
                 ImGui.BeginDisabled(device.Strokes && (route.Strokes || !device.LevelMotors) && !device.OtherMotors);
                 routeChanged |= UiToggle($"Impacts##toyroutep{device.Name}", ref route.Impacts);
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This toy buzzes with the impacts (the Impacts row below).");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This device buzzes with the impacts (the Impacts row below).");
                 ImGui.SameLine();
                 routeChanged |= UiToggle($"Depth##toyrouted{device.Name}", ref route.Depth);
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This toy buzzes with the depth (the Depth row below).");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This device buzzes with the depth (the Depth row below).");
                 ImGui.SameLine();
                 routeChanged |= UiToggle($"Slaps##toyroutes{device.Name}", ref route.Slaps);
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This toy buzzes with slaps (the Slaps row below).");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This device buzzes with slaps (the Slaps row below).");
                 ImGui.SameLine();
                 routeChanged |= UiToggle($"Remote##toyrouter{device.Name}", ref route.Remote);
-                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This toy buzzes with a pair's toy remote on yours and the wand (the Remote and Wand rows below).");
+                if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PluginTip.Text("This device buzzes with a pair's toy remote on you and the wand (the Remote and Wand rows below).");
                 ImGui.EndDisabled();
                 ImGui.EndDisabled();
                 ImGui.Unindent();
@@ -353,7 +353,7 @@ internal sealed class ToySettings {
         // (a pair's toy remote on your toys: only ever taken)
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Remote");
-        const string remoteTip = "A pair's toy remote on your toys (/slappy remote): your real toys buzz as theirs on you do.";
+        const string remoteTip = "A pair's toy remote on you (/slappy remote): your devices buzz as the toys on you do.";
         if(ImGui.IsItemHovered()) PluginTip.Text(remoteTip);
         ImGui.SameLine(80 * scale);
         changed |= UiToggle("Taken##toysremotetaken", ref config.ToysRemoteTaken);

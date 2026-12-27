@@ -1285,8 +1285,8 @@ internal sealed class KeyBindings(Settings config, Keys keys, KeyConditions keyC
                 changed |= KeyRow(KeyList.PhoneAim, "Aim (Selfie)", "Selfie: hold it and turn the camera - the phone stays where it's held and only its view turns\n(tip it down to look over your body). Let go: the view stays turned. A quick tap: back on your face.");
             ImGui.EndTable();
         }
-        if(Group("Toys", "##keystoys")) {
-                changed |= KeyRow(KeyList.ToysStop, "Stop all toys", "Every toy stops at once, and toys are turned off (the cog's Toys tab).\nWorks with the other keys off and with the plugin off too. While you're typing, only a combination with Ctrl or Alt counts, or a key that types nothing, like F9.\nThe Stop button in the Toys tab and /slappy toys stop always work.");
+        if(Group("Devices", "##keystoys")) {
+                changed |= KeyRow(KeyList.ToysStop, "Stop all devices", "Every device stops at once, and devices are turned off (the cog's Devices tab).\nWorks with the other keys off and with the plugin off too. While you're typing, only a combination with Ctrl or Alt counts, or a key that types nothing, like F9.\nThe Stop button in the Devices tab and /slappy toys stop always work.");
             ImGui.EndTable();
         }
         return changed;
