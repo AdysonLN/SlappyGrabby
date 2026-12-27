@@ -7,8 +7,7 @@ using static GrabbySlappy.LeanSpots;
 
 namespace GrabbySlappy;
 
-internal sealed class LeanPlans(Leans leans, LeanPoses poses, StandingBody standing, PropHands propHands, Grips grips,
-    Func<RpHandForm, Vector3[], Vector3[], float[]> bendFingers) {
+internal sealed class LeanPlans(Leans leans, LeanPoses poses, StandingBody standing, PropHands propHands, Grips grips) {
     internal const float LeanSlack = .03f;                        // (metres short that don't show)
 
     /// <summary>...once the body's gone up to that wrist, or that spot (StandingBody).</summary>
@@ -136,7 +135,7 @@ internal sealed class LeanPlans(Leans leans, LeanPoses poses, StandingBody stand
             // what's there, as the hand has it
             var thumb = Vector3.Cross(n, f);
             Vector3 In(Vector3 v) => new(Vector3.Dot(v, f), Vector3.Dot(v, n), Vector3.Dot(v, thumb));
-            bends = bendFingers(form, Array.ConvertAll(spot.Points, p => In(Own(p - b.Shoulder) - wrist) / knuckles), Array.ConvertAll(spot.Facing, w => In(Own(w))));
+            bends = LeanHand.BendsOn(form, Array.ConvertAll(spot.Points, p => In(Own(p - b.Shoulder) - wrist) / knuckles), Array.ConvertAll(spot.Facing, w => In(Own(w))));
         }
         lean.Aim(b.Shoulder + World(wrist), World(f), World(n), bends);
         b = standing.ArmPlanned(who, side, b, lean, goesOn);

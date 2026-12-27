@@ -19,7 +19,7 @@ filled anew each frame, or each time it's worked out:
   Shots.leftOutNow
   Crouching.early
   Unseen.offScreenNow
-  Plugin.deltaAlive
+  DrawnDeltas.deltaAlive
   GposeSession.gposeOthersTaken
   HandFrame.handsPosedNow
   ArmsHeldBack.actors

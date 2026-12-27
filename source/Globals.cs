@@ -3,8 +3,11 @@ global using HandWay = Ape.HandWay;
 global using SurfaceMesh = Ape.SurfaceMesh;
 global using SurfaceSource = Ape.SurfaceSource;
 
-// What a class taken out of Plugin still uses of it, by name alone: its static members and the types in it. And what's used that way of the ones taken out.
-global using static GrabbySlappy.Plugin;
+// (in Plugin for their saved names - Plugin.cs)
+global using LeashSkinLook = GrabbySlappy.Plugin.LeashSkinLook;
+global using RpKeptMix = GrabbySlappy.Plugin.RpKeptMix;
+
+// What's used all over by name alone, of the classes that have it.
 global using static GrabbySlappy.Services;
 global using static GrabbySlappy.Keys;
 global using static GrabbySlappy.Logging;

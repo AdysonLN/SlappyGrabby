@@ -182,7 +182,7 @@ internal static class Built {
         void Named(string name, int wanted, string what) {
             Pick(h, 2);
             said.Clear();
-            h.Call("OnCommand", "status " + name);
+            h.Call("slashCommands.OnCommand", "status " + name);
             Check($"/slappy status {name}: {what}", Mine(h) == wanted && said.Count == 1, $"{Mine(h)}, {string.Join(" / ", said)}");
         }
         Named("afk", 1, "that one");
@@ -248,7 +248,7 @@ internal static class Built {
         try {
             Tick(h);
             var me = new Plate(Me, "Testa Probe");
-            h.Call("OnCommand", "status dtf");
+            h.Call("slashCommands.OnCommand", "status dtf");
             Check("a Lalafell: no 18+ one by its name", Mine(h) == 0 && said.Any(s => s.Contains("not for Lalafell")), string.Join(" / ", said));
             Pick(h, Id("DTF"));
             Frame(h, me);

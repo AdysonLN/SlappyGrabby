@@ -12,9 +12,9 @@ internal sealed unsafe partial class HandPoser {
     /// <summary>Is the upper body free to go with a hand: stood on their own, no one's hands, phone, kiss or DPS on it.</summary>
     internal unsafe bool UpperBodyFree(nint actor, Body body, PoseView pose, int side) {
         var mine = SelfActor()?.Address == actor;
-        var remote = mine ? null : old.pairs.For(actor);
+        var remote = mine ? null : pairs.For(actor);
         if(!(mine ? config.GrabTwist : remote?.Grabs.GrabTwist ?? true) || !phoneBodies.PhoneHipsFree(actor)) return false;
-        if((mine ? old.FightActive || phone.IsOut : remote?.Fight.In == true || remote?.Phone.PhoneUp == true) || phoneBodies.InPhonePose(actor)) return false;
+        if((mine ? fighting() || phone.IsOut : remote?.Fight.In == true || remote?.Phone.PhoneUp == true) || phoneBodies.InPhonePose(actor)) return false;
         var back = BoneIndex(body, pose, TwistJoints[0]);
         if(back < 0 || scene.Posed.Has(actor, back) || Lowered(actor, back)) return false;
         var other = SideName[1 - side];
@@ -40,7 +40,7 @@ internal sealed unsafe partial class HandPoser {
     internal unsafe Quaternion TurnUpperBody(nint actor, Body body, PoseView pose, Quaternion heading, Vector3 by, float outward, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched) {
         if(!float.IsFinite(by.LengthSquared()) || by.LengthSquared() < 1e-6f || !Read(pose, BoneIndex(body, pose, "j_kao"), out _, out var headWas)) return Quaternion.Identity;
         Span<ReachMove> moves = stackalloc ReachMove[3];
-        moves = moves[..BodyReach.TurnBack(BackNow(body, pose), heading, new(-outward * by.X, by.Y, -outward * by.Z), TwistShare, moves)];
+        moves = moves[..BodyReach.TurnBack(StanceReach.Back(body, pose, ref backModel), heading, new(-outward * by.X, by.Y, -outward * by.Z), TwistShare, moves)];
         var all = Quaternion.Identity;
         foreach(ref readonly var move in moves) {
             PutMove(body, pose, move, touched);
@@ -52,20 +52,6 @@ internal sealed unsafe partial class HandPoser {
     }
 
     private MotionTransform[] backModel = [];
-
-    /// <summary>The body as it is now, for APE to turn its back. <paramref name="root"/>: where it stands, for what's asked in the world.</summary>
-    private unsafe ReachFrame BackNow(Body body, PoseView pose, MotionTransform? root = null) {
-        BoneNames(body, pose);
-        var count = pose.Skeleton->Bones.Length;
-        if(body.Rig is not { } rig || count > pose.ModelPose.Length) return default;
-        if(backModel.Length < count) backModel = new MotionTransform[count];
-        for(var i = 0; i < count; i++) {
-            var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null) return default;
-            backModel[i] = StanceReach.Transform(*bone);
-        }
-        return new(rig.StanceRig, backModel.AsSpan(0, count), root ?? MotionTransform.Identity);
-    }
 
     // ---------------------------------------------------------------- posing (render hook)
 
@@ -83,8 +69,8 @@ internal sealed unsafe partial class HandPoser {
         // (you: your target as the game's targeting has it - the character's own field isn't kept for you)
         var targeting = Objects.LocalPlayer?.Address == actor || SelfActor()?.Address == actor && !Client.IsGPosing ? handFrame.SelfTargeting
             : (ulong)chara->TargetId is not (0 or 0xE0000000UL);
-        var on = targeting && !old.kissing.InPose(actor);
-        if(on && old.oral.Involves(actor)) on = false;
+        var on = targeting && !kissing.InPose(actor);
+        if(on && oral.Involves(actor)) on = false;
         var look = twistLook.TryGetValue(actor, out var was) ? was : 0f;
         look = Math.Clamp(look + (on ? 1f : -1f) * Math.Clamp(dt, 0f, 0.1f) * 4f, 0f, 1f);
         ByAddress.MakeRoom(twistLook, 64, actor);
@@ -128,9 +114,9 @@ internal sealed unsafe partial class HandPoser {
     /// grabbing someone and turning round, the body twists to keep them, not just the arm. Done after the legs (a crouch),
     /// before the arms are posed. True: turned some.</summary>
     private unsafe bool HandsTwist(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, bool may) {
-        using var timing = old.Time("hands: twist");
-        var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : old.pairs.For(actor)?.Grabs.GrabTwist ?? true;
-        if(!may || scene.InCarryPose(actor) || old.kissing.InPose(actor)) on = false;
+        using var timing = perf.Time("hands: twist");
+        var on = SelfActor() is { } me && me.Address == actor ? config.GrabTwist : pairs.For(actor)?.Grabs.GrabTwist ?? true;
+        if(!may || scene.InCarryPose(actor) || kissing.InPose(actor)) on = false;
         // how far round it wants: from each hand's spot, by how much that hand's on
         Span<Vector3> spots = stackalloc Vector3[2];
         Span<float> weights = stackalloc float[2];
@@ -144,13 +130,13 @@ internal sealed unsafe partial class HandPoser {
                 var spot = stances.HoldSpotNow(hold);
                 if(float.IsFinite(spot.LengthSquared())) (spots[held], weights[held++]) = (spot, hold.Weight);
             }
-        var lean = local && Objects.LocalPlayer?.Address == actor ? arms.ArmTrunkNow(hands, actor, on && leans.ArmsOf(actor) == 0, dt) : arms.ToldLeanNow(hands, actor, old.pairs.For(actor)?.Grabs.Lean ?? default, on, dt);
+        var lean = local && Objects.LocalPlayer?.Address == actor ? arms.ArmTrunkNow(hands, actor, on && leans.ArmsOf(actor) == 0, dt) : arms.ToldLeanNow(hands, actor, pairs.For(actor)?.Grabs.Lean ?? default, on, dt);
         if(!handsTwist.TryGetValue(actor, out var yaw) && held == 0 && lean == default) { twistWritten.Remove(actor); return false; }
         // (eased toward it; on only as much as the hands are - let go, it comes back with the arm, never left behind)
         Span<Quaternion> leaning = stackalloc Quaternion[lean == default ? 0 : 3];
         for(var j = 0; j < leaning.Length; j++) leaning[j] = lean.Turn(j);
         Span<ReachMove> moves = stackalloc ReachMove[3];
-        moves = moves[..BodyReach.TurnFor(BackNow(body, pose, new(rootAt, rootTurn, rootScale)), spots[..held], weights[..held], leaning, dt, ref yaw, moves)];
+        moves = moves[..BodyReach.TurnFor(StanceReach.Back(body, pose, ref backModel, new(rootAt, rootTurn, rootScale)), spots[..held], weights[..held], leaning, dt, ref yaw, moves)];
         if(moves.IsEmpty && yaw == 0) { handsTwist.Remove(actor); twistWritten.Remove(actor); return false; }
         ByAddress.MakeRoom(handsTwist, 64, actor);
         handsTwist[actor] = yaw;
@@ -205,8 +191,8 @@ internal sealed unsafe partial class HandPoser {
     /// different, let up only once well in reach; eased, and on only as much as the fingering hand is. After the legs and
     /// the turn, before the arms are posed; the bones moved go in <paramref name="touched"/>. True: bent some.</summary>
     private unsafe bool FingerReachBend(nint actor, Body body, PoseView pose, Holds.Slots hands, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float dt, bool local, HashSet<int> touched) {
-        using var timing = old.Time("hands: reach bend");
-        var on = !Seated(actor) && !scene.InCarryPose(actor) && !old.kissing.InPose(actor);
+        using var timing = perf.Time("hands: reach bend");
+        var on = !Seated(actor) && !scene.InCarryPose(actor) && !kissing.InPose(actor);
         // (their mouth on someone: the body's where the mouth needs it - a bend would take the head off it)
         if(scene.Mouths.By(actor)) on = false;
         using var lentSpine = Spare.Array(3, out int[] spine);
@@ -291,7 +277,7 @@ internal sealed unsafe partial class HandPoser {
         var neck = BoneIndex(body, pose, "j_kubi");
         Span<ReachMove> moves = stackalloc ReachMove[4];
         // (forward: round their hips' left)
-        moves = moves[..BodyReach.TurnBack(BackNow(body, pose), FromTo(Vector3.UnitX, left), new(0, now, 0), BendShare.AsSpan(0, neck < 0 ? 3 : 4), moves)];
+        moves = moves[..BodyReach.TurnBack(StanceReach.Back(body, pose, ref backModel), FromTo(Vector3.UnitX, left), new(0, now, 0), BendShare.AsSpan(0, neck < 0 ? 3 : 4), moves)];
         foreach(ref readonly var move in moves) PutMove(body, pose, move, bendTouched);
         // (the face's, hair's, ears' skeletons hung on the head moved with it)
         MoveHungSkeletons(actor, pose.Live, bases);

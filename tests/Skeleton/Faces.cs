@@ -41,7 +41,7 @@ internal static unsafe partial class Program {
 
     /// <summary>A step of the bone update, or of what's done once it's drawn, by its name there.</summary>
     private static void Step(string list, string name) {
-        var lists = h.Get("frameLists")!;
+        var lists = h.Get("frames.frameLists")!;
         var steps = (Array)Headless.Field(lists.GetType().GetProperty(list, Headless.Any)!.PropertyType, "steps")!.GetValue(lists.GetType().GetProperty(list, Headless.Any)!.GetValue(lists))!;
         foreach(var step in steps) if((string)Headless.Field(step.GetType(), "Name")!.GetValue(step)! == name) { ((Action)Headless.Field(step.GetType(), "Run")!.GetValue(step)!)(); return; }
         throw new MissingMemberException(list, name);

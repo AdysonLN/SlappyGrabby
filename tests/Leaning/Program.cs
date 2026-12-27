@@ -35,7 +35,7 @@ internal static partial class Program {
     private static int Main(string[] args) {
         Headless.Load(args switch {
             ["show", var other] => other,
-            ["frames", var other, ..] => other,
+            ["frames" or "late" or "limp", var other, ..] => other,
             ["legs-before" or "kiss-before", var before, _, _] => before,
             _ => Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll")
         });
@@ -50,7 +50,7 @@ internal static partial class Program {
         if(args is ["legs", var folder, var reference]) return RecordedLegs(folder, reference, false);
         if(args is ["kiss-before", _, var idle, var old]) return RecordedKisses(idle, old, true);
         if(args is ["kiss", var same, var baseline]) return RecordedKisses(same, baseline, false);
-        if(args is ["frames", _, var into, ..]) return Recorded(into, args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : 60, args.Length > 4 && args[4] == "limp");
+        if(args is ["frames" or "late" or "limp", _, var into, ..]) return Recorded(into, args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : 60, late: args[0] == "late", limp: args[0] == "limp");
         if(args is ["against", var older, var newer]) return Against(older, newer);
         Leans(args is ["show", ..]);
         Carries(args is ["show", ..]);
@@ -91,6 +91,7 @@ internal static partial class Program {
         CarryChanges();
         LimpSteps();
         KnockedDown();
+        LateBody();
         var was = File.ReadAllLines(file);
         for(var i = 0; i < Math.Min(was.Length, said.Count); i++)
             Check(said[i].Split(" | ")[0], Near(Compare(i, was[i]), Compare(i, said[i])), $"{said[i]}, and was {was[i]}");
@@ -950,7 +951,7 @@ internal static partial class Program {
             });
             void Hold(int frames) {
                 h.Going("Kisses", "", [new object?[] { Me.Address, Pal.Address, -2, Vector2.Zero, 0 }]);
-                pair.Go(frames, _ => h.Call("ApplyKiss"));
+                pair.Go(frames, _ => h.Call("kissFrame.Apply"));
             }
             h["LoggingOn|loggingOn"] = true;
             try {
@@ -959,7 +960,7 @@ internal static partial class Program {
                 pair.Theirs.Lower = 0;
                 Hold(35);   // (shared now, still the same kiss)
                 h.Going("Kisses", "");
-                pair.Go(1, _ => h.Call("ApplyKiss"));
+                pair.Go(1, _ => h.Call("kissFrame.Apply"));
                 (h["LipsOffset"], h["LipsOffsetSet"]) = (new Vector3(.01f, 0, 0), true);
                 Hold(30);
             } finally {

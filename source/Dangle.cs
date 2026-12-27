@@ -476,7 +476,7 @@ internal static class DangleJoints {
     }
 }
 
-internal sealed class DangleWindow(Plugin plugin, Func<Settings> settings)
+internal sealed class DangleWindow(Settings config, Action Save)
     : ZoomWindow("Loose Limbs###GrabbySlappyDangle", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     /// <summary>The loose parts, each ticked or not with how limp - in their window, and in the DPS one. Changed: true.</summary>
     internal static bool DrawDangleParts(Settings config, float column = 90f) {
@@ -555,7 +555,6 @@ internal sealed class DangleWindow(Plugin plugin, Func<Settings> settings)
     }
 
     protected override void DrawBody() {
-        var config = settings();
         var changed = UiToggle("Perma Dangle##permadangle", ref config.PermaDangle);
         if(ImGui.IsItemHovered()) PluginTip.Text("Your loose limbs stay on: STOP ALL and /slappy stop leave them be.");
         ImGui.Separator();
@@ -563,6 +562,6 @@ internal sealed class DangleWindow(Plugin plugin, Func<Settings> settings)
         ImGui.Spacing();
         changed |= UiToggle("Enable for NPCs (Cutscenes too)##danglenpcs", ref config.DangleNpcs);
         if(ImGui.IsItemHovered()) PluginTip.Text("The same loose limbs on the NPCs close to the camera - in a cutscene, everyone in it. Only on your screen.");
-        if(changed) plugin.Save();
+        if(changed) Save();
     }
 }

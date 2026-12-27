@@ -342,7 +342,8 @@ internal sealed partial class KnownCodes {
 /// one when the other is connected and where (only to pairs), and passes on what each one's hands hold (RemoteHands.cs).
 /// </summary>
 internal sealed partial class ServerLink(Settings config, PairRoster roster, AutoPairs autoPairs, KnownCodes knownCodes, PairList pairList,
-    PairSounds pairSounds, Consents consents, Pairs pairs, RemoteStates remoteStates, StateIn stateIn, StateOut stateOut, SyncEndpoint? initialEndpoint) {
+    PairSounds pairSounds, Consents consents, Pairs pairs, RemoteStates remoteStates, StateIn stateIn, StateOut stateOut, SyncEndpoint? initialEndpoint,
+    RemoteHands remoteHands, PairEmotes pairEmotes, Holds holds) {
     private volatile SyncEndpoint? syncEndpoint = initialEndpoint;
     internal string SyncStatus => syncEndpoint == null ? "Invalid sync server" : sync?.Status ?? "Waiting for your character";
 
@@ -365,11 +366,30 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
     internal bool SaidHere => lastHere.Length > 0;
     internal void Send(string json) => sync?.Send(json);
 
+    private DateTime identsAt;
+
+    /// <summary>Every frame (UI thread): connect / disconnect as the setting says, handle what the server sent.</summary>
+    internal void UpdateSync() {
+        if(ConnectSync() is not { } client) return;
+        var pending = Math.Min(200, client.Pending);
+        if(pending > 0 || pairs.ByCode.Count > 0 || (DateTime.UtcNow - identsAt).TotalSeconds > 0.25) {
+            identsAt = DateTime.UtcNow;
+            pairs.RefreshIdents();
+        }
+        ReadInbox(client, pending);
+        UpdateAutoPairs();
+        RetryAutoHeld();
+        RetryDirectHeld();
+        remoteHands.Update();
+        if(SendState(holds.ActingNow.Hands) && config.Enabled) pairEmotes.TraceDuoSent();
+        SendHere(client);
+    }
+
     /// <summary>Your state, if there's something new in it or its time has come.</summary>
     /// <returns>It went out.</returns>
-    internal bool SendState(Holds.Slots hands) => Active && roster.Uid.Length > 0 && stateOut.Send((hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing));
+    private bool SendState(Holds.Slots hands) => Active && roster.Uid.Length > 0 && stateOut.Send((hands[0], hands[1], hands[0]?.Releasing, hands[1]?.Releasing));
 
-    internal SyncClient? ConnectSync() {
+    private SyncClient? ConnectSync() {
         // (the code is the character's: none logged in - not connected; another one - their own code and pairs)
         var character = config.SyncEnabled ? LocalCharacterId() : 0;
         if(character == 0) { if(sync != null) StopSync(); return null; }
@@ -386,13 +406,13 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         return sync;
     }
 
-    internal void ReadInbox(SyncClient client, int pending) {
+    private void ReadInbox(SyncClient client, int pending) {
         // (a pile of them, after a loading screen or with a crowd of pairs: over a few frames, not all in this one)
         var takingFrom = System.Diagnostics.Stopwatch.GetTimestamp();
         while(pending-- > 0 && (client.Pending > 400 || System.Diagnostics.Stopwatch.GetElapsedTime(takingFrom).TotalMilliseconds < 1.5) && client.Next() is { } message) TakeSync(message);
     }
 
-    internal void SendHere(SyncClient client) {
+    private void SendHere(SyncClient client) {
         // where we are: now and then, and whenever it changes
         // (and again every 30 s unchanged: the server takes zone / character changes only so often - one it didn't take
         // goes in then. Not while loading: you're still who / where you were)
@@ -477,7 +497,7 @@ internal sealed partial class ServerLink(Settings config, PairRoster roster, Aut
         directWaiting[uid] = (text, DateTime.UtcNow);
     }
 
-    internal void RetryDirectHeld() {
+    private void RetryDirectHeld() {
         if(directWaiting.Count == 0 || (DateTime.UtcNow - directWaitTriedAt).TotalSeconds < 0.25) return;
         directWaitTriedAt = DateTime.UtcNow;
         foreach(var (uid, held) in directWaiting.ToArray()) {

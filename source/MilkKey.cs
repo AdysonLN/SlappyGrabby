@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 // little, over and over, and milk comes out of it with each squeeze; only the breasts held, for as long as the key's
 // held. Only from someone with milk on (any of their Liquids' milk ticks): yours and your actors' here - a pair's by
 // their own plugin, asked by what's sent with your hands; everyone near sees it (sent with the liquids).
-internal sealed class MilkKey(Settings config, ActorSettings actorSettings, Holds holds, Springs springs, Jets jets,
+internal sealed class MilkKey(Settings config, Keys keys, ActorSettings actorSettings, Holds holds, Springs springs, Jets jets,
     Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent, Func<nint, string> IdentOf) {
     private const float MilkHandSqueeze = 0.6f;   // (how much harder than a grab's own squeeze, at the most)
 
@@ -20,7 +20,9 @@ internal sealed class MilkKey(Settings config, ActorSettings actorSettings, Hold
     internal static bool MilkOnFor(Settings s) => s.MilkDrips || s.MilkDripsDps || s.LactateOnClimax;
 
     /// <summary>(Every frame, UI - after the hands and Grab Tits) the key: which breasts your hands are on, and their squeeze.</summary>
-    internal void UpdateMilkKey(bool held) {
+    internal void UpdateMilkKey() => UpdateMilkKey(keys.Capturing == 0 && config.MilkKey != 0 && config.Enabled && config.CumOn && !SelfLalafell && keys.Down(config.MilkKey));
+
+    private void UpdateMilkKey(bool held) {
         var hands = holds.ActingNow.Hands;
         var now = clock.Elapsed.TotalSeconds;
         var list = new List<(nint On, int Sides)>(2);

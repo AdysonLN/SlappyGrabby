@@ -3,12 +3,14 @@ using System.Collections.Generic;
 
 namespace GrabbySlappy;
 
-// What the arms (Arms, ArmHold.cs) don't know themselves, and are told: whose bodies to have ready, and what else has hold of somebody (ArmNeeds).
-public sealed partial class Plugin {
+/// <summary>What the arms (Arms, ArmHold.cs) need before their frame: whose bodies to have ready, and the hands that will move later in it.</summary>
+internal sealed class ArmsAhead(Settings config, Holds holds, HoldPoses holdPoses, Pairs pairs, Actors ownActors, Toybox toybox, HandPreview handPreview, HandPoser handPoser, HandPoser ghostPoser,
+    Arms arms, GrabMesh grabMesh, RestingHands restingHands, LineUps lineUps) {
+    private Holds.Slots hands => holds.ActingNow.Hands;
     private readonly List<(nint Who, bool Skin)> armBodiesWanted = new();   // (made anew every frame)
 
     /// <summary>(Every frame, UI) the arms' bodies.</summary>
-    private void UpdateArmBody() {
+    internal void UpdateArmBody() {
         PreparePlacedArms();
         var me = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;
         armBodiesWanted.Clear();
@@ -57,7 +59,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Before the first reach, leave room for the arms the hands will move later this frame.</summary>
-    private void MarkWaitingArms() {
+    internal void MarkWaitingArms() {
         if(holds.AnyHand && SelfActor() is { } me) Mark(me.Address, hands);
         foreach(var remote in pairs.All) {
             if(remote.Owner == 0 || remote.Hands[0] == null && remote.Hands[1] == null) continue;
@@ -95,31 +97,4 @@ public sealed partial class Plugin {
         if(resting == 0 && lineUps.Partner is var lining and not 0 && ObjectAlive(lining)) resting = lining;
         if(resting != 0 && resting != me) armBodiesWanted.Add((resting, true));
     }
-
-    /// <summary>A pair's hands are on something, or somebody's have hold of theirs.</summary>
-    private bool ArmsHolding(nint actor) => pairs.For(actor)?.Hands is { } theirs && (theirs[0] != null || theirs[1] != null) ||
-        holds.Partners.TryGetValue(actor, out var held) && (held[0] != null || held[1] != null);
-
-    /// <summary>Whether nothing else poses this arm: only then it's this one's to move.</summary>
-    private bool ArmFree(nint actor, int side) {
-        if(Client.IsGPosing || phoneBodies.InPhonePose(actor) || kissing.InPose(actor) || scene.InCarryPose(actor) || balloons.Dangles(actor) ||
-           signs.InSign(actor, side) || holds.Partners.TryGetValue(actor, out var held) && held[side] != null ||
-           leashArms.ArmBusy(actor, side)) return false;
-        if(SelfActor()?.Address == actor ? this.fight.Active || hands[side] != null : pairs.For(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
-        if(scene.Dps.Has(actor)) return false;
-        foreach(var t in toybox.Now) if(t.Actor == actor && t.Toy.Side == side) return false;
-        // (something in that hand, or it lies on a table, a wall: that's where it stays)
-        return propHands.RpArmWeight(actor, side) is not > 0 && (leans.ArmsOf(actor) >> side & 1) == 0;
-    }
-
-    /// <summary>Whether you may lean for a hand: as HandsTwist asks for it.</summary>
-    private bool ArmMayLean(nint actor) => config.GrabTwist && !scene.InCarryPose(actor) && !kissing.InPose(actor) &&
-        !(hands[0] is { Stroking: true, Releasing: false } || hands[1] is { Stroking: true, Releasing: false });
-
-    /// <summary>Whether this hold of yours may go by the grasp this frame: the settings, a stroking grip or fingering, nothing the
-    /// plain way alone knows. Settled false once it's been refused.</summary>
-    internal bool GraspFor(HandHold hold, nint actor, bool plainOnly, bool grip, bool fingering) =>
-        hold.Arm.Grasp != false && config.MeasuredSpots && !plainOnly && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
-        (hold.Releasing && hold.Arm.Grasp == true || grip && hold.Stroking && !hold.Finger && testToy.ShaftOf(hold.Actor) == null || fingering && hold.Grip.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.Grip.FingerWhich)) &&
-        actor == Objects.LocalPlayer?.Address && !LalaOnly(actor) && !LalaOnly(hold.Actor);
 }

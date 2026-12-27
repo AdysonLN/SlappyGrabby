@@ -7,22 +7,22 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace GrabbySlappy.Tests;
 
-/// <summary>The lists as source/Frame.cs makes them (MakeFrameLists), read from its text: the plugin can't run without the game.</summary>
+/// <summary>The lists as source/Frame.cs makes them (MakeFrameLists), and what runs them (Frames.cs), read from their text: the plugin can't run without the game.</summary>
 internal sealed class Order {
     internal sealed record Step(string Name, string Run, string? Failed);
     internal sealed record Steps_(string Name, bool Rests, IReadOnlyList<Step> Steps);
 
-    private readonly SyntaxNode root;
+    private readonly SyntaxNode[] roots;
     internal readonly IReadOnlyList<Steps_> Lists;
 
-    internal Order(string text) {
-        root = CSharpSyntaxTree.ParseText(text, new CSharpParseOptions(LanguageVersion.Preview)).GetRoot();
+    internal Order(params string[] texts) {
+        roots = texts.Select(text => CSharpSyntaxTree.ParseText(text, new CSharpParseOptions(LanguageVersion.Preview)).GetRoot()).ToArray();
         var made = Node("MakeFrameLists").DescendantNodes().OfType<ObjectCreationExpressionSyntax>().Single(o => o.Type.ToString() == "FrameLists");
         Lists = made.ArgumentList!.Arguments.Select(list => {
             var parts = ((InvocationExpressionSyntax)list.Expression).ArgumentList.Arguments;
             return new Steps_(list.NameColon!.Name.ToString(), parts[1].ToString() == "true", parts.Skip(2).Select(p => {
                 var step = ((BaseObjectCreationExpressionSyntax)p.Expression).ArgumentList!.Arguments;
-                var name = step[0].Expression is LiteralExpressionSyntax literal ? literal.Token.ValueText : Const(step[0].ToString());
+                var name = step[0].Expression is LiteralExpressionSyntax literal ? literal.Token.ValueText : Const(step[0].ToString().Split('.')[^1]);
                 return new Step(name, Plain(step[1]), step.Count > 2 ? Plain(step[2]) : null);
             }).ToList());
         }).ToList();
@@ -34,7 +34,7 @@ internal sealed class Order {
         foreach(var list in Lists) foreach(var step in list.Steps) yield return $"{list.Name} | {step.Name} | {step.Run}{(step.Failed == null ? "" : $" | {step.Failed}")}";
     }
 
-    internal string Const(string name) => root.DescendantNodes().OfType<VariableDeclaratorSyntax>().Single(v => v.Identifier.Text == name).Initializer!.Value is LiteralExpressionSyntax text
+    internal string Const(string name) => roots.SelectMany(r => r.DescendantNodes()).OfType<VariableDeclaratorSyntax>().Single(v => v.Identifier.Text == name).Initializer!.Value is LiteralExpressionSyntax text
         ? text.Token.ValueText : throw new InvalidOperationException($"{name} is no plain text");
 
     internal string Method(string name) => Plain(Node(name));
@@ -55,7 +55,7 @@ internal sealed class Order {
         return !block.Statements.TakeWhile(s => s != call).Any(s => s.DescendantNodesAndSelf().Any(n => n is ReturnStatementSyntax or ThrowStatementSyntax or ThrowExpressionSyntax));
     }
 
-    private MethodDeclarationSyntax Node(string name) => root.DescendantNodes().OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.Text == name);
+    private MethodDeclarationSyntax Node(string name) => roots.SelectMany(r => r.DescendantNodes()).OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.Text == name);
 
     // (without comments and line breaks)
     private static string Plain(SyntaxNode node) => string.Join(' ', node.DescendantTokens().Select(t => t.Text)).Replace(" ( ", "(").Replace("( ", "(").Replace(" )", ")").Replace(" . ", ".").Replace(" ;", ";").Replace(" ,", ",").Replace(" ?.", "?.");

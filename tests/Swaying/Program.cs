@@ -17,19 +17,21 @@ namespace GrabbySlappy.Tests;
 // up in tests/Leaning/Figure.cs.
 //   dotnet run            today's Debug build, against stance.txt and swaying.txt, which are from before they were classes of their own
 //   dotnet run -- write   writes both: only when a body's meant to stand otherwise
+//   dotnet run -- frames <dll> <file> [fps]   two builds bone by bone (Frames.cs)
 //   dotnet run -- show [<dll>]   the same (of another build), all bones to the bit: two builds that say the same pose the same
 internal static partial class Program {
     private static int failed;
     private static Headless h = null!;
     private static readonly IPlayerCharacter Me = Headless.Someone("Testa Probe", 0, default), Pal = Headless.Someone("Proba Secunda", 2, default);
     private static readonly Vector3 Here = new(10, 2, 5);
-    private const float Dt = 1 / 60f;
+    private static float Dt = 1 / 60f;
     private static int frame;
     private static double time;
 
     private static int Main(string[] args) {
         Headless.Load(args switch {
             ["show", var other] => other,
+            ["frames", var other, ..] => other,
             ["surfaces-before", var before, _, _] => before,
             _ => Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll")
         });
@@ -42,6 +44,7 @@ internal static partial class Program {
         Figure.Answers();
         if(args is ["surfaces-before", _, var recording, var fileBefore]) return RecordedSurfaces(recording, fileBefore, true);
         if(args is ["surfaces", var folder, var reference]) return RecordedSurfaces(folder, reference, false);
+        if(args is ["frames", _, var into, ..]) return Recorded(into, args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : 60);
         var show = args is ["show", ..];
         List<string> worked = new(), stood = new();
         Worked(worked);
@@ -259,7 +262,7 @@ internal static partial class Program {
         Headless.Dll.GetType("GrabbySlappy.Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
         one?.Stand();   // (null: the recorded animation is already on it)
         if(Own) h.Call("standing.Update");
-        h.Call("CrouchBeforeHands");
+        h.Call("crouchFrame.BeforeHands");
         h.Call("standing.PoseBeforeHands|TipsyBodies");
     }
     private static void After() => h.Call("standing.PoseLate|TipsyLate");

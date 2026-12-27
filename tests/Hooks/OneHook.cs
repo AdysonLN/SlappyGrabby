@@ -155,7 +155,7 @@ internal static class OneHook {
             GameHooks.GiveBackLeft();
             Check("the end of unloading: one that couldn't be given back is, and only it is named", threw && stuck.Last.Gone && Log.Errors.Count == 1 && Log.Errors[0].StartsWith("[hook] a test was still there"), string.Join(" / ", Log.Errors));
             GameHooks.GiveBackLeft();
-            Check("...then none is left", Log.Errors.Count == 1 && Interop.Made.OfType<Hook<Func<int>>>().All(h => h.Gone) && Interop.Made.OfType<Hook<Plugin.RenderDelegate>>().All(h => h.Gone));
+            Check("...then none is left", Log.Errors.Count == 1 && Interop.Made.OfType<Hook<Func<int>>>().All(h => h.Gone) && Interop.Made.OfType<Hook<RenderOrder.RenderDelegate>>().All(h => h.Gone));
         }
     }
 
@@ -178,10 +178,10 @@ internal static class OneHook {
         order.KeepRenderOrder(3600);
         Check("...found after an hour: on it", order.Hooked && Once() && ran == 1);
         order.KeepRenderOrder(3601);
-        Check("nobody's before us: left at one", Interop.On<Plugin.RenderDelegate>(0x1000).Count() == 1);
+        Check("nobody's before us: left at one", Interop.On<RenderOrder.RenderDelegate>(0x1000).Count() == 1);
         Behind();
         order.KeepRenderOrder(3602);
-        Check("Customize+ before us: another in front", Interop.On<Plugin.RenderDelegate>(0x1000).Count() == 2 && !order.CustomizeBeforeUs && Interop.Looked == 2);
+        Check("Customize+ before us: another in front", Interop.On<RenderOrder.RenderDelegate>(0x1000).Count() == 2 && !order.CustomizeBeforeUs && Interop.Looked == 2);
         Check("...ours is run once, and the game's own", Once() && ran == 1, $"{ran}, {Game.Ran}");
         Behind();
         Interop.Fails = "no room";
@@ -189,13 +189,13 @@ internal static class OneHook {
         Check("it can't be put on: still known that we're behind, ours still run", order.CustomizeBeforeUs && order.Hooked && Once() && ran == 1);
         Interop.Fails = null;
         order.KeepRenderOrder(3608);
-        Check("...later it can", !order.CustomizeBeforeUs && Interop.On<Plugin.RenderDelegate>(0x1000).Count() == 3);
+        Check("...later it can", !order.CustomizeBeforeUs && Interop.On<RenderOrder.RenderDelegate>(0x1000).Count() == 3);
         for(var i = 0; i < 20; i++) { Behind(); order.KeepRenderOrder(3700 + i); }
-        Check($"never more than {RenderOrder.RenderHooksMost}", Interop.On<Plugin.RenderDelegate>(0x1000).Count() == RenderOrder.RenderHooksMost);
+        Check($"never more than {RenderOrder.RenderHooksMost}", Interop.On<RenderOrder.RenderDelegate>(0x1000).Count() == RenderOrder.RenderHooksMost);
         Check("...and after the last it's still known that we're behind", order.CustomizeBeforeUs);
         Check("...ours is run once through all of them", Once() && ran == 1, $"{ran}, {Game.Ran}");
         order.UnhookRender();
-        Check("given back: all of them, and nobody's listened to", Interop.On<Plugin.RenderDelegate>(0x1000).All(h => h.Gone) && Interop.Listening == 0 && !order.Hooked);
+        Check("given back: all of them, and nobody's listened to", Interop.On<RenderOrder.RenderDelegate>(0x1000).All(h => h.Gone) && Interop.Listening == 0 && !order.Hooked);
         Check("...the game's own alone", Once() && ran == 0);
         order.UnhookRender();
     }

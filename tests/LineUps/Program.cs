@@ -165,7 +165,7 @@ internal static unsafe class Program {
     // ---- the plugin: what the frame and a stop run, by their names
 
     private static void Step(Headless h, string list, string name) {
-        var steps = Headless.Field(Headless.Field(h.Get("frameLists")!.GetType(), list)!.FieldType, "steps")!.GetValue(Headless.Field(h.Get("frameLists")!.GetType(), list)!.GetValue(h.Get("frameLists")))!;
+        var steps = Headless.Field(Headless.Field(h.Get("frames.frameLists")!.GetType(), list)!.FieldType, "steps")!.GetValue(Headless.Field(h.Get("frames.frameLists")!.GetType(), list)!.GetValue(h.Get("frames.frameLists")))!;
         var step = ((Array)steps).Cast<object>().Single(s => (string)Headless.Field(s.GetType(), "Name")!.GetValue(s)! == name);
         ((Action)Headless.Field(step.GetType(), "Run")!.GetValue(step)!)();
     }
