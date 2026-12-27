@@ -540,6 +540,7 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 | The ghost of a hand left its grip's width on the real hand of that side, and took it on from there | Both eased in the same fields | The ghost has a poser of its own | `839fd52a` | Test: HandSet |
 | Drunk and sat down, hips and legs could go back to where they were half way down | Bones were put back that nothing posed any more | Only what is posed is put back | `41c87743` | Test: Swaying |
 | Somebody drunk who was no pair any more went on swaying for as long as they stood there | Only pairs were counted down | Whoever isn't told of sobers up, but not in GPose | `77f807b7`, `136ea1ee` | Test: Swaying |
+| Drunk, you swayed and could pass out in another plugin's animation with a pair, so you no longer fitted each other | Neither asked whether another plugin lines them up | No sway, no jitters and no passing out till it's over | `a21d6486` | Test: Swaying, PassedOut. Found by reading |
 | Titles stopped for good after one failed send, until Honorific started again | One flag | Tried again after 5 s, then ever later | `cbb5e305` | Test: Statuses |
 | Another plugin's title with our words was taken off | Only the words were compared | All of it is | `b5e73e40` | Test: Statuses |
 | The toys' stop key did nothing while typing or with the plugin off | It went through the check for all keys | It asks for itself | `d9e257e6` | Test: ToyStrokes |
@@ -645,6 +646,7 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 91. **Touch is for hands only:** being hit by thrown items and 18+ fluids landing on you are permissions of their own, for everybody and for each pair. Both begin as Touch was (`a023c451`).
 92. **With 18+ options hidden,** a pair's request for an 18+ leash or to carry you upside down gets a no by itself too (`a023c451`).
 93. **A hand on a pair's hand** is only seen once they've said yes (`a023c451`).
+94. **Drunk in another plugin's shared animation,** you hold still and don't pass out till it's over. Passed out already, you get up as it begins (`a21d6486`).
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 
