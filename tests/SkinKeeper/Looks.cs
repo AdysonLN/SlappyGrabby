@@ -132,9 +132,13 @@ internal static class Looks {
         check("measurements off: copies go, the skin and its version stay", otherDraw.Copy == null &&
             otherDraw.Answer(null, false).State == Ape.OutfitState.Pending && otherDraw.Version == light.Version &&
             on.Answer(outfit, true).Equals(bound), null);
-        otherDraw.Failed("missing");
+        otherDraw.Failed("missing", 1000);
         check("the crowd hears the failure once and can ask again", otherDraw.Answer(null, false).Failure == "missing" &&
             otherDraw.Answer(null, false).State == Ape.OutfitState.Pending, null);
+        check("...the draw rests for fifteen seconds after it, its ghost's hand doesn't", otherDraw.Rests(1000) && otherDraw.Rests(15_999) &&
+            !otherDraw.Rests(16_000) && !otherDraw.Rests(1000, ghost: true) && !on.Rests(1000), null);
+        otherDraw.GhostFailed(20_000);
+        check("...nor does a failed hand keep its skin waiting", otherDraw.Rests(20_001, ghost: true) && !otherDraw.Rests(20_001), null);
         crowd.Forget(9);
         var replacement = crowd.Look(9, clothes);
         check("a replacement can't take the worker's answer even in identical clothes", crowd.ForCrowd(9, otherDraw) == default &&

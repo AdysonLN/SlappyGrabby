@@ -30,7 +30,7 @@ internal static unsafe partial class SkinLibrary {
     private const float SkinKeptWithin = 15f;      // (nobody's asked for it in a while: let go of, once they're further from the camera than this)
     private static readonly SkinKeeper<SkinCloud> skins = new(new() {
         Now = () => Environment.TickCount64, Ident = IdentAt, Number = Presence.Number, Worn = Worn, Near = who => Presence.Has(who) && !FarAway(who, SkinKeptWithin),
-        There = who => Presence.Has(who), First = who => heldBy(who) || who == YourBody(),
+        There = who => Presence.Has(who), First = who => heldBy(who) || who == YourBody(), Rests = Rests,
         Read = BeginReading, Upgrade = BeginGhost, Changed = SayWornChanged, Dropped = SayDropped,
     });
     private static readonly WornLooks looks = new(who => ObjectAt(who) == null ? 0 : SkinCapture.DrawSignature(who), () => Environment.TickCount64, Presence.Number);
@@ -43,7 +43,9 @@ internal static unsafe partial class SkinLibrary {
     }
 
     /// <summary>Whether that one's skin is being read right now, or waits for its turn: there's none till it's through.</summary>
-    internal static bool SkinBeingRead(nint actor) => skins.BeingRead(actor) || Skin(actor) == null && looks.Asked(actor);
+    internal static bool SkinBeingRead(nint actor) => skins.BeingRead(actor) || Skin(actor) == null && looks.Asked(actor) && !Rests(actor, false);
+
+    private static bool Rests(nint actor, bool ghost) => looks.Known(actor)?.Rests(Environment.TickCount64, ghost) == true;
 
     internal static int SkinCount => skins.Count;
 
@@ -101,7 +103,7 @@ internal static unsafe partial class SkinLibrary {
         }
 
         private static void BeginMeasures(nint actor, WornLooks.Generation draw) {
-            if(measuringOutfit != null || SkinBeingRead(actor) || !draw.Settled(Environment.TickCount64)) return;
+            if(measuringOutfit != null || SkinBeingRead(actor) || !draw.Settled(Environment.TickCount64) || draw.Rests(Environment.TickCount64)) return;
             var obj = ObjectAt(actor);
             if(obj == null) return;
             var snapshot = CopyDraw(actor, out var copyMs);
@@ -228,7 +230,10 @@ internal static unsafe partial class SkinLibrary {
                 skinJobs.Add(job);
                 return;
             }
-        } catch(Exception ex) { Log.Warning(ex, "[skin] couldn't start the ghost"); }
+        } catch(Exception ex) {
+            looks.Known(actor)?.GhostFailed(Environment.TickCount64);
+            Log.Warning(ex, "[skin] couldn't start the ghost");
+        }
         skins.FinishGhost(actor, ghost, null);
     }
 
@@ -263,6 +268,7 @@ internal static unsafe partial class SkinLibrary {
                 skinJobs.Insert(ahead, new(new(actor, cloud.Number, obj->ObjectIndex, (nint)obj->DrawObject, draw), snapshot, cloud, SkinCapture.Reader, copyMs));
             }
         } catch(Exception ex) {
+            looks.Known(actor)?.Failed(ex.Message, Environment.TickCount64);
             Log.Warning(ex, "Couldn't start reading the skin.");
             cloud.Note = "Couldn't start reading the skin.";
             skins.Finish(actor, cloud, true);

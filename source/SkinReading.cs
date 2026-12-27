@@ -256,7 +256,8 @@ internal static unsafe partial class SkinLibrary {
 
         internal void Failed(string? why = null) {
             step = ModPaths.Step.Gone;
-            if(why != null && ghost == null && looks.Current(draw.Actor, draw.Look)) draw.Look.Failed(why);
+            if(why == null || !looks.Current(draw.Actor, draw.Look)) return;
+            if(ghost == null) draw.Look.Failed(why, Environment.TickCount64); else draw.Look.GhostFailed(Environment.TickCount64);
         }
 
         internal void Discard() {

@@ -16,6 +16,7 @@ internal static class Program {
         internal readonly Dictionary<nint, (string Ident, string Worn)> People = new();
         internal readonly Dictionary<nint, uint> Numbers = new();   // (none: it can't be told whether it's another)
         internal readonly HashSet<nint> Far = new(), First = new();
+        internal readonly HashSet<(nint, bool)> Resting = new();    // (reading them, or their ghost's hand, just failed)
         internal readonly List<(nint Who, Skin Skin)> Reads = new();
         internal readonly List<(nint Who, SkinWorld<Skin>.Ghost Request)> Ghosts = new();
         internal readonly List<nint> Dropped = new(), Changed = new();
@@ -23,7 +24,8 @@ internal static class Program {
 
         internal World() => Keeper = new(new() {
             Now = () => Now, Ident = who => People[who].Ident, Number = who => Numbers.GetValueOrDefault(who), Worn = who => People[who].Worn, Near = who => People.ContainsKey(who) && !Far.Contains(who),
-            There = People.ContainsKey, First = First.Contains, Read = Resolved, Changed = (who, _, _) => Changed.Add(who), Dropped = Dropped.Add,
+            There = People.ContainsKey, First = First.Contains, Rests = (who, ghost) => Resting.Contains((who, ghost)),
+            Read = Resolved, Changed = (who, _, _) => Changed.Add(who), Dropped = Dropped.Add,
             Upgrade = (who, request) => Ghosts.Add((who, request)),
         });
 
@@ -62,6 +64,7 @@ internal static class Program {
         Finished();
         GhostHand();
         Turns();
+        Failed();
         Looks.Run(Check);
         Console.WriteLine(failed == 0 ? "all fine" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
@@ -307,6 +310,36 @@ internal static class Program {
         Check("a late ghost can't answer the next request even on the same skin and number",
             w.Reads.Count == 1 && w.Ghosts.Count == 2 && !w.EndGhost(0) && !plain.IncludeGhostHand &&
             w.EndGhost(1) && plain.IncludeGhostHand && plain.Attached == 1 && w.Keeper.Of(1) == plain);
+    }
+
+    /// <summary>A reading that threw does so again: told to rest, nothing's begun.</summary>
+    private static void Failed() {
+        var w = new World();
+        w.Come(1, "anna");
+        w.Keeper.Ask(1);
+        w.Resting.Add((1, false));
+        w.Keeper.Finish(1, w.Reads[0].Skin, false);
+        for(var i = 0; i < 100; i++) { w.Keeper.Ask(1); w.Keeper.Tidy(); }
+        Check("its reading failed: asked for a hundred times, not begun again", w.Reads.Count == 1 && !w.Keeper.BeingRead(1), w.Whose);
+        w.Resting.Clear();
+        w.Read(1);
+        Check("...till it has rested", w.Reads.Count == 2 && w.Keeper.Of(1) != null, w.Whose);
+
+        w.Keeper.Ask(1, true);
+        w.Resting.Add((1, true));
+        w.EndGhost(0, false);
+        for(var i = 0; i < 100; i++) w.Keeper.Ask(1, true);
+        Check("the ghost's hand failed: not begun again either, the skin stays", w.Ghosts.Count == 1 && w.Keeper.Of(1) != null, w.Ghosts.Count);
+        w.Resting.Clear();
+        w.Keeper.Ask(1, true);
+        Check("...till that has rested", w.Ghosts.Count == 2 && w.EndGhost(1), w.Ghosts.Count);
+
+        w = new World();
+        for(nint who = 1; who <= 3; who++) { w.Come(who, $"p{who}"); w.Keeper.Ask(who); }
+        w.Resting.Add((3, false));   // (measured meanwhile, and that failed)
+        w.End();
+        w.Keeper.Tidy();
+        Check("failed while it waited for its turn: gives it up", w.Whose == "1 2" && !w.Keeper.BeingRead(3), w.Whose);
     }
 
     private static void Turns() {

@@ -64,9 +64,11 @@ internal sealed class WornLooks {
 
     // Only the same draw can take a reading begun before. Even a change back gets a fresh turn.
     internal sealed class Generation(ulong signature, long turn, long since) {
+        internal const long RestMs = 15_000;   // (a reading that threw does it again: nothing's begun for that draw this long)
         private Files? revisions;
         private volatile bool replaced;
         private string? failure;
+        private long? failedAt, ghostFailedAt;
         internal Prepared? Copy { get; private set; }
         internal Ape.OutfitVersion Version { get; private set; } = new(signature, 0);
         internal string Worn { get; private set; } = signature == 0 ? string.Empty : $"{signature:x}/{turn}";
@@ -80,7 +82,9 @@ internal sealed class WornLooks {
         internal bool Settled(long now) => now - since >= 100;   // (as in Crowd: a redraw loads one piece at a time)
 
         internal void DropMeasures() { Copy = null; failure = null; }
-        internal void Failed(string reason) => failure = reason;
+        internal void Failed(string reason, long now) => (failure, failedAt) = (reason, now);
+        internal void GhostFailed(long now) => ghostFailedAt = now;
+        internal bool Rests(long now, bool ghost = false) => now - (ghost ? ghostFailedAt : failedAt) < RestMs;
 
         internal Ape.OutfitAnswer Answer(Ape.Outfit? skin, bool hits) {
             if(Changed) return Ape.OutfitAnswer.Pending;
@@ -108,6 +112,7 @@ internal sealed class WornLooks {
             }
             Copy = copy;
             failure = null;
+            failedAt = null;
             return true;
         }
     }
