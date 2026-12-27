@@ -8,12 +8,11 @@ namespace GrabbySlappy;
 
 /// <summary>One hand moved off where it comes: how far it's got, and its arm.</summary>
 internal sealed class PlacedHand {
-    internal HandPlace.Motion Arm { get; } = new(HandPlace.Searches);
+    internal ArmGuideDriver Arm { get; } = new(HandPlace.Guide);
     private Body? owner;
     private Rig? rig;
     private float side;
     private int seen = -100, advanced = -100;
-    private ArmGuideGoal last;
     public SignEditData Shown = SignEditData.None;   // (as it's got to; Elbow: the older pull, eased out once it's moved)
     public float Share, Body;                        // (how much the arm's from the table; how much the upper body helps)
     public int Frame = -100;
@@ -37,9 +36,9 @@ internal sealed class PlacedHand {
             Solved = false;
         }
         seen = renderFrame;
-        if(Solved && (advanced == renderFrame || !due || Arm.Settled && HandPlace.Motion.Same(goal, last))) return true;
-        if(!Arm.Step(goal, dt).Found) return false;
-        (last, advanced, Solved) = (goal, renderFrame, true);
+        if(Solved && (advanced == renderFrame || !due)) return true;
+        if(!HandPlace.Step(Arm, goal, dt).Found) return false;
+        (advanced, Solved) = (renderFrame, true);
         return true;
     }
 

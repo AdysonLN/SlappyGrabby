@@ -10,21 +10,18 @@ using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 namespace GrabbySlappy;
 
 // NPCs and pairs walking in place of the real ones, on your screen.
-internal sealed partial class Companions(OwnObjects ownObjects, Func<bool> throughTeleports, Func<nint, bool> localOne,
+internal sealed partial class Companions(OwnObjects ownObjects, Holds holds, Func<bool> throughTeleports, Func<nint, bool> localOne,
     Func<nint, bool> balloonFloatsOff, Companions.Callbacks lead) {
-    internal delegate bool HandOn(nint actor, out int side, out int zone);
-
     internal sealed class Callbacks {
         internal required Func<ushort> SelfSwim { get; init; }
         internal required Func<ushort, bool> MovementTimeline { get; init; }
-        internal required HandOn HeldByMe { get; init; }
         internal required Func<nint, (Vector3 At, float Facing, float Side, float Apart, bool Releasing)?> At { get; init; }
         internal required Action<nint, float> SetCopyLift { get; init; }
         internal required Action<nint, bool> ReleaseOriginal { get; init; }
         internal required Action<nint, nint, float?> LeadCopy { get; init; }
         internal required Action<nint, Vector3, float, (float Side, float Apart, int HandSide, int HandZone)> Arrived { get; init; }
         internal required Action<nint, nint> Moved { get; init; }
-        internal required Action<nint, bool> Gone { get; init; }
+        internal required Action<nint> Gone { get; init; }
     }
 
     internal void StopCopies() {
@@ -189,7 +186,7 @@ internal sealed partial class Companions(OwnObjects ownObjects, Func<bool> throu
         if(wasSwimming && !swimNow && !between)
             for(var i = npcClones.Count - 1; i >= 0; i--) {
                 var c = npcClones[i];
-                if(!c.MadeInWater || !c.Swapped || !CloneAlive(c) || !lead.HeldByMe(c.Clone, out var side, out var zone)) continue;
+                if(!c.MadeInWater || !c.Swapped || !CloneAlive(c) || !holds.HeldByMe(c.Clone, out var side, out var zone)) continue;
                 var trip = new Travel { Look = c.Look, HandSide = side, HandZone = zone, Side = 1, Apart = 0.7f, SettleTime = 0.05f };
                 if(lead.At(c.Clone) is { } going) { trip.Side = going.Side; trip.Apart = going.Apart; }
                 travelling.Add(trip);
@@ -203,7 +200,7 @@ internal sealed partial class Companions(OwnObjects ownObjects, Func<bool> throu
             var alive = CloneAlive(c);
             var leaving = between || !alive || c.Territory != Client.TerritoryType;
             // teleporting (or changing zone) with it by the hand: it comes along - made again on the other side
-            if(leaving && c.Swapped && throughTeleports() && lead.HeldByMe(c.Clone, out var holdSide, out var holdZone)) {
+            if(leaving && c.Swapped && throughTeleports() && holds.HeldByMe(c.Clone, out var holdSide, out var holdZone)) {
                 var trip = new Travel { Look = c.Look, HandSide = holdSide, HandZone = holdZone, Side = 1, Apart = 0.7f };
                 if(lead.At(c.Clone) is { } going) { trip.Side = going.Side; trip.Apart = going.Apart; }
                 travelling.Add(trip);
@@ -407,8 +404,11 @@ internal sealed partial class Companions(OwnObjects ownObjects, Func<bool> throu
         npcClones.Remove(c);
         var originalAlive = c.Original != 0 && OriginalAlive(c);
         var back = originalAlive && !dropHands;
-        if(back) lead.Moved(c.Clone, c.Original);
-        lead.Gone(c.Clone, !back);
+        if(back) lead.Moved(c.Clone, c.Original); else holds.DropCopy(c.Clone);
+        lead.Gone(c.Clone);
+        handBodies.Remove(c.Clone);
+        ForgetSkin(c.Clone);
+        Unfollow(c.Clone);
         ownObjects.LetGo(c.Own);
         if(c.Pair && originalAlive && c.Swapped) { ShowReal(c); NamePlates.RequestRedraw(); }
         else if(originalAlive && c.Swapped) ((GameObjectStruct*)c.Original)->EnableDraw();

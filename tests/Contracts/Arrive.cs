@@ -165,7 +165,7 @@ internal static class Arrive {
         (h["animPluginAt|animationSync.animPluginAt"], h["animMine|animationSync.animMine"]) = (Environment.TickCount64, Headless.New("AnimTold", ("To", new[] { Wire.PalUid })));
         h["animMineText|animationSync.animMineText"] = $"[[\"{Wire.PalUid}\"],77,\"Invented\",\"{string.Concat(Enumerable.Repeat(of, length))}\"]";
         h.Put("animNo|animationSync.animNo", new object[] { Wire.OtherUid, 78 }, 1L);
-        var text = Wire.Sent(h, "SendHands");
+        var text = Wire.Sent(h);
         return (text, Encoding.UTF8.GetByteCount(text), h);
     }
     private static HashSet<string> Words(string message) {
@@ -214,7 +214,7 @@ internal static class Arrive {
             Headless.Set(writes, "sentAt", DateTime.MinValue);
             Headless.Set(writes, "lookedAt", 0L);
             // (nothing new: not sent again)
-            Is(wrong, "far too much, again", Wire.Sent(too, "SendHands"), "");
+            Is(wrong, "far too much, again", Wire.Sent(too), "");
         }
         too["LoggingOn|loggingOn"] = false;
         Is(wrong, "times it's said", said.Count(l => l.Contains("too much at once") && l.Contains("the longest of the rest: anim,")), 1);
@@ -274,7 +274,7 @@ internal static class Arrive {
         var (_, _, h) = Sent(0);
         for(var i = 0; i < 700; i++) h.Put("handsDenied", $"INVENTED{i:0000}", DateTime.UtcNow.AddHours(1));
         foreach(var (name, value) in new (string, object)[] { ("sentAt", DateTime.MinValue), ("lookedAt", 0L), ("sent", "") }) Headless.Set(h.Its("stateOut"), name, value);
-        var sent = Wire.Sent(h, "SendHands");
+        var sent = Wire.Sent(h);
         if(sent.Length == 0) wrong.Add("nothing sent");
         else {
             if(Encoding.UTF8.GetByteCount(sent) > 7950) wrong.Add($"{Encoding.UTF8.GetByteCount(sent)} bytes");
@@ -504,7 +504,7 @@ internal static class Arrive {
             int Refused(int most) { for(var i = 0; i < most; i++) { claim((int)Of(item, "Touched")! + 1); if((string)Of(item, "From")! != "") return i; } return most; }
             Is(wrong, "refused three times", Refused(3), 3);
             var gone = remotes[Wire.PalUid];
-            h.Call("DropRemote", Wire.PalUid);
+            h.Call("remoteStates.Drop|DropRemote", Wire.PalUid);
             remotes[Wire.PalUid] = gone;
             Headless.Set(gone!, "Owner", pal.Address);   // (seen again)
             Is(wrong, "they left and are back: refused five times more, then it's theirs", Refused(20), 5);
@@ -591,7 +591,7 @@ internal static class Arrive {
             var spots = (HashSet<(string, int, bool)>)h.Get("dpsOnceFor")!;
             spots.Add((uid, 0, false));
             Headless.Answer("IClientState.IsLoggedIn", _ => true);
-            try { h.Call("DropRemote", uid); }
+            try { h.Call("remoteStates.Drop|DropRemote", uid); }
             finally { StandIn.Answers.TryRemove("IClientState.IsLoggedIn", out _); }
             h.Call("ReceiveState", uid, back, state.RootElement);
             var who = same ? "same character" : "another character";
@@ -697,7 +697,7 @@ internal static class Arrive {
         Is(wrong, "a blob cut short", Kept("Unreadable"), 9);
         Is(wrong, "last whole set still there", Kept("Done"), whole);
         Page(10, 0, 2, data);
-        h.Call("DropRemote", Wire.PalUid);
+        h.Call("remoteStates.Drop|DropRemote", Wire.PalUid);
         Page(10, 1, 2, data);
         Is(wrong, "pages across a reconnect", Kept("Done"), null);
         Is(wrong, "only the page since reconnecting", ((IDictionary)Kept("Got")!).Count, 1);
@@ -711,7 +711,7 @@ internal static class Arrive {
         var h = Wire.Start();
         var me = ((IGameObject)h.Call("SelfActor")!).Address;
         var pal = (nint)Of(((IDictionary)h.Get("remotes")!)[Wire.PalUid], "Owner")!;
-        var ident = (string)h.Call("MyIdent")!;
+        var ident = Headless.MyIdent();
         // (my pick is step 1, theirs step 2. Without times the steps add up)
         foreach(var (mine, theirs, side, facing) in new[] { (20, 10, 0, 3), (10, 20, 1, 4), (20, 20, 1, 4), (0, 0, 2, 5) }) {
             h.Put("holdPoses.myHoldPoses", pal, new object[] { 1, (double)mine });

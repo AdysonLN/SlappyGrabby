@@ -193,8 +193,8 @@ internal sealed partial class Arms {
         hand is { Releasing: true, Arm.Grasp: true } && (next != null || hand.Weight <= 0);
 
     /// <summary>A pair's hand DPS to be made from the grasp they told.</summary>
-    internal static bool GoesToldGrasp(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) {
-        if(afterKiss || hold.Arm.GraspTold is not { } told || hold.Slap || hold.Pat) return false;
+    internal static bool GoesToldGrasp(HandHold hold, nint actor, bool plainOnly, bool grip, bool fingering) {
+        if(plainOnly || hold.Arm.GraspTold is not { } told || hold.Slap || hold.Pat) return false;
         var taking = fingering || hold.Stroking && (told == ToldGrasp.Waiting || grip && !hold.Finger);
         return (hold.Arm.Grasp == true || !hold.Releasing && taking) && !LalaOnly(actor) && !LalaOnly(hold.Actor);
     }

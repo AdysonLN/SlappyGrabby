@@ -8,6 +8,9 @@ internal static class DuoRules
 {
     internal static long DuoNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     internal const int DuoStartDelay = 500;
+    internal static readonly string[] DuoNames = ["High Five", "Handshake", "Rock Paper Scissors", "Fist Bump",
+        "Pinky Promise", "Half Heart", "Double High Five", "Hand Kiss", "Secret Handshake",
+        "Thumb War", "Forehead Touch", "Pat-a-Cake", "Mirror"];
 
     // The host schedules Playing 500 ms after receiving Joined. That receipt
     // must fall between our reply and our first observation of Playing.

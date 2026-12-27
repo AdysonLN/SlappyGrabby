@@ -70,13 +70,13 @@ internal static class Program {
             var hand = Hold(Me.Address);
             var remote = Remote(h, Pal.Address, [hand, Hold(Me.Address, 1)], Line(Me.Address));
             Headless.Set(remote, "BoundActor", Pal.Address);
-            h.Call("UpdateRemotes");
+            h.Call("remoteHands.Update|UpdateRemotes");
             return ((IDictionary)h.Get("remotes")!)[Uid] == remote && (nint)Of(remote, "BoundActor")! == Pal.Address &&
                 Owner(remote) == 0 && Leashes(remote) == 0 && Hands(remote) is [null, null] && (bool)Of(hand, "Releasing")!;
         });
         Case("a pair dropped: a copy still using their settings sees no hands or leash", h => {
             var remote = Remote(h, Pal.Address, [Hold(Me.Address), null], Line(Me.Address));
-            h.Call("DropRemote", Uid);
+            h.Call("remoteStates.Drop|DropRemote", Uid);
             return Count(h, "remotes") == 0 && Owner(remote) == 0 && Leashes(remote) == 0 && Hands(remote) is [null, null];
         });
         Case("a pair gone who only held a leash: the leash and who held it dropped together", h => {
@@ -179,7 +179,7 @@ internal static class Program {
         Case("your leash hidden, its stand-in gone", h => {
             h.Put("standIns.ours", new object[] { Me.Address, 0 }, Headless.New("StandIns+StandIn", ("Address", Gone), ("Stage", 2)));
             h.Call("leashes.HideMyLeashNow");
-            h.Call("SayCumActors");
+            h.Call("shots.SayActors", h.Get("propModels"));
             return true;
         });
         Case("a chain swap by a copy that's gone: your hand stays where it is", h => {
@@ -333,7 +333,7 @@ internal static class Program {
             var ident = (string)h.Call("IdentOf", Me.Address)!;
             for(var i = 0; all.Count < 400; i++) all[(nint)(0x100 + i)] = Activator.CreateInstance(all.GetType().GetGenericArguments()[1]);
             h.Call("RefreshIdents");
-            return all.Count == 2 && all.Contains(Me.Address) && ident.Length == 24 && ident == (string)h.Call("MyIdent")! && ident == (string)h.Call("IdentOf", Me.Address)!;
+            return all.Count == 2 && all.Contains(Me.Address) && ident.Length == 24 && ident == Headless.MyIdent() && ident == (string)h.Call("IdentOf", Me.Address)!;
         });
 
         // ---- what's kept by their address (source/ByAddress.cs): every field of the plugin's own, but those in tests/Structure/byaddress.txt

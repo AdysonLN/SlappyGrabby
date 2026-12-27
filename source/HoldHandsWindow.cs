@@ -107,7 +107,7 @@ internal sealed partial class Leading {
 
 internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey, HoldPoses holdPoses, Leading leading,
     Leading.People partners, Companions companions, Names names, Dictionary<string, RemotePlayer> remotes,
-    Dictionary<string, nint> byIdent, Func<RemotePlayer, bool> handsAgreed, Action<nint> releaseHandsOn,
+    Dictionary<string, nint> byIdent, Func<RemotePlayer, bool> handsAgreed,
     HandGrips handGrips) {
     private Holds.Slots hands => holds.ActingNow.Hands;
 
@@ -248,7 +248,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
     internal void LetGo(int side, nint who, nint other) {
         if(hands[side] is { } h && Holds.OnTheirHand(h, who)) h.LetGo(HandRelease.HandsParted);
         else if(holds.Parked[side]?.Actor == who) holds.ForgetParked(side);
-        else releaseHandsOn(who);
+        else holdHandsKey.LetGoOf(who);
         if(other == 0 || other == who) holdHandsKey.Off();
     }
 

@@ -121,12 +121,12 @@ internal static class Wire {
         });
         yield return ("caffeine", h => Headless.Set(h.Get("tipsiness.caffeine|caffeine")!, "blood", 400f));
         yield return ("passedout", h => Headless.Set(h.Its("passedOut"), "mine|outMine", Headless.New("OutBody", ("Stage", 2), ("Way", 1), ("Mirror", true), ("Shift", new Vector2(0, .25f)))));
-        for(var sign = 1; sign <= 8; sign += 4) { var n = sign; yield return ("phone.sign" + n, h => (h["phoneUp"], h["phoneCam"], h["mySign"], h["heldFaces.myFace|myFace"], h["heldFaces.myFacePlays|myFacePlays"]) = (true, 0, n, 604, 2)); }
-        yield return ("phone.selfie", h => { (h["phoneUp"], h["phoneCam"], h["PhoneSize"], h["PhoneRightHand"]) = (true, 0, 1.2f, true); Nudge(h.Settings, "PhoneSeen"); });
-        yield return ("phone.stick", h => (h["phoneUp"], h["phoneCam"], h["PhoneStick"], h["PhoneFlipCamera"], h["myPhoneFaces"]) = (true, 0, true, true, new Vector3(0, .1f, -1)));
-        yield return ("phone.film", h => (h["phoneUp"], h["phoneCam"]) = (true, 1));
-        yield return ("phone.me", h => { (h["phoneUp"], h["phoneCam"]) = (true, 2); Nudge(h.Settings, "PhoneMe"); });
-        yield return ("phone.remote", h => (h["phoneUp"], h["phoneCam"], h["remotePhoneOut"]) = (true, 2, true));
+        for(var sign = 1; sign <= 8; sign += 4) { var n = sign; yield return ("phone.sign" + n, h => (h["phoneUse"], h["phoneCam"], h["mySign"], h["heldFaces.myFace|myFace"], h["heldFaces.myFacePlays|myFacePlays"]) = ("Mine", 0, n, 604, 2)); }
+        yield return ("phone.selfie", h => { (h["phoneUse"], h["phoneCam"], h["PhoneSize"], h["PhoneRightHand"]) = ("Mine", 0, 1.2f, true); Nudge(h.Settings, "PhoneSeen"); });
+        yield return ("phone.stick", h => (h["phoneUse"], h["phoneCam"], h["PhoneStick"], h["PhoneFlipCamera"], h["myPhoneFaces"]) = ("Mine", 0, true, true, new Vector3(0, .1f, -1)));
+        yield return ("phone.film", h => (h["phoneUse"], h["phoneCam"]) = ("Mine", 1));
+        yield return ("phone.me", h => { (h["phoneUse"], h["phoneCam"]) = ("Mine", 2); Nudge(h.Settings, "PhoneMe"); });
+        yield return ("phone.remote", h => (h["phoneUse"], h["phoneCam"]) = ("Remote", 2));
         yield return ("fight", h => {
             var me = h.Get("fightMe")!;
             foreach(var (name, value) in new (string, object)[] { ("Hp", 61), ("AttackKind", 2), ("Block", true), ("Down", true), ("DownPose", 1), ("DownMirror", true) }) Headless.Set(me, name, value);
@@ -356,7 +356,7 @@ internal static class Wire {
             Answer("Once");
             if(kind == upsideDown) Answer("Once", 0);
             Frame("asked again", kind);
-            h.Call("DropRemote", PalUid);
+            h.Call("remoteStates.Drop|DropRemote", PalUid);
             Frame("gone");
             if(h.Call("CarryAccepted", PalUid) is true) wrong.Add($"carry {kind}: once kept after they left");
         }
@@ -370,7 +370,7 @@ internal static class Wire {
             var h = Start();
             try {
                 put(h);
-                var text = Sent(h, "SendHands");
+                var text = Sent(h);
                 Writers.Heard(h);
                 using var message = JsonDocument.Parse(text);
                 // (moments, by their clocks: that they're there)
@@ -388,10 +388,12 @@ internal static class Wire {
         return said;
     }
 
-    /// <summary>What's put in the way to the server by that.</summary>
-    public static string Sent(Headless h, string by) {
+    /// <summary>What's put in the way to the server by that (null: your state).</summary>
+    public static string Sent(Headless h, string? by = null) {
         (h["sync"], h["syncUid"]) = (Headless.New("SyncClient"), "TESTASELF4");
-        h.Call(by);
+        if(by != null) h.Call(by);
+        else if(h.Its("serverLink").GetType().GetMethod("SendState", Headless.Any) != null) h.Call("serverLink.SendState", h.Get(Headless.OwnHands));
+        else h.Call("SendHands");
         return string.Join('\n', (IEnumerable<string>)Headless.Field(h.Get("sync")!.GetType(), "outbox")!.GetValue(h.Get("sync"))!);
     }
 

@@ -248,9 +248,9 @@ internal sealed partial class Arms {
         // (passed out: a hand on them stays as it is, but not on a breast or the butt)
         !(LalaGuard(hold.Actor) && hold.Arm.Told is { Cloud: { } skin, Vertex: >= 0 } told && told.Vertex < skin.Vertices.Count && ZoneDef.GlidesOver(skin.Vertices[told.Vertex].Kind));
 
-    internal static bool ToldArmFor(HandHold hold, nint actor, bool local, bool afterKiss) {
+    internal static bool ToldArmFor(HandHold hold, nint actor, bool local, bool plainOnly) {
         if(local) return false;
-        var goes = !afterKiss && GoesTold(hold, actor);
+        var goes = !plainOnly && GoesTold(hold, actor);
         if(!goes && hold.Arm.NewArm == true) hold.Arm.NewArm = null;
         return goes;
     }

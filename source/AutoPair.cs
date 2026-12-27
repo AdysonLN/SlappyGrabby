@@ -139,7 +139,7 @@ internal sealed partial class PairRoster {
     /// <summary>Whose sounds a character's are, as the pairs' sound settings know them: a direct pair by their code, an auto pair by their character.
     /// Null: no pair's. No key: a pair who may send nothing (any more), or whose character isn't known.</summary>
     internal (string Key, bool Direct)? SenderOf(nint actor) {
-        if(RemoteFor(actor) is not { } remote) return null;
+        if(pairs.For(actor) is not { } remote) return null;
         return AccessOf(remote.Uid) switch {
             PairAccess.Direct => (remote.Uid, true),
             PairAccess.Auto when syncPeers.TryGetValue(remote.Uid, out var peer) => (peer.Ident, false),

@@ -216,6 +216,12 @@ internal sealed partial class Signs {
 
     internal bool HasSignArm(nint who, int side) => signArms.ContainsKey((who, side));
 
+    /// <summary>A hand of theirs, by side, that's making a sign or holds on to something.</summary>
+    internal bool[] HandsBusy(nint actor) {
+        var held = (SelfActor()?.Address ?? 0) == actor ? holds.ActingNow.Hands : RemoteFor(actor)?.Hands;
+        return [HasSignArm(actor, 0) || held?[0] != null, HasSignArm(actor, 1) || held?[1] != null];
+    }
+
     // The phone's old signs reserve both arms until they're all the way down.
     internal bool InSign(nint who, int side) => signWeight.ContainsKey(who) || HasSignArm(who, side);
 
@@ -298,9 +304,7 @@ internal sealed partial class Signs {
 }
 
 internal sealed class SignsWindow(Signs signs, SignSelection selection, PairEmotes pairEmotes, Settings mainConfig, Func<float, bool> emoteSwitch,
-    Func<bool> IsDev, Action Save, SignsWindow.Bar bar, SignEdits edits) : CharacterListWindow("Signs###GrabbySlappySigns") {
-    internal sealed record Bar(Func<bool> Dragging, Func<string, bool> Source);
-
+    Func<bool> IsDev, Action Save, QuickBar quickBar, SignEdits edits) : CharacterListWindow("Signs###GrabbySlappySigns") {
     private bool pairs;
     private string gestureSearch = string.Empty, pairSearch = string.Empty;
 
@@ -393,9 +397,9 @@ internal sealed class SignsWindow(Signs signs, SignSelection selection, PairEmot
                 var devOnly = DevOnlySign(sign);
                 var accent = devOnly ? new Vector4(1, .4f, .4f, 1) : Look.PanelAccent;
                 if(Look.ActionButton("##gesture" + i, SignIcon(sign), GestureNames[i], size, picked, accent,
-                    devOnly ? Vector4.Lerp(Look.ActionBackground, accent, .42f) : Look.PanelSelection) && !bar.Dragging())
+                    devOnly ? Vector4.Lerp(Look.ActionBackground, accent, .42f) : Look.PanelSelection) && !quickBar.Dragging)
                     kind = picked ? Gesture.None : sign;
-                bar.Source("sign:" + sign);
+                quickBar.DragFrom("sign:" + sign);
                 Look.PanelOutline(picked);
                 if(ImGui.IsItemHovered()) PluginTip.Show(GestureNames[i], sign switch {
                     Gesture.InAndOut => "Both hands. The right index slides through a loop on the left.",

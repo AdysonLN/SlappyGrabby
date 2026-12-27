@@ -1075,7 +1075,7 @@ Suites `tests/Fluids` (`VoiceCases.cs`, on the built plugin) and `tests/Sound` (
 - **What a voice goes by is one value**, `Voices.Person`: left alone or not, a hand's strokes a minute, the pace of a climax of their own, how long till they come. `UpdateMoans` in `Plugin.cs` makes it once a frame for everybody who is in something. A new reason to moan is a line there.
 - **Told to `Voices`**: `Impact`, `Peak`, `Pace` and `Unpace` for the climax sequence. Asked: `Activity`, for the faces; `MaleOf`. It tells the faces by two functions, `faces.Impact` and `faces.Heard` (5.43).
 - **Told to `DpsSounds`**: `Thrust` by the bend, `Stroke` and `Finger` by the hands, `Throbs` and `Beat` by two steps of the frame. All of it is on the game's thread.
-- **`Tally` counts, others write.** `WriteCounts` in `Interaction.cs` takes all that waits. While a DPS goes on that is every half minute, and the half minute starts anew with every writing, whatever caused it.
+- **`Tally` counts, others write.** `StatCounts.Write` takes all that waits. While a DPS goes on that is every half minute, and the half minute starts anew with every writing, whatever caused it.
 - What sounds are in is still in `Sounds` (5.15): whose are heard, how loud, from where.
 - `Voices` and `Plaps` ask `ActorSettings` (5.63), and read what a pair sent from `RemotePlayer`, which is in their own layer since `842d23c3`.
 - The strokes a minute come from `HandDps` (`StrokeRate`), whose fingers are really in from `scene.Strokes.FingersIn`. Who is coming is `Climaxes`' (5.86).
@@ -1112,7 +1112,7 @@ Suite `tests/PropModels`. Commits `8ddbee0d` (the test, before), `dd37b9f5`, `44
 - **A `Posable` is for the moment it's asked for.** Don't keep it. `There` first. `Place` puts it somewhere, and hides a stand-in that is still there beside a weapon. `Posed` says it was put somewhere in this frame: a loose model nobody put anywhere isn't shown at the frame's end.
 - **The pack:** `Ready()` begins the reading and is true once it's done. What went wrong is `Problem`, and it's tried again after 30 s.
 - `SkinTuned(skin)` when a leash skin's settings have changed: what is drawn with it is made anew.
-- **`source/Forward/PropModels.cs`** has `WantLeashActor` and `LeashActorOf` for the phone, the leash, toys and liquids while they are parts of `Plugin`. New code asks `propModels`. Planned: gone with the last of them, 6.4q.
+- **Whoever draws something is handed `PropModels` itself** (6.4q): the phone, the leash, toys and liquids too. It is made early in `Plugin`'s constructor, before the first of them.
 - `PropModels` is also where a loose model or a stand-in is chosen: `Show`, `Checked`, `Hide`. `LooseLooks` asks `StandInLooks` for the leash's files.
 - **Still in `Plugin`:** a plain model's look (`RpBaking.cs`), handed to `PropPack`.
 - **Plain models** (`2e9a3167`, `dc53e01b`; `/slappy prop test plain`, for developers, off until asked for). A prop that only stands there is drawn after 3 s with a copy of itself on one bone, and put where it is once. `rpBakedModels` has the ones the game has loaded, from `LooseModels`' arrival to its end; whoever poses a model by its bones asks `RpIsPlain` first. A look that fails is tried again by itself, ever later, and after two failed loads with the usual skeleton; the prop shows its own model meanwhile. The files are deleted a minute after nobody wants them, also with no prop left.
@@ -1124,6 +1124,7 @@ Suite `tests/ElbowDrag`. Commits `7b5463d6` (move), `434621c0`, `ac2c6cd8`. Not 
 `ElbowPulls` (`ElbowPulls.cs`) turns an elbow, or any spot of the forearm, round the line from the shoulder to the hand, so that it is under the mouse. `Plugin` has two: `elbowPulls` (`ElbowHandle.cs`: signs, toys, props, an idle arm, a leaning hand, a knee) and `holdElbowPulls` (`HoldElbow.cs`: a hand on skin). Beside it `ArmJoints`, an arm as posed, with how far its elbow is swung and how far it could be.
 
 - **It keeps the angle that was asked for.** The arm as drawn comes later. What is still to go must not be measured from that one, or it is asked for twice.
+- `Pulled` takes the matrix from the model to the picture and the picture's size, and asks APE for the angle (5.109).
 - `Take` as the button goes down. Then in each frame: `Goes(moved)` says whether there is anything to do, also with the mouse at rest while it is on its way over; `Pulled` gives the angle; `Kept(angle)` says how far the arm really went, if it couldn't go all the way.
 - **Limits** come with `ArmJoints.Room`. Null: it goes all the way round. A hand leaning on something and a knee have none.
 - **On to a spot much nearer to the mouse,** by 32 pixels times the UI's size, further round: by time, not in one go, and through where the arm can go, even if that is the long way. It keeps to the way round it has begun.
@@ -1156,7 +1157,7 @@ Suite `tests/PassedOut`. Commits `eebcaabb` (the test, before), `43943868`, `cd6
 
 - **`PassedOut.Is(who)` and `PassedOut.Me`** are static and may be asked on any thread: both are read from one object that is never changed, only replaced. `LalaGuard` asks them, `LalaOnly` doesn't, so an arm isn't placed otherwise because somebody passes out.
 - **`Clear` empties that too.** It runs when the plugin is turned off, at a logout, at unloading and when the step fails; else hands, kisses and DPS stay refused.
-- **What ends as you go down** is a list, `EndsPassedOut` in `Watchers.cs`, apart from who lets go when everything is let go of (`LetGoOfAll`: `letGo.Add` in `Plugin`'s constructor, in the order it runs). Each row is guarded by itself and logs `[out] ... couldn't be ended`. Something new that goes on with you gets a row there. Planned: 4.6 and 6.6 put their own methods in.
+- **What ends as you go down** is a list, given where `passedOut` is made in `Plugin.cs`, apart from who lets go when everything is let go of (`LetGoOfAll`: `letGo.Add` in `Plugin`'s constructor, in the order it runs). Each row is guarded by itself and logs `[out] ... couldn't be ended`. Something new that goes on with you gets a row there. Planned: 4.6 and 6.6 put their own methods in.
 - **The body is posed with its own scratch,** no longer the kiss's.
 - **Keys:** a movement key is kept from the game while you're out, unless Alt, Ctrl or Shift is held; Space always is (`Stops`). `WalkDetour` stops the walking either way. The fight has its own rule (`FightKeysTick`).
 - For what draws a face, a swaying body or the screen: `Lids(who)` (null: not out), `Wave(who)`, `Screen`. Planned: 6.4g asks them.
@@ -1616,7 +1617,7 @@ Steps 6.4i and 6.4j, with the refused claim (U9). Commits `c9567e76` to `8ca1c5b
 - **What is in your hand stays there** unless it is held out to that pair, or **Pairs can light and pour for me** is on (`RpKeepInHand`, `RpSharing.cs`). A higher count from anybody else is refused, and yours goes above it, so that every screen leaves it with you. Equal counts, both at once: the host decides, as for all that is shared.
 - **Whom you took something from may refuse in turn.** `RpItem.StillSay` has the pairs that said it was theirs as you took it. Their higher count stands until they have let go of it. Without this two plugins would raise their counts against each other for ever.
 - **A resting body that moves by less than a millimetre is the same body.** Another race, another number of bones or more than that, and both hands put down what they hold and are measured anew. The log has all four values before and after.
-- **Still `Plugin`'s:** putting down and where (planned: 6.4o), the menus in `RpMake.cs` (6.4p), throwing (6.4r), what leaning asks (6.4n) and the holds of their own, like dumbbells and bags (6.4u). They are handed in as functions, in `PropsMade.cs`.
+- **Still `Plugin`'s:** a prop put where the grab key points (`RpPlaceByGrab`) and whether a hand is on someone (`RpStowed`), both in `RpAtTheBar.cs`, and the phone in a hand (`RpPhone.cs`). What stands on the ground, what is thrown and the windows have classes of their own (6.4o, p, r, s): `PlacedProps`, `PropHandles`, `PropGhost`, `Throwing`, `Tumbling`, `BallGame`, `Wrecks`, `PropsWindow`, `PropBubbles`, `PropMenus`.
 
 ### 5.70 Carrying and CarryPoser
 
@@ -2157,7 +2158,7 @@ Step 6.9a, and `Interaction.cs` split. Commits `44d24d9d` to `6c6ec2e4`. Suites:
 | `SlapImpacts` | `SlapImpacts.cs` | What a slap does as it lands |
 | `GrabMath` | `GrabMath.cs` | Sums about a grab |
 
-`Interaction.cs` keeps what is `Plugin`'s own: whether anything may be grabbed (`GrabAllowed`), in a duty or not, the keys, the counts. `BreastGrips` is gone: `Tits`, `GrabTits` and hand holding take `HandGrips` and `HandGrabs`.
+`Interaction.cs` is a class of its own since (5.111). `BreastGrips` is gone: `Tits`, `GrabTits` and hand holding take `HandGrips` and `HandGrabs`.
 
 - **The ghost and the real grab are planned by the same method,** `HandPlans.TryPlanHands`. What the ghost shows is what the click does. A new condition goes in there, not beside it.
 - **The hand lock is changed through `HandModes` only.** `ToggleLock` is the key and the status bar, `Unlock` lets everything go, `SetLock` is for GPose, which lets go of nothing. A press in combat counts as used up: the key has to come up first.
@@ -2254,14 +2255,14 @@ Step 7.3j. Commits up to `47324a1f`. Suites: `Contracts` (the tiles against the 
 |---|---|---|
 | `SettingsWindow` | `SettingsWindow.cs` | The window itself: its size, position and title |
 | `MainPanel` | same | The sections and their layout. Draws, decides nothing about a feature |
-| `MainTiles` (`mainTiles`) | same | One table of every tile: its icon, text, key, command and what it does. The Quick Bar reads the same one |
+| `MainTiles` | same | One table of every tile: its icon, text, key, command and what it does. The Quick Bar reads the same one |
 | `RightNow` | same | What goes on right now, a row for each, and how each is ended |
 | `InteractionStop` (`interactionStop`) | same | STOP ALL, for the button, the key and the command |
 | `KeyBindings` | same | A key shown, set and cleared in a window |
 | `DpsPanel`, `DpsButtons` | `DpsPanel.cs` | The DPS row and panel. The buttons are shared with the toy window, the hearts and the intro |
 
 - **A new tile** is one row in `MainTiles`. The Quick Bar has it at once.
-- **A new thing that can go on** gets a row in `RightNow` and an entry in `LetGoOfAll` (5.103), so STOP ALL ends it.
+- **A new thing that can go on** gets a row in `RightNow` and an entry in `LetGoOfAll` (5.102), so STOP ALL ends it.
 
 ### 5.107 Chains that swing: simulation here, geometry in APE
 
@@ -2277,6 +2278,135 @@ Solvers' lane S24. Commits `38793814`, `4953e591`. Suites: `Skeleton` (`Chains.c
 | Pushed out of balls, legs and skin | `Clearance.Separate` with `Sweep`s |
 
 `TailFit` keeps its own weighting of the rings round a tail: APE's `Ring` needs six samples and weights them by their square, a tail often has fewer.
+
+### 5.108 Strokes, a shaft's bend and the chest: goals here, sums in APE
+
+Solvers' lanes S21 and S17. Commits up to `3eca0dca`. Suites: `DpsBend` (`DrivenChains.cs`, `Chest.cs`: old sums against new), `ShaftsDrawn`, `HandDps`, `OwnClimax`, `Crouching`. Not tried in the game.
+
+| Asked | By | APE |
+|---|---|---|
+| How far the grips lift the shaft | `StrokeFollow` | `PinSolver.FitAxis` |
+| A shaft bent along a line with rounded corners | `ShaftPath` | `PinSolver.FollowPath`, `PathPoint` |
+| The wrist following a pulse, a breast held | `StrokeFollow`, `Tits` | `ArmPlacer.ReachPalm` |
+| What Customize+ changed, applied and undone | `ShaftAfter` | `MotionMath` |
+| How low to crouch for a drop | `Tits` | `BodyReach.LevelForDrop` |
+
+- **Whoever wrote an arm this frame moves it again.** A measured grip still counts for the lift, but its arm is the grasp driver's (`Grip.ByGrasp`). Two writers on one arm bent it twice.
+- Which bits of skin count as a breast's middle stays here: it picks among measured points, APE only does the sums.
+
+### 5.109 Slaps, blows, shared hands and dragged elbows
+
+Solvers' lanes S20, S22, S23. Commits `5c851eb1`, `0385e2c4`, `383f62c9`. Suites: `Impact` (new: 1,200 slaps, blows and 40,000 shared spots, old sums against new), `ElbowDrag`, `SlapQueue`, `Sparring`, `HandSet`. Not tried in the game.
+
+- **A slap** (`SlapSwing`): times and amounts are here, the joints are `ArmPlacer.Strike` once and `StrikeMoves` each frame. `Before().Travel` counts in seconds of each joint's speed at the hit, not in radians.
+- **Two hands that meet** (`HoldPoses.Meet`, `HandHolding`, the kiss): `BodyReach.SharedPoint`. `ordered: false` when both people must work out the same spot by themselves. `ordered: true` ends within the second one's reach.
+- **A dragged elbow** (`ElbowPulls`): `ElbowSolver.Projected` finds the angle. It gets the matrix from the model to the picture and the picture's size. Keep the angle that was asked for. Reading it back from the drawn elbow makes it creep.
+
+### 5.110 The phone
+
+Steps 6.6j, 6.6k and 6.1l. Commits up to `873418e2`. Suites: `PhoneCamera`, `PhoneCrowd`, `HandSet`, `Swaying`, `SupportLog`, `Fluids`. Not tried in the game.
+
+| Class | What |
+|---|---|
+| `Phone` (`phone`) | Whether it's out, its mode, whose hand has it, what pairs are told |
+| `PhoneCamera` | The only one that writes to the game's camera for it, and the limits it gives back |
+| `PhoneBodies`, `PhoneHolder` | What each holder's body keeps from frame to frame |
+| `PhonePoser` | Arm, stick, chest, head, legs. The legs are APE's `BodyReach` |
+| `PhoneToolbar` | Draws |
+| `Doings`, `SupportSessions` | What went on, for the support log; its files and header |
+
+- **Ask for a mode with `WishMode`.** The camera's update applies it, so that arm and picture change in the same frame.
+- **What is kept per holder goes into `PhoneHolder`** and goes with it. Ten maps by address were that before, and some outlived the phone.
+- The toy remote puts away only the phone it took out itself (`PutRemoteAway`).
+- Whoever is made after the phone gets `Phone`, not functions.
+
+### 5.111 What was left over in Plugin, first part
+
+Step 7.4b. Commits `67613ed6` to `420b92be`. Suites: `Contracts`, `FrameSteps`, `StopAll`, `PairEmotes`, `Movement`, `ToysOnBodies`, `HandSet`. Not tried in the game.
+
+| Class | What |
+|---|---|
+| `FaceReasons`, `IdleWearers` | What each face goes by; who may wear an idle face, and which |
+| `IdleFaceWindow` | The Face window |
+| `ArmsHeldBack` | Puts an arm past its limits back. The limits and the sum are APE's `JointLimits` |
+| `Interaction` | The grab keys and the mouse, frame by frame |
+| `PairEmotes`, `ToysOnBodies` | As before, asking their owners directly |
+| `StatCounts` | The statistics: counted, reset, read, written |
+| `Whereabouts`, static | On duty, in PvP, in a cutscene, the world loaded |
+| `BodyCommands`, `NamedCommands` | Typed commands about your body; those that take a name |
+| `HandSpares` | Lists and sets lent to the hand posers for a moment. Given back with `Back`, which empties them |
+
+- **A new count** is an `int` in `Settings` whose name begins with `Stat`, raised with `statCounts.Count(ref ...)`. Writing and resetting find it by that name.
+- **Something that must follow an NPC onto its copy** goes into the `Moved` lambda handed to `Companions` in `Plugin.cs`.
+- **A new command:** about the body in `BodyCommands`, one that takes a name in `NamedCommands`, one of a feature in that feature.
+- **How far an elbow or shoulder goes** is changed in APE. `ArmsHeldBack.Room` is only how far past that an arm may be before it is held back.
+
+### 5.112 Dev, tuning, intro and statistics
+
+Step 7.3k. Commits `1c3a552b` to `9a41e5af`. Suites: `Contracts`, `PluginStarts`, `FrameSteps`. Not tried in the game.
+
+| Class | What |
+|---|---|
+| `DevKey` | Whether the dev key is in, whether tuning is allowed. Asked here, never of `Plugin` |
+| `DevWindow`, `DevPanel` | The window; its tabs |
+| `PhoneDevPage`, `SignsDevPage`, `TestCopyPage`, `LeashDevPage` | One feature's tab, in `<Feature>Dev.cs` beside the feature |
+| `TuningWindow`, `HandTuning` | A part's numbers; the hands' test mode |
+| `IntroWindow`, `StatsWindow` | As before, with the classes they use |
+
+- **A feature's dev tab** is a class in `<Feature>Dev.cs` that is given what it uses, and one line in `DevPanel`. No feature opens a field for the dev window.
+- **A new number of a part** is a row in `ZoneNumber.All` (`Physics.cs`). The tuning window draws it by itself.
+
+### 5.113 Props put down, thrown and played with, their window and bubbles
+
+Steps 6.4o, 6.4p, 6.4r, 6.4s and 6.4q as far as it needs no game. Commits up to `5adc7eef`. Suites: `Props`, `PropTake`, `PropModels`, `Tumble`, `Garbage` (a scene with eight props). Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `PlacedProps` | `RpPlaced.cs` | What stands somewhere: putting down, moving, picking up, who is how near |
+| `PropGhost` | `RpGhost.cs` | The preview while placing |
+| `PropHandles` | `RpGhost.cs` and others | The handles on a prop in the hand |
+| `Throwing`, `PropFlights` | `RpThrow.cs`, `RpTossing.cs`, `RpTumble.cs` | Aim, throw, flight, fall. What a flight remembers is kept here, not on the prop |
+| `TumbleMap` | `RpTumble.cs` | Floors and walls for a flight |
+| `BallGame` | `RpBallGame.cs` | Baskets, darts, dribbling, who scored: one record per flight |
+| `PropsWindow`, `PropBubbles` | `RpWindow.cs`, `PropBubble.cs` | The window; the menus over a prop |
+| `PropGround` | `RpMore.cs` | What is under a prop |
+
+- **Who may be hit** is asked of `Consents` (`MayHit`), apart from who may catch.
+- **What a prop remembers while it flies, burns or lies** belongs to the class that does that, by the prop's number, and goes when the prop goes. Not a field of `RpItem`.
+- **Models are made before those who show them:** phone, toys, leashes and liquids are given `PropModels` itself.
+
+### 5.114 The Quick Bar
+
+Step 7.3e. Commits `1f96b15b` to `f7985ad5`. Suites: `Contracts` (209 actions, ids and order, `quickbar.txt`), `FrameSteps`, `PluginStarts`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `QuickCatalog` | `QuickBarCatalog.cs` | The list features add their buttons to; finds one, names it, does it |
+| `QuickTiles`, `QuickProps`, `QuickSigns`, `QuickFaces`, `QuickDps` | same | One feature's buttons each |
+| `QuickBar` | `QuickBar.cs` | The kept settings, the draft while they are open, what is dragged. Other windows know only this one |
+| `QuickBarView` | `QuickBar.cs` | Draws, moves, takes presses |
+| `QuickBarWindow`, `QuickPickWindow` | `QuickBarWindow.cs` | The settings, the picker |
+
+- **A feature that wants on the bar** makes a `QuickSource` and gets a `quickCatalog.Add(...)` line in `Plugin`'s constructor. The order of those lines is the picker's.
+- **A new tile, prop, sign or face is on the bar by itself** and needs its line in `tests/Contracts/quickbar.txt`. An id in there never changes: it is saved.
+- `Now` is read every frame. What costs something goes into the source's `Glance` (ten times a second at most).
+- An id with something in it that the user wrote gets a `LogName`.
+
+### 5.115 Leash and carrying: wishes here, bending in APE
+
+Solvers' lanes S13 and S19. Commits `0729be1a`, `e3cd8214`, `61d9aaa5`, `29302e74`. Suites: `Leaning` (90 ways of carrying written down by the old build, two hands at once), `Ropes`, `HandSet`, `Skeleton`, `Scene`. Not tried in the game.
+
+| Asked | By | APE |
+|---|---|---|
+| The body bent toward a pull | `LeashArms`, `Leash.cs` | `BodyReach.BendToward` |
+| The carried one's seat on the palms, two trunks apart | `CarryPoser` | `BodyReach.Align`, `Clearance.Separate` |
+| A palm on its spot, facing it | `PalmTo` in `CarryPoser` | one `ArmPlacer.ReachPalm` |
+| Legs and back for hands that reach low or high | `HandsLegs`, `StanceReach` | `Solve` with a `ReachGoal` for each hand, `BodyReach.BendBack` |
+
+- **Never average two hands.** Each has its own goal with its own arm's reach. Averaged, one shoulder stayed up to 278 mm from where its arm needed it.
+- **`AfterKiss` says when a hand is posed, `PlainOnly` which solver it may use.** They were one, and a hand waiting for a kiss lost its measured arm.
+- `PutMove` is the one place where a move from APE is put on a pose.
+- The carry lines in `tests/Leaning/leaning.txt` are written anew only from a build whose carrying looks right.
 
 ## 6. The arms now
 
@@ -2341,7 +2471,7 @@ What a placed arm doesn't do, and why there is only this one: [decisions.md, 2.1
 | Class | File | What |
 |---|---|---|
 | `HandPoser` | `HandPoser.cs`, `HandPoserAim.cs`, `HandPoserFingers.cs`, `HandPoserTorso.cs` | One character's hands on what they hold. What is eased from frame to frame is its own |
-| `PlacedHands` (`placedHands`) | `HandPlaceArm.cs`, `HandPlace.cs` | A hand moved by its handle |
+| `PlacedHands` (`placedHands`) | `HandPlaceArm.cs`, `HandPlaceData.cs` | A hand moved by its handle. APE's `ArmGuideDriver` finds its arm, one per hand. The examples it goes by, the arm they were made for and the worker for its long searches (`HandPlace.Step`, `HandPlace.Searches`) are here |
 | `GripTables`, `TailFits`, `GhostSkins`, static | `GripTableData.cs`, `TailFit.cs`, `HandPreviewMesh.cs` | The grips' tables, a held tail's fit, the ghost's mesh |
 | `PoseView` | `PoseView.cs` | The pose to read and write: the game's, or a copy. A copy may say where its owner is taken to stand (`Stance`) |
 
@@ -2423,7 +2553,7 @@ Adding a step or a stop on purpose: change the code, run the suite with `-- writ
 - A record of functions counts by its own arguments, as `LooseModels.Looks` does, and not again where it is handed on.
 - Not seen: functions handed over in another way than a constructor's arguments, by a property or a method, and types that only pass through a `var`.
 
-- `source/Forward/` has two files, `PropModels.cs` (5.36) and `Names.cs`. `old.` counts classes that still reach back into `Plugin`: `HandPoser` 110 times, the toybox's window 10, others 5.
+- `source/Forward/` has two files, `Names.cs` and `Perf.cs`. `old.` counts classes that still reach back into `Plugin`: `HandPoser` 110 times, the toybox's window 10, others 5.
 - **Ten limits went up in one commit after the first full run (`e6461d1a`).** Not because the code got worse: these ten count classes, not the parts of `Plugin`, and many classes came out of it. Its message says what each stands for and what takes it down.
 - Two checks have no number, nothing may be found: **a constructor gives each field one value, and none is used there before it has one** (`Making.cs`; working the second out from the first is allowed), and **every name a suite looks up by text is in the source** (`Named.cs`; names that aren't meant to be there stand in `othernames.txt`, with the reason).
 - **The numbers above are from before 5.71 to 5.74,** and ten limits are exceeded since: [testing.md, section 1](testing.md#1-the-state-in-short).

@@ -26,7 +26,7 @@ public sealed partial class Plugin {
             PrepareArmContact(preview.Target.Actor);
             if(preview.Partner is { } beside) PrepareArmContact(beside.Actor);
         }
-        foreach(var remote in remotes.Values)
+        foreach(var remote in pairs.All)
             if(remote.Owner != 0 && (remote.Hands[0] != null || remote.Hands[1] != null || remote.Phone.PhoneUp || remote.Signs.RaisedSign != null ||
                remote.Grabs.FreeSwing[0] != 0 || remote.Grabs.FreeSwing[1] != 0)) Ready(remote.Owner, remote.Hands);
         foreach(var toy in toybox.Now) PrepareArmRig(toy.Actor);
@@ -59,7 +59,7 @@ public sealed partial class Plugin {
     /// <summary>Before the first reach, leave room for the arms the hands will move later this frame.</summary>
     private void MarkWaitingArms() {
         if(holds.AnyHand && SelfActor() is { } me) Mark(me.Address, hands);
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             if(remote.Owner == 0 || remote.Hands[0] == null && remote.Hands[1] == null) continue;
             remote.Hands.PairDetail = LiveHands.HandsDetail(remote.Owner, remote.Hands);
             if(remote.Hands.PairDetail < 2) Mark(remote.Owner, remote.Hands);
@@ -97,7 +97,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A pair's hands are on something, or somebody's have hold of theirs.</summary>
-    private bool ArmsHolding(nint actor) => RemoteFor(actor)?.Hands is { } theirs && (theirs[0] != null || theirs[1] != null) ||
+    private bool ArmsHolding(nint actor) => pairs.For(actor)?.Hands is { } theirs && (theirs[0] != null || theirs[1] != null) ||
         holds.Partners.TryGetValue(actor, out var held) && (held[0] != null || held[1] != null);
 
     /// <summary>Whether nothing else poses this arm: only then it's this one's to move.</summary>
@@ -105,7 +105,7 @@ public sealed partial class Plugin {
         if(Client.IsGPosing || phoneBodies.InPhonePose(actor) || kissing.InPose(actor) || scene.InCarryPose(actor) || balloons.Dangles(actor) ||
            signs.InSign(actor, side) || holds.Partners.TryGetValue(actor, out var held) && held[side] != null ||
            leashArms.ArmBusy(actor, side)) return false;
-        if(SelfActor()?.Address == actor ? this.fight.Active || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
+        if(SelfActor()?.Address == actor ? this.fight.Active || hands[side] != null : pairs.For(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
         if(scene.Dps.Has(actor)) return false;
         foreach(var t in toybox.Now) if(t.Actor == actor && t.Toy.Side == side) return false;
         // (something in that hand, or it lies on a table, a wall: that's where it stays)
@@ -118,8 +118,8 @@ public sealed partial class Plugin {
 
     /// <summary>Whether this hold of yours may go by the grasp this frame: the settings, a stroking grip or fingering, nothing the
     /// plain way alone knows. Settled false once it's been refused.</summary>
-    internal bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
-        hold.Arm.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
+    internal bool GraspFor(HandHold hold, nint actor, bool plainOnly, bool grip, bool fingering) =>
+        hold.Arm.Grasp != false && config.MeasuredSpots && !plainOnly && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
         (hold.Releasing && hold.Arm.Grasp == true || grip && hold.Stroking && !hold.Finger && testToy.ShaftOf(hold.Actor) == null || fingering && hold.Grip.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.Grip.FingerWhich)) &&
         actor == Objects.LocalPlayer?.Address && !LalaOnly(actor) && !LalaOnly(hold.Actor);
 }

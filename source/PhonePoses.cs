@@ -110,7 +110,7 @@ internal sealed class PhoneFaces(Settings mine, WornFace worn, HeldFaces held, S
 }
 
 /// <summary>On the phone's bar: your sign and your face, each a list between two arrows.</summary>
-internal sealed class PhonePoseBar(Settings mine, PhoneFaces faces, WornFace worn, HeldFaces held, PickList lists, DroolPicking drool, Window faceWindow, SignEdits edits, Action save) {
+internal sealed class PhonePoseBar(Settings mine, PhoneFaces faces, WornFace worn, PickList lists, DroolPicking drool, Window faceWindow, SignEdits edits, Action save) {
     internal void Draw(float height) {
         var choice = faces.Settled();
         var active = choice.Kind != Gesture.None;
@@ -173,28 +173,5 @@ internal sealed class PhonePoseBar(Settings mine, PhoneFaces faces, WornFace wor
         }
         if(pick) drool.Pick(who, p.Tongue, null);
         if(done) save();
-    }
-
-    /// <summary>(The Face window, the phone out) your expressions or the game's own. True: the game's, and here they are.</summary>
-    internal bool FaceChoice() {
-        if(ImGui.RadioButton("Expressions", !faces.Vanilla)) faces.ChooseVanilla(false);
-        ImGui.SameLine();
-        if(ImGui.RadioButton("Vanilla", faces.Vanilla)) faces.ChooseVanilla(true);
-        ImGui.Separator();
-        if(!faces.Vanilla) return false;
-        var all = held.All();
-        if(ImGui.Button("Clear")) held.Stop();
-        ImGui.SameLine();
-        ImGui.BeginDisabled(held.Mine == 0);
-        if(ImGui.Button("Replay")) held.Wear(held.Mine);
-        ImGui.EndDisabled();
-        if(ImGui.BeginChild("##phoneVanilla", ImGui.GetContentRegionAvail())) {
-            for(int i = 0; i < all.Count; ++i) {
-                var (id, name) = all[i];
-                if(ImGui.Selectable($"{name}##vanilla{id}", id == held.Mine)) faces.WearVanilla(id);
-            }
-        }
-        ImGui.EndChild();
-        return true;
     }
 }

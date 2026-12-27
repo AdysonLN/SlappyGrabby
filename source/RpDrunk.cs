@@ -14,7 +14,13 @@ internal sealed class Tipsiness(Settings config, Dictionary<string, RemotePlayer
     /// <param name="Me">Who you are now: in GPose, who you pose as.</param>
     internal readonly record struct Around(Func<nint> Me, Func<Place> Now);
     /// <param name="Away">On a mount, in the water, a cutscene.</param>
-    internal readonly record struct Place(bool Fights, bool Duty, bool Pvp, bool Cutscene, bool Swims, bool Away);
+    internal readonly record struct Place(bool Fights, bool Duty, bool Pvp, bool Cutscene, bool Swims, bool Away) {
+        internal static Place Here() {
+            var swims = Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Swimming] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Diving];
+            return new(Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting], InDuty, InPvPMatch, InCutscene, swims,
+                Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] || swims || InCutscene);
+        }
+    }
     /// <summary>What of it is seen of somebody.</summary>
     /// <param name="Body">How heavy their lids are, how much of the sway shows on them, how much of it up the back (StandingBody.SwayOf).</param>
     /// <param name="OutLids">Passed out: how far those are shut then. Null: they aren't.</param>

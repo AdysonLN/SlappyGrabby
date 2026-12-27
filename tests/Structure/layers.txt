@@ -18,6 +18,7 @@
   CodePin
   CountsFile
   CrashNote
+  DevKey
   DpsHole
   DpsPreset
   DpsPresetPair
@@ -30,6 +31,7 @@
   GameHook
   GameHooks
   GatedLog
+  HandSpares
   HandStroke
   HolePreset
   HonorificStat
@@ -98,14 +100,15 @@
   SyncPair
   TipSettings
   ToyRoute
+  Turns
   UndressPiece
   WarmList
   WhenLogging
+  Whereabouts
   WrittenFiles
   ZoneDef
   ZoneKind
-1 Base, not yet:
-  LessGarbage.cs
+  ZoneNumber
 2 Scene:
   Carries
   CarryFit
@@ -128,6 +131,7 @@
   ArmJoints
   ArmNeeds
   Arms
+  ArmsHeldBack
   AudioSessions
   Body
   BodyKind
@@ -254,8 +258,6 @@
   WornLooks
   Written
   WrittenOn
-3 Body, not yet:
-  JointLimits.cs
 4 Features:
   Access
   Acting
@@ -287,6 +289,7 @@
   Art
   Assist
   AutoPairs
+  BallGame
   Balloons
   BallShapes
   BarSips
@@ -349,8 +352,10 @@
   Drool
   DroolPicking
   DuoGoal
+  DuoKind
   DuoPose
   DuoRules
+  DuoStage
   DuoState
   Ears
   EarsDll
@@ -376,6 +381,7 @@
   FacePoseExport
   FacePoses
   FacePreview
+  FaceReasons
   FaceRecorder
   FaceRegion
   Faces
@@ -428,7 +434,6 @@
   HandModes
   HandOverlay
   HandPlace
-  HandPlaceArm
   HandPlans
   HandPoser
   HandPreview
@@ -459,6 +464,7 @@
   IdleFaces
   IdleLids
   IdlePose
+  IdleWearers
   IPropConsent
   Jets
   Jiggles
@@ -526,10 +532,12 @@
   McdfReader
   MeasuredSpots
   MeasuredTips
+  MeasuredTurns
   MetaEdit
   MetaGroup
   MetaOption
   MilkKey
+  Moaning
   MoanVoice
   ModMeta
   ModOptions
@@ -550,6 +558,7 @@
   PairHand
   PairHolds
   PairRoster
+  Pairs
   PairSounds
   Part
   PartGrip
@@ -559,9 +568,9 @@
   PartialPiece
   PartialSwitch
   PassedOut
-  PassedOutBubble
   PatHands
   PenisModes
+  PerfScene
   Phone
   PhoneArmSolver
   PhoneBodies
@@ -587,6 +596,7 @@
   PlacedHand
   PlacedHands
   PlacedPose
+  PlacedProps
   PlainLooks
   PlainModels
   Plaps
@@ -614,6 +624,9 @@
   PropFaces
   PropFiles
   PropFlash
+  PropFlights
+  PropGhost
+  PropGround
   PropHands
   PropHeads
   PropKeys
@@ -623,6 +636,7 @@
   PropMotion
   PropMouth
   PropMouths
+  PropNames
   PropOver
   PropOwners
   PropPack
@@ -735,6 +749,7 @@
   StandingBody
   StandInLooks
   StandIns
+  StatCounts
   StatTitle
   StrandPoint
   StrapWay
@@ -779,20 +794,20 @@
   ToyLink
   ToyMaths
   ToyMixer
-  ToyPlaces
   ToyPosing
   ToyRemote
   ToyRun
   ToySent
   ToysOnBodies
   ToySource
-  ToyStands
   ToyStroke
   Tube
   Tumble
+  TumbleMap
   TumbleRun
   TumbleShapes
   TumbleWords
+  Tumbling
   Undressing
   Use
   Voices
@@ -809,43 +824,26 @@
   Wearables
   WornFace
   WornIdle
+  Wrecks
 4 Features, not yet:
   ArmAnswers.cs
-  FaceFacts.cs
   Forward/Names.cs
   Forward/Perf.cs
-  Forward/PropModels.cs
-  IdleFace.cs
-  Interaction.cs
-  LeadSwap.cs
-  LeadWalk.cs
   LeashSkins.cs
-  PairEmotes.cs
   PartialUndress.cs
-  PropBubble.cs
   PropDoings.cs
   PropsMade.cs
-  RemoteToy.cs
   RpAtTheBar.cs
-  RpBallGame.cs
-  RpBallHold.cs
-  RpBreaking.cs
-  RpGhost.cs
-  RpGlass.cs
-  RpHitThem.cs
-  RpMore.cs
   RpPhone.cs
-  RpPlaced.cs
-  RpThrow.cs
-  RpTossing.cs
-  RpTumble.cs
   SurfaceHands.cs
-  WalkWithPair.cs
-  Watchers.cs
 5 Edges:
   ActorsPanel
   ArmSync
+  BodyCommands
   BodyView
+  BubbleArt
+  BubbleButton
+  BubbleOut
   CageWindow
   CharacterListWindow
   CharacterStatus
@@ -855,6 +853,10 @@
   Consents
   CrowdList
   DangleWindow
+  DevDistance
+  DevPanel
+  DevRows
+  DevWindow
   DpsButtons
   DpsCommands
   DpsConfigWindow
@@ -880,20 +882,28 @@
   GposeActors
   GposeStyles
   GposeWindow
+  HandAsking
   HandDemoWindow
   HandDpsEdit
+  HandsSync
+  HandTuning
   HiddenNamePlates
   HoldHandsWindow
   HolePresets
   HoleSeeThrough
   HonorificPage
+  IdleFaceWindow
+  Interaction
   InteractionStop
+  IntroWindow
   Ipc
   IpcFields
   IpcSettingsChanges
   JiggleSync
   KissControls
   KnownCodes
+  LeashSync
+  NamedCommands
   NearbyPairs
   NoteStyle
   OnlineCount
@@ -905,22 +915,49 @@
   PairRow
   PairSettingsMenu
   PairState
+  PassedOutBubble
   PerfWindowView
   PhoneButtons
+  PhoneDevPage
   PhonePoseBar
   PhoneToolbar
   PickList
   KeyBindings
   KeyConditions
+  PropBubble
+  PropBubbles
+  PropHandles
+  PropMenus
   PropOffers
+  PropsWindow
   PropWords
   KnotRows
   LeashCommands
+  LeashDevPage
   LeashMouse
+  LeashSkinTuner
+  LeashSpotRows
   Look
   MainPanel
   MainTiles
   PluginTip
+  QuickAction
+  QuickBar
+  QuickBarView
+  QuickBarWindow
+  QuickCatalog
+  QuickDps
+  QuickFaces
+  QuickGlance
+  QuickNow
+  QuickPickWindow
+  QuickProps
+  QuickSigns
+  QuickSource
+  QuickState
+  QuickTiles
+  RemoteHands
+  RemoteStates
   RemoteToyWindow
   RightNow
   ServerInfoBar
@@ -930,6 +967,7 @@
   ShaftTipPick
   SharpFonts
   SignHandles
+  SignsDevPage
   SignsWindow
   SoundOptions
   StateIn
@@ -937,20 +975,26 @@
   StateOut
   StateText
   StateTrim
+  StatsWindow
   StatusLine
   StatusNotes
   StatusWindow
   SupportSettings
+  SwitchCommands
   SyncClient
   SyncMessages
   SyncToolbar
   TargetCircle
+  TestCopyPage
+  Throwing
   TimelineWindow
   ToyboxWindow
   ToyPanel
   ToyRemoteSync
   ToySettings
   Toggles
+  TuningRows
+  TuningWindow
   UiTidy
   UndressControls
   UndressPage
@@ -961,22 +1005,13 @@
   ZoomWindow
 5 Edges, not yet:
   Commands.cs
-  DevWindow.cs
-  IntroWindow.cs
-  QuickBar.cs
-  QuickBarCatalog.cs
-  QuickBarTypes.cs
-  QuickBarWindow.cs
-  RemoteHands.cs
-  RpMake.cs
   RpWindow.cs
-  StatsWindow.cs
-  TuningWindow.cs
 6 Plugin:
   Plugin
 6 Plugin, not yet:
   Frame.cs
   Plugin.cs
+  StateTable.cs
   Unload.cs
   Warm.cs
 
@@ -1069,6 +1104,7 @@ plain data, handed from one to another:
   PhoneHolder
   RemoteToySide
   Press
+  PropBubble
   ShotPiece
   SkinCloud.PickState
   SkinCloud.SurfaceLanding

@@ -17,7 +17,6 @@ internal sealed class ToyPosing {
         internal required Func<nint, int> PhoneSideOf { get; init; }
         internal required Func<nint, int, (float Weight, Vector3 WristOwn, Vector3 Fingers, Vector3 Palm)?> FromProp { get; init; }
         internal required Func<nint, int, float?> PropWeight { get; init; }
-        internal required Action<nint, nint, nint> ShowStandIn { get; init; }
         internal required Func<Body, nint, int, hkQsTransformf, hkQsTransformf> StartAfterHands { get; init; }
         internal required Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberAfterHands { get; init; }
         internal required Func<double> RpClock { get; init; }
@@ -26,7 +25,8 @@ internal sealed class ToyPosing {
         internal required int PenisZone { get; init; }
         internal required Func<nint, Vector3?> Tip { get; init; }
         internal required Func<int, string[]> BallBones { get; init; }
-        internal required ToyPlaces.TipWay NipplePoint { get; init; }
+        internal delegate bool TipWay(nint who, int side, out Vector3 point, out Vector3 outWay, bool front);
+        internal required TipWay NipplePoint { get; init; }
         internal required Func<nint, double> SoloT { get; init; }
         internal required Func<nint, float> SoloStrokeSpeed { get; init; }
         internal required Func<ToyRun[]> RemoteRuns { get; init; }
@@ -413,7 +413,7 @@ internal sealed class ToyPosing {
         if(prop == 0) return false;
         var standPose = MinionPose(prop, out var skeleton);
         if(standPose == null || skeleton == null) return true;
-        others.ShowStandIn(prop, actor, slot);
+        models.Show(prop, actor, slot);
         PlaceStandIn(prop, skeleton, baseAt, 2f);
         var root = skeleton->Transform;
         var standAt = (Vector3)root.Position;
@@ -833,7 +833,7 @@ internal sealed class ToyPosing {
     // ---- the wand: whoever its head is held against - near a pussy, on a shaft, on breasts - feels it, as the toy remote's
     // toys are felt (RemoteToyProps.cs ToyReact): the flesh quivering, the body trembling, moans, the face. Stronger the
     // closer it is and the harder it buzzes.
-    private sealed class Wand(ToyPlaces.Line shaft, Action<nint, int, double> taken, ToysOnBodies toysOnBodies, HoleSpots spots, Others others) {
+    private sealed class Wand(ToysOnBodies.ShaftLine shaft, Action<nint, int, double> taken, ToysOnBodies toysOnBodies, HoleSpots spots, Others others) {
         private readonly Dictionary<nint, ToyRun> wandFelt = new();   // (this frame's, by who)
         // (your real toys - Toys.cs: the wand on you, yours on someone - this frame's, and when)
         private volatile float wandToyTaken, wandToyGiven;

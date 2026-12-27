@@ -82,7 +82,7 @@ internal sealed partial class PhonePoser {
             phoneBodies.HandFrame(Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist), chestAt with { Y = 0 });
         }
         using var lent = Spare.List(out List<nint> followed);
-        try { handPoser.ApplyHandSet(actor, waiting.Set, waiting.Local, followed, false, true, waiting.Cheap); }
+        try { handPoser.ApplyBesidePhone(actor, waiting.Set, waiting.Local, followed, waiting.Cheap); }
         finally { phoneBodies.HandFrame(Quaternion.Identity, default); }
         if(upper >= 0) foreach(var index in Subtree(body, pose, handPoser.ArmTop(body, pose, other, upper))) touched.Add(index);
     }

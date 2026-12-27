@@ -22,7 +22,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.deltaAlive
   GposeSession.gposeOthersTaken
   HandFrame.handsPosedNow
-  Plugin.jointLimitActors
+  ArmsHeldBack.actors
   Kissing.kissSeen
   KissBones.kissDone
   Stances.legMeasure
@@ -36,7 +36,7 @@ filled anew each frame, or each time it's worked out:
   PhonePoser.phoneHolders
   PhonePoser.handsWithPhone
   PropSight.unseen
-  Plugin.pairHasPart
+  RemoteHands.pairHasPart
   LooseModels.loosePosed
   StandIns.wants
   Climaxes.climaxMoved

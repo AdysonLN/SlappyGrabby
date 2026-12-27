@@ -100,7 +100,8 @@ internal sealed class RestingHands(Settings config, Scene scene, Holds holds, Hu
         var herPose = Pose(partner, out _);
         if(herPose == null) return;
         var spots = new[] { DpsRestSpot(m.Shape!, config.DpsRestHands, true), DpsRestSpot(m.Shape!, config.DpsRestHands, false) };
-        var vertices = Array.ConvertAll(spots, s => s != null ? DpsRestVertex(cloud, s) : -1);
+        var vertices = new int[2];   // (no function over them: it'd be made every frame, with no DPS on too)
+        for(var k = 0; k < 2; k++) vertices[k] = spots[k] is { } spot ? DpsRestVertex(cloud, spot) : -1;
         var placed = new Vector3[2];
         for(var k = 0; k < 2; k++)
             if(vertices[k] >= 0 && skinNow.SkinPointNow(BodyFor(partner), herPose, cloud, cloud.Vertices[vertices[k]], out var model, out _)) placed[k] = theirAt + Vector3.Transform(model * theirScale, theirTurn);

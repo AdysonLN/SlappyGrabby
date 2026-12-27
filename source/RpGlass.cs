@@ -1,7 +1,7 @@
 namespace GrabbySlappy;
 
 // What a vape's and a water pipe's four colours are called, and some that go together.
-public sealed partial class Plugin {
+internal static partial class PropNames {
     internal static (string[] Parts, (string Name, string Dyes)[] Sets) RpGlassWords(string type) => type switch {
         "rp_vape" => (RpPodParts, RpPodSets), "rp_vapepen" => (RpPenParts, RpPenSets), _ => (RpPipeParts, RpPipeSets) };
     private static readonly string[] RpPodParts = { "Body", "Panel", "Metal", "Liquid" }, RpPenParts = { "Body", "Mouthpiece", "Metal", "Liquid" }, RpPipeParts = { "Glass", "Rims", "Pipe and bowl", "Water" };
