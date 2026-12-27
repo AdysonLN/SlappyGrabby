@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
 
 namespace GrabbySlappy.Tests;
 
@@ -74,5 +75,175 @@ internal static class Gates {
         for(var i = 0; i < 100; i++) speed();
         var left = GC.GetAllocatedBytesForCurrentThread() - from;
         check("an IPC call leaves nothing for the garbage collector", left == 0 ? [] : [$"{left} bytes in 100 calls"], "0 bytes");
+        WithActors(check);
+    }
+
+    private static void WithActors(Action<string, IReadOnlyList<string>, string> check) {
+        var me = Headless.Someone("Self", 0, default);
+        var pair = Headless.Someone("Other", 1, default);
+        var a = Headless.Someone("First", 201, new(100, 5, 80));
+        var b = Headless.Someone("Second", 202, new(104, 5, 80));
+        Headless.Around(me, pair, a, b);
+        var h = Headless.Start();
+        Body.Give(a.Address, a.Position);
+        Body.Give(b.Address, b.Position);
+        (h["Enabled"], h["DpsOn"], h["FaceStrength"]) = (true, true, .5f);
+        const int Oral = 2, Rim = 3, LeftStroke = 6, LeftFinger = 8, Carry = 11, Hold = 12, Balloon = 14;
+        var wrong = new List<string>();
+        void Check(string what) { check(what, wrong, "as asked"); wrong.Clear(); }
+        object? Call(string gate, params object[] args) => h.Ipc["GrabbySlappy." + gate].Answers!.DynamicInvoke(args);
+        void Expect(string gate, object expected, params object[] args) {
+            var answer = Show.Value(Call(gate, args));
+            if(answer != Show.Value(expected)) wrong.Add($"{gate} {Show.Value(args)} gave {answer}, expected {Show.Value(expected)}");
+        }
+        void Number(string gate, int actor, string key, float expected) {
+            if(Call(gate, actor) is not string { Length: > 0 } json || !JsonSerializer.Deserialize<JsonElement>(json).TryGetProperty(key, out var value) || value.GetSingle() != expected)
+                wrong.Add($"{gate} for {actor} didn't give {key} = {expected}");
+        }
+        void Timing(bool posed, bool timed) {
+            var by = h.Call("animationSync.AnimByOther", a.Address)!;
+            if(!Equals(Headless.PairValue(by, "Posed"), posed) || !Equals(Headless.PairValue(by, "Timed"), timed) || !Equals(Headless.PairValue(by, "Speed"), timed))
+                wrong.Add($"posed {posed}, timed {timed} gave {by}");
+        }
+
+        void Poses() {
+            // (both hands on one actor: the pair stays marked until the last goes)
+            Expect("Dps.Pose.Add", true, 202, 201, 3);
+            Expect("Dps.Pose.Add", true, 202, 201, 4);
+            Expect("Dps.Pose.Remove", true, 202, 201, 3);
+            Timing(true, false);
+            Call("Dps.Pose.Clear");
+            Timing(false, false);
+
+            Expect("Gpose.Link.Add", 0, 201, 202, LeftFinger, 0);
+            Expect("Gpose.Links", new[] { (201, 202, LeftFinger, 0) });
+            Expect("Dps.Pose.Pairs", new[] { (202, 201, 3) });
+            Call("Gpose.ExternalTiming", true);
+            Timing(false, true);
+            Call("Gpose.ExternalTiming", false);
+            Timing(false, false);
+            Expect("Gpose.Link.Remove", true, 201, 202, LeftFinger);
+            Expect("Dps.Pose.Pairs", Array.Empty<(int, int, int)>());
+            Check("IPC keeps the two orders of a hand and who times it");
+
+            // (no frame between removing a link and putting the same spot back)
+            Expect("Dps.Pose.Add", true, 202, 201, 3);
+            Expect("Gpose.Links", new[] { (201, 202, LeftStroke, 0) });
+            Expect("Gpose.Link.Add", 0, 201, 202, Rim, 0);
+            Expect("Dps.Pose.Add", true, 202, 201, 2);
+            Expect("Gpose.Links", new[] { (201, 202, Rim, 0) });
+            Call("Dps.Pose.Clear");
+            Expect("Dps.Pose.Add", true, 202, 201, 2);
+            Expect("Gpose.Links", new[] { (202, 201, Oral, 0) });
+            Call("Dps.Pose.Clear");
+            Check("Dps.Pose.Add keeps the kind only while the link is active");
+        }
+
+        void Links() {
+            Expect("Gpose.Link.Add", 3, 201, 200, Carry, 0);
+            Expect("Gpose.Link.Add", 6, 201, 202, Carry, -1);
+            Expect("Gpose.Link.Add", 0, 201, 202, Carry, 1);
+            Expect("Gpose.Link.Add", 0, 201, 202, Hold, 1);
+            Expect("Gpose.Link.Add", 0, 201, 202, Balloon, 0);
+            Expect("Gpose.Link.SetOptions", true, 201, 202, Carry, """{"way":3,"nudgeLeft":5,"unknown":1}""");
+            Expect("Gpose.Link.SetOptions", false, 201, 202, Carry, "{");
+            Expect("Gpose.Link.SetOptions", false, 201, 202, Carry, """{"way":0,"turn":false}""");
+            Expect("Gpose.Link.Options", """{"way":3,"nudgeLeft":2,"nudgeUp":0,"nudgeForward":0,"tip":0,"turn":0,"roll":0}""", 201, 202, Carry);
+            Expect("Gpose.Links", new[] { (201, 202, Carry, 3), (201, 202, Hold, 1), (201, 202, Balloon, 0) });
+            Call("Gpose.Link.Clear");
+            Expect("Gpose.Links", Array.Empty<(int, int, int, int)>());
+            Check("IPC lists every link and rejects a bad edit as a whole");
+        }
+
+        void Actors() {
+            // (the two palms are only known after the bone update)
+            var points = (Func<int, int, int, (bool Ok, float Fx, float Fy, float Fz, float Tx, float Ty, float Tz)>)h.Ipc["GrabbySlappy.Gpose.Link.AlignPoints"].Answers!;
+            if(points(201, 202, Hold) != default) wrong.Add("points before measuring");
+            var lineup = ((Array)h.Get("frameLists.Bones.steps")!).Cast<object>().Single(s => Equals(Headless.PairValue(s, "Name"), "lineup: bodies"));
+            ((Action)Headless.PairValue(lineup, "Run")!)();
+            var seen = points(201, 202, Hold);
+            if(!seen.Ok || !(Math.Abs(seen.Fx - 100) < 1 && Math.Abs(seen.Tx - 104) < 1)) wrong.Add($"palms came back as {seen}");
+            Check("IPC gives each actor's palm after the bone update");
+
+            Expect("Gpose.Actor.Settings", "", 200);
+            Expect("Gpose.Actor.SetSettings", false, 200, "{}");
+            Expect("Gpose.Actor.SetSettings", true, 201, """{"faceStrength":9}""");
+            Expect("Gpose.Actor.SetSettings", false, 201, "{");
+            Expect("Gpose.Actor.SetSettings", false, 201, """{"faceStrength":0,"faceDrool":1}""");
+            Number("Gpose.Actor.Settings", 201, "faceStrength", 1.5f);
+            Number("Gpose.Actor.Settings", 202, "faceStrength", .5f);
+            Expect("Gpose.Actor.SetCrouch", true, 201, .375f);
+            Expect("Gpose.Actor.SetCrouch", false, 201, float.NaN);
+            Number("Gpose.Actor.State", 201, "crouch", .375f);
+            Expect("Gpose.Actor.CleanUp", true, 201);
+            Expect("Gpose.Actor.CleanUp", false, 200);
+            Check("IPC changes only the actor asked for");
+
+            Expect("Gpose.Actor.SetSettings", true, 201, """{"pussyInsideLeft":0.1,"anusInsideLeft":0.1,"measuredSpots":{"anusInside":[0.1,0,0]}}""");
+            Number("Gpose.Actor.Settings", 201, "pussyInsideLeft", .1f);
+            Number("Gpose.Actor.Settings", 201, "anusInsideLeft", 0f);
+            Check("IPC keeps a point set by hand and leaves the measured one to the body");
+        }
+
+        void Changes() {
+            var notices = 0;
+            h["ipcChanged"] = StandIn.Make<Dalamud.Plugin.Ipc.ICallGateProvider<object>>(new Dictionary<string, StandIn.Answer> {
+                ["SendMessage"] = (_, _) => { notices++; return null; }
+            });
+            void Tick(int expected) {
+                h.Call("IpcGposeTick");
+                if(notices != expected) wrong.Add($"Gpose.Changed sent {notices} times, expected {expected}");
+            }
+            Headless.Answer(Posing, _ => false);
+            Tick(0);
+            Headless.Answer(Posing, _ => true);
+            Tick(1);
+            h.Call("Save");
+            Tick(1);
+            h["FaceStrength"] = .75f;
+            h.Call("Save");
+            Tick(2);
+            Expect("Gpose.Actor.SetSettings", true, 201, """{"faceStrength":1}""");
+            Tick(3);
+            Tick(3);
+            Check("IPC reports the first GPose settings, then only changes to yours or an actor's");
+        }
+
+        void Live() {
+            // (both ways at the same spot: the one ended is gone even before the next frame)
+            h.Going("Dps", "dpsNow", new object[] { me.Address, pair.Address, 2, Headless.New("DpsHole") }, new object[] { pair.Address, me.Address, 2, Headless.New("DpsHole") });
+            Expect("Dps.Live.Pairs", new[] { (0, 1, 2, false), (1, 0, 2, false) });
+            Expect("Dps.Live.End", true, 1, 2, true);
+            Expect("Dps.Live.End", false, 1, 2, true);
+            Expect("Dps.Live.Pairs", new[] { (0, 1, 2, false) });
+            Check("IPC ends just one live DPS at once");
+
+            Expect("Dps.SetSpeed", true, 1.236f);
+            Expect("Dps.SetSpeed", false, float.NaN);
+            Expect("Dps.Speed", 1.24f);
+            h["hearts.heartCan"] = 4;
+            Expect("Heart.State", 4);
+            Expect("Heart.Press", false, 0);
+            Expect("Heart.Press", false, 34);
+            Expect("Heart.Press", true, 2);
+            if(h.Get("hearts.heartPressed") is not 4) wrong.Add("the wrong heart button was queued");
+            Check("IPC rounds speed to a percent and queues only an available heart button");
+        }
+
+        Headless.Answer(People, _ => 203);   // (the empty places before GPose count too)
+        Headless.Answer(Thread, _ => true);
+        Headless.Answer(Posing, _ => true);
+        try {
+            Poses();
+            Links();
+            Actors();
+            Changes();
+            Headless.Answer(Posing, _ => false);
+            Live();
+        } finally {
+            Headless.Answer(Thread, _ => false);
+            Headless.Answer(Posing, _ => false);
+            Headless.Around();
+        }
     }
 }

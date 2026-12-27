@@ -131,7 +131,7 @@ public sealed partial class Plugin {
                 new("photo key", photoKey.Tick),             // (the phone out: Space held - PhotoKey.cs)
                 new("combo keys", keys.ComboKeysTick),       // (a key combo held: its key kept from the game - KeyCombos.cs)
                 new("bone updates a frame", CheckBoneUpdatesPerFrame),
-                new("ipc changes", IpcGposeTick),
+                new("ipc changes", ipc.IpcGposeTick),
                 new("skin paths", () => { if(WorldSteady()) { ResolveSkinPaths(); CheckShaftCollection(); } }),
                 new("ask sync plugins", () => autoPairs.AskSyncPlugins(serverLink.Active), autoPairs.ForgetSyncPlugins),
                 new("save settings", () => store.Tick(clock.Elapsed.TotalSeconds))),   // (on or off - SettingsStore.cs)
@@ -147,7 +147,7 @@ public sealed partial class Plugin {
                 new("actors", ownActors.LayActors),
                 new("trace: lay", () => headWatch.Trace("lay")),
                 new("balloon", balloons.ApplyBalloons),      // (first: everything after poses the body where it's drawn)
-                new("lineup: bodies", () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }),
+                new("lineup: bodies", () => { lineUps.Render(); sceneAligns.Render(); sceneAligns.RenderLinkPoints(); }),
                 new("dangle: penis", () => dangles.ApplyDangle(true, config, balloons)),
                 new("physics", springs.Step),
                 new("trace: physics", () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }),
@@ -370,7 +370,7 @@ public sealed partial class Plugin {
                 new("test copy kept", copyForTests.Update),
                 new("actors kept", ownActors.UpdateActors),
                 new("phone crowd", () => phoneCrowd.Find(phoneUp)),
-                new("scene align", () => sceneAligns.Update(TimingIsTheirs)),        // (the actors of your own - Actors.cs)
+                new("scene align", () => sceneAligns.Update(externalTiming.TimingIsTheirs)),        // (the actors of your own - Actors.cs)
                 new("standard movement", StandardMovementTick),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
                 new("phone", UpdatePhone),
                 new("toybox", () => toybox.UpdateToybox(mouseOwner.Dragging is MouseOwner.Kind.Toy or MouseOwner.Kind.Elbow)),

@@ -614,12 +614,13 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 65. **Out of GPose you are still down on your knees** (`c9b149b8`). You were drawn standing and knelt down again over 1.3 seconds. The same for pairs.
 66. **An actor's hand on a table or a wall can be slid** with the mouse (`f69ef1fb`). The drag ended a frame after it began. Your own hand and foot handles are hidden meanwhile.
 67. **A hand put on something while you kneel or crouch by the wheel** no longer stands you up in one frame (`cbfcbdfc`). Head and knees went up to 775 mm, and the hips tilted 10 degrees at once. You now come up, step to it and go down again there, 40 mm a frame at most. Knees by a table are level and side by side as anywhere else.
-68. **Asked to undress twice without moving the hand, the same part comes off** (`f6438bbb`). Once your skin had been read again, the second ask, and your own key, went for the whole piece. Both wait up to 3 s while it is being read; if it isn't there by then, it is the whole piece as before.
-69. **A skin that can't be read isn't tried again in every frame** (`aab04d2e`), but after 15 s or a redraw.
-70. **Somebody redrawn in the same clothes can be touched again** also when they were measured first (`de9d43e1`). They had no skin then till they wore something else.
-71. **A mod's model that couldn't be opened for a moment** comes in by itself within some seconds (`bdfab530`). It was missing till a redraw.
-72. **A shaft keeps its measured thickness over a redraw** in the same clothes (`6484cb88`), where the thickness setting was used till it was measured again.
-73. **Skins of a crowd take 256 MB at most** beyond those in use (`40e5f0a0`).
+68. **A finger link that another plugin removed and added again** starts afresh (`67c6c809`). Within one frame it used to come back with what it did before.
+69. **Asked to undress twice without moving the hand, the same part comes off** (`f6438bbb`). Once your skin had been read again, the second ask, and your own key, went for the whole piece. Both wait up to 3 s while it is being read; if it isn't there by then, it is the whole piece as before.
+70. **A skin that can't be read isn't tried again in every frame** (`aab04d2e`), but after 15 s or a redraw.
+71. **Somebody redrawn in the same clothes can be touched again** also when they were measured first (`de9d43e1`). They had no skin then till they wore something else.
+72. **A mod's model that couldn't be opened for a moment** comes in by itself within some seconds (`bdfab530`). It was missing till a redraw.
+73. **A shaft keeps its measured thickness over a redraw** in the same clothes (`6484cb88`), where the thickness setting was used till it was measured again.
+74. **Skins of a crowd take 256 MB at most** beyond those in use (`40e5f0a0`).
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 

@@ -38,6 +38,7 @@
   ILogGate
   Instead
   IpcGates
+  IpcObjects
   JsonNumbers
   KeyList
   KissShape
@@ -111,6 +112,7 @@
   CarryPair
   DpsLink
   DpsLinks
+  ExternalTiming
   Fact
   Kisses
   KissLink
@@ -403,6 +405,7 @@
   GripRow
   GposeActions
   GposeHandPoser
+  GposeLinks
   GposeSession
   Grabbing
   GrabCircles
@@ -879,6 +882,7 @@
   FaceCaptureWindow
   FaceRows
   FightWindow
+  GposeActors
   GposeStyles
   GposeWindow
   HandDemoWindow
@@ -888,7 +892,9 @@
   HolePresets
   HoleSeeThrough
   HonorificPage
+  Ipc
   IpcFields
+  IpcSettingsChanges
   JiggleSync
   KissControls
   KnownCodes
@@ -955,11 +961,6 @@
   Commands.cs
   DevWindow.cs
   IntroWindow.cs
-  Ipc.cs
-  IpcAlign.cs
-  IpcFields.cs
-  IpcGpose.cs
-  IpcLive.cs
   PhoneBarParts.cs
   QuickBar.cs
   QuickBarCatalog.cs

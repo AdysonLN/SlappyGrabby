@@ -8,7 +8,7 @@ Tick | fight keys | fight.FightKeysTick
 Tick | photo key | photoKey.Tick
 Tick | combo keys | keys.ComboKeysTick
 Tick | bone updates a frame | CheckBoneUpdatesPerFrame
-Tick | ipc changes | IpcGposeTick
+Tick | ipc changes | ipc.IpcGposeTick
 Tick | skin paths | () => { if(WorldSteady()) { ResolveSkinPaths(); CheckShaftCollection(); } }
 Tick | ask sync plugins | () => autoPairs.AskSyncPlugins(serverLink.Active) | autoPairs.ForgetSyncPlugins
 Tick | save settings | () => store.Tick(clock.Elapsed.TotalSeconds)
@@ -22,7 +22,7 @@ Bones | test copy | copyForTests.Lay
 Bones | actors | ownActors.LayActors
 Bones | trace: lay | () => headWatch.Trace("lay")
 Bones | balloon | balloons.ApplyBalloons
-Bones | lineup: bodies | () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }
+Bones | lineup: bodies | () => { lineUps.Render(); sceneAligns.Render(); sceneAligns.RenderLinkPoints(); }
 Bones | dangle: penis | () => dangles.ApplyDangle(true, config, balloons)
 Bones | physics | springs.Step
 Bones | trace: physics | () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }
@@ -209,7 +209,7 @@ UiOn | held faces | () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)
 UiOn | test copy kept | copyForTests.Update
 UiOn | actors kept | ownActors.UpdateActors
 UiOn | phone crowd | () => phoneCrowd.Find(phoneUp)
-UiOn | scene align | () => sceneAligns.Update(TimingIsTheirs)
+UiOn | scene align | () => sceneAligns.Update(externalTiming.TimingIsTheirs)
 UiOn | standard movement | StandardMovementTick
 UiOn | phone | UpdatePhone
 UiOn | toybox | () => toybox.UpdateToybox(mouseOwner.Dragging is MouseOwner.Kind.Toy or MouseOwner.Kind.Elbow)

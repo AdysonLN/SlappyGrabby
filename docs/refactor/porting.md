@@ -205,6 +205,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Bodies as drawn | `DrawnBone`, `LegsDrawn`, `ShaftsDrawn`, `SoftSpacing`, `SweptSpots`, `SoftLog` |
 | Parts of features | `StandardMovement`, `SharedClimax`, `FightSparring`, `SyncMessages`, `SlapQueue` |
 | What other plugins can call | `IpcGates`. `IpcFields.cs` has a static class of that name beside `Plugin`'s lists |
+| What a call from another plugin does | `GposeLinks`, `GposeActors`, `ExternalTiming`, `DpsLive.cs`, `SceneAlignPoints.cs`, `HeartRequests.cs`. `Ipc` only translates |
 | Statuses over names (#109) | `CharacterStatus`, `StatusLine` |
 | Support log (#115) | `SupportLog`, `LogLine`, `ActionWatch`, `SupportSettings`, and `Doings`, a part of `Plugin` |
 | Less garbage, measuring | `Spare`, `PoseFile`, `PoseRecord` |
