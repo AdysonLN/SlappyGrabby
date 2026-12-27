@@ -21,6 +21,10 @@ internal sealed partial class Consents {
     private readonly Participants around;
     private readonly LeashActions leashes;
     private readonly Action save;
+    private readonly TouchRules touch;
+
+    /// <summary>What may land on whom without a question.</summary>
+    internal TouchRules Touch => touch;
 
     internal Consents(Settings config, Pairs pairs, PairRoster roster, PairList pairList, Participants around, LeashActions leashes, Action save) {
         this.config = config;
@@ -30,6 +34,7 @@ internal sealed partial class Consents {
         this.around = around;
         this.leashes = leashes;
         this.save = save;
+        touch = new TouchRules(config, pairs, pairList);
     }
 
     // ---------------------------------------------------------------- one question at a time
@@ -163,7 +168,7 @@ internal sealed partial class Consents {
         consentLine.Clear();
         lewdDenied.Clear();
         fightDenied.Clear();
-        shotRefused = new();
+        touch.ClearShotRefusals();
     }
 
     internal void OnceAgain(string uid, RemotePlayer remote) {
@@ -190,7 +195,7 @@ internal sealed partial class Consents {
     private bool DpsTicked(string uid) => ConsentFor(uid, static p => p.DpsOk, static a => a.DpsOk, config.DefDpsOk);
 
     // (a request that gets a no without a question: Auto deny - or 18+ options are out of sight. Someone who's allowed it doesn't ask, so that stays.
-    // Toys go by DPS)
+    // Toys go by DPS, and so do the 18+ ways of a leash and of being carried)
     internal bool DeclinesDps => config.AutoDenyDps && !config.DefDpsOk || !AdultOptions.AdultShown(config);
     internal bool DeclinesUndress => config.AutoDenyUndress && !config.DefUndressOk || !AdultOptions.AdultShown(config);
 
@@ -306,12 +311,7 @@ internal sealed partial class Consents {
 
     private bool CarryWhitelisted(string uid) => ConsentFor(uid, static p => p.CarryOk, static a => a.CarryOk, config.DefCarryOk);
 
-    /// <summary>What you've set for someone: a pair's own ticks - an auto pair's - and for anyone you've set nothing for
-    /// yet, your default (the cog's Consent tab).</summary>
-    private bool ConsentFor(string uid, Func<SyncPair, bool> pair, Func<AutoPairPref, bool> auto, bool unset) {
-        foreach(var p in config.SyncPairs) if(p.Uid == uid) return pair(p);
-        return pairList.AutoPrefForUid(uid) is { } known ? auto(known) : unset;
-    }
+    private bool ConsentFor(string uid, Func<SyncPair, bool> pair, Func<AutoPairPref, bool> auto, bool unset) => pairList.Chosen(uid, pair, auto, unset);
 
     internal bool CarryToldNo(string uid, DateTime now) => carryDenied.TryGetValue(uid, out var until) && until > now;
     internal bool CarryCanAsk(string uid, string asking) => !CarryToldNo(uid, DateTime.UtcNow) && (asking.Length == 0 || uid == carryAsking);
@@ -346,7 +346,7 @@ internal sealed partial class Consents {
             return;
         }
         if(kind == ConsentKind.Lewd) {
-            var so = config.AutoDenyDps && !config.DefDpsOk ? ConsentChoice.Deny : ConsentPrompt("carry", remote, name, "wants to carry you upside down (18+).");
+            var so = DeclinesDps ? ConsentChoice.Deny : ConsentPrompt("carry", remote, name, "wants to carry you upside down (18+).");
             RecordConsent(ConsentKind.Lewd, so, carryAsking, name);
             if(so != ConsentChoice.Pending) EndCarryAsk();
             return;
@@ -369,8 +369,6 @@ internal sealed partial class Consents {
     private DateTime kissAskTill;
 
     private bool KissWhitelisted(string uid) => ConsentFor(uid, static p => p.KissOk, static a => a.KissOk, config.DefKissOk);
-    /// <summary>Their Touch off: no kiss either, and nobody's asked - unless you've ticked their kisses all the same.</summary>
-    internal bool KissOff(string uid) => !PairTouchAllowed(uid) && !KissWhitelisted(uid);
     internal bool KissToldNo(string uid, DateTime now) => kissDenied.TryGetValue(uid, out var until) && until > now;
     internal bool KissAccepted(string uid) => !PassedOut.Me && !KissToldNo(uid, DateTime.UtcNow) &&
         (KissWhitelisted(uid) || (kissOnce.TryGetValue(uid, out var good) && good > DateTime.UtcNow));
@@ -579,18 +577,20 @@ internal sealed partial class Consents {
 
     // ---------------------------------------------------------------- an auto pair's choices, and the defaults
 
-    internal const int OwnHands = 1, OwnLeash = 2, OwnCarry = 4, OwnKiss = 8, OwnUndress = 16, OwnDps = 32, OwnTouch = 64;
+    internal const int OwnHands = 1, OwnLeash = 2, OwnCarry = 4, OwnKiss = 8, OwnUndress = 16, OwnDps = 32, OwnTouch = 64, OwnThrows = 128, OwnFluids = 256;
 
     private int DiffersFromDefaults(AutoPairPref p) {
         var c = config;
         return (p.HandsOk != c.DefHandsOk ? OwnHands : 0) | (p.LeashOk != c.DefLeashOk ? OwnLeash : 0) | (p.CarryOk != c.DefCarryOk ? OwnCarry : 0) | (p.KissOk != c.DefKissOk ? OwnKiss : 0) |
-            (p.UndressOk != c.DefUndressOk ? OwnUndress : 0) | (p.DpsOk != c.DefDpsOk ? OwnDps : 0) | (p.TouchOk != c.DefTouchOk ? OwnTouch : 0);
+            (p.UndressOk != c.DefUndressOk ? OwnUndress : 0) | (p.DpsOk != c.DefDpsOk ? OwnDps : 0) | (p.TouchOk != c.DefTouchOk ? OwnTouch : 0) |
+            (p.Throws != c.DefThrows ? OwnThrows : 0) | (p.Fluids != c.DefFluids ? OwnFluids : 0);
     }
 
     /// <summary>(As it loads, with every save) what you haven't set for an auto pair yourself goes by the Consent tab - as it is now, not as it was
     /// when they were written down.</summary>
     internal void AutoPrefsFollow() {
         var c = config;
+        TouchSplit();
         foreach(var p in c.AutoPairPrefs) {
             if(p.Own < 0) p.Own = DiffersFromDefaults(p);   // (from before this)
             if((p.Own & OwnHands) == 0) p.HandsOk = c.DefHandsOk;
@@ -600,6 +600,19 @@ internal sealed partial class Consents {
             if((p.Own & OwnUndress) == 0) p.UndressOk = c.DefUndressOk;
             if((p.Own & OwnDps) == 0) p.DpsOk = c.DefDpsOk;
             if((p.Own & OwnTouch) == 0) p.TouchOk = c.DefTouchOk;
+            if((p.Own & OwnThrows) == 0) p.Throws = c.DefThrows;
+            if((p.Own & OwnFluids) == 0) p.Fluids = c.DefFluids;
+        }
+    }
+
+    /// <summary>(Saved by a version that had only Touch) thrown items and fluids start out as Touch was, each a choice of its own from here on.</summary>
+    private void TouchSplit() {
+        var c = config;
+        (c.DefThrows, c.DefFluids) = (c.DefThrows, c.DefFluids);
+        foreach(var p in c.SyncPairs) (p.Throws, p.Fluids) = (p.Throws, p.Fluids);
+        foreach(var p in c.AutoPairPrefs) {
+            if(p.Own > 0 && (p.Own & OwnTouch) != 0) p.Own |= (p.ThrowOk == null ? OwnThrows : 0) | (p.FluidsOk == null ? OwnFluids : 0);
+            (p.Throws, p.Fluids) = (p.Throws, p.Fluids);
         }
     }
 
@@ -614,6 +627,7 @@ internal sealed partial class Consents {
         if(pairList.AutoPrefFor(KnownIdentOf(pair.Uid)) is not { } pref) return;
         var had = pairList.AutoPrefAs(pref, pair.Uid);
         (pair.HandsOk, pair.LeashOk, pair.CarryOk, pair.KissOk, pair.UndressOk, pair.DpsOk, pair.TouchOk) = (had.HandsOk, had.LeashOk, had.CarryOk, had.KissOk, had.UndressOk, had.DpsOk, had.TouchOk);
+        (pair.Throws, pair.Fluids) = (had.Throws, had.Fluids);
         (pair.PairEmotes, pair.AnimSync, pair.LewdOk) = (had.PairEmotes, had.AnimSync, had.LewdOk && pref.Uid == pair.Uid);
     }
 
@@ -623,13 +637,15 @@ internal sealed partial class Consents {
         var c = config;
         // (what you'd allowed them as an auto pair before, and have taken back since: not allowed again)
         if(pairList.AutoPrefFor(KnownIdentOf(pair.Uid)) is { } before) {
+            before.Throws &= pair.Throws; before.Fluids &= pair.Fluids;   // (before Touch: not set yet, they go by it)
             before.HandsOk &= pair.HandsOk; before.LeashOk &= pair.LeashOk; before.CarryOk &= pair.CarryOk; before.KissOk &= pair.KissOk;
             before.UndressOk &= pair.UndressOk; before.DpsOk &= pair.DpsOk; before.TouchOk &= pair.TouchOk; before.LewdOk &= pair.LewdOk;
             if(before.PairEmotes == Settings.EmotePolicy.Allow) before.PairEmotes = pair.PairEmotes;
             if(before.AnimSync == Settings.EmotePolicy.Allow) before.AnimSync = pair.AnimSync;
         }
         var no = (!pair.HandsOk && c.DefHandsOk ? OwnHands : 0) | (!pair.LeashOk && c.DefLeashOk ? OwnLeash : 0) | (!pair.CarryOk && c.DefCarryOk ? OwnCarry : 0) | (!pair.KissOk && c.DefKissOk ? OwnKiss : 0) |
-            (!pair.UndressOk && c.DefUndressOk ? OwnUndress : 0) | (!pair.DpsOk && c.DefDpsOk ? OwnDps : 0) | (!pair.TouchOk && c.DefTouchOk ? OwnTouch : 0);
+            (!pair.UndressOk && c.DefUndressOk ? OwnUndress : 0) | (!pair.DpsOk && c.DefDpsOk ? OwnDps : 0) | (!pair.TouchOk && c.DefTouchOk ? OwnTouch : 0) |
+            (!pair.Throws && c.DefThrows ? OwnThrows : 0) | (!pair.Fluids && c.DefFluids ? OwnFluids : 0);
         if(no == 0 && !pair.Paused && pair.PairEmotes != Settings.EmotePolicy.Deny && pair.AnimSync != Settings.EmotePolicy.Deny) return;
         if(KnownIdentOf(pair.Uid) is not { Length: > 0 } ident) return;
         var pref = pairList.AutoPrefMake(ident, pairs.ByIdent.TryGetValue(ident, out var who) && who != 0 ? pairs.NameOf(who) : pair.Note);
@@ -641,32 +657,10 @@ internal sealed partial class Consents {
         if((no & OwnKiss) != 0) pref.KissOk = false;
         if((no & OwnUndress) != 0) pref.UndressOk = false;
         if((no & OwnDps) != 0) pref.DpsOk = false;
+        if((no & OwnThrows) != 0) pref.Throws = false;
+        if((no & OwnFluids) != 0) pref.Fluids = false;
         if((no & OwnTouch) != 0) pref.TouchOk = false;
         if(pair.PairEmotes == Settings.EmotePolicy.Deny) pref.PairEmotes = pair.PairEmotes;
         if(pair.AnimSync == Settings.EmotePolicy.Deny) pref.AnimSync = pair.AnimSync;
-    }
-
-    // ---------------------------------------------------------------- whom nothing of someone's lands on
-
-    // (who shoots, whom it doesn't land on: their Touch is off for that one. The UI's, four times a second - read by the bone update)
-    private volatile HashSet<(nint From, nint On)> shotRefused = new();
-    internal IReadOnlySet<(nint From, nint On)> ShotRefusals => shotRefused;
-    internal void ClearShotRefusals() => shotRefused = new();
-    private double shotRefusedAt = -1;
-    internal void UpdateShotRefused() {
-        var at = clock.Elapsed.TotalSeconds;
-        if(at - shotRefusedAt is >= 0 and < 0.25) return;
-        shotRefusedAt = at;
-        HashSet<(nint, nint)>? now = null;
-        var me = SelfActor()?.Address ?? 0;
-        foreach(var remote in pairs.All) {
-            if(remote.Owner == 0) continue;
-            if(me != 0 && !PairTouchAllowed(remote.Uid)) (now ??= new()).Add((remote.Owner, me));
-            if(remote.Consent.TouchDenies.Count == 0) continue;
-            if(me != 0 && remote.Consent.Refuses(Presence.MyIdent())) (now ??= new()).Add((me, remote.Owner));
-            foreach(var other in pairs.All)
-                if(other != remote && other.Owner != 0 && pairs.IdentOf(other.Owner) is { Length: > 0 } theirs && remote.Consent.Refuses(theirs)) (now ??= new()).Add((other.Owner, remote.Owner));
-        }
-        if(now == null ? shotRefused.Count > 0 : !now.SetEquals(shotRefused)) shotRefused = now ?? new();
     }
 }

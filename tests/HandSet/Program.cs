@@ -563,7 +563,7 @@ internal static unsafe class Program {
             bool Away(float past, int frames = 1) {
                 Turn(upper, rest * Quaternion.CreateFromAxisAngle(axis, (edge + past) * MathF.PI / 180));
                 for(var i = 0; i < frames; i++) h.Call("handReach.KeepOrLetGo", solve);
-                return (bool)Headless.HandValue(hold, "Away")!;
+                return (bool)Headless.HandValue(hold, "away|Away")!;
             }
             Check($"{kind}, shoulder {side} about {axis}: let go past 15° for over .3 s, back inside 5°",
                 !Away(14, 4) && !Away(16, 3) && Away(16) && Away(6) && !Away(4));
@@ -692,7 +692,7 @@ internal static unsafe class Program {
         h["inBoneUpdate"] = false;
 
         Rest();
-        Headless.Set(right, "Away", true);
+        Headless.Set(right, "away|Away", true);
         foreach(var weight in new[] { .25f, 0f }) {
             h.Call("BoneUpdate");
             Headless.Set(right, "Weight", weight);
@@ -702,7 +702,7 @@ internal static unsafe class Program {
         }
 
         h.Call("BoneUpdate");
-        Headless.Set(right, "Away", false);
+        Headless.Set(right, "away|Away", false);
         Headless.Set(right, "Weight", 1f);
         Headless.Set(right, "Leash", true);
         h.Call("holds.handsOwn.Take", 0, Hold(0, "Hand"));
@@ -812,7 +812,7 @@ internal static unsafe class Program {
             if(phone) h.Call("handPoser.ApplyBesidePhone", me, theirs, false, new List<nint>(), false);
             else h.Call("handPoser.ApplyHandSet", me, theirs, false, new List<nint>(), false, late, false);
             h["inBoneUpdate"] = false;
-            return Headless.HandValue(hold, "Away") is true && Headless.HandValue(hold, "Weight") is 0f;
+            return Headless.HandValue(hold, "away|Away") is true && Headless.HandValue(hold, "Weight") is 0f;
         }
         Check("a pair's told arm is kept, posed before a kiss or after", GoesByTold(false, false) && GoesByTold(true, false));
         Check("...but not beside a phone", !GoesByTold(true, true));
@@ -1157,7 +1157,7 @@ internal static unsafe class Program {
             Bones(said, frame);
             for(var i = 0; i < 2; i++) {
                 if(set.GetValue(i) is not { } hold) { said.Add($"{frame}|hand {i}|none"); continue; }
-                foreach(var keeps in Keeps) said.Add($"{frame}|hand {i} {keeps}|{Text(Kept(hold, keeps)!)}");
+                foreach(var keeps in Keeps) said.Add($"{frame}|hand {i} {keeps.Split('|')[^1]}|{Text(Kept(hold, keeps)!)}");
             }
         }
         if(!h.Errors.IsEmpty) said.Add($"error|{h.Errors.First().ReplaceLineEndings(" ")}");
@@ -1169,7 +1169,7 @@ internal static unsafe class Program {
     private const string Ghost = "the ghost";
     private static hkaPose* ghost;
     private static readonly nint noCamera = (nint)Room<byte>(0x100);
-    private static readonly string[] Keeps = ["Weight", "Away", "Releasing", "SlapHit", "GripThumb", "GripAround", "GripT", "ElbowTwist", "Pole", "SmoothFace", "SmoothFingers", "IntendedPalm", "TargetWorld", "FingerDepth"];
+    private static readonly string[] Keeps = ["Weight", "away|Away", "Releasing", "SlapHit", "GripThumb", "GripAround", "GripT", "ElbowTwist", "Pole", "SmoothFace", "SmoothFingers", "IntendedPalm", "TargetWorld", "FingerDepth"];
 
     private static object? Kept(object hold, string what) => what switch {
         "GripThumb" => Turning(hold).Thumb, "GripAround" => Turning(hold).Around, _ => Headless.HandValue(hold, what)

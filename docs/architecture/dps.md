@@ -239,7 +239,7 @@ All liquids render on stand-in models via `PropModels` and `StandInLooks` ([prop
 
 **Lifetime.** Constructed in `Plugin.cs`. `FluidLooks` keeps local live slots ready and assigns or reclaims remote live slots as looks appear and finish. `FluidClean.CleanFluids` is called on Clean Up, pair cleanup, disable, and logout so no liquid outlives a reset.
 
-**Guards and failure modes.** `Consents.ShotRefusals` prevents shots from landing on pairs whose Touch is off for the shooter. Remote jets and drool are distance-culled, and `Drool` skips the local player in first person and resets active strands on teleports or redraws so strands never stretch across the scene. `Strings.MakeRoom` caps active string stand-ins, keeping local and nearest actors.
+**Guards and failure modes.** `TouchRules.ShotRefusals` prevents shots from landing on pairs whose 18+ fluids are off for the shooter. Remote jets and drool are distance-culled, and `Drool` skips the local player in first person and resets active strands on teleports or redraws so strands never stretch across the scene. `Strings.MakeRoom` caps active string stand-ins, keeping local and nearest actors.
 
 **Test suites.** `Fluids`, `FrameSteps`, `StopAll`, `Contracts`.
 

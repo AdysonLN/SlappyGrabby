@@ -290,7 +290,7 @@ internal static unsafe class Program {
                 }
         }
         if(trace) {
-            foreach(var (hold, who, side, _, _, _) in spots) Console.WriteLine($"   {side}: away {Headless.HandValue(hold, "Away")} {Headless.HandValue(hold, "AwayWhy")}, weight {Headless.HandValue(hold, "Weight")}, landed {Headless.HandValue(hold, "LandedHow")}, wrist {who.At(side == 0 ? "j_te_l" : "j_te_r") - Here}, wanted {(Vector3)Headless.HandValue(hold, "TargetWorld")! - Here}, spot {(Vector3)Headless.HandValue(hold, "SurfaceWorld")! - Here}");
+            foreach(var (hold, who, side, _, _, _) in spots) Console.WriteLine($"   {side}: away {Headless.HandValue(hold, "away|Away")} {Headless.HandValue(hold, "AwayWhy")}, weight {Headless.HandValue(hold, "Weight")}, landed {Headless.HandValue(hold, "LandedHow")}, wrist {who.At(side == 0 ? "j_te_l" : "j_te_r") - Here}, wanted {(Vector3)Headless.HandValue(hold, "TargetWorld")! - Here}, spot {(Vector3)Headless.HandValue(hold, "SurfaceWorld")! - Here}");
             foreach(var e in h.Errors.Take(3)) Console.WriteLine("   " + e);
         }
         return new(palm, palmAny, count > 0 ? sum / count : 0, lips, early, step, where);

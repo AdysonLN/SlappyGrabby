@@ -385,7 +385,7 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
             if(remote.Owner == 0 || remote.Kiss.KissTo.Length == 0 || (remote.Kiss.KissVertex < 0 && remote.Kiss.KissVertex != KissLink.Lips) || DrawnLalafell(remote.Owner)) continue;
             nint whom;
             if(remote.Kiss.KissTo == mine) {
-                if(SelfLalafell || consents.KissOff(remote.Uid) || PassedOut.Is(self.Address)) continue;
+                if(SelfLalafell || PassedOut.Is(self.Address)) continue;
                 // (asked first - unless they're one you always allow, or you said yes a little while ago)
                 if(!consents.TakeKiss(remote.Uid, now, ref asking)) continue;
                 whom = self.Address;
@@ -414,8 +414,8 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
         List<string>? yes = null, no = null;
         foreach(var remote in remotes) {
             if(remote.Owner == 0 || remote.Kiss.KissTo != mine || mine.Length == 0 || people.Pairs.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
-            if(consents.KissAccepted(remote.Uid) && !consents.KissOff(remote.Uid) && !SelfLalafell) (yes ??= new()).Add(ident);
-            else if(consents.KissOff(remote.Uid) || PassedOut.Me || consents.KissToldNo(remote.Uid, now)) (no ??= new()).Add(ident);
+            if(consents.KissAccepted(remote.Uid) && !SelfLalafell) (yes ??= new()).Add(ident);
+            else if(PassedOut.Me || consents.KissToldNo(remote.Uid, now)) (no ??= new()).Add(ident);
         }
         var text = string.Empty;
         if(yes != null) text += ",\"kyk\":[" + string.Join(',', yes.ConvertAll(i => $"\"{i}\"")) + "]";

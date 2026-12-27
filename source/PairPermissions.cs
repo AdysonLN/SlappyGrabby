@@ -6,7 +6,7 @@ internal sealed partial class Consents {
     internal record struct PairChoices {
         public Settings.EmotePolicy? PairEmotes, AnimSync;
         public bool? Muted;
-        public bool Paused, Hands, Leash, Carry, Lewd, Kiss, Undress, Dps, Touch;
+        public bool Paused, Hands, Leash, Carry, Lewd, Kiss, Undress, Dps, Touch, Throws, Fluids;
     }
 
     internal PairChoices ReadChoices(SyncPair? pair, AutoPairPref? pref) => new() {
@@ -21,6 +21,8 @@ internal sealed partial class Consents {
         Undress = pair?.UndressOk ?? pref?.UndressOk ?? config.DefUndressOk,
         Dps = pair?.DpsOk ?? pref?.DpsOk ?? config.DefDpsOk,
         Touch = pair?.TouchOk ?? pref?.TouchOk ?? config.DefTouchOk,
+        Throws = pair?.Throws ?? pref?.Throws ?? config.DefThrows,
+        Fluids = pair?.Fluids ?? pref?.Fluids ?? config.DefFluids,
     };
 
     /// <summary>For an auto pair, return the saved choices so sync can pause the same pair. What's shown may be a copy for a new code.</summary>
@@ -37,6 +39,8 @@ internal sealed partial class Consents {
             pair.UndressOk = value.Undress;
             pair.DpsOk = value.Dps;
             pair.TouchOk = value.Touch;
+            pair.Throws = value.Throws;
+            pair.Fluids = value.Fluids;
             pair.LewdOk = value.Lewd;
             return null;
         }
@@ -45,7 +49,8 @@ internal sealed partial class Consents {
         if(pref.LewdOk && !value.Lewd) LewdUnticked(pref.Uid);
         // (what you've changed here is theirs from now on, whatever the Consent tab says later)
         pref.Own = Math.Max(pref.Own, 0) | (pref.HandsOk != value.Hands ? OwnHands : 0) | (pref.LeashOk != value.Leash ? OwnLeash : 0) | (pref.CarryOk != value.Carry ? OwnCarry : 0) |
-            (pref.KissOk != value.Kiss ? OwnKiss : 0) | (pref.UndressOk != value.Undress ? OwnUndress : 0) | (pref.DpsOk != value.Dps ? OwnDps : 0) | (pref.TouchOk != value.Touch ? OwnTouch : 0);
+            (pref.KissOk != value.Kiss ? OwnKiss : 0) | (pref.UndressOk != value.Undress ? OwnUndress : 0) | (pref.DpsOk != value.Dps ? OwnDps : 0) | (pref.TouchOk != value.Touch ? OwnTouch : 0) |
+            (pref.Throws != value.Throws ? OwnThrows : 0) | (pref.Fluids != value.Fluids ? OwnFluids : 0);
         pref.HandsOk = value.Hands;
         pref.LeashOk = value.Leash;
         pref.CarryOk = value.Carry;
@@ -55,6 +60,8 @@ internal sealed partial class Consents {
         pref.UndressOk = value.Undress;
         pref.DpsOk = value.Dps;
         pref.TouchOk = value.Touch;
+        pref.Throws = value.Throws;
+        pref.Fluids = value.Fluids;
         pref.LewdOk = value.Lewd;
         return pref;
     }

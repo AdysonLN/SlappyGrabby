@@ -104,6 +104,7 @@ internal sealed partial class PairList {
 
     /// <summary>Choices given to another code: what was allowed isn't, for this one (as everyone's) - what was refused still is.</summary>
     private void OnlyRefusals(AutoPairPref p) {
+        p.Throws &= config.DefThrows; p.Fluids &= config.DefFluids;   // (before Touch: not set yet, they go by it)
         p.HandsOk &= config.DefHandsOk; p.LeashOk &= config.DefLeashOk; p.CarryOk &= config.DefCarryOk; p.KissOk &= config.DefKissOk;
         p.UndressOk &= config.DefUndressOk; p.DpsOk &= config.DefDpsOk; p.TouchOk &= config.DefTouchOk;
         p.LewdOk = false;
@@ -116,7 +117,7 @@ internal sealed partial class PairList {
         if(pref.Uid == uid && uid.Length > 0) return pref;
         var other = new AutoPairPref {
             Ident = pref.Ident, Name = pref.Name, Uid = uid, Paused = pref.Paused, PairEmotes = pref.PairEmotes, AnimSync = pref.AnimSync, HandsOk = pref.HandsOk, LeashOk = pref.LeashOk,
-            CarryOk = pref.CarryOk, KissOk = pref.KissOk, UndressOk = pref.UndressOk, DpsOk = pref.DpsOk, TouchOk = pref.TouchOk, Own = pref.Own, LewdOk = pref.LewdOk,
+            CarryOk = pref.CarryOk, KissOk = pref.KissOk, UndressOk = pref.UndressOk, DpsOk = pref.DpsOk, TouchOk = pref.TouchOk, Throws = pref.Throws, Fluids = pref.Fluids, Own = pref.Own, LewdOk = pref.LewdOk,
         };
         OnlyRefusals(other);
         return other;

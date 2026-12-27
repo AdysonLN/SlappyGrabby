@@ -56,7 +56,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 
 | Class | File | What it is for |
 |---|---|---|
-| `AdultOptions` | `AdultOptions.cs` | 18+ options out of sight (Settings, Interface): your windows and menus don't offer them, and requests for DPS, undressing and toys get a no by themselves (ConsentRules.cs). |
+| `AdultOptions` | `AdultOptions.cs` | 18+ options out of sight (Settings, Interface): your windows and menus don't offer them, and requests for DPS, undressing, toys ... |
 | `AskedAhead` | `FilesAhead.cs` | What's asked for every frame till it's there, by name. |
 | `Background` | `Background.cs` | All that's worked on off the game's thread: begun here and nowhere else (tests/Structure), kept while it runs, what it throws said once a name. |
 | `BoneName` | `BoneName.cs` | A bone's name as the game keeps it, compared where it is: it's asked for every bone, every frame - nothing's made for it. |
@@ -826,6 +826,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | Class | File | What it is for |
 |---|---|---|
 | `CarrySide` | `RemoteHands.cs` | Whom a pair carries, and whose carrying they take (Carry.cs). |
+| `RefusedBy` | `RemoteHands.cs` | Whose something somebody has turned off - "\*": everyone's but those allowed. |
 | `RemotePlayer` | `RemoteHands.cs` | Synced state container for one paired player, holding their actor link and per-feature sync sides. |
 | `RemoteToyModels` | `RemoteToyModels.cs` | The toy remote's own models (ToysOnBodies, RemoteToyProps.cs): their numbers, which stand-ins are theirs, how they look, and a stand-in's bones put in place. |
 | `RemoteToySide` | `RemoteToy.cs` | A pair's side of it, as they tell it. |
@@ -1315,6 +1316,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `TestCopyPage` | `TestCloneDev.cs` | The dev window's part on the test copy of you: made, put, moved, frozen, fought. |
 | `TimelineWindow` | `TimelineRec.cs` | Dev window for inspecting, scrubbing, recording, and pinning frames on the local or target character's animation timeline. |
 | `Toggles` | `UiToggle.cs` | Draws animated pill-shaped ImGui toggle switches styled with the active theme. |
+| `TouchRules` | `TouchRules.cs` | What may land on whom without a question: hands and slaps (Touch), thrown items, 18+ fluids. |
 | `ToyPanel` | `ToyWindow.cs` | Shared ImGui slider, label, and reset-button helpers for uniform plugin control panels. |
 | `ToySettings` | `Toys.cs` | Draws the Settings window's Toys tab for Intiface Central connection, device routing, and panic-stop controls. |
 | `ToyboxWindow` | `ToyWindow.cs` | The Toys window: a hand and what's in it, the toys, then the picked one's look and how it moves - laid out as Signs and Face are. |

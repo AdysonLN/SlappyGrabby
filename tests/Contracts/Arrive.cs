@@ -130,7 +130,7 @@ internal static class Arrive {
 
         wrong = new();
         h.Put("syncPeers", Wire.PalUid, Headless.New("PeerInfo", ("Ident", "invented"), ("Online", true)));
-        var saved = Headless.New("AutoPairPref", ("Ident", "invented"), ("Uid", Older), ("Own", 127), ("TouchOk", false), ("CarryOk", true), ("LewdOk", true));
+        var saved = Headless.New("AutoPairPref", ("Ident", "invented"), ("Uid", Older), ("Own", 511), ("TouchOk", false), ("ThrowOk", false), ("FluidsOk", true), ("CarryOk", true), ("LewdOk", true));
         h["AutoPairPrefs"] = new[] { saved };
         var target = Headless.New("PairTarget", ("Ident", "invented"), ("Uid", Wire.PalUid), ("Name", "invented"));
         var draft = h.Call("ReadTargetChoices", target, null, saved)!;
@@ -141,6 +141,7 @@ internal static class Arrive {
         Is(wrong, "saved for", Of(saved, "Uid"), Wire.PalUid);
         Is(wrong, "hands allowed", Of(saved, "HandsOk"), true);
         Is(wrong, "touch still refused", Of(saved, "TouchOk"), false);
+        Is(wrong, "throws still refused", Of(saved, "ThrowOk"), false);
         Is(wrong, "carry left behind", Of(saved, "CarryOk"), false);
         Is(wrong, "18+ left behind", Of(saved, "LewdOk"), false);
         check("editing an auto pair's permissions after a code change", wrong, "only the new grant and the earlier refusal");
@@ -247,7 +248,7 @@ internal static class Arrive {
         string Of(int people, params string[] words) => string.Concat(words.Select(w => $",\"{w}\":[{string.Join(',', Enumerable.Range(0, people).Select(i => $"\"INVENTED{i:0000}\""))}]"));
         const string Counts = "\"v\":1,\"h\":[],\"ses\":5,\"lg\":9,\"lc\":4,\"hswn\":3,\"yk\":2,\"ud\":[2,\"x\",4],\"cx\":3,\"cl\":[4,1],\"cc\":2,\"rc\":5,\"fd\":[1,0,0],\"hd\":[1,0,0],\"kcr\":7,\"nh\":1,\"rpk\":1,\"animOn\":1,\"duo\":[\"x\",7,1,3,5,0,0]," +
             "\"dpw\":[[\"x\",1]],\"lx\":[[\"x\",0,1]],\"cyb\":[\"x\"],\"cyc\":[\"x\"],\"cyd\":[\"y\"],\"rpo\":[2,1,0,3.5,0.1],\"rph\":[\"x\",1,2],\"rpa\":1";
-        string[] no = ["tx", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animNo", "udn"], yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk", "txo"];
+        string[] no = ["tx", "ntw", "nfl", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animNo", "udn"], yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk", "txo", "ntwo", "nflo"];
         // (one that fits: as it is. Then the longest first, no more than it takes)
         var state = "{" + Counts + Of(3, no) + Of(3, yes) + ",\"ll\":\"" + new string('l', 500) + "\",\"l\":\"" + new string('\u624b', 300) + "\",\"cr\":0.5}";
         var whole = Encoding.UTF8.GetByteCount(state);
@@ -260,11 +261,12 @@ internal static class Arrive {
         if(gone.Count < 2 || gone[0] != "cr" || gone.Skip(1).Except(yes).Any()) wrong.Add("agreed to by many: left out " + string.Join(' ', gone));
         foreach(var word in no) if(!text.Contains(Of(20, word))) wrong.Add($"agreed to by many: \"{word}\" isn't all there");
         // (more people refused than there's room for: fewer of them, never none)
-        (text, _) = Fit("{" + Counts + Of(900, no.Except(["tx"]).ToArray()) + Of(16, "tx") + "}", 7840);
-        using(var d = JsonDocument.Parse(text)) foreach(var word in no) if(!d.RootElement.TryGetProperty(word, out var list) || list.GetArrayLength() < 8) wrong.Add($"\"{word}\" gone with many refused"); else if(word != "tx") Is(wrong, $"the newest in \"{word}\"", list[list.GetArrayLength() - 1].GetString(), "INVENTED0899");
+        (text, _) = Fit("{" + Counts + Of(900, no.Except(["tx", "ntw", "nfl"]).ToArray()) + Of(8, "tx", "ntw", "nfl") + "}", 7840);
+        using(var d = JsonDocument.Parse(text)) foreach(var word in no) if(!d.RootElement.TryGetProperty(word, out var list) || list.GetArrayLength() < 8) wrong.Add($"\"{word}\" gone with many refused"); else if(word is not ("tx" or "ntw" or "nfl")) Is(wrong, $"the newest in \"{word}\"", list[list.GetArrayLength() - 1].GetString(), "INVENTED0899");
         using(var d = JsonDocument.Parse("{" + Counts + "}")) foreach(var word in d.RootElement.EnumerateObject()) if(!text.Contains($"\"{word.Name}\":{word.Value.GetRawText()}")) wrong.Add($"\"{word.Name}\" gone with many refused");
         // (whose hands you refuse, too many to say: everybody's, not fewer)
         using(var d = JsonDocument.Parse(Fit("{" + Counts + Of(400, "tx") + "}", 3000).Text)) Is(wrong, "too many whose hands are refused", d.RootElement.GetProperty("tx").GetRawText(), "[\"*\"]");
+        using(var d = JsonDocument.Parse(Fit("{" + Counts + Of(400, "ntw") + ",\"nfl\":[]}", 3000).Text)) Is(wrong, "too many whose throws are refused, nobody's fluids", d.RootElement.GetProperty("ntw").GetRawText() + d.RootElement.GetProperty("nfl").GetRawText(), "[\"*\"][]");
         Is(wrong, "one nobody can read", Fit2("{\"v\":1,"), "{\"v\":1,");
         string Fit2(string of) => (string)trim.GetMethod("Fit", Headless.Any)!.Invoke(null, [of, 1, new List<string>()])!;
         check("too long even so: the longest goes first, then what's agreed to, never a refusal, a release or a count", wrong, "so it is");

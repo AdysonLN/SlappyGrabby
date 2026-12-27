@@ -8,18 +8,18 @@ using static GrabbySlappy.Tumbling;
 namespace GrabbySlappy;
 
 internal sealed partial class Consents {
-    // (Touch is between whoever threw it and whoever it hit, even when you're watching two pairs)
+    // (it's between whoever threw it and whoever it hit, even when you're watching two pairs)
     bool IPropConsent.MayHit(nint who, bool player, (string Uid, nint Owner)? from) {
         if(from is not { } pair) {
             if(player && !roster.IsPair(who) && !around.DevKey.StrangersTest && !around.LocalOne(who)) return false;
-            return !TouchRefused(who);
+            return !Touch.ThrowsRefused(who);
         }
-        if(SelfActor() is { } me && me.Address == who) return PairTouchAllowed(pair.Uid);
-        return pairs.For(who) is not { } them || pairs.IdentOf(pair.Owner) is not { Length: > 0 } by || !them.Consent.Refuses(by);
+        if(SelfActor() is { } me && me.Address == who) return Touch.PairThrowsAllowed(pair.Uid);
+        return pairs.For(who) is not { } them || pairs.IdentOf(pair.Owner) is not { Length: > 0 } by || !them.Consent.RefusesThrows(by);
     }
 }
 
-// Thrown at somebody. Whoever you may grab or slap: your pairs, NPCs, your test copy - never anyone who's turned your touch off. It hits them where
+// Thrown at somebody. Your pairs, NPCs, your test copy - never anyone who's turned thrown items off for you. It hits them where
 // you pointed, bounces off (glass goes to pieces there), and they're knocked back as by a yank on a leash (Leash.cs), away from where it came.
 // Whoever threw it says whom it hit and when; everybody's screen plays the rest by itself.
 internal sealed partial class Throwing {
@@ -90,7 +90,7 @@ internal sealed partial class Tumbling {
         return new[] { new Tumble.Leg(hips, neck, .145f * size, speed), new Tumble.Leg(head, head + up * (.09f * size), .105f * size, speed), new Tumble.Leg(feet, hips, .12f * size, speed) };
     }
 
-    /// <summary>Whom a pair's throw hits and how, if that one's fine with being touched by them.</summary>
+    /// <summary>Whom a pair's throw hits and how, if that one lets what they throw hit them.</summary>
     private (nint Who, TumbleRun.Met? How) RpHitsWhom(RpItem item, string? said) {
         if(said == null || said.Length <= TumbleWords.Hit || !TumbleWords.ReadHit(said.AsSpan(0, TumbleWords.Hit), out var how)) return default;
         if(!pairs.ByIdent.TryGetValue(said[TumbleWords.Hit..], out var who) || !ObjectAlive(who) || !consent.MayHit(who, from: (item.From, (nint)item.P.Owner))) return default;

@@ -16,6 +16,8 @@ internal static partial class Look {
         "Pair Emotes" => FontAwesomeIcon.UserFriends,
         "Animation Sync" => FontAwesomeIcon.Film,
         "Touch" => FontAwesomeIcon.HandPointer,
+        "Thrown items" or "Throws" => FontAwesomeIcon.BaseballBall,
+        "18+ fluids" or "Fluids" => FontAwesomeIcon.Tint,
         _ => FontAwesomeIcon.UserShield,
     };
 
@@ -95,6 +97,8 @@ internal sealed class PairSettingsMenu(Settings config, PairList pairList, PairS
         changed |= Toggle("DPS", ref choices.Dps);
         ImGui.Separator();
         changed |= Toggle("Touch", ref choices.Touch);
+        changed |= Toggle("Thrown items", ref choices.Throws);
+        changed |= Toggle("18+ fluids", ref choices.Fluids);
         ImGui.Separator();
         changed |= PairEmoteOverride(ref choices.PairEmotes, width);
         changed |= AnimSyncOverride(key, ref choices.AnimSync, width);

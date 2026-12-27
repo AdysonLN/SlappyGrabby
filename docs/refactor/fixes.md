@@ -332,6 +332,8 @@ The wire format stays compatible with 0.1.1885. `tests/Contracts` compares it wi
 
 | Seen | Cause | Fix | Commit | Sure |
 |---|---|---|---|---|
+| Hands were shown held while the request was still open, on both screens, whatever the answer | Only a no took the hand off again. Nothing waited for the yes | The hand is held and sent, but not shown before both have agreed | COMMIT1 | Test: Contracts (`ConsentAnswers.cs`). A user's report |
+| With Touch off a kiss was refused without a word | One tick stood for everything that touches | Kisses go by their own permission alone | COMMIT1 | Test: Contracts |
 | With a lot going on, a pair kept seeing an old state | A state over the length limit wasn't sent at all, and it was counted in characters, not bytes | Counted in UTF-8 bytes. Too long, it leaves out props, then looks, then jiggle, mouth and holes. A state that fits is the same to the byte. What if that isn't enough: next row | `13cbaa3` | Test: Contracts (`Arrive.cs`) |
 | A state still too long after that wasn't sent at all, so a refusal or a "let go" in it didn't arrive | Nothing more could be left out | The longest other words go, then what you agree to. Hands, refusals, let go, counts and the no to a pair emote always stay (`StateTrim`): [decisions.md](decisions.md#what-a-state-leaves-out-when-it-is-too-long) | `eb09284`, `f2b2e9e` | Test: Contracts (`Arrive.cs`). What 0.1.1885 makes of it: Reading. Found by reading |
 | A pair asking for one animation after another got a no for each, a list that grew. Past 32 none is read | A no was kept for each request | One no for each pair, to what they asked last | `eb09284` | Test: Contracts (`Arrive.cs`). Found by reading |
@@ -640,6 +642,9 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 88. **A hand walking back along a rail or an edge** goes as far as the arm gets, without steps. It used to go in tenths of the way, up to 12 mm behind (`6481dbb4`).
 89. **A hand left on a wall as you turn your back** came down from across your body with a jerk, 76 mm in one frame. The further across it is, the slower it comes down now, up to 1.3 s (`10342298`).
 90. **Body movement late in the frame** (climaxes) leaves feet, knees and hands where they are: feet slid up to 20 mm, knees up to 67 mm, a hand on somebody 43 mm, lips on a spot 85 mm. A nearly straight knee could bend backwards. While somebody is carried, neither's hips and back move with it (`5c2c4cc2`, `597320a8`, `00c49b84`).
+91. **Touch is for hands only:** being hit by thrown items and 18+ fluids landing on you are permissions of their own, for everybody and for each pair. Both begin as Touch was (COMMIT1).
+92. **With 18+ options hidden,** a pair's request for an 18+ leash or to carry you upside down gets a no by itself too (COMMIT1).
+93. **A hand on a pair's hand** is only seen once they've said yes (COMMIT1).
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 

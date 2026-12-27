@@ -61,14 +61,21 @@ internal sealed partial class OptionsWindow {
             c => (c.StatusNoteWays & way) != 0 ? 1 : 0,
             (c,v) => c.StatusNoteWays = v != 0 ? c.StatusNoteWays | way : c.StatusNoteWays & ~way);
 
-    private static Option Permission(string id, string label, string description, Flag allow, Flag? deny = null) =>
-        new(Page.Consent, "Default permissions", id, label, description, "sync pair auto accept allow ask deny block",
-            c => allow(c) ? 0 : deny == null || deny(c) ? 2 : 1,
-            (c,v) => { allow(c) = v == 0; if(deny != null) deny(c) = v == 2; },
-            deny == null ? Control.Touch : Control.Permission,
-            Tip: (deny == null ? "Touch has no request prompt. Hand holding is controlled separately." :
-            "Allow skips the prompt. Ask shows a request. Deny declines requests automatically. Existing pair permissions still apply.") +
-            " For an auto-pair, what's set the same as here isn't kept as a choice of its own: it changes with this.");
+    private const string PermissionTags = "sync pair auto accept allow ask deny block";
+    private const string AutoPairsFollow = " For an auto-pair, what's set the same as here isn't kept as a choice of its own: it changes with this.";
+
+    private static Option Permission(string id, string label, string description, Flag allow, Flag deny) =>
+        new(Page.Consent, "Default permissions", id, label, description, PermissionTags,
+            c => allow(c) ? 0 : deny(c) ? 2 : 1,
+            (c,v) => { allow(c) = v == 0; deny(c) = v == 2; },
+            Control.Permission,
+            Tip: "Allow skips the prompt. Ask shows a request. Deny declines requests automatically. Existing pair permissions still apply." + AutoPairsFollow);
+
+    /// <summary>One nobody's asked about: allowed or not.</summary>
+    private static Option Unasked(string id, string label, string description, string tags, Func<Settings, bool> allowed, Action<Settings, bool> allow) =>
+        new(Page.Consent, "Default permissions", id, label, description, PermissionTags + " " + tags,
+            c => allowed(c) ? 0 : 2, (c,v) => allow(c, v == 0), Control.Touch,
+            Tip: description + " There is no request prompt for this." + AutoPairsFollow);
 
     private static Option Detail(int id, string name, string tags, string warning = "") =>
         new(Page.DPS, "Interaction settings", "dps." + id, name, "",
@@ -116,7 +123,7 @@ internal sealed partial class OptionsWindow {
         Toggle(Page.Interface, "Statuses", "ShowAdultStatuses", "Show 18+ statuses", "Show pairs' 18+ statuses too.", "nameplate name plate adult nsfw status line", c => ref c.ShowAdultStatuses,
             "A status is not consent: it changes no permission.", requires: c => c.ShowStatuses ? null : "Enable Show pairs' statuses."),
         Toggle(Page.Interface, "18+ options", "ShowNsfwOptions", "Show 18+ options", "DPS, undressing and toys in the windows and menus.", "adult nsfw sfw hide dps undress toys", c => ref c.ShowNsfwOptions,
-            "Off: requests for DPS, undressing and toys are declined too, unless you allow them for that pair. Permissions, questions and stop buttons stay. Others look the same."),
+            "Off: requests for DPS, undressing, toys, 18+ leashes and being carried upside down are declined too, unless you allow them for that pair. Permissions, questions and stop buttons stay. Others look the same."),
         Toggle(Page.Interface, "First person", "PovHead", "Hide head in first person", "Hide your own head, hair and hat locally.", "pov+ camera", c => ref c.PovHead,
             "Shrinks and lowers the head on your screen only.", "Parts of your head may still be visible with POV+."),
         new(Page.Interface, "First person", "PovHeadSink", "Head offset", "Move the head down in first person.", "camera pov", c=>c.PovHeadSink,(c,v)=>c.PovHeadSink=v,
@@ -197,7 +204,9 @@ internal sealed partial class OptionsWindow {
         Permission("DPS","DPS","Start a DPS interaction.",c=>ref c.DefDpsOk,c=>ref c.AutoDenyDps),
         EmoteOption,
         AnimOption,
-        Permission("Touch","Touch","Receive grabs and slaps without a prompt.",c=>ref c.DefTouchOk),
+        Unasked("Touch","Touch","Receive grabs and slaps.","hands",c=>c.DefTouchOk,(c,v)=>c.DefTouchOk=v),
+        Unasked("Throws","Thrown items","Get hit by things others throw.","props throw knock back",c=>c.DefThrows,(c,v)=>c.DefThrows=v),
+        Unasked("Fluids","18+ fluids","Others' fluids can land on you.","nsfw adult cum effects vfx",c=>c.DefFluids,(c,v)=>c.DefFluids=v),
         Toggle(Page.Undress,"Clothing","PartialUndress","Partial undressing","Hide just the part under the hand.", "glamourer mod",c=>ref c.PartialUndress,
             warning:"Requires a matching option in your clothing mod.") with { Nsfw = true },
         new(Page.Undress,"Layers","Layers","Clothing layers","","underwear naked layer item dye glamourer",Kind:Control.Editor,Nsfw:true),

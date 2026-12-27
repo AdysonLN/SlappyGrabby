@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 internal sealed class CumGroup(Settings mine, Pairs pairs, CumGroup.Needs needs) {
     /// <summary>What's asked of somebody, and of where you are.</summary>
     internal sealed class Needs {
-        /// <summary>They have Touch off for you.</summary>
+        /// <summary>They have 18+ fluids off for you.</summary>
         internal required Func<nint, bool> Refused { get; init; }
         /// <summary>You have it on for them.</summary>
         internal required Func<string, bool> Allowed { get; init; }
@@ -38,7 +38,7 @@ internal sealed class CumGroup(Settings mine, Pairs pairs, CumGroup.Needs needs)
         var ident = pairs.IdentOf(remote.Owner);
         if(ident.Length == 0) return;
         if(added.Remove(ident)) Say($"[Slappy & Grabby] {pairs.NameOf(remote.Owner)} is out of your group.");
-        else if(needs.Refused(remote.Owner)) Say($"[Slappy & Grabby] {pairs.NameOf(remote.Owner)} has Touch off for you - nothing of yours lands on them.");
+        else if(needs.Refused(remote.Owner)) Say($"[Slappy & Grabby] {pairs.NameOf(remote.Owner)} has 18+ fluids off for you - nothing of yours lands on them.");
         else { added.Add(ident); Say($"[Slappy & Grabby] {pairs.NameOf(remote.Owner)} is in your group - no DPS needed: you can come on each other."); }
     }
 
@@ -57,7 +57,7 @@ internal sealed class CumGroup(Settings mine, Pairs pairs, CumGroup.Needs needs)
         var me = Presence.MyIdent();
         foreach(var remote in pairs.All) {
             if(remote.Owner == 0 || !Presence.Has(remote.Owner)) continue;
-            if(needs.Refused(remote.Owner) || !needs.Allowed(remote.Uid)) continue;   // (Touch off, either way: not together)
+            if(needs.Refused(remote.Owner) || !needs.Allowed(remote.Uid)) continue;   // (18+ fluids off, either way: not together)
             // (yours are kept by who they are - the remotes by their sync id: looked up by theirs, it never matched, and only
             // the ones who'd added you were in it)
             var yours = added.Count > 0 && added.Contains(pairs.IdentOf(remote.Owner));

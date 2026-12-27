@@ -688,6 +688,7 @@
   RagWorld
   Reactions
   RecordedSounds
+  RefusedBy
   RemotePlayer
   CarrySide
   RemoteToyModels
@@ -1000,6 +1001,7 @@
   TestCopyPage
   Throwing
   TimelineWindow
+  TouchRules
   ToyboxWindow
   ToyPanel
   ToyRemoteSync

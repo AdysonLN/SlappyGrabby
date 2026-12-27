@@ -20,9 +20,6 @@ internal sealed partial class Consents {
     private string leashAsking = string.Empty;                              // the pair being asked about now
     private readonly HashSet<LeashLine> leashWaitSaid = new();              // (your leash on a pair: "waiting for them" said)
 
-    /// <summary>This pair's grabs and slaps on you are taken (their Touch tick - on unless you took it off).</summary>
-    internal bool PairTouchAllowed(string uid) => ConsentFor(uid, static p => p.TouchOk, static a => a.TouchOk, config.DefTouchOk);
-
     private bool LeashWhitelisted(string uid) => ConsentFor(uid, static p => p.LeashOk, static a => a.LeashOk, config.DefLeashOk);
 
     /// <summary>You accept being on this pair's leash (always, or this once) - or on their balloon's string (Balloon.cs),
@@ -245,7 +242,7 @@ internal sealed partial class Consents {
         var what = LeashTypeName(asked.Skin).ToLowerInvariant();
         var balloon = asked.Balloon;   // (a balloon: asked as carrying is - Carry's tick, Carry's auto-deny)
         var lewd = LeashLewd(asked);
-        if((balloon ? config.AutoDenyCarry && !config.DefCarryOk : config.AutoDenyLeash && !config.DefLeashOk) || lewd && config.AutoDenyDps && !config.DefDpsOk) {   // (18+: as carrying upside down)
+        if((balloon ? config.AutoDenyCarry && !config.DefCarryOk : config.AutoDenyLeash && !config.DefLeashOk) || lewd && DeclinesDps) {   // (18+: as carrying upside down)
             DenyConsent(ConsentKind.Leash, leashAsking);
             if(LoggingOn) Log.Information($"[leash] {around.Names.Who(remote)}: denied (auto)");
             EndLeashAsk();

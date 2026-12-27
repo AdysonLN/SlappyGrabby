@@ -126,9 +126,13 @@ internal sealed class IntroWindow : Window {
         changed |= Row("Kiss", ref config.DefKissOk, ref config.AutoDenyKiss, "Others can kiss you");
         var noDeny = false;
         changed |= Row("Touch", ref config.DefTouchOk, ref noDeny, "Others can touch you with their hands", false);
+        var throws = config.DefThrows;
+        if(Row("Thrown items", ref throws, ref noDeny, "Things others throw can hit you", false)) (config.DefThrows, changed) = (throws, true);
         Heading("18+", T.Amber);
         changed |= Row("Undress", ref config.DefUndressOk, ref config.AutoDenyUndress, "People touching you can undress you");
         changed |= Row("DPS", ref config.DefDpsOk, ref config.AutoDenyDps, "Dynamic Penetration System");
+        var fluids = config.DefFluids;
+        if(Row("18+ fluids", ref fluids, ref noDeny, "Others' fluids can land on you", false)) (config.DefFluids, changed) = (fluids, true);
         ImGui.Spacing();
         ImGui.TextColored(T.Muted, "Auto deny: their requests get a no right away, without asking you.");
         ImGui.TextColored(T.Muted, "You can change these any time in Settings, on the Consent tab.");

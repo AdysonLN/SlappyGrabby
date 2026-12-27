@@ -26,6 +26,7 @@ internal sealed class HandsSync(Settings config, Holds holds, TestToy testToy, L
                 first = false;
                 text.Append("{\"s\":").Append(hold.Side).Append(",\"to\":\"").Append(to).Append("\",\"z\":").Append(hold.Zone);
                 if(hold.Strike.SlapId != 0) text.Append(",\"sl\":").Append(hold.Strike.SlapId).Append(hold.Strike.SlapGroup ? ",\"sg\":1" : string.Empty);   // (a slap by hand)
+                if(hold.Waits) text.Append(",\"wt\":1");   // (for whoever isn't paired with the one held, and can't know: not shown yet)
                 if(hold.Grip.HasChain) text.Append(",\"g\":").Append(F(MathF.Round(hold.Grip.GripT * 50) / 50));
                 if(ZoneDef.All[hold.Zone].Kind == ZoneKind.Hair) text.Append(HairHoldState(hold));
                 // (the tail: where along it and where the hand has it, as you see it - their screen bends it there too. Dragging
@@ -131,6 +132,7 @@ internal sealed class HandsSync(Settings config, Holds holds, TestToy testToy, L
             w.Elbow = Num(h, "e", 0) is var elbow && float.IsFinite(elbow) ? Math.Clamp(elbow, -180f, 180f) : 0;
             w.SlapId = Int(h, "sl", 0);
             w.SlapGroup = Int(h, "sg", 0) == 1;
+            w.Waits = Int(h, "wt", 0) == 1 && ZoneDef.All[zone].Kind == ZoneKind.Hand;
             w.TailDrag = Int(h, "td", 0) == 1 && ZoneDef.All[zone].Kind == ZoneKind.Tail;
             // (every number from a pair: finite and in range, or not taken - nothing they send can put a bone anywhere wild)
             if(h.TryGetProperty("c", out var c) && Vec(c, 0, 3) is { } clicked && clicked.Length() < 5) w.Clicked = clicked;

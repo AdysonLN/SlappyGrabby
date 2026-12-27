@@ -17,6 +17,7 @@ internal static class ConsentAnswers {
         Ticks(wrong);
         Always(wrong);
         Hands(wrong);
+        Waiting(wrong);
         Once(wrong);
         StopAll(wrong);
         check("what each tick and each once lets a pair do", wrong, "only what was agreed");
@@ -25,7 +26,8 @@ internal static class ConsentAnswers {
         Leashes(wrong);
         DpsSpot(wrong);
         DpsHands(wrong);
-        check("taking back 18+, several leashes and one DPS spot", wrong, "only what is still agreed");
+        Split(wrong);
+        check("taking back 18+, several leashes, one DPS spot, and thrown items and fluids apart from Touch", wrong, "only what is still agreed");
         wrong = new();
         Back(wrong);
         Questions(wrong);
@@ -52,13 +54,15 @@ internal static class ConsentAnswers {
         if(For("CarryAccepted")) yes.Add("carry");
         if(For("TailDragAccepted")) yes.Add("tail");
         if(For("LewdOk")) yes.Add("18+");
-        if(For("KissAccepted") && !For("KissOff")) yes.Add("kiss");
+        if(For("KissAccepted")) yes.Add("kiss");
         if(For("UndressWhitelisted")) yes.Add("undress");
         if((bool)h.Call("DpsAcceptedFor", r, 0, false)!) yes.Add("DPS");
         if((bool)h.Call("DpsOkFrom", r)!) yes.Add("stroke");
         if((bool)h.Call("ToyOkFrom", r)!) yes.Add("toy");
         if(For("RemoteToyAccepted")) yes.Add("remote");
         if(For("PairTouchAllowed")) yes.Add("touch");
+        if(For("PairThrowsAllowed")) yes.Add("throws");
+        if(For("PairFluidsAllowed")) yes.Add("fluids");
         return string.Join(' ', yes);
     }
 
@@ -66,7 +70,8 @@ internal static class ConsentAnswers {
         (string Tick, string Allows)[] rows = [
             ("HandsOk", "hands"), ("LeashOk", "leash"), ("CarryOk", "balloon carry tail"),
             ("LewdOk", "18+"), ("KissOk", "kiss"), ("UndressOk", "undress"),
-            ("DpsOk", "18+ DPS stroke toy remote"), ("TouchOk", "touch")
+            ("DpsOk", "18+ DPS stroke toy remote"), ("TouchOk", "touch"),
+            ("ThrowOk", "throws"), ("FluidsOk", "fluids")
         ];
         var h = Wire.Start();
         foreach(var (tick, allows) in rows) {
@@ -78,7 +83,7 @@ internal static class ConsentAnswers {
         h["syncUid"] = "TESTASELF4";
         h.Put("autoPairUids", Uid);
         h.Put("syncPeers", Uid, Headless.New("PeerInfo", ("Ident", "here"), ("Online", true)));
-        var auto = Headless.New("AutoPairPref", ("Ident", "here"), ("Uid", Uid), ("Own", 127));
+        var auto = Headless.New("AutoPairPref", ("Ident", "here"), ("Uid", Uid), ("Own", 511));
         var pair = Headless.New("SyncPair", ("Uid", Uid));
         h["AutoPairPrefs"] = new[] { auto };
         foreach(var who in new[] { auto, pair }) {
@@ -100,7 +105,7 @@ internal static class ConsentAnswers {
         } finally { cold.SetValue(null, awake); }
         foreach(var kind in new[] { "TailDrag", "Kiss", "Toy", "RemoteToy" }) Answer(h, kind, "Deny");
         h.Put("leashSlipped", Uid, DateTime.UtcNow.AddHours(1));
-        Expect(wrong, "just refused or slipped, even ticked", Allowed(h), "hands 18+ undress touch");
+        Expect(wrong, "just refused or slipped, even ticked", Allowed(h), "hands 18+ undress touch throws fluids");
     }
 
     private static void Answer(Headless h, string kind, string choice) =>
@@ -143,9 +148,86 @@ internal static class ConsentAnswers {
             }
     }
 
+    /// <summary>A hand on a hand is held and said, but not shown before both have agreed: on whoever's screen.</summary>
+    private static void Waiting(List<string> wrong) {
+        var h = Wire.Start();
+        h["syncUid"] = "TESTASELF4";
+        var (pal, other, mine) = ((nint)Headless.PairValue(Pair(h), "Owner")!, (nint)Headless.PairValue(Pair(h, Wire.OtherUid), "Owner")!, Headless.MyIdent());
+        var me = ((IGameObject)h.Call("SelfActor")!).Address;
+        var hand = Wire.Zone("Hand");
+        object Hold(nint on, float weight = 0) => Headless.New("HandHold", ("Side", 0), ("Actor", on), ("Zone", hand), ("Weight", weight));
+        bool Away(object hold) => (bool)hold.GetType().GetProperty("Away", Headless.Any)!.GetValue(hold)!;
+
+        // (yours on theirs)
+        var yours = Hold(pal);
+        h.Put(Headless.OwnHands, yours, null);
+        void Own(string what, string state, bool waits) {
+            Wire.Hear(h, Uid, "{\"v\":1,\"h\":[]" + state + "}");
+            h.Call("handAsking.WaitForYes");
+            Expect(wrong, "your hand on theirs, " + what, Away(yours), waits);
+        }
+        Own("asked", "", true);
+        Expect(wrong, "it's said all the same", Wire.Sent(h).Contains($"\"z\":{hand}"), true);
+        Own("agreed", ",\"hk\":[\"TESTASELF4\"]", false);
+        Own("taken back", "", true);
+        Own("their key on you", ",\"hq\":[\"TESTASELF4\"]", false);
+        // (nothing heard yet: a new one isn't shown, one that's shown stays)
+        Headless.Set(Pair(h), "HeardConsent", false);
+        h.Call("handAsking.WaitForYes");
+        Expect(wrong, "their first state still to come, a new hand", Away(yours), true);
+        h.Put(Headless.OwnHands, yours = Hold(pal, 1), null);
+        h.Call("handAsking.WaitForYes");
+        Expect(wrong, "their first state still to come, hands joined", Away(yours), false);
+
+        // (theirs on yours, and one pair's on another's)
+        const string Third = "TESTAPAL33";   // (a code that could be one: the other's isn't)
+        h.Put(Headless.OwnHands, null, null);
+        Wire.Hear(h, Third, """{"v":1,"h":[]}""");
+        h["SyncPairs"] = new[] { Headless.New("SyncPair", ("Uid", Uid)), Headless.New("SyncPair", ("Uid", Third)) };
+        h.Put("syncPeers", Uid, Headless.New("PeerInfo", ("Ident", "pal"), ("Online", true)), Third, Headless.New("PeerInfo", ("Ident", "other"), ("Online", true)));
+        h.Call("remoteStates.Drop|DropRemote", Wire.OtherUid);
+        var others = (string)h.Call("IdentOf", other)!;
+        h.Put("byIdent", "pal", pal, "other", other, mine, me, others, other);
+        // (heard from a nobody at address 0: they'd be taken for somebody else than the last frame's, and start anew)
+        void Hears(string uid, string state) {
+            Headless.Set(Pair(h, uid), "BoundActor", (nint)0);
+            Wire.Hear(h, uid, state);
+            Headless.Set(Pair(h, uid), "Owner", uid == Uid ? pal : other);
+        }
+        void Theirs(string what, nint on, string to, bool waits) {
+            Hears(Uid, $"{{\"v\":1,\"h\":[{{\"s\":0,\"z\":{hand},\"to\":\"{to}\"}}]}}");
+            var hold = Hold(on);
+            Headless.HandItems(Pair(h)).SetValue(hold, 0);
+            h.Call("remoteHands.Update|UpdateRemotes");
+            Expect(wrong, "their hand on " + what + ", still held", Headless.HandValue(hold, "Releasing"), false);
+            Expect(wrong, "their hand on " + what, Away(hold), waits);
+        }
+        h["DefHandsOk"] = false;
+        Theirs("yours, asked", me, mine, true);
+        h.Put("handsOnce", Uid);
+        Theirs("yours, agreed", me, mine, false);
+        Hears(Third, """{"v":1,"h":[]}""");
+        Theirs("another pair's, asked", other, others, true);
+        Hears(Third, $$"""{"v":1,"h":[],"hk":["{{Uid}}"]}""");
+        Theirs("another pair's, agreed", other, others, false);
+        // (no pair of yours any more: as the one who holds says)
+        h.Call("remoteStates.Drop|DropRemote", Third);
+        Theirs("a stranger's", other, others, false);
+        Theirs("a stranger's, said to wait", other, others + "\",\"wt\":1,\"x\":\"", true);
+
+        // (yours, and they're gone before they've answered: it doesn't come up now)
+        Hears(Uid, """{"v":1,"h":[]}""");
+        h.Put(Headless.OwnHands, yours = Hold(pal), null);
+        h.Call("handAsking.WaitForYes");
+        Expect(wrong, "asked again", Away(yours), true);
+        h.Call("remoteStates.Drop|DropRemote", Uid);
+        h.Call("handAsking.WaitForYes");
+        Expect(wrong, "gone before they've answered", Away(yours), true);
+    }
+
     private static void Once(List<string> wrong) {
         var h = Wire.Start();
-        h["DefTouchOk"] = false;
+        (h["DefTouchOk"], h["DefThrowOk"], h["DefFluidsOk"]) = (false, false, false);
         foreach(var (kind, once, allows) in new (string, string, string)[] {
             ("Hands", "handsOnce", "hands"), ("Leash", "leashOnce", "leash"), ("Balloon", "balloonOnce", "balloon"),
             ("Carry", "carryOnce", "balloon carry"), ("TailDrag", "tailDragOnce", "tail"), ("Lewd", "lewdOnce", "18+"),
@@ -169,7 +251,7 @@ internal static class ConsentAnswers {
         h.Call("SlipLeashes");
         Expect(wrong, "slipped", Allowed(h), "");
         Answer(h, "Kiss", "Once");
-        Expect(wrong, "kiss once, Touch off", Allowed(h), "");
+        Expect(wrong, "kiss once, Touch off", Allowed(h), "kiss");
         h["DefTouchOk"] = true;
         Expect(wrong, "kiss once", Allowed(h), "kiss touch");
         h.Put("kissOnce", Uid, DateTime.UtcNow.AddMinutes(-1));
@@ -190,14 +272,14 @@ internal static class ConsentAnswers {
             Answer(h, kind, "Once");
         var once = Enum.Parse(Headless.Kind("ConsentChoice")!, "Once");
         h.Call("RecordDpsConsent", Pair(h), once, "here", 0, false);
-        Expect(wrong, "before Stop All", Allowed(h), "hands leash leash18 balloon carry tail 18+ kiss DPS toy remote touch");
+        Expect(wrong, "before Stop All", Allowed(h), "hands leash leash18 balloon carry tail 18+ kiss DPS toy remote touch throws fluids");
         Expect(wrong, "undress still unused", h.Call("UndressAgreed", Uid, false), true);
         var toast = Headless.New("ConsentToast", ("player", Pair(h, Wire.OtherUid)), ("name", "here"), ("message", "ask"));
         Headless.Set(toast, "choice", once);
         h.Put("consentToasts", "kiss", toast);
 
         h.Call(Headless.StopAll, "test");
-        Expect(wrong, "after Stop All", Allowed(h), "touch");
+        Expect(wrong, "after Stop All", Allowed(h), "touch throws fluids");
         Expect(wrong, "undress spent", h.Call("UndressAgreed", Uid, true), false);
         Expect(wrong, "once awaiting the next frame", ((IDictionary)h.Get("consentToasts")!).Contains("kiss"), false);
         Expect(wrong, "saved tick", h.Call("IAcceptHands", Wire.OtherUid), true);
@@ -313,7 +395,7 @@ internal static class ConsentAnswers {
 
     private static void DpsSpot(List<string> wrong) {
         var h = Wire.Start();
-        h["DefTouchOk"] = false;
+        (h["DefTouchOk"], h["DefThrowOk"], h["DefFluidsOk"]) = (false, false, false);
         var me = ((IGameObject)h.Call("SelfActor")!).Address;
         var pal = (nint)Headless.PairValue(Pair(h), "Owner")!;
         h.Call("RecordDpsConsent", Pair(h), Enum.Parse(Headless.Kind("ConsentChoice")!, "Once"), "here", 0, false);
@@ -366,6 +448,57 @@ internal static class ConsentAnswers {
         Check("the other way round", -1, [new object[] { pal, me, 4, hole }]);
         Answer(h, "Dps", "Deny");
         Check("refused", -1, [new object[] { me, pal, 4, hole }]);
+    }
+
+    /// <summary>Touch, thrown items and fluids: each its own answer, and from or to a version that has only Touch, all three as that.</summary>
+    private static void Split(List<string> wrong) {
+        var h = Wire.Start();
+        var (me, mine) = (((IGameObject)h.Call("SelfActor")!).Address, Headless.MyIdent());
+        var pal = (nint)Headless.PairValue(Pair(h), "Owner")!;
+        string Refused() => string.Join(' ', new[] { "TouchRefused", "ThrowsRefused", "FluidsRefused" }.Where(m => (bool)h.Call(m, pal)!).Select(m => m[..^7]));
+        // (what's said for each three answers, and how it's taken by whoever hears it)
+        foreach(var touch in new[] { true, false })
+            foreach(var throws in new[] { true, false })
+                foreach(var fluids in new[] { true, false }) {
+                    (h["DefTouchOk"], h["DefThrowOk"], h["DefFluidsOk"]) = (touch, throws, fluids);
+                    var said = (string)h.Call("TouchState")!;
+                    var what = $"touch {touch}, throws {throws}, fluids {fluids}";
+                    Expect(wrong, what + ": tx", said.Contains("\"tx\""), !touch);
+                    Expect(wrong, what + ": ntw", said.Contains("\"ntw\""), throws != touch);
+                    Expect(wrong, what + ": nfl", said.Contains("\"nfl\""), fluids != touch);
+                    Wire.Hear(h, Uid, "{\"v\":1,\"h\":[]" + said.Replace((string)h.Call("IdentOf", pal)!, mine) + "}");
+                    Expect(wrong, what + ": heard", Refused(), string.Join(' ', new[] { touch ? "" : "Touch", throws ? "" : "Throws", fluids ? "" : "Fluids" }.Where(w => w.Length > 0)));
+                    h["shotRefusedAt"] = -1.0;
+                    h.Call("UpdateShotRefused");
+                    var shots = h.Get("shotRefused")!;
+                    bool Lands(nint from, nint on) => !(bool)shots.GetType().GetMethod("Contains", [typeof((nint, nint))])!.Invoke(shots, [(from, on)])!;
+                    Expect(wrong, what + ": theirs on you", Lands(pal, me), fluids);
+                    Expect(wrong, what + ": yours on them", Lands(me, pal), fluids);
+                }
+        Wire.Hear(h, Uid, $$"""{"v":1,"h":[],"tx":["*"],"txo":["somebody"]}""");
+        Expect(wrong, "an older version's everybody", Refused(), "Touch Throws Fluids");
+        Wire.Hear(h, Uid, $$"""{"v":1,"h":[],"tx":["*"],"ntw":[],"nfl":["*"],"nflo":["{{mine}}"]}""");
+        Expect(wrong, "everybody but you", Refused(), "Touch");
+
+        // (saved by one that had only Touch, then Touch changed)
+        foreach(var had in new[] { true, false }) {
+            h = Wire.Start();
+            var pair = Headless.New("SyncPair", ("Uid", Uid), ("TouchOk", had));
+            object own = Headless.New("AutoPairPref", ("Ident", "one"), ("Own", 64), ("TouchOk", had)), follows = Headless.New("AutoPairPref", ("Ident", "two"), ("Own", 0), ("TouchOk", !had));
+            (h["DefTouchOk"], h["DefThrowOk"], h["DefFluidsOk"]) = (!had, null, null);
+            (h["SyncPairs"], h["AutoPairPrefs"]) = (new[] { pair }, new[] { own, follows });
+            h.Call("AutoPrefsFollow");
+            h["DefTouchOk"] = had;
+            Headless.Set(pair, "TouchOk", !had);
+            Headless.Set(own, "TouchOk", !had);
+            h.Call("AutoPrefsFollow");
+            foreach(var field in new[] { "ThrowOk", "FluidsOk" }) {
+                Expect(wrong, $"{field} as Touch was: {had}, a pair", Headless.PairValue(pair, field), had);
+                Expect(wrong, $"{field} as Touch was: {had}, an auto pair's own", Headless.PairValue(own, field), had);
+                Expect(wrong, $"{field} as everybody's: {!had}", Headless.PairValue(follows, field), !had);
+                Expect(wrong, $"{field} everybody's: {!had}", Headless.PairValue(h.Settings, "Def" + field), !had);
+            }
+        }
     }
 
     private static void Back(List<string> wrong) {

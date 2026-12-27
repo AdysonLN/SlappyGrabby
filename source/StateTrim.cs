@@ -17,10 +17,10 @@ internal static class StateTrim {
         "v", "h", "ses", "lg", "tx", "nh", "hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animOn", "animNo", "rpk", "duo",
         "lc", "hswn", "yk", "ud", "cx", "cl", "cc", "rc", "fd", "hd", "kcr",
         // (what a yes doesn't go for: without it the yes would be to more. And being passed out, a no of its own)
-        "dpw", "lx", "cyb", "cyc", "cyd", "udn", "rpo", "rph", "rpa",
+        "dpw", "lx", "ntw", "nfl", "cyb", "cyc", "cyd", "udn", "rpo", "rph", "rpa",
     ];
     /// <summary>What you agree to: after all the rest (not there: not agreed, what's going on by it ends).</summary>
-    private static readonly HashSet<string> Yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk", "txo"];
+    private static readonly HashSet<string> Yes = ["hk", "ha", "lk", "kyk", "cyk", "dpk", "rtk", "tyk", "txo", "ntwo", "nflo"];
     /// <summary>Lists of people you refuse: if even they are too long, fewer of them - the last ones, mostly the newest.</summary>
     private static readonly HashSet<string> Refused = ["hn", "hx", "ln", "kyn", "cyn", "dpn", "dpt", "rtn", "animNo", "udn"];
 
@@ -49,8 +49,8 @@ internal static class StateTrim {
             for(var i = 0; i < words.Count; i++) if(Refused.Contains(words[i].Name)) words[i] = (words[i].Name, Last(words[i].Text, people));
             size = words.Sum(Size) + 1;
         }
-        // (whose hands you refuse is never fewer: still too long, it's everyone's)
-        if(size > most) for(var i = 0; i < words.Count; i++) if(words[i].Name is "tx") words[i] = ("tx", "[\"*\"]");
+        // (whose hands, thrown items and fluids you refuse is never fewer: still too long, it's everyone's)
+        if(size > most) for(var i = 0; i < words.Count; i++) if(words[i].Name is "tx" or "ntw" or "nfl" && words[i].Text != "[]") words[i] = (words[i].Name, "[\"*\"]");
         return "{" + string.Join(',', words.Select(w => $"\"{w.Name}\":{w.Text}")) + "}";
     }
 

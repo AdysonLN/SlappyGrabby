@@ -704,7 +704,7 @@ internal static unsafe class Program {
 
     private static void PairHit() {
         var item = Theirs(0, "rp_can_cola", 1);
-        var pair = Headless.New("SyncPair", ("Uid", Of(item, "From")), ("TouchOk", false));
+        var pair = Headless.New("SyncPair", ("Uid", Of(item, "From")), ("TouchOk", true), ("ThrowOk", false));
         var pairs = (IList)Of(h.Settings, "SyncPairs")!;
         pairs.Add(pair);
         var here = (IDictionary)h.Get("byIdent")!;
@@ -712,9 +712,10 @@ internal static unsafe class Program {
         var hit = Of(Do("propWords.RpReadMore", "yoAlWGeIPcPTESTME").Gave!, "Hits");
         ITuple Heard() => (ITuple)Do("tumbling.RpHitsWhom", item, hit).Gave!;
         var no = Heard();
-        Headless.Set(pair, "TouchOk", true);
+        Headless.Set(pair, "TouchOk", false);
+        Headless.Set(pair, "ThrowOk", true);
         var yes = Heard();
-        Check((nint)no[0]! == 0 && no[1] == null && (nint)yes[0]! == me && yes[1] != null, "a pair's throw hits you only with their Touch tick on");
+        Check((nint)no[0]! == 0 && no[1] == null && (nint)yes[0]! == me && yes[1] != null, "a pair's throw hits you only with their Thrown items tick on, whatever Touch says");
         here.Remove("TESTME");
         pairs.Remove(pair);
         Clear();

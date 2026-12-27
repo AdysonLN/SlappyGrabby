@@ -159,7 +159,7 @@ UiOn | dps | dpsFrame.UpdateDps
 UiOn | remote toys | remoteToyWindow.UpdateRemoteToys | toyRemote.Forget
 UiOn | oral | () => oral.UpdateOral(SelfActor()?.Address ?? 0)
 UiOn | tits hands | () => { tits.UpdateTitsHands(); grabTits.UpdateGrabTitsEveryone(); milkKey.UpdateMilkKey(); }
-UiOn | shots refused | consents.UpdateShotRefused | consents.ClearShotRefusals
+UiOn | shots refused | consents.Touch.UpdateShotRefused | consents.Touch.ClearShotRefusals
 UiOn | group | cumGroup.Update
 UiOn | hole fit | holeFits.Update
 UiOn | dps rates | dpsRates.UpdateRates
@@ -185,6 +185,7 @@ UiOn | hold hands key | holdHandsKey.Tick
 UiOn | hold pose | holdPoses.Tick
 UiOn | hold hands window | holdHandsWindow.Tick
 UiOn | parked hands | () => holds.ParkedHandsTick(hands)
+UiOn | hands waiting | handAsking.WaitForYes
 UiOn | slap back | slapBack.SlapBackTick
 UiOn | gpose | gposeSession.GposeTick
 UiOn | late hands | following.LateHandsTick

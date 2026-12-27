@@ -157,7 +157,7 @@ internal sealed partial class PairList {
         var pref = AutoPrefFor(ident);
         if(pref == null) {
             AutoPrefsRoom();
-            config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk, Own = 0 });
+            config.AutoPairPrefs.Add(pref = new AutoPairPref { Ident = ident, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk, UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk, Throws = config.DefThrows, Fluids = config.DefFluids, Own = 0 });
         }
         if(name.Length > 0) pref.Name = name;
         if(CodeOf(ident) is { Length: > 0 } code && pref.Uid != code) { OnlyRefusals(pref); pref.Uid = code; }   // (given to another code: not this one's)
@@ -181,7 +181,7 @@ internal sealed partial class PairList {
 
     /// <summary>Anything kept from them that everyone else gets, or paused, or a "no" of its own.</summary>
     private bool AutoPrefRefuses(AutoPairPref p) =>
-        p.Paused || p.PairEmotes is not (null or Settings.EmotePolicy.Allow) || p.AnimSync is not (null or Settings.EmotePolicy.Allow) || !p.TouchOk ||
+        p.Paused || p.PairEmotes is not (null or Settings.EmotePolicy.Allow) || p.AnimSync is not (null or Settings.EmotePolicy.Allow) || !p.TouchOk || !p.Throws || !p.Fluids ||
         !p.HandsOk && config.DefHandsOk || !p.LeashOk && config.DefLeashOk || !p.CarryOk && config.DefCarryOk || !p.KissOk && config.DefKissOk ||
         !p.UndressOk && config.DefUndressOk || !p.DpsOk && config.DefDpsOk ||
         p.Own > 0 && ((p.Own & OwnHands) != 0 && !p.HandsOk || (p.Own & OwnLeash) != 0 && !p.LeashOk || (p.Own & OwnCarry) != 0 && !p.CarryOk || (p.Own & OwnKiss) != 0 && !p.KissOk ||
@@ -199,7 +199,8 @@ internal sealed partial class PairList {
     internal bool AutoPrefSet(AutoPairPref p) =>
         p.PairEmotes.HasValue || p.AnimSync.HasValue || p.Own > 0 || p.LewdOk ||
         p.HandsOk != config.DefHandsOk || p.LeashOk != config.DefLeashOk || p.CarryOk != config.DefCarryOk || p.KissOk != config.DefKissOk ||
-        p.UndressOk != config.DefUndressOk || p.DpsOk != config.DefDpsOk || p.TouchOk != config.DefTouchOk;
+        p.UndressOk != config.DefUndressOk || p.DpsOk != config.DefDpsOk || p.TouchOk != config.DefTouchOk ||
+        p.Throws != config.DefThrows || p.Fluids != config.DefFluids;
 
     /// <summary>An auto pair's character has choices of its own.</summary>
     internal bool AutoConfigured(string ident) => AutoPrefFor(ident) is { } pref && AutoPrefSet(pref);

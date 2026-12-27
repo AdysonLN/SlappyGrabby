@@ -84,7 +84,7 @@ The relay takes a message of 8 KB. `StateOut.MostBytes` stays a little below. If
 | `StateOut.FarYes` | Your yes to hands and leashes, for pairs who aren't near |
 | `StateTrim.Fit` | The longest words of the rest |
 
-`StateTrim` knows three kinds of words. `Must` words are never left out: hands, refusals, letting go, and everything that is counted. A count that is missing reads as 0, and when it comes back the thing would be done again. `Yes` words are what you agree to. They go after everything else that may go, because without a yes something merely ends. `Refused` are lists of people, which are shortened only as the last resort. If even that isn't enough, `tx`, the list of those whose touch you refuse, becomes `*`, which refuses everybody's.
+`StateTrim` knows three kinds of words. `Must` words are never left out: hands, refusals, letting go, and everything that is counted. A count that is missing reads as 0, and when it comes back the thing would be done again. `Yes` words are what you agree to. They go after everything else that may go, because without a yes something merely ends. `Refused` are lists of people, which are shortened only as the last resort. If even that isn't enough, `tx`, `ntw` and `nfl`, the lists of those whose touch, thrown items and fluids you refuse, become `*`, which refuses everybody's.
 
 The reason behind the order: **a no and a letting go must arrive whatever else is going on.**
 
@@ -129,13 +129,13 @@ The suite Contracts holds all this. `Wire.cs` runs one thing at a time and compa
 
 ## Consent
 
-`Consents` is the one place that answers whether a pair may do something to you. It is one class in several files: `ConsentRules.cs` (carrying, kissing, DPS, toys, undressing, fights), `HandConsent.cs`, `LeashConsent.cs`, `PairPermissions.cs`, `DpsLive.cs`, `RpHitThem.cs` and `ConsentPrompt.cs` for the question itself.
+`Consents` is the one place that answers whether a pair may do something to you. It is one class in several files: `ConsentRules.cs` (carrying, kissing, DPS, toys, undressing, fights), `HandConsent.cs`, `LeashConsent.cs`, `PairPermissions.cs`, `DpsLive.cs`, `RpHitThem.cs` and `ConsentPrompt.cs` for the question itself. What lands on somebody without a question is in a class of its own, `TouchRules`, reached as `consents.Touch`.
 
 An answer comes from three places, in this order:
 
 1. **A no.** After "Deny" the same question is not asked again for a while, whatever the pair's plugin does.
 2. **A yes for this once.** It ends a moment after the thing itself has ended. If the connection drops, or the pair is redrawn, the same character at the same place gets it back for a few seconds (`OnceAgain`).
-3. **The permission kept.** `ConsentFor` looks at the pair's own ticks (`SyncPair`), then at those of an auto pair (`AutoPairPref`), then at the defaults for everyone.
+3. **The permission kept.** `PairList.Chosen` looks at the pair's own ticks (`SyncPair`), then at those of an auto pair (`AutoPairPref`), then at the defaults for everyone.
 
 "Always" sets the tick of that pair. For an auto pair the choice is kept with the character, together with a mark that it is their own (`OwnHands`, `OwnLeash` and so on), so that later changes of the defaults do not touch it.
 
@@ -145,7 +145,7 @@ Rules:
 - **Your yes doesn't make theirs.** Being allowed to leash somebody doesn't allow them to leash you. Only holding hands is mutual (`HandsAgreed`): asking counts as your own yes.
 - **A yes to one thing isn't a yes to more.** A leash that needs the 18+ permission is asked about by itself, and a yes to one DPS spot is for that spot.
 - **For somebody who isn't your pair, only their own plugin's word counts.** `LeashTakenBy`, `TouchRefused` and `HairRefused` pass it on, so that what one refuses isn't seen by anyone else either.
-- **With the 18+ options hidden, DPS and undressing are refused**, not asked about (`DeclinesDps`, `DeclinesUndress`), since the question itself would show them.
+- **With the 18+ options hidden, DPS, undressing, toys, 18+ leashes and being carried upside down are refused**, not asked about (`DeclinesDps`, `DeclinesUndress`), since the question itself would show them. An 18+ leash or carry goes on without a question only where both its own tick and the 18+ one allow it.
 - While you are passed out, kisses and DPS are not accepted, whatever is ticked.
 - `EndOneTimePermissions` belongs to STOP ALL: every yes for once ends, ticks stay.
 - `ConsentsForget` ends everything on logout and when turned off.
@@ -160,14 +160,28 @@ Only one question is open at a time. Those that run out by themselves, such as a
 
 ### Holding hands
 
-A hand on a pair's hand is a question to them. `HandAsking.State` says whom you accept and whom you just refused, and `Receive` takes the same from them. Until both have agreed, your hand waits. `LetGoOfRefused` takes your hands off whoever has said no in the meantime.
+A hand on a pair's hand is a question to them. `HandAsking.State` says whom you accept and whom you just refused, and `Receive` takes the same from them. Until both have agreed, the hand waits: it is held and sent, but shown on nobody's screen (`HandHold.Waits`, which makes it `Away`). `Consents.HandWaits` decides that for each screen: `HandAsking.WaitForYes` asks it for your hands, `RemoteHands.Update` for pairs' hands, between two others too, by the yes the one held has sent (`hk`). Whoever isn't paired with the one held goes by what the holder says (`wt` beside the hand). A holder on an older version doesn't say it, so there the hand is seen at once. A waiting hand isn't taken into GPose. While nothing has been heard from them, a hand that is shown stays, and a new one isn't shown. `LetGoOfRefused` takes your hands off whoever has said no in the meantime.
 
 `HandAsking.ReceiveLetGo` handles the other's STOP ALL: when their count `lg` rises, your hands on them let go, and an active hold-hands key goes off too.
+
+### Touch, thrown items and 18+ fluids
+
+Three permissions nobody is asked about, since they are over in a moment. They are on until taken off. `TouchRules` has all three:
+
+| Permission | What it covers | Yours for a pair | Theirs for you | Word |
+|---|---|---|---|---|
+| Touch | Grabs, slaps | `PairTouchAllowed` | `TouchRefused` | `tx`, `txo` |
+| Thrown items | Being hit by what is thrown | `PairThrowsAllowed` | `ThrowsRefused` | `ntw`, `ntwo` |
+| 18+ fluids | Fluids landing on you, group climaxes | `PairFluidsAllowed` | `FluidsRefused`, `ShotRefusals` | `nfl`, `nflo` |
+
+Hands on hands, kisses, leashes and the rest have their own permission, and Touch has no say in them.
+
+Touch was the only one once. So `ntw` and `nfl` are only sent where they differ from `tx` for somebody around, and one that is missing is taken as `tx` says. In saved settings the other two are empty until `TouchSplit` fills them in with what Touch was.
 
 ### How to add a permission
 
 1. Add a value to `ConsentKind`, at the end.
-2. Add the saved tick to `SyncPair`, `AutoPairPref` and the default to `Settings`, with an `Own…` mark. The default is no.
+2. Add the saved tick to `SyncPair`, `AutoPairPref` and the default to `Settings`, with an `Own…` mark. The default is no, except for what is never asked about.
 3. Write its rule in `ConsentRules.cs` or a part of `Consents` of its own: accepted, refused for now, asked, ended. Take part in `DenyConsent`, `RecordConsent`, `DropConsent`, `EndOneTimePermissions` and `ConsentsForget`.
 4. Tell pairs the yes and the no with two words (next section). The no goes into `StateTrim`'s `Must` and `Refused`, the yes into `Yes`.
 5. Show it in `PairPermissionsWindow` and in the settings' Consent page ([windows.md](windows.md)). Permissions are never hidden with the 18+ options.

@@ -301,7 +301,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         // yours
         var mine = SetOf(me.Address);
         for(var s = 0; s < 2; s++) {
-            if(gposeHandTaken[s] || holds.BeforeGPose(s) is not { Releasing: false, Leash: false, Slap: false } h) continue;
+            if(gposeHandTaken[s] || holds.BeforeGPose(s) is not { Releasing: false, Leash: false, Slap: false, Waits: false } h) continue;   // (one not agreed to yet stays out)
             var onto = There(h.Actor);
             if(onto == 0) continue;
             gposeHandTaken[s] = true;
@@ -312,7 +312,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         foreach(var remote in pairs.All) {
             if(remote.Owner == 0) continue;
             for(var s = 0; s < 2; s++) {
-                if(remote.Hands[s] is not { Releasing: false, Leash: false, Slap: false } h || gposeOthersTaken.Contains((remote.Owner, s))) continue;
+                if(remote.Hands[s] is not { Releasing: false, Leash: false, Slap: false, Waits: false } h || gposeOthersTaken.Contains((remote.Owner, s))) continue;
                 var owner = There(remote.Owner);
                 var onto = There(h.Actor);
                 if(owner == 0 || onto == 0) continue;

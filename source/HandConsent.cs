@@ -20,7 +20,9 @@ internal sealed partial class Consents {
         ["Kiss"] = "Kissing.\nTicked: they can kiss you without asking.\nUnticked: you get asked first - Accept Once, Always Accept or Deny.",
         ["Undress"] = "Undress.\nTicked: with a hand on you, their undress key takes that piece of your outfit off without asking.\nUnticked: you get asked first.\nIt happens in your own game through Glamourer; /slappy redress puts everything back.",
         ["DPS"] = "DPS.\nTicked: they can start DPS with you without asking.\nUnticked: you get asked each time.",
-        ["Touch"] = "Touch.\nTicked: their grabs and slaps can land on you.\nUnticked: they can't grab or slap you at all, on anyone's screen.\nHand holding has its own setting.",
+        ["Touch"] = "Touch.\nTicked: their grabs and slaps can land on you.\nUnticked: they can't grab or slap you at all, on anyone's screen.\nHand holding, kissing, thrown items and 18+ fluids have their own settings.",
+        ["Thrown items"] = "Thrown items.\nTicked: things they throw can hit you and knock you back.\nUnticked: nothing they throw hits you.\nA ball can still be passed to your hands.",
+        ["18+ fluids"] = "18+ fluids.\nTicked: theirs can land on you.\nUnticked: nothing of theirs lands on you, on anyone's screen.",
     };
 
     internal static void ConsentTip(string which) {
@@ -56,6 +58,24 @@ internal sealed partial class Consents {
     internal bool HandsAgreed(RemotePlayer remote) =>
         (IAcceptHands(remote.Uid) || around.IAskHands(remote)) && (remote.Consent.AcceptsMe || TheyAskHands(remote));
 
+    /// <summary>A hand on somebody's hand (yours - or <paramref name="by"/>, that pair's) isn't shown yet: whoever's held hasn't said yes. Nothing heard
+    /// from them, or gone before they've answered: one that's shown stays, as in a gap of their sync.</summary>
+    /// <param name="told">What that pair says themself, for somebody who's no pair of yours.</param>
+    internal bool HandWaits(HandHold hold, RemotePlayer? by = null, bool told = false) => HandAgreed(hold.Actor, by, told) is bool yes ? !yes : hold.Waits || hold.Weight <= 0;
+
+    private bool? HandAgreed(nint held, RemotePlayer? by, bool told) {
+        if(by != null && held == (Objects.LocalPlayer?.Address ?? 0)) return HandsAgreed(by);
+        if(around.LocalOne(held)) return true;
+        if(pairs.For(held) is not { } asked) return by != null ? !told : pairs.IsPlayer(held) && !around.DevKey.StrangersTest ? null : true;
+        if(!asked.Consent.HeardConsent) return null;
+        if(by == null) return HandsAgreed(asked);
+        if(asked.Consent.HandAccepts.Contains(by.Uid)) return true;
+        // (their own hand on whoever holds theirs: a yes too)
+        if(pairs.IdentOf(by.Owner) is { Length: > 0 } holder)
+            foreach(var w in asked.Grabs.Wanted) if(w != null && w.To == holder && ZoneDef.All[w.Zone].Kind == ZoneKind.Hand) return true;
+        return false;
+    }
+
     /// <summary>This pair is asking you: their hand on yours, or their hold hands key on you.</summary>
     private bool TheyAskHands(RemotePlayer remote) =>
         remote.Owner != 0 && (remote.Consent.AsksHands || (Objects.LocalPlayer is { } self && HoldsMyHandOnly(remote, self.Address)));
@@ -83,13 +103,6 @@ internal sealed partial class Consents {
         denied.End();
     }
 
-    // ---- their Touch tick off for you: your hands and slaps don't land on them at all - not on your side, not on
-    // anyone's (hand holding has its own asking). Sent: whom you've got it off for ("tx").
-    internal bool TouchRefused(nint actor) {
-        var real = pairs.PairOfCopy(actor) is var r and not 0 ? r : actor;
-        return pairs.For(real) is { } theirs && Presence.MyIdent() is { Length: > 0 } mine && theirs.Consent.Refuses(mine);
-    }
-
     /// <summary>Their hair (or yours) set not to be grabbed: no hand lands on it.</summary>
     internal bool HairRefused(nint actor) {
         var real = pairs.PairOfCopy(actor) is var r and not 0 ? r : actor;
@@ -104,37 +117,6 @@ internal sealed partial class Consents {
                     }
         }
         return pairs.For(real) is { Grabs.HairOff: true };
-    }
-
-    // ("*": everyone, but those in "txo" - when that's the shorter list. An older version reads the first 16 names: whose hand is on you, first)
-    internal string TouchState() {
-        List<(bool On, string Ident)>? no = null;
-        List<string>? yes = null;
-        var self = SelfActor()?.Address ?? 0;
-        foreach(var remote in pairs.All) {
-            if(remote.Owner == 0 || pairs.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
-            if(PairTouchAllowed(remote.Uid)) { (yes ??= new()).Add(ident); continue; }
-            var mine = Presence.MyIdent();
-            (no ??= new()).Add((self != 0 && Array.Exists(remote.Grabs.Wanted, w => w != null && w.To == mine), ident));
-        }
-        if(no == null) return string.Empty;
-        no.Sort((a, b) => a.On != b.On ? b.On.CompareTo(a.On) : string.CompareOrdinal(a.Ident, b.Ident));
-        static string List(IEnumerable<string> names) => string.Join(',', names.Select(i => $"\"{i}\""));
-        if(no.Count <= 16 || no.Count <= (yes?.Count ?? 0) + 16) return ",\"tx\":[" + List(no.Select(n => n.Ident).Take(TouchNames)) + "]";
-        yes?.Sort(string.CompareOrdinal);
-        return ",\"tx\":[" + List(no.Select(n => n.Ident).Take(15).Append("*")) + "]" + (yes == null ? string.Empty : ",\"txo\":[" + List(yes.Take(TouchNames)) + "]");
-    }
-    private const int TouchNames = 120;
-
-    internal void ReceiveTouch(RemotePlayer remote, JsonElement d) {
-        static void Names(JsonElement d, string name, HashSet<string> into) {
-            into.Clear();
-            if(!d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return;
-            foreach(var one in list.EnumerateArray())
-                if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 and <= 96 } who && into.Count < TouchNames) into.Add(who);
-        }
-        Names(d, "tx", remote.Consent.TouchDenies);
-        Names(d, "txo", remote.Consent.TouchAllows);
     }
 
     internal void DrawHandsPrompt(string? asking) {

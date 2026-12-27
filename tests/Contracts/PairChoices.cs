@@ -26,7 +26,7 @@ internal static class PairChoices {
 
         // (allowed as an auto pair, added by their code, some of it taken back, taken off the list: what counts from then on)
         wrong.Clear();
-        string[] oks = ["HandsOk", "LeashOk", "CarryOk", "KissOk", "UndressOk", "DpsOk", "TouchOk", "LewdOk"];
+        string[] oks = ["HandsOk", "LeashOk", "CarryOk", "KissOk", "UndressOk", "DpsOk", "TouchOk", "ThrowOk", "FluidsOk", "LewdOk"];
         object allow = Enum.Parse(Headless.SettingsType.GetNestedType("EmotePolicy")!, "Allow"), ask = Enum.Parse(allow.GetType(), "Ask");
         foreach(var back in oks.Append("PairEmotes").Append("AnimSync").Append("")) {
             var h = Wire.Start();
@@ -36,7 +36,7 @@ internal static class PairChoices {
             (string, object?)[] given = [.. oks.Select(ok => (ok, (object?)true)), ("PairEmotes", allow), ("AnimSync", allow)];
             var all = (IList)Headless.Field(Headless.SettingsType, "AutoPairPrefs")!.GetValue(h.Settings)!;
             all.Clear();
-            all.Add(Headless.New("AutoPairPref", [("Ident", "invented"), ("Uid", code), ("Own", 127), .. given]));
+            all.Add(Headless.New("AutoPairPref", [("Ident", "invented"), ("Uid", code), ("Own", 511), .. given]));
             var pair = Headless.New("SyncPair", ("Uid", code));
             h.Call("TakeAutoChoices", pair);
             foreach(var (name, value) in given) if(!Equals(Of(pair, name), value)) wrong.Add($"{name} didn't go along as they were added");

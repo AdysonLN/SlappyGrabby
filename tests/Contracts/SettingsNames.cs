@@ -81,7 +81,7 @@ internal static class SettingsNames {
         var may = (string[])Headless.Field(support, "May")!.GetValue(null)!;
         Keep("Support", may);
         var values = (object?[])support.GetMethod("Of", Headless.Any)!.Invoke(null, [defaults])!;
-        for(var i = 0; i < may.Length; i++) if(values[i] == null) wrong.Add($"support log: {may[i]}");
+        for(var i = 0; i < may.Length; i++) if(values[i] == null && Nullable.GetUnderlyingType(Headless.Field(settings, may[i])!.FieldType) == null) wrong.Add($"support log: {may[i]}");
 
         Bindings(wrong);
         Keep("Profile", Profile(h, wrong));

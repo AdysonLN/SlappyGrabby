@@ -91,7 +91,7 @@ internal sealed class PairAudioUi(Settings config, Consents consents, PairList p
         Add("Hands", p.Hands, config.AutoDenyHands && !config.DefHandsOk);
         Add("Leash", p.Leash, config.AutoDenyLeash && !config.DefLeashOk);
         Add("Carry", p.Carry, config.AutoDenyCarry && !config.DefCarryOk);
-        Add(p.Dps && !p.Lewd ? "18+ carry and leashes (via DPS)" : "18+ carry and leashes", p.Lewd || p.Dps, config.AutoDenyDps && !config.DefDpsOk);
+        Add(p.Dps && !p.Lewd ? "18+ carry and leashes (via DPS)" : "18+ carry and leashes", p.Lewd || p.Dps, consents.DeclinesDps);
         Add("Kiss", p.Kiss, config.AutoDenyKiss && !config.DefKissOk);
         Add("Undress", p.Undress, consents.DeclinesUndress);
         Add("DPS", p.Dps, consents.DeclinesDps);
@@ -100,6 +100,8 @@ internal sealed class PairAudioUi(Settings config, Consents consents, PairList p
         var animations = p.AnimSync ?? config.AnimSync;
         Add("Animation Sync", animations == Settings.EmotePolicy.Allow, animations == Settings.EmotePolicy.Deny);
         Add("Touch", p.Touch, true);
+        Add("Thrown items", p.Throws, true);
+        Add("18+ fluids", p.Fluids, true);
         Section("Allowed", allowed, FontAwesomeIcon.Check, new Vector4(0.58f, 0.88f, 0.62f, 1f));
         Section("Ask first", ask, FontAwesomeIcon.QuestionCircle, new Vector4(1f, 0.88f, 0.46f, 1f));
         Section("Disabled", blocked, FontAwesomeIcon.Times, new Vector4(1f, 0.55f, 0.52f, 1f));

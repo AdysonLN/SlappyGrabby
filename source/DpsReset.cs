@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 // The DPS settings' reset buttons: a small reload arrow after a slider or a dropdown (that one back to as it comes),
 // and Reset on each dropdown's bar (everything in it). Whose settings: the ones being edited - yours, or an actor's.
 internal static class DpsReset {
-    internal static readonly Settings SettingsDefaults = new();
+    internal static readonly Settings SettingsDefaults = new() { DefThrows = true, DefFluids = true };
     internal static readonly HandStroke HandStrokeDefault = new();
     private static readonly Dictionary<(Type, string), FieldInfo?> resetFieldCache = new();
 

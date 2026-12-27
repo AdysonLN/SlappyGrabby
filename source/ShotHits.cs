@@ -92,7 +92,7 @@ internal sealed class ShotHits(SkinNow skinNow, Func<bool> measuredSpots, Func<I
         var whose = refused.Count > 0 ? ShooterOf(shooter) : 0;
         foreach(var target in targets) {
             if(target == 0 || target == skip) continue;
-            if(whose != 0 && refused.Contains((whose, target))) continue;   // (their Touch is off for whoever it's from)
+            if(whose != 0 && refused.Contains((whose, target))) continue;   // (they take no fluids from whoever it's from)
             if(!measuredSpots()) {
                 if(!ShotHitSkin(target, from, to, reach, target == shooter, out var vertex, out var at, out var normal, out var read, out _)) continue;
                 hit = new(target, vertex, read, at, normal, null);

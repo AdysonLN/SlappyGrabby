@@ -154,6 +154,8 @@ internal sealed class PairPermissionsWindow(Settings config, PairRoster pairRost
         Option("DPS", ref draft.Dps);
         ImGui.Separator();
         Option("Touch", ref draft.Touch);
+        Option("Thrown items", ref draft.Throws);
+        Option("18+ fluids", ref draft.Fluids);
         ImGui.Separator();
         menu.PairEmoteOverride(ref draft.PairEmotes, footerWidth);
         menu.AnimSyncOverride(target.Uid, ref draft.AnimSync, footerWidth);

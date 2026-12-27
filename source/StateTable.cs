@@ -12,7 +12,7 @@ public sealed partial class Plugin {
         new("leashes", leashSync.State),
         new("carrying", carrying.CarryState),
         new("kiss", kissControls.KissState),
-        new("touch", consents.TouchState),
+        new("touch", consents.Touch.TouchState),
         new("hair", text => { if(config.HairOff) text.Append(",\"nh\":1"); }),   // (your hair: not to be grabbed)
         new("grabs turn you", text => { if(!config.GrabTwist) text.Append(",\"gtw\":0"); }),   // ("gtw": "gt" is Grab Tits' too - sent after this, it was the one read)
         new("lean", () => arms.ArmLeanState(hands)),
@@ -78,7 +78,7 @@ public sealed partial class Plugin {
         // (what they agree to, what they refuse and their letting go: before anything else)
         new("hands' consent", handAsking.Receive),
         new("leashes' consent", consents.ReceiveLeashConsent),
-        new("touch", consents.ReceiveTouch),
+        new("touch", consents.Touch.ReceiveTouch),
         new("hair", static (r, d) => r.Grabs.HairOff = Int(d, "nh", 0) == 1),
         new("letting go", handAsking.ReceiveLetGo),
         new("animation", (r, d) => animationSync.ReceiveAnim(r, d, serverLink.Replaying)),   // (their no to yours is in it)

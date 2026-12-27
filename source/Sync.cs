@@ -24,6 +24,9 @@ public sealed class AutoPairPref {
     public bool KissOk;                  // whitelisted to kiss you (no asking)
     public bool CarryOk;                 // whitelisted to pick you up and carry you (no asking)
     public bool TouchOk = true;          // their grabs and slaps on you are shown (off: not - their hand holding / leash asks as ever)
+    public bool? ThrowOk, FluidsOk;      // what they throw may hit you, their 18+ fluids may land on you (null: saved before these were apart from Touch - as that)
+    internal bool Throws { get => ThrowOk ?? TouchOk; set => ThrowOk = value; }
+    internal bool Fluids { get => FluidsOk ?? TouchOk; set => FluidsOk = value; }
     public bool UndressOk;               // they can take your clothes off (the undress key) without you being asked
     public bool DpsOk;                   // DPS with you (their /slappy pussy | butthole | mouth) without you being asked
     public bool LewdOk;                  // (carrying you, their leashes: the 18+ ways too, no asking)
@@ -56,6 +59,9 @@ public sealed class SyncPair {
     public bool KissOk;                  // whitelisted to kiss you (no asking)
     public bool CarryOk;                 // whitelisted to pick you up and carry you (no asking)
     public bool TouchOk = true;          // their grabs and slaps on you are shown (off: not)
+    public bool? ThrowOk, FluidsOk;      // what they throw may hit you, their 18+ fluids may land on you (null: saved before these were apart from Touch - as that)
+    internal bool Throws { get => ThrowOk ?? TouchOk; set => ThrowOk = value; }
+    internal bool Fluids { get => FluidsOk ?? TouchOk; set => FluidsOk = value; }
     public bool UndressOk;               // they can take your clothes off (the undress key) without you being asked
     public bool DpsOk;                   // DPS with you (their /slappy pussy | butthole | mouth) without you being asked
     public bool Paused;                  // paused: not paired for now (the server isn't told about them) - kept in the list
@@ -261,7 +267,7 @@ internal sealed partial class PairList(SettingsStore store, PairRoster roster, A
         // (starting from your defaults: the cog's Consent tab)
         var pair = new SyncPair {
             Uid = uid, HandsOk = config.DefHandsOk, LeashOk = config.DefLeashOk, CarryOk = config.DefCarryOk, KissOk = config.DefKissOk,
-            UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk,
+            UndressOk = config.DefUndressOk, DpsOk = config.DefDpsOk, TouchOk = config.DefTouchOk, Throws = config.DefThrows, Fluids = config.DefFluids,
         };
         config.SyncPairs.Add(pair);
         return pair;
@@ -282,6 +288,13 @@ internal sealed partial class PairList(SettingsStore store, PairRoster roster, A
     internal void SetPaused(SyncPair pair, bool paused) => pair.Paused = paused;
     internal void SetPaused(AutoPairPref pref, bool paused) => pref.Paused = paused;
     internal void ForgetAuto(string ident) => config.AutoPairPrefs.RemoveAll(p => p.Ident == ident);
+
+    /// <summary>What you've set for someone: a pair's own ticks - an auto pair's - and for anyone you've set nothing for
+    /// yet, your default (the cog's Consent tab).</summary>
+    internal bool Chosen(string uid, Func<SyncPair, bool> pair, Func<AutoPairPref, bool> auto, bool unset) {
+        foreach(var p in config.SyncPairs) if(p.Uid == uid) return pair(p);
+        return AutoPrefForUid(uid) is { } known ? auto(known) : unset;
+    }
 }
 
 internal sealed partial class KnownCodes {

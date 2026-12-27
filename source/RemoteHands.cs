@@ -76,6 +76,7 @@ internal sealed class WantedHold {
     public bool Leash;          // (never set: in what Contracts has recorded of a pair's holds)
     public int SlapId;          // (a slap by hand - which one; 0: a hold)
     public bool SlapGroup;
+    public bool Waits;          // (a hand on a hand, not agreed to yet - "wt")
     public bool TailDrag;       // (dragging them by the tail - "td": not a plain hold - TailDrag.cs)
     public string HairLock = string.Empty;   // (a lock of hair: which - its tip bone, "hb")
     public Vector3? HeldSpot;                // (the tail / a lock of hair: where they have the held spot of it, "hd")
@@ -109,6 +110,11 @@ internal sealed class CarrySide {
         foreach(var c in Carries) if(c.To == ident) return true;
         return false;
     }
+}
+
+/// <summary>Whose something somebody has turned off - "*": everyone's but those allowed.</summary>
+internal sealed record RefusedBy(HashSet<string> Denies, HashSet<string> Allows) {
+    internal bool Refuses(string ident) => Denies.Contains(ident) || (Denies.Contains("*") && !Allows.Contains(ident));
 }
 
 /// <summary>Synced state container for one paired player, holding their actor link and per-feature sync sides.</summary>
@@ -213,7 +219,11 @@ internal sealed class RemotePlayer {
         internal bool AsksHands;                               // (their hold hands key on you, not agreed yet: you're asked)                  // (they whitelisted you; heard from them at least once)
         internal readonly HashSet<string> TouchDenies = new(), TouchAllows = new();   // (whose grabs and slaps they've turned off - "*": everyone's but those - HandConsent.cs)
         internal bool Refuses(string ident) => TouchDenies.Contains(ident) || (TouchDenies.Contains("*") && !TouchAllows.Contains(ident));
-        internal readonly HashSet<string> HandDenies = new();   // (whose hand they've just said no to, by code)
+        internal RefusedBy? Throws, Fluids;                     // (the same for thrown items and 18+ fluids - null: not said, as Touch)
+        internal bool RefusesThrows(string ident) => Throws?.Refuses(ident) ?? Refuses(ident);
+        internal bool RefusesFluids(string ident) => Fluids?.Refuses(ident) ?? Refuses(ident);
+        internal bool RefusesSomeFluids => (Fluids?.Denies ?? TouchDenies).Count > 0;
+        internal readonly HashSet<string> HandDenies = new(), HandAccepts = new();   // (whose hand they've just said no to, whose they take - by code)
         internal volatile bool DpsOkNow;                        // (DPS allowed with them now - worked out each frame on the UI: milking you by hand)
     }
 
@@ -541,7 +551,7 @@ internal sealed class RemoteHands(Settings config, Scene scene, Pairs pairs, Pai
                 if(target != 0 && w != null && ZoneDef.All[w.Zone].Kind == ZoneKind.Hand &&
                     (target == self ? consents.HandsToldNo(uid, DateTime.UtcNow) : pairs.For(target) is { } refusing && refusing.Consent.HandDenies.Contains(uid))) target = 0;
                 // (their Touch tick off: their grabs / slaps don't land on you - hand holding has its own asking)
-                if(target != 0 && target == self && w != null && ZoneDef.All[w.Zone].Kind != ZoneKind.Hand && !consents.PairTouchAllowed(remote.Uid)) target = 0;
+                if(target != 0 && target == self && w != null && ZoneDef.All[w.Zone].Kind != ZoneKind.Hand && !consents.Touch.PairTouchAllowed(remote.Uid)) target = 0;
                 // (someone else's Touch off for this one: not shown here either)
                 if(target != 0 && target != self && w != null && ZoneDef.All[w.Zone].Kind != ZoneKind.Hand && pairs.For(target) is { } touched &&
                     pairs.IdentOf(remote.Owner) is { Length: > 0 } toucher && touched.Consent.Refuses(toucher)) target = 0;
@@ -608,6 +618,7 @@ internal sealed class RemoteHands(Settings config, Scene scene, Pairs pairs, Pai
                 }
                 if(hold is { Arm.Told: not null, Arm.NewArm: false } && config.SnapToSkin) RequestSurface(target);   // (shown the plain way after all)
                 if(!ToldGrasp.Same(hold.Arm.GraspTold, w.Grasp)) hold.Arm.GraspTold = w.Grasp;
+                if(ZoneDef.All[w.Zone].Kind == ZoneKind.Hand) hold.Waits = consents.HandWaits(hold, remote, w.Waits);
                 hold.Arm.Meet = w.Meet;
                 hold.TailDrag = w.TailDrag;
                 hold.Arm.Wheel = w.Wheel;

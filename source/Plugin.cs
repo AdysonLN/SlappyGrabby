@@ -465,10 +465,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         soundPlayer = new Sounds(mainConfig, sounds, scene, pairSounds, voiceTakes, () => propEffects!.Loops());
         var whose = actorSettings;
         knots = new Knots(whose);
-        cumGroup = new CumGroup(mainConfig, pairs, new() { Refused = consents.TouchRefused, Allowed = consents.PairTouchAllowed });
+        cumGroup = new CumGroup(mainConfig, pairs, new() { Refused = consents.Touch.FluidsRefused, Allowed = consents.Touch.PairFluidsAllowed });
         fluidLooks = new FluidLooks(whose);
         keptOwners = new KeptOwners(() => copyForTests!.Address);
-        shotHits = new ShotHits(skinNow, () => config.MeasuredSpots, () => consents.ShotRefusals);
+        shotHits = new ShotHits(skinNow, () => config.MeasuredSpots, () => consents.Touch.ShotRefusals);
         cumEyes = new CumEyes(() => config);
         ownObjects = new OwnObjects(() => renderOrder.Hooked, () => clock.Elapsed.TotalSeconds);
         companions = new Companions(ownObjects, holds, () => config.NpcsThroughTeleports, localOne, actor => balloons!.FloatsOff(actor), new() {
@@ -791,7 +791,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(phone, holds, () => propsFrame!.KeepNone(), type => throwing!.RpSmokeOf(type), item => throwing!.RpTossIt(item),
                 item => throwing!.RpAimThrow(item), scene => throwing!.RpTossStep(scene), id => throwing!.FromSix(id),
                 (item, use, target, does) => propSharing!.RpUpToThem(item, use, target, does), dt => propSharing!.RpSharingStep(dt)));
-        slapBack = new SlapBack(holds, handModes, propDoings, consents.TouchRefused);
+        slapBack = new SlapBack(holds, handModes, propDoings, consents.Touch.TouchRefused);
         restingHands = new RestingHands(mainConfig, scene, holds, hugging, propDoings, arms, skinNow, names, leans);
         propOwners = new PropOwners(consents, propKeys, props, propHands, propDoings, looseModels, pairs.ByCode, placedProps);
         propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, pairs, leans, type => throwing!.RpSmokeOf(type));
@@ -849,13 +849,13 @@ public sealed partial class Plugin : IDalamudPlugin {
             () => UiScale, ComboLabel, PluginTip.Show, perf, names, tipsyScreen, propDoings, grabCircles, grabMesh, handPreview, slapImpacts, springs, looseChains,
             handModes, handPlans, handGrips, handGrabs, slapBack, dpsHands, walker, leadPeople,
             new(phone, () => interaction!.SayGrabKeyUp(), Save),
-            new(() => interaction!.GrabAllowed(), consents.TouchRefused, consents.HairRefused),
+            new(() => interaction!.GrabAllowed(), consents.Touch.TouchRefused, consents.HairRefused),
             new(skinPicker.SkinTarget, (who, kind) => SkinCovers(who, kind) || SkinLacks(who, kind), SkinReady),
             new((Vector2 mouse, in Target target, int vertex) => leanPicker!.LeanInstead(mouse, in target, vertex), (mouse, grabOn) => { if(!placeByGrab!.Place(mouse) && grabOn) leanPicker!.LeanHover(mouse); }),   // (the group key alone can still put a prop down)
             (t, button) => tailDrag!.Clicked(t, button));
         interaction = new Interaction(config, keys, handModes, grabbing, handPreview, kissControls, phone, () => frames.HandsRunning);
         tailDrag = new TailDrag(mainConfig, holds, carrying, carryPoser, carryPeople, leashes, leading, looseChains, grabbing, handPlans, handGrips,
-            consents.TouchRefused, consents.TailDragAccepted);
+            consents.Touch.TouchRefused, consents.TailDragAccepted);
         following = new Following(mainConfig, walker, holds, holdHandsKey, leading, leadPeople, companions, carrying, leashes, grabbing, names, consents, letGo,
             statCounts, () => { knownCodes.SaveKnownCodes(false, false); statCounts.Save(); });
         walkSync = new WalkSync(following, leading, leadPeople, ledAnimation, holds, holdHandsKey, consents);
@@ -962,7 +962,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             animationSync, dpsFingers, statCounts, devKey, localOne, climaxCapture.CaptureStart);
         grabTits = new GrabTits(mainConfig, whose, scene, holds, breastShape, handGrips, handGrabs, springs, propDoings, jets, climaxes, sequence, grabbedBreasts, names, dpsActors,
             pairs, who => !pairRoster.IsPair(who) && !localOne(who) && !devKey.StrangersTest,
-            new(consents.TouchRefused, consents.DpsOkFrom, consents.PairTouchAllowed), Save, devKey);
+            new(consents.Touch.TouchRefused, consents.DpsOkFrom, consents.Touch.PairTouchAllowed), Save, devKey);
         dpsCommands = new DpsCommands(actorSettings, dps, posedDps, lineUps, dpsRecording, openMouths, openHoles, shafts, toybox, consents,
             dpsWindow, pairs.ByCode, toyRemote, grabTits, Save);
         // (who lets go when everything's let go of, in this order: tests/StopAll/order.txt)

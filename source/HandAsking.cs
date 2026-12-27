@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -52,6 +53,11 @@ internal sealed class HandAsking(Settings config, Pairs pairs, PairRoster roster
             foreach(var e in list.EnumerateArray()) if(e.ValueKind == JsonValueKind.String && e.GetString() == uid) return true;
             return false;
         }
+        static void Codes(JsonElement d, string name, HashSet<string> into) {
+            into.Clear();
+            if(!d.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) return;
+            foreach(var e in list.EnumerateArray()) if(into.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) into.Add(one);
+        }
         var accepts = Lists(d, "hk", roster.Uid);
         if(accepts && !remote.Consent.AcceptsMe) Log.Event("hands", $"{APair(remote.Uid)} accepted holding hands with you");
         remote.Consent.AcceptsMe = accepts;
@@ -72,9 +78,8 @@ internal sealed class HandAsking(Settings config, Pairs pairs, PairRoster roster
             }
         }
         remote.Consent.DeniesMe = denies;
-        remote.Consent.HandDenies.Clear();
-        if(d.TryGetProperty("hn", out var no) && no.ValueKind == JsonValueKind.Array)
-            foreach(var e in no.EnumerateArray()) if(remote.Consent.HandDenies.Count < 100 && e.ValueKind == JsonValueKind.String && e.GetString() is { Length: > 0 and <= 32 } one) remote.Consent.HandDenies.Add(one);
+        Codes(d, "hn", remote.Consent.HandDenies);
+        Codes(d, "hk", remote.Consent.HandAccepts);
         remote.Consent.AsksHands = Lists(d, "hq", roster.Uid);   // (their hold hands key on you)
     }
 
@@ -102,7 +107,7 @@ internal sealed class HandAsking(Settings config, Pairs pairs, PairRoster roster
     /// <summary>A hand of yours on someone who's turned it off meanwhile (or their hair, set not to be grabbed): let go. The same with someone who's passed
     /// out, where nobody's hand goes then - and with someone who isn't a pair of yours any more.</summary>
     internal void LetGoOfRefused() {
-        bool Refused(nint actor, int zone) => consents.TouchRefused(actor) || (ZoneDef.All[zone].Kind == ZoneKind.Hair && consents.HairRefused(actor)) || (LalaOff(ZoneDef.All[zone].Kind) && PassedOut.Is(actor));
+        bool Refused(nint actor, int zone) => consents.Touch.TouchRefused(actor) || (ZoneDef.All[zone].Kind == ZoneKind.Hair && consents.HairRefused(actor)) || (LalaOff(ZoneDef.All[zone].Kind) && PassedOut.Is(actor));
         if(!Client.IsGPosing && !people.DevKey.StrangersTest)
             foreach(var hold in hands) {
                 if(hold is not { Releasing: false }) continue;
@@ -115,6 +120,13 @@ internal sealed class HandAsking(Settings config, Pairs pairs, PairRoster roster
             hold.LetGo(HandRelease.Refused);
         }
         if(grabbing.PressedPart is { } pressed && ZoneDef.All[pressed.Zone].Kind != ZoneKind.Hand && Refused(pressed.Actor, pressed.Zone)) grabbing.Release(clock.Elapsed.TotalSeconds);
+    }
+
+    /// <summary>Every frame, once your hands have taken hold: one on a pair's hand isn't shown before they've agreed. (In GPose it's your own picture.)</summary>
+    internal void WaitForYes() {
+        var self = SelfActor()?.Address ?? 0;
+        foreach(var hold in hands)
+            if(hold is { Releasing: false, Leash: false } && hold.Actor != self && ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) hold.Waits = !Client.IsGPosing && consents.HandWaits(hold);
     }
 
     /// <summary>Every frame: who's asking (a pair's hand on yours, not agreed yet), "once" ending as hands part, the prompt.</summary>

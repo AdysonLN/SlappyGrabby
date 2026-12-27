@@ -516,7 +516,10 @@ internal sealed class HandHold {
     public double Unpaired = -1;        // (since when whose it is hasn't been a pair of yours any more)
     public bool Titjob;                 // on your own breast for a titjob (Tits.cs): only that ending lets go of it
     public bool Fondle;                 // on a pair of breasts for Grab Tits (GrabTits.cs): only that ending lets go of it
-    public bool Away;                   // out of reach for now (let go; takes hold again when back in reach)
+    private bool away;
+    /// <summary>Held, but not posed: out of reach for now (takes hold again when back in reach), or it waits for a yes.</summary>
+    public bool Away { get => away || Waits; set => away = value; }
+    internal bool Waits;                // (on a pair's hand, and they haven't said yes: asked and sent, not shown - Consents.HandWaits)
     internal bool OwnerOut;             // (whose hand it is has passed out: it holds nothing till they wake - set as it's posed, not the ghost's)
     internal bool GoesBack => Releasing || Away || OwnerOut;
     public bool Leash;                  // the hand holds a leash on them (/slappy leash: Leash.cs) - a fist, no reaching
@@ -1384,7 +1387,7 @@ internal sealed class HandReach(Settings config, Scene scene, Holds holds, Kissi
         // out of your arm's reach (they walked off): let go for now - the part springs back - and take hold again
         // once they're back in reach (a bit inside it: no flickering at the edge)
         // (and someone else round behind you - you turned away: the same)
-        if(!preview && !hold.Test && !hold.Slap && solve.Reach > 0) {
+        if(!preview && !hold.Test && !hold.Slap && !hold.Waits && solve.Reach > 0) {
             var turnedAway = 0f;
             var kissing = kisses.Weight(actor) is > 0.01f;
             // (how far past what a shoulder does this reach takes it - let go of past it, taken again only well

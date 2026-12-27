@@ -179,7 +179,7 @@ internal static class Program {
         var source = Regex.Replace(File.ReadAllText(Source("Settings.cs")), @"//[^\n]*", "");
         var enums = string.Join("|", Regex.Matches(source, @"\benum (\w+)").Select(m => m.Groups[1].Value));
         // (each statement that declares switches, numbers or choices, and the names in it)
-        var plain = Regex.Matches(source, $@"public (?:bool|int|float|{enums}) (?<what>\w+\b[^;{{(]*(?:\([^)]*\)[^;{{(]*)*);").SelectMany(m => Regex.Matches(m.Groups["what"].Value, @"(?:^|, )(\w+)(?![\w(])")).Select(m => m.Groups[1].Value).ToHashSet();
+        var plain = Regex.Matches(source, $@"public (?:bool|int|float|{enums})\?? (?<what>\w+\b[^;{{(]*(?:\([^)]*\)[^;{{(]*)*);").SelectMany(m => Regex.Matches(m.Groups["what"].Value, @"(?:^|, )(\w+)(?![\w(])")).Select(m => m.Groups[1].Value).ToHashSet();
         var other = SupportSettings.May.Where(n => !plain.Contains(n)).ToArray();
         Check($"the {SupportSettings.May.Length} settings that may be told: all there, all switches, numbers or choices", other.Length == 0, string.Join(" ", other));
         Check("... each once", SupportSettings.May.Distinct().Count() == SupportSettings.May.Length);

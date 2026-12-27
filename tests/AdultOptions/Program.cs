@@ -31,7 +31,7 @@ internal static class Program {
     /// <summary>What you allow and refuse, DPS on or off, the way to stop, and the switch itself.</summary>
     private const string Never = """
         General/DpsOn Interface/ShowNsfwOptions Interface/ShowAdultStatuses
-        Consent/ConsentNotifications Consent/Hands Consent/Leash Consent/Carry Consent/Kiss Consent/Undress Consent/DPS Consent/PairEmotes Consent/AnimSync Consent/Touch
+        Consent/ConsentNotifications Consent/Hands Consent/Leash Consent/Carry Consent/Kiss Consent/Undress Consent/DPS Consent/PairEmotes Consent/AnimSync Consent/Touch Consent/Throws Consent/Fluids
         Keybinds/ToysStopKey Keybinds/LetGoKey
         """;
 
@@ -315,7 +315,7 @@ internal static class Program {
     }
 
     private static void Requests() {
-        string[] declined = ["undress", "DPS", "toy", "toy remote"];
+        string[] declined = ["undress", "DPS", "toy", "toy remote", "18+ leash", "upside down"];
         string[] permissions = ["Hands", "Leash", "Carry", "Kiss", "Undress", "Dps"];
         foreach(var deny in permissions.Prepend(string.Empty)) {
             var h = Wire.Start();
@@ -329,7 +329,7 @@ internal static class Program {
                 "Hands" => r.What == "hands", "Leash" => r.What is "leash" or "18+ leash", "Carry" => r.What is "carry" or "tail" or "upside down", "Kiss" => r.What == "kiss",
                 "Undress" => r.What == "undress", "Dps" => r.What is "DPS" or "toy" or "toy remote" or "upside down" or "18+ leash", _ => false } ? r.What == "upside down" && deny == "Carry" ? "nothing" : "no" : "asked")),
                 string.Join(", ", shown.Select(s => $"{s.Key} {s.Value}")));
-            Check($"{with}, hidden: DPS, undress and toys get a no, the rest as when shown", Requested.All(r => hidden[r.What] == (declined.Contains(r.What) ? "no" : shown[r.What])),
+            Check($"{with}, hidden: DPS, undress, toys and the 18+ ways of a leash and a carry get a no, the rest as when shown", Requested.All(r => hidden[r.What] == (declined.Contains(r.What) && shown[r.What] != "nothing" ? "no" : shown[r.What])),
                 string.Join(", ", hidden.Select(s => $"{s.Key} {s.Value}")));
             h[Switch] = true;
             Check($"{with}: no other setting has been written, and shown again they're answered as before",
