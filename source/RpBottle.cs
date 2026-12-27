@@ -1,4 +1,5 @@
 #nullable disable
+using Ape.Posing;
 using GrabbySlappy;
 using System;
 using System.Collections.Generic;
@@ -294,7 +295,7 @@ public sealed partial class PropScene
         // (held up in front of them, leant a little to the hand that's coming and ahead)
         var up=Unit(Own(-.36f,.93f,.11f),Y);
         var turn=p.Grip.Turn;var now=p.Grip.Axis(Z);
-        var over=Quaternion.Normalize(Between(now,up)*turn);
+        var over=Quaternion.Normalize(TwoBone.Between(now,up)*turn);
         var tall=(new Vector3(p.Rig.Rim)-p.Rig.Anchor).Z*p.Size;
         // (the cap's about where both hands reach: the bottle held that much lower)
         var lid=middle+Own(.03f,-.20f,.28f)*size;              // (low enough for a hand to lie flat over it, the elbow down)
@@ -326,12 +327,6 @@ public sealed partial class PropScene
         }
         if(age<whole)return null;
         p.Uncapped=off;return "complete";
-    }
-    static Quaternion Between(Vector3 from,Vector3 to)
-    {
-        from=Unit(from,Y);to=Unit(to,Y);float d=Vector3.Dot(from,to);
-        if(d<-.9999f)return Rot(Unit(Vector3.Cross(from,X),Z),MathF.PI);
-        return Quaternion.Normalize(new Quaternion(Vector3.Cross(from,to),1+d));
     }
     // Taken off, left off: or not.
     public void SetCap(long item,bool off){if(items.TryGetValue(item,out var p)&&(p.Rig.Cap.Length>0||p.Rig.Tab.Length>0)&&!p.Busy)p.Uncapped=off;}

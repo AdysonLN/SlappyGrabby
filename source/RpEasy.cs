@@ -63,12 +63,10 @@ namespace GrabbySlappy {
             var least = float.MaxValue;
             var wrist = 0f;
             void Try(Vector3 along, Vector3 side, Span<float> into, Span<float> from, Span<float> had) {
-                var (w, f, n) = hold.Hand(grip, along, side, knuckles);
-                var cost = PropMotion.Solve(HandPlace.Shoulder + w * toTable, f, n, from, 0, into, rough);
-                var folded = RpBringing.Folded(into, HandPlace.Shoulder + w * toTable, f);
-                cost += RpBringing.FoldCost(folded);
-                if(cost >= least) return;
-                (least, wrist) = (cost, folded);
+                var goal = RpBringing.GoalOf(hold, grip, along, side, knuckles, toTable);
+                var fit = HandPlace.Guide.Hold(goal, from, 0, into, rough);
+                if(!fit.Found || fit.Cost >= least) return;
+                (least, wrist) = (fit.Cost, HandPlace.Guide.Folded(into, goal));
                 if(had.Length >= into.Length) into.CopyTo(had);
             }
             if(hold.How.Faces) {

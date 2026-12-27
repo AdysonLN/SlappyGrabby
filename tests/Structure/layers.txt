@@ -285,7 +285,6 @@
   AnimStatus
   AnimStep
   AnimTold
-  ArmAt
   ArmRun
   ArmsAhead
   ArmsTaken
@@ -622,6 +621,7 @@
   Press
   Prop
   PropArms
+  PropAtLips
   PropBaker
   PropBench
   PropBones
@@ -712,6 +712,7 @@
   RpTipsyWalk
   RpWakes
   SceneAligns
+  SceneArm
   Sequence
   ShaftAfter
   ShaftGrip

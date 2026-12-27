@@ -18,7 +18,7 @@ public sealed partial class PropScene
     }
 
     internal static Quaternion OntoIt2(Vector3 top,Vector3 back)=>Aimed(top,back);
-    internal static Quaternion BetweenIt(Vector3 way)=>Between(Z,way);
+    internal static Quaternion BetweenIt(Vector3 way)=>Ape.Posing.TwoBone.Between(Z,way);
     /// <summary>Lying flat, its top up, its far end that way.</summary>
     internal static Quaternion OntoIt(Vector3 way)=>Onto(Z,-Y,way,Y);
 

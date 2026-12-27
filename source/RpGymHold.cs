@@ -33,7 +33,7 @@ internal sealed partial class PropHands {
     // ---- the hand
 
     /// <summary>The hand of what the scene has a whole arm for: that arm, the prop as the hand has it then.</summary>
-    private void RpGymHand(RpArm arm, RpItem item, ArmAt at, float scale, float outward) {
+    private void RpGymHand(RpArm arm, RpItem item, ArmSample at, float scale, float outward) {
         var p = item.P;
         var type = RpHoldType(p);
         var own = arm.HandLength * scale;
@@ -47,7 +47,7 @@ internal sealed partial class PropHands {
         (arm.Type, arm.Second, arm.Brought, arm.WasBusy, arm.WasAway, arm.NaturalPalm, arm.Gym, item.Idle) = (type, false, false, false, 0, Vector3.Zero, true, 1);
         arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 6);
         // (hanging down: some of the game's own swing in it, less with something heavy. Out far enough to be beside them)
-        var wrist = at.Wrist;
+        var wrist = at.Wrist();
         if(p.Rig.Kind == "ball" && p.Pose == 0 && !p.Busy && p.Wind <= 0) wrist += Vector3.UnitX * RpBallClear(p, arm.View);
         if(p.Pose == 0 && p.Rig.Kind is "dumbbell" or "towel" or "book" || p.Pose == 1 && p.Rig.Kind is "bubbles" or "dart") {
             var low = SmoothStep(Math.Clamp((-wrist.Y - .58f) / .34f, 0, 1));
@@ -55,22 +55,21 @@ internal sealed partial class PropHands {
             // (over to the side in a moment: it isn't pushed there)
             var beside = RpGymClear(p, arm.View, scale, outward, wrist) * low;
             arm.Beside = arm.Weight <= 0 ? beside : arm.Beside + (beside - arm.Beside) * (1 - MathF.Exp(-9 * Math.Clamp(lastDt, 0, .1f)));
-            wrist += sway + Vector3.UnitX * arm.Beside;
-            if(wrist.Length() > .985f) wrist = Vector3.Normalize(wrist) * .985f;
+            wrist = ArmPlacer.Within(Vector3.Zero, wrist + sway + Vector3.UnitX * arm.Beside, .985f);
         }
         if(p.Rig.Kind == "book") {
             // (against the chest: as far off as theirs is, whoever has it)
             var close = p.Pose == 1 ? Reading.RpBookClose(p, arm.View, scale, wrist, hold, RpRoomFor((nint)p.Owner)) : 0;
             arm.Ahead = arm.Weight <= 0 ? close : arm.Ahead + (close - arm.Ahead) * (1 - MathF.Exp(-9 * Math.Clamp(lastDt, 0, .1f)));
-            wrist += Vector3.UnitZ * arm.Ahead;
-            if(wrist.Length() > .985f) wrist = Vector3.Normalize(wrist) * .985f;
+            wrist = ArmPlacer.Within(Vector3.Zero, wrist + Vector3.UnitZ * arm.Ahead, .985f);
         }
         var edit = RpEditOf(item);
         wrist += PlacedHands.OwnSide(edit.Move, outward);
-        if(wrist != at.Wrist) at = at.To(wrist);
+        if(wrist != at.Wrist()) at = at.To(wrist);
+        wrist = at.Wrist();
         var (f, n) = (at.Fingers, at.Palm);
         if(edit.Turn != Quaternion.Identity) { var by = PlacedHands.OwnSide(edit.Turn, outward); (f, n) = (Vector3.Transform(f, by), Vector3.Transform(n, by)); }
-        arm.WristOwn = PlacedHands.OwnSide(at.Wrist, outward);
+        arm.WristOwn = PlacedHands.OwnSide(wrist, outward);
         (arm.Fingers, arm.Palm) = (PlacedHands.OwnSide(f, outward), PlacedHands.OwnSide(n, outward));
         // (what the hand's in now, all of it by that)
         var frame = arm.FrameWorld;
@@ -93,15 +92,15 @@ internal sealed partial class PropHands {
         if(p.Rig.Kind == "towel" && p.Pose == 1 && !p.Busy) hold = hold with { Shape = RpCrookFingers };
         arm.ShapeNow = RpShapeNow(arm, hold, 0, p.HoldOpen);
         // (the elbow: where that arm has it - never flipped over by a hand that's nearly straight below)
-        arm.Carried = new PlacedPose(Vector3.Transform(PlacedHands.OwnSide(at.Upper, outward), arm.Heading), SignShoulder(at.Wrist.Y, at.Wrist.Z, outward, false), Vector3.Zero);
+        arm.Carried = new PlacedPose(Vector3.Transform(PlacedHands.OwnSide(at.Upper, outward), arm.Heading), SignShoulder(wrist.Y, wrist.Z, outward, false), Vector3.Zero);
         arm.Placed.Arm.Reset();
         arm.Placed.Solved = false;
         // (put down, handed to someone: from here)
         Span<float> joints = stackalloc float[HandPlace.Joints];
         if(p.Busy != arm.GymBusy || renderFrame % 20 == 0 || !arm.Over.Known) {
-            PropMotion.Put(at.Upper, 0, 0, HandPlace.Shoulder + at.Wrist * HandPlace.Arm, f, n, joints);
+            if(!HandPlace.Guide.Refit(HandPlace.Goal(HandPlace.Shoulder + wrist * HandPlace.Arm, f, n), joints, at.Upper, 0, joints).Found) joints.Clear();
             var hand = Quaternion.Inverse(RpFrame(arm.FingersWorld, arm.PalmWorld));
-            arm.Over.From(joints, HandPlace.Shoulder + at.Wrist * HandPlace.Arm, f, n, new SlappyProps.Pose(Vector3.Transform(arm.GripWorld - arm.WristWorld, hand), Quaternion.Normalize(hand * p.Grip.Turn)));
+            arm.Over.From(joints, HandPlace.Shoulder + wrist * HandPlace.Arm, f, n, new SlappyProps.Pose(Vector3.Transform(arm.GripWorld - arm.WristWorld, hand), Quaternion.Normalize(hand * p.Grip.Turn)));
         }
         (arm.GymBusy, arm.Over.Known) = (p.Busy, true);
     }

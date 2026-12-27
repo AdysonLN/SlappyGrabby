@@ -2,6 +2,7 @@
 // (from RP_Props/runtime/PropGestures.cs)
 using System;
 using System.Numerics;
+using Ape.Posing;
 
 namespace SlappyProps;
 
@@ -24,8 +25,8 @@ public sealed partial class PropScene
     /// <summary>As near there as an arm goes, with no stop to it: slower and slower over its last bit.</summary>
     static Vector3 Within(Vector3 from,Vector3 to,float reach)
     {
-        var off=to-from;float far=off.Length(),free=.82f*reach,rest=.12f*reach;
-        return far<=free?to:from+off*((free+rest*(1-MathF.Exp(-(far-free)/rest)))/far);
+        var off=to-from;float far=off.Length();
+        return far<=.82f*reach?to:from+off*(PinSolver.SoftDistance(far,.94f*reach,.12f*reach)/far);
     }
     // Its lid in the other hand: down over the bow, up and off to that hand's side, back on. A ring's box is small enough to flick open
     void LidHeld(Prop p,ActorPose a,float age,float after)

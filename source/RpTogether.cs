@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Ape.Posing;
 
 namespace SlappyProps;
 
@@ -64,8 +65,8 @@ public sealed partial class PropScene
         Quaternion turn=p.Rig.Kind switch
         {
             // (across between them, its end up: room for a finger and a thumb on either end)
-            "smoke" or "sweet" or "match" or "spoon"=>facing*FromTo(OutWay with {X=OutWay.X*s}),
-            "cutter"=>facing*FromTo(new(-.80f*s,.62f,-.60f)),
+            "smoke" or "sweet" or "match" or "spoon"=>facing*TwoBone.Between(Z,OutWay with {X=OutWay.X*s}),
+            "cutter"=>facing*TwoBone.Between(Z,new(-.80f*s,.62f,-.60f)),
             // (by its handle: that runs from the one to the other)
             "crate"=>facing*Rot(Y,MathF.PI/2)*Upright,
             _=>facing*Upright,
@@ -262,9 +263,9 @@ public sealed partial class PropScene
         float own=Sign(p.Side);var from=a.Shoulder(p.Side.Value);var facing=Facing(Unit(Flat(end-Mid(a)),AheadOf(a)));
         var fire=end-Y*(.0165f*p.Size)-Unit(Flat(b.Lips.Axis(Z)),Z)*(lies?0:.002f*p.Size);
         Pose goal;Vector3? way=null;
-        if(match)goal=AtSocket(p,TipOf(p),fire+Y*(.006f*p.Size),facing*FromTo(LightWay with {X=LightWay.X*own}));
+        if(match)goal=AtSocket(p,TipOf(p),fire+Y*(.006f*p.Size),facing*TwoBone.Between(Z,LightWay with {X=LightWay.X*own}));
         else if(Jets(p))goal=Aimed(p,end,Vector3.Transform(Vector3.Normalize(new Vector3(own*-.30f,.86f,.30f)),facing),.034f);
-        else goal=AtSocket(p,new Vector3(p.Rig.Tip),fire,facing*FromTo(LightWay with {X=LightWay.X*own}));
+        else goal=AtSocket(p,new Vector3(p.Rig.Tip),fire,facing*TwoBone.Between(Z,LightWay with {X=LightWay.X*own}));
         bool burning=!double.IsNaN(j.Burning);float since=burning?(float)(clock-j.Burning):0;
         if(match){if(p.Lit&&p.Flame<.05f)p.Flame=.05f;}
         else

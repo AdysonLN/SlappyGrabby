@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using SlappyProps;
@@ -26,7 +27,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
 
     /// <summary>One arm holding one, as it's posed: kept till it's down again.</summary>
     internal sealed class RpArm {
-        public ArmAt? ThrowsFrom; public SlappyProps.Pose? ThrowsIn; public bool Throwing;   // (about to throw: the arm as it was before that, what's in it as it was in it - RpThrow.cs)
+        public ArmSample? ThrowsFrom; public SlappyProps.Pose? ThrowsIn; public bool Throwing;   // (about to throw: the arm as it was before that, what's in it as it was in it - RpThrow.cs)
         public int BarIs = 1;                              // (a bar in the fist: which way along it the thumb is)
         public float Turns;                                // (what's in it is being let turn round: how far open the fingers are for that)
         public readonly PlacedHand Placed = new();
@@ -68,8 +69,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         public Quaternion HeldTurn = Quaternion.Identity;
         public EvenHand? Even;                             // (its way through all it's told: RpEven.cs)
         public bool Exact;                                 // (...no less than that, this moment: at the lips)
-        public Vector3 Out, OutWay;                        // (its elbow as it's shown, off the line from the shoulder to the hand)
-        public float OutGo;
+        public Ape.Posing.PoleSpring Out;                  // (its elbow as it's shown, off the line from the shoulder to the hand)
         public int OutFrame = -100;
         public float Rising;                               // (how fast its weight goes, a second)
         public Vector3 ElbowShown;
@@ -414,23 +414,14 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         else rpEditsTheirs[id] = new RpEditSeen(edit);
     }
 
-    private const float RpRollStep = 10 * MathF.PI / 180;
+    private static readonly Ape.Posing.TurnRule RpRollRule = new(10 * MathF.PI / 180, 1, 1, .15f);
     private const float RpTucked = 28 * MathF.PI / 180;
 
     /// <summary>The hand turned round what it holds to where the arm has it easiest: a step either way from where it is, and now
     /// and then all the way round - taken only if it's clearly better, so it doesn't go back and forth.</summary>
     internal static float RpRollFor(int sheet, RpGripped hold, Vector3 grip, Vector3 axis, Vector3 side, float knuckles, float toTable, float roll, bool allRound) {
         axis = SafeNormal(axis, Vector3.UnitY);
-        // (atMost: a way that costs as much or more isn't taken - how much more needn't be known)
-        float Cost(float r, float atMost = 1e30f) {
-            var (w, f, n) = hold.Hand(grip, axis, Vector3.Transform(side, Quaternion.CreateFromAxisAngle(axis, r)), knuckles);
-            return HandPlace.Guide.Estimate(HandPlace.Goal(HandPlace.Shoulder + w * toTable, f, n), sheet, atMost);
-        }
-        var best = roll;
-        var least = Cost(roll);
-        if(allRound) for(var k = -5; k <= 6; k++) { var r = k * MathF.PI / 6; var c = Cost(r, least * .75f - 1); if(c < least * .75f - 1) { least = c; best = r; } }
-        for(var way = -1; way <= 1; way += 2) { var c = Cost(best + way * RpRollStep, least - .15f); if(c < least - .15f) { least = c; best += way * RpRollStep; break; } }
-        return best;
+        return HandPlace.Guide.EaseTurn(RpBringing.GoalOf(hold, grip, axis, side, knuckles, toTable), HandPlace.Shoulder + grip * toTable, axis, roll, sheet, RpRollRule, allRound ? 12 : 0);
     }
 
     /// <summary>Which way round the hand is to a prop's up, by how a hand is there by itself.</summary>
@@ -519,7 +510,11 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         }
         var again = arm.Type != type || arm.Hold == null || arm.HoldFor != (size, scale, arm.Form) || MathF.Abs(arm.HoldPalm - arm.HandLength) > .01f * arm.HandLength;
         if(arm.Form == null) return;
-        if(again) { arm.Hold = grips.For(on?.How ?? RpOutHow(p), arm.Form, arm.HandLength * scale, size, second ? on!.Value.Spot : p.Rig.Anchor.Z); arm.HoldFor = (size, scale, arm.Form); arm.HoldPalm = arm.HandLength; }
+        if(again) {
+            // (not worked out yet: on with the hold it has till it is, the arm where it was told last)
+            if(grips.Next(arm.Hold, on?.How ?? RpOutHow(p), arm.Form, arm.HandLength * scale, size, second ? on!.Value.Spot : p.Rig.Anchor.Z) is not { } next) return;
+            (arm.Hold, arm.HoldFor, arm.HoldPalm) = (next, (size, scale, arm.Form), arm.HandLength);
+        }
         var hold = arm.Hold!;
         arm.Type = type;
         arm.Second = second;
@@ -783,12 +778,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     /// Kept as the chest has it: a body that turns takes it along.</summary>
     private PlacedPose RpElbowEased(RpArm arm, PlacedPose to) {
         var way = Vector3.Transform(to.Elbow, Quaternion.Inverse(arm.Heading));
-        if(renderFrame - arm.ElbowFrame <= 5 && arm.ElbowShown != Vector3.Zero) {
-            var dt = Math.Clamp(lastDt, .0005f, .1f);
-            var off = MathF.Acos(Math.Clamp(Vector3.Dot(arm.ElbowShown, way), -1, 1));
-            var share = arm.Throwing ? 1 : MathF.Min(1 - MathF.Exp(-dt * 24), 7 * dt / MathF.Max(off, 1e-6f));
-            if(off > 1e-4f) way = TurnToward(arm.ElbowShown, way, share, Vector3.UnitZ);
-        }
+        if(renderFrame - arm.ElbowFrame <= 5 && arm.ElbowShown != Vector3.Zero && !arm.Throwing) way = MotionMath.EaseWay(arm.ElbowShown, way, 24, 7, Vector3.UnitZ, MathF.Max(lastDt, .0005f));
         (arm.ElbowShown, arm.ElbowFrame) = (way, renderFrame);
         return to with { Elbow = Vector3.Transform(way, arm.Heading) };
     }
@@ -799,9 +789,9 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         var after = hold.After is { } other && struck > .001f ? other : null;
         if(after == null && open <= .001f) return shape;
         var now = arm.ShapeMade;
-        if(after != null) EvenFingers(shape, after, struck, now); else shape.AsSpan(0, 84).CopyTo(now);
+        if(after != null) HandShapes.Between(shape, after, struck, struck, now); else shape.AsSpan(0, 84).CopyTo(now);
         // (on its way to it, or letting go: opened as far as it's to)
-        if(open > .001f) EvenFingers(now, RpOpened, .80f * open, now, .55f * open);
+        if(open > .001f) HandShapes.Between(now, RpOpened, .80f * open, .55f * open, now);
         return now;
     }
 
@@ -1043,6 +1033,6 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
             off = PlacedHands.OwnSide(carry.MouthOf(carry.Spot, carry.Up, lips) - carry.MouthOf(Place(item.At), Way(Vector3.Transform(Vector3.UnitZ, item.Turn)), lips), outward) / toTable;
         }
         // (a hand still on its way isn't off)
-        arm.Miss = float.IsFinite(off.LengthSquared()) && arm.Even is not ({ At.Off: true } or { Turn.Off: true }) ? off : Vector3.Zero;
+        arm.Miss = float.IsFinite(off.LengthSquared()) && arm.Even is not ({ At.Easing: true } or { Turn.Easing: true }) ? off : Vector3.Zero;
     }
 }
