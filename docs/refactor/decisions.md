@@ -438,7 +438,7 @@ What is different in #114, and why:
 
 - **One slap at a time was a rule of upstream's owner.** The maintainer decided for two hands at once.
 - **The mouse still turns a click into a grab after 8 px**, not 24 as in the pull request. Decided by the maintainer.
-- The queue is a class of its own (`SlapQueue.cs`), in place of the field `slapNextAt`. It knows only which click goes when. What is asked before one goes is in `Interaction.cs` (`SlapAllowed`, `SlapStillMeant`).
+- The queue is a class of its own (`SlapQueue.cs`), in place of the field `slapNextAt`. It knows only which click goes when. What is asked before one goes is in `Grabbing.cs` (`SlapAllowed`, `SlapStillMeant`).
 - **A click that waited is asked about again as it goes:** Touch, them still there, duty, GPose, combat, whose hands they are, and that hand taken meanwhile. As the pull request had it, the "no touching" check was skipped. It goes to where they are by then. Letting go of everything, turning off and unloading forget it.
 - A click keeps its exact spot, and a short touch that no hand can slap still does nothing.
 - Both ways of picking, points and surface, leave out your own arm in the middle of a slap, and the holding arm for the first half second of a grab (`ArmsNotThere`). By the letter the pull request would have hit your own arm.
