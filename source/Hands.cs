@@ -1419,7 +1419,7 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
 }
 
 internal sealed class HandReach(Settings config, Scene scene, Holds holds, Kissing kisses, Leading leading,
-    Springs springs, LooseChains looseChains, Func<int, Ape.Posing.JointLimit> ShoulderLimit, float jointLimitRoom) {
+    Springs springs, LooseChains looseChains) {
     /// <summary>Out of reach: the part springs back, its pull kept to put back.</summary>
     private void LetPartGoForNow(HandHold hold) {
         if(!bodies.TryGetValue(hold.Actor, out var body) || body.Springs[hold.Zone] is not { } spring) return;
@@ -1460,7 +1460,7 @@ internal sealed class HandReach(Settings config, Scene scene, Holds holds, Kissi
                 var upper = pair.Pose.Bones[solve.Upper];
                 if(Read(pose, solve.Upper, out _, out var turn) && Read(pose, upper.Parent, out _, out var parent))
                     shoulderOver = Ape.Posing.ArmPlacer.ShoulderOver(upper.Reference.Rotation, Quaternion.Inverse(parent) * turn,
-                        ShoulderLimit(side), hold.Away ? jointLimitRoom - 10f : jointLimitRoom);
+                        Ape.Posing.JointLimits.Measured(side == 0 ? "j_ude_a_l" : "j_ude_a_r")!.Value, hold.Away ? ArmsHeldBack.Room - 10f : ArmsHeldBack.Room);
             }
             if(hold.Actor != actor && def.Kind != ZoneKind.Hand) {
                 // (from your chest, against the way your chest faces as animated - not the model's +Z: sat on a

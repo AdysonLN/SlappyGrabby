@@ -29,6 +29,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
     internal sealed record CarryCopies(Func<nint, nint> PairOfCopy, Func<nint, nint> GposeCopyOf, Func<nint, nint> SwappedCopyOf);
     internal sealed record CarryPhones(Func<nint, int> Side, Func<nint, (nint Phone, Vector3 At, Quaternion Turn)?> Placed,
         Func<nint, nint, Vector3, Quaternion, bool> Place, Action<nint, HashSet<int>> NoteLowered);
+    private const float ElbowFold = 138f + 10f;   // (degrees: the game's own arms never fold theirs further than the first, and a little)
 
     internal readonly record struct ActiveCarry(nint Carrier, nint Carried, int Kind, CarryFit? Fit);
     private sealed class CarryEase { public int Kind; public float W, DragFloor, DragYaw, T, KUnit, DUnit; public nint Carrier, Carried; public bool DragOn, DragYawOn; public Vector3 DragAt; public CarryFit? Fit; }
@@ -977,7 +978,7 @@ internal sealed class CarryPoser(Scene scene, CarryPoser.CarryCopies copies, Car
     private static unsafe void PalmTo(hkaPose* pose, Body body, HashSet<int> touched, int upper, int fore, int hand, in PalmGoal goal, float most, float share = 1, Vector3 facing = default) {
         if(!Read(pose, upper, out var shoulder, out var upperTurn) || !Read(pose, fore, out var elbow, out var foreTurn) || !Read(pose, hand, out var wrist, out var handTurn)) return;
         Span<ReachMove> moves = stackalloc ReachMove[3];
-        if(!Ape.Posing.JointLimits.ArmRange(Vector3.Distance(shoulder, elbow), Vector3.Distance(elbow, wrist), 0.995f, foldDegrees: 148, out var nearest, out var furthest) ||
+        if(!Ape.Posing.JointLimits.ArmRange(Vector3.Distance(shoulder, elbow), Vector3.Distance(elbow, wrist), 0.995f, ElbowFold, out var nearest, out var furthest) ||
            !ArmPlacer.ReachPalm(new(Quaternion.Identity, shoulder, upperTurn, elbow, foreTurn, wrist, handTurn), goal, true, nearest, furthest, most, moves, out _, localNormal: facing, faceShare: share)) return;
         PutMove(body, pose, moves[0] with { Bone = upper }, touched);
         PutMove(body, pose, moves[1] with { Bone = fore }, touched);

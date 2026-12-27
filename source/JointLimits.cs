@@ -7,79 +7,51 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
-// Joint limits: the arms as we pose them (hands, carrying, kissing, dangling) never turned further than the game's own
-// animations ever turn them - plus a little. Each bone's turn off its rest pose against its parent, about its own rest
-// X / Y / Z (degrees), held inside the range measured over the game's emotes, dances, combat and sitting (/slappy emote
-// record); past it, the bone is turned back to the edge and what hangs on it goes with it. Only bones we wrote this frame:
-// the game's own animation (and anyone's animation mods) are left as they are.
-public sealed partial class Plugin {
-    private const float JointLimitRoom = 15f;   // (degrees past the measured range still allowed)
+/// <summary>The arms as we pose them (hands, carrying, kissing, dangling) never turned further than the game's own animations ever turn them - plus
+/// a little. The ranges and what's left inside them are APE's (JointLimits: measured with /slappy emote record); past it, the bone is turned back to the
+/// edge here, and what hangs on it goes with it. Only bones we wrote this frame: the game's own animation (and anyone's animation mods) are left as they are.</summary>
+internal sealed class ArmsHeldBack(Scene scene, FreeArms freeArms) {
+    /// <summary>Degrees past the measured range still allowed.</summary>
+    internal const float Room = 15f;
 
-    // (measured on each side separately: twist round X, then the bend left over about Y and Z)
-    private static JointLimit ShoulderLimit(int side) => side == 0
-        ? new(new(-123.1f, 96.7f), new(-85.1f, 55.4f), new(-116.9f, 67.2f))
-        : new(new(-107.8f, 135.2f), new(-70.1f, 85.8f), new(-104.6f, 68.9f));
+    // (in this order: the collarbone first - each from where its parent's been left)
+    // (not the elbow or the wrist here: our arms roll the hand mostly with the forearm - the game twists a helper bone -
+    // and the hands' posing holds its own wrist and elbow back (APE: ArmPlacer). Here, held back after, they fought
+    // the hand's own turn every frame: the arm shook)
+    private static readonly (string Bone, JointLimit Limit)[] held = Array.ConvertAll(new[] { "j_sako_l", "j_sako_r", "j_ude_a_l", "j_ude_a_r" },
+        bone => (bone, JointLimits.Measured(bone)!.Value));
 
-    private static readonly (string Bone, JointLimit Limit)[] JointLimitTable = {
-        ("j_sako_l", new(new(-4.7f, 8.3f), new(-32.3f, 26f), new(-10.8f, 47.2f))),
-        ("j_sako_r", new(new(-9.8f, 10.3f), new(-35.4f, 28.8f), new(-21.2f, 44.4f))),
-        ("j_ude_a_l", ShoulderLimit(0)),
-        ("j_ude_a_r", ShoulderLimit(1)),
-        // (not the elbow or the wrist here: our arms roll the hand mostly with the forearm - the game twists a helper bone -
-        // and the hands' posing holds its own wrist and elbow back (APE: ArmPlacer). Here, held back after, they fought
-        // the hand's own turn every frame: the arm shook)
-    };
-
-    /// <summary>How near and far a wrist may be from its shoulder, for an arm of these two lengths (pose units): false for
-    /// an arm read wrong - a skeleton mid-redraw reads bones kilometres long, and "nearest" came out past "furthest".</summary>
-    internal static bool ArmRange(float upper, float fore, float reachShare, out float near, out float far) {
-        far = (upper + fore) * reachShare;
-        near = 0f;
-        if(!float.IsFinite(upper) || !float.IsFinite(fore) || upper < 0.02f || fore < 0.02f || upper > ArmBoneMost || fore > ArmBoneMost) return false;
-        near = MathF.Min(ElbowNearest(upper, fore), far);
-        return true;
-    }
-
-    /// <summary>The nearest a wrist may come to its shoulder: the elbow folded no further than the game's own arms ever
-    /// fold it (138 degrees) and a little.</summary>
-    internal static float ElbowNearest(float upper, float fore) {
-        const float mostFold = (138f + 10f) * MathF.PI / 180f;
-        var inside = MathF.PI - mostFold;   // (the angle between the two halves of the arm at the elbow)
-        var near = MathF.Sqrt(MathF.Max(upper * upper + fore * fore - 2f * upper * fore * MathF.Cos(inside), 0f));
-        return MathF.Max(near, MathF.Abs(upper - fore) + 0.001f);
-    }
-
-    private readonly HashSet<nint> jointLimitActors = new();
-    private readonly HashSet<int> jointLimitTouched = new();
-    private int jointLimitLogged;
-    private DateTime jointLimitLoggedAt;
+    private readonly HashSet<nint> actors = new();
+    private readonly HashSet<int> touched = new();
+    private int logged;
+    private DateTime loggedAt;
 
     /// <summary>The bone update, after all the arms are posed: each one we posed held inside its joints' ranges.</summary>
-    private unsafe void ApplyJointLimits() {
-        jointLimitActors.Clear();
-        foreach(var a in Followed) jointLimitActors.Add(a);
-        scene.AddCarriedTo(jointLimitActors);
-        scene.AddCarriersTo(jointLimitActors);
-        foreach(var a in scene.Posed.Who) jointLimitActors.Add(a);
-        if(SelfActor() is { } me) jointLimitActors.Add(me.Address);
-        foreach(var actor in jointLimitActors) {
+    internal void Apply() {
+        actors.Clear();
+        foreach(var a in Followed) actors.Add(a);
+        scene.AddCarriedTo(actors);
+        scene.AddCarriersTo(actors);
+        foreach(var a in scene.Posed.Who) actors.Add(a);
+        if(SelfActor() is { } me) actors.Add(me.Address);
+        foreach(var actor in actors) {
             if(actor == 0 || !ObjectAlive(actor)) continue;
             // (and what Customize+ & co do is measured against the arms as held back - else that's taken for theirs, and undone)
-            try { if(JointLimitsOne(actor) && Follows(actor)) RecordPre(actor); }
+            try { if(HoldBack(actor) && Follows(actor)) RecordPre(actor); }
             catch(Exception ex) { Log.Warning($"[limits] {ex}"); }
         }
     }
 
-    private unsafe bool JointLimitsOne(nint actor) {
-        var held = false;
+    /// <summary>One's arms. True: one of them was turned too far.</summary>
+    private unsafe bool HoldBack(nint actor) {
+        var any = false;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return false;
         var hand = HandBody(actor);
         var other = BodyFor(actor);
         var parents = pose->Skeleton->ParentIndices;
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);
-        // (in this order: the collarbone first, the hand last - each from where its parent's been left)
-        foreach(var (name, limit) in JointLimitTable) {
+        foreach(var (name, limit) in held) {
             var index = BoneIndex(hand, pose, name);
             if(index < 0 || index >= count) continue;
             int parent = parents[index];
@@ -102,22 +74,19 @@ public sealed partial class Plugin {
             var upTurn = Quaternion.Normalize(new Quaternion(up->Rotation.X, up->Rotation.Y, up->Rotation.Z, up->Rotation.W));
             var r = pose->Skeleton->ReferencePose[index].Rotation;
             var rest = Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W));
-            // (split as measured: the twist round X, the bend left over)
-            var vec = Ape.Posing.JointLimits.Angles(rest, Quaternion.Inverse(upTurn) * turn);
-            static float Inside(float angle, JointRange range) => Math.Clamp(angle, range.Lo - JointLimitRoom, range.Hi + JointLimitRoom);
-            var inside = new Vector3(Inside(vec.X, limit.Twist), Inside(vec.Y, limit.SwingY), Inside(vec.Z, limit.SwingZ));
-            if(!float.IsFinite(inside.X + inside.Y + inside.Z) || Vector3.DistanceSquared(inside, vec) < 0.01f) continue;
-            held = true;
-            // (back to the edge: the bend, then the twist - round its own joint, what hangs on it along)
-            var want = Quaternion.Normalize(upTurn * Ape.Posing.JointLimits.FromAngles(rest, inside));
+            var local = Quaternion.Inverse(upTurn) * turn;
+            if(!JointLimits.ClampLocal(rest, local, limit, Room, out var kept)) continue;
+            any = true;
+            // (back to the edge, round its own joint, what hangs on it along)
+            var want = Quaternion.Normalize(upTurn * kept);
             var by = Quaternion.Normalize(want * Quaternion.Inverse(turn));
             if(!float.IsFinite(by.W + by.X + by.Y + by.Z)) continue;
             var at = ToVector(bone->Translation);
             // (what's been written on these bones noted as it is now - so it isn't taken for new animation next frame)
             var before = new Dictionary<int, hkQsTransformf>();
             foreach(var i in Subtree(hand, pose, index)) { var b = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate); if(b != null) before[i] = *b; }
-            jointLimitTouched.Clear();
-            RotateSubtree(hand, pose, index, at, by, jointLimitTouched);
+            touched.Clear();
+            RotateSubtree(hand, pose, index, at, by, touched);
             foreach(var (i, was) in before) {
                 var b = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
                 if(b == null) continue;
@@ -127,12 +96,14 @@ public sealed partial class Plugin {
             }
             if(LoggingOn) {
                 var now = DateTime.UtcNow;
-                if((now - jointLimitLoggedAt).TotalSeconds > 1) { jointLimitLoggedAt = now; jointLimitLogged = 0; }
-                if(jointLimitLogged++ < 6)
+                if((now - loggedAt).TotalSeconds > 1) { loggedAt = now; logged = 0; }
+                if(logged++ < 6) {
+                    var (vec, inside) = (JointLimits.Angles(rest, local), JointLimits.Angles(rest, kept));
                     Log.Trace("limits", $"{(SelfActor() is { } self && self.Address == actor ? "you" : "them")}: {name} held back from twist {vec.X:0} bend <{vec.Y:0}, {vec.Z:0}> to twist {inside.X:0} bend <{inside.Y:0}, {inside.Z:0}> degrees");
+                }
             }
         }
-        return held;
+        return any;
 
         static void Renote(Body body, int i, hkQsTransformf was, hkQsTransformf now) {
             if(body.Last.TryGetValue(i, out var w) && w.Valid && Same(was, w.Result)) body.Last[i] = w with { Result = now };

@@ -13,7 +13,7 @@ public sealed partial class Plugin {
     /// <summary>Whether something may be thrown at them.</summary>
     private bool RpMayHit(IGameObject obj) {
         if(obj is not ICharacter || IsMinion(obj.Address) || companions.HiddenForClone(obj.Address) || !ObjectAlive(obj.Address) || RpFighting) return false;
-        if(obj is IPlayerCharacter && !IsPair(obj.Address) && !StrangersTest && !ownActors.IsLocal(obj.Address)) return false;
+        if(obj is IPlayerCharacter && !pairRoster.IsPair(obj.Address) && !StrangersTest && !ownActors.IsLocal(obj.Address)) return false;
         return !consents.TouchRefused(obj.Address);
     }
 

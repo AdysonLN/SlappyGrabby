@@ -4,8 +4,8 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-internal sealed class GrabCircles(Settings config, Companions companions, LooseChains looseChains, Func<Nearby> NearYou, Func<nint, bool> MayPickPlayer,
-    Func<nint, bool> HairRefused, Action<nint, Body> DropUnusedGrabBody) {
+internal sealed class GrabCircles(Settings config, Companions companions, LooseChains looseChains, Holds holds, Func<Nearby> NearYou, Func<nint, bool> MayPickPlayer,
+    Func<nint, bool> HairRefused, Func<nint> pressed) {
     // a body on the bind pose of the example character: hip to knee is 0.356 m
     private const float ThighLength = 0.356f;
 
@@ -224,6 +224,16 @@ internal sealed class GrabCircles(Settings config, Companions companions, LooseC
                    MeasuredBall(actor, zone, out var itsBall, out var itsFront)) { asMeasured = itsBall; centre = itsFront; }
                 AddCircle(z, zone, centre, outward, spin, slapWay, ball: asMeasured);
             }
-        } finally { DropUnusedGrabBody(actor, body); }
+        } finally { DropUnused(actor, body); }
+    }
+
+    private void DropUnused(nint actor, Body body) {
+        // nothing touched it: don't keep it - unless it's still in use: Customize+ measured on it (your own, while
+        // your hands hold someone else - dropped, its measuring was lost every frame the key was held, and your
+        // profile's arm turns came back)
+        foreach(var spring in body.Springs) if(spring != null) return;
+        var hands = holds.ActingNow.Hands;
+        if(pressed() != actor && hands[0]?.Actor != actor && hands[1]?.Actor != actor && !holds.ByPair(actor) &&
+            !Follows(actor) && body.Pre == null) bodies.Remove(actor);
     }
 }

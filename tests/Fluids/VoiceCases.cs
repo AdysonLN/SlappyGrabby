@@ -154,7 +154,7 @@ internal static class VoiceCases {
         // ---- counted
         foreach(var stat in new[] { "StatImpactsGiven", "StatImpactsTaken" }) h[stat] = 0;
         int Count(string stat) => (int)Headless.Field(h.Settings.GetType(), stat)!.GetValue(h.Settings)!;
-        h.Call("WriteCounts", true);
+        h.Call("statCounts.Write", true);
         Asks.CountImpact(who.Pal, who.Pal);
         Check("an impact between others: not yours", Count("StatImpactsGiven") + Count("StatImpactsTaken") == 0 && !Asks.Waiting);
         Asks.CountImpact(who.Me, who.Pal);
@@ -164,7 +164,7 @@ internal static class VoiceCases {
         h["StatsOn"] = false;
         Asks.CountImpact(who.Me, who.Pal);
         Check("...not with the statistics off", Count("StatImpactsGiven") == 1);
-        h.Call("WriteCounts", true);
+        h.Call("statCounts.Write", true);
         Check("...written: nothing waits", !Asks.Waiting);
 
         // ---- voices
