@@ -578,8 +578,8 @@ internal sealed partial class SkinLanding {
     /// D6: a hand lands on the skin's surface - on a triangle, at its corners' weights: the spot clicked (the hold's hit),
     /// else the clicked skin point's own surface vertex (a pair's click, the group grab's mirrored hand...), else the surface
     /// nearest <paramref name="spot"/> (SurfaceClosest). Which way it faces: SurfaceMesh.LandingSign - a closed piece (the
-    /// body) its outside, whatever side was clicked; a sheet the side clicked, else the side toward
-    /// <paramref name="shoulder"/> (the arm's, in their model space as <paramref name="spot"/> is). The skin round it, for the
+    /// body) its outside, whatever side was clicked; a sheet (lined shorts) the side away from the body, else the side
+    /// clicked, else the side toward <paramref name="shoulder"/> (the arm's, in their model space as <paramref name="spot"/> is). The skin round it, for the
     /// palm and fingers: walked along the surface from there (never the far side of a thin part, nor a lining), thinned
     /// evenly - on your own body, never onto the touching arm's own skin. False when the surface can't serve: AnchorHand then.
     /// A resting hand lands on any body skin (no kind too: the shoulder cap); a part's (breasts, butt with the thighs,
