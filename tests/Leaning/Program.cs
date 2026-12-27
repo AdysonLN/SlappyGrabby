@@ -61,6 +61,7 @@ internal static partial class Program {
         KissWhileHolding();
         LickSway();
         Wheel();
+        WheelFromReach();
         var was = File.ReadAllLines(file);
         for(var i = 0; i < Math.Min(was.Length, said.Count); i++)
             Check(said[i].Split(" | ")[0], Near(Compare(i, was[i]), Compare(i, said[i])), $"{said[i]}, and was {was[i]}");
@@ -229,6 +230,46 @@ internal static partial class Program {
         Check("sat back, folded and risen on the knees", MathF.Abs(sit - .279f) < .002f && bow < -.95f && risen > .53f, $"{sit}, {folded} at {bow}, {risen}");
         var up = Height(0, 60);
         Check("letting go leaves the legs standing", MathF.Abs(up - .95f) < .001f && h.Call("scene.Stances.Of", Me.Address) == null, N(up));
+    }
+
+    private static unsafe void WheelFromReach() {
+        string[] watch = ["n_hara", "j_kosi", "j_asi_a_l", "j_asi_a_r", "j_asi_b_l", "j_asi_b_r",
+            "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r"];
+        foreach(var (what, lick, progress) in new[] { ("kiss", false, 1f), ("lick", true, 1f),
+            ("before the knees land", false, .35f), ("after the knees land", true, .65f), ("tiptoe", true, 1f) }) {
+            var two = new Two();
+            var ask = new Ask(lick ? At(0, .8f, .5f) : At(0, .55f, .45f), -Vector3.UnitZ, Lick: lick, Paced: lick);
+            while(two.Frame < 120 && GlideOf(two.Mine).Progress < progress) two.Go(1, t => t.Lean(ask));
+            var down = GlideOf(two.Mine);
+            var last = watch.Select(two.Mine.At).ToArray();
+            Action<Two> next = t => t.Lean(ask);
+            if(what == "tiptoe") {
+                var body = h.Call("HandBody", Me.Address);
+                var pose = Pointer.Box(two.Mine.Pose, typeof(hkaPose*));
+                var hands = (Array)h.Get(Headless.OwnHands)!;
+                h["GrabCrouchOn"] = true;
+                hands.SetValue(Headless.New("HandHold", ("Actor", Pal.Address), ("Zone", -1), ("SurfaceWorld", At(0, 2f, .15f))), 0);
+                next = _ => h.Call("stances.HandsLegs", Me.Address, body, pose, hands, Here, Quaternion.Identity, Vector3.One);
+            } else h.Call("crouching.Turn", -1f);
+            var level = (float)h.Call("crouching.Level", Me.Address)!;
+            var worst = 0f;
+            var where = "";
+            two.Go(160, t => {
+                next(t);
+                for(var i = 0; i < watch.Length; i++) {
+                    var now = t.Mine.At(watch[i]);
+                    var step = Vector3.Distance(last[i], now);
+                    if(step > worst || !float.IsFinite(step)) { worst = step; where = $"{watch[i]} frame {t.Frame}"; }
+                    last[i] = now;
+                }
+            });
+            var height = two.Mine.At("n_hara").Y - Here.Y;
+            var there = what == "tiptoe" ? height > .99f : level > 1f ? StanceValue(Me.Address, "Transfer") == 1f :
+                level > 0f && MathF.Abs(height - (.95f - level * .55f)) < .002f;
+            Check($"taking over a reach, {what}", down.Posture.Sit.HasValue && down.Progress >= progress &&
+                worst <= .04f && GlideOf(two.Mine).Progress == 0 && there,
+                $"{down.Posture} to {level}, hips at {height}, {worst * 1000:F1} mm at {where}");
+        }
     }
 
     private static void KeepKneeling() {
