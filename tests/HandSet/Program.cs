@@ -283,13 +283,13 @@ internal static unsafe class Program {
                 h["lastDt"] = h["lastDtReal"] = 1 / 60f;
                 var phase = frame * speed * Math.Tau / 3600;
                 Headless.Set(hold, "StrokePhase", phase);
-                landed = (bool)h.Call("PatLanded", (people[1].Address, people[0].Address, 0), phase)!;
+                landed = (bool)h.Call("patHands.PatLanded", (people[1].Address, people[0].Address, 0), phase)!;
                 h["inBoneUpdate"] = true;
                 h.Call("handPoser.ApplyHandSet", people[0].Address, set, local, new List<nint>(), false, false, false);
                 h["inBoneUpdate"] = false;
             }
             object?[] goal = [hold, wrist, Vector3.UnitZ, Vector3.UnitY, Point("j_ude_a_l"), 1f, null, null, null];
-            h.Call("PatHandPose", goal);
+            h.Call("patHands.PatHandPose", goal);
             var (hand, middle) = (Point("j_te_l"), Point("j_naka_a_l"));
             var miss = Vector3.Distance(Vector3.Lerp(hand, middle, .6f), (Vector3)goal[6]!);
             var aim = Vector3.Dot(Vector3.Normalize(middle - hand), (Vector3)goal[8]!);

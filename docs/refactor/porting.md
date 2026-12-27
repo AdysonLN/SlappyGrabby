@@ -223,6 +223,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | DPS | `DpsSession`, `PosedDps`, `DpsCommands`, `DpsFrame` (`Dps.cs`); `DpsPick`, `DpsSync`, `DpsRates`; the windows: `DpsWindow`, `DpsConfigWindow` (`DpsWindows.cs`), `BodyView` |
 | Shafts | `Shafts` (`PenisSoft.cs`), `PenisModes`, `ShaftTips`, `ShaftTipPick`, `MeasuredTips`, `PatHands` |
 | Notes of modes, count of pairs | `StatusNotes`, `ServerInfoBar` |
+| Signs | `Signs` (`HandSigns.cs`, `CharacterSigns.cs`, `SocialSigns.cs`, `SignFaces.cs`), `SignSelection`, `SignsWindow` |
 | Leading, leashes, balloons | `Leading` (`LeadWalk.cs`, `HandHolding.cs`, `LeadSwap.cs`, `Watchers.cs`, `MountRelease.cs`, `PairBreak.cs`), `LedAnimation`, `PairHolds`; `Leashes`, `LeashCommands`, `LeashYanks`, `LeashReach`, `Balloons` (`Leash.cs`, `LeashGPose.cs`, `LeashWindow.cs`, `Balloon.cs`) |
 | Honorific's page | `HonorificPage` |
 
@@ -423,6 +424,8 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `myDps`, `DpsHoleWorld(...)`, `DpsHoleFor(...)` | `dps`: `With`, `Has`, `Count`; `holeSpots`: `World`, `For` | `ae43bfa8`, `633dd928` |
 | `PenisModeOf(who)`, `softStates` | `penisModes.PenisModeOf(who)`; `shafts` is asked for what was drawn | `3a904b3f`, `07002b6e` |
 | `Plugin.inBoneUpdate` | `Skeletons.inBoneUpdate` | `3a904b3f` |
+| `characterSign`, `mySign` | `signSelection`: `Mine`, `Raise`, `PickSign`, `PhoneSign` | `40e65e71`, `16778cb8` |
+| `signWeight.ContainsKey(who)`, `signArms` | `signs.InSign(who, side)`, `HasSignArm(who, side)` | `40e65e71`, `16778cb8` |
 | `led.ContainsKey(who)`, `led[who]` | `leading.IsLed(who)`, `Leads(who)`, `SpotOf(who)`; to change: `YankStep`, `TurnLedTo`, `ForgetLed` | `f0222efa`, `45ba26fa` |
 | `leashLines`, `leashCarry` | `leashes`: `Snapshot()`, `Count`, `Carrying`, `PutAway`, `TakeOff` | `3ad82ee0`, `7615ed6b` |
 | `KeptFluid.Needs`' five functions, `RemotePlayer.Liquids.KeptIn` | `KeptFluid`'s events; inside `KeptFluidSync` | `922e06fc`, `a9e9055f` |
