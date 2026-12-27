@@ -350,7 +350,7 @@ public sealed partial class Plugin {
             if(hand == 2 && lips == null || hand == 3 && worn == null) hand = 1;
             RpItem? InIt() => hand == 3 ? p.heldThings.RpWorn(me.Address) : hand == 2 ? p.propDoings.RpInMouth(me.Address) : p.props.Has(me.Address, hand);
             var item = InIt();
-            var phoneHand = p.phoneUp ? p.PhoneHandSide : -1;
+            var phoneHand = p.IsOut ? p.PhoneHandSide : -1;
             // (the phone come into the hand picked here: the other one, where what it held is)
             if(phoneHand != phoneWas) {
                 if(phoneHand == hand) { hand = 1 - phoneHand; item = InIt(); }

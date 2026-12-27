@@ -167,7 +167,7 @@ public sealed partial class Plugin {
         if(!config.Enabled || actor == 0) return null;
         WornIdle face;
         if(SelfActor() is { } me && me.Address == actor) {
-            if(phoneUp && heldFaces.Mine != 0) return null;
+            if(IsOut && heldFaces.Mine != 0) return null;
             if(capturedFaces.Running) return null;   // (the game's own face being written down: FaceCapture.cs)
             var c = mainConfig;
             face = new(c.IdleFace, c.IdleFaceStrength, c.IdleFaceTongue, c.IdleFaceDrool,
@@ -201,7 +201,7 @@ public sealed partial class Plugin {
 
     /// <summary>Yours as set (the phone out: always); a pair's as they say; anyone else's: over it, as ever.</summary>
     private bool IdleFaceThroughEmotes(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? phoneUp || mainConfig.IdleFaceInEmotes : phoneCrowd.FaceOf(actor) != null || RemoteFor(actor) is not { } remote || remote.Expression.IdleFaceInEmotes;
+        SelfActor() is { } me && me.Address == actor ? IsOut || mainConfig.IdleFaceInEmotes : phoneCrowd.FaceOf(actor) != null || RemoteFor(actor) is not { } remote || remote.Expression.IdleFaceInEmotes;
 
     /// <summary>Just standing or sitting there - its idle (any of them), a sit - with nothing played on top: an idle's
     /// own look is no expression to give way to.</summary>

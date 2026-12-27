@@ -228,7 +228,7 @@ public sealed partial class Plugin {
     }
 
     private void PhotoCommand() {
-        if(phoneUp) phoneSnap.Take();
+        if(IsOut) phoneSnap.Take();
         else Say("[Slappy & Grabby] take the phone out first: /slappy phone.");
     }
 
@@ -264,14 +264,14 @@ public sealed partial class Plugin {
         }
         if(found == 0) { Say($"[Slappy & Grabby] no face called \"{name}\" - /slappy faces lists them."); return; }
         wornFace.Wear(found);
-        if(phoneUp) phoneFaces.ShowYours();
+        if(IsOut) phoneFaces.ShowYours();
         Save();
         Say($"[Slappy & Grabby] face: {IdleLooks.Value[found].Style.Name}.");
     }
 
     private void SignByName(string name) {
         var key = CommandWords.NameKey(name);
-        if(key is "none" or "off" or "clear" or "stop") { if(phoneUp) phoneFaces.Pick(Gesture.None); else signs.LowerSign(); return; }
+        if(key is "none" or "off" or "clear" or "stop") { if(IsOut) phoneFaces.Pick(Gesture.None); else signs.LowerSign(); return; }
         var actor = SelfActor()?.Address ?? 0;
         var found = Gesture.None;
         for(var i = 1; i < GestureNames.Length; i++) {
@@ -282,7 +282,7 @@ public sealed partial class Plugin {
             if(found == Gesture.None && own.StartsWith(key, StringComparison.Ordinal) && key.Length >= 3) found = kind;
         }
         if(found == Gesture.None) { Say($"[Slappy & Grabby] no sign called \"{name}\" - /slappy signs lists them."); return; }
-        if(phoneUp) {
+        if(IsOut) {
             // (the phone's out: its free hand's - the two-handed ones wait till it's away)
             if(!PhoneGesture(found)) { Say($"[Slappy & Grabby] {GestureNames[(int)found]} takes both hands - put the phone away first."); return; }
             phoneFaces.Pick(found);

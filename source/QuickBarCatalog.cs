@@ -94,7 +94,7 @@ public sealed partial class Plugin {
                 QuickLookAgain();
                 t.Do();
             }) { Tip = tile.Tip, Key = () => MainTiles.TileKeyCombo(this, id), OnTarget = MainTiles.TileOnTarget(id),
-                Other = id == "phone" ? phoneSnap.Take : null, OtherName = id == "phone" ? () => phoneUp && !phoneSnap.Taking ? "Take photo" : null : null };
+                Other = id == "phone" ? phoneSnap.Take : null, OtherName = id == "phone" ? () => IsOut && !phoneSnap.Taking ? "Take photo" : null : null };
         }
     }
 
@@ -257,16 +257,16 @@ public sealed partial class Plugin {
     private QuickAction QuickSign(Gesture kind) =>
         new("sign:" + kind, GestureNames[(int)kind], SignIcon(kind), Look.Violet, Look.VioletLit, () => {
             if(!mainConfig.Enabled) return QuickOff;
-            if(phoneUp && !PhoneGesture(kind)) return new(QuickState.Unavailable, "It takes both hands - put the phone away first.");
+            if(IsOut && !PhoneGesture(kind)) return new(QuickState.Unavailable, "It takes both hands - put the phone away first.");
             return new(QuickSignUp == kind ? QuickState.On : QuickState.Idle);
         }, () => QuickSignPress(kind)) { PressName = () => QuickSignUp == kind ? "Lower hands" : "Make the sign" };
 
     // (the phone out: its free hand's)
-    private Gesture QuickSignUp => (phoneUp ? phoneFaces.Sign : signSelection.Mine).Kind;
+    private Gesture QuickSignUp => (IsOut ? phoneFaces.Sign : signSelection.Mine).Kind;
 
     private void QuickSignPress(Gesture kind) {
         var next = QuickSignUp == kind ? Gesture.None : kind;
-        if(phoneUp) { phoneFaces.Pick(next); return; }
+        if(IsOut) { phoneFaces.Pick(next); return; }
         pairEmotes.Stop();
         if(next != Gesture.Point) signs.CancelPointPick();
         // (moved by hand: kept from one sign to another of its sort, as in their window)
@@ -296,7 +296,7 @@ public sealed partial class Plugin {
     }
 
     // (one of the game's own faces held for the phone: that's what's seen, not yours)
-    private bool QuickFaceHidden => phoneUp && heldFaces.Mine != 0;
+    private bool QuickFaceHidden => IsOut && heldFaces.Mine != 0;
 
     private QuickAction QuickFace(int id, IdleLook look) {
         // (a favourite with the same expression in it: that's what's on, not this)
@@ -305,7 +305,7 @@ public sealed partial class Plugin {
             () => !mainConfig.Enabled ? QuickOff : new(Worn() ? QuickState.On : QuickState.Idle),
             () => {
                 // (combined with another mouth: that goes too, or taking it off would leave half a face)
-                if(Worn()) { if(!phoneUp) mainConfig.IdleFaceMouth = 0; QuickWear(new(0)); }
+                if(Worn()) { if(!IsOut) mainConfig.IdleFaceMouth = 0; QuickWear(new(0)); }
                 else QuickWear(new(id));
             }) { PressName = () => Worn() ? "Take off" : "Wear" };
     }
@@ -326,7 +326,7 @@ public sealed partial class Plugin {
     }
 
     private void QuickWear(FacePick pick) {
-        if(phoneUp) { phoneFaces.Wear(pick); return; }
+        if(IsOut) { phoneFaces.Wear(pick); return; }
         wornFace.Wear(pick);
         Save();
     }

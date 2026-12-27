@@ -57,7 +57,7 @@ public sealed partial class Plugin {
             (me, at, on) => { overlay.Show(OverlayLayer.Surface, new SurfaceWish(SurfaceUv(on), .05f, at, leanLooks, OverlayView())); LeanLookWide(me, at); },
             at => leanLooks = Math.Max(leanLooks, at), LeanOf, (me, side, lean) => leans[(me, side)] = lean, LeanRemember, LeanCan,
             (me, side, arm, lean, spot) => LeanPut(me, side, arm, lean, spot)),
-        new(() => phoneUp, () => PhoneHandSide, HandBusy, () => propsFrame.KeepNone(), RpSmokeOf, item => RpTossIt(item), RpAimThrow, RpTossStep,
+        new(() => IsOut, () => PhoneHandSide, HandBusy, () => propsFrame.KeepNone(), RpSmokeOf, item => RpTossIt(item), RpAimThrow, RpTossStep,
             id => rpSix.One == id, (item, use, target, does) => propSharing.RpUpToThem(item, use, target, does), dt => propSharing.RpSharingStep(dt)));
 
     private PropsFrame MakePropsFrame() => new(props, mainConfig, propModels, looseModels, propFaces, propEffects, drinkColour,
@@ -88,7 +88,7 @@ public sealed partial class Plugin {
 
     /// <summary>Their face is somebody else's to say: a face picked for a phone, one that's captured or shown as an example.</summary>
     private bool RpFaceElsewhere(nint who) => !config.Enabled || who == faces.Demo.Actor ||
-        (SelfActor()?.Address == who ? phoneUp && heldFaces.Mine != 0 || capturedFaces.Running : RemoteFor(who) is { Phone.PhoneUp: true } remote && remote.Expression.Face != 0);
+        (SelfActor()?.Address == who ? IsOut && heldFaces.Mine != 0 || capturedFaces.Running : RemoteFor(who) is { Phone.PhoneUp: true } remote && remote.Expression.Face != 0);
 
     /// <summary>What a swallow asks, and how the neck is written: as the mouth is.</summary>
     private unsafe PropThroats.Others RpThroatOthers => new(openMouths.ThroatBusy, FarFromCamera, PosedBones.PutBack, PosedBones.Write);

@@ -139,7 +139,7 @@ public sealed partial class Plugin {
         if(!lit[near] || !HandleSeen(me.Address, near, PosePart.Elbow)) Circle(at2[near], over >= 0 ? 1 : 0);
         if(over < 0) return false;
         if(overIdle) {
-            PluginTip.Show("Elbow", "The hand stays.", ("Swing", ComboLabel(phoneUp || over == 0 ? config.LeftHandKey : config.RightHandKey) + " + drag"), ("Back to automatic", "Double-click"), ("Both arms", ComboLabel(config.GroupKey)));
+            PluginTip.Show("Elbow", "The hand stays.", ("Swing", ComboLabel(IsOut || over == 0 ? config.LeftHandKey : config.RightHandKey) + " + drag"), ("Back to automatic", "Double-click"), ("Both arms", ComboLabel(config.GroupKey)));
             return false;   // (the other hand may still take the arm)
         }
         if(HoldElbowFree(1 - over)) PluginTip.Show("Elbow", "The hand stays.", ("Swing", "LMB + drag"), ("Back to automatic", "Double-click"), ("Both arms", ComboLabel(config.GroupKey)));

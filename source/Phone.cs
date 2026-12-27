@@ -25,7 +25,8 @@ public sealed partial class Plugin {
     private float MyPhoneMirror => config.PhoneRightHand ? -1f : 1f;   // (+1: as set, in the left hand; -1: mirrored)
     private const float PhoneThick = 0.0095f, PhoneSkinGap = 0.004f;
 
-    private bool phoneUp;
+    private enum PhoneUse { Away, Mine, Remote }
+    private PhoneUse phoneUse;
     private int phoneCam;                         // 0 selfie, 1 back camera, 2 "look at me" (the camera free)
     private int? phoneModeWanted;
     private DateTime phoneCamChangedAt;
@@ -37,21 +38,21 @@ public sealed partial class Plugin {
     private Vector3? phoneCaseDraft;
     private Vector2? phoneBarDrag;   // (the bars being dragged: where they are now)
 
-    internal bool IsOut => phoneUp;
+    internal bool IsOut => phoneUse != PhoneUse.Away;
     internal int Mode => phoneCam;
-    internal bool SelfieUp => phoneUp && phoneCam == 0;
+    internal bool SelfieUp => IsOut && phoneCam == 0;
 
     internal PhonePose MyPhonePose => phoneCam switch {
         0 => config.PhoneSelfie, 1 => config.PhoneBack,
         _ => PhoneForRemote ? config.PhoneRemote : PhoneFilming ? config.PhoneBack : MeFromSelfie ? config.PhoneSeen : config.PhoneMe
     };
     /// <summary>Out for the toy remote (RemoteToy.cs): held as you'd use it - its own hold, not "Me" (nor a selfie's).</summary>
-    private bool PhoneForRemote => phoneCam == 2 && toyRemote.PhoneOut;
+    private bool PhoneForRemote => phoneCam == 2 && phoneUse == PhoneUse.Remote;
     // "Me" after a selfie: the phone left where it last was in the selfie - what pairs see (it's sent to them) - not
     // the "Me" spot. (Till you've taken one since the phone came out: the "Me" spot)
     private Vector3? lastSelfieOffset;
     private Vector3? myPhoneFaces;   // (the way your selfie phone's screen faces - as the camera's turned; your body's frame)
-    private bool MeFromSelfie => phoneCam == 2 && lastSelfieOffset != null && !phoneBackKept && !toyRemote.PhoneOut;
+    private bool MeFromSelfie => phoneCam == 2 && lastSelfieOffset != null && !phoneBackKept && !PhoneForRemote;
     /// <summary>"Others see": the phone moved from where the selfie has it (in the body's frame - side mirrored in the right hand).</summary>
     /// <summary>"Others see": the selfie's spot brought in / out from your face as its arm's stretched against Selfie's, then moved.</summary>
     private Vector3 SeenSpot(Vector3 selfieSpot) {
@@ -76,7 +77,7 @@ public sealed partial class Plugin {
 
     /// <summary>/slappy phone: the phone out (selfie) - or put away.</summary>
     internal void PhoneCommand() {
-        if(phoneUp) { PutPhoneAway(); return; }
+        if(IsOut) { PutPhoneAway(); return; }
         if(Objects.LocalPlayer == null) return;
         if(leashes.Carrying) leashCommands.ToggleLeash(null);   // (both hands were on the carried leash)
         // (into the hand that's free: one hand holding someone - the other one; both - either, and that one lets go)
@@ -88,14 +89,18 @@ public sealed partial class Plugin {
         Log.Information("[phone] out");
     }
 
-    private bool TakeOut(bool forRemote) {
-        if(forRemote && (phoneUp || leashes.Carrying)) return false;
+    private void TakeOut(bool forRemote) {
+        if(forRemote && (IsOut || leashes.Carrying)) return;
         propDoings.PhoneMakeRoom();   // (your props: RpPhone.cs)
         if(!forRemote) FreePhoneHand();
-        phoneUp = true;
+        phoneUse = forRemote ? PhoneUse.Remote : PhoneUse.Mine;
         phoneCam = forRemote ? 2 : 0;
         wornFace.KeepForPhone();
-        return true;
+    }
+
+    // You may have put it away and taken it out again since the remote started.
+    private void PutRemotePhoneAway() {
+        if(phoneUse == PhoneUse.Remote) PutPhoneAway();
     }
 
     // ---- the phone's hand and the hands that hold: 0 left, 1 right
@@ -119,11 +124,11 @@ public sealed partial class Plugin {
     }
 
     internal void PutPhoneAway() {
-        if(!phoneUp) return;
+        if(!IsOut) return;
         EndSignDrag();
         if(selfieStickDirty) { selfieStickDirty = false; Save(); }
         phoneFaces.Forget();
-        phoneUp = false;
+        phoneUse = PhoneUse.Away;
         phoneMouse.KeepRight(false);
         phoneCollision.Off();
         wornFace.PutBack();
@@ -209,7 +214,7 @@ public sealed partial class Plugin {
     // The buttons run after the camera. Keep the arm out of the shot until the view changes too.
     private void WishMode(int mode) => phoneModeWanted = mode;
     private int WantedPhoneMode => phoneModeWanted ?? phoneCam;
-    private bool HidePhoneHand => phoneUp && phoneCam is 0 or 1 && phoneCamera.OnPhone && config.PhoneHideHand;
+    private bool HidePhoneHand => IsOut && phoneCam is 0 or 1 && phoneCamera.OnPhone && config.PhoneHideHand;
 
     private void ApplyPhoneMode() {
         var mode = WantedPhoneMode;
@@ -227,17 +232,17 @@ public sealed partial class Plugin {
 
     /// <summary>Every frame (UI): the camera held as the phone's, where the phone is, you turned to it.</summary>
     private unsafe void UpdatePhone() {
-        var selfie = phoneUp && WantedPhoneMode == 0;
+        var selfie = IsOut && WantedPhoneMode == 0;
         phoneMouse.KeepRight(selfie && !signGizmoBusy);   // (a sign's handle under the mouse: the right button's its own)
         phoneShape.ScreenIs(ImGui.GetIO().DisplaySize);
         // (and a right click there swaps the phone's hand - not over the plugin's own windows, nor with the grab keys
         // held: that's a grab with your right hand)
         var rightClicks = phoneMouse.TakeRightClicks();
-        if(phoneUp) FreePhoneHand();   // (nothing's held in the hand the phone's in)
+        if(IsOut) FreePhoneHand();   // (nothing's held in the hand the phone's in)
         if(rightClicks > 0 && selfie && PhoneHandCanSwap && !signGizmoBusy && !selfieAiming && !ImGui.GetIO().WantCaptureMouse && !keys.Down(config.Key) && !keys.Down(config.GroupKey)) propDoings.SwapPhoneHand();
-        if(phoneUp && (Objects.LocalPlayer == null || BetweenAreas || Client.IsGPosing)) PutPhoneAway();
-        phoneCollision.Set(phoneUp);   // (nothing in the camera's way while the phone's out - PhoneCollision.cs)
-        if(!phoneUp) { GiveCameraBack(); phoneLight.Off(); return; }
+        if(IsOut && (Objects.LocalPlayer == null || BetweenAreas || Client.IsGPosing)) PutPhoneAway();
+        phoneCollision.Set(IsOut);   // (nothing in the camera's way while the phone's out - PhoneCollision.cs)
+        if(!IsOut) { GiveCameraBack(); phoneLight.Off(); return; }
         phoneCamera.On();
         var self = Objects.LocalPlayer!;
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0.001f, 0.1f);
@@ -541,7 +546,7 @@ public sealed partial class Plugin {
 
     /// <summary>Added to your state: your phone out, where it is (from your head), its look.</summary>
     private string PhoneState() {
-        if(!phoneUp) return string.Empty;
+        if(!IsOut) return string.Empty;
         // After a selfie, Me keeps the last pose shown to pairs.
         var selfie = phoneCam == 0 && myArmKnown && float.IsFinite(myLiveOffset.X);
         // (from a selfie: held as "Others see" sets it - your own selfie screen keeps Selfie's)
@@ -653,7 +658,7 @@ public sealed partial class Plugin {
         phonePlaced.Clear();
         stickEnds.Clear();
         phonesWanted.Clear();
-        if(SelfActor() is { } self && phoneUp) phonesWanted.Add((self.Address, phoneOffset, PhoneLook, phoneCam == 2));
+        if(SelfActor() is { } self && IsOut) phonesWanted.Add((self.Address, phoneOffset, PhoneLook, phoneCam == 2));
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && remote.Phone.PhoneUp && ObjectAlive(remote.Owner)) {
                 // (played back between the spots they say, all of it together - PhoneGlide.cs)
@@ -1549,7 +1554,7 @@ public sealed partial class Plugin {
 
     /// <summary>Mask the selected frame beneath the controls. Keep the crop when hiding the UI.</summary>
     private void DrawPhoneShot(bool lines) {
-        if(!phoneUp || phoneCam is not (0 or 1)) return;
+        if(!IsOut || phoneCam is not (0 or 1)) return;
         var viewport = ImGui.GetMainViewport();
         var draw = ImGui.GetBackgroundDrawList();
         var size = viewport.Size;
@@ -1571,7 +1576,7 @@ public sealed partial class Plugin {
 
     /// <summary>Space is the phone's: a photo as it's held.</summary>
     private bool PhotoKeyOurs() {
-        if(!phoneUp || !config.Enabled || keys.Typing || keys.Capturing != 0 || fight.Active || !GameInFront() || ModsDown() != 0) return false;
+        if(!IsOut || !config.Enabled || keys.Typing || keys.Capturing != 0 || fight.Active || !GameInFront() || ModsDown() != 0) return false;
         if(keys.Binds(PhotoKey.Space)) return false;   // (a key of yours already)
         return true;
     }
@@ -1584,9 +1589,9 @@ public sealed partial class Plugin {
         phoneSnap.Step();
         // (the game's UI hidden: the phone's hidden with it - its bar, the grid's lines, the guides; the black round the
         // shot, the text on it and the heads-up stay)
-        if(GameGui.GameUiHidden) { phoneCaption.End(); DrawPhoneShot(false); if(phoneUp) { phoneCaption.Draw(PhoneShotOnScreen(), true, UiScale); phoneSnap.DrawFlash(); } return; }
-        if(phoneUp || devWindow.IsOpen) DrawPhoneGuides();
-        if(!phoneUp) return;
+        if(GameGui.GameUiHidden) { phoneCaption.End(); DrawPhoneShot(false); if(IsOut) { phoneCaption.Draw(PhoneShotOnScreen(), true, UiScale); phoneSnap.DrawFlash(); } return; }
+        if(IsOut || devWindow.IsOpen) DrawPhoneGuides();
+        if(!IsOut) return;
         DrawPhoneShot(true);
         phoneCaption.Draw(PhoneShotOnScreen(), false, UiScale);
         phoneSnap.DrawFlash();

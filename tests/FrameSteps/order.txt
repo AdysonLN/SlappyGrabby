@@ -43,7 +43,7 @@ Bones | hands | ApplyHands
 Bones | trace: hands | () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }
 Bones | leash | () => leashRopes.ApplyLeashes(held, crotchPicked)
 Bones | phones | () => ApplyPhones(held)
-Bones | crowd | () => crowdLooks.Apply(phoneUp)
+Bones | crowd | () => crowdLooks.Apply(IsOut)
 Bones | hands after phones | HandsAfterPhones
 Bones | signs | signs.ApplySigns
 Bones | stand-ins unheld | () => standIns.HideUnheld(held)
@@ -204,10 +204,10 @@ UiOn | sounds | soundPlayer.Tick
 UiOn | leash actors | UpdateStandIns
 UiOn | render order | () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)
 UiOn | soft spacing profile | shafts.SoftProfileUpdate
-UiOn | held faces | () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)
+UiOn | held faces | () => heldFaces.Apply(IsOut || faceCaptureWindow.IsOpen)
 UiOn | test copy kept | copyForTests.Update
 UiOn | actors kept | UpdateActors
-UiOn | phone crowd | () => phoneCrowd.Find(phoneUp)
+UiOn | phone crowd | () => phoneCrowd.Find(IsOut)
 UiOn | scene align | () => sceneAligns.Update(TimingIsTheirs)
 UiOn | standard movement | StandardMovementTick
 UiOn | phone | UpdatePhone

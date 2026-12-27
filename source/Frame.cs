@@ -170,7 +170,7 @@ public sealed partial class Plugin {
                 new("trace: hands", () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }),
                 new("leash", () => leashRopes.ApplyLeashes(held, crotchPicked)),
                 new("phones", () => ApplyPhones(held)),
-                new("crowd", () => crowdLooks.Apply(phoneUp)),
+                new("crowd", () => crowdLooks.Apply(IsOut)),
                 new("hands after phones", HandsAfterPhones),
                 new("signs", signs.ApplySigns),                    // (after the phones: face contacts need the final head turn toward the lens)
                 new("stand-ins unheld", () => standIns.HideUnheld(held)),
@@ -351,10 +351,10 @@ public sealed partial class Plugin {
                 new("leash actors", UpdateStandIns),
                 new("render order", () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)),
                 new("soft spacing profile", shafts.SoftProfileUpdate),
-                new("held faces", () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)),               // (the face poses held - yours and pairs')
+                new("held faces", () => heldFaces.Apply(IsOut || faceCaptureWindow.IsOpen)),               // (the face poses held - yours and pairs')
                 new("test copy kept", copyForTests.Update),
                 new("actors kept", UpdateActors),
-                new("phone crowd", () => phoneCrowd.Find(phoneUp)),
+                new("phone crowd", () => phoneCrowd.Find(IsOut)),
                 new("scene align", () => sceneAligns.Update(TimingIsTheirs)),        // (the actors of your own - Actors.cs)
                 new("standard movement", StandardMovementTick),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
                 new("phone", UpdatePhone),
@@ -522,7 +522,7 @@ public sealed partial class Plugin {
         // (every window with the keybinds in it closed while it waited for a key: not waiting any more - or no key of ours
         // works. The options window (/slappy settings) and the introduction show them too, without the main window up)
         // (nor with one set where there's no window: the phone bar's aim key, the climax heart's right-click popup)
-        var setElsewhere = keys.Capturing == 18 ? phoneUp && !GameGui.GameUiHidden
+        var setElsewhere = keys.Capturing == 18 ? IsOut && !GameGui.GameUiHidden
             : keys.Capturing is >= 19 and <= 21 && hearts.BindingOpen;
         if(keys.Capturing != 0 && !setElsewhere && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) keys.Cancel();
         UseMoreArmExamples(config.MoreArmExamples);

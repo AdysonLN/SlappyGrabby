@@ -353,7 +353,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         phoneShape = new PhoneShape(mainConfig);
         phoneCaption = new PhoneCaption(mainConfig, Save);
         phoneLight = new PhoneLight(mainConfig, ownObjects);
-        phoneSnap = new PhoneSnap(() => phoneUp, PhoneShotOnScreen, phoneCaption, soundPlayer);
+        phoneSnap = new PhoneSnap(() => IsOut, PhoneShotOnScreen, phoneCaption, soundPlayer);
         photoKey = new PhotoKey(PhotoKeyOurs, PhotoKeyMayKeep, phoneSnap.Ask);
         unsafe { copyForTests = new TestCopy(ownObjects, ObjectAt, new((copy, source) => ApplyLook(copy, LookOf(source)), companions.LinkCopy), () => fight!.SparringStillThere()); }
         phoneCrowd = new PhoneCrowd(mainConfig, IsStandIn);
@@ -472,7 +472,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         fightWindow = new FightWindow(fight, consents, mainConfig, Save, NameOf);
         animationSync = new AnimationSync(mainConfig, pairRoster.Peers, remotes, new() {
             Uid = () => pairRoster.Uid, Authorized = pairRoster.OwnerOf, NameOf = NameOf, AutoPref = pairList.AutoPrefForUid, MakeAutoPref = pairList.AutoPrefMakeForUid,
-            Fighting = () => fight.Active, PhoneUp = () => phoneUp, Ask = consents.ConsentPrompt, Save = Save
+            Fighting = () => fight.Active, PhoneUp = () => IsOut, Ask = consents.ConsentPrompt, Save = Save
         }, lineUps, dpsSpeeds, new(() => TimingIsTheirs, PoseTimedByIpc, actor => dpsPoseByIpc.Count > 0 && PosedByIpc(actor), held => sequence!.SequenceReleaseTimed(held, posedDps!.All)));
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
         posedDps = new PosedDps(holeSpots, actorSettings, sceneAligns, animationSync, dpsPoseKinds, () => TimingIsTheirs,
@@ -483,7 +483,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         toyRemote = new ToyRemote(mainConfig, scene, copyForTests, companions, holds, testToy, holeSpots, measuredSpots, breastShape, names, remotes, byIdent,
             new(RemoteFor, IdentOf, NameOf, PairUidHere),
             new(consents.RemoteToyAccepted, consents.RemoteToyEndFor, consents.ExpireRemoteToyDenials, consents.ClearRemoteToyConsent, consents.RemoteToyRequest),
-            new(() => IsOut, () => TakeOut(forRemote: true), PutPhoneAway, PhoneSideOf),
+            new(() => IsOut, () => TakeOut(forRemote: true), PutRemotePhoneAway, PhoneSideOf),
             new(TargetFor, SkinTarget, (target, side, vertex) => TryStartHands(target, null, side, vertex)), () => NoFollowHere, Save);
         toysOnBodies = MakeToysOnBodies();
         surfaceLook = new SurfaceLook(overlay, picture, GhostHostReady, RpSpotUnder, IsStandIn);
@@ -515,7 +515,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             AddLegMeasures = stances.AddLegMeasures, MeasureLegs = stances.MeasureLegs, PreviewMeasures = PreviewMeasures,
         });
         toyPosing = new ToyPosing(scene, handPoser, placedHands, holeSpots, testToy, propModels, jiggles, openMouths, openHoles, toysOnBodies, new() {
-            Settings = () => config, RemoteFor = RemoteFor, PhoneUp = () => phoneUp, PhoneSideOf = PhoneSideOf,
+            Settings = () => config, RemoteFor = RemoteFor, PhoneUp = () => IsOut, PhoneSideOf = PhoneSideOf,
             FromProp = (who, side) => propHands!.RpHandForToy(who, side), PropWeight = (who, side) => propHands!.RpArmWeight(who, side), ShowStandIn = ShowStandIn,
             StartAfterHands = StartAfterHands, RememberAfterHands = RememberAfterHands, RpClock = () => RpClock,
             Fingered = Fingered, PenisModeOf = penisModes.PenisModeOf, PenisZone = PenisZone,
@@ -664,7 +664,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         honorificTitle = new HonorificTitle(mainConfig, () => PluginHere(Honorific).State == PluginState.Running, () => SelfLalafell);
         windows.AddWindow(rpWindow = new RpPropsWindow(this));
         QuickBarStart();
-        faceCaptureWindow = new FaceCaptureWindow(capturedFaces, heldFaces, () => phoneUp);
+        faceCaptureWindow = new FaceCaptureWindow(capturedFaces, heldFaces, () => IsOut);
         windows.AddWindow(faceCaptureWindow);
         handDemoWindow = new HandDemoWindow(this);
         windows.AddWindow(handDemoWindow);

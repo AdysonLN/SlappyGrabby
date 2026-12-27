@@ -37,7 +37,7 @@ public sealed partial class Plugin {
     private SignEditData? SignEditOf(nint actor, SignArm arm) {
         if(arm.Choice.Duo != null) return null;
         if(SelfActor() is { } me && me.Address == actor)
-            return SignEditRead(MySignEdit(arm.Choice.Kind, arm.Side, phoneUp));
+            return SignEditRead(MySignEdit(arm.Choice.Kind, arm.Side, IsOut));
         if(phoneCrowd.Of(actor) is { } one && one.Sign.Kind == arm.Choice.Kind) {
             arm.BeginEdit(inShot: true);   // (someone in your shot: as you've moved it - eased out of as it's lowered, below)
             return arm.ShowEdit(CrowdEdit(one, arm.Choice.Kind, arm.Side));
@@ -74,7 +74,7 @@ public sealed partial class Plugin {
         signEditDirty = true;
 
         void Store(int s, SignEditData d) =>
-            config.SignEdits[SignEditKey(kind, s, phoneUp)] = SignEditKept(d);
+            config.SignEdits[SignEditKey(kind, s, IsOut)] = SignEditKept(d);
     }
 
     /// <summary>Someone in your shot: where you've put that hand of theirs, else where the sign has it.</summary>
@@ -103,7 +103,7 @@ public sealed partial class Plugin {
         return SignEditText(Said(0), Said(1));
 
         SignEditData? Said(int side) {
-            if((sign.ActiveSides & (1 << side)) == 0 || SignEditRead(MySignEdit(sign.Kind, side, phoneUp)) is not { } e) return null;
+            if((sign.ActiveSides & (1 << side)) == 0 || SignEditRead(MySignEdit(sign.Kind, side, IsOut)) is not { } e) return null;
             // (where it really is: a pair with an older plugin puts it there as said)
             if(SelfActor() is { } me && signs.ArmForEdit(me.Address, side, sign.Kind) is { } arm) {
                 e = e with { Move = arm.Placed.Taken(e.Move) };
@@ -123,12 +123,12 @@ public sealed partial class Plugin {
     /// <summary>(Each frame, before the clicks are looked at) the handles on your raised sign hands - and the drags on them.</summary>
     private void DrawSignGizmos() {
         signGizmoBusy = false;
-        var choice = phoneUp ? phoneFaces.Sign : signSelection.Mine;
-        var editing = phoneUp ? !GameGui.GameUiHidden : signsWindow.IsOpen && !pairEmotes.DuoOn;
+        var choice = IsOut ? phoneFaces.Sign : signSelection.Mine;
+        var editing = IsOut ? !GameGui.GameUiHidden : signsWindow.IsOpen && !pairEmotes.DuoOn;
         if(!editing || SelfActor() is not { } me) { EndSignDrag(); return; }
         // (yours - and those of whoever's sign is open in the list of people around)
         var held = choice.Kind != Gesture.None && SignHandles(me.Address, choice);
-        if(phoneUp && phoneCrowd is { Posing: { } one, PosingFace: false } && one.Sign.Kind != Gesture.None && phoneCrowd.Of(one.Who) == one) {
+        if(IsOut && phoneCrowd is { Posing: { } one, PosingFace: false } && one.Sign.Kind != Gesture.None && phoneCrowd.Of(one.Who) == one) {
             signGizmoOf = one;
             try { held |= SignHandles(one.Who, one.Sign); } finally { signGizmoOf = null; }
         }

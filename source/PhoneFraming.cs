@@ -22,7 +22,7 @@ public sealed partial class Plugin {
         var ahead = new Vector3(0, 0, .6f);
         if(SelfActor()?.Address != actor)
             return new(RemoteFor(actor) is { Phone.PhoneUp: true } r && float.IsFinite(r.Phone.PhoneOffsetShown.X) ? r.Phone.PhoneOffsetShown : ahead);
-        if(!phoneUp) return new(ahead);
+        if(!IsOut) return new(ahead);
         var offset = SelfieUp && myArmKnown && float.IsFinite(myLiveOffset.X) ? myLiveOffset : phoneOffset;
         return withLens && SelfieLens() is { } lens ? new(offset, lens, MathF.Min(phoneShape.Aspect, phoneShape.Screen)) : new(offset);
     }

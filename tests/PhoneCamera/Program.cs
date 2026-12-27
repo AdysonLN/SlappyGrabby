@@ -186,6 +186,27 @@ internal static unsafe class Program {
             Is(wrong, "after", Said(c), before);
         });
 
+        Case("stopping the toy remote puts away only the phone it took out", wrong => {
+            Headless.Around(Headless.Someone(string.Empty, 0, default));
+            plugin["DpsOn"] = plugin["RemoteToyPhone"] = true;
+            plugin["RemoteToys"] = new[] { Headless.New("RemoteToyGear", ("On", true)) };
+            plugin.Call("toyRemote.RemoteStart");
+            Is(wrong, "the remote's phone", plugin.Call("get_PhoneForRemote"), true);
+            plugin.Call("toyRemote.Stop", (object?)null);
+            Is(wrong, "put away with the remote", plugin.Call("get_IsOut"), false);
+
+            plugin.Call("toyRemote.RemoteStart");
+            plugin.Call("PhoneCommand");   // (away and out again before the remote's next update)
+            plugin.Call("PhoneCommand");
+            plugin.Call("WishMode", 2);
+            plugin.Call("ApplyPhoneMode");
+            Is(wrong, "your own hold in Me", plugin.Call("get_PhoneForRemote"), false);
+            plugin.Call("toyRemote.Stop", (object?)null);
+            Is(wrong, "still in your hand", plugin.Call("get_IsOut"), true);
+            plugin.Call("PutPhoneAway");
+            Headless.Around();
+        });
+
         Case("from Selfie or Back to Me, the arm comes back with the camera", wrong => {
             plugin["phoneUp"] = plugin["PhoneHideHand"] = true;
             (int Mode, bool OnPhone, bool HideHand) Shot() =>

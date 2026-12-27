@@ -203,7 +203,10 @@ internal sealed class Headless {
     }
     private (object? On, FieldInfo Field) Found(string name) => Find(name) ?? throw new MissingFieldException(PluginType.Name, name);
 
-    public object? Get(string field) => Missing(field) ? null : Found(field) is var (on, its) && (on != null || its.IsStatic) ? its.GetValue(on) : null;
+    public object? Get(string field) {
+        if(field == "phoneUp" && Has("phoneUse") != null) return Call("get_IsOut");
+        return Missing(field) ? null : Found(field) is var (on, its) && (on != null || its.IsStatic) ? its.GetValue(on) : null;
+    }
 
     /// <summary>The class that has a feature's state by now, by Plugin's field for it. A build from before that: the plugin itself.</summary>
     public object Its(string part) => Field(PluginType, part)?.GetValue(Plugin) ?? Plugin;
@@ -223,6 +226,12 @@ internal sealed class Headless {
     /// <summary>One of its fields given a value - or a setting, by its name.</summary>
     public object? this[string name] {
         set {
+            // Older builds kept two flags for who took the phone out.
+            if(name is "phoneUp" or "remotePhoneOut" && Find("phoneUse") is { } use) {
+                var held = name == "remotePhoneOut" ? "Remote" : "Mine";
+                Set("phoneUse", Enum.Parse(use.Field.FieldType, value is true ? held : "Away"));
+                return;
+            }
             if(Missing(name)) return;
             if(Find(name) != null) Set(name, value); else Setting(name, value);
         }

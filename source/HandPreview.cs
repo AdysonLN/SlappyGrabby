@@ -50,7 +50,7 @@ public sealed partial class Plugin {
     private long handPreviewLastSeen;
     private int lastPreviewHand = -1;
     // (the phone out: either button grabs with the free hand - so that's the one shown)
-    private int PreviewHand => phoneUp ? 1 - PhoneHandSide : lastPreviewHand;
+    private int PreviewHand => IsOut ? 1 - PhoneHandSide : lastPreviewHand;
     private long handPreviewSolvedAt, handPreviewErrorAt;
     private double handPreviewSolveMs;
     private readonly HandHold?[] previewHolds = new HandHold?[2];
@@ -114,7 +114,7 @@ public sealed partial class Plugin {
                 if(hovered.Zone != ZoneDef.SkinZone && vertex >= 0 && SkinTarget(hovered.Actor, vertex, out var skin))
                     contact = skin.Centre;
             }
-            request = new HandPreviewRequest(self.Address, hovered, partner, vertex, PreviewHand, contact, ImGui.GetMousePos(), now, OnlySide: phoneUp && partner == null, Hit: hit);
+            request = new HandPreviewRequest(self.Address, hovered, partner, vertex, PreviewHand, contact, ImGui.GetMousePos(), now, OnlySide: IsOut && partner == null, Hit: hit);
         }
         Volatile.Write(ref handPreviewRequest, request);
 

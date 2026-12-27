@@ -1271,7 +1271,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A hand of yours with nothing else to do (LeanCan) - or it's on somebody, and can go from there straight to something else. (Not a leash, a hand that's held, what isn't by the mouse.)</summary>
-    private bool LeanMay(nint me, int side) => LeanCan(me, side) || props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(phoneUp && PhoneHandSide == side) && SlapMay(hands[side]) && hands[side] is { } on && ZoneDef.All[on.Zone].Kind != ZoneKind.Hand;
+    private bool LeanMay(nint me, int side) => LeanCan(me, side) || props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(IsOut && PhoneHandSide == side) && SlapMay(hands[side]) && hands[side] is { } on && ZoneDef.All[on.Zone].Kind != ZoneKind.Hand;
     /// <summary>What it held on somebody, let go of.</summary>
     private void LeanLeaves(int side) {
         slapBack[side] = null;
@@ -1279,7 +1279,7 @@ public sealed partial class Plugin {
         on.LetGo(HandRelease.Lean);
     }
     /// <summary>That hand of yours has nothing else to do.</summary>
-    private bool LeanCan(nint me, int side) => props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(phoneUp && PhoneHandSide == side) && !HandBusy(side);
+    private bool LeanCan(nint me, int side) => props.Held(me, side) == null && toybox.HeldIn(side) < 0 && !(IsOut && PhoneHandSide == side) && !HandBusy(side);
 
     private nint leanMe;
     /// <summary>(The UI, every frame) yours slid along and let go of; pairs' as they've said.</summary>
