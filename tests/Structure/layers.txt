@@ -939,6 +939,7 @@
 5 Edges, not yet:
   Commands.cs
   DevWindow.cs
+  DpsPanel.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs
