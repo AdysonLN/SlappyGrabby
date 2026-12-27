@@ -751,10 +751,9 @@ internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIn
     internal string ShownNameOf(nint who) => actorLabelOf(who) ?? (Client.IsGPosing ? GposeActorName(who) : nameOf(who));
 }
 
-internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedDps posedDps, LineUps lineUps, DpsRecording dpsRecording,
+internal sealed partial class DpsCommands(ActorSettings settings, DpsSession dps, PosedDps posedDps, LineUps lineUps, DpsRecording dpsRecording,
     OpenMouths openMouths, OpenHoles openHoles, Shafts shafts, Toybox toybox, Consents consents, Window dpsWindow,
-    Dictionary<string, RemotePlayer> remotes, ToyRemote toyRemote,
-    List<(string Uid, int Spot, bool Receive, double At)> dpsLiveAsks, GrabTits grabTits, Func<bool> noFollowHere, Action save) {
+    Dictionary<string, RemotePlayer> remotes, ToyRemote toyRemote, GrabTits grabTits, Func<bool> noFollowHere, Action save) {
     private Settings config => settings.Yours();
 
     /// <summary>The DPS settings opened: the DPS window - in GPose, the GPose window at its DPS tab.</summary>
@@ -842,8 +841,8 @@ internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedD
     /// <summary>All of it over (/slappy stop, let go of all): yours - and whoever has theirs going with you is told no
     /// for a while (their game ends it).</summary>
     internal void DpsStopAll() {
-        var any = dps.Count > 0 || lineUps.Going || toybox.MotionOn || dpsLiveAsks.Count > 0;
-        dpsLiveAsks.Clear();   // (an animation's you haven't answered: not asked any more)
+        var any = dps.Count > 0 || lineUps.Going || toybox.MotionOn || consents.HasLiveDpsAsks;
+        consents.CancelLiveDpsAsks();   // (an animation's you haven't answered: not asked any more)
         toybox.StopMotion();   // (the Toybox: yours stops going - it stays in your hand)
         lineUps.Cancel(false);   // (being lined up for one: it doesn't start after all)
         if(grabTits.GrabbingTits) grabTits.StopGrabTits("stopped.");   // (Grab Tits too)
@@ -862,10 +861,10 @@ internal sealed class DpsCommands(ActorSettings settings, DpsSession dps, PosedD
     }
 }
 
-internal sealed class DpsFrame(Scene scene, ActorSettings settings, DpsSession dps, PosedDps posedDps, Consents consents, DpsPick dpsPick,
+internal sealed partial class DpsFrame(Scene scene, ActorSettings settings, DpsSession dps, PosedDps posedDps, DpsCommands dpsCommands, Consents consents, DpsPick dpsPick,
     DpsBender dpsBender, OpenMouths openMouths, DpsRecording dpsRecording, Shafts shafts, BreastShape breastShape, Dictionary<string, RemotePlayer> remotes,
     DpsSession.People people, DpsSession.BodyOf body, DpsWindow window, DpsProfiles profiles, Func<bool> noFollowHere, DpsFrame.Others others) {
-    internal sealed record Others(Action<DpsLinks> BeforeGpose, Action LiveAsks);
+    internal sealed record Others(Action<DpsLinks> BeforeGpose, Func<bool> PhoneUp);
     private Settings config => settings.Yours();
 
     internal void UpdateDps() {
@@ -899,7 +898,7 @@ internal sealed class DpsFrame(Scene scene, ActorSettings settings, DpsSession d
         consents.CheckDpsRequests(mine, asking);
         dps.KeepHolds(occupied);
         if(asking.Length > 0) DrawDpsPrompt(asking, askingHole, askingBottom);
-        others.LiveAsks();
+        dpsCommands.UpdateDpsLiveAsks(others.PhoneUp());
         var show = dpsPick.TakeMarkers(small);
         if(show != 0) dpsPick.DrawDpsMarkers(settings.SceneMode ? profiles.HoleActor : self.Address, show, settings.SceneMode ? settings.Editing : config);
     }
