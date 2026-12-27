@@ -44,11 +44,10 @@ internal sealed class ActorOne {
     public float Turn;                    // (turned: degrees)
     public ushort Anim;                   // (the animation it's locked into - 0: its own)
     public float Crouch;                  // (down as the crouch key has you: 0 standing - Crouching.Most)
-    // (Actor Hands: the mouse's grabs, slaps and kisses are this one's - its own hands, its own kiss, what the mouse
-    // was doing with them last; none of it is yours, none of it is sent)
+    // (Actor Hands: the mouse's grabs, slaps and kisses are this one's - its own hands, its own kiss; none of it is
+    // yours, none of it is sent)
     public bool HandsOn;
     public readonly Holds.Slots Hands = new();
-    public Press? Press;
     internal Lips Lips { get; } = new();
     public float Lift;                    // (a clone of you: drawn this much above where it stands - as your heels had you when it was made, m)
     public int AnimHold;                  // (frames left out of it: started over once they're up)
@@ -69,7 +68,7 @@ internal sealed class ActorOne {
 // moved a little from where it stands, crouched (Actor Offset - gone again once it's led anywhere).
 internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSettings actorSettings, TestCopy copyForTests, OwnObjects ownObjects,
     Companions companions, Holds holds, Leading leading, Leashes leashes, Carrying carrying, LedAnimation ledAnimation, LineUps lineUps,
-    ActorAnimations actorAnimations, ActorLooks actorLooks, Action sparringStillThere, Action<nint> forgetSwing, Func<nint> puppet,
+    ActorAnimations actorAnimations, ActorLooks actorLooks, Action sparringStillThere, Func<Grabbing> grabbing, Func<nint> puppet,
     Action<Acting, Lips> updateInteraction) {
     private const int ActorsMost = 6;
     // (each with a look of its own needs a name of its own: who it is to Penumbra, Glamourer and Customize+)
@@ -109,12 +108,16 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     /// actor picked: "you" and "your hands" are the actor and its own for just that long (on this thread), and what the
     /// mouse was doing - the grab held, the kiss - is kept apart for each. Yours stay as they are meanwhile, and are all
     /// your pairs are ever sent.</summary>
-    internal void UpdateInteractionAs(ref Press? press, bool handLock, Lips mine) {
+    internal void UpdateInteractionAs(bool handLock, Lips mine) {
         var a = Controlled;
         Dalamud.Game.ClientState.Objects.Types.IGameObject? obj = null;
         if(a != null) foreach(var o in Objects) if(o.Address == a.Address && o is Dalamud.Game.ClientState.Objects.Types.ICharacter) { obj = o; break; }
         if(obj == null) a = null;
-        if(actorHandsLast != null && actorHandsLast != a) { if(!handLock) ActorHandsDrop(actorHandsLast); actorHandsLast = null; }
+        if(actorHandsLast != null && actorHandsLast != a) {
+            grabbing().ForgetActorPress();   // (the hand lock keeps its hands, not the mouse on it)
+            if(!handLock) ActorHandsDrop(actorHandsLast);
+            actorHandsLast = null;
+        }
         if(a == null || obj == null) {
             if(actorHandsShown != 0) { actorHandsShown = 0; actorHandsObject = null; }
             updateInteraction(new(holds.Own), mine);
@@ -123,11 +126,11 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
         actorHandsObject = obj;
         actorHandsShown = a.Address;
         actorHandsLast = a;
-        (press, a.Press) = (a.Press, press);
+        grabbing().SwapPress();
         holds.ActorHandsTogether(a.Address, a.Hands);
         try { updateInteraction(new(a.Hands, obj), a.Lips); }
         finally {
-            (press, a.Press) = (a.Press, press);
+            grabbing().SwapPress();
             holds.KeepActorHands(a.Address, a.Hands);
         }
     }
@@ -135,7 +138,7 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     /// <summary>An actor's own hands and kiss let go of (Actor Hands unticked with the hand lock off, the actor gone). Not a hand DPS's: it ends by itself.</summary>
     private void ActorHandsDrop(ActorOne a) {
         holds.DropActorHands(a.Hands);
-        a.Press = null;
+        if(a == actorHandsLast) grabbing().ForgetActorPress();
         a.Lips.End(releaseMouse: true);
     }
 
@@ -331,10 +334,10 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
 
     // (the game can give the same address to the next actor, even when it took this one away itself)
     private void LetActorGo(ActorOne actor) {
-        if(actorHandsLast == actor) { actorHandsShown = 0; actorHandsObject = null; actorHandsLast = null; }
         ActorHandsDrop(actor);
+        if(actorHandsLast == actor) { actorHandsShown = 0; actorHandsObject = null; actorHandsLast = null; }
         holds.ForgetOther(actor.Address);
-        forgetSwing(actor.Address);
+        grabbing().ForgetFreeSwing(actor.Address);
         ownObjects.LetGo(actor.Own);
         actorLooks.Off(actor);
         actors.Remove(actor);

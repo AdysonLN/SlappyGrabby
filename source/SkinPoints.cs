@@ -101,7 +101,7 @@ public sealed partial class Plugin {
         var focus = new List<(nint Actor, ZoneKind Kind, Vector3 World)>();
         foreach(var hold in hands)
             if(hold is { Releasing: false } && ZoneDef.All[hold.Zone].Kind != ZoneKind.Hand) focus.Add((hold.Actor, ZoneDef.All[hold.Zone].Kind, hold.Part.SurfaceWorld));
-        if(lastPick is { } pick && (DateTime.UtcNow - lastPickAt).TotalSeconds < 0.3 && Skin(pick.Actor) is { } pickCloud &&
+        if(grabMesh.PickedWithin(300) is { } pick && Skin(pick.Actor) is { } pickCloud &&
             pick.Vertex >= 0 && pick.Vertex < pickCloud.Vertices.Count) {
             var pickPose = Pose(pick.Actor, out _);
             if(pickPose != null && Root(pick.Actor, out var pickRoot, out var pickTurn, out var pickScale) &&
@@ -463,7 +463,7 @@ public sealed partial class Plugin {
     private long pickPointsSeen, pickBodiesSeen, pickCalls;   // (for the timing log: how much a pick looks at)
 
     /// <summary>The hand whose button is pressed now (0 left, 1 right - as a press takes it, Interaction.cs); none: -1.</summary>
-    private int PickHandNow => handClicked[1] || (handDown[1] && !handDown[0]) ? 1 : handClicked[0] || handDown[0] ? 0 : -1;
+    private int PickHandNow => grabbing.HandClicked(1) || (grabbing.HandDown(1) && !grabbing.HandDown(0)) ? 1 : grabbing.HandClicked(0) || grabbing.HandDown(0) ? 0 : -1;
 
     /// <param name="hit">Where on a surface it was picked (SkinSurfaceGame.cs): default when not on one - the points' pick,
     /// a hand, or a spot beside what's under the cursor.</param>
@@ -496,7 +496,7 @@ public sealed partial class Plugin {
         // a pick at a time. Yourself always; others within this far of you)
         var near = NearYou();
         var pickSelf = near.Self;
-        pickNoLoose = !pickNoHair && SlidesOnSelf(pickSelf) ? pickSelf : 0;
+        pickNoLoose = !pickNoHair && grabbing.SlidesOnSelf(pickSelf) ? pickSelf : 0;
         foreach(var who in actors) {
             if(!near.Has(who)) continue;
             RequestSkin(who);
@@ -528,7 +528,7 @@ public sealed partial class Plugin {
             float front;
             using(Time("pick: bones")) front = PickBonesNear(who, cloud, at, turn, scale, mouse, camera, wide + cell * 2, state, projection);
             // (someone else's hands, to hold them: not by their bones' skin - looked at whatever)
-            if(HoldsHandsWith(who) && SelfActor() is { } holder && who != holder.Address) front = 0;
+            if((config.UseHands || IsPair(who)) && SelfActor() is { } holder && who != holder.Address) front = 0;
             if(front == float.MaxValue) continue;
             pickBodies.Add((who, cloud, at, turn, scale, front, state, surface));
             RequestSurface(who);   // (only the bodies near the mouse: their surface, built if it isn't there)
@@ -554,12 +554,12 @@ public sealed partial class Plugin {
             using var onScreen = Time("pick: on screen");
             // (your own arm and hand that's reaching or resting somewhere, or slapping: Interaction.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
-            var resting = ownBody && press is not { Grabbing: true, Touch.Releasing: false } ? LeanArms(who) : 0;
+            var resting = ownBody && !grabbing.GrabOnSkin ? LeanArms(who) : 0;
             // (/slappy hand demo: an upright wall through the hips, turned to the camera - only the skin on the camera's side)
             var wallOn = false;
             Vector3 wallAt = default, wallWay = default;
             if(handDemoPick >= 2) wallOn = HandDemoWall(who, at, turn, scale, camera, out wallAt, out wallWay, out _, out _);
-            var gone = ownBody ? ArmsNotThere(pickHand) : 0;
+            var gone = ownBody ? grabbing.ArmsNotThere(pickHand) : 0;
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, point) = pickScratch[i];
                 var partKind = point.Kind;

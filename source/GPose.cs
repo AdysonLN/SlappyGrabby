@@ -93,7 +93,7 @@ internal sealed partial class Holds {
             var set = giver == (SelfActor()?.Address ?? 0) ? ActingNow.Hands : KeepFor(giver);
             var from = (GameObjectStruct*)giver;
             var to = (GameObjectStruct*)receiver;
-            var side = SideToward(from->Position, from->Rotation, to->Position);
+            var side = HoldHandsKey.SideToward(from->Position, from->Rotation, to->Position);
             var hold = HandHold.TakeHand(side, receiver, (Vector3)to->Position);
             set.Take(side, hold);
             startGrip(hold);
@@ -132,9 +132,10 @@ internal sealed partial class Leashes {
 internal sealed partial class GposeSession(SettingsStore store, ActorSettings actorSettings, Actors ownActors, OwnObjects ownObjects,
     StandIns standIns, Companions companions, Dictionary<string, RemotePlayer> remotes, Holds holds, HoldPoses holdPoses, Carrying carrying,
     Lips lips, Kissing kissing, PoseExport poseExport, DpsSession dps, PosedDps posedDps, AnimationSync animationSync,
-    Stances stances, StandingBody standing, Oral oral, GposeSession.Windows windows, GposeSession.Grabs grabs, Func<nint, string> nameOf) {
+    Stances stances, StandingBody standing, Oral oral,
+    Grabbing grabbing, TailDrag tailDrag, GposeSession.Windows windows, GposeSession.HandLock handLock, Func<nint, string> nameOf) {
     internal sealed record Windows(Action Enter, Action Leave, Action Close);
-    internal sealed record Grabs(Func<bool> Locked, Action<bool> SetLock, Action<string> TailDragStop, Action ClearPress, Action SaveSwing, Action RestoreSwing);
+    internal sealed record HandLock(Func<bool> On, Action<bool> Set);
 
     private static nint gposePuppet;                                // (who your hands are, in GPose: 0 - your GPose copy)
     internal static bool GposePuppetOn => gposePuppet != 0 && Client.IsGPosing;   // (GPose: someone targeted is "you" there)
@@ -185,9 +186,9 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
 
     private void GposeEnter() {
         windows.Enter();
-        gposeLockWas = grabs.Locked();
-        grabs.TailDragStop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
-        grabs.SetLock(true);   // (grabs stay where they're put)
+        gposeLockWas = handLock.On();
+        tailDrag.Stop("GPose - you let go of their tail.");   // (not taken in: its hand lets go - TailDrag.cs)
+        handLock.Set(true);   // (grabs stay where they're put)
         GposeSaveHands();
         GposeSceneEnter();
     }
@@ -198,7 +199,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         holdPoses.ClearScene();
         windows.Close();
         GposeClear();
-        grabs.SetLock(gposeLockWas);
+        handLock.Set(gposeLockWas);
         GposeGiveHandsBack();
         GposeSceneLeave();
     }
@@ -215,7 +216,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         gposePuppet = want;
         var now = SelfActor()?.Address ?? 0;
         holds.TakeTarget(now);
-        grabs.ClearPress();
+        grabbing.ForgetGrabPress();
         if(now != was) lips.End();   // (the same one still - your own actor, named as the target: its kiss stays)
         Log.Trace("gpose", $"your hands are {(now == 0 ? "nobody's" : nameOf(now))} now");
     }
@@ -251,7 +252,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         Array.Clear(gposeHandTaken);
         preGposeLips.CopyFrom(lips);
         gposeKissTaken = false;
-        grabs.SaveSwing();
+        grabbing.GposeSaveElbows();
         gposeOthersTaken.Clear();
         gposeRetargeted.Clear();
         // (every grab, hand held and kiss going - yours, your pairs', your actors': taken in, tried for a while)
@@ -330,7 +331,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         holds.OutOfGpose();
         foreach(var (hold, was) in gposeRetargeted) if(ObjectAlive(was)) hold.Actor = was;
         gposeRetargeted.Clear();
-        grabs.RestoreSwing();
+        grabbing.GposeGiveElbowsBack();
         // (the kiss you were in: back in it)
         if(preGposeLips.Spot is { } kiss && ObjectAlive(kiss.Actor)) lips.CopyFrom(preGposeLips);
         preGposeLips.ForgetSpot();
@@ -341,7 +342,7 @@ internal sealed partial class GposeSession(SettingsStore store, ActorSettings ac
         holds.ClearOthers();
         poseExport.Clear();
         holds.ActingNow.Hands.Clear();
-        grabs.ClearPress();
+        grabbing.ForgetGrabPress();
     }
 }
 

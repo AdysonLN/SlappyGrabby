@@ -7,6 +7,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace GrabbySlappy.Tests;
 
@@ -117,9 +118,16 @@ internal static partial class Program {
         Try("a mesh the card can't take", BadMesh);
         Try("smoke that can't be set up", BadSmoke);
         Try("another picture of the game's", OtherPicture);
+        Try("a picture the hooks couldn't follow", () => {
+            h.Call("Ghosts.OverlayFollowFailed", new InvalidOperationException("a test's"));
+            Check("the bone update leaves the failure for the UI to count", h.Get("picture.troubles") is 0 &&
+                h.Call("picture.TakeProblem") is string why && why.Contains("a test's"));
+        });
         Try("frames over, and resizes", Frames);
         Try("a hand's ghost kept", Kept);
+        Try("hand preview meshes", PreviewMeshes);
         Try("a grip that can't be worked out", () => BadGrip(h));
+        Try("an actor's elbow", () => ActorElbow(h));
     }
 
     private static void Try(string what, Action check) {
@@ -322,6 +330,31 @@ internal static partial class Program {
         Check("a function that starts with a jump is taken", OverlayNeighbours.Taken([0xE9, 1, 2]) && OverlayNeighbours.Taken([0xFF, 0x25]) && !OverlayNeighbours.Taken([0xFF, 0xF3]) &&!OverlayNeighbours.Taken([0x48, 0x89, 0xE9]) && !OverlayNeighbours.Taken([]));
     }
 
+    private static void PreviewMeshes() {
+        var meshes = Headless.New("HandPreviewMeshes");
+        object? Ask(string name, params object?[] args) => meshes.GetType().GetMethod(name, Headless.Any)!.Invoke(meshes, args);
+        int Count(object mesh) => (int)mesh.GetType().GetProperty("Count", Headless.Any)!.GetValue(mesh)!;
+        object Publish(out object mesh) {
+            mesh = Ask("ForSolve")!;
+            mesh.GetType().GetMethod("Triangle", Headless.Any)!.Invoke(mesh, [0, 1, 2]);
+            var pose = Headless.New("HandPreviewResult", ("Mesh", mesh));
+            Ask("Publish", pose);
+            return pose;
+        }
+
+        var work = new TaskCompletionSource();
+        var first = Publish(out var posing);
+        Check("first hand shown", Ask("Display", first) is true);
+        Ask("Preparing", posing, work.Task);
+        var second = Publish(out var fading);
+        Check("another shown while the first is being posed", Ask("Display", second) is true);
+        Publish(out var latest);
+        Check("a late reader can't take an old pose", Ask("Display", first) is false);
+        Check("all three still in use", Ask("ForSolve") == null && Count(posing) == 3 && Count(fading) == 3 && Count(latest) == 3);
+        work.SetCanceled();
+        Check("only the worker's mesh is free again, empty", ReferenceEquals(Ask("ForSolve"), posing) && Count(posing) == 0);
+    }
+
     /// <summary>A hand's mesh for its ghost: made once, one that can't be left at that (GhostKept.cs).</summary>
     private static void Kept() {
         Type Of(string name) => Headless.Dll.GetType($"GrabbySlappy.{name}", true)!;
@@ -344,14 +377,25 @@ internal static partial class Program {
         var type = Of("GhostKept");
         object New() => type.GetConstructors(Headless.Any).Single().Invoke(["a test's ghost", 0f]);
         object? Ask(object kept, string how, object skins) => type.GetMethod(how, Headless.Any)!.Invoke(kept, [skins]);
-        bool Working(object kept) => type.GetField("work", Headless.Any)!.GetValue(kept) != null;
+        var work = type.GetField("work", Headless.Any)!;
+        bool Working(object kept) => work.GetValue(kept) != null;
 
         object[] good = Hand(true), bad = Hand(false), other = Hand(true);
         var kept = New();
-        Check("a hand's ghost: beside the frame, there a while later", Ask(kept, "Beside", Skins(good, "j_te_l")) == null && Till(() => Ask(kept, "Beside", Skins(good, "j_te_l")) != null));
+        var first = Ask(kept, "Beside", Skins(good, "j_te_l"));
+        var shape = work.GetValue(kept)!;
+        Check("a hand's ghost: beside the frame, there a while later", first == null && Till(() => Ask(kept, "Beside", Skins(good, "j_te_l")) != null));
         var its = Ask(kept, "Beside", Skins(good, "j_te_l"));
         Check("...the same one from then on", ReferenceEquals(Ask(kept, "Beside", Skins(good, "j_te_l")), its) && ReferenceEquals(Ask(kept, "Here", Skins(good, "j_te_l")), its) && !Working(kept));
         Check("...another hand's: made anew", Ask(kept, "Beside", Skins(other, "j_te_l")) == null && Till(() => Ask(kept, "Beside", Skins(other, "j_te_l")) is { } next && !ReferenceEquals(next, its)));
+
+        // (the same triangle as a prop, on its one bone)
+        object? OnBone(Matrix4x4 bone) => shape.GetType().GetMethod("OnBone", Headless.Any)!.Invoke(shape, [bone]);
+        Matrix4x4 Bone(object pose) => ((Matrix4x4[])Headless.Field(pose.GetType(), "Bones")!.GetValue(pose)!)[0];
+        var still = OnBone(Matrix4x4.Identity);
+        Check("a prop at rest keeps its pose", still != null && ReferenceEquals(still, OnBone(Matrix4x4.Identity)));
+        var larger = Matrix4x4.CreateScale(2f);
+        Check("a change of size leaves the last frame alone", still != null && OnBone(larger) is { } resized && Bone(resized) == larger && Bone(still) == Matrix4x4.Identity);
 
         kept = New();
         Check("one that can't be made: tried once", Ask(kept, "Beside", Skins(bad, "j_te_l")) == null && Working(kept) && Till(() => Ask(kept, "Beside", Skins(bad, "j_te_l")) == null && !Working(kept)));
@@ -368,6 +412,26 @@ internal static partial class Program {
         Give("Bones", 1);
         type.GetField("Indices")!.SetValue(mesh, points == 0 ? [] : new[] { 0, 1, 2 });
         return mesh;
+    }
+
+    private static void ActorElbow(Headless h) {
+        var me = Headless.Someone("", 0, default);
+        var actor = Headless.Someone("", 2, default);
+        Headless.Around(me, actor);
+        var skin = Headless.New("SkinCloud", ("Signature", h.Call("Worn", actor.Address)), ("IncludeGhostHand", true), ("Done", true));
+        var elbows = (Array)Headless.Field(skin.GetType(), "GhostElbow")!.GetValue(skin)!;
+        elbows.SetValue(Array.CreateInstance(Headless.Kind("GhostHandMesh")!, 1), 1);
+        ((IDictionary)h.Get("skins.there")!)[actor.Address] = skin;
+
+        h["grabbing.holdElbowLight"] = (actor.Address, 1, 0f, true, false);
+        h.Call("grabbing.LightHoldElbow");
+        Check("the elbow hovered last frame lights the actor's arm", h.Get("handleGhost.handleWant") is (nint who, 1, _, _, _) && who == actor.Address);
+
+        h.Call("handleGhost.BeginHandles");
+        h["grabbing.holdElbowLight"] = (actor.Address, 1, 0f, true, true);
+        Headless.Around(me);
+        h.Call("grabbing.LightHoldElbow");
+        Check("an actor gone before the next frame leaves no elbow lit", h.Get("handleGhost.handleWant") == null && h.Get("grabbing.holdElbowLight") == null);
     }
 
     private static void BadGrip(Headless h) {

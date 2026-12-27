@@ -291,7 +291,7 @@ internal static class BuiltPlugin {
             h.Call("holds.KeepActorHands", Ours, Headless.Field(actor.GetType(), "Hands")!.GetValue(actor));
             h.Call("holds.KeepFor", OursToo);
             var hands = (IDictionary)h.Get("holds.gposeHands")!;
-            var swing = (IDictionary)h.Get("othersSwing")!;
+            var swing = (IDictionary)h.Get("othersSwing|grabbing.othersSwing")!;
             swing[Ours] = new float[] { 1, 0 };
             swing[OursToo] = new float[] { 0, 1 };
             remove();

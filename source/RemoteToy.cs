@@ -467,7 +467,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         target = default;
         vertex = -1;
         int Zone(ZoneKind wanted) {
-            for(var i = 0; i < ZoneDef.All.Length; i++) if(ZoneDef.All[i].Kind == wanted && SideOf(i) == side) return i;
+            for(var i = 0; i < ZoneDef.All.Length; i++) if(ZoneDef.All[i].Kind == wanted && GrabMath.SideOf(i) == side) return i;
             return -1;
         }
         switch(kind) {

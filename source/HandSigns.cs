@@ -14,13 +14,12 @@ namespace GrabbySlappy;
 internal sealed partial class Signs(Settings config, SignSelection selection, PairEmotes pairEmotes, Fight fight, Holds holds, Scene scene,
     HandPoser handPoser, PlacedHands placedHands, Leaning leaning, Faces faces, PhoneFaces phoneFaces, PhoneCrowd phoneCrowd,
     PhoneCamera phoneCamera, PhoneShape phoneShape, Dictionary<string, RemotePlayer> remotes, Func<nint, RemotePlayer?> RemoteFor,
-    Signs.Phone phone, Signs.AfterHands after, Signs.Edits edits, Func<nint, int, bool> leading, Func<nint, bool> BalloonDangles,
+    Signs.Phone phone, Signs.AfterHands after, SignEdits edits, Func<nint, int, bool> leading, Func<nint, bool> BalloonDangles,
     float HandsOffBeyond, Dictionary<nint, PutArm> selfieSignArms) {
     internal readonly record struct View(int Camera, bool ArmKnown, Vector3 LiveOffset, Vector3 Offset, Vector3 Up, float Fov);
     internal sealed record Phone(Func<bool> Up, Func<nint, int> SideOf, Func<nint, bool> Lowering, Func<nint, bool> CrowdBusy, Func<View> ViewNow);
     internal sealed record AfterHands(Func<Body, nint, int, hkQsTransformf, hkQsTransformf> Start,
         Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> Remember, Func<nint, int, bool> Lowered);
-    internal sealed record Edits(Func<nint, SignArm, SignEditData?> Of, Func<SignChoice, string> State);
 
     private Dictionary<string, float[]> signShapes = new(BuiltInSignShapes);
     private readonly Dictionary<nint, float> signWeight = ByAddress.Map<float>();
@@ -53,10 +52,13 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
 
     /// <summary>Added to your state: the sign you're making and where it's held.</summary>
     internal string SignState() {
-        if(!phone.Up() || selection.PhoneSign == 0) {
-            var sign = phone.Up() ? phoneFaces.Sign : selection.Mine;
-            return config.Enabled && !fight.Active && sign.Kind != Gesture.None && SelfActor() is { } me && SignAllowed(me.Address, sign.Kind)
-                ? CharacterSignState(sign) + edits.State(sign) + PointState(sign) : string.Empty;
+        var onPhone = phone.Up();
+        if(!onPhone || selection.PhoneSign == 0) {
+            var sign = onPhone ? phoneFaces.Sign : selection.Mine;
+            if(!config.Enabled || fight.Active || sign.Kind == Gesture.None || SelfActor() is not { } me || !SignAllowed(me.Address, sign.Kind)) return string.Empty;
+            var left = ArmForEdit(me.Address, 0, sign.Kind);
+            var right = ArmForEdit(me.Address, 1, sign.Kind);
+            return CharacterSignState(sign) + edits.State(sign, onPhone, left, right) + PointState(sign);
         }
         return PhoneSignState(selection.PhoneSign, PlaceForPose(selection.PhoneSign));
     }
@@ -64,7 +66,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
     internal static void ReceiveSign(RemotePlayer remote, System.Text.Json.JsonElement d) {
         remote.Signs.RaisedSign = ReadCharacterSign(d);
         remote.Signs.PointAim = remote.Signs.RaisedSign?.Kind == Gesture.Point ? ReadPoint(d) : null;
-        ReceiveSignEdit(remote, d);
+        SignEdits.ReceiveSignEdit(remote, d);
         var said = ReadPhoneSign(d);
         if(said != null) remote.Signs.SignHeld = said.Value.Held;
         remote.Signs.Sign = said?.Sign ?? 0;
@@ -287,10 +289,10 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
                 forward=offset.Z;
             }
             // (the hand's edit - moved in the body's frame, turned round the wrist: SignEdit.cs)
-            var edit = edits.Of(actor, raised);
+            var edit = edits.Of(actor, raised, onPhone);
             var ours = actor == SelfActor()?.Address || phoneCrowd.Looks(actor);
             var bodyWay = Quaternion.Inverse(heading);
-            var comesWith = UsualSignEdit(raised.Placed, raised.Choice.Kind, side, onPhone);
+            var comesWith = SignEdits.UsualSignEdit(raised.Placed, raised.Choice.Kind, side, onPhone);
             if(raised.Choice.Duo == null) {
                 // (a two-handed sign's own movement: turned with it)
                 var moving = Vector3.Zero;
@@ -345,7 +347,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
             if(SignLoose(raised, onPhone, contact != null) is > 0 and var loose && length > .01f && Root(actor, out var standsAt, out var standsTurn, out var standsScale)) {
                 var toTable = HandPlace.Arm / (length * MathF.Max(standsScale.Y, .05f));
                 var middle = standsAt + Vector3.Transform((paired ? chest : shoulder) * standsScale, standsTurn);
-                var (move, turned) = raised.Life.Step(Math.Clamp(lastDt, 0, .1f), loose * weight, (uint)(paired ? 40 : 40 + side) + (uint)raised.Choice.Kind * 16, edits.Of(actor, raised) ?? SignEditData.None,
+                var (move, turned) = raised.Life.Step(Math.Clamp(lastDt, 0, .1f), loose * weight, (uint)(paired ? 40 : 40 + side) + (uint)raised.Choice.Kind * 16, edits.Of(actor, raised, onPhone) ?? SignEditData.None,
                     middle * toTable, Quaternion.Normalize(standsTurn * heading), Vector3.Transform(animated, bodyWay) * (HandPlace.Arm / length), outward, paired, RpClock);
                 spot += Body(move * length);
                 var out_ = spot - shoulder;

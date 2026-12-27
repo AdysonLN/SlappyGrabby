@@ -11,6 +11,7 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="..\..\source\ElbowPulls.cs" Link="ElbowPulls.cs"/>
+		<Compile Include="..\..\source\MouseOwner.cs" Link="MouseOwner.cs"/>
 		<Compile Include="..\..\source\PlainMath.cs" Link="PlainMath.cs"/>
 		<Using Include="GrabbySlappy.PlainMath" Static="true"/>
 	</ItemGroup>
