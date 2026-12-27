@@ -434,8 +434,9 @@ internal sealed partial class StandingBody {
         float a = one.At.To(body.Goal), b = two.At.To(body.Goal);
         float off = MathF.Max(Vector2.Distance(one.At.Step, body.Goal.Step), Vector2.Distance(two.At.Step, body.Goal.Step)), round = MathF.Max(MathF.Abs(MathF.IEEERemainder(one.At.Yaw - body.Goal.Yaw, 360)), MathF.Abs(MathF.IEEERemainder(two.At.Yaw - body.Goal.Yaw, 360)));
         // (still turning: after it once it's well round. A step's worth it, or it isn't taken)
+        const float lastStep = .02f;
         var waits = Environment.TickCount64 - body.TurnedAt < 220;
-        if(!(off > .05f || round > (waits ? 28 : 7) || body.Last >= 0 && MathF.Max(a, b) > .02f)) { body.Last = -1; return; }
+        if(!(off > .05f || round > (waits ? 28 : 7) || body.Last >= 0 && MathF.Max(a, b) > lastStep)) { body.Last = -1; return; }
         // (the one that's behind; both alike, the one on the side it turns or goes to - never the same twice while there's a way to go)
         var which = MathF.Abs(a - b) > .02f ? a > b ? 0 : 1 : body.Last >= 0 && MathF.Max(a, b) > .1f ? 1 - body.Last : MathF.IEEERemainder(body.Goal.Yaw - one.At.Yaw, 360) + (body.Goal.Step.X - one.At.Step.X) * 60 >= 0 ? 0 : 1;
         var (goes, stays) = which == 0 ? (one, two) : (two, one);
@@ -444,6 +445,9 @@ internal sealed partial class StandingBody {
         var rest = MathF.IEEERemainder(body.Goal.Yaw - stays.At.Yaw, 360);
         // (well round first, on the spot more or less, then off: or the legs go through each other)
         var stride = LeanStride * Math.Clamp(1.5f - MathF.Abs(rest) / 90, .12f, 1);
+        // Split the distance if a full stride would leave too little for the trailing foot to follow.
+        // Otherwise the hips settle halfway short of the preview.
+        if(length > stride && length - stride <= lastStep) stride = length * .5f;
         goes.Go(new(length > stride ? stays.At.Step + way * (stride / length) : body.Goal.Step, MathF.IEEERemainder(stays.At.Yaw + Math.Clamp(rest, -55, 55), 360)), s.Scale * body.Base.Unit);
         body.Last = which;
     }
