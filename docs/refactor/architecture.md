@@ -1909,7 +1909,7 @@ APE works out how somebody squats, kneels or goes up on their toes. `Stances` (`
 
 | What | Where |
 |---|---|
-| A pose lent to APE, and its moves written back | `StanceReach` (`StanceReach.cs`): `Read`, `Frame`, `Put`. A trial gets a copy of the pose and changes nothing |
+| A pose lent to APE, and its moves written back | `StanceReach` (`StanceReach.cs`): `Read`, `Frame`, `Put`; `Back` for a turn of the back alone. A trial gets a copy of the pose and changes nothing |
 | Down to a spot (a kiss, a lick, a hand) | `BodyReach.Solve` picks how; `SolvePosture` tries the one that is kept; `Glide` draws the way there and back |
 | As far down as the wheel says | `BodyReach.Squat`, `Kneel`, `Rise` |
 | What is kept of it for each | `KissStance`: `Choice` (the posture and which way the knees bend), `Glide`, `Contact`, `Knelt` |
@@ -2008,6 +2008,19 @@ Steps L16 and L17. Commits `cf4c3ff5` to `25a1d961`. Suites: `Swaying` (with `su
 - **One solve for the preview and for the body.** `SurfaceBody.cs` gives APE the planted feet, where the hands lie, the sway and the turn of the hips together. What the ghost shows is what you get.
 - **`StandingBody` keeps each body's step, legs and feet** over the frames. `LeanStep` says when a foot goes. Legs are solved once a frame, from the hips as they are after sway and turn.
 - A knee leaves the floor only once the feet carry the weight. Long strides take longer than short ones.
+- **Where to stand and how to get there is APE's** (lane `solve-standing`, `3239d88f`, `a35f5e5f`). Here is what the scene wants: whether to step at all (`LeanStandsFor`), what stands in the way (`LeanStop`, `LeanWall`), when a foot goes and how fast (`LeanStep`, `LeanFoot.Go`).
+- **A hand left across them as they turn away comes down slower** (`LeanHand.Falls`, `10342298`). It has the longest way, round with the body: at the pace of the others it went 4.5 m/s, now 2.4.
+
+| Asked | By | APE |
+|---|---|---|
+| Where to stand so that both shoulders reach | `LeanMath.LeanPlace` | `BodyReach.StandFor` |
+| How far they are turned past what the arm can do | `LeanMath.LeanPast` | `BodyReach.RoundPastArm` |
+| What the legs still give after the back | `LeanMath.LeanFor` | `BodyReach.TipFromAnkles`, `FinishReach` |
+| Which foot goes next, and where it is on its way | `LeanFeetOn`, `LeanFoot` | `BodyReach.NextStep`, `Step` |
+| The hips over the feet | `LeanHipsOn` | `BodyReach.HipsBetween`, `MotionMath.Spring` |
+| One heel up, on caffeine | `Jittery` | `BodyReach.LiftHeel` |
+
+`LeanStance.Yaw` is in degrees (pairs are sent it), APE's `StandPlace.Yaw` in radians: go through `LeanStance.Place` and `Of`.
 - No joint goes more than 40 mm a frame at 60 fps beyond the animation; `surfaces` checks ten cases on each recording.
 
 To compare two builds, one recording a run:
@@ -2305,7 +2318,8 @@ Solvers' lanes S21 and S17. Commits up to `3eca0dca`. Suites: `DpsBend` (`Driven
 Solvers' lanes S20, S22, S23. Commits `5c851eb1`, `0385e2c4`, `383f62c9`. Suites: `Impact` (new: 1,200 slaps, blows and 40,000 shared spots, old sums against new), `ElbowDrag`, `SlapQueue`, `Sparring`, `HandSet`. Not tried in the game.
 
 - **A slap** (`SlapSwing`): times and amounts are here, the joints are `ArmPlacer.Strike` once and `StrikeMoves` each frame. `Before().Travel` counts in seconds of each joint's speed at the hit, not in radians.
-- **Two hands that meet** (`HoldPoses.Meet`, `HandHolding`, the kiss): `BodyReach.SharedPoint`. `ordered: false` when both people must work out the same spot by themselves. `ordered: true` ends within the second one's reach.
+- **Two hands that meet** (`HoldPoses.Meet`, `HandHolding`, the kiss): `BodyReach.SharedPoint`. `ordered: false` when both people must work out the same spot by themselves. `ordered: true` ends within the second one's reach. How far apart they stand for it is `BodyReach.ApartFor` and `ApartAtMost`; the closest and widest allowed are `HandHolding`'s.
+- **Whether a hand gets to a spot, crouching for it too** (`HandReaches`): `BodyReach.InReach`.
 - **A dragged elbow** (`ElbowPulls`): `ElbowSolver.Projected` finds the angle. It gets the matrix from the model to the picture and the picture's size. Keep the angle that was asked for. Reading it back from the drawn elbow makes it creep.
 
 ### 5.110 The phone

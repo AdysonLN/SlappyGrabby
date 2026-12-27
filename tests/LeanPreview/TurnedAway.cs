@@ -31,7 +31,7 @@ internal static unsafe partial class Program {
                     ((IDictionary)h.Get("handsPosedNow")!).Clear();
                     // (how long ago they turned is by the computer's clock: here by the frames')
                     if(bodies[me] is { } its) Headless.Field(its.GetType(), "TurnedAt")!.SetValue(its, turning ? Environment.TickCount64 : 0L);
-                    h.Call("CrouchBeforeHands");
+                    h.Call("crouchFrame.BeforeHands");
                     h.Call("standing.PoseBeforeHands");
                     h.Call("propsFrame.Pose");
                 }
