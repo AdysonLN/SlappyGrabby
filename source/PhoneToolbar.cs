@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
@@ -17,7 +18,7 @@ internal sealed partial class Phone {
 
 internal sealed partial class PhoneToolbar(Settings config, Phone phone, PhoneControls controls, Keys keys,
     PhoneCamera phoneCamera, PhoneShape phoneShape, PhoneCaption phoneCaption, PhoneLight phoneLight, PhoneSnap phoneSnap, PhotoKey photoKey,
-    PhoneCrowd phoneCrowd, PhonePoseBar phonePoses, CrowdList crowdList, SettingsWindow settingsWindow, DevWindow devWindow, Action Save) {
+    PhoneCrowd phoneCrowd, PhonePoseBar phonePoses, CrowdList crowdList, SettingsWindow settingsWindow, Window devWindow, Action Save) {
     private float crowdButtonAt;   // (the Group button's middle: its list drops from there)
 
     private void DrawPhoneToolbar() {

@@ -224,7 +224,7 @@ UiOn | face pose export | facePose.Update
 UiOn | interaction | () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fight.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(! dpsPick.UpdateDpsPick(mainConfig) && ! shaftTipPick.UpdatePenisTipPick() && ! fluidPick.UpdateFluidPick() && ! kissControls.UpdateLipsPick() && ! cumAim.UpdateCumAim() && ! UpdateNippleSpot() && ! UpdateMinionSpot() && ! UpdateLeashSpot() && ! UpdateLeashClick() && ! UpdateYankClick()) UpdateInteractionAs(); } | EndGrab
 UiOn | zoom lock | UpdateZoomLock
 UiOn | hand debug | DrawHandDebug
-UiOn | action watch | WatchActions | () => ActionWatch.Now?.Forget()
+UiOn | action watch | doings.WatchActions | () => ActionWatch.Now?.Forget()
 UiOn | draw skin dots | DrawSkin
 UiLast | windows | () => { if(! GameGui.GameUiHidden) windows.Draw(); }
 UiLast | quick bar | DrawQuickBar

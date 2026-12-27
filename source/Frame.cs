@@ -119,6 +119,7 @@ public sealed partial class Plugin {
         Action<string, Exception> say = (line, ex) => Log.Error(ex, $"Slappy & Grabby: {new OurText(line)}.");
         FrameSteps List(CrashNote.Phase phase, bool rests, params FrameSteps.Step[] steps) => new(phase, rests, clear, phase == CrashNote.Phase.Ui ? drawn : timed, say, null, steps);
         var held = new HeldStandIns();   // (whose leash, phone or stick is in a hand this frame)
+        var doings = new Doings(scene, names, holds, phone, fight, hugging, toybox, remotes.Values, () => actorsShown);
         return new FrameLists(
             // (before the game's own update)
             Tick: List(CrashNote.Phase.Tick, false,
@@ -371,7 +372,7 @@ public sealed partial class Plugin {
                 new("interaction", () => { selfTargeting = Targets.Target != null || Targets.SoftTarget != null; if(fight.Down || PassedOut.Me || drool.UpdateDroolPick() || signGizmoBusy) return; if(!dpsPick.UpdateDpsPick(mainConfig) && !shaftTipPick.UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs(); }, EndGrab),
                 new("zoom lock", UpdateZoomLock),
                 new("hand debug", DrawHandDebug),
-                new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
+                new("action watch", doings.WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
                 new("draw skin dots", DrawSkin)),
             UiLast: List(CrashNote.Phase.Ui, false,
                 // (the game's UI hidden: our windows hidden with it - the grabbing on bodies goes on; open again with the UI)

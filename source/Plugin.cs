@@ -579,7 +579,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phone.IsOut && phone.Mode != 2, () => GameGui.GameUiHidden && InCutscene), GhostHostReady, () => RpClock);
         propOffers = new PropOffers(mainConfig, props, propDoings, propSharing, propHands, standing, tipsyScreen, flameDrag, () => signGizmoBusy = true, Image);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
-        StartSupportLog(Interface.GetPluginConfigDirectory(), SupportVersions(), Log);
+        SupportSessions.Start(Interface.GetPluginConfigDirectory(), SupportSessions.Versions(), Log);
         knownCodes.LoadKnownCodes();
         LoadCounts();
         var version = mainConfig.Version;
@@ -833,6 +833,11 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     private string? LogPair(nint who) => RemoteFor(who)?.Uid;
+
+    internal string SupportHeader(string summary) {
+        var changed = SupportSettings.Changed(mainConfig, SettingsDefaults);
+        return SupportSessions.Header(summary, SupportSessions.Versions(), PluginsSaid(), config.SyncPairs.Count, remotes.Values.Count(r => r.Owner != 0), changed);
+    }
 
     /// <summary>Held or carried by you, or on a leash of yours (GPose: on any there).</summary>
     private MeasuredTie MeasuredTied(nint actor) {

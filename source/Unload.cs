@@ -176,7 +176,7 @@ public sealed partial class Plugin {
         new("background work", BackgroundEnds, Unloaded),   // (after the last that begins any: files deleted, counts written)
         new("ears", ears.Dispose, Unloaded),   // (after it: the sounds end in the background, and go through them till then)
         new("hooks left", GameHooks.GiveBackLeft, Unloaded),   // (none should be: said if there is one)
-        new("support log", StopSupportLog, Unloaded),   // (what failed above is in it)
+        new("support log", SupportSessions.Stop, Unloaded),   // (what failed above is in it)
         new("crash note", CrashNote.Stop, Unloaded),   // (it tells how far unloading got)
     };
 

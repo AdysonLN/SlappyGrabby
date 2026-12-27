@@ -278,3 +278,24 @@ internal sealed class SupportLog : IDisposable {
         writer.Join(TimeSpan.FromSeconds(5));
     }
 }
+
+internal static partial class SupportSessions {
+    /// <summary>From here on it's kept.</summary>
+    internal static void Start(string folder, string versions, GatedLog log) {
+        SupportLog.Now = new(Path.Combine(folder, "support_log"), versions);
+        ActionWatch.Now = new((area, line) => log.Act(area, $"{new OurText(line)}"));
+    }
+
+    internal static void Stop() {
+        ActionWatch.Now = null;
+        var log = SupportLog.Now;
+        SupportLog.Now = null;
+        log?.Dispose();
+    }
+
+    /// <summary>What an export says first. Only what's listed here goes in: no names, codes, paths, or anything typed.</summary>
+    /// <param name="summary">The settings' own, as "Copy summary" copies it.</param>
+    internal static string Header(string summary, string versions, string plugins, int pairs, int nearby, List<string> changed) =>
+        $"{summary}\n{versions}\n{plugins}\nPairs: {pairs}, near you: {nearby}\n\n" +
+        $"Settings that aren't the defaults (sync key, codes, pairs, folders and anything typed are never in here):\n{(changed.Count == 0 ? "none" : string.Join("\n", changed))}";
+}

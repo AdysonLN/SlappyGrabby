@@ -313,6 +313,7 @@
   CumStrand
   CumStyle
   Dangles
+  Doings
   DpsActors
   DpsBender
   DpsRates
@@ -673,6 +674,7 @@
   StrapWay
   StringPhysics
   Strings
+  SupportSessions
   SurfaceLook
   SurfaceSpots
   Sweeps
@@ -737,7 +739,6 @@
 4 Features, not yet:
   Actors.cs
   ArmAnswers.cs
-  Doings.cs
   DpsRestHands.cs
   ElbowHandle.cs
   FaceFacts.cs
