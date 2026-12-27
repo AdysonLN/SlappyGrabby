@@ -1,5 +1,7 @@
 using System;
 using System.Numerics;
+using System.Threading;
+using System.Threading.Tasks;
 using Ape.Posing;
 using ReferenceArm = GrabbySlappy.HandPlace;
 using static GrabbySlappy.Tests.Replay;
@@ -79,9 +81,10 @@ internal static class Guide {
 
     [Fixture]
     private static void Crossing() {
+        var worker = new ReferenceArm.Worker();
         foreach(var fps in Rates) {
             var before = new HandPlaceArm();
-            var state = new ArmGuideState();
+            var state = new ReferenceArm.Motion(worker);
             var wrist = new Replay($"wrist at {fps} fps");
             var elbow = new Replay($"elbow at {fps} fps", 2, .5f);
             var shoulder = new Replay($"shoulder at {fps} fps", 2, .5f);
@@ -92,7 +95,10 @@ internal static class Guide {
                 grip.X += .03f * MathF.Sin(5 * t);
                 var goal = new ArmGuideGoal(grip, Vector3.UnitZ, -Vector3.UnitX);
                 before.Step(grip, goal.Fingers, goal.Palm, 1f / fps);
-                var fit = ReferenceArm.Step(state, goal, 1f / fps);
+                // Deliver on this frame to compare the sums independently of scheduling.
+                state.Ask(goal);
+                worker.Batch();
+                var fit = state.Advance(goal, 1f / fps);
                 Require(fit.Found, $"no step at {fps} fps, frame {i}");
                 var a = HandPlace.Pose(before.Now);
                 var b = Arm.Pose(state.Now);
@@ -108,5 +114,92 @@ internal static class Guide {
             elbow.Check();
             shoulder.Check();
         }
+    }
+
+    [Fixture]
+    private static void LateAnswers() {
+        var worker = new ReferenceArm.Worker();
+        var low = new ArmGuideGoal(HandPlace.Shoulder + new Vector3(.13f, -.32f, .19f), Vector3.UnitZ, -Vector3.UnitX);
+        var high = low with { Grip = low.Grip + .69f * Vector3.UnitY };
+        foreach(var fps in Rates) {
+            var a = new ReferenceArm.Motion(worker);
+            var b = new ReferenceArm.Motion(worker);
+            var dt = 1f / fps;
+            Require(a.Step(low, dt).Found && b.Step(high, dt).Found && !a.Settled && !b.Settled, "cold arms need guidance");
+            var first = a.Now.ToArray();
+            a.Reset();
+            b.Step(low, dt);
+            worker.Batch();
+            // Same grip after a reset, and a jump that came back before its answer arrived.
+            a.Step(low, dt);
+            b.Step(high, dt);
+            Require(a.Sheet == -1 && b.Sheet == -1 && a.Now.SequenceEqual(first), "an obsolete answer was used");
+            worker.Batch();
+            a.Step(low, dt);
+            Require(a.Sheet >= 0, "the replacement was never accepted");
+            b.From(HandPlaceArm.By[0]);
+            b.Step(high, dt);
+            Require(b.Sheet == -1, "an old answer survived a new starting arm");
+            worker.Batch();
+        }
+    }
+
+    [Fixture]
+    private static void Delayed() {
+        var worker = new ReferenceArm.Worker();
+        var start = HandPlaceArm.By[0];
+        var pose = HandPlace.Pose(start);
+        var goal = new ArmGuideGoal(pose.Grip, pose.Fingers, pose.Palm);
+        foreach(var fps in Rates) {
+            var arm = new ReferenceArm.Motion(worker);
+            arm.From(start);
+            var dt = 1f / fps;
+            for(var i = 0; i < 4; i++) {
+                var fit = arm.Step(goal, dt);
+                var now = Arm.Pose(arm.Now);
+                Require(fit.Found && arm.Sheet == -1 && !arm.Settled && Vector3.Distance(now.Wrist, pose.Wrist) < .001f &&
+                    Vector3.Distance(now.Elbow, pose.Elbow) < .002f && fit.Depth <= HandPlace.Uneasy(start).Deep + .0005f, "drift while waiting");
+            }
+            worker.Batch();
+            Require(arm.Step(goal, dt).Found && arm.Sheet >= 0, $"answer after four frames at {fps} fps");
+            worker.Batch();
+        }
+    }
+
+    [Fixture]
+    private static void WakeAndStop() {
+        var worker = new ReferenceArm.Worker();
+        using var stop = new CancellationTokenSource();
+        var running = Task.Run(() => worker.Run(stop.Token, null));
+        try {
+            var job = new ReferenceArm.Search();
+            foreach(var by in HandPlaceArm.By) {
+                var p = HandPlace.Pose(by);
+                job.Set(1, new(p.Grip, p.Fingers, p.Palm), by);
+                worker.Post(job);
+                Require(SpinWait.SpinUntil(() => job.Ready, 5000) && job.Sheet >= 0, "the worker missed a hand");
+            }
+        } finally {
+            stop.Cancel();
+            Require(running.Wait(5000), "the idle worker didn't stop");
+        }
+    }
+
+    [Fixture]
+    private static void Publication() {
+        var worker = new ReferenceArm.Worker();
+        var a = new ReferenceArm.Motion(worker);
+        var b = new ReferenceArm.Motion(worker);
+        var goal = new ArmGuideGoal(HandPlace.Shoulder + new Vector3(.13f, -.32f, .19f), Vector3.UnitZ, -Vector3.UnitX);
+        for(var i = 0; i < 10; i++) {
+            var to = goal with { Grip = goal.Grip + (i % 4 < 2 ? .01f : -.01f) * Vector3.UnitY };
+            var start = GC.GetAllocatedBytesForCurrentThread();
+            var first = a.Step(goal, .016f);
+            var second = b.Step(to, .016f);
+            worker.Batch();
+            var bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+            Require(first.Found && second.Found && (i < 2 || bytes == 0), $"two arms, frame {i}, {bytes} bytes");
+        }
+        Require(a.Sheet >= 0 && b.Sheet >= 0, "a hand was lost in the batch");
     }
 }

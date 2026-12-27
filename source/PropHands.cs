@@ -896,7 +896,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         var spot = shoulder + Vector3.Transform(reach, arm.Heading) * arm.Length;
         Vector3 fingersWay = Vector3.Transform(arm.Fingers, arm.Heading), palmWay = Vector3.Transform(arm.Palm, arm.Heading);
         // (what the arm's own way was in is what the next one starts from: the chest's frame)
-        var goes = arm.Carried is { } carried ? carried : placedHands.PlaceHand(arm.Placed, shoulder, spot, fingersWay, palmWay, arm.Heading, arm.Length, outward, mine);
+        var goes = arm.Carried is { } carried ? carried : placedHands.PlaceHand(arm.Placed, body, shoulder, spot, fingersWay, palmWay, arm.Heading, arm.Length, outward, mine);
         // (on a hand that's palm up: the elbow in by the side - out where it usually is, no wrist turns that far)
         if(goes is { } flat && arm.Carried == null && arm.Hold?.How.Kind is RpHoldKind.Palm or RpHoldKind.Cup)
             goes = flat with { Elbow = Vector3.Transform(flat.Elbow, Quaternion.CreateFromAxisAngle(SafeNormal(spot - shoulder, Vector3.UnitZ), -outward * RpTucked)) };

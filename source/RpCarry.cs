@@ -35,7 +35,7 @@ internal sealed partial class PropHands {
         private SlappyProps.Pose standAt;
         private PropMouth mouth;
         private readonly float[] arm = new float[HandPlace.Joints];
-        private readonly Ape.Posing.ArmGuideState placed = new();      // (moved by its handle: its elbow as a sign's or a toy's goes, eased all the way)
+        private readonly HandPlace.Motion placed = new(HandPlace.Searches);      // (moved by its handle: its elbow as a sign's or a toy's goes, eased all the way)
         private SignEditData shown = SignEditData.None;    // (how you've moved it, as it's got to: a jump of it - a reset - gone over to)
         private float settles;                             // (just moved: the hand's still under the mouse)
         private Vector3 heldUp = Vector3.UnitY, spotOff;   // (what the solver's wrist didn't give of what was asked: that's kept to)
@@ -153,8 +153,8 @@ internal sealed partial class PropHands {
                     if(off.Length() > .985f * HandPlace.Arm) { w = HandPlace.Shoulder + Vector3.Normalize(off) * (.985f * HandPlace.Arm); spot = held.In(w, f, n).Spot; }
                     // (the elbow: as it's held with while it's near there, more and more the solver's the further off it's put. Both go
                     // along with the hand, and neither's ever worked out afresh: that was the arm snapping over once it was let be)
-                    if(other) placed.Reset(); else if(None(was)) placed.From(arm);
-                    if(!HandPlace.Step(placed, HandPlace.Goal(w, f, n), dt).Found) return;
+                    if(other) placed.Reset(); else if(None(was) && stood <= 0) placed.From(arm);
+                    if(!placed.Step(HandPlace.Goal(w, f, n), dt).Found) return;
                     var share = PlacedHands.MovedShare(shown, SignEditData.None);
                     Span<float> q = stackalloc float[HandPlace.Joints];
                     PropMotion.Put(row.Held, w, f, n, 0, q);

@@ -42,7 +42,8 @@ public sealed partial class Plugin {
                 }
                 var others = new Thread[Math.Clamp(Environment.ProcessorCount / 2, 1, 4) - 1];
                 for(var i = 0; i < others.Length; i++) others[i] = Quiet(Compile);
-                _ = HandPlace.Guide;
+                var searches = HandPlace.Searches;
+                Background.Run("placed arms", stopping => searches.Run(stopping, Background.Failed));
                 WarmTables();
                 WarmSaving();
                 WarmGates();

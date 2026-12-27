@@ -752,7 +752,7 @@ internal sealed class ToyPosing {
         }
 
         // ---- the arm reaching it: the elbow, the collarbone and the upper body as they go for a hand there
-        var arm = placed.Share <= 0 ? null : placedHands.PlaceHand(placed, shoulder, spot, FingersFor(axis, palmWay), palmWay, heading, length, outward, mine && run.Weight <= 0f);
+        var arm = placed.Share <= 0 ? null : placedHands.PlaceHand(placed, body, shoulder, spot, FingersFor(axis, palmWay), palmWay, heading, length, outward, mine && run.Weight <= 0f);
         var share = arm != null ? placed.Share : 0;
         if(arm is { } goes && bodyTurns && placed.Body > 0) bodyTurned = handPoser.TurnUpperBody(actor, body, pose, heading, goes.Body * (placed.Body * risen), outward, starts, touched);
         // (the little it moves by itself, while it's only held: on top of where it's been put - that's where the handle stays)

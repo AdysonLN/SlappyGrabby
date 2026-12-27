@@ -8,13 +8,17 @@ namespace GrabbySlappy;
 
 /// <summary>One hand moved off where it comes: how far it's got, and its arm.</summary>
 internal sealed class PlacedHand {
-    public ArmGuideState Arm { get; } = new();
+    internal HandPlace.Motion Arm { get; } = new(HandPlace.Searches);
+    private Body? owner;
+    private Rig? rig;
+    private float side;
+    private int seen = -100, advanced = -100;
+    private ArmGuideGoal last;
     public SignEditData Shown = SignEditData.None;   // (as it's got to; Elbow: the older pull, eased out once it's moved)
     public float Share, Body;                        // (how much the arm's from the table; how much the upper body helps)
     public int Frame = -100;
     // (where an edit really ends up - in reach - and the one that's for)
     public Vector3 Goal, GoalOf = new(float.NaN);
-    public Vector3 At, Fingers, Palm;
     public bool Solved, First;
     public Vector3 Elbow;                            // (its way off the shoulder as shown)
     public int ElbowFrame = -100;
@@ -22,6 +26,23 @@ internal sealed class PlacedHand {
     public string? UsualOf;
 
     public void Afresh() { Arm.Reset(); Solved = false; First = true; Share = Body = 0; }
+
+    // The body and its rig stay on the game thread. A change of either retires even an answer already in flight.
+    internal bool Follow(Body body, float outward, in ArmGuideGoal goal, bool due, float dt) {
+        var changed = owner != body || rig != body.Rig || side != outward;
+        if(changed || renderFrame - seen > 5) {
+            if(changed && owner != null) Elbow = default;
+            (owner, rig, side) = (body, body.Rig, outward);
+            Arm.Reset();
+            Solved = false;
+        }
+        seen = renderFrame;
+        if(Solved && (advanced == renderFrame || !due || Arm.Settled && HandPlace.Motion.Same(goal, last))) return true;
+        if(!Arm.Step(goal, dt).Found) return false;
+        (last, advanced, Solved) = (goal, renderFrame, true);
+        return true;
+    }
+
     /// <summary>An edit's move as it's really taken: dragged on from there, not from out of reach.</summary>
     public Vector3 Taken(Vector3 move) => GoalOf == move && Vector3.Distance(Goal, move) > .004f ? Goal : move;
 }
@@ -93,21 +114,15 @@ internal sealed class PlacedHands(Plugin old) {
     }
 
     /// <summary>The arm for a hand there (model space), eased on from last frame's.</summary>
-    internal PlacedPose? PlaceHand(PlacedHand h, Vector3 shoulder, Vector3 wrist, Vector3 fingers, Vector3 palm, Quaternion heading, float length, float outward, bool everyFrame) {
+    internal PlacedPose? PlaceHand(PlacedHand h, Body body, Vector3 shoulder, Vector3 wrist, Vector3 fingers, Vector3 palm, Quaternion heading, float length, float outward, bool everyFrame) {
         if(length < .01f) return null;
         var toChest = Quaternion.Inverse(heading);
         Vector3 Own(Vector3 v) => OwnSide(Vector3.Transform(v, toChest), outward);
         Vector3 Model(Vector3 v) => Vector3.Transform(OwnSide(v, outward), heading);
         Vector3 f = Own(SafeNormal(fingers, Vector3.UnitZ)), n = Own(SafeNormal(palm, -Vector3.UnitX));
         var goal = HandPlace.Goal(HandPlace.Shoulder + Own(wrist - shoulder) * (HandPlace.Arm / length), f, n);
-        var at = goal.Grip;
-        if(!float.IsFinite(at.LengthSquared() + f.LengthSquared() + n.LengthSquared())) return null;
-        // (still, and there: nothing to work out again)
-        var same = h.Solved && h.Arm.Settled && Vector3.DistanceSquared(at, h.At) < 2.5e-7f && Vector3.Dot(f, h.Fingers) > .99999f && Vector3.Dot(n, h.Palm) > .99999f;
-        if(!h.Solved || !same && (everyFrame || tick60)) {
-            if(!HandPlace.Step(h.Arm, goal, Math.Clamp(everyFrame ? lastDt : tick60Dt, .0005f, .1f)).Found) return null;
-            (h.At, h.Fingers, h.Palm, h.Solved) = (at, f, n, true);
-        }
+        if(!float.IsFinite(goal.Grip.LengthSquared() + f.LengthSquared() + n.LengthSquared())) return null;
+        if(!h.Follow(body, outward, goal, everyFrame || tick60, Math.Clamp(everyFrame ? lastDt : tick60Dt, .0005f, .1f))) return null;
         var q = h.Arm.Now;
         var p = HandPlace.Guide.Pose(q);
         if(!float.IsFinite(p.Grip.LengthSquared())) { h.Arm.Reset(); h.Solved = false; return null; }
