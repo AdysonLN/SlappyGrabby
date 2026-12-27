@@ -25,6 +25,11 @@ internal static unsafe partial class Program {
         return () => h.Call("kissing.PoseKisses", sounds);
     }
 
+    private static T Meeting<T>(string field) {
+        var meeting = ((IDictionary)h.Get("kissing.kissShares")!)[Me.Address]!;
+        return (T)Headless.Field(meeting.GetType(), field)!.GetValue(meeting)!;
+    }
+
     private static void SharedKisses() {
         foreach(var (mine, theirs, seated) in new[] {
             (false, false, false), (true, false, false), (false, true, false), (true, true, false), (true, true, true)
@@ -49,17 +54,28 @@ internal static unsafe partial class Program {
                 var what = $"a kiss, legs {mine} / {theirs}, seated {seated}";
                 Check(what, !moved && (a.Progress > 0) == mine && (b.Progress > 0) == (theirs && !seated),
                     $"moved {moved}, glides {a.Progress} / {b.Progress}");
+                Check($"{what}, shared only on their feet", Meeting<bool>("Ok") == !seated, $"shared {Meeting<bool>("Ok")}");
                 if(seated) continue;
 
-                var shares = (IDictionary)h.Get("kissing.kissShares")!;
-                int Made() => (int)Headless.Field(shares[Me.Address]!.GetType(), "Made")!.GetValue(shares[Me.Address])!;
-                var first = Made();
+                var found = Meeting<object>("Found");
+                ReachPosture? Chosen(string side) => ((ReachState)Headless.Field(found.GetType(), side)!.GetValue(found)!).Posture;
+                Check($"{what}, both as chosen", Chosen("Mine") == a.Posture && Chosen("Theirs") == b.Posture,
+                    $"chose {Chosen("Mine")} / {Chosen("Theirs")}, drew {a.Posture} / {b.Posture}");
+                var first = Meeting<int>("Made");
                 var steady = true;
+                var gap = 0f;
                 two.Go(200, t => {
                     Pose(t);
-                    steady &= GlideOf(t.Mine).Posture == a.Posture && GlideOf(t.Theirs).Posture == b.Posture;
+                    gap = MathF.Max(gap, Vector3.Distance(t.Mine.Lip(), t.Theirs.Lip()));
+                    steady &= GlideOf(t.Mine) is { Releasing: false } left && left.Posture == a.Posture &&
+                        GlideOf(t.Theirs) is { Releasing: false } right && right.Posture == b.Posture;
                 });
-                Check($"{what}, 200 frames still", !moved && steady && Made() == first, $"moved {moved}, same posture {steady}, chosen at {first} then {Made()}");
+                Check($"{what}, 200 frames still", !moved && steady && Meeting<int>("Made") == first,
+                    $"moved {moved}, same posture {steady}, chosen at {first} then {Meeting<int>("Made")}");
+                Check($"{what}, both mouths stay together", gap <= .02f, $"{gap * 1000:F1} mm apart");
+                other->Mode = CharacterModes.InPositionLoop;
+                two.Go(1, _ => kiss());
+                Check($"{what}, the other sits down in place", !Meeting<bool>("Ok"), "still sharing");
             } finally { other->Mode = mode; }
         }
     }
@@ -208,14 +224,14 @@ internal static unsafe partial class Program {
         var call = Expression.Call(Expression.Constant(kissing), find, Expression.Constant(Me.Address), Expression.Constant(Pal.Address),
             Expression.Constant(Mouth(Me.Address)!.Value), Expression.Constant(Mouth(Pal.Address)!.Value), Expression.Constant(true));
         var share = Expression.Lambda<Func<bool>>(Expression.Property(call, "Ok")).Compile();
-        var kept = (IDictionary)h.Get("kissing.kissShares")!;
         var times = new List<long>();
         long worst = 0, bytes = 0;
-        int frames = 0;
+        int longest = 0;
         for(var run = -10; run < 31; run++) {
-            kept.Clear();
+            // Let the answer expire. Keep the two pose buffers warm as in the game.
+            for(var i = 0; i < 30; i++) frame();
             long total = 0;
-            frames = 0;
+            int frames = 0;
             bool done;
             do {
                 if(++frames > 30) throw new InvalidDataException("no shared meeting after 30 frames");
@@ -229,11 +245,14 @@ internal static unsafe partial class Program {
                 worst = Math.Max(worst, elapsed);
                 bytes = Math.Max(bytes, GC.GetAllocatedBytesForCurrentThread() - before);
             } while(!done);
-            if(run >= 0) times.Add(total);
+            if(run >= 0) {
+                times.Add(total);
+                longest = Math.Max(longest, frames);
+            }
         }
-        kept.Clear();
+        ((IDictionary)h.Get("kissing.kissShares")!).Clear();
         times.Sort();
         static double Ms(long ticks) => 1000d * ticks / Stopwatch.Frequency;
-        Console.WriteLine($"    search, median {Ms(times[times.Count / 2]):F3} ms over {frames} frames, worst frame {Ms(worst):F3} ms, at most {bytes} B/frame");
+        Console.WriteLine($"    search, median {Ms(times[times.Count / 2]):F3} ms, at most {longest} frames, worst frame {Ms(worst):F3} ms, at most {bytes} B/frame");
     }
 }

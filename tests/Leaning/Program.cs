@@ -22,7 +22,7 @@ internal static partial class Program {
     private static int failed;
     private static Headless h = null!;
     private static readonly List<string> said = [];
-    private static readonly Dictionary<int, (bool Mine, bool Theirs)> reaching = [];
+    private static readonly Dictionary<int, (bool Mine, bool Theirs, bool Waiting)> reaching = [];
     private static readonly List<(string What, bool Ok, string Saw)> held = [];
 
     private static readonly IPlayerCharacter Me = Headless.Someone("Testa Probe", 0, default), Pal = Headless.Someone("Proba Secunda", 2, default);
@@ -93,6 +93,7 @@ internal static partial class Program {
     // coordinates, keeping the other body, timing and success of the lean in the comparison.
     private static string Compare(int i, string line) {
         if(!reaching.TryGetValue(i, out var legs)) return line;
+        if(legs.Waiting) return line.Split(" | ")[0];
         var bodies = line.Split(" / ");
         if(bodies.Length != 2) return line;
         var end = bodies[0].LastIndexOf("leant ", StringComparison.Ordinal) + "leant ".Length;
@@ -180,7 +181,7 @@ internal static partial class Program {
         internal readonly Figure Mine, Theirs;
         internal readonly Dictionary<(Figure, string), Vector3> Standing = [];
         internal int Frame;
-        internal bool Leant, LegsAsked, ByHand;
+        internal bool Leant, LegsAsked, ByHand, Shared;
         internal float Time => Frame * Dt;
 
         internal Two(float mine = 1, float theirs = 1, float apart = .5f) {
@@ -320,7 +321,7 @@ internal static partial class Program {
             h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), Vector2.Zero, true);
         });
         var gap = Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip());
-        Check("two mouths meet with the taller one idling low", gap < .03f, $"{gap * 1000:F1} mm apart");
+        Check("two mouths meet with the taller one idling low", gap <= .02f, $"{gap * 1000:F1} mm apart");
     }
 
     private static void WheelHeight() {
@@ -681,10 +682,12 @@ internal static partial class Program {
             string Bones(Figure f) => string.Join(" ", new[] { "n_hara", "j_sebo_c", "j_kao", "j_asi_b_l", "j_asi_d_l", "j_te_r" }.Select(b => N(f.At(b) - Here))) + " lips " + N(f.Lip() - Here);
             play(when => {
                 var name = $"{what}, {when}";
-                if(!show && (two.LegsAsked || two.ByHand) && two.Frame > 1) {
+                if(!show && (two.LegsAsked || two.ByHand || two.Shared) && two.Frame > 1) {
                     var mine = Supports(name, two, two.Mine);
                     var theirs = Supports($"{name}, the other", two, two.Theirs);
-                    if(mine || theirs) reaching.Add(said.Count, (mine, theirs));
+                    // A shared spot changes both backs even with the legs off. It can still be in the works at frame 15.
+                    if(two.Shared) reaching.Add(said.Count, (true, true, two.Frame == 15 && !two.Leant && Meeting<bool>("Searching")));
+                    else if(mine || theirs) reaching.Add(said.Count, (mine, theirs, false));
                 }
                 said.Add($"{name} | {(two.Leant ? "leant" : "not leant")} {Bones(two.Mine)} / {Bones(two.Theirs)}");
             });
@@ -784,17 +787,16 @@ internal static partial class Program {
 
         // ---- mouth to mouth
         foreach(var (what, mine, theirs, legs) in new[] { ("two as tall as each other kiss", 1f, 1f, true), ("a tall one kisses a small one", 1.12f, .88f, true), ("a small one kisses a tall one", .88f, 1.12f, true), ("two kiss, no legs", 1f, .9f, false) }) {
-            var two = new Two(mine, theirs);
+            var two = new Two(mine, theirs) { Shared = true };
             // Only the one starting the kiss has turned off crouching. The other can still rise.
             float ToeSlip(string toe) => Vector3.Distance(two.Theirs.At(toe), two.Standing[(two.Theirs, toe)]);
             var slip = 0f;
             Through(what, two, t => {
                 h["kissing.kissPosed|kissPosed"] = false;
-                t.LegsAsked = legs;
                 h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), new Vector2(4 * MathF.Sin(t.Frame * .1f), 0), legs);
                 t.Leant = (bool)h.Get("kissing.kissPosed|kissPosed")!;
                 if(!legs) slip = MathF.Max(slip, MathF.Max(ToeSlip("j_asi_e_l"), ToeSlip("j_asi_e_r")));
-            }, then: w => Held($"{w}: their mouths meet", Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) < .03f, $"{Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) * 1000:0} mm apart"));
+            }, then: w => Held($"{w}: their mouths meet", Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) <= .02f, $"{Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) * 1000:0} mm apart"));
             if(!legs) {
                 var heel = two.Theirs.At("j_asi_d_l").Y - two.Standing[(two.Theirs, "j_asi_d_l")].Y;
                 Held($"{what}: the other rises over planted toes", heel > .02f && slip < .001f,
@@ -808,15 +810,19 @@ internal static partial class Program {
         void Kiss(Two t) => h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, 1f, Vector2.Zero, true);
         float Across() => ((Vector3)h.Get("kissing.kissSpotWorld|kissSpotWorld")!).Z - Here.Z;
         rise.Go(1, Kiss);
+        var failedAt = show ? 0 : Meeting<int>("Made");
         rise.Theirs.Lower = 0;
         rise.Go(19, Kiss);
         var before = Across();
+        var waited = show || Meeting<int>("Made") == failedAt;
         rise.Go(1, Kiss);
+        var retried = show || Meeting<int>("Made") == failedAt + 20;
+        for(var i = 0; i < 4 && Across() == before; i++) rise.Go(1, Kiss);
         var first = Across();
         rise.Go(20, Kiss);
         var after = Across();
         Held("stood up without moving: after 20 frames the kiss glides back to halfway",
-            before > .30f && first < before && first > .30f && MathF.Abs(after - .25f) < .001f, $"{before}, {first}, {after}");
+            waited && retried && before > .30f && first < before && first > .30f && MathF.Abs(after - .25f) < .001f, $"{before}, {first}, {after}");
 
         if(!show) {
             var pair = new Two();
@@ -838,7 +844,7 @@ internal static partial class Program {
                 h.Going("Kisses", "");
                 pair.Go(1, _ => h.Call("ApplyKiss"));
                 (h["LipsOffset"], h["LipsOffsetSet"]) = (new Vector3(.01f, 0, 0), true);
-                Hold(20);
+                Hold(30);
             } finally {
                 h["LoggingOn|loggingOn"] = false;
                 StandIn.Answers.TryRemove("IPluginLog.Information", out _);

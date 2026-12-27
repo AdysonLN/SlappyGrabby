@@ -21,8 +21,10 @@ namespace GrabbySlappy;
 /// <param name="Nod">A lick: how far its nod moves the lips off the spot.</param>
 /// <param name="Sway">...and how far its body rocks with it, degrees: + drawn back at the top of a lick, - in at the bottom.</param>
 /// <param name="Fresh">...and it's eased in again from nothing: its reach for her eased in again from none.</param>
+/// <param name="Shared">The stance chosen together with the other mouth's.</param>
 internal readonly record struct Lean(Vector3 At, Vector3 Facing, float W, Vector2 Tilt = default, float Amount = 1, bool Legs = false, bool Tiptoe = false,
-    bool Lick = false, Vector3? LegsAt = null, bool Paced = false, Vector3 Stroke = default, Vector3 Nod = default, float Sway = 0, bool Fresh = false);
+    bool Lick = false, Vector3? LegsAt = null, bool Paced = false, Vector3 Stroke = default, Vector3 Nod = default, float Sway = 0, bool Fresh = false,
+    Ape.Posing.ReachState Shared = default);
 
 // Bringing a mouth to a spot: where somebody's lips are, and the back, the neck and the head bent till they're where they're wanted - a kiss, a
 // mouth's own DPS, two at a pair emote. The legs, where a lean isn't enough, are KissLegs.cs's.
@@ -260,17 +262,18 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
             if(down != null) firstMost = KissMost[0] + 13f * down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f));
             // (a lick: its shape no further on than the hips have got down to the knees - not the face up into nothing, half
             // stood, while they get there; on the way out the lick's own ease takes it off as ever)
-            // (...a bob knelt down to it too: its lean no further on than the knees are down)
-            if((lean.Lick || lean.Paced) && down != null && down.To.Kneel) {
+            // (...a bob or the taller one kneeling for a kiss too: the lean no further on than the knees are down)
+            var followHips = lean.Lick || lean.Paced || lean.Shared.Posture is { Sit: not null };
+            if(followHips && down != null && down.To.Kneel) {
                 var gotDown = down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f));
                 w = MathF.Min(w, gotDown);
                 // (...and its reach for her none of it till 70% of the way down, all of it once there)
                 if(lean.Lick) lickReach = Math.Clamp((gotDown - 0.7f) / 0.3f, 0f, 1f);
             }
             if(lean.Lick && down != null) lickReach = limbs.EaseLick(down, lean.Fresh, lickReach);
-            // (a lick or a bob knelt down to: reach from where the hips will be once they're down, so the back and neck
+            // (reach from where the hips will be once they're down, so the back and neck
             // don't bend further to make up for hips still sinking, then give it back as they land)
-            if((lean.Lick || lean.Paced) && down != null && down.DoneFrame == renderFrame) hipsToGo = down.HipsToGo;
+            if(followHips && down != null && down.DoneFrame == renderFrame) hipsToGo = down.HipsToGo;
         }
         if(!KissMouth(pose, head, restHead, lips, out var from, out _)) { Miss = "no mouth"; if(onLegs) limbs.Done(actor, body, pose, count, before, touched); return false; }
         // (too far to lean to: left alone - never bent double at something out of reach)
