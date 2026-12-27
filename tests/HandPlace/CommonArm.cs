@@ -135,16 +135,48 @@ internal static class CommonArm {
     [Fixture]
     private static void CollarAndElbow() {
         static float Smooth(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+        var shoulder = Headless.Kind("SignTables")!.GetMethod("SignShoulder", Headless.Any)!.CreateDelegate<Func<float, float, float, bool, Quaternion>>();
         foreach(var side in new[] { -1f, 1f }) {
             foreach(var lead in new[] { 0f, 6f }) {
                 var lift = 31 * Smooth((.15f + .20f) / 1.08f);
                 var reach = lead + 10 * Smooth((.7f - .25f) / .64f);
                 var turn = Quaternion.CreateFromAxisAngle(Y, -side * reach * MathF.PI / 180) * Quaternion.CreateFromAxisAngle(Z, side * lift * MathF.PI / 180);
-                Require(Degrees(turn, ArmPlacer.Collar(side * X, .15f, .7f, 31, 10, lead)) < .001f, "the collar in the chest frame");
+                Require(Degrees(turn, shoulder(.15f, .7f, side, lead != 0)) < .001f, "the collar in the chest frame");
             }
             var pole = ArmPlacer.BetweenPoles(side * X + Z, -side * X + Z, Z, .5f);
             Require(Vector3.Distance(pole, side * Y) < 1e-6f, "opposite elbows swing around the reach");
         }
+    }
+
+    [Fixture]
+    private static unsafe void LimitWrites() {
+        short* parents = stackalloc short[] { -1, 0, 1, 0, 2, 3 };
+        hkQsTransformf* bones = stackalloc hkQsTransformf[6];
+        hkaSkeleton skeleton = default;
+        hkaPose pose = default;
+        skeleton.ParentIndices.Data = parents;
+        pose.Skeleton = &skeleton;
+        pose.ModelPose.Data = bones;
+        skeleton.ParentIndices.Length = skeleton.Bones.Length = pose.ModelPose.Length = pose.LocalPose.Length = 6;
+        var view = Headless.View(Pointer.Box(&pose, typeof(hkaPose*)), copy: true);
+        hkQsTransformf before = default;
+        before.Translation.X = before.Rotation.W = before.Scale.X = before.Scale.Y = before.Scale.Z = 1;
+        new Span<hkQsTransformf>(bones, 6).Fill(before);
+        bones[1].Translation.X = 0;
+        var hand = Headless.New("Body");
+        var other = Headless.New("Body");
+        var held = Read<System.Collections.IDictionary>(hand, "Last");
+        var posed = Read<System.Collections.IDictionary>(other, "Last");
+        held[2] = posed[4] = Headless.New("Written", ("Valid", true), ("Result", before));
+        held[4] = Headless.New("Written", ("Valid", true));
+        var by = Quaternion.CreateFromAxisAngle(Z, MathF.PI / 2);
+        Headless.PluginType.GetMethod("TurnLimitedArm", Headless.Any)!.Invoke(null, [view, 1, Vector3.Zero, by, hand, other]);
+        Require(MathF.Abs(bones[1].Rotation.Z - by.Z) < 1e-6f && MathF.Abs(bones[4].Translation.Y - 1) < 1e-6f &&
+            bones[3].Translation.X == 1 && bones[5].Translation.X == 1,
+            "only descendants follow the collar");
+        Require(Read<hkQsTransformf>(held[2]!, "Result").Translation.Y == bones[2].Translation.Y &&
+            Read<hkQsTransformf>(posed[4]!, "Result").Translation.Y == bones[4].Translation.Y &&
+            Read<hkQsTransformf>(held[4]!, "Result").Rotation.W == 0, "only matching writes follow the corrected arm");
     }
 
     [Fixture]
@@ -155,6 +187,8 @@ internal static class CommonArm {
             ("j_ude_a_l", new(new(-123.1f, 96.7f), new(-85.1f, 55.4f), new(-116.9f, 67.2f))),
             ("j_ude_a_r", new(new(-107.8f, 135.2f), new(-70.1f, 85.8f), new(-104.6f, 68.9f)))
         ];
+        var shoulder = Headless.PluginType.GetMethod("ShoulderLimit", Headless.Any)!.CreateDelegate<Func<int, JointLimit>>();
+        Require(shoulder(0) == measured[2].Range && shoulder(1) == measured[3].Range, "hand release uses each shoulder's own limits");
         var rest = Quaternion.CreateFromAxisAngle(Y, -.32f);
         foreach(var (bone, range) in measured) {
             Require(JointLimits.Measured(bone) == range, bone);

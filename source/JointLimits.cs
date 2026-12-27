@@ -15,42 +15,12 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private const float JointLimitRoom = 15f;   // (degrees past the measured range still allowed)
 
-    // (measured on each side separately: twist round X, then the bend left over about Y and Z)
-    private static JointLimit ShoulderLimit(int side) => side == 0
-        ? new(new(-123.1f, 96.7f), new(-85.1f, 55.4f), new(-116.9f, 67.2f))
-        : new(new(-107.8f, 135.2f), new(-70.1f, 85.8f), new(-104.6f, 68.9f));
+    private static JointLimit ShoulderLimit(int side) => JointLimits.Measured(side == 0 ? "j_ude_a_l" : "j_ude_a_r")!.Value;
 
-    private static readonly (string Bone, JointLimit Limit)[] JointLimitTable = {
-        ("j_sako_l", new(new(-4.7f, 8.3f), new(-32.3f, 26f), new(-10.8f, 47.2f))),
-        ("j_sako_r", new(new(-9.8f, 10.3f), new(-35.4f, 28.8f), new(-21.2f, 44.4f))),
-        ("j_ude_a_l", ShoulderLimit(0)),
-        ("j_ude_a_r", ShoulderLimit(1)),
-        // (not the elbow or the wrist here: our arms roll the hand mostly with the forearm - the game twists a helper bone -
-        // and the hands' posing holds its own wrist and elbow back (APE: ArmPlacer). Here, held back after, they fought
-        // the hand's own turn every frame: the arm shook)
-    };
+    // ArmPlacer already limits the elbow and wrist. Holding them back again fought the hand's turn every frame.
+    private static readonly string[] JointLimitTable = ["j_sako_l", "j_sako_r", "j_ude_a_l", "j_ude_a_r"];
 
-    /// <summary>How near and far a wrist may be from its shoulder, for an arm of these two lengths (pose units): false for
-    /// an arm read wrong - a skeleton mid-redraw reads bones kilometres long, and "nearest" came out past "furthest".</summary>
-    internal static bool ArmRange(float upper, float fore, float reachShare, out float near, out float far) {
-        far = (upper + fore) * reachShare;
-        near = 0f;
-        if(!float.IsFinite(upper) || !float.IsFinite(fore) || upper < 0.02f || fore < 0.02f || upper > ArmBoneMost || fore > ArmBoneMost) return false;
-        near = MathF.Min(ElbowNearest(upper, fore), far);
-        return true;
-    }
-
-    /// <summary>The nearest a wrist may come to its shoulder: the elbow folded no further than the game's own arms ever
-    /// fold it (138 degrees) and a little.</summary>
-    internal static float ElbowNearest(float upper, float fore) {
-        const float mostFold = (138f + 10f) * MathF.PI / 180f;
-        var inside = MathF.PI - mostFold;   // (the angle between the two halves of the arm at the elbow)
-        var near = MathF.Sqrt(MathF.Max(upper * upper + fore * fore - 2f * upper * fore * MathF.Cos(inside), 0f));
-        return MathF.Max(near, MathF.Abs(upper - fore) + 0.001f);
-    }
-
-    private readonly HashSet<nint> jointLimitActors = new();
-    private readonly HashSet<int> jointLimitTouched = new();
+    private readonly HashSet<nint> jointLimitActors = new(2048);
     private int jointLimitLogged;
     private DateTime jointLimitLoggedAt;
 
@@ -77,9 +47,9 @@ public sealed partial class Plugin {
         var hand = HandBody(actor);
         var other = BodyFor(actor);
         var parents = pose->Skeleton->ParentIndices;
-        var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);
-        // (in this order: the collarbone first, the hand last - each from where its parent's been left)
-        foreach(var (name, limit) in JointLimitTable) {
+        var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(parents.Length, pose->Skeleton->ReferencePose.Length));
+        // (the collarbones first: each shoulder from where its parent was left)
+        foreach(var name in JointLimitTable) {
             var index = BoneIndex(hand, pose, name);
             if(index < 0 || index >= count) continue;
             int parent = parents[index];
@@ -97,42 +67,49 @@ public sealed partial class Plugin {
             // in the reach itself)
             if(scene.Posed.Has(actor, index)) continue;
             // (an elbow swung by hand, the arm left so since: within its own ranges already)
-            if(ArmOrHandSide(name) is var armSide and >= 0 && freeArms.FreeArmStillSwung(actor, armSide, index, hand, pose)) continue;
-            var turn = Quaternion.Normalize(new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W));
-            var upTurn = Quaternion.Normalize(new Quaternion(up->Rotation.X, up->Rotation.Y, up->Rotation.Z, up->Rotation.W));
-            var r = pose->Skeleton->ReferencePose[index].Rotation;
-            var rest = Quaternion.Normalize(new Quaternion(r.X, r.Y, r.Z, r.W));
-            // (split as measured: the twist round X, the bend left over)
-            var vec = Ape.Posing.JointLimits.Angles(rest, Quaternion.Inverse(upTurn) * turn);
-            static float Inside(float angle, JointRange range) => Math.Clamp(angle, range.Lo - JointLimitRoom, range.Hi + JointLimitRoom);
-            var inside = new Vector3(Inside(vec.X, limit.Twist), Inside(vec.Y, limit.SwingY), Inside(vec.Z, limit.SwingZ));
-            if(!float.IsFinite(inside.X + inside.Y + inside.Z) || Vector3.DistanceSquared(inside, vec) < 0.01f) continue;
-            held = true;
-            // (back to the edge: the bend, then the twist - round its own joint, what hangs on it along)
-            var want = Quaternion.Normalize(upTurn * Ape.Posing.JointLimits.FromAngles(rest, inside));
+            if(ArmSide(name) is var armSide and >= 0 && freeArms.FreeArmStillSwung(actor, armSide, index, hand, pose)) continue;
+            var turn = Quaternion.Normalize(TurnOf(*bone));
+            var upTurn = Quaternion.Normalize(TurnOf(*up));
+            var rest = Quaternion.Normalize(TurnOf(pose->Skeleton->ReferencePose[index]));
+            var local = Quaternion.Inverse(upTurn) * turn;
+            if(JointLimits.Measured(name) is not { } limit || !JointLimits.ClampLocal(rest, local, limit, JointLimitRoom, out var kept)) continue;
+            var want = Quaternion.Normalize(upTurn * kept);
             var by = Quaternion.Normalize(want * Quaternion.Inverse(turn));
-            if(!float.IsFinite(by.W + by.X + by.Y + by.Z)) continue;
             var at = ToVector(bone->Translation);
-            // (what's been written on these bones noted as it is now - so it isn't taken for new animation next frame)
-            var before = new Dictionary<int, hkQsTransformf>();
-            foreach(var i in Subtree(hand, pose, index)) { var b = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate); if(b != null) before[i] = *b; }
-            jointLimitTouched.Clear();
-            RotateSubtree(hand, pose, index, at, by, jointLimitTouched);
-            foreach(var (i, was) in before) {
-                var b = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
-                if(b == null) continue;
-                Renote(hand, i, was, *b);
-                if(!ReferenceEquals(other, hand)) Renote(other, i, was, *b);
-                if(looseWritten.TryGetValue(pose, i, out var lw) && lw.Valid && Same(was, lw.Result)) looseWritten[pose, i] = lw with { Result = *b };
-            }
+            if(!float.IsFinite(by.LengthSquared() + at.LengthSquared())) continue;
+            TurnLimitedArm(pose, index, at, by, hand, other);
+            held = true;
             if(LoggingOn) {
                 var now = DateTime.UtcNow;
                 if((now - jointLimitLoggedAt).TotalSeconds > 1) { jointLimitLoggedAt = now; jointLimitLogged = 0; }
-                if(jointLimitLogged++ < 6)
+                if(jointLimitLogged++ < 6) {
+                    var vec = JointLimits.Angles(rest, local);
+                    var inside = JointLimits.Angles(rest, kept);
                     Log.Trace("limits", $"{(SelfActor() is { } self && self.Address == actor ? "you" : "them")}: {name} held back from twist {vec.X:0} bend <{vec.Y:0}, {vec.Z:0}> to twist {inside.X:0} bend <{inside.Y:0}, {inside.Z:0}> degrees");
+                }
             }
         }
         return held;
+    }
+
+    // Parents come first. Remember each write while we still have the old bone, so a frozen pose starts from the same base.
+    private static unsafe void TurnLimitedArm(PoseView pose, int root, Vector3 at, Quaternion by, Body hand, Body other) {
+        var parents = pose.Skeleton->ParentIndices;
+        var count = Math.Min(parents.Length, pose.Skeleton->Bones.Length);
+        Span<bool> below = stackalloc bool[count];   // (Pose admits at most 4096 bones)
+        for(var i = root; i < count; i++) {
+            var parent = parents[i];
+            below[i] = i == root || parent >= root && parent < i && below[parent];
+            if(!below[i]) continue;
+            var bone = BoneAt(pose, i, hkaPose.PropagateOrNot.DontPropagate);
+            if(bone == null) continue;
+            var was = *bone;
+            *bone = Moved(was, at, at, by, 1);
+            Renote(hand, i, was, *bone);
+            if(!ReferenceEquals(other, hand)) Renote(other, i, was, *bone);
+            if(!pose.Copied && looseWritten.TryGetValue(pose.Live, i, out var lw) && lw.Valid && Same(was, lw.Result))
+                looseWritten[pose.Live, i] = lw with { Result = *bone };
+        }
 
         static void Renote(Body body, int i, hkQsTransformf was, hkQsTransformf now) {
             if(body.Last.TryGetValue(i, out var w) && w.Valid && Same(was, w.Result)) body.Last[i] = w with { Result = now };
