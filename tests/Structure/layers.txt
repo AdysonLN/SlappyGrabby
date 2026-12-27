@@ -758,14 +758,12 @@
   ToyLink
   ToyMaths
   ToyMixer
-  ToyPlaces
   ToyPosing
   ToyRemote
   ToyRun
   ToySent
   ToysOnBodies
   ToySource
-  ToyStands
   ToyStroke
   Tube
   Tumble

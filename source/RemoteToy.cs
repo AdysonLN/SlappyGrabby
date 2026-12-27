@@ -662,21 +662,4 @@ public sealed partial class Plugin {
     /// <summary>Your phone where your hand has it this frame. Null: it hasn't.</summary>
     private (Vector3 At, Quaternion Turn, float Size)? RemotePhoneAt() => phoneUp && phoneCam == 2 && !GameGui.GameUiHidden && SelfActor() is { } me && phonePlaced.TryGetValue(me.Address, out var phone) && Root(me.Address, out _, out _, out var scale)
         ? (phone.At, phone.Turn, Math.Clamp(PhoneSizeOf(me.Address), 0.4f, 3f) * scale.Y) : null;
-
-    /// <summary>What's told of bodies to the toys on them (RemoteToyProps.cs).</summary>
-    private unsafe ToysOnBodies MakeToysOnBodies() => new(
-        new() {
-            Opening = (nint who, int which, out Vector3 entry, out Vector3 way, out Vector3 mid, out Vector3 inside) =>
-                holeSpots.World(who, which, holeSpots.For(who, which) is { Set: true } set ? set : DpsDefault(which), out entry, out way, out mid, out inside),
-            Taken = toyRemote.SpotTaken, Filled = openHoles.Note, Plug = leashPoints.PlugPoint,
-            PenisMode = penisModes.PenisModeOf, Shaft = (nint who, out List<Vector3> line, out float radius) => toyPosing.ShaftLineWorld(who, out line, out radius), UsualRadius = () => config.PenisRadius,
-            ShaftRing = (nint who, out Vector3 centre, out Vector3 way) => ShaftRing(who, out centre, out way, MyTune, measured: false),
-            NippleAt = (nint who, Vector3 rest, int side, out Vector3 point, out Vector3 outWay, float outBy) => leashPoints.NippleSpotNow(who, rest, side, out point, out outWay, outBy),
-            Nipple = leashPoints.NipplePoint, Size = leashes.LeashBodyScale,
-        },
-        new() {
-            Of = LeashActorOf, Want = WantLeashActor, Show = ShowStandIn, Loose = () => propModels.Loose,
-            PhoneComing = () => phoneUp && SelfActor() is { } me && LeashActorOf(me.Address, PhoneSlot) == 0,
-        },
-        skinNow, jiggles, voices, soundPlayer, faces.Drive);
 }
