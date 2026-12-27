@@ -940,7 +940,7 @@ Suite `tests/Crouching`. Commits `504611f2`, `9c150f2b` (asked, not looked up in
 | `Over()`, `State()`, `Read(json)` | The row `crouch wheel` in `Stops`; what a pair is told and what one says, unchanged |
 
 - **What asks other features is still `Plugin`'s**, in `Frame.cs`: `UpdateCrouch` (key, wheel, leaning, walked off), `CrouchBeforeHands`, `CrouchAfterKisses`. The wheel is counted by `PhoneMouse`, for the crouch and for the phone each by itself (5.42).
-- **What it does to the legs** is in the class `Stances` (`KissLegs.cs`): `LegsByHand`, `LegsShifted`, `LegsPosed`, `HeelsLiftModel`, `CrouchLog`. `Seated` is in `Leaning`. A lean's legs come from there too: 5.33.
+- **What it does to the legs** is in the class `Stances` (`KissLegs.cs`): `LegsByHand`, `LegsShifted`, `LegsPosed`, `HeelsLiftModel`, `CrouchLog`. `Seated` is in `Leaning`. A lean's legs come from there too: 5.33. How they are worked out: 5.87.
 - An actor's level outside GPose is still kept in `ActorOne.Crouch`. Set it through `Set`.
 
 ### 5.28 Mouths, holes, and what goes by a measured body
@@ -1053,7 +1053,7 @@ Suite `tests/Leaning`. Commits `157ef818` (the test, before), `d47ecf54` (move),
 - **Asked**: `To(who, lean)`, `Mouth(who, out world)`, `LipsOf`, `LipsBase`, `LipsMeasured`, `LipsNow` (only this frame's), `Miss` (what was wrong with the last one). Told: `Forget(who)` when somebody has a new body.
 - **It has its own scratch.** Which bones a lean turns goes by a set that is handed on: to the legs, to a hand put back on its place, to what is noted of the kiss.
 - **Handed in**, in the constructor of `Plugin`: who is leant (`Leaning.People`: the lips you clicked, their hands, whether they are carried) and what is done with the rest of them (`Leaning.Limbs`: legs, a hand put back, what is noted after). Planned: 6.6b, 6.6c, 6.6f.
-- **The legs are put down by `Stances`** (`KissLegs.cs`, `e4501f60`), which alone keeps and changes how somebody's legs are held, the bow to what the hands hold, and the arms put back after it. `KissLegsApply` goes through its steps: walked off, measured, which stance (`StanceFor`), hips, legs, height as drawn (`53b254a0`). It's asked by one `LegAim` and hands back how much the arms hang. `NewLegsForSpot` is the one place where a new posture is worked out. `LeanLegs` is a lean's only way to the legs, `HandsLegs` the hands'. How far a lick reaches eases in `Stances.EaseLick`. Planned: APE's body solver in place of `LegSolver`.
+- **The legs are put down by `Stances`** (`KissLegs.cs`, `e4501f60`), which alone keeps and changes how somebody's legs are held, the bow to what the hands hold, and the arms put back after it. `KissLegsApply` goes through its steps: walked off, measured, which stance (`StanceFor`), hips, legs, height as drawn (`53b254a0`). It's asked by one `LegAim` and hands back how much the arms hang. A new posture is worked out by APE: 5.87. `LeanLegs` is a lean's only way to the legs, `HandsLegs` the hands'. How far a lick reaches eases in `Stances.EaseLick`.
 - The palm it puts back is `Arms.PalmOf`: the middle only, so `FlipPalm` has no say in it.
 
 ### 5.34 Voices, a DPS's sounds, and what is counted
@@ -1897,6 +1897,33 @@ Steps 6.5p, 6.7g, 6.1k and 6.2i. Commits `7e117066` to `99fbfc04`. Suites: `OwnC
 - **The sequence is one value that is swapped whole** (`sequence.Now`): its part, who is in it, its pace, the frame held. The UI and the bone update never see half of a change.
 - **A speed changed by the recorder or the sequence is given back to the very animation it was changed on** (`SavedSpeed`). Another animation in its place is left alone.
 - **No liquid goes through `Plugin` any more.** What flies is `Shots`, `Jets`, `Drool`, `Flood`, `Drips`, `Strings` and `PullOutRope`; what stays is `KeptFluid`, `Puddles` and `Sweeps`. A new one is a class of its own, made in `Plugin`'s constructor, with a step in `Frame.cs`, a row in `Unload.cs`, and its state for pairs if they are to see it.
+
+### 5.87 The legs, on APE
+
+Steps L9c, L10 and L11. Commits `9e9e95a7` to `06e1df3a`. Suites: `Leaning` (with `legs`, on recorded idles), `Crouching`, `LegsDrawn`, `Swaying`. Not tried in the game.
+
+APE works out how somebody squats, kneels or goes up on their toes. `Stances` (`KissLegs.cs`) says what is wanted, keeps it, and draws it.
+
+| What | Where |
+|---|---|
+| A pose lent to APE, and its moves written back | `StanceReach` (`StanceReach.cs`): `Read`, `Frame`, `Put`. A trial gets a copy of the pose and changes nothing |
+| Down to a spot (a kiss, a lick, a hand) | `BodyReach.Solve` picks how; `SolvePosture` tries the one that is kept; `Glide` draws the way there and back |
+| As far down as the wheel says | `BodyReach.Squat`, `Kneel`, `Rise` |
+| What is kept of it for each | `KissStance`: `Choice` (the posture and which way the knees bend), `Glide`, `Contact`, `Knelt` |
+
+- **Feet stay where the animation has them, to the bit.** What bends is above them. Kneeling, the knees rest on the floor and the feet lie behind.
+- **A posture is kept as long as it nearly reaches.** Contact is lost at a wider distance than it is gained at, so an idle's sway changes nothing. A new one goes over standing only when the old one can't get there.
+- **Start from the bones as the game posed them**: `StanceReach.StartBone`. A paused pose still has our last frame in it; read from there, a body sinks a little more each frame.
+- **Between two ways of being down** (a kiss to the wheel, the wheel to tiptoe) it eases from what was shown. No joint may go more than 40 mm in a frame at 60 fps beyond what the animation does; `legs` checks it.
+- **Known:** upright on the knees they are up to 37 cm apart on an idle with the weight on one leg (19 before). APE is getting an input for it.
+- What is left of `LegSolver` is asked by a kiss that is shared between two. Planned: L12 to L15.
+
+To compare two builds on recorded idles, one recording a run:
+
+```
+Leaning.Tests.exe legs-before <old GrabbySlappy.dll> <recording> <new file>
+Leaning.Tests.exe legs <recording> <the same file>
+```
 
 ## 6. The arms now
 
