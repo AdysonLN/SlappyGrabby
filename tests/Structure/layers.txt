@@ -792,7 +792,6 @@
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
-  IdleFace.cs
   Interaction.cs
   LeadSwap.cs
   LeadWalk.cs
@@ -875,6 +874,7 @@
   HolePresets
   HoleSeeThrough
   HonorificPage
+  IdleFaceWindow
   IpcFields
   JiggleSync
   KissControls

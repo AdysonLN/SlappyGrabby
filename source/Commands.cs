@@ -63,7 +63,7 @@ public sealed partial class Plugin {
                 case Verb.Stop: StopCommand(arg); return;
                 case Verb.Move: statusNotes.ToggleMove(); return;
                 case Verb.Dangle: dangleWindow.Toggle(); return;
-                case Verb.Faces: idleFaceWindow.Toggle(); return;
+                case Verb.Faces: faceWindow.Toggle(); return;
                 case Verb.Signs: signsWindow.Toggle(); return;
                 case Verb.Status: characterStatus.Window.Toggle(); return;
                 case Verb.StatusName: characterStatus.ByName(rest); return;
