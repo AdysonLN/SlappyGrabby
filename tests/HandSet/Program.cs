@@ -48,10 +48,11 @@ internal static unsafe class Program {
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static int Run(bool write) {
         var file = Path.Combine(Headless.Meta("Here"), "hands.txt");
+        var startFrames = new Dictionary<string, int>();
         Around();
-        var now = Cases().Select(c => (c.Name, Lines: Posed(c.Name, c.Hands))).ToList();
+        var now = Cases().Select(c => (c.Name, Lines: Posed(c.Name, c.Hands, startFrames))).ToList();
         Around(fingers: true);
-        now.AddRange(SeenCases().Select(c => (Seen + c.Name, Lines: Posed(Seen + c.Name, c.Hands))));
+        now.AddRange(SeenCases().Select(c => (Seen + c.Name, Lines: Posed(Seen + c.Name, c.Hands, startFrames))));
         for(var side = 0; side < 2; side++)
             foreach(var (patch, away, round) in new[] { ("flat", 0.02f, 0f), ("round", 0.015f, 0.06f), ("too near", -0.005f, 0f), ("out of reach", 0.2f, 0f) }) {
                 now.Add(($"{Seen}the {(side == 0 ? "left" : "right")} hand's fingers on skin, {patch}", Wrapped(side, away, round)));
@@ -93,7 +94,7 @@ internal static unsafe class Program {
         Around(fingers: true);
         foreach(var (name, hands) in SeenCases()) WithGhost(Seen + name, hands);
         void WithGhost(string name, Func<object?[]> hands) {
-            var (alone, beside) = (now.First(n => n.Name == name).Lines, Posed(name, hands, beside: true));
+            var (alone, beside) = (now.First(n => n.Name == name).Lines, Posed(name, hands, startFrames, beside: true));
             var wrong = beside.Count != alone.Count ? $"{beside.Count} lines, {alone.Count} without" : beside.Zip(alone).Where(l => l.First != l.Second).Select(l => $"{l.First}   without: {l.Second}").FirstOrDefault();
             Check($"a ghost worked out before the hands in every frame, and they're as without it: {name}", wrong == null, wrong);
         }
@@ -963,8 +964,11 @@ internal static unsafe class Program {
     }
 
     /// <summary>A second of it, frame by frame: where the arms are, and what the hands keep of it.</summary>
-    private static List<string> Posed(string name, Func<object?[]> hands, bool beside = false) {
+    private static List<string> Posed(string name, Func<object?[]> hands, Dictionary<string, int> startFrames, bool beside = false) {
         Begin(name.StartsWith(Seen));
+        // The hands take turns checking finger contact. Start the replay on the same hand.
+        if(beside) h["renderFrame"] = startFrames[name];
+        else startFrames.Add(name, (int)h.Get("renderFrame")!);
         var said = new List<string>();
         var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
         var two = hands();
