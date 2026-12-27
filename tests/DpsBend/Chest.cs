@@ -97,6 +97,7 @@ internal static unsafe partial class Program {
         var front = Vector3.Cross(x, up);
         ChestSkin(middle, up, front);
         var outside = .13f * x + .10f * front;
+        Vector3 Facing() => Vector3.Normalize(Vector3.Cross(T(theirs[7]) - T(theirs[6]), T(theirs[8]) - T(theirs[9])));
         foreach(var (stroke, weight) in new[] { (1f, .5f), (-1f, 1f) }) {
             theirs.Animate();
             NextFrame();
@@ -117,8 +118,19 @@ internal static unsafe partial class Program {
             var second = Between(Vector3.Transform(wrist - elbow, first), goal - bent);
             var palm = Vector3.Transform(-x, second * first);
             var turn = Quaternion.Slerp(Quaternion.Identity, Between(palm, -outside), .8f * weight);
-            var facing = Vector3.Normalize(Vector3.Cross(T(theirs[7]) - T(theirs[6]), T(theirs[8]) - T(theirs[9])));
-            Check($"the palm turns onto the chest at weight {weight}", Vector3.Distance(facing, Vector3.Transform(palm, turn)) < Near);
+            Check($"the palm turns onto the chest at weight {weight}", Vector3.Distance(Facing(), Vector3.Transform(palm, turn)) < Near);
+        }
+
+        // Already touching. At half a degree the hand takes up 80% of the turn. At a tenth it stays put.
+        foreach(var degrees in new[] { .5f, .1f }) {
+            theirs.Animate();
+            var tilt = Round(up, degrees) * Between(x, outside);
+            var held = middle + outside - Vector3.Transform(.036f * z, tilt);
+            for(var i = 6; i <= 9; i++) theirs[i] = At(held + Vector3.Transform(T(theirs[i]) - wrist, tilt), hand, 1);
+            NextFrame();
+            h.Call("tits.TitsArms", Pal, 1f, 0f, .04f);
+            var expected = Vector3.Transform(Vector3.Normalize(-outside), Round(up, .1f));
+            Check($"the palm starts {degrees} degrees out and ends a tenth out", Vector3.Distance(Facing(), expected) < Near);
         }
 
         static Quaternion Between(Vector3 a, Vector3 b) {

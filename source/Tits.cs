@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -23,8 +23,6 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
     private const float TitsBodyShare = 0f, TitsBreastMost = 0.045f;
     // (the torso's own bob with each stroke: the lower and upper back tipped this far, degrees - the head kept looking where it was)
     private const float TitsTorsoLow = 4f, TitsTorsoHigh = 5f, TitsNod = 4f;
-    // (each one's breasts as pushed this frame - model, from where the chest has them: the shaft's bend goes by it, Dps.cs)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Vector3> titsShift = ByAddress.Shared<Vector3>();
 
     private sealed class TitsRun {
         public nint From;
@@ -38,6 +36,7 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
         public float DepthFix, Settled, Reach;
     }
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, TitsRun> titsRuns = ByAddress.Shared<TitsRun>();   // (render's - the UI reads it: UpdateTitsHands)
+    private readonly List<nint> titsOrder = new(16), titsGroup = new(2);
     private readonly HashSet<int> titsTouched = new();
 
     internal bool TitsRunning(nint on) => titsRuns.ContainsKey(on);
@@ -83,8 +82,8 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
         }
     }
 
-    /// <summary>How far down (the crouch's own level) puts the cleavage where the shaft's stroke has its middle: knees
-    /// bent for a little, on the knees for more, sat back toward the heels for the most. Null: not measured yet.</summary>
+    /// <summary>The starting level (0 to 1) for the drop to the middle of the stroke, measured in world metres.
+    /// Null until measured. After that the crouch key and wheel take over.</summary>
     private unsafe float? TitsCrouchLevel(nint from, nint on) {
         if(!dpsBender.Metres(from, out var length) || !(length > 0.01f) || !float.IsFinite(length)) return null;
         var pose = Pose(from, out _);
@@ -102,40 +101,40 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
         var count = Math.Min(Math.Min(mine->Skeleton->Bones.Length, mine->ModelPose.Length), Math.Min(mine->LocalPose.Length, mine->Skeleton->ReferencePose.Length));
         var unit = KissUnit(body, mine, count);
         if(unit <= 0f) return null;
-        // (the knees bent: down by up to 0.28 of the body's size - the crouch's first notches)
         var size = unit * myScale.Y;
-        var bent = 0.28f * size;
-        if(down <= bent) return 0.4f * down / bent;
-        if(!Read(mine, BoneIndex(body, mine, "j_asi_a_l"), out var hip, out _) || !Read(mine, BoneIndex(body, mine, "j_asi_b_l"), out var knee, out _)) return 0.4f;
-        // (on the knees, upright: the hips a thigh above them - sat back from there, the thighs tipping: lower)
-        var thigh = Vector3.Distance(hip, knee) * myScale.Y;
-        var upright = hip.Y * myScale.Y - KissKneeUp * size - thigh;
-        if(!(thigh > 0.05f) || upright <= bent) return 0.4f;
-        if(down < upright) return down - bent < upright - down ? 0.4f : 0.41f;   // (between the two: the nearer)
-        const float most = 68f * MathF.PI / 180f;
-        var sit = MathF.Acos(Math.Clamp(1f - (down - upright) / thigh, MathF.Cos(most), 1f));
-        return 0.41f + 0.59f * sit / most;
+        // Without a measured thigh only the squat is known.
+        var thigh = Read(mine, BoneIndex(body, mine, "j_asi_a_l"), out var hip, out _) &&
+            Read(mine, BoneIndex(body, mine, "j_asi_b_l"), out var knee, out _) ? Vector3.Distance(hip, knee) * myScale.Y : 0f;
+        return BodyReach.LevelForDrop(down, size, hip.Y * myScale.Y, thigh, KissKneeUp * size,
+            sitMost: Crouching.KneelSitMost * MathF.PI / 180f, squatDrop: 0.28f, squatEnd: 0.4f, kneelStart: 0.41f);
     }
 
     /// <summary>(Render, with the kisses' leans - before the shafts are bent: they bend to where the cleavage's gone.)</summary>
     internal void ApplyTits() {
         shape.BeginBends();
         var list = scene.Dps;
-        if(titsRuns.Count == 0 && !list.Into(DpsTits)) return;
+        if(titsOrder.Count == 0 && !list.Into(DpsTits)) return;
         var dt = Math.Clamp(lastDt, 0f, 0.1f);
+        var joined = false;
         foreach(var (from, on, which, _) in list) {
             if(which != DpsTits || from == 0 || on == 0 || from == on) continue;
             if(!titsRuns.TryGetValue(on, out var run)) {
                 ByAddress.MakeRoom(titsRuns, 16, on);
                 titsRuns[on] = run = new TitsRun();
+                joined = true;
             }
             run.From = from;
             run.Frame = renderFrame;
         }
-        foreach(var on in titsRuns.Keys.ToArray()) {
-            var run = titsRuns[on];
+        // Keep the draw order through the fade without copying the shared map's keys every frame.
+        if(joined) {
+            titsOrder.Clear();
+            foreach(var (on, _) in titsRuns) titsOrder.Add(on);
+        }
+        for(var i = 0; i < titsOrder.Count; i++) {
+            var on = titsOrder[i];
+            if(!titsRuns.TryGetValue(on, out var run)) { titsOrder.RemoveAt(i--); continue; }
             var going = run.Frame == renderFrame;
-            titsShift.TryRemove(on, out _);
             if(!ObjectAlive(on) || !ObjectAlive(run.From)) { titsRuns.TryRemove(on, out _); continue; }
             var ease = run.Kneel ? TitsKneelEase : TitsEase;
             // (a kiss or a mouth's bob has the body meanwhile; a Lalafell: none of it)
@@ -145,7 +144,10 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
                 continue;
             }
             try {
-                var speed = dpsSpeeds.Now(new List<nint> { run.From, on }, config);
+                titsGroup.Clear();
+                titsGroup.Add(run.From);
+                titsGroup.Add(on);
+                var speed = dpsSpeeds.Now(titsGroup, config);
                 // (about to come: quicker and quicker; coming: squeezed and held down at the base, till it's done - then on
                 // from there)
                 var clockNow = clock.Elapsed.TotalSeconds;
@@ -168,8 +170,9 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
                 var w = SmoothStep(run.Weight);
                 // (no lean, no kneeling: the body and head stay as the animation (and your crouch) have them - only a
                 // slight bob of the torso, the head kept looking where it does)
-                var bobbed = TitsTorsoBob(on, w, run.Stroke);
-                if(LoggingOn && (DateTime.UtcNow - titsTickLogged).TotalSeconds >= 0.25) {
+                var log = LoggingOn && (DateTime.UtcNow - titsTickLogged).TotalSeconds >= 0.25;
+                var bobbed = TitsTorsoBob(on, w, run.Stroke, log);
+                if(log) {
                     titsTickLogged = DateTime.UtcNow;
                     var shaft = dpsBender.Metres(run.From, out var len) ? len : -1f;
                     var spotOk = holeSpots.World(on, DpsTits, DpsTitsSpot, out var spotW, out var wayW, out _, out var insideW);
@@ -267,11 +270,10 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
         // (a beat ahead of the body's own rock - up the shaft as the body comes down)
         var shift = way * (reach / MathF.Max(rootScale.Y, 0.01f) * -strokeNow * w);
         if(!float.IsFinite(shift.X) || !float.IsFinite(shift.Y) || !float.IsFinite(shift.Z)) return;
-        foreach(var name in new[] { "j_mune_l", "j_mune_r" }) {
-            var i = BoneIndex(body, pose, name);
+        for(var side = 0; side < 2; side++) {
+            var i = BoneIndex(body, pose, side == 0 ? "j_mune_l" : "j_mune_r");
             if(i >= 0) MoveSubtree(body, pose, i, shift, titsTouched);
         }
-        titsShift[actor] = shift;
         // the hands: each palm on the outside of its breast as it is now, pressing it in toward the other
         if(!shape.TitsBreasts(actor, body, pose, out var left, out var right, out var size)) return;
         var middle = (left + right) * 0.5f;
@@ -285,29 +287,39 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
                 outward = SafeNormal(palmAt - middle, outward);
             }
             if(!handPoser.PalmNormal(body, pose, side, out _, out _, out var palmNow)) continue;
-            TitsHandBy(body, pose, SideName[side], (palmAt - palmNow) * w);
-            // (the palm turned onto it)
-            var hand = BoneIndex(body, pose, $"j_te_{SideName[side]}");
-            if(hand >= 0 && Read(pose, hand, out var wrist, out _) && handPoser.PalmNormal(body, pose, side, out var palm, out _, out _))
-                RotateSubtree(body, pose, hand, wrist, Quaternion.Slerp(Quaternion.Identity, FromTo(palm, -outward), 0.8f * w), titsTouched);
+            var hand = BoneIndex(body, pose, side == 0 ? PinChains.HandL : PinChains.HandR);
+            TitsHandBy(body, pose, side, hand, chestTurn, (palmAt - palmNow) * w);
+            // Even a straight arm turns its palm. Keep the small turns that ReachPalm skips below .02 radians.
+            if(!Read(pose, hand, out var wrist, out _) || !handPoser.PalmNormal(body, pose, side, out var palm, out _, out _)) continue;
+            if(Vector3.Dot(palm, -outward) > 0.99999f) continue;
+            var turn = TwoBone.Between(palm, -outward);
+            RotateSubtree(body, pose, hand, wrist, Quaternion.Slerp(Quaternion.Identity, turn, 0.8f * w), titsTouched);
         }
     }
 
-    /// <summary>One arm bent (shoulder and elbow, bending the way it already bends) so its wrist moves by <paramref name="by"/> (model).</summary>
-    private unsafe void TitsHandBy(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, string side, Vector3 by) {
-        int upper = BoneIndex(body, pose, $"j_ude_a_{side}"), fore = BoneIndex(body, pose, $"j_ude_b_{side}"), hand = BoneIndex(body, pose, $"j_te_{side}");
-        if(upper < 0 || fore < 0 || hand < 0) return;
-        if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _)) return;
-        var goal = wrist + by;
-        if(Vector3.Cross(elbow - shoulder, SafeNormal(goal - shoulder, Vector3.Zero)).LengthSquared() < 1e-8f) return;   // (a straight one bends no way)
-        ReachArm(body, pose, upper, fore, hand, goal, elbow - shoulder, titsTouched);
+    /// <summary>Move the wrist by the palm's offset in model metres. Each frame the posed elbow gives the bend direction.</summary>
+    private unsafe void TitsHandBy(Body body, hkaPose* pose, int side, int hand, Quaternion chest, Vector3 by) {
+        var upper = BoneIndex(body, pose, side == 0 ? "j_ude_a_l" : "j_ude_a_r");
+        var fore = BoneIndex(body, pose, side == 0 ? "j_ude_b_l" : "j_ude_b_r");
+        if(!Read(pose, upper, out var shoulder, out var upperTurn) || !Read(pose, fore, out var elbow, out var foreTurn) ||
+           !Read(pose, hand, out var wrist, out var handTurn)) return;
+        var pole = elbow - shoulder;
+        var target = wrist + by;
+        if(Vector3.Cross(pole, SafeNormal(target - shoulder, Vector3.Zero)).LengthSquared() < 1e-8f) return;
+        var arm = new ArmTurns(chest, shoulder, upperTurn, elbow, foreTurn, wrist, handTurn);
+        var goal = new PalmGoal(target, handTurn, default, pole, 0);
+        Span<ReachMove> moves = stackalloc ReachMove[3];
+        if(!ArmPlacer.ReachPalm(arm, goal, keepPlane: false, near: 0, far: float.PositiveInfinity, faceMost: 0,
+            moves, out _, side: side == 0 ? MotionSide.Left : MotionSide.Right)) return;
+        RotateSubtree(body, pose, upper, shoulder, moves[0].Rotation, titsTouched);
+        if(Read(pose, fore, out var pivot, out _)) RotateSubtree(body, pose, fore, pivot, moves[1].Rotation, titsTouched);
     }
 
     /// <summary>A slight bob of the torso with each stroke: the lower and upper back tipped forward and back about the
     /// body's left-right line - the neck and head going with it, as part of the body.</summary>
     private readonly Dictionary<int, hkQsTransformf> titsBefore = new();
 
-    private unsafe string TitsTorsoBob(nint actor, float w, float strokeNow) {
+    private unsafe string TitsTorsoBob(nint actor, float w, float strokeNow, bool log) {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return "no pose";
         var body = HandBody(actor);
@@ -332,6 +344,7 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
         var neck = BoneIndex(body, pose, "j_kubi");
         if(Read(pose, neck, out var neckAt, out _)) RotateSubtree(body, pose, neck, neckAt, Quaternion.CreateFromAxisAngle(across, s * TitsNod), titsTouched);
         MoveHungSkeletons(actor, pose, titsBefore);
+        if(!log) return "";
         return FormattableString.Invariant($"{s * 180f / MathF.PI:0.00}x(low {TitsTorsoLow}, high {TitsTorsoHigh}, nod {TitsNod}) deg, axis {across.X:0.00}/{across.Y:0.00}/{across.Z:0.00}");
     }
 
