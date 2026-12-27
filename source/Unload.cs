@@ -105,7 +105,7 @@ public sealed partial class Plugin {
         new("commands", () => { foreach(var name in CommandNames) Commands.RemoveHandler(name); }, Unloaded),
         new("main button", () => Interface.UiBuilder.OpenMainUi -= OpenSettings, Unloaded),
         new("settings button", () => Interface.UiBuilder.OpenConfigUi -= OpenSettings, Unloaded),
-        new("counts", () => SaveStats(true), Unloaded),
+        new("counts", () => { knownCodes.SaveKnownCodes(true, true); statCounts.Save(true); }, Unloaded),
         new("legacy movement", walker.LegacyMovementBack, Unloaded, TurnedOff),
         new("walking", walker.RestoreWalkToggle, Unloaded, TurnedOff),   // (your walk / run as it was)
         new("settings store", () => store.Stop(), Unloaded),   // (what these changed too: written. Whatever's saved after it: at once)

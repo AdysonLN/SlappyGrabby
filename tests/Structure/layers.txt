@@ -716,6 +716,7 @@
   StandingBody
   StandInLooks
   StandIns
+  StatCounts
   StatTitle
   StrandPoint
   StrapWay
