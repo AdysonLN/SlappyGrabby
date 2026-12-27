@@ -16,7 +16,7 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
     HandModes handModes, HandPlans handPlans, HandGrips handGrips, HandGrabs handGrabs, SlapBack slapBack, HandDps dpsHands, Walker walker, Leading.People people,
     Grabbing.Controls controls, Grabbing.Permissions permissions, Grabbing.SkinPicks skinPicks, Grabbing.Surfaces surfaces,
     Func<Target, ImGuiMouseButton, bool> tailDragClicked) {
-    internal sealed record Controls(Func<int?> PhoneHand, Action SayGrabKeyUp, Action Save);
+    internal sealed record Controls(Phone Phone, Action SayGrabKeyUp, Action Save);
     internal sealed record Permissions(Func<bool> GrabAllowed, Func<nint, bool> TouchRefused, Func<nint, bool> HairRefused);
     internal sealed record SkinPicks(HandPreview.FindSkinTarget SkinTarget, Func<nint, ZoneKind, bool> SkinHidesCircle, Func<nint, ZoneKind, bool> SkinReady);
     internal delegate bool PreferSurface(Vector2 mouse, in Target target, int vertex);
@@ -86,7 +86,7 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
 
     // (the kiss goes by the buttons themselves, whichever hand they're for)
     internal (bool Left, bool RightClicked, bool Slide) MapHandButtons(bool left, bool right, bool slide) {
-        var phoneHand = controls.PhoneHand();
+        var phoneHand = controls.Phone.TakenHand;
         slideDown = slide;
         var rightClicked = right && handOfButton[1] == null;
         for(var button = 0; button < 2; button++) {
@@ -606,7 +606,7 @@ internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner 
     private bool SlapStillMeant(SlapQueue.Click click) {
         if(!SlapAllowed(click.Target) || click.By != (holds.ActingNow.Self?.Address ?? 0)) return false;
         for(var side = 0; side < 2; side++)
-            if(click.Needs(side) && (press is { Grabbing: true } p && (p.Pair != null || p.Side == side) || propDoings.RpHandFull(side) || controls.PhoneHand() == side ||
+            if(click.Needs(side) && (press is { Grabbing: true } p && (p.Pair != null || p.Side == side) || propDoings.RpHandFull(side) || controls.Phone.TakenHand == side ||
                hands[side] is { Slap: false, Releasing: false } held && held != click.Had(side))) return false;
         return true;
     }

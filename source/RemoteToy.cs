@@ -72,13 +72,13 @@ internal sealed class ToyRun {
 // Asked first, as a DPS is (the same tick: DpsOk). The patterns run on each screen from what's sent - pattern, speed,
 // levels, the button - not the level itself every frame.
 internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTests, Companions companions, Holds holds, TestToy testToy,
-    HoleSpots holeSpots, MeasuredSpots measuredSpots, BreastShape breastShape, Names names, WornFace wornFace, Dictionary<string, RemotePlayer> remotes,
+    HoleSpots holeSpots, MeasuredSpots measuredSpots, BreastShape breastShape, Names names, Dictionary<string, RemotePlayer> remotes,
     Dictionary<string, nint> byIdent, ToyRemote.People people, ToyRemote.Permissions consent, ToyRemote.Phone phone,
     HandGrips handGrips, HandGrabs handGrabs, HandPreview.FindSkinTarget skinTarget, Func<bool> noFollowHere, Action save) {
     internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf, CarryPairUid PairUidHere);
     internal sealed record Permissions(Func<string, bool> Accepted, Action<string> EndFor, Action Expire, Action Clear,
         Func<string, Dictionary<string, RemoteToySide>, string> Request);
-    internal sealed record Phone(Func<bool> Up, Func<bool> TakeOut, Action PutAway, Func<nint, int> SideOf);
+    internal sealed record Phone(Func<bool> Up, Action TakeOut, Action PutAway, Func<nint, int> SideOf);
 
     internal static readonly string[] RemotePatternNames = { "Steady", "Pulse", "Wave", "Escalate", "Tease", "Heartbeat" };
     private const double RemoteAskSeconds = 40, RemoteGraceSeconds = 6;
@@ -111,7 +111,6 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
     private bool remoteLinked = true;
     private float remoteMaster = 0.5f;
     private bool remoteBurst;           // (the buzz button held)
-    private bool remotePhoneOut;         // (the phone taken out for the remote: put away with it)
     private bool remoteToyPreview;      // (My toys: shown on you, nothing buzzing)
     private int remoteBurstFrame = -1;   // (the frame the buzz button last said it's held: not drawn since - let go)
 
@@ -131,7 +130,6 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
     internal ToyRun[] Runs => toyRuns;
     internal float Felt => remoteToyFelt;
     internal float ShakeOf(string uid) => remoteToySides.TryGetValue(uid, out var their) ? their.Shake : 1f;
-    internal bool PhoneOut => remotePhoneOut;
     internal bool Preview { get => remoteToyPreview; set => remoteToyPreview = value; }
     internal int Pattern { get => remotePattern; set => remotePattern = value; }
     internal float Speed { get => remoteSpeed; set => remoteSpeed = value; }
@@ -193,7 +191,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         if(to.Length == 0) Say($"[Slappy & Grabby] remote on {(who == self.Address ? "your own toys" : "your test copy's toys")}. /slappy remote stop ends it.");
         else Say($"[Slappy & Grabby] asking {people.NameOf(who)} for their toys' remote...");
         // (the phone in your hand while it's on - a remote's screen on it)
-        if(config.RemoteToyPhone && phone.TakeOut()) { remotePhoneOut = true; wornFace.KeepForPhone(); }
+        if(config.RemoteToyPhone) phone.TakeOut();
     }
 
     internal void Stop(string? why) {
@@ -202,8 +200,7 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
             Say(s.To.Length == 0 ? $"[Slappy & Grabby] remote {why}" : $"[Slappy & Grabby] remote on {people.NameOf(s.Target)}'s toys {why}");
         remoteSession = null;
         remoteBurst = false;
-        if(remotePhoneOut && phone.Up()) phone.PutAway();
-        remotePhoneOut = false;
+        phone.PutAway();
     }
 
     /// <summary>Your remote's on, and taken (yours, your copy's - or they've said yes).</summary>
@@ -289,7 +286,6 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
     internal void UpdateRemoteToys(bool open, Action<string> prompt) {
         var now = clock.Elapsed.TotalSeconds;
         if(remoteBurst && ImGui.GetFrameCount() - remoteBurstFrame > 2) remoteBurst = false;   // (the button not drawn: let go)
-        if(remotePhoneOut && !phone.Up()) remotePhoneOut = false;   // (put away by you: not ours to put away again)
         foreach(var uid in remoteToySides.Keys) if(!remotes.ContainsKey(uid)) remoteToySides.Remove(uid);
         consent.Expire();
         var self = Objects.LocalPlayer;
@@ -651,17 +647,9 @@ internal static class ToyRemoteSync {
 }
 
 public sealed partial class Plugin {
-    private bool TakeOutRemotePhone() {
-        if(phoneUp || leashes.Carrying) return false;
-        propDoings.PhoneMakeRoom();
-        phoneUp = true;
-        phoneCam = 2;
-        return true;
-    }
-
     /// <summary>Your phone where your hand has it this frame. Null: it hasn't.</summary>
-    private (Vector3 At, Quaternion Turn, float Size)? RemotePhoneAt() => phoneUp && phoneCam == 2 && !GameGui.GameUiHidden && SelfActor() is { } me && phonePlaced.TryGetValue(me.Address, out var phone) && Root(me.Address, out _, out _, out var scale)
-        ? (phone.At, phone.Turn, Math.Clamp(PhoneSizeOf(me.Address), 0.4f, 3f) * scale.Y) : null;
+    private (Vector3 At, Quaternion Turn, float Size)? RemotePhoneAt() => phone.IsOut && phone.Mode == 2 && !GameGui.GameUiHidden && SelfActor() is { } me && phonePoser.Placed(me.Address) is { } placed && Root(me.Address, out _, out _, out var scale)
+        ? (placed.At, placed.Turn, Math.Clamp(phone.SizeOf(me.Address), 0.4f, 3f) * scale.Y) : null;
 
     /// <summary>What's told of bodies to the toys on them (RemoteToyProps.cs).</summary>
     private unsafe ToysOnBodies MakeToysOnBodies() => new(
@@ -676,7 +664,7 @@ public sealed partial class Plugin {
         },
         new() {
             Of = LeashActorOf, Want = WantLeashActor, Show = ShowStandIn, Loose = () => propModels.Loose,
-            PhoneComing = () => phoneUp && SelfActor() is { } me && LeashActorOf(me.Address, PhoneSlot) == 0,
+            PhoneComing = () => phone.IsOut && SelfActor() is { } me && LeashActorOf(me.Address, PhoneSlot) == 0,
         },
         skinNow, jiggles, voices, soundPlayer, faces.Drive);
 }

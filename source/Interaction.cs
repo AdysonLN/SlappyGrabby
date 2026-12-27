@@ -37,8 +37,6 @@ public sealed partial class Plugin {
     internal static bool MouseKeyDown(VirtualKey key) => (GetAsyncKeyState((int)key) & 0x8000) != 0 && GameInFront();
     internal static bool KeyDown(VirtualKey key) => MouseKey(key) ? MouseKeyDown(key) : Services.Keys.IsVirtualKeyValid(key) && Services.Keys[key];
 
-    private int? GrabPhoneHand => phoneUp ? PhoneHandSide : null;
-
     private (bool Left, bool RightClicked, bool Slide) UpdateHandButtons() {
         var slide = CapturingKey == 0 && keys.Down(config.SlideKey);
         var left = CapturingKey == 0 && keys.Down(config.LeftHandKey);
@@ -74,7 +72,7 @@ public sealed partial class Plugin {
             if(lips || !(grabOn || group)) held = false;
             kissControls.UpdateKissInput(acting, mouth, lips, handModes.Locked, buttons.RightClicked, buttons.Left, buttons.Slide);
         }
-        return held ? new Grabbing.GrabInput(group, grabOn, GrabPhoneHand, grabbing.PickHandNow, handModes.Mirror) : null;
+        return held ? new Grabbing.GrabInput(group, grabOn, phone.TakenHand, grabbing.PickHandNow, handModes.Mirror) : null;
     }
 
     private void SayGrabKeyUp() =>

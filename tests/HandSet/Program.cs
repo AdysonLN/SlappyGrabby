@@ -85,6 +85,7 @@ internal static unsafe class Program {
         LooseGrips();
         DirectedGrips();
         PhoneArm();
+        PhonePutAway();
         ArmObstacles();
         NothingShared();
         GhostKeepsOff();
@@ -245,6 +246,15 @@ internal static unsafe class Program {
             MathF.Abs(low + .4f * MathF.Atan(.25f)) < .0001f && MathF.Abs(high - 31 * MathF.PI / 180) < .0001f &&
             MathF.Abs(stick - .4f * 1.15f * .25f * MathF.PI / 2) < .0001f, (low, high, stick));
 
+        // Two 25 cm bones put the elbow halfway along the reach, with 1 mm to spare at either end.
+        var shoulder = new Vector3(0, 1.5f, 0);
+        var elbow = shoulder + .25f * Vector3.UnitZ;
+        foreach(var (reach, along) in new[] { (0f, .002f), (.4f, .8f), (.7f, .998f) }) {
+            var fore = (Vector3)h.Call("StickForearm", shoulder, elbow, elbow + .25f * Vector3.UnitY, shoulder + reach * Vector3.UnitX, Vector3.UnitX, -Vector3.UnitY)!;
+            var expected = new Vector3(along, MathF.Sqrt(1 - along * along), 0);
+            Check($"stick forearm at {reach} m with the elbow down", Vector3.Distance(fore, expected) < .0001f, fore);
+        }
+
         int BoneAt(string name) => Array.FindIndex(rig, b => b.Name == name);
         var hips = model[0][BoneAt("j_kosi")].Translation;
         var grip = new Vector3(hips.X, hips.Y + .1f, hips.Z);
@@ -260,6 +270,46 @@ internal static unsafe class Program {
         var carried = (Vector3)h.Call("StickGripInCarry", people[0].Address, new Vector3(-.05f, 1.4f, .8f), 1f, MyPlace, MyTurn, new Vector3(2, 1, .5f), Vector3.UnitX)!;
         Check("the fist clears the carrier's torso before the head in the holder's space", Vector3.Distance(carried, new(-.05f, 1.65f, .8f)) < .0001f, carried);
         Rest();
+    }
+
+    private static void PhonePutAway() {
+        Begin(false);
+        Rest();
+        Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+        h.Call("BoneUpdate");
+        h["lastDt"] = .1f;
+        var (me, other) = (people[0].Address, people[1].Address);
+        h.Put("phoneBodies.holders", me, .05f, other, 1f);
+        object Holder(nint who) => h.Call("phoneBodies.Want", who)!;
+        var swing = Headless.Field(Headless.Kind("PhoneHolder")!, "Swing")!;
+        swing.SetValue(Holder(me), .7f);
+        swing.SetValue(Holder(other), .4f);
+        (Vector3, Vector3, float) Stick(nint who, float reach) =>
+            ((Vector3, Vector3, float))h.Call("StickAtPace", Holder(who), Vector3.UnitX * reach, Vector3.UnitZ * reach, reach)!;
+        var touched = new HashSet<int>();
+        var upper = Array.FindIndex(rig, b => b.Name == "j_ude_a_l");
+        void Arm(bool stick) => h.Call("EaseArmSwitch", Holder(me), h.Call("HandBody", me), Pointer.Box(ghost, typeof(hkaPose*)), upper, stick, touched);
+        (float Head, float Back) Turn(nint who) => ((float, float))h.Call("PhoneLookShare", who, Holder(who))!;
+        Stick(me, .2f);
+        var theirs = Stick(other, .4f);
+        Arm(true);
+        Turn(me);
+        Turn(other);
+
+        h.Call("BoneUpdate");
+        h.Call("ApplyPhone", me, new List<nint>(), null);
+        h.Call("BoneUpdate");
+        Check("putting my phone away forgets only my elbow's swing", swing.GetValue(Holder(me)) == null && swing.GetValue(Holder(other)) is .4f);
+        Arm(false);
+        Check("taken out again by hand, the arm doesn't ease from the old stick", touched.Count == 0);
+        h["placedHands.tick60"] = false;
+        Check("between body updates only the stick still out keeps its grip",
+            Stick(me, .6f) == (Vector3.UnitX * .6f, Vector3.UnitZ * .6f, .6f) && Stick(other, .6f) == theirs);
+
+        h.Put("kissing.kissWeight", me, 1f, other, 1f);
+        var (fresh, kept) = (Turn(me), Turn(other));
+        Check("taking the phone out during a kiss leaves my head and back alone while theirs ease away",
+            fresh == (0f, 0f) && kept.Head is > 0 and < 1 && kept.Back == kept.Head, (fresh, kept));
     }
 
     /// <summary>The hand turns faster than 180 degrees a second while the wrist hardly moves.</summary>

@@ -107,7 +107,6 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, MeasuredTips measu
                 (Along, Shrunk, Kept) = (new float[count], new float[count], new float[count]);
             }
             Array.Fill(Shrunk, 1f);
-            Array.Fill(Kept, 1f);
         }
 
         /// <summary>The end of the stretch that begins at a joint: the next one, or the tip.</summary>
@@ -143,8 +142,6 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, MeasuredTips measu
         var thin = InIt(pose, on, which, far, weight);
         LogStart(on, which, line, weight, reach, far);
         if(weight <= 0.001f) { after.LeftAs(from, pose, chain); return; }
-        ByAddress.MakeRoom(lastBent, 64, from);
-        lastBent[from] = renderFrame;
         // the line it follows: straight to the spot, then on along the way in - as deep as it goes: the point between the spot and the inside
         // point. (A knot: held at the opening a moment - the shaft before it squeezed up - then it pops in)
         var way = new ShaftRoute(line, shaft.Length * 0.22f, far, far + Vector3.Distance(line[2], line[1]), weight, others.Knot(from, on, far, size, weight));
@@ -153,10 +150,15 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, MeasuredTips measu
         // (its tip: straight on from the last joint, the way the one before it points)
         var last = shaft.Count - 1;
         var tipAt = shaft.DrawnAt[last] + SafeNormal(shaft.DrawnAt[last] - shaft.DrawnAt[last - 1], Vector3.Zero) * shaft.Tip;
-        ShaftPath.Follow(way, shaft.BentAt, shaft.BentTurn, ref tipAt, shaft.Along, shaft.Tip, shaft.Shrunk, shaft.Kept);
+        if(!ShaftPath.Follow(way, shaft.BentAt, shaft.BentTurn, ref tipAt, shaft.Along, shaft.Tip, shaft.Shrunk, shaft.Kept)) {
+            after.LeftAs(from, pose, chain);
+            return;
+        }
+        ByAddress.MakeRoom(lastBent, 64, from);
+        lastBent[from] = renderFrame;
         if(thin < 0.999f) Thin(way, thin);
         // as to be written: what comes after us taken back off
-        ShaftAfter.Undrawn(shaft.After, shaft.BentAt, shaft.BentTurn, shaft.LeftAt, shaft.LeftTurn);
+        ShaftAfter.Apply(shaft.After, shaft.BentAt, shaft.BentTurn, shaft.LeftAt, shaft.LeftTurn, undo: true);
         if(Finite(shaft.LeftAt, shaft.LeftTurn)) {
             Write(pose);
             LogEnd(on, way);
@@ -195,7 +197,7 @@ internal sealed class DpsBender(Scene scene, HoleSpots spots, MeasuredTips measu
             shaft.StartAt[i] = ToVector(joint.Translation);
             shaft.StartTurn[i] = TurnOf(joint);
         }
-        ShaftAfter.Drawn(shaft.After, shaft.StartAt, shaft.StartTurn, shaft.DrawnAt, shaft.DrawnTurn);
+        ShaftAfter.Apply(shaft.After, shaft.StartAt, shaft.StartTurn, shaft.DrawnAt, shaft.DrawnTurn, undo: false);
         return Finite(shaft.DrawnAt, shaft.DrawnTurn);
     }
 

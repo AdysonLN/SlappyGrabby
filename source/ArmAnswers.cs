@@ -102,7 +102,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whether nothing else poses this arm: only then it's this one's to move.</summary>
     private bool ArmFree(nint actor, int side) {
-        if(Client.IsGPosing || phoneWeight.ContainsKey(actor) || kissing.InPose(actor) || scene.InCarryPose(actor) || balloons.Dangles(actor) ||
+        if(Client.IsGPosing || phoneBodies.InPhonePose(actor) || kissing.InPose(actor) || scene.InCarryPose(actor) || balloons.Dangles(actor) ||
            signs.InSign(actor, side) || holds.Partners.TryGetValue(actor, out var held) && held[side] != null ||
            leashArms.ArmBusy(actor, side)) return false;
         if(SelfActor()?.Address == actor ? this.fight.Active || hands[side] != null : RemoteFor(actor)?.Fight is { } fight && (fight.In || fight.Down)) return false;
