@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -497,7 +498,7 @@ public sealed partial class Plugin {
                 }
             }
             ImGui.Separator();
-            if(poseExport.Said.Length > 0) ImGui.TextDisabled(poseExport.Said);
+            if(poseExport.Said is { Length: > 0 } said) ImGui.TextDisabled(said);
             if(ImGui.SmallButton("Open the poses folder##gposefolder")) PoseExport.OpenFolder();
         }
     }
@@ -507,46 +508,51 @@ public sealed partial class Plugin {
 // name in model space - as Brio's .pose files have them
 internal sealed class PoseExport(FilesAhead filesAhead) {
     private readonly HashSet<nint> exportAsked = ByAddress.Set();
-    private string exportSaid = string.Empty;
+    private readonly ConcurrentQueue<string> finished = new();
 
     internal void Ask(nint actor) => exportAsked.Add(actor);
     internal void Clear() => exportAsked.Clear();
-    internal string Said => exportSaid;
+    internal string Said { get; private set; } = string.Empty;
 
     internal static string PosesFolder => System.IO.Path.Combine(Interface.GetPluginConfigDirectory(), "Poses");
 
     /// <summary>(Render, last.) Exports asked for: the pose taken now, its file written off the game's thread.</summary>
-    internal unsafe void Frame() {
-        if(exportAsked.Count == 0) return;
+    internal void Frame() {
+        if(exportAsked.Count > 0) Capture();
+        while(finished.TryDequeue(out var result)) Said = result;
+    }
+
+    private void Capture() {
         var asked = exportAsked.ToList();
         exportAsked.Clear();
         foreach(var who in asked) {
             try {
+                if(!ObjectAlive(who)) { finished.Enqueue("They're gone."); continue; }
                 var json = PoseJson(who);
-                if(json == null) { exportSaid = "Couldn't read their skeleton."; continue; }
+                if(json == null) { finished.Enqueue("Couldn't read their skeleton."); continue; }
                 var folder = PosesFolder;
                 var stamp = $"pose_{DateTime.Now:yyyyMMdd_HHmmss}";
-                filesAhead.Surely(() => PoseWrite(folder, stamp, json));
-            } catch(Exception ex) { PoseNotSaved(ex); }
+                filesAhead.Surely(() => finished.Enqueue(PoseWrite(folder, stamp, json)));
+            } catch(Exception ex) { finished.Enqueue(PoseNotSaved(ex)); }
         }
     }
 
     /// <summary>(Off the game's thread, one after another.)</summary>
-    private void PoseWrite(string folder, string stamp, string json) {
+    private static string PoseWrite(string folder, string stamp, string json) {
         try {
             System.IO.Directory.CreateDirectory(folder);
             // (two in the same second - both asked at once: _2, _3, not one written over the other)
             var file = System.IO.Path.Combine(folder, $"{stamp}.pose");
             for(var n = 2; System.IO.File.Exists(file); n++) file = System.IO.Path.Combine(folder, $"{stamp}_{n}.pose");
             System.IO.File.WriteAllText(file, json);
-            exportSaid = $"Saved {System.IO.Path.GetFileName(file)}";
             Log.Information($"[gpose] pose saved: {file}");
-        } catch(Exception ex) { PoseNotSaved(ex); }
+            return $"Saved {System.IO.Path.GetFileName(file)}";
+        } catch(Exception ex) { return PoseNotSaved(ex); }
     }
 
-    private void PoseNotSaved(Exception ex) {
-        exportSaid = $"Couldn't save it ({ex.GetType().Name}).";
+    private static string PoseNotSaved(Exception ex) {
         Log.Warning($"[gpose] pose export failed: {ex}");
+        return $"Couldn't save it ({ex.GetType().Name}).";
     }
 
     private static string F3(Vector3 v) => FormattableString.Invariant($"{v.X}, {v.Y}, {v.Z}");
