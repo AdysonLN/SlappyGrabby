@@ -37,7 +37,7 @@ public sealed partial class Plugin {
             heldThings.Forget(item.P.Id);
             plainModels.Forget(item.P.Id);
             propHands.RpForgetEdit(item.P.Id);
-            placedProps.StopPlacing(item.P.Id);
+            placedProps.Forget(item.P.Id);
         };
         props.Clearing += () => { RpTumbleStops(); RpWrecksClear(); };
         props.Cleared += () => { plainModels.RpBakeClear(); propHands.RpArmsClear(); leans.Clear(); placedProps.StopPlacing(); propFaces.Clear(); propEffects.Clear(); };

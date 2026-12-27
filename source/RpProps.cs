@@ -217,7 +217,6 @@ internal sealed class RpItem {
     public string Key = string.Empty; public int Touched, Host;   // (what it's called everywhere, how often it's been touched, by whom last: RpPlaced.cs)
     public HashSet<string>? StillSay;                  // (taken by you: the pairs who said it was theirs then, till they've let go of it - RpKeepInHand)
     public Dictionary<string, int>? Refused;           // (how often each pair's claim on it was refused, while you have it and they're there)
-    public float Left;                                 // (put down and walked away from: how long)
     public Part[]? DrinkParts;
     public string Via = string.Empty; public long Row;   // (a ball: which hoop at - RpBallGame.cs)
     public int Calm; public nint CalmModel; public Vector3 CalmAt; public FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[] CalmBones = [];   // (one of a lot: how long it's lain there as it is; what it was drawn with, where)

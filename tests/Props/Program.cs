@@ -69,6 +69,7 @@ internal static unsafe class Program {
         ArmRates();
         SharedRoom();
         OffersGone();
+        LeftBehind();
         TestPropsGone();
         TestPropPlaces();
         typeof(Program).GetMethod(nameof(DyeRows), Headless.Any)!.MakeGenericMethod(Headless.Dll.GetType("SlappyProps.PropRig", true)!).Invoke(null, null);
@@ -691,6 +692,27 @@ internal static unsafe class Program {
         Check(exchanges.Count == 1 && exchanges[left] is { } one && Of(one, "Answered") is true && Of(one, "Lips") is true && Of(one, "Visible") is float visible && visible > 0, "offers, only the other glass stays");
         Clear();
         Check(exchanges.Count == 0, "offers, all gone without another frame");
+    }
+
+    private static void LeftBehind() {
+        var glass = Taken(me, -1, "rp_wine");
+        void Away(float metres, float seconds) {
+            Down(glass, Stood + Vector3.UnitX * metres);
+            Do("placedProps.RpPlacedLeft", seconds);
+        }
+        Away(60, 1);
+        Away(61, 15);
+        Check(Items.Length == 1, "left behind, fifteen seconds start beyond 60 m");
+        Away(58, 1);
+        Away(120, 14);
+        Away(59, 1);
+        Check(Items.Length == 1, "left behind, back at 58 m starts the count anew");
+        Away(59, .1f);
+        Check(Items.Length == 0, "left behind, at 59 m the count goes on");
+        glass = Taken(me, -1, "rp_wine");
+        Away(121, .1f);
+        Check(Items.Length == 0, "left behind, gone at once past 120 m");
+        Clear();
     }
 
     private static void TestPropsGone() {

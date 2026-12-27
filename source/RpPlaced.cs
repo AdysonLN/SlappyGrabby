@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
@@ -107,15 +108,18 @@ internal sealed class PlacedProps(Props props, Func<long> lifted, Func<long, boo
     private const float RpPlacedWithin = 60, RpPlacedGrace = 15;     // (metres from whose it is, seconds: further, longer, and it's gone)
     internal const float RpPlacedFar = 2 * RpPlacedWithin;            // (...at once)
     internal const float RpSetUpFar = 12;
+    private readonly Dictionary<long, float> left = new();   // (seconds away, only for those out of reach)
     private long rpPlacing;                     // (the one being put down: the next click's where)
     private float rpPlaceYaw;
     private long rpSliding;
 
+    internal bool AnyPlaced { get { foreach(var item in props.All) if(item.P.Placed) return true; return false; } }
     internal bool IsPlacing => rpPlacing != 0;
     internal bool Placing(long id) => rpPlacing == id;
     internal void StartPlacing(long id) => (rpPlacing, rpPlaceYaw) = (id, 0);
     internal void TogglePlacing(long id) => StartPlacing(Placing(id) ? 0 : id);
     internal void StopPlacing(long? id = null) { if(id == null || rpPlacing == id) rpPlacing = 0; }
+    internal void Forget(long id) { StopPlacing(id); left.Remove(id); }
     internal Prop? PuttingDown(PropScene scene) => scene.Props.GetValueOrDefault(rpPlacing);
     internal float TurnBy(float radians) => rpPlaceYaw += radians;
 
@@ -129,13 +133,19 @@ internal sealed class PlacedProps(Props props, Func<long> lifted, Func<long, boo
     /// <summary>(The UI, every frame) yours that you've walked away from.</summary>
     internal void RpPlacedLeft(float dt) {
         if(SelfActor() is not { } me || !Root(me.Address, out var here, out _, out _)) return;
-        foreach(var item in props.All.Where(i => i.From.Length == 0 && i.P.Placed).ToArray()) {
-            var far = Vector3.Distance(here, item.P.PutAt);
+        using var lent = Spare.List(out List<RpItem> mine);
+        foreach(var item in props.All) if(item.From.Length == 0 && item.P.Placed) mine.Add(item);
+        foreach(var item in mine) {
             if(item.Test) continue;
-            if(item.Thrown && RpLeftLying(item)) { props.Remove(item.P.Id); continue; }
+            var id = item.P.Id;
+            if(item.Thrown && RpLeftLying(item)) { props.Remove(id); continue; }
+            var far = Vector3.Distance(here, item.P.PutAt);
             var within = item.Flew ? PropRoom.FlewSeen : RpPlacedWithin;
-            item.Left = far > (item.Left > 0 ? within - 2 : within) ? item.Left + dt : 0;
-            if(item.Left > RpPlacedGrace || far > RpPlacedFar) props.Remove(item.P.Id);
+            var was = left.GetValueOrDefault(id);
+            var seconds = far > (was > 0 ? within - 2 : within) ? was + dt : 0;
+            if(seconds > RpPlacedGrace || far > RpPlacedFar) props.Remove(id);
+            else if(seconds > 0) left[id] = seconds;
+            else if(was > 0) left.Remove(id);
         }
     }
 
@@ -159,9 +169,54 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
     private Vector2 rpPressedAt;
     internal bool OverPlaced => rpPlacedOn != 0;
 
+    private List<RpPlacedPick.Box> boxes = new(), lastBoxes = new();
+    private (Vector3 From, Vector3 Way, float Pixel) lastRay;
+    private int picked = -1;
+
+    private RpItem? UnderMouse(Vector3 rootAt, Vector3 camera, Vector3 way) {
+        using var lent = Spare.List(out List<RpItem> near);
+        boxes.Clear();
+        foreach(var item in props.All) {
+            var p = item.P;
+            if(!p.Placed || p.Busy || p.Fly != null || !item.Shown || item.From.Length != 0 && item.Key.Length == 0) continue;
+            var reach = PropScene.Fixture(p.Rig.Kind) ? PlacedProps.RpSetUpFar : PropScene.PutReach;
+            if(Vector3.Distance(p.Grip.At, rootAt) < reach && propModels.ModelOf((nint)p.Owner, item.Slot) != 0) {
+                near.Add(item);
+                var b = p.Rig.Box;
+                boxes.Add(new(p.Grip.At - Vector3.Transform(p.Rig.Anchor * p.Size, p.Grip.Turn), p.Grip.Turn,
+                    new Vector3(b[0], b[1], b[2]) * p.Size, new Vector3(b[3], b[4], b[5]) * p.Size));
+            }
+        }
+        if(near.Count == 0) return null;
+        // (the same boxes in the same order give the same index, even if it's another glass there now)
+        var pixel = .82f / MathF.Max(ImGui.GetMainViewport().Size.Y, 1);
+        var all = CollectionsMarshal.AsSpan(boxes);
+        if(lastRay != (camera, way, pixel) || !all.SequenceEqual(CollectionsMarshal.AsSpan(lastBoxes))) {
+            picked = RpPlacedPick.On(camera, way, pixel, all);
+            lastRay = (camera, way, pixel);
+            (boxes, lastBoxes) = (lastBoxes, boxes);
+        }
+        return picked < 0 ? null : near[picked];
+    }
+
+    private static readonly (string Label, string Key)[] PourActions = { ("Pour into it", "Hold LMB"), ("More", "RMB") };
+    private static readonly (string Label, string Key)[] MoveActions = { ("Move", "LMB + drag"), ("Turn", "Wheel while moving"), ("More", "RMB") };
+    private static readonly (string Label, string Key)[] TakeActions = { ("Take", "LMB"), ("Slide", "LMB + drag"), ("Lift", "Shift + drag"), ("More", "RMB") };
+    private readonly (string Label, string Key)[] firstActions = { (string.Empty, "LMB"), ("Slide", "LMB + drag"), ("More", "RMB") };
+    private (string Type, float? Fill, string Text) lastTitle;
+
+    private string PlacedTitle(Prop p) {
+        float? fill = p.Capacity > 0 ? p.Fill : null;
+        if(lastTitle.Type != p.Type || lastTitle.Fill != fill) {
+            var name = RpName(p.Type);
+            lastTitle = (p.Type, fill, fill == null ? name : $"{name}, {p.Fill * 100:0}%");
+        }
+        return lastTitle.Text;
+    }
+
     /// <summary>(Drawing) the one the mouse is on.</summary>
     internal void RpPlacedHover(bool grabPressed) {
-        if(props.Scene is not { } scene || placedProps.IsPlacing || !config.Enabled || GameGui.GameUiHidden || SelfActor() is not { } me || Conditions[ConditionFlag.InCombat] || !props.All.Any(i => i.P.Placed) ||
+        if(props.Scene is not { } scene || placedProps.IsPlacing || !config.Enabled || GameGui.GameUiHidden || SelfActor() is not { } me || Conditions[ConditionFlag.InCombat] || !placedProps.AnyPlaced ||
            !Root(me.Address, out var rootAt, out _, out _) || !CameraPosition(out var camera)) { RpPlacedNone(); return; }
         // (a window of its own for its menu: nothing to see of it, nothing to click)
         ImGui.SetNextWindowSize(Vector2.One);
@@ -185,14 +240,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         }
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || grabPressed && rpPressed == 0 || !GameGui.ScreenToWorld(mouse, out var seen, 30f)) { RpPlacedNone(); return; }
         var way = SafeNormal(seen - camera, Vector3.UnitZ);
-        var all = new List<RpItem>();
-        foreach(var item in props.All)
-            if(item.P is { Placed: true, Busy: false, Fly: null } && item.Shown && propModels.ModelOf((nint)item.P.Owner, item.Slot) != 0 && (item.From.Length == 0 || item.Key.Length > 0) && Vector3.Distance(item.P.Grip.At, rootAt) < (PropScene.Fixture(item.P.Rig.Kind) ? PlacedProps.RpSetUpFar : PropScene.PutReach)) all.Add(item);
-        var boxes = all.Select(i => new RpPlacedPick.Box(i.P.Grip.At - Vector3.Transform(i.P.Rig.Anchor * i.P.Size, i.P.Grip.Turn), i.P.Grip.Turn,
-            new Vector3(i.P.Rig.Box[0], i.P.Rig.Box[1], i.P.Rig.Box[2]) * i.P.Size, new Vector3(i.P.Rig.Box[3], i.P.Rig.Box[4], i.P.Rig.Box[5]) * i.P.Size)).ToArray();
-        var on = RpPlacedPick.On(camera, way, .82f / MathF.Max(ImGui.GetMainViewport().Size.Y, 1), boxes);
-        if(on < 0 || RpBehindWall(camera, all[on].P.Grip.At)) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) RpPlacedNone(); return; }
-        var here = all[on];
+        if(UnderMouse(rootAt, camera, way) is not { } here || RpBehindWall(camera, here.P.Grip.At)) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) RpPlacedNone(); return; }
         rpPlacedOn = here.P.Id;
         mouseOwner.BlockGrab();
         ImGui.SetNextFrameWantCaptureMouse(true);
@@ -201,13 +249,13 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         if(here.P.Lies == null && here.P.Rig.Kind == "drink" && here.P.Rig.Cap.Length == 0 && !here.P.Rig.Can && here.P.Fill < 1)
             for(var side = 0; side < 2; side++) if(props.Has(me.Address, side) is { P: { Busy: false } } held && PropScene.Actions(held.P).Contains(Use.Pour)) pours = held;
         var hand = propDoings.RpHandFor(me.Address, here.P.Grip.At);
-        propGhost.Show(here.P, here.P.Grip, pours != null || hand >= 0 || RpPlacedFirst(here, me.Address, hand) != null);
-        var name = here.P.Capacity > 0 ? $"{RpName(here.P.Type)}, {here.P.Fill * 100:0}%" : RpName(here.P.Type);
         var first = pours == null ? RpPlacedFirst(here, me.Address, hand) : null;
-        if(pours != null) PluginTip.Show(name, null, ("Pour into it", "Hold LMB"), ("More", "RMB"));
-        else if(first is { } does) PluginTip.Show(name, null, (does.Name, "LMB"), ("Slide", "LMB + drag"), ("More", "RMB"));
-        else if(PropScene.Fixture(here.P.Rig.Kind)) PluginTip.Show(name, null, ("Move", "LMB + drag"), ("Turn", "Wheel while moving"), ("More", "RMB"));
-        else PluginTip.Show(name, hand < 0 ? "Your hands are full." : null, ("Take", "LMB"), ("Slide", "LMB + drag"), ("Lift", "Shift + drag"), ("More", "RMB"));
+        propGhost.Show(here.P, here.P.Grip, pours != null || hand >= 0 || first != null);
+        var name = PlacedTitle(here.P);
+        if(pours != null) PluginTip.Show(name, null, PourActions);
+        else if(first is { } does) { firstActions[0].Label = does.Name; PluginTip.Show(name, null, firstActions); }
+        else if(PropScene.Fixture(here.P.Rig.Kind)) PluginTip.Show(name, null, MoveActions);
+        else PluginTip.Show(name, hand < 0 ? "Your hands are full." : null, TakeActions);
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Right)) { rpMenuFor = here.P.Id; rpMenuOpens = true; return; }
         if(ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
             if(pours != null) { if(propOwners.RpAdopt(here)) propDoings.RpDo(pours, Use.Pour, here.P.Id, fast: io.KeyShift, hold: true); return; }
