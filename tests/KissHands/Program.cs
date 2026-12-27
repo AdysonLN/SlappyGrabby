@@ -94,8 +94,8 @@ internal static unsafe class Program {
             yield return Make("a third one's hand on you", [Hip(Third, 0, Me)], 17);
             yield return Make("a hand let go of halfway", [Hip(Me, 0, Pal), Chest(Me, 1, Pal)], one) with { LetGo = 1.5f };
             yield return Make("both hands, small on tall", [Hip(Me, 0, Pal), Hip(Me, 1, Pal)], small.Item2, small.Item1) with { Sizes = (.86f, 1.14f) };
-            // (up on the toes to the hand still as the mouth sends them to their knees: the lean starts over with that)
-            yield return Make("both hands, tall on small", [Chest(Me, 0, Pal), Hip(Me, 1, Pal)], tall.Item2, tall.Item1) with { Sizes = (1.14f, .86f), Step = mouth is Mouth.Lick or Mouth.Bob ? 340 : 95 };
+            // (up on the toes to the hand still as the mouth sends them to their knees: the lean so far comes off as the hips go down)
+            yield return Make("both hands, tall on small", [Chest(Me, 0, Pal), Hip(Me, 1, Pal)], tall.Item2, tall.Item1) with { Sizes = (1.14f, .86f) };
             yield return Make("both hands, drawn otherwise", [Hip(Me, 0, Pal), Chest(Me, 1, Pal)], changed) with { Changed = true };
         }
         yield return new("a kiss on the lips, no legs, a hand on their thigh", [Low(Me, 0, Pal)], Mouth.Lips, Legs: false, Apart: .42f, Gap: .3f);

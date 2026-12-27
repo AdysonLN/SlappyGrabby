@@ -171,10 +171,12 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
     private readonly Dictionary<int, hkQsTransformf> before = new();
     private readonly HashSet<int> touched = new();
 
-    private readonly Dictionary<nint, int> leantIn = ByAddress.Map<int>();   // (the frame each one was last leant in)
+    // (the frame each one was last leant in, how far, whether the hips go down to a kneel; and what's left of a lean from before they did)
+    private readonly Dictionary<nint, (int Frame, float W, bool Kneel, float Left)> leantIn = ByAddress.Map<(int Frame, float W, bool Kneel, float Left)>();
+    private const float LeanLeaves = 0.4f;   // (s for all of one to come off while the hips get down)
 
     /// <summary>Their body's leant for a mouth, since the frame before at least.</summary>
-    internal bool Has(nint who) => leantIn.TryGetValue(who, out var frame) && frame >= renderFrame - 1;
+    internal bool Has(nint who) => leantIn.TryGetValue(who, out var last) && last.Frame >= renderFrame - 1;
     internal bool Any => leantIn.Count > 0;
 
     /// <summary>Why the last lean came to nothing.</summary>
@@ -231,6 +233,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         var armsKissHang = 1f;   // (folded forward by hand: the arms go with the body, by that much)
         var lickReach = 1f;      // (a lick: how far the back's reach for her has eased in yet - LickLean)
         var hipsToGo = Vector3.Zero;   // (a lick: how far the hips have still to go to where the legs are taking them)
+        var (kneels, left) = (false, 0f);
         // (down by hand - the crouch key: those legs, whatever the spot - nothing's worked out for the kiss)
         if(askLegs) {
             // (out of reach whatever the legs do - they go up and down only: nothing of theirs touched, and the lean alone
@@ -247,9 +250,15 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
             var followHips = lean.Lick || lean.Paced || squat || lean.Shared.Posture is { Sit: not null };
             if(followHips && down != null && down.To.Kneel) {
                 var gotDown = down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f));
-                w = MathF.Min(w, gotDown);
+                // (leant already as they turn from their feet to their knees - still going up or down for a hand's hold: that comes off as the
+                // hips go, it doesn't end with a jerk of the head)
+                kneels = true;
+                if(leantIn.TryGetValue(actor, out var last) && last.Frame >= renderFrame - 1)
+                    left = !last.Kneel ? last.W : last.Frame == renderFrame ? last.Left : MathF.Max(0f, last.Left - lastDt / LeanLeaves);
+                w = MathF.Min(w, MathF.Max(gotDown, left));
                 // (...and its reach for her none of it till 70% of the way down, all of it once there)
                 if(lean.Lick) lickReach = Math.Clamp((gotDown - 0.7f) / 0.3f, 0f, 1f);
+                if(lean.Lick && left > 0f) lickReach = MathF.Max(lickReach, down.LickReach - lastDt / LeanLeaves);
             } else if(squat && down != null) w = float.Lerp(w, MathF.Min(w, SmoothStep(down.W)), lean.Blend);
             if(lean.Lick && down != null) lickReach = limbs.EaseLick(down, lean.Fresh, lickReach);
             // (reach from where the hips will be once they're down, so the back and neck
@@ -311,7 +320,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         leanPhase = time("lean: 5 done");
         limbs.Done(actor, body, pose, count, before, touched);
         ByAddress.MakeRoom(leantIn, 64, actor);
-        leantIn[actor] = renderFrame;
+        leantIn[actor] = (renderFrame, w, kneels, left);
         body.MouthTaken = w;
         leanPhase.Dispose();
         return true;
