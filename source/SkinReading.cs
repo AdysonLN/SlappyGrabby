@@ -83,6 +83,15 @@ internal static unsafe partial class SkinLibrary {
     private static Ape.Game.CharacterCapture? skinCapture;
     private static Ape.Game.CharacterCapture SkinCapture => skinCapture ??= new(Interface, Data, RawLog);
 
+    // Take the reader on the frame. Only the worker opens files with it.
+    internal static Ape.BodyReader ModelReader => SkinCapture.Reader;
+
+    // A game path can be absent. A mod gone from disk still counts as a read error.
+    internal static Ape.DecodedModel? OpenModel(Ape.BodyReader reader, string file) {
+        try { return reader.OpenModel(file); }
+        catch(FileNotFoundException) when(!Path.IsPathRooted(file)) { return null; }
+    }
+
     // The window needs APE's layers and sides, not the surface for picking. Only the open window keeps it.
     internal sealed record BodyPicture(Ape.CharacterBody Body, Ape.SurfaceMesh Surface, Ape.Game.LivePose Pose, Ape.Game.LiveTimes Times);
 
@@ -856,12 +865,17 @@ internal static unsafe partial class SkinLibrary {
         internal SkinMesh(Ape.BoundMesh mesh, Ape.DecodedModel model, uint attributes, bool bare = false) {
             Bound = mesh;
             Vertices = new(mesh);
-            Bones = new string[mesh.Source.Palette.Length];
-            for(var b = 0; b < Bones.Length; b++) {
-                var index = mesh.Source.Palette.Span[b];
-                Bones[b] = index < model.AllBones.Length ? model.AllBones.Span[index] : string.Empty;
-            }
+            Bones = BoneNames(model, mesh.Source);
             Triangles = bare ? BareTriangles(mesh) : ShownTriangles(mesh, attributes);
+        }
+
+        internal static string[] BoneNames(Ape.DecodedModel model, Ape.DecodedMesh mesh) {
+            var names = new string[mesh.Palette.Length];
+            for(var b = 0; b < names.Length; b++) {
+                var index = mesh.Palette.Span[b];
+                names[b] = index < model.AllBones.Length ? model.AllBones.Span[index] : string.Empty;
+            }
+            return names;
         }
 
         // A cut part can end in one or two corners. Don't borrow the start of the next part.

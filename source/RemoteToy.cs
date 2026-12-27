@@ -520,17 +520,17 @@ internal sealed class ToyRemote(Settings config, Scene scene, TestCopy copyForTe
         ownItemBones.Add(file, (++itemUse, read));
     }
 
-    private static Task<HashSet<string>?> ReadItemBones(string file) =>
+    private static Task<HashSet<string>?> ReadItemBones(Ape.BodyReader reader, string file) =>
         Background.Run<HashSet<string>?>("worn piece's bones", _ => {
             try {
-                if(ReadModelBytes(file) is { } bytes) return new HashSet<string>(MdlReader.Read(bytes).AllBones, StringComparer.Ordinal);
+                if(OpenModel(reader, file) is { } model) return new HashSet<string>(model.AllBones.ToArray(), StringComparer.Ordinal);
             } catch(Exception ex) { Log.Debug($"[remote toy] reading {file}: {ex}"); }
             return null;
         });
 
     private HashSet<string>? BonesForFile(string file) {
         if(!ownItemBones.TryGetValue(file, out var entry)) {
-            KeepItemBones(file, ReadItemBones(file));
+            KeepItemBones(file, ReadItemBones(ModelReader, file));
             return null;
         }
         ownItemBones[file] = (++itemUse, entry.Read);

@@ -114,50 +114,58 @@ internal sealed unsafe class CreatureSkins {
             var files = ModelFiles(actor);
             if(pose == null || files.Count == 0) { cloud.Done = true; return; }
             foreach(var bone in Skeletons.Of(pose).Rest) if(bone.Name.Length > 0) cloud.Rest[bone.Name] = bone.Model;
-            Background.Run("minion's skin", _ => LoadCreatureSkin(cloud, files));
+            var reader = ModelReader;
+            Background.Run("minion's skin", _ => LoadCreatureSkin(reader, cloud, files));
         } catch(Exception ex) {
             Log.Warning($"[leash] couldn't read a minion's model ({ex})");
             cloud.Done = true;
         }
     }
 
-    private static void LoadCreatureSkin(CreatureCloud cloud, List<string> files) {
+    private static void LoadCreatureSkin(Ape.BodyReader reader, CreatureCloud cloud, List<string> files) {
         try {
             var slots = new Dictionary<string, int>();
             var notes = new List<string>();
             var all = new List<(Vector3 Spot, Vector3 Normal, int[] Bones, float[] Weights)>();
             foreach(var file in files) {
-                MdlReader mdl;
+                Ape.DecodedModel mdl;
                 try {
-                    if(ReadModel(file, rigidToo: true) is not { } read) continue;
+                    if(OpenModel(reader, file) is not { } read) continue;
                     mdl = read;
                 } catch(Exception ex) { notes.Add($"{System.IO.Path.GetFileName(file)}: unreadable ({ex.GetType().Name})"); continue; }
                 var points = 0;
                 var unknownBones = new HashSet<string>();
-                foreach(var mesh in mdl.Meshes) {
+                foreach(var mesh in mdl.Meshes.Span) {
                     // (eyes and all: anywhere on a minion's a place for it)
-                    if(mesh.Bones.Length == 0 && mesh.Vertices.Count > 0) { unknownBones.Add("(no bone table)"); continue; }
-                    foreach(var (p, normal, indices, weights) in mesh.Vertices) {
+                    var palette = SkinMesh.BoneNames(mdl, mesh);
+                    if(palette.Length == 0 && mesh.Positions.Length > 0) { unknownBones.Add("(no bone table)"); continue; }
+                    // A rigid mesh follows the first bone of its own table.
+                    var rigid = mesh.Slots == 0;
+                    for(var i = 0; i < mesh.Positions.Length; i++) {
                         points++;
-                        var n = Math.Min(indices.Length, weights.Length);
+                        var vertex = new SkinMesh.FileVertex(mesh, i);
+                        var indices = vertex.Indices;
+                        var weights = vertex.Weights;
                         var used = new List<int>();
                         var ws = new List<float>();
-                        for(var k = 0; k < n; k++) {
-                            if(weights[k] <= 0 || indices[k] >= mesh.Bones.Length) continue;
-                            var bone = mesh.Bones[indices[k]];
+                        for(var k = 0; k < (rigid ? 1 : mesh.Slots); k++) {
+                            var weight = rigid ? 1f : weights[k];
+                            var index = rigid ? 0 : indices[k];
+                            if(weight <= 0 || index >= palette.Length) continue;
+                            var bone = palette[index];
                             if(!cloud.Rest.ContainsKey(bone)) { unknownBones.Add(bone); continue; }
                             if(!slots.TryGetValue(bone, out var slot)) { slot = slots[bone] = cloud.Bones.Count; cloud.Bones.Add(bone); }
                             used.Add(slot);
-                            ws.Add(weights[k]);
+                            ws.Add(weight);
                         }
                         if(used.Count == 0) continue;
                         var total = 0f;
                         foreach(var w in ws) total += w;
                         for(var k = 0; k < ws.Count; k++) ws[k] /= total;
-                        all.Add((p, normal, used.ToArray(), ws.ToArray()));
+                        all.Add((vertex.Position, vertex.Normal, used.ToArray(), ws.ToArray()));
                     }
                 }
-                notes.Add($"{System.IO.Path.GetFileName(file)}: {mdl.Meshes.Count} meshes, {points} points{(unknownBones.Count > 0 ? $", bones not in its skeleton: {string.Join(" ", unknownBones)}" : string.Empty)}");
+                notes.Add($"{System.IO.Path.GetFileName(file)}: {mdl.Meshes.Length} meshes, {points} points{(unknownBones.Count > 0 ? $", bones not in its skeleton: {string.Join(" ", unknownBones)}" : string.Empty)}");
             }
             // thinned out evenly by area: one point per small cube
             var taken = new HashSet<(int, int, int)>();

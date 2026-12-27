@@ -82,6 +82,45 @@ internal static class Hover {
         Clothing(h, game, glove, check);
         Switch(h, who, check);
         Shaft(h, who, check);
+        SharedModel(h, check);
+    }
+
+    private static void SharedModel(Headless h, Action<string, IReadOnlyList<string>, string> check) {
+        const string upper = "j_f_ulip_a", lower = "j_f_dlip_a";
+        // A shape brings the seam forward. The last point isn't in a triangle, and the eye has its own bone table.
+        Vector3[] places = [new(0, 1, .01f), new(0, 1, .01f), new(-.02f, 1.01f, 0), new(-.02f, .99f, 0),
+            new(.02f, 1.01f, 0), new(.02f, .99f, 0), new(.015f, 1.01f, 0), new(.015f, .99f, 0),
+            new(0, 1, .02f), new(0, 1, .02f), Vector3.One];
+        var weights = places.Select((_, i) => new[] { (i % 2 == 0 ? upper : lower, (byte)255) }).ToArray();
+        weights[^1] = [("wing", 64), ("tail", 64), ("missing", 127)];
+        var file = MadeFiles.Model(["lips"],
+            new MadeFiles.Mesh("face", places, [.. places.Select(_ => Vector3.UnitZ)], weights,
+                [new([0, 1, 2, 3, 4, 5, 6, 7, 2], 1)], [[(0, 8), (1, 9)]]),
+            new MadeFiles.Mesh("eye", [Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ], [Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ],
+                [[("eye", 255), ("unused", 0)]], [new([0, 1, 2])], Rigid: true));
+        var reader = new Ape.BodyReader(path => path == "shared" ? file : null);
+        var wrong = new List<string>();
+        var shape = Headless.Kind("PropMouths")!.GetMethod("ShapeIn", Headless.Any)!;
+        Vector3? Seam(uint mask, uint swaps, string path = "shared") => shape.Invoke(null, [reader, path, (mask, swaps), Vector3.UnitY, 1f]) is { } mouth
+            ? (Vector3)Of(mouth, "Off")! : null;
+        if(Seam(1, 0, "missing") != null) wrong.Add("missing face");
+        if(Seam(0, 0) != null || Seam(1, 0) != new Vector3(0, 0, .01f) || Seam(1, 1) != new Vector3(0, 0, .02f)) wrong.Add("lip masks or seam");
+
+        var read = (System.Threading.Tasks.Task<HashSet<string>?>)h.Call("ReadItemBones", reader, "shared")!;
+        if(read.GetAwaiter().GetResult() is not { } names || !names.SetEquals([upper, lower, "wing", "tail", "missing", "eye", "unused"]))
+            wrong.Add("worn item lost bone names");
+
+        var cloud = Headless.New("CreatureSkins+CreatureCloud");
+        var rest = (Dictionary<string, (Vector3, Quaternion, Vector3)>)Of(cloud, "Rest")!;
+        foreach(var bone in new[] { "wing", "tail", "eye" }) rest[bone] = (default, Quaternion.Identity, Vector3.One);
+        h.Call("LoadCreatureSkin", reader, cloud, new List<string> { "shared" });
+        var points = (List<(Vector3 Spot, Vector3 Normal, int[] Bones, float[] Weights)>)Of(cloud, "Points")!;
+        if(!((List<string>)Of(cloud, "Bones")!).SequenceEqual(["wing", "tail", "eye"]) || points.Count != 4 ||
+           points[0].Spot != Vector3.One || points[0].Bones is not [0, 1] || points[0].Weights is not [.5f, .5f] ||
+           points[1].Spot != Vector3.UnitX || points.Skip(1).Any(p => p.Normal != p.Spot || p.Bones is not [2] || p.Weights is not [1f]))
+            wrong.Add("minion weights or rigid bone");
+        if(reader.FilesRead != 1) wrong.Add($"{reader.FilesRead} decodes");
+        check("a face, a worn toy and a minion share a decoded file", wrong, "masked lips, every bone and rigid points");
     }
 
     private static void Shaft(Headless h, nint who, Action<string, IReadOnlyList<string>, string> check) {
