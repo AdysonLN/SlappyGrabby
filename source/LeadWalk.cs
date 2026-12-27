@@ -1367,10 +1367,7 @@ internal sealed partial class Following {
         var stillHeld = false;
         foreach(var (uid, remote) in remotes) {
             if(remote.Owner == 0) { leadFrom.Remove(uid); continue; }
-            var holdsMine = false;
-            foreach(var h in remote.Hands)
-                if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor == self.Address) holdsMine = true;
-            if(!holdsMine || !people.WalkAgreed(remote)) { leadFrom.Remove(uid); continue; }   // (only one you accepted - like walking with them)
+            if(!HoldsMyHandOnly(remote, self.Address) || !people.WalkAgreed(remote)) { leadFrom.Remove(uid); continue; }   // (only one you accepted - like walking with them)
             var leader = ObjectAt(remote.Owner);
             if(leader == null) { leadFrom.Remove(uid); continue; }
             stillHeld = true;

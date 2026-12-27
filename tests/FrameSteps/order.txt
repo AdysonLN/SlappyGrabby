@@ -187,7 +187,7 @@ UiOn | parked hands | ParkedHandsTick
 UiOn | slap back | SlapBackTick
 UiOn | gpose | GposeTick
 UiOn | late hands | following.LateHandsTick
-UiOn | walk with pair | following.Tick | walker.Stop
+UiOn | walk with pair | following.Tick | () => following.End(Following.EndWhy.FrameFailed)
 UiOn | first person camera | walker.TurnFirstPersonCamera
 UiOn | watching pairs | leading.UpdateWatchers
 UiOn | target circle | targetCircle.Update

@@ -120,16 +120,12 @@ public sealed partial class Plugin {
         new("target arrow", targetCircle.RestoreArrow, Unloaded, TurnedOff),
         new("sync", serverLink.StopSync, Unloaded),   // (turned off: 1.5 s later, the let go sent first - Frame.cs)
         new("toy links", ownToys.ShutdownToys, Unloaded),
-        new("leader", () => following.ShowLeader(0, null, default), Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
+        new("leader", following.RestoreLeader, Unloaded, TurnedOff),   // (the one leading you: drawn where they are again)
         new("led", leading.EndLed, TurnedOff),
         new("led and copies", StopLead, Unloaded),   // (every character we made with them)
         new("floated off", companions.BringBackFloatedOff, Unloaded, TurnedOff),
         new("leader's copy", following.EndLeaderCopy, TurnedOff),
-        new("being led", () => {
-            carrying.EndCarryFollow();
-            walker.End();
-            following.ClearLeader();
-        }, TurnedOff),
+        new("being led", () => following.End(Following.EndWhy.TurnedOff), TurnedOff),
         new("crouch wheel", () => { phoneMouse.WheelForCrouch(false); crouching.Over(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
         new("carried weapons", () => { carryPoser.ClearCarryPoses(); weaponFollow.HideCarried(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
         new("sounds", sounds.Stop, Unloaded),   // (waited for with the rest, below)

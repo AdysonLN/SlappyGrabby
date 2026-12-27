@@ -59,14 +59,31 @@ internal sealed class DrawOffset {
             }
             if(mode == 0) {
                 noShowFor = 0;
-                var (angle, vote) = Reading(shown, written, writtenFacing);
-                mapAngle = mapKnown ? mapAngle + WrapPi(angle - mapAngle) * 0.3f : angle;
-                mapKnown = true;
-                // Led ones count any three clear readings. Till then the offset follows the angle seen so far.
-                if(vote != 0 && ++votes >= 3) mode = vote;
+                LearnTurn(shown, written);
             }
         }
         return false;
+    }
+
+    internal void LearnLeader(Vector3 shown, float realStep) {
+        var written = Horizontal(lastWritten);
+        if(mode == 0 && realStep < 0.02f && written.Length() > 0.1f && shown.Length() > written.Length() * 0.2f)
+            LearnTurn(shown, written);
+    }
+
+    private void LearnTurn(Vector3 shown, Vector3 written) {
+        var (angle, vote) = Reading(shown, written, writtenFacing);
+        mapAngle = mapKnown ? mapAngle + WrapPi(angle - mapAngle) * 0.3f : angle;
+        mapKnown = true;
+        // Any three clear readings count. Till then the offset follows the angle seen so far.
+        if(vote != 0 && ++votes >= 3) mode = vote;
+    }
+
+    internal void ResetLeader() {
+        lastWritten = Vector3.Zero;
+        // Keep the last angle until the new leader gives us a reading of their own.
+        mapKnown = false;
+        mode = votes = 0;
     }
 
     internal unsafe void WriteLed(GameObjectStruct* obj, Vector3 wanted, float facing, float swimDrop) {
