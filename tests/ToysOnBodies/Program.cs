@@ -42,7 +42,8 @@ internal static unsafe partial class Program {
     }
 
     private static int Main(string[] args) {
-        Headless.Load(Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        Headless.Load(args is ["held", _, var dll] ? dll : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+        if(args is ["held", var file, ..]) return WriteHeld(file);
         return Run(args is ["write"]);   // (Dalamud's types are there only from here on)
     }
 
@@ -58,6 +59,7 @@ internal static unsafe partial class Program {
         Forgets();
         RemoteFrames();
         WornFiles();
+        HeldToys();
         var file = Path.Combine(Headless.Meta("Here"), "numbers.txt");
         if(write) File.WriteAllLines(file, seen.Select(s => $"{s.Name}: {string.Join(' ', s.Numbers.Select(n => n.ToString("0.######", CultureInfo.InvariantCulture)))}"));
         var were = File.ReadAllLines(file).Select(l => l.Split(": ")).ToDictionary(l => l[0], l => l[1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => double.Parse(n, CultureInfo.InvariantCulture)).ToArray());

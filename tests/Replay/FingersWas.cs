@@ -112,6 +112,51 @@ internal sealed class FingersWas {
         if(fore != 0) Rotate(b, At[b], Round(b, c, fore));
     }
 
+    // ---- closed onto a toy
+
+    /// <summary>Each finger curled till it just touches a round bar from <paramref name="from"/> along it on, tried on the pose itself.</summary>
+    internal void ToyWrap(Vector3 lineAt, Vector3 lineWay, float radius, float from, float dt, float[] curls) {
+        var (f, n, _, _) = Frame();
+        var hinge = Unit(Vector3.Cross(f, n), Vector3.UnitX);
+        int a0 = Index("j_naka_a"), b0 = Index("j_naka_b");
+        if(a0 >= 0 && b0 >= 0) {
+            var before = At[b0];
+            Rotate(a0, At[a0], Quaternion.CreateFromAxisAngle(hinge, .3f));
+            var wrong = Vector3.Dot(At[b0] - before, n) < 0;
+            Rotate(a0, At[a0], Quaternion.CreateFromAxisAngle(hinge, -.3f));
+            if(wrong) hinge = -hinge;
+        }
+        for(var d = 0; d < Fingers.Length; d++) {
+            int a = Index($"j_{Fingers[d]}_a"), b = Index($"j_{Fingers[d]}_b"), c = Index($"iv_{Fingers[d]}_c");
+            if(a < 0 || b < 0) continue;
+            void Curl(float angle) {
+                Rotate(a, At[a], Quaternion.CreateFromAxisAngle(hinge, angle * .45f));
+                Rotate(b, At[b], Quaternion.CreateFromAxisAngle(hinge, angle * .55f));
+            }
+            float Clear(float angle) {
+                Curl(angle);
+                Vector3 pa = At[a], pb = At[b], pc = c >= 0 ? At[c] : pb + (pb - pa) * .6f, tip = pc + (pc - pb) * .8f;
+                Rotate(b, At[b], Quaternion.CreateFromAxisAngle(hinge, -angle * .55f));
+                Rotate(a, At[a], Quaternion.CreateFromAxisAngle(hinge, -angle * .45f));
+                var least = 1f;
+                foreach(var p in new[] { Vector3.Lerp(pa, pb, .5f), pb, Vector3.Lerp(pb, pc, .5f), pc, Vector3.Lerp(pc, tip, .5f), tip }) {
+                    var along = Vector3.Dot(p - lineAt, lineWay);
+                    if(along >= from) least = MathF.Min(least, (p - lineAt - lineWay * along).Length() - radius - .0075f);
+                }
+                return least;
+            }
+            float lo = -.6f, hi = .6f, want;
+            if(Clear(lo) < 0) want = lo;
+            else if(Clear(hi) >= 0) want = hi;
+            else {
+                for(var step = 0; step < 7; step++) { var mid = .5f * (lo + hi); if(Clear(mid) >= 0) lo = mid; else hi = mid; }
+                want = lo;
+            }
+            curls[d] = dt <= 0 || !float.IsFinite(curls[d]) ? want : curls[d] + (want - curls[d]) * Math.Clamp(dt * 16, 0, 1);
+            Curl(curls[d]);
+        }
+    }
+
     // ---- round something by its size
 
     internal sealed record Row(float Size, float[] Bones, float[] ThumbAlong, float[] Place);

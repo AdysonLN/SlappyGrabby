@@ -213,6 +213,27 @@ internal sealed class AimedFingers : FingerReplay {
     }
 }
 
+/// <summary>Closed onto a toy that comes nearer, gets thicker and goes off again: a bar, then the round of a base, only what's above the palm.</summary>
+internal sealed class ToyFingers : FingerReplay {
+    private readonly float[] now = new float[4], before = new float[4];
+    private float off, most;
+
+    protected override void Begin() { Array.Clear(now); Array.Clear(before); }
+
+    protected override void Ask(float t, HashSet<int> touched) {
+        var (f, n, across, _) = was.Frame();
+        var cup = t >= 1;
+        var radius = Wave(t, .1f, .5f, 4) * palm;
+        var way = Vector3.Normalize(cup ? n + .2f * f : across + .25f * f);
+        var at = was.At[was.Index("j_naka_a")] + n * (cup ? .1f * palm : Wave(t, .05f, .6f, 6.5f) * palm + radius) + f * (cup ? -.1f : .3f) * palm;
+        var from = cup ? -.002f : float.NegativeInfinity;
+        h.Call("toyPosing.ToyWrapFingers", body, view, side, touched, now, new Ape.Posing.AxialSurface(at, way, radius, 0, 0, 0, from, float.PositiveInfinity), dt);
+        was.ToyWrap(at, way, radius, from, dt, before);
+        for(var i = 0; i < 4; i++) (off, most) = (MathF.Max(off, MathF.Abs(now[i] - before[i])), MathF.Max(most, MathF.Abs(before[i])));
+    }
+    protected override string Said() => $"curls {off:G2} off (up to {most:G2})";
+}
+
 /// <summary>Each finger closed onto a shaft that comes nearer, gets thicker and goes off again, or onto rounded skin that does. Every other time by the hand's own
 /// skin, the rest by its joints.</summary>
 internal abstract class Closing : FingerReplay {
