@@ -14,8 +14,6 @@ public sealed partial class Plugin {
     private bool phoneStickHeld;
     private Vector2 phoneStick;       // (-1..1 each way, screen axes: +x right, +y down)
 
-    private const float PhoneStickTurnRate = 1.8f;   // (radians a second, pushed all the way)
-
     /// <summary>The stick: a round pad of its own by the bar's left end (no room there: by its right).</summary>
     private void DrawPhoneStick(Vector2 bar, Vector2 barSize, ImGuiViewportPtr viewport) {
         var scale = UiScale;
@@ -57,29 +55,11 @@ public sealed partial class Plugin {
             var iconFont = SharpFonts.For(px, true);
             var glyphSize = Measure(iconFont, px, glyph);
             draw.AddText(iconFont, px, knobAt - glyphSize / 2, ImGui.GetColorU32(new Vector4(.96f, .95f, 1, 1)), glyph);
-            if(phoneStickHeld) PhoneStickTurn(ImGui.GetIO().DeltaTime);
+            if(phoneStickHeld) phoneCamera.PhoneStickTurn(phoneStick, ImGui.GetIO().DeltaTime);
         } finally {
             ImGui.End();
             ImGui.PopStyleVar(2);
         }
-    }
-
-    /// <summary>The stick pushed: the view turns that way (right: to the right, up: up), faster the further it's pushed.</summary>
-    private unsafe void PhoneStickTurn(float dt) {
-        var push = phoneStick.Length();
-        const float dead = .12f;
-        if(push <= dead || dt <= 0) return;
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var camera = manager != null ? manager->GetActiveCamera() : null;
-        if(camera == null) return;
-        var speed = MathF.Pow((push - dead) / (1 - dead), 1.6f) * PhoneStickTurnRate * dt / push;
-        // (a turn of the view's yaw left is a turn up of atan2(x, z) - the camera's way round goes with it, by the
-        // learnt sign; its height turn: more DirV, the view up)
-        var yaw = -phoneStick.X * speed;
-        camera->DirH = WrapPi(camera->DirH + cameraTurnSign * yaw);
-        lastDirH = WrapPi(lastDirH + cameraTurnSign * yaw);   // (ours: nothing learnt from it)
-        if(camera->DirVMin <= camera->DirVMax)
-            camera->DirV = Math.Clamp(camera->DirV - phoneStick.Y * speed, camera->DirVMin, camera->DirVMax);
     }
 
     // ---------------------------------------------------------------- the aim key's note

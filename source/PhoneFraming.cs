@@ -62,7 +62,7 @@ public sealed partial class Plugin {
     // Requests are consumed once, so subsequent mouse movement stays native.
     private void ApplyPhoneFrame() {
         if(phoneFrameRequest is not { } target || !myBodyYawKnown || !GameCameraKnown) return;
-        if(!phoneCamera.Turn(cameraTurnSign * WrapPi(target.X - PhoneAngles().X), phoneCam == 0 ? -target.Y : target.Y)) return;
+        if(!phoneCamera.Turn(phoneCamera.TurnSign * WrapPi(target.X - PhoneAngles().X), phoneCam == 0 ? -target.Y : target.Y)) return;
         phoneFrameRequest = null;
         selfieAiming = selfieAimReturning = selfieTurnStarted = false;
         selfieAimYaw = selfieAimPitch = 0;
@@ -83,8 +83,8 @@ public sealed partial class Plugin {
     private void DrawPhoneFraming() {
         if(!ImGui.BeginPopup("##phoneFrame")) return;
         var selfie = phoneCam == 0;
-        var limit = selfie ? SelfieMostDown : 75 * MathF.PI / 180;
-        var upper = selfie ? SelfieMostUp : 75 * MathF.PI / 180;
+        var limit = selfie ? phoneCamera.SelfieMostDown : 75 * MathF.PI / 180;
+        var upper = selfie ? phoneCamera.SelfieMostUp : 75 * MathF.PI / 180;
         var angle = PhoneAngles();
         const float degree = MathF.PI / 180;
         ImGui.TextColored(Look.Teal, selfie ? "Selfie framing" : "Rear camera");

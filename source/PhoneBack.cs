@@ -21,7 +21,7 @@ public sealed partial class Plugin {
     private void AimBackPhone() {
         // (the steps' shake left out: the arm isn't aimed by it)
         var way = GameCameraLook;
-        way = FromYawPitch(MathF.Atan2(way.X, way.Z) - cameraTurnSign * phoneShake.X, MathF.Asin(Math.Clamp(way.Y, -1, 1)) - phoneShake.Y);
+        way = FromYawPitch(MathF.Atan2(way.X, way.Z) - phoneCamera.TurnSign * phoneCamera.Shake.X, MathF.Asin(Math.Clamp(way.Y, -1, 1)) - phoneCamera.Shake.Y);
         var look = Vector3.Transform(way, Quaternion.Inverse(myBackTurn));
         var yaw = MathF.Atan2(look.X, look.Z);
         // (right behind you: on the side it's on already, not back and forth)
@@ -81,8 +81,7 @@ public sealed partial class Plugin {
     private volatile bool phoneTurnFree;                   // (stood on your own feet: free to be turned round)
     private volatile float myStepSwing;                    // (your feet: 1 the left all the way ahead, -1 the right)
     private float stepSwingMost;
-    private Vector2 phoneShake;                            // (put on the camera's own turn now: round, up - radians)
-    private Vector3 phoneStepShift;                        // (...and its place)
+    private Vector3 phoneStepShift;                        // (the shake on the camera's position)
     private Vector3 phoneWalkedAt;
     private float phoneWalkSpeed, phoneStepForce;
     private double phoneShakeClock;
@@ -131,25 +130,13 @@ public sealed partial class Plugin {
         // (zoomed in: less of it, as a phone steadies it - or it'd be all over the place)
         var near = MathF.Tan(.5f * phoneFovNow) / MathF.Tan(.5f * Math.Clamp(config.PhoneFovStart, .05f, 2.5f));
         var kept = most * MathF.Pow(Math.Clamp(near, .02f, 1), .75f);
-        PutPhoneShake(new Vector2(round, up) * kept);
+        phoneCamera.PutPhoneShake(new Vector2(round, up) * kept);
         var (right, _) = PhoneAxes(GameCameraLook, Vector3.UnitY);
         phoneStepShift = (right * (-swing * .028f) + Vector3.UnitY * ((.45f - down) * .06f)) * (phoneStepForce * most);
     }
 
-    /// <summary>The shake on the camera's own turn: last frame's taken off, this one's put on - your own turning of it stays.</summary>
-    private unsafe void PutPhoneShake(Vector2 shake) {
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var camera = manager != null ? manager->GetActiveCamera() : null;
-        if(camera == null || camera->DirVMin > camera->DirVMax) { phoneShake = default; return; }
-        camera->DirH = WrapPi(camera->DirH + shake.X - phoneShake.X);
-        var was = camera->DirV;
-        camera->DirV = Math.Clamp(was + shake.Y - phoneShake.Y, camera->DirVMin, camera->DirVMax);
-        phoneShake = new Vector2(shake.X, phoneShake.Y + camera->DirV - was);   // (at its stop: only as much as went on)
-    }
-
     private void EndPhoneShake() {
-        if(phoneShake != default) PutPhoneShake(default);
-        phoneShake = default;
+        phoneCamera.EndShake();
         phoneStepShift = default;
         phoneStepForce = phoneWalkSpeed = 0;
     }
