@@ -518,6 +518,7 @@
   OwnPoint
   OwnToys
   PairEmotes
+  PairHand
   PairHolds
   PairRoster
   PairSounds
@@ -662,6 +663,9 @@
   ShotPiece
   Shots
   SignArm
+  SignEditData
+  SignEdits
+  SignEditTarget
   SignExpression
   Signs
   SignSelection
@@ -782,7 +786,6 @@
   LeashSpot.cs
   LegHandle.cs
   PairEmotes.cs
-  PairMove.cs
   PartialUndress.cs
   Phone.cs
   PhoneBack.cs
@@ -813,7 +816,6 @@
   RpTossing.cs
   RpTumble.cs
   SelfieStick.cs
-  SignEdit.cs
   SlapBack.cs
   SlapSwing.cs
   StrokeFollow.cs
@@ -883,6 +885,7 @@
   ServerLink
   ShaftTipPick
   SharpFonts
+  SignHandles
   SignsWindow
   SoundOptions
   StateIn

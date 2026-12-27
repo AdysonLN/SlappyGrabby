@@ -493,7 +493,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `CumStart...`, `shotPieces`, `cumUntil`; `FloodStart(...)`, `StringDripStart(...)`, `DripTestStart(...)` | `shots.*`, `shots.Until`; `flood.FloodStart(...)`, `strings.StringDripStart(...)`, `drips.DripTestStart(...)` | `149f6031`, `66f8d3bc` |
 | `squirtLoop`, `milkLoop`, `fluidPicking = 1` | `jets.LoopJet(...)`, `jets.StartJet(...)`; `fluidPick.PickFluid(1, config)`, with the settings the page shows | `07551cfd` |
 | `droolPick = new DroolPick { ... }`, `droolPick = null` | `drool.PickSpot(who, tongue, yours)`, `drool.StopPicking()` | `7da113da`, `e3870ddf` |
-| `walkTarget = ...`, `walkFacing = ...`, `carriedLocked = ...` | A part of the `WalkOrder` that `UpdateWalkWithPair` gives; `walker.Stop()` | `11932f14`, `4ee1a0ae` |
+| `walkTarget = ...`, `walkFacing = ...`, `carriedLocked = ...` | A part of the `WalkOrder` that `Following.Tick` gives; `walker.Stop()` | `11932f14`, `4ee1a0ae` |
 | `CloneOf(who) != null`, a loop over `npcClones` | `companions.IsCopy(who)`, `.HasCopy(who)`, `.CopyOf(who, ...)`, `.RealOf(copy)` | `cf26ddbc`, `e6e70543` |
 | `WrapAngle(a)` | `WrapPi(a)` | `c781dc25` |
 | `toyInHand[side]`, `ToyboxTaken()`, `ToyStandInActor(who)` | `toybox.HeldIn(side)`, `toyPosing.Taken()`, `toyPosing.IsStandIn(who)` | `9bac5c1c` |

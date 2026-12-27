@@ -1557,7 +1557,7 @@ Steps 6.3d and 6.3e. Commits `30f2b7e2` to `114fae90`. Suites: `Movement`, `Plai
 
 `Walker` (`Walker.cs`, `WalkJumps.cs`, `ClickMove.cs`), `walker`: the hook on the game's movement input, steering, jumps after a pair, walking to a click, the camera in first person, walk or run, legacy movement off and back.
 
-- **It gets one `WalkOrder` a frame:** where to, which way to face, the pace, since when, and whether a leash or being carried holds you. `UpdateWalkWithPair` (`WalkWithPair.cs`) works it out. Nobody else writes into the walking.
+- **It gets one `WalkOrder` a frame:** where to, which way to face, the pace, since when, and whether a leash or being carried holds you. `Following.Tick` (`WalkWithPair.cs`) works it out. Nobody else writes into the walking.
 - **`Stop` ends an order, `End` is for turning off:** it also forgets a jump that was planned.
 - `WalkDetour` is the list of what happens to one input: read it, a leash or being carried holds you, your keys, the game's `/follow` stopped, then steering. Its order matters: your own key ends following before anything is steered.
 - The fields that say you are held are `volatile`, since nobody has watched which thread the game asks its movement on. `Presence.OnThread` is there to find out.

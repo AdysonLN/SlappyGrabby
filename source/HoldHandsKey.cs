@@ -18,7 +18,6 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
     private bool holdHandsDown;          // the key held now
     private nint holdHandsWith;          // who (the real one)
     private bool holdHandsSaid;
-    private bool holdHandsCommand;   // (/slappy hold: like the key on toggle - on till /slappy hold again, or let go of all)
 
     internal bool Down => holdHandsDown;
     internal nint With => holdHandsWith;
@@ -31,10 +30,7 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
     }
 
     // The window leaves the partner for the next key tick to let go of.
-    internal void Off() {
-        holdHandsMode.On = false;
-        holdHandsCommand = false;
-    }
+    internal void Off() => holdHandsMode.On = false;
 
     internal void Stop() {
         Off();
@@ -42,10 +38,7 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
     }
 
     /// <summary>/slappy hold: hold hands with your target - again: let go.</summary>
-    internal void Command() {
-        holdHandsCommand = true;
-        holdHandsPress = true;
-    }
+    internal void Command() => holdHandsPress = true;
 
     private bool holdHandsPress;    // (/slappy hold: a press of the key on toggle, this frame)
     private bool holdHandsKeyWas;   // (on toggle: the key down last frame - each press is one)
@@ -58,7 +51,7 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
             if(!leashes.MyLeashOn(target)) releaseHandsOn(target);
             leashes.CancelReach(target);
             if(target == holdHandsWith) { holdHandsWith = 0; holdHandsDown = false; holdHandsJoined = false; }
-            if(!AnyHandHeld()) { holdHandsMode.On = false; holdHandsCommand = false; }
+            if(!AnyHandHeld()) holdHandsMode.On = false;
             Log.Trace("hold hands", $"toggle: let go of {names.Who(target)}");
             return;
         }
@@ -74,7 +67,6 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
             Log.Trace("hold hands", "toggle: nobody targeted - let go of everyone");
         } else Say("[Slappy & Grabby] target someone within 5 m to hold hands with.");
         holdHandsMode.On = false;
-        holdHandsCommand = false;
     }
 
     internal bool AnyHandHeld() {
@@ -118,7 +110,6 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
             // (on toggle, with nobody in range: it doesn't go on at all)
             if(pick == 0) {
                 Say("[Slappy & Grabby] target someone within 5 m to hold hands with.");
-                holdHandsCommand = false;
                 holdHandsMode.On = false;
                 Log.Trace("hold hands", "toggle: nobody to hold hands with in 5 m - stays off");
                 return;
@@ -141,13 +132,11 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
         // (on toggle: the hands were holding and have parted - walked too far apart, let go some other way: off at once)
         if(holdHandsWith != 0 && leading.IHoldHandOf(holdHandsWith)) holdHandsJoined = true;
         else if(toggled && holdHandsJoined && !leashes.MyLeashOn(holdHandsWith) && leashes.Reaching != holdHandsWith) {
-            holdHandsCommand = false;
             holdHandsMode.On = false;
             Log.Trace("hold hands", "toggle: the hands parted - off");
             return;
         }
         if(toggled && holdHandsLostFor > 5) {
-            holdHandsCommand = false;
             holdHandsMode.On = false;
             Log.Trace("hold hands", "toggle: nobody to hold hands with for 5 s - off");
             return;
