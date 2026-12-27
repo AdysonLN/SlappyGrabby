@@ -50,11 +50,21 @@ internal static unsafe partial class Program {
             Add(centre + .05f * side + .10f * front);   // further ahead, level with the tilted chest
             Add(centre + .10f * side + .08f * up);      // too high for either
         }
+        ((IDictionary)Its("skins.there"))[Pal] = cloud;
+        void Start() {
+            h.Going("Dps", "dpsNow", [new object[] { Me, Pal, 5, Tits }]);
+            h.Call("breastShape.UpdateTitsCleavage");
+        }
+        bool Side(int side) => (bool)h.Call("breastShape.SideFromSkin", Pal, side, null)!;
+        Start();
+        Check("both sides are known before the middle is", Side(0) && Side(1) && !(bool)h.Call("breastShape.TitsFromSkin", Pal, null)!);
+        h.Going("Dps", "dpsNow");
+        h.Call("breastShape.UpdateTitsCleavage");
+        Check("ending the hold forgets both sides even without a middle", !Side(0) && !Side(1));
+
         for(var i = 0; i < 10; i++) Add(middle + (i - 5) * .006f * up + (.02f + .01f * i) * front);
         Add(middle - .18f * up + .02f * front);
-        ((IDictionary)Its("skins.there"))[Pal] = cloud;
-        h.Going("Dps", "dpsNow", [new object[] { Me, Pal, 5, Tits }]);
-        h.Call("breastShape.UpdateTitsCleavage");
+        Start();
         var spot = Spot(Pal, 5, Tits);
         var expected = middle + (.04f + .10f) * .5f * front + (-.03f + .01f) * up;
         Check("the chest landmark leaves out the low point", Vector3.Distance(new(spot[0], spot[1], spot[2]), expected) < Near);

@@ -554,9 +554,11 @@ internal sealed partial class BreastShape(Scene scene, ActorSettings actorSettin
     internal bool SideFromSkin(nint actor, int side, out Vector3 local) => titsSides.TryGetValue((actor, side), out local);
     internal bool TitsFromSkin(nint actor, out Vector3 local) => titsCleavage.TryGetValue(actor, out local);
 
+    /// <summary>Keep the skin offsets in chest axes (model units) for as long as the hold lasts.</summary>
     internal unsafe void UpdateTitsCleavage() {
         var now = clock.Elapsed.TotalSeconds;
-        foreach(var (_, on, which, _) in scene.Dps) {
+        var list = scene.Dps;
+        foreach(var (_, on, which, _) in list) {
             if(which != DpsTits || on == 0) continue;
             if(titsCleavageWhen.TryGetValue(on, out var last) && now - last < 0.1) continue;
             ByAddress.MakeRoom(titsCleavageWhen, 32, on);
@@ -628,7 +630,15 @@ internal sealed partial class BreastShape(Scene scene, ActorSettings actorSettin
             var found = titsFwd.Count;
             if(LoggingOn) Log.Trace("tits", $"cleavage: {found} skin points round the middle, between {back * 100:0.0} and {front * 100:0.0} cm in front, bottom {bottom * 100:0.0} cm down");
         }
-        if(titsCleavage.Count > 0) foreach(var key in titsCleavage.Keys) if(!scene.Dps.Takes(key, DpsTits)) { titsCleavage.TryRemove(key, out _); titsCleavageRead.Remove(key); titsSides.TryRemove((key, 0), out _); titsSides.TryRemove((key, 1), out _); }
+        // A side can be known even when too few points fell between the breasts.
+        foreach(var (on, _) in titsCleavageWhen) {
+            if(list.Takes(on, DpsTits)) continue;
+            titsCleavageWhen.Remove(on);
+            titsCleavageRead.Remove(on);
+            titsCleavage.TryRemove(on, out _);
+            titsSides.TryRemove((on, 0), out _);
+            titsSides.TryRemove((on, 1), out _);
+        }
     }
 
     /// <summary>The skin point on the outside of a breast at its middle (a little to the front): where that hand grabs it.</summary>
