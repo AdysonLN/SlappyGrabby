@@ -156,7 +156,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>What a prop's mostly for: what a click on its bubble does. Null: nothing - an empty glass, the camera (only to be held).</summary>
-    internal static Use? QuickMainUse(Prop prop) => prop.Rig.Kind == "drink" && prop.Fill <= .001f ? null : BubbleMain(prop) is var use && use is Use.Film or Use.Photo or Use.Interview ? null : use;
+    internal static Use? QuickMainUse(Prop prop) => prop.Rig.Kind == "drink" && prop.Fill <= .001f ? null : PropDoings.BubbleMain(prop) is var use && use is Use.Film or Use.Photo or Use.Interview ? null : use;
 
     // (those that go on until they're stopped; the rest are soon over by themselves)
     internal static bool QuickGoesOn(Use use) => use is Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.Play;
@@ -171,7 +171,7 @@ public sealed partial class Plugin {
         if(!propPack.Ready() || SelfActor() is not { } me) return;
         QuickLookAgain();
         propDoings.Say(string.Empty);
-        if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) RpSetUp(type);
+        if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) ballGame.RpSetUp(type);
         else if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
         else if(QuickFreeHand(me.Address) is var hand and >= 0) {
             // (out of a pack, if there's a hand for one - not one that's holding someone)
@@ -194,7 +194,7 @@ public sealed partial class Plugin {
                 foreach(var glass in scene.PourTargets(me, prop.Id)) if(glass.Owner == me) { propDoings.RpDo(item, Use.Pour, glass.Id); return; }
                 propDoings.Say("Hold an open glass with room in your other hand, or put one down in reach.");
                 break;
-            case Use.PutDown: RpTogglePlacing(prop.Id); break;
+            case Use.PutDown: placedProps.TogglePlacing(prop.Id); break;
             // (the rest as their window's buttons and their bubble have it: lit first, a cutter, a match's box in the other hand)
             case { } use: propDoings.RpUseIt(item, use, prop.Side is { } hand ? RpSide(hand) : 1); break;
         }
@@ -229,7 +229,7 @@ public sealed partial class Plugin {
         if(PropScene.PoursOut(prop.Rig))
             foreach(var glass in scene.PourTargets(me, prop.Id))
                 if(glass.Owner == me) return (RpUse(Use.Pour).Name, () => propDoings.RpDo(item, Use.Pour, glass.Id));
-        foreach(var use in PropScene.Actions(prop)) if(use is Use.Finish or Use.Present) return (RpUse(use).Name, () => propDoings.RpDo(item, use));
+        foreach(var use in PropScene.Actions(prop)) if(use is Use.Finish or Use.Present) return (use == Use.Present ? RpUse(use).Tip : RpUse(use).Name, () => propDoings.RpDo(item, use));
         return null;
     }
 

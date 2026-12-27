@@ -17,11 +17,9 @@ internal sealed class PropShaft {
 /// m8146b0001_dpsprop.mdl - a body's own shaft, weighted as it was to its six bones, with a toy's flared base in place of
 /// the rest - on the leash's skeleton: j_leash_00 the base, j_leash_01..06 the six joints). Shown, it goes in and out of the spot picked by itself - or each of your
 /// spots in turn - bent exactly as a pair's would, and you react to it as to a pair's: jiggle, impacts, sounds, moans, face.</summary>
-internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, ShaftNotes notes, TestToy.Others others) {
-    /// <summary>What it asks others: whether it may be there, your spots, and its stand-in.</summary>
-    /// <param name="Want">A stand-in wanted for this one, with that look.</param>
-    /// <param name="StandIn">...and there. 0: not yet.</param>
-    internal sealed record Others(Func<bool> May, Func<int, DpsHole> Spot, Action<nint, nint, string> Want, Func<nint, nint, nint> StandIn, Action<nint, nint, nint> Show);
+internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, ShaftNotes notes, PropModels models, TestToy.Others others) {
+    /// <summary>What it asks others: whether it may be there, your spots.</summary>
+    internal sealed record Others(Func<bool> May, Func<int, DpsHole> Spot);
 
     internal const string Type = "dpsprop";
     internal const nint Slot = 2;
@@ -225,7 +223,7 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
             held[J] = tipAt;
             shaft = new PropShaft { Actor = prop, Points = held, Turn = turn, Radius = 0.017f * size };
         }
-        others.Show(prop, self, Slot);
+        models.Show(prop, self, Slot);
         stand.Place(baseAt, 2f);
         Write(stand, size);
     }
@@ -236,8 +234,8 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
         (self, at, turn, scale, stand) = (0, default, default, default, default);
         if(!On || !others.May() || SelfActor() is not { } me || !Root(me.Address, out at, out turn, out scale)) return false;
         self = me.Address;
-        others.Want(self, Slot, Look);
-        return StandInFrame.Find(others.StandIn(self, Slot), out stand);
+        models.Want(self, Slot, Look);
+        return StandInFrame.Find(models.Of(self, Slot), out stand);
     }
 
     /// <summary>Laid along a way, its top that way up, then rolled.</summary>

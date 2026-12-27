@@ -91,10 +91,10 @@ public sealed partial class Plugin {
                 case Verb.Remote: remoteToyWindow.RemoteToyCommand(rest); return;
                 case Verb.Dps: if(dpsCommands.DpsCommandText(rest)) return; continue;
                 case Verb.Fight: fight.FightCommand(rest); return;
-                case Verb.Drop: RpDropAll(); return;
+                case Verb.Drop: tumbling.RpDropAll(); return;
                 case Verb.Count: propBench.RpCountCommand(); return;
                 case Verb.PropTest: propBench.RpPropTest(rest); return;
-                case Verb.Throw: RpThrowNow(rest); return;
+                case Verb.Throw: throwing.RpThrowNow(rest); return;
                 case Verb.Gpose: GposeCommand(); return;
                 case Verb.Hold: holdHandsKey.Command(); return;
                 case Verb.Yank: leashCommands.YankCommand(leashYanks); return;

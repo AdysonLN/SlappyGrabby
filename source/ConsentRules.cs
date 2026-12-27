@@ -325,8 +325,12 @@ internal sealed partial class Consents {
     }
 
     internal void KeepCarryOnce(string mine, nint self) {
-        if(carryOnce.Count > 0) carryOnce.RemoveWhere(uid => !OnceOn('c', uid, remotes.TryGetValue(uid, out var r) && r.Carry.Has(mine)));
-        if(tailDragOnce.Count > 0) tailDragOnce.RemoveWhere(uid => !OnceOn('t', uid, remotes.TryGetValue(uid, out var r) && DragsMyTail(r, self, false)));
+        if(carryOnce.Count > 0 || tailDragOnce.Count > 0) KeepOnce(mine, self);   // (apart: what it looks with is made anew each time)
+    }
+
+    private void KeepOnce(string mine, nint self) {
+        carryOnce.RemoveWhere(uid => !OnceOn('c', uid, remotes.TryGetValue(uid, out var r) && r.Carry.Has(mine)));
+        tailDragOnce.RemoveWhere(uid => !OnceOn('t', uid, remotes.TryGetValue(uid, out var r) && DragsMyTail(r, self, false)));
     }
 
     internal void DrawCarryPrompt(string asking, ConsentKind kind) {

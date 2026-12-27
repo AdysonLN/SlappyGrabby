@@ -16,7 +16,7 @@ internal sealed class PropSparks(PropsSeen seen, SmokeAir air, Func<bool> smokes
         var share = SmokeFit.Share(at);
         if(share <= 0) return;
         // (how far down: into the tray it's over, or the ground)
-        var floor = seen.Under(item, at);
+        var floor = item.Ground.Under(at);
         foreach(var tray in seen.Props.All) {
             if(tray.P.Rig.Kind != "ashtray" || !tray.Shown) continue;
             var off = at - tray.DrawnAt;

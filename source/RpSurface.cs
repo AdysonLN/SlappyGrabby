@@ -168,8 +168,7 @@ internal static class SurfaceSpots {
 /// <param name="picture">Whether looking has just failed.</param>
 /// <param name="GhostHostReady">May it be looked now. (ms; the gate's name, tests/OverlayGate goes by it)</param>
 /// <param name="RpSpotUnder">By the game's collision.</param>
-/// <param name="IsStandIn">One of the plugin's own.</param>
-internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<long, PictureFor, bool> GhostHostReady, SurfaceLook.Under RpSpotUnder, Func<nint, bool> IsStandIn) {
+internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<long, PictureFor, bool> GhostHostReady, SurfaceLook.Under RpSpotUnder, StandIns standIns) {
     internal delegate bool Under(Vector2 mouse, out Vector3 spot);
     private (DepthPatch? Patch, long For, Spot How, Vector3 At) done;
     internal bool Rests => picture.Looks.On(Environment.TickCount64);   // (looking failed a moment ago: by the game's collision for a while)
@@ -240,7 +239,7 @@ internal sealed class SurfaceLook(Overlay overlay, OverlayGate picture, Func<lon
     private bool OnSomeone(Vector3 spot) {
         foreach(var who in Objects) {
             if(who.ObjectKind is not (ObjectKind.Pc or ObjectKind.BattleNpc or ObjectKind.EventNpc or ObjectKind.Companion or ObjectKind.Mount) || Vector3.DistanceSquared(who.Position, spot) > 16) continue;
-            if(!IsStandIn(who.Address) && NearBones(who.Address, spot, .09f)) return true;
+            if(!standIns.IsOne(who.Address) && NearBones(who.Address, spot, .09f)) return true;
         }
         return false;
     }
