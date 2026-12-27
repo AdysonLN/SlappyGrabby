@@ -94,6 +94,7 @@ internal sealed class PhoneCamera(Settings config, Func<Vector3, Vector3?> held,
     internal float SelfieMostDown => Math.Clamp(config.PhoneSelfieDown, 0, 89) * MathF.PI / 180;
     private float selfieVMinWas, selfieVMaxWas, selfieUpSet, selfieDownSet;
     private nint selfieLimitCamera;
+    private float? pitchBeforeHold;
 
     internal unsafe void LimitSelfiePitch(Camera* camera, bool selfieAiming, float selfieAimHoldPitch, float selfieAimPitch) {
         // The game can change cameras while the same selfie is up.
@@ -114,16 +115,28 @@ internal sealed class PhoneCamera(Settings config, Func<Vector3, Vector3?> held,
         camera->DirVMin = -Math.Clamp(most, -CameraPitchMost, CameraPitchMost);
         camera->DirVMax = -Math.Clamp(least, -CameraPitchMost, CameraPitchMost);
         selfieUpSet = -camera->DirVMin; selfieDownSet = camera->DirVMax;
-        camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);
+        // The selfie can bring the view inside its limits before we know where your face is.
+        var pitch = camera->DirV;
+        camera->DirV = Math.Clamp(pitch, camera->DirVMin, camera->DirVMax);
+        if(fresh && camera->DirV != pitch && float.IsFinite(pitch)) pitchBeforeHold = pitch;
+    }
+
+    private unsafe bool HoldCamera(Camera* camera, float distance) {
+        var selfie = (nint)camera == selfieLimitCamera;
+        var fresh = hold.At(camera, distance, selfie ? pitchBeforeHold : null);
+        if(selfie) pitchBeforeHold = null;
+        return fresh;
     }
 
     internal unsafe void RestoreSelfieLimits() {
         var camera = (Camera*)selfieLimitCamera;   // (the one it was held on, in front now or not)
+        var pitch = pitchBeforeHold;
         selfieLimitCamera = 0;
+        pitchBeforeHold = null;
         if(camera == null || !IsOne((nint)camera)) return;   // (the game hasn't got it any more: left alone)
         if(camera->DirVMin == -selfieUpSet) camera->DirVMin = selfieVMinWas;
         if(camera->DirVMax == selfieDownSet) camera->DirVMax = selfieVMaxWas;
-        if(camera->DirVMin <= camera->DirVMax) camera->DirV = Math.Clamp(camera->DirV, camera->DirVMin, camera->DirVMax);
+        if(camera->DirVMin <= camera->DirVMax) camera->DirV = Math.Clamp(pitch ?? camera->DirV, camera->DirVMin, camera->DirVMax);
     }
 
     // the selfie camera turns with your body (you turning, a dance spinning you): the body's turn since last frame is put
@@ -326,7 +339,7 @@ internal sealed class PhoneCamera(Settings config, Func<Vector3, Vector3?> held,
             distance = backOut = Math.Clamp(.22f * scale, .12f, .55f);
         }
         var camera = Active();
-        if(camera != null) fresh = hold.At(camera, distance);
+        if(camera != null) fresh = HoldCamera(camera, distance);
         pivotKnown = true;
         // (third person: so close in, the game would go first person - and stay inside you)
         if(camera != null && *(int*)&camera->ZoomMode == 0) *(int*)&camera->ZoomMode = 1;   // (first person -> third)

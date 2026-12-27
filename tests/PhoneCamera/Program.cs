@@ -52,7 +52,7 @@ internal static unsafe class Program {
         internal readonly One It;
         internal Hold() => It = new("CameraHold", (Action)(() => First++));
         internal bool At(Camera* camera, float distance, float fov) {
-            var fresh = (bool)It.Do("At", Pointer.Box(camera, typeof(Camera*)), distance)!;
+            var fresh = (bool)It.Do("At", Pointer.Box(camera, typeof(Camera*)), distance, null)!;
             It.Do("Zoom", fov);
             return fresh;
         }
@@ -243,6 +243,23 @@ internal static unsafe class Program {
             Gone(first);
             Limit(null);
             Is(wrong, "the one that's gone left alone", Limits(first), selfie);
+        });
+
+        Case("opening a selfie outside its limits gives the camera back at the original pitch", wrong => {
+            var phone = new One("PhoneCamera", Headless.New("Settings", ("PhoneSelfieUp", 0f)), null, (Action)(() => { }));
+            foreach(var held in new[] { false, true }) {
+                var c = NewCamera();
+                var camera = Pointer.Box(c, typeof(Camera*));
+                var before = c->DirV;
+                phone.Do("LimitSelfiePitch", camera, false, 0f, 0f);
+                Is(wrong, "inside the selfie", c->DirV, 0f);
+                phone.Do("LimitSelfiePitch", camera, false, 0f, 0f);
+                if(held) phone.Do("HoldCamera", camera, .6f);
+                phone.Do("RestoreSelfieLimits");
+                if(held) Is(wrong, "still on the phone", c->DirV, 0f);
+                phone.Do("Release");
+                Is(wrong, held ? "after the hold" : "away before the hold", c->DirV, before);
+            }
         });
 
         Case("tapping back to your face while the camera's pitch limits are reversed", wrong => {
