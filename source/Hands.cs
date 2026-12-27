@@ -247,7 +247,7 @@ internal struct HandSpot {
     internal TouchPreset? Preset;         // resting on the skin: the hand shape for that area (from the example poses) - the spot's own
     internal int PresetSide, PresetVertex = -2;
     internal int PresetApproach = -1;
-    internal HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> Way;   // ...the shape in use, and whether the hand carries its way (HandWay.cs)
+    internal Ape.HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> Way;   // ...the shape in use, and whether the hand carries its way
     internal Vector3 RoundWayWas;         // ...the way round a rounded part the fingers went last frame (zero: none yet)
     internal readonly TouchPreset? ShapeNow => Way.Started ? Way.Now.Preset : Preset;   // ...the fingers' own pose: kept while it's slid about
 }
@@ -261,12 +261,10 @@ internal struct ShaftGrip {
     internal int ChainIndex = -1;         // penis: the chain the hand is on
     internal float GripT = 0.279f, StartT;        // how far along the shaft the hand is (0 base .. 1 tip) - stroking moves it
     internal float GripGoal = float.NaN;  // the penis: where along it the hand is sliding to (middle-drag)
-    internal Vector3 BendWorld, StartBend;        // how far the hand has pulled the shaft sideways (world)
     internal Vector3 GripPointWorld, ShaftDirWorld;
     internal Vector3 RestDirWorld;                // the shaft's direction unbent (strokes are measured along it)
     internal float ShaftScale = 1f;               // its bones' scale x the body's scale (Customize+, height): the tube grows with it
     internal float ShaftLength = 0.15f;
-    internal Vector3 LastBend;                    // the bend last frame (the tip lags behind changes - its wiggle)
 
     internal int GripThumb;               // the penis grip: the thumb toward its tip (+1) or its base (-1); 0 not yet chosen
     internal float GripAround;            // the penis grip: where round the shaft the hand is (radians, in its frame) - eased
@@ -744,26 +742,21 @@ internal sealed partial class Keys {
     [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern uint MapVirtualKeyW(uint code, uint mapType);
 }
 
-internal sealed class HandModes(Settings config, Keys keys, Holds holds, Action forgetHandPress, Action leansLetGo) {
+internal sealed class HandModes(Settings config, Keys keys, Holds holds, Leans leans, Action forgetHandPress) {
     // ---------------------------------------------------------------- up / down mirror (group grabs)
 
     private bool upDownMirror;      // group grabs: the other part mirrored up / down too (one up, the other down)
-    private bool mirrorKeyWasDown;
 
     internal bool Mirror => upDownMirror;
     internal void ToggleMirror() => upDownMirror = !upDownMirror;
 
     internal void UpdateUpDownMirror() {
-        var down = config.UpDownMirrorKey != 0 && keys.Capturing == 0 && keys.Down(config.UpDownMirrorKey);
-        var pressed = down && !mirrorKeyWasDown;
-        mirrorKeyWasDown = down;
-        if(pressed) ToggleMirror();
+        if(keys.Pressed(KeyList.UpDownMirror)) ToggleMirror();
     }
 
     // ---------------------------------------------------------------- hand lock
 
     private bool handLock;          // your hands stay where they hold, mouse or not, until the key is pressed again
-    private bool lockKeyWasDown;
 
     internal bool Locked => handLock;
     // GPose saves and restores the lock without letting go.
@@ -771,9 +764,7 @@ internal sealed class HandModes(Settings config, Keys keys, Holds holds, Action 
 
     /// <summary>The hand lock key: on (the hands holding now stay), or off again (they let go, the parts spring back).</summary>
     internal void UpdateHandLock() {
-        var down = config.HandLockKey != 0 && keys.Capturing == 0 && keys.Down(config.HandLockKey);
-        var pressed = down && !lockKeyWasDown;
-        lockKeyWasDown = down;
+        var pressed = keys.Pressed(KeyList.HandLock);
         // A press in combat stays used up even if the key is still down when combat ends.
         if((handLock || pressed) && (!config.Enabled || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat])) {
             if(handLock) Unlock();
@@ -793,12 +784,14 @@ internal sealed class HandModes(Settings config, Keys keys, Holds holds, Action 
         handLock = false;
         holds.UnlockGrabs(holds.ActingNow.Hands);
         forgetHandPress();
-        leansLetGo();
+        leans.LetGo();
     }
+
+    internal void LetGo() { if(handLock) Unlock(); }
 
     internal void Unlock() {
         handLock = false;
-        leansLetGo();
+        leans.LetGo();
         foreach(var hold in holds.ActingNow.Hands) if(hold is { Test: false }) hold.LetPartGo();
         ReleaseHands(locked: true);
         forgetHandPress();

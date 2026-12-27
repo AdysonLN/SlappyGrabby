@@ -927,13 +927,6 @@ internal sealed class MainPanel(Settings config, KeyBindings bindings, MainTiles
         draw.ChannelsMerge();
         ImGui.SetCursorScreenPos(new Vector2(cardTop.X, bottom + BlockGap));
     }
-
-    private static void Section(string title) {
-        ImGui.Spacing();
-        ImGui.TextColored(new Vector4(1f, 0.6f, 0.85f, 1f), title);
-        ImGui.Separator();
-        ImGui.Spacing();
-    }
 }
 
 internal sealed class RightNow(Settings config, Holds holds, HandGrabs handGrabs, KissControls kissControls, Hugging hugging,

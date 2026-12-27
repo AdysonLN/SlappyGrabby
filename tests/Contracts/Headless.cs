@@ -155,8 +155,12 @@ internal sealed class Headless {
     /// <summary>Whose it is by now: Plugin's or a class taken out of it (source/Globals.cs).
     /// Null: nobody's.</summary>
     private static Type? Has(string name) => Homes.FirstOrDefault(t => name.Split('|').Any(n => Field(t, n) != null));
-    private static IEnumerable<Type> Homes => new[] { "Plugin", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "GrabMath", "Unseen", "FrameTime", "DpsButtons", "DpsReset", "DpsSpots", "StandInBones", "KeptSyncBytes", "HiddenHead", "SpotDefaults", "LegSolver", "KissShape", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents", "PairRoster", "PairList", "ServerLink", "AutoPairs", "KnownCodes", "SyncCodes", "OnlineCount", "PairPermissionsWindow", "PairListView", "SyncToolbar", "Fight", "ToyRemote", "Shafts", "Climaxes", "ClimaxHearts", "ShaftOpening", "HeartArt", "ClimaxTimes", "Sequence", "TimelineRecorder", "ClimaxCapture", "FaceCapture", "SignTables", "SignSelection", "Signs", "HandFrame", "Undressing", "UndressControls", "Actors", "GposeSession" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
+    private static IEnumerable<Type> Homes => new[] { "Plugin", "Ipc", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "SkinPoints", "SkinPicker", "SkinLanding", "SkinDots", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "GrabMath", "Unseen", "FrameTime", "DpsReset", "DpsSpots", "StandInBones", "KeptSyncBytes", "HiddenHead", "SpotDefaults", "LegSolver", "KissShape", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents", "PairRoster", "PairList", "ServerLink", "AutoPairs", "KnownCodes", "SyncCodes", "OnlineCount", "PairPermissionsWindow", "PairListView", "SyncToolbar", "Fight", "ToyRemote", "Shafts", "Climaxes", "ClimaxHearts", "ShaftOpening", "HeartArt", "ClimaxTimes", "Sequence", "TimelineRecorder", "ClimaxCapture", "FaceCapture", "SignTables", "SignSelection", "Signs", "HandFrame", "Undressing", "UndressControls", "Actors", "GposeSession", "LegHandles", "LeanPlans", "LeanPicker", "DpsButtons" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
     private object Owner(Type? type) => type?.Name switch {
+        "Ipc" => Its("ipc"),
+        "SkinPicker" => Its("skinPicker"),
+        "SkinLanding" => Get("handPoser.landing")!,
+        "SkinDots" => Its("skinDots"),
         "Consents" => Its("consents"),
         "PairRoster" => Its("pairRoster"),
         "PairList" => Its("pairList"),
@@ -184,6 +188,9 @@ internal sealed class Headless {
         "UndressControls" => Its("undressControls"),
         "Actors" => Its("ownActors"),
         "GposeSession" => Its("gposeSession"),
+        "LegHandles" => Its("legHandles"),
+        "LeanPlans" => Its("leanPlans"),
+        "LeanPicker" => Its("leanPicker"),
         _ => Plugin,
     };
     /// <summary>(More names with a | between: whichever there is.)</summary>
@@ -276,7 +283,7 @@ internal sealed class Headless {
     }
 
     /// <summary>One of the plugin's own types, whichever class it's in by now.</summary>
-    public static Type? Kind(string type) => Dll.GetType("GrabbySlappy." + type) ?? Homes.Select(t => t.GetNestedType(type, Any)).FirstOrDefault(t => t != null) ?? Dll.GetType("GrabbySlappy.DpsSession+" + type) ?? Dll.GetType("GrabbySlappy.Arms+" + type) ?? Dll.GetType("GrabbySlappy.Companions+" + type) ?? Dll.GetType("GrabbySlappy.PropHands+" + type) ?? Dll.GetType("GrabbySlappy.Carrying+" + type) ?? Dll.GetType("GrabbySlappy.KeptFluidSync+" + type);
+    public static Type? Kind(string type) => Dll.GetType("GrabbySlappy." + type) ?? Homes.Select(t => t.GetNestedType(type, Any)).FirstOrDefault(t => t != null) ?? Dll.GetType("GrabbySlappy.SkinCloud+" + type) ?? Dll.GetType("GrabbySlappy.Rig+" + type) ?? Dll.GetType("GrabbySlappy.DpsSession+" + type) ?? Dll.GetType("GrabbySlappy.Arms+" + type) ?? Dll.GetType("GrabbySlappy.Companions+" + type) ?? Dll.GetType("GrabbySlappy.PropHands+" + type) ?? Dll.GetType("GrabbySlappy.Carrying+" + type) ?? Dll.GetType("GrabbySlappy.KeptFluidSync+" + type);
 
     /// <summary>...made without the game, with these fields.</summary>
     public static object New(string type, params (string Name, object? Value)[] fields) {

@@ -8,7 +8,7 @@ Tick | fight keys | fight.FightKeysTick
 Tick | photo key | photoKey.Tick
 Tick | combo keys | keys.ComboKeysTick
 Tick | bone updates a frame | CheckBoneUpdatesPerFrame
-Tick | ipc changes | IpcGposeTick
+Tick | ipc changes | ipc.IpcGposeTick
 Tick | skin paths | () => { if(WorldSteady()) { ResolveSkinPaths(); CheckShaftCollection(); } }
 Tick | ask sync plugins | () => autoPairs.AskSyncPlugins(serverLink.Active) | autoPairs.ForgetSyncPlugins
 Tick | save settings | () => store.Tick(clock.Elapsed.TotalSeconds)
@@ -22,7 +22,7 @@ Bones | test copy | copyForTests.Lay
 Bones | actors | ownActors.LayActors
 Bones | trace: lay | () => headWatch.Trace("lay")
 Bones | balloon | balloons.ApplyBalloons
-Bones | lineup: bodies | () => { lineUps.Render(); sceneAligns.Render(); IpcAlignRender(); }
+Bones | lineup: bodies | () => { lineUps.Render(); sceneAligns.Render(); sceneAligns.RenderLinkPoints(); }
 Bones | dangle: penis | () => dangles.ApplyDangle(true, config, balloons)
 Bones | physics | springs.Step
 Bones | trace: physics | () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }
@@ -36,7 +36,7 @@ Bones | soft | () => { shafts.ApplyPenisSoft(toyPosing.Taken(), toysOnBodies); u
 Bones | holds gone | holds.DropGoneHolds
 Bones | waiting arms | () => { holds.GposeHandAsksRun(); MarkWaitingArms(); }
 Bones | hand preview | handPreview.DrawHandPreviewRender
-Bones | lean ghost | LeanGhost
+Bones | lean ghost | leanPreview.LeanGhost
 Bones | hands before | () => { held.Begin(); strokeFollow.Clear(); liveHands.ForgetWaiting(); handsWithPhone.Clear(); handsAfterPhones.Clear(); handFrame.ClearPosed(); }
 Bones | pose record | () => PoseRecorder.Now?.Before()
 Bones | hands | liveHands.ApplyHands
@@ -151,7 +151,7 @@ UiOn | lead | () => { using(heldPlayers.Placing()) leading.UpdateLead(Dalamud.Bi
 UiOn | tidy held | heldPlayers.TidyHeld
 UiOn | floor to copies | companions.CopyFloorToCopies
 UiOn | being led | following.UpdateBeingLed
-UiOn | let go key | UpdateLetGoKey
+UiOn | let go key | letGo.UpdateKey
 UiOn | undress | () => { undressControls.UpdateUndressKey(); UpdatePartialUndress(); undressControls.UpdateUndressConsent(); }
 UiOn | fight | fightWindow.UpdateFight
 UiOn | lineup | () => lineUps.Update(config, sequence.SequencedActors(), WorldSteady(), ! NoFollowHere)
@@ -209,15 +209,15 @@ UiOn | held faces | () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)
 UiOn | test copy kept | copyForTests.Update
 UiOn | actors kept | ownActors.UpdateActors
 UiOn | phone crowd | () => phoneCrowd.Find(phoneUp)
-UiOn | scene align | () => sceneAligns.Update(TimingIsTheirs)
+UiOn | scene align | () => sceneAligns.Update(externalTiming.TimingIsTheirs)
 UiOn | standard movement | StandardMovementTick
 UiOn | phone | UpdatePhone
 UiOn | toybox | () => toybox.UpdateToybox(mouseOwner.Dragging is MouseOwner.Kind.Toy or MouseOwner.Kind.Elbow)
 UiOn | rp props | () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); propBench.UpdateRpTest(); } | props.Clear
 UiOn | rp tumble | UpdateRpTumble | RpTumbleClear
-UiOn | leans and tipsy | () => { UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }
+UiOn | leans and tipsy | () => { leanFrame.UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); } | () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }
 UiOn | passed out | passedOut.Update | passedOut.Clear
-UiOn | sign handles | () => { handleGhost.BeginHandles(); signHandles.Draw(phoneUp, phoneCam); handDpsEdit.DrawDpsHandGizmos(); handDemoWindow.DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }
+UiOn | sign handles | () => { handleGhost.BeginHandles(); signHandles.Draw(phoneUp, phoneCam); handDpsEdit.DrawDpsHandGizmos(); handDemoWindow.DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); leanHandles.DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }
 UiOn | prop bubbles | DrawPropBubbles | () => bubbles.Clear()
 UiOn | prop offers | propOffers.DrawRpOffers
 UiOn | passed out bubble | passedOutBubble.Draw
@@ -226,7 +226,7 @@ UiOn | interaction | () => { handFrame.NoteTarget(Targets.Target != null || Targ
 UiOn | zoom lock | leashMouse.UpdateZoomLock
 UiOn | hand debug | () => { leading.DrawLeadDebug(); leashMouse.DrawLeashSpots(); handOverlay.DrawHandDebug(); }
 UiOn | action watch | WatchActions | () => ActionWatch.Now?.Forget()
-UiOn | draw skin dots | DrawSkin
+UiOn | draw skin dots | () => skinDots.DrawSkin(handOverlay)
 UiLast | windows | () => { if(! GameGui.GameUiHidden) windows.Draw(); }
 UiLast | quick bar | DrawQuickBar
 UiLast | dev windows | devWindows.Draw

@@ -137,10 +137,15 @@ internal sealed unsafe class Figure {
 
     /// <summary>So far down (m), all but where they stand.</summary>
     internal float Lower;
+    /// <summary>The left side of the hips so far down (m), the right one so far up.</summary>
+    internal float Uneven;
     /// <summary>As the game poses it, anew each frame.</summary>
     internal void Stand() {
         stands.CopyTo(new Span<hkQsTransformf>(body->ModelPose.Data, stands.Length));
         if(Lower != 0) for(var i = 1; i < stands.Length; i++) body->ModelPose.Data[i].Translation.Y -= Lower;
+        if(Uneven != 0)
+            for(var i = 1; i < stands.Length; i++)
+                if(names[i].StartsWith("j_asi_a_") || names[i].StartsWith("j_asi_b_")) body->ModelPose.Data[i].Translation.Y += names[i].EndsWith('l') ? -Uneven : Uneven;
         faceStands.CopyTo(new Span<hkQsTransformf>(face->ModelPose.Data, faceStands.Length));
     }
 
@@ -165,6 +170,8 @@ internal sealed unsafe class Figure {
     private Vector3 World(Vector3 model) => (Vector3)skeleton->Transform.Position + Vector3.Transform(model, skeleton->Transform.Rotation);
     /// <summary>Where a bone of theirs is, in the world.</summary>
     internal Vector3 At(string bone) { var t = body->ModelPose.Data[Array.IndexOf(names, bone)].Translation; return World(new(t.X, t.Y, t.Z)); }
+    /// <summary>How a bone of theirs is turned, in the model's own axes.</summary>
+    internal Quaternion TurnOf(string bone) { var t = body->ModelPose.Data[Array.IndexOf(names, bone)].Rotation; return new(t.X, t.Y, t.Z, t.W); }
     /// <summary>Which way a bone of theirs faces: ahead, as they stand to start with.</summary>
     internal Vector3 Faces(string bone) => Ahead(body->ModelPose.Data[Array.IndexOf(names, bone)], bone);
     /// <summary>...and an eye ("whole": the left one).</summary>

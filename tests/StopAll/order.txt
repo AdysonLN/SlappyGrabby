@@ -166,3 +166,20 @@ LoggedOut | action watch
 LoggedOut | who was there
 LoggedOut | support log's session
 LoggedOut | settings written
+let go | slaps waiting
+let go | hands leaning on something
+let go | the hand lock
+let go | a partner animation
+let go | a kiss
+let go | a DPS
+let go | a line up
+let go | carrying
+let go | dragging by the tail
+let go | a grab
+let go | hands on something
+let go | what springs
+let go | elbows swung by hand
+let go | leading somebody
+let go | holding hands
+let go | leashes
+let go | pairs' leashes on you

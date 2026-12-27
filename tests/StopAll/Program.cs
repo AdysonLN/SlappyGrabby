@@ -45,15 +45,19 @@ internal static class Program {
     /// <summary>What's said to have failed meanwhile.</summary>
     private static List<string> Failing(Action what) {
         var told = new ConcurrentQueue<string>();
-        Headless.Answer("IPluginLog.Warning", args => { if(args.OfType<string>().FirstOrDefault() is { } line && (line.StartsWith("[stop]") || line.StartsWith("[background]"))) told.Enqueue($"{line} - {args.OfType<Exception>().FirstOrDefault()?.Message}"); return null; });
+        Headless.Answer("IPluginLog.Warning", args => { if(args.OfType<string>().FirstOrDefault() is { } line && (line.StartsWith("[stop]") || line.StartsWith("[let go]") || line.StartsWith("[background]"))) told.Enqueue($"{line} - {args.OfType<Exception>().FirstOrDefault()?.Message}"); return null; });
         what();
         return told.ToList();
     }
 
-    private static IEnumerable<string> Lines(List<(string Name, string[] For)> stops) {
+    /// <summary>Who lets go when everything's let go of (source/LetGoOfAll.cs).</summary>
+    private static List<(string Name, Action Do)> LettingGo(Headless h) => (List<(string, Action)>)h.Get("letGo.owners")!;
+
+    private static IEnumerable<string> Lines(List<(string Name, string[] For)> stops, List<(string Name, Action Do)> lettingGo) {
         yield return "# What ends, in order: why | part.";
         yield return "# Written by \"dotnet run --project tests/StopAll -- write\", only when it's meant to change.";
         foreach(var why in Reasons) foreach(var stop in stops) if(stop.For.Contains(why)) yield return $"{why} | {stop.Name}";
+        foreach(var (name, _) in lettingGo) yield return $"let go | {name}";
     }
 
     private static int Main(string[] args) {
@@ -61,11 +65,13 @@ internal static class Program {
         Headless.Load(args.Length > 0 && !write ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
         Headless.Older = args.Length > 0 && !write;   // (what an older one hasn't got is left out)
         var order = Path.Combine(Headless.Meta("Here"), "order.txt");
-        var stops = Stops(Start());
-        if(write) { File.WriteAllLines(order, Lines(stops)); return 0; }
+        var h = Start();
+        var (stops, lettingGo) = (Stops(h), LettingGo(h));
+        if(write) { File.WriteAllLines(order, Lines(stops, lettingGo)); return 0; }
 
-        Order(stops, File.ReadAllLines(order));
+        Order(stops, lettingGo, File.ReadAllLines(order));
         OnItsOwn();
+        LetGoOnItsOwn();
         Ends();
         SceneOver();
         Kneels();
@@ -75,8 +81,8 @@ internal static class Program {
         return failed == 0 ? 0 : 1;
     }
 
-    private static void Order(List<(string Name, string[] For)> stops, string[] kept) {
-        var now = Lines(stops).ToArray();
+    private static void Order(List<(string Name, string[] For)> stops, List<(string Name, Action Do)> lettingGo, string[] kept) {
+        var now = Lines(stops, lettingGo).ToArray();
         var at = Enumerable.Range(0, Math.Max(now.Length, kept.Length)).Where(i => i >= now.Length || i >= kept.Length || now[i] != kept[i]).DefaultIfEmpty(-1).First();
         Check("the parts are in the order kept in order.txt", at < 0, at < 0 ? null : $"line {at + 1} is '{now.ElementAtOrDefault(at)}', kept as '{kept.ElementAtOrDefault(at)}'");
         Check("each is there for something", stops.All(s => s.For.Length > 0 && s.For.All(Reasons.Contains)), string.Join(", ", stops.Where(s => !s.For.All(Reasons.Contains)).Select(s => s.Name)));
@@ -128,6 +134,22 @@ internal static class Program {
             Check($"{why}, one part throws: named in the log, it alone", told.Count == 1 && told[0].StartsWith($"[stop] {why}: 'hug' failed"), string.Join(" / ", told));
             Check("...those after it are done, the last one too", WereOn(h).Count == 0 && left.SequenceEqual([why]), string.Join(", ", left));
         }
+    }
+
+    /// <summary>Everything let go of, and one can't: said, with its name - the rest let go all the same, and the pairs are told.</summary>
+    private static void LetGoOnItsOwn() {
+        var h = Start();
+        var done = new List<string>();
+        var owners = LettingGo(h);
+        for(var i = 0; i < owners.Count; i++) {
+            var (name, letGo) = owners[i];
+            owners[i] = (name, () => { if(name == "a kiss") throw new InvalidOperationException("stuck"); letGo(); done.Add(name); });
+        }
+        var before = (int)h.Get("letGo.Count")!;
+        var told = Failing(() => h.Call("letGo.Now", "test"));
+        Check("everything let go of, one throws: named in the log, it alone", told.Count == 1 && told[0].StartsWith("[let go] 'a kiss' failed"), string.Join(" / ", told));
+        Check("...all the others let go", done.SequenceEqual(owners.Select(o => o.Name).Where(n => n != "a kiss")), string.Join(", ", done));
+        Check("...pairs are told, and nobody's walked with for a moment", (int)h.Get("letGo.Count")! == before + 1 && (bool)Of(h.Its("letGo"), "JustNow")!);
     }
 
     /// <summary>What was going on - a DPS, a stroke, a kiss, a mouth, somebody carried - is over with it, each of them.</summary>

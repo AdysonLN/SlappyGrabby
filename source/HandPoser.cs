@@ -10,8 +10,9 @@ namespace GrabbySlappy;
 /// <summary>Poses the hands of one character on whatever they hold: where the palm goes (HandPoserAim.cs), the arm to it, the fingers
 /// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own: the hands you see have one,
 /// the ghost of the hand under the mouse another. <paramref name="glance"/>: the ghost's, it leaves nothing on a measured body.</summary>
-internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, LooseChains looseChains, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
-    HandDemo handDemo, StrokeFollow strokeFollow, HandFrame handFrame, HandReach handReach, HandOverlay handOverlay, MeasuredGlance? glance) {
+internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, LooseChains looseChains, Arms arms, SkinNow skinNow, SkinLanding skinLanding, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
+    HandDemo handDemo, StrokeFollow strokeFollow, HandFrame handFrame, HandReach handReach, HandOverlay handOverlay, Leans leans, MeasuredGlance? glance) {
+    private readonly SkinLanding landing = skinLanding;
     private Settings config => old.config;
 
     internal const float GlideSpeed = 9f;                            // how quickly the hand glides to a new spot (higher: quicker)
@@ -394,7 +395,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                 hold.Arm.SmoothFingers = solve.Carried ? HandWay.Along(solve.FingerWay, solve.PalmFace, hold.Arm.SmoothFace)
                     : HandWay.TurnToward(hold.Arm.SmoothFingers, solve.FingerWay, hold.Arm.SmoothFace, turnStep, HandWay.TurnMost * Math.Clamp(dt, 0, 0.1f));
             } else {
-                var turnStep = first ? 1f : 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * handDemo.TurnEase);
+                var turnStep = first ? 1f : 1 - MathF.Exp(-Math.Clamp(dt, 0, 0.1f) * handDemo.Now.TurnEase);
                 // (turned round to it - not a straight line between the two: for a way nearly opposite that passes through
                 // nothing, and the hand snapped)
                 hold.Arm.SmoothFace = first ? solve.PalmFace : TurnToward(hold.Arm.SmoothFace, solve.PalmFace, turnStep, hold.Arm.SmoothFingers);
@@ -413,7 +414,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         // Not on the points (as before)
         var seated = solve.Contact.Touching && hold.Spot.SurfMesh != null && !hold.Slap && !hold.Pat && !solve.Grip && !solve.LooseGrip && !solve.Fingering && !solve.Met && def.Kind != ZoneKind.Hand;
         if(!seated) (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Spot.SeatDepths) = (0, Vector2.Zero, null);
-        else if(!solve.Set.Cheap) old.SeatHand(solve.Contact, hold, body, pose, side, solve.PalmTarget, solve.PalmFace, solve.FingerWay, SafeNormal(-solve.FacePosed, -solve.PalmFace), solve.HandGrow, solve.PalmDepth, solve.Unit, rootScale.Y, dt);
+        else if(!solve.Set.Cheap) landing.SeatHand(solve.Contact, hold, body, pose, side, solve.PalmTarget, solve.PalmFace, solve.FingerWay, SafeNormal(-solve.FacePosed, -solve.PalmFace), solve.HandGrow, solve.PalmDepth, solve.Unit, rootScale.Y, dt);
         var (seatLift, seatSlope) = seated ? (hold.Spot.SeatLift, hold.Spot.SeatSlope) : (0f, Vector2.Zero);
         // (lifted along the facing it's given, not the tilted one)
         (Vector3 Palm, Vector3 Face, Vector3 Fingers) Seated(Vector3 palm, Vector3 face, Vector3 fingers) {
@@ -482,7 +483,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         var chestBone = BoneIndex(body, pose, "j_sebo_c");
         // (a hand on your own body: always steady - its elbow where it was, turned with your chest. Taken from the
         // animation's elbow each frame it swayed back and forth with the idle's breathing, the hand not moving at all)
-        var steadyOn = config.SteadyElbows || (hold.Actor == actor && handDemo.SteadyOwn);
+        var steadyOn = config.SteadyElbows || (hold.Actor == actor && handDemo.Now.SteadyOwn);
         if(steadyOn && chestBone >= 0 && Read(pose, chestBone, out _, out var chestNow) && ReferenceModelTurn(pose, chestBone, out var chestRest))
             solve.ChestTurn = Quaternion.Normalize(chestNow * Quaternion.Inverse(chestRest));
         solve.LastPole = hold.Arm.ChestPole != Vector3.Zero ? Vector3.Transform(hold.Arm.ChestPole, solve.ChestTurn) : hold.Arm.Pole;
@@ -662,7 +663,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             else if(def.Kind == ZoneKind.Skin) {
                 // resting on the skin: the area's hand shape (else the open hand), then each finger (and the thumb)
                 // curls until it lies on it
-                if(handDemo.Shapes && hold.Spot.ShapeNow is { } shape) ExactHand(body, pose, side, side == 0 ? shape.Left : shape.Right, touched);
+                if(handDemo.Now.Shapes && hold.Spot.ShapeNow is { } shape) ExactHand(body, pose, side, side == 0 ? shape.Left : shape.Right, touched);
                 WrapFingers(solve);
             }
             else if(solve.PartGrip != null && TouchPresets.PartShapeFor(def.Kind, hold.Actor != actor, hold.Actor != actor ? TouchPresets.ApproachOf(actor, hold.Actor, pose.Stance) : 0,
