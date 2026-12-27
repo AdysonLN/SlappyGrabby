@@ -1115,7 +1115,7 @@ internal static unsafe class Program {
         var type = of.GetType();
         if(type.IsPrimitive || type.IsEnum || type == typeof(nint)) { said.Append(Convert.ToString(of, CultureInfo.InvariantCulture)); return; }
         if(!type.IsValueType && (deep > 0 && shared.Contains(of) || !seen.Add(of))) { said.Append('~'); return; }
-        if(type.Name == "Rig") return;   // (a skeleton's bones, for whoever asks: the same whenever it's asked)
+        if(type.Name is "Rig" or "ArmPair") return;   // (a skeleton's bones, for whoever asks: the same whenever it's asked. Its fingers: read from the pose anew at each use)
         if(deep > 12 || type.Namespace is { } where && (where.StartsWith("Dalamud") || where.StartsWith("System.Threading") || where.StartsWith("System.Reflection"))) return;
         if(of is Array all) { foreach(var one in all) { Told(one, seen, shared, said, deep + 1); said.Append(','); } return; }
         for(var t = type; t != null && t != typeof(object); t = t.BaseType)
