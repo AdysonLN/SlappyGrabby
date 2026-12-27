@@ -314,7 +314,7 @@ public sealed partial class Plugin {
                 new("timeline partner", timeline.UpdateTimelinePartner),
                 new("timeline sequence", sequence.UpdateSequence),
                 new("solo climax", climaxes.UpdateSoloSeq),
-                new("dps speed", () => { if(dpsSpeeds.Update(config, sequence.SequencedActors(), sequence.Controlled, dps.LostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
+                new("dps speed", () => { if(dpsSpeeds.Update(config, sequence.Now?.Actors(), sequence.Controlled, dps.LostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
                 new("receiver shoot", climaxes.UpdateReceiverShoot),
                 new("carry", UpdateCarry),
                 new("tail drag", UpdateTailDrag),
@@ -640,7 +640,7 @@ public sealed partial class Plugin {
     /// <summary>The DPS mouth leans just like a kiss, so even without a kiss the rest still runs.</summary>
     private void ApplyKiss() {
         if(kissing.PoseKisses(soundPlayer)) headWatch.Trace("kiss");
-        using(Time("kiss: oral")) oral.Apply(new(sequence.MouthPace, stances, dpsBender, mouthSounds));
+        using(Time("kiss: oral")) oral.Apply(new(sequence.Now?.MouthPace, stances, dpsBender, mouthSounds));
         headWatch.Trace("oral");
         using(Time("kiss: crouch")) CrouchAfterKisses();
         headWatch.Trace("crouch");

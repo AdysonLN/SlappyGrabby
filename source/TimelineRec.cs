@@ -451,11 +451,11 @@ internal sealed class TimelineWindow : Window {
 
     /// <summary>(The timeline window) the sequence's row: play / stop, and what part it's in.</summary>
     private void DrawSequenceRow(bool recorded) {
-        if(sequence.SequenceOn) {
+        if(sequence.Now is { } playingNow) {
             if(ImGui.Button("Stop sequence")) sequence.SequenceStop();
             ImGui.SameLine();
             var total = Sequence.Duration;
-            ImGui.TextUnformatted($"{sequence.SequencePartName}   ({clock.Elapsed.TotalSeconds - sequence.StartedAt:0.0} / {total:0} s)");
+            ImGui.TextUnformatted($"{playingNow.PartName}   ({clock.Elapsed.TotalSeconds - playingNow.StartedAt:0.0} / {total:0} s)");
         } else {
             if(ImGui.Button("Play the test sequence")) sequence.SequenceStart();
             if(ImGui.IsItemHovered()) PluginTip.Text("This loop, at other speeds: slow, building, hard, bursts, flat out - held deep to come, rest, back at it.");

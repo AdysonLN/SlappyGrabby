@@ -66,7 +66,7 @@ public sealed partial class Plugin {
         var sb = new StringBuilder(4096);
         var inv = CultureInfo.InvariantCulture;
         sb.Append(string.Create(inv, $"{{\"t\":{now - captureStarted:0.0000},\"frame\":{renderFrame}"));
-        if(sequence.SequenceOn) sb.Append(string.Create(inv, $",\"seq\":\"{sequence.SequencePartName}\",\"seqT\":{now - sequence.StartedAt:0.000},\"held\":{sequence.HeldFrame:0.00}"));
+        if(sequence.Now is { } playing) sb.Append(string.Create(inv, $",\"seq\":\"{playing.PartName}\",\"seqT\":{now - playing.StartedAt:0.000},\"held\":{playing.HeldFrame:0.00}"));
         var rt = climaxes.Mine.ReceiverT(now);
         if(rt >= 0) sb.Append(string.Create(inv, $",\"climaxT\":{rt:0.000},\"wave\":{(rt > ReceiverBuild ? ReceiverWave(rt - ReceiverBuild) : 0f):0.000}"));
         if(captureTargets.Count > 0) {
