@@ -121,5 +121,5 @@ public sealed partial class Plugin {
     internal bool GraspFor(HandHold hold, nint actor, bool afterKiss, bool grip, bool fingering) =>
         hold.Arm.Grasp != false && config.MeasuredSpots && !afterKiss && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
         (hold.Releasing && hold.Arm.Grasp == true || grip && hold.Stroking && !hold.Finger && testToy.ShaftOf(hold.Actor) == null || fingering && hold.Grip.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.Grip.FingerWhich)) &&
-        !LalaOnly(actor) && !LalaOnly(hold.Actor);
+        actor == Objects.LocalPlayer?.Address && !LalaOnly(actor) && !LalaOnly(hold.Actor);
 }

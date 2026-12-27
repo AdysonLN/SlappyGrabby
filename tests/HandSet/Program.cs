@@ -365,6 +365,18 @@ internal static unsafe class Program {
             Shaft(side, "Penis", dir, ("Test", true), ("Stroking", true), ("Weight", 1f), ("GripFrom", from),
                 ("ThumbToBase", flip), ("GripPointWorld", World(point)));
 
+        // Actor Hands poses both as local, but only your hand gets a measured arm.
+        h.Setting("MeasuredSpots", true);
+        var mine = Shaft(0, "Penis", -Vector3.UnitZ, ("Stroking", true));
+        var theirs = Shaft(0, "Penis", -Vector3.UnitZ, ("Stroking", true));
+        Pose(mine, 0);
+        var acting = Headless.New("Acting", ("Hands", new object?[] { theirs, null }), ("Actor", people[1]));
+        h["inBoneUpdate"] = true;
+        h.Call("handPoser.ApplyActorHands", people[1].Address, acting, new List<nint>(), false);
+        h["inBoneUpdate"] = false;
+        Check("while your grip waits for a measured body the actor's hand sets off at once",
+            Headless.HandValue(mine, "GraspWaited") is > 0f && Headless.HandValue(theirs, "GraspWaited") is 0f && Headless.HandValue(theirs, "Weight") is > 0f);
+
         var (full, part, rightWay) = (0, 0, true);
         var atLimit = 0;
         var keptFull = true;
