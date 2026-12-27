@@ -16,6 +16,7 @@ internal sealed class SettingsConnection(PairRoster pairRoster, AutoPairs autoPa
     internal string SyncStatus => serverLink.SyncStatus;
     internal AutoPairs.AutoReport Report => autoPairs.Report;
     internal string SupportHeader(string summary) => HeaderOf(summary, config, pluginLinks, remotes.Count(r => r.Owner != 0));
+
     /// <summary>What an exported support log starts with.</summary>
     internal static string HeaderOf(string summary, Settings config, PluginLinks pluginLinks, int nearby) =>
         SupportSessions.Header(summary, SupportSessions.Versions(), pluginLinks.PluginsSaid(), config.SyncPairs.Count, nearby, SupportSettings.Changed(config, SettingsDefaults));
