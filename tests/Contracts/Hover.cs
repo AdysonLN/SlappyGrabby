@@ -75,6 +75,105 @@ internal static class Hover {
             wrong.Add("each draw needs its own pose");
         if(Inspect(123, 1) != null) wrong.Add("an old file revision was shown");
         check("body view with measurements off: one decode for two draws of the same outfit", wrong, $"{reader.FilesRead} file");
+        Labels(h, glove, check);
+    }
+
+    private static object[] Items(object it, string field) => ((System.Collections.IEnumerable)Of(it, field)!).Cast<object>().ToArray();
+
+    private static void Labels(Headless h, string glove, Action<string, IReadOnlyList<string>, string> check) {
+        static MadeFiles.Mesh Mesh(string material, float[] x, params string[] bones) => new(material,
+            [.. x.Select(p => new Vector3(p, 0, 0))], [.. x.Select(_ => -Vector3.UnitZ)],
+            [.. x.Select((_, i) => new[] { (bones[i % bones.Length], (byte)255) })], [new([.. Enumerable.Range(0, x.Length)])]);
+        var coat = Mesh("coat", [0, .011f, .04f, .08f, .10f, .14f], "j_sebo_a", "j_kosi", "j_asi_b_l", "helper", "missing", "j_kosi");
+        coat.Weights[0] = [("j_sebo_a", 93), ("j_kosi", 93), ("missing", 69)];  // a tie goes to the first
+        coat.Weights[5] = [("missing", 150), ("j_kosi", 105)];   // dropping the missing weight too early would make this body skin
+        string[] fingers = ["j_te_l", "j_hito_a_l", "j_naka_a_l", "j_kusu_a_l"];
+        var palm = Mesh("glove", [.. Enumerable.Range(0, 81).Select(i => i * .001f)], fingers);
+        palm.Weights[0] = [("j_te_l", 150), ("j_hito_a_l", 60), ("j_te_l", 45)];
+        var file = MadeFiles.Model([], coat, Mesh("legs", [.2f, .23f, .26f], "j_asi_a_l"),
+            Mesh("trim", [.3f, .301f, .302f], "j_asi_a_l"), Mesh("eye", [0, 1, 2], "j_kosi"),
+            Mesh("hair", [0, 1, 2], "j_kao", "j_kosi", "missing"), Mesh("nail", [0, 1, 2], "j_te_l"), palm);
+        string[] names = ["j_sebo_a", "j_kosi", "j_asi_b_l", "j_asi_a_l", "j_kao", "helper", .. fingers];
+        var skeleton = new Ape.SkeletonInput(names, [.. names.Select(_ => -1)], [.. names.Select(_ => new Ape.BoneTransform(default, Quaternion.Identity, Vector3.One))]);
+        var input = new Ape.OutfitInput(201, [new(0, skeleton)], [new(2, new("glove", glove))]);
+        var cloud = Headless.New("SkinCloud");
+        h.Call("LoadBoundSkin", cloud, new Ape.BodyReader(_ => file).Open(input));
+
+        var wrong = new List<string>();
+        string Label(object label) => ((byte)Of(label, "Kind")!) switch {
+            254 => "-", 255 => "cover", var k => $"{Enum.GetName(Headless.Kind("ZoneKind")!, (int)k)}/{Of(label, "Area")}"
+        };
+        var meshes = Items(cloud, "Meshes");
+        var labels = meshes.SelectMany(m => Items(m, "Labels")).Select(Label).ToArray();
+        string[] expected = ["Body/Back", "Body/None", "Skin/Legs", "cover", "-", "cover",
+            "Thighs/None", "Thighs/None", "Thighs/None", "Skin/None", "Skin/None", "Skin/None", "Skin/Hair", "-", "-",
+            .. Enumerable.Repeat("cover", 84)];
+        if(!labels.SequenceEqual(expected) || meshes.Any(m => Of(m, "Slot") is not 2)) wrong.Add(string.Join(" ", labels));
+        var points = Items(cloud, "Vertices");
+        var kept = points.Select(p => $"{Of(p, "Kind")}/{Of(p, "Area")}").ToArray();
+        if(!kept.SequenceEqual([expected[0], expected[2], expected[6], expected[7], expected[8]]) ||
+            !points.Select(p => ((Vector3)Of(p, "Rest")!).X).SequenceEqual(new[] { 0f, .04f, .2f, .23f, .26f }))
+            wrong.Add($"kept {string.Join(" ", kept)}");
+        if(points.Length == 0 || (float[])Of(points[0], "Weights")! is not [.5f, .5f]) wrong.Add("surviving weights");
+        var worn = (Dictionary<long, int[]>)Of(cloud, "Worn")!;
+        if(!worn.ContainsKey((long)h.Call("CubeKey", coat.Positions[1], .01f)!)) wrong.Add("a thinned point lost its worn cube");
+        if(!Items(cloud, "BoneNames").Cast<string>().SequenceEqual(names[..5])) wrong.Add("the cover numbered a bone or a candidate lost one");
+        var hand = ((System.Collections.IEnumerable)Items(cloud, "Hand")[0]).Cast<object>().ToArray();
+        if(!hand.Select(p => (string)Of(p, "Top")!).SequenceEqual(Enumerable.Range(0, 81).Select(i => fingers[i % 4])) ||
+            (string[])Of(hand[0], "Bones")! is not ["j_te_l", "j_hito_a_l"]) wrong.Add("glove order, repeated bone or nails");
+        check("labels survive thinning and thigh reassignment, only candidates number bones", wrong, $"{labels.Length} labels, {points.Length} points");
+
+        // The two steps don't commute. Only the earlier one lists the hips.
+        wrong = new();
+        var pbd = MadeFiles.Races((101, -1, []), (201, 0, [("j_sebo_a", Matrix4x4.CreateTranslation(.01f, 0, 0)),
+            ("j_kosi", Matrix4x4.CreateTranslation(.03f, 0, 0))]), (801, 1, [("j_sebo_a", Matrix4x4.CreateScale(2))]));
+        var body = MadeFiles.Model([], Mesh("coat", [0, .1f, .2f], "j_sebo_a", "j_kosi", "j_asi_b_l"));
+        var reader = new Ape.BodyReader(path => path == "coat" ? body : pbd);
+        var old = h.Get("raceDeformer");
+        try {
+            h["raceDeformer"] = Activator.CreateInstance(Headless.Kind("RaceDeformer")!, pbd);
+            cloud = Headless.New("SkinCloud");
+            h.Call("LoadBoundSkin", cloud, reader.Open(new(801, input.Partials, [new(1, new("coat", "c0101e0001_top.mdl"), 101)])));
+            var spots = Items(cloud, "Vertices").Select(p => (((Vector3)Of(p, "Rest")!).X, ((Vector3)Of(p, "WireRest")!).X)).ToArray();
+            if(!spots.SequenceEqual(new[] { (.02f, .01f), (.1f, .1f + .03f), (.2f, .2f) })) wrong.Add(string.Join(" ", spots));
+        } finally { h["raceDeformer"] = old; }
+        check("a race change keeps the old spot beside the drawn point", wrong, "two steps, an unlisted bone and an unchanged point");
+    }
+
+    // The same folder as APE's races check. Count the spots somebody could actually pick.
+    private sealed record Skeleton(string[] Bones, int[] Parents, float[][] Reference);
+    private sealed record Sheet(ushort Race, Skeleton[] Skeletons, Ape.ModelInput[] Models);
+
+    internal static void RaceSpots(string folder, Action<string, IReadOnlyList<string>, string> check) {
+        var h = Wire.Start();
+        byte[] Read(string path) => File.ReadAllBytes(Path.Combine(folder, "files", path));
+        var reader = new Ape.BodyReader(Read);
+        var settings = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        var old = h.Get("raceDeformer");
+        try {
+            h["raceDeformer"] = Activator.CreateInstance(Headless.Kind("RaceDeformer")!, Read("chara/xls/boneDeformer/human.pbd"));
+            var moved = 0;
+            foreach(var suit in new[] { "vanilla", "mens" })
+                for(var race = 101; race <= 1801; race += 100) {
+                    var name = $"{suit}_c{race:0000}";
+                    var data = File.ReadAllText(Path.Combine(folder, name + ".json"));
+                    var sheet = System.Text.Json.JsonSerializer.Deserialize<Sheet>(data, settings)!;
+                    var partials = sheet.Skeletons.Select((s, i) => new Ape.CapturedPartial(i, new(s.Bones, s.Parents,
+                        [.. s.Reference.Select(r => new Ape.BoneTransform(new(r[0], r[1], r[2]), new(r[3], r[4], r[5], r[6]), new(r[7], r[8], r[9])))])));
+                    var slots = sheet.Models.Select((m, i) => new Ape.ModelSlot(i, m));
+                    var outfit = reader.Open(new(sheet.Race, [.. partials], [.. slots]));
+                    var cloud = Headless.New("SkinCloud");
+                    h.Call("LoadBoundSkin", cloud, outfit);
+                    var mm = Items(cloud, "Vertices").Select(p => 1000 * Vector3.Distance((Vector3)Of(p, "Rest")!, (Vector3)Of(p, "WireRest")!)).ToArray();
+                    var over = mm.Count(d => d > 1);
+                    moved += over;
+                    var wrong = new List<string>();
+                    if(sheet.Race != race || outfit.Slots.ToArray().Any(s => !s.Input.Hidden && s.Model == null)) wrong.Add("wrong race or missing file");
+                    if(mm.Length == 0 || !mm.All(float.IsFinite)) wrong.Add("missing or invalid spots");
+                    check(name, wrong, $"{over}/{mm.Length} over 1 mm, furthest {mm.DefaultIfEmpty().Max():F3} mm");
+                }
+            if(moved == 0) check("race steps", ["no spot moved by more than 1 mm across all outfits"], "");
+        } finally { h["raceDeformer"] = old; }
     }
 
     private static object? Of(object it, string name) => it.GetType().GetProperty(name, Headless.Any)?.GetValue(it) ?? Headless.Field(it.GetType(), name)?.GetValue(it);

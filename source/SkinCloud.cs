@@ -8,6 +8,8 @@ namespace GrabbySlappy;
 
 internal sealed partial class SkinVertex {
     public Vector3 Rest;          // rest pose position (model space)
+    internal Vector3? OldRest;    // a pair or a saved spot still knows the point before the race steps were corrected
+    internal Vector3 WireRest => OldRest ?? Rest;
     public Vector3 RestNormal;    // the surface's facing there (out of the skin)
     public int[] Bones = null!;   // into SkinCloud.BoneNames
     public float[] Weights = null!;
@@ -53,6 +55,13 @@ internal sealed class HandPoint {
 }
 
 internal sealed partial class SkinCloud : KeptSkin {
+    // In drawn vertex order, even where coverage or thinning left the point out. NoKind still hides what's behind it.
+    internal readonly record struct Label(byte Kind, TouchArea Area) {
+        internal const byte Excluded = 254;
+    }
+    internal sealed record LabelledMesh(int Slot, Ape.BoundMesh Mesh, int Model, bool OwnSkin, bool Hair, bool HiddenBody, Label[] Labels);
+    internal LabelledMesh[] Meshes = [];
+
     public readonly DroolSurface Lip = new(), Tongue = new();
     public readonly List<string> BoneNames = new();
     public readonly Dictionary<string, (Vector3 At, Quaternion Turn, Vector3 Scale)> Rest = new();   // every skeleton bone

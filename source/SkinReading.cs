@@ -369,6 +369,317 @@ internal static unsafe partial class SkinLibrary {
         }
     }
 
+    private static void LoadBoundSkin(SkinCloud cloud, Ape.Outfit outfit) => new SkinBuilder(cloud, outfit).Read();
+
+    // Only the worker needs the candidates. The surface keeps their labels, even for points we don't keep.
+    private sealed class SkinBuilder(SkinCloud cloud, Ape.Outfit outfit) {
+        private readonly Dictionary<string, ZoneKind> parts = SkinBones();
+        private readonly Dictionary<string, int> handBones = new();
+        private readonly int[] boneSlots = new int[outfit.Bones.Length];
+        private readonly Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>> found = new();
+        private readonly Dictionary<string, SkinCloud.LabelledMesh> meshes = new();
+        private readonly Dictionary<string, string> groupNames = new();
+        private readonly HashSet<string> eveMeshes = new();
+        private readonly Dictionary<Ape.BoundSlot, List<HandPoint>>[] hands = [new(), new()];
+        private readonly List<string> report = new(), kept = new();
+
+        public void Read() {
+            cloud.Race = outfit.Race;
+            var bones = outfit.Bones.Span;
+            for(var i = 0; i < bones.Length; i++) {
+                var (name, parent, _) = bones[i];
+                if(name.Length == 0) continue;
+                var rest = outfit.Rest.Span[i];
+                cloud.Rest[name] = (rest.At, rest.Turn, rest.Scale);
+                if(parent >= 0) cloud.Parents[name] = bones[parent].Name;
+            }
+            Array.Fill(boneSlots, -1);
+            for(var side = 0; side < 2; side++) {
+                var sn = side == 0 ? "l" : "r";
+                handBones[$"j_te_{sn}"] = handBones[$"j_oya_a_{sn}"] = handBones[$"j_oya_b_{sn}"] = side;
+                foreach(var f in new[] { "hito", "naka", "kusu", "ko" })
+                    handBones[$"j_{f}_a_{sn}"] = handBones[$"j_{f}_b_{sn}"] = handBones[$"iv_{f}_c_{sn}"] = side;
+            }
+
+            var seen = new HashSet<string>();
+            foreach(var worn in outfit.Slots.Span) {
+                if(Background.Stopping.IsCancellationRequested) return;
+                if(worn.Input.Hidden) continue;
+                var file = worn.Input.File;
+                ReadSlot(worn, seen.Add(file) ? file : $"{file}#{worn.Slot}");
+            }
+            cloud.EveShaft = EveShaftWorn(found.GetValueOrDefault(ZoneKind.Penis), eveMeshes);
+            cloud.BulgeBone = BulgeBoneWorn(cloud, found, out var bulgeWhy);
+            kept.Add($"belly bulging by {(cloud.BulgeBone ? BulgeBoneName : "the spine")} ({bulgeWhy})");
+            Log.Event("skin", $"{kept[^1]}, Eve's shaft {cloud.EveShaft}");
+            for(var side = 0; side < 2; side++) KeepHand(side);
+            ChooseThighs();
+            cloud.Meshes = [.. meshes.Values];
+            KeepPoints();
+            MeasureAlongShaft(cloud);
+            if(cloud.EveShaft) cloud.Fit = FitShaft(cloud);
+            cloud.HasTail = cloud.Vertices.Exists(v => v.Kind == ZoneKind.Tail);
+            for(var i = 0; i < cloud.Vertices.Count; i++) cloud.Vertices[i].Index = i;
+            cloud.RestGrid = MakeRestGrid(cloud);
+            cloud.Note = $"Drawn as race {cloud.Race:0000} ({cloud.RaceFrom}).\nUsing: {string.Join(", ", kept)}.\n" + string.Join("\n", report);
+        }
+
+        private static string Known(Ape.BoundSlot worn) => worn.Input.GamePath ?? worn.Input.File;
+
+        private void ReadSlot(Ape.BoundSlot worn, string piece) {
+            var file = worn.Input.File;
+            var known = Known(worn);
+            var shortName = Path.GetFileName(file);
+            if(known != file) shortName += $" (as {Path.GetFileName(known)})";
+            if(worn.Model is not { } model) { report.Add($"{shortName}: not found ({file})"); return; }
+            var slot = SlotOf(Path.GetFileName(known));
+            var hiddenBody = Regex.IsMatch(Path.GetFileName(known), @"c\d{4}b0003", RegexOptions.IgnoreCase);
+            var named = RaceDeformer.RaceOf(known);
+            var reshape = worn.MadeFor != 0 && worn.MadeFor != cloud.Race;
+            // Pairs and saved spots used the game's race file, even when the collection replaces it.
+            if(reshape) EnsureRaceDeformer();
+            var oldShape = ModelReshape(cloud, worn.MadeFor);
+            var counts = new Dictionary<ZoneKind, int>();
+            int meshNo = 0, vertices = 0, handCount = 0, drawn = 0, total = 0;
+            foreach(var mesh in worn.Meshes.Span) {
+                var source = mesh.Source;
+                var material = source.Material;
+                drawn += mesh.Vertices.Length;
+                total += source.Positions.Length;
+                if(IsEyesOrMouth(material)) continue;
+                var number = meshNo++;
+                if(mesh.Drawn.Hidden || source.Slots == 0) continue;
+                var group = $"{piece}#{number}";
+                groupNames[group] = $"{Path.GetFileName(file)} mesh {number}{(material.Length > 0 ? $" ({Path.GetFileName(material)})" : string.Empty)}";
+                if(material.Contains(EveShaftMaterial, StringComparison.OrdinalIgnoreCase)) eveMeshes.Add(group);
+                var labels = new SkinCloud.Label[mesh.Vertices.Length];
+                Array.Fill(labels, new SkinCloud.Label(SkinCloud.Label.Excluded, TouchArea.None));
+                var skin = new SkinCloud.LabelledMesh(worn.Slot, mesh, StringComparer.OrdinalIgnoreCase.GetHashCode(group),
+                    IsSkinMaterial(material), IsHairMaterial(material), hiddenBody, labels);
+                meshes.Add(group, skin);
+                vertices += labels.Length;
+                var handModel = slot is "glv" or "top" or "body";
+                var palette = new FileBone[source.Palette.Length];
+                for(var b = 0; b < palette.Length; b++) {
+                    var index = source.Palette.Span[b];
+                    var name = index < model.AllBones.Length ? model.AllBones.Span[index] : string.Empty;
+                    var hand = handModel && cloud.Rest.ContainsKey(name) ? handBones.GetValueOrDefault(name, -1) : -1;
+                    palette[b] = new(name, parts.TryGetValue(name, out var zone) ? zone : null, hand,
+                        skin.Hair && HeadBone(name), TorsoBones.Contains(name), TouchBone(name));
+                }
+                var nails = IsNailMaterial(material);
+                for(var i = 0; i < labels.Length; i++) {
+                    var vertex = mesh.Vertices.Span[i];
+                    if(vertex.Count == 0) continue;
+                    var original = mesh.Drawn.OriginalVertices.Span[i];
+                    var weights = source.Weights.Span.Slice(original * source.Slots, source.Slots);
+                    var indices = source.Indices.Span.Slice(original * source.Slots, source.Slots);
+                    var influences = mesh.Influences.Span.Slice(vertex.FirstInfluence, vertex.Count);
+                    var (kind, partBone, top, side, onHead) = Classify(palette, indices, weights, hiddenBody);
+                    if(side >= 0) {
+                        // Keep the whole hand on the surface. Nails mustn't stop a finger short of the skin.
+                        labels[i] = new(SurfaceSource.NoKind, TouchArea.None);
+                        if(nails) continue;
+                        var hp = Hand(top, vertex.Rest, influences, weights, reshape);
+                        if(PastFingertip(cloud, hp)) continue;
+                        if(!hands[side].TryGetValue(worn, out var list)) hands[side][worn] = list = new();
+                        list.Add(hp);
+                        handCount++;
+                        continue;
+                    }
+                    if(skin.Hair && !onHead) continue;
+                    if(kind == null) {
+                        labels[i] = new(SurfaceSource.NoKind, TouchArea.None);
+                        continue;
+                    }
+                    var facing = vertex.Normal.LengthSquared() > 1e-8f ? vertex.Normal : source.Normals.Span[original];
+                    var area = kind is ZoneKind.Body or ZoneKind.Skin ? AreaOf(top, facing, skin.Hair) : TouchArea.None;
+                    var point = Point(vertex, influences, weights, source.Positions.Span[original], oldShape);
+                    point.Kind = kind.Value;
+                    point.PartBone = partBone;
+                    point.Area = area;
+                    point.OwnSkin = skin.OwnSkin;
+                    point.Model = skin.Model;
+                    labels[i] = new((byte)point.Kind, area);
+                    if(!found.TryGetValue(point.Kind, out var byFile)) found[point.Kind] = byFile = new();
+                    if(!byFile.TryGetValue(group, out var points)) byFile[group] = points = new();
+                    points.Add(point);
+                    counts[point.Kind] = counts.GetValueOrDefault(point.Kind) + 1;
+                }
+            }
+            var summary = counts.Select(pair => $"{pair.Key} {pair.Value}").ToList();
+            if(handCount > 0) summary.Add($"Hands {handCount}");
+            report.Add($"{shortName} (v{model.Version & 0xFF}, race {worn.MadeFor:0000}{(named == 0 ? " (guessed)" : string.Empty)}{(reshape ? $" -> {cloud.Race:0000}" : string.Empty)}): {worn.Meshes.Length} meshes, {vertices} verts (drawn: {drawn} of {total}; attributes {worn.Input.Attributes:x}, shapes {worn.Input.Shapes:x}){(summary.Count > 0 ? ", " + string.Join(", ", summary) : string.Empty)}");
+            Log.Trace("skin", $"{Path.GetFileName(file)}: {report[^1]}");
+        }
+
+        private readonly record struct FileBone(string Name, ZoneKind? Part, int Hand, bool Head, bool Torso, bool Touch);
+
+        // Even a bone missing from the skeleton counts towards the file's strongest bone and thresholds.
+        private static (ZoneKind? Kind, string PartBone, string Top, int Hand, bool OnHead) Classify(
+            FileBone[] palette, ReadOnlySpan<byte> indices, ReadOnlySpan<byte> weights, bool hiddenBody) {
+            var top = string.Empty;
+            var hand = -1;
+            var partBone = string.Empty;
+            ZoneKind? kind = null;
+            float sum = 0, strongest = 0, best = 0, head = 0, torso = 0, touch = 0, mostTouch = 0;
+            var touchBone = string.Empty;
+            for(var k = 0; k < weights.Length; k++) {
+                if(weights[k] == 0 || indices[k] >= palette.Length) continue;
+                var bone = palette[indices[k]];
+                var w = weights[k] / 255f;
+                sum += w;
+                if(w > strongest) { strongest = w; top = bone.Name; hand = bone.Hand; }
+                if(bone.Head) head += w;
+                if(w > best && bone.Part != null) { best = w; kind = bone.Part; partBone = bone.Name; }
+                if(bone.Torso) torso += w;
+                if(!bone.Touch) continue;
+                touch += w;
+                if(w > mostTouch) { mostTouch = w; touchBone = bone.Name; }
+            }
+            if(kind is ZoneKind.Ears or ZoneKind.Tail && best / sum < 0.4f) best = 0;
+            if(kind == ZoneKind.Tail && hiddenBody) best = 0;
+            if(best < 0.05f) {
+                if(sum > 0 && torso / sum >= 0.5f) kind = ZoneKind.Body;
+                else if(sum > 0 && touch / sum >= 0.5f) { kind = ZoneKind.Skin; partBone = touchBone; }
+                else kind = null;
+            }
+            return (kind, partBone, top, strongest >= 0.5f ? hand : -1, head >= 0.5f);
+        }
+
+        private SkinVertex Point(Ape.BoundVertex vertex, ReadOnlySpan<Ape.BoundInfluence> influences, ReadOnlySpan<byte> raw,
+            Vector3 original, Func<string, RaceDeformer.Affine>? oldShape) {
+            var bones = new int[influences.Length];
+            var weights = new float[influences.Length];
+            var total = 0f;
+            for(var k = 0; k < influences.Length; k++) {
+                var influence = influences[k];
+                // Only point candidates number the bones. A surface-only vertex can't give a finger a new slot.
+                ref var slot = ref boneSlots[influence.Bone];
+                if(slot < 0) {
+                    slot = cloud.BoneNames.Count;
+                    cloud.BoneNames.Add(outfit.Bones.Span[influence.Bone].Name);
+                }
+                bones[k] = slot;
+                weights[k] = raw[influence.Slot] / 255f;
+                total += weights[k];
+            }
+            var old = oldShape == null ? original : Vector3.Zero;
+            for(var k = 0; k < weights.Length; k++) {
+                weights[k] /= total;
+                if(oldShape != null) old += oldShape(cloud.BoneNames[bones[k]]).Apply(original) * weights[k];
+            }
+            return new SkinVertex { Rest = vertex.Rest, RestNormal = vertex.Normal, Bones = bones, Weights = weights,
+                OldRest = old != vertex.Rest ? old : null };
+        }
+
+        private HandPoint Hand(string top, Vector3 rest, ReadOnlySpan<Ape.BoundInfluence> influences, ReadOnlySpan<byte> raw, bool reshaped) {
+            var bones = new List<string>();
+            var weights = new List<float>();
+            foreach(var influence in influences) {
+                var bone = outfit.Bones.Span[influence.Bone].Name;
+                var w = raw[influence.Slot] / 255f;
+                var at = bones.IndexOf(bone);
+                if(at >= 0) weights[at] += w;
+                else { bones.Add(bone); weights.Add(w); }
+            }
+            var total = 0f;
+            foreach(var weight in weights) total += weight;
+            // Keep the glove's order of additions, including two slots on the same knuckle.
+            var pos = reshaped ? rest : Vector3.Zero;
+            for(var k = 0; k < weights.Count; k++) {
+                weights[k] /= total;
+                if(!reshaped) pos += rest * weights[k];
+            }
+            var locals = new Vector3[bones.Count];
+            for(var k = 0; k < bones.Count; k++) {
+                var bone = cloud.Rest[bones[k]];
+                locals[k] = Vector3.Transform(pos - bone.At, Quaternion.Inverse(bone.Turn));
+            }
+            return new HandPoint { Top = top, Bones = bones.ToArray(), Locals = locals, Weights = weights.ToArray(), Rest = pos };
+        }
+
+        private void KeepHand(int side) {
+            if(hands[side].Count == 0) return;
+            var (best, chosen) = hands[side].MaxBy(entry => entry.Value.Count);
+            var file = Path.GetFileName(best.Input.File);
+            var fingers = new HashSet<string>();
+            var palm = 0;
+            foreach(var hp in chosen) {
+                if(hp.Top.StartsWith("j_te_", StringComparison.Ordinal)) palm++;
+                else fingers.Add(hp.Top.Split('_')[1]);
+            }
+            // A cuff alone isn't a hand. Gloves have fewer points on the palm and fingers.
+            var name = side == 0 ? "left" : "right";
+            var glove = SlotOf(Path.GetFileName(Known(best))) == "glv";
+            if(chosen.Count < (glove ? 80 : 300) || palm < (glove ? 10 : 40) || fingers.Count < 3) {
+                kept.Add($"no {name} hand (best: {file}, {chosen.Count} pts, {palm} on the palm, {fingers.Count} fingers - not a hand)");
+                return;
+            }
+            var step = Math.Max(1f, chosen.Count / 600f);
+            for(var f = 0f; f < chosen.Count; f += step) cloud.Hand[side].Add(chosen[(int)f]);
+            kept.Add($"{name} hand from {file}");
+        }
+
+        // Only the piece covering most of the thigh can be grabbed. The others still take a resting hand.
+        private void ChooseThighs() {
+            if(!found.TryGetValue(ZoneKind.Thighs, out var thighs) || thighs.Count < 2) return;
+            var best = thighs.MaxBy(pair => Coverage(pair.Value));
+            if(!found.TryGetValue(ZoneKind.Skin, out var skin)) found[ZoneKind.Skin] = skin = new();
+            foreach(var (group, points) in thighs) {
+                if(group == best.Key) continue;
+                foreach(var v in points) v.Kind = ZoneKind.Skin;
+                var labels = meshes[group].Labels;
+                for(var i = 0; i < labels.Length; i++)
+                    if(labels[i].Kind == (byte)ZoneKind.Thighs) labels[i] = new((byte)ZoneKind.Skin, labels[i].Area);
+                skin[group + "#thighs"] = points;
+                groupNames[group + "#thighs"] = groupNames[group] + " (thighs)";
+            }
+            found[ZoneKind.Thighs] = new() { [best.Key] = best.Value };
+        }
+
+        private void KeepPoints() {
+            var onePiece = new Dictionary<int, int[]>();
+            foreach(var (kind, groups) in found) {
+                // Even a small piece that loses on coverage hides the skin under it.
+                if(kind is not (ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Penis or ZoneKind.Balls))
+                    foreach(var points in groups.Values)
+                        foreach(var v in points) {
+                            if(v.OwnSkin || v.Area == TouchArea.Hair) continue;
+                            var cube = CubeKey(v.Rest, 0.01f);
+                            if(!cloud.Worn.TryGetValue(cube, out var pieces)) cloud.Worn[cube] = onePiece.TryGetValue(v.Model, out var one) ? one : onePiece[v.Model] = [v.Model];
+                            else if(Array.IndexOf(pieces, v.Model) < 0) cloud.Worn[cube] = [.. pieces, v.Model];
+                        }
+
+                var cover = groups.ToDictionary(pair => pair.Key, pair => Coverage(pair.Value));
+                var best = cover.MaxBy(pair => pair.Value).Key;
+                var chosen = groups[best];
+                var from = groupNames[best];
+                if(kind is ZoneKind.Penis or ZoneKind.Skin or ZoneKind.Body) {
+                    // Start with the broadest piece, then the others in drawing order.
+                    var minimum = kind == ZoneKind.Penis ? cover[best] / 4 : 40;
+                    foreach(var (group, points) in groups) {
+                        if(group == best || cover[group] < minimum) continue;
+                        if(chosen == groups[best]) chosen = new(chosen);
+                        chosen.AddRange(points);
+                        from += " + " + groupNames[group];
+                    }
+                }
+                if(kind is ZoneKind.Skin or ZoneKind.Body) {
+                    var taken = new HashSet<(int, int, int)>();
+                    const float cube = 0.012f;
+                    foreach(var v in chosen)
+                        if(taken.Add(((int)MathF.Floor(v.Rest.X / cube), (int)MathF.Floor(v.Rest.Y / cube), (int)MathF.Floor(v.Rest.Z / cube))))
+                            cloud.Vertices.Add(v);
+                } else {
+                    var step = Math.Max(1f, (float)chosen.Count / MaxPointsPerPart);
+                    for(var f = 0f; f < chosen.Count; f += step) cloud.Vertices.Add(chosen[(int)f]);
+                }
+                kept.Add($"{kind} from {from}");
+            }
+        }
+    }
+
     /// <param name="surfaceFor">A second, quiet read of a skin already read (SkinSurfaceGame.cs RequestSurface): then
     /// every mesh's triangles are read too, and the surface is built from them for that skin - this one's thrown away.</param>
     private static void LoadSkin(SkinCloud cloud, Ape.OutfitInput input, BaseHandFile[] baseHands, SurfaceJob? surfaceFor = null) {
