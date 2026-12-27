@@ -172,7 +172,7 @@ public sealed partial class Plugin {
     }
 
     private void ClimaxTestCommand() {
-        if(!climaxes.ReceiverClimaxStart()) Chat.Print("[Slappy & Grabby] can't now");
+        if(!climaxes.StartReceiver()) Chat.Print("[Slappy & Grabby] can't now");
         else {
             CaptureStart(ReceiverBuild + ReceiverPeak + ReceiverAfter + 1);
             climaxes.ShootAtPeak();

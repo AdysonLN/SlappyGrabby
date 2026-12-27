@@ -42,7 +42,7 @@ internal sealed partial class Climaxes {
     /// <summary>Your own hand on you now - fingering or stroking: your climax is built up to.</summary>
     internal bool OnYourself() => FingeringYourself() || StrokingYourself() || others.GrabbedTitsNow(SelfActor()?.Address ?? 0) || toyPosing.ToyOnMe();
 
-    internal bool SoloSeqStart(bool sequenceOn) {
+    internal bool StartSolo(bool sequenceOn) {
         if(SelfLalafell || SelfActor() == null || SoloSeqOn || ClimaxOn || ReceiverClimaxOn || sequenceOn || Client.IsGPosing) return false;
         soloMine = new SoloRun { At = clock.Elapsed.TotalSeconds };
         soloMineCame = false;
@@ -60,7 +60,7 @@ internal sealed partial class Climaxes {
 
     /// <summary>Someone else's body coming, shown here - no build-up (a pair's, as they tell it; your copy, fingered or
     /// licked in a climax with you).</summary>
-    internal void OtherReceiverStart(nint actor) {
+    internal void StartOtherReceiver(nint actor) {
         if(actor == 0 || actor == (SelfActor()?.Address ?? 0) || DrawnLalafell(actor)) return;
         jets.ActorFluidsOnClimax(actor, fromHeartButton);   // (an actor of yours: its liquids)
         // (in their own climax, fingering themselves: its coming is this one - shown already, with the rest of it)
@@ -68,18 +68,10 @@ internal sealed partial class Climaxes {
         StartSolo(actor, clock.Elapsed.TotalSeconds, spasmOnly: true);
     }
 
-    /// <summary>How far into theirs this one is (seconds) - not in one: -1.</summary>
-    internal double SoloT(nint actor) {
-        if(actor == 0) return -1;
-        var now = clock.Elapsed.TotalSeconds;
-        if(actor == (SelfActor()?.Address ?? 0)) { var mine = now - soloMine.At; return mine >= 0 && mine < SoloLength ? mine : -1; }
-        return soloRuns.TryGetValue(actor, out var run) && !run.SpasmOnly && now - run.At >= 0 && now - run.At < SoloLength ? now - run.At : -1;
-    }
-
     /// <summary>How fast their hands on themselves go meanwhile, against how they're set: up to nearly twice as fast as
     /// it builds; slow after; back to as set.</summary>
     internal float SoloStrokeSpeed(nint actor) {
-        var t = SoloT(actor);
+        var t = Of(actor).SoloT;
         if(t < 0) return 1f;
         if(t < SoloBuild) return 1f + 0.9f * SmoothStep((float)(t / SoloBuild));
         if(t < SoloBuild + SoloCome + SoloRest) return 0.45f;
@@ -90,7 +82,7 @@ internal sealed partial class Climaxes {
     /// back between them). False: not now, they go in and out.</summary>
     internal bool SoloHoldPhase(nint actor, out double phase) {
         phase = 0;
-        var t = SoloT(actor);
+        var t = Of(actor).SoloT;
         var coming = t - SoloBuild;
         if(t < 0 || coming < 0 || coming >= SoloCome) return false;
         var wave = coming > ReceiverBuild ? ReceiverWave(coming - ReceiverBuild) : 0f;
@@ -116,8 +108,8 @@ internal sealed partial class Climaxes {
                     // shaft or the balls only: just that)
                     var toy = toyPosing.ToyOnMe(out var toyOnShaft, out var toyElsewhere);
                     var shaftWorked = StrokingYourself() || FingeringYourself() || toyOnShaft || (toy && penisModes.MeHasPenis);
-                    if(FingeringYourself() || !penisModes.MeHasPenis || !shaftWorked || toyElsewhere) ReceiverClimaxStart();
-                    if(penisModes.MeHasPenis && shaftWorked) ClimaxStart();
+                    if(FingeringYourself() || !penisModes.MeHasPenis || !shaftWorked || toyElsewhere) StartReceiver();
+                    if(penisModes.MeHasPenis && shaftWorked) Start();
                     others.CountClimax();
                 }
                 SoloMood(me, soloMine, t, now);

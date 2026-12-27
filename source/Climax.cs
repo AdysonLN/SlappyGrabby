@@ -127,7 +127,7 @@ internal sealed class ShaftOpening(Cages cages, PenisModes penisModes, ShaftTips
 internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy copyForTests, Holds holds, Faces faces, ToyPosing toyPosing,
     PenisModes penisModes, Cages cages, Shafts shafts, ShaftOpening opening, DpsSpeeds dpsSpeeds, DpsBender dpsBender, DpsSounds dpsSounds,
     Oral oral, OpenHoles openHoles, Bellies bellies, SkinNow skinNow, Shots shots, ShotHits shotHits, CumAim cumAim, CumGroup cumGroup,
-    KeptFluid keptFluid, Flood flood, Drips drips, Jets jets, Strings strings, HashSet<nint> climaxMoved, Climaxes.Others others) {
+    KeptFluid keptFluid, Flood flood, Drips drips, Jets jets, Strings strings, Climaxes.Others others) {
     internal sealed record Others(Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint, int, bool> HandFingers,
         CountStat Count, Action CountClimax, Action ClearCaptureTargets, Action<string, Vector3> CaptureThis,
         Func<nint, bool> GrabbedTitsNow, Func<nint, Action, bool> TitsComeLater, double TitsBuildFor,
@@ -136,9 +136,9 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     private double climaxAt = -100;
     private int climaxPulseNext;
 
-    internal bool ClimaxOn => clock.Elapsed.TotalSeconds - climaxAt < ClimaxLength;
+    internal bool ClimaxOn => Mine.Shot(clock.Elapsed.TotalSeconds) != null;
     /// <summary>The hand held at the base: while it lasts, and a moment after.</summary>
-    internal bool ClimaxHoldsHand => clock.Elapsed.TotalSeconds - climaxAt < ClimaxLength + 0.4;
+    internal bool ClimaxHoldsHand => Mine.Shot(clock.Elapsed.TotalSeconds, after: 0.4) != null;
 
     private bool fromHeartButtonNow;   // (the climax coming from the heart's Cum / Squirt / Aimed cum button - no milk with it)
     private double heartNoMilkUntil = -1;   // (...and a moment after: between the breasts, the climax comes a little later)
@@ -155,14 +155,41 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     internal bool Filled(int hole) => holeFilled[hole];
     internal void SetHoleFilled(int hole, bool filled) => holeFilled[hole] = filled;
     internal bool ReceiverPending => receiverClimaxAsked;
-    internal (double At, bool Inside)? ShaftOf(nint actor) {
-        if(actor == (SelfActor()?.Address ?? 0)) return (climaxAt, climaxInside);
-        foreach(var other in otherClimaxes) if(other.Actor == actor) return (other.At, other.Inside);
-        return null;
+
+    // A body can be in all three at once. Look up only the clock asked for:
+    // the UI reads solo runs too, while the list of shots belongs to the bone update.
+    internal Timing Of(nint actor) => actor != 0 && SelfActor()?.Address == actor ? Mine : new(this, actor);
+    internal Timing Mine => new(this, null);
+
+    internal readonly struct Timing(Climaxes runs, nint? other) {
+        private SoloRun? Body => other is { } actor ? runs.soloRuns.GetValueOrDefault(actor) : runs.soloMine;
+
+        internal (double At, bool Inside)? Shot(double now, double after = 0) {
+            if(other is not { } actor)
+                return now - runs.climaxAt < ClimaxLength + after ? (runs.climaxAt, runs.climaxInside) : null;
+            foreach(var shot in runs.otherClimaxes)
+                if(shot.Actor == actor && now - shot.At < ClimaxLength + after) return (shot.At, shot.Inside);
+            return null;
+        }
+
+        internal double ReceiverT(double now) {
+            var t = other == null ? now - runs.receiverClimaxAt :
+                Body is { } run ? now - run.At - (run.SpasmOnly ? 0 : SoloBuild) : -1;
+            return t >= 0 && t < ReceiverLength ? t : -1;
+        }
+
+        internal double SoloT {
+            get {
+                var now = clock.Elapsed.TotalSeconds;
+                if(other == 0 || Body is not { SpasmOnly: false } run) return -1;
+                var t = now - run.At;
+                return t >= 0 && t < SoloLength ? t : -1;
+            }
+        }
     }
 
+    // The heart keeps this beat even when just the build-up is playing.
     internal double SinceShot(double now) => now - climaxAt;
-    internal double SinceReceiver(double now) => now - receiverClimaxAt;
     internal bool HasSoloPace(nint who) => soloPace.ContainsKey(who);
     internal void SoloBeat() => dpsSounds.Beat(clock.Elapsed.TotalSeconds - soloMine.At, SoloBuild, SoloCome, SoloRest);
 
@@ -226,14 +253,14 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         // (in a DPS - giving or taking: the heart plays the climax sequence for everyone in it - and theirs, a pair pressing it)
         flood.UpdateRemoteFloods();   // (a pair's push-out: shown here too)
         while(remoteClimaxes.TryDequeue(out var came))
-            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) cumAim.CumAimFor(came.Remote); OtherClimaxStart(came.Remote.Owner, came.Inside); }
+            if(came.Remote.Owner != 0 && ObjectAlive(came.Remote.Owner)) { if(!came.Inside) cumAim.CumAimFor(came.Remote); StartOther(came.Remote.Owner, came.Inside); }
     }
 
     internal bool TakeHeart([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out RemotePlayer? asker) => climaxAsked.TryDequeue(out asker);
     internal void SendHeart() => climaxSyncCount++;
 
     /// <summary><paramref name="inside"/>: it's in a hole - it throbs, and what comes out stays in there (nothing shot).</summary>
-    internal void ClimaxStart(bool inside = false) {
+    internal void Start(bool inside = false) {
         Log.Act("climax", $"yours begins{(inside ? ", inside" : "")}");
         if(ClimaxOn || SelfLalafell || !penisModes.MeHasPenis) return;   // (no penis on: nothing to shoot)
         jets.FluidsOnClimax(0.3, fromHeartButton);   // (a pussy too: it squirts with it - milk if ticked)
@@ -267,7 +294,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     internal void OtherClimaxesForget() { otherClimaxAsked.Clear(); otherClimaxes.Clear(); }
 
     /// <summary>Someone else coming: their throbs and shots shown here, out of their own tip (in a hole: throbs only).</summary>
-    internal void OtherClimaxStart(nint actor, bool inside) {
+    internal void StartOther(nint actor, bool inside) {
         if(actor == 0 || SelfActor()?.Address == actor || DrawnLalafell(actor)) return;
         jets.ActorFluidsOnClimax(actor, fromHeartButton);   // (an actor of yours: its liquids - FluidActors.cs)
         // (coming inside your pussy or anus: it's full - push out)
@@ -294,6 +321,13 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     // ---------------------------------------------------------------- the throbs and the shots (bone update)
 
     private readonly HashSet<int> climaxTouched = new();
+    private readonly HashSet<nint> climaxMoved = new();
+
+    internal IReadOnlySet<nint> Touched() => climaxMoved;
+
+    internal void AddTouchedTo(HashSet<nint> actors) {
+        foreach(var actor in climaxMoved) actors.Add(actor);
+    }
 
     // Drain incoming starts once. The shaft pose is needed by grips and emitters
     // even on frames when no new shot is due.
@@ -330,7 +364,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
 
     internal void AimOther(nint shooter) {
         fromHeartButton = true;
-        try { if(GposeActorHasPenis(shooter) && !others.TitsComeLater(shooter, () => OtherClimaxStart(shooter, false))) OtherClimaxStart(shooter, false); } finally { fromHeartButton = false; }
+        try { if(GposeActorHasPenis(shooter) && !others.TitsComeLater(shooter, () => StartOther(shooter, false))) StartOther(shooter, false); } finally { fromHeartButton = false; }
     }
 
     internal void AimSolo(nint me, double now) => HeartCumFor(me, me, now);
@@ -355,10 +389,10 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
             if(from == me) { giving = true; if(!DpsLink.Hand(which) && which != DpsLink.Tits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
             if(on == me && !DpsLink.Hand(which) && which != DpsLink.Tits) taking = true;
         }
-        if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
-        else if(!penisModes.MeHasPenis) ReceiverClimaxStart();   // (a pussy, nothing in it: your body comes - and squirts)
-        if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
-        else if((taking && penisModes.MeHasPenis) || (!giving && !taking)) ClimaxStart();
+        if(taking || FingeredNow(me)) StartReceiver();   // (fingered: your body comes - nothing shot)
+        else if(!penisModes.MeHasPenis) StartReceiver();   // (a pussy, nothing in it: your body comes - and squirts)
+        if(giving && PenisZone >= 0) Start(inside: givingInHole);
+        else if((taking && penisModes.MeHasPenis) || (!giving && !taking)) Start();
         for(var i = 0; i < soloBeats.Length; i++) soloBeats[i] = ClimaxPulses[Math.Min(i, ClimaxPulses.Length - 1)];
         soloAt = now;
         soloBeatNext = 0;
@@ -397,10 +431,10 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
             else if(on == actor && hole) taking = true;
         }
         var shoots = giving || GposeActorHasPenis(actor);
-        if(taking || !shoots) OtherReceiverStart(actor);
+        if(taking || !shoots) StartOtherReceiver(actor);
         if(!shoots) return;
-        if(!inside && others.TitsComeLater(actor, () => OtherClimaxStart(actor, false))) return;
-        OtherClimaxStart(actor, inside);
+        if(!inside && others.TitsComeLater(actor, () => StartOther(actor, false))) return;
+        StartOther(actor, inside);
     }
 
     /// <summary>(The GPose group climax) every posed actor giving comes with it - not you (yours is your own), not your copy.</summary>
@@ -410,16 +444,8 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         foreach(var (from, on, which, _) in scene.Dps) {
             jets.ActorFluidsOnClimax(on, fromHeartButton); jets.ActorFluidsOnClimax(from, fromHeartButton);   // (everyone in it: their liquids - each once)
             if(OralLicked(from, on, which) || !came.Add(from) || !GposeActorHasPenis(from)) continue;
-            OtherClimaxStart(from, !DpsLink.Hand(which) && which != DpsLink.Tits);
+            StartOther(from, !DpsLink.Hand(which) && which != DpsLink.Tits);
         }
-    }
-
-    /// <summary>Whether a shaft's owner is coming in what it's in right now - yours or anyone's (its throbs going, not shot out).</summary>
-    internal bool ShaftComingInside(nint owner) {
-        if(SelfActor() is { } me && me.Address == owner) return ClimaxOn && climaxInside;
-        var now = clock.Elapsed.TotalSeconds;
-        foreach(var o in otherClimaxes) if(o.Actor == owner && o.Inside && now - o.At < ClimaxLength) return true;
-        return false;
     }
 
     /// <summary>(The bone update, every frame, after the climax) everybody who's coming: their throbs.</summary>

@@ -375,7 +375,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         propEffects = MakePropEffects();
         holeSpots = MakeHoleSpots();
         oral = new Oral(scene, whose, kissing, crouching, leaning, holeSpots, openMouths, openHoles, perf, FingerRubbing.Tip, FingerShapeUnit,
-            RemoteFor, mine => dpsRates!.OralMine(mine), owner => climaxes!.ShaftComingInside(owner));
+            RemoteFor, mine => dpsRates!.OralMine(mine), owner => climaxes!.Of(owner).Shot(clock.Elapsed.TotalSeconds) is { Inside: true });
         dpsPick = new DpsPick(scene, holeSpots, GposeActorName, (actor, cloud, points) => SkinPointsNow(actor, cloud, points), Save, actor => RebuildStyle(actor));
         var dpsPeople = new DpsSession.People(RemoteFor, IdentOf, NameOf, PairUidHere);
         var dpsBody = new DpsSession.BodyOf(oral.LickOf, Fingered, FingeredInWords, penisModes);
@@ -455,12 +455,12 @@ public sealed partial class Plugin : IDalamudPlugin {
             Fingered = Fingered, PenisModeOf = penisModes.PenisModeOf, PenisZone = PenisZone,
             Tip = who => shaftOpening.PenisTipWorld(who, true, out var tip, out _, skinTip: true) ? tip : null,
             BallBones = BallBonesFor, NipplePoint = leashPoints.NipplePoint,
-            SoloT = who => climaxes!.SoloT(who), SoloStrokeSpeed = who => climaxes!.SoloStrokeSpeed(who), RemoteRuns = () => toyRemote.Runs,
+            SoloT = who => climaxes!.Of(who).SoloT, SoloStrokeSpeed = who => climaxes!.SoloStrokeSpeed(who), RemoteRuns = () => toyRemote.Runs,
             RemoteShake = toyRemote.ShakeOf,
         });
         climaxes = new Climaxes(mainConfig, scene, copyForTests, holds, faces, toyPosing, penisModes, cages, shafts, shaftOpening,
             dpsSpeeds, dpsBender, dpsSounds, oral, openHoles, bellies, skinNow, shots, shotHits, cumAim, cumGroup, keptFluid, flood, drips, jets, strings,
-            climaxMoved, new(RemoteFor, HandFingers, Count, CountClimax, ClearCaptureTargets, CaptureThis, GrabbedTitsNow, TitsComeLater,
+            new(RemoteFor, HandFingers, Count, CountClimax, ClearCaptureTargets, CaptureThis, GrabbedTitsNow, TitsComeLater,
                 TitsBuildFor, GrabTitsState, MilkKeyState, ReceiveGrabTits, ReceiveMilkKey));
         toybox = new Toybox(() => config, Save, remotes, props, toyPosing, new(RemoteFor, IdentOf, LocalOne, Fingered, penisModes.PenisModeOf, NameOf), consents, keys);
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
@@ -752,7 +752,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         using var lent2 = Spare.Map(out Dictionary<nint, Voices.Person> people);
         foreach(var who in inIt)
             people[who] = new(Silent: !ObjectAlive(who) || LalaGuard(who), moanStrokeRates.GetValueOrDefault(who), climaxes.SoloPaceOf(who),
-                climaxes.HasSoloPace(who) && climaxes.SoloT(who) is >= 0 and < SoloBuild and var since ? SoloBuild - since : double.PositiveInfinity);
+                climaxes.HasSoloPace(who) && climaxes.Of(who).SoloT is >= 0 and < SoloBuild and var since ? SoloBuild - since : double.PositiveInfinity);
         voices.Update(people);
     }
 

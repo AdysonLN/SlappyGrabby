@@ -357,7 +357,7 @@ public sealed partial class Plugin {
             // (their heart pressed for you, their hands on yours: you come - built up to, as on your own)
             if(heart) {
                 // (only with DPS allowed with them - else nothing: grabbing isn't consent to that)
-                if(on == me && !climaxes.SoloSeqOn && consents.DpsOkFrom(remote)) climaxes.SoloSeqStart(SequenceOn);
+                if(on == me && !climaxes.SoloSeqOn && consents.DpsOkFrom(remote)) climaxes.StartSolo(SequenceOn);
                 else if(on == me) Log.Event("grab tits", $"{Who(remote.Owner)} pressed the heart - DPS not allowed with them: you don't come");
             }
         }
@@ -382,7 +382,7 @@ public sealed partial class Plugin {
     internal bool GrabTitsClimax() {
         var me = SelfActor()?.Address ?? 0;
         var on = grabTitsOf;
-        if(on == 0 || on == me || DrawnLalafell(on) || climaxes.SoloT(on) >= 0) return false;
+        if(on == 0 || on == me || DrawnLalafell(on) || climaxes.Of(on).SoloT >= 0) return false;
         var now = clock.Elapsed.TotalSeconds;
         if(now - grabTitsHeartAt < SoloLength) return false;   // (theirs still going from the last press - a pair's too)
         grabTitsHeartAt = now;   // (the heart: beating, its ring running as they build up, the wait after - ClimaxHeart.cs)

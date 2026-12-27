@@ -19,7 +19,6 @@ public sealed partial class Plugin {
     }
 
     internal readonly List<StrokeLink> strokeLinks = new();
-    private readonly HashSet<nint> climaxMoved = new();
     private readonly HashSet<nint> strokeLifted = new();
     private readonly HashSet<nint> strokeAdjusted = new();
 
@@ -50,6 +49,7 @@ public sealed partial class Plugin {
     // Only the owner's own grip leads the lean. A partner's arm follows the
     // result, and a shaft already constrained by a target keeps that target.
     private unsafe void LiftHeldShafts() {
+        var climaxMoved = climaxes.Touched();
         if(climaxMoved.Count == 0 || strokeLinks.Count == 0 || PenisZone < 0 ||
            ZoneDef.All[PenisZone].Chains is not { } chains) return;
         strokeLifted.Clear();
@@ -101,8 +101,10 @@ public sealed partial class Plugin {
     // Read the same point on the live curve after both the lean and pulse.
     // Solve the remaining error with the elbow, preserving the hand's curl.
     private unsafe void FollowStrokeGrips() {
+        var climaxMoved = climaxes.Touched();
         if(climaxMoved.Count == 0) return;
         strokeAdjusted.Clear();
+        climaxes.AddTouchedTo(strokeAdjusted);
         foreach(var link in strokeLinks) {
             var actor = link.Holder;
             if(!climaxMoved.Contains(actor) && !climaxMoved.Contains(link.Shaft)) continue;
@@ -143,8 +145,7 @@ public sealed partial class Plugin {
             strokeAdjusted.Add(actor);
         }
         // Earlier hand and skin caches describe the pose before the recoil.
-        climaxMoved.UnionWith(strokeAdjusted);
-        foreach(var actor in climaxMoved) {
+        foreach(var actor in strokeAdjusted) {
             if(!ObjectAlive(actor)) continue;
             BodyFor(actor).ClimaxPosedFrame = renderFrame;
             skinNow.Forget(actor);

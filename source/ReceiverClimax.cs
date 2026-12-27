@@ -22,12 +22,12 @@ internal sealed partial class Climaxes {
 
     /// <summary>(Every frame, UI) the shots started when they're due.</summary>
     internal void UpdateReceiverShoot() {
-        if(receiverShootAt > 0 && clock.Elapsed.TotalSeconds >= receiverShootAt) { receiverShootAt = 0; ClimaxStart(); }
+        if(receiverShootAt > 0 && clock.Elapsed.TotalSeconds >= receiverShootAt) { receiverShootAt = 0; Start(); }
     }
 
     internal bool ReceiverClimaxOn => clock.Elapsed.TotalSeconds - receiverClimaxAt < ReceiverBuild + ReceiverPeak + ReceiverAfter;
 
-    internal bool ReceiverClimaxStart() {
+    internal bool StartReceiver() {
         if(SelfLalafell || SelfActor() is null) return false;
         receiverClimaxAsked = true;
         receiverStartCount++;
@@ -42,7 +42,7 @@ internal sealed partial class Climaxes {
     private void ReceiveReceiver(RemotePlayer remote, System.Text.Json.JsonElement d) {
         var count = d.TryGetProperty("rc", out var rc) && rc.ValueKind == System.Text.Json.JsonValueKind.Number && rc.TryGetInt32(out var n) ? n : 0;
         // (first heard: not one starting now)
-        if(remote.Climax.ReceiverStarts >= 0 && count > remote.Climax.ReceiverStarts && remote.Owner != 0) OtherReceiverStart(remote.Owner);
+        if(remote.Climax.ReceiverStarts >= 0 && count > remote.Climax.ReceiverStarts && remote.Owner != 0) StartOtherReceiver(remote.Owner);
         remote.Climax.ReceiverStarts = count;
     }
 

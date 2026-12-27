@@ -68,7 +68,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) {
             // (not played for you: let go of - not piling up, and all played at once later)
             climaxes.ForgetQueued();
-            HeartClear();
+            Clear();
             return;
         }
         // (the marker: only while the DPS window's open on the Penis dropdown)
@@ -140,8 +140,8 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
     /// <summary>(UI) the heart and its buttons - drawn while you stroke yourself, are in a DPS, or it's going.</summary>
     // (/slappy climax, the heart buttons: the heart out even with nothing going - greyed, just Cum and Clean up on it)
     internal bool HeartForced { get; private set; }
-    internal void HeartForce(bool show) => HeartForced = show;
-    internal void HeartToggle() => HeartForce(!HeartForced);
+    internal void Force(bool show) => HeartForced = show;
+    internal void HeartToggle() => Force(!HeartForced);
 
     /// <summary>GPose, and fluid about - lying anywhere, on anyone, or still flying.</summary>
     private bool GposeFluid => Client.IsGPosing && (keptFluid.Count > 0 || clock.Elapsed.TotalSeconds < shots.Until);
@@ -406,15 +406,15 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
         // (fingering or stroking yourself: built up to - SoloClimax.cs)
         // (your hands on someone else's breasts: they come - GrabTits.cs; theirs already coming: nothing - never yours instead)
         else if(controls.GrabbingTits() && controls.GrabTitsOf() != (SelfActor()?.Address ?? 0)) controls.GrabTitsClimax();
-        else if(climaxes.SoloSeqOn || climaxes.OnYourself()) climaxes.SoloSeqStart(SequenceOn);
-        else if(!climaxes.ClimaxOn) { climaxes.ClimaxStart(); if(climaxes.ClimaxOn) controls.CountClimax(); }   // (the big heart: a climax for the stats)
+        else if(climaxes.SoloSeqOn || climaxes.OnYourself()) climaxes.StartSolo(SequenceOn);
+        else if(!climaxes.ClimaxOn) { climaxes.Start(); if(climaxes.ClimaxOn) controls.CountClimax(); }   // (the big heart: a climax for the stats)
     }
 
     /// <summary>The big heart pressed now would start something - HeartClimax, one way after another.</summary>
     private bool HeartClimaxCan(bool inDps, double now) {
         if(!Client.IsGPosing && HeartGposeActor() != 0) return true;
         if(inDps) return HeartInDpsCan(now);
-        if(controls.GrabbingTits() && controls.GrabTitsOf() != (SelfActor()?.Address ?? 0)) return !DrawnLalafell(controls.GrabTitsOf()) && climaxes.SoloT(controls.GrabTitsOf()) < 0 && controls.GrabTitsHeartT() < 0;
+        if(controls.GrabbingTits() && controls.GrabTitsOf() != (SelfActor()?.Address ?? 0)) return !DrawnLalafell(controls.GrabTitsOf()) && climaxes.Of(controls.GrabTitsOf()).SoloT < 0 && controls.GrabTitsHeartT() < 0;
         if(climaxes.SoloSeqOn || climaxes.OnYourself()) return !climaxes.SoloSeqOn && !climaxes.ClimaxOn && !climaxes.ReceiverClimaxOn && !SequenceOn;
         return !climaxes.ClimaxOn && penisModes.MeHasPenis;
     }
@@ -426,7 +426,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
     private const int HeartAskedFor = 3000;
     private long heartAskedAt = -HeartAskedFor;   // (when it was last asked for: worked out only while it is)
 
-    internal int HeartAsk() {
+    internal int Ask() {
         heartAskedAt = Environment.TickCount64;
         return config.Enabled && !Client.IsGPosing ? heartCan : 0;
     }
@@ -437,7 +437,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
         return true;
     }
 
-    internal void HeartClear() => heartCan = heartPressed = 0;
+    internal void Clear() => heartCan = heartPressed = 0;
 
     /// <summary>You're coming, or about to: Cum has nothing to start - and would start the body's over each time.</summary>
     private bool HeartCumBusy => climaxes.ClimaxOn || climaxes.ReceiverClimaxOn || climaxes.ReceiverPending || climaxes.SoloSeqOn;
