@@ -1603,7 +1603,7 @@ public sealed partial class Plugin {
     /// <summary>Test mode: the arm, the target and the palm's facing drawn over the game.</summary>
     private void DrawHandDebug() {
         leading.DrawLeadDebug();
-        DrawLeashSpots();
+        leashMouse.DrawLeashSpots();
         if(!config.HandDebug) return;
         var draw = ImGui.GetForegroundDrawList();
         uint bone = ImGui.GetColorU32(new Vector4(0.4f, 0.9f, 1f, 1f)), target = ImGui.GetColorU32(new Vector4(1f, 0.85f, 0.3f, 1f));

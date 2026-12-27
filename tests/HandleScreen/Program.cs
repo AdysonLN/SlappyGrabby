@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq.Expressions;
 using System.Numerics;
@@ -60,7 +61,7 @@ internal static class Program {
 
     private static int Run() {
         Headless.Answer("IGameGui.WorldToScreen", args => { gameAsked++; args[1] = GameAt((Vector3)args[0]!); return gameSees; });
-        Headless.Start();
+        var h = Headless.Start();
 
         // (90 degrees high at 5 m: 10 m are the picture's height)
         var straight = Handles(Lens(new(0, 0, 5), Vector3.UnitZ, Vector3.UnitY, 90, new(100, 50), new(1600, 1000)));
@@ -104,7 +105,58 @@ internal static class Program {
         gameSees = false;
         Check("...one the game's camera doesn't see: no ways, no move", !Ways(game, default).Ok && Move(game, default, new(5, 5)) is { Ok: false, By: var none } && none == default);
 
+        LeashSpots(h);
+        LeashGrid();
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
+    }
+
+    private static void LeashSpots(Headless h) {
+        int Pick(string part, params (float Pixels, float Depth)[] points) {
+            h.Call("leashMouse.spots.Begin", Enum.Parse(Of("SkinSpotPicker+Part"), part), Vector2.Zero, Vector3.Zero, 2f);
+            // A cell gives back its last point first.
+            for(var i = points.Length - 1; i >= 0; i--)
+                h.Call("leashMouse.spots.Offer", (nint)(i + 1), null, new Vector3(0, 0, points[i].Depth),
+                    new Vector2(points[i].Pixels, 0), Vector3.Zero, null, null, (long)i);
+            var hit = h.Call("leashMouse.spots.Best", (object?)null);
+            return hit == null ? 0 : (int)(nint)Headless.Field(hit.GetType(), "Actor")!.GetValue(hit)!;
+        }
+        Check("clip at double scale: 60 px is outside, 32 mm behind the front is in", Pick("Body", (2, 1.032f), (50, 1), (60, .5f)) == 1);
+        Check("minion: 32 mm is behind the front layer, first of two equally close wins", Pick("Minion", (2, 1.032f), (50, 1), (50, 1), (60, .5f)) == 2);
+        Check("clamps: just inside 80 px counts, the front layer ends at 35 mm", Pick("Clamps", (79, 1), (1, 1.036f), (65, 1.035f), (80, .5f)) == 3);
+    }
+
+    private static void LeashGrid() {
+        var type = Of("SkinSpotPicker+Grid");
+        var grid = Activator.CreateInstance(type, true)!;
+        var found = new List<(Vector3 World, int Index, Vector2 Dot)>();
+        void Call(string method, params object[] args) => type.GetMethod(method, Headless.Any)!.Invoke(grid, args);
+        object View(Matrix4x4 matrix) => Activator.CreateInstance(Of("ScreenProjection"), matrix, new Vector2(100, 50), new Vector2(128))!;
+        void Look(float x, float shift = 0) => Call("Near", View(Matrix4x4.CreateTranslation(shift, 0, 0)), new Vector2(x, 178), 3f, found);
+        Call("Add", new Vector3(-1f / 128, 0, 1), 1);
+        Call("Add", new Vector3(1f / 128, 0, 1), 2);
+        Call("Add", new Vector3(-.9375f, 0, 1), 3);
+        Call("Add", new Vector3(1.25f, 0, 1), 4);
+        Look(228);
+        Check("clip either side of a cell edge, far cells left out", found.Count == 2 && found.Exists(p => p.Index == 1) && found.Exists(p => p.Index == 2));
+        Look(108);
+        Check("only the mouse moved", found.Count == 1 && found[0].Index == 3);
+        Look(260, -1);
+        Check("the camera brought a point into view", found.Count == 1 && found[0].Index == 4 && found[0].Dot == new Vector2(260, 178));
+        Call("Clear");
+        Call("Add", new Vector3(1.375f, 0, 1), 5);
+        Look(276, -1);
+        Check("the skin moved under the same camera", found.Count == 1 && found[0].Index == 5 && found[0].Dot.X == 276);
+
+        var root = Activator.CreateInstance(Of("SkinSpotPicker+Transform"), new Vector3(.25f, 0, 0),
+            Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2), new Vector3(2, 1, 1))!;
+        var half = new Vector3(.125f, .0625f, .125f);
+        bool Near(float y) => Ask(root, "NearBox", [View(Matrix4x4.Identity), -half, half, new Vector2(260, y), 3f]);
+        Check("a turned and scaled minion reaches the pick radius", Near(144) && !Near(141));
+        var through = Matrix4x4.Identity;
+        through.M34 = 1; through.M44 = 0;
+        Check("keep a box across the camera, skip one behind it",
+            Ask(root, "NearBox", [View(through), -half, half, Vector2.Zero, 3f]) &&
+            !Ask(root, "NearBox", [View(through), -half - Vector3.UnitZ, half - Vector3.UnitZ, Vector2.Zero, 3f]));
     }
 }
