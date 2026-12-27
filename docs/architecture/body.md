@@ -27,7 +27,7 @@ APE is general. It knows nothing of the game's bones by name, of this plugin's f
 
 What is missing in APE is added to APE, with a test there, and then used.
 
-Parts of the plugin do not keep the rule yet. They are listed by name in `tests/Structure/solvers.txt`.
+Every solver is out of the plugin. What the check below still finds is listed by name in `tests/Structure/solvers.txt`, each with the reason why it is none.
 
 ### How the rule is checked
 
@@ -44,7 +44,7 @@ The suite `Structure` reads the plugin's source as text, without compiling it (`
 
 All signs but the first two count only where the method or its own names speak of a part of the body.
 
-A flagged method that `tests/Structure/solvers.txt` does not list fails the suite, with a message that names the place in APE to look at. The file has these headings: what is still to go to APE (arms and fingers; backs, heads, legs and whole bodies), swings and soft things by weight, things that are no bodies, and code that only reads, holds or undoes. No entry may be added under "still to go". An entry whose sum has gone is taken out, by hand or with `dotnet run --project tests/Structure -- lower`. `dotnet run --project tests/Structure -- solvers` shows everything found, with its signs.
+A flagged method that `tests/Structure/solvers.txt` does not list fails the suite, with a message that names the place in APE to look at. The file has these headings: code that says what is wanted and what is in the way, and asks APE how a body does it; swings and soft things moved by their weight; things that are no bodies; and code that only reads, holds or undoes. A sum about a body's joints is never added there: it goes to APE. An entry whose sum has gone is taken out, by hand or with `dotnet run --project tests/Structure -- lower`. `dotnet run --project tests/Structure -- solvers` shows everything found, with its signs.
 
 The check reads signs, not meaning. A bone turned by a fixed angle times a weight passes it. Such turns exist in climaxes, shaking, walking a leash and breast play. A new one is acceptable only as long as it is a gesture with its own size. As soon as it has to reach something, it is a reach, and a reach is APE's.
 
@@ -96,11 +96,12 @@ The members below are the ones to ask. The last column names the classes that as
 | What you want | What APE has for it | Who asks |
 |---|---|---|
 | the mouth or a hand brought to a spot by the whole body | `BodyReach.Solve`, `BodyReach.SolvePosture`, `BodyReach.Glide`, `ReachGlide`, `ReachBounds`, `ReachGoal`, `ReachRig.Prepare` | `Stances`, `LeanMath`, `StanceReach` |
-| squatting, kneeling, tiptoes, sitting on a height | `BodyReach.Squat`, `BodyReach.Kneel`, `BodyReach.Tiptoe`, `BodyReach.SitForHeight`, `KneelTarget`, `HipsLevel.Of` | `Stances`, `LeanMath`, `StandingBody` |
+| squatting, kneeling, tiptoes, sitting on a height | `BodyReach.Squat`, `BodyReach.Kneel`, `BodyReach.Tiptoe`, `BodyReach.SitForHeight`, `BodyReach.SeatForHeight`, `KneelTarget`, `HipsLevel.Of` | `Stances`, `LeanMath`, `StandingBody` |
 | hips moved with the feet kept | `BodyReach.PlaceHips`, `BodyReach.KeepStance`, `BodyReach.LiftHeel` | `Stances`, `PhonePoser`, `StandingBody`, `StanceReach` |
 | the back bent, turned, nodded, rocked | `BodyReach.BendBack`, `BodyReach.BendToward`, `BodyReach.TurnBack`, `BodyReach.TurnFor`, `BodyReach.PitchForReach` | `Leaning`, `StanceReach`, `HandPoser`, `LeashArms` |
-| what of the pose is put back after a reach | `BodyReach.RestoreArms`, `BodyReach.RestoreHead` | `Leaning`, `Stances` |
+| what of the pose is put back after a reach, hips let down again | `BodyReach.RestoreArms`, `BodyReach.RestoreHead`, `BodyReach.RestoreNeck`, `BodyReach.Settle` | `Leaning`, `Stances`, `StandingBody` |
 | a place to stand for a lean, a step taken there | `StandBody`, `BodyReach.StandFor`, `BodyReach.Step`, `BodyReach.HipsBetween` | `LeanMath`, `StandingBody` |
+| two mouths meeting, both bodies bending for it | `BodyReach.Meet`, `MeetingSearch`, `ReachStay` | `Kissing`, `Stances` |
 | two people meeting at one point | `BodyReach.SharedPoint`, `BodyReach.ApartFor`, `BodyReach.ApartAtMost`, `BodyReach.InReach` | `HandInHand`, `HoldPoses`, `PairEmotes`, `Leading` |
 | the body lowered or a limb lined up | `BodyReach.LevelForDrop`, `BodyReach.Align` | `Tits`, `CarryPoser` |
 | two body parts kept apart | `Clearance.Separate`, `ReachCapsules.Distance` | `CarryPoser`, `Shafts` |
@@ -327,7 +328,7 @@ In first person, `PovHead` shrinks your own head and moves it into the neck, on 
 | somebody lined up | `LineUps` | moves the whole person, not bones |
 | things thrown or dropped | `Tumbling`, `RagWorld` | things, not bodies |
 
-A whole posed body writes many bones, so its place in the frame matters. Hands that reach for a body have to come after it. The carry is posed by the step "carry: pose", after the hands of the frame, and it places the carrier's arms itself. Where a kiss or a phone moves a body later still, the hands on it are posed again from where it then is (`LiveHands.HandsAfterKiss`, `CarryPoser.HandsAfterKiss`).
+A whole posed body writes many bones, so its place in the frame matters. Hands that reach for a body have to come after it. The carry is posed by the step "carry: pose", after the hands of the frame, and it places the carrier's arms itself. Where a kiss or a phone moves a body later still, the hands on it are posed again from where it then is (`LiveHands` and `CarryPoser.HandsAfterKiss`).
 
 The fall of a knocked out fighter, a balloon's float and the walk of a leash have their own turns. They are gestures with their own size, not reaches.
 
