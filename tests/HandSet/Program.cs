@@ -399,6 +399,22 @@ internal static unsafe class Program {
             rightWay && full > 0 && part > 0, (rightWay, full, part));
         Check("a full grip near the limit keeps its room through a sway under two degrees", atLimit > 0 && keptFull, atLimit);
         var point = new Vector3(.12f, 1.03f, .22f);
+        // The measured arm searches for the chosen grip while the plain palm is still turning to it.
+        var aim = Headless.Kind("IGraspAim")!.GetMethod("Facing")!;
+        Vector3 Facing() => (Vector3)aim.Invoke(h.Get("handPoser"), [0])!;
+        foreach(var from in new[] { 1, 2 }) {
+            var grip = Grip(0, -Vector3.UnitZ, from, point, flip: from == 2);
+            h.Call("handPoser.PrepareGrip", grip);
+            Pose(grip, 0);
+            Rest();
+            Headless.Set(grip, "GripAroundKnown", false);
+            Facing();
+            var wanted = (Vector3)Headless.HandValue(grip, "GripLastPalm")!;
+            Headless.Set(grip, "GripAround", (float)Headless.HandValue(grip, "GripAround")! + MathF.PI / 4);
+            var chosen = Facing();
+            var eased = (Vector3)Headless.HandValue(grip, "GripLastPalm")!;
+            Check($"grip {from}: easing keeps the same search", Vector3.Dot(chosen, wanted) > .9999f && Vector3.Dot(chosen, eased) < .95f);
+        }
         var one = Grip(0, -Vector3.UnitZ, 1, point);
         var start = Pose(one, 0);
         Headless.Set(one, "ThumbToBase", true);
