@@ -376,7 +376,7 @@ internal static class Program {
                 var h = Wire.Start();
                 put(h);
                 h[Switch] = shown;
-                using var message = JsonDocument.Parse(Wire.Sent(h, "SendHands"));
+                using var message = JsonDocument.Parse(Wire.Sent(h));
                 // (moments, by their clocks: as Wire.Out has them)
                 return Regex.Replace(Regex.Replace(message.RootElement.GetProperty("d").GetRawText(), "\"(pht|duoSent|animSent)\":[\\d.]+", "\"$1\":1"), "(\"rpo\":\\[\\d+,\\d+,\\d,)[\\d.]+", "${1}1");
             }
@@ -388,7 +388,7 @@ internal static class Program {
         string Heard(bool shown) {
             var h = Wire.Start();
             h[Switch] = shown;
-            var me = (string)h.Call("MyIdent")!;
+            var me = Headless.MyIdent();
             Wire.Hear(h, Wire.PalUid, $"{{\"v\":1,\"h\":[],\"dp\":[\"{me}\",0,0],\"dpm\":[[\"{me}\",0,0]],\"cys\":[[\"{me}\",14,0]],\"ks\":[\"{me}\",5],\"rtr\":[\"{me}\",0,1,0.5,0.5,0.5,0.5,0]," +
                 $"\"ll\":[{{\"to\":\"{me}\",\"s\":1,\"n\":0,\"lk\":\"plug/gold/\"}}],\"hsg\":\"{Enum.Parse(Headless.Kind("Gesture")!, "LipV"):D}\"}}");
             var leaves = new Dictionary<string, string>();
