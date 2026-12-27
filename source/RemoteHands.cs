@@ -692,9 +692,6 @@ internal sealed class RemoteHands(Settings config, Scene scene, Pairs pairs, Pai
         return true;
     }
 
-    private static unsafe nint CompanionOf(nint actor) =>
-        actor == 0 ? 0 : (nint)((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->CompanionData.CompanionObject;
-
     private const float PairHoldsWithin = 4f;   // (metres, for two of the usual size)
     private static bool PairNearEnough(nint holder, nint held) => Root(holder, out var a, out _, out var sizeA) && Root(held, out var b, out _, out var sizeB) &&
         PairHoldsFrom(Vector3.Distance(a, b), sizeA.Y, sizeB.Y);
