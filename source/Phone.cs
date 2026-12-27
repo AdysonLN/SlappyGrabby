@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using FFXIVClientStructs.Havok.Animation.Rig;
@@ -834,6 +835,14 @@ public sealed partial class Plugin {
         return result;
     }
 
+    // The grip needs the forearm's direction before the arm is actually posed.
+    private static Vector3 StickForearm(Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector3 goal, Vector3 reachWay, Vector3 pole) {
+        // Right at the shoulder the stick gives the line of reach. Keep it through the last millimetre of the fold.
+        if(Vector3.DistanceSquared(goal, shoulder) <= 1e-10f) goal = shoulder + reachWay * .001f;
+        if(!TwoBone.Toward(shoulder, elbow, wrist, goal, pole, out var upper, out _, out var lower)) return reachWay;
+        return SafeNormal(Vector3.Transform(Vector3.Transform(wrist - elbow, upper), lower), reachWay);
+    }
+
     /// <summary>The left arm up holding the phone at <paramref name="offset"/> from the head (model space) - the screen
     /// toward the face - and the head (the neck, the chest a little) turned to look at it. Returns where the phone is in
     /// the hand (world) and its turn.</summary>
@@ -1140,17 +1149,11 @@ public sealed partial class Plugin {
             var stickWay = SafeNormal(stickFar - spot, top);
             if(Read(pose, upper, out var gripShoulder, out _) && Read(pose, fore, out var gripElbow, out _)
                 && Read(pose, hand, out var gripWrist, out _) && handPoser.PalmNormal(body, pose, phoneSide, out _, out var gripFingers, out _)) {
-                float upperLong = Vector3.Distance(gripShoulder, gripElbow), foreLong = Vector3.Distance(gripElbow, gripWrist);
-                var elbowSwing = stickSwing;
                 var wristAt = spot;
                 for(var k = 0; k < 4; k++) {
-                    var toWrist = wristAt - gripShoulder;
-                    var reachWay = SafeNormal(toWrist, stickWay);
-                    var far = Math.Clamp(toWrist.Length(), MathF.Abs(upperLong - foreLong) + 1e-3f, MathF.Max(.01f, upperLong + foreLong - 1e-3f));
-                    var cos = Math.Clamp((upperLong * upperLong + far * far - foreLong * foreLong) / MathF.Max(1e-5f, 2 * upperLong * far), -1f, 1f);
-                    var bendWay = stickPole = tilted > 0 ? Body(StickElbow(Vector3.Transform(reachWay, Quaternion.Inverse(heading)), elbowSwing, outward)) : StickElbow(reachWay, elbowSwing, outward);
-                    var elbowGoes = gripShoulder + reachWay * upperLong * cos + bendWay * upperLong * MathF.Sqrt(1 - cos * cos);
-                    var foreWay = SafeNormal(gripShoulder + reachWay * far - elbowGoes, reachWay);
+                    var reachWay = SafeNormal(wristAt - gripShoulder, stickWay);
+                    stickPole = tilted > 0 ? Body(StickElbow(Vector3.Transform(reachWay, Quaternion.Inverse(heading)), stickSwing, outward)) : StickElbow(reachWay, stickSwing, outward);
+                    var foreWay = StickForearm(gripShoulder, gripElbow, gripWrist, wristAt, reachWay, stickPole);
                     var fingersGo = foreWay - Vector3.UnitY * .08f;
                     top = SafeNormal(fingersGo - stickWay * Vector3.Dot(fingersGo, stickWay), top);
                     across = stickWay * outward;
