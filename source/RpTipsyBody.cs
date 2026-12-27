@@ -310,10 +310,10 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
             + Vector3.Transform(b.Lean.Hips * b.Unit, b.Faces);
         for(var side = 0; side < 2; side++) Pin(b, side, t, wired, toModel);
         // Seated, only the restless heel has a target. Leave the seat and the other leg alone.
-        var low = b.W > 0 ? LetDown(b, t.Low, ref hips, turn) : 0;
+        var reach = StanceReach.Read(b.Body, b.Pose, ref legModel);
+        var low = b.W > 0 ? LetDown(b, reach.Frame(MotionTransform.Identity, b.Unit), t.Low, ref hips, turn) : 0;
         hips.Y -= low;
 
-        var reach = StanceReach.Read(b.Body, b.Pose, ref legModel);
         // Keep the drop visible to APE. It turns the knees towards the toes as the squat deepens.
         var drop = MathF.Max(0, b.Lean.Down);
         var root = new MotionTransform(hips + Vector3.UnitY * (drop * b.Unit) - Vector3.Transform(b.Hips, turn), turn, Vector3.One);
@@ -371,43 +371,23 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         leg.Pin = new(at + off, Quaternion.Normalize(turn));
     }
 
-    /// <summary>Ease the extra give in the legs. APE keeps both feet down while the hips catch up.</summary>
-    private static float LetDown(in OneBody b, float was, ref Vector3 hips, Quaternion turn) {
-        var down = 0f;
-        var limit = MathF.Max(0, LeanGive(b.Put(0).Any || b.Put(1).Any) - b.Lean.Give) * b.Unit;
-        // Allow for landing before the foot comes down. Keeping half the stride in
-        // reserve leaves a little bend in both knees as the feet trade the weight.
+    /// <summary>The hips down till both legs reach, no further than there's give in them.</summary>
+    private static float LetDown(in OneBody b, in ReachFrame frame, float was, ref Vector3 hips, Quaternion turn) {
+        var most = MathF.Max(0, LeanGive(b.Put(0).Any || b.Put(1).Any) - b.Lean.Give) * b.Unit;
         var feet = b.Leant?.Feet;
         if(feet != null && feet[0].Done >= 1 && feet[1].Done >= 1) feet = null;
         var size = b.Unit * b.StepWeight;
-        var halfStrideSquared = feet == null ? 0 : Vector2.DistanceSquared(feet[0].At.Step, feet[1].At.Step) * (.25f * size * size);
-        for(var side = 0; side < 2; side++) {
+        SettleFoot left = Foot(b, 0, feet, size), right = Foot(b, 1, feet, size);
+        var low = ApeReach.Settle(frame, turn, most, b.Leant != null, feet == null ? null : Vector2.Distance(feet[0].At.Step, feet[1].At.Step) * size, ref hips, ref left, ref right, was, lastDt);
+        if(b.Put(0).Foot != default) b.Legs[0].Pin = b.Legs[0].Pin with { At = left.At };
+        if(b.Put(1).Foot != default) b.Legs[1].Pin = b.Legs[1].Pin with { At = right.At };
+        return low;
+
+        // (a heel up: room for it to come down, or the sway takes the first of the tap with the knee straight)
+        static SettleFoot Foot(in OneBody b, int side, LeanFoot[]? feet, float size) {
             ref var leg = ref b.Legs[side];
-            var hip = hips + Vector3.Transform(leg.HipAt - b.Hips, turn);
-            // Leave room for the heel to come down. Otherwise the sway can use up
-            // the first part of the tap with the knee still locked straight.
-            var line = (leg.Heel == Quaternion.Identity ? leg.Pin.At : leg.Stood) - hip;
-            var length = leg.Length;
-            var most = b.Leant != null ? length : MathF.Max(length * .995f, Vector3.Distance(leg.HipAt, leg.FootAt));
-            var flat = line.X * line.X + line.Z * line.Z;
-            // Beyond the lowest permitted height stop a drag, or let the hips catch up
-            // with a planted foot. Keep the floor height in either case.
-            var high = MathF.Max(0, -line.Y - limit);
-            if(b.Leant != null && flat > 0 && flat + high * high > length * length) {
-                var part = MathF.Sqrt(MathF.Max(0, length * length - high * high) / flat);
-                var past = new Vector3(line.X, 0, line.Z) * (1 - part);
-                if(b.Put(side).Foot != default) leg.Pin = leg.Pin with { At = leg.Pin.At - past };
-                else hips += past;
-            }
-            var lift = feet == null ? 0 : feet[side].Lift * size;
-            down = MathF.Max(down, -line.Y + lift - MathF.Sqrt(MathF.Max(0, most * most - flat - halfStrideSquared)));
+            return new(leg.Heel == Quaternion.Identity ? leg.Pin.At : leg.Stood, feet == null ? 0 : feet[side].Lift * size, b.Put(side).Foot != default);
         }
-        down = MathF.Min(down, limit);
-        // The stride already eases in. Lagging behind it would lock the knee just before touchdown.
-        if(feet != null && down > was) return down;
-        var low = float.Lerp(was, down, 1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * (down > was ? 20 : 10)));
-        if(b.Leant == null && low <= down + .002f * b.Unit || MathF.Abs(low - down) < 1e-4f * b.Unit) return down;
-        return MathF.Min(low, limit);
     }
 
     /// <summary>Up the back: each a bit more, the head last and most.</summary>
@@ -424,9 +404,10 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         // (leant over, the head comes up again: looking where it was)
         var up = Quaternion.Slerp(Quaternion.Identity, LeanBend.Turn(lean.Head), .5f);
         // (something at the mouth: the head where it was, the neck gives a little)
-        if(b.Held > 0 && Read(b.Pose, back[3], out var neckIs, out var neckTurned)) {
-            RotateSubtree(b.Body, b.Pose, back[3], neckIs, Quaternion.Slerp(Quaternion.Identity, Quaternion.Normalize(neckTurn * Quaternion.Inverse(neckTurned)), b.Held), touched);
-            MoveSubtree(b.Body, b.Pose, back[3], (neckAt - neckIs) * b.Held, touched);
+        if(b.Held > 0) {
+            var now = StanceReach.Read(b.Body, b.Pose, ref legModel);
+            Span<ReachMove> moves = stackalloc ReachMove[1];
+            now.Put(moves[..ApeReach.RestoreNeck(now.Frame(MotionTransform.Identity, b.Unit), new(neckAt, neckTurn, Vector3.One), b.Held, moves)], touched);
         }
         TurnBone(b, back[3], Faced(up * Turned(sway.Neck, nod)));
         TurnBone(b, back[4], Faced(up * Turned(sway.Head, nod)));
