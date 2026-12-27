@@ -376,7 +376,7 @@ public sealed partial class Plugin {
                     selfTargeting = Targets.Target != null || Targets.SoftTarget != null;
                     if(!fight.Down && !PassedOut.Me && !drool.UpdateDroolPick() && !mouseOwner.BlocksGrab && !dpsPick.UpdateDpsPick(mainConfig) && !shaftTipPick.UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !UpdateNippleSpot() && !UpdateMinionSpot() && !UpdateLeashSpot() && !UpdateLeashClick() && !UpdateYankClick()) UpdateInteractionAs();
                     else if(mouseOwner.ByHand) UpdateHandButtons();   // (even over another picker the hand can let go)
-                }, EndGrab),
+                }, grabbing.EndGrab),
                 new("zoom lock", UpdateZoomLock),
                 new("hand debug", DrawHandDebug),
                 new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
@@ -523,7 +523,7 @@ public sealed partial class Plugin {
 
     private void FrameStart() {
         if(mouseOwner.ByHand) {
-            if(mouseOwner.HandButtons(HandDown(0), HandDown(1)) is { Kind: MouseOwner.Kind.Lean } up) LeanReleased(up);
+            if(mouseOwner.HandButtons(grabbing.HandDown(0), grabbing.HandDown(1)) is { Kind: MouseOwner.Kind.Lean } up) LeanReleased(up);
         } else if(mouseOwner.Dragging != null) mouseOwner.Buttons(ImGui.IsMouseDown(ImGuiMouseButton.Left), ImGui.IsMouseDown(ImGuiMouseButton.Right));
         perf.PerfFrame(perfWindow.IsOpen);
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();

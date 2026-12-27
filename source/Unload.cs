@@ -41,7 +41,7 @@ public sealed partial class Plugin {
         new("measuring", perf.Stop, Unloaded),
         new("unsaved options", () => { optionsWindow.FlushChanges(); remoteToyWindow.FlushChanges(); }, Unloaded),
         new("holes seen through", holeSeeThrough.Off, Unloaded),
-        new("slaps waiting", SlapsForget, Unloaded),
+        new("slaps waiting", grabbing.SlapsForget, Unloaded),
         new("line up", lineUps.Over, Unloaded),
         new("face record", faceRecorder.Stop, Unloaded),
         new("face capture", capturedFaces.CloseFaceCapture, Unloaded),
@@ -170,7 +170,7 @@ public sealed partial class Plugin {
         new("action watch", () => ActionWatch.Now?.Forget(), TurnedOff, LoggedOut),
 
         // ---- last
-        new("who was there", () => Presence.Leave(why), Unloaded, TurnedOff, LoggedOut),   // (logged out: what's kept of them, ByAddress.cs - after the hands on them)
+        new("who was there", () => { if(why != TurnedOff) arms.DropGrasps(); Presence.Leave(why); }, Unloaded, TurnedOff, LoggedOut),   // (logged out: what's kept of them, ByAddress.cs - after the hands on them)
         new("support log's session", () => { if(SupportLog.Now is { } log) log.LoggedOut = true; }, LoggedOut),   // (the next character: another - Doings.cs)
         new("settings written", () => store.Flush(), LoggedOut),
         new("background work", BackgroundEnds, Unloaded),   // (after the last that begins any: files deleted, counts written)

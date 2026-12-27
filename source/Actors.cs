@@ -120,11 +120,11 @@ public sealed partial class Plugin {
         actorHandsObject = obj;
         actorHandsShown = a.Address;
         actorHandsLast = a;
-        SwapPress(ref a.Press);
+        grabbing.SwapPress(ref a.Press);
         holds.ActorHandsTogether(a);
         try { UpdateInteraction(new(a.Hands, obj), a.Lips); }
         finally {
-            (press, a.Press) = (a.Press, press);
+            grabbing.SwapPress(ref a.Press);
             holds.KeepActorHands(a);
         }
     }
