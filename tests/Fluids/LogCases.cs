@@ -41,7 +41,7 @@ internal static class LogCases {
         var it = Headless.Start(settings);
         var header = (string)Headless.PluginType.GetMethod("SupportHeader", Headless.Any)!.Invoke(it.Plugin, ["summary"])!;
         Headless.PluginType.GetMethod("OnCommand", Headless.Any)!.Invoke(it.Plugin, [$"devkey {key}"]);
-        Headless.PluginType.GetMethod("StopSupportLog", Headless.Any)!.Invoke(null, null);
+        Headless.Dll.GetType("GrabbySlappy.SupportSessions", true)!.GetMethod("Stop", Headless.Any)!.Invoke(null, null);
         var files = System.IO.Directory.GetFiles(System.IO.Path.Combine(it.Folder, "support_log"));
         var all = header + string.Join("\n", files.Select(System.IO.File.ReadAllText));
         Check("the support log of the built plugin: a file, with the command in it", files.Length == 1 && all.Contains("[command] /slappy devkey"), all);

@@ -136,22 +136,3 @@ internal sealed partial class Leading {
         return l.At;
     }
 }
-
-public sealed partial class Plugin {
-    /// <summary>You've passed out: nothing goes on with you, and pairs are told so. No hand's left on anything, locked or not: it stayed up there,
-    /// the arm drawn out to it. (Not what everything let go of does besides: a leash stays where it is, pairs' hands stay on you.)</summary>
-    private PassedOut.End[] EndsPassedOut() => [
-        new("a DPS", _ => dpsCommands.DpsStopAll()),
-        new("a kiss", _ => kissControls.End()),
-        new("a grab", _ => grabbing.EndGrab()),
-        new("dragging by the tail", _ => tailDrag.Stop(string.Empty)),
-        new("locked hands", _ => handModes.Unlock()),
-        new("hands on something", _ => holds.ReleaseAllHands(hands)),
-        new("leading somebody", _ => leading.LetGoLed()),
-        new("holding hands", _ => holdHandsKey.Stop()),
-        new("carrying", _ => carrying.CarryStop(string.Empty)),
-        new("the phone", _ => PutPhoneAway()),
-        new("a sign", _ => signSelection.LowerPhoneSign()),
-        new("props", props.PutAway),   // (what's in the hands: gone. With loose props it would fall)
-    ];
-}

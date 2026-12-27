@@ -759,8 +759,8 @@ internal sealed class Leans(MouseOwner mouseOwner, Func<IGameObject?> selfActor)
 public sealed partial class Plugin {
     /// <summary>What a body that leans on them, or sways, is told of the rest (StandingBody).</summary>
     private unsafe StandingBody MakeStandingBody() => new(remotes, leans, tipsiness, crouching, passedOut, scene, overlay, new() {
-        Me = () => SelfActor()?.Address ?? 0, Pair = RemoteFor, Leashed = leashes.LeashedBy, Busy = CrowdBusy, Kissed = kissing.InPose, Carried = scene.InCarryPose,
-        Phones = phoneWeight.ContainsKey, AtLips = propHands.RpAtLips, Holds = () => HandBusy(0) || HandBusy(1), Looks = () => Environment.TickCount64 - leanView.LastLook < 500, Slides = () => leans.Slid == (SelfActor()?.Address ?? 0) ? leans.LeanSide() : -1,
+        Me = () => SelfActor()?.Address ?? 0, Pair = RemoteFor, Leashed = leashes.LeashedBy, Busy = phoneBodies.CrowdBusy, Kissed = kissing.InPose, Carried = scene.InCarryPose,
+        Phones = phoneBodies.InPhonePose, AtLips = propHands.RpAtLips, Holds = () => holds.HandBusy(0) || holds.HandBusy(1), Looks = () => Environment.TickCount64 - leanView.LastLook < 500, Slides = () => leans.Slid == (SelfActor()?.Address ?? 0) ? leans.LeanSide() : -1,
         Lies = (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .45f && arm.Type.StartsWith("lean", StringComparison.Ordinal),
         Leg = (who, side) => legHandles.LegWanted(who, side), LegsBack = () => legHandles.ResetPoses(), LegDragged = () => legHandles.FootDragged(), TakeStance = stances.Take,
         HeelsLift = stances.HeelsLiftModel, Skin = leanView.LeanSkinOf, Posed = kissBones.KissDone,
@@ -864,7 +864,7 @@ public sealed partial class Plugin {
             }
         }
         lean.SwingBy((want - lean.Swing) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9)));
-        return MathF.Abs(lean.Swing) < .003f ? pole : ElbowSwung(pole, line, lean.Swing, arm.Left ? 1 : -1);
+        return MathF.Abs(lean.Swing) < .003f ? pole : Vector3.Transform(pole, (now with { Wrist = spot }).SwingTurn(arm, lean.Swing * 180 / MathF.PI));
     }
 }
 
@@ -1293,7 +1293,7 @@ internal sealed class LeanHandles(Settings config, Leans leans, LeanPicker picke
 
 internal sealed class LeanPicker(Settings config, Leans leans, LeanAgain leanAgain, LeanPlans plans, LeanView leanView, StandingBody standing,
     Props props, PropPack propPack, PropHands propHands, HandPreview handPreview, SurfaceLook surfaceLook, Overlay overlay, GhostPicture ghosts,
-    MouseOwner mouseOwner, PhoneMouse phoneMouse, Grabbing grabbing, Func<int, bool> handBusy, HandPreview.FindSkinTarget skinTarget,
+    MouseOwner mouseOwner, PhoneMouse phoneMouse, Grabbing grabbing, Func<int, bool> handBusy, SkinPicker skinPicker,
     float pickUnderCursor, Func<float> uiScale) {
     private const float LeanApart = .115f;                       // (two hands next to each other: no nearer)
     private (DepthPatch? Patch, LeanSpot? Spot, Vector3?[] From) leanSeen = (null, null, new Vector3?[DepthProbe.Side * DepthProbe.Side]);
@@ -1523,7 +1523,7 @@ internal sealed class LeanPicker(Settings config, Leans leans, LeanAgain leanAga
         var still = now - leanOver.At < 150 && leanOver.Actor == actor;
         if(!still) leanBesideAt = 0;
         var was = still ? leanOver.Off : leanWish is { } shown && now - shown.At < 150;
-        var skinAt = vertex >= 0 && skinTarget(actor, vertex, out var skin) ? (At: skin.Centre, On: skin.Screen, Near: .05f) : (At: target.Centre, On: target.Screen, Near: .12f);
+        var skinAt = vertex >= 0 && skinPicker.SkinTarget(actor, vertex, out var skin) ? (At: skin.Centre, On: skin.Screen, Near: .05f) : (At: target.Centre, On: target.Screen, Near: .12f);
         var beside = Vector2.Distance(mouse, skinAt.On);
         var there = LeanSeenAt(seen, camera, way);
         var flesh = false;

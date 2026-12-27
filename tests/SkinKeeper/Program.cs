@@ -9,6 +9,8 @@ namespace GrabbySlappy.Tests;
 internal static class Program {
     private sealed class Skin : KeptSkin {
         internal int Attached;
+        internal bool Old;
+        internal override bool Outdated => Old;
     }
 
     private sealed class World {
@@ -16,6 +18,7 @@ internal static class Program {
         internal readonly Dictionary<nint, (string Ident, string Worn)> People = new();
         internal readonly Dictionary<nint, uint> Numbers = new();   // (none: it can't be told whether it's another)
         internal readonly HashSet<nint> Far = new(), First = new();
+        internal readonly HashSet<(nint, bool)> Resting = new();    // (reading them, or their ghost's hand, just failed)
         internal readonly List<(nint Who, Skin Skin)> Reads = new();
         internal readonly List<(nint Who, SkinWorld<Skin>.Ghost Request)> Ghosts = new();
         internal readonly List<nint> Dropped = new(), Changed = new();
@@ -23,7 +26,8 @@ internal static class Program {
 
         internal World() => Keeper = new(new() {
             Now = () => Now, Ident = who => People[who].Ident, Number = who => Numbers.GetValueOrDefault(who), Worn = who => People[who].Worn, Near = who => People.ContainsKey(who) && !Far.Contains(who),
-            There = People.ContainsKey, First = First.Contains, Read = Resolved, Changed = (who, _, _) => Changed.Add(who), Dropped = Dropped.Add,
+            There = People.ContainsKey, First = First.Contains, Rests = (who, ghost) => Resting.Contains((who, ghost)),
+            Read = Resolved, Changed = (who, _, _) => Changed.Add(who), Dropped = Dropped.Add,
             Upgrade = (who, request) => Ghosts.Add((who, request)),
         });
 
@@ -62,6 +66,9 @@ internal static class Program {
         Finished();
         GhostHand();
         Turns();
+        Failed();
+        Redrawn();
+        TooMany();
         Looks.Run(Check);
         Console.WriteLine(failed == 0 ? "all fine" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
@@ -307,6 +314,71 @@ internal static class Program {
         Check("a late ghost can't answer the next request even on the same skin and number",
             w.Reads.Count == 1 && w.Ghosts.Count == 2 && !w.EndGhost(0) && !plain.IncludeGhostHand &&
             w.EndGhost(1) && plain.IncludeGhostHand && plain.Attached == 1 && w.Keeper.Of(1) == plain);
+    }
+
+    /// <summary>A reading that threw does so again: told to rest, nothing's begun.</summary>
+    private static void Failed() {
+        var w = new World();
+        w.Come(1, "anna");
+        w.Keeper.Ask(1);
+        w.Resting.Add((1, false));
+        w.Keeper.Finish(1, w.Reads[0].Skin, false);
+        for(var i = 0; i < 100; i++) { w.Keeper.Ask(1); w.Keeper.Tidy(); }
+        Check("its reading failed: asked for a hundred times, not begun again", w.Reads.Count == 1 && !w.Keeper.BeingRead(1), w.Whose);
+        w.Resting.Clear();
+        w.Read(1);
+        Check("...till it has rested", w.Reads.Count == 2 && w.Keeper.Of(1) != null, w.Whose);
+
+        w.Keeper.Ask(1, true);
+        w.Resting.Add((1, true));
+        w.EndGhost(0, false);
+        for(var i = 0; i < 100; i++) w.Keeper.Ask(1, true);
+        Check("the ghost's hand failed: not begun again either, the skin stays", w.Ghosts.Count == 1 && w.Keeper.Of(1) != null, w.Ghosts.Count);
+        w.Resting.Clear();
+        w.Keeper.Ask(1, true);
+        Check("...till that has rested", w.Ghosts.Count == 2 && w.EndGhost(1), w.Ghosts.Count);
+
+        w = new World();
+        for(nint who = 1; who <= 3; who++) { w.Come(who, $"p{who}"); w.Keeper.Ask(who); }
+        w.Resting.Add((3, false));   // (measured meanwhile, and that failed)
+        w.End();
+        w.Keeper.Tidy();
+        Check("failed while it waited for its turn: gives it up", w.Whose == "1 2" && !w.Keeper.BeingRead(3), w.Whose);
+    }
+
+    /// <summary>Drawn anew in the same clothes, and what's worn was found out by a measurement before the skin was wanted again.</summary>
+    private static void Redrawn() {
+        var w = new World { SameFiles = false };
+        w.Come(1, "anna");
+        w.Read(1).Old = true;
+        var next = w.Read(1);
+        Check("a skin of a draw that's gone, the same worn: read again", w.Reads.Count == 2 && !next.Old, w.Reads.Count);
+        w.Keeper.Ask(1);
+        Check("...once", w.Reads.Count == 2, w.Reads.Count);
+    }
+
+    /// <summary>A crowd close by in heavy clothes: together they don't take more than so much.</summary>
+    private static void TooMany() {
+        var w = new World();
+        const int Fit = 8;
+        for(nint who = 1; who <= Fit; who++) { w.Come(who, $"p{who}"); w.Read(who).Bytes = SkinKeeper<Skin>.MostBytes / Fit; w.Now += 1000; }
+        w.Now += 600_000;
+        w.Keeper.Tidy();
+        Check("as many as fit, near and long not asked for: all stay", w.Dropped.Count == 0, string.Join(" ", w.Dropped));
+        w.First.Add(1);
+        w.Keeper.Ask(2);
+        w.Come(9, "p9");
+        w.Read(9).Bytes = SkinKeeper<Skin>.MostBytes / Fit + 1;
+        w.Now += SkinKeeper<Skin>.IdleMs - 1;
+        w.Keeper.Tidy();
+        Check("one more: those not asked for longest go, none of those your hands are on, asked for since, or that would fit",
+            w.Dropped.SequenceEqual([3, 4]) && w.Keeper.Count == 7, string.Join(" ", w.Dropped));
+        for(nint who = 1; who <= 9; who++) if(w.Keeper.Of(who) is { } big) { big.Bytes = SkinKeeper<Skin>.MostBytes; w.Keeper.Ask(who); }
+        w.Now += 6000;
+        w.Keeper.Tidy();
+        Check("all of them asked for just now: they stay, however much it is", w.Keeper.Count == 7, w.Keeper.Count);
+        w.Keeper.Ask(3);
+        Check("one let go of is wanted: read again", w.Reads[^1].Who == 3 && w.Keeper.BeingRead(3), w.Whose);
     }
 
     private static void Turns() {

@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Camera = FFXIVClientStructs.FFXIV.Client.Game.Camera;
 
 namespace GrabbySlappy;
 
@@ -86,6 +87,138 @@ internal sealed class PhoneCamera(Settings config, Func<Vector3, Vector3?> held,
         camera->DirH = WrapPi(camera->DirH + by);
         camera->DirV = Math.Clamp(height, camera->DirVMin, camera->DirVMax);
         return true;
+    }
+
+    internal const float SelfieAimMost = 80f * MathF.PI / 180, CameraPitchMost = 89f * MathF.PI / 180;
+    internal float SelfieMostUp => Math.Clamp(config.PhoneSelfieUp, 0, 89) * MathF.PI / 180;
+    internal float SelfieMostDown => Math.Clamp(config.PhoneSelfieDown, 0, 89) * MathF.PI / 180;
+    private float selfieVMinWas, selfieVMaxWas, selfieUpSet, selfieDownSet;
+    private nint selfieLimitCamera;
+    private float? pitchBeforeHold;
+
+    internal unsafe void LimitSelfiePitch(Camera* camera, bool selfieAiming, float selfieAimHoldPitch, float selfieAimPitch) {
+        // The game can change cameras while the same selfie is up.
+        var fresh = (nint)camera != selfieLimitCamera;
+        if(fresh) {
+            RestoreSelfieLimits();
+            selfieLimitCamera = (nint)camera;
+        }
+        if(camera == null) return;
+        // (changed by something else meanwhile - a camera profile: that's what's put back after)
+        if(fresh || camera->DirVMin != -selfieUpSet) selfieVMinWas = camera->DirVMin;
+        if(fresh || camera->DirVMax != selfieDownSet) selfieVMaxWas = camera->DirVMax;
+
+        // up / down: the camera's own limits (its height turn: less is higher up) - so far above your face, so far below
+        // (aiming: so far either side of the way it's held; aimed: the usual, turned by the aim)
+        var most = selfieAiming ? selfieAimHoldPitch + SelfieAimMost : SelfieMostUp + selfieAimPitch;
+        var least = selfieAiming ? selfieAimHoldPitch - SelfieAimMost : -SelfieMostDown + selfieAimPitch;
+        camera->DirVMin = -Math.Clamp(most, -CameraPitchMost, CameraPitchMost);
+        camera->DirVMax = -Math.Clamp(least, -CameraPitchMost, CameraPitchMost);
+        selfieUpSet = -camera->DirVMin; selfieDownSet = camera->DirVMax;
+        // The selfie can bring the view inside its limits before we know where your face is.
+        var pitch = camera->DirV;
+        camera->DirV = Math.Clamp(pitch, camera->DirVMin, camera->DirVMax);
+        if(fresh && camera->DirV != pitch && float.IsFinite(pitch)) pitchBeforeHold = pitch;
+    }
+
+    private unsafe bool HoldCamera(Camera* camera, float distance) {
+        var selfie = (nint)camera == selfieLimitCamera;
+        var fresh = hold.At(camera, distance, selfie ? pitchBeforeHold : null);
+        if(selfie) pitchBeforeHold = null;
+        return fresh;
+    }
+
+    internal unsafe void RestoreSelfieLimits() {
+        var camera = (Camera*)selfieLimitCamera;   // (the one it was held on, in front now or not)
+        var pitch = pitchBeforeHold;
+        selfieLimitCamera = 0;
+        pitchBeforeHold = null;
+        if(camera == null || !IsOne((nint)camera)) return;   // (the game hasn't got it any more: left alone)
+        if(camera->DirVMin == -selfieUpSet) camera->DirVMin = selfieVMinWas;
+        if(camera->DirVMax == selfieDownSet) camera->DirVMax = selfieVMaxWas;
+        if(camera->DirVMin <= camera->DirVMax) camera->DirV = Math.Clamp(pitch ?? camera->DirV, camera->DirVMin, camera->DirVMax);
+    }
+
+    // the selfie camera turns with your body (you turning, a dance spinning you): the body's turn since last frame is put
+    // on the game camera's own turn - it stays where it was round you, the phone with it. Which way round the game's turn
+    // goes is learned from your own turning of it (its turn vs where it went), till then the usual way
+    private float lastBodyYaw, lastDirH, lastOrbitYaw;
+    private int cameraTurnSign = 1, cameraTurnVotes;
+    internal int TurnSign => cameraTurnSign;
+
+    internal unsafe void TurnBackToFace(Camera* camera, float selfieAimYaw, float selfieAimPitch) {
+        if(camera != null) {
+            var back = WrapPi(cameraTurnSign * -selfieAimYaw);
+            camera->DirH = WrapPi(camera->DirH + back);
+            lastDirH = WrapPi(lastDirH + back);   // (not your turn: nothing learnt from it)
+            var (min, max) = (camera->DirVMin, camera->DirVMax);
+            if(min <= max) camera->DirV = Math.Clamp(camera->DirV + selfieAimPitch, min, max);
+        }
+    }
+
+    internal unsafe float TurnWithBody(Camera* camera, float myBodyYaw, float orbitYaw) {
+        // (learning: the camera's turn moved by you vs where it went round)
+        var turned = WrapPi(camera->DirH - lastDirH);
+        var went = WrapPi(orbitYaw - lastOrbitYaw);
+        // the body's turn since last frame: the camera turned with it
+        var bodyTurned = WrapPi(myBodyYaw - lastBodyYaw);
+        // (learnt only while the body's still - then all the camera's turn is yours)
+        if(MathF.Abs(bodyTurned) < 0.002f && MathF.Abs(turned) > 0.01f && MathF.Abs(went) > 0.01f && MathF.Abs(MathF.Abs(turned) - MathF.Abs(went)) < 0.3f * MathF.Abs(turned)) {
+            var sign = MathF.Sign(turned) == MathF.Sign(went) ? 1 : -1;
+            cameraTurnVotes = sign == cameraTurnSign ? 0 : cameraTurnVotes + 1;
+            if(cameraTurnVotes >= 8) { cameraTurnSign = sign; cameraTurnVotes = 0; }
+        }
+        if(MathF.Abs(bodyTurned) > 1e-5f && MathF.Abs(bodyTurned) < 1.5f) camera->DirH = WrapPi(camera->DirH + cameraTurnSign * bodyTurned);
+        return bodyTurned;
+    }
+
+    internal unsafe void KeepInReach(Camera* camera, float round, float kept) {
+        if(kept != round) camera->DirH = WrapPi(camera->DirH + cameraTurnSign * (kept - round));
+    }
+
+    internal unsafe void RememberSelfieTurn(Camera* camera, float myBodyYaw, float orbitYaw) {
+        lastBodyYaw = myBodyYaw;
+        lastDirH = camera->DirH;
+        lastOrbitYaw = orbitYaw;
+    }
+
+    private const float PhoneStickTurnRate = 1.8f;   // (radians a second, pushed all the way)
+
+    /// <summary>The stick pushed: the view turns that way (right: to the right, up: up), faster the further it's pushed.</summary>
+    internal unsafe void PhoneStickTurn(Vector2 phoneStick, float dt) {
+        var push = phoneStick.Length();
+        const float dead = .12f;
+        if(push <= dead || dt <= 0) return;
+        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
+        var camera = manager != null ? manager->GetActiveCamera() : null;
+        if(camera == null) return;
+        var speed = MathF.Pow((push - dead) / (1 - dead), 1.6f) * PhoneStickTurnRate * dt / push;
+        // (a turn of the view's yaw left is a turn up of atan2(x, z) - the camera's way round goes with it, by the
+        // learnt sign; its height turn: more DirV, the view up)
+        var yaw = -phoneStick.X * speed;
+        camera->DirH = WrapPi(camera->DirH + cameraTurnSign * yaw);
+        lastDirH = WrapPi(lastDirH + cameraTurnSign * yaw);   // (ours: nothing learnt from it)
+        if(camera->DirVMin <= camera->DirVMax)
+            camera->DirV = Math.Clamp(camera->DirV - phoneStick.Y * speed, camera->DirVMin, camera->DirVMax);
+    }
+
+    private Vector2 phoneShake;                            // (put on the camera's own turn now: round, up - radians)
+    internal Vector2 Shake => phoneShake;
+
+    /// <summary>The shake on the camera's own turn: last frame's taken off, this one's put on - your own turning of it stays.</summary>
+    internal unsafe void PutPhoneShake(Vector2 shake) {
+        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
+        var camera = manager != null ? manager->GetActiveCamera() : null;
+        if(camera == null || camera->DirVMin > camera->DirVMax) { phoneShake = default; return; }
+        camera->DirH = WrapPi(camera->DirH + shake.X - phoneShake.X);
+        var was = camera->DirV;
+        camera->DirV = Math.Clamp(was + shake.Y - phoneShake.Y, camera->DirVMin, camera->DirVMax);
+        phoneShake = new Vector2(shake.X, phoneShake.Y + camera->DirV - was);   // (at its stop: only as much as went on)
+    }
+
+    internal void EndShake() {
+        if(phoneShake != default) PutPhoneShake(default);
+        phoneShake = default;
     }
 
     private unsafe void Detour(nint camera, nint target, Vector3* position, byte swapPerson) {
@@ -206,7 +339,7 @@ internal sealed class PhoneCamera(Settings config, Func<Vector3, Vector3?> held,
             distance = backOut = Math.Clamp(.22f * scale, .12f, .55f);
         }
         var camera = Active();
-        if(camera != null) fresh = hold.At(camera, distance);
+        if(camera != null) fresh = HoldCamera(camera, distance);
         pivotKnown = true;
         // (third person: so close in, the game would go first person - and stay inside you)
         if(camera != null && *(int*)&camera->ZoomMode == 0) *(int*)&camera->ZoomMode = 1;   // (first person -> third)

@@ -12,10 +12,6 @@ namespace GrabbySlappy;
 // the shoulder to the hand - the hand stays. Kept as an angle on top of where the elbow goes by itself, so it still follows the
 // hand moved after. Pairs are told the angle; an older plugin, about where that has the elbow.
 internal sealed partial class Arms {
-    /// <summary>The elbow's way swung round the arm's line (the same angle: outward on either side).</summary>
-    internal static Vector3 ElbowSwung(Vector3 pole, Vector3 reach, float swing, float outward) =>
-        swing == 0 ? pole : Vector3.Transform(pole, Quaternion.CreateFromAxisAngle(SafeNormal(reach, Vector3.UnitZ), swing * outward));
-
     /// <summary>What an older plugin's told: a pull strong enough to have the elbow about there (it only knows pulls) - in steps,
     /// not another word of it for every sway of the arm.</summary>
     internal static Vector3 ElbowPull(Vector3 way) {
@@ -32,6 +28,13 @@ internal sealed partial class Grabbing {
     /// <summary>Where the camera is in somebody's own axes.</summary>
     private static Vector3? EyeIn(Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale) =>
         CameraPosition(out var eye) ? Vector3.Transform(eye - rootAt, Quaternion.Inverse(rootTurn)) / rootScale : null;
+
+    /// <summary>The angle an elbow's dragged to now, seen by the game's camera - the phone's lens too, while the picture's that. It isn't there: as it was.</summary>
+    private static float ElbowPulled(ElbowPulls pulls, in ArmJoints arm, float swing, Vector2 mouse, Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, float scale, float dt) {
+        if(!ScreenProjection.TryGet(out var view)) return swing;
+        var toClip = Matrix4x4.CreateScale(rootScale) * Matrix4x4.CreateFromQuaternion(rootTurn) * Matrix4x4.CreateTranslation(rootAt) * view.Matrix;
+        return pulls.Pulled(arm, mouse - view.Origin, (toClip, view.HalfSize * 2), EyeIn(rootAt, rootTurn, rootScale), scale, dt);
+    }
 
     /// <summary>How far the mouse is off an elbow and the forearm below it (pixels; 0 or less: on it) - the band round it if that can be
     /// lit, else its circle. <paramref name="along"/>: how far down the forearm it is.</summary>
@@ -102,7 +105,7 @@ internal sealed partial class Grabbing {
             }
             if(hovered && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) { changed = swing != 0 || part == PosePart.Knee; now = 0; }
             else if(held && elbowPulls.Goes(io.MouseDelta != Vector2.Zero)) {
-                now = elbowPulls.Pulled(arm, io.MousePos, at => Screen(World(at)), EyeIn(rootAt, rootTurn, rootScale), scale, io.DeltaTime);
+                now = ElbowPulled(elbowPulls, arm, swing, io.MousePos, rootAt, rootTurn, rootScale, scale, io.DeltaTime);
                 // (0 is "by itself": swung right back to it, a hair off)
                 if(now == 0 && swing != 0) now = 1e-3f;
                 changed = now != swing;

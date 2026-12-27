@@ -247,7 +247,7 @@ internal struct HandSpot {
     internal TouchPreset? Preset;         // resting on the skin: the hand shape for that area (from the example poses) - the spot's own
     internal int PresetSide, PresetVertex = -2;
     internal int PresetApproach = -1;
-    internal HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> Way;   // ...the shape in use, and whether the hand carries its way (HandWay.cs)
+    internal Ape.HandWayChoice<(TouchPreset? Preset, int Side, bool Gate)> Way;   // ...the shape in use, and whether the hand carries its way
     internal Vector3 RoundWayWas;         // ...the way round a rounded part the fingers went last frame (zero: none yet)
     internal readonly TouchPreset? ShapeNow => Way.Started ? Way.Now.Preset : Preset;   // ...the fingers' own pose: kept while it's slid about
 }
@@ -1418,7 +1418,7 @@ internal sealed class LiveHands(HandPoser handPoser, Holds holds, HandGrips hand
 }
 
 internal sealed class HandReach(Settings config, Scene scene, Holds holds, Kissing kisses, Leading leading,
-    Springs springs, LooseChains looseChains, Func<int, Ape.Posing.JointLimit> ShoulderLimit, float jointLimitRoom) {
+    Springs springs, LooseChains looseChains) {
     /// <summary>Out of reach: the part springs back, its pull kept to put back.</summary>
     private void LetPartGoForNow(HandHold hold) {
         if(!bodies.TryGetValue(hold.Actor, out var body) || body.Springs[hold.Zone] is not { } spring) return;
@@ -1459,7 +1459,7 @@ internal sealed class HandReach(Settings config, Scene scene, Holds holds, Kissi
                 var upper = pair.Pose.Bones[solve.Upper];
                 if(Read(pose, solve.Upper, out _, out var turn) && Read(pose, upper.Parent, out _, out var parent))
                     shoulderOver = Ape.Posing.ArmPlacer.ShoulderOver(upper.Reference.Rotation, Quaternion.Inverse(parent) * turn,
-                        ShoulderLimit(side), hold.Away ? jointLimitRoom - 10f : jointLimitRoom);
+                        Ape.Posing.JointLimits.Measured(side == 0 ? "j_ude_a_l" : "j_ude_a_r")!.Value, hold.Away ? ArmsHeldBack.Room - 10f : ArmsHeldBack.Room);
             }
             if(hold.Actor != actor && def.Kind != ZoneKind.Hand) {
                 // (from your chest, against the way your chest faces as animated - not the model's +Z: sat on a

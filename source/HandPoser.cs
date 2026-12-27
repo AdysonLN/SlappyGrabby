@@ -10,8 +10,9 @@ namespace GrabbySlappy;
 /// <summary>Poses the hands of one character on whatever they hold: where the palm goes (HandPoserAim.cs), the arm to it, the fingers
 /// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own: the hands you see have one,
 /// the ghost of the hand under the mouse another. <paramref name="glance"/>: the ghost's, it leaves nothing on a measured body.</summary>
-internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, LooseChains looseChains, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
-    HandDemo handDemo, StrokeFollow strokeFollow, HandFrame handFrame, HandReach handReach, HandOverlay handOverlay, Leans leans, MeasuredGlance? glance) {
+internal sealed unsafe partial class HandPoser(Plugin old, HandSpares spares, Holds holds, HoldPoses holdPoses, LooseChains looseChains, Arms arms, SkinNow skinNow, SkinLanding skinLanding, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
+    HandDemo handDemo, StrokeFollow strokeFollow, HandFrame handFrame, HandReach handReach, HandOverlay handOverlay, Leans leans, Phone phone, PhoneBodies phoneBodies, MeasuredGlance? glance) {
+    private readonly SkinLanding landing = skinLanding;
     private Settings config => old.config;
 
     internal const float GlideSpeed = 9f;                            // how quickly the hand glides to a new spot (higher: quicker)
@@ -69,8 +70,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         // (a hand DPS: the arm alone reaches the shaft, from the shoulder - no crouching, leaning or turning to it)
         if(legs) foreach(var h in hands) if(h is { Stroking: true, Releasing: false }) { legs = false; break; }
         // put back what the game had, if it didn't pose the arms again since our last change (a frozen pose)
-        var touched = old.SpareSet();
-        var starts = old.SpareStarts();
+        var touched = spares.Touched();
+        var starts = spares.Starts();
         var set = handSolves[0].Set;
         (set.Actor, set.Hands, set.Local, set.Cheap, set.AfterKiss, set.Preview, set.Mesh, set.Dt) = (actor, hands, local, cheap, afterKiss, preview, previewMesh, dt);
         (set.Body, set.RootAt, set.RootTurn, set.RootScale, set.Touched, set.Starts) = (body, rootAt, rootTurn, rootScale, touched, starts);
@@ -137,7 +138,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                 // (its elbow swung by hand while it was doing nothing: from there - FreeElbow.cs)
                 if(Elbows.SwungFree(actor, side, index)) {
                     starts[index] = *bone;
-                    (set.CrouchBases ??= new())[index] = old.GameUnder(body, actor, index, *bone);
+                    (set.CrouchBases ??= new())[index] = GameUnder(body, actor, index, *bone);
                     continue;
                 }
                 if(set.CrouchedNow != null) {
@@ -182,7 +183,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(headLook > 0f) KeepHeadOnTarget(actor, body, pose, headWas, headLook, touched);
         set.BlendFrom = starts;
         if(legs || twisted || bent) {
-            set.BlendFrom = old.SpareStarts();
+            set.BlendFrom = spares.Starts();
             foreach(var index in starts.Keys) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 set.BlendFrom[index] = bone != null ? *bone : starts[index];
@@ -196,7 +197,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(set.MetArm >= 0 && hands[set.MetArm] != null) {
             // (it's taken hold of something meanwhile: from where it had come to)
             if(ReferenceEquals(set.BlendFrom, starts)) {
-                set.BlendFrom = old.SpareStarts();
+                set.BlendFrom = spares.Starts();
                 foreach(var (index, start) in starts) set.BlendFrom[index] = start;
             }
             foreach(var index in Subtree(body, pose, BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[set.MetArm]))))
@@ -328,10 +329,10 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             // (the palm as posed: a kiss's lean carries the hand to it - Leaning.Reach)
             if(PalmNormal(body, pose, side, out _, out _, out var graspPalm)) hold.Arm.IntendedPalm = hold.Arm.TargetWorld = set.ToWorld(graspPalm);
             hold.Arm.TargetFrame = renderFrame;
-            // (the shaft and the hand on it go together: a climax's lift, the hand carried - StrokeFollow.cs)
+            // (the measured grip still lifts the shaft with it - StrokeFollow.cs)
             if(solve.StrokeChain >= 0 && !hold.Releasing && !hold.Away && hold.Weight > .01f && !testToy.Held(hold.Actor) && Read(pose, hand, out var graspWrist, out var graspWristTurn))
                 strokeFollow.Add(new StrokeFollow.StrokeLink(hold, actor, side, hold.Actor, solve.StrokeChain, solve.StrokeT, solve.StrokePoint, solve.StrokeDir,
-                    set.ToWorld(graspWrist), Quaternion.Normalize(rootTurn * graspWristTurn), SmoothStep(hold.Weight)));
+                    set.ToWorld(graspWrist), Quaternion.Normalize(rootTurn * graspWristTurn), SmoothStep(hold.Weight), ByGrasp: true));
             if(hold.Releasing && hold.Weight <= 0 && hold.Arm.Grasp != true) hands.Drop(side);
             return false;
         }
@@ -413,7 +414,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         // Not on the points (as before)
         var seated = solve.Contact.Touching && hold.Spot.SurfMesh != null && !hold.Slap && !hold.Pat && !solve.Grip && !solve.LooseGrip && !solve.Fingering && !solve.Met && def.Kind != ZoneKind.Hand;
         if(!seated) (hold.Spot.SeatLift, hold.Spot.SeatSlope, hold.Spot.SeatDepths) = (0, Vector2.Zero, null);
-        else if(!solve.Set.Cheap) old.SeatHand(solve.Contact, hold, body, pose, side, solve.PalmTarget, solve.PalmFace, solve.FingerWay, SafeNormal(-solve.FacePosed, -solve.PalmFace), solve.HandGrow, solve.PalmDepth, solve.Unit, rootScale.Y, dt);
+        else if(!solve.Set.Cheap) landing.SeatHand(solve.Contact, hold, body, pose, side, solve.PalmTarget, solve.PalmFace, solve.FingerWay, SafeNormal(-solve.FacePosed, -solve.PalmFace), solve.HandGrow, solve.PalmDepth, solve.Unit, rootScale.Y, dt);
         var (seatLift, seatSlope) = seated ? (hold.Spot.SeatLift, hold.Spot.SeatSlope) : (0f, Vector2.Zero);
         // (lifted along the facing it's given, not the tilted one)
         (Vector3 Palm, Vector3 Face, Vector3 Fingers) Seated(Vector3 palm, Vector3 face, Vector3 fingers) {
@@ -478,7 +479,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         obstacles.Gather(solve, config.ShoulderHelp > 0);
         // steady elbows: how your upper body is turned from its rest (the animation's lean / twist) - the elbow's way
         // is kept against that, so it goes with you as you lean, but an emote's arm swing doesn't drag it about
-        solve.ChestTurn = old.handsBodyTurn;   // (a body turned by a phone: the elbow's kept way turns with it - PhoneHands.cs)
+        solve.ChestTurn = phoneBodies.HandsBodyTurn;   // (a body turned by a phone: the elbow's kept way turns with it - PhoneHands.cs)
         var chestBone = BoneIndex(body, pose, "j_sebo_c");
         // (a hand on your own body: always steady - its elbow where it was, turned with your chest. Taken from the
         // animation's elbow each frame it swayed back and forth with the idle's breathing, the hand not moving at all)
@@ -567,10 +568,10 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             // the example poses' elbows (ArmPoses.cs): a hand on someone else (hugging them, round their back, their
             // breasts from behind...) or reaching across yourself to your other side - the elbow out round the body
             // as posed there, by how near an example the reach is; your own same-side grips keep theirs (above)
-            var acrossAt = old.InBodyFrame(wristTarget).X;
+            var acrossAt = phoneBodies.InBodyFrame(wristTarget).X;
             var crossing = hold.Actor == actor && (side == 0 ? acrossAt < -0.02f : acrossAt > 0.02f);
             if(!solve.Grip && !solve.LooseGrip && !solve.Fingering && def.Kind != ZoneKind.Hand && (hold.Actor != actor || crossing)) {
-                var examplePole = Vector3.Transform(ArmExamplePole(old.OffBody(wristTarget - solve.Shoulder), side, hold.Actor == actor, out var sure), old.handsBodyTurn);
+                var examplePole = Vector3.Transform(ArmExamplePole(phoneBodies.OffBody(wristTarget - solve.Shoulder), side, hold.Actor == actor, out var sure), phoneBodies.HandsBodyTurn);
                 if(sure > 0 && examplePole != Vector3.Zero)
                     pole = SafeNormal(Vector3.Lerp(pole, SafeNormal(examplePole - dir * Vector3.Dot(examplePole, dir), pole), sure), pole);
             }
@@ -719,7 +720,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                 // (the other arm's gone with it: what that hand blends in from / out to)
                 if(hands[1 - side] != null) {
                     if(ReferenceEquals(set.BlendFrom, starts)) {
-                        set.BlendFrom = old.SpareStarts();
+                        set.BlendFrom = spares.Starts();
                         foreach(var (index, start) in starts) set.BlendFrom[index] = start;
                     }
                     foreach(var index in Subtree(body, pose, ArmTop(body, pose, 1 - side, BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[1 - side])))))
@@ -756,12 +757,14 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             // stretch off - and past 30 cm left as it was, so it flicked between the two)
             if(hold.Finger && hold.Grip.FollowFrame == renderFrame) FingerFollowNote(hold, body, pose.Live, side, rootAt, rootTurn, rootScale);
         }
-        if(set.Local && hold.Arm.Grasp == false && arms.FromGrasp(hold, side, actor, body, pose.Live, rootScale, touched, set.Dt) && hold.Releasing) return;
-        if(!set.Local && hold.Arm.Grasp == true && hold.Arm.GraspTold == null && arms.FromToldGrasp(hold, side, actor, body, pose.Live, rootScale, touched, set.Dt) && hold.Releasing) return;
+        var fromGrasp = set.Local
+            ? hold.Arm.Grasp == false && arms.FromGrasp(hold, side, actor, body, pose.Live, rootScale, touched, set.Dt)
+            : hold.Arm.Grasp == true && hold.Arm.GraspTold == null && arms.FromToldGrasp(hold, side, actor, body, pose.Live, rootScale, touched, set.Dt);
+        if(fromGrasp && hold.Releasing) return;
         if(solve.StrokeChain >= 0 && !hold.Releasing && !hold.Away && w > .01f && !testToy.Held(hold.Actor) &&
            Read(pose, hand, out var wristAt, out var wristTurn))
             strokeFollow.Add(new StrokeFollow.StrokeLink(hold, actor, side, hold.Actor, solve.StrokeChain, solve.StrokeT, solve.StrokePoint, solve.StrokeDir,
-                set.ToWorld(wristAt), Quaternion.Normalize(rootTurn * wristTurn), w));
+                set.ToWorld(wristAt), Quaternion.Normalize(rootTurn * wristTurn), w, ByGrasp: fromGrasp));
         if(hold.Releasing && hold.Weight <= 0) {
             hands.Drop(side);
             if(hold.Zone == LooseChains.HairZone) looseChains.ForgetHairIfFree(hold.Actor);
@@ -772,8 +775,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
     private unsafe void LeaveBody(HandSet set, List<nint> followed) {
         var (actor, hands, body, afterKiss, preview, starts, touched) = (set.Actor, set.Hands, set.Body, set.AfterKiss, set.Preview, set.Starts, set.Touched);
         var pose = set.Pose;
-        if(!ReferenceEquals(set.BlendFrom, starts)) old.HandBack(set.BlendFrom);
-        if(preview) { old.HandBack(starts); old.HandBack(touched); return; }
+        if(!ReferenceEquals(set.BlendFrom, starts)) spares.Back(set.BlendFrom);
+        if(preview) { spares.Back(starts); spares.Back(touched); return; }
         // remember what was written on top of what, so a frozen pose doesn't stack it
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -781,7 +784,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             // (crouched before us: the game's pose under both - the crouch's record kept where we didn't change it)
             var under = set.CrouchBases != null && set.CrouchBases.TryGetValue(index, out var crouchBase) ? crouchBase : start;
             if(touched.Contains(index)) body.Last[index] = new Written { Valid = true, Base = under, Result = *bone };
-            else if(!afterKiss && set.CrouchedNow?.Contains(index) != true && !old.Lowered(actor, index)) body.Last.Remove(index);
+            else if(!afterKiss && set.CrouchedNow?.Contains(index) != true && !Lowered(actor, index)) body.Last.Remove(index);
         }
         // (what the hands posed this frame: the leash's bends and the phone, later in the frame, carry on from it - they
         // used to put the whole upper body back as the game had it first, wiping a grab with the other hand)
@@ -789,15 +792,15 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(set.SlapTurns < 0) posedNow.UnionWith(touched);
         else {
             // (the body only turned under it: whatever else is posed on it goes on from there. The other arm: only if its hand's doing something)
-            old.NoteLowered(actor, touched);
+            NoteLowered(actor, touched);
             for(var side = 0; side < 2; side++) {
                 if(side != set.SlapTurns && hands[side] is not { Weight: > 0 }) continue;
                 var slapUpper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
                 if(slapUpper >= 0) foreach(var index in Subtree(body, pose, ArmTop(body, pose, side, slapUpper))) if(touched.Contains(index)) posedNow.Add(index);
             }
         }
-        old.HandBack(starts);
-        old.HandBack(touched);
+        spares.Back(starts);
+        spares.Back(touched);
         if(!followed.Contains(actor)) followed.Add(actor);
         foreach(var h in hands) if(h != null && !followed.Contains(h.Actor)) followed.Add(h.Actor);
     }

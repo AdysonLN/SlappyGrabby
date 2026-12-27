@@ -63,7 +63,7 @@ internal sealed class Headless {
     /// <summary>(The crash note of the one before: a file held open, and it listens to every error there is. And its support log: another.)</summary>
     private static void StopNote() {
         Dll.GetType("GrabbySlappy.CrashNote")?.GetMethod("Stop", Any)?.Invoke(null, null);
-        PluginType.GetMethod("StopSupportLog", Any)?.Invoke(null, null);
+        (Dll.GetType("GrabbySlappy.SupportSessions")?.GetMethod("Stop", Any) ?? PluginType.GetMethod("StopSupportLog", Any))?.Invoke(null, null);
     }
 
     public static string Meta(string key) => typeof(Headless).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value!;
@@ -110,7 +110,7 @@ internal sealed class Headless {
         if(older) Fill(PluginType);
         StopNote();
         // (static since the classes in Homes have them: the bodies and skins of the plugin before this one, as a load in the game never finds them)
-        foreach(var name in (string[])["bodies", "handBodies", "tailKnown", "creatureSkins", "measured", "povWritten"])
+        foreach(var name in (string[])["bodies", "handBodies", "tailKnown", "creatureSkins", "measured", "povWritten", "loweredNow"])
             if(Has(name) is { } on && Field(on, name) is { IsStatic: true } bodies) ((IDictionary)bodies.GetValue(null)!).Clear();
         Dll.GetType("GrabbySlappy.PenisMeasure")?.GetMethod("ForgetMeasurements", Any)?.Invoke(null, null);
         Dll.GetType("GrabbySlappy.SkinLibrary")?.GetMethod("ForgetSkins", Any)?.Invoke(null, null);
@@ -155,9 +155,12 @@ internal sealed class Headless {
     /// <summary>Whose it is by now: Plugin's or a class taken out of it (source/Globals.cs).
     /// Null: nobody's.</summary>
     private static Type? Has(string name) => Homes.FirstOrDefault(t => name.Split('|').Any(n => Field(t, n) != null));
-    private static IEnumerable<Type> Homes => new[] { "Plugin", "Ipc", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "GrabMath", "Unseen", "FrameTime", "DpsReset", "DpsSpots", "StandInBones", "KeptSyncBytes", "HiddenHead", "SpotDefaults", "LegSolver", "KissShape", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents", "PairRoster", "PairList", "ServerLink", "AutoPairs", "KnownCodes", "SyncCodes", "OnlineCount", "PairPermissionsWindow", "PairListView", "SyncToolbar", "Fight", "ToyRemote", "Shafts", "Climaxes", "ClimaxHearts", "ShaftOpening", "HeartArt", "ClimaxTimes", "Sequence", "TimelineRecorder", "ClimaxCapture", "FaceCapture", "SignTables", "SignSelection", "Signs", "HandFrame", "Undressing", "UndressControls", "Actors", "GposeSession", "LegHandles", "LeanPlans", "LeanPicker" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
+    private static IEnumerable<Type> Homes => new[] { "Plugin", "Ipc", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "SkinPoints", "SkinPicker", "SkinLanding", "SkinDots", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "GrabMath", "Unseen", "FrameTime", "DpsReset", "DpsSpots", "StandInBones", "KeptSyncBytes", "HiddenHead", "SpotDefaults", "LegSolver", "KissShape", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents", "PairRoster", "PairList", "ServerLink", "AutoPairs", "KnownCodes", "SyncCodes", "OnlineCount", "PairPermissionsWindow", "PairListView", "SyncToolbar", "Fight", "ToyRemote", "Shafts", "Climaxes", "ClimaxHearts", "ShaftOpening", "HeartArt", "ClimaxTimes", "Sequence", "TimelineRecorder", "ClimaxCapture", "FaceCapture", "SignTables", "SignSelection", "Signs", "HandFrame", "Undressing", "UndressControls", "Actors", "GposeSession", "LegHandles", "LeanPlans", "LeanPicker", "DpsButtons", "Phone", "PhoneModel", "PhoneBodies", "PhonePoser" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
     private object Owner(Type? type) => type?.Name switch {
         "Ipc" => Its("ipc"),
+        "SkinPicker" => Its("skinPicker"),
+        "SkinLanding" => Get("handPoser.landing")!,
+        "SkinDots" => Its("skinDots"),
         "Consents" => Its("consents"),
         "PairRoster" => Its("pairRoster"),
         "PairList" => Its("pairList"),
@@ -180,6 +183,9 @@ internal sealed class Headless {
         "FaceCapture" => Its("capturedFaces"),
         "SignSelection" => Its("signSelection"),
         "Signs" => Its("signs"),
+        "Phone" => Its("phone"),
+        "PhoneBodies" => Its("phoneBodies"),
+        "PhonePoser" => Its("phonePoser"),
         "HandFrame" => Its("handFrame"),
         "Undressing" => Its("undressing"),
         "UndressControls" => Its("undressControls"),
@@ -213,7 +219,16 @@ internal sealed class Headless {
     }
     private (object? On, FieldInfo Field) Found(string name) => Find(name) ?? throw new MissingFieldException(PluginType.Name, name);
 
-    public object? Get(string field) => Missing(field) ? null : Found(field) is var (on, its) && (on != null || its.IsStatic) ? its.GetValue(on) : null;
+    public object? Get(string field) {
+        if(field == "phoneUp" && Has("phoneUse") != null) return Call("get_IsOut");
+        return Missing(field) ? null : Found(field) is var (on, its) && (on != null || its.IsStatic) ? its.GetValue(on) : null;
+    }
+
+    public Dictionary<string, string> TileCommands() {
+        var tiles = (Array)Get("quickTiles.tiles")!;
+        return tiles.Cast<object>().ToDictionary(t => (string)Known(t.GetType(), "Id").GetValue(t)!,
+            t => (string)t.GetType().GetProperty("Command", Any)!.GetValue(t)!);
+    }
 
     /// <summary>The class that has a feature's state by now, by Plugin's field for it. A build from before that: the plugin itself.</summary>
     public object Its(string part) => Field(PluginType, part)?.GetValue(Plugin) ?? Plugin;
@@ -233,6 +248,12 @@ internal sealed class Headless {
     /// <summary>One of its fields given a value - or a setting, by its name.</summary>
     public object? this[string name] {
         set {
+            // Older builds kept two flags for who took the phone out.
+            if(name is "phoneUp" or "remotePhoneOut" && Find("phoneUse") is { } use) {
+                var held = name == "remotePhoneOut" ? "Remote" : "Mine";
+                Set("phoneUse", Enum.Parse(use.Field.FieldType, value is true ? held : "Away"));
+                return;
+            }
             if(Missing(name)) return;
             if(Find(name) != null) Set(name, value); else Setting(name, value);
         }
@@ -274,7 +295,7 @@ internal sealed class Headless {
     }
 
     /// <summary>One of the plugin's own types, whichever class it's in by now.</summary>
-    public static Type? Kind(string type) => Dll.GetType("GrabbySlappy." + type) ?? Homes.Select(t => t.GetNestedType(type, Any)).FirstOrDefault(t => t != null) ?? Dll.GetType("GrabbySlappy.DpsSession+" + type) ?? Dll.GetType("GrabbySlappy.Arms+" + type) ?? Dll.GetType("GrabbySlappy.Companions+" + type) ?? Dll.GetType("GrabbySlappy.PropHands+" + type) ?? Dll.GetType("GrabbySlappy.Carrying+" + type) ?? Dll.GetType("GrabbySlappy.KeptFluidSync+" + type);
+    public static Type? Kind(string type) => Dll.GetType("GrabbySlappy." + type) ?? Homes.Select(t => t.GetNestedType(type, Any)).FirstOrDefault(t => t != null) ?? Dll.GetType("GrabbySlappy.SkinCloud+" + type) ?? Dll.GetType("GrabbySlappy.Rig+" + type) ?? Dll.GetType("GrabbySlappy.DpsSession+" + type) ?? Dll.GetType("GrabbySlappy.Arms+" + type) ?? Dll.GetType("GrabbySlappy.Companions+" + type) ?? Dll.GetType("GrabbySlappy.PropHands+" + type) ?? Dll.GetType("GrabbySlappy.Carrying+" + type) ?? Dll.GetType("GrabbySlappy.KeptFluidSync+" + type);
 
     /// <summary>...made without the game, with these fields.</summary>
     public static object New(string type, params (string Name, object? Value)[] fields) {
@@ -315,6 +336,7 @@ internal sealed class Headless {
         }
     }
 
+    public const string StopAll = "interactionStop.StopAll";
     public const string OwnHands = "handsOwn|holds.handsOwn.items|holds.handsOwn|hands";
 
     /// <summary>A pair's or an actor's two hands, kept in slots or directly on older builds.</summary>
@@ -331,6 +353,12 @@ internal sealed class Headless {
         if(to.IsEnum) return Enum.ToObject(to, value);
         if(to == typeof(nint)) return (nint)Convert.ToInt64(value);
         if(value is Pointer) return to.IsPointer ? value : View(value);
+        if(value is float weight && to.FullName == "GrabbySlappy.PhoneHolder") {
+            var holder = New("PhoneHolder");
+            var rise = Known(to, "Whole").GetValue(holder)!;
+            rise.GetType().GetMethod("To", Any)!.Invoke(rise, [weight]);
+            return holder;
+        }
         if(value is Array && to.FullName == "GrabbySlappy.Holds+Slots") {
             var slots = Activator.CreateInstance(to, true)!;
             Set(slots, "items", value);

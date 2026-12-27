@@ -85,6 +85,7 @@ internal static unsafe class Program {
         LooseGrips();
         DirectedGrips();
         PhoneArm();
+        PhonePutAway();
         ArmObstacles();
         NothingShared();
         GhostKeepsOff();
@@ -244,6 +245,15 @@ internal static unsafe class Program {
             MathF.Abs(low + .4f * MathF.Atan(.25f)) < .0001f && MathF.Abs(high - 31 * MathF.PI / 180) < .0001f &&
             MathF.Abs(stick - .4f * 1.15f * .25f * MathF.PI / 2) < .0001f, (low, high, stick));
 
+        // Two 25 cm bones put the elbow halfway along the reach, with 1 mm to spare at either end.
+        var shoulder = new Vector3(0, 1.5f, 0);
+        var elbow = shoulder + .25f * Vector3.UnitZ;
+        foreach(var (reach, along) in new[] { (0f, .002f), (.4f, .8f), (.7f, .998f) }) {
+            var fore = (Vector3)h.Call("StickForearm", shoulder, elbow, elbow + .25f * Vector3.UnitY, shoulder + reach * Vector3.UnitX, Vector3.UnitX, -Vector3.UnitY)!;
+            var expected = new Vector3(along, MathF.Sqrt(1 - along * along), 0);
+            Check($"stick forearm at {reach} m with the elbow down", Vector3.Distance(fore, expected) < .0001f, fore);
+        }
+
         int BoneAt(string name) => Array.FindIndex(rig, b => b.Name == name);
         var hips = model[0][BoneAt("j_kosi")].Translation;
         var grip = new Vector3(hips.X, hips.Y + .1f, hips.Z);
@@ -259,6 +269,46 @@ internal static unsafe class Program {
         var carried = (Vector3)h.Call("StickGripInCarry", people[0].Address, new Vector3(-.05f, 1.4f, .8f), 1f, MyPlace, MyTurn, new Vector3(2, 1, .5f), Vector3.UnitX)!;
         Check("the fist clears the carrier's torso before the head in the holder's space", Vector3.Distance(carried, new(-.05f, 1.65f, .8f)) < .0001f, carried);
         Rest();
+    }
+
+    private static void PhonePutAway() {
+        Begin(false);
+        Rest();
+        Headless.Kind("Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
+        h.Call("BoneUpdate");
+        h["lastDt"] = .1f;
+        var (me, other) = (people[0].Address, people[1].Address);
+        h.Put("phoneBodies.holders", me, .05f, other, 1f);
+        object Holder(nint who) => h.Call("phoneBodies.Want", who)!;
+        var swing = Headless.Field(Headless.Kind("PhoneHolder")!, "Swing")!;
+        swing.SetValue(Holder(me), .7f);
+        swing.SetValue(Holder(other), .4f);
+        (Vector3, Vector3, float) Stick(nint who, float reach) =>
+            ((Vector3, Vector3, float))h.Call("StickAtPace", Holder(who), Vector3.UnitX * reach, Vector3.UnitZ * reach, reach)!;
+        var touched = new HashSet<int>();
+        var upper = Array.FindIndex(rig, b => b.Name == "j_ude_a_l");
+        void Arm(bool stick) => h.Call("EaseArmSwitch", Holder(me), h.Call("HandBody", me), Pointer.Box(ghost, typeof(hkaPose*)), upper, stick, touched);
+        (float Head, float Back) Turn(nint who) => ((float, float))h.Call("PhoneLookShare", who, Holder(who))!;
+        Stick(me, .2f);
+        var theirs = Stick(other, .4f);
+        Arm(true);
+        Turn(me);
+        Turn(other);
+
+        h.Call("BoneUpdate");
+        h.Call("ApplyPhone", me, new List<nint>(), null);
+        h.Call("BoneUpdate");
+        Check("putting my phone away forgets only my elbow's swing", swing.GetValue(Holder(me)) == null && swing.GetValue(Holder(other)) is .4f);
+        Arm(false);
+        Check("taken out again by hand, the arm doesn't ease from the old stick", touched.Count == 0);
+        h["placedHands.tick60"] = false;
+        Check("between body updates only the stick still out keeps its grip",
+            Stick(me, .6f) == (Vector3.UnitX * .6f, Vector3.UnitZ * .6f, .6f) && Stick(other, .6f) == theirs);
+
+        h.Put("kissing.kissWeight", me, 1f, other, 1f);
+        var (fresh, kept) = (Turn(me), Turn(other));
+        Check("taking the phone out during a kiss leaves my head and back alone while theirs ease away",
+            fresh == (0f, 0f) && kept.Head is > 0 and < 1 && kept.Back == kept.Head, (fresh, kept));
     }
 
     /// <summary>The hand turns faster than 180 degrees a second while the wrist hardly moves.</summary>
@@ -777,10 +827,12 @@ internal static unsafe class Program {
 
     // ---- the skin round a hand
 
+    private delegate float FingerGap(in Ape.Posing.HandPatch patch, Vector3 at);
+
     /// <summary>The nearest skin found by its boxes is the nearest there is.</summary>
     private static void Skins() {
         var contact = Activator.CreateInstance(Headless.Kind("Contact")!, true)!;
-        var gap = contact.GetType().GetMethod("Gap")!.CreateDelegate<Func<Vector3, float>>(contact);
+        var prepare = contact.GetType().GetMethod("Patch")!.CreateDelegate<Func<Ape.Posing.HandPatch>>(contact);
         var skin = Patch(0, 0.02f, 0.06f);
         const float Trust = 0.04f;
         float Slow(Vector3 p) {
@@ -790,15 +842,27 @@ internal static unsafe class Program {
         }
         var random = new Random(4);
         var asked = Enumerable.Range(0, 2000).Select(_ => skin[random.Next(skin.Count)]).Select(s => s.At + new Vector3(random.NextSingle() - 0.5f, random.NextSingle() - 0.5f, random.NextSingle() - 0.5f) * 0.05f).ToList();
-        float Off() => asked.Max(p => MathF.Abs(gap(p) - Slow(p)));
+        float Off() {
+            var patch = prepare();
+            var worst = 0f;
+            foreach(var p in asked) worst = MathF.Max(worst, MathF.Abs(patch.Gap(p) - Slow(p)));
+            return worst;
+        }
         Fill(contact, Hold(0, "Skin"), skin);
         Check("a point's distance from the skin: by all of its points", Off() < 1e-4f, Off());
-        // (one point far off: too many boxes for the flat table, so by the keyed ones)
         Fill(contact, Hold(0, "Skin"), skin.Append((new Vector3(900, 900, 900), Vector3.UnitZ)));
         Check("...the same with a point miles away among them", Off() < 1e-4f, Off());
-        Check("nowhere near the skin: off it", gap(new Vector3(5, 5, 5)) > Trust);
+        Check("nowhere near the skin: off it", prepare().Gap(new Vector3(5, 5, 5)) > Trust);
         Fill(contact, Hold(0, "Skin"), []);
-        Check("no skin at all: off it", gap(skin[0].At) > Trust);
+        Check("no skin at all: off it", prepare().Gap(skin[0].At) > Trust);
+
+        var gap = contact.GetType().GetMethod("FingerGap")!.CreateDelegate<FingerGap>(contact);
+        var tip = new Vector3(0, 0, -.125f);
+        var clear = gap(prepare(), tip);
+        Fill(contact, Hold(0, "Skin"), [(tip + Vector3.UnitX * .06f, Vector3.UnitX)]);
+        var measured = gap(prepare(), tip);
+        Check("six centimetres to a skin point keeps its own rounding when a finger can't reach",
+            clear == Vector3.Distance(tip, tip - Vector3.UnitZ * .06f) && measured == .06f && measured != clear, (clear, measured));
     }
 
     /// <summary>What a hand touches is its own: not the other hand's, not the ghost's, not that of the hold before.</summary>
@@ -943,7 +1007,9 @@ internal static unsafe class Program {
         var set = Array.CreateInstance(Headless.Kind("HandHold")!, 2);
         set.SetValue(Shaft(0, "Penis", new(0.1f, 1, -0.2f), ("Stroking", true), ("StrokeSpeed", 60f), ("StrokeAmount", 0.5f)), 0);
         set.SetValue(Hold(1, "Butt"), 1);
-        var shared = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsClass).Select(f => f.GetValue(h.Plugin)).Append(h.Plugin).OfType<object>().ToHashSet(ReferenceEqualityComparer.Instance);
+        var shared = Headless.PluginType.GetFields(Headless.Any).Where(f => !f.IsStatic && f.FieldType.IsClass).Select(f => f.GetValue(h.Plugin)).Append(h.Plugin)
+            .Append(Headless.Field(Headless.Kind("HandPoser")!, "<spares>P")!.GetValue(h.Get("handPoser")))   // (lent for a moment and emptied: whose it was last says nothing)
+            .OfType<object>().ToHashSet(ReferenceEqualityComparer.Instance);
         string All(object of) { var said = new System.Text.StringBuilder(); Told(of, new(ReferenceEqualityComparer.Instance), shared, said, 0); return said.ToString(); }
         object?[] Statics(string of) => [.. Headless.Kind(of)!.GetFields(Headless.Any).Where(f => f.IsStatic && !f.IsLiteral).Select(f => f.GetValue(null))];
         string Bytes() => Convert.ToHexString(MemoryMarshal.AsBytes(Yours()));

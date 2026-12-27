@@ -105,7 +105,7 @@ internal static class Contract {
         }
         foreach(var list in new[] { "DpsPresetFields", "GposeOnlyFields" }) foreach(string name in Headless.SettingsFields(list)) Of(list, name);
         foreach(DictionaryEntry section in (IDictionary)Headless.Field(Headless.Dll.GetType("GrabbySlappy.DpsReset") ?? Headless.PluginType, "DpsSectionResets")!.GetValue(null)!) foreach(string name in (IEnumerable)section.Value!) Of($"DpsSectionResets[{section.Key}]", name);
-        foreach(FieldInfo f in (IEnumerable)Headless.Field(Headless.PluginType, "CountFields")!.GetValue(null)!) Of("CountFields", f.Name);
+        foreach(FieldInfo f in (IEnumerable)Headless.Field(Headless.Dll.GetType("GrabbySlappy.StatCounts") ?? Headless.PluginType, "CountFields")!.GetValue(null)!) Of("CountFields", f.Name);
         // (the keys: each a number of its own, to see which it goes by)
         var keys = Headless.SettingsType.GetFields().Where(f => !f.IsStatic && f.FieldType == typeof(int) && f.Name.EndsWith("Key")).ToArray();
         for(var i = 0; i < keys.Length; i++) keys[i].SetValue(h.Settings, 5000 + i);

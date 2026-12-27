@@ -66,7 +66,7 @@ internal static unsafe partial class Program {
             var off = part.Where(s => !were.TryGetValue(s.Name, out var was) || was.Length != s.Numbers.Length || was.Zip(s.Numbers).Any(p => !(Math.Abs(p.First - p.Second) < 2e-5))).Select(s => s.Name).ToList();
             Check(off.Count == 0, $"{part.Key}: the numbers it gave, {part.Count()} times", string.Join("; ", off.Take(5)));
         }
-        foreach(var e in h.Errors.Where(e => ToyError(e) && !e.Contains(OnPurpose))) Check(false, e[..Math.Min(e.Length, 1500)]);
+        foreach(var e in h.Errors.Where(e => ToyError(e) && e != madeToFail)) Check(false, e[..Math.Min(e.Length, 1500)]);
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
@@ -177,7 +177,7 @@ internal static unsafe partial class Program {
             Headless.New("StandIns+StandIn", ("Address", t.Who.Address), ("Stage", 2), ("FileChecked", true), ("DrawnAt", DateTime.UtcNow)) }).ToArray());
         Phase();
         Dress();
-        h.Put("measuredFrom", me, new object[] { h.Call("looks.Look", me, 0UL)!, 0f, true });   // (the made-up skin has no model files)
+        h.Put("measuredFrom", me, new object[] { h.Call("looks.Look", me, 0UL)!, 0f, true, 0u, 0UL });   // (the made-up skin has no model files)
     }
     private static void Phase() => Headless.Dll.GetType("GrabbySlappy.Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
 
@@ -426,27 +426,30 @@ internal static unsafe partial class Program {
     // ---- one that fails, and a skin that's gone
 
     private static void Fails() {
-        var places = Kept("<places>P")!;
-        var taken = places.GetType().GetProperty("Taken", Headless.Any)!;
-        var was = taken.GetValue(places);
+        const string Points = "<leashPoints>P";   // (of what's posed before the jiggle only the plug asks for them)
+        var was = Kept(Points)!;
+        var before = h.Errors.Count(ToyError);
         var (pose, clamps) = (Step("remote toys: pose"), Step("remote clamps"));
-        string Go() {
+        void Give(object? points) => Headless.Field(h.Get("toysOnBodies")!.GetType(), Points)!.SetValue(h.Get("toysOnBodies"), points);
+        string Go(object? points) {
             NextFrame();
             Buzzing(RunOf(.5f, (Vibe, Gear()), (Plug, Gear()), (Ring, Gear()), (Clamps, Gear())));
+            Give(points);
             pose();
+            Give(was);
             clamps();
             return string.Concat(toys.Select(t => t.Posed ? 'x' : '-'));
         }
         ((IDictionary)Kept(Shakes)!).Clear();
-        taken.SetValue(places, (Func<nint, int, bool>)((_, which) => which == 1 ? throw new InvalidOperationException(OnPurpose) : false));
-        var shown = Go();
+        var shown = Go(null);
         Check(shown == "x-xx" && ((IDictionary)Kept(Shakes)!).Contains(me), "a plug that fails: the others are posed, and felt", shown);
-        taken.SetValue(places, was);
-        shown = Go();
+        shown = Go(was);
         Check(shown == "x-xx", "...and it's left out for a while", shown);
-        Check(h.Errors.Where(e => e.Contains(OnPurpose)).ToArray() is [var one] && ToyError(one), "...said once");
+        var said = h.Errors.Where(ToyError).Skip(before).ToArray();
+        Check(said is [var one] && one.Contains("plug"), "...said once", string.Join("; ", said));
+        madeToFail = said.FirstOrDefault();
     }
-    private const string OnPurpose = "made to fail";
+    private static string? madeToFail;
 
     // Headless joins the log arguments with " | ". A source path in a stack trace can contain "toy" too.
     private static bool ToyError(string error) => error.Split(" | ").Any(arg => arg.Split('\n', 2)[0].Contains("toy"));

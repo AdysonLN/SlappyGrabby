@@ -864,7 +864,7 @@ internal sealed partial class DpsCommands(ActorSettings settings, DpsSession dps
 internal sealed partial class DpsFrame(Scene scene, ActorSettings settings, DpsSession dps, PosedDps posedDps, DpsCommands dpsCommands, Consents consents, DpsPick dpsPick,
     DpsBender dpsBender, OpenMouths openMouths, DpsRecording dpsRecording, Shafts shafts, BreastShape breastShape, Dictionary<string, RemotePlayer> remotes,
     DpsSession.People people, DpsSession.BodyOf body, DpsWindow window, DpsProfiles profiles, Func<bool> noFollowHere, DpsFrame.Others others) {
-    internal sealed record Others(Action<DpsLinks> BeforeGpose, Func<bool> PhoneUp);
+    internal sealed record Others(Action<DpsLinks> BeforeGpose, Phone Phone);
     private Settings config => settings.Yours();
 
     internal void UpdateDps() {
@@ -898,7 +898,7 @@ internal sealed partial class DpsFrame(Scene scene, ActorSettings settings, DpsS
         consents.CheckDpsRequests(mine, asking);
         dps.KeepHolds(occupied);
         if(asking.Length > 0) DrawDpsPrompt(asking, askingHole, askingBottom);
-        dpsCommands.UpdateDpsLiveAsks(others.PhoneUp());
+        dpsCommands.UpdateDpsLiveAsks(others.Phone.IsOut);
         var show = dpsPick.TakeMarkers(small);
         if(show != 0) dpsPick.DrawDpsMarkers(settings.SceneMode ? profiles.HoleActor : self.Address, show, settings.SceneMode ? settings.Editing : config);
     }

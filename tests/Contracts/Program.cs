@@ -75,6 +75,10 @@ internal static class Program {
         Gone.Run(Check);
         Unheld.Run(Check);
         Hover.Run(Check);
+        ReadAgain.Run(Check);
+        ReadFails.Run(Check);
+        ModelLocked.Run(Check);
+        ShaftKept.Run(Check);
         OwnActor.Run(Check);
         ActorsOwn.Run(Check);
         SettingsNames.Run(Here, source, false, Check);
@@ -96,14 +100,15 @@ internal static class Program {
     private static void Commands() {
         var h = Headless.Start();
         var wrong = new List<string>();
+        var tiles = h.TileCommands();
         foreach(var id in "hold carry tail kiss hug leash fight phone dangle balloon face signs props status".Split(' ')) {
             var words = id switch { "kiss" => "kiss target", "face" => "faces", _ => id };
-            if(!Equals(h.Call("settingsWindow.TileCommand", id), "/slappy " + words)) wrong.Add(id);
+            if(tiles.GetValueOrDefault(id) != "/slappy " + words) wrong.Add(id);
         }
         foreach(var bottom in new[] { false, true })
             foreach(var spot in "pussy butthole mouth lhand rhand tits".Split(' ')) {
                 var which = (int)h.Call("DpsWord|dpsCommands.DpsWord", spot)!;
-                if(which < 0 || !Equals(h.Call("settingsWindow.DpsCommandText", which, bottom), $"/slappy {(bottom ? "bot" : "top")} {spot}")) wrong.Add(spot);
+                if(which < 0 || !Equals(h.Call("DpsCommandText", which, bottom), $"/slappy {(bottom ? "bot" : "top")} {spot}")) wrong.Add(spot);
             }
         Check("the tiles show their commands, giving and receiving too", wrong, "so they do");
 

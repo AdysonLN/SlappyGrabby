@@ -1,3 +1,8 @@
+global using HandSeat = Ape.HandSeat;
+global using HandWay = Ape.HandWay;
+global using SurfaceMesh = Ape.SurfaceMesh;
+global using SurfaceSource = Ape.SurfaceSource;
+
 // What a class taken out of Plugin still uses of it, by name alone: its static members and the types in it. And what's used that way of the ones taken out.
 global using static GrabbySlappy.Plugin;
 global using static GrabbySlappy.Services;
@@ -13,6 +18,8 @@ global using static GrabbySlappy.DrawnModel;
 global using static GrabbySlappy.CopyLooks;
 global using static GrabbySlappy.LineUpBones;
 global using static GrabbySlappy.SkinLibrary;
+global using static GrabbySlappy.SkinPoints;
+global using static GrabbySlappy.SkinPicker;
 global using static GrabbySlappy.CreatureSkins;
 global using static GrabbySlappy.DroolMesh;
 global using static GrabbySlappy.SkinNow;
@@ -66,6 +73,7 @@ global using static GrabbySlappy.KeptOwners;
 global using static GrabbySlappy.KeptAnchors;
 global using static GrabbySlappy.CumFloors;
 global using static GrabbySlappy.Arms;
+global using static GrabbySlappy.Whereabouts;
 global using static GrabbySlappy.Sided;
 global using static GrabbySlappy.JsonNumbers;
 global using static GrabbySlappy.WarmList;
@@ -93,6 +101,7 @@ global using static GrabbySlappy.HonorificTitle;
 global using static GrabbySlappy.Jiggles;
 global using static GrabbySlappy.Reactions;
 global using static GrabbySlappy.PhoneButtons;
+global using static GrabbySlappy.PhoneModel;
 global using static GrabbySlappy.DuoRules;
 global using static GrabbySlappy.Toggles;
 global using static GrabbySlappy.WindowScale;

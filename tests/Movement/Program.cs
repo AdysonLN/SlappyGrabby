@@ -161,14 +161,14 @@ namespace GrabbySlappy.Tests {
             Headless.Answer("IClientState.IsLoggedIn", _ => false);
             var h = Headless.Start();
             h["LegacyWasOn"] = true;
-            foreach(var call in new[] { "StandardMovementTick", "walker.LegacyMovementOff", "walker.LegacyMovementBack" }) h.Call(call);
+            foreach(var call in new[] { "walker.LegacyMovementOff", "walker.LegacyMovementBack" }) h.Call(call);
             Check("built, nobody logged in: still written down", (bool)Headless.Field(Headless.SettingsType, "LegacyWasOn")!.GetValue(h.Settings)!);
         }
 
         /// <summary>All that needs it counts, whatever else is going on (it was two callers, each knowing some of it).</summary>
         private static void Reasons() {
             var h = Headless.Start();
-            string Now() => h.Call("get_StandardWhyNow")!.ToString()!;
+            string Now() => h.Call("following.StandardWhyNow", h.Get("phoneUp"), h.Call("fight.get_Active"))!.ToString()!;
             Check("built: no reason", Now() == "None", Now());
             h["phoneUp"] = true;
             Check("...the phone out", Now() == "Phone", Now());

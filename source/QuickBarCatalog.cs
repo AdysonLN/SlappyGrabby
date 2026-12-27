@@ -4,7 +4,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using SlappyProps;
-using QuickTile = (string Id, Dalamud.Interface.FontAwesomeIcon Icon, string Label, bool Lit, System.Action Do, string Tip);
+using QuickTile = GrabbySlappy.MainTiles.Tile;
 
 namespace GrabbySlappy;
 
@@ -13,9 +13,9 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private QuickSource[]? quickSources;
     private QuickSource[] QuickSources => quickSources ??= new[] {
-        QuickTiles("Together", FontAwesomeIcon.UserFriends, Look.Coral, Look.CoralLit, 0),
-        QuickTiles("Fun", FontAwesomeIcon.Gamepad, Look.Teal, Look.TealLit, 1),
-        QuickTiles("Character", FontAwesomeIcon.UserCircle, Look.Violet, Look.VioletLit, 2),
+        QuickTiles("Together", FontAwesomeIcon.UserFriends, Look.Coral, Look.CoralLit, quickTiles.Together),
+        QuickTiles("Fun", FontAwesomeIcon.Gamepad, Look.Teal, Look.TealLit, quickTiles.Fun),
+        QuickTiles("Character", FontAwesomeIcon.UserCircle, Look.Violet, Look.VioletLit, quickTiles.Character),
         new QuickSource("Props", FontAwesomeIcon.GlassMartiniAlt, Look.Violet, QuickProps, QuickPropFind),
         new QuickSource("Signs", FontAwesomeIcon.HandPaper, Look.Violet, QuickSigns, QuickSignFind),
         new QuickSource("Faces", FontAwesomeIcon.Smile, Look.Violet, QuickFaces, QuickFaceFind),
@@ -44,7 +44,7 @@ public sealed partial class Plugin {
     // ---------------------------------------------------------------- how things are (what costs something to ask: ten times a second)
 
     private double quickSeenAt = double.NegativeInfinity;
-    private QuickTile[][] quickTiles = Array.Empty<QuickTile[]>();
+    private readonly MainTiles quickTiles;
     private readonly bool[] quickDpsLit = new bool[DpsNames.Length * 2], quickDpsAsked = new bool[DpsNames.Length * 2];
     private bool quickHandFree;
 
@@ -52,7 +52,7 @@ public sealed partial class Plugin {
         var now = ImGui.GetTime();
         if(now - quickSeenAt < .1) return;
         quickSeenAt = now;
-        quickTiles = new[] { MainTiles.TogetherTiles(this), MainTiles.FunTiles(this), MainTiles.CharacterTiles(this) };
+        quickTiles.Refresh();
         quickHandFree = SelfActor() is { } me && QuickFreeHand(me.Address) >= 0;
         for(var i = 0; i < quickDpsLit.Length; i++) quickDpsLit[i] = config.DpsOn && (i % 2 == 1 ? dps.ReceivingIn(i / 2) : dps.GivingIn(i / 2));
         // (asked, and not on yet: a click now takes it back)
@@ -68,17 +68,17 @@ public sealed partial class Plugin {
 
     // ---------------------------------------------------------------- the main window's buttons
 
-    private QuickSource QuickTiles(string name, FontAwesomeIcon icon, Vector4 accent, Vector4 fill, int row) {
+    private QuickSource QuickTiles(string name, FontAwesomeIcon icon, Vector4 accent, Vector4 fill, IReadOnlyList<QuickTile> row) {
         return new QuickSource(name, icon, accent, All, id => QuickRest(id, "main:") is { } tile && Seen(tile) is { } t ? Make(t) : null);
 
         IEnumerable<QuickAction> All() {
             QuickLook();
-            foreach(var t in quickTiles[row]) yield return Make(t);
+            foreach(var t in row) yield return Make(t);
         }
 
         QuickTile? Seen(string id) {
             QuickLook();
-            foreach(var t in quickTiles[row]) if(t.Id == id) return t;
+            for(var i = 0; i < row.Count; i++) if(row[i].Id == id) return row[i];
             return null;
         }
 
@@ -87,14 +87,14 @@ public sealed partial class Plugin {
             return new QuickAction("main:" + id, tile.Label, tile.Icon, accent, fill, () => {
                 if(!mainConfig.Enabled) return QuickOff;
                 if(Seen(id) is not { } t) return new(QuickState.Unavailable);
-                var (waiting, missing) = MainTiles.TileNow(this, id, t.Lit);
+                var (waiting, missing) = t.Now();
                 return new(waiting ? QuickState.Waiting : t.Lit ? QuickState.On : missing ? QuickState.NeedsTarget : QuickState.Idle);
             }, () => {
                 if(Seen(id) is not { } t) return;
                 QuickLookAgain();
                 t.Do();
-            }) { Tip = tile.Tip, Key = () => MainTiles.TileKeyCombo(this, id), OnTarget = MainTiles.TileOnTarget(id),
-                Other = id == "phone" ? phoneSnap.Take : null, OtherName = id == "phone" ? () => phoneUp && !phoneSnap.Taking ? "Take photo" : null : null };
+            }) { Tip = tile.Tip, Key = () => tile.Combo(config), OnTarget = tile.OnTarget,
+                Other = id == "phone" ? phoneSnap.Take : null, OtherName = id == "phone" ? () => phone.IsOut && !phoneSnap.Taking ? "Take photo" : null : null };
         }
     }
 
@@ -175,7 +175,7 @@ public sealed partial class Plugin {
         else if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
         else if(QuickFreeHand(me.Address) is var hand and >= 0) {
             // (out of a pack, if there's a hand for one - not one that's holding someone)
-            if(type != "rp_cigarette" || HandBusy(1 - hand) || !propDoings.RpTakeOne(me.Address, hand)) propDoings.Equip(me.Address, hand, type, 1f);
+            if(type != "rp_cigarette" || holds.HandBusy(1 - hand) || !propDoings.RpTakeOne(me.Address, hand)) propDoings.Equip(me.Address, hand, type, 1f);
         } else propDoings.Say("Both hands are full.");
         // (their window's likely shut: said where it's seen)
         if(propDoings.Said.Length > 0) Say("[Slappy & Grabby] " + propDoings.Said);
@@ -257,16 +257,16 @@ public sealed partial class Plugin {
     private QuickAction QuickSign(Gesture kind) =>
         new("sign:" + kind, GestureNames[(int)kind], SignIcon(kind), Look.Violet, Look.VioletLit, () => {
             if(!mainConfig.Enabled) return QuickOff;
-            if(phoneUp && !PhoneGesture(kind)) return new(QuickState.Unavailable, "It takes both hands - put the phone away first.");
+            if(phone.IsOut && !PhoneGesture(kind)) return new(QuickState.Unavailable, "It takes both hands - put the phone away first.");
             return new(QuickSignUp == kind ? QuickState.On : QuickState.Idle);
         }, () => QuickSignPress(kind)) { PressName = () => QuickSignUp == kind ? "Lower hands" : "Make the sign" };
 
     // (the phone out: its free hand's)
-    private Gesture QuickSignUp => (phoneUp ? phoneFaces.Sign : signSelection.Mine).Kind;
+    private Gesture QuickSignUp => (phone.IsOut ? phoneFaces.Sign : signSelection.Mine).Kind;
 
     private void QuickSignPress(Gesture kind) {
         var next = QuickSignUp == kind ? Gesture.None : kind;
-        if(phoneUp) { phoneFaces.Pick(next); return; }
+        if(phone.IsOut) { phoneFaces.Pick(next); return; }
         pairEmotes.Stop();
         if(next != Gesture.Point) signs.CancelPointPick();
         // (moved by hand: kept from one sign to another of its sort, as in their window)
@@ -296,7 +296,7 @@ public sealed partial class Plugin {
     }
 
     // (one of the game's own faces held for the phone: that's what's seen, not yours)
-    private bool QuickFaceHidden => phoneUp && heldFaces.Mine != 0;
+    private bool QuickFaceHidden => phone.IsOut && heldFaces.Mine != 0;
 
     private QuickAction QuickFace(int id, IdleLook look) {
         // (a favourite with the same expression in it: that's what's on, not this)
@@ -305,7 +305,7 @@ public sealed partial class Plugin {
             () => !mainConfig.Enabled ? QuickOff : new(Worn() ? QuickState.On : QuickState.Idle),
             () => {
                 // (combined with another mouth: that goes too, or taking it off would leave half a face)
-                if(Worn()) { if(!phoneUp) mainConfig.IdleFaceMouth = 0; QuickWear(new(0)); }
+                if(Worn()) { if(!phone.IsOut) mainConfig.IdleFaceMouth = 0; QuickWear(new(0)); }
                 else QuickWear(new(id));
             }) { PressName = () => Worn() ? "Take off" : "Wear" };
     }
@@ -326,7 +326,7 @@ public sealed partial class Plugin {
     }
 
     private void QuickWear(FacePick pick) {
-        if(phoneUp) { phoneFaces.Wear(pick); return; }
+        if(phone.IsOut) { phoneFaces.Wear(pick); return; }
         wornFace.Wear(pick);
         Save();
     }
@@ -346,7 +346,7 @@ public sealed partial class Plugin {
 
     // (the same as /slappy top and bot: who's asked, and what's allowed, is all theirs. A mouth or a hand: in front, as with those)
     private QuickAction QuickDpsSpot(int which, bool bottom) =>
-        new($"dps:{(bottom ? "bot" : "top")}:{which}", (bottom ? "Bottom: " : "Top: ") + MainTiles.Spot(which).Name,
+        new($"dps:{(bottom ? "bot" : "top")}:{which}", (bottom ? "Bottom: " : "Top: ") + DpsButtons.SpotAt(which).Name,
             bottom ? FontAwesomeIcon.ArrowDown : FontAwesomeIcon.ArrowUp,
             Look.Amber, bottom ? Look.DpsPinkLit : Look.AmberLit, () => {
                 if(!mainConfig.Enabled) return QuickOff;
@@ -358,5 +358,5 @@ public sealed partial class Plugin {
                 if(quickDpsAsked[which * 2 + (bottom ? 1 : 0)]) return new(QuickState.Waiting);
                 // (a hand: on yourself, with nobody targeted)
                 return new(Targets.Target == null && !DpsLink.Hand(which) ? QuickState.NeedsTarget : QuickState.Idle);
-            }, () => { QuickLookAgain(); dpsCommands.DpsCommand(which, bottom); }) { Letter = MainTiles.Spot(which).Letter, PressName = () => bottom ? "Receive" : "Give", OnTarget = true };
+            }, () => { QuickLookAgain(); dpsCommands.DpsCommand(which, bottom); }) { Letter = DpsButtons.SpotAt(which).Letter, PressName = () => bottom ? "Receive" : "Give", OnTarget = true };
 }

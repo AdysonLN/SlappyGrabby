@@ -63,10 +63,14 @@ internal sealed class WornLooks {
     internal sealed record Prepared(Ape.OutfitInput Input, ModPaths Paths, Ape.OutfitAnswer Measures);
 
     // Only the same draw can take a reading begun before. Even a change back gets a fresh turn.
-    internal sealed class Generation(ulong signature, long turn, long since) {
+    internal sealed class Generation(ulong signature, long turn, long since, int retries = 0) {
+        internal const long RestMs = 15_000;   // (a reading that threw does it again: nothing's begun for that draw this long)
+        internal const long RetryMs = 4_000;   // (a model's file is there but couldn't be opened: somebody writes it, say. Looked at again after this long)
+        internal const int MostRetries = 3;    // (...this many times. Then it's broken)
         private Files? revisions;
         private volatile bool replaced;
         private string? failure;
+        private long? failedAt, ghostFailedAt, retryAt;
         internal Prepared? Copy { get; private set; }
         internal Ape.OutfitVersion Version { get; private set; } = new(signature, 0);
         internal string Worn { get; private set; } = signature == 0 ? string.Empty : $"{signature:x}/{turn}";
@@ -80,7 +84,17 @@ internal sealed class WornLooks {
         internal bool Settled(long now) => now - since >= 100;   // (as in Crowd: a redraw loads one piece at a time)
 
         internal void DropMeasures() { Copy = null; failure = null; }
-        internal void Failed(string reason) => failure = reason;
+        internal void Failed(string reason, long now) => (failure, failedAt) = (reason, now);
+        internal void GhostFailed(long now) => ghostFailedAt = now;
+        internal bool Rests(long now, bool ghost = false) => now - (ghost ? ghostFailedAt : failedAt) < RestMs;
+
+        /// <summary>Read without a model whose file is there: in use as it is, till the same draw is read again.</summary>
+        internal void Incomplete(long now) { if(retries < MostRetries) retryAt ??= now + RetryMs; }
+        internal Generation? Retry(long now, long turn) {
+            if(!(now >= retryAt)) return null;
+            Invalidate();
+            return new(signature, turn, now, retries + 1);
+        }
 
         internal Ape.OutfitAnswer Answer(Ape.Outfit? skin, bool hits) {
             if(Changed) return Ape.OutfitAnswer.Pending;
@@ -108,6 +122,7 @@ internal sealed class WornLooks {
             }
             Copy = copy;
             failure = null;
+            failedAt = null;
             return true;
         }
     }
@@ -147,7 +162,8 @@ internal sealed class WornLooks {
         left--;
         Generation draw;
         if(Seen(who, out var last) && last.Draw.Matches(signature)) {
-            draw = last.Draw;
+            draw = last.Draw.Retry(now(), next + 1) ?? last.Draw;
+            if(draw != last.Draw) next++;
             draw.Check();
         } else draw = new(signature, ++next, now());
         ByAddress.MakeRoom(known, 256, who);

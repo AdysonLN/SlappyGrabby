@@ -12,10 +12,10 @@ internal sealed unsafe partial class HandPoser {
     internal unsafe bool UpperBodyFree(nint actor, Body body, PoseView pose, int side) {
         var mine = SelfActor()?.Address == actor;
         var remote = mine ? null : old.RemoteFor(actor);
-        if(!(mine ? config.GrabTwist : remote?.Grabs.GrabTwist ?? true) || !old.PhoneHipsFree(actor)) return false;
-        if((mine ? old.FightActive || old.phoneUp : remote?.Fight.In == true || remote?.Phone.PhoneUp == true) || old.phoneWeight.ContainsKey(actor)) return false;
+        if(!(mine ? config.GrabTwist : remote?.Grabs.GrabTwist ?? true) || !phoneBodies.PhoneHipsFree(actor)) return false;
+        if((mine ? old.FightActive || phone.IsOut : remote?.Fight.In == true || remote?.Phone.PhoneUp == true) || phoneBodies.InPhonePose(actor)) return false;
         var back = BoneIndex(body, pose, TwistJoints[0]);
-        if(back < 0 || scene.Posed.Has(actor, back) || old.Lowered(actor, back)) return false;
+        if(back < 0 || scene.Posed.Has(actor, back) || Lowered(actor, back)) return false;
         var other = SideName[1 - side];
         return !scene.Posed.Has(actor, BoneIndex(body, pose, $"j_te_{other}")) && !scene.Posed.Has(actor, BoneIndex(body, pose, $"j_ude_b_{other}"));
     }

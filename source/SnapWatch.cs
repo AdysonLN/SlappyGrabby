@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Types;
 
@@ -8,8 +7,7 @@ namespace GrabbySlappy;
 internal sealed record WatchPeople(Func<IGameObject?> SelfActor, Func<nint, Someone> Who, Func<nint, string> NameOf);
 
 // (what actually posed somebody, including the easing out after a kiss or a carry has ended)
-internal sealed record WatchPoses(Func<nint, float?> KissWeight, Func<LeashArms> Leash,
-    IReadOnlyDictionary<nint, float> Phone);
+internal sealed record WatchPoses(Func<nint, float?> KissWeight, Func<LeashArms> Leash, Func<nint, bool> Phone);
 
 // Debug only (logging on): your head and hands watched as the bone update leaves them - a jump in a single frame,
 // far more than the frames round it moved, is logged with what the kiss, the crouch and the hands were doing then.

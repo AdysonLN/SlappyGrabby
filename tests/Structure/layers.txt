@@ -30,6 +30,7 @@
   GameHook
   GameHooks
   GatedLog
+  HandSpares
   HandStroke
   HolePreset
   HonorificStat
@@ -98,14 +99,14 @@
   SyncPair
   TipSettings
   ToyRoute
+  Turns
   UndressPiece
   WarmList
   WhenLogging
+  Whereabouts
   WrittenFiles
   ZoneDef
   ZoneKind
-1 Base, not yet:
-  LessGarbage.cs
 2 Scene:
   Carries
   CarryFit
@@ -128,6 +129,7 @@
   ArmJoints
   ArmNeeds
   Arms
+  ArmsHeldBack
   AudioSessions
   Body
   BodyKind
@@ -168,7 +170,6 @@
   HandPreviewMeshes
   HandPreviewRequest
   HandPreviewResult
-  HandSeat
   HiddenHead
   IOverlayFrame
   KeptSkin
@@ -223,6 +224,8 @@
   SkinLibrary
   SkinMoves
   SkinNow
+  SkinPicker
+  SkinPoints
   SkinRaces
   SkinVertex
   SkinWorld
@@ -241,9 +244,7 @@
   StandInBones
   StandInFrame
   SurfaceHit
-  SurfaceMesh
   SurfaceSeen
-  SurfaceSource
   SurfaceWish
   TailFit
   TailFits
@@ -254,11 +255,6 @@
   WornLooks
   Written
   WrittenOn
-3 Body, not yet:
-  JointLimits.cs
-  SkinPoints.cs
-  SkinSurfaceGame.cs
-  SkinTrack.cs
 4 Features:
   Access
   Acting
@@ -325,6 +321,7 @@
   CumStrand
   CumStyle
   Dangles
+  Doings
   DpsActors
   DpsBender
   DpsFingers
@@ -351,8 +348,10 @@
   Drool
   DroolPicking
   DuoGoal
+  DuoKind
   DuoPose
   DuoRules
+  DuoStage
   DuoState
   Ears
   EarsDll
@@ -378,6 +377,7 @@
   FacePoseExport
   FacePoses
   FacePreview
+  FaceReasons
   FaceRecorder
   FaceRegion
   Faces
@@ -439,8 +439,6 @@
   HandSet
   HandSolve
   HandSpot
-  HandWay
-  HandWayChoice
   HeadWatch
   HeartArt
   HeldFaces
@@ -462,6 +460,7 @@
   IdleFaces
   IdleLids
   IdlePose
+  IdleWearers
   IPropConsent
   Jets
   Jiggles
@@ -565,19 +564,26 @@
   PassedOutBubble
   PatHands
   PenisModes
+  Phone
   PhoneArmSolver
+  PhoneBodies
   PhoneCamera
   PhoneCrowd
   PhoneCaption
   PhoneCollision
+  PhoneControls
   PhoneFaces
   PhoneFlipCamera
   PhoneGlide
   PhoneHeadSolver
+  PhoneHolder
   PhoneLight
+  PhoneModel
   PhoneMouse
+  PhonePoser
   PhoneSaid
   PhoneShape
+  PhoneShot
   PhoneSnap
   PhotoKey
   PlacedHand
@@ -707,8 +713,9 @@
   SignTables
   SignText
   SkeletonFinder
+  SkinDots
+  SkinLanding
   SkinSpotPicker
-  SlapArm
   SlapBack
   SlapImpacts
   SlapKind
@@ -730,6 +737,7 @@
   StandingBody
   StandInLooks
   StandIns
+  StatCounts
   StatTitle
   StrandPoint
   StrapWay
@@ -737,6 +745,7 @@
   Strings
   StrokeFollow
   StrokeSettings
+  SupportSessions
   SurfaceLook
   SurfaceSpots
   Sweeps
@@ -773,14 +782,12 @@
   ToyLink
   ToyMaths
   ToyMixer
-  ToyPlaces
   ToyPosing
   ToyRemote
   ToyRun
   ToySent
   ToysOnBodies
   ToySource
-  ToyStands
   ToyStroke
   Tube
   Tumble
@@ -805,33 +812,15 @@
   WornIdle
 4 Features, not yet:
   ArmAnswers.cs
-  Doings.cs
-  FaceFacts.cs
   Forward/Names.cs
   Forward/Perf.cs
   Forward/PropModels.cs
-  IdleFace.cs
-  Interaction.cs
   LeadSwap.cs
-  LeadWalk.cs
   LeashSkins.cs
-  PairEmotes.cs
   PartialUndress.cs
-  Phone.cs
-  PhoneBack.cs
-  PhoneCarry.cs
-  PhoneCrouch.cs
-  PhoneFraming.cs
-  PhoneGrip.cs
-  PhoneHands.cs
-  PhoneMotion.cs
-  PhoneStick.cs
-  PhoneToolbar.cs
-  PhoneTurn.cs
   PropBubble.cs
   PropDoings.cs
   PropsMade.cs
-  RemoteToy.cs
   RpAtTheBar.cs
   RpBallGame.cs
   RpBallHold.cs
@@ -845,13 +834,11 @@
   RpThrow.cs
   RpTossing.cs
   RpTumble.cs
-  SelfieStick.cs
   SurfaceHands.cs
-  WalkWithPair.cs
-  Watchers.cs
 5 Edges:
   ActorsPanel
   ArmSync
+  BodyCommands
   BodyView
   CageWindow
   CharacterListWindow
@@ -862,6 +849,7 @@
   Consents
   CrowdList
   DangleWindow
+  DpsButtons
   DpsCommands
   DpsConfigWindow
   DpsDevFluids
@@ -869,6 +857,7 @@
   DpsDropdowns
   DpsFrame
   DpsPages
+  DpsPanel
   DpsPick
   DpsPosePage
   DpsPresets
@@ -892,12 +881,16 @@
   HolePresets
   HoleSeeThrough
   HonorificPage
+  IdleFaceWindow
+  Interaction
+  InteractionStop
   Ipc
   IpcFields
   IpcSettingsChanges
   JiggleSync
   KissControls
   KnownCodes
+  NamedCommands
   NearbyPairs
   NoteStyle
   OnlineCount
@@ -912,7 +905,9 @@
   PerfWindowView
   PhoneButtons
   PhonePoseBar
+  PhoneToolbar
   PickList
+  KeyBindings
   KeyConditions
   PropOffers
   PropWords
@@ -920,11 +915,15 @@
   LeashCommands
   LeashMouse
   Look
+  MainPanel
+  MainTiles
   PluginTip
   RemoteToyWindow
+  RightNow
   ServerInfoBar
   ServerLink
   SettingsConnection
+  SettingsWindow
   ShaftTipPick
   SharpFonts
   SignHandles
@@ -961,7 +960,6 @@
   Commands.cs
   DevWindow.cs
   IntroWindow.cs
-  PhoneBarParts.cs
   QuickBar.cs
   QuickBarCatalog.cs
   QuickBarTypes.cs
@@ -969,7 +967,6 @@
   RemoteHands.cs
   RpMake.cs
   RpWindow.cs
-  SettingsWindow.cs
   StatsWindow.cs
   TuningWindow.cs
 6 Plugin:
@@ -1013,7 +1010,6 @@ plain data, read once from a file or a model and then only asked:
   PoseFile
   PropRig
   SkinVertex
-  SurfaceSource
   ZoneDef
 plain data, what is known of a skeleton, a body or a skin (docs/refactor/architecture.md, rule 15):
   Body
@@ -1067,9 +1063,13 @@ plain data, handed from one to another:
   PartialLookup
   PeerInfo
   PerfGraphics
+  PhoneHolder
   RemoteToySide
   Press
   ShotPiece
+  SkinCloud.PickState
+  SkinCloud.SurfaceLanding
+  SkinCloud.SurfacePick
   StrandPoint
   StrapWay
   ToyHeld

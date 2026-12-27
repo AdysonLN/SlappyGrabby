@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using static GrabbySlappy.HoldPoses;
 
 namespace GrabbySlappy;
@@ -48,17 +49,7 @@ internal sealed partial class HandInHand {
         meet += forward * 0.184f * arm;
         // further apart: the arms reach out to each other (the meeting spot moves up and between them, as little as
         // it takes for both to reach it); only past both arms' full length together does it come apart
-        float reachA = armA * 0.96f, reachB = armB * 0.96f;
-        var between = shoulderB - shoulderA;
-        if(between.Length() >= reachA + reachB) meet = shoulderA + between * (reachA / (reachA + reachB));
-        else
-            for(var i = 0; i < 12; i++) {
-                var fromA = meet - shoulderA;
-                if(fromA.Length() > reachA) meet = shoulderA + fromA * (reachA / fromA.Length());
-                var fromB = meet - shoulderB;
-                if(fromB.Length() > reachB) meet = shoulderB + fromB * (reachB / fromB.Length());
-                if(Vector3.Distance(meet, shoulderA) <= reachA * 1.001f && Vector3.Distance(meet, shoulderB) <= reachB * 1.001f) break;
-            }
+        meet = BodyReach.SharedPoint(meet, shoulderA, armA * MeetReach, shoulderB, armB * MeetReach, ordered: false);
         Vector3 Pair(float px, float py, float pz) => x * px + Vector3.UnitY * py - forward * pz;
         if(lead) {
             palm = meet + Pair(-0.0125f, -0.0067f, 0.044f) * arm;
@@ -88,13 +79,7 @@ internal sealed partial class HandInHand {
         // (shared by arm length: the longer arm reaches further)
         var meet = myShoulder + (otherShoulder - myShoulder) * (myArm / (myArm + otherArm));
         meet.Y = ((myShoulder.Y - 0.8f * myArm) + (otherShoulder.Y - 0.8f * otherArm)) / 2;
-        float reachA = myArm * 0.96f, reachB = otherArm * 0.96f;
-        for(var i = 0; i < 12; i++) {
-            var fromA = meet - myShoulder;
-            if(fromA.Length() > reachA) meet = myShoulder + fromA * (reachA / fromA.Length());
-            var fromB = meet - otherShoulder;
-            if(fromB.Length() > reachB) meet = otherShoulder + fromB * (reachB / fromB.Length());
-        }
+        meet = BodyReach.SharedPoint(meet, myShoulder, myArm * MeetReach, otherShoulder, otherArm * MeetReach, ordered: true);
         // out: away from the middle between you, on this hand's side
         Root(me, out var myCentre, out _, out _);
         var outward = meet - myCentre;
@@ -264,8 +249,49 @@ internal sealed partial class Holds {
     internal View<nint, Slots> Partners => new(partners);
     internal void ClearPartners() => partners.Clear();
     internal void ForgetPartner(nint who) => partners.Remove(who);
-    internal void RetargetPartner(nint from, nint to) {
+
+    /// <summary>Your hand (not letting go) holding this one's hand: which of yours, and which of theirs.</summary>
+    internal bool HeldByMe(nint actor, out int side, out int zone) {
+        foreach(var h in ActingNow.Hands)
+            if(h is { Releasing: false } && h.Actor == actor && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand) { side = h.Side; zone = h.Zone; return true; }
+        side = zone = -1;
+        return false;
+    }
+
+    /// <summary>A pair's hand is on this one, or it's a pair with a hand on somebody.</summary>
+    internal bool ByPair(nint actor) {
+        foreach(var remote in pairs)
+            foreach(var hold in remote.Hands)
+                if(hold != null && (hold.Actor == actor || remote.Owner == actor)) return true;
+        return false;
+    }
+
+    /// <summary>Hands on one character moved onto another (the NPC and its copy): the spot found again on the new one.</summary>
+    internal void Retarget(nint from, nint to) {
+        foreach(var h in ActingNow.Hands)
+            if(h != null && h.Actor == from) {
+                h.Actor = to;
+                h.Spot.ClickedVertex = -1;
+                h.Spot.ClickedCloud = null;
+                h.Spot.ClickedHit = default;
+                h.Spot.SurfMesh = null;
+                h.Spot.SurfCloud = null;
+                h.Spot.SurfNear = null;
+                h.Spot.Anchor = h.Spot.Near = null;
+                h.Spot.AnchorCloud = null;
+                h.Spot.AnchorSign = h.Spot.NearSign = null;
+                h.Spot.Preset = null;
+                h.Spot.PresetVertex = -2;
+                (h.Spot.Way, h.Spot.RoundWayWas) = (default, default);
+            }
         if(partners.Remove(from, out var set)) partners[to] = set;
+    }
+
+    /// <summary>A copy that's gone: no hand of yours is on it any more, nor its own in yours.</summary>
+    internal void DropCopy(nint copy) {
+        var hands = ActingNow.Hands;
+        for(var i = 0; i < hands.Length; i++) if(hands[i]?.Actor == copy) hands.Drop(i);
+        ForgetPartner(copy);
     }
 
     /// <summary>Each hand being held (by your hand or a pair's) gets its arm moved to meet the one holding it; it lets

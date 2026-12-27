@@ -44,6 +44,10 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
     private bool catchingUp;
     private readonly CammyFreeCam cammyFreeCam = new(() => clock.Elapsed.TotalSeconds);
 
+    /// <summary>All there is just now that needs standard movement.</summary>
+    internal StandardWhy StandardWhyNow(bool phoneUp, bool fighting) =>
+        (Active ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (phoneUp ? StandardWhy.Phone : 0) | (fighting ? StandardWhy.Fight : 0);
+
     private bool VanillaFollowOn => config.VanillaFollow && input.IsDev();
     private bool statOnLeash, statHoldingHand;
     private DateTime notWalkedSince;       // (on a leash or carried, but you can't be walked: since when)
@@ -186,7 +190,7 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         if(config.LeadByHand && Objects.LocalPlayer is { } tailHolder)
             foreach(var h in hands)
                 if(leading.TailLeadHold(h, tailHolder.Address) && people.IsPlayer(h!.Actor) && (!people.IsPair(h.Actor) || people.WalkAgreedWith(h.Actor))) leashing = true;
-        // (carrying someone: slow-walking too - and on standard movement, like the one being led: StandardWhyNow; Carry.cs)
+        // (carrying someone: slow-walking too - and on standard movement, like the one being led: StandardWhyNow, Carry.cs)
         var carryingSomeone = carrying.CarryingNow;
         return (holdingHand || leashing || carryingSomeone) && config.WalkWhenHolding;
     }
@@ -528,15 +532,6 @@ internal sealed partial class Leading {
             l.Facing = MathF.Abs(turn) > 2.5f ? face : WrapPi(l.Facing + turn * (1 - MathF.Exp(-dt * 12)));
         }
     }
-}
-
-public sealed partial class Plugin {
-    /// <summary>All there is just now that needs standard movement.</summary>
-    private StandardWhy StandardWhyNow =>
-        (following.Active ? StandardWhy.Following : 0) | (carrying.CarryingNow ? StandardWhy.Carrying : 0) | (phoneUp ? StandardWhy.Phone : 0) | (fight.Active ? StandardWhy.Fight : 0);
-
-    private void StandardMovementTick() => walker.StandardMovementTick(StandardWhyNow);
-    private bool LeashPlaceNowOn => config.LeashPlaceNow && IsDev();
 }
 
 internal sealed partial class WalkSync(Following following, Leading leading, Leading.People people, LedAnimation ledAnimation,

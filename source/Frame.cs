@@ -120,6 +120,7 @@ public sealed partial class Plugin {
         Action<string, Exception> say = (line, ex) => Log.Error(ex, $"Slappy & Grabby: {new OurText(line)}.");
         FrameSteps List(CrashNote.Phase phase, bool rests, params FrameSteps.Step[] steps) => new(phase, rests, clear, phase == CrashNote.Phase.Ui ? drawn : timed, say, null, steps);
         var held = new HeldStandIns();   // (whose leash, phone or stick is in a hand this frame)
+        var doings = new Doings(scene, names, holds, phone, fight, hugging, toybox, remotes.Values, ownActors);
         return new FrameLists(
             // (before the game's own update)
             Tick: List(CrashNote.Phase.Tick, false,
@@ -155,7 +156,7 @@ public sealed partial class Plugin {
                 new("tipsy", standing.PoseBeforeHands),
                 new("passed out bodies", passedOut.Pose),
                 new("trace: crouch-first", () => headWatch.Trace("crouch-first")),
-                new("free elbows", () => grabbing.SwingFreeElbows(ownActors.HandsShown, grabOverlayUp)),   // (before the hands: whatever poses an arm starts from it - FreeElbow.cs)
+                new("free elbows", () => grabbing.SwingFreeElbows(ownActors.HandsShown, interaction.OverlayUp)),   // (before the hands: whatever poses an arm starts from it - FreeElbow.cs)
                 // (the test toy in your hands: placed first - the hands hold it where it is this frame)
                 new("dps prop in hand", () => { if(testToy.InHands) testToy.Apply(); }),
                 // (before the hands: a hand on a soft shaft holds it where it hangs)
@@ -172,17 +173,16 @@ public sealed partial class Plugin {
                     held.Begin();
                     strokeFollow.Clear();
                     liveHands.ForgetWaiting();
-                    handsWithPhone.Clear();
-                    handsAfterPhones.Clear();
+                    phonePoser.ForgetPhoneHands();
                     handFrame.ClearPosed();
                 }),
                 new("pose record", () => PoseRecorder.Now?.Before()),
                 new(HandsStep, liveHands.ApplyHands),
                 new("trace: hands", () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }),
                 new("leash", () => leashRopes.ApplyLeashes(held, leashes.CrotchPicked)),
-                new("phones", () => ApplyPhones(held)),
-                new("crowd", () => crowdLooks.Apply(phoneUp)),
-                new("hands after phones", HandsAfterPhones),
+                new("phones", () => phonePoser.ApplyPhones(held)),
+                new("crowd", () => crowdLooks.Apply(phone.IsOut)),
+                new("hands after phones", phonePoser.HandsAfterPhones),
                 new("signs", signs.ApplySigns),                    // (after the phones: face contacts need the final head turn toward the lens)
                 new("stand-ins unheld", () => standIns.HideUnheld(held)),
                 new("fight: pose", fight.ApplyFight),
@@ -193,7 +193,7 @@ public sealed partial class Plugin {
                 new("kiss: pose", ApplyKiss),
                 new("trace: kiss", () => { jitterWatch.LegTrace("kiss"); headWatch.Trace("pet"); }),
                 new("dangle", () => dangles.ApplyDangle(false, config, balloons)),
-                new("limits", ApplyJointLimits),
+                new("limits", armsHeldBack.Apply),
                 new("tipsy late", standing.PoseLate),
                 new("trace: dangle+limits", () => headWatch.Trace("dangle+limits")),
                 new("dps: pose", dpsBender.Apply),
@@ -201,7 +201,7 @@ public sealed partial class Plugin {
                 new("remote toys: pose", () => { using var read = toyRemote.ReadRuns(buzzingOnly: true); toysOnBodies.PoseToys(read.Runs, toyPosing.WandOn, clock.Elapsed.TotalSeconds); }),
                 new("toybox: pose", toybox.PoseHeld),
                 new("rp props: pose", propsFrame.Pose),
-                new("free elbows seen", () => grabbing.SeeFreeElbows(ownActors.HandsShown, grabOverlayUp)),
+                new("free elbows seen", () => grabbing.SeeFreeElbows(ownActors.HandsShown, interaction.OverlayUp)),
                 new("trace: dps", () => headWatch.Trace("dps")),
                 new("belly", ApplyBellyFill),
                 new("jiggle", () => {
@@ -222,7 +222,7 @@ public sealed partial class Plugin {
                 new("trace: finger-follow", () => headWatch.Trace("finger-follow")),
                 new("expression capture", expressionCapture.Capture),   // (dev: your face as posed, taken before ours goes on it)
                 new("face capture", capturedFaces.Frame),       // (dev: /slappy face capture - the game's expressions, one after another, named)
-                new("faces", ApplyFaceMoods),
+                new("faces", faceReasons.Apply),
                 new("hair", hairFalls.HairEnd),              // (the heads as posed: their hair hung from them)
                 new("trace: faces", () => headWatch.Trace("faces")),
                 new("mouth", openMouths.Apply),
@@ -267,7 +267,7 @@ public sealed partial class Plugin {
             // (after the game's own part: the faces and mouths as drawn - Customize+ and all - before anything's taken away)
             Drawn: List(CrashNote.Phase.Bones, false,
                 new("soft spacing as drawn", shafts.SoftSpacingAsDrawn, shafts.SoftSpacingOver),
-                new("faces as drawn", RecordFacesDrawn, ForgetFacesDrawn),
+                new("faces as drawn", () => { faces.Record(); PosedBones.Drawn(); }, () => { faces.ForgetDrawn(); PosedBones.ForgetDrawn(); }),
                 new("prop hands as drawn", () => { propHands.RecordRpHeads(); propHands.RecordRpHands(); }),
                 new("handle ghost", () => {
                     try { overlay.Follow(); } catch(Exception ex) { Ghosts.OverlayFollowFailed(ex); }
@@ -366,32 +366,32 @@ public sealed partial class Plugin {
                 new("leash actors", UpdateStandIns),
                 new("render order", () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)),
                 new("soft spacing profile", shafts.SoftProfileUpdate),
-                new("held faces", () => heldFaces.Apply(phoneUp || faceCaptureWindow.IsOpen)),               // (the face poses held - yours and pairs')
+                new("held faces", () => heldFaces.Apply(phone.IsOut || faceCaptureWindow.IsOpen)),               // (the face poses held - yours and pairs')
                 new("test copy kept", copyForTests.Update),
                 new("actors kept", ownActors.UpdateActors),
-                new("phone crowd", () => phoneCrowd.Find(phoneUp)),
+                new("phone crowd", () => phoneCrowd.Find(phone.IsOut)),
                 new("scene align", () => sceneAligns.Update(externalTiming.TimingIsTheirs)),        // (the actors of your own - Actors.cs)
-                new("standard movement", StandardMovementTick),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
-                new("phone", UpdatePhone),
+                new("standard movement", () => walker.StandardMovementTick(following.StandardWhyNow(phone.IsOut, fight.Active))),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
+                new("phone", phone.Update),
                 new("toybox", () => toybox.UpdateToybox(mouseOwner.Dragging is MouseOwner.Kind.Toy or MouseOwner.Kind.Elbow)),
                 new("rp props", () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); propBench.UpdateRpTest(); }, props.Clear),
                 new("rp tumble", UpdateRpTumble, RpTumbleClear),   // (on its own: one bad throw doesn't take everybody's props)
                 new("leans and tipsy", () => { leanFrame.UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); }, () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }),
                 new("passed out", passedOut.Update, passedOut.Clear),
-                new("sign handles", () => { handleGhost.BeginHandles(); signHandles.Draw(phoneUp, phoneCam); handDpsEdit.DrawDpsHandGizmos(); handDemoWindow.DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); leanHandles.DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }),
+                new("sign handles", () => { handleGhost.BeginHandles(); signHandles.Draw(); handDpsEdit.DrawDpsHandGizmos(); handDemoWindow.DrawHandDemoWall(); toyboxWindow.DrawToyGizmos(); DrawRpHandles(); leanHandles.DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }),
                 new("prop bubbles", DrawPropBubbles, () => bubbles.Clear()),
                 new("prop offers", propOffers.DrawRpOffers),
                 new("passed out bubble", passedOutBubble.Draw),
                 new("face pose export", facePose.Update),
                 new("interaction", () => {
                     handFrame.NoteTarget(Targets.Target != null || Targets.SoftTarget != null);
-                    if(!fight.Down && !PassedOut.Me && !drool.UpdateDroolPick() && !mouseOwner.BlocksGrab && !dpsPick.UpdateDpsPick(mainConfig) && !shaftTipPick.UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !leashMouse.Update(grabOverlayUp)) ownActors.UpdateInteractionAs(handModes.Locked, kissControls.Mine);
-                    else if(mouseOwner.ByHand) UpdateHandButtons();   // (even over another picker the hand can let go)
+                    if(!fight.Down && !PassedOut.Me && !drool.UpdateDroolPick() && !mouseOwner.BlocksGrab && !dpsPick.UpdateDpsPick(mainConfig) && !shaftTipPick.UpdatePenisTipPick() && !fluidPick.UpdateFluidPick() && !kissControls.UpdateLipsPick() && !cumAim.UpdateCumAim() && !leashMouse.Update(interaction.OverlayUp)) ownActors.UpdateInteractionAs(handModes.Locked, kissControls.Mine);
+                    else if(mouseOwner.ByHand) interaction.HandButtons();   // (even over another picker the hand can let go)
                 }, grabbing.EndGrab),
                 new("zoom lock", leashMouse.UpdateZoomLock),
                 new("hand debug", () => { leading.DrawLeadDebug(); leashMouse.DrawLeashSpots(); handOverlay.DrawHandDebug(); }),
-                new("action watch", WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
-                new("draw skin dots", DrawSkin)),
+                new("action watch", doings.WatchActions, () => ActionWatch.Now?.Forget()),   // (what goes on this frame, for the support log - Doings.cs)
+                new("draw skin dots", () => skinDots.DrawSkin(handOverlay))),
             UiLast: List(CrashNote.Phase.Ui, false,
                 // (the game's UI hidden: our windows hidden with it - the grabbing on bodies goes on; open again with the UI)
                 new("windows", () => { if(!GameGui.GameUiHidden) windows.Draw(); }),
@@ -399,7 +399,7 @@ public sealed partial class Plugin {
                 new("dev windows", devWindows.Draw),
                 new("perf test", perfWindow.DrawPerfTest),
                 new("consent notifications", () => consents.CloseConsentToasts()),
-                new("phone screen", DrawPhoneScreen, PutPhoneAway)));
+                new("phone screen", phoneToolbar.Draw, phone.PutAway)));
     }
 
     private void RunStep(string name, Action step) {
@@ -543,7 +543,7 @@ public sealed partial class Plugin {
         // (every window with the keybinds in it closed while it waited for a key: not waiting any more - or no key of ours
         // works. The options window (/slappy settings) and the introduction show them too, without the main window up)
         // (nor with one set where there's no window: the phone bar's aim key, the climax heart's right-click popup)
-        var setElsewhere = keys.Capturing == 18 ? phoneUp && !GameGui.GameUiHidden
+        var setElsewhere = keys.Capturing == 18 ? phone.IsOut && !GameGui.GameUiHidden
             : keys.Capturing is >= 19 and <= 21 && hearts.BindingOpen;
         if(keys.Capturing != 0 && !setElsewhere && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) keys.Cancel();
         UseMoreArmExamples(config.MoreArmExamples);
@@ -558,12 +558,6 @@ public sealed partial class Plugin {
         foreach(var obj in Objects) alive.Add(obj.Address);
         foreach(var actor in Followed) if(alive.Contains(actor) && DeltaDue(actor)) UpdateDelta(actor);
     }
-
-    /// <summary>Characters can be posed this frame: logged in, not logging out, not between areas - while the game's
-    /// taking characters away, one remembered from the frame's update can already be gone (reading it crashed the game).</summary>
-    internal static bool WorldSteady() =>
-        Client.IsLoggedIn && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.LoggingOut]
-        && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
 
     /// <summary>The game's bone update. Nothing of ours gets out of here, and the game's own part runs once whatever happens to ours -
     /// outside every guard: an error of its own (or of another plugin's on it) isn't ours to swallow. The hook's never switched off:
@@ -662,7 +656,7 @@ public sealed partial class Plugin {
             foreach(var (actor, held) in holds.Others)
                 if(Stroking(held) && ObjectAlive(actor) && crouching.GposeLevel(actor) is { } level) crouching.First(actor, level);
         standing.CrouchFirst();   // (drunk: down first, then swaying from there - RpTipsyBody.cs)
-        LowerPhoneHolders();   // (a phone out: held from where the crouch has them - PhoneCrouch.cs)
+        phonePoser.LowerPhoneHolders();   // (a phone out: held from where the crouch has them - PhoneCrouch.cs)
     }
 
     /// <summary>The DPS mouth leans just like a kiss, so even without a kiss the rest still runs.</summary>
@@ -676,7 +670,7 @@ public sealed partial class Plugin {
         headWatch.Trace("tits");
         using(Time("kiss: stances held")) { stances.HandsBowsLeft(); stances.KissStancesHold(); }
         headWatch.Trace("legs");
-        using(Time("kiss: phones after")) ApplyPhonesLate();
+        using(Time("kiss: phones after")) phonePoser.ApplyPhonesLate();
         using(Time("kiss: hands after")) {
             if(kissBones.Moved.Count > 0 && scene.Carries.Count > 0) {
                 using var lent = Spare.Set(out HashSet<nint> changed);

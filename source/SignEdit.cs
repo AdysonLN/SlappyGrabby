@@ -128,23 +128,23 @@ internal sealed class SignEdits(Settings config, Holds holds, PhoneCrowd phoneCr
 }
 
 internal sealed partial class SignHandles(Signs signs, SignEdits edits, SignSelection signSelection, SignsWindow signsWindow, PairEmotes pairEmotes,
-    PhoneFaces phoneFaces, PhoneCrowd phoneCrowd, Holds holds, MouseOwner mouseOwner, Grabbing grabbing, HandleGhost handleGhost, HandleScreen handleScreen) {
+    Phone phone, PhoneFaces phoneFaces, PhoneCrowd phoneCrowd, Holds holds, MouseOwner mouseOwner, Grabbing grabbing, HandleGhost handleGhost, HandleScreen handleScreen) {
     /// <summary>(Each frame, before the clicks are looked at) the handles on your raised sign hands - and the drags on them.</summary>
-    internal void Draw(bool phoneUp, int phoneCam) {
-        var choice = phoneUp ? phoneFaces.Sign : signSelection.Mine;
-        var editing = phoneUp ? !GameGui.GameUiHidden : signsWindow.IsOpen && !pairEmotes.DuoOn;
+    internal void Draw() {
+        var choice = phone.IsOut ? phoneFaces.Sign : signSelection.Mine;
+        var editing = phone.IsOut ? !GameGui.GameUiHidden : signsWindow.IsOpen && !pairEmotes.DuoOn;
         if(!editing || holds.ActingNow.Self is not { } me) { edits.SignOver(); return; }
         // (yours - and those of whoever's sign is open in the list of people around)
-        var held = choice.Kind != Gesture.None && DrawFor(me.Address, choice, null, phoneUp, phoneCam);
-        if(phoneUp && phoneCrowd is { Posing: { } one, PosingFace: false } && one.Sign.Kind != Gesture.None && phoneCrowd.Of(one.Who) == one)
-            held |= DrawFor(one.Who, one.Sign, one, phoneUp, phoneCam);
+        var held = choice.Kind != Gesture.None && DrawFor(me.Address, choice, null);
+        if(phone.IsOut && phoneCrowd is { Posing: { } one, PosingFace: false } && one.Sign.Kind != Gesture.None && phoneCrowd.Of(one.Who) == one)
+            held |= DrawFor(one.Who, one.Sign, one);
         if(!held) edits.SignOver();
     }
 
     /// <summary>One character's handles. True: one of them's in hand.</summary>
-    private bool DrawFor(nint who, SignChoice choice, CrowdOne? crowd, bool phoneUp, int phoneCam) {
+    private bool DrawFor(nint who, SignChoice choice, CrowdOne? crowd) {
         if(!Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
-        var target = new SignEditTarget(who, choice.Kind, phoneUp, crowd);
+        var target = new SignEditTarget(who, choice.Kind, phone.IsOut, crowd);
         var io = ImGui.GetIO();
         var scale = UiScale;
         var anyHeld = false;
@@ -157,7 +157,7 @@ internal sealed partial class SignHandles(Signs signs, SignEdits edits, SignSele
 
             bool Handle(int s, Vector3 world, float radius, uint lit) {
                 if(!GameGui.WorldToScreen(world, out var screen) && !handleScreen.PhoneHandleProjection(world, out screen, out _, out _)) return false;
-                if(phoneUp && phoneCam == 0) {
+                if(phone.SelfieUp) {
                     // Allow recovery of a wrist beyond a tight crop.
                     var viewport = ImGui.GetMainViewport();
                     var edge = new Vector2(radius + 4 * scale);
