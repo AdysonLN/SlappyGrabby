@@ -4,15 +4,11 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
-    // Two poses per preview. Match up the bones once, including neutral targets for bones
-    // only present in one pose. The render loop reuses the same output buffer as the other styles.
-    private enum FaceBeat { Smile, Laugh, Surprise, Slow, Flutter }
-    private enum FaceRegion { Eyes, Brows, Cheeks, Mouth, Tongue }
-    private sealed record FacePreview(FaceDelta[] Accent, FaceRegion[] Regions, FaceBeat Beat);
-    private const double PreviewSeconds = 6;
+/// <summary>Builds and animates the named reactive and idle expression styles by blending facial regions.</summary>
+internal static class ExpressionPreviews {
+    internal const double PreviewSeconds = 6;
 
-    private static FaceRegion PreviewRegion(string bone) => FacePart(bone) switch {
+    internal static FaceRegion PreviewRegion(string bone) => FacePart(bone) switch {
         "eyes" or "lids" => FaceRegion.Eyes,
         "brows" => FaceRegion.Brows,
         "jaw" or "upperlip" or "lowerlip" => FaceRegion.Mouth,
@@ -20,11 +16,11 @@ public sealed partial class Plugin {
         _ => FaceRegion.Cheeks
     };
 
-    private static FaceDelta NeutralDelta(string bone) => new(bone, Vector3.Zero, Quaternion.Identity, Vector3.One);
-    private static FaceDelta BetweenPoses(FaceDelta a, FaceDelta b, float t) =>
+    internal static FaceDelta NeutralDelta(string bone) => new(bone, Vector3.Zero, Quaternion.Identity, Vector3.One);
+    internal static FaceDelta BetweenPoses(FaceDelta a, FaceDelta b, float t) =>
         new(a.Bone, Vector3.Lerp(a.Move, b.Move, t), Quaternion.Normalize(Quaternion.Slerp(a.Turn, b.Turn, t)), Vector3.Lerp(a.Size, b.Size, t));
 
-    private static ExprStyle[] MakePreviews() {
+    internal static ExprStyle[] MakePreviews() {
         // Keep the jaw and lips from the same recording. Eyelids, brows and cheeks can each
         // tell a different part of the expression. Keep the original IDs in presets and sync.
         static FaceDelta[] Pose(FaceDelta[] mouth, FaceDelta[] eyes, FaceDelta[] brows, FaceDelta[] cheeks,
@@ -87,7 +83,7 @@ public sealed partial class Plugin {
         return previews.ToArray();
     }
 
-    private static void AnimatePreview(ExprStyle style, FacePreview preview, double elapsed, FaceDelta[] output) {
+    internal static void AnimatePreview(ExprStyle style, FacePreview preview, double elapsed, FaceDelta[] output) {
         static float Ease(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
         static float Pulse(float t, float start, float rise, float hold, float fall) =>
             Ease((t - start) / rise) * (1 - Ease((t - start - rise - hold) / fall));
@@ -110,7 +106,7 @@ public sealed partial class Plugin {
 
     // Live poses use the same two keyframes as the demo. Drive their blend from the actor's
     // own activity. Only the demo follows a fixed timeline.
-    private static void AnimateReactive(ExprStyle style, FacePreview preview, FaceMood m, double now, float dt, FaceDelta[] output) {
+    internal static void AnimateReactive(ExprStyle style, FacePreview preview, FaceMood m, double now, float dt, FaceDelta[] output) {
         var motion = m.Motion;
         var energy = Math.Clamp((m.ArousalShown - .15f) / .85f + .22f * motion.Pace + .36f * motion.Tension - .42f * motion.Rest, 0f, 1f);
         var hit = MathF.Max(m.Kick, motion.Wave);
@@ -133,7 +129,7 @@ public sealed partial class Plugin {
         BlendRegions(style, preview, output, eyes, accent, (accent + m.StyleMouth) * .5f, m.StyleMouth);
     }
 
-    private static void BlendRegions(ExprStyle style, FacePreview preview, FaceDelta[] output,
+    internal static void BlendRegions(ExprStyle style, FacePreview preview, FaceDelta[] output,
         float eyes, float brows, float cheeks, float mouth) {
         for(var i = 0; i < output.Length; i++) {
             var w = preview.Regions[i] switch {

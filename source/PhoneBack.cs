@@ -3,11 +3,11 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-// The back camera: filming someone. The phone's held up under your chin in the hand's own side, the elbow bent, its back
+// The back camera: filming someone. The phone's held up before your chest on the hand's own side, the elbow bent, its back
 // square to what's filmed, your head and eyes on its screen. The arm goes round to where you film first; your feet follow
 // once it's a way off to a side. The camera itself is at your eyes' height - steady while you
 // stand, and with your steps as you walk and run: down as each foot lands, over to the side it lands on.
-public sealed partial class Plugin {
+internal sealed partial class Phone {
     private bool phoneBackKept;                       // ("Me" after the back camera: held as it was there)
     private float phoneBackYaw, phoneBackPitch;       // (the way it films, off the way you face: radians, + to your left / up)
     private bool phoneBackTurning;                    // (your feet following it round)
@@ -15,13 +15,13 @@ public sealed partial class Plugin {
     private long phoneBackAt;
 
     /// <summary>The phone's held to film with: the back camera, or "Me" after it.</summary>
-    private bool PhoneFilming => phoneCam == 1 || phoneCam == 2 && phoneBackKept && !remotePhoneOut;
+    internal bool Filming => phoneCam == 1 || phoneCam == 2 && phoneBackKept && !ForRemote;
 
     /// <summary>The way it films, in your body's frame - as far round as the arm goes.</summary>
     private void AimBackPhone() {
         // (the steps' shake left out: the arm isn't aimed by it)
         var way = GameCameraLook;
-        way = FromYawPitch(MathF.Atan2(way.X, way.Z) - cameraTurnSign * phoneShake.X, MathF.Asin(Math.Clamp(way.Y, -1, 1)) - phoneShake.Y);
+        way = FromYawPitch(MathF.Atan2(way.X, way.Z) - phoneCamera.TurnSign * phoneCamera.Shake.X, MathF.Asin(Math.Clamp(way.Y, -1, 1)) - phoneCamera.Shake.Y);
         var look = Vector3.Transform(way, Quaternion.Inverse(myBackTurn));
         var yaw = MathF.Atan2(look.X, look.Z);
         // (right behind you: on the side it's on already, not back and forth)
@@ -38,15 +38,17 @@ public sealed partial class Plugin {
         // (reaching across yourself: nearer, and out in the middle - the arm's shoulder is that much further off)
         var across = Math.Clamp(-phoneBackYaw * side / (60 * MathF.PI / 180), 0, 1);
         var wide = Math.Clamp(phoneBackYaw * side / (90 * MathF.PI / 180), 0, 1);   // (out to its own side: further, or the arm's folded up)
-        var reach = Math.Clamp(config.PhoneBack.BackOut, .16f, .66f) - .08f - .05f * across + .07f * wide;
+        var reach = Math.Clamp(config.PhoneBack.BackOut, .16f, .66f) - .05f * across + .07f * wide;
         var ahead = MathF.Max(reach * MathF.Cos(phoneBackPitch * .8f), MathF.Min(reach, .24f));
-        return Vector3.Transform(new Vector3(.085f * side * (1 - .9f * across), config.PhoneBack.HoldUp - .025f + .24f * MathF.Sin(phoneBackPitch), ahead),
+        // (low enough that the wrist isn't bent over to the side: lower still reaching across, and filming down)
+        var up = config.PhoneBack.HoldUp - .215f - .12f * across + (phoneBackPitch < 0 ? .42f : .24f) * MathF.Sin(phoneBackPitch);
+        return Vector3.Transform(new Vector3(.085f * side * (1 - .9f * across), up, ahead),
             Quaternion.CreateFromAxisAngle(Vector3.UnitY, phoneBackYaw));
     }
 
     /// <summary>How far to turn you this frame: not at all while the arm and head have it easily, then smoothly right round.</summary>
     private float BackPhoneTurn(float from, float to, float dt) {
-        var off = MathF.Abs(WrapAngle(to - from));
+        var off = MathF.Abs(WrapPi(to - from));
         if(off > 32 * MathF.PI / 180) phoneBackTurning = true;
         else if(off < 2 * MathF.PI / 180) phoneBackTurning = false;
         return phoneBackTurning ? TurnToward(from, to, Math.Clamp(off * 5, .5f, 6) * dt) : from;
@@ -79,11 +81,16 @@ public sealed partial class Plugin {
     private volatile bool phoneTurnFree;                   // (stood on your own feet: free to be turned round)
     private volatile float myStepSwing;                    // (your feet: 1 the left all the way ahead, -1 the right)
     private float stepSwingMost;
-    private Vector2 phoneShake;                            // (put on the camera's own turn now: round, up - radians)
-    private Vector3 phoneStepShift;                        // (...and its place)
+    private Vector3 phoneStepShift;                        // (the shake on the camera's position)
     private Vector3 phoneWalkedAt;
     private float phoneWalkSpeed, phoneStepForce;
     private double phoneShakeClock;
+
+    internal unsafe void Film(Quaternion turn, bool feetFree, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Quaternion rootTurn) {
+        myBackTurn = turn;
+        phoneTurnFree = feetFree;
+        ReadSteps(body, pose, rootTurn);
+    }
 
     /// <summary>(Bone update) how your feet are, as the game has them: which one's ahead, the way you're going.</summary>
     private unsafe void ReadSteps(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Quaternion rootTurn) {
@@ -129,25 +136,13 @@ public sealed partial class Plugin {
         // (zoomed in: less of it, as a phone steadies it - or it'd be all over the place)
         var near = MathF.Tan(.5f * phoneFovNow) / MathF.Tan(.5f * Math.Clamp(config.PhoneFovStart, .05f, 2.5f));
         var kept = most * MathF.Pow(Math.Clamp(near, .02f, 1), .75f);
-        PutPhoneShake(new Vector2(round, up) * kept);
+        phoneCamera.PutPhoneShake(new Vector2(round, up) * kept);
         var (right, _) = PhoneAxes(GameCameraLook, Vector3.UnitY);
         phoneStepShift = (right * (-swing * .028f) + Vector3.UnitY * ((.45f - down) * .06f)) * (phoneStepForce * most);
     }
 
-    /// <summary>The shake on the camera's own turn: last frame's taken off, this one's put on - your own turning of it stays.</summary>
-    private unsafe void PutPhoneShake(Vector2 shake) {
-        var manager = FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager.Instance();
-        var camera = manager != null ? manager->GetActiveCamera() : null;
-        if(camera == null || camera->DirVMin > camera->DirVMax) { phoneShake = default; return; }
-        camera->DirH = WrapAngle(camera->DirH + shake.X - phoneShake.X);
-        var was = camera->DirV;
-        camera->DirV = Math.Clamp(was + shake.Y - phoneShake.Y, camera->DirVMin, camera->DirVMax);
-        phoneShake = new Vector2(shake.X, phoneShake.Y + camera->DirV - was);   // (at its stop: only as much as went on)
-    }
-
     private void EndPhoneShake() {
-        if(phoneShake != default) PutPhoneShake(default);
-        phoneShake = default;
+        phoneCamera.EndShake();
         phoneStepShift = default;
         phoneStepForce = phoneWalkSpeed = 0;
     }
@@ -160,7 +155,7 @@ public sealed partial class Plugin {
         if(phoneFovNow != phoneFovGlid) phoneFovGoal = float.NaN;
         if(notches != 0) {
             var from = float.IsFinite(phoneFovGoal) ? phoneFovGoal : phoneFovNow;
-            phoneFovGoal = Math.Clamp(2 * MathF.Atan(MathF.Tan(.5f * from) * MathF.Pow(.86f, notches)), PhoneFovLow, PhoneFovHigh);
+            phoneFovGoal = Math.Clamp(2 * MathF.Atan(MathF.Tan(.5f * from) * MathF.Pow(.86f, notches)), FovLow, FovHigh);
         }
         if(!float.IsFinite(phoneFovGoal)) return;
         float here = MathF.Log(MathF.Tan(.5f * phoneFovNow)), there = MathF.Log(MathF.Tan(.5f * phoneFovGoal));

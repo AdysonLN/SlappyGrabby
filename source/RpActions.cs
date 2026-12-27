@@ -5,9 +5,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static SlappyProps.PropTurns;
 
 namespace SlappyProps;
 
+/// <summary>Single-threaded simulation authority managing RP prop instances, actor poses, actions, effects, and face cues.</summary>
 public sealed partial class PropScene
 {
     sealed class Job
@@ -370,7 +372,7 @@ public sealed partial class PropScene
             if(!p.Uncapped&&(p.Rig.Tab.Length>0||Crowned(p)))Hear(j,6,age-.25f,p.Rig.Tab.Length>0?"can":"pop",p.Grip.At);
             if(!p.Uncapped&&age>.5f&&(p.Rig.Tab.Length>0||Crowned(p))){p.Uncapped=true;if(Crowned(p))p.Open=1;}p.Tilt=j.Sips.Tilt;
             // (a head that's down already comes up as much further)
-            head=Math.Clamp(j.Sips.Head-(MathF.Asin(Math.Clamp(forward.Y,-.9f,.9f))-p.Leant),0,42*MathF.PI/180);
+            head=Ape.Posing.HeadSolver.PitchNeeded(j.Sips.Head,forward,p.Leant,42*MathF.PI/180);
             if(j.Sips.Done){j.Left=true;j.LeftAt=age;}
         }
         else{p.AtLips=false;p.Away=1-Ease((age-j.LeftAt)/DrinkBack);p.Open=p.Uncapped?1:1-Ease((age-j.LeftAt-.35f)/.22f);}
@@ -439,8 +441,7 @@ public sealed partial class PropScene
                     to=Resting(p.Rig,p.Size,p.PutAt,p.PutYaw+Math.Clamp(round,-most,most)-round);
                 }
                 else if(!bag&&p.Rig.Lies)to=LetGoAt(p,from);
-                var off=to.At-from;
-                var near=off.Length()>.96f*a.Reach?to with {At=from+Unit(off,Z)*(.96f*a.Reach)}:to;
+                var near=to with {At=Ape.Posing.ArmPlacer.Within(from,to.At,.96f*a.Reach)};
                 float on=Smooth(age/down);p.Placing=true;p.Away=on;
                 // (the arm over to that joint by joint. After it as it was turned, bit by bit, its hand was folded back on the way)
                 if(p.Rig.Kind is not("drink" or "gift" or "box" or "ashtray"))p.ToBe=near;   // (what stands on an open hand stays level, straight there)

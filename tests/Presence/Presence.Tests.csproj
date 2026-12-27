@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- Offline checks of who's there, whose skeleton may be read (source/Presence.cs), on a made-up list of the game's: dotnet run. No game. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
+		<AssemblyName>Presence.Tests</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\..\source\Presence.cs" Link="Presence.cs"/>
+		<Compile Include="..\..\source\ByAddress.cs" Link="ByAddress.cs"/>
+	</ItemGroup>
+</Project>

@@ -30,6 +30,8 @@ public static class GlassTops
         if(Has(rig,"stick"))t|=Top.Stick;
         return t;
     }
+    /// <summary>What floats in it is marshmallows, not ice.</summary>
+    public static bool Fluffy(PropRig rig)=>(Can(rig)&Top.Fluff)!=0;
     /// <summary>What one comes with.</summary>
     public static Top Usual(PropRig rig)=>(rig.Garnish.Length>0||Array.IndexOf(rig.Usual,"garnish")>=0?Top.Garnish:0)|(Has(rig,"pearls")?Top.Lid:0);
     static readonly Vector3 None=new(.0001f);

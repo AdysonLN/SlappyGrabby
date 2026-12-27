@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Numerics;
 using System.Text;
+using Dalamud.Game.ClientState.Objects.Types;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
@@ -13,70 +14,79 @@ namespace GrabbySlappy;
 // face bone against the one it hangs on (its local turn, place and size), a handful of body bones in the character's own
 // space, where each stands and faces, and the timelines playing on each slot (with their names). Read before anything
 // of ours touches the bones; anyone in a DPS is left out.
-public sealed partial class Plugin {
-    private StreamWriter? faceRecord;
-    private double faceRecordAt, faceRecordStarted;
-    private long faceRecordFrames, faceRecordBytes;
-    private readonly HashSet<ushort> faceRecordNamed = new();
-    private const long FaceRecordMostBytes = 300L * 1024 * 1024;
+internal sealed class FaceRecorder(Scene scene, Func<IGameObject?> selfActor) {
+    private StreamWriter? writer;
+    private double lastFrameAt, started;
+    private long frames, bytes;
+    private readonly HashSet<ushort> namedTimelines = new();
+    private const long MostBytes = 300L * 1024 * 1024;
 
-    private string FaceRecordFile => Path.Combine(Interface.GetPluginConfigDirectory(), "face_record.jsonl");
+    private string FilePath => Path.Combine(Interface.GetPluginConfigDirectory(), "face_record.jsonl");
 
-    internal void FaceRecordCommand() {
-        if(faceRecord == null) {
+    internal void Toggle() {
+        if(writer == null) {
             try {
-                faceRecord = new StreamWriter(FaceRecordFile, append: true, Encoding.UTF8, 1 << 16);
+                writer = new StreamWriter(FilePath, append: true, Encoding.UTF8, 1 << 16);
             } catch(Exception e) { Say($"[Slappy & Grabby] face record: couldn't open the file - {e.Message}"); return; }
-            faceRecordSkeletons.Clear();
-            faceRecordFrames = 0;
-            faceRecordBytes = new FileInfo(FaceRecordFile).Length;
-            faceRecordNamed.Clear();
-            faceRecordStarted = clock.Elapsed.TotalSeconds;
-            faceRecord.WriteLine("{\"session\":\"" + DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) + "\"}");
+            skeletons.Clear();
+            frames = 0;
+            bytes = new FileInfo(FilePath).Length;
+            namedTimelines.Clear();
+            started = clock.Elapsed.TotalSeconds;
+            writer.WriteLine("{\"session\":\"" + DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) + "\"}");
             Say("[Slappy & Grabby] face record on: your face and body - and your target's, if you've one - are written down 20 times a second. /slappy face record again: stop.");
             return;
         }
-        FaceRecordStop($"{faceRecordFrames} frames written to face_record.jsonl in the plugin's folder.");
+        StopAndTell($"{frames} frames written to face_record.jsonl in the plugin's folder.");
     }
 
-    private void FaceRecordStop(string what) {
-        try { faceRecord?.Flush(); faceRecord?.Dispose(); } catch(Exception) { }
-        faceRecord = null;
+    internal void Stop() {
+        var record = writer;
+        writer = null;
+        // (Dispose flushes too, and closes the file even when that fails)
+        record?.Dispose();
+    }
+
+    private void StopAndTell(string what) {
+        try { Stop(); }
+        catch(Exception e) { what = $"writing failed - {e.Message}"; }
         Say($"[Slappy & Grabby] face record off: {what}");
     }
 
     // (the body's bones noted with the face: where each is in the character's own space - turn and place)
-    private static readonly string[] FaceRecordBody = {
+    private static readonly string[] BodyBones = {
         "n_hara", "j_kosi", "j_sebo_a", "j_sebo_b", "j_sebo_c", "j_kubi", "j_kao", "j_asi_a_l", "j_asi_a_r", "j_asi_b_l", "j_asi_b_r",
         "j_te_l", "j_te_r", "iv_ochinko_a", "iv_ochinko_d", "iv_ochinko_f", "iv_omanko", "iv_koumon" };
-    private readonly Dictionary<string, nint> faceRecordSkeletons = new();
+    private readonly Dictionary<string, nint> skeletons = new();
 
     /// <summary>The bone update, first thing: your face and body as the game has them - and your target's, if you've
     /// one - 20 times a second.</summary>
-    private unsafe void FaceRecordFrame() {
-        if(faceRecord == null || SelfActor() is not { } me) return;
+    internal unsafe void Frame() {
+        if(writer == null || selfActor() is not { } me) return;
         var now = clock.Elapsed.TotalSeconds;
-        if(now - faceRecordAt < 0.05) return;   // (20 a second)
-        faceRecordAt = now;
-        FaceRecordOne("me", me.Address, now);
-        if(Targets.Target is { } target && target.Address != me.Address && target is Dalamud.Game.ClientState.Objects.Types.ICharacter)
-            FaceRecordOne("target", target.Address, now);
-        faceRecordFrames++;
-        if(faceRecordBytes > FaceRecordMostBytes) FaceRecordStop($"the file's grown big ({faceRecordBytes / (1024 * 1024)} MB) - stopped. {faceRecordFrames} frames written.");
+        if(now - lastFrameAt < 0.05) return;   // (20 a second)
+        lastFrameAt = now;
+        Record("me", me.Address, now);
+        if(writer == null) return;
+        if(Targets.Target is { } target && target.Address != me.Address && target is Dalamud.Game.ClientState.Objects.Types.ICharacter) {
+            Record("target", target.Address, now);
+            if(writer == null) return;
+        }
+        frames++;
+        if(bytes > MostBytes) StopAndTell($"the file's grown big ({bytes / (1024 * 1024)} MB) - stopped. {frames} frames written.");
     }
 
-    private unsafe void FaceRecordOne(string who, nint actor, double now) {
-        if(faceRecord == null || DrawnLalafell(actor)) return;
-        foreach(var d in dpsNow) if(d.From == actor || d.On == actor) return;   // (posed by us)
-        var pose = FacePose(actor);
+    private unsafe void Record(string who, nint actor, double now) {
+        if(writer == null || DrawnLalafell(actor)) return;
+        if(scene.Dps.Has(actor)) return;   // (posed by us)
+        var pose = FacePose(actor, reader: "FaceRecordOne");
         if(pose == null || pose->Skeleton == null) return;
         var count = Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length);
         if(count <= 0 || count > 1024) return;
         var parents = pose->Skeleton->ParentIndices;
         var sb = new StringBuilder(count * 100);
-        if(!faceRecordSkeletons.TryGetValue(who, out var had) || had != (nint)pose->Skeleton) {
+        if(!skeletons.TryGetValue(who, out var had) || had != (nint)pose->Skeleton) {
             // (a new face skeleton: its bones, what each hangs on, and its rest pose - once)
-            faceRecordSkeletons[who] = (nint)pose->Skeleton;
             sb.Append("{\"who\":\"").Append(who).Append("\",\"bones\":[");
             for(var i = 0; i < count; i++) sb.Append(i == 0 ? "" : ",").Append('"').Append(pose->Skeleton->Bones[i].Name.String ?? "").Append('"');
             sb.Append("],\"parents\":[");
@@ -89,9 +99,11 @@ public sealed partial class Plugin {
                 AppendTransform(sb, new Vector3(r.Translation.X, r.Translation.Y, r.Translation.Z), new Quaternion(r.Rotation.X, r.Rotation.Y, r.Rotation.Z, r.Rotation.W), new Vector3(r.Scale.X, r.Scale.Y, r.Scale.Z));
             }
             sb.Append("],\"body\":[");
-            for(var i = 0; i < FaceRecordBody.Length; i++) sb.Append(i == 0 ? "" : ",").Append('"').Append(FaceRecordBody[i]).Append('"');
+            for(var i = 0; i < BodyBones.Length; i++) sb.Append(i == 0 ? "" : ",").Append('"').Append(BodyBones[i]).Append('"');
             sb.Append("]}");
             Write(sb.ToString());
+            if(writer == null) return;
+            skeletons[who] = (nint)pose->Skeleton;
             sb.Clear();
         }
         // (each face bone against the one it hangs on)
@@ -117,29 +129,29 @@ public sealed partial class Plugin {
         // (what's playing: each slot's timeline - and, the first time one's seen, its name)
         var seq = &((GameCharacter*)actor)->Timeline.TimelineSequencer;
         var ids = seq->TimelineIds;
-        sb.Append(string.Create(CultureInfo.InvariantCulture, $"{{\"who\":\"{who}\",\"t\":{now - faceRecordStarted:0.000},\"slots\":["));
+        sb.Append(string.Create(CultureInfo.InvariantCulture, $"{{\"who\":\"{who}\",\"t\":{now - started:0.000},\"slots\":["));
         for(var s = 0; s < ids.Length; s++) sb.Append(s == 0 ? "" : ",").Append(ids[s]);
         sb.Append(']');
         var named = false;
         for(var s = 0; s < ids.Length; s++) {
             var id = ids[s];
-            if(id == 0 || !faceRecordNamed.Add(id)) continue;
+            if(id == 0 || !namedTimelines.Add(id)) continue;
             var key = Data.GetExcelSheet<Lumina.Excel.Sheets.ActionTimeline>().GetRowOrDefault(id) is { } row ? row.Key.ExtractText() : string.Empty;
             sb.Append(named ? "," : ",\"keys\":{").Append('"').Append(id).Append("\":\"").Append(key.Replace("\"", "")).Append('"');
             named = true;
         }
         if(named) sb.Append('}');
         // (where they stand and face, in the world - the two of them against each other)
-        if(Root(actor, out var rootAt, out var rootTurn, out var rootScale)) {
+        if(Root(actor, out var rootAt, out var rootTurn, out var rootScale, reader: "FaceRecordOne")) {
             var forward = Vector3.Transform(Vector3.UnitZ, rootTurn);
             sb.Append(string.Create(CultureInfo.InvariantCulture, $",\"root\":[{rootAt.X:0.####},{rootAt.Y:0.####},{rootAt.Z:0.####},{MathF.Atan2(forward.X, forward.Z):0.#####},{rootScale.Y:0.####}]"));
         }
         // (the body: each of its bones in the character's own space - place and turn; missing: nulls)
-        var bodyPose = Pose(actor, out _);
+        var bodyPose = Pose(actor, out _, reader: "FaceRecordOne");
         sb.Append(",\"b\":[");
-        for(var k = 0; k < FaceRecordBody.Length; k++) {
+        for(var k = 0; k < BodyBones.Length; k++) {
             if(k > 0) sb.Append(',');
-            var index = bodyPose == null ? -1 : BoneIndex(HandBody(actor), bodyPose, FaceRecordBody[k]);
+            var index = bodyPose == null ? -1 : BoneIndex(HandBody(actor), bodyPose, BodyBones[k]);
             if(index < 0 || !PeekModel(bodyPose, index, out var bm)) { sb.Append("null"); continue; }
             var c = CultureInfo.InvariantCulture;
             sb.Append('[').Append(bm.Translation.X.ToString("0.#####", c)).Append(',').Append(bm.Translation.Y.ToString("0.#####", c)).Append(',').Append(bm.Translation.Z.ToString("0.#####", c)).Append(',')
@@ -151,8 +163,8 @@ public sealed partial class Plugin {
         Write(sb.ToString());
 
         void Write(string line) {
-            try { faceRecord!.WriteLine(line); faceRecordBytes += line.Length + 2; }
-            catch(Exception e) { FaceRecordStop($"writing failed - {e.Message}"); }
+            try { writer!.WriteLine(line); bytes += line.Length + 2; }
+            catch(Exception e) { StopAndTell($"writing failed - {e.Message}"); }
         }
     }
 

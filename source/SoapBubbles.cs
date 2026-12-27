@@ -4,10 +4,10 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-// Soap bubbles: blown up on a wand's ring, let go of, carried off by the air, gone. No game in here (RpBubbles.cs has that).
+// Soap bubbles: blown up on a wand's ring, let go of, carried off by the air, gone. No game in here (PropSoap.cs has that).
 internal sealed class SoapBubbles {
     internal struct Bubble { public Vector3 At, Go; public float R, Age, Life, Own, Shake; public long Who; public bool Mine; }
-    internal sealed class Blower { public float Owed, R, Grown, For; public Vector3 At, Way; public bool Blows; public double Seen; }
+    internal sealed class Blower { public float Owed, R, Grown, For; public Vector3 At, Way; public bool Blows; }
     internal readonly List<Bubble> All = new();
     internal readonly Dictionary<long, Blower> Blowers = new();
     /// <summary>What's burst since it was last looked at: where, how big.</summary>

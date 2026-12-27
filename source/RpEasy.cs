@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Ape.Posing;
 using GrabbySlappy;
 using SlappyProps;
 
@@ -48,56 +49,47 @@ namespace SlappyProps {
 }
 
 namespace GrabbySlappy {
-    public sealed partial class Plugin {
-        /// <summary>How hard an arm has a prop so, its hand round it whichever way is easiest; how far its wrist's bent then (degrees).</summary>
-        private float RpHardship(RpArm arm, Prop p, RpGripped hold, SlappyProps.Pose goal, Vector3 shoulder, Quaternion frame, float outward, float scale, int turns, out float bent, Span<float> best = default, bool rough = false) {
-            var back = Quaternion.Inverse(frame);
-            Vector3 Own(Vector3 way) => OwnSide(Vector3.Transform(way, back), outward);
-            var grip = Own(goal.At - shoulder);
-            var axis = SafeNormal(Own(goal.Axis(hold.How.Barred ? Vector3.UnitX : Vector3.UnitZ)), Vector3.UnitY);
-            var across = Own(goal.Axis(Vector3.UnitX));
-            var ahead = Own(-goal.Axis(Vector3.UnitY));
+    internal sealed partial class PropHands {
+        /// <summary>The ways a hand has that hold with a prop there: round it all the way, or the one or two that it goes.</summary>
+        private static void RpWaysOf(in RpArmView arm, Prop p, RpGripped hold, SlappyProps.Pose there, float outward, float scale, System.Collections.Generic.List<ArmGuideGoal> all) {
+            const int turns = 12;
+            var back = Quaternion.Inverse(arm.FrameWorld);
+            Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), outward);
+            var grip = Own(there.At - arm.ShoulderWorld);
+            var axis = SafeNormal(Own(there.Axis(hold.How.Barred ? Vector3.UnitX : Vector3.UnitZ)), Vector3.UnitY);
+            var across = Own(there.Axis(Vector3.UnitX));
+            var ahead = Own(-there.Axis(Vector3.UnitY));
             var knuckles = arm.HandLength * scale;
             var toTable = HandPlace.Arm / (arm.Length * scale);
-            Span<float> q = stackalloc float[HandPlace.Joints], none = stackalloc float[HandPlace.Joints];
-            var least = float.MaxValue;
-            var wrist = 0f;
-            void Try(Vector3 along, Vector3 side, Span<float> into, Span<float> from, Span<float> had) {
-                var (w, f, n) = hold.Hand(grip, along, side, knuckles);
-                var cost = PropMotion.Solve(HandPlace.Shoulder + w * toTable, f, n, from, 0, into, rough);
-                var folded = RpBringing.Folded(into, HandPlace.Shoulder + w * toTable, f);
-                cost += RpBringing.FoldCost(folded);
-                if(cost >= least) return;
-                (least, wrist) = (cost, folded);
-                if(had.Length >= into.Length) into.CopyTo(had);
-            }
+            void Add(Vector3 along, Vector3 side) => all.Add(RpBringing.GoalOf(hold, grip, along, side, knuckles, toTable));
             if(hold.How.Faces) {
                 var one = 0;
                 if(hold.How.Points) one = Vector3.Dot(hold.Hand(grip, axis, across, knuckles).Fingers, ahead) < 0 == p.Above ? 1 : -1;
                 if(hold.How.Open) { var (_, fingers, palm) = hold.Hand(grip, axis, across, knuckles); one = Vector3.Dot(Vector3.Cross(palm, fingers), ahead) < 0 ? -1 : 1; }
-                if(one >= 0) Try(axis, across, q, none, best);
-                if(one <= 0) Try(axis, -across, q, none, best);
+                if(one >= 0) Add(axis, across);
+                if(one <= 0) Add(axis, -across);
             } else for(var bar = 0; bar < (hold.How.Barred ? 2 : 1); bar++) {
                 var along = bar == 0 ? axis : -axis;
                 var side = RpAcross(along, RpSideWay(hold, arm.NaturalFingers, arm.NaturalPalm), Vector3.UnitY);
-                for(var k = 0; k < turns; k++) Try(along, Vector3.Transform(side, Quaternion.CreateFromAxisAngle(along, k * MathF.Tau / turns)), q, none, best);
+                for(var k = 0; k < turns; k++) Add(along, Vector3.Transform(side, Quaternion.CreateFromAxisAngle(along, k * MathF.Tau / turns)));
             }
-            bent = wrist;
-            return least;
         }
 
-        /// <summary>(The scene's asking) which of these ways this one's hand has it easiest.</summary>
-        private int RpEasiest(Prop p, SlappyProps.Pose[] ways) {
-            if(p.Side is not { } hand || !rpArms.TryGetValue(((nint)p.Owner, RpSide(hand)), out var arm) || arm.Form is not { } form || arm.Length < .01f || arm.ShoulderWorld == Vector3.Zero || !Root((nint)p.Owner, out _, out _, out var rootScale)) return -1;
+        /// <summary>(The scene's asking, once) which of these ways this one's hand has it easiest.</summary>
+        internal int RpEasiest(Prop p, SlappyProps.Pose[] ways) {
+            if(p.Side is not { } hand || RpArmOf((nint)p.Owner, RpSide(hand)) is not { } arm || arm.Form is not { } form || arm.Length < .01f || arm.ShoulderWorld == Vector3.Zero || !Root((nint)p.Owner, out _, out _, out var rootScale)) return -1;
             var scale = MathF.Max(rootScale.Y, .05f);
             // (that hand's on something else still: as it'll have this)
-            var hold = arm.Hold is { } has && arm.Type == RpArmType(p) ? has : RpGripFor(RpHowOf(p), form, arm.HandLength * scale, p.Size, p.Rig.Anchor.Z);
-            var (best, least) = (0, float.MaxValue);
+            var hold = RpArmGrip((nint)p.Owner, RpSide(hand), RpArmType(p)) ?? grips.WhenReady(RpHowOf(p), form, arm.HandLength * scale, p.Size, p.Rig.Anchor.Z);
+            if(hold == null) return -1;
+            var (all, ends) = (new System.Collections.Generic.List<ArmGuideGoal>(), new int[ways.Length]);
             for(var i = 0; i < ways.Length; i++) {
-                var cost = RpHardship(arm, p, hold, ways[i], arm.ShoulderWorld, arm.FrameWorld, RpSide(hand) == 0 ? 1 : -1, scale, 12, out _, default, true);
-                if(cost < least) (least, best) = (cost, i);
+                RpWaysOf(arm, p, hold, ways[i], RpSide(hand) == 0 ? 1 : -1, scale, all);
+                ends[i] = all.Count;
             }
-            return best;
+            Span<float> none = stackalloc float[HandPlace.Joints], q = stackalloc float[HandPlace.Joints];
+            var best = HandPlace.Guide.Easiest(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(all), none, 0, 0, q, out _);
+            return best < 0 ? 0 : Array.FindIndex(ends, end => best < end);
         }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy;
 
@@ -7,43 +8,46 @@ namespace GrabbySlappy;
 // back from in front or the side, round their waist from behind. It's two hands resting on their skin (as clicking
 // does), so the arms wrap round them, you lean / crouch in to reach and pairs see it through sync as any touch.
 // One-sided: they hug you back with their own /slappy hug. Again (or another target): let go.
-public sealed partial class Plugin {
+internal sealed class Hugging(Settings config, Holds holds, Companions companions, Names names,
+    Pairs pairs, Func<IGameObject, bool> allowed, StatCounts statCounts) {
     private const float HugWithin = 1.1f;   // (metres between the two of you, at size 1)
-    internal nint hugOn;                    // (who's hugged - 0: nobody)
+    private nint hugOn;                     // (who's hugged - 0: nobody)
     private nint hugPending;                // (their skin still being read: the hands go once it is)
     private DateTime hugPendingUntil;
-    private readonly HandHold?[] hugHands = new HandHold?[2];
+    internal nint Target => hugOn;
 
     /// <summary>(Sent) who you hug: their character's hash - for their stats. ("hgi": "hg" is the holes' gapes too - sent
     /// after this whenever DPS is on, it was the one read)</summary>
-    private string HugState() => hugOn != 0 && IdentOf(hugOn) is { Length: > 0 } ident ? $",\"hgi\":\"{ident}\"" : string.Empty;
+    internal string State() => hugOn != 0 && pairs.IdentOf(hugOn) is { Length: > 0 } ident ? $",\"hgi\":\"{ident}\"" : string.Empty;
 
     /// <summary>(A pair's state:) a hug on you, newly: counted.</summary>
-    private void ReceiveHug(RemotePlayer remote, System.Text.Json.JsonElement d) {
+    internal void ReceiveHug(RemotePlayer remote, System.Text.Json.JsonElement d) {
         // (an older version sends it as "hg" - a string there, the gapes are an array)
-        var onMe = (d.TryGetProperty("hgi", out var hg) || d.TryGetProperty("hg", out hg)) && hg.ValueKind == System.Text.Json.JsonValueKind.String && hg.GetString() == MyIdent();
+        var onMe = (d.TryGetProperty("hgi", out var hg) || d.TryGetProperty("hg", out hg)) && hg.ValueKind == System.Text.Json.JsonValueKind.String && hg.GetString() == Presence.MyIdent();
         // (only from right by you - and not over and over. Their first state: not found here yet - on already, not a new one)
         var now = DateTime.UtcNow;
-        if(onMe && !remote.HuggingMe && (now - remote.HugCountedAt).TotalSeconds > 5 && remote.Owner != 0 && ObjectAlive(remote.Owner) && SelfActor() is { } me &&
+        if(onMe && !remote.Hug.HuggingMe && (now - remote.Hug.HugCountedAt).TotalSeconds > 5 && remote.Owner != 0 && ObjectAlive(remote.Owner) && holds.ActingNow.Self is { } me &&
            Root(me.Address, out var meAt, out _, out _) && Root(remote.Owner, out var theyAt, out _, out _) && Vector3.Distance(meAt, theyAt) < 3) {
-            remote.HugCountedAt = now;
-            Count(ref config.StatHugsTaken);
+            remote.Hug.HugCountedAt = now;
+            statCounts.Count(ref config.StatHugsTaken);
         }
-        remote.HuggingMe = onMe;
+        remote.Hug.HuggingMe = onMe;
     }
 
-    internal void HugCommand() {
-        if(hugOn != 0 || hugPending != 0) { HugRelease(); return; }
+    internal void Start() {
+        if(hugOn != 0 || hugPending != 0) { End(); return; }
         if(Objects.LocalPlayer is not { } self) return;
-        if(!config.Enabled) { Say("[Slappy & Grabby] the plugin's turned off."); return; }
+        if(!config.Enabled) { Say("[Slappy & Grabby] The plugin is turned off."); return; }
         if(InPvPMatch || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
         if(Targets.Target is not { } target || target.Address == self.Address) { Say("[Slappy & Grabby] target someone right by you to hug them."); return; }
-        if(!Allowed(target) || HiddenForClone(target.Address)) { Say("[Slappy & Grabby] you can't hug them."); return; }
+        if(!allowed(target) || companions.HiddenForClone(target.Address)) { Say("[Slappy & Grabby] you can't hug them."); return; }
         if(!HugNear(self.Address, target.Address)) { Say("[Slappy & Grabby] get right by them to hug them."); return; }
         RequestSkin(target.Address);
         hugPending = target.Address;
         hugPendingUntil = DateTime.UtcNow.AddSeconds(4);
     }
+
+    internal bool WaitsFor(nint actor) => actor != 0 && actor == hugPending;
 
     private bool HugNear(nint self, nint target) {
         if(!Root(self, out var a, out _, out var sa) || !Root(target, out var b, out _, out var sb)) return false;
@@ -52,24 +56,21 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Lets go of the hug (both hands).</summary>
-    private void HugRelease() {
-        for(var s = 0; s < 2; s++) {
-            if(hugHands[s] is { } h && hands[s] == h) h.Releasing = true;
-            hugHands[s] = null;
-        }
+    internal void End() {
+        holds.ReleaseHug();
         hugOn = 0;
         hugPending = 0;
     }
 
     /// <summary>Every frame: the hands go once their skin's read; over if they let go, went or you walked off.</summary>
-    private void UpdateHug() {
+    internal void Update() {
         if(hugPending != 0) {
             if(!ObjectAlive(hugPending) || DateTime.UtcNow > hugPendingUntil) {
                 if(DateTime.UtcNow > hugPendingUntil) Say("[Slappy & Grabby] couldn't hug them (their body couldn't be read).");
                 hugPending = 0;
                 return;
             }
-            if(skins.TryGetValue(hugPending, out var cloud) && cloud.Done) {
+            if(Skin(hugPending) is { } cloud) {
                 var who = hugPending;
                 hugPending = 0;
                 if(!HugStart(who, cloud)) Say("[Slappy & Grabby] couldn't find where to put your arms round them.");
@@ -77,14 +78,12 @@ public sealed partial class Plugin {
             return;
         }
         if(hugOn == 0) return;
-        var held = false;
-        for(var s = 0; s < 2; s++) if(hugHands[s] is { Releasing: false } h && hands[s] == h) held = true;
-        if(!held || !ObjectAlive(hugOn) || !config.Enabled || Objects.LocalPlayer is not { } self || !HugNear(self.Address, hugOn)) HugRelease();
+        if(!holds.HugHeld() || !ObjectAlive(hugOn) || !config.Enabled || Objects.LocalPlayer is not { } self || !HugNear(self.Address, hugOn)) End();
     }
 
     /// <summary>Both hands onto them: the skin on their far side from you, either side of their middle.</summary>
     private bool HugStart(nint who, SkinCloud cloud) {
-        if(SelfActor() is not { } self) return false;
+        if(holds.ActingNow.Self is not { } self) return false;
         if(!Root(who, out var theirAt, out var theirTurn, out var theirScale) || !Root(self.Address, out var myAt, out var myTurn, out var myScale)) return false;
         var inverse = Quaternion.Inverse(theirTurn);
         var size = MathF.Max(theirScale.Y, 0.01f);
@@ -138,25 +137,46 @@ public sealed partial class Plugin {
                 }
             }
         }
-        if(LoggingOn) Log.Warning(FormattableString.Invariant($"[hug] {NameOf(who)}: {cloud.Vertices.Count} skin points, {torso} torso; height {h:0.00}, far ({far.X:0.00},{far.Y:0.00}), my left ({leftFlat.X:0.00},{leftFlat.Y:0.00}); picked {picked[0]} / {picked[1]}"));
+        if(LoggingOn) Log.Trace("hug", $"{names.Who(who)}: {cloud.Vertices.Count} skin points, {torso} torso; height {h:0.00}, far ({far.X:0.00},{far.Y:0.00}), my left ({leftFlat.X:0.00},{leftFlat.Y:0.00}); picked {picked[0]} / {picked[1]}");
         if(picked[0] < 0 || picked[1] < 0) return false;
+        holds.TakeHug(who, cloud, picked, myAt, theirAt, theirTurn, theirScale);
+        hugOn = who;
+        statCounts.Count(ref config.StatHugsGiven);
+        Log.Event("hug", $"{names.Who(who)}: {(behind ? "from behind" : "face on")}, {(waist ? "waist" : "upper back")} - skin {picked[0]} / {picked[1]}");
+        return true;
+    }
+}
+
+internal sealed partial class Holds {
+    private readonly HandHold?[] hugHands = new HandHold?[2];
+
+    internal void ReleaseHug() {
+        var hands = ActingNow.Hands;
+        for(var s = 0; s < 2; s++) {
+            if(hugHands[s] is { } h && hands[s] == h) h.LetGo(HandRelease.HandsParted);
+            hugHands[s] = null;
+        }
+    }
+
+    internal bool HugHeld() {
+        var hands = ActingNow.Hands;
+        var held = false;
+        for(var s = 0; s < 2; s++) if(hugHands[s] is { Releasing: false } h && hands[s] == h) held = true;
+        return held;
+    }
+
+    internal void TakeHug(nint who, SkinCloud cloud, int[] picked, Vector3 myAt, Vector3 theirAt, Quaternion theirTurn, Vector3 theirScale) {
+        var hands = ActingNow.Hands;
         var up = Vector3.Normalize(Vector3.Transform(Vector3.UnitY, theirTurn));
         for(var s = 0; s < 2; s++) {
-            if(hands[s] is { } before && !before.Releasing) { before.Releasing = true; LetPartGo(before); }
+            if(hands[s] is { } before && !before.Releasing) before.LetGo(HandRelease.Replaced);
             var v = cloud.Vertices[picked[s]];
             var at = theirAt + Vector3.Transform(v.Rest * theirScale, theirTurn);
             var outward = v.RestNormal.LengthSquared() > 1e-6f ? Vector3.Normalize(Vector3.Transform(v.RestNormal, theirTurn)) : Vector3.Normalize(at - myAt);
-            var hold = new HandHold {
-                Side = s, Actor = who, Zone = ZoneDef.SkinZone, SurfaceWorld = at, OutwardWorld = outward, HasTarget = true,
-                UpWorld = up, Weight = 0, Size = theirScale.Y, ClickedVertex = picked[s], ClickedCloud = cloud,
-            };
-            StartGrip(hold, at);
-            hands[s] = hold;
+            var hold = HandHold.OnSkin(s, who, new(at, outward, up, theirScale.Y), cloud, picked[s], dpsRest: false);
+            startGrip(hold);
+            hands.Take(s, hold);
             hugHands[s] = hold;
         }
-        hugOn = who;
-        Count(ref config.StatHugsGiven);
-        if(LoggingOn) Log.Warning($"[hug] {NameOf(who)}: {(behind ? "from behind" : "face on")}, {(waist ? "waist" : "upper back")} - skin {picked[0]} / {picked[1]}");
-        return true;
     }
 }

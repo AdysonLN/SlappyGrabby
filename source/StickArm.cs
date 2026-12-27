@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -8,7 +9,7 @@ namespace GrabbySlappy;
 // round you, how high it is and how long the stick is, where the hand and the elbow go so that the stick runs square out
 // of the fist with the wrist near straight, the forearm not wrung, the arm and the stick clear of the body, the
 // elbow well bent and the upper arm hanging - and as easy a stance as that leaves. A hand put anywhere else had to hook round to the stick, past what a wrist does.
-public sealed partial class Plugin {
+internal sealed partial class Arms {
     private const int StickArmTurns = 18, StickArmHeights = 7;   // (every 15 degrees from -120 (+: the hand's own side); every 25 from -75)
     private static readonly float[] StickArmLengths = { .2f, .6f, 1.2f };
     // (each: the grip's way from the shoulder - round to its own side, up - and how far in arm's lengths; the elbow swung out)
@@ -41,7 +42,7 @@ public sealed partial class Plugin {
 
     /// <summary>Where the grip goes from the shoulder (the chest's frame: X the hand's own side, in arm's lengths) and how
     /// far the elbow swings out from hanging, for a camera this way round (radians off the chest, + its own side).</summary>
-    private static (Vector3 Grip, float Swing) StickArm(float round, float up, float length) {
+    internal static (Vector3 Grip, float Swing) StickArm(float round, float up, float length) {
         const float degree = MathF.PI / 180;
         var a = Math.Clamp((round / degree + 120) / 15, 0, StickArmTurns - 1.001f);
         var e = Math.Clamp((up / degree + 75) / 25, 0, StickArmHeights - 1.001f);
@@ -60,27 +61,24 @@ public sealed partial class Plugin {
         static float Part(float x, int next) => next == 1 ? x - (int)x : 1 - (x - (int)x);
     }
 
-    /// <summary>The elbow's way off the line from the shoulder to the hand: hanging, swung out this far.</summary>
-    private static Vector3 StickElbow(Vector3 reachWay, float swing, float outward) {
-        var down = SafeNormal(reachWay * reachWay.Y - Vector3.UnitY, Vector3.UnitZ);
-        return down * MathF.Cos(swing) + Vector3.Cross(reachWay, down) * (outward * MathF.Sin(swing));
+    // Both bodies, left thigh first. Where they meet, reversing them puts the fist somewhere else.
+    internal static unsafe int StickThighs(Body body, hkaPose* pose, float scale, Span<Ape.Sweep> limbs) {
+        var count = 0;
+        var radius = .15f * scale;
+        for(var side = 0; side < 2; side++) {
+            if(Read(pose, BoneIndex(body, pose, side == 0 ? "j_asi_a_l" : "j_asi_a_r"), out var thigh, out _) &&
+               Read(pose, BoneIndex(body, pose, side == 0 ? "j_asi_b_l" : "j_asi_b_r"), out var knee, out _))
+                limbs[count++] = new(thigh, knee, radius, radius);
+        }
+        return count;
     }
 
     /// <summary>The fist off your own hips and thighs as they are now - sat, leaning, a hip out (model space).</summary>
-    private unsafe Vector3 StickClear(Body body, hkaPose* pose, Vector3 grip, float scale, Vector3 outside) {
+    internal static unsafe Vector3 StickGrip(Body body, hkaPose* pose, Vector3 grip, float scale, Vector3 outside) {
         if(!Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _)) return grip;
-        Vector3 Off(Vector3 p, Vector3 from, Vector3 to, float r) {
-            var line = to - from;
-            var t = line.LengthSquared() > 1e-6f ? Math.Clamp(Vector3.Dot(p - from, line) / line.LengthSquared(), 0, 1) : 0;
-            var away = p - (from + line * t);
-            var far = away.Length();
-            return far >= r ? p : from + line * t + (far > 1e-3f ? away / far : outside) * r;
-        }
-        for(var side = 0; side < 2; side++) {
-            var s = SideName[side];
-            if(Read(pose, BoneIndex(body, pose, $"j_asi_a_{s}"), out var thigh, out _) && Read(pose, BoneIndex(body, pose, $"j_asi_b_{s}"), out var knee, out _))
-                grip = Off(grip, thigh, knee, .15f * scale);
-        }
-        return Off(grip, hips, hips + Vector3.UnitY * (.12f * scale), .22f * scale);
+        Span<Ape.Sweep> limbs = stackalloc Ape.Sweep[3];
+        var count = StickThighs(body, pose, scale, limbs);
+        limbs[count++] = new(hips, hips + Vector3.UnitY * (.12f * scale), .22f * scale, .22f * scale);
+        return ArmPlacer.Outside(grip, outside, limbs[..count]);
     }
 }

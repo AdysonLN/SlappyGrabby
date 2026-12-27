@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Ape.Posing;
+using static SlappyProps.PropTurns;
 
 namespace SlappyProps;
 
@@ -55,7 +57,7 @@ public sealed partial class PropScene
     {
         float ra=ArmOf(a),rb=ArmOf(b);
         var at=Vector3.Lerp(from,to,ra/(ra+rb))-Y*(low*MathF.Min(ra,rb));
-        var off=at-from;return off.Length()>1.02f*ra?from+Unit(off,Z)*(1.02f*ra):at;
+        return ArmPlacer.Within(from,at,1.02f*ra);
     }
     static Pose OutTo(Prop p,ActorPose a,ActorPose b,Hand mine,Hand theirs)
     {
@@ -64,8 +66,9 @@ public sealed partial class PropScene
         Quaternion turn=p.Rig.Kind switch
         {
             // (across between them, its end up: room for a finger and a thumb on either end)
-            "smoke" or "sweet" or "match" or "spoon"=>facing*FromTo(OutWay with {X=OutWay.X*s}),
-            "cutter"=>facing*FromTo(new(-.80f*s,.62f,-.60f)),
+            "smoke" or "sweet" or "match" or "spoon"=>facing*TwoBone.Between(Z,OutWay with {X=OutWay.X*s}),
+            "cutter"=>facing*TwoBone.Between(Z,new(-.80f*s,.62f,-.60f)),
+            "food"=>facing*FoodShown(p.Type,s),
             // (by its handle: that runs from the one to the other)
             "crate"=>facing*Rot(Y,MathF.PI/2)*Upright,
             _=>facing*Upright,
@@ -262,9 +265,9 @@ public sealed partial class PropScene
         float own=Sign(p.Side);var from=a.Shoulder(p.Side.Value);var facing=Facing(Unit(Flat(end-Mid(a)),AheadOf(a)));
         var fire=end-Y*(.0165f*p.Size)-Unit(Flat(b.Lips.Axis(Z)),Z)*(lies?0:.002f*p.Size);
         Pose goal;Vector3? way=null;
-        if(match)goal=AtSocket(p,TipOf(p),fire+Y*(.006f*p.Size),facing*FromTo(LightWay with {X=LightWay.X*own}));
+        if(match)goal=AtSocket(p,TipOf(p),fire+Y*(.006f*p.Size),facing*TwoBone.Between(Z,LightWay with {X=LightWay.X*own}));
         else if(Jets(p))goal=Aimed(p,end,Vector3.Transform(Vector3.Normalize(new Vector3(own*-.30f,.86f,.30f)),facing),.034f);
-        else goal=AtSocket(p,new Vector3(p.Rig.Tip),fire,facing*FromTo(LightWay with {X=LightWay.X*own}));
+        else goal=AtSocket(p,new Vector3(p.Rig.Tip),fire,facing*TwoBone.Between(Z,LightWay with {X=LightWay.X*own}));
         bool burning=!double.IsNaN(j.Burning);float since=burning?(float)(clock-j.Burning):0;
         if(match){if(p.Lit&&p.Flame<.05f)p.Flame=.05f;}
         else
@@ -315,8 +318,7 @@ public sealed partial class PropScene
         // (as they've it easy; for somebody much smaller lower, for somebody much taller held up to them)
         float rim=Math.Clamp(Math.Clamp(from.Y-.40f*ra,to.Y-.85f*rg,to.Y-.10f*rg),from.Y-1.05f*ra,from.Y+.30f*ra);
         var at=from+ahead*out_;at.Y=MathF.Max(rim-(t.Rig.Rim[2]-t.Rig.Anchor.Z)*t.Size,from.Y-1.15f*ra);
-        var off=at-from;if(off.Length()>1.10f*ra)at=from+Unit(off,Z)*(1.10f*ra);
-        return new(at,turn);
+        return new(ArmPlacer.Within(from,at,1.10f*ra),turn);
     }
     Pose GlassUp(ActorPose a,Prop t)=>t.Guest!=0&&actors.TryGetValue(t.Guest,out var g)?HeldOutTo(a,t,g):HeldUp(a,t);
     /// <summary>(before it's held out) where a bottle's hand would be over it then.</summary>

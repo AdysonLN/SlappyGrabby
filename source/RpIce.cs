@@ -105,11 +105,16 @@ public sealed class GlassIce
         // (between a ball's and a box's: its corners are round)
         return c.Half*(.25f+.75f*(MathF.Abs(w.X)+MathF.Abs(w.Y)+MathF.Abs(w.Z)));
     }
-    /// <summary>Into the drink's parts, bones 2 on. shown: how many of them (none: a neat one).</summary>
-    public void Pose(Span<Part> parts,int shown=Most)
+    /// <summary>Into the drink's parts, bones 2 on.</summary>
+    public void Pose(Span<Part> parts)
     {
-        for(int i=0;i<cubes.Length;i++)
-            parts[First+i]=i<shown?Part.Map(cubes[i].Rest,cubes[i].At,cubes[i].Turn,Vector3.One):Part.Map(cubes[i].Rest,new(0,0,floor),Quaternion.Identity,new(.0001f));
+        for(int i=0;i<cubes.Length;i++)parts[First+i]=Part.Map(cubes[i].Rest,cubes[i].At,cubes[i].Turn,Vector3.One);
+    }
+    /// <summary>...none of it to be seen (a neat one).</summary>
+    public static void Hide(Span<Part> parts,PropRig rig)
+    {
+        if(rig.Inner.Length<2)return;
+        for(int i=0;i<Math.Min(rig.Ice.Length,Most);i++){var q=rig.Ice[i];parts[First+i]=Part.Map(new(q[0],q[1],q[2]),new(0,0,rig.Inner[0][0]),Quaternion.Identity,new(.0001f));}
     }
     public (Vector3 At,Quaternion Turn,float Half) this[int i]=>(cubes[i].At,cubes[i].Turn,cubes[i].Half);
 }

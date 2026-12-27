@@ -10,9 +10,9 @@ namespace GrabbySlappy;
 // its own data stays a pet's, only the model drawn is a person's. (No copy of one is ever made: a copy is a new battle
 // character, and a pet's data laid over one writes past its end.)
 // (Based on a contribution by noidontwantowork.)
-public sealed partial class Plugin {
+internal static partial class BodyKind {
     /// <summary>What's drawn for it now is a person's model (whatever made it so - Glamourer, Mare).</summary>
-    private static unsafe bool DrawIsHuman(nint actor) {
+    internal static unsafe bool DrawIsHuman(nint actor) {
         if(actor == 0) return false;
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != SceneObjectType.CharacterBase) return false;
@@ -20,7 +20,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A pet of some kind underneath - a minion, mount, ornament, chocobo or summon.</summary>
-    private static unsafe bool IsPetKind(nint actor) {
+    internal static unsafe bool IsPetKind(nint actor) {
         if(actor == 0) return false;
         var obj = &((GameCharacter*)actor)->GameObject;
         return obj->ObjectKind switch {
@@ -32,13 +32,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>A pet, drawn as a person.</summary>
-    private static bool IsHumanizedPet(nint actor) => IsPetKind(actor) && DrawIsHuman(actor);
+    internal static bool IsHumanizedPet(nint actor) => IsPetKind(actor) && DrawIsHuman(actor);
 
     /// <summary>It plays its own animations (a player, or a pet drawn as a person): only its base is ours to change -
     /// one played for it is played over by its own.</summary>
-    private static unsafe bool DrivesOwnTimeline(nint actor) =>
+    internal static unsafe bool DrivesOwnTimeline(nint actor) =>
         actor != 0 && (((GameCharacter*)actor)->GameObject.ObjectKind == ObjectKind.Pc || IsHumanizedPet(actor));
-
-    /// <summary>We're leading it - placed by us, or held standing.</summary>
-    private bool LedByUs(nint actor) => held.ContainsKey(actor) || idled.ContainsKey(actor);
 }

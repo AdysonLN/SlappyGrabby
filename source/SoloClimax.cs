@@ -11,13 +11,7 @@ namespace GrabbySlappy;
 // moans further and further gone - then you come: the fingers pushed in deep and held, in again on each wave of it
 // (the body's own spasms: ReceiverClimax.cs), a shaft shooting if you have one; then slow, and back to how it was.
 // Pairs see all of it: it's run on their screens from when you started it.
-public sealed partial class Plugin {
-    private const double SoloBuild = 9.0;                              // (building up)
-    private const double SoloCome = ReceiverBuild + ReceiverPeak;      // (coming: tensing, then the waves)
-    private const double SoloRest = 5.0, SoloBack = 2.5;               // (slow after - and back up to as it was)
-    private const double SoloLength = SoloBuild + SoloCome + SoloRest + SoloBack;
-    private const double ReceiverLength = ReceiverBuild + ReceiverPeak + ReceiverAfter;
-
+internal sealed partial class Climaxes {
     private sealed class SoloRun {
         public double At;
         public bool SpasmOnly;        // (no build-up: only the body coming - your copy's, in a climax with you)
@@ -30,59 +24,54 @@ public sealed partial class Plugin {
     private bool soloMineCame;
     private int soloSeqCount;   // (yours started: counted - sent while it lasts, with how far in)
     // (everyone else's shown here: pairs', your copy's - by whose body)
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, SoloRun> soloRuns = new();
-    private readonly Dictionary<nint, float> soloPace = new();   // (how often each moans meanwhile - Moans.cs)
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, SoloRun> soloRuns = ByAddress.Shared<SoloRun>();
+    private readonly Dictionary<nint, float> soloPace = new();   // (how often each moans meanwhile - Voices.cs)
 
     internal bool SoloSeqOn => clock.Elapsed.TotalSeconds - soloMine.At < SoloLength;
     /// <summary>(The heart's ring) building up still: how much of it is left (1 just started .. 0 coming) - not building: -1.</summary>
     internal float SoloSeqToCome { get { var t = clock.Elapsed.TotalSeconds - soloMine.At; return t >= 0 && t < SoloBuild ? 1f - (float)(t / SoloBuild) : -1f; } }
-    private float SoloPaceOf(nint actor) => soloPace.TryGetValue(actor, out var pace) ? pace : 1f;
+    internal float SoloPaceOf(nint actor) => soloPace.TryGetValue(actor, out var pace) ? pace : 1f;
 
     /// <summary>Your own hand fingering you now - pussy or butthole.</summary>
     internal bool FingeringYourself() {
         var me = SelfActor()?.Address ?? 0;
         if(me == 0) return false;
-        foreach(var (from, on, _, finger) in handStrokesNow) if(from == me && on == me && finger) return true;
-        return false;
+        return scene.Strokes.OnSelf(me, finger: true);
     }
 
     /// <summary>Your own hand on you now - fingering or stroking: your climax is built up to.</summary>
-    internal bool OnYourself() => FingeringYourself() || StrokingYourself() || GrabbedTitsNow(SelfActor()?.Address ?? 0) || ToyOnMe();
+    internal bool OnYourself() => FingeringYourself() || StrokingYourself() || grabbedBreasts.GrabbedTitsNow(SelfActor()?.Address ?? 0) || toyPosing.ToyOnMe();
 
-    internal bool SoloSeqStart() {
-        if(SelfLalafell || SelfActor() == null || SoloSeqOn || ClimaxOn || ReceiverClimaxOn || SequenceOn || Client.IsGPosing) return false;
+    internal bool StartSolo(bool sequenceOn) {
+        if(SelfLalafell || SelfActor() == null || SoloSeqOn || ClimaxOn || ReceiverClimaxOn || sequenceOn || Client.IsGPosing) return false;
         soloMine = new SoloRun { At = clock.Elapsed.TotalSeconds };
         soloMineCame = false;
         soloSeqCount++;
-        if(LoggingOn) Log.Warning("[climax] fingering yourself: your own climax started");
+        Log.Event("climax", "fingering yourself: your own climax started");
         return true;
     }
 
     private void SoloSeqStop() => soloMine.At = -1000;
 
-    /// <summary>Someone else's body coming, shown here - no build-up (a pair's, as they tell it; your copy, fingered or
-    /// licked in a climax with you).</summary>
-    private void OtherReceiverStart(nint actor) {
-        if(actor == 0 || actor == (SelfActor()?.Address ?? 0) || DrawnLalafell(actor)) return;
-        ActorFluidsOnClimax(actor);   // (an actor of yours: its liquids)
-        // (in their own climax, fingering themselves: its coming is this one - shown already, with the rest of it)
-        if(soloRuns.TryGetValue(actor, out var going) && !going.SpasmOnly && clock.Elapsed.TotalSeconds - going.At < SoloLength) return;
-        if(soloRuns.Count > 32) soloRuns.Clear();
-        soloRuns[actor] = new SoloRun { At = clock.Elapsed.TotalSeconds, SpasmOnly = true };
+    internal void StartSolo(nint actor, double at, bool spasmOnly = false) {
+        ByAddress.MakeRoom(soloRuns, 32, actor);
+        soloRuns[actor] = new SoloRun { At = at, SpasmOnly = spasmOnly };
     }
 
-    /// <summary>How far into theirs this one is (seconds) - not in one: -1.</summary>
-    private double SoloT(nint actor) {
-        if(actor == 0) return -1;
-        var now = clock.Elapsed.TotalSeconds;
-        if(actor == (SelfActor()?.Address ?? 0)) { var mine = now - soloMine.At; return mine >= 0 && mine < SoloLength ? mine : -1; }
-        return soloRuns.TryGetValue(actor, out var run) && !run.SpasmOnly && now - run.At >= 0 && now - run.At < SoloLength ? now - run.At : -1;
+    /// <summary>Someone else's body coming, shown here - no build-up (a pair's, as they tell it; your copy, fingered or
+    /// licked in a climax with you).</summary>
+    internal void StartOtherReceiver(nint actor) {
+        if(actor == 0 || actor == (SelfActor()?.Address ?? 0) || DrawnLalafell(actor)) return;
+        jets.ActorFluidsOnClimax(actor, fromHeartButton);   // (an actor of yours: its liquids)
+        // (in their own climax, fingering themselves: its coming is this one - shown already, with the rest of it)
+        if(soloRuns.TryGetValue(actor, out var going) && !going.SpasmOnly && clock.Elapsed.TotalSeconds - going.At < SoloLength) return;
+        StartSolo(actor, clock.Elapsed.TotalSeconds, spasmOnly: true);
     }
 
     /// <summary>How fast their hands on themselves go meanwhile, against how they're set: up to nearly twice as fast as
     /// it builds; slow after; back to as set.</summary>
-    private float SoloStrokeSpeed(nint actor) {
-        var t = SoloT(actor);
+    internal float SoloStrokeSpeed(nint actor) {
+        var t = Of(actor).SoloT;
         if(t < 0) return 1f;
         if(t < SoloBuild) return 1f + 0.9f * SmoothStep((float)(t / SoloBuild));
         if(t < SoloBuild + SoloCome + SoloRest) return 0.45f;
@@ -91,9 +80,9 @@ public sealed partial class Plugin {
 
     /// <summary>Coming: the fingers held deep - where in their in-out (pushed all the way in on each wave, a little
     /// back between them). False: not now, they go in and out.</summary>
-    private bool SoloHoldPhase(nint actor, out double phase) {
+    internal bool SoloHoldPhase(nint actor, out double phase) {
         phase = 0;
-        var t = SoloT(actor);
+        var t = Of(actor).SoloT;
         var coming = t - SoloBuild;
         if(t < 0 || coming < 0 || coming >= SoloCome) return false;
         var wave = coming > ReceiverBuild ? ReceiverWave(coming - ReceiverBuild) : 0f;
@@ -102,7 +91,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Every frame, UI) yours a frame on - you come when it's built; everyone's faces and moans with it.</summary>
-    private void UpdateSoloSeq() {
+    internal void UpdateSoloSeq() {
         var now = clock.Elapsed.TotalSeconds;
         var me = SelfActor()?.Address ?? 0;
         soloPace.Clear();
@@ -117,11 +106,11 @@ public sealed partial class Plugin {
                     // (your breasts played with, nothing else: your body comes - and the milk, if it's on)
                     // (a toy on you: in you, on your pussy or breasts - your body comes; with a shaft, it shoots too - on the
                     // shaft or the balls only: just that)
-                    var toy = ToyOnMe(out var toyOnShaft, out var toyElsewhere);
-                    var shaftWorked = StrokingYourself() || FingeringYourself() || toyOnShaft || (toy && MeHasPenis);
-                    if(FingeringYourself() || !MeHasPenis || !shaftWorked || toyElsewhere) ReceiverClimaxStart();
-                    if(MeHasPenis && shaftWorked) ClimaxStart();
-                    CountClimax();
+                    var toy = toyPosing.ToyOnMe(out var toyOnShaft, out var toyElsewhere);
+                    var shaftWorked = StrokingYourself() || FingeringYourself() || toyOnShaft || (toy && penisModes.MeHasPenis);
+                    if(FingeringYourself() || !penisModes.MeHasPenis || !shaftWorked || toyElsewhere) StartReceiver();
+                    if(penisModes.MeHasPenis && shaftWorked) Start();
+                    others.StatCounts.CountClimax();
                 }
                 SoloMood(me, soloMine, t, now);
             }
@@ -139,19 +128,19 @@ public sealed partial class Plugin {
         if(t < SoloBuild) {
             var u = (float)(t / SoloBuild);
             var mood = 0.4f + 0.5f * u;
-            FaceDrive(actor, mood);
+            faces.Drive(actor, mood);
             soloPace[actor] = 1.1f + 1.1f * u;
-            if(t > SoloBuild - 1.6 && now >= run.StrainAt) { run.StrainAt = now + 0.4; FaceDrive(actor, mood, 3); }
+            if(t > SoloBuild - 1.6 && now >= run.StrainAt) { run.StrainAt = now + 0.4; faces.Drive(actor, mood, 3); }
         } else if(t < SoloBuild + SoloCome) {
-            FaceDrive(actor, 1f);
+            faces.Drive(actor, 1f);
             soloPace[actor] = 0.6f;
             var since = t - SoloBuild - ReceiverBuild;
-            while(run.FaceWave < ReceiverWaves.Length && since >= ReceiverWaves[run.FaceWave]) { FaceDrive(actor, 1f, 1); run.FaceWave++; }
+            while(run.FaceWave < ReceiverWaves.Length && since >= ReceiverWaves[run.FaceWave]) { faces.Drive(actor, 1f, 1); run.FaceWave++; }
         } else if(t < SoloBuild + SoloCome + SoloRest) {
-            if(!run.Rested) { run.Rested = true; FaceDrive(actor, -0.35f, 2); }
-            FaceDrive(actor, -0.35f);
+            if(!run.Rested) { run.Rested = true; faces.Drive(actor, -0.35f, 2); }
+            faces.Drive(actor, -0.35f);
             soloPace[actor] = 0.4f;
-        } else FaceDrive(actor, 0.4f);
+        } else faces.Drive(actor, 0.4f);
     }
 
     // ---------------------------------------------------------------- sent, taken
@@ -163,14 +152,13 @@ public sealed partial class Plugin {
         if(d.TryGetProperty("ssq", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.Array && s.GetArrayLength() == 2 &&
            s[0].NumInt32(out var count) && s[1].NumDouble(out var elapsed) && double.IsFinite(elapsed)) {
             // (a new one - or theirs already going as they came into view: from as far in as it is)
-            if(count != remote.SoloSeqSeen && remote.Owner != 0) {
-                remote.SoloSeqSeen = count;
-                if(soloRuns.Count > 32) soloRuns.Clear();
-                soloRuns[remote.Owner] = new SoloRun { At = clock.Elapsed.TotalSeconds - Math.Clamp(elapsed, 0, SoloLength) };
+            if(count != remote.Climax.SoloSeqSeen && remote.Owner != 0) {
+                remote.Climax.SoloSeqSeen = count;
+                StartSolo(remote.Owner, clock.Elapsed.TotalSeconds - Math.Clamp(elapsed, 0, SoloLength));
             }
-        } else if(remote.SoloSeqSeen != -1) {
+        } else if(remote.Climax.SoloSeqSeen != -1) {
             // (over - or stopped early)
-            remote.SoloSeqSeen = -1;
+            remote.Climax.SoloSeqSeen = -1;
             if(remote.Owner != 0 && soloRuns.TryGetValue(remote.Owner, out var run) && !run.SpasmOnly) soloRuns.TryRemove(remote.Owner, out _);
         }
     }
@@ -179,7 +167,7 @@ public sealed partial class Plugin {
 
     /// <summary>How much of the build-up's pose is on: growing as it builds, most of it given over to the spasms as
     /// you come, the rest easing off after.</summary>
-    private static float SoloEnv(double t) {
+    internal static float SoloEnv(double t) {
         if(t < 0) return 0f;
         if(t < SoloBuild) return SmoothStep((float)(t / SoloBuild));
         var coming = t - SoloBuild;
@@ -194,13 +182,13 @@ public sealed partial class Plugin {
         if(!config.Enabled || Client.IsGPosing) return;
         if(SelfActor() is { } self && !SelfLalafell) {
             var mine = now - soloMine.At;
-            if(mine >= 0 && mine < SoloLength) SoloBuildBody(self.Address, hands, mine);
+            if(mine >= 0 && mine < SoloLength) SoloBuildBody(self.Address, holds.ActingNow.Hands, mine);
         }
         foreach(var (actor, run) in soloRuns) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor) || FarFromCamera(actor)) continue;
             var t = now - run.At;
             if(t < 0) continue;
-            var set = RemoteFor(actor)?.Hands;
+            var set = others.Pairs.For(actor)?.Hands;
             if(run.SpasmOnly) { if(t < ReceiverLength) ReceiverBody(actor, set, t, false); continue; }
             if(t >= SoloLength) continue;
             SoloBuildBody(actor, set, t);
@@ -214,16 +202,16 @@ public sealed partial class Plugin {
     /// <summary>The build-up on one body, on top of its animation: the whole body down a little (the knees giving) and
     /// rocking, the hips tilting to and fro - quicker as it goes - the back arching and breathing, the head back. The feet
     /// stay where they stand; a hand fingering its own body goes with the hips.</summary>
-    private unsafe void SoloBuildBody(nint actor, HandHold?[]? handSet, double t) {
+    private unsafe void SoloBuildBody(nint actor, HandSlots? handSet, double t) {
         var e = SoloEnv(t);
-        if(e <= 0.002f || carryPosed.Contains(actor) || carryCarriers.Contains(actor)) return;
+        if(e <= 0.002f || scene.InCarryPose(actor)) return;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || pose->Skeleton == null) return;
         var body = HandBody(actor);
         var root = BoneIndex(body, pose, "n_hara");
         if(root < 0 || BoneIndex(body, pose, "j_kosi") < 0) return;
         var tree = Subtree(body, pose, root);
-        var before = new Dictionary<int, hkQsTransformf>(tree.Length);
+        using var lentBefore = Spare.Map(out Dictionary<int, hkQsTransformf> before);
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) return;
@@ -243,10 +231,12 @@ public sealed partial class Plugin {
             RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(axis, angle), soloTouched);
         }
         // (the feet: kept where they stand - the legs bend to them)
-        var feet = new List<(string Upper, string Lower, string End, Vector3 At, Quaternion Turn)>();
-        foreach(var (upper, lower, end, side) in ReceiverLimbs)
-            if(side < 0 && Read(pose, BoneIndex(body, pose, end), out var endAt, out var endTurn)) feet.Add((upper, lower, end, endAt, endTurn));
-        var follow = HipsFollowers(actor, body, pose, handSet);
+        var stood = new Footing(body, pose, scene.Stances.Of(actor));
+        using var lentHold = Spare.List(out List<(int Side, Vector3 At, Quaternion Turn)> hold);
+        for(var side = 0; side < 2; side++)
+            if(handSet?[side] is { } held && OnAnother(held, actor) && Read(pose, BoneIndex(body, pose, Limb(side).End), out var handAt, out var handTurn)) hold.Add((side, handAt, handTurn));
+        using var lentFollow = Spare.List(out List<(int Side, Vector3 Local, Quaternion Rel)> follow);
+        HipsFollowers(actor, body, pose, handSet, follow);
         climaxMoved.Add(actor);
         // the rocking: from a little under once a second to over twice, as it builds - stopping as it hits
         var ts = (float)t;
@@ -254,9 +244,11 @@ public sealed partial class Plugin {
         var rock = MathF.Sin(MathF.Tau * (0.9f * tb + 1.3f / (2f * (float)SoloBuild) * tb * tb + 2.2f * MathF.Max(0f, ts - (float)SoloBuild)));
         var rocking = t < SoloBuild ? SmoothStep((float)(t / SoloBuild)) : MathF.Max(0f, 1f - (float)(t - SoloBuild) / 0.6f);
         var breath = MathF.Sin(ts * (2.4f + 1.6f * e));
+        // (a mouth on a spot stays there: only the hips tilt then)
+        var back = 1f - body.MouthTaken;
         // the whole body: down a little, wavering - not sat down - and to and fro with the rocking
         var drop = Seated(actor) ? 0f : e * (0.022f + 0.006f * MathF.Sin(ts * 1.7f));
-        var shift = new Vector3(0f, -drop, 0f) + front * (0.005f * rock * rocking);
+        var shift = (new Vector3(0f, -drop, 0f) + front * (0.005f * rock * rocking)) * back;
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null) continue;
@@ -264,11 +256,13 @@ public sealed partial class Plugin {
         }
         // the hips against the fingers, the back arching and breathing, the head going back - rolling a little
         Turn("j_kosi", left, (1f * e + 3f * rock * rocking) * deg);
-        Turn("j_sebo_b", left, -(3.5f * e + 1f * breath * e) * deg);
-        Turn("j_sebo_c", left, -(1.5f * e + 0.6f * breath * e) * deg);
-        Turn("j_kubi", left, -8f * e * deg);
-        Turn("j_kubi", front, 3f * e * MathF.Sin(ts * 0.9f) * deg);
-        foreach(var (upper, lower, end, at, turn) in feet) ReachLimb(body, pose, upper, lower, end, at, turn);
+        Turn("j_sebo_b", left, -(3.5f * e + 1f * breath * e) * back * deg);
+        Turn("j_sebo_c", left, -(1.5f * e + 0.6f * breath * e) * back * deg);
+        Turn("j_kubi", left, -8f * e * back * deg);
+        Turn("j_kubi", front, 3f * e * MathF.Sin(ts * 0.9f) * back * deg);
+        soloTouched.Clear();
+        stood.PutBack(body, pose, root, soloTouched);
+        foreach(var (side, at, turn) in hold) WristTo(body, pose, side, at, turn, soloTouched);
         HipsFollow(body, pose, follow);
         // (the face's, hair's, ears' skeletons hung on the body: moved with it)
         MoveHungSkeletons(actor, pose, before);

@@ -29,6 +29,8 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # (in $(...) too: bash turns -e off in there, and a failed upload in publish() was written down as done)
+          shopt -s inherit_errexit
 
           # One release per channel: "latest" (latest.zip, everyone) and "testing" (testing.zip, those who chose to
           # receive testing versions in the plugin installer). Each keeps what its replaced files were downloaded in its

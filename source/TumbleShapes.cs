@@ -116,7 +116,7 @@ internal static class TumbleShapes {
         bubbles plastic 120 0.3 0.5 186,186,530 0,0,530 -530,177;110,186;243,176;331,131;530,145
         """;
     private static readonly Dictionary<string, string[]> all = Data.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(l => l.Split(' ')).ToDictionary(l => l[0]);
-    private static readonly Dictionary<(string, int), Tumble.Shape> made = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, int), Tumble.Shape> made = new();   // (TumbleRun.Warm asks too, on another thread)
     /// <summary>One, as big as that. Null: nothing that lies about.</summary>
     internal static Tumble.Shape? Of(string type, float size) {
         if(BallShapes.Of(type, size, 0) is { } own) return own;

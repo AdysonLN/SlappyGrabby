@@ -9,7 +9,8 @@ namespace GrabbySlappy;
 // as set, a little more or less from one stretch to the next). So you do what they did, where and how they did it,
 // that much later: the same path, the same turns - and a hand swap of theirs waits as long too. Yours alone: nothing
 // a pair has to have.
-public sealed partial class Plugin {
+/// <summary>Steers your character to follow a leading pair by hand, leash, or carry, with optional random delay and settle.</summary>
+internal sealed partial class Following {
     private readonly List<(double Due, LeadInfo Lead)> followLate = new();
     private readonly Random followRandom = new();
     private float followLag = 0.2f, followLagTo = 0.2f;
@@ -36,7 +37,7 @@ public sealed partial class Plugin {
             followLateSeen = lead.At;
             // how late: about what's set (from three quarters of it to one and a half times), another amount every few seconds
             // (carried: about half a second, whatever's set - each place round the carrier a little later than the last)
-            var set = carriedByOwner != 0 ? 0.5f + 0.15f * Math.Clamp(carriedSlot, 0, 3) : Math.Clamp(config.DelayedFollowSeconds, 0.05f, 1f);
+            var set = carrying.CarriedBy != 0 ? 0.5f + 0.15f * Math.Clamp(carrying.CarriedSlot, 0, 3) : Math.Clamp(config.DelayedFollowSeconds, 0.05f, 1f);
             if(now > followLagUntil) {
                 followLagTo = set * (0.75f + (float)followRandom.NextDouble() * 0.75f);
                 followLagUntil = now + 2 + followRandom.NextDouble() * 3;
@@ -56,25 +57,25 @@ public sealed partial class Plugin {
 
     /// <summary>A pair's hands as just sent: how long they wait before they're shown, if it's the hand holding yours
     /// changing over (they turned round) while you follow late - you get there first, as they did. 0: at once.</summary>
-    private float HandSwapLate(RemotePlayer remote, WantedHold?[] now) {
-        if(!FollowLateOn || !followingPair || remote.Owner == 0 || remote.Owner != followedOwner) return 0;
-        var mine = MyIdent();
+    internal float HandSwapLate(RemotePlayer remote, WantedHold?[] now) {
+        if(!FollowLateOn(walker.OnLeash) || !followingPair || remote.Owner == 0 || remote.Owner != followedOwner) return 0;
+        var mine = Presence.MyIdent();
         if(mine.Length == 0) return 0;
         static (int Count, int Side, int Zone) Mine(WantedHold?[] set, string mine) {
             (int Count, int Side, int Zone) found = (0, -1, -1);
             foreach(var w in set) if(w != null && w.To == mine && ZoneDef.All[w.Zone].Kind == ZoneKind.Hand) found = (found.Count + 1, w.Side, w.Zone);
             return found;
         }
-        var (hadCount, hadSide, hadZone) = Mine(remote.Wanted, mine);
+        var (hadCount, hadSide, hadZone) = Mine(remote.Grabs.Wanted, mine);
         var (count, side, zone) = Mine(now, mine);
         return hadCount == 1 && count == 1 && (hadSide != side || hadZone != zone) ? followLag : 0;
     }
 
     /// <summary>(Every frame.) Hands kept back whose moment has come: shown.</summary>
-    private void LateHandsTick() {
+    internal void LateHandsTick() {
         var now = Environment.TickCount64 / 1000.0;
-        foreach(var remote in remotes.Values)
-            if(remote.WantedLate != null && now >= remote.WantedLateDue) { remote.Wanted = remote.WantedLate; remote.WantedLate = null; }
+        foreach(var remote in people.Pairs.All)
+            if(remote.Grabs.WantedLate != null && now >= remote.Grabs.WantedLateDue) { remote.Grabs.Wanted = remote.Grabs.WantedLate; remote.Grabs.WantedLate = null; }
     }
 
     // ---- let go of: you don't stop dead wherever you'd got to (a step behind, with the delay) - you finish the walk to
@@ -100,17 +101,17 @@ public sealed partial class Plugin {
     /// (the spot to walk to and the way to face are set).</summary>
     private unsafe bool SettleStep(Vector3 me, float myFacing, bool wasFollowing) {
         var now = Environment.TickCount64 / 1000.0;
-        if(wasFollowing && now - settleSeenAt < 0.5) { settling = true; settleFrom = now; walkArrived = false; }
+        if(wasFollowing && now - settleSeenAt < 0.5) { settling = true; settleFrom = now; walker.ResetArrival(); }
         else if(settling && now - settleLastAt > 0.2) settling = false;   // (something else walked you in between: over)
         if(!settling) return false;
         settleLastAt = now;
         // (you moved yourself, or it's taking too long: yours)
-        if(userInputWas || additiveWas || (DateTime.UtcNow - userMovedAt).TotalSeconds < 0.5 || now - settleFrom > 2.5) { settling = false; return false; }
+        if(walker.Pressing || (DateTime.UtcNow - walker.MovedAt).TotalSeconds < 0.5 || now - settleFrom > 2.5) { settling = false; return false; }
         // the first moment: still by where they are - they take a step or two more before they stand, and what the game
         // shows of them is a little behind
-        if(now - settleFrom < 0.8 && !float.IsNaN(settleBeside.X) && LeaderReallyAt(settleOwner) is { } at) {
+        if(now - settleFrom < 0.8 && !float.IsNaN(settleBeside.X) && leading.LeaderReallyAt(settleOwner) is { } at) {
             settleSpot = at + settleBeside;
-            var real = PairOfCopy(settleOwner) is var r and not 0 ? r : settleOwner;
+            var real = companions.PairOfCopy(settleOwner) is var r and not 0 ? r : settleOwner;
             if(!float.IsNaN(settleTurn) && ObjectAlive(real))
                 settleFacing = WrapPi(((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)real)->Rotation + settleTurn);
         }
@@ -118,8 +119,6 @@ public sealed partial class Plugin {
         if(away > 4f) { settling = false; return false; }   // (they're off: not run after)
         var faced = float.IsNaN(settleFacing) || MathF.Abs(WrapPi(settleFacing - myFacing)) < 0.08f;
         if(now - settleFrom >= 0.8 && away < 0.15f && faced) { settling = false; return false; }
-        walkTarget = settleSpot;
-        walkFacing = settleFacing;
         return true;
     }
 }

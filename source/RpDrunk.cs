@@ -3,128 +3,178 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
-using Dalamud.Game.ClientState.Conditions;
 using SlappyProps;
 
 namespace GrabbySlappy;
 
-// How drunk and how high everyone is: yours by what you swallow and breathe in and what sobers you up, a pair's as they say. What that
-// does: the body (RpTipsyBody.cs), your own screen (RpMood.cs), the lids here.
-public sealed partial class Plugin {
-    private readonly RpTipsy tipsy = new();
-    private readonly int tipsySeed = Random.Shared.Next(1, 60000);   // (whose sway it is: every screen works out the same from it)
-    private double tipsyAt;
-    private volatile bool tipsyOffNow;                     // (the screen)
-    private volatile bool tipsyStill, tipsySwims;          // (the bodies: everywhere but against other players and in a cutscene)
+// How drunk, how high, how full of coffee everyone is: yours by what you swallow and breathe in and what sobers you up, a pair's as they say. What
+// that does: the body (RpTipsyBody.cs), your own screen (RpMood.cs), your ears (RpEars.cs), the lids here.
+/// <param name="sways">Seconds, the same on every screen: everyone's sway goes by it.</param>
+internal sealed class Tipsiness(Settings config, Dictionary<string, RemotePlayer> remotes, Tipsiness.Around around, Tipsiness.Seen seen, Func<double> sways) {
+    /// <param name="Me">Who you are now: in GPose, who you pose as.</param>
+    internal readonly record struct Around(Func<nint> Me, Func<Place> Now);
+    /// <param name="Away">On a mount, in the water, a cutscene.</param>
+    internal readonly record struct Place(bool Fights, bool Duty, bool Pvp, bool Cutscene, bool Swims, bool Away) {
+        internal static Place Here() {
+            var swims = Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Swimming] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Diving];
+            return new(Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting], InDuty, InPvPMatch, InCutscene, swims,
+                Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] || swims || InCutscene);
+        }
+    }
+    /// <summary>What of it is seen of somebody.</summary>
+    /// <param name="Body">How heavy their lids are, how much of the sway shows on them, how much of it up the back (StandingBody.SwayOf).</param>
+    /// <param name="OutLids">Passed out: how far those are shut then. Null: they aren't.</param>
+    internal readonly record struct Seen(Func<nint, (float Lids, float Much, float Top)> Body, Func<nint, float?> OutLids);
 
     /// <summary>One person's, as it's shown: gone over to bit by bit.</summary>
-    private sealed class Tipsy {
-        public float Drunk, High, Wired, Weight, Top;             // (Weight: the hips and the legs, where they're its to move. Top: the back, the neck, the head)
-        public float Back = 1, Held;                       // (how much of the back's its to move, how far the head has to stay where it is: eased)
-        public float Sat, Stands, Near;                    // (caffeine: sat down - only the legs are its to move then; the feet are down; something's at the lips. All eased)
-        public int Seed = 1, Seen;
-        public bool Walks = true;
-        public readonly RpTipsyWalk Walk = new();
-        public float Lids;
-        public float Low;                                   // (the hips let down so far, for legs that wouldn't reach: eased)
-        public bool OnlyLeans;                             // (here for that alone)
-        public bool Leant;                                 // (gone up to something a hand's on, leant to it: SurfaceBody.cs)
-        public bool Leg0;                                  // (the legs' pose has been ours: put back as it was once more)
+    /// <param name="Seed">Whose sway it is: every screen works out the same from it.</param>
+    internal readonly record struct Level(float Drunk, float High, float Wired, int Seed = 1, bool Walks = true) {
+        internal bool Any => Drunk > 0 || High > 0 || Wired > 0;
     }
-    private readonly Dictionary<nint, Tipsy> tipsies = new();
 
-    /// <summary>Not shown for now. In a duty it always is, the fights too: that's the fun of it. (Not against other players.)</summary>
-    private static bool TipsyOff(bool fights, bool duty, bool pvp, bool elsewhere) => elsewhere || pvp || fights && !duty;
+    private readonly RpTipsy mine = new();
+    private readonly RpCaffeine caffeine = new();
+    private readonly int seed = Random.Shared.Next(1, 60000);
+    private readonly Dictionary<nint, Level> people = ByAddress.Map<Level>();
+    private readonly HashSet<nint> said = new();                   // (this frame: whose it's known of, yours or a pair's)
+    private double at;
+    private volatile bool off, still, swims;
 
-    /// <summary>(The UI, every frame) yours comes on and wears off; everyone's shown as much as it is.</summary>
-    private void UpdateTipsy() {
+    /// <summary>Yours, as it is.</summary>
+    internal float Drunk => mine.Drunk;
+    internal float High => mine.High;
+    internal float Wired => caffeine.Level;
+    internal int Seed => seed;
+    /// <summary>Your screen's and your ears': not now.</summary>
+    internal bool Off => off;
+    /// <summary>Nobody's body sways: against other players and in a cutscene.</summary>
+    internal bool Still => still;
+    /// <summary>You're in the water.</summary>
+    internal bool Swims => swims;
+
+    /// <summary>Everyone it shows on.</summary>
+    internal Dictionary<nint, Level>.KeyCollection Everyone => people.Keys;
+    /// <summary>How much of it shows on somebody now: nothing on whoever isn't one of Everyone.</summary>
+    internal Level LevelOf(nint who) => people.GetValueOrDefault(who);
+
+    /// <summary>(The UI, every frame) yours comes on and wears off; everyone's shown as much as it is. How long it's been, in seconds.</summary>
+    internal float Update() {
         var now = clock.Elapsed.TotalSeconds;
-        var dt = (float)Math.Clamp(now - tipsyAt, 0, 2);
-        tipsyAt = now;
-        tipsy.Step(dt, 1, config.RpWears);
+        var dt = (float)Math.Clamp(now - at, 0, 2);
+        at = now;
+        mine.Step(dt, 1, config.RpWears);
         caffeine.Step(dt, config.RpWears);
-        tipsyOffNow = TipsyOff(Conditions[ConditionFlag.InCombat] || Conditions[ConditionFlag.Casting], InDuty, InPvPMatch,
-            Conditions[ConditionFlag.Mounted] || Conditions[ConditionFlag.Swimming] || Conditions[ConditionFlag.Diving] || InCutscene);
-        (tipsyStill, tipsySwims) = (InPvPMatch || InCutscene, Conditions[ConditionFlag.Swimming] || Conditions[ConditionFlag.Diving]);
-        if(SelfActor() is { } me) Shown(me.Address, config.RpTipsyBody ? tipsy.Drunk : 0, config.RpTipsyBody ? tipsy.High : 0, config.RpCaffeineBody ? caffeine.Level : 0, tipsySeed, config.RpTipsyWalk);
-        foreach(var remote in remotes.Values) if(remote.Owner != 0) Shown(remote.Owner, remote.Drunk, remote.High, remote.Wired, remote.TipsySeed, remote.TipsyWalks);
+        var here = around.Now();
+        // (in a duty it always shows, the fights too: that's the fun of it. Not against other players)
+        off = here.Away || here.Pvp || here.Fights && !here.Duty;
+        (still, swims) = (here.Pvp || here.Cutscene, here.Swims);
+        said.Clear();
+        if(around.Me() is not 0 and var me) Shown(me, new(config.RpTipsyBody ? mine.Drunk : 0, config.RpTipsyBody ? mine.High : 0, config.RpCaffeineBody ? caffeine.Level : 0, seed, config.RpTipsyWalk));
+        foreach(var remote in remotes.Values) if(remote.Owner != 0) Shown(remote.Owner, new(remote.Drink.Drunk, remote.Drink.High, remote.Drink.Wired, remote.Drink.TipsySeed, remote.Drink.TipsyWalks));
+        // (no pair any more, and still there: it wears off them. In GPose the copies stand in: whoever they stand for is as before once it's over)
+        if(!Client.IsGPosing) foreach(var (who, had) in people) if(!said.Contains(who)) Shown(who, had with { Drunk = 0, High = 0, Wired = 0 });
         List<nint>? gone = null;
-        foreach(var (who, t) in tipsies) if(!ObjectAlive(who) || t.Drunk <= 0 && t.High <= 0 && t.Wired <= 0 && t.Weight <= 0 && t.Top <= 0 && t.Sat <= 0 && !t.Leant) (gone ??= new()).Add(who);
-        if(gone != null) foreach(var who in gone) tipsies.Remove(who);
-        UpdateMood(dt);
-        UpdateEars(dt);
+        foreach(var (who, level) in people) if(!Presence.Has(who) || !level.Any) (gone ??= new()).Add(who);
+        if(gone != null) foreach(var who in gone) people.Remove(who);
+        return dt;
 
-        void Shown(nint who, float drunk, float high, float wired, int seed, bool walks) {
-            if(!config.Enabled) (drunk, high, wired) = (0, 0, 0);
-            if(!tipsies.TryGetValue(who, out var t)) {
-                if(drunk < .01f && high < .01f && wired < .02f || tipsies.Count > 64 || !ObjectAlive(who)) return;
-                tipsies[who] = t = new Tipsy();
-            }
-            (t.Seed, t.Walks) = (seed, walks);
+        void Shown(nint who, Level to) {
+            said.Add(who);
+            if(!config.Enabled) to = to with { Drunk = 0, High = 0, Wired = 0 };
+            if(!people.TryGetValue(who, out var had) && (to is { Drunk: < .01f, High: < .01f, Wired: < .02f } || people.Count > 64 || !Presence.Has(who))) return;
             var k = 1 - MathF.Exp(-MathF.Min(dt, .1f) / 1.2f);
-            t.Drunk += (drunk - t.Drunk) * k;
-            t.High += (high - t.High) * k;
-            t.Wired += (wired - t.Wired) * k;
-            if(drunk <= 0 && t.Drunk < .004f) t.Drunk = 0;
-            if(high <= 0 && t.High < .004f) t.High = 0;
-            if(wired <= 0 && t.Wired < .004f) t.Wired = 0;
+            float Eased(float from, float goes) => from + (goes - from) * k is var its && goes <= 0 && its < .004f ? 0 : its;
+            people[who] = to with { Drunk = Eased(had.Drunk, to.Drunk), High = Eased(had.High, to.High), Wired = Eased(had.Wired, to.Wired) };
         }
     }
 
-    /// <summary>Something of a drink's gone down: only yours counts here, a pair says how drunk they are.</summary>
-    private void RpDrank(Prop p, float ml) {
-        if(SelfActor()?.Address != RpWhoHas(p)) return;
-        CaffeineDrank(p, ml);
-        if(RpWater(p)) { var bottle = WaterDoes * ml / (p.Type == "rp_water" ? p.Capacity : 400); tipsy.Water(bottle); caffeine.Water(bottle); }
-        else if(p.Strength >= .005f) tipsy.Drank(1, RpStrength.Drinks(ml, p.Strength, 2 * config.RpHead));
+    /// <summary>(It failed) shown on nobody. How much there is in you stays.</summary>
+    internal void Forget() => people.Clear();
+    /// <summary>(Logged out) nothing in you, and nobody it shows on.</summary>
+    internal void Clear() {
+        mine.Sober();
+        caffeine.Clear();
+        Forget();
+    }
+
+    // ---- what goes in, and what helps
+
+    /// <summary>Something of a drink's gone down: of yours: a pair says how drunk they are.</summary>
+    internal void Drank(Prop p, float ml) {
+        if(p.Wakes > 0) caffeine.Drank(ml * p.Wakes * config.RpHead);
+        if(IsWater(p)) { var bottle = WaterDoes * ml / (p.Type == "rp_water" ? p.Capacity : 400); mine.Water(bottle); caffeine.Water(bottle); }
+        else if(p.Strength >= .005f) mine.Drank(1, RpStrength.Drinks(ml, p.Strength, 2 * config.RpHead));
         // (coffee doesn't sober anyone up: it only feels like it. RpCaffeine.Edge)
-        else if(p.Wakes <= 0) tipsy.Sobers(RpStrength.Sobers(ml, p.Strength));
+        else if(p.Wakes <= 0) mine.Sobers(RpStrength.Sobers(ml, p.Strength));
     }
     private const float WaterDoes = 3.2f;                  // (a quarter of a bottle, and it's all gone)
     /// <summary>Water: a bottle of it, or a glass of something as clear, with nothing in it.</summary>
-    private static bool RpWater(Prop p) => p.Strength < .005f && (p.Type == "rp_water" || p.Of == "water" || p.Inside.Cloud(.5f) < .1f && MathF.Min(p.Liquid.X, MathF.Min(p.Liquid.Y, p.Liquid.Z)) > .62f);
+    private static bool IsWater(Prop p) => p.Strength < .005f && (p.Type == "rp_water" || p.Of == "water" || p.Inside.Cloud(.5f) < .1f && MathF.Min(p.Liquid.X, MathF.Min(p.Liquid.Y, p.Liquid.Z)) > .62f);
 
-    private void RpDragged(Prop p) {
-        if(SelfActor()?.Address == RpWhoHas(p) && p.Like == "rp_joint")
-            // (by how much it was. By itself they come more often than anyone clicks: each counts for less)
-            tipsy.Drag(.28f * p.Took * (rpItems.TryGetValue(p.Id, out var item) && item.Auto ? .5f : 1) * config.RpHead);
+    /// <summary>A drag of a joint, of yours: by how much it was. By itself they come more often than anyone clicks: each counts for less.</summary>
+    internal void Dragged(float took, bool byItself) => mine.Drag(.28f * took * (byItself ? .5f : 1) * config.RpHead);
+
+    /// <summary>Drunk this much, from now on.</summary>
+    internal void SetDrunk(float level) => mine.SetDrunk(level);
+
+    /// <summary>/slappy caffeine: so many milligrams in you, now. "off": none. What to say to that; null: nothing.</summary>
+    internal string? Command(string arg) {
+        if(arg.Equals("off", StringComparison.OrdinalIgnoreCase)) { caffeine.Clear(); return null; }
+        if(float.TryParse(arg, NumberStyles.Float, CultureInfo.InvariantCulture, out var mg) && float.IsFinite(mg)) caffeine.Set(mg);
+        return $"{Feels()} - /slappy caffeine 300 (milligrams; a coffee is about 100), or off";
+    }
+
+    /// <summary>How you feel, in words.</summary>
+    internal string Feels() {
+        var feels = RpTipsy.Feels(mine.Drunk, mine.High);
+        if(RpCaffeine.Name(caffeine.Level) is not { } name) return feels;
+        return (mine.Drunk < .06f && mine.High < .04f ? char.ToUpperInvariant(name[0]) + name[1..] : feels + ", " + name) + FormattableString.Invariant($" ({caffeine.Mg:0} mg)");
     }
 
     // ---- what pairs are told: how drunk, how high, whose sway, whether they walk with it
-    private string TipsyState() {
-        float drunk = config.RpTipsyBody ? tipsy.Drunk : 0, high = config.RpTipsyBody ? tipsy.High : 0, wired = config.RpCaffeineBody ? caffeine.Level : 0;
+    internal string State() {
+        float drunk = config.RpTipsyBody ? mine.Drunk : 0, high = config.RpTipsyBody ? mine.High : 0, wired = config.RpCaffeineBody ? caffeine.Level : 0;
         if(drunk < .01f && high < .01f && wired < .02f) return string.Empty;
         // (the caffeine last, and only if there is any: an older version reads the first four)
-        return string.Create(CultureInfo.InvariantCulture, $",\"rpt\":[{drunk:0.##},{high:0.##},{tipsySeed},{(config.RpTipsyWalk ? 1 : 0)}{(wired < .02f ? string.Empty : FormattableString.Invariant($",{wired:0.##}"))}]");
+        return string.Create(CultureInfo.InvariantCulture, $",\"rpt\":[{drunk:0.##},{high:0.##},{seed},{(config.RpTipsyWalk ? 1 : 0)}{(wired < .02f ? string.Empty : FormattableString.Invariant($",{wired:0.##}"))}]");
     }
 
-    private static void ReceiveTipsy(RemotePlayer remote, JsonElement d) {
-        (remote.Drunk, remote.High, remote.Wired) = (0, 0, 0);
+    internal static void Receive(RemotePlayer remote, JsonElement d) {
+        (remote.Drink.Drunk, remote.Drink.High, remote.Drink.Wired) = (0, 0, 0);
         if(!d.TryGetProperty("rpt", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() < 4) return;
         if(!list[0].NumSingle(out var drunk) || !list[1].NumSingle(out var high) || !list[2].NumInt32(out var seed) || !list[3].NumInt32(out var walks) || !float.IsFinite(drunk + high)) return;
-        (remote.Drunk, remote.High, remote.TipsySeed, remote.TipsyWalks) = (Math.Clamp(drunk, 0, 2), Math.Clamp(high, 0, 1), Math.Clamp(seed, 1, 60000), walks != 0);
-        if(list.GetArrayLength() > 4 && list[4].NumSingle(out var wired) && float.IsFinite(wired)) remote.Wired = Math.Clamp(wired, 0, 1);
+        (remote.Drink.Drunk, remote.Drink.High, remote.Drink.TipsySeed, remote.Drink.TipsyWalks) = (Math.Clamp(drunk, 0, 2), Math.Clamp(high, 0, 1), Math.Clamp(seed, 1, 60000), walks != 0);
+        if(list.GetArrayLength() > 4 && list[4].NumSingle(out var wired) && float.IsFinite(wired)) remote.Drink.Wired = Math.Clamp(wired, 0, 1);
     }
 
-    // ---- the lids: heavier the more there is in you
-    private float TipsyLids(nint actor) => outBodies.TryGetValue(actor, out var o) ? OutLids(o) : tipsies.TryGetValue(actor, out var t) ? t.Lids * MathF.Max(t.Weight, t.Top) * (1 - .55f * t.Wired) : 0;
+    // ---- the lids: heavier the more there is in them
 
-    /// <summary>Passed out: shut, and up again a little before they are.</summary>
-    private static float OutLids(OutBody o) {
-        var t = (float)(RpClock - o.At);
-        return o.Stage switch { RpSleepy.Stage.Going => Math.Clamp(.4f + t / 1.2f, 0, 1), RpSleepy.Stage.Out => 1, _ => Math.Clamp(1.1f - t / 3, .35f, 1) };
+    internal float LidsOf(nint actor) {
+        if(seen.OutLids(actor) is { } shut) return shut;
+        var (lids, much, _) = seen.Body(actor);
+        return lids * much * (1 - .55f * LevelOf(actor).Wired);
     }
 
     /// <summary>A face with heavy lids: on whatever there is of one.</summary>
-    private SignExpression TipsyFace(nint actor, SignExpression face) {
-        var lids = TipsyLids(actor);
+    internal SignExpression FaceOf(nint actor, SignExpression face) {
+        var lids = LidsOf(actor);
         // (caffeine: wide open, one lid jumping)
-        var wide = !outBodies.ContainsKey(actor) && tipsies.TryGetValue(actor, out var t) && t.Wired > .02f ? CaffeineBody(t) : default;
-        var top = wide == default ? 0 : tipsies[actor].Top;
+        var wide = seen.OutLids(actor) == null && LevelOf(actor) is { Wired: > .02f } level ? Jitters(level) : default;
+        var top = wide == default ? 0 : seen.Body(actor).Top;
         if(lids < .02f && top <= 0) return face;
         if(face.Weight <= 0) face = new SignExpression(Gesture.None, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0) { Prop = true };
         if(top > 0) face = face with { Wide = wide.Wide * top * (1 - lids) / MathF.Max(face.Weight, .3f), LidLeft = Math.Clamp(wide.LidLeft * top / MathF.Max(face.Weight, .3f), 0, 1), LidRight = Math.Clamp(wide.LidRight * top / MathF.Max(face.Weight, .3f), 0, 1) };
         if(lids < .02f) return face;
         return face with { Lids = Math.Clamp(MathF.Max(face.Lids, lids / MathF.Max(face.Weight, .3f)), 0, 1) };
+    }
+
+    /// <summary>What caffeine does to a body with that much of it, this moment.</summary>
+    internal RpCaffeine.Jitters Jitters(in Level level) => level.Wired > 0 ? RpCaffeine.Body(sways(), (uint)level.Seed, level.Wired, level.Drunk) : default;
+
+    /// <summary>What a hand that holds something shakes by (its own way: over, up and down, sideways - degrees).</summary>
+    internal Vector3 Shakes(nint who, bool left) {
+        if(LevelOf(who) is not { Wired: > .02f } level) return default;
+        var j = Jitters(level);
+        return (left ? j.HandLeft : j.HandRight) * SmoothStep(seen.Body(who).Top);
     }
 }

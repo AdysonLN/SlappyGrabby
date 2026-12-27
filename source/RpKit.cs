@@ -204,8 +204,7 @@ public sealed partial class PropScene
         // (held up for a drink that's being made: from there, not from where it's only held)
         if(!p.Kept&&p.Up is {} up){goal=Pose.Blend(up,goal,near);p.Grip=p.Before;near=1-(1-Smooth(p.Raised))*(1-near);}
         p.Placing=true;p.Away=near;p.Lipped=false;
-        var from=actors[p.Owner].Shoulder(p.Side.Value);var off=goal.At-from;float most=.96f*actors[p.Owner].Reach;
-        if(off.Length()>most)goal=goal with {At=from+Unit(off,Z)*most};
+        goal=goal with {At=Ape.Posing.ArmPlacer.Within(actors[p.Owner].Shoulder(p.Side.Value),goal.At,.96f*actors[p.Owner].Reach)};
         p.ToBe=goal;p.Grip=Pose.Blend(p.Grip,goal,near);if(way is {} w)p.HandWay=w;
     }
     // (put down, a little further than an arm goes: the hand as near as it gets, the rest let be)
@@ -272,7 +271,7 @@ public sealed partial class PropScene
         // (its burning end there: from the hand's side, so steeply down)
         var spot=t.World(own);var from=a.Shoulder(p.Side.Value);var ahead=Unit(Flat(spot-from),Z);ahead=Vector3.Transform(ahead,Rot(Y,yaw));
         var way=ahead*MathF.Cos(down)-Y*MathF.Sin(down);
-        return AtSocket(p,TipOf(p),spot,Quaternion.Normalize(Between(Z,way)));
+        return AtSocket(p,TipOf(p),spot,Quaternion.Normalize(Ape.Posing.TwoBone.Between(Z,way)));
     }
     // How steeply down it goes in there to have its ash tapped off, to be stubbed out, and which way its other end is up, off facing whoever has it (a right
     // hand's): by how it's held, the way that wrist has it easiest. Worked out offline ("Grip fixes") - its end to them whatever the hold, it was folded double.
@@ -294,7 +293,7 @@ public sealed partial class PropScene
             var way=TrayWay(p);goal=InTray(p,t,new(0,0,t.Rig.Floor+.040f+Hang(p)),way.Tap,way.Way,a);
         }
         // (none near: out to the side, onto the ground)
-        else goal=AtSocket(p,TipOf(p),f.At(new(.27f,-.42f,.30f)),Between(Z,f.Way(Vector3.Normalize(new(.35f,-.62f,.70f)))));
+        else goal=AtSocket(p,TipOf(p),f.At(new(.27f,-.42f,.30f)),Ape.Posing.TwoBone.Between(Z,f.Way(Vector3.Normalize(new(.35f,-.62f,.70f)))));
         // (knocked: its end down a little, quick, and up)
         var over=Vector3.Transform(X,goal.Turn);
         goal=goal with {Turn=Quaternion.Normalize(Rot(Unit(Vector3.Cross(Vector3.Transform(Z,goal.Turn),-Y),over),.16f*tap)*goal.Turn)};
@@ -359,7 +358,7 @@ public sealed partial class PropScene
         // (so deep in it as it's wide)
         float deep=MathF.Sqrt(MathF.Max(0,1-MathF.Min(1,(thick/t.Rig.CutR)*(thick/t.Rig.CutR))));
         var spot=new Vector3(n[0],n[1],n[2]-t.Rig.CutR*.86f+thick+t.Rig.CutR*.30f*(1-deep));
-        var turn=Quaternion.Normalize(t.Grip.Turn*Between(Z,way));
+        var turn=Quaternion.Normalize(t.Grip.Turn*Ape.Posing.TwoBone.Between(Z,way));
         return AtSocket(p,new(0,0,on),t.World(spot),turn);
     }
     public bool RestIn(long actor,long id,long tray)

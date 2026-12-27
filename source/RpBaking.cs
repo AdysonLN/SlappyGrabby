@@ -9,29 +9,47 @@ using FFXIVClientStructs.FFXIV.Client.Graphics.Render;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using SlappyProps;
+using static GrabbySlappy.PlainLooks;
 
 namespace GrabbySlappy;
 
 // What's only standing there needs no bones: after a few seconds of nothing it's drawn with a plain model of itself, as it is just then
 // (PropBaker.cs) - on one bone, in as few pieces as it has materials - and put where it is once. A hand, a kick, a drop more in it: its own
 // model again, and the plain one stays till that's there, in the hand too.
-public sealed partial class Plugin {
+internal sealed partial class PlainModels(Settings config, Props props, PropPack propPack, PropModels propModels, LooseModels looseModels,
+    OwnObjects ownObjects, StandInLooks standInLooks, PropMessages propMessages, PlacedProps placedProps) {
     private const double RpBakeAfter = 3, RpBakeEvery = .12, RpBakeKept = 60;   // (seconds: nothing changed for so long; one new a moment; not wanted for so long: gone)
     private const int RpBakesMost = 160;                         // (different ones at once)
-    // (off: in game they were not to be seen at all, 2026-12-26 - a dart board gone four seconds after it was put down. To try: /slappy prop test plain, till the plugin restarts)
-    private bool rpPlainTry;
+    private bool rpPlainTry;                                    // (dev: /slappy prop test plain)
 
-    private sealed class RpBake { public string Look = string.Empty, File = string.Empty; public Task<PropBaker.Made>? Work; public PropBaker.Made Made; public bool Ready, Bad; public double UsedAt; }
+    private sealed class RpBake {
+        public required string Look;
+        public string File = string.Empty;
+        public Task? Work;
+        public bool Ready;
+        public double UsedAt;
+        public readonly Retry Retry = new();
+        public int FailedLoads;
+    }
     private sealed class RpStands { public Vector3 At; public Quaternion Turn; public uint How; public double Since; public float Fill; public string Look = string.Empty, Of = string.Empty; }   // (Of: what it looked like then)
     private sealed class RpPlain { public int Bone = -1, Seen; public Part Rest; public Vector3 At; public Quaternion Turn; public float Size; }   // (a model of one of those: where it's been put)
     private readonly Dictionary<string, RpBake> rpBakes = new();
     private readonly Dictionary<long, RpStands> rpStands = new();
-    private readonly ConcurrentDictionary<string, string> rpBakeFiles = new();   // (a look's plain model: asked for off the game's thread too)
-    private static readonly ConcurrentDictionary<nint, RpPlain> rpBakedModels = new();   // (the models there are of those)
+    private readonly ConcurrentDictionary<string, (string File, bool FewBones)> rpBakeFiles = new();   // (asked for off the game's thread too)
+    private static readonly Dictionary<nint, RpPlain> rpBakedModels = new();   // (from LooseArrives until LooseAway, including the two frames of overlap)
     private static volatile bool rpPlainMoves;                   // (the game's touched the one bone they have after all: seen to every frame)
     private int rpBakeSwitched, rpPlainNow, rpPlainWas;          // (...; how many of them this frame, the last one)
-    private double rpBakedAt = -99, rpBakeTidied; private int rpBakeFails; private volatile bool rpBakeFewBones = true, rpBakeOff;
+    private double rpBakedAt = -99, rpBakeTidied;
 
+    internal bool Enabled => rpPlainTry;
+    internal void Toggle() => rpPlainTry = !rpPlainTry;
+    internal int LastCount => rpPlainWas;
+    internal void Forget(long id) => rpStands.Remove(id);
+    internal void Released(nint model) => rpBakedModels.Remove(model);
+}
+
+/// <summary>Parses and formats baked static-model look keys for stationary RP props.</summary>
+internal static class PlainLooks {
     internal static bool RpIsBake(string look) => SkinPart(look).IndexOf("_b", StringComparison.Ordinal) > 0;
     /// <summary>The look it was made of.</summary>
     internal static string RpBakeOf(string look) {
@@ -39,12 +57,16 @@ public sealed partial class Plugin {
         var cut = skin.IndexOf("_b", StringComparison.Ordinal);
         return cut <= 0 ? look : look.Replace("/" + skin, "/" + skin[..cut]);
     }
-    private static string RpBakeLook(string look, uint how) { var skin = SkinPart(look); return look.Replace("/" + skin, $"/{skin}_b{how:x8}"); }
+    internal static string RpBakeLook(string look, uint how) { var skin = SkinPart(look); return look.Replace("/" + skin, $"/{skin}_b{how:x8}"); }
+}
 
+internal sealed partial class PlainModels {
     /// <summary>What a prop's drawn with just now: a plain model of itself, if it's been standing long enough and that's ready.</summary>
-    private string RpLookNow(RpItem item) {
-        if(!rpStands.TryGetValue(item.P.Id, out var s) || s.Look.Length == 0 || s.Of != item.Look || s.Fill != item.P.Fill || !rpBakes.TryGetValue(s.Look, out var bake) || !bake.Ready || bake.Bad || !looseWorks || looseBad.ContainsKey(s.Look)) return item.Look;
-        bake.UsedAt = clock.Elapsed.TotalSeconds;
+    internal string Look(RpItem item) {
+        if(!rpPlainTry || !rpStands.TryGetValue(item.P.Id, out var s) || s.Look.Length == 0 || s.Of != item.Look || s.Fill != item.P.Fill || !rpBakes.TryGetValue(s.Look, out var bake) || !bake.Ready) return item.Look;
+        var now = clock.Elapsed.TotalSeconds;
+        if(bake.Retry.Rests(now)) return item.Look;
+        bake.UsedAt = now;
         return s.Look;
     }
 
@@ -52,16 +74,16 @@ public sealed partial class Plugin {
     private bool RpOnlyStands(RpItem item) {
         var p = item.P;
         return p is { Placed: true, Busy: false, Making: false, Wants: null, On: null, Pack: null, Lit: false, Clearing: false } && p.Glow <= .01f && p.Haze <= .01f && p.Rig.Kind is not ("rope" or "hose" or "hookah" or "vapor" or "flash") &&
-            item is { Going: false, Near: true, Shown: true, Spilling: false, Lent: false, WasIn: false } && item.Over >= 1 && item.There >= .999f && item.PutBy < 0 && (p.Rig.Kind != "drink" || p.Rig.Can || item.Stands is 0 or 1) &&
-            rpSliding != p.Id && !rpAimedAt.Contains(p.Id);
+            item is { Going: false, Near: true, Shown: true, Spilling: false, Lent: false, Way: { WasIn: false, Over: >= 1 } } && item.There >= .999f && item.PutBy < 0 && (p.Rig.Kind != "drink" || p.Rig.Can || item.Stands is 0 or 1) &&
+            !placedProps.Sliding(p.Id) && !propMessages.AimedAt(p.Id);
     }
 
     /// <summary>(The UI, every frame) who's been standing for long enough.</summary>
-    private void RpBakeStep() {
+    internal void Step() {
         RpBakeDone();
-        if(!rpPlainTry || rpBakeOff || !looseWorks || !config.RpLoose || rpItems.Count == 0) { if(rpStands.Count > 0) rpStands.Clear(); return; }
+        if(!rpPlainTry || !propModels.Loose || config.LeashVanillaTest || props.Count == 0) { if(rpStands.Count > 0) rpStands.Clear(); return; }
         var now = clock.Elapsed.TotalSeconds;
-        foreach(var item in rpItems.Values) {
+        foreach(var item in props.All) {
             var p = item.P;
             if(!rpStands.TryGetValue(p.Id, out var s)) { if(!p.Placed) continue; rpStands[p.Id] = s = new RpStands { Since = now }; }
             if(!RpOnlyStands(item)) { s.Look = string.Empty; s.Since = now; continue; }
@@ -74,15 +96,19 @@ public sealed partial class Plugin {
             if(parts == null) { s.Since = now; continue; }
             var how = RpHowNow(parts);
             var look = RpBakeLook(item.Look, how);
-            if(look == s.Look) continue;
+            rpBakes.TryGetValue(look, out var bake);
+            if(look == s.Look && bake is { Ready: true } or { Work: not null }) continue;
             // (still settling: an ice cube, a drop)
             if(how != s.How) { (s.How, s.Look, s.Since) = (how, string.Empty, now - RpBakeAfter + .5); continue; }
             // (a whole table of them the same moment: one after the other)
             if(renderFrame - rpBakeSwitched is >= 0 and < 6) continue;
-            if(rpBakes.TryGetValue(look, out var there)) { if(!there.Bad) (s.Look, s.Of, rpBakeSwitched) = (look, item.Look, renderFrame); continue; }
-            if(now - rpBakedAt < RpBakeEvery || rpBakes.Count >= RpBakesMost) continue;
-            rpBakedAt = now;
-            rpBakes[look] = RpBakeNew(look, p, parts, now);
+            if(bake?.Retry.Rests(now) == true) continue;
+            if(bake == null || !bake.Ready && bake.Work == null) {
+                if(now - rpBakedAt < RpBakeEvery || bake == null && rpBakes.Count >= RpBakesMost) continue;
+                rpBakedAt = now;
+                bake ??= rpBakes[look] = new RpBake { Look = look };
+                RpBakeNew(bake, p, parts, now);
+            }
             (s.Look, s.Of, rpBakeSwitched) = (look, item.Look, renderFrame);
         }
     }
@@ -93,8 +119,8 @@ public sealed partial class Plugin {
         var now = clock.Elapsed.TotalSeconds;
         foreach(var bake in rpBakes.Values) if(bake.Work is { IsCompleted: true } work) {
             bake.Work = null;
-            if(work.IsCompletedSuccessfully) { bake.Made = work.Result; bake.Ready = true; rpBakeFiles[bake.Look] = bake.File; }
-            else { bake.Bad = true; if(LoggingOn) Log.Warning($"[props] {bake.Look} couldn't be made plain: {work.Exception?.InnerException?.Message}"); }
+            if(work.IsCompletedSuccessfully) { bake.Ready = true; rpBakeFiles[bake.Look] = (bake.File, true); }
+            else if(work.Exception is { } ex) RpBakeFails(bake.Look, ex.GetBaseException().Message);
         }
         if(now - rpBakeTidied > 5) { rpBakeTidied = now; RpBakeTidy(now); }
     }
@@ -111,71 +137,83 @@ public sealed partial class Plugin {
         return sum;
     }
 
-    private RpBake RpBakeNew(string look, Prop p, Part[] parts, double now) {
-        var from = Path.Combine(rpFolder, "assets", p.Type, $"m8146b0001_{p.Type}.mdl");
-        var to = Path.Combine(rpLooks, $"plain_{p.Type}_{SkinPart(look)}_{System.Threading.Interlocked.Increment(ref rpBakeNumber)}.mdl");
+    private void RpBakeNew(RpBake bake, Prop p, Part[] parts, double now) {
+        var from = Path.Combine(propPack.Folder, "assets", p.Type, $"m8146b0001_{p.Type}.mdl");
+        var to = Path.Combine(propPack.Looks, $"plain_{p.Type}_{SkinPart(bake.Look)}_{System.Threading.Interlocked.Increment(ref rpBakeNumber)}.mdl");
         var (as_, many, anchor) = ((Part[])parts.Clone(), p.Rig.Kind == "drink" || p.Rig.Many != 0, p.Rig.Anchor);
-        return new RpBake { Look = look, File = to, UsedAt = now, Work = Task.Run(() => {
+        (bake.File, bake.UsedAt) = (to, now);
+        bake.Work = Background.Run("a prop's plain model", _ => {
             var made = PropBaker.Bake(File.ReadAllBytes(from), as_, many, anchor);
-            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            File.WriteAllBytes(to, made.File);
-            return made with { File = Array.Empty<byte>() };
-        }) };
+            WrittenFiles.Put(to, made.File);
+        });
     }
     private static int rpBakeNumber;
 
     /// <summary>What nobody's wanted for a while: its file away.</summary>
     private void RpBakeTidy(double now) {
-        List<long>? left = null;
-        foreach(var id in rpStands.Keys) if(!rpItems.ContainsKey(id)) (left ??= new()).Add(id);
-        if(left != null) foreach(var id in left) rpStands.Remove(id);
         List<string>? gone = null;
         foreach(var (look, bake) in rpBakes) if(bake.Work == null && now - bake.UsedAt > RpBakeKept && !rpStands.Values.Any(s => s.Look == look)) (gone ??= new()).Add(look);
         if(gone != null) foreach(var look in gone) RpBakeForget(look);
     }
+    internal void RpBakeClear() {
+        rpStands.Clear();
+        if(ownObjects.AllGoing || !config.Enabled) foreach(var look in rpBakes.Keys.ToArray()) RpBakeForget(look);
+    }
     private void RpBakeForget(string look) {
         // (no weapon has it any more either: another of that look would find no file)
-        foreach(var slot in looseSlots) if(slot.Look == look) slot.Look = string.Empty;
+        looseModels.LooseStale(look);
         rpBakeFiles.TryRemove(look, out _);
         if(!rpBakes.Remove(look, out var bake) || bake.File.Length == 0) return;
         var file = bake.File;
-        Task.Run(() => { try { File.Delete(file); } catch(Exception) { } });
+        Background.Surely("a prop's plain model away", () => File.Delete(file), bake.Work);
     }
 
     /// <summary>(Off the game's thread) a plain model's files: the look's it was made of, with itself for the model - and few bones.</summary>
-    private Dictionary<string, string>? RpBakePaths(string look) {
-        if(!rpBakeFiles.TryGetValue(look, out var file) || RpPaths(RpBakeOf(look)) is not { } paths) return null;
-        paths[LeashModelPath] = file;
-        paths[LeashSkeletonPath] = rpBakeFewBones ? WriteOneBone() : leashPaths[LeashSkeletonPath];
+    internal Dictionary<string, string>? RpBakePaths(string look) {
+        if(!rpBakeFiles.TryGetValue(look, out var made) || propPack.Paths(RpBakeOf(look)) is not { } paths) return null;
+        paths[LeashModelPath] = made.File;
+        paths[LeashSkeletonPath] = made.FewBones ? WriteOneBone() : standInLooks.BasePaths[LeashSkeletonPath];
         return paths;
     }
     private string WriteOneBone() {
-        var folder = Path.Combine(Interface.GetPluginConfigDirectory(), "leash");
-        var file = Path.Combine(folder, "skl_m8146b0001_one.sklb");
-        using var stream = typeof(Plugin).Assembly.GetManifestResourceStream("GrabbySlappy.Leash.skl_m8146b0001_one.sklb");
-        if(stream == null) { rpBakeFewBones = false; return leashPaths[LeashSkeletonPath]; }
-        if(File.Exists(file) && new FileInfo(file).Length == stream.Length) return file;
-        Directory.CreateDirectory(folder);
-        using var to = File.Create(file);
-        stream.CopyTo(to);
-        return file;
+        try { return standInLooks.Resource("skl_m8146b0001_one.sklb"); } catch(FileNotFoundException) { return standInLooks.BasePaths[LeashSkeletonPath]; }
     }
 
-    /// <summary>One didn't come out: its own model stays. Twice the skeleton's fault: the usual one. Too often: none of this any more.</summary>
-    private void RpBakeFails(string look, string why) {
-        if(rpBakes.TryGetValue(look, out var bake)) bake.Bad = true;
-        foreach(var slot in looseSlots) if(slot.Look == look) slot.Look = string.Empty;
-        rpBakeFails++;
-        if(rpBakeFewBones && rpBakeFails == 2) { rpBakeFewBones = false; foreach(var b in rpBakes.Values.ToArray()) if(b.Bad) RpBakeForget(b.Look); }
-        else if(rpBakeFails >= 6) rpBakeOff = true;
-        if(LoggingOn) Log.Warning($"[props] {look} as a plain model: {why}{(rpBakeOff ? " - none of these any more" : string.Empty)}");
+    /// <summary>One of those: it has one bone, and is put there as a whole.</summary>
+    internal static bool RpIsPlain(nint model) => rpBakedModels.ContainsKey(model);
+
+    /// <summary>Without this, a plain model was posed as if it still had all its bones, and disappeared.</summary>
+    internal void RpBakeLoaded(LooseModels.LooseModel model) {
+        if(rpBakes.ContainsKey(model.Look)) rpBakedModels[model.Model] = new RpPlain();
+        else rpBakedModels.Remove(model.Model);
+    }
+
+    /// <summary>Keep the original while this look rests. After two failed loads try the usual skeleton for this look alone.</summary>
+    internal bool RpBakeFails(string look, string why) {
+        if(!rpBakes.TryGetValue(look, out var bake)) return false;
+        var now = clock.Elapsed.TotalSeconds;
+        if(bake.Retry.Rests(now)) return true;
+        var wait = bake.Retry.Failed(now);
+        looseModels.LooseStale(look);
+        if(bake.Ready && ++bake.FailedLoads == 2) rpBakeFiles[look] = (bake.File, false);
+        if(LoggingOn) Log.Trace("props", $"{look} as a plain model: {why} - tried again in {wait:0} s");
+        return true;
     }
 
     // ---------------------------------------------------------------- the bone update
 
+    internal void Begin() => (rpPlainWas, rpPlainNow) = (rpPlainNow, 0);
+
+    /// <summary>A plain one goes there as a whole - in a hand too, till its own model's there. False: it's none of those.</summary>
+    internal static unsafe bool RpPutPlain(Posable by, hkaPose* pose, Skeleton* skeleton, Vector3 grip, Quaternion turn, float size) {
+        if(!rpBakedModels.TryGetValue(by.Model, out var plain)) return false;
+        RpPlacePlain(plain, by, pose, skeleton, grip, turn, size);
+        return true;
+    }
+
     /// <summary>Put where it is: the model itself. (Its bone looked at for its first second.)</summary>
-    private static unsafe void RpPlacePlain(RpPlain plain, nint model, hkaPose* pose, Skeleton* skeleton, Vector3 grip, Quaternion turn, float size) {
-        loosePosed.Add(model);
+    private static unsafe void RpPlacePlain(RpPlain plain, Posable by, hkaPose* pose, Skeleton* skeleton, Vector3 grip, Quaternion turn, float size) {
+        by.Posed();
         if(plain.Bone < 0) {
             plain.Bone = LeashBone(pose, "j_leash_00");
             if(plain.Bone < 0) return;
@@ -183,9 +221,10 @@ public sealed partial class Plugin {
             plain.Rest = new Part(rest.At, rest.Turn, rest.Scale);
         }
         if(rpPlainMoves || plain.Seen < 60) { plain.Seen++; RpPlainBone(plain, pose); }
-        if(plain.At == grip && plain.Turn == turn && plain.Size == size) return;
+        // (LooseUnposed shrinks a hidden model, even if the prop hasn't moved)
+        if(plain.At == grip && plain.Turn == turn && plain.Size == size && ModelShown(by.Model)) return;
         (plain.At, plain.Turn, plain.Size) = (grip, turn, size);
-        var draw = (DrawObject*)model;
+        var draw = (DrawObject*)by.Model;
         (draw->Object.Position, draw->Object.Rotation, draw->Object.Scale) = (grip, turn, new Vector3(size));
         draw->Object.IsTransformChanged = true;
         (skeleton->Transform.Position, skeleton->Transform.Rotation, skeleton->Transform.Scale) = (grip, turn, new Vector3(size));
@@ -206,18 +245,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Standing there with its plain model on, nothing on its way: nothing to do for it at all.</summary>
-    private unsafe bool RpStandsBaked(RpItem item) {
+    internal unsafe bool Stands(RpItem item) {
         var p = item.P;
         // (gone through as ever now and then all the same: how it is is worked out there)
         if((renderFrame + p.Id) % 32 == 0 || !item.Shown || !p.Placed || p.Busy || p.Grip.At != item.DrawnAt || p.Grip.Turn != item.DrawnTurn || !rpStands.TryGetValue(p.Id, out var s) || s.Look.Length == 0) return false;
-        nint model;
-        lock(looseLock) {
-            if(!loose.TryGetValue(((nint)p.Owner, item.Slot), out var one) || one.Next != null || one.Before != null || one.Now is not { } now || now.Look != s.Look) return false;
-            model = now.Model;
-        }
-        if(!rpBakedModels.TryGetValue(model, out var plain) || plain.Seen < 60) return false;
+        var model = looseModels.LooseSettled((nint)p.Owner, item.Slot, s.Look);
+        if(model == 0 || !rpBakedModels.TryGetValue(model, out var plain) || plain.Seen < 60 || !ModelShown(model)) return false;
         if(rpPlainMoves) { var pose = ModelPose(model, out _); if(pose == null) return false; RpPlainBone(plain, pose); }
-        loosePosed.Add(model); rpPlainNow++;
+        LooseModels.LoosePosed(model); rpPlainNow++;
         (item.At, item.Turn) = (p.Grip.At, p.Grip.Turn);
         return true;
     }

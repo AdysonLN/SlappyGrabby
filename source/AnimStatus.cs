@@ -15,6 +15,7 @@ internal sealed record AnimSays(bool Host, int People, long Start, AnimStep Step
 /// <summary>Someone your packet goes to: whether they've said yes, the last they said, whether their Plappy runs (null: not known).</summary>
 internal sealed record AnimPerson(string Name, bool Yes, AnimSays? Says, bool? HasPlugin);
 
+/// <summary>Status badge category for a Plappy partner animation row in the Right Now view.</summary>
 internal enum AnimMark { Idle, Asked, Working, Ready, Playing, Over }
 
 /// <summary>A row of Right Now.</summary>
@@ -42,6 +43,11 @@ internal static class AnimStatus {
             }
         } catch(Exception e) when(e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { return null; }
     }
+
+    /// <summary>Whether playing <paramref name="uid"/>'s would end one you're in or have asked for (<paramref name="to"/>: who you tell
+    /// about it, null: nobody). Not when it's with them: two who ask each other at once end up in one of the two.</summary>
+    public static bool Ends(string uid, IReadOnlyList<string>? to, AnimSays? mine) =>
+        to != null && !to.Contains(uid) && mine is not { Host: false, Step: AnimStep.Failed };
 
     /// <summary>The one you're in or have asked for. <paramref name="title"/> null: you tell nobody about one - it plays only here, if
     /// it does (<paramref name="held"/>: Plappy has hold of someone).</summary>

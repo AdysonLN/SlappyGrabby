@@ -2,18 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
 namespace GrabbySlappy;
 
-/// <summary>
-/// The game's race reshaping (chara/xls/boneDeformer/human.pbd): many models are made for one race (a body mod for
-/// Midlander women, say) and reshaped per bone while drawing to fit another race's skeleton. Read like Penumbra does:
-/// the skeleton race's matrices, then each parent race's, up to the model's race.
-/// </summary>
-internal sealed class RaceDeformer {
+// APE shapes the drawn skin. Only pairs and saved spots need the steps from the game's own human.pbd.
+internal sealed class SkinRaces {
     /// <summary>A 3x4 transform, rows: x' = XRow . (v, 1).</summary>
+    [StructLayout(LayoutKind.Sequential)]
     internal readonly struct Affine {
         public readonly Vector4 X, Y, Z;
         public Affine(Vector4 x, Vector4 y, Vector4 z) { X = x; Y = y; Z = z; }
@@ -33,90 +31,44 @@ internal sealed class RaceDeformer {
         }
     }
 
-    private readonly ushort[] races;
-    private readonly short[] treeIndex;
-    private readonly Dictionary<string, Affine>[] matrices;
-    private readonly short[] treeParent, treeDeformer;
+    private readonly Dictionary<ushort, (ushort[] Line, Dictionary<string, Affine> Step)> races = new();
 
-    public RaceDeformer(byte[] data) {
-        using var stream = new MemoryStream(data);
-        using var r = new BinaryReader(stream);
-        var count = r.ReadInt32();
-        races = new ushort[count];
-        treeIndex = new short[count];
-        matrices = new Dictionary<string, Affine>[count];
-        var offsets = new int[count];
+    public SkinRaces(byte[] data) {
+        var count = BitConverter.ToInt32(data);
+        if(count is < 1 or > 4096 || 4 + count * 20 > data.Length) throw new InvalidDataException("Missing race tables.");
         for(var i = 0; i < count; i++) {
-            races[i] = r.ReadUInt16();
-            treeIndex[i] = r.ReadInt16();
-            offsets[i] = r.ReadInt32();
-            r.ReadSingle();
+            var race = BitConverter.ToUInt16(data, 4 + i * 12);
+            var start = BitConverter.ToInt32(data, 8 + i * 12);
+            var step = new Dictionary<string, Affine>();
+            if(start != 0) {
+                var block = data.AsSpan(start);
+                var bones = BitConverter.ToInt32(block);
+                var names = MemoryMarshal.Cast<byte, ushort>(block.Slice(4, checked(bones * 2)));
+                // Three rows per bone, with the name offsets padded to an even count.
+                var transforms = MemoryMarshal.Cast<byte, Affine>(block[(4 + (bones + (bones & 1)) * 2)..]);
+                for(var b = 0; b < bones; b++) {
+                    var name = block[names[b]..];
+                    var end = name.IndexOf((byte)0);
+                    step[Encoding.ASCII.GetString(end < 0 ? name : name[..end])] = transforms[b];
+                }
+            }
+            races.TryAdd(race, (ModPaths.Lineage(race, data), step));
         }
-        treeParent = new short[count];
-        treeDeformer = new short[count];
-        for(var i = 0; i < count; i++) {
-            treeParent[i] = r.ReadInt16();
-            r.ReadInt16(); r.ReadInt16();
-            treeDeformer[i] = r.ReadInt16();
-        }
-        for(var i = 0; i < count; i++) matrices[i] = offsets[i] == 0 ? new() : ReadMatrices(data, offsets[i]);
     }
 
-    private static Dictionary<string, Affine> ReadMatrices(byte[] data, int start) {
-        var result = new Dictionary<string, Affine>();
-        var at = start;
-        var count = BitConverter.ToInt32(data, at); at += 4;
-        var names = new string[count];
-        for(var i = 0; i < count; i++) {
-            var nameAt = start + BitConverter.ToUInt16(data, at); at += 2;
-            var end = nameAt;
-            while(end < data.Length && data[end] != 0) end++;
-            names[i] = Encoding.ASCII.GetString(data, nameAt, end - nameAt);
-        }
-        if((count & 1) != 0) at += 2;
-        foreach(var name in names) {
-            var f = new float[12];
-            for(var k = 0; k < 12; k++) { f[k] = BitConverter.ToSingle(data, at); at += 4; }
-            result[name] = new Affine(new(f[0], f[1], f[2], f[3]), new(f[4], f[5], f[6], f[7]), new(f[8], f[9], f[10], f[11]));
+    internal ushort[] Lineage(ushort race) => races.TryGetValue(race, out var from) ? from.Line : [race];
+
+    // Older versions applied the wearer's step first, including bones listed only by an ancestor.
+    internal Dictionary<string, Affine>? WireShape(ushort wearer, ushort model) {
+        if(wearer == model || wearer == 0 || model == 0 || !races.TryGetValue(wearer, out var from) || !races.ContainsKey(model)) return null;
+        var result = new Dictionary<string, Affine>(from.Step);
+        foreach(var parent in from.Line.AsSpan(1)) {
+            if(parent == model) break;
+            foreach(var (bone, step) in races[parent].Step)
+                result[bone] = result.TryGetValue(bone, out var mine) ? step * mine : step;
         }
         return result;
     }
-
-    private int IndexOf(ushort race) => Array.IndexOf(races, race);
-
-    internal IEnumerable<ushort> Lineage(ushort race) {
-        var index = IndexOf(race);
-        if(index < 0) { yield return race; yield break; }
-        for(var i = 0; index >= 0 && i < races.Length; i++, index = Parent(index))
-            yield return races[index];
-    }
-
-
-    private int Parent(int deformer) {
-        var tree = treeIndex[deformer];
-        if(tree < 0 || tree >= treeParent.Length) return -1;
-        var parentTree = treeParent[tree];
-        if(parentTree < 0 || parentTree >= treeDeformer.Length) return -1;
-        return treeDeformer[parentTree];
-    }
-
-    /// <summary>Per bone: what takes a model made for <paramref name="modelRace"/> onto a <paramref name="skeletonRace"/>
-    /// skeleton. Null: nothing to do (same race, or unknown).</summary>
-    public Dictionary<string, Affine>? For(ushort skeletonRace, ushort modelRace) {
-        if(skeletonRace == modelRace || skeletonRace == 0 || modelRace == 0) return null;
-        var start = IndexOf(skeletonRace);
-        if(start < 0 || IndexOf(modelRace) < 0) return null;
-        var result = new Dictionary<string, Affine>(matrices[start]);
-        var guard = 0;
-        for(var d = Parent(start); d >= 0 && races[d] != modelRace && guard++ < 32; d = Parent(d))
-            foreach(var (bone, m) in matrices[d])
-                // Penumbra's Append: theirs after mine - and a bone only a later step reshapes gets that step's
-                // (it used to be dropped: Viera & co, several steps from the model's race, lost their chest / hips)
-                result[bone] = result.TryGetValue(bone, out var mine) ? m * mine : m;
-        return result;
-    }
-
-    private static readonly Regex RaceInPath = new(@"c(\d{4})", RegexOptions.IgnoreCase);
 
     /// <summary>The race a model is made for, from its file name (c0201... = Midlander woman); 0 if it doesn't say.</summary>
     public static ushort RaceOf(string file) {

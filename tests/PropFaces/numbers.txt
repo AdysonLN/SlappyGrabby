@@ -1,0 +1,691 @@
+which lip, j_f_ulip_01_l+j_kao 0.6+0.4: 1
+which lip, j_f_umlip_01_r 1: 1
+which lip, j_f_dlip_02_l+j_f_ulip_01_l 0.7+0.3: -1
+which lip, j_f_dmlip_01_l 0.3: -1
+which lip, j_f_dlip_01_l+j_f_ulip_01_l 0.5+0.5: 0
+which lip, j_f_hoho_l 1: 0
+which lip, j_f_ulip_01_l 0.2: 0
+which lip,  : 0
+where the lips meet, usual: 0 0.00067 0.012
+under them, usual: 0.003715 -0.002696 0.005355 -0.005061 0.003715 -0.007427 0.00396 -0.00273 0.0056 -0.00513 0.00396 -0.00753 0.003715 -0.002696 0.005355 -0.005061 0.003715 -0.007427
+out to a corner, usual: 0.01488 0 -0.003918
+how one hangs, usual 0.003: 0.24
+how one hangs, usual 0.0045: 0.24
+how one hangs, usual 0.009: 0.24
+where the lips meet, full: 0 0.00068 0.012
+under them, full: 0.005955 -0.004011 0.00862 -0.007802 0.005955 -0.011592 0.006315 -0.004093 0.00898 -0.007965 0.006315 -0.011838 0.006435 -0.00412 0.0091 -0.00802 0.006435 -0.01192 0.006315 -0.004093 0.00898 -0.007965 0.006315 -0.011838 0.005955 -0.004011 0.00862 -0.007802 0.005955 -0.011592
+out to a corner, full: 0.01674 0 -0.00432
+how one hangs, full 0.003: 0.24
+how one hangs, full 0.0045: 0.24
+how one hangs, full 0.009: 0.24
+where the lips meet, thin: 0 0.00069 0.012
+under them, thin: 0.001735 -0.001293 0.002555 -0.002476 0.001735 -0.003659 0.00198 -0.00131 0.0028 -0.00251 0.00198 -0.00371 0.001735 -0.001293 0.002555 -0.002476 0.001735 -0.003659
+out to a corner, thin: 0.01364 0 -0.003918
+how one hangs, thin 0.003: 0.24
+how one hangs, thin 0.0045: 0.24
+how one hangs, thin 0.009: 0.24
+where the lips meet, coarse: 0 0.00067 0.010667
+under them, coarse: 
+out to a corner, coarse: 0.01488 0 0
+how one hangs, coarse 0.003: 0.24
+how one hangs, coarse 0.0045: 0.24
+how one hangs, coarse 0.009: 0.24
+where the lips meet, open: 
+where the lips meet, next to none: 
+how one hangs, over a lip that stands out 0.003: 0.097868
+how one hangs, over a lip that stands out 0.0045: 0.038163
+how one hangs, over a lip that stands out 0.009: -0.140879
+how one hangs, over one that's in its way 0.003: -0.293124
+how one hangs, over one that's in its way 0.0045: -0.3
+how one hangs, over one that's in its way 0.009: -0.3
+the neck, still 1: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, still 1: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, still 1: 
+its eyes on, still 1: 
+the lips, still 1: 100 6.413641 80.093834 0 0 0 1 1
+where they meet, still 1: 
+off the bones, still 1: 0 0 0 0 0 0 0.24
+the face, still 1: 
+the neck, still 9: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, still 9: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, still 9: 
+its eyes on, still 9: 
+the lips, still 9: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, still 9: 
+off the bones, still 9: 0 0 0 0 0 0 0.24
+the face, still 9: 
+the neck, a mouth read 1: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, a mouth read 1: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, a mouth read 1: 
+its eyes on, a mouth read 1: 
+the lips, a mouth read 1: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, a mouth read 1: 100 6.414615 80.094711
+off the bones, a mouth read 1: 0 0 0 0 0.000973 0.000873 0.235166
+the face, a mouth read 1: 
+the neck, a mouth read 9: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, a mouth read 9: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, a mouth read 9: 
+its eyes on, a mouth read 9: 
+the lips, a mouth read 9: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, a mouth read 9: 100 6.41557 80.095566
+off the bones, a mouth read 9: 0 0 0 0 0.001929 0.00173 0.223141
+the face, a mouth read 9: 
+the neck, a mouth read 17: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, a mouth read 17: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, a mouth read 17: 
+its eyes on, a mouth read 17: 
+the lips, a mouth read 17: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, a mouth read 17: 100 6.415637 80.095627
+off the bones, a mouth read 17: 0 0 0 0 0.001995 0.00179 0.217738
+the face, a mouth read 17: 
+the neck, tipped back 1: -0 1.35105 -0.008365 0.581418 0.402434 0.581418 0.402434 1 1.033 1.0072
+the head, tipped back 1: 0 1.43458 0.03306 0.706831 0.019767 0.706831 0.019767 1 1 1
+back by, tipped back 1: 0.139292
+its eyes on, tipped back 1: 
+the lips, tipped back 1: 100 6.417925 80.092964 -0.027954 0 -0 0.999609 1
+where they meet, tipped back 1: 100 6.420022 80.094643
+off the bones, tipped back 1: -0 0 -0 -0 0.002 0.001794 0.215311
+the face, tipped back 1: 0.8 0 0 0.5 1 0.4 0 0.3 0.005
+the neck, tipped back 9: 0 1.351183 -0.008717 0.561766 0.429441 0.561766 0.429441 1 1.033 1.0072
+the head, tipped back 9: 0 1.438249 0.024644 0.699306 0.104746 0.699306 0.104746 1 1 1
+back by, tipped back 9: 0.74076
+its eyes on, tipped back 9: 
+the lips, tipped back 9: 100 6.4364 80.086792 -0.148133 0 0 0.988967 1
+where they meet, tipped back 9: 100 6.438838 80.087921
+off the bones, tipped back 9: -0 -0 0 0 0.002 0.001794 0.21422
+the face, tipped back 9: 0.8 0 0 0.5 1 0.4 0 0.3 0.005
+the neck, tipped back 17: 0 1.351217 -0.008825 0.555599 0.43739 0.555599 0.43739 1 1.033 1.0072
+the head, tipped back 17: 0 1.439196 0.022045 0.695036 0.130098 0.695036 0.130098 1 1 1
+back by, tipped back 17: 0.921918
+its eyes on, tipped back 17: 
+the lips, tipped back 17: 100 6.441868 80.084167 -0.183987 0 0 0.982929 1
+where they meet, tipped back 17: 100 6.444382 80.085114
+off the bones, tipped back 17: 0 0 -0 0 0.002 0.001794 0.21373
+the face, tipped back 17: 0.8 0 0 0.5 1 0.4 0 0.3 0.005
+the neck, tipped back 25: -0 1.351226 -0.008858 0.553719 0.439767 0.553719 0.439767 1 1.033 1.0072
+the head, tipped back 25: 0 1.439467 0.021257 0.693569 0.137702 0.693569 0.137702 1 1 1
+back by, tipped back 25: 0.976482
+its eyes on, tipped back 25: 
+the lips, tipped back 25: 100 6.443499 80.083305 -0.19474 0 0 0.980855 1
+where they meet, tipped back 25: 100 6.446033 80.084198
+off the bones, tipped back 25: -0 -0 -0 0 0.002 0.001794 0.21351
+the face, tipped back 25: 0.8 0 0 0.5 1 0.4 0 0.3 0.005
+the neck, tipped back 33: 0 1.351229 -0.008867 0.553151 0.440481 0.553151 0.440481 1 1.033 1.0072
+the head, tipped back 33: 0 1.439547 0.021019 0.693111 0.139989 0.693111 0.139989 1 1 1
+back by, tipped back 33: 0.992917
+its eyes on, tipped back 33: 
+the lips, tipped back 33: 100 6.443988 80.083038 -0.197975 0 0 0.980207 1
+where they meet, tipped back 33: 100 6.446528 80.083916
+off the bones, tipped back 33: 0 0 0 0 0.002 0.001794 0.213411
+the face, tipped back 33: 0.8 0 0 0.5 1 0.4 0 0.3 0.005
+the neck, back again 1: 0 1.347398 -0.009949 0.578464 0.406668 0.578464 0.406668 1 1 1
+the head, back again 1: 0 1.438874 0.022957 0.696633 0.121252 0.696633 0.121252 1 1 1
+back by, back again 1: 0.858575
+its eyes on, back again 1: 
+the lips, back again 1: 100 6.439965 80.085121 -0.171475 0 0 0.985188 1
+where they meet, back again 1: 100 6.442453 80.086136
+off the bones, back again 1: -0 -0 0 0 0.002 0.001794 0.213366
+the face, back again 1: 1 0.2 0.5 0 1 0 0.21 0 0
+the neck, back again 9: 0 1.347398 -0.009949 0.596978 0.378969 0.596978 0.378969 1 1 1
+the head, back again 9: 0 1.435371 0.031419 0.706155 0.036685 0.706155 0.036685 1 1 1
+back by, back again 9: 0.258598
+its eyes on, back again 9: 
+the lips, back again 9: 100 6.421603 80.092049 -0.051881 0 0 0.998653 1
+where they meet, back again 9: 100 6.423778 80.093628
+off the bones, back again 9: -0 -0 -0 0 0.002 0.001794 0.213346
+the face, back again 9: 1 0.2 0.5 0 1 0 0.21 0 0
+the neck, back again 17: 0 1.347398 -0.009949 0.602296 0.370458 0.602296 0.370458 1 1 1
+the head, back again 17: 0 1.434161 0.033899 0.70702 0.011054 0.70702 0.011054 1 1 1
+back by, back again 17: 0.077888
+its eyes on, back again 17: 
+the lips, back again 17: 100 6.416035 80.093376 -0.015633 0 -0 0.999878 1
+where they meet, back again 17: 100 6.41809 80.095108
+off the bones, back again 17: 0 -0 -0 -0 0.002 0.001794 0.213337
+the face, back again 17: 1 0.2 0.5 0 1 0 0.21 0 0
+the neck, back again 25: 0 1.347398 -0.009949 0.603875 0.36788 0.603875 0.36788 1 1 1
+the head, back again 25: 0 1.433783 0.034639 0.707099 0.00333 0.707099 0.00333 1 1 1
+back by, back again 25: 0.023459
+its eyes on, back again 25: 
+the lips, back again 25: 100 6.414362 80.093704 -0.004709 0 0 0.999989 1
+where they meet, back again 25: 100 6.416378 80.095482
+off the bones, back again 25: 0 0 0 0 0.002 0.001794 0.213333
+the face, back again 25: 1 0.2 0.5 0 1 0 0.21 0 0
+the neck, back again 33: 0 1.347398 -0.009949 0.604348 0.367102 0.604348 0.367102 1 1 1
+the head, back again 33: 0 1.433668 0.034862 0.707106 0.001003 0.707106 0.001003 1 1 1
+back by, back again 33: 0.007066
+its eyes on, back again 33: 
+the lips, back again 33: 100 6.413858 80.093796 -0.001418 0 0 0.999999 1
+where they meet, back again 33: 100 6.415864 80.095589
+off the bones, back again 33: 0 0 -0 0 0.002 0.001794 0.213331
+the face, back again 33: 1 0.2 0.5 0 1 0 0.21 0 0
+the neck, back again 41: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, back again 41: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, back again 41: 
+its eyes on, back again 41: 
+the lips, back again 41: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, back again 41: 100 6.415642 80.095634
+off the bones, back again 41: -0 0 -0 -0 0.002 0.001794 0.213331
+the face, back again 41: 1 0.2 0.5 0 1 0 0.21 0 0
+the neck, back again 49: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, back again 49: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, back again 49: 
+its eyes on, back again 49: 
+the lips, back again 49: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, back again 49: 100 6.415642 80.095634
+off the bones, back again 49: -0 0 -0 -0 0.002 0.001794 0.21333
+the face, back again 49: 1 0.2 0.5 0 1 0 0.21 0 0
+the neck, back again 57: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, back again 57: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, back again 57: 
+its eyes on, back again 57: 
+the lips, back again 57: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, back again 57: 100 6.415642 80.095634
+off the bones, back again 57: -0 0 -0 -0 0.002 0.001794 0.21333
+the face, back again 57: 1 0.2 0.5 0 1 0 0.21 0 0
+the neck, eyes on one 1: 0 1.347398 -0.009949 0.604559 0.366766 0.604548 0.366759 1 1 1
+the head, eyes on one 1: 0.000001 1.433618 0.034959 0.707123 -0.000011 0.707091 -0.000011 1 1 1
+back by, eyes on one 1: 0
+its eyes on, eyes on one 1: 0.006472 0.5 1.093417 0.586338
+the lips, eyes on one 1: 100 6.413639 80.093834 0.000015 0.000022 -0 1 1
+where they meet, eyes on one 1: 100 6.415639 80.095634
+off the bones, eyes on one 1: 0 0 -0 0 0.002 0.001794 0.21333
+the face, eyes on one 1: 1 0 0 0 1 0 0 0 0
+the neck, eyes on one 9: 0 1.347398 -0.009949 0.616657 0.366075 0.599392 0.355601 1 1 1
+the head, eyes on one 9: 0.001306 1.43273 0.036606 0.730544 -0.016353 0.682474 -0.016353 1 1 1
+back by, eyes on one 9: 0
+its eyes on, eyes on one 9: 0.279102 0.5 1.093417 0.586338
+the lips, eyes on one 9: 100.005272 6.410053 80.09436 0.023127 0.03399 0 0.999155 1
+where they meet, eyes on one 9: 100.005402 6.411968 80.096245
+off the bones, eyes on one 9: -0 -0 0 -0 0.002 0.001794 0.21333
+the face, eyes on one 9: 1 0 0 0 1 0 0 0 0
+the neck, eyes on one 17: 0 1.347398 -0.009949 0.64184 0.364238 0.587801 0.331454 1 1 1
+the head, eyes on one 17: 0.004243 1.430732 0.039931 0.776326 -0.05108 0.626178 -0.05108 1 1 1
+back by, eyes on one 17: 0
+its eyes on, eyes on one 17: 0.564095 0.5 1.093417 0.586338
+the lips, eyes on one 17: 100.016335 6.402527 80.094009 0.072239 0.106171 0 0.99172 1
+where they meet, eyes on one 17: 100.016747 6.404249 80.096031
+off the bones, eyes on one 17: -0 -0 0 0 0.002 0.001794 0.21333
+the face, eyes on one 17: 1 0 0 0 1 0 0 0 0
+the neck, eyes on one 25: 0 1.347398 -0.009949 0.65593 0.362958 0.580774 0.317363 1 1 1
+the head, eyes on one 25: 0.00602 1.429523 0.041722 0.799975 -0.07089 0.591599 -0.07089 1 1 1
+back by, eyes on one 25: 0
+its eyes on, eyes on one 25: 0.736884 0.5 1.093417 0.586338
+the lips, eyes on one 25: 100.022507 6.39833 80.092918 0.100253 0.147344 0 0.983991 1
+where they meet, eyes on one 25: 100.023079 6.399936 80.094994
+off the bones, eyes on one 25: 0 0 -0 0 0.002 0.001794 0.21333
+the face, eyes on one 25: 1 0 0 0 1 0 0 0 0
+the neck, eyes on one 33: 0 1.347398 -0.009949 0.66132 0.362417 0.577976 0.311855 1 1 1
+the head, eyes on one 33: 0.006727 1.429042 0.042393 0.80861 -0.078533 0.577767 -0.078533 1 1 1
+back by, eyes on one 33: 0
+its eyes on, eyes on one 33: 0.825446 0.5 1.093417 0.586338
+the lips, eyes on one 33: 100.024849 6.396736 80.092331 0.111063 0.163231 -0 0.980317 1
+where they meet, eyes on one 33: 100.02549 6.398296 80.094421
+off the bones, eyes on one 33: 0 0 0 0 0.002 0.001794 0.21333
+the face, eyes on one 33: 1 0 0 0 1 0 0 0 0
+the neck, eyes on one 41: 0 1.347398 -0.009949 0.663249 0.362217 0.57696 0.309867 1 1 1
+the head, eyes on one 41: 0.006983 1.428867 0.04263 0.811642 -0.081276 0.572735 -0.081276 1 1 1
+back by, eyes on one 41: 0
+its eyes on, eyes on one 41: 0.867221 0.5 1.093417 0.586338
+the lips, eyes on one 41: 100.025681 6.396168 80.092094 0.114942 0.168932 -0 0.978903 1
+where they meet, eyes on one 41: 100.026352 6.397711 80.094193
+off the bones, eyes on one 41: 0 -0 0 0 0.002 0.001794 0.21333
+the face, eyes on one 41: 1 0 0 0 1 0 0 0 0
+the neck, on nothing 1: 0 1.347398 -0.009949 0.66373 0.362166 0.576705 0.30937 1 1 1
+the head, on nothing 1: 0.007048 1.428823 0.04269 0.812394 -0.081962 0.571472 -0.081962 1 1 1
+back by, on nothing 1: 0
+its eyes on, on nothing 1: 0.879501 0.5 1.093417 0.586338
+the lips, on nothing 1: 100.025887 6.396026 80.092041 0.115912 0.170358 0 0.978541 1
+where they meet, on nothing 1: 100.026566 6.397565 80.094131
+off the bones, on nothing 1: 0 -0 -0 -0 0.002 0.001794 0.21333
+the face, on nothing 1: 
+the neck, on nothing 9: 0 1.347398 -0.009949 0.646336 0.36385 0.585603 0.327005 1 1 1
+the head, on nothing 9: 0.004799 1.430353 0.040508 0.784035 -0.057373 0.61539 -0.057373 1 1 1
+back by, on nothing 9: 0
+its eyes on, on nothing 9: 0.615013 0.5 1.093417 0.586338
+the lips, on nothing 9: 100.018311 6.401185 80.093727 0.081138 0.11925 0 0.989543 1
+where they meet, on nothing 9: 100.018768 6.40287 80.095772
+off the bones, on nothing 9: -0 0 -0 0 0.002 0.001794 0.21333
+the face, on nothing 9: 
+the neck, on nothing 17: 0 1.347398 -0.009949 0.621018 0.365797 0.59747 0.35151 1 1 1
+the head, on nothing 17: 0.001793 1.432398 0.037192 0.73877 -0.0223 0.673219 -0.0223 1 1 1
+back by, on nothing 17: 0
+its eyes on, on nothing 17: 0.333474 0.5 1.093417 0.586338
+the lips, on nothing 17: 100.007187 6.408753 80.094444 0.031537 0.046351 -0 0.998427 1
+where they meet, on nothing 17: 100.007355 6.410636 80.096352
+off the bones, on nothing 17: 0 -0 0 0 0.002 0.001794 0.21333
+the face, on nothing 17: 
+the neck, on a place 1: 0 1.347398 -0.009949 0.61002 0.366168 0.602519 0.361618 1 1 1
+the head, on a place 1: 0.000562 1.43319 0.035768 0.717429 -0.007971 0.69654 -0.007971 1 1 1
+back by, on a place 1: 0
+its eyes on, on a place 1: 0.183323 0.462902 1.080342 0.592
+the lips, on a place 1: 100.002296 6.411891 80.094154 0.011273 0.014771 -0 0.999827 1
+where they meet, on a place 1: 100.00235 6.413849 80.095993
+off the bones, on a place 1: 0 0 -0 0 0.002 0.001794 0.21333
+the face, on a place 1: 
+the neck, on a place 9: 0 1.347398 -0.009949 0.61255 0.353396 0.612422 0.353318 1 1 1
+the head, on a place 9: 0.00001 1.431556 0.038712 0.706313 -0.037082 0.705955 -0.037082 1 1 1
+back by, on a place 9: 0
+its eyes on, on a place 9: 0.358444 0.00249 0.918074 0.662267
+the lips, on a place 9: 100.000038 6.405522 80.095177 0.052442 0.000253 -0 0.998624 1
+where they meet, on a place 9: 100.000038 6.407323 80.097168
+off the bones, on a place 9: -0 0 0 0 0.002 0.001794 0.21333
+the face, on a place 9: 
+the neck, on a place 17: 0 1.347398 -0.009949 0.602933 0.327723 0.638133 0.349078 1 1 1
+the head, on a place 17: -0.002842 1.429126 0.042615 0.652265 -0.0773 0.750067 -0.0773 1 1 1
+back by, on a place 17: 0
+its eyes on, on a place 17: 0.55858 -0.420434 0.769019 0.726813
+the lips, on a place 17: 99.989388 6.396862 80.095192 0.109319 -0.069157 0 0.991598 1
+where they meet, on a place 17: 99.989105 6.398425 80.097359
+off the bones, on a place 17: -0 0 -0 -0 0.002 0.001794 0.21333
+the face, on a place 17: 
+the neck, on a place 25: 0 1.347398 -0.009949 0.592679 0.311152 0.655644 0.349352 1 1 1
+the head, on a place 25: -0.005188 1.427787 0.044469 0.60756 -0.098077 0.78207 -0.098077 1 1 1
+back by, on a place 25: 0
+its eyes on, on a place 25: 0.682131 -0.669295 0.68131 0.764793
+the lips, on a place 25: 99.981216 6.392529 80.093842 0.138702 -0.123397 0 0.982616 1
+where they meet, on a place 25: 99.980713 6.393962 80.096062
+off the bones, on a place 25: 0 -0 0 0 0.002 0.001794 0.21333
+the face, on a place 25: 
+the neck, on a place 33: 0 1.347398 -0.009949 0.587021 0.303439 0.663907 0.350084 1 1 1
+the head, on a place 33: -0.006387 1.42722 0.045171 0.584503 -0.106584 0.797268 -0.106584 1 1 1
+back by, on a place 33: 0
+its eyes on, on a place 33: 0.74595 -0.795159 0.636951 0.784002
+the lips, on a place 33: 99.977211 6.390808 80.092827 0.150733 -0.150448 -0 0.977059 1
+where they meet, on a place 33: 99.976593 6.392188 80.095047
+off the bones, on a place 33: 0 0 0 0 0.002 0.001794 0.21333
+the face, on a place 33: 
+the neck, on a place 41: 0 1.347398 -0.009949 0.58438 0.300114 0.667498 0.35054 1 1 1
+the head, on a place 41: -0.006926 1.42699 0.045438 0.574064 -0.109987 0.803901 -0.109987 1 1 1
+back by, on a place 41: 0
+its eyes on, on a place 41: 0.776184 -0.854086 0.616182 0.792995
+the lips, on a place 41: 99.975433 6.390132 80.0923 0.155545 -0.162519 0 0.974368 1
+where they meet, on a place 41: 99.97477 6.391491 80.094521
+off the bones, on a place 41: -0 0 0 0 0.002 0.001794 0.21333
+the face, on a place 41: 
+the neck, on another 1: 0 1.347398 -0.009949 0.583467 0.298872 0.668799 0.350641 1 1 1
+the head, on another 1: -0.007119 1.426898 0.045546 0.570305 -0.111346 0.806199 -0.111345 1 1 1
+back by, on another 1: 0
+its eyes on, on another 1: 0.789792 -0.869935 0.61237 0.795191
+the lips, on another 1: 99.974808 6.389863 80.09211 0.157467 -0.166802 0 0.973335 1
+where they meet, on another 1: 99.974121 6.391213 80.094322
+off the bones, on another 1: 0 0 -0 -0 0.002 0.001794 0.21333
+the face, on another 1: 
+the neck, on another 9: 0 1.347398 -0.009949 0.594361 0.306662 0.658299 0.345452 1 1 1
+the head, on another 9: -0.005327 1.427051 0.045528 0.604456 -0.109162 0.781537 -0.109162 1 1 1
+back by, on another 9: 0
+its eyes on, on another 9: 0.795713 -0.51386 0.800076 0.733022
+the lips, on another 9: 99.980995 6.390209 80.093712 0.154379 -0.125215 0 0.980045 1
+where they meet, on another 9: 99.980476 6.391571 80.09597
+off the bones, on another 9: 0 0 0 -0 0.002 0.001794 0.21333
+the face, on another 9: 
+the neck, on another 17: 0 1.347398 -0.009949 0.631854 0.345603 0.609239 0.331883 1 1 1
+the head, on another 17: 0.001825 1.429168 0.042596 0.733667 -0.076653 0.670807 -0.076653 1 1 1
+back by, on another 17: 0
+its eyes on, on another 17: 0.798227 0.12316 1.13325 0.622134
+the lips, on another 17: 100.006828 6.396983 80.095558 0.108404 0.044449 -0 0.993113 1
+where they meet, on another 17: 100.007011 6.398549 80.097733
+off the bones, on another 17: 0 -0 -0 0 0.002 0.001794 0.21333
+the face, on another 17: 
+the neck, on another 25: 0 1.347398 -0.009949 0.657998 0.397324 0.547718 0.330419 1 1 1
+the head, on another 25: 0.008193 1.433416 0.034598 0.843004 -0.003777 0.537881 -0.003777 1 1 1
+back by, on another 25: 0
+its eyes on, on another 25: 0.799276 0.666586 1.417115 0.527584
+the lips, on another 25: 100.032959 6.412826 80.087784 0.005342 0.215754 -0 0.976433 1
+where they meet, on another 25: 100.033714 6.414806 80.089432
+off the bones, on another 25: 0 -0 0 -0 0.002 0.001794 0.21333
+the face, on another 25: 
+the neck, on another 33: 0 1.347398 -0.009949 0.660643 0.415684 0.527731 0.33505 1 1 1
+the head, on another 33: 0.00947 1.435169 0.030758 0.86556 0.030014 0.499003 0.030014 1 1 1
+back by, on another 33: 0
+its eyes on, on another 33: 0.799707 1.01723 1.600199 0.466585
+the lips, on another 33: 100.03936 6.420087 80.083153 -0.042445 0.259195 -0 0.964892 1
+where they meet, on another 33: 100.040215 6.422227 80.084534
+off the bones, on another 33: -0 0 -0 -0 0.002 0.001794 0.21333
+the face, on another 33: 
+the neck, on another 41: 0 1.347398 -0.009949 0.657709 0.418946 0.526191 0.339157 1 1 1
+the head, on another 41: 0.009256 1.435669 0.029713 0.863629 0.040178 0.500915 0.040177 1 1 1
+back by, on another 41: 0
+its eyes on, on another 41: 0.799882 1.212825 1.702305 0.432562
+the lips, on another 41: 100.038979 6.422277 80.082657 -0.056819 0.256477 -0 0.964879 1
+where they meet, on another 41: 100.03981 6.424461 80.083984
+off the bones, on another 41: 0 -0 -0 0 0.002 0.001794 0.21333
+the face, on another 41: 
+the neck, let go of 1: 0 1.347398 -0.009949 0.655384 0.418967 0.527595 0.34144 1 1 1
+the head, let go of 1: 0.008965 1.435809 0.029467 0.859716 0.043084 0.507125 0.043083 1 1 1
+back by, let go of 1: 0
+its eyes on, let go of 1: 0.778754 1.312632 1.754401 0.415202
+the lips, let go of 1: 100.037949 6.422915 80.082939 -0.060929 0.24932 0 0.966503 1
+where they meet, let go of 1: 100.03875 6.425112 80.084267
+off the bones, let go of 1: -0 0 0 -0 0.002 0.001794 0.21333
+the face, let go of 1: 
+the neck, let go of 9: 0 1.347398 -0.009949 0.635575 0.398868 0.559177 0.352519 1 1 1
+the head, let go of 9: 0.005488 1.435013 0.031813 0.80462 0.026943 0.592567 0.026943 1 1 1
+back by, let go of 9: 0
+its eyes on, let go of 9: 0.51569 1.360338 1.7793 0.406905
+the lips, let go of 9: 100.023163 6.419527 80.089378 -0.038103 0.149944 -0 0.98796 1
+where they meet, let go of 9: 100.023666 6.421656 80.090935
+off the bones, let go of 9: -0 -0 0 -0 0.002 0.001794 0.21333
+the face, let go of 9: 
+the neck, let go of 17: 0 1.347398 -0.009949 0.615717 0.378286 0.588858 0.361992 1 1 1
+the head, let go of 17: 0.001973 1.434128 0.033921 0.743435 0.009656 0.668669 0.009656 1 1 1
+back by, let go of 17: 0
+its eyes on, let go of 17: 0.274031 1.381957 1.790583 0.403146
+the lips, let go of 17: 100.008217 6.415764 80.092995 -0.013656 0.052868 -0 0.998508 1
+where they meet, let go of 17: 100.008408 6.417812 80.094727
+off the bones, let go of 17: 0 -0 0 0 0.002 0.001794 0.21333
+the face, let go of 17: 
+the neck, let go of 25: 0 1.347398 -0.009949 0.607461 0.369765 0.600526 0.365558 1 1 1
+the head, let go of 25: 0.000514 1.433752 0.034697 0.716692 0.002512 0.697381 0.002512 1 1 1
+back by, let go of 25: 0
+its eyes on, let go of 25: 0.131829 1.391407 1.795515 0.401503
+the lips, let go of 25: 100.002121 6.414194 80.093697 -0.003552 0.013655 0 0.999901 1
+where they meet, let go of 25: 100.002174 6.416206 80.095474
+off the bones, let go of 25: 0 0 0 -0 0.002 0.001794 0.21333
+the face, let go of 25: 
+the neck, let go of 33: 0 1.347398 -0.009949 0.605185 0.36742 0.603678 0.366506 1 1 1
+the head, let go of 33: 0.000112 1.433648 0.034901 0.709202 0.000548 0.705005 0.000548 1 1 1
+back by, let go of 33: 0
+its eyes on, let go of 33: 0.059909 1.395434 1.797617 0.400802
+the lips, let go of 33: 100.000458 6.413762 80.093811 -0.000774 0.002968 0 0.999995 1
+where they meet, let go of 33: 100.000473 6.415765 80.095604
+off the bones, let go of 33: -0 -0 -0 -0 0.002 0.001794 0.21333
+the face, let go of 33: 
+the neck, let go of 41: 0 1.347398 -0.009949 0.604676 0.366895 0.60438 0.366715 1 1 1
+the head, let go of 41: 0.000022 1.433624 0.034946 0.707519 0.000108 0.706695 0.000108 1 1 1
+back by, let go of 41: 0
+its eyes on, let go of 41: 0.026237 1.397118 1.798496 0.40051
+the lips, let go of 41: 100.000092 6.413665 80.093834 -0.000152 0.000582 0 1 1
+where they meet, let go of 41: 100.000092 6.415666 80.095627
+off the bones, let go of 41: -0 -0 0 0 0.002 0.001794 0.21333
+the face, let go of 41: 
+the neck, let go of 49: 0 1.347398 -0.009949 0.604574 0.36679 0.60452 0.366757 1 1 1
+the head, let go of 49: 0.000004 1.43362 0.034955 0.707183 0.00002 0.707031 0.00002 1 1 1
+back by, let go of 49: 0
+its eyes on, let go of 49: 0.011196 1.398285 1.799104 0.400307
+the lips, let go of 49: 100.000015 6.413646 80.093834 -0.000028 0.000107 -0 1 1
+where they meet, let go of 49: 100.000015 6.415646 80.095627
+off the bones, let go of 49: -0 0 -0 -0 0.002 0.001794 0.21333
+the face, let go of 49: 
+the neck, let go of 57: 0 1.347398 -0.009949 0.604555 0.366771 0.604546 0.366765 1 1 1
+the head, let go of 57: 0.000001 1.433619 0.034957 0.70712 0.000004 0.707093 0.000004 1 1 1
+back by, let go of 57: 0
+its eyes on, let go of 57: 0.004687 1.398285 1.799104 0.400307
+the lips, let go of 57: 100 6.413642 80.093834 -0.000005 0.000019 0 1 1
+where they meet, let go of 57: 100 6.415643 80.095634
+off the bones, let go of 57: -0 0 -0 -0 0.002 0.001794 0.21333
+the face, let go of 57: 
+the neck, let go of 65: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, let go of 65: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, let go of 65: 
+its eyes on, let go of 65: 
+the lips, let go of 65: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, let go of 65: 100 6.415642 80.095634
+off the bones, let go of 65: -0 0 0 0 0.002 0.001794 0.21333
+the face, let go of 65: 
+the neck, let go of 73: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, let go of 73: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, let go of 73: 
+its eyes on, let go of 73: 
+the lips, let go of 73: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, let go of 73: 100 6.415642 80.095634
+off the bones, let go of 73: -0 0 0 0 0.002 0.001794 0.21333
+the face, let go of 73: 
+the neck, let go of 81: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, let go of 81: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, let go of 81: 
+its eyes on, let go of 81: 
+the lips, let go of 81: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, let go of 81: 100 6.415642 80.095634
+off the bones, let go of 81: -0 0 0 0 0.002 0.001794 0.21333
+the face, let go of 81: 
+the neck, let go of 89: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, let go of 89: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, let go of 89: 
+its eyes on, let go of 89: 
+the lips, let go of 89: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, let go of 89: 100 6.415642 80.095634
+off the bones, let go of 89: -0 0 0 0 0.002 0.001794 0.21333
+the face, let go of 89: 
+the neck, moved after us 1: 0 1.347398 -0.009949 0.602941 0.369409 0.602941 0.369409 1 1 1
+the head, moved after us 1: 0.004 1.446008 0.054201 0.707063 0.007908 0.707063 0.007908 1 1 1
+back by, moved after us 1: 0.055717
+its eyes on, moved after us 1: 
+the lips, moved after us 1: 100.002525 6.42322 80.10598 -0.011183 0 0 0.999937 1
+where they meet, moved after us 1: 100.002525 6.425259 80.107735
+off the bones, moved after us 1: 0.002528 0.007586 0.012642 0.002528 0.009586 0.014437 0.21333
+the face, moved after us 1: 1 0 0 0 1 0 0 0 0
+the neck, moved after us 9: 0 1.347398 -0.009949 0.595853 0.380735 0.595853 0.380735 1 1 1
+the head, moved after us 9: 0.004 1.447614 0.050897 0.705857 0.042029 0.705857 0.042029 1 1 1
+back by, moved after us 9: 0.296304
+its eyes on, moved after us 9: 
+the lips, moved after us 9: 100.003998 6.434998 80.111588 -0.059437 0 0 0.998232 1
+where they meet, moved after us 9: 100.003998 6.437196 80.113129
+off the bones, moved after us 9: 0.004 0.00979 0.021166 0.004 0.01179 0.02296 0.21333
+the face, moved after us 9: 1 0 0 0 1 0 0 0 0
+the neck, moved after us 17: 0 1.347398 -0.009949 0.593677 0.38412 0.593677 0.38412 1 1 1
+the head, moved after us 17: 0.004 1.448074 0.049891 0.705171 0.05229 0.705171 0.05229 1 1 1
+back by, moved after us 17: 0.368767
+its eyes on, moved after us 17: 
+the lips, moved after us 17: 100.003998 6.43707 80.111031 -0.073949 0 0 0.997262 1
+where they meet, moved after us 17: 100.003998 6.439313 80.112511
+off the bones, moved after us 17: 0.004 0.008995 0.021519 0.004 0.010995 0.023314 0.21333
+the face, moved after us 17: 1 0 0 0 1 0 0 0 0
+the neck, moved after us 25: 0 1.347398 -0.009949 0.593017 0.385137 0.593017 0.385137 1 1 1
+the head, moved after us 25: 0.004 1.44821 0.049586 0.704935 0.055379 0.704935 0.055379 1 1 1
+back by, moved after us 25: 0.390593
+its eyes on, moved after us 25: 
+the lips, moved after us 25: 100.003998 6.437694 80.110847 -0.078317 0 0 0.996929 1
+where they meet, moved after us 25: 100.003998 6.439949 80.112312
+off the bones, moved after us 25: 0.004 0.008753 0.021619 0.004 0.010753 0.023413 0.21333
+the face, moved after us 25: 1 0 0 0 1 0 0 0 0
+the neck, moved after us 33: 0 1.347398 -0.009949 0.592818 0.385443 0.592818 0.385443 1 1 1
+the head, moved after us 33: 0.004 1.448251 0.049495 0.704861 0.056309 0.704861 0.056309 1 1 1
+back by, moved after us 33: 0.397167
+its eyes on, moved after us 33: 
+the lips, moved after us 33: 100.003998 6.437881 80.110794 -0.079632 0 0 0.996824 1
+where they meet, moved after us 33: 100.003998 6.440141 80.112251
+off the bones, moved after us 33: 0.004 0.00868 0.021649 0.004 0.01068 0.023443 0.21333
+the face, moved after us 33: 1 0 0 0 1 0 0 0 0
+the neck, moved after us 41: 0 1.347398 -0.009949 0.592758 0.385535 0.592758 0.385535 1 1 1
+the head, moved after us 41: 0.004 1.448263 0.049467 0.704839 0.056589 0.704839 0.056589 1 1 1
+back by, moved after us 41: 0.399147
+its eyes on, moved after us 41: 
+the lips, moved after us 41: 100.003998 6.437937 80.110779 -0.080028 0 0 0.996793 1
+where they meet, moved after us 41: 100.003998 6.440198 80.112228
+off the bones, moved after us 41: 0.004 0.008657 0.021658 0.004 0.010657 0.023452 0.21333
+the face, moved after us 41: 1 0 0 0 1 0 0 0 0
+the neck, moved after us 49: 0 1.347398 -0.009949 0.59274 0.385563 0.59274 0.385563 1 1 1
+the head, moved after us 49: 0.004 1.448267 0.049459 0.704832 0.056673 0.704832 0.056673 1 1 1
+back by, moved after us 49: 0.399743
+its eyes on, moved after us 49: 
+the lips, moved after us 49: 100.003998 6.437954 80.110771 -0.080148 0 0 0.996783 1
+where they meet, moved after us 49: 100.003998 6.440216 80.112228
+off the bones, moved after us 49: 0.004 0.008651 0.02166 0.004 0.010651 0.023454 0.21333
+the face, moved after us 49: 1 0 0 0 1 0 0 0 0
+the neck, moved after us 57: 0 1.347398 -0.009949 0.592735 0.385571 0.592735 0.385571 1 1 1
+the head, moved after us 57: 0.004 1.448268 0.049456 0.70483 0.056698 0.70483 0.056698 1 1 1
+back by, moved after us 57: 0.399923
+its eyes on, moved after us 57: 
+the lips, moved after us 57: 100.003998 6.43796 80.110771 -0.080183 0 0 0.99678 1
+where they meet, moved after us 57: 100.003998 6.440221 80.112221
+off the bones, moved after us 57: 0.004 0.008649 0.021661 0.004 0.010649 0.023455 0.21333
+the face, moved after us 57: 1 0 0 0 1 0 0 0 0
+the neck, not any more 1: 0 1.347398 -0.009949 0.594415 0.382976 0.594415 0.382976 1 1 1
+the head, not any more 1: 0 1.43592 0.030232 0.70542 0.048818 0.70542 0.048818 1 1 1
+back by, not any more 1: 0.344241
+its eyes on, not any more 1: 
+the lips, not any more 1: 100.001472 6.428493 80.098755 -0.069039 0 0 0.997614 1
+where they meet, not any more 1: 100.001472 6.43072 80.100258
+off the bones, not any more 1: 0.001472 0.003182 0.007969 0.001472 0.005182 0.009763 0.21333
+the face, not any more 1: 
+the neck, not any more 9: 0 1.347398 -0.009949 0.601545 0.371677 0.601545 0.371677 1 1 1
+the head, not any more 9: 0 1.434338 0.033547 0.706954 0.014714 0.706954 0.014714 1 1 1
+back by, not any more 9: 0.103683
+its eyes on, not any more 9: 
+the lips, not any more 9: 100 6.41683 80.093208 -0.020809 0 -0 0.999784 1
+where they meet, not any more 9: 100 6.418903 80.094917
+off the bones, not any more 9: 0 0.000001 0.000003 0 0.002001 0.001797 0.21333
+the face, not any more 9: 
+the neck, not any more 17: 0 1.347398 -0.009949 0.60365 0.368248 0.60365 0.368248 1 1 1
+the head, not any more 17: 0 1.433838 0.034534 0.707093 0.004432 0.707093 0.004432 1 1 1
+back by, not any more 17: 0.031229
+its eyes on, not any more 17: 
+the lips, not any more 17: 100 6.4146 80.093658 -0.006268 0 0 0.99998 1
+where they meet, not any more 17: 100 6.416623 80.095428
+off the bones, not any more 17: 0 -0 -0 0 0.002 0.001794 0.21333
+the face, not any more 17: 
+the neck, not any more 25: 0 1.347398 -0.009949 0.60428 0.367213 0.60428 0.367213 1 1 1
+the head, not any more 25: 0 1.433685 0.03483 0.707106 0.001335 0.707106 0.001335 1 1 1
+back by, not any more 25: 0.009406
+its eyes on, not any more 25: 
+the lips, not any more 25: 100 6.41393 80.093788 -0.001888 0 0 0.999998 1
+where they meet, not any more 25: 100 6.415937 80.095573
+off the bones, not any more 25: 0 -0 0 0 0.002 0.001794 0.21333
+the face, not any more 25: 
+the neck, not any more 33: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, not any more 33: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, not any more 33: 
+its eyes on, not any more 33: 
+the lips, not any more 33: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, not any more 33: 100 6.415642 80.095634
+off the bones, not any more 33: 0 0 0 -0 0.002 0.001794 0.21333
+the face, not any more 33: 
+the neck, a phone up 1: 0 1.347398 -0.009949 0.603235 0.368932 0.604016 0.367644 1 1 1
+the head, a phone up 1: -0.000184 1.433843 0.034523 0.833472 0.005826 0.552518 0.003862 1 1 1
+back by, a phone up 1: 0.034823
+its eyes on, a phone up 1: 
+the lips, a phone up 1: 100.02285 6.414691 80.089005 -0.00685 0.198665 0.001389 0.980043 1
+where they meet, a phone up 1: 100.023537 6.416717 80.09063
+off the bones, a phone up 1: 0 0 0 0 0.002 0.001794 0.21333
+the face, a phone up 1: 1 0 0 0 1 0 0 0 0
+the neck, a phone up 9: 0 1.347398 -0.009949 0.597497 0.37825 0.601651 0.371402 1 1 1
+the head, a phone up 9: -0.000983 1.434785 0.032632 0.832916 0.030974 0.55215 0.020533 1 1 1
+back by, a phone up 9: 0.18519
+its eyes on, a phone up 9: 
+the lips, a phone up 9: 100.022461 6.419236 80.088081 -0.036421 0.198532 0.007383 0.97939 1
+where they meet, a phone up 9: 100.023102 6.421364 80.089592
+off the bones, a phone up 9: -0 -0 -0 0 0.002 0.001794 0.21333
+the face, a phone up 9: 1 0 0 0 1 0 0 0 0
+the neck, a phone up 17: 0 1.347398 -0.009949 0.595752 0.381047 0.600923 0.372524 1 1 1
+the head, a phone up 17: -0.001226 1.435059 0.032058 0.8326 0.038544 0.55194 0.025551 1 1 1
+back by, a phone up 17: 0.23048
+its eyes on, a phone up 17: 
+the lips, a phone up 17: 100.022324 6.420608 80.087761 -0.045322 0.198457 0.009187 0.979018 1
+where they meet, a phone up 17: 100.022949 6.422765 80.089233
+off the bones, a phone up 17: 0 0 0 0 0.002 0.001794 0.21333
+the face, a phone up 17: 1 0 0 0 1 0 0 0 0
+the neck, a phone up 25: 0 1.347398 -0.009949 0.595225 0.381888 0.600702 0.372861 1 1 1
+the head, a phone up 25: -0.001299 1.435141 0.031885 0.832492 0.040824 0.551868 0.027062 1 1 1
+back by, a phone up 25: 0.244121
+its eyes on, a phone up 25: 
+the lips, a phone up 25: 100.022278 6.42102 80.087654 -0.048002 0.198431 0.009731 0.97889 1
+where they meet, a phone up 25: 100.022903 6.423186 80.089119
+off the bones, a phone up 25: -0 -0 -0 -0 0.002 0.001794 0.21333
+the face, a phone up 25: 1 0 0 0 1 0 0 0 0
+the neck, a phone up 33: 0 1.347398 -0.009949 0.595067 0.382141 0.600635 0.372963 1 1 1
+the head, a phone up 33: -0.001321 1.435165 0.031833 0.832458 0.04151 0.551846 0.027517 1 1 1
+back by, a phone up 33: 0.248229
+its eyes on, a phone up 33: 
+the lips, a phone up 33: 100.02227 6.421145 80.087624 -0.048809 0.198423 0.009894 0.97885 1
+where they meet, a phone up 33: 100.022888 6.423313 80.089088
+off the bones, a phone up 33: 0 -0 -0 0 0.002 0.001794 0.21333
+the face, a phone up 33: 1 0 0 0 1 0 0 0 0
+the neck, and down 1: 0 1.347398 -0.009949 0.595676 0.381126 0.595564 0.381072 1 1 1
+the head, and down 1: 0.000009 1.435664 0.030789 0.705938 0.043127 0.705642 0.043145 1 1 1
+back by, and down 1: 0.304561
+its eyes on, and down 1: 0.019308 0.5 1.293417 0.586338
+the lips, and down 1: 100.000031 6.423007 80.091667 -0.061004 0.00021 -0.000013 0.998138 1
+where they meet, and down 1: 100.000038 6.42521 80.093201
+off the bones, and down 1: 0 0 0 0 0.002 0.001794 0.21333
+the face, and down 1: 
+the neck, and down 9: 0 1.347398 -0.009949 0.602241 0.371186 0.601658 0.370855 1 1 1
+the head, and down 9: 0.000044 1.434243 0.033737 0.707789 0.012747 0.706194 0.012776 1 1 1
+back by, and down 9: 0.091732
+its eyes on, and down 9: 0.045251 0.5 1.293417 0.586338
+the lips, and down 9: 100.000175 6.416404 80.0933 -0.018047 0.001128 -0.000021 0.999837 1
+where they meet, and down 9: 100.000183 6.418468 80.095016
+off the bones, and down 9: 0 0 -0 -0 0.002 0.001794 0.21333
+the face, and down 9: 
+the neck, and down 17: 0 1.347398 -0.009949 0.603911 0.368118 0.603644 0.367959 1 1 1
+the head, and down 17: 0.00002 1.433807 0.034594 0.707466 0.003811 0.706726 0.003815 1 1 1
+back by, and down 17: 0.027629
+its eyes on, and down 17: 0.030681 0.5 1.293417 0.586338
+the lips, and down 17: 100.000084 6.414466 80.093689 -0.005392 0.000523 -0.000003 0.999985 1
+where they meet, and down 17: 100.000084 6.416485 80.095459
+off the bones, and down 17: -0 0 0 -0 0.002 0.001794 0.21333
+the face, and down 17: 
+the neck, and down 25: 0 1.347398 -0.009949 0.604357 0.367174 0.60428 0.367127 1 1 1
+the head, and down 25: 0.000006 1.433676 0.034848 0.707213 0.001151 0.706998 0.001151 1 1 1
+back by, and down 25: 0.008322
+its eyes on, and down 25: 0.016449 0.5 1.293417 0.586338
+the lips, and down 25: 100.000023 6.41389 80.093796 -0.001627 0.000152 -0 0.999999 1
+where they meet, and down 25: 100.000023 6.415896 80.095581
+off the bones, and down 25: 0 -0 -0 0 0.002 0.001794 0.21333
+the face, and down 25: 
+the neck, and down 33: 0 1.347398 -0.009949 0.60449 0.366888 0.604472 0.366877 1 1 1
+the head, and down 33: 0.000001 1.433636 0.034924 0.707132 0.000349 0.707081 0.000349 1 1 1
+back by, and down 33: 0.002506
+its eyes on, and down 33: 0.007951 0.5 1.293417 0.586338
+the lips, and down 33: 100.000008 6.413717 80.093826 -0.000493 0.000036 -0 1 1
+where they meet, and down 33: 100.000008 6.415719 80.095619
+off the bones, and down 33: 0 0 -0 -0 0.002 0.001794 0.21333
+the face, and down 33: 
+the neck, and down 41: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, and down 41: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, and down 41: 
+its eyes on, and down 41: 
+the lips, and down 41: 100 6.413641 80.093834 0 0 0 1 1
+where they meet, and down 41: 100 6.415641 80.095634
+off the bones, and down 41: 0 0 -0 -0 0.002 0.001794 0.21333
+the face, and down 41: 
+the neck, and down 49: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, and down 49: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, and down 49: 
+its eyes on, and down 49: 
+the lips, and down 49: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, and down 49: 100 6.415642 80.095634
+off the bones, and down 49: 0 0 -0 -0 0.002 0.001794 0.21333
+the face, and down 49: 
+the neck, and down 57: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, and down 57: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, and down 57: 
+its eyes on, and down 57: 
+the lips, and down 57: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, and down 57: 100 6.415642 80.095634
+off the bones, and down 57: 0 0 -0 -0 0.002 0.001794 0.21333
+the face, and down 57: 
+the neck, and down 65: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, and down 65: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, and down 65: 
+its eyes on, and down 65: 
+the lips, and down 65: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, and down 65: 100 6.415642 80.095634
+off the bones, and down 65: 0 0 -0 -0 0.002 0.001794 0.21333
+the face, and down 65: 
+the neck, and down 73: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, and down 73: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, and down 73: 
+its eyes on, and down 73: 
+the lips, and down 73: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, and down 73: 100 6.415642 80.095634
+off the bones, and down 73: 0 0 -0 -0 0.002 0.001794 0.21333
+the face, and down 73: 
+the neck, and down 81: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, and down 81: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, and down 81: 
+its eyes on, and down 81: 
+the lips, and down 81: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, and down 81: 100 6.415642 80.095634
+off the bones, and down 81: 0 0 -0 -0 0.002 0.001794 0.21333
+the face, and down 81: 
+the neck, and down 89: 0 1.347398 -0.009949 0.604551 0.366767 0.604551 0.366767 1 1 1
+the head, and down 89: 0 1.433619 0.034957 0.707107 0 0.707107 0 1 1 1
+back by, and down 89: 
+its eyes on, and down 89: 
+the lips, and down 89: 100 6.413642 80.093834 0 0 0 1 1
+where they meet, and down 89: 100 6.415642 80.095634
+off the bones, and down 89: 0 0 -0 -0 0.002 0.001794 0.21333
+the face, and down 89: 
+over a DPS's face, a sip: 0.9 0 0 0.5 1 0 0 0 0
+over a DPS's face, yours by the phone: 0 0 0 0 0 0 0 0 0
+over a DPS's face, turned off: 0 0 0 0 0 0 0 0 0

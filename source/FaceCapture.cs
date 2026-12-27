@@ -5,8 +5,7 @@ using System.IO;
 using System.Numerics;
 using System.Text;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Windowing;
-using FFXIVClientStructs.Havok.Animation.Rig;
+using Dalamud.Game.ClientState.Objects.Types;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
@@ -22,9 +21,9 @@ namespace GrabbySlappy;
 //   - {"end":"Smile","frames":N,"peak":{"t":..,"bones":[{"bone","move","turn","size"} - only the ones off their rest]}}
 // Each bone's values are its change from the skeleton's rest pose, against the bone it hangs on - the same kind of change
 // the face styles are made of (FaceDelta).
-public sealed partial class Plugin {
+internal sealed class FaceCapture(Faces faces, HeldFaces heldFaces, Func<IGameObject?> selfActor) {
     private StreamWriter? faceCapture;
-    private double faceCaptureAt, faceCaptureStarted;
+    private double faceCaptureAt;
     private nint faceCaptureSkeleton;
     private int faceCaptureCount;
     private ushort faceCaptureTimeline;
@@ -35,11 +34,10 @@ public sealed partial class Plugin {
     private const int FaceCaptureMostFrames = 600;   // (30 s of one expression)
 
     private string FaceCaptureFile => Path.Combine(Interface.GetPluginConfigDirectory(), "face_capture.jsonl");
-    private bool FaceCapturing => faceCapture != null;
+    internal bool Running => faceCapture != null;
+    internal int Count => faceCaptureCount;
 
-    internal Window faceCaptureWindow = null!;
-
-    private void FaceCaptureStart() {
+    internal void FaceCaptureStart() {
         if(faceCapture == null) {
             try {
                 faceCapture = new StreamWriter(FaceCaptureFile, append: true, Encoding.UTF8, 1 << 16);
@@ -48,34 +46,41 @@ public sealed partial class Plugin {
             faceCaptureCount = 0;
             faceCaptureTimeline = 0;
             faceCaptureFrames.Clear();
-            faceCaptureStarted = clock.Elapsed.TotalSeconds;
-            faceCapture.WriteLine("{\"session\":\"" + DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) + "\"}");
+            if(!FaceCaptureWrite("{\"session\":\"" + DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) + "\"}")) return;
             Say("[Slappy & Grabby] face capture on: pick the faces one after another - each is written down under its name. Your idle face is off meanwhile. Close the window: stop.");
         }
     }
 
-    private void FaceCaptureStop() {
-        if(faceCapture == null) return;
-        FaceCaptureEnd();
-        var count = faceCaptureCount;
-        try { faceCapture?.Flush(); faceCapture?.Dispose(); } catch(Exception) { }
+    internal void CloseFaceCapture() {
+        var writer = faceCapture;
         faceCapture = null;
+        writer?.Dispose();
+    }
+
+    internal void FaceCaptureStop() {
+        FaceCaptureEnd();
+        if(!Running) return;
+        var count = faceCaptureCount;
+        try { CloseFaceCapture(); }
+        catch(Exception e) { Say($"[Slappy & Grabby] face capture: writing failed - {e.Message}"); return; }
         Say($"[Slappy & Grabby] face capture off: {count} expression{(count == 1 ? "" : "s")} written to face_capture.jsonl in the plugin's folder.");
     }
 
     /// <summary>(The bone update, before our faces go on) your face as the game has it - an expression starting, playing,
     /// ending.</summary>
-    private unsafe void FaceCaptureFrame() {
+    internal unsafe void Frame() {
         if(faceCapture == null) return;
-        if(SelfActor() is not { } me) return;
+        if(selfActor() is not { } me) return;
         var now = clock.Elapsed.TotalSeconds;
-        var timeline = ((GameCharacter*)me.Address)->Timeline.TimelineSequencer.TimelineIds[FaceSlot];
+        var timeline = ((GameCharacter*)me.Address)->Timeline.TimelineSequencer.TimelineIds[HeldFaces.FaceSlot];
         // (one of ours still on the face - a DPS's, or the idle face fading out: not the game's own, nothing taken)
-        var ours = faceMoods.TryGetValue(me.Address, out var mood) && mood.Show > 0.001f;
+        var ours = faces.Of(me.Address) is { Show: > 0.001f };
         if(timeline != faceCaptureTimeline) {
             FaceCaptureEnd();
+            if(!Running) return;
             faceCaptureTimeline = timeline;
             if(timeline != 0) FaceCaptureBegin(timeline, now);
+            if(!Running) return;
         }
         if(faceCaptureTimeline == 0 || ours || now - faceCaptureAt < 0.05) return;
         faceCaptureAt = now;
@@ -89,15 +94,11 @@ public sealed partial class Plugin {
             // (a new face skeleton: its bones and what each hangs on - once)
             faceCaptureSkeleton = (nint)pose->Skeleton;
             faceCaptureBones = new string[count];
-            var head = new StringBuilder("{\"skeleton\":[");
-            for(var i = 0; i < count; i++) {
-                faceCaptureBones[i] = pose->Skeleton->Bones[i].Name.String ?? string.Empty;
-                head.Append(i == 0 ? "" : ",").Append('"').Append(faceCaptureBones[i]).Append('"');
-            }
-            head.Append("],\"parents\":[");
+            for(var i = 0; i < count; i++) faceCaptureBones[i] = pose->Skeleton->Bones[i].Name.String ?? string.Empty;
+            var head = new StringBuilder("{\"skeleton\":").Append(System.Text.Json.JsonSerializer.Serialize(faceCaptureBones)).Append(",\"parents\":[");
             for(var i = 0; i < count; i++) head.Append(i == 0 ? "" : ",").Append((int)parents[i]);
             head.Append("]}");
-            FaceCaptureWrite(head.ToString());
+            if(!FaceCaptureWrite(head.ToString())) return;
             faceCaptureFrames.Clear();   // (frames against another skeleton: not mixed in)
         }
         var d = new float[count * 10];
@@ -108,9 +109,9 @@ public sealed partial class Plugin {
             if(p < 0 || p >= i) continue;
             var (at, turn, size) = Relative(pose->ModelPose[p], pose->ModelPose[i]);
             var rest = pose->Skeleton->ReferencePose[i];
-            var restSize = V(rest.Scale);
-            var move = at - V(rest.Translation);
-            var delta = Quaternion.Normalize(Quaternion.Inverse(Q(rest.Rotation)) * turn);
+            var restSize = ToVector(rest.Scale);
+            var move = at - ToVector(rest.Translation);
+            var delta = Quaternion.Normalize(Quaternion.Inverse(TurnOf(rest)) * turn);
             if(!float.IsFinite(move.LengthSquared()) || !float.IsFinite(delta.W)) continue;
             d[o] = move.X; d[o + 1] = move.Y; d[o + 2] = move.Z;
             d[o + 3] = delta.X; d[o + 4] = delta.Y; d[o + 5] = delta.Z; d[o + 6] = delta.W;
@@ -128,8 +129,7 @@ public sealed partial class Plugin {
     }
 
     private void FaceCaptureBegin(ushort timeline, double now) {
-        Faces();
-        var name = faceIndex != null && faces != null && faceIndex.TryGetValue(timeline, out var at) ? faces[at].Name : string.Empty;
+        var name = heldFaces.IndexOf(timeline) is var at and >= 0 ? heldFaces.All()[at].Name : string.Empty;
         var key = Data.GetExcelSheet<Lumina.Excel.Sheets.ActionTimeline>().GetRowOrDefault(timeline) is { } row ? row.Key.ExtractText() : string.Empty;
         if(name.Length == 0) name = key.Length > 0 ? key : $"#{timeline}";
         faceCaptureName = name;
@@ -137,7 +137,7 @@ public sealed partial class Plugin {
         faceCaptureEntryAt = now;
         faceCaptureAt = 0;
         faceCaptureFrames.Clear();
-        FaceCaptureWrite($"{{\"name\":{System.Text.Json.JsonSerializer.Serialize(name)},\"timeline\":{timeline},\"key\":{System.Text.Json.JsonSerializer.Serialize(key)},\"n\":{faceCaptureCount}}}");
+        if(!FaceCaptureWrite($"{{\"name\":{System.Text.Json.JsonSerializer.Serialize(name)},\"timeline\":{timeline},\"key\":{System.Text.Json.JsonSerializer.Serialize(key)},\"n\":{faceCaptureCount}}}")) return;
         Say($"[Slappy & Grabby] face capture #{faceCaptureCount}: {name}");
     }
 
@@ -172,75 +172,75 @@ public sealed partial class Plugin {
                 // (unchanged from rest: left out)
                 if(move.Length() < 0.00005f && MathF.Abs(peak[o + 6]) > 0.99999f && Vector3.Distance(size, Vector3.One) < 0.001f) continue;
                 sb.Append(written++ == 0 ? "" : ",")
-                  .Append("{\"bone\":\"").Append(bone).Append("\",\"move\":[").Append(F(move.X)).Append(',').Append(F(move.Y)).Append(',').Append(F(move.Z))
+                  .Append("{\"bone\":").Append(System.Text.Json.JsonSerializer.Serialize(bone)).Append(",\"move\":[").Append(F(move.X)).Append(',').Append(F(move.Y)).Append(',').Append(F(move.Z))
                   .Append("],\"turn\":[").Append(F(peak[o + 3])).Append(',').Append(F(peak[o + 4])).Append(',').Append(F(peak[o + 5])).Append(',').Append(F(peak[o + 6]))
                   .Append("],\"size\":[").Append(F(size.X)).Append(',').Append(F(size.Y)).Append(',').Append(F(size.Z)).Append("]}");
             }
             sb.Append("]}");
         }
         sb.Append('}');
-        FaceCaptureWrite(sb.ToString());
-        try { faceCapture?.Flush(); } catch(Exception) { }
-        if(frames == 0) Say($"[Slappy & Grabby] face capture: {name} - no frames (a DPS or idle face was on you)");
+        if(FaceCaptureWrite(sb.ToString(), flush: true) && frames == 0)
+            Say($"[Slappy & Grabby] face capture: {name} - no frames (a DPS or idle face was on you)");
         faceCaptureFrames.Clear();
         faceCaptureTimeline = 0;
     }
 
-    private void FaceCaptureWrite(string line) {
-        try { faceCapture?.WriteLine(line); }
-        catch(Exception e) {
+    private bool FaceCaptureWrite(string line, bool flush = false) {
+        if(faceCapture is not { } writer) return false;
+        try {
+            writer.WriteLine(line);
+            if(flush) writer.Flush();
+            return true;
+        } catch(Exception e) {
+            try { CloseFaceCapture(); } catch(Exception) { }
             Say($"[Slappy & Grabby] face capture: writing failed - {e.Message}");
-            try { faceCapture?.Dispose(); } catch(Exception) { }
-            faceCapture = null;
+            return false;
         }
     }
 
     /// <summary>(The window) a face picked: played on you - the same one again, written down again.</summary>
-    private void FaceCapturePick(int index) {
-        var list = Faces();
+    internal void FaceCapturePick(int index) {
+        var list = heldFaces.All();
         if(index < 0 || index >= list.Count) return;
-        var again = myFace == list[index].Id;
-        faceAt = index;
-        myFace = list[index].Id;
-        myFacePlays++;
+        var again = heldFaces.Mine == list[index].Id;
+        heldFaces.Wear(list[index].Id);
         if(again) FaceCaptureEnd();   // (the slot keeps the same pose: begun anew next frame)
     }
+}
 
-    private sealed class FaceCaptureWindow : ZoomWindow {
-        public FaceCaptureWindow(Plugin plugin) : base(plugin, "Face Capture###GrabbySlappyFaceCapture", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
-        }
+/// <summary>Dev window for cycling held face poses on your character and logging captured face deltas.</summary>
+internal sealed class FaceCaptureWindow(FaceCapture capture, HeldFaces heldFaces, Phone phone)
+    : ZoomWindow("Face Capture###GrabbySlappyFaceCapture", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
+    public override void OnOpen() => capture.FaceCaptureStart();
 
-        public override void OnOpen() => plugin.FaceCaptureStart();
+    public override void OnClose() {
+        capture.FaceCaptureStop();
+        if(!phone.IsOut) heldFaces.Stop();   // (the face let go: the game's own back)
+    }
 
-        public override void OnClose() {
-            plugin.FaceCaptureStop();
-            if(!plugin.phoneUp) plugin.StopFace();   // (the face let go: the game's own back)
-        }
-
-        protected override void DrawBody() {
-            var list = plugin.Faces();
-            if(list.Count == 0) { ImGui.TextColored(SettingsWindow.Muted, "No face poses found."); return; }
-            var at = plugin.myFace != 0 && plugin.faceIndex != null && plugin.faceIndex.TryGetValue(plugin.myFace, out var i) ? i : -1;
-            ImGui.TextColored(SettingsWindow.Soft, at >= 0 ? $"{list[at].Name}  ({at + 1}/{list.Count})" : $"{list.Count} faces - pick one");
-            if(ImGui.Button("<##fcback")) plugin.FaceCapturePick(at <= 0 ? list.Count - 1 : at - 1);
-            ImGui.SameLine();
-            if(ImGui.Button("Again##fcagain") && at >= 0) plugin.FaceCapturePick(at);
-            if(ImGui.IsItemHovered()) PluginTip.Text("The same face again - written down again.");
-            ImGui.SameLine();
-            if(ImGui.Button(">##fcnext")) plugin.FaceCapturePick(at < 0 ? 0 : (at + 1) % list.Count);
-            ImGui.SameLine();
-            ImGui.BeginDisabled(plugin.myFace == 0);
-            if(ImGui.Button("Off##fcoff")) plugin.StopFace();
-            ImGui.EndDisabled();
-            ImGui.Separator();
-            if(ImGui.BeginChild("##fclist", new Vector2(ImGui.GetFontSize() * 16f, ImGui.GetFontSize() * 22f), true)) {
-                for(var k = 0; k < list.Count; k++) {
-                    if(ImGui.Selectable($"{k + 1}. {list[k].Name}##fc{k}", k == at)) plugin.FaceCapturePick(k);
-                    if(k == at && ImGui.IsWindowAppearing()) ImGui.SetScrollHereY();
-                }
+    protected override void DrawBody() {
+        var list = heldFaces.All();
+        if(list.Count == 0) { ImGui.TextColored(Look.Muted, "No face poses found."); return; }
+        var at = heldFaces.IndexOf(heldFaces.Mine);
+        ImGui.TextColored(Look.Soft, at >= 0 ? $"{list[at].Name}  ({at + 1}/{list.Count})" : $"{list.Count} faces - pick one");
+        if(ImGui.Button("<##fcback")) capture.FaceCapturePick(at <= 0 ? list.Count - 1 : at - 1);
+        ImGui.SameLine();
+        if(ImGui.Button("Again##fcagain") && at >= 0) capture.FaceCapturePick(at);
+        if(ImGui.IsItemHovered()) PluginTip.Text("The same face again - written down again.");
+        ImGui.SameLine();
+        if(ImGui.Button(">##fcnext")) capture.FaceCapturePick(at < 0 ? 0 : (at + 1) % list.Count);
+        ImGui.SameLine();
+        ImGui.BeginDisabled(heldFaces.Mine == 0);
+        if(ImGui.Button("Off##fcoff")) heldFaces.Stop();
+        ImGui.EndDisabled();
+        ImGui.Separator();
+        if(ImGui.BeginChild("##fclist", new Vector2(ImGui.GetFontSize() * 16f, ImGui.GetFontSize() * 22f), true)) {
+            for(var k = 0; k < list.Count; k++) {
+                if(ImGui.Selectable($"{k + 1}. {list[k].Name}##fc{k}", k == at)) capture.FaceCapturePick(k);
+                if(k == at && ImGui.IsWindowAppearing()) ImGui.SetScrollHereY();
             }
-            ImGui.EndChild();
-            ImGui.TextColored(SettingsWindow.Muted, $"Logged: {plugin.faceCaptureCount}  -  face_capture.jsonl");
         }
+        ImGui.EndChild();
+        ImGui.TextColored(Look.Muted, $"Logged: {capture.Count}  -  face_capture.jsonl");
     }
 }

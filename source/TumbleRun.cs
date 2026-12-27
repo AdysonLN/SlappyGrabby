@@ -5,11 +5,19 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
+// The triangles near a prop and a look along its way, including walls the triangles miss.
+internal sealed record TumbleMap(Action<RagWorld, Vector3, float> Look, Func<Vector3, Vector3, float, (Vector3 At, Vector3 Normal)?> Hits) {
+    internal (Vector3 At, Vector3 Normal)? Crosses(Vector3 from, Vector3 to) {
+        var go = to - from; var far = go.Length();
+        return far > 1e-4f ? Hits(from, go / far, far) : null;
+    }
+}
+
 // A fall, worked out ahead: the moment something's let go of, all of it is gone through at once - till everything lies still - and then only
 // played. So it costs once, a millisecond or so spread over a few frames, and nothing while it flies. And whoever threw it knows where it
 // ends before it has, and can say both in one word: everybody else goes through it by themselves and comes out at the same place.
 // While something's in the mouse's hand or a leg's in it, it goes step by step instead. No game in here.
-internal sealed class TumbleRun {
+internal sealed class TumbleRun(TumbleMap map) {
     internal const float Tick = 1 / 60f;
     internal struct Frame { public Vector3 At; public Quaternion Turn; public Vector3 Speed, Spin; public bool Asleep; }
     internal sealed class Thing {
@@ -24,7 +32,7 @@ internal sealed class TumbleRun {
         internal Vector3 SlipAt; internal Quaternion SlipTurn = Quaternion.Identity;             // (seen somewhere a little else before: over to the new way bit by bit)
         internal Landing? Due;                                                                    // (yours, thrown: where the game itself says it comes to first, as it was shown while aiming)
         internal Tumble.Leg[]? Meets; internal Met? Hits; internal bool HitSeen; internal nint Whom;   // (thrown at somebody: them, as they stood when it set off; when and how it hits them)
-        internal long Seen; internal object? Of;
+        internal long Seen;
     }
     /// <summary>How something set off, and where it ends: all anyone else needs of it.</summary>
     internal readonly record struct Flight(Thing Thing, int After, Vector3 At, Quaternion Turn, Vector3 Speed, Vector3 Spin, Vector3 EndAt, Quaternion EndTurn, Smash? Breaks = null, Met? Hits = null, int First = 0);
@@ -37,10 +45,7 @@ internal sealed class TumbleRun {
 
     internal readonly Tumble T = new();
     internal readonly Dictionary<long, Thing> Things = new();
-    /// <summary>Puts what's round a place in there: how far it looked.</summary>
-    internal Action<RagWorld, Vector3, float> Look = static (_, _, _) => { };
-    /// <summary>What a middle would go through on its way from here to there: where, which way that faces. Null: nothing.</summary>
-    internal Func<Vector3, Vector3, (Vector3 At, Vector3 Normal)?>? Crosses;
+    internal TumbleMap Map { get; } = map;
     internal float Budget = .6f; internal int AtOnce = 45;           // (ms and steps a frame, at most)
     internal readonly List<Flight> Done = new();                     // (come to an end since you last looked: yours)
     internal readonly List<Thing> Smashed = new();                   // (gone to pieces, this frame)
@@ -49,6 +54,7 @@ internal sealed class TumbleRun {
     private readonly List<(long Step, Tumble.Knock What)> knocks = new();
     private readonly List<(long Step, long Id, Frame How, bool Wakes)> starts = new();
     private readonly List<(Vector3 At, RagWorld World, long Used)> worlds = new();
+    private readonly Stack<RagWorld> spare = new();                  // (all was still since: some 100 KB each, for what's next looked at)
     private const float Reach = 3; private const int Worlds = 8;
     private double time; private long ahead, lastLive; private int looked; private bool untold;
     private static readonly RagWorld nothing = new();
@@ -61,16 +67,19 @@ internal sealed class TumbleRun {
     /// <summary>Gone through once with nothing to see, on a thread of its own: or the first throw of the day would be the slow one (the runtime only makes code quick once it's been used).</summary>
     internal static void Warm() {
         if(System.Threading.Interlocked.Exchange(ref warm, 1) != 0) return;
-        System.Threading.Tasks.Task.Run(() => {
-            try {
-                for(var n = 0; n < 12; n++) {
-                    var run = new TumbleRun { Budget = 50, AtOnce = 400, Look = (w, at, reach) => { w.Clear(at, reach); w.AddBox(new(at.X, -.5f, at.Z), new(8, .5f, 8), Quaternion.Identity); w.AddBox(new(0, .35f, 0), new(.6f, .35f, .4f), Quaternion.Identity); } };
-                    var i = 0; foreach(var name in new[] { "highball", "winebottle", "pack", "can_cola", "ashtray" }) { var s = TumbleShapes.Of(name, 1)!; run.Rest(++i, s, new Vector3(i * .12f - .3f, .72f + s.Half.Z, 0), Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2), false); }
-                    var t = run.Things[4]; run.Throw(t, new(-1.2f, 1.1f, 0), t.Turn, new(4, 1, 0), new(3, n, 2));
-                    for(var f = 0; f < 400; f++) { run.T.Legs.Clear(); if(f is > 300 and < 330) run.T.Legs.Add(new(new(0, .3f, f * .02f - 6.3f), new(0, .05f, f * .02f - 6.3f), .05f, new(0, 0, 1.2f))); run.Step(Tick); }
-                    System.Threading.Thread.Sleep(60);
-                }
-            } catch(Exception) { }
+        Background.Run("props that fall, once ahead", stopping => {
+            var room = new TumbleMap(static (w, at, reach) => {
+                w.Clear(at, reach);
+                w.AddBox(new(at.X, -.5f, at.Z), new(8, .5f, 8), Quaternion.Identity);
+                w.AddBox(new(0, .35f, 0), new(.6f, .35f, .4f), Quaternion.Identity);
+            }, static (_, _, _) => null);
+            for(var n = 0; n < 12; n++) {
+                var run = new TumbleRun(room) { Budget = 50, AtOnce = 400 };
+                var i = 0; foreach(var name in new[] { "highball", "winebottle", "pack", "can_cola", "ashtray" }) { var s = TumbleShapes.Of(name, 1)!; run.Rest(++i, s, new Vector3(i * .12f - .3f, .72f + s.Half.Z, 0), Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2), false); }
+                var t = run.Things[4]; run.Throw(t, new(-1.2f, 1.1f, 0), t.Turn, new(4, 1, 0), new(3, n, 2));
+                for(var f = 0; f < 400; f++) { run.T.Legs.Clear(); if(f is > 300 and < 330) run.T.Legs.Add(new(new(0, .3f, f * .02f - 6.3f), new(0, .05f, f * .02f - 6.3f), .05f, new(0, 0, 1.2f))); run.Step(Tick); }
+                if(stopping.WaitHandle.WaitOne(60)) return;
+            }
         });
     }
 
@@ -84,7 +93,7 @@ internal sealed class TumbleRun {
         return t;
     }
     internal void Forget(long id) { if(Things.Remove(id, out _)) { T.Remove(id); starts.RemoveAll(s => s.Id == id); } }
-    internal void Clear() { Things.Clear(); T.All.Clear(); starts.Clear(); knocks.Clear(); Done.Clear(); worlds.Clear(); Idle = true; untold = false; }
+    internal void Clear() { Things.Clear(); T.All.Clear(); starts.Clear(); knocks.Clear(); Done.Clear(); worlds.Clear(); spare.Clear(); Idle = true; untold = false; }
 
     /// <summary>Off it goes: yours - it sets others going, and where it ends is yours to say.</summary>
     internal void Throw(Thing t, Vector3 at, Quaternion turn, Vector3 speed, Vector3 spin, nint whom = 0, Tumble.Leg[]? meets = null, Landing? due = null) {
@@ -170,7 +179,7 @@ internal sealed class TumbleRun {
                 // (there, and nothing's stopped it: that does. Thrown at somebody and off them: never mind)
                 if(b.Knocked > .5f || b.Broke || b.Stuck || t.Hits != null) t.Due = null; else if(ahead - t.From >= comes.K + 1) { if(Vector3.Distance(b.At, comes.At) < b.S.Far + b.Speed.Length() * Tick * 3 + .1f) Comes(b, comes); t.Due = null; }
             }
-            if(Crosses != null && !b.Stuck && !b.Broke && !b.Held) Caught(b, t.Path[t.Count - 1].At);
+            if(!b.Stuck && !b.Broke && !b.Held) Caught(b, t.Path[t.Count - 1].At);
             if(t.Hit < 0 && b.Knocked > .2f) t.Hit = t.Count;
             // (out of the world: that's the end of it)
             if(b.At.Y < t.Path[0].At.Y - 25) { t.Lost = true; b.Asleep = true; b.Speed = b.Spin = default; }
@@ -200,7 +209,7 @@ internal sealed class TumbleRun {
     private void Caught(Tumble.Body b, Vector3 was) {
         var go = b.At - was; var far = go.Length(); if(far < .002f) return;
         var off = b.S.Ball > 0 ? b.S.Ball : MathF.Min(b.S.Half.X, MathF.Min(b.S.Half.Y, b.S.Half.Z)); go /= far;
-        if(Crosses!(was, was + go * (far + off)) is not { } hit) return;
+        if(Map.Crosses(was, was + go * (far + off)) is not { } hit) return;
         // (on it, as it should be: nothing to do. In it: out again, but for what lets it come to rest there)
         var over = Vector3.Dot(b.At - hit.At, hit.Normal); var least = off - MathF.Min(.015f, off * .4f); if(over >= least || Vector3.Dot(go, hit.Normal) >= 0) return;
         b.At += hit.Normal * (least - over + .001f); var into = Vector3.Dot(b.Speed, hit.Normal);
@@ -223,10 +232,13 @@ internal sealed class TumbleRun {
         if(Vector3.Distance(at, from) > Reach - 1) at = from + Vector3.Normalize(at - from) * (Reach - 1);
         RagWorld w; { var old = 0; for(var i = 1; i < worlds.Count; i++) if(worlds[i].Used < worlds[old].Used) old = i;
             // (never one that something's on just now, however many that makes: it'd fall through)
-            if(worlds.Count < Worlds || worlds[old].Used >= ahead) w = new RagWorld(); else { w = worlds[old].World; worlds.RemoveAt(old); } }
-        Look(w, at, Reach); worlds.Add((at, w, ahead));
+            if(worlds.Count < Worlds || worlds[old].Used >= ahead) w = spare.TryPop(out var kept) ? kept : new RagWorld(); else { w = worlds[old].World; worlds.RemoveAt(old); } }
+        Map.Look(w, at, Reach); worlds.Add((at, w, ahead));
         return w;
     }
+    /// <summary>Where one that's on its way comes to lie. Null: not worked out that far yet, held, out of the world, or in pieces by then.</summary>
+    internal static Frame? EndOf(Thing t) => t.Count > 0 && t.Breaks == null && !t.Lost && !t.B.Held && t.Path[t.Count - 1] is { Asleep: true } last ? last : null;
+
     /// <summary>What's been looked at may be out of date: looked at again.</summary>
     internal void WorldChanged() => worlds.Clear();
 
@@ -287,6 +299,13 @@ internal sealed class TumbleRun {
             all &= t.Count == 0;
         }
         for(var i = 0; i < knocks.Count; i++) if(knocks[i].Step <= Now) { Heard.Add(knocks[i].What); knocks.RemoveAt(i--); }
-        if(all && Rests()) { Idle = true; worlds.Clear(); knocks.Clear(); }
+        if(all && Rests()) { Idle = true; Spare(); knocks.Clear(); }
+    }
+
+    /// <summary>Keep the lists for the next throw. Nothing still on the floor should use the old triangles.</summary>
+    private void Spare() {
+        foreach(var w in worlds) if(spare.Count < Worlds) spare.Push(w.World);
+        worlds.Clear();
+        foreach(var b in T.All) b.World = nothing;
     }
 }

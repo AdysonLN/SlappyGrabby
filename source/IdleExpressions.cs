@@ -5,24 +5,25 @@ using Icon = Dalamud.Interface.FontAwesomeIcon;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
+/// <summary>Builds the catalog of idle facial expressions with icons, motion gestures, durations, and baked bone poses.</summary>
+internal static class IdleExpressions {
     // Separate from the DPS catalogue. Existing idle IDs stay valid in settings
     // and idf. New IDs occupy their own range and are ignored by older clients.
-    private enum IdleGesture {
+    internal enum IdleGesture {
         Quiet, Scan, Startle, SideEye, Delight, Question, Focus, Squeeze, Shy,
         Ponder, Pout, Downcast, Scoff, Nervous, Sleepy, Shut, WinkLeft, WinkRight,
         Grin, Laugh, Chew, Talk, DoubleTake
     }
 
-    private enum IdleLipPose { Closed, Teeth, Parted }
-    private sealed record IdleLook(ExprStyle Style, Icon Icon, IdleGesture Gesture, float Seconds, IdleLipPose Lips);
-    private static readonly Lazy<Dictionary<int, IdleLook>> IdleLooks = new(BuildIdleLooks);
-    private static IdleLook? IdleLookFor(int id) => id > 0 && IdleLooks.Value.TryGetValue(id, out var look) ? look : null;
+    internal enum IdleLipPose { Closed, Teeth, Parted }
+    internal sealed record IdleLook(ExprStyle Style, Icon Icon, IdleGesture Gesture, float Seconds, IdleLipPose Lips);
+    internal static readonly Lazy<Dictionary<int, IdleLook>> IdleLooks = new(BuildIdleLooks);
+    internal static IdleLook? IdleLookFor(int id) => id > 0 && IdleLooks.Value.TryGetValue(id, out var look) ? look : null;
 
     // Closed expressions move each upper/lower pair together. Leave the jaw,
     // dental bones and the second joints along the lip seam at rest. The
     // corners travel farther than the middle, with independent left and right.
-    private static FaceDelta[] IdleLips(float left, float right, float purse = 0) {
+    internal static FaceDelta[] IdleLips(float left, float right, float purse = 0) {
         var result = new List<FaceDelta>();
         foreach(var side in new[] { "l", "r" }) {
             var curve = side == "l" ? left : right;
@@ -39,7 +40,7 @@ public sealed partial class Plugin {
         return result.ToArray();
     }
 
-    private static Dictionary<int, IdleLook> BuildIdleLooks() {
+    internal static Dictionary<int, IdleLook> BuildIdleLooks() {
         var looks = new Dictionary<int, IdleLook>();
         // Bake both ends of each gesture once. At runtime the eyes lead,
         // followed by brows, cheeks and finally the lip corners.
@@ -258,164 +259,165 @@ public sealed partial class Plugin {
         Original(18, Icon.GrinTongueSquint);
         return looks;
     }
+}
 
-    private sealed partial class FaceMotion {
-        public float IdleEyes, IdleBrows, IdleCheeks, IdleMouth, IdleClose, Wink;
-        public float ChewSide, RoundLips, EyePop;
-        public float IdleTempo = 1f;
-        private float idleStep;
-        private int idlePass;
-        private IdleLook? idleLook;
+internal sealed partial class FaceMotion {
+    public float IdleEyes, IdleBrows, IdleCheeks, IdleMouth, IdleClose, Wink;
+    public float ChewSide, RoundLips, EyePop;
+    public float IdleTempo = 1f;
+    private float idleStep;
+    private int idlePass;
+    private IdleLook? idleLook;
 
-        // A short glance, a longer hold, then a different return path. Use
-        // elapsed time rather than frame counts and vary the next interval.
-        private void AdvanceIdle(FaceMood m, IdleLook look, double now, float dt) {
-            if(idleLook != look) {
-                idleLook = look;
-                idleStep = 0;
-                idlePass = 0;
-                m.BlinkAt = -10;
-                m.NextBlink = now + 3.2 / IdleTempo;
-            }
-            idleStep += dt * IdleTempo / (look.Seconds * (1 + .13f * MathF.Sin(idlePass * 2.37f)));
-            if(idleStep >= 1) { idleStep -= 1; idlePass++; }
-            var t = idleStep;
-            var side = (idlePass & 1) == 0 ? 1f : -1f;
-            static float Pulse(float t, float at, float rise, float hold, float fall) =>
-                Ease((t - at) / rise) * (1 - Ease((t - at - rise - hold) / fall));
-            var slow = look.Gesture is IdleGesture.Downcast or IdleGesture.Sleepy or IdleGesture.Shut or IdleGesture.Quiet;
-            var sharp = look.Gesture is IdleGesture.Startle or IdleGesture.Squeeze or IdleGesture.Nervous;
-            float Accent(float phase) => slow ? Pulse(phase, .08f, .29f, .14f, .38f)
-                : sharp ? Pulse(phase, .16f, .055f, .13f, .24f) + .43f * Pulse(phase, .61f, .055f, .045f, .18f)
-                : Pulse(phase, .14f, .14f, .18f, .29f);
-            var accent = Accent(t);
-            // Two short laughs with a smaller trailing one. Keep the smile
-            // between pulses and let the lids squeeze along with the cheeks.
-            float Laugh(float phase) => Pulse(phase, .14f, .055f, .035f, .09f)
-                + .82f * Pulse(phase, .315f, .045f, .03f, .09f)
-                + .5f * Pulse(phase, .49f, .045f, .015f, .11f);
-            if(look.Gesture == IdleGesture.Laugh) accent = Laugh(t);
-            var glance = Pulse(t, .09f, .028f, .23f, .058f);
-            var second = Pulse(t, .53f, .036f, .115f, .075f);
-            var breath = .5f + .5f * (float)Math.Sin(now * 1.43);
-            var yaw = side * (.046f * glance - .025f * second);
-            var up = .023f * accent - .018f * second;
-            ChewSide = RoundLips = EyePop = Wink = IdleClose = 0;
-            switch(look.Gesture) {
-                case IdleGesture.Scan:
-                    yaw *= 2.7f; up += .055f * second; break;
-                case IdleGesture.Startle:
-                    yaw *= .5f; up = .11f * glance + .05f * accent; break;
-                case IdleGesture.SideEye:
-                    yaw = side * .17f * Pulse(t, .12f, .04f, .34f, .06f); up = .032f * second; break;
-                case IdleGesture.Delight:
-                    up += .038f * glance;
-                    IdleClose = Pulse(t, .27f, .09f, .06f, .18f) * (look.Style.Id == 104 ? .88f : .32f); break;
-                case IdleGesture.Grin:
-                    up += .03f * glance;
-                    IdleClose = .16f * Pulse(t, .27f, .09f, .08f, .17f); break;
-                case IdleGesture.Laugh:
-                    up += .04f * accent;
-                    IdleClose = .54f * accent; break;
-                case IdleGesture.DoubleTake:
-                    yaw = up = 0;
-                    if(t is > .04f and < .56f) m.NextBlink = Math.Max(m.NextBlink, now + .25);
-                    break;
-                case IdleGesture.Question:
-                    yaw *= 1.9f; up = .083f * glance - .042f * second; break;
-                case IdleGesture.Focus:
-                    yaw *= .54f; up = -.047f - .021f * glance; break;
-                case IdleGesture.Squeeze:
-                    IdleClose = Pulse(t, .16f, .04f, .09f, .14f) * (look.Style.Id == 113 ? 1 : .63f);
-                    up = -.055f * accent; break;
-                case IdleGesture.Shy:
-                    yaw *= 1.75f; up = -.12f * accent + .032f * second; break;
-                case IdleGesture.Ponder:
-                    yaw = side * .105f * Pulse(t, .08f, .05f, .36f, .085f);
-                    up = .15f * Pulse(t, .105f, .07f, .36f, .085f); break;
-                case IdleGesture.Pout:
-                    IdleClose = accent * .64f; yaw *= .3f; break;
-                case IdleGesture.Downcast:
-                    up = -.071f - .08f * accent + .052f * second;
-                    IdleClose = .21f * accent; break;
-                case IdleGesture.Scoff:
-                    up = .145f * Pulse(t, .18f, .065f, .055f, .105f); yaw *= 2f; break;
-                case IdleGesture.Nervous:
-                    yaw = side * (.119f * glance - .10f * second + .063f * Pulse(t, .76f, .03f, .043f, .036f));
-                    up = -.048f * second; break;
-                case IdleGesture.Sleepy:
-                    up = -.09f * accent;
-                    IdleClose = Pulse(t, .32f, .13f, look.Style.Id == 8 ? .26f : .07f, .16f); break;
-                case IdleGesture.Shut:
-                    yaw = up = 0; IdleClose = 1; break;
-                case IdleGesture.WinkLeft:
-                case IdleGesture.WinkRight:
-                    // Leave the opposite eye open through the whole wink.
-                    if(t is > .14f and < .4f) m.NextBlink = Math.Max(m.NextBlink, now + .25);
-                    Wink = Pulse(t, .225f, .023f, .062f, .041f);
-                    yaw = (look.Gesture == IdleGesture.WinkLeft ? 1 : -1) * .045f * glance;
-                    break;
-            }
-            switch(look.Style.Id) {
-                case 210: up = .045f + .055f * accent; break;
-                case 215: up = .055f + .075f * glance; break;
-                case 220: IdleClose = 0; break;
-                case 222:
-                    // A fixed stare. No quick blinks, just a slow heavy one each time round.
-                    yaw = up = 0;
-                    m.NextBlink = Math.Max(m.NextBlink, now + .5);
-                    IdleClose = Pulse(t, .44f, .035f, .012f, .08f);
-                    break;
-            }
-            yaw += (m.Sign.Yaw - yaw) * m.Sign.Weight;
-            up += (m.Sign.Up - up) * m.Sign.Weight;
-            GazeSide = Follow(GazeSide, yaw, dt, .035f, .055f);
-            GazeUp = Follow(GazeUp, up, dt, .06f, .09f);
-            IdleEyes = .85f * accent + .15f * breath;
-            IdleBrows = .84f * Accent(t + .022f) + .16f * second;
-            IdleCheeks = .82f * Accent(t - .016f) + .18f * breath;
-            IdleMouth = Accent(t - .036f);
-            if(look.Gesture == IdleGesture.Laugh) {
-                IdleCheeks = Laugh(t - .008f);
-                IdleMouth = Laugh(t - .015f);
-            }
-            if(look.Gesture == IdleGesture.Chew) {
-                // Two clusters of bites with a pause to swallow. Load the opposite cheek on the next pass.
-                var biting = Pulse(t, .01f, .045f, .36f, .075f) + Pulse(t, .54f, .045f, .23f, .08f);
-                var cycle = MathF.Tau * (8 * t + .055f * MathF.Sin(t * MathF.Tau * 3));
-                IdleMouth = biting * (.5f - .5f * MathF.Cos(cycle));
-                ChewSide = side * biting * (.54f + .46f * MathF.Sin(cycle));
-                IdleCheeks = .18f + .72f * biting - .43f * IdleMouth;
-                IdleClose = .27f * Pulse(t, .86f, .05f, .015f, .065f);
-            } else if(look.Gesture == IdleGesture.Talk) {
-                // Short and long syllables, lip closures, a rounded vowel and a break between phrases.
-                float Syllable(float at, float width, float height) =>
-                    height * Pulse(t, at, width * .38f, width * .17f, width * .45f);
-                IdleMouth = Syllable(.02f,.069f,.62f) + Syllable(.083f,.052f,.38f)
-                    + Syllable(.145f,.097f,.98f) + Syllable(.237f,.071f,.48f) + Syllable(.31f,.08f,.71f)
-                    + Syllable(.49f,.062f,.48f) + Syllable(.56f,.103f,.83f)
-                    + Syllable(.65f,.06f,.32f) + Syllable(.713f,.11f,.68f);
-                RoundLips = Pulse(t,.126f,.043f,.025f,.061f) + .82f * Pulse(t,.53f,.056f,.032f,.05f);
-                IdleBrows = .84f * Pulse(t,.07f,.06f,.06f,.14f) + .62f * Pulse(t,.48f,.05f,.12f,.17f);
-            } else if(look.Gesture == IdleGesture.DoubleTake) {
-                var surprise = Pulse(t, .115f, .043f, .22f, .17f);
-                EyePop = .77f * surprise + .23f * Pulse(t,.134f,.032f,.009f,.054f)
-                    + .12f * Pulse(t,.23f,.028f,.01f,.067f) + .19f * Pulse(t,.505f,.034f,0,.068f);
-                IdleEyes = IdleBrows = surprise;
-                IdleMouth = Pulse(t,.147f,.079f,.22f,.21f);
-                IdleClose = .52f * Pulse(t,.04f,.04f,0,.04f) + .85f * Pulse(t,.605f,.024f,.014f,.039f);
-            }
-            if(look.Style.Id == 222) IdleEyes = IdleBrows = IdleCheeks = IdleMouth = 1;
-            if(look.Style.Id == 217) IdleCheeks = .5f + .5f * MathF.Sin(t * MathF.Tau);
-            if(look.Style.Id == 216) IdleMouth = .5f + .5f * MathF.Sin(t * 4 * MathF.Tau);
-            if(look.Style.Id == 219 && t is > .32f and < .49f) m.TongueWanted = true;
-            // No breath, lip-round or voice input to the jaw in idle mode.
-            AdvanceTongue(m, dt, 0, breath, 0);
+    // A short glance, a longer hold, then a different return path. Use
+    // elapsed time rather than frame counts and vary the next interval.
+    private void AdvanceIdle(FaceMood m, IdleLook look, double now, float dt) {
+        if(idleLook != look) {
+            idleLook = look;
+            idleStep = 0;
+            idlePass = 0;
+            m.BlinkAt = -10;
+            m.NextBlink = now + 3.2 / IdleTempo;
         }
+        idleStep += dt * IdleTempo / (look.Seconds * (1 + .13f * MathF.Sin(idlePass * 2.37f)));
+        if(idleStep >= 1) { idleStep -= 1; idlePass++; }
+        var t = idleStep;
+        var side = (idlePass & 1) == 0 ? 1f : -1f;
+        static float Pulse(float t, float at, float rise, float hold, float fall) =>
+            Ease((t - at) / rise) * (1 - Ease((t - at - rise - hold) / fall));
+        var slow = look.Gesture is IdleGesture.Downcast or IdleGesture.Sleepy or IdleGesture.Shut or IdleGesture.Quiet;
+        var sharp = look.Gesture is IdleGesture.Startle or IdleGesture.Squeeze or IdleGesture.Nervous;
+        float Accent(float phase) => slow ? Pulse(phase, .08f, .29f, .14f, .38f)
+            : sharp ? Pulse(phase, .16f, .055f, .13f, .24f) + .43f * Pulse(phase, .61f, .055f, .045f, .18f)
+            : Pulse(phase, .14f, .14f, .18f, .29f);
+        var accent = Accent(t);
+        // Two short laughs with a smaller trailing one. Keep the smile
+        // between pulses and let the lids squeeze along with the cheeks.
+        float Laugh(float phase) => Pulse(phase, .14f, .055f, .035f, .09f)
+            + .82f * Pulse(phase, .315f, .045f, .03f, .09f)
+            + .5f * Pulse(phase, .49f, .045f, .015f, .11f);
+        if(look.Gesture == IdleGesture.Laugh) accent = Laugh(t);
+        var glance = Pulse(t, .09f, .028f, .23f, .058f);
+        var second = Pulse(t, .53f, .036f, .115f, .075f);
+        var breath = .5f + .5f * (float)Math.Sin(now * 1.43);
+        var yaw = side * (.046f * glance - .025f * second);
+        var up = .023f * accent - .018f * second;
+        ChewSide = RoundLips = EyePop = Wink = IdleClose = 0;
+        switch(look.Gesture) {
+            case IdleGesture.Scan:
+                yaw *= 2.7f; up += .055f * second; break;
+            case IdleGesture.Startle:
+                yaw *= .5f; up = .11f * glance + .05f * accent; break;
+            case IdleGesture.SideEye:
+                yaw = side * .17f * Pulse(t, .12f, .04f, .34f, .06f); up = .032f * second; break;
+            case IdleGesture.Delight:
+                up += .038f * glance;
+                IdleClose = Pulse(t, .27f, .09f, .06f, .18f) * (look.Style.Id == 104 ? .88f : .32f); break;
+            case IdleGesture.Grin:
+                up += .03f * glance;
+                IdleClose = .16f * Pulse(t, .27f, .09f, .08f, .17f); break;
+            case IdleGesture.Laugh:
+                up += .04f * accent;
+                IdleClose = .54f * accent; break;
+            case IdleGesture.DoubleTake:
+                yaw = up = 0;
+                if(t is > .04f and < .56f) m.NextBlink = Math.Max(m.NextBlink, now + .25);
+                break;
+            case IdleGesture.Question:
+                yaw *= 1.9f; up = .083f * glance - .042f * second; break;
+            case IdleGesture.Focus:
+                yaw *= .54f; up = -.047f - .021f * glance; break;
+            case IdleGesture.Squeeze:
+                IdleClose = Pulse(t, .16f, .04f, .09f, .14f) * (look.Style.Id == 113 ? 1 : .63f);
+                up = -.055f * accent; break;
+            case IdleGesture.Shy:
+                yaw *= 1.75f; up = -.12f * accent + .032f * second; break;
+            case IdleGesture.Ponder:
+                yaw = side * .105f * Pulse(t, .08f, .05f, .36f, .085f);
+                up = .15f * Pulse(t, .105f, .07f, .36f, .085f); break;
+            case IdleGesture.Pout:
+                IdleClose = accent * .64f; yaw *= .3f; break;
+            case IdleGesture.Downcast:
+                up = -.071f - .08f * accent + .052f * second;
+                IdleClose = .21f * accent; break;
+            case IdleGesture.Scoff:
+                up = .145f * Pulse(t, .18f, .065f, .055f, .105f); yaw *= 2f; break;
+            case IdleGesture.Nervous:
+                yaw = side * (.119f * glance - .10f * second + .063f * Pulse(t, .76f, .03f, .043f, .036f));
+                up = -.048f * second; break;
+            case IdleGesture.Sleepy:
+                up = -.09f * accent;
+                IdleClose = Pulse(t, .32f, .13f, look.Style.Id == 8 ? .26f : .07f, .16f); break;
+            case IdleGesture.Shut:
+                yaw = up = 0; IdleClose = 1; break;
+            case IdleGesture.WinkLeft:
+            case IdleGesture.WinkRight:
+                // Leave the opposite eye open through the whole wink.
+                if(t is > .14f and < .4f) m.NextBlink = Math.Max(m.NextBlink, now + .25);
+                Wink = Pulse(t, .225f, .023f, .062f, .041f);
+                yaw = (look.Gesture == IdleGesture.WinkLeft ? 1 : -1) * .045f * glance;
+                break;
+        }
+        switch(look.Style.Id) {
+            case 210: up = .045f + .055f * accent; break;
+            case 215: up = .055f + .075f * glance; break;
+            case 220: IdleClose = 0; break;
+            case 222:
+                // A fixed stare. No quick blinks, just a slow heavy one each time round.
+                yaw = up = 0;
+                m.NextBlink = Math.Max(m.NextBlink, now + .5);
+                IdleClose = Pulse(t, .44f, .035f, .012f, .08f);
+                break;
+        }
+        yaw += (m.Sign.Yaw - yaw) * m.Sign.Weight;
+        up += (m.Sign.Up - up) * m.Sign.Weight;
+        GazeSide = Follow(GazeSide, yaw, dt, .035f, .055f);
+        GazeUp = Follow(GazeUp, up, dt, .06f, .09f);
+        IdleEyes = .85f * accent + .15f * breath;
+        IdleBrows = .84f * Accent(t + .022f) + .16f * second;
+        IdleCheeks = .82f * Accent(t - .016f) + .18f * breath;
+        IdleMouth = Accent(t - .036f);
+        if(look.Gesture == IdleGesture.Laugh) {
+            IdleCheeks = Laugh(t - .008f);
+            IdleMouth = Laugh(t - .015f);
+        }
+        if(look.Gesture == IdleGesture.Chew) {
+            // Two clusters of bites with a pause to swallow. Load the opposite cheek on the next pass.
+            var biting = Pulse(t, .01f, .045f, .36f, .075f) + Pulse(t, .54f, .045f, .23f, .08f);
+            var cycle = MathF.Tau * (8 * t + .055f * MathF.Sin(t * MathF.Tau * 3));
+            IdleMouth = biting * (.5f - .5f * MathF.Cos(cycle));
+            ChewSide = side * biting * (.54f + .46f * MathF.Sin(cycle));
+            IdleCheeks = .18f + .72f * biting - .43f * IdleMouth;
+            IdleClose = .27f * Pulse(t, .86f, .05f, .015f, .065f);
+        } else if(look.Gesture == IdleGesture.Talk) {
+            // Short and long syllables, lip closures, a rounded vowel and a break between phrases.
+            float Syllable(float at, float width, float height) =>
+                height * Pulse(t, at, width * .38f, width * .17f, width * .45f);
+            IdleMouth = Syllable(.02f,.069f,.62f) + Syllable(.083f,.052f,.38f)
+                + Syllable(.145f,.097f,.98f) + Syllable(.237f,.071f,.48f) + Syllable(.31f,.08f,.71f)
+                + Syllable(.49f,.062f,.48f) + Syllable(.56f,.103f,.83f)
+                + Syllable(.65f,.06f,.32f) + Syllable(.713f,.11f,.68f);
+            RoundLips = Pulse(t,.126f,.043f,.025f,.061f) + .82f * Pulse(t,.53f,.056f,.032f,.05f);
+            IdleBrows = .84f * Pulse(t,.07f,.06f,.06f,.14f) + .62f * Pulse(t,.48f,.05f,.12f,.17f);
+        } else if(look.Gesture == IdleGesture.DoubleTake) {
+            var surprise = Pulse(t, .115f, .043f, .22f, .17f);
+            EyePop = .77f * surprise + .23f * Pulse(t,.134f,.032f,.009f,.054f)
+                + .12f * Pulse(t,.23f,.028f,.01f,.067f) + .19f * Pulse(t,.505f,.034f,0,.068f);
+            IdleEyes = IdleBrows = surprise;
+            IdleMouth = Pulse(t,.147f,.079f,.22f,.21f);
+            IdleClose = .52f * Pulse(t,.04f,.04f,0,.04f) + .85f * Pulse(t,.605f,.024f,.014f,.039f);
+        }
+        if(look.Style.Id == 222) IdleEyes = IdleBrows = IdleCheeks = IdleMouth = 1;
+        if(look.Style.Id == 217) IdleCheeks = .5f + .5f * MathF.Sin(t * MathF.Tau);
+        if(look.Style.Id == 216) IdleMouth = .5f + .5f * MathF.Sin(t * 4 * MathF.Tau);
+        if(look.Style.Id == 219 && t is > .32f and < .49f) m.TongueWanted = true;
+        // No breath, lip-round or voice input to the jaw in idle mode.
+        AdvanceTongue(m, dt, 0, breath, 0);
     }
+}
 
-    private static class IdleLids {
-        public static readonly FaceDelta[] Left = Array.FindAll(FaceBlink, d => d.Bone.EndsWith("_l", StringComparison.Ordinal));
-        public static readonly FaceDelta[] Right = Array.FindAll(FaceBlink, d => d.Bone.EndsWith("_r", StringComparison.Ordinal));
-    }
+/// <summary>Left and right eyelid bone deltas split out of the blink pose for winking idle expressions.</summary>
+internal static class IdleLids {
+    public static readonly FaceDelta[] Left = Array.FindAll(FaceBlink, d => d.Bone.EndsWith("_l", StringComparison.Ordinal));
+    public static readonly FaceDelta[] Right = Array.FindAll(FaceBlink, d => d.Bone.EndsWith("_r", StringComparison.Ordinal));
 }

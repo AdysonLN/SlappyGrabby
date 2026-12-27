@@ -1,0 +1,77 @@
+name: checks
+
+# Holds what tests/ holds, for every pull request and on main. What each check is about and what to do when one fails: docs/refactor/testing.md, section 5.
+# Nothing is published here and nothing written: publish.yml does that.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# (a newer push to a pull request takes over. On main each push is looked at: it's compared with the one before it)
+concurrency:
+  group: checks-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  # The source as text, and what the branch changed in the lists: no game, no Dalamud, no build, so it still says something on the day a patch breaks the other one.
+  structure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # (all the commits, to compare with where the branch began; the old files only as they're asked for, there's more than a gigabyte of them)
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Structure
+        run: dotnet run --project tests/Structure -- plain
+
+      # (also when the structure fails: two different things)
+      - name: The lists, and what others were promised
+        if: ${{ !cancelled() }}
+        env:
+          # (a pull request's: main as it was asked against. A push: what main was before. By hand, or main's first push: only the last commit)
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=HEAD~1
+          dotnet run --project tests/Structure -- since "$BASE"
+
+  # The plugin built and the suites run, as tests/run.ps1 does it at home.
+  suites:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: true
+
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Dalamud's dev files
+        run: |
+          Invoke-WebRequest https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile "$env:RUNNER_TEMP\dalamud.zip"
+          Expand-Archive "$env:RUNNER_TEMP\dalamud.zip" "$env:APPDATA\XIVLauncher\addon\Hooks\dev"
+
+      - name: The sounds, models and pictures that aren't in git, out of the last release
+        run: tests\assets.ps1
+
+      - name: Build and suites
+        run: |
+          tests\run.ps1 *>&1 | Tee-Object -Variable said
+          $exit = $LASTEXITCODE
+          "### The suites", '```', ($said | Where-Object { "$_" -match '^(MISSING|FAILED|left out|all |\d+ of )' }), '```' | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          exit $exit

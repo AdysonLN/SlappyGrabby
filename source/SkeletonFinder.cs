@@ -3,17 +3,16 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace GrabbySlappy;
 
 // /slappy skeletons (dev): every monster skeleton in the game (minions among them) counted by its bones - the ones with
 // the most listed (skeleton_bones.txt in the plugin's folder, the top few in chat). For a stand-in that can carry far
 // more pieces than the leash's sixteen: its skeleton borrowed, not its look.
-public sealed partial class Plugin {
-    internal void SkeletonFinderCommand() {
+internal static class SkeletonFinder {
+    internal static void Command() {
         Say("[Slappy & Grabby] counting every monster skeleton's bones - a moment...");
-        Task.Run(() => {
+        Background.Run("skeletons counted", stopping => {
             try {
                 var minions = new Dictionary<uint, string>();
                 foreach(var c in Data.GetExcelSheet<Lumina.Excel.Sheets.Companion>())
@@ -21,6 +20,7 @@ public sealed partial class Plugin {
                 var seen = new HashSet<(int, int)>();
                 var found = new List<(int Bones, int Model, int Base, uint Row, string Minion, string Sample)>();
                 foreach(var row in Data.GetExcelSheet<Lumina.Excel.Sheets.ModelChara>()) {
+                    if(stopping.IsCancellationRequested) return;
                     if(row.Type != 3 || !seen.Add((row.Model, row.Base))) continue;
                     var path = $"chara/monster/m{row.Model:0000}/skeleton/base/b{row.Base:0000}/skl_m{row.Model:0000}b{row.Base:0000}.sklb";
                     var data = Data.GetFile(path)?.Data;

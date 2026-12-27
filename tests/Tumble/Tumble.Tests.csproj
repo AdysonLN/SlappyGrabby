@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- Offline checks of what falls (source/TumbleRun.cs) and of how that's said to pairs (source/TumbleWords.cs). dotnet run. No game. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
+		<AssemblyName>Tumble.Tests</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>
+		<Compile Include="..\..\source\BallShapes.cs" Link="BallShapes.cs"/>
+		<Compile Include="..\..\source\RagWorld.cs" Link="RagWorld.cs"/>
+		<Compile Include="..\..\source\Tumble.cs" Link="Tumble.cs"/>
+		<Compile Include="..\..\source\TumbleBalls.cs" Link="TumbleBalls.cs"/>
+		<Compile Include="..\..\source\TumbleRun.cs" Link="TumbleRun.cs"/>
+		<Compile Include="..\..\source\TumbleShapes.cs" Link="TumbleShapes.cs"/>
+		<Compile Include="..\..\source\TumbleWords.cs" Link="TumbleWords.cs"/>
+	</ItemGroup>
+</Project>

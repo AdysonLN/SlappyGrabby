@@ -5,12 +5,13 @@ namespace GrabbySlappy;
 
 // Where the cum lands: the height the game has whoever it came from standing at - their dot, heels and animations not
 // counted. Up on a bed, the bed; on the floor, the floor. Their dot not known: the world's floor under it.
-public sealed partial class Plugin {
-    private float CumFloor(Vector3 spot, nint who) => CumFloor(spot, who, out _);
+/// <summary>Used by name alone (Globals.cs).</summary>
+internal static class CumFloors {
+    internal static float CumFloor(Vector3 spot, nint who) => CumFloor(spot, who, out _);
 
     /// <summary>The same - and why (for /slappy test floor).</summary>
-    private unsafe float CumFloor(Vector3 spot, nint who, out string why) {
-        if(who != 0 && ObjectAlive(who)) {
+    internal static unsafe float CumFloor(Vector3 spot, nint who, out string why) {
+        if(who != 0 && Presence.Has(who)) {
             var dot = ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)who)->Position.Y;
             if(float.IsFinite(dot) && dot <= spot.Y + 0.05f) {
                 why = $"where they stand ({dot:0.00})";

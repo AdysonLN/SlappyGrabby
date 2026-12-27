@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- What plays the sounds (source/SoundEngine.cs, SoundOutput.cs, SoundClips.cs, SoundReverb.cs) by itself, on outputs made up here, which of the pairs are heard (PairAudio.cs), and when somebody moans (MoanVoice.cs): dotnet run. No game, and no
+	     sound device: none is opened, unless it is run with "device" (Program.cs). -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0-windows</TargetFramework>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<RootNamespace>GrabbySlappy.Tests</RootNamespace>
+		<AssemblyName>Sound.Tests</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\..\source\Background.cs" Link="Background.cs"/>
+		<Compile Include="..\..\source\Retry.cs" Link="Retry.cs"/>
+		<Compile Include="..\..\source\CrashNote.cs" Link="CrashNote.cs"/>
+		<Compile Include="..\..\source\Ears\EarsDll.cs" Link="EarsDll.cs"/>
+		<Compile Include="..\..\source\RpGameSound.cs" Link="RpGameSound.cs"/>
+		<Compile Include="..\..\source\SoundEngine.cs" Link="SoundEngine.cs"/>
+		<Compile Include="..\..\source\SoundOutput.cs" Link="SoundOutput.cs"/>
+		<Compile Include="..\..\source\SoundClips.cs" Link="SoundClips.cs"/>
+		<Compile Include="..\..\source\SoundReverb.cs" Link="SoundReverb.cs"/>
+		<Compile Include="..\..\source\PairAudio.cs" Link="PairAudio.cs"/>
+		<Compile Include="..\..\source\MoanVoice.cs" Link="MoanVoice.cs"/>
+		<Compile Include="..\..\source\ClimaxTimes.cs" Link="ClimaxTimes.cs"/>
+		<!-- (the versions source has) -->
+		<PackageReference Include="NAudio.Core" Version="2.2.1"/>
+		<PackageReference Include="NAudio.WinMM" Version="2.2.1"/>
+		<PackageReference Include="NAudio.Wasapi" Version="2.2.1"/>
+		<PackageReference Include="NVorbis" Version="0.10.5"/>
+	</ItemGroup>
+</Project>

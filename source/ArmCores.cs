@@ -6,7 +6,8 @@ namespace GrabbySlappy;
 
 // APE works a body out while the game runs, on half of all the cores there are: sixteen at once on a big one, for a moment, each new
 // body. A few do: hardly later, and nobody's game or machine feels it.
-public sealed partial class Plugin {
+/// <summary>Solves and blends collision-free arm poses, skin holds, grasps, and elbow handles for hands and props.</summary>
+internal sealed partial class Arms {
     private const int ArmCoresMost = 4;
 
     internal static bool ArmFewCores() {

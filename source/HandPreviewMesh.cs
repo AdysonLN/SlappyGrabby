@@ -5,13 +5,23 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
-    private sealed record GhostHandMesh(HandPoint[] Vertices, float[] WristDistances, int[] Indices, float FadeLength, string[] Bones, Matrix4x4[] RestUndo, float[]? Along = null);
-    private sealed record GhostSkin(GhostHandMesh[] Meshes, Dictionary<string, Matrix4x4> Bones,
-        Vector3 RootAt, Quaternion RootTurn, Vector3 RootScale, Matrix4x4 Delta, bool Cancelling);
+/// <summary>Extracted hand or limb mesh triangles, wrist fade distances, and rest bone inverses for a ghost preview.</summary>
+internal sealed record GhostHandMesh(HandPoint[] Vertices, float[] WristDistances, int[] Indices, float FadeLength, string[] Bones, Matrix4x4[] RestUndo, float[]? Along = null);
+/// <summary>Posed bone matrices and root transform snapshot used to skin a ghost hand preview on a worker thread.</summary>
+internal sealed record GhostSkin(GhostHandMesh[] Meshes, Dictionary<string, Matrix4x4> Bones,
+    Vector3 RootAt, Quaternion RootTurn, Vector3 RootScale, Matrix4x4 Delta, bool Cancelling);
 
-    private static GhostHandMesh? CollectGhostHand(SkinCloud cloud, MdlReader.MeshData mesh,
-        Dictionary<string, int> handBones, int side, Func<string, RaceDeformer.Affine>? reshape) {
+// (one worker at a time)
+/// <summary>Reusable per-worker buffers for posed vertices, remapped indices, and edge cuts during ghost mesh skinning.</summary>
+internal sealed class GhostScratch {
+    public Vector3?[] Posed = Array.Empty<Vector3?>();
+    public int[] Mapped = Array.Empty<int>();
+    public readonly Dictionary<(int, int), int> Cuts = new();
+}
+
+internal static partial class GhostSkins {
+    internal static GhostHandMesh? CollectGhostHand(SkinCloud cloud, SkinMesh mesh,
+        Dictionary<string, int> handBones, int side, bool reshape) {
         if(!cloud.Rest.TryGetValue($"j_te_{SideName[side]}", out var wrist) || !cloud.Rest.TryGetValue($"j_naka_a_{SideName[side]}", out var knuckle)) return null;
 
         var palm = knuckle.At - wrist.At;
@@ -24,8 +34,9 @@ public sealed partial class Plugin {
     /// <summary>The piece of a mesh that follows some bones, cut where <paramref name="inside"/> (of a rest point, metres) runs
     /// out and faded in over the first <paramref name="fade"/> of it. A band: inside is how far along it a point is, -1 to 1 (not a
     /// number: none of it), whole triangles kept - faded as it's drawn, this steeply.</summary>
-    private static GhostHandMesh? CollectGhostPart(SkinCloud cloud, MdlReader.MeshData mesh, Predicate<string> ours, Func<string, RaceDeformer.Affine>? reshape, float fade, Func<Vector3, float> inside, bool band = false) {
-        if(mesh.Triangles is not { } indices || !Array.Exists(mesh.Bones, ours)) return null;
+    internal static GhostHandMesh? CollectGhostPart(SkinCloud cloud, SkinMesh mesh, Predicate<string> ours, bool reshape, float fade, Func<Vector3, float> inside, bool band = false) {
+        var indices = mesh.Triangles.Span;
+        if(indices.IsEmpty || !Array.Exists(mesh.Bones, ours)) return null;
         var isOurs = Array.ConvertAll(mesh.Bones, bone => ours(bone));
         var weights = new float[mesh.Vertices.Count];
         var points = new HandPoint?[mesh.Vertices.Count];
@@ -45,7 +56,7 @@ public sealed partial class Plugin {
             if(total > 0) weights[i] /= total;
         }
 
-        for(var j = 0; j + 2 < indices.Count; j += 3) {
+        for(var j = 0; j + 2 < indices.Length; j += 3) {
             var a = indices[j]; var b = indices[j + 1]; var c = indices[j + 2];
             if((uint)a >= (uint)weights.Length || (uint)b >= (uint)weights.Length || (uint)c >= (uint)weights.Length ||
                a == b || b == c || a == c || weights[a] + weights[b] + weights[c] < 1f) continue;
@@ -83,7 +94,7 @@ public sealed partial class Plugin {
                 strongest = v.Weights[k];
                 top = mesh.Bones[v.Indices[k]];
             }
-            return points[index] = HandPointOf(cloud, mesh.Bones, v.Indices, v.Weights, n, top, v.Position, reshape);
+            return points[index] = HandPointOf(cloud, mesh, index, top, reshape);
         }
 
         int Add(int index, HandPoint point, float distance) {
@@ -96,14 +107,16 @@ public sealed partial class Plugin {
         }
     }
 
-    private static float GhostWristOpacity(float distance, float fadeLength) =>
+    internal static float GhostWristOpacity(float distance, float fadeLength) =>
         SmoothStep(Math.Clamp(distance / MathF.Max(0.001f, fadeLength), 0f, 1f));
 
-    private static unsafe bool CaptureGhostSkin(GhostMesh output, GhostHandMesh[] meshes, SkinCloud cloud, Body body, hkaPose* pose,
-        Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling) {
+    internal static unsafe bool CaptureGhostSkin(GhostMesh output, GhostHandMesh[] meshes, SkinCloud cloud, Body body, PoseView pose,
+        Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling, Dictionary<string, Matrix4x4>? into = null) {
         if(meshes.Length == 0) return false;
         // copy just the transforms while the scratch pose is valid
-        var bones = new Dictionary<string, Matrix4x4>();
+        // (into: whoever's done with it by the next pose. Else a new one: this one's handed on)
+        var bones = into ?? new Dictionary<string, Matrix4x4>();
+        bones.Clear();
         foreach(var mesh in meshes) {
             foreach(var name in mesh.Bones) {
                 if(bones.ContainsKey(name) || !cloud.Rest.TryGetValue(name, out var rest) ||
@@ -115,20 +128,11 @@ public sealed partial class Plugin {
             }
         }
         if(bones.Count == 0) return false;
-        output.Skins.Add(new GhostSkin(meshes, bones, rootAt, rootTurn, rootScale, delta, cancelling));
+        output.AddSkin(new GhostSkin(meshes, bones, rootAt, rootTurn, rootScale, delta, cancelling));
         return true;
     }
 
-    // (one worker at a time)
-    private sealed class GhostScratch {
-        public Vector3?[] Posed = Array.Empty<Vector3?>();
-        public int[] Mapped = Array.Empty<int>();
-        public readonly Dictionary<(int, int), int> Cuts = new();
-    }
-
-    private readonly GhostScratch nativeScratch = new();
-
-    private static void SkinGhostHand(GhostMesh output, GhostSkin skin, GhostScratch scratch) {
+    internal static void SkinGhostHand(GhostMesh output, GhostSkin skin, GhostScratch scratch) {
         Span<int> corners = stackalloc int[4];
         foreach(var mesh in skin.Meshes) {
             var countVertices = mesh.Vertices.Length;

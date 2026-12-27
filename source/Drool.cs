@@ -1,17 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
-using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
 
 // The existing model reserves slots 4 and 5 for Thin film. Hide all unused
 // geometry and simulate a single film strand on the tongue tip or lower lip.
-public sealed partial class Plugin {
+internal sealed partial class Drool(Settings mainConfig, ActorSettings whose, Faces faces, FluidPick fluidPick,
+    PropModels propModels, Func<nint, CrowdOne?> crowdOf, Func<Settings> editingSettings, Func<bool> grabOverlayUp, Action<nint, bool> saveSpot) {
     internal const string DroolType = "drool2";
-    private static readonly nint DroolSlot = 47;
     private const int DroolDrops = 16, DroolStrands = 6, DroolPoints = 8;
-    private const float DroolSpacing = 0.0125f;   // (the model's: a strand bone every 1.25 cm)
     private const string DroolLook = DroolType + "/clear";
     private const float FilmSpeed = 1.4f;
     private const int FilmSlot = 4;
@@ -26,7 +24,6 @@ public sealed partial class Plugin {
     }
     private sealed class DroolDrop { public bool On, Down; public Vector3 At, Speed; public float Size, Floor; public double Since; }
 
-    // Each face owns its simulation. Stand-ins are already keyed by (actor, slot).
     private sealed class DroolRun {
         public readonly DroolStrand[] Strands = MakeDroolStrands();
         public readonly DroolDrop[] Drops = MakeDroolDrops();
@@ -36,33 +33,39 @@ public sealed partial class Plugin {
     }
     private readonly Random droolRandom = new();
 
+    private readonly Dictionary<nint, (Faces.ForDrool Face, DroolRun? Run)> droolRuns = ByAddress.Map<(Faces.ForDrool, DroolRun?)>();
+
+    internal void OnFace(nint who, Faces.ForDrool? face) {
+        if(face == null) { droolRuns.Remove(who); return; }
+        droolRuns[who] = (face.Value, droolRuns.GetValueOrDefault(who).Run);
+    }
+
+    private void Keep(nint who, DroolRun? run) => droolRuns[who] = (droolRuns[who].Face, run);
+
     private static DroolStrand[] MakeDroolStrands() { var a = new DroolStrand[DroolStrands]; for(var i = 0; i < a.Length; i++) a[i] = new DroolStrand(); return a; }
     private static DroolDrop[] MakeDroolDrops() { var a = new DroolDrop[DroolDrops]; for(var i = 0; i < a.Length; i++) a[i] = new DroolDrop(); return a; }
 
     /// <summary>(The bone update, after the faces) the strands and drops a frame on, onto the stand-in.</summary>
-    private void ApplyDrool() {
+    internal void ApplyDrool() {
         var now = clock.Elapsed.TotalSeconds;
-        if(posedDroolPick is { } pick && pick.Preview.FacePosed) DrawDrool(pick.Actor, pick.Preview, pick);
-        foreach(var (who, face) in faceMoods) {
-            if(posedDroolPick?.Actor == who) { face.Drool = null; continue; }
-            DrawDrool(who, face, null);
+        if(posedDroolPick is { } pick && pick.Preview.FacePosed)
+            pick.Run = DrawDrool(pick.Actor, Faces.ForDrool.Of(pick.Preview), pick.Run, pick);
+        foreach(var (who, person) in droolRuns) {
+            var run = posedDroolPick?.Actor == who ? null : DrawDrool(who, person.Face, person.Run, null);
+            if(run != person.Run) Keep(who, run);
         }
 
-        void DrawDrool(nint who, FaceMood face, DroolPick? picker) {
-            if(!config.Enabled || !face.DroolWanted || !face.FacePosed || face.Mouth || face.KissHide > .01f ||
-               !ObjectAlive(who) || (DrawnLalafell(who) && !face.Idle)) { face.Drool = null; return; }   // (a Lalafell: an idle face's - silly, not a DPS's)
-            if(face.Drool == null && (!face.In && !face.Idle || face.Show < .45f)) return;   // (an idle face's drool too: IdleFace.cs)
+        DroolRun? DrawDrool(nint who, Faces.ForDrool face, DroolRun? run, DroolPick? picker) {
+            if(!whose.Yours().Enabled || !face.Wanted || !face.Posed || !Presence.Has(who) || (DrawnLalafell(who) && !face.Idle)) return null;   // (a Lalafell: an idle face's - silly, not a DPS's)
+            if(run == null && (face.Stopping || face.Show < .45f)) return null;
             // (only close by and on the screen: within 4 m of the camera to start - kept to 4.5 m once going, so it
             // doesn't flicker at the edge)
-            if(picker == null && !DroolSeen(who, face.Drool != null)) { face.Drool = null; return; }
-            var extended = face.Motion.TongueMix > .05f;
-            if(!DroolAnchor(who, extended, picker, out var tip)) { face.Drool = null; return; }
-            var run = face.Drool ??= new DroolRun { NextStrand = now + .3, SimAt = now, LastAt = now, Anchor = tip, StepAnchor = tip };
-            if(!face.In && !face.Idle && Array.TrueForAll(run.Strands, s => !s.On) && Array.TrueForAll(run.Drops, d => !d.On)) {
-                face.Drool = null;
-                return;
-            }
-            ApplyDroolFor(who, run, now, !face.In && !face.Idle, tip);   // (an idle face keeps dripping: it isn't stopping)
+            if(picker == null && !DroolSeen(who, run != null)) return null;
+            if(!DroolAnchor(who, face.Extended, picker, out var tip)) return null;
+            run ??= new DroolRun { NextStrand = now + .3, SimAt = now, LastAt = now, Anchor = tip, StepAnchor = tip };
+            if(face.Stopping && Array.TrueForAll(run.Strands, s => !s.On) && Array.TrueForAll(run.Drops, d => !d.On)) return null;
+            ApplyDroolFor(who, run, now, face.Stopping, tip);   // (an idle face keeps dripping: it isn't stopping)
+            return run;
         }
     }
 
@@ -72,53 +75,36 @@ public sealed partial class Plugin {
     /// yours in first person.</summary>
     private bool DroolSeen(nint who, bool going) {
         // (yours, in first person: the camera's in your head - none)
-        if(!Client.IsGPosing && SelfActor()?.Address == who && FirstPersonCamera()) return false;
+        if(!Client.IsGPosing && SelfActor()?.Address == who && GameCamera.FirstPerson()) return false;
         if(!Root(who, out var at, out _, out var size) || !CameraPosition(out var camera)) return false;
         var head = at + Vector3.UnitY * (1.5f * Math.Clamp(size.Y, 0.3f, 3f));
         if(Vector3.Distance(camera, head) > (going ? DroolKeptWithin : DroolWithin)) return false;
         return !OffScreen(who);
     }
 
-    private unsafe void ApplyDroolFor(nint who, DroolRun run, double now, bool stopping, Vector3 tip) {
+    private void ApplyDroolFor(nint who, DroolRun run, double now, bool stopping, Vector3 tip) {
         var droolStrands = run.Strands;
         var droolDrops = run.Drops;
         var size = Root(who, out _, out _, out var rootSize) ? Math.Clamp(rootSize.Y, 0.3f, 3f) : 1f;
         if(float.IsNaN(run.Floor) || now - run.FloorAt > 0.5) { run.Floor = CumFloor(tip, who); run.FloorAt = now; }
         AdvanceDrool(run, now, stopping, tip, size);
 
-        // onto the stand-in
-        WantLeashActor(who, DroolSlot, DroolLook);
-        var actor = LeashActorOf(who, DroolSlot);
-        if(actor == 0) return;
-        var pose = MinionPose(actor, out var skeleton);
-        if(pose == null || skeleton == null) return;
-        var ready = StandInChecked(who, DroolSlot);
-        if(((GameObjectStruct*)actor)->DrawObject is var shown && shown != null) {
-            if(shown->IsVisible != ready) shown->IsVisible = ready;
-            var model = (FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)shown;
-            // Material alpha alone renders solid in game. Use the original character fade for translucency.
-            const float fade = 0.70f;
-            if(MathF.Abs(model->GetTransparency() - fade) > 0.005f) model->SetTransparency(fade);
-        }
-        PlaceStandIn(actor, skeleton, tip, 2f);
-        var root = skeleton->Transform;
-        var standAt = (Vector3)root.Position;
-        var toModel = Quaternion.Inverse(root.Rotation);
-        var standScale = MathF.Max(root.Scale.Y, 0.01f);
+        // onto the stand-in (material alpha alone renders solid in game: the original character fade for translucency)
+        if(!propModels.StandInFor(who, FluidSlots.Drool, DroolLook, tip, 2f, 0.70f, out var stand, nameof(ApplyDroolFor))) return;
         for(var k = 0; k < DroolDrops; k++) {
             var d = droolDrops[k];
-            if(!d.On) { PutShotBone(pose, k, standAt, toModel, standScale, tip, Quaternion.Identity, new Vector3(0.0001f)); continue; }
+            if(!d.On) { PutShotBone(stand, k, tip, Quaternion.Identity, new Vector3(0.0001f)); continue; }
             if(!d.Down) {
                 var way = SafeNormal(d.Speed, -Vector3.UnitY);
                 // A just-detached bead rounds out in flight, keeping the same volume.
                 var age = (float)(now - d.Since);
                 var longer = 1f + .72f * MathF.Exp(-age * 16f) * MathF.Cos(age * 37f);
                 var radius = d.Size / MathF.Sqrt(longer);
-                PutShotBone(pose, k, standAt, toModel, standScale, d.At, FromTo(Vector3.UnitZ, way), new Vector3(radius, radius, d.Size * longer));
+                PutShotBone(stand, k, d.At, FromTo(Vector3.UnitZ, way), new Vector3(radius, radius, d.Size * longer));
             } else {
                 var into = (float)(now - d.Since);
                 var grow = (1f - .55f * MathF.Exp(-into * 30f)) * Math.Clamp((1.4f - into) / .8f, 0f, 1f);
-                PutShotBone(pose, k, standAt, toModel, standScale, d.At, Quaternion.Identity, new Vector3(d.Size * 1.8f, d.Size * .14f, d.Size * 1.8f) * MathF.Max(grow, .001f));
+                PutShotBone(stand, k, d.At, Quaternion.Identity, new Vector3(d.Size * 1.8f, d.Size * .14f, d.Size * 1.8f) * MathF.Max(grow, .001f));
             }
         }
         CameraPosition(out var camera);
@@ -126,16 +112,12 @@ public sealed partial class Plugin {
             var s = droolStrands[t];
             for(var k = 0; k < DroolPoints; k++) {
                 var bone = DroolDrops + t * DroolPoints + k;
-                if(!s.On) { PutDroolBone(pose, bone, standAt, toModel, standScale, tip, Quaternion.Identity, 0.0001f, k); continue; }
+                if(!s.On) { PutTubeBone(stand, bone, DroolSpacing, tip, Quaternion.Identity, 0.0001f, k); continue; }
                 // Every ring follows this frame's attachment, even between physics steps.
                 var p = tip + s.Offsets[k];
                 var along = SafeNormal(s.Offsets[Math.Min(k + 1, DroolPoints - 1)] - s.Offsets[Math.Max(k - 1, 0)], -Vector3.UnitY);
-                var up = camera - p;
-                up -= along * Vector3.Dot(up, along);
-                up = SafeNormal(up, Vector3.Normalize(Vector3.Cross(along, MathF.Abs(along.X) < .9f ? Vector3.UnitX : Vector3.UnitY)));
-                var across = Vector3.Cross(up, along);
-                var turn = Quaternion.CreateFromRotationMatrix(new Matrix4x4(across.X, across.Y, across.Z, 0, up.X, up.Y, up.Z, 0, along.X, along.Y, along.Z, 0, 0, 0, 0, 1));
-                PutDroolBone(pose, bone, standAt, toModel, standScale, p, turn, DroolRadius(s, k, now) * size, k);
+                var turn = TowardCamera(p, along, camera, Vector3.Normalize(Vector3.Cross(along, MathF.Abs(along.X) < .9f ? Vector3.UnitX : Vector3.UnitY)));
+                PutTubeBone(stand, bone, DroolSpacing, p, turn, DroolRadius(s, k, now) * size, k);
             }
         }
     }
@@ -274,21 +256,5 @@ public sealed partial class Plugin {
         }
         run.LastAt = now;
         run.Anchor = tip;
-    }
-
-    /// <summary>A strand bone: its ring (k along the model, every 1.25 cm along +Z) on the point - as PutFluidTubeBone.</summary>
-    private static unsafe void PutDroolBone(hkaPose* pose, int bone, Vector3 standAt, Quaternion toModel, float standScale, Vector3 point, Quaternion turn, float grow, int ring) {
-        var index = LeashBoneN(pose, bone);
-        var b = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(b == null) return;
-        var (boneRest, boneRestTurn) = DpsPropRest(pose, index);
-        var at = point - Vector3.Transform(new Vector3(0, 0, ring * DroolSpacing) * grow, turn);
-        var world = at + Vector3.Transform(boneRest * grow, turn);
-        var tr = Vector3.Transform(world - standAt, toModel) / standScale;
-        var q = Quaternion.Normalize(toModel * turn * boneRestTurn);
-        if(!float.IsFinite(tr.X + tr.Y + tr.Z + q.W)) return;
-        b->Translation.X = tr.X; b->Translation.Y = tr.Y; b->Translation.Z = tr.Z; b->Translation.W = 1;
-        b->Rotation.X = q.X; b->Rotation.Y = q.Y; b->Rotation.Z = q.Z; b->Rotation.W = q.W;
-        b->Scale.X = b->Scale.Y = b->Scale.Z = grow / standScale; b->Scale.W = 1;
     }
 }

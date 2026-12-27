@@ -3,10 +3,11 @@ using System.Text;
 
 namespace GrabbySlappy;
 
-// The statuses there are, and one as the first line of a name plate's text: put before what's there, and taken off again. The game
-// doesn't write a plate's text anew each time it's drawn again, so our own line may still be in it. (Only bytes here: no game needed.)
+/// <summary>The statuses there are, and one as the first line of a name plate's text: put before what's there, and taken off again. The game
+/// doesn't write a plate's text anew each time it's drawn, so a line of ours may still be in it. Only bytes here, no game. Tests: tests/Statuses.</summary>
 internal static class StatusLine {
-    // (pairs are sent the place in this list: new ones only at the end, none moved. Adult: not on a Lalafell)
+    // (pairs are sent the place in this list: new ones only at the end, none moved or taken out. Adult: not on a Lalafell, and of others only
+    // seen by who wants to)
     internal static readonly (string Name, bool Adult)[] All = {
         (string.Empty, false),
         ("AFK", false), ("Chilling", false), ("Yapper", false), ("Want some cuddles", false),
@@ -18,6 +19,9 @@ internal static class StatusLine {
     // (the game's own line break. No name or title has one, so nobody's called what a line of ours starts with)
     private static readonly byte[] Break = { 0x02, 0x10, 0x01, 0x03 };
     private static readonly byte[][] Lines = Array.ConvertAll(All, s => (byte[])[.. Encoding.UTF8.GetBytes(s.Name), .. Break]);
+
+    /// <summary>One a pair says they have - none, if it's one only a newer version knows.</summary>
+    internal static int Known(int id) => id > 0 && id < All.Length ? id : 0;
 
     /// <summary>The text without a line of ours.</summary>
     internal static ReadOnlySpan<byte> Without(ReadOnlySpan<byte> text) {

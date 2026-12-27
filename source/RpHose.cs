@@ -11,8 +11,6 @@ public sealed class HoseRope
     public const int Bones=248;
     readonly int n;readonly float long_,from;                    // (how many, how long it is, how far down the mouthpiece it starts)
     readonly Vector3[] at,was;readonly float[] floor,low;bool set;float left,still;int looks;
-    /// <summary>How far between its ends it goes at all (its own metres).</summary>
-    public float Longest=>long_*.985f;
     public ReadOnlySpan<Vector3> Points=>at;
     public HoseRope(PropRig rig){n=(int)rig.Chain[0];from=rig.Chain[1];long_=rig.Chain[2];at=new Vector3[n];was=new Vector3[n];floor=new float[n];low=new float[n];}
     public void Forget()=>set=false;
@@ -73,7 +71,7 @@ public sealed class HoseRope
         {
             var next=i<n-1?Own(at[i+1])-Own(at[i]):Own(at[i])-Own(at[i-1]);var last=i>0?Own(at[i])-Own(at[i-1]):next;
             var to=Vector3.Normalize(next.LengthSquared()+last.LengthSquared()<1e-10f?way:Vector3.Normalize(next)+Vector3.Normalize(last)+way*1e-4f);
-            var by=Vector3.Cross(way,to);float w=1+Vector3.Dot(way,to);if(w>1e-4f)spun=Quaternion.Normalize(new Quaternion(by,w)*spun);way=to;
+            spun=Quaternion.Normalize(Ape.Posing.TwoBone.Between(way,to)*spun);way=to;
             p[2+i]=Part.Map(new(0,0,from+piece*i),Own(at[i]),spun,Vector3.One);
         }
     }

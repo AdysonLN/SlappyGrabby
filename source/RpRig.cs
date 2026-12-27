@@ -8,6 +8,7 @@ using System.Text.Json;
 
 namespace SlappyProps;
 
+/// <summary>Local translation, rotation, and scale transform for one bone or sub-part of an RP prop.</summary>
 public readonly record struct Part(Vector3 Offset, Quaternion Turn, Vector3 Scale)
 {
     public static Part Identity => new(Vector3.Zero, Quaternion.Identity, Vector3.One);
@@ -17,6 +18,7 @@ public readonly record struct Part(Vector3 Offset, Quaternion Turn, Vector3 Scal
     public static Part Move(Vector3 delta) => Identity with { Offset = delta };
 }
 
+/// <summary>Static geometry, sockets, container profile, and animation metadata loaded for one RP prop type.</summary>
 public sealed class PropRig
 {
     public string Kind { get; set; } = "";
@@ -242,7 +244,7 @@ public sealed class PropRig
                 if(a<.5f) p[2]=Part.Identity with { Scale=Tiny };
                 break;
             case "smoke":
-                // (its end stays as big as it is on a drag: only brighter - RpSmoke.cs)
+                // (its end stays as big as it is on a drag: only brighter - PropSmoke.cs)
                 break;
             case "vapor":
                 for(int i=0;i<12;i++)

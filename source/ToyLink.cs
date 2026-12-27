@@ -26,9 +26,9 @@ internal sealed class ToyLink : IDisposable {
     /// besides a stroker's.</summary>
     public readonly record struct Device(string Name, string Shown, int Motors, bool Strokes, bool LevelMotors, bool OtherMotors);
 
-    public readonly string Url;
-    public volatile string Status = "Connecting...";
-    public volatile Device[] Devices = Array.Empty<Device>();
+    public string Url { get; }
+    public string Status => status;
+    public ReadOnlySpan<Device> Devices => devices;
     public bool Connected => connected;
     /// <summary>Its loop has ended (closed, or never started: a bad address) - a new link can take over.</summary>
     public bool Closed => loop.IsCompleted;
@@ -40,6 +40,8 @@ internal sealed class ToyLink : IDisposable {
     private readonly CancellationTokenSource cancel = new();
     private readonly SemaphoreSlim wake = new(0);
     private readonly Task loop;
+    private volatile string status = "Connecting...";
+    private volatile Device[] devices = Array.Empty<Device>();
     private volatile HashSet<string> off;
     private volatile Dictionary<string, ToyRoute> routes;
     private volatile bool connected, closing, stopNow, scanNow, devicesChanged;
@@ -74,7 +76,7 @@ internal sealed class ToyLink : IDisposable {
         this.log = log;
         off = new HashSet<string>(devicesOff ?? Array.Empty<string>());
         routes = Copy(toyRoutes);
-        loop = Task.Run(() => Loop(cancel.Token));
+        loop = Background.Run("toys", _ => Loop(cancel.Token));   // (unloading: it still stops them, and ends with ShutdownToys)
     }
 
     private double Now => clock.Elapsed.TotalSeconds;
@@ -89,7 +91,7 @@ internal sealed class ToyLink : IDisposable {
     /// <summary>A short pulse: this level held a moment, faded out by the end.</summary>
     public void Pulse(ToyChannel channel, float level, double seconds, double hold = 0.1) { lock(mixer) mixer.Pulse(channel, level, seconds, Now, hold); }
 
-    public void SetMax(float max) { lock(mixer) mixer.Max = ToyMixer.Clamp01(max); }
+    public void SetMax(float max) { lock(mixer) mixer.SetMax(max); }
 
     public void SetDevicesOff(IEnumerable<string> names) { off = new HashSet<string>(names); devicesChanged = true; Wake(); }
 
@@ -132,7 +134,7 @@ internal sealed class ToyLink : IDisposable {
 
     private async Task Loop(CancellationToken token) {
         if(!Uri.TryCreate(Url, UriKind.Absolute, out var uri) || uri.Scheme is not ("ws" or "wss")) {
-            Status = "Not connected - the address should look like ws://127.0.0.1:12345";
+            status = "Not connected - the address should look like ws://127.0.0.1:12345";
             return;
         }
         var wait = 5.0;
@@ -147,7 +149,7 @@ internal sealed class ToyLink : IDisposable {
             client.DeviceRemoved += onRemoved;
             var stopped = false;
             try {
-                Status = "Connecting...";
+                status = "Connecting...";
                 // (a handshake that never answers: given up on all the same)
                 using(var timeout = CancellationTokenSource.CreateLinkedTokenSource(token)) {
                     timeout.CancelAfter(TimeSpan.FromSeconds(5));
@@ -156,10 +158,10 @@ internal sealed class ToyLink : IDisposable {
                 connected = true;
                 wait = 5;
                 lastProblem = string.Empty;
-                log($"connected to {Url}");
+                log("connected");
                 toys.Clear();
                 devicesChanged = true;
-                Status = "Connected";
+                status = "Connected";
                 await Bounded(() => client.StartScanningAsync(token), 1000, "scan");
                 while(!token.IsCancellationRequested && !session.Dropped && client.Connected) {
                     if(stopNow) {
@@ -183,8 +185,8 @@ internal sealed class ToyLink : IDisposable {
                     // (the toys, which are unticked or their routes changed: everyone gets theirs again - an unticked one its 0)
                     if(devicesChanged) {
                         devicesChanged = false;
-                        Devices = Snapshot(client);
-                        Status = $"Connected - {Devices.Length} toy{(Devices.Length == 1 ? "" : "s")}";
+                        devices = Snapshot(client);
+                        status = $"Connected - {devices.Length} device{(devices.Length == 1 ? "" : "s")}";
                         try {
                             var present = new HashSet<uint>(client.Devices.Select(device => device.Index));
                             foreach(var index in toys.Keys.Where(index => !present.Contains(index)).ToList()) toys.Remove(index);
@@ -206,23 +208,23 @@ internal sealed class ToyLink : IDisposable {
                     log("disconnected");
                 }
                 connected = false;
-                Devices = Array.Empty<Device>();
+                devices = Array.Empty<Device>();
                 client.ServerDisconnect -= onDropped;
                 client.DeviceAdded -= onAdded;
                 client.DeviceRemoved -= onRemoved;
                 try { client.Dispose(); } catch(Exception) { }
             }
             if(token.IsCancellationRequested || closing) break;
-            if(session.Dropped && lastProblem.Length == 0) Status = NotRunning;
+            if(session.Dropped && lastProblem.Length == 0) status = NotRunning;
             try { await Task.Delay(TimeSpan.FromSeconds(wait), token); } catch(OperationCanceledException) { break; }
             wait = Math.Min(wait * 2, 30);
         }
-        Status = "Off";
+        status = "Off";
     }
 
     /// <summary>Couldn't connect (or lost it): shown in the status, logged once - not again while it's the same.</summary>
     private void Problem(string status, Exception ex) {
-        Status = status;
+        this.status = status;
         var said = ex.GetBaseException().Message;
         if(said == lastProblem) return;
         lastProblem = said;
@@ -337,7 +339,7 @@ internal sealed class ToyLink : IDisposable {
     }
 }
 
-/// <summary>(Settings.ToysRoutes, by the toy's name) what one toy takes of the Toys tab's rows - a toy with none: all of it.</summary>
+/// <summary>(Settings.ToysRoutes, by the device's name) what one device takes of the Devices tab's rows - a device with none: all of it.</summary>
 public sealed class ToyRoute {
     public bool Impacts = true, Depth = true, Slaps = true;   // the rows it buzzes with
     public bool Remote = true;                                // ...and a pair's toy remote (RemoteToy.cs)

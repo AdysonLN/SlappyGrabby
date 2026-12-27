@@ -10,59 +10,64 @@ namespace GrabbySlappy;
 // The one place in the game where its camera asks "is something between me and what I look at" is told "no", as Cammy's
 // "Disable Camera Collision" does it - in the very same place, so the two keep out of each other's way: what Cammy has on
 // is left alone (and left on), only our own is taken off again.
-public sealed partial class Plugin {
-    private const string CameraSweepSignature = "E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? F3 0F 10 44 24 ?? 41 B7 01";
-    private static readonly byte[] CameraSweepOff = { 0x30, 0xC0, 0x90, 0x90, 0x90 };   // (xor al, al: nothing in the way)
-    private nint cameraSweepAt;                // (where the game asks; 0: not looked for yet, or not found)
-    private byte[]? cameraSweepOn;             // (what's there as the game has it)
-    private bool cameraSweepLooked, cameraSweepOurs;
+internal sealed class PhoneCollision {
+    private const string Signature = "E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? F3 0F 10 44 24 ?? 41 B7 01";
+    private static readonly byte[] Through = { 0x30, 0xC0, 0x90, 0x90, 0x90 };   // (xor al, al: nothing in the way)
+    private nint at;                 // (where the game asks; 0: not looked for yet, or not found)
+    private byte[]? asGame;          // (what's there as the game has it)
+    private volatile bool looked;    // (set last: what was found is there then)
+    private bool ours;
 
-    private void FindCameraSweep() {
-        cameraSweepLooked = true;
+    /// <summary>The whole game gone through, 20 ms and more: as we load, beside the frames (Warm.cs) - by the first phone only if that hasn't been.</summary>
+    internal void Find() {
+        if(looked) return;
         try {
-            var at = Scanner.ScanModule(CameraSweepSignature);
+            var found = Scanner.ScanModule(Signature);
             // (as the game has it: off Dalamud's copy of the game, made as it started - in the game itself Cammy may have
             // changed it already)
-            var kept = new byte[CameraSweepOff.Length];
-            Marshal.Copy(Scanner.SearchBase + (at - Scanner.Module.BaseAddress), kept, 0, kept.Length);
+            var kept = new byte[Through.Length];
+            Marshal.Copy(Scanner.SearchBase + (found - Scanner.Module.BaseAddress), kept, 0, kept.Length);
             if(kept[0] != 0xE8) throw new InvalidOperationException("not the call it should be");
-            cameraSweepOn = kept;
-            cameraSweepAt = at;
+            asGame = kept;
+            at = found;
         } catch(Exception ex) {
-            Log.Warning($"[phone] the camera's collision wasn't found - it stays on ({ex.Message})");
+            Log.Warning($"[phone] the camera's collision wasn't found - it stays on ({ex})");
         }
+        looked = true;
     }
 
-    private bool CameraSweepIs(byte[] bytes) {
+    private bool Is(byte[] bytes) {
         var now = new byte[bytes.Length];
-        Marshal.Copy(cameraSweepAt, now, 0, now.Length);
+        Marshal.Copy(at, now, 0, now.Length);
         return now.AsSpan().SequenceEqual(bytes);
     }
 
+    internal void Off() => Set(false);
+
     /// <summary>Every frame (UI): the camera's collision off while the phone's out, on again after.</summary>
-    private void PhoneCollision(bool off) {
-        if(!off && !cameraSweepOurs) return;
-        if(!cameraSweepLooked) FindCameraSweep();
-        if(cameraSweepAt == 0 || cameraSweepOn == null) return;
+    internal void Set(bool through) {
+        if(!through && !ours) return;
+        Find();
+        if(at == 0 || asGame == null) return;
         try {
-            if(off) {
+            if(through) {
                 // (off already - Cammy's: nothing to do. Cammy's switched back on meanwhile: off again, ours now. Anything
                 // else there: not ours to touch)
-                if(!CameraSweepIs(cameraSweepOn)) return;
-                if(Dalamud.SafeMemory.WriteBytes(cameraSweepAt, CameraSweepOff)) cameraSweepOurs = true;
+                if(!Is(asGame)) return;
+                if(Dalamud.SafeMemory.WriteBytes(at, Through)) ours = true;
                 return;
             }
-            cameraSweepOurs = false;
-            if(!CameraSweepIs(CameraSweepOff) || CammyCollisionOff()) return;   // (Cammy wants it off by now: its own from here on)
-            Dalamud.SafeMemory.WriteBytes(cameraSweepAt, cameraSweepOn);
+            ours = false;
+            if(!Is(Through) || CammyHasItOff()) return;   // (Cammy wants it off by now: its own from here on)
+            Dalamud.SafeMemory.WriteBytes(at, asGame);
         } catch(Exception ex) {
-            Log.Warning($"[phone] camera collision: {ex.Message}");
+            Log.Warning($"[phone] camera collision: {ex}");
         }
     }
 
     /// <summary>Whether Cammy has the camera's collision off now (its setting, or its free cam). One loaded while ours was
     /// off took that for how the game has it, and would put that back: it's told what's really there.</summary>
-    private bool CammyCollisionOff() {
+    private bool CammyHasItOff() {
         if(!Interface.InstalledPlugins.Any(p => p.InternalName == "Cammy" && p.IsLoaded)) return false;
         const BindingFlags any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
         var off = false;
@@ -70,10 +75,10 @@ public sealed partial class Plugin {
             try {
                 var patch = cammy.GetType("Cammy.Game")?.GetField("cameraNoClippyReplacer", any)?.GetValue(null);
                 if(patch == null) continue;
-                if(patch.GetType().GetProperty("OldBytes", any)?.GetValue(patch) is byte[] old && old.AsSpan().SequenceEqual(CameraSweepOff))
-                    cameraSweepOn!.CopyTo(old, 0);
+                if(patch.GetType().GetProperty("OldBytes", any)?.GetValue(patch) is byte[] old && old.AsSpan().SequenceEqual(Through))
+                    asGame!.CopyTo(old, 0);
                 off |= patch.GetType().GetProperty("IsEnabled", any)?.GetValue(patch) is true;
-            } catch(Exception ex) { Log.Warning($"[cammy] its camera collision couldn't be read ({ex.Message})"); }
+            } catch(Exception ex) { Log.Warning($"[cammy] its camera collision couldn't be read ({ex})"); }
         return off;
     }
 }

@@ -1,15 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using FFXIVClientStructs.Havok.Animation.Rig;
-using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
 // Cum on an eye: a blob or a rope landing on (or right by) one of someone's eyes shuts that eye - only that one - with a
 // wince as it lands; near it, a squint. It stays shut as long as what's there stays (cleaned off or the zone changed: it
 // opens again); when it doesn't stay, it opens as it fades. The game's own blink lids, one side's half of them.
-public sealed partial class Plugin {
+internal sealed class CumEyes(Func<Settings> settings) {
+    internal event Action<nint>? Touched;
+    internal event Action<nint, int>? EyeHit;
+
     private sealed class EyeCover {
         public readonly float[] Want = new float[2];    // (how shut it should be: 1 shut, less a squint - left, right)
         public readonly float[] Shown = new float[2];   // (as it is now - eased)
@@ -17,20 +18,18 @@ public sealed partial class Plugin {
         public double Until = double.MaxValue;          // (open again from then - not staying)
     }
 
-    private readonly Dictionary<nint, EyeCover> eyeCovers = new();
-    // (made when first needed: a static here can be set up before the blink it's made from - the plugin failed to load)
-    private static FaceDelta[][]? blinkSide;
-    private static FaceDelta[][] BlinkSide => blinkSide ??= new[] {
-        Array.FindAll(FaceBlink, d => d.Bone.EndsWith("_l", StringComparison.Ordinal)),
-        Array.FindAll(FaceBlink, d => d.Bone.EndsWith("_r", StringComparison.Ordinal)),
-    };
-    private static readonly string[] EyeBoneNames = { "j_f_eye_l", "j_f_eye_r" };
+    private readonly Dictionary<nint, EyeCover> eyeCovers = ByAddress.Map<EyeCover>();
+
+    internal readonly record struct Eyes(float Left, float Right, double LeftAt, double RightAt, double Until);
+
+    internal Eyes? EyesShut(nint actor) => eyeCovers.TryGetValue(actor, out var c)
+        ? new Eyes(c.Want[0], c.Want[1], c.HitAt[0], c.HitAt[1], c.Until) : null;
 
     /// <summary>(The bone update) something of the cum landed on someone's skin here: an eye there shut, or squinting.
     /// <paramref name="measured"/>: met on their measured surface - the eyes taken as that has the face.</summary>
-    private void CumEyeHit(nint actor, Vector3 at, bool measured) {
-        KeptSyncTouched(actor);   // (a pair's: something's on them again - CumKeepSync.cs)
-        if(!config.CumEyeClose || actor == 0 || DrawnLalafell(actor)) return;
+    internal void CumEyeHit(nint actor, Vector3 at, bool measured) {
+        Touched?.Invoke(actor);   // (a pair's: something's on them again - CumKeepSync.cs)
+        if(!settings().CumEyeClose || actor == 0 || DrawnLalafell(actor)) return;
         if(!Root(actor, out var rootAt, out var rootTurn, out var rootSize)) return;
         var size = MathF.Max(rootSize.Y, 0.3f);
         var now = clock.Elapsed.TotalSeconds;
@@ -46,7 +45,7 @@ public sealed partial class Plugin {
             }
             c.Want[side] = MathF.Max(c.Want[side], shut);
             c.HitAt[side] = now;
-            KeptSyncEyeHit(actor, side);   // (a pair's, cleaned off here before: shut again - CumKeepSync.cs)
+            EyeHit?.Invoke(actor, side);   // (a pair's, cleaned off here before: shut again - CumKeepSync.cs)
             // (staying: shut till it's cleaned off; not: as long as the piece lies there)
             c.Until = CumStays ? double.MaxValue : now + 9;
         }
@@ -57,8 +56,9 @@ public sealed partial class Plugin {
         at = default;
         var pose = FacePose(actor);
         if(pose == null) return false;
-        var index = FaceBone(pose, EyeBoneNames[side]);
+        var index = FaceBone(pose, EyeBones[side]);
         if(!PeekModel(pose, index, out var t)) return false;
+        if(measured) t = PovUnhidden(pose, index, t);   // (as HungShift has the face)
         var eye = new Vector3(t.Translation.X, t.Translation.Y, t.Translation.Z);
         var body = Pose(actor, out _);
         if(measured && body != null) eye = Vector3.Transform(eye, HungShift(BodyFor(actor), body, pose));
@@ -67,25 +67,37 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Everyone's covered eyes cleared (cleaned up, a new zone) - or just this one's.</summary>
-    private void ClearCumEyes(nint only = 0) {
+    internal void ClearCumEyes(nint only = 0) {
         if(only == 0) { foreach(var c in eyeCovers.Values) c.Until = 0; return; }
         if(eyeCovers.TryGetValue(only, out var mine)) mine.Until = 0;
     }
 
+    /// <summary>A pair's eyes, as shut as theirs are by it on their own screen (as far as Cum on an eye lets them here).</summary>
+    internal void KeptSyncEyes(nint actor, float left, float right) {
+        if(left <= 0 && right <= 0) { ClearCumEyes(actor); return; }
+        if(!settings().CumEyeClose) return;
+        if(!eyeCovers.TryGetValue(actor, out var c)) {
+            if(eyeCovers.Count > 32) return;
+            eyeCovers[actor] = c = new EyeCover();
+        }
+        c.Want[0] = left;
+        c.Want[1] = right;
+        c.Until = double.MaxValue;
+    }
+
     /// <summary>(The bone update, last of the faces) each covered eye shut as far as it should be - eased shut fast, opened
     /// slowly; a wince as it's hit.</summary>
-    private unsafe void ApplyCumEyes() {
+    internal void ApplyCumEyes() {
         if(eyeCovers.Count == 0) return;
         var now = clock.Elapsed.TotalSeconds;
         var dt = Math.Clamp(lastDt, 0.001f, 0.05f);
         List<nint>? gone = null;
         foreach(var (actor, c) in eyeCovers) {
-            if(!ObjectAlive(actor) || !config.Enabled) { (gone ??= new()).Add(actor); continue; }
-            var open = now > c.Until || !config.CumEyeClose;
+            if(!Presence.Has(actor) || !settings().Enabled) { (gone ??= new()).Add(actor); continue; }
+            var open = now > c.Until || !settings().CumEyeClose;
             // (drawn as a Lalafell now: open at once - shut again once they aren't, if it still should be)
             if(KeptLeftOut(actor)) { c.Shown[0] = c.Shown[1] = 0f; if(open) (gone ??= new()).Add(actor); continue; }
             var any = false;
-            var amount = new float[2];
             for(var side = 0; side < 2; side++) {
                 if(open) c.Want[side] = 0f;
                 var want = c.Want[side];
@@ -94,52 +106,11 @@ public sealed partial class Plugin {
                 if(!open && since < 0.45) want = MathF.Max(want, since < 0.08 ? 1f : 1f - (float)((since - 0.08) / 0.37) * (1f - want));
                 var tau = want > c.Shown[side] ? 0.04f : 0.6f;
                 c.Shown[side] += (want - c.Shown[side]) * (1f - MathF.Exp(-dt / tau));
-                amount[side] = c.Shown[side];
                 any |= c.Shown[side] > 0.002f || want > 0f;
             }
             if(!any) { (gone ??= new()).Add(actor); continue; }
-            if(!FarFromCamera(actor)) ShutEyes(actor, amount);
+            if(!FarFromCamera(actor)) ShutEyes(actor, c.Shown);
         }
         if(gone != null) foreach(var a in gone) eyeCovers.Remove(a);
-    }
-
-    /// <summary>One face's lids, each side by its own amount, blended toward the blink (on what the game and the faces have
-    /// them doing); the bones hung on them moved along.</summary>
-    private unsafe void ShutEyes(nint actor, float[] amount) {
-        var pose = FacePose(actor);
-        if(pose == null || pose->Skeleton == null) return;
-        var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), pose->Skeleton->ReferencePose.Length);
-        if(count <= 0 || count > 1024) return;
-        var parents = pose->Skeleton->ParentIndices;
-        var names = FaceBoneIndex(pose);
-        var local = new (Vector3 At, Quaternion Turn, Vector3 Size)[count];
-        var game = new hkQsTransformf[count];
-        for(var i = 0; i < count; i++) game[i] = pose->ModelPose[i];
-        for(var i = 0; i < count; i++) {
-            int p = parents[i];
-            local[i] = p >= 0 && p < i ? Relative(game[p], game[i]) : (V(game[i].Translation), Q(game[i].Rotation), V(game[i].Scale));
-        }
-        var touched = new bool[count];
-        for(var side = 0; side < 2; side++) {
-            var weight = Math.Clamp(amount[side], 0f, 1f);
-            if(weight <= 0.002f) continue;
-            foreach(var d in BlinkSide[side]) {
-                if(!names.TryGetValue(d.Bone, out var i) || i >= count || parents[i] < 0 || parents[i] >= i) continue;
-                var rest = pose->Skeleton->ReferencePose[i];
-                var restTurn = Q(rest.Rotation);
-                var wanted = (V(rest.Translation) + d.Move, Quaternion.Normalize(restTurn * d.Turn), V(rest.Scale) * d.Size);
-                local[i] = (Vector3.Lerp(local[i].At, wanted.Item1, weight), Quaternion.Slerp(local[i].Turn, wanted.Item2, weight), Vector3.Lerp(local[i].Size, wanted.Item3, weight));
-                touched[i] = true;
-            }
-        }
-        // (back to the body's space - only the lids and what hangs on them written)
-        var result = new hkQsTransformf[count];
-        var moved = new bool[count];
-        for(var i = 0; i < count; i++) {
-            int p = parents[i];
-            moved[i] = touched[i] || (p >= 0 && p < i && moved[p]);
-            result[i] = moved[i] && p >= 0 && p < i ? Compose(result[p], local[i]) : game[i];
-        }
-        for(var i = 0; i < count; i++) if(moved[i]) pose->ModelPose[i] = result[i];
     }
 }

@@ -1,25 +1,31 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin
+/// <summary>Target wrist pose, palm facing, and finger shapes for one hand in a duo emote.</summary>
+internal readonly record struct DuoGoal(Vector3 Wrist, Vector3 Fingers, Vector3 Palm, float[] Shape,
+    float[]? Accent = null, float Mix = 0);
+/// <summary>Combined left and right hand goals and facial expression index for one participant in a duo emote.</summary>
+internal sealed record DuoPose(int Sides, DuoGoal Left, DuoGoal Right, int Expression)
 {
-    private readonly record struct DuoGoal(Vector3 Wrist, Vector3 Fingers, Vector3 Palm, float[] Shape,
-        float[]? Accent = null, float Mix = 0);
-    private sealed record DuoPose(int Sides, DuoGoal Left, DuoGoal Right, int Expression)
-    {
-        public DuoGoal Goal(int side) => side == 0 ? Left : Right;
-    }
+    public DuoGoal Goal(int side) => side == 0 ? Left : Right;
+}
+
+internal sealed partial class PairEmotes
+{
     private readonly Dictionary<nint, SignChoice> duoSigns = new();
+    internal SignChoice? SignOf(nint who) => duoSigns.GetValueOrDefault(who);
+
     private readonly record struct DuoRig(Vector3 Chest, Vector3 Mouth, float Arm, float Hand);
     private unsafe bool DuoRigOf(nint who, bool needsMouth, out DuoRig rig)
     {
         rig = default;
-        if (!ObjectAlive(who) || !Root(who, out var origin, out var rotation, out var scale)) return false;
+        if (!Presence.Has(who) || !Root(who, out var origin, out var rotation, out var scale)) return false;
         var mouth = Vector3.Zero;
-        if (needsMouth && !KissMouthWorld(who, out mouth)) return false;
+        if (needsMouth && !leaning.Mouth(who, out mouth)) return false;
         var pose = Pose(who, out _);
         if (pose == null || pose->Skeleton == null || pose->ModelInSync == 0) return false;
         var body = HandBody(who);
@@ -37,25 +43,25 @@ public sealed partial class Plugin
         return rig.Arm is > .08f and < 3f && rig.Hand is > .01f and < .5f;
     }
 
-    private void BuildDuos(nint self, DuoState? local, List<nint> recorded, Func<nint, int, RemotePlayer?, bool> busy)
+    internal void BuildDuos(nint self, DuoState? local, List<nint> recorded, Func<nint, int, RemotePlayer?, bool> busy)
     {
         duoSigns.Clear();
-        if (!config.Enabled || self == 0) return;
+        if (!settings.Enabled || self == 0) return;
         if (local is { Stage: DuoStage.Playing, Preview: { } preview } && preview.Initiator == self &&
             preview.Actor.Address != self && PreviewActorReady(preview.Actor))
             PoseBoth(self, preview.Actor.Address, local, preview.Reply, null, null);
-        if (syncUid.Length == 0) return;
-        if (local is { Stage: DuoStage.Playing, Preview: null }) Play(self, syncUid, local, null);
-        foreach (var remote in remotes.Values)
-            if (remote.Duo is { Stage: DuoStage.Playing } state && remote.Owner != 0)
+        if (roster.Uid.Length == 0) return;
+        if (local is { Stage: DuoStage.Playing, Preview: null }) Play(self, roster.Uid, local, null);
+        foreach (var remote in pairs.All)
+            if (remote.Emote.Duo is { Stage: DuoStage.Playing } state && remote.Owner != 0)
                 Play(remote.Owner, remote.Uid, state, remote);
 
         void Play(nint a, string uid, DuoState s, RemotePlayer? from)
         {
             RemotePlayer? to = null;
-            if (s.Peer != syncUid && !remotes.TryGetValue(s.Peer, out to)) return;
+            if (s.Peer != roster.Uid && !pairs.ByCode.TryGetValue(s.Peer, out to)) return;
             var b = to?.Owner ?? self;
-            var reply = to == null ? local : to.Duo;
+            var reply = to == null ? local : to.Emote.Duo;
             if (b == 0 || a == b || (a == self && from != null) || (b == self && to != null) ||
                reply is not { Stage: DuoStage.Joined } || !SameDuo(s, reply, uid)) return;
             PoseBoth(a, b, s, reply, from, to);
@@ -64,12 +70,12 @@ public sealed partial class Plugin
         void PoseBoth(nint a, nint b, DuoState s, DuoState reply, RemotePlayer? from, RemotePlayer? to)
         {
             var t = DuoElapsed(s, ReferenceEquals(reply, local) ? local : null) * .001f;
-            if (t < 0 || t >= Duration(s.Kind) || !ObjectAlive(a) || !ObjectAlive(b)) return;
+            if (t < 0 || t >= Duration(s.Kind) || !Presence.Has(a) || !Presence.Has(b)) return;
             var received = ReferenceEquals(reply, local) && !reply.Posed;
             if (s.Kind == DuoKind.Mirror)
             {
-                if (received) reply.Posed = true;
-                var source = from == null ? characterSign : from.RaisedSign;
+                if (received) reply.MarkPosed();
+                var source = from == null ? signs.Mine : from.Signs.RaisedSign;
                 if (source == null || source.Kind == Gesture.None || SuggestiveSign(source.Kind)) source = new(Gesture.Wave);
                 duoSigns[a] = source with { MirrorTime = t };
                 duoSigns[b] = source with { Sides = source.Sides switch { 1 => 2, 2 => 1, _ => 3 }, Face = reply.Face, MirrorTime = t };
@@ -77,11 +83,11 @@ public sealed partial class Plugin
             }
             if (!DuoRigOf(a, s.Kind == DuoKind.Forehead, out var ra) ||
                 !DuoRigOf(b, s.Kind is DuoKind.Forehead or DuoKind.Kiss, out var rb)) {
-                if (received) reply.StartProblem = "Could not read one of the character poses.";
+                if (received) reply.MissedPose("Could not read one of the character poses.");
                 return;
             }
             if (Vector3.DistanceSquared(ra.Chest, rb.Chest) > 4) {
-                if (received) reply.StartProblem = "Move closer together (under 2 m).";
+                if (received) reply.MissedPose("Move closer together (under 2 m).");
                 return;
             }
             var kind = s.Kind;
@@ -91,13 +97,13 @@ public sealed partial class Plugin
             for (int side = 0; side < 2; side++)
             {
                 if (((sa & (1 << side)) != 0 && busy(a, side, from)) || ((sb & (1 << side)) != 0 && busy(b, side, to))) {
-                    if (received) reply.StartProblem = "A required hand was busy.";
+                    if (received) reply.MissedPose("A required hand was busy.");
                     return;
                 }
             }
             if (received) {
-                if (kind is DuoKind.Forehead or DuoKind.Kiss) reply.Posed = true;
-                else reply.StartProblem = "Could not apply the hand pose.";
+                if (kind is DuoKind.Forehead or DuoKind.Kiss) reply.MarkPosed();
+                else reply.MissedPose("Could not apply the hand pose.");
             }
             var up = Vector3.UnitY;
             var delta = rb.Chest - ra.Chest;
@@ -109,7 +115,7 @@ public sealed partial class Plugin
             var weight = Ease(t / .62f) * Ease((Duration(kind) - t) / .43f);
             void Lean(nint who, Vector3 target, Vector3 normal)
             {
-                if (KissLean(who, target, normal, weight, Vector2.Zero, 1, false) && !recorded.Contains(who)) recorded.Add(who);
+                if (leaning.To(who, new(target, normal, weight)) && !recorded.Contains(who)) recorded.Add(who);
             }
             if (kind == DuoKind.Forehead)
             {
@@ -123,8 +129,8 @@ public sealed partial class Plugin
             if (kind == DuoKind.Kiss)
             {
                 center = Vector3.Lerp(center, rb.Mouth, .40f) - up * .05f;
-                var offer = center - ra.Chest;
-                if (offer.Length() > ra.Arm) center = ra.Chest + Vector3.Normalize(offer) * ra.Arm;
+                // Only the one offering the hand reaches. The other leans down to it.
+                center = BodyReach.SharedPoint(center, ra.Chest, ra.Arm, ra.Chest, ra.Arm, ordered: true);
                 Lean(b, center + up * .022f, up);
                 duoSigns[b] = new();
             }
@@ -230,16 +236,6 @@ public sealed partial class Plugin
                     }
                 }
             }
-        }
-    }
-
-    private static class DuoShapes
-    {
-        private static readonly Dictionary<(Gesture, int), float[]> cache = new();
-        public static float[] Get(Gesture kind, int side)
-        {
-            if (!cache.TryGetValue((kind, side), out var shape)) cache[(kind, side)] = shape = GestureShape(kind, side);
-            return shape;
         }
     }
 }

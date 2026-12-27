@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 
 namespace SlappyProps;
 
@@ -75,7 +76,7 @@ public sealed partial class PropScene
         var off=Vector3.Lerp(TossWound,TossPassed,u)+Y*(.045f*MathF.Sin(MathF.PI*u));
         // (its end down a little, then flicked up; the palm in, then over)
         var way=Vector3.Lerp(TossTip[0],TossTip[1],u);var palm=Vector3.Lerp(TossPalm[0],TossPalm[1],u);
-        var goal=new Pose(a.Shoulder(p.Side.Value)+Vector3.Transform(f.Way(off),round)*f.Size,Quaternion.Normalize(round*f.Turn(FromTo(way))));
+        var goal=new Pose(a.Shoulder(p.Side.Value)+Vector3.Transform(f.Way(off),round)*f.Size,Quaternion.Normalize(round*f.Turn(TwoBone.Between(Z,way))));
         Bring(p,goal,Vector3.Transform(f.Way(Unit(palm,-X)),round),near);
         if(p.Fly==null){Watches(p.Owner,Use.Toss,a.Shoulder(p.Side.Value)+Unit(speed,Z)*1.6f-Y*.5f,.55f*back);if(age>=TossLet)LetFly(p,speed,spin,stays);}
         else{p.HoldOpen=Ease((age-TossLet)/.08f);Watches(p.Owner,Use.Toss,p.Fly.Where((float)(clock-p.Fly.Since)).At,.55f*(1-Smooth((age-1.0f)/.5f)));}
@@ -120,7 +121,7 @@ public sealed partial class PropScene
         if(p.Fly.ToldAt>=0)return;
         var (here,how)=p.Fly.Ends;p.Fly.ToldAt=(float)(clock-p.Fly.Since);p.Fly.OffAt=at-here;p.Fly.OffTurn=Quaternion.Normalize(turn*Quaternion.Inverse(how));
         // (round as it is, it doesn't matter which way it's turned about itself)
-        var way=Vector3.Transform(Z,how);p.Fly.OffTurn=FromToAny(way,Vector3.Transform(Z,turn));p.PutAt=at;
+        var way=Vector3.Transform(Z,how);p.Fly.OffTurn=TwoBone.Between(way,Vector3.Transform(Z,turn));p.PutAt=at;
     }
 
     /// <summary>The whole way of it: a short round stick, its two ends on whatever's under it, off whatever's in front of it.</summary>
@@ -175,7 +176,7 @@ public sealed partial class PropScene
             var axis=Vector3.Transform(Z,turn);var flat=axis-under.N*Vector3.Dot(axis,under.N);
             if(flat.LengthSquared()>.05f)
             {
-                var lays=FromToAny(axis,Vector3.Normalize(flat));var rests=at-under.N*(Vector3.Dot(at-under.At,under.N)-r);int over=Math.Min(10,f.Way.Count-1);
+                var lays=TwoBone.Between(axis,Vector3.Normalize(flat));var rests=at-under.N*(Vector3.Dot(at-under.At,under.N)-r);int over=Math.Min(10,f.Way.Count-1);
                 for(int i=1;i<=over+6;i++)
                 {
                     float k=Ease(i/(over+6f));int n=f.Way.Count-1-over+i;

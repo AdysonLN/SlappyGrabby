@@ -4,16 +4,13 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.ImGuiNotification.EventArgs;
-using Dalamud.IoC;
-using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
 
 namespace GrabbySlappy;
 
-public sealed partial class Plugin {
-    [PluginService] public static INotificationManager Notifications { get; private set; } = null!;
-
-    private enum ConsentChoice { Pending, Once, Always, Deny }
+/// <summary>Queues and displays pair permission prompts and stores once, always, or denied consent rules across interactions.</summary>
+internal sealed partial class Consents {
+    internal enum ConsentChoice { Pending, Once, Always, Deny }
 
     private sealed class ConsentToast(RemotePlayer player, string name, string message, bool fight, int token, Action? extra) {
         private readonly nint actor = player.BoundActor;
@@ -57,11 +54,17 @@ public sealed partial class Plugin {
     private readonly Dictionary<string, (string Asked, double At)> consentHeard = new();
 
     // Apply a button press only when the original request is still eligible on the next update.
-    private ConsentChoice ConsentPrompt(string id, RemotePlayer remote, string name, string message, int token = 0, Action? extra = null) {
-        var fight = id == "fight";
+    internal ConsentChoice ConsentPrompt(string id, RemotePlayer remote, string name, string message, int token = 0, Action? extra = null) {
         // (one at a time, whoever asks: the others wait their turn - ConsentRules.cs)
         if(!ConsentTurn(id, remote.Uid, message, token, out var armed)) return ConsentChoice.Pending;
-        ConsentSoundFor(id, remote, name, message);
+        ConsentSoundFor(id, remote, name, message, consentLine[0]);
+        var given = ConsentShown(id, remote, name, message, token, extra, armed);
+        if(given != ConsentChoice.Pending) Log.Act("consent", $"{around.Names.Who(remote)}, about {new OurText(id)}: {given}");
+        return given;
+    }
+
+    private ConsentChoice ConsentShown(string id, RemotePlayer remote, string name, string message, int token, Action? extra, bool armed) {
+        var fight = id == "fight";
         if(config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast) {
             if(!consentToasts.TryGetValue(id, out var toast) || !toast.Matches(remote, name, message, token)) {
                 toast?.Close();
@@ -94,23 +97,27 @@ public sealed partial class Plugin {
         } finally { ImGui.End(); }
     }
 
-    /// <summary>A request that's new - not the one shown a moment ago: its sound, once.</summary>
-    private void ConsentSoundFor(string id, RemotePlayer remote, string name, string message) {
+    /// <summary>A request that's new - not the one shown a moment ago, nor one whose turn has come again: its sound, once.</summary>
+    private void ConsentSoundFor(string id, RemotePlayer remote, string name, string message, ConsentWait turn) {
         var now = clock.Elapsed.TotalSeconds;
         var asked = $"{remote.Uid}|{name}|{message}";
         var fresh = !consentHeard.TryGetValue(id, out var was) || was.Asked != asked || now - was.At > 1.0;
         consentHeard[id] = (asked, now);
-        if(fresh) PlayConsentSound(config.ConsentSound);
+        fresh &= !turn.Heard;
+        turn.Heard = true;
+        if(!fresh) return;
+        Log.Act("consent", $"{around.Names.Who(remote)} asks you about {new OurText(id)}");
+        PlayConsentSound(config.ConsentSound);
     }
 
     /// <summary>One of the game's chat sounds, <se.1> to <se.16> - 0: none.</summary>
-    private static void PlayConsentSound(int sound) {
+    internal static void PlayConsentSound(int sound) {
         if(sound is < 1 or > 16) return;
         try { UIGlobals.PlayChatSoundEffect((uint)sound); }
-        catch(Exception ex) { Log.Warning($"[consent] sound {sound}: {ex.Message}"); }
+        catch(Exception ex) { Log.Warning($"[consent] sound {sound}: {ex}"); }
     }
 
-    private void CloseConsentToasts(bool all = false) {
+    internal void CloseConsentToasts(bool all = false) {
         foreach(var (id, toast) in consentToasts) {
             if(!all && config.Enabled && config.ConsentNotifications == Settings.ConsentDisplay.DalamudToast && toast.Seen) {
                 toast.Seen = false;
@@ -122,14 +129,14 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Not armed: there to be read, a moment before they can be pressed.)</summary>
-    private static ConsentChoice ConsentButtons(bool fight, bool toast, bool armed) {
+    internal static ConsentChoice ConsentButtons(bool fight, bool toast, bool armed) {
         if(armed) return ConsentButtons(fight, toast);
         ImGui.BeginDisabled();
         try { ConsentButtons(fight, toast); return ConsentChoice.Pending; }
         finally { ImGui.EndDisabled(); }
     }
 
-    private static ConsentChoice ConsentButtons(bool fight, bool toast) {
+    internal static ConsentChoice ConsentButtons(bool fight, bool toast) {
         var count = fight ? 2 : 3;
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var available = ImGui.GetContentRegionAvail().X;

@@ -1,0 +1,42 @@
+# Methods that look as if they work out how a body reaches, bends, looks or stands (Solvers.cs says by what). That's APE's to do, for all plugins alike.
+# One that isn't here fails the suite. "dotnet run --project tests/Structure -- solvers" shows them all, and what gave them away.
+# Has one moved to APE, its line goes: by hand, or with "dotnet run --project tests/Structure -- lower".
+# A new line says why it isn't about a body's joints: "  Class.Method  # why". What moves a joint by sums of its own has no place here: it goes to APE.
+
+says what's wanted and what's in the way; how a body does it is asked of APE:
+  CarryPoser.CarryApply  # a recorded pose put on, bone by bone through APE's PosedBody; what hangs loose is LimpLimb's
+  PhonePoser.FindPhoneSpot  # where the phone and its camera are; the fist kept off the body by ArmPlacer.Outside
+  PhonePoser.KeepArmOutOfShot  # what the camera sees; the arm out of it is ArmPlacer.OutsideView's
+  PhonePoser.TurnToPhone  # what's looked at and what the other hand holds on to; shares and turns are HeadSolver's, the arm BodyReach's
+  PropScene.PickFeed  # which side a glass comes from: off their face, and what each way costs that arm by ArmGuide
+  Signs.PoseSign  # where a sign has the hand; collarbone, elbow and reach are ArmPlacer's
+  ToyPosing.PoseToyArm  # where a toy goes and how far in; collarbone, elbow and reach are ArmPlacer's
+
+what hangs, swings or is soft on a body, moved by its weight and not by a joint's reach:
+  Climaxes.ThrobShaft
+  CumAim.ApplyCumAimShafts
+  HairFalls.HairHang
+  Jiggles.JiggleOne
+  ShaftOpening.PenisTipWorld
+  Shafts.BallSwing
+  Shafts.SoftSwing
+  StrokeFollow.LiftHeldShafts
+
+things, not bodies: a toy, a hose, a towel, a straw, a drink, a body carried off whole by balloons:
+  Balloons.ApplyBalloons
+  GlassTops.Pose
+  HoseRope.Pose
+  PropHands.RpCarry.Step  # how far over a glass is tipped to drink, from upright: the arm that does it is APE's
+  PropLife.On  # how far a glass in a moving hand may tip: the hand put there is APE's (TurnHand)
+  PropScene.Fling
+  RpFlow.(constructor)
+  RpFlow.Head
+  ToyPosing.ApplyOneToy
+  ToysOnBodies.PlaceVibrator
+  TowelCloth.Pose
+
+only reads a pose, shows a handle, or takes off again what another plugin puts on:
+  EmoteRecorder.Frame
+  PhonePoser.SetPhoneHeading
+  SkinNow.CancelAfterUs
+  ToyboxWindow.DrawToyGizmos
