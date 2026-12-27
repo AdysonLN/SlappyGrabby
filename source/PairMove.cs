@@ -45,15 +45,15 @@ public sealed partial class Plugin {
 
     /// <summary>Ctrl on a two-handed sign's hand. <paramref name="move"/> (metres), <paramref name="turn"/>: the body's frame.
     /// False: not one, or its other hand isn't up.</summary>
-    private bool DragPair(nint who, SignArm arm, SignEditData edit, Vector3 move, Quaternion turn, bool first) {
-        if(!PairedSign(arm.Choice.Kind) || signs.ArmForEdit(who, 1 - arm.Side, arm.Choice.Kind) is not { } other ||
+    private bool DragPair(SignEditTarget target, SignArm arm, SignEditData edit, Vector3 move, Quaternion turn, bool first) {
+        if(!PairedSign(target.Kind) || signs.ArmForEdit(target.Who, 1 - arm.Side, target.Kind) is not { } other ||
            renderFrame - other.GizmoFrame > 3 || arm.Pair.Length < .01f || other.Pair.Length < .01f) return false;
-        var theirs = SignEditOf(who, other) ?? SignEditData.None;
+        var theirs = SignEditOf(target.Who, other, target.Phone) ?? SignEditData.None;
         if(first) theirs = theirs with { Move = other.Placed.Taken(theirs.Move) };
         theirs = theirs with { Elbow = other.Placed.Usual.Elbow };
         var (mine, its) = MoveTogether(arm.Pair, other.Pair, edit, theirs, move, turn);
-        SetSignEdit(arm.Choice.Kind, arm.Side, mine, false);
-        SetSignEdit(arm.Choice.Kind, other.Side, its, false);
+        SetSignEdit(target, arm.Side, mine, false);
+        SetSignEdit(target, other.Side, its, false);
         return true;
     }
 }

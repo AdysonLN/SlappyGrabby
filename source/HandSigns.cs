@@ -20,7 +20,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
     internal sealed record Phone(Func<bool> Up, Func<nint, int> SideOf, Func<nint, bool> Lowering, Func<nint, bool> CrowdBusy, Func<View> ViewNow);
     internal sealed record AfterHands(Func<Body, nint, int, hkQsTransformf, hkQsTransformf> Start,
         Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> Remember, Func<nint, int, bool> Lowered);
-    internal sealed record Edits(Func<nint, SignArm, SignEditData?> Of, Func<SignChoice, string> State);
+    internal sealed record Edits(Func<nint, SignArm, bool, SignEditData?> Of, Func<SignChoice, bool, SignArm?, SignArm?, string> State);
 
     private Dictionary<string, float[]> signShapes = new(BuiltInSignShapes);
     private readonly Dictionary<nint, float> signWeight = ByAddress.Map<float>();
@@ -53,10 +53,13 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
 
     /// <summary>Added to your state: the sign you're making and where it's held.</summary>
     internal string SignState() {
-        if(!phone.Up() || selection.PhoneSign == 0) {
-            var sign = phone.Up() ? phoneFaces.Sign : selection.Mine;
-            return config.Enabled && !fight.Active && sign.Kind != Gesture.None && SelfActor() is { } me && SignAllowed(me.Address, sign.Kind)
-                ? CharacterSignState(sign) + edits.State(sign) + PointState(sign) : string.Empty;
+        var onPhone = phone.Up();
+        if(!onPhone || selection.PhoneSign == 0) {
+            var sign = onPhone ? phoneFaces.Sign : selection.Mine;
+            if(!config.Enabled || fight.Active || sign.Kind == Gesture.None || SelfActor() is not { } me || !SignAllowed(me.Address, sign.Kind)) return string.Empty;
+            var left = ArmForEdit(me.Address, 0, sign.Kind);
+            var right = ArmForEdit(me.Address, 1, sign.Kind);
+            return CharacterSignState(sign) + edits.State(sign, onPhone, left, right) + PointState(sign);
         }
         return PhoneSignState(selection.PhoneSign, PlaceForPose(selection.PhoneSign));
     }
@@ -287,7 +290,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
                 forward=offset.Z;
             }
             // (the hand's edit - moved in the body's frame, turned round the wrist: SignEdit.cs)
-            var edit = edits.Of(actor, raised);
+            var edit = edits.Of(actor, raised, onPhone);
             var ours = actor == SelfActor()?.Address || phoneCrowd.Looks(actor);
             var bodyWay = Quaternion.Inverse(heading);
             var comesWith = UsualSignEdit(raised.Placed, raised.Choice.Kind, side, onPhone);
@@ -345,7 +348,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
             if(SignLoose(raised, onPhone, contact != null) is > 0 and var loose && length > .01f && Root(actor, out var standsAt, out var standsTurn, out var standsScale)) {
                 var toTable = HandPlace.Arm / (length * MathF.Max(standsScale.Y, .05f));
                 var middle = standsAt + Vector3.Transform((paired ? chest : shoulder) * standsScale, standsTurn);
-                var (move, turned) = raised.Life.Step(Math.Clamp(lastDt, 0, .1f), loose * weight, (uint)(paired ? 40 : 40 + side) + (uint)raised.Choice.Kind * 16, edits.Of(actor, raised) ?? SignEditData.None,
+                var (move, turned) = raised.Life.Step(Math.Clamp(lastDt, 0, .1f), loose * weight, (uint)(paired ? 40 : 40 + side) + (uint)raised.Choice.Kind * 16, edits.Of(actor, raised, onPhone) ?? SignEditData.None,
                     middle * toTable, Quaternion.Normalize(standsTurn * heading), Vector3.Transform(animated, bodyWay) * (HandPlace.Arm / length), outward, paired, RpClock);
                 spot += Body(move * length);
                 var out_ = spot - shoulder;
