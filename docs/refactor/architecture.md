@@ -1916,7 +1916,10 @@ APE works out how somebody squats, kneels or goes up on their toes. `Stances` (`
 - **Start from the bones as the game posed them**: `StanceReach.StartBone`. A paused pose still has our last frame in it; read from there, a body sinks a little more each frame.
 - **Between two ways of being down** (a kiss to the wheel, the wheel to tiptoe) it eases from what was shown. No joint may go more than 40 mm in a frame at 60 fps beyond what the animation does; `legs` checks it.
 - **The knees are given a distance** (`Stances.KneeWidth`): .185 across upright, .265 sat back on the heels, straight between by the sit, twice its spread for a lick (size one). It follows from the posture alone, so a kept posture keeps it.
-- **Known:** upright on the knees, on an idle with the weight on one leg, one knee lands up to 23 cm ahead of the other. To be mended in APE.
+- **On the knees the hips come level** (`Stances.LevelHips`, APE's `KneelTarget.LevelHips`), as both knees take the weight, and the back turns the other way so that the chest stays upright. On an idle with the weight on one leg one knee landed up to 235 mm ahead of the other, upright; now 12 mm at most on ten recorded idles. Chest and head sit up to 31 mm from where they were.
+- **`HipsLevel` keeps that turn** for the moments a kneel can't be worked out: running off, a stride that lifts a foot too high, a reach the wheel takes over before the knees are down. There `PlaceHips` only puts the hips somewhere, and they'd tilt back in one frame. A hand put on something while kneeling doesn't take it along yet.
+- **The wheel up from the knees:** first both soles down, then the hips rise, over the same 1.35 s as down. Both at once had the feet catching up with hips that were leaving, at up to 49 mm a frame on the recorded idles. Now it's 36 at most, on the way down.
+- **Out of GPose** the legs go back onto you in the bone update in which the copy is gone (`GposeSession.StanceMovesRun`), not when the windows are next gone through: by then they had been let go of.
 - **A kiss shared between two** is worked out by APE as well. `Kissing.KissShare` looks for where the two mouths meet: each spot is tried on a copy of both poses (`Stances.KissTrial`), and the least strain on the two together is taken. The posture found goes to each one's stance as `Lean.Shared`. The side-on solver, `LegSolver`, is gone (`32af2a5e`, `4488e421`).
 
 To compare two builds on recorded idles, one recording a run:
@@ -2073,7 +2076,7 @@ Steps L12 and L13. Commits `8be528cf` to `28a34a6e`, `0a32f752`. Suite `Leaning`
 
 - **Where two mouths meet is worked out for both at once** by APE, with both chosen stances kept. The lips end 2 to 5 mm apart, at every height that was tried from 0.6 to 1.6.
 - `Stances` (`KissLegs.cs`) holds each body's posture over the frames; `KissShape` has the sums that are only about a kiss. `LegSolver` is gone.
-- **Knees on the floor keep a set width:** 185 mm upright, 265 mm sitting on the heels, times your size.
+- **Knees on the floor keep a set width:** 185 mm upright, 265 mm sitting on the heels, times your size. The hips are level over them, also on an idle with the weight on one leg (5.87).
 
 ### 5.99 Skins: one reading for everybody
 

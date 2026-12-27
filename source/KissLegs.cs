@@ -31,6 +31,27 @@ internal static class KissShape {
     internal static ReadOnlySpan<float> KissLickSlack => [25f, 5f, 5f, 0f, 0f];
 }
 
+/// <summary>What APE turned to bring the hips level on both knees, and the back the other way. Kept for the moments
+/// a kneel can't be worked out: there the hips are only put somewhere, and would tilt again in one frame.</summary>
+internal readonly record struct HipsLevel(Quaternion Hips, ReachMove Waist, ReachMove Back, ReachMove Chest) {
+    internal static HipsLevel Of(ReadOnlySpan<ReachMove> moves) =>
+        moves.Length == ApeReach.LegMoves + 3 ? new(moves[0].Rotation, moves[^3], moves[^2], moves[^1]) : default;
+
+    /// <summary>The hips here on these feet, this much of it still in them.</summary>
+    internal ReachResult PlaceHips(in StanceReach reach, int hara, in ReachFrame frame, Vector3 hips, float share, Span<ReachMove> moves, in ReachState pins) {
+        if(Hips == default || share <= 0f) return ApeReach.PlaceHips(frame, hips, moves, pins);
+        var roll = Quaternion.Slerp(Quaternion.Identity, Hips, share);
+        reach.Tip(hara, roll);
+        var result = ApeReach.PlaceHips(frame, hips, moves, pins);
+        reach.Tip(hara, Quaternion.Conjugate(roll));
+        if(!result.Found) return result;
+        moves[0] = moves[0] with { Rotation = roll };
+        var next = result.MoveCount;
+        foreach(var turn in (ReadOnlySpan<ReachMove>)[Waist, Back, Chest]) moves[next++] = turn with { Rotation = Quaternion.Slerp(Quaternion.Identity, turn.Rotation, share) };
+        return result with { MoveCount = next };
+    }
+}
+
 /// <summary>How someone's legs are for kissing, kept from one kiss to the next: down on the knees, they stay down
 /// after a kiss (till they walk off), as long as the next spot can be reached from there.</summary>
 internal sealed class KissStance {
@@ -40,7 +61,8 @@ internal sealed class KissStance {
     internal ReachPoint? Contact;
     internal ReachGlide Glide;
     internal ReachState Pins;
-    internal (float Weight, float Hinge, Vector3 Hips, FootTarget Left, FootTarget Right) Knelt;
+    internal (float Weight, float Hinge, Vector3 Hips, FootTarget Left, FootTarget Right, HipsLevel Level) Knelt;
+    internal HipsLevel Level;
     internal bool Running;
     internal float DropShown, SeatShown, Transfer, Takeover;
     internal bool RisingFromKneel;
@@ -54,6 +76,7 @@ internal sealed class KissStance {
     // as shown, eased; as measured squatting (kept once on the knees) and on the knees; frames waited, standing, to measure)
     public float CompShown, CompSquat, CompKneel;
     public int Waited;
+    public float? StandDrop;       // (how far down the feet are drawn standing, as it was when these legs were handed to a copy or back)
     public int SolvedFrame = -1;   // (debug: the last frame a new way of standing was worked out)
     public KissLegs Before;        // (debug: ...and the one before it)
     // (where the legs are drawn: gliding after where the spot wants them - a hand slid down a body takes them down smoothly)
@@ -86,7 +109,9 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     internal void HandOver(nint from, nint to) {
         if(Take(from) is not { } stance) return;
         kissStances[to] = stance;
-        if(legStandDrop.Remove(from, out var drop)) legStandDrop[to] = drop;
+        // (kept with the legs too: what's known by a copy's address goes with the copy, before they're handed back)
+        if(legStandDrop.Remove(from, out var drop)) stance.StandDrop = drop;
+        if(stance.StandDrop is { } stood) legStandDrop[to] = stood;
         else legStandDrop.Remove(to);
         kissMoves.Remove(from);
         kissMoves.Remove(to);
@@ -217,7 +242,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         if((stance.Choice.Posture != null || stance.Running && stance.Spot != null) && SelfActor() is { } me && me.Address == actor)
             TellWheel(p, stance);
         if(!stance.Running && (stance.To.Kneel || stance.Transfer > 0f))
-            stance.Knelt = (p.All, stance.HingeDone, stance.HaraShown, Foot(p, legs[0]), Foot(p, legs[1]));
+            stance.Knelt = (p.All, stance.HingeDone, stance.HaraShown, Foot(p, legs[0]), Foot(p, legs[1]), stance.Level);
         MatchDrawnHeight(p, stance, feet, dt);
         return true;
     }
@@ -342,8 +367,8 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     }
 
     private static ReachBounds BoundsFor(float ground, in KissStance.ReachSpot spot, float ahead) =>
-        spot.Lick ? new(ground, KneeAhead: Math.Clamp(ahead + .11f, 0f, .7f), Spread: .27f, PreferredSit: 58f * MathF.PI / 180f, FromBelow: true)
-            : new(ground, Rise: spot.Tiptoe ? KissTiptoe : 0f);
+        spot.Lick ? new(ground, KneeAhead: Math.Clamp(ahead + .11f, 0f, .7f), Spread: .27f, PreferredSit: 58f * MathF.PI / 180f, FromBelow: true, LevelHips: LevelHips)
+            : new(ground, Rise: spot.Tiptoe ? KissTiptoe : 0f, LevelHips: LevelHips);
 
     // Both mouths are tried on the same pair of poses until the meeting is settled.
     internal sealed class KissTrial(Stances stances) {
@@ -433,8 +458,12 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     private static float KneeWidth(float sit, float spread) =>
         spread > 0f ? 2f * spread : float.Lerp(.185f, .265f, Math.Clamp(sit / MostSit, 0f, 1f));
 
+    // An idle with its weight on one leg tilts the hips, and upright one knee went up to 23 cm ahead of the other.
+    // The knees carry both sides alike.
+    private const float LevelHips = 1f;
+
     private static ReachPosture WithKnees(in ReachPosture posture) =>
-        posture.Sit is { } sit ? posture with { KneeWidth = KneeWidth(sit, posture.Spread) } : posture;
+        posture.Sit is { } sit ? posture with { KneeWidth = KneeWidth(sit, posture.Spread), LevelHips = LevelHips } : posture;
 
     private static KissLegs LegsOf(in ReachPosture posture, KissLegs aim) => aim with {
         Ok = true, Kneel = posture.Sit.HasValue, Sit = posture.Sit ?? 0f, KneeZ = posture.KneeAhead,
@@ -533,6 +562,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
 
         stance.Glide = glide;
         stance.Pins = result.Next;
+        stance.Level = HipsLevel.Of(moves[..result.MoveCount]);
         // While changing, the knees on screen can still belong to the old request.
         stance.To = LegsOf(glide.Posture, stance.To);
         stance.W = glide.Progress;
@@ -604,7 +634,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             Left = Step(p, p.Legs[0], frame.Left, stance.Knelt.Left, share),
             Right = Step(p, p.Legs[1], frame.Right, stance.Knelt.Right, share)
         };
-        return ApeReach.PlaceHips(feet, Vector3.Lerp(p.HaraAt, stance.Knelt.Hips, share), moves, stance.Pins);
+        return stance.Knelt.Level.PlaceHips(p.Reach, p.Hara, feet, Vector3.Lerp(p.HaraAt, stance.Knelt.Hips, share), share, moves, stance.Pins);
     }
 
     // Kept down while a stride has a foot too high: the last kneel shown, till it can be worked out again.
@@ -614,7 +644,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var facing = Quaternion.CreateFromAxisAngle(Vector3.UnitY, stance.YawShown * p.All);
         var tip = Quaternion.CreateFromAxisAngle(Vector3.UnitX, stance.HingeDone);
         p.Reach.Tip(p.Hara, tip);
-        Span<ReachMove> moves = stackalloc ReachMove[ApeReach.TiptoeMoves];
+        Span<ReachMove> moves = stackalloc ReachMove[ApeReach.MaxMoves];
         var result = RunOff(p.Frame(facing), p, stance, 1f, moves);
         if(!result.Found) return false;
         RotateSubtree(p.Body, p.Pose, p.Hara, p.HaraAt, tip, p.Touched, nameof(KissLegsApply));
@@ -628,7 +658,11 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         hang = 1f;
         var legs = stance.To;
         var down = WheelDrop(legs);
-        var drop = !stance.Shown && legs.Straight && legs.Kneel ? down : float.Lerp(stance.DropShown, down, p.Glide);
+        // Down goes the squat first, then the knees. The wheel up goes the other way round: both soles are down
+        // before the hips rise. At once, the feet had to catch up with hips that were leaving them.
+        var gettingUp = legs.Straight && !legs.Kneel && stance.Transfer > 0f && stance.Glide.Progress == 0f;
+        var drop = !stance.Shown && legs.Straight && legs.Kneel ? down
+            : gettingUp && stance.Transfer > .5f ? stance.DropShown : float.Lerp(stance.DropShown, down, p.Glide);
         var seat = float.Lerp(stance.SeatShown, legs.KneelT, p.Glide);
         // Letting go between kneeling and squatting leaves the squat to rise from
         // even after the feet take the weight and Transfer reaches zero.
@@ -636,7 +670,8 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         if(!keep && wheel && stance.Glide.Progress == 0f) stance.RisingFromKneel = true;
         var squat = wheel ? SmoothStep(MathF.Min(1f, stance.W / SquatPart)) : p.All;
         var until = wheel ? MathF.Max(0f, (stance.W - SquatPart) / (1f - SquatPart)) : stance.W;
-        var transferTime = wheel ? KneelTime - SquatTime : KneelTime;
+        // (no squat of its own to wait for on the way up, so it has the whole time: upright, the feet lie farthest back)
+        var transferTime = wheel && !gettingUp ? KneelTime - SquatTime : KneelTime;
         var transfer = Math.Clamp(stance.Transfer + (keep && legs.Kneel ? dt : -dt) / transferTime, 0f, until);
         var bow = float.Lerp(stance.BowShown, legs.Bow, p.Glide);
         var folded = bow * p.All;
@@ -646,7 +681,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var hinge = stance.Running ? stance.Knelt.Hinge * share : float.Lerp(stance.HingeDone, 0f, p.Glide);
         var tip = Quaternion.CreateFromAxisAngle(Vector3.UnitX, folded + hinge);
         p.Reach.Tip(p.Hara, tip);
-        Span<ReachMove> moves = stackalloc ReachMove[ApeReach.TiptoeMoves];
+        Span<ReachMove> moves = stackalloc ReachMove[ApeReach.MaxMoves];
 
         // A lick reaches from the final height even while the legs are still lowering.
         var goal = paced ? Place(facing, p, stance, down, legs.KneelT, legs.Kneel ? 1f : 0f, moves) : default;
@@ -680,6 +715,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         hang = Hang(folded);
 
         stance.Pins = result.Next;
+        stance.Level = HipsLevel.Of(moves[..result.MoveCount]);
         stance.Transfer = transfer;
         stance.DropShown = drop;
         stance.SeatShown = seat;
@@ -726,6 +762,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             transfer = stance.Transfer;
             var from = was.Sit.HasValue ? transfer : stance.Glide.Progress;
             var start = ReachAt(facing, p, was, MathF.Min(from, stance.W), moves);
+            var level = HipsLevel.Of(moves[..start.MoveCount]);
             var frame = p.Frame(facing, drop * p.All);
             var end = ApeReach.Squat(frame, drop * p.All, stance.To.Straight, moves, stance.Pins);
             if(!start.Found || !end.Found) return default;
@@ -736,7 +773,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
                 Left = Pin(frame.Left, start.Next.LeftPole, end.Next.LeftPole),
                 Right = Pin(frame.Right, start.Next.RightPole, end.Next.RightPole)
             };
-            result = ApeReach.PlaceHips(pinned, Vector3.Lerp(start.Hips, end.Hips, mix), moves, stance.Pins);
+            result = level.PlaceHips(p.Reach, p.Hara, pinned, Vector3.Lerp(start.Hips, end.Hips, mix), 1f - mix, moves, stance.Pins);
             if(along == 1f) {
                 transfer = 0f;
                 // (on to the knees: as far down on the longer way as on this one, as in ByHand)
@@ -765,7 +802,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         if(transfer <= 0f) return drop < 0f ? ApeReach.Tiptoe(frame, -drop, moves, stance.Pins)
             : ApeReach.Squat(frame, drop, legs.Straight, moves, stance.Pins);
         var target = new KneelTarget(p.Ground, legs.Sit, legs.KneeZ, legs.Spread, Drop: MathF.Max(0f, drop), Transfer: transfer,
-            KneeWidth: KneeWidth(legs.Sit, legs.Spread));
+            KneeWidth: KneeWidth(legs.Sit, legs.Spread), LevelHips: LevelHips);
         if(legs.Straight) {
             // At the last squat notch the knees take over at the same height and depth. On the way
             // up the wheel gives the height again, until the shorter thigh is upright.
@@ -796,8 +833,10 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     // Whichever thigh runs out of height first sets the seat, as in APE's Kneel.
     private static float WheelSit(in LegBody p, float height, ReadOnlySpan<MotionTransform> tipped = default) {
         var sit = MostSit;
+        // (level on the knees: each as high as the middle of the two)
+        var hip = tipped.IsEmpty ? .5f * (p.Legs[0].HipY + p.Legs[1].HipY)
+            : .5f * (tipped[p.Legs[0].Thigh].Position.Y + tipped[p.Legs[1].Thigh].Position.Y);
         foreach(var leg in p.Legs) {
-            var hip = tipped.IsEmpty ? leg.HipY : tipped[leg.Thigh].Position.Y;
             sit = MathF.Min(sit, ApeReach.SitForHeight(hip + height - p.HaraAt.Y, p.Ground + KissKneeUp * p.Unit, leg.ThighLength, 0f, MostSit));
         }
         return sit;

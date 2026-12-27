@@ -609,6 +609,9 @@ Found in the support log before it landed, by reading. All in `65c922e`:
 60. **A key held while you type or while you set it does nothing** until it is pressed anew (`671934f6`): hand lock, mirror, hold hands, let go, undress, kiss, toy motion and the keys in a fight. Setting a key for one of the commands used to run it at once.
 61. **Letting go of everything goes on when one thing fails** (`9bff8fb6`). The rest used to stay, and pairs weren't told.
 62. **A no to a fight is forgotten once its 15 seconds are over** (`81ece9d4`), and when the plugin is turned off. The list only ever grew.
+63. **The hips are level on both knees** (`33ae75ef`). On an idle with the weight on one leg one knee landed up to 235 mm ahead of the other, upright; now 12 mm at most.
+64. **Coming up from the knees with the wheel** the soles go down first and the hips rise after (`33ae75ef`). Hips and feet went over 40 mm in a frame at 60 fps.
+65. **Out of GPose you are still down on your knees** (`c9b149b8`). You were drawn standing and knelt down again over 1.3 seconds. The same for pairs.
 
 What 0.1.1933 brings is upstream's to tell. Where this differs from 0.1.1933 beyond the list above:
 

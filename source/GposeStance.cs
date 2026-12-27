@@ -21,11 +21,6 @@ internal sealed partial class GposeSession {
         if(gposing != gposeStanceIn) {
             gposeStanceIn = gposing;
             if(gposing) { gposeStanceMoved.Clear(); gposeStanceUntil = Environment.TickCount64 + 5000; }
-            else {
-                // (out: back onto themselves)
-                foreach(var (who, copy) in gposeStanceMoved) stanceMoves.Enqueue((copy, who));
-                gposeStanceMoved.Clear();
-            }
         }
         // (the copies turn up a moment after going in: looked for a few seconds)
         if(!gposing || Environment.TickCount64 > gposeStanceUntil) return;
@@ -45,6 +40,13 @@ internal sealed partial class GposeSession {
 
     /// <summary>(With the bones, each frame.) The legs handed over - and a mouth's own going, by who it's between.</summary>
     internal void StanceMovesRun() {
+        // (out: back onto themselves, right as the copies go. Told by the windows it was a frame late: nobody's there, so the legs
+        // had been let go of, and everyone knelt down all over again)
+        if(gposeStanceMoved.Count > 0) {
+            var gposing = Client.IsGPosing;
+            foreach(var (who, copy) in gposeStanceMoved)
+                if(!gposing || !ObjectAlive(copy)) { stanceMoves.Enqueue((copy, who)); gposeStanceMoved.Remove(who); }
+        }
         if(stanceMoves.IsEmpty) return;
         while(stanceMoves.TryDequeue(out var move)) {
             var (from, to) = move;
