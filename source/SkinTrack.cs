@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -438,7 +439,7 @@ internal sealed partial class SkinLanding(Settings config, SkinNow skinNow, Perf
             return 0;
         }
         var centre = Vector3.Lerp(wrist.At, middle.At, 0.6f);
-        var normal = SafeNormal(Vector3.Cross(middle.At - wrist.At, index.At - little.At) * (side == 0 ? 1 : -1), Vector3.UnitZ);
+        var normal = PalmFrame.From(side == 0 ? MotionSide.Left : MotionSide.Right, wrist.At, middle.At, index.At, little.At).Y;
         if(flipped) normal = -normal;
         var depths = new List<float>();
         foreach(var hp in cloud.Hand[side]) {

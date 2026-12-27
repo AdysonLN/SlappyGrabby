@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using SurfacePick = GrabbySlappy.SkinCloud.SurfacePick;
 
@@ -804,11 +805,10 @@ internal sealed partial class SkinLanding {
         }
         if(RestAt($"j_te_{s}", out var wrist) && RestAt($"j_hito_a_{s}", out var index) && RestAt($"j_naka_a_{s}", out var middle) &&
            RestAt($"j_kusu_a_{s}", out var ring) && RestAt($"j_ko_a_{s}", out var little)) {
-            var along = middle - wrist;
-            var normal = Vector3.Cross(along, index - little) * (side == 0 ? 1 : -1) * (config.FlipPalm ? -1 : 1);
-            if(along.LengthSquared() > 1e-10f && normal.LengthSquared() > 1e-10f) {
-                along = Vector3.Normalize(along);
-                normal = Vector3.Normalize(normal);
+            var palm = PalmFrame.From(side == 0 ? MotionSide.Left : MotionSide.Right, wrist, middle, index, little);
+            if(palm.Length > 0) {
+                var along = palm.X;
+                var normal = config.FlipPalm ? -palm.Y : palm.Y;
                 var across = Vector3.Cross(normal, along);
                 var centre = Vector3.Lerp(wrist, middle, 0.6f);
                 // (the heel: near the wrist, on the palm's line)

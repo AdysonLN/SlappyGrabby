@@ -2088,33 +2088,28 @@ internal sealed partial class LeashArms {
         NoteLowered(actor, touched);   // (the phone's turn takes them along - not puts them back)
     }
 
-    private static readonly (string Part, string Next, float Share)[] GripThumb = [("j_oya_a_", "j_oya_b_", 0.45f), ("j_oya_b_", "iv_oya_c_", 0.55f)];
-    private static readonly (string Part, float Share)[] GripFingers = [("j_hito_a_", 0.4f), ("j_hito_b_", 0.6f), ("j_naka_a_", 0.4f), ("j_naka_b_", 0.6f),
-        ("j_kusu_a_", 0.4f), ("j_kusu_b_", 0.6f), ("j_ko_a_", 0.4f), ("j_ko_b_", 0.6f)];
-
     /// <summary>A hand closed tight round a leash's strap: the fist round a handle, the fingers curled on in further
     /// (a strap's much thinner than what that grip was made for).</summary>
     internal unsafe void LeashGripFingers(Body body, hkaPose* pose, int side, HashSet<int> touched) {
         handPoser.GripFingersPose(body, pose, side, touched, 0);
-        if(!handPoser.HandFrame(body, pose, side, out var f, out var n, out _)) return;
-        var s = SideName[side];
-        // the thumb: each joint bent on toward the palm side (about its own crosswise axis)
-        var thumbCurl = config.LeashThumbCurl * MathF.PI / 180;
-        if(MathF.Abs(thumbCurl) > 0.001f)
-            foreach(var (part, next, share) in GripThumb) {
-                int index = BoneIndex(body, pose, Sided.Bone(part, s)), nextIndex = BoneIndex(body, pose, Sided.Bone(next, s));
-                if(index < 0 || !Read(pose, index, out var at, out _)) continue;
-                var along = nextIndex >= 0 && Read(pose, nextIndex, out var nextAt, out _) ? SafeNormal(nextAt - at, f) : f;
-                var bendAxis = SafeNormal(Vector3.Cross(along, n), Vector3.UnitX);
-                RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(bendAxis, thumbCurl * share), touched);
+        if(!handPoser.HandFrame(body, pose, side, out var f, out var n, out _) || FingersOf(body, pose, side) is not { } hand) return;
+        var across = SafeNormal(Vector3.Cross(f, n), Vector3.UnitX);   // (turning the fingers toward the palm)
+        Span<ReachMove> moves = stackalloc ReachMove[2];
+        for(var finger = HandFinger.Thumb; finger <= HandFinger.Little; finger++) {
+            var thumb = finger == HandFinger.Thumb;
+            var curl = (thumb ? config.LeashThumbCurl : config.LeashGripCurl) * MathF.PI / 180;
+            int first = hand.Bone((finger, 0)), second = hand.Bone((finger, 1)), last = hand.Bone((finger, 2));
+            if(MathF.Abs(curl) < 0.001f || first < 0 || second < 0) continue;
+            // (the thumb: each joint about its own crosswise axis, on toward the palm side, the second once the first has turned it)
+            Vector3 Across(int joint, int next, Quaternion turned) {
+                if(!thumb) return across;
+                var along = next >= 0 ? Vector3.Transform(SafeNormal(hand.Now[next].Position - hand.Now[joint].Position, f), turned) : f;
+                return Vector3.Transform(SafeNormal(Vector3.Cross(along, n), Vector3.UnitX), Quaternion.Inverse(turned));
             }
-        var curl = config.LeashGripCurl * MathF.PI / 180;
-        if(MathF.Abs(curl) < 0.001f) return;
-        var axis = SafeNormal(Vector3.Cross(f, n), Vector3.UnitX);   // (turning the fingers toward the palm)
-        foreach(var (part, share) in GripFingers) {
-            var index = BoneIndex(body, pose, Sided.Bone(part, s));
-            if(index >= 0 && Read(pose, index, out var at, out _))
-                RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(axis, curl * share), touched);
+            var own = Across(first, second, Quaternion.Identity);
+            var (a, b) = thumb ? (.45f, .55f) : (.4f, .6f);
+            FingerBones.Put(body, pose, moves[..HandShapes.CurlMoves([new(first, own, -MathF.PI, MathF.PI, a),
+                new(second, Across(second, last, Quaternion.CreateFromAxisAngle(own, curl * a)), -MathF.PI, MathF.PI, b)], curl, moves, openingShare: 1)], touched);
         }
     }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
@@ -385,11 +386,12 @@ internal sealed class ToyPosing {
             using var lentWant = Spare.Array(count, out float[] want);
             for(var i = 0; i < count; i++) want[i] = 1f;
             if(run.Weight > 0.01f && run.Shaft is { Count: >= 2 } && float.IsFinite(run.SleeveAt)) {
-                var shaftLength = LineLength(run.Shaft!);
+                var shaft = CollectionsMarshal.AsSpan(run.Shaft);
+                var shaftLength = PinSolver.PathLength(shaft);
                 var w = SmoothStep(Math.Clamp(run.Weight, 0f, 1f));
                 for(var i = 0; i < count; i++) {
                     var along = run.SleeveAt + i * step * lenW;
-                    LineAt(run.Shaft!, along, out var p, out var d);
+                    var p = PinSolver.PathPoint(shaft, 0, along, out var d);
                     points[0][i] = Vector3.Lerp(points[0][i], p, w);
                     var turnNow = turns[0][i];
                     turns[0][i] = Quaternion.Normalize(Quaternion.Slerp(turnNow, FromTo(Vector3.Transform(Vector3.UnitZ, turnNow), d) * turnNow, w));
@@ -398,7 +400,7 @@ internal sealed class ToyPosing {
                         want[i] = 1f + (Math.Clamp(radius * 0.95f / (SleeveInner * widW), 0.7f, 4f) - 1f) * w;
                     }
                 }
-                LineAt(run.Shaft!, run.SleeveAt + ((count - 1) * step + tipPast) * lenW, out var past, out _);
+                var past = PinSolver.PathPoint(shaft, 0, run.SleeveAt + ((count - 1) * step + tipPast) * lenW);
                 tips[0] = Vector3.Lerp(tips[0], past, w);
                 if(run.Target != 0 && run.Weight > 0.5f) toyTakenSeen[(run.Target, ToySpotShaft)] = now;
             }
@@ -653,7 +655,8 @@ internal sealed class ToyPosing {
             var depthNow = shallow + (deep - shallow) * x;         // (how far in this moment: between the two depths)
             if(run.Spot == ToySpotShaft) {
                 if(run.Target != 0 && ShaftLineWorld(run.Target, out var line, out var shaftRadius) && Root(run.Target, out _, out var theirTurn, out var theirScale)) {
-                    var shaftLength = LineLength(line);
+                    var shaft = CollectionsMarshal.AsSpan(line);
+                    var shaftLength = PinSolver.PathLength(shaft);
                     if(def.Form == ToyForm.Sleeve) {
                         // (down the shaft from its tip and back: at the deep end the tip comes out the far end)
                         // (deep past the base: it's down at the base - and stays a moment)
@@ -664,7 +667,7 @@ internal sealed class ToyPosing {
                         run.Shaft = line;
                         run.ShaftRadius = shaftRadius;
                         run.SleeveAt = at;
-                        LineAt(line, at + sleeve / 2, out var middle, out var dir);
+                        var middle = PinSolver.PathPoint(shaft, 0, at + sleeve / 2, out var dir);
                         gripWant = modelOf(middle);
                         axisWant = SafeNormal(modelOf(middle + dir) - gripWant, axis);
                         haveWant = true;
@@ -672,7 +675,7 @@ internal sealed class ToyPosing {
                     } else {
                         // (the wand: its head pressed up under the shaft, just below its head - rubbed up and down it)
                         var rub = MathF.Sin((float)(run.Phase * Math.PI * 2)) * 0.008f * theirScale.Y;
-                        LineAt(line, Math.Clamp(shaftLength - 0.03f * theirScale.Y + rub, 0.01f, shaftLength), out var on, out var along);
+                        var on = PinSolver.PathPoint(shaft, 0, Math.Clamp(shaftLength - 0.03f * theirScale.Y + rub, 0.01f, shaftLength), out var along);
                         var under = Vector3.Transform(-Vector3.UnitY, theirTurn) + Vector3.Transform(-Vector3.UnitZ, theirTurn) * 0.6f;
                         under = SafeNormal(under - along * Vector3.Dot(under, along), SafeNormal(Vector3.Cross(along, Vector3.UnitX), -Vector3.UnitY));
                         var headW = on + under * (shaftRadius + def.HeadRadius * widM * holderScale * (0.92f - 0.12f * x));

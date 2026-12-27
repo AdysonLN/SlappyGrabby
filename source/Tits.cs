@@ -286,33 +286,26 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
                 palmAt = boneNow + Vector3.Transform(onSkin, chestTurn);
                 outward = SafeNormal(palmAt - middle, outward);
             }
-            if(!handPoser.PalmNormal(body, pose, side, out _, out _, out var palmNow)) continue;
-            var hand = BoneIndex(body, pose, side == 0 ? PinChains.HandL : PinChains.HandR);
-            TitsHandBy(body, pose, side, hand, chestTurn, (palmAt - palmNow) * w);
-            // Even a straight arm turns its palm. Keep the small turns that ReachPalm skips below .02 radians.
-            if(!Read(pose, hand, out var wrist, out _) || !handPoser.PalmNormal(body, pose, side, out var palm, out _, out _)) continue;
-            if(Vector3.Dot(palm, -outward) > 0.99999f) continue;
-            var turn = TwoBone.Between(palm, -outward);
-            RotateSubtree(body, pose, hand, wrist, Quaternion.Slerp(Quaternion.Identity, turn, 0.8f * w), titsTouched);
+            if(!handPoser.PalmNormal(body, pose, side, out var palm, out _, out var palmNow)) continue;
+            TitsHandBy(body, pose, side, chestTurn, (palmAt - palmNow) * w, palm, -outward, 0.8f * w);
         }
     }
 
-    /// <summary>Move the wrist by the palm's offset in model metres. Each frame the posed elbow gives the bend direction.</summary>
-    private unsafe void TitsHandBy(Body body, hkaPose* pose, int side, int hand, Quaternion chest, Vector3 by) {
+    /// <summary>The wrist moved by as much as the palm's off (model metres), then the palm turned that way. Each frame the posed elbow gives the bend direction.</summary>
+    private unsafe void TitsHandBy(Body body, hkaPose* pose, int side, Quaternion chest, Vector3 by, Vector3 palm, Vector3 facing, float share) {
         var upper = BoneIndex(body, pose, side == 0 ? "j_ude_a_l" : "j_ude_a_r");
         var fore = BoneIndex(body, pose, side == 0 ? "j_ude_b_l" : "j_ude_b_r");
+        var hand = BoneIndex(body, pose, side == 0 ? PinChains.HandL : PinChains.HandR);
         if(!Read(pose, upper, out var shoulder, out var upperTurn) || !Read(pose, fore, out var elbow, out var foreTurn) ||
            !Read(pose, hand, out var wrist, out var handTurn)) return;
-        var pole = elbow - shoulder;
-        var target = wrist + by;
-        if(Vector3.Cross(pole, SafeNormal(target - shoulder, Vector3.Zero)).LengthSquared() < 1e-8f) return;
         var arm = new ArmTurns(chest, shoulder, upperTurn, elbow, foreTurn, wrist, handTurn);
-        var goal = new PalmGoal(target, handTurn, default, pole, 0);
+        var goal = new PalmGoal(wrist + by, TwoBone.Between(palm, facing) * handTurn, default, elbow - shoulder, 0);
         Span<ReachMove> moves = stackalloc ReachMove[3];
-        if(!ArmPlacer.ReachPalm(arm, goal, keepPlane: false, near: 0, far: float.PositiveInfinity, faceMost: 0,
-            moves, out _, side: side == 0 ? MotionSide.Left : MotionSide.Right)) return;
+        if(!ArmPlacer.ReachPalm(arm, goal, keepPlane: false, near: 0, far: float.PositiveInfinity, faceMost: MathF.PI, moves, out _,
+            localNormal: Vector3.Transform(palm, Quaternion.Inverse(handTurn)), faceShare: share, side: side == 0 ? MotionSide.Left : MotionSide.Right, faceLeast: .0045f)) return;
         RotateSubtree(body, pose, upper, shoulder, moves[0].Rotation, titsTouched);
         if(Read(pose, fore, out var pivot, out _)) RotateSubtree(body, pose, fore, pivot, moves[1].Rotation, titsTouched);
+        if(Read(pose, hand, out pivot, out _)) RotateSubtree(body, pose, hand, pivot, moves[2].Rotation, titsTouched);
     }
 
     /// <summary>A slight bob of the torso with each stroke: the lower and upper back tipped forward and back about the
