@@ -248,7 +248,7 @@ internal sealed partial class PropDoings {
 
 // The RP Props window: a hand, what goes in it, what to do with it. Laid out as Signs and Toys are.
 internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack, Props allProps, PropDoings propDoings, HeldThings heldThings,
-    PlacedProps placedProps, PropOffers propOffers, PropMenus menus, Toybox toybox, Tipsiness tipsiness, Func<bool> IsDev, Action Save,
+    PlacedProps placedProps, PropOffers propOffers, PropMenus menus, Toybox toybox, Tipsiness tipsiness, DevKey devKey, Action Save,
     Phone phone, PropsWindow.Bar barKeys, BallGame ballGame, Throwing throwing, Tumbling tumbling)
     : CharacterListWindow("RP Props (Experimental)###GrabbySlappyRpProps") {
     internal sealed record Bar(Func<bool> Dragging, Func<string, bool> Source);
@@ -378,7 +378,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
         }
 
         // ---- the tabs: only those with something on them
-        var devTabs = IsDev();
+        var devTabs = devKey.IsDev();
         var tabs = Array.FindAll(RpTabs, t => devTabs || Array.Exists(RpGroups, g => g.Tab == t.Tab && Array.Exists(g.Props, one => !RpDevOnly(one.Type))));
         if(seek && InIt() is { } showing) config.RpTab = (int)RpTabOf(showing.P.Type);
         seek = false;
@@ -403,7 +403,7 @@ internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack
         }
 
         // ---- the props: every heading there to be seen, whatever's open under them - as much room for them on every tab: that of the one with most
-        var dev = IsDev();
+        var dev = devKey.IsDev();
         var row = ImGui.GetFrameHeight() * 1.14f;
         var between = ImGui.GetStyle().ItemSpacing.Y;
         float Rows(int count) => ((count + 1) / 2) * (row + between) - between;

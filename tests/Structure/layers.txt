@@ -18,6 +18,7 @@
   CodePin
   CountsFile
   CrashNote
+  DevKey
   DpsHole
   DpsPreset
   DpsPresetPair
@@ -107,6 +108,7 @@
   WrittenFiles
   ZoneDef
   ZoneKind
+  ZoneNumber
 2 Scene:
   Carries
   CarryFit
@@ -847,6 +849,10 @@
   Consents
   CrowdList
   DangleWindow
+  DevDistance
+  DevPanel
+  DevRows
+  DevWindow
   DpsButtons
   DpsCommands
   DpsConfigWindow
@@ -874,6 +880,7 @@
   GposeWindow
   HandDemoWindow
   HandDpsEdit
+  HandTuning
   HiddenNamePlates
   HoldHandsWindow
   HolePresets
@@ -882,6 +889,7 @@
   IdleFaceWindow
   Interaction
   InteractionStop
+  IntroWindow
   Ipc
   IpcFields
   IpcSettingsChanges
@@ -903,6 +911,7 @@
   PassedOutBubble
   PerfWindowView
   PhoneButtons
+  PhoneDevPage
   PhonePoseBar
   PhoneToolbar
   PickList
@@ -917,7 +926,10 @@
   PropWords
   KnotRows
   LeashCommands
+  LeashDevPage
   LeashMouse
+  LeashSkinTuner
+  LeashSpotRows
   Look
   MainPanel
   MainTiles
@@ -931,6 +943,7 @@
   ShaftTipPick
   SharpFonts
   SignHandles
+  SignsDevPage
   SignsWindow
   SoundOptions
   StateIn
@@ -938,6 +951,7 @@
   StateOut
   StateText
   StateTrim
+  StatsWindow
   StatusLine
   StatusNotes
   StatusWindow
@@ -946,6 +960,7 @@
   SyncMessages
   SyncToolbar
   TargetCircle
+  TestCopyPage
   Throwing
   TimelineWindow
   ToyboxWindow
@@ -953,6 +968,8 @@
   ToyRemoteSync
   ToySettings
   Toggles
+  TuningRows
+  TuningWindow
   UiTidy
   UndressControls
   UndressPage
@@ -963,16 +980,12 @@
   ZoomWindow
 5 Edges, not yet:
   Commands.cs
-  DevWindow.cs
-  IntroWindow.cs
   QuickBar.cs
   QuickBarCatalog.cs
   QuickBarTypes.cs
   QuickBarWindow.cs
   RemoteHands.cs
   RpWindow.cs
-  StatsWindow.cs
-  TuningWindow.cs
 6 Plugin:
   Plugin
 6 Plugin, not yet:

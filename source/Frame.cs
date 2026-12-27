@@ -541,7 +541,8 @@ public sealed partial class Plugin {
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         Unseen.Screen(view.Pos, view.Size);
         keys.FrameStart();
-        KeepDevWindowsClosed();
+        devWindow.CloseForOthers();
+        tuningWindow.CloseForOthers();
         // (every window with the keybinds in it closed while it waited for a key: not waiting any more - or no key of ours
         // works. The options window (/slappy settings) and the introduction show them too, without the main window up)
         // (nor with one set where there's no window: the phone bar's aim key, the climax heart's right-click popup)
