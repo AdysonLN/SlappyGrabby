@@ -256,7 +256,9 @@ internal static unsafe partial class Program {
         // A short recording goes back and forth so the knees have time to settle without a jump at the join.
         int end = actor.Loaded - 1;
         if(end < 1) throw new InvalidDataException("no movement to compare");
-        for(int tick = 0; tick < Math.Max(actor.Loaded, 60); tick++) {
+        var frames = Math.Max(actor.Loaded, posture.Sit.HasValue ? KneelFrames + 1 : 60);
+        var settledFrom = Math.Max(frames * 2 / 3, posture.Sit.HasValue ? KneelFrames : 0);
+        for(int tick = 0; tick < frames; tick++) {
             int i = end - Math.Abs(end - tick % (2 * end));
             var record = actor.Record(i);
             if(!record.Has("in") || !record.InSync("in")) throw new InvalidDataException($"unreadable pose at {i}");
@@ -281,13 +283,13 @@ internal static unsafe partial class Program {
                     var was = new Vector3(read!.ReadSingle(), read.ReadSingle(), read.ReadSingle());
                     (j == 0 ? errors.Hips : errors.Knees).Add(1000 * Vector3.Distance(at, was));
                     var back = Quaternion.Inverse(root.R);
-                    if(tick >= Math.Max(actor.Loaded, 60) * 2 / 3) {
+                    if(tick >= settledFrom) {
                         (j == 0 ? errors.NewHips : errors.NewKnees).Add(Vector3.Transform(at - animated, back));
                         (j == 0 ? errors.OldHips : errors.OldKnees).Add(Vector3.Transform(was - animated, back));
                     }
                     if(tick > 0) errors.OldJump = MathF.Max(errors.OldJump, 1000 * (Vector3.Distance(was, oldLast[j]) - Vector3.Distance(animated, idle[j])));
                     oldLast[j] = was;
-                    if(j == 2 && tick >= Math.Max(actor.Loaded, 60) * 2 / 3) {
+                    if(j == 2 && tick >= settledFrom) {
                         errors.NewSpread.Add(Vector3.Transform(last[1] - at, back));
                         errors.OldSpread.Add(Vector3.Transform(oldLast[1] - was, back));
                     }

@@ -144,6 +144,7 @@ internal static partial class Program {
     // ---------------------------------------------------------------- the leans
 
     private const float Dt = 1 / 60f;
+    private const int KneelFrames = 81;   // 1.35 s at 60 fps
 
     /// <summary>What's asked of a lean in a frame.</summary>
     private sealed record Ask(Vector3 At, Vector3 Facing, float W = 1, Vector2 Tilt = default, float Amount = 1, bool Legs = true, bool Lick = false, Vector3? LegsAt = null, bool Paced = false,
@@ -231,8 +232,33 @@ internal static partial class Program {
         var risen = Height(2.26f);
         Check("the wheel takes the knees at the squat height", MathF.Abs(squat - .4f) < .001f && MathF.Abs(down - squat) < .002f, $"{squat} to {down}");
         Check("sat back, folded and risen on the knees", MathF.Abs(sit - .279f) < .002f && bow < -.95f && risen > .53f, $"{sit}, {folded} at {bow}, {risen}");
-        var up = Height(0, 60);
+        var up = Height(0, KneelFrames + 1);
         Check("letting go leaves the legs standing", MathF.Abs(up - .95f) < .001f && h.Call("scene.Stances.Of", Me.Address) == null, N(up));
+
+        // With the animation still, the whole step is the stance's, including the roll over the toes.
+        string[] watch = ["n_hara", "j_asi_b_l", "j_asi_b_r", "j_asi_d_l", "j_asi_d_r", "j_asi_e_l", "j_asi_e_r"];
+        var was = watch.Select(two.Mine.At).ToArray();
+        h.Put("stances.legStandDrop", Me.Address, 0f);
+        foreach(var level in new[] { 1.4f, 0f }) {
+            var jump = 0f;
+            var where = "";
+            for(var frame = 1; frame <= KneelFrames + 1; frame++) {
+                var height = Height(level, 1);
+                if(level > 0 && frame == 30) {
+                    var ontoKnees = StanceValue(Me.Address, "Transfer");
+                    Check("the wheel finishes squatting at half a second", MathF.Abs(height - .4f) < .001f && ontoKnees < .001f,
+                        $"hips at {height}, transfer {ontoKnees}");
+                }
+                for(var j = 0; j < watch.Length; j++) {
+                    var now = two.Mine.At(watch[j]);
+                    var step = Vector3.Distance(was[j], now);
+                    if(step > jump || !float.IsFinite(step)) { jump = step; where = $"{watch[j]} frame {frame}"; }
+                    was[j] = now;
+                }
+            }
+            var there = level > 0 ? StanceValue(Me.Address, "Transfer") == 1f : h.Call("scene.Stances.Of", Me.Address) == null;
+            Check($"wheel to {level} at 60 fps", there && jump <= .04f, $"worst step {jump * 1000:F1} mm at {where}");
+        }
 
         Height(2.26f);
         h.Call("crouching.Turn", 1f);
@@ -240,7 +266,7 @@ internal static partial class Program {
         var last = Height(notch, 1);
         var transfer = StanceValue(Me.Address, "Transfer");
         var worst = 0f;
-        for(var i = 0; i < 60; i++) {
+        for(var i = 0; i < KneelFrames + 1; i++) {
             var now = Height(0, 1);
             worst = MathF.Max(worst, MathF.Abs(now - last));
             last = now;
@@ -342,7 +368,7 @@ internal static partial class Program {
             Check("asking twice advances the legs once", one.Progress is > 0 and < 1 && twice.Progress == one.Progress,
                 $"{one.Progress} then {twice.Progress}");
         });
-        two.Go(60, t => t.Lean(ask));
+        two.Go(KneelFrames, t => t.Lean(ask));
         var held = GlideOf(two.Mine);
         var stays = held.Progress == 1 && held.Posture.Sit.HasValue;
         var start = two.Frame;
@@ -356,8 +382,8 @@ internal static partial class Program {
         h.Call("stances.KissStancesLetGo", Enum.Parse(Headless.Kind("LeftWhy")!, "TurnedOff"));
         two.Go(12, _ => h.Call("stances.KissStancesHold"));
         var up = GlideOf(two.Mine);
-        Check("the knees come up at their own pace", up.Releasing && MathF.Abs(up.Progress - (1 - 12 * Dt / .9f)) < .001f, N(up.Progress));
-        two.Go(48, _ => h.Call("stances.KissStancesHold"));
+        Check("the knees come up at their own pace", up.Releasing && MathF.Abs(up.Progress - (1 - 12f / KneelFrames)) < .001f, N(up.Progress));
+        two.Go(KneelFrames - 12, _ => h.Call("stances.KissStancesHold"));
         Check("the glide leaves with the stance", h.Call("scene.Stances.Of", Me.Address) == null, N(GlideOf(two.Mine).Progress));
     }
 
@@ -384,7 +410,7 @@ internal static partial class Program {
             float worst = 0f, lowest = 0f, left = 0f;
             var first = two.Frame;
             actor->Position = start + .05f * Vector3.UnitZ;
-            two.Go(56, t => {
+            two.Go(KneelFrames + 1, t => {
                 // Lift the heel too far for this shin to reach the floor, then put it down again.
                 if(t.Frame - first < 10) {
                     var pivot = Position(pose->ModelPose.Data[leg[0]]);
@@ -402,7 +428,7 @@ internal static partial class Program {
                 last = now;
             });
             actor->Position = start;
-            Check($"running out of a {(wheel ? "wheel" : "kiss")} kneel", worst <= .04f && lowest >= -.001f && MathF.Abs(left - (1 - 10 * Dt / .9f)) < .001f &&
+            Check($"running out of a {(wheel ? "wheel" : "kiss")} kneel", worst <= .04f && lowest >= -.001f && MathF.Abs(left - (1 - 10f / KneelFrames)) < .001f &&
                 Vector3.Distance(last, two.Standing[(two.Mine, "n_hara")]) < .001f && h.Call("scene.Stances.Of", Me.Address) == null,
                 $"worst step {worst * 1000:F1} mm, toe {N(lowest)}, left {N(left)}, ended at {N(last)}");
         }
@@ -412,7 +438,7 @@ internal static partial class Program {
         var two = new Two();
         h["GrabCrouchOn"] = true;
         var kiss = new Ask(At(0, .55f, .45f), -Vector3.UnitZ);
-        two.Go(75, t => t.Lean(kiss));
+        two.Go(KneelFrames + 8, t => t.Lean(kiss));
         var down = GlideOf(two.Mine);
         var body = h.Call("HandBody", Me.Address);
         var pose = Pointer.Box(two.Mine.Pose, typeof(hkaPose*));

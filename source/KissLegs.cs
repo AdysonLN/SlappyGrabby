@@ -162,7 +162,8 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             if(stance.W <= 0f && !keep) { kissStances.Remove(actor); return false; }
         }
         if(stance.Choice.Posture == null) {
-            stance.W = Math.Clamp(stance.W + (keep ? dt : -dt) / PrescribedTime(stance, keep), 0f, 1f);
+            var duration = stance.KneelPath ? KneelTime : SquatTime;
+            stance.W = Math.Clamp(stance.W + (keep ? dt : -dt) / duration, 0f, 1f);
             if(stance.W <= 0f) { kissStances.Remove(actor); return false; }
             p.All = SmoothStep(stance.W);
             var paced = aim.Paced || aim.Lick || contacts.OralLegWeight(actor, renderFrame - 1) != null;
@@ -256,8 +257,8 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             stance.Choice = default;
             if(!was.Sit.HasValue && was.Drop == 0f) stance.Glide = default;
         } else if(stance.Glide.Progress == 0f && stance.To.Straight && manual.Straight && stance.KneelPath != manual.Kneel && stance.W < 1f) {
-            // A squat takes the first half of a kneel, on the way up as well as down.
-            stance.W = manual.Kneel ? .5f * stance.W : MathF.Min(1f, 2 * stance.W);
+            // Keep the squat where it is when the wheel crosses the last notch on the feet.
+            stance.W = manual.Kneel ? SquatPart * stance.W : MathF.Min(1f, stance.W / SquatPart);
         }
         stance.RisingFromKneel = false;
         stance.Running = false;
@@ -391,7 +392,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var on = glide.Progress > 0f;
         var returning = on && (!keep || glide.Releasing || glide.Posture != destination);
         var legs = returning ? glide.Posture : destination;
-        var step = dt / (legs.Sit.HasValue ? .9f : .5f);
+        var step = dt / (legs.Sit.HasValue ? KneelTime : SquatTime);
         var all = SmoothStep(Math.Clamp(glide.Progress + (returning ? -step : step), 0f, 1f));
         var yaw = returning ? stance.YawShown : float.Lerp(stance.YawShown, stance.To.Yaw, p.Glide);
         var facing = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * all);
@@ -463,11 +464,9 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
 
     private static float Hang(float folded) => folded > .005f ? 1f - Math.Clamp(folded / Crouching.BowMost, 0f, 1f) : 1f;
 
-    private static float PrescribedTime(KissStance stance, bool keep) {
-        // A lick reads W for the descent. Keep it in time with the knees as the feet turn over.
-        if(keep && stance.Glide.Progress > 0f && stance.Transfer > 0f && stance.Takeover == 0f) return 1.35f;
-        return stance.KneelPath ? .9f : .5f;
-    }
+    // APE eases both sides of touchdown. Give the knees and the rolling toes time
+    // through the fast middle of each. The wheel spends the usual squat time first.
+    private const float SquatTime = .5f, KneelTime = 1.35f, SquatPart = SquatTime / KneelTime;
 
     private static unsafe FootTarget Foot(in LegBody p, in LegBones leg) =>
         Read(p.Pose, leg.Ankle, out var ankle, out var turn) && turn.LengthSquared() is > 0 and < float.PositiveInfinity &&
@@ -506,9 +505,10 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         // even after the feet take the weight and Transfer reaches zero.
         var wheel = legs.Straight && stance.KneelPath;
         if(!keep && wheel && stance.Glide.Progress == 0f) stance.RisingFromKneel = true;
-        var squat = wheel ? SmoothStep(MathF.Min(1f, 2 * stance.W)) : p.All;
-        var until = wheel ? MathF.Max(0f, 2 * stance.W - 1f) : stance.W;
-        var transfer = Math.Clamp(stance.Transfer + (keep && legs.Kneel ? dt : -dt) / (wheel ? .45f : .9f), 0f, until);
+        var squat = wheel ? SmoothStep(MathF.Min(1f, stance.W / SquatPart)) : p.All;
+        var until = wheel ? MathF.Max(0f, (stance.W - SquatPart) / (1f - SquatPart)) : stance.W;
+        var transferTime = wheel ? KneelTime - SquatTime : KneelTime;
+        var transfer = Math.Clamp(stance.Transfer + (keep && legs.Kneel ? dt : -dt) / transferTime, 0f, until);
         var bow = float.Lerp(stance.BowShown, legs.Bow, p.Glide);
         var folded = bow * p.All;
         var share = MathF.Min(1f, p.All / MathF.Max(1e-6f, stance.Knelt.Weight));
@@ -574,7 +574,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             var stop = stand ? 0f : stance.To.Kneel ? 1f : MathF.Min(.5f, stance.Transfer);
             if(stand) drop = 0f;
             if(stance.Transfer != stop) {
-                var step = dt / PrescribedTime(stance, keep);
+                var step = dt / KneelTime;
                 transfer = Math.Clamp(stop, stance.Transfer - step, stance.Transfer + step);
                 var drawn = ReachAt(frame, p.Ground, was, transfer, moves);
                 if(drawn.Found && transfer == 0f) stance.Glide = default;
