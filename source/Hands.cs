@@ -261,12 +261,10 @@ internal struct ShaftGrip {
     internal int ChainIndex = -1;         // penis: the chain the hand is on
     internal float GripT = 0.279f, StartT;        // how far along the shaft the hand is (0 base .. 1 tip) - stroking moves it
     internal float GripGoal = float.NaN;  // the penis: where along it the hand is sliding to (middle-drag)
-    internal Vector3 BendWorld, StartBend;        // how far the hand has pulled the shaft sideways (world)
     internal Vector3 GripPointWorld, ShaftDirWorld;
     internal Vector3 RestDirWorld;                // the shaft's direction unbent (strokes are measured along it)
     internal float ShaftScale = 1f;               // its bones' scale x the body's scale (Customize+, height): the tube grows with it
     internal float ShaftLength = 0.15f;
-    internal Vector3 LastBend;                    // the bend last frame (the tip lags behind changes - its wiggle)
 
     internal int GripThumb;               // the penis grip: the thumb toward its tip (+1) or its base (-1); 0 not yet chosen
     internal float GripAround;            // the penis grip: where round the shaft the hand is (radians, in its frame) - eased

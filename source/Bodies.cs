@@ -151,32 +151,16 @@ internal sealed class Springs(Settings config, Holds holds, PlacedHands placedHa
             if(GrabRules.ClampBend(ref turn, driver.BendDir, driver.BendUp)) driver.HitLimit(turn);
         }
         var moving = !driver.Resting || driver.Held;
-        // held in a hand: the shaft up to the hand follows the hand, the rest wiggles on past it
+        // held in a hand: the shaft up to the hand is held still, the rest wiggles on past it
         var grip = holds.AnyHandOn(body.Actor, zone);
-        var gripBend = Vector3.Zero;   // the bend (axis * angle) the part up to the hand needs
-        var gripLinks = 0f;            // how far along (in links) the hand is
-        var chain0Length = chains[0].Length;
         string[]? gripChain = null;
-        if(grip != null && Root(body.Actor, out var rootAt, out var rootTurn, out var rootScale)) {
+        if(grip != null && Root(body.Actor, out _, out var rootTurn, out var rootScale)) {
             moving = true;
             // the chain that shows (erect if the skeleton has it)
             var chain0 = chains[0];
             foreach(var c in chains) if(TryStart(body, pose, c[0], out _) && TryStart(body, pose, c[^1], out _)) { chain0 = c; break; }
             if(TryStart(body, pose, chain0[0], out var baseAt) && TryStart(body, pose, chain0[^1], out var tipAt)) {
-                var length = Vector3.Distance(baseAt, tipAt);
                 var dir = SafeNormal(tipAt - baseAt, Vector3.UnitZ);
-                var bend = Vector3.Transform(grip.Grip.BendWorld, Quaternion.Inverse(rootTurn)) / rootScale;
-                // (measured from at least a third of the way out: near the base a small pull would swing it wildly)
-                var restPoint = dir * length * MathF.Max(grip.Grip.GripT, 0.35f);
-                var turn = FromTo(restPoint, restPoint + bend);
-                var angle = 2 * MathF.Acos(Math.Clamp(turn.W, -1, 1));
-                var axisPart = new Vector3(turn.X, turn.Y, turn.Z);
-                gripBend = axisPart.LengthSquared() > 1e-12f ? Vector3.Normalize(axisPart) * angle : Vector3.Zero;
-                var up = SafeNormal(Vector3.Transform(grip.Part.UpWorld, Quaternion.Inverse(rootTurn)), Vector3.UnitY);
-                GrabRules.ClampBend(ref gripBend, dir, up);
-                gripBend *= SmoothStep(grip.Weight);
-                gripLinks = grip.Grip.GripT * chain0.Length;
-                chain0Length = chain0.Length;
                 gripChain = chain0;
                 // the shaft's own scale where the hand is (Customize+ and the like), times the body's
                 var gripBone = BoneIndex(body, pose, chain0[Math.Clamp((int)(grip.Grip.GripT * chain0.Length), 0, chain0.Length - 1)]);
@@ -250,7 +234,6 @@ internal sealed class Springs(Settings config, Holds holds, PlacedHands placedHa
             }
             // (the grip point comes from the drawn pose - see GripFromPose - so the hand follows the shaft as shown)
         }
-        if(grip != null) grip.Grip.LastBend = gripBend;
         return moving;
     }
 
