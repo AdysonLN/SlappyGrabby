@@ -181,9 +181,25 @@ internal static class Program {
         }
         h.Going("Dps", "dpsNow", [new object[] { pal, (nint)Headless.PairValue(Pair(h, Wire.OtherUid), "Owner")!, 0, Headless.New("DpsHole") }]);
         Check("...hidden, only between two others: gone", !Listed());
+        var (listed, there) = QuickDps(h);
+        Check("the Quick Bar, hidden: no DPS group, no DPS tile", !listed && !there);
+        h.Going("Dps", "dpsNow", [new object[] { me, pal, 0, Headless.New("DpsHole") }]);
+        Check("...hidden, one going: both there, to stop it", QuickDps(h) == (true, true));
         h.Going("Dps", "dpsNow");
-        Check("...over again: gone", !Listed());
+        Check("...over again: gone", !Listed() && QuickDps(h) == (false, false));
+        h[Switch] = true;
+        Check("...shown: there", Listed() && QuickDps(h) == (true, true));
         Check("the kept order isn't touched", Text((Array)Setting(h, "SectionOrder")!) == before);
+    }
+
+    /// <summary>Whether the Quick Bar's picker has the DPS group, and whether a tile of it on the bar is one it knows.</summary>
+    private static (bool Listed, bool There) QuickDps(Headless h) {
+        var bar = h.Its("quickBar");
+        var catalog = bar.GetType().GetFields(Headless.Any).First(f => f.FieldType.Name == "QuickCatalog").GetValue(bar)!;
+        var group = ((Array)Of(catalog, "Sources")!).Cast<object>().Single(s => Of(s, "Name") is "DPS");
+        var any = ((IEnumerable)((Delegate)Of(group, "Actions")!).DynamicInvoke()!).Cast<object>().Any();
+        var found = ((Delegate)Of(group, "Find")!).DynamicInvoke("dps:top:0") != null;
+        return (((Func<bool>)Of(group, "Listed")!)(), any && found);
     }
 
     private static IEnumerable<object[]> Orders(object[] of) => of.Length <= 1 ? [of] :
@@ -387,7 +403,7 @@ internal static class Program {
     // ---- who may ask
 
     /// <summary>Windows, menus and Consents: nobody who poses, sends or receives.</summary>
-    private const string MayAsk = "AdultOptions SettingsBrowser OptionsWindow HonorificPage StatsWindow IntroWindow SettingsWindow DpsPanel LeashWindow Carry CharacterSigns ConsentRules DpsLive";
+    private const string MayAsk = "AdultOptions SettingsBrowser OptionsWindow HonorificPage StatsWindow IntroWindow SettingsWindow DpsPanel QuickBarCatalog LeashWindow Carry CharacterSigns ConsentRules DpsLive";
     private const string MayName = "Settings SettingsCatalog SupportSettings AdultOptions";
 
     private static void WhoAsks() {
