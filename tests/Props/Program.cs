@@ -69,6 +69,7 @@ internal static unsafe class Program {
         ArmRates();
         SharedRoom();
         OffersGone();
+        BurntGone();
         LeftBehind();
         TestPropsGone();
         TestPropPlaces();
@@ -692,6 +693,22 @@ internal static unsafe class Program {
         Check(exchanges.Count == 1 && exchanges[left] is { } one && Of(one, "Answered") is true && Of(one, "Lips") is true && Of(one, "Visible") is float visible && visible > 0, "offers, only the other glass stays");
         Clear();
         Check(exchanges.Count == 0, "offers, all gone without another frame");
+    }
+
+    private static void BurntGone() {
+        var gone = Taken(me, 0, "rp_burn_cigarette");
+        var left = Taken(me, 1, "rp_burn_cigarette");
+        Headless.Set(P(gone), "Fill", 0f);
+        Headless.Set(P(left), "Fill", 0f);
+        h.Setting("RpTossSpent", true);
+        ui();
+        h.Setting("RpTossSpent", false);
+        var timers = (IDictionary)h.Get("rpBurntAt")!;
+        Check(timers.Contains(Id(gone)) && timers.Contains(Id(left)), "both burnt out, waiting to be tossed");
+        Do("props.Remove", Id(gone));
+        Check(timers.Count == 1 && timers.Contains(Id(left)), "only the other cigarette still waits");
+        Clear();
+        Check(timers.Count == 0, "both gone, no timer left without another frame");
     }
 
     private static void LeftBehind() {

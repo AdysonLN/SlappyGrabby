@@ -42,9 +42,10 @@ public sealed partial class Plugin {
 
     private void RpTossReady(PropScene scene) { scene.Hits = RpHits; scene.Knocked += propEffects.Sparks.Knocks; scene.Fell_ += propEffects.Sparks.AshFalls; }
 
+    private void RpTossGone(long id) => rpBurntAt.Remove(id);
+
     /// <summary>(The UI, every frame)</summary>
     private void RpTossStep(PropScene scene) {
-        if(props.Count == 0) { rpBurntAt.Clear(); return; }
         var now = RpClock;
         foreach(var item in props.All) {
             var p = item.P;
