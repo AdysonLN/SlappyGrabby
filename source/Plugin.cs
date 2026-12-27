@@ -157,6 +157,10 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Shafts shafts;
     private readonly ShaftTips shaftTips;
     private readonly ShaftTipPick shaftTipPick;
+    private readonly ShaftOpening shaftOpening;
+    private readonly Climaxes climaxes;
+    private readonly ClimaxHearts hearts;
+    private readonly SharedClimax sharedClimax = new();   // (what of the sequence's climax is yours, and the wait after it)
     internal readonly MeasuredTips measuredTips;
     private readonly SurfaceLook surfaceLook;
     private readonly HandleScreen handleScreen;
@@ -287,14 +291,14 @@ public sealed partial class Plugin : IDalamudPlugin {
         keptOwners = new KeptOwners(() => copyForTests!.Address);
         shotHits = new ShotHits(skinNow, () => config.MeasuredSpots, () => consents.ShotRefusals);
         cumEyes = new CumEyes(() => config);
-        var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = shotHits.SkinSpotNow, ShotLook = () => CumShotLook, ShotUntil = () => shots!.Until });
+        var keptDrawing = new KeptDrawing(keptOwners, skinNow, new() { StandInFor = StandInFor, SkinSpotNow = shotHits.SkinSpotNow, ShotLook = fluidLooks.CumShotLook, ShotUntil = () => shots!.Until });
         keptFluid = new KeptFluid(mainConfig, keptOwners, keptDrawing, fluidLooks, new() { Settings = () => config, ShooterOf = ShotHits.ShooterOf, CleanFluids = CleanFluids, UpdateSweeping = now => sweeps!.UpdateSweeping(now) });
         sweeps = new Sweeps(remotes, scene, (at, reach) => keptFluid.SweepFloor(at, reach) | flood!.SweepFlood(at, reach));
         puddles = new Puddles(mainConfig, remotes, keptFluid, fluidLooks, sweeps.SweptHere);
         tally = new Tally(mainConfig);
         plaps = new Plaps(whose, soundPlayer);
         voices = new Voices(whose, voiceTakes, soundPlayer, plaps, faces.Impact, faces.Heard);
-        dpsSounds = new DpsSounds(mainConfig, soundPlayer, new RecordedSounds(), who => PenisTipWorld(who, false, out var end, out _) ? end : null);
+        dpsSounds = new DpsSounds(mainConfig, soundPlayer, new RecordedSounds(), who => shaftOpening!.PenisTipWorld(who, false, out var end, out _) ? end : null);
         soundRows = new DpsSoundRows(mainConfig, voiceTakes, soundPlayer);
         var graphics = new PerfGraphics();
         perf = new Perf(mainConfig, graphics, PerfDoingNow, CountForPerf, SayPicks, () => (viewSize, warmNote));
@@ -332,15 +336,17 @@ public sealed partial class Plugin : IDalamudPlugin {
         phoneFaces = new PhoneFaces(mainConfig, wornFace, heldFaces, SignShown, Save, () => { EndSignDrag(); mySign = 0; });
         crowdList = new CrowdList(mainConfig, phoneCrowd, wornFace, lists, droolSpots, SignShown, Save, EndSignDrag);
         cumAim = new CumAim(scene, keptOwners, new() {
-            ClimaxOn = () => ClimaxOn, ShotTargets = () => shots!.ShotTargets(), PoseActors = () => dpsActors!.DpsPoseActors(),
+            ClimaxOn = () => climaxes!.ClimaxOn, ShotTargets = () => shots!.ShotTargets(), PoseActors = () => dpsActors!.DpsPoseActors(),
             SkinPoints = (actor, cloud, points) => SkinPointsNow(actor, cloud, points), LocalOrPair = who => LocalOne(who) || RemoteFor(who) != null,
-            HeartActor = HeartGposeActor, BuildFor = TitsBuildFor, Other = AimOther, Solo = AimSolo,
+            HeartActor = () => hearts!.HeartGposeActor(), BuildFor = TitsBuildFor,
+            Other = who => climaxes!.AimOther(who), Solo = (me, now) => climaxes!.AimSolo(me, now),
         });
         shots = new Shots(scene, copyForTests, remotes, cumGroup, fluidLooks, keptFluid, floorDebug, shotHits, cumAim, cumEyes, new() {
-            Tip = ShotTip, SelfCopy = () => GposeSelfCopy()?.Address, AddComing = AddComing,
-            CumOn = () => CumOn, CageSquirtMode = cages.CageSquirtMode, Caged = who => cages.CageOf(who) != null, HideNow = HideNow, StandInFor = StandInFor,
+            Tip = (nint from, nint me, out Vector3 at, out Vector3 dir) => shaftOpening!.ShotTip(from, me, out at, out dir),
+            SelfCopy = () => GposeSelfCopy()?.Address, AddComing = list => climaxes!.AddComing(list),
+            CumOn = () => mainConfig.CumOn, CageSquirtMode = cages.CageSquirtMode, Caged = who => cages.CageOf(who) != null, HideNow = HideNow, StandInFor = StandInFor,
         });
-        keptFluidSync = new KeptFluidSync(mainConfig, keptFluid, keptOwners, cumEyes, shots, companions, names, pairRoster, () => CumShotLook);
+        keptFluidSync = new KeptFluidSync(mainConfig, keptFluid, keptOwners, cumEyes, shots, companions, names, pairRoster, fluidLooks.CumShotLook);
         var penumbra = new ActorPenumbra();
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
@@ -353,10 +359,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         penisModes = new PenisModes(actorSettings, cages, RemoteFor);
         shaftTips = new ShaftTips(actorSettings, penisModes, SettingsDefaults);
         measuredTips = new MeasuredTips(mainConfig, penisModes, cages, shaftTips,
-            who => PenisTipWorld(who, false, out var end, out var way, bare: true) ? (end, way) : null);
-        shaftTipPick = new ShaftTipPick(actorSettings, penisModes, shaftTips, measuredTips, PenisTipWorld,
-            (actor, cloud, points) => SkinPointsNow(actor, cloud, points, ZoneKind.Penis),
-            actor => { if(actor == 0) Save(); else RebuildStyle(actor); });
+            who => shaftOpening!.PenisTipWorld(who, false, out var end, out var way, bare: true) ? (end, way) : null);
         openMouths = new OpenMouths(whose);
         holeFits = new HoleFits(() => config.HolesFit, measuredSpots, (actor, cloud, points, which, keep) => SkinPointsNow(actor, cloud, points, which: which, keep: keep));
         openHoles = new OpenHoles(whose, scene, holeFits);
@@ -372,7 +375,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         propEffects = MakePropEffects();
         holeSpots = MakeHoleSpots();
         oral = new Oral(scene, whose, kissing, crouching, leaning, holeSpots, openMouths, openHoles, perf, FingerRubbing.Tip, FingerShapeUnit,
-            RemoteFor, mine => dpsRates!.OralMine(mine), ShaftComingInside);
+            RemoteFor, mine => dpsRates!.OralMine(mine), owner => climaxes!.ShaftComingInside(owner));
         dpsPick = new DpsPick(scene, holeSpots, GposeActorName, (actor, cloud, points) => SkinPointsNow(actor, cloud, points), Save, actor => RebuildStyle(actor));
         var dpsPeople = new DpsSession.People(RemoteFor, IdentOf, NameOf, PairUidHere);
         var dpsBody = new DpsSession.BodyOf(oral.LickOf, Fingered, FingeredInWords, penisModes);
@@ -385,8 +388,12 @@ public sealed partial class Plugin : IDalamudPlugin {
         testToy = MakeTestToy();
         patHands = new PatHands(testToy, penisModes, cages, BodyFrameNow);
         shafts = new Shafts(mainConfig, actorSettings, scene, holds, penisModes, testToy, openHoles, voices, shaftWear, perf, remotes.Values,
-            new(RemoteFor, OralLicked, BodyFrameNow, () => GposePuppetOn,
+            new(RemoteFor, (from, on, which) => climaxes!.OralLicked(from, on, which), BodyFrameNow, () => GposePuppetOn,
                 () => !renderOrder.CustomizeBeforeUs && frameLists?.Bones.Rests("soft spacing off") == false, () => toyRemote!.ReadRuns()));
+        shaftOpening = new ShaftOpening(cages, penisModes, shaftTips, measuredTips, dpsBender, shafts);
+        shaftTipPick = new ShaftTipPick(actorSettings, penisModes, shaftTips, measuredTips, shaftOpening.PenisTipWorld,
+            (actor, cloud, points) => SkinPointsNow(actor, cloud, points, ZoneKind.Penis),
+            actor => { if(actor == 0) Save(); else RebuildStyle(actor); });
         dpsRates = new DpsRates(scene, actorSettings, testToy, remotes, dpsPeople, LocalOne, HandStrokeOf);
         jiggleSync = new JiggleSync(bellies, dpsRates.OralMine);
         placedHands = new PlacedHands(this);
@@ -429,10 +436,10 @@ public sealed partial class Plugin : IDalamudPlugin {
             new(looks.LooseZone, looks.LooseMay, looks.LooseReady, looks.LooseDoubt, looks.LooseFilesGone, looks.LooseGiven, propPack.Has, (owner, slot) => standIns.Of(owner, slot) != 0, drinkColour.Arrived, looks.LooseBack, () => rpTestN > 0, LooseLooks.LooseWrong,
                 RpBakeLoaded, model => rpBakedModels.Remove(model), RpBakeFails));
         propModels = new PropModels(mainConfig, ownObjects, looseModels, looks, standIns);
-        strings = new Strings(mainConfig, whose, holeSpots, measuredTips, fluidLooks, puddles, PenisTipWorld, shaftTips.TipSettingsOf, StandInFor);
+        strings = new Strings(mainConfig, whose, holeSpots, measuredTips, fluidLooks, puddles, shaftOpening.PenisTipWorld, shaftTips.TipSettingsOf, StandInFor);
         drips = new Drips(mainConfig, whose, holeSpots, scene, names, fluidLooks, puddles, strings, propModels, StandInChecked, IsActor, RemoteFor);
         flood = new Flood(mainConfig, whose, holeSpots, openHoles, bellies, fluidLooks, keptFluid, drips, StandInFor);
-        pullOutRope = new PullOutRope(mainConfig, whose, holeSpots, scene, shots, flood, drips, strings, PenisTipWorld, () => CumShotLook, StandInFor);
+        pullOutRope = new PullOutRope(mainConfig, whose, holeSpots, scene, shots, flood, drips, strings, shaftOpening.PenisTipWorld, fluidLooks.CumShotLook, StandInFor);
         jets = new Jets(mainConfig, whose, scene, holeSpots, testToy, fluidPick, propModels, puddles, remotes, new() {
             SettingsFor = SettingsFor, RemoteFor = RemoteFor, SceneMode = () => SceneMode, IsActor = IsActor,
             PosedPairOrSelf = who => actorSettings.IsPairCopy(who) || ReferenceEquals(actorSettings.Own(who), mainConfig),   // (a pair's copy, or your own character, posed as someone else)
@@ -446,11 +453,15 @@ public sealed partial class Plugin : IDalamudPlugin {
             FromProp = (who, side) => propHands!.RpHandForToy(who, side), PropWeight = (who, side) => propHands!.RpArmWeight(who, side), ShowStandIn = ShowStandIn,
             StartAfterHands = StartAfterHands, RememberAfterHands = RememberAfterHands, RpClock = () => RpClock,
             Fingered = Fingered, PenisModeOf = penisModes.PenisModeOf, PenisZone = PenisZone,
-            Tip = who => PenisTipWorld(who, true, out var tip, out _, skinTip: true) ? tip : null,
+            Tip = who => shaftOpening.PenisTipWorld(who, true, out var tip, out _, skinTip: true) ? tip : null,
             BallBones = BallBonesFor, NipplePoint = leashPoints.NipplePoint,
-            SoloT = SoloT, SoloStrokeSpeed = SoloStrokeSpeed, RemoteRuns = () => toyRemote.Runs,
+            SoloT = who => climaxes!.SoloT(who), SoloStrokeSpeed = who => climaxes!.SoloStrokeSpeed(who), RemoteRuns = () => toyRemote.Runs,
             RemoteShake = toyRemote.ShakeOf,
         });
+        climaxes = new Climaxes(mainConfig, scene, copyForTests, holds, faces, toyPosing, penisModes, cages, shafts, shaftOpening,
+            dpsSpeeds, dpsBender, dpsSounds, oral, openHoles, bellies, skinNow, shots, shotHits, cumAim, cumGroup, keptFluid, flood, drips, jets, strings,
+            climaxMoved, new(RemoteFor, HandFingers, Count, CountClimax, ClearCaptureTargets, CaptureThis, GrabbedTitsNow, TitsComeLater,
+                TitsBuildFor, GrabTitsState, MilkKeyState, ReceiveGrabTits, ReceiveMilkKey));
         toybox = new Toybox(() => config, Save, remotes, props, toyPosing, new(RemoteFor, IdentOf, LocalOne, Fingered, penisModes.PenisModeOf, NameOf), consents, keys);
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propHands = MakePropHands();
@@ -507,6 +518,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsCommands = new DpsCommands(actorSettings, dps, posedDps, lineUps, dpsRecording, openMouths, openHoles, shafts, toybox, consents,
             dpsWindow, remotes, toyRemote, dpsLiveAsks, () => NoFollowHere, Save, new(
                 () => { if(grabTitsOf != 0) StopGrabTits("stopped."); }));
+        hearts = new ClimaxHearts(mainConfig, actorSettings, scene, climaxes, sharedClimax, shafts, shaftTips, shaftOpening, shaftTipPick,
+            standIns, floorDebug, bodyView, dpsSpeeds, dpsCommands, names, penisModes, holeSpots, toyPosing, keptFluid, shots, drips, jets, flood, cumAim, cumGroup,
+            new(() => ActorHandsNow()?.Address ?? 0, () => ActorControlOn, FingeredInWords, () => GrabbingTits, () => grabTitsOf,
+                () => GrabTitsHeartT, GrabTitsClimax, GrabbedTitsNow, Save, speed => DpsSpeedSet = speed, settingsWindow.HeartBindPopup, CountClimax,
+                () => seqAt, () => SequenceJoinable, SequenceBuild, SequenceStart));
         dpsFrame = new DpsFrame(scene, actorSettings, dps, posedDps, consents, dpsPick, dpsBender, openMouths, dpsRecording, shafts,
             remotes, dpsPeople, dpsBody, dpsWindow, dpsProfiles, () => NoFollowHere, new(TitsLeadsFind, links => dpsBeforeGpose = links,
                 () => { if(dpsLiveAsks.Count > 0) UpdateDpsLiveAsks(); }));
@@ -514,7 +530,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(remoteToyWindow);
         timelineWindow = new TimelineWindow(this);
         windows.AddWindow(timelineWindow);
-        dpsDevWindow = new DpsDevWindow(actorSettings, faces, expressionCapture, drips, flood, strings, jets, fluidPick, copyForTests, () => ClimaxOn, Save);
+        dpsDevWindow = new DpsDevWindow(actorSettings, faces, expressionCapture, drips, flood, strings, jets, fluidPick, copyForTests, () => climaxes.ClimaxOn, Save);
         windows.AddWindow(dpsDevWindow);
         dpsConfigWindow = new DpsConfigWindow(optionsWindow, actorSettings, dpsProfiles, new HolePresets(actorSettings, dpsProfiles, GposeActorName, Save),
             holeSeeThrough, testToy, Save);
@@ -735,23 +751,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         foreach(var (from, on, which, _) in scene.Dps) if(which == 2 && from != on && on != 0) inIt.Remove(on);
         using var lent2 = Spare.Map(out Dictionary<nint, Voices.Person> people);
         foreach(var who in inIt)
-            people[who] = new(Silent: !ObjectAlive(who) || LalaGuard(who), moanStrokeRates.GetValueOrDefault(who), SoloPaceOf(who),
-                soloPace.ContainsKey(who) && SoloT(who) is >= 0 and < SoloBuild and var since ? SoloBuild - since : double.PositiveInfinity);
+            people[who] = new(Silent: !ObjectAlive(who) || LalaGuard(who), moanStrokeRates.GetValueOrDefault(who), climaxes.SoloPaceOf(who),
+                climaxes.HasSoloPace(who) && climaxes.SoloT(who) is >= 0 and < SoloBuild and var since ? SoloBuild - since : double.PositiveInfinity);
         voices.Update(people);
-    }
-
-    /// <summary>Whether a shaft's owner is coming in what it's in right now - yours or anyone's (its throbs going, not shot out).</summary>
-    private bool ShaftComingInside(nint owner) {
-        if(SelfActor() is { } me && me.Address == owner) return ClimaxOn && climaxInside;
-        var now = clock.Elapsed.TotalSeconds;
-        foreach(var o in otherClimaxes) if(o.Actor == owner && o.Inside && now - o.At < ClimaxLength) return true;
-        return false;
-    }
-
-    /// <summary>(The bone update, every frame, after the climax) everybody who's coming: their throbs.</summary>
-    private void SoundThrobs() {
-        if(SelfActor() is { } me && ClimaxOn) dpsSounds.Throbs(me.Address, climaxAt);
-        foreach(var other in otherClimaxes) if(clock.Elapsed.TotalSeconds - other.At <= ClimaxLength) dpsSounds.Throbs(other.Actor, other.At);
     }
 
     /// <summary>(Every frame, UI) your heartbeat: only through a climax you've started - the DPS's, or your own - not one you're watching.</summary>
@@ -760,6 +762,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(SequenceYours) {
             var came = Array.FindIndex(TestSequence, part => part.Mode == 2);
             dpsSounds.Beat(clock.Elapsed.TotalSeconds - seqAt, SequenceBuild(), TestSequence[came].Length, TestSequence[came + 1].Length);
-        } else if(SoloSeqOn) dpsSounds.Beat(clock.Elapsed.TotalSeconds - soloMine.At, SoloBuild, SoloCome, SoloRest);
+        } else if(climaxes.SoloSeqOn) climaxes.SoloBeat();
     }
 }

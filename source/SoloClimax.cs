@@ -11,14 +11,8 @@ namespace GrabbySlappy;
 // moans further and further gone - then you come: the fingers pushed in deep and held, in again on each wave of it
 // (the body's own spasms: ReceiverClimax.cs), a shaft shooting if you have one; then slow, and back to how it was.
 // Pairs see all of it: it's run on their screens from when you started it.
-public sealed partial class Plugin {
-    internal const double SoloBuild = 9.0;                              // (building up)
-    internal const double SoloCome = ReceiverBuild + ReceiverPeak;      // (coming: tensing, then the waves)
-    private const double SoloRest = 5.0, SoloBack = 2.5;               // (slow after - and back up to as it was)
-    private const double SoloLength = SoloBuild + SoloCome + SoloRest + SoloBack;
-    private const double ReceiverLength = ReceiverBuild + ReceiverPeak + ReceiverAfter;
-
-    internal sealed class SoloRun {
+internal sealed partial class Climaxes {
+    private sealed class SoloRun {
         public double At;
         public bool SpasmOnly;        // (no build-up: only the body coming - your copy's, in a climax with you)
         public int FaceWave;
@@ -36,7 +30,7 @@ public sealed partial class Plugin {
     internal bool SoloSeqOn => clock.Elapsed.TotalSeconds - soloMine.At < SoloLength;
     /// <summary>(The heart's ring) building up still: how much of it is left (1 just started .. 0 coming) - not building: -1.</summary>
     internal float SoloSeqToCome { get { var t = clock.Elapsed.TotalSeconds - soloMine.At; return t >= 0 && t < SoloBuild ? 1f - (float)(t / SoloBuild) : -1f; } }
-    private float SoloPaceOf(nint actor) => soloPace.TryGetValue(actor, out var pace) ? pace : 1f;
+    internal float SoloPaceOf(nint actor) => soloPace.TryGetValue(actor, out var pace) ? pace : 1f;
 
     /// <summary>Your own hand fingering you now - pussy or butthole.</summary>
     internal bool FingeringYourself() {
@@ -46,10 +40,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Your own hand on you now - fingering or stroking: your climax is built up to.</summary>
-    internal bool OnYourself() => FingeringYourself() || StrokingYourself() || GrabbedTitsNow(SelfActor()?.Address ?? 0) || toyPosing.ToyOnMe();
+    internal bool OnYourself() => FingeringYourself() || StrokingYourself() || others.GrabbedTitsNow(SelfActor()?.Address ?? 0) || toyPosing.ToyOnMe();
 
-    internal bool SoloSeqStart() {
-        if(SelfLalafell || SelfActor() == null || SoloSeqOn || ClimaxOn || ReceiverClimaxOn || SequenceOn || Client.IsGPosing) return false;
+    internal bool SoloSeqStart(bool sequenceOn) {
+        if(SelfLalafell || SelfActor() == null || SoloSeqOn || ClimaxOn || ReceiverClimaxOn || sequenceOn || Client.IsGPosing) return false;
         soloMine = new SoloRun { At = clock.Elapsed.TotalSeconds };
         soloMineCame = false;
         soloSeqCount++;
@@ -59,14 +53,14 @@ public sealed partial class Plugin {
 
     private void SoloSeqStop() => soloMine.At = -1000;
 
-    private void StartSolo(nint actor, double at, bool spasmOnly = false) {
+    internal void StartSolo(nint actor, double at, bool spasmOnly = false) {
         ByAddress.MakeRoom(soloRuns, 32, actor);
         soloRuns[actor] = new SoloRun { At = at, SpasmOnly = spasmOnly };
     }
 
     /// <summary>Someone else's body coming, shown here - no build-up (a pair's, as they tell it; your copy, fingered or
     /// licked in a climax with you).</summary>
-    private void OtherReceiverStart(nint actor) {
+    internal void OtherReceiverStart(nint actor) {
         if(actor == 0 || actor == (SelfActor()?.Address ?? 0) || DrawnLalafell(actor)) return;
         jets.ActorFluidsOnClimax(actor, fromHeartButton);   // (an actor of yours: its liquids)
         // (in their own climax, fingering themselves: its coming is this one - shown already, with the rest of it)
@@ -75,7 +69,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>How far into theirs this one is (seconds) - not in one: -1.</summary>
-    private double SoloT(nint actor) {
+    internal double SoloT(nint actor) {
         if(actor == 0) return -1;
         var now = clock.Elapsed.TotalSeconds;
         if(actor == (SelfActor()?.Address ?? 0)) { var mine = now - soloMine.At; return mine >= 0 && mine < SoloLength ? mine : -1; }
@@ -84,7 +78,7 @@ public sealed partial class Plugin {
 
     /// <summary>How fast their hands on themselves go meanwhile, against how they're set: up to nearly twice as fast as
     /// it builds; slow after; back to as set.</summary>
-    private float SoloStrokeSpeed(nint actor) {
+    internal float SoloStrokeSpeed(nint actor) {
         var t = SoloT(actor);
         if(t < 0) return 1f;
         if(t < SoloBuild) return 1f + 0.9f * SmoothStep((float)(t / SoloBuild));
@@ -94,7 +88,7 @@ public sealed partial class Plugin {
 
     /// <summary>Coming: the fingers held deep - where in their in-out (pushed all the way in on each wave, a little
     /// back between them). False: not now, they go in and out.</summary>
-    private bool SoloHoldPhase(nint actor, out double phase) {
+    internal bool SoloHoldPhase(nint actor, out double phase) {
         phase = 0;
         var t = SoloT(actor);
         var coming = t - SoloBuild;
@@ -105,7 +99,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Every frame, UI) yours a frame on - you come when it's built; everyone's faces and moans with it.</summary>
-    private void UpdateSoloSeq() {
+    internal void UpdateSoloSeq() {
         var now = clock.Elapsed.TotalSeconds;
         var me = SelfActor()?.Address ?? 0;
         soloPace.Clear();
@@ -124,7 +118,7 @@ public sealed partial class Plugin {
                     var shaftWorked = StrokingYourself() || FingeringYourself() || toyOnShaft || (toy && penisModes.MeHasPenis);
                     if(FingeringYourself() || !penisModes.MeHasPenis || !shaftWorked || toyElsewhere) ReceiverClimaxStart();
                     if(penisModes.MeHasPenis && shaftWorked) ClimaxStart();
-                    CountClimax();
+                    others.CountClimax();
                 }
                 SoloMood(me, soloMine, t, now);
             }
@@ -196,13 +190,13 @@ public sealed partial class Plugin {
         if(!config.Enabled || Client.IsGPosing) return;
         if(SelfActor() is { } self && !SelfLalafell) {
             var mine = now - soloMine.At;
-            if(mine >= 0 && mine < SoloLength) SoloBuildBody(self.Address, hands, mine);
+            if(mine >= 0 && mine < SoloLength) SoloBuildBody(self.Address, holds.ActingNow.Hands, mine);
         }
         foreach(var (actor, run) in soloRuns) {
             if(!ObjectAlive(actor) || DrawnLalafell(actor) || FarFromCamera(actor)) continue;
             var t = now - run.At;
             if(t < 0) continue;
-            var set = RemoteFor(actor)?.Hands;
+            var set = others.RemoteFor(actor)?.Hands;
             if(run.SpasmOnly) { if(t < ReceiverLength) ReceiverBody(actor, set, t, false); continue; }
             if(t >= SoloLength) continue;
             SoloBuildBody(actor, set, t);

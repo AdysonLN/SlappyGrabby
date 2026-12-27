@@ -804,7 +804,7 @@ public sealed partial class Plugin {
             var arm = Subtree(body, pose, upper);
             var before = new hkQsTransformf[arm.Length];
             for(var i = 0; i < arm.Length; i++) { var bone = BoneAt(pose, arm[i], hkaPose.PropagateOrNot.DontPropagate); if(bone != null) before[i] = *bone; }
-            ReachLimb(body, pose, $"j_ude_a_{s}", $"j_ude_b_{s}", $"j_te_{s}", want, wantTurn);
+            climaxes.ReachLimb(body, pose, $"j_ude_a_{s}", $"j_ude_b_{s}", $"j_te_{s}", want, wantTurn);
             // (the hands' own record of these bones kept true to what's drawn: a frozen pose is still put back right)
             for(var i = 0; i < arm.Length; i++) {
                 var bone = BoneAt(pose, arm[i], hkaPose.PropagateOrNot.DontPropagate);

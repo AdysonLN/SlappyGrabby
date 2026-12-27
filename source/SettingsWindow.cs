@@ -632,10 +632,10 @@ public sealed partial class Plugin {
 
         /// <summary>The heart's button: its buttons out (Cum, Clean up) - or away again. Lit while it's out.</summary>
         private bool HeartRound(string id, float size) {
-            var lit = plugin.HeartForced;
+            var lit = plugin.hearts.HeartForced;
             var pressed = RoundTile("heart" + id, FontAwesomeIcon.Heart, null, size, lit, DpsPink, DpsPinkLit);
             Tip(lit ? "The heart: away again (/slappy climax)" : "The heart, with its buttons - Cum, Clean up (/slappy climax)");
-            if(pressed) plugin.HeartToggle();
+            if(pressed) plugin.hearts.HeartToggle();
             return pressed;
         }
 
@@ -697,9 +697,9 @@ public sealed partial class Plugin {
             var top = rowAt.Y + (rowHeight - height) / 2;
             {
                 ImGui.SetCursorScreenPos(new Vector2(rowAt.X + ActionLead, top));
-                if(ActionTile("heartcompact", FontAwesomeIcon.Heart, null, new Vector2(height), plugin.HeartForced, DpsPink, DpsPinkLit))
-                    plugin.HeartToggle();
-                if(ImGui.IsItemHovered()) PluginTip.Action(plugin.HeartForced ? "Hide heart controls" : "Show heart controls");
+                if(ActionTile("heartcompact", FontAwesomeIcon.Heart, null, new Vector2(height), plugin.hearts.HeartForced, DpsPink, DpsPinkLit))
+                    plugin.hearts.HeartToggle();
+                if(ImGui.IsItemHovered()) PluginTip.Action(plugin.hearts.HeartForced ? "Hide heart controls" : "Show heart controls");
                 changed |= CompactRoleSwitch(new Vector2(rowAt.X + ActionLead + 38 * Scale, top), height, ref config.CompactBottom);
                 var bottom = config.CompactBottom;
                 var key = bottom ? "r" : "g";
@@ -816,7 +816,7 @@ public sealed partial class Plugin {
         /// <summary>(The climax heart) its popup, opened by a right-click: the heart's, Cum's or Aimed cum's keybind and command.</summary>
         internal void HeartBindPopup(string popup, int which) {
             if(!PluginTip.BeginPopup(popup)) return;
-            plugin.heartBindDrawnFrame = ImGui.GetFrameCount();
+            plugin.hearts.BindingDrawn();
             var config = plugin.config;
             var (name, command) = which switch { 20 => ("Cum", CommandTable.Text(Verb.Cum)), 21 => ("Aimed cum", CommandTable.Text(Verb.Aim)), _ => ("Climax", CommandTable.Text(Verb.Climax)) };
             ImGui.TextColored(Soft, name);
@@ -1401,7 +1401,7 @@ public sealed partial class Plugin {
                         // (the mouth, moved by its owner's settings: its speed - licking: nothing's in anything, no depth)
                         var moved = false; var licks = false;
                         if(plugin.scene.Mouths.Between(from, on) is { } oral) { moved = true; licks = oral.Lick; }
-                        if(!moved) licks = plugin.OralLicked(from, on, which);
+                        if(!moved) licks = plugin.climaxes.OralLicked(from, on, which);
                         var kind = licks ? DpsRates.RateLick : DpsRates.RateBob;
                         rows.Add((who, giving ? Amber : DpsPink, which, sw, licks ? "licking" : null, licks ? null : plugin.dpsCommands.DpsInsideNow(from, on, which) ?? 0f, () => plugin.dpsCommands.DpsEnd(f, o, w),
                             moved && plugin.dpsRates.RateSlides(on, kind) ? (on, kind) : null, licks ? "licking " : string.Empty));

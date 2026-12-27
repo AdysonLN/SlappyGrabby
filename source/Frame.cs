@@ -203,7 +203,7 @@ public sealed partial class Plugin {
                 new("trace: jiggle", () => headWatch.Trace("jiggle")),
                 // Finish this frame's body motion and shaft lift before sampling any
                 // attachments. Both hands see the same final pose, including pulses.
-                new("climax pose", () => { ApplyReceiverClimax(); LiftHeldShafts(); PoseClimaxShafts(); }),
+                new("climax pose", () => { climaxes.ApplyReceiverClimax(); LiftHeldShafts(); climaxes.PoseClimaxShafts(); }),
                 new("finger follow", ApplyFingerFollow),
                 new("stroke grips", FollowStrokeGrips),
                 new("leash: tied", TieLeashes),              // (last: the hands and collars as they've ended up)
@@ -225,7 +225,7 @@ public sealed partial class Plugin {
                 new("fluids: actors", jets.ApplyActorFluids),
                 new("fluids: others", jets.ApplyOthersFluids),
                 new("fluids: who to measure", jets.MeasureFluidSpots),
-                new("climax: shots", ApplyClimax),
+                new("climax: shots", climaxes.ApplyClimax),
                 new("flood", flood.ApplyFlood),
                 new("string drip", strings.ApplyStringDrip),
                 new("drool", drool.ApplyDrool),
@@ -234,7 +234,7 @@ public sealed partial class Plugin {
                 new("kept cum: bodies", keptFluid.ApplyKeptCum),
                 new("cum eyes", cumEyes.ApplyCumEyes),
                 new("climax capture", CaptureFrame),
-                new("sound demo: frame", SoundThrobs),
+                new("sound demo: frame", climaxes.SoundThrobs),
                 new("trace: climax", () => headWatch.Trace("climax")),
                 new("gpose export", GposeExportFrame),
                 new("snap watch", snapWatch.Check),
@@ -309,13 +309,13 @@ public sealed partial class Plugin {
                 new("dps rates", dpsRates.UpdateRates),
                 new("hand dps", UpdateHandDps),
                 new("gpose settings", UpdateGposeProfiles),
-                new("climax", UpdateClimax),
+                new("climax", hearts.UpdateClimax),
                 new("kept cum", keptOwners.UpdateKeptOwners),
                 new("timeline partner", UpdateTimelinePartner),
                 new("timeline sequence", UpdateSequence),
-                new("solo climax", UpdateSoloSeq),
+                new("solo climax", climaxes.UpdateSoloSeq),
                 new("dps speed", () => { if(dpsSpeeds.Update(config, SequencedActors(), seqSpeeds, dps.LostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
-                new("receiver shoot", UpdateReceiverShoot),
+                new("receiver shoot", climaxes.UpdateReceiverShoot),
                 new("carry", UpdateCarry),
                 new("tail drag", UpdateTailDrag),
                 new("kiss", () => kissControls.UpdateKiss(actorsShown)),
@@ -500,9 +500,9 @@ public sealed partial class Plugin {
 
     private void UpdateCommandKeys() {
         var pressed = keys.ReadCommands();
-        if(pressed.Climax) ClimaxCommand();
-        if(pressed.Cum) CumCommand();
-        if(pressed.CumAim) CumAimCommand();
+        if(pressed.Climax) hearts.ClimaxCommand();
+        if(pressed.Cum) hearts.CumCommand();
+        if(pressed.CumAim) hearts.CumAimCommand();
         if(pressed.Carry) carrying.CarryCommand();
         if(pressed.TailDrag) TailDragCommand();
         if(pressed.Leash) LeashCommand(null);
@@ -522,7 +522,7 @@ public sealed partial class Plugin {
         // works. The options window (/slappy settings) and the introduction show them too, without the main window up)
         // (nor with one set where there's no window: the phone bar's aim key, the climax heart's right-click popup)
         var setElsewhere = keys.Capturing == 18 ? phoneUp && !GameGui.GameUiHidden
-            : keys.Capturing is >= 19 and <= 21 && Dalamud.Bindings.ImGui.ImGui.GetFrameCount() - heartBindDrawnFrame <= 1;
+            : keys.Capturing is >= 19 and <= 21 && hearts.BindingOpen;
         if(keys.Capturing != 0 && !setElsewhere && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) keys.Cancel();
         UseMoreArmExamples(config.MoreArmExamples);
     }

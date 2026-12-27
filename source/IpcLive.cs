@@ -23,7 +23,7 @@ public sealed partial class Plugin {
         ipcGates.Add("Dps.Speed", () => Math.Clamp(DpsSpeedSet, 0f, 4f), 1f, anyThread: true);
         ipcGates.Add<float, bool>("Dps.SetSpeed", IpcDpsSetSpeed, false);
         // (asked again after a while: nothing till the next frame's worked it out)
-        ipcGates.Add("Heart.State", HeartAsk, 0, anyThread: true);
+        ipcGates.Add("Heart.State", hearts.HeartAsk, 0, anyThread: true);
         ipcGates.Add<int, bool>("Heart.Press", IpcHeartPress, false);
     }
 
@@ -105,9 +105,9 @@ public sealed partial class Plugin {
     /// <summary>The heart (0), its Cum (1), Clean up (2) or Push out (3) pressed - done as the next frame's drawn: who's in
     /// whom is looked at anew there, one of the last frame may be gone by now.</summary>
     private bool IpcHeartPress(int what) {
-        var can = HeartAsk();
+        var can = hearts.HeartAsk();
         if(what is < 0 or > 3 || (can & 1 << what) == 0) return false;
-        return HeartPress(what);
+        return hearts.HeartPress(what);
     }
 
     /// <summary>(Every frame) the first of those you're asked about - nothing else being asked.</summary>

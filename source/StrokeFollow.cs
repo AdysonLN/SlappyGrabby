@@ -78,7 +78,7 @@ public sealed partial class Plugin {
             var fit = new StrokeLift();
             foreach(var grip in strokeLinks) {
                 if(grip.Holder != actor || grip.Shaft != actor || grip.Chain != link.Chain) continue;
-                if(!Read(pose, BoneIndex(body, pose, ReceiverLimbs[grip.Side].End), out var wrist, out var handTurn) ||
+                if(!Read(pose, BoneIndex(body, pose, Climaxes.Limb(grip.Side).End), out var wrist, out var handTurn) ||
                    !StrokeShaftNow(actor, grip.Chain, grip.T, out var point, out var direction, out _)) continue;
                 var carried = grip.CarriedPoint(root + Vector3.Transform(wrist * scale, turn), turn * handTurn);
                 var radius = Vector3.Transform(point - root, back) / scale - start;
@@ -111,7 +111,7 @@ public sealed partial class Plugin {
             if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var root, out var turn, out var scale) ||
                !StrokeShaftNow(link.Shaft, link.Chain, link.T, out var point, out var dir, out _)) continue;
             var body = HandBody(actor);
-            var limb = ReceiverLimbs[link.Side];
+            var limb = Climaxes.Limb(link.Side);
             if(!Read(pose, BoneIndex(body, pose, limb.End), out var wrist, out var current)) continue;
             var (wanted, rotation) = link.WristTarget(point, dir);
             var back = Quaternion.Inverse(turn);
@@ -120,7 +120,7 @@ public sealed partial class Plugin {
             var off = Vector3.DistanceSquared(wrist, target);
             if(!float.IsFinite(off) || off > .45f * .45f || !float.IsFinite(targetTurn.W)) continue;
             if(off < 1e-8f && MathF.Abs(Quaternion.Dot(current, targetTurn)) > .999999f) continue;
-            ReachLimb(body, pose, limb.Upper, limb.Lower, limb.End,
+            climaxes.ReachLimb(body, pose, limb.Upper, limb.Lower, limb.End,
                 Vector3.Lerp(wrist, target, link.Weight), Quaternion.Slerp(current, targetTurn, link.Weight),
                 new Vector3(link.Side == 0 ? 1f : -1f, -.4f, -.35f));
             // Customize+ compares the drawn wrist with the solver's requested

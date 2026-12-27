@@ -177,7 +177,7 @@ public sealed partial class Plugin {
                 // (the DPS window and the heart: as they were going in, when you come out - up before: still up; brought
                 // up in here: away again)
                 gposeOpenedDps = !dpsWindow.IsOpen;
-                gposeHeartWas = HeartForced;
+                gposeHeartWas = hearts.HeartForced;
                 if(config.GposeAutoOpen) dpsWindow.IsOpen = true;
                 gposeDrawerOpen = true;
                 actorDrawerOpen = true;   // (...and the actors' panel)
@@ -187,7 +187,7 @@ public sealed partial class Plugin {
             } else {
                 if(gposeOpenedDps) dpsWindow.IsOpen = false;   // (up only for GPose: away with it)
                 gposeOpenedDps = false;
-                HeartForce(gposeHeartWas);
+                hearts.HeartForce(gposeHeartWas);
                 carrying.ClearScene();
                 holdPoses.ClearScene();
                 gposeWindow.IsOpen = false; GposeClear(); handLock = gposeLockWas; GposeGiveHandsBack(); GposeSceneLeave();

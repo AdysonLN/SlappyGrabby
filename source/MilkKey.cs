@@ -84,7 +84,7 @@ public sealed partial class Plugin {
     /// <summary>(The bone update, before the liquids) the breasts milked by hand right now: yours - by your own hands or a
     /// pair's - and your actors' by yours; each only if its owner has milk on.</summary>
     private void ApplyMilkHands() {
-        if(!config.Enabled || !CumOn) return;
+        if(!config.Enabled || !mainConfig.CumOn) return;
         var me = SelfActor()?.Address ?? 0;
         foreach(var (on, sides) in milkHands) {
             if(on == 0 || !ObjectAlive(on)) continue;

@@ -422,7 +422,7 @@ public sealed partial class Plugin {
             var titsNow = titsBusy || TakingIn(DpsTits);
             var mouthNow = TakingIn(2) || plugin.dps.GivingIn(2) || plugin.oral.LickingNow();
             var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
-            if(DpsSection(config, 17, "Sounds###dpssounds", anyNow || plugin.ClimaxOn || plugin.SequenceOn, isNew: true)) {
+            if(DpsSection(config, 17, "Sounds###dpssounds", anyNow || plugin.climaxes.ClimaxOn || plugin.SequenceOn, isNew: true)) {
                 ImGui.Indent();
                 changed |= DpsSoundsBody(config);
                 ImGui.Unindent();
@@ -621,7 +621,7 @@ public sealed partial class Plugin {
                 changed |= KnotRows.DrawKnot(config);
                 ImGui.Unindent();
             }
-            if(DpsSection(config, 14, "Climax###dpsclimax", plugin.ClimaxOn, isNew: true)) {
+            if(DpsSection(config, 14, "Climax###dpsclimax", plugin.climaxes.ClimaxOn, isNew: true)) {
                 ImGui.Indent();
                 changed |= UiToggle("Enable Climax UI##climaxui", ref config.ClimaxUi);
                 if(ImGui.IsItemHovered()) PluginTip.Show("Heart button", "Cum, settings, clean up and push out.", ("Adjust DPS speed", "Wheel"));
@@ -679,12 +679,12 @@ public sealed partial class Plugin {
                 plugin.fluidPick.DrawFluidSpots(config);
                 ImGui.Unindent();
             }
-            if(DpsSection(config, 12, "Cum###dpscum", plugin.drips.DripTestBusy || plugin.ClimaxOn || takingLow || givingLow || givingHand || plugin.dps.GivingIn(2) || titsBusy)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
+            if(DpsSection(config, 12, "Cum###dpscum", plugin.drips.DripTestBusy || plugin.climaxes.ClimaxOn || takingLow || givingLow || givingHand || plugin.dps.GivingIn(2) || titsBusy)) {   // (lit: your holes used, yours stroked or sucked - not while you stroke or suck someone)
                 ImGui.Indent();
                 changed |= CumSettings(config);
                 ImGui.Unindent();
             }
-            if(DpsSection(config, 13, "Penis###dpspenis", plugin.ClimaxOn)) {
+            if(DpsSection(config, 13, "Penis###dpspenis", plugin.climaxes.ClimaxOn)) {
                 ImGui.Indent();
                 changed |= PenisSettings(config);
                 ImGui.Unindent();
@@ -1175,10 +1175,10 @@ public sealed partial class Plugin {
                 var rightEdge = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
                 if(rightEdge - side > back.X + 330 * Scale) {
                     ImGui.SetCursorPos(new Vector2(rightEdge - side, back.Y));
-                    var up = plugin.HeartForced;
+                    var up = plugin.hearts.HeartForced;
                     var pressed = Look.ActionButton("##dpsposeheart", Dalamud.Interface.FontAwesomeIcon.Heart,
                         null, new Vector2(side), up, Look.Coral, PanelSelection);
-                    if(pressed) plugin.HeartToggle();
+                    if(pressed) plugin.hearts.HeartToggle();
                     if(ImGui.IsItemHovered()) PluginTip.Text(up ? "Put the climax heart away" : "Bring up the climax heart");
                     ImGui.SetCursorPos(back);
                 }
@@ -1321,7 +1321,7 @@ public sealed partial class Plugin {
             var titsNow = titsBusy || TakingIn(DpsTits);
             var mouthNow = TakingIn(2) || plugin.dps.GivingIn(2) || plugin.oral.LickingNow();
             var anyNow = takingLow || givingLow || handNow || titsNow || mouthNow;
-            changed |= plugin.soundRows.Own(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn || plugin.SoloSeqOn, plugin.FingeringAnyNow());
+            changed |= plugin.soundRows.Own(config, Scale, handNow, titsNow, takingLow || givingLow, plugin.climaxes.ClimaxOn || plugin.SequenceOn, plugin.SequenceOn || plugin.climaxes.SoloSeqOn, plugin.FingeringAnyNow());
             // (the impacts, moans and mouth sounds: each its own dropdown in here)
             if(LitTreeNode("Plap impact sounds##sndimpacts", takingLow || givingLow)) {
             const string offReceiver = "Impacts sound off the one being entered - their sound, as loud as they set it.\nThe mouth has none.";

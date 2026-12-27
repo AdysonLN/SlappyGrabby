@@ -36,7 +36,7 @@ public sealed partial class Plugin {
         ipcGates.Add<int, string>("Gpose.Actor.State", IpcActorState, string.Empty);
         ipcGates.Add<int, float, bool>("Gpose.Actor.SetCrouch", IpcActorCrouch, false);
         ipcGates.Add<int, bool>("Gpose.Actor.Climax", IpcActorClimax, false);
-        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => IpcActorToChange(index) is var actor and not 0 && drips.GposeActorFilled(actor) && GposeActorPushOut(actor), false);
+        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => IpcActorToChange(index) is var actor and not 0 && drips.GposeActorFilled(actor) && hearts.GposeActorPushOut(actor), false);
         ipcGates.Add<int, bool>("Gpose.Actor.CleanUp", index => {
             if(IpcActorToChange(index) is not (var actor and not 0)) return false;
             keptFluid.AskClean(actor);
@@ -291,7 +291,7 @@ public sealed partial class Plugin {
         return IpcJson(w => {
             w.WriteStartObject();
             w.WriteBoolean("offered", offered);
-            w.WriteBoolean("hasPenis", offered && GposeActorHasPenis(actor));
+            w.WriteBoolean("hasPenis", offered && climaxes.GposeActorHasPenis(actor));
             // (every spot's somewhere, as it comes: these are the ones set up on this body)
             w.WriteStartArray("holes");
             if(offered) for(var i = 0; i < 3; i++) if(IpcHoleSetUp(holeSpots.For(actor, i), i)) w.WriteStringValue(DpsNames[i]);
@@ -318,15 +318,15 @@ public sealed partial class Plugin {
         if(actor == 0) return false;
         var me = SelfActor()?.Address ?? 0;
         var now = clock.Elapsed.TotalSeconds;
-        if(actor == me && (ClimaxOn || SoloSeqOn)) return false;
-        HeartCumFor(actor, me, now);
+        if(actor == me && (climaxes.ClimaxOn || climaxes.SoloSeqOn)) return false;
+        climaxes.HeartCumFor(actor, me, now);
         return true;
     }
 
     /// <summary>As the big heart in a DPS: everyone posed in one comes together.</summary>
     private bool IpcGroupClimax() {
         if(!IpcGposeReady || SelfActor() == null || SelfLalafell || SequenceOn || dpsSpeeds.Group().Count == 0) return false;
-        HeartClimax(true, clock.Elapsed.TotalSeconds);
+        hearts.HeartClimax(true, clock.Elapsed.TotalSeconds);
         return SequenceOn;
     }
 

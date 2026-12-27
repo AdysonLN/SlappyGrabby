@@ -291,6 +291,7 @@
   Carrying
   CarryPoser
   CleanOf
+  Climaxes
   Companions
   Contact
   CopyLooks
@@ -372,6 +373,7 @@
   FloorWords
   FluidLooks
   FluidPick
+  FluidTypes
   FxKey
   GhostRun
   GlassIce
@@ -398,6 +400,7 @@
   HandWay
   HandWayChoice
   HeadWatch
+  HeartArt
   HeldFaces
   HeldPart
   HeldPlayers
@@ -591,6 +594,7 @@
   ShaftAfter
   ShaftGrip
   ShaftNotes
+  ShaftOpening
   Shafts
   ShaftTips
   SharedClimax
@@ -684,9 +688,7 @@
   ArmAnswers.cs
   Balloon.cs
   CharacterSigns.cs
-  Climax.cs
   ClimaxCapture.cs
-  ClimaxHeart.cs
   Doings.cs
   DpsRestHands.cs
   ElbowHandle.cs
@@ -699,7 +701,6 @@
   FreeElbow.cs
   GPose.cs
   GposeActions.cs
-  GposeHeart.cs
   GposeScene.cs
   GposeStance.cs
   GrabTits.cs
@@ -746,7 +747,6 @@
   PropBubble.cs
   PropDoings.cs
   PropsMade.cs
-  ReceiverClimax.cs
   RemoteToy.cs
   RpAtTheBar.cs
   RpBaking.cs
@@ -780,7 +780,6 @@
   SlapBack.cs
   SlapSwing.cs
   SocialSigns.cs
-  SoloClimax.cs
   StrokeFollow.cs
   SurfaceHands.cs
   TailDrag.cs
@@ -797,6 +796,7 @@
   CageWindow
   CharacterListWindow
   CharacterStatus
+  ClimaxHearts
   CommandTable
   CommandWords
   Consents

@@ -37,9 +37,9 @@ public sealed partial class Plugin {
                 case Verb.Debug: DebugCommand(); return;
                 case Verb.Mark: MarkCommand(); return;
                 case Verb.Enable: EnabledCommand(arg); return;
-                case Verb.Heart: HeartToggle(); return;
-                case Verb.Climax: ClimaxCommand(); return;
-                case Verb.Aim: CumAimCommand(); return;
+                case Verb.Heart: hearts.HeartToggle(); return;
+                case Verb.Climax: hearts.ClimaxCommand(); return;
+                case Verb.Aim: hearts.CumAimCommand(); return;
                 case Verb.Group: cumGroup.Toggle(); return;
                 case Verb.ClearGroup: cumGroup.Clear(); return;
                 case Verb.Cum: CumNowCommand(); return;
@@ -146,8 +146,8 @@ public sealed partial class Plugin {
     private void CumNowCommand() {
         // (the heart's Cum button)
         if(SelfActor() is null) Chat.Print("[Slappy & Grabby] not in the world right now");
-        else if(ClimaxOn) Chat.Print("[Slappy & Grabby] already coming");
-        else CumCommand();
+        else if(climaxes.ClimaxOn) Chat.Print("[Slappy & Grabby] already coming");
+        else hearts.CumCommand();
     }
 
     private void TestGapeCommand(string arg) {
@@ -161,21 +161,21 @@ public sealed partial class Plugin {
         else if(!config.BellyFills) Chat.Print("[Slappy & Grabby] \"Belly fills up\" is off (DPS window, Anus)");
         else {
             bellies.BellyFillAdd(config); bellies.BellyFillAdd(config); bellies.BellyFillAdd(config);   // (full)
-            SetHoleFilled(1, true);   // (the heart's Push out)
+            climaxes.SetHoleFilled(1, true);   // (the heart's Push out)
             Chat.Print("[Slappy & Grabby] your belly's full - /slappy test pushout (or the heart's Push out) lets it out");
         }
     }
 
     private void PushOutCommand() {
         if(!flood.FloodStart(1)) Chat.Print("[Slappy & Grabby] can't push out now - is your anus set up (Configure Holes)?");
-        else SetHoleFilled(1, false);
+        else climaxes.SetHoleFilled(1, false);
     }
 
     private void ClimaxTestCommand() {
-        if(!ReceiverClimaxStart()) Chat.Print("[Slappy & Grabby] can't now");
+        if(!climaxes.ReceiverClimaxStart()) Chat.Print("[Slappy & Grabby] can't now");
         else {
             CaptureStart(ReceiverBuild + ReceiverPeak + ReceiverAfter + 1);
-            ShootAtPeak();
+            climaxes.ShootAtPeak();
         }
     }
 

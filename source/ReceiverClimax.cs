@@ -9,19 +9,19 @@ namespace GrabbySlappy;
 // a fine shake all through it - both holes clenching and letting go with each wave, moans and the face's reaction with
 // them; the waves weaker and further apart, then it trembles out. Pairs see it: each one's is run on the others' screens
 // from when it started (SoloClimax.cs runs everyone else's).
-public sealed partial class Plugin {
+internal sealed partial class Climaxes {
     private double receiverClimaxAt = -100;
     private volatile bool receiverClimaxAsked;
     private readonly HashSet<int> receiverTouched = new();
 
     private double receiverShootAt;   // (/slappy climax test with a penis: when it shoots - as the waves begin)
 
-    private void ShootAtPeak() {
+    internal void ShootAtPeak() {
         if(penisModes.MeHasPenis) receiverShootAt = clock.Elapsed.TotalSeconds + ReceiverBuild;
     }
 
     /// <summary>(Every frame, UI) the shots started when they're due.</summary>
-    private void UpdateReceiverShoot() {
+    internal void UpdateReceiverShoot() {
         if(receiverShootAt > 0 && clock.Elapsed.TotalSeconds >= receiverShootAt) { receiverShootAt = 0; ClimaxStart(); }
     }
 
@@ -47,9 +47,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>Pose the body before the final hand and effect attachments.</summary>
-    private unsafe void ApplyReceiverClimax() {
+    internal unsafe void ApplyReceiverClimax() {
         var now = clock.Elapsed.TotalSeconds;
-        ClearCaptureTargets();
+        others.ClearCaptureTargets();
         climaxMoved.Clear();
         if(receiverClimaxAsked) { receiverClimaxAsked = false; receiverClimaxAt = now; }
         // (fingering yourself, the heart pressed: the build-up's own moving first - SoloClimax.cs; pairs' too)
@@ -57,7 +57,7 @@ public sealed partial class Plugin {
         var t = now - receiverClimaxAt;
         if(t > ReceiverBuild + ReceiverPeak + ReceiverAfter || t < 0) return;
         if(!config.Enabled || SelfLalafell || SelfActor() is not { } self) return;
-        ReceiverBody(self.Address, hands, t, true);
+        ReceiverBody(self.Address, holds.ActingNow.Hands, t, true);
     }
 
     /// <summary>The climax on one body, <paramref name="t"/> seconds into it - yours (<paramref name="mine"/>), or
@@ -104,7 +104,7 @@ public sealed partial class Plugin {
         foreach(var (upper, lower, end, side) in ReceiverLimbs) {
             if(side >= 0 && handSet != null && handSet[side] != null) continue;   // (a hand that's holding something: left to that)
             var e = BoneIndex(body, pose, end);
-            if(e >= 0 && Read(pose, e, out var endAt, out var endTurn)) { hold.Add((upper, lower, end, endAt, endTurn)); if(mine) CaptureThis(end, endAt); }
+            if(e >= 0 && Read(pose, e, out var endAt, out var endTurn)) { hold.Add((upper, lower, end, endAt, endTurn)); if(mine) others.CaptureThis(end, endAt); }
         }
         var kao = BoneIndex(body, pose, "j_kao");
         Vector3 headWas = default;
@@ -160,6 +160,7 @@ public sealed partial class Plugin {
     }
 
     // (arms: upper, lower, hand - and which hand it is; legs: thigh, knee, foot)
+    internal static (string Upper, string Lower, string End, int Side) Limb(int side) => ReceiverLimbs[side];
     private static readonly (string Upper, string Lower, string End, int Side)[] ReceiverLimbs = {
         ("j_ude_a_l", "j_ude_b_l", "j_te_l", 0), ("j_ude_a_r", "j_ude_b_r", "j_te_r", 1),
         ("j_asi_a_l", "j_asi_b_l", "j_asi_d_l", -1), ("j_asi_a_r", "j_asi_b_r", "j_asi_d_r", -1),
@@ -172,7 +173,7 @@ public sealed partial class Plugin {
 
     /// <summary>A limb bent to reach back to where its end was (and turned as it was): the middle joint bent to the
     /// length that's needed, in the plane it already bends in, then the whole limb swung onto it - an IK on the hand / foot.</summary>
-    private unsafe void ReachLimb(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, string upperName, string lowerName, string endName, Vector3 target, Quaternion endTurn, Vector3 bendHint = default) {
+    internal unsafe void ReachLimb(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, string upperName, string lowerName, string endName, Vector3 target, Quaternion endTurn, Vector3 bendHint = default) {
         int a = BoneIndex(body, pose, upperName), b = BoneIndex(body, pose, lowerName), c = BoneIndex(body, pose, endName);
         if(a < 0 || b < 0 || c < 0) return;
         if(!Read(pose, a, out var pa, out _) || !Read(pose, b, out var pb, out _) || !Read(pose, c, out var pc, out _)) return;

@@ -31,6 +31,13 @@ public sealed partial class Plugin {
         new() { Name = "Back at it", Length = 3, From = 0.75f, To = 1.0f, Mood = 0.4f, Moans = 1f },
     };
 
+    /// <summary>The climax's build-up: how long till you come.</summary>
+    internal static double SequenceBuild() {
+        double build = 0;
+        foreach(var part in TestSequence) { if(part.Mode == 2) break; build += part.Length; }
+        return build;
+    }
+
     private double seqAt = -1;
     private float seqBase = 1f;   // (the DPS speed it started from - already going fast, it comes on fast)
     private int seqPart = -1;
@@ -183,7 +190,7 @@ public sealed partial class Plugin {
                     seqGivers.Clear();
                     seqTakers.Clear();
                     foreach(var (from, on, which, _) in scene.Dps) {
-                        var reversed = OralLicked(from, on, which) || HandFingers(from, on, which);
+                        var reversed = climaxes.OralLicked(from, on, which) || HandFingers(from, on, which);
                         var (giver, taker) = reversed ? (on, from) : (from, on);
                         if(group.Contains(giver)) seqGivers.Add(giver);
                         if(group.Contains(taker)) seqTakers.Add(taker);
@@ -242,7 +249,7 @@ public sealed partial class Plugin {
                 // the push, the clench and the recoil are one moment, not two timers fighting; shallower as it goes on)
                 var left = MathF.Max(0f, (float)p.Length - (float)needs);
                 var fade = 1f - 0.6f * Math.Clamp(since / MathF.Max(left, 0.1f), 0f, 1f);
-                var rt = clock.Elapsed.TotalSeconds - receiverClimaxAt;
+                var rt = climaxes.SinceReceiver(clock.Elapsed.TotalSeconds);
                 float home;
                 if(rt > ReceiverBuild && rt < ReceiverBuild + ReceiverPeak + ReceiverAfter) home = MathF.Min(1f, ReceiverWave(rt - ReceiverBuild) * 1.3f);
                 else home = 0.5f + 0.5f * MathF.Cos(MathF.PI * 2f * since / 1.3f);
@@ -269,20 +276,20 @@ public sealed partial class Plugin {
         var me = SelfActor()?.Address ?? 0;
         var giving = false; var givingInHole = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
-            if(OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
+            if(climaxes.OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
             if(from == me) { giving = true; if(!DpsLink.Hand(which) && which != DpsTits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
             if(on == me && !DpsLink.Hand(which) && which != DpsTits) taking = true;
         }
         // (yours in a hole: it throbs, and it stays in there - nothing shot out; in a hand: it shoots; taking
         // it with one of your own: you shoot, from the moment you come)
-        if(giving && PenisZone >= 0) ClimaxStart(inside: givingInHole);
-        if(taking || FingeredNow(me)) ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
-        if(taking && !giving && penisModes.MeHasPenis) ClimaxStart();
+        if(giving && PenisZone >= 0) climaxes.ClimaxStart(inside: givingInHole);
+        if(taking || climaxes.FingeredNow(me)) climaxes.ReceiverClimaxStart();   // (fingered: your body comes - nothing shot)
+        if(taking && !giving && penisModes.MeHasPenis) climaxes.ClimaxStart();
         if(!Client.IsGPosing) {
             // (your hand, mouth or breasts on them - nothing of yours in it: your heart's still yours - as its Cum, SoloClimax)
-            if(!taking && !FingeredNow(me) && scene.Dps.Has(me)) {
-                if(!penisModes.MeHasPenis) ReceiverClimaxStart();
-                else if(!giving) ClimaxStart();
+            if(!taking && !climaxes.FingeredNow(me) && scene.Dps.Has(me)) {
+                if(!penisModes.MeHasPenis) climaxes.ReceiverClimaxStart();
+                else if(!giving) climaxes.ClimaxStart();
             }
             return;
         }
@@ -294,11 +301,11 @@ public sealed partial class Plugin {
             var cameHere = new HashSet<nint>();
             foreach(var (from, on, which, _) in scene.Dps) {
                 if(!LocalOne(from) || (on != me && !LocalOne(on)) || !cameHere.Add(from)) continue;
-                if(OralLicked(from, on, which) || HandFingers(from, on, which)) OtherReceiverStart(from);
-                if(!OralLicked(from, on, which) && Fingered(from) != true) OtherClimaxStart(from, !DpsLink.Hand(which) && which != DpsTits);
+                if(climaxes.OralLicked(from, on, which) || HandFingers(from, on, which)) climaxes.OtherReceiverStart(from);
+                if(!climaxes.OralLicked(from, on, which) && Fingered(from) != true) climaxes.OtherClimaxStart(from, !DpsLink.Hand(which) && which != DpsTits);
             }
         }
-        GposeGroupClimax(me);   // (GPose: the posed actors come too)
+        climaxes.GposeGroupClimax(me);   // (GPose: the posed actors come too)
     }
 
     /// <summary>The faces going with it: how far gone - and, coming, a face on

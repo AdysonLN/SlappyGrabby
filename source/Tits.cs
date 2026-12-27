@@ -436,11 +436,7 @@ public sealed partial class Plugin {
     private bool titsComeFiring;
 
     /// <summary>Whether this one's coming now (yours; anyone else's as shown here) - a little past the last shot.</summary>
-    private bool TitsComingFor(nint from, double now) {
-        if(from == (SelfActor()?.Address ?? 0)) return now - climaxAt < ClimaxLength + 0.5;
-        foreach(var o in otherClimaxes) if(o.Actor == from && now - o.At < ClimaxLength + 0.5) return true;
-        return false;
-    }
+    private bool TitsComingFor(nint from, double now) => climaxes.ShaftOf(from) is { } shot && now - shot.At < ClimaxLength + 0.5;
 
     /// <summary>(The Cum button, UI) this one's between someone's breasts: not yet - the breasts go quicker first, then it
     /// comes (<paramref name="fire"/> called then). False: not between any - now, as ever.</summary>

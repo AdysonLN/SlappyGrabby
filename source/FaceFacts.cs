@@ -101,7 +101,7 @@ public sealed partial class Plugin {
         // (the test prop in one of your spots: your face as for a pair's)
         if(testToy.Working is >= 0 and <= 2 and var propSpot && SelfActor() is { } propOn) Role(propOn.Address, false, propSpot == 2);
         foreach(var (toyOn, toySpot) in toyPosing.Taken()) Role(toyOn, false, toySpot == 2);
-        FaceClimaxes(facts);
+        climaxes.FaceClimaxes(facts);
         foreach(var (owner, activity) in voices.Activity) {
             ref var f = ref CollectionsMarshal.GetValueRefOrNullRef(facts, owner);
             if(!System.Runtime.CompilerServices.Unsafe.IsNullRef(ref f)) (f.StrokeRate, f.VoiceEnergy) = activity;
@@ -112,26 +112,6 @@ public sealed partial class Plugin {
             ref var f = ref FactsOf(facts, who);
             if(giver) f.Giving = true; else f.Taking = true;
             f.Mouth |= mouth;
-        }
-    }
-
-    // Use the existing body clocks even for a standalone climax, and keep a pair's
-    // timing separate from ours. An existing interaction still owns the role and mouth.
-    private void FaceClimaxes(Dictionary<nint, FaceFacts> facts) {
-        var now = clock.Elapsed.TotalSeconds;
-        if((now - receiverClimaxAt < ReceiverLength || now - climaxAt < ClimaxLength) && SelfActor() is { } self) {
-            Note(self.Address, receiverClimaxAt, false);
-            Note(self.Address, climaxAt, true);
-        }
-        foreach(var other in otherClimaxes) Note(other.Actor, other.At, true);
-        if(!soloRuns.IsEmpty) foreach(var (actor, run) in soloRuns) Note(actor, run.At + (run.SpasmOnly ? 0 : SoloBuild), false);
-
-        void Note(nint actor, double start, bool giver) {
-            if(actor == 0 || start > now || now - start > (giver ? ClimaxLength : ReceiverBuild + ReceiverPeak)) return;
-            if(!facts.ContainsKey(actor) && (!ObjectAlive(actor) || DrawnLalafell(actor))) return;
-            ref var f = ref FactsOf(facts, actor);
-            if(!f.InDps) (f.Giving, f.Taking) = (giver, !giver);
-            if(giver) f.GiverAt = start; else f.ReceiverAt = start;
         }
     }
 
