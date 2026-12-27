@@ -586,7 +586,7 @@ internal sealed partial class SkinLanding {
     /// balls) only on that part - the skin round it is still all of it, whatever kind.
     /// <paramref name="slid"/>: the butt's wheel slid the hand's landing (on this surface) along the skin to
     /// <paramref name="spot"/> - it lands on the surface nearest there, of the skin round that landing (before thinning)
-    /// only, so never onto another layer; false: none there (that landing stays).
+    /// only, so never onto another piece (a lining it's joined to: it may); false: none there (that landing stays).
     /// </summary>
     internal unsafe bool AnchorSurface(HandHold hold, SkinCloud cloud, SurfaceMesh mesh, ZoneKind kind, Vector3 spot, Vector3 shoulder, bool slid = false) {
         if(slid && (hold.Spot.SurfMesh != mesh || hold.Spot.SurfCloud != cloud)) return false;
@@ -623,8 +623,9 @@ internal sealed partial class SkinLanding {
             how = "the surface nearest";
         }
         if(!SurfaceSpotNow(body, pose, cloud, mesh, tri, bary, 1, out var at, out var outward)) return false;
-        // (slid: still on the piece it was on - facing as it did there)
-        var sign = slid ? hold.Spot.SurfSign : mesh.LandingSign(tri, side, outward, shoulder - at);
+        // (slid too: still on the piece it was on, but shorts are one piece with their lining, reached round a hem - on that
+        // the side it had is the inside. Where it can't be told: as it was)
+        var sign = mesh.LandingSign(tri, slid ? hold.Spot.SurfSign : side, outward, shoulder - at);
         var flood = scratch.Flood;
         int flooded;
         using(perf.Time("landing: flood")) {
