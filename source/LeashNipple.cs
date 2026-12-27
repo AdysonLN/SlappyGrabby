@@ -108,9 +108,7 @@ internal sealed partial class LeashMouse {
             if(nippleDragging == hit.Line) Leashes.PlaceClamps(hit.Line, rest);   // (dragged: the clamps follow the dot)
         } else if(pressed) {
             // carried: this spot - and clipped on there (the hand reaching to their chest)
-            leashes.PickClamps((hit.Actor, rest));
-            leashReach.StartLeashReach(hit.Actor);
-            if(leashes.Reaching != hit.Actor) leashes.PickClamps(null);   // (too far after all)
+            leashReach.StartLeashReach(hit.Actor, new(Nipple: rest));
             return true;
         }
         // the dots: under the mouse, and its mirror
@@ -126,10 +124,4 @@ internal sealed partial class LeashMouse {
     }
 
     private bool nippleWheelHover;   // (this frame: Ctrl over the breasts of one on your nipple chain - the wheel's theirs)
-}
-
-internal sealed partial class Leashes {
-    /// <summary>Carrying a nipple chain: the spot picked for its clamps on whoever it's being clipped on (null: the tips).</summary>
-    private (nint Actor, Vector3 Spot)? nipplePicked;
-    internal void PickClamps((nint Actor, Vector3 Spot)? spot) => nipplePicked = spot;
 }

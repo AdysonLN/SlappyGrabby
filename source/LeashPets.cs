@@ -11,11 +11,6 @@ namespace GrabbySlappy;
 // clipped on there (hold and drag on it after to move it). The spot is a point of the minion's own model, so it moves
 // with whatever bone moves that part of it. The minion isn't walked about - it goes where it goes (yours follows you).
 // (Their models aren't people's: read on their own - CreatureSkins.cs.)
-internal sealed partial class Leashes {
-    private (nint Actor, Vector3 Spot)? minionPicked;   // (carrying a leash: the spot picked on the minion it's being clipped on)
-    internal void PickMinion((nint Actor, Vector3 Spot)? spot) => minionPicked = spot;
-}
-
 internal sealed partial class LeashMouse {
     private LeashLine? minionDragging;
     private bool minionMouseWas;
@@ -76,9 +71,7 @@ internal sealed partial class LeashMouse {
             if(pressed) minionDragging = hit.Line;
             if(minionDragging == hit.Line) Leashes.PlaceMinionClip(hit.Line, spot);
         } else if(pressed) {
-            leashes.PickMinion((hit.Actor, spot));
-            leashReach.StartLeashReach(hit.Actor);
-            if(leashes.Reaching != hit.Actor) leashes.PickMinion(null);
+            leashReach.StartLeashReach(hit.Actor, new(Minion: spot));
             return true;
         }
         if(GameGui.WorldToScreen(hit.World, out var dot)) {

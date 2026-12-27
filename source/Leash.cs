@@ -557,7 +557,7 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
     private bool leashCarry;                          // a free leash in your hands (to clip on someone)
     private string leashCarrySkin = LeashSkinClassic; // (...its skin)
     private bool leashCarryBalloon;   // (the leash in your hand is a balloon's string: whoever it's clipped on floats)
-    private nint leashReachTo;                        // clipping it on: the clip hand reaching to their throat
+    private (nint Actor, ClipSpot Spot) reaching;      // the spot is only for this reach, even on the same actor
     private float leashReachT;                        // (0 .. 1: how far the reach has got)
     private bool leashReachClipped;                   // (there - clipped on; the arm eases back from it)
     private const float LeashReachTime = 1.0f;       // (the click's last snap: 1 s into it - when it's clipped on)
@@ -571,21 +571,21 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
     internal bool Carrying => leashCarry;
     internal string CarrySkin => leashCarrySkin;
     internal bool CarryBalloon => leashCarryBalloon;
-    internal nint Reaching => leashReachTo;
+    internal nint Reaching => reaching.Actor;
     internal bool ReachClipped => leashReachClipped;
     internal float ReachProgress => leashReachT;
 
-    internal void BeginReach(nint who) {
-        leashReachTo = who;
+    internal void BeginReach(nint who, ClipSpot spot) {
+        reaching = (who, spot);
         leashReachT = 0;
         leashReachClipped = false;
     }
 
     internal void CancelReach(nint who) {
-        if(leashReachTo == who && !leashReachClipped) leashReachTo = 0;
+        if(Reaching == who && !leashReachClipped) EndReach();
     }
 
-    internal void EndReach() => leashReachTo = 0;
+    internal void EndReach() => reaching = default;
 
     internal bool AdvanceReach(float dt) {
         leashReachT += dt / LeashReachTime;
@@ -611,7 +611,8 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
         HideMyLeashNow();   // (gone first - then the hands let go)
         leashCarry = false;
         // From settings the next reach update turns them back.
-        if(endReach) leashReachTo = 0;
+        if(endReach) EndReach();
+        else reaching.Spot = default;
     }
 
     // Let go of everything: clipped on someone - back in your hands. Only carried - put away.
@@ -621,7 +622,7 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
             leashLines.Clear();
             leashCarry = true;
         } else if(leashCarry) { PutAway(); return; }
-        leashReachTo = 0;
+        EndReach();
     }
 
     /// <summary>This one's leash unclipped (back in your hands as the free one).</summary>
@@ -675,7 +676,7 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
         return right <= left ? 1 : 0;
     }
 
-    private readonly record struct ClipSpot(bool Crotch, Vector3? Minion, Vector3? Nipple);
+    internal readonly record struct ClipSpot(bool Crotch = false, Vector3? Minion = null, Vector3? Nipple = null);
 
     internal unsafe LeashLine Clip(nint actor, int side, string look, bool balloon, Action ClosePicker) {
         var spot = TakePickedSpot(actor);
@@ -1083,7 +1084,7 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
     LeashPoints leashPoints, LeashArms leashArms, Action<nint> AttachLeash) {
 
     /// <summary>Clipping the carried leash on someone: the clip hand reaches to their throat first, then it's on.</summary>
-    internal void StartLeashReach(nint who) {
+    internal void StartLeashReach(nint who, Leashes.ClipSpot spot = default) {
         if(!ObjectAlive(who) || (leashes.Reaching != 0 && !leashes.ReachClipped)) return;
         if(!leashes.CarryBalloon && DrawnLalafell(who)) return;   // (AttachLeash wouldn't clip it on)
         // (only someone right by you - within arm's reach, near enough)
@@ -1094,7 +1095,7 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
             }
             return;
         }
-        leashes.BeginReach(who);
+        leashes.BeginReach(who, spot);
         // (and they're your target - if they weren't)
         if(Targets.Target?.Address != who)
             foreach(var obj in Objects) if(obj.Address == who) { Targets.Target = obj; break; }
@@ -1245,11 +1246,10 @@ internal sealed partial class LeashMouse {
         // (clicked on them, not on a spot: a nipple chain's clamps on the tips - but not while already reaching: the
         // button still down from picking the spot read as a new click here, and lost the spot)
         if(leashes.Reaching != 0 && !leashes.ReachClipped) return true;
-        leashes.PickClamps(null);
         // (a throat leash clicked on their crotch: clipped on there - the chastity cage)
-        leashes.PickCrotch(Leashes.ThroatType(TypePart(leashes.CarrySkin)) && CrotchPoint(best, out var crotchAt, out _, leashes.MyTune) && GameGui.WorldToScreen(crotchAt, out var crotchOn) &&
-            Vector2.Distance(crotchOn, mouse) < 45f * UiScale ? best : 0);
-        leashReach.StartLeashReach(best);
+        var crotch = Leashes.ThroatType(TypePart(leashes.CarrySkin)) && CrotchPoint(best, out var crotchAt, out _, leashes.MyTune) && GameGui.WorldToScreen(crotchAt, out var crotchOn) &&
+            Vector2.Distance(crotchOn, mouse) < 45f * UiScale;
+        leashReach.StartLeashReach(best, new(Crotch: crotch));
         return true;   // (the click is the leash's - not a grab)
     }
 }
@@ -2010,12 +2010,9 @@ internal sealed partial class LeashArms {
 
 internal sealed partial class Leashes {
     internal LeashTune MyTune => myTune();
-    internal nint CrotchPicked => crotchPicked;
-    internal void PickCrotch(nint actor) => crotchPicked = actor;
+    internal nint CrotchPicked => reaching.Spot.Crotch ? Reaching : 0;
 
-    private ClipSpot PickedSpot(nint actor) => new(crotchPicked == actor,
-        minionPicked is { } minion && minion.Actor == actor ? minion.Spot : null,
-        nipplePicked is { } nipple && nipple.Actor == actor ? nipple.Spot : null);
+    private ClipSpot PickedSpot(nint actor) => Reaching == actor ? reaching.Spot : default;
 
     internal bool PickedClip(LeashPoints leashPoints, nint actor, out Vector3 point) {
         var spot = PickedSpot(actor);
@@ -2025,13 +2022,9 @@ internal sealed partial class Leashes {
     // The reach still needs the spot until the clip goes on.
     private ClipSpot TakePickedSpot(nint actor) {
         var spot = PickedSpot(actor);
-        nipplePicked = null;
-        minionPicked = null;
-        crotchPicked = 0;
+        reaching.Spot = default;
         return spot;
     }
-
-    private nint crotchPicked;   // (clipping a throat leash on: clicked on their crotch - it goes there)
 }
 
 internal sealed partial class LeashArms {
