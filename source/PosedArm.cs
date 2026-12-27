@@ -318,12 +318,17 @@ internal sealed partial class Arms {
         RotateSubtree(body, pose, fore, at, second, touched);
     }
 
-    /// <summary>...bent in the plane it already bends in, its reach held between <paramref name="near"/> and <paramref name="far"/>.</summary>
-    internal static unsafe bool ReachInPlane(Body body, hkaPose* pose, int upper, int fore, Vector3 root, Vector3 middle, Vector3 end, Vector3 goal, HashSet<int> touched,
-        Vector3 hint = default, float near = 0, float far = float.PositiveInfinity) {
-        if(!TwoBone.InPlane(root, middle, end, goal, out var bend, out var swing, hint, near, far)) return false;
-        RotateSubtree(body, pose, fore, middle, bend, touched);
-        RotateSubtree(body, pose, upper, root, swing, touched);
+    /// <summary>...bent in the plane it already bends in, till its wrist is on <paramref name="wrist"/> (as near as it goes), the hand turned
+    /// as said (model space).</summary>
+    internal static unsafe bool WristTo(Body body, hkaPose* pose, int side, Vector3 wrist, Quaternion turn, HashSet<int> touched) {
+        var n = SideName[side];
+        ReadOnlySpan<int> bones = [BoneIndex(body, pose, Sided.Bone("j_ude_a_", n)), BoneIndex(body, pose, Sided.Bone("j_ude_b_", n)), BoneIndex(body, pose, Sided.Bone("j_te_", n))];
+        if(!Read(pose, bones[0], out var shoulder, out var upperTurn) || !Read(pose, bones[1], out var elbow, out var foreTurn) || !Read(pose, bones[2], out var from, out var handTurn)) return false;
+        // (a straight arm has no way to bend of its own: the grip's outward elbow, so it can fold again as the shoulder comes closer)
+        var goal = new PalmGoal(wrist, turn, default, new Vector3(side == 0 ? 1f : -1f, -.4f, -.35f), 0);
+        Span<ReachMove> moves = stackalloc ReachMove[3];
+        if(!ArmPlacer.ReachPalm(new(Quaternion.Identity, shoulder, upperTurn, elbow, foreTurn, from, handTurn), goal, keepPlane: true, near: 0, far: float.PositiveInfinity, faceMost: MathF.PI, moves, out _)) return false;
+        foreach(ref readonly var move in moves) PutMove(body, pose, move with { Bone = bones[move.Bone] }, touched);
         return true;
     }
 }
