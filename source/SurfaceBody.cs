@@ -433,7 +433,9 @@ internal sealed partial class StandingBody {
         }
         one.Step(s.Dt);
         two.Step(s.Dt);
-        if(one.Done < 1 || two.Done < 1) return;
+        // The wall gives room for another step before the knees are up. APE needs
+        // the same two footholds until the feet have the weight back.
+        if(one.Done < 1 || two.Done < 1 || body.Bend.Kneel > 0) return;
         float a = one.At.To(body.Goal), b = two.At.To(body.Goal);
         float off = MathF.Max(Vector2.Distance(one.At.Step, body.Goal.Step), Vector2.Distance(two.At.Step, body.Goal.Step)), round = MathF.Max(MathF.Abs(MathF.IEEERemainder(one.At.Yaw - body.Goal.Yaw, 360)), MathF.Abs(MathF.IEEERemainder(two.At.Yaw - body.Goal.Yaw, 360)));
         // (still turning: after it once it's well round. A step's worth it, or it isn't taken)

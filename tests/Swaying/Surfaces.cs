@@ -54,6 +54,7 @@ internal static partial class Program {
         if(!before) {
             AtSurface(false);
             AtSurface(true);
+            RiseAtWall();
         }
         return failed == 0 ? 0 : 1;
     }
@@ -310,6 +311,34 @@ internal static partial class Program {
         }
         Check("upright again after kneeling", MathF.Abs(last[0].Y - upright) < .001f);
         Check("no jump through the stride, kneel and return", worst.Step <= .04f, $"{worst.Bone} {worst.Step * 1000:F2} mm at tick {worst.Tick}");
+    }
+
+    // As the knees come up the wall allows another step forward.
+    private static void RiseAtWall() {
+        Start();
+        const float size = 1.2f;
+        var one = new Figure(Me, Here, size, whole: true);
+        Hand(0, Here + new Vector3(.1f, 1.4f, .85f) * size, -Vector3.UnitZ, Here + new Vector3(.1f, 1.34f, .80f) * size);
+        for(var tick = 0; tick < 232; tick++) {
+            Level(Math.Clamp((tick - 40) / 40f, 0, 1.2f));
+            Step(one);
+        }
+        string[] knees = ["j_asi_b_l", "j_asi_b_r"];
+        var last = knees.Select(one.At).ToArray();
+        Check("kneeling at the wall", last.All(knee => MathF.Abs(knee.Y - Here.Y - .055f * size) < .001f));
+        var worst = (Step: 0f, Bone: "", Tick: 0);
+        for(var tick = 0; tick < 128; tick++) {
+            Level(MathF.Max(0, (48 - tick) / 40f));
+            Step(one);
+            for(var j = 0; j < knees.Length; j++) {
+                var at = one.At(knees[j]);
+                var step = Vector3.Distance(last[j], at);
+                if(step > worst.Step) worst = (step, knees[j], tick);
+                last[j] = at;
+            }
+        }
+        Check("up again with the hand still on the wall", last.All(knee => knee.Y - Here.Y > .4f * size));
+        Check("no jump rising at the wall", worst.Step <= .04f, $"{worst.Bone} {worst.Step * 1000:F2} mm at tick {worst.Tick}");
     }
 
     private static void KneesBack() {
