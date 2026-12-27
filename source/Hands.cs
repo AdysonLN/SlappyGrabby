@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Ape.Posing;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Keys;
 using Dalamud.Game.ClientState.Objects.Types;
@@ -266,18 +267,10 @@ internal struct ShaftGrip {
     internal float ShaftScale = 1f;               // its bones' scale x the body's scale (Customize+, height): the tube grows with it
     internal float ShaftLength = 0.15f;
 
-    internal int GripThumb;               // the penis grip: the thumb toward its tip (+1) or its base (-1); 0 not yet chosen
-    internal float GripAround;            // the penis grip: where round the shaft the hand is (radians, in its frame) - eased
-    internal bool GripAroundKnown;
-    internal DateTime? GripWrongSince;    // the penis grip: since when the thumb's end has been the wrong one for the hand's side
-    internal DateTime GripFlipAt;         // the penis grip: when it last turned over to the other end (eased from what it was)
-    internal Vector3 GripFlipPalm, GripFlipFingers, GripLastPalm, GripLastFingers;
-    internal bool GripFlipping, GripHasLast;
-    internal DateTime GripAt;
+    internal GripTurnHistory Turning;     // the penis grip: where round the shaft the hand is and which end its thumb's at - eased (APE)
+    internal int TurningFrame;            // (...and the frame it last went on in)
     internal int GripFrom;                 // the penis grip, a hand DPS's (as its owner set it): 0 where the arm comes from, 1 over the top (palm down onto it), 2 from underneath (palm up)
-    internal int GripAroundThumb;          // (the thumb's end GripFrom's way round was worked out for)
-    internal float GripTurn;               // (turn from the side grip before easing, signed so a half turn keeps its way)
-    internal ArmObstacles.GripSearch? Search;
+    internal (GripSearch Kept, int Room)? Search;   // (...the last turn looked for, and for how many links of the bodies it has room)
     internal float GripTilt = float.NaN;   // (a pair's stroking hand: their own grip slant - the same on every screen; NaN: yours)
 
     internal Vector3 StrokeAt, StrokeDir;  // (a stroking hand: where on the shaft, eased - in the shaft owner's own frame)

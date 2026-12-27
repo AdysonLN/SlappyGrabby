@@ -19,10 +19,9 @@ internal sealed unsafe partial class HandPoser : Arms.IGraspAim {
         solve.HandUndo = Matrix4x4.Invert(solve.HandDelta, out var undo) ? undo : Matrix4x4.Identity;
         PrepareReach(solve);
         AimDirectedGrip(solve, null, solve.HandUndo, placed: true);
-        var chosen = solve.FacePosed;
         solve.FacePosed = solve.PalmFace;
         solve.DirectedGrip = false;   // (don't turn the grip a second time this frame)
-        return solve.ShaftArmGrip ? chosen : default;
+        return solve.ShaftArmGrip ? solve.Hold.Grip.Turning.Settled.Facing : default;
     }
 }
 
