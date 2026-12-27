@@ -381,14 +381,17 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         if(!frame.Valid) return;
         var left = Pin(b, 0, yaw, frame.Model[b.Legs[0].Thigh].Position);
         var right = Pin(b, 1, yaw, frame.Model[b.Legs[1].Thigh].Position);
+        if(left == null && right == null) return;
         frame = reach.Frame(MotionTransform.Identity, b.Unit, left, right);
         Span<ReachMove> moves = stackalloc ReachMove[ApeReach.LegMoves];
         var result = ApeReach.Squat(frame, 0, false, moves);
         if(result.Found) reach.Put(moves[..result.MoveCount], touched);
     }
 
-    private static FootTarget Pin(in OneBody b, int side, float yaw, Vector3 hip) {
+    private static FootTarget? Pin(in OneBody b, int side, float yaw, Vector3 hip) {
         ref readonly var leg = ref b.Legs[side];
+        // Sat down, only one heel taps. Giving the resting leg a pole turns its knee too.
+        if(b.W == 0 && hip == leg.HipAt && leg.Heel == Quaternion.Identity) return null;
         var put = b.Put(side);
         var line = leg.To - hip;
         var far = Math.Clamp(line.Length(), MathF.Abs(leg.Upper - leg.Lower) + .004f, (leg.Upper + leg.Lower) * .9995f);

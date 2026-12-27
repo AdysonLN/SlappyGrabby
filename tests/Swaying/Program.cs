@@ -257,6 +257,7 @@ internal static class Program {
             does(i, one);
             Step(one);
             var posed = Posed(Me.Address);
+            if(!show && what == "caffeine, sat" && i == 20) OneHeel(one);
             After();
             if(what == "drunk, crouched by hand")
                 foreach(var (bone, at) in pins) slip = MathF.Max(slip, Vector3.Distance(at, one.At(bone)));
@@ -268,6 +269,15 @@ internal static class Program {
     }
 
     // ---------------------------------------------------------------- who's posed
+
+    private static unsafe void OneHeel(Figure one) {
+        var posed = h.Call("crouching.PosedNow", Me.Address) as HashSet<int>;
+        var legs = posed?.Select(i => one.Pose->Skeleton->Bones[i].Name.String ?? string.Empty)
+            .Where(name => name.StartsWith("j_asi_", StringComparison.Ordinal)).ToArray() ?? [];
+        Check("sat down with caffeine, only the tapping leg is posed",
+            one.At("j_asi_d_l").Y > one.At("j_asi_d_r").Y + .01f && legs.Length > 0 && legs.All(name => name.EndsWith("_l", StringComparison.Ordinal)),
+            string.Join(", ", legs));
+    }
 
     private static void Who() {
         Start();
