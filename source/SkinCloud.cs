@@ -67,6 +67,7 @@ internal sealed partial class SkinCloud : KeptSkin {
     public Ape.OutfitInput? Input;   // (as read, including the game path and masks of each slot)
     public Ape.Outfit? Outfit;
     public WornLooks.Generation? Draw;
+    public Ape.Game.LiveTimes ReadTimes;
     public ModPaths.Source Collection;
 
     internal string GamePath(int slot, string file) {

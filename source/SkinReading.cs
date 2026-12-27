@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -83,6 +84,92 @@ internal static unsafe partial class SkinLibrary {
 
     private static Ape.Game.CharacterCapture? skinCapture;
     private static Ape.Game.CharacterCapture SkinCapture => skinCapture ??= new(Interface, Data, RawLog);
+
+    // The window needs APE's layers and sides, not the surface for picking. Only the open window keeps it.
+    internal sealed record BodyPicture(Ape.CharacterBody Body, Ape.SurfaceMesh Surface, Ape.Game.LivePose Pose, Ape.Game.LiveTimes Times);
+
+    private static BodyPicture? InspectOutfit(Ape.Outfit outfit, Ape.OutfitInput input, Ape.OutfitVersion version, Ape.Game.LiveTimes times) {
+        var files = FilesOf(input);
+        if(files.Revision != version.Files) return null;
+        var start = Stopwatch.GetTimestamp();
+        // OutfitOf kept every slot, including the hidden ones. Prepare the pose from that copy without another game read.
+        var slots = Array.ConvertAll(input.Slots, static s =>
+            new Ape.Game.CapturedSlot(s.Slot, s.Model.File, s.Model.Attributes, s.Model.Shapes, s.Model.Hidden));
+        var pose = new Ape.Game.LivePose(outfit, new(input.Race, input.Partials, slots, version.Draw));
+        var body = outfit.Body;
+        var read = times.Read + Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        start = Stopwatch.GetTimestamp();
+        var surface = body.Surface();
+        var took = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        return files.Still() ? new(body, surface, pose, times with { Read = read, Surface = took }) : null;
+    }
+
+    // The tick checks the collection once the worker finishes, even if the window closes meanwhile.
+    private static (SkinDraw Draw, ModPaths.Source Collection, Task Work)? checkingPicture;
+
+    internal sealed class Inspector {
+        private WornLooks.Generation? draw;
+        private Ape.Outfit? outfit;
+        private Task<BodyPicture?>? work;
+        private long retryAt;
+
+        internal BodyPicture? Picture { get; private set; }
+        internal bool Reading { get; private set; }
+        internal string? Failure { get; private set; }
+        internal Ape.Game.LiveTimes Times { get; private set; }
+
+        // The same outfit can be worn twice in GPose. Its pose belongs to just one draw.
+        internal bool Update(nint actor) {
+            Reading = actor != 0;
+            if(actor != 0) RequestSkin(actor);
+            if(work != null && (!work.IsCompleted || checkingPicture?.Work == work)) return false;
+            var skin = actor != 0 ? Skin(actor) : null;
+            var obj = ObjectAt(actor);
+            if(skin is not { Draw: { } seen, Outfit: { } worn, Input: { } input } ||
+               skin.Number != Presence.Number(actor) || !looks.Current(actor, seen) || obj == null) {
+                (draw, outfit, work, Picture) = (null, null, null, null);
+                Failure = skin is { Draw: null, Note.Length: > 0 } ? skin.Note : null;
+                Reading &= Failure == null;
+                return false;
+            }
+            if(draw != seen || outfit != worn) {
+                (draw, outfit, work, Picture) = (seen, worn, null, null);
+                Failure = null;
+                retryAt = 0;
+            }
+            if(work != null) {
+                if(work.IsCompletedSuccessfully) {
+                    Picture = work.Result;
+                    if(Picture == null) seen.Invalidate();
+                } else {
+                    Failure = work.Exception?.GetBaseException().Message;
+                    retryAt = Environment.TickCount64 + 10_000;
+                }
+                work = null;
+                if(seen.Changed) return false;
+            }
+            if(Picture == null) {
+                Reading = Environment.TickCount64 >= retryAt;
+                if(Reading && checkingPicture == null) {
+                    var current = new SkinDraw(actor, skin.Number, obj->ObjectIndex, (nint)obj->DrawObject, seen);
+                    if(!current.Current()) return false;
+                    Failure = null;
+                    work = Start(worn, input, seen.Version, skin.ReadTimes);
+                    checkingPicture = (current, skin.Collection, work);
+                }
+                return false;
+            }
+            Reading = false;
+            var start = Stopwatch.GetTimestamp();
+            var good = SkinCapture.Pose(actor, worn, Picture.Pose);
+            Times = Picture.Times with { Pose = Stopwatch.GetElapsedTime(start).TotalMilliseconds };
+            return good && !seen.Changed;
+        }
+
+        private static Task<BodyPicture?> Start(Ape.Outfit outfit, Ape.OutfitInput input, Ape.OutfitVersion version, Ape.Game.LiveTimes times) =>
+            Background.Run("body view", _ => InspectOutfit(outfit, input, version, times));
+    }
+
     private static readonly List<SkinJob> skinJobs = new(SkinKeeper<SkinCloud>.AtOnce + 1);
     private static SkinJob? measuringOutfit;
 
@@ -97,9 +184,17 @@ internal static unsafe partial class SkinLibrary {
             }
         }
         foreach(var job in surfaceJobs) job.CheckCollection();
+        if(checkingPicture is { Work.IsCompleted: true } picture) {
+            if(picture.Draw.Collection() != picture.Collection) picture.Draw.Look.Invalidate();
+            checkingPicture = null;
+        }
     }
 
     private static void PublishSkins() {
+        if(checkingPicture is { } picture && !picture.Draw.Current()) {
+            picture.Draw.Look.Invalidate();
+            checkingPicture = null;
+        }
         for(var i = skinJobs.Count - 1; i >= 0; i--) {
             var job = skinJobs[i];
             try {
@@ -137,7 +232,7 @@ internal static unsafe partial class SkinLibrary {
         return files;
     }
 
-    private sealed class SkinJob(SkinDraw draw, Ape.Game.DrawSnapshot? snapshot, SkinCloud? skin, Ape.BodyReader reader) {
+    private sealed class SkinJob(SkinDraw draw, Ape.Game.DrawSnapshot? snapshot, SkinCloud? skin, Ape.BodyReader reader, double copyMs) {
         private enum Part { Paths, Outfit, Hands, Points }
         private Part part;
         private ModPaths.Step step;
@@ -227,6 +322,7 @@ internal static unsafe partial class SkinLibrary {
             if(!draw.Look.Accept(revisions, answer.Version)) { Discard(); return true; }
             var ready = back ?? target;
             ready.Draw = draw.Look;
+            ready.ReadTimes = target.ReadTimes;
             SkinPrepared?.Invoke(draw.Actor, ready);
             skins.Finish(draw.Actor, target, true, back);
             return true;
@@ -238,6 +334,7 @@ internal static unsafe partial class SkinLibrary {
         }
 
         private void Open(SkinCloud? target) {
+            var start = Stopwatch.GetTimestamp();
             if(input == null) {
                 var captured = snapshot!;
                 paths.Match(Array.ConvertAll(captured.Slots, slot => slot.File), ModPaths.ResolvePaths);
@@ -250,6 +347,7 @@ internal static unsafe partial class SkinLibrary {
                 target.Collection = paths.CollectionOfDraw;
                 target.Input = input;
                 target.Outfit = reader.Open(input);
+                target.ReadTimes = new(copyMs, 0, Stopwatch.GetElapsedTime(start).TotalMilliseconds, 0);
                 answer = Ape.OutfitAnswer.Ready(version, target.Outfit);
                 target.Signature = answer.Version.Content.ToString("x16");
                 if(target.IncludeGhostHand) {

@@ -16,6 +16,8 @@
 		<DalamudLibPath Condition="$(DALAMUD_HOME) != ''">$(DALAMUD_HOME)/</DalamudLibPath>
 	</PropertyGroup>
 	<ItemGroup>
+		<Compile Include="..\..\Ape\Ape.Tests\MadeFiles.cs" Link="MadeFiles.cs"/>
+		<Using Include="System;System.Collections.Generic;System.IO;System.Linq"/>
 		<Compile Include="..\LeanPreview\Body.cs" Link="Body.cs"/>
 		<EmbeddedResource Include="..\ArmReach\rig.txt" LogicalName="rig.txt"/>
 		<Reference Include="Dalamud"><HintPath>$(DalamudLibPath)Dalamud.dll</HintPath><Private>false</Private></Reference>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
@@ -50,6 +51,13 @@ internal static unsafe partial class SkinLibrary {
     /// looked at yet, ask again.</summary>
     internal static string? Worn(nint actor) => looks.Of(actor);
 
+    private static Ape.Game.DrawSnapshot? CopyDraw(nint actor, out double ms) {
+        var start = Stopwatch.GetTimestamp();
+        var snapshot = SkinCapture.Snapshot(actor);
+        ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        return snapshot;
+    }
+
     internal static CrowdOutfits Outfits { get; } = new();
 
     /// <summary>LiveCrowd asks in priority order, on the UI frame. Only the first missing copy gets a turn.
@@ -87,10 +95,10 @@ internal static unsafe partial class SkinLibrary {
         private static void BeginMeasures(nint actor, WornLooks.Generation draw) {
             var obj = ObjectAt(actor);
             if(obj == null) return;
-            var snapshot = SkinCapture.Snapshot(actor);
+            var snapshot = CopyDraw(actor, out var copyMs);
             if(!draw.Matches(snapshot?.Signature ?? 0) || snapshot == null) return;
             measuringOutfit = new(new(actor, Presence.Number(actor), obj->ObjectIndex, (nint)obj->DrawObject, draw),
-                snapshot, null, SkinCapture.Reader);
+                snapshot, null, SkinCapture.Reader, copyMs);
             skinJobs.Add(measuringOutfit);
         }
 
@@ -143,6 +151,7 @@ internal static unsafe partial class SkinLibrary {
 
     internal static void ForgetSkins() {
         looks.Clear();
+        checkingPicture = null;
         skins.Clear();
         skinCapture?.Reader.Forget();
         models.Clear();
@@ -216,9 +225,10 @@ internal static unsafe partial class SkinLibrary {
             var draw = looks.Known(actor);
             var joining = measuringOutfit != null && measuringOutfit.For(draw);
             Ape.Game.DrawSnapshot? snapshot = null;
+            var copyMs = 0d;
             if(draw == null || !joining && draw.Copy == null || !draw.Matches(SkinCapture.DrawSignature(actor))) {
                 joining = false;
-                snapshot = SkinCapture.Snapshot(actor);
+                snapshot = CopyDraw(actor, out copyMs);
                 draw = looks.Look(actor, snapshot?.Signature ?? 0);   // (it may have waited for its turn)
             }
             cloud.Signature = draw.Worn;
@@ -245,7 +255,7 @@ internal static unsafe partial class SkinLibrary {
                 measuringOutfit = null;
             } else {
                 var ahead = skinJobs.Count - (measuringOutfit != null ? 1 : 0);
-                skinJobs.Insert(ahead, new(new(actor, cloud.Number, obj->ObjectIndex, (nint)obj->DrawObject, draw), snapshot, cloud, SkinCapture.Reader));
+                skinJobs.Insert(ahead, new(new(actor, cloud.Number, obj->ObjectIndex, (nint)obj->DrawObject, draw), snapshot, cloud, SkinCapture.Reader, copyMs));
             }
         } catch(Exception ex) {
             Log.Warning(ex, "Couldn't start reading the skin.");
