@@ -396,6 +396,8 @@ internal static unsafe partial class Program {
         StrokeGrips();
         RoundedRoute();
         DrawnChain();
+        ChestLevel();
+        ChestGrip();
 
         // ---- against what it was
         var file = Path.Combine(Headless.Meta("Here"), "bent.txt");
