@@ -484,7 +484,7 @@ Offline only or by reading, but for what section 8 has under `c4f2c2b`, `36fe582
   - The key held, the wheel all the way down and up: squat, knees, heels, folded; up again: risen on the knees, then the feet. Let go of and walked: up at once. Held while walking: down.
   - Into GPose crouched, with an actor crouched by its panel: both as far down. Pick the actor, turn the wheel, pick yourself: each keeps its own. Out: both as left there.
   - Crouched with a hand DPS, with hair or a tail in a hand, with the phone out, drunk: hands and phone are where the crouched body is, nothing at standing height.
-  - A hand on a counter while crouched, then off: no jump. A kiss on the knees, then the wheel: it goes on from there.
+  - A hand on a counter while squatting, kneeling, sat on the heels and risen on the knees, then off, then the wheel up: no jump, no tilt of the hips. Kneeling, they come up, step to it and kneel again there. A kiss on the knees, then the wheel: it goes on from there.
   - On an idle with the weight on one leg, down on the knees by the wheel, by a kiss and by a lick: the knees side by side, hips level, chest and head upright. Then walk off: up without the hips tilting at once.
   - From level 1.15 the wheel back up, a notch every four frames: soles down first, then up, no leg or hip step over 40 mm a frame at 60 fps.
   - Out of GPose while kneeling, and while squatting: down from the first frame you are drawn, no standing up and kneeling down again. The same with an actor and a pair.

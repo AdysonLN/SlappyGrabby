@@ -455,12 +455,12 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     // One hip a little lower had one knee go far out to the side, looking for the height. Give APE the distance
     // between the knees instead: hip width upright, wider sat back, and a lick's as wide as it spreads them.
     // It follows from the posture alone, so a kept one keeps it whatever the idle does.
-    private static float KneeWidth(float sit, float spread) =>
+    internal static float KneeWidth(float sit, float spread) =>
         spread > 0f ? 2f * spread : float.Lerp(.185f, .265f, Math.Clamp(sit / MostSit, 0f, 1f));
 
     // An idle with its weight on one leg tilts the hips, and upright one knee went up to 23 cm ahead of the other.
     // The knees carry both sides alike.
-    private const float LevelHips = 1f;
+    internal const float LevelHips = 1f;
 
     private static ReachPosture WithKnees(in ReachPosture posture) =>
         posture.Sit is { } sit ? posture with { KneeWidth = KneeWidth(sit, posture.Spread), LevelHips = LevelHips } : posture;
@@ -832,15 +832,14 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
 
     // Whichever thigh runs out of height first sets the seat, as in APE's Kneel.
     private static float WheelSit(in LegBody p, float height, ReadOnlySpan<MotionTransform> tipped = default) {
-        var sit = MostSit;
         // (level on the knees: each as high as the middle of the two)
         var hip = tipped.IsEmpty ? .5f * (p.Legs[0].HipY + p.Legs[1].HipY)
             : .5f * (tipped[p.Legs[0].Thigh].Position.Y + tipped[p.Legs[1].Thigh].Position.Y);
-        foreach(var leg in p.Legs) {
-            sit = MathF.Min(sit, ApeReach.SitForHeight(hip + height - p.HaraAt.Y, p.Ground + KissKneeUp * p.Unit, leg.ThighLength, 0f, MostSit));
-        }
-        return sit;
+        return SitAt(hip + height - p.HaraAt.Y, p.Ground, p.Unit, p.Legs[0].ThighLength, p.Legs[1].ThighLength);
     }
+    /// <summary>How far back they sit on their knees with both hip joints as high as that.</summary>
+    internal static float SitAt(float hip, float ground, float unit, float left, float right) =>
+        ApeReach.SitForHeight(hip, ground + KissKneeUp * unit, MathF.Min(left, right), 0f, MostSit);
 
     // A squat drops from the animation, a kneel rests on the floor. Match the height
     // shown even when the idle has one hip low or a lick has the knees wide apart.

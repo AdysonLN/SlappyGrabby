@@ -23,7 +23,10 @@ internal sealed class HoleFits(Func<bool> on, MeasuredSpots measuredSpots, HoleF
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(nint Actor, int Which), HoleFitted> fitted = ByAddress.Shared<(nint Actor, int Which), HoleFitted>(k => k.Actor);
     private readonly List<(Vector3 Model, Vector3 Normal, ZoneKind Kind)> skin = new();
     private readonly List<SkinVertex> verts = new();
-    private readonly List<float> lefts = new(), rights = new();
+    private int left, right;
+    private Func<SkinVertex, bool>? keepEdge;
+    private Vector3[] edge = Array.Empty<Vector3>();
+    private float[] widths = Array.Empty<float>();
     private double loggedAt;
 
     /// <summary>(The bend) how thick it is where it goes in - m, half across (0: not known).</summary>
@@ -58,8 +61,7 @@ internal sealed class HoleFits(Func<bool> on, MeasuredSpots measuredSpots, HoleF
                 if(!EdgeHalf(key.Actor, key.Which, out var half)) continue;
                 f.Half = half;
                 // (toward the shaft's own thickness there - a part of the way each time, so it settles, not hunts)
-                var off = (f.Radius - half) / MathF.Max(f.Radius, 0.004f);
-                f.Fit = Math.Clamp(f.Fit * Math.Clamp(1f + 0.45f * off, 0.88f, 1.15f), 0.5f, 2.2f);
+                f.Fit = HandSeat.CorrectWidth(f.Fit, half, f.Radius, 0.45f, new(0.88f, 1.15f), new(0.5f, 2.2f), minimum: 0.004f);
                 if(LoggingOn && now - loggedAt > 1) {
                     loggedAt = now;
                     Log.Trace("hole fit", $"{(key.Which == 0 ? "pussy" : "anus")}: shaft {f.Radius * 200:0.0} cm across, opening {half * 200:0.0} cm - opens x{f.Fit:0.00} of its setting");
@@ -80,23 +82,26 @@ internal sealed class HoleFits(Func<bool> on, MeasuredSpots measuredSpots, HoleF
         }
         RequestSkin(actor);
         if(Skin(actor) is not { } cloud) return false;
-        int left = cloud.BoneNames.IndexOf(which == 0 ? "iv_inshin_l" : "iv_koumon_l"), right = cloud.BoneNames.IndexOf(which == 0 ? "iv_inshin_r" : "iv_koumon_r");
+        left = cloud.BoneNames.IndexOf(which == 0 ? "iv_inshin_l" : "iv_koumon_l");
+        right = cloud.BoneNames.IndexOf(which == 0 ? "iv_inshin_r" : "iv_koumon_r");
         if(left < 0 || right < 0) return false;
         static float On(SkinVertex v, int bone) { var w = 0f; for(var k = 0; k < v.Bones.Length; k++) if(v.Bones[k] == bone) w += v.Weights[k]; return w; }
-        if(!skinNow(actor, cloud, skin, verts, v => On(v, left) + On(v, right) >= 0.35f) || skin.Count != verts.Count) return false;
+        keepEdge ??= v => On(v, left) + On(v, right) >= 0.35f;
+        if(!skinNow(actor, cloud, skin, verts, keepEdge) || skin.Count != verts.Count) return false;
         if(!measuredSpots.Line(actor, which, out var at, out var along, out var size)) return false;
-        lefts.Clear(); rights.Clear();
-        for(var i = 0; i < skin.Count; i++) {
-            var rel = skin[i].Model - at;
-            var t = Vector3.Dot(rel, along);
-            if(MathF.Abs(t) > 0.03f) continue;
-            var radial = (rel - along * t).Length();
-            if(radial > 0.07f) continue;
-            (On(verts[i], left) >= On(verts[i], right) ? lefts : rights).Add(radial);
+        if(edge.Length < skin.Count) {
+            edge = new Vector3[skin.Capacity];
+            widths = new float[skin.Capacity];
         }
-        if(lefts.Count < 4 || rights.Count < 4) return false;
-        lefts.Sort(); rights.Sort();
-        half = (lefts[lefts.Count / 5] + rights[rights.Count / 5]) * 0.5f * size;
+        // Keep the sides at opposite ends. Each gets the same say, however dense its skin.
+        int leftCount = 0, rightStart = skin.Count;
+        for(var i = 0; i < skin.Count; i++) {
+            if(On(verts[i], left) >= On(verts[i], right)) edge[leftCount++] = skin[i].Model;
+            else edge[--rightStart] = skin[i].Model;
+        }
+        bool Width(ReadOnlySpan<Vector3> side, out float width) => HandSeat.Band(side, at, along, 0.03f, 0.07f, 0.2f, widths, out width);
+        if(!Width(edge.AsSpan(0, leftCount), out var leftHalf) || !Width(edge.AsSpan(rightStart, skin.Count - rightStart), out var rightHalf)) return false;
+        half = (leftHalf + rightHalf) * 0.5f * size;
         return float.IsFinite(half);
     }
 }

@@ -226,6 +226,8 @@ internal static unsafe partial class SkinLibrary {
         }
     }
 
+    internal static bool OnDisk(string file) => Path.IsPathRooted(file) && File.Exists(file);
+
     internal static WornLooks.Files FilesOf(Ape.OutfitInput input) {
         var files = new WornLooks.Files();
         foreach(var slot in input.Slots) files.Add(slot.Model.File);
@@ -243,7 +245,7 @@ internal static unsafe partial class SkinLibrary {
         private Ape.OutfitInput? input = ghost?.Skin.Input ?? draw.Look.Copy?.Input;
         private WornLooks.Files revisions = null!;
         private Ape.OutfitAnswer answer;
-        private bool unchanged;
+        private bool unchanged, incomplete;
         private Task? work;
         private ushort[] races = [];
         private string[] hands = [];
@@ -256,7 +258,8 @@ internal static unsafe partial class SkinLibrary {
 
         internal void Failed(string? why = null) {
             step = ModPaths.Step.Gone;
-            if(why != null && ghost == null && looks.Current(draw.Actor, draw.Look)) draw.Look.Failed(why);
+            if(why == null || !looks.Current(draw.Actor, draw.Look)) return;
+            if(ghost == null) draw.Look.Failed(why, Environment.TickCount64); else draw.Look.GhostFailed(Environment.TickCount64);
         }
 
         internal void Discard() {
@@ -346,6 +349,7 @@ internal static unsafe partial class SkinLibrary {
                 }
             }
             if(!draw.Look.Accept(revisions, answer.Version)) { Discard(); return true; }
+            if(incomplete) draw.Look.Incomplete(Environment.TickCount64);
             var ready = back ?? target;
             ready.Draw = draw.Look;
             ready.ReadTimes = target.ReadTimes;
@@ -376,6 +380,7 @@ internal static unsafe partial class SkinLibrary {
                 target.ReadTimes = new(copyMs, 0, Stopwatch.GetElapsedTime(start).TotalMilliseconds, 0);
                 answer = Ape.OutfitAnswer.Ready(version, target.Outfit);
                 target.Signature = answer.Version.Content.ToString("x16");
+                foreach(var worn in target.Outfit.Slots.Span) incomplete |= !worn.Input.Hidden && worn.Model == null && OnDisk(worn.Input.File);
             }
             unchanged = revisions.Still();
         }
@@ -387,6 +392,10 @@ internal static unsafe partial class SkinLibrary {
             for(var i = 0; i < cloud.BoneNames.Count; i++) cloud.Slots[cloud.BoneNames[i]] = i;
             MakePatches(cloud);
             cloud.PickScratch = new(cloud.BoneNames.Count, cloud.Patches!.Length);
+            // (as measured, without the surface, within a third: most of it is the outfit)
+            var drawn = 0L;
+            foreach(var worn in cloud.Outfit!.Slots.Span) foreach(var mesh in worn.Meshes.Span) drawn += mesh.Vertices.Length;
+            cloud.Bytes = (2 << 20) + 140 * drawn;
             unchanged = revisions.Still();
         }
     }
