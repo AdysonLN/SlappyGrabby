@@ -79,6 +79,82 @@ internal static class Hover {
         Surface(h, game, check);
         Ghost(h, game, glove, check);
         Mouth(h, check);
+        Clothing(h, game, glove, check);
+        Switch(h, who, check);
+    }
+
+    private static void Clothing(Headless h, string top, string glove, Action<string, IReadOnlyList<string>, string> check) {
+        static MadeFiles.Mesh Cloth(float z, uint mask, string material = "cloth") => new(material,
+            [new(0, 0, z), new(.01f, 0, z), new(0, .01f, z)], [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ],
+            [[("root", 255)], [("root", 255)], [("root", 255)]], [new([0, 1, 2], mask)]);
+        var cuff = Cloth(.06f, 4) with { Parts = [new([0, 1, 2], 3), new([0, 1, 2], 4)] };
+        var file = MadeFiles.Model(["atr_tv_a", "atrx_lining", "atrx_cuff", "skin"],
+            Cloth(.03f, 1), Cloth(.12f, 2), cuff, Cloth(.14f, 8, "mt_c0201b0001_a"));
+        var reader = new Ape.BodyReader(_ => file);
+        var skeleton = new Ape.SkeletonInput(["root"], [-1], [new(default, Quaternion.Identity, Vector3.One)]);
+        var outfit = reader.Open(new(201, [new(0, skeleton)], [new(1, new("shared", top, 1)), new(2, new("shared", glove, 12)),
+            new(3, new("shared", null, 2, 0, true)), new(5, new("shared", null, 2))]));
+        var wrong = new List<string>();
+        var hit = h.Call("FindPiece", outfit, Vector3.Zero, Vector3.UnitZ);
+        if(hit is not ValueTuple<Ape.BoundSlot, uint> { Item1.Slot: 2, Item2: 4 } || reader.FilesRead != 1)
+            wrong.Add($"picked {hit} after {reader.FilesRead} reads");
+        var options = Headless.Kind("ModOptions")!;
+        var model = outfit.Slots.Span[1].Model!;
+        var pieces = options.GetMethod("WeighModel", Headless.Any)!.Invoke(null, [model, 4u, 12u, 'g'])!;
+        var names = (List<string>)options.GetMethod("Switchable", Headless.Any)!.Invoke(null, [model, 4u, 'g'])!;
+        if(names is not ["atrx_cuff"] || Of(pieces, "Pieces") is not uint[] other || other.Order().ToArray() is not [1, 2, 3])
+            wrong.Add("the hidden lining and top must count, the cuff and skin mustn't");
+        check("one file in two slots: pick the drawn cuff and weigh hidden pieces too", wrong, "one read");
+    }
+
+    private static void Switch(Headless h, nint who, Action<string, IReadOnlyList<string>, string> check) {
+        var wrong = new List<string>();
+        var id = Guid.NewGuid();
+        var (owner, drawing, assigned) = (who, id, id);
+        // The stand-in has no model. Even with the same signature before and after a redraw, the turn changes.
+        var look = h.Call("looks.Look", who, 0UL);
+        var number = Headless.Kind("Presence")!.GetMethod("Number", Headless.Any)!.Invoke(null, [who]);
+        var draw = Headless.New("SkinDraw", ("Actor", who), ("Number", number), ("Look", look));
+        var part = Headless.New("PartialOption", ("Slot", 5), ("Mod", "coat"), ("ModName", "coat"), ("Group", "cuffs"), ("Option", "off"), ("On", true));
+        var switched = new List<byte>();
+        var choices = new Dictionary<string, List<string>> { ["cuffs"] = [] };
+        Headless.Plugins(new() {
+            ["GetEnabledState"] = _ => true,
+            ["GetDrawObjectInfo"] = _ => (owner, (drawing, "")),
+            ["GetCollectionForObject"] = _ => (true, true, (assigned, "")),
+            ["GetCurrentModSettingsWithTemp"] = _ => (0, ((bool, int, Dictionary<string, List<string>>, bool, bool)?)(true, 0, choices, false, true)),
+            ["QueryTemporaryModSettings"] = _ => (0, ((bool, bool, int, Dictionary<string, List<string>>)?)(false, true, 0, choices), "yourself"),
+            ["ApplyPreset"] = args => {
+                if(!id.Equals(args[0])) wrong.Add("switched another collection");
+                var groups = (Dictionary<(Guid, string?), (Dictionary<(Guid, string?), byte>, bool)>)Of(args[2]!, "Item1")!;
+                var state = groups[(Guid.Empty, "cuffs")].Item1[(Guid.Empty, "off")];
+                switched.Add(state);
+                choices = new() { ["cuffs"] = state == 3 ? ["off"] : [] };
+                return 0;
+            },
+            ["RemoveAllTemporaryModSettings"] = _ => 0,
+        });
+        void Take() => h.Call("SwitchPart", part, "you", draw, id);
+        try {
+            Take();
+            assigned = Guid.NewGuid();
+            h.Call("PutPartsBack");
+            if(switched is not [3, 2]) wrong.Add("the option didn't go on and back off in the original collection");
+            Take();
+            (assigned, owner) = (id, who + 1);
+            Take();
+            (owner, drawing) = (who, Guid.NewGuid());
+            Take();
+            drawing = id;
+            draw = Headless.New("SkinDraw", ("Actor", who), ("Number", number), ("Look", h.Call("looks.Look", who, 0UL)));
+            h.Call("looks.Forget", who);
+            h.Call("looks.Look", who, 0UL);
+            Take();
+            var pending = Headless.New("PartialLookup", ("Draw", draw), ("Done", true));
+            if(h.Call("FinishPartial", pending, "you") is not true) wrong.Add("a redraw let the whole slot come off");
+            if(switched.Count != 2) wrong.Add("a stale or ambiguous request switched a part");
+        } finally { Headless.Plugins(null); h.Call("looks.Forget", who); }
+        check("partial undress: apply, undo, changed assignment, temporary draw, wrong owner and redraw", wrong, "one switch and one undo");
     }
 
     private static object Load(Headless h, Ape.Outfit outfit) {

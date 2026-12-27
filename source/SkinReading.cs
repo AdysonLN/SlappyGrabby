@@ -207,7 +207,7 @@ internal static unsafe partial class SkinLibrary {
         }
     }
 
-    private readonly record struct SkinDraw(nint Actor, uint Number, ushort Index, nint Draw, WornLooks.Generation Look) {
+    internal readonly record struct SkinDraw(nint Actor, uint Number, ushort Index, nint Draw, WornLooks.Generation Look) {
         internal bool Current() {
             if(!looks.Current(Actor, Look) || Presence.Number(Actor) != Number) return false;
             var obj = ObjectAt(Actor);
@@ -223,7 +223,7 @@ internal static unsafe partial class SkinLibrary {
         }
     }
 
-    private static WornLooks.Files FilesOf(Ape.OutfitInput input) {
+    internal static WornLooks.Files FilesOf(Ape.OutfitInput input) {
         var files = new WornLooks.Files();
         foreach(var slot in input.Slots) files.Add(slot.Model.File);
         files.Add(input.RaceFile);

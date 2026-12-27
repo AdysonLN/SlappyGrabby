@@ -82,12 +82,6 @@ internal sealed partial class SkinCloud : KeptSkin {
     public Ape.Game.LiveTimes ReadTimes;
     public ModPaths.Source Collection;
 
-    internal string GamePath(int slot, string file) {
-        if(Input != null) foreach(var worn in Input.Slots)
-            if(worn.Slot == slot && worn.Model.File == file) return worn.Model.GamePath ?? file;
-        return file;
-    }
-
     // the skin in small patches, each following one bone: where its middle is against that bone (the bone's own
     // space, rest pose) and how far from it its furthest point is - to tell which of the skin is near the mouse
     // without working every point of it out

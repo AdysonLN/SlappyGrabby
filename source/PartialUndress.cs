@@ -17,6 +17,9 @@ namespace GrabbySlappy;
 internal sealed class PartialLookup {
     public DateTime AskedAt, StartedAt = DateTime.UtcNow;
     public int Slot;                               // (the slot asked for: what comes off when no part is found)
+    public SkinDraw? Draw;
+    public Guid Collection;
+    public bool Changed;
     public volatile bool Done;
     public bool GaveUp;                            // (took too long: the ask went on as a whole-slot one)
     public PartialOption? Found;
@@ -26,7 +29,7 @@ internal sealed class PartialLookup {
 /// <summary>A mod option that hides the piece under the hand: switched on (or off) as a temporary setting.</summary>
 /// Previous: a Single group's choice before (null: a Multi / IMC option switched on or off).
 internal sealed record PartialOption(int Slot, int Model, string Mod, string ModName, string Group, Guid GroupId, string Option, Guid OptionId, bool On, bool NamesSafe,
-    string Attribute, string File, string[] Attributes, string? Previous, Guid PreviousId);
+    string Attribute, string File, string[] Attributes, string? Previous, Guid PreviousId, PartialPiece Piece);
 
 // Partial undressing (the Undress tab's "Allow partial undressing" - a setting of whoever is being undressed): before
 // they're asked, the piece of gear under the hand is looked up (the outermost shown piece the hand rests on, from the
@@ -58,7 +61,7 @@ public sealed partial class Plugin {
         if(partialSelf is { } stale && (DateTime.UtcNow - stale.StartedAt).TotalSeconds > 15) partialSelf = null;   // (not handled in time: the plugin was off)
         if(partialSelf is { } mine && (mine.Done || (DateTime.UtcNow - mine.StartedAt).TotalSeconds > 10)) {
             partialSelf = null;
-            if(!(mine.Done && mine.Found is { } part && SwitchPart(part, "you"))) TakeOff(mine.Slot, "you");
+            if(!FinishPartial(mine, "you")) TakeOff(mine.Slot, "you");
         }
         if(partialWatch is { } watch && Objects.LocalPlayer is { } self) {
             var hidden = PieceHidden(self.Address, watch.Model, watch.File, watch.Attributes, watch.Attribute);
@@ -101,37 +104,59 @@ public sealed partial class Plugin {
 
     /// <summary>(A pair's ask, agreed to:) the part found for it off. False: none found - the whole slot it is.</summary>
     private bool TakePartOff(RemotePlayer remote, string by) =>
-        PartialFor(remote) is { } part && partialLookups.Remove(remote.Uid) && SwitchPart(part, by);
+        config.PartialUndress && partialLookups.TryGetValue(remote.Uid, out var lookup) && lookup.AskedAt == remote.Undress.UndressAskedAt &&
+        partialLookups.Remove(remote.Uid) && FinishPartial(lookup, by);
 
-    /// <summary>Starts looking up the piece the hand is on and a mod option hiding just it (the models and mods read in
-    /// the background). Null: not looked up (partial undressing off, no spot clicked, Penumbra not there).</summary>
+    // A redraw while finding the piece or asking about it doesn't give leave to take the new clothes off.
+    private bool FinishPartial(PartialLookup lookup, string by) {
+        if(lookup.Draw is not { } draw) return false;
+        var done = lookup.Done;
+        if(done && lookup.Changed) draw.Look.Invalidate();
+        if(Objects.LocalPlayer?.Address != draw.Actor || !draw.Current()) return OutfitChanged();
+        if(!done || lookup.GaveUp || lookup.Found is not { } part) return false;
+        if(GearAt(draw, part.Model, part.Piece.Race) != part.Piece) return OutfitChanged();
+        return SwitchPart(part, by, draw, lookup.Collection);
+    }
+
+    private bool OutfitChanged() {
+        Say("[Slappy & Grabby] your outfit changed meanwhile - nothing came off.");
+        return true;
+    }
+
+    private static bool PartialCollection(SkinDraw draw, Guid collection) {
+        if(collection == Guid.Empty || draw.Index != 0 || Objects.LocalPlayer?.Address != draw.Actor) return false;
+        var (valid, _, (assigned, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(0);
+        // A temporary collection can be drawing you instead of the one assigned to you.
+        if(draw.Collection() is not { Enabled: true } current || current.Id == Guid.Empty) return false;
+        if(current.Id != collection) { draw.Look.Invalidate(); return false; }
+        return valid && assigned == collection;
+    }
+
+    // The character's own gear record keeps the real gear under a glamour.
+    private static unsafe PartialPiece GearAt(SkinDraw draw, int model, int race) {
+        var body = (CharacterBase*)draw.Draw;
+        var worn = body->GetModelType() == CharacterBase.ModelType.Human
+            ? (&((Human*)body)->Head)[model] : ((GameCharacter*)draw.Actor)->DrawData.Equipment((DrawDataContainer.EquipmentSlot)model);
+        return new(GearModels[model].Equip, worn.Id, worn.Variant, race);
+    }
+
+    /// <summary>Starts looking up the piece the hand is on and a mod option hiding just it. Null: not looked up
+    /// (partial undressing off, no spot clicked, Penumbra not there).</summary>
     private unsafe PartialLookup? StartPartial(int slot, HandHold? hold) {
         if(!config.PartialUndress || !UndressSlotKnown(slot) || Objects.LocalPlayer is not { } self) return null;
-        if(hold is not { Spot.ClickedVertex: >= 0, Spot.ClickedCloud: { Done: true } cloud } || hold.Spot.ClickedVertex >= cloud.Vertices.Count) return null;
+        if(hold is not { Spot.ClickedVertex: >= 0, Spot.ClickedCloud: { Done: true, Draw: { } look, Outfit: { } outfit, Input: { } input } cloud } ||
+            cloud != Skin(self.Address) || hold.Spot.ClickedVertex >= cloud.Vertices.Count) return null;
         var spot = cloud.Vertices[hold.Spot.ClickedVertex];
         if(spot.RestNormal.LengthSquared() < 1e-6f) return null;
         try {
-            var character = (GameCharacter*)self.Address;
-            var draw = character->GameObject.DrawObject;
-            if(draw == null || draw->Object.GetObjectType() != ObjectType.CharacterBase) return null;
-            var characterBase = (CharacterBase*)draw;
-            // (the item drawn, as Glamourer reads it: the character's own gear record keeps the real gear under a glamour)
-            var human = characterBase->GetModelType() == CharacterBase.ModelType.Human ? (Human*)characterBase : null;
-            // the gear models as drawn now: file, what it stands in for, the pieces shown, the item's model id and variant
-            var models = new List<(int Model, string File, string GamePath, uint Attributes, uint Shapes, ushort Id, byte Variant)>();
-            for(var i = 0; i < GearModels.Length && i < characterBase->SlotCount; i++) {
-                var model = characterBase->Models[i];
-                if(model == null || model->ModelResourceHandle == null) continue;
-                var name = ResourcePath(ref model->ModelResourceHandle->ResourceHandle.FileName);
-                var bar = name.LastIndexOf('|');
-                if(bar >= 0) name = name[(bar + 1)..];
-                if(!name.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase)) continue;
-                var worn = human != null ? (&human->Head)[i] : character->DrawData.Equipment((DrawDataContainer.EquipmentSlot)i);
-                models.Add((i, name, cloud.GamePath(i, name), model->EnabledAttributeIndexMask, model->EnabledShapeKeyIndexMask, worn.Id, worn.Variant));
-            }
-            if(models.Count == 0) return null;
+            var body = ((GameCharacter*)self.Address)->GameObject.DrawObject;
+            if(body == null || body->Object.GetObjectType() != ObjectType.CharacterBase) return null;
+            var draw = new SkinDraw(self.Address, cloud.Number, self.ObjectIndex, (nint)body, look);
+            var collection = cloud.Collection.Id;
+            if(!PartialCollection(draw, collection)) return null;
+            var gear = new PartialPiece[GearModels.Length];
+            for(var i = 0; i < gear.Length && i < ((CharacterBase*)body)->SlotCount; i++) gear[i] = GearAt(draw, i, outfit.Race);
             // Penumbra: your collection, every mod's settings as they are now (temporary ones too), where the mods are
-            var (_, _, (collection, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(0);
             var (code, settings) = Interface.GetIpcSubscriber<Guid, bool, bool, int, (int, Dictionary<string, (bool, int, Dictionary<string, List<string>>, bool, bool)>?)>("Penumbra.GetAllModSettings")
                 .InvokeFunc(collection, false, false, PartialKey);
             var root = Interface.GetIpcSubscriber<string>("Penumbra.GetModDirectory").InvokeFunc();
@@ -139,7 +164,7 @@ public sealed partial class Plugin {
                 Log.Warning($"[undress] partial: Penumbra's mod settings couldn't be read (code {code})");
                 return null;
             }
-            var lookup = new PartialLookup { Slot = slot };
+            var lookup = new PartialLookup { Slot = slot, Draw = draw, Collection = collection };
             // (a temporary setting an option can't be switched inside: that mod's left alone)
             var presets = ApplyPresetIpc.HasFunction;
             var locked = new HashSet<string>();
@@ -152,10 +177,15 @@ public sealed partial class Plugin {
                 temporary.Add($"{dir} (p{s.Item2}, '{holder}' {queried}{(left ? ", left alone" : "")})");
             }
             var why = $"presets {presets}; temporary settings: {string.Join("; ", temporary)}";
-            var (at, facing, race, parents) = (spot.Rest, Vector3.Normalize(spot.RestNormal), cloud.Race, cloud.Parents);
+            var (at, facing, revision) = (spot.Rest, Vector3.Normalize(spot.RestNormal), look.Version.Files);
             Background.Run("undressing looked up", stopping => {   // (what's found is taken off by a later frame: nothing to finish once there are none)
-                try { lookup.Found = FindPartial(models, at, facing, race, parents, settings, root, locked, why, stopping); }
-                catch(Exception ex) { Log.Warning($"[undress] partial: the lookup failed ({ex})"); }
+                try {
+                    var files = FilesOf(input);
+                    if(look.Changed || files.Revision != revision) { lookup.Changed = true; return; }
+                    var part = FindPartial(outfit, gear, at, facing, settings, root, locked, why, stopping);
+                    lookup.Changed = look.Changed || !files.Still();
+                    if(!lookup.Changed) lookup.Found = part;
+                } catch(Exception ex) { Log.Warning($"[undress] partial: the lookup failed ({ex})"); }
                 finally { lookup.Done = true; }
             });
             return lookup;
@@ -167,15 +197,17 @@ public sealed partial class Plugin {
 
     /// <summary>The piece the hand rests on and the mod option that hides just it. Null: bare skin, the gear's main
     /// piece, or no option for it - the whole slot.</summary>
-    private PartialOption? FindPartial(List<(int Model, string File, string GamePath, uint Attributes, uint Shapes, ushort Id, byte Variant)> models,
-        Vector3 at, Vector3 facing, ushort race, Dictionary<string, string> parents,
+    private PartialOption? FindPartial(Ape.Outfit outfit, PartialPiece[] gear, Vector3 at, Vector3 facing,
         Dictionary<string, (bool Enabled, int Priority, Dictionary<string, List<string>> Options, bool Inherited, bool Temporary)> settings, string root, HashSet<string> locked,
         string why, CancellationToken stopping) {
-        if(FindPiece(models, at, facing, race, parents) is not var (index, parts, mdl)) { Log.Information("[undress] partial: no gear under the hand - the whole slot"); return null; }
-        var hit = models[index];
-        var (equip, slot, letter) = GearModels[hit.Model];
+        if(FindPiece(outfit, at, facing) is not var (hit, parts) || hit.Model is not { } mdl) {
+            Log.Information("[undress] partial: no gear under the hand - the whole slot");
+            return null;
+        }
+        var piece = gear[hit.Slot];
+        var (_, slot, letter) = GearModels[hit.Slot];
         var switchable = Switchable(mdl, parts, letter);
-        var where = $"{Path.GetFileName(hit.File)} {(switchable.Count > 0 ? string.Join("+", switchable) : "main piece")}";
+        var where = $"{Path.GetFileName(hit.Input.File)} {(switchable.Count > 0 ? string.Join("+", switchable) : "main piece")}";
         if(switchable.Count == 0) { Log.Information($"[undress] partial: hand on {where} - the whole slot"); return null; }
         var mods = new Dictionary<string, (ModMeta Meta, int Priority, Dictionary<string, List<string>> Options, bool Temporary)>();
         var unread = new List<string>();
@@ -185,17 +217,17 @@ public sealed partial class Plugin {
             if(ReadModMeta(Path.Combine(root, dir)) is { } meta) mods[dir] = (meta, s.Priority, s.Options, s.Temporary);
             else unread.Add(dir);
         }
-        var piece = new PartialPiece(equip, hit.Id, hit.Variant, race);
-        var vanilla = VanillaImc(equip, hit.Id, hit.Variant);
-        if(PickOption(mods, piece, switchable, locked, vanilla, WeighModel(mdl, parts, hit.Attributes, letter)) is not { } pick) {
+        var vanilla = VanillaImc(piece.Equip, piece.Id, piece.Variant);
+        var model = WeighModel(mdl, parts, hit.Input.Attributes, letter);
+        if(PickOption(mods, piece, switchable, locked, vanilla, model) is not { } pick) {
             Log.Information($"[undress] partial: hand on {where} - no mod option hides it, the whole slot");
             Log.Information($"[undress] partial: why: {ExplainMiss(mods, piece, switchable, locked, vanilla)} | mods root '{root}', on but unreadable: {string.Join(", ", unread)} | {why}");
             return null;
         }
         Log.Information($"[undress] partial: hand on {where} - {pick.ModName} / {pick.Group} / {pick.Option} {(pick.On ? "on" : "off")}{(pick.Previous != null ? $" (was {pick.Previous})" : "")} hides {pick.Attribute}" +
             $" ({(pick.Cost >= PieceCost ? $"{pick.Cost / PieceCost} other piece(s) with it" : "nothing else")})");
-        return new PartialOption(slot, hit.Model, pick.Mod, pick.ModName, pick.Group, pick.GroupId, pick.Option, pick.OptionId, pick.On, pick.NamesSafe, pick.Attribute, hit.File,
-            mdl.Attributes, pick.Previous, pick.PreviousId);
+        return new PartialOption(slot, hit.Slot, pick.Mod, pick.ModName, pick.Group, pick.GroupId, pick.Option, pick.OptionId, pick.On, pick.NamesSafe, pick.Attribute, hit.Input.File,
+            model.Names, pick.Previous, pick.PreviousId, piece);
     }
 
     /// <summary>The game's own IMC attributes for the item (what's drawn when no mod has a say), null: unknown.</summary>
@@ -209,57 +241,27 @@ public sealed partial class Plugin {
 
     /// <summary>Which piece: every shown cloth vertex of every gear model in front of the skin point (-6..15 cm along its
     /// facing, within 2.5 cm of that line, facing the same way), rest pose; the one furthest out is what the hand is on.
-    /// Its model (into models) and its piece (submesh attributes).</summary>
-    private (int Index, uint Parts, MdlReader Mdl)? FindPiece(List<(int Model, string File, string GamePath, uint Attributes, uint Shapes, ushort Id, byte Variant)> models,
-        Vector3 at, Vector3 facing, ushort race, Dictionary<string, string> parents) {
+    /// Its slot and its piece (submesh attributes).</summary>
+    private static (Ape.BoundSlot Gear, uint Parts)? FindPiece(Ape.Outfit outfit, Vector3 at, Vector3 facing) {
         var bestT = float.MinValue;
-        (int, uint, MdlReader)? best = null;
-        for(var m = 0; m < models.Count; m++) {
-            var gear = models[m];
-            var bytes = ReadModelBytes(gear.File);
-            if(bytes == null) continue;
-            // (one damaged model: skipped - the others still looked through)
-            MdlReader mdl;
-            try { mdl = MdlReader.Read(bytes, shown: (gear.Attributes, gear.Shapes)); }
-            catch(Exception ex) { Log.Warning($"[undress] partial: {System.IO.Path.GetFileName(gear.File)} unreadable ({ex.GetType().Name})"); continue; }
-            // made for another race: reshaped onto this skeleton first, as the skin is (SkinReading.cs)
-            var named = RaceDeformer.RaceOf(gear.GamePath.Length > 0 ? gear.GamePath : gear.File);
-            var reshape = named != 0 ? raceDeformer?.For(race, named) : null;
-            var reshapeCache = new Dictionary<string, RaceDeformer.Affine>();
-            RaceDeformer.Affine ReshapeFor(string bone) {
-                if(reshapeCache.TryGetValue(bone, out var found)) return found;
-                string? up = bone;
-                var guard = 0;
-                found = RaceDeformer.Affine.Identity;
-                while(up != null && guard++ < 64) {
-                    if(reshape!.TryGetValue(up, out var listed)) { found = listed; break; }
-                    up = parents.TryGetValue(up, out var parent) ? parent : null;
-                }
-                return reshapeCache[bone] = found;
-            }
-            foreach(var mesh in mdl.Meshes) {
-                if(mesh.Hidden || IsBodySkinMaterial(mesh.Material)) continue;   // (nothing of it drawn; the body's skin in a gear model: not a piece)
-                for(var i = 0; i < mesh.Vertices.Count && i < mesh.Parts.Count; i++) {
-                    var (p, normal, slots, weights) = mesh.Vertices[i];
-                    if(reshape != null) {
-                        Vector3 pos = Vector3.Zero, turned = Vector3.Zero;
-                        var total = 0f;
-                        for(var k = 0; k < Math.Min(slots.Length, weights.Length); k++) {
-                            if(weights[k] <= 0 || slots[k] >= mesh.Bones.Length) continue;
-                            var a = ReshapeFor(mesh.Bones[slots[k]]);
-                            pos += a.Apply(p) * weights[k];
-                            turned += (a.Apply(normal) - a.Apply(Vector3.Zero)) * weights[k];
-                            total += weights[k];
-                        }
-                        if(total > 0) { p = pos / total; normal = turned / total; }
-                    }
-                    var d = p - at;
+        (Ape.BoundSlot, uint)? best = null;
+        foreach(var gear in outfit.Slots.Span) {
+            if((uint)gear.Slot >= GearModels.Length) continue;
+            foreach(var mesh in gear.Meshes.Span) {
+                if(mesh.Drawn.Hidden || IsBodySkinMaterial(mesh.Source.Material)) continue;
+                var vertices = mesh.Vertices.Span;
+                for(var i = 0; i < vertices.Length; i++) {
+                    var vertex = vertices[i];
+                    if(vertex.Count == 0) continue;
+                    var d = vertex.Rest - at;
                     var t = Vector3.Dot(d, facing);
                     if(t < -0.06f || t > 0.15f || t <= bestT) continue;
                     if(d.LengthSquared() - t * t > 0.025f * 0.025f) continue;
+                    var normal = vertex.Normal;
                     if(normal.LengthSquared() > 1e-6f && Vector3.Dot(normal, facing) < 0) continue;
                     bestT = t;
-                    best = (m, mesh.Parts[i], mdl);
+                    var first = mesh.Drawn.FirstPart.Span[i];
+                    best = (gear, first < 0 ? 0u : mesh.Source.Parts.Span[first].Attributes);
                 }
             }
         }
@@ -268,13 +270,8 @@ public sealed partial class Plugin {
 
     /// <summary>The option switched: a Penumbra temporary setting on your collection, the rest of the mod as it is now.
     /// True: done (or Penumbra said no - told in chat).</summary>
-    private bool SwitchPart(PartialOption part, string by) {
+    private bool SwitchPart(PartialOption part, string by, SkinDraw draw, Guid collection) {
         try {
-            var (valid, _, (collection, _)) = Interface.GetIpcSubscriber<int, (bool, bool, (Guid, string))>("Penumbra.GetCollectionForObject.V5").InvokeFunc(0);
-            if(!valid || Objects.LocalPlayer == null) {
-                Say("[Slappy & Grabby] your character isn't there right now - nothing came off.");
-                return true;
-            }
             var (code, now) = Interface.GetIpcSubscriber<Guid, string, string, bool, bool, int, (int, (bool, int, Dictionary<string, List<string>>, bool, bool)?)>("Penumbra.GetCurrentModSettingsWithTemp")
                 .InvokeFunc(collection, part.Mod, string.Empty, false, false, PartialKey);
             if(code != 0 || now is not { } current || !current.Item1) {
@@ -299,6 +296,7 @@ public sealed partial class Plugin {
             }
             var inherit = held is { Inherit: true };   // (it inherited from the parent collections: back to that on redress)
             int result;
+            if(!PartialCollection(draw, collection)) return OutfitChanged();
             try {
                 result = ApplyOption(collection, part.Mod, part.GroupId, part.Group, part.OptionId, part.Option, part.On, false, key, owner);
             } catch(Dalamud.Plugin.Ipc.Exceptions.IpcError) {
@@ -322,6 +320,7 @@ public sealed partial class Plugin {
                     options[group] = list;
                 }
                 if(!found && part.On) options[part.Group] = new List<string> { part.Option };
+                if(!PartialCollection(draw, collection)) return OutfitChanged();
                 result = Interface.GetIpcSubscriber<int, string, string, (bool, bool, int, IReadOnlyDictionary<string, IReadOnlyList<string>>), string, int, int>("Penumbra.SetTemporaryModSettingsPlayer.V5")
                     .InvokeFunc(0, part.Mod, string.Empty, (false, true, current.Item2, options), PartialSource, PartialKey);
             }
