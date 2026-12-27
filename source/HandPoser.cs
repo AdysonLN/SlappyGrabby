@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 /// <summary>Poses the hands of one character on whatever they hold: where the palm goes (HandPoserAim.cs), the arm to it, the fingers
 /// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own: the hands you see have one,
 /// the ghost of the hand under the mouse another. <paramref name="glance"/>: the ghost's, it leaves nothing on a measured body.</summary>
-internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, LooseChains looseChains, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
+internal sealed unsafe partial class HandPoser(Plugin old, HandSpares spares, Holds holds, HoldPoses holdPoses, LooseChains looseChains, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
     HandDemo handDemo, StrokeFollow strokeFollow, HandFrame handFrame, HandReach handReach, HandOverlay handOverlay, MeasuredGlance? glance) {
     private Settings config => old.config;
 
@@ -69,8 +69,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         // (a hand DPS: the arm alone reaches the shaft, from the shoulder - no crouching, leaning or turning to it)
         if(legs) foreach(var h in hands) if(h is { Stroking: true, Releasing: false }) { legs = false; break; }
         // put back what the game had, if it didn't pose the arms again since our last change (a frozen pose)
-        var touched = old.SpareSet();
-        var starts = old.SpareStarts();
+        var touched = spares.Touched();
+        var starts = spares.Starts();
         var set = handSolves[0].Set;
         (set.Actor, set.Hands, set.Local, set.Cheap, set.AfterKiss, set.Preview, set.Mesh, set.Dt) = (actor, hands, local, cheap, afterKiss, preview, previewMesh, dt);
         (set.Body, set.RootAt, set.RootTurn, set.RootScale, set.Touched, set.Starts) = (body, rootAt, rootTurn, rootScale, touched, starts);
@@ -182,7 +182,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(headLook > 0f) KeepHeadOnTarget(actor, body, pose, headWas, headLook, touched);
         set.BlendFrom = starts;
         if(legs || twisted || bent) {
-            set.BlendFrom = old.SpareStarts();
+            set.BlendFrom = spares.Starts();
             foreach(var index in starts.Keys) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
                 set.BlendFrom[index] = bone != null ? *bone : starts[index];
@@ -196,7 +196,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(set.MetArm >= 0 && hands[set.MetArm] != null) {
             // (it's taken hold of something meanwhile: from where it had come to)
             if(ReferenceEquals(set.BlendFrom, starts)) {
-                set.BlendFrom = old.SpareStarts();
+                set.BlendFrom = spares.Starts();
                 foreach(var (index, start) in starts) set.BlendFrom[index] = start;
             }
             foreach(var index in Subtree(body, pose, BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[set.MetArm]))))
@@ -719,7 +719,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                 // (the other arm's gone with it: what that hand blends in from / out to)
                 if(hands[1 - side] != null) {
                     if(ReferenceEquals(set.BlendFrom, starts)) {
-                        set.BlendFrom = old.SpareStarts();
+                        set.BlendFrom = spares.Starts();
                         foreach(var (index, start) in starts) set.BlendFrom[index] = start;
                     }
                     foreach(var index in Subtree(body, pose, ArmTop(body, pose, 1 - side, BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[1 - side])))))
@@ -772,8 +772,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
     private unsafe void LeaveBody(HandSet set, List<nint> followed) {
         var (actor, hands, body, afterKiss, preview, starts, touched) = (set.Actor, set.Hands, set.Body, set.AfterKiss, set.Preview, set.Starts, set.Touched);
         var pose = set.Pose;
-        if(!ReferenceEquals(set.BlendFrom, starts)) old.HandBack(set.BlendFrom);
-        if(preview) { old.HandBack(starts); old.HandBack(touched); return; }
+        if(!ReferenceEquals(set.BlendFrom, starts)) spares.Back(set.BlendFrom);
+        if(preview) { spares.Back(starts); spares.Back(touched); return; }
         // remember what was written on top of what, so a frozen pose doesn't stack it
         foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -796,8 +796,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                 if(slapUpper >= 0) foreach(var index in Subtree(body, pose, ArmTop(body, pose, side, slapUpper))) if(touched.Contains(index)) posedNow.Add(index);
             }
         }
-        old.HandBack(starts);
-        old.HandBack(touched);
+        spares.Back(starts);
+        spares.Back(touched);
         if(!followed.Contains(actor)) followed.Add(actor);
         foreach(var h in hands) if(h != null && !followed.Contains(h.Actor)) followed.Add(h.Actor);
     }

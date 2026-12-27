@@ -549,9 +549,10 @@ public sealed partial class Plugin : IDalamudPlugin {
         armsHeldBack = new ArmsHeldBack(scene, freeArms);
         handReach = new HandReach(mainConfig, scene, holds, kissing, leading, springs, looseChains);
         handOverlay = new HandOverlay(mainConfig, () => ShowSkin, HandSkin);
-        handPoser = new HandPoser(this, holds, holdPoses, looseChains, arms, skinNow, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts,
+        var handSpares = new HandSpares();
+        handPoser = new HandPoser(this, handSpares, holds, holdPoses, looseChains, arms, skinNow, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts,
             handDemo, strokeFollow, handFrame, handReach, handOverlay, null) { Elbows = freeArms };
-        ghostPoser = new HandPoser(this, holds, holdPoses, looseChains, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts,
+        ghostPoser = new HandPoser(this, handSpares, holds, holdPoses, looseChains, arms, ghostSkin, scene, crouching, stances, dpsSounds, openHoles, measuredSpots, holeSpots, testToy, shafts,
             handDemo, strokeFollow, handFrame, handReach, handOverlay, new MeasuredGlance()) { Elbows = freeArms };
         handGrips = new HandGrips(mainConfig, grabCircles, testToy, holeSpots, patHands, springs, looseChains, handPoser);
         slapImpacts = new SlapImpacts(config, holds, jiggles, slapsFelt, ownToys, sounds.Clips, soundPlayer, springs, handGrips, Count);

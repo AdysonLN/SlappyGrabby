@@ -30,6 +30,7 @@
   GameHook
   GameHooks
   GatedLog
+  HandSpares
   HandStroke
   HolePreset
   HonorificStat
@@ -97,14 +98,13 @@
   SyncPair
   TipSettings
   ToyRoute
+  Turns
   UndressPiece
   WarmList
   WhenLogging
   WrittenFiles
   ZoneDef
   ZoneKind
-1 Base, not yet:
-  LessGarbage.cs
 2 Scene:
   Carries
   CarryFit
