@@ -652,7 +652,6 @@
 4 Features, not yet:
   Actors.cs
   ArmAnswers.cs
-  Balloon.cs
   BodyView.cs
   CharacterSigns.cs
   Climax.cs
@@ -799,6 +798,7 @@
   PhonePoseBar
   PickList
   KnotRows
+  LeashCommands
   Look
   PluginTip
   SharpFonts
@@ -842,7 +842,6 @@
   KeyCombos.cs
   KeyConditions.cs
   KnownCodes.cs
-  LeashWindow.cs
   OnlineCount.cs
   OptionsWindow.cs
   PairAudioUi.cs

@@ -866,11 +866,11 @@ public sealed partial class Plugin {
         }
         if(d.TryGetProperty("ll", out var ll) && ll.ValueKind == JsonValueKind.Array)
             foreach(var l in ll.EnumerateArray()) {
-                if(l.ValueKind != JsonValueKind.Object || leashes.Count >= LeashesPerHand * 2) continue;
+                if(l.ValueKind != JsonValueKind.Object || leashes.Count >= Leashes.PerHand * 2) continue;
                 var to = Str(l, "to");
                 if(to.Length == 0) continue;
                 leashes.Add(new WantedLeash {
-                    To = to, Side = Math.Clamp(Int(l, "s", 1), 0, 1), Slot = Math.Clamp(Int(l, "n", 0), 0, LeashesPerHand - 1), Skin = KnownSkin(Str(l, "k")),
+                    To = to, Side = Math.Clamp(Int(l, "s", 1), 0, 1), Slot = Math.Clamp(Int(l, "n", 0), 0, Leashes.PerHand - 1), Skin = KnownSkin(Str(l, "k")),
                     CuffFront = Int(l, "cf", 0) == 1, Balloon = Int(l, "bl", 0) == 1, Crotch = Int(l, "cr", 0) == 1, Ok = Int(l, "ok", 0) == 1, Nipple = Spot(l, "np"), Minion = Spot(l, "ms"),
                     NippleOut = l.TryGetProperty("no", out var no) && no.NumSingle(out var noValue) && float.IsFinite(noValue) ? Math.Clamp(noValue, -0.03f, 0.06f) : 0f,
                     Spot = Spot(l, "sp"),

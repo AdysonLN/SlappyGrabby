@@ -78,6 +78,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly Leading leading;
     private readonly Leashes leashes;
     private readonly Balloons balloons;
+    private readonly LeashCommands leashCommands;
     private readonly Walker walker;
     private readonly WeaponFollow weaponFollow;
     private readonly PropFaces propFaces;
@@ -296,9 +297,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, who => leading!.IsLed(who), companions.CloneSay);
         leashes = new Leashes(mainConfig, companions, carrying, remotes.Values, consents.LeashVisible, consents.LeashAcceptedBy,
             RemoteFor, GposeCopyOf, leashLines, leashBodyScales,
-            names, NameOf, soundPlayer, HideMyLeashNow, () => Count(ref config.StatLeashesClipped), () => leashPickWindow.IsOpen = false);
+            names, NameOf, soundPlayer, HideMyLeashNow, () => Count(ref config.StatLeashesClipped));
         balloons = new Balloons(mainConfig, leashes, companions, IsPlayer,
             (nint holder, int side, out System.Numerics.Vector3 hand) => FistDrawn(holder, side, out hand) || FistPoint(holder, side, out hand, out _));
+        leashCommands = new LeashCommands(mainConfig, leashes, balloons, carrying, holds, holdPoses, consents, companions, remotes.Values,
+            names, NameOf, soundPlayer, Save, PutPhoneAway, TakePickedSpot, SayIfNoLeashMinion);
         leading = new Leading(mainConfig, holds, holdPoses, carrying, companions, heldPlayers, ledAnimation, perf, remotes, byIdent,
             new(RemoteFor, IsPair, LocalOne, IdentOf, NameOf, LeaderReallyAt, () => StrangersTest, WalkAgreedWith, WalkAgreed, consents.LeashCrossed,
                 () => followingPair ? followedOwner : 0),
@@ -413,10 +416,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         devWindows.AddWindow(devWindow);
         tuningWindow = new TuningWindow(this);
         windows.AddWindow(tuningWindow);
-        leashWindow = new LeashWindow(this);
-        windows.AddWindow(leashWindow);
-        balloonWindow = new LeashWindow(this, true);
-        windows.AddWindow(balloonWindow);
+        windows.AddWindow(leashCommands.MakeWindow(false, DpsPoseActors, DpsPoseTarget, TriggerYank));
+        windows.AddWindow(leashCommands.MakeWindow(true, DpsPoseActors, DpsPoseTarget, TriggerYank));
         windows.AddWindow(carrying.MakeCarryWindow());
         gposeWindow = new GposeWindow(this);
         windows.AddWindow(gposeWindow);
@@ -467,8 +468,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(faceCaptureWindow);
         handDemoWindow = new HandDemoWindow(this);
         windows.AddWindow(handDemoWindow);
-        leashPickWindow = new LeashPickWindow(this);
-        windows.AddWindow(leashPickWindow);
+        windows.AddWindow(leashCommands.MakePicker());
         introWindow = new IntroWindow(this);
         windows.AddWindow(introWindow);
         // Dalamud hides plugin drawing in GPose by default - and the grab / slap overlay is drawing, so keep it on there

@@ -26,7 +26,7 @@ public sealed partial class Plugin {
         minionMouseWas = down;
         var lines = new List<LeashLine>();
         foreach(var line in leashes.Mine) if(IsCompanion(line.Actor) && ObjectAlive(line.Actor)) lines.Add(line);
-        var carried = leashes.Carrying && ThroatType(TypePart(leashes.CarrySkin)) && (leashes.Reaching == 0 || leashes.ReachClipped);
+        var carried = leashes.Carrying && Leashes.ThroatType(TypePart(leashes.CarrySkin)) && (leashes.Reaching == 0 || leashes.ReachClipped);
         var io = ImGui.GetIO();
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
         if(minionDragging != null && (!down || !ctrl || !lines.Contains(minionDragging))) {

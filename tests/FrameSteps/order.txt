@@ -194,7 +194,7 @@ UiOn | C+ undo (draw) | UndoDeltas
 UiOn | refresh hands | () => { DropGoneHolds(); RefreshHands(); }
 UiOn | arm body | UpdateArmBody
 UiOn | leash reach | UpdateLeashReach
-UiOn | leash window | UpdateLeashWindow
+UiOn | leash window | leashCommands.UpdateLeashWindow
 UiOn | rope grounds | UpdateRopeGrounds
 UiOn | moans | UpdateMoans
 UiOn | mouth sounds | mouthSounds.Update

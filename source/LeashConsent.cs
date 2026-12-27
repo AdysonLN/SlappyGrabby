@@ -163,7 +163,7 @@ internal sealed partial class Consents {
             foreach(var e in skip.EnumerateArray())
                 if(e.ValueKind == JsonValueKind.Array && e.GetArrayLength() == 3 && e[0].ValueKind == JsonValueKind.String &&
                    e[0].GetString() is { Length: > 0 and <= 32 } holder && e[1].NumInt32(out var side) && side is 0 or 1 &&
-                   e[2].NumInt32(out var slot) && slot is >= 0 and < LeashesPerHand) except.Add((holder, side, slot));
+                   e[2].NumInt32(out var slot) && slot is >= 0 and < Leashes.PerHand) except.Add((holder, side, slot));
         remote.Leashes.LeashExcept = Spare.Same(remote.Leashes.LeashExcept, except);
         var denies = Lists(d, "ln", pairs.Uid());
         var accepts = Lists(d, "lk", pairs.Uid());

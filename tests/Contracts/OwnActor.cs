@@ -27,7 +27,7 @@ internal static class OwnActor {
         foreach(var (who, name, own) in new[] { (actor, "an actor", true), (copy, "the test copy", true), (stranger, "a stranger", false) }) {
             Is($"{name} can be clicked", h.Call("Leashable", who), own);
             Is($"{name} has agreed", Agreed(who.Address), own);
-            h.Call("AttachLeash", who.Address, -1, null, false);
+            h.Call("AttachLeash|leashCommands.AttachLeash", who.Address, -1, null, false);
             Is($"{name} is on it", h.Call("LeashLineOf|leashes.LeashLineOf", who.Address) != null, own);
         }
         Is("a pair not asked yet has agreed", Agreed(pal.Address), false);

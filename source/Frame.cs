@@ -301,7 +301,7 @@ public sealed partial class Plugin {
                 new("refresh hands", () => { DropGoneHolds(); RefreshHands(); }),
                 new("arm body", UpdateArmBody),
                 new("leash reach", UpdateLeashReach),
-                new("leash window", UpdateLeashWindow),
+                new("leash window", leashCommands.UpdateLeashWindow),
                 new("rope grounds", UpdateRopeGrounds),
                 new("moans", UpdateMoans),
                 new("mouth sounds", mouthSounds.Update),

@@ -73,7 +73,7 @@ internal sealed partial class Leashes {
         var taken = new Dictionary<(nint, int), int>();
         foreach(var (holder, line) in poseLeashes) {
             taken.TryGetValue((holder, line.Side), out var n);
-            line.Slot = Math.Min(n, LeashesPerHand - 1);
+            line.Slot = Math.Min(n, PerHand - 1);
             taken[(holder, line.Side)] = n + 1;
         }
         poseLeashesNow = poseLeashes.ToArray();

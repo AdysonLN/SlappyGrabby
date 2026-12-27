@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // on it (the retractable leash, in your colours), swaying with the breeze, lagging behind as you walk, turning slowly.
 // Only how they're drawn: their character is where it always is, on the floor, walking after you. Sent with the leash:
 // they and the others see it too.
-public sealed partial class Plugin {
+internal sealed partial class LeashCommands {
     /// <summary>/slappy balloon: your target made your balloon - on your retractable leash at once, no reaching for them
     /// (already on your leash: up it goes - again: back down). No target: everyone on your leash up, or all back down.</summary>
     internal void BalloonCommand() {
