@@ -25,10 +25,10 @@ internal static class Jittery {
         var flat = Math.Clamp((level.Length() - .8f * MathF.Abs(foot.Y + .05f * unit)) / (.03f * unit), 0, 1) * Math.Clamp(((knee.Y - ankle.Y) / unit - .18f) / .08f, 0, 1);
         if(flat <= 0) return Quaternion.Identity;
         // Near full extension the knee travels with the square root of the lift. Ease the
-        // heel at the floor, fading the correction out by eight degrees of knee bend.
+        // heel at the floor. Square the weight so a bent leg keeps its usual tap.
         var cosine = Vector3.Dot(SafeNormal(knee - hip, default), SafeNormal(ankle - knee, default));
         var straight = Math.Clamp((cosine - .99f) * 100, 0, 1);
-        much *= 1 - .3f * straight * (1 - much * much);
+        much *= 1 - .3f * straight * straight * (1 - much * much);
         var axis = SafeNormal(Vector3.Cross(Vector3.UnitY, level), Vector3.UnitX);
         var up = Quaternion.CreateFromAxisAngle(axis, much * flat * 25 * MathF.PI / 180);
         by = ball + Vector3.Transform(-foot, up) - ankle;
