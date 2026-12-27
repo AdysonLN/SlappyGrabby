@@ -37,6 +37,8 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HandPreview handPreview;
     internal readonly SettingsWindow settingsWindow;
     private readonly OptionsWindow optionsWindow;
+    private readonly DpsPosePage dpsPosePage;
+    private readonly Wearables clothes = new();
     private readonly CageWindow cageWindow;
     private readonly DangleWindow dangleWindow;
     internal readonly Window tuningWindow;
@@ -660,7 +662,11 @@ public sealed partial class Plugin : IDalamudPlugin {
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true),
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.AnimSwitch(ref policy, width));
         windows.AddWindow(pairPermissions = new PairPermissionsWindow(mainConfig, pairRoster, pairList, pairSounds, consents, pairMenu, () => serverLink!, Save));
-        optionsWindow = new OptionsWindow(this, cumGroup, jets, fluidPick, drips, keptFluid);
+        var spotPage = new DpsSpotPage(actorSettings, dpsProfiles, dps, dpsPick, measuredSpots, testToy);
+        var shaftPage = new DpsShaftPage(mainConfig, actorSettings, dpsProfiles, cages, clothes, penisModes, shafts, shaftTipPick, measuredTips, () => cageWindow!.IsOpen = true);
+        var statsPage = new OptionsWindow.StatsPage(adult => { requestedStatsTab = adult; statsWindow.IsOpen = true; }, ResetStats);
+        optionsWindow = new OptionsWindow(this, cumGroup, jets, fluidPick, drips, keptFluid, statsPage,
+            new UndressPage(undressing, undressControls, clothes), new FaceRows(drool, fluidPick), shaftPage, spotPage);
         handDpsEdit = new HandDpsEdit(mainConfig, holds, handPoser, mouseOwner, handleScreen, Save, optionsWindow.DpsSection);
         windows.AddWindow(optionsWindow);
         devWindow = new DevWindow(this, puddles);
@@ -692,6 +698,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         hearts = new ClimaxHearts(mainConfig, actorSettings, scene, climaxes, sequence, sharedClimax, shafts, shaftTips, shaftOpening, shaftTipPick,
             standIns, floorDebug, bodyView, dpsSpeeds, dpsCommands, names, penisModes, holeSpots, toyPosing, keptFluid, shots, drips, jets, flood, cumAim, cumGroup, grabTits, grabbedBreasts,
             new(() => ownActors.Controlled?.Address ?? 0, () => ownActors.ControlOn, dpsFingers.FingeredInWords, Save, speed => DpsSpeedSet = speed, settingsWindow.HeartBindPopup, CountClimax));
+        dpsPosePage = new DpsPosePage(mainConfig, dpsActors, posedDps, hearts, testToy, carrying, holds, leashes, Save, settingsWindow.DpsSpeedSlider);
         gposeSession = new GposeSession(store, actorSettings, ownActors, ownObjects, standIns, companions, remotes, holds, holdPoses, carrying,
             kissControls.Mine, kissing, poseExport, dps, posedDps, animationSync, stances, standing, oral,
             grabbing, tailDrag, new(() => gposeWindow.GposeWindowsEnter(dpsWindow, hearts, actorsPanel), () => gposeWindow.GposeWindowsLeave(dpsWindow, hearts),
@@ -706,7 +713,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(timelineWindow);
         dpsDevWindow = new DpsDevWindow(actorSettings, faces, expressionCapture, drips, flood, strings, jets, fluidPick, copyForTests, () => climaxes.ClimaxOn, Save);
         windows.AddWindow(dpsDevWindow);
-        dpsConfigWindow = new DpsConfigWindow(optionsWindow, actorSettings, dpsProfiles, new HolePresets(actorSettings, dpsProfiles, dpsActors.GposeActorName, Save),
+        dpsConfigWindow = new DpsConfigWindow(spotPage, actorSettings, dpsProfiles, new HolePresets(actorSettings, dpsProfiles, dpsActors.GposeActorName, Save),
             holeSeeThrough, testToy, Save);
         toyboxWindow = new ToyboxWindow(this, toybox, toyPosing, handleScreen, mouseOwner,
             new(handleGhost.HandleReady, handleGhost.HandleSeen, handleGhost.LightHandle, handleGhost.MouseOffHand, grabbing.ElbowHandle), keys);
@@ -716,7 +723,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         devWindows.AddWindow(perfWindow);
         statsWindow = new StatsWindow(this);
         windows.AddWindow(statsWindow);
-        cageWindow = new CageWindow(this, cages, () => { LoadWearables(); return new(mainConfig.Cages, wearables, wearableNames); }, undressing.WornNow);
+        cageWindow = new CageWindow(this, cages, () => { var (items, names) = clothes.ForCages(); return new(mainConfig.Cages, items, names); }, undressing.WornNow);
         windows.AddWindow(cageWindow);
         dangleWindow = new DangleWindow(this, () => config);
         windows.AddWindow(dangleWindow);

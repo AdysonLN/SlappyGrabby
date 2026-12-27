@@ -99,7 +99,7 @@ public sealed partial class Plugin {
                     if(filterDps && refreshDps) ImGui.SetNextItemOpen(expandDps, ImGuiCond.Always);
                     if(Look.DpsHazardHeader("Test Toy###dpstoysettings")) {
                         ImGui.Indent();
-                        changed |= DpsToySettings(config);
+                        changed |= spots.DpsToySettings(config);
                         if(changed) editingToy = ImGui.IsAnyItemActive();
                         ImGui.Unindent();
                     }

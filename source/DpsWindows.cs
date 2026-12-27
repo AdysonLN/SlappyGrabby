@@ -216,7 +216,7 @@ internal sealed class DpsWindow : Window {
 internal sealed class DpsConfigWindow : Window {
     public override void PreDraw() => ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
     public override void PostDraw() => ImGui.PopStyleColor();
-    private readonly OptionsWindow optionsWindow;
+    private readonly DpsSpotPage spots;
     private readonly ActorSettings actorSettings;
     private readonly DpsProfiles profiles;
     private readonly HolePresets presets;
@@ -224,10 +224,10 @@ internal sealed class DpsConfigWindow : Window {
     private readonly TestToy testToy;
     private readonly Action save;
 
-    internal DpsConfigWindow(OptionsWindow optionsWindow, ActorSettings actorSettings, DpsProfiles profiles, HolePresets presets,
+    internal DpsConfigWindow(DpsSpotPage spots, ActorSettings actorSettings, DpsProfiles profiles, HolePresets presets,
         HoleSeeThrough seeThrough, TestToy testToy, Action save)
         : base("Configure Holes###GrabbySlappyDpsConfig", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
-        this.optionsWindow = optionsWindow;
+        this.spots = spots;
         this.actorSettings = actorSettings;
         this.profiles = profiles;
         this.presets = presets;
@@ -239,7 +239,7 @@ internal sealed class DpsConfigWindow : Window {
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(320, 60), MaximumSize = new Vector2(4000, 4000) };
     }
 
-    public override void OnOpen() => optionsWindow.CollapseSpots();
+    public override void OnOpen() => spots.CollapseSpots();
 
     // (the see-through's only while this window's up)
     public override void OnClose() => seeThrough.Off();
@@ -285,11 +285,11 @@ internal sealed class DpsConfigWindow : Window {
                 // (the test toy out: its settings the same dropdown as the DPS window's - the same settings, both at once)
                 if(testToy.On && (!SelfLalafell || Client.IsGPosing) && Look.DpsHazardHeader("Test Toy###holetoysettings")) {
                     ImGui.Indent();
-                    if(optionsWindow.DpsToySettings(actorSettings.Yours())) save();   // (as the DPS window: yours)
+                    if(spots.DpsToySettings(actorSettings.Yours())) save();   // (as the DPS window: yours)
                     ImGui.Unindent();
                 }
                 if(!SelfLalafell || Client.IsGPosing) { presets.Draw(global); ImGui.Spacing(); }
-                if(profiles.DrawDpsSettingsFor(optionsWindow.DpsConfig)) save();
+                if(profiles.DrawDpsSettingsFor(spots.DpsConfig)) save();
                 want = ImGui.GetCursorPosY();
             }
             ImGui.EndChild();

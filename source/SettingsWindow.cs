@@ -1718,7 +1718,7 @@ public sealed partial class Plugin {
                 changed |= DpsSpeedSlider(width, "How fast you and your partner go");
                 ImGui.SetCursorScreenPos(new Vector2(left, ImGui.GetCursorScreenPos().Y + 3 * Scale));
             } else {
-                plugin.optionsWindow.DpsPose();
+                plugin.dpsPosePage.DpsPose();
                 ImGui.Dummy(new Vector2(1, 8 * Scale));
             }
 

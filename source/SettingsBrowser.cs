@@ -62,7 +62,7 @@ public sealed partial class Plugin {
             resetPage = null;
             pendingReset = null;
             scrollTop = true;
-            statsResetStep = 0;
+            stats.CancelReset();
         }
 
         public override void Draw() {
@@ -295,7 +295,7 @@ public sealed partial class Plugin {
                 changed |= Row(o,c,results,first,last,ref statsDrawn);
                 ImGui.PopID();
             }
-            if(!statsDrawn) statsResetStep = 0;
+            if(!statsDrawn) stats.CancelReset();
             if(searching && alpha < 1) ImGui.PopStyleVar();
             return changed;
         }
@@ -425,7 +425,7 @@ public sealed partial class Plugin {
             ImGui.BeginDisabled(reason != null);
             if(!editor) changed |= ControlFor(o,c,controlWidth);
             else if(o.Id == "Stats" && !results) {
-                if(IconButton("##statsWindow",FontAwesomeIcon.ExternalLinkAlt,"Open statistics in a separate window")) OpenStats();
+                if(IconButton("##statsWindow",FontAwesomeIcon.ExternalLinkAlt,"Open statistics in a separate window")) stats.OpenStats();
             }
             else if(o.Id == "Setup" && !results) {
                 if(IconButton("##config",FontAwesomeIcon.SlidersH,"DPS configurations")) plugin.dpsConfigWindow.Toggle();
@@ -463,15 +463,15 @@ public sealed partial class Plugin {
 
         private bool Editor(Option o, Settings c) {
             switch(o.Id) {
-                case "Layers": return Undress(c);
+                case "Layers": return undress.Undress(c);
                 case "Devices": return toySettings.DrawToys(c, plugin.ownToys, UiScale, UiToggle);
                 case "HonorificStats":
                     honorificPage ??= new HonorificPage(plugin.honorificTitle);
-                    return honorificPage.Draw(c, ref showAdultStats, PageColour(Page.Walking), PageColour(Page.DPS), statNumbers.AsSpan(^TitleStats.Length));
+                    return stats.HonorificStats(c, honorificPage);
                 case "Stats":
                     if(search.Length != 0 || modified || Current == Page.Favorites)
-                        if(ToolButton("Open in separate window",FontAwesomeIcon.ExternalLinkAlt,ImGui.GetContentRegionAvail().X,PageColour(Page.Stats))) OpenStats();
-                    Stats(c);
+                        if(ToolButton("Open in separate window",FontAwesomeIcon.ExternalLinkAlt,ImGui.GetContentRegionAvail().X,PageColour(Page.Stats))) stats.OpenStats();
+                    stats.Stats(c);
                     return false;
                 case "Dependencies":
                     Dependencies();
