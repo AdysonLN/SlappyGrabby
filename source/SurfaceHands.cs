@@ -864,42 +864,44 @@ public sealed partial class Plugin {
 
     /// <summary>(As it's posed) the elbow's way, turned up and out as far as keeps the forearm off what the hand lies on: a high bar's edge, a table you're
     /// low at. All in the body's own space.</summary>
-    private Vector3 LeanElbow(nint who, int side, float length, Vector3 shoulder, Vector3 spot, Vector3 pole, float outward) {
-        if(!leans.TryGetValue((who, side), out var lean) || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return pole;
-        var back = Quaternion.Inverse(rootTurn);
-        var line = spot - shoulder;
-        var far = line.Length();
-        var want = 0f;
-        if(lean.Thick <= 0 && far > .01f && !lean.Going) {
-            float upper = length * HandPlace.Upper / HandPlace.Arm, fore = length - upper, scale = MathF.Max(rootScale.Y, .05f);
-            var reach = Math.Clamp(far, MathF.Abs(upper - fore) + .001f, (upper + fore) * .9995f);
-            var along = line / far;
-            var angle = MathF.Acos(Math.Clamp((upper * upper + reach * reach - fore * fore) / (2 * upper * reach), -1, 1));
+    private Vector3 LeanElbow(nint who, int side, Body body, PoseView pose, Vector3 spot, Vector3 pole) {
+        if(!leans.TryGetValue((who, side), out var lean) || !Root(who, out var rootAt, out var rootTurn, out var rootScale) ||
+           ArmBonesOf(body, pose, side) is not { } arm || !ReadArm(pose, arm, out var now, out var collar)) return pole;
+        var line = spot - now.Shoulder;
+        var want = lean.Elbow;
+        if(want == 0 && lean.Thick <= 0 && line.Length() > .01f && !lean.Going) {
+            // The same lengths and fold as the arm about to be posed, after the collar has lifted.
+            var hang = HangOf(now, collar);
+            var placed = Ape.Posing.ArmPlacer.Bend(arm, hang, spot, pole, Quaternion.Identity);
+            if(!placed.Found) return pole;
+            // A hint nearly along the arm leaves the choice of side to APE. Swing from that side too.
+            pole = SafeNormal(placed.Arm.Off, pole);
+            float length = hang.Upper + hang.Fore, scale = MathF.Max(rootScale.Y, .05f);
+            var back = Quaternion.Inverse(rootTurn);
             Vector3 on = Vector3.Transform(lean.At - rootAt, back) / rootScale, out_ = Vector3.Transform(lean.Out, back), way = Vector3.Transform(lean.Way, back);
             // (from its front edge on)
             var edge = MathF.Max(.02f, (lean.Keep - LeanClear * scale) / scale);
-            float Into(float swing) {
-                var bends = ElbowSwung(pole, line, swing, outward);
-                bends = SafeNormal(bends - along * Vector3.Dot(bends, along), -Vector3.UnitY);
-                var elbow = shoulder + (along * MathF.Cos(angle) + bends * MathF.Sin(angle)) * upper;
+            float Into(float degrees) {
+                var bent = placed.Arm.Swung(arm, degrees);
                 var deep = 0f;
                 for(var i = 0; i <= 8; i++) {
-                    var p = Vector3.Lerp(elbow, shoulder + along * reach, i / 9f);
+                    var p = Vector3.Lerp(bent.Elbow, bent.Wrist, i / 9f);
                     if(MathF.Abs(lean.Out.Y) > .5f && Vector3.Dot(on - p, way) > edge + .02f) continue;
                     deep = MathF.Max(deep, (.038f - .012f * i / 9) * length / HandPlace.Arm - Vector3.Dot(p - on, out_));
                 }
                 return deep;
             }
-            if(Into(0) > .002f) {
-                // (as little as does it: up and out, or else in)
-                var least = Into(0);
-                for(var i = 1; i <= 9; i++) { var swing = i * 9 * MathF.PI / 180; var deep = Into(swing); if(deep < least - .001f) (least, want) = (deep, swing); if(deep < .002f) break; }
+            var least = Into(0);
+            if(least > .002f) {
+                for(var degrees = 9; degrees <= 81; degrees += 9) {
+                    var deep = Into(degrees);
+                    if(deep < least - .001f) (least, want) = (deep, degrees * MathF.PI / 180);
+                    if(deep < .002f) break;
+                }
             }
         }
-        // (put by hand: that way, wherever it goes)
-        if(lean.Elbow != 0) want = lean.Elbow;
         lean.Swing += (want - lean.Swing) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 9));
-        return MathF.Abs(lean.Swing) < .003f ? pole : ElbowSwung(pole, line, lean.Swing, outward);
+        return MathF.Abs(lean.Swing) < .003f ? pole : ElbowSwung(pole, line, lean.Swing, arm.Left ? 1 : -1);
     }
 
     // ---- the mouse

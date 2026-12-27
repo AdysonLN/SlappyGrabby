@@ -20,7 +20,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     internal delegate (RpGripped Hold, Vector3 Spot, Vector3 Wrist, Vector3 Fingers, Vector3 Palm, bool Anew) AimForLean(nint who, int side,
         LeanHand lean, RpHandForm form, float length, float handLength, (Vector3 Shoulder, Quaternion Frame, float Scale, float Outward) body, Vector3? drawnOff);
     internal sealed record Surfaces(Func<bool> Any, Func<nint, int, LeanHand?> On, Action<HashSet<nint>> Owners, Action<nint, int> Forget, Action Reached,
-        ArmForLean Arm, Func<float, RpHandForm, float, bool> RoundReady, AimForLean Aim, Func<nint, int, float, Vector3, Vector3, Vector3, float, Vector3> Elbow);
+        ArmForLean Arm, Func<float, RpHandForm, float, bool> RoundReady, AimForLean Aim, Func<nint, int, Body, PoseView, Vector3, Vector3, Vector3> Elbow);
 
     // What's thrown (6.4r, 6.4s).
     internal delegate float BallRoom(Prop p, in RpArmView arm);
@@ -916,7 +916,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
         var pole = goes is { } bends ? bends.Elbow : Vector3.Transform(new Vector3(outward * .6f, -1, -.18f), arm.Heading);
         if(!arm.Type.StartsWith("lean", StringComparison.Ordinal)) pole = RpElbowOut(arm, shoulder, spot, pole);
-        else if(item == null) pole = surfaces.Elbow(who, side, arm.Length, shoulder, spot, pole, outward);
+        else if(item == null) pole = surfaces.Elbow(who, side, body, pose, spot, pole);
         // (thrown: it goes as fast as the throw has it, not as an elbow's let go by itself)
         if(arm.Throwing) arm.Put.Reset();
         var swung = handPoser.PlaceArm(body, pose, side, spot, fingersWay, palmWay, pole, item != null ? RpEditOf(item).Swing : 0, arm.Put, touched);

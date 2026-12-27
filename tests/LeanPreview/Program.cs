@@ -7,6 +7,7 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy.Tests;
 
@@ -35,6 +36,7 @@ internal static unsafe class Program {
         Start();
         if(plans) { Plans(); return 0; }
         ArmsDown();
+        Elbows();
         Bounds();
         Looks();
         Choosing();
@@ -122,6 +124,29 @@ internal static unsafe class Program {
         leans.Clear();
         Arms.Clear();
         Body.Stand();
+    }
+
+    // A table 12 cm below the shoulder. In close the arm can only fold 156 degrees.
+    private static void Elbows() {
+        h.Call("propHands.RpTrack", me, false);
+        var body = h.Call("HandBody", me);
+        var pose = Headless.View(Pointer.Box(Body.Pose, typeof(hkaPose*)));
+        var leans = (IDictionary)h.Get("leans")!;
+        var dt = h.Get("lastDt");
+        h["lastDt"] = .05f;
+        for(var side = 0; side < 2; side++) {
+            var shoulder = (Vector3)Of(Arms[Key(side)]!, "Shoulder");
+            foreach(var (reach, degrees) in new[] { (.35f, 63), (.05f, 72) }) {
+                var wrist = shoulder + Vector3.UnitZ * reach;
+                leans[Key(side)] = Headless.New("LeanHand", ("At", Stood + wrist - Vector3.UnitY * .12f), ("Out", Vector3.UnitY), ("Way", Vector3.UnitZ), ("Keep", .5f));
+                var pole = (Vector3)h.Call("LeanElbow", me, side, body, pose, wrist, -Vector3.UnitY)!;
+                var swung = MathF.Atan2(side == 0 ? pole.X : -pole.X, -pole.Y);
+                Check(MathF.Abs(swung - degrees * MathF.PI / 180 * (1 - MathF.Exp(-.45f))) < .001f, $"arm {side} at {reach} m swings out toward {degrees} degrees");
+            }
+        }
+        h["lastDt"] = dt;
+        leans.Clear();
+        Arms.Clear();
     }
 
     // ---- an arm tried only as far as it's of use
