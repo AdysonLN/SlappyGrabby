@@ -72,6 +72,7 @@ internal static unsafe class Program {
         PairHit();
         DartRounds();
         Baskets();
+        CaughtBall();
         OffersGone();
         BurntGone();
         LeftBehind();
@@ -776,6 +777,31 @@ internal static unsafe class Program {
         Check(score() == "2 points", "putting the last prop away ends the streak even with nothing flying");
         Do("ballGame.RpRoundsLeft", Enum.Parse(Headless.Kind("LeftWhy")!, "Zone"));
         Check(score() == "2 points", "the streak stays behind with the hoop");
+        Clear();
+    }
+
+    private static void CaughtBall() {
+        var hoop = Down(Taken(me, -1, "rp_hoop"), Stood);
+        Headless.Set(hoop, "Shown", true);
+        var rim = (Vector3)Do("ballGame.RpRimOf", P(hoop)).Gave!;
+        var ball = Theirs(-1, "rp_basketball", 1);
+        Headless.Set(ball, "Key", "basketball");
+        Headless.Set(Do("propMessages.HeardOf", Id(ball)).Gave!, "tells", Headless.New("RpMoreSaid", ("Via", "in")));
+        var shouts = (IList)h.Get("ballGame.rpShouts")!;
+        int ThroughTwice() {
+            Down(ball, There);
+            Do("tumbling.RpRunSet");
+            var flight = ((IDictionary)h.Get("tumbling.rpRun.Things")!)[Id(ball)]!;
+            Do("tumbling.rpRun.Throw", flight, rim + Vector3.UnitY, Quaternion.Identity, -Vector3.UnitY, Vector3.Zero, (nint)0);
+            void At(Vector3 at) { Headless.Set(flight, "At", at); Do("ballGame.RpGameStep", Scene); }
+            shouts.Clear();
+            for(var i = 0; i < 2; i++) { At(rim + Vector3.UnitY); At(rim - Vector3.UnitY); }
+            At(Stood + Vector3.UnitY * 1.2f);
+            return shouts.Count;
+        }
+        Check(ThroughTwice() == 1, "a pair's ball scores once through the same hoop on one throw");
+        Do("ballGame.RpCaught", Scene, ball, me);
+        Check(Of(ball, "From") is "" && ThroughTwice() == 1, "caught and thrown again, it can score in that hoop again");
         Clear();
     }
 

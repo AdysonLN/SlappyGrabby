@@ -113,9 +113,8 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     // ---- what's become of it
     private sealed class RpShout { public Vector3 At; public string Says = string.Empty; public double Since; public bool Big; }
     private readonly List<RpShout> rpShouts = new();
-    private readonly Dictionary<long, Vector3> rpBallsWere = new();
-    private readonly Dictionary<long, long> rpInOf = new();                  // (in already, this throw: that one)
-    private readonly HashSet<long> rpDartsFly = new();
+    // (a catch ends the throw too: the next one can score in the same hoop)
+    private readonly Dictionary<long, (Vector3 At, long ScoredIn)> rpBallsWere = new();
     private int rpRow;
     private readonly List<long> rpBallsGone = new();
 
@@ -134,29 +133,36 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
     }
 
     internal bool RpGameToClear => rpBallsWere.Count > 0 || rpRounds.Count > 0 || rpRow != 0;
-    internal void RpGameStops() { rpBallsWere.Clear(); rpDartsFly.Clear(); rpInOf.Clear(); rpRounds.Clear(); rpRow = 0; }
+    internal void RpGameStops() { rpBallsWere.Clear(); rpRounds.Clear(); rpRow = 0; }
     internal bool RpGameOn() { if(rpBallsWere.Count > 0) return true; foreach(var i in props.All) if(props.Exchanges.Waiting(i.P.Id) || propMessages.Tells(i.P.Id).Pass?.Length > 0) return true; return false; }
     /// <summary>(Every frame, after what's flying's been moved on) through a hoop, into a board, to a friend.</summary>
     internal void RpGameStep(PropScene scene) {
         var now = RpClock;
         rpBallsGone.Clear();
         foreach(var id in rpBallsWere.Keys) if(!tumbling.RpMoving(id)) rpBallsGone.Add(id);
-        foreach(var id in rpBallsGone) { rpBallsWere.Remove(id); if(props.Find(id, out var lay)) { if(lay.From.Length == 0 && lay.Row != 0) { if(!rpInOf.ContainsKey(id)) rpRow = 0; lay.Row = 0; } if(rpDartsFly.Contains(id)) RpDartIn(lay); } rpInOf.Remove(id); rpDartsFly.Remove(id); }
+        foreach(var id in rpBallsGone) {
+            if(!rpBallsWere.Remove(id, out var last) || !props.Find(id, out var lay)) continue;
+            if(lay.From.Length == 0 && lay.Row != 0) { if(last.ScoredIn == 0) rpRow = 0; lay.Row = 0; }
+            if(lay.P.Rig.Kind == "dart") RpDartIn(lay);
+        }
         List<(RpItem, nint)>? caught = null;
         using var lent = Spare.List(out List<RpShot> shots);
         tumbling.RpShots(shots);
         foreach(var shot in shots) {
             var item = shot.Item; var id = item.P.Id;
-            var had = rpBallsWere.TryGetValue(id, out var was); rpBallsWere[id] = shot.At;
-            if(item.P.Rig.Kind == "dart") { rpDartsFly.Add(id); continue; }
-            if(!had) continue;
+            var had = rpBallsWere.TryGetValue(id, out var last);
+            var (was, scoredIn) = last;
+            rpBallsWere[id] = (shot.At, scoredIn);
+            if(!had || item.P.Rig.Kind == "dart") continue;
             // (well under it by now, not through: missed)
-            if(item.From.Length == 0 && item.Row != 0 && shot.At.Y < was.Y && props.Find(item.Row, out var aimed) && shot.At.Y < RpRimOf(aimed.P).Y - 1.2f) { item.Row = 0; if(!rpInOf.ContainsKey(id)) rpRow = 0; }
+            if(item.From.Length == 0 && item.Row != 0 && shot.At.Y < was.Y && props.Find(item.Row, out var aimed) && shot.At.Y < RpRimOf(aimed.P).Y - 1.2f) { item.Row = 0; if(scoredIn == 0) rpRow = 0; }
             // (a pair's: in only if they say so - a hair's difference on the rim, and it'd count here and not there)
             if(item.From.Length > 0 && string.IsNullOrEmpty(propMessages.Tells(item.P.Id).Via)) continue;
             foreach(var hoop in props.All) {
-                if(hoop.P.Rig.Kind != "hoop" || !hoop.P.Placed || !hoop.Shown || !BallShapes.In(was, shot.At, hoop.P.Grip.At, hoop.P.Grip.Turn, hoop.P.Pose, hoop.P.Size) || rpInOf.TryGetValue(id, out var once) && once == hoop.P.Id) continue;
-                rpInOf[id] = hoop.P.Id; RpScored(scene, hoop, shot, was);
+                if(hoop.P.Rig.Kind != "hoop" || !hoop.P.Placed || !hoop.Shown || scoredIn == hoop.P.Id || !BallShapes.In(was, shot.At, hoop.P.Grip.At, hoop.P.Grip.Turn, hoop.P.Pose, hoop.P.Size)) continue;
+                scoredIn = hoop.P.Id;
+                rpBallsWere[id] = (shot.At, scoredIn);
+                RpScored(scene, hoop, shot, was);
             }
         }
         // (to somebody: into their hand, if they've one for it)
