@@ -11,6 +11,7 @@ internal sealed class PhoneHolder {
     internal ArmRise Arm = new(), Old = new();                             // (the arm that has it; the one that had it, on its way down)
     internal int Side = -1, OldSide = -1;
     internal float Since;                                                  // (seconds since it changed hands)
+    internal float Round;                                                  // (how far round the lens is, in radians, even past half a turn)
     internal float Hips;                                                   // (turned toward the lens, radians, + to the left, eased)
     internal float? Twist;                                                 // (the chest's turn, hips included. Even at zero the hand needs the chest's middle)
     internal (float Yaw, float Pitch)? Face;                               // (off the chest)
