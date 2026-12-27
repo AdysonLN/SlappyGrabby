@@ -132,10 +132,10 @@ internal static class ConsentAnswers {
     private static void Hands(List<string> wrong) {
         var h = Wire.Start();
         h["syncUid"] = "TESTASELF4";
-        h["holdHandsWith"] = Headless.PairValue(Pair(h), "Owner");
+        h["holdHandsWith|holdHandsKey.holdHandsWith"] = Headless.PairValue(Pair(h), "Owner");
         foreach(var mine in new[] { "none", "ask", "yes" })
             foreach(var theirs in new[] { "none", "hq", "hk" }) {
-                h["holdHandsDown"] = mine == "ask";
+                h["holdHandsDown|holdHandsKey.holdHandsDown"] = mine == "ask";
                 h["DefHandsOk"] = mine == "yes";
                 var word = theirs == "none" ? "" : $",\"{theirs}\":[\"TESTASELF4\"]";
                 Wire.Hear(h, Uid, $"{{\"v\":1,\"h\":[]{word}}}");

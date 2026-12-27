@@ -13,14 +13,14 @@ public sealed partial class Plugin {
         var me = Client.IsGPosing ? 0 : Objects.LocalPlayer?.Address ?? 0;
         armBodiesWanted.Clear();
         if(me != 0) WantArmBodies(me);
-        arms.UpdateArmBodies(me, armBodiesWanted, PickedWithin(ArmPointIdle)?.Actor ?? 0);
+        arms.UpdateArmBodies(me, armBodiesWanted, grabMesh.PickedWithin(ArmPointIdle)?.Actor ?? 0);
         for(var side = 0; side < 2; side++) arms.PrepareGrasp(side, me != 0 ? hands[side] : null, config.MeasuredSpots);
     }
 
     /// <summary>Ready before the first reach, also in GPose where there's no measured body.</summary>
     private void PreparePlacedArms() {
         if(SelfActor() is { } self) Ready(self.Address, hands, true);
-        if(actorHandsShown != 0) PrepareArmContact(actorHandsShown);
+        if(ownActors.HandsShown != 0) PrepareArmContact(ownActors.HandsShown);
         if(handPreview.Request is { } preview) {
             PrepareArmContact(preview.Actor);
             PrepareArmContact(preview.Target.Actor);

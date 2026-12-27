@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // goes by it and shows it to everyone, as it does its speeds all along (so both see the same, like the DPS speed).
 // The speeds in the settings are where each starts: a new one begins from them again.
 internal sealed class DpsRates(Scene scene, ActorSettings settings, TestToy testToy, Dictionary<string, RemotePlayer> remotes,
-    DpsSession.People people, Func<nint, bool> localOne, Func<int, Settings, HandStroke> handStrokeOf) {
+    DpsSession.People people, Func<nint, bool> localOne) {
     private Settings config => settings.Yours();
     internal const int RateLeftHand = 0, RateRightHand = 1, RateBob = 2, RateLick = 3;
     internal static readonly (float Min, float Max)[] RateRange = { (10f, 240f), (10f, 240f), (10f, 120f), (10f, 150f) };
@@ -21,7 +21,7 @@ internal sealed class DpsRates(Scene scene, ActorSettings settings, TestToy test
 
     private float RateSetting(int kind, Settings config) {
         var (min, max) = RateRange[kind];
-        var set = kind switch { RateBob => config.OralBobSpeed, RateLick => config.OralLickSpeed, _ => handStrokeOf(kind, config).Speed };
+        var set = kind switch { RateBob => config.OralBobSpeed, RateLick => config.OralLickSpeed, _ => StrokeSettings.HandStrokeOf(kind, config).Speed };
         return float.IsFinite(set) ? Math.Clamp(set, min, max) : min;
     }
 
