@@ -225,8 +225,8 @@ internal static unsafe class Program {
         Headless.Around(people);
         h.Setting("Enabled", true);
         h.Errors.Clear();   // (what it doesn't find without a game)
-        h.Call("PreparePlacedArms");
-        h.Call("PrepareArmContact", people[1].Address);   // (these holds are given straight to the poser)
+        h.Call("armsAhead.PreparePlacedArms");
+        h.Call("armsAhead.PrepareArmContact", people[1].Address);   // (these holds are given straight to the poser)
     }
 
     private static void PhoneArm() {
@@ -245,15 +245,6 @@ internal static unsafe class Program {
         Check("the phone follows the chest's drop, caps the lift and takes a quarter on the stick",
             MathF.Abs(low + .4f * MathF.Atan(.25f)) < .0001f && MathF.Abs(high - 31 * MathF.PI / 180) < .0001f &&
             MathF.Abs(stick - .4f * 1.15f * .25f * MathF.PI / 2) < .0001f, (low, high, stick));
-
-        // Two 25 cm bones put the elbow halfway along the reach, with 1 mm to spare at either end.
-        var shoulder = new Vector3(0, 1.5f, 0);
-        var elbow = shoulder + .25f * Vector3.UnitZ;
-        foreach(var (reach, along) in new[] { (0f, .002f), (.4f, .8f), (.7f, .998f) }) {
-            var fore = (Vector3)h.Call("StickForearm", shoulder, elbow, elbow + .25f * Vector3.UnitY, shoulder + reach * Vector3.UnitX, Vector3.UnitX, -Vector3.UnitY)!;
-            var expected = new Vector3(along, MathF.Sqrt(1 - along * along), 0);
-            Check($"stick forearm at {reach} m with the elbow down", Vector3.Distance(fore, expected) < .0001f, fore);
-        }
 
         int BoneAt(string name) => Array.FindIndex(rig, b => b.Name == name);
         var hips = model[0][BoneAt("j_kosi")].Translation;
@@ -498,7 +489,7 @@ internal static unsafe class Program {
         var edge = new Vector3(.26f, 1.16f, .45f);
         var stretched = Grip(0, -Vector3.UnitZ, 1, edge);
         h.Call("holds.handsOwn.Take", 0, stretched);
-        h.Call("PreparePlacedArms");
+        h.Call("armsAhead.PreparePlacedArms");
         float Kept() => Turning(stretched).Turn;
         // (a search starts by noting where it's at. Moved a hair from there, it's still the same place to it)
         var origin = typeof(Ape.Posing.GripSearch).GetField("origin", Headless.Any)!;
@@ -586,7 +577,7 @@ internal static unsafe class Program {
     private static void PreviewBesideWaitingArm(int theirHand, int expectedLinks) {
         // Stop where the preview runs. Calling the marker ourselves would hide a late mark.
         static string Name(object step) => (string)Headless.Field(step.GetType(), "Name")!.GetValue(step)!;
-        var steps = ((Array)h.Get("frameLists.Bones.steps")!).Cast<object>();
+        var steps = ((Array)h.Get("frames.frameLists.Bones.steps")!).Cast<object>();
         foreach(var step in steps.SkipWhile(s => Name(s) != "holds gone").TakeWhile(s => Name(s) != "hand preview"))
             ((Action)Headless.Field(step.GetType(), "Run")!.GetValue(step)!)();
 
@@ -705,7 +696,7 @@ internal static unsafe class Program {
         foreach(var weight in new[] { .25f, 0f }) {
             h.Call("BoneUpdate");
             Headless.Set(right, "Weight", weight);
-            h.Call("MarkWaitingArms");
+            h.Call("armsAhead.MarkWaitingArms");
             Check($"out of reach at weight {weight}: the arm waits only while easing back",
                 Gather() == (weight > 0 ? both - 3 : both) && End(2, before) == (weight == 0));
         }
@@ -715,7 +706,7 @@ internal static unsafe class Program {
         Headless.Set(right, "Weight", 1f);
         Headless.Set(right, "Leash", true);
         h.Call("holds.handsOwn.Take", 0, Hold(0, "Hand"));
-        h.Call("MarkWaitingArms");
+        h.Call("armsAhead.MarkWaitingArms");
         Check("the hand coming to meet yours waits from the first frame, the leash arm stays",
             Gather() == both - 3 && !End(2, Wrist(free)) && End(2, Wrist(hand)));
         h.Call("BoneUpdate");
@@ -723,15 +714,15 @@ internal static unsafe class Program {
 
         h.Call("holdPoses.SceneHoldPickSet", people[0].Address, people[1].Address, 3);   // (by the neck)
         model[1][free].Translation.Y -= .05f;
-        h.Call("MarkWaitingArms");
+        h.Call("armsAhead.MarkWaitingArms");
         Check("their longer arm leads the neck hold even though you started it", Gather() == both - 3 && !End(2, Wrist(free)));
         Rest();
         h.Call("BoneUpdate");
-        h.Call("MarkWaitingArms");
+        h.Call("armsAhead.MarkWaitingArms");
         Check("held by the neck, their hand hangs free from the first frame", Gather() == both && End(2, Wrist(free)));
         h.Call("holds.UpdatePartners", h.Call("holds.get_ActingNow"), h.Get("remotes"));
         h.Call("BoneUpdate");
-        h.Call("MarkWaitingArms");
+        h.Call("armsAhead.MarkWaitingArms");
         Check("their hand still hangs free once it has its own hold",
             ((IDictionary)h.Get("holds.partners")!).Contains(people[1].Address) && Gather() == both && End(2, Wrist(free)));
 
@@ -840,10 +831,10 @@ internal static unsafe class Program {
         Headless.Around(people[1], people[0]);
         Check("a redraw waits for the UI", Arm(0) == null);
         Headless.Around(people[1]);
-        h.Call("PreparePlacedArms");
+        h.Call("armsAhead.PreparePlacedArms");
         Headless.Around(people[1], people[0]);
         Check("nothing made for a body gone meanwhile", Arm(0) == null);
-        h.Call("PreparePlacedArms");
+        h.Call("armsAhead.PreparePlacedArms");
         Check("the next request gets the new arms", Arm(0) is { } fresh && fresh != left && Arm(0, true) == fresh);
     }
 

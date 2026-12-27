@@ -118,7 +118,7 @@ internal static class Program {
         foreach(var (text, keep) in new[] { ("  StOp  ", false), ("let go", true), ("letgoall", false) }) {
             h.Setting("DangleParts", 1);
             h.Setting("PermaDangle", keep);
-            h.Call("OnCommand", text);
+            h.Call("slashCommands.OnCommand", text);
             if(!Equals(parts.GetValue(h.Settings), keep ? 1 : 0)) wrong.Add(text);
         }
         Check("stop ends loose limbs like the button, unless set to stay", wrong, "so it does");

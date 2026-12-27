@@ -287,6 +287,8 @@
   AnimTold
   ArmAt
   ArmRun
+  ArmsAhead
+  ArmsTaken
   Art
   Assist
   AutoPairs
@@ -311,10 +313,12 @@
   CleanOf
   ClimaxCapture
   Climaxes
+  CommandKeys
   Companions
   Contact
   CopyLooks
   CountStat
+  CrouchFrame
   Crouching
   CrowdLooks
   CrowdOne
@@ -340,6 +344,7 @@
   DragRun
   DragSaid
   DragWay
+  DrawnDeltas
   DrawOffset
   DrinkColour
   DrinkDress
@@ -397,6 +402,7 @@
   Flood
   FloorDebug
   FloorWords
+  FluidClean
   FluidLooks
   FluidPick
   FluidTypes
@@ -487,6 +493,7 @@
   KeptSyncBytes
   Keys
   KissBones
+  KissFrame
   Kissing
   Knots
   LeadInfo
@@ -568,12 +575,12 @@
   PartialOption
   PartialPiece
   PartialSwitch
+  PartialUndressing
   PassedOut
   PatHands
   PenisModes
   PerfScene
   Phone
-  PhoneArmSolver
   PhoneBodies
   PhoneCamera
   PhoneCrowd
@@ -583,8 +590,8 @@
   PhoneFaces
   PhoneFlipCamera
   PhoneGlide
-  PhoneHeadSolver
   PhoneHolder
+  PhoneInHand
   PhoneLight
   PhoneModel
   PhoneMouse
@@ -594,6 +601,7 @@
   PhoneShot
   PhoneSnap
   PhotoKey
+  PlaceByGrab
   PlacedHand
   PlacedHands
   PlacedPose
@@ -750,6 +758,7 @@
   StandingBody
   StandInLooks
   StandIns
+  StandInsFrame
   StatCounts
   StatTitle
   StrandPoint
@@ -799,6 +808,7 @@
   ToyRemote
   ToyRun
   ToySent
+  ToysFrame
   ToysOnBodies
   ToySource
   ToyStroke
@@ -827,16 +837,6 @@
   WornIdle
   Wrecks
 4 Features, not yet:
-  ArmAnswers.cs
-  Forward/Names.cs
-  Forward/Perf.cs
-  LeashSkins.cs
-  PartialUndress.cs
-  PropDoings.cs
-  PropsMade.cs
-  RpAtTheBar.cs
-  RpPhone.cs
-  SurfaceHands.cs
 5 Edges:
   ActorsPanel
   ArmSync
@@ -880,6 +880,7 @@
   FaceCaptureWindow
   FaceRows
   FightWindow
+  FrameStart
   GposeActors
   GposeStyles
   GposeWindow
@@ -970,6 +971,7 @@
   SignHandles
   SignsDevPage
   SignsWindow
+  SlashCommands
   SoundOptions
   StateIn
   StateList
@@ -1005,16 +1007,18 @@
   ZoomDrag
   ZoomWindow
 5 Edges, not yet:
-  Commands.cs
-  RpWindow.cs
 6 Plugin:
+  Endings
+  FrameLists
+  Frames
+  FrameWatch
   Plugin
+  WarmUp
 6 Plugin, not yet:
   Frame.cs
   Plugin.cs
   StateTable.cs
   Unload.cs
-  Warm.cs
 
 # Classes whose fields may be open, and why: they only hold something for others. A class that does something with what it keeps doesn't belong here.
 plain data, saved: every field is a part of the settings file:

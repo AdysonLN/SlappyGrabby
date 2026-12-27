@@ -229,7 +229,7 @@ internal static unsafe partial class Program {
     }
 
     private static Action Step(string name) {
-        var lists = h.Get("frameLists")!;
+        var lists = h.Get("frames.frameLists")!;
         var bones = lists.GetType().GetProperty("Bones", Headless.Any)!;
         foreach(var step in (Array)Headless.Field(bones.PropertyType, "steps")!.GetValue(bones.GetValue(lists))!)
             if((string)Of(step, "Name")! == name) return (Action)Of(step, "Run")!;

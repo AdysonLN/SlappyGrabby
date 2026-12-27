@@ -159,7 +159,7 @@ internal static class Gates {
             // (the two palms are only known after the bone update)
             var points = (Func<int, int, int, (bool Ok, float Fx, float Fy, float Fz, float Tx, float Ty, float Tz)>)h.Ipc["GrabbySlappy.Gpose.Link.AlignPoints"].Answers!;
             if(points(201, 202, Hold) != default) wrong.Add("points before measuring");
-            var lineup = ((Array)h.Get("frameLists.Bones.steps")!).Cast<object>().Single(s => Equals(Headless.PairValue(s, "Name"), "lineup: bodies"));
+            var lineup = ((Array)h.Get("frames.frameLists.Bones.steps")!).Cast<object>().Single(s => Equals(Headless.PairValue(s, "Name"), "lineup: bodies"));
             ((Action)Headless.PairValue(lineup, "Run")!)();
             var seen = points(201, 202, Hold);
             if(!seen.Ok || !(Math.Abs(seen.Fx - 100) < 1 && Math.Abs(seen.Tx - 104) < 1)) wrong.Add($"palms came back as {seen}");

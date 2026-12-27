@@ -125,6 +125,7 @@ It had 1851 lines in `4787f92` and has 184 now.
 | The floor watch in `FloorProbe.cs` (`/slappy floor`) | Out; the file stays for what a copy stands on. `/slappy test floor` is another thing and stays | `522fa41` |
 | `FollowDrawn.cs` | Out, nothing drew with it any more | `292d9f9` |
 | `PhoneLookAt.cs` | Out; the eyes on the phone no longer use the game's own look-at | `fca19c7` |
+| `PhoneArmSolver.cs`, `PhoneHeadSolver.cs` | Out; APE's `ArmPlacer` and `HeadSolver` ([architecture.md, 5.110](architecture.md#5110-the-phone)) | solver lane S11 |
 | `GripCapture.cs`, `SkinWall.cs` | Out, a comment each | `693847e` |
 | `Dps.cs`, the bend, a spot's place, `/slappy dps log` | `DpsBend.cs`, `ShaftPath.cs`, `ShaftAfter.cs`, `DpsRecording.cs`, `ShaftBones.cs`; `HoleSpots.cs`, `SpotDefaults.cs`. Who is with whom is still in `Dps.cs` | `d6050f5b` to `d03fe27a` |
 | `DpsProp.cs`, `DpsPropRest`; `Leash.cs`, `MinionPose`, `LeashBoneN`, `PlaceStandIn`; `PutShotBone`, `FoldBlobs`, `FoldTubes` | `StandInBones.cs` | `8f47d956`, `51afb0be` |

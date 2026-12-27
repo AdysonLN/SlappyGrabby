@@ -10,10 +10,9 @@ namespace GrabbySlappy;
 /// <summary>Poses the hands of one character on whatever they hold: where the palm goes (HandPoserAim.cs), the arm to it, the fingers
 /// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own: the hands you see have one,
 /// the ghost of the hand under the mouse another. <paramref name="glance"/>: the ghost's, it leaves nothing on a measured body.</summary>
-internal sealed unsafe partial class HandPoser(Plugin old, HandSpares spares, Holds holds, HoldPoses holdPoses, LooseChains looseChains, Arms arms, SkinNow skinNow, SkinLanding skinLanding, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
+internal sealed unsafe partial class HandPoser(Settings config, Perf perf, Pairs pairs, Kissing kissing, Oral oral, Func<bool> fighting, HandSpares spares, Holds holds, HoldPoses holdPoses, LooseChains looseChains, Arms arms, SkinNow skinNow, SkinLanding skinLanding, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
     HandDemo handDemo, StrokeFollow strokeFollow, HandFrame handFrame, HandReach handReach, HandOverlay handOverlay, Leans leans, Phone phone, PhoneBodies phoneBodies, MeasuredGlance? glance) {
     private readonly SkinLanding landing = skinLanding;
-    private Settings config => old.config;
 
     internal const float GlideSpeed = 9f;                            // how quickly the hand glides to a new spot (higher: quicker)
     private const float GlideSpring = 15f;                          // (the same for the hand on the skin - a spring's: as quick, smoother)
@@ -29,6 +28,13 @@ internal sealed unsafe partial class HandPoser(Plugin old, HandSpares spares, Ho
 
     // A pair tells which grip they want, but not how far their arm turned to get it.
     private bool ChooseGrip(HandSet set) => set.Local || set.Preview || holds.Others.GetValueOrDefault(set.Actor) == set.Hands;
+
+    /// <summary>Whether this hold of yours may go by the grasp this frame: the settings, a stroking grip or fingering, nothing the
+    /// plain way alone knows. Settled false once it's been refused.</summary>
+    private bool GoesGrasp(HandHold hold, nint actor, bool plainOnly, bool grip, bool fingering) =>
+        hold.Arm.Grasp != false && config.MeasuredSpots && !plainOnly && !Client.IsGPosing && !hold.Test && !hold.Slap && !hold.Pat &&
+        (hold.Releasing && hold.Arm.Grasp == true || grip && hold.Stroking && !hold.Finger && testToy.ShaftOf(hold.Actor) == null || fingering && hold.Grip.FingerHole is { } hole && MeasuredSpots.LeftAlone(hole, hold.Grip.FingerWhich)) &&
+        actor == Objects.LocalPlayer?.Address && !LalaOnly(actor) && !LalaOnly(hold.Actor);
 
     /// <summary>The palm's facing (PalmOf) - the other way, if that's how you've set it.</summary>
     internal unsafe bool PalmNormal(Body body, PoseView pose, int side, out Vector3 normal, out Vector3 fingers, out Vector3 palmCentre) {
@@ -70,7 +76,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, HandSpares spares, Ho
         if(pose.None || pose.ModelInSync == 0 || !Root(actor, pose.Stance, out var rootAt, out var rootTurn, out var rootScale)) return;
         var body = HandBody(actor);
         // (perf timings on: where a set of hands' time goes, part by part - "set: ...")
-        var phase = old.Time("set: 0 start, legs, body");
+        var phase = perf.Time("set: 0 start, legs, body");
         // (a hand DPS: the arm alone reaches the shaft, from the shoulder - no crouching, leaning or turning to it)
         if(legs) foreach(var h in hands) if(h is { Stroking: true, Releasing: false }) { legs = false; break; }
         // put back what the game had, if it didn't pose the arms again since our last change (a frozen pose)
@@ -87,7 +93,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, HandSpares spares, Ho
         if(!preview) foreach(var one in hands) if(one != null) { one.OwnerOut = PassedOut.Is(actor); EaseElbow(one, dt, renderFrame); }
         for(var nth = 0; nth < 2; nth++) {
             var side = leftLast ? 1 - nth : nth;
-            old.Phase(ref phase, "set: 1 hold, grip");
+            perf.Phase(ref phase, "set: 1 hold, grip");
             var hold = hands[side];
             if(hold == null) continue;
             var solve = handSolves[side];
@@ -95,15 +101,15 @@ internal sealed unsafe partial class HandPoser(Plugin old, HandSpares spares, Ho
             (solve.Hold, solve.Side, solve.Nth) = (hold, side, nth);
             solve.Contact.Begin(hold);
             if(!StepHold(solve)) continue;
-            old.Phase(ref phase, "set: 2 palm target");
+            perf.Phase(ref phase, "set: 2 palm target");
             AimPalm(solve);
-            old.Phase(ref phase, "set: 3 swing, turn");
+            perf.Phase(ref phase, "set: 3 swing, turn");
             if(!SwingAndTurn(solve)) continue;
-            old.Phase(ref phase, "set: 4 shoulder, elbow");
+            perf.Phase(ref phase, "set: 4 shoulder, elbow");
             PlaceShoulder(solve);
-            old.Phase(ref phase, "set: 5 arm solve");
+            perf.Phase(ref phase, "set: 5 arm solve");
             if(!SolveArm(solve)) continue;
-            old.Phase(ref phase, "set: 6 fingers, after");
+            perf.Phase(ref phase, "set: 6 fingers, after");
             BendFingers(solve);
             FinishHand(solve);
         }
@@ -265,7 +271,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, HandSpares spares, Ho
         }
         // (a pair's hand whose arm they told: put on as it is, none of the rest)
         if(ToldArmFor(hold, actor, local, set.PlainOnly)) {
-            using(old.Time("hands: told arm"))
+            using(perf.Time("hands: told arm"))
                 if(arms.PoseToldArm(hold, side, actor, body, pose.Live, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)) {
                     if(hold.Releasing && hold.Weight <= 0 && !arms.ToldLeansBack(actor) && !arms.MeetReturning(actor, side)) hands.Drop(side);   // (their body back up first, their other arm back down)
                     return false;
@@ -322,8 +328,8 @@ internal sealed unsafe partial class HandPoser(Plugin old, HandSpares spares, Ho
         // a hand DPS round the measured shaft / into the measured opening: the whole arm worked out for it (HandGrasp.cs) -
         // yours, or a pair's from the grasp they told
         var grasped = false;
-        if(local ? old.GraspFor(hold, actor, set.PlainOnly, solve.Grip, solve.Fingering) : GoesToldGrasp(hold, actor, set.PlainOnly, solve.Grip, solve.Fingering))
-            using(old.Time("hands: grasp"))
+        if(local ? GoesGrasp(hold, actor, set.PlainOnly, solve.Grip, solve.Fingering) : GoesToldGrasp(hold, actor, set.PlainOnly, solve.Grip, solve.Fingering))
+            using(perf.Time("hands: grasp"))
                 grasped = local ? arms.PoseGrasp(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose.Live, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, solve.DirectedGrip ? this : null, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt)
                     : arms.PoseToldGrasp(hold, side, actor, body, pose.Live, solve.Fingering, solve.FingerGraspDepth, solve.FingerGraspDeepest, config.PenisFit, rootAt, rootTurn, rootScale, set.BlendFrom, touched, dt);
         if(hold.Finger && hold.Stroking && !hold.Releasing && (!grasped || hold.Grip.FingerIn)) dpsSounds.Finger(hold, hold.Actor, hold.Grip.GripT, hold.Part.SurfaceWorld, hold.Grip.StrokeSpeed);
@@ -348,7 +354,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, HandSpares spares, Ho
         // (the hover preview minds the other hand you really have on something. Shown stood in front of it, out of reach: placed as any other hand, below)
         if(preview) {
             if(pose.Stance == null && arms.NewArmCould(hold, actor, pose, set.PlainOnly)) {
-                using(old.Time("preview: rebuilt arm"))
+                using(perf.Time("preview: rebuilt arm"))
                     if(arms.PreviewNewArm(hold, side, holds.ActingNow.Hands[1 - side], actor, body, pose, solve.LandedAt ?? solve.Surface, solve.OnSkin ? -solve.FacePosed : Vector3.Zero, solve.FingerWay, rootAt, rootTurn, rootScale, set.BlendFrom, out var posed)) {
                         if(posed) CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, Matrix4x4.Identity, true);
                         (hold.Arm.SmoothFace, hold.Arm.SmoothFingers) = (solve.PalmFace, solve.FingerWay);
@@ -357,7 +363,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, HandSpares spares, Ho
             }
         } else if(arms.NewArmFor(hold, actor, pose, local, set.PlainOnly)) {
             solve.Surface = solve.LandedAt ?? solve.Surface;
-            using(old.Time("hands: rebuilt arm"))
+            using(perf.Time("hands: rebuilt arm"))
                 if(arms.PoseNewArm(hold, side, nth == 0 && hands[1 - side] != null, actor, body, pose.Live, solve.Surface, solve.OnSkin ? -solve.FacePosed : Vector3.Zero, solve.FingerWay, rootScale, set.BlendFrom, touched, dt)) {
                     SlideOn();
                     hold.Arm.HasWantedHand = false;
@@ -662,7 +668,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, HandSpares spares, Ho
         var (hold, side, upper, hand) = (solve.Hold, solve.Side, solve.Upper, solve.Hand);
         if(preview) {
             if(touched.Contains(hand)) {
-                using var capture = old.Time("preview: mesh capture");
+                using var capture = perf.Time("preview: mesh capture");
                 CaptureGhostHand(previewMesh!, body, pose, side, rootAt, rootTurn, rootScale, solve.HandDelta, solve.Cancelling);
             }
             return;

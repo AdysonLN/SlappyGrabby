@@ -5,9 +5,13 @@ using System.Numerics;
 namespace GrabbySlappy;
 
 /// <summary>Who wears which idle face, and whether it goes on through an emote: yours, a pair's, one given for a shot, only a sign's or a prop's.</summary>
-internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings actorSettings, HeldFaces heldFaces, FaceCapture capturedFaces, PhoneCrowd phoneCrowd,
+internal sealed class IdleWearers(Settings config, Scene scene, ActorSettings actorSettings, Faces faces, HeldFaces heldFaces, FaceCapture capturedFaces, PhoneCrowd phoneCrowd,
     Signs signs, PairEmotes pairEmotes, Props props, PropFaces propFaces, Tipsiness tipsiness, LedAnimation ledAnimation,
     Dictionary<string, RemotePlayer> remotes, Func<nint, RemotePlayer?> RemoteFor, Phone phone) {
+    /// <summary>Their face is somebody else's to say: a face picked for a phone, one that's captured or shown as an example.</summary>
+    internal bool FaceElsewhere(nint who) => !config.Enabled || who == faces.Demo.Actor ||
+        (SelfActor()?.Address == who ? phone.IsOut && heldFaces.Mine != 0 || capturedFaces.Running : RemoteFor(who) is { Phone.PhoneUp: true } remote && remote.Expression.Face != 0);
+
     /// <summary>Everyone who might have an idle face on.</summary>
     internal void MayWear(Dictionary<nint, FaceFacts> facts) {
         if(SelfActor() is { } me) FaceFacts.Of(facts, me.Address).MayDemo = !SelfLalafell && !DrawnLalafell(me.Address);

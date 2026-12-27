@@ -19,7 +19,7 @@ internal static class Unheld {
         Headless.Around([me, pal, .. stands]);
         h.Put("standIns.ours", slots.SelectMany((s, i) => new object[] { new object[] { me.Address, s.Slot }, Headless.New("StandIns+StandIn", ("Index", (ushort)(40 + i)), ("Address", stands[i].Address), ("Stage", 2)) }).ToArray());
 
-        var lists = h.Get("frameLists")!;
+        var lists = h.Get("frames.frameLists")!;
         var bones = lists.GetType().GetProperty("Bones", Headless.Any)!.GetValue(lists)!;
         var steps = ((Array)Headless.Field(bones.GetType(), "steps")!.GetValue(bones)!).Cast<object>().ToDictionary(s => (string)Headless.Field(s.GetType(), "Name")!.GetValue(s)!, s => (Action)Headless.Field(s.GetType(), "Run")!.GetValue(s)!);
 
