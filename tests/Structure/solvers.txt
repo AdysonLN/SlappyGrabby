@@ -6,25 +6,9 @@
 still to go to APE, an arm, a hand or its fingers:
   ArmAt.Eased
   ArmAt.To
-  GripWork.RpBallHand
-  GripWork.RpBetween
-  GripWork.RpBox
-  GripWork.RpCradle
-  GripWork.RpCup
-  GripWork.RpFromTop
-  GripWork.RpInRings
-  GripWork.RpPads
-  GripWork.RpPinch
-  GripWork.RpThumbTo
-  GripWork.RpWrap
   LeanPlans.LeanFingersFor
   LeanPlans.LeanRoundFor
-  PhoneArmSolver.Bend
-  PhoneArmSolver.Better
-  PhoneArmSolver.OwnArm
-  PhoneArmSolver.Strain
   PhonePoser.FindPhoneSpot
-  PhonePoser.FitPhoneGrip
   PhonePoser.KeepArmOutOfShot
   PlacedHands.PlaceHand
   PropHands.RpBringing.Round
@@ -38,10 +22,7 @@ still to go to APE, an arm, a hand or its fingers:
 
 still to go to APE, a back, a head, legs or a whole body:
   CarryPoser.CarryApply
-  CrowdLooks.LookAtCamera
   PhonePoser.TurnToPhone
-  PropHeads.Lean
-  PropScene.Towards
 
 what hangs, swings or is soft on a body, moved by its weight and not by a joint's reach:
   Climaxes.ThrobShaft

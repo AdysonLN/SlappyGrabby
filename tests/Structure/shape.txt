@@ -331,7 +331,7 @@ files that are too long, over 500 lines, and how many they may have:
   HandPoserAim.cs 900
   HandPreview.cs 600
   HandSigns.cs 600
-  Hands.cs 1800
+  Hands.cs 1700
   IdleFace.cs 600
   IdleFacePoses.cs 2000
   Jiggle.cs 700
@@ -351,7 +351,7 @@ files that are too long, over 500 lines, and how many they may have:
   RemoteHands.cs 700
   RemoteToy.cs 700
   RpActions.cs 600
-  RpGrip.cs 900
+  RpGrip.cs 700
   RpLevel.cs 600
   RpOutData.cs 1100
   RpScene.cs 600
