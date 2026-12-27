@@ -36,7 +36,7 @@ internal static class FingerShape {
             body.AskForArms();
             return null;
         }
-        return body.Rig.FingersOn(side, arms.Pose) is { } hand && hand.Read(pose) ? hand : null;
+        return arms.Fingers(side) is { } hand && hand.Read(pose) ? hand : null;
     }
 }
 
@@ -98,15 +98,5 @@ internal sealed class FingerBones {
     internal static void Put(Body body, PoseView pose, ReadOnlySpan<ReachMove> moves, HashSet<int> touched) {
         foreach(ref readonly var move in moves)
             if(Skeletons.Read(pose, move.Bone, out var at, out _)) RotateSubtree(body, pose, move.Bone, at, move.Rotation, touched);
-    }
-}
-
-internal sealed partial class Rig {
-    private readonly (FingerBones? Hand, bool Known)[] fingers = new (FingerBones?, bool)[2];
-
-    internal FingerBones? FingersOn(int side, PoseRig pose) {
-        ref var hand = ref fingers[side];
-        if(!hand.Known) hand = (HandRig.For(pose, side == 0 ? MotionSide.Left : MotionSide.Right) is { } rig ? new(pose, rig) : null, true);
-        return hand.Hand;
     }
 }

@@ -375,6 +375,9 @@ internal sealed unsafe partial class Rig {
         internal ObstacleBody Bare { get; } = ObstacleBody.Prepare(pose);
         private readonly ArmBones? left = ArmBones.For(pose, PinChains.HandL), right = ArmBones.For(pose, PinChains.HandR);
         internal ArmBones? this[int side] => side == 0 ? left : right;
+        private readonly FingerBones? leftFingers = FingersOn(pose, MotionSide.Left), rightFingers = FingersOn(pose, MotionSide.Right);
+        internal FingerBones? Fingers(int side) => side == 0 ? leftFingers : rightFingers;
+        private static FingerBones? FingersOn(PoseRig pose, MotionSide side) => HandRig.For(pose, side) is { } hand ? new(pose, hand) : null;
     }
 
     internal ArmPair? PlacedArms { get; private set; }
