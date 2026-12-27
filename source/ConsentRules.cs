@@ -165,6 +165,7 @@ internal sealed partial class Consents {
         EndOneTimePermissions();
         consentLine.Clear();
         lewdDenied.Clear();
+        fightDenied.Clear();
         shotRefused = new();
     }
 
@@ -220,7 +221,10 @@ internal sealed partial class Consents {
             case ConsentKind.Undress: undressDenied[uid] = now.AddSeconds(15); break;
             case ConsentKind.Dps or ConsentKind.Toy: dpsDenied[uid] = now.AddSeconds(20); break;
             case ConsentKind.RemoteToy: remoteToyDenied[uid] = now.AddSeconds(20); break;
-            case ConsentKind.Fight: fightDenied[uid] = now.AddSeconds(15); break;
+            case ConsentKind.Fight:
+                foreach(var (told, till) in fightDenied) if(till <= now) fightDenied.Remove(told);
+                fightDenied[uid] = now.AddSeconds(15);
+                break;
         }
     }
 

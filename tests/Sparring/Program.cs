@@ -176,6 +176,28 @@ namespace GrabbySlappy.Tests {
                 Check("only hits less than 4 s ago are kept", hits.Count == 1 && hits.Contains("recent"));
                 Check("only departures less than 30 s ago are kept", gone.Count == 1 && gone.Contains("recent"));
             }
+            {
+                var denied = (IDictionary)h.Get("fightDenied")!;
+                void Deny(string uid) => h.Call("DenyConsent", Enum.Parse(Headless.Kind("ConsentKind")!, "Fight"), uid);
+                Deny("first");
+                Deny("second");
+                Check("two told no: neither's asked for again for now", (bool)h.Call("FightToldNo", "first")! && (bool)h.Call("FightToldNo", "second")!);
+                denied["first"] = DateTime.UtcNow.AddSeconds(-1);
+                Deny("third");
+                Check("a no that's run out isn't kept", denied.Count == 2 && !denied.Contains("first"), denied.Count);
+                h.Call("ConsentsForget");
+                Check("logged out: none is", denied.Count == 0, denied.Count);
+            }
+            {
+                var was = (bool[])h.Get("fightKeyWas")!;
+                Array.Clear(was);
+                Headless.Set(h.Get("fightMe")!, "Down", true);
+                h["keys.typingNow"] = true;
+                h.Call("FightKeysTick");
+                Check("typing: a fight key counts as down till it's let go of, no press as the typing ends", was.All(w => w), string.Join(",", was));
+                h["keys.typingNow"] = false;
+                Headless.Set(h.Get("fightMe")!, "Down", false);
+            }
 
             Actors(one, two);
             Fight(stranger);

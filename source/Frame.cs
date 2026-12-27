@@ -311,7 +311,7 @@ public sealed partial class Plugin {
                 new("tidy held", heldPlayers.TidyHeld),
                 new("floor to copies", companions.CopyFloorToCopies),
                 new("being led", following.UpdateBeingLed),
-                new("let go key", UpdateLetGoKey),
+                new("let go key", letGo.UpdateKey),
                 new("undress", () => { undressControls.UpdateUndressKey(); UpdatePartialUndress(); undressControls.UpdateUndressConsent(); }),
                 new("fight", fightWindow.UpdateFight),
                 new("lineup", () => lineUps.Update(config, sequence.SequencedActors(), WorldSteady(), !NoFollowHere)),
