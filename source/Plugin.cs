@@ -408,7 +408,7 @@ public sealed partial class Plugin : IDalamudPlugin {
                 new(mainConfig, RemoteFor, SettingsFor, () => ledAnimation.SelfSwim() != 0 || lineUps!.Placed),
                 new(who => kissing!.Weight(who), who => kissing!.TakesLegs(who), (who, since) => oral!.LegWeight(who, since), () => kissing!.GposeNoCrouch), kissBones.KissDone, Time);
             leaning = new Leaning(crouching, scene, new(kissBones.LipsClicked, stances.StanceHands, scene.InCarryPose),
-                new(stances.LeanLegs, carryPoser.CarryReachOnce, kissBones.KissDone, Stances.EaseLick), Time);
+                new(stances.LeanLegs, carryPoser.PalmBack, kissBones.KissDone, Stances.EaseLick), Time);
         }
         tally = new Tally(mainConfig);
         statCounts = new StatCounts(mainConfig, tally, filesAhead, Save);
@@ -648,7 +648,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, dps, shafts, animByOther, Who);
         ownActors = new Actors(actorList, scene, actorSettings, copyForTests, ownObjects, companions, holds, leading, leashes, carrying, ledAnimation, lineUps,
             actorAnimations, actorLooks, () => fight!.SparringStillThere(), () => grabbing!, () => GposeSession.Puppet, (acting, mouth) => interaction!.Update(acting, mouth));
-        liveHands = new LiveHands(handPoser, holds, handGrips, handOverlay, freeArms, looseChains, ownActors, scene, kissing, kissBones, remotes, perf,
+        liveHands = new LiveHands(handPoser, holds, handGrips, handOverlay, freeArms, looseChains, ownActors, scene, kissing, kissBones, oral, remotes, perf,
             () => gposeSession!.WasGposing, followed => gposeHandPoser!.ApplyGposeHands(followed),
             (who, set, local, cheap) => phonePoser!.HandsWaitForPhone(who, set, local, cheap));
         gposeHandPoser = new GposeHandPoser(holds, ownActors, handPoser, liveHands, handGrips);
