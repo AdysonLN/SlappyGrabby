@@ -135,7 +135,7 @@ internal sealed class PlacedHands(Plugin old) {
     internal unsafe void NotePlaced(nint actor, Body body, hkaPose* pose, int top, HashSet<int> touched, bool turned) {
         if(!old.handsPosedNow.TryGetValue(actor, out var posedNow)) old.handsPosedNow[actor] = posedNow = new HashSet<int>();
         if(!turned) { posedNow.UnionWith(touched); return; }
-        old.NoteLowered(actor, touched);
+        NoteLowered(actor, touched);
         foreach(var index in Subtree(body, pose, top)) if(touched.Contains(index)) posedNow.Add(index);
     }
 }

@@ -15,7 +15,7 @@ internal sealed unsafe partial class HandPoser {
         if(!(mine ? config.GrabTwist : remote?.Grabs.GrabTwist ?? true) || !old.PhoneHipsFree(actor)) return false;
         if((mine ? old.FightActive || phone.IsOut : remote?.Fight.In == true || remote?.Phone.PhoneUp == true) || old.phoneWeight.ContainsKey(actor)) return false;
         var back = BoneIndex(body, pose, TwistJoints[0]);
-        if(back < 0 || old.HandsPosed(actor, back) || old.Lowered(actor, back)) return false;
+        if(back < 0 || old.HandsPosed(actor, back) || Lowered(actor, back)) return false;
         var other = SideName[1 - side];
         return !old.HandsPosed(actor, BoneIndex(body, pose, $"j_te_{other}")) && !old.HandsPosed(actor, BoneIndex(body, pose, $"j_ude_b_{other}"));
     }

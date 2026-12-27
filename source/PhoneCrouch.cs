@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using FFXIVClientStructs.Havok.Animation.Rig;
-using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
@@ -11,36 +10,6 @@ namespace GrabbySlappy;
 // late in the frame, and move the head themselves - their phone's held after them, the head left where they have it.
 // (Carried or carrying: after that too - PhoneCarry.cs.)
 public sealed partial class Plugin {
-    // (which bones a crouch, a kiss's legs or lean moved this frame: started from as they are now, not from what the game
-    // had - an arm put back to that came off the lowered shoulder and stretched up to where it'd be standing)
-    private readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> loweredNow = ByAddress.Map<(int Frame, HashSet<int> Bones)>();
-
-    internal void NoteLowered(nint actor, HashSet<int> moved) {
-        if(!loweredNow.TryGetValue(actor, out var had)) {
-            ByAddress.MakeRoom(loweredNow, 64, actor);
-            had = (0, new HashSet<int>());
-        }
-        if(had.Frame != renderFrame) had.Bones.Clear();
-        had.Bones.UnionWith(moved);
-        loweredNow[actor] = (renderFrame, had.Bones);
-    }
-
-    internal bool Lowered(nint actor, int index) => loweredNow.TryGetValue(actor, out var had) && had.Frame == renderFrame && had.Bones.Contains(index);
-
-    /// <summary>A bone's start: as it is if the body's been lowered this frame, else put back as the game had it.</summary>
-    private hkQsTransformf StartLowered(Body body, nint actor, int index, hkQsTransformf current) =>
-        Lowered(actor, index) ? current : StartOf(body, index, current);
-
-    /// <summary>What the game had under a bone that was started from <paramref name="start"/>.</summary>
-    internal hkQsTransformf GameUnder(Body body, nint actor, int index, hkQsTransformf start) =>
-        Lowered(actor, index) && body.Last.TryGetValue(index, out var had) && had.Valid ? had.Base : start;
-
-    /// <summary>What was written on a bone kept track of, or forgotten if it was left alone.</summary>
-    private void RememberLowered(Body body, nint actor, int index, hkQsTransformf start, hkQsTransformf result, bool touched) {
-        if(touched) body.Last[index] = new Written { Valid = true, Base = GameUnder(body, actor, index, start), Result = result };
-        else if(!Lowered(actor, index)) body.Last.Remove(index);
-    }
-
     // ---- who's lowered when
 
     private readonly HashSet<nint> phoneHolders = new();

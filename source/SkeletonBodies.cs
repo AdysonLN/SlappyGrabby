@@ -191,6 +191,36 @@ internal static unsafe partial class Skeletons {
         return true;
     }
 
+    // (which bones a crouch, a kiss's legs or lean moved this frame: started from as they are now, not from what the game
+    // had - an arm put back to that came off the lowered shoulder and stretched up to where it'd be standing)
+    private static readonly Dictionary<nint, (int Frame, HashSet<int> Bones)> loweredNow = ByAddress.Map<(int Frame, HashSet<int> Bones)>();
+
+    internal static void NoteLowered(nint actor, HashSet<int> moved) {
+        if(!loweredNow.TryGetValue(actor, out var had)) {
+            ByAddress.MakeRoom(loweredNow, 64, actor);
+            had = (0, new HashSet<int>());
+        }
+        if(had.Frame != renderFrame) had.Bones.Clear();
+        had.Bones.UnionWith(moved);
+        loweredNow[actor] = (renderFrame, had.Bones);
+    }
+
+    internal static bool Lowered(nint actor, int index) => loweredNow.TryGetValue(actor, out var had) && had.Frame == renderFrame && had.Bones.Contains(index);
+
+    /// <summary>A bone's start: as it is if the body's been lowered this frame, else put back as the game had it.</summary>
+    internal static hkQsTransformf StartLowered(Body body, nint actor, int index, hkQsTransformf current) =>
+        Lowered(actor, index) ? current : StartOf(body, index, current);
+
+    /// <summary>What the game had under a bone that was started from <paramref name="start"/>.</summary>
+    internal static hkQsTransformf GameUnder(Body body, nint actor, int index, hkQsTransformf start) =>
+        Lowered(actor, index) && body.Last.TryGetValue(index, out var had) && had.Valid ? had.Base : start;
+
+    /// <summary>What was written on a bone kept track of, or forgotten if it was left alone.</summary>
+    internal static void RememberLowered(Body body, nint actor, int index, hkQsTransformf start, hkQsTransformf result, bool touched) {
+        if(touched) body.Last[index] = new Written { Valid = true, Base = GameUnder(body, actor, index, start), Result = result };
+        else if(!Lowered(actor, index)) body.Last.Remove(index);
+    }
+
     internal static Matrix4x4 DeltaOf(Body body, int index) {
         var delta = body.Delta;
         // (not measured since your head was hidden: down in the neck, long after it's seen again)

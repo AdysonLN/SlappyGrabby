@@ -137,7 +137,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
                 // (its elbow swung by hand while it was doing nothing: from there - FreeElbow.cs)
                 if(old.SwungFree(actor, side, index)) {
                     starts[index] = *bone;
-                    (set.CrouchBases ??= new())[index] = old.GameUnder(body, actor, index, *bone);
+                    (set.CrouchBases ??= new())[index] = GameUnder(body, actor, index, *bone);
                     continue;
                 }
                 if(set.CrouchedNow != null) {
@@ -777,7 +777,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             // (crouched before us: the game's pose under both - the crouch's record kept where we didn't change it)
             var under = set.CrouchBases != null && set.CrouchBases.TryGetValue(index, out var crouchBase) ? crouchBase : start;
             if(touched.Contains(index)) body.Last[index] = new Written { Valid = true, Base = under, Result = *bone };
-            else if(!afterKiss && set.CrouchedNow?.Contains(index) != true && !old.Lowered(actor, index)) body.Last.Remove(index);
+            else if(!afterKiss && set.CrouchedNow?.Contains(index) != true && !Lowered(actor, index)) body.Last.Remove(index);
         }
         // (what the hands posed this frame: the leash's bends and the phone, later in the frame, carry on from it - they
         // used to put the whole upper body back as the game had it first, wiping a grab with the other hand)
@@ -785,7 +785,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(set.SlapTurns < 0) posedNow.UnionWith(touched);
         else {
             // (the body only turned under it: whatever else is posed on it goes on from there. The other arm: only if its hand's doing something)
-            old.NoteLowered(actor, touched);
+            NoteLowered(actor, touched);
             for(var side = 0; side < 2; side++) {
                 if(side != set.SlapTurns && hands[side] is not { Weight: > 0 }) continue;
                 var slapUpper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));

@@ -110,7 +110,7 @@ internal sealed class Headless {
         if(older) Fill(PluginType);
         StopNote();
         // (static since the classes in Homes have them: the bodies and skins of the plugin before this one, as a load in the game never finds them)
-        foreach(var name in (string[])["bodies", "handBodies", "tailKnown", "creatureSkins", "measured", "measuredRadius", "measuring", "measuredFrom", "penisShown", "penisAskedAt", "povWritten"])
+        foreach(var name in (string[])["bodies", "handBodies", "loweredNow", "tailKnown", "creatureSkins", "measured", "measuredRadius", "measuring", "measuredFrom", "penisShown", "penisAskedAt", "povWritten"])
             if(Has(name) is { } on && Field(on, name) is { IsStatic: true } bodies) ((IDictionary)bodies.GetValue(null)!).Clear();
         Dll.GetType("GrabbySlappy.SkinLibrary")?.GetMethod("ForgetSkins", Any)?.Invoke(null, null);
         it.Plugin = older ? Activator.CreateInstance(PluginType)! : Activator.CreateInstance(PluginType, pluginInterface)!;
