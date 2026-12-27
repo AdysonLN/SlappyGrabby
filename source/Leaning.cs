@@ -312,6 +312,7 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         limbs.Done(actor, body, pose, count, before, touched);
         ByAddress.MakeRoom(leantIn, 64, actor);
         leantIn[actor] = renderFrame;
+        body.MouthTaken = w;
         leanPhase.Dispose();
         return true;
     }

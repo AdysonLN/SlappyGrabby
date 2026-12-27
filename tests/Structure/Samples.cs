@@ -55,6 +55,9 @@ internal static class Samples {
         Made();
         LookedUp();
         Move();
+        Cut();
+        Solved();
+        Lists();
     }
 
     private static void Made() {
@@ -250,6 +253,7 @@ internal static class Samples {
             public sealed partial class Plugin { class Inner { float Of() => reach + Best + Far(); } }
             """) == 0);
 
+        Program.Check("...and says what to do instead, and where that's written", Counter.Against(counts.Select(c => $"{c.Key}: -1"), counts).All(c => !c.Ok && c.Saw.Contains("architecture.md, section") && c.Saw.Length > 80));
         Program.Check("a number without a limit fails", Counter.Against(limits.Skip(2), counts).Any(c => !c.Ok));
         Program.Check("a limit nothing counts fails", Counter.Against(limits.Append("Plugin feilds: 3"), counts).Any(c => !c.Ok));
         var lowered = Counter.Lowered(["# a comment: 3", "Plugin fields: 9", "Task.Run: 0"], counts);
@@ -297,5 +301,103 @@ internal static class Samples {
         Shows("a type in another namespace, its access changed too", Compare([("source/Look.cs", "namespace GrabbySlappy;\n" + look)], ("source/Look.cs", "namespace GrabbySlappy.Data;\n" + look.Replace("public sealed", "internal sealed"))), 1, "is now GrabbySlappy.Data.Look  ");
         Shows("two that changed places, their access changed too", Compare(two, ("source/A.cs", Class("A", "internal void Draw() { Two(); }")), ("source/B.cs", Class("B", "internal void Draw() { One(); }"))), 2, "changed places  A.Draw");
         Shows("a class that got a base", Compare(two, ("source/A.cs", two[0].Item2.Replace("(Plugin old)", "(Plugin old) : Base")), two[1]), 1, "changed  A  ");
+    }
+
+    private static List<(string Path, SyntaxTree Tree)> Parsed(params (string Path, string Text)[] files) => files.Select(f => (f.Path, CSharpSyntaxTree.ParseText(f.Text, path: f.Path))).ToList();
+
+    private static void Cut() {
+        string Class(string name, int lines, string within = "") => $"class {name} {{ {within}{new string('\n', lines - 1)}}}\n";
+        string Fields(int count) => string.Concat(Enumerable.Range(0, count).Select(i => $"int f{i}; "));
+        string Methods(int count) => string.Concat(Enumerable.Range(0, count).Select(i => $"void M{i}() {{ }} "));
+        List<Shaped> Found(params (string, string)[] files) => Shape.All(Parsed(files), new HashSet<string> { "Data" });
+        void Is(string what, string says, params (string, string)[] files) {
+            var saw = string.Join(" / ", Found(files).Select(f => $"{f.Rule}: {f.Name} {f.Count}"));
+            Program.Check(what, saw == says, saw);
+        }
+        Is("a file named after its class, after the class it has a part of, with small ones beside it, a part of Plugin", "", ("Hand.cs", Class("Hand", 61) + Class("Finger", 60) + "enum Side { Left } record Spot(int X);"), ("ArmWay.cs", Class("Arm", 5)), ("Leg.cs", Class("Legs", 5)), ("Frame.cs", Class("Plugin", 5)));
+        Is("...after none of them: said", "files named after no class in them: Grip.cs 1", ("Grip.cs", Class("Hand", 5) + Class("Arm", 5)));
+        Is("two classes over 60 lines in one file", "files with several classes of their own: Hand.cs 2", ("Hand.cs", Class("Hand", 61) + Class("Arm", 61)));
+        Is("...one of them within the other", "", ("Hand.cs", Class("Hand", 200, Class("Arm", 80))));
+        Is("a file of 501 lines, one of 500", "files that are too long: Hand.cs 501", ("Hand.cs", Class("Hand", 500)), ("Arm.cs", Class("Arm", 499)));
+        Is("a class in two files, one in two parts of one file, Plugin in two", "classes in several files: Hand 2", ("Hand.cs", "partial class Hand { }"), ("HandAim.cs", "partial class Hand { }"), ("Arm.cs", "partial class Arm { } partial class Arm { }"), ("Plugin.cs", "partial class Plugin { }"), ("PluginMore.cs", "partial class Plugin { }"));
+        Is("31 fields, what keeps something and what it's handed among them", "classes with many fields: Hand 31", ("Hand.cs", $"class Hand(int handed) {{ {Fields(29)} int Kept {{ get; set; }} int Asked => f0; const int One = 1; static readonly int Two = 2; }}"));
+        Is("...30 of them, and plain data", "", ("Hand.cs", $"class Hand {{ {Fields(30)} }}"), ("Data.cs", $"class Data {{ {Fields(50)} }}"));
+        Is("41 methods in two parts, 40", "classes in several files: Hand 2 / classes with many methods: Hand 41", ("Hand.cs", $"partial class Hand {{ {Methods(40)} }}"), ("HandMore.cs", "partial class Hand { void More() { } }"), ("Arm.cs", $"class Arm {{ {Methods(40)} }}"));
+
+        var old = Found(("Grip.cs", Class("Hand", 720)));
+        string[] list = ["# a comment", "files named after no class in them, for a test:", "  Grip.cs", "files that are too long, for a test:", "  Grip.cs 800", "  Gone.cs 900  # why"];
+        string Wrong(IReadOnlyList<Shaped> found, params string[] lines) => string.Join(" / ", Shape.Against(lines, found).Where(c => !c.Ok && c.What != "how files and classes are cut").Select(c => $"{c.What.Split('.')[0]}: {$"{c.Saw}".Split(' ', ',')[0]}"));
+        Program.Check("old ones listed: pass, and what's gone is only told", Wrong(old, list) == "" && Shape.Against(list, old).Any(c => c.Ok && $"{c.Saw}".StartsWith("1 of its lines")), Wrong(old, list));
+        Program.Check("...one that isn't, one that grew: said", Wrong(old, [.. list.Where(l => l != "  Grip.cs").Select(l => l.Replace("800", "700"))]) == "files named after no class in them, a new one: Grip.cs / files that are too long, an old one that grew: Grip.cs", Wrong(old, [.. list.Where(l => l != "  Grip.cs").Select(l => l.Replace("800", "700"))]));
+        Program.Check("...the message says what to do instead, and where that's written", Shape.Against([], old).Where(c => !c.Ok && c.Saw is not null).Take(2).All(c => c.What.Contains("class") && c.What.Contains("testing.md, section")));
+        Program.Check("...no such rule, under no rule, not a line, twice", Wrong([], "  Early.cs", "files too wide, for a test:", "  Grip.cs 5 5", "files that are too long, for a test:", "  Grip.cs 800", "  Grip.cs 900") .Split(" / ").Length == 3, Wrong([], "  Early.cs", "files too wide, for a test:", "  Grip.cs 5 5", "files that are too long, for a test:", "  Grip.cs 800", "  Grip.cs 900"));
+        var lowered = Shape.Lowered([.. list.Select(l => l.Replace("800", "1200  # it's tables"))], old);
+        Program.Check("lower takes down what fell, takes off what's gone, and keeps why", lowered.SequenceEqual([.. list.Take(4), "  Grip.cs 800  # it's tables"]), string.Join(" / ", lowered));
+    }
+
+    // (each sign: what gives a solver away, and beside it what looks alike and isn't one)
+    private static void Solved() {
+        void Is(string what, string says, string method) {
+            var saw = string.Join(" / ", Solvers.All(Parsed(("Out.cs", $"class Out {{ {method} }}"))).Select(s => $"{s.Name}: {s.Signs}"));
+            Program.Check(what, saw == says, saw);
+        }
+        Is("a joint's angle from three lengths", "Out.Bend: lengths", "float Bend(float a, float b, float c) => MathF.Acos(Math.Clamp((a * a + b * b - c * c) / (2 * a * b), -1, 1));");
+        Is("...squared in other ways, the angle left out", "Out.Along: lengths", "float Along(Vector3 to, float b, float c) { var far = to.Length(); return (to.LengthSquared() - (b * b - MathF.Pow(c, 2))) / (2 * far); }");
+        Is("...two squares, three added up, three not divided", "", "float Of(float a, float b, float c) => (a * a - b * b) / c + (a * a + b * b + c * c) / 3 + a * a + b * b - c * c;");
+        Is("a bone turned from one way to another", "Out.Aim: bone", "void Aim() { RotateSubtree(body, pose, index, at, FromTo(next - at, goal - at)); }");
+        Is("...by a turn it was handed, and a thing that isn't a bone", "", "void Put(Quaternion by) { RotateSubtree(body, pose, index, at, by); } void Lay() { glass.Turn = FromTo(up, way); }");
+        Is("a head turned toward something", "Out.Look: toward", "Quaternion Look(Vector3 head, Vector3 to) => Quaternion.CreateFromAxisAngle(Vector3.Cross(head, to), MathF.Min(MathF.Acos(Vector3.Dot(head, to)), 1));");
+        Is("...only how far off it is, and a glass tipped the same way", "", "float Off(Vector3 head, Vector3 to) => MathF.Acos(Vector3.Dot(head, to)); Quaternion Tip(Vector3 up, Vector3 to) => Quaternion.CreateFromAxisAngle(Vector3.Cross(up, to), MathF.Acos(Vector3.Dot(up, to)));");
+        Is("the easiest of many ways for an elbow, by an if, past a continue, two at once", "Out.A: tries / Out.B: tries / Out.C: tries", """
+            float A() { float best = 9; for(int i = 0; i < 9; i++) { var elbow = Quaternion.CreateFromAxisAngle(way, i); var c = Of(elbow); if(c < best) best = c; } return best; }
+            float B() { float least = 9; for(int i = 0; i < 9; i++) { var cost = Of(elbow, i); if(!(cost < least)) continue; least = cost; } return least; }
+            float C() { float least = 9; int at = 0; foreach(var arm in arms) { var cost = Of(arm); if(cost < least) (least, at) = (cost, 1); } return least; }
+            """);
+        Is("...the nearest hand to a spot", "", "int Near() { float best = 9; int at = 0; for(int i = 0; i < 9; i++) { var far = Vector3.Distance(hands[i], spot); if(far < best) { best = far; at = i; } } return at; }");
+        Is("a back bent on and on till it's there", "Out.Lean: closer", "void Lean() { for(int i = 0; i < 9; i++) { spine = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(side, .1f) * spine); if((Lips(spine) - goal).Length() < .01f) break; } }");
+        Is("...turned once each time, by how long it's been", "", "void Spin() { hand = Quaternion.CreateFromAxisAngle(side, dt) * hand; }");
+        Is("a knee's angle between two bounds, halved, and steps halved", "Out.Knee: halving / Out.Hip: halving", "float Knee() { float lo = 0, hi = 3; for(int i = 0; i < 9; i++) { var d = (lo + hi) / 2; if(Of(d) < far) lo = d; else hi = d; } return lo; } float Hip() { float step = 1; while(step > .01f) { if(!Try(step)) step *= .5f; } return step; }");
+        Is("...the same for a glass's level", "", "float Level() { float lo = 0, hi = 3; for(int i = 0; i < 9; i++) { var d = (lo + hi) / 2; if(Of(d) < full) lo = d; else hi = d; } return lo; }");
+
+        var found = Solvers.All(Parsed(("Out.cs", "class Out { float Knee(float a, float b, float c) => (a * a + b * b - c * c) / a; class In { float Hip(float a, float b, float c) => (a * a + b * b - c * c) / a; } }")));
+        string Wrong(params string[] lines) => string.Join(" / ", Solvers.Against(lines, found).Where(c => !c.Ok && c.What != "solvers in the plugin").Select(c => c.Saw));
+        Program.Check("a solver that isn't listed: said, and where, and whom to ask", Wrong("still to go to APE, for a test:", "  Out.Knee") == "Out.cs:1 Out.In.Hip (by its lengths)" && Solvers.Against([], found).Count(c => !c.Ok && c.What.Contains("ArmPlacer") && c.What.Contains("BodyReach") && c.What.Contains("HeadSolver")) == 2, Wrong("still to go to APE, for a test:", "  Out.Knee"));
+        string[] list = ["still to go to APE, for a test:", "  Out.Knee", "  Out.Gone", "not a body's, for a test:", "  Out.In.Hip  # it's a pump's"];
+        Program.Check("...both listed, one that's gone only told; lower takes that one off", Wrong(list) == "" && Solvers.Lowered(list, found).SequenceEqual(list.Where(l => l != "  Out.Gone")), string.Join(" / ", Solvers.Lowered(list, found)));
+    }
+
+    private static void Lists() {
+        const string structure = "tests/Structure/", promised = "tests/Contracts/";
+        void Is(string what, string says, Changed file, string messages = "") {
+            var saw = string.Join(" / ", Since.Against([file], messages).Where(c => !c.Ok && c.What != "the lists and what's promised others").Select(c => c.Saw));
+            Program.Check(what, saw == says, saw);
+        }
+        string[] limits = ["# a comment: 3", "Plugin fields: 4", "ThreadStatic Out.one: 1", "Task.Run: 1"];
+        Changed Limits(params string[] now) => new(structure + "limits.txt", limits, now);
+        Is("a limit lowered, one kept for each thread gone: pass", "", Limits("Plugin fields: 3", "Task.Run: 1"));
+        Is("a limit raised, a new one, one taken off: said", "Plugin fields / ThreadStatic Out.two / Task.Run", Limits("Plugin fields: 5", "ThreadStatic Out.one: 1", "ThreadStatic Out.two: 1"));
+        Is("...raised, and a commit says why", "", Limits("Plugin fields: 5", "ThreadStatic Out.one: 1", "Task.Run: 1"), "A message\n\nRaises: Plugin fields, because the lamp is one of the game's own\nMore of it");
+        Is("...it says it of another, says no why, only talks of it", "Plugin fields", Limits("Plugin fields: 5", "ThreadStatic Out.one: 1", "Task.Run: 1"), "Raises: Task.Run, because it has to be so\nRaises: Plugin fields\nRaises: Plugin fields, because so\nIt raises Plugin fields, because it has to");
+        Is("a list that's new, a list that's gone", "tests/Structure/shape.txt", new(structure + "shape.txt", ["files that are too long:", "  A.cs 600"], null));
+        Is("...new", "", new(structure + "shape.txt", null, ["files that are too long:", "  A.cs 600"]));
+        Is("a file that may be longer, one that's new in the list, one that may be shorter", "A.cs / C.cs", new(structure + "shape.txt", ["files that are too long, some:", "  A.cs 600", "  B.cs 600"], ["files that are too long, said otherwise:", "  A.cs 700", "  B.cs 500", "  C.cs 600  # tables"]));
+        string[] solvers = ["still to go to APE, arms:", "  Out.Knee", "not a body's:", "  Out.Pump"];
+        Is("a new solver still to go, one without why, one with it, one that's gone", "Out.Hip / Out.Hose", new(structure + "solvers.txt", solvers, ["still to go to APE, arms:", "  Out.Hip  # later perhaps", "not a body's:", "  Out.Pump", "  Out.Hose", "  Out.Rope  # a rope has no joints"]));
+        Is("...one that was let be and now is to go", "Out.Pump", new(structure + "solvers.txt", solvers, ["still to go to APE, arms:", "  Out.Knee", "  Out.Pump"]));
+        Is("a new part of Plugin, a new class, one that's come out", "New.cs", new(structure + "layers.txt", ["4 Features, not yet:", "  Old.cs Moved.cs"], ["4 Features:", "  Old Fresh", "4 Features, not yet:", "  New.cs", "6 Plugin, not yet:", "  Moved.cs"]));
+        Is("a field kept by an address that's new: told, not failed", "", new(structure + "byaddress.txt", ["filled anew:", "  A.b"], ["filled anew:", "  A.b", "  A.c"]));
+        const string old = promised + "reference/1163ef5/types.txt", differences = promised + "reference/differences.txt";
+        Is("a line of a reference changed, one more, the file gone", $"{old}", new(old, ["a", "b"], ["a", "c"]));
+        Is("...one more", old, new(old, ["a", "b"], ["a", "b", "b"]));
+        Is("...gone", old, new(old, ["a", "b"], null));
+        Is("a new reference, a difference explained", "", new(old, null, ["a"]));
+        Is("...explained", "", new(differences, ["a  # why"], ["b  # why", "a  # why"]));
+        Is("...one taken off", differences, new(differences, ["a  # why", "b  # why"], ["b  # why"]));
+        Is("a saved name gone, in other places, one more", "MoanVoice", new(promised + "settings.txt", ["# a comment", "[Preset]", "MoanOn MoanVoice", "MoanRate"], ["[Preset]", "MoanRate MoanOn", "MoanNew"]));
+        Is("a slot's id gone, another's label changed", "main:kiss", new(promised + "quickbar.txt", ["Fun | main:kiss | Kiss", "Fun | main:fight | Fight"], ["Fun | main:fight | Fighting"]));
+        Is("a saved name gone from presets, still in a section", "MoanOn", new(promised + "settings.txt", ["[Preset]", "MoanOn", "[Section 3]", "MoanOn MoanRate"], ["[Preset]", "[Section 3]", "MoanRate MoanOn"]));
+        var both = Since.Against([new(promised + "settings.txt", ["[Preset]", "MoanOn CumEyes"], ["[Preset]", "MoanOn"]), new(promised + "neither.txt", ["# why", "Windows"], ["# why", "Windows CumEyes"])], "");
+        Program.Check("...one that went from one list into the other isn't gone", both.All(c => c.Ok), string.Join(" / ", both.Where(c => !c.Ok).Select(c => c.Saw)));
+        Program.Check("the checks changed: told", Since.Against([new(structure + "Shape.cs", ["a"], ["b"])], "").Any(c => c.Ok && $"{c.Saw}" == "Shape.cs"));
     }
 }

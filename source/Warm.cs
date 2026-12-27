@@ -14,18 +14,23 @@ namespace GrabbySlappy;
 // runs. Nothing is run, only compiled (but for the tables, the settings' text, the gates to other plugins and the short sounds); one that can't be is left for its
 // first use, as before. (By AdysonLN)
 // What the parts of the frame set up when they first run is spread over frames: FirstRuns, FrameSteps.cs.
-public sealed partial class Plugin {
+internal sealed class WarmUp(Settings mainConfig, SettingsStore store, SoundEngine sounds, LedAnimation ledAnimation, Sweeps sweeps, HeldFaces heldFaces, KeyConditions keyConditions,
+    Wearables clothes, PhoneCollision phoneCollision) {
     private volatile string warmNote = "not yet";
     private volatile bool warmStop, warmDone, librariesDone;
     private readonly long warmFrom = Stopwatch.GetTimestamp();
 
-    /// <summary>Our part of the frame can run: the constructor's through, and the code's compiled - or that's taking too long (a very busy start).</summary>
-    private bool CodeReady => frameLists != null && (warmDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 20);
+    /// <summary>How it went, for the log.</summary>
+    internal string Note => warmNote;
+    internal void Stop() => warmStop = true;
+
+    /// <summary>The code's compiled - or that's taking too long (a very busy start).</summary>
+    internal bool CodeReady => warmDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 20;
 
     /// <summary>...and the bodies' measuring: its libraries are, or couldn't be - or that's taking too long.</summary>
-    private bool LibrariesReady => librariesDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 30;
+    internal bool LibrariesReady => librariesDone || Stopwatch.GetElapsedTime(warmFrom).TotalSeconds > 30;
 
-    private void WarmUp() {
+    internal void Start() {
         static Thread Quiet(ThreadStart work) {
             var thread = new Thread(work) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "Slappy & Grabby warm-up" };
             thread.Start();

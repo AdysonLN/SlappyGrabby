@@ -115,7 +115,7 @@ internal sealed class Headless {
         Dll.GetType("GrabbySlappy.PenisMeasure")?.GetMethod("ForgetMeasurements", Any)?.Invoke(null, null);
         Dll.GetType("GrabbySlappy.SkinLibrary")?.GetMethod("ForgetSkins", Any)?.Invoke(null, null);
         it.Plugin = older ? Activator.CreateInstance(PluginType)! : Activator.CreateInstance(PluginType, pluginInterface)!;
-        it.Set("warmStop", true);   // (nothing here is in a hurry)
+        it.Set("warmUp.warmStop|warmStop", true);   // (nothing here is in a hurry)
         // (no output of this PC's opened for it: there's no way to any)
         if(Field(PluginType, "sounds")?.GetValue(it.Plugin) is { } sounds && Field(sounds.GetType(), "ways") is { } ways) ways.SetValue(sounds, Array.CreateInstance(ways.FieldType.GetElementType()!, 0));
         // (one from before SettingsStore.cs has them itself)

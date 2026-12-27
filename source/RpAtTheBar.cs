@@ -320,37 +320,6 @@ internal sealed partial class Bartending {
     }
 }
 
-public sealed partial class Plugin {
-    // ---- the grab key, and a click where it's to stand
-
-    private long rpGrabPlaceAt;                              // (being shown there now)
-
-    /// <summary>(The grab key held, nobody under the mouse) what's in a hand shown where it'd stand; that hand's button: put there. False: nothing of the kind.</summary>
-    private bool RpPlaceByGrab(Vector2 mouse) {
-        if(props.Scene is not { } scene || placedProps.IsPlacing || propDoings.RpOnWay || SelfActor() is not { } me || !Root(me.Address, out var rootAt, out _, out _)) return false;
-        RpItem? In(int side) => props.Has(me.Address, side) is { Lent: false, P: { Busy: false, Pack: null } } item && item.P.Rig.Kind is not ("rope" or "hose") ? item : null;
-        var clicked = grabbing.HandClicked(1) ? 1 : grabbing.HandClicked(0) ? 0 : -1;
-        var item = clicked >= 0 ? In(clicked) : In(1) ?? In(0);
-        if(item == null) return false;
-        leanView.Look(Environment.TickCount64);
-        var p = item.P;
-        var flat = surfaceLook.SpotFor(mouse, rootAt, p, false, out var spot, out var why);
-        var near = Vector3.Distance(spot, rootAt) < PropScene.PutReach - .6f;
-        if(!flat) { if(clicked >= 0) propDoings.Say(why); if(overlay.Has(OverlayLayer.Prop)) propGhost.Drop(); return clicked >= 0; }
-        var toMe = rootAt - spot;
-        var yaw = MathF.Atan2(toMe.X, toMe.Z) + PropScene.LaidBy(p);
-        propGhost.Show(p, PropScene.Resting(p.Rig, p.Size, spot, PropScene.PutWay(p, yaw)), near);
-        rpGrabPlaceAt = Environment.TickCount64;
-        if(near) propFaces.Heads.LookAt(me.Address, spot, .25f);
-        leanPicker.HideWish();
-        if(clicked < 0) return true;
-        if(!near) { propDoings.Say("Too far away. Step closer."); return true; }
-        propDoings.Say(string.Empty);
-        propDoings.RpUpTo(spot, clicked, () => { if(!scene.Place(me.Address, p.Id, spot, yaw)) propDoings.Say(scene.Reason); });
-        return true;
-    }
-}
-
 internal sealed partial class PropDoings {
     /// <summary>There's a prop in that hand of yours: it neither grabs nor slaps anyone.</summary>
     internal bool RpHandFull(int side) => props.Scene != null && SelfActor() is { } me && props.Has(me.Address, side) != null;
@@ -367,13 +336,5 @@ internal sealed partial class PropDoings {
 
     internal void RpFullSay() {
         if(Environment.TickCount64 - rpFullAt < 1600) PluginTip.Text($"Your {(rpFullSide == 0 ? "left" : "right")} hand is full.");
-    }
-}
-
-public sealed partial class Plugin {
-    /// <summary>That hand's on someone: what's in it is out of the way till it's back.</summary>
-    private bool RpStowed(nint who, int side) {
-        var held = SelfActor()?.Address == who ? hands : pairs.For(who)?.Hands;
-        return held != null && held[side] is { Releasing: false };
     }
 }

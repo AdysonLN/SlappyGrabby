@@ -16,7 +16,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     private StandingBody standing => bodyNow();
 
     // A hand on a surface (6.4n).
-    internal sealed record Surfaces(Leans Leans, LeanPoses Poses, LeanView View, Func<nint, int, Body, PoseView, Vector3, Vector3, Vector3> Elbow);
+    internal sealed record Surfaces(Leans Leans, LeanPoses Poses, LeanView View);
 
     internal delegate bool TransformNow(nint actor, Body body, string name, out Vector3 at, out Quaternion turn, out Vector3 scale);
     internal sealed record Others(Func<nint, int, bool> Stowed, Func<RpItem, Vector3> DraggedBy, Func<nint, int, bool> PhoneIn, Action<nint, int> CarryPhone,
@@ -236,7 +236,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
             if(Stowed) return -7f;
             if(Past is { } past) return past.Since < .46f ? 2 : -1.9f;
             if(Lean is { } lean) {
-                if(lean.Going) return -1.9f;
+                if(lean.Going) return -lean.Falls;
                 return weight < .3f && toGo > .20f ? -.4f : 1.9f;
             }
             if(phone) return -4f;
@@ -815,7 +815,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(!lean.Going) lean.ForgetLift();
         if(lean.Going && lean.Shown && arm.Hold != null && arm.Type.StartsWith("lean", StringComparison.Ordinal)) {
             var size = arm.Length * b.Scale;
-            arm.WristOwn = lean.Lifted(arm.WristOwn, b.Frame, arm.Weight, arm.Length);
+            arm.WristOwn = lean.Lifted(arm.WristOwn, b.Frame, arm.Weight, arm.Length, b.Outward);
             arm.ShapeNow = RpShapeNow(arm, arm.Hold, 0);
             (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (b.Shoulder + Vector3.Transform(arm.WristOwn, b.Frame) * size, Vector3.Transform(arm.Fingers, b.Frame), Vector3.Transform(arm.Palm, b.Frame));
             return;
@@ -907,7 +907,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(Read(pose, upper, out var lifted, out _)) shoulder = lifted;
         var pole = goes is { } bends ? bends.Elbow : Vector3.Transform(new Vector3(outward * .6f, -1, -.18f), arm.Heading);
         if(!arm.Type.StartsWith("lean", StringComparison.Ordinal)) pole = RpElbowOut(arm, shoulder, spot, pole);
-        else if(item == null) pole = surfaces.Elbow(who, side, body, pose, spot, pole);
+        else if(item == null) pole = surfaces.Poses.LeanElbow(who, side, body, pose, spot, pole);
         // (thrown: it goes as fast as the throw has it, not as an elbow's let go by itself)
         if(arm.Throwing) arm.Put.Reset();
         var swung = handPoser.PlaceArm(body, pose, side, spot, fingersWay, palmWay, pole, item != null ? RpEditOf(item).Swing : 0, arm.Put, touched);

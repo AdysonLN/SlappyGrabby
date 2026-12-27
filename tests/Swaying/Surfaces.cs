@@ -353,7 +353,7 @@ internal static partial class Program {
             foreach(var down in new[] { .5f, 1f, 1.2f, 1.4f, 2.26f }) {
                 Start();
                 var one = new Figure(Me, Here, 1.04f) { Uneven = uneven };
-                void Frame() { Step(one); h.Call("CrouchAfterKisses"); h.Call("stances.KissStancesHold"); After(); }
+                void Frame() { Step(one); h.Call("crouchFrame.AfterKisses"); h.Call("stances.KissStancesHold"); After(); }
                 // (risen on the knees: there by way of them)
                 foreach(var level in new[] { MathF.Min(down, 1.2f), down }) {
                     h["crouching.yours"] = level;

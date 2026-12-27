@@ -229,7 +229,7 @@ Its other new files have their own names. They are listed in [architecture.md, 5
 | Breasts | `Tits`, `BreastShape` (`Tits.cs`), `GrabTits`, `GrabbedBreasts` (`GrabTits.cs`), `MilkKey`. The spot's numbers: `SpotDefaults.cs` |
 | Grabbing, picking, slaps | `Grabbing`, `GrabCircles`, `GrabMesh`, `SlapImpacts`, `GrabMath`, `MouseOwner`, `HandPreview`, `HandleGhost`, `FreeArms` (`FreeElbow.cs`). `Strength` is `GrabMath.Strength(config)`, `ToModel` is `GrabMath.ToModel` |
 | Springs, hair, ears, tails | `Springs` (`Bodies.cs`), `LooseChains`. `SpringFor` is `springs.Of`; a spring's fields are methods now: `Hold`, `Pull`, `Grab`, `LetGo` |
-| Leaning, swaying | `StandingBody`, `LeanStep`, `SurfaceBody.cs`. The bend search and the legs of `LeanMath` are APE's |
+| Leaning, swaying | `StandingBody`, `LeanStep`, `SurfaceBody.cs`. The bend search, the legs, where to stand and the steps there are APE's (`BodyReach.StandFor`, `NextStep`, `Step`) |
 | Hands on tables and walls | `Leans`, `LeanHand`, `LeanPicker`, `LeanPlans`, `LeanPoses`, `LeanPreview`, `LeanHandles`, `LeanFrame` (a file each), `LeanAgain`; feet and knees: `LegHandles` |
 | Picking on the skin, landing on it | `SkinPicker`, `SkinLanding`, `SkinPoints`. `SkinSurface.cs` and `HandWay.cs` are APE's now |
 | Holding hands, following, tail | `HandInHand`, `HoldHandsKey`, `Following`, `WalkSync`, `TailDrag`. `UpdateWalkWithPair` is `Following.Tick` |
@@ -329,7 +329,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `CrouchLegs`, `CrouchWheel`, `CrouchState` and the constants `CrouchSquat`, `CrouchMost`, `CrouchStep` and the like | `Crouching.Legs`, `Crouching.Wheel`, `crouching.State`; `Crouching.Squat`, `Most`, `Step` | `139f42a1`, `981be2ec` |
 | `ReceiveCrouch(remote, json)` | `Crouching.Read(json)` gives the level | `8e237587` |
 | `CrouchedJustNow`, `NoteCrouchPosed`, `NoteCrouchShift`, `CrouchedLately`, `CrouchMoved`, `CrouchedHung` | `crouching`: `PosedNow`, `NotePosed`, `Shifted`, `Shifts`, `Moved`, `Hung` | `139f42a1`, `981be2ec` |
-| `CrouchOne`, `ApplyCrouch` | `stances.LegsByHand` (`KissLegs.cs`) puts the legs down; `CrouchAfterKisses` (`Frame.cs`) goes through everybody. For one: `crouching.Down(who)` | `9c150f2b`, `c35003da`, `139f42a1` |
+| `CrouchOne`, `ApplyCrouch` | `stances.LegsByHand` (`KissLegs.cs`) puts the legs down; `CrouchFrame` goes through everybody. For one: `crouching.Down(who)` | `9c150f2b`, `c35003da`, `139f42a1` |
 | `MouthNote`, `HoleNote`, `HoleFitNote`, `ClitNote`; a state made in `mouthStates` for a lick | `openMouths.Note`, `openHoles.Note`, `holeFits.Note`, `openHoles.LickClit`; `openMouths.Lick` | `27c1189c`, `1415dbe6` |
 | `mouthStates.TryGetValue(...)`, `holeStates.TryGetValue(...)` | `openMouths.Inside(on)`, `openHoles.Inside(on, which)`, `openHoles.InUse(on, which)`, `openHoles.AllInUse()` | `27c1189c`, `1415dbe6` |
 | `MouthMiddle`, `MouthRoom`, `MouthRoomNote`, `ThroatDepthsFor` | `openMouths`: `Middle`, `Room`, `MeasureRoom`, `ThroatDepthsFor` | `27c1189c` |
@@ -361,7 +361,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `NewArmCould`, `PoseNewArm`, `PoseToldArm`, `PoseGrasp`, `MetArm`, `PreviewNewArm` and the arms' other methods in `Plugin` | The same names, on `arms`. The static ones (`PlaceArm` with the hand's turn, `BendArm`, `ReachArm`, `ArmAsAnimated`, `BlendArm`) by name alone as before | `5b08e684` |
 | `Plugin.PutArm`, `Plugin.ArmRise`, `Plugin.ToldArm` and the arms' other types | The same names in `Arms` | `5b08e684` |
 | `put.Frame = -100`, `put.Placed = ...`, `rise.At = ...`, `MoreArmExamples = ...` | `put.Afresh()`, `put.Asked()` and `Came(placed)`, `rise.To(...)`, `UseMoreArmExamples(...)` | `14a30e2e` |
-| Something else that poses an arm, asked about in `ArmFree` (`ArmMeet.cs`) | `ArmFree` in `ArmAnswers.cs` | `5b08e684` |
+| Something else that poses an arm, asked about in `ArmFree` (`ArmMeet.cs`) | `ArmsTaken.Free` | `5b08e684` |
 | `Body.PreSkeleton`, compared by address | `Body.PreRig`, compared with `Skeletons.Of(pose)` | `e5a2e855` |
 | `WarmMethods` in `Warm.cs`; the sway of a hand held up in `HandSigns.cs` | `WarmList`; `HandLife` | `5b08e684` |
 | `ApplyRemoteToys()`, `ApplyRemoteClamps()` | `toysOnBodies`: `PoseToys(runs, others, now)`, `PoseClamps(runs, now)` | `ce1c7b68` |
@@ -401,7 +401,7 @@ By name, for the refactor's own commits. If a name isn't here and isn't on `main
 | `else if(arg.Equals("word", ...))` in `OnCommand` | A row in `CommandTable` and a case | `ee7879cc` |
 | `ApplyPhones`, `ApplyCrowd`, `HandsAfterPhones`, `ApplySigns` at the end of `ApplyLeashes`; its set `posed` | Steps of their own in `Frame.cs`; `HeldStandIns`: `Add`, `Done` ([architecture.md, 5.8](architecture.md#58-our-own-objects)) | `1f45860e` |
 | `ApplyHandSet` and what poses a hand; an `hkaPose*` handed on | `handPoser.*`, `placedHands.*`; a `PoseView`, which an `hkaPose*` turns into by itself. `.Live` for the game's own calls | `e91ad854`, `aa46511c` |
-| `rpItems`, `RpClear()`; a line of yours where a prop is taken or gone | `props.All`, `props.Clear()`; a line in `HearProps` (`PropsMade.cs`) | `708e25a7` |
+| `rpItems`, `RpClear()`; a line of yours where a prop is taken or gone | `props.All`, `props.Clear()`; a line in `HearProps` (`Plugin.cs`) | `708e25a7` |
 | `tipsy`, `tipsies`, `caffeine` | `tipsiness` | `e422aed1` |
 | `TimelineNowOf(who)`, `TimelineGroup(who)`, `dpsSpeeds.ChainOf(who)` | `playing.TimelineNowOf(who)`, `Playing.TimelineGroup(who, scene, copy, withPartner, watchedLead)`, `DpsSpeeds.ChainOf(scene, who, withSelf)` | `4e166d38`, `2d8bf8a5` |
 | `APair(...)`, `AnActor(...)` in a class of its own | `Names.APair`, `Names.AnActor`, by name alone; `Who` and `AsOf` from `names` | `b14b4f69` |
@@ -590,7 +590,7 @@ private unsafe void SetPositionDetour(GameObjectStruct* obj, float x, float y, f
 | Before | Now |
 |---|---|
 | `Step("rp props", ..., failed)` in `DrawFrame` | `new("rp props", run, failed)` in a list in `MakeFrameLists()` (`Frame.cs`) |
-| `using(Time("kiss")) ApplyKiss();` in `OnRenderBones` | The same, in the `Bones` list. It is timed and guarded there |
+| `using(Time("kiss")) ApplyKiss();` in `OnRenderBones` | The same, in the `Bones` list (`Frame.cs`), by `KissFrame`. It is timed and guarded there |
 | Your own `try`/`catch` round a whole part | None: the list does it |
 | `toyboxBroken = true` until a reload | `Retry`, `Retries<T>`, `ReadAgain<T>` (`Retry.cs`) |
 
@@ -687,7 +687,7 @@ What each holds and when it is made: [architecture.md, 5.17](architecture.md#517
 | `com->GetObjectByIndex(index) == address` | `own.There` |
 | `DeleteCloneIndex(index)`, also with an address | `ownObjects.LetGo(own)`: another object in that slot is left alone |
 | Deleting a temporary Penumbra collection, or files, beside it | `ownObjects.OnceGone(() => ...)`, after `LetGo` |
-| `if(penumbraStarted) { penumbraStarted = false; ... }` | Not a second `PluginStarts.Penumbra()`: it answers once a start. Add yours where it is asked, in `UpdateStandIns` (`Frame.cs`) |
+| `if(penumbraStarted) { penumbraStarted = false; ... }` | Not a second `PluginStarts.Penumbra()`: it answers once a start. Add yours where it is asked, in `StandInsFrame` |
 | Destroying a loose model yourself | Nothing: it goes when nobody asks for it. Sooner: `looseModels.LooseDrop(owner, slot)`, or `HideNow(owner, slot)` to have it out of sight |
 | `LooseWant`, `LooseOf`, `LooseHide`, `LooseDrop`, `LooseAgain` in `Plugin` | The same names in `looseModels` |
 | `loose`, `looseSlots`, `looseBad`, `looseMade` | A question to `looseModels`: `LooseAll`, `LooseSettled`, `LooseFailed`, `LooseLent`, `LooseMade` |
@@ -754,7 +754,7 @@ Lists that several places share are not to be changed by who reads them: those f
 | A hold on measured skin | `Arms`, in `ArmHold.cs` and `HandGrasp.cs` |
 | Joint limits of your own | `Ape.Posing.JointLimits.Angles` |
 | `HandPlaceArm`, one per arm, with `Step(at, fingers, palm, dt)` | `new ArmGuideDriver(HandPlace.Guide)` and `HandPlace.Step(arm, HandPlace.Goal(wrist, fingers, palm), dt)`. `HandPlace.Pose` is `HandPlace.Guide.Pose` |
-| `HandPlaceArm.Try(at, fingers, palm)` for every way there is, the cheapest kept | `HandPlace.Guide.Estimate(goal, sheet, atMost)` with the most it may cost, the ways with the least against them first (`f7cfba5`; `LeanFingersFor` in `SurfaceHands.cs`). Below that cost the answer is the same, above it only "not less than that". Left out: as before |
+| `HandPlaceArm.Try(at, fingers, palm)` for every way there is, the cheapest kept | `HandPlace.Guide.Estimate(goal, sheet, atMost)` with the most it may cost, the ways with the least against them first (`f7cfba5`; `LeanFingersFor` in `LeanPlans.cs`). Below that cost the answer is the same, above it only "not less than that". Left out: as before |
 | `RpTrack` to ask where an arm would get to | Still so. It no longer has that arm posed: an arm that is down and has nothing to do is dropped before posing (`RpArmsIdle`, `RpProps.cs`). One that is to rise needs a held prop, a helping hand or an entry in `leans` in that bone update |
 
 A spot or turn that is no number leaves the arm as the game animated it.
@@ -798,7 +798,8 @@ A spot or turn that is no number leaves the arm as the game animated it.
 | A suite's project doesn't build: `Background` not found | It compiles `FilesAhead.cs`, `Retry.cs` or `OverlaySwap.cs` by itself | Add `Background.cs` beside it in the `.csproj` |
 | **Structure**: `partial files` | A new file with `partial class Plugin` | A class of its own |
 | **Structure**: `static members of Plugin used outside it` | A class outside `Plugin` names one of its statics or consts, `SelfActor()` too (not `Log` and `Say`, nor Dalamud's services) | Hand it what it needs, or use the owner's class |
-| **Structure**: `a class without a layer`, or `a part of Plugin without a layer` | A new class or file | Write it into `tests/Structure/layers.txt`, under its layer or under "not yet" |
+| **Structure**: `a class without a layer` | A new class | Write it into `tests/Structure/layers.txt`, under its layer |
+| **Structure**: `a new part of Plugin`, a file or class too big, spread or named otherwise, `a solver in the plugin` | New code that goes on as the old did | The message says it; the rules are in [testing.md, section 5](testing.md#how-files-and-classes-are-cut) |
 | **Structure**: in `layers.txt`, `but there's no such class`, or `no part of Plugin is in it any more` | Renamed, gone, or taken out of `Plugin` | Take the line off, write the new classes in |
 | **Structure**: `classes that name a higher layer` | A class uses one that stands above it. `-- report <class>` shows where | Hand it the fact, or move the asking up |
 | **Structure**: `fields that aren't private`, or `fields used by another class` | State others can write | A method of its owner. If the class only holds something for others: under "plain data" in `layers.txt`, with the reason |

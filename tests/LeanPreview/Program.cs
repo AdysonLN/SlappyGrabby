@@ -14,7 +14,7 @@ namespace GrabbySlappy.Tests;
 /// <summary>A hand looked for on a floor, a table, a rail with the grab key held: what's worked out for it, and when. No game.
 /// dotnet run --project tests/LeanPreview                    the checks
 /// ... -- plans [a built GrabbySlappy.dll, its folder whole]  every plan as text and how long they took: two builds told apart by diff.</summary>
-internal static unsafe class Program {
+internal static unsafe partial class Program {
     private const int Side = 32;
     private static readonly Vector3 Eye = new(100, 7.2f, 76.5f), Stood = new(100, 5, 80);
     private static Headless h = null!;
@@ -43,6 +43,7 @@ internal static unsafe class Program {
         Choosing();
         ShortOfBar();
         Ghost();
+        TurnedAway();
         Console.WriteLine(failed == 0 ? "all passed" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
     }
@@ -67,7 +68,7 @@ internal static unsafe class Program {
         h.Call("props.SceneNow");
         h.Call("propHands.RpTrack", me, false);
         h.Call("standing.LeanRead|LeanRead", me);
-        h.Call("PreparePlacedArms");   // (the UI: no arm is posed before its skeleton is known)
+        h.Call("armsAhead.PreparePlacedArms");   // (the UI: no arm is posed before its skeleton is known)
     }
 
     private static object Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
@@ -142,7 +143,7 @@ internal static unsafe class Program {
             foreach(var (reach, degrees) in new[] { (.35f, 63), (.05f, 72) }) {
                 var wrist = shoulder + Vector3.UnitZ * reach;
                 leans[Key(side)] = Headless.New("LeanHand", ("At", Stood + wrist - Vector3.UnitY * .12f), ("Out", Vector3.UnitY), ("Way", Vector3.UnitZ), ("Keep", .5f));
-                var pole = (Vector3)h.Call("LeanElbow", me, side, body, pose, wrist, -Vector3.UnitY)!;
+                var pole = (Vector3)h.Call("leanPoses.LeanElbow", me, side, body, pose, wrist, -Vector3.UnitY)!;
                 var swung = MathF.Atan2(side == 0 ? pole.X : -pole.X, -pole.Y);
                 Check(MathF.Abs(swung - degrees * MathF.PI / 180 * (1 - MathF.Exp(-.45f))) < .001f, $"arm {side} at {reach} m swings out toward {degrees} degrees");
             }
@@ -386,7 +387,7 @@ internal static unsafe class Program {
                     var wrist = shoulder + new Vector3(outward * .05f * MathF.Sin(3 * t), -.02f + .05f * MathF.Sin(1.7f * t), .24f + .22f * MathF.Cos(2.2f * t) + (t is > 1 and < 1.4f ? .05f : 0));
                     Put(lean, "At", Stood + wrist - up * .09f);
                     if(t > 2.5f) Put(lean, "Going", true);
-                    var pole = (Vector3)h.Call("LeanElbow", me, side, hands, pose, wrist, -Vector3.UnitY)!;
+                    var pole = (Vector3)h.Call("leanPoses.LeanElbow", me, side, hands, pose, wrist, -Vector3.UnitY)!;
                     if(i % (fps / 10) == 0) Console.WriteLine($"MOVED elbow {what} {fps} {side} {t:0.00}: {pole.X:0.00000} {pole.Y:0.00000} {pole.Z:0.00000}");
                 }
             }

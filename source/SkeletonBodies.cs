@@ -41,6 +41,9 @@ internal sealed partial class Body {
     public int FinalFrame = -10;               // (the last frame the mouths were done with them, and the hands that waited for that go by them)
     /// <summary>Their bones are to be read as they are now: all that takes them somewhere late in the frame has. Until then a body a kiss poses is read as drawn last frame.</summary>
     public bool AsPosed => ClimaxPosedFrame == Skeletons.renderFrame || FinalFrame == Skeletons.renderFrame && Skeletons.OnBoneThread;
+    private (int Frame, float Share) mouth = (-10, 0f);
+    /// <summary>How far its mouth's on a spot this frame, 0..1: its back and head are taken by that (Leaning.To).</summary>
+    public float MouthTaken { get => mouth.Frame == Skeletons.renderFrame ? mouth.Share : 0f; set => mouth = (Skeletons.renderFrame, Math.Clamp(value, 0f, 1f)); }
 }
 
 /// <summary>What was written onto a bone last frame, and what was there before: when the game didn't pose the

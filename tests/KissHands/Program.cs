@@ -123,7 +123,7 @@ internal static unsafe class Program {
         h.Setting("Enabled", true);
         foreach(var on in new[] { "KissCrouch", "GrabCrouchOn", "GrabTwist", "SnapToSkin" }) h.Setting(on, true);
         h.Errors.Clear();
-        h.Call("PreparePlacedArms");
+        h.Call("armsAhead.PreparePlacedArms|PreparePlacedArms");
         var spots = new List<(object Hold, Figure Who, int Side, Figure On, int Bone, Vector3 Local)>();
         var others = (IDictionary)h.Get("remotes")!;
         var skins = (IDictionary)h.Get("skins.there")!;
@@ -254,7 +254,7 @@ internal static unsafe class Program {
             h["inBoneUpdate"] = false;
             if(scene.Changed) foreach(var one in people.Values) Change(one);
             foreach(var who in people.Keys) h.Call("SkinNow.UpdateDelta|UpdateDelta", who);
-            if(frame < 5) h.Call("PreparePlacedArms");
+            if(frame < 5) h.Call("armsAhead.PreparePlacedArms|PreparePlacedArms");
 
             // ---- as drawn
             for(var i = 0; i < spots.Count; i++) {

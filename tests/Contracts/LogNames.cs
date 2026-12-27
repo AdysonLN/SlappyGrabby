@@ -49,7 +49,7 @@ internal static class LogNames {
         check("who the two logs know you by", wrong, "only the local one has names");
 
         void Is(object who, string name, string sent) {
-            var one = Headless.PluginType.GetMethod("Who", Headless.Any, [who.GetType()])!.Invoke(h.Plugin, [who])!;
+            var one = Headless.Kind("Names")!.GetMethod("Who", Headless.Any, [who.GetType()])!.Invoke(h.Get("names"), [who])!;
             var asOf = (string)one.GetType().GetProperty("As")!.GetValue(one)!;
             if(one.ToString() != name || asOf != sent) wrong.Add($"wanted {name} / {sent}, got {one} / {asOf}");
         }

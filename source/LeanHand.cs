@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using static GrabbySlappy.LeanFingers;
 using static GrabbySlappy.LeanSpots;
 
@@ -14,6 +15,24 @@ internal sealed class LeanHand {
     private static readonly float[] LeanLoose = { 10, 14, 36, 50, 15, 38, 52, 17, 42, 57, 20, 47, 64 };
     internal static float[] Flat() => (float[])LeanFlat.Clone();
     internal static float[] Loose() => (float[])LeanLoose.Clone();
+
+    // How the fingers of a hand that lies down close, degrees, each link past the one before it (the first: from straight along the palm).
+    private static readonly FingerClosing Closes = new(Low: new(-14, 5, 2), High: new(56, 82, 46), Step: new(2.5f, 3, 4),
+        Feel: new(16, 14, 6), Free: new(34, 16), Unseen: new(14, 7));   // (Unseen: past the last that's seen of it, it may go on: hardly bent)
+
+    /// <summary>How far each finger closes before it's on something. points, facing: in the hand's own frame (x along the fingers, y out of the palm,
+    /// z to the thumb), in palm lengths.</summary>
+    internal static float[] BendsOn(RpHandForm hand, Vector3[] points, Vector3[] facing) {
+        if(points.Length < 12) return Flat();
+        var bends = Loose();
+        var seen = new SeenPoints(points, facing, .447214f, .161245f);
+        FingerMeasure Its(int finger) => new(hand.Root[finger], new(hand.Part[finger, 0], hand.Part[finger, 1], hand.Part[finger, 2]), default, hand.Three);
+        for(var f = 1; f < 5; f++)
+            if(HandShapes.Close(Its(f), LeanFan[f], Closes, RpHandForm.Skin, seen, out var bend)) (bends[f * 3 - 2], bends[f * 3 - 1], bends[f * 3]) = (bend.Degrees.X, bend.Degrees.Y, bend.Degrees.Z);
+        var (one, two) = LeanThumb(0);
+        if(HandShapes.LayThumb(Its(0), one, two, new(-24, 34, 3), .07f, seen) is { } rise) bends[0] = rise;
+        return bends;
+    }
 
     // The palm on it, which way the surface faces, which way the fingers go.
     // A bar's: its middle, and which way round it the hand is.
@@ -164,7 +183,7 @@ internal sealed class LeanHand {
         if(farFor > .25f) LetGo();
     }
     internal void LetGo() => Going = true;
-    internal bool FadeOut(float dt) => (goneFor += dt) > 1.2f;
+    internal bool FadeOut(float dt) => (goneFor += dt) > 2.3f / Falls;
     internal void Resume() => (Going, goneFor, farFor) = (false, 0, 0);
     internal void PutBack(bool fromBeside) {
         Resume();
@@ -172,11 +191,14 @@ internal sealed class LeanHand {
         if(fromBeside) Shown = false;
     }
 
-    internal void ForgetLift() => loose = null;
+    internal void ForgetLift() => (loose, Falls) = (null, 1.9f);
+    /// <summary>How fast the arm goes down again, a second. One left across them as they turned away has the longest way, round with the body: slower.
+    /// (At the pace of the others it was thrown over, 4.5 m/s.)</summary>
+    internal float Falls { get; private set; } = 1.9f;
 
     // (off the surface first, then with them as they turn away)
-    internal Vector3 Lifted(Vector3 wrist, Quaternion frame, float weight, float length) {
-        loose ??= (wrist, Vector3.Transform(ShownOut, Quaternion.Inverse(frame)));
-        return loose.Value.At + loose.Value.Off * (.07f * SmoothStep(1 - weight) / length);
+    internal Vector3 Lifted(Vector3 wrist, Quaternion frame, float weight, float length, float outward) {
+        if(loose == null) (loose, Falls) = ((wrist, Vector3.Transform(ShownOut, Quaternion.Inverse(frame))), 1.9f / (1 + 2 * MathF.Max(0, -wrist.X * outward)));
+        return loose!.Value.At + loose.Value.Off * (.07f * SmoothStep(1 - weight) / length);
     }
 }

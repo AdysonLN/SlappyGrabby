@@ -381,8 +381,8 @@ internal static class Program {
                 Phase();
                 Zone(131);
                 Phase();
-                h.Call("OnLogout", 0, 0);
-                h.Call("TurnOffEverything");
+                h.Call("endings.OnLogout", 0, 0);
+                h.Call("endings.TurnOffEverything");
             });
             IdOf(Pal, 0);
             string[] wanted = ["gone: object 2 (no id", "REPLACED, never seen empty: object 2 (id B2", "LEFT: Zone (130 to 131), 2 there", "LEFT: LoggedOut, 2 there", "LEFT: TurnedOff, 2 there"];

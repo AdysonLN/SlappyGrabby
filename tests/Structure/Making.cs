@@ -25,13 +25,13 @@ internal static class Making {
                 foreach(var set in nodes.OfType<AssignmentExpressionSyntax>().Where(a => a.IsKind(SyntaxKind.SimpleAssignmentExpression) && Always(a, made.Body))) {
                     if(Own(set.Left) is not { } field) continue;
                     // (worked out from what it had: meant)
-                    if(!given.TryAdd(field, set) && !set.Right.DescendantNodesAndSelf().OfType<ExpressionSyntax>().Any(e => SymbolEqualityComparer.Default.Equals(Own(e), field))) said.Add(("a field given a value twice in a constructor: what was made with the first one keeps that", false, $"{path}:{Counter.LineOf(set)} {field.Name}, first in line {Counter.LineOf(given[field])}"));
+                    if(!given.TryAdd(field, set) && !set.Right.DescendantNodesAndSelf().OfType<ExpressionSyntax>().Any(e => SymbolEqualityComparer.Default.Equals(Own(e), field))) said.Add(("a field given a value twice in a constructor: what was made with the first one keeps that. Give it once, before anything is made with it (docs/refactor/architecture.md, section 8)", false, $"{path}:{Counter.LineOf(set)} {field.Name}, first in line {Counter.LineOf(given[field])}"));
                 }
                 foreach(var name in nodes.OfType<IdentifierNameSyntax>()) {
                     var whole = name.Parent is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax } own ? own : (ExpressionSyntax)name;
                     if(whole.Parent is AssignmentExpressionSyntax to && to.Left == whole || whole.Parent is ArgumentSyntax { RefKindKeyword.RawKind: (int)SyntaxKind.OutKeyword } || name.Ancestors().Any(a => a is InvocationExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.Text: "nameof" } })) continue;
                     if(Own(whole) is { } field && given.TryGetValue(field, out var first) && name.SpanStart < first.Span.End && !HasOne(field))
-                        said.Add(("a field used in a constructor before it has a value", false, $"{path}:{Counter.LineOf(name)} {field.Name}, given one in line {Counter.LineOf(first)}"));
+                        said.Add(("a field used in a constructor before it has a value: give it that further up, or hand over a function that asks for it later (docs/refactor/architecture.md, section 8)", false, $"{path}:{Counter.LineOf(name)} {field.Name}, given one in line {Counter.LineOf(first)}"));
                 }
             }
         }

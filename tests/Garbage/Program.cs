@@ -183,7 +183,7 @@ internal static class Program {
     private static object Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
 
     private static void Frame(string scene, Headless h, List<(string, long)> all, string[]? only = null) {
-        var lists = h.Get("frameLists")!;
+        var lists = h.Get("frames.frameLists")!;
         foreach(var list in new[] { "Tick", "Bones", "Drawn", "UiFirst", "UiOn" }) {
             var its = lists.GetType().GetProperty(list, Headless.Any)!;
             foreach(var step in (Array)Headless.Field(its.PropertyType, "steps")!.GetValue(its.GetValue(lists))!) {

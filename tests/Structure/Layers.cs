@@ -13,7 +13,8 @@ internal sealed record Use(string From, string To, string Path, int Line, string
 internal sealed class Layers {
     public const string Up = "classes that name a higher layer", Circles = "circles of two within the features";
     public const int Features = 4, Edges = 5;
-    private const string PlainHead = "plain data", NotYet = "not yet";
+    internal const string PlainHead = "plain data";
+    private const string NotYet = "not yet";
 
     private readonly Dictionary<string, int> of = new();
     private readonly List<(string What, bool Ok, object? Saw)> wrong = [];
@@ -37,8 +38,8 @@ internal sealed class Layers {
                 continue;
             }
             foreach(var name in line.Split(' ', StringSplitOptions.RemoveEmptyEntries)) {
-                if(!(plain ? read.Plain.Add(name) : read.of.TryAdd(name, layer))) read.wrong.Add(("listed twice in layers.txt", false, name));
-                if(!plain && files != name.EndsWith(".cs")) read.wrong.Add(("files stand under \"not yet\", classes don't", false, name));
+                if(!(plain ? read.Plain.Add(name) : read.of.TryAdd(name, layer))) read.wrong.Add(("listed twice in layers.txt: take one of them off", false, name));
+                if(!plain && files != name.EndsWith(".cs")) read.wrong.Add(("files stand under \"not yet\", classes don't: put it under its layer's other heading", false, name));
             }
         }
         return read;
@@ -58,8 +59,8 @@ internal sealed class Layers {
         // (the class itself, besides its files)
         there.TryAdd("Plugin", "Plugin.cs");
         foreach(var (owner, path) in there.Where(t => !of.ContainsKey(t.Key)).OrderBy(t => t.Key))
-            said.Add(owner.EndsWith(".cs") ? ("a part of Plugin without a layer: write the file into layers.txt under \"not yet\", with the layer it will have", false, owner)
-                : ("a class without a layer: write it into layers.txt", false, $"{owner} ({path})"));
+            said.Add(owner.EndsWith(".cs") ? ("a new part of Plugin. Don't: write a class of its own that's handed what it needs, make it in Plugin.cs, and name it in layers.txt (docs/refactor/architecture.md, section 14, Layers)", false, owner)
+                : ("a class without a layer: write it into layers.txt, under the lowest layer that has all it names (docs/refactor/architecture.md, section 14, Layers)", false, $"{owner} ({path})"));
         foreach(var owner in of.Keys.Where(o => !there.ContainsKey(o)).Order())
             said.Add(owner.EndsWith(".cs") ? ("in layers.txt as \"not yet\", but no part of Plugin is in it any more: take it off", false, owner) : ("in layers.txt, but there's no such class: take it off", false, owner));
         foreach(var name in Plain.Where(p => !types.Contains(p)).Order()) said.Add(("plain data in layers.txt, but there's no such class: take it off", false, name));
