@@ -8,35 +8,6 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private int CapturingKey => keys.Capturing;
 
-    /// <summary>In a duty or PvP: nobody moves you there - no following, no leash holding your keys, no /follow, no hops.</summary>
-    private static bool NoFollowHere => InDuty;   // (a PvP match is a duty - the PvP lobby, the Wolves' Den, isn't)
-
-    /// <summary>In a PvP match - a duty. Not the PvP areas outside one (the Wolves' Den): the game calls those PvP too.</summary>
-    private static bool InPvPMatch => Client.IsPvP && InDuty;
-
-    private static bool InDuty =>
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty] ||
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty56] ||
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty95];
-
-    /// <summary>Cutscenes always work (a duty's cutscene too).</summary>
-    private static bool InCutscene =>
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.OccupiedInCutSceneEvent] ||
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.WatchingCutscene] ||
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.WatchingCutscene78];
-
-    /// <summary>Where you are, for what a drink shows (Tipsiness).</summary>
-    private static Tipsiness.Place TipsyPlace() {
-        var swims = Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Swimming] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Diving];
-        return new(Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting], InDuty, InPvPMatch, InCutscene, swims,
-            Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] || swims || InCutscene);
-    }
-
-    // (a mouse button: straight from the mouse - the game's key state doesn't have them all; only with the game in front)
-    internal static bool MouseKey(VirtualKey key) => key is VirtualKey.LBUTTON or VirtualKey.RBUTTON or VirtualKey.MBUTTON or VirtualKey.XBUTTON1 or VirtualKey.XBUTTON2;
-    internal static bool MouseKeyDown(VirtualKey key) => (GetAsyncKeyState((int)key) & 0x8000) != 0 && GameInFront();
-    internal static bool KeyDown(VirtualKey key) => MouseKey(key) ? MouseKeyDown(key) : Services.Keys.IsVirtualKeyValid(key) && Services.Keys[key];
-
     private int? GrabPhoneHand => phoneUp ? PhoneHandSide : null;
 
     private (bool Left, bool RightClicked, bool Slide) UpdateHandButtons() {

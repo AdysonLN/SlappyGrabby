@@ -559,12 +559,6 @@ public sealed partial class Plugin {
         foreach(var actor in Followed) if(alive.Contains(actor) && DeltaDue(actor)) UpdateDelta(actor);
     }
 
-    /// <summary>Characters can be posed this frame: logged in, not logging out, not between areas - while the game's
-    /// taking characters away, one remembered from the frame's update can already be gone (reading it crashed the game).</summary>
-    internal static bool WorldSteady() =>
-        Client.IsLoggedIn && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.LoggingOut]
-        && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas] && !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
-
     /// <summary>The game's bone update. Nothing of ours gets out of here, and the game's own part runs once whatever happens to ours -
     /// outside every guard: an error of its own (or of another plugin's on it) isn't ours to swallow. The hook's never switched off:
     /// what's let go of is taken away in here (DeleteQueuedObjects).</summary>

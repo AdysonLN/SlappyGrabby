@@ -102,6 +102,7 @@
   UndressPiece
   WarmList
   WhenLogging
+  Whereabouts
   WrittenFiles
   ZoneDef
   ZoneKind

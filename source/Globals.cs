@@ -66,6 +66,7 @@ global using static GrabbySlappy.KeptOwners;
 global using static GrabbySlappy.KeptAnchors;
 global using static GrabbySlappy.CumFloors;
 global using static GrabbySlappy.Arms;
+global using static GrabbySlappy.Whereabouts;
 global using static GrabbySlappy.Sided;
 global using static GrabbySlappy.JsonNumbers;
 global using static GrabbySlappy.WarmList;
