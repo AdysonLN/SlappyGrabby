@@ -409,11 +409,19 @@ internal static partial class Program {
 
         // All the way apart is more than these legs can span at the lowest allowed height.
         Level(0);
-        h["legPoses"] = new[] { New("LegPose", ("Foot", new Vector3(.62f, 0, 0))), New("LegPose", ("Foot", new Vector3(-.62f, 0, 0))) };
+        var left = New("LegPose", ("Foot", new Vector3(.62f, 0, 0)));
+        h["legPoses"] = new[] { left, New("LegPose", ("Foot", new Vector3(-.62f, 0, 0))) };
         for(var i = 0; i < 180; i++) Step(one);
         var drop = Here.Y + .95f - one.At("n_hara").Y;
         var width = Vector3.Distance(one.At("j_asi_d_l"), one.At("j_asi_d_r"));
         Check("feet placed by hand lower the hips at most .22", MathF.Abs(drop - .22f) < .001f && width > 1.2f, $"drop {drop}, width {width}");
+
+        var handle = h.Call("standing.LegForHandle", Me.Address, 0)!;
+        var stood = (Vector3)Part(handle, "Stood");
+        var eye = one.At("j_asi_d_l") + Vector3.UnitY;
+        h.Call("FootFrom", handle, eye, -Vector3.UnitY, true);
+        var back = (Vector3)h.Call("FootFor", handle, left, eye, Vector3.Normalize(stood - eye))!;
+        Check("dragging an outstretched foot back to its step clears the offset", back.Length() < .001f, N(back));
     }
 
     private static void LegHandles(float pitch, float lever) {
