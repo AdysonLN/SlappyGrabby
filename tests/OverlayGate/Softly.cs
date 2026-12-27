@@ -425,13 +425,13 @@ internal static partial class Program {
 
         h["holdElbowLight"] = (actor.Address, 1, 0f, true, false);
         h.Call("LightHoldElbow");
-        Check("the elbow hovered last frame lights the actor's arm", h.Get("handleWant") is (nint who, 1, _, _, _) && who == actor.Address);
+        Check("the elbow hovered last frame lights the actor's arm", h.Get("handleGhost.handleWant") is (nint who, 1, _, _, _) && who == actor.Address);
 
-        h.Call("BeginHandles");
+        h.Call("handleGhost.BeginHandles");
         h["holdElbowLight"] = (actor.Address, 1, 0f, true, true);
         Headless.Around(me);
         h.Call("LightHoldElbow");
-        Check("an actor gone before the next frame leaves no elbow lit", h.Get("handleWant") == null && h.Get("holdElbowLight") == null);
+        Check("an actor gone before the next frame leaves no elbow lit", h.Get("handleGhost.handleWant") == null && h.Get("holdElbowLight") == null);
     }
 
     private static void BadGrip(Headless h) {

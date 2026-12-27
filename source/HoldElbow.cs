@@ -132,12 +132,12 @@ public sealed partial class Plugin {
             if(holdElbowPulls.Goes(moved != Vector2.Zero))
                 SetElbow(mine, free, holdElbowPulls.Pulled(held, mouse, at => Screen(World(at)), EyeIn(rootAt, rootTurn, rootScale), scale, ImGui.GetIO().DeltaTime), false, group);
             holdElbowLight = (me.Address, mine, 0, true, true);
-            if(!lit[mine] || !HandleSeen(me.Address, mine, PosePart.Elbow)) Circle(at2[mine], 2);
+            if(!lit[mine] || !handleGhost.HandleSeen(me.Address, mine, PosePart.Elbow)) Circle(at2[mine], 2);
             return true;
         }
         if(holding >= 0 || near < 0 || !grabOverlayUp) return false;
         holdElbowLight = (me.Address, near, least, over >= 0, false);
-        if(!lit[near] || !HandleSeen(me.Address, near, PosePart.Elbow)) Circle(at2[near], over >= 0 ? 1 : 0);
+        if(!lit[near] || !handleGhost.HandleSeen(me.Address, near, PosePart.Elbow)) Circle(at2[near], over >= 0 ? 1 : 0);
         if(over < 0) return false;
         if(overIdle) {
             PluginTip.Show("Elbow", "The hand stays.", ("Swing", ComboLabel(phoneUp || over == 0 ? config.LeftHandKey : config.RightHandKey) + " + drag"), ("Back to automatic", "Double-click"), ("Both arms", ComboLabel(config.GroupKey)));
@@ -156,8 +156,8 @@ public sealed partial class Plugin {
     /// <summary>(With the other handles, which come before) the band round it lit, as found the frame before.</summary>
     private void LightHoldElbow() {
         // (Actor Hands: by now SelfActor is you again)
-        if(holdElbowLight is { } light && ObjectAlive(light.Who) && HandleReady(light.Who, light.Side, PosePart.Elbow))
-            LightHandle(light.Who, light.Side, PosePart.Elbow, light.Off, light.Over, light.Held);
+        if(holdElbowLight is { } light && ObjectAlive(light.Who) && handleGhost.HandleReady(light.Who, light.Side, PosePart.Elbow))
+            handleGhost.LightHandle(light.Who, light.Side, PosePart.Elbow, light.Off, light.Over, light.Held);
         holdElbowLight = null;
     }
 }

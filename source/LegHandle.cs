@@ -63,7 +63,7 @@ public sealed partial class Plugin {
     private unsafe void DrawLegHandles() {
         if(SelfActor() is not { } me || !(standing.On(me.Address) || standing.There(me.Address))) { if(legPoses[0].Any || legPoses[1].Any || FootDragged()) LegsBack(); return; }
         // (the grab key held, the mouse on a hand that lies there: lit, it can be taken hold of)
-        if(LeanSide() < 0 && leanOnHand >= 0 && Environment.TickCount64 - leanOnHandAt < 120 && HandleReady(me.Address, leanOnHand, PosePart.Hand)) LightHandle(me.Address, leanOnHand, PosePart.Hand, 0, true, false);
+        if(LeanSide() < 0 && leanOnHand >= 0 && Environment.TickCount64 - leanOnHandAt < 120 && handleGhost.HandleReady(me.Address, leanOnHand, PosePart.Hand)) handleGhost.LightHandle(me.Address, leanOnHand, PosePart.Hand, 0, true, false);
         // (the grab key held: it's a grab that's meant)
         if(GameGui.GameUiHidden || !config.UseHands || LeanSide() >= 0 || GrabPressed || ComboDown(config.Key) && !FootDragged() || standing.Faces(me.Address) is not var (turned, unit)) {
             mouseOwner.End(MouseOwner.Kind.Foot);
@@ -106,12 +106,12 @@ public sealed partial class Plugin {
         var scale = UiScale;
         var radius = 20 * scale;
         var off = Vector2.Distance(io.MousePos, at) - radius;
-        var lit = HandleReady(who, side, PosePart.Hand) && MouseOffHand(who, side, io.MousePos, out off);
-        var circle = !lit || !HandleSeen(who, side, PosePart.Hand);
+        var lit = handleGhost.HandleReady(who, side, PosePart.Hand) && handleGhost.MouseOffHand(who, side, io.MousePos, out off);
+        var circle = !lit || !handleGhost.HandleSeen(who, side, PosePart.Hand);
         var over = off <= 3 * scale;
         if(off > 50 * scale) return;
         if(lit) {
-            LightHandle(who, side, PosePart.Hand, off, over, false);
+            handleGhost.LightHandle(who, side, PosePart.Hand, off, over, false);
             if(!over && !circle) return;
         }
         ImGui.SetNextWindowPos((lit && over ? io.MousePos : at) - new Vector2(radius), ImGuiCond.Always);
@@ -161,14 +161,14 @@ public sealed partial class Plugin {
         var radius = 17 * scale;
         // (a toe's length on from its joint, a hand's breadth up the shin)
         var off = Vector2.Distance(io.MousePos, at) - radius;
-        var lit = HandleReady(who, side, PosePart.Foot) && handleScreen.ScreenWays(ankle, out var ways, out _);
+        var lit = handleGhost.HandleReady(who, side, PosePart.Foot) && handleScreen.ScreenWays(ankle, out var ways, out _);
         if(lit && Screen(toe + (toe - ankle) * .45f) is { } tip && Screen(Vector3.Lerp(ankle, knee, FootBand)) is { } shin && handleScreen.ScreenWays(ankle, out ways, out _))
             off = MathF.Min(DistanceToSegment(io.MousePos, at, tip), DistanceToSegment(io.MousePos, at, shin)) - ways.Length() * .055f * size;
-        var circle = !lit || !HandleSeen(who, side, PosePart.Foot);
+        var circle = !lit || !handleGhost.HandleSeen(who, side, PosePart.Foot);
         var over = off <= 0;
         if(!mine && off > 50 * scale) return;
         if(lit) {
-            LightHandle(who, side, PosePart.Foot, off, over, mine);
+            handleGhost.LightHandle(who, side, PosePart.Foot, off, over, mine);
             if(!mine && !over && !circle) return;
         }
         ImGui.SetNextWindowPos((lit && (mine || over) ? io.MousePos : at) - new Vector2(radius), ImGuiCond.Always);

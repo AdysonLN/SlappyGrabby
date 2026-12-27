@@ -477,14 +477,14 @@ internal sealed partial class HandPreview(Settings config, Perf perf, GhostPictu
     }
 }
 
-public sealed partial class Plugin {
-    internal unsafe void CaptureGhostHand(GhostMesh mesh, Body body, PoseView pose, int side,
+internal sealed unsafe partial class HandPoser {
+    private void CaptureGhostHand(GhostMesh mesh, Body body, PoseView pose, int side,
         Vector3 rootAt, Quaternion rootTurn, Vector3 rootScale, Matrix4x4 delta, bool cancelling) {
         if(Skin(body.Actor) is { } cloud &&
            CaptureGhostSkin(mesh, cloud.GhostHand[side], cloud, body, pose, rootAt, rootTurn, rootScale, delta, cancelling)) return;
         var s = SideName[side];
         if(!Find("j_te_" + s, out var wrist) || !Find("j_hito_a_" + s, out var index) ||
-           !Find("j_ko_a_" + s, out var little) || !handPoser.PalmNormal(body, pose, side, out var palmNormal, out _, out _)) return;
+           !Find("j_ko_a_" + s, out var little) || !PalmNormal(body, pose, side, out var palmNormal, out _, out _)) return;
         var width = Vector3.Distance(index, little);
         if(!float.IsFinite(width) || width < 0.005f) return;
         var across = SafeNormal(little - index, Vector3.UnitX);
@@ -493,7 +493,7 @@ public sealed partial class Plugin {
         var wristToPalm = Vector3.Dot(palmEnd - wrist, palmWay);
         AddLimb(wrist + palmWay * (wristToPalm * 0.12f), palmEnd - palmWay * (width * 0.03f),
             across, width * 0.40f, width * 0.60f, width * 0.21f);
-        foreach(var finger in Fingers) {
+        foreach(var finger in GhostFingers(withThumb: false)) {
             if(!Find($"j_{finger}_a_{s}", out var a) || !Find($"j_{finger}_b_{s}", out var b) ||
                !Find($"iv_{finger}_c_{s}", out var c)) continue;
             var tip = c + (c - b) * 0.58f;

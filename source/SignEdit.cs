@@ -155,11 +155,11 @@ public sealed partial class Plugin {
                 var mine = mouseOwner.Owns(handle);
                 // (the hand itself lit, the preview on - else a circle; either only while the mouse is near)
                 var off = Vector2.Distance(io.MousePos, screen) - radius;
-                var ownHand = HandleReady(who, s, PosePart.Hand) && MouseOffHand(who, s, io.MousePos, out off);
-                var circle = !ownHand || !HandleSeen(who, s, PosePart.Hand);
+                var ownHand = handleGhost.HandleReady(who, s, PosePart.Hand) && handleGhost.MouseOffHand(who, s, io.MousePos, out off);
+                var circle = !ownHand || !handleGhost.HandleSeen(who, s, PosePart.Hand);
                 if(!mine && off > 50 * scale) return false;
                 if(ownHand) {
-                    LightHandle(who, s, PosePart.Hand, off, off <= 3 * scale, mine);
+                    handleGhost.LightHandle(who, s, PosePart.Hand, off, off <= 3 * scale, mine);
                     if(!mine && off > 3 * scale && !circle) return false;
                 }
                 // (what takes the mouse: under it, on the hand)

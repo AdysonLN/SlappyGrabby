@@ -7,10 +7,17 @@ namespace GrabbySlappy;
 
 internal enum PosePart { Hand, Elbow, Foot, Knee }
 
+internal static partial class GhostSkins {
+    private static readonly string[] HandleFingers = { "oya", "hito", "naka", "kusu", "ko" };
+
+    // The plain hand mesh shapes the thumb separately.
+    internal static ReadOnlySpan<string> GhostFingers(bool withThumb) => HandleFingers.AsSpan(withThumb ? 0 : 1);
+}
+
 // A sign's or a toy's hand taken hold of by the hand itself: with its preview on, a ghost a little bigger than the hand,
 // put right on it, lights up under the mouse - in place of the circle. Drawn as the preview's is (HandPreviewNative.cs),
 // from the hand's bones as the game's about to draw them. The circle's there with the preview off, or till it can be drawn.
-public sealed partial class Plugin {
+internal sealed class HandleGhost(Settings config, MouseOwner mouseOwner, HandleScreen handleScreen, GhostPicture ghostPicture, Overlay overlay, OverlayGate picture) {
     private const float HandleGrow = .0035f;                    // (metres past the skin)
     private const float HandleNear = .32f, HandleOver = .8f, HandleHeld = 1f;   // (how lit: the mouse near it, on it, dragging it)
 
@@ -22,18 +29,18 @@ public sealed partial class Plugin {
     // (each hand's, elbow's, foot's and knee's: going from one to another makes nothing again. One that can't be made: a circle)
     private readonly GhostKept[] handleGhosts = Enumerable.Range(0, 8).Select(_ => new GhostKept("pose handle's ghost", HandleGrow)).ToArray();
 
-    private void BeginHandles() {
+    internal void BeginHandles() {
         mouseOwner.ResetHover();
         handleWant = null;
     }
 
-    private void DropHandleGhost() {
+    internal void DropHandleGhost() {
         handleLit = 0;
         overlay.Hide(OverlayLayer.Handle);
     }
 
     /// <summary>(After the handles) the hand lit this frame - eased in and out; another one: the last faded first.</summary>
-    private void EndHandles() {
+    internal void EndHandles() {
         var now = Environment.TickCount64;
         var dt = Math.Clamp(ImGui.GetIO().DeltaTime, 0f, .05f);
         var goal = 0f;
@@ -48,38 +55,36 @@ public sealed partial class Plugin {
         handleLit += (goal - handleLit) * (1 - MathF.Exp(-18f * dt));
         handleAt = now;
         if(handleLit < .02f) { handleLit = 0; overlay.Hide(OverlayLayer.Handle); }
-        else if(Ghosts.GhostHostReady(now, PictureFor.Preview) && now - handleSince > 250 && overlay.Has(OverlayLayer.Handle)) {
+        else if(ghostPicture.GhostHostReady(now, PictureFor.Preview) && now - handleSince > 250 && overlay.Has(OverlayLayer.Handle)) {
             if(now - overlay.LastDraw < 150) picture.Drawn();
-            if(Ghosts.NativeGhostTimedOut(now, Math.Max(overlay.LastDraw, overlay.LastReached)))
-                Ghosts.GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
+            if(ghostPicture.NativeGhostTimedOut(now, Math.Max(overlay.LastDraw, overlay.LastReached)))
+                ghostPicture.GhostTrouble("the moment to draw it in the game's picture never came (something else drawing over the game can do that).", now);
         }
     }
 
-    internal static GhostHandMesh[][] GhostOf(SkinCloud cloud, PosePart part) => part switch { PosePart.Elbow => cloud.GhostElbow, PosePart.Foot => cloud.GhostFoot, PosePart.Knee => cloud.GhostKnee, _ => cloud.GhostHand };
+    private static GhostHandMesh[][] GhostOf(SkinCloud cloud, PosePart part) => part switch { PosePart.Elbow => cloud.GhostElbow, PosePart.Foot => cloud.GhostFoot, PosePart.Knee => cloud.GhostKnee, _ => cloud.GhostHand };
 
     /// <summary>Can this hand (this elbow) be lit itself: the preview's on, and its skin read (asked for, if not).</summary>
-    private bool HandleReady(nint who, int side, PosePart part) {
-        if(!config.ShowPosePreview || !Ghosts.PictureOn || picture.Rests(Environment.TickCount64)) return false;
+    internal bool HandleReady(nint who, int side, PosePart part) {
+        if(!config.ShowPosePreview || !ghostPicture.PictureOn || picture.Rests(Environment.TickCount64)) return false;
         RequestSkin(who, ghostHand: true);
         return Skin(who) is { } cloud && GhostOf(cloud, part)[side].Length > 0;
     }
 
     /// <summary>Is it seen: drawn a moment ago, or only just asked for.</summary>
-    private bool HandleSeen(nint who, int side, PosePart part) {
+    internal bool HandleSeen(nint who, int side, PosePart part) {
         var now = Environment.TickCount64;
         return (who, side, part) != handleShown || handleLit <= .02f || now - handleSince < 300 || now - overlay.LastDraw < 300;
     }
 
-    private void LightHandle(nint who, int side, PosePart part, float gap, bool over, bool held) {
+    internal void LightHandle(nint who, int side, PosePart part, float gap, bool over, bool held) {
         var lit = held ? HandleHeld : over ? HandleOver : HandleNear;
         if(handleWant is { } had && (had.Lit > lit || had.Lit == lit && had.Gap <= gap)) return;
         handleWant = (who, side, part, lit, gap);
     }
 
-    private static readonly string[] HandleFingers = { "oya", "hito", "naka", "kusu", "ko" };
-
     /// <summary>How far the mouse is off a hand as it's seen (pixels; 0 or less: on it).</summary>
-    private unsafe bool MouseOffHand(nint who, int side, Vector2 mouse, out float gap) {
+    internal unsafe bool MouseOffHand(nint who, int side, Vector2 mouse, out float gap) {
         gap = float.MaxValue;
         var pose = Pose(who, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(who, out var rootAt, out var rootTurn, out var rootScale)) return false;
@@ -90,7 +95,7 @@ public sealed partial class Plugin {
         if(!handleScreen.ScreenWays(wristW, out var right, out _)) return false;
         var palm = right.Length() * Vector3.Distance(wristW, knuckleW);
         gap = Off(wrist, knuckle) - .42f * palm;
-        foreach(var finger in HandleFingers) {
+        foreach(var finger in GhostFingers(withThumb: true)) {
             if(!Joint($"j_{finger}_a_{s}", out _, out var a) || !Joint($"j_{finger}_b_{s}", out _, out var b)) continue;
             var c = Joint($"iv_{finger}_c_{s}", out _, out var end) ? end : b + (b - a) * .6f;
             var tip = c + (c - b) * .7f;
@@ -109,7 +114,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bones as drawn, Customize+ and all) the ghost put on the hand that's lit. (And what the windows show, by this picture's camera.)</summary>
-    private unsafe void RecordHandleGhost() {
+    internal unsafe void RecordHandleGhost() {
         SeenThroughNow(overlay);
         var now = Environment.TickCount64;
         if(handleLit < .02f || now - handleAt > 150 || !config.ShowPosePreview || !overlay.Up || !ObjectAlive(handleShown.Who)) {
@@ -126,6 +131,6 @@ public sealed partial class Plugin {
         var anchor = rootAt + Vector3.Transform(wrist * rootScale, rootTurn);
         if(ghost.Posed(anchor) is not { } skin) { overlay.Hide(OverlayLayer.Handle); return; }
         var colour = handleHeld ? Vector3.Lerp(config.HandPreviewColor, Vector3.One, .3f) : config.HandPreviewColor;
-        Ghosts.ShowGhost(OverlayLayer.Handle, new NativeGhostGeometry(-1, skin), anchor, new Vector4(colour, .6f * handleLit), now, atOnce: true);
+        ghostPicture.ShowGhost(OverlayLayer.Handle, new NativeGhostGeometry(-1, skin), anchor, new Vector4(colour, .6f * handleLit), now, atOnce: true);
     }
 }

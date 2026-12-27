@@ -990,12 +990,12 @@ public sealed partial class Plugin {
         var scale = UiScale;
         var radius = 22 * scale;
         var off = Vector2.Distance(io.MousePos, screen) - radius;
-        var own = HandleReady(who, side, PosePart.Hand) && MouseOffHand(who, side, io.MousePos, out off);
-        var circle = !own || !HandleSeen(who, side, PosePart.Hand);
+        var own = handleGhost.HandleReady(who, side, PosePart.Hand) && handleGhost.MouseOffHand(who, side, io.MousePos, out off);
+        var circle = !own || !handleGhost.HandleSeen(who, side, PosePart.Hand);
         var over = off <= 3 * scale;
         if(!mine && (off > 50 * scale || mouseOwner.BlocksGrab)) return false;
         if(own) {
-            LightHandle(who, side, PosePart.Hand, off, over, mine);
+            handleGhost.LightHandle(who, side, PosePart.Hand, off, over, mine);
             if(!mine && !over && !circle) return false;
         }
         ImGui.SetNextWindowPos((own && (mine || over) ? io.MousePos : screen) - new Vector2(radius), ImGuiCond.Always);

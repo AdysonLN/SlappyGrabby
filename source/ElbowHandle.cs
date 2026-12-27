@@ -40,7 +40,7 @@ public sealed partial class Plugin {
         if(toScreen(elbow) is not { } at) return false;
         screen = at;
         off = Vector2.Distance(mouse, at) - radius;
-        var ready = HandleReady(who, side, part);
+        var ready = handleGhost.HandleReady(who, side, part);
         // (a knee: by its band, each way the same, or its circle)
         var arms = part == PosePart.Elbow;
         if(!arms && !ready) return true;
@@ -71,11 +71,11 @@ public sealed partial class Plugin {
         var scale = UiScale;
         var radius = 17 * scale;
         if(!MouseOffElbow(who, side, shoulderW, elbowW, wristW, io.MousePos, radius, Screen, out var screen, out var off, out var lit, out var along, part)) return false;
-        var circle = !lit || !HandleSeen(who, side, part);
+        var circle = !lit || !handleGhost.HandleSeen(who, side, part);
         var over = off <= 0;
         if(!mine && off > 50 * scale) return false;
         if(lit) {
-            LightHandle(who, side, part, off, over, mine);
+            handleGhost.LightHandle(who, side, part, off, over, mine);
             if(!mine && !over && !circle) return false;
         }
         ImGui.SetNextWindowPos((mine || over ? io.MousePos : screen) - new Vector2(radius), ImGuiCond.Always);

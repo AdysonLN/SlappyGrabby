@@ -379,6 +379,7 @@
   HairStrands
   Hand
   HandHold
+  HandleGhost
   HandLife
   HandPlace
   HandPlaceArm
@@ -692,8 +693,6 @@
   HandDps.cs
   HandDpsEdit.cs
   HandHolding.cs
-  HandleGhost.cs
-  HandPreview.cs
   Hands.cs
   HandSigns.cs
   HoldElbow.cs
