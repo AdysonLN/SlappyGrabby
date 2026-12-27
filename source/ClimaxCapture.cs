@@ -36,7 +36,8 @@ public sealed partial class Plugin {
     internal void CaptureCommand() {
         if(CaptureOn) { CaptureStop(); return; }
         CaptureStart(60);
-        Say("[Slappy & Grabby] capture started (up to a minute) - /slappy capture again to stop it.");
+        Say(CaptureOn ? "[Slappy & Grabby] capture started (up to a minute) - /slappy capture again to stop it."
+                      : "[Slappy & Grabby] capture: couldn't open the file.");
     }
 
     internal void CaptureStart(double seconds) {
@@ -50,11 +51,15 @@ public sealed partial class Plugin {
         } catch(Exception ex) { captureWriter = null; Log.Warning($"[capture] couldn't start ({ex})"); }
     }
 
-    internal void CaptureStop() {
-        if(captureWriter == null) return;
-        try { captureWriter.Flush(); captureWriter.Dispose(); } catch(Exception) { }
+    internal void CaptureStop() => CloseCapture(null);
+
+    private void CloseCapture(Exception? failure) {
+        if(captureWriter is not { } writer) return;
         captureWriter = null;
-        if(LoggingOn) Log.Debug($"[climax] capture saved: {captureLines} frames (climax_capture.jsonl)");
+        // Dispose flushes too, and closes the file even when that fails.
+        try { writer.Dispose(); } catch(Exception ex) { failure ??= ex; }
+        if(failure != null) Log.Warning(failure, "[capture] writing failed");
+        else if(LoggingOn) Log.Debug($"[climax] capture saved: {captureLines} frames (climax_capture.jsonl)");
     }
 
     /// <summary>(The bone update, last of all) this frame written down.</summary>
@@ -86,7 +91,7 @@ public sealed partial class Plugin {
             sb.Append('}');
         }
         sb.Append('}');
-        try { w.WriteLine(sb.ToString()); captureLines++; } catch(Exception) { CaptureStop(); }
+        try { w.WriteLine(sb.ToString()); captureLines++; } catch(Exception ex) { CloseCapture(ex); }
     }
 
     /// <summary>One body's bones: in every skeleton it has (p0 the body, then the face's, hair's...) - in its model space.</summary>

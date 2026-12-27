@@ -49,17 +49,23 @@ public sealed partial class Plugin {
             faceCaptureTimeline = 0;
             faceCaptureFrames.Clear();
             faceCaptureStarted = clock.Elapsed.TotalSeconds;
-            faceCapture.WriteLine("{\"session\":\"" + DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) + "\"}");
+            if(!FaceCaptureWrite("{\"session\":\"" + DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) + "\"}")) return;
             Say("[Slappy & Grabby] face capture on: pick the faces one after another - each is written down under its name. Your idle face is off meanwhile. Close the window: stop.");
         }
     }
 
-    private void FaceCaptureStop() {
-        if(faceCapture == null) return;
-        FaceCaptureEnd();
-        var count = faceCaptureCount;
-        try { faceCapture?.Flush(); faceCapture?.Dispose(); } catch(Exception) { }
+    private void CloseFaceCapture() {
+        var writer = faceCapture;
         faceCapture = null;
+        writer?.Dispose();
+    }
+
+    private void FaceCaptureStop() {
+        FaceCaptureEnd();
+        if(!FaceCapturing) return;
+        var count = faceCaptureCount;
+        try { CloseFaceCapture(); }
+        catch(Exception e) { Say($"[Slappy & Grabby] face capture: writing failed - {e.Message}"); return; }
         Say($"[Slappy & Grabby] face capture off: {count} expression{(count == 1 ? "" : "s")} written to face_capture.jsonl in the plugin's folder.");
     }
 
@@ -74,8 +80,10 @@ public sealed partial class Plugin {
         var ours = faces.Of(me.Address) is { Show: > 0.001f };
         if(timeline != faceCaptureTimeline) {
             FaceCaptureEnd();
+            if(!FaceCapturing) return;
             faceCaptureTimeline = timeline;
             if(timeline != 0) FaceCaptureBegin(timeline, now);
+            if(!FaceCapturing) return;
         }
         if(faceCaptureTimeline == 0 || ours || now - faceCaptureAt < 0.05) return;
         faceCaptureAt = now;
@@ -93,7 +101,7 @@ public sealed partial class Plugin {
             var head = new StringBuilder("{\"skeleton\":").Append(System.Text.Json.JsonSerializer.Serialize(faceCaptureBones)).Append(",\"parents\":[");
             for(var i = 0; i < count; i++) head.Append(i == 0 ? "" : ",").Append((int)parents[i]);
             head.Append("]}");
-            FaceCaptureWrite(head.ToString());
+            if(!FaceCaptureWrite(head.ToString())) return;
             faceCaptureFrames.Clear();   // (frames against another skeleton: not mixed in)
         }
         var d = new float[count * 10];
@@ -132,7 +140,7 @@ public sealed partial class Plugin {
         faceCaptureEntryAt = now;
         faceCaptureAt = 0;
         faceCaptureFrames.Clear();
-        FaceCaptureWrite($"{{\"name\":{System.Text.Json.JsonSerializer.Serialize(name)},\"timeline\":{timeline},\"key\":{System.Text.Json.JsonSerializer.Serialize(key)},\"n\":{faceCaptureCount}}}");
+        if(!FaceCaptureWrite($"{{\"name\":{System.Text.Json.JsonSerializer.Serialize(name)},\"timeline\":{timeline},\"key\":{System.Text.Json.JsonSerializer.Serialize(key)},\"n\":{faceCaptureCount}}}")) return;
         Say($"[Slappy & Grabby] face capture #{faceCaptureCount}: {name}");
     }
 
@@ -174,19 +182,22 @@ public sealed partial class Plugin {
             sb.Append("]}");
         }
         sb.Append('}');
-        FaceCaptureWrite(sb.ToString());
-        try { faceCapture?.Flush(); } catch(Exception) { }
-        if(frames == 0) Say($"[Slappy & Grabby] face capture: {name} - no frames (a DPS or idle face was on you)");
+        if(FaceCaptureWrite(sb.ToString(), flush: true) && frames == 0)
+            Say($"[Slappy & Grabby] face capture: {name} - no frames (a DPS or idle face was on you)");
         faceCaptureFrames.Clear();
         faceCaptureTimeline = 0;
     }
 
-    private void FaceCaptureWrite(string line) {
-        try { faceCapture?.WriteLine(line); }
-        catch(Exception e) {
+    private bool FaceCaptureWrite(string line, bool flush = false) {
+        if(faceCapture is not { } writer) return false;
+        try {
+            writer.WriteLine(line);
+            if(flush) writer.Flush();
+            return true;
+        } catch(Exception e) {
+            try { CloseFaceCapture(); } catch(Exception) { }
             Say($"[Slappy & Grabby] face capture: writing failed - {e.Message}");
-            try { faceCapture?.Dispose(); } catch(Exception) { }
-            faceCapture = null;
+            return false;
         }
     }
 

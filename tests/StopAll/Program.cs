@@ -216,6 +216,37 @@ internal static class Program {
         public override void Flush() => throw new IOException("disk full");
     }
 
+    private static void Captures(Headless h) {
+        using var disk = new FullDisk();
+        var writer = new StreamWriter(disk);
+        writer.WriteLine("one frame");
+        h["captureWriter"] = writer;
+        h.Call("CaptureStop");
+        Check("climax capture: the last flush failed, the file is closed", !disk.CanWrite && h.Get("captureWriter") == null);
+
+        var said = new List<string>();
+        Headless.Answer("IChatGui.Print", args => { said.Add(args[0]!.ToString()!); return null; });
+        try {
+            using(var locked = File.Open(Path.Combine(h.Folder, "climax_capture.jsonl"), FileMode.Create, FileAccess.Write, FileShare.None))
+                h.Call("CaptureCommand");
+            Check("a locked capture file isn't reported as started", said.Count == 1 && said[0].Contains("couldn't open"), string.Join(" / ", said));
+            foreach(var (end, timeline) in new[] { ("FaceCaptureStop", 0), ("FaceCaptureEnd", 1) }) {
+                said.Clear();
+                using var face = new FullDisk();
+                var session = new StreamWriter(face);
+                session.WriteLine("one frame");
+                h["faceCapture"] = session;
+                h["faceCaptureTimeline"] = (ushort)timeline;
+                h.Call(end);
+                Check($"{end}: a failed flush closes the file", !face.CanWrite && h.Get("faceCapture") == null);
+                Check("...the failure is said once", said.Count == 1 && said[0].Contains("writing failed - disk full"), string.Join(" / ", said));
+            }
+        } finally { StandIn.Answers.TryRemove("IChatGui.Print", out _); }
+        h.Call("CaptureStart", 60d);
+        h.Call("FaceCaptureStart");
+        Check("both captures can start again", h.Get("captureWriter") != null && h.Get("faceCapture") != null);
+    }
+
     private static object? FaceFile(Headless h) {
         var recorder = h.Get("faceRecorder")!;
         return Headless.Field(recorder.GetType(), "writer")!.GetValue(recorder);
@@ -244,6 +275,7 @@ internal static class Program {
         Check("logged out, turned off and once more: nothing fails", told.Count == 0, string.Join(" / ", told));
         Check("...nor is an error said", h.Errors.IsEmpty, string.Join(" / ", h.Errors));
         FaceRecording(h);
+        Captures(h);
         var stats = (string)Headless.Dll.GetType("GrabbySlappy.Plugin", true)!.GetProperty("StatsFile", Headless.Any)!.GetValue(null)!;
         File.Delete(stats);
         h["statsDirty"] = true;
@@ -257,5 +289,8 @@ internal static class Program {
         using var face = File.Open(Path.Combine(h.Folder, "face_record.jsonl"), FileMode.Open, FileAccess.Read, FileShare.None);
         using var read = new StreamReader(face);
         Check("...the next face recording is flushed and closed", read.ReadLine()?.StartsWith("{\"session\":") == true && FaceFile(h) == null);
+        using var capture = File.Open(Path.Combine(h.Folder, "climax_capture.jsonl"), FileMode.Open, FileAccess.Read, FileShare.None);
+        using var faces = File.Open(Path.Combine(h.Folder, "face_capture.jsonl"), FileMode.Open, FileAccess.Read, FileShare.None);
+        Check("...both captures closed on unload", h.Get("captureWriter") == null && h.Get("faceCapture") == null && faces.Length > 0);
     }
 }
