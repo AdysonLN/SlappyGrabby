@@ -92,7 +92,7 @@ internal sealed partial class Jets {
             if(!Presence.Has(start.Who) || DrawnLalafell(start.Who)) continue;
             RunStart(start.Who, start.Milk);
         }
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             var who = remote.Owner;
             if(who == 0) continue;
             // (theirs milked by hand - their own plugin says so: shown as it goes)

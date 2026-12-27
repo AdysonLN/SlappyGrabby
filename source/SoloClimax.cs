@@ -110,7 +110,7 @@ internal sealed partial class Climaxes {
                     var shaftWorked = StrokingYourself() || FingeringYourself() || toyOnShaft || (toy && penisModes.MeHasPenis);
                     if(FingeringYourself() || !penisModes.MeHasPenis || !shaftWorked || toyElsewhere) StartReceiver();
                     if(penisModes.MeHasPenis && shaftWorked) Start();
-                    others.CountClimax();
+                    statCounts.CountClimax();
                 }
                 SoloMood(me, soloMine, t, now);
             }
@@ -188,7 +188,7 @@ internal sealed partial class Climaxes {
             if(!ObjectAlive(actor) || DrawnLalafell(actor) || FarFromCamera(actor)) continue;
             var t = now - run.At;
             if(t < 0) continue;
-            var set = others.RemoteFor(actor)?.Hands;
+            var set = pairs.For(actor)?.Hands;
             if(run.SpasmOnly) { if(t < ReceiverLength) ReceiverBody(actor, set, t, false); continue; }
             if(t >= SoloLength) continue;
             SoloBuildBody(actor, set, t);

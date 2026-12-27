@@ -47,7 +47,7 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
     /// targeted: let go. Nobody targeted: who you drag.</summary>
     internal void Command() {
         if(Objects.LocalPlayer is not { } self) return;
-        var who = Targets.Target is { } target && target.Address != self.Address ? (people.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address) : 0;
+        var who = Targets.Target is { } target && target.Address != self.Address ? (people.Pairs.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address) : 0;
         if(who != 0 && Dragging(who)) { Stop("let go of their tail."); return; }
         if(who == 0) {
             if(tailDrag is { } dragging) Say($"[Slappy & Grabby] dragging {dragging.Name} by the tail{(dragging.Pair && !dragging.WasOn ? " (asked - waiting for them to accept)" : string.Empty)}. /slappy tail on them: let go.");
@@ -65,18 +65,18 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
         // (carrying, or asked to - your arms are the carry's - or carried; them on your leash, you on theirs: not this as well)
         if(carrying.CarryCount > 0) { Say("[Slappy & Grabby] not while you carry someone (or have asked to) - put them down first."); return; }
         if(carrying.CarriedBy != 0) { Say("[Slappy & Grabby] not while you're carried."); return; }
-        if(leashes.MyLeashOn(who)) { Say($"[Slappy & Grabby] {people.NameOf(who)} is on your leash - take it off first."); return; }
-        if(leashes.LeashedBy(who)) { Say($"[Slappy & Grabby] you're on {people.NameOf(who)}'s leash."); return; }
+        if(leashes.MyLeashOn(who)) { Say($"[Slappy & Grabby] {people.Pairs.NameOf(who)} is on your leash - take it off first."); return; }
+        if(leashes.LeashedBy(who)) { Say($"[Slappy & Grabby] you're on {people.Pairs.NameOf(who)}'s leash."); return; }
         unsafe { if(IsMinion(who) || Pose(who, out _) == null) { Say("[Slappy & Grabby] only someone with a body like yours can be dragged by the tail."); return; } }
         // (other players: only pairs - they're asked; an NPC, your own copy: nobody to ask)
-        var pair = !people.LocalOne(who) && people.IsPlayer(who);
-        if(pair && people.RemoteFor(who) is not { Owner: not 0 }) { Say("[Slappy & Grabby] other players: only your pairs can be dragged by the tail."); return; }
-        if(touchRefused(who)) { Say($"[Slappy & Grabby] {people.NameOf(who)} has Touch off for you - no hand of yours lands on them."); return; }
+        var pair = !people.LocalOne(who) && people.Pairs.IsPlayer(who);
+        if(pair && people.Pairs.For(who) is not { Owner: not 0 }) { Say("[Slappy & Grabby] other players: only your pairs can be dragged by the tail."); return; }
+        if(touchRefused(who)) { Say($"[Slappy & Grabby] {people.Pairs.NameOf(who)} has Touch off for you - no hand of yours lands on them."); return; }
         var shown = carryPoser.CarryShown(who);   // (the one drawn for them: a copy, if one stands in)
         if(!HasTailMesh(shown)) {
             // (their skin not read yet: nothing known of a tail - asked for just now)
-            if(Skin(shown) == null && !tailKnown.ContainsKey(shown)) Say($"[Slappy & Grabby] can't see {people.NameOf(who)}'s tail yet - try again in a moment.");
-            else Say($"[Slappy & Grabby] {people.NameOf(who)} has no tail to grab.");
+            if(Skin(shown) == null && !tailKnown.ContainsKey(shown)) Say($"[Slappy & Grabby] can't see {people.Pairs.NameOf(who)}'s tail yet - try again in a moment.");
+            else Say($"[Slappy & Grabby] {people.Pairs.NameOf(who)} has no tail to grab.");
             return;
         }
         if(LooseChains.TailZone < 0) return;
@@ -84,7 +84,7 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
         // a hand on their tail already: that one, slid to its spot - else your free hand (the right one first), if it reaches
         HandHold? hold = null;
         foreach(var h in hands)
-            if(h is { Releasing: false } && h.Zone == LooseChains.TailZone && (h.Actor == who || h.Actor == shown || people.PairOfCopy(h.Actor) == who)) hold = h;
+            if(h is { Releasing: false } && h.Zone == LooseChains.TailZone && (h.Actor == who || h.Actor == shown || people.Pairs.PairOfCopy(h.Actor) == who)) hold = h;
         if(hold != null) {
             hold.Grip.GripGoal = along;
             // (the mouse still on it: it lets go of it - the hand's kept, but the tail bends to the hand now, not to where
@@ -116,7 +116,7 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
             }
         }
         hold.TailDrag = true;
-        tailDrag = new TailDragOne { Hold = hold, Real = who, Name = people.NameOf(who), Along = along, Pair = pair, AskedAt = clock.Elapsed.TotalSeconds };
+        tailDrag = new TailDragOne { Hold = hold, Real = who, Name = people.Pairs.NameOf(who), Along = along, Pair = pair, AskedAt = clock.Elapsed.TotalSeconds };
         Log.Trace("tail drag", $"{(hold.Side == 0 ? "left" : "right")} hand on {tailDrag.Name}'s tail at {along:0.00} along it{(pair ? " - asked" : string.Empty)}");
         Say(pair ? $"[Slappy & Grabby] asked {tailDrag.Name} - once they accept, walking off drags them along by the tail. /slappy tail on them again: never mind."
                  : $"[Slappy & Grabby] you have {tailDrag.Name} by the tail - walk off and they're dragged along behind you. /slappy tail on them again: let go.");
@@ -136,7 +136,7 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
     /// <summary>(Grabbing.cs) A click on the tail you drag them by, with that hand's button: let go. False: not that.</summary>
     internal bool Clicked(Target t, ImGuiMouseButton button) {
         if(tailDrag is not { } drag || t.Zone != LooseChains.TailZone || drag.Hold.Side != (button == ImGuiMouseButton.Right ? 1 : 0)) return false;
-        if(t.Actor != drag.Hold.Actor && (people.PairOfCopy(t.Actor) is var real and not 0 ? real : t.Actor) != drag.Real) return false;
+        if(t.Actor != drag.Hold.Actor && (people.Pairs.PairOfCopy(t.Actor) is var real and not 0 ? real : t.Actor) != drag.Real) return false;
         Stop("let go of their tail.");
         return true;
     }
@@ -164,7 +164,7 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
         }
         // a pair: dragged once they've said yes (their Carry tick, or the prompt) - their yes gone again: they pulled free
         if(drag.Pair) {
-            if(people.RemoteFor(hold.Actor) is not { } theirs) { Stop("gone - you let go of their tail."); return; }
+            if(people.Pairs.For(hold.Actor) is not { } theirs) { Stop("gone - you let go of their tail."); return; }
             var mine = Presence.MyIdent();
             if(theirs.Carry.Accepts.Contains(mine) && !theirs.Carry.CarryOnly.Contains(mine)) {
                 if(!drag.WasOn) Say($"[Slappy & Grabby] {drag.Name} said yes - walk off and they're dragged along by the tail.");

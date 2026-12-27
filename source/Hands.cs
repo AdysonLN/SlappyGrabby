@@ -61,21 +61,16 @@ internal sealed partial class Holds {
         }
     }
 
-    private readonly Func<nint, RemotePlayer?> remoteFor;
+    private readonly Pairs pairs;
     private readonly Action<nint> stopLeading;
     private readonly Action<HandHold> startGrip;
-    private readonly Dictionary<string, RemotePlayer>.ValueCollection pairs;
-    private readonly Func<nint, nint> pairOfCopy;
     private readonly Action<nint> faceNow;
     private readonly Slots handsOwn = new();
 
-    internal Holds(Func<nint, RemotePlayer?> remoteFor, Action<nint> stopLeading, Action<HandHold> startGrip,
-        Dictionary<string, RemotePlayer>.ValueCollection pairs, Func<nint, nint> pairOfCopy, Action<nint> faceNow) {
-        this.remoteFor = remoteFor;
+    internal Holds(Pairs pairs, Action<nint> stopLeading, Action<HandHold> startGrip, Action<nint> faceNow) {
+        this.pairs = pairs;
         this.stopLeading = stopLeading;
         this.startGrip = startGrip;
-        this.pairs = pairs;
-        this.pairOfCopy = pairOfCopy;
         this.faceNow = faceNow;
     }
 
@@ -96,7 +91,7 @@ internal sealed partial class Holds {
 
     /// <summary>That hand's on someone: a prop in it is out of the way till it's back.</summary>
     internal bool Stowed(nint who, int side) {
-        var held = SelfActor()?.Address == who ? ActingNow.Hands : remoteFor(who)?.Hands;
+        var held = SelfActor()?.Address == who ? ActingNow.Hands : pairs.For(who)?.Hands;
         return held != null && held[side] is { Releasing: false };
     }
 
@@ -123,7 +118,7 @@ internal sealed partial class Holds {
     internal HandHold? FingerHandOn(nint actor, int which) {
         bool Is(HandHold? h) => h != null && !h.Releasing && !h.Away && h.Actor == actor && h.Finger && h.Grip.FingerWhich == which;
         foreach(var hold in ActingNow.Hands) if(Is(hold)) return hold;
-        foreach(var remote in pairs)
+        foreach(var remote in pairs.All)
             foreach(var hold in remote.Hands) if(Is(hold)) return hold;
         if(Others.Count > 0)
             try {
@@ -137,7 +132,7 @@ internal sealed partial class Holds {
     internal HandHold? AnyHandOn(nint actor, int zone) {
         // (never a fingering hand: it has the hole, not the part - a shaft there too is left as it is)
         if(HandOn(ActingNow.Hands, actor, zone) is { } mine) return mine;
-        foreach(var remote in pairs)
+        foreach(var remote in pairs.All)
             foreach(var hold in remote.Hands)
                 if(hold != null && !hold.Releasing && !hold.Away && !hold.Finger && hold.Actor == actor && hold.Zone == zone) return hold;
         // (GPose: the other actors' hands too - the part they hold is held the same whoever's targeted)
@@ -152,8 +147,8 @@ internal sealed partial class Holds {
 
     /// <summary>A hand put aside holding this one's (see ParkedHandsTick).</summary>
     internal bool ParkedOn(nint actor) {
-        var real = pairOfCopy(actor) is var r and not 0 ? r : actor;
-        foreach(var p in Parked) if(p != null && (p.Actor == actor || p.Actor == real || pairOfCopy(p.Actor) == real)) return true;
+        var real = pairs.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        foreach(var p in Parked) if(p != null && (p.Actor == actor || p.Actor == real || pairs.PairOfCopy(p.Actor) == real)) return true;
         return false;
     }
 

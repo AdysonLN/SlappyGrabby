@@ -21,7 +21,7 @@ namespace GrabbySlappy;
 // the holder's fist, the chain hanging between them (a rope: gravity, the floor, its links' length).
 internal sealed partial class LeashRopes(Settings config, Leashes leashes, LeashArms leashArms, LeashYanks leashYanks,
     Holds holds, Companions companions, LeashPoints leashPoints, SkinNow skinNow, PropModels propModels,
-    StandIns standIns, StandInLooks standInLooks, Sounds soundPlayer, Perf perf, Func<nint, RemotePlayer?> RemoteFor,
+    StandIns standIns, StandInLooks standInLooks, Sounds soundPlayer, Perf perf, Pairs pairs,
     Func<nint, LeashTune> TuneFor) {
 
     internal const int LeashBones = 16;               // j_leash_00 .. j_leash_15 (15 the handle)
@@ -130,7 +130,7 @@ internal sealed partial class Leashes {
 }
 
 internal sealed partial class LeashArms(Settings config, Leashes leashes, Holds holds, Scene scene, HandPoser handPoser,
-    LeashPoints leashPoints, Func<nint, RemotePlayer?> RemoteFor, LeashArms.Bones bones) {
+    LeashPoints leashPoints, Pairs pairs, LeashArms.Bones bones) {
     internal sealed record Bones(Func<nint, int, bool> Lowered, Action<nint, HashSet<int>> NoteLowered,
         Func<Body, nint, int, hkQsTransformf, hkQsTransformf> StartLowered,
         Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberLowered,
@@ -532,9 +532,9 @@ internal sealed class LeashLine {
 }
 
 internal sealed partial class Leashes(Settings config, Companions companions, Carrying carrying,
-    Dictionary<string, RemotePlayer>.ValueCollection pairs, Func<LeashLine, bool> LeashVisible, Func<LeashLine, bool> LeashAcceptedBy,
-    Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint> GposeCopyOf, List<LeashLine> lines,
-    Names names, Func<nint, string> NameOf, Sounds soundPlayer, Action<nint> HideCarried, Action CountClip) {
+    Pairs pairs, Func<LeashLine, bool> LeashVisible, Func<LeashLine, bool> LeashAcceptedBy,
+    Func<nint, nint> GposeCopyOf, List<LeashLine> lines,
+    Names names, Sounds soundPlayer, Action<nint> HideCarried, Action CountClip) {
     internal delegate bool FindFist(nint actor, int side, out Vector3 point, out Vector3 strapWay);
 
     internal const int PerHand = 3;
@@ -807,7 +807,7 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
     internal void TakeOff(LeashLine line, bool quiet = false) {
         if(!leashLines.Remove(line)) return;
         RenumberLeashes();
-        if(!quiet) Say($"[Slappy & Grabby] {NameOf(line.Actor)} is off your leash.");
+        if(!quiet) Say($"[Slappy & Grabby] {pairs.NameOf(line.Actor)} is off your leash.");
         // the clip unclipped off them (a plug: popped out) - and a chain's rattle in your hands
         var type = TypePart(line.Skin);
         var at = ObjectAlive(line.Actor) ? ActorAt(line.Actor) + Vector3.UnitY * (type == "plug" ? 0.9f : 1.4f) : (Vector3?)null;
@@ -880,7 +880,7 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
     internal int YankSide(nint holder, nint leashed) {
         if(SelfActor() is { } me && me.Address == holder) return LeashLineOf(leashed)?.Side ?? -1;
         var side = -1;
-        if(RemoteFor(holder) is { } remote)
+        if(pairs.For(holder) is { } remote)
             foreach(var line in remote.Leashes.LeashLines) if(line.Actor == leashed) side = line.Side;
         return side;
     }
@@ -914,7 +914,7 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
         var firstPosed = into.Count;
         if(posing) foreach(var (holder, line) in PosedNow) into.Add(new(holder, line, Source.GPose));
         var endPosed = into.Count;
-        foreach(var pair in pairs) FromHand(pair.Owner, pair.Leashes.LeashLines, Source.Pair, pair.Leashes.LeashOut);
+        foreach(var pair in pairs.All) FromHand(pair.Owner, pair.Leashes.LeashLines, Source.Pair, pair.Leashes.LeashOut);
 
         // A posed leash can be in a hand already holding another one.
         for(var i = firstPosed; i < endPosed; i++) {
@@ -940,7 +940,7 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
                 line = LeashLineOf(leashed);
                 if(line == null) return PickedLook();
             } else {
-                if(RemoteFor(holder) is not { } remote) return LeashSkinClassic;
+                if(pairs.For(holder) is not { } remote) return LeashSkinClassic;
                 if(leashed == 0) return remote.Leashes.CarrySkin;
                 foreach(var held in remote.Leashes.LeashLines)
                     if(held.Actor == leashed) { line = held; break; }
@@ -956,7 +956,7 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
 
     /// <summary>This pair has you on one of their leashes.</summary>
     internal bool LeashedBy(nint actor) {
-        if(Objects.LocalPlayer is not { } self || RemoteFor(actor) is not { } remote) return false;
+        if(Objects.LocalPlayer is not { } self || pairs.For(actor) is not { } remote) return false;
         if(carrying.CarriesMe(remote)) return true;   // (carried by them: led just the same - Carry.cs)
         foreach(var line in remote.Leashes.LeashLines) if(line.Actor == self.Address && (remote.Leashes.LeashMode != 2 || line.Balloon)) return true;   // (free mode: on it, but not led by it - a balloon always is)
         return false;
@@ -967,8 +967,8 @@ internal sealed partial class Leashes(Settings config, Companions companions, Ca
 }
 
 internal sealed partial class LeashCommands(Settings config, Leashes leashes, Balloons balloons, Carrying carrying,
-    Holds holds, HoldPoses holdPoses, Consents consents, Companions companions, Dictionary<string, RemotePlayer>.ValueCollection pairs,
-    Names names, Func<nint, string> NameOf, Sounds soundPlayer, Action Save, Action PutPhoneAway,
+    Holds holds, HoldPoses holdPoses, Consents consents, Companions companions, Pairs pairs,
+    Names names, Sounds soundPlayer, Action Save, Action PutPhoneAway,
     Action<nint, nint> SayIfNoLeashMinion) {
     private Holds.Slots hands => holds.ActingNow.Hands;
 
@@ -1034,7 +1034,7 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
                 return;
             }
             // a pair holds your hand: on your leash (their hand lets go of yours when they hear it)
-            foreach(var remote in pairs) {
+            foreach(var remote in pairs.All) {
                 if(remote.Owner == 0 || !HoldsMyHandOnly(remote, self.Address) || !consents.HandsAgreed(remote)) continue;
                 AttachLeash(companions.PairOfCopy(remote.Owner) is var r and not 0 ? r : remote.Owner);
                 return;
@@ -1058,7 +1058,7 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
         if(!balloon && DrawnLalafell(who)) return;   // (left out - like grabs; a minion drawn as one too)
         if(!balloon && !IsCompanion(who) && SelfLalafell) { Say("[Slappy & Grabby] your leash only goes on a minion."); return; }
         if(!consents.CheckLeashTarget(who)) return;
-        if(leashes.LeashedBy(who) && (!leashes.LeashFree || balloon || (leashes.Carrying && leashes.CarryBalloon))) { Say($"[Slappy & Grabby] {NameOf(who)} is leading you - get off their leash first."); return; }   // (each led by the other: neither would move)
+        if(leashes.LeashedBy(who) && (!leashes.LeashFree || balloon || (leashes.Carrying && leashes.CarryBalloon))) { Say($"[Slappy & Grabby] {pairs.NameOf(who)} is leading you - get off their leash first."); return; }   // (each led by the other: neither would move)
         side = leashes.HandForClip(side);
         if(side < 0) { Say("[Slappy & Grabby] six leashes is all your hands can hold."); return; }
         foreach(var h in hands) if(h is { Releasing: false }) h.LetGo(HandRelease.OtherUse);
@@ -1067,7 +1067,7 @@ internal sealed partial class LeashCommands(Settings config, Leashes leashes, Ba
         if(balloon) { look = Leashes.BalloonCord(look); balloons.Retarget(who, who); companions.BalloonBack(who); }
         var added = leashes.Clip(who, side, look, balloon, ClosePicker);
         if(!consents.SayLeashWaiting(added))
-            Say($"[Slappy & Grabby] {NameOf(who)} is on your leash ({leashes.Count} on) - /slappy leash for another one.");
+            Say($"[Slappy & Grabby] {pairs.NameOf(who)} is on your leash ({leashes.Count} on) - /slappy leash for another one.");
         SayIfNoLeashMinion(self.Address, who);
         Log.Information($"[leash] clipped on - {names.Who(who)} ({(side == 0 ? "left" : "right")} hand)");
     }
@@ -1084,7 +1084,7 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
         if(Objects.LocalPlayer is { } self && LeashApart(self.Position, who) > config.LeashReach) {
             if((DateTime.UtcNow - leashTooFarSaid).TotalSeconds > 3) {
                 leashTooFarSaid = DateTime.UtcNow;
-                Say($"[Slappy & Grabby] get closer to {people.NameOf(who)} to clip the leash on.");
+                Say($"[Slappy & Grabby] get closer to {people.Pairs.NameOf(who)} to clip the leash on.");
             }
             return;
         }
@@ -1132,7 +1132,7 @@ internal sealed class LeashReach(Settings config, Leashes leashes, Leading leadi
     /// own game turns them).</summary>
     private unsafe void TurnToFaceYou(nint who, Vector3 you, float dt, bool away = false) {
         var obj = (GameObjectStruct*)who;
-        if(obj->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc && people.IsPair(who)) return;
+        if(obj->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc && people.Roster.IsPair(who)) return;
         if(obj->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc && obj->ObjectIndex < 200 && !leading.IsLed(who)) return;   // (a real player: the server puts them back)
         if(!leashTurned.ContainsKey(who)) leashTurned[who] = obj->Rotation;
         var to = Horizontal(you - (Vector3)obj->Position);
@@ -1351,7 +1351,7 @@ internal sealed partial class LeashArms {
         // the hands holding leashes (not carrying one): closed round the handles - the arms as animated, or (walking
         // them in front of you) reaching forward a little
         foreach(var (who, left, right) in fists) {
-            var front = holds.ActingNow.Self is { } meNow && meNow.Address == who ? leashes.LeashFront : RemoteFor(who) is { Leashes.LeashFrontMode: true };
+            var front = holds.ActingNow.Self is { } meNow && meNow.Address == who ? leashes.LeashFront : pairs.For(who) is { Leashes.LeashFrontMode: true };
             var was = frontArmWeight.TryGetValue(who, out var known) ? known : 0;
             var w = Math.Clamp(was + (front ? lastDt : -lastDt) / 0.4f, 0, 1);
             frontArmWeight[who] = w;
@@ -1657,7 +1657,7 @@ internal sealed partial class LeashRopes {
         var holderTune = TuneFor(holder);   // (theirs, for a pair's leash - drawn as on their screen)
         // (and the holder's own "chain scale" on top of that: the links bigger / smaller - not the handle)
         var chainScale = Client.IsGPosing || (holds.ActingNow.Self is { } meScaling && meScaling.Address == holder) ? config.LeashChainScale
-            : RemoteFor(holder) is { } scaler && float.IsFinite(scaler.Leashes.LeashChainScale) ? scaler.Leashes.LeashChainScale : 1f;
+            : pairs.For(holder) is { } scaler && float.IsFinite(scaler.Leashes.LeashChainScale) ? scaler.Leashes.LeashChainScale : 1f;
         var size = Math.Clamp(holderTune.Size * leashes.LeashBodyScale(leashed != 0 ? leashed : holder) * Math.Clamp(chainScale, 0.5f, 2f), 0.1f, 8f);
         var handSize = Math.Clamp(holderTune.Size * leashes.LeashBodyScale(holder), 0.2f, 4f);
         var ringSize = Math.Clamp(holderTune.RingSize, 0.3f, 3f);
@@ -1720,7 +1720,7 @@ internal sealed partial class LeashRopes {
         var freeEnd = ring;
         {
             // (GPose: nobody walks anywhere - as short as free mode's)
-            var holderFree = Client.IsGPosing || (holds.ActingNow.Self is { } meHolding && meHolding.Address == holder ? leashes.LeashFree : RemoteFor(holder) is { Leashes.LeashMode: 2 });
+            var holderFree = Client.IsGPosing || (holds.ActingNow.Self is { } meHolding && meHolding.Address == holder ? leashes.LeashFree : pairs.For(holder) is { Leashes.LeashMode: 2 });
             var wound = 0;
             // (every type but the reel, which winds itself in: from the handle back along its one chain - two links of
             // that always left, past where it forks or meets what it's clipped to)
@@ -1779,7 +1779,7 @@ internal sealed partial class LeashRopes {
         var body = leashed != 0 && TorsoLine(leashed, out chestAt, out hipAt, out bodyScale);
         // (how far off it: the holder's own setting - a pair's leash drawn as on their screen)
         var keepsOff = Client.IsGPosing || (holds.ActingNow.Self is { } meKeeping && meKeeping.Address == holder) ? config.LeashClearance
-            : RemoteFor(holder) is { } keeper && float.IsFinite(keeper.Leashes.LeashClearance) ? keeper.Leashes.LeashClearance : config.LeashClearance;
+            : pairs.For(holder) is { } keeper && float.IsFinite(keeper.Leashes.LeashClearance) ? keeper.Leashes.LeashClearance : config.LeashClearance;
         var clearance = keepsOff * bodyScale;
         return new(floor, ground, samples, body, chestAt, hipAt, clearance, collarFacing);
     }
@@ -2001,7 +2001,7 @@ internal sealed partial class Leashes {
     /// <summary>The tuning of whoever holds this leash: yours, a pair's (as they sent it), or the defaults.</summary>
     internal LeashTune TuneFor(nint holder) {
         if(holder == 0 || (SelfActor() is { } me && me.Address == holder)) return MyTune;
-        return RemoteFor(holder)?.Leashes.Tune ?? DefaultTune;
+        return pairs.For(holder)?.Leashes.Tune ?? DefaultTune;
     }
 
     internal nint CrotchPicked => reaching.Spot.Crotch ? Reaching : 0;

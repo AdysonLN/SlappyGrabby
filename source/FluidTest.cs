@@ -13,13 +13,12 @@ namespace GrabbySlappy;
 // Each a stand-in of the plugin's own on the cum skeleton. A jet's five bones lie along the arc its fluid flies - the
 // fluid that left 0, 1, 2.. steps ago - so it grows out of the opening when it starts and comes away from it when it stops.
 internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Scene scene, HoleSpots holeSpots, TestToy testToy,
-    FluidPick pick, PropModels propModels, Puddles puddles, Dictionary<string, RemotePlayer> remotes, Jets.Needs needs) {
+    FluidPick pick, PropModels propModels, Puddles puddles, Pairs pairs, Jets.Needs needs) {
     internal sealed class Needs {
         internal delegate bool Hole(nint actor, CageSetup cage, bool drip, out Vector3 at, out Vector3 dir);
         internal delegate ReadOnlySpan<(nint Actor, int Spot)> ToysTaken();
         internal delegate ReadOnlySpan<(nint From, nint On)> GrabsNow();
         internal required Func<nint, Settings> SettingsFor { get; init; }
-        internal required Func<nint, RemotePlayer?> RemoteFor { get; init; }
         internal required Func<bool> SceneMode { get; init; }
         internal required Func<nint, bool> IsActor { get; init; }
         internal required Func<nint, bool> PosedPairOrSelf { get; init; }
@@ -103,7 +102,7 @@ internal sealed partial class Jets(Settings mainConfig, ActorSettings whose, Sce
     private FluidLook FluidLookOf(nint who) {
         if(who == (SelfActor()?.Address ?? 0)) return FluidLookFrom(needs.SettingsFor(who));   // (yours - or, posed as an actor with its own, those)
         if(FluidActor(who)) return FluidLookFrom(needs.SettingsFor(who));   // (an actor of yours: its own settings)
-        return needs.RemoteFor(who)?.Liquids.Fluids ?? new FluidLook();
+        return pairs.For(who)?.Liquids.Fluids ?? new FluidLook();
     }
 
     private static FluidLook FluidLookFrom(Settings c) {

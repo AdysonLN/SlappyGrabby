@@ -11,11 +11,11 @@ internal sealed partial class Consents {
     // (Touch is between whoever threw it and whoever it hit, even when you're watching two pairs)
     bool IPropConsent.MayHit(nint who, bool player, (string Uid, nint Owner)? from) {
         if(from is not { } pair) {
-            if(player && !around.IsPair(who) && !around.StrangersTest() && !around.LocalOne(who)) return false;
+            if(player && !roster.IsPair(who) && !around.DevKey.StrangersTest && !around.LocalOne(who)) return false;
             return !TouchRefused(who);
         }
         if(SelfActor() is { } me && me.Address == who) return PairTouchAllowed(pair.Uid);
-        return around.RemoteFor(who) is not { } them || around.IdentOf(pair.Owner) is not { Length: > 0 } by || !them.Consent.Refuses(by);
+        return pairs.For(who) is not { } them || pairs.IdentOf(pair.Owner) is not { Length: > 0 } by || !them.Consent.Refuses(by);
     }
 }
 
@@ -50,7 +50,7 @@ internal sealed partial class Throwing {
             var off = obj.Position + Vector3.UnitY * .9f - eye; var along = Vector3.Dot(off, way);
             if(along < .2f || along > far + 1.5f || (off - way * along).LengthSquared() > 2.2f * 2.2f) continue;
             var mayHit = RpMayHit(obj);
-            if(!mayHit && (!ball || participants.RemoteFor(obj.Address) == null)) continue;
+            if(!mayHit && (!ball || participants.Pairs.For(obj.Address) == null)) continue;
             if(RpBodyParts(obj.Address, default) is not { } parts) continue;
             var from = MathF.Max(0, along - 2.4f);
             if(RpOnParts(parts, eye + way * from, way, MathF.Min(far - from, 4.8f)) is not { } hit) continue;

@@ -10,9 +10,7 @@ namespace GrabbySlappy;
 // your pairs with your hands, and theirs need Touch on for you, as any grab does.
 internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Scene scene, Holds holds, BreastShape shape, HandGrips grips, HandGrabs handGrabs, Springs springs,
     PropDoings propDoings, Jets jets, Climaxes climaxes, Sequence sequence, GrabbedBreasts grabbed, Names names, DpsActors dpsActors,
-    Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
-    GrabTits.People people, GrabTits.Permissions consents, Action Save, Func<bool> notHere, Func<bool> IsDev) {
-    internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf, Func<nint, bool> PlayerRefused);
+    Pairs pairs, Func<nint, bool> playerRefused, GrabTits.Permissions consents, Action Save, Func<bool> notHere, DevKey devKey) {
     internal sealed record Permissions(Func<nint, bool> TouchRefused, Func<RemotePlayer, bool> DpsOkFrom, Func<string, bool> PairTouchAllowed);
 
     private nint grabTitsOf;          // whose breasts (0: not grabbing)
@@ -63,14 +61,14 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
             Dalamud.Game.ClientState.Objects.Types.IGameObject? obj = null;
             foreach(var o in Objects) if(o.Address == who) { obj = o; break; }
             if(obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) { Say("[Slappy & Grabby] target someone first - or nobody, for your own."); return; }
-            if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && people.PlayerRefused(who)) { Say("[Slappy & Grabby] only your pairs (and your test copy)."); return; }
+            if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && playerRefused(who)) { Say("[Slappy & Grabby] only your pairs (and your test copy)."); return; }
         }
         if(LalaGuard(who)) return;
-        if(consents.TouchRefused(who)) { Say($"[Slappy & Grabby] {people.NameOf(who)} has Touch off for you - no hand of yours lands on them."); return; }
+        if(consents.TouchRefused(who)) { Say($"[Slappy & Grabby] {pairs.NameOf(who)} has Touch off for you - no hand of yours lands on them."); return; }
         // (your own, between them for a titjob: that first)
         if(who == me.Address && scene.Dps.Takes(who, DpsTits)) { Say("[Slappy & Grabby] your breasts are busy with a titjob."); return; }
         if(BreastShape.GrabTitsZone(0) < 0 || !grips.TargetFor(who, BreastShape.GrabTitsZone(0), out _) || !grips.TargetFor(who, BreastShape.GrabTitsZone(1), out _)) {
-            Say($"[Slappy & Grabby] {(who == me.Address ? "your" : people.NameOf(who) + "'s")} breasts can't be found (their body needs breast bones).");
+            Say($"[Slappy & Grabby] {(who == me.Address ? "your" : pairs.NameOf(who) + "'s")} breasts can't be found (their body needs breast bones).");
             return;
         }
         grabTitsOf = who;
@@ -93,7 +91,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
         grabTitsHad[0] = grabTitsHad[1] = true;
         var onLeft = a.Zone == zoneL ? a : b;
         // (the dev's: where that hand is kept - the spot, and off the middle of that breast's skin - to build the default from)
-        if(IsDev() && onLeft.Spot.ClickedCloud is { } cloud && onLeft.Spot.ClickedVertex >= 0 && onLeft.Spot.ClickedVertex < cloud.Vertices.Count) {
+        if(devKey.IsDev() && onLeft.Spot.ClickedCloud is { } cloud && onLeft.Spot.ClickedVertex >= 0 && onLeft.Spot.ClickedVertex < cloud.Vertices.Count) {
             var spot = cloud.Vertices[onLeft.Spot.ClickedVertex].Rest;
             var sum = Vector3.Zero;
             var count = 0;
@@ -166,7 +164,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
             var found = shape.GrabTitsFrontVertex(who, 0, out _, out var vertex);
             if(!found && now - grabTitsAt < 3) return;
             if(!handGrabs.TryStartHands(targetL, targetR, null, found ? vertex : -1)) {
-                if(now - grabTitsAt > 0.5) { Say($"[Slappy & Grabby] {(who == me ? "your" : people.NameOf(who) + "'s")} breasts are out of reach."); StopGrabTits("out of reach."); }
+                if(now - grabTitsAt > 0.5) { Say($"[Slappy & Grabby] {(who == me ? "your" : pairs.NameOf(who) + "'s")} breasts are out of reach."); StopGrabTits("out of reach."); }
                 return;
             }
             for(var side = 0; side < 2; side++)
@@ -180,7 +178,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
                 if(!found && now - grabTitsAt < 3) continue;
                 if(found && breast == 1 && cloud != null) vertex = MirroredVertex(cloud, vertex);
                 if(!handGrabs.TryStartHands(breast == 0 ? targetL : targetR, null, side, vertex)) {
-                    if(now - grabTitsAt > 0.5 && !grabTitsPlaced) { Say($"[Slappy & Grabby] {(who == me ? "your" : people.NameOf(who) + "'s")} breasts are out of reach."); StopGrabTits("out of reach."); return; }
+                    if(now - grabTitsAt > 0.5 && !grabTitsPlaced) { Say($"[Slappy & Grabby] {(who == me ? "your" : pairs.NameOf(who) + "'s")} breasts are out of reach."); StopGrabTits("out of reach."); return; }
                     continue;
                 }
                 if(hands[side] is { Releasing: false } h && h.Actor == who) { h.Fondle = true; grabTitsHad[side] = true; }
@@ -269,7 +267,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
     /// pressed the heart for them since.</summary>
     internal string GrabTitsState() {
         if(grabTitsOf == 0 || SelfActor() is not { } me) return string.Empty;
-        var to = grabTitsOf == me.Address ? "self" : people.IdentOf(grabTitsOf);
+        var to = grabTitsOf == me.Address ? "self" : pairs.IdentOf(grabTitsOf);
         return to.Length == 0 ? string.Empty : $",\"gt\":[\"{to}\",{grabTitsClimaxCount}]";
     }
 
@@ -291,18 +289,18 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
         // (their Touch off for you since, or passed out: over)
         if(grabTitsOf != 0 && (consents.TouchRefused(grabTitsOf) || PassedOut.Is(grabTitsOf))) StopGrabTits(consents.TouchRefused(grabTitsOf) ? "they've turned Touch off for you." : "they've passed out.");
         if(grabTitsOf != 0 && me != 0 && (grabTitsHad[0] || grabTitsHad[1])) list.Add((me, grabTitsOf));
-        foreach(var remote in remotes.Values) remote.Consent.DpsOkNow = consents.DpsOkFrom(remote);   // (for the bone update: milking by hand)
+        foreach(var remote in pairs.All) remote.Consent.DpsOkNow = consents.DpsOkFrom(remote);   // (for the bone update: milking by hand)
         var dpsOn = config.Enabled && config.DpsOn;
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             // (a heart pressed while it can't do anything here: not kept for later)
             var heart = remote.Breasts.GrabTitsClimaxNew;
             remote.Breasts.GrabTitsClimaxNew = false;
             if(!dpsOn || remote.Owner == 0 || remote.Breasts.GrabTitsTo is not { } to) continue;
-            var on = to == "self" ? remote.Owner : byIdent.TryGetValue(to, out var found) ? found : 0;
+            var on = to == "self" ? remote.Owner : pairs.ByIdent.TryGetValue(to, out var found) ? found : 0;
             if(on == 0 || DrawnLalafell(on)) continue;
             // (on you with their Touch not allowed: not on you at all - as their grabs aren't, RemoteHands.cs)
             if(on == me && !consents.PairTouchAllowed(remote.Uid)) continue;
-            if(PassedOut.Is(on) || (on != me && on != remote.Owner && people.RemoteFor(on) is { } touched && people.IdentOf(remote.Owner) is { Length: > 0 } by && touched.Consent.Refuses(by))) continue;
+            if(PassedOut.Is(on) || (on != me && on != remote.Owner && pairs.For(on) is { } touched && pairs.IdentOf(remote.Owner) is { Length: > 0 } by && touched.Consent.Refuses(by))) continue;
             list.Add((remote.Owner, on));
             // (their heart pressed for you, their hands on yours: you come - built up to, as on your own)
             if(heart) {
@@ -336,7 +334,7 @@ internal sealed class GrabTits(Settings config, ActorSettings actorSettings, Sce
         var now = clock.Elapsed.TotalSeconds;
         if(now - grabTitsHeartAt < SoloLength) return false;   // (theirs still going from the last press - a pair's too)
         grabTitsHeartAt = now;   // (the heart: beating, its ring running as they build up, the wait after - ClimaxHeart.cs)
-        if(people.RemoteFor(on) != null) { grabTitsClimaxCount++; return true; }
+        if(pairs.For(on) != null) { grabTitsClimaxCount++; return true; }
         climaxes.StartSolo(on, now);
         grabTitsComeDue.Add((on, now + SoloBuild));
         return true;

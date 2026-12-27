@@ -49,7 +49,7 @@ internal sealed partial class Climaxes {
     /// <summary>Pose the body before the final hand and effect attachments.</summary>
     internal unsafe void ApplyReceiverClimax() {
         var now = clock.Elapsed.TotalSeconds;
-        others.ClearCaptureTargets();
+        clearCaptureTargets();
         climaxMoved.Clear();
         if(receiverClimaxAsked) { receiverClimaxAsked = false; receiverClimaxAt = now; }
         // (fingering yourself, the heart pressed: the build-up's own moving first - SoloClimax.cs; pairs' too)
@@ -104,7 +104,7 @@ internal sealed partial class Climaxes {
         foreach(var (upper, lower, end, side) in ReceiverLimbs) {
             if(side >= 0 && handSet != null && handSet[side] != null) continue;   // (a hand that's holding something: left to that)
             var e = BoneIndex(body, pose, end);
-            if(e >= 0 && Read(pose, e, out var endAt, out var endTurn)) { hold.Add((upper, lower, end, endAt, endTurn)); if(mine) others.CaptureThis(end, endAt); }
+            if(e >= 0 && Read(pose, e, out var endAt, out var endTurn)) { hold.Add((upper, lower, end, endAt, endTurn)); if(mine) captureThis(end, endAt); }
         }
         var kao = BoneIndex(body, pose, "j_kao");
         Vector3 headWas = default;

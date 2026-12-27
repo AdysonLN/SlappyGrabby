@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // and back inside, waiting. Nothing sticks to the skin yet: the test is the look - the pieces, the material, the motion.
 internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots holeSpots, Scene scene, Names names,
     FluidLooks fluidLooks, Puddles puddles, Strings strings, PropModels propModels,
-    Func<nint, bool> isActor, Func<nint, RemotePlayer?> remoteFor) {
+    Func<nint, bool> isActor, Pairs pairs) {
     internal const string DripType = "drip";
     private string DripLook => LookKey(DripType, "silver", whose.Yours().CumColor);
 
@@ -305,7 +305,7 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
         foreach(var (from, on, which, _) in scene.Dps) {
             if(from != giver || on == giver || which is not (0 or 1) || (on == me && !Client.IsGPosing)) continue;   // (GPose: whoever's yours as posed too - kept by actor)
             if(Client.IsGPosing || isActor(on)) gposeFilled.GetOrAdd(on, _ => new bool[2])[which] = true;   // (an actor of yours, out of GPose: kept the same way)
-            else if(remoteFor(on) != null) continue;
+            else if(pairs.For(on) != null) continue;
             FillDripStart(on, which);
             Log.Event("fill", $"{names.Who(on)}: hole {which} filled");
         }

@@ -196,7 +196,7 @@ internal sealed partial class StandingBody {
     private volatile float level;                                // (yours: as the crouch key's own)
     internal float Level => level;
     private float LeanLevelOf(nint who) => around.Me() is not 0 and var me && me == who ? On(who) || Stays(who) ? level : LeanNoBow(crouching.Yours)
-        : !On(who) && around.Pair(who)?.Standing.Stance is { } said ? said.Level
+        : !On(who) && around.Pairs.For(who)?.Standing.Stance is { } said ? said.Level
         : MathF.Max(leans.At(who, 0)?.Level ?? 0, leans.At(who, 1)?.Level ?? 0);
     /// <summary>Stood somewhere they stepped to, till they walk off.</summary>
     internal bool Stays(nint who) => leanBodies.TryGetValue(who, out var body) && body.Stays && (body.Goal != default || body.Legs[0].Any || body.Legs[1].Any || who == around.Me() && level > .001f);
@@ -262,7 +262,7 @@ internal sealed partial class StandingBody {
         if(!leanBodies.TryGetValue(who, out var body)) return;
         Span<LeanWall> walls = stackalloc LeanWall[2];
         walls.Clear();
-        var s = new OneStep { Who = who, Body = body, Pair = around.Pair(who), Level = LeanLevelOf(who), Dt = Math.Clamp(lastDt, 0, .1f), Free = Free(who), Mine = around.Me() == who, Held = On(who), ToModel = Quaternion.Identity, Scale = 1, Walls = walls };
+        var s = new OneStep { Who = who, Body = body, Pair = around.Pairs.For(who), Level = LeanLevelOf(who), Dt = Math.Clamp(lastDt, 0, .1f), Free = Free(who), Mine = around.Me() == who, Held = On(who), ToModel = Quaternion.Identity, Scale = 1, Walls = walls };
         for(var side = 0; side < 2; side++) if(body.Stops[side] is { } stop) body.Stops[side] = stop with { On = false };
         if(Root(who, out s.RootAt, out var rootTurn, out var rootScale)) {
             LeanGoesWith(body, s.RootAt, rootTurn, s.Dt, s.Held);

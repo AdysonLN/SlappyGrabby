@@ -34,13 +34,13 @@ internal sealed partial class Leading {
             if(!selfMounted && !Mounted(real)) continue;
             h.LetGo(HandRelease.HandsParted);
             LetGo(h.Actor, real);
-            ended.Add(people.NameOf(real));
+            ended.Add(people.Pairs.NameOf(real));
         }
         using var lentLines = Spare.List(leashes.Mine, out var lines);
         foreach(var line in lines) {
             if(IsCompanion(line.Actor)) { if(!selfMounted) continue; }
             else if(!selfMounted && !Mounted(Real(line.Actor))) continue;
-            ended.Add(people.NameOf(line.Actor));
+            ended.Add(people.Pairs.NameOf(line.Actor));
             leashes.TakeOff(line, quiet: true);
         }
         if(ended.Count == 0) return;

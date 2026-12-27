@@ -20,7 +20,7 @@ internal interface IPropConsent {
 
 internal sealed partial class Consents : IPropConsent {
     bool IPropConsent.LetIn => config.RpLetIn;
-    bool IPropConsent.Allows(nint who) => config.RpLetIn && remotes.Values.Any(r => r.Owner == who);
+    bool IPropConsent.Allows(nint who) => config.RpLetIn && pairs.All.Any(r => r.Owner == who);
     bool? IPropConsent.Feed => config.RpFed switch { 0 => null, 1 => true, _ => false };
 }
 

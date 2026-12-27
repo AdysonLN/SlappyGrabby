@@ -58,7 +58,7 @@ internal sealed partial class Consents {
         if(!ConsentTurn(id, remote.Uid, message, token, out var armed)) return ConsentChoice.Pending;
         ConsentSoundFor(id, remote, name, message, consentLine[0]);
         var given = ConsentShown(id, remote, name, message, token, extra, armed);
-        if(given != ConsentChoice.Pending) Log.Act("consent", $"{around.Who(remote)}, about {new OurText(id)}: {given}");
+        if(given != ConsentChoice.Pending) Log.Act("consent", $"{around.Names.Who(remote)}, about {new OurText(id)}: {given}");
         return given;
     }
 
@@ -105,7 +105,7 @@ internal sealed partial class Consents {
         fresh &= !turn.Heard;
         turn.Heard = true;
         if(!fresh) return;
-        Log.Act("consent", $"{around.Who(remote)} asks you about {new OurText(id)}");
+        Log.Act("consent", $"{around.Names.Who(remote)} asks you about {new OurText(id)}");
         PlayConsentSound(config.ConsentSound);
     }
 

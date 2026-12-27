@@ -14,8 +14,7 @@ namespace GrabbySlappy;
 // Signs add-on exports them). Pairs are sent only which sign and where it's held; their plugin has the shapes.
 internal sealed partial class Signs(Settings config, SignSelection selection, PairEmotes pairEmotes, Fight fight, Holds holds, Scene scene,
     HandPoser handPoser, PlacedHands placedHands, Leaning leaning, Faces faces, PhoneFaces phoneFaces, PhoneCrowd phoneCrowd,
-    Dictionary<string, RemotePlayer> remotes, Func<nint, RemotePlayer?> RemoteFor,
-    Signs.Phone phone, Signs.AfterHands after, SignEdits edits, Func<nint, int, bool> leading, Func<nint, bool> BalloonDangles,
+    Pairs pairs, Signs.Phone phone, Signs.AfterHands after, SignEdits edits, Func<nint, int, bool> leading, Func<nint, bool> BalloonDangles,
     float HandsOffBeyond, Dictionary<nint, PutArm> selfieSignArms) {
     internal sealed record Phone(Func<bool> Up, Func<nint, int> SideOf, Func<nint, bool> Lowering, Func<nint, bool> CrowdBusy, Func<nint, bool, PhoneShot> ShotFor);
     internal sealed record AfterHands(Func<Body, nint, int, hkQsTransformf, hkQsTransformf> Start,
@@ -77,7 +76,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
         using var lent1 = Spare.List(out List<(nint Who, int Sign, SignPlace Place)> wanted);
         if(selection.PhoneSign != 0 && !selection.SignOffered(selection.PhoneSign)) selection.LowerPhoneSign();
         if(SelfActor() is { } self && phone.Up() && selection.PhoneSign != 0) wanted.Add((self.Address, selection.PhoneSign, PlaceForPose(selection.PhoneSign)));
-        foreach(var remote in remotes.Values)
+        foreach(var remote in pairs.All)
             if(remote.Owner != 0 && remote.Phone.PhoneUp && remote.Signs.Sign != 0 && remote.Signs.SignHeld != null && ObjectAlive(remote.Owner))
                 wanted.Add((remote.Owner, remote.Signs.Sign, remote.Signs.SignHeld));
         foreach(var (who, _, _) in wanted) if(!signWeight.ContainsKey(who)) signWeight[who] = 0;
@@ -126,7 +125,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
         var body = HandBody(actor);
         var side = raised?.Side ?? SignSideOf(actor);
         if(!done && ArmBonesOf(body, pose, side) == null) return;
-        var onPhone = actor == SelfActor()?.Address ? phone.Up() : RemoteFor(actor)?.Phone.PhoneUp == true;
+        var onPhone = actor == SelfActor()?.Address ? phone.Up() : pairs.For(actor)?.Phone.PhoneUp == true;
         if(onPhone && side == phone.SideOf(actor)) return;
         var s = SideName[side];
         int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
@@ -272,7 +271,7 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
                 fingersWay = Body(Vector3.Transform(Vector3.UnitY, frame));
                 palmWay = Body(Vector3.Transform(Vector3.UnitZ, frame * turn));
                 if(raised.Choice.Kind == Gesture.Point &&
-                   (actor == SelfActor()?.Address ? PointAim() : RemoteFor(actor)?.Signs.PointAim) is { } aim &&
+                   (actor == SelfActor()?.Address ? PointAim() : pairs.For(actor)?.Signs.PointAim) is { } aim &&
                    Root(actor, out var pos, out var orientation, out var size)) {
                     if(actor != SelfActor()?.Address) aim = raised.AimSeen(aim, Math.Clamp(lastDt, 0, .1f));
                     var direction = SafeNormal(Vector3.Transform(aim-pos,Quaternion.Inverse(orientation))/size - shoulder, fingersWay);

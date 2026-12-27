@@ -75,7 +75,7 @@ internal sealed class KissStance {
 // APE chooses how to stand or kneel to reach a spot. The legs can stay down after the mouth or the hands have let go.
 internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Crouching crouching, Holds holds, SkinNow skinNow,
     Stances.People people, Stances.Contacts contacts, Leaning.Posed done, Func<string, PerfScope> time) {
-    internal readonly record struct People(Settings Mine, Func<nint, RemotePlayer?> RemoteFor, Func<nint, Settings> SettingsFor, Func<bool> Lifted);
+    internal readonly record struct People(Settings Mine, Pairs Pairs, Func<nint, Settings> SettingsFor, Func<bool> Lifted);
     internal readonly record struct Contacts(Func<nint, float?> KissWeightOf, Func<nint, bool> KissTakesLegs, Func<nint, int, float?> OralLegWeight, Func<bool> GposeNoCrouch);
 
     private readonly List<nint> kissScratch = new();
@@ -898,7 +898,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         foreach(var who in legMeasure) if(!measured.Contains(who) && Presence.Has(who)) measured.Add(who);
     }
 
-    internal Holds.Slots? StanceHands(nint who) => SelfActor() is { } me && me.Address == who ? holds.ActingNow.Hands : people.RemoteFor(who)?.Hands;
+    internal Holds.Slots? StanceHands(nint who) => SelfActor() is { } me && me.Address == who ? holds.ActingNow.Hands : people.Pairs.For(who)?.Hands;
 
     /// <summary>Keep what the game gave us, even where it hasn't posed somebody again since we had them last.</summary>
     private unsafe bool StanceStart(Body body, hkaPose* pose, int count, bool fromStart = false) {
@@ -1021,7 +1021,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         if(pose->Skeleton == null || scene.InCarryPose(actor)) return;
         // (whether they crouch and kneel to a grab: each one's own setting - yours here, a pair's as they sent it)
         // (...an actor of yours, anyone posed in GPose: as their settings have it - yours, till they've their own)
-        var crouches = SelfActor() is { } me && me.Address == actor ? people.Mine.GrabCrouchOn : people.RemoteFor(actor) is { } pair ? pair.Crouching.GrabCrouch
+        var crouches = SelfActor() is { } me && me.Address == actor ? people.Mine.GrabCrouchOn : people.Pairs.For(actor) is { } pair ? pair.Crouching.GrabCrouch
             : (scene.IsActor(actor) || Client.IsGPosing) && people.SettingsFor(actor).GrabCrouchOn;
         if(crouching.Level(actor) > 0.001f || Seated(actor) || contacts.GposeNoCrouch()) crouches = false;   // (down by hand - the crouch key: the legs are where the wheel has them, nothing worked out for a grab)
         var count = Math.Min(Math.Min(pose->Skeleton->Bones.Length, pose->ModelPose.Length), Math.Min(pose->LocalPose.Length, pose->Skeleton->ReferencePose.Length));

@@ -104,7 +104,7 @@ internal sealed partial class Phone {
 
     /// <summary>This one's stick, from its grip to its far end (their body's frame) - null: no stick.</summary>
     internal Vector3? StickVecOf(nint actor) =>
-        SelfActor() is { } me && me.Address == actor ? (IsOut && SelfieStickOn ? myStickVec : null) : RemoteFor(actor)?.Phone.PhoneStick;
+        SelfActor() is { } me && me.Address == actor ? (IsOut && SelfieStickOn ? myStickVec : null) : pairs.For(actor)?.Phone.PhoneStick;
 }
 
 internal sealed partial class PhonePoser {

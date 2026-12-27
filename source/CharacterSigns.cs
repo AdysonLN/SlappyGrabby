@@ -220,7 +220,7 @@ internal sealed partial class Signs {
 
     /// <summary>A hand of theirs, by side, that's making a sign or holds on to something.</summary>
     internal bool[] HandsBusy(nint actor) {
-        var held = (SelfActor()?.Address ?? 0) == actor ? holds.ActingNow.Hands : RemoteFor(actor)?.Hands;
+        var held = (SelfActor()?.Address ?? 0) == actor ? holds.ActingNow.Hands : pairs.For(actor)?.Hands;
         return [HasSignArm(actor, 0) || held?[0] != null, HasSignArm(actor, 1) || held?[1] != null];
     }
 
@@ -272,8 +272,8 @@ internal sealed partial class Signs {
             Want(self, Request(self,null), null);
             if(local?.Preview is { Actor: var actor } && pairEmotes.SignOf(actor.Address) is { } pose)
                 Want(actor.Address, pose, null, actor);
-            foreach(var r in remotes.Values) Want(r.Owner, Request(r.Owner,r), r);
-            foreach(var one in phoneCrowd.Looking) if(one.Sign.Kind != Gesture.None) { var pair = RemoteFor(one.Who); Want(one.Who, Request(one.Who, pair), pair); }
+            foreach(var r in pairs.All) Want(r.Owner, Request(r.Owner,r), r);
+            foreach(var one in phoneCrowd.Looking) if(one.Sign.Kind != Gesture.None) { var pair = pairs.For(one.Who); Want(one.Who, Request(one.Who, pair), pair); }
         }
         if(signArms.Count == 0) return;
         signArmKeys.Clear();
@@ -281,7 +281,7 @@ internal sealed partial class Signs {
         foreach(var key in signArmKeys) {
             var (who, side) = key;
             var mine = who == self;
-            var remote = mine ? null : RemoteFor(who);
+            var remote = mine ? null : pairs.For(who);
             if(!ObjectAlive(who)) { signArms.Remove(key); continue; }
             var arm = signArms[key];
             // An actor slot can be reused while its previous gesture is fading out.

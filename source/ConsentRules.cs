@@ -8,28 +8,25 @@ namespace GrabbySlappy;
 // What every yes and no goes by, whatever it's about: one question at a time, a "once" that outlasts a blink, the defaults, whom
 // nothing lands on.
 internal sealed partial class Consents {
-    internal sealed record PairSources(Func<string> Uid, IReadOnlyDictionary<string, PeerInfo> Peers, Dictionary<string, nint> ByIdent, double PinDays,
-        Func<string, AutoPairPref?> AutoPrefFor, Func<string, string, AutoPairPref> AutoPrefMake, Func<AutoPairPref, string, AutoPairPref> AutoPrefAs,
-        Func<string, AutoPairPref?> AutoPrefForUid, Func<string, string, AutoPairPref?> AutoPrefMakeForUid);
-
-    internal sealed record Participants(Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint> PairOfCopy, Func<nint, string> NameOf,
-        Func<nint, string> IdentOf, Func<RemotePlayer, Someone> Who, Func<nint, bool> IsPlayer, Func<nint, bool> IsPair, Func<nint, bool> LocalOne,
-        Func<bool> StrangersTest, Func<RemotePlayer, bool> IAskHands, Action<nint> ReleaseHandsOn);
+    internal sealed record Participants(Pairs Pairs, PairRoster Roster, DevKey DevKey, Names Names, Func<nint, bool> LocalOne,
+        Func<RemotePlayer, bool> IAskHands, Action<nint> ReleaseHandsOn);
 
     internal sealed record LeashActions(List<LeashLine> Lines, Func<LeashLine?, bool> FreeFor,
         Action<LeashLine> TakeOff, Action Slipped);
 
     private readonly Settings config;
-    private readonly Dictionary<string, RemotePlayer> remotes;
-    private readonly PairSources pairs;
+    private readonly Pairs pairs;
+    private readonly PairRoster roster;
+    private readonly PairList pairList;
     private readonly Participants around;
     private readonly LeashActions leashes;
     private readonly Action save;
 
-    internal Consents(Settings config, Dictionary<string, RemotePlayer> remotes, PairSources pairs, Participants around, LeashActions leashes, Action save) {
+    internal Consents(Settings config, Pairs pairs, PairRoster roster, PairList pairList, Participants around, LeashActions leashes, Action save) {
         this.config = config;
-        this.remotes = remotes;
         this.pairs = pairs;
+        this.roster = roster;
+        this.pairList = pairList;
         this.around = around;
         this.leashes = leashes;
         this.save = save;
@@ -242,7 +239,7 @@ internal sealed partial class Consents {
         AutoPairPref? auto = null;
         if(answer == ConsentChoice.Always) {
             foreach(var p in config.SyncPairs) if(p.Uid == uid) { pair = p; break; }
-            if(pair == null) auto = pairs.AutoPrefMakeForUid(uid, name);
+            if(pair == null) auto = pairList.AutoPrefMakeForUid(uid, name);
         }
         switch(kind) {
             case ConsentKind.Hands:
@@ -313,7 +310,7 @@ internal sealed partial class Consents {
     /// yet, your default (the cog's Consent tab).</summary>
     private bool ConsentFor(string uid, Func<SyncPair, bool> pair, Func<AutoPairPref, bool> auto, bool unset) {
         foreach(var p in config.SyncPairs) if(p.Uid == uid) return pair(p);
-        return pairs.AutoPrefForUid(uid) is { } known ? auto(known) : unset;
+        return pairList.AutoPrefForUid(uid) is { } known ? auto(known) : unset;
     }
 
     internal bool CarryToldNo(string uid, DateTime now) => carryDenied.TryGetValue(uid, out var until) && until > now;
@@ -334,14 +331,14 @@ internal sealed partial class Consents {
     }
 
     private void KeepOnce(string mine, nint self) {
-        carryOnce.RemoveWhere(uid => !OnceOn('c', uid, remotes.TryGetValue(uid, out var r) && r.Carry.Has(mine)));
-        tailDragOnce.RemoveWhere(uid => !OnceOn('t', uid, remotes.TryGetValue(uid, out var r) && DragsMyTail(r, self, false)));
+        carryOnce.RemoveWhere(uid => !OnceOn('c', uid, pairs.ByCode.TryGetValue(uid, out var r) && r.Carry.Has(mine)));
+        tailDragOnce.RemoveWhere(uid => !OnceOn('t', uid, pairs.ByCode.TryGetValue(uid, out var r) && DragsMyTail(r, self, false)));
     }
 
     internal void DrawCarryPrompt(string asking, ConsentKind kind) {
         carryAsking = asking;
-        if(asking.Length == 0 || !remotes.TryGetValue(asking, out var remote) || remote.Owner == 0) return;
-        var name = around.NameOf(remote.Owner);
+        if(asking.Length == 0 || !pairs.ByCode.TryGetValue(asking, out var remote) || remote.Owner == 0) return;
+        var name = pairs.NameOf(remote.Owner);
         if(config.AutoDenyCarry && !config.DefCarryOk) {
             DenyConsent(ConsentKind.Carry, carryAsking);
             if(LoggingOn) Log.Information($"[carry] {APair(remote.Uid)}: denied (auto)");
@@ -394,8 +391,8 @@ internal sealed partial class Consents {
     }
 
     internal void DrawKissPrompt() {
-        if(kissAsking.Length == 0 || !remotes.TryGetValue(kissAsking, out var remote) || remote.Owner == 0) return;
-        var name = around.NameOf(remote.Owner);
+        if(kissAsking.Length == 0 || !pairs.ByCode.TryGetValue(kissAsking, out var remote) || remote.Owner == 0) return;
+        var name = pairs.NameOf(remote.Owner);
         if(PassedOut.Me || config.AutoDenyKiss && !config.DefKissOk) { DenyConsent(ConsentKind.Kiss, kissAsking); kissAsking = string.Empty; return; }
         var message = "wants to kiss you.";
         var answer = ConsentPrompt("kiss", remote, name, message);
@@ -429,7 +426,7 @@ internal sealed partial class Consents {
     // (ones you ended: their game's dropped it - the no's over, they can start one again right away)
     internal void CheckEndedDps(string mine) {
         foreach(var uid in dpsEndedSoft) {
-            var still = remotes.TryGetValue(uid, out var r) && DpsLinked(r.Dps, mine);
+            var still = pairs.ByCode.TryGetValue(uid, out var r) && DpsLinked(r.Dps, mine);
             if(!still) dpsDenied.Remove(uid);
             if(!still || !DpsToldNo(uid)) dpsEndedSoft.Remove(uid);
         }
@@ -438,7 +435,7 @@ internal sealed partial class Consents {
     internal void EndDpsAsk() => dpsAsking = string.Empty;
 
     internal void CheckDpsRequests(string mine, string asking) {
-        foreach(var uid in dpsOnce) if(!OnceOn('d', uid, remotes.TryGetValue(uid, out var r) && DpsLinked(r.Dps, mine))) dpsOnce.Remove(uid);
+        foreach(var uid in dpsOnce) if(!OnceOn('d', uid, pairs.ByCode.TryGetValue(uid, out var r) && DpsLinked(r.Dps, mine))) dpsOnce.Remove(uid);
         if(dpsOnceFor.Count > 0) dpsOnceFor.RemoveWhere(d => !dpsOnce.Contains(d.Uid));
         dpsAsking = asking;
     }
@@ -482,7 +479,7 @@ internal sealed partial class Consents {
         DpsOkFrom(remote) || (!PassedOut.Me && toyOnce.Contains(remote.Uid) && !DpsToldNo(remote.Uid));
 
     internal void KeepToyOnce() {
-        if(toyOnce.Count > 0) toyOnce.RemoveWhere(uid => !remotes.TryGetValue(uid, out var r) || r.Owner == 0 || (r.Toys.Toybox[0] == null && r.Toys.Toybox[1] == null));
+        if(toyOnce.Count > 0) toyOnce.RemoveWhere(uid => !pairs.ByCode.TryGetValue(uid, out var r) || r.Owner == 0 || (r.Toys.Toybox[0] == null && r.Toys.Toybox[1] == null));
     }
 
     internal void ClearToyConsent() => toyOnce.Clear();
@@ -513,7 +510,7 @@ internal sealed partial class Consents {
         // (whoever stopped asking: their "once" is used up)
         remoteToyOnce.RemoveWhere(uid => !sides.TryGetValue(uid, out var side) || side.To != mine);
         foreach(var (uid, side) in sides)
-            if(side.To == mine && remotes.TryGetValue(uid, out var r) && r.Owner != 0 && !RemoteToyAccepted(uid) && !remoteToyDenied.ContainsKey(uid)) return uid;
+            if(side.To == mine && pairs.ByCode.TryGetValue(uid, out var r) && r.Owner != 0 && !RemoteToyAccepted(uid) && !remoteToyDenied.ContainsKey(uid)) return uid;
         return string.Empty;
     }
 
@@ -526,7 +523,7 @@ internal sealed partial class Consents {
     internal string UndressRefusals() {
         List<string>? no = null;
         if(undressDenied.Count > 0)
-            foreach(var (uid, until) in undressDenied) if(until > DateTime.UtcNow && remotes.TryGetValue(uid, out var r) && r.Owner != 0 && around.IdentOf(r.Owner) is { Length: > 0 } ident) (no ??= new()).Add($"\"{ident}\"");
+            foreach(var (uid, until) in undressDenied) if(until > DateTime.UtcNow && pairs.ByCode.TryGetValue(uid, out var r) && r.Owner != 0 && pairs.IdentOf(r.Owner) is { Length: > 0 } ident) (no ??= new()).Add($"\"{ident}\"");
         return no == null ? string.Empty : $",\"udn\":[{string.Join(',', no)}]";
     }
 
@@ -553,7 +550,7 @@ internal sealed partial class Consents {
     }
 
     internal (string Uid, int Slot)? UndressRequest() {
-        if(undressAsking is { } asking && (!remotes.TryGetValue(asking.Uid, out var asker) || asker.Undress.UndressWanted == 0)) undressAsking = null;
+        if(undressAsking is { } asking && (!pairs.ByCode.TryGetValue(asking.Uid, out var asker) || asker.Undress.UndressWanted == 0)) undressAsking = null;
         return undressAsking;
     }
 
@@ -571,7 +568,7 @@ internal sealed partial class Consents {
 
     internal RemotePlayer? FightInvitation(double now) {
         if(!FightAsked) return null;
-        if(!remotes.TryGetValue(fightAsking, out var remote) || remote.Owner == 0 || now - fightAskedAt > 30 || !remote.Fight.In) {
+        if(!pairs.ByCode.TryGetValue(fightAsking, out var remote) || remote.Owner == 0 || now - fightAskedAt > 30 || !remote.Fight.In) {
             EndFightAsk();
             return null;
         }
@@ -607,15 +604,15 @@ internal sealed partial class Consents {
     }
 
     private string KnownIdentOf(string uid) {
-        if(pairs.Peers.TryGetValue(uid, out var peer) && peer.Ident.Length > 0) return peer.Ident;
-        foreach(var (ident, pin) in config.CodePins) if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < pairs.PinDays) return ident;
+        if(roster.Peers.TryGetValue(uid, out var peer) && peer.Ident.Length > 0) return peer.Ident;
+        foreach(var (ident, pin) in config.CodePins) if(pin.Uid == uid && (DateTime.UtcNow - pin.Seen).TotalDays < KnownCodes.PinDays) return ident;
         return string.Empty;
     }
 
     /// <summary>(Added by their code, an auto pair till now) what you'd set for them goes along.</summary>
     internal void TakeAutoChoices(SyncPair pair) {
-        if(pairs.AutoPrefFor(KnownIdentOf(pair.Uid)) is not { } pref) return;
-        var had = pairs.AutoPrefAs(pref, pair.Uid);
+        if(pairList.AutoPrefFor(KnownIdentOf(pair.Uid)) is not { } pref) return;
+        var had = pairList.AutoPrefAs(pref, pair.Uid);
         (pair.HandsOk, pair.LeashOk, pair.CarryOk, pair.KissOk, pair.UndressOk, pair.DpsOk, pair.TouchOk) = (had.HandsOk, had.LeashOk, had.CarryOk, had.KissOk, had.UndressOk, had.DpsOk, had.TouchOk);
         (pair.PairEmotes, pair.AnimSync, pair.LewdOk) = (had.PairEmotes, had.AnimSync, had.LewdOk && pref.Uid == pair.Uid);
     }
@@ -625,7 +622,7 @@ internal sealed partial class Consents {
     internal void LeaveRefusals(SyncPair pair) {
         var c = config;
         // (what you'd allowed them as an auto pair before, and have taken back since: not allowed again)
-        if(pairs.AutoPrefFor(KnownIdentOf(pair.Uid)) is { } before) {
+        if(pairList.AutoPrefFor(KnownIdentOf(pair.Uid)) is { } before) {
             before.HandsOk &= pair.HandsOk; before.LeashOk &= pair.LeashOk; before.CarryOk &= pair.CarryOk; before.KissOk &= pair.KissOk;
             before.UndressOk &= pair.UndressOk; before.DpsOk &= pair.DpsOk; before.TouchOk &= pair.TouchOk; before.LewdOk &= pair.LewdOk;
             if(before.PairEmotes == Settings.EmotePolicy.Allow) before.PairEmotes = pair.PairEmotes;
@@ -635,7 +632,7 @@ internal sealed partial class Consents {
             (!pair.UndressOk && c.DefUndressOk ? OwnUndress : 0) | (!pair.DpsOk && c.DefDpsOk ? OwnDps : 0) | (!pair.TouchOk && c.DefTouchOk ? OwnTouch : 0);
         if(no == 0 && !pair.Paused && pair.PairEmotes != Settings.EmotePolicy.Deny && pair.AnimSync != Settings.EmotePolicy.Deny) return;
         if(KnownIdentOf(pair.Uid) is not { Length: > 0 } ident) return;
-        var pref = pairs.AutoPrefMake(ident, pairs.ByIdent.TryGetValue(ident, out var who) && who != 0 ? around.NameOf(who) : pair.Note);
+        var pref = pairList.AutoPrefMake(ident, pairs.ByIdent.TryGetValue(ident, out var who) && who != 0 ? pairs.NameOf(who) : pair.Note);
         pref.Paused |= pair.Paused;
         pref.Own |= no;
         if((no & OwnHands) != 0) pref.HandsOk = false;
@@ -662,13 +659,13 @@ internal sealed partial class Consents {
         shotRefusedAt = at;
         HashSet<(nint, nint)>? now = null;
         var me = SelfActor()?.Address ?? 0;
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             if(remote.Owner == 0) continue;
             if(me != 0 && !PairTouchAllowed(remote.Uid)) (now ??= new()).Add((remote.Owner, me));
             if(remote.Consent.TouchDenies.Count == 0) continue;
             if(me != 0 && remote.Consent.Refuses(Presence.MyIdent())) (now ??= new()).Add((me, remote.Owner));
-            foreach(var other in remotes.Values)
-                if(other != remote && other.Owner != 0 && around.IdentOf(other.Owner) is { Length: > 0 } theirs && remote.Consent.Refuses(theirs)) (now ??= new()).Add((other.Owner, remote.Owner));
+            foreach(var other in pairs.All)
+                if(other != remote && other.Owner != 0 && pairs.IdentOf(other.Owner) is { Length: > 0 } theirs && remote.Consent.Refuses(theirs)) (now ??= new()).Add((other.Owner, remote.Owner));
         }
         if(now == null ? shotRefused.Count > 0 : !now.SetEquals(shotRefused)) shotRefused = now ?? new();
     }

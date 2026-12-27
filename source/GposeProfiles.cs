@@ -10,7 +10,7 @@ namespace GrabbySlappy;
 // each starting as a copy of yours. Shown on that actor as a pair's are: their settings put in the same form a pair's
 // plugin sends (StyleOf) - so everything that goes by a pair's settings goes by these. Forgotten when GPose ends; the
 // preset bar saves and loads them like your own (while that actor's picked).
-internal sealed class ActorSettings(Settings mainConfig, Scene scene, Func<nint, RemotePlayer?> RemoteFor, Func<nint, bool, bool> rebuildStyle) {
+internal sealed class ActorSettings(Settings mainConfig, Scene scene, Pairs pairs, Func<nint, bool, bool> rebuildStyle) {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, Settings> gposeSettings = ByAddress.Shared<Settings>();     // (each actor's own - edited in the window)
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, RemotePlayer> gposeStyles = ByAddress.Shared<RemotePlayer>();   // (...the same, as a pair's would come)
     private nint gposeEditing;                                             // (the actor whose settings the window shows - 0: yours)
@@ -75,7 +75,7 @@ internal sealed class ActorSettings(Settings mainConfig, Scene scene, Func<nint,
     /// <summary>What this actor's settings are, as a pair's come: its own in GPose - else the pair's (or none).</summary>
     internal RemotePlayer? StyleOf(nint actor) =>
         actor != 0 && !gposeStyles.IsEmpty && SceneMode && gposeStyles.TryGetValue(actor, out var own) ? own :
-        RemoteFor(actor) ?? (actor != 0 && !gposePairs.IsEmpty && gposePairs.TryGetValue(actor, out var pair) ? pair : null);
+        pairs.For(actor) ?? (actor != 0 && !gposePairs.IsEmpty && gposePairs.TryGetValue(actor, out var pair) ? pair : null);
 
     /// <summary>(GPose) Whether this actor's penis is dynamic: its own settings say so - or, your own character there (no
     /// settings of its own), yours. Anyone else: left as their model has it.</summary>
@@ -93,7 +93,7 @@ internal sealed class ActorSettings(Settings mainConfig, Scene scene, Func<nint,
 
     /// <summary>A pair whose plugin didn't send that setting (an older one): theirs is off - never yours put on them. Not a
     /// pair (GPose's actors, your copy): yours, as ever.</summary>
-    internal bool SentNone(nint actor) => !Client.IsGPosing && actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) != null;
+    internal bool SentNone(nint actor) => !Client.IsGPosing && actor != (SelfActor()?.Address ?? 0) && pairs.For(actor) != null;
 
     internal int[]? JiggleStyle(nint actor) => StyleOf(actor)?.Jiggles.JiggleStyle;
     internal float[]? Jiggle(nint actor) => StyleOf(actor)?.Jiggles.Jiggle;

@@ -354,7 +354,7 @@ internal sealed partial class Throwing {
     }
 
     /// <summary>One of your pairs, with a hand for it.</summary>
-    private bool RpCanCatch(nint who) => who != 0 && participants.RemoteFor(who) != null && propSharing.RpCanWith(who) && (props.Has(who, 0) == null || props.Has(who, 1) == null);
+    private bool RpCanCatch(nint who) => who != 0 && participants.Pairs.For(who) != null && propSharing.RpCanWith(who) && (props.Has(who, 0) == null || props.Has(who, 1) == null);
     private void RpPlayTip(Prop p, in RpGoal goal, nint hit, string? why) {
         var name = RpName(p.Type);
         if(goal.What == RpAt.Someone) {

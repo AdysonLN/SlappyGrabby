@@ -14,7 +14,7 @@ namespace GrabbySlappy;
 // same shaft: from the other side, the shaft bent into the first one's.
 internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsBender dpsBender, HoleSpots holeSpots, DpsSpeeds dpsSpeeds,
     Crouching crouching, Leaning leaning, Kissing kissing, Oral oral, HandPoser handPoser, Holds holds, HandGrips grips, Springs springs, OwnToys ownToys,
-    Func<nint, RemotePlayer?> RemoteFor, Func<nint, double, bool> TitsComingFor) {
+    Pairs pairs, Func<nint, double, bool> TitsComingFor) {
     // (bobs a minute at 100% DPS speed; how far up the shaft the cleavage's bottom goes - from, to, of its length;
     // s to ease in and out, knelt: longer; the breasts' own push with each stroke, degrees)
     private const float TitsBobPerMinute = 40f, TitsFrom = 0.12f, TitsTo = 0.55f, TitsEase = 0.5f, TitsKneelEase = 1.0f;
@@ -182,7 +182,7 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
                 // (the hands and breasts: your own - your hands grab them (the grab system, synced to your pairs: UpdateTitsHands);
                 // a pair's - their game grabs, as synced; anyone else's (your copy, GPose) - posed here)
                 var me = SelfActor()?.Address ?? 0;
-                if(on != me && RemoteFor(on) == null && !TitsGrabbed(on)) TitsArms(on, w, run.Stroke, run.Reach);
+                if(on != me && pairs.For(on) == null && !TitsGrabbed(on)) TitsArms(on, w, run.Stroke, run.Reach);
             } catch(Exception ex) { Log.Warning($"[tits] {ex}"); }
         }
     }
@@ -362,7 +362,7 @@ internal sealed class Tits(Settings config, Scene scene, BreastShape shape, DpsB
         // (your copy, a GPose actor - no game of their own to grab for them: theirs kept with the other actors' grabs, and
         // posed with those. A pair's: their own game grabs, as synced)
         titsOthers.Clear();
-        foreach(var (_, on, which, _) in scene.Dps) if(which == DpsTits && on != me && on != 0 && RemoteFor(on) == null && ObjectAlive(on)) titsOthers.Add(on);
+        foreach(var (_, on, which, _) in scene.Dps) if(which == DpsTits && on != me && on != 0 && pairs.For(on) == null && ObjectAlive(on)) titsOthers.Add(on);
         foreach(var on in titsOthers) {
             var set = holds.KeepFor(on);
             TitsHandsFor(on, set, false);

@@ -210,7 +210,7 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
         // (a pair's yes only comes back once the lips go for them - not met after a moment: they're being asked)
         if(!kissTimedSaid && kissTimedEnd == DateTime.MaxValue && now > kissTimedWait.AddSeconds(1.5 - KissTimedAsk)) {
             kissTimedSaid = true;
-            if(people.RemoteFor(kissTimedOn) != null) Say($"[Slappy & Grabby] asking {people.NameOf(kissTimedOn)} for a kiss...");
+            if(people.Pairs.For(kissTimedOn) != null) Say($"[Slappy & Grabby] asking {people.Pairs.NameOf(kissTimedOn)} for a kiss...");
         }
         return true;
     }
@@ -221,13 +221,13 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
         if(IsMinion(obj.Address)) return Vector3.Distance(self.Position, obj.Position) <= KissWithin;   // (a minion: its head kissed - Pet.cs)
         if(!Allowed(obj) || DrawnLalafell(obj.Address)) return false;
         // (said no to your kiss: nothing of theirs to kiss at all, for a while)
-        if(people.RemoteFor(obj.Address) is { } said && kissNoFrom.TryGetValue(said.Uid, out var noTill) && noTill > DateTime.UtcNow) return false;
+        if(people.Pairs.For(obj.Address) is { } said && kissNoFrom.TryGetValue(said.Uid, out var noTill) && noTill > DateTime.UtcNow) return false;
         // (an actor of yours kissing: you yourself, and your other actors - never a pair: there's nobody to ask for it)
         if(Acting.Current?.Actor != null) {
             if(obj.Address != Objects.LocalPlayer?.Address && !people.LocalOne(obj.Address)) return false;
             return Vector3.Distance(self.Position, obj.Position) <= KissWithin;
         }
-        if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && !people.IsPair(obj.Address) && !people.StrangersTest() && !people.LocalOne(obj.Address)) return false;
+        if(obj is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter && !people.Roster.IsPair(obj.Address) && !people.DevKey.StrangersTest && !people.LocalOne(obj.Address)) return false;
         return Vector3.Distance(self.Position, obj.Position) <= KissWithin;
     }
 
@@ -365,20 +365,20 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
         if(myLips.Spot is { } mineNow && !LalaGuard(mineNow.Actor) && !DrawnLalafell(kisser)) {
             // (a pair: only once they've said yes - asked on their side as your lips go for them; said no: off, and not
             // tried again for a while. An NPC, your test copy: nobody to ask)
-            if(people.RemoteFor(mineNow.Actor) is not { } theirs) {
+            if(people.Pairs.For(mineNow.Actor) is not { } theirs) {
                 // (a player you've heard nothing of yet, or nothing any more: not a yes either)
-                if(!people.IsPlayer(mineNow.Actor) || people.LocalOne(mineNow.Actor) || people.StrangersTest() || Client.IsGPosing) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, myLips.Tilt, KissHow));
+                if(!people.Pairs.IsPlayer(mineNow.Actor) || people.LocalOne(mineNow.Actor) || people.DevKey.StrangersTest || Client.IsGPosing) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, myLips.Tilt, KissHow));
             } else if(theirs.Kiss.KissDenies.Contains(mine)) {
                 kissNoFrom[theirs.Uid] = now.AddSeconds(20);
                 End();
-                Say($"[Slappy & Grabby] {people.NameOf(mineNow.Actor)} said no to the kiss.");
+                Say($"[Slappy & Grabby] {people.Pairs.NameOf(mineNow.Actor)} said no to the kiss.");
             } else if(theirs.Kiss.KissAccepts.Contains(mine)) (all ??= new()).Add(new(kisser, mineNow.Actor, mineNow.Vertex, myLips.Tilt, KissHow));
         }
         // (your actors' own kisses - Actor Hands: on you, on each other, on anyone who isn't a pair; your screen only)
         foreach(var a in actorsShown) {
             if(a.Lips.Spot is not { } theirKiss) continue;
             if(!ObjectAlive(a.Address) || !ObjectAlive(theirKiss.Actor) || theirKiss.Actor == a.Address) { a.Lips.End(keepTilt: true); continue; }
-            if(people.RemoteFor(theirKiss.Actor) != null || DrawnLalafell(a.Address) || DrawnLalafell(theirKiss.Actor)) continue;
+            if(people.Pairs.For(theirKiss.Actor) != null || DrawnLalafell(a.Address) || DrawnLalafell(theirKiss.Actor)) continue;
             (all ??= new()).Add(new(a.Address, theirKiss.Actor, theirKiss.Vertex, a.Lips.Tilt, KissHow));
         }
         foreach(var remote in remotes) {
@@ -392,7 +392,7 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
             } else {
                 if(!byIdent.TryGetValue(remote.Kiss.KissTo, out whom) || whom == 0 || whom == remote.Owner || DrawnLalafell(whom)) continue;
                 // (someone else kissed: only if that one's said yes - a pair of yours; anyone else: not known, not shown)
-                if(people.RemoteFor(whom) is not { } other || PassedOut.Is(whom) || people.IdentOf(remote.Owner) is not { Length: > 0 } from || !other.Kiss.KissAccepts.Contains(from)) continue;
+                if(people.Pairs.For(whom) is not { } other || PassedOut.Is(whom) || people.Pairs.IdentOf(remote.Owner) is not { Length: > 0 } from || !other.Kiss.KissAccepts.Contains(from)) continue;
             }
             // (both far off - past 16 m from the camera, not you nor anyone near you: not shown, eased off)
             if(whom != self.Address && FarFromCamera(remote.Owner, Kissing.ShownWithin) && FarFromCamera(whom, Kissing.ShownWithin)) continue;
@@ -413,7 +413,7 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
         var now = DateTime.UtcNow;
         List<string>? yes = null, no = null;
         foreach(var remote in remotes) {
-            if(remote.Owner == 0 || remote.Kiss.KissTo != mine || mine.Length == 0 || people.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
+            if(remote.Owner == 0 || remote.Kiss.KissTo != mine || mine.Length == 0 || people.Pairs.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
             if(consents.KissAccepted(remote.Uid) && !consents.KissOff(remote.Uid) && !SelfLalafell) (yes ??= new()).Add(ident);
             else if(consents.KissOff(remote.Uid) || PassedOut.Me || consents.KissToldNo(remote.Uid, now)) (no ??= new()).Add(ident);
         }
@@ -427,7 +427,7 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
     private int KissHow => Math.Clamp(config.KissSounds, 0, Kissing.Packs.Length) | (config.KissCrouch ? 0 : 16);
 
     internal string KissState() =>
-        (myLips.Spot is { } k && people.IdentOf(k.Actor) is { Length: > 0 } ident ? $",\"ks\":[\"{ident}\",{k.Vertex},{(int)MathF.Round(myLips.Tilt.X)},{(int)MathF.Round(myLips.Tilt.Y)},{KissHow}]" : string.Empty) + KissConsentState();
+        (myLips.Spot is { } k && people.Pairs.IdentOf(k.Actor) is { Length: > 0 } ident ? $",\"ks\":[\"{ident}\",{k.Vertex},{(int)MathF.Round(myLips.Tilt.X)},{(int)MathF.Round(myLips.Tilt.Y)},{KissHow}]" : string.Empty) + KissConsentState();
 
     internal static void ReceiveKiss(RemotePlayer remote, JsonElement d) {
         remote.Kiss.KissTo = string.Empty;
@@ -540,7 +540,7 @@ internal sealed class KissControls(Settings config, Keys keys, Scene scene, Hold
 
 // The kisses on screen, including the ones still easing out.
 internal sealed class Kissing(Settings config, Scene scene, Holds holds, Crouching crouching, Leaning leaning, Stances stances,
-    SkinNow skinNow, KissBones bones, Func<nint, RemotePlayer?> remoteFor, CountStat countStat) {
+    SkinNow skinNow, KissBones bones, Pairs pairs, CountStat countStat) {
     internal const float ShownWithin = 16f;   // (others' kisses: shown this far from the camera, m)
 
     // (the kisses' sounds: which lot - picked in the little window that's up while kissing's on; 0: none)
@@ -729,7 +729,7 @@ internal sealed class Kissing(Settings config, Scene scene, Holds holds, Crouchi
     /// <summary>Their legs take part in a kiss on their lips: their own setting - yours for yourself, a pair's as sent;
     /// anyone else (an NPC): as you have it.</summary>
     private bool KissCrouchOf(nint actor) => !GposeNoCrouch && (
-        holds.ActingNow.Self is { } me && me.Address == actor ? config.KissCrouch : remoteFor(actor) is { } remote ? remote.Kiss.KissCrouch : config.KissCrouch);
+        holds.ActingNow.Self is { } me && me.Address == actor ? config.KissCrouch : pairs.For(actor) is { } remote ? remote.Kiss.KissCrouch : config.KissCrouch);
 
     /// <summary>(The GPose window's Grab & Kiss) the legs take them down to reach - off: nobody crouches or kneels there.</summary>
     internal bool GposeCrouch { get; private set; }

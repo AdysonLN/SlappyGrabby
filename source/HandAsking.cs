@@ -103,7 +103,7 @@ internal sealed class HandAsking(Settings config, Pairs pairs, PairRoster roster
     /// out, where nobody's hand goes then - and with someone who isn't a pair of yours any more.</summary>
     internal void LetGoOfRefused() {
         bool Refused(nint actor, int zone) => consents.TouchRefused(actor) || (ZoneDef.All[zone].Kind == ZoneKind.Hair && consents.HairRefused(actor)) || (LalaOff(ZoneDef.All[zone].Kind) && PassedOut.Is(actor));
-        if(!Client.IsGPosing && !people.StrangersTest())
+        if(!Client.IsGPosing && !people.DevKey.StrangersTest)
             foreach(var hold in hands) {
                 if(hold is not { Releasing: false }) continue;
                 if(hold.Actor == (SelfActor()?.Address ?? 0) || ownActors.IsLocal(hold.Actor) || !pairs.IsPlayer(hold.Actor) || roster.IsPair(hold.Actor)) { hold.Unpaired = -1; continue; }

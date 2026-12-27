@@ -10,17 +10,13 @@ namespace GrabbySlappy;
 // land on the others, however far (within sight), each one's climax shown to the others. Till it's cleared, or you
 // leave the area. Sent: who you added.
 /// <param name="mine">Yours, always.</param>
-internal sealed class CumGroup(Settings mine, Dictionary<string, RemotePlayer> remotes, CumGroup.Needs needs) {
+internal sealed class CumGroup(Settings mine, Pairs pairs, CumGroup.Needs needs) {
     /// <summary>What's asked of somebody, and of where you are.</summary>
     internal sealed class Needs {
-        /// <summary>The pair somebody is, or is a copy of.</summary>
-        internal required Func<nint, RemotePlayer?> Pair { get; init; }
         /// <summary>They have Touch off for you.</summary>
         internal required Func<nint, bool> Refused { get; init; }
         /// <summary>You have it on for them.</summary>
         internal required Func<string, bool> Allowed { get; init; }
-        internal required Func<nint, string> Ident { get; init; }
-        internal required Func<nint, string> Name { get; init; }
         /// <summary>In a duty.</summary>
         internal required Func<bool> NotHere { get; init; }
     }
@@ -39,13 +35,13 @@ internal sealed class CumGroup(Settings mine, Dictionary<string, RemotePlayer> r
     /// <summary>Your target into the group - or out of it again.</summary>
     internal void Toggle() {
         if(SelfLalafell || needs.NotHere()) { Say("[Slappy & Grabby] not here."); return; }
-        if(Targets.Target is not { } target || needs.Pair(target.Address) is not { } remote || remote.Owner == 0) { Say("[Slappy & Grabby] target a pair first."); return; }
+        if(Targets.Target is not { } target || pairs.For(target.Address) is not { } remote || remote.Owner == 0) { Say("[Slappy & Grabby] target a pair first."); return; }
         if(DrawnLalafell(remote.Owner)) return;
-        var ident = needs.Ident(remote.Owner);
+        var ident = pairs.IdentOf(remote.Owner);
         if(ident.Length == 0) return;
-        if(added.Remove(ident)) Say($"[Slappy & Grabby] {needs.Name(remote.Owner)} is out of your group.");
-        else if(needs.Refused(remote.Owner)) Say($"[Slappy & Grabby] {needs.Name(remote.Owner)} has Touch off for you - nothing of yours lands on them.");
-        else { added.Add(ident); Say($"[Slappy & Grabby] {needs.Name(remote.Owner)} is in your group - no DPS needed: you can come on each other."); }
+        if(added.Remove(ident)) Say($"[Slappy & Grabby] {pairs.NameOf(remote.Owner)} is out of your group.");
+        else if(needs.Refused(remote.Owner)) Say($"[Slappy & Grabby] {pairs.NameOf(remote.Owner)} has Touch off for you - nothing of yours lands on them.");
+        else { added.Add(ident); Say($"[Slappy & Grabby] {pairs.NameOf(remote.Owner)} is in your group - no DPS needed: you can come on each other."); }
     }
 
     internal void Clear() {
@@ -61,12 +57,12 @@ internal sealed class CumGroup(Settings mine, Dictionary<string, RemotePlayer> r
         if(SelfActor() is not { } self || SelfLalafell || !mine.Enabled || !Root(self.Address, out var you, out _, out _)) { around = []; return; }
         using var lent = Spare.List(out List<nint> now);
         var me = Presence.MyIdent();
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             if(remote.Owner == 0 || !Presence.Has(remote.Owner)) continue;
             if(needs.Refused(remote.Owner) || !needs.Allowed(remote.Uid)) continue;   // (Touch off, either way: not together)
             // (yours are kept by who they are - the remotes by their sync id: looked up by theirs, it never matched, and only
             // the ones who'd added you were in it)
-            var yours = added.Count > 0 && added.Contains(needs.Ident(remote.Owner));
+            var yours = added.Count > 0 && added.Contains(pairs.IdentOf(remote.Owner));
             if(!yours && !(me.Length > 0 && remote.Climax.CumGroup is { } theirs && Array.IndexOf(theirs, me) >= 0)) continue;
             if(DrawnLalafell(remote.Owner) || !Root(remote.Owner, out var at, out _, out _) || Vector3.Distance(you, at) > Within) continue;
             now.Add(remote.Owner);

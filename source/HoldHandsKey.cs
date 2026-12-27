@@ -117,8 +117,8 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
             holdHandsJoined = false;
             // (the leash carried: the key clips it on them instead - let go of the key, it's unclipped, back in your hands)
             if(leashes.Carrying && pick != 0 && !leashes.MyLeashOn(pick)) { leashReach.StartLeashReach(pick); return; }
-            if(pick != 0 && people.RemoteFor(pick) is { } askedPair && !handsAgreed(askedPair))
-                Say($"[Slappy & Grabby] asked {people.NameOf(pick)} to hold hands - waiting for them to accept.");
+            if(pick != 0 && people.Pairs.For(pick) is { } askedPair && !handsAgreed(askedPair))
+                Say($"[Slappy & Grabby] asked {people.Pairs.NameOf(pick)} to hold hands - waiting for them to accept.");
             if(holdHandsWith == 0) Log.Trace("hold hands", "key held - nobody to hold hands with in 5 m");
             else Log.Trace("hold hands", $"key held - holding hands with {names.Who(holdHandsWith)}");
         }
@@ -172,14 +172,14 @@ internal sealed class HoldHandsKey(Settings config, Keys keys, Holds holds, Lead
         var near = Vector3.Distance(target.Position, self.Position) <= HoldHandsRange;
         // (another player: only a pair - a clone (a copy, no real player behind it) is fine, like an NPC)
         var clone = target.EntityId == 0xE0000000 || target.ObjectIndex >= 200;
-        return near && (target is not IPlayerCharacter || clone || people.IsPair(real)) ? real : 0;
+        return near && (target is not IPlayerCharacter || clone || people.Roster.IsPair(real)) ? real : 0;
     }
 
     /// <summary>(Your hands' state:) the pair you're calling over with the key - where to come to, beside you.</summary>
     internal Vector3? CallSpot(nint who) {
         if(!holdHandsDown || holdHandsWith == 0 || Objects.LocalPlayer is not { } self) return null;
         var real = companions.PairOfCopy(who) is var r and not 0 ? r : who;
-        if(real != holdHandsWith || leading.IHoldHandOf(holdHandsWith) || !people.IsPair(real)) return null;
+        if(real != holdHandsWith || leading.IHoldHandOf(holdHandsWith) || !people.Roster.IsPair(real)) return null;
         unsafe {
             var theirAt = (Vector3)((GameObjectStruct*)real)->Position;
             var side = SideToward(self.Position, self.Rotation, theirAt);

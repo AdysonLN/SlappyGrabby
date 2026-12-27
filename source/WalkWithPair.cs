@@ -184,12 +184,12 @@ internal sealed partial class Following(Settings config, Walker walker, Holds ho
         if(holdingHand) cammyFreeCam.Off();
         // (a player on your leash: slow-walking too, like holding a hand - only minions / NPCs on it: you can run)
         var leashing = false;
-        foreach(var line in leashes.Mine) if(!leashes.FreeFor(line) && ObjectAlive(line.Actor) && people.IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
+        foreach(var line in leashes.Mine) if(!leashes.FreeFor(line) && ObjectAlive(line.Actor) && people.Pairs.IsPlayer(line.Actor)) { leashing = true; break; }   // (free mode: no slow walk)
         // (a player you drag by the tail too (TailDrag.cs) - a pair: once agreed: they come along walking backwards - a walk
         // they can keep up with)
         if(config.LeadByHand && Objects.LocalPlayer is { } tailHolder)
             foreach(var h in hands)
-                if(leading.TailLeadHold(h, tailHolder.Address) && people.IsPlayer(h!.Actor) && (!people.IsPair(h.Actor) || people.WalkAgreedWith(h.Actor))) leashing = true;
+                if(leading.TailLeadHold(h, tailHolder.Address) && people.Pairs.IsPlayer(h!.Actor) && (!people.Roster.IsPair(h.Actor) || people.WalkAgreedWith(h.Actor))) leashing = true;
         // (carrying someone: slow-walking too - and on standard movement, like the one being led: StandardWhyNow, Carry.cs)
         var carryingSomeone = carrying.CarryingNow;
         return (holdingHand || leashing || carryingSomeone) && config.WalkWhenHolding;
@@ -560,7 +560,7 @@ internal sealed partial class WalkSync(Following following, Leading leading, Lea
         var turning = ledAnimation.SelfTurning() != 0 ? 1 : 0;
         var movingNow = leading.OwnVelocity.LengthSquared() > 0.09f ? 1 : 0;
         void Tell(nint who, Vector3 spot, bool faceToFace, bool isLed, bool calling = false) {
-            var to = people.IdentOf(who);
+            var to = people.Pairs.IdentOf(who);
             if(to.Length == 0) { LeadWhy(who, "a pair, but not known as a player here - not told"); return; }
             LeadWhy(who, "a synced pair - telling them where to walk");
             told++;
@@ -575,10 +575,10 @@ internal sealed partial class WalkSync(Following following, Leading leading, Lea
         using var lent = Spare.List(out List<(nint Who, Vector3 At, bool FaceToFace)> spots);
         leading.LeadSpots(spots);
         foreach(var (who, at, face) in spots) {
-            if(!people.IsPair(who)) {
+            if(!people.Roster.IsPair(who)) {
                 // (a player who isn't your pair: they can't be told - but your pairs watching are, so on their screens
                 // they walk with you too, as on yours)
-                if(people.IsPlayer(who)) Tell(who, at, face, true);
+                if(people.Pairs.IsPlayer(who)) Tell(who, at, face, true);
                 else LeadWhy(who, "not a synced pair - not told where to walk");
                 continue;
             }
@@ -586,12 +586,12 @@ internal sealed partial class WalkSync(Following following, Leading leading, Lea
         }
         // holding a pair's hand, not walked off yet: where they stand (so they turn with you on the spot)
         foreach(var h in hands) {
-            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || leading.IsLed(h.Actor) || !ObjectAlive(h.Actor) || !people.IsPair(h.Actor) || !consents.HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
-            if(text.ToString().Contains(people.IdentOf(h.Actor))) continue;   // (both hands: once)
+            if(h is not { Releasing: false } || ZoneDef.All[h.Zone].Kind != ZoneKind.Hand || h.Actor == self.Address || leading.IsLed(h.Actor) || !ObjectAlive(h.Actor) || !people.Roster.IsPair(h.Actor) || !consents.HandsAgreedWith(h.Actor)) continue;   // (a copy of them the game took away: hands are looked over after this)
+            if(text.ToString().Contains(people.Pairs.IdentOf(h.Actor))) continue;   // (both hands: once)
             Tell(h.Actor, ((GameObjectStruct*)h.Actor)->Position, holds.HoldsBoth(self.Address, h.Actor), false);
         }
         // the hold hands key: the pair you're calling over - where to come to, beside you
-        if(holdHandsKey.With != 0 && holdHandsKey.CallSpot(holdHandsKey.With) is { } callSpot && !text.ToString().Contains(people.IdentOf(holdHandsKey.With)))
+        if(holdHandsKey.With != 0 && holdHandsKey.CallSpot(holdHandsKey.With) is { } callSpot && !text.ToString().Contains(people.Pairs.IdentOf(holdHandsKey.With)))
             Tell(holdHandsKey.With, callSpot, false, false, true);
         return text.Length == 0 ? string.Empty : ",\"l\":[" + text + "]";
     }

@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // (the moves - movable, like the phone's bars), the invite and the knocked-out prompt.
 internal sealed partial class Fight {
     internal void Accept(RemotePlayer remote, string name, double now) {
-        if(people.IdentOf(remote.Owner) is { Length: > 0 } ident) {
+        if(pairs.IdentOf(remote.Owner) is { Length: > 0 } ident) {
             if(!fightOn) FightStart();
             fightGone.Remove(ident);
             FightAdd(ident, now);
@@ -70,7 +70,7 @@ internal sealed partial class Fight {
             FightSide? side = null;
             if(Objects.LocalPlayer is { } self && self.Address == actor) side = fightMe;
             else if(actor == fightSparring.Who && actor != 0) side = fightSparring.Side;
-            else if(people.RemoteFor(actor) is { } remote) side = remote.Fight;
+            else if(pairs.For(actor) is { } remote) side = remote.Fight;
             if(side == null || !FightHeadOnScreen(actor, side, now, 0.62f, out var screen)) continue;
             var textSize = ImGui.CalcTextSize(text);
             // (up and a little out, quick at first; gone in the last third)

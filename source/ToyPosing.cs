@@ -12,7 +12,7 @@ namespace GrabbySlappy;
 internal sealed class ToyPosing {
     internal sealed class Others {
         internal required Func<Settings> Settings { get; init; }
-        internal required Func<nint, RemotePlayer?> RemoteFor { get; init; }
+        internal required Pairs Pairs { get; init; }
         internal required Func<bool> PhoneUp { get; init; }
         internal required Func<nint, int> PhoneSideOf { get; init; }
         internal required Func<nint, int, (float Weight, Vector3 WristOwn, Vector3 Fingers, Vector3 Palm)?> FromProp { get; init; }
@@ -235,7 +235,7 @@ internal sealed class ToyPosing {
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0) return false;
         // (the phone in this hand: no toy in it)
-        var onPhone = mine ? others.PhoneUp() : others.RemoteFor(actor)?.Phone.PhoneUp == true;
+        var onPhone = mine ? others.PhoneUp() : others.Pairs.For(actor)?.Phone.PhoneUp == true;
         if(onPhone && side == others.PhoneSideOf(actor)) { run.Rise.To(0); return false; }
         var body = HandBody(actor);
         var s = SideName[side];
@@ -972,7 +972,7 @@ internal sealed class ToyPosing {
         /// <summary>How hard this one's body trembles with a toy: yours as you've set it (My toys), a pair's as they have.</summary>
         private float ToyShakeOf(nint who) =>
             SelfActor() is { } me && who == me.Address ? (config.RemoteToyShake ? Math.Clamp(config.RemoteToyShakeStrength, 0f, 3f) : 0f)
-            : others.RemoteFor(who) is { } r ? others.RemoteShake(r.Uid) : 1f;
+            : others.Pairs.For(who) is { } r ? others.RemoteShake(r.Uid) : 1f;
     }
 
     /// <summary>One coming with a toy in them: how deep it's held now (0 the shallow end .. 1 the deep end) - false: not coming.</summary>

@@ -11,7 +11,7 @@ internal delegate void CountStat(ref int stat);
 // does), so the arms wrap round them, you lean / crouch in to reach and pairs see it through sync as any touch.
 // One-sided: they hug you back with their own /slappy hug. Again (or another target): let go.
 internal sealed class Hugging(Settings config, Holds holds, Companions companions, Names names,
-    Func<nint, string> identOf, Func<IGameObject, bool> allowed, Func<bool> inPvPMatch, CountStat count) {
+    Pairs pairs, Func<IGameObject, bool> allowed, Func<bool> inPvPMatch, CountStat count) {
     private const float HugWithin = 1.1f;   // (metres between the two of you, at size 1)
     private nint hugOn;                     // (who's hugged - 0: nobody)
     private nint hugPending;                // (their skin still being read: the hands go once it is)
@@ -20,7 +20,7 @@ internal sealed class Hugging(Settings config, Holds holds, Companions companion
 
     /// <summary>(Sent) who you hug: their character's hash - for their stats. ("hgi": "hg" is the holes' gapes too - sent
     /// after this whenever DPS is on, it was the one read)</summary>
-    internal string State() => hugOn != 0 && identOf(hugOn) is { Length: > 0 } ident ? $",\"hgi\":\"{ident}\"" : string.Empty;
+    internal string State() => hugOn != 0 && pairs.IdentOf(hugOn) is { Length: > 0 } ident ? $",\"hgi\":\"{ident}\"" : string.Empty;
 
     /// <summary>(A pair's state:) a hug on you, newly: counted.</summary>
     internal void ReceiveHug(RemotePlayer remote, System.Text.Json.JsonElement d) {
