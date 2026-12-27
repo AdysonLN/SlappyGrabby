@@ -24,7 +24,6 @@ internal sealed partial class Signs
             * Degrees(Vector3.UnitX, arm.Pitch);
         var fingers = Vector3.Transform(Vector3.UnitY, frame);
         var palm = Vector3.Transform(Vector3.UnitZ, frame * Degrees(Vector3.UnitY, framing ? 10 : side * p.Turn));
-        var across = -side * Vector3.Cross(palm, fingers);
         var tip = digit ?? g switch
         {
             Gesture.Salute => new Vector3(1.97f, .05f, -.2f),
@@ -38,7 +37,7 @@ internal sealed partial class Signs
             Gesture.Facepalm => new Vector3(.8f, .15f, 0),
             _ => new Vector3(1.55f, .13f, 0)
         };
-        return (target - hand * (tip.X * fingers + tip.Y * palm + tip.Z * across), fingers, palm, target);
+        return (WristFor(arm.Side, fingers, palm, hand, tip, target), fingers, palm, target);
     }
 
     private int pointMode;

@@ -1,24 +1,26 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-/// <summary>One bone changed and nothing that hangs off it. Used by name alone (Globals.cs).</summary>
+/// <summary>An arm's bones twisted or grown, their skin more than their place. Used by name alone (Globals.cs).</summary>
 internal static class BoneShape {
-    /// <summary>A bone twisted round its own length (toward <paramref name="next"/>) - only it, its skin: what hangs
-    /// off it stays exactly where it is.</summary>
-    internal static unsafe void TwistBoneAlone(hkaPose* pose, int index, int next, float degrees, HashSet<int> touched) {
-        if(degrees == 0 || !Read(pose, index, out var from, out _) || !Read(pose, next, out var to, out _)) return;
-        var length = to - from;
-        if(length.LengthSquared() < 1e-8f) return;
-        var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-        if(bone == null) return;
-        var twist = Degrees(Vector3.Normalize(length), Math.Clamp(degrees, -180, 180));
-        var rotation = Quaternion.Normalize(twist * new Quaternion(bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W));
-        bone->Rotation.X = rotation.X; bone->Rotation.Y = rotation.Y; bone->Rotation.Z = rotation.Z; bone->Rotation.W = rotation.W;
-        touched.Add(index);
+    /// <summary>An arm as posed twisted round its own lengths (degrees, outward on either side), by APE: the upper arm's bone alone, its skin, all that hangs
+    /// off it stays where it is; the forearm with the hand and fingers on it, the wrist stays where it is.</summary>
+    internal static unsafe void TwistArm(Body body, PoseView pose, int side, float upper, float fore, HashSet<int> touched) {
+        if(upper == 0 && fore == 0 || Arms.ArmBonesOf(body, pose, side) is not { } arm || !Arms.ReadArm(pose, arm, out var now, out _)) return;
+        var to = ArmPlacer.Adjust(arm, new PlacedArm(now, Quaternion.Identity, Quaternion.Identity, Quaternion.Identity, 0, default, default), default, new Vector2(upper, fore));
+        if(!to.Found) return;
+        var bone = upper == 0 ? null : BoneAt(pose, arm.Upper, hkaPose.PropagateOrNot.DontPropagate);
+        if(bone != null) {
+            var turn = to.Arm.Upper;
+            (bone->Rotation.X, bone->Rotation.Y, bone->Rotation.Z, bone->Rotation.W) = (turn.X, turn.Y, turn.Z, turn.W);
+            touched.Add(arm.Upper);
+        }
+        if(fore != 0) Arms.TurnTo(body, pose, arm.Fore, to.Arm.Fore, touched);
     }
 
     /// <summary>A bone grown round (its two short ways) - only it, its skin: what hangs off it stays put.</summary>

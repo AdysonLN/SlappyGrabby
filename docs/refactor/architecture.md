@@ -111,7 +111,7 @@ Work is done **in place**: a file becomes a class where it is, with the same fil
 | Take one of the hands for the mouse, or let go of one | ask `DpsHasHand(who, side)` before taking it and `DpsHolds(hold)` before letting go (`HandDps.cs`) | a look at `hands[side]` alone: a hand DPS's hold lies there too, and it takes a lost hand back in the next frame |
 | Know where a handle in the world is on the screen, or how the mouse moves it | `handleScreen.ScreenWays`, `.ScreenMove`, `.PhoneHandleProjection`: right in a selfie too, see 5.38 | the game's camera alone |
 | Put a hand's fingers in a shape | `PoseSignFingers(...)` in `Plugin`; `PutFingers(...)` with the hand's frame, by name alone: see 5.38 | turning the joints yourself |
-| Twist or grow one bone alone | `TwistBoneAlone`, `BulgeBone`, by name alone: see 5.38 | the bone, and then what hangs off it put back |
+| Twist or grow one bone alone | `TwistArm`, `BulgeBone`, by name alone: see 5.38 | the bone, and then what hangs off it put back |
 | Know whether somebody has passed out | `PassedOut.Is(who)`, and `PassedOut.Me` for you, on any thread. Whether 18+ things are refused with somebody: `LalaGuard`, which asks both: see 5.39 | the stage in `RemotePlayer.Out` |
 | Know how a liquid of somebody's looks, or how they come | `fluidLooks.LookOf(from)`, `.StyleOf(from)`; for a new liquid's stand-in a number in `FluidSlots`: see 5.40 | `config.CumColor`, a number in the liquid's own file |
 | Clean liquids up | `keptFluid.AskCleanAll()`, `.AskCleanSelf()`, `.AskClean(actor)`, from any thread. A new liquid gets a method that lets go of its own, called in `CleanFluids` (`Frame.cs`): see 5.45 | emptying another feature's lists |
@@ -2486,6 +2486,20 @@ Solvers' lanes S6, S14, S18. Commits `d8c24a17`, `e86d8f1f`, `585680af`. Old and
 - **Ease the elbow's way whole, with `EaseWay`.** Never give the last pole back to `ArmPlacer.Pole`: it loses the part along the reach each frame, and a swinging reach turns the elbow for good (75 mm off).
 - **A grip moves on once a frame, by the frame's time.** What is slower than its easing goes by `Settled`, what is shown by `Last`.
 - **What stays here is what the scene wants:** which spot, which hand, when a bend sets in, and writing APE's answer to the bones (`PosedArm`).
+
+### 5.120 Fingers, signs and toys: tables here, joints in APE
+
+Solvers' lanes S7, S8, S9. Commits `7df1b4bd`, `edc7e884`, `2f4fadf9`. Suites: `Replay` (`Fingers`, `SignSpots`: beside the old sums), `ToysOnBodies` (`held.txt`, written by the old build), `Signs`, `HandSet`. At most .1 mm and .25 degrees from before. Not tried in the game.
+
+| Asked | By | APE |
+|---|---|---|
+| Fingers put in a shape, closed onto skin or a shaft | `FingerBones` (`FingerShape.cs`), `HandPoserFingers` | `HandShapes`: `ApplyTurns`, `ApplyPads`, `Curl`, `AimAt`, `ThumbTurn` |
+| The wrist that puts a finger's pad on a spot | `HandSigns`, `ToyPosing` | `PalmFrame.Facing(..).Reaching(..)`, `FingerMeasure.Tip` |
+| A goal too far away | the same | `ArmPlacer.Within` (straight back along the arm); along an edge or a plane: `KeepInReach` |
+
+- **The tables stay here:** every sign's angles and spots, the grips by size, a toy's own bend. A new sign needs no new APE.
+- **Fingers are turned through `FingersOf` and `FingerBones` only,** never by `RotateSubtree`. `FingersOf` can be null for one frame on a skeleton seen for the first time.
+- **Sign tables have +z toward the little finger, APE toward the index.** It is flipped where they meet: `WristFor`, `ContactDigit`.
 
 ## 6. The arms now
 
