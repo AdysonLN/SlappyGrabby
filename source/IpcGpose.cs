@@ -51,9 +51,9 @@ internal sealed partial class Ipc {
         ipcGates.Add<int, string, bool>("Gpose.Actor.SetSettings", IpcActorSet, false);
         ipcGates.Add<int, string>("Gpose.Actor.State", IpcActorState, string.Empty);
         ipcGates.Add<int, float, bool>("Gpose.Actor.SetCrouch", (index, level) => gposeActors.CrouchSceneActor(IpcActorToChange(index), level), false);
-        ipcGates.Add<int, bool>("Gpose.Actor.Climax", index => hearts.GposeActorCum(IpcActorToChange(index)), false);
-        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => hearts.GposePushOut(IpcActorToChange(index)), false);
-        ipcGates.Add<int, bool>("Gpose.Actor.CleanUp", index => hearts.GposeCleanUp(IpcActorToChange(index)), false);
+        ipcGates.Add<int, bool>("Gpose.Actor.Climax", index => hearts.GposeActorCum(IpcActorOrGuest(index)), false);
+        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => hearts.GposePushOut(IpcActorOrGuest(index)), false);
+        ipcGates.Add<int, bool>("Gpose.Actor.CleanUp", index => hearts.GposeCleanUp(IpcActorOrGuest(index)), false);
         ipcGates.Add("Gpose.GroupClimax", () => IpcGposeReady && hearts.StartGposeGroupClimax(), false);
 
         ipcGates.Add<string, bool>("Gpose.Preset.Load", name => {
@@ -83,6 +83,9 @@ internal sealed partial class Ipc {
     /// <summary>That GPose actor - one the DPS tab offers (0: not).</summary>
     private nint IpcGposeActor(int index) => Client.IsGPosing && IpcActorAt(index) is var actor and not 0 && gposeActors.SceneActorsOffered(actor) ? actor : 0;
     private nint IpcActorToChange(int index) => IpcGposeReady ? IpcGposeActor(index) : 0;
+    /// <summary>...or, out of GPose, one of that plugin's own (never you: your heart is Heart.Press).</summary>
+    private nint IpcActorOrGuest(int index) => IpcActorToChange(index) is var posed and not 0 ? posed
+        : actorSettings.Yours().Enabled && IpcActorAt(index) is var actor && guestActors.Is(actor) ? actor : 0;
 
     private static bool IpcActionOk(int action) => action >= 0 && action < GposeActions.PoseActions.Length;
 

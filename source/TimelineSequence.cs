@@ -305,13 +305,17 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         seqGivers.ExceptWith(seqTakers);
         // (only who comes here: a pair's face and voice go by their own climax, as it's sent - FaceDynamics.cs)
         var self = SelfActor()?.Address ?? 0;
-        seqGivers.RemoveWhere(a => !sharedClimax.BroughtHere(a, self, Client.IsGPosing));
-        seqTakers.RemoveWhere(a => !sharedClimax.BroughtHere(a, self, Client.IsGPosing));
+        seqGivers.RemoveWhere(a => !sharedClimax.BroughtHere(a, self, YoursToBring(a)));
+        seqTakers.RemoveWhere(a => !sharedClimax.BroughtHere(a, self, YoursToBring(a)));
         foreach(var actor in seqGivers) voices.Peak(actor, now, receiver: false);
         foreach(var actor in seqTakers) voices.Peak(actor, now, receiver: true);
         // (the climax with it: the shots if it's yours going in, the spasms if it's in you)
         SequenceCome();
+        GuestsCome(group);
     }
+
+    /// <summary>(GPose: everyone posed. Out of it: another plugin's own characters, which have no heart of their own to press)</summary>
+    private bool YoursToBring(nint actor) => Client.IsGPosing || scene.IsGuest(actor);
 
     /// <summary>The sequence has built up: you come, if it's yours - nobody else with you. A pair's: they come, by their own
     /// plugin. (An older one's still comes with yours: it takes your heart as pressed for both.)</summary>
@@ -352,16 +356,21 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         climaxes.GposeGroupClimax(me);   // (GPose: the posed actors come too)
     }
 
+    /// <summary>...and another plugin's own characters with you, as each would by their Cum. (GPose: done with everyone there)</summary>
+    private void GuestsCome(IReadOnlyList<nint> group) {
+        if(!SequenceYours || Client.IsGPosing) return;
+        foreach(var actor in group) if(scene.IsGuest(actor)) climaxes.GposeActorClimax(actor);
+    }
+
     /// <summary>The faces going with it: how far gone - and, coming, a face on
     /// each beat: the taker's on each of their waves, the giver's on each throb.</summary>
     private void SequenceMood(State playing, double now) {
         var group = playing.Group;
         var p = TestSequence[playing.Part];
         var me = SelfActor()?.Address ?? 0;
-        var scene = Client.IsGPosing;
-        foreach(var actor in group) faces.Drive(actor, sharedClimax.Mood(p.Mood, actor, me, scene));
+        foreach(var actor in group) faces.Drive(actor, sharedClimax.Mood(p.Mood, actor, me, YoursToBring(actor)));
         // (about to: strained, now and then)
-        if(p.Name == "About to come" && now >= seqStrainAt) { seqStrainAt = now + 0.4; foreach(var actor in group) if(sharedClimax.IsOf(actor, me, scene)) faces.Drive(actor, p.Mood, 3); }
+        if(p.Name == "About to come" && now >= seqStrainAt) { seqStrainAt = now + 0.4; foreach(var actor in group) if(sharedClimax.IsOf(actor, me, YoursToBring(actor))) faces.Drive(actor, p.Mood, 3); }
         if(seqCameAt < 0) return;
         var since = now - seqCameAt;
         // (the taker: on each wave - as the spasms have them)
@@ -376,7 +385,7 @@ internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder ti
         }
         // (resting: the glow after, once)
         if(p.Name == "Rest" && seqCameAt >= 0 && since > 0) {
-            foreach(var actor in group) if(sharedClimax.IsOf(actor, me, scene)) faces.Drive(actor, -0.35f, 2);
+            foreach(var actor in group) if(sharedClimax.IsOf(actor, me, YoursToBring(actor))) faces.Drive(actor, -0.35f, 2);
             seqCameAt = -1;
         }
     }

@@ -211,6 +211,22 @@ internal static class Program {
             Is(wrong, "you", Mine(h), "1 body, 1 shot, 1 counted");
             OthersDont(h, wrong);
         });
+        Case("your heart in a DPS with another plugin's own character: they come with you", (h, wrong) => {
+            h["scene.guestActors"] = new[] { Pal.Address };
+            Dps(h, (Pal, Me), (Me, Third));
+            Heart(h);
+            h.Call("SequenceCome");
+            h.Call("GuestsCome", new List<nint> { Me.Address, Pal.Address, Third.Address });
+            Is(wrong, "the other one's body", Runs(h, Third), false);
+            Is(wrong, "they", Count(h, "otherClimaxAsked"), 1);
+        });
+        Case("a pair's heart: another plugin's own character doesn't come by it", (h, wrong) => {
+            h["scene.guestActors"] = new[] { Third.Address };
+            Dps(h, (Pal, Me), (Third, Me));
+            Heard(h, Pair(h, Pal), "{\"cx\":6}");
+            h.Call("GuestsCome", new List<nint> { Me.Address, Pal.Address, Third.Address });
+            OthersDont(h, wrong);
+        });
         Case("your Cum: yours only", (h, wrong) => {
             Dps(h, (Pal, Me));
             h.Call("SoloClimax", Me.Address, Now(h));

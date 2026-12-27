@@ -324,6 +324,10 @@ internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots 
 
     /// <summary>(The bone update) the filled holes dripping, one at a time per person.</summary>
     internal void StepFillDrips(double now, bool flooding, int ropeHole) {
+        // (an actor that's gone, out of GPose: the next one made is often at its address)
+        if(!gposeFilled.IsEmpty && !Client.IsGPosing)
+            foreach(var (actor, _) in gposeFilled)
+                if(!isActor(actor)) { gposeFilled.TryRemove(actor, out _); FillDripStop(actor, 0); FillDripStop(actor, 1); }
         if(fillDrips.IsEmpty) return;
         var me = SelfActor()?.Address ?? 0;
         foreach(var (key, (until, next)) in fillDrips) {

@@ -56,7 +56,7 @@ internal static class Gates {
         var h = Headless.Start();
         // (GrabbySlappy.Dps.IsOn = function ..., not what it was asked: GrabbySlappy.Dps.IsOn() = false)
         var known = ipc.Where(i => !i.Key.Contains('(') && !i.Value.StartsWith("event ")).ToDictionary(i => i.Key, i => i.Value.StartsWith("function ") ? "Func" : "Action");
-        check("each IPC gate is registered once", h.IpcSaid.Select(s => s.Name).Concat(known.Keys).Distinct().Where(n => h.IpcSaid.Count(s => s == ("Register" + known.GetValueOrDefault(n), n)) != 1 || h.IpcSaid.Count(s => s.Name == n) != 1).ToArray(), $"{known.Count} gates");
+        check("each IPC gate is registered once", h.IpcSaid.Select(s => s.Name).Concat(known.Keys).Distinct().Where(n => (known.ContainsKey(n) && h.IpcSaid.Count(s => s == ("Register" + known[n], n)) != 1) || h.IpcSaid.Count(s => s.Name == n) != 1).ToArray(), $"{known.Count} gates");
 
         var registered = h.IpcSaid.Select(s => ("Un" + char.ToLowerInvariant(s.How[0]) + s.How[1..], s.Name)).ToArray();
         h.IpcSaid.Clear();
@@ -230,10 +230,33 @@ internal static class Gates {
             Check("IPC rounds speed to a percent and queues only an available heart button");
         }
 
+        void Guests() {
+            Expect("Dps.Pose.Add", false, 201, 0, 1);
+            Expect("Gpose.Actor.CleanUp", false, 201);
+            Answer("Actors.Guests", new[] { 201, 1 });
+            Expect("Dps.Pose.Add", true, 201, 0, 1);
+            Expect("Dps.Pose.Pairs", new[] { (201, 0, 1) });
+            Expect("Gpose.Actor.CleanUp", true, 201);
+            Expect("Gpose.Actor.CleanUp", false, 0);
+            Check("out of GPose, a DPS can be posed with another plugin's own character");
+
+            // (told or not: a real player is asked, never posed)
+            Expect("Dps.Pose.Add", false, 201, 1, 1);
+            Expect("Dps.Pose.Add", false, 1, 0, 1);
+            Expect("Dps.Pose.Add", false, 201, 202, 1);
+            Check("...and never with a real player, or one it didn't tell of");
+
+            Answer("Dps.Pose.Clear");
+            Answer("Actors.Guests", Array.Empty<int>());
+            Expect("Dps.Pose.Add", false, 201, 0, 1);
+            Check("...nor once it's let go of");
+        }
+
         Headless.Answer(People, _ => 203);   // (the empty places before GPose count too)
         Headless.Answer(Thread, _ => true);
-        Headless.Answer(Posing, _ => true);
         try {
+            Guests();
+            Headless.Answer(Posing, _ => true);
             Poses();
             Links();
             Actors();

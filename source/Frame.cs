@@ -263,6 +263,7 @@ public sealed partial class Plugin {
                 new("held faces", () => heldFaces.Apply(phone.IsOut || faceCaptureWindow.IsOpen)),               // (the face poses held - yours and pairs')
                 new("test copy kept", copyForTests.Update),
                 new("actors kept", ownActors.UpdateActors),
+                new("guest actors", ownActors.Guests.Update),
                 new("phone crowd", () => phoneCrowd.Find(phone.IsOut)),
                 new("scene align", () => sceneAligns.Update(externalTiming.TimingIsTheirs)),        // (the actors of your own - Actors.cs)
                 new("standard movement", () => walker.StandardMovementTick(following.StandardWhyNow(phone.IsOut, fight.Active))),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)

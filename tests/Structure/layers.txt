@@ -428,6 +428,7 @@
   GripTable
   GripTables
   GripWork
+  GuestActors
   HairFalls
   HairFile
   HairStrands

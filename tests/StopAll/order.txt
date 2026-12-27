@@ -121,6 +121,7 @@ TurnedOff | scene
 TurnedOff | kneels
 TurnedOff | DPS watch
 TurnedOff | actors
+TurnedOff | guest actors
 TurnedOff | leash objects
 TurnedOff | test copy
 TurnedOff | action watch
@@ -153,6 +154,7 @@ LoggedOut | scene
 LoggedOut | kneels
 LoggedOut | DPS watch
 LoggedOut | actors
+LoggedOut | guest actors
 LoggedOut | leash objects
 LoggedOut | test copy
 LoggedOut | posed DPS

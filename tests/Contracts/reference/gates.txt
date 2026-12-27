@@ -1,5 +1,7 @@
 # What each IPC gate answers when, with made-up arguments (Gates.cs): from the build of 6d5c4de2, before the gates had an owner.
 # 0.1.1933 (cc2c698) answers the same where it has the gate, but for Dps.TurnOn: from another thread it turned the DPS on (changed in 13cbaa3).
+# Actors.Guests came after them all (2026-12-27).
+another thread | GrabbySlappy.Actors.Guests = null
 another thread | DPS on, after GrabbySlappy.Dps.TurnOn = false
 another thread | GrabbySlappy.Anim.Hold = null
 another thread | GrabbySlappy.Anim.HoldPlace = null
@@ -48,6 +50,7 @@ another thread | GrabbySlappy.Gpose.Presets = []
 another thread | GrabbySlappy.Heart.Press = false
 another thread | GrabbySlappy.Heart.State = 0
 another thread | GrabbySlappy.IsEnabled = true
+another thread, GPose | GrabbySlappy.Actors.Guests = null
 another thread, GPose | DPS on, after GrabbySlappy.Dps.TurnOn = false
 another thread, GPose | GrabbySlappy.Anim.Hold = null
 another thread, GPose | GrabbySlappy.Anim.HoldPlace = null
@@ -96,6 +99,7 @@ another thread, GPose | GrabbySlappy.Gpose.Presets = []
 another thread, GPose | GrabbySlappy.Heart.Press = false
 another thread, GPose | GrabbySlappy.Heart.State = 0
 another thread, GPose | GrabbySlappy.IsEnabled = true
+game's thread | GrabbySlappy.Actors.Guests = null
 game's thread | DPS on, after GrabbySlappy.Dps.TurnOn = true
 game's thread | GrabbySlappy.Anim.Hold = null
 game's thread | GrabbySlappy.Anim.HoldPlace = null
@@ -144,6 +148,7 @@ game's thread | GrabbySlappy.Gpose.Presets = []
 game's thread | GrabbySlappy.Heart.Press = false
 game's thread | GrabbySlappy.Heart.State = 0
 game's thread | GrabbySlappy.IsEnabled = true
+game's thread, GPose | GrabbySlappy.Actors.Guests = null
 game's thread, GPose | DPS on, after GrabbySlappy.Dps.TurnOn = true
 game's thread, GPose | GrabbySlappy.Anim.Hold = null
 game's thread, GPose | GrabbySlappy.Anim.HoldPlace = null
@@ -192,6 +197,7 @@ game's thread, GPose | GrabbySlappy.Gpose.Presets = ["{}"]
 game's thread, GPose | GrabbySlappy.Heart.Press = false
 game's thread, GPose | GrabbySlappy.Heart.State = 0
 game's thread, GPose | GrabbySlappy.IsEnabled = true
+which thread fails | GrabbySlappy.Actors.Guests = null
 which thread fails | DPS on, after GrabbySlappy.Dps.TurnOn = false
 which thread fails | GrabbySlappy.Anim.Hold = null
 which thread fails | GrabbySlappy.Anim.HoldPlace = null
@@ -240,6 +246,7 @@ which thread fails | GrabbySlappy.Gpose.Presets = []
 which thread fails | GrabbySlappy.Heart.Press = false
 which thread fails | GrabbySlappy.Heart.State = 0
 which thread fails | GrabbySlappy.IsEnabled = true
+who's there fails | GrabbySlappy.Actors.Guests = null
 who's there fails | DPS on, after GrabbySlappy.Dps.TurnOn = true
 who's there fails | GrabbySlappy.Anim.Hold = null
 who's there fails | GrabbySlappy.Anim.HoldPlace = null

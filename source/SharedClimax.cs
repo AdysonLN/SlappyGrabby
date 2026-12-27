@@ -14,7 +14,7 @@ internal sealed class SharedClimax {
     internal void Over() { Yours = false; askedBy = 0; }
 
     /// <summary>This one's brought to it here. A pair never is: their own plugin does it, and says so.
-    /// <paramref name="scene"/>: GPose, everyone posed is yours to bring.</summary>
+    /// <paramref name="scene"/>: yours to bring - in GPose everyone posed, out of it another plugin's own characters.</summary>
     internal bool BroughtHere(nint actor, nint me, bool scene) => Yours && actor != 0 && (scene || actor == me);
 
     /// <summary>How far gone this one looks through it: all the way whose climax it is - else only going along with it.</summary>

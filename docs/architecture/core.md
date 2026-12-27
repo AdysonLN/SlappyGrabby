@@ -380,6 +380,7 @@ Suites: SkinKeeper, SkinSurface.
 | `Mouths` | `UpdateOral` |
 | `Carries` | `UpdateCarry` |
 | `Actors` | `PublishActors` |
+| `GuestActors` | `PublishGuests` |
 
 - A `Fact<T>` is published whole and never changed after. Readers on other threads always see one frame's list, never half of it.
 - **Each fact has exactly one maker.** If a second class seems to need to write one, the rule belongs in the maker.

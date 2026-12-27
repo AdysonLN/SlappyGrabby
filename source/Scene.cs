@@ -21,16 +21,21 @@ internal abstract class Fact<T>(T[] all) where T : IEquatable<T> {
 /// <param name="stances">How everybody's legs are kept: KissLegs.cs writes it.</param>
 /// <param name="posed">Which bones the hands have posed in this frame: Hands.cs writes it, and empties it as they begin (HandPlaceArm and Phone add theirs).</param>
 internal sealed class Scene(Dictionary<nint, KissStance> stances, Dictionary<nint, HashSet<int>> posed) {
-    // (Actors.cs publishes a new list whole, for readers on any thread)
+    // (Actors.cs publishes a new list whole, for readers on any thread - and GuestActors.cs its own, which count as yours)
     private volatile nint[] actorAddresses = Array.Empty<nint>();
+    private volatile nint[] ownActors = Array.Empty<nint>(), guestActors = Array.Empty<nint>();
     internal ReadOnlySpan<nint> Actors => actorAddresses;
-    internal void PublishActors(nint[] actors) => actorAddresses = actors;
+    internal void PublishActors(nint[] actors) { ownActors = actors; actorAddresses = [.. actors, .. guestActors]; }
+    internal void PublishGuests(nint[] guests) { guestActors = guests; actorAddresses = [.. ownActors, .. guests]; }
 
     internal bool IsActor(nint who) {
         if(who == 0) return false;
         foreach(var a in actorAddresses) if(a == who) return true;
         return false;
     }
+
+    /// <summary>Another plugin's (GuestActors.cs).</summary>
+    internal bool IsGuest(nint who) => who != 0 && Array.IndexOf(guestActors, who) >= 0;
 
     /// <summary>Made by UpdateDps (Dps.cs).</summary>
     internal DpsLinks Dps { get; private set; } = DpsLinks.None;

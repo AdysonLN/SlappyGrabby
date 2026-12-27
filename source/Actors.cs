@@ -83,6 +83,8 @@ internal sealed class Actors(List<ActorOne> actorList, Scene scene, ActorSetting
     internal bool Full => actors.Count >= ActorsMost;
     internal string Said => actorSaid;
     internal bool Is(nint who) => scene.IsActor(who);
+    /// <summary>Another plugin's, that take part as yours do.</summary>
+    internal GuestActors Guests { get; } = new(scene, sparringStillThere);
 
     /// <summary>One of our own client characters standing in for a person: an actor - or the test copy.</summary>
     internal bool IsLocal(nint who) => who != 0 && (copyForTests.Is(who) || Is(who));

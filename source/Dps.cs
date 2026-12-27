@@ -698,7 +698,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
 }
 
 /// <summary>Lists, names, and targets local and GPose characters for the DPS scene and dropdowns.</summary>
-internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIns, Func<nint, string?> actorLabelOf, Pairs pairs) {
+internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, GuestActors guests, StandIns standIns, Func<nint, string?> actorLabelOf, Pairs pairs) {
     // (the same names in every row. Only the names are kept - who can take part is checked when asked)
     private readonly Dictionary<nint, string> gposeNames = ByAddress.Map<string>();
     private int namesAsOf = -1;
@@ -729,8 +729,12 @@ internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIn
     /// <summary>The characters standing in GPose (not Lalafell), with their names - a number added where two share one.</summary>
     internal unsafe List<(nint Address, string Name)> DpsPoseActors() {
         var list = new List<(nint, string)>();
-        // (out of GPose: an actor of your own - Actors.cs)
-        if(!Client.IsGPosing) { foreach(var a in actors) if(ObjectAlive(a.Address) && !DrawnLalafell(a.Address)) list.Add((a.Address, a.Label)); return list; }
+        // (out of GPose: an actor of your own - Actors.cs - or another plugin's, GuestActors.cs)
+        if(!Client.IsGPosing) {
+            foreach(var a in actors) if(ObjectAlive(a.Address) && !DrawnLalafell(a.Address)) list.Add((a.Address, a.Label));
+            guests.AddTo(list);
+            return list;
+        }
         var seen = new Dictionary<string, int>();
         foreach(var obj in Objects) {
             if(obj.ObjectIndex < 200 || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter) continue;

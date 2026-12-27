@@ -728,7 +728,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         handleScreen = new HandleScreen(phone.LensNow);
         handleGhost = new HandleGhost(config, mouseOwner, handleScreen, Ghosts, overlay, picture);
         drinkColour = new DrinkColour(props, () => clock.Elapsed.TotalSeconds, propModels.ModelOf, () => propPack.Folder);
-        dpsActors = new DpsActors(ownActors.All, standIns, ownActors.LabelOf, pairs);
+        dpsActors = new DpsActors(ownActors.All, ownActors.Guests, standIns, ownActors.LabelOf, pairs);
         dpsProfiles = new DpsProfiles(actorSettings, dpsActors, pairs, actor => actorStyles.RebuildStyle(actorSettings, actor));
         dpsPresets = new DpsPresets(actorSettings, dpsProfiles, dpsActors, posedDps, pairs, Save);
         holeSeeThrough = new HoleSeeThrough(actorSettings);
@@ -998,7 +998,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var gposeActors = new GposeActors(dpsActors, actorSettings, actorStyles, measuredSpots, holeSpots, climaxes, crouching);
         dpsFrame = new DpsFrame(scene, actorSettings, dps, posedDps, dpsCommands, consents, dpsPick, dpsBender, openMouths, dpsRecording, shafts, breastShape,
             pairs, dpsBody, dpsWindow, dpsProfiles, new(gposeSession.RememberDpsBeforeGpose, phone));
-        ipc = new Ipc(actorSettings, ipcSettingsChanges, gposeActors, gposeLinks, posedDps, externalTiming, animationSync, dpsPresets,
+        ipc = new Ipc(actorSettings, ipcSettingsChanges, gposeActors, ownActors.Guests, gposeLinks, posedDps, externalTiming, animationSync, dpsPresets,
             sceneAligns, crouching, hearts, dpsCommands, dpsFrame, Save);
         remoteToyWindow = new RemoteToyWindow(toyRemote, mainConfig, consents, pairs, phonePoser.RemoteAt, Save);
         windows.AddWindow(remoteToyWindow);

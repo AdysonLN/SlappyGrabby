@@ -209,6 +209,7 @@ UiOn | soft spacing profile | shafts.SoftProfileUpdate
 UiOn | held faces | () => heldFaces.Apply(phone.IsOut || faceCaptureWindow.IsOpen)
 UiOn | test copy kept | copyForTests.Update
 UiOn | actors kept | ownActors.UpdateActors
+UiOn | guest actors | ownActors.Guests.Update
 UiOn | phone crowd | () => phoneCrowd.Find(phone.IsOut)
 UiOn | scene align | () => sceneAligns.Update(externalTiming.TimingIsTheirs)
 UiOn | standard movement | () => walker.StandardMovementTick(following.StandardWhyNow(phone.IsOut, fight.Active))

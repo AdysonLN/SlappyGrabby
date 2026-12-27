@@ -22,7 +22,7 @@ internal static class IpcObjects {
 // IPC: another plugin (a timeline, say) sets who's posed into whom in GPose - as the DPS tab does by hand. Characters
 // by their object table index; spots as DpsNames (0-4). Calls come on the framework / draw thread. (Version 1 - version
 // 2, everything the DPS tab does in GPose: IpcGpose.cs, IpcFields.cs, IpcAlign.cs.)
-internal sealed partial class Ipc(ActorSettings actorSettings, IpcSettingsChanges ipcSettingsChanges, GposeActors gposeActors, GposeLinks gposeLinks,
+internal sealed partial class Ipc(ActorSettings actorSettings, IpcSettingsChanges ipcSettingsChanges, GposeActors gposeActors, GuestActors guestActors, GposeLinks gposeLinks,
     PosedDps posedDps, ExternalTiming externalTiming, AnimationSync animationSync, DpsPresets dpsPresets, SceneAligns sceneAligns, Crouching crouching,
     ClimaxHearts hearts, DpsCommands dpsCommands, DpsFrame dpsFrame, Action save) {
     private readonly IpcGates ipcGates = new();
@@ -43,6 +43,9 @@ internal sealed partial class Ipc(ActorSettings actorSettings, IpcSettingsChange
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Add", IpcDpsPoseAdd, false);
         ipcGates.Add<int, int, int, bool>("Dps.Pose.Remove", IpcDpsPoseRemove, false);
         ipcGates.AddAction("Dps.Pose.Clear", () => { posedDps.Clear(); externalTiming.ClearIpcPoseMarks(); });
+        // (out of GPose: that plugin's own characters, on this screen only - Dps.Pose and an actor's Climax, PushOut and CleanUp take them then.
+        // Told again while they're there)
+        ipcGates.AddAction<int[]>("Actors.Guests", guestActors.Take);
         RegisterGposeIpc();
         animationSync.RegisterAnimIpc(ipcGates);
         RegisterLiveIpc();
@@ -65,11 +68,12 @@ internal sealed partial class Ipc(ActorSettings actorSettings, IpcSettingsChange
     }
 
     private bool IpcDpsPoseAdd(int giverIndex, int receiverIndex, int spot) {
-        if(!Client.IsGPosing || spot is < 0 or > 5) return false;
+        if(spot is < 0 or > 5) return false;
+        var posing = Client.IsGPosing;
         var giver = IpcActorAt(giverIndex);
         var receiver = IpcActorAt(receiverIndex);
         if(giver == 0 || receiver == 0 || (giver == receiver && !DpsLink.Hand(spot))) return false;
-        if(!gposeActors.SceneActorsOffered(giver, receiver)) return false;
+        if(!(posing ? gposeActors.SceneActorsOffered(giver, receiver) : guestActors.Offered(giver, receiver))) return false;
         var wasMarked = externalTiming.IpcPoseMarked(giver, receiver);
         var added = gposeLinks.AddSceneDps(giver, receiver, spot);
         externalTiming.MarkIpcPose(giver, receiver, added, wasMarked);

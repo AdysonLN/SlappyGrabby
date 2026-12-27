@@ -212,7 +212,8 @@ Say a feature `Glow` wants pairs to see its colour.
 | Gates | What for | Owner |
 | --- | --- | --- |
 | `Api.Version`, `IsEnabled` | Whether we are there and on | `Ipc` |
-| `Dps.…` | Switching DPS on, posed pairs in GPose, speed | `GposeLinks`, `ExternalTiming`, the DPS classes |
+| `Dps.…` | Switching DPS on, posed pairs in GPose or with guests, speed | `GposeLinks`, `ExternalTiming`, the DPS classes |
+| `Actors.…` | (`Guests`) Another plugin's own client-side characters taking part outside GPose, told again while they are there | `GuestActors` |
 | `Dps.Live.…` | A DPS between real players, with their consent | `Consents`, the DPS classes |
 | `Gpose.…` | Links, actors and settings of a posed scene, and the event `Gpose.Changed` | `GposeLinks`, `GposeActors`, `ActorSettings` |
 | `Anim.…` | Animations started together with pairs | `AnimationSync` |

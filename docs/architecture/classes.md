@@ -961,6 +961,7 @@ A class names only what is in its own layer or in a lower one. Within a layer th
 | `GripRow` | `GripTables.cs` | Holding something round by its size (Grip hand logic / Grip cup, GripTableData.cs): a bar (a toy's shaft, a body's shaft) or a cup (a toy's base, from its flat end). |
 | `GripTable` | `GripTables.cs` | The rows of one table one after another, as APE's HandShapes.Sample takes them. |
 | `GripTables` | `GripTables.cs` and others | Provides precomputed bar and cup hand-grip tables for two-bone and three-bone finger rigs. |
+| `GuestActors` | `GuestActors.cs` | Characters another plugin made on your screen only, that take part out here as actors of your own do for as long as it says so. |
 | `HairFalls` | `HairFall.cs` | Hair under a head we've tipped. |
 | `HairFile` | `HairFall.cs` | A bone physics file (.phyb): the shapes hair lies on, and its strands. |
 | `HairStrands` | `HairFall.cs` | A character's strands of hair, hung still by the game's own steps: 60 a second - gravity, springs, pulls and lengths, what it lies on, then each bone's swing limit. |
