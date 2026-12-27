@@ -90,12 +90,9 @@ internal static unsafe class Program {
 
     /// <summary>Which way round a hand has something: no search cut short comes to another answer.</summary>
     private static void Rolls() {
-        var (roll, grip, hand) = (Method("RpRollFor"), Headless.Kind("PlacedHands")!.GetMethod("GripOf", Headless.Any)!, Headless.Dll.GetType("GrabbySlappy.RpGripped", true)!);
-        var place = Headless.Dll.GetType("GrabbySlappy.HandPlace")!;
-        place.GetMethod("Load", Headless.Any)!.Invoke(null, null);
-        var shoulder = (Vector3)(Headless.Field(place, "Shoulder")!.GetValue(null))!;
-        var arms = Headless.Dll.GetTypes().Single(t => t.Name == "HandPlaceArm");
-        var (attempt, holds) = (arms.GetMethod("Try", Headless.Any)!, hand.GetMethod("Hand", Headless.Any)!);
+        var roll = Method("RpRollFor");
+        var hand = Headless.Kind("RpGripped")!;
+        var holds = hand.GetMethod("Hand", Headless.Any)!;
         var how = Activator.CreateInstance(Headless.Dll.GetType("GrabbySlappy.RpHow", true)!);
         var step = 10 * MathF.PI / 180;
         var random = new Random(5);
@@ -105,17 +102,18 @@ internal static unsafe class Program {
         for(var i = 0; i < many; i++) {
             Vector3 along = Any(), across = Vector3.Normalize(Vector3.Cross(along, Any())), spot = new Vector3(random.NextSingle() * .6f - .3f, random.NextSingle() * .6f - .4f, .15f + random.NextSingle() * .3f), axis = Any(), side = Any();
             var hold = Activator.CreateInstance(hand, how, null, new Vector3(.8f, .2f, 0), along, across)!;
-            var arm = Activator.CreateInstance(arms, true)!;
+            var sheet = i % 3 - 1;
+            var up = Vector3.Normalize(axis);
             var from = i % 3 == 0 ? random.NextSingle() * 6 - 3 : 0;
             var all = i % 2 == 0;
             float Cost(float r) {
-                var way = (ITuple)holds.Invoke(hold, [spot, axis, Vector3.Transform(side, Quaternion.CreateFromAxisAngle(axis, r)), .09f])!;
-                return (float)attempt.Invoke(arm, [grip.Invoke(null, [shoulder + (Vector3)way[0]!, way[1], way[2]]), way[1], way[2], 1e30f])!;
+                var (w, f, n) = ((Vector3, Vector3, Vector3))holds.Invoke(hold, [spot, up, Vector3.Transform(side, Quaternion.CreateFromAxisAngle(up, r)), .09f])!;
+                return HandPlace.Guide.Estimate(HandPlace.Goal(HandPlace.Shoulder + w, f, n), sheet);
             }
             var (best, least) = (from, Cost(from));
             if(all) for(var k = -5; k <= 6; k++) { var r = k * MathF.PI / 6; var c = Cost(r); if(c < least * .75f - 1) (least, best) = (c, r); }
             for(var way = -1; way <= 1; way += 2) if(Cost(best + way * step) < least - .15f) { best += way * step; break; }
-            if((float)roll.Invoke(null, [arm, hold, spot, axis, side, .09f, 1f, from, all])! == best) same++;
+            if((float)roll.Invoke(null, [sheet, hold, spot, axis, side, .09f, 1f, from, all])! == best) same++;
             if(best != from) turned++;
         }
         Check(same == many && turned > many / 4, $"which way round the hand has it: the same as with every way worked out to its end, {many} holds, {turned} of them turned");
@@ -153,7 +151,7 @@ internal static unsafe class Program {
         foreach(var dll in new[] { Headless.Dll, With("Ape.Game"), With("Ape"), typeof(Program).Assembly })
             foreach(var (method, with) in (List<(MethodBase, RuntimeTypeHandle[]?)>)ours.Invoke(null, [dll])!)
                 try { RuntimeHelpers.PrepareMethod(method.MethodHandle, with); } catch(Exception) { }
-        Headless.Dll.GetType("GrabbySlappy.HandPlace")!.GetMethod("Load", Headless.Any)!.Invoke(null, null);
+        RuntimeHelpers.RunClassConstructor(Headless.Kind("HandPlace")!.TypeHandle);
 
         var pose = h.Its("propsFrame").GetType().GetMethod("Pose", Headless.Any)!.CreateDelegate<Action>(h.Its("propsFrame"));
         var hands = h.Its("propHands").GetType().GetMethod("RecordRpHands", Headless.Any)!.CreateDelegate<Action>(h.Its("propHands"));
