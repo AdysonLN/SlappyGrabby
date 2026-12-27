@@ -15,12 +15,15 @@ namespace GrabbySlappy;
 public sealed partial class Plugin {
     private Dictionary<string, float[]> signShapes = new(BuiltInSignShapes);
 
-    internal int mySign;                                   // (0: none; 1..8 - SignKeys[n - 1])
+    private int mySign;                                    // (0: none; 1..8 - SignKeys[n - 1])
     private readonly Dictionary<nint, float> signWeight = ByAddress.Map<float>();
     private readonly Dictionary<nint, float[]> signShown = ByAddress.Map<float[]>();      // (the fingers as drawn - eased toward the sign's)
     private readonly Dictionary<nint, int> signLastOf = ByAddress.Map<int>();         // (the sign drawn - held while it eases out)
     private readonly Dictionary<nint, SignPlace> signPlaceShown = ByAddress.Map<SignPlace>(); // (where it's held as drawn - eased)
     private readonly Dictionary<nint, int> signPlaceOf = ByAddress.Map<int>();
+
+    internal int PhoneSign => mySign;
+    internal void LowerPhoneSign() => mySign = 0;
 
     private void ForgetSign(nint who) {
         selfieSignArms.Remove(who);
@@ -45,7 +48,7 @@ public sealed partial class Plugin {
     /// <summary>Added to your state: the sign you're making and where it's held.</summary>
     private string SignState() {
         if(!phoneUp || mySign == 0) {
-            var sign = phoneUp ? phoneFaces.Sign : characterSign;
+            var sign = phoneUp ? phoneFaces.Sign : Mine;
             return config.Enabled && !fight.Active && sign.Kind != Gesture.None && SelfActor() is { } me && SignAllowed(me.Address, sign.Kind)
                 ? CharacterSignState(sign) + SignEditState(sign) + PointState(sign) : string.Empty;
         }
@@ -64,7 +67,7 @@ public sealed partial class Plugin {
     /// <summary>Every frame after the phones, pose signs on the available hands.</summary>
     private unsafe void ApplySigns() {
         using var lent1 = Spare.List(out List<(nint Who, int Sign, SignPlace Place)> wanted);
-        if(mySign != 0 && !SignOffered(mySign)) mySign = 0;
+        if(mySign != 0 && !SignOffered(mySign)) LowerPhoneSign();
         if(SelfActor() is { } self && phoneUp && mySign != 0) wanted.Add((self.Address, mySign, MySignPlace(mySign)));
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && remote.Phone.PhoneUp && remote.Signs.Sign != 0 && remote.Signs.SignHeld != null && ObjectAlive(remote.Owner))
@@ -121,7 +124,7 @@ public sealed partial class Plugin {
         int upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s)), fore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s)), hand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
         int chestIndex = BoneIndex(body, pose, "j_sebo_c"), headIndex = BoneIndex(body, pose, "j_kao");
         if(upper < 0 || fore < 0 || hand < 0 || headIndex < 0) return;
-        if(raised != null && (HandsPosed(actor, hand) || HandsPosed(actor, fore))) return;
+        if(raised != null && (scene.Posed.Has(actor, hand) || scene.Posed.Has(actor, fore))) return;
         var top = handPoser.ArmTop(body, pose, side, upper);
         // (moved by its handle: the arm that goes with it - not a pair emote's, nor arms crossed one on the other. The upper
         // body helps a hand on its own, away from the face)
@@ -143,7 +146,7 @@ public sealed partial class Plugin {
         }
         if(bodyTurns) handPoser.StartUpperBody(actor, body, pose, starts);
         if(done) {
-            if(!onPhone) foreach(var index in starts.Keys) if(!HandsPosed(actor, index) && !Lowered(actor, index)) body.Last.Remove(index);
+            if(!onPhone) foreach(var index in starts.Keys) if(!scene.Posed.Has(actor, index) && !Lowered(actor, index)) body.Last.Remove(index);
             return;
         }
         var animated = Read(pose, upper, out var animUpper, out _) && Read(pose, hand, out var animHand, out _) ? animHand - animUpper : Vector3.Zero;

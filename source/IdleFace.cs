@@ -188,7 +188,7 @@ public sealed partial class Plugin {
 
         /// <summary>What else has a say in your face now.</summary>
         private void Notice() {
-            var sign = plugin.characterSign;
+            var sign = plugin.Mine;
             if(plugin.pairEmotes.CurrentDuo is { Stage: DuoStage.Joined or DuoStage.Playing } duo)
                 Look.ExpressionNotice(width, "Pair emote: " + DuoNames[(int)duo.Kind], duo.Face
                     ? "This emote can change your expression.\nStop it in Signs to restore your idle face."

@@ -46,7 +46,7 @@ public sealed partial class Plugin {
     /// <summary>Ctrl on a two-handed sign's hand. <paramref name="move"/> (metres), <paramref name="turn"/>: the body's frame.
     /// False: not one, or its other hand isn't up.</summary>
     private bool DragPair(nint who, SignArm arm, SignEditData edit, Vector3 move, Quaternion turn, bool first) {
-        if(!PairedSign(arm.Choice.Kind) || !signArms.TryGetValue((who, 1 - arm.Side), out var other) || other.Choice.Kind != arm.Choice.Kind ||
+        if(!PairedSign(arm.Choice.Kind) || ArmForEdit(who, 1 - arm.Side, arm.Choice.Kind) is not { } other ||
            renderFrame - other.GizmoFrame > 3 || arm.Pair.Length < .01f || other.Pair.Length < .01f) return false;
         var theirs = SignEditOf(who, other) ?? SignEditData.None;
         if(first) theirs = theirs with { Move = other.Placed.Taken(theirs.Move) };

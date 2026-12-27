@@ -340,7 +340,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             (who, yours) => { if(!yours && EditingAnActor) RebuildStyle(who); else Save(); });
         var (lists, droolSpots) = (new PickList(), drool.ForPhone());
         wornFace = new WornFace(mainConfig, Save, droolSpots.Drop);
-        phoneFaces = new PhoneFaces(mainConfig, wornFace, heldFaces, SignShown, Save, () => { EndSignDrag(); mySign = 0; });
+        phoneFaces = new PhoneFaces(mainConfig, wornFace, heldFaces, SignShown, Save, () => { EndSignDrag(); LowerPhoneSign(); });
         crowdList = new CrowdList(mainConfig, phoneCrowd, wornFace, lists, droolSpots, SignShown, Save, EndSignDrag);
         cumAim = new CumAim(scene, keptOwners, new() {
             ClimaxOn = () => ClimaxOn, ShotTargets = () => shots!.ShotTargets(), PoseActors = () => dpsActors!.DpsPoseActors(),
@@ -566,7 +566,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         hiddenNamePlates = new HiddenNamePlates(() => companions.AnyCopies, address => companions.PairHidden(address, false));
         targetCircle = new TargetCircle(address => companions.PairHidden(address, true));
         pairEmotes = new PairEmotes(leaning, remotes, () => config, new() {
-            Uid = () => pairRoster.Uid, Sign = () => characterSign, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,
+            Uid = () => pairRoster.Uid, Sign = () => Mine, Busy = DuoBusy, HandsBusy = DuoHandsBusy, NameOf = NameOf,
             Shown = () => actorsShown, OfMine = ActorOfMine, Picked = ActorPicked, ActorHeld = DuoActorHeld
         }, new() {
             Authorized = DuoAuthorized, AutoPref = pairList.AutoPrefForUid, MakeAutoPref = pairList.AutoPrefMakeForUid, Ask = consents.ConsentPrompt, Save = Save
@@ -703,7 +703,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var self = SelfActor()?.Address ?? 0;
         var remote = actor == self ? null : RemoteFor(actor);
         var handBusy = new bool[2];
-        for(var side = 0; side < 2; side++) handBusy[side] = signArms.ContainsKey((actor, side)) ||
+        for(var side = 0; side < 2; side++) handBusy[side] = HasSignArm(actor, side) ||
             (actor == self ? hands[side] != null : remote?.Hands[side] != null);
         return handBusy;
     }

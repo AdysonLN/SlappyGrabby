@@ -127,7 +127,7 @@ public sealed partial class Plugin {
                 if(ImGui.SmallButton("Reset##" + label)) { value = def; changed = true; }
                 ImGui.EndDisabled();
             }
-            if(plugin.mySign != 0 && plugin.mySign != signEditFollows) { signEditFollows = plugin.mySign; signEdit = plugin.mySign; }
+            if(plugin.PhoneSign is not 0 and var sign && sign != signEditFollows) signEditFollows = signEdit = sign;
             ImGui.TextWrapped("Signs are made from the phone's bar, with the hand not holding the phone. Settings for:");
             for(var i = 0; i < SignKeys.Length; i++) {
                 if(i % 4 != 0) ImGui.SameLine();

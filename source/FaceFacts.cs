@@ -202,7 +202,7 @@ public sealed partial class Plugin {
             if(remote.Phone.PhoneUp && remote.Expression.Face != 0) return null;
             var its = remote.Expression.IdleFace ?? default;
             face = new(its.Style, its.Strength, its.Tongue, its.Drool, its.Mouth, its.Cheeks, its.MouthStyle, default);
-        } else if(IsActor(actor) || signArms.ContainsKey((actor, 0)) || signArms.ContainsKey((actor, 1)) || propFaces.FaceOf(actor) != null || tipsiness.LidsOf(actor) >= .02f || tipsiness.LevelOf(actor).Wired > .02f) {
+        } else if(IsActor(actor) || HasSignArm(actor, 0) || HasSignArm(actor, 1) || propFaces.FaceOf(actor) != null || tipsiness.LidsOf(actor) >= .02f || tipsiness.LevelOf(actor).Wired > .02f) {
             face = new(0, 0, false, false, 0, 0, -1, default);
         } else return null;
         var tongue = IdleTongueOf(actor);

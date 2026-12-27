@@ -187,7 +187,7 @@ public sealed partial class Plugin {
 
     private void LowerSign() {
         pairEmotes.Stop();
-        characterSign = characterSign with { Kind = Gesture.None, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
+        PickSign(Gesture.None);
     }
 
     private void ResetCharacterEffects(bool sessionEnding) {

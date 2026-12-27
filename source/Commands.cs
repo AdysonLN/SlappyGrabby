@@ -288,7 +288,7 @@ public sealed partial class Plugin {
             phoneFaces.Pick(found);
         } else {
             pairEmotes.Stop();
-            characterSign = characterSign with { Kind = found, Height = 0, Width = 0, Reach = 0, Tilt = 0 };
+            PickSign(found);
         }
         Say($"[Slappy & Grabby] sign: {GestureNames[(int)found]}.");
     }

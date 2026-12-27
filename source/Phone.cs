@@ -85,7 +85,7 @@ public sealed partial class Plugin {
         phoneUp = true;
         phoneCam = 0;
         wornFace.KeepForPhone();
-        phoneFaces.TakeUp(characterSign);   // (made with the phone's free hand, as it was)
+        phoneFaces.TakeUp(Mine);   // (made with the phone's free hand, as it was)
         Log.Information("[phone] out");
     }
 
@@ -127,7 +127,7 @@ public sealed partial class Plugin {
         phoneFramePan = default;
         phoneViewDistance = 1;
         phoneFrameRequest = null;
-        mySign = 0;
+        LowerPhoneSign();
         heldFaces.Stop();
         phoneBackKept = phoneBackTurning = false;
         phoneCaption.Clear();

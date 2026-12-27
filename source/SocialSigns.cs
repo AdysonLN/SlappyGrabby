@@ -44,6 +44,9 @@ public sealed partial class Plugin
     private int pointMode;
     private Vector3? pointSpot;
     private bool pickPoint;
+
+    internal void CancelPointPick() => pickPoint = false;
+
     private Vector3? PointAim()
     {
         if (pointMode == 2) return pointSpot;

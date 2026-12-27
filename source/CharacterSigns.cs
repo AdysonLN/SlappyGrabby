@@ -37,6 +37,10 @@ public sealed partial class Plugin {
     }
     private volatile SignChoice characterSign = new();
 
+    internal SignChoice Mine => characterSign;
+    internal void Raise(SignChoice choice) => characterSign = choice;
+    internal void PickSign(Gesture kind) => Raise(Mine with { Kind = kind, Height = 0, Width = 0, Reach = 0, Tilt = 0 });
+
     // Measure the contact point in the same palm frame as GestureShape.
     // Solve back to the wrist so changing the angle doesn't break contact.
     internal static (Vector3 Wrist, Vector3 Fingers, Vector3 Palm, Vector3 Contact) CloseSignGoal(
@@ -170,13 +174,21 @@ public sealed partial class Plugin {
     private readonly Dictionary<(nint Who, int Side), SignArm> signArms = ByAddress.Map<(nint Who, int Side), SignArm>(k => k.Who);
     private readonly List<(nint Who, int Side)> signArmKeys = new();
 
+    internal bool HasSignArm(nint who, int side) => signArms.ContainsKey((who, side));
+
+    // The phone's old signs reserve both arms until they're all the way down.
+    internal bool InSign(nint who, int side) => signWeight.ContainsKey(who) || HasSignArm(who, side);
+
+    internal SignArm? ArmForEdit(nint who, int side, Gesture kind) =>
+        signArms.TryGetValue((who, side), out var arm) && arm.Choice.Kind == kind ? arm : null;
+
     private void ApplyCharacterSigns(List<nint> recorded, float dt) {
         var self = SelfActor()?.Address ?? 0;
         var local = pairEmotes.CurrentDuo;
-        var selected = phoneUp ? phoneFaces.Sign : characterSign;
+        var selected = phoneUp ? phoneFaces.Sign : Mine;
         bool HoldingPhone(nint who, RemotePlayer? remote) => who == self ? phoneUp : remote?.Phone.PhoneUp == true;
         bool Busy(nint who, int side, RemotePlayer? remote) =>
-            (who == self ? fight.Active || hands[side] != null :
+            (who == self ? fight.Active || holds.ActingNow.Hands[side] != null :
                 remote?.Fight.In == true || remote?.Hands[side] != null)
             || (who != self && remote == null && holds.Others.TryGetValue(who, out var held) && held[side] != null)
             || (HoldingPhone(who, remote) ? side == PhoneSideOf(who) : phoneWeight.ContainsKey(who)) || signWeight.ContainsKey(who)
@@ -245,7 +257,7 @@ public sealed partial class Plugin {
         private string gestureSearch = string.Empty, pairSearch = string.Empty;
 
         protected override void DrawBody() {
-            var s = plugin.characterSign;
+            var s = plugin.Mine;
             var kind = s.Kind;
             var sides = s.Sides;
             var animate = s.Animate;
@@ -365,7 +377,7 @@ public sealed partial class Plugin {
             ImGui.EndChild();
             var footerStart = ImGui.GetCursorPosY();
             if(kind == Gesture.Point) plugin.DrawPointMode();
-            else plugin.pickPoint = false;
+            else plugin.CancelPointPick();
             if(paired != PairedSign(kind) || SuggestiveSign(s.Kind) != SuggestiveSign(kind))
                 height = width = reach = tilt = 0;
             Look.PanelHeading(kind == Gesture.None ? "Position" : plugin.HasSignEdit(kind) ? "Position · Custom" : "Position · Default", FontAwesomeIcon.ArrowsAlt, wide);
@@ -393,7 +405,7 @@ public sealed partial class Plugin {
             MeasureFooter(listTop, footerStart);
             if(kind != s.Kind || sides != s.Sides || animate != s.Animate || face != s.Face || tongue != s.Tongue ||
                 height != s.Height || width != s.Width || reach != s.Reach || tilt != s.Tilt)
-                plugin.characterSign = new(kind, sides, animate, height, width, reach, tilt, face, tongue);
+                plugin.Raise(new(kind, sides, animate, height, width, reach, tilt, face, tongue));
         }
     }
 }

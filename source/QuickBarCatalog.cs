@@ -262,18 +262,18 @@ public sealed partial class Plugin {
         }, () => QuickSignPress(kind)) { PressName = () => QuickSignUp == kind ? "Lower hands" : "Make the sign" };
 
     // (the phone out: its free hand's)
-    private Gesture QuickSignUp => (phoneUp ? phoneFaces.Sign : characterSign).Kind;
+    private Gesture QuickSignUp => (phoneUp ? phoneFaces.Sign : Mine).Kind;
 
     private void QuickSignPress(Gesture kind) {
         var next = QuickSignUp == kind ? Gesture.None : kind;
         if(phoneUp) { phoneFaces.Pick(next); return; }
         pairEmotes.Stop();
-        if(next != Gesture.Point) pickPoint = false;
+        if(next != Gesture.Point) CancelPointPick();
         // (moved by hand: kept from one sign to another of its sort, as in their window)
-        var was = characterSign;
+        var was = Mine;
         var other = PairedSign(was.Kind) != PairedSign(next) || SuggestiveSign(was.Kind) != SuggestiveSign(next);
-        characterSign = other ? new(next, was.Sides, was.Animate, Face: was.Face, Tongue: was.Tongue)
-            : new(next, was.Sides, was.Animate, was.Height, was.Width, was.Reach, was.Tilt, was.Face, was.Tongue);
+        Raise(other ? new(next, was.Sides, was.Animate, Face: was.Face, Tongue: was.Tongue)
+            : new(next, was.Sides, was.Animate, was.Height, was.Width, was.Reach, was.Tilt, was.Face, was.Tongue));
     }
 
     // ---------------------------------------------------------------- faces
