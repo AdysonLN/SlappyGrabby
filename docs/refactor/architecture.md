@@ -2564,12 +2564,13 @@ Solvers' lane S10. Commit `f6b2e4de`. Suites: `PropArms` (every bone against the
 |---|---|---|
 | Something taken from one arm to another: off a table, from a hand, back halfway | `RpBringing` | `ArmTransfer` |
 | Held to the lips, carried level, a hand's own small movements | `PropMotion`, `PropLife` | `ArmGuide.Land`, `Travel`, `Follow`, `AboutShoulder`, `TurnHand` |
+| Which of the ways to put something down the hand has it easiest | `RpEasiest` | `ArmGuide.Easiest` |
 | Turned round what's held so that the wrist is easier | `RpRollFor`, `RpCarry` | `ArmGuide.EaseTurn`, `RefitTurn` |
 | A jump of the hand, the thing or the fingers closed smoothly | `RpEven.cs` | `JumpEase`, `TurnEase`, `HandShapeEase`, `MotionMath.SoftLimit` |
 | The elbow swinging after | `RpElbowOut` | `PoleSpring` |
 | The arm of a scene: a throw, a lift, a fan, a bag swung | `ArmSample`; `SceneArm` (`RpGym.cs`) says how a throw is timed | `ArmSample.Between`, `Through`, `To` |
 
-- **What stays here is what a scene wants:** where a thing goes, how level, which hold, how long it takes, how quick a jump may be closed. A new prop needs no new APE.
+- **What stays here is what a scene wants:** where a thing goes, how level, which hold, how long it takes, how quick a jump may be closed. A new prop needs no new APE. So does `PickFeed`: how somebody is fed is chosen by their face, a burning end and the arm together, a few ways a frame; only what the arm costs is asked of APE (`ArmGuide.Hold`).
 - **What's at the lips** is said by `PropAtLips`, how far the rim, the straw or the filter is off them. APE asks it for each arm it tries.
 - **A hold that isn't worked out yet is waited for** (`Grips.Next`): the hand goes on with the one it has. Only a hand with none at all has it worked out in the frame.
 - **Stirring, pouring and ash tapped off hang on a hair.** A millionth of an arm's length more or less, and the old build too takes another way there for up to a second, by centimetres. Both ends are the same. Compare those with such a run beside them before you call it a fault.
