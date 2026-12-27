@@ -294,12 +294,17 @@ internal struct JoinedHands {
 /// <summary>One slap from the click to the arm coming home.</summary>
 internal struct SlapRun {
     internal bool SlapHit { get; private set; }
-    internal float SlapT;                 // (how far into the slap: from the click to the hit)
-    internal SlapSwing? Swing;            // (how the arm goes: SlapSwing.cs)
+    internal SlapSwing? Swing { get; private set; }
     internal Action? SlapImpact;          // (the slap itself - the part's jolt, the ring - when the hand gets there)
     internal int SlapId;                  // (a slap by hand: which one - sent to pairs, who play it too; 0: not a slap)
     internal bool SlapGroup;              // (one of a group slap's two hands)
     internal nint Slapper;                // (a pair's slap: whose hand it is - its side of the penis is theirs)
+
+    internal readonly float UntilHit => Swing?.UntilHit ?? SlapSwing.NormalTakes;
+
+    // Both hands in a group swing to the first hand's number.
+    internal SlapSwing StartSwing(int zone, int side, SlapSwing? previous = null) =>
+        Swing = SlapSwing.For(ZoneDef.All[zone].Kind, SlapGroup ? SlapId - side : SlapId, previous);
 
     internal void Land() => SlapHit = true;
 }

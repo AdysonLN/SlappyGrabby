@@ -24,32 +24,42 @@ internal sealed class SlapSwing {
     internal static float NormalTakes => SlapNormal.Takes;
 
     /// <summary>Which one it is: by where it lands - so pairs have the same without being told.</summary>
-    internal static SlapKind SlapKindFor(ZoneKind zone) => zone is ZoneKind.Penis or ZoneKind.Balls ? SlapLight : SlapNormal;
+    private static SlapKind SlapKindFor(ZoneKind zone) => zone is ZoneKind.Penis or ZoneKind.Balls ? SlapLight : SlapNormal;
 
     private const float D = MathF.PI / 180;
-    public SlapKind Kind;
-    public float After;                                    // (since the hit)
+    private readonly SlapKind kind;
+    private float elapsed, after;   // (from the click to the hit, then since the hit)
     private bool known;
     private float upper, elbow, wrist, way, free, room, round;
     // (as the arm was last drawn, against the chest: another slap before it's home sets off from there)
-    public Dictionary<int, (Vector3 At, Quaternion Turn, hkQsTransformf Was)>? From, Posed;
-    public int PosedFrame = -100;
-    public float Turned { get; private set; }              // (the body with it, as last drawn: radians)
+    private readonly Dictionary<int, (Vector3 At, Quaternion Turn, hkQsTransformf Was)>? from;
+    private Dictionary<int, (Vector3 At, Quaternion Turn, hkQsTransformf Was)>? posed;
+    private int posedFrame = -100;
+    internal float Turned { get; private set; }              // (the body with it, as last drawn: radians)
     private float turnMost = float.MaxValue;
 
+    private SlapSwing(SlapKind kind, SlapSwing? previous) {
+        this.kind = kind;
+        from = previous?.posed;
+    }
+
+    internal bool CanContinue => posed != null && renderFrame - posedFrame <= 3;
+    internal float UntilHit => kind.Takes - elapsed;
+
     /// <summary>Never twice the same: by the slap's own number, so a pair sees the same one.</summary>
-    public static SlapSwing For(SlapKind kind, int id, bool again) {
+    internal static SlapSwing For(ZoneKind zone, int id, SlapSwing? previous) {
         static float Own(int id, int n) { var h = (uint)id * 2654435761u ^ (uint)n * 2246822519u; h ^= h >> 15; h *= 3266489917u; h ^= h >> 13; return (h & 0xFFFF) / 32767.5f - 1; }
+        var kind = SlapKindFor(zone);
         var slower = 1 + .08f * Own(id, 2);
-        var takes = again ? kind.Speed < 4 ? SlapAgainLight : SlapAgainNormal : kind.Takes;
-        return new SlapSwing { Kind = kind with { Speed = kind.Speed * (1 + .08f * Own(id, 1)), Takes = takes * slower, Round = kind.Round + 4 * Own(id, 3) } };
+        var takes = previous == null ? kind.Takes : kind.Speed < 4 ? SlapAgainLight : SlapAgainNormal;
+        return new SlapSwing(kind with { Speed = kind.Speed * (1 + .08f * Own(id, 1)), Takes = takes * slower, Round = kind.Round + 4 * Own(id, 3) }, previous);
     }
 
     /// <summary>(Once, from the first arm that's posed for it.)</summary>
-    public void Learn(in SlapArm hit, Vector3 out_) {
+    internal void Learn(in SlapArm hit, Vector3 out_) {
         if(known) return;
         known = true;
-        var v = Kind.Speed;
+        var v = kind.Speed;
         var o = SafeNormal(out_, -Vector3.UnitZ);
         var r = hit.PalmAt - hit.Shoulder;
         var lever = Vector3.Cross(r, o).Length();
@@ -69,40 +79,50 @@ internal sealed class SlapSwing {
         free = MathF.Max(.02f, 62 * D - MathF.Max(0, MathF.Asin(Math.Clamp(Vector3.Dot(w, hit.Palm), -1, 1))));
         var side = Vector3.Cross(o, r);
         var much = side.Length();
-        round = Kind.Round * D * Math.Clamp(side.X / MathF.Max(much, .05f), -1, 1) * Math.Clamp(much / .2f, 0, 1);
+        round = kind.Round * D * Math.Clamp(side.X / MathF.Max(much, .05f), -1, 1) * Math.Clamp(much / .2f, 0, 1);
     }
 
     /// <summary>So long before the hit (seconds): each joint back from there, radians.</summary>
-    public (float Wrist, float Elbow, float Upper, float Round, float Body) Before(float t) {
-        t = MathF.Max(0, t);
-        var s = MathF.Min(t / Kind.Strike, 1);
-        var up = upper * Kind.Strike * (s - .325f * s * s - .1167f * s * s * s);
-        var bend = elbow * Kind.Strike * (1 - MathF.Pow(1 - s, 5)) / 5;
+    internal (float Wrist, float Elbow, float Upper, float Round, float Body) Before() {
+        var t = MathF.Max(0, UntilHit);
+        var s = MathF.Min(t / kind.Strike, 1);
+        var up = upper * kind.Strike * (s - .325f * s * s - .1167f * s * s * s);
+        var bend = elbow * kind.Strike * (1 - MathF.Pow(1 - s, 5)) / 5;
         if(bend < 0) bend = -MathF.Min(-bend, MathF.Max(0, room - 8 * D));
         var back = wrist * t * MathF.Exp(-(t / .064f) * (t / .064f));
         back = way * free * MathF.Tanh(MathF.Abs(back) / free);
-        return (back, bend, up, round * 1.25f * (1 - MathF.Exp(-(t / .08f) * (t / .08f))), Kind.Turn * D * SmoothStep(Math.Clamp(t / .20f, 0, 1)));
+        return (back, bend, up, round * 1.25f * (1 - MathF.Exp(-(t / .08f) * (t / .08f))), kind.Turn * D * SmoothStep(Math.Clamp(t / .20f, 0, 1)));
     }
 
     /// <summary>How far the body goes with it this frame, of the <paramref name="by"/> it would with that hand alone. The other hand there too: no
     /// further than it is by then, and back as the swing takes it - gone by the hit, never at once. Nor does it begin once that hand's gone again.</summary>
-    public float Turn(float by, bool alone) {
+    internal float Turn(float by, bool alone) {
         if(!alone) turnMost = MathF.Min(turnMost, Turned);
         return Turned = MathF.Min(by, turnMost);
     }
 
     /// <summary>So long after it: the wrist kicked back, the hand off the skin (metres).</summary>
-    public (float Wrist, float Off) Since(float t) {
-        var z = MathF.Max(0, t - Kind.Stays * .5f);
-        var kick = Kind.Kick * D * (z / .035f) * MathF.Exp(1 - z / .035f);
-        return (way * free * MathF.Tanh(kick / free), .012f * Kind.Speed * (1 - MathF.Exp(-MathF.Max(0, t - Kind.Stays) / .05f)));
+    internal (float Wrist, float Off) Since() {
+        var z = MathF.Max(0, after - kind.Stays * .5f);
+        var kick = kind.Kick * D * (z / .035f) * MathF.Exp(1 - z / .035f);
+        return (way * free * MathF.Tanh(kick / free), .012f * kind.Speed * (1 - MathF.Exp(-MathF.Max(0, after - kind.Stays) / .05f)));
     }
 
-    public float WeightBefore(float since) => SmoothStep(Math.Clamp(since / (Kind.Takes - .07f), 0, 1));
-    /// <summary>(On its way home: eased where it's used, as any hand let go of.)</summary>
-    public float WeightAfter => 1 - Math.Clamp((After - Kind.Stays) / Kind.Back, 0, 1);
+    internal (float Weight, bool Lands) Step(float dt, bool hit) {
+        if(hit) {
+            // (on its way home: eased where it's used, as any hand let go of)
+            after += dt;
+            return (1 - Math.Clamp((after - kind.Stays) / kind.Back, 0, 1), false);
+        }
+        elapsed += dt;
+        if(elapsed < kind.Takes) return (SmoothStep(Math.Clamp(elapsed / (kind.Takes - .07f), 0, 1)), false);
+        // Draw the hit exactly once even when the frame went past it.
+        (elapsed, after) = (kind.Takes, 0);
+        return (1, true);
+    }
+
     /// <summary>The fingers: loose and a little bent, straight on the hit, bent the other way for a moment, loose again (degrees).</summary>
-    public float Fingers(bool hit, float t) => !hit ? 20 * SmoothStep(Math.Clamp(t / .09f, 0, 1)) : t < .04f ? -7 * MathF.Sin(MathF.PI * t / .04f) : 14 * SmoothStep(Math.Clamp((t - .04f) / .2f, 0, 1));
+    internal float Fingers(bool hit) => !hit ? 20 * SmoothStep(Math.Clamp(UntilHit / .09f, 0, 1)) : after < .04f ? -7 * MathF.Sin(MathF.PI * after / .04f) : 14 * SmoothStep(Math.Clamp((after - .04f) / .2f, 0, 1));
 
     internal static Vector3 SlapHinge(Vector3 upper, Vector3 fore, Vector3 out_) {
         var hinge = Vector3.Cross(upper, fore);
@@ -113,17 +133,17 @@ internal sealed class SlapSwing {
     internal unsafe void SlapNote(Body body, hkaPose* pose, int[] tree) {
         if(!Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chest, out var turn)) return;
         var back = Quaternion.Inverse(turn);
-        var posed = Posed ??= new();
+        posed ??= new();
         foreach(var index in tree) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone != null) posed[index] = (Vector3.Transform(ToVector(bone->Translation) - chest, back), Quaternion.Normalize(back * TurnOf(*bone)), *bone);
         }
-        PosedFrame = renderFrame;
+        posedFrame = renderFrame;
     }
 
     /// <summary>...and as it would be on the chest as that is now.</summary>
     internal unsafe Dictionary<int, hkQsTransformf>? SlapFrom(Body body, hkaPose* pose) {
-        if(From is not { } from || !Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chest, out var turn)) return null;
+        if(from == null || !Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chest, out var turn)) return null;
         var there = new Dictionary<int, hkQsTransformf>(from.Count);
         foreach(var (index, (at, way, was)) in from) {
             var bone = was;
@@ -141,28 +161,21 @@ internal sealed unsafe partial class HandPoser {
 
     /// <summary>A slap's time on. True: this frame's the hit - drawn just there, whatever the frame rate.</summary>
     internal static bool SlapStep(HandHold hold, float dt) {
-        var swing = hold.Strike.Swing ??= SlapSwing.For(SlapSwing.SlapKindFor(ZoneDef.All[hold.Zone].Kind), hold.Strike.SlapGroup ? hold.Strike.SlapId - hold.Side : hold.Strike.SlapId, false);
-        if(hold.Strike.SlapHit) {
-            swing.After += dt;
-            hold.Weight = swing.WeightAfter;
-            return false;
-        }
-        hold.Strike.SlapT += dt;
-        if(hold.Strike.SlapT < swing.Kind.Takes) { hold.Weight = swing.WeightBefore(hold.Strike.SlapT); return false; }
-        (hold.Strike.SlapT, hold.Weight, swing.After) = (swing.Kind.Takes, 1, 0);
-        hold.LetGo(HandRelease.SlapLanded);
-        return true;
+        var swing = hold.Strike.Swing ?? hold.Strike.StartSwing(hold.Zone, hold.Side);
+        var (weight, lands) = swing.Step(dt, hold.Strike.SlapHit);
+        hold.Weight = weight;
+        if(lands) hold.LetGo(HandRelease.SlapLanded);
+        return lands;
     }
 
     /// <summary>A new slap with that hand, its last one hardly over: on from where the arm is.</summary>
     internal static void SlapAfter(HandHold hold, HandHold? before) {
-        if(before is not { Slap: true, Strike.Swing: { Posed: { } posed } last } || renderFrame - last.PosedFrame > 3 || before.Weight < .05f) return;
-        hold.Strike.Swing = SlapSwing.For(SlapSwing.SlapKindFor(ZoneDef.All[hold.Zone].Kind), hold.Strike.SlapGroup ? hold.Strike.SlapId - hold.Side : hold.Strike.SlapId, true);
-        hold.Strike.Swing.From = posed;
+        if(before is not { Slap: true, Strike.Swing: { CanContinue: true } last } || before.Weight < .05f) return;
+        hold.Strike.StartSwing(hold.Zone, hold.Side, last);
     }
 
     /// <summary>(The arm posed on the spot) each joint swung back from there. Returns how far the body's turned away with it.</summary>
-    private float SwingSlap(Body body, hkaPose* pose, int side, HandHold hold, SlapSwing swing, Vector3 outward, Quaternion heading, float scale, HashSet<int> touched) {
+    private float SwingSlap(Body body, hkaPose* pose, int side, SlapSwing swing, bool hit, Vector3 outward, Quaternion heading, HashSet<int> touched) {
         var s = SideName[side];
         int upper = BoneIndex(body, pose, $"j_ude_a_{s}"), fore = BoneIndex(body, pose, $"j_ude_b_{s}"), hand = BoneIndex(body, pose, $"j_te_{s}");
         if(!Read(pose, upper, out var shoulder, out _) || !Read(pose, fore, out var elbow, out _) || !Read(pose, hand, out var wrist, out _) ||
@@ -181,15 +194,15 @@ internal sealed unsafe partial class HandPoser {
         var axis = SafeNormal(Vector3.Cross(palmAt - shoulder, outward), Vector3.UnitX);
         var thumb = SafeNormal(Vector3.Cross(fingers, palm), Vector3.UnitX);
         void Turn(int root, Vector3 at, Vector3 about, float by) { if(MathF.Abs(by) > 1e-5f && float.IsFinite(by)) RotateSubtree(body, pose, root, at, Quaternion.CreateFromAxisAngle(about, by), touched); }
-        var bend = swing.Fingers(hold.Strike.SlapHit, hold.Strike.SlapHit ? swing.After : swing.Kind.Takes - hold.Strike.SlapT);
+        var bend = swing.Fingers(hit);
         foreach(var finger in Fingers) Curl(body, pose, new[] { $"j_{finger}_a_{s}", $"j_{finger}_b_{s}", $"iv_{finger}_c_{s}" }, palm, bend, touched);
-        if(hold.Strike.SlapHit) {
-            var (kick, off) = swing.Since(swing.After);
+        if(hit) {
+            var (kick, off) = swing.Since();
             Turn(hand, wrist, thumb, kick);
             Turn(upper, shoulder, axis, off / MathF.Max(Vector3.Cross(axis, palmAt - shoulder).Length() * size, .12f));
             return 0;
         }
-        var turns = swing.Before(swing.Kind.Takes - hold.Strike.SlapT);
+        var turns = swing.Before();
         Turn(hand, wrist, thumb, turns.Wrist);
         Turn(fore, elbow, SlapSwing.SlapHinge(SafeNormal(elbow - shoulder, -Vector3.UnitY), SafeNormal(wrist - elbow, Vector3.UnitZ), outward), turns.Elbow);
         Turn(upper, shoulder, axis, turns.Upper);

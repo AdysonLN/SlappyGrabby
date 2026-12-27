@@ -709,7 +709,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         if(hold is { Slap: true, Strike.Swing: { } swinging }) {
             // (the arm's on the spot: each joint swung back from there, the body a little with it)
             var heading = Read(pose, BoneIndex(body, pose, "j_sebo_c"), out _, out var chestIs) ? Quaternion.Normalize(chestIs * Quaternion.Inverse(RestTurn(pose, BoneIndex(body, pose, "j_sebo_c")))) : Quaternion.Identity;
-            var away = SwingSlap(body, pose.Live, side, hold, swinging, -solve.PalmFace, heading, rootScale.Y, touched);
+            var away = SwingSlap(body, pose.Live, side, swinging, hold.Strike.SlapHit, -solve.PalmFace, heading, touched);
             var turns = set.SlapTurns == side;
             var turned = swinging.Turn(turns ? away * w : 0, turns && hands[1 - side] == null);
             if(turned > 1e-4f) {

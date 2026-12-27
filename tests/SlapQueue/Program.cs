@@ -247,15 +247,19 @@ internal static class Program {
         var of = Headless.Dll.GetType("GrabbySlappy.SlapSwing", true)!;
         var kind = Headless.Field(of, "SlapNormal")!.GetValue(null)!;
         var takes = (float)kind.GetType().GetProperty("Takes")!.GetValue(kind)!;
-        var swing = Activator.CreateInstance(of)!;
-        of.GetField("Kind")!.SetValue(swing, kind);
+        var swing = Activator.CreateInstance(of, Headless.Any, null, [kind, null], null)!;
+        var step = of.GetMethod("Step", Headless.Any)!;
+        var before = of.GetMethod("Before", Headless.Any)!;
+        var turn = of.GetMethod("Turn", Headless.Any)!;
         var all = new System.Collections.Generic.List<float> { 0 };
-        for(var t = 1 / 60f; ; t += 1 / 60f) {
-            var hit = t >= takes;
-            var before = of.GetMethod("Before")!.Invoke(swing, [takes - t])!;
-            var by = hit ? 0 : (float)before.GetType().GetField("Item5")!.GetValue(before)! * (float)of.GetMethod("WeightBefore")!.Invoke(swing, [t])!;
+        const float dt = 1 / 60f;
+        for(var t = dt; ; t += dt) {
+            var (weight, hit) = ((float, bool))step.Invoke(swing, [dt, false])!;
+            if(hit != (t >= takes)) throw new InvalidOperationException($"Unexpected slap timing at {t} s");
+            var (_, _, _, _, body) = ((float, float, float, float, float))before.Invoke(swing, null)!;
+            var by = hit ? 0 : body * weight;
             var alone = t < from || t >= to;
-            all.Add((dropped ? alone ? by : 0 : (float)of.GetMethod("Turn")!.Invoke(swing, [by, alone])!) * 180 / MathF.PI);
+            all.Add((dropped ? alone ? by : 0 : (float)turn.Invoke(swing, [by, alone])!) * 180 / MathF.PI);
             if(hit) return all.ToArray();
         }
     }
