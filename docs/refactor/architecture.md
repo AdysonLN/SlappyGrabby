@@ -2231,6 +2231,21 @@ Step 7.2b. Commits `7eadae92` to `1b410163`. Suites: `Contracts` (names, signatu
 - **A new gate** is a line in `Ipc` and a method on the owner. The owner knows nothing of JSON, names or versions, and what it does is what the windows do.
 - **A change is told by `IpcSettingsChanges.Touch`,** which is all that others know of the IPC.
 
+### 5.105 Picking on the skin, and landing on it
+
+Step 4.7, and the solvers' lane S4. Commits `4bbc07be` to `211bc1b6`. Suites: `SkinSurface` (APE's own checks, run from here too), `SkinKeeper`, `HandSet`, `HandDps`, `Skeleton`, `Replay`. Not tried in the game.
+
+| Class | File | What |
+|---|---|---|
+| `SkinPicker` (`skinPicker`) | `SkinPoints.cs`, `SkinSurfaceGame.cs` | What part of whom is under the mouse, on the points or on the surface |
+| `SkinLanding`, one for the real hands, one for the ghost | `SkinTrack.cs`, `SkinSurfaceGame.cs` | Where on the skin a hand comes down, slides to and how deep the palm sits |
+| `SkinPoints`, static | `SkinPoints.cs` | Where a skin's points are in this frame |
+| `SkinDots` (`skinDots`) | `SkinPoints.cs` | The debug drawing |
+
+- **The surface itself is APE's:** `Ape.Skin.SurfaceMesh` and what goes with it. The copies `SkinSurface.cs` and `HandWay.cs` are gone (992 and 142 lines). Something the surface can't do yet is added in APE.
+- **A palm's measured depth** is kept by skin and by the setting `FlipPalm`.
+- `tests/run.ps1` runs APE's offline checks beside ours, by the names `Ape.<group>`.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
