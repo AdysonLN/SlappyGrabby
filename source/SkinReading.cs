@@ -230,19 +230,22 @@ internal static unsafe partial class SkinLibrary {
         return files;
     }
 
-    private sealed class SkinJob(SkinDraw draw, Ape.Game.DrawSnapshot? snapshot, SkinCloud? skin, Ape.BodyReader reader, double copyMs) {
-        private enum Part { Paths, Outfit, Hands, Points }
+    private sealed class SkinJob(SkinDraw draw, Ape.Game.DrawSnapshot? snapshot, SkinCloud? skin, Ape.BodyReader reader, double copyMs,
+        SkinWorld<SkinCloud>.Ghost? ghost = null) {
+        private enum Part { Paths, Outfit, Points, Ghost, Bare }
         private Part part;
         private ModPaths.Step step;
         private SkinCloud? cloud = skin;
-        private readonly ModPaths paths = draw.Look.Copy?.Paths ?? new();
-        private Ape.OutfitInput? input = draw.Look.Copy?.Input;
+        private readonly ModPaths paths = ghost != null ? ModPaths.ForHands(ghost.Skin.Collection) : draw.Look.Copy?.Paths ?? new();
+        private Ape.OutfitInput? input = ghost?.Skin.Input ?? draw.Look.Copy?.Input;
         private WornLooks.Files revisions = null!;
         private Ape.OutfitAnswer answer;
         private bool unchanged;
         private Task? work;
         private ushort[] races = [];
         private string[] hands = [];
+        private SkinCloud.GhostMeshes? meshes;
+        private string? handNote;
 
         internal nint Actor => draw.Actor;
         internal bool For(WornLooks.Generation? look) => step != ModPaths.Step.Gone && look == draw.Look;
@@ -250,15 +253,31 @@ internal static unsafe partial class SkinLibrary {
 
         internal void Failed(string? why = null) {
             step = ModPaths.Step.Gone;
-            if(why != null && looks.Current(draw.Actor, draw.Look)) draw.Look.Failed(why);
+            if(why != null && ghost == null && looks.Current(draw.Actor, draw.Look)) draw.Look.Failed(why);
         }
 
         internal void Discard() {
-            if(cloud != null) skins.Finish(draw.Actor, cloud, false);
+            if(ghost != null) skins.FinishGhost(draw.Actor, ghost, null);
+            else if(cloud != null) skins.Finish(draw.Actor, cloud, false);
         }
 
-        private bool Wanted => cloud == null || skins.Pending(draw.Actor, cloud);
+        private bool Wanted => ghost != null ? skins.Pending(draw.Actor, ghost) : cloud == null || skins.Pending(draw.Actor, cloud);
         private ModPaths.Source? Current() => Wanted ? draw.Collection() : null;
+
+        internal void StartGhost() {
+            part = Part.Ghost;
+            work = Background.Run("skin's ghost", _ => {
+                var target = ghost!.Skin;
+                revisions = FilesOf(input!);
+                if(revisions.Revision != draw.Look.Version.Files) return;
+                meshes = WornGhost(target);
+                if(meshes.Hand[0].Length == 0 || meshes.Hand[1].Length == 0) {
+                    races = BaseHandRaces(target.Race, input!.RaceFile);
+                    hands = BaseHandModels(races);
+                }
+                unchanged = revisions.Still();
+            });
+        }
 
         internal void Resolve(ref bool asked) {
             if(step != ModPaths.Step.Later || work is { IsCompleted: false }) return;
@@ -273,21 +292,23 @@ internal static unsafe partial class SkinLibrary {
                 step = ModPaths.Step.Later;
                 part = Part.Outfit;
                 Start();
-            } else if(part == Part.Hands) {
-                if(cloud is not { } target || !paths.Still(Current())) { Failed(); return; }
+                return;
+            }
+            if(!work!.IsCompletedSuccessfully) { Failed(work.Exception?.GetBaseException().Message); return; }
+            if(!unchanged) { draw.Look.Invalidate(); Failed(); return; }
+            if(Current() is not { } current) { Failed(); return; }
+            if(!paths.Still(current)) { draw.Look.Invalidate(); Failed(); return; }
+            if(part == Part.Ghost && hands.Length != 0) {
                 var resolved = paths.Hands(hands, () => draw.Current() && Presence.Place(draw.Actor) == draw.Index,
                     ModPaths.ResolveFor(draw.Index), stopping);
                 if(resolved == null || !paths.Still(Current())) { Failed(); return; }
-                part = Part.Points;
-                work = Background.Run("skin", _ => {
+                part = Part.Bare;
+                work = Background.Run("bare hands", _ => {
                     var inPlace = paths.HandFiles(hands, resolved, ModPaths.ResolvePaths);
-                    Read(target, BaseHandFiles(races, hands, inPlace));
+                    handNote = LoadBaseGhostHands(ghost!.Skin, meshes!, reader, BaseHandFiles(races, hands, inPlace), revisions);
+                    unchanged = revisions.Still();
                 });
-            } else {
-                if(!work!.IsCompletedSuccessfully) { Failed(work.Exception?.GetBaseException().Message); return; }
-                if(!unchanged) { draw.Look.Invalidate(); Failed(); return; }
-                step = paths.Still(Current()) ? ModPaths.Step.Ready : ModPaths.Step.Gone;
-            }
+            } else step = ModPaths.Step.Ready;
         }
 
         // Only this frame can hand a result to the next reader, or put it back in use after a redraw.
@@ -296,6 +317,13 @@ internal static unsafe partial class SkinLibrary {
             if(step != ModPaths.Step.Gone && (Background.Stopping.IsCancellationRequested || !Wanted || !draw.Current())) Failed();
             if(step == ModPaths.Step.Later || work is { IsCompleted: false }) return false;
             if(step == ModPaths.Step.Gone) { Discard(); return true; }
+            if(ghost != null) {
+                skins.FinishGhost(draw.Actor, ghost, target => {
+                    if(handNote != null) target.Note += handNote;
+                    target.Ghosts = meshes!;
+                });
+                return true;
+            }
             if(cloud != null) return PublishSkin(cloud);
             draw.Look.Accept(revisions, answer.Version, new(input!, paths, answer));
             return true;
@@ -309,11 +337,8 @@ internal static unsafe partial class SkinLibrary {
                 back = skins.Back(draw.Actor, target, old => old.Outfit == target.Outfit && old.Collection == target.Collection);
                 if(back == null) {
                     step = ModPaths.Step.Later;
-                    if(hands.Length != 0) part = Part.Hands;
-                    else {
-                        part = Part.Points;
-                        work = Background.Run("skin", _ => Read(target, []));
-                    }
+                    part = Part.Points;
+                    work = Background.Run("skin", _ => Read(target));
                     return false;
                 }
             }
@@ -348,16 +373,12 @@ internal static unsafe partial class SkinLibrary {
                 target.ReadTimes = new(copyMs, 0, Stopwatch.GetElapsedTime(start).TotalMilliseconds, 0);
                 answer = Ape.OutfitAnswer.Ready(version, target.Outfit);
                 target.Signature = answer.Version.Content.ToString("x16");
-                if(target.IncludeGhostHand) {
-                    races = BaseHandRaces(target.Outfit.Race, paths.RaceFile);
-                    hands = BaseHandModels(races);
-                }
             }
             unchanged = revisions.Still();
         }
 
-        private void Read(SkinCloud cloud, BaseHandFile[] baseHands) {
-            LoadSkin(cloud, baseHands);
+        private void Read(SkinCloud cloud) {
+            LoadSkin(cloud);
             _ = cloud.RestUndo;
             cloud.Slots = new(cloud.BoneNames.Count);
             for(var i = 0; i < cloud.BoneNames.Count; i++) cloud.Slots[cloud.BoneNames[i]] = i;
@@ -367,12 +388,11 @@ internal static unsafe partial class SkinLibrary {
         }
     }
 
-    private static void LoadSkin(SkinCloud cloud, BaseHandFile[] baseHands) => new SkinBuilder(cloud, cloud.Outfit!).Read(baseHands);
+    private static void LoadSkin(SkinCloud cloud) => new SkinBuilder(cloud, cloud.Outfit!).Read();
 
     // Only the worker needs the candidates. The surface keeps their labels, even for points we don't keep.
     private sealed class SkinBuilder(SkinCloud cloud, Ape.Outfit outfit) {
         private readonly Dictionary<string, ZoneKind> parts = SkinBones();
-        private readonly Dictionary<string, int> handBones = new();
         private readonly int[] boneSlots = new int[outfit.Bones.Length];
         private readonly Dictionary<ZoneKind, Dictionary<string, List<SkinVertex>>> found = new();
         private readonly Dictionary<string, SkinCloud.LabelledMesh> meshes = new();
@@ -381,7 +401,7 @@ internal static unsafe partial class SkinLibrary {
         private readonly Dictionary<Ape.BoundSlot, List<HandPoint>>[] hands = [new(), new()];
         private readonly List<string> report = new(), kept = new();
 
-        public void Read(BaseHandFile[] baseHands) {
+        public void Read() {
             cloud.Race = outfit.Race;
             var bones = outfit.Bones.Span;
             for(var i = 0; i < bones.Length; i++) {
@@ -392,12 +412,6 @@ internal static unsafe partial class SkinLibrary {
                 if(parent >= 0) cloud.Parents[name] = bones[parent].Name;
             }
             Array.Fill(boneSlots, -1);
-            for(var side = 0; side < 2; side++) {
-                var sn = side == 0 ? "l" : "r";
-                handBones[$"j_te_{sn}"] = handBones[$"j_oya_a_{sn}"] = handBones[$"j_oya_b_{sn}"] = side;
-                foreach(var f in new[] { "hito", "naka", "kusu", "ko" })
-                    handBones[$"j_{f}_a_{sn}"] = handBones[$"j_{f}_b_{sn}"] = handBones[$"iv_{f}_c_{sn}"] = side;
-            }
 
             var seen = new HashSet<string>();
             foreach(var worn in outfit.Slots.Span) {
@@ -411,7 +425,6 @@ internal static unsafe partial class SkinLibrary {
             kept.Add($"belly bulging by {(cloud.BulgeBone ? BulgeBoneName : "the spine")} ({bulgeWhy})");
             Log.Event("skin", $"{kept[^1]}, Eve's shaft {cloud.EveShaft}");
             for(var side = 0; side < 2; side++) KeepHand(side);
-            if(baseHands.Length > 0) LoadBaseGhostHands(cloud, baseHands, handBones, kept);
             ChooseThighs();
             cloud.Meshes = [.. meshes.Values];
             cloud.PointBones = boneSlots;
@@ -448,23 +461,26 @@ internal static unsafe partial class SkinLibrary {
                 var material = source.Material;
                 drawn += mesh.Vertices.Length;
                 total += source.Positions.Length;
-                if(IsEyesOrMouth(material)) continue;
-                var number = meshNo++;
+                var mouth = IsEyesOrMouth(material);
+                var number = mouth ? -1 : meshNo++;
                 if(mesh.Drawn.Hidden || source.Slots == 0) continue;
+                var pieceMesh = new SkinMesh(mesh, model, worn.Input.Attributes);
+                if(!hiddenBody && Array.Exists(pieceMesh.Bones, IsDroolBone))
+                    CollectDroolMesh(cloud, pieceMesh, reshape, oldShape);
+                if(mouth) continue;
                 var group = $"{piece}#{number}";
                 groupNames[group] = $"{Path.GetFileName(file)} mesh {number}{(material.Length > 0 ? $" ({Path.GetFileName(material)})" : string.Empty)}";
                 if(material.Contains(EveShaftMaterial, StringComparison.OrdinalIgnoreCase)) eveMeshes.Add(group);
                 var labels = new SkinCloud.Label[mesh.Vertices.Length];
                 Array.Fill(labels, new SkinCloud.Label(SkinCloud.Label.Excluded, TouchArea.None));
-                var skin = new SkinCloud.LabelledMesh(worn.Slot, worn.Input.Attributes, mesh, StringComparer.OrdinalIgnoreCase.GetHashCode(group),
+                var skin = new SkinCloud.LabelledMesh(worn.Slot, pieceMesh, StringComparer.OrdinalIgnoreCase.GetHashCode(group),
                     IsSkinMaterial(material), IsHairMaterial(material), hiddenBody, labels);
                 meshes.Add(group, skin);
                 vertices += labels.Length;
                 var handModel = slot is "glv" or "top" or "body";
                 var palette = new FileBone[source.Palette.Length];
                 for(var b = 0; b < palette.Length; b++) {
-                    var index = source.Palette.Span[b];
-                    var name = index < model.AllBones.Length ? model.AllBones.Span[index] : string.Empty;
+                    var name = pieceMesh.Bones[b];
                     var hand = handModel && cloud.Rest.ContainsKey(name) ? handBones.GetValueOrDefault(name, -1) : -1;
                     palette[b] = new(name, parts.TryGetValue(name, out var zone) ? zone : null, hand,
                         skin.Hair && HeadBone(name), TorsoBones.Contains(name), TouchBone(name));
@@ -473,16 +489,15 @@ internal static unsafe partial class SkinLibrary {
                 for(var i = 0; i < labels.Length; i++) {
                     var vertex = mesh.Vertices.Span[i];
                     if(vertex.Count == 0) continue;
-                    var original = mesh.Drawn.OriginalVertices.Span[i];
-                    var weights = source.Weights.Span.Slice(original * source.Slots, source.Slots);
-                    var indices = source.Indices.Span.Slice(original * source.Slots, source.Slots);
+                    var raw = pieceMesh.Vertices[i];
+                    var weights = raw.Shares;
                     var influences = mesh.Influences.Span.Slice(vertex.FirstInfluence, vertex.Count);
-                    var (kind, partBone, top, side, onHead) = Classify(palette, indices, weights, hiddenBody);
+                    var (kind, partBone, top, side, onHead) = Classify(palette, raw.Indices, weights, hiddenBody);
                     if(side >= 0) {
                         // Keep the whole hand on the surface. Nails mustn't stop a finger short of the skin.
                         labels[i] = new(SurfaceSource.NoKind, TouchArea.None);
                         if(nails) continue;
-                        var hp = Hand(top, vertex.Rest, influences, weights, reshape);
+                        var hp = Hand(cloud, top, vertex.Rest, influences, weights, reshape);
                         if(PastFingertip(cloud, hp)) continue;
                         if(!hands[side].TryGetValue(worn, out var list)) hands[side][worn] = list = new();
                         list.Add(hp);
@@ -494,9 +509,9 @@ internal static unsafe partial class SkinLibrary {
                         labels[i] = new(SurfaceSource.NoKind, TouchArea.None);
                         continue;
                     }
-                    var facing = vertex.Normal.LengthSquared() > 1e-8f ? vertex.Normal : source.Normals.Span[original];
+                    var facing = vertex.Normal.LengthSquared() > 1e-8f ? vertex.Normal : raw.Normal;
                     var area = kind is ZoneKind.Body or ZoneKind.Skin ? AreaOf(top, facing, skin.Hair) : TouchArea.None;
-                    var point = Point(vertex, influences, weights, source.Positions.Span[original], oldShape);
+                    var point = Point(vertex, influences, weights, raw.Position, oldShape);
                     point.Kind = kind.Value;
                     point.PartBone = partBone;
                     point.Area = area;
@@ -575,11 +590,11 @@ internal static unsafe partial class SkinLibrary {
                 OldRest = old != vertex.Rest ? old : null };
         }
 
-        private HandPoint Hand(string top, Vector3 rest, ReadOnlySpan<Ape.BoundInfluence> influences, ReadOnlySpan<byte> raw, bool reshaped) {
+        internal static HandPoint Hand(SkinCloud cloud, string top, Vector3 rest, ReadOnlySpan<Ape.BoundInfluence> influences, ReadOnlySpan<byte> raw, bool reshaped) {
             var bones = new List<string>();
             var weights = new List<float>();
             foreach(var influence in influences) {
-                var bone = outfit.Bones.Span[influence.Bone].Name;
+                var bone = cloud.Outfit!.Bones.Span[influence.Bone].Name;
                 var w = raw[influence.Slot] / 255f;
                 var at = bones.IndexOf(bone);
                 if(at >= 0) weights[at] += w;
@@ -603,6 +618,8 @@ internal static unsafe partial class SkinLibrary {
 
         private void KeepHand(int side) {
             if(hands[side].Count == 0) return;
+            foreach(var (worn, points) in hands[side])
+                if(CompleteHand(points, side)) cloud.HandCounts[side][worn.Slot] = points.Count;
             var (best, chosen) = hands[side].MaxBy(entry => entry.Value.Count);
             var file = Path.GetFileName(best.Input.File);
             var fingers = new HashSet<string>();
@@ -828,34 +845,89 @@ internal static unsafe partial class SkinLibrary {
         return name.Contains("nail") || name.Contains("tsume") || name.Contains("claw");
     }
 
-    /// <summary>A hand skin point, blended over every bone it's weighted to (reshaped for the race first).</summary>
-    internal static HandPoint? HandPointOf(SkinCloud cloud, string[] meshBones, MdlReader.Slots slots, MdlReader.SlotWeights weights, int n, string top, Vector3 p,
-        Func<string, RaceDeformer.Affine>? reshape) {
-        var bones = new List<string>();
-        var ws = new List<float>();
-        for(var k = 0; k < n; k++) {
-            if(weights[k] <= 0 || slots[k] >= meshBones.Length) continue;
-            var bone = meshBones[slots[k]];
-            if(!cloud.Rest.ContainsKey(bone)) continue;
-            var at = bones.IndexOf(bone);
-            if(at >= 0) { ws[at] += weights[k]; continue; }
-            bones.Add(bone);
-            ws.Add(weights[k]);
+    // Ghosts and the face select by the file's weights, including bones missing from this skeleton.
+    // Their points follow the same surviving bones and race steps as the skin.
+    internal sealed class SkinMesh {
+        internal Ape.BoundMesh Bound { get; }
+        internal string[] Bones { get; }
+        internal ReadOnlyMemory<int> Triangles { get; }
+        internal DrawnVertices Vertices { get; }
+
+        internal SkinMesh(Ape.BoundMesh mesh, Ape.DecodedModel model, uint attributes, bool bare = false) {
+            Bound = mesh;
+            Vertices = new(mesh);
+            Bones = new string[mesh.Source.Palette.Length];
+            for(var b = 0; b < Bones.Length; b++) {
+                var index = mesh.Source.Palette.Span[b];
+                Bones[b] = index < model.AllBones.Length ? model.AllBones.Span[index] : string.Empty;
+            }
+            Triangles = bare ? BareTriangles(mesh) : ShownTriangles(mesh, attributes);
         }
-        if(bones.Count == 0) return null;
-        var total = 0f;
-        foreach(var w in ws) total += w;
+
+        // A cut part can end in one or two corners. Don't borrow the start of the next part.
+        private static ReadOnlyMemory<int> ShownTriangles(Ape.BoundMesh mesh, uint attributes) {
+            var drawn = mesh.Drawn.Corners;
+            int[]? whole = null;
+            int read = 0, kept = 0;
+            foreach(var part in mesh.Source.Parts.Span) {
+                if((part.Attributes & ~attributes) != 0) continue;
+                var count = part.Count - part.Count % 3;
+                if(whole == null && count != part.Count) {
+                    whole = new int[drawn.Length];
+                    drawn.Span[..read].CopyTo(whole);
+                }
+                if(whole != null) drawn.Span.Slice(read, count).CopyTo(whole.AsSpan(kept));
+                read += part.Count;
+                kept += count;
+            }
+            return whole == null ? drawn : whole.AsMemory(0, kept);
+        }
+
+        // A base glove has no drawn mask. Keep the file's triangle order even if its parts overlap.
+        private static ReadOnlyMemory<int> BareTriangles(Ape.BoundMesh mesh) {
+            var raw = mesh.Source.View().Corners;
+            var original = mesh.Drawn.OriginalVertices.Span;
+            if(original.Length == mesh.Source.Positions.Length) return raw;
+            var index = new int[mesh.Source.Positions.Length];
+            Array.Fill(index, -1);
+            for(var i = 0; i < original.Length; i++) index[original[i]] = i;
+            var mapped = raw.ToArray();
+            for(var i = 0; i < mapped.Length; i++) if(mapped[i] >= 0) mapped[i] = index[mapped[i]];
+            return mapped;
+        }
+
+        internal readonly struct DrawnVertices(Ape.BoundMesh mesh) {
+            internal int Count => mesh.Vertices.Length;
+            internal FileVertex this[int index] => new(mesh.Source, mesh.Drawn.OriginalVertices.Span[index]);
+        }
+
+        internal readonly struct FileVertex(Ape.DecodedMesh source, int index) {
+            internal Vector3 Position => source.Positions.Span[index];
+            internal Vector3 Normal => source.Normals.Span[index];
+            internal ReadOnlySpan<byte> Indices => source.Indices.Span.Slice(index * source.Slots, source.Slots);
+            internal ReadOnlySpan<byte> Shares => source.Weights.Span.Slice(index * source.Slots, source.Slots);
+            internal FileWeights Weights => new(source.Weights.Slice(index * source.Slots, source.Slots));
+        }
+
+        internal readonly struct FileWeights(ReadOnlyMemory<byte> weights) {
+            internal int Length => weights.Length;
+            internal float this[int k] => weights.Span[k] / 255f;
+        }
+    }
+
+    internal static HandPoint? HandPointOf(SkinCloud cloud, SkinMesh mesh, int index, string top, bool reshaped) {
+        var vertex = mesh.Bound.Vertices.Span[index];
+        if(vertex.Count == 0) return null;
+        var influences = mesh.Bound.Influences.Span.Slice(vertex.FirstInfluence, vertex.Count);
+        return SkinBuilder.Hand(cloud, top, vertex.Rest, influences, mesh.Vertices[index].Shares, reshaped);
+    }
+
+    // A lip or tongue spot was saved after combining repeated weights on the same bone.
+    internal static Vector3 SavedRest(HandPoint point, Vector3 original, Func<string, RaceDeformer.Affine>? oldShape) {
         var pos = Vector3.Zero;
-        for(var k = 0; k < bones.Count; k++) {
-            ws[k] /= total;
-            pos += (reshape != null ? reshape(bones[k]).Apply(p) : p) * ws[k];
-        }
-        var locals = new Vector3[bones.Count];
-        for(var k = 0; k < bones.Count; k++) {
-            var rest = cloud.Rest[bones[k]];
-            locals[k] = Vector3.Transform(pos - rest.At, Quaternion.Inverse(rest.Turn));
-        }
-        return new HandPoint { Top = top, Bones = bones.ToArray(), Locals = locals, Weights = ws.ToArray(), Rest = pos };
+        for(var k = 0; k < point.Bones.Length; k++)
+            pos += (oldShape == null ? original : oldShape(point.Bones[k]).Apply(original)) * point.Weights[k];
+        return pos;
     }
 
     /// <summary>A point past the end of the finger (a long nail sticking out, even in the skin's own material).</summary>

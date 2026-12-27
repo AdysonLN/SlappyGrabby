@@ -149,24 +149,12 @@ internal static unsafe partial class SkinLibrary {
         return best;
     }
 
-    // Corners index the drawn view. An incomplete triangle at a part's end can't borrow the next part's corners.
-    private static void AddFaces(SurfaceSource source, SkinCloud.LabelledMesh skin, int[] index) {
-        void Add(ReadOnlySpan<int> corners) {
-            for(var t = 0; t + 2 < corners.Length; t += 3) {
-                int a = corners[t], b = corners[t + 1], c = corners[t + 2];
-                if((uint)a >= (uint)index.Length || (uint)b >= (uint)index.Length || (uint)c >= (uint)index.Length) continue;
-                if(index[a] < 0 || index[b] < 0 || index[c] < 0) continue;
-                source.AddTri(index[a], index[b], index[c]);
-            }
-        }
-
-        var drawn = skin.Mesh.Drawn.Corners.Span;
-        var parts = skin.Mesh.Source.Parts.Span;
-        if(parts.IsEmpty) { Add(drawn); return; }
-        foreach(var part in parts) {
-            if((part.Attributes & ~skin.Attributes) != 0) continue;
-            Add(drawn[..part.Count]);
-            drawn = drawn[part.Count..];
+    private static void AddFaces(SurfaceSource source, ReadOnlySpan<int> corners, int[] index) {
+        for(var t = 0; t + 2 < corners.Length; t += 3) {
+            int a = corners[t], b = corners[t + 1], c = corners[t + 2];
+            if((uint)a >= (uint)index.Length || (uint)b >= (uint)index.Length || (uint)c >= (uint)index.Length) continue;
+            if(index[a] < 0 || index[b] < 0 || index[c] < 0) continue;
+            source.AddTri(index[a], index[b], index[c]);
         }
     }
 
@@ -186,7 +174,7 @@ internal static unsafe partial class SkinLibrary {
             var unposed = 0;
             foreach(var skin in cloud.Meshes) {
                 if(skin.HiddenBody) continue;
-                var bound = skin.Mesh;
+                var bound = skin.Mesh.Bound;
                 var index = new int[skin.Labels.Length];
                 Array.Fill(index, -1);
                 for(var i = 0; i < index.Length; i++) {
@@ -195,7 +183,7 @@ internal static unsafe partial class SkinLibrary {
                     if(skin.Hair) hairModels.Add(skin.Model);
                     var v = bound.Vertices.Span[i];
                     var influences = bound.Influences.Span.Slice(v.FirstInfluence, v.Count);
-                    var first = bound.Drawn.OriginalVertices.Span[i] * bound.Source.Slots;
+                    var raw = skin.Mesh.Vertices[i].Weights;
                     // Every point candidate numbered all its bones. A surface-only finger missing even one
                     // would stand straight out from the hand instead of bending, so leave it out whole.
                     int slots = 0, main = 0;
@@ -204,7 +192,7 @@ internal static unsafe partial class SkinLibrary {
                         var slot = cloud.PointBones[influence.Bone];
                         if(slot < 0) break;
                         bones[slots] = (ushort)slot;
-                        shares[slots] = bound.Source.Weights.Span[first + influence.Slot] / 255f;
+                        shares[slots] = raw[influence.Slot];
                         total += shares[slots];
                         if(shares[slots] > shares[main]) main = slots;
                         slots++;
@@ -218,7 +206,7 @@ internal static unsafe partial class SkinLibrary {
                         (byte)label.Area, armSide[bones[main]], skin.OwnSkin, skin.Model, -1);
                     normals.Add(v.Normal);
                 }
-                AddFaces(source, skin, index);
+                AddFaces(source, skin.Mesh.Triangles.Span, index);
             }
             var small = source.Decimate(SurfaceCell, out var taken, model => hairModels.Contains(model) ? SurfaceHairCell : SurfaceCell);
             for(var i = 0; i < small.Rest.Count; i++)

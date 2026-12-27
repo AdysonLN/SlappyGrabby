@@ -31,7 +31,7 @@ internal static unsafe partial class SkinLibrary {
     private static readonly SkinKeeper<SkinCloud> skins = new(new() {
         Now = () => Environment.TickCount64, Ident = IdentAt, Number = Presence.Number, Worn = Worn, Near = who => Presence.Has(who) && !FarAway(who, SkinKeptWithin),
         There = who => Presence.Has(who), First = who => heldBy(who) || who == YourBody(),
-        Read = BeginReading, Changed = SayWornChanged, Dropped = SayDropped,
+        Read = BeginReading, Upgrade = BeginGhost, Changed = SayWornChanged, Dropped = SayDropped,
     });
     private static readonly WornLooks looks = new(who => ObjectAt(who) == null ? 0 : SkinCapture.DrawSignature(who), () => Environment.TickCount64, Presence.Number);
     internal static int skinReads;   // (every reading of anyone's skin, counted - SkinCloud.Read)
@@ -215,6 +215,22 @@ internal static unsafe partial class SkinLibrary {
     /// <summary>A character's skin is wanted: read once, and again when what's worn has changed.</summary>
     internal static void RequestSkin(nint actor, bool ghostHand = false) =>
         looks.Ask(actor, ghostHand ? WornLooks.Need.Skin | WornLooks.Need.Ghost : WornLooks.Need.Skin);
+
+    private static void BeginGhost(nint actor, SkinWorld<SkinCloud>.Ghost ghost) {
+        try {
+            var cloud = ghost.Skin;
+            if(cloud.Outfit == null) { skins.FinishGhost(actor, ghost, static _ => { }); return; }
+            var obj = ObjectAt(actor);
+            if(obj != null && cloud.Draw is { } look && looks.Current(actor, look)) {
+                var draw = new SkinDraw(actor, ghost.Number, obj->ObjectIndex, (nint)obj->DrawObject, look);
+                var job = new SkinJob(draw, null, cloud, SkinCapture.Reader, 0, ghost);
+                job.StartGhost();
+                skinJobs.Add(job);
+                return;
+            }
+        } catch(Exception ex) { Log.Warning(ex, "[skin] couldn't start the ghost"); }
+        skins.FinishGhost(actor, ghost, null);
+    }
 
     /// <summary>Copy the draw here. Its partials and models are bound together on the worker.</summary>
     private static unsafe void BeginReading(nint actor, SkinCloud cloud) {

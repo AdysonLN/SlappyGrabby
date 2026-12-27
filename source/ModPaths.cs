@@ -22,6 +22,7 @@ internal sealed partial class ModPaths {
 
     private Source source;
     internal Source CollectionOfDraw => source;
+    internal static ModPaths ForHands(Source collection) => new() { source = collection };
     private bool tried;
     private Dictionary<string, HashSet<string>>? listed;
     private readonly Dictionary<string, List<string>> models = new(StringComparer.OrdinalIgnoreCase);

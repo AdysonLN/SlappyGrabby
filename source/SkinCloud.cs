@@ -60,7 +60,7 @@ internal sealed partial class SkinCloud : KeptSkin {
     internal readonly record struct Label(byte Kind, TouchArea Area) {
         internal const byte Excluded = 254;
     }
-    internal sealed record LabelledMesh(int Slot, uint Attributes, Ape.BoundMesh Mesh, int Model, bool OwnSkin, bool Hair, bool HiddenBody, Label[] Labels);
+    internal sealed record LabelledMesh(int Slot, SkinMesh Mesh, int Model, bool OwnSkin, bool Hair, bool HiddenBody, Label[] Labels);
     internal LabelledMesh[] Meshes = [];
     internal int[] PointBones = [];   // outfit bone to BoneNames, -1 if no point candidate used it
 
@@ -104,9 +104,17 @@ internal sealed partial class SkinCloud : KeptSkin {
     public string RaceFrom = string.Empty;
     // the character's own hands: each hand / finger skin point in its bone's own space (rest pose), by side
     public readonly List<HandPoint>[] Hand = { new(), new() };
-    public readonly GhostHandMesh[][] GhostHand = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };
-    public readonly GhostHandMesh[][] GhostElbow = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };   // (ElbowHandle.cs)
-    public readonly GhostHandMesh[][] GhostFoot = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() }, GhostKnee = { Array.Empty<GhostHandMesh>(), Array.Empty<GhostHandMesh>() };   // (LegHandle.cs)
+    // Full hands before thinning, for choosing a glove when a preview is asked for later.
+    internal readonly Dictionary<int, int>[] HandCounts = [new(), new()];
+    internal sealed class GhostMeshes {
+        internal readonly GhostHandMesh[][] Hand = [[], []], Elbow = [[], []], Foot = [[], []], Knee = [[], []];
+    }
+    private static readonly GhostMeshes noGhost = new();
+    internal volatile GhostMeshes Ghosts = noGhost;
+    internal GhostHandMesh[][] GhostHand => Ghosts.Hand;
+    internal GhostHandMesh[][] GhostElbow => Ghosts.Elbow;
+    internal GhostHandMesh[][] GhostFoot => Ghosts.Foot;
+    internal GhostHandMesh[][] GhostKnee => Ghosts.Knee;
     public string Note = string.Empty;
     public bool EveShaft;                     // (Eve's erect penis is worn - PenisSoftEve.cs)
     public bool BulgeBone;                    // (its belly can bulge by its own bone - BellyBone.cs)

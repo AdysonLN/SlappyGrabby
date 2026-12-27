@@ -29,7 +29,8 @@ internal static class Hover {
         wrong = new();
         const string file = @"Z:\no such\0a1b2c.mdl", game = "chara/equipment/e0436/model/c0201e0436_top.mdl";
         var glove = E("0201", "glv");
-        var draw = new Ape.Game.DrawSnapshot(201, [new(0, new([], [], [])), new(3, new([], [], []))],
+        var root = new Ape.SkeletonInput(["root"], [-1], [new(default, Quaternion.Identity, Vector3.One)]);
+        var draw = new Ape.Game.DrawSnapshot(201, [new(0, root), new(3, new([], [], []))],
             [new(1, file, 1, 2, false), new(2, file, 4, 8, false), new(4, "hidden.mdl", 16, 32, true)], 123);
         var paths = Headless.New("ModPaths");
         ((Dictionary<string, List<string>>)Of(paths, "models")!)[file.Replace('\\', '/')] = [glove, game];
@@ -61,7 +62,7 @@ internal static class Hover {
         var triangle = MadeFiles.Model([], new MadeFiles.Mesh("cloth", [Vector3.Zero, Vector3.UnitX, Vector3.UnitY],
             [Vector3.UnitZ, Vector3.UnitZ, Vector3.UnitZ], [[("root", 255)], [("root", 255)], [("root", 255)]], [new([0, 1, 2])]));
         var reader = new Ape.BodyReader(_ => triangle);
-        var worn = new Ape.OutfitInput(201, [new(0, new(["root"], [-1], [new(default, Quaternion.Identity, Vector3.One)]))],
+        var worn = new Ape.OutfitInput(201, [new(0, root)],
             [new(1, new("0", game)), new(2, new("0", glove, 4, 8, true))]);
         var outfit = reader.Open(worn);
         object? Inspect(ulong signature, ulong files = 0) => h.Call("InspectOutfit", outfit, worn,
@@ -76,11 +77,13 @@ internal static class Hover {
         check("body view with measurements off: one decode for two draws of the same outfit", wrong, $"{reader.FilesRead} file");
         Labels(h, glove, check);
         Surface(h, game, check);
+        Ghost(h, game, glove, check);
+        Mouth(h, check);
     }
 
     private static object Load(Headless h, Ape.Outfit outfit) {
         var cloud = Headless.New("SkinCloud", ("Outfit", outfit));
-        h.Call("LoadSkin", cloud, Array.CreateInstance(Headless.Kind("BaseHandFile")!, 0));
+        h.Call("LoadSkin", cloud);
         return cloud;
     }
 
@@ -212,6 +215,71 @@ internal static class Hover {
         if(reader.FilesRead != 1 || !Equals(h.Get("skinReads"), reads) || Of(cloud, "Meshes") != labels || Of(cloud, "Built") != null)
             wrong.Add("the surface kept its scratch or read the skin again");
         check("one skin through surface eviction", wrong, "same picks and landing corners twice");
+    }
+
+    private static void Ghost(Headless h, string top, string glove, Action<string, IReadOnlyList<string>, string> check) {
+        string[] fingers = ["j_te_l", "j_hito_b_l", "j_naka_b_l", "j_kusu_b_l", "j_ko_b_l", "j_te_l"];
+        string[] names = [.. fingers[..5], "j_naka_a_l", "j_ude_b_l", "j_ude_a_l", "j_asi_a_l", "j_asi_b_l", "j_asi_d_l"];
+        Vector3[] at = [default, default, default, default, default, new(.05f, 0, 0), new(-.25f, 0, 0), new(-.5f, 0, 0),
+            new(0, .9f, 0), new(0, .5f, 0), new(0, .1f, 0)];
+        var skeleton = new Ape.SkeletonInput(names, [.. names.Select(_ => -1)], [.. at.Select(p => new Ape.BoneTransform(p, Quaternion.Identity, Vector3.One))]);
+        MadeFiles.Mesh Piece(Vector3 start, uint mask, params string[] bones) {
+            var places = bones.Select((_, i) => start + new Vector3(i % 3 == 1 ? .01f : 0, i % 3 == 2 ? .01f : 0, i / 3 * .01f)).ToArray();
+            return new("cloth", places, [.. places.Select(_ => Vector3.UnitZ)], [.. bones.Select(b => new[] { (b, (byte)255) })],
+                [new([.. Enumerable.Range(0, bones.Length)], mask)]);
+        }
+        var file = MadeFiles.Model(["a", "b"], Piece(new(.02f, 0, 0), 1, fingers), Piece(new(.04f, 0, 0), 2, fingers),
+            Piece(at[6], 1, names[6], names[6], names[6]), Piece(at[9], 1, names[9], names[9], names[9]),
+            Piece(at[10], 1, names[10], names[10], names[10]));
+        var reader = new Ape.BodyReader(_ => file);
+        var input = new Ape.OutfitInput(201, [new(0, skeleton)], [new(1, new("shared", top, 1)), new(2, new("shared", glove, 2))]);
+        var cloud = Load(h, reader.Open(input));
+        Headless.Set(cloud, "Input", input);
+        var wrong = new List<string>();
+        var read = h.Get("skinReads");
+        var ghost = h.Call("WornGhost", cloud)!;
+        object[] Left(object result, string part) => ((Array)Items(result, part)[0]).Cast<object>().ToArray();
+        foreach(var (part, start) in new[] { ("Hand", new Vector3(.04f, 0, 0)), ("Elbow", at[6]), ("Knee", at[9]), ("Foot", at[10]) }) {
+            var meshes = Left(ghost, part);
+            if(meshes.Length != 1 || !Equals(Of(Items(meshes[0], "Vertices")[0], "Rest"), start) ||
+                !((int[])Of(meshes[0], "Indices")!).SequenceEqual(Enumerable.Range(0, part == "Hand" ? 6 : 3))) wrong.Add(part);
+        }
+        var files = Array.CreateInstance(Headless.Kind("BaseHandFile")!, 1);
+        files.SetValue(Activator.CreateInstance(files.GetType().GetElementType()!, glove, "shared", (ushort)201), 0);
+        var bare = Headless.New("SkinCloud+GhostMeshes");
+        h.Call("LoadBaseGhostHands", cloud, bare, reader, files, Headless.New("WornLooks+Files"));
+        if(Left(bare, "Hand").Length != 2 || reader.FilesRead != 1 || !Equals(h.Get("skinReads"), read) || Left(Of(cloud, "Ghosts")!, "Hand").Length != 0)
+            wrong.Add("base masks, second reading or early publication");
+        check("one file for the worn glove, joint bands and unmasked bare hand", wrong, "one decode, one skin");
+    }
+
+    private static void Mouth(Headless h, Action<string, IReadOnlyList<string>, string> check) {
+        const string lip = "j_f_lip_a", tongue = "j_f_bero_03";
+        var rest = new Ape.BoneTransform(default, Quaternion.Identity, Vector3.One * 2);
+        var skeleton = new Ape.SkeletonInput([lip, tongue], [-1, -1], [rest, rest]);
+        var pbd = MadeFiles.Races((101, -1, []), (201, 0, [(lip, Matrix4x4.CreateTranslation(.01f, 0, 0))]),
+            (801, 1, [(lip, Matrix4x4.CreateScale(2))]));
+        var file = MadeFiles.Model(["hide"], new MadeFiles.Mesh("tongue",
+            [new(0, 1, 0), new(.02f, 1, 0), new(0, 1.02f, 0), new(0, 1, .1f), new(.02f, 1, .1f), new(0, 1.02f, .1f)],
+            [.. Enumerable.Repeat(Vector3.UnitZ, 6)], [[(lip, 255)], [(lip, 255)], [(lip, 255)], [(tongue, 255)], [(tongue, 255)], [(tongue, 255)]],
+            [new([0, 1, 2]), new([0, 2, 1], 1), new([3, 4, 5])]));
+        var reader = new Ape.BodyReader(path => path == "face" ? file : pbd);
+        var old = h.Get("raceDeformer");
+        var wrong = new List<string>();
+        try {
+            h["raceDeformer"] = Activator.CreateInstance(Headless.Kind("RaceDeformer")!, pbd);
+            var cloud = Load(h, reader.Open(new(801, [new(0, skeleton)], [new(10, new("face", "c0101f0001_fac.mdl", 0), 101)])));
+            var lips = Of(cloud, "Lip")!;
+            var first = Items(lips, "Points")[0];
+            if(Items(lips, "Triangles").Length != 1 || Items(Of(cloud, "Tongue")!, "Triangles").Length != 1 ||
+               !Equals(Of(first, "Rest"), new Vector3(.02f, 2, 0)) || !Equals(Items(first, "Locals")[0], new Vector3(.01f, 1, 0))) wrong.Add("mask or rest scale");
+            var saved = new Vector3(.02f, 2.01f, 0);
+            var hit = Headless.Kind("DroolMesh")!.GetMethod("ResolveDroolHit", Headless.Any)!.Invoke(null, [lips, saved])!;
+            var back = (Vector3)hit.GetType().GetMethod("Rest")!.Invoke(hit, [lips])!;
+            if(Vector3.Distance((Vector3)Of(hit, "Blend")!, new(.5f, .25f, .25f)) > .0001f || Vector3.Distance(back, saved) > 1e-6f)
+                wrong.Add("the saved spot moved");
+        } finally { h["raceDeformer"] = old; }
+        check("one mouth mesh keeps both surfaces and the old spot inside a triangle", wrong, "two race steps");
     }
 
     // The same folder as APE's races check. Count the spots somebody could actually pick.

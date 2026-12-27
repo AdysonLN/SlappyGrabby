@@ -10,12 +10,17 @@ internal abstract class KeptSkin {
     public string Ident = string.Empty;       // (who it's of, wherever they are. Empty: can't be told - not kept once they've gone)
     public uint Number;                       // (which one was at the address as it was last asked for: another by now, and it isn't theirs. 0: couldn't be told)
     public long CheckedAt;                    // when it was last asked for (ms)
-    public bool IncludeGhostHand;
+    public bool IncludeGhostHand;             // requested while reading, attached once Done
     public volatile bool Done;
 }
 
 /// <summary>What it asks of the game.</summary>
 internal sealed class SkinWorld<T> {
+    // A cached skin may already be back at the same address when the first request ends.
+    internal sealed class Ghost(T skin, uint number) {
+        internal T Skin => skin;
+        internal uint Number => number;
+    }
     internal required Func<long> Now { get; init; }                 // (ms)
     internal required Func<nint, string> Ident { get; init; }       // who's at an address, empty: can't be told
     internal required Func<nint, uint> Number { get; init; }        // which one it is that's at an address: another number, another one. 0: can't be told
@@ -24,6 +29,7 @@ internal sealed class SkinWorld<T> {
     internal required Func<nint, bool> There { get; init; }         // still to be read
     internal required Func<nint, bool> First { get; init; }         // read before the others: you, and whoever your hands are on
     internal required Action<nint, T> Read { get; init; }           // begins reading it, as they are now: Finish at once or on a later frame
+    internal required Action<nint, Ghost> Upgrade { get; init; }
     internal required Action<nint, T, string> Changed { get; init; }   // about to be read again: what they had is another by now
     internal required Action<nint> Dropped { get; init; }           // let go of: what was made from it goes too
 }
@@ -41,10 +47,11 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
     private const long UnaskedMs = 120_000;      // (nobody's asked for it this long: every hold, every look of the mouse asks - and they're gone or far off)
 
     private readonly ConcurrentDictionary<nint, T> there = new();   // (read from any thread. Written under the lock)
-    private readonly Dictionary<nint, T> upgrades = new();          // (the ghost's hand to come: takes the place of the one that's there)
+    private readonly Dictionary<nint, SkinWorld<T>.Ghost> upgrades = new();
     private readonly List<(T Skin, long At)> gone = new();
     private readonly Dictionary<nint, (T Skin, long At, long Asked)> waiting = new();   // (for a turn: when it was last asked for, and the how manieth asking that was)
     private readonly List<T> reading = new();
+    private readonly List<SkinWorld<T>.Ghost> adding = new();
     private long asks;
     private readonly object gate = new();
     private long tidiedAt;
@@ -56,7 +63,7 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
     internal IEnumerable<KeyValuePair<nint, T>> All => there;
 
     internal bool Pending(nint who, T skin) {
-        lock(gate) return !skin.Done && (there.TryGetValue(who, out var one) && one == skin || upgrades.GetValueOrDefault(who) == skin);
+        lock(gate) return !skin.Done && there.TryGetValue(who, out var one) && one == skin;
     }
 
     /// <summary>Before measurements, after checking the draw. A late answer mustn't take the next one's skin away either.</summary>
@@ -64,14 +71,31 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
         lock(gate) {
             reading.Remove(skin);
             if(!Pending(who, skin)) return;
-            var upgrade = upgrades.GetValueOrDefault(who) == skin;
-            if(upgrade) upgrades.Remove(who);
             if(current && world.There(who) && world.Number(who) == skin.Number) {
                 var ready = back ?? skin;
+                var ghost = skin.IncludeGhostHand;
+                if(back == null) ready.IncludeGhostHand = false;
                 (ready.CheckedAt, ready.Number) = (world.Now(), skin.Number);
                 ready.Done = true;
-                if(upgrade || back != null) there[who] = ready;
-            } else if(!upgrade) Drop(who);
+                if(back != null) there[who] = ready;
+                if(ghost && !ready.IncludeGhostHand) Wait(who, ready, ready.CheckedAt);
+            } else Drop(who);
+        }
+    }
+
+    internal bool Pending(nint who, SkinWorld<T>.Ghost ghost) {
+        lock(gate) return upgrades.GetValueOrDefault(who) == ghost && Of(who) == ghost.Skin;
+    }
+
+    // The points stay in use throughout. Only the frame that still owns this request can attach the meshes.
+    internal bool FinishGhost(nint who, SkinWorld<T>.Ghost ghost, Action<T>? attach) {
+        lock(gate) {
+            if(!adding.Remove(ghost) || !Pending(who, ghost)) return false;
+            upgrades.Remove(who);
+            if(attach == null || !world.There(who) || world.Number(who) != ghost.Number || ghost.Skin.Number != ghost.Number) return false;
+            attach(ghost.Skin);
+            ghost.Skin.IncludeGhostHand = true;
+            return true;
         }
     }
 
@@ -85,21 +109,15 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
             if(there.TryGetValue(who, out var old) && Another(who, old, number)) { Take(who); world.Dropped(who); }
             else if(old != null) {
                 if(!old.Done) {
-                    if(waiting.TryGetValue(who, out var turn)) { Wait(who, turn.Skin, now); old.IncludeGhostHand |= ghostHand; }
+                    if(waiting.TryGetValue(who, out var turn)) Wait(who, turn.Skin, now);
+                    old.IncludeGhostHand |= ghostHand;
                     return;
                 }
-                if(upgrades.TryGetValue(who, out var coming)) {
-                    if(waiting.ContainsKey(who)) Wait(who, coming, now);
-                    ghostHand = false;   // (on its way)
-                }
-                var upgrade = ghostHand && !old.IncludeGhostHand;
                 old.CheckedAt = now;
                 worn = world.Worn(who);
                 if(worn == null) return;
                 if(worn == old.Signature) {
-                    // (only the ghost's hand to add: read beside the one in use, and put in its place once it's done - taken away
-                    // first, everything on the skin was without it meanwhile)
-                    if(upgrade) Begin(who, upgrades[who] = new T { Signature = worn, Ident = old.Ident, Number = old.Number, CheckedAt = now, IncludeGhostHand = true });
+                    if(ghostHand && !old.IncludeGhostHand && !upgrades.ContainsKey(who)) Begin(who, old);
                     return;
                 }
                 world.Changed(who, old, worn);
@@ -129,20 +147,25 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
         if(waiting.Count == 0) return;
         var now = world.Now();
         foreach(var (who, turn) in waiting) if(now - turn.At >= WaitMs || !world.There(who)) NoTurn(who, turn.Skin);
-        while(reading.Count < AtOnce && waiting.Count > 0) {
+        while(reading.Count + adding.Count < AtOnce && waiting.Count > 0) {
             var (next, best) = ((nint)0, (First: false, Asked: -1L));
             foreach(var (who, turn) in waiting) if((world.First(who), turn.Asked) is var its && its.CompareTo(best) > 0) (next, best) = (who, its);
             var skin = waiting[next].Skin;
             waiting.Remove(next);
-            reading.Add(skin);
-            world.Read(next, skin);
+            if(skin.Done) {
+                var ghost = upgrades[next] = new(skin, skin.Number);
+                adding.Add(ghost);
+                world.Upgrade(next, ghost);
+            } else {
+                reading.Add(skin);
+                world.Read(next, skin);
+            }
         }
     }
 
     private void NoTurn(nint who, T skin) {
         waiting.Remove(who);
-        if(upgrades.TryGetValue(who, out var coming) && coming == skin) upgrades.Remove(who);
-        else if(there.TryRemove(who, out _)) world.Dropped(who);   // (they may have had one before, in other clothes: what was made from that is still there)
+        if(!skin.Done && there.TryRemove(who, out _)) world.Dropped(who);
     }
 
     // (the first is the one kept longest)
@@ -156,8 +179,7 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
             Expire(world.Now());
             for(var i = gone.Count - 1; i >= 0; i--) {
                 var old = gone[i].Skin;
-                if(old.Ident != pending.Ident || old.Signature != pending.Signature ||
-                    pending.IncludeGhostHand && !old.IncludeGhostHand || !fits(old)) continue;
+                if(old.Ident != pending.Ident || old.Signature != pending.Signature || !fits(old)) continue;
                 gone.RemoveAt(i);
                 return old;
             }
