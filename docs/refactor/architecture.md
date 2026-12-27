@@ -2210,6 +2210,24 @@ Step 6.4n. Commits `912ceb4f` to `f69ef1fb`. Suites: `LeanPreview`, `Leaning`, `
 - **A hand is slid for the one whose hand it is.** `LeanFrame` asks who the drag belongs to, which can be an actor. An actor's hand stays where it was put when the button comes up.
 - **The bends of the fingers on a sampled surface** (`LeanFingers`) and the elbow clear of a table's edge (`LeanElbow`) are still worked out here. They go to APE.
 
+### 5.104 What other plugins ask for
+
+Step 7.2b. Commits `7eadae92` to `1b410163`. Suites: `Contracts` (names, signatures, answers), `FrameSteps`, `LineUps`. Not tried in the game.
+
+`Ipc` (`ipc`) translates and nothing else: it checks arguments, calls an owner and packs the answer. The gates themselves are `IpcGates`' ([5.35](#535-ipcgates-what-other-plugins-can-call)).
+
+| Class | File | What |
+|---|---|---|
+| `Ipc` | `Ipc.cs`, `IpcFields.cs`, `IpcGpose.cs`, `IpcAlign.cs`, `IpcLive.cs` | Registers the gates; the fields other plugins can read and set; tells them of changes once a tick (`ipc changes`) |
+| `GposeLinks` | `GposeLinks.cs` | Everything between two actors in GPose as one list: DPS, carrying, held hands, leashes |
+| `GposeActors` | `GposeActors.cs` | An actor's settings, measured spots, climax and crouch |
+| `ExternalTiming` | `ExternalTiming.cs` | Whether another plugin sets the time or poses a pair. `AnimationSync` and `PosedDps` ask it |
+| `Consents`, `DpsCommands`, `DpsFrame`, a part each | `DpsLive.cs` | A DPS another plugin starts live: the question, the start and end, each frame |
+| `SceneAligns`, `ClimaxHearts`, a part each | `SceneAlignPoints.cs`, `HeartRequests.cs` | Points measured for lining up; the heart pressed from outside |
+
+- **A new gate** is a line in `Ipc` and a method on the owner. The owner knows nothing of JSON, names or versions, and what it does is what the windows do.
+- **A change is told by `IpcSettingsChanges.Touch`,** which is all that others know of the IPC.
+
 ## 6. The arms now
 
 Every arm is worked out by the submodule `Ape`. All that calls it is the class `Arms` (`arms` in `Plugin`, commits `24ea580c` to `c6d273a9`), in `ArmHold.cs`, `ArmTold.cs`, `ArmMeet.cs`, `ArmLife.cs`, `ArmCores.cs`, `ArmPoses.cs`, `ArmPreview.cs`, `HandGrasp.cs`, `PosedArm.cs` and `StickArm.cs`. Not tried in the game. There are two ways:
@@ -2627,6 +2645,7 @@ Whole files, what was in `Plugin.cs`, and methods that are gone: [porting.md](po
 | `EmoteRecord.cs`, `FaceRecord.cs`, `SnapWatch.cs`, `JitterWatch.cs`, `HeadWatch.cs`, `FloorDebug.cs`, `TestClone.cs`: their fields | Inside the classes of 5.53 (`472fefe4`, `2ed35907`) |
 | `CharacterSignState`, `ReadCharacterSign`, `ReadPoint`, `SignEditRead`, `SignEditClamp`, `SignEditKept` | `SignText` (`722efae4`) |
 | `Ipc.cs`: `ipcVersion`, `ipcIsEnabled`, `ipcDpsIsOn` and the other gates; `IpcGpose.cs`: `ipcGposeOff` | Inside `IpcGates`, `ipcGates` (`59338f06`): 5.35 |
+| `IpcGpose.cs`: `TimingIsTheirs`, `PosedByIpc`, `SpeedByIpc`, `dpsPoseByIpc`; `ipcSettingsTouched`; `dpsLiveAsks` | `ExternalTiming`; `IpcSettingsChanges`; `Consents` (`595e2930`, `3daeed89`, `1d3a1eac`): 5.104 |
 | `IpcFields.cs`: `IpcField<T>`, `IpcSchema`, `IpcValues`, `IpcRead` and the rest that needs no feature | The static class `IpcFields`, in the same file (`1d6ea4a4`) |
 | `handsOwn`, `gposeHands`, `parkedHands`, `handDps` in `Plugin` | `holds.Own`, `.Others`, `.Parked`, `.Dps` (`31e97cf6`): 5.62 |
 | `handsScoped`, `selfScoped` | `Acting` (`1e4f0460`): 5.62 |
