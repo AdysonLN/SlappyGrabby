@@ -5,11 +5,10 @@ namespace GrabbySlappy;
 
 /// <summary>Everything let go of at once: the let go key, /slappy stop, STOP ALL, turned off, logged out. Whoever has something of yours going on is
 /// put on the list as the plugin's built (Plugin.cs), and lets go in that order, each on its own: one that fails doesn't keep the rest.</summary>
-internal sealed class LetGoOfAll(Settings config, Keys keys) {
+internal sealed class LetGoOfAll(Keys keys) {
     private const double NotWalkingFor = 2;
 
     private readonly List<(string Name, Action Do)> owners = new();
-    private bool keyWas;
     private DateTime notWalkingUntil;
 
     /// <summary>(Sent) how many times: at a new one pairs' hands on you let go, and their hold hands key, if it's on, goes off.</summary>
@@ -21,10 +20,7 @@ internal sealed class LetGoOfAll(Settings config, Keys keys) {
     internal void Add(string name, Action letGo) => owners.Add((name, letGo));
 
     internal void UpdateKey() {
-        var down = config.LetGoKey != 0 && keys.Capturing == 0 && keys.Down(config.LetGoKey);
-        var pressed = down && !keyWas;
-        keyWas = down;
-        if(pressed) Now("let go key");
+        if(keys.Pressed(KeyList.LetGo)) Now("let go key");
     }
 
     internal void Now(string why) {

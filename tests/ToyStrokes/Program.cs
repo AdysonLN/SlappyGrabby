@@ -173,6 +173,7 @@ internal static class Program {
         h.Call("ownToys.ShutdownToys");
         Check("unloading waits for the link", leaving.IsCompletedSuccessfully && h.Get("ownToys.toyLink") == null, leaving.Status.ToString());
         CommandKeys(h);
+        PressedOnce(h);
         StopKey(h);
     }
 
@@ -207,7 +208,60 @@ internal static class Program {
         asked = 0;
         Frame(ctrl, shift);
         Check("Ctrl + Shift leaves the command on Ctrl alone", asked == 0, $"{asked}");
+        Frame();
+        h["CarryKey"] = 0;
+        h["keys.Capturing"] = 13;
+        Frame();
+        Frame(a);
+        h["CarryKey"] = a;
+        h["keys.Capturing"] = 0;
+        Frame(a);
+        Check("a command's key just set, still held: no command", asked == 0, $"{asked}");
+        Frame();
+        Frame(a);
+        Check("...let go of and pressed: the command", asked == 1, $"{asked}");
+        Frame();
         StandIn.Answers.TryRemove("ITargetManager.Target", out _);
+    }
+
+    /// <summary>The keys that do something once a press: held as typing ends, or as they've just been set, that's no press.</summary>
+    private static void PressedOnce(Headless h) {
+        const int key = (int)Dalamud.Game.ClientState.Keys.VirtualKey.B;
+        var (down, told) = (false, 0);
+        Headless.Answer("ITargetManager.Target", _ => null);
+        Headless.Answer("IKeyState.IsVirtualKeyValid", _ => true);
+        Headless.Answer("IKeyState.Item", args => down && Convert.ToInt32(args[0]) == key);
+        foreach(var print in new[] { "IChatGui.Print", "IChatGui.PrintError" }) Headless.Answer(print, _ => { told++; return null; });
+        h["LipKissToggle"] = h["ToyMotionToggle"] = true;
+        foreach(var (setting, tick, state) in new (string, Action, Func<object?>)[] {
+            ("HandLockKey", () => h.Call("handModes.UpdateHandLock"), () => h.Get("handModes.handLock")),
+            ("UpDownMirrorKey", () => h.Call("handModes.UpdateUpDownMirror"), () => h.Get("handModes.upDownMirror")),
+            ("HoldHandsKey", () => h.Call("holdHandsKey.Tick"), () => told),
+            ("LetGoKey", () => h.Call("letGo.UpdateKey"), () => h.Get("letGo.Count")),
+            ("UndressKey", () => h.Call("undressControls.UpdateUndressKey"), () => told),
+            ("LipKissKey", () => h.Call("kissControls.LipKissKeyHeld"), () => h.Get("kissControls.lipKissOn")),
+            ("ToyMotionKey", () => { ((int[])h.Get("toybox.toyInHand")!)[0] = 0; h.Call("toybox.UpdateToybox", false); }, () => h.Get("toybox.toyMotionLatched")),
+        }) {
+            void Frame(bool held) { down = held; tick(); }
+            h[setting] = key;
+            Frame(false);
+            foreach(var (what, name, on, off) in new (string, string, object, object)[] { ("typing ends", "keys.typingNow", true, false), ("it's been set", "keys.Capturing", 1, 0), ("keys work again", "keys.keysOff", true, false) }) {
+                var before = state();
+                h[name] = on;
+                Frame(true);
+                h[name] = off;
+                Frame(true);
+                Check($"{setting}, held as {what}: no press", Equals(state(), before), $"{before} -> {state()}");
+                before = state();
+                Frame(false);
+                Frame(true);
+                Check("...pressed again: once", !Equals(state(), before), $"{before} -> {state()}");
+                Frame(false);
+            }
+            h[setting] = 0;
+        }
+        ((int[])h.Get("toybox.toyInHand")!)[0] = -1;
+        foreach(var answer in new[] { "ITargetManager.Target", "IChatGui.Print", "IChatGui.PrintError" }) StandIn.Answers.TryRemove(answer, out _);
     }
 
     private static void StopKey(Headless h) {

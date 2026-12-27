@@ -176,6 +176,16 @@ namespace GrabbySlappy.Tests {
                 Check("only hits less than 4 s ago are kept", hits.Count == 1 && hits.Contains("recent"));
                 Check("only departures less than 30 s ago are kept", gone.Count == 1 && gone.Contains("recent"));
             }
+            {
+                var was = (bool[])h.Get("fightKeyWas")!;
+                Array.Clear(was);
+                Headless.Set(h.Get("fightMe")!, "Down", true);
+                h["keys.typingNow"] = true;
+                h.Call("FightKeysTick");
+                Check("typing: a fight key counts as down till it's let go of, no press as the typing ends", was.All(w => w), string.Join(",", was));
+                h["keys.typingNow"] = false;
+                Headless.Set(h.Get("fightMe")!, "Down", false);
+            }
 
             Actors(one, two);
             Fight(stranger);

@@ -746,22 +746,17 @@ internal sealed class HandModes(Settings config, Keys keys, Holds holds, Action 
     // ---------------------------------------------------------------- up / down mirror (group grabs)
 
     private bool upDownMirror;      // group grabs: the other part mirrored up / down too (one up, the other down)
-    private bool mirrorKeyWasDown;
 
     internal bool Mirror => upDownMirror;
     internal void ToggleMirror() => upDownMirror = !upDownMirror;
 
     internal void UpdateUpDownMirror() {
-        var down = config.UpDownMirrorKey != 0 && keys.Capturing == 0 && keys.Down(config.UpDownMirrorKey);
-        var pressed = down && !mirrorKeyWasDown;
-        mirrorKeyWasDown = down;
-        if(pressed) ToggleMirror();
+        if(keys.Pressed(KeyList.UpDownMirror)) ToggleMirror();
     }
 
     // ---------------------------------------------------------------- hand lock
 
     private bool handLock;          // your hands stay where they hold, mouse or not, until the key is pressed again
-    private bool lockKeyWasDown;
 
     internal bool Locked => handLock;
     // GPose saves and restores the lock without letting go.
@@ -769,9 +764,7 @@ internal sealed class HandModes(Settings config, Keys keys, Holds holds, Action 
 
     /// <summary>The hand lock key: on (the hands holding now stay), or off again (they let go, the parts spring back).</summary>
     internal void UpdateHandLock() {
-        var down = config.HandLockKey != 0 && keys.Capturing == 0 && keys.Down(config.HandLockKey);
-        var pressed = down && !lockKeyWasDown;
-        lockKeyWasDown = down;
+        var pressed = keys.Pressed(KeyList.HandLock);
         // A press in combat stays used up even if the key is still down when combat ends.
         if((handLock || pressed) && (!config.Enabled || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat])) {
             if(handLock) Unlock();

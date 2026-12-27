@@ -315,7 +315,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         knownCodes = new KnownCodes(mainConfig, filesAhead, byIdent, pairRoster, NameOf, Save);
         keys = new Keys(config);
         keyConditions = new KeyConditions(config);
-        letGo = new LetGoOfAll(config, keys);
+        letGo = new LetGoOfAll(keys);
         var kissStances = new Dictionary<nint, KissStance>();
         var handsPosedNow = new Dictionary<nint, HashSet<int>>();
         scene = new Scene(kissStances, handsPosedNow);
