@@ -72,7 +72,6 @@ internal sealed class WantedHold {
     public ToldGrasp? Grasp;    // (a hand DPS by its grasp: as they told it, "ng" - HandGrasp.cs)
     public Vector3 PullOffset, PullTurn;
     public float PullBulge;
-    public bool Leash;
     public int SlapId;          // (a slap by hand - which one; 0: a hold)
     public bool SlapGroup;
     public bool TailDrag;       // (dragging them by the tail - "td": not a plain hold - TailDrag.cs)

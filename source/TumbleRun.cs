@@ -32,7 +32,7 @@ internal sealed class TumbleRun(TumbleMap map) {
         internal Vector3 SlipAt; internal Quaternion SlipTurn = Quaternion.Identity;             // (seen somewhere a little else before: over to the new way bit by bit)
         internal Landing? Due;                                                                    // (yours, thrown: where the game itself says it comes to first, as it was shown while aiming)
         internal Tumble.Leg[]? Meets; internal Met? Hits; internal bool HitSeen; internal nint Whom;   // (thrown at somebody: them, as they stood when it set off; when and how it hits them)
-        internal long Seen; internal object? Of;
+        internal long Seen;
     }
     /// <summary>How something set off, and where it ends: all anyone else needs of it.</summary>
     internal readonly record struct Flight(Thing Thing, int After, Vector3 At, Quaternion Turn, Vector3 Speed, Vector3 Spin, Vector3 EndAt, Quaternion EndTurn, Smash? Breaks = null, Met? Hits = null, int First = 0);

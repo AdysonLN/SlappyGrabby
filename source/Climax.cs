@@ -112,12 +112,8 @@ internal sealed class ShaftOpening(Cages cages, PenisModes penisModes, ShaftTips
     }
 }
 
-// Climax (a test - stroking yourself for now): while your own hand strokes your own shaft, a round pink heart shows on
-// your screen (dragged: moved - kept where it's left). Clicked: the hand stops at the base, the shaft throbs a few
-// times, and with each throb it shoots - pieces of its own (LeashFiles/m8146b0001_cumshot.mdl: sixteen blobs, each on
-// one of the leash skeleton's bones; two stand-ins of it, so thirty-two) flying from the tip's opening (where it is: set
-// in the Cum settings, with a marker to see it by), stretched along the way they fly, landing on the floor (the game's
-// own ground, as the chains find it), spreading flat there, then soaking away. On your screen only.
+// Climaxes: drives player, pair, and GPose/actor climaxes - shaft throbs, cum shots, receiver body reactions, solo build-up, and sync.
+// Coordinates climax stages, visuals, and sounds across everyone in a scene.
 internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy copyForTests, Holds holds, Faces faces, ToyPosing toyPosing,
     PenisModes penisModes, Cages cages, Shafts shafts, ShaftOpening opening, DpsSpeeds dpsSpeeds, DpsBender dpsBender, DpsSounds dpsSounds,
     Oral oral, OpenHoles openHoles, Bellies bellies, SkinNow skinNow, Shots shots, ShotHits shotHits, CumAim cumAim, CumGroup cumGroup,

@@ -17,8 +17,8 @@ internal sealed class FrameStart(Settings config, MouseOwner mouseOwner, LeashMo
         // (every window with the keybinds in it closed while it waited for a key: not waiting any more - or no key of ours
         // works. The options window (/slappy settings) and the introduction show them too, without the main window up)
         // (nor with one set where there's no window: the phone bar's aim key, the climax heart's right-click popup)
-        var setElsewhere = keys.Capturing == 18 ? phone.IsOut && !GameGui.GameUiHidden
-            : keys.Capturing is >= 19 and <= 21 && hearts.BindingOpen;
+        var setElsewhere = keys.Capturing == KeyList.PhoneAim.Number ? phone.IsOut && !GameGui.GameUiHidden
+            : (keys.Capturing == KeyList.Climax.Number || keys.Capturing == KeyList.Cum.Number || keys.Capturing == KeyList.CumAim.Number) && hearts.BindingOpen;
         if(keys.Capturing != 0 && !setElsewhere && !settingsWindow.IsOpen && !optionsWindow.IsOpen && !introWindow.IsOpen) keys.Cancel();
         UseMoreArmExamples(config.MoreArmExamples);
     }

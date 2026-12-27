@@ -11,9 +11,8 @@ using System.Threading.Tasks;
 
 namespace GrabbySlappy;
 
-/// <summary>Someone you added by their sync code.</summary>
-[Serializable]
 /// <summary>Your choices for one auto pair (by their character - kept for next time you meet).</summary>
+[Serializable]
 public sealed class AutoPairPref {
     public Settings.EmotePolicy? PairEmotes, AnimSync;
     public string Ident = string.Empty;  // their character's hash
@@ -45,19 +44,21 @@ public sealed class CodePin {
     public DateTime Seen;
 }
 
+/// <summary>Someone you added by their sync code.</summary>
+[Serializable]
 public sealed class SyncPair {
     public Settings.EmotePolicy? PairEmotes, AnimSync;
     public string Uid = string.Empty;
     public string Note = string.Empty;
     public bool HandsOk;                 // whitelisted for walking hand in hand (your yes - they still give theirs)
-    public bool LeashOk;
+    public bool LeashOk;                 // whitelisted to put you on their leashes (yours only - not both ways)
     public bool LewdOk;                  // (carrying you, their leashes: the 18+ ways too, no asking - ConsentRules.cs)
     public bool KissOk;                  // whitelisted to kiss you (no asking)
     public bool CarryOk;                 // whitelisted to pick you up and carry you (no asking)
     public bool TouchOk = true;          // their grabs and slaps on you are shown (off: not)
     public bool UndressOk;               // they can take your clothes off (the undress key) without you being asked
     public bool DpsOk;                   // DPS with you (their /slappy pussy | butthole | mouth) without you being asked
-    public bool Paused;                  // paused: not paired for now (the server isn't told about them) - kept in the list                 // whitelisted to put you on their leashes (yours only - not both ways)
+    public bool Paused;                  // paused: not paired for now (the server isn't told about them) - kept in the list
 }
 
 internal static class SyncCodes {

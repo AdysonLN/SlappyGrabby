@@ -6,9 +6,10 @@ namespace GrabbySlappy;
 
 /// <summary>What's kept by somebody's address, dropped once they've gone: the game gives the address to somebody else, who'd have it from
 /// then on. A field kept so is made here instead of with new(), and that's all there is to it: no sweep of its own needed.
-/// Dropped as a phase starts (Presence.cs), on the frame's own thread, never in the middle of a step. What must end more than an entry when
-/// somebody goes, or is handed on after, isn't made here: tests/Structure/byaddress.txt says which, and why.
-/// No game in here: tests/Presence.</summary>
+/// Dropped as a phase starts (Presence.cs), on the frame's own thread, never in the middle of a step: at logout everything, a loose model's as it
+/// is let go of. Whoever leaves, or stays behind in another zone, only while <see cref="Presence.Acts"/> is on, and it is off: till then ask
+/// Presence.Has or compare Presence.Number before what's kept is used. What must end more than an entry when somebody goes, or is handed on after,
+/// isn't made here: tests/Structure/byaddress.txt says which, and why.</summary>
 internal static class ByAddress {
     // (weak: whoever has it says how long it lives)
     private static readonly List<(WeakReference<object> Map, Action<object, Func<nint, bool>> Drop)> all = new();

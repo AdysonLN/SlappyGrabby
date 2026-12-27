@@ -167,7 +167,7 @@ internal sealed partial class Keys {
         }
     }
 
-    private int[] combosSet = System.Array.Empty<int>();   // (every key you've set - Frame.cs keeps it up to date)
+    private int[] combosSet = System.Array.Empty<int>();   // (every key you've set - Keys keeps it up to date)
 
     internal bool Binds(VirtualKey key) {
         foreach(var combo in combosSet) if(SplitCombo(combo).Key == key) return true;

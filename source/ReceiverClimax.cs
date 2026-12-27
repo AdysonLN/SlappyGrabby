@@ -5,11 +5,8 @@ using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
-// The receiver's climax (a test for now - /slappy climax test): on top of whatever animation you're in, your body
-// builds up tense, then comes in waves - spasms that jerk the hips forward and arch the back, the thighs squeezing in,
-// a fine shake all through it - both holes clenching and letting go with each wave, moans and the face's reaction with
-// them; the waves weaker and further apart, then it trembles out. Pairs see it: each one's is run on the others' screens
-// from when it started (SoloClimax.cs runs everyone else's).
+// Receiver climax reactions: builds body tension and drives spasm waves through the hips, back, thighs, and holes, with moans and face reactions.
+// Runs locally for you and replays for synced pairs from their start time (SoloClimax.cs runs everyone else's).
 internal sealed partial class Climaxes {
     private double receiverClimaxAt = -100;
     private volatile bool receiverClimaxAsked;

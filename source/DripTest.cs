@@ -5,12 +5,8 @@ using System.Numerics;
 
 namespace GrabbySlappy;
 
-// The drip test (Test Toy settings): a click and it drips out of the spot picked - on your screen only. One stand-in of
-// the plugin's own (LeashFiles/m8146b0001_drip.mdl, on the leash's skeleton) carries three sets of pieces, each its own
-// bones: a drip on two (its head stays at the opening, its tail hangs and runs down), a drop on one, a puddle on one.
-// Each set goes round: tucked away inside - out at the opening - hangs, longer and thinner - lets go of a drop - the drop
-// falls to the floor (the game's own ground, as the chains find it) - a puddle there that spreads, then sinks away -
-// and back inside, waiting. Nothing sticks to the skin yet: the test is the look - the pieces, the material, the motion.
+// Hole drips: animates cum dripping from an opening into hanging drops and floor puddles on its own stand-in.
+// Runs for filled holes, floods, pull-outs, manual tests, and synced pairs.
 internal sealed class Drips(Settings mainConfig, ActorSettings whose, HoleSpots holeSpots, Scene scene, Names names,
     FluidLooks fluidLooks, Puddles puddles, Strings strings, PropModels propModels,
     Func<nint, bool> isActor, Func<nint, RemotePlayer?> remoteFor) {

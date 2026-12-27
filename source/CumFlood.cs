@@ -162,10 +162,7 @@ internal sealed class Flood(Settings mainConfig, ActorSettings whose, HoleSpots 
         if(known) {
             outward = SafeNormal(-way, -Vector3.UnitY);
             mouth = opening + outward * 0.004f;
-            if(float.IsNaN(floodFloor)) {
-                var ground = Root(me, out var rootAt, out _, out _) ? rootAt.Y : mouth.Y - 1f;
-                floodFloor = CumFloor(mouth, me);
-            }
+            if(float.IsNaN(floodFloor)) floodFloor = CumFloor(mouth, me);
         }
         // let out: a point every so often while it pours - slow, out of the hole and falling
         var floodStyle = fluidLooks.StyleOf(me);   // (whose it is: their thickness, amount, colour)

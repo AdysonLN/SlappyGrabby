@@ -81,7 +81,7 @@ internal sealed unsafe class Overlay(OverlayGate picture, Func<bool> on, Func<bo
     /// <summary>The hooks are there. (They stay, once made: taking them off and on again crashed. But for another picture with other functions: Follow.)</summary>
     internal bool Up => hooks != null;
 
-    /// <summary>The hooks made. False: the game's own isn't ready yet. Throws if they can't be. (Asked for through the gate alone: Plugin.GhostHostReady.)</summary>
+    /// <summary>The hooks made. False: the game's own isn't ready yet. Throws if they can't be. (Asked for through the gate alone: GhostPicture.GhostHostReady.)</summary>
     internal bool Start() {
         if(hooks != null) return true;
         if(!Picture(out var context, out var chain)) return false;
