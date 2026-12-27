@@ -132,7 +132,7 @@ internal sealed class TailDrag(Settings config, Holds holds, Carrying carrying, 
         if(why.Length > 0) Say($"[Slappy & Grabby] {drag.Name}: {why}");
     }
 
-    /// <summary>(Interaction.cs) A click on the tail you drag them by, with that hand's button: let go. False: not that.</summary>
+    /// <summary>(Grabbing.cs) A click on the tail you drag them by, with that hand's button: let go. False: not that.</summary>
     internal bool Clicked(Target t, ImGuiMouseButton button) {
         if(tailDrag is not { } drag || t.Zone != LooseChains.TailZone || drag.Hold.Side != (button == ImGuiMouseButton.Right ? 1 : 0)) return false;
         if(t.Actor != drag.Hold.Actor && (people.PairOfCopy(t.Actor) is var real and not 0 ? real : t.Actor) != drag.Real) return false;

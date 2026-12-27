@@ -462,7 +462,7 @@ public sealed partial class Plugin {
     private long pickPatchesAll, pickPatchesNear;
     private long pickPointsSeen, pickBodiesSeen, pickCalls;   // (for the timing log: how much a pick looks at)
 
-    /// <summary>The hand whose button is pressed now (0 left, 1 right - as a press takes it, Interaction.cs); none: -1.</summary>
+    /// <summary>The hand whose button is pressed now (0 left, 1 right - as a press takes it, Grabbing.cs); none: -1.</summary>
     private int PickHandNow => grabbing.HandClicked(1) || (grabbing.HandDown(1) && !grabbing.HandDown(0)) ? 1 : grabbing.HandClicked(0) || grabbing.HandDown(0) ? 0 : -1;
 
     /// <param name="hit">Where on a surface it was picked (SkinSurfaceGame.cs): default when not on one - the points' pick,
@@ -552,7 +552,7 @@ public sealed partial class Plugin {
             if(!any) continue;
             pickPointsSeen += pickScratch.Count;
             using var onScreen = Time("pick: on screen");
-            // (your own arm and hand that's reaching or resting somewhere, or slapping: Interaction.cs, ArmsNotThere)
+            // (your own arm and hand that's reaching or resting somewhere, or slapping: Grabbing.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
             var resting = ownBody && !grabbing.GrabOnSkin ? LeanArms(who) : 0;
             // (/slappy hand demo: an upright wall through the hips, turned to the camera - only the skin on the camera's side)
