@@ -19,7 +19,7 @@ namespace GrabbySlappy;
 internal sealed class PassedOut(Settings config, Tipsiness tipsiness, Dictionary<string, RemotePlayer> remotes, PassedOut.Around around, PassedOut.Limbs limbs, PassedOut.End[] ends, Func<double> clock) {
     /// <param name="Me">Who you are now: in GPose, who you pose as.</param>
     /// <param name="Pairs">The pair a character is, their copy too.</param>
-    /// <param name="Kept">A duty, a fight, GPose: nobody passes out now, and whoever's out gets up.</param>
+    /// <param name="Kept">A duty, a fight, GPose, another plugin's animation with you in it: nobody passes out now, and whoever's out gets up.</param>
     internal readonly record struct Around(Func<nint> Me, Pairs Pairs, Func<bool> Kept);
 
     /// <param name="Sits">Whether they're sat down, and whether they lean on something.</param>

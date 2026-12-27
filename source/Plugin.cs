@@ -813,7 +813,7 @@ public sealed partial class Plugin : IDalamudPlugin {
             RpGroups.Select(g => (g.Tab.ToString(), g.Title, g.Props)), RpName, map.Hits, p => Tumbling.RpShape(p));
         HearProps();
         unsafe {
-            passedOut = new PassedOut(mainConfig, tipsiness, pairs.ByCode, new(() => SelfActor()?.Address ?? 0, pairs, () => tipsiness.Off || InDuty || Client.IsGPosing || fight.Down),
+            passedOut = new PassedOut(mainConfig, tipsiness, pairs.ByCode, new(() => SelfActor()?.Address ?? 0, pairs, () => tipsiness.Off || InDuty || Client.IsGPosing || fight.Down || animationSync.AnimHeld(SelfActor()?.Address ?? 0)),
                 new(who => (Seated(who), standing!.Leant(who)), fight.FightSkeletonOf, kissBones.KissDone), [
                     // (pairs are told so. No hand's left on anything, locked or not: it stayed up there, the arm drawn out to it. Not what everything
                     // let go of does besides: a leash stays where it is, pairs' hands stay on you)
@@ -834,7 +834,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         unsafe {
             standing = new StandingBody(pairs.ByCode, leans, tipsiness, crouching, passedOut, scene, overlay, new() {
                 Me = () => SelfActor()?.Address ?? 0, Pairs = pairs, Leashed = leashes.LeashedBy, Busy = phoneBodies.CrowdBusy, Kissed = kissing.InPose, Carried = scene.InCarryPose,
-                Phones = phoneBodies.InPhonePose, AtLips = propHands.RpAtLips, Holds = () => holds.HandBusy(0) || holds.HandBusy(1), Looks = () => Environment.TickCount64 - leanView.LastLook < 500, Slides = () => leans.Slid == (SelfActor()?.Address ?? 0) ? leans.LeanSide() : -1,
+                Phones = phoneBodies.InPhonePose, LinedUp = animationSync.AnimHeld, AtLips = propHands.RpAtLips, Holds = () => holds.HandBusy(0) || holds.HandBusy(1), Looks = () => Environment.TickCount64 - leanView.LastLook < 500, Slides = () => leans.Slid == (SelfActor()?.Address ?? 0) ? leans.LeanSide() : -1,
                 Lies = (who, side) => propHands.RpArmOf(who, side) is { } arm && arm.Weight > .45f && arm.Type.StartsWith("lean", StringComparison.Ordinal),
                 Leg = (who, side) => legHandles!.LegWanted(who, side), LegsBack = () => legHandles!.ResetPoses(), LegDragged = () => legHandles!.FootDragged(), TakeStance = stances.Take,
                 HeelsLift = stances.HeelsLiftModel, Skin = leanView.LeanSkinOf, Posed = kissBones.KissDone,

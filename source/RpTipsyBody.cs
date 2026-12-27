@@ -28,6 +28,8 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         /// <summary>Carried, or carrying.</summary>
         internal required Func<nint, bool> Carried { get; init; }
         internal required Func<nint, bool> Phones { get; init; }
+        /// <summary>Another plugin has them in an animation it lines up (AnimationSync.AnimHeld): no sway, or they'd no longer fit the others in it.</summary>
+        internal required Func<nint, bool> LinedUp { get; init; }
         /// <summary>How much there's something at their lips.</summary>
         internal required Func<nint, float> AtLips { get; init; }
         /// <summary>A hand of yours has hold of somebody.</summary>
@@ -61,6 +63,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         public float Sat, Stands, Near;                    // (caffeine: sat down - only the legs are its to move then; the feet are down; something's at the lips. All eased)
         public readonly RpTipsyWalk Walk = new();
         public float Lids;
+        public float Calm;                                 // (lined up by another plugin: how much of the sway's kept back, eased)
         public float Low;                                  // (the hips let down so far, for legs that wouldn't reach: eased)
         public ReachState Pins;                            // (which way the knees last bent, even through a straight leg)
         public bool Leant;                                 // (gone up to something a hand's on, leant to it: SurfaceBody.cs)
@@ -114,21 +117,24 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
             if(!early) { LeanTakesLegs(who, t); LeanStep(who); crouched = crouching.Level(who) > .001f || crouching.SeenDown(who); }
             var leant = t.Leant = !early && leanBodies.TryGetValue(who, out var leaning) && leaning.On;
             var drink = t.Has.Any;
+            var linedUp = around.LinedUp(who);
+            var still = tipsiness.Still || linedUp;
+            t.Calm = Math.Clamp(t.Calm + (linedUp ? 1 : -1) * dt / .6f, 0, 1);
             var busy = around.Busy(who, false, false);
             // all of them: the hips and the legs too. (Someone's lips or a leash on them, a mount, a DPS that joins them, down by hand, sat
             // on a chair or the ground: the legs are those'. Hands on them, anyone's: they go along, put there after it's swayed)
             bool rides = Mounted(who), seated = Seated(who);
-            var free = (leant || drink) && (!tipsiness.Still || leant) && !busy && !crouched && !rides && !seated && !around.Leashed(who) && !(tipsiness.Swims && around.Me() == who);
+            var free = (leant || drink) && (!still || leant) && !busy && !crouched && !rides && !seated && !around.Leashed(who) && !(tipsiness.Swims && around.Me() == who);
             // (theirs at once, where they pose the same bones)
             if(early || !TipsyLater(who) && scene.Stances.Has(who) || around.Phones(who)) (t.Weight, t.Leg0) = (0, false);
             else t.Weight = Math.Clamp(t.Weight + (free ? leant && !drink ? 8 : 1 : -1) * dt / .6f, 0, 1);
             // (sat down with too much caffeine: a knee that won't keep still - the hips stay where they're sat)
-            var sits = t.Has.Wired > 0 && !tipsiness.Still && !busy && !crouched && !early && seated && !rides && !around.Leashed(who) && !scene.Stances.Has(who) && !around.Phones(who);
+            var sits = t.Has.Wired > 0 && !still && !busy && !crouched && !early && seated && !rides && !around.Leashed(who) && !scene.Stances.Has(who) && !around.Phones(who);
             t.Sat = Math.Clamp(t.Sat + (sits ? 1 : -1) * dt / .6f, 0, 1);
             t.Near += (around.AtLips(who) - t.Near) * (1 - MathF.Exp(-dt * 12));
             // the rest of them, wherever they are: the back, the neck and the head
             var had = t.Top;
-            t.Top = Math.Clamp(t.Top + (drink && !tipsiness.Still ? 1 : -1) * dt / .6f, 0, 1);
+            t.Top = Math.Clamp(t.Top + (drink && !still ? 1 : -1) * dt / .6f, 0, 1);
             // (what of that's free to go: not a mouth with something in it, nor a chest - over to that, never at once)
             var (back, held) = TipsyFree(who);
             t.Back += Math.Clamp((back ? 1 : 0) - t.Back, -dt / .4f, dt / .4f);
@@ -218,7 +224,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
 
         var now = sways();
         (b.Held, b.W, b.V) = (SmoothStep(t.Held), legs ? SmoothStep(t.Weight) : 0, SmoothStep(t.Top));
-        t.Walk.Step(Math.Clamp(lastDt, .0005f, .1f), now, (uint)t.Has.Seed, t.Has.Walks ? t.Has.Drunk * b.W : 0, b.RootAt, b.RootTurn, both[0].FootAt * b.Scale, both[1].FootAt * b.Scale, b.Hips * b.Scale, upright, b.Scale * b.Unit);
+        t.Walk.Step(Math.Clamp(lastDt, .0005f, .1f), now, (uint)t.Has.Seed, t.Has.Walks ? t.Has.Drunk * (1 - t.Calm) * b.W : 0, b.RootAt, b.RootTurn, both[0].FootAt * b.Scale, both[1].FootAt * b.Scale, b.Hips * b.Scale, upright, b.Scale * b.Unit);
         var sway = SwayNow(who, t, legs, now, out var wired);
 
         // the hips, and all that's on them
@@ -281,7 +287,9 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
 
     /// <summary>How they sway this moment, all of it; and what caffeine does on top.</summary>
     private RpTipsy.Sway SwayNow(nint who, Swaying t, bool legs, double now, out RpCaffeine.Jitters wired) {
-        var sway = RpTipsy.Body(now, (uint)t.Has.Seed, t.Has.Drunk, t.Has.High);
+        // (leaning on something, the hips and the legs stay ours in another plugin's animation: only what sways them goes)
+        var has = t.Has with { Drunk = t.Has.Drunk * (1 - t.Calm), High = t.Has.High * (1 - t.Calm), Wired = t.Has.Wired * (1 - t.Calm) };
+        var sway = RpTipsy.Body(now, (uint)has.Seed, has.Drunk, has.High);
         t.Lids = sway.Lids;
         // (too much of it: the knees give, the head drops - and up again. RpSleepy.cs)
         var fades = passedOut.Wave(who);
@@ -290,8 +298,8 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
             t.Lids = MathF.Max(t.Lids, fades);
         }
         // (too much caffeine: on top of whatever there's to drink. RpCaffeine.cs)
-        wired = tipsiness.Jitters(t.Has);
-        if(t.Has.Wired > 0) {
+        wired = tipsiness.Jitters(has);
+        if(has.Wired > 0) {
             t.Stands += ((legs && (t.Sat > 0 || t.Walk.Now == RpTipsyWalk.Gait.Still) ? 1 : 0) - t.Stands) * (1 - MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 7));
             var turns = 1 - .85f * SmoothStep(t.Near);
             sway = sway with { Hips = sway.Hips + wired.Hips * t.Stands, Chest = sway.Chest + wired.Chest * turns, Neck = sway.Neck + wired.Neck * turns, Head = sway.Head + wired.Head * turns };

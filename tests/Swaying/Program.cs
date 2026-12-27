@@ -71,6 +71,8 @@ internal static partial class Program {
         LegHandles(-20, .05f);
         Who();
         SatDown();
+        LinedUp(false);
+        LinedUp(true);
         Leaves();
         Unpaired();
         Console.WriteLine(failed == 0 ? "all ok" : $"{failed} failed");
@@ -340,6 +342,31 @@ internal static partial class Program {
         for(var i = 0; i < 60; i++) { one.Go(Here - new Vector3(0, 0, i * .02f)); Both(1); }
         Both(200);
         Check("neither any more: nobody", Posed(Me.Address) is "none" or 0 && Posed(Pal.Address) is "none" or 0, $"{Posed(Pal.Address)}, {Posed(Me.Address)}");
+    }
+
+    /// <summary>Drunk, and another plugin has them in an animation it lines up: they stand as it has them, and sway again once it's over. A hand on a
+    /// table meanwhile: leant there, but still.</summary>
+    private static void LinedUp(bool leant) {
+        Start();
+        var one = new Figure(Me, Here);
+        if(leant) OnTable();
+        float Moves(int frames) {
+            Vector3 low = new(99), high = new(-99);
+            for(var i = 0; i < frames; i++) {
+                In(Me, 1.8f, 0, .9f);
+                Step(one);
+                After();
+                if(i < frames - 120) continue;
+                (low, high) = (Vector3.Min(low, one.At("j_kao")), Vector3.Max(high, one.At("j_kao")));
+            }
+            return Vector3.Distance(low, high);
+        }
+        var before = Moves(240);
+        (h["animationSync.animHeld"], h["animationSync.animHeldAt"]) = (new[] { Me.Address }, Environment.TickCount64 + 60000);
+        var held = Moves(240);
+        h["animationSync.animHeld"] = Array.Empty<nint>();
+        var after = Moves(240);
+        Check($"drunk{(leant ? ", a hand on a table" : "")}, in another plugin's animation: no sway till it's over", before > .01f && held < .0005f && after > .01f, $"the head goes {before * 1000:0.0}, {held * 1000:0.0}, {after * 1000:0.0} mm");
     }
 
     /// <summary>A hand on a table: read frame after frame, that leaves nothing for the garbage collector.</summary>

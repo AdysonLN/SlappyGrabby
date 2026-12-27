@@ -275,6 +275,18 @@ internal static class Program {
             Check($"{why} while out: nothing's refused for it any more", was && !Out(Me) && !Out(Pal) && !Guarded(Me) && !Guarded(Pal) && Said() == "" && Stage == "Awake", $"{was} {Out(Me)} {Out(Pal)} {Stage} {Said()}");
         }
 
+        // ---- another plugin's animation, with you in it
+        Start();
+        Drunk();
+        void Held(params nint[] who) => (h["animationSync.animHeld"], h["animationSync.animHeldAt"]) = (who, Environment.TickCount64 + 600000);
+        Held(Me.Address);
+        Check("too drunk in another plugin's animation: up all the same", !Down() && !Out(Me), Stage);
+        Held(Pal.Address);
+        Check("...without you in it: down", Down(), Stage);
+        Held(Me.Address);
+        Frame();
+        Check("...and up again as one begins", Stage == "Waking", Stage);
+
         // ---- what ends is each on its own
         Start();
         Drunk();

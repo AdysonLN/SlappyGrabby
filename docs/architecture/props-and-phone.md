@@ -429,7 +429,7 @@ Alcohol, joints and bongs, and caffeine feed a local model of how you are. Its l
 | `Awake` | Fatigue builds while very drunk; a wave after waking is synced while it lasts. |
 | `Going` | Everything registered in `PassedOut.End` is ended (props, phone, grabs, DPS), the room is checked (`RoundThem`), and the fall plays. |
 | `Out` | The fallen pose with breathing and twitches, movement keys blocked, screen dark and sound muffled. A pair's touches and slaps speed up the recovery. |
-| `Waking` | Begun by a click on the bubble, or at once on combat, duty or GPose; plays the rise. |
+| `Waking` | Begun by a click on the bubble, or at once on combat, duty, GPose or another plugin's animation with you in it; plays the rise. |
 
 **The flow:**
 
@@ -442,6 +442,7 @@ Alcohol, joints and bongs, and caffeine feed a local model of how you are. Its l
 
 - `PassedOut.Is` and `PassedOut.Me` read one unchanging snapshot (`Cold`), so any thread may ask.
 - Screen, sound and passing out are suppressed in duties, PvP, cutscenes and combat.
+- While another plugin holds somebody in an animation it lines up (`AnimationSync.AnimHeld`), they don't sway, jitter or pass out, or they would no longer fit the others in it (`StandingBody.Around.LinedUp`, `PassedOut.Around.Kept`).
 - `RpGameSound` hooks no game version it has not been verified on, never rewrites a table in use, and waits on unload for the sound threads to leave.
 
 **Test suites:** `Swaying`, `PassedOut`, `LeanPreview`, `Sound`, `Contracts`, `FrameSteps`, `StopAll`.
