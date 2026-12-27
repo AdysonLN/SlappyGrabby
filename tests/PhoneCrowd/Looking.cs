@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using FFXIVClientStructs.Havok.Animation.Rig;
 using SceneCamera = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Camera;
 using SceneCameraManager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager;
 using SceneObject = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object;
@@ -141,9 +143,16 @@ internal static class Looking {
         Check("the phone put away: she turns back too", Off(her.Body.Faces("j_kao"), rest) < .1f && her.Weight == 0);
 
         her = new One(Here + new Vector3(1.5f, 1.7f, 0)).Go(8);
-        ((System.Collections.IDictionary)H.Get("kissing.kissWeight|kissWeight")!)[Her.Address] = 1f;
+        var kissed = (System.Collections.IDictionary)H.Get("kissing.kissWeight|kissWeight")!;
+        kissed[Her.Address] = 1f;
         her.Go(Dt);
         Check("kissed meanwhile: hers is the kiss's body", her.Weight == 0 && Off(her.Body.Faces("j_kao"), rest) < .1f, her.Weight);
+
+        H.Call("PhoneLookShare", Her.Address);
+        for(nint i = 1; i <= 65; i++) H.Call("PhoneLookShare", i);
+        kissed.Remove(Her.Address);
+        var (head, back) = ((float, float))H.Call("PhoneLookShare", Her.Address)!;
+        Check("after a kiss, the head and back still ease into the turn in a crowd", head is > 0 and < 1 && back == head, (head, back));
 
         // (what one of them leaves for the garbage collector, a frame: nothing here is made for each)
         her = new One(Here + new Vector3(1.5f, 1.7f, 0)).Go(8);
@@ -158,6 +167,27 @@ internal static class Looking {
         }
         Console.WriteLine($"     somebody looking leaves {most} bytes a frame");
         Check("somebody looking leaves little", most <= Bytes, $"{most} bytes, {Bytes} at most");
+        HungShifts(her.Body);
+    }
+
+    private static unsafe void HungShifts(Figure body) {
+        H.Call("Follow", body.Address);
+        H.Call("BodyFor", body.Address);
+        body.Drawn(Headless.Field(Headless.Kind("Skeletons")!, "bodies")!);
+        Matrix4x4 Shift(hkaPose* pose) => (Matrix4x4)H.Call("PhoneHungShift", body.Address, Pointer.Box(pose, typeof(hkaPose*)))!;
+
+        // Different poses sharing the same bones. Only the first saw them before they moved.
+        hkaPose* poses = stackalloc hkaPose[66];
+        for(var i = 0; i < 66; i++) poses[i] = *body.Pose;
+        var first = Shift(poses);
+        body.Lower = .1f;
+        body.Stand();
+        for(var i = 1; i < 66; i++) Shift(poses + i);
+        var moved = Shift(poses + 1);
+        Check("the first pose keeps its shift past 64 poses", first != moved && Shift(poses) == first);
+        H.Call("BoneUpdate");
+        H.Call("Follow", body.Address);
+        Check("the first pose is measured again next frame", Shift(poses) == moved);
     }
 
     private const long Bytes = 6000;

@@ -91,13 +91,16 @@ public sealed partial class Plugin {
     private unsafe Matrix4x4 PhoneHungShift(nint actor, hkaPose* hung) {
         if(OnBoneThread || hung == null || hung->Skeleton == null || !PhoneDrawn(actor) || BodyFor(actor).Drawn is not { } drawn) return Matrix4x4.Identity;
         if(crouching.Shifts(actor)) return Matrix4x4.Identity;   // (crouched: moved by that)
-        if(phoneHung.TryGetValue((nint)hung, out var known) && known.Frame == renderFrame) return known.Shift;
-        if(phoneHung.Count > 64) phoneHung.Clear();
-        var found = PhoneHungFrom(actor, hung, drawn);
-        phoneHung[(nint)hung] = (renderFrame, found);
-        return found;
+        // Presence knows the actor. Each of their poses has its own shift for this frame.
+        if(!phoneHung.TryGetValue(actor, out var had)) {
+            ByAddress.MakeRoom(phoneHung, 64, actor);
+            had = (renderFrame, new());
+        } else if(had.Frame != renderFrame) had.Shifts.Clear();
+        else if(had.Shifts.TryGetValue((nint)hung, out var known)) return known;
+        phoneHung[actor] = (renderFrame, had.Shifts);
+        return had.Shifts[(nint)hung] = PhoneHungFrom(actor, hung, drawn);
     }
-    private readonly Dictionary<nint, (int Frame, Matrix4x4 Shift)> phoneHung = new();   // (UI only)
+    private readonly Dictionary<nint, (int Frame, Dictionary<nint, Matrix4x4> Shifts)> phoneHung = ByAddress.Map<(int, Dictionary<nint, Matrix4x4>)>();   // (UI only)
 
     private unsafe Matrix4x4 PhoneHungFrom(nint actor, hkaPose* hung, FFXIVClientStructs.Havok.Common.Base.Math.QsTransform.hkQsTransformf[] drawn) {
         var body = HandBody(actor);

@@ -117,7 +117,7 @@ public sealed partial class Plugin {
 
     private float PhoneShare(Dictionary<nint, float> shares, nint who, float to) {
         if(!shares.TryGetValue(who, out var share)) {
-            if(shares.Count > 64) shares.Clear();
+            ByAddress.MakeRoom(shares, 64, who);
             share = to;
         }
         share = Math.Clamp(share + Math.Clamp(to - share, -lastDt / .35f, lastDt / .35f), 0f, 1f);

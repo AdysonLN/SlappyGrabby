@@ -89,7 +89,6 @@ by what hangs on a leash, or its skeleton: only good in the frame it says:
   Skeletons.hungMovedFrame
   Skeletons.hungFollowed
   MeasuredBodies.hungShifts
-  Plugin.phoneHung
 
 by a weapon's model, and forgotten when it wasn't there in a frame:
   WeaponFollow.weaponSeats
