@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
+using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
 
@@ -98,14 +100,16 @@ internal sealed partial class Climaxes {
             RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Transform(axis, turn)), angle), receiverTouched);
         }
         // (where the hands and feet are - as the animation has them - and the head: kept, the body moved under them)
-        using var lent1 = Spare.List(out List<(string Upper, string Lower, string End, Vector3 At, Quaternion Turn)> hold);
-        using var lentFollow = Spare.List(out List<(string Upper, string Lower, string End, Vector3 Local, Quaternion Rel)> follow);
+        using var lent1 = Spare.List(out List<(int Side, Vector3 At, Quaternion Turn)> hold);
+        using var lentFollow = Spare.List(out List<(int Side, Vector3 Local, Quaternion Rel)> follow);
         HipsFollowers(me, body, pose, handSet, follow);
-        foreach(var (upper, lower, end, side) in ReceiverLimbs) {
+        foreach(var (_, _, end, side) in ReceiverLimbs) {
             if(side >= 0 && handSet != null && handSet[side] != null) continue;   // (a hand that's holding something: left to that)
-            var e = BoneIndex(body, pose, end);
-            if(e >= 0 && Read(pose, e, out var endAt, out var endTurn)) { hold.Add((upper, lower, end, endAt, endTurn)); if(mine) others.CaptureThis(end, endAt); }
+            if(!Read(pose, BoneIndex(body, pose, end), out var endAt, out var endTurn)) continue;
+            if(side >= 0) hold.Add((side, endAt, endTurn));
+            if(mine) others.CaptureThis(end, endAt);
         }
+        var stood = new Footing(body, pose, scene.Stances.Of(me));
         var kao = BoneIndex(body, pose, "j_kao");
         Vector3 headWas = default;
         Quaternion headTurnWas = Quaternion.Identity;
@@ -129,8 +133,11 @@ internal sealed partial class Climaxes {
         Turn("j_asi_e_r", Vector3.UnitX, 28f * curl * deg);
         // (not a hand that's holding something: its fingers are the hold's)
         foreach(var finger in ReceiverFingers) if(handSet?[finger.EndsWith("_r") ? 1 : 0] == null) TurnLocal(finger, Vector3.UnitZ, 14f * curl * deg);
-        // the hands and feet back where they were - the arms and legs bending to reach them
-        foreach(var (upper, lower, end, at, turn) in hold) ReachLimb(body, pose, upper, lower, end, at, turn);
+        // the feet and hands back where they were - the legs and arms bending to reach them. (What the legs can't reach, the hips give
+        // way for: them alone, the back hangs beside them)
+        receiverTouched.Clear();
+        stood.PutBack(body, pose, hips, receiverTouched);
+        foreach(var (side, at, turn) in hold) WristTo(body, pose, side, at, turn, receiverTouched);
         HipsFollow(body, pose, follow);
         // the face's own skeleton moved as the body's head was (it doesn't follow it by itself - the ears did, the face stayed)
         if(headKnown && Read(pose, kao, out var headNow, out var headTurnNow))
@@ -143,20 +150,21 @@ internal sealed partial class Climaxes {
 
     /// <summary>The hands fingering their own body (pussy, butthole): where each is against the hips now - before the
     /// body's moved.</summary>
-    private unsafe void HipsFollowers(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Holds.Slots? handSet, List<(string Upper, string Lower, string End, Vector3 Local, Quaternion Rel)> follow) {
+    private unsafe void HipsFollowers(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Holds.Slots? handSet, List<(int Side, Vector3 Local, Quaternion Rel)> follow) {
         if(handSet == null || !Read(pose, BoneIndex(body, pose, "j_kosi"), out var hipsAt, out var hipsTurn)) return;
         var back = Quaternion.Inverse(hipsTurn);
-        foreach(var (upper, lower, end, side) in ReceiverLimbs) {
+        foreach(var (_, _, end, side) in ReceiverLimbs) {
             if(side < 0 || side >= handSet.Length || handSet[side] is not { Finger: true, Releasing: false } h || h.Actor != actor) continue;
-            if(Read(pose, BoneIndex(body, pose, end), out var at, out var turn)) follow.Add((upper, lower, end, Vector3.Transform(at - hipsAt, back), Quaternion.Normalize(back * turn)));
+            if(Read(pose, BoneIndex(body, pose, end), out var at, out var turn)) follow.Add((side, Vector3.Transform(at - hipsAt, back), Quaternion.Normalize(back * turn)));
         }
     }
 
     /// <summary>...and after: each brought back to the same spot against the hips, the arm bending to it.</summary>
-    private unsafe void HipsFollow(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, List<(string Upper, string Lower, string End, Vector3 Local, Quaternion Rel)> follow) {
+    private unsafe void HipsFollow(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, List<(int Side, Vector3 Local, Quaternion Rel)> follow) {
         if(follow.Count == 0 || !Read(pose, BoneIndex(body, pose, "j_kosi"), out var hipsAt, out var hipsTurn)) return;
-        foreach(var (upper, lower, end, local, rel) in follow)
-            ReachLimb(body, pose, upper, lower, end, hipsAt + Vector3.Transform(local, hipsTurn), Quaternion.Normalize(hipsTurn * rel));
+        receiverTouched.Clear();
+        foreach(var (side, local, rel) in follow)
+            WristTo(body, pose, side, hipsAt + Vector3.Transform(local, hipsTurn), Quaternion.Normalize(hipsTurn * rel), receiverTouched);
     }
 
     // (arms: upper, lower, hand - and which hand it is; legs: thigh, knee, foot)
@@ -169,20 +177,6 @@ internal sealed partial class Climaxes {
         "j_hito_a_l", "j_naka_a_l", "j_kusu_a_l", "j_ko_a_l", "j_hito_b_l", "j_naka_b_l", "j_kusu_b_l", "j_ko_b_l",
         "j_hito_a_r", "j_naka_a_r", "j_kusu_a_r", "j_ko_a_r", "j_hito_b_r", "j_naka_b_r", "j_kusu_b_r", "j_ko_b_r",
     };
-    private readonly HashSet<int> reachTouched = new();
-
-    /// <summary>A limb bent to reach back to where its end was (and turned as it was): the middle joint bent to the
-    /// length that's needed, in the plane it already bends in, then the whole limb swung onto it - an IK on the hand / foot.</summary>
-    internal unsafe void ReachLimb(Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, string upperName, string lowerName, string endName, Vector3 target, Quaternion endTurn, Vector3 bendHint = default) {
-        int a = BoneIndex(body, pose, upperName), b = BoneIndex(body, pose, lowerName), c = BoneIndex(body, pose, endName);
-        if(a < 0 || b < 0 || c < 0) return;
-        if(!Read(pose, a, out var pa, out _) || !Read(pose, b, out var pb, out _) || !Read(pose, c, out var pc, out _)) return;
-        reachTouched.Clear();
-        // (a straight arm has no way to bend of its own: the grip's outward elbow, so it can fold again as the shoulder comes closer)
-        if(!ReachInPlane(body, pose, a, b, pa, pb, pc, target, reachTouched, bendHint)) return;
-        // and the hand / foot turned as it was
-        TurnTo(body, pose, c, endTurn, reachTouched);
-    }
 
     /// <summary>The head in the character's other skeletons (the face's) moved as the body's head was: from where it was to
     /// where it is, turned by this.</summary>
@@ -212,4 +206,33 @@ internal sealed partial class Climaxes {
             }
         }
     }
+}
+
+/// <summary>What somebody stands on, taken before their body's moved late in the frame: their feet, and down on their knees those too. Put
+/// back on it after.</summary>
+internal readonly unsafe struct Footing {
+    private readonly Stood stood;
+    private readonly float knelt;
+
+    internal Footing(Body body, hkaPose* pose, KissStance? legs) {
+        using var lent = Room(pose, out var model);
+        stood = Stood.Of(StanceReach.Read(body, pose, ref model).Frame(MotionTransform.Identity, 1));
+        if(legs != null) knelt = legs.KneelShown * SmoothStep(Math.Clamp(legs.W, 0f, 1f));
+    }
+
+    /// <param name="hips">What gives way where the legs can't reach.</param>
+    internal void PutBack(Body body, hkaPose* pose, int hips, HashSet<int> touched) {
+        if(hips < 0) return;
+        using var lent = Room(pose, out var model);
+        var reach = StanceReach.Read(body, pose, ref model);
+        var frame = reach.Frame(MotionTransform.Identity, 1);
+        if(!frame.Valid) return;
+        Span<ReachMove> moves = stackalloc ReachMove[BodyReach.LegMoves];
+        var result = BodyReach.KeepStance(frame, model[BoneIndex(body, pose, "n_hara")].Position, stood, knelt, moves);
+        if(!result.Found) return;
+        moves[0] = moves[0] with { Bone = hips };
+        reach.Put(moves[..result.MoveCount], touched);
+    }
+
+    private static Spare.LentArray<MotionTransform> Room(hkaPose* pose, out MotionTransform[] model) => Spare.Array(pose->Skeleton == null ? 0 : pose->Skeleton->Bones.Length, out model);
 }

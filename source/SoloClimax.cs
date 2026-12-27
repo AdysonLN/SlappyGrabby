@@ -231,10 +231,8 @@ internal sealed partial class Climaxes {
             RotateSubtree(body, pose, index, at, Quaternion.CreateFromAxisAngle(axis, angle), soloTouched);
         }
         // (the feet: kept where they stand - the legs bend to them)
-        using var lent1 = Spare.List(out List<(string Upper, string Lower, string End, Vector3 At, Quaternion Turn)> feet);
-        foreach(var (upper, lower, end, side) in ReceiverLimbs)
-            if(side < 0 && Read(pose, BoneIndex(body, pose, end), out var endAt, out var endTurn)) feet.Add((upper, lower, end, endAt, endTurn));
-        using var lentFollow = Spare.List(out List<(string Upper, string Lower, string End, Vector3 Local, Quaternion Rel)> follow);
+        var stood = new Footing(body, pose, scene.Stances.Of(actor));
+        using var lentFollow = Spare.List(out List<(int Side, Vector3 Local, Quaternion Rel)> follow);
         HipsFollowers(actor, body, pose, handSet, follow);
         climaxMoved.Add(actor);
         // the rocking: from a little under once a second to over twice, as it builds - stopping as it hits
@@ -257,7 +255,8 @@ internal sealed partial class Climaxes {
         Turn("j_sebo_c", left, -(1.5f * e + 0.6f * breath * e) * deg);
         Turn("j_kubi", left, -8f * e * deg);
         Turn("j_kubi", front, 3f * e * MathF.Sin(ts * 0.9f) * deg);
-        foreach(var (upper, lower, end, at, turn) in feet) ReachLimb(body, pose, upper, lower, end, at, turn);
+        soloTouched.Clear();
+        stood.PutBack(body, pose, root, soloTouched);
         HipsFollow(body, pose, follow);
         // (the face's, hair's, ears' skeletons hung on the body: moved with it)
         MoveHungSkeletons(actor, pose, before);
