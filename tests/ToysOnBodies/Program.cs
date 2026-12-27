@@ -177,7 +177,7 @@ internal static unsafe partial class Program {
             Headless.New("StandIns+StandIn", ("Address", t.Who.Address), ("Stage", 2), ("FileChecked", true), ("DrawnAt", DateTime.UtcNow)) }).ToArray());
         Phase();
         Dress();
-        h.Put("measuredFrom", me, new object[] { h.Call("looks.Look", me, 0UL)!, 0f, true });   // (the made-up skin has no model files)
+        h.Put("measuredFrom", me, new object[] { h.Call("looks.Look", me, 0UL)!, 0f, true, 0u, 0UL });   // (the made-up skin has no model files)
     }
     private static void Phase() => Headless.Dll.GetType("GrabbySlappy.Presence")!.GetMethod("Begin", Headless.Any)!.Invoke(null, ["test"]);
 

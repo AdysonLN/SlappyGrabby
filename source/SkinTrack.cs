@@ -12,8 +12,8 @@ namespace GrabbySlappy;
 //  - the penis: every skin point knows how far along the shaft it is (from the rest pose), so the cross-section at
 //    the hand is simply the points that far along - their middle, direction and thickness, as they are now;
 //  - breasts / butt: the hand sticks to the skin points it landed on (they move, it moves with them - no jumping);
-//  - the palm: its skin's depth below the palm bones is measured once from your hand's mesh.
-public sealed partial class Plugin {
+//  - the palm: its depth is measured from your hand's mesh, and again if the palm flips.
+internal sealed partial class SkinLanding(Settings config, SkinNow skinNow, Perf perf, Holds holds, HandPreviewPlan? previewPlan = null) {
     internal static bool Close(Matrix4x4 a, Matrix4x4 b) {
         const float e = 1e-3f;
         return MathF.Abs(a.M11 - b.M11) < e && MathF.Abs(a.M12 - b.M12) < e && MathF.Abs(a.M13 - b.M13) < e &&
@@ -25,55 +25,44 @@ public sealed partial class Plugin {
 
     /// <summary>The shaft where the hand is, from the skin points that far along it (as drawn now, its character's
     /// model space): the middle, which way it runs, and how thick it is there.</summary>
-    internal unsafe bool PenisRing(SkinNow skinNow, HandHold hold, SkinCloud cloud, out Vector3 centre, out Vector3 axis, out float radius) {
+    internal unsafe bool PenisRing(HandHold hold, SkinCloud cloud, out Vector3 centre, out Vector3 axis, out float radius) {
         centre = axis = default; radius = 0;
         var chain = hold.Grip.ChainIndex;
         if(chain < 0 || chain >= cloud.ChainLength.Length || cloud.ChainLength[chain] <= 0) return false;
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
         var body = BodyFor(hold.Actor);
-        // each point counts by how near it is to that spot along the shaft (fading out over the band) - so sliding along
-        // it, points fade in and out instead of popping: no jumps
+        // The band and distances are both fractions of the rest length, even when the shaft bends.
         var band = 0.02f / cloud.ChainLength[chain];
-        bool Ring(float t, out Vector3 middle, List<(Vector3 At, float Weight)>? keep) {
-            middle = Vector3.Zero;
-            var total = 0f;
-            var n = 0;
+        var (points, distances) = ringScratch;
+        void Section(float t) {
+            points.Clear();
+            distances.Clear();
             foreach(var v in cloud.Vertices) {
                 if(v.Chain != chain) continue;
-                var near = 1 - MathF.Abs(v.T - t) / band;
-                if(near <= 0) continue;
+                var distance = v.T - t;
+                if(MathF.Abs(distance) >= band) continue;
                 if(!skinNow.SkinPointNow(body, pose, cloud, v, out var at, out _)) continue;
-                var w = near * near;
-                middle += at * w;
-                total += w;
-                keep?.Add((at, w));
-                n++;
+                points.Add(at);
+                distances.Add(distance);
             }
-            if(n < 6 || total <= 0) return false;
-            middle /= total;
-            return true;
         }
-        ringScratch.Clear();
+        bool Measure(Vector3 direction, out Vector3 middle, out float width) =>
+            HandSeat.Ring(CollectionsMarshal.AsSpan(points), default, direction, band, out middle, out width, CollectionsMarshal.AsSpan(distances));
+
+        // With distances supplied the axis only affects the radius. Find the centres first, up to the tip.
         var t0 = hold.Grip.GripT;
-        if(!Ring(t0, out centre, ringScratch)) return false;
-        // its direction: from a bit before to a bit after (the shaft can be bent)
-        var (back, ahead) = (Math.Max(t0 - 0.08f, 0.02f), t0 + 0.08f);
-        if(Ring(back, out var behind, null) && Ring(ahead, out var before, null) && Vector3.DistanceSquared(behind, before) > 1e-8f)
-            axis = Vector3.Normalize(before - behind);
-        else if(Ring(back, out behind, null) && Vector3.DistanceSquared(behind, centre) > 1e-8f) axis = Vector3.Normalize(centre - behind);
-        else return false;
-        float sum = 0, weights = 0;
-        foreach(var (p, w) in ringScratch) {
-            var off = p - centre;
-            sum += (off - axis * Vector3.Dot(off, axis)).Length() * w;
-            weights += w;
-        }
-        radius = sum / weights;
-        return radius > 0.002f;
+        Section(Math.Max(t0 - 0.08f, 0.02f));
+        if(!Measure(Vector3.UnitZ, out var behind, out _)) return false;
+        Section(t0 + 0.08f);
+        var hasAhead = Measure(Vector3.UnitZ, out var ahead, out _) && Vector3.DistanceSquared(behind, ahead) > 1e-8f;
+        Section(t0);
+        if(!hasAhead && (!Measure(Vector3.UnitZ, out ahead, out _) || Vector3.DistanceSquared(behind, ahead) <= 1e-8f)) return false;
+        axis = Vector3.Normalize(ahead - behind);
+        return Measure(axis, out centre, out radius) && radius > 0.002f;
     }
 
-    private readonly List<(Vector3 At, float Weight)> ringScratch = new();
+    private readonly (List<Vector3> Points, List<float> Distances) ringScratch = (new(512), new(512));
     private const float LocalReach = 0.06f;   // the skin round a point that tells its outside
 
     // ---------------------------------------------------------------- breasts / butt: stuck to the skin it landed on
@@ -91,6 +80,8 @@ public sealed partial class Plugin {
         for(var i = 0; i < points.Length; i++) distances[i] = Vector3.DistanceSquared(points[i].At, spot);
         distances.Sort(points);
     }
+
+    internal void ForgetPreview() => previewLandingCloud = null;
 
     // Both preview hands see the same target pose during one ApplyHandSet.
     // Preserve the unsorted points: each hand still sorts around its own spot.
@@ -208,7 +199,7 @@ public sealed partial class Plugin {
     /// <summary>Whether none of a patch's skin can be within a landing's reach of the spot. A skin point is a mix of where
     /// each of its bones takes it, so it's always inside the box round where all of them take the patch: only skin that
     /// would be dropped anyway is left out.</summary>
-    private unsafe bool PatchTooFar(SkinNow skinNow, Body body, hkaPose* pose, SkinCloud cloud, int patch, Vector3 spot) {
+    private unsafe bool PatchTooFar(Body body, hkaPose* pose, SkinCloud cloud, int patch, Vector3 spot) {
         ref var known = ref landingPatches[patch];
         if(known != 0) return known == 2;
         known = 1;
@@ -231,8 +222,8 @@ public sealed partial class Plugin {
 
     /// <summary>Picks the skin points the hand lands on (the dozen nearest the grip's spot) and the skin around them
     /// (for the fingers). Spots in the target's model space.</summary>
-    internal unsafe bool AnchorHand(SkinNow skinNow, HandHold hold, SkinCloud cloud, ZoneKind kind, Vector3 spot) {
-        using var timing = Time("hands: landing on skin");
+    internal unsafe bool AnchorHand(HandHold hold, SkinCloud cloud, ZoneKind kind, Vector3 spot) {
+        using var timing = perf.Time("hands: landing on skin");
         var pose = Pose(hold.Actor, out _);
         if(pose == null) return false;
         var body = BodyFor(hold.Actor);
@@ -242,9 +233,9 @@ public sealed partial class Plugin {
         var glides = touch && hold.Arm.Told != null && hold.Spot.ClickedCloud == cloud && GrabMesh.SlidOnto(hold) != ZoneKind.Skin && !LalaGuard(hold.Actor);
         var points = landingPoints;
         points.Clear();
-        var part = Time("landing: skin now");
+        var part = perf.Time("landing: skin now");
         var middle = Vector3.Zero;
-        var pairedPreview = hold.Ghost.PreviewStep > 0 && !touch && previewPlan.Paired;
+        var pairedPreview = hold.Ghost.PreviewStep > 0 && !touch && previewPlan?.Paired == true;
         if(pairedPreview && previewLandingCloud == cloud && previewLandingKind == kind) {
             points.AddRange(previewLandingPoints);
             middle = previewLandingSum;
@@ -259,7 +250,7 @@ public sealed partial class Plugin {
                 if(touch ? !(ZoneDef.Touchable(v.Kind) || glides && ZoneDef.GlidesOver(v.Kind)) : v.Kind != kind && v.Kind != also) continue;
                 // (on your own body: not the touching arm's own skin - it's right by the hand, but not what it rests on)
                 if(touch && hold.Spot.OwnBody && ArmSide(v.PartBone) == hold.Side) continue;
-                if(v.MainBone >= 0 && v.MainBone < patches && PatchTooFar(skinNow, body, pose, cloud, v.MainBone, spot)) continue;
+                if(v.MainBone >= 0 && v.MainBone < patches && PatchTooFar(body, pose, cloud, v.MainBone, spot)) continue;
                 if(!skinNow.SkinPointNow(body, pose, cloud, v, out var at, out var normal) || normal == Vector3.Zero) continue;
                 if(touch && Vector3.DistanceSquared(at, spot) > LandingReach * LandingReach) continue;
                 points.Add((i, at, normal));
@@ -276,11 +267,11 @@ public sealed partial class Plugin {
         part.Dispose();
         if(points.Count < 12) return false;
         middle /= points.Count;
-        part = Time("landing: sort");
+        part = perf.Time("landing: sort");
         SortLandingPoints(spot);
         part.Dispose();
-        using(Time("landing: index")) BuildLandingMasks();
-        part = Time("landing: edges, near");
+        using(perf.Time("landing: index")) BuildLandingMasks();
+        part = perf.Time("landing: edges, near");
         // the deadzone: not on the part's very edge (the skin round a point there is all to one side - which way is
         // out can't be told, the palm would flip) - the hand lands on the nearest skin a little way in from it
         bool Edge(Vector3 at, Vector3 normal) {
@@ -390,7 +381,7 @@ public sealed partial class Plugin {
             return Vector3.Dot(normal, at - around / count) < 0 ? -1 : 1;
         }
         part.Dispose();
-        part = Time("landing: facings");
+        part = perf.Time("landing: facings");
         hold.Spot.Anchor = anchor;
         hold.Spot.AnchorFacing = Vector3.Zero;   // (a new landing: its own facing)
         hold.Spot.AnchorSign = Array.ConvertAll(anchor, SignOf);
@@ -403,8 +394,8 @@ public sealed partial class Plugin {
 
     /// <summary>The anchored skin as drawn now (target's model space): its spot and facing; and the skin round it
     /// into the hand's Contact.</summary>
-    internal unsafe bool AnchorNow(SkinNow skinNow, HandSolve solve, out Vector3 spot, out Vector3 facing) {
-        using var timing = Time("hands: skin under hand");
+    internal unsafe bool AnchorNow(HandSolve solve, out Vector3 spot, out Vector3 facing) {
+        using var timing = perf.Time("hands: skin under hand");
         var (hold, contact) = (solve.Hold, solve.Contact);
         spot = facing = default;
         var cloud = hold.Spot.AnchorCloud;
@@ -437,6 +428,8 @@ public sealed partial class Plugin {
     /// along the palm's facing - from your hand's mesh (rest pose). 0 if unknown.</summary>
     internal float PalmDepth(nint self, int side) {
         if(Skin(self) is not { } cloud) return 0;
+        var flipped = config.FlipPalm;
+        cloud.CheckPalmFacing(flipped);
         if(cloud.PalmDepth[side] >= 0) return cloud.PalmDepth[side];
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_te_{s}", out var wrist) || !cloud.Rest.TryGetValue($"j_naka_a_{s}", out var middle) ||
@@ -446,7 +439,7 @@ public sealed partial class Plugin {
         }
         var centre = Vector3.Lerp(wrist.At, middle.At, 0.6f);
         var normal = SafeNormal(Vector3.Cross(middle.At - wrist.At, index.At - little.At) * (side == 0 ? 1 : -1), Vector3.UnitZ);
-        if(config.FlipPalm) normal = -normal;
+        if(flipped) normal = -normal;
         var depths = new List<float>();
         foreach(var hp in cloud.Hand[side]) {
             if(hp.Top != $"j_te_{s}") continue;
@@ -460,5 +453,15 @@ public sealed partial class Plugin {
         depths.Sort();
         cloud.PalmDepth[side] = depths[(int)(depths.Count * 0.8f)];
         return cloud.PalmDepth[side];
+    }
+}
+
+internal sealed partial class SkinCloud {
+    private bool palmDepthFlipped;
+
+    internal void CheckPalmFacing(bool flipped) {
+        if(palmDepthFlipped == flipped) return;
+        Array.Fill(PalmDepth, -1f);
+        palmDepthFlipped = flipped;
     }
 }

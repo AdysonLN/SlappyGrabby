@@ -74,7 +74,7 @@ public sealed partial class Plugin {
             if(lips || !(grabOn || group)) held = false;
             kissControls.UpdateKissInput(acting, mouth, lips, handModes.Locked, buttons.RightClicked, buttons.Left, buttons.Slide);
         }
-        return held ? new Grabbing.GrabInput(group, grabOn, GrabPhoneHand, PickHandNow, handModes.Mirror) : null;
+        return held ? new Grabbing.GrabInput(group, grabOn, GrabPhoneHand, grabbing.PickHandNow, handModes.Mirror) : null;
     }
 
     private void SayGrabKeyUp() =>

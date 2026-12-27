@@ -1293,7 +1293,7 @@ internal sealed class LeanHandles(Settings config, Leans leans, LeanPicker picke
 
 internal sealed class LeanPicker(Settings config, Leans leans, LeanAgain leanAgain, LeanPlans plans, LeanView leanView, StandingBody standing,
     Props props, PropPack propPack, PropHands propHands, HandPreview handPreview, SurfaceLook surfaceLook, Overlay overlay, GhostPicture ghosts,
-    MouseOwner mouseOwner, PhoneMouse phoneMouse, Grabbing grabbing, Func<int, bool> handBusy, HandPreview.FindSkinTarget skinTarget,
+    MouseOwner mouseOwner, PhoneMouse phoneMouse, Grabbing grabbing, Func<int, bool> handBusy, SkinPicker skinPicker,
     float pickUnderCursor, Func<float> uiScale) {
     private const float LeanApart = .115f;                       // (two hands next to each other: no nearer)
     private (DepthPatch? Patch, LeanSpot? Spot, Vector3?[] From) leanSeen = (null, null, new Vector3?[DepthProbe.Side * DepthProbe.Side]);
@@ -1523,7 +1523,7 @@ internal sealed class LeanPicker(Settings config, Leans leans, LeanAgain leanAga
         var still = now - leanOver.At < 150 && leanOver.Actor == actor;
         if(!still) leanBesideAt = 0;
         var was = still ? leanOver.Off : leanWish is { } shown && now - shown.At < 150;
-        var skinAt = vertex >= 0 && skinTarget(actor, vertex, out var skin) ? (At: skin.Centre, On: skin.Screen, Near: .05f) : (At: target.Centre, On: target.Screen, Near: .12f);
+        var skinAt = vertex >= 0 && skinPicker.SkinTarget(actor, vertex, out var skin) ? (At: skin.Centre, On: skin.Screen, Near: .05f) : (At: target.Centre, On: target.Screen, Near: .12f);
         var beside = Vector2.Distance(mouse, skinAt.On);
         var there = LeanSeenAt(seen, camera, way);
         var flesh = false;
