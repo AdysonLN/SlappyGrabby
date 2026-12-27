@@ -36,14 +36,10 @@ public sealed partial class Plugin {
         ipcGates.Add<int, string, bool>("Gpose.Actor.SetSettings", IpcActorSet, false);
         ipcGates.Add<int, string>("Gpose.Actor.State", IpcActorState, string.Empty);
         ipcGates.Add<int, float, bool>("Gpose.Actor.SetCrouch", IpcActorCrouch, false);
-        ipcGates.Add<int, bool>("Gpose.Actor.Climax", IpcActorClimax, false);
-        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => IpcActorToChange(index) is var actor and not 0 && drips.GposeActorFilled(actor) && hearts.GposeActorPushOut(actor), false);
-        ipcGates.Add<int, bool>("Gpose.Actor.CleanUp", index => {
-            if(IpcActorToChange(index) is not (var actor and not 0)) return false;
-            keptFluid.AskClean(actor);
-            return true;
-        }, false);
-        ipcGates.Add("Gpose.GroupClimax", IpcGroupClimax, false);
+        ipcGates.Add<int, bool>("Gpose.Actor.Climax", index => hearts.GposeActorCum(IpcActorToChange(index)), false);
+        ipcGates.Add<int, bool>("Gpose.Actor.PushOut", index => hearts.GposePushOut(IpcActorToChange(index)), false);
+        ipcGates.Add<int, bool>("Gpose.Actor.CleanUp", index => hearts.GposeCleanUp(IpcActorToChange(index)), false);
+        ipcGates.Add("Gpose.GroupClimax", () => IpcGposeReady && hearts.StartGposeGroupClimax(), false);
 
         ipcGates.Add<string, bool>("Gpose.Preset.Load", name => {
             // (GPose's settings kept apart from yours by now: a preset loaded there is GPose's only)
@@ -242,24 +238,6 @@ public sealed partial class Plugin {
         level = Math.Clamp(level, 0f, Crouching.Top);
         crouching.Set(actor, level);
         return true;
-    }
-
-    /// <summary>As the heart's Cum with that actor targeted.</summary>
-    private bool IpcActorClimax(int index) {
-        var actor = IpcActorToChange(index);
-        if(actor == 0) return false;
-        var me = SelfActor()?.Address ?? 0;
-        var now = clock.Elapsed.TotalSeconds;
-        if(actor == me && (climaxes.ClimaxOn || climaxes.SoloSeqOn)) return false;
-        climaxes.HeartCumFor(actor, me, now);
-        return true;
-    }
-
-    /// <summary>As the big heart in a DPS: everyone posed in one comes together.</summary>
-    private bool IpcGroupClimax() {
-        if(!IpcGposeReady || SelfActor() == null || SelfLalafell || sequence.SequenceOn || dpsSpeeds.Group().Count == 0) return false;
-        hearts.HeartClimax(true, clock.Elapsed.TotalSeconds);
-        return sequence.SequenceOn;
     }
 
     // ---------------------------------------------------------------- told when something's changed
