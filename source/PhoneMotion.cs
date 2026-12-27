@@ -18,13 +18,14 @@ internal sealed class PhoneHolder {
     internal float? HeadShare, BackShare;                                  // (how much the phone turns the head and back)
     internal float? Swing;                                                 // (the elbow swung out from hanging, radians, eased)
     internal Rig? Rig;
-    internal Dictionary<int, (Vector3 At, Quaternion Turn)> Shown = new(), OldShown = new();   // (each bone of it as posed - all the way up -, off the chest)
+    internal readonly Dictionary<int, (Vector3 At, Quaternion Turn)> Shown = new(), OldShown = new();   // (each bone of it as posed - all the way up -, off the chest)
     internal (Vector3 At, Quaternion Turn)? Phone, OldPhone;               // (the phone as drawn: the body's frame)
     internal readonly PutArm Put = new();                                  // (PosedArm.cs)
     internal readonly HandLife Life = new();
     internal bool Up;
     internal Vector3? Offset, Stick, Look;                                 // (where it last was, the stick's end, what was looked at: off the head, the body's way round - it's let down from there)
     internal (int Frame, Vector3 Grip, Vector3 End, float Swing)? StickPose;   // (the fist and the far end off it, at the body's pace)
+    internal (string Phone, string Stick)? StickLook;
 
     // (from the hand to the stick and back: each arm bone's turn off the one it hangs on)
     internal bool OnStick;
@@ -45,7 +46,9 @@ internal sealed partial class PhonePoser {
         arm.Up = up;
         if(arm.Side != side) {
             if(arm.Side >= 0 && up && arm.Arm.At > .05f && arm.Shown.Count > 0) {
-                (arm.OldSide, arm.OldShown, arm.OldPhone, arm.Old) = (arm.Side, new(arm.Shown), arm.Phone, arm.Arm);
+                (arm.OldSide, arm.OldPhone, arm.Old) = (arm.Side, arm.Phone, arm.Arm);
+                arm.OldShown.Clear();
+                foreach(var (bone, shown) in arm.Shown) arm.OldShown[bone] = shown;
                 arm.Since = 0;
                 arm.Arm = new ArmRise();
             }
@@ -58,7 +61,7 @@ internal sealed partial class PhonePoser {
         if(!up || arm.Since > PhonePassFrom + PhonePassTakes * .5f) arm.Old.Step(dt, false, PhoneDownTakes);
         if(arm.Old.At > 0) return;
         arm.OldSide = -1;
-        arm.OldShown = new();
+        arm.OldShown.Clear();
     }
 
     /// <summary>The phone where it's drawn: in the hand - just changed hands, still in the other one, then over to this.</summary>
@@ -87,19 +90,24 @@ internal sealed partial class PhonePoser {
     private unsafe void PhoneArmBlend(nint actor, PhoneHolder arm, Body body, hkaPose* pose, int top, int fore, int hand, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched, float weight) {
         if(Skeletons.Of(pose) is var rig && arm.Rig != rig) { arm.Rig = rig; arm.Shown.Clear(); arm.OldShown.Clear(); arm.OldSide = -1; }
         var tree = Subtree(body, pose, top);
-        var mine = new HashSet<int>(tree);
         var on = pose->Skeleton->ParentIndices[top];
         var chest = on < 0 ? null : BoneAt(pose, on, hkaPose.PropagateOrNot.DontPropagate);
         var posed = chest == null ? default : *chest;
-        if(weight < .999f) foreach(var (index, start) in starts) {
-            var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
-            if(bone == null || !touched.Contains(index) || chest != null && mine.Contains(index)) continue;
-            *bone = Blend(start, *bone, weight);
+        if(weight < .999f) {
+            var mine = armPose.ArmBones;
+            mine.Clear();
+            foreach(var index in tree) mine.Add(index);
+            foreach(var (index, start) in starts) {
+                var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
+                if(bone == null || !touched.Contains(index) || chest != null && mine.Contains(index)) continue;
+                *bone = Blend(start, *bone, weight);
+            }
         }
         if(chest == null) return;
         // (the arm as posed goes with the chest; the animation's own hangs on it as it did)
         Dictionary<int, hkQsTransformf> From(int[] bones) {
-            var from = new Dictionary<int, hkQsTransformf>(bones.Length);
+            var from = armPose.BlendFrom;
+            from.Clear();
             if(!starts.TryGetValue(on, out var chestWas)) chestWas = *chest;
             foreach(var index in bones) if(starts.TryGetValue(index, out var start)) from[index] = OnBone(*chest, OffBone(chestWas, start), start);
             return from;
@@ -119,7 +127,9 @@ internal sealed partial class PhonePoser {
         if(arm.Arm.At < 1) BlendArmRise(pose, tree, fore, hand, From(tree), touched, arm.Arm.At);
         if(arm.OldSide < 0) return;
         var s = SideName[arm.OldSide];
-        int oldUpper = BoneIndex(body, pose, $"j_ude_a_{s}"), oldFore = BoneIndex(body, pose, $"j_ude_b_{s}"), oldHand = BoneIndex(body, pose, $"j_te_{s}");
+        var oldUpper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", s));
+        var oldFore = BoneIndex(body, pose, Sided.Bone("j_ude_b_", s));
+        var oldHand = BoneIndex(body, pose, Sided.Bone("j_te_", s));
         // (that hand's taken hold of something meanwhile: it's that one's)
         if(oldUpper < 0 || oldFore < 0 || oldHand < 0 || scene.Posed.Has(actor, oldUpper) || handsWithPhone.ContainsKey(actor)) { arm.OldSide = -1; return; }
         var oldTop = handPoser.ArmTop(body, pose, arm.OldSide, oldUpper);

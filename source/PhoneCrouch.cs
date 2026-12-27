@@ -41,7 +41,7 @@ internal sealed partial class PhonePoser {
     /// <summary>(The bone update, before the hands) everyone with a phone out: down already where they'll be this frame.</summary>
     internal unsafe void LowerPhoneHolders() {
         phoneHolders.Clear();
-        phoneHolders.UnionWith(phoneBodies.Holders);
+        foreach(var who in phoneBodies.Holders) phoneHolders.Add(who);
         if(phone.IsOut && SelfActor() is { } me) phoneHolders.Add(me.Address);
         foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.Phone.PhoneUp) phoneHolders.Add(remote.Owner);
         foreach(var who in phoneHolders) {

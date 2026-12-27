@@ -135,11 +135,14 @@ internal sealed partial class PhonePoser {
             (arm.SwitchFrom, arm.SwitchShown) = (arm.SwitchShown, arm.SwitchFrom);
         }
         arm.ArmSeenAt = now;
-        var bones = new List<int>(Subtree(body, pose, root));
+        var bones = armPose.Trees;
+        bones.Clear();
+        bones.AddRange(Subtree(body, pose, root));
         bones.Sort();
         var parents = pose->Skeleton->ParentIndices;
         var share = SmoothStep((float)Math.Clamp((now - arm.SwitchedAt) / ArmSwitchTime, 0, 1));
-        var local = new List<(int Bone, (Vector3 At, Quaternion Turn, Vector3 Size) Pose)>(bones.Count);
+        var local = armPose.SwitchLocal;
+        local.Clear();
         foreach(var index in bones) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             var on = parents[index] < 0 ? null : BoneAt(pose, parents[index], hkaPose.PropagateOrNot.DontPropagate);

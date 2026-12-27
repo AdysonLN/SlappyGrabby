@@ -10,7 +10,7 @@ internal static partial class PhoneModel {
     /// <summary>One fit. Ratio: the phone's size to the hand's. At (from the wrist), Screen, Top: along the fingers / out
     /// of the palm / toward the thumb, a hand of the usual size. Fingers: as <see cref="HandPoser.PoseSignFingers"/> takes them -
     /// with three joints to a finger, and with two.</summary>
-    internal sealed record PhoneFit(float Ratio, Vector3 At, Vector3 Screen, Vector3 Top, float[] Fingers, float[] FingersTwo);
+    internal readonly record struct PhoneFit(float Ratio, Vector3 At, Vector3 Screen, Vector3 Top, float[] Fingers, float[] FingersTwo);
 
     internal const float PhoneFitHand = .0754f;   // (wrist to the middle knuckle, the hand they're fitted to)
 
@@ -33,7 +33,7 @@ internal static partial class PhoneModel {
     };
 
     /// <summary>The fit for a phone this big in a hand this long: between the two nearest.</summary>
-    internal static PhoneFit PhoneFitFor(float size, float handLong) {
+    internal static PhoneFit PhoneFitFor(float size, float handLong, float[] fingers, float[] fingersTwo) {
         var ratio = size * PhoneFitHand / MathF.Max(handLong, .01f);
         var last = PhoneFits.Length - 1;
         if(!(ratio > PhoneFits[0].Ratio)) return PhoneFits[0];
@@ -42,15 +42,15 @@ internal static partial class PhoneModel {
         while(ratio > PhoneFits[i + 1].Ratio) i++;
         var (a, b) = (PhoneFits[i], PhoneFits[i + 1]);
         var t = (ratio - a.Ratio) / (b.Ratio - a.Ratio);
-        float[] Mix(float[] x, float[] y) {
-            var mixed = new float[x.Length];
+        void Mix(float[] x, float[] y, float[] mixed) {
             for(var k = 0; k < mixed.Length; k++) mixed[k] = x[k] + (y[k] - x[k]) * t;
-            return mixed;
         }
+        Mix(a.Fingers, b.Fingers, fingers);
+        Mix(a.FingersTwo, b.FingersTwo, fingersTwo);
         var screen = SafeNormal(Vector3.Lerp(a.Screen, b.Screen, t), Vector3.UnitY);
         var top = Vector3.Lerp(a.Top, b.Top, t);
         return new(ratio, Vector3.Lerp(a.At, b.At, t), screen, SafeNormal(top - screen * Vector3.Dot(top, screen), Vector3.UnitZ),
-            Mix(a.Fingers, b.Fingers), Mix(a.FingersTwo, b.FingersTwo));
+            fingers, fingersTwo);
     }
 
     /// <summary>Held as it comes (the hand and phone not moved or turned by hand in the settings): the fitted grip.</summary>

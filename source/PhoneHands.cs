@@ -71,7 +71,7 @@ internal sealed partial class PhonePoser {
         if(!handsWithPhone.Remove(actor, out var waiting)) return;
         // (what the game had under the arm as the turn's carried it: the hands start from it as it is now, and note that)
         var other = 1 - phone.SideOf(actor);
-        var upper = BoneIndex(body, pose, $"j_ude_a_{SideName[other]}");
+        var upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[other]));
         if(upper >= 0)
             foreach(var index in Subtree(body, pose, handPoser.ArmTop(body, pose, other, upper))) {
                 var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
@@ -126,8 +126,9 @@ internal sealed partial class PhoneBodies {
         if(pose == null || pose == hung) return Matrix4x4.Identity;
         var bones = hung->Skeleton->Bones;
         for(var i = 0; i < bones.Length; i++) {
-            var name = bones[i].Name.String;
-            if(name is not ("j_kao" or "j_kosi")) continue;
+            var text = BoneText(hung, i);
+            var name = BoneName.Is(text, "j_kao") ? "j_kao" : BoneName.Is(text, "j_kosi") ? "j_kosi" : null;
+            if(name == null) continue;
             var on = BoneIndex(body, pose, name);
             if(on < 0 || on >= drawn.Length || !PeekModel(hung, i, out var now)) break;
             var turn = Quaternion.Normalize(TurnOf(drawn[on]) * Quaternion.Conjugate(TurnOf(now)));
