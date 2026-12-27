@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Text.Json;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -18,24 +19,18 @@ namespace GrabbySlappy;
 // elbow bent further, Z inward (the forearm in across the body, round the upper arm).
 internal sealed partial class Arms {
     // how it comes, by the spot: along the arm (0 its shoulder, 1 the elbow, 2 the wrist) and which way the skin faces there
-    private static readonly Vector3 MeetUpper = new(45, 20, 0), MeetFore = new(45, 60, 30);   // (the upper arm's front and outside, down to the elbow; the forearm and wrist. Measured: APE's `otherarm` bench)
-    private const float MeetFrom = 0.1f, MeetAll = 0.4f;             // (along: none of the upper arm's up to there, all of it from there)
-    private const float MeetFaceFrom = 0f, MeetFaceAll = 0.5f;       // (facing: the same - 0 is where front and outside end; its back and inside: as it hangs)
-    private const float MeetElbowFrom = 1f, MeetElbowAll = 1.2f;     // (along: from the upper arm's over to the forearm's, whichever way it faces)
-    // what of it an arm gets that the animation holds some other way
-    private const float MeetHangs = 30f, MeetBentMost = 130f;        // (the elbow's bend in an arm that hangs, about: more counts as come already - and the most it's bent to, in all)
-    private const float MeetDownNone = 0.6f, MeetDownAll = 0.85f;    // (the upper arm's way down, cosine: held out or up it's left alone)
-    private const float MeetBentAll = 60f, MeetBentNone = 100f;      // (...and with its elbow bent so far: a hand on the hip)
+    // (turned so: the upper arm's front and outside, down to the elbow; the forearm and wrist. Measured: APE's `otherarm` bench. Then from where to where: along
+    // the upper arm none of it to all of it, its facing the same - 0 is where front and outside end, its back and inside: as it hangs -, and along again
+    // from the upper arm's over to the forearm's, whichever way it faces)
+    private static readonly ArmPresentation MeetPose = new(new(45, 20, 0), new(45, 60, 30), new(.1f, .4f), new(0, .5f), new(1, 1.2f));
     private static readonly Vector3 MeetLimit = new(75, 110, 75);    // (the most taken from a pair)
-    private const float MeetSpring = 10f;                            // (1 / s: how it goes there and back)
     private const float MeetNear = 0.12f;                            // (m: a hand this close to its spot goes along with the arm, one further off to where it'll be)
     private const float MeetHeld = 0.17f;                            // (m at rest, from the spot asked for: the hand's held there, or beside it - not where it was sent from)
     private const float MeetThere = 0.2f;                            // (degrees: as good as there)
 
-    /// <summary>How an arm's turned to meet a hand: as worked with (Turn) and as drawn - the same once it's there.</summary>
+    /// <summary>An arm turned to meet a hand. Its Way has it as worked with (Turn) and as drawn - the same once it's there.</summary>
     private struct MetTurn {
-        public Vector3 Turn, Drawn, Speed;
-        public bool There;
+        public ArmPresentHistory Way;
         public bool On;          // (meeting it: not on its way back)
         public bool Out;         // (...and an arm holds the hand there: it's set out)
         public HandHold? For;    // (whose hand, and the spot on the skin at rest)
@@ -44,22 +39,10 @@ internal sealed partial class Arms {
     }
     private readonly Dictionary<(nint Actor, int Side), MetTurn> metArms = ByAddress.Map<(nint Actor, int Side), MetTurn>(k => k.Actor);
 
-    /// <summary>What's left to draw once the hand's arm is posed: from one turn to the other.</summary>
-    internal readonly record struct MeetBack(Vector3 Axis, Vector3 UpperWay, Vector3 Turn, Vector3 Drawn);
-
-    /// <summary>How the arm comes for a spot on it: <paramref name="along"/> it (0 its shoulder, 1 the elbow, 2 the wrist), and how
-    /// far that looks to the front or outside (1), not to the inside or back (-1).</summary>
-    private static Vector3 MeetPose(float along, float facing) =>
-        Vector3.Lerp(MeetUpper * (MeetRamp(along, MeetFrom, MeetAll) * MeetRamp(facing, MeetFaceFrom, MeetFaceAll)), MeetFore, MeetRamp(along, MeetElbowFrom, MeetElbowAll));
-
-    private static float MeetRamp(float x, float from, float to) => SmoothStep(Math.Clamp((x - from) / (to - from), 0, 1));
-
-    /// <summary>...what of that an arm needs as the animation has it now: what's missing, and nothing held up, out or well bent.</summary>
-    private static Vector3 MeetFor(Vector3 goal, Vector3 upperWay, Vector3 up, Vector3 front, float bent) {
-        var down = Vector3.Dot(upperWay, -up);
-        var ahead = MathF.Atan2(Vector3.Dot(upperWay, front), down) * 180 / MathF.PI;
-        return new Vector3(MathF.Max(0, goal.X - MathF.Max(0, ahead)), Math.Clamp(goal.Y - MathF.Max(0, bent - MeetHangs), 0, MathF.Max(0, MeetBentMost - bent)), goal.Z) *
-               (MeetRamp(down, MeetDownNone, MeetDownAll) * (1 - MeetRamp(bent, MeetBentAll, MeetBentNone)));
+    /// <summary>What's left to draw once the hand's arm is posed: the arm as that was worked out with, and as it's drawn.</summary>
+    internal readonly record struct MeetBack(MeetMoves Worked, MeetMoves Drawn);
+    internal readonly record struct MeetMoves(ReachMove Upper, ReachMove Fore, ReachMove Helper) {
+        internal MeetMoves(ReadOnlySpan<ReachMove> moves) : this(moves[0], moves[1], moves[2]) { }
     }
 
     /// <summary>From a pair: how their other arm meets the hand - none sent (an older one, or it isn't met): not at all.</summary>
@@ -123,30 +106,28 @@ internal sealed partial class Arms {
     private static Vector3 MeetAt(SkinCloud cloud, SkinVertex v, int side) {
         var s = SideName[side];
         if(!cloud.Rest.TryGetValue($"j_ude_a_{s}", out var shoulder) || !cloud.Rest.TryGetValue($"j_ude_b_{s}", out var elbow) || !cloud.Rest.TryGetValue($"j_te_{s}", out var wrist)) return default;
-        Vector3 upper = elbow.At - shoulder.At, fore = wrist.At - elbow.At;
-        static float Share(Vector3 from, Vector3 way) => Math.Clamp(Vector3.Dot(from, way) / MathF.Max(way.LengthSquared(), 1e-6f), 0, 1);
-        // (at rest +Z is the front, the arms out to the sides: their outside looks up there)
-        var outside = SafeNormal(Vector3.Cross(Vector3.UnitZ, upper) * (side == 0 ? 1 : -1), Vector3.UnitY);
-        var front = SafeNormal(Vector3.UnitZ - upper * (upper.Z / MathF.Max(upper.LengthSquared(), 1e-6f)), Vector3.UnitZ);
-        var to = MeetPose(Share(v.Rest - shoulder.At, upper) + Share(v.Rest - elbow.At, fore), Vector3.Dot(SafeNormal(v.RestNormal, Vector3.Zero), front + outside) / MathF.Sqrt(2));
-        return new(MathF.Round(to.X), MathF.Round(to.Y), MathF.Round(to.Z));
+        return ArmPlacer.Presentation(shoulder.At, elbow.At, wrist.At, v.Rest, v.RestNormal, side == 0 ? MotionSide.Left : MotionSide.Right, MeetPose);
     }
 
     /// <summary>The arm turned to where the hand on it is worked out: where it'll be, or as it's drawn if the hand goes along.
     /// Gives what's to be put back for drawing (MeetDrawn) - null: it's drawn as it is now.</summary>
     internal unsafe MeetBack? MeetHand(nint actor, Body body, PoseView pose, Holds.Slots set, int met, Vector3 goal, bool local, bool preview, Vector3 rootScale, float dt, HashSet<int> touched, SkinNow skinNow) {
-        var s = SideName[met];
-        if(!Read(pose, BoneIndex(body, pose, $"j_ude_a_{s}"), out var shoulder, out _) || !Read(pose, BoneIndex(body, pose, $"j_ude_b_{s}"), out var elbow, out _) ||
-           !Read(pose, BoneIndex(body, pose, $"j_te_{s}"), out var wrist, out _) || !MeetAxis(body, pose, out var up, out var front, out var axis)) return null;
-        var upperWay = SafeNormal(elbow - shoulder, -up);
-        var bent = MathF.Acos(Math.Clamp(Vector3.Dot(upperWay, SafeNormal(wrist - elbow, -up)), -1, 1)) * 180 / MathF.PI;
-        var want = goal == default ? default : MeetFor(goal, upperWay, up, front, bent);
+        if(ArmBonesOf(body, pose, met) is not { } arm || !ReadArm(pose, arm, out var hangs, out _) || !MeetChest(body, pose, out var chest)) return null;
+        hangs = hangs with { Chest = chest };
         // (the ghost: where the arm would be, nothing noted)
-        if(preview) { TurnTo(want); return null; }
+        if(preview) {
+            var there = Wanted();
+            TurnTo(ref there, false, 0);
+            return null;
+        }
 
         var isNew = !metArms.TryGetValue((actor, met), out var now) || renderFrame - now.Frame > 2;
         // (somebody holds that hand, and your own hands are done this frame: from where the arm's drawn)
-        if(!isNew && now.Frame == renderFrame) { TurnTo(now.Drawn); return null; }
+        if(!isNew && now.Frame == renderFrame) {
+            var drawn = now.Way with { Turn = now.Way.Drawn, There = true };
+            TurnTo(ref drawn, now.Out, 0);
+            return null;
+        }
         if(isNew) {
             now = default;
             // (those whose hold ended without a letting go: they'd keep its skin)
@@ -162,45 +143,47 @@ internal sealed partial class Arms {
             // (it lies on this arm already, sent on to a spot far off: it goes along all the same - moved to the new turn at once, it'd jump with the skin it's on)
             var lies = now.On && now.For == hold && (local ? armHands[1 - met] is { Has: true } on && on.Hold == hold : shown);
             // (a hand lying there goes along with the arm, moved a bit too. One that's still to come: to where the arm will be)
-            if(!isNew) now.There &= near || lies;
-            else if(local) now.There = HandLies(hold);
+            if(!isNew) now.Way.There &= near || lies;
+            else if(local) now.Way.There = HandLies(hold);
             else {
-                now.There = shown;
+                now.Way.There = shown;
                 // (not posed for a while, off the screen say, and the hand's there again at once: so is the arm)
-                if(!seen && hold is { Arm.NewArm: true, Weight: >= 1 }) (now.Turn, now.Drawn, now.There) = (want, want, true);
+                if(!seen && hold is { Arm.NewArm: true, Weight: >= 1 }) now.Way = Wanted();
             }
             // (it sets out once an arm holds the hand there: for many a spot none does, and it'd come and go for nothing)
             var holds = hold.Arm.Told is { IsNone: false } told && Vector3.Distance(local ? told.DrawnSpot : told.Spot, spot) < MeetHeld;
-            if(!now.On && !holds) (now.Turn, now.There) = (want, false);
-            now.Out |= now.There || holds;
-            if(!now.There && !near && !lies) now.Turn = want;
+            var anew = new ArmPresentHistory { Drawn = now.Way.Drawn, Speed = now.Way.Speed };   // (worked with where it'll be, at once)
+            if(!now.On && !holds) now.Way = anew;
+            now.Out |= now.Way.There || holds;
+            if(!now.Way.There && !near && !lies) now.Way = anew;
             // (none held it there with the arm hanging: looked for again now that it comes)
             if(local && !(now.On && near && now.Spot == spot) && armHands[1 - met] is { State: Ape.ArmState.Refused } refused && refused.Hold == hold) refused.Anew();
             (now.On, now.For, now.Spot) = (true, hold, spot);
         } else now.On = now.Out = false;
         // (it's taken hold of something itself: back as it's drawn, nothing worked out ahead of that)
-        if(set[met] != null) (now.Turn, now.There) = (now.Drawn, true);
-        dt = Math.Clamp(dt, 0, 0.1f);
-        var fade = MathF.Exp(-MeetSpring * dt);
-        if(!now.There) now.Turn = want + (now.Turn - want) * fade;
-        var to = !now.Out ? default : now.There ? want : now.Turn;
-        var push = (now.Speed + (now.Drawn - to) * MeetSpring) * dt;
-        now.Drawn = to + (now.Drawn - to + push) * fade;
-        now.Speed = (now.Speed - push * MeetSpring) * fade;
-        now.There |= Vector3.Distance(now.Drawn, now.Turn) < MeetThere;
-        if(now.There) now.Turn = now.Drawn;
-        if(goal == default && now.Turn.Length() < MeetThere && now.Drawn.Length() < MeetThere) { metArms.Remove((actor, met)); return null; }
-        // (bent meanwhile by the animation)
-        var room = MathF.Max(0, MeetBentMost - bent);
-        (now.Turn.Y, now.Drawn.Y) = (MathF.Min(now.Turn.Y, room), MathF.Min(now.Drawn.Y, room));
+        if(set[met] != null) now.Way = now.Way with { Turn = now.Way.Drawn, There = true };
         now.Frame = renderFrame;
-        metArms[(actor, met)] = now;
-        TurnTo(now.Turn);
-        return now.Drawn != now.Turn ? new(axis, upperWay, now.Turn, now.Drawn) : null;
+        var back = TurnTo(ref now.Way, now.Out, dt);
+        if(back == null && goal == default) metArms.Remove((actor, met)); else metArms[(actor, met)] = now;
+        return now.Way.Drawn != now.Way.Turn ? back : null;
 
-        void TurnTo(Vector3 turn) {
-            MeetTurn(body, pose, met, axis, upperWay, default, turn, touched);
+        // (as good as there, with where that is)
+        ArmPresentHistory Wanted() {
+            var to = new ArmPresentHistory();
+            Span<ReachMove> moves = stackalloc ReachMove[6];
+            ArmPlacer.Present(hangs, goal, false, false, 0, ref to, moves[..3], moves[3..], arm);
+            return to with { Drawn = to.Turn, There = true };
+        }
+
+        // Gives how it's turned now and how it's to be drawn. (On its way back it's left as animated once it's as good as there.)
+        MeetBack? TurnTo(ref ArmPresentHistory way, bool comes, float seconds) {
+            Span<ReachMove> moves = stackalloc ReachMove[6];
+            if(!ArmPlacer.Present(hangs, goal, way.There, comes, seconds, ref way, moves[..3], moves[3..], arm) ||
+               goal == default && way.Turn.Length() < MeetThere && way.Drawn.Length() < MeetThere) return null;
+            var worked = new MeetMoves(moves[..3]);
+            MeetTurn(body, pose, worked, touched);
             MetSkin(actor, pose, met, skinNow);
+            return new(worked, new(moves[3..]));
         }
 
         // (its arm held, and the spot - the arm not turned yet - by where the hand is)
@@ -213,33 +196,19 @@ internal sealed partial class Arms {
 
     /// <summary>The hand's arm posed: this one as far as it's got.</summary>
     internal unsafe void MeetDrawn(nint actor, Body body, hkaPose* pose, int met, in MeetBack back, HashSet<int> touched) {
-        MeetTurn(body, pose, met, back.Axis, back.UpperWay, back.Turn, back.Drawn, touched);
+        // (undone from its end up: each joint's back where it was turned)
+        static ReachMove Undo(in ReachMove move) => move with { Rotation = Quaternion.Conjugate(move.Rotation) };
+        PutMove(body, pose, Undo(back.Worked.Helper), touched);
+        PutMove(body, pose, Undo(back.Worked.Fore), touched);
+        PutMove(body, pose, Undo(back.Worked.Upper), touched);
+        MeetTurn(body, pose, back.Drawn, touched);
         MetSkin(actor, pose, met, skinNow);
     }
 
-    /// <summary>The arm from one turn to another. <paramref name="upperWay"/>: which way the upper arm goes as animated.</summary>
-    private static unsafe void MeetTurn(Body body, PoseView pose, int met, Vector3 axis, Vector3 upperWay, Vector3 from, Vector3 to, HashSet<int> touched) {
-        var s = SideName[met];
-        var upper = BoneIndex(body, pose, $"j_ude_a_{s}");
-        if(from == to || !Read(pose, upper, out var shoulder, out _)) return;
-        // (the elbow's helper goes half its bend, as the game has it)
-        var (upperTo, foreTo, helperTo) = MeetTurns(met, axis, upperWay, to);
-        var (upperFrom, foreFrom, helperFrom) = MeetTurns(met, axis, upperWay, from);
-        var upperBy = upperTo * Quaternion.Conjugate(upperFrom);
-        var foreBy = foreTo * Quaternion.Conjugate(foreFrom);
-        RotateSubtree(body, pose, upper, shoulder, Quaternion.Normalize(upperBy), touched);
-        var fore = BoneIndex(body, pose, $"j_ude_b_{s}");
-        if(Read(pose, fore, out var elbow, out _)) RotateSubtree(body, pose, fore, elbow, Quaternion.Normalize(foreBy * Quaternion.Conjugate(upperBy)), touched);
-        var helper = BoneIndex(body, pose, $"n_hhiji_{s}");
-        if(helper >= 0 && Read(pose, helper, out var at, out _)) RotateSubtree(body, pose, helper, at, Quaternion.Normalize(helperTo * Quaternion.Conjugate(helperFrom) * Quaternion.Conjugate(foreBy)), touched);
-    }
-
-    /// <summary>What a turn makes of the upper arm, the forearm and the elbow's helper, each from how it's animated.</summary>
-    private static (Quaternion Upper, Quaternion Fore, Quaternion Helper) MeetTurns(int met, Vector3 axis, Vector3 upperWay, Vector3 turn) {
-        static Quaternion Round(Vector3 axis, float degrees) => Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);
-        var upper = Round(axis, turn.X);
-        var inward = Round(Vector3.Transform(upperWay, upper), met == 0 ? turn.Z : -turn.Z);
-        return (upper, inward * Round(axis, turn.Y) * upper, inward * Round(axis, turn.Y / 2) * upper);
+    private static unsafe void MeetTurn(Body body, PoseView pose, in MeetMoves moves, HashSet<int> touched) {
+        PutMove(body, pose, moves.Upper, touched);
+        PutMove(body, pose, moves.Fore, touched);
+        PutMove(body, pose, moves.Helper, touched);   // (the elbow's helper goes half its bend, as the game has it. None: no bone, nothing turned)
     }
 
     /// <summary>That arm's skin, read already this frame maybe: again, as the arm is now.</summary>
@@ -250,15 +219,14 @@ internal sealed partial class Arms {
         for(var slot = 0; slot < cloud.BoneNames.Count; slot++) if(ArmOrHandSide(cloud.BoneNames[slot]) == met) skinNow.SkinBoneNow(body, pose, cloud, slot, out _);
     }
 
-    /// <summary>What an arm's turned round to come forward: across the shoulders.</summary>
-    private static unsafe bool MeetAxis(Body body, PoseView pose, out Vector3 up, out Vector3 front, out Vector3 axis) {
-        up = front = axis = default;
+    /// <summary>How the body's turned from upright and facing ahead, by the hips, the neck and the shoulders: an arm comes forward of that.</summary>
+    private static unsafe bool MeetChest(Body body, PoseView pose, out Quaternion chest) {
+        chest = default;
         if(!Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _) || !Read(pose, BoneIndex(body, pose, "j_kubi"), out var neck, out _) ||
            !Read(pose, BoneIndex(body, pose, "j_ude_a_l"), out var left, out _) || !Read(pose, BoneIndex(body, pose, "j_ude_a_r"), out var right, out _)) return false;
-        up = SafeNormal(neck - hips, Vector3.UnitY);
+        var up = SafeNormal(neck - hips, Vector3.UnitY);
         var toLeft = SafeNormal(left - right - up * Vector3.Dot(left - right, up), Vector3.UnitX);
-        front = Vector3.Cross(toLeft, up);
-        axis = -toLeft;   // (down goes to the front round it)
+        chest = TurnFrame(Vector3.UnitZ, Vector3.UnitY, Vector3.Cross(toLeft, up), up);
         return true;
     }
 }

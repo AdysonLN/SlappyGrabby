@@ -17,6 +17,7 @@ namespace GrabbySlappy.Tests;
 // were taken out of Plugin is in leaning.txt (and one body carried by another, source/CarryPoser.cs, before APE placed the palms); that somebody's lips do get where they're wanted is checked beside it.
 //   dotnet run            today's Debug build against leaning.txt
 //   dotnet run -- write   writes leaning.txt: only when a lean is meant to come out otherwise
+//   dotnet run -- frames <dll> <file> [fps], against <old file> <new file>   two builds bone by bone (Frames.cs)
 //   dotnet run -- show [<dll>]   the numbers (of another build), and all bones to the bit: two builds that say the same pose the same
 internal static partial class Program {
     private static int failed;
@@ -34,6 +35,7 @@ internal static partial class Program {
     private static int Main(string[] args) {
         Headless.Load(args switch {
             ["show", var other] => other,
+            ["frames", var other, ..] => other,
             ["legs-before" or "kiss-before", var before, _, _] => before,
             _ => Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll")
         });
@@ -48,6 +50,8 @@ internal static partial class Program {
         if(args is ["legs", var folder, var reference]) return RecordedLegs(folder, reference, false);
         if(args is ["kiss-before", _, var idle, var old]) return RecordedKisses(idle, old, true);
         if(args is ["kiss", var same, var baseline]) return RecordedKisses(same, baseline, false);
+        if(args is ["frames", _, var into, ..]) return Recorded(into, args.Length > 3 ? float.Parse(args[3], CultureInfo.InvariantCulture) : 60);
+        if(args is ["against", var older, var newer]) return Against(older, newer);
         Leans(args is ["show", ..]);
         Carries(args is ["show", ..]);
         if(args is ["show", ..]) {
@@ -118,7 +122,7 @@ internal static partial class Program {
 
     // ---------------------------------------------------------------- the leans
 
-    private const float Dt = 1 / 60f;
+    private static float Dt = 1 / 60f;
     private const int KneelFrames = 81;   // 1.35 s at 60 fps
 
     /// <summary>What's asked of a lean in a frame.</summary>
@@ -149,6 +153,7 @@ internal static partial class Program {
         internal float Time => Frame * Dt;
 
         internal Two(float mine = 1, float theirs = 1, float apart = .5f, string[]? without = null) {
+            frames?.Write((byte)2);
             h = Headless.Start();
             Headless.Around(Me, Pal);
             (Mine, Theirs) = (new(Me, Here, mine, without: without), new(Pal, Here + new Vector3(0, 0, apart), theirs, 180));
@@ -168,6 +173,7 @@ internal static partial class Program {
                 pose(this);
                 Mine.Into(bits);
                 Theirs.Into(bits);
+                Record(Mine, Theirs);
             }
         }
 
@@ -787,6 +793,7 @@ internal static partial class Program {
         void Case(string what, Two two, Action<Action<string>> play) {
             bits = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             string Bones(Figure f) => string.Join(" ", new[] { "n_hara", "j_sebo_c", "j_kao", "j_asi_b_l", "j_asi_d_l", "j_te_r" }.Select(b => N(f.At(b) - Here))) + " lips " + N(f.Lip() - Here);
+            Scene(what);
             play(when => {
                 var name = $"{what}, {when}";
                 if(!show && (two.LegsAsked || two.ByHand || two.Shared) && two.Frame > 1) {
