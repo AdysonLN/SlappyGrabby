@@ -97,8 +97,8 @@ by a weapon's model, and forgotten when it wasn't there in a frame:
 
 by an animation's own control: whoever stopped it plays it on, those still there:
   LineUps.frozen
-  Plugin.timelinePaused
-  Plugin.seqSpeeds
+  TimelineRecorder.timelinePaused
+  Sequence.seqSpeeds
   DpsSpeeds.ownSpeeds
   DpsSpeeds.whose
 

@@ -45,17 +45,13 @@ internal static class HeartArt {
 // speeding up, just more of it in your face and voice), Settings (the DPS window), Clean up, Push out; the last two
 // greyed till there's something for them - and Clean up out by itself the moment you've cum on you. Their names show
 // as you hover each. Drag the heart to move it; its size in the Cum settings.
-internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings, Scene scene, Climaxes climaxes, SharedClimax sharedClimax,
+internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings, Scene scene, Climaxes climaxes, Sequence sequence, SharedClimax sharedClimax,
     Shafts shafts, ShaftTips shaftTips, ShaftOpening opening, ShaftTipPick shaftTipPick, StandIns standIns, FloorDebug floorDebug, BodyView bodyView,
     DpsSpeeds dpsSpeeds, DpsCommands dpsCommands, Names names, PenisModes penisModes, HoleSpots holeSpots, ToyPosing toyPosing,
     KeptFluid keptFluid, Shots shots, Drips drips, Jets jets, Flood flood, CumAim cumAim, CumGroup cumGroup, ClimaxHearts.Controls controls) {
     internal sealed record Controls(Func<nint> HandsActor, Func<bool> ActorControlOn, Func<nint, bool> FingeredInWords,
         Func<bool> GrabbingTits, Func<nint> GrabTitsOf, Func<double> GrabTitsHeartT, Func<bool> GrabTitsClimax, Func<nint, bool> GrabbedTitsNow,
-        Action Save, Action<float> SetSpeed, Action<string, int> HeartBindPopup, Action CountClimax,
-        Func<double> SequenceAt, Func<bool> SequenceJoinable, Func<double> SequenceBuild, Action<nint, bool> SequenceStart);
-
-    private bool SequenceOn => controls.SequenceAt() >= 0;
-    private bool SequenceYours => SequenceOn && sharedClimax.Yours;
+        Action Save, Action<float> SetSpeed, Action<string, int> HeartBindPopup, Action CountClimax);
 
     private bool heartDragged;
 
@@ -104,26 +100,26 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
     /// plays here as there, so the two stay in step - you come by your own heart only, whichever version they have.</summary>
     private void TakeHeartsPressed() {
         while(climaxes.TakeHeart(out var asker))
-            if(asker.Owner != 0 && dpsSpeeds.Group().Contains(asker.Owner) && !SequenceOn) {
+            if(asker.Owner != 0 && dpsSpeeds.Group().Contains(asker.Owner) && !sequence.SequenceOn) {
                 Log.Event("climax", "someone in the chain pressed the heart - the sequence");
-                controls.SequenceStart(asker.Owner, false);
+                sequence.SequenceStart(asker.Owner, false);
                 climaxes.SendHeart();   // (passed on: for whoever's in the chain with you but not paired with them it plays too - already going, it's not taken again)
             }
             // (a DPS near you that you're not in: theirs played here as they play it - not passed on, nobody here comes)
-            else if(asker.Owner != 0 && !SequenceOn && !Client.IsGPosing && dpsSpeeds.Group().Count == 0 && DpsSpeeds.ChainOf(scene, asker.Owner, withSelf: false).Count > 0
+            else if(asker.Owner != 0 && !sequence.SequenceOn && !Client.IsGPosing && dpsSpeeds.Group().Count == 0 && DpsSpeeds.ChainOf(scene, asker.Owner, withSelf: false).Count > 0
                     && !FarAway(asker.Owner, Kissing.ShownWithin * 2)) {
                 Log.Event("climax", $"{names.Who(asker.Owner)} pressed the heart near you - their sequence played here");
-                controls.SequenceStart(asker.Owner, true);
+                sequence.SequenceStart(asker.Owner, true);
             }
     }
 
     /// <summary>In a DPS, your big heart would do something now: start the sequence, or have you come with a pair's.</summary>
-    private bool HeartInDpsCan(double now) => !climaxes.ClimaxOn && now >= sharedClimax.ReadyAt && (!SequenceOn || controls.SequenceJoinable());
+    private bool HeartInDpsCan(double now) => !climaxes.ClimaxOn && now >= sharedClimax.ReadyAt && (!sequence.SequenceOn || sequence.SequenceJoinable);
 
     /// <summary>Your big heart pressed in a DPS.</summary>
     private void HeartInDps() {
-        if(SequenceOn) { sharedClimax.Join(); controls.CountClimax(); }   // (a pair's plays already, there too: nothing to send)
-        else { controls.SequenceStart(0, false); climaxes.SendHeart(); }
+        if(sequence.SequenceOn) { sharedClimax.Join(); controls.CountClimax(); }   // (a pair's plays already, there too: nothing to send)
+        else { sequence.SequenceStart(0, false); climaxes.SendHeart(); }
     }
 
     private float heartOpen;                // (the little buttons: 0 in, 1 out)
@@ -187,12 +183,12 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
                 heartDragged = true;
                 config.HeartAt += ImGui.GetIO().MouseDelta;
             }
-            var build = controls.SequenceBuild();
-            var sinceStart = now - controls.SequenceAt();
-            var building = SequenceYours && sinceStart < build;
-            var theirs = inDps && SequenceOn && !SequenceYours && !controls.SequenceJoinable();   // (a pair's, past its peak: yours after it)
+            var build = Sequence.SequenceBuild();
+            var sinceStart = now - sequence.StartedAt;
+            var building = sequence.SequenceYours && sinceStart < build;
+            var theirs = inDps && sequence.SequenceOn && !sequence.SequenceYours && !sequence.SequenceJoinable;   // (a pair's, past its peak: yours after it)
             var cooling = inDps && now < sharedClimax.ReadyAt;
-            var playing = SequenceOn || climaxes.ClimaxOn;
+            var playing = sequence.SequenceOn || climaxes.ClimaxOn;
             if(ImGui.IsItemDeactivated()) {
                 if(heartDragged) controls.Save();
                 else if(idle) { }   // (nothing going: greyed - its buttons only)
@@ -204,7 +200,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
                 controls.SetSpeed(MathF.Round((config.DpsSpeed + ImGui.GetIO().MouseWheel * 0.05f) * 20f) / 20f);
             }
             var titsT = controls.GrabTitsHeartT();   // (your hands on someone else's breasts, the heart pressed: theirs - shown as your own would be)
-            var beating = climaxes.ClimaxOn || SequenceYours || climaxes.SoloSeqOn || titsT >= 0;
+            var beating = climaxes.ClimaxOn || sequence.SequenceYours || climaxes.SoloSeqOn || titsT >= 0;
             var beat = beating ? 1f + 0.09f * MathF.Max(0f, MathF.Sin((float)climaxes.SinceShot(now) * 12f)) : 1f;
             Image(draw, "heart_base", centre, heart, 1f);
             // (an actor of yours controlled - Actor Controls: the heart's its own - orange, and saying so)
@@ -396,7 +392,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
     }
 
     /// <summary>(Every frame, the heart drawn or not) the wait after your climax in a DPS. A pair's: not yours, no wait.</summary>
-    private void HeartWait(double now) => sharedClimax.Wait(now, SequenceYours, controls.SequenceAt(), controls.SequenceBuild());
+    private void HeartWait(double now) => sharedClimax.Wait(now, sequence.SequenceYours, sequence.StartedAt, Sequence.SequenceBuild());
 
     /// <summary>The big heart pressed (or its key, or /slappy dps climax): you come - in a DPS, built up to by everyone in it.</summary>
     internal void HeartClimax(bool inDps, double now) {
@@ -406,7 +402,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
         // (fingering or stroking yourself: built up to - SoloClimax.cs)
         // (your hands on someone else's breasts: they come - GrabTits.cs; theirs already coming: nothing - never yours instead)
         else if(controls.GrabbingTits() && controls.GrabTitsOf() != (SelfActor()?.Address ?? 0)) controls.GrabTitsClimax();
-        else if(climaxes.SoloSeqOn || climaxes.OnYourself()) climaxes.StartSolo(SequenceOn);
+        else if(climaxes.SoloSeqOn || climaxes.OnYourself()) climaxes.StartSolo(sequence.SequenceOn);
         else if(!climaxes.ClimaxOn) { climaxes.Start(); if(climaxes.ClimaxOn) controls.CountClimax(); }   // (the big heart: a climax for the stats)
     }
 
@@ -415,7 +411,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
         if(!Client.IsGPosing && HeartGposeActor() != 0) return true;
         if(inDps) return HeartInDpsCan(now);
         if(controls.GrabbingTits() && controls.GrabTitsOf() != (SelfActor()?.Address ?? 0)) return !DrawnLalafell(controls.GrabTitsOf()) && climaxes.Of(controls.GrabTitsOf()).SoloT < 0 && controls.GrabTitsHeartT() < 0;
-        if(climaxes.SoloSeqOn || climaxes.OnYourself()) return !climaxes.SoloSeqOn && !climaxes.ClimaxOn && !climaxes.ReceiverClimaxOn && !SequenceOn;
+        if(climaxes.SoloSeqOn || climaxes.OnYourself()) return !climaxes.SoloSeqOn && !climaxes.ClimaxOn && !climaxes.ReceiverClimaxOn && !sequence.SequenceOn;
         return !climaxes.ClimaxOn && penisModes.MeHasPenis;
     }
 
@@ -446,7 +442,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
     // (a sequence of a DPS near you that you're not in - played here, watched: not yours, no heart for it)
     // (fingering yourself: the heart too - its climax is your own, built up to)
     private bool HeartGoing(bool inDps) =>
-        climaxes.StrokingYourself() || climaxes.FingeringYourself() || toyPosing.ToyOnMe() || controls.GrabbingTits() || controls.GrabbedTitsNow(SelfActor()?.Address ?? 0) || climaxes.SoloSeqOn || inDps || cumGroup.Around.Length > 0 || climaxes.ClimaxOn || SequenceYours;
+        climaxes.StrokingYourself() || climaxes.FingeringYourself() || toyPosing.ToyOnMe() || controls.GrabbingTits() || controls.GrabbedTitsNow(SelfActor()?.Address ?? 0) || climaxes.SoloSeqOn || inDps || cumGroup.Around.Length > 0 || climaxes.ClimaxOn || sequence.SequenceYours;
 
     /// <summary>Something for Clean up (GPose: any fluid at all - all of it cleaned up).</summary>
     private bool HeartDirty(nint me) => Client.IsGPosing ? GposeFluid : keptFluid.Count > 0 && CumOnMe(me);
@@ -482,7 +478,7 @@ internal sealed class ClimaxHearts(Settings config, ActorSettings actorSettings,
     /// <summary>The climax key, /slappy dps climax: as the big heart.</summary>
     internal void ClimaxCommand() {
         if(SelfActor() == null || SelfLalafell) { Chat.Print("[Slappy & Grabby] can't now"); return; }
-        if((SequenceOn && !controls.SequenceJoinable()) || climaxes.ClimaxOn) return;
+        if((sequence.SequenceOn && !sequence.SequenceJoinable) || climaxes.ClimaxOn) return;
         HeartClimax(dpsSpeeds.Group().Count > 0, clock.Elapsed.TotalSeconds);
     }
 

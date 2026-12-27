@@ -357,7 +357,7 @@ public sealed partial class Plugin {
             // (their heart pressed for you, their hands on yours: you come - built up to, as on your own)
             if(heart) {
                 // (only with DPS allowed with them - else nothing: grabbing isn't consent to that)
-                if(on == me && !climaxes.SoloSeqOn && consents.DpsOkFrom(remote)) climaxes.StartSolo(SequenceOn);
+                if(on == me && !climaxes.SoloSeqOn && consents.DpsOkFrom(remote)) climaxes.StartSolo(sequence.SequenceOn);
                 else if(on == me) Log.Event("grab tits", $"{Who(remote.Owner)} pressed the heart - DPS not allowed with them: you don't come");
             }
         }

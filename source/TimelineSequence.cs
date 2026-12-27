@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.Havok.Animation.Playback.Control.Default;
 
 namespace GrabbySlappy;
@@ -11,8 +10,12 @@ namespace GrabbySlappy;
 // (from the recording's depth) and held there, pumping a little on each throb as it comes (the climax's shots and the
 // receiver's spasms fired with it); then slid to the shallowest frame to rest - barely rocking - and back at it.
 // Everything you and the partner play goes by it together, so the two stay in step. On your screen only.
-public sealed partial class Plugin {
-    internal sealed class SeqPart {
+internal sealed class Sequence(Settings config, Scene scene, TimelineRecorder timeline, SharedClimax sharedClimax, Climaxes climaxes,
+    DpsSpeeds dpsSpeeds, DpsSounds dpsSounds, Faces faces, Voices voices, PenisModes penisModes, Sequence.Inputs inputs) {
+    internal sealed record Inputs(Func<nint, bool> SpeedByIpc, Func<nint, float?> AnimPaceOf, Func<nint, bool> LocalOne,
+        Func<nint, nint, int, bool> HandFingers, Func<nint, bool?> Fingered, Action CountClimax, Func<bool> IsDev, Action<double> CaptureStart);
+
+    private sealed class SeqPart {
         public string Name = string.Empty;
         public double Length;
         public float From, To;        // (speed at its start and end - eased between)
@@ -30,6 +33,10 @@ public sealed partial class Plugin {
         new() { Name = "Rest", Length = 7, From = 0.75f, To = 0.75f, Mood = -0.35f, Moans = 0.35f },
         new() { Name = "Back at it", Length = 3, From = 0.75f, To = 1.0f, Mood = 0.4f, Moans = 1f },
     };
+
+    internal static double Duration {
+        get { var total = 0.0; foreach(var part in TestSequence) total += part.Length; return total; }
+    }
 
     /// <summary>The climax's build-up: how long till you come.</summary>
     internal static double SequenceBuild() {
@@ -51,6 +58,11 @@ public sealed partial class Plugin {
     private int seqBeatTaker, seqBeatGiver;
     private double seqStrainAt;
 
+    internal double StartedAt => seqAt;
+    internal float HeldFrame => seqFrame;
+    internal nint WatchedLead => seqLead;
+    internal IReadOnlyCollection<nint> Controlled => seqSpeeds.Keys;
+    internal OralPace? MouthPace => seqOralPace;
     internal bool SequenceOn => seqAt >= 0;
     private volatile OralPace? seqOralPace;
     // (watching: a DPS near you that you're not in - a pair in it pressed the heart. Played here as they play it - its
@@ -58,13 +70,13 @@ public sealed partial class Plugin {
     private nint seqLead;
     private bool SequenceWatching => seqLead != 0;
     /// <summary>...and it's your climax: your heart pressed for it. A pair's that you're in: it plays, you don't come.</summary>
-    private bool SequenceYours => SequenceOn && sharedClimax.Yours;
+    internal bool SequenceYours => SequenceOn && sharedClimax.Yours;
     /// <summary>A pair's, in a DPS with you, still building up: your heart pressed now, you come with it too.</summary>
-    private bool SequenceJoinable => SequenceOn && !SequenceWatching && !sharedClimax.Yours && clock.Elapsed.TotalSeconds - seqAt < SequenceBuild();
+    internal bool SequenceJoinable => SequenceOn && !SequenceWatching && !sharedClimax.Yours && clock.Elapsed.TotalSeconds - seqAt < SequenceBuild();
     /// <summary>Whose chain the sequence plays: theirs you're watching - else yours (or your timeline target's).</summary>
-    private nint SequenceLead() => seqLead != 0 ? seqLead : TimelineSubject;
+    private nint SequenceLead() => seqLead != 0 ? seqLead : timeline.TimelineSubject;
     /// <summary>Whom it plays. Null: it's not on.</summary>
-    private HashSet<nint>? SequencedActors() => SequenceOn ? new(TimelineActors(SequenceLead(), seqLead)) : null;
+    internal HashSet<nint>? SequencedActors() => SequenceOn ? new(timeline.TimelineActors(SequenceLead(), seqLead)) : null;
     internal string SequencePartName => seqPart >= 0 && seqPart < TestSequence.Length ? TestSequence[seqPart].Name : string.Empty;
 
     /// <summary><paramref name="by"/>: the pair whose heart it was - none: yours. <paramref name="watch"/>: in a DPS you're not in.</summary>
@@ -72,14 +84,14 @@ public sealed partial class Plugin {
         if(SequenceOn) SequenceStop();
         seqLead = watch ? by : 0;
         sharedClimax.Begin(by);
-        if(by == 0) CountClimax();   // (the big heart's climax: one for the stats)
-        if(TimelinePausedNow) TimelinePause(false);
+        if(by == 0) inputs.CountClimax();   // (the big heart's climax: one for the stats)
+        timeline.Stop(seqLead);
         seqBase = watch ? dpsSpeeds.Watched(by) : dpsSpeeds.Base(config);
         seqAt = clock.Elapsed.TotalSeconds;
         seqPart = -1;
         seqSpeeds.Clear();
-        var total = 0.0; foreach(var part in TestSequence) total += part.Length;
-        if(IsDev() && LoggingOn) CaptureStart(total + 2);   // (the dev's, logging on: every frame of it written down - to see what went wrong)
+        var total = Duration;
+        if(inputs.IsDev() && LoggingOn) inputs.CaptureStart(total + 2);   // (the dev's, logging on: every frame of it written down - to see what went wrong)
     }
 
     internal unsafe void SequenceStop() {
@@ -90,7 +102,7 @@ public sealed partial class Plugin {
         seqOralPace = null;
         voices.Unpace();
         // (each played on at its own speed again, or the other plugin's rate - only what's still playing)
-        foreach(var actor in TimelineActors(SequenceLead(), seqLead)) {
+        foreach(var actor in timeline.TimelineActors(SequenceLead(), seqLead)) {
             if(!ObjectAlive(actor)) continue;
             foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
                 if(seqSpeeds.Remove(pointer, out var speed)) dpsSpeeds.PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
@@ -101,10 +113,10 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Timing just given to the other plugin - AnimSync.cs) what it has of those: at their own speed again.</summary>
-    private unsafe void SequenceReleaseTimed(IEnumerable<nint> animHeld) {
+    internal unsafe void SequenceReleaseTimed(IEnumerable<nint> animHeld, IReadOnlyList<(nint Giver, nint Receiver, int Hole)> posed) {
         if(seqSpeeds.Count == 0) return;
-        foreach(var actor in posedDps.All.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
-            if(!SpeedByIpc(actor) || !ObjectAlive(actor)) continue;
+        foreach(var actor in posed.SelectMany(p => new[] { p.Giver, p.Receiver }).Concat(animHeld).Distinct().ToList()) {
+            if(!inputs.SpeedByIpc(actor) || !ObjectAlive(actor)) continue;
             foreach(var pointer in AnimationControls(actor, includeEasedOut: true))
                 if(seqSpeeds.Remove(pointer, out var speed)) dpsSpeeds.PlayAtOwn(actor, (hkaDefaultAnimationControl*)pointer, speed);
         }
@@ -140,7 +152,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(Every frame, UI) the sequence a frame on: the speed set - or, held, the frame.</summary>
-    private unsafe void UpdateSequence() {
+    internal unsafe void UpdateSequence() {
         if(!SequenceOn) return;
         var who = SequenceLead();
         if(who == 0 || (SequenceWatching && !ObjectAlive(who)) || TimelineBase(who, out var time, out var length) == null || length <= 0) { SequenceStop(); return; }
@@ -153,15 +165,15 @@ public sealed partial class Plugin {
         if(part >= TestSequence.Length) { SequenceStop(); if(LoggingOn) Log.Debug("[climax] sequence done"); return; }
         var p = TestSequence[part];
         var into = t - partStart;
-        var group = TimelineActors(who, seqLead);
+        var group = timeline.TimelineActors(who, seqLead);
         voices.Pace(group, p.Moans, p.Name == "About to come" ? now + p.Length - into : double.PositiveInfinity);
         SequenceMood(group, p, now);
         // (only what plays this animation - the same length as it; the face's and the ears' own little ones left alone,
         // they came apart from the head held at another time)
         var controls = new List<(nint At, float? Pace)>();   // (Pace: the rate the other plugin has it at, if it does)
         foreach(var actor in group) {
-            if(SpeedByIpc(actor)) continue;   // (its playing's the other plugin's: it comes, at that speed)
-            var rate = animationSync.AnimPaceOf(actor);
+            if(inputs.SpeedByIpc(actor)) continue;   // (its playing's the other plugin's: it comes, at that speed)
+            var rate = inputs.AnimPaceOf(actor);
             var lead = TimelineBase(actor, out _, out var leadLength);
             foreach(var pointer in AnimationControls(actor)) {
                 var c = (hkaDefaultAnimationControl*)pointer;
@@ -180,7 +192,7 @@ public sealed partial class Plugin {
             seqPart = part;
             seqPartAt = now;
             if(p.Mode is 2 or 3) {
-                var rec = SequenceRecording(who, seqFrames);
+                var rec = timeline.SequenceRecording(who, seqFrames);
                 var target = SequenceFind(rec, (int)frameNow, seqFrames, p.Mode == 2);
                 seqHoldFrom = frameNow;
                 seqHoldTo = target < frameNow ? target + seqFrames : target;   // (forward, round the loop - never backward)
@@ -190,7 +202,7 @@ public sealed partial class Plugin {
                     seqGivers.Clear();
                     seqTakers.Clear();
                     foreach(var (from, on, which, _) in scene.Dps) {
-                        var reversed = climaxes.OralLicked(from, on, which) || HandFingers(from, on, which);
+                        var reversed = climaxes.OralLicked(from, on, which) || inputs.HandFingers(from, on, which);
                         var (giver, taker) = reversed ? (on, from) : (from, on);
                         if(group.Contains(giver)) seqGivers.Add(giver);
                         if(group.Contains(taker)) seqTakers.Add(taker);
@@ -277,8 +289,8 @@ public sealed partial class Plugin {
         var giving = false; var givingInHole = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
             if(climaxes.OralLicked(from, on, which)) { if(from == me) taking = true; continue; }   // (licked: you take it; licking: nothing of yours in anything)
-            if(from == me) { giving = true; if(!DpsLink.Hand(which) && which != DpsTits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
-            if(on == me && !DpsLink.Hand(which) && which != DpsTits) taking = true;
+            if(from == me) { giving = true; if(!DpsLink.Hand(which) && which != DpsLink.Tits) givingInHole = true; }   // (between the breasts: out in the open, as in a hand)
+            if(on == me && !DpsLink.Hand(which) && which != DpsLink.Tits) taking = true;
         }
         // (yours in a hole: it throbs, and it stays in there - nothing shot out; in a hand: it shoots; taking
         // it with one of your own: you shoot, from the moment you come)
@@ -300,9 +312,9 @@ public sealed partial class Plugin {
         {
             var cameHere = new HashSet<nint>();
             foreach(var (from, on, which, _) in scene.Dps) {
-                if(!LocalOne(from) || (on != me && !LocalOne(on)) || !cameHere.Add(from)) continue;
-                if(climaxes.OralLicked(from, on, which) || HandFingers(from, on, which)) climaxes.StartOtherReceiver(from);
-                if(!climaxes.OralLicked(from, on, which) && Fingered(from) != true) climaxes.StartOther(from, !DpsLink.Hand(which) && which != DpsTits);
+                if(!inputs.LocalOne(from) || (on != me && !inputs.LocalOne(on)) || !cameHere.Add(from)) continue;
+                if(climaxes.OralLicked(from, on, which) || inputs.HandFingers(from, on, which)) climaxes.StartOtherReceiver(from);
+                if(!climaxes.OralLicked(from, on, which) && inputs.Fingered(from) != true) climaxes.StartOther(from, !DpsLink.Hand(which) && which != DpsLink.Tits);
             }
         }
         climaxes.GposeGroupClimax(me);   // (GPose: the posed actors come too)
@@ -335,17 +347,12 @@ public sealed partial class Plugin {
         }
     }
 
-    /// <summary>(The timeline window) the sequence's row: play / stop, and what part it's in.</summary>
-    internal void DrawSequenceRow(bool recorded) {
-        if(SequenceOn) {
-            if(ImGui.Button("Stop sequence")) SequenceStop();
-            ImGui.SameLine();
-            var total = 0.0; foreach(var part in TestSequence) total += part.Length;
-            ImGui.TextUnformatted($"{SequencePartName}   ({clock.Elapsed.TotalSeconds - seqAt:0.0} / {total:0} s)");
-        } else {
-            if(ImGui.Button("Play the test sequence")) SequenceStart();
-            if(ImGui.IsItemHovered()) PluginTip.Text("This loop, at other speeds: slow, building, hard, bursts, flat out - held deep to come, rest, back at it.");
-            if(!recorded) { ImGui.SameLine(); ImGui.TextDisabled("(record it first for the deep hold)"); }
-        }
+    /// <summary>(Every frame, UI) your heartbeat: only through a climax you've started - the DPS's, or your own - not one you're watching.</summary>
+    internal void SoundBeat() {
+        if(SelfLalafell) return;
+        if(SequenceYours) {
+            var came = Array.FindIndex(TestSequence, part => part.Mode == 2);
+            dpsSounds.Beat(clock.Elapsed.TotalSeconds - seqAt, SequenceBuild(), TestSequence[came].Length, TestSequence[came + 1].Length);
+        } else if(climaxes.SoloSeqOn) climaxes.SoloBeat();
     }
 }

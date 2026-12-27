@@ -160,7 +160,9 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly ShaftOpening shaftOpening;
     private readonly Climaxes climaxes;
     private readonly ClimaxHearts hearts;
-    private readonly SharedClimax sharedClimax = new();   // (what of the sequence's climax is yours, and the wait after it)
+    private readonly Sequence sequence;
+    private readonly TimelineRecorder timeline;
+    private readonly TimelineWindow timelineWindow;
     internal readonly MeasuredTips measuredTips;
     private readonly SurfaceLook surfaceLook;
     private readonly HandleScreen handleScreen;
@@ -409,7 +411,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         animationSync = new AnimationSync(mainConfig, pairRoster.Peers, remotes, new() {
             Uid = () => pairRoster.Uid, Authorized = pairRoster.OwnerOf, NameOf = NameOf, AutoPref = pairList.AutoPrefForUid, MakeAutoPref = pairList.AutoPrefMakeForUid,
             Fighting = () => fight.Active, PhoneUp = () => phoneUp, Ask = consents.ConsentPrompt, Save = Save
-        }, lineUps, dpsSpeeds, new(() => TimingIsTheirs, PoseTimedByIpc, actor => dpsPoseByIpc.Count > 0 && PosedByIpc(actor), SequenceReleaseTimed));
+        }, lineUps, dpsSpeeds, new(() => TimingIsTheirs, PoseTimedByIpc, actor => dpsPoseByIpc.Count > 0 && PosedByIpc(actor), held => sequence!.SequenceReleaseTimed(held, posedDps!.All)));
         sceneAligns = new SceneAligns(spotShifts, IsActor, ActorOfMine);
         posedDps = new PosedDps(holeSpots, actorSettings, sceneAligns, animationSync, dpsPoseKinds, () => TimingIsTheirs,
             (giver, receiver) => dpsPoseByIpc.Remove((giver, receiver)), DpsPoseByIpcPrune);
@@ -518,17 +520,21 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsCommands = new DpsCommands(actorSettings, dps, posedDps, lineUps, dpsRecording, openMouths, openHoles, shafts, toybox, consents,
             dpsWindow, remotes, toyRemote, dpsLiveAsks, () => NoFollowHere, Save, new(
                 () => { if(grabTitsOf != 0) StopGrabTits("stopped."); }));
-        hearts = new ClimaxHearts(mainConfig, actorSettings, scene, climaxes, sharedClimax, shafts, shaftTips, shaftOpening, shaftTipPick,
+        var playing = new Playing();
+        timeline = new TimelineRecorder(scene, copyForTests, playing, dpsSpeeds, lineUps, openHoles, filesAhead);
+        var sharedClimax = new SharedClimax();   // (what of the sequence's climax is yours, and the wait after it)
+        sequence = new Sequence(mainConfig, scene, timeline, sharedClimax, climaxes, dpsSpeeds, dpsSounds, faces, voices, penisModes,
+            new(SpeedByIpc, animationSync.AnimPaceOf, LocalOne, HandFingers, Fingered, CountClimax, IsDev, CaptureStart));
+        hearts = new ClimaxHearts(mainConfig, actorSettings, scene, climaxes, sequence, sharedClimax, shafts, shaftTips, shaftOpening, shaftTipPick,
             standIns, floorDebug, bodyView, dpsSpeeds, dpsCommands, names, penisModes, holeSpots, toyPosing, keptFluid, shots, drips, jets, flood, cumAim, cumGroup,
             new(() => ActorHandsNow()?.Address ?? 0, () => ActorControlOn, FingeredInWords, () => GrabbingTits, () => grabTitsOf,
-                () => GrabTitsHeartT, GrabTitsClimax, GrabbedTitsNow, Save, speed => DpsSpeedSet = speed, settingsWindow.HeartBindPopup, CountClimax,
-                () => seqAt, () => SequenceJoinable, SequenceBuild, SequenceStart));
+                () => GrabTitsHeartT, GrabTitsClimax, GrabbedTitsNow, Save, speed => DpsSpeedSet = speed, settingsWindow.HeartBindPopup, CountClimax));
         dpsFrame = new DpsFrame(scene, actorSettings, dps, posedDps, consents, dpsPick, dpsBender, openMouths, dpsRecording, shafts,
             remotes, dpsPeople, dpsBody, dpsWindow, dpsProfiles, () => NoFollowHere, new(TitsLeadsFind, links => dpsBeforeGpose = links,
                 () => { if(dpsLiveAsks.Count > 0) UpdateDpsLiveAsks(); }));
         remoteToyWindow = new RemoteToyWindow(toyRemote, mainConfig, consents, remotes, NameOf, RemotePhoneAt, Save);
         windows.AddWindow(remoteToyWindow);
-        timelineWindow = new TimelineWindow(this);
+        timelineWindow = new TimelineWindow(timeline, sequence, copyForTests, playing);
         windows.AddWindow(timelineWindow);
         dpsDevWindow = new DpsDevWindow(actorSettings, faces, expressionCapture, drips, flood, strings, jets, fluidPick, copyForTests, () => climaxes.ClimaxOn, Save);
         windows.AddWindow(dpsDevWindow);
@@ -754,14 +760,5 @@ public sealed partial class Plugin : IDalamudPlugin {
             people[who] = new(Silent: !ObjectAlive(who) || LalaGuard(who), moanStrokeRates.GetValueOrDefault(who), climaxes.SoloPaceOf(who),
                 climaxes.HasSoloPace(who) && climaxes.Of(who).SoloT is >= 0 and < SoloBuild and var since ? SoloBuild - since : double.PositiveInfinity);
         voices.Update(people);
-    }
-
-    /// <summary>(Every frame, UI) your heartbeat: only through a climax you've started - the DPS's, or your own - not one you're watching.</summary>
-    private void SoundBeat() {
-        if(SelfLalafell) return;
-        if(SequenceYours) {
-            var came = Array.FindIndex(TestSequence, part => part.Mode == 2);
-            dpsSounds.Beat(clock.Elapsed.TotalSeconds - seqAt, SequenceBuild(), TestSequence[came].Length, TestSequence[came + 1].Length);
-        } else if(climaxes.SoloSeqOn) climaxes.SoloBeat();
     }
 }

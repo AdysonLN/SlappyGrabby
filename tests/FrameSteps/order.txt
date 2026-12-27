@@ -13,7 +13,7 @@ Tick | ask sync plugins | () => autoPairs.AskSyncPlugins(serverLink.Active) | au
 Tick | save settings | () => store.Tick(clock.Elapsed.TotalSeconds)
 Skins | tidy skins | TidySkins
 Bones | emote record | emoteRecorder.Frame
-Bones | timeline record | TimelineRecordFrame
+Bones | timeline record | timeline.TimelineRecordFrame
 Bones | face record | faceRecorder.Frame
 Bones | weapons | weaponFollow.Note
 Bones | trace: start | () => { jitterWatch.LegTrace("start"); headWatch.Trace("start"); }
@@ -69,7 +69,7 @@ Bones | jiggle | () => { var strokesPossible = scene.Dps.Count != 0 || testToy.A
 Bones | remote clamps | () => { using var read = toyRemote.ReadRuns(buzzingOnly : true); toysOnBodies.PoseClamps(read.Runs, clock.Elapsed.TotalSeconds); }
 Bones | pat kicks | shafts.ApplyPatKicks
 Bones | trace: jiggle | () => headWatch.Trace("jiggle")
-Bones | climax pose | () => { ApplyReceiverClimax(); LiftHeldShafts(); PoseClimaxShafts(); }
+Bones | climax pose | () => { climaxes.ApplyReceiverClimax(); LiftHeldShafts(); climaxes.PoseClimaxShafts(); }
 Bones | finger follow | ApplyFingerFollow
 Bones | stroke grips | FollowStrokeGrips
 Bones | leash: tied | TieLeashes
@@ -91,7 +91,7 @@ Bones | fluids | jets.ApplyFluidTest
 Bones | fluids: actors | jets.ApplyActorFluids
 Bones | fluids: others | jets.ApplyOthersFluids
 Bones | fluids: who to measure | jets.MeasureFluidSpots
-Bones | climax: shots | ApplyClimax
+Bones | climax: shots | climaxes.ApplyClimax
 Bones | flood | flood.ApplyFlood
 Bones | string drip | strings.ApplyStringDrip
 Bones | drool | drool.ApplyDrool
@@ -100,7 +100,7 @@ Bones | drip pools | puddles.TidyDripPools
 Bones | kept cum: bodies | keptFluid.ApplyKeptCum
 Bones | cum eyes | cumEyes.ApplyCumEyes
 Bones | climax capture | CaptureFrame
-Bones | sound demo: frame | SoundThrobs
+Bones | sound demo: frame | climaxes.SoundThrobs
 Bones | trace: climax | () => headWatch.Trace("climax")
 Bones | gpose export | GposeExportFrame
 Bones | snap watch | snapWatch.Check
@@ -152,7 +152,7 @@ UiOn | being led | UpdateBeingLed
 UiOn | let go key | UpdateLetGoKey
 UiOn | undress | () => { UpdateUndressKey(); UpdateUndressConsent(); }
 UiOn | fight | fightWindow.UpdateFight
-UiOn | lineup | () => lineUps.Update(config, SequencedActors(), WorldSteady(), ! NoFollowHere)
+UiOn | lineup | () => lineUps.Update(config, sequence.SequencedActors(), WorldSteady(), ! NoFollowHere)
 UiOn | dps | dpsFrame.UpdateDps
 UiOn | remote toys | remoteToyWindow.UpdateRemoteToys | toyRemote.Forget
 UiOn | oral | () => oral.UpdateOral(SelfActor()?.Address ?? 0)
@@ -163,13 +163,13 @@ UiOn | hole fit | holeFits.Update
 UiOn | dps rates | dpsRates.UpdateRates
 UiOn | hand dps | UpdateHandDps
 UiOn | gpose settings | UpdateGposeProfiles
-UiOn | climax | UpdateClimax
+UiOn | climax | hearts.UpdateClimax
 UiOn | kept cum | keptOwners.UpdateKeptOwners
-UiOn | timeline partner | UpdateTimelinePartner
-UiOn | timeline sequence | UpdateSequence
-UiOn | solo climax | UpdateSoloSeq
-UiOn | dps speed | () => { if(dpsSpeeds.Update(config, SequencedActors(), seqSpeeds, dps.LostOne)) Save(); } | dpsSpeeds.NothingPaced
-UiOn | receiver shoot | UpdateReceiverShoot
+UiOn | timeline partner | timeline.UpdateTimelinePartner
+UiOn | timeline sequence | sequence.UpdateSequence
+UiOn | solo climax | climaxes.UpdateSoloSeq
+UiOn | dps speed | () => { if(dpsSpeeds.Update(config, sequence.SequencedActors(), sequence.Controlled, dps.LostOne)) Save(); } | dpsSpeeds.NothingPaced
+UiOn | receiver shoot | climaxes.UpdateReceiverShoot
 UiOn | carry | UpdateCarry
 UiOn | tail drag | UpdateTailDrag
 UiOn | kiss | () => kissControls.UpdateKiss(actorsShown)
@@ -198,7 +198,7 @@ UiOn | leash window | UpdateLeashWindow
 UiOn | rope grounds | UpdateRopeGrounds
 UiOn | moans | UpdateMoans
 UiOn | mouth sounds | mouthSounds.Update
-UiOn | sound demo | SoundBeat
+UiOn | sound demo | sequence.SoundBeat
 UiOn | sounds | soundPlayer.Tick
 UiOn | leash actors | UpdateStandIns
 UiOn | render order | () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)

@@ -325,9 +325,9 @@ public sealed partial class Plugin {
 
     /// <summary>As the big heart in a DPS: everyone posed in one comes together.</summary>
     private bool IpcGroupClimax() {
-        if(!IpcGposeReady || SelfActor() == null || SelfLalafell || SequenceOn || dpsSpeeds.Group().Count == 0) return false;
+        if(!IpcGposeReady || SelfActor() == null || SelfLalafell || sequence.SequenceOn || dpsSpeeds.Group().Count == 0) return false;
         hearts.HeartClimax(true, clock.Elapsed.TotalSeconds);
-        return SequenceOn;
+        return sequence.SequenceOn;
     }
 
     // ---------------------------------------------------------------- whose timing it is

@@ -134,7 +134,7 @@ public sealed partial class Plugin {
         new("crouch wheel", () => { phoneMouse.WheelForCrouch(false); crouching.Over(); }, TurnedOff),   // (standing, in GPose too: UpdateCrouch doesn't run while it's off)
         new("carried weapons", () => { carryPoser.ClearCarryPoses(); weaponFollow.HideCarried(); }, Unloaded, TurnedOff),   // (nobody carried now: their weapons shown again)
         new("sounds", sounds.Stop, Unloaded),   // (waited for with the rest, below)
-        new("sequence", SequenceStop, Unloaded, TurnedOff),   // (while it's still known who's in a DPS, and the actors are there: played on at their own speed)
+        new("sequence", sequence.SequenceStop, Unloaded, TurnedOff),   // (while it's still known who's in a DPS, and the actors are there: played on at their own speed)
         new("heart", hearts.Clear, TurnedOff),   // (pressed over IPC and not done yet: not done once it's on again)
 
         // ---- what's remembered of who was there, and what's ours in the world
@@ -155,7 +155,7 @@ public sealed partial class Plugin {
         new("loose bodies", LooseModels.LooseBodiesGone, Unloaded),
         new("objects still waiting", ownObjects.DeleteQueuedObjects, Unloaded),   // (the bone update's off: they go at once)
         new("capture", CaptureStop, Unloaded),
-        new("timeline", () => { if(TimelinePausedNow) TimelinePause(false); }, Unloaded),   // (an animation held on it: played on)
+        new("timeline", () => timeline.Stop(sequence.WatchedLead), Unloaded),   // (an animation held on it: played on)
         new("posed DPS", () => posedDps.Clear(), LoggedOut),
         new("posed DPS over ipc", () => dpsPoseByIpc.Clear(), LoggedOut),
         new("timing over ipc", () => externalTiming = false, LoggedOut),

@@ -591,6 +591,7 @@
   RpTipsyWalk
   RpWakes
   SceneAligns
+  Sequence
   ShaftAfter
   ShaftGrip
   ShaftNotes
@@ -633,6 +634,9 @@
   Tally
   TestCopy
   TestToy
+  TimelinePin
+  TimelineRecorder
+  TimelineRecording
   Tipsiness
   TipsyScreen
   TitleTurns
@@ -783,8 +787,6 @@
   StrokeFollow.cs
   SurfaceHands.cs
   TailDrag.cs
-  TimelineRec.cs
-  TimelineSequence.cs
   Tits.cs
   TouchPresets.cs
   Undress.cs
@@ -856,6 +858,7 @@
   SyncMessages
   SyncToolbar
   TargetCircle
+  TimelineWindow
   ToyboxWindow
   ToyPanel
   ToyRemoteSync
@@ -925,6 +928,8 @@ plain data, saved: every field is a part of the settings file:
   Settings
   SignPlace
   SyncPair
+  TimelinePin
+  TimelineRecording
   ToyRoute
   UndressPiece
 plain data, read once from a file or a model and then only asked:

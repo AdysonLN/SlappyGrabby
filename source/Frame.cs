@@ -138,7 +138,7 @@ public sealed partial class Plugin {
             // (the bone update, before the game's own part. "trace: ..." only do something while one's written to the log)
             Bones: List(CrashNote.Phase.Bones, true,
                 new("emote record", emoteRecorder.Frame),
-                new("timeline record", TimelineRecordFrame),
+                new("timeline record", timeline.TimelineRecordFrame),
                 new("face record", faceRecorder.Frame),
                 new("weapons", weaponFollow.Note),           // (first: how each sits where the game's put it)
                 new("trace: start", () => { jitterWatch.LegTrace("start"); headWatch.Trace("start"); }),
@@ -298,7 +298,7 @@ public sealed partial class Plugin {
                 new("let go key", UpdateLetGoKey),
                 new("undress", () => { UpdateUndressKey(); UpdateUndressConsent(); }),
                 new("fight", fightWindow.UpdateFight),
-                new("lineup", () => lineUps.Update(config, SequencedActors(), WorldSteady(), !NoFollowHere)),
+                new("lineup", () => lineUps.Update(config, sequence.SequencedActors(), WorldSteady(), !NoFollowHere)),
                 new("dps", dpsFrame.UpdateDps),
                 new("remote toys", remoteToyWindow.UpdateRemoteToys, toyRemote.Forget),
                 new("oral", () => oral.UpdateOral(SelfActor()?.Address ?? 0)),
@@ -311,10 +311,10 @@ public sealed partial class Plugin {
                 new("gpose settings", UpdateGposeProfiles),
                 new("climax", hearts.UpdateClimax),
                 new("kept cum", keptOwners.UpdateKeptOwners),
-                new("timeline partner", UpdateTimelinePartner),
-                new("timeline sequence", UpdateSequence),
+                new("timeline partner", timeline.UpdateTimelinePartner),
+                new("timeline sequence", sequence.UpdateSequence),
                 new("solo climax", climaxes.UpdateSoloSeq),
-                new("dps speed", () => { if(dpsSpeeds.Update(config, SequencedActors(), seqSpeeds, dps.LostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
+                new("dps speed", () => { if(dpsSpeeds.Update(config, sequence.SequencedActors(), sequence.Controlled, dps.LostOne)) Save(); }, dpsSpeeds.NothingPaced),   // (it failed: nobody told that their speed's ours - Anim.Paced)
                 new("receiver shoot", climaxes.UpdateReceiverShoot),
                 new("carry", UpdateCarry),
                 new("tail drag", UpdateTailDrag),
@@ -345,7 +345,7 @@ public sealed partial class Plugin {
                 new("rope grounds", UpdateRopeGrounds),
                 new("moans", UpdateMoans),
                 new("mouth sounds", mouthSounds.Update),
-                new("sound demo", SoundBeat),
+                new("sound demo", sequence.SoundBeat),
                 new("sounds", soundPlayer.Tick),
                 new("leash actors", UpdateStandIns),
                 new("render order", () => renderOrder.KeepRenderOrder(clock.Elapsed.TotalSeconds)),
@@ -640,7 +640,7 @@ public sealed partial class Plugin {
     /// <summary>The DPS mouth leans just like a kiss, so even without a kiss the rest still runs.</summary>
     private void ApplyKiss() {
         if(kissing.PoseKisses(soundPlayer)) headWatch.Trace("kiss");
-        using(Time("kiss: oral")) oral.Apply(new(seqOralPace, stances, dpsBender, mouthSounds));
+        using(Time("kiss: oral")) oral.Apply(new(sequence.MouthPace, stances, dpsBender, mouthSounds));
         headWatch.Trace("oral");
         using(Time("kiss: crouch")) CrouchAfterKisses();
         headWatch.Trace("crouch");
