@@ -104,7 +104,7 @@ public sealed partial class Plugin {
         Use.LightFor => ("Giving a light", FontAwesomeIcon.Fire, string.Empty),
         Use.Feed => ("Held to their lips", FontAwesomeIcon.HandHolding, "Till they've had enough, or you have."),
         Use.Catch => ("Lit", FontAwesomeIcon.Fire, string.Empty),
-        Use.Present => ("Offer", FontAwesomeIcon.HandHolding, "Held out to someone."),
+        Use.Present => ("Show", FontAwesomeIcon.HandHolding, "Show only holds it up. Target a pair for \"Give to\"."),
         Use.Reveal => ("Open", FontAwesomeIcon.BoxOpen, "The lid lifted, then closed again."),
         Use.Smell => ("Smell", FontAwesomeIcon.Seedling, "Brought up to your nose."),
         Use.Talk => ("Talk", FontAwesomeIcon.Microphone, "Held at your mouth until you stop."),

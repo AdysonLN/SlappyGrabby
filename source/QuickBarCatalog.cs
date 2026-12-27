@@ -229,7 +229,7 @@ public sealed partial class Plugin {
         if(PropScene.PoursOut(prop.Rig))
             foreach(var glass in scene.PourTargets(me, prop.Id))
                 if(glass.Owner == me) return (RpUse(Use.Pour).Name, () => propDoings.RpDo(item, Use.Pour, glass.Id));
-        foreach(var use in PropScene.Actions(prop)) if(use is Use.Finish or Use.Present) return (RpUse(use).Name, () => propDoings.RpDo(item, use));
+        foreach(var use in PropScene.Actions(prop)) if(use is Use.Finish or Use.Present) return (use == Use.Present ? RpUse(use).Tip : RpUse(use).Name, () => propDoings.RpDo(item, use));
         return null;
     }
 

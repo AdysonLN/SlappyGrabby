@@ -150,7 +150,7 @@ public sealed partial class Plugin {
                 case Use.ToLips: Put(1, new("To lips", FontAwesomeIcon.Kiss, Off: busy.Length > 0 ? busy : propDoings.RpInMouth(me) != null ? "There's one in your lips already." : string.Empty, Tap: Press(use))); break;
                 case Use.TakeOut: Put(1, new("Take out", FontAwesomeIcon.HandHolding, Off: busy.Length > 0 ? busy : !propDoings.FreeHand(me, 0) && !propDoings.FreeHand(me, 1) ? "Both hands are full." : string.Empty, Tap: Press(use))); break;
                 case Use.Uncap or Use.Recap: Put(1, new(RpUse(use).Name, FontAwesomeIcon.WineBottle, Off: busy, Tap: Press(use))); break;
-                case Use.Present: Put(1, new("Offer", FontAwesomeIcon.HandHoldingHeart, Off: busy, Tap: Press(use))); break;
+                case Use.Present: Put(1, new(RpUse(use).Tip, FontAwesomeIcon.HandHoldingHeart, Off: busy, Tap: Press(use))); break;
                 default: Put(1, new(RpUse(use).Name, RpUse(use).Icon, Off: busy, Tap: Press(use))); break;
             }
         }
