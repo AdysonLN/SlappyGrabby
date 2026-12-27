@@ -16,6 +16,15 @@ internal static class SceneArm
     internal static Vector3 Wrist(this ArmSample arm)=>arm.Wrist(Upper,Fore);
     /// <summary>The wrist there instead, the elbow on the side of it where it is, the hand turned as it was.</summary>
     internal static ArmSample To(this ArmSample arm,Vector3 wrist)=>arm.To(wrist,Upper,Fore);
+    /// <summary>The shortest way round from one direction to another.</summary>
+    internal static Quaternion Onto(Vector3 from,Vector3 to)
+    {
+        var a=Vector3.Normalize(from);var b=Vector3.Normalize(to);float d=Vector3.Dot(a,b);
+        if(d<-.9999f)return Quaternion.CreateFromAxisAngle(Vector3.Normalize(Vector3.Cross(a,MathF.Abs(a.X)<.9f?Vector3.UnitX:Vector3.UnitY)),MathF.PI);
+        var c=Vector3.Cross(a,b);return Quaternion.Normalize(new(c.X,c.Y,c.Z,1+d));
+    }
+    /// <summary>All of it round the shoulder.</summary>
+    internal static ArmSample About(this ArmSample arm,Quaternion by)=>arm with {Upper=Vector3.Transform(arm.Upper,by),Forearm=Quaternion.Normalize(by*arm.Forearm)};
     /// <summary>So far from one to the other, all of it together.</summary>
     internal static ArmSample Between(in ArmSample a,in ArmSample b,float t)=>ArmSample.Between(a,b,new Vector3(t));
     /// <summary>Thrown from the one to the other: the upper arm first, the forearm faster and faster after it, the hand last.</summary>
@@ -27,8 +36,8 @@ internal static class SceneArm
 }
 public sealed partial class PropScene
 {
-    internal static bool Gym(Prop p)=>p.Rig.Kind is "dumbbell" or "fan" or "towel" or "book" or "bubbles" or "ball" or "dart";
-    internal static int GymPoses(string kind)=>kind switch{"dumbbell"=>3,"fan"=>3,"towel"=>2,"book" or "bubbles"=>ShelfPoses(kind),"ball" or "dart"=>PlayPoses(kind),_=>1};
+    internal static bool Gym(Prop p)=>p.Rig.Kind is "dumbbell" or "fan" or "towel" or "book" or "bubbles" or "ball" or "dart" or "sparkler";
+    internal static int GymPoses(string kind)=>kind switch{"sparkler"=>SparkPoses,"dumbbell"=>3,"fan"=>3,"towel"=>2,"book" or "bubbles"=>ShelfPoses(kind),"ball" or "dart"=>PlayPoses(kind),_=>1};
 
     // ---- how each is held
     static readonly ArmSample[] Dumbbell={
@@ -87,6 +96,7 @@ public sealed partial class PropScene
         "dumbbell"=>Dumbbell[Math.Clamp(pose,0,2)],
         "book" or "bubbles"=>ShelfPose(p,pose),
         "fan"=>pose switch{1=>ByFace(p,FanMouth),2=>FanShut,_=>FanOpen},
+        "sparkler"=>SparkAt(pose),
         "purse"=>BagAt(p,pose),
         "towel"=>pose==1?TowelArm:TowelHand,
         _=>PlayPose(p,pose)};
@@ -227,5 +237,5 @@ public sealed partial class PropScene
         p.Side=null;p.Mouth=false;p.Held=null;p.Worn=where;p.LaysOn=where;p.Arm=null;Rest(p);
     }
     Pose WornPose(Prop p){var f=FrontOf(actors[p.Owner],null);return new(f.Middle,f.Chest);}
-    static bool GymGoesOn(Use use)=>use is Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle;
+    static bool GymGoesOn(Use use)=>use is Use.Curl or Use.Press or Use.Fan or Use.Read or Use.Blow or Use.Dribble or Use.Juggle or Use.Wave;
 }

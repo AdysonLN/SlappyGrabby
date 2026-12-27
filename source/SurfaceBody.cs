@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 internal sealed partial class StandingBody {
     private readonly Dictionary<(nint Who, int Side), (Vector3 Wrist, long At)> reached = ByAddress.Map<(nint Who, int Side), (Vector3 Wrist, long At)>(k => k.Who);   // (a hand pouring into what stands somewhere: where that wrist's to be. The body bends to it as to one that's on something)
 
-    private sealed class LeanBody {
+    internal sealed class LeanBody {
         public LeanBase Base;                                    // (calm: what's decided isn't, by a breath)
         public bool Calm;
         public LeanBend Aims;                                    // (what the bend's after: eased twice)
@@ -24,6 +24,8 @@ internal sealed partial class StandingBody {
         public LeanBend Bend;
         public LeanStance Stands, Goal;                          // (the hips now; where it's going)
         public float Turns;                                      // (how fast they're turning, degrees a second)
+        public float Look;                                       // (the head round from the chest, degrees: at a pool table)
+        public float Rise, Rises, RiseTo;                        // (stood on something, so high over the floor, in the model's metres; how far up onto it, 0 to 1; how high that is)
         public readonly LeanFoot[] Feet = { new(), new() };
         public readonly PlacedLeg[] Legs = new PlacedLeg[2];    // (put by hand, as shown)
         public readonly float[] Short = new float[2];
@@ -36,16 +38,16 @@ internal sealed partial class StandingBody {
         public bool Stays, Held;                                 // (stays there till it walks off; a hand on something a moment ago)
         public float Fast;                                       // (how fast the game moves them, m/s)
         public void Clear() {
-            (Bend, Aims, Stands, Goal, Stays, Held, Fast, Last, Faces, Calm, Unwinds, Turns) = (default, default, default, default, false, false, 0, -1, 0, false, false, 0);
+            (Bend, Aims, Stands, Goal, Stays, Held, Fast, Last, Faces, Calm, Unwinds, Turns, Look, Rise, Rises) = (default, default, default, default, false, false, 0, -1, 0, false, false, 0, 0, 0, 0);
             Past[0] = Past[1] = 0;
             foreach(var foot in Feet) (foot.At, foot.From, foot.To, foot.Done, foot.Lift) = (default, default, default, 1, 0);
             (Stops[0], Stops[1]) = (null, null);
             Legs[0] = Legs[1] = default;
         }
-        public bool On => Bend != default || Stands != default || Feet[0].At != default || Feet[1].At != default || Legs[0].Any || Legs[1].Any;
+        public bool On => Look != 0 || Rises > 0 || Bend != default || Stands != default || Feet[0].At != default || Feet[1].At != default || Legs[0].Any || Legs[1].Any;
     }
     /// <summary>A foot on its way from one place it stood to the next.</summary>
-    private sealed class LeanFoot {
+    internal sealed class LeanFoot {
         public LeanStance At, From, To;
         public float Done = 1, Lift;
         public (Vector3 Stood, Quaternion Turn, float Swing)? Handle;
@@ -63,13 +65,27 @@ internal sealed partial class StandingBody {
             At = Done >= 1 ? To : LeanStance.Of(at);
         }
     }
+    // ---- at a pool table, down at a fuse (the games': Games.cs)
+    /// <summary>Where they're to stand for what they're at, and how bent. Null: that's theirs, or their hands'.</summary>
+    internal Func<nint, LeanBody, Quaternion, Vector3, float, LeanShot?> Shot { get; set; } = static (_, _, _, _, _) => null;
+    /// <summary>Whoever's at something of the sort: how they stand is read each frame.</summary>
+    internal Action<List<nint>> Players { get; set; } = static _ => { };
+    private readonly List<nint> playing = [];                    // (this frame)
+    /// <summary>...at it: done with it, they go back to where the game has them.</summary>
+    internal Func<nint, bool> Plays { get; set; } = static _ => false;
+    /// <summary>...or squatting down to something: posed though they've not stepped.</summary>
+    internal Func<nint, bool> Squats { get; set; } = static _ => false;
+    private const float HopTakes = .46f;                         // (seconds up onto what they stand on)
+    /// <summary>How they stand, for whoever poses them besides.</summary>
+    internal LeanBody? BodyOf(nint who) => leanBodies.GetValueOrDefault(who);
+
     private readonly Dictionary<nint, LeanBody> leanBodies = new();   // (handed on by hand to a copy in GPose: MovedTo)
 
     /// <summary>The ankle above its usual height, on the toes or on the heel. Pitch is in degrees.</summary>
     internal static float FootRise(float pitch) => (pitch > 0 ? .13f : .05f) * MathF.Sin(MathF.Abs(pitch) * MathF.PI / 180);
 
     // The handle and the pair keep what was asked. Only the body eases towards it.
-    private readonly record struct PlacedLeg(Vector3 Foot, float Yaw, float Pitch, float Knee) {
+    internal readonly record struct PlacedLeg(Vector3 Foot, float Yaw, float Pitch, float Knee) {
         private const float Degree = MathF.PI / 180;
         public bool Any => this != default;
         public float Rises => FootRise(Pitch);
@@ -110,6 +126,9 @@ internal sealed partial class StandingBody {
     private void LeanBodiesRead() {
         if(around.Looks() && around.Me() is not 0 and var me) LeanRead(me);
         foreach(var key in leans.Keys) LeanRead(key.Who);
+        playing.Clear();
+        Players(playing);
+        foreach(var who in playing) LeanRead(who);
         foreach(var remote in remotes.Values) if((remote.Standing.Stance != null || remote.Standing.Legs != null) && remote.Owner != 0) LeanRead(remote.Owner);
         // (read again, one that's there stays where it is in there; and what's gone through may be taken out of on the way)
         foreach(var (who, body) in leanBodies) if(body.On || body.Stays) LeanRead(who);
@@ -249,6 +268,7 @@ internal sealed partial class StandingBody {
         public bool Wall, Fresh;                                 // (a hand on one; a spot that's new)
         public LeanPins Pins;
         public LeanTrial? Trial;
+        public LeanShot? Shot;                                   // (down on a shot at a pool table: that says all of it)
         /// <summary>Off, or somebody else's: the game's own feet again.</summary>
         public readonly bool Gone => Body.Fast > .5f || !Free;
         public readonly Vector3? Wrist(int side) => side == 0 ? Left : Right;
@@ -271,6 +291,10 @@ internal sealed partial class StandingBody {
         if(s.Held) body.Stays = true;
         else if(s.Pair != null && !Client.IsGPosing) body.Stays = s.Pair.Standing.Stance != null || s.Pair.Standing.Legs != null;
         if(s.Gone || s.Pair == null && stayOff) body.Stays = false;
+        // (down on a shot at a pool table: that says where, and how bent. PoolBody.cs)
+        s.Shot = s.Gone ? null : Shot(who, body, rootTurn, s.RootAt, s.Scale);
+        if(s.Shot != null) { body.Stays = true; walls.Clear(); }
+        else if(!s.Held && Plays(who)) body.Stays = false;       // (done with it: back to where the game has them)
         var wasGoal = body.Goal;
         LeanGoalFor(ref s);
         // (and that's never past what the feet are let go to: they'd try again and again)
@@ -280,13 +304,13 @@ internal sealed partial class StandingBody {
         // (the legs as they've been put, there; off to another spot, not any more)
         if(s.Pair == null && wasGoal != default && Vector2.Distance(body.Goal.Step, wasGoal.Step) > .25f) around.LegsBack();
         for(var side = 0; side < 2; side++) {
-            var to = body.Stays && s.Free && around.Leg(who, side) is { Any: true } leg
-                ? new PlacedLeg(leg.Foot, leg.Yaw, leg.Pitch, leg.Knee) : default;
+            var to = s.Shot is { } on ? Put(side == 0 ? on.Left : on.Right) : body.Stays && s.Free && around.Leg(who, side) is { Any: true } leg ? Put(leg) : default;
             if(body.Legs[side] == to) continue;
             body.Legs[side] = body.Legs[side].Toward(to, s.Dt, s.Scale * body.Base.Unit, s.Mine && around.LegDragged());
             s.Trial = null;
         }
         if(s.Trial == null) s.Pins = Pins(body);
+        static PlacedLeg Put(LegPose leg) => new(leg.Foot, leg.Yaw, leg.Pitch, leg.Knee);
         LeanFeetOn(s);
         LeanFeetStop(s);
         LeanHipsOn(s);
@@ -354,7 +378,10 @@ internal sealed partial class StandingBody {
     private void LeanGoalFor(ref OneStep s) {
         var body = s.Body;
         var (one, two) = (body.Feet[0], body.Feet[1]);
-        if(s.Held && s.Pair?.Standing.Stance is { } with && !Client.IsGPosing && LeanTold(with, s.ToModel, s.Scale * body.Base.Unit, LeanTheirs(s.Pair, s.RootAt) - s.RootAt) is var its) {
+        if(s.Shot is { } shot) {
+            if(shot.Stands.To(body.Goal) > .03f && one.Done >= 1 && two.Done >= 1 || body.Goal == default) body.Goal = shot.Stands;
+            (body.Faces, body.Unwinds) = (body.Goal.Yaw, false);
+        } else if(s.Held && s.Pair?.Standing.Stance is { } with && !Client.IsGPosing && LeanTold(with, s.ToModel, s.Scale * body.Base.Unit, LeanTheirs(s.Pair, s.RootAt) - s.RootAt) is var its) {
             // (a pair's: where they say they are, a hand on something too)
             if(its.To(body.Goal) > .02f) body.Goal = its;
             body.Faces = its.Yaw;
@@ -483,10 +510,11 @@ internal sealed partial class StandingBody {
     private static void LeanBendOn(in OneStep s) {
         var (body, dt) = (s.Body, s.Dt);
         var down = s.Held || body.Stays ? s.Level : 0;
-        var trial = s.Trial ?? (s.Left != null || s.Right != null || down > 0 || s.Pins.Shift != default
+        var trial = s.Shot is { } shot ? new LeanTrial(body.Goal, shot.Bend with { Shift = shot.Bend.Shift + LeanOverFeet(body.Legs[0], body.Legs[1]) }, default) : s.Trial ?? (s.Left != null || s.Right != null || down > 0 || s.Pins.Shift != default
             ? LeanFor(body.Base, body.Goal, s.Left, s.Right, s.Walls, s.Pins, down, s.Wall) : default);
         (body.Short[0], body.Short[1]) = (trial.Short.X, trial.Short.Y);
         var near = 1 - SmoothStep(Math.Clamp((body.ToGo - .04f) / .22f, 0, 1));
+        LeanRises(s, near);
         var goal = default(LeanBend).Toward(trial.Bend, near) with { Down = trial.Bend.Down * (.45f + .55f * near) };
         // Get down to the squat before putting weight on the knees. On the way up wait for
         // the feet to take it back. APE eases both halves of the transfer from the same pins.
@@ -508,6 +536,18 @@ internal sealed partial class StandingBody {
         body.Aims = body.Aims.Toward(goal, 1 - MathF.Exp(-dt * 9 * eases));
         body.Bend = body.Bend.Toward(body.Aims, 1 - MathF.Exp(-dt * 13 * eases)) with { Kneel = transfer };
         if(goal.Next && body.Bend.Next && body.Aims.Next) body.Bend = body.Aims = default;
+    }
+
+    /// <summary>Up on what they need to stand on: a small hop, and one down again. And their head round to what they're at.</summary>
+    private static void LeanRises(in OneStep s, float near) {
+        var (body, dt) = (s.Body, s.Dt);
+        var rises = s.Shot is { Rise: > 0 } on ? on.Rise : 0;
+        if(rises > 0) body.RiseTo = body.Rises <= 0 ? rises : body.RiseTo + (rises - body.RiseTo) * (1 - MathF.Exp(-dt * 8));
+        body.Rises = Math.Clamp(body.Rises + (rises > 0 ? 1 : -1) * dt / HopTakes, 0, 1);
+        var hop = MathF.Sin(MathF.PI * body.Rises);
+        body.Rise = body.Rises <= 0 ? 0 : body.RiseTo * SmoothStep(body.Rises) + .045f * body.Base.Unit * hop * hop;
+        body.Look += ((s.Shot?.Look ?? 0) * near - body.Look) * (1 - MathF.Exp(-dt * 7));
+        if(s.Shot == null && MathF.Abs(body.Look) < .05f) body.Look = 0;
     }
 
     /// <summary>A hand on a wall, a pole: where it'll be once they're down, gone down along that with them (LeanSlides).</summary>

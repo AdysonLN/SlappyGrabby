@@ -97,7 +97,8 @@ internal sealed partial class PropSharing(Settings config, IPropConsent consent,
     PropOwners owners, Scene activity, Faces faces, Companions companions, Pairs pairs, Leans leans, Func<string, string> RpSmokeOf) {
     internal const float RpNearThem = 3.4f;                 // (metres between two of you: further off nothing's offered)
 
-    internal string RpFirstName(nint who) => pairs.NameOf(who).Split(' ')[0];
+    internal string RpFirstName(nint who) => FirstName(pairs.NameOf(who));
+    internal static string FirstName(string name) => name.Split(' ')[0];
 
     // ---- who there is
     /// <summary>Somebody with the plugin, there and awake: things can be given to them.</summary>
@@ -164,6 +165,8 @@ internal sealed partial class PropSharing(Settings config, IPropConsent consent,
 // What the mouse can do with a prop in either hand, and the offers beside it.
 internal sealed partial class PropOffers(Settings config, Props props, PropDoings propDoings, PropSharing propSharing, PropHands propHands,
     StandingBody standing, TipsyScreen tipsyScreen, FlameDrag flame, Action mouseBusy, Action<ImDrawListPtr, string, Vector2, float, float> Image) {
+    internal string FirstNameOf(nint who) => propSharing.RpFirstName(who);
+
     /// <summary>What you can do for one of them with what you hold: light theirs, fill their glass; hand it over, if they're who you've targeted.</summary>
     internal List<(string Name, string Tip, FontAwesomeIcon Icon, Action? Tap, Action? Hold)> RpForThem(RpItem held, int most = 3, bool gives = true) {
         var all = new List<(string, string, FontAwesomeIcon, Action?, Action?)>();

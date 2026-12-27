@@ -21,7 +21,7 @@ public sealed partial class PropScene
         internal Vector3 At;internal Quaternion Turn;       // (where it's held out, a little behind the two of them)
         internal float On;internal double Lit=double.NaN;   // (a flame at it: for how long; since when it burns)
     }
-    internal const float OfferThere=.80f, OfferBack=.75f, OfferFor=25, TakesFor=.64f, HasAt=.80f;     // (s: held out; back; no longer than that; a hand to it; it's that hand's)
+    internal const float OfferThere=.80f, OfferBack=.75f, OfferFor=60, TakesFor=.64f, HasAt=.80f;     // (s: held out; back; no longer than that; a hand to it; it's that hand's)
     internal const string OutOfReach="out of reach";
     internal const float ShareFar=2.6f;                                // (m, between the two: further, and there's nothing to be held out to)
 
@@ -66,7 +66,7 @@ public sealed partial class PropScene
         Quaternion turn=p.Rig.Kind switch
         {
             // (across between them, its end up: room for a finger and a thumb on either end)
-            "smoke" or "sweet" or "match" or "spoon"=>facing*TwoBone.Between(Z,OutWay with {X=OutWay.X*s}),
+            "smoke" or "sweet" or "match" or "spoon" or "sparkler"=>facing*TwoBone.Between(Z,OutWay with {X=OutWay.X*s}),
             "cutter"=>facing*TwoBone.Between(Z,new(-.80f*s,.62f,-.60f)),
             "food"=>facing*FoodShown(p.Type,s),
             // (by its handle: that runs from the one to the other)
@@ -189,9 +189,9 @@ public sealed partial class PropScene
 
     // ---- a light for somebody else's: in their lips, or taken there out of their hand; lying in an ashtray
     /// <summary>What a flame lights.</summary>
-    internal static bool Catches(Prop p)=>!p.Lit&&p.Pack==null&&!p.Spent&&p.Rig.Kind switch{"smoke"=>p.Fly==null&&(p.Fill>.03f||p.Rig.Burns.Length==0),"match"=>p.Fill>.9f,"hookah"=>true,_=>false};
+    internal static bool Catches(Prop p)=>!p.Lit&&p.Pack==null&&!p.Spent&&p.Rig.Kind switch{"smoke"=>p.Fly==null&&(p.Fill>.03f||p.Rig.Burns.Length==0),"match"=>p.Fill>.9f,"sparkler"=>p.Fill>SparkWhole,"hookah" or "firework"=>true,_=>false};
     /// <summary>...and where: its burning end; a hookah's coals.</summary>
-    internal static Vector3 CatchAt(Prop p)=>p.Rig.Kind=="hookah"?new Vector3(p.Rig.Coals)+Z*.004f:TipOf(p);
+    internal static Vector3 CatchAt(Prop p)=>Fused(p)?new Vector3(p.Rig.Coals)+Z*.004f:TipOf(p);
     static bool HasFlame(Prop p)=>p.Rig.Kind=="lighter"||p.Rig.Kind=="match"&&p.Lit&&p.Fill>.18f;
 
     public bool LightFor(long actor,long id,long target,long whose=0,bool sure=false)
@@ -360,6 +360,7 @@ public sealed partial class PropScene
         if(p.Pack!=null||p.Spent)return null;float s=p.Size;
         if(p.Rig.Kind=="lighter"&&p.Flame>.5f)return Jets(p)?new(p.Id,Seen(p,new Vector3(p.Rig.Tip)),Vector3.Normalize(Vector3.Transform(new Vector3(p.Rig.Jet),(p.Seen??p.Grip).Turn)),.085f*s,.026f*s,FlameTakes):new(p.Id,Seen(p,TipOf(p)),Y,.052f*s,.024f*s,FlameTakes);
         if(p.Rig.Kind=="match"&&p.Lit&&p.Fill>.05f)return new(p.Id,Seen(p,TipOf(p)),Y,.044f*s,.024f*s,FlameTakes);
+        if(p.Rig.Kind=="sparkler"&&p.Lit)return new(p.Id,Seen(p,TipOf(p))-Y*(.015f*s),Y,.040f*s,.030f*s,FlameTakes);
         if(p.Rig.Kind=="smoke"&&p.Lit)return new(p.Id,Seen(p,TipOf(p)),Y,.020f*s,.020f*s,EmberTakes);
         return null;
     }

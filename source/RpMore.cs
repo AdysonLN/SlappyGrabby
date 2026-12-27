@@ -90,6 +90,7 @@ internal sealed partial class PropDoings {
             case Use.StubOut: if(RpTrayNear(me.Address) is { } tray) RpDo(held, use, tray.P.Id); else { Say("No ashtray in reach."); if(p.Rig.Kind == "smoke") scene.SetLit(me.Address, p.Id, false); } return true;
             case Use.RestOn: RpRest(held); return true;
             case Use.Toss: others.Toss(held); return true;
+            case Use.Renew: props.Games.Of(held)?.Again(held); return true;
             case Use.Throw: others.AimThrow(held); return true;
             case Use.Stir when p.Rig.Kind == "spoon":
                 if(RpHeldAs(me.Address, RpStirs, out var glass) || RpPlacedNear(me.Address, RpStirs) is { } there && (glass = there) != null) RpDo(held, use, glass.P.Id); else Say("Hold a drink in the other hand.");
@@ -186,6 +187,7 @@ internal sealed partial class PropHandles {
         var p = item.P;
         if(p.Lies != null) return null;                      // (knocked over: picked up first)
         if(p.Rig.Kind == "dartboard") return ballGame.RpDartsOf(me) > 0 ? ("Take the darts out", () => ballGame.RpDartsOut(me, free)) : null;
+        if(props.Games.Of(item) is { } game) return game.First(item, free);
         switch(p.Rig.Kind) {
             case "hookah":
                 if(!p.Lit && propDoings.RpHeldAs(me, q => q.Rig.Kind == "lighter" || PropDoings.RpBurnsNow(q), out var flame)) return ("Light it", () => propDoings.RpDo(flame, Use.Kindle, p.Id));
@@ -218,6 +220,7 @@ internal sealed partial class PropHandles {
                 break;
             case "drink": menus.RpDrinkMore(item, me); break;
             case "hoop" or "dartboard": ballGame.RpStandMenu(item, me); break;
+            case var kind when props.Games.Of(kind) is not null: ballGame.RpStandMenu(item, me); break;
             case "ashtray":
                 var smokes = propDoings.RpHeldAs(me, q => q.Rig.Kind == "smoke", out var one);
                 Line("Rest it here", smokes, () => propDoings.RpRest(one));
@@ -258,7 +261,7 @@ internal sealed class PropGround {
 }
 
 /// <summary>Decoded extended prop sync fields covering fills, counts, dyes, feeding, tossing, and breaking.</summary>
-internal readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", float Size = 0, bool Lets = false, int Fed = 0, int FedSo = -1, string With = "", float Lasts = 0, float Wakes = 0, DragSaid Drag = default, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Pass = "", string Via = "");
+internal readonly record struct RpMoreSaid(float Fill, int Count, bool Cut, float Ash, string Ends, string On, int Notch, string Target, int Top, float? Gripped = null, string Of = "", bool Slowly = false, float Ml = 0, int Made = 0, bool Back = false, string Dyes = "", float Size = 0, bool Lets = false, int Fed = 0, int FedSo = -1, string With = "", float Lasts = 0, float Wakes = 0, DragSaid Drag = default, float[]? Toss = null, string Lies = "", string Flies = "", bool Winds = false, bool Swings = false, Vector2 Aims = default, string Broke = "", string Hits = "", string Pass = "", string Via = "", string Game = "");
 
 /// <summary>Encodes and decodes extended RP prop state fields and applies received updates from paired players.</summary>
 internal sealed partial class PropWords {
@@ -275,6 +278,7 @@ internal sealed partial class PropWords {
             if(p.Ash > .05f) Add('a', N(MathF.Round(p.Ash * 5) / 5));
             if(p.Ends.Length > 0) Add('e', p.Ends);
             if(p.Rig.Zones.Length == 4 && item.Dyes.Length > 0) Add('k', item.Dyes);
+            if(props.Games.Of(item)?.Says(item) is { Length: > 0 } set) Add('W', set);   // (a firework: how it's set, since when it's going - RpFireworks.cs)
             throwing.RpTossSay(item, Add);
         }
         if(p.Wakes > 0) Add('Y', N(MathF.Round(p.Wakes * 100) / 100));
@@ -298,7 +302,7 @@ internal sealed partial class PropWords {
         if(props.Scene?.DragOf(p.Id) is { Seed: > 0 } drag) Add('R', string.Create(CultureInfo.InvariantCulture, $"{(int)MathF.Round(drag.Pull * 100)}:{drag.Times}:{drag.Seed}"));
         if(props.Scene?.TopOf(p.Id) is { } top) Add('p', ((int)top).ToString(CultureInfo.InvariantCulture));
         // (as big as whoever put it there has it: not as big as it'd be for whoever's it is now, or for how they look here)
-        if(p.Placed && !PropScene.Fixture(p.Rig.Kind)) Add('S', N(p.Size));
+        if(p.Placed && (!PropScene.Fixture(p.Rig.Kind) || p.Size != 1)) Add('S', N(p.Size));   // (a race track, a pool table: only if it isn't as big as it's made)
         throwing.RpTumbleSay(item, Add);                       // (fallen: how it lies, how it got there)
         return text.ToString();
     }
@@ -323,8 +327,9 @@ internal sealed partial class PropWords {
                 case 'o' when v.Split(':') is [{ Length: > 0 and < 24 } key, { } notch] && int.TryParse(notch, NumberStyles.None, CultureInfo.InvariantCulture, out var at): said = said with { On = key, Notch = Math.Clamp(at, 0, 9) }; break;
                 case 't' when v.Length < 24: said = said with { Target = v }; break;
                 case 's': said = said with { Back = true }; break;
-                case 'S' when is_: said = said with { Size = Math.Clamp(n, .3f, 1.8f) }; break;
+                case 'S' when is_: said = said with { Size = Math.Clamp(n, .2f, 2f) }; break;
                 case 'k' when PropDyes.RpDyesFit(v): said = said with { Dyes = v }; break;
+                case 'W' when v.Length < 120: said = said with { Game = v }; break;
                 case 'b' when is_: said = said with { Made = Math.Clamp((int)n, 0, 2) }; break;
                 case 'g' when is_: said = said with { Gripped = SwingWrap(n) }; break;
                 case 'h' when RpRecipes.Things.ContainsKey(v): said = said with { Of = v }; break;
@@ -362,6 +367,7 @@ internal sealed partial class PropWords {
     /// <summary>A pair's, not at anything: as they've said it is.</summary>
     private void RpHearMore(RpItem item, PropMessages.Heard history, in RpMoreSaid said) {
         if(item.P.Rig.Zones.Length == 4) item.Dyes = said.Dyes;
+        if(said.Game.Length > 0) props.Games.Of(item)?.Hears(item, said.Game);
         if(props.Scene is not { } scene || item.P.Busy) return;
         if(said.Size > 0 && item.P.Placed && MathF.Abs(item.P.Size - said.Size) > .002f) item.P.Size = said.Size;
         // (only what's new: what's been seen done here since is ahead of what was said)

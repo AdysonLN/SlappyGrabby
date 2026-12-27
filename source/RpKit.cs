@@ -18,6 +18,7 @@ public sealed partial class PropScene
         switch(p.Rig.Kind)
         {
             case "dumbbell" or "fan" or "towel" or "book" or "bubbles" or "ball" or "dart":GymLives(p,dt);break;
+            case "sparkler":SparkLives(p,dt);break;
             case "hoop":HoopLives(p,dt);break;
             case "smoke" when BurnsDown(p):Smoulders(p,dt);break;
             case "smoke" when p.Rig.Burns.Length==3:
@@ -50,6 +51,7 @@ public sealed partial class PropScene
         var r=p.Rig;
         if(r.Burns.Length==3)return new(0,0,r.Burns[1]+(r.Burns[0]-r.Burns[1])*p.Fill+p.Pushed);
         if(r.Kind=="match"){var (x,z)=Burnt(p);return new(x*.6f,0,MathF.Min(z+.013f,r.Tip[2]-.002f*(1-p.Fill)));}
+        if(r.Kind=="sparkler")return new(0,0,SparkZ(p));
         return r.Tip.Length==3?new(r.Tip):default;
     }
     // (a match: how far down it's charred, and how far over what's charred has bent)
@@ -82,6 +84,7 @@ public sealed partial class PropScene
                 else{b[5]=Part.Move(by+fell);b[6]=Part.Move(by+fell-Z*(full*(1-MathF.Max(ash,.05f))));}
                 break;
             }
+            case "firework" or "sparkler":SampleFire(p);break;
             case "hoop":SampleHoop(p);break;
             case "dartboard":SampleBoard(p);break;
             case "match":
@@ -341,6 +344,8 @@ public sealed partial class PropScene
     {
         if(!items.TryGetValue(id,out var p)||p.Busy||p.Rig.Kind is "drink" or "shaker")return;
         if(BurnsDown(p)){HearBurn(p,fill,cut,ash);return;}
+        // (a sparkler burns down here by itself: only what's news)
+        if(p.Rig.Kind=="sparkler"&&p.Lit&&MathF.Abs(fill-p.Fill)<.15f)return;
         if(fill>=0)p.Fill=fill;if(count>=0&&p.Rig.Holds>0)p.Count=Math.Min(count,p.Rig.Holds);p.Cut=cut;p.Ash=ash;if(p.Rig.Kind=="ashtray")p.Ends=ends??"";
     }
     public void Refill(long id){if(items.TryGetValue(id,out var p)&&!p.Busy&&p.Rig.Holds>0)p.Count=p.Rig.Holds;}

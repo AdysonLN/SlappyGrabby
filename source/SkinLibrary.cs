@@ -28,7 +28,7 @@ internal static unsafe partial class SkinLibrary {
     internal static event Action<nint, SkinCloud>? SkinPrepared;
 
     private const float SkinKeptWithin = 15f;      // (nobody's asked for it in a while: let go of, once they're further from the camera than this)
-    private static readonly SkinKeeper<SkinCloud> skins = new(new() {
+    internal static readonly SkinKeeper<SkinCloud> skins = new(new() {
         Now = () => Environment.TickCount64, Ident = IdentAt, Number = Presence.Number, Worn = Worn, Near = who => Presence.Has(who) && !FarAway(who, SkinKeptWithin),
         There = who => Presence.Has(who), First = who => heldBy(who) || who == YourBody(), Rests = Rests,
         Read = BeginReading, Upgrade = BeginGhost, Changed = SayWornChanged, Dropped = SayDropped,

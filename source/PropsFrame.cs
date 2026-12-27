@@ -57,15 +57,18 @@ internal sealed class PropsFrame {
     internal void Update() {
         var between = Conditions[ConditionFlag.BetweenAreas] || Conditions[ConditionFlag.BetweenAreas51];
         if(!config.Enabled) kept.Drop(); else if(!between) kept.Take();
-        if(props.Count == 0) { plain.Step(); return; }     // (the plain models nobody needs any more: their files away all the same)
+        if(props.Count == 0) { plain.Step(); if(props.Games.Any()) props.Games.Step(Math.Clamp(lastDt, 0, .1f)); return; }   // (the last one put away: whoever was at a game on it is let go of all the same)
+            // (the plain models nobody needs any more: their files away all the same)
         if(config.Enabled && between) kept.Keep();
         if(!config.Enabled || between) { props.Clear(); return; }
         using var lentEnds = Spare.List(out List<long> ends);
         var mineGone = false;
         foreach(var i in props.All) if(!Presence.Has((nint)i.P.Owner)) { ends.Add(i.P.Id); mineGone |= i.From.Length == 0; }
         if(mineGone) kept.Keep();
+        if(ends.Count > 0) { props.Games.KeepTheirs(); ends.RemoveAll(id => props.Find(id, out var item) && Presence.Has((nint)item.P.Owner)); }
         foreach(var id in ends) props.Remove(id);
         doings.RpDoingsStep();
+        props.Games.Step(Math.Clamp(lastDt, 0, .1f));
         // (never taken out: gone with its pack)
         ends.Clear();
         foreach(var i in props.All) if(i.From.Length == 0 && i.P is { Pack: not null, Busy: false } && !doings.RpComesOut(i.P.Id)) ends.Add(i.P.Id);
@@ -100,7 +103,7 @@ internal sealed class PropsFrame {
         if(props.Scene is not { } scene) return;
         try {
             hands.RpArmsIdle();
-            if(props.Count == 0 && !hands.RpArmsAny && faces.Heads.Off.Count == 0 && !effects.Any && !wrecks.Any) return;
+            if(props.Count == 0 && !hands.RpArmsAny && !props.Games.Any() && faces.Heads.Off.Count == 0 && !effects.Any && !wrecks.Any) return;
             Step(scene);
         } catch(Exception ex) { props.PutOff(ex); }
     }
@@ -112,6 +115,7 @@ internal sealed class PropsFrame {
         foreach(var item in props.All) owners.Add((nint)item.P.Owner);
         hands.RpArmOwners(owners);
         foreach(var who in faces.Heads.Off) owners.Add(who);
+        props.Games.Before();                                    // (each cue where it's to be, before the arms go to it)
         foreach(var who in scene.Others()) if(Presence.Has((nint)who)) owners.Add((nint)who);   // (with nothing of their own: held out to them)
         Sight.Look(owners);
         foreach(var who in owners) {
@@ -145,7 +149,9 @@ internal sealed class PropsFrame {
         effects.Flash(scene);
         wrecks.RpPoseWrecks();
         effects.Hear(scene);
+        props.Games.After(scene);                                // (what goes off, what sparkles)
         effects.Step(scene, Math.Clamp(lastDt, 0, .1f));
+        props.Games.Posed(posed);                                // (whoever's sat at a table: how they're drawn is what their seat goes by)
         RpArmsPosed(posed);
     }
 }

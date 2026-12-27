@@ -25,6 +25,10 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
     private RmiWalkIsInputEnabled? walkInput1, walkInput2;
     private readonly Retry walkRetry = new();   // (our part of it failed: left out for a while, your movement yours)
 
+    internal delegate bool Has(ref float left, ref float forward, ref float turn, bool additive);
+    /// <summary>A game you're at that has your keys for now (Games.cs). False: they're for walking.</summary>
+    internal Has Takes { get; set; } = static (ref float _, ref float _, ref float _, bool _) => false;
+
     internal bool IsOn => walkHook.IsOn;
     internal void StopHook() => walkHook.Off();
     internal string Problem => !walkHook.IsOn ? "Couldn't find the game's movement input (a game update may have moved it) - walking with a pair is off."
@@ -37,6 +41,7 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
     internal DateTime MovedAt { get; private set; }
     internal bool Arrived { get; private set; }
     internal bool Pressing => userInputWas || additiveWas;
+    internal bool CarryLocked => carriedLocked;
     internal bool OnLeash => onPairLeash || leashedByPair;
     internal void ResetArrival() => Arrived = false;
     private bool steerSaid, blockedSaid, userInputWas;
@@ -70,6 +75,8 @@ internal sealed partial class Walker(Settings mainConfig, Action save, Walker.In
         if(!input.Settings().Enabled) return;
         // (passed out: nobody walks, whatever it is they press)
         if(PassedOut.Me) { *sumLeft = 0; *sumForward = 0; *sumTurnLeft = 0; return; }
+        // (in a kart it's what you drive; sat at a table you stay there)
+        if(Takes(ref *sumLeft, ref *sumForward, ref *sumTurnLeft, bAdditiveUnk != 0)) return;
         if(walkRetry.Rests(clock.Elapsed.TotalSeconds)) return;
         try {
             var since = walkFollowingSince;

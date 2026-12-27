@@ -170,12 +170,11 @@ internal sealed class Shatter {
         }
     }
 
-    /// <summary>How hard something has to hit it, metres a second. Thin glass goes sooner than a bottle; thrown on purpose, nearly at once.</summary>
+    /// <summary>How hard something has to hit it, metres a second. Thrown or dropped, always: whatever it comes to. Knocked over where it stands, thin glass goes sooner than a bottle - off a table, all of it.</summary>
     internal static float Breaks(string type, bool thrown) {
         var own = type switch {
-            "martini" or "coupe" or "wine" or "highball" or "shot" or "latte" or "soda" => 3.3f,
-            "ashtray" => 7.5f, "whiskey" or "champagne" or "liqueur" => 5.6f, "bottle" or "vodka" or "sake" or "winebottle" or "beer_amber" or "beer_lager" or "juice" or "syrup" or "decanter" => 5.0f,
-            _ => 3.8f };
-        return thrown ? MathF.Min(own, type == "ashtray" ? 5.5f : 2.4f) : own;
+            "martini" or "coupe" or "wine" or "highball" or "shot" or "latte" or "soda" => 2.8f,
+            _ => 3.2f };
+        return thrown ? 1.2f : own;
     }
 }

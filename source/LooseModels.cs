@@ -341,6 +341,8 @@ internal sealed class LooseModels(OwnObjects own, Func<double> clock, Func<int> 
     private static readonly HashSet<nint> loosePosed = new();     // (this frame)
     /// <summary>(The bone update) that model's been put where it's to be, in this frame: it's seen.</summary>
     internal static void LoosePosed(nint model) => loosePosed.Add(model);
+    /// <summary>...and it's not to be seen after all.</summary>
+    internal static void LooseHides(nint model) => loosePosed.Remove(model);
     /// <summary>(The bone update, first of all) none yet.</summary>
     internal static void LoosePosedNone() => loosePosed.Clear();
 

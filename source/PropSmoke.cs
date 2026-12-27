@@ -146,6 +146,14 @@ internal sealed class PropSmoke(PropsSeen seen, PropPicture picture, SmokeAir ai
         public int Compare(SmokePuff a, SmokePuff b) => Vector3.DistanceSquared(b.At, Eye).CompareTo(Vector3.DistanceSquared(a.At, Eye));
     }
 
+    /// <summary>Glows where it burns. (Sparks have a light of their own: RpFireworks.cs)</summary>
+    private static bool Embers(Prop p) => p.Lit && p.Rig.Kind is not ("firework" or "sparkler");
+
+    // (what somebody else has in it: a sparkler's trail, bubbles over a kart)
+    private readonly List<(Func<bool> Any, Func<SmokePuff[], int, Vector3, int> Drawn)> besides = new();
+    internal void Also(Func<bool> any, Func<SmokePuff[], int, Vector3, int> drawn) => besides.Add((any, drawn));
+    internal bool AnyBesides { get { foreach(var one in besides) if(one.Any()) return true; return false; } }
+
     /// <summary>All that's in the air, the furthest first, to be drawn.</summary>
     /// <param name="on">Smoke's on. (Off: there's still what a pour splashes.)</param>
     /// <param name="strips">A pour far off (PropPours.cs): drawn with it.</param>
@@ -157,8 +165,8 @@ internal sealed class PropSmoke(PropsSeen seen, PropPicture picture, SmokeAir ai
         var alight = false;
         var rests = picture.SmokeRests();
         PropScene.JetDrawn = on && picture.Drawn() && !rests;   // (not drawn: the torch's own flame, on its model)
-        if(on) foreach(var item in seen.Props.All) alight |= item.Shown && (item.P.Flame > .01f || item.P.Lit);
-        if(rests || air.Count == 0 && strips.Count == 0 && fizz == 0 && !alight && !soap.Any || !CameraPosition(out var camera)) { overlay.Hide(OverlayLayer.Smoke); return; }
+        if(on) foreach(var item in seen.Props.All) alight |= item.Shown && (item.P.Flame > .01f || Embers(item.P));
+        if(rests || air.Count == 0 && strips.Count == 0 && fizz == 0 && !alight && !soap.Any && !AnyBesides || !CameraPosition(out var camera)) { overlay.Hide(OverlayLayer.Smoke); return; }
         var now = Environment.TickCount64;
         if(!picture.GhostHostReady(now, PictureFor.Effect)) return;
         var puffs = spare[turn = (turn + 1) % spare.Length];
@@ -172,7 +180,7 @@ internal sealed class PropSmoke(PropsSeen seen, PropPicture picture, SmokeAir ai
             puffs[n++] = new SmokePuff { At = at - anchor, Size = b.Size * item.P.Size, Thick = .9f * Math.Clamp(b.Age * 8, 0, 1), Tile = 15, Stretch = 1, Light = 1.25f };
         }
         if(alight) foreach(var item in seen.Props.All) {
-            if(!item.Shown || n > SmokeMost - 4 || item.P.Flame <= .01f && !item.P.Lit) continue;
+            if(!item.Shown || n > SmokeMost - 4 || item.P.Flame <= .01f && !Embers(item.P)) continue;
             // (where it burns: down to where a cigarette's got to, the coals of a hookah - that has no tip)
             var tip = PropsSeen.On(item, PropScene.CatchAt(item.P));
             if(n == 0 && air.Count == 0) anchor = tip;
@@ -186,6 +194,7 @@ internal sealed class PropSmoke(PropsSeen seen, PropPicture picture, SmokeAir ai
             puffs[n++] = new SmokePuff { At = s.At - anchor, Size = size, Thick = thick, Turn = turned, Tile = s.Tile, Own = s.Own, Stretch = stretch, Light = s.Light, Hot = s.Hot };
         }
         if(on) n = soap.Drawn(puffs, n, anchor);
+        foreach(var one in besides) n = one.Drawn(puffs, n, anchor);
         var view = OverlayView();
         var screen = picture.View();
         if(view is { } through) n = SmokeFit.Fits(puffs, n, anchor, through, screen.X < 1 ? SmokeFit.Screens : SmokeFit.ScreensFor(screen));
@@ -214,6 +223,6 @@ internal sealed class PropSmoke(PropsSeen seen, PropPicture picture, SmokeAir ai
             puffs[n++] = new SmokePuff { At = tip - anchor, Size = .0165f * p.Size * (.55f + .45f * p.Flame) * (1 + .04f * MathF.Sin(time * 17)), Thick = p.Flame, Turn = Math.Clamp(-1.6f * Vector3.Dot(went, across), -.9f, .9f), Own = p.Id % 50, Stretch = 1, Light = 1, Hot = 1 };
             puffs[n++] = new SmokePuff { At = tip + Vector3.UnitY * (.018f * p.Size) + view * .012f - anchor, Size = .135f * p.Size, Thick = .50f * p.Flame * flicker, Stretch = 1, Light = 1, Hot = 2 };
         }
-        if(p.Lit) puffs[n++] = new SmokePuff { At = tip + view * (.004f * p.Size) - anchor, Size = (p.Rig.Kind == "hookah" ? .026f : .010f) * p.Size, Thick = (.34f + .32f * p.Action) * (1 + .10f * MathF.Sin(time * 5 + p.Id)), Stretch = 1, Light = 1, Hot = 2 };
+        if(Embers(p)) puffs[n++] = new SmokePuff { At = tip + view * (.004f * p.Size) - anchor, Size = (p.Rig.Kind == "hookah" ? .026f : .010f) * p.Size, Thick = (.34f + .32f * p.Action) * (1 + .10f * MathF.Sin(time * 5 + p.Id)), Stretch = 1, Light = 1, Hot = 2 };
     }
 }

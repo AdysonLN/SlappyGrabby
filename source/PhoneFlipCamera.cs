@@ -28,21 +28,25 @@ internal sealed class PhoneFlipCamera(Settings config, Func<PhoneFlipCamera.Self
     private unsafe delegate void UpdateRenderDelegate(nint camera);
     private readonly GameHook<UpdateRenderDelegate> hook = new("the flip camera");
 
-    internal unsafe void On() {
+    /// <param name="anyway">A race's camera goes by it too (RpRacesEye.cs).</param>
+    internal unsafe void On(bool anyway = false) {
         var now = clock.Elapsed.TotalSeconds;
-        if(config.PhoneFlipCamera && !hook.Settled(now) && hook.Ready(now, () => {
+        if((config.PhoneFlipCamera || anyway) && !hook.Settled(now) && hook.Ready(now, () => {
             var manager = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CameraManager.Instance();
             var table = manager != null && manager->CurrentCamera != null ? *(nint**)manager->CurrentCamera : null;
             return table != null ? table[4] : 0;
         }, Detour)) Log.Trace("phone", "flip camera hooked");
     }
 
+    /// <summary>(Before the game builds the view) a race you're in puts it where that wants it.</summary>
+    internal Action<nint> Race { get; set; } = static _ => { };
+
     internal void Off() => hook.Off();
 
     private unsafe void Detour(nint camera) {
         var ours = false;
         Matrix4x4 matrix = default;
-        try { ours = Put(camera, out matrix); }
+        try { ours = Put(camera, out matrix); if(!ours) Race(camera); }
         catch(Exception ex) { Log.Warning($"[phone] flip camera: {ex}"); }
         hook.Original?.Invoke(camera);   // (not known: the view stays the last frame's)
         if(!ours || logged >= 2) return;

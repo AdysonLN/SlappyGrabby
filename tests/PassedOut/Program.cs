@@ -221,6 +221,8 @@ internal static class Program {
         Check("...and nobody carries them the one way", !(bool)h.Call("CarryKindOk|carryPoser.CarryKindOk", Kind("UpsideDown"), Me.Address, Pal.Address)! && (bool)h.Call("CarryKindOk|carryPoser.CarryKindOk", 0, Me.Address, Pal.Address)!);
         Hears("{\"v\":1,\"h\":[],\"rpo\":[0,0.4]}");
         Frame();
+        Check("...getting up they're out still, here", Out(Pal) && Guarded(Pal));
+        Frame(900);
         Check("...and up again", !Out(Pal) && !Guarded(Pal) && MathF.Abs((float)Headless.PairValue(Remote, "OutWave")! - .4f) < 1e-4f);
         Hears("{\"v\":1,\"h\":[],\"rpo\":[2,1,0,10,0.2]}");
         Frame();

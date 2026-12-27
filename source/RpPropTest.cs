@@ -49,7 +49,7 @@ internal sealed partial class PropBench(Settings config, Props props, PropPack p
 
     /// <summary>So many, any that can stand on a floor: those of a kind together.</summary>
     private List<string> RpTestPick(Dictionary<string, PropRig> rigs, int many, Random by, string[]? only = null) {
-        var types = (only ?? groups.SelectMany(g => g.Props.Select(p => p.Type)).Distinct()).Where(t => rigs.TryGetValue(t, out var rig) && rig.Kind is not ("rope" or "hose" or "hoop" or "dartboard")).ToArray();
+        var types = (only ?? groups.SelectMany(g => g.Props.Select(p => p.Type)).Distinct()).Where(t => rigs.TryGetValue(t, out var rig) && rig.Kind is not ("rope" or "hose" or "hoop" or "dartboard" or "race" or "board" or "cards" or "pool")).ToArray();
         var all = new List<string>(many); if(types.Length == 0) return all;
         // (every kind about as often, whichever are left over by chance)
         while(all.Count < many) { by.Shuffle(types); all.AddRange(types.Take(many - all.Count)); }
@@ -59,7 +59,7 @@ internal sealed partial class PropBench(Settings config, Props props, PropPack p
     /// <summary>What's called that: one by its name, else all that have it in theirs - "beer", "ball" -, else a group's: "darts". More than one of them: as well.</summary>
     private string[] RpTestNamed(string name) {
         static string Bare(string s) => new(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
-        var all = groups.SelectMany(g => g.Props).Where(p => p.Type is not ("rp_hoop" or "rp_dartboard")).DistinctBy(p => p.Type).ToArray();
+        var all = groups.SelectMany(g => g.Props).Where(p => p.Type is not ("rp_hoop" or "rp_dartboard" or "rp_race_mountain" or "rp_chess" or "rp_cardtable" or "rp_roulette" or "rp_pooltable")).DistinctBy(p => p.Type).ToArray();
         var full = Bare(name);
         foreach(var want in new[] { full, full.EndsWith("ies") ? full[..^3] + "y" : full, full.EndsWith("es") ? full[..^2] : full, full.EndsWith('s') ? full[..^1] : full }.Distinct()) {
             if(want.Length < 2) continue;

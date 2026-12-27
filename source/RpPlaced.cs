@@ -21,7 +21,7 @@ internal sealed class PropKeys {
 // hand it's poured into. Whoever touched one last has it: it's theirs to tell the others of, and goes when they do. Nobody's asked and
 // nothing's waited for - two at once are told apart by a count every screen compares the same way.
 internal sealed partial class PropOwners(IPropConsent consent, PropKeys keys, Props props, PropHands propHands, PropDoings propDoings,
-    LooseModels looseModels, Dictionary<string, RemotePlayer> remotes, PlacedProps placedProps) {
+    LooseModels looseModels, Dictionary<string, RemotePlayer> remotes, PlacedProps placedProps, Func<nint, string> pairNames) {
     private readonly Dictionary<string, (int Touched, int Host)> rpNewest = new();   // (what each was last heard to be at - gone ones too: a late word brings none back)
 
     internal event Action<long>? TakenElsewhere;
@@ -53,6 +53,10 @@ internal sealed partial class PropOwners(IPropConsent consent, PropKeys keys, Pr
         foreach(var remote in remotes.Values) foreach(var said in remote.Props.RpProps) RpNote(said.Key, (said.Touched, said.Host));
         RpPassedOn();
         foreach(var item in props.All.Where(i => i.From.Length == 0 && !RpStill(i.Key, i.Touched, i.Host)).ToArray()) {
+            // (a card table I've only minded: whoever put it up has it again)
+            if(item.Minds.Length > 0) { item.Unminded(); continue; }
+            // (a hoop, a board, a table of yours: an older version still takes it for its own as it's dragged there. Yours again)
+            if(PropScene.Fixture(item.P.Rig.Kind) && rpNewest.TryGetValue(item.Key, out var newest)) { RpCountAbove(item, newest.Touched); RpNote(item.Key, (item.Touched, item.Host)); continue; }
             // (there with them, from where it was: no two of it for a moment)
             propDoings.ForgetPress(item.P.Id);
             props.Remove(item.P.Id);
@@ -62,6 +66,7 @@ internal sealed partial class PropOwners(IPropConsent consent, PropKeys keys, Pr
     /// <summary>Touched by you: yours from now on, where it is.</summary>
     internal bool RpAdopt(RpItem item) {
         if(SelfActor() is not { } me || props.Scene is not { } scene) return false;
+        if(GameList.NotYours(item)) { propDoings.Say($"Only {PropSharing.FirstName(pairNames((nint)item.P.Owner))} can do that: it's theirs."); return false; }
         if(item.From.Length == 0) { RpCountAbove(item, item.Touched); RpNote(item.Key, (item.Touched, item.Host)); return true; }
         if(item.Key.Length == 0) { propDoings.Say("That one's not to be shared."); return false; }
         if(props.CountOf(me.Address) >= RpMost) { propDoings.Say($"{RpMost} props at once at most."); return false; }
@@ -180,7 +185,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         boxes.Clear();
         foreach(var item in props.All) {
             var p = item.P;
-            if(!p.Placed || p.Busy || p.Fly != null || !item.Shown || item.From.Length != 0 && item.Key.Length == 0) continue;
+            if(!p.Placed || p.Busy || p.Fly != null || !item.Shown || props.Games.Of(item)?.MineIs(item) == true || item.From.Length != 0 && item.Key.Length == 0) continue;
             var reach = PropScene.Fixture(p.Rig.Kind) ? PlacedProps.RpSetUpFar : PropScene.PutReach;
             if(Vector3.Distance(p.Grip.At, rootAt) < reach && propModels.ModelOf((nint)p.Owner, item.Slot) != 0) {
                 near.Add(item);
@@ -202,16 +207,18 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
     }
 
     private static readonly (string Label, string Key)[] PourActions = { ("Pour into it", "Hold LMB"), ("More", "RMB") };
-    private static readonly (string Label, string Key)[] MoveActions = { ("Move", "LMB + drag"), ("Turn", "Wheel while moving"), ("More", "RMB") };
+    private static readonly (string Label, string Key)[] MoveActions = { ("Move", "Shift + drag"), ("Turn", "Wheel while moving"), ("More", "RMB") };
     private static readonly (string Label, string Key)[] TakeActions = { ("Take", "LMB"), ("Slide", "LMB + drag"), ("Lift", "Shift + drag"), ("More", "RMB") };
     private readonly (string Label, string Key)[] firstActions = { (string.Empty, "LMB"), ("Slide", "LMB + drag"), ("More", "RMB") };
-    private (string Type, float? Fill, string Text) lastTitle;
+    private static readonly (string Label, string Key)[] MoreActions = { ("More", "RMB") };
+    private readonly (string Label, string Key)[] gameActions = { (string.Empty, "LMB"), ("More", "RMB") };
+    private (string Name, float? Fill, string Text) lastTitle;
 
     private string PlacedTitle(Prop p) {
         float? fill = p.Capacity > 0 ? p.Fill : null;
-        if(lastTitle.Type != p.Type || lastTitle.Fill != fill) {
-            var name = RpName(p.Type);
-            lastTitle = (p.Type, fill, fill == null ? name : $"{name}, {p.Fill * 100:0}%");
+        var name = RpName(p);
+        if(lastTitle.Name != name || lastTitle.Fill != fill) {
+            lastTitle = (name, fill, fill == null ? name : $"{name}, {p.Fill * 100:0}%");
         }
         return lastTitle.Text;
     }
@@ -230,7 +237,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         if(placedProps.Lifting) { tumbling.RpLiftStep(rootAt, camera, mouse); return; }
         // (being slid along)
         if(placedProps.IsSliding) {
-            if(placedProps.Slid is not { } slid || !slid.P.Placed || !ImGui.IsMouseDown(ImGuiMouseButton.Left)) { placedProps.StopSliding(); surfaceLook.Drop(); return; }
+            if(placedProps.Slid is not { } slid || !slid.P.Placed || !ImGui.IsMouseDown(ImGuiMouseButton.Left) || props.Games.HeldFast(slid)) { placedProps.StopSliding(); surfaceLook.Drop(); return; }
             ImGui.SetNextFrameWantCaptureMouse(true);
             if(PropScene.Fixture(slid.P.Rig.Kind)) { ballGame.RpSlideStand(scene, slid, mouse, rootAt); propGhost.Show(slid.P, slid.P.Grip, true); propFaces.Heads.LookAt(me.Address, slid.P.PutAt, .25f); return; }
             var flat = surfaceLook.SpotFor(mouse, rootAt, slid.P, true, out var spot, out _);
@@ -240,7 +247,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
             propFaces.Heads.LookAt(me.Address, slid.P.PutAt, .25f);
             return;
         }
-        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || grabbing.GrabPressed && rpPressed == 0 || !GameGui.ScreenToWorld(mouse, out var seen, 30f)) { RpPlacedNone(); return; }
+        if(props.Games.Over() || ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || grabbing.GrabPressed && rpPressed == 0 || !GameGui.ScreenToWorld(mouse, out var seen, 30f)) { RpPlacedNone(); return; }
         var way = SafeNormal(seen - camera, Vector3.UnitZ);
         if(UnderMouse(rootAt, camera, way) is not { } here || RpBehindWall(camera, here.P.Grip.At)) { if(!ImGui.IsMouseDown(ImGuiMouseButton.Left)) RpPlacedNone(); return; }
         rpPlacedOn = here.P.Id;
@@ -255,6 +262,10 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         propGhost.Show(here.P, here.P.Grip, pours != null || hand >= 0 || first != null);
         var name = PlacedTitle(here.P);
         if(pours != null) PluginTip.Show(name, null, PourActions);
+        else if(GameList.NotYours(here) || props.Games.HeldFast(here)) {
+            var stays = GameList.NotYours(here) ? $"{propOffers.FirstNameOf((nint)here.P.Owner)}'s. Only they can move it." : props.Games.Played(here) ? "Locked while there's a game on." : "Locked.";
+            if(first is { } can) { gameActions[0].Label = can.Name; PluginTip.Show(name, stays, gameActions); } else PluginTip.Show(name, stays, MoreActions);
+        }
         else if(first is { } does) { firstActions[0].Label = does.Name; PluginTip.Show(name, null, firstActions); }
         else if(PropScene.Fixture(here.P.Rig.Kind)) PluginTip.Show(name, null, MoveActions);
         else PluginTip.Show(name, hand < 0 ? "Your hands are full." : null, TakeActions);
@@ -265,7 +276,7 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
         }
         if(rpPressed != here.P.Id) return;
         if(ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
-            if(Vector2.Distance(io.MousePos, rpPressedAt) > 6 * UiScale) { rpPressed = 0; if(propOwners.RpAdopt(here)) { if(io.KeyShift && tumbling.RpTumbles(here.P)) tumbling.RpLift(here, camera, way); else placedProps.StartSliding(here); } }
+            if(Vector2.Distance(io.MousePos, rpPressedAt) > 6 * UiScale) { rpPressed = 0; if(!GameList.NotYours(here) && !props.Games.HeldFast(here) && (io.KeyShift || !PropScene.Fixture(here.P.Rig.Kind)) && propOwners.RpAdopt(here)) { if(io.KeyShift && !PropScene.Fixture(here.P.Rig.Kind) && tumbling.RpTumbles(here.P)) tumbling.RpLift(here, camera, way); else placedProps.StartSliding(here); } }
             return;
         }
         rpPressed = 0;
@@ -287,18 +298,20 @@ internal sealed partial class PropHandles(Settings config, Props props, PlacedPr
 
     private long rpMenuFor;
     private bool rpMenuOpens;
+    /// <summary>Its menu, from something of its own that's drawn over it (a game's strip).</summary>
+    internal void OpenFor(long id) => (rpMenuFor, rpMenuOpens) = (id, true);
     private void RpPlacedMenu(nint me) {
         if(rpMenuOpens) { ImGui.OpenPopup("##menu"); rpMenuOpens = false; }
         if(!PluginTip.BeginPopup("##menu")) return;
         if(props.Find(rpMenuFor, out var item) && item.P is { Placed: true, Busy: false }) {
-            ImGui.TextDisabled(RpName(item.P.Type));
+            ImGui.TextDisabled(RpName(item.P));
             RpPlacedMore(item, me);
             if(!PropScene.Fixture(item.P.Rig.Kind)) for(var side = 0; side < 2; side++) {
                 ImGui.BeginDisabled(!propDoings.FreeHand(me, side));
                 if(ImGui.Selectable(side == 0 ? "Take in left hand" : "Take in right hand")) propDoings.RpTakeUp(item, side);
                 ImGui.EndDisabled();
             }
-            if(ImGui.Selectable("Put away") && propOwners.RpAdopt(item)) props.Remove(item.P.Id);
+            if(!GameList.NotYours(item) && ImGui.Selectable("Put away") && propOwners.RpAdopt(item)) props.Remove(item.P.Id);
         } else ImGui.CloseCurrentPopup();
         PluginTip.EndPopup();
     }

@@ -106,10 +106,12 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
     internal void PoseBeforeHands() {
         LeanBodiesRead();
         // (someone leaning on something: as a drunk is posed, with no drink in it)
-        foreach(var (who, body) in leanBodies) if(!swaying.ContainsKey(who) && (body.On || body.Stays || around.Pairs.For(who) is { } pair && (pair.Standing.Stance != null || pair.Standing.Legs != null) || leans.At(who, 0) != null || leans.At(who, 1) != null)) swaying[who] = new() { Weight = body.On ? 1 : 0 };
+        foreach(var (who, body) in leanBodies) if(!swaying.ContainsKey(who) && (body.On || body.Stays || around.Pairs.For(who) is { } pair && (pair.Standing.Stance != null || pair.Standing.Legs != null) || leans.At(who, 0) != null || leans.At(who, 1) != null || Plays(who) || Squats(who))) swaying[who] = new() { Weight = body.On ? 1 : 0 };
         if(swaying.Count == 0) return;
         foreach(var (who, t) in swaying) {
-            if(!Presence.Has(who) || PassedOut.Is(who)) { t.Weight = t.Top = 0; continue; }
+            // (passed out: the sway goes as they do, it was gone at once)
+            var falls = passedOut.Over(who);
+            if(!Presence.Has(who) || falls >= 1) { t.Weight = t.Top = 0; continue; }
             var dt = Math.Clamp(lastDt, 0, .1f);
             // (down by hand: crouched just now, before this. Seen to early for a hand that strokes, standing up: nothing's been done to them)
             var crouched = crouching.Level(who) > .001f || crouching.SeenDown(who);
@@ -124,7 +126,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
             // all of them: the hips and the legs too. (Someone's lips or a leash on them, a mount, a DPS that joins them, down by hand, sat
             // on a chair or the ground: the legs are those'. Hands on them, anyone's: they go along, put there after it's swayed)
             bool rides = Mounted(who), seated = Seated(who);
-            var free = (leant || drink) && (!still || leant) && !busy && !crouched && !rides && !seated && !around.Leashed(who) && !(tipsiness.Swims && around.Me() == who);
+            var free = falls <= 0 && (leant || drink) && (!still || leant) && !busy && !crouched && !rides && !seated && !around.Leashed(who) && !(tipsiness.Swims && around.Me() == who);
             // (theirs at once, where they pose the same bones)
             if(early || !TipsyLater(who) && scene.Stances.Has(who) || around.Phones(who)) (t.Weight, t.Leg0) = (0, false);
             else t.Weight = Math.Clamp(t.Weight + (free ? leant && !drink ? 8 : 1 : -1) * dt / .6f, 0, 1);
@@ -134,7 +136,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
             t.Near += (around.AtLips(who) - t.Near) * (1 - MathF.Exp(-dt * 12));
             // the rest of them, wherever they are: the back, the neck and the head
             var had = t.Top;
-            t.Top = Math.Clamp(t.Top + (drink && !still ? 1 : -1) * dt / .6f, 0, 1);
+            t.Top = Math.Clamp(t.Top + (drink && !still && falls <= 0 ? 1 : -1) * dt / .6f, 0, 1);
             // (what of that's free to go: not a mouth with something in it, nor a chest - over to that, never at once)
             var (back, held) = TipsyFree(who);
             t.Back += Math.Clamp((back ? 1 : 0) - t.Back, -dt / .4f, dt / .4f);
@@ -316,7 +318,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         var toModel = Quaternion.Inverse(b.RootTurn);
         var hips = b.Leant == null ? b.Hips : b.Stands.Out(b.Hips, b.Leant.Base.Pivot, b.Unit);
         hips += sway.Hips * (b.Unit * (walk.HipShare * b.W)) + Vector3.Transform(walk.Hips, toModel) * (b.W / b.Scale)
-            + Vector3.Transform(b.Lean.Hips * b.Unit, b.Faces);
+            + Vector3.Transform(b.Lean.Hips * b.Unit, b.Faces) + Vector3.UnitY * ((b.Leant?.Rise ?? 0) * b.W);
         for(var side = 0; side < 2; side++) Pin(b, side, t, wired, toModel);
         // Seated, only the restless heel has a target. Leave the seat and the other leg alone.
         var reach = StanceReach.Read(b.Body, b.Pose, ref legModel);
@@ -364,7 +366,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         if(b.Leant is { } body) {
             var foot = body.Feet[side];
             var step = LeanStance.Between(default, foot.At, b.StepWeight);
-            at = step.Out(at, body.Base.Pivot, b.Unit) + Vector3.UnitY * (foot.Lift * b.Unit * b.StepWeight);
+            at = step.Out(at, body.Base.Pivot, b.Unit) + Vector3.UnitY * ((foot.Lift * b.Unit + body.Rise) * b.StepWeight);
             (leg.Stood, leg.Step) = (at + off, step.Turn);
             leg.Pin = b.Put(side).Target(leg.Stood, turn, leg.Step, b.Unit, b.W);
             return;
@@ -412,6 +414,8 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
         TurnBone(b, back[2], Faced(LeanBend.Turn(lean.Top) * Turned(sway.Chest, top * .5f)));
         // (leant over, the head comes up again: looking where it was)
         var up = Quaternion.Slerp(Quaternion.Identity, LeanBend.Turn(lean.Head), .5f);
+        // (down on a shot: round to where it goes, half in the neck)
+        if(b.Leant is { Look: not 0 } shot) up = LeanY(shot.Look * .5f * b.W) * up;
         // (something at the mouth: the head where it was, the neck gives a little)
         if(b.Held > 0) {
             var now = StanceReach.Read(b.Body, b.Pose, ref legModel);

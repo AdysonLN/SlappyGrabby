@@ -103,6 +103,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     private readonly Dictionary<(nint Who, int Side), RpArm> rpArms = new();
 
     internal RpArmView? RpArmOf(nint who, int side) => rpArms.TryGetValue((who, side), out var arm) ? arm.View : null;
+    internal RpArm? RpArmAt(nint who, int side) => rpArms.GetValueOrDefault((who, side));
 
     internal RpGripped? RpArmGrip(nint who, int side, string type) =>
         rpArms.TryGetValue((who, side), out var arm) && arm.Type == type ? arm.Hold : null;
@@ -130,7 +131,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(rpArms.Count == 0) return;
         using var lent = Spare.List(rpArms, out var now);
         foreach(var (key, arm) in now)
-            if(arm.Weight <= 0 && surfaces.Leans.At(key.Who, key.Side) == null && props.Held(key.Who, key.Side) == null && RpHelped(key.Who, key.Side, true) == null) rpArms.Remove(key);
+            if(arm.Weight <= 0 && surfaces.Leans.At(key.Who, key.Side) == null && props.Held(key.Who, key.Side) == null && props.Games.Holding(key.Who, key.Side) == null && RpHelped(key.Who, key.Side, true) == null) rpArms.Remove(key);
     }
 
     internal bool RpArmsAny => rpArms.Count > 0 || surfaces.Leans.Any;
@@ -145,6 +146,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     internal void RpArmOwners(HashSet<nint> owners) {
         foreach(var key in rpArms.Keys) owners.Add(key.Who);
         surfaces.Leans.Owners(owners);
+        props.Games.Owners(owners);
     }
 
     /// <summary>Something went wrong with one's props: their arms are the game's again.</summary>
@@ -183,10 +185,12 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(stowed && item!.P.Busy) scene.Break(item.P.Id);
         // (round a flame, whatever's its own; else its own; else on what's in the other)
         var helps = RpHelped(key.Who, key.Side, item == null);
-        var lean = item == null && helps == null ? surfaces.Leans.At(key.Who, key.Side) : null;
+        // (on a cue, at the cards: PoolBody.cs, RpCardsBody.cs)
+        var game = item == null && helps == null ? props.Games.Holding(key.Who, key.Side) : null;
+        var lean = item == null && helps == null && game == null ? surfaces.Leans.At(key.Who, key.Side) : null;
         var unseen = sight.Unseen(key.Who);
-        var past = item == null && helps == null && lean == null && !unseen ? follows(key.Who, key.Side) : null;
-        return new(item, helps, lean, past, stowed, unseen);
+        var past = item == null && helps == null && lean == null && game == null && !unseen ? follows(key.Who, key.Side) : null;
+        return new(item, helps, lean, past, stowed, unseen, game);
     }
 
     private void RpPoseWish((nint Who, int Side) key, RpArm arm, in RpHandWish wish, List<nint> posed) {
@@ -207,29 +211,31 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         // (round a bar: how, still being worked out)
         if(lean is { Thick: > 0 } round && arm.Form is { } theirHand && !surfaces.Poses.LeanRoundReady(round.Thick, theirHand, arm.HandLength * arm.WorldScale)) { if(arm.Weight <= 0) RpArmBack(key.Who, arm); return; }
         if(!unseen && lean != null) RpLean(key.Who, key.Side, arm, lean);
+        if(!unseen && wish.Game is { } game && !game.Aim(key.Who, key.Side, arm)) { if(arm.Weight <= 0) RpArmBack(key.Who, arm); return; }
         // (what's shaken, what's at the lips: right where that has it. Not seen: from where it's to be, when they are again)
         arm.Exact = item is { P: { Busy: true, AtLips: true } or { Wind: > 0 } } && helps == null;
-        if(!unseen) RpEvenHand(arm, lastDt, lean != null || past != null || ready && wish.HasProp, arm.Exact || item is { P: { Busy: true, Rig.Kind: "shaker" } });
+        if(!unseen) RpEvenHand(arm, lastDt, wish.Game != null || lean != null || past != null || ready && wish.HasProp, arm.Exact || item is { P: { Busy: true, Rig.Kind: "shaker" } });
         else arm.Even?.Forget();
-        var phone = !wish.Stowed && past == null && lean == null && (item == null || item.Going) && others.PhoneIn(key.Who, key.Side);
+        var phone = !wish.Stowed && past == null && lean == null && wish.Game == null && (item == null || item.Going) && others.PhoneIn(key.Who, key.Side);
         var toGo = lean == null ? 0 : standing.ToGo(key.Who);
         RpRise(arm, lastDt, wish.Rate(arm.Weight, arm.Type, phone, toGo));
         if(wish.Stowed && arm.Weight <= 0) { RpArmBack(key.Who, arm); return; }
-        if(arm.Frame != renderFrame) { if(!wish.HasProp && lean == null) rpArms.Remove(key); return; }
+        if(arm.Frame != renderFrame) { if(!wish.HasProp && lean == null && wish.Game == null) rpArms.Remove(key); return; }
         if(RpPoseArm(key.Who, key.Side, arm, helps == null ? item : null)) {
             if(!posed.Contains(key.Who)) posed.Add(key.Who);
             others.CarryPhone(key.Who, key.Side);
         } else RpArmBack(key.Who, arm);
-        if(!wish.HasProp && (lean == null || lean.Going) && arm.Weight <= 0) rpArms.Remove(key);
+        if(!wish.HasProp && wish.Game == null && (lean == null || lean.Going) && arm.Weight <= 0) rpArms.Remove(key);
     }
 
-    private readonly record struct RpHandWish(RpItem? Item, RpOn? Help, LeanHand? Lean, RpFollowThrough? Past, bool Stowed, bool Unseen) {
+    private readonly record struct RpHandWish(RpItem? Item, RpOn? Help, LeanHand? Lean, RpFollowThrough? Past, bool Stowed, bool Unseen, TableGame? Game) {
         internal bool HasProp => Item != null || Help != null;
 
         /// <summary>How fast the arm goes up or down, a second.</summary>
         internal float Rate(float weight, string last, bool phone, float toGo) {
             if(Stowed) return -7f;
             if(Past is { } past) return past.Since < .46f ? 2 : -1.9f;
+            if(Game is { } game) return game.Comes;
             if(Lean is { } lean) {
                 if(lean.Going) return -lean.Falls;
                 return weight < .3f && toGo > .20f ? -.4f : 1.9f;
@@ -277,7 +283,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
             var held = props.Held(who, side);
             if(!rpArms.TryGetValue((who, side), out var arm)) {
                 arm = new RpArm();
-                if(held != null || !posing || RpHelped(who, side, true) != null || surfaces.Leans.At(who, side) != null) rpArms[(who, side)] = arm;
+                if(held != null || !posing || RpHelped(who, side, true) != null || surfaces.Leans.At(who, side) != null || props.Games.Holding(who, side) != null) rpArms[(who, side)] = arm;
             }
             arm.Has = held != null;
             // (a hand doing something else - a sign, a grab, the phone: the prop stays in it, the arm's theirs)
@@ -432,7 +438,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     }
 
     /// <summary>A flame to be round; or (an empty hand) what's held in the other that this one's on too.</summary>
-    private RpOn? RpHelped(nint who, int side, bool empty) {
+    internal RpOn? RpHelped(nint who, int side, bool empty) {
         if(props.Scene is not { } scene || others.PhoneIn(who, side)) return null;   // (the phone's in that hand)
         // (what somebody holds out to them)
         if(empty && scene.TakingOf(who, RpHand(side)) is { } takes && props.Find(takes.Item, out var out_)) return RpTakes(out_, takes);

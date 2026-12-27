@@ -15,7 +15,8 @@ namespace GrabbySlappy;
 
 /// <summary>Defines the action tiles in the Together, Fun, and Character groups shared by the main window and Quick Bar.</summary>
 internal sealed class MainTiles {
-    internal enum Group { Together, Fun, Character, Hidden }
+    /// <summary>Bar: on the Quick Bar only.</summary>
+    internal enum Group { Together, Fun, Character, Bar, Hidden }
 
     internal sealed record Tile(Group Row, string Id, FontAwesomeIcon Icon, string Label, Verb Verb, KeyList.Row? Key,
         Func<bool> IsOn, Action Do, string Tip, string KeyTip = "", bool OnTarget = false,
@@ -39,12 +40,14 @@ internal sealed class MainTiles {
     private readonly Tile[] tiles;
     internal IReadOnlyList<Tile> Together { get; }
     internal IReadOnlyList<Tile> Fun { get; }
+    /// <summary>...with what's only on the Quick Bar.</summary>
+    internal IReadOnlyList<Tile> OnBar { get; }
     internal IReadOnlyList<Tile> Character { get; }
 
     internal MainTiles(Settings config, HoldHandsKey holdHandsKey, Carrying carrying, TailDrag tailDrag,
         KissControls kissControls, Hugging hugging, Leashes leashes, LeashCommands leashCommands, Fight fight,
         Phone phone, PhoneSnap phoneSnap, Window dangleWindow, Window idleFaceWindow, SignSelection signSelection,
-        Window signsWindow, Props props, Window rpWindow, CharacterStatus characterStatus) {
+        Window signsWindow, Props props, Window rpWindow, CharacterStatus characterStatus, GameHub games) {
         tiles = [
             new(Group.Together, "hold", FontAwesomeIcon.HandHoldingHeart, "Hands", Verb.Hold, KeyList.HoldHands,
                 holdHandsKey.AnyHandHeld, holdHandsKey.Command,
@@ -76,7 +79,11 @@ internal sealed class MainTiles {
                 "Choose a leash to hold, then hold Ctrl or Alt and click someone nearby to clip it on. (/slappy leash)",
                 "Open the leash menu."),
 
-            new(Group.Fun, "fight", FontAwesomeIcon.FistRaised, "Fight", Verb.Fight, null,
+            new(Group.Fun, "games", FontAwesomeIcon.Gamepad, "Games", Verb.Games, null,
+                () => games.GamesAny, games.Window.Toggle,
+                "Kart races, pool, poker, blackjack, roulette, chess, checkers, darts, balls - and the fight.  (/slappy games)"),
+            // (in the Games window now: a button of its own only on the Quick Bar)
+            new(Group.Bar, "fight", FontAwesomeIcon.FistRaised, "Fight", Verb.Fight, null,
                 () => fight.On, () => fight.FightCommand(string.Empty),
                 "Start a fight with your target, or open the fight menu. (/slappy fight)", OnTarget: true),
             new(Group.Fun, "phone", FontAwesomeIcon.MobileAlt, "Phone", Verb.Phone, null,
@@ -105,6 +112,7 @@ internal sealed class MainTiles {
         ];
         Together = Array.FindAll(tiles, t => t.Row == Group.Together);
         Fun = Array.FindAll(tiles, t => t.Row == Group.Fun);
+        OnBar = Array.FindAll(tiles, t => t.Row is Group.Fun or Group.Bar);
         Character = Array.FindAll(tiles, t => t.Row == Group.Character);
     }
 

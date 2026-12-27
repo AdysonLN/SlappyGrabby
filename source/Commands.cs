@@ -12,7 +12,7 @@ internal sealed class SlashCommands(SlashCommands.Windows windows, SlashCommands
     OwnToys ownToys, Fight fight, Tumbling tumbling, Throwing throwing, Tipsiness tipsiness, HoldHandsKey holdHandsKey, Carrying carrying, TailDrag tailDrag, KissControls kissControls,
     LineUps lineUps, Hugging hugging, GrabTits grabTits) {
     /// <summary>The windows they open.</summary>
-    internal sealed record Windows(SettingsWindow Main, Window Options, Window Intro, Window Dangle, Window Faces, Window Signs, Window Props, QuickBarWindow QuickBar, Window Dps,
+    internal sealed record Windows(SettingsWindow Main, Window Options, Window Intro, Window Dangle, Window Faces, Window Signs, Window Props, Window Games, QuickBarWindow QuickBar, Window Dps,
         GposeWindow Gpose, RemoteToyWindow RemoteToy);
     /// <summary>What's looked at and tried while something's made.</summary>
     internal sealed record Developing(DevKey Key, Window Window, Window Tuning, Window PerfWindow, Window FaceCapture, Window Timeline, Window Dps, Window HandDemo, Perf Perf, PropBench Props,
@@ -77,6 +77,7 @@ internal sealed class SlashCommands(SlashCommands.Windows windows, SlashCommands
                 case Verb.Status: characterStatus.Window.Toggle(); return;
                 case Verb.StatusName: characterStatus.ByName(rest); return;
                 case Verb.Props: windows.Props.Toggle(); return;
+                case Verb.Games: windows.Games.Toggle(); return;
                 case Verb.Bar: quickBar.Toggle(); return;
                 case Verb.BarSettings: windows.QuickBar.OpenFor(-1); return;
                 case Verb.Photo: if(phone.IsOut) phoneSnap.Take(); else Say("[Slappy & Grabby] Take out the phone first with /slappy phone."); return;

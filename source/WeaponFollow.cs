@@ -49,7 +49,7 @@ internal sealed class WeaponFollow(Scene scene, Func<string, PerfScope> time, Ac
     }
 
     /// <summary>What's hung on them: the weapons in their slots, and whatever else is on their model the same way.</summary>
-    private static unsafe void WeaponsOf(nint actor, List<nint> models) {
+    internal static unsafe void WeaponsOf(nint actor, List<nint> models) {
         models.Clear();
         var character = (GameCharacter*)actor;
         foreach(var slot in character->DrawData.WeaponData) if(slot.Weapon != null) models.Add((nint)(&slot.Weapon->CharacterBase));

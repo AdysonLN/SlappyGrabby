@@ -190,7 +190,7 @@ internal static class Program {
     private static void Commands() {
         var words = CommandTable.FirstWords().Distinct().ToArray();
         Check("only the command's own first word, even with a name or key after it",
-            words.Length == 81 && words.All(w => Regex.IsMatch(w, "^[a-z]+$") && CommandWords.Known($"  {w.ToUpperInvariant()} {Name} {Key}") == w));
+            words.Length == 82 && words.All(w => Regex.IsMatch(w, "^[a-z]+$") && CommandWords.Known($"  {w.ToUpperInvariant()} {Name} {Key}") == w));
         Check("a prefix, a bare spot and an unknown word stay out",
             new[] { "milk" + Key, "throw" + Name, "devkey\t" + Key, "mouth", "bottom", Name }.All(arg => CommandWords.Known(arg) == "(something else)")
             && CommandWords.Known("  ") == "(the window)");

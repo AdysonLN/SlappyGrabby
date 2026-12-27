@@ -28,7 +28,7 @@ public sealed partial class PropScene
     }
     internal const string NoAnswer="no answer";
     internal const float FedFar=1.55f;                      // (arms, from the shoulder to those lips: leant over to them, no further)
-    internal const float FeedStays=4.5f;                     // (s: ready for another, before it's taken away)
+    internal const float FeedStays=30f;                      // (s: ready for another, before it's taken away)
     internal const float DrawLeast=.75f,DrawUsual=1.7f,DrawMost=5f;     // (s, a puff: at least; clicked; however long it's left there)
 
     /// <summary>What somebody else can have out of your hand: a drink with something in it, a smoke that burns.</summary>

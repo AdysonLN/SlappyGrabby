@@ -68,7 +68,7 @@ public sealed class Settings : IPluginConfiguration {
     public Dictionary<string, string>? RpDyes;   // (RP props: a bag's four colours, by its kind)
     public Dictionary<string, int>? RpPoses;      // (RP props: how a cigarette, a joint are held)
     public float RpHead = 1, RpWears = 1;         // (a drink: how fast it goes to your head, how fast it wears off - 0: never)
-    public bool RpBreaks = true; public float RpShards = 25;   // (glass that's thrown breaks; how long its pieces lie there, seconds. RpBreaking.cs)
+    public bool RpBreaks = true; public float RpShards = 25;   // (RpBreaks: read by nothing any more, thrown glass always breaks; how long its pieces lie there, seconds. RpBreaking.cs)
     public bool RpTumble = true, RpKick = true, RpCatch = true;  // (props have weight: dropped, thrown, lifted; walked into, they go flying. RpTumble.cs)
     public bool RpPassOut = true;                // (too much, and you pass out: RpPassOut.cs)
     public float RpSleepFor = 45, RpScreenOut = 1;   // (the first: not asked any more, it's a minute. How dark it gets)
@@ -87,6 +87,18 @@ public sealed class Settings : IPluginConfiguration {
     public float RpBurnsFor = 6, RpTossStays = 6;  // (smokes that burn down: how long, in minutes; how long a tossed one lies there. RpTossing.cs)
     public bool RpTossSpent, RpRealSmokes;         // (...tossed by itself once it's burnt down; the ones out of a pack too)
     public bool RpShare = true;                   // (what you put down: your pairs may take it up)
+    public int RpPoolEye;                         // (pool: 0 on the plan, 1 along the cue, 2 from above: RpPoolPlay.cs)
+    public bool RpPoolHides = true;               // (whoever isn't in the game and walks into the table: not seen. PoolHide.cs)
+    public bool RpPoolWalks = true, RpPoolLeft;   // (...round the table to your shot by itself; left-handed)
+    public System.Numerics.Vector2 RpPoolAt = new(-1, -1);
+    public bool RpCardHosted, RpWheelHosted, RpCardEye, RpCardWalks = true;   // (card tables: you deal at poker; through your own eyes; to your seat by itself)
+    public long RpCardMin = 1_000_000, RpCardMost, RpCardBig, RpCardBank;
+    public System.Numerics.Vector2 RpCardAt = new(-1, -1);
+    public List<Plugin.CardOwe>? RpCardOwed;      // (what's still to be paid: only here)
+    public int RpBoardGame, RpBoardRules, RpBoardMinutes, RpBoardPlus; public long RpBoardStake; public bool RpBoardFlat = true; public System.Numerics.Vector2 RpBoardAt = new(-1, -1);   // (chess, checkers: which, by what rules, the clock, what for; the board on the screen, where)
+    public int RpRaceLaps = 3, RpRacePace = 0, RpRaceDolls = 7, RpRaceLevel = 1, RpRaceKart = -1, RpRaceSeen; public bool RpRaceThings = true; public float RpRaceHead = 3.2f, RpRaceSize = .5f, RpRaceLift = .45f; public Dictionary<string, float>? RpRaceBests; public bool RpGameHidesHud = true;   // (the little race tracks)
+    public bool RpFire = true, RpFireLight = true, RpFireSoft;   // (fireworks: drawn; lighting up what's round them; softer flashes)
+    public Dictionary<string, int[]>? RpFireSets;   // (...how each kind was last set: which, its two colours, how high)
     public bool RpBubble = true;                  // (the little bubble for what you hold: PropBubble.cs)
     public bool RpLoose = true;                                  // (the props' models with no character to them: RpWeapon.cs)
     public float RpBubbleScale = 1, RpBubbleOpacity = 1;

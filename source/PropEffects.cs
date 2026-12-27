@@ -40,7 +40,16 @@ internal sealed class PropEffects(PropsSeen seen, PropPicture picture, SmokeAir 
     private bool was;                                      // (smoke was on, the last time)
 
     /// <summary>Something's still in the air, or drawn.</summary>
-    internal bool Any => air.Count > 0 || pours.Any || picture.Overlay.Has(OverlayLayer.Smoke) || picture.Overlay.Has(OverlayLayer.Pour);
+    internal bool Any => air.Count > 0 || smoke.AnyBesides || pours.Any || picture.Overlay.Has(OverlayLayer.Smoke) || picture.Overlay.Has(OverlayLayer.Pour);
+
+    /// <summary>What somebody else has in the air with it: drawn with the rest.</summary>
+    internal void Also(Func<bool> any, Func<SmokePuff[], int, Vector3, int> drawn) => smoke.Also(any, drawn);
+    /// <summary>One more puff, if smoke's on and there's room.</summary>
+    internal void Puff(in SmokeAir.Puff puff) { if(smokes() && air.Room(200)) air.Add(puff); }
+    /// <summary>The air's own time.</summary>
+    internal float Time => air.Time;
+    /// <summary>(Said every frame) something that goes on sounding there.</summary>
+    internal void Sounds(long id, string name, Vector3 at, float loud, float far, nint source) => sounds.Goes(id, name, at, loud, far, source);
 
     /// <summary>(The bone update) a camera's flash, as the scene has it.</summary>
     internal void Flash(PropScene scene) => flash.Step(scene);

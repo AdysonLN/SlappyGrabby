@@ -40,6 +40,7 @@ internal sealed class PropSounds(PropsSeen seen, SoundEngine sounds, PropSounds.
     private static (string Name, float Loud, float Far)? SoundOf(string what, string of, bool soft, Random chance) => what switch {
         "strike" or "match" or "torch" => ("rp_lighter_strike", ClinkLoud, ClinkTo),
         "close" or "snip" => ("rp_lighter_close", ClinkLoud, ClinkTo),
+        "fizz" => ("rp_fw_light", .30f, 12),
         "breath" => (soft ? "rp_exhale_soft" : "rp_exhale_male", BreathLoud, BreathTo),
         "can" => ("rp_open_can", .20f, 7.5f),
         "pop" => ("rp_open_beer", .24f, 7.5f),
@@ -75,6 +76,9 @@ internal sealed class PropSounds(PropsSeen seen, SoundEngine sounds, PropSounds.
     private readonly record struct Sounding(string Name, Vector3 At, float Loud, float Far, nint Source, long Seen);
     private readonly ConcurrentDictionary<(long Id, string Name), Sounding> going = new();
     private readonly Dictionary<(long Id, string Name), SoundLoop> loops = new();
+
+    /// <summary>(Said every frame) something that goes on sounding there: a fuse, a kart.</summary>
+    internal void Goes(long id, string name, Vector3 at, float loud, float far, nint source) { if(on()) going[(id, name)] = new(name, at, loud, far, source, Environment.TickCount64); }
 
     private void GoesOn(PropScene scene) {
         if(!on()) return;

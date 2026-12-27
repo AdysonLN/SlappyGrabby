@@ -21,6 +21,7 @@ public sealed partial class Plugin {
                 new("loose models", looseModels.UpdateLoose),   // (the props' models: LooseModels.cs)
                 new("phone mouse", phoneMouse.On),           // (the selfie's right mouse button kept from the game: put on from the window's own thread)
                 new("passed out keys", () => passedOut.KeysTick(!keys.Typing && GameInFront()), passedOut.KeysFailed),   // (out: they don't walk off in their sleep - RpPassOut.cs)
+                new("game keys", games.Tick),                // (sat at a table, in a kart: Space, E and Q are the game's - GamesFrame.cs)
                 new("fight keys", fight.FightKeysTick),            // (a fight's keys: read, and kept from the game, before it reads them)
                 new("photo key", photoKey.Tick),             // (the phone out: Space held - PhotoKey.cs)
                 new("combo keys", keys.ComboKeysTick),       // (a key combo held: its key kept from the game - KeyCombos.cs)
@@ -31,6 +32,7 @@ public sealed partial class Plugin {
                 new("save settings", () => store.Tick(clock.Elapsed.TotalSeconds))),   // (on or off - SettingsStore.cs)
             // (the bone update, before the game's own part. "trace: ..." only do something while one's written to the log)
             Bones: List(CrashNote.Phase.Bones, true,
+                new("games raised", games.Raise),            // (first: whoever's been out of the picture, or as small as a kart, where and as big as they are)
                 new("emote record", emoteRecorder.Frame),
                 new("timeline record", timeline.TimelineRecordFrame),
                 new("face record", faceRecorder.Frame),
@@ -47,6 +49,7 @@ public sealed partial class Plugin {
                 new("trace: physics", () => { jitterWatch.LegTrace("physics"); headWatch.Trace("physics"); }),
                 new("crouch before hands", crouchFrame.BeforeHands),
                 new("tipsy", standing.PoseBeforeHands),
+                new("cards", games.Bodies),                  // (sat at a card table, a chess board: RpCardsBody.cs)
                 new("passed out bodies", passedOut.Pose),
                 new("trace: crouch-first", () => headWatch.Trace("crouch-first")),
                 new("free elbows", () => grabbing.SwingFreeElbows(ownActors.HandsShown, interaction.OverlayUp)),   // (before the hands: whatever poses an arm starts from it - FreeElbow.cs)
@@ -149,6 +152,7 @@ public sealed partial class Plugin {
                 new("weapons follow", weaponFollow.Follow),  // (last: the hands, the back, the hips as they've ended up)
                 new("head watch", headWatch.End),   // (debug logging on: the head shaking while sucking - HeadWatch.cs)
                 new("finger watch", jitterWatch.WatchFingers),
+                new("games: nothing in hand", games.HideHeld),
                 new("loose models unposed", looseModels.LooseUnposed),   // (what nobody's put anywhere this frame: not seen - LooseModels.cs)
                 new("first person head", povHead.Apply),      // (a test: your head shrunk in first person - last, after everything that poses it)
                 new("fluid spots", jets.FluidRecordPre),          // (the liquids' spots: Customize+ measured against the body as we leave it)
@@ -156,7 +160,8 @@ public sealed partial class Plugin {
                 new("spots used", MeasuredBodies.MeasuredRecordUsed),
                 new("shafts as left", shafts.ShaftsLeft),           // (the shafts' lengths: the same - ShaftsDrawn.cs)
                 // (last: what's measured above is against the shaft with its spacing on, as the hands had it. Taken off before, it'd count twice)
-                new("soft spacing off", shafts.SoftSpacingTakeOff)),
+                new("soft spacing off", shafts.SoftSpacingTakeOff),
+                new("games: small", games.Shrink)),          // (whoever's in a kart, for the picture alone: raised again before anything looks at them)
             // (after the game's own part: the faces and mouths as drawn - Customize+ and all - before anything's taken away)
             Drawn: List(CrashNote.Phase.Bones, false,
                 new("soft spacing as drawn", shafts.SoftSpacingAsDrawn, shafts.SoftSpacingOver),
@@ -174,6 +179,7 @@ public sealed partial class Plugin {
                 // skeleton: the game crashed)
                 new("deleting objects", ownObjects.DeleteQueuedObjects)),
             UiFirst: List(CrashNote.Phase.Ui, false,
+                new("games raised (ui)", games.Raise),
                 new("frame start", frameStart.Run),
                 new("server info bar", serverInfoBar.UpdateServerInfoBar),
                 new("toys", toysFrame.Update, ownToys.StopToys),   // (on or off: toys off with the plugin)
@@ -269,6 +275,7 @@ public sealed partial class Plugin {
                 new("standard movement", () => walker.StandardMovementTick(following.StandardWhyNow(phone.IsOut, fight.Active))),   // (legacy movement: standard while you follow, carry, fight or have the phone out - StandardMovement.cs)
                 new("phone", phone.Update),
                 new("toybox", () => toybox.UpdateToybox(mouseOwner.Dragging is MouseOwner.Kind.Toy or MouseOwner.Kind.Elbow)),
+                new("game bars", games.Bars, games.Bars),
                 new("rp props", () => { propWords.UpdateRpPairs(); propDoings.RpLetUp(); propsFrame.Update(); propBench.UpdateRpTest(); }, props.Clear),
                 new("rp tumble", throwing.UpdateRpTumble, throwing.RpTumbleClear),   // (on its own: one bad throw doesn't take everybody's props)
                 new("leans and tipsy", () => { leanFrame.UpdateLeans(); var dt = tipsiness.Update(); standing.Update(); tipsyScreen.Update(dt); ears.Update(dt, config, tipsiness, passedOut, tipsyScreen); }, () => { leans.Clear(); tipsiness.Forget(); standing.Clear(); }),
@@ -278,6 +285,7 @@ public sealed partial class Plugin {
                     leanHandles.DrawLegHandles(); grabbing.LightHoldElbow(); handleGhost.EndHandles(); }),
                 new("prop bubbles", propBubbles.Draw, propBubbles.Clear),
                 new("prop offers", propOffers.DrawRpOffers),
+                new("games", games.Draw),
                 new("passed out bubble", passedOutBubble.Draw),
                 new("face pose export", facePose.Update),
                 new("interaction", () => {
@@ -291,6 +299,7 @@ public sealed partial class Plugin {
                 new("draw skin dots", () => skinDots.DrawSkin(handOverlay))),
             UiLast: List(CrashNote.Phase.Ui, false,
                 // (the game's UI hidden: our windows hidden with it - the grabbing on bodies goes on; open again with the UI)
+                new("game menus", () => { if(!GameGui.GameUiHidden) games.Menus(); }),
                 new("windows", () => { if(!GameGui.GameUiHidden) windows.Draw(); }),
                 new("quick bar", quickBarView.Draw),   // (after the windows: something dragged from one is let go on it)
                 new("dev windows", devWindows.Draw),

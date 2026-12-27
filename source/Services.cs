@@ -17,6 +17,7 @@ internal sealed class Services {
     [PluginService] public static IGameGui GameGui { get; private set; } = null!;
     [PluginService] public static IFramework Framework { get; private set; } = null!;
     [PluginService] public static IKeyState Keys { get; private set; } = null!;
+    [PluginService] public static IGamepadState Pad { get; private set; } = null!;
     [PluginService] public static IGameInteropProvider Interop { get; private set; } = null!;
     [PluginService] public static ISigScanner Scanner { get; private set; } = null!;
     [PluginService] public static IClientState Client { get; private set; } = null!;

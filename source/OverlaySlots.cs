@@ -8,7 +8,7 @@ namespace GrabbySlappy;
 
 /// <summary>What's drawn, each in a slot of its own. The first four are the ghosts: only one of them is seen, the first there is, in this order.
 /// Surface: nothing drawn, what's under the mouse looked at.</summary>
-internal enum OverlayLayer { Handle, Prop, Lean, Preview, Smoke, Pour, Mood, Surface }
+internal enum OverlayLayer { Handle, Prop, Lean, Preview, Smoke, Pour, Mood, Sky, Surface }
 
 /// <summary>One moment of a layer, whole: once it's shown nothing in it is changed.</summary>
 internal interface IOverlayFrame {

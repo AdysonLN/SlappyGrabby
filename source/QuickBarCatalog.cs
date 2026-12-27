@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -58,7 +59,7 @@ internal sealed class QuickTiles(Settings config, MainTiles tiles) {
 
     internal QuickSource[] Sources => [
         Row("Together", FontAwesomeIcon.UserFriends, Look.Coral, Look.CoralLit, tiles.Together),
-        Row("Fun", FontAwesomeIcon.Gamepad, Look.Teal, Look.TealLit, tiles.Fun),
+        Row("Fun", FontAwesomeIcon.Gamepad, Look.Teal, Look.TealLit, tiles.OnBar),
         Row("Character", FontAwesomeIcon.UserCircle, Look.Violet, Look.VioletLit, tiles.Character),
     ];
 
@@ -100,14 +101,14 @@ internal sealed class QuickProps(Settings config, PropPack propPack, Props props
     };
 
     private IEnumerable<QuickAction> QuickPropsAll() {
-        foreach(var (_, _, icon, props) in RpGroups)
+        foreach(var (_, _, icon, props) in RpMenu)
             foreach(var (type, name) in props)
                 if(!RpDevOnly(type) || devKey.IsDev()) yield return QuickProp(type, name, icon);
     }
 
     private QuickAction? QuickPropFind(string id) {
         if(QuickRest(id, "prop:") is not { } wanted || RpDevOnly(wanted) && !devKey.IsDev()) return null;
-        foreach(var (_, _, icon, props) in RpGroups)
+        foreach(var (_, _, icon, props) in RpMenu)
             foreach(var (type, name) in props)
                 if(type == wanted) return QuickProp(type, name, icon);
         return null;
@@ -143,7 +144,7 @@ internal sealed class QuickProps(Settings config, PropPack propPack, Props props
     }
 
     /// <summary>Put up on the ground, not held (a hoop, a dart board): no hand needed.</summary>
-    private bool QuickStands(string type) => propPack.Rigs?.TryGetValue(type, out var rig) == true && PropScene.Fixture(rig.Kind);
+    private bool QuickStands(string type) => propPack.StandsUp(type);
 
     private int QuickFreeHand(nint me) => propDoings.FreeHand(me, 1) ? 1 : propDoings.FreeHand(me, 0) ? 0 : -1;
 
@@ -160,7 +161,7 @@ internal sealed class QuickProps(Settings config, PropPack propPack, Props props
     internal static Use? QuickMainUse(Prop prop) => prop.Rig.Kind == "drink" && prop.Fill <= .001f ? null : PropDoings.BubbleMain(prop) is var use && use is Use.Film or Use.Photo or Use.Interview ? null : use;
 
     // (those that go on until they're stopped; the rest are soon over by themselves)
-    internal static bool QuickGoesOn(Use use) => use is Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.Play;
+    internal static bool QuickGoesOn(Use use) => use is Use.Wave or Use.Dribble or Use.Juggle or Use.Read or Use.Blow or Use.Curl or Use.Press or Use.Fan or Use.Film or Use.Talk or Use.Interview or Use.Flick or Use.Play;
 
     private string QuickPropPressName(string type) {
         if(SelfActor() is not { } me || QuickHeld(me.Address, type) is not { } item) return "Hold";

@@ -132,7 +132,7 @@ internal sealed partial class PropDoings {
     internal string RpMineNamed() {
         if(props.Count == 0 || SelfActor() is not { } me) return string.Empty;
         var names = new List<string>();
-        foreach(var item in props.All) if(item.P.Owner == me.Address && !item.Going && !item.Lent) names.Add(RpName(item.P.Type));
+        foreach(var item in props.All) if(item.P.Owner == me.Address && !item.Going && !item.Lent) names.Add(RpName(item.P));
         return string.Join(", ", names);
     }
 

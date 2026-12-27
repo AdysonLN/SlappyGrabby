@@ -18,7 +18,7 @@ internal enum RpHoldKind { Wrap, Cup, Pinch, Between, Palm, Dart, Strike, Shield
 /// way round being as good. Flat: it turns with the hand, its front under the thumb.
 /// Not round: how it's turned in a left hand (degrees about its own up, from the hold's side), and how far its middle is off
 /// where a round one's is (that side's way, then a quarter turn on; metres) - looked for on hands as they're drawn.</summary>
-internal readonly record struct RpHow(RpHoldKind Kind, float Radius, bool Faces = false, bool Along = false, bool Second = false, bool Flat = false, int Pose = 0, float? Turned = null, float OverX = 0, float OverY = 0, bool Barred = false, float Cone = 0, bool Points = false, bool Upended = false, bool Front = false, bool Open = false, float Above = 0, float Low = 0);   // (Front: by its near end, the rest of it out ahead of the palm. Open: between the thumb and the fingers by its two sides, its -Y - what's on it - up out of the hand)
+internal readonly record struct RpHow(RpHoldKind Kind, float Radius, bool Faces = false, bool Along = false, bool Second = false, bool Flat = false, int Pose = 0, float? Turned = null, float OverX = 0, float OverY = 0, bool Barred = false, float Cone = 0, bool Points = false, bool Upended = false, bool Front = false, bool Open = false, float Above = 0, float Low = 0, float Lean = 0);   // (Lean: across the palm, over from the way of the thumb to the way of the fingers by that much, radians. Front: by its near end, the rest of it out ahead of the palm. Open: between the thumb and the fingers by its two sides, its -Y - what's on it - up out of the hand)
   // (Upended: its top is by the little finger. Points: its front, -Y, is to be ahead of the fingers. Barred: held by a bar that goes across it, along its X. Cone: how much thinner it gets going up)
 
 /// <summary>A hand at rest: each finger's knuckle (thumb, index, middle, ring, little) and how long its three parts are.</summary>
@@ -139,6 +139,7 @@ internal static partial class GripWork {
         "rp_cigar" => new(RpHoldKind.Between, .0092f), "rp_cigarbox" => new(RpHoldKind.Palm, .0760f), "rp_pizzabox" => new(RpHoldKind.Palm, .1780f), "rp_ashtray" or "rp_ashtray_big" => new(RpHoldKind.Palm, .0560f),
         "rp_cutter" => new(RpHoldKind.Rings, .0102f, true), "rp_matchbox" => new(RpHoldKind.Slab, .0070f, true), "rp_match" => new(RpHoldKind.Tips, .0012f),
         "rp_torch" => new(RpHoldKind.Wrap, .0168f, true, Points: true),
+        "rp_sparkler" => new(RpHoldKind.Wrap, .0036f, Lean: .65f),
         "rp_spoon" => new(RpHoldKind.Tips, .0022f), "rp_lolly" => new(RpHoldKind.Tips, .0021f),
         // (food: its near end between the thumb and two fingers, or the hand round it)
         "rp_sandwich" => new(RpHoldKind.Slab, .0245f, true, Points: true, Front: true), "rp_burger" => new(RpHoldKind.Slab, .0255f, true, Points: true, Front: true), "rp_pizza" => new(RpHoldKind.Slab, .0100f, true, Points: true, Front: true), "rp_donut" => new(RpHoldKind.Slab, .0165f, true, Points: true, Front: true),
@@ -378,6 +379,7 @@ internal static partial class GripWork {
         const float rad = MathF.PI / 180;
         var p = GripPlaceAt(false, Math.Clamp(2 * radius / 2.11f, .03f, 4f));
         var axis = Vector3.Normalize(new Vector3(MathF.Sin(p[3] * rad), MathF.Sin(p[4] * rad), MathF.Cos(p[3] * rad) * MathF.Cos(p[4] * rad)));
+        if(how.Lean != 0) axis = Vector3.Normalize(axis * MathF.Cos(how.Lean) + Vector3.UnitX * MathF.Sin(how.Lean));
         var at = new Vector3(p[0], p[1] + radius, 0);
         var bar = new AxialSurface(at, axis, radius, how.Cone, float.PositiveInfinity, float.PositiveInfinity, float.NegativeInfinity, float.PositiveInfinity) { MinimumRadius = radius * .5f };
         const float skin = RpHandForm.Skin;

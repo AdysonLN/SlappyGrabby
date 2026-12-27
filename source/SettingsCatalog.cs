@@ -124,6 +124,7 @@ internal sealed partial class OptionsWindow {
             "A status is not consent: it changes no permission.", requires: c => c.ShowStatuses ? null : "Enable Show pairs' statuses."),
         Toggle(Page.Interface, "18+ options", "ShowNsfwOptions", "Show 18+ options", "DPS, undressing and toys in the windows and menus.", "adult nsfw sfw hide dps undress toys", c => ref c.ShowNsfwOptions,
             "Off: requests for DPS, undressing, toys, 18+ leashes and being carried upside down are declined too, unless you allow them for that pair. Permissions, questions and stop buttons stay. Others look the same."),
+        Toggle(Page.Interface, "Game interface", "RpGameHidesHud", "Hide the game's bars while playing", "Health, targets and hot bars are out of the way while you race or sit at a table. Never the chat.", "games hud ui race kart pool poker chess minigame", c => ref c.RpGameHidesHud),
         Toggle(Page.Interface, "First person", "PovHead", "Hide head in first person", "Hide your own head, hair and hat locally.", "pov+ camera", c => ref c.PovHead,
             "Shrinks and lowers the head on your screen only.", "Parts of your head may still be visible with POV+."),
         new(Page.Interface, "First person", "PovHeadSink", "Head offset", "Move the head down in first person.", "camera pov", c=>c.PovHeadSink,(c,v)=>c.PovHeadSink=v,
