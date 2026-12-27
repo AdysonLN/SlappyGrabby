@@ -42,7 +42,7 @@ filled anew each frame, or each time it's worked out:
   Plugin.pairHasPart
   LooseModels.loosePosed
   StandIns.wants
-  Plugin.climaxMoved
+  Climaxes.climaxMoved
   Plugin.strokeLifted
   Plugin.strokeAdjusted
   Plugin.titsBent
@@ -50,7 +50,7 @@ filled anew each frame, or each time it's worked out:
   Wand.wandFelt
   Plugin.watchedNow
   PairEmotes.duoSigns
-  Plugin.soloPace
+  Climaxes.soloPace
   Plugin.moanStrokeRates
   FirstTouch.touched
   PropSight.were
