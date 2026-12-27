@@ -1940,7 +1940,6 @@ Step 6.5m. Commits `8e844d13` to `55184ace`. Suites: `DpsBend`, `Contracts`, `Fr
 
 - **Each frame** `UpdateBreastHands` (`Frame.cs`) runs the three one after another: the key adds its squeeze to what the hands have done.
 - **A delayed climax is kept for each one it is for.** Two at once both come, and a second press adds nothing.
-- `BreastGrips` is what they still ask of `Plugin`'s hands. It goes with 6.9a.
 - `Climaxes` asks `Tits`; `Tits` asks whether somebody is coming through a function, `GrabTits` is asked for its state by one. As classes they would need each other.
 
 ### 5.89 Grabbing: the mouse, circles, the preview, slaps
@@ -1966,7 +1965,7 @@ Step 4.6. Commits `8bb65382` to `07d4aad2`. Suites: `SlapQueue`, `HandleScreen`,
 - **`Grabbing` has the actor's press as well as yours**, one of the two put by (`SwapPress`). What a pull hangs on asks `MouseOn` or `MousePulls`: those look at both.
 - **The preview plans with the same code as a click** (`HandPreviewPlan`, `HandPoser`), on skin of its own.
 - Its meshes go round: three of each, a new one only when a reader still has all of them (`HandPreviewMeshes`).
-- **Functions still handed in** ask for skin under the mouse (until 4.7), leaning hands (6.4n), a hand's start and end (6.9a). They go when those are classes.
+- **Functions still handed in** ask for skin under the mouse (until 4.7) and leaning hands (6.4n). They go when those are classes.
 
 ### 5.90 A hand round a shaft, measured
 

@@ -108,7 +108,7 @@ internal sealed partial class Leading {
 internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey, HoldPoses holdPoses, Leading leading,
     Leading.People partners, Companions companions, Names names, Dictionary<string, RemotePlayer> remotes,
     Dictionary<string, nint> byIdent, Func<RemotePlayer, bool> handsAgreed, Action<nint> releaseHandsOn,
-    Action<HandHold, Vector3> startGrip) {
+    HandGrips handGrips) {
     private Holds.Slots hands => holds.ActingNow.Hands;
 
     /// <summary>Your target's hand taken in this hand of yours (they have to be right by you).</summary>
@@ -121,7 +121,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
         if(Horizontal(theirAt - self.Position).Length() > 1.5f) { Say("[Slappy & Grabby] stand right by them to take their hand."); return; }
         var hold = HandHold.TakeHand(side, who, theirAt);
         hands.Take(side, hold);
-        startGrip(hold, hold.Part.SurfaceWorld);
+        handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
         if(partners.RemoteFor(who) is { } asked && !handsAgreed(asked)) Say($"[Slappy & Grabby] asked {partners.NameOf(who)} to hold hands - waiting for them to accept.");
         Log.Trace("hands", $"holding hands ({new OurText(SideName[side])} hand) from the window");
     }
@@ -157,7 +157,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
             var was = old[1 - s]!;
             var hold = HandHold.RetakeHand(s, who, ZoneDef.HandZone(1 - s), was);
             hands.Take(s, hold);
-            startGrip(hold, hold.Part.SurfaceWorld);
+            handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
             leading.SwapSide(who, s, now: true);
         }
         leading.StartSideSwap();
@@ -227,7 +227,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
             unsafe { theirAt = (Vector3)((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)swapperReal)->Position; }
             var hold = HandHold.TakeHand(s, swapperReal, theirAt);
             hands.Take(s, hold);
-            startGrip(hold, hold.Part.SurfaceWorld);
+            handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
             leading.SwapSide(swapperReal, s);
             leading.StartSideSwap();
             return;
@@ -240,7 +240,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
         var hold = HandHold.RetakeHand(to, was.Actor, ZoneDef.HandZone(1 - to), was);
         hands.Drop(from);
         hands.Take(to, hold);
-        startGrip(hold, hold.Part.SurfaceWorld);
+        handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
         leading.SwapSide(was.Actor, to);
         leading.StartSideSwap();
     }

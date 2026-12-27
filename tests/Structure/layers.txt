@@ -300,7 +300,6 @@
   BodyProjection
   BodyRoom
   BoxedGlass
-  BreastGrips
   BreastShape
   Cages
   CameraHold
