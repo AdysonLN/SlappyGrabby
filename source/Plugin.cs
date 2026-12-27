@@ -571,18 +571,19 @@ public sealed partial class Plugin : IDalamudPlugin {
         propDoings = MakePropDoings();
         propOwners = new PropOwners(consents, propKeys, props, propHands, propDoings, looseModels, remotes, placedProps);
         propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, RpHandsBy, type => throwing!.RpSmokeOf(type));
-        wrecks = new Wrecks(looseModels, propModels, soundPlayer, propEffects);
+        var map = new TumbleMap(RagAround.Look, RagAround.RpHits);
+        wrecks = new Wrecks(looseModels, propModels, soundPlayer, propEffects, map.Hits.Invoke);
         tumbling = new Tumbling(mainConfig, props, propOwners, propMessages, placedProps, propGhost, propFaces, mouseOwner, soundPlayer, wrecks, leashYanks,
-            byIdent, IdentOf, consents);
-        ballGame = new BallGame(mainConfig, props, propPack, propDoings, propOwners, propMessages, tipsiness, soundPlayer, tumbling, byIdent, IdentOf, Save);
+            byIdent, IdentOf, consents, map);
+        ballGame = new BallGame(mainConfig, props, propPack, propDoings, propOwners, propMessages, tipsiness, soundPlayer, tumbling, byIdent, IdentOf, Save, map);
         throwing = new Throwing(mainConfig, props, propHands, propDoings, propWaits, propSharing, propMessages, propFaces, placedProps, propGhost,
-            mouseOwner, soundPlayer, tumbling, ballGame, wrecks, propPack, propEffects, companions, consents, participants);
+            mouseOwner, soundPlayer, tumbling, ballGame, wrecks, propPack, propEffects, companions, consents, participants, map);
         propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, propMessages, remotes, pairRoster,
             IdentOf, new(id => placedProps.Sliding(id) || tumbling.Lifted == id, tumbling.RpTumbleWaits, throwing.RpTossSay, throwing.RpTumbleSay, tumbling.RpTumbleHears));
         plainModels = new PlainModels(mainConfig, props, propPack, propModels, looseModels, ownObjects, standInLooks, propMessages, placedProps.Sliding);
         propsFrame = MakePropsFrame();
         propBench = new PropBench(mainConfig, props, propPack, propModels, looseModels, ownObjects, propsFrame, plainModels, SelfActor, IsDev, Save,
-            RpGroups.Select(g => (g.Tab.ToString(), g.Title, g.Props)), RpName, RagAround.RpHits, p => Tumbling.RpShape(p));
+            RpGroups.Select(g => (g.Tab.ToString(), g.Title, g.Props)), RpName, map.Hits, p => Tumbling.RpShape(p));
         HearProps();
         unsafe {
             passedOut = new PassedOut(mainConfig, tipsiness, remotes, new(() => SelfActor()?.Address ?? 0, RemoteFor, () => tipsiness.Off || InDuty || Client.IsGPosing || fight.Down),

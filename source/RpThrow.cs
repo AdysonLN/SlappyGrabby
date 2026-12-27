@@ -5,7 +5,6 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using SlappyProps;
 using static GrabbySlappy.BallGame;
-using static GrabbySlappy.RagAround;
 using static GrabbySlappy.Tumbling;
 
 namespace GrabbySlappy;
@@ -16,7 +15,7 @@ namespace GrabbySlappy;
 internal sealed partial class Throwing(Settings config, Props props, PropHands propHands, PropDoings propDoings, PropWaits propWaits,
     PropSharing propSharing, PropMessages propMessages, PropFaces propFaces, PlacedProps placedProps, PropGhost propGhost,
     MouseOwner mouseOwner, Sounds soundPlayer, Tumbling tumbling, BallGame ballGame, Wrecks wrecks, PropPack propPack,
-    PropEffects propEffects, Companions companions, IPropConsent consent, Consents.Participants participants) {
+    PropEffects propEffects, Companions companions, IPropConsent consent, Consents.Participants participants, TumbleMap map) {
     private const float ThrowFar = 18;
     private long rpAimsAt_; private double rpAimsSince, rpAimsFrom; private float rpAimBack; private (float Out, float Up) rpAimWay; private int rpAimSaid;
     /// <summary>One that's leaving a hand: whose arm, how far it's on.</summary>
@@ -59,10 +58,10 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
     }
 
     /// <summary>What's under the mouse, a wall too. Nothing there: far out that way.</summary>
-    private static unsafe (Vector3 At, Vector3 Normal, bool There) RpUnder(Vector2 mouse) {
+    private unsafe (Vector3 At, Vector3 Normal, bool There) RpUnder(Vector2 mouse) {
         if(!GameGui.ScreenToWorld(mouse, out var seen, 60f) || !CameraPosition(out var camera)) return default;
         var way = SafeNormal(seen - camera, Vector3.UnitZ);
-        return RpHits(camera, way, 60) is { } hit ? (hit.At, hit.Normal, true) : (camera + way * 30, Vector3.UnitY, false);
+        return map.Hits(camera, way, 60) is { } hit ? (hit.At, hit.Normal, true) : (camera + way * 30, Vector3.UnitY, false);
     }
 
     /// <summary>(Drawing) aiming: where it comes down. A click: off it goes. False: not aiming.</summary>
@@ -93,7 +92,7 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
         if(far > ThrowFar || !under.There && on == null && them.Hit == 0 && goal.What == RpAt.Spot) {
             (them, goal) = (default, default);
             var end = at + SafeNormal(flat, Vector3.Transform(Vector3.UnitZ, turn)) * MathF.Min(far, ThrowFar);
-            to = RpHits(new Vector3(end.X, MathF.Max(at.Y + 2.5f, to.Y + .3f), end.Z), -Vector3.UnitY, 30) is { } ground ? ground.At + Vector3.UnitY * .05f : end with { Y = MathF.Min(to.Y, at.Y + 4) };
+            to = map.Hits(new Vector3(end.X, MathF.Max(at.Y + 2.5f, to.Y + .3f), end.Z), -Vector3.UnitY, 30) is { } ground ? ground.At + Vector3.UnitY * .05f : end with { Y = MathF.Min(to.Y, at.Y + 4) };
         }
         var whom = goal.What == RpAt.Spot ? them.Hit : 0;
         var outward = RpSide(hand) == 0 ? 1f : -1f; var from = RpLetsGoAt(me.Address, item);
@@ -106,8 +105,8 @@ internal sealed partial class Throwing(Settings config, Props props, PropHands p
         Vector3 was = from, lands = to, normal = Vector3.UnitY; var hit = false;
         for(var i = 1; i < 60 && !hit; i++) {
             var time = MathF.Min(i * .04f, takes); var spot = plays ? RpFreeAt(from, speed, time) : RpThrownAt(from, speed, time); var go = spot - was; var length = go.Length();
-            if(length > 1e-4f && whom != 0 && RpOnParts(them.Parts!, was, go / length, length) is { } skin && !(RpHits(was, go / length, length + .02f) is { } first && Vector3.Distance(was, first.At) < Vector3.Distance(was, skin.At))) { (spot, lands, normal, hit) = (skin.At, skin.At, skin.Normal, true); }
-            else if(length > 1e-4f && RpHits(was, go / length, length + .02f) is { } stop) { (spot, lands, normal, hit) = (stop.At, stop.At, stop.Normal, true); }
+            if(length > 1e-4f && whom != 0 && RpOnParts(them.Parts!, was, go / length, length) is { } skin && !(map.Hits(was, go / length, length + .02f) is { } first && Vector3.Distance(was, first.At) < Vector3.Distance(was, skin.At))) { (spot, lands, normal, hit) = (skin.At, skin.At, skin.Normal, true); }
+            else if(length > 1e-4f && map.Hits(was, go / length, length + .02f) is { } stop) { (spot, lands, normal, hit) = (stop.At, stop.At, stop.Normal, true); }
             if(!hit && time >= takes) (lands, normal, hit) = (to, goal.What == RpAt.Hoop ? Vector3.UnitY : SafeNormal(from - to, Vector3.UnitY), true);
             was = spot;
             if(spot.Y < at.Y - 25) break;

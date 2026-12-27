@@ -6,7 +6,6 @@ using System.Text;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using SlappyProps;
-using static GrabbySlappy.RagAround;
 using static GrabbySlappy.Tumbling;
 
 namespace GrabbySlappy;
@@ -57,9 +56,9 @@ internal sealed class PropFlights {
 // on the game's own collision (RagAround.cs). Whoever set it going has it (RpPlaced.cs) and says it once: how it went off and how it ends.
 internal sealed partial class Tumbling(Settings config, Props props, PropOwners propOwners, PropMessages propMessages, PlacedProps placedProps,
     PropGhost propGhost, PropFaces propFaces, MouseOwner mouseOwner, Sounds soundPlayer, Wrecks wrecks, LeashYanks leashYanks,
-    Dictionary<string, nint> byIdent, Func<nint, string> IdentOf, IPropConsent consent) {
+    Dictionary<string, nint> byIdent, Func<nint, string> IdentOf, IPropConsent consent, TumbleMap map) {
     private sealed class RpFall { public int Word = -1, Heard = -1; public string Said = string.Empty; public double SaidTill; public bool Pending, Thrown; public Vector3 Foot; public string Broke = string.Empty, Hits = string.Empty, Via = string.Empty; }
-    private readonly TumbleRun rpRun = new();
+    private readonly TumbleRun rpRun = new(map);
     private readonly Dictionary<long, RpFall> rpFalls = new();
     private readonly Vector3[] rpFeetWas = new Vector3[6]; private double rpFeetAt;
     private long rpLifted; private float rpLiftFar; private Vector3 rpLiftPlace;
@@ -90,7 +89,7 @@ internal sealed partial class Tumbling(Settings config, Props props, PropOwners 
             if(!t.Moving || !props.Find(id, out var item) || item.From.Length > 0 || item.P is not { Placed: true, Smashed: false } p) continue;
             try {
                 if(TumbleRun.EndOf(t) is { } end) scene.Lie(id, RpGripOf(p, t.B.S, end.At, end.Turn), end.At - Vector3.UnitY * TumbleWords.Under(t.B.S, end.Turn));
-                else if(RpHits(t.At + Vector3.UnitY * .1f, -Vector3.UnitY, 25) is { } floor) scene.Put(id, floor.At, RpYawOf(t.Turn));
+                else if(rpRun.Map.Hits(t.At + Vector3.UnitY * .1f, -Vector3.UnitY, 25) is { } floor) scene.Put(id, floor.At, RpYawOf(t.Turn));
                 else props.Remove(id);   // (nothing under it: gone, as what falls out of the world is)
             } catch(Exception ex) { Log.Error(ex, "[props] one that was on its way isn't down"); }
         }
@@ -107,12 +106,6 @@ internal sealed partial class Tumbling(Settings config, Props props, PropOwners 
         if(rpRunReady) return;
         rpRunReady = true;
         TumbleRun.Warm();
-        rpRun.Look = (world, at, reach) => {
-            // (nothing of the kind near it: asked the other way what's under it. Nothing there either - over an edge: it falls on)
-            if(RagAround.Gather(world, at, reach)) return;   // (one of a kind that can't be read: Crosses, below)
-            if(RpHits(at + Vector3.UnitY * .3f, -Vector3.UnitY, reach + .4f) is { } under) LookRound(world, at with { Y = under.At.Y }); else world.Clear(at, reach);
-        };
-        rpRun.Crosses = static (from, to) => { var go = to - from; var far = go.Length(); return far > 1e-4f ? RpHits(from, go / far, far) : null; };
     }
 
     internal bool RpTumbleStep(PropScene scene, nint me, Vector3 here, float dt) {
@@ -213,11 +206,11 @@ internal sealed partial class Tumbling(Settings config, Props props, PropOwners 
         return true;
     }
     /// <summary>What it comes to first, flying like that: as it's shown while it's aimed, asked of the game a step at a time.</summary>
-    private static TumbleRun.Landing? RpComesTo(Vector3 from, Vector3 speed, bool free) {
+    private TumbleRun.Landing? RpComesTo(Vector3 from, Vector3 speed, bool free) {
         var was = from;
         for(var k = 1; k < 170; k++) {
             var time = k * TumbleRun.Tick; var spot = free ? RpFreeAt(from, speed, time) : RpThrownAt(from, speed, time); var go = spot - was; var far = go.Length();
-            if(far > 1e-4f && RpHits(was, go / far, far + .01f) is { } hit) return new(k, hit.At, hit.Normal);
+            if(far > 1e-4f && rpRun.Map.Hits(was, go / far, far + .01f) is { } hit) return new(k, hit.At, hit.Normal);
             was = spot;
         }
         return null;

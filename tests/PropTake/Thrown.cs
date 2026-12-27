@@ -3,24 +3,21 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using System.Runtime.InteropServices;
-using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
-using Framework = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework;
 
 namespace GrabbySlappy.Tests;
 
 /// <summary>A can thrown into two of a pair's, with room for one more of your own: one of them is yours from then on, the other stays theirs.</summary>
-internal static unsafe class Thrown {
+internal static class Thrown {
     private const float Floor = 5;
 
-    /// <summary>The game's own look along a line: a floor, nothing else.</summary>
-    [UnmanagedCallersOnly] private static byte Down(nint module, RaycastHit* hit, Vector3* from, Vector3* way, float far, int layer, int* flags) {
-        if(way->Y > -.01f || from->Y < Floor) return 0;
-        var by = (from->Y - Floor) / -way->Y;
-        if(by > far) return 0;
-        var at = *from + *way * by;
-        (hit->Point, hit->V1, hit->V2, hit->V3, hit->Distance) = (at, at, at + Vector3.UnitZ, at + Vector3.UnitX, by);
-        return 1;
+    private static void Room(object world, Vector3 at, float reach) {
+        world.GetType().GetMethod("Clear", Headless.Any)!.Invoke(world, [at, reach]);
+        world.GetType().GetMethod("AddBox", Headless.Any)!.Invoke(world, [new Vector3(at.X, Floor - .5f, at.Z), new Vector3(8, .5f, 8), Quaternion.Identity, Vector3.Zero]);
+    }
+    private static (Vector3, Vector3)? Down(Vector3 from, Vector3 way, float far) {
+        if(way.Y > -.01f || from.Y < Floor) return null;
+        var by = (from.Y - Floor) / -way.Y;
+        return by > far ? null : (from + way * by, Vector3.UnitY);
     }
 
     private static object Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
@@ -31,13 +28,8 @@ internal static unsafe class Thrown {
         check(Toss("j0:0.707:0:0.707") is [0, .707f, 0, .707f] && Toss("j0:0:0:0:0:0:6") is [0, 0, 0, 0, 0, 0, 6], "...a rounded turn and a toss without speed or spin are both read");
 
         h.Call("props.Clear");
-        // (where the game keeps itself: a place that says where)
-        var game = (Framework*)NativeMemory.AllocZeroed((nuint)sizeof(Framework));
-        game->BGCollisionModule = (BGCollisionModule*)NativeMemory.AllocZeroed((nuint)sizeof(BGCollisionModule));
-        var place = (nint*)NativeMemory.AllocZeroed((nuint)sizeof(nint));
-        *place = (nint)game;
-        Headless.Asked(typeof(Framework), "Instance", (nint)place);
-        Headless.Asked(typeof(BGCollisionModule), "RaycastMaterialFilter", (nint)(delegate* unmanaged<nint, RaycastHit*, Vector3*, Vector3*, float, int, int*, byte>)&Down);
+        h["tumbling.rpRun.Map"] = Headless.New("TumbleMap", ("Look", (Action<object, Vector3, float>)Room),
+            ("Hits", (Func<Vector3, Vector3, float, (Vector3, Vector3)?>)Down));
         h.Call("propHands.RpTrack", me, false);
         var scene = h.Call("props.SceneNow")!;
         var put = scene.GetType().GetMethod("Put", [typeof(long), typeof(Vector3), typeof(float)])!;

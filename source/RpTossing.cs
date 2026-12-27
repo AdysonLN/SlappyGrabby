@@ -6,7 +6,6 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using SlappyProps;
-using static GrabbySlappy.RagAround;
 
 namespace GrabbySlappy;
 
@@ -27,7 +26,7 @@ internal sealed partial class Throwing {
         var side = hand == RpHand(0) ? 1 : -1;
         float Some(float most) => (Random.Shared.NextSingle() * 2 - 1) * most;
         var to = there ?? at + Vector3.Transform(new Vector3(side * (.75f + Some(.25f)), 0, 1.75f + Some(.35f)), turn);
-        if(there == null && RpHits(to + Vector3.UnitY * 1.2f, -Vector3.UnitY, 3.2f) is { } ground) to = ground.At;
+        if(there == null && map.Hits(to + Vector3.UnitY * 1.2f, -Vector3.UnitY, 3.2f) is { } ground) to = ground.At;
         // (spun off the fingertip: round and round, and over)
         var spin = Vector3.UnitY * (side * (15 + Some(5))) + Vector3.Transform(new Vector3(Some(4), 0, side * (7 + Some(4))), turn);
         var speed = PropScene.TossTo(held.P, scene.TossFrom(me.Address, hand), to);
@@ -38,7 +37,7 @@ internal sealed partial class Throwing {
         return true;
     }
 
-    internal void RpTossReady(PropScene scene) { scene.Hits = RpHits; scene.Knocked += propEffects.Sparks.Knocks; scene.Fell_ += propEffects.Sparks.AshFalls; }
+    internal void RpTossReady(PropScene scene) { scene.Hits = map.Hits; scene.Knocked += propEffects.Sparks.Knocks; scene.Fell_ += propEffects.Sparks.AshFalls; }
 
     internal void RpTossGone(long id) => rpBurntAt.Remove(id);
 

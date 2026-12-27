@@ -5,13 +5,12 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using SlappyProps;
-using static GrabbySlappy.RagAround;
 
 namespace GrabbySlappy;
 
 // Glass that breaks, in the game: how hard it takes, its pieces' model fetched while it's still on its way, and then those instead of it - till they've
 // lain there long enough. Whoever threw it says that it broke, where and how; the pieces everybody's screen throws about by itself (Shatter.cs).
-internal sealed class Wrecks(LooseModels looseModels, PropModels propModels, Sounds soundPlayer, PropEffects propEffects) {
+internal sealed class Wrecks(LooseModels looseModels, PropModels propModels, Sounds soundPlayer, PropEffects propEffects, Shatter.Look hits) {
     private const int RpWrecksMost = 12;
     private sealed class RpWreck {
         public required RpItem Stand; public required PropRig Rig; public nint Owner, Slot; public string Look = string.Empty; public Vector3 At, Anchor; public Quaternion Turn; public float Size; public long Of;
@@ -71,7 +70,7 @@ internal sealed class Wrecks(LooseModels looseModels, PropModels propModels, Sou
                 if(propModels.ModelOf(w.Owner, w.Slot) == 0 && now - w.From < .5) continue;
                 w.S = w.Make(); w.Make = null; w.S.Stays -= (float)(now - w.From);
             }
-            w.S?.Step(dt, RpHits);
+            w.S?.Step(dt, hits);
         }
     }
 

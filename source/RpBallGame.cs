@@ -5,7 +5,6 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using SlappyProps;
 using static GrabbySlappy.BallGame;
-using static GrabbySlappy.RagAround;
 using static GrabbySlappy.Tumbling;
 
 namespace GrabbySlappy;
@@ -14,15 +13,15 @@ namespace GrabbySlappy;
 // everyone the same, since all of them go through the same flight (TumbleRun.cs) - none of it's told.
 internal sealed partial class BallGame(Settings config, Props props, PropPack propPack, PropDoings propDoings, PropOwners propOwners,
     PropMessages propMessages, Tipsiness tipsiness, Sounds soundPlayer, Tumbling tumbling, Dictionary<string, nint> byIdent,
-    Func<nint, string> IdentOf, Action Save) {
+    Func<nint, string> IdentOf, Action Save, TumbleMap map) {
     // ---- a hoop, a board: put up in front of you, slid to where it's to stand. A board by a wall hangs on that
     internal void RpSetUp(string type) {
         if(SelfActor() is not { } me || props.Scene is null && !propPack.Ready() || !Root(me.Address, out var at, out var turn, out _)) return;
         foreach(var had in props.All.Where(i => i.From.Length == 0 && !i.Going && i.P.Type == type && i.P.Placed).ToArray()) props.Remove(had.P.Id);   // (one of each)
         if(propDoings.Equip(me.Address, -1, type, 1) is not { } item || props.Scene is not { } scene) return;
         var spot = at + Vector3.Transform(new Vector3(0, 0, type == "rp_hoop" ? 4.2f : 2.4f), turn);
-        if(RpHits(at + Vector3.UnitY * 1.2f, SafeNormal(spot - at, Vector3.UnitZ), Vector3.Distance(at, spot) + .4f) is { } wall) spot = wall.At - SafeNormal(spot - at, Vector3.UnitZ) * .5f;
-        if(RpHits(spot with { Y = at.Y + 1.5f }, -Vector3.UnitY, 4) is { } ground) spot = ground.At; else spot.Y = at.Y;
+        if(map.Hits(at + Vector3.UnitY * 1.2f, SafeNormal(spot - at, Vector3.UnitZ), Vector3.Distance(at, spot) + .4f) is { } wall) spot = wall.At - SafeNormal(spot - at, Vector3.UnitZ) * .5f;
+        if(map.Hits(spot with { Y = at.Y + 1.5f }, -Vector3.UnitY, 4) is { } ground) spot = ground.At; else spot.Y = at.Y;
         var back = at - spot;
         RpStandAt(scene, item, spot, MathF.Atan2(back.X, back.Z));
         propDoings.Say(type == "rp_hoop" ? "Drag it where you want it. Right-click for its height." : "Drag it where you want it. Near a wall it hangs itself up.");
@@ -36,15 +35,15 @@ internal sealed partial class BallGame(Settings config, Props props, PropPack pr
         scene.Put(item.P.Id, spot, yaw);
     }
     /// <summary>The nearest wall there, straight enough: where the foot of what's on it is, which way it looks.</summary>
-    private static (Vector3 Spot, float Yaw)? RpWallBy(Vector3 spot, float size) {
+    private (Vector3 Spot, float Yaw)? RpWallBy(Vector3 spot, float size) {
         (Vector3, float)? best = null; var near = .75f; var high = BallShapes.BullHigh * size;
         for(var i = 0; i < 16; i++) {
             var way = new Vector3(MathF.Cos(i * MathF.Tau / 16), 0, MathF.Sin(i * MathF.Tau / 16));
-            if(RpHits(spot + Vector3.UnitY * high, way, near) is not { } hit || MathF.Abs(hit.Normal.Y) > .12f) continue;
+            if(map.Hits(spot + Vector3.UnitY * high, way, near) is not { } hit || MathF.Abs(hit.Normal.Y) > .12f) continue;
             var n = Vector3.Normalize(hit.Normal with { Y = 0 }); var off = Vector3.Dot(spot + Vector3.UnitY * high - hit.At, n); var on = spot + Vector3.UnitY * high - n * (off - .002f); var side = Vector3.Cross(Vector3.UnitY, n) * (.30f * size);
             // (all of it's to have wall behind it)
             var flat = true;
-            foreach(var by in new[] { Vector3.Zero, side, -side, Vector3.UnitY * (.28f * size), Vector3.UnitY * (-.28f * size) }) flat &= RpHits(on + by + n * .15f, -n, .22f) is { } there && MathF.Abs(Vector3.Dot(there.At - on, n)) < .02f;
+            foreach(var by in new[] { Vector3.Zero, side, -side, Vector3.UnitY * (.28f * size), Vector3.UnitY * (-.28f * size) }) flat &= map.Hits(on + by + n * .15f, -n, .22f) is { } there && MathF.Abs(Vector3.Dot(there.At - on, n)) < .02f;
             if(!flat) continue;
             near = MathF.Max(off, .001f); best = (on - Vector3.UnitY * high, MathF.Atan2(n.X, n.Z)); if(near < .02f) break;
         }
