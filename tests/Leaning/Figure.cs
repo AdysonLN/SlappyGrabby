@@ -190,6 +190,26 @@ internal sealed unsafe class Figure {
         hash.AppendData(MemoryMarshal.AsBytes(new Span<hkQsTransformf>(face->ModelPose.Data, faceStands.Length)));
     }
 
+    /// <summary>All of them, by name, in the world.</summary>
+    internal void Into(System.IO.BinaryWriter file) {
+        void Write(string name, in hkQsTransformf t) {
+            file.Write(name);
+            var at = World(new(t.Translation.X, t.Translation.Y, t.Translation.Z));
+            var turn = Quaternion.Normalize((Quaternion)skeleton->Transform.Rotation * new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W));
+            foreach(var x in (ReadOnlySpan<float>)[at.X, at.Y, at.Z, turn.X, turn.Y, turn.Z, turn.W]) file.Write(x);
+        }
+        file.Write(stands.Length + Lips.Length);
+        for(var i = 0; i < stands.Length; i++) Write(names[i], body->ModelPose.Data[i]);
+        for(var i = 0; i < Lips.Length; i++) Write(Lips[i].Name, face->ModelPose.Data[i + 1]);
+    }
+
+    /// <summary>Where every bone of the body is, each so much lower (m): what the plugin's told of how they're drawn.</summary>
+    internal Matrix4x4[] Drawn(Func<string, float> lower) {
+        var all = new Matrix4x4[stands.Length];
+        for(var i = 0; i < all.Length; i++) { var t = body->ModelPose.Data[i].Translation; all[i] = Matrix4x4.CreateTranslation(t.X, t.Y - lower(names[i]), t.Z); }
+        return all;
+    }
+
     [UnmanagedCallersOnly] private static hkQsTransformf* ModelBone(hkaPose* pose, int bone, int propagate) => pose->ModelPose.Data + bone;
     [UnmanagedCallersOnly] private static nint All(hkaPose* pose) => (nint)(&pose->ModelPose);
     [UnmanagedCallersOnly] private static nint Zero(nint _) => 0;
