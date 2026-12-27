@@ -669,13 +669,13 @@ internal sealed class Kissing(Settings config, Scene scene, Holds holds, Crouchi
             var mineFaces = along * cos - Vector3.UnitY * sin;
             mineFaces = eased >= 1f ? -mineFaces : eased <= 0f ? toMe : SafeNormal(Vector3.Lerp(toMe, -mineFaces, eased), toMe);
             var leant = leaning.To(kisser, new(meet, mineFaces, w, tilt + tipped, Legs: legs, Tiptoe: meeting.Ok && share.Tiptoe == 1,
-                Shared: meeting.Ok ? share.Mine : default));
+                Shared: meeting.Ok ? share.Mine : default, Blend: eased));
             if(leant) {
                 var theirLegs = meeting.Ok && meeting.TheirLegs;
                 if(theirLegs) { ByAddress.MakeRoom(kissLegTargets, 64, target); kissLegTargets[target] = renderFrame; }
                 // (their head turns about as yours does: each to their own side - the two stay fitted together)
                 leaning.To(target, new(meet, -mineFaces, w, tipped + tilt, Amount: 0.6f + 0.4f * eased, Legs: theirLegs, Tiptoe: meeting.Ok && share.Tiptoe == 2,
-                    Shared: meeting.Ok ? share.Theirs : default));
+                    Shared: meeting.Ok ? share.Theirs : default, Blend: eased));
             }
             kissPosed = leant;
             return;

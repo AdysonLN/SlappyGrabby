@@ -166,7 +166,7 @@ internal static unsafe partial class Program {
             Console.WriteLine($"    {who}, worst step beyond the idle {jump:F2} mm");
             if(hips.Count == 0) return;
             Console.WriteLine($"    median / worst mm, hips {LegErrors.MiddleAndWorst(hips)}, knees {LegErrors.MiddleAndWorst(knees)}, head {LegErrors.MiddleAndWorst(head)}");
-            Check($"{who} eases into the kiss", jump <= 40, $"{jump:F2} mm beyond the idle");
+            Check($"{who} eases into the kiss", jump <= 35, $"{jump:F2} mm beyond the idle");
         }
     }
 
@@ -209,9 +209,12 @@ internal static unsafe partial class Program {
         }
         a.Report("kisser");
         b.Report("partner");
-        Console.WriteLine($"    settled lips, median / worst mm {LegErrors.MiddleAndWorst(gaps)}");
+        gaps.Sort();
+        var median = (gaps[(gaps.Count - 1) / 2] + gaps[gaps.Count / 2]) / 2;
+        Console.WriteLine($"    settled lips, median / worst mm {median:F2} / {gaps[^1]:F2}");
         if(read != null) {
             Check("the idle keeps both postures", changed < 0, $"changed at frame {changed}");
+            Check("the median lip gap is within 1 cm", median <= 10, $"{median:F2} mm apart");
             Check("the lips stay within 2 cm", gaps.All(mm => mm <= 20), $"{gaps[^1]:F2} mm apart");
         }
     }

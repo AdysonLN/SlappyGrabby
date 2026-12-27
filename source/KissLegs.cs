@@ -486,7 +486,16 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var on = glide.Progress > 0f;
         var returning = on && (!keep || glide.Releasing || glide.Posture != destination);
         var legs = returning ? glide.Posture : destination;
-        var step = dt / (legs.Sit.HasValue ? KneelTime : SquatTime);
+        var duration = legs.Sit.HasValue ? KneelTime : SquatTime;
+        // Allow a second per metre beyond the first. Spend it in proportion to the
+        // speed of the glide (the derivative of SmoothStep), most of it halfway down.
+        if(!returning && glide.Progress < 1f && stance.Spot is { Shared.Posture.Sit: not null } spot &&
+            Root(p.Actor, out _, out _, out var scale) && Read(p.Pose, p.Head, out var head, out var turn)) {
+            var mouth = head + Vector3.Transform(spot.Goal.Offset, turn);
+            var drop = (mouth.Y - spot.Goal.Target.Y) * scale.Y;
+            duration += MathF.Max(0f, drop - 1f) * 6f * glide.Progress * (1f - glide.Progress);
+        }
+        var step = dt / duration;
         var all = SmoothStep(Math.Clamp(glide.Progress + (returning ? -step : step), 0f, 1f));
         var yaw = returning ? stance.YawShown : float.Lerp(stance.YawShown, stance.To.Yaw, p.Glide);
         var facing = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * all);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
@@ -22,9 +23,10 @@ namespace GrabbySlappy;
 /// <param name="Sway">...and how far its body rocks with it, degrees: + drawn back at the top of a lick, - in at the bottom.</param>
 /// <param name="Fresh">...and it's eased in again from nothing: its reach for her eased in again from none.</param>
 /// <param name="Shared">The stance chosen together with the other mouth's.</param>
+/// <param name="Blend">How far the shared kiss has eased in, including when a later try succeeds.</param>
 internal readonly record struct Lean(Vector3 At, Vector3 Facing, float W, Vector2 Tilt = default, float Amount = 1, bool Legs = false, bool Tiptoe = false,
     bool Lick = false, Vector3? LegsAt = null, bool Paced = false, Vector3 Stroke = default, Vector3 Nod = default, float Sway = 0, bool Fresh = false,
-    Ape.Posing.ReachState Shared = default);
+    ReachState Shared = default, float Blend = 0f);
 
 // Bringing a mouth to a spot: where somebody's lips are, and the back, the neck and the head bent till they're where they're wanted - a kiss, a
 // mouth's own DPS, two at a pair emote. The legs, where a lean isn't enough, are KissLegs.cs's.
@@ -260,18 +262,20 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
             if(down != null) firstMost = KissMost[0] + 13f * down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f));
             // (a lick: its shape no further on than the hips have got down to the knees - not the face up into nothing, half
             // stood, while they get there; on the way out the lick's own ease takes it off as ever)
-            // (...a bob or the taller one kneeling for a kiss too: the lean no further on than the knees are down)
-            var followHips = lean.Lick || lean.Paced || lean.Shared.Posture is { Sit: not null };
+            // A shared kiss can take the taller one down just partway. Let the lean follow the squat too.
+            var squat = lean.Shared.Posture is { Drop: > 0f };
+            var followHips = lean.Lick || lean.Paced || squat || lean.Shared.Posture is { Sit: not null };
             if(followHips && down != null && down.To.Kneel) {
                 var gotDown = down.KneelShown * SmoothStep(Math.Clamp(down.W, 0f, 1f));
                 w = MathF.Min(w, gotDown);
                 // (...and its reach for her none of it till 70% of the way down, all of it once there)
                 if(lean.Lick) lickReach = Math.Clamp((gotDown - 0.7f) / 0.3f, 0f, 1f);
-            }
+            } else if(squat && down != null) w = float.Lerp(w, MathF.Min(w, SmoothStep(down.W)), lean.Blend);
             if(lean.Lick && down != null) lickReach = limbs.EaseLick(down, lean.Fresh, lickReach);
             // (reach from where the hips will be once they're down, so the back and neck
             // don't bend further to make up for hips still sinking, then give it back as they land)
             if(followHips && down != null && down.DoneFrame == renderFrame) hipsToGo = down.HipsToGo;
+            if(squat) hipsToGo *= lean.Blend;
         }
         if(!KissMouth(pose, head, restHead, lips, out var from, out _)) { Miss = "no mouth"; if(onLegs) limbs.Done(actor, body, pose, count, before, touched); return false; }
         // (too far to lean to: left alone - never bent double at something out of reach)
@@ -311,7 +315,9 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
             }
             if(turn != Quaternion.Identity && float.IsFinite(turn.W) && float.IsFinite(turn.X)) {
                 RotateSubtree(body, pose, head, headPivot, turn, touched);
-                for(var pass = 0; pass < 3; pass++) Reach(body, pose, head, restHead, lips, aim, w, KissChain.Length - 1, pass < 2 ? 0.5f : 1f, 10f);
+                for(var pass = 0; pass < 3; pass++) Reach(body, pose, head, restHead, lips, aim, w, KissChain.Length - 1, pass < 2 ? 0.5f : 1f, AfterTurn);
+                if(lean.Blend > 0f && KissMouth(pose, head, restHead, lips, out var after, out _))
+                    Meet(body, pose, after, aim, w, lean.Blend);
             }
         }
         leanPhase.Dispose();
@@ -350,6 +356,11 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
         return float.IsFinite(at.X) && float.IsFinite(at.Y) && float.IsFinite(at.Z);
     }
 
+    private const float AfterTurn = 10f;   // (degrees the back and neck have in reserve to put the lips back after the head turns)
+
+    private float Room(int j, float w, float extra, ReadOnlySpan<float> most = default) =>
+        ((!most.IsEmpty ? most[j] : j == 0 ? firstMost : KissMost[j]) + extra) * amount * w * MathF.PI / 180f - used[j];
+
     /// <summary>One pass up the back to the head: each joint turned a share of what would put the lips on the spot -
     /// as far as it's still got room to bend (<paramref name="most"/>: how far each may, degrees - else as a kiss has it).</summary>
     private void Reach(Body body, hkaPose* pose, int head, Quaternion restHead, Vector3 lips, Vector3 aim, float w, int joints, float share, float extra, ReadOnlySpan<float> most = default) {
@@ -358,14 +369,31 @@ internal sealed unsafe class Leaning(Crouching crouching, Scene scene, Leaning.P
             Vector3 a = mouth - pivot, b = aim - pivot;
             if(a.LengthSquared() < 1e-8f || b.LengthSquared() < 1e-8f) continue;
             var angle = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(a), Vector3.Normalize(b)), -1f, 1f));
-            var room = ((!most.IsEmpty ? most[j] : j == 0 ? firstMost : KissMost[j]) + extra) * amount * w * MathF.PI / 180f - used[j];
-            var step = MathF.Min(angle * share, room);
+            var step = MathF.Min(angle * share, Room(j, w, extra, most));
             if(!(step > 0.0005f) || !float.IsFinite(angle) || angle < 1e-5f) continue;
             var turn = Quaternion.Slerp(Quaternion.Identity, FromTo(a, b), step / angle);
             if(!float.IsFinite(turn.W) || !float.IsFinite(turn.X)) continue;
             RotateSubtree(body, pose, chain[j], pivot, turn, touched);
             used[j] += step;
         }
+    }
+
+    // Turning the face can leave the mouth short along the neck. Use the bend left there
+    // to set the distance from the waist, then swing from the waist to meet the other mouth.
+    private void Meet(Body body, hkaPose* pose, Vector3 mouth, Vector3 aim, float w, float blend) {
+        if(!Read(pose, chain[0], out var low, out _) || !Read(pose, chain[3], out var neck, out _) ||
+           !TwoBone.InPlane(low, neck, mouth, aim, out var bend, out _)) return;
+        Quaternion Within(Quaternion turn, int j) {
+            var room = Room(j, w, AfterTurn);
+            var angle = 2f * MathF.Acos(Math.Min(MathF.Abs(turn.W), 1f));
+            if(!(room > 0f && angle > .0005f)) return Quaternion.Identity;
+            return Quaternion.Slerp(Quaternion.Identity, turn, MathF.Min(w, room / angle) * blend);
+        }
+        bend = Within(bend, 3);
+        RotateSubtree(body, pose, chain[3], neck, bend, touched);
+        var from = neck + Vector3.Transform(mouth - neck, bend);
+        var swing = Within(TwoBone.Between(from - low, aim - low), 0);
+        RotateSubtree(body, pose, chain[0], low, swing, touched);
     }
 
     private const float KissLickNodMost = 15f;                  // (a lick's nod: the neck's and the head's turn for it at most, degrees, each)
