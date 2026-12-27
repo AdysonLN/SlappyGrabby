@@ -284,7 +284,7 @@ internal static unsafe class Program {
         swing.SetValue(Holder(me), .7f);
         swing.SetValue(Holder(other), .4f);
         (Vector3, Vector3, float) Stick(nint who, float reach) =>
-            ((Vector3, Vector3, float))h.Call("StickAtPace", who, Vector3.UnitX * reach, Vector3.UnitZ * reach, reach)!;
+            ((Vector3, Vector3, float))h.Call("StickAtPace", Holder(who), Vector3.UnitX * reach, Vector3.UnitZ * reach, reach)!;
         var touched = new HashSet<int>();
         var upper = Array.FindIndex(rig, b => b.Name == "j_ude_a_l");
         void Arm(bool stick) => h.Call("EaseArmSwitch", me, h.Call("HandBody", me), Pointer.Box(ghost, typeof(hkaPose*)), upper, stick, touched);

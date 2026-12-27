@@ -23,6 +23,7 @@ internal sealed class PhoneHolder {
     internal readonly HandLife Life = new();
     internal bool Up;
     internal Vector3? Offset, Stick, Look;                                 // (where it last was, the stick's end, what was looked at: off the head, the body's way round - it's let down from there)
+    internal (int Frame, Vector3 Grip, Vector3 End, float Swing)? StickPose;   // (the fist and the far end off it, at the body's pace)
 }
 
 // How the arm with the phone moves: up and down joint by joint, as a sign's or a prop's (ArmLife.cs), the phone passed from one hand

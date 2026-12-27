@@ -112,15 +112,11 @@ internal sealed partial class PhonePoser {
     private readonly Dictionary<nint, (Vector3 End, Vector3 PhoneAt, Quaternion PhoneTurn)> stickEnds = new();
     internal bool OnStick(nint who) => stickEnds.ContainsKey(who);
 
-    // (each fist on a stick, and the stick's far end off it, as last moved on: sixty times a second, as the body it's on is)
-    private readonly Dictionary<nint, (int Frame, Vector3 Grip, Vector3 End, float Swing)> stickHeld = ByAddress.Map<(int Frame, Vector3 Grip, Vector3 End, float Swing)>();
-
     /// <summary>A stick's fist and far end (the body's frame) and its elbow's swing, moved on no more often than the game moves
     /// the body: smoother than that, the arm looked as if it slid about on it.</summary>
-    private (Vector3 Grip, Vector3 End, float Swing) StickAtPace(nint actor, Vector3 grip, Vector3 end, float swing) {
-        if(!placedHands.tick60 && stickHeld.TryGetValue(actor, out var held) && renderFrame - held.Frame <= 3) (grip, end, swing) = (held.Grip, held.End, held.Swing);
-        ByAddress.MakeRoom(stickHeld, 64, actor);
-        stickHeld[actor] = (renderFrame, grip, end, swing);
+    private (Vector3 Grip, Vector3 End, float Swing) StickAtPace(PhoneHolder holder, Vector3 grip, Vector3 end, float swing) {
+        if(!placedHands.tick60 && holder.StickPose is { } held && renderFrame - held.Frame <= 3) (grip, end, swing) = (held.Grip, held.End, held.Swing);
+        holder.StickPose = (renderFrame, grip, end, swing);
         return (grip, end, swing);
     }
 

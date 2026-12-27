@@ -758,7 +758,6 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
     private void ForgetPhone(nint who) {
         phoneBodies.Forget(who);
         // Even a quick pickup starts a new grip.
-        stickHeld.Remove(who);
         armSwitches.Remove(who);
     }
 
@@ -1031,7 +1030,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         var stickSwing = isSelf ? phone.StickSwing : RemoteFor(actor)?.Phone.PhoneStickSwing ?? StickSwingUsual;
         if(stickTo is { } stickNow) {
             var bodyWay = Quaternion.Inverse(heading);
-            var (gripHeld, endHeld, swingHeld) = StickAtPace(actor, Vector3.Transform(spot - head, bodyWay), Vector3.Transform(stickNow - spot, bodyWay), stickSwing);
+            var (gripHeld, endHeld, swingHeld) = StickAtPace(rising, Vector3.Transform(spot - head, bodyWay), Vector3.Transform(stickNow - spot, bodyWay), stickSwing);
             spot = head + Body(gripHeld);
             stickTo = spot + Body(endHeld);
             stickSwing = swingHeld;
