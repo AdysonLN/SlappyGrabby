@@ -522,9 +522,7 @@ public sealed partial class Plugin {
         toyRemote.Felt, toyPosing.WandTicks, toyPosing.WandTaken, toyPosing.WandGiven));
 
     private void FrameStart() {
-        if(mouseOwner.ByHand) {
-            if(mouseOwner.HandButtons(grabbing.HandDown(0), grabbing.HandDown(1)) is { Kind: MouseOwner.Kind.Lean } up) LeanReleased(up);
-        } else if(mouseOwner.Dragging != null) mouseOwner.Buttons(ImGui.IsMouseDown(ImGuiMouseButton.Left), ImGui.IsMouseDown(ImGuiMouseButton.Right));
+        if(mouseOwner is { Dragging: not null, ByHand: false }) mouseOwner.Buttons(ImGui.IsMouseDown(ImGuiMouseButton.Left), ImGui.IsMouseDown(ImGuiMouseButton.Right));
         perf.PerfFrame(perfWindow.IsOpen);
         var view = Dalamud.Bindings.ImGui.ImGui.GetMainViewport();
         Unseen.Screen(view.Pos, view.Size);

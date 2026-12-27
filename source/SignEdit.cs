@@ -185,7 +185,7 @@ internal sealed partial class SignHandles(Signs signs, SignEdits edits, SignSele
                 if(ImGui.Begin($"##signgizmo{s}{(crowd == null ? "" : "o")}", flags) && (mine || mouseOwner.Dragging == null)) {
                     ImGui.InvisibleButton("##handle", new Vector2(radius * 2), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
                     hovered = ImGui.IsItemHovered();
-                    if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, ImGui.IsMouseDown(ImGuiMouseButton.Right))) mine = true;
+                    if(ImGui.IsItemActivated() && mouseOwner.TryTake(handle, right: !ImGui.IsMouseClicked(ImGuiMouseButton.Left))) mine = true;
                     held = ImGui.IsItemActive() && mine;
                     if(hovered || held) {
                         mouseOwner.BlockGrab();
