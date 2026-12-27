@@ -9,6 +9,8 @@ namespace GrabbySlappy.Tests;
 internal static class Program {
     private sealed class Skin : KeptSkin {
         internal int Attached;
+        internal bool Old;
+        internal override bool Outdated => Old;
     }
 
     private sealed class World {
@@ -65,6 +67,7 @@ internal static class Program {
         GhostHand();
         Turns();
         Failed();
+        Redrawn();
         Looks.Run(Check);
         Console.WriteLine(failed == 0 ? "all fine" : $"{failed} failed");
         return failed == 0 ? 0 : 1;
@@ -340,6 +343,17 @@ internal static class Program {
         w.End();
         w.Keeper.Tidy();
         Check("failed while it waited for its turn: gives it up", w.Whose == "1 2" && !w.Keeper.BeingRead(3), w.Whose);
+    }
+
+    /// <summary>Drawn anew in the same clothes, and what's worn was found out by a measurement before the skin was wanted again.</summary>
+    private static void Redrawn() {
+        var w = new World { SameFiles = false };
+        w.Come(1, "anna");
+        w.Read(1).Old = true;
+        var next = w.Read(1);
+        Check("a skin of a draw that's gone, the same worn: read again", w.Reads.Count == 2 && !next.Old, w.Reads.Count);
+        w.Keeper.Ask(1);
+        Check("...once", w.Reads.Count == 2, w.Reads.Count);
     }
 
     private static void Turns() {

@@ -12,6 +12,7 @@ internal abstract class KeptSkin {
     public long CheckedAt;                    // when it was last asked for (ms)
     public bool IncludeGhostHand;             // requested while reading, attached once Done
     public volatile bool Done;
+    internal virtual bool Outdated => false;  // (of a draw that's gone, though they may wear the same again: not given out any more)
 }
 
 /// <summary>What it asks of the game.</summary>
@@ -117,7 +118,7 @@ internal sealed class SkinKeeper<T>(SkinWorld<T> world) where T : KeptSkin, new(
                 old.CheckedAt = now;
                 worn = world.Worn(who);
                 if(worn == null) return;
-                if(worn == old.Signature) {
+                if(worn == old.Signature && !old.Outdated) {
                     if(ghostHand && !old.IncludeGhostHand && !upgrades.ContainsKey(who) && !world.Rests(who, true)) Begin(who, old);
                     return;
                 }

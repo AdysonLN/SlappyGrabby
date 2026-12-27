@@ -39,7 +39,7 @@ internal static unsafe partial class SkinLibrary {
     /// <summary>That one's skin as it was read. Null: none, or not through yet. (Any thread. Asked for with RequestSkin.)</summary>
     internal static SkinCloud? Skin(nint actor) {
         var skin = skins.Of(actor);
-        return skin?.Draw?.Changed == true ? null : skin;
+        return skin?.Outdated == true ? null : skin;
     }
 
     /// <summary>Whether that one's skin is being read right now, or waits for its turn: there's none till it's through.</summary>
