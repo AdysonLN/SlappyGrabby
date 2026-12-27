@@ -931,8 +931,11 @@ public sealed partial class Plugin {
         var down = config.HandLockKey != 0 && CapturingKey == 0 && keys.Down(config.HandLockKey);
         var pressed = down && !lockKeyWasDown;
         lockKeyWasDown = down;
-        // never in combat / switched off: let go
-        if(handLock && (!config.Enabled || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat])) Unlock();
+        // A press in combat stays used up even if the key is still down when combat ends.
+        if((handLock || pressed) && (!config.Enabled || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat])) {
+            if(handLock) Unlock();
+            return;
+        }
         if(!pressed) return;
         // (switched off by its key: the locked grabs let go - hand holding and leashes stay (the let go key / /slappy stop
         // ends those))

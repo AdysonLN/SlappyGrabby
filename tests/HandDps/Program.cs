@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Keys;
 using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy.Tests;
@@ -27,6 +29,7 @@ internal static class Program {
         Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
         LetGo();
         Lock();
+        LockInCombat();
         Taken();
         Slapped();
         OfAnActor();
@@ -97,6 +100,31 @@ internal static class Program {
         Check("the hand lock on: both stay", !Going(grab) && Stays);
         h.Call("UnlockGrabs");
         Check("...off: the grab lets go, the stroking hand stays", Going(grab) && Stays);
+    }
+
+    private static void LockInCombat() {
+        Fresh();
+        var held = Hold(Left, "Hand");
+        Hands(held, stroking);
+        h.Setting("HandLockKey", (int)VirtualKey.L);
+        Headless.Answer("IKeyState.IsVirtualKeyValid", _ => true);
+        bool Frame(bool down, bool combat = false) {
+            Headless.Answer("IKeyState.Item", args => down && Convert.ToInt32(args[0]) == (int)VirtualKey.L);
+            Headless.Answer("ICondition.Item", args => combat && args[0] is ConditionFlag.InCombat);
+            h.Call("UpdateHandLock");
+            return (bool)h.Get("handLock")!;
+        }
+        Check("the key locks the hands", Frame(true));
+        Frame(false);
+        Check("pressed as combat starts: the held hand lets go and the lock stays off", !Frame(true, combat: true) && Going(held) && Stays);
+        Frame(false, combat: true);
+        Check("another press in combat can't lock the hands", !Frame(true, combat: true));
+        Check("still held as combat ends: no new press", !Frame(true));
+        Frame(false);
+        Check("a fresh press locks them again", Frame(true));
+        StandIn.Answers.TryRemove("ICondition.Item", out _);
+        StandIn.Answers.TryRemove("IKeyState.Item", out _);
+        StandIn.Answers.TryRemove("IKeyState.IsVirtualKeyValid", out _);
     }
 
     /// <summary>Whether these would be taken by hand, were they in reach.</summary>
