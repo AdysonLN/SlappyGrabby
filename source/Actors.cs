@@ -278,19 +278,24 @@ public sealed partial class Plugin {
 
     internal void ActorRemove(nint who) {
         if(ActorOfMine(who) is not { } actor) return;
+        LetActorGo(actor);
+        ActorsChanged();
+    }
+
+    // (the game can give the same address to the next actor, even when it took this one away itself)
+    private void LetActorGo(ActorOne actor) {
+        if(actorHandsLast == actor) { actorHandsShown = 0; actorHandsObject = null; actorHandsLast = null; }
         ActorHandsDrop(actor);
         holds.ForgetOther(actor.Address);
         othersSwing.TryRemove(actor.Address, out _);
         ownObjects.LetGo(actor.Own);
         actorLooks.Off(actor);
         actors.Remove(actor);
-        ActorsChanged();
     }
 
     /// <summary>(The plugin going or turned off, logged out) every actor gone, and what their looks took with them.</summary>
     private void ActorsRemoveAll() {
-        foreach(var actor in actors.ToArray()) { ownObjects.LetGo(actor.Own); actorLooks.Off(actor); }
-        actors.Clear();
+        foreach(var actor in actors.ToArray()) LetActorGo(actor);
         ActorsChanged();
     }
 
@@ -307,9 +312,9 @@ public sealed partial class Plugin {
         var changed = false;
         for(var i = actors.Count - 1; i >= 0; i--) {
             var a = actors[i];
-            if(!a.Own.There) { actorLooks.Off(a); actors.RemoveAt(i); changed = true; continue; }
+            if(!a.Own.There) { LetActorGo(a); changed = true; continue; }
             var waits = actorLooks.Update(a);
-            if(a.Failed) { actorSaid = a.Note; ownObjects.LetGo(a.Own); actorLooks.Off(a); actors.RemoveAt(i); changed = true; continue; }
+            if(a.Failed) { actorSaid = a.Note; LetActorGo(a); changed = true; continue; }
             var obj = (GameObjectStruct*)a.Address;
             var chara = (CharacterStruct*)a.Address;
             if(!a.Drawn && !waits) { obj->EnableDraw(); a.Drawn = true; }
