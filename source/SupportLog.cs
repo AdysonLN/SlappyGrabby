@@ -82,6 +82,7 @@ internal sealed class SupportLog : IDisposable {
                 nextFileTime = nextFileTime.AddSeconds(1);
             } while(System.IO.File.Exists(Path.Combine(folder, name)));
             LoggedOut = false;
+            full = false;
             places.Clear();
             people.Clear();
             peopleOf.Clear();
@@ -195,7 +196,11 @@ internal sealed class SupportLog : IDisposable {
         text.Clear();
         file.Write(bytes);
         written += bytes.Length;
-        if(before <= Full && written > Full) { full = true; file.Write("(this session's file is full: only warnings and errors from here)\n"u8); }
+        if(before <= Full && written > Full) {
+            // The next session may already be taking lines while we finish this file.
+            lock(gate) if(File == Path.GetFileName(file.Name)) full = true;
+            file.Write("(this session's file is full: only warnings and errors from here)\n"u8);
+        }
         if(written > Stop) file.Write("(nothing more from here)\n"u8);
         file.Flush();   // (Windows has it: there after a crash)
     }
@@ -206,7 +211,6 @@ internal sealed class SupportLog : IDisposable {
         // (not to be deleted while it's open: by another game on this PC)
         file = new FileStream(Path.Combine(folder, name), FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
         written = 0;
-        full = false;
         foreach(var old in Sessions().SkipLast(Keep)) try { System.IO.File.Delete(old); } catch(Exception) { }
     }
 
