@@ -196,13 +196,13 @@ internal static partial class Program {
     }
     private static object Hand(int side, Vector3 at, Vector3 way, Vector3 wrist, params (string, object?)[] more) {
         var lean = New("LeanHand", [("At", at), ("Out", way), ("Wrist", wrist), ("Keep", .30f), .. more]);
-        ((IDictionary)h.Get("leans")!)[Key(side)] = lean;
+        ((IDictionary)h.Get("leans.resting|leans")!)[Key(side)] = lean;
         return lean;
     }
     private static object Key(int side, IPlayerCharacter? who = null) => ((who ?? Me).Address, side);
     private static void OnTable(int side = 0) => Hand(side, Here + new Vector3(side == 0 ? .2f : -.2f, .86f, .95f), Vector3.UnitY, Here + new Vector3(side == 0 ? .2f : -.2f, .92f, .88f));
     private static void OnWall(int side = 0) => Hand(side, Here + new Vector3(.2f, 1.4f, .85f), -Vector3.UnitZ, Here + new Vector3(.2f, 1.34f, .80f));
-    private static void LetGo() => h.Put("leans");
+    private static void LetGo() => h.Put("leans.resting|leans");
     private static unsafe void Sit(bool on) => ((Character*)Me.Address)->Mode = on ? CharacterModes.InPositionLoop : CharacterModes.Normal;
     private static void Level(float level) => h["standing.level|leanLevel"] = level;
     private static object Posed(nint who) => h.Call("crouching.PosedNow", who) is IEnumerable all ? all.Cast<int>().Count() : "none";
@@ -247,7 +247,7 @@ internal static partial class Program {
         Sit(false);
         (frame, time) = (1000, 5000);
         Clock();
-        (h["lastDt"], h["leanMe"]) = (Dt, Me.Address);
+        (h["lastDt"], h["leans.leanMe|leanMe"]) = (Dt, Me.Address);
     }
 
     /// <summary>A frame of it: the game poses them, then what comes before the hands and what comes after the kisses.</summary>

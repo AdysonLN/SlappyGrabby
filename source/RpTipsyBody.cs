@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 // the game's.
 /// <param name="leans">Whose hands lie on what.</param>
 /// <param name="sways">Seconds, the same on every screen: everyone's sway goes by it.</param>
-internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remotes, Dictionary<(nint Who, int Side), LeanHand> leans, Tipsiness tipsiness, Crouching crouching, PassedOut passedOut, Scene scene, Overlay overlay, StandingBody.Around around, Func<double> sways) {
+internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remotes, Leans leans, Tipsiness tipsiness, Crouching crouching, PassedOut passedOut, Scene scene, Overlay overlay, StandingBody.Around around, Func<double> sways) {
     /// <summary>What it asks about somebody and doesn't know itself: who else has hold of them, what their hands and legs are at.</summary>
     internal sealed class Around {
         /// <summary>Who you are now: in GPose, who you pose as.</summary>
@@ -102,7 +102,7 @@ internal sealed partial class StandingBody(Dictionary<string, RemotePlayer> remo
     internal void PoseBeforeHands() {
         LeanBodiesRead();
         // (someone leaning on something: as a drunk is posed, with no drink in it)
-        foreach(var (who, body) in leanBodies) if(!swaying.ContainsKey(who) && (body.On || body.Stays || around.Pair(who) is { } pair && (pair.Standing.Stance != null || pair.Standing.Legs != null) || leans.ContainsKey((who, 0)) || leans.ContainsKey((who, 1)))) swaying[who] = new() { Weight = body.On ? 1 : 0 };
+        foreach(var (who, body) in leanBodies) if(!swaying.ContainsKey(who) && (body.On || body.Stays || around.Pair(who) is { } pair && (pair.Standing.Stance != null || pair.Standing.Legs != null) || leans.At(who, 0) != null || leans.At(who, 1) != null)) swaying[who] = new() { Weight = body.On ? 1 : 0 };
         if(swaying.Count == 0) return;
         foreach(var (who, t) in swaying) {
             if(!Presence.Has(who) || PassedOut.Is(who)) { t.Weight = t.Top = 0; continue; }

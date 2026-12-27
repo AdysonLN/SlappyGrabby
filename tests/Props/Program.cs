@@ -528,7 +528,7 @@ internal static unsafe class Program {
 
         Do("propDoings.RpTakeOne", me, 0);
         Do("propDoings.RpClearHand", me, 1);
-        Check(Items is [var left] && Of(P(left), "Pack") == null && Do("LeanWanted", me, 1).Gave is false, "phone takes the pack's hand, no wait left");
+        Check(Items is [var left] && Of(P(left), "Pack") == null && Do("propDoings.LeanWanted", me, 1).Gave is false, "phone takes the pack's hand, no wait left");
         Clear();
 
         var cigar = Taken(me, 0, "rp_cigar");
@@ -540,7 +540,7 @@ internal static unsafe class Program {
         After(.5);
         Check(Doing(cigar) == ("Snip", Id(cutter)), "cigar, cut even without its model");
         After(3);
-        Check(Items.Length == 1 && (bool)Of(P(cigar), "Cut")! && Do("LeanWanted", me, 1).Gave is true, "cigar, cutter gone but the hand is still wanted");
+        Check(Items.Length == 1 && (bool)Of(P(cigar), "Cut")! && Do("propDoings.LeanWanted", me, 1).Gave is true, "cigar, cutter gone but the hand is still wanted");
         ui();
         if(Items is not [_, var lighter]) { Check(false, "cigar, a lighter after the cutter", All()); Clear(); return; }
         Model(lighter, 248);
@@ -652,7 +652,7 @@ internal static unsafe class Program {
         }
         h.Put("rpSwings");
         var lean = Headless.New("LeanHand");
-        h.Put("leans", (me, 0), lean);
+        h.Put("leans.resting|leans", (me, 0), lean);
         var body = Headless.New("StandingBody+LeanBody", ("ToGo", .21f));
         h.Put("standing.leanBodies", me, body);
         Rate("still walking up to lean", 0, -.4f, .29f);

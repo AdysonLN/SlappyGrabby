@@ -96,7 +96,7 @@ public sealed partial class Plugin {
     private int RpHandFor(nint me, Vector3 at) {
         var best = -1;
         var near = float.MaxValue;
-        bool Rests(int side) => leans.TryGetValue((me, side), out var on) && !on.Going;
+        bool Rests(int side) => leans.Rests(me, side);
         for(var side = 0; side < 2; side++) {
             if(!propDoings.FreeHand(me, side) || Rests(side) && !Rests(1 - side) && propDoings.FreeHand(me, 1 - side)) continue;
             var from = propHands.RpArmOf(me, side) is { } arm && arm.Length > .01f && Root(me, out var rootAt, out var rootTurn, out var rootScale) ? rootAt + Vector3.Transform(arm.Shoulder * rootScale, rootTurn)

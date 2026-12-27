@@ -292,7 +292,7 @@ internal static partial class Program {
         var spot = Here + (wall ? new Vector3(.2f, 1.4f, .85f) : new Vector3(.2f, .86f, .95f));
         var plan = New("LeanHand", ("At", spot), ("Out", wall ? -Vector3.UnitZ : Vector3.UnitY), ("Wrist", wrist), ("Keep", .30f));
         var preview = ((Vector3 Shoulder, Quaternion Frame, float Scale, float Outward))h.Call("standing.ArmPlanned", Me.Address, 0, now, plan, false)!;
-        ((System.Collections.IDictionary)h.Get("leans")!)[Key(0)] = plan;
+        ((System.Collections.IDictionary)h.Get("leans.resting|leans")!)[Key(0)] = plan;
         for(var i = 0; i < 240; i++) Step(one);
         var error = 1000 * Vector3.Distance(preview.Shoulder, one.At("j_ude_a_l"));
         var facing = Vector3.Distance(Vector3.Transform(Vector3.UnitZ, preview.Frame), one.Faces("j_sebo_c"));

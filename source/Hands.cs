@@ -933,12 +933,12 @@ public sealed partial class Plugin {
         handLock = false;
         holds.UnlockGrabs(hands);
         grabbing.ForgetHandPress();
-        LeansLetGo();
+        leans.LetGo();
     }
 
     private void Unlock() {
         handLock = false;
-        LeansLetGo();
+        leans.LetGo();
         foreach(var hold in hands) if(hold is { Test: false }) hold.LetPartGo();
         ReleaseHands(locked: true);
         grabbing.ForgetHandPress();

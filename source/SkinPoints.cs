@@ -554,7 +554,7 @@ public sealed partial class Plugin {
             using var onScreen = Time("pick: on screen");
             // (your own arm and hand that's reaching or resting somewhere, or slapping: Interaction.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
-            var resting = ownBody && !grabbing.GrabOnSkin ? LeanArms(who) : 0;
+            var resting = ownBody && !grabbing.GrabOnSkin ? leans.ArmsOf(who) : 0;
             // (/slappy hand demo: an upright wall through the hips, turned to the camera - only the skin on the camera's side)
             var wallOn = false;
             Vector3 wallAt = default, wallWay = default;

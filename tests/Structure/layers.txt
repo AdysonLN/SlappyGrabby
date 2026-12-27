@@ -470,9 +470,13 @@
   Knots
   Leading
   Lean
+  LeanAgain
   LeanFingers
+  LeanHand
   Leaning
   LeanMath
+  Leans
+  LeanSaid
   LeanSpot
   LeanSpots
   LeashArms
@@ -777,7 +781,6 @@
   Interaction.cs
   LeadSwap.cs
   LeadWalk.cs
-  LeanAgain.cs
   Leash.cs
   LeashNipple.cs
   LeashPets.cs

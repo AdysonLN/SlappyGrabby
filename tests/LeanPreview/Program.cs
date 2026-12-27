@@ -117,7 +117,7 @@ internal static unsafe class Program {
         // (put on something, not risen yet)
         Arms.Clear();
         h.Call("propHands.RpTrack", me, false);
-        var leans = (IDictionary)h.Get("leans")!;
+        var leans = (IDictionary)h.Get("leans.resting|leans")!;
         leans[Key(1)] = h.Call("LeanPlan", me, 1, h.Call("propHands.RpArmOf", me, 1), Spot(new(99.7f, 5.85f, 80.45f), Vector3.UnitY), 0f);
         Pose();
         Check(Arms.Contains(Key(1)) && !Arms.Contains(Key(0)), "a hand just put on something keeps its arm");
@@ -131,7 +131,7 @@ internal static unsafe class Program {
         h.Call("propHands.RpTrack", me, false);
         var body = h.Call("HandBody", me);
         var pose = Headless.View(Pointer.Box(Body.Pose, typeof(hkaPose*)));
-        var leans = (IDictionary)h.Get("leans")!;
+        var leans = (IDictionary)h.Get("leans.resting|leans")!;
         var dt = h.Get("lastDt");
         h["lastDt"] = .05f;
         for(var side = 0; side < 2; side++) {

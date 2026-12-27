@@ -156,7 +156,7 @@ public sealed partial class Plugin {
     /// and their hold hands key, if it's on, goes off).</summary>
     private void LetGoOfEverything(string why) {
         grabbing.SlapsForget();
-        LeansLetGo();
+        leans.LetGo();
         if(handLock) Unlock();
         animationSync.AnimStop();   // (a partner animation - and the DPS it brought - AnimSync.cs)
         kissControls.End();   // (a kiss kept on - the hand lock, a kiss key set to toggle - ends too)

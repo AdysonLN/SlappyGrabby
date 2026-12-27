@@ -259,7 +259,7 @@ public sealed partial class Plugin {
             // (your own arm and hand that's reaching or resting somewhere, or slapping: Interaction.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
             // (an arm of yours that lies on a table, a wall: that's what's taken hold of there, not the arm - SurfaceHands.cs)
-            var resting = ownBody && !grabbing.GrabOnSkin ? LeanArms(who) : 0;
+            var resting = ownBody && !grabbing.GrabOnSkin ? leans.ArmsOf(who) : 0;
             var gone = resting | (ownBody ? grabbing.ArmsNotThere(pickHand) : 0);
             pick.Begin(who, cloud, state, BodyFor(who), at, turn, scale, pickNoHair || who == pickNoLoose || consents.HairRefused(who), LalaGuard(who),
                 (gone & 1) != 0, (gone & 2) != 0);
