@@ -20,7 +20,7 @@ internal readonly record struct SignEditData(Vector3 Move, Quaternion Turn, Vect
 // Both hands write to the same place. Someone in the shot keeps their own edits only for that shot.
 internal readonly record struct SignEditTarget(nint Who, Gesture Kind, bool Phone, CrowdOne? Crowd);
 
-internal sealed class SignEdits(Settings config, Holds holds, PhoneCrowd phoneCrowd, MouseOwner mouseOwner, Func<nint, RemotePlayer?> RemoteFor, Action Save) {
+internal sealed class SignEdits(Settings config, Holds holds, PhoneCrowd phoneCrowd, MouseOwner mouseOwner, Pairs pairs, Action Save) {
     private bool signEditDirty;
 
     /// <summary>The edit on your sign hand: your own, else the sign's default one.</summary>
@@ -40,7 +40,7 @@ internal sealed class SignEdits(Settings config, Holds holds, PhoneCrowd phoneCr
         }
         // (a pair's: eased toward what they last sent - it comes a few times a second while they drag a handle, and
         // taken as it came the hand jumped from one to the next)
-        SignEditData? said = RemoteFor(actor) is { } remote && remote.Signs.RaisedSign?.Kind == arm.Choice.Kind && remote.Signs.SignEdit[arm.Side] is { } t
+        SignEditData? said = pairs.For(actor) is { } remote && remote.Signs.RaisedSign?.Kind == arm.Choice.Kind && remote.Signs.SignEdit[arm.Side] is { } t
             // (the elbow's pull with an angle is only for an older plugin: here the angle)
             ? new SignEditData(t.Move, t.Turn, remote.Signs.SignSwing[arm.Side] != 0 ? UsualSignEdit(arm.Placed, arm.Choice.Kind, arm.Side, remote.Phone.PhoneUp).Elbow : t.Elbow, remote.Signs.SignSwing[arm.Side]) : null;
         if(arm.EditFrame == renderFrame) return arm.EditShown;

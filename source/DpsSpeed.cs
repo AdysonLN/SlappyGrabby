@@ -13,7 +13,7 @@ namespace GrabbySlappy;
 /// <summary>How fast every DPS on your screen goes, and each animation's own speed under it. Settings are handed in, none kept.</summary>
 /// <param name="styleFor">Somebody's settings of their own: a pair's as sent, an actor's.</param>
 /// <param name="by">What of somebody's animation is the other plugin's.</param>
-internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> remotes, Func<nint, RemotePlayer?> remoteFor, Func<nint, RemotePlayer?> styleFor, Func<nint, AnimBy> by) {
+internal sealed class DpsSpeeds(Scene scene, Pairs pairs, Func<nint, RemotePlayer?> styleFor, Func<nint, AnimBy> by) {
     // LineUps.Hold reads this from the render hook while the UI updates speeds.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, float> ownSpeeds = new();
     private readonly Dictionary<nint, (nint Actor, nint Binding)> whose = new();
@@ -31,7 +31,7 @@ internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> re
         // (a pair's changes are taken on as yours - so yours it is: their old one, not caught up yet, isn't. An older
         // plugin's, that doesn't count its changes - or an actor of yours set to its own: theirs, left at 100% here)
         foreach(var actor in group)
-            if(styleFor(actor) is { } remote && (remote.Speed.DpsSpeedSeq < 0 || remoteFor(actor) == null) && MathF.Abs(remote.Speed.DpsSpeed - 1f) > 0.005f) return remote.Speed.DpsSpeed;
+            if(styleFor(actor) is { } remote && (remote.Speed.DpsSpeedSeq < 0 || pairs.For(actor) == null) && MathF.Abs(remote.Speed.DpsSpeed - 1f) > 0.005f) return remote.Speed.DpsSpeed;
         return 1f;
     }
 
@@ -86,18 +86,18 @@ internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> re
         var now = clock.Elapsed.TotalSeconds;
         if(group.Count > 0) groupAt = now;
         var paused = mine.Enabled && group.Count == 0 && inGroup && now - groupAt < DpsLinks.GraceSeconds &&
-            (lostOne || remotes.Values.Any(r => r.Owner == 0 && r.Dps.Said.Count > 0));
+            (lostOne || pairs.All.Any(r => r.Owner == 0 && r.Dps.Said.Count > 0));
         if((group.Count > 0) != inGroup && !paused) {
             inGroup = group.Count > 0;
             if(MathF.Abs(mine.DpsSpeed - 1f) > 0.005f) { mine.DpsSpeed = 1f; reset = true; }
             seen = 1f;
-            foreach(var r in remotes.Values) r.Speed.DpsSpeedSeqSeen = r.Speed.DpsSpeedSeq;   // (their changes before this: not taken on)
+            foreach(var r in pairs.All) r.Speed.DpsSpeedSeqSeen = r.Speed.DpsSpeedSeq;   // (their changes before this: not taken on)
         }
         // (changed here - the slider, the heart's wheel: counted, sent)
         if(MathF.Abs(mine.DpsSpeed - seen) > 0.0001f) { seq++; seen = mine.DpsSpeed; }
         // (a pair in it with you changed it since: theirs taken on - shown here too)
         foreach(var actor in group)
-            if(remoteFor(actor) is { Speed.DpsSpeedSeq: >= 0 } r && r.Speed.DpsSpeedSeq != r.Speed.DpsSpeedSeqSeen) {
+            if(pairs.For(actor) is { Speed.DpsSpeedSeq: >= 0 } r && r.Speed.DpsSpeedSeq != r.Speed.DpsSpeedSeqSeen) {
                 r.Speed.DpsSpeedSeqSeen = r.Speed.DpsSpeedSeq;
                 if(MathF.Abs(mine.DpsSpeed - r.Speed.DpsSpeed) > 0.0001f) { mine.DpsSpeed = r.Speed.DpsSpeed; seen = r.Speed.DpsSpeed; }
             }
@@ -195,7 +195,7 @@ internal sealed class DpsSpeeds(Scene scene, Dictionary<string, RemotePlayer> re
         RemotePlayer? newest = null;
         var anyOff = 1f;
         foreach(var actor in chain) {
-            if(remoteFor(actor) is not { } r) continue;
+            if(pairs.For(actor) is not { } r) continue;
             if(r.Speed.DpsSpeedChangedAt > 0 && (newest == null || r.Speed.DpsSpeedChangedAt > newest.Speed.DpsSpeedChangedAt)) newest = r;
             if(anyOff == 1f && MathF.Abs(r.Speed.DpsSpeed - 1f) > 0.005f) anyOff = r.Speed.DpsSpeed;
         }

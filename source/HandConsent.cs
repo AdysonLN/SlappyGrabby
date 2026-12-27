@@ -60,7 +60,7 @@ internal sealed partial class Consents {
     private bool TheyAskHands(RemotePlayer remote) =>
         remote.Owner != 0 && (remote.Consent.AsksHands || (Objects.LocalPlayer is { } self && HoldsMyHandOnly(remote, self.Address)));
 
-    internal bool HandsAgreedWith(nint actor) => around.RemoteFor(actor) is { } remote && HandsAgreed(remote);
+    internal bool HandsAgreedWith(nint actor) => pairs.For(actor) is { } remote && HandsAgreed(remote);
 
     // (far too many people about for all of it to fit into one message: only what's about those right by you - or nothing went at all, a no neither)
     // (whoever has you on their leash: always - not said, it would come off you)
@@ -86,13 +86,13 @@ internal sealed partial class Consents {
     // ---- their Touch tick off for you: your hands and slaps don't land on them at all - not on your side, not on
     // anyone's (hand holding has its own asking). Sent: whom you've got it off for ("tx").
     internal bool TouchRefused(nint actor) {
-        var real = around.PairOfCopy(actor) is var r and not 0 ? r : actor;
-        return around.RemoteFor(real) is { } theirs && Presence.MyIdent() is { Length: > 0 } mine && theirs.Consent.Refuses(mine);
+        var real = pairs.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        return pairs.For(real) is { } theirs && Presence.MyIdent() is { Length: > 0 } mine && theirs.Consent.Refuses(mine);
     }
 
     /// <summary>Their hair (or yours) set not to be grabbed: no hand lands on it.</summary>
     internal bool HairRefused(nint actor) {
-        var real = around.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        var real = pairs.PairOfCopy(actor) is var r and not 0 ? r : actor;
         if(Objects.LocalPlayer is { } self) {
             if(self.Address == real) return config.HairOff;
             // (your GPose actor: you too - as FindTargets tells it)
@@ -103,7 +103,7 @@ internal sealed partial class Consents {
                         break;
                     }
         }
-        return around.RemoteFor(real) is { Grabs.HairOff: true };
+        return pairs.For(real) is { Grabs.HairOff: true };
     }
 
     // ("*": everyone, but those in "txo" - when that's the shorter list. An older version reads the first 16 names: whose hand is on you, first)
@@ -111,8 +111,8 @@ internal sealed partial class Consents {
         List<(bool On, string Ident)>? no = null;
         List<string>? yes = null;
         var self = SelfActor()?.Address ?? 0;
-        foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || around.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
+        foreach(var remote in pairs.All) {
+            if(remote.Owner == 0 || pairs.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
             if(PairTouchAllowed(remote.Uid)) { (yes ??= new()).Add(ident); continue; }
             var mine = Presence.MyIdent();
             (no ??= new()).Add((self != 0 && Array.Exists(remote.Grabs.Wanted, w => w != null && w.To == mine), ident));
@@ -139,13 +139,13 @@ internal sealed partial class Consents {
 
     internal void DrawHandsPrompt(string? asking) {
         handsAsking = asking ?? string.Empty;
-        if(handsAsking.Length == 0 || !remotes.TryGetValue(handsAsking, out var remote) || remote.Owner == 0) return;
-        var name = around.NameOf(remote.Owner);
+        if(handsAsking.Length == 0 || !pairs.ByCode.TryGetValue(handsAsking, out var remote) || remote.Owner == 0) return;
+        var name = pairs.NameOf(remote.Owner);
         // (auto deny: said no to at once - nothing shown)
         if(config.AutoDenyHands && !config.DefHandsOk) {
             DenyConsent(ConsentKind.Hands, handsAsking);
             around.ReleaseHandsOn(remote.Owner);
-            if(LoggingOn) Log.Trace("hands", $"{around.Who(remote)}: denied (auto)");
+            if(LoggingOn) Log.Trace("hands", $"{around.Names.Who(remote)}: denied (auto)");
             EndHandsAsk();
             return;
         }
@@ -155,9 +155,9 @@ internal sealed partial class Consents {
         RecordConsent(ConsentKind.Hands, answer, handsAsking, name);
         if(answer == ConsentChoice.Deny) {
             around.ReleaseHandsOn(remote.Owner);   // (and yours on theirs, if any)
-            Log.Trace("hands", $"{around.Who(remote)}: denied");
-        } else if(answer == ConsentChoice.Always) Log.Trace("hands", $"{around.Who(remote)}: accepted always");
-        else Log.Trace("hands", $"{around.Who(remote)}: accepted once");
+            Log.Trace("hands", $"{around.Names.Who(remote)}: denied");
+        } else if(answer == ConsentChoice.Always) Log.Trace("hands", $"{around.Names.Who(remote)}: accepted always");
+        else Log.Trace("hands", $"{around.Names.Who(remote)}: accepted once");
         EndHandsAsk();
     }
 

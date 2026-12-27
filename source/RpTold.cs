@@ -142,11 +142,11 @@ internal sealed partial class PropWords {
     /// <summary>Somebody's not heard what some of yours are - they were still loading in as that was told: once more, now.</summary>
     private bool RpAskedFor() {
         var any = false; var now = Environment.TickCount64;
-        foreach(var remote in remotes.Values) if(remote.Props.RpAsks && remote.Owner != 0 && now - remote.Props.RpAskedAt > 2500) { remote.Props.RpAskedAt = now; any = true; }
+        foreach(var remote in pairs.All) if(remote.Props.RpAsks && remote.Owner != 0 && now - remote.Props.RpAskedAt > 2500) { remote.Props.RpAskedAt = now; any = true; }
         return any;
     }
     /// <summary>,"rpa":1 - there's one of a pair's here that I don't know what it is. For a while: if it never comes, it's not to be had.</summary>
-    private string RpAskFor() { foreach(var remote in remotes.Values) if(remote.Props.RpMissesFrom != 0 && remote.Owner != 0 && Environment.TickCount64 - remote.Props.RpMissesFrom < 15000) return ",\"rpa\":1"; return string.Empty; }
+    private string RpAskFor() { foreach(var remote in pairs.All) if(remote.Props.RpMissesFrom != 0 && remote.Owner != 0 && Environment.TickCount64 - remote.Props.RpMissesFrom < 15000) return ",\"rpa\":1"; return string.Empty; }
 
     private bool RpSomeoneNew() {
         var any = false;

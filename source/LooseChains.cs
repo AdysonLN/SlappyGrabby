@@ -75,7 +75,7 @@ internal static unsafe partial class Skeletons {
 // bends toward the pull, shared along its links (the tip turns the most), and everything hanging off it goes along.
 internal sealed class LooseChains(Settings config, Holds holds, Dictionary<string, RemotePlayer>.ValueCollection pairs,
     Crouching crouching, SkinNow skinNow, SkinMoves moves, Func<nint, int, bool> mouseOn) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
     private readonly HashSet<string> looseSaid = new();
     private readonly List<Vector3> circlePoints = new();   // (scratch: an ear / tail as a line)
 

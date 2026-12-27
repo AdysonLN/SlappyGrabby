@@ -62,13 +62,9 @@ internal static class FightRules {
 }
 
 internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyForTests, Companions companions, Carrying carrying,
-    DpsSession dps, LineUps lineUps, HandPoser handPoser, SoundEngine sounds, Sounds soundPlayer,
-    Dictionary<string, RemotePlayer> remotes, Fight.FightPeople people, Fight.FightActions actions) {
-    internal sealed record FightPeople(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf,
-        CarryPairUid PairUidHere, Func<nint, string?> ActorLabelOf, Func<nint, bool> LocalOne);
-    internal delegate void CountStat(ref int stat);
-    internal sealed record FightActions(Func<bool> Typing, Func<bool> NoFollowHere, Func<bool> IsDev, Action EndGrab, CountStat Count,
-        Func<string, bool> FightToldNo, Action<RemotePlayer, double> AskFight, Func<JsonElement, string, int, int> Int);
+    DpsSession dps, LineUps lineUps, HandPoser handPoser, Sounds soundPlayer,
+    Pairs pairs, PairRoster roster, Actors ownActors, Keys keys, DevKey devKey, StatCounts statCounts, Fight.FightActions actions) {
+    internal sealed record FightActions(Action EndGrab, Func<string, bool> FightToldNo, Action<RemotePlayer, double> AskFight);
 
     private sealed class FightMember {
         public double AddedAt, SeenAt;
@@ -129,7 +125,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
     internal void FightKeysTick() {
         if(!FightTakesKeys || !config.Enabled) { fightBlockKey = false; Array.Clear(fightKeyWas); return; }
         // (one still held as the typing ends, or as you come back to the game, isn't a press)
-        if(actions.Typing() || !GameInFront()) { fightBlockKey = false; Array.Fill(fightKeyWas, true); return; }
+        if(keys.Typing || !GameInFront()) { fightBlockKey = false; Array.Fill(fightKeyWas, true); return; }
         try {
             for(var i = 0; i < FightKeys.Length; i++) {
                 var down = (GetAsyncKeyState((int)FightKeys[i]) & 0x8000) != 0;
@@ -157,23 +153,23 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
             return;
         }
         if(Objects.LocalPlayer is not { } self) return;
-        if(actions.NoFollowHere() || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] || Client.IsGPosing) {
+        if(NoFollowHere || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] || Client.IsGPosing) {
             Say("[Slappy & Grabby] no fights in a duty, PvP, combat or GPose.");
             return;
         }
         if(fightMe.Down || fightLeaveAt >= 0) { Say("[Slappy & Grabby] you're knocked out - get up first."); return; }
         if(Targets.Target is { } own && scene.IsActor(own.Address)) { FightSpar(own.Address); return; }
         // (dev: your test copy - targeted, or there with nobody else targeted)
-        if(copyForTests.Address != 0 && actions.IsDev() && (Targets.Target is not { } aimed || copyForTests.Is(aimed.Address) || aimed.Address == self.Address)) { FightSpar(copyForTests.Address); return; }
+        if(copyForTests.Address != 0 && devKey.IsDev() && (Targets.Target is not { } aimed || copyForTests.Is(aimed.Address) || aimed.Address == self.Address)) { FightSpar(copyForTests.Address); return; }
         if(Targets.Target is not { } target || target.Address == self.Address) { Say("[Slappy & Grabby] target the pair to fight first."); return; }
         var who = companions.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
-        if(people.IdentOf(who) is not { Length: > 0 } ident) { Say("[Slappy & Grabby] that isn't a player - only your pairs can be invited to a fight."); return; }
-        if(people.RemoteFor(who) is null) {
+        if(pairs.IdentOf(who) is not { Length: > 0 } ident) { Say("[Slappy & Grabby] that isn't a player - only your pairs can be invited to a fight."); return; }
+        if(pairs.For(who) is null) {
             // (nothing heard from them yet: still a pair if sync says they're here with you - else say what's missing)
-            if(people.PairUidHere(ident, out var why) is not { } uid) { Say($"[Slappy & Grabby] can't invite {people.NameOf(who)}: {why}"); return; }
-            if(!remotes.ContainsKey(uid)) remotes[uid] = new RemotePlayer { Uid = uid };
+            if(roster.UidHere(ident, out var why) is not { } uid) { Say($"[Slappy & Grabby] can't invite {pairs.NameOf(who)}: {why}"); return; }
+            if(!pairs.ByCode.ContainsKey(uid)) pairs.ByCode[uid] = new RemotePlayer { Uid = uid };
         }
-        if(fightGroup.ContainsKey(ident)) { Say($"[Slappy & Grabby] {people.NameOf(who)} is in your fight already."); return; }
+        if(fightGroup.ContainsKey(ident)) { Say($"[Slappy & Grabby] {pairs.NameOf(who)} is in your fight already."); return; }
         if(fightGroup.Count >= 7) { Say("[Slappy & Grabby] the fight is full."); return; }
         var now = clock.Elapsed.TotalSeconds;
         if(!fightOn) FightStart();
@@ -181,7 +177,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
         fightInviteCount++;
         fightInviteTo = ident;
         fightInviteAt = now;
-        Say($"[Slappy & Grabby] invited {people.NameOf(who)} to {(fightGroup.Count > 0 ? "the" : "a")} fight.");
+        Say($"[Slappy & Grabby] invited {pairs.NameOf(who)} to {(fightGroup.Count > 0 ? "the" : "a")} fight.");
     }
 
     private void FightStart() {
@@ -240,7 +236,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
         Say($"[Slappy & Grabby] fighting {SparringName()} - keys 1-5 and F, or the fight bar. /slappy fight leave ends it.");
     }
 
-    private string SparringName() => fightSparring.IsCopy ? "your test copy" : people.ActorLabelOf(fightSparring.Who) ?? "your actor";
+    private string SparringName() => fightSparring.IsCopy ? "your test copy" : ownActors.LabelOf(fightSparring.Who) ?? "your actor";
 
     /// <summary>Posed by something else already: carried or carrying, in a DPS or being lined up for one.</summary>
     private bool CarriedOrInDps(nint who) {
@@ -254,7 +250,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
     /// <summary>Your actors or the test copy have changed: is the one you fight still one of them? (Told there and then: by the next frame
     /// a new one may be at its address.)</summary>
     internal void SparringStillThere() {
-        if(fightSparring.Who != 0 && !people.LocalOne(fightSparring.Who)) fightSparring.Gone();
+        if(fightSparring.Who != 0 && !ownActors.IsLocal(fightSparring.Who)) fightSparring.Gone();
     }
 
     private void UpdateSparring(double now, nint self) {
@@ -292,7 +288,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
         Expire(fightStruckAt, now, FightKillWindow);
         Expire(fightGone, now, FightRejoinWait);
         var self = Objects.LocalPlayer;
-        if(fightOn && (self == null || actions.NoFollowHere() || Client.IsGPosing || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat])) {
+        if(fightOn && (self == null || NoFollowHere || Client.IsGPosing || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat])) {
             // (knocked out there: up at once - nothing of the fight goes on in a duty)
             fightMe.Down = false;
             FightEnd("the fight's over - not in a duty, PvP, combat or GPose.");
@@ -303,10 +299,10 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
         // who's who (their character's hash -> the pair)
         fightByIdent.Clear();
         var anyFighting = Active || asked;
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             if(remote.Owner == 0) continue;
             if(!anyFighting && !remote.Fight.In) continue;
-            if(people.IdentOf(remote.Owner) is { Length: > 0 } ident) fightByIdent[ident] = remote;
+            if(pairs.IdentOf(remote.Owner) is { Length: > 0 } ident) fightByIdent[ident] = remote;
         }
 
         if(fightOn) {
@@ -330,7 +326,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
                 var joined = fightGroup[ident].Confirmed;
                 fightGroup.Remove(ident);
                 fightGone[ident] = now;
-                if(joined && fightByIdent.TryGetValue(ident, out var left) && left.Owner != 0) Say($"[Slappy & Grabby] {people.NameOf(left.Owner)} left the fight.");
+                if(joined && fightByIdent.TryGetValue(ident, out var left) && left.Owner != 0) Say($"[Slappy & Grabby] {pairs.NameOf(left.Owner)} left the fight.");
             }
             // everyone else knocked out (an actor of yours in it too): over at once - you won (they still have to get up themselves)
             if(!fightMe.Down && fightLeaveAt < 0 && fightGroup.Count > 0) {
@@ -403,9 +399,9 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
 
         // (the next who's invited you, once the one before is answered)
         if(!asked && !fightMe.Down && fightLeaveAt < 0)
-            foreach(var remote in remotes.Values)
+            foreach(var remote in pairs.All)
                 if(remote.Fight.InvitedAt > 0) {
-                    var late = now - remote.Fight.InvitedAt > 30 || !remote.Fight.In || remote.Owner == 0 || (people.IdentOf(remote.Owner) is { Length: > 0 } them && fightGroup.ContainsKey(them));
+                    var late = now - remote.Fight.InvitedAt > 30 || !remote.Fight.In || remote.Owner == 0 || (pairs.IdentOf(remote.Owner) is { Length: > 0 } them && fightGroup.ContainsKey(them));
                     remote.Fight.InvitedAt = -100;
                     if(late) continue;
                     actions.AskFight(remote, now);
@@ -481,7 +477,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
             fightStaggerUntil = 0;
             fightReviveAt = now + FightReviveWait;
             try { actions.EndGrab(); } catch(Exception) { }   // (nothing held on to)
-            actions.Count(ref config.StatDeaths);
+            statCounts.Count(ref config.StatDeaths);
             Say("[Slappy & Grabby] you're knocked out!");
             return;
         }
@@ -495,7 +491,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
     private void FightHitShown(nint actor, int taken, bool crit, bool blocked, double now, nint source = 0) {
         FightNumber(actor, crit ? $"{taken}!" : taken.ToString(), blocked ? 0xFFB0B0B0 : crit ? 0xFF30D8FF : 0xFFFFFFFF, now, crit ? 1.5f : 1.1f);
         try {
-            if(sounds.Clips.SlapTakes() > 0 && Root(actor, out var at, out _, out _)) soundPlayer.PlayOf("slap", sounds.Clips.SlapTakes(), at + Vector3.UnitY, blocked ? 0.35f : crit ? 1f : 0.7f, source);
+            if(Root(actor, out var at, out _, out _)) soundPlayer.PlaySlap(at + Vector3.UnitY, blocked ? 0.35f : crit ? 1f : 0.7f, source);
         } catch(Exception) { }
     }
 
@@ -551,16 +547,16 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
             return;
         }
         f.In = true;
-        f.Hp = Math.Clamp(actions.Int(g, "hp", FightMaxHp), 0, FightMaxHp);
+        f.Hp = Math.Clamp(Int(g, "hp", FightMaxHp), 0, FightMaxHp);
         f.Members.Clear();
         if(g.TryGetProperty("m", out var m) && m.ValueKind == JsonValueKind.Array)
             foreach(var one in m.EnumerateArray())
                 // (a character's hash as CharacterIdent makes it, nothing else: it's sent on to your pairs)
                 if(one.ValueKind == JsonValueKind.String && one.GetString() is { Length: 24 } ident && !ident.AsSpan().ContainsAnyExcept("0123456789ABCDEF") && f.Members.Count < 8) f.Members.Add(ident);
-        f.Block = actions.Int(g, "b", 0) == 1;
-        f.Stagger = actions.Int(g, "s", 0) == 1;
+        f.Block = Int(g, "b", 0) == 1;
+        f.Stagger = Int(g, "s", 0) == 1;
         var mine = Presence.MyIdent();
-        var inMine = fightOn && remote.Owner != 0 && people.IdentOf(remote.Owner) is { Length: > 0 } theirs && fightGroup.ContainsKey(theirs);
+        var inMine = fightOn && remote.Owner != 0 && pairs.IdentOf(remote.Owner) is { Length: > 0 } theirs && fightGroup.ContainsKey(theirs);
 
         // a swing (the first heard: only remembered)
         if(g.TryGetProperty("a", out var a) && a.ValueKind == JsonValueKind.Array && a.GetArrayLength() >= 2 &&
@@ -594,8 +590,8 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
                 f.DownAt = f.HitCount < 0 ? now - 10 : now;   // (already down when you met: lying there, not falling again)
                 f.Down = true;
                 if(!again && inMine && f.HitCount >= 0 && remote.Owner != 0) {
-                    Say($"[Slappy & Grabby] {people.NameOf(remote.Owner)} is knocked out!");
-                    if(people.IdentOf(remote.Owner) is { Length: > 0 } downIdent && fightStruckAt.TryGetValue(downIdent, out var hitAt) && now - hitAt < FightKillWindow) actions.Count(ref config.StatKills);
+                    Say($"[Slappy & Grabby] {pairs.NameOf(remote.Owner)} is knocked out!");
+                    if(pairs.IdentOf(remote.Owner) is { Length: > 0 } downIdent && fightStruckAt.TryGetValue(downIdent, out var hitAt) && now - hitAt < FightKillWindow) statCounts.Count(ref config.StatKills);
                 }
             }
         }
@@ -622,7 +618,7 @@ internal sealed partial class Fight(Settings config, Scene scene, TestCopy copyF
             var to = inv[1].GetString() ?? string.Empty;
             if(invites != f.InviteCount && to.Length > 0 && to == mine && !inMine && !fightMe.Down && fightLeaveAt < 0 &&
                !actions.FightToldNo(remote.Uid) &&
-               !actions.NoFollowHere() && !Client.IsGPosing) {
+               !NoFollowHere && !Client.IsGPosing) {
                 actions.AskFight(remote, now);
             }
             f.InviteCount = invites;

@@ -74,7 +74,7 @@ internal sealed partial class PropDoings {
     internal sealed record Placed(Func<RpItem, bool> Adopt, PlacedProps Props);
     internal sealed record Surfaces(Func<StandingBody> Body, Leans Leans, LeanView View,
         Action<nint, int> Remember, Func<nint, int, bool> Can, Func<nint, int, RpArmView, LeanHand, LeanSpot, bool> Put);
-    internal sealed record Others(Func<bool> PhoneUp, Func<int> PhoneSide, Func<int, bool> HandBusy, Action KeepNone,
+    internal sealed record Others(Phone Phone, Holds Holds, Action KeepNone,
         Func<string, string> SmokeOf, Action<RpItem> Toss, Action<RpItem> AimThrow, Action<PropScene> TossStep, Func<long, bool> FromSix,
         Func<RpItem, Use, long, Action, bool> UpToThem, Action<float> SharingStep);
 
@@ -122,7 +122,7 @@ internal sealed partial class PropDoings {
     internal bool FreeHand(nint me, int side) => FreeHand(me, side, out _);
     internal bool FreeHand(nint me, int side, out RpItem? held) {
         held = props.Has(me, side);
-        return held == null && toybox.HeldIn(side) < 0 && !(others.PhoneUp() && others.PhoneSide() == side) && !others.HandBusy(side);
+        return held == null && toybox.HeldIn(side) < 0 && !(others.Phone.IsOut && others.Phone.HandSide == side) && !others.Holds.HandBusy(side);
     }
 
     // What you've asked of a prop and waits its turn: one to be lit once the lighter's there, one out of its pack.
@@ -130,7 +130,7 @@ internal sealed partial class PropDoings {
     internal bool RpTakeOne(nint who, int side) {
         var other = 1 - side;
         var had = props.Has(who, other);
-        if(had != null ? had.P is not { Type: "rp_pack", Busy: false } : toybox.HeldIn(other) >= 0 || others.PhoneUp() && others.PhoneSide() == other) return false;
+        if(had != null ? had.P is not { Type: "rp_pack", Busy: false } : toybox.HeldIn(other) >= 0 || others.Phone.IsOut && others.Phone.HandSide == other) return false;
         if(props.CountOf(who) + (had == null ? 2 : 1) - (props.Has(who, side) != null ? 1 : 0) > RpMost) return false;
         var pack = had ?? Equip(who, other, "rp_pack", 0);
         if(pack == null) return false;

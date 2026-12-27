@@ -185,11 +185,9 @@ internal sealed class PosedDps(HoleSpots holeSpots, ActorSettings settings, Scen
 //   - Each game works the bend out itself from what it sees; only the spots and who's with whom are sent.
 // Never with a Lalafell on either side; never NPCs or players who aren't pairs (your own test copy: yes).
 internal sealed class DpsSession(Scene scene, Companions companions, TestCopy copyForTests, ActorSettings settings, HoleSpots holeSpots,
-    Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent, DpsSession.People people, DpsSession.BodyOf body,
+    Pairs pairs, PairRoster roster, DpsSession.BodyOf body,
     DpsSession.Answers answers, Action open) {
-    internal delegate string? PairUid(string ident, out string why);
-    internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf, PairUid PairUidHere);
-    internal sealed record BodyOf(Func<nint, bool> OralLickOf, Func<nint, bool?> Fingered, Func<nint, bool> FingeredInWords, PenisModes Modes);
+    internal sealed record BodyOf(Func<nint, bool> OralLickOf, DpsFingers Fingers, PenisModes Modes);
     internal sealed record Answers(Func<string, bool> Accepted, Func<RemotePlayer, int, bool, bool> AcceptedFor,
         Func<string, string, bool> CanAsk, Action<string, bool> End);
 
@@ -241,7 +239,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
         var owner = !bottom || target == 0 || target == me ? me : companions.PairOfCopy(target) is var real and not 0 ? real : target;
         if(owner == 0) return "Penis";
         if(which == 2) return body.OralLickOf(owner) ? "Pussy" : "Penis";
-        return body.Fingered(owner) == true ? "Pussy" : "Penis";
+        return body.Fingers.Fingered(owner) == true ? "Pussy" : "Penis";
     }
 
     /// <summary>(The part picker) the one going there now: on the butthole (true), in front (false) - none (null).</summary>
@@ -268,7 +266,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
         if(DpsLink.Hand(which) && (Targets.Target == null || Targets.Target.Address == self)) {
             if(myDps.FirstOrDefault(m => m.Target == self && m.Hole == which) is { } own) { DpsStop(own, "stopped."); return null; }
             // (no shaft, but a pussy: fingered - HandDps.cs)
-            if(!anal && !DpsChain(self, out _) && body.Fingered(self) != true) { Say("[Slappy & Grabby] your body has no shaft bones (it needs a body mod with them)."); return null; }
+            if(!anal && !DpsChain(self, out _) && body.Fingers.Fingered(self) != true) { Say("[Slappy & Grabby] your body has no shaft bones (it needs a body mod with them)."); return null; }
             if(DpsSpotTaken(self, which, self, false, out var inHand)) { Say($"[Slappy & Grabby] your {DpsNames[which]} is already occupied by {Occupant(inHand)}."); return null; }
             if(DpsShaftTaken(self, which, out var handShaftBy)) { Say($"[Slappy & Grabby] yours is already taken by {Occupant(handShaftBy, true)}."); return null; }
             lineUpAnal = anal;
@@ -298,28 +296,28 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
         ident = string.Empty;
         // (a spot takes one at a time: someone else's in it - not asked)
         if(DpsSpotTaken(bottom ? self : who, which, bottom ? who : self, bottom, out var inIt))
-            return bottom ? $"your {DpsNames[which]} is already occupied by {Occupant(inIt)}." : $"{people.NameOf(who)}'s {DpsNames[which]} is already occupied.";
+            return bottom ? $"your {DpsNames[which]} is already occupied by {Occupant(inIt)}." : $"{pairs.NameOf(who)}'s {DpsNames[which]} is already occupied.";
         // (your one shaft: one place at a time - someone else has it: not asked)
         if(!bottom && DpsShaftTaken(who, which, out var shaftBy)) return $"yours is already taken by {Occupant(shaftBy, true)}.";
         // (a hand on a woman with no shaft: fingering her - HandDps.cs; the mouth: no shaft there is a pussy to lick - Oral.cs)
-        if(which != 2 && !bottom && !DpsChain(self, out _) && !(DpsLink.Hand(which) && (anal || body.Fingered(self) == true))) return "your body has no shaft bones to bend (it needs a body mod with them) - /slappy bot is theirs into yours.";
-        if(which != 2 && bottom && !DpsChain(who, out _) && !(DpsLink.Hand(which) && (anal || body.Fingered(who) == true))) return $"{people.NameOf(who)}'s body has no shaft bones to bend - /slappy top is yours into theirs.";
+        if(which != 2 && !bottom && !DpsChain(self, out _) && !(DpsLink.Hand(which) && (anal || body.Fingers.Fingered(self) == true))) return "your body has no shaft bones to bend (it needs a body mod with them) - /slappy bot is theirs into yours.";
+        if(which != 2 && bottom && !DpsChain(who, out _) && !(DpsLink.Hand(which) && (anal || body.Fingers.Fingered(who) == true))) return $"{pairs.NameOf(who)}'s body has no shaft bones to bend - /slappy top is yours into theirs.";
         if(LocalOne(who) || IsHumanizedPet(who)) return null;   // (a pet drawn as a person: nobody to ask - on your screen only)
-        if(people.IdentOf(who) is not { Length: > 0 } id) return "only your pairs (and your test copy).";
+        if(pairs.IdentOf(who) is not { Length: > 0 } id) return "only your pairs (and your test copy).";
         ident = id;
-        if(people.RemoteFor(who) is not { } remote) {
-            if(people.PairUidHere(ident, out var why) is not { } uid) return $"can't with {people.NameOf(who)}: {why}";
-            if(!remotes.ContainsKey(uid)) remotes[uid] = new RemotePlayer { Uid = uid };
-            remote = remotes[uid];
+        if(pairs.For(who) is not { } remote) {
+            if(roster.UidHere(ident, out var why) is not { } uid) return $"can't with {pairs.NameOf(who)}: {why}";
+            if(!pairs.ByCode.ContainsKey(uid)) pairs.ByCode[uid] = new RemotePlayer { Uid = uid };
+            remote = pairs.ByCode[uid];
         }
-        return !bottom && TheirHole(remote, which) is not { Set: true } ? $"{people.NameOf(who)} has DPS off - or isn't on this version." : null;
+        return !bottom && TheirHole(remote, which) is not { Set: true } ? $"{pairs.NameOf(who)} has DPS off - or isn't on this version." : null;
     }
 
     /// <summary>One of yours (a top) that takes your shaft - not a mouth licking your pussy or anus, nor a hand fingering them.</summary>
     private bool TopUsesShaft(int hole, bool anal) {
         var me = Objects.LocalPlayer?.Address ?? 0;
         if(hole == 2) return !(anal || body.OralLickOf(me));
-        if(DpsLink.Hand(hole)) return !(anal || body.FingeredInWords(me));
+        if(DpsLink.Hand(hole)) return !(anal || body.Fingers.FingeredInWords(me));
         return true;
     }
 
@@ -329,17 +327,17 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
 
     /// <summary>The DPS itself, once you're lined up (or as you are).</summary>
     internal void Begin(nint who, string ident, int which, bool bottom, bool live = false) {
-        var what = bottom ? $"{people.NameOf(who)}'s into your {DpsNames[which]}" : $"yours into {people.NameOf(who)}'s {DpsNames[which]}";
+        var what = bottom ? $"{pairs.NameOf(who)}'s into your {DpsNames[which]}" : $"yours into {pairs.NameOf(who)}'s {DpsNames[which]}";
         var me = Objects.LocalPlayer?.Address ?? 0;
         var behind = lineUpAnal && (which == 2 || DpsLink.Hand(which));
         // (the mouth on one with no shaft: on their pussy)
-        if(which == 2 && body.OralLickOf(bottom ? who : me)) what = bottom ? $"your mouth on {people.NameOf(who)}'s pussy" : $"{people.NameOf(who)}'s mouth on your pussy";
+        if(which == 2 && body.OralLickOf(bottom ? who : me)) what = bottom ? $"your mouth on {pairs.NameOf(who)}'s pussy" : $"{pairs.NameOf(who)}'s mouth on your pussy";
         // (a hand on a pussy: fingering)
-        var fingers = DpsLink.Hand(which) && body.FingeredInWords(bottom ? who : me);
-        if(fingers) what = bottom ? $"you finger {people.NameOf(who)} with your {DpsNames[which]}" : $"{people.NameOf(who)} fingers you with their {DpsNames[which]}";
-        if(which == DpsTits) what = bottom ? $"{people.NameOf(who)}'s between your breasts" : $"yours between {people.NameOf(who)}'s breasts";
-        if(lineUpAnal && which == 2) what = bottom ? $"your mouth on {people.NameOf(who)}'s anus" : $"{people.NameOf(who)}'s mouth on your anus";
-        if(lineUpAnal && DpsLink.Hand(which)) what = bottom ? $"you finger {people.NameOf(who)}'s anus with your {DpsNames[which]}" : $"{people.NameOf(who)} fingers your anus with their {DpsNames[which]}";
+        var fingers = DpsLink.Hand(which) && body.Fingers.FingeredInWords(bottom ? who : me);
+        if(fingers) what = bottom ? $"you finger {pairs.NameOf(who)} with your {DpsNames[which]}" : $"{pairs.NameOf(who)} fingers you with their {DpsNames[which]}";
+        if(which == DpsTits) what = bottom ? $"{pairs.NameOf(who)}'s between your breasts" : $"yours between {pairs.NameOf(who)}'s breasts";
+        if(lineUpAnal && which == 2) what = bottom ? $"your mouth on {pairs.NameOf(who)}'s anus" : $"{pairs.NameOf(who)}'s mouth on your anus";
+        if(lineUpAnal && DpsLink.Hand(which)) what = bottom ? $"you finger {pairs.NameOf(who)}'s anus with your {DpsNames[which]}" : $"{pairs.NameOf(who)} fingers your anus with their {DpsNames[which]}";
         // (your one shaft: in one place - a new top ends the one before; one of yours taken by one at a time - a new
         // bottom in the same spot ends the one before)
         foreach(var old in myDps.ToArray()) {
@@ -388,19 +386,19 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
         // (your hand on yourself: into your other hand - nothing else of yours reaches)
         var own = m.Target == me;
         if(own && !DpsLink.Hand(hole)) { Say("[Slappy & Grabby] on yourself: only your hands."); return; }
-        if(!own && !m.Bottom && !LocalOrPet(m.Target) && (people.RemoteFor(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
-            Say($"[Slappy & Grabby] {people.NameOf(m.Target)} has no {DpsNames[hole]} set up for DPS.");
+        if(!own && !m.Bottom && !LocalOrPet(m.Target) && (pairs.For(m.Target) is not { } switchTo || TheirHole(switchTo, hole) is not { Set: true })) {
+            Say($"[Slappy & Grabby] {pairs.NameOf(m.Target)} has no {DpsNames[hole]} set up for DPS.");
             return;
         }
         // (from a hand on a pussy to a spot a shaft goes into: none to go in - the mouth licks one, Oral.cs)
         var giver = m.Bottom ? m.Target : me;
         if(!DpsLink.Hand(hole) && hole != 2 && (!DpsChain(giver, out _) || body.Modes.PenisModeOf(giver) == PenisNone)) {
-            Say(giver == me ? "[Slappy & Grabby] your body has no penis showing to put in." : $"[Slappy & Grabby] {people.NameOf(giver)}'s body has no penis showing to put in.");
+            Say(giver == me ? "[Slappy & Grabby] your body has no penis showing to put in." : $"[Slappy & Grabby] {pairs.NameOf(giver)}'s body has no penis showing to put in.");
             return;
         }
         // (someone else's in that one - not one of your own bottoms: left where it is)
         if(DpsSpotTaken(m.Bottom ? me : m.Target, hole, m.Bottom ? m.Target : me, m.Bottom, out var inThere)) {
-            Say(m.Bottom || own ? $"[Slappy & Grabby] your {DpsNames[hole]} is already occupied by {Occupant(inThere)}." : $"[Slappy & Grabby] {people.NameOf(m.Target)}'s {DpsNames[hole]} is already occupied.");
+            Say(m.Bottom || own ? $"[Slappy & Grabby] your {DpsNames[hole]} is already occupied by {Occupant(inThere)}." : $"[Slappy & Grabby] {pairs.NameOf(m.Target)}'s {DpsNames[hole]} is already occupied.");
             return;
         }
         if(!m.Bottom && DpsShaftTaken(m.Target, hole, out var shaftThere)) { Say($"[Slappy & Grabby] yours is already taken by {Occupant(shaftThere, true)}."); return; }
@@ -427,7 +425,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
             if(!dpsHeld.TryGetValue(which, out holder) || holder == giver) return false;
             var who = holder;
             var mineThere = mineGo && myDps.Any(m => m.Bottom && m.Target == who && m.Hole == which);
-            return !mineThere || people.RemoteFor(who) is { } theirs && theirs.Dps.Links.Contains((Presence.MyIdent(), which, false));
+            return !mineThere || pairs.For(who) is { } theirs && theirs.Dps.Links.Contains((Presence.MyIdent(), which, false));
         }
         on = RealActor(on);
         foreach(var (from, at, spot, _) in scene.Dps)
@@ -443,7 +441,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
         var mine = Presence.MyIdent();
         foreach(var (key, who) in dpsHeld) {
             if(key > DpsShaft || ShaftFits(key, who, receiver, hole)) continue;
-            if(myDps.Any(m => !m.Bottom && m.Target == who) && !(people.RemoteFor(who) is { } theirs && theirs.Dps.Links.Any(l => l.To == mine && l.Bottom))) continue;
+            if(myDps.Any(m => !m.Bottom && m.Target == who) && !(pairs.For(who) is { } theirs && theirs.Dps.Links.Any(l => l.To == mine && l.Bottom))) continue;
             holder = who;
             return true;
         }
@@ -470,7 +468,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
 
     /// <summary>Who's in a spot of yours (or has your shaft), for saying so.</summary>
     private string Occupant(nint who, bool shaft = false) =>
-        who == 0 ? "someone" : who == (Objects.LocalPlayer?.Address ?? 0) ? (shaft ? "your own hand" : "your own") : people.NameOf(who);
+        who == 0 ? "someone" : who == (Objects.LocalPlayer?.Address ?? 0) ? (shaft ? "your own hand" : "your own") : pairs.NameOf(who);
 
     /// <summary>What's no longer going with you isn't said any more: told again if it starts again.</summary>
     private static void DpsSaidStill(DpsSide side, string mine) =>
@@ -523,7 +521,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
             return;
         }
         if(myDps.FirstOrDefault(m => (m.Target == other || companions.PairOfCopy(other) == m.Target) && m.Hole == which && m.Bottom == bottom) is { } mine) { DpsStop(mine, "stopped."); return; }
-        if(people.RemoteFor(other) is { } remote) {
+        if(pairs.For(other) is { } remote) {
             answers.End(remote.Uid, false);
             Say("[Slappy & Grabby] DPS stopped.");
         }
@@ -546,7 +544,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
     // each of your spots takes one at a time, and your shaft goes one place: whoever's in keeps it - a pair's already
     // in (said yes to, even out of sight a moment), then yours already in (gone a moment or not); one new is turned away
     internal void Occupied(nint self, string mine, Dictionary<int, nint> occupied) {
-        foreach(var remote in remotes.Values) {
+        foreach(var remote in pairs.All) {
             // (not said yes to - in sight or not: not in with you, so back again it's new)
             if(!answers.Accepted(remote.Uid)) { remote.Dps.Said.Clear(); continue; }
             if(remote.Owner != 0 && DrawnLalafell(remote.Owner)) continue;
@@ -558,7 +556,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
         foreach(var m in myDps)
             if(m.Held == m.Hole) {
                 if(m.Bottom || m.Target == self) occupied.TryAdd(m.Hole, m.Target);
-                if(!m.Bottom && TopUsesShaft(m.Hole, m.Anal) && (people.RemoteFor(m.Target) is not { } topTo || TheirHole(topTo, m.Hole) is { Set: true })) occupied.TryAdd(ShaftKey(m.Hole), m.Target);
+                if(!m.Bottom && TopUsesShaft(m.Hole, m.Anal) && (pairs.For(m.Target) is not { } topTo || TheirHole(topTo, m.Hole) is { Set: true })) occupied.TryAdd(ShaftKey(m.Hole), m.Target);
             }
     }
 
@@ -572,7 +570,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
             var pet = !LocalOne(m.Target) && LocalOrPet(m.Target);
             var local = pet || LocalOne(m.Target);
             if(local || m.Target == self) { if(!ObjectAlive(m.Target)) { DpsStop(m, "stopped - they're gone."); continue; } }
-            else if(!ObjectAlive(m.Target) || people.RemoteFor(m.Target) == null) {
+            else if(!ObjectAlive(m.Target) || pairs.For(m.Target) == null) {
                 // (gone for a moment: paused - only gone a while is it over)
                 if(m.GoneSince < 0) m.GoneSince = now;
                 else if(now - m.GoneSince > DpsLinks.GraceSeconds) DpsStop(m, "stopped - they're gone.");
@@ -592,17 +590,17 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
             else if(local) active.Add(m.Bottom ? (m.Target, self, m.Hole, MyHole(m.Hole)) : (self, m.Target, m.Hole, holeSpots.For(m.Target, m.Hole)));
             MarkMine();
             if(m.Target == self || local) continue;
-            if(people.RemoteFor(m.Target) is { } theirs) {
+            if(pairs.For(m.Target) is { } theirs) {
                 // (they've turned it away: another's in that spot of theirs - or has theirs)
                 if(theirs.Dps.Taken.Contains((mine, m.Hole, m.Bottom))) {
-                    DpsStop(m, m.Bottom ? $"- {people.NameOf(m.Target)}'s is already taken." : $"- {people.NameOf(m.Target)}'s {DpsNames[m.Hole]} is already occupied.");
+                    DpsStop(m, m.Bottom ? $"- {pairs.NameOf(m.Target)}'s is already taken." : $"- {pairs.NameOf(m.Target)}'s {DpsNames[m.Hole]} is already occupied.");
                     continue;
                 }
                 // (not said yes to: told no - or no answer for a while; the ask's over, not asked again and again)
                 var yes = theirs.Dps.Accepts.Contains(mine) && !theirs.Dps.Waits.Contains((mine, m.Hole, m.Bottom));
                 if(!m.WasOn && !yes) {
-                    if(theirs.Dps.Denies.Contains(mine)) { DpsStop(m, $"- {people.NameOf(m.Target)} said no."); continue; }
-                    if(m.AskedAt >= 0 && now - m.AskedAt > 40) { DpsStop(m, $"- no answer from {people.NameOf(m.Target)}."); continue; }
+                    if(theirs.Dps.Denies.Contains(mine)) { DpsStop(m, $"- {pairs.NameOf(m.Target)} said no."); continue; }
+                    if(m.AskedAt >= 0 && now - m.AskedAt > 40) { DpsStop(m, $"- no answer from {pairs.NameOf(m.Target)}."); continue; }
                 }
                 if(yes) {
                     // (theirs into your spot, or yours into theirs - someone else in it, or with yours, first: over; theirs
@@ -631,7 +629,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
         var askingHole = 0;
         var askingBottom = false;
         if(!off)
-            foreach(var remote in remotes.Values) {
+            foreach(var remote in pairs.All) {
                 var d = remote.Dps;
                 if(remote.Owner == 0 || d.Links.Count == 0 || DrawnLalafell(remote.Owner)) continue;
                 foreach(var (to, hole, bottom) in d.Links) {
@@ -653,29 +651,29 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
                         if(d.Said.Add(DpsSide.SaidAs(hole, bottom))) {
                             // (the mouth, a hand on the butthole)
                             if(d.Anal.Contains((to, hole, bottom)) && hole == 2)
-                                Say(bottom ? $"[Slappy & Grabby] DPS: {people.NameOf(remote.Owner)} has their mouth on your anus. /slappy stop ends it."
-                                    : $"[Slappy & Grabby] DPS: your mouth is on {people.NameOf(remote.Owner)}'s anus. /slappy stop ends it.");
+                                Say(bottom ? $"[Slappy & Grabby] DPS: {pairs.NameOf(remote.Owner)} has their mouth on your anus. /slappy stop ends it."
+                                    : $"[Slappy & Grabby] DPS: your mouth is on {pairs.NameOf(remote.Owner)}'s anus. /slappy stop ends it.");
                             else if(d.Anal.Contains((to, hole, bottom)) && DpsLink.Hand(hole))
-                                Say(bottom ? $"[Slappy & Grabby] DPS: {people.NameOf(remote.Owner)} is fingering your anus with their {DpsNames[hole]}. /slappy stop ends it."
-                                    : $"[Slappy & Grabby] DPS: you're fingering {people.NameOf(remote.Owner)}'s anus with your {DpsNames[hole]}. /slappy stop ends it.");
+                                Say(bottom ? $"[Slappy & Grabby] DPS: {pairs.NameOf(remote.Owner)} is fingering your anus with their {DpsNames[hole]}. /slappy stop ends it."
+                                    : $"[Slappy & Grabby] DPS: you're fingering {pairs.NameOf(remote.Owner)}'s anus with your {DpsNames[hole]}. /slappy stop ends it.");
                             // (the mouth, and the shaft's side has none: on a pussy)
                             else if(hole == 2 && body.OralLickOf(bottom ? self : remote.Owner))
-                                Say(bottom ? $"[Slappy & Grabby] DPS: {people.NameOf(remote.Owner)} has their mouth on your pussy. /slappy stop ends it."
-                                    : $"[Slappy & Grabby] DPS: your mouth is on {people.NameOf(remote.Owner)}'s pussy. /slappy stop ends it.");
+                                Say(bottom ? $"[Slappy & Grabby] DPS: {pairs.NameOf(remote.Owner)} has their mouth on your pussy. /slappy stop ends it."
+                                    : $"[Slappy & Grabby] DPS: your mouth is on {pairs.NameOf(remote.Owner)}'s pussy. /slappy stop ends it.");
                             // (a hand on a pussy: fingering - you, or them)
-                            else if(DpsLink.Hand(hole) && body.FingeredInWords(bottom ? self : remote.Owner))
-                                Say(bottom ? $"[Slappy & Grabby] DPS: {people.NameOf(remote.Owner)} is fingering you with their {DpsNames[hole]}. /slappy stop ends it."
-                                    : $"[Slappy & Grabby] DPS: you're fingering {people.NameOf(remote.Owner)} with your {DpsNames[hole]}. /slappy stop ends it.");
+                            else if(DpsLink.Hand(hole) && body.Fingers.FingeredInWords(bottom ? self : remote.Owner))
+                                Say(bottom ? $"[Slappy & Grabby] DPS: {pairs.NameOf(remote.Owner)} is fingering you with their {DpsNames[hole]}. /slappy stop ends it."
+                                    : $"[Slappy & Grabby] DPS: you're fingering {pairs.NameOf(remote.Owner)} with your {DpsNames[hole]}. /slappy stop ends it.");
                             else if(hole == DpsTits)
-                                Say(bottom ? $"[Slappy & Grabby] DPS: {people.NameOf(remote.Owner)} has yours between their breasts. /slappy stop ends it."
-                                    : $"[Slappy & Grabby] DPS: {people.NameOf(remote.Owner)}'s is between your breasts. /slappy stop ends it.");
-                            else Say(bottom ? $"[Slappy & Grabby] DPS: {people.NameOf(remote.Owner)} has yours going into their {DpsNames[hole]}. /slappy stop ends it."
-                                : $"[Slappy & Grabby] DPS: {people.NameOf(remote.Owner)}'s is going into your {DpsNames[hole]}. /slappy stop ends it.");
+                                Say(bottom ? $"[Slappy & Grabby] DPS: {pairs.NameOf(remote.Owner)} has yours between their breasts. /slappy stop ends it."
+                                    : $"[Slappy & Grabby] DPS: {pairs.NameOf(remote.Owner)}'s is between your breasts. /slappy stop ends it.");
+                            else Say(bottom ? $"[Slappy & Grabby] DPS: {pairs.NameOf(remote.Owner)} has yours going into their {DpsNames[hole]}. /slappy stop ends it."
+                                : $"[Slappy & Grabby] DPS: {pairs.NameOf(remote.Owner)}'s is going into your {DpsNames[hole]}. /slappy stop ends it.");
                         }
                         continue;
                     }
-                    if(!byIdent.TryGetValue(to, out var onWhom) || onWhom == 0 || DrawnLalafell(onWhom)) continue;
-                    if(people.RemoteFor(onWhom) is not { } other || other == remote || people.IdentOf(remote.Owner) is not { Length: > 0 } fromIdent || !other.Dps.Accepts.Contains(fromIdent) || other.Dps.Waits.Contains((fromIdent, hole, bottom))) continue;
+                    if(!pairs.ByIdent.TryGetValue(to, out var onWhom) || onWhom == 0 || DrawnLalafell(onWhom)) continue;
+                    if(pairs.For(onWhom) is not { } other || other == remote || pairs.IdentOf(remote.Owner) is not { Length: > 0 } fromIdent || !other.Dps.Accepts.Contains(fromIdent) || other.Dps.Waits.Contains((fromIdent, hole, bottom))) continue;
                     var otherWas = active.Count;
                     if(!bottom) { if(!other.Dps.Taken.Contains((fromIdent, hole, false)) && TheirHole(other, hole) is { Set: true } theirHole) active.Add((remote.Owner, other.Owner, hole, theirHole)); }
                     else if(!other.Dps.Taken.Contains((fromIdent, hole, true)) && TheirHole(remote, hole) is { Set: true } ownHole) active.Add((other.Owner, remote.Owner, hole, ownHole));
@@ -698,7 +696,7 @@ internal sealed class DpsSession(Scene scene, Companions companions, TestCopy co
     }
 }
 
-internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIns, Func<nint, string?> actorLabelOf, Func<nint, string> nameOf) {
+internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIns, Func<nint, string?> actorLabelOf, Pairs pairs) {
     // (the same names in every row. Only the names are kept - who can take part is checked when asked)
     private readonly Dictionary<nint, string> gposeNames = ByAddress.Map<string>();
     private int namesAsOf = -1;
@@ -751,12 +749,12 @@ internal sealed class DpsActors(IReadOnlyList<ActorOne> actors, StandIns standIn
     }
 
     /// <summary>Someone as the lists call them: an actor of yours by its panel's name; in GPose, an actor by its name there.</summary>
-    internal string ShownNameOf(nint who) => actorLabelOf(who) ?? (Client.IsGPosing ? GposeActorName(who) : nameOf(who));
+    internal string ShownNameOf(nint who) => actorLabelOf(who) ?? (Client.IsGPosing ? GposeActorName(who) : pairs.NameOf(who));
 }
 
 internal sealed partial class DpsCommands(ActorSettings settings, DpsSession dps, PosedDps posedDps, LineUps lineUps, DpsRecording dpsRecording,
     OpenMouths openMouths, OpenHoles openHoles, Shafts shafts, Toybox toybox, Consents consents, Window dpsWindow,
-    Dictionary<string, RemotePlayer> remotes, ToyRemote toyRemote, GrabTits grabTits, Func<bool> noFollowHere, Action save) {
+    Dictionary<string, RemotePlayer> remotes, ToyRemote toyRemote, GrabTits grabTits, Action save) {
     private Settings config => settings.Yours();
 
     /// <summary>The DPS settings opened: the DPS window - in GPose, the GPose window at its DPS tab.</summary>
@@ -821,7 +819,7 @@ internal sealed partial class DpsCommands(ActorSettings settings, DpsSession dps
         // (being lined up: pressed again - stopped)
         if(lineUps.Going) { lineUps.Cancel(); return; }
         if(!config.DpsOn) { config.DpsOn = true; save(); }   // (used: on)
-        if(noFollowHere() || Client.IsGPosing) { Say("[Slappy & Grabby] not in a duty, PvP or GPose."); return; }
+        if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] not in a duty, PvP or GPose."); return; }
         if(SelfLalafell) return;
         if(dps.Prepare(self.Address, which, bottom, anal) is { } start)
             lineUps.Begin(config, start.Who, start.Ident, which, bottom);
@@ -865,8 +863,8 @@ internal sealed partial class DpsCommands(ActorSettings settings, DpsSession dps
 }
 
 internal sealed partial class DpsFrame(Scene scene, ActorSettings settings, DpsSession dps, PosedDps posedDps, DpsCommands dpsCommands, Consents consents, DpsPick dpsPick,
-    DpsBender dpsBender, OpenMouths openMouths, DpsRecording dpsRecording, Shafts shafts, BreastShape breastShape, Dictionary<string, RemotePlayer> remotes,
-    DpsSession.People people, DpsSession.BodyOf body, DpsWindow window, DpsProfiles profiles, Func<bool> noFollowHere, DpsFrame.Others others) {
+    DpsBender dpsBender, OpenMouths openMouths, DpsRecording dpsRecording, Shafts shafts, BreastShape breastShape, Pairs pairs,
+    DpsSession.BodyOf body, DpsWindow window, DpsProfiles profiles, DpsFrame.Others others) {
     internal sealed record Others(Action<DpsLinks> BeforeGpose, Phone Phone);
     private Settings config => settings.Yours();
 
@@ -879,9 +877,9 @@ internal sealed partial class DpsFrame(Scene scene, ActorSettings settings, DpsS
         // (a Lalafell: none of it at all - no spots, no markers, nobody's into theirs or theirs into anybody's)
         var small = SelfLalafell;
         if(small) dpsPick.Cancel();
-        var off = !config.DpsOn || noFollowHere() || Client.IsGPosing;
+        var off = !config.DpsOn || NoFollowHere || Client.IsGPosing;
         // (GPose: not over - left as it is for the pair, shown there on the actors (GposeScene.cs), and going on after)
-        if((!config.DpsOn || noFollowHere() || small) && dps.Count > 0) dps.Stop("stopped.");
+        if((!config.DpsOn || NoFollowHere || small) && dps.Count > 0) dps.Stop("stopped.");
         using var lent5 = Spare.Map(out Dictionary<int, nint> occupied);
         if(!off && !small) dps.Occupied(self.Address, mine, occupied);
         dps.Yours(self.Address, mine, now, off, occupied, active, analNow);
@@ -907,8 +905,8 @@ internal sealed partial class DpsFrame(Scene scene, ActorSettings settings, DpsS
     }
 
     private void DrawDpsPrompt(string uid, int dpsAskingHole, bool dpsAskingBottom) {
-        if(!remotes.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
-        var name = people.NameOf(remote.Owner);
+        if(!pairs.ByCode.TryGetValue(uid, out var remote) || remote.Owner == 0) return;
+        var name = pairs.NameOf(remote.Owner);
         if(PassedOut.Me || consents.DeclinesDps) { consents.DenyConsent(ConsentKind.Dps, uid); return; }
         string message;
         var spotName = DpsNames[Math.Clamp(dpsAskingHole, 0, DpsNames.Length - 1)];
@@ -922,7 +920,7 @@ internal sealed partial class DpsFrame(Scene scene, ActorSettings settings, DpsS
         else if(dpsAskingHole == 2 && body.OralLickOf(dpsAskingBottom ? Objects.LocalPlayer?.Address ?? 0 : remote.Owner))
             message = dpsAskingBottom ? "wants to go down on you." : "wants your mouth on their pussy.";
         // (a hand on a pussy: fingering - you, or them)
-        else if(DpsLink.Hand(dpsAskingHole) && body.FingeredInWords(dpsAskingBottom ? (SelfActor()?.Address ?? 0) : remote.Owner))
+        else if(DpsLink.Hand(dpsAskingHole) && body.Fingers.FingeredInWords(dpsAskingBottom ? (SelfActor()?.Address ?? 0) : remote.Owner))
             message = dpsAskingBottom ? $"wants to finger you with their {spotName}." : $"wants you to finger them with your {spotName}.";
         else message = dpsAskingBottom ? $"wants yours in their {spotName}." : $"wants to put theirs in your {spotName}.";
         var answer = consents.ConsentPrompt("dps", remote, name, message);

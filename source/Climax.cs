@@ -122,8 +122,9 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
     PenisModes penisModes, Cages cages, Shafts shafts, ShaftOpening opening, DpsSpeeds dpsSpeeds, DpsBender dpsBender, DpsSounds dpsSounds,
     Oral oral, OpenHoles openHoles, Bellies bellies, SkinNow skinNow, Shots shots, ShotHits shotHits, CumAim cumAim, CumGroup cumGroup,
     KeptFluid keptFluid, Flood flood, Drips drips, Jets jets, Strings strings, Tits tits, GrabbedBreasts grabbedBreasts, MilkKey milkKey, Climaxes.Others others) {
-    internal sealed record Others(Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint, int, bool> HandFingers,
-        CountStat Count, Action CountClimax, Action ClearCaptureTargets, Action<string, Vector3> CaptureThis, Func<string> GrabTitsState);
+    /// <summary>What a climax asks of others. (The functions: whose they are has the climaxes in turn.)</summary>
+    internal sealed record Others(Pairs Pairs, DpsFingers DpsFingers, StatCounts StatCounts, Action ClearCaptureTargets,
+        Action<string, Vector3> CaptureThis, Func<string> GrabTitsState);
 
     private double climaxAt = -100;
     private int climaxPulseNext;
@@ -203,7 +204,6 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         flood.ReceiveFloodSync(remote, d);
         drips.ReceiveHoleDrip(remote, d);
         jets.ReceiveFluidSync(remote, d);
-        GrabTits.ReceiveGrabTits(remote, d);
         MilkKey.ReceiveMilkKey(remote, d);
         CumAim.ReceiveCumAim(remote, d);
         CumGroup.Receive(remote, d);
@@ -258,7 +258,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         jets.FluidsOnClimax(0.3, fromHeartButton);   // (a pussy too: it squirts with it - milk if ticked)
         var caged = SelfActor() is { } caging && cages.CageSquirtMode(caging.Address) != 0;
         if(caged && !inside) jets.CageSquirtStart(0.3);   // (in a cage set to squirt: out of its hole instead of cum)
-        others.Count(ref config.StatCame);
+        others.StatCounts.Count(ref config.StatCame);
         climaxInside = inside;
         climaxStartCount++;
         climaxStartInside = inside;
@@ -297,7 +297,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
                 filledMe = true;
                 if(which is 0 or 1) { SetHoleFilled(which, true); drips.FillDripStart(me.Address, which); if(which == 1) bellies.BellyFillAdd(config); }   // (and it drips out a while)
             }
-            if(filledMe) others.Count(ref config.StatFilled);   // (a pair came in you - your stats)
+            if(filledMe) others.StatCounts.Count(ref config.StatFilled);   // (a pair came in you - your stats)
         }
         if(inside) drips.MarkGposeFilled(actor);   // (GPose: the actor it's in - full, to push out)
         if(inside) openHoles.CameIn(actor);   // (whoever's it's in: it stays open a while after - HoleOpen.cs)
@@ -417,7 +417,7 @@ internal sealed partial class Climaxes(Settings config, Scene scene, TestCopy co
         jets.ActorFluidsOnClimax(actor, fromHeartButton);   // (its liquids)
         var giving = false; var inside = false; var taking = false;
         foreach(var (from, on, which, _) in scene.Dps) {
-            if(OralLicked(from, on, which) || others.HandFingers(from, on, which)) { if(from == actor) taking = true; continue; }   // (licked, fingered)
+            if(OralLicked(from, on, which) || others.DpsFingers.HandFingers(from, on, which)) { if(from == actor) taking = true; continue; }   // (licked, fingered)
             var hole = !DpsLink.Hand(which) && which != DpsLink.Tits;
             if(from == actor) { giving = true; if(hole) inside = true; }
             else if(on == actor && hole) taking = true;

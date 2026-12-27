@@ -62,10 +62,8 @@ internal readonly record struct CarryPair(nint Carrier, nint Carried, int Kind, 
 // only pairs who said yes; NPCs: anyone with a person's body (on your screen only).
 internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent,
     CarryPoser poser, Carrying.CarryPeople people, Consents consents, Action Save) {
-    internal delegate string? CarryPairUid(string ident, out string why);
-    internal sealed record CarryPeople(Func<nint, RemotePlayer?> RemoteFor, Func<nint, string> IdentOf, Func<nint, string> NameOf, CarryPairUid PairUidHere,
-        Func<nint, nint> PairOfCopy, Func<nint, nint> RealOf, Func<nint, bool> IsNpcCopy, Func<nint, nint> LedKey,
-        Func<nint, bool> LocalOne, Func<nint, bool> IsPlayer, Func<bool> SelfRiding, Func<bool> NoFollowHere, Func<string?> Dragging);
+    internal sealed record CarryPeople(Pairs Pairs, PairRoster Roster, Func<nint, nint> RealOf, Func<nint, bool> IsNpcCopy, Func<nint, nint> LedKey,
+        Func<nint, bool> LocalOne, Func<bool> SelfRiding, Func<string?> Dragging);
 
     /// <summary>One you carry (or have asked to).</summary>
     internal sealed class CarryOne {
@@ -106,13 +104,13 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     /// <summary>The one of yours this character is (them, or their copy).</summary>
     private CarryOne? CarryOf(nint actor) {
         if(actor == 0 || carries.Count == 0) return null;
-        var real = people.PairOfCopy(actor) is var r and not 0 ? r : actor;
-        foreach(var c in carries) if(c.Target == actor || c.Target == real || (people.PairOfCopy(c.Target) is var other and not 0 && other == real)) return c;
+        var real = people.Pairs.PairOfCopy(actor) is var r and not 0 ? r : actor;
+        foreach(var c in carries) if(c.Target == actor || c.Target == real || (people.Pairs.PairOfCopy(c.Target) is var other and not 0 && other == real)) return c;
         return null;
     }
 
     internal bool ICarry(RemotePlayer remote) {
-        foreach(var c in carries) if(c.On && c.To.Length > 0 && people.RemoteFor(c.Target) == remote) return true;
+        foreach(var c in carries) if(c.On && c.To.Length > 0 && people.Pairs.For(c.Target) == remote) return true;
         return false;
     }
 
@@ -145,11 +143,11 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
     /// the list.</summary>
     internal void CarryCommand(int wantSlot = -1) {
         if(Objects.LocalPlayer is not { } self) return;
-        var who = Targets.Target is { } target && target.Address != self.Address ? (people.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address) : 0;
+        var who = Targets.Target is { } target && target.Address != self.Address ? (people.Pairs.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address) : 0;
         if(who != 0 && CarryOf(who) is { } held) { CarryStopOne(held, "put down."); return; }
         unsafe { if(who != 0 && (IsMinion(who) || Pose(who, out _) == null)) { Say("[Slappy & Grabby] only someone with a body like yours can be carried."); return; } }
-        var onCarrier = who != 0 && carriedByOwner != 0 && (who == carriedByOwner || people.RemoteFor(who) is { } aimed && aimed.Owner == carriedByOwner);
-        if(carriedByOwner != 0 && (onCarrier || (who == 0 && carries.Count == 0)) && people.RemoteFor(carriedByOwner) is { } by) {
+        var onCarrier = who != 0 && carriedByOwner != 0 && (who == carriedByOwner || people.Pairs.For(who) is { } aimed && aimed.Owner == carriedByOwner);
+        if(carriedByOwner != 0 && (onCarrier || (who == 0 && carries.Count == 0)) && people.Pairs.For(carriedByOwner) is { } by) {
             consents.EndCarryConsent(by.Uid, tail: false);
             Say("[Slappy & Grabby] you got down - they can't pick you up again for 20 seconds.");
             return;
@@ -163,7 +161,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         if(people.Dragging() is { } dragging) { Say($"[Slappy & Grabby] you're dragging {dragging} by the tail - let go of their tail first (/slappy tail on them)."); return; }
         if(carries.Count >= CarryMost) { Say($"[Slappy & Grabby] you carry {CarryMost} already - put someone down first (/slappy carries)."); return; }
         if(!config.Enabled) { Say("[Slappy & Grabby] the plugin is off."); return; }
-        if(people.NoFollowHere() || Client.IsGPosing) { Say("[Slappy & Grabby] no carrying in a duty, PvP or GPose."); return; }
+        if(NoFollowHere || Client.IsGPosing) { Say("[Slappy & Grabby] no carrying in a duty, PvP or GPose."); return; }
         if(people.SelfRiding()) { Say("[Slappy & Grabby] not from a mount."); return; }
         if(Root(self.Address, out var here, out _, out _) && Root(who, out var there, out _, out _) && Vector3.Distance(here, there) > CarryPickUpWithin) {
             Say("[Slappy & Grabby] too far away - stand right by them to pick them up.");
@@ -175,20 +173,20 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
             return;
         }
         // an NPC: just picked up (nobody to ask) - on your screen only, like one led by the hand
-        if(!people.IsPlayer(who)) {
+        if(!people.Pairs.IsPlayer(who)) {
             // (a minion drawn as a person: carried - Humanized.cs)
             if((IsCompanion(who) && !IsHumanizedPet(who)) || !CarryBodyOk(who)) { Say("[Slappy & Grabby] that one can't be carried (it needs a person's body)."); return; }
             var npc = CarryStart(who, string.Empty, wantSlot);
             Say($"[Slappy & Grabby] carrying {npc.Name}: {CarryData.Names[npc.Kind]}. /slappy cpose: another way. /slappy carry on them: put down.");
             return;
         }
-        if(people.IdentOf(who) is not { Length: > 0 } ident) { Say("[Slappy & Grabby] other players: only your pairs can be carried."); return; }
-        if(people.RemoteFor(who) is not { } remote) {
-            if(people.PairUidHere(ident, out var why) is not { } uid) { Say($"[Slappy & Grabby] can't carry {people.NameOf(who)}: {why}"); return; }
+        if(people.Pairs.IdentOf(who) is not { Length: > 0 } ident) { Say("[Slappy & Grabby] other players: only your pairs can be carried."); return; }
+        if(people.Pairs.For(who) is not { } remote) {
+            if(people.Roster.UidHere(ident, out var why) is not { } uid) { Say($"[Slappy & Grabby] can't carry {people.Pairs.NameOf(who)}: {why}"); return; }
             if(!remotes.ContainsKey(uid)) remotes[uid] = new RemotePlayer { Uid = uid };
             remote = remotes[uid];
         }
-        if(remote.Carry.Has(Presence.MyIdent())) { Say($"[Slappy & Grabby] {people.NameOf(who)} is asking to carry you - answer that first."); return; }
+        if(remote.Carry.Has(Presence.MyIdent())) { Say($"[Slappy & Grabby] {people.Pairs.NameOf(who)} is asking to carry you - answer that first."); return; }
         var asked = CarryStart(who, ident, wantSlot);
         Say($"[Slappy & Grabby] asked {asked.Name} - once they accept you carry them. /slappy carry on them again: never mind.");
     }
@@ -197,10 +195,10 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         var slot = 0;
         while(slot < CarryMost - 1 && carries.Any(c => c.Slot == slot)) slot++;
         if(wantSlot >= 0 && wantSlot < CarryMost && !carries.Any(c => c.Slot == wantSlot)) slot = wantSlot;   // (the place clicked in the list)
-        var one = new CarryOne { Target = who, To = ident, Name = people.NameOf(who), Slot = slot, BackAt = clock.Elapsed.TotalSeconds, Kind = CarryFirstKind[Math.Clamp(slot, 0, CarryFirstKind.Length - 1)] };
+        var one = new CarryOne { Target = who, To = ident, Name = people.Pairs.NameOf(who), Slot = slot, BackAt = clock.Elapsed.TotalSeconds, Kind = CarryFirstKind[Math.Clamp(slot, 0, CarryFirstKind.Length - 1)] };
         carries.Add(one);
         // (a hand of yours on them: let go - your arms are the carry's)
-        foreach(var h in holds.ActingNow.Hands) if(h is { Releasing: false } && (h.Actor == who || people.PairOfCopy(h.Actor) == who)) h.LetGo(HandRelease.OtherUse);
+        foreach(var h in holds.ActingNow.Hands) if(h is { Releasing: false } && (h.Actor == who || people.Pairs.PairOfCopy(h.Actor) == who)) h.LetGo(HandRelease.OtherUse);
         carryWindow.IsOpen = true;
         return one;
     }
@@ -521,7 +519,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
             one.On = false;
             // (a pair gone for a moment - their clothes put on anew by another sync plugin, a dropped connection: waited for, as a DPS does)
             if(one.To.Length > 0 && !Presence.Has(one.Target) && byIdent.TryGetValue(one.To, out var again) && again != 0) one.Target = again;
-            if(!Presence.Has(one.Target) || (one.To.Length > 0 && people.RemoteFor(one.Target) == null)) {
+            if(!Presence.Has(one.Target) || (one.To.Length > 0 && people.Pairs.For(one.Target) == null)) {
                 if(one.To.Length > 0 && one.GoneSince < 0) one.GoneSince = now;
                 if(one.To.Length == 0 || now - one.GoneSince > CarryGrace) CarryStopOne(one, "gone - not carried any more.");
                 continue;
@@ -537,7 +535,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                 } else one.FarSince = -1;
             }
             if(one.To.Length == 0) one.On = true;   // (an NPC, your test copy: nobody to ask)
-            else if(people.RemoteFor(one.Target) is { } theirs) {
+            else if(people.Pairs.For(one.Target) is { } theirs) {
                 if(theirs.Carry.Accepts.Contains(mine) && !theirs.Carry.TailOnly.Contains(mine)) {
                     if(!one.WasOn) Say($"[Slappy & Grabby] {one.Name} said yes - you carry them: {CarryData.Names[one.Kind]}. /slappy cpose (them targeted) or their name in /slappy carries: another way.");
                     one.WasOn = true;
@@ -547,7 +545,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                 else if(theirs.Carry.Denies.Contains(mine)) { CarryStopOne(one, "said no."); continue; }
             }
             var kindNow = one.Kind;
-            if(one.On && kindNow == CarryData.UpsideDown && people.RemoteFor(one.Target) is { } asked && asked.Carry.NotThatWay.Contains(mine)) {
+            if(one.On && kindNow == CarryData.UpsideDown && people.Pairs.For(one.Target) is { } asked && asked.Carry.NotThatWay.Contains(mine)) {
                 kindNow = 0;
                 if(!one.SaidNotSo) Say($"[Slappy & Grabby] asked {one.Name} about that way of carrying them - as a bride till they say yes.");
                 one.SaidNotSo = true;
@@ -584,12 +582,12 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
                         active.Add(new(remote.Owner, self, lewd ? 0 : kind, theirFit));
                         if(!side.Said) {
                             side.Said = true;
-                            Say($"[Slappy & Grabby] {people.NameOf(remote.Owner)} carries you. /slappy carry gets you down.");
+                            Say($"[Slappy & Grabby] {people.Pairs.NameOf(remote.Owner)} carries you. /slappy carry gets you down.");
                         }
                         continue;
                     }
                     if(!byIdent.TryGetValue(to, out var whom) || whom == 0) continue;
-                    if(people.RemoteFor(whom) is not { } other || other == remote || other.Owner == 0 || people.IdentOf(remote.Owner) is not { Length: > 0 } from || !other.Carry.Accepts.Contains(from) || other.Carry.TailOnly.Contains(from)) continue;
+                    if(people.Pairs.For(whom) is not { } other || other == remote || other.Owner == 0 || people.Pairs.IdentOf(remote.Owner) is not { Length: > 0 } from || !other.Carry.Accepts.Contains(from) || other.Carry.TailOnly.Contains(from)) continue;
                     active.Add(new(remote.Owner, other.Owner, kind == CarryData.UpsideDown && other.Carry.NotThatWay.Contains(from) ? 0 : kind, theirFit));
                 }
                 if(!withMe) side.Said = false;
@@ -713,7 +711,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         List<string>? yes = null, no = null, tailOnly = null, carryOnly = null;
         foreach(var remote in remotes.Values) {
             // (dragging you by the tail: the same yes / no - TailDrag.cs)
-            if(remote.Owner == 0 || !(remote.Carry.Has(mine) || (self != 0 && DragsMyTail(remote, self, false))) || people.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
+            if(remote.Owner == 0 || !(remote.Carry.Has(mine) || (self != 0 && DragsMyTail(remote, self, false))) || people.Pairs.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
             var carryYes = remote.Carry.Has(mine) && consents.CarryAccepted(remote.Uid) && CarryOf(remote.Owner) == null;
             var dragYes = self != 0 && DragsMyTail(remote, self, false) && consents.TailDragAccepted(remote.Uid);
             if(carryYes || dragYes) (yes ??= new()).Add(ident);
@@ -726,7 +724,7 @@ internal sealed class Carrying(Settings config, Scene scene, Holds holds, Dictio
         if(carryOnly != null) text.Append(",\"cyc\":[").Append(string.Join(',', carryOnly.Select(i => $"\"{i}\""))).Append(']');
         List<string>? notSo = null;
         foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && remote.Carry.Carries.Exists(c => c.To == mine && c.Kind == CarryData.UpsideDown) && !consents.LewdOk(remote.Uid) && people.IdentOf(remote.Owner) is { Length: > 0 } ident) (notSo ??= new()).Add(ident);
+            if(remote.Owner != 0 && remote.Carry.Carries.Exists(c => c.To == mine && c.Kind == CarryData.UpsideDown) && !consents.LewdOk(remote.Uid) && people.Pairs.IdentOf(remote.Owner) is { Length: > 0 } ident) (notSo ??= new()).Add(ident);
         if(notSo != null) text.Append(",\"cyb\":[").Append(string.Join(',', notSo.Select(i => $"\"{i}\""))).Append(']');
         if(no != null) text.Append(",\"cyn\":[").Append(string.Join(',', no.Select(i => $"\"{i}\""))).Append(']');
         return text.ToString();

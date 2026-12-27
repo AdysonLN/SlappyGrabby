@@ -14,18 +14,18 @@ namespace GrabbySlappy;
 internal sealed partial class Holds {
     /// <summary>What's kept for it already (a hand DPS's, begun before the mouse took hold of anything with it) is in its own hands from now on:
     /// the mouse's first grab put its own in place of those, and that hand was lost.</summary>
-    internal void ActorHandsTogether(nint who, Slots slots) {
+    internal void ActorHandsTogether(nint who, HandSlots slots) {
         if(!gposeHands.TryGetValue(who, out var kept) || kept == slots) return;
         for(var s = 0; s < 2; s++) if(slots[s] == null) slots.Take(s, kept[s]);
         gposeHands[who] = slots;
     }
 
-    internal void KeepActorHands(nint who, Slots slots) {
+    internal void KeepActorHands(nint who, HandSlots slots) {
         // (its hands: kept with the other kept grabs - seen by everything that looks at whose hand is where, and posed)
         if(slots[0] != null || slots[1] != null) gposeHands[who] = slots;
     }
 
-    internal void DropActorHands(Slots slots) {
+    internal void DropActorHands(HandSlots slots) {
         for(var s = 0; s < 2; s++) if(slots[s] is { Releasing: false } hold && !DpsHolds(hold)) hold.LetGo(HandRelease.ActorChanged);
     }
 }
@@ -47,7 +47,7 @@ internal sealed class ActorOne {
     // (Actor Hands: the mouse's grabs, slaps and kisses are this one's - its own hands, its own kiss; none of it is
     // yours, none of it is sent)
     public bool HandsOn;
-    public readonly Holds.Slots Hands = new();
+    public readonly HandSlots Hands = new();
     internal Lips Lips { get; } = new();
     public float Lift;                    // (a clone of you: drawn this much above where it stands - as your heels had you when it was made, m)
     public int AnimHold;                  // (frames left out of it: started over once they're up)

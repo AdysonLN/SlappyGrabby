@@ -29,7 +29,7 @@ internal static partial class SignTables {
     }
 }
 
-internal sealed class SignSelection(Settings config, Func<bool> IsDev) {
+internal sealed class SignSelection(Settings config, DevKey devKey) {
     private volatile SignChoice characterSign = new();
     private int mySign;                                    // (0: none; 1..8 - SignKeys[n - 1])
 
@@ -39,7 +39,7 @@ internal sealed class SignSelection(Settings config, Func<bool> IsDev) {
     internal int PhoneSign => mySign;
     internal void LowerPhoneSign() => mySign = 0;
 
-    internal bool SignKnown(Gesture kind) => !DevOnlySign(kind) || IsDev();
+    internal bool SignKnown(Gesture kind) => !DevOnlySign(kind) || devKey.IsDev();
     /// <summary>One the lists offer: the 18+ ones only with 18+ options shown. (A command makes one either way)</summary>
     internal bool SignShown(Gesture kind) => SignKnown(kind) && (!SuggestiveSign(kind) || AdultOptions.AdultShown(config));
     internal static bool SignAllowed(nint actor, Gesture kind) {
@@ -50,7 +50,7 @@ internal sealed class SignSelection(Settings config, Func<bool> IsDev) {
     }
 
     /// <summary>A sign you can make: the heart's only for the dev for now (it's being remade).</summary>
-    internal bool SignOffered(int sign) => sign != 1 || IsDev();
+    internal bool SignOffered(int sign) => sign != 1 || devKey.IsDev();
 }
 
 internal sealed class SignArm(int side, SignChoice choice) {
@@ -220,7 +220,7 @@ internal sealed partial class Signs {
 
     /// <summary>A hand of theirs, by side, that's making a sign or holds on to something.</summary>
     internal bool[] HandsBusy(nint actor) {
-        var held = (SelfActor()?.Address ?? 0) == actor ? holds.ActingNow.Hands : RemoteFor(actor)?.Hands;
+        var held = (SelfActor()?.Address ?? 0) == actor ? holds.ActingNow.Hands : pairs.For(actor)?.Hands;
         return [HasSignArm(actor, 0) || held?[0] != null, HasSignArm(actor, 1) || held?[1] != null];
     }
 
@@ -238,13 +238,13 @@ internal sealed partial class Signs {
     private void ApplyCharacterSigns(List<nint> recorded, float dt) {
         var self = SelfActor()?.Address ?? 0;
         var local = pairEmotes.CurrentDuo;
-        var selected = phone.Up() ? phoneFaces.Sign : selection.Mine;
-        bool HoldingPhone(nint who, RemotePlayer? remote) => who == self ? phone.Up() : remote?.Phone.PhoneUp == true;
+        var selected = phone.IsOut ? phoneFaces.Sign : selection.Mine;
+        bool HoldingPhone(nint who, RemotePlayer? remote) => who == self ? phone.IsOut : remote?.Phone.PhoneUp == true;
         bool Busy(nint who, int side, RemotePlayer? remote) =>
             (who == self ? fight.Active || holds.ActingNow.Hands[side] != null :
                 remote?.Fight.In == true || remote?.Hands[side] != null)
             || (who != self && remote == null && holds.Others.TryGetValue(who, out var held) && held[side] != null)
-            || (HoldingPhone(who, remote) ? side == phone.SideOf(who) : phone.Lowering(who)) || signWeight.ContainsKey(who)
+            || (HoldingPhone(who, remote) ? side == phone.SideOf(who) : phoneBodies.InPhonePose(who)) || signWeight.ContainsKey(who)
             || leading(who, side)
             || scene.InCarryPose(who) || BalloonDangles(who);
         void Want(nint who, SignChoice? choice, RemotePlayer? remote, ActorOne? actor = null) {
@@ -263,7 +263,7 @@ internal sealed partial class Signs {
         }
         pairEmotes.BuildDuos(self, local, recorded, Busy);
         SignChoice? Request(nint who, RemotePlayer? other) {
-            var sign = who == self ? selected : phoneCrowd.PoseOf(who) is { } given && !phone.CrowdBusy(who) ? given : other?.Signs.RaisedSign;
+            var sign = who == self ? selected : phoneCrowd.PoseOf(who) is { } given && !phoneBodies.CrowdBusy(who) ? given : other?.Signs.RaisedSign;
             if(HoldingPhone(who, other))
                 return sign != null && PhoneGesture(sign.Kind) && sign.ActiveSides == (1 << SignSideOf(who)) ? sign : null;
             return pairEmotes.SignOf(who) ?? sign;
@@ -272,8 +272,8 @@ internal sealed partial class Signs {
             Want(self, Request(self,null), null);
             if(local?.Preview is { Actor: var actor } && pairEmotes.SignOf(actor.Address) is { } pose)
                 Want(actor.Address, pose, null, actor);
-            foreach(var r in remotes.Values) Want(r.Owner, Request(r.Owner,r), r);
-            foreach(var one in phoneCrowd.Looking) if(one.Sign.Kind != Gesture.None) { var pair = RemoteFor(one.Who); Want(one.Who, Request(one.Who, pair), pair); }
+            foreach(var r in pairs.All) Want(r.Owner, Request(r.Owner,r), r);
+            foreach(var one in phoneCrowd.Looking) if(one.Sign.Kind != Gesture.None) { var pair = pairs.For(one.Who); Want(one.Who, Request(one.Who, pair), pair); }
         }
         if(signArms.Count == 0) return;
         signArmKeys.Clear();
@@ -281,7 +281,7 @@ internal sealed partial class Signs {
         foreach(var key in signArmKeys) {
             var (who, side) = key;
             var mine = who == self;
-            var remote = mine ? null : RemoteFor(who);
+            var remote = mine ? null : pairs.For(who);
             if(!ObjectAlive(who)) { signArms.Remove(key); continue; }
             var arm = signArms[key];
             // An actor slot can be reused while its previous gesture is fading out.
@@ -306,7 +306,7 @@ internal sealed partial class Signs {
 }
 
 internal sealed class SignsWindow(Signs signs, SignSelection selection, PairEmotes pairEmotes, Settings mainConfig, Func<float, bool> emoteSwitch,
-    Func<bool> IsDev, Action Save, QuickBar quickBar, SignEdits edits) : CharacterListWindow("Signs###GrabbySlappySigns") {
+    DevKey devKey, Action Save, QuickBar quickBar, SignEdits edits) : CharacterListWindow("Signs###GrabbySlappySigns") {
     private bool pairs;
     private string gestureSearch = string.Empty, pairSearch = string.Empty;
 
@@ -416,7 +416,7 @@ internal sealed class SignsWindow(Signs signs, SignSelection selection, PairEmot
         var listTop = ImGui.GetCursorPosY();
         if(ImGui.BeginChild(pairs ? "##pairlist" : "##signlist", new Vector2(wide, ListHeight()), false)) {
             if(filtered) ImGui.SetScrollY(0);
-            if(pairs) pairEmotes.DrawDuoMenu(size, query, emoteSwitch, IsDev());
+            if(pairs) pairEmotes.DrawDuoMenu(size, query, emoteSwitch, devKey.IsDev());
             else {
                 Group("One hand", FontAwesomeIcon.HandPointer, Gesture.Wave, Gesture.MiddleFinger);
                 Group("Two hands", FontAwesomeIcon.Hands, Gesture.Heart, Gesture.Prayer);

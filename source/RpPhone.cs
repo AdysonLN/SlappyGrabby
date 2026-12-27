@@ -42,7 +42,7 @@ internal sealed partial class PropDoings {
 
     /// <summary>The phone into the other hand; a prop there into the one the phone was in.</summary>
     internal void SwapPhoneHand() {
-        var was = others.PhoneSide();
+        var was = others.Phone.HandSide;
         config.PhoneRightHand = !config.PhoneRightHand;
         Save();
         if(SelfActor() is { } me) RpOutOfPhonesWay(me.Address, was);

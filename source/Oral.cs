@@ -22,7 +22,7 @@ internal readonly record struct OralTrace(nint From, nint On, int Frame, float W
 // frame. On every screen, for everyone's mouth: the speeds and depths are synced - where each one is in its bob or lick isn't (each screen runs its own).
 internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kissing, Crouching crouching, Leaning leaning,
     HoleSpots holeSpots, OpenMouths openMouths, OpenHoles openHoles, Perf perf, Vector3 rubbingTip, float fingerShapeUnit,
-    Func<nint, RemotePlayer?> remoteFor, Func<Settings, OralSet> oralMine, Func<nint, bool> shaftComingInside) {
+    Pairs pairs, Func<Settings, OralSet> oralMine, Func<nint, bool> shaftComingInside) {
     // These ask the mouth about its legs, its partner or its settings in turn.
     internal readonly record struct Posing(OralPace? Sequence, Stances Stances, DpsBender Bender, MouthSounds Sounds);
 
@@ -57,7 +57,7 @@ internal sealed class Oral(Scene scene, ActorSettings actorSettings, Kissing kis
     private float LickGapOf(nint actor, bool rim) {
         if(!actorSettings.Mine(actor)) {
             if(actorSettings.StyleOf(actor)?.Mouth.LickGap is { } theirs) return rim ? theirs.Rim : theirs.Pussy;
-            if(actorSettings.SentNone(actor) || remoteFor(actor) != null) return 0f;
+            if(actorSettings.SentNone(actor) || pairs.For(actor) != null) return 0f;
         }
         var set = actorSettings.Of(actor);
         var gap = rim ? set.OralRimGap : set.OralLickGap;

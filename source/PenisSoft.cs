@@ -32,7 +32,7 @@ internal sealed partial class Holds {
             touches[hold.Actor] = (touches.TryGetValue(hold.Actor, out var t) ? t : 0f) + gain;
         }
         foreach(var h in ActingNow.Hands) Hand(h);
-        foreach(var remote in pairs) foreach(var h in remote.Hands) Hand(h);
+        foreach(var remote in pairs.All) foreach(var h in remote.Hands) Hand(h);
         foreach(var set in Others.Values) foreach(var h in set) Hand(h);
         if(softHands.Count > 16) foreach(var old in softHands.Keys) if(old.Releasing) softHands.Remove(old);
         if(softHands.Count > 48) softHands.Clear();
@@ -61,7 +61,7 @@ internal sealed partial class Holds {
             if(kind is ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Balls or ZoneKind.Penis && whose != 0 && whose != hold.Actor) Arouse(whose, ArouseTouching);
         }
         foreach(var h in ActingNow.Hands) Breast(h, me);
-        foreach(var remote in pairs) foreach(var h in remote.Hands) Breast(h, remote.Owner);
+        foreach(var remote in pairs.All) foreach(var h in remote.Hands) Breast(h, remote.Owner);
         foreach(var (holder, set) in Others) foreach(var h in set) Breast(h, holder);
     }
 
@@ -69,7 +69,7 @@ internal sealed partial class Holds {
     internal bool PatTapped(nint actor) {
         if(actor == 0) return false;
         foreach(var h in ActingNow.Hands) if(h is { Pat: true, Releasing: false } && h.Actor == actor) return true;
-        foreach(var remote in pairs) foreach(var h in remote.Hands) if(h is { Pat: true, Releasing: false } && h.Actor == actor) return true;
+        foreach(var remote in pairs.All) foreach(var h in remote.Hands) if(h is { Pat: true, Releasing: false } && h.Actor == actor) return true;
         foreach(var set in Others.Values) foreach(var h in set) if(h is { Pat: true, Releasing: false } && h.Actor == actor) return true;
         return false;
     }
@@ -87,7 +87,7 @@ internal sealed partial class Holds {
             hold.Grip.HasChain = true;
         }
         foreach(var h in ActingNow.Hands) Fit(h);
-        foreach(var remote in pairs) foreach(var h in remote.Hands) Fit(h);
+        foreach(var remote in pairs.All) foreach(var h in remote.Hands) Fit(h);
         foreach(var set in Others.Values) foreach(var h in set) Fit(h);
     }
 }
@@ -99,9 +99,9 @@ internal sealed partial class Holds {
 // out here and sent (how soft it is now): the others show yours as you have it. Someone without the plugin: worked out
 // here from what's seen.
 internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSettings, Scene scene, Holds holds, PenisModes penisModes,
-    TestToy testToy, OpenHoles openHoles, Voices voices, ShaftWear wear, Perf perf, Dictionary<string, RemotePlayer>.ValueCollection pairs,
+    TestToy testToy, OpenHoles openHoles, Voices voices, ShaftWear wear, Perf perf, Pairs pairs,
     Shafts.Others others) {
-    internal sealed record Others(Func<nint, RemotePlayer?> RemoteFor, Func<nint, nint, int, bool> OralLicked, PatHands.BodyFrame BodyFrameNow,
+    internal sealed record Others(Func<nint, nint, int, bool> OralLicked, PatHands.BodyFrame BodyFrameNow,
         Func<bool> GposePuppetOn, Func<bool> SpacingAllowed, Func<ToyRemote.Reading> ReadRuns);
 
     private const float SoftenFor = 25f;         // (s: soft after coming, over this long)
@@ -216,7 +216,7 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
             if(softStates.Count > 96) {
                 var keep = SelfActor()?.Address ?? 0;
                 foreach(var key in softStates.Keys.ToList())
-                    if(key != keep && key != actor && others.RemoteFor(key) == null) softStates.Remove(key);
+                    if(key != keep && key != actor && pairs.For(key) == null) softStates.Remove(key);
             }
             // (first seen: soft - firms up once touched)
             softStates[actor] = s = new SoftState { TouchedAt = now };
@@ -244,7 +244,7 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
             if(!ObjectAlive(actor) || DrawnLalafell(actor)) { (gone ??= new()).Add(actor); continue; }
             // (GPose: an actor's only while it has it on - its own, or yours on your own character there)
             // (...and an actor of your own, out of it: the same)
-            if((Client.IsGPosing || scene.IsActor(actor)) && actor != me && others.RemoteFor(actor) == null && !actorSettings.GposePenisOn(actor) && !ActorPermaSoft(actor)) { (gone ??= new()).Add(actor); continue; }
+            if((Client.IsGPosing || scene.IsActor(actor)) && actor != me && pairs.For(actor) == null && !actorSettings.GposePenisOn(actor) && !ActorPermaSoft(actor)) { (gone ??= new()).Add(actor); continue; }
             SoftFirm(actor, s, me, now, dt, touches, aroused);
             // (far off, off the screen - or no penis on them at all: nothing to pose)
             if(FarFromCamera(actor) || penisModes.PenisModeOf(actor) == PenisNone) { s.HipsOn = false; continue; }
@@ -311,7 +311,7 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
         }
         // (yours and your pairs': always kept track of - the rest once touched or come)
         if(me != 0) SoftStateOf(me, now).Held = penisHeldSoft;
-        foreach(var remote in pairs) if(remote.Owner != 0 && remote.Owner != me) SoftStateOf(remote.Owner, now);
+        foreach(var remote in pairs.All) if(remote.Owner != 0 && remote.Owner != me) SoftStateOf(remote.Owner, now);
         // (nobody else's touched outside GPose - a pair's is as they have it set up, sent; in GPose, the actors you pose:
         // as you've set them)
         if(Client.IsGPosing) { foreach(var near in softNearby) if(softStates.Count < 24 && near != me && actorSettings.GposePenisOn(near)) SoftStateOf(near, now); }
@@ -405,7 +405,7 @@ internal sealed partial class Shafts(Settings mainConfig, ActorSettings actorSet
         if(ownActor && !s.Seen) s.Soft = want;
         if(actor == me) penisSoftSent = want;
         // (a pair's own, sent: shown as they have it)
-        else if(others.RemoteFor(actor) is { Soft.PenisSoftNow: { } theirs }) {
+        else if(pairs.For(actor) is { Soft.PenisSoftNow: { } theirs }) {
             want = theirs;
             if(!s.Seen) s.Soft = theirs;   // (first seen - a new zone: as they have it, not easing over from hard)
         }

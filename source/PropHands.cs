@@ -100,11 +100,6 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
             ShoulderWorld, FrameWorld, WristWorld, FingersWorld, PalmWorld, NaturalFingers, NaturalPalm, Form, Type);
     }
 
-    /// <summary>The arm as it was when asked for. The hand's form is kept until there's a new one.</summary>
-    internal readonly record struct RpArmView(float Weight, float Length, float HandLength, float WorldScale, Vector3 Shoulder, Quaternion Heading,
-        Vector3 MidShoulder, ArmJoints Joints, Vector3 GizmoAt, Vector3 ShoulderWorld, Quaternion FrameWorld, Vector3 WristWorld, Vector3 FingersWorld,
-        Vector3 PalmWorld, Vector3 NaturalFingers, Vector3 NaturalPalm, RpHandForm? Form, string Type);
-
     private readonly Dictionary<(nint Who, int Side), RpArm> rpArms = new();
 
     internal RpArmView? RpArmOf(nint who, int side) => rpArms.TryGetValue((who, side), out var arm) ? arm.View : null;
@@ -922,13 +917,6 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         }
         placedHands.NotePlaced(who, body, pose, top, touched, false);
         return true;
-    }
-
-    /// <summary>A frame from the fingers' way and the palm's.</summary>
-    internal static Quaternion RpFrame(Vector3 fingers, Vector3 palm) {
-        var y = SafeNormal(palm, Vector3.UnitY);
-        var z = SafeNormal(fingers - y * Vector3.Dot(fingers, y), SafeNormal(Vector3.Cross(y, Vector3.UnitX), Vector3.UnitZ));
-        return Basis(Vector3.Cross(y, z), y, z);
     }
 
     /// <summary>(After the frame's bones are all done, Customize+ and all) each hand holding one as it's drawn: how far from where

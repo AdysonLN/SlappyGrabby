@@ -64,7 +64,7 @@ internal sealed partial class Climaxes {
     /// <summary>The climax on one body, <paramref name="t"/> seconds into it - yours (<paramref name="mine"/>), or
     /// someone's shown here (a pair's, your copy's: SoloClimax.cs). Their hands' holds: left to those - but one fingering
     /// its own body goes with the hips, so the fingers stay where they are in it.</summary>
-    private unsafe void ReceiverBody(nint me, Holds.Slots? handSet, double t, bool mine) {
+    private unsafe void ReceiverBody(nint me, HandSlots? handSet, double t, bool mine) {
         var pose = Pose(me, out _);
         if(pose == null || pose->ModelInSync == 0) return;
         var body = HandBody(me);
@@ -156,7 +156,7 @@ internal sealed partial class Climaxes {
 
     /// <summary>The hands fingering their own body (pussy, butthole): where each is against the hips now - before the
     /// body's moved.</summary>
-    private unsafe void HipsFollowers(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, Holds.Slots? handSet, List<(int Side, Vector3 Local, Quaternion Rel)> follow) {
+    private unsafe void HipsFollowers(nint actor, Body body, FFXIVClientStructs.Havok.Animation.Rig.hkaPose* pose, HandSlots? handSet, List<(int Side, Vector3 Local, Quaternion Rel)> follow) {
         if(handSet == null || !Read(pose, BoneIndex(body, pose, "j_kosi"), out var hipsAt, out var hipsTurn)) return;
         var back = Quaternion.Inverse(hipsTurn);
         foreach(var (_, _, end, side) in ReceiverLimbs) {

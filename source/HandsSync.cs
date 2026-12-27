@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 
 /// <summary>What hands hold, as pairs tell each other: yours in your state, theirs out of it (RemoteHands puts them there).</summary>
 internal sealed class HandsSync(Settings config, Holds holds, TestToy testToy, LooseChains looseChains, Pairs pairs, Following following) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>What your hands hold (empty: nothing).</summary>
     internal void State(StringBuilder text) {

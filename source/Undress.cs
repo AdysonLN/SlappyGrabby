@@ -18,7 +18,7 @@ public sealed class UndressPiece {
 //     own character - so it's their Glamourer, their choice, and whoever syncs with them sees it as they do.
 //   - anyone else (NPCs, players who aren't pairs): nothing.
 // What was worn is remembered the first time, and "/slappy redress" puts it all back.
-internal sealed class Undressing(Settings config, SkinNow skinNow, CountStat Count, Func<bool> PutPartsBack) {
+internal sealed class Undressing(Settings config, SkinNow skinNow, StatCounts statCounts, Func<bool> PutPartsBack) {
     // (Glamourer's slots: head 3, body 4, hands 5, legs 7, feet 8)
     private static readonly (int Slot, string Name)[] UndressSlots = { (3, "headwear"), (4, "top"), (5, "gloves"), (7, "legwear"), (8, "shoes") };
     internal static string UndressName(int slot) { foreach(var s in UndressSlots) if(s.Slot == slot) return s.Name; return "clothes"; }
@@ -151,7 +151,7 @@ internal sealed class Undressing(Settings config, SkinNow skinNow, CountStat Cou
             }
             if(!any) { Say($"[Slappy & Grabby] nothing is set to come off with your {UndressName(slot)} (the cog's Undress tab)."); return; }
             if(result == 0) {
-                Count(ref config.StatUndressed);
+                statCounts.Count(ref config.StatUndressed);
                 if(toUnderwear) underwearOn.Add(slot); else underwearOn.Remove(slot);
                 Say(toUnderwear ? $"[Slappy & Grabby] your {UndressName(slot)} came off down to your underwear ({by}) - /slappy redress puts everything back."
                     : $"[Slappy & Grabby] your {UndressName(slot)} came off ({by}) - /slappy redress puts everything back.");
@@ -244,7 +244,7 @@ internal sealed partial class Holds {
 }
 
 internal sealed class UndressControls(Settings config, Keys keys, Holds holds, Undressing undressing, Consents consents,
-    Consents.Participants people, Dictionary<string, RemotePlayer> remotes, Func<bool> inPvPMatch, PartialUndressing parts) {
+    Consents.Participants people, Dictionary<string, RemotePlayer> remotes, PartialUndressing parts) {
     private const int UndressRedress = 99;    // (sent in the slot's place: not a piece off - everything back on)
     private int undressCount;                 // (sent: a new one is a new ask)
     private string undressTo = string.Empty;  // whose (their character's hash)
@@ -252,18 +252,18 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
 
     /// <summary>Every frame: the undress key.</summary>
     internal void UpdateUndressKey() {
-        if(!keys.Pressed(KeyList.Undress) || !config.Enabled || inPvPMatch() || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
+        if(!keys.Pressed(KeyList.Undress) || !config.Enabled || InPvPMatch || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]) return;
         if(Objects.LocalPlayer is not { } self) return;
         var last = holds.LastPlaced();
         if(last == null) { Say("[Slappy & Grabby] put a hand where the clothes should come off first."); return; }
-        var who = people.PairOfCopy(last.Actor) is var real and not 0 ? real : last.Actor;
+        var who = people.Pairs.PairOfCopy(last.Actor) is var real and not 0 ? real : last.Actor;
         if(!undressing.UndressSlotOf(last, out var slot)) return;
         if(who == self.Address) {
             if(parts.Looking) { Say("[Slappy & Grabby] still finding the piece under your hand - a moment."); return; }
             if(!parts.Start(slot, last)) undressing.TakeOff(slot, "you");   // (look up the piece under the hand first - PartialUndress.cs)
             return;
         }
-        if(people.RemoteFor(who) is not { } pair || people.IdentOf(who) is not { Length: > 0 } ident) {
+        if(people.Pairs.For(who) is not { } pair || people.Pairs.IdentOf(who) is not { Length: > 0 } ident) {
             Say("[Slappy & Grabby] only yourself and your pairs can be undressed.");
             return;
         }
@@ -272,7 +272,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
         undressTo = ident;
         undressSlot = slot;
         undressAskedAt = DateTime.UtcNow;
-        Say($"[Slappy & Grabby] asked {people.NameOf(who)} to take off their {UndressName(slot)}.");
+        Say($"[Slappy & Grabby] asked {people.Pairs.NameOf(who)} to take off their {UndressName(slot)}.");
         Log.Information($"[undress] asked {APair(pair.Uid)}: {new OurText(UndressName(slot))}");
     }
 
@@ -281,9 +281,9 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
     internal void RedressTargetCommand() {
         if(Objects.LocalPlayer is not { } self) return;
         if(Targets.Target is not { } target) { Say("[Slappy & Grabby] target the pair to dress again first."); return; }
-        var who = people.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
+        var who = people.Pairs.PairOfCopy(target.Address) is var real and not 0 ? real : target.Address;
         if(who == self.Address) { undressing.RedressCommand(); return; }
-        if(people.RemoteFor(who) is not { } pair || people.IdentOf(who) is not { Length: > 0 } ident) {
+        if(people.Pairs.For(who) is not { } pair || people.Pairs.IdentOf(who) is not { Length: > 0 } ident) {
             Say("[Slappy & Grabby] only yourself and your pairs can be dressed again.");
             return;
         }
@@ -291,7 +291,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
         undressTo = ident;
         undressSlot = UndressRedress;
         undressAskedAt = DateTime.UtcNow;
-        Say($"[Slappy & Grabby] asked {people.NameOf(who)} to get dressed again.");
+        Say($"[Slappy & Grabby] asked {people.Pairs.NameOf(who)} to get dressed again.");
         Log.Information($"[undress] asked {APair(pair.Uid)}: redress");
     }
 
@@ -312,8 +312,8 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
             var me = Presence.MyIdent();
             foreach(var one in no.EnumerateArray()) said |= me.Length > 0 && one.ValueKind == JsonValueKind.String && one.GetString() == me;
         }
-        if(said && !remote.Undress.UndressSaidNo && remote.Owner != 0 && undressTo == people.IdentOf(remote.Owner) && (DateTime.UtcNow - undressAskedAt).TotalSeconds < 45)
-            Say($"[Slappy & Grabby] {people.NameOf(remote.Owner)} said no{(undressSlot == UndressRedress ? "." : $" to taking off their {UndressName(undressSlot)}.")}");
+        if(said && !remote.Undress.UndressSaidNo && remote.Owner != 0 && undressTo == people.Pairs.IdentOf(remote.Owner) && (DateTime.UtcNow - undressAskedAt).TotalSeconds < 45)
+            Say($"[Slappy & Grabby] {people.Pairs.NameOf(remote.Owner)} said no{(undressSlot == UndressRedress ? "." : $" to taking off their {UndressName(undressSlot)}.")}");
         remote.Undress.UndressSaidNo = said;
         var count = 0;
         var to = string.Empty;
@@ -328,7 +328,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
         if(!isNew || !(UndressSlotKnown(slot) || slot == UndressRedress) || to.Length == 0 || to != Presence.MyIdent()) return;
         undressing.ForgetOthersClothes();
         if(slot == UndressRedress && !undressing.HasOutfit && !parts.AnyOff) return;   // (nothing was taken off)
-        if(!config.Enabled || SelfLalafell || inPvPMatch()) return;
+        if(!config.Enabled || SelfLalafell || InPvPMatch) return;
         if((DateTime.UtcNow - remote.Undress.UndressAskedAt).TotalSeconds < 1) return;   // (not a stream of them)
         remote.Undress.UndressAskedAt = DateTime.UtcNow;
         remote.Undress.UndressWanted = slot;
@@ -359,7 +359,7 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
                 remote.Undress.UndressWanted = 0;
                 consents.StopUndressAsk(remote.Uid);
                 if(slot == UndressRedress) undressing.RedressCommand();
-                else if(!parts.TakeOff(remote, people.NameOf(remote.Owner))) undressing.TakeOff(slot, people.NameOf(remote.Owner));
+                else if(!parts.TakeOff(remote, people.Pairs.NameOf(remote.Owner))) undressing.TakeOff(slot, people.Pairs.NameOf(remote.Owner));
                 continue;
             }
             consents.AskUndress(remote.Uid, remote.Undress.UndressWanted);
@@ -369,11 +369,11 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
 
     private void DrawUndressPrompt((string Uid, int Slot) asking) {
         if(!remotes.TryGetValue(asking.Uid, out var remote) || remote.Owner == 0) return;
-        var name = people.NameOf(remote.Owner);
+        var name = people.Pairs.NameOf(remote.Owner);
         if(PassedOut.Me || consents.DeclinesUndress) {
             consents.DenyConsent(ConsentKind.Undress, asking.Uid);
             remote.Undress.UndressWanted = 0;
-            if(LoggingOn) Log.Information($"[undress] {people.Who(remote)}: denied (auto)");
+            if(LoggingOn) Log.Information($"[undress] {people.Names.Who(remote)}: denied (auto)");
             consents.StopUndressAsk(asking.Uid);
             return;
         }
@@ -385,9 +385,9 @@ internal sealed class UndressControls(Settings config, Keys keys, Holds holds, U
         consents.RecordConsent(ConsentKind.Undress, answer, asking.Uid, name);
         if(answer == ConsentChoice.Deny) {
             remote.Undress.UndressWanted = 0;
-            Log.Information($"[undress] {people.Who(remote)}: denied");
-        } else if(answer == ConsentChoice.Always) Log.Information($"[undress] {people.Who(remote)}: accepted always");
-        else Log.Information($"[undress] {people.Who(remote)}: accepted once");
+            Log.Information($"[undress] {people.Names.Who(remote)}: denied");
+        } else if(answer == ConsentChoice.Always) Log.Information($"[undress] {people.Names.Who(remote)}: accepted always");
+        else Log.Information($"[undress] {people.Names.Who(remote)}: accepted once");
         consents.StopUndressAsk(asking.Uid);
     }
 }

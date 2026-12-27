@@ -118,7 +118,7 @@ internal sealed class Props(PropPack pack, Settings config, Props.Others others)
             if(mine && item.P.Rig.Kind == "drink") scene.SetPose(who, item.P.Id, config.RpPoses?.GetValueOrDefault(type) ?? 0);
             if(mine && item.P.Rig.Kind == "smoke") scene.SetPose(who, item.P.Id, config.RpPoses != null && config.RpPoses.TryGetValue(type, out var posed) ? posed : RpPoseFirst);
             if(mine) scene.SetLips(who, item.P.Id, item.P.Rig.Kind == "sweet" ? config.RpLollyAt : config.RpLipAt);
-            if(mine && !config.RpIce || PropDoings.RpFluffy(item.P)) item.P.IceOn = false;   // (marshmallows: only when they're asked for)
+            if(mine && !config.RpIce || GlassTops.Fluffy(item.P.Rig)) item.P.IceOn = false;   // (marshmallows: only when they're asked for)
             // (an empty one: nothing in it, nothing on it)
             if(fill <= 0 && PropScene.Open(item.P.Rig)) { item.P.IceOn = false; scene.Dress(item.P.Id, Top.None, item.P.Dress); }
             if(mine) (item.Key, item.Host) = (PropKeys.RpNewKey(), others.Host);

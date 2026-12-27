@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace GrabbySlappy;
 
 /// <summary>Which spots and links a pair sees, including what was refused and what's still being asked.</summary>
-internal sealed class DpsSync(Dictionary<string, RemotePlayer> remotes, Consents consents, Func<nint, string> identOf, DpsSession dps) {
+internal sealed class DpsSync(Pairs pairs, Consents consents, DpsSession dps) {
     internal void State(StringBuilder text, Settings config) {
         if(config.DpsOn && !SelfLalafell && config.DpsHoles is { Length: 3 } holes && Array.Exists(holes, static h => h is { Set: true })) {
             text.Append(",\"dph\":[");
@@ -60,25 +60,25 @@ internal sealed class DpsSync(Dictionary<string, RemotePlayer> remotes, Consents
         }
         // (whom you've just said no to - or turned away: their game ends the ask)
         var no = new StateList(text, "dpn");
-        foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && DpsAsksMe(remote, me) && (consents.DpsToldNo(remote.Uid) || AllAway(remote)) && identOf(remote.Owner) is { Length: > 0 } ident)
+        foreach(var remote in pairs.All)
+            if(remote.Owner != 0 && DpsAsksMe(remote, me) && (consents.DpsToldNo(remote.Uid) || AllAway(remote)) && pairs.IdentOf(remote.Owner) is { Length: > 0 } ident)
                 no.Name(ident);
         no.End();
         // (whom you've said yes to, of those asking now)
         var yes = new StateList(text, "dpk");
-        foreach(var remote in remotes.Values)
-            if(remote.Owner != 0 && DpsAsksMe(remote, me, true) && !AllAway(remote) && identOf(remote.Owner) is { Length: > 0 } ident) yes.Name(ident);
+        foreach(var remote in pairs.All)
+            if(remote.Owner != 0 && DpsAsksMe(remote, me, true) && !AllAway(remote) && pairs.IdentOf(remote.Owner) is { Length: > 0 } ident) yes.Name(ident);
         yes.End();
         // (...and what of theirs you're still being asked about)
         var waits = new StateList(text, "dpw");
-        foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || !DpsAsksMe(remote, me, true) || AllAway(remote) || identOf(remote.Owner) is not { Length: > 0 } ident) continue;
+        foreach(var remote in pairs.All) {
+            if(remote.Owner == 0 || !DpsAsksMe(remote, me, true) || AllAway(remote) || pairs.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
             foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && !consents.DpsAcceptedFor(remote, hole, bottom)) Spot(waits.Next(), ident, hole, bottom);
         }
         waits.End();
         var away = new StateList(text, "dpt");
-        foreach(var remote in remotes.Values) {
-            if(remote.Owner == 0 || !DpsAsksMe(remote, me) || identOf(remote.Owner) is not { Length: > 0 } ident) continue;
+        foreach(var remote in pairs.All) {
+            if(remote.Owner == 0 || !DpsAsksMe(remote, me) || pairs.IdentOf(remote.Owner) is not { Length: > 0 } ident) continue;
             foreach(var (to, hole, bottom) in remote.Dps.Links) if(to == me && dps.TurnedAway(remote, hole, bottom)) Spot(away.Next(), ident, hole, bottom);
         }
         away.End();

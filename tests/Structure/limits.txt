@@ -25,10 +25,10 @@ circles of two within the features: 13
 # Each thread its own, by name: a new one has to be written down here, "lower" takes off one that's gone.
 ThreadStatic Acting.Scope.current: 1
 ThreadStatic CrashNote.inFirstChance: 1
-ThreadStatic Plugin.inBoneUpdate: 1
-ThreadStatic Plugin.perfBytesAt: 1
-ThreadStatic Plugin.perfDepth: 1
-ThreadStatic Plugin.perfJitAt: 1
-ThreadStatic Plugin.perfStack: 1
+ThreadStatic Perf.perfBytesAt: 1
+ThreadStatic Perf.perfDepth: 1
+ThreadStatic Perf.perfJitAt: 1
+ThreadStatic Perf.perfStack: 1
+ThreadStatic Skeletons.inBoneUpdate: 1
 ThreadStatic Spare.Arrays.free: 1
 ThreadStatic Spare.Pool.free: 1

@@ -6,13 +6,13 @@ namespace GrabbySlappy;
 // Whose penis is what: read off the body itself, not set - the skin read for each one (what's worn now) tells which shaft
 // its penis skin hangs on: the erect one (iv_ochinko_*) or the flaccid (iv_funyachin_*); none - no penis. Read again as
 // gear changes (the skin's read again then). Yours is sent: the others' plugins shoot yours from the right shaft.
-internal sealed class PenisModes(ActorSettings actorSettings, Cages cages, Func<nint, RemotePlayer?> remoteFor) {
+internal sealed class PenisModes(ActorSettings actorSettings, Cages cages, Pairs pairs) {
     /// <summary>The penis this one wears now: erect, flaccid - or none. Read off their skin (not read yet: erect, if the
     /// body has its bones - as it always was).</summary>
     internal int PenisModeOf(nint actor) {
         if(actor == 0) return PenisNone;
         if(cages.CageOf(actor) != null) return PenisFlaccid;   // (in a cage set up as one: a flaccid penis - Cages.cs)
-        if(actor != (SelfActor()?.Address ?? 0) && remoteFor(actor) is { Soft.PenisMode: { } sent }) return sent;   // (theirs: "I have a penis" counted in by them)
+        if(actor != (SelfActor()?.Address ?? 0) && pairs.For(actor) is { Soft.PenisMode: { } sent }) return sent;   // (theirs: "I have a penis" counted in by them)
         if(SaysHasPussy(actor)) return PenisNone;   // ("I have a pussy" ticked: no penis - a pussy - whatever's read)
         var read = PenisModeRead(actor);
         // ("I have a penis" ticked - yours, or an actor's: one, whatever's read off the skin - the shaft the body has the

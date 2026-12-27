@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using CharacterStruct = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 using GameObjectStruct = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 
 namespace GrabbySlappy;
@@ -43,4 +44,15 @@ internal static class PresenceGame {
         Presence.Has(address, reader) && !LooseModels.Refuses(address, reader) ? (GameObjectStruct*)address : null;
 
     internal static unsafe Vector3 ActorAt(nint actor) => (Vector3)((GameObjectStruct*)actor)->Position;
+
+    /// <summary>A player on a mount.</summary>
+    internal static unsafe bool Mounted(nint actor) {
+        if(actor == 0) return false;
+        var obj = (GameObjectStruct*)actor;
+        return obj->ObjectKind == FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind.Pc && ((CharacterStruct*)actor)->Mount.MountId != 0;
+    }
+
+    /// <summary>You on a mount.</summary>
+    internal static unsafe bool SelfRiding() =>
+        Objects.LocalPlayer is { } me && ((CharacterStruct*)me.Address)->Mount.MountId != 0;
 }

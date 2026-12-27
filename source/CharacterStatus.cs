@@ -11,9 +11,8 @@ namespace GrabbySlappy;
 /// <summary>A status over your name, picked from a few (StatusLine.cs): the first line of your name plate, there for your pairs too - and theirs
 /// for you, as your settings say. Only words: it allows nobody anything, every permission stays as it is. Till you take it off, change character
 /// or the plugin's loaded again: never saved.</summary>
-/// <param name="pairOf">The pair a character is, their copy too.</param>
 /// <param name="hidden">A character whose copy is there instead: their plate stays empty.</param>
-internal sealed class CharacterStatus(Settings settings, Dictionary<string, RemotePlayer> pairs, Func<nint, RemotePlayer?> pairOf, Func<nint, bool> hidden) {
+internal sealed class CharacterStatus(Settings settings, Pairs pairs, Func<nint, bool> hidden) {
     private static readonly NamePlateStringField[] Fields = { NamePlateStringField.Title, NamePlateStringField.StatusPrefix, NamePlateStringField.Name };
 
     private ulong pickedOn;    // (the character it was picked on)
@@ -39,7 +38,7 @@ internal sealed class CharacterStatus(Settings settings, Dictionary<string, Remo
         return Fits(actor, id) ? id : 0;
     }
 
-    private int Of(nint actor) => actor != 0 && actor == Me ? Shown(actor, Mine, true) : Shown(actor, pairOf(actor)?.Status ?? 0, false);
+    private int Of(nint actor) => actor != 0 && actor == Me ? Shown(actor, Mine, true) : Shown(actor, pairs.For(actor)?.Status ?? 0, false);
 
     /// <summary>(Every frame, the plugin on or off) someone's status is another, or they've come or gone: the plates drawn again.</summary>
     internal void Tick() {
@@ -47,7 +46,7 @@ internal sealed class CharacterStatus(Settings settings, Dictionary<string, Remo
         if(character != 0 && character != pickedOn) (pickedOn, Mine) = (character, 0);
         var now = 0;
         if(Mine != 0) Note(Me, Shown(Me, Mine, true));
-        foreach(var pair in pairs.Values) if(pair.Status != 0 && pair.Owner != 0 && Presence.Has(pair.Owner)) Note(pair.Owner, Shown(pair.Owner, pair.Status, false));
+        foreach(var pair in pairs.All) if(pair.Status != 0 && pair.Owner != 0 && Presence.Has(pair.Owner)) Note(pair.Owner, Shown(pair.Owner, pair.Status, false));
         if(now == drawn) return;
         drawn = now;
         NamePlates.RequestRedraw();

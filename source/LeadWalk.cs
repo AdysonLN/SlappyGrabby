@@ -29,15 +29,14 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     Companions companions, HeldPlayers heldPlayers, LedAnimation ledAnimation, Perf perf,
     Dictionary<string, RemotePlayer> remotes, Dictionary<string, nint> byIdent, Leading.People people, Leading.HandActions grip,
     Leashes leashes, LooseChains looseChains, Func<bool> placeNow) {
-    internal sealed record People(Func<nint, RemotePlayer?> RemoteFor, Func<nint, bool> IsPair, Func<nint, bool> LocalOne,
-        Func<nint, string> IdentOf, Func<nint, string> NameOf, Func<nint, bool> IsPlayer, Func<bool> StrangersTest,
-        Func<nint, bool> WalkAgreedWith, Func<RemotePlayer, bool> WalkAgreed, Func<string, bool> LeashCrossed, Func<nint> Following);
+    internal sealed record People(Pairs Pairs, PairRoster Roster, Func<nint, bool> LocalOne,
+        DevKey DevKey, Func<nint, bool> WalkAgreedWith, Func<RemotePlayer, bool> WalkAgreed, Func<string, bool> LeashCrossed, Func<nint> Following);
 
     internal delegate bool Reach(nint actor, int side, Vector3 world, out float reach, out float distance, Stance? stance = null);
     // (their owners need this class in turn: HandGrips, HoldHandsKey, HandPlans, TailDrag)
     internal sealed record HandActions(Action<HandHold, Vector3> StartGrip, Action<nint> CancelKey, Reach HandReaches, Func<(nint Real, string Name)?> Tail, Action<string> TailDragStop);
 
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>
     /// Holding hands, you turn round (quickly - they're left where they were): they're on your other side now, so the
@@ -232,14 +231,14 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
             if(!hold.CanLead) continue;
             // (no tail drawn yet, or each dragging the other: nobody's dragged)
             if(hold.How == WalkHold.Kind.Tail && (!TailReady(hold.Who) ||
-               (people.RemoteFor(hold.Who) is { } tailPair && DragsMyTail(tailPair, self.Address)))) continue;
+               (people.Pairs.For(hold.Who) is { } tailPair && DragsMyTail(tailPair, self.Address)))) continue;
             holding.Add(hold.How is WalkHold.Kind.Leash or WalkHold.Kind.Carry ? LedKey(hold.Who) : hold.Who);
         }
         // a synced pair: led by you only while you lead (whoever pressed a movement key last - LeadSwap.cs) - following
         // them, they're placed by what they send; and one who holds your hand is led by you too, while you lead
         // (a pair: walking hand in hand only once it's agreed - HandConsent.cs)
-        holding.RemoveWhere(who => people.IsPair(who) && !people.WalkAgreedWith(who));   // (a leash: once they accepted it - LeashConsent.cs)
-        foreach(var who in holding) if(people.IsPair(who) && !ILeadActor(who)) following.Add(who);
+        holding.RemoveWhere(who => people.Roster.IsPair(who) && !people.WalkAgreedWith(who));   // (a leash: once they accepted it - LeashConsent.cs)
+        foreach(var who in holding) if(people.Roster.IsPair(who) && !ILeadActor(who)) following.Add(who);
         holding.ExceptWith(following);
         foreach(var remote in remotes.Values)
             if(remote.Owner != 0 && HoldsMyHand(remote, self.Address) && people.WalkAgreed(remote) && ILead(remote)) holding.Add(LedKey(remote.Owner));
@@ -273,7 +272,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         // (dragged by the tail - and nothing else of theirs: no hand held either way (that's walking hand in hand), not
         // dragging you too, not on your leash, carried, or in a hold pose)
         var tailHold = !onLeash && !carriedNow && exactKind < 0 && !IHoldHandOf(who) &&
-            !(people.RemoteFor(who) is { } tailRemote && (HoldsMyHandOnly(tailRemote, self.Address) || DragsMyTail(tailRemote, self.Address))) ? MyTailDragOn(who) : null;
+            !(people.Pairs.For(who) is { } tailRemote && (HoldsMyHandOnly(tailRemote, self.Address) || DragsMyTail(tailRemote, self.Address))) ? MyTailDragOn(who) : null;
         var byTail = tailHold != null;
         var faceToFace = !onLeash && (carriedNow || (bothHeld && (exactKind >= 0 || moving || bothFaceNow.Contains(who) || (led.TryGetValue(who, out var already) && already.FaceToFace))));
         // an arm round each other (/slappy cpose - HoldPoses.cs): right at your side, standing too - no trailing, no
@@ -293,7 +292,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
             // face you)
             // (an NPC still without its copy: taken in hand now - the copy made at once, not only once you walk off: till
             // then it was the real one held, carried, on the leash, and the copy taking over later left it behind)
-            var copyNow = config.KeepNpcsInView && obj->ObjectKind != ObjectKind.Pc && !people.IsPair(who) && !IsPetKind(who) && !companions.IsCopy(who) && !companions.CopyTried(who);
+            var copyNow = config.KeepNpcsInView && obj->ObjectKind != ObjectKind.Pc && !people.Roster.IsPair(who) && !IsPetKind(who) && !companions.IsCopy(who) && !companions.CopyTried(who);
             if(!copyNow && !moving && exactKind < 0 && !(onLeash && (placeNow() || leashes.LeashLineOf(who) is { Relocating: true })) && closer >= Horizontal(real - at).Length() - 0.05f &&
                (onLeash || byTail || carriedNow || (HoldNudgeFor(who, faceToFace) == Vector3.Zero && !HoldSwapping && !bothFaceNow.Contains(who)))) return;
             l = StartLeading(self, who, obj, real, at, carriedNow);
@@ -336,7 +335,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
             // (another player who isn't your pair: drawn somewhere else instead - where the game puts them is
             // put back every frame from what the server says, so moving them only drags them about)
             // (an actor of your own: yours to move - really moved, and left where you let it go)
-            UsePosition = !people.IsPair(who) && (obj->ObjectKind != ObjectKind.Pc || people.LocalOne(who)),
+            UsePosition = !people.Roster.IsPair(who) && (obj->ObjectKind != ObjectKind.Pc || people.LocalOne(who)),
             Apart = Math.Clamp(Horizontal(real - at).Length(), 0.45f, 0.95f),
         };
         l.BaseApart = l.Apart;
@@ -350,12 +349,12 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         // a synced pair: a copy of them walks with you on your screen (their mods on it too) - the real one, hidden,
         // really walks along underneath (what everyone else sees)
         // (or - real pairs - their real character, held on your screen and placed by us: no copy at all)
-        else if(config.RealPairs && obj->ObjectKind == ObjectKind.Pc && people.IsPair(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
-        else if(config.PairCopies && obj->ObjectKind == ObjectKind.Pc && people.IsPair(who) && !companions.IsCopy(who)) companions.StartClone(who, true);
+        else if(config.RealPairs && obj->ObjectKind == ObjectKind.Pc && people.Roster.IsPair(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
+        else if(config.PairCopies && obj->ObjectKind == ObjectKind.Pc && people.Roster.IsPair(who) && !companions.IsCopy(who)) companions.StartClone(who, true);
         // (test: another player who isn't synced - held and placed by us like a real pair, on your screen only)
         // (never one of our own characters: nobody real under it to hold in place - held so, it only went back to where
         // it stood when let go)
-        else if(people.StrangersTest() && obj->ObjectKind == ObjectKind.Pc && !people.IsPair(who) && !people.LocalOne(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
+        else if(people.DevKey.StrangersTest && obj->ObjectKind == ObjectKind.Pc && !people.Roster.IsPair(who) && !people.LocalOne(who) && !companions.IsCopy(who) && heldPlayers.HoldReal(who)) l.UsePosition = true;
         return l;
     }
 
@@ -731,12 +730,6 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
         l.At += away * (keepOff - near);
     }
 
-    // ---------------------------------------------------------------- you on a mount
-
-    /// <summary>You on a mount.</summary>
-    internal static unsafe bool SelfRiding() =>
-        Objects.LocalPlayer is { } me && ((CharacterStruct*)me.Address)->Mount.MountId != 0;
-
     // ---------------------------------------------------------------- held: standing idle (or swimming with you)
 
     private readonly Dictionary<nint, LedOne> idled = ByAddress.Map<LedOne>();
@@ -773,7 +766,7 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     }
 
     /// <summary>Walked along with your own walking animation: a pair - or (test) a player who isn't, held by us.</summary>
-    private bool WalksLikePair(nint actor) => people.IsPair(actor) || people.LocalOne(actor) || (people.StrangersTest() && heldPlayers.Holds(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
+    private bool WalksLikePair(nint actor) => people.Roster.IsPair(actor) || people.LocalOne(actor) || (people.DevKey.StrangersTest && heldPlayers.Holds(actor)) || (IsHumanizedPet(actor) && LedByUs(actor));
 
     /// <summary>We're leading it - placed by us, or held standing.</summary>
     private bool LedByUs(nint actor) => heldPlayers.Holds(actor) || idled.ContainsKey(actor);
@@ -801,28 +794,28 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
             l.RealDelta = Horizontal(real - l.LastReal);
             if(l.RealDelta.Length() > 0.6f) l.RealDelta = Vector3.Zero;   // (a jump in what the server says: not a step)
             l.RealStep = l.RealDelta.Length();
-            var reallyMoving = !l.UsePosition && !people.IsPair(who) && l.RealStep / dt > 0.3f;
+            var reallyMoving = !l.UsePosition && !people.Roster.IsPair(who) && l.RealStep / dt > 0.3f;
             l.LastReal = real;
             if(l.Releasing && l.Hidden) { obj->EnableDraw(); l.Hidden = false; }
             if(l.Releasing || (!l.UsePosition && Vector3.Distance(l.At, real) > 60)) {
                 l.At = Vector3.Lerp(l.At, real, 1 - MathF.Exp(-dt * 5));
                 l.Moved = Vector3.Zero;
                 // (turning back to how they faced, as they go back - a pair turns themselves)
-                if(!people.IsPair(who)) { l.Facing = TurnToward(l.Facing, l.StartRotation, 6f * dt); obj->SetRotation(l.Facing); }
+                if(!people.Roster.IsPair(who)) { l.Facing = TurnToward(l.Facing, l.StartRotation, 6f * dt); obj->SetRotation(l.Facing); }
                 if(Vector3.Distance(l.At, real) < 0.05f || (!l.UsePosition && Vector3.Distance(l.At, real) > 60)) {
                     if(l.UsePosition) obj->SetPosition(l.Origin.X, l.Origin.Y, l.Origin.Z);
                     obj->SetDrawOffset(0, 0, 0);
                     character->Timeline.BaseOverride = 0;
                     character->Timeline.TimelineSequencer.SetSlotSpeed((uint)l.SpeedSlot, 1f);
                     UnlockAnim(character, l);
-                    if(!people.IsPair(who)) obj->SetRotation(l.StartRotation);   // (another player too: back as they really face)
+                    if(!people.Roster.IsPair(who)) obj->SetRotation(l.StartRotation);   // (another player too: back as they really face)
                     done.Add(who);
                     continue;
                 }
             }
             // you on a mount: an NPC (or its copy) is gone till you get off; another player's hand is let go of
             // (a pair rides along themselves)
-            if(!l.Releasing && !people.IsPair(who) && SelfRiding()) {
+            if(!l.Releasing && !people.Roster.IsPair(who) && SelfRiding()) {
                 if(obj->ObjectKind == ObjectKind.Pc) {
                     for(var i = 0; i < hands.Length; i++) if(hands[i] is { } h && h.Actor == who) h.LetGo(HandRelease.HandsParted);
                     l.Releasing = true;
@@ -1299,9 +1292,9 @@ internal sealed partial class Following {
     internal unsafe void UpdateBeingLed() {
         var self = Objects.LocalPlayer;
         // (walking with them by the game's movement input instead: no /follow)
-        if(self == null || !config.FollowWhenLed || Client.IsGPosing || input.NoFollowHere() || VanillaFollowOn || (config.WalkWithPair && walker.IsOn)) { leadFrom.Clear(); followingLeader = 0; if(self != null && (!config.WalkWithPair || !walker.IsOn)) PutTargetBack(); return; }
+        if(self == null || !config.FollowWhenLed || Client.IsGPosing || NoFollowHere || VanillaFollowOn || (config.WalkWithPair && walker.IsOn)) { leadFrom.Clear(); followingLeader = 0; if(self != null && (!config.WalkWithPair || !walker.IsOn)) PutTargetBack(); return; }
         var stillHeld = false;
-        foreach(var (uid, remote) in remotes) {
+        foreach(var (uid, remote) in people.Pairs.ByCode) {
             if(remote.Owner == 0) { leadFrom.Remove(uid); continue; }
             if(!HoldsMyHandOnly(remote, self.Address) || !people.WalkAgreed(remote)) { leadFrom.Remove(uid); continue; }   // (only one you accepted - like walking with them)
             var leader = ObjectAt(remote.Owner);

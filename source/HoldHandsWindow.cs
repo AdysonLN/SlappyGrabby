@@ -38,7 +38,7 @@ internal sealed partial class Leading {
         var slot = facing ? 2 : side < 0 ? 0 : side;
         var mine = HoldNudge(slot, NudgeKind(who, facing));
         var real = companions.PairOfCopy(who) is var r and not 0 ? r : who;
-        if(people.RemoteFor(real) is { Holding.HoldNudges: { Length: 6 } theirs } remote && remote.Holding.HoldNudgeAt > holdNudgeAt) {
+        if(people.Pairs.For(real) is { Holding.HoldNudges: { Length: 6 } theirs } remote && remote.Holding.HoldNudgeAt > holdNudgeAt) {
             // (theirs for you: in their other hand to yours - you on their left, they're on your right)
             var theirSlot = facing ? 2 : 1 - slot;
             var v = new Vector3(theirs[theirSlot * 2], 0, theirs[theirSlot * 2 + 1]);
@@ -109,7 +109,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
     Leading.People partners, Companions companions, Names names, Dictionary<string, RemotePlayer> remotes,
     Dictionary<string, nint> byIdent, Func<RemotePlayer, bool> handsAgreed,
     HandGrips handGrips) {
-    private Holds.Slots hands => holds.ActingNow.Hands;
+    private HandSlots hands => holds.ActingNow.Hands;
 
     /// <summary>Your target's hand taken in this hand of yours (they have to be right by you).</summary>
     internal unsafe void HoldTargetWith(int side) {
@@ -122,7 +122,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
         var hold = HandHold.TakeHand(side, who, theirAt);
         hands.Take(side, hold);
         handGrips.StartGrip(hold, hold.Part.SurfaceWorld);
-        if(partners.RemoteFor(who) is { } asked && !handsAgreed(asked)) Say($"[Slappy & Grabby] asked {partners.NameOf(who)} to hold hands - waiting for them to accept.");
+        if(partners.Pairs.For(who) is { } asked && !handsAgreed(asked)) Say($"[Slappy & Grabby] asked {partners.Pairs.NameOf(who)} to hold hands - waiting for them to accept.");
         Log.Trace("hands", $"holding hands ({new OurText(SideName[side])} hand) from the window");
     }
 
@@ -142,7 +142,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
         // a chain: the one in your hand holds someone else's too (or is held) - you swap places with them: whoever was on
         // their other side holds your hand now, and they go on past you (each one's own plugin sees to their own hands)
         var only = people[0] != 0 && people[1] == 0 ? 0 : people[1] != 0 && people[0] == 0 ? 1 : -1;
-        if(only >= 0 && SelfActor() is { } me && LinkedElsewhere(people[only], me.Address) && partners.IdentOf(people[only]) is { Length: > 0 } swapIdent) {
+        if(only >= 0 && SelfActor() is { } me && LinkedElsewhere(people[only], me.Address) && partners.Pairs.IdentOf(people[only]) is { Length: > 0 } swapIdent) {
             holdChainTo = swapIdent;
             holdChainCount++;
             holdChainUntil = DateTime.UtcNow.AddSeconds(6);
@@ -204,7 +204,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
         // (a tick alone doesn't put them in your hand, and a hand on yours may still be asking)
         if(swapped == me.Address && (holds.HoldSideOf(swapper) < 0 || !handsAgreed(remote))) return;
         var swapperReal = companions.PairOfCopy(swapper) is var sr and not 0 ? sr : swapper;
-        Log.Trace("hands", $"{names.Who(swapper)} swaps places with {(swapped == me.Address ? "you" : partners.NameOf(swapped))} (a chain)");
+        Log.Trace("hands", $"{names.Who(swapper)} swaps places with {(swapped == me.Address ? "you" : partners.Pairs.NameOf(swapped))} (a chain)");
         if(swapped == me.Address) {
             // you: everyone but them let go of; their hand moved to the hand toward whoever that was
             var toward = -1;
@@ -264,7 +264,7 @@ internal sealed partial class HandInHand(Holds holds, HoldHandsKey holdHandsKey,
 // Holding hands: a small window like the carry one - who, the ways of holding them (both hands one of them), where they
 // stand (left / right, forward / back of you), and let go. Opens as the hands join; gone once nobody's hand is held.
 internal sealed class HoldHandsWindow(Holds holds, HandInHand handInHand, HoldPoses holdPoses, Leading leading,
-    Func<nint, string> nameOf, Action save)
+    Pairs pairs, Action save)
     : ZoomWindow("Holding hands###GrabbySlappyHoldHands", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse) {
     private nint holdWindowFor;   // (who it was opened for: a new partner opens it again)
     private int dragFrom = -1;
@@ -309,7 +309,7 @@ internal sealed class HoldHandsWindow(Holds holds, HandInHand handInHand, HoldPo
                 // (over each: the way you hold that one's hand)
                 if(who != 0) ImGui.TextUnformatted(holds.FacingPair(self.Address, who) ? HoldName(holdPoses.KindFor(self.Address, who, true), true) : HoldName(holdPoses.KindFor(self.Address, who, false), false));
                 else ImGui.TextDisabled(" ");
-                var label = $"{(who != 0 ? nameOf(who) : "-")}##holdslot{side}";
+                var label = $"{(who != 0 ? pairs.NameOf(who) : "-")}##holdslot{side}";
                 if(who == 0) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.2f, 0.35f));
                 if(dragFrom == side) ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.25f, 0.45f, 0.75f, 0.9f));
                 var clicked = ImGui.Button(label, new Vector2(who != 0 ? width - height - 3 * scale : width, height));

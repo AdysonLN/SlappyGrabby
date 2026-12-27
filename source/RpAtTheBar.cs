@@ -145,15 +145,6 @@ internal sealed class BarSips(PropDoings propDoings, Props props, PropHands prop
     /// <summary>How far round itself something that stands there is from the side a hand has it by (radians).</summary>
     internal static float RpRollIn(Vector3 side, Quaternion turn) { var q = Quaternion.Normalize(Quaternion.Inverse(RpCarry.Turned(Vector3.UnitY, side)) * turn); return SwingWrap(2 * MathF.Atan2(q.Z, q.W)); }
 
-    /// <summary>How thick it is where it's held (half), as a hand can be closed round.</summary>
-    internal static float RpRound(Prop p) => RpRound(p, p.Rig.Anchor.Z);
-    internal static float RpRound(Prop p, float z) {
-        var inner = p.Rig.Inner;
-        var r = inner.Length == 0 ? .02f : inner[^1][1];
-        for(var i = 1; i < inner.Length; i++) if(z <= inner[i][0]) { r = inner[i - 1][1] + (inner[i][1] - inner[i - 1][1]) * Math.Clamp((z - inner[i - 1][0]) / MathF.Max(inner[i][0] - inner[i - 1][0], 1e-6f), 0, 1); break; }
-        return Math.Clamp((r + p.Rig.Shell) * p.Size, .006f, .048f);
-    }
-
     /// <summary>(The UI, every frame) one thing after the other.</summary>
     internal void RpBarOn() {
         if(rpBar is not { } bar) return;

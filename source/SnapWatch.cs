@@ -4,7 +4,7 @@ using Dalamud.Game.ClientState.Objects.Types;
 
 namespace GrabbySlappy;
 
-internal sealed record WatchPeople(Func<IGameObject?> SelfActor, Func<nint, Someone> Who, Func<nint, string> NameOf);
+internal sealed record WatchPeople(Func<IGameObject?> SelfActor, Func<nint, Someone> Who, Pairs Pairs);
 
 // (what actually posed somebody, including the easing out after a kiss or a carry has ended)
 internal sealed record WatchPoses(Func<nint, float?> KissWeight, Func<LeashArms> Leash, Func<nint, bool> Phone);
@@ -12,7 +12,7 @@ internal sealed record WatchPoses(Func<nint, float?> KissWeight, Func<LeashArms>
 // Debug only (logging on): your head and hands watched as the bone update leaves them - a jump in a single frame,
 // far more than the frames round it moved, is logged with what the kiss, the crouch and the hands were doing then.
 internal sealed class SnapWatch(Scene scene, WatchPeople people, WatchPoses poses, Func<nint, float> bowToHands,
-    Func<nint> kissTarget, Func<Holds.Slots> held, Func<bool> locked) {
+    Func<nint> kissTarget, Holds holds, HandModes handModes) {
     private static readonly string[] Bones = { "j_kao", "j_te_l", "j_te_r" };
     private readonly Vector3[] lastPosition = new Vector3[3];
     private readonly float[] lastMove = new float[3];
@@ -48,8 +48,8 @@ internal sealed class SnapWatch(Scene scene, WatchPeople people, WatchPoses pose
                         : "none";
                     var theirStance = whom != 0 && scene.Stances.Of(whom) is { } ts ? $"W {ts.W:0.00} held {ts.Held}" : "none";
                     var holdsNow = 0;
-                    foreach(var h in held()) if(h != null) holdsNow++;
-                    Log.Warning($"[snap] {Bones[k]} jumped {moved * 100:0.0} cm / turned {turned:0} deg in one frame (frame before {lastMove[k] * 100:0.0} cm / {lastTurn[k]:0} deg, dt {lastDt * 1000:0} ms); kiss: yours {mine:0.00}, theirs {theirs:0.00}, on {(whom != 0 ? people.NameOf(whom) : "nobody")}; your stance {stance}; theirs {theirStance}; hands {holdsNow}, lock {locked()}; kiss-posed {renderFrame - BodyFor(me.Address).KissPosedFrame}f ago, them {(whom != 0 ? renderFrame - BodyFor(whom).KissPosedFrame : -1)}f ago");
+                    foreach(var h in holds.ActingNow.Hands) if(h != null) holdsNow++;
+                    Log.Warning($"[snap] {Bones[k]} jumped {moved * 100:0.0} cm / turned {turned:0} deg in one frame (frame before {lastMove[k] * 100:0.0} cm / {lastTurn[k]:0} deg, dt {lastDt * 1000:0} ms); kiss: yours {mine:0.00}, theirs {theirs:0.00}, on {(whom != 0 ? people.Pairs.NameOf(whom) : "nobody")}; your stance {stance}; theirs {theirStance}; hands {holdsNow}, lock {handModes.Locked}; kiss-posed {renderFrame - BodyFor(me.Address).KissPosedFrame}f ago, them {(whom != 0 ? renderFrame - BodyFor(whom).KissPosedFrame : -1)}f ago");
                 }
             }
             lastMove[k] = moved;
