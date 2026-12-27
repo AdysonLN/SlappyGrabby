@@ -164,6 +164,20 @@ internal sealed unsafe class Figure {
         faceStands.CopyTo(new Span<hkQsTransformf>(face->ModelPose.Data, faceStands.Length));
     }
 
+    /// <summary>A joint turned with everything on it, in the model's axes: the animation's own doing.</summary>
+    internal void Turn(string bone, Quaternion by) {
+        var first = Array.IndexOf(names, bone);
+        var pivot = body->ModelPose.Data[first].Translation;
+        var on = new Vector3(pivot.X, pivot.Y, pivot.Z);
+        var inside = new bool[stands.Length];
+        for(var i = first; i < stands.Length; i++) {
+            if(!(inside[i] = i == first || body->Skeleton->ParentIndices[i] is >= 0 and var up && inside[up])) continue;
+            ref var t = ref body->ModelPose.Data[i];
+            t = Bone(on + Vector3.Transform(new Vector3(t.Translation.X, t.Translation.Y, t.Translation.Z) - on, by),
+                Quaternion.Normalize(by * new Quaternion(t.Rotation.X, t.Rotation.Y, t.Rotation.Z, t.Rotation.W)));
+        }
+    }
+
     /// <summary>Somewhere else, turned otherwise (degrees).</summary>
     internal void Go(Vector3 at, float yaw = 0) => (skeleton->Transform.Position, skeleton->Transform.Rotation) = (at, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * MathF.PI / 180));
 

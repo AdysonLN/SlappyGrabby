@@ -148,6 +148,35 @@ internal readonly unsafe struct StanceReach {
     }
 }
 
+/// <summary>What somebody stands on, taken before their body's moved late in the frame: their feet, and down on their knees those too. Put
+/// back on it after.</summary>
+internal readonly unsafe struct Footing {
+    private readonly Stood stood;
+    private readonly float knelt;
+
+    internal Footing(Body body, hkaPose* pose, KissStance? legs) {
+        using var lent = Room(pose, out var model);
+        stood = Stood.Of(StanceReach.Read(body, pose, ref model).Frame(MotionTransform.Identity, 1));
+        if(legs != null) knelt = legs.KneelShown * SmoothStep(Math.Clamp(legs.W, 0f, 1f));
+    }
+
+    /// <param name="hips">What gives way where the legs can't reach.</param>
+    internal void PutBack(Body body, hkaPose* pose, int hips, HashSet<int> touched) {
+        if(hips < 0) return;
+        using var lent = Room(pose, out var model);
+        var reach = StanceReach.Read(body, pose, ref model);
+        var frame = reach.Frame(MotionTransform.Identity, 1);
+        if(!frame.Valid) return;
+        Span<ReachMove> moves = stackalloc ReachMove[BodyReach.LegMoves];
+        var result = BodyReach.KeepStance(frame, model[BoneIndex(body, pose, "n_hara")].Position, stood, knelt, moves);
+        if(!result.Found) return;
+        moves[0] = moves[0] with { Bone = hips };
+        reach.Put(moves[..result.MoveCount], touched);
+    }
+
+    private static Spare.LentArray<MotionTransform> Room(hkaPose* pose, out MotionTransform[] model) => Spare.Array(pose->Skeleton == null ? 0 : pose->Skeleton->Bones.Length, out model);
+}
+
 internal sealed unsafe partial class Rig {
     private ReachRig? stanceRig;
 

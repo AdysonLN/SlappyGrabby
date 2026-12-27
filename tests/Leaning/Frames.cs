@@ -23,9 +23,10 @@ internal static unsafe partial class Program {
         foreach(var one in who) one.Into(frames);
     }
 
-    private static int Recorded(string file, float fps) {
+    private static int Recorded(string file, float fps, bool late = false) {
         Dt = 1 / fps;
         using(frames = new BinaryWriter(File.Create(file))) {
+            if(late) { bits = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256); LateBody(); return 0; }
             Leans(true);
             foreach(var (name, play) in new (string, Action)[] { ("wheel", Wheel), ("squat", SquatWidth), ("kiss height", KissHeight), ("wheel height", WheelHeight), ("wheel from a reach", WheelFromReach),
                 ("wheel up from the knees", WheelUpFromKnees), ("run from a kneel", RunFromKneel), ("knees from a reach", KneesFromAReach), ("a stride knelt", StrideWhileKnelt),
