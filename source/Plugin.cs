@@ -301,7 +301,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         actorAnimations = new ActorAnimations(actors, penumbra);
         actorLooks = new ActorLooks(actors, actorAnimations, penumbra, ownObjects, () => clock.Elapsed.TotalSeconds, ActorsChanged);
         heldPlayers = new HeldPlayers(() => clock.Elapsed.TotalSeconds, SaysWhere, led.ContainsKey, companions.CloneSay);
-        walker = new Walker(mainConfig, Save, new(() => config, GrabApproaching, ClaimLead), SelfSwim, companions.CloneSay);
+        walker = new Walker(mainConfig, Save, new(() => config, () => grabbing!.GrabApproaching(), ClaimLead), SelfSwim, companions.CloneSay);
         measuredSpots = new MeasuredSpots(() => config.MeasuredSpots, DpsHoleFor, DpsHoleWorld);
         leashPoints = new LeashPoints(whose, skinNow, measuredSpots, creatures);
         measuredTips = new MeasuredTips(() => config.MeasuredSpots, new(PenisModeOf, who => cages.CageOf(who) != null, who => tipFixes.TryGetValue(who, out var fix) ? fix.Delta : null,
@@ -350,8 +350,6 @@ public sealed partial class Plugin : IDalamudPlugin {
         surfaceLook = new SurfaceLook(overlay, picture, Ghosts.GhostHostReady, RpSpotUnder, IsStandIn);
         handleScreen = new HandleScreen(PhoneLensNow);
         handleGhost = new HandleGhost(config, mouseOwner, handleScreen, Ghosts, overlay, picture);
-        grabbing = new Grabbing(config, holds, mouseOwner, handleScreen, handleGhost, freeArms, actorSettings, remotes.Values,
-            () => UiScale, ComboLabel, PluginTip.Show);
         drinkColour = new DrinkColour(props, () => clock.Elapsed.TotalSeconds, (owner, slot) => propModels!.ModelOf(owner, slot), () => propPack.Folder);
         standInLooks = new StandInLooks(whose, filesAhead, propPack, () => clock.Elapsed.TotalSeconds);
         standIns = new StandIns(standInLooks, ownObjects, who => propsFrame!.Room.None(who), companions.Unparent, Who);
@@ -394,6 +392,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         }
         standing = MakeStandingBody();
         tipsyScreen = new TipsyScreen(mainConfig, tipsiness, passedOut, dpsSounds, overlay, picture, new(() => SelfActor()?.Address ?? 0, () => phoneUp && phoneCam != 2, () => GameGui.GameUiHidden && InCutscene), Ghosts.GhostHostReady, () => RpClock);
+        grabbing = new Grabbing(config, holds, mouseOwner, handleScreen, handleGhost, freeArms, actorSettings, remotes.Values,
+            () => UiScale, ComboLabel, PluginTip.Show, perf, names, tipsyScreen, propDoings, grabCircles, grabMesh, handPreview, slapImpacts,
+            new(() => handLock, () => GrabPhoneHand, SayGrabKeyUp, Save),
+            new(GrabAllowed, consents.TouchRefused, consents.HairRefused),
+            new(SkinTarget, SkinHidesCircle, SkinReady), new(LeanInstead, AimAtSurface),
+            new(SpringFor, GrabHair, PullLoose), new(ReachForGrab, DragGrip, TailDragClicked),
+            new(SlapSpotNow, TrySwingHands, BeginSlapSwing));
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         StartSupportLog();
         LoadKnownCodes();
@@ -529,7 +534,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     }
 
     private PerfDoing PerfDoingNow() {
-        if(PressedPart is { Grabbing: true }) {
+        if(grabbing.PressedPart is { Grabbing: true }) {
             if(hands[0] is { Releasing: false } && hands[1] is { Releasing: false }) return PerfDoing.BothHands;
             return grabMesh.GrabSliding ? PerfDoing.Slide : PerfDoing.Grab;
         }
@@ -580,7 +585,7 @@ public sealed partial class Plugin : IDalamudPlugin {
 
     /// <summary>Held or carried by you, or on a leash of yours (GPose: on any there).</summary>
     private MeasuredTie MeasuredTied(nint actor) {
-        if(PressedPart?.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || carrying.CarryInvolves(actor)) return MeasuredTie.Held;
+        if(grabbing.PressedPart?.Actor == actor || hands[0]?.Actor == actor || hands[1]?.Actor == actor || carrying.CarryInvolves(actor)) return MeasuredTie.Held;
         foreach(var (_, line) in poseLeashesNow) if(line.Actor == actor) return MeasuredTie.Leashed;
         return LeashLineOf(actor) != null ? MeasuredTie.Leashed : MeasuredTie.None;
     }

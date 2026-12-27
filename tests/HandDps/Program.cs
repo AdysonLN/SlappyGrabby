@@ -70,12 +70,12 @@ internal static class Program {
 
     private static void LetGo() {
         var grab = (object?)null;
-        void Grabbing() { Fresh(); Hands(grab = Hold(Left), stroking); h["press"] = Press(Left, On(), hands: true); }
+        void Grabbing() { Fresh(); Hands(grab = Hold(Left), stroking); h["grabbing.press"] = Press(Left, On(), hands: true); }
         Grabbing();
-        h.Call("Release", 5.0);
+        h.Call("grabbing.Release", 5.0);
         Check("a grab let go of: that hand lets go, the stroking one stays", Going(grab!) && Stays);
         Grabbing();
-        h.Call("EndGrab");
+        h.Call("grabbing.EndGrab");
         Check("a grab cut short: the same", Going(grab!) && Stays);
         Grabbing();
         h.Call("ReleaseHands", false, true);
@@ -131,7 +131,7 @@ internal static class Program {
 
     private static void Slapped() {
         Fresh();
-        void Click(int side, double now, object? pair = null) { h["press"] = Press(side, On(), pair); h.Call("Release", now); }
+        void Click(int side, double now, object? pair = null) { h["grabbing.press"] = Press(side, On(), pair); h.Call("grabbing.Release", now); }
         Click(Right, 1);
         Check("a click with the stroking hand's button: a slap at once, that hand stays", Slaps == 1 && Stays, Slaps);
         Click(Left, 3, On(nth: 1));

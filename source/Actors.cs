@@ -123,7 +123,7 @@ public sealed partial class Plugin {
         actorHandsShown = a.Address;
         actorHandsLast = a;
         void Swap() {
-            SwapPress(ref a.Press);
+            grabbing.SwapPress(ref a.Press);
             (kissMine, a.KissMine) = (a.KissMine, kissMine);
             (kissTilt, a.KissTilt) = (a.KissTilt, kissTilt);
             (kissPressMouse, a.KissPressMouse) = (a.KissPressMouse, kissPressMouse);

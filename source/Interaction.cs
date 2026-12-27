@@ -64,24 +64,40 @@ internal sealed class Press {
 }
 
 // Holding the key: circles over the parts in reach; click = slap, hold = grab and pull.
-public sealed partial class Plugin {
+internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner mouseOwner, HandleScreen handleScreen, HandleGhost handleGhost,
+    FreeArms freeArms, ActorSettings actorSettings, Dictionary<string, RemotePlayer>.ValueCollection pairs,
+    Func<float> uiScale, Func<int, string> comboLabel, Grabbing.ShowTip showTip, Perf perf, Names names, TipsyScreen tipsyScreen,
+    PropDoings propDoings, GrabCircles grabCircles, GrabMesh grabMesh, HandPreview handPreview, SlapImpacts slapImpacts,
+    Grabbing.Controls controls, Grabbing.Permissions permissions, Grabbing.SkinPicks skinPicks, Grabbing.Surfaces surfaces,
+    Grabbing.Pulls pulls, Grabbing.HandActions handActions, Grabbing.Swings swings) {
+    internal sealed record Controls(Func<bool> HandLocked, Func<int?> PhoneHand, Action SayGrabKeyUp, Action Save);
+    internal sealed record Permissions(Func<bool> GrabAllowed, Func<nint, bool> TouchRefused, Func<nint, bool> HairRefused);
+    internal sealed record SkinPicks(HandPreview.FindSkinTarget SkinTarget, Func<nint, ZoneKind, bool> SkinHidesCircle, Func<nint, ZoneKind, bool> SkinReady);
+    internal delegate bool PreferSurface(Vector2 mouse, in Target target, int vertex);
+    internal sealed record Surfaces(PreferSurface LeanInstead, Action<Vector2, bool> AimAtSurface);
+    internal sealed record Pulls(Func<Body, int, BoneSpring> SpringFor, Action<nint, string?> GrabHair, Action<nint, string, float, Vector3> PullLoose);
+    internal sealed record HandActions(Func<Press, float, (GrabReach Result, string Why)> ReachForGrab,
+        Action<HandHold, Target, Vector2, Vector2> DragGrip, Func<Target, ImGuiMouseButton, bool> TailDragClicked);
+    internal sealed record Swings(Func<Target, int, Target> SlapSpotNow, Func<SlapQueue.Click, (HandHold? Left, HandHold? Right)?> TrySwingHands,
+        Action<int, HandHold, HandHold?, Action?> BeginSlapSwing);
+
     private Press? press;
 
-    private bool GrabPressed => press != null;
-    private (nint Actor, int Zone, bool Grabbing)? PressedPart => press is { } p ? (p.Target.Actor, p.Target.Zone, p.Grabbing) : null;
-    private bool GrabOnSkin => press is { Grabbing: true, Touch.Releasing: false };
-    private bool GrabApproaching() => press is { Approaching: true };
+    internal bool GrabPressed => press != null;
+    internal (nint Actor, int Zone, bool Grabbing)? PressedPart => press is { } p ? (p.Target.Actor, p.Target.Zone, p.Grabbing) : null;
+    internal bool GrabOnSkin => press is { Grabbing: true, Touch.Releasing: false };
+    internal bool GrabApproaching() => press is { Approaching: true };
 
-    private void SwapPress(ref Press? other) => (press, other) = (other, press);
+    internal void SwapPress(ref Press? other) => (press, other) = (other, press);
 
     // Changing hands drops the press without turning a click into a slap.
-    private void ForgetGrabPress() => press = null;
-    private void ForgetHandPress() {
+    internal void ForgetGrabPress() => press = null;
+    internal void ForgetHandPress() {
         if(press is { Hands: true }) ForgetGrabPress();
     }
 
     // Arrival and cancellation belong to the same press the walk started with.
-    private readonly struct GrabWalk(Press walking) {
+    internal readonly struct GrabWalk(Press walking) {
         internal ref readonly Target Target => ref walking.Target;
         internal Vector3 ActorAtPress => walking.ActorAtPress;
         internal DateTime ApproachAt => walking.ApproachAt;
@@ -90,7 +106,7 @@ public sealed partial class Plugin {
         internal void Stop() => walking.Approaching = false;
     }
 
-    private GrabWalk? WalkingForGrab => press is { Grabbing: true, Approaching: true } p ? new GrabWalk(p) : null;
+    internal GrabWalk? WalkingForGrab => press is { Grabbing: true, Approaching: true } p ? new GrabWalk(p) : null;
 
     private HandHold? PressHand(Press p) => holds.HandOn(hands, p.Target.Actor, p.Target.Zone, p.Side);
 
@@ -104,36 +120,6 @@ public sealed partial class Plugin {
             foreach(var h in hands) if(h is { Releasing: false, Slap: false } && h.Zone == ZoneDef.SkinZone && h.Actor == p.Target.Actor && h.Spot.ClickedVertex == p.Vertex) p.Touch = h;
     }
     private readonly List<Target> targets = new();
-    internal int CapturingKey;      // 0 = no, 1 = the hold key, 2 = the group key
-
-    /// <summary>In a duty or PvP: nobody moves you there - no following, no leash holding your keys, no /follow, no hops.</summary>
-    private static bool NoFollowHere => InDuty;   // (a PvP match is a duty - the PvP lobby, the Wolves' Den, isn't)
-
-    /// <summary>In a PvP match - a duty. Not the PvP areas outside one (the Wolves' Den): the game calls those PvP too.</summary>
-    private static bool InPvPMatch => Client.IsPvP && InDuty;
-
-    private static bool InDuty =>
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty] ||
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty56] ||
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty95];
-
-    /// <summary>Cutscenes always work (a duty's cutscene too).</summary>
-    private static bool InCutscene =>
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.OccupiedInCutSceneEvent] ||
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.WatchingCutscene] ||
-        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.WatchingCutscene78];
-
-    /// <summary>Where you are, for what a drink shows (Tipsiness).</summary>
-    private static Tipsiness.Place TipsyPlace() {
-        var swims = Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Swimming] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Diving];
-        return new(Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting], InDuty, InPvPMatch, InCutscene, swims,
-            Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] || swims || InCutscene);
-    }
-
-    // (a mouse button: straight from the mouse - the game's key state doesn't have them all; only with the game in front)
-    internal static bool MouseKey(VirtualKey key) => key is VirtualKey.LBUTTON or VirtualKey.RBUTTON or VirtualKey.MBUTTON or VirtualKey.XBUTTON1 or VirtualKey.XBUTTON2;
-    internal static bool MouseKeyDown(VirtualKey key) => (GetAsyncKeyState((int)key) & 0x8000) != 0 && GameInFront();
-    internal static bool KeyDown(VirtualKey key) => MouseKey(key) ? MouseKeyDown(key) : Keys.IsVirtualKeyValid(key) && Keys[key];
 
     // ---- the two hands' buttons: the left and the right mouse button, unless set to something else
     private readonly bool[] handDown = new bool[2], handWas = new bool[2], handClicked = new bool[2];
@@ -141,20 +127,11 @@ public sealed partial class Plugin {
 
     private bool slideDown;   // (the slide button: the hand - or the mouth - follows the mouse over the skin; the middle mouse button, unless changed)
 
-    private bool HandDown(int side) => handDown[side];
-    private bool HandClicked(int side) => handClicked[side];
-
-    private int? GrabPhoneHand => phoneUp ? PhoneHandSide : null;
-
-    private (bool Left, bool RightClicked, bool Slide) UpdateHandButtons() {
-        var slide = CapturingKey == 0 && ComboDown(config.SlideKey);
-        var left = CapturingKey == 0 && ComboDown(config.LeftHandKey);
-        var right = CapturingKey == 0 && ComboDown(config.RightHandKey);
-        return MapHandButtons(left, right, slide, GrabPhoneHand);
-    }
+    internal bool HandDown(int side) => handDown[side];
+    internal bool HandClicked(int side) => handClicked[side];
 
     // (the kiss goes by the buttons themselves, whichever hand they're for)
-    private (bool Left, bool RightClicked, bool Slide) MapHandButtons(bool left, bool right, bool slide, int? phoneHand) {
+    internal (bool Left, bool RightClicked, bool Slide) MapHandButtons(bool left, bool right, bool slide, int? phoneHand) {
         slideDown = slide;
         var rightClicked = right && handOfButton[1] == null;
         for(var button = 0; button < 2; button++) {
@@ -174,25 +151,9 @@ public sealed partial class Plugin {
         return (left, rightClicked, slide);
     }
 
-    /// <summary>Whether anyone's grabbed or slapped at all now, whatever's pressed.</summary>
-    private bool GrabAllowed() => config.Enabled && HandsRunning && Client.IsLoggedIn &&
-        !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
-        (config.InGpose || !Client.IsGPosing) && (config.InDuty || !InDuty || InCutscene);
+    internal readonly record struct GrabInput(bool Group, bool GrabOn, int? PhoneHand, int Hand, bool UpDownMirror);
 
-    private void UpdateInteraction(Acting acting) {
-        using var scope = acting.Begin();
-        var now = clock.Elapsed.TotalSeconds;
-        UpdateHandLock();
-        UpdateUpDownMirror();
-        var buttons = UpdateHandButtons();
-        SlapsWaitingTick(now);
-        handPreview.DropUnusedNativeGhost();
-        UpdateGrabOverlay(acting, now, GrabKeys(acting, buttons), out grabOverlayUp);
-    }
-
-    private readonly record struct GrabInput(bool Group, bool GrabOn, int? PhoneHand, int Hand, bool UpDownMirror);
-
-    private void UpdateGrabOverlay(Acting acting, double now, GrabInput? keys, out bool grabOverlayUp) {
+    internal void UpdateGrabOverlay(Acting acting, double now, GrabInput? keys, out bool grabOverlayUp) {
         grabOverlayUp = keys.HasValue;
         if(keys is not { } input) { GrabKeyUp(now); return; }
         var (fixedGrab, previewHover) = FindGrabTargets(acting);
@@ -217,7 +178,7 @@ public sealed partial class Plugin {
         // button's a slap then)
         var holding = press is { Grabbing: true, Hands: true } grab && !SlapRolled(grab, now) ? grab.Side : -1;
         // (an elbow of yours under the mouse, or in hand: the rest waits, held as it is)
-        if(grabbing.UpdateHoldElbow(mouse, input.Group, now, draw, press, holding, handClicked, grabOverlayUp, input.PhoneHand != null, grabMesh.PickedForElbow)) {
+        if(UpdateHoldElbow(mouse, input.Group, now, draw, press, holding, handClicked, grabOverlayUp, input.PhoneHand != null, grabMesh.PickedForElbow)) {
             grabMesh.ResetSlidePick();
             handPreview.Stop();
             ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
@@ -236,29 +197,11 @@ public sealed partial class Plugin {
         ImGui.End();
     }
 
-    private GrabInput? GrabKeys(Acting acting, (bool Left, bool RightClicked, bool Slide) buttons) {
-        var group = CapturingKey == 0 && ComboDown(config.GroupKey);
-        var grabOn = ComboDown(config.Key);
-        var kissKey = CapturingKey == 0 && config.KissKey != 0 && ComboDown(config.KissKey);
-        KissKeyPress(kissKey);
-        var held = GrabAllowed() && CapturingKey == 0 && (grabOn || group || kissKey) && !(SelfLalafell && kissKey);
-        // (the kiss key held - or, kissing on, the group key: the mouse is the lips'; the grab key still grabs)
-        {
-            var lips = held && (kissKey || (kissMode && group));
-            if(lips || !(grabOn || group)) held = false;
-            UpdateKissInput(acting, lips, buttons);
-        }
-        return held ? new GrabInput(group, grabOn, GrabPhoneHand, PickHandNow, upDownMirror) : null;
-    }
-
-    private void SayGrabKeyUp() =>
-        Log.Trace("hands", $"let go: the grab key's off / not allowed now (enabled {config.Enabled}, hands running {HandsRunning}, combat {Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]}, duty {InDuty})");
-
     private void GrabKeyUp(double now) {
         mouseOwner.End(MouseOwner.Kind.HoldElbow);
         grabMesh.ResetSlidePick();
         if(press != null) {
-            SayGrabKeyUp();
+            controls.SayGrabKeyUp();
             Release(now);
         }
         targets.Clear();
@@ -283,7 +226,7 @@ public sealed partial class Plugin {
             handPreview.ForgetTargets();
             grabMesh.ExpirePick();
         } else if(!previewHover || !handPreview.TryHoverTargets(searchActor, searchAt, targets, pickActors)) {
-            using(Time("preview: target search")) grabCircles.FindTargets(acting, targets, pickActors);
+            using(perf.Time("preview: target search")) grabCircles.FindTargets(acting, targets, pickActors);
             if(previewHover) handPreview.KeepHoverTargets(searchActor, searchAt, targets, pickActors);
             else handPreview.ForgetTargets();
         }
@@ -344,13 +287,13 @@ public sealed partial class Plugin {
                 pickedVertex = wristAt;
                 pickedHit = default;   // (not where the mouse is)
             }
-            if(picked && consents.TouchRefused(pickedActor)) picked = false;   // (their Touch off for you: nothing of theirs to grab)
+            if(picked && permissions.TouchRefused(pickedActor)) picked = false;   // (their Touch off for you: nothing of theirs to grab)
             // the hair itself under the mouse: the lock that bit of it hangs from, taken there - anywhere on the hair, not
             // only near a lock's bones. No lock for it: the lock of hair's circle kept over that same one's hair - the
             // skin's pick left (over the face, a breast, someone else in front...: the skin's)
             if(picked && Skin(pickedActor) is { } hairCloud && pickedVertex >= 0 && pickedVertex < hairCloud.Vertices.Count &&
                hairCloud.Vertices[pickedVertex].Area == TouchArea.Hair) {
-                if(config.ZoneOn(ZoneKind.Hair) && !consents.HairRefused(pickedActor) && grabCircles.HairTarget(pickedActor, pickedVertex, pickCamera, out var hairTarget)) {
+                if(config.ZoneOn(ZoneKind.Hair) && !permissions.HairRefused(pickedActor) && grabCircles.HairTarget(pickedActor, pickedVertex, pickCamera, out var hairTarget)) {
                     targets.RemoveAll(t => t.Actor == pickedActor && t.Zone == HairZone);   // (their circle on the lock nearest the mouse: this one instead)
                     targets.Add(hairTarget);
                     hovered = targets.Count - 1;
@@ -371,7 +314,7 @@ public sealed partial class Plugin {
                     if(reprojectedVertex == pickedVertex) {
                         targets.Add(reprojected);
                         hovered = targets.Count - 1;
-                    } else if(SkinTarget(pickedActor, pickedVertex, out var skinTarget)) {
+                    } else if(skinPicks.SkinTarget(pickedActor, pickedVertex, out var skinTarget)) {
                         targets.Add(skinTarget);
                         hovered = targets.Count - 1;
                     }
@@ -391,20 +334,18 @@ public sealed partial class Plugin {
                 } else
                 hovered = targets.FindIndex(t => t.Actor == pickedActor && ZoneDef.All[t.Zone].Kind == pickedKind &&
                     (pickedSide < 0 || SideOf(t.Zone) == pickedSide));
-            } else if(hovered >= 0 && SkinHidesCircle(targets[hovered].Actor, ZoneDef.All[targets[hovered].Zone].Kind)) hovered = -1;
+            } else if(hovered >= 0 && skinPicks.SkinHidesCircle(targets[hovered].Actor, ZoneDef.All[targets[hovered].Zone].Kind)) hovered = -1;
         } else grabMesh.ResetSlidePick();
-        if(hovered >= 0 && consents.TouchRefused(targets[hovered].Actor)) hovered = -1;
+        if(hovered >= 0 && permissions.TouchRefused(targets[hovered].Actor)) hovered = -1;
         if(hovered >= 0 && ZoneDef.All[targets[hovered].Zone].Kind == ZoneKind.Hand) hovered = -1;   // (hands: the hold hands key's only)
         return new(hovered, meshVertex, meshHit, otherSlaps);
     }
-
-    private bool SkinHidesCircle(nint actor, ZoneKind kind) => SkinCovers(actor, kind) || SkinLacks(actor, kind);
 
     private (int Hovered, int Pair) AimGrab(Acting acting, GrabPick pick, Vector2 mouse, double now, GrabInput input, ImGuiViewportPtr viewport) {
         var (hovered, meshVertex, meshHit, otherSlaps) = pick;
         var (group, grabOn, phoneHand, hand, _) = input;
         // (a table, a wall seen right next to them: that, if it's what the mouse is on - SurfaceHands.cs)
-        if(hovered >= 0 && press == null && grabOn && !group && !slideDown && LeanInstead(mouse, targets[hovered], meshVertex)) (hovered, meshVertex) = (-1, -1);
+        if(hovered >= 0 && press == null && grabOn && !group && !slideDown && surfaces.LeanInstead(mouse, targets[hovered], meshVertex)) (hovered, meshVertex) = (-1, -1);
         ImGui.InvisibleButton("##GrabbySlappyArea", viewport.Size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
         // group: the other cheek / breast of the same character goes with it (belly and thighs stay solo)
         var pair = -1;
@@ -426,24 +367,14 @@ public sealed partial class Plugin {
                 Button = hand == 1 ? ImGuiMouseButton.Right : ImGuiMouseButton.Left,
                 Vertex = meshVertex, Hit = meshHit,
             };
-            GrabHair(press.Target.Actor, press.Target.Lock);
+            pulls.GrabHair(press.Target.Actor, press.Target.Lock);
         }
         if(otherSlaps && hovered >= 0 && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)) SlapOther(press!, targets[hovered], meshVertex, meshHit, now);
         // nobody under the mouse: a hand on whatever's there, if it reaches (SurfaceHands.cs)
         if(ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && hovered < 0 && config.UseHands &&
            (press == null || press is { Grabbing: true, Hands: true, Approaching: false, Pair: null } && handDown[1 - press.Side]) &&
-           (grabOn || group)) AimAtSurface(mouse, grabOn);
+           (grabOn || group)) surfaces.AimAtSurface(mouse, grabOn);
         return (hovered, pair);
-    }
-
-    private void AimAtSurface(Vector2 mouse, bool grabOn) {
-        // The group key alone can still put a prop down.
-        if(!RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
-    }
-
-    // The lock under the mouse at the click is the one pulled or slapped, even if the slap had to wait.
-    private void GrabHair(nint actor, string? key) {
-        if(key != null) PickHair(actor, key);
     }
 
     private void UpdateGrabPress(Vector2 mouse, double now, bool upDownMirror) {
@@ -463,7 +394,7 @@ public sealed partial class Plugin {
             Release(now);
             return;
         }
-        if(!press.Grabbing && (now - press.StartTime > config.ClickTime || Vector2.Distance(mouse, press.StartMouse) > 8 * UiScale))
+        if(!press.Grabbing && (now - press.StartTime > config.ClickTime || Vector2.Distance(mouse, press.StartMouse) > 8 * uiScale()))
             StartGrab(press);
         // walking over to them: the hand tries again as you go - in reach, it takes hold
         if(press is { Grabbing: true, Approaching: true } walking) WalkToGrab(walking);
@@ -471,35 +402,15 @@ public sealed partial class Plugin {
         // (with hands too: the part follows the mouse and the hand follows the part - except the penis in a hand:
         // there the hand moves, strokes along it and pulls it about)
         if(press.Hands && PressHand(press) is { Grip.HasChain: true } gripHold)
-            DragGrip(gripHold, press.Target, mouse, press.StartMouse);
+            handActions.DragGrip(gripHold, press.Target, mouse, press.StartMouse);
         else if(press.Target.Zone != ZoneDef.SkinZone) Drag(press, mouse, upDownMirror);   // (resting on the skin: nothing to pull)
     }
 
-    private enum GrabReach { Hold, Walk, Drag }
-
-    /// <summary>Try the hand of the button you clicked with, or both for a group grab. On the way over, keep trying
-    /// unless a hand DPS has taken that hand.</summary>
-    private (GrabReach Result, string Why) ReachForGrab(Press p, float reachFactor) {
-        var t = p.Target;
-        var zone = ZoneDef.All[t.Zone];
-        if((p.Approaching || config.UseHands || zone.Kind == ZoneKind.Hand && IsPair(t.Actor)) &&
-            TryStartHands(t, p.Pair, p.Pair == null ? p.Side : null, p.Vertex, reachFactor, p.Hit))
-            return (GrabReach.Hold, string.Empty);
-        if(p.Approaching) return (DpsHasHandFor(p) ? GrabReach.Drag : GrabReach.Walk, handsMissWhy);
-
-        var acting = holds.ActingNow;
-        if(acting.Self is { } why)
-            Log.Trace("hands", $"no hand on {Who(t.Actor)}'s {new OurText(zone.Name)}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
-                $"movement hook {walker.IsOn}, hands grab it {HandsGrab(zone)}, riding {SelfRiding()}, " +
-                $"{FlatDistance(ActorAt(t.Actor), why.Position):0.0} m away - {handsMissWhy}");
-        var walk = !DpsHasHandFor(p) && config.UseHands && config.GrabApproach && walker.IsOn && acting.Self is { } approacher &&
-            t.Actor != approacher.Address && HandsGrab(zone) && !SelfRiding() && FlatDistance(ActorAt(t.Actor), approacher.Position) < 12f;
-        return (walk ? GrabReach.Walk : GrabReach.Drag, handsMissWhy);
-    }
+    internal enum GrabReach { Hold, Walk, Drag }
 
     private void StartGrab(Press p) {
         p.Grabbing = true;
-        var reach = ReachForGrab(p, 1f).Result;
+        var reach = handActions.ReachForGrab(p, 1f).Result;
         p.Hands = reach == GrabReach.Hold;
         if(p.Hands) HandsStarted(p);
         if(reach == GrabReach.Walk) {
@@ -513,7 +424,7 @@ public sealed partial class Plugin {
     }
 
     private void GrabPart(Target t) {
-        var spring = SpringFor(BodyFor(t.Actor), t.Zone);
+        var spring = pulls.SpringFor(BodyFor(t.Actor), t.Zone);
         spring.Held = true;
         spring.BulgeTarget = -spring.Zone.Squeeze * Strength(config) * config.GrabSqueeze;
     }
@@ -527,7 +438,7 @@ public sealed partial class Plugin {
             if(t.Actor == walking.Target.Actor && t.Zone == walking.Target.Zone && t.Lock == walking.Target.Lock) { walking.Target = t; walking.ActorAtPress = ActorAt(t.Actor); break; }
         // (a little inside your reach - 10% - not at its very edge; got there and still not: as far as it does reach)
         var factor = walking.ArrivedAt is { } got && (DateTime.UtcNow - got).TotalSeconds > 0.6 ? 1f : 0.9f;
-        var (reach, why) = ReachForGrab(walking, factor);
+        var (reach, why) = handActions.ReachForGrab(walking, factor);
         if(reach == GrabReach.Hold) {
             walking.Hands = true;
             walking.Approaching = false;
@@ -566,7 +477,7 @@ public sealed partial class Plugin {
             }
             if(focus != null) {
                 // the penis without its skin known: the wheel sets how thick it is (the hand wraps round it)
-                if(ZoneDef.All[focus.Zone].Kind == ZoneKind.Penis && !(config.SnapToSkin && SkinReady(focus.Actor, ZoneKind.Penis))) {
+                if(ZoneDef.All[focus.Zone].Kind == ZoneKind.Penis && !(config.SnapToSkin && skinPicks.SkinReady(focus.Actor, ZoneKind.Penis))) {
                     if(MeasuredRadius(focus.Actor) > 0)
                         config.PenisFit = Math.Clamp(config.PenisFit - wheelTurn * 0.03f, 0.5f, 2f);
                     else config.PenisRadius = Math.Clamp(config.PenisRadius - wheelTurn * 0.001f, 0.006f, 0.06f);
@@ -574,7 +485,7 @@ public sealed partial class Plugin {
                 // an ear / the tail / a lock of hair (as thick as an ear): the wheel sets how thick it is (the fingers wrap round it)
                 else if(ZoneDef.All[focus.Zone].Kind == ZoneKind.Tail) config.TailRadius = Math.Clamp(config.TailRadius - wheelTurn * 0.002f, 0.005f, 0.1f);
                 else if(ZoneDef.All[focus.Zone].Kind is ZoneKind.Ears or ZoneKind.Hair) config.EarRadius = Math.Clamp(config.EarRadius - wheelTurn * 0.001f, 0.003f, 0.05f);
-                Save();   // (written once you stop scrolling)
+                controls.Save();   // (written once you stop scrolling)
             }
         }
     }
@@ -599,7 +510,115 @@ public sealed partial class Plugin {
     // (everyone with a circle is in it already: added before any of their circles are made)
     private readonly List<nint> pickActors = new();
 
-    private IReadOnlyList<nint> PickCandidates => pickActors;
+    internal IReadOnlyList<nint> PickCandidates => pickActors;
+}
+
+public sealed partial class Plugin {
+    internal int CapturingKey;      // 0 = no, 1 = the hold key, 2 = the group key
+
+    /// <summary>In a duty or PvP: nobody moves you there - no following, no leash holding your keys, no /follow, no hops.</summary>
+    private static bool NoFollowHere => InDuty;   // (a PvP match is a duty - the PvP lobby, the Wolves' Den, isn't)
+
+    /// <summary>In a PvP match - a duty. Not the PvP areas outside one (the Wolves' Den): the game calls those PvP too.</summary>
+    private static bool InPvPMatch => Client.IsPvP && InDuty;
+
+    private static bool InDuty =>
+        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty] ||
+        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty56] ||
+        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.BoundByDuty95];
+
+    /// <summary>Cutscenes always work (a duty's cutscene too).</summary>
+    private static bool InCutscene =>
+        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.OccupiedInCutSceneEvent] ||
+        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.WatchingCutscene] ||
+        Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.WatchingCutscene78];
+
+    /// <summary>Where you are, for what a drink shows (Tipsiness).</summary>
+    private static Tipsiness.Place TipsyPlace() {
+        var swims = Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Swimming] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Diving];
+        return new(Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] || Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Casting], InDuty, InPvPMatch, InCutscene, swims,
+            Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.Mounted] || swims || InCutscene);
+    }
+
+    // (a mouse button: straight from the mouse - the game's key state doesn't have them all; only with the game in front)
+    internal static bool MouseKey(VirtualKey key) => key is VirtualKey.LBUTTON or VirtualKey.RBUTTON or VirtualKey.MBUTTON or VirtualKey.XBUTTON1 or VirtualKey.XBUTTON2;
+    internal static bool MouseKeyDown(VirtualKey key) => (GetAsyncKeyState((int)key) & 0x8000) != 0 && GameInFront();
+    internal static bool KeyDown(VirtualKey key) => MouseKey(key) ? MouseKeyDown(key) : Keys.IsVirtualKeyValid(key) && Keys[key];
+
+    private int? GrabPhoneHand => phoneUp ? PhoneHandSide : null;
+
+    private (bool Left, bool RightClicked, bool Slide) UpdateHandButtons() {
+        var slide = CapturingKey == 0 && ComboDown(config.SlideKey);
+        var left = CapturingKey == 0 && ComboDown(config.LeftHandKey);
+        var right = CapturingKey == 0 && ComboDown(config.RightHandKey);
+        return grabbing.MapHandButtons(left, right, slide, GrabPhoneHand);
+    }
+
+    /// <summary>Whether anyone's grabbed or slapped at all now, whatever's pressed.</summary>
+    private bool GrabAllowed() => config.Enabled && HandsRunning && Client.IsLoggedIn &&
+        !Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat] && !InPvPMatch &&   // never in combat / PvP
+        (config.InGpose || !Client.IsGPosing) && (config.InDuty || !InDuty || InCutscene);
+
+    private void UpdateInteraction(Acting acting) {
+        using var scope = acting.Begin();
+        var now = clock.Elapsed.TotalSeconds;
+        UpdateHandLock();
+        UpdateUpDownMirror();
+        var buttons = UpdateHandButtons();
+        grabbing.SlapsWaitingTick(now);
+        handPreview.DropUnusedNativeGhost();
+        grabbing.UpdateGrabOverlay(acting, now, GrabKeys(acting, buttons), out grabOverlayUp);
+    }
+
+    private Grabbing.GrabInput? GrabKeys(Acting acting, (bool Left, bool RightClicked, bool Slide) buttons) {
+        var group = CapturingKey == 0 && ComboDown(config.GroupKey);
+        var grabOn = ComboDown(config.Key);
+        var kissKey = CapturingKey == 0 && config.KissKey != 0 && ComboDown(config.KissKey);
+        KissKeyPress(kissKey);
+        var held = GrabAllowed() && CapturingKey == 0 && (grabOn || group || kissKey) && !(SelfLalafell && kissKey);
+        // (the kiss key held - or, kissing on, the group key: the mouse is the lips'; the grab key still grabs)
+        {
+            var lips = held && (kissKey || (kissMode && group));
+            if(lips || !(grabOn || group)) held = false;
+            UpdateKissInput(acting, lips, buttons);
+        }
+        return held ? new Grabbing.GrabInput(group, grabOn, GrabPhoneHand, PickHandNow, upDownMirror) : null;
+    }
+
+    private void SayGrabKeyUp() =>
+        Log.Trace("hands", $"let go: the grab key's off / not allowed now (enabled {config.Enabled}, hands running {HandsRunning}, combat {Conditions[Dalamud.Game.ClientState.Conditions.ConditionFlag.InCombat]}, duty {InDuty})");
+
+    private bool SkinHidesCircle(nint actor, ZoneKind kind) => SkinCovers(actor, kind) || SkinLacks(actor, kind);
+
+    private void AimAtSurface(Vector2 mouse, bool grabOn) {
+        // The group key alone can still put a prop down.
+        if(!RpPlaceByGrab(mouse) && grabOn) LeanHover(mouse);
+    }
+
+    // The lock under the mouse at the click is the one pulled or slapped, even if the slap had to wait.
+    private void GrabHair(nint actor, string? key) {
+        if(key != null) PickHair(actor, key);
+    }
+
+    /// <summary>Try the hand of the button you clicked with, or both for a group grab. On the way over, keep trying
+    /// unless a hand DPS has taken that hand.</summary>
+    private (Grabbing.GrabReach Result, string Why) ReachForGrab(Press p, float reachFactor) {
+        var t = p.Target;
+        var zone = ZoneDef.All[t.Zone];
+        if((p.Approaching || config.UseHands || zone.Kind == ZoneKind.Hand && IsPair(t.Actor)) &&
+            TryStartHands(t, p.Pair, p.Pair == null ? p.Side : null, p.Vertex, reachFactor, p.Hit))
+            return (Grabbing.GrabReach.Hold, string.Empty);
+        if(p.Approaching) return (DpsHasHandFor(p) ? Grabbing.GrabReach.Drag : Grabbing.GrabReach.Walk, handsMissWhy);
+
+        var acting = holds.ActingNow;
+        if(acting.Self is { } why)
+            Log.Trace("hands", $"no hand on {Who(t.Actor)}'s {new OurText(zone.Name)}: hands {config.UseHands}, walk over {config.GrabApproach}, " +
+                $"movement hook {walker.IsOn}, hands grab it {HandsGrab(zone)}, riding {SelfRiding()}, " +
+                $"{FlatDistance(ActorAt(t.Actor), why.Position):0.0} m away - {handsMissWhy}");
+        var walk = !DpsHasHandFor(p) && config.UseHands && config.GrabApproach && walker.IsOn && acting.Self is { } approacher &&
+            t.Actor != approacher.Address && HandsGrab(zone) && !SelfRiding() && FlatDistance(ActorAt(t.Actor), approacher.Position) < 12f;
+        return (walk ? Grabbing.GrabReach.Walk : Grabbing.GrabReach.Drag, handsMissWhy);
+    }
 
     private bool MayPickPlayer(nint actor) => IsPair(actor) || StrangersTest || LocalOne(actor);   // (test: anyone; your test copy)
 
@@ -637,9 +656,15 @@ public sealed partial class Plugin {
         // your hands hold someone else - dropped, its measuring was lost every frame the key was held, and your
         // profile's arm turns came back)
         foreach(var spring in body.Springs) if(spring != null) return;
-        if(PressedPart?.Actor != actor && hands[0]?.Actor != actor && hands[1]?.Actor != actor && !RemoteHolds(actor) &&
+        if(grabbing.PressedPart?.Actor != actor && hands[0]?.Actor != actor && hands[1]?.Actor != actor && !RemoteHolds(actor) &&
             !Follows(actor) && body.Pre == null) bodies.Remove(actor);
     }
+
+    private void PullLoose(nint actor, string zone, float along, Vector3 to) => looseDrag[(actor, zone)] = (along, to, false);
+
+    /// <summary>What was clicked, where that is by now: they may be walking.</summary>
+    private Target SlapSpotNow(Target t, int vertex) =>
+        t.Lock == null && float.IsNaN(t.Along) && (t.Zone == ZoneDef.SkinZone ? SkinTarget(t.Actor, vertex, out var here) : TargetFor(t.Actor, t.Zone, out here)) ? here : t;
 }
 
 internal sealed class GrabCircles(Settings config, Companions companions, Func<Nearby> NearYou, Func<nint, bool> MayPickPlayer,
@@ -844,7 +869,7 @@ internal sealed class GrabCircles(Settings config, Companions companions, Func<N
     }
 }
 
-public sealed partial class Plugin {
+internal sealed partial class Grabbing {
     /// <summary>Holding: the part follows the mouse, flat to the camera, as far as its limit lets it.</summary>
     private void Drag(Press grab, Vector2 mouse, bool upDownMirror) {
         DragOne(grab, grab.Target, mouse, upDownMirror);
@@ -859,12 +884,12 @@ public sealed partial class Plugin {
             !GameGui.WorldToScreen(t.Centre + Vector3.UnitY * step, out var y) ||
             !GameGui.WorldToScreen(t.Centre + Vector3.UnitZ * step, out var z)) return;
         var move = GrabRules.ScreenToWorldMove((x - at) / step, (y - at) / step, (z - at) / step, mouse - grab.StartMouse);
-        var spring = SpringFor(BodyFor(t.Actor), t.Zone);
+        var spring = pulls.SpringFor(BodyFor(t.Actor), t.Zone);
         // an ear / the tail / a lock of hair: the spot you took goes where you drag it (it bends there - as far as it can reach)
         if(spring.Zone.Kind is ZoneKind.Ears or ZoneKind.Tail or ZoneKind.Hair && !float.IsNaN(t.Along) && !mirror &&
             Root(t.Actor, out var partAt, out var partTurn, out var partScale)) {
             var to = Vector3.Transform(t.Centre + move - partAt, Quaternion.Inverse(partTurn)) / partScale;
-            PullLoose(t.Actor, spring.Zone.Name, t.Along, to);
+            pulls.PullLoose(t.Actor, spring.Zone.Name, t.Along, to);
             spring.OffsetTarget = spring.TurnTarget = Vector3.Zero;
             return;
         }
@@ -881,17 +906,15 @@ public sealed partial class Plugin {
         spring.TurnTarget = turn;
     }
 
-    private void PullLoose(nint actor, string zone, float along, Vector3 to) => looseDrag[(actor, zone)] = (along, to, false);
-
-    private void Release(double now) {
+    internal void Release(double now) {
         if(press == null) return;
         var t = press.Target;
-        var spring = SpringFor(BodyFor(t.Actor), t.Zone);
+        var spring = pulls.SpringFor(BodyFor(t.Actor), t.Zone);
         if(press.Hands) {
-            holds.ReleaseHands(holds.ActingNow, handLock);
-            Save();   // keeps a hand distance changed with the wheel
+            holds.ReleaseHands(holds.ActingNow, controls.HandLocked());
+            controls.Save();   // keeps a hand distance changed with the wheel
         }
-        if(press.Grabbing && press.Hands && handLock) {
+        if(press.Grabbing && press.Hands && controls.HandLocked()) {
             // hand lock: it stays where it's held (and pulled) - only the lock key lets go
             press = null;
             return;
@@ -899,10 +922,10 @@ public sealed partial class Plugin {
         if(press.Grabbing) {
             // let go: it springs back on its own (the pull it had becomes the wobble)
             ReleaseSpring(spring);
-            if(press.Pair is { } both) ReleaseSpring(SpringFor(BodyFor(both.Actor), both.Zone));
+            if(press.Pair is { } both) ReleaseSpring(pulls.SpringFor(BodyFor(both.Actor), both.Zone));
         }
         // (a click on the tail you drag them by, with that hand's button: it lets go - TailDrag.cs)
-        else if(TailDragClicked(t, press.Button)) { press = null; return; }
+        else if(handActions.TailDragClicked(t, press.Button)) { press = null; return; }
         var brief = MeantAsSlap(press, now);
         if(!press.Grabbing || brief) SlapClicked(t, press.Pair, press.Side, press.Vertex, press.Hit, brief, now);
         press = null;
@@ -920,13 +943,13 @@ public sealed partial class Plugin {
     /// <summary>Your hand sent to someone else's butt and let go again at once, nothing pulled: meant as a slap. Told as it's
     /// let go, so taking hold never waits for it.</summary>
     private bool MeantAsSlap(Press p, double now) => p is { Grabbing: true, Hands: true } && config.HandSlaps && SwungSlap(p.Target.Zone, p.Target.Actor, holds.ActingNow.Self?.Address ?? 0) &&
-        now - p.StartTime < BriefTouch && Vector2.Distance(tipsyScreen.Mouse(ImGui.GetMousePos()), p.StartMouse) < BriefDrag * UiScale;
+        now - p.StartTime < BriefTouch && Vector2.Distance(tipsyScreen.Mouse(ImGui.GetMousePos()), p.StartMouse) < BriefDrag * uiScale();
 
     /// <summary>Where a hand let go at once is meant as a slap: on someone else's butt.</summary>
-    internal static bool SwungSlap(int zone, nint on, nint slapper) => ZoneDef.All[zone].Kind == ZoneKind.Butt && on != slapper;
+    private static bool SwungSlap(int zone, nint on, nint slapper) => ZoneDef.All[zone].Kind == ZoneKind.Butt && on != slapper;
 
     /// <summary>Asked as it goes, not as it's clicked: fighting by now, them gone, or their Touch off for you since - not any more.</summary>
-    private bool SlapAllowed(Target t) => GrabAllowed() && ObjectAlive(t.Actor) && !consents.TouchRefused(t.Actor) && !(ZoneDef.All[t.Zone].Kind == ZoneKind.Hair && consents.HairRefused(t.Actor));
+    private bool SlapAllowed(Target t) => permissions.GrabAllowed() && ObjectAlive(t.Actor) && !permissions.TouchRefused(t.Actor) && !(ZoneDef.All[t.Zone].Kind == ZoneKind.Hair && permissions.HairRefused(t.Actor));
 
     private int slapCounter;
     private readonly SlapQueue slaps = new();
@@ -942,7 +965,7 @@ public sealed partial class Plugin {
     private void SlapOther(Press p, Target t, int vertex, SurfaceHit hit, double now) {
         var side = 1 - p.Side;
         var button = side == 1 ? ImGuiMouseButton.Right : ImGuiMouseButton.Left;
-        if(!propDoings.RpFullPress(side) && !TailDragClicked(t, button)) SlapClicked(t, null, side, vertex, hit, false, now);
+        if(!propDoings.RpFullPress(side) && !handActions.TailDragClicked(t, button)) SlapClicked(t, null, side, vertex, hit, false, now);
     }
 
     /// <summary>A click: a slap - now, or as soon as that hand's last one has landed.</summary>
@@ -955,7 +978,7 @@ public sealed partial class Plugin {
     /// <summary>With your hand, if it reaches (the part jolts when the hand gets there), else at once.</summary>
     private void SlapNow(SlapQueue.Click click, double now) {
         var (t, pair, vertex) = (click.Target, click.Pair, click.Vertex);
-        GrabHair(t.Actor, t.Lock);
+        pulls.GrabHair(t.Actor, t.Lock);
         // (by hand: harder - a real swing behind it)
         if(config.UseHands && config.HandSlaps && HandSlap(click, () => slapImpacts.SlapHit(t, pair, vertex, now, SlapImpacts.HandSlapBoost))) return;
         if(click.Brief) return;
@@ -964,37 +987,76 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The UI, every frame) a click that waited goes as soon as its hand's free - if it still may.</summary>
-    private void SlapsWaitingTick(double now) {
+    internal void SlapsWaitingTick(double now) {
         for(var side = 0; side < 2; side++)
             if(slaps.Waiting(side) is { } click && slaps.Next(side, SlapsSwinging, SlapStillMeant(click), now) != null)
-                SlapNow(click with { Target = SlapSpotNow(click.Target, click.Vertex), Pair = click.Pair is { } both ? SlapSpotNow(both, -1) : null }, now);
+                SlapNow(click with { Target = swings.SlapSpotNow(click.Target, click.Vertex), Pair = click.Pair is { } both ? swings.SlapSpotNow(both, -1) : null }, now);
     }
-
-    /// <summary>What was clicked, where that is by now: they may be walking.</summary>
-    private Target SlapSpotNow(Target t, int vertex) =>
-        t.Lock == null && float.IsNaN(t.Along) && (t.Zone == ZoneDef.SkinZone ? SkinTarget(t.Actor, vertex, out var here) : TargetFor(t.Actor, t.Zone, out here)) ? here : t;
 
     /// <summary>Not for somebody else's hands meanwhile (an actor's, yours again), nor with one that's grabbing now, has something in it, or has taken
     /// hold of what it didn't have at the click.</summary>
     private bool SlapStillMeant(SlapQueue.Click click) {
         if(!SlapAllowed(click.Target) || click.By != (holds.ActingNow.Self?.Address ?? 0)) return false;
         for(var side = 0; side < 2; side++)
-            if(click.Needs(side) && (press is { Grabbing: true } p && (p.Pair != null || p.Side == side) || propDoings.RpHandFull(side) || GrabPhoneHand == side ||
+            if(click.Needs(side) && (press is { Grabbing: true } p && (p.Pair != null || p.Side == side) || propDoings.RpHandFull(side) || controls.PhoneHand() == side ||
                hands[side] is { Slap: false, Releasing: false } held && held != click.Had(side))) return false;
         return true;
     }
 
     /// <summary>Clicks still waiting: none any more.</summary>
-    private void SlapsForget() => slaps.Clear();
+    internal void SlapsForget() => slaps.Clear();
 
     /// <summary>Your arms the mouse goes through: 1 the left, 2 the right. The one of the button that's down, holding or reaching: what's under it
     /// is meant, so the same hand can be put again where it lies, and never takes itself - to the other hand's button, and with none pressed, it's there.
     /// Any in the middle of a slap, and to a slap of the other hand's the one that's only just taken hold: what's behind it is slapped, not your own arm.</summary>
-    private int ArmsNotThere(int pickHand) {
+    internal int ArmsNotThere(int pickHand) {
         var holding = press is { Grabbing: true, Hands: true } p && SlapRolled(p, clock.Elapsed.TotalSeconds) ? p.Side : -1;
         var gone = 0;
         for(var side = 0; side < 2; side++) if(hands[side] is { } on && (on.Slap || side == holding || side == pickHand && !on.Releasing)) gone |= 1 << side;
         return gone;
+    }
+
+    /// <summary>A slap with your hand (the button's - both for a group slap): it swings in, the hit when it lands, and
+    /// it's straight back. False: no free hand / out of reach (the slap's done without one).</summary>
+    private bool HandSlap(SlapQueue.Click click, Action hit) {
+        if(ZoneDef.All[click.Target.Zone].Kind is not (ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Penis or ZoneKind.Skin or ZoneKind.Balls)) return false;
+        if(swings.TrySwingHands(click) is not { } was) return false;
+        var first = true;
+        for(var s = 0; s < 2; s++) {
+            var before = s == 0 ? was.Left : was.Right;
+            if(hands[s] is not { } swung || swung == before) continue;
+            swung.Slap = true;
+            swung.Strike.SlapId = ++slapCounter;   // (pairs see it too: RemoteHands.cs)
+            swung.Strike.SlapGroup = click.Pair != null;
+            swings.BeginSlapSwing(s, swung, before, first ? hit : null);
+            first = false;
+        }
+        return !first;
+    }
+
+    /// <summary>The mouse is your other hand's, sliding along a table or a wall - or hasn't moved since: the hand resting on skin stays where it is.</summary>
+    private bool LeanHeldStill(Press p, Vector2 mouse) {
+        if(mouseOwner.Dragging == MouseOwner.Kind.Lean) return true;
+        if(p.LeanMouse is not { } stood) return false;
+        if(Vector2.Distance(stood, mouse) <= 2 * uiScale()) return true;
+        p.LeanMouse = null;
+        return false;
+    }
+
+    /// <summary>The mouse is sliding a resting hand of yours over this one, its arm the rebuilt one: that slides over all of the
+    /// body's skin, so it isn't stopped at the edge of a part. (An arm placed the plain way is.)</summary>
+    private bool SlidesOn(nint actor) => press is { Grabbing: true, Touch: { Releasing: false, Arm.NewArm: true } hold } && hold.Actor == actor;
+    /// <summary>...over yourself: your hair, ears and tail lying over the skin don't stop it either.</summary>
+    internal bool SlidesOnSelf(nint actor) => SlidesOn(actor) && press!.Touch!.Spot.OwnBody;
+
+    internal void EndGrab() {
+        mouseOwner.End(MouseOwner.Kind.HoldElbow);
+        if(press == null) return;
+        if(press.Hands) holds.ReleaseHands(holds.ActingNow, controls.HandLocked());
+        // (ending a grab on someone who's gone: don't make a body for them)
+        ReleaseSpring(bodies.GetValueOrDefault(press.Target.Actor)?.Springs[press.Target.Zone]);
+        if(press.Pair is { } both) ReleaseSpring(bodies.GetValueOrDefault(both.Actor)?.Springs[both.Zone]);
+        press = null;
     }
 }
 
@@ -1246,49 +1308,6 @@ public sealed partial class Plugin {
         SlapLeaves(side, before);
         if(hit != null) swung.Strike.SlapImpact = hit;
         SlapShaftSide(swung);
-    }
-
-    /// <summary>A slap with your hand (the button's - both for a group slap): it swings in, the hit when it lands, and
-    /// it's straight back. False: no free hand / out of reach (the slap's done without one).</summary>
-    private bool HandSlap(SlapQueue.Click click, Action hit) {
-        if(ZoneDef.All[click.Target.Zone].Kind is not (ZoneKind.Breasts or ZoneKind.Butt or ZoneKind.Penis or ZoneKind.Skin or ZoneKind.Balls)) return false;
-        if(TrySwingHands(click) is not { } was) return false;
-        var first = true;
-        for(var s = 0; s < 2; s++) {
-            var before = s == 0 ? was.Left : was.Right;
-            if(hands[s] is not { } swung || swung == before) continue;
-            swung.Slap = true;
-            swung.Strike.SlapId = ++slapCounter;   // (pairs see it too: RemoteHands.cs)
-            swung.Strike.SlapGroup = click.Pair != null;
-            BeginSlapSwing(s, swung, before, first ? hit : null);
-            first = false;
-        }
-        return !first;
-    }
-
-    /// <summary>The mouse is your other hand's, sliding along a table or a wall - or hasn't moved since: the hand resting on skin stays where it is.</summary>
-    private bool LeanHeldStill(Press p, Vector2 mouse) {
-        if(mouseOwner.Dragging == MouseOwner.Kind.Lean) return true;
-        if(p.LeanMouse is not { } stood) return false;
-        if(Vector2.Distance(stood, mouse) <= 2 * UiScale) return true;
-        p.LeanMouse = null;
-        return false;
-    }
-
-    /// <summary>The mouse is sliding a resting hand of yours over this one, its arm the rebuilt one: that slides over all of the
-    /// body's skin, so it isn't stopped at the edge of a part. (An arm placed the plain way is.)</summary>
-    private bool SlidesOn(nint actor) => press is { Grabbing: true, Touch: { Releasing: false, Arm.NewArm: true } hold } && hold.Actor == actor;
-    /// <summary>...over yourself: your hair, ears and tail lying over the skin don't stop it either.</summary>
-    private bool SlidesOnSelf(nint actor) => SlidesOn(actor) && press!.Touch!.Spot.OwnBody;
-
-    private void EndGrab() {
-        mouseOwner.End(MouseOwner.Kind.HoldElbow);
-        if(press == null) return;
-        if(press.Hands) holds.ReleaseHands(holds.ActingNow, handLock);
-        // (ending a grab on someone who's gone: don't make a body for them)
-        ReleaseSpring(bodies.GetValueOrDefault(press.Target.Actor)?.Springs[press.Target.Zone]);
-        if(press.Pair is { } both) ReleaseSpring(bodies.GetValueOrDefault(both.Actor)?.Springs[both.Zone]);
-        press = null;
     }
 }
 

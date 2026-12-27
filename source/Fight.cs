@@ -474,7 +474,7 @@ public sealed partial class Plugin {
             fightMe.Block = false;
             fightStaggerUntil = 0;
             fightReviveAt = now + FightReviveWait;
-            try { EndGrab(); } catch(Exception) { }   // (nothing held on to)
+            try { grabbing.EndGrab(); } catch(Exception) { }   // (nothing held on to)
             Count(ref config.StatDeaths);
             Say("[Slappy & Grabby] you're knocked out!");
             return;

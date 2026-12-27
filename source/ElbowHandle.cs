@@ -24,9 +24,7 @@ internal sealed partial class Arms {
     }
 }
 
-internal sealed partial class Grabbing(Settings config, Holds holds, MouseOwner mouseOwner, HandleScreen handleScreen, HandleGhost handleGhost,
-    FreeArms freeArms, ActorSettings actorSettings, Dictionary<string, RemotePlayer>.ValueCollection pairs,
-    Func<float> uiScale, Func<int, string> comboLabel, Grabbing.ShowTip showTip) {
+internal sealed partial class Grabbing {
     internal delegate void ShowTip(string title, string detail, params (string Label, string Key)[] actions);
 
     private readonly ElbowPulls elbowPulls = new();

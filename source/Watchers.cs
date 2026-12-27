@@ -153,7 +153,7 @@ public sealed partial class Plugin {
     /// <summary>Every hand lets go, nobody led, no walking with anyone - and pairs are told (their hands on you let go,
     /// and their hold hands key, if it's on, goes off).</summary>
     private void LetGoOfEverything(string why) {
-        SlapsForget();
+        grabbing.SlapsForget();
         LeansLetGo();
         if(handLock) Unlock();
         animationSync.AnimStop();   // (a partner animation - and the DPS it brought - AnimSync.cs)
@@ -184,7 +184,7 @@ public sealed partial class Plugin {
     private PassedOut.End[] EndsPassedOut() => [
         new("a DPS", _ => DpsStopAll()),
         new("a kiss", _ => EndKissFromUi()),
-        new("a grab", _ => EndGrab()),
+        new("a grab", _ => grabbing.EndGrab()),
         new("dragging by the tail", _ => TailDragStop(string.Empty)),
         new("locked hands", _ => Unlock()),
         new("hands on something", _ => holds.ReleaseAllHands(hands)),

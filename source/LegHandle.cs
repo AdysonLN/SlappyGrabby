@@ -65,7 +65,7 @@ public sealed partial class Plugin {
         // (the grab key held, the mouse on a hand that lies there: lit, it can be taken hold of)
         if(LeanSide() < 0 && leanOnHand >= 0 && Environment.TickCount64 - leanOnHandAt < 120 && handleGhost.HandleReady(me.Address, leanOnHand, PosePart.Hand)) handleGhost.LightHandle(me.Address, leanOnHand, PosePart.Hand, 0, true, false);
         // (the grab key held: it's a grab that's meant)
-        if(GameGui.GameUiHidden || !config.UseHands || LeanSide() >= 0 || GrabPressed || ComboDown(config.Key) && !FootDragged() || standing.Faces(me.Address) is not var (turned, unit)) {
+        if(GameGui.GameUiHidden || !config.UseHands || LeanSide() >= 0 || grabbing.GrabPressed || ComboDown(config.Key) && !FootDragged() || standing.Faces(me.Address) is not var (turned, unit)) {
             mouseOwner.End(MouseOwner.Kind.Foot);
             return;
         }

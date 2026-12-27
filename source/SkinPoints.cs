@@ -463,7 +463,7 @@ public sealed partial class Plugin {
     private long pickPointsSeen, pickBodiesSeen, pickCalls;   // (for the timing log: how much a pick looks at)
 
     /// <summary>The hand whose button is pressed now (0 left, 1 right - as a press takes it, Interaction.cs); none: -1.</summary>
-    private int PickHandNow => HandClicked(1) || (HandDown(1) && !HandDown(0)) ? 1 : HandClicked(0) || HandDown(0) ? 0 : -1;
+    private int PickHandNow => grabbing.HandClicked(1) || (grabbing.HandDown(1) && !grabbing.HandDown(0)) ? 1 : grabbing.HandClicked(0) || grabbing.HandDown(0) ? 0 : -1;
 
     /// <param name="hit">Where on a surface it was picked (SkinSurfaceGame.cs): default when not on one - the points' pick,
     /// a hand, or a spot beside what's under the cursor.</param>
@@ -496,7 +496,7 @@ public sealed partial class Plugin {
         // a pick at a time. Yourself always; others within this far of you)
         var near = NearYou();
         var pickSelf = near.Self;
-        pickNoLoose = !pickNoHair && SlidesOnSelf(pickSelf) ? pickSelf : 0;
+        pickNoLoose = !pickNoHair && grabbing.SlidesOnSelf(pickSelf) ? pickSelf : 0;
         foreach(var who in actors) {
             if(!near.Has(who)) continue;
             RequestSkin(who);
@@ -554,12 +554,12 @@ public sealed partial class Plugin {
             using var onScreen = Time("pick: on screen");
             // (your own arm and hand that's reaching or resting somewhere, or slapping: Interaction.cs, ArmsNotThere)
             var ownBody = who == pickSelf;
-            var resting = ownBody && !GrabOnSkin ? LeanArms(who) : 0;
+            var resting = ownBody && !grabbing.GrabOnSkin ? LeanArms(who) : 0;
             // (/slappy hand demo: an upright wall through the hips, turned to the camera - only the skin on the camera's side)
             var wallOn = false;
             Vector3 wallAt = default, wallWay = default;
             if(handDemoPick >= 2) wallOn = HandDemoWall(who, at, turn, scale, camera, out wallAt, out wallWay, out _, out _);
-            var gone = ownBody ? ArmsNotThere(pickHand) : 0;
+            var gone = ownBody ? grabbing.ArmsNotThere(pickHand) : 0;
             for(var i = 0; i < pickScratch.Count; i++) {
                 var (model, point) = pickScratch[i];
                 var partKind = point.Kind;

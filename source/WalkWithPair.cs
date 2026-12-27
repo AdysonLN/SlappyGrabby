@@ -484,7 +484,7 @@ public sealed partial class Plugin {
     private unsafe bool UpdateGrabApproach(out Vector3 goal, out float facing) {
         goal = default;
         facing = float.NaN;
-        if(WalkingForGrab is not { } p) { approachSaid = false; return false; }
+        if(grabbing.WalkingForGrab is not { } p) { approachSaid = false; return false; }
         if(!walker.IsOn || Objects.LocalPlayer is not { } me || SelfRiding() || !ObjectAlive(p.Target.Actor)) return false;
         if(walker.MovedAt > p.ApproachAt.AddSeconds(0.15)) { p.Stop(); Log.Information("[hands] you moved yourself - not walking over any more"); return false; }
         if(!approachSaid) { approachSaid = true; Log.Information($"[hands] walking over to {Who(p.Target.Actor)} ({FlatDistance(ActorAt(p.Target.Actor), me.Position):0.0} m)"); }

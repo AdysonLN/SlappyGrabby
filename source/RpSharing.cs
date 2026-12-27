@@ -415,7 +415,7 @@ public sealed partial class Plugin {
         if(!GameGui.ScreenToWorld(mouse, out var seen, 30f)) seen = camera + Vector3.UnitZ;
         var way = SafeNormal(seen - camera, Vector3.UnitZ);
         if(rpDragged != null) { RpDragStep(camera, way, Math.Clamp(lastDt, .0005f, .1f)); if(rpDragged is { Goes: false }) return true; }
-        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || GrabPressed || propDoings.Pressing) { rpDragPressed = 0; return false; }
+        if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) || grabbing.GrabPressed || propDoings.Pressing) { rpDragPressed = 0; return false; }
         var all = new List<RpItem>();
         foreach(var item in props.All) {
             if(item.P.Placed || !item.Shown || item.Hidden || item.Going || item.P.Pack != null || item.P.Rig.Box.Length != 6 || Vector3.Distance(item.DrawnAt, rootAt) > RpNearThem + 1) continue;
