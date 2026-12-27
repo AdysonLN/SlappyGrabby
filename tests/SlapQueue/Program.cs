@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -35,6 +36,7 @@ internal static class Program {
         ByItself();
         NotWanted();
         OnItsWay();
+        SpringPulls();
         InTurn();
         Dropped();
         Rolled();
@@ -162,6 +164,72 @@ internal static class Program {
         Check("a slap over: the part the other hand holds stays held", Held());
         letGo.Invoke(Hold(Left, slap: false), [false]);
         Check("...let go of by the hand that has it: not any more", !Held());
+    }
+
+    private static void SpringPulls() {
+        Fresh();
+        var zone = Zone("Breasts");
+        var spring = h.Call("SpringFor", h.Call("BodyFor", me.Address), zone)!;
+        object Hand(string kind) => Headless.New("HandHold", ("Actor", me.Address), ("Zone", zone), (kind, true));
+        void Pull() {
+            Headless.Set(spring, "Held", true);
+            Headless.Set(spring, "OffsetTarget", -Vector3.UnitY);
+            Headless.Set(spring, "TurnTarget", Vector3.UnitX);
+            Headless.Set(spring, "BulgeTarget", -.03f);
+        }
+        object Read(string name) => Headless.Field(spring.GetType(), name)!.GetValue(spring)!;
+        bool Held() => (bool)Read("Held") && (Vector3)Read("OffsetTarget") == -Vector3.UnitY;
+        bool Free() => !(bool)Read("Held") && (Vector3)Read("OffsetTarget") == default && (Vector3)Read("TurnTarget") == default && (float)Read("BulgeTarget") == 0;
+
+        Hands(Hand("Titjob"), null);
+        Pull();
+        h.Call("StepAndApply");
+        Check("a titjob keeps its pull", Held());
+        h.Call("LetGoOfEverything", "test");
+        Check("let go of everything: the breast is free at once", Free());
+        Hands(Hand("Titjob"), null);
+        Pull();
+        h.Call("tits.UpdateTitsHands");
+        Check("the titjob's own end lets go too", Free());
+
+        Hands(Hand("Fondle"), null);
+        Pull();
+        h.Setting("PhoneRightHand", false);
+        h.Call("FreePhoneHand");
+        h.Call("StepAndApply");
+        Check("the phone takes a hand from Grab Tits: the pull goes", Going(Left) && Free());
+
+        var own = h.Get("holds.handsOwn");
+        Hands(Hand("Test"), null);
+        Pull();
+        h.Call("holds.GposeSaveHands", own, new bool[2]);
+        h.Call("StepAndApply");
+        Check("a test hold kept for after GPose stays pulled", Held());
+        h.Call("holds.GposeGiveHandsBack", own);
+        h.Call("holds.LeaveTarget", other.Address, own);
+        Hands(null, null);
+        h.Call("StepAndApply");
+        Check("another GPose actor's hand keeps the pull too", Held());
+        h.Call("holds.ForgetOther", other.Address);
+        h.Call("StepAndApply");
+        Check("the last hand gone: free", Free());
+
+        Headless.HandItems(pair).SetValue(Hand("Fondle"), Left);
+        Pull();
+        h.Call("StepAndApply");
+        Check("a pair's hand still on it: held", Held());
+        Headless.Around(me);
+        h.Call("StepAndApply");
+        Check("the pair gone, even before the hand is dropped: free", Free());
+
+        var grab = Press(Left, Headless.New("Target", ("Actor", me.Address), ("Zone", h.Call("PartnerZone", zone))), grabbing: true);
+        Headless.Set(grab, "Pair", On(me, "Breasts"));
+        h["press"] = grab;
+        Pull();
+        h.Call("StepAndApply");
+        Check("the other half of a mouse grab stays pulled without a hand", Held());
+        h.Call("LetGoOfEverything", "test");
+        Check("let go of everything ends the mouse grab too", Free() && h.Get("press") == null);
     }
 
     private static void Tick(double now) => h.Call("SlapsWaitingTick", now);

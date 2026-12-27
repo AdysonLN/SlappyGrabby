@@ -164,7 +164,9 @@ public sealed partial class Plugin {
         lineUps.Cancel(false);
         carrying.CarryStopAll();
         TailDragStop(string.Empty);   // (dragging someone by the tail: over - TailDrag.cs)
+        EndGrab();
         holds.ReleaseAllHands(hands);
+        LetGoOfSprings();
         handLock = false;
         FreeElbowsLetGo();   // (elbows swung by hand: back to the animation's)
         leading.LetGoLed();

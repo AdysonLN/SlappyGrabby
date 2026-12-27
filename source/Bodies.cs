@@ -9,6 +9,21 @@ using GameCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
 namespace GrabbySlappy;
 
+internal sealed partial class Holds {
+    // A hand can disappear without letting go of the part (a pair gone, or the hand taken for the phone).
+    internal bool Pulls(nint actor, int zone) {
+        bool On(HandHold? hand) => hand is { GoesBack: false, Slap: false, Finger: false } && hand.Actor == actor && hand.Zone == zone;
+        for(var s = 0; s < 2; s++) if(On(handsOwn[s]) || On(preGposeHands[s])) return true;
+        try {
+            foreach(var pair in pairs)
+                if((On(pair.Hands[0]) || On(pair.Hands[1])) && Presence.Has(pair.Owner)) return true;
+            foreach(var (owner, set) in gposeHands)
+                if((On(set[0]) || On(set[1])) && Presence.Has(owner)) return true;
+        } catch(InvalidOperationException) { return true; }   // (hands changed under us: check again next frame)
+        return false;
+    }
+}
+
 // The characters being touched: their springs, and writing them onto the bones every frame.
 public sealed partial class Plugin {
     // the bounce slider's 100% is 1.5x the parts' own spring speeds (it used to be the 150% setting)
@@ -28,6 +43,13 @@ public sealed partial class Plugin {
         return def;
     }
 
+    private bool MousePulls(nint actor, int zone) => press is { Grabbing: true } p &&
+        (p.Target.Actor == actor && p.Target.Zone == zone || p.Pair is { } other && other.Actor == actor && other.Zone == zone);
+
+    private static void LetGoOfSprings() {
+        foreach(var body in bodies.Values) foreach(var spring in body.Springs) spring?.LetGo();
+    }
+
     /// <summary>Every frame, after the game has posed everyone: move the springs on and put them on the bones.</summary>
     private readonly HashSet<nint> stepAlive = new();
     private unsafe void StepAndApply() {
@@ -41,7 +63,11 @@ public sealed partial class Plugin {
         List<nint>? gone = null;
         foreach(var (actor, body) in bodies) {
             var any = false;
-            foreach(var spring in body.Springs) if(spring != null) { any = true; break; }
+            for(var z = 0; z < body.Springs.Length; z++) {
+                if(body.Springs[z] is not { } spring) continue;
+                any = true;
+                if(spring.Held && !MousePulls(actor, z) && !holds.Pulls(actor, z)) spring.LetGo();
+            }
             if(!alive.Contains(actor) || (!any && !FollowedLast.Contains(actor))) { (gone ??= new()).Add(actor); continue; }
             if(!any) continue;   // (kept: Customize+ is measured on it - nothing to move)
             var pose = Pose(actor, out _);

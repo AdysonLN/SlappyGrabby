@@ -129,6 +129,12 @@ public sealed class BoneSpring {
 
     public BoneSpring(ZoneDef zone) => Zone = zone;
 
+    internal void LetGo() {
+        Held = false;
+        OffsetTarget = TurnTarget = Vector3.Zero;
+        BulgeTarget = 0;
+    }
+
     public bool Resting =>
         !Held && Offset.LengthSquared() < 1e-8f && Velocity.LengthSquared() < 1e-6f &&
         Turn.LengthSquared() < 1e-7f && Spin.LengthSquared() < 1e-5f && MathF.Abs(Bulge) < 1e-4f && MathF.Abs(BulgeSpeed) < 1e-3f;
