@@ -39,7 +39,7 @@ internal static class LogCases {
         ((System.Collections.IList)Headless.SettingsType.GetField("SyncPairs")!.GetValue(settings)!).Add(pair);
         Headless.Answer("IDalamudPluginInterface.get_InstalledPlugins", _ => Array.Empty<Dalamud.Plugin.IExposedPlugin>());
         var it = Headless.Start(settings);
-        var header = (string)Headless.Dll.GetType("GrabbySlappy.SupportSettings", true)!.GetMethod("Header", Headless.Any)!.Invoke(null, ["summary", settings, it.Get("pluginLinks"), 0])!;
+        var header = (string)Headless.Dll.GetType("GrabbySlappy.SettingsConnection", true)!.GetMethod("HeaderOf", Headless.Any)!.Invoke(null, ["summary", settings, it.Get("pluginLinks"), 0])!;
         Headless.PluginType.GetMethod("OnCommand", Headless.Any)!.Invoke(it.Plugin, [$"devkey {key}"]);
         Headless.Dll.GetType("GrabbySlappy.SupportSessions", true)!.GetMethod("Stop", Headless.Any)!.Invoke(null, null);
         var files = System.IO.Directory.GetFiles(System.IO.Path.Combine(it.Folder, "support_log"));

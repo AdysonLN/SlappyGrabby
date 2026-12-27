@@ -11,6 +11,7 @@ dpsWereOn
 FindCrowd
 looseAgain
 rpReaches
+SendHands
 ShareCrowd
 
 # the game's, Dalamud's or .NET's
