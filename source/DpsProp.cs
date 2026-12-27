@@ -180,6 +180,8 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
     };
     private static readonly Vector3 Tip = new(0f, 0.06707f, 0.19309f);
     private const int J = 6;
+    // (the model's skin round that line, where a hand holds it: 2.3 to 2.9 cm, measured off the .mdl - its base flares wider)
+    private const float ShaftRadius = 0.027f;
     private static string Look => LookKey(Type, "silver", new Vector3(1f, 0.22f, 0.62f));   // (bright pink)
 
     // (this frame's, world: its base, its joints and tip, and how much of each joint's own skin is left - smaller when pushed in past the point)
@@ -221,7 +223,7 @@ internal sealed unsafe class TestToy(Func<Settings> config, HoleSpots spots, Sha
             var held = new Vector3[J + 1];
             points.CopyTo(held, 0);
             held[J] = tipAt;
-            shaft = new PropShaft { Actor = prop, Points = held, Turn = turn, Radius = 0.017f * size };
+            shaft = new PropShaft { Actor = prop, Points = held, Turn = turn, Radius = ShaftRadius * size };
         }
         models.Show(prop, self, Slot);
         stand.Place(baseAt, 2f);
