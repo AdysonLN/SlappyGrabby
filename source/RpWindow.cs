@@ -247,12 +247,11 @@ internal sealed partial class PropDoings {
 }
 
 // The RP Props window: a hand, what goes in it, what to do with it. Laid out as Signs and Toys are.
-internal sealed class PropsWindow(Settings mainConfig, PropPack propPack, Props allProps, PropDoings propDoings, HeldThings heldThings,
+internal sealed partial class PropsWindow(Settings mainConfig, PropPack propPack, Props allProps, PropDoings propDoings, HeldThings heldThings,
     PlacedProps placedProps, PropOffers propOffers, PropMenus menus, Toybox toybox, Tipsiness tipsiness, Func<bool> IsDev, Action Save,
-    Func<int> PhoneHand, Action PutPhoneAway, PropsWindow.Bar barKeys, Action<string> RpSetUp, PropsWindow.Throws throwing)
+    Func<int> PhoneHand, Action PutPhoneAway, PropsWindow.Bar barKeys, BallGame ballGame, Throwing throwing, Tumbling tumbling)
     : CharacterListWindow("RP Props (Experimental)###GrabbySlappyRpProps") {
     internal sealed record Bar(Func<bool> Dragging, Func<string, bool> Source);
-    internal sealed record Throws(Func<long> Aiming, Action<RpItem> AimToss, Action<float, float> BurnSettings, Func<Prop, bool> Tumbles, Action<float, bool> BreakSettings);
 
     private static readonly (RpTab Tab, string Name, FontAwesomeIcon Icon)[] RpTabs = {
         (RpTab.Bar, "Bar", FontAwesomeIcon.GlassMartini), (RpTab.Cafe, "Cafe", FontAwesomeIcon.Coffee), (RpTab.Snacks, "Snacks", FontAwesomeIcon.Hamburger), (RpTab.Smokes, "Smokes", FontAwesomeIcon.Smoking), (RpTab.More, "More", FontAwesomeIcon.EllipsisH),
@@ -729,7 +728,7 @@ internal sealed class PropsWindow(Settings mainConfig, PropPack propPack, Props 
             if(hand >= 2) hand = phoneHand >= 0 ? 1 - phoneHand : allProps.Has(me.Address, 1) == null ? 1 : 0;
             toybox.PutAway(hand);   // (one thing in a hand)
             if(type == "rp_cigarette" && fill > 0 && propDoings.RpTakeOne(me.Address, hand)) return;
-            if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) { RpSetUp(type); return; }
+            if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) { ballGame.RpSetUp(type); return; }
             propDoings.Equip(me.Address, hand, type, fill);
         }
 
@@ -841,8 +840,8 @@ internal sealed class PropsWindow(Settings mainConfig, PropPack propPack, Props 
                 if(prop.Rig.Kind == "sweet" && prop.Lipping) { Gap(); InLips(prop); }
                 if(PropScene.BurnsDown(prop) && !prop.Mouth) {
                     Next();
-                    if(Look.PanelChoice("Toss there", third, throwing.Aiming() == prop.Id, FontAwesomeIcon.Crosshairs)) throwing.AimToss(held);
-                    Look.PanelOutline(throwing.Aiming() == prop.Id);
+                    if(Look.PanelChoice("Toss there", third, throwing.AimedToss == prop.Id, FontAwesomeIcon.Crosshairs)) throwing.RpAimToss(held);
+                    Look.PanelOutline(throwing.AimedToss == prop.Id);
                     if(ImGui.IsItemHovered()) PluginTip.Text("Pick where with the mouse.");
                 }
                 // (a glass: how it's held)
@@ -876,7 +875,7 @@ internal sealed class PropsWindow(Settings mainConfig, PropPack propPack, Props 
                         }
                     }
                     InLips(prop);
-                    if(PropScene.BurnsDown(prop)) throwing.BurnSettings(width, gap);
+                    if(PropScene.BurnsDown(prop)) RpBurnSettings(width, gap);
                 }
                 if(unlit != null) {
                     Next();
@@ -918,7 +917,7 @@ internal sealed class PropsWindow(Settings mainConfig, PropPack propPack, Props 
                     if(ImGui.IsItemHovered()) PluginTip.Text("Bubbles in it.");
                 }
             }
-            if(throwing.Tumbles(prop)) throwing.BreakSettings(width, prop.Rig.Bits.Length > 0);
+            if(tumbling.RpTumbles(prop)) RpBreakSettings(width, prop.Rig.Bits.Length > 0);
             if(prop.Capacity <= 0) return;
             if(prop.Rig.Kind == "drink") {
                 // (what it is, apart from what's done with it)

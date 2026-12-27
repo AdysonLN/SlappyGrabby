@@ -105,6 +105,10 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HeldThings heldThings;
     private readonly PlacedProps placedProps;
     private readonly PropGhost propGhost;
+    private readonly Wrecks wrecks;
+    private readonly Tumbling tumbling;
+    private readonly BallGame ballGame;
+    private readonly Throwing throwing;
     private readonly PropHandles propHandles;
     private readonly PropsWindow rpWindow;
     private readonly PropBubbles propBubbles;
@@ -563,16 +567,22 @@ public sealed partial class Plugin : IDalamudPlugin {
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propHands = MakePropHands();
         heldThings = new HeldThings(props, propHands, RpUnder);
-        placedProps = new PlacedProps(props, () => rpLifted, RpMoving);
+        placedProps = new PlacedProps(props, () => tumbling!.Lifted, id => tumbling!.RpMoving(id));
         propDoings = MakePropDoings();
         propOwners = new PropOwners(consents, propKeys, props, propHands, propDoings, looseModels, remotes, placedProps);
-        propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, RpHandsBy, RpSmokeOf);
+        propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, RpHandsBy, type => throwing!.RpSmokeOf(type));
+        wrecks = new Wrecks(looseModels, propModels, soundPlayer, propEffects);
+        tumbling = new Tumbling(mainConfig, props, propOwners, propMessages, placedProps, propGhost, propFaces, mouseOwner, soundPlayer, wrecks, leashYanks,
+            byIdent, IdentOf, RemoteFor, consents.PairTouchAllowed);
+        ballGame = new BallGame(mainConfig, props, propPack, propDoings, propOwners, propMessages, tipsiness, soundPlayer, tumbling, byIdent, IdentOf, Save);
+        throwing = new Throwing(mainConfig, props, propHands, propDoings, propWaits, propSharing, propMessages, propFaces, placedProps, propGhost,
+            mouseOwner, soundPlayer, tumbling, ballGame, wrecks, propPack, propEffects, companions, consents, participants);
         propWords = new PropWords(mainConfig, props, propPack, propHands, drinkColour, propOwners, propSharing, propMessages, remotes, pairRoster,
-            IdentOf, new(id => placedProps.Sliding(id) || rpLifted == id, RpTumbleWaits, RpTossSay, RpTumbleSay, RpTumbleHears));
+            IdentOf, new(id => placedProps.Sliding(id) || tumbling.Lifted == id, tumbling.RpTumbleWaits, throwing.RpTossSay, throwing.RpTumbleSay, tumbling.RpTumbleHears));
         plainModels = new PlainModels(mainConfig, props, propPack, propModels, looseModels, ownObjects, standInLooks, propMessages, placedProps.Sliding);
         propsFrame = MakePropsFrame();
         propBench = new PropBench(mainConfig, props, propPack, propModels, looseModels, ownObjects, propsFrame, plainModels, SelfActor, IsDev, Save,
-            RpGroups.Select(g => (g.Tab.ToString(), g.Title, g.Props)), RpName, RpHits, p => RpShape(p));
+            RpGroups.Select(g => (g.Tab.ToString(), g.Title, g.Props)), RpName, RagAround.RpHits, p => Tumbling.RpShape(p));
         HearProps();
         unsafe {
             passedOut = new PassedOut(mainConfig, tipsiness, remotes, new(() => SelfActor()?.Address ?? 0, RemoteFor, () => tipsiness.Off || InDuty || Client.IsGPosing || fight.Down),
@@ -585,7 +595,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var drinkMore = propMenus.RpDrinkMore;
         propHandles = new PropHandles(config, props, placedProps, propGhost, propModels, propDoings, propOwners, propFaces, mouseOwner, surfaceLook, tipsyScreen,
             propHands, handleGhost, handleScreen, grabbing, propOffers, overlay, Save, () => leanLooks,
-            RpPlacedFirst, (item, me) => RpPlacedMore(item, me, drinkMore), RpSlideStand, RpTumbles, RpLift, RpLiftStep, RpThrowAim);
+            RpPlacedFirst, (item, me) => RpPlacedMore(item, me, drinkMore), ballGame.RpSlideStand, tumbling.RpTumbles, tumbling.RpLift, tumbling.RpLiftStep, throwing.RpThrowAim);
         passedOutBubble = new PassedOutBubble(passedOut, mainConfig, Image);
         StartSupportLog();
         knownCodes.LoadKnownCodes();
@@ -700,9 +710,8 @@ public sealed partial class Plugin : IDalamudPlugin {
         windows.AddWindow(characterStatus.Window = new StatusWindow(mainConfig, characterStatus));
         honorificTitle = new HonorificTitle(mainConfig, () => PluginHere(Honorific).State == PluginState.Running, () => SelfLalafell);
         windows.AddWindow(rpWindow = new PropsWindow(mainConfig, propPack, props, propDoings, heldThings, placedProps, propOffers, propMenus, toybox, tipsiness,
-            IsDev, Save, () => phoneUp ? PhoneHandSide : -1, PutPhoneAway, new(() => quickDrag != null, QuickDragSource), RpSetUp,
-            new(() => rpAims, RpAimToss, RpBurnSettings, RpTumbles, RpBreakSettings)));
-        propBubbles = new PropBubbles(mainConfig, props, propDoings, placedProps, propOffers, propSharing, rpWindow, propMenus, Save, RpAimThrow);
+            IsDev, Save, () => phoneUp ? PhoneHandSide : -1, PutPhoneAway, new(() => quickDrag != null, QuickDragSource), ballGame, throwing, tumbling));
+        propBubbles = new PropBubbles(mainConfig, props, propDoings, placedProps, propOffers, propSharing, rpWindow, propMenus, Save, throwing.RpAimThrow);
         QuickBarStart();
         faceCaptureWindow = new FaceCaptureWindow(capturedFaces, heldFaces, () => phoneUp);
         windows.AddWindow(faceCaptureWindow);

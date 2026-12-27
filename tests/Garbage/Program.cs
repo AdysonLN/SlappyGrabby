@@ -138,10 +138,10 @@ internal static class Program {
             if(i % 2 == 1) { Headless.Set(item, "Test", false); Headless.Set(item, "From", "TESTPAL22"); Headless.Set(item, "Key", $"theirs{i}"); }
         }
         h["lastDt"] = 1 / 60f;
-        foreach(var (list, name, method) in new[] { ("UiOn", "rp tumble", "UpdateRpTumble"), ("one flies", "what stands there", "RpRunSet") })
-            all.Add(($"40 props | {list} | {name}", Count(Headless.PluginType.GetMethod(method, Headless.Any)!.CreateDelegate<Action>(h.Plugin))));
+        foreach(var (list, name, method, on) in new[] { ("UiOn", "rp tumble", "UpdateRpTumble", h.Its("throwing")), ("one flies", "what stands there", "RpRunSet", h.Its("tumbling")) })
+            all.Add(($"40 props | {list} | {name}", Count(on.GetType().GetMethod(method, Headless.Any)!.CreateDelegate<Action>(on))));
         // (it leaves before all that while you aren't drawn)
-        Case("40 props: you're there, all of it's looked at", h.Get("rpStoodWas") is Vector3 stood && stood == at && ((IDictionary)h.Get("rpRun.Things")!).Count == 40);
+        Case("40 props: you're there, all of it's looked at", h.Get("tumbling.rpStoodWas") is Vector3 stood && stood == at && ((IDictionary)h.Get("tumbling.rpRun.Things")!).Count == 40);
     }
     private static object Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
 

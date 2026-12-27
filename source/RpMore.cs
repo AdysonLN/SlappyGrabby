@@ -185,7 +185,7 @@ public sealed partial class Plugin {
     private (string Name, Action Does)? RpPlacedFirst(RpItem item, nint me, int free) {
         var p = item.P;
         if(p.Lies != null) return null;                      // (knocked over: picked up first)
-        if(p.Rig.Kind == "dartboard") return RpDartsOf(me) > 0 ? ("Take the darts out", () => RpDartsOut(me, free)) : null;
+        if(p.Rig.Kind == "dartboard") return ballGame.RpDartsOf(me) > 0 ? ("Take the darts out", () => ballGame.RpDartsOut(me, free)) : null;
         switch(p.Rig.Kind) {
             case "hookah":
                 if(!p.Lit && propDoings.RpHeldAs(me, q => q.Rig.Kind == "lighter" || PropDoings.RpBurnsNow(q), out var flame)) return ("Light it", () => propDoings.RpDo(flame, Use.Kindle, p.Id));
@@ -230,7 +230,7 @@ public sealed partial class Plugin {
                 Line("Fill it up", p.Count < p.Rig.Holds, () => { if(propOwners.RpAdopt(item)) props.Scene?.Refill(p.Id); });
                 break;
             case "drink": RpDrinkMore(item, me); break;
-            case "hoop" or "dartboard": RpStandMenu(item, me); break;
+            case "hoop" or "dartboard": ballGame.RpStandMenu(item, me); break;
             case "ashtray":
                 var smokes = propDoings.RpHeldAs(me, q => q.Rig.Kind == "smoke", out var one);
                 Line("Rest it here", smokes, () => propDoings.RpRest(one));

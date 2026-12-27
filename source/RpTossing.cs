@@ -5,23 +5,24 @@ using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
 using SlappyProps;
+using static GrabbySlappy.RagAround;
 
 namespace GrabbySlappy;
 
 // Smokes that burn down, in the plugin: how long yours last, flicked away ahead of you or to where you point, sparks where they come down, what
 // pairs are told of it. (What they do: RpBurning.cs, RpToss.cs.)
-public sealed partial class Plugin {
+internal sealed partial class Throwing {
     private long rpAims;                                    // (yours that's to be tossed: where to is being picked)
     private double rpAimsAt;
     private readonly Dictionary<long, double> rpBurntAt = new();
+    internal long AimedToss => rpAims;
 
     /// <summary>One out of a pack, out of a box: the kind that burns down, if that's how you want them.</summary>
-    private string RpSmokeOf(string type) => config.RpRealSmokes && propPack.Rigs?.ContainsKey("rp_burn_" + type[3..]) == true ? "rp_burn_" + type[3..] : type;
+    internal string RpSmokeOf(string type) => config.RpRealSmokes && propPack.Rigs?.ContainsKey("rp_burn_" + type[3..]) == true ? "rp_burn_" + type[3..] : type;
 
     /// <summary>Flicked away: to there, or a couple of steps ahead, off to that hand's side.</summary>
-    private bool RpTossIt(RpItem held, Vector3? there = null) {
+    internal bool RpTossIt(RpItem held, Vector3? there = null) {
         if(SelfActor() is not { } me || props.Scene is not { } scene || held.P.Side is not { } hand || !Root(me.Address, out var at, out var turn, out _)) return false;
         var side = hand == RpHand(0) ? 1 : -1;
         float Some(float most) => (Random.Shared.NextSingle() * 2 - 1) * most;
@@ -37,15 +38,12 @@ public sealed partial class Plugin {
         return true;
     }
 
-    private static unsafe (Vector3 At, Vector3 Normal)? RpHits(Vector3 from, Vector3 way, float far) =>
-        BGCollisionModule.RaycastMaterialFilter(from, way, out var hit, far) ? (hit.Point, PropGhost.RpNormal(hit, way)) : null;
+    internal void RpTossReady(PropScene scene) { scene.Hits = RpHits; scene.Knocked += propEffects.Sparks.Knocks; scene.Fell_ += propEffects.Sparks.AshFalls; }
 
-    private void RpTossReady(PropScene scene) { scene.Hits = RpHits; scene.Knocked += propEffects.Sparks.Knocks; scene.Fell_ += propEffects.Sparks.AshFalls; }
-
-    private void RpTossGone(long id) => rpBurntAt.Remove(id);
+    internal void RpTossGone(long id) => rpBurntAt.Remove(id);
 
     /// <summary>(The UI, every frame)</summary>
-    private void RpTossStep(PropScene scene) {
+    internal void RpTossStep(PropScene scene) {
         var now = RpClock;
         foreach(var item in props.All) {
             var p = item.P;
@@ -64,10 +62,10 @@ public sealed partial class Plugin {
     }
 
     // ---- where to
-    private void RpAimToss(RpItem held) { rpAims = rpAims == held.P.Id ? 0 : held.P.Id; rpAimsAt = RpClock; propDoings.Say(string.Empty); }
+    internal void RpAimToss(RpItem held) { rpAims = rpAims == held.P.Id ? 0 : held.P.Id; rpAimsAt = RpClock; propDoings.Say(string.Empty); }
 
     /// <summary>(Drawing) the way it'd go, to where the mouse is. A click: off it goes.</summary>
-    private bool RpTossAims() {
+    internal bool RpTossAims(TipsyScreen tipsyScreen) {
         if(rpAims == 0) return false;
         if(props.Scene is not { } scene || SelfActor() is not { } me || !props.Find(rpAims, out var item) || item.P is not { Side: { } hand, Busy: false } p || ImGui.IsMouseClicked(ImGuiMouseButton.Right) || ImGui.IsKeyPressed(ImGuiKey.Escape) || !Root(me.Address, out var at, out var turn, out _)) { rpAims = 0; return false; }
         if(ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow | ImGuiHoveredFlags.AllowWhenBlockedByPopup) || !PropGhost.RpSpotUnder(tipsyScreen.Mouse(ImGui.GetIO().MousePos), out var spot)) return true;
@@ -95,7 +93,7 @@ public sealed partial class Plugin {
     }
 
     // ---- pairs. On its way there: how fast, how it spins, how long it stays. Lying there: which way round it does
-    private void RpTossSay(RpItem item, Action<char, string> add) {
+    internal void RpTossSay(RpItem item, Action<char, string> add) {
         var p = item.P;
         if(!PropScene.BurnsDown(p)) return;
         string N(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
@@ -104,7 +102,9 @@ public sealed partial class Plugin {
         if(props.Scene?.Doing(p.Id) is { Action: Use.Toss }) { var (v, w, stays) = p.TossSaid; add('j', All(v.X, v.Y, v.Z, w.X, w.Y, w.Z, stays)); }
         else if(p is { Placed: true, Fly: { } fly }) { var q = fly.Ends.Turn; add('j', All(q.X, q.Y, q.Z, q.W)); }
     }
+}
 
+internal sealed partial class PropWords {
     internal static float[]? RpTossRead(string v) {
         var all = v.Split(':');
         if(all.Length is not (4 or 7)) return null;
@@ -123,21 +123,23 @@ public sealed partial class Plugin {
     }
     internal static bool RpTossBegins(PropScene scene, Prop p, float[]? said) =>
         said is { Length: 7 } v && scene.Toss(p.Owner, p.Id, new(v[0], v[1], v[2]), new(v[3], v[4], v[5]), v[6], true);
+}
 
+internal sealed partial class PropsWindow {
     /// <summary>(The window, under a burning one) how long, what then.</summary>
     private void RpBurnSettings(float width, float gap) {
         var set = false;
-        var minutes = config.RpBurnsFor;
-        if(PanelSlider("Burns for", ref minutes, 1, 20, PropScene.LastsUsual, FormattableString.Invariant($"{minutes:0.#} min"), "A cigarette that's left to itself. Drags make it quicker, a cigar lasts three and a half times as long.", width, ref set)) config.RpBurnsFor = MathF.Round(minutes * 2) / 2;
-        var stays = config.RpTossStays;
-        if(PanelSlider("Stays for", ref stays, 1, 30, 6, FormattableString.Invariant($"{stays:0} s"), "How long a tossed one lies there before it's gone.", width, ref set)) config.RpTossStays = MathF.Round(stays);
+        var minutes = mainConfig.RpBurnsFor;
+        if(PanelSlider("Burns for", ref minutes, 1, 20, PropScene.LastsUsual, FormattableString.Invariant($"{minutes:0.#} min"), "A cigarette that's left to itself. Drags make it quicker, a cigar lasts three and a half times as long.", width, ref set)) mainConfig.RpBurnsFor = MathF.Round(minutes * 2) / 2;
+        var stays = mainConfig.RpTossStays;
+        if(PanelSlider("Stays for", ref stays, 1, 30, 6, FormattableString.Invariant($"{stays:0} s"), "How long a tossed one lies there before it's gone.", width, ref set)) mainConfig.RpTossStays = MathF.Round(stays);
         var half = (width - gap) / 2;
-        if(Look.PanelChoice("Toss when done", half, config.RpTossSpent)) { config.RpTossSpent = !config.RpTossSpent; Save(); }
-        Look.PanelOutline(config.RpTossSpent);
+        if(Look.PanelChoice("Toss when done", half, mainConfig.RpTossSpent)) { mainConfig.RpTossSpent = !mainConfig.RpTossSpent; Save(); }
+        Look.PanelOutline(mainConfig.RpTossSpent);
         if(ImGui.IsItemHovered()) PluginTip.Text("Burnt all the way down, it's tossed by itself.");
         ImGui.SameLine();
-        if(Look.PanelChoice("In my packs", half, config.RpRealSmokes)) { config.RpRealSmokes = !config.RpRealSmokes; Save(); }
-        Look.PanelOutline(config.RpRealSmokes);
+        if(Look.PanelChoice("In my packs", half, mainConfig.RpRealSmokes)) { mainConfig.RpRealSmokes = !mainConfig.RpRealSmokes; Save(); }
+        Look.PanelOutline(mainConfig.RpRealSmokes);
         if(ImGui.IsItemHovered()) PluginTip.Text("What you take out of a pack or a cigar box burns down too.");
         if(set) Save();
     }

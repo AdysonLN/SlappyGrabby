@@ -48,7 +48,7 @@ internal sealed partial class PropHands {
         arm.Off *= MathF.Exp(-Math.Clamp(lastDt, 0, .1f) * 6);
         // (hanging down: some of the game's own swing in it, less with something heavy. Out far enough to be beside them)
         var wrist = at.Wrist;
-        if(p.Rig.Kind == "ball" && p.Pose == 0 && !p.Busy && p.Wind <= 0) wrist += Vector3.UnitX * things.BallClear(p, arm.View);
+        if(p.Rig.Kind == "ball" && p.Pose == 0 && !p.Busy && p.Wind <= 0) wrist += Vector3.UnitX * RpBallClear(p, arm.View);
         if(p.Pose == 0 && p.Rig.Kind is "dumbbell" or "towel" or "book" || p.Pose == 1 && p.Rig.Kind is "bubbles" or "dart") {
             var low = SmoothStep(Math.Clamp((-wrist.Y - .58f) / .34f, 0, 1));
             var sway = arm.Sway * (p.Rig.Kind == "dumbbell" ? .28f : .42f) * low;

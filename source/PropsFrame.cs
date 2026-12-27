@@ -9,8 +9,6 @@ namespace GrabbySlappy;
 /// <summary>What goes on with the props in a frame, and in what order: in the UI's step who's gone, what's put away, whose have a model; in the
 /// bone update the heads, the arms, each prop in its hand, what they do beside being there. It decides nothing itself: each line is a call to whoever does.</summary>
 internal sealed class PropsFrame {
-    /// <summary>What's left of one that broke. (6.4r)</summary>
-    internal sealed record Wrecks(Func<bool> Any, Action Pose);
     /// <param name="Taken">A kiss, a mouth that's busy, someone being carried: the head's theirs.</param>
     /// <param name="OnLens">A phone has turned them to its lens this frame.</param>
     internal sealed record HeadsOf(Func<nint, bool> Taken, Func<nint, bool> OnLens);
@@ -102,7 +100,7 @@ internal sealed class PropsFrame {
         if(props.Scene is not { } scene) return;
         try {
             hands.RpArmsIdle();
-            if(props.Count == 0 && !hands.RpArmsAny && faces.Heads.Off.Count == 0 && !effects.Any && !wrecks.Any()) return;
+            if(props.Count == 0 && !hands.RpArmsAny && faces.Heads.Off.Count == 0 && !effects.Any && !wrecks.Any) return;
             Step(scene);
         } catch(Exception ex) { props.PutOff(ex); }
     }
@@ -145,7 +143,7 @@ internal sealed class PropsFrame {
             if(item.P.Pack != null && !item.Hidden && props.Has(item.P.Id)) drawn.Place(item, lastDtRp);   // (as its pack's drawn)
         } catch(Exception ex) { props.PutOff((nint)item.P.Owner, ex); }
         effects.Flash(scene);
-        wrecks.Pose();
+        wrecks.RpPoseWrecks();
         effects.Hear(scene);
         effects.Step(scene, Math.Clamp(lastDt, 0, .1f));
         RpArmsPosed(posed);

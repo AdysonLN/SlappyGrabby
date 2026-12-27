@@ -649,10 +649,10 @@ internal static unsafe class Program {
         h.Put("props.scene.assists");
 
         foreach(var (since, rate) in new[] { (.459f, 2f), (.46f, -1.9f) }) {
-            h.Put("rpSwings", Headless.New("RpSwing", ("Who", me), ("Let", true), ("Since", since), ("P", p)));
+            h.Put("throwing.rpSwings", Headless.New("Throwing+RpSwing", ("Who", me), ("Let", true), ("Since", since), ("P", p)));
             Rate($"after a throw, {since} s", MathF.CopySign(1.5f, rate), rate);
         }
-        h.Put("rpSwings");
+        h.Put("throwing.rpSwings");
         var lean = Headless.New("LeanHand");
         h.Put("leans", (me, 0), lean);
         var body = Headless.New("StandingBody+LeanBody", ("ToGo", .21f));
@@ -703,7 +703,7 @@ internal static unsafe class Program {
         h.Setting("RpTossSpent", true);
         ui();
         h.Setting("RpTossSpent", false);
-        var timers = (IDictionary)h.Get("rpBurntAt")!;
+        var timers = (IDictionary)h.Get("throwing.rpBurntAt")!;
         Check(timers.Contains(Id(gone)) && timers.Contains(Id(left)), "both burnt out, waiting to be tossed");
         Do("props.Remove", Id(gone));
         Check(timers.Count == 1 && timers.Contains(Id(left)), "only the other cigarette still waits");

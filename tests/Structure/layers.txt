@@ -289,6 +289,8 @@
   Art
   Assist
   AutoPairs
+  BallAir
+  BallGame
   Balloons
   BallShapes
   BarSips
@@ -736,6 +738,7 @@
   TumbleRun
   TumbleShapes
   TumbleWords
+  Tumbling
   Use
   Voices
   VoiceTakes
@@ -750,6 +753,7 @@
   WeaponFollow
   WornFace
   WornIdle
+  Wrecks
 4 Features, not yet:
   Actors.cs
   ArmAnswers.cs
@@ -799,15 +803,8 @@
   PropsMade.cs
   RemoteToy.cs
   RpAtTheBar.cs
-  RpBallGame.cs
-  RpBallHold.cs
-  RpBreaking.cs
-  RpHitThem.cs
   RpMore.cs
   RpPhone.cs
-  RpThrow.cs
-  RpTossing.cs
-  RpTumble.cs
   SelfieStick.cs
   SignEdit.cs
   SlapBack.cs
@@ -903,6 +900,7 @@
   SyncMessages
   SyncToolbar
   TargetCircle
+  Throwing
   TimelineWindow
   ToyboxWindow
   ToyPanel

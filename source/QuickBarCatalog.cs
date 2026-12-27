@@ -171,7 +171,7 @@ public sealed partial class Plugin {
         if(!propPack.Ready() || SelfActor() is not { } me) return;
         QuickLookAgain();
         propDoings.Say(string.Empty);
-        if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) RpSetUp(type);
+        if(propPack.Rigs?.TryGetValue(type, out var stands) == true && PropScene.Fixture(stands.Kind)) ballGame.RpSetUp(type);
         else if(QuickHeld(me.Address, type) is { } item) QuickPropUse(me.Address, item);
         else if(QuickFreeHand(me.Address) is var hand and >= 0) {
             // (out of a pack, if there's a hand for one - not one that's holding someone)

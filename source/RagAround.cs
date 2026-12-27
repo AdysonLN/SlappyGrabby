@@ -15,6 +15,9 @@ internal static unsafe class RagAround {
     /// <summary>How the last one went: what was looked through, what was near, how many triangles.</summary>
     internal static (int Colliders, int Near, int Triangles) Last;
 
+    internal static (Vector3 At, Vector3 Normal)? RpHits(Vector3 from, Vector3 way, float far) =>
+        BGCollisionModule.RaycastMaterialFilter(from, way, out var hit, far) ? (hit.Point, PropGhost.RpNormal(hit, way)) : null;
+
     /// <param name="most">Not more triangles than that: the nearest ones.</param>
     /// <returns>Whether there was anything.</returns>
     internal static bool Gather(RagWorld world, Vector3 at, float reach, int most = 1200) {
