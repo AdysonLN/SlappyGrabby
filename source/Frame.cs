@@ -65,7 +65,7 @@ public sealed partial class Plugin {
                 new("hands before", () => {   // (each frame, also while the hands themselves are left out)
                     held.Begin();
                     strokeFollow.Clear();
-                    liveHands.ForgetWaiting();
+                    mouthHands.Forget();
                     phonePoser.ForgetPhoneHands();
                     handFrame.ClearPosed();
                 }),

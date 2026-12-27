@@ -37,7 +37,7 @@ Bones | holds gone | holds.DropGoneHolds
 Bones | waiting arms | () => { holds.GposeHandAsksRun(); armsAhead.MarkWaitingArms(); }
 Bones | hand preview | handPreview.DrawHandPreviewRender
 Bones | lean ghost | leanPreview.LeanGhost
-Bones | hands before | () => { held.Begin(); strokeFollow.Clear(); liveHands.ForgetWaiting(); phonePoser.ForgetPhoneHands(); handFrame.ClearPosed(); }
+Bones | hands before | () => { held.Begin(); strokeFollow.Clear(); mouthHands.Forget(); phonePoser.ForgetPhoneHands(); handFrame.ClearPosed(); }
 Bones | pose record | () => PoseRecorder.Now?.Before()
 Bones | hands | liveHands.ApplyHands
 Bones | trace: hands | () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }

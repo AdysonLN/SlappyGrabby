@@ -38,6 +38,7 @@ internal sealed partial class Body {
     public hkQsTransformf[]? Drawn;            // (the bones exactly as drawn last frame - after Customize+ & co)
     public int KissPosedFrame = -10;           // (the last frame a kiss - or its crouch, a stance held after it - posed them)
     public int ClimaxPosedFrame = -10;         // (the last frame a climax moved them, after all that: as they are then, not as drawn last frame)
+    public int ReadyFrame = -10;               // (the last frame the body was taken to what its hands hold)
     public int FinalFrame = -10;               // (the last frame the mouths were done with them, and the hands that waited for that go by them)
     /// <summary>Their bones are to be read as they are now: all that takes them somewhere late in the frame has. Until then a body a kiss poses is read as drawn last frame.</summary>
     public bool AsPosed => ClimaxPosedFrame == Skeletons.renderFrame || FinalFrame == Skeletons.renderFrame && Skeletons.OnBoneThread;

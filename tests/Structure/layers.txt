@@ -320,6 +320,7 @@
   CopyLooks
   CountStat
   CrouchFrame
+  CrouchLog
   Crouching
   CrowdLooks
   CrowdOne
@@ -449,6 +450,7 @@
   HandReach
   HandRelease
   HandSet
+  HandSetBones
   HandSolve
   HandSpot
   HeadWatch
@@ -467,6 +469,7 @@
   HonorificTitle
   HoseRope
   Hugging
+  HungArms
   IceInGlass
   IdleExpressions
   IdleFaces
@@ -551,6 +554,7 @@
   ModMeta
   ModOptions
   MouseOwner
+  MouthHands
   MouthSounds
   MovingStyles
   Names

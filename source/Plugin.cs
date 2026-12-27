@@ -98,6 +98,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HandReach handReach;
     private readonly HandOverlay handOverlay;
     private readonly LiveHands liveHands;
+    private readonly MouthHands mouthHands;
     private readonly HandPoser handPoser, ghostPoser;   // (the hands you see; the ghost of the one under the mouse)
     private readonly PlacedHands placedHands;
     private readonly RenderOrder renderOrder;
@@ -432,8 +433,8 @@ public sealed partial class Plugin : IDalamudPlugin {
                 new(mainConfig, pairs.For, actorSettings.Of, () => ledAnimation.SelfSwim() != 0 || lineUps!.Placed),
                 new(who => kissing!.Weight(who), (who, since) => oral!.LegWeight(who, since), () => kissing!.GposeNoCrouch), kissBones.KissDone, perf.Time);
             leaning = new Leaning(crouching, scene, new(kissBones.LipsClicked, scene.InCarryPose),
-                new(stances.LeanLegs, (who, body, pose, headWas, touched) => liveHands!.BowUnderLips(who, body, pose, headWas, touched),
-                    (who, body, pose, headWas, touched) => liveHands!.TurnUnderLips(who, body, pose, headWas, touched), kissBones.KissDone, Stances.EaseLick), perf.Time);
+                new(stances.LeanLegs, (who, body, pose, headWas, touched) => mouthHands!.BowUnderLips(who, body, pose, headWas, touched),
+                    (who, body, pose, headWas, touched) => mouthHands!.TurnUnderLips(who, body, pose, headWas, touched), kissBones.KissDone, Stances.EaseLick), perf.Time);
         }
         tally = new Tally(mainConfig);
         statCounts = new StatCounts(mainConfig, tally, filesAhead, Save);
@@ -701,10 +702,11 @@ public sealed partial class Plugin : IDalamudPlugin {
         lineUps = new LineUps(scene, dpsSpeeds, spotShifts, dps, shafts, animByOther, names.Who);
         ownActors = new Actors(actorList, scene, actorSettings, copyForTests, ownObjects, companions, holds, leading, leashes, carrying, ledAnimation, lineUps,
             actorAnimations, actorLooks, () => fight!.SparringStillThere(), () => grabbing!, () => GposeSession.Puppet, (acting, mouth) => interaction!.Update(acting, mouth));
-        liveHands = new LiveHands(handPoser, holds, handGrips, handOverlay, freeArms, looseChains, ownActors, scene, leaning, stances, skinNow, kissing, kissBones, oral, pairs.ByCode, perf,
+        mouthHands = new MouthHands(handPoser, holds, ownActors, scene, leaning, stances, skinNow, kissing, kissBones, oral, pairs.ByCode, perf);
+        liveHands = new LiveHands(handPoser, holds, handGrips, handOverlay, freeArms, looseChains, mouthHands, pairs.ByCode, perf,
             () => gposeSession!.WasGposing, followed => gposeHandPoser!.ApplyGposeHands(followed),
             (who, set, local, cheap) => phonePoser!.HandsWaitForPhone(who, set, local, cheap));
-        gposeHandPoser = new GposeHandPoser(holds, ownActors, handPoser, liveHands, handGrips);
+        gposeHandPoser = new GposeHandPoser(holds, ownActors, handPoser, mouthHands, handGrips);
         fight = new Fight(mainConfig, scene, copyForTests, companions, carrying, dps, lineUps, handPoser, sounds, soundPlayer, pairs.ByCode,
             new(pairs.For, pairs.IdentOf, pairs.NameOf, pairRoster.UidHere, ownActors.LabelOf, localOne),
             new(() => keys.Typing, () => NoFollowHere, devKey.IsDev, () => grabbing!.EndGrab(), statCounts.Count, consents.FightToldNo, consents.AskFight, Int));
@@ -739,7 +741,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         holeSeeThrough = new HoleSeeThrough(actorSettings);
         phonePoser = new PhonePoser(mainConfig, phone, phoneCamera, phoneShape, phoneBodies,
             scene, holds, handPoser, placedHands, leashArms, skinNow, propModels, crouching, kissing, stances, tits, oral, faces,
-            pairs.ByCode, pairs.For, liveHands, handFrame);
+            pairs.ByCode, pairs.For, mouthHands, handFrame);
         leashRopes = new LeashRopes(mainConfig, leashes, leashArms, leashYanks, holds, companions, leashPoints, skinNow,
             propModels, standIns, standInLooks, soundPlayer, perf, pairs.For, leashes.TuneFor);
         strings = new Strings(mainConfig, whose, holeSpots, measuredTips, fluidLooks, puddles, shaftOpening.PenisTipWorld, shaftTips.TipSettingsOf, propModels);
@@ -1112,7 +1114,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         placeByGrab = new PlaceByGrab(props, placedProps, propDoings, propGhost, propFaces, grabbing, leanView, leanPicker, surfaceLook, overlay);
         fluidClean = new FluidClean(keptFluid, cumEyes, pullOutRope, shots, puddles, flood, drips, strings);
         crouchFrame = new CrouchFrame(mainConfig, keys, crouching, stances, standing, actorSettings, ownActors, holds, pairs, phoneMouse, phonePoser, gposeSession);
-        kissFrame = new KissFrame(kissing, kissBones, oral, sequence, stances, dpsBender, mouthSounds, soundPlayer, crouchFrame, tits, phonePoser, scene, carryPoser, liveHands,
+        kissFrame = new KissFrame(kissing, kissBones, oral, sequence, stances, dpsBender, mouthSounds, soundPlayer, crouchFrame, tits, phonePoser, scene, carryPoser, mouthHands,
             headWatch, perf);
         standInsFrame = new StandInsFrame(standIns, propModels, actorLooks, companions, copyForTests, ownActors);
         toysFrame = new ToysFrame(mainConfig, keys, ownToys, toyRemote, toyPosing);

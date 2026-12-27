@@ -693,7 +693,7 @@ internal sealed partial class PhoneBodies {
 internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCamera phoneCamera, PhoneShape phoneShape, PhoneBodies phoneBodies,
     Scene scene, Holds handHolds, HandPoser handPoser, PlacedHands placedHands, LeashArms leashArms, SkinNow skinNow, PropModels propModels,
     Crouching crouching, Kissing kissing, Stances stances, Tits tits, Oral oral, Faces faces, Dictionary<string, RemotePlayer> remotes,
-    Func<nint, RemotePlayer?> RemoteFor, LiveHands liveHands, HandFrame handFrame) {
+    Func<nint, RemotePlayer?> RemoteFor, MouthHands mouthHands, HandFrame handFrame) {
     private const float PhoneThick = 0.0095f, PhoneSkinGap = 0.004f;
     private const float PhoneLensUp = .066f;   // (the lens in the phone's screen: this far up from its middle)
     private ArmViewHistory ownArm;             // (yours in your own shot: how far off where it really is)

@@ -81,6 +81,8 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
     private readonly List<nint> kissScratch = new();
     private readonly Dictionary<int, hkQsTransformf> kissBefore = new();
     private readonly HashSet<int> kissTouched = new();
+    private readonly HungArms hungArms = new();
+    private readonly CrouchLog crouchLog = new();
     private readonly Dictionary<nint, KissStance> kissStances = kept;
     private readonly Dictionary<nint, (Vector3 At, int Frame, int Moved)> kissMoves = ByAddress.Map<(Vector3 At, int Frame, int Moved)>();   // (where each one stood last frame - and when they last moved)
 
@@ -931,25 +933,6 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         if(kissTouched.Count > 0) done(who, body, pose, count, kissBefore, kissTouched);
     }
 
-    // (the arms as they hang, kept so while the legs tip the body under them - else they swing with the hips' lean, and
-    // swing back the moment something else has the legs: ArmsNote before, ArmsPutBack after)
-    private readonly Quaternion[] armsWere = new Quaternion[2];
-    private readonly bool[] armsHad = new bool[2];
-
-    private unsafe void ArmsNote(Body body, hkaPose* pose, int count) {
-        for(var side = 0; side < 2; side++) {
-            var upper = BoneIndex(body, pose, Sided.Bone("j_ude_a_", SideName[side]));
-            armsHad[side] = upper >= 0 && upper < count && Read(pose, upper, out _, out armsWere[side]);
-        }
-    }
-
-    private unsafe void ArmsPutBack(Body body, hkaPose* pose, float unit, float armsHang, Holds.Slots? holds = null) {
-        Quaternion? Was(int side) => armsHad[side] && !(holds != null && side < holds.Length && holds[side] is { Releasing: false }) ? armsWere[side] : null;
-        var now = StanceReach.Read(body, pose, ref reachModel);
-        Span<ReachMove> moves = stackalloc ReachMove[2];
-        now.Put(moves[..ApeReach.RestoreArms(now.Frame(MotionTransform.Identity, unit), Was(0), Was(1), armsHang, moves)], kissTouched);
-    }
-
     private readonly Dictionary<nint, int> handsBowFrame = ByAddress.Map<int>();   // (the frame each one's bow was last seen to)
 
     /// <summary>Whoever's bow nobody saw to this frame (their hands not posed any more - let go, and done): let out here.</summary>
@@ -980,13 +963,13 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         if(bow <= 0f || unit <= 0f) { handsBowLast.Remove(actor); handsBow.Remove(actor); return; }
         handsBow[actor] = bow;
         if(!StanceStart(body, pose, count)) return;
-        ArmsNote(body, pose, count);
+        hungArms.Note(body, pose, count);
         // (the head: held up as it was while the hands held - let down to how the legs alone leave it, with the bow)
         var head = BoneIndex(body, pose, "j_kao");
         Quaternion? headWas = head >= 0 && head < count && Read(pose, head, out _, out var headTurn) ? headTurn : null;
         KissLegsApply(actor, body, pose, count, unit, default, kissTouched, out var hang);
         Bow(actor, body, pose, unit, last.To, last.All * SmoothStep(bow), headWas, SmoothStep(bow), kissTouched);
-        ArmsPutBack(body, pose, unit, hang);
+        hungArms.PutBack(body, pose, unit, hang, null, ref reachModel, kissTouched);
         StanceDone(actor, body, pose, count);
     }
 
@@ -1149,9 +1132,9 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             // (off: nothing's asked of the legs for a grab - down on the knees still from a kiss, they're put there as they
             // are, here, before the arms)
             if(stance == null) return;
-            ArmsNote(body, pose, count);
+            hungArms.Note(body, pose, count);
             KissLegsApply(actor, body, pose, count, unit, default, kissTouched, out var heldHang);
-            ArmsPutBack(body, pose, unit, heldHang);
+            hungArms.PutBack(body, pose, unit, heldHang, null, ref reachModel, kissTouched);
             StanceDone(actor, body, pose, count);
             return;
         }
@@ -1168,7 +1151,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         var bowBefore = handsBow.TryGetValue(actor, out var bowSeen) ? bowSeen : 1f;
         // (a kiss that leaves the legs alone: as much of it as that isn't on)
         var bow = handsBow[actor] = LipsOn(actor) is > 0f and var lips ? TowardLips(bowBefore, 1f - lips, Math.Clamp(lastDt, 0.001f, 0.1f)) : MathF.Min(1f, bowBefore + Math.Clamp(lastDt, 0.001f, 0.1f) / 0.5f);
-        ArmsNote(body, pose, count);
+        hungArms.Note(body, pose, count);
         // (out of reach up high - above the shoulder, and nothing out of reach below: not a crouch or a bow, up on the toes - as far as that goes)
         var high = need ? !low : LowerHands(body, pose, held).None;
         KissLegs? onToes = high && need ? new KissLegs { Ok = true, Drop = -Math.Clamp(rise / unit, 0f, KissTiptoe) } : null;
@@ -1193,7 +1176,7 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             }
         }
         else handsBowLast.Remove(actor);
-        ArmsPutBack(body, pose, unit, hang);
+        hungArms.PutBack(body, pose, unit, hang, null, ref reachModel, kissTouched);
         StanceDone(actor, body, pose, count);
     }
 
@@ -1231,9 +1214,9 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             var unit = KissUnit(body, pose, count);
             if(unit <= 0f) return;
             if(!StanceStart(body, pose, count)) return;
-            ArmsNote(body, pose, count);
+            hungArms.Note(body, pose, count);
             KissLegsApply(who, body, pose, count, unit, default, kissTouched, out var hang);
-            ArmsPutBack(body, pose, unit, hang, StanceHands(who));
+            hungArms.PutBack(body, pose, unit, hang, StanceHands(who), ref reachModel, kissTouched);
             StanceDone(who, body, pose, count);
         }
     }
@@ -1265,15 +1248,15 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
         if(unit <= 0f) return;
         if(!StanceStart(body, pose, count, fromStart)) return;
         if(standing) { LegsPosed(who); return; }
-        ArmsNote(body, pose, count);
+        hungArms.Note(body, pose, count);
         // (debug logging on: your left leg - as the game had it, as wanted, as left - written down now and then)
-        var crouchLog = LoggingOn && level > 0.001f && SelfActor() is { } meLogging && meLogging.Address == who && clock.Elapsed.TotalSeconds - crouchLoggedAt > 1.0;
+        var logs = LoggingOn && level > 0.001f && SelfActor() is { } meLogging && meLogging.Address == who && crouchLog.Due;
         Vector3 ankleGame = default, toeGame = default;
-        if(crouchLog) { Read(pose, BoneIndex(body, pose, "j_asi_d_l"), out ankleGame, out _); Read(pose, BoneIndex(body, pose, "j_asi_e_l"), out toeGame, out _); }
+        if(logs) { Read(pose, BoneIndex(body, pose, "j_asi_d_l"), out ankleGame, out _); Read(pose, BoneIndex(body, pose, "j_asi_e_l"), out toeGame, out _); }
         KissLegsApply(who, body, pose, count, unit, asked ? new(true, Posture: Crouching.Legs(level)) : default, kissTouched, out var hang);
         if(asked) LegsShifted(who, body, pose);
-        if(crouchLog && wantedLeft is { } wanted) { crouchLoggedAt = clock.Elapsed.TotalSeconds; CrouchLog(who, body, pose, level, ankleGame, toeGame, wanted); }
-        ArmsPutBack(body, pose, unit, hang, StanceHands(who));
+        if(logs && wantedLeft is { } wanted) crouchLog.Say(who, body, pose, level, ankleGame, toeGame, wanted, HeelsLiftModel(who), scene.Stances.Of(who), legStandDrop.TryGetValue(who, out var stood) ? stood : float.NaN);
+        hungArms.PutBack(body, pose, unit, hang, StanceHands(who), ref reachModel, kissTouched);
         StanceDone(who, body, pose, count);
         if(fromStart) LegsPosed(who);
     }
@@ -1291,31 +1274,6 @@ internal sealed class Stances(Dictionary<nint, KissStance> kept, Scene scene, Cr
             afters[k] = *bone;
         }
         crouching.Shifted(who, befores, afters);
-    }
-
-    private double crouchLoggedAt;
-
-    /// <summary>(Debug logging on) your left leg crouched: where the game had the ankle and the toes, where the legs wanted
-    /// the knee and the ankle, where they ended up - and, last frame, where they were left against where they were drawn
-    /// (Customize+ & co after us). Model space, mm.</summary>
-    private unsafe void CrouchLog(nint who, Body body, hkaPose* pose, float level, Vector3 ankleGame, Vector3 toeGame, (Vector3 Knee, Vector3 Ankle) wanted) {
-        int hip = BoneIndex(body, pose, "j_asi_a_l"), knee = BoneIndex(body, pose, "j_asi_b_l"), ankle = BoneIndex(body, pose, "j_asi_d_l"), toe = BoneIndex(body, pose, "j_asi_e_l");
-        if(!Read(pose, hip, out var hipAt, out _) || !Read(pose, knee, out var kneeAt, out _) || !Read(pose, ankle, out var ankleAt, out _) || !Read(pose, toe, out var toeAt, out _)) return;
-        var legs = Crouching.Legs(level);
-        var line = new System.Text.StringBuilder(FormattableString.Invariant($"level {level:0.00} {(legs.Kneel ? "on the knees" : "squatting")} (drop {legs.Drop:0.000}), heels lift {HeelsLiftModel(who) * 1000f:0} mm"));
-        if(scene.Stances.Of(who) is { } st)
-            line.Append(FormattableString.Invariant($", put right for how it's drawn: down {st.CompShown * 1000f:0.0} mm (the knees {st.Drawn.KneesBelow * 1000f:0.0} below a squat's feet; standing the feet are drawn {(legStandDrop.TryGetValue(who, out var sd) ? sd * 1000f : float.NaN):0.0})"));
-        line.Append(" | left leg: hip ").Append(Mm(hipAt)).Append(" knee ").Append(Mm(kneeAt)).Append(" (wanted ").Append(Mm(wanted.Knee)).Append(')')
-            .Append(" ankle ").Append(Mm(ankleAt)).Append(" (wanted ").Append(Mm(wanted.Ankle)).Append(", the game's ").Append(Mm(ankleGame)).Append(')')
-            .Append(" toes ").Append(Mm(toeAt)).Append(" (the game's ").Append(Mm(toeGame)).Append(')');
-        var measured = BodyFor(who).Legs;
-        if(measured.Has(ankle) && measured.Has(toe) && measured.Has(knee)) {
-            line.Append(" | last frame, left by us -> drawn: ankle ").Append(Mm(measured.LeftAt(ankle))).Append(" -> ").Append(Mm(measured.DrawnAt(ankle)))
-                .Append(", toes ").Append(Mm(measured.LeftAt(toe))).Append(" -> ").Append(Mm(measured.DrawnAt(toe)))
-                .Append(", knee ").Append(Mm(measured.LeftAt(knee))).Append(" -> ").Append(Mm(measured.DrawnAt(knee)));
-        }
-        else line.Append(" | as drawn: not measured yet");
-        Log.Trace("crouch", line.ToString());
     }
 
     // (a heels plugin's lift taken off a body on its knees - only as much as shoes lift one: more is someone put up on

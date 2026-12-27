@@ -221,7 +221,7 @@ internal static unsafe class Program {
             }
             h["inBoneUpdate"] = true;
             h.Call("stances.BeginStances");
-            h.Call("liveHands.ForgetWaiting");
+            h.Call("mouthHands.Forget|liveHands.ForgetWaiting");
             h.Call("handFrame.ClearPosed");
             var standing = spots.Select(s => HandOnArm(s.Who, s.Side)).ToArray();
             h.Call("liveHands.ApplyHands");
@@ -241,15 +241,15 @@ internal static unsafe class Program {
                     h.Put("oral.oralLegs", Me.Address, new object?[] { h.Get("renderFrame"), smooth });
                 }
             } else h.Call("kissing.PoseKisses", sounds);
-            if(h.Get("liveHands")!.GetType().GetMethod("ReadyLeft", Headless.Any) != null) {
+            if(Headless.Kind("MouthHands") != null) {
                 h.Call("stances.MouthsDone");
                 var readied = new List<nint>();
-                h.Call("liveHands.ReadyLeft", readied);
+                h.Call("mouthHands.ReadyLeft", readied);
                 foreach(var who in readied) h.Call("kissBones.MarkDone", who);
             }
             h.Call("stances.HandsBowsLeft");
             h.Call("stances.KissStancesHold");
-            h.Call("liveHands.HandsAfterKiss");
+            h.Call("mouthHands.Apply|liveHands.HandsAfterKiss");
             h.Call("kissBones.KissRecord");
             h["inBoneUpdate"] = false;
             if(scene.Changed) foreach(var one in people.Values) Change(one);
