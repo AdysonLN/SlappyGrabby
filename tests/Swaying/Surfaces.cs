@@ -22,9 +22,20 @@ internal static partial class Program {
         if(recordings.Length == 0) throw new InvalidDataException("no recordings");
         using var write = before ? new BinaryWriter(File.Open(file, FileMode.CreateNew)) : null;
         using var read = before ? null : new BinaryReader(File.OpenRead(file));
+        const string format = "surfaces 2";
+        write?.Write(format);
+        if(read != null && read.ReadString() != format) throw new InvalidDataException("run surfaces-before again to include the planted feet and largest steps");
         var errors = Enum.GetValues<Request>().ToDictionary(ask => ask, _ => new Differences());
+        var bodies = 0;
         foreach(var path in recordings) {
-            using var recording = Fixture.Load(path);
+            Fixture loaded;
+            try { loaded = Fixture.Load(path); }
+            catch(FixtureException e) when(e.Message.StartsWith("header.json:", StringComparison.Ordinal)) {
+                Console.Error.WriteLine($"Skipping {Path.GetFileName(Path.TrimEndingDirectorySeparator(path))}: {e.Message}");
+                continue;
+            }
+            using var recording = loaded;
+            bodies += recording.Bodies.Count;
             foreach(var actor in recording.Bodies) foreach(var (ask, seen) in errors) {
                 var key = $"{recording.Header.StartedUtc} {actor.Gen} {actor.Entry.RigHash} {actor.Loaded} {ask}";
                 write?.Write(key);
@@ -32,8 +43,14 @@ internal static partial class Program {
                 Replay(actor, ask, seen, key, read, write);
             }
         }
+        if(bodies == 0) throw new InvalidDataException("no readable bodies");
+        // The largest step can be a toe or a finger, outside the joints saved frame by frame.
+        foreach(var (ask, seen) in errors) {
+            write?.Write(seen.Jump);
+            write?.Write(seen.Where);
+            seen.Report(ask, read == null ? null : $"{read.ReadSingle():F2} mm {read.ReadString()}");
+        }
         if(read != null && read.BaseStream.Position != read.BaseStream.Length) throw new InvalidDataException("unused reference frames");
-        foreach(var (ask, seen) in errors) seen.Report(ask, before);
         if(!before) {
             AtSurface(false);
             AtSurface(true);
@@ -41,21 +58,38 @@ internal static partial class Program {
         return failed == 0 ? 0 : 1;
     }
 
+    private sealed class JointChanges {
+        internal readonly List<float> All = [], Held = [];
+        internal Vector3 Now, Was;
+        internal string Mean => $"new {Now / Held.Count:F0} old {Was / Held.Count:F0}";
+    }
+
     private sealed class Differences {
-        internal readonly List<float> Hips = [], Knees = [];
+        internal readonly JointChanges Hips = new(), Knees = new();
+        internal readonly List<string> Apart = [];
         internal float Slip, Jump;
-        internal string Where = "";
+        internal string Slipped = "", Where = "";
 
         private static string Range(List<float> mm) {
             mm.Sort();
             return $"{(mm[(mm.Count - 1) / 2] + mm[mm.Count / 2]) / 2:F2} / {mm[^1]:F2}";
         }
 
-        internal void Report(Request ask, bool before) {
-            var change = before ? "" : $"median / worst mm, hips {Range(Hips)}, knees {Range(Knees)}, ";
-            var pin = ask is Request.Sway or Request.Caffeine or Request.Seated ? $"foot {Slip:F2} mm, " : "";
-            Console.WriteLine($"{ask}, {change}{pin}largest step beyond the animation {Jump:F2} mm {Where}");
-            if(!before) Check(ask.ToString(), Jump <= 40 && Slip <= 1, "joint jump or foot slip");
+        internal void Report(Request ask, string? oldStep) {
+            var pin = $"{Slip:F2} mm {Slipped}";
+            var step = $"{Jump:F2} mm {Where}";
+            Console.WriteLine($"{ask}, foot slip {pin}");
+            var steps = oldStep == null ? $"old {step}" : $"new {step}, old {oldStep}";
+            Console.WriteLine($"    largest step beyond the animation, {steps}");
+            if(oldStep == null) return;
+            Console.WriteLine($"    all frames, median / worst mm, hips {Range(Hips.All)}, knees {Range(Knees.All)}");
+            if(Hips.Held.Count > 0) {
+                Console.WriteLine($"    settled ({Hips.Held.Count} frames), median / worst mm, hips {Range(Hips.Held)}, knees {Range(Knees.Held)}");
+                Console.WriteLine($"    settled, mean mm from the animation (right, up, ahead), hips {Hips.Mean}, knees {Knees.Mean}");
+            }
+            foreach(var line in Apart) Console.WriteLine($"    {line}");
+            Check($"{ask}, step beyond the animation", Jump <= 40, $"{step}, limit 40 mm");
+            Check($"{ask}, planted foot slip", Slip <= 1, $"{pin}, limit 1 mm");
         }
     }
 
@@ -63,6 +97,28 @@ internal static partial class Program {
         var bone = Figure.Bone(t.T, t.R);
         (bone.Scale.X, bone.Scale.Y, bone.Scale.Z) = (t.S.X, t.S.Y, t.S.Z);
         return bone;
+    }
+
+    private static object Part(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
+
+    // A planted foot keeps the incoming animation at the spot LeanStep put it, even when the actor turns.
+    private static FixtureTransform? Planted(object? body, int side) {
+        if(body == null) return FixtureTransform.Identity;
+        var foot = ((Array)Part(body, "Feet")).GetValue(side)!;
+        if(F(foot, "Done") < 1) return null;
+        var at = Part(foot, "At");
+        var basis = Part(body, "Base");
+        var pivot = (Vector3)Part(basis, "Pivot");
+        var step = (Vector2)Part(at, "Step");
+        var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, F(at, "Yaw") * MathF.PI / 180);
+        var shift = pivot - Vector3.Transform(pivot, turn) + new Vector3(step.X, 0, step.Y) * F(basis, "Unit");
+        return new(shift, turn, Vector3.One);
+    }
+
+    // Model X points left. Keep the lengths in world millimetres, including the actor's scale.
+    private static Vector3 FromAnimation(Vector3 change, Quaternion back) {
+        var local = Vector3.Transform(change, back) * 1000;
+        return local with { X = -local.X };
     }
 
     // The animation and the rig are recorded. The surface stays where the hand found it at the start.
@@ -77,6 +133,8 @@ internal static partial class Program {
         for(var j = 0; j < bones.Length; j++) pose->Skeleton->ReferencePose.Data[j] = Recorded(bones[j].Local!.Value);
         int Index(string name) => Array.FindIndex(bones, b => b.Name == name) is >= 0 and var i ? i : throw new InvalidDataException(name);
         var tracked = new[] { Index("n_hara"), Index("j_asi_b_l"), Index("j_asi_b_r") };
+        var ankles = new[] { Index("j_asi_d_l"), Index("j_asi_d_r") };
+        var toes = new[] { Index("j_asi_e_l"), Index("j_asi_e_r") };
         var slot = actor.SlotOf("in");
         var end = actor.Loaded - 1;
         if(end < 1) throw new InvalidDataException("no movement to compare");
@@ -94,9 +152,15 @@ internal static partial class Program {
 
         var last = new Vector3[bones.Length];
         var idle = new Vector3[bones.Length];
+        var old = new Vector3[tracked.Length];
+        var worst = new (float Distance, string Detail)[tracked.Length];
+        var held = seen.Hips.Held.Count;
+        var leans = ask is Request.Sway or Request.Caffeine or Request.Seated ? null :
+            (System.Collections.IDictionary)h.Get("standing.leanBodies|leanBodies")!;
         var moved = false;
         // A short take runs backwards and forwards to give the approach and the return time at 60 fps.
-        for(var tick = 0; tick < Math.Max(actor.Loaded, 240); tick++) {
+        var frames = Math.Max(actor.Loaded, 240);
+        for(var tick = 0; tick < frames; tick++) {
             var record = actor.Record(end - Math.Abs(end - tick % (2 * end)));
             if(!record.Has("in") || !record.InSync("in")) throw new InvalidDataException($"unreadable pose at {record.Frame}");
             write?.Write(record.Frame);
@@ -110,7 +174,8 @@ internal static partial class Program {
             skeleton->Transform.Rotation = root.R;
             skeleton->Transform.Scale = root.S;
             for(var j = 0; j < bones.Length; j++) pose->ModelPose.Data[j] = Recorded(record.Bone(slot, j));
-            if(ask == Request.Kneel) Level(Math.Clamp((85 - Math.Abs(tick - 125)) / 40f, 0, 1.2f));
+            var level = Math.Clamp((85 - Math.Abs(tick - 125)) / 40f, 0, 1.2f);
+            if(ask == Request.Kneel) Level(level);
             if(ask == Request.FootByHand && tick == 100)
                 h["legPoses"] = new[] { New("LegPose", ("Foot", new Vector3(.1f, .04f, -.16f)), ("Yaw", 20f), ("Pitch", 10f), ("Knee", .3f)), New("LegPose") };
             Step(null);
@@ -123,9 +188,6 @@ internal static partial class Program {
                 if(!float.IsFinite(at.LengthSquared() + animated.LengthSquared())) throw new InvalidDataException($"{ask} frame {record.Frame}, {name}");
                 var distance = 1000 * Vector3.Distance(at, animated);
                 moved |= distance > 1;
-                if(ask == Request.Sway && name is ("j_asi_d_l" or "j_asi_d_r") ||
-                   ask is (Request.Sway or Request.Caffeine or Request.Seated) && name is ("j_asi_e_l" or "j_asi_e_r"))
-                    seen.Slip = MathF.Max(seen.Slip, distance);
                 var extra = tick == 0 ? distance : 1000 * (Vector3.Distance(at, last[j]) - Vector3.Distance(animated, idle[j]));
                 if(extra > seen.Jump) {
                     seen.Jump = extra;
@@ -133,13 +195,55 @@ internal static partial class Program {
                 }
                 (last[j], idle[j]) = (at, animated);
             }
-            foreach(var index in tracked) {
-                var at = last[index];
-                if(write != null) { write.Write(at.X); write.Write(at.Y); write.Write(at.Z); }
-                else (index == tracked[0] ? seen.Hips : seen.Knees).Add(1000 * Vector3.Distance(at, new(read!.ReadSingle(), read.ReadSingle(), read.ReadSingle())));
+            var body = leans == null ? null : leans[Me.Address] ?? throw new InvalidDataException($"no surface stance at tick {tick} ({key})");
+            var transfer = body == null ? 0 : F(Part(body, "Bend"), "Kneel");
+            if(transfer <= .5f) for(var side = 0; side < 2; side++) {
+                if(ask == Request.FootByHand && side == 0 && tick >= 100) continue;  // held up by hand
+                if(Planted(body, side) is not { } plant) continue;
+                void Pin(int index) {
+                    var target = root.Apply(plant.Apply(record.Bone(slot, index).T));
+                    var slip = 1000 * Vector3.Distance(last[index], target);
+                    if(slip <= seen.Slip) return;
+                    seen.Slip = slip;
+                    seen.Slipped = $"{bones[index].Name}, frame {record.Frame}, tick {tick} ({key})";
+                }
+                // Caffeine taps a heel about the ball of the foot.
+                if(ask is not (Request.Caffeine or Request.Seated)) Pin(ankles[side]);
+                Pin(toes[side]);
+            }
+            // Both builds must have finished stepping. The kneel is held in the middle, before the return.
+            var settled = ask == Request.Kneel ? level == 1.2f && transfer >= .99f : tick >= frames * 2 / 3;
+            if(settled && body != null) settled = (bool)h.Call("standing.Arrived|LeanArrived", Me.Address)!;
+            var centre = (last[ankles[0]] + last[ankles[1]]) * .5f;
+            if(write != null) {
+                write.Write(settled);
+                foreach(var index in tracked) { var at = last[index]; write.Write(at.X); write.Write(at.Y); write.Write(at.Z); }
+                write.Write(centre.X); write.Write(centre.Y); write.Write(centre.Z);
+                continue;
+            }
+            settled = read!.ReadBoolean() && settled;
+            for(var i = 0; i < old.Length; i++) old[i] = new(read.ReadSingle(), read.ReadSingle(), read.ReadSingle());
+            var oldCentre = new Vector3(read.ReadSingle(), read.ReadSingle(), read.ReadSingle());
+            var back = Quaternion.Inverse(root.R);
+            for(var i = 0; i < tracked.Length; i++) {
+                var index = tracked[i];
+                var change = i == 0 ? seen.Hips : seen.Knees;
+                var distance = 1000 * Vector3.Distance(last[index], old[i]);
+                change.All.Add(distance);
+                if(!settled) continue;
+                change.Held.Add(distance);
+                change.Now += FromAnimation(last[index] - idle[index], back);
+                change.Was += FromAnimation(old[i] - idle[index], back);
+                if(distance <= 50 || distance <= worst[i].Distance) continue;
+                var feet = FromAnimation(centre - oldCentre, back);
+                var hips = FromAnimation(last[tracked[0]] - old[0], back);
+                var knee = i == 0 ? "" : $", knee relative to hips {FromAnimation(last[index] - old[i], back) - hips:F0}";
+                worst[i] = (distance, $"{bones[index].Name} {distance:F1} mm at frame {record.Frame}, tick {tick} ({key}), change in mm at ankle midpoint {feet:F0}, hips relative to it {hips - feet:F0}{knee}");
             }
         }
         if(!moved) throw new InvalidDataException($"{key} left the animation untouched");
+        if(read != null && held == seen.Hips.Held.Count) seen.Apart.Add($"no shared settled frames ({key})");
+        foreach(var peak in worst) if(peak.Distance > 50) seen.Apart.Add($"settled over 50 mm, {peak.Detail}");
     }
 
     // Hold the animation still. Compare the shoulder with the preview once the last step has settled.
