@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
+using System.Reflection;
 using Ape.Posing;
+using FFXIVClientStructs.Havok.Animation.Rig;
+using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 using static GrabbySlappy.Tests.Replay;
 
 namespace GrabbySlappy.Tests;
@@ -59,7 +63,11 @@ internal static class CommonArm {
     private static void RiseAndReverse() {
         static float Smooth(float x) { x = Math.Clamp(x, 0, 1); return x * x * x * (10 - 15 * x + 6 * x * x); }
         foreach(var fps in Rates) {
-            float at = 0, speed = 0, now = 0, velocity = 0, dt = 1f / fps;
+            var rise = Headless.New("ArmRise");
+            var step = rise.GetType().GetMethod("Step")!.CreateDelegate<Action<float, bool, float>>(rise);
+            var clock = rise.GetType().GetProperty("At")!.GetMethod!.CreateDelegate<Func<float>>(rise);
+            var share = rise.GetType().GetProperty("Share")!.GetMethod!.CreateDelegate<Func<float>>(rise);
+            float at = 0, speed = 0, dt = 1f / fps;
             for(var i = 0; i < 2 * fps; i++) {
                 var up = i < fps / 3 || i >= fps / 2 && i < fps;
                 var takes = up ? .54f : .30f;
@@ -67,26 +75,61 @@ internal static class CommonArm {
                 at += speed * dt;
                 if(at is <= 0 or >= 1) (at, speed) = (Math.Clamp(at, 0, 1), 0);
                 var weights = new Vector4(Smooth(at / .94f), Smooth((at - .03f) / .94f), Smooth((at - .12f) / .88f), Smooth((at - .08f) / .90f));
-                now = MotionMath.Rise(now, ref velocity, up ? 1 : 0, takes, dt);
-                Require(MathF.Abs(at - now) < 1e-6f && Vector4.Distance(weights, MotionMath.RiseWeights(now)) < 1e-5f, $"rise at {fps} fps, frame {i}");
+                step(dt, up, takes);
+                Require(MathF.Abs(at - clock()) < 1e-6f && MathF.Abs(Smooth(at) - share()) < 1e-6f &&
+                    Vector4.Distance(weights, MotionMath.RiseWeights(clock())) < 1e-5f, $"rise at {fps} fps, frame {i}");
             }
         }
     }
 
     [Fixture]
-    private static void Rider() {
+    private static unsafe void Rider() {
+        static hkQsTransformf Bone(Vector3 at, Quaternion q, float scale) {
+            hkQsTransformf b = default;
+            b.Translation.X = at.X; b.Translation.Y = at.Y; b.Translation.Z = at.Z;
+            b.Rotation.X = q.X; b.Rotation.Y = q.Y; b.Rotation.Z = q.Z; b.Rotation.W = q.W;
+            b.Scale.X = b.Scale.Y = b.Scale.Z = scale;
+            return b;
+        }
+        static Vector3 Position(hkQsTransformf b) => new(b.Translation.X, b.Translation.Y, b.Translation.Z);
+        var rig = new PoseRig("arm", [new("chest", -1, default), new("collar", 0, default), new("upper", 1, default),
+            new("fore", 2, default), new("hand", 3, default), new("finger", 4, default)]);
+        var blend = Headless.New("Rig+ArmBlend", ("rig", rig));
+        var apply = blend.GetType().GetMethod("Apply")!.MakeGenericMethod(typeof(Quaternion));
+        hkaSkeleton skeleton = default;
+        hkaPose pose = default;
+        hkQsTransformf* bones = stackalloc hkQsTransformf[6];
+        pose.Skeleton = &skeleton;
+        pose.ModelPose.Data = bones;
+        skeleton.Bones.Length = pose.ModelPose.Length = pose.LocalPose.Length = 6;
+        var view = Headless.View(Pointer.Box(&pose, typeof(hkaPose*)), copy: true);
+        int[] tree = [1, 2, 3, 4, 5];
+        var starts = new Dictionary<int, hkQsTransformf>();
+        foreach(var i in tree) starts[i] = Bone(i == 3 ? .2f * X : i == 4 ? .4f * X : default, Quaternion.Identity, 1);
+        HashSet<int> touched = [1, 2, 3, 4];
         var turn = Quaternion.CreateFromAxisAngle(Z, 1.1f);
-        MotionTransform[] start = [MotionTransform.Identity, new(.2f * X, Quaternion.Identity, Vector3.One), MotionTransform.Identity];
-        MotionTransform[] goal = [new(Y, turn, new(2)), new(Y + Vector3.Transform(.25f * X, turn), turn, new(2)),
-            new(Y + Vector3.Transform(.25f * X + .08f * Z, turn), turn, new(3))];
-        var result = new MotionTransform[3];
-        MotionMath.BlendBranch([-1, 0, 1], [0, 1, 2], start, goal, [1, 1, 0], [.5f, .2f, .1f], result);
+        var steady = Quaternion.CreateFromAxisAngle(X, .7f);
+        Func<Quaternion, int, Quaternion, Quaternion> adjust = (q, joint, local) => joint == 2 ? q : local;
+        var weights = new Vector4(.5f, .2f, .3f, .1f);
         var parent = Quaternion.Slerp(Quaternion.Identity, turn, .5f);
-        var wrist = .5f * Y + Vector3.Transform(Vector3.Lerp(.2f * X, .25f * X, .2f), parent);
-        Require(Vector3.Distance(result[1].Position, wrist) < 1e-6f &&
-            Vector3.Distance(result[2].Position, wrist + Vector3.Transform(.08f * Z, parent)) < 1e-6f &&
-            Degrees(result[2].Rotation, parent) < .001f && Vector3.Distance(result[2].Scale, new(1.2f)) < 1e-6f,
-            "an untouched child rides the blended wrist without a second stretch");
+        var wrist = .5f * Y + Vector3.Transform(Vector3.Lerp(.2f * X, .25f * X, .2f) + Vector3.Lerp(.2f * X, .25f * X, .3f), parent);
+        foreach(var smooth in new[] { false, true }) {
+            bones[1] = bones[2] = Bone(Y, turn, 2);
+            bones[3] = Bone(Y + Vector3.Transform(.25f * X, turn), turn, 2);
+            bones[4] = Bone(Y + Vector3.Transform(.5f * X, turn), turn, 2);
+            bones[5] = Bone(Y + Vector3.Transform(.5f * X + .08f * Z, turn), turn, 3);
+            apply.Invoke(blend, [view, tree, starts, touched, weights, 2, 3, 4, steady, smooth ? adjust : null]);
+            var hand = smooth ? parent * steady : parent;
+            var q = bones[5].Rotation;
+            Require(Vector3.Distance(Position(bones[4]), wrist) < 1e-6f &&
+                Vector3.Distance(Position(bones[5]), wrist + Vector3.Transform(.08f * Z, hand)) < 1e-6f &&
+                Degrees(new(q.X, q.Y, q.Z, q.W), hand) < .001f && MathF.Abs(bones[5].Scale.X - 1.2f) < 1e-6f,
+                "an untouched child rides the blended wrist without a second stretch");
+        }
+        bones[1] = Bone(X, turn, 1);
+        bones[5].Rotation = default;
+        apply.Invoke(blend, [view, tree, starts, touched, weights, 2, 3, 4, steady, null]);
+        Require(Position(bones[1]) == X, "a bad last bone leaves the whole arm alone");
     }
 
     [Fixture]

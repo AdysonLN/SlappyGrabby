@@ -394,8 +394,8 @@ internal sealed partial class Signs(Settings config, SignSelection selection, Pa
         // the flex: the bicep bulging (the upper arm's own bone grown round, not along - the elbow stays)
         if(sign == FlexSign && place.Bulge > 0) BulgeBone(pose, upper, fore, Math.Clamp(place.Bulge, 0, 1), touched);
         if(raised != null) {
-            if(raised.Choice.Duo != null) { if(weight < .999f) BlendArm(pose, Subtree(body, pose, top), starts, touched, weight); }
-            else if(raised.Weight < 1) BlendArmRise(pose, Subtree(body, pose, top), fore, hand, starts, touched, raised.Weight);
+            if(raised.Choice.Duo != null) { if(weight < .999f) BlendArm(body, pose, Subtree(body, pose, top), starts, touched, weight); }
+            else if(raised.Weight < 1) BlendArmRise(body, pose, Subtree(body, pose, top), fore, hand, starts, touched, raised.Weight);
         } else foreach(var (index, start) in starts) {
             var bone = BoneAt(pose, index, hkaPose.PropagateOrNot.DontPropagate);
             if(bone == null || weight >= 0.999f || !touched.Contains(index)) continue;

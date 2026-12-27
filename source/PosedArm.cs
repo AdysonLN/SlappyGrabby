@@ -235,14 +235,16 @@ internal sealed partial class Arms {
     }
 
     /// <summary>The arm by the pose's own bone numbers. A new skeleton waits for the UI, even mid-redraw.</summary>
-    internal static unsafe ArmBones? ArmBonesOf(Body body, PoseView pose, int side) {
+    internal static ArmBones? ArmBonesOf(Body body, PoseView pose, int side) => ArmPairOf(body, pose)?[side];
+
+    private static unsafe Rig.ArmPair? ArmPairOf(Body body, PoseView pose) {
         var rig = body.Rig is { } had && had.IsNow(pose.Skeleton) ? had : FindRig(pose.Skeleton, make: false);
         if(rig?.PlacedArms is not { } pair) {
             body.AskForArms();
             return null;
         }
         if(body.Rig != rig) BoneNames(body, pose);
-        return pair[side];
+        return pair;
     }
 
     internal const float ArmBoneMost = 2f;   // (longer than this, an arm bone was read wrong)
@@ -413,6 +415,7 @@ internal sealed partial class Body {
 internal sealed unsafe partial class Rig {
     internal sealed class ArmPair(PoseRig pose) {
         internal PoseRig Pose { get; } = pose;
+        internal ArmBlend Blend { get; } = new(pose);
         internal ObstacleBody Bare { get; } = ObstacleBody.Prepare(pose);
         private readonly ArmBones? left = ArmBones.For(pose, PinChains.HandL), right = ArmBones.For(pose, PinChains.HandR);
         internal ArmBones? this[int side] => side == 0 ? left : right;

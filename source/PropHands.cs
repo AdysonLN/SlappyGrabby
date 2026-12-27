@@ -928,7 +928,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(arm.HandFrame < renderFrame - 5) rise.Forget();
         if(arm.Weight < 1 || rise.Off) {
             var dt = Math.Clamp(lastDt, .0005f, .1f);
-            BlendArmRise(pose, Subtree(body, pose, top), fore, hand, arm.Starts, touched, arm.Weight, (index, turn) => index == upper ? rise.Step(0, turn, dt, arm.Rising < 0 ? arm.Weight : 1) : index == fore ? rise.Step(1, turn, dt, arm.Rising < 0 ? arm.Weight : 1) : index == hand ? rise.Step(2, turn, dt, arm.Rising < 0 ? arm.Weight : 1) : turn);
+            BlendArmRise(body, pose, Subtree(body, pose, top), fore, hand, arm.Starts, touched, arm.Weight, upper, (rise, dt, up: arm.Rising < 0 ? arm.Weight : 1), static (s, bone, turn) => s.rise.Step(bone, turn, s.dt, s.up));
         } else rise.Forget();
         arm.Joints = ArmJointsOf(pose, upper, fore, hand, arm.Heading, swung);
         arm.GizmoAt = Read(pose, hand, out var at, out _) ? at : spot;

@@ -253,7 +253,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             if(PalmNormal(body, pose, side, out _, out _, out var leashPalm))
                 hold.Arm.IntendedPalm = rootAt + Vector3.Transform(leashPalm * rootScale, rootTurn);
             var lw = SmoothStep(hold.Weight);
-            if(lw < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), set.BlendFrom, touched, lw);
+            if(lw < 0.999f) BlendArm(body, pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), set.BlendFrom, touched, lw);
             if(hold.Releasing && hold.Weight <= 0) hands.Drop(side);
             return false;
         }
@@ -728,7 +728,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             }
             if(!hold.Strike.SlapHit && old.SlapFrom(body, pose.Live, swinging) is { } armWas) blendsFrom = armWas;
         }
-        if(w < 0.999f) BlendArm(pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), blendsFrom, touched, w);
+        if(w < 0.999f) BlendArm(body, pose, Subtree(body, pose, ArmTop(body, pose, side, upper)), blendsFrom, touched, w);
         if(hold is { Slap: true, Strike.Swing: { } slapWay }) old.SlapNote(body, pose.Live, Subtree(body, pose, ArmTop(body, pose, side, upper)), slapWay);
         // Customize+'s own turns on the arm bones (carried down to the hand and fingers) undone, so the arm is
         // drawn just as posed here. After the blend - so what's measured next frame (the hand as wanted against as

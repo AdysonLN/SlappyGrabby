@@ -800,7 +800,7 @@ internal sealed class ToyPosing {
             ToyWrapFingers(body, pose, side, touched, run, cup ? lineAt - lineWay * (def.Bottom * lenM) : lineAt, lineWay,
                 cup ? def.Cup * widM : def.Radius * widM, cup ? -0.002f : float.NegativeInfinity, dt, -0.6f, 0.6f);
         // (on its way up, or down)
-        if(run.Rise.At < 1) BlendArmRise(pose, Subtree(body, pose, top), fore, hand, starts, touched, run.Rise.At);
+        if(run.Rise.At < 1) BlendArmRise(body, pose, Subtree(body, pose, top), fore, hand, starts, touched, run.Rise.At);
         // (the toy where this hand holds it, as posed - before Customize+ & co's turns on the arm are undone below, which
         // leaves the bones set so that it's drawn just here; the toy placed from this, it sits in the hand as drawn)
         run.HandKnown = ToyInHand(body, pose, side, def, lenM, widM, out run.HandAt, out run.HandAxis, out run.HandUp, out run.HalfHand);
