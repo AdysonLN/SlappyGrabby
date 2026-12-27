@@ -21,6 +21,8 @@ public sealed partial class Plugin {
     private long rpBreakSoon;                                   // (one that may be about to: its pieces fetched)
     private readonly List<long> rpRunBroke = new();
 
+    private void RpMayBreak(long id) => rpBreakSoon = id;
+
     /// <summary>How hard it has to be hit to break, metres a second. 0: it doesn't - it's no glass, or that's turned off, or it's somebody else's.</summary>
     private float RpBreaksAt(RpItem item) => !config.RpBreaks || item.From.Length > 0 || item.P.Rig.Bits.Length == 0 || item.P.Type.Length < 4 ? 0 : Shatter.Breaks(item.P.Type[3..], rpFalls.TryGetValue(item.P.Id, out var fall) && fall.Thrown);
 
@@ -48,15 +50,19 @@ public sealed partial class Plugin {
     /// <summary>It's hit something, harder than it takes: seen there now.</summary>
     private void RpSmashes(TumbleRun.Thing t) {
         if(props.Scene is not { } scene || t.Breaks is not { } how || !props.Find(t.B.Id, out var item) || item.P.Smashed) return;
-        var p = item.P; var grip = RpGripOf(p, t.B.S, t.At, t.Turn); var hit = t.At + how.At;
+        RpBreakGlass(scene, item, RpGripOf(item.P, t.B.S, t.At, t.Turn), t.At, how, t.Hits != null);
+    }
+
+    private void RpBreakGlass(PropScene scene, RpItem item, SlappyProps.Pose grip, Vector3 middle, TumbleRun.Smash how, bool somebody) {
+        var p = item.P; var hit = middle + how.At;
         var anchor = p.Rig.Anchor; var (bits, size, fill, capped, ice) = (p.Rig.Bits, p.Size, p.Ml, p.Rig.Cap.Length > 0 && !p.Uncapped, p.IceOn && p.Fill > .02f);
-        if(LoggingOn && item.From.Length == 0) Log.Trace("props", $"{p.Type} broke at {hit:0.00}, facing {how.Way:0.00}, {how.Hard:0.0} m/s, after {how.K}; its middle at {t.At:0.00}");
+        if(LoggingOn && item.From.Length == 0) Log.Trace("props", $"{p.Type} broke at {hit:0.00}, facing {how.Way:0.00}, {how.Hard:0.0} m/s, after {how.K}; its middle at {middle:0.00}");
         // (the same number everywhere: what was said of it, to the letter - and here too it's gone by as that says)
         var said = TumbleWords.SayBroke(how); if(TumbleWords.ReadBroke(said, out var told)) how = told;
         var seed = 17; foreach(var c in said[2..9] + said[16..]) seed = seed * 31 + c;
         if(RpWreckOf(item) is { } wreck) {
             (wreck.At, wreck.Turn, wreck.Anchor, wreck.Size) = (grip.At, grip.Turn, anchor, size); wreck.From = RpClock; var stays = RpShardsStay - Shatter.FadesFor;
-            var somebody = t.Hits != null; wreck.Make = () => new Shatter(bits, anchor, size, grip.At, grip.Turn, hit, how.Way, how.Speed, how.Spin, fill, capped, ice, seed, stays, somebody);
+            wreck.Make = () => new Shatter(bits, anchor, size, grip.At, grip.Turn, hit, how.Way, how.Speed, how.Spin, fill, capped, ice, seed, stays, somebody);
         }
         scene.Smash(p.Id);
         soundPlayer.Play($"rp_break_{(p.Type is "rp_mug" or "rp_cup" or "rp_espresso" or "rp_teacup" or "rp_teapot" or "rp_milkjug" ? "cup" : p.Rig.Cap.Length > 0 || p.Type is "rp_bong" or "rp_ashtray" or "rp_decanter" ? "bottle" : "glass")}_{random.Next(1, 4)}", hit, Math.Clamp(.45f + how.Hard * .05f, .5f, 1), far: 22, source: (nint)p.Owner);
@@ -78,12 +84,18 @@ public sealed partial class Plugin {
             foreach(var item in props.All) {
                 var id = item.P.Id;
                 if(item.P.Smashed) { if(item.From.Length == 0 && (!rpFalls.TryGetValue(id, out var fall) || !fall.Pending && RpClock > fall.SaidTill)) rpRunBroke.Add(id); continue; }
-                if(id == rpBreakSoon && RpBreaksAt(item) > 0 || rpRun.Things.TryGetValue(id, out var t) && t is { Moving: true, Breaks: not null }) RpWreckOf(item);
+                if(id == rpBreakSoon && RpBreaksAt(item) > 0 || rpRun.Things.TryGetValue(id, out var t) && t is { Moving: true, Breaks: not null }) RpFetchPieces(item);
             }
             foreach(var id in rpRunBroke) props.Remove(id);
             rpRunBroke.Clear();
         }
         rpBreakSoon = 0;
+        RpStepPieces(dt);
+    }
+
+    private void RpFetchPieces(RpItem item) => RpWreckOf(item);
+
+    private void RpStepPieces(float dt) {
         for(var i = rpWrecks.Count - 1; i >= 0; i--) {
             var w = rpWrecks[i]; var now = RpClock;
             // (nothing came of it; it's all gone again; whoever's it was isn't there any more)

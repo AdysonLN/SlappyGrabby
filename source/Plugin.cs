@@ -563,7 +563,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         tipsiness = new Tipsiness(mainConfig, remotes, new(() => SelfActor()?.Address ?? 0, TipsyPlace), new(who => standing!.SwayOf(who), who => passedOut!.Lids(who)), () => RpClock);
         propHands = MakePropHands();
         heldThings = new HeldThings(props, propHands, RpUnder);
-        placedProps = new PlacedProps(props, () => rpLifted, id => rpRun.Things.TryGetValue(id, out var t) && t.Moving);
+        placedProps = new PlacedProps(props, () => rpLifted, RpMoving);
         propDoings = MakePropDoings();
         propOwners = new PropOwners(consents, propKeys, props, propHands, propDoings, looseModels, remotes, placedProps);
         propSharing = new PropSharing(mainConfig, consents, props, propHands, propDoings, propWaits, propOwners, scene, faces, companions, remotes, byIdent, NameOf, RpHandsBy, RpSmokeOf);

@@ -91,11 +91,20 @@ public sealed partial class Plugin {
             } catch(Exception ex) { Log.Error(ex, "[props] one that was on its way isn't down"); }
         }
     }
-    /// <summary>...but for what lies there in pieces already. An arm that's back to throw comes down again.</summary>
-    private void RpTumbleStops() {
+    private bool RpRunActive => !rpRun.Idle || rpRun.Things.Count > 0;
+    private bool RpMoving(long id) => rpRun.Things.TryGetValue(id, out var t) && t.Moving;
+    private void RpStopLift() => rpLifted = 0;
+    private void RpRunStops() {
         rpRun.Clear(); rpFalls.Clear(); rpRunGone.Clear(); rpRunBroke.Clear();
-        rpSwings.Clear(); rpBallsWere.Clear(); rpDartsFly.Clear(); rpInOf.Clear(); rpRounds.Clear();
-        (rpAimsAt_, rpSix, rpLifted) = (0, default, 0);
+        RpStopLift();
+    }
+
+    /// <summary>Leave the pieces where they are. An arm that's back to throw comes down again.</summary>
+    private void RpTumbleStops() {
+        RpRunStops();
+        rpSwings.Clear();
+        RpGameStops();
+        (rpAimsAt_, rpSix) = (0, default);
         foreach(var item in props.All) if(item.P.Wind > 0) props.Scene?.Wind(item.P.Id, 0);
     }
 
@@ -104,20 +113,34 @@ public sealed partial class Plugin {
         UpdateRpWrecks(Math.Clamp(lastDt, 0, .1f));
         if(!config.Enabled || !config.RpTumble || props.Scene is not { } scene || props.Count == 0 || SelfActor() is not { } me) {
             // (the last prop may be gone while its throw or a round of darts is still going)
-            if(!rpRun.Idle || rpRun.Things.Count > 0 || rpSwings.Count > 0 || rpBallsWere.Count > 0 || rpRounds.Count > 0 || props.All.Any(i => i.P.Wind > 0)) { RpAllDown(); RpTumbleStops(); }
-            rpLifted = 0;
+            if(RpRunActive || rpSwings.Count > 0 || RpGameToClear || props.All.Any(i => i.P.Wind > 0)) { RpAllDown(); RpTumbleStops(); }
+            else RpStopLift();
             return;
         }
         if(!Root(me.Address, out var here, out _, out _)) return;   // (you're being drawn anew: all of it waits that long, and goes on - what flies, a throw, a round of darts)
-        if(!rpRunReady) { rpRunReady = true; TumbleRun.Warm(); rpRun.Look = (world, at, reach) => {
+        RpReadyRun();
+        var dt = Math.Clamp(lastDt, 0, .1f);
+        RpWinds(scene, dt);
+        var stepped = RpTumbleStep(scene, me.Address, here, dt);
+        if(stepped || RpGameOn()) RpGameStep(scene);
+        if(stepped) RpFinishStep();
+    }
+
+    private void RpReadyRun() {
+        if(rpRunReady) return;
+        rpRunReady = true;
+        TumbleRun.Warm();
+        rpRun.Look = (world, at, reach) => {
             // (nothing of the kind near it: asked the other way what's under it. Nothing there either - over an edge: it falls on)
             if(RagAround.Gather(world, at, reach)) return;   // (one of a kind that can't be read: Crosses, below)
             if(RpHits(at + Vector3.UnitY * .3f, -Vector3.UnitY, reach + .4f) is { } under) LookRound(world, at with { Y = under.At.Y }); else world.Clear(at, reach);
-        }; rpRun.Crosses = static (from, to) => { var go = to - from; var far = go.Length(); return far > 1e-4f ? RpHits(from, go / far, far) : null; }; }
-        var dt = Math.Clamp(lastDt, 0, .1f);
-        RpWinds(scene, dt);
-        var legs = RpFeet(me.Address, here, dt);
-        if(rpRun.Idle && rpLifted == 0 && !legs) { if(RpGameOn()) RpGameStep(scene); return; }
+        };
+        rpRun.Crosses = static (from, to) => { var go = to - from; var far = go.Length(); return far > 1e-4f ? RpHits(from, go / far, far) : null; };
+    }
+
+    private bool RpTumbleStep(PropScene scene, nint me, Vector3 here, float dt) {
+        var legs = RpFeet(me, here, dt);
+        if(rpRun.Idle && rpLifted == 0 && !legs) return false;
         RpRunSet();
         rpRun.Step(dt);
         foreach(var (id, t) in rpRun.Things) {
@@ -131,7 +154,11 @@ public sealed partial class Plugin {
             if(t.Moving || p.Lies != null) scene.Lie(id, RpGripOf(p, t.B.S, t.At, t.Turn), rpFalls.TryGetValue(id, out var f) && !t.B.Held ? f.Foot : t.At - Vector3.UnitY * TumbleWords.Under(t.B.S, t.Turn));
         }
         foreach(var id in rpRunGone) RpTumbleGone(id);
-        RpGameStep(scene);
+        return true;
+    }
+
+    // (a ball may have gone through a hoop or been caught on this step)
+    private void RpFinishStep() {
         rpRunGone.Clear();
         foreach(var id in rpRunBroke) rpRun.Forget(id);          // (in pieces: what's been said of it is still to be told for a while)
         rpRunBroke.Clear();
@@ -205,6 +232,7 @@ public sealed partial class Plugin {
         rpRun.Throw(t, at, grip.Turn, speed, spin, whom, meets, due);
         if(placedProps.Placing(p.Id)) { placedProps.StopPlacing(); propGhost.Drop(); }
         propOwners.RpCountAbove(item, item.Touched); propOwners.RpNote(item.Key, (item.Touched, item.Host));
+        if(aimed) { props.Flights.Thrown(p.Id, RpClock); fall.Thrown = true; t.B.Breaks = RpBreaksAt(item); }
         return true;
     }
     /// <summary>What it comes to first, flying like that: as it's shown while it's aimed, asked of the game a step at a time.</summary>
@@ -308,6 +336,11 @@ public sealed partial class Plugin {
         var p = item.P;
         // (aimed: their arm goes back too, that way. 2: it's on its way out of the hand)
         if(p.Wind > 0) add('w', FormattableString.Invariant($"{(p.Swung > 0 || RpSwinging(p.Id) ? 2 : 1)}:{MathF.Round(p.AimOut * 4) / 4:0.##}:{MathF.Round(p.AimUp * 4) / 4:0.##}"));
+        RpSayFall(item, add);
+    }
+
+    private void RpSayFall(RpItem item, Action<char, string> add) {
+        var p = item.P;
         if(p.Placed && props.Exchanges.PassTo(p.Id) is { Length: > 0 } to) add('r', to);   // (a ball: for whom it is)
         if(!p.Placed || p.Lies is not { } turn) return;
         if(rpFalls.TryGetValue(p.Id, out var fall) && fall.Said.Length > 0 && rpLifted != p.Id) {

@@ -25,7 +25,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
     // What's thrown (6.4r, 6.4s).
     internal delegate float BallRoom(Prop p, in RpArmView arm);
     internal sealed record Things(BallRoom BallClear,
-        Func<nint, int, RpSwing?> Follows, Action<RpArm, nint, int, RpSwing> ThrowPast, Action<RpArm, RpItem?, ArmAt, float, float, float> ThrowHand);
+        Func<nint, int, RpFollowThrough?> Follows, Action<RpArm, nint, int, RpFollowThrough> ThrowPast, Action<RpArm, RpItem?, ArmAt, float, float, float> ThrowHand);
 
     internal delegate bool TransformNow(nint actor, Body body, string name, out Vector3 at, out Quaternion turn, out Vector3 scale);
     internal sealed record Others(Func<nint, int, bool> Stowed, Func<RpItem, Vector3> DraggedBy, Func<nint, int, bool> PhoneIn, Action<nint, int> CarryPhone,
@@ -217,7 +217,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(!ready && arm.Weight <= 0) { RpArmBack(key.Who, arm); return; }
         if(unseen) arm.Missed = MathF.Min(arm.Missed + Math.Clamp(lastDt, 0, .1f), 2);
         if(ready && !unseen && wish.HasProp) RpAim(key.Who, key.Side, arm, item, helps);
-        else if(past != null) things.ThrowPast(arm, key.Who, key.Side, past);
+        else if(past is { } follow) things.ThrowPast(arm, key.Who, key.Side, follow);
         // (round a bar: how, still being worked out)
         if(lean is { Thick: > 0 } round && arm.Form is { } theirHand && !surfaces.RoundReady(round.Thick, theirHand, arm.HandLength * arm.WorldScale)) { if(arm.Weight <= 0) RpArmBack(key.Who, arm); return; }
         if(!unseen && lean != null) RpLean(key.Who, key.Side, arm, lean);
@@ -237,7 +237,7 @@ internal sealed partial class PropHands(Props props, PropFaces propFaces, PropEf
         if(!wish.HasProp && (lean == null || lean.Going) && arm.Weight <= 0) rpArms.Remove(key);
     }
 
-    private readonly record struct RpHandWish(RpItem? Item, RpOn? Help, LeanHand? Lean, RpSwing? Past, bool Stowed, bool Unseen) {
+    private readonly record struct RpHandWish(RpItem? Item, RpOn? Help, LeanHand? Lean, RpFollowThrough? Past, bool Stowed, bool Unseen) {
         internal bool HasProp => Item != null || Help != null;
 
         /// <summary>How fast the arm goes up or down, a second.</summary>
