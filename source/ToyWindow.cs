@@ -3,6 +3,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Components;
+using Dalamud.Interface.Windowing;
 
 namespace GrabbySlappy;
 
@@ -56,6 +57,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
     private readonly Grabbing grabbing;
     private readonly Keys keys;
     private readonly KeyBindings bindings;
+    private readonly Window remote;                 // (the toy remote's)
     private int toyPicked;                          // (the Toybox: the toy whose colours and size are shown)
 
     private static readonly string[] SideNames = { "Left", "Right" };
@@ -70,7 +72,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
     private int hand = 1;             // (the one a picked toy goes in)
     private bool colourDirty;
 
-    internal ToyboxWindow(Settings config, Action Save, Toybox box, ToyPosing posing, HandleScreen handleScreen, MouseOwner mouseOwner, HandleGhost handleGhost, Grabbing grabbing, Keys keys, KeyBindings bindings)
+    internal ToyboxWindow(Settings config, Action Save, Toybox box, ToyPosing posing, HandleScreen handleScreen, MouseOwner mouseOwner, HandleGhost handleGhost, Grabbing grabbing, Keys keys, KeyBindings bindings, Window remote)
         : base("Toys (Experimental)###GrabbySlappyToybox", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize) {
         this.config = config;
         this.Save = Save;
@@ -82,6 +84,7 @@ internal sealed class ToyboxWindow : ZoomWindow {
         this.grabbing = grabbing;
         this.keys = keys;
         this.bindings = bindings;
+        this.remote = remote;
     }
 
     protected override void DrawBody() {
@@ -139,6 +142,13 @@ internal sealed class ToyboxWindow : ZoomWindow {
                 draw.AddText(new Vector2(max.X - .6f * em - size.X, dot.Y - size.Y / 2), ImGui.GetColorU32(Look.White), label);
             }
             ImGui.PopID();
+        }
+
+        // ---- the toy remote: its own window (a DPS way - gone with 18+ options out of sight)
+        if(AdultOptions.AdultShown(config)) {
+            if(Look.PanelChoice("Toy remote", width, remote.IsOpen, FontAwesomeIcon.MobileAlt)) remote.Toggle();
+            Look.PanelOutline(remote.IsOpen);
+            if(ImGui.IsItemHovered()) PluginTip.Text("Buzz a pair's toys from your phone, or set up your own for theirs.\nAlso /slappy remote.");
         }
 
         // ---- the one picked: its colours and size - the wand's buzz

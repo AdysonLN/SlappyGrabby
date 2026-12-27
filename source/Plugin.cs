@@ -1009,7 +1009,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsConfigWindow = new DpsConfigWindow(spotPage, actorSettings, dpsProfiles, new HolePresets(actorSettings, dpsProfiles, dpsActors.GposeActorName, Save),
             holeSeeThrough, testToy, Save);
         toyboxWindow = new ToyboxWindow(mainConfig, Save, toybox, toyPosing, handleScreen, mouseOwner,
-            handleGhost, grabbing, keys, bindings);
+            handleGhost, grabbing, keys, bindings, remoteToyWindow);
         windows.AddWindow(toyboxWindow);
         windows.AddWindow(dpsConfigWindow);
         perfWindow = new PerfWindowView(perf);

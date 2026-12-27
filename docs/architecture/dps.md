@@ -280,7 +280,7 @@ Three subsystems share body reactions and local hardware output: `Toybox` (in-ha
 | `ToyMaths` | `source/ToyMaths.cs` | Silicone bend spring (`ToyBend`), penetration arc (`ArcToyInto`), sleeve placement, and stroke curves (`ToyStroke`). |
 | `Toybox`, `ToyHeld`, `ToySent` | `source/ToyBox.cs` | Held toys per hand, target discovery, pair toy consent (`tya`, `tyk`), glide smoothing, and wire sync (`tyb`, `tyw`). |
 | `ToyPosing` | `source/ToyPosing.cs` | Arm and finger posing (`PoseToyArm`, `ToyWrapFingers`), stand-in slots `56–57`, spot bending, sleeve expansion, and nested `Wand` proximity reactions. |
-| `ToyboxWindow`, `ToyPanel` | `source/ToyWindow.cs` | Toy selection, dual-color picker, motion settings, and foreground hand/elbow gizmos (`DrawToyGizmos`). |
+| `ToyboxWindow`, `ToyPanel` | `source/ToyWindow.cs` | Toy selection, the button that opens the toy remote, dual-color picker, motion settings, and foreground hand/elbow gizmos (`DrawToyGizmos`). |
 | `ToyRemote`, `RemoteToyGear`, `RemoteToySide`, `ToySource`, `ToyRun`, `ToyRemoteSync` | `source/RemoteToy.cs` | Wearable toy gear, remote sessions, pattern evaluation, automatic self-hand placement, background worn-item bone reads, and sync (`rtg`, `rtp`, `rts`, `rtr`, `rtk`, `rtn`). |
 | `RemoteToyModels` | `source/RemoteToyModels.cs` | Stand-in slots `50–53`, look keys (`rvibe`, `rplug`, `rring`, `rclamps`), and bone placement helpers. |
 | `ToysOnBodies` | `source/RemoteToyProps.cs` | Placing remote toys (`PlaceVibrator`, `PlacePlugToy`, `PlaceRingToy`, `PlaceClampsToy`), shaking worn items (`ShakeOwnItem`), buzz audio (`VibeSound`), and body reactions (`ToyReact`). |
