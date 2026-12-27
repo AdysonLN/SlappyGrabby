@@ -8,10 +8,8 @@ namespace GrabbySlappy;
 // Hands on a body a phone has turned. The hands are posed before the phones - so a hand on your own hips, chest or head
 // was put where they'd be without the turn, and whoever held you had their hand there too. Those are put off till the
 // body's turned (as the kiss does with hands held), and what's picked with the mouse goes by the body as it's drawn.
-public sealed partial class Plugin {
+internal sealed partial class PhoneBodies(Scene scene, Crouching crouching, Func<nint, bool> kissed) {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<nint, int> phoneTurnedAt = ByAddress.Shared<int>();   // (who a phone turned, and the frame it last did)
-    private readonly Dictionary<nint, (Holds.Slots Set, bool Local, bool Cheap)> handsWithPhone = new();   // (on their own body, the phone in the other hand: in the phone's own pass)
-    private readonly List<(nint Who, Holds.Slots Set, bool Local, bool Cheap)> handsAfterPhones = new();   // (on someone turned: once all the phones are done)
 
     // (the body turned by a phone, as its hands are posed after it: how far round the chest is, and the middle it's turned
     // about. An arm's own side, "in toward the chest" and the example poses go by the chest - by the way the character
@@ -20,26 +18,40 @@ public sealed partial class Plugin {
     private Vector3 handsBodyMid;
     internal Vector3 OffBody(Vector3 way) => Vector3.Transform(way, Quaternion.Conjugate(HandsBodyTurn));   // (a way, off the chest)
     internal Vector3 InBodyFrame(Vector3 at) => OffBody(at - handsBodyMid);                                  // (a place, from its middle)
+    internal void HandFrame(Quaternion turn, Vector3 mid) => (HandsBodyTurn, handsBodyMid) = (turn, mid);
 
-    private void NotePhoneTurn(nint who) => phoneTurnedAt[who] = renderFrame;
-    private bool PhoneTurned(nint actor, bool thisFrame = false) =>
+    internal bool AnyTurned => !phoneTurnedAt.IsEmpty;
+    internal void NotePhoneTurn(nint who) => phoneTurnedAt[who] = renderFrame;
+    internal bool PhoneTurned(nint actor, bool thisFrame = false) =>
         phoneTurnedAt.TryGetValue(actor, out var at) && (thisFrame ? at == renderFrame : at >= renderFrame - 2);
 
     /// <summary>...and how they're drawn is measured each frame (a crowd's aren't - what was last measured of them could be old).</summary>
-    private bool PhoneDrawn(nint actor) => PhoneTurned(actor) && Follows(actor);
+    internal bool PhoneDrawn(nint actor) => PhoneTurned(actor) && Follows(actor);
 
-    private void ForgetPhoneHands() {
+    internal void RefreshTurns(SkinNow skinNow) {
+        foreach(var (actor, at) in phoneTurnedAt) {
+            if(at < renderFrame - 2) phoneTurnedAt.TryRemove(actor, out _);
+            else skinNow.Forget(actor);   // (read before the turn: read again)
+        }
+    }
+}
+
+internal sealed partial class PhonePoser {
+    private readonly Dictionary<nint, (Holds.Slots Set, bool Local, bool Cheap)> handsWithPhone = new();   // (on their own body, the phone in the other hand: in the phone's own pass)
+    private readonly List<(nint Who, Holds.Slots Set, bool Local, bool Cheap)> handsAfterPhones = new();   // (on someone turned: once all the phones are done)
+
+    internal void ForgetPhoneHands() {
         handsWithPhone.Clear();
         handsAfterPhones.Clear();
     }
 
     /// <summary>These hands are put off till the phones have turned who they're on (true: not posed now).</summary>
-    private bool HandsWaitForPhone(nint actor, Holds.Slots set, bool local, bool cheap) {
-        if(phoneTurnedAt.IsEmpty) return false;
-        if(Weight(actor) is { } up) {
+    internal bool HandsWaitForPhone(nint actor, Holds.Slots set, bool local, bool cheap) {
+        if(!phoneBodies.AnyTurned) return false;
+        if(phoneBodies.Weight(actor) is { } up) {
             // (all the way up: while it's still coming up or going down, the old way - along with the turn)
             var side = phone.SideOf(actor);
-            if(up < .999f || !PhoneTurned(actor) || set[side] != null || set[1 - side] is not { Leash: false } own || own.Actor != actor) return false;
+            if(up < .999f || !phoneBodies.PhoneTurned(actor) || set[side] != null || set[1 - side] is not { Leash: false } own || own.Actor != actor) return false;
             handsWithPhone[actor] = (set, local, cheap);
             return true;
         }
@@ -47,7 +59,7 @@ public sealed partial class Plugin {
         foreach(var hold in set) {
             if(hold == null) continue;
             if(hold.Leash || ZoneDef.All[hold.Zone].Kind == ZoneKind.Hand) return false;
-            on |= hold.Actor != actor && PhoneTurned(hold.Actor);
+            on |= hold.Actor != actor && phoneBodies.PhoneTurned(hold.Actor);
         }
         if(on) handsAfterPhones.Add((actor, set, local, cheap));
         return on;
@@ -66,21 +78,17 @@ public sealed partial class Plugin {
             }
         skinNow.Forget(actor);
         if(phoneTwist.TryGetValue(actor, out var twist) && Read(pose, BoneIndex(body, pose, "j_sebo_c"), out var chestAt, out _)) {
-            HandsBodyTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist);
-            handsBodyMid = chestAt with { Y = 0 };
+            phoneBodies.HandFrame(Quaternion.CreateFromAxisAngle(Vector3.UnitY, twist), chestAt with { Y = 0 });
         }
         using var lent = Spare.List(out List<nint> followed);
         try { handPoser.ApplyHandSet(actor, waiting.Set, waiting.Local, followed, false, true, waiting.Cheap); }
-        finally { HandsBodyTurn = Quaternion.Identity; handsBodyMid = default; }
+        finally { phoneBodies.HandFrame(Quaternion.Identity, default); }
         if(upper >= 0) foreach(var index in Subtree(body, pose, handPoser.ArmTop(body, pose, other, upper))) touched.Add(index);
     }
 
     /// <summary>(After the phones) the hands on someone turned; and any still waiting for a phone that didn't come.</summary>
-    private void HandsAfterPhones() {
-        foreach(var (actor, at) in phoneTurnedAt) {
-            if(at < renderFrame - 2) phoneTurnedAt.TryRemove(actor, out _);
-            else skinNow.Forget(actor);   // (read before the turn: read again)
-        }
+    internal void HandsAfterPhones() {
+        phoneBodies.RefreshTurns(skinNow);
         foreach(var (who, waiting) in handsWithPhone) handsAfterPhones.Add((who, waiting.Set, waiting.Local, waiting.Cheap));
         handsWithPhone.Clear();
         if(handsAfterPhones.Count == 0) return;
@@ -92,10 +100,12 @@ public sealed partial class Plugin {
         handsAfterPhones.Clear();
         foreach(var who in followed) { RecordPre(who); Follow(who); }
     }
+}
 
+internal sealed partial class PhoneBodies {
     /// <summary>(Off the bone update) how far one of their other skeletons - the hair's, the face's, a tail's - is from
     /// where the body as drawn has the bone it hangs on. Nothing if it's there already.</summary>
-    private unsafe Matrix4x4 PhoneHungShift(nint actor, hkaPose* hung) {
+    internal unsafe Matrix4x4 PhoneHungShift(nint actor, hkaPose* hung) {
         if(OnBoneThread || hung == null || hung->Skeleton == null || !PhoneDrawn(actor) || BodyFor(actor).Drawn is not { } drawn) return Matrix4x4.Identity;
         if(crouching.Shifts(actor)) return Matrix4x4.Identity;   // (crouched: moved by that)
         // Presence knows the actor. Each of their poses has its own shift for this frame.

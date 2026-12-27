@@ -662,10 +662,28 @@ internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Lea
     internal void TipScreen(Vector3 up) => myPhoneUp = up;
 }
 
-public sealed partial class Plugin {
+internal sealed partial class PhoneBodies {
+    private readonly Dictionary<nint, float> phoneWeight = ByAddress.Map<float>();
+
+    // (the arm is spoken for even at zero, when the phone first comes out)
+    internal bool InPhonePose(nint who) => phoneWeight.ContainsKey(who);
+    internal float? Weight(nint who) => phoneWeight.TryGetValue(who, out var w) ? w : null;
+    internal Dictionary<nint, float>.KeyCollection Holders => phoneWeight.Keys;
+    internal void Want(nint who) {
+        if(!phoneWeight.ContainsKey(who)) phoneWeight[who] = 0;
+    }
+    internal void SetWeight(nint who, float weight) => phoneWeight[who] = weight;
+    internal void Forget(nint who) => phoneWeight.Remove(who);
+}
+
+internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCamera phoneCamera, PhoneShape phoneShape, PhoneBodies phoneBodies,
+    Scene scene, Holds handHolds, HandPoser handPoser, PlacedHands placedHands, LeashArms leashArms, SkinNow skinNow, PropModels propModels,
+    Crouching crouching, Kissing kissing, Stances stances, Tits tits, Oral oral, Faces faces, Dictionary<string, RemotePlayer> remotes,
+    Func<nint, RemotePlayer?> RemoteFor, Func<nint, Holds.Slots, bool> HandsAfterKissFor,
+    Func<Body, nint, int, hkQsTransformf, hkQsTransformf> StartAfterHands,
+    Action<Body, nint, int, hkQsTransformf, hkQsTransformf, bool> RememberAfterHands, Action<nint, int, int, int, int> ClaimArm) {
     private const float PhoneThick = 0.0095f, PhoneSkinGap = 0.004f;
     private const float PhoneLensUp = .066f;   // (the lens in the phone's screen: this far up from its middle)
-    private readonly Dictionary<nint, float> phoneWeight = ByAddress.Map<float>();
     private readonly Dictionary<nint, float> phoneSwing = ByAddress.Map<float>();   // (each phone holder's elbow swung out from hanging, radians, eased)
     private Vector4? ownArmMove;               // (yours in your own shot: moved this much off where it really is - solved / as shown)
     private Vector4 ownArmShown;
@@ -681,14 +699,11 @@ public sealed partial class Plugin {
 
     private readonly List<(nint Who, Vector3 Offset, string Look, bool Show)> phonesWanted = new();
 
-    // (the arm is spoken for even at zero, when the phone first comes out)
-    internal bool InPhonePose(nint who) => phoneWeight.ContainsKey(who);
-    private float? Weight(nint who) => phoneWeight.TryGetValue(who, out var w) ? w : null;
-    private (nint Phone, Vector3 At, Quaternion Turn)? Placed(nint who) => phonePlaced.TryGetValue(who, out var placed) ? placed : null;
+    internal (nint Phone, Vector3 At, Quaternion Turn)? Placed(nint who) => phonePlaced.TryGetValue(who, out var placed) ? placed : null;
 
     /// <summary>Every frame, after the leashes: the phones up - the arm holding it, the phone in the hand, the head
     /// turned to look at it (selfie: at the camera - it's where the phone is).</summary>
-    private void ApplyPhones(HeldStandIns held) {
+    internal void ApplyPhones(HeldStandIns held) {
         phonePlaced.Clear();
         stickEnds.Clear();
         phonesWanted.Clear();
@@ -711,10 +726,10 @@ public sealed partial class Plugin {
                 } else remote.Phone.PhoneHeldShown = null;
                 phonesWanted.Add((remote.Owner, remote.Phone.PhoneOffsetShown, remote.Phone.PhoneLook, true));
             }
-        foreach(var (who, _, _, _) in phonesWanted) if(!phoneWeight.ContainsKey(who)) phoneWeight[who] = 0;
+        foreach(var (who, _, _, _) in phonesWanted) phoneBodies.Want(who);
         using var lent1 = Spare.List(out List<nint> recorded);
         phonesLate.Clear();
-        using var lent2 = Spare.List(phoneWeight.Keys, out var now2);
+        using var lent2 = Spare.List(phoneBodies.Holders, out var now2);
         foreach(var who in now2) {
             if(!ObjectAlive(who) || !PhoneLate(who)) { ApplyPhone(who, recorded, held); continue; }
             // (a kiss or a DPS moves them yet this frame: after it - what they hold not taken for left lying about)
@@ -728,7 +743,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(After the kisses, their legs and the mouths' DPS) the phones of those they moved.</summary>
-    private void ApplyPhonesLate() {
+    internal void ApplyPhonesLate() {
         if(phonesLate.Count == 0) return;
         using var lent3 = Spare.List(out List<nint> recorded);
         foreach(var who in phonesLate) ApplyPhone(who, recorded, null);   // (what they hold was noted before the kisses)
@@ -746,14 +761,15 @@ public sealed partial class Plugin {
         var up = item.Who != 0;
         if(!phoneArms.TryGetValue(who, out var arm)) phoneArms[who] = arm = new PhoneArm();
         PhoneArmStep(arm, phone.SideOf(who), up, lastDt);
-        var w = phoneWeight[who] = arm.Whole.At;
-        if(!ObjectAlive(who)) { phoneWeight.Remove(who); phoneArms.Remove(who); phonePuts.Remove(who); phoneHips.Remove(who); phoneTwist.Remove(who); phoneFace.Remove(who); phoneRound.Remove(who); return; }
+        var w = arm.Whole.At;
+        phoneBodies.SetWeight(who, w);
+        if(!ObjectAlive(who)) { phoneBodies.Forget(who); phoneArms.Remove(who); phonePuts.Remove(who); phoneHips.Remove(who); phoneTwist.Remove(who); phoneFace.Remove(who); phoneRound.Remove(who); return; }
         var offset = up ? item.Offset : arm.Offset ?? phone.MeSpot;
         // (yours, selfie: worked out here from the camera as it is this very frame - not last frame's)
         var live = up && phone.Mode == 0 && GameCameraKnown && SelfActor() is { } liveSelf && liveSelf.Address == who;
         var hand = PoseArmWithPhone(who, offset, arm, w <= 0 && !up, live);
         if(SelfActor() is { } meNow && meNow.Address == who) phone.InHand(hand, up);
-        if(w <= 0 && !up) { phoneWeight.Remove(who); phoneArms.Remove(who); phonePuts.Remove(who); phoneHips.Remove(who); phoneTwist.Remove(who); phoneFace.Remove(who); phoneRound.Remove(who); return; }
+        if(w <= 0 && !up) { phoneBodies.Forget(who); phoneArms.Remove(who); phonePuts.Remove(who); phoneHips.Remove(who); phoneTwist.Remove(who); phoneFace.Remove(who); phoneRound.Remove(who); return; }
         recorded.Add(who);
         // (it's changed hands: passed over)
         if(hand is { } now && Root(who, out var bodyAt, out var bodyTurn, out _)) {
@@ -810,7 +826,7 @@ public sealed partial class Plugin {
     // Both stock (A/B) and extended (A/B/C) finger rigs. Keep the four pads
     // against the back, curl the ends around the edge and oppose the thumb.
     private static readonly float[] PortraitFingers = MakePortraitFingers();
-    internal static float[] MakePortraitFingers() {
+    private static float[] MakePortraitFingers() {
         var result = new float[84];
         void Set(int i, Vector3 direction, Vector3 across) {
             direction = Vector3.Normalize(direction);
@@ -868,7 +884,7 @@ public sealed partial class Plugin {
         // (the hips turn too, standing free - the legs with them; and back, once they're not)
         var hipsIndex = BoneIndex(body, pose, "n_hara");
         var filming = SelfActor() is { } filmSelf && filmSelf.Address == actor ? phone.Filming : RemoteFor(actor)?.Phone.PhoneFilming == true;
-        var hipsFree = p.Look && !filming && hipsIndex >= 0 && PhoneHipsFree(actor);
+        var hipsFree = p.Look && !filming && hipsIndex >= 0 && phoneBodies.PhoneHipsFree(actor);
         var hipsHad = phoneHips.TryGetValue(actor, out var hipsWas) ? hipsWas : 0f;
         // (picked up: the hips are the carry's at once - no feet to keep on the ground)
         var inCarry = InCarry(actor);
@@ -887,7 +903,7 @@ public sealed partial class Plugin {
             starts[index] = start;
         }
         if(done) {
-            foreach(var index in starts.Keys) if(!HandsPosed(actor, index) && !Lowered(actor, index)) body.Last.Remove(index);
+            foreach(var index in starts.Keys) if(!scene.Posed.Has(actor, index) && !Lowered(actor, index)) body.Last.Remove(index);
             return null;
         }
         // (the arm and hand from the skeleton's own rest, off the shoulder as animated - not the animation's twists: a sit
@@ -920,7 +936,7 @@ public sealed partial class Plugin {
             heading = Quaternion.Slerp(chestFull, yawHeading, (1 - tilted) * levelled);
         }
         if(isSelf && filming) {
-            phone.Film(Quaternion.Normalize(rootTurn * heading), PhoneFeetFree(actor), body, pose, rootTurn);
+            phone.Film(Quaternion.Normalize(rootTurn * heading), phoneBodies.PhoneFeetFree(actor), body, pose, rootTurn);
         }
         Vector3 Body(Vector3 v) => Vector3.Transform(v, heading);
         if(isSelf) phone.NoteChest(Vector3.Transform(Vector3.Transform(Vector3.UnitY, chestFull), rootTurn));
@@ -1025,7 +1041,7 @@ public sealed partial class Plugin {
         // shoulder moves with the chest, the arm reaches from there)
         var lookShareNow = 1f;
         if(p.Look || filming) {
-            NotePhoneTurn(actor);
+            phoneBodies.NotePhoneTurn(actor);
             var (lookShare, backShare) = PhoneLookShare(actor);   // (none of it while a kiss or a DPS has the head and back)
             lookShareNow = lookShare;
             backShare *= 1 - tilted;
@@ -1043,14 +1059,14 @@ public sealed partial class Plugin {
             int otherUpper = BoneIndex(body, pose, $"j_ude_a_{otherName}"), otherFore = BoneIndex(body, pose, $"j_ude_b_{otherName}"), otherHand = BoneIndex(body, pose, $"j_te_{otherName}");
             Vector3 otherShoulderWas = default, otherElbowWas = default, otherWristWas = default;
             var otherTurnWas = Quaternion.Identity;
-            var otherHeld = otherUpper >= 0 && otherFore >= 0 && otherHand >= 0 && HandsPosed(actor, otherHand) &&
+            var otherHeld = otherUpper >= 0 && otherFore >= 0 && otherHand >= 0 && scene.Posed.Has(actor, otherHand) &&
                 Read(pose, otherUpper, out otherShoulderWas, out _) && Read(pose, otherFore, out otherElbowWas, out _) && Read(pose, otherHand, out otherWristWas, out otherTurnWas);
             // (what on yourself it holds, by where the hand is: by the head - the head; by the chest - the chest;
             // lower - the hips, they turn too)
             var otherAnchor = -1;
             Vector3 otherAnchorAt = default;
             var otherAnchorTurn = Quaternion.Identity;
-            if(otherHeld && (isSelf ? hands : RemoteFor(actor)?.Hands)?[1 - phoneSide] is { Releasing: false } otherHold && otherHold.Actor == actor) {
+            if(otherHeld && (isSelf ? handHolds.ActingNow.Hands : RemoteFor(actor)?.Hands)?[1 - phoneSide] is { Releasing: false } otherHold && otherHold.Actor == actor) {
                 if(Read(pose, headIndex, out var anchorHead, out var anchorHeadTurn) && Vector3.Distance(otherWristWas, anchorHead + Vector3.UnitY * .06f) < .26f) {
                     otherAnchor = headIndex; otherAnchorAt = anchorHead; otherAnchorTurn = anchorHeadTurn;
                 } else if(chestIndex >= 0 && Read(pose, chestIndex, out var anchorChest, out var anchorChestTurn) && Vector3.Distance(otherWristWas, anchorChest) < .3f) {
@@ -1415,13 +1431,7 @@ public sealed partial class Plugin {
         phoneMoved[actor] = (renderFrame, touched);
         // JointLimits rotates unclaimed shoulders again later in this frame.
         // Reserve only this solved chain, leaving the free arm for the sign.
-        if(liveSelfie && phoneCamera.OnPhone && config.PhoneHideHand) {
-            if(!handsPosedNow.TryGetValue(actor, out var claimed)) handsPosedNow[actor] = claimed = new HashSet<int>();
-            if(collar >= 0) claimed.Add(collar);
-            claimed.Add(upper);
-            claimed.Add(fore);
-            claimed.Add(hand);
-        }
+        if(liveSelfie && phoneCamera.OnPhone && config.PhoneHideHand) ClaimArm(actor, collar, upper, fore, hand);
         return result;
     }
 
@@ -1431,19 +1441,19 @@ public sealed partial class Plugin {
     private bool PhoneMoved(nint who, int index) => phoneMoved.TryGetValue(who, out var had) && had.Frame == renderFrame && had.Bones.Contains(index);
 
     /// <summary>The hands, a body let down or a phone have posed this one this frame.</summary>
-    private bool PosedByOthers(nint who, int index) => HandsPosed(who, index) || Lowered(who, index) || PhoneMoved(who, index);
+    internal bool PosedByOthers(nint who, int index) => scene.Posed.Has(who, index) || Lowered(who, index) || PhoneMoved(who, index);
 
     /// <summary>(The head's gone on from where a phone had it) the eyes on its lens again, if they were on it this frame.</summary>
-    private void EyesOnLensAgain(nint who, Quaternion skull, Quaternion restHead) {
+    internal void EyesOnLensAgain(nint who, Quaternion skull, Quaternion restHead) {
         if(lensAimed.TryGetValue(who, out var eyes) && eyes.Frame == renderFrame) LookEyesAt(who, eyes.At, eyes.Weight, eyes.Held, skull, restHead);
     }
 
     /// <summary>(After the phones) a bone's start: as a phone has just posed it - put back to the game's, the face was turned
     /// off the lens again and the arm came off a turned back.</summary>
-    private hkQsTransformf StartAfterPhone(Body body, nint who, int index, hkQsTransformf current) =>
+    internal hkQsTransformf StartAfterPhone(Body body, nint who, int index, hkQsTransformf current) =>
         PhoneMoved(who, index) ? current : StartAfterHands(body, who, index, current);
 
-    private void RememberAfterPhone(Body body, nint who, int index, hkQsTransformf start, hkQsTransformf result, bool touched) {
+    internal void RememberAfterPhone(Body body, nint who, int index, hkQsTransformf start, hkQsTransformf result, bool touched) {
         if(!PhoneMoved(who, index)) { RememberAfterHands(body, who, index, start, result, touched); return; }
         // (the game's under it as the phone had it)
         if(touched && body.Last.TryGetValue(index, out var had) && had.Valid) body.Last[index] = new Written { Valid = true, Base = had.Base, Result = result };
@@ -1451,7 +1461,7 @@ public sealed partial class Plugin {
 
     /// <summary>The eyeballs (the face's own skeleton - its bones in the body's model space) turned to look at
     /// <paramref name="at"/> (model space), as far as eyes go from where the head faces.</summary>
-    private unsafe void LookEyesAt(nint actor, Vector3 at, float weight, PhonePose held, Quaternion skull, Quaternion restHead) {
+    internal unsafe void LookEyesAt(nint actor, Vector3 at, float weight, PhonePose held, Quaternion skull, Quaternion restHead) {
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return;
         var skeleton = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw)->Skeleton;
@@ -1462,7 +1472,7 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The eyes on a spot (model space), no further round than that (degrees).</summary>
-    private unsafe void TurnEyesTo(nint actor, Vector3 at, float weight, float furthest, Quaternion skull, Quaternion restHead) {
+    internal unsafe void TurnEyesTo(nint actor, Vector3 at, float weight, float furthest, Quaternion skull, Quaternion restHead) {
         var draw = ((GameCharacter*)actor)->GameObject.DrawObject;
         if(draw == null || draw->Object.GetObjectType() != FFXIVClientStructs.FFXIV.Client.Graphics.Scene.ObjectType.CharacterBase) return;
         var skeleton = ((FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase*)draw)->Skeleton;
@@ -1534,14 +1544,14 @@ public sealed partial class Plugin {
         return new(Math.Clamp(phone.SizeOf(holder), .4f, 3f) * scale);
     }
 
-    private void PlaceHeldPhone(nint model, nint who, Vector3 at, Quaternion turn, HeldStandIns? held = null) {
+    internal void PlaceHeldPhone(nint model, nint who, Vector3 at, Quaternion turn, HeldStandIns? held = null) {
         if(!PlacePhone(model, who, at, turn)) return;
         held?.Add(model);
         phonePlaced[who] = (model, at, turn);
     }
 
     /// <summary>The phone's stand-in: kept by its holder, its first bone (the phone's model) where the hand has it.</summary>
-    private unsafe bool PlacePhone(nint phone, nint holder, Vector3 at, Quaternion turn) {
+    internal unsafe bool PlacePhone(nint phone, nint holder, Vector3 at, Quaternion turn) {
         if(!StandInFrame.Find(phone, out var stand)) return false;
         var index = LeashBoneN(stand.Pose, 0);
         if(index < 0) return false;

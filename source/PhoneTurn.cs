@@ -9,32 +9,34 @@ namespace GrabbySlappy;
 
 // Turning to the phone's lens (PhoneHeadSolver.cs says how much of what): the hips with the feet left planted, the back,
 // the neck and the head.
-public sealed partial class Plugin {
-    private readonly Dictionary<nint, float> phoneHips = ByAddress.Map<float>();      // (each phone holder's hips turned toward the lens: radians, + to the left, eased)
-    private readonly Dictionary<nint, (float Yaw, float Pitch)> phoneFace = ByAddress.Map<(float Yaw, float Pitch)>();   // (...and their face, off the chest)
-
+internal sealed partial class PhoneBodies {
     /// <summary>Standing there with the legs their own: free to turn the hips. Not sat, crouched, kissing, in a DPS, carried
     /// or carrying - those have the hips themselves.</summary>
     internal bool PhoneHipsFree(nint actor) => crouching.Level(actor) <= .01f && PhoneFeetFree(actor);
 
     /// <summary>On their own feet: not sat, asleep, in an emote's loop, kissing, in a DPS, carried or carrying.</summary>
-    private unsafe bool PhoneFeetFree(nint actor) {
+    internal unsafe bool PhoneFeetFree(nint actor) {
         if(((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)actor)->Mode != FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.Normal) return false;
-        if(kissing.InPose(actor) || scene.Stances.Has(actor) || scene.InCarryPose(actor)) return false;
+        if(kissed(actor) || scene.Stances.Has(actor) || scene.InCarryPose(actor)) return false;
         return !scene.Dps.Has(actor);
     }
 
     /// <summary>...crouched: the crouch key's legs don't count.</summary>
-    private bool CrowdBusy(nint who, bool crouched = false, bool handsToo = true) {
-        if(InPhonePose(who) || kissing.InPose(who) || !crouched && scene.Stances.Has(who) || scene.InCarryPose(who)) return true;
+    internal bool CrowdBusy(nint who, bool crouched = false, bool handsToo = true) {
+        if(InPhonePose(who) || kissed(who) || !crouched && scene.Stances.Has(who) || scene.InCarryPose(who)) return true;
         if(scene.Dps.Has(who, handsToo)) return true;
         return scene.Mouths.Has(who);
     }
+}
+
+internal sealed partial class PhonePoser {
+    private readonly Dictionary<nint, float> phoneHips = ByAddress.Map<float>();      // (each phone holder's hips turned toward the lens: radians, + to the left, eased)
+    private readonly Dictionary<nint, (float Yaw, float Pitch)> phoneFace = ByAddress.Map<(float Yaw, float Pitch)>();   // (...and their face, off the chest)
 
     /// <summary>The whole body turned round at the hips, and each foot put back where it was, turned a little with it.</summary>
-    private unsafe bool TurnHips(Body body, hkaPose* pose, int hips, float turn, HashSet<int> touched) {
+    internal unsafe bool TurnHips(Body body, hkaPose* pose, int hips, float turn, HashSet<int> touched) {
         // A turn easing out can outlast the frame the legs were free.
-        if(Lowered(body.Actor, hips) || HandsPosed(body.Actor, hips) || PhoneBodyTaken(body.Actor)) return false;
+        if(Lowered(body.Actor, hips) || scene.Posed.Has(body.Actor, hips) || PhoneBodyTaken(body.Actor)) return false;
         if(pose->Skeleton == null || pose->Skeleton->Bones.Length is <= 0 or > 4096) return false;
         using var lent = Spare.Array(pose->Skeleton->Bones.Length, out MotionTransform[] model);
         var reach = StanceReach.Read(body, pose, ref model);
@@ -83,10 +85,10 @@ public sealed partial class Plugin {
         return found;
     }
 
-    private void ForgetPhoneFace(nint who) => phoneFace.Remove(who);
+    internal void ForgetPhoneFace(nint who) => phoneFace.Remove(who);
 
     /// <summary>The neck and the head turned, off the chest as it's been left, for the face to be square to the lens.</summary>
-    private unsafe void FaceLens(nint actor, Body body, hkaPose* pose, int neck, int head, Vector3 lens, Quaternion chest, HashSet<int> touched, float share = 1f) {
+    internal unsafe void FaceLens(nint actor, Body body, hkaPose* pose, int neck, int head, Vector3 lens, Quaternion chest, HashSet<int> touched, float share = 1f) {
         if(!Read(pose, head, out var headAt, out _)) return;
         var eyes = PhoneEyes(actor);
         var toChest = Quaternion.Inverse(chest);

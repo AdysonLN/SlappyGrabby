@@ -33,10 +33,10 @@ filled anew each frame, or each time it's worked out:
   HeldStandIns.held
   MeasuredBodies.measuredUsed
   Oral.oralPosedOn
-  Plugin.phonePlaced
-  Plugin.stickEnds
-  Plugin.phoneHolders
-  Plugin.handsWithPhone
+  PhonePoser.phonePlaced
+  PhonePoser.stickEnds
+  PhonePoser.phoneHolders
+  PhonePoser.handsWithPhone
   PropSight.unseen
   Plugin.pairHasPart
   LooseModels.loosePosed

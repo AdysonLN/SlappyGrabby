@@ -42,9 +42,9 @@ Bones | pose record | () => PoseRecorder.Now?.Before()
 Bones | hands | ApplyHands
 Bones | trace: hands | () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }
 Bones | leash | () => leashRopes.ApplyLeashes(held, crotchPicked)
-Bones | phones | () => ApplyPhones(held)
+Bones | phones | () => phonePoser.ApplyPhones(held)
 Bones | crowd | () => crowdLooks.Apply(phone.IsOut)
-Bones | hands after phones | HandsAfterPhones
+Bones | hands after phones | phonePoser.HandsAfterPhones
 Bones | signs | signs.ApplySigns
 Bones | stand-ins unheld | () => standIns.HideUnheld(held)
 Bones | fight: pose | fight.ApplyFight

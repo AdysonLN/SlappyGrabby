@@ -48,7 +48,7 @@ public sealed partial class Plugin {
     private PropHands MakePropHands() => new(props, propFaces, propEffects, faces, leaning, tipsiness, grips, handPoser, placedHands, toyPosing, () => standing, () => config,
         new(() => LeanAny, LeanOf, LeanOwners, LeanForget, LeanReached, LeanArm, LeanRoundReady, LeanAim, LeanElbow),
         new(RpBallClear, RpFollows, RpThrowPast, RpThrowHand),
-        new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, StartAfterPhone, RememberAfterPhone, HandsPosed, handPoser.PoseSignFingers, CurrentTransform,
+        new(RpStowed, flameDrag.RpDraggedBy, PhoneIn, RpCarryPhone, phonePoser.StartAfterPhone, phonePoser.RememberAfterPhone, HandsPosed, handPoser.PoseSignFingers, CurrentTransform,
             (who, cloud, points, keep, which) => SkinPointsNow(who, cloud, points, which: which, keep: keep)));
 
     private PropDoings MakePropDoings() => new(props, toybox, propWaits, propModels, propHands, drinkColour, grips, () => config, Save,
@@ -84,7 +84,7 @@ public sealed partial class Plugin {
     private bool RpHeadTaken(nint who) => faces.Busy(who) || scene.CarryMoved(who);
 
     /// <summary>A phone has turned them to its lens this frame.</summary>
-    private bool RpOnLens(nint who) => PhoneTurned(who, thisFrame: true);
+    private bool RpOnLens(nint who) => phoneBodies.PhoneTurned(who, thisFrame: true);
 
     /// <summary>Their face is somebody else's to say: a face picked for a phone, one that's captured or shown as an example.</summary>
     private bool RpFaceElsewhere(nint who) => !config.Enabled || who == faces.Demo.Actor ||

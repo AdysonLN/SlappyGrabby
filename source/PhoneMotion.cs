@@ -9,11 +9,11 @@ namespace GrabbySlappy;
 // How the arm with the phone moves: up and down joint by joint, as a sign's or a prop's (ArmLife.cs), the phone passed from one hand
 // to the other when it changes hands, and up there not quite still. Where the hand goes is the phone's own (Phone.cs,
 // PhoneArmSolver.cs): in a selfie the camera's the phone, and none of this moves it.
-public sealed partial class Plugin {
+internal sealed partial class PhonePoser {
     private const float PhoneUpTakes = .46f, PhoneDownTakes = .44f;            // (seconds)
     private const float PhonePassFrom = .24f, PhonePassTakes = .24f;           // (changing hands: the other hand's there by then - over it goes)
 
-    internal sealed class PhoneArm {
+    private sealed class PhoneArm {
         public readonly ArmRise Whole = new();                                 // (the body turned to it, the head...)
         public ArmRise Arm = new(), Old = new();                               // (the arm that has it; the one that had it, on its way down)
         public int Side = -1, OldSide = -1;
@@ -28,7 +28,7 @@ public sealed partial class Plugin {
     private readonly Dictionary<nint, PhoneArm> phoneArms = ByAddress.Map<PhoneArm>();
 
     /// <summary>(Once a frame) the clocks a moment on. A hand it's only just in: the other one's let down, this one comes up for it.</summary>
-    internal static void PhoneArmStep(PhoneArm arm, int side, bool up, float dt) {
+    private static void PhoneArmStep(PhoneArm arm, int side, bool up, float dt) {
         dt = Math.Clamp(dt, 0, .1f);
         arm.Up = up;
         if(arm.Side != side) {
@@ -50,13 +50,13 @@ public sealed partial class Plugin {
     }
 
     /// <summary>The phone where it's drawn: in the hand - just changed hands, still in the other one, then over to this.</summary>
-    internal static (Vector3 At, Quaternion Turn) PhonePassed(PhoneArm arm, (Vector3 At, Quaternion Turn) hand) {
+    private static (Vector3 At, Quaternion Turn) PhonePassed(PhoneArm arm, (Vector3 At, Quaternion Turn) hand) {
         var t = ArmSmooth((arm.Since - PhonePassFrom) / PhonePassTakes);
         if(arm.OldPhone is not { } was || t >= 1) { arm.OldPhone = null; return hand; }
         return (Vector3.Lerp(was.At, hand.At, t), Quaternion.Normalize(Quaternion.Slerp(was.Turn, hand.Turn, t)));
     }
 
-    internal static hkQsTransformf OnBone(in hkQsTransformf parent, (Vector3 At, Quaternion Turn) own, hkQsTransformf like) {
+    private static hkQsTransformf OnBone(in hkQsTransformf parent, (Vector3 At, Quaternion Turn) own, hkQsTransformf like) {
         var turn = Quaternion.Normalize(TurnOf(parent));
         var at = ToVector(parent.Translation) + Vector3.Transform(own.At, turn);
         var way = Quaternion.Normalize(turn * own.Turn);
@@ -65,7 +65,7 @@ public sealed partial class Plugin {
         return like;
     }
 
-    internal static (Vector3 At, Quaternion Turn) OffBone(in hkQsTransformf parent, in hkQsTransformf bone) {
+    private static (Vector3 At, Quaternion Turn) OffBone(in hkQsTransformf parent, in hkQsTransformf bone) {
         var undo = Quaternion.Inverse(Quaternion.Normalize(TurnOf(parent)));
         return (Vector3.Transform(ToVector(bone.Translation) - ToVector(parent.Translation), undo), Quaternion.Normalize(undo * TurnOf(bone)));
     }
@@ -109,7 +109,7 @@ public sealed partial class Plugin {
         var s = SideName[arm.OldSide];
         int oldUpper = BoneIndex(body, pose, $"j_ude_a_{s}"), oldFore = BoneIndex(body, pose, $"j_ude_b_{s}"), oldHand = BoneIndex(body, pose, $"j_te_{s}");
         // (that hand's taken hold of something meanwhile: it's that one's)
-        if(oldUpper < 0 || oldFore < 0 || oldHand < 0 || HandsPosed(actor, oldUpper) || handsWithPhone.ContainsKey(actor)) { arm.OldSide = -1; return; }
+        if(oldUpper < 0 || oldFore < 0 || oldHand < 0 || scene.Posed.Has(actor, oldUpper) || handsWithPhone.ContainsKey(actor)) { arm.OldSide = -1; return; }
         var oldTop = handPoser.ArmTop(body, pose, arm.OldSide, oldUpper);
         if(pose->Skeleton->ParentIndices[oldTop] != on) { arm.OldSide = -1; return; }
         var oldTree = Subtree(body, pose, oldTop);

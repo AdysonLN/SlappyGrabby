@@ -512,6 +512,7 @@
   PenisModes
   Phone
   PhoneArmSolver
+  PhoneBodies
   PhoneCamera
   PhoneCrowd
   PhoneCaption
@@ -524,6 +525,7 @@
   PhoneLight
   PhoneModel
   PhoneMouse
+  PhonePoser
   PhoneSaid
   PhoneShape
   PhoneShot
@@ -771,13 +773,6 @@
   PairEmotes.cs
   PairMove.cs
   PartialUndress.cs
-  Phone.cs
-  PhoneCarry.cs
-  PhoneCrouch.cs
-  PhoneFraming.cs
-  PhoneHands.cs
-  PhoneMotion.cs
-  PhoneTurn.cs
   PropBubble.cs
   PropDoings.cs
   PropsMade.cs
@@ -795,7 +790,6 @@
   RpThrow.cs
   RpTossing.cs
   RpTumble.cs
-  SelfieStick.cs
   SignEdit.cs
   SlapBack.cs
   SlapSwing.cs

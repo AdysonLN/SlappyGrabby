@@ -498,7 +498,7 @@ internal sealed unsafe partial class HandPoser {
             var wrapWay = SafeNormal(Vector3.Cross(z, radial), Vector3.UnitY);
             if(hold.Wrap.LooseFingers == 0) {
                 var downness = Vector3.Dot(wrapWay, -set.BodyUp);
-                hold.Wrap.LooseFingers = downness < -0.2f || (MathF.Abs(downness) <= 0.2f && Vector3.Dot(old.OffBody(wrapWay), side == 0 ? -Vector3.UnitX : Vector3.UnitX) < 0) ? -1 : 1;
+                hold.Wrap.LooseFingers = downness < -0.2f || (MathF.Abs(downness) <= 0.2f && Vector3.Dot(phoneBodies.OffBody(wrapWay), side == 0 ? -Vector3.UnitX : Vector3.UnitX) < 0) ? -1 : 1;
             }
             wrapWay *= hold.Wrap.LooseFingers;
             var looseUnit = 1 / MathF.Max(rootScale.Y, 0.01f);

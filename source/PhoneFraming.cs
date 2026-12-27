@@ -73,8 +73,8 @@ internal sealed partial class Phone {
     internal void ViewAngle(float fov) => phoneFovNow = fov;
 }
 
-public sealed partial class Plugin {
-    internal static Quaternion PhoneLookTurn(Vector3 ray, Quaternion frame, PhonePose p, float share, float limit) {
+internal sealed partial class PhonePoser {
+    private static Quaternion PhoneLookTurn(Vector3 ray, Quaternion frame, PhonePose p, float share, float limit) {
         var facing = Vector3.Transform(Vector3.UnitZ, frame);
         // Rotate the eye offset with the skull. Solve from the pivot:
         // the vector to the lens has a fixed up component in head space.

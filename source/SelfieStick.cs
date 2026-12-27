@@ -107,10 +107,10 @@ internal sealed partial class Phone {
         SelfActor() is { } me && me.Address == actor ? (IsOut && SelfieStickOn ? myStickVec : null) : RemoteFor(actor)?.Phone.PhoneStick;
 }
 
-public sealed partial class Plugin {
+internal sealed partial class PhonePoser {
     // (each stick as held this frame: its far end, and the phone on it - the world's)
     private readonly Dictionary<nint, (Vector3 End, Vector3 PhoneAt, Quaternion PhoneTurn)> stickEnds = new();
-    private bool OnStick(nint who) => stickEnds.ContainsKey(who);
+    internal bool OnStick(nint who) => stickEnds.ContainsKey(who);
 
     // (each fist on a stick, and the stick's far end off it, as last moved on: sixty times a second, as the body it's on is)
     private readonly Dictionary<nint, (int Frame, Vector3 Grip, Vector3 End, float Swing)> stickHeld = ByAddress.Map<(int Frame, Vector3 Grip, Vector3 End, float Swing)>();
@@ -126,7 +126,7 @@ public sealed partial class Plugin {
 
     // ---- from the hand to the stick and back: the arm eased over, not there at once
 
-    internal sealed class ArmSwitch {
+    private sealed class ArmSwitch {
         public bool Stick;
         public double SwitchedAt = double.MinValue, SeenAt = double.MinValue;
         public Dictionary<int, Quaternion> From = new(), Shown = new();   // (each arm bone's turn, off the one it hangs on)

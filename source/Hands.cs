@@ -1355,7 +1355,7 @@ public sealed partial class Plugin {
     private void ForgetHandsPosed() {
         strokeLinks.Clear();
         handsAfterKiss.Clear();
-        ForgetPhoneHands();
+        phonePoser.ForgetPhoneHands();
         handsPosedNow.Clear();
     }
 
@@ -1373,7 +1373,7 @@ public sealed partial class Plugin {
             // (going into GPose, your copy there turns up some frames later: they're kept for it first - GposeSaveHands, in the UI after this)
             if(self == null) { if(Client.IsGPosing == wasGposing) hands.Clear(); }
             else if(HandsAfterKissFor(self.Address, hands)) handsAfterKiss.Add((self.Address, hands, true));
-            else if(HandsWaitForPhone(self.Address, hands, true, false)) { }   // (a body a phone turns: after it - PhoneHands.cs)
+            else if(phonePoser.HandsWaitForPhone(self.Address, hands, true, false)) { }   // (a body a phone turns: after it - PhoneHands.cs)
             else using(Time("hands: yours")) handPoser.ApplyHandSet(self.Address, hands, true, followed, true);
         }
         // paired players' hands (sync): the same, on their characters
@@ -1384,7 +1384,7 @@ public sealed partial class Plugin {
                 var detail = remote.Hands.PairDetail;
                 if(detail == 2) { HandsUnseen(remote.Owner, remote.Hands); continue; }
                 if(HandsAfterKissFor(remote.Owner, remote.Hands)) { handsAfterKiss.Add((remote.Owner, remote.Hands, false)); continue; }
-                if(HandsWaitForPhone(remote.Owner, remote.Hands, false, detail == 1)) continue;
+                if(phonePoser.HandsWaitForPhone(remote.Owner, remote.Hands, false, detail == 1)) continue;
                 perf.PairPosed(detail == 1);
                 using(Time("hands: pairs'")) handPoser.ApplyHandSet(remote.Owner, remote.Hands, false, followed, true, cheap: detail == 1);
             }

@@ -9,7 +9,7 @@ namespace GrabbySlappy;
 // the hands. A grab's own crouch: done with the hands, already before the phone. A kiss, a mouth's DPS, a bob: they come
 // late in the frame, and move the head themselves - their phone's held after them, the head left where they have it.
 // (Carried or carrying: after that too - PhoneCarry.cs.)
-public sealed partial class Plugin {
+internal sealed partial class PhonePoser {
     // ---- who's lowered when
 
     private readonly HashSet<nint> phoneHolders = new();
@@ -40,9 +40,9 @@ public sealed partial class Plugin {
     }
 
     /// <summary>(The bone update, before the hands) everyone with a phone out: down already where they'll be this frame.</summary>
-    private unsafe void LowerPhoneHolders() {
+    internal unsafe void LowerPhoneHolders() {
         phoneHolders.Clear();
-        phoneHolders.UnionWith(phoneWeight.Keys);
+        phoneHolders.UnionWith(phoneBodies.Holders);
         if(phone.IsOut && SelfActor() is { } me) phoneHolders.Add(me.Address);
         foreach(var remote in remotes.Values) if(remote.Owner != 0 && remote.Phone.PhoneUp) phoneHolders.Add(remote.Owner);
         foreach(var who in phoneHolders) {

@@ -169,9 +169,9 @@ public sealed partial class Plugin {
                 new(HandsStep, ApplyHands),
                 new("trace: hands", () => { jitterWatch.LegTrace("hands"); headWatch.Trace("hands"); }),
                 new("leash", () => leashRopes.ApplyLeashes(held, crotchPicked)),
-                new("phones", () => ApplyPhones(held)),
+                new("phones", () => phonePoser.ApplyPhones(held)),
                 new("crowd", () => crowdLooks.Apply(phone.IsOut)),
-                new("hands after phones", HandsAfterPhones),
+                new("hands after phones", phonePoser.HandsAfterPhones),
                 new("signs", signs.ApplySigns),                    // (after the phones: face contacts need the final head turn toward the lens)
                 new("stand-ins unheld", () => standIns.HideUnheld(held)),
                 new("fight: pose", fight.ApplyFight),
@@ -642,7 +642,7 @@ public sealed partial class Plugin {
             foreach(var (actor, held) in holds.Others)
                 if(Stroking(held) && ObjectAlive(actor) && crouching.GposeLevel(actor) is { } level) crouching.First(actor, level);
         standing.CrouchFirst();   // (drunk: down first, then swaying from there - RpTipsyBody.cs)
-        LowerPhoneHolders();   // (a phone out: held from where the crouch has them - PhoneCrouch.cs)
+        phonePoser.LowerPhoneHolders();   // (a phone out: held from where the crouch has them - PhoneCrouch.cs)
     }
 
     /// <summary>The DPS mouth leans just like a kiss, so even without a kiss the rest still runs.</summary>
@@ -656,7 +656,7 @@ public sealed partial class Plugin {
         headWatch.Trace("tits");
         using(Time("kiss: stances held")) { stances.HandsBowsLeft(); stances.KissStancesHold(); }
         headWatch.Trace("legs");
-        using(Time("kiss: phones after")) ApplyPhonesLate();
+        using(Time("kiss: phones after")) phonePoser.ApplyPhonesLate();
         using(Time("kiss: hands after")) {
             if(kissBones.Moved.Count > 0 && scene.Carries.Count > 0) {
                 using var lent = Spare.Set(out HashSet<nint> changed);

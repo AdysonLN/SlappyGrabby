@@ -11,7 +11,7 @@ namespace GrabbySlappy;
 /// round it (HandPoserFingers.cs), the upper body after them (HandPoserTorso.cs). What's eased from one frame to the next is its own: the hands you see have one,
 /// the ghost of the hand under the mouse another. <paramref name="glance"/>: the ghost's, it leaves nothing on a measured body.</summary>
 internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPoses holdPoses, Arms arms, SkinNow skinNow, Scene scene, Crouching crouching, Stances stances, DpsSounds dpsSounds, OpenHoles openHoles, MeasuredSpots measuredSpots, HoleSpots holeSpots, TestToy testToy, Shafts shafts,
-    Phone phone, MeasuredGlance? glance) {
+    Phone phone, PhoneBodies phoneBodies, MeasuredGlance? glance) {
     private Settings config => old.config;
 
     internal const float GlideSpeed = 9f;                            // how quickly the hand glides to a new spot (higher: quicker)
@@ -477,7 +477,7 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
         obstacles.Gather(solve, config.ShoulderHelp > 0);
         // steady elbows: how your upper body is turned from its rest (the animation's lean / twist) - the elbow's way
         // is kept against that, so it goes with you as you lean, but an emote's arm swing doesn't drag it about
-        solve.ChestTurn = old.HandsBodyTurn;   // (a body turned by a phone: the elbow's kept way turns with it - PhoneHands.cs)
+        solve.ChestTurn = phoneBodies.HandsBodyTurn;   // (a body turned by a phone: the elbow's kept way turns with it - PhoneHands.cs)
         var chestBone = BoneIndex(body, pose, "j_sebo_c");
         // (a hand on your own body: always steady - its elbow where it was, turned with your chest. Taken from the
         // animation's elbow each frame it swayed back and forth with the idle's breathing, the hand not moving at all)
@@ -566,10 +566,10 @@ internal sealed unsafe partial class HandPoser(Plugin old, Holds holds, HoldPose
             // the example poses' elbows (ArmPoses.cs): a hand on someone else (hugging them, round their back, their
             // breasts from behind...) or reaching across yourself to your other side - the elbow out round the body
             // as posed there, by how near an example the reach is; your own same-side grips keep theirs (above)
-            var acrossAt = old.InBodyFrame(wristTarget).X;
+            var acrossAt = phoneBodies.InBodyFrame(wristTarget).X;
             var crossing = hold.Actor == actor && (side == 0 ? acrossAt < -0.02f : acrossAt > 0.02f);
             if(!solve.Grip && !solve.LooseGrip && !solve.Fingering && def.Kind != ZoneKind.Hand && (hold.Actor != actor || crossing)) {
-                var examplePole = Vector3.Transform(ArmExamplePole(old.OffBody(wristTarget - solve.Shoulder), side, hold.Actor == actor, out var sure), old.HandsBodyTurn);
+                var examplePole = Vector3.Transform(ArmExamplePole(phoneBodies.OffBody(wristTarget - solve.Shoulder), side, hold.Actor == actor, out var sure), phoneBodies.HandsBodyTurn);
                 if(sure > 0 && examplePole != Vector3.Zero)
                     pole = SafeNormal(Vector3.Lerp(pole, SafeNormal(examplePole - dir * Vector3.Dot(examplePole, dir), pole), sure), pole);
             }
