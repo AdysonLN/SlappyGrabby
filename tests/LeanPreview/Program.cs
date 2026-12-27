@@ -62,6 +62,7 @@ internal static unsafe class Program {
         h.Call("props.SceneNow");
         h.Call("propHands.RpTrack", me, false);
         h.Call("standing.LeanRead|LeanRead", me);
+        h.Call("PreparePlacedArms");   // (the UI: no arm is posed before its skeleton is known)
     }
 
     private static object Of(object on, string name) => Headless.Field(on.GetType(), name)!.GetValue(on)!;
