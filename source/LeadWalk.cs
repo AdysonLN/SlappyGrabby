@@ -214,7 +214,9 @@ internal sealed partial class Leading(Settings config, Holds holds, HoldPoses ho
     private void ReleaseGone(IPlayerCharacter self) {
         // a held character gone from the game (out of range - a player, say): the hand lets go of it at once (nothing of
         // it is left to hold - and it mustn't be read any more)
-        bool Gone(nint actor) => actor != self.Address && Presence.At(actor) is null && !companions.IsCopy(actor);
+        // (Has, not At: the test toy and other loose models are in no list of the game's - At called the toy gone, and the hand
+        // on it was dropped and retaken every frame, never reaching it)
+        bool Gone(nint actor) => actor != self.Address && !Presence.Has(actor) && !companions.IsCopy(actor);
         for(var i = 0; i < holds.Parked.Length; i++) if(holds.Parked[i] is { } aside && Gone(aside.Actor)) holds.ForgetParked(i);   // (one put aside for a grab too)
         for(var i = 0; i < hands.Length; i++)
             if(hands[i] is { } gone && Gone(gone.Actor)) {
