@@ -44,7 +44,7 @@ public sealed partial class Plugin : IDalamudPlugin {
     private readonly HandGrips handGrips;
     private readonly HandGrabs handGrabs;
     private readonly HandPreview handPreview;
-    internal readonly SettingsWindow settingsWindow;
+    private readonly SettingsWindow settingsWindow;
     private readonly OptionsWindow optionsWindow;
     private readonly PluginLinks pluginLinks = new();
     private readonly DpsPosePage dpsPosePage;
@@ -686,7 +686,9 @@ public sealed partial class Plugin : IDalamudPlugin {
         if(!ArmFewCores()) Log.Warning("[arm] APE's own number of cores kept");
         pairList.GiveAutoPrefsCodes();
         consents.AutoPrefsFollow();
-        settingsWindow = new SettingsWindow(this);
+        var bindings = new KeyBindings(mainConfig, keys, keyConditions, kissControls, Save);
+        var dpsButtons = new Lazy<DpsButtons>(() => new(mainConfig, dps, dpsCommands!, grabTits!, handDpsEdit!, speed => DpsSpeedSet = speed));
+        settingsWindow = new SettingsWindow(this, bindings, dpsButtons);
         windows.AddWindow(settingsWindow);
         var pairMenu = new PairSettingsMenu(mainConfig, pairList, pairSounds, consents, animationSync,
             (ref Settings.EmotePolicy policy, float width) => optionsWindow!.EmoteSwitch(ref policy, width, true),
@@ -704,7 +706,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         var connection = new Lazy<SettingsConnection>(() => new(pairRoster, autoPairs, remotes.Values, serverLink!, onlineCount!, NameOf, SupportHeader));
         optionsWindow = new OptionsWindow(mainConfig, keys, keyConditions, Ghosts, ownToys, pluginLinks, connection, statsPage,
             new UndressPage(undressing, undressControls, clothes), spotPage, dropdowns, dpsPages, setup, actorSettings,
-            dpsProfiles, testToy, Save, settingsWindow.UpdateKeyCapture, settingsWindow.BindingButton);
+            dpsProfiles, testToy, Save, c => { if(keys.UpdateKeyCapture(c)) Save(); }, bindings.BindingButton);
         windows.AddWindow(optionsWindow);
         devWindow = new DevWindow(this, puddles);
         devWindows.AddWindow(devWindow);
@@ -720,7 +722,13 @@ public sealed partial class Plugin : IDalamudPlugin {
         holdHandsWindow = new HoldHandsWindow(holds, handInHand, holdPoses, leading, NameOf, Save);
         windows.AddWindow(holdHandsWindow);
         actorsPanel = new ActorsPanel(ownActors, crouching, dpsActors, posedDps, dpsActors.GposeActorName, () => handModes.Locked);
-        dpsWindow = new DpsWindow(settingsWindow, actorSettings, lineUps, sceneAligns, scene, Save, actorsPanel, gposeWindow.DrawGposeDrawer);
+        // (the commands need the window, the panel first needs them when drawn)
+        var panel = new Lazy<DpsPanel>(() => new(mainConfig,
+            new(mainConfig, scene, dps, dpsPeople, dpsActors, posedDps, dpsCommands!, dpsRates, climaxes,
+                testToy, grabTits!, toyRemote, carrying, holds, holdPoses, leashes, Save),
+            dpsButtons.Value, bindings, dpsPick, testToy, dpsRates, dpsCommands!, hearts!, toybox, toyboxWindow!,
+            dpsPosePage!, lineUps, dpsProfiles, dpsPresets, dpsConfigWindow!, optionsWindow, Save));
+        dpsWindow = new DpsWindow(panel, actorSettings, lineUps, sceneAligns, scene, Save, actorsPanel, gposeWindow.DrawGposeDrawer);
         windows.AddWindow(dpsWindow);
         var playing = new Playing();
         timeline = new TimelineRecorder(scene, copyForTests, playing, dpsSpeeds, lineUps, openHoles, filesAhead);
@@ -734,8 +742,8 @@ public sealed partial class Plugin : IDalamudPlugin {
             dpsWindow, remotes, toyRemote, dpsLiveAsks, grabTits, () => NoFollowHere, Save);
         hearts = new ClimaxHearts(mainConfig, actorSettings, scene, climaxes, sequence, sharedClimax, shafts, shaftTips, shaftOpening, shaftTipPick,
             standIns, floorDebug, bodyView, dpsSpeeds, dpsCommands, names, penisModes, holeSpots, toyPosing, keptFluid, shots, drips, jets, flood, cumAim, cumGroup, grabTits, grabbedBreasts,
-            new(() => ownActors.Controlled?.Address ?? 0, () => ownActors.ControlOn, dpsFingers.FingeredInWords, Save, speed => DpsSpeedSet = speed, settingsWindow.HeartBindPopup, CountClimax));
-        dpsPosePage = new DpsPosePage(mainConfig, dpsActors, posedDps, hearts, testToy, carrying, holds, leashes, Save, settingsWindow.DpsSpeedSlider);
+            new(() => ownActors.Controlled?.Address ?? 0, () => ownActors.ControlOn, dpsFingers.FingeredInWords, Save, speed => DpsSpeedSet = speed, bindings.HeartBindPopup, CountClimax));
+        dpsPosePage = new DpsPosePage(mainConfig, dpsActors, posedDps, hearts, testToy, carrying, holds, leashes, Save, dpsButtons.Value.DpsSpeedSlider);
         gposeSession = new GposeSession(store, actorSettings, ownActors, ownObjects, standIns, companions, remotes, holds, holdPoses, carrying,
             kissControls.Mine, kissing, poseExport, dps, posedDps, animationSync, stances, standing, oral,
             grabbing, tailDrag, new(() => gposeWindow.GposeWindowsEnter(dpsWindow, hearts, actorsPanel), () => gposeWindow.GposeWindowsLeave(dpsWindow, hearts),
@@ -753,7 +761,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         dpsConfigWindow = new DpsConfigWindow(spotPage, actorSettings, dpsProfiles, new HolePresets(actorSettings, dpsProfiles, dpsActors.GposeActorName, Save),
             holeSeeThrough, testToy, Save);
         toyboxWindow = new ToyboxWindow(this, toybox, toyPosing, handleScreen, mouseOwner,
-            new(handleGhost.HandleReady, handleGhost.HandleSeen, handleGhost.LightHandle, handleGhost.MouseOffHand, grabbing.ElbowHandle), keys);
+            new(handleGhost.HandleReady, handleGhost.HandleSeen, handleGhost.LightHandle, handleGhost.MouseOffHand, grabbing.ElbowHandle), keys, bindings);
         windows.AddWindow(toyboxWindow);
         windows.AddWindow(dpsConfigWindow);
         perfWindow = new PerfWindowView(perf);
@@ -811,7 +819,7 @@ public sealed partial class Plugin : IDalamudPlugin {
         handDemoWindow = new HandDemoWindow(handDemo, holds);
         windows.AddWindow(handDemoWindow);
         windows.AddWindow(leashCommands.MakePicker());
-        introWindow = new IntroWindow(this);
+        introWindow = new IntroWindow(this, bindings);
         windows.AddWindow(introWindow);
         // Dalamud hides plugin drawing in GPose by default - and the grab / slap overlay is drawing, so keep it on there
         Interface.UiBuilder.DisableGposeUiHide = true;

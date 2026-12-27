@@ -14,13 +14,15 @@ public sealed partial class Plugin {
 
     internal sealed class IntroWindow : Window {
         private readonly Plugin plugin;
+        private readonly KeyBindings bindings;
         private int page;
         private double openedAt = -1;
         private const int Pages = 6;
         private const double SkipAfter = 5.0;
 
-        public IntroWindow(Plugin plugin) : base("Welcome to Slappy & Grabby###GrabbySlappyIntro", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
+        public IntroWindow(Plugin plugin, KeyBindings bindings) : base("Welcome to Slappy & Grabby###GrabbySlappyIntro", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse) {
             this.plugin = plugin;
+            this.bindings = bindings;
             Size = new Vector2(600, 540);
             SizeCondition = ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(460, 400), MaximumSize = new Vector2(4000, 4000) };
@@ -148,7 +150,7 @@ public sealed partial class Plugin {
         private bool Keys() {
             Body("A lot of the features can be bound to keys.");
             ImGui.Spacing();
-            return plugin.settingsWindow.DrawKeys(plugin.config);
+            return bindings.DrawKeys();
         }
 
         private bool Sounds() {

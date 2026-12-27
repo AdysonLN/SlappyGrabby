@@ -844,6 +844,7 @@
   Consents
   CrowdList
   DangleWindow
+  DpsButtons
   DpsCommands
   DpsConfigWindow
   DpsDevFluids
@@ -851,6 +852,7 @@
   DpsDropdowns
   DpsFrame
   DpsPages
+  DpsPanel
   DpsPick
   DpsPosePage
   DpsPresets
@@ -892,6 +894,7 @@
   PhoneButtons
   PhonePoseBar
   PickList
+  KeyBindings
   KeyConditions
   PropOffers
   PropWords
@@ -939,7 +942,6 @@
 5 Edges, not yet:
   Commands.cs
   DevWindow.cs
-  DpsPanel.cs
   IntroWindow.cs
   Ipc.cs
   IpcAlign.cs
