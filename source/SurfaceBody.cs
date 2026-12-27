@@ -5,7 +5,7 @@ using Ape.Posing;
 
 namespace GrabbySlappy;
 
-// The body with a hand on something (SurfaceHands.cs). It stands: over its feet, upright, near enough for the arm to get there bent. The game keeps
+// The body with a hand on something (LeanHand.cs). It stands: over its feet, upright, near enough for the arm to get there bent. The game keeps
 // you well off most things, so first it goes up to it, foot before foot - decided once for a spot, and that's where it stays. What's low is got to by
 // the knees, what's far across by the back, and no more of either than it takes. The crouch key's a crouch. The feet put back by hand (LegHandle.cs),
 // it leans: from the ankles, on its hands. Turned, it goes round with you, as far as the hand on it lets it; past that the hand comes off.
@@ -645,7 +645,7 @@ internal sealed partial class StandingBody {
     /// <summary>Where a pair who's stood at something is: as they say - never far from where they're seen.</summary>
     internal static Vector3 LeanTheirs(RemotePlayer pair, Vector3 seen) => pair.Standing.Stood is { } said && Vector3.Distance(said.At, seen) < 2.5f ? said.At : seen;
 
-    // ---- what's asked of a body, and told it, by what goes on there (RpAtTheBar.cs, LeanAgain.cs, LegHandle.cs, SurfaceHands.cs)
+    // ---- what's asked of a body, and told it, by what goes on there (RpAtTheBar.cs, LeanAgain.cs, LegHandle.cs, LeanHand.cs)
 
     /// <summary>A hand of theirs is to get there now, on something or not (pouring into what stands there): the body bends to it. Said each frame.</summary>
     internal void Reaches(nint who, int side, Vector3 wrist) => reached[(who, side)] = (wrist, Environment.TickCount64);

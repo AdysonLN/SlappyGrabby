@@ -996,7 +996,7 @@ All in `RpSurface.cs`. `SurfaceLook` asks `Overlay` for a look at the scene's de
 - **`SpotFor` each frame while something is being put down or slid, then `Drop`.** With Shift, or while looking rests after a failure (`Rests`), it goes by the game's collision instead.
 - **A look is gone through once**, for one prop: the same look for the same prop gives the same spot. Its places are copied into one array that is kept.
 - **"Not on someone" counts for 100 ms and for 1 cm round**: people walk, and a look wavers by a few mm with the mouse at rest. Before, it was asked each frame, with a list of all bones of everybody within 4 m.
-- The leaning hands (`SurfaceHands.cs`, 5.103) share the look: they ask `HowFar` and `Rests`, and tell what they saw with `Saw`.
+- The leaning hands (`LeanView.cs`, 5.103) share the look: they ask `HowFar` and `Rests`, and tell what they saw with `Saw`.
 - Each frame still makes one `SurfaceWish`, which is handed to the graphics hook.
 
 ### 5.31 Lining up, how fast a DPS goes, a scene lined up
@@ -2199,13 +2199,13 @@ Step 6.4n. Commits `912ceb4f` to `f69ef1fb`. Suites: `LeanPreview`, `Leaning`, `
 
 | Class | File | What |
 |---|---|---|
-| `Leans` (`leans`) | `SurfaceHands.cs` | Which hands rest on something, yours, an actor's and pairs', and what of it is sent |
-| `LeanHand` | `SurfaceHands.cs` | One resting hand. It alone changes its state: held, sliding, let go of |
-| `LeanPicker` (`leanPicker`) | `SurfaceHands.cs` | What the mouse points at, and the click that puts a hand there |
-| `LeanPlans` | `SurfaceHands.cs` | Whether and how a hand gets there, tried beside the frame |
-| `LeanPoses` | `SurfaceHands.cs` | The hand's shape on a table, a wall or a rail |
-| `LeanView`, `LeanPreview`, `LeanHandles` | `SurfaceHands.cs` | What the depth picture shows; the ghost; the handles to turn and move it by |
-| `LeanFrame` | `SurfaceHands.cs` | The step `leans and tipsy`: slides, lets go of what is out of reach |
+| `Leans` (`leans`) | `Leans.cs` | Which hands rest on something, yours, an actor's and pairs', and what of it is sent |
+| `LeanHand` | `LeanHand.cs` | One resting hand. It alone changes its state: held, sliding, let go of |
+| `LeanPicker` (`leanPicker`) | `LeanPicker.cs` | What the mouse points at, and the click that puts a hand there |
+| `LeanPlans` | `LeanPlans.cs` | Whether and how a hand gets there, tried beside the frame |
+| `LeanPoses` | `LeanPoses.cs` | The hand's shape on a table, a wall or a rail |
+| `LeanView`, `LeanPreview`, `LeanHandles` | A file each | What the depth picture shows; the ghost; the handles to turn and move it by |
+| `LeanFrame` | `LeanFrame.cs` | The step `leans and tipsy`: slides, lets go of what is out of reach |
 | `LeanAgain` | `LeanAgain.cs` | A leaning hand that goes to a cup, a lighter or a slap and comes back |
 | `LegHandles`, `LegPose` | `LegHandle.cs` | The handles for feet and knees |
 

@@ -108,7 +108,7 @@ public sealed class Settings : IPluginConfiguration {
     public bool GrabApproach;
     public bool GposePuppet = true;       // (GPose: your GPose target grabs and kisses)
     public bool GposeWindowOpens = true;  // (GPose: its window opens on going in)
-    public bool GrabObjects = true;   // (a hand on walls, tables, whatever's there: SurfaceHands.cs)
+    public bool GrabObjects = true;   // (a hand on walls, tables, whatever's there: LeanPicker.cs)
     public bool GrabTwist = true; // (the upper body turns toward someone held off to the side / behind)
     public bool HairOff;          // (your hair can't be grabbed - by anyone, you too)
     public bool HandSlaps = true;              // a click (a slap) with hands on: your hand swings in and slaps it (if it reaches)           // grabbing someone out of your hand's reach: you walk over to them (the button held), then grab
