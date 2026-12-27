@@ -213,7 +213,7 @@ internal static class Program {
         ("a hand on a table, crouched before", (i, _) => { if(i == 0) h["crouching.yours"] = .5f; if(i == 30) { OnTable(); h.Call("standing.FromCrouch|LeanFromCrouch"); } }),
         ("a hand on a table, the other pouring into something there", (i, _) => { if(i == 0) OnTable(); Reach(1, Here + new Vector3(-.2f, 1.0f, 1.25f)); }),
         ("drunk, in a kiss", (i, _) => { In(Me, .9f); if(i == 60) h.Put("kissing.kissWeight|kissWeight", Me.Address, 1f); }),
-        ("drunk, a phone out", (i, _) => { In(Me, .9f); if(i == 60) h.Put("phoneWeight", Me.Address, 1f); }),
+        ("drunk, a phone out", (i, _) => { In(Me, .9f); if(i == 60) h.Put("phoneBodies.holders|phoneWeight", Me.Address, 1f); }),
         ("drunk, moved to a kiss while leant", (i, _) => { In(Me, .9f); if(i == 0) OnTable(); if(i == 60) h.Put("kissing.kissWeight|kissWeight", Me.Address, 1f); }),
         ("drunk, and walking", (i, one) => { In(Me, 1f); one.Go(Here + new Vector3(0, 0, i * .02f)); }),
         ("a hand on a table, then walked off", (i, one) => { if(i == 0) OnTable(); if(i == 60) LetGo(); if(i > 60) one.Go(Here - new Vector3(0, 0, (i - 60) * .02f)); }),

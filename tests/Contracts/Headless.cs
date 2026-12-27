@@ -333,6 +333,12 @@ internal sealed class Headless {
         if(to.IsEnum) return Enum.ToObject(to, value);
         if(to == typeof(nint)) return (nint)Convert.ToInt64(value);
         if(value is Pointer) return to.IsPointer ? value : View(value);
+        if(value is float weight && to.FullName == "GrabbySlappy.PhoneHolder") {
+            var holder = New("PhoneHolder");
+            var rise = Known(to, "Whole").GetValue(holder)!;
+            rise.GetType().GetMethod("To", Any)!.Invoke(rise, [weight]);
+            return holder;
+        }
         if(value is Array && to.FullName == "GrabbySlappy.Holds+Slots") {
             var slots = Activator.CreateInstance(to, true)!;
             Set(slots, "items", value);

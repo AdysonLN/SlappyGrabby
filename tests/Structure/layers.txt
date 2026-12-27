@@ -522,6 +522,7 @@
   PhoneFlipCamera
   PhoneGlide
   PhoneHeadSolver
+  PhoneHolder
   PhoneLight
   PhoneModel
   PhoneMouse
@@ -1008,6 +1009,7 @@ plain data, handed from one to another:
   PartialLookup
   PeerInfo
   PerfGraphics
+  PhoneHolder
   RemoteToySide
   ShotPiece
   StrandPoint

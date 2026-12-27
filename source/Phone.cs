@@ -663,17 +663,14 @@ internal sealed partial class Phone(Settings config, Keys keys, Holds holds, Lea
 }
 
 internal sealed partial class PhoneBodies {
-    private readonly Dictionary<nint, float> phoneWeight = ByAddress.Map<float>();
+    private readonly Dictionary<nint, PhoneHolder> holders = ByAddress.Map<PhoneHolder>();
 
     // (the arm is spoken for even at zero, when the phone first comes out)
-    internal bool InPhonePose(nint who) => phoneWeight.ContainsKey(who);
-    internal float? Weight(nint who) => phoneWeight.TryGetValue(who, out var w) ? w : null;
-    internal Dictionary<nint, float>.KeyCollection Holders => phoneWeight.Keys;
-    internal void Want(nint who) {
-        if(!phoneWeight.ContainsKey(who)) phoneWeight[who] = 0;
-    }
-    internal void SetWeight(nint who, float weight) => phoneWeight[who] = weight;
-    internal void Forget(nint who) => phoneWeight.Remove(who);
+    internal bool InPhonePose(nint who) => holders.ContainsKey(who);
+    internal float? Weight(nint who) => holders.TryGetValue(who, out var holder) ? holder.Whole.At : null;
+    internal Dictionary<nint, PhoneHolder>.KeyCollection Holders => holders.Keys;
+    internal PhoneHolder Want(nint who) => holders.TryGetValue(who, out var holder) ? holder : holders[who] = new();
+    internal void Forget(nint who) => holders.Remove(who);
 }
 
 internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCamera phoneCamera, PhoneShape phoneShape, PhoneBodies phoneBodies,
@@ -756,20 +753,28 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
         foreach(var who in recorded) { RecordPre(who); Follow(who); }
     }
 
+    private void ForgetPhone(nint who) {
+        phoneBodies.Forget(who);
+        phonePuts.Remove(who);
+        phoneHips.Remove(who);
+        phoneTwist.Remove(who);
+        phoneFace.Remove(who);
+        phoneRound.Remove(who);
+    }
+
     private unsafe void ApplyPhone(nint who, List<nint> recorded, HeldStandIns? held) {
         var item = phonesWanted.Find(w => w.Who == who);
         var up = item.Who != 0;
-        if(!phoneArms.TryGetValue(who, out var arm)) phoneArms[who] = arm = new PhoneArm();
+        var arm = phoneBodies.Want(who);
         PhoneArmStep(arm, phone.SideOf(who), up, lastDt);
         var w = arm.Whole.At;
-        phoneBodies.SetWeight(who, w);
-        if(!ObjectAlive(who)) { phoneBodies.Forget(who); phoneArms.Remove(who); phonePuts.Remove(who); phoneHips.Remove(who); phoneTwist.Remove(who); phoneFace.Remove(who); phoneRound.Remove(who); return; }
+        if(!ObjectAlive(who)) { ForgetPhone(who); return; }
         var offset = up ? item.Offset : arm.Offset ?? phone.MeSpot;
         // (yours, selfie: worked out here from the camera as it is this very frame - not last frame's)
         var live = up && phone.Mode == 0 && GameCameraKnown && SelfActor() is { } liveSelf && liveSelf.Address == who;
         var hand = PoseArmWithPhone(who, offset, arm, w <= 0 && !up, live);
         if(SelfActor() is { } meNow && meNow.Address == who) phone.InHand(hand, up);
-        if(w <= 0 && !up) { phoneBodies.Forget(who); phoneArms.Remove(who); phonePuts.Remove(who); phoneHips.Remove(who); phoneTwist.Remove(who); phoneFace.Remove(who); phoneRound.Remove(who); return; }
+        if(w <= 0 && !up) { ForgetPhone(who); return; }
         recorded.Add(who);
         // (it's changed hands: passed over)
         if(hand is { } now && Root(who, out var bodyAt, out var bodyTurn, out _)) {
@@ -862,7 +867,7 @@ internal sealed partial class PhonePoser(Settings config, Phone phone, PhoneCame
     /// <summary>The left arm up holding the phone at <paramref name="offset"/> from the head (model space) - the screen
     /// toward the face - and the head (the neck, the chest a little) turned to look at it. Returns where the phone is in
     /// the hand (world) and its turn.</summary>
-    private unsafe (Vector3 At, Quaternion Turn)? PoseArmWithPhone(nint actor, Vector3 offset, PhoneArm rising, bool done, bool liveSelfie = false) {
+    private unsafe (Vector3 At, Quaternion Turn)? PoseArmWithPhone(nint actor, Vector3 offset, PhoneHolder rising, bool done, bool liveSelfie = false) {
         var weight = rising.Whole.Share;
         var pose = Pose(actor, out _);
         if(pose == null || pose->ModelInSync == 0 || !Root(actor, out var rootAt, out var rootTurn, out var rootScale)) return null;

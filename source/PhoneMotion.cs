@@ -6,6 +6,19 @@ using FFXIVClientStructs.Havok.Common.Base.Math.QsTransform;
 
 namespace GrabbySlappy;
 
+internal sealed class PhoneHolder {
+    internal readonly ArmRise Whole = new();                               // (the body turned to it, the head...)
+    internal ArmRise Arm = new(), Old = new();                             // (the arm that has it; the one that had it, on its way down)
+    internal int Side = -1, OldSide = -1;
+    internal float Since;                                                  // (seconds since it changed hands)
+    internal Rig? Rig;
+    internal Dictionary<int, (Vector3 At, Quaternion Turn)> Shown = new(), OldShown = new();   // (each bone of it as posed - all the way up -, off the chest)
+    internal (Vector3 At, Quaternion Turn)? Phone, OldPhone;               // (the phone as drawn: the body's frame)
+    internal readonly HandLife Life = new();
+    internal bool Up;
+    internal Vector3? Offset, Stick, Look;                                 // (where it last was, the stick's end, what was looked at: off the head, the body's way round - it's let down from there)
+}
+
 // How the arm with the phone moves: up and down joint by joint, as a sign's or a prop's (ArmLife.cs), the phone passed from one hand
 // to the other when it changes hands, and up there not quite still. Where the hand goes is the phone's own (Phone.cs,
 // PhoneArmSolver.cs): in a selfie the camera's the phone, and none of this moves it.
@@ -13,22 +26,8 @@ internal sealed partial class PhonePoser {
     private const float PhoneUpTakes = .46f, PhoneDownTakes = .44f;            // (seconds)
     private const float PhonePassFrom = .24f, PhonePassTakes = .24f;           // (changing hands: the other hand's there by then - over it goes)
 
-    private sealed class PhoneArm {
-        public readonly ArmRise Whole = new();                                 // (the body turned to it, the head...)
-        public ArmRise Arm = new(), Old = new();                               // (the arm that has it; the one that had it, on its way down)
-        public int Side = -1, OldSide = -1;
-        public float Since;                                                    // (seconds since it changed hands)
-        public Rig? Rig;
-        public Dictionary<int, (Vector3 At, Quaternion Turn)> Shown = new(), OldShown = new();   // (each bone of it as posed - all the way up -, off the chest)
-        public (Vector3 At, Quaternion Turn)? Phone, OldPhone;                 // (the phone as drawn: the body's frame)
-        public readonly HandLife Life = new();
-        public bool Up;
-        public Vector3? Offset, Stick, Look;                                   // (where it last was, the stick's end, what was looked at: off the head, the body's way round - it's let down from there)
-    }
-    private readonly Dictionary<nint, PhoneArm> phoneArms = ByAddress.Map<PhoneArm>();
-
     /// <summary>(Once a frame) the clocks a moment on. A hand it's only just in: the other one's let down, this one comes up for it.</summary>
-    private static void PhoneArmStep(PhoneArm arm, int side, bool up, float dt) {
+    private static void PhoneArmStep(PhoneHolder arm, int side, bool up, float dt) {
         dt = Math.Clamp(dt, 0, .1f);
         arm.Up = up;
         if(arm.Side != side) {
@@ -50,7 +49,7 @@ internal sealed partial class PhonePoser {
     }
 
     /// <summary>The phone where it's drawn: in the hand - just changed hands, still in the other one, then over to this.</summary>
-    private static (Vector3 At, Quaternion Turn) PhonePassed(PhoneArm arm, (Vector3 At, Quaternion Turn) hand) {
+    private static (Vector3 At, Quaternion Turn) PhonePassed(PhoneHolder arm, (Vector3 At, Quaternion Turn) hand) {
         var t = ArmSmooth((arm.Since - PhonePassFrom) / PhonePassTakes);
         if(arm.OldPhone is not { } was || t >= 1) { arm.OldPhone = null; return hand; }
         return (Vector3.Lerp(was.At, hand.At, t), Quaternion.Normalize(Quaternion.Slerp(was.Turn, hand.Turn, t)));
@@ -72,7 +71,7 @@ internal sealed partial class PhonePoser {
 
     /// <summary>Everything posed for the phone, part way in: the body as a whole, then the arm joint by joint, off the chest as that's
     /// got to by now. (All the way up: as posed.) And the arm it was in before, on its way down.</summary>
-    private unsafe void PhoneArmBlend(nint actor, PhoneArm arm, Body body, hkaPose* pose, int top, int fore, int hand, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched, float weight) {
+    private unsafe void PhoneArmBlend(nint actor, PhoneHolder arm, Body body, hkaPose* pose, int top, int fore, int hand, Dictionary<int, hkQsTransformf> starts, HashSet<int> touched, float weight) {
         if(Skeletons.Of(pose) is var rig && arm.Rig != rig) { arm.Rig = rig; arm.Shown.Clear(); arm.OldShown.Clear(); arm.OldSide = -1; }
         var tree = Subtree(body, pose, top);
         var mine = new HashSet<int>(tree);
