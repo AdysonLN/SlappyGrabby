@@ -305,6 +305,13 @@ internal static class Program {
         Check("...as whose it is goes", ComesOff(() => h.Call("mouseOwner.Gone", me.Address)) == true);
         Check("slid by its handle it stays", ComesOff(() => h.Call("mouseOwner.Buttons", false, false), byHand: false) == false);
         Check("an actor's stays where it was put", ComesOff(() => h.Call("mouseOwner.Clear"), whose: other) == false);
+        var goesOn = false;
+        ComesOff(() => {
+            h.Call("leanFrame.UpdateLeans");
+            goesOn = (int)h.Call("mouseOwner.Side", lean)! == Left;
+            h.Call("mouseOwner.Clear");
+        }, whose: other);
+        Check("...and is slid on in the next frame", goesOn);
         h["handModes.handLock"] = true;
         Check("with the hand lock it stays", ComesOff(Up) == false);
     }

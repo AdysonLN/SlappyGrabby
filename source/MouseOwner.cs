@@ -18,6 +18,7 @@ internal sealed class MouseOwner {
     internal Kind? Dragging => (held ?? byHand[0] ?? byHand[1])?.Kind;
     internal bool Drags(Kind kind) => Of(kind) != null;
     internal int Side(Kind kind) => Of(kind)?.Side ?? -1;
+    internal nint Who(Kind kind) => Of(kind)?.Who ?? 0;
     internal bool ByHand => byHand[0] != null || byHand[1] != null;
     internal bool Right => held != null && right;
     internal bool Allows(Handle handle, bool busy = false) => Dragging == null ? !busy : Owns(handle);
