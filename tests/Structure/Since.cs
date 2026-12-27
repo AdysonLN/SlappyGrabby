@@ -67,7 +67,7 @@ internal static class Since {
                 if(file.Now == null) Meant(file.Path, "a list of the structure's gone", "Put it back: without it nothing's held");
                 else if(name == "limits.txt") Limits(file.Was, file.Now);
                 else if(name == "layers.txt") Layered(file.Was, file.Now);
-                else if(name == "shape.txt") foreach(var one in New(file.Was, file.Now)) Meant(one.Name, $"more than it had in shape.txt, under \"{one.Reason}\"", "Cut the file or the class instead of raising its number");
+                else if(name == "shape.txt") foreach(var one in New(file.Was, file.Now)) Meant(one.Name, $"more than it had in shape.txt, under \"{one.Reason}\"", "Do what the suite says instead of raising its number");
                 else if(name == "solvers.txt") foreach(var one in New(file.Was, file.Now)) {
                     if(one.Reason.StartsWith(Solvers.ToGo)) Meant(one.Name, "a new solver in the plugin", "Work it out in APE and ask it from here");
                     else if(one.Why.Length < 10) said.Add(($"a new line in solvers.txt without its reason: write \"{one.Name}  # why it isn't about a body's joints\"", false, one.Name));
