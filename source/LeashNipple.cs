@@ -16,18 +16,8 @@ public sealed partial class Plugin {
     private LeashLine? nippleDragging;
     private bool nippleMouseWas;
 
-    /// <summary>The leash line of one holding someone - yours or a pair's (null: none, or the carried one).</summary>
-    private LeashLine? LeashLineFor(nint holder, nint leashed) {
-        if(leashed == 0) return null;
-        if(PoseLeashLine(holder, leashed) is { } posed) return posed;   // (GPose: one put between the two there)
-        if(SelfActor() is { } me && me.Address == holder) return LeashLineOf(leashed);
-        if(RemoteFor(holder) is { } remote) foreach(var line in remote.Leashes.LeashLines) if(line.Actor == leashed) return line;
-        return null;
-    }
-
     /// <summary>A clamp's place: on its picked spot if it has one, else on the breast's tip (its bones).</summary>
-    private bool NippleEnd(nint holder, nint leashed, int side, out Vector3 point, out Vector3 outWay) {
-        var line = LeashLineFor(holder, leashed);
+    private bool NippleEnd(nint holder, nint leashed, LeashLine? line, int side, out Vector3 point, out Vector3 outWay) {
         var more = line?.NippleOut ?? 0;   // (this one's own: Ctrl + the wheel over their breasts)
         if(line?.NippleRest is { } rest && leashPoints.NippleSpotNow(leashed, rest, side, out point, out outWay, TuneFor(holder).NippleOut + more)) return true;
         // (nudged - these, or all of that holder's: still off the breast's front, where that was done)
@@ -45,8 +35,8 @@ public sealed partial class Plugin {
         var pressed = down && !nippleMouseWas;
         nippleMouseWas = down;
         var lines = new List<LeashLine>();
-        foreach(var line in leashLines) if(TypePart(line.Skin) == "nipple" && ObjectAlive(line.Actor)) lines.Add(line);
-        var carried = leashCarry && TypePart(leashCarrySkin) == "nipple" && (leashReachTo == 0 || leashReachClipped);
+        foreach(var line in leashes.Mine) if(TypePart(line.Skin) == "nipple" && ObjectAlive(line.Actor)) lines.Add(line);
+        var carried = leashes.Carrying && TypePart(leashes.CarrySkin) == "nipple" && (leashes.Reaching == 0 || leashes.ReachClipped);
         var io = ImGui.GetIO();
         var ctrl = io.KeyCtrl || (GetAsyncKeyState(0x11) & 0x8000) != 0;
         // (let go, Ctrl up, or the leash gone: the clamps stay where they were put)
@@ -57,7 +47,7 @@ public sealed partial class Plugin {
             nippleDragging = null;
             return down;   // (the button still down: not a grab starting under it)
         }
-        if((lines.Count == 0 && !carried) || !ctrl || typingNow || Client.IsGPosing || Objects.LocalPlayer is not { } self) return false;
+        if((lines.Count == 0 && !carried) || !ctrl || keys.Typing || Client.IsGPosing || Objects.LocalPlayer is not { } self) return false;
         if(io.WantCaptureMouse && !grabOverlayUp) return false;   // (over a window - not our own see-through one, up while Ctrl's held)
         if(!CameraPosition(out var camera)) return false;
         var mouse = ImGui.GetMousePos();
@@ -66,7 +56,7 @@ public sealed partial class Plugin {
         foreach(var line in lines) who.Add((line.Actor, line));
         if(carried && nippleDragging == null)
             foreach(var obj in Objects) {
-                if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || LeashLineOf(obj.Address) != null) continue;
+                if(obj.Address == self.Address || obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter || leashes.LeashLineOf(obj.Address) != null) continue;
                 if(obj.ObjectKind is not (Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc or Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc or
                     Dalamud.Game.ClientState.Objects.Enums.ObjectKind.BattleNpc)) continue;
                 if(Horizontal(obj.Position - self.Position).Length() > config.LeashReach || !Allowed(obj) || !consents.Leashable(obj)) continue;
@@ -106,17 +96,17 @@ public sealed partial class Plugin {
             if(io.MouseWheel == 0) cameraZoom.Keep();
             // Ctrl + the wheel: the clamps further out of the skin / in closer (this one's own - not the leash's length)
             if(io.MouseWheel != 0) {
-                hit.Line.NippleOut = Math.Clamp(hit.Line.NippleOut + MathF.Sign(io.MouseWheel) * 0.002f, -0.03f, 0.06f);
+                Leashes.WheelClamps(hit.Line, io.MouseWheel);
                 cameraZoom.Turned();
                 return true;
             }
             if(pressed) nippleDragging = hit.Line;
-            if(nippleDragging == hit.Line) hit.Line.NippleRest = rest;   // (dragged: the clamps follow the dot)
+            if(nippleDragging == hit.Line) Leashes.PlaceClamps(hit.Line, rest);   // (dragged: the clamps follow the dot)
         } else if(pressed) {
             // carried: this spot - and clipped on there (the hand reaching to their chest)
             nipplePicked = (hit.Actor, rest);
-            StartLeashReach(hit.Actor);
-            if(leashReachTo != hit.Actor) nipplePicked = null;   // (too far after all)
+            leashReach.StartLeashReach(hit.Actor);
+            if(leashes.Reaching != hit.Actor) nipplePicked = null;   // (too far after all)
             return true;
         }
         // the dots: under the mouse, and its mirror

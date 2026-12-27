@@ -73,7 +73,7 @@ public sealed partial class Plugin {
 
     /// <summary>Whom a pair's throw hits, as they say - if that one's fine with being touched by them. 0: nobody.</summary>
     private nint RpHitsWhom(RpItem item, out TumbleRun.Met? met) {
-        met = null; var said = item.Tells.Hits ?? string.Empty;
+        met = null; var said = propMessages.Tells(item.P.Id).Hits ?? string.Empty;
         if(said.Length <= TumbleWords.Hit || !TumbleWords.ReadHit(said.AsSpan(0, TumbleWords.Hit), out var how) || !byIdent.TryGetValue(said[TumbleWords.Hit..], out var who) || !ObjectAlive(who)) return 0;
         if(SelfActor() is { } me && me.Address == who ? !consents.PairTouchAllowed(item.From) : RemoteFor(who) is { } them && IdentOf((nint)item.P.Owner) is { Length: > 0 } by && them.Consent.Refuses(by)) return 0;
         met = how; return who;
@@ -82,11 +82,11 @@ public sealed partial class Plugin {
     /// <summary>It's hit them: knocked back the way it was going, as by a yank. The harder and the heavier, the further.</summary>
     private unsafe void RpStruck(nint who, TumbleRun.Met how, float mass) {
         if(who == 0 || !ObjectAlive(who) || PassedOut.Is(who) || !Root(who, out var at, out _, out var scale)) return;
-        if(yanks.TryGetValue(who, out var had) && had.T < .35f) return;
+        if(leashYanks.YankedRecently(who)) return;
         var away = SafeNormal(how.Speed with { Y = 0 }, Vector3.UnitZ);
-        yanks[who] = new YankState { Side = -1, Toward = at + (Vector3.UnitY * 1.1f + away * 2) * MathF.Max(scale.Y, .1f), Degrees = RpStruckBend(how.Hard, mass) };
+        leashYanks.KnockBack(who, at + (Vector3.UnitY * 1.1f + away * 2) * MathF.Max(scale.Y, .1f), RpStruckBend(how.Hard, mass));
         // (the stagger: standing. Sat down, riding, only their body goes back)
-        if(config.LeashYankAnimOn && !RpFighting && !Seated(who) && !Mounted(who) && YankAnimId() is var anim and not 0 && ObjectAt(who) is var them && them != null) ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)them)->Timeline.TimelineSequencer.PlayTimeline(anim);
+        if(config.LeashYankAnimOn && !RpFighting && !Seated(who) && !Mounted(who) && leashYanks.YankAnimId() is var anim and not 0 && ObjectAt(who) is var them && them != null) ((FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)them)->Timeline.TimelineSequencer.PlayTimeline(anim);
     }
     private static float RpStruckBend(float hard, float mass) => Math.Clamp(14 + hard * MathF.Sqrt(Math.Clamp(mass, .02f, 2)) * 3.2f, 18, 44);
 }

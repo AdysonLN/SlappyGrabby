@@ -113,7 +113,7 @@ public sealed partial class Plugin {
         if(pose == null || pose->ModelInSync == 0 || !Root(from, out var rootAt, out var rootTurn, out var rootScale)) return null;
         if(!DpsChain(from, out var chain) || chain.Length == 0 || !PeekModel(pose, chain[0], out var bone)) return null;
         var baseAt = rootAt + Vector3.Transform(ToVector(dpsBender.StartOf(HandBody(from), chain[0], bone).Translation) * rootScale, rootTurn);
-        if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) return null;
+        if(!holeSpots.World(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) return null;
         var along = SafeNormal(way, Vector3.UnitY);
         var down = spot.Y - (baseAt.Y + along.Y * length * 0.5f * (TitsFrom + TitsTo));
         if(!float.IsFinite(down)) return null;
@@ -161,7 +161,7 @@ public sealed partial class Plugin {
             if(!ObjectAlive(on) || !ObjectAlive(run.From)) { titsRuns.TryRemove(on, out _); continue; }
             var ease = run.Kneel ? TitsKneelEase : TitsEase;
             // (a kiss or a mouth's bob has the body meanwhile; a Lalafell: none of it)
-            if(kissWeight.ContainsKey(on) || oralPosedOn.Contains(on) || DrawnLalafell(on) || DrawnLalafell(run.From)) {
+            if(kissing.InPose(on) || oral.PosedOn(on) || DrawnLalafell(on) || DrawnLalafell(run.From)) {
                 run.Weight = MathF.Max(0f, run.Weight - dt / ease);
                 if(!going) titsRuns.TryRemove(on, out _);
                 continue;
@@ -194,7 +194,7 @@ public sealed partial class Plugin {
                 if(LoggingOn && (DateTime.UtcNow - titsTickLogged).TotalSeconds >= 0.25) {
                     titsTickLogged = DateTime.UtcNow;
                     var shaft = dpsBender.Metres(run.From, out var len) ? len : -1f;
-                    var spotOk = DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spotW, out var wayW, out _, out var insideW);
+                    var spotOk = holeSpots.World(on, DpsTits, DpsTitsSpot, out var spotW, out var wayW, out _, out var insideW);
                     var skin = titsCleavage.TryGetValue(on, out var cl) ? $"{cl.X * 100:0.0}/{cl.Y * 100:0.0}/{cl.Z * 100:0.0}" : "none (bones)";
                     Log.Trace("tits", $"tick on={on:X} w={w:0.00} phase={run.Phase:0.00} reach={run.Reach * 100:0.0}cm shaft={shaft * 100:0.0}cm torso={bobbed} spot={(spotOk ? $"{spotW.X:0.000}/{spotW.Y:0.000}/{spotW.Z:0.000}" : "none")} way={wayW.X:0.00}/{wayW.Y:0.00}/{wayW.Z:0.00} inside={insideW.X:0.000}/{insideW.Y:0.000}/{insideW.Z:0.000} cleavage(chest axes,cm)={skin} pulled={(titsPullLogged ?? "-")}");
                 }
@@ -224,7 +224,7 @@ public sealed partial class Plugin {
         if(!DpsChain(from, out var chain) || chain.Length == 0 || !PeekModel(pose, chain[0], out var bone)) { titsMiss = "no shaft base"; return false; }
         var model = ToVector(dpsBender.StartOf(HandBody(from), chain[0], bone).Translation);
         var baseAt = rootAt + Vector3.Transform(model * rootScale, rootTurn);
-        if(!DpsHoleWorld(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) { titsMiss = "no cleavage"; return false; }
+        if(!holeSpots.World(on, DpsTits, DpsTitsSpot, out var spot, out var way, out _, out _)) { titsMiss = "no cleavage"; return false; }
         if(!leaning.Mouth(on, out var lips)) { titsMiss = "no lips"; return false; }
         if(!Root(on, out var themAt, out _, out var themScale)) { titsMiss = "not posed"; return false; }
         var toSpot = spot - baseAt;
@@ -238,7 +238,7 @@ public sealed partial class Plugin {
             var toThem = themAt - baseAt;
             toThem.Y = 0f;
             var off = toThem.Length();
-            inReach = free && off <= OralBobKneelReach * themScale.Y;
+            inReach = free && off <= Oral.KneelReach * themScale.Y;
             if(!inReach) titsMiss = !free ? "knelt no longer" : "too far off to kneel to";
         } else {
             inReach = far <= 2.5f * length;
@@ -436,11 +436,7 @@ public sealed partial class Plugin {
     private bool titsComeFiring;
 
     /// <summary>Whether this one's coming now (yours; anyone else's as shown here) - a little past the last shot.</summary>
-    private bool TitsComingFor(nint from, double now) {
-        if(from == (SelfActor()?.Address ?? 0)) return now - climaxAt < ClimaxLength + 0.5;
-        foreach(var o in otherClimaxes) if(o.Actor == from && now - o.At < ClimaxLength + 0.5) return true;
-        return false;
-    }
+    private bool TitsComingFor(nint from, double now) => climaxes.Of(from).Shot(now, after: 0.5) != null;
 
     /// <summary>(The Cum button, UI) this one's between someone's breasts: not yet - the breasts go quicker first, then it
     /// comes (<paramref name="fire"/> called then). False: not between any - now, as ever.</summary>
@@ -505,7 +501,7 @@ public sealed partial class Plugin {
                 StartGrip(hold, at);
             }
             // the pull: up and down the cleavage's way with the stroke (a beat ahead of the body), pressed in to the middle
-            if(!DpsHoleWorld(me, DpsTits, DpsTitsSpot, out _, out var way)) continue;
+            if(!holeSpots.World(me, DpsTits, DpsTitsSpot, out _, out var way)) continue;
             // (mirrored: the right one the other way - up as the left goes down; held at the end, both together still)
             var strokeNow = side == 1 && TitsSetOf(me).Mirror ? 2f * run.Hold - run.Stroke : run.Stroke;
             var stroke = way * (run.Reach * -strokeNow);

@@ -11,10 +11,20 @@ namespace GrabbySlappy;
 // theirs (your copy - no plugin of its own - comes as you've set it).
 internal sealed record CumStyle(float Thickness, float Amount, float DistanceMin, float DistanceMax, float RopeMin, float RopeMax, bool Droplets, float Spread, System.Numerics.Vector3 Color, float Solid, bool Splats = false);
 
+internal static class FluidTypes {
+    internal static bool CumType(string type) => type == Drips.DripType || type == CumShotType || type == CumSplatType || type == Shots.CumStrandType || type == Jets.SquirtType || type == Jets.MilkType || type == Drool.DroolType;
+    internal static bool CumBigType(string type) => type == CumShotType || type == CumSplatType || type == Jets.SquirtType || type == Jets.MilkType || type == Drool.DroolType;   // (on the cum skeleton: all its bones)
+}
+
 /// <summary>Whose look a liquid has, how much of it there may be, and which stand-ins a look has now (CumLooks.cs).</summary>
 internal sealed partial class FluidLooks(ActorSettings whose) {
     internal const string CumShotType = "cumshot";
     internal const string CumSplatType = "cumsplat";   // (the other look: gobs with fingers, thrown-off droplets, uneven ropes - the same bones)
+
+    internal string CumShotLook() {
+        var config = whose.Yours();
+        return LookKey(config.CumSplats ? CumSplatType : CumShotType, "silver", config.CumColor);
+    }
 
     internal static readonly string[] CumStyleNames = { "Ropes", "Ropes+Droplets" };
     internal static readonly string[] CumShapeNames = { "Smooth", "Splats" };

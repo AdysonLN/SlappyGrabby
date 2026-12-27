@@ -6,7 +6,7 @@ namespace GrabbySlappy;
 
 /// <summary>What the signs are: their names and kinds, the fingers' shapes, where the hand goes, the face with them, where each one's put before
 /// it's edited. Asks nothing of the game and keeps nothing.</summary>
-internal static class SignTables {
+internal static partial class SignTables {
     internal static readonly string[] GestureNames = ["None", "Wave", "Peace", "Thumbs up", "Horns", "Erm Actually", "High five", "Rock", "Fist pump",
         "Middle finger", "Heart", "Diamond", "Prayer", "", "In & out", "Mouth stroke", "Lip tease", "Lip V",
         "Salute", "Finger Guns", "Point", "Okay", "Fingers Crossed", "Thumbs Down",

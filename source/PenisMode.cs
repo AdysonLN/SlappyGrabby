@@ -6,17 +6,13 @@ namespace GrabbySlappy;
 // Whose penis is what: read off the body itself, not set - the skin read for each one (what's worn now) tells which shaft
 // its penis skin hangs on: the erect one (iv_ochinko_*) or the flaccid (iv_funyachin_*); none - no penis. Read again as
 // gear changes (the skin's read again then). Yours is sent: the others' plugins shoot yours from the right shaft.
-public sealed partial class Plugin {
-    internal const int PenisNone = -1, PenisErect = 0, PenisFlaccid = 1;
-    internal long penisSettingsSeenAt;   // (the DPS window's Penis dropdown last drawn - its tip marker shows only then)
-    private bool penisSettingsSeen => Environment.TickCount64 - penisSettingsSeenAt < 300;
-
+internal sealed class PenisModes(ActorSettings actorSettings, Cages cages, Func<nint, RemotePlayer?> remoteFor) {
     /// <summary>The penis this one wears now: erect, flaccid - or none. Read off their skin (not read yet: erect, if the
     /// body has its bones - as it always was).</summary>
     internal int PenisModeOf(nint actor) {
         if(actor == 0) return PenisNone;
         if(cages.CageOf(actor) != null) return PenisFlaccid;   // (in a cage set up as one: a flaccid penis - Cages.cs)
-        if(actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) is { Soft.PenisMode: { } sent }) return sent;   // (theirs: "I have a penis" counted in by them)
+        if(actor != (SelfActor()?.Address ?? 0) && remoteFor(actor) is { Soft.PenisMode: { } sent }) return sent;   // (theirs: "I have a penis" counted in by them)
         if(SaysHasPussy(actor)) return PenisNone;   // ("I have a pussy" ticked: no penis - a pussy - whatever's read)
         var read = PenisModeRead(actor);
         // ("I have a penis" ticked - yours, or an actor's: one, whatever's read off the skin - the shaft the body has the
@@ -27,10 +23,12 @@ public sealed partial class Plugin {
 
     // (yours - or, posed as an actor with settings of its own, those; an actor's own settings - never someone else's taken for yours)
     private bool SaysHasPenis(nint actor) =>
-        actor == (SelfActor()?.Address ?? 0) ? SettingsFor(actor).IHavePenis : SceneMode && actorSettings.Own(actor) is { } own && own.IHavePenis;
+        actor == (SelfActor()?.Address ?? 0) ? actorSettings.Of(actor).IHavePenis : actorSettings.SceneMode && actorSettings.Own(actor) is { } own && own.IHavePenis;
 
-    private bool SaysHasPussy(nint actor) =>
-        actor == (SelfActor()?.Address ?? 0) ? SettingsFor(actor).IHavePussy : SceneMode && actorSettings.Own(actor) is { } own && own.IHavePussy;
+    internal bool SaysHasPussy(nint actor) =>
+        actor == (SelfActor()?.Address ?? 0) ? actorSettings.Of(actor).IHavePussy : actorSettings.SceneMode && actorSettings.Own(actor) is { } own && own.IHavePussy;
+
+    internal bool LastHadPenis(nint actor) => penisModes.TryGetValue(actor, out var was) && was.Mode != PenisNone;
 
     private int PenisModeRead(nint actor) {
         if(Skin(actor) is { } cloud) {
@@ -55,8 +53,8 @@ public sealed partial class Plugin {
     /// <summary>You wear a penis now (taking it and coming, you shoot).</summary>
     internal bool MeHasPenis => SelfActor() is { } self && PenisZone >= 0 && PenisModeOf(self.Address) != PenisNone;
 
-    private string PenisModeState() {
-        if(!config.DpsOn || SelfActor() is not { } self) return string.Empty;
+    internal string PenisModeState() {
+        if(!actorSettings.Yours().DpsOn || SelfActor() is not { } self) return string.Empty;
         return $",\"pm\":{PenisModeOf(self.Address)}";
     }
 

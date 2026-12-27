@@ -40,7 +40,7 @@ public sealed partial class Plugin {
         if(me == 0) return 0;
         foreach(var (from, on, which, _) in scene.Dps) {
             // (not into a hand - nor between your own breasts: those hands are the titjob's, Tits.cs)
-            if(DpsHand(which) || from == on || (which == DpsTits && on == me)) continue;
+            if(DpsLink.Hand(which) || from == on || (which == DpsTits && on == me)) continue;
             var other = from == me ? on : on == me ? from : 0;
             if(other != 0 && ObjectAlive(other)) return other;
         }
@@ -51,7 +51,7 @@ public sealed partial class Plugin {
     private unsafe void UpdateDpsRest() {
         var me = SelfActor()?.Address ?? 0;
         var now = clock.Elapsed.TotalSeconds;
-        var wanted = DpsRestWanted && !Client.IsGPosing && hugOn == 0;
+        var wanted = DpsRestWanted && !Client.IsGPosing && hugging.Target == 0;
         var partner = wanted ? DpsRestPartner(me) : 0;
         // (gone a moment - a redraw, a frame unresolved: still them)
         if(partner != 0) dpsRestSeen = now;

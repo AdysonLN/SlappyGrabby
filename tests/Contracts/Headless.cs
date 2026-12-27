@@ -154,7 +154,32 @@ internal sealed class Headless {
     /// <summary>Whose it is by now: Plugin's or a class taken out of it (source/Globals.cs).
     /// Null: nobody's.</summary>
     private static Type? Has(string name) => Homes.FirstOrDefault(t => name.Split('|').Any(n => Field(t, n) != null));
-    private static IEnumerable<Type> Homes => new[] { "Plugin", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "Unseen", "FrameTime", "DpsReset", "StandInBones", "HiddenHead", "SpotDefaults", "LegSolver", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
+    private static IEnumerable<Type> Homes => new[] { "Plugin", "Services", "Logging", "ChatLines", "PresenceGame", "Skeletons", "SkinLibrary", "CreatureSkins", "SkinNow", "MeasuredBodies", "PenisMeasure", "PlainMath", "BoneMath", "FaceMath", "FaceBones", "FaceSaid", "BodyKind", "Unseen", "FrameTime", "DpsReset", "DpsSpots", "StandInBones", "KeptSyncBytes", "HiddenHead", "SpotDefaults", "LegSolver", "BoneShape", "FingerShape", "LeanMath", "DuoRules", "Consents", "PairRoster", "PairList", "ServerLink", "AutoPairs", "KnownCodes", "SyncCodes", "OnlineCount", "PairPermissionsWindow", "PairListView", "SyncToolbar", "Fight", "ToyRemote", "Shafts", "Climaxes", "ClimaxHearts", "ShaftOpening", "HeartArt", "ClimaxTimes", "Sequence", "TimelineRecorder", "ClimaxCapture", "FaceCapture", "SignTables", "SignSelection", "Signs" }.Select(name => Dll.GetType("GrabbySlappy." + name)).OfType<Type>();
+    private object Owner(Type? type) => type?.Name switch {
+        "Consents" => Its("consents"),
+        "PairRoster" => Its("pairRoster"),
+        "PairList" => Its("pairList"),
+        "ServerLink" => Its("serverLink"),
+        "AutoPairs" => Its("autoPairs"),
+        "KnownCodes" => Its("knownCodes"),
+        "OnlineCount" => Its("onlineCount"),
+        "PairPermissionsWindow" => Its("pairPermissions"),
+        "PairListView" => Its("pairListView"),
+        "SyncToolbar" => Its("syncToolbar"),
+        "Fight" => Its("fight"),
+        "ToyRemote" => Its("toyRemote"),
+        "Shafts" => Its("shafts"),
+        "Climaxes" => Its("climaxes"),
+        "ClimaxHearts" => Its("hearts"),
+        "ShaftOpening" => Its("shaftOpening"),
+        "Sequence" => Its("sequence"),
+        "TimelineRecorder" => Its("timeline"),
+        "ClimaxCapture" => Its("climaxCapture"),
+        "FaceCapture" => Its("capturedFaces"),
+        "SignSelection" => Its("signSelection"),
+        "Signs" => Its("signs"),
+        _ => Plugin,
+    };
     /// <summary>(More names with a | between: whichever there is.)</summary>
     private static FieldInfo Known(Type type, string name) => name.Split('|').Select(n => Field(type, n)).FirstOrDefault(f => f != null) ?? throw new MissingFieldException(type.Name, name);
     /// <summary>Where a name leads: its field, and what has it. "openHoles.clits": clits of what Plugin has as openHoles, as deep as it goes.
@@ -166,7 +191,7 @@ internal sealed class Headless {
             foreach(var part in way.Split('.')) {
                 if(at == null) {
                     var home = Has(part);
-                    on = home?.Name == "Consents" ? Its("consents") : Plugin;
+                    on = Owner(home);
                     at = home == null ? null : Field(home, part);
                 }
                 else { on = at.IsStatic || on != null ? at.GetValue(on) : null; at = Field(on?.GetType() ?? at.FieldType, part); }
@@ -239,7 +264,7 @@ internal sealed class Headless {
     }
 
     /// <summary>One of the plugin's own types, whichever class it's in by now.</summary>
-    public static Type? Kind(string type) => Dll.GetType("GrabbySlappy." + type) ?? Homes.Select(t => t.GetNestedType(type, Any)).FirstOrDefault(t => t != null) ?? Dll.GetType("GrabbySlappy.Arms+" + type) ?? Dll.GetType("GrabbySlappy.Companions+" + type) ?? Dll.GetType("GrabbySlappy.PropHands+" + type) ?? Dll.GetType("GrabbySlappy.Carrying+" + type);
+    public static Type? Kind(string type) => Dll.GetType("GrabbySlappy." + type) ?? Homes.Select(t => t.GetNestedType(type, Any)).FirstOrDefault(t => t != null) ?? Dll.GetType("GrabbySlappy.DpsSession+" + type) ?? Dll.GetType("GrabbySlappy.Arms+" + type) ?? Dll.GetType("GrabbySlappy.Companions+" + type) ?? Dll.GetType("GrabbySlappy.PropHands+" + type) ?? Dll.GetType("GrabbySlappy.Carrying+" + type) ?? Dll.GetType("GrabbySlappy.KeptFluidSync+" + type);
 
     /// <summary>...made without the game, with these fields.</summary>
     public static object New(string type, params (string Name, object? Value)[] fields) {
@@ -362,6 +387,7 @@ internal sealed class Headless {
 
     /// <summary>One of its methods, named as a field is: "characterStatus.Pick", "ToySelf|ownToys.ToySelf".</summary>
     public object? Call(string method, params object?[] args) {
+        if(method is "DpsPresetSave" or "DpsPresetLoad") method = $"dpsPresets.{method}|{method}";
         foreach(var way in method.Split('|')) {
             var dot = way.LastIndexOf('.');
             var (owner, name) = dot < 0 ? ("", way) : (way[..dot], way[(dot + 1)..]);
@@ -369,8 +395,8 @@ internal sealed class Headless {
             var on = dot < 0 ? Plugin : Get(owner) ?? throw new InvalidOperationException($"{way}: nobody has it yet");
             var all = (dot < 0 ? Homes : [on.GetType()]).SelectMany(t => t.GetMethods(Any)).Where(m => m.Name == name && m.GetParameters().Length == args.Length).ToArray();
             if(all.Length == 0) continue;
-            var one = all.Single();
-            if(dot < 0 && one.DeclaringType?.Name == "Consents") on = Its("consents");
+            var one = all.Length == 1 ? all[0] : all.Single(m => m.DeclaringType == PluginType);
+            if(dot < 0) on = Owner(one.DeclaringType);
             var takes = one.GetParameters();
             for(var i = 0; i < args.Length; i++)
                 if(args[i] is Pointer || args[i] is Array && takes[i].ParameterType.FullName == "GrabbySlappy.Holds+Slots")

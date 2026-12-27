@@ -17,7 +17,7 @@ public sealed partial class Plugin {
         if(doer == 0 || other == 0) return;
         var hole = side == 0 ? DpsLeftHand : DpsRightHand;
         // (as the list has a hand's: the one touched first, then whose hand it is)
-        DpsPoseAdd(other, doer, hole);
+        posedDps.Add(other, doer, hole);
         dpsPoseKinds.Remove((other, doer, hole));
         if(kind is 1 or 2) dpsPoseKinds[(other, doer, hole)] = kind;
     }
@@ -26,8 +26,8 @@ public sealed partial class Plugin {
     internal void DpsPoseAddRim(nint doer, nint other) {
         if(doer == 0 || other == 0 || doer == other) return;
         // (as the list has a mouth's: the one licked first, then whose mouth it is)
-        DpsPoseAdd(other, doer, 2);
-        if(dpsPose.Contains((other, doer, 2))) dpsPoseKinds[(other, doer, 2)] = 2;
+        posedDps.Add(other, doer, 2);
+        if(posedDps.Contains((other, doer, 2))) dpsPoseKinds[(other, doer, 2)] = 2;
     }
 
     /// <summary>(The rows) a posed mouth that's on the butthole.</summary>
@@ -81,12 +81,10 @@ public sealed partial class Plugin {
     internal void GposeLeashAdd(nint holder, nint leashed, bool balloon) {
         if(!Client.IsGPosing || holder == 0 || leashed == 0 || holder == leashed) return;
         if(!balloon && (DrawnLalafell(holder) || DrawnLalafell(leashed))) return;
-        PoseLeashAdd(holder, leashed, 1, balloon ? BalloonCord(PickedLook()) : PickedLook());
-        foreach(var (h, line) in poseLeashes) if(h == holder && line.Actor == leashed) line.Balloon = balloon;
-        PoseLeashesChanged();
+        leashes.PoseLeashAdd(holder, leashed, balloon);
     }
 
     internal void GposeLeashRemove(nint holder, nint leashed) {
-        if(poseLeashes.RemoveAll(p => p.Holder == holder && p.Line.Actor == leashed) > 0) PoseLeashesChanged();
+        leashes.RemovePoseLeash(holder, leashed);
     }
 }

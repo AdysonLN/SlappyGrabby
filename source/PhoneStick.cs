@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using static GrabbySlappy.NoteStyle;
 
 namespace GrabbySlappy;
 
@@ -95,7 +96,7 @@ public sealed partial class Plugin {
         var iconFont = SharpFonts.For(IconPx, true);
         var icon = FontAwesomeIcon.Crosshairs.ToIconString();
         const string title = "Aim selfie";
-        var capturing = CapturingKey == 18;
+        var capturing = keys.Capturing == 18;
         var key = capturing ? "Press keys... (Esc: cancel)" : config.PhoneAimKey == 0 ? "None" : ComboLabel(config.PhoneAimKey);
         var iconSize = Measure(iconFont, IconPx, icon);
         var titleSize = Measure(titleFont, TitlePx, title);
@@ -133,8 +134,8 @@ public sealed partial class Plugin {
             x += titleSize.X + 12 * s;
             var capMin = new Vector2(MathF.Round(x), MathF.Round(mid - capH / 2));
             ImGui.SetCursorScreenPos(capMin);
-            if(ImGui.InvisibleButton("##aimkey", new Vector2(capW, capH)) && CaptureMouseGuard <= 0)
-                CapturingKey = capturing ? 0 : 18;
+            if(ImGui.InvisibleButton("##aimkey", new Vector2(capW, capH)) && keys.CaptureMouseGuard <= 0)
+                keys.Capture(capturing ? 0 : 18);
             var hovered = ImGui.IsItemHovered();
             if(hovered && !capturing) PluginTip.Text("Click to set the key.");
             var capColour = capturing ? AimNoteColour with { W = .45f } : new Vector4(1f, 1f, 1f, hovered ? .24f : .14f);

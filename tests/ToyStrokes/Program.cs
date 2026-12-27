@@ -172,7 +172,42 @@ internal static class Program {
         Headless.Set(link, "loop", leaving);
         h.Call("ownToys.ShutdownToys");
         Check("unloading waits for the link", leaving.IsCompletedSuccessfully && h.Get("ownToys.toyLink") == null, leaving.Status.ToString());
+        CommandKeys(h);
         StopKey(h);
+    }
+
+    private static void CommandKeys(Headless h) {
+        const int a = (int)Dalamud.Game.ClientState.Keys.VirtualKey.A;
+        const int ctrl = (int)Dalamud.Game.ClientState.Keys.VirtualKey.CONTROL;
+        const int shift = (int)Dalamud.Game.ClientState.Keys.VirtualKey.SHIFT;
+        h["CarryKey"] = a;
+        h["TailDragKey"] = ctrl;
+        h["GroupKey"] = 0x300;   // (Ctrl + Shift)
+        h.Call("keys.NoteCombos");
+        var asked = 0;   // (with no target, both commands ask for one and stop)
+        Headless.Answer("ITargetManager.Target", _ => { asked++; return null; });
+        Headless.Answer("IKeyState.IsVirtualKeyValid", _ => true);
+        void Frame(params int[] held) {
+            Headless.Answer("IKeyState.Item", args => held.Contains(Convert.ToInt32(args[0])));
+            h.Call("UpdateCommandKeys");
+        }
+        foreach(var off in new[] { "keys.typingNow", "keys.keysOff" }) {
+            asked = 0;
+            h[off] = true;
+            Frame(a, ctrl);
+            h[off] = false;
+            Frame(a, ctrl);
+            Check($"held through {off}: no command", asked == 0, $"{asked}");
+            Frame();
+            Frame(a, ctrl);
+            Frame(a, ctrl);
+            Check("pressed again: both commands once", asked == 2, $"{asked}");
+            Frame();
+        }
+        asked = 0;
+        Frame(ctrl, shift);
+        Check("Ctrl + Shift leaves the command on Ctrl alone", asked == 0, $"{asked}");
+        StandIn.Answers.TryRemove("ITargetManager.Target", out _);
     }
 
     private static void StopKey(Headless h) {
@@ -184,14 +219,14 @@ internal static class Program {
         Headless.Answer("IKeyState.Item", args => down && Convert.ToInt32(args[0]) == held);
         h["ToysStopKey"] = key;
         bool On() => (bool)Headless.Field(Headless.SettingsType, "ToysOn")!.GetValue(h.Settings)!;
-        bool Ordinary() => (bool)h.Call("ComboDown", key)!;
+        bool Ordinary() => (bool)h.Call("keys.Down", key)!;
         Check("the key on its own", Ordinary(), "A");
-        h["typingNow"] = true;
+        h["keys.typingNow"] = true;
         Check("typing keeps ordinary keys off", !Ordinary(), "A");
-        h["CapturingKey"] = 17;
+        h["keys.Capturing"] = 17;
         h.Call("UpdateToys");
         var captured = On();
-        h["CapturingKey"] = 0;
+        h["keys.Capturing"] = 0;
         h.Call("UpdateToys");
         Check("setting the stop key and keeping it held leaves toys on", captured && On(), $"on {On()}");
         down = false;
@@ -199,13 +234,13 @@ internal static class Program {
         down = true;
         h.Call("UpdateToys");
         Check("a letter that's typed is no press", On(), $"on {On()}");
-        h["typingNow"] = false;
+        h["keys.typingNow"] = false;
         h.Call("UpdateToys");
         Check("nor is it, still held as the typing ends", On(), $"on {On()}");
-        h["typingNow"] = true;
-        var counts = new[] { key, 0x200, 0x200 | key, 0x0D, 0x25, 0x100, 0x400, aim, 0x400 | key, plain, 0x200 | plain, 0x05 }.Select(combo => (bool)h.Call("StopsWhileTyping", combo, 0)! ? 1 : 0);
+        h["keys.typingNow"] = true;
+        var counts = new[] { key, 0x200, 0x200 | key, 0x0D, 0x25, 0x100, 0x400, aim, 0x400 | key, plain, 0x200 | plain, 0x05 }.Select(combo => (bool)h.Call("keys.StopsWhileTyping", combo, 0)! ? 1 : 0);
         Check("typing: A, Shift, Shift + A, Enter, Left don't count, Ctrl, Alt, with either, F9 and a side button do", string.Concat(counts) == "000001111111", string.Concat(counts));
-        var altGr = new[] { 0x100, 0x400, 0x100 | key, 0x400 | key, 0x500, 0x500 | key }.Select(combo => (bool)h.Call("StopsWhileTyping", combo, 0x500)! ? 1 : 0);
+        var altGr = new[] { 0x100, 0x400, 0x100 | key, 0x400 | key, 0x500, 0x500 | key }.Select(combo => (bool)h.Call("keys.StopsWhileTyping", combo, 0x500)! ? 1 : 0);
         Check("typing with Ctrl and Alt both down (AltGr): only a key that has both counts", string.Concat(altGr) == "000011", string.Concat(altGr));
         (down, held) = (false, plain);
         h["ToysStopKey"] = plain;
@@ -216,10 +251,10 @@ internal static class Program {
         Check("a fresh press of a key that types nothing stops toys while typing in GPose", !On(), $"on {On()}");
         h["ToysStopKey"] = held = key;
 
-        h["typingNow"] = false;
-        h["phoneAimClaim"] = aim;
+        h["keys.typingNow"] = false;
+        h["keys.phoneAimClaim"] = aim;
         Check("the phone keeps the ordinary key off", !Ordinary(), "Ctrl + A");
-        h["keysOff"] = true;
+        h["keys.keysOff"] = true;
         h["Enabled"] = false;
         h["ToysOn"] = true;
         down = false;
@@ -227,7 +262,7 @@ internal static class Program {
         Check("plugin off, no press: disconnected, toys still wanted", On() && h.Get("ownToys.toyLink") == null, $"on {On()}");
         var kept = true;
         Headless.Answer("IKeyState.Item", args => {
-            kept &= (bool)h.Get("keysOff")! && (int)h.Get("phoneAimClaim")! == aim;
+            kept &= (bool)h.Get("keys.keysOff")! && (int)h.Get("keys.phoneAimClaim")! == aim;
             return Convert.ToInt32(args[0]) == key;
         });
         h.Call("UpdateToys");

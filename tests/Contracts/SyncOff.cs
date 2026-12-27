@@ -12,7 +12,7 @@ namespace GrabbySlappy.Tests;
 internal static class SyncOff {
     public static void Run(Action<string, IReadOnlyList<string>, string> check) {
         var wrong = new List<string>();
-        var of = Headless.PluginType.GetNestedType("SyncClient", Headless.Any)!;
+        var of = Headless.Kind("SyncClient")!;
         object? Do(object client, string method, params object?[] args) => of.GetMethod(method, Headless.Any)!.Invoke(client, args);
         bool LetGo(object client) {
             for(var from = Stopwatch.StartNew(); from.ElapsedMilliseconds < 10_000; Thread.Sleep(5))

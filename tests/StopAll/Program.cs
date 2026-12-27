@@ -122,7 +122,7 @@ internal static class Program {
             var listener = Delegate.CreateDelegate(on.EventHandlerType!, left, typeof(Program).GetMethod(nameof(Note), Headless.Any)!.MakeGenericMethod(on.EventHandlerType!.GetGenericArguments()));
             on.GetAddMethod(true)!.Invoke(null, [listener]);
             WereOn(h).Add(((nint)0x10, (nint)0x20), 1.0);
-            h["hugHands"] = null;
+            h["holds.hugHands|hugHands"] = null;
             var told = Failing(() => call(h));
             on.GetRemoveMethod(true)!.Invoke(null, [listener]);
             Check($"{why}, one part throws: named in the log, it alone", told.Count == 1 && told[0].StartsWith($"[stop] {why}: 'hug' failed"), string.Join(" / ", told));
@@ -194,7 +194,7 @@ internal static class Program {
         var h = Start();
         nint who = 0x10, copy = 0x20;
         h.Put("bodies", who, Headless.New("Body", ("Actor", who)));
-        ((IDictionary)h.Get("leashBodyScales")!).Add(who, 1.2f);
+        ((IDictionary)h.Get("leashes.leashBodyScales")!).Add(who, 1.2f);
         h.Put("openHoles.clits", new object[] { who, new object[] { default(System.Numerics.Vector3), 1 } });
         ((IDictionary)h.Get("actorSettings.gposeSettings")!).Add(who, h.Settings);
         ((IDictionary)h.Get("actorSettings.gposeStyles")!).Add(who, Headless.New("RemotePlayer", ("Owner", who)));
@@ -204,7 +204,7 @@ internal static class Program {
         h.Put("otherClimaxes", Headless.New("OtherClimax", ("Actor", who)));
         foreach(var (queue, item) in new (string, object)[] { ("stanceMoves", (who, copy)), ("otherClimaxAsked", (who, true)) }) h.Get(queue)!.GetType().GetMethod("Enqueue")!.Invoke(h.Get(queue), [item]);
         h["actorSettings.gposeMineBefore"] = "{}";
-        string[] kept = ["bodies", "leashBodyScales", "openHoles.clits", "actorSettings.gposeSettings", "actorSettings.gposeStyles", "actorSettings.gposePairs", "gposeStanceMoved", "stanceMoves", "otherClimaxAsked", "otherClimaxes"];
+        string[] kept = ["bodies", "leashes.leashBodyScales", "openHoles.clits", "actorSettings.gposeSettings", "actorSettings.gposeStyles", "actorSettings.gposePairs", "gposeStanceMoved", "stanceMoves", "otherClimaxAsked", "otherClimaxes"];
         string Left() => string.Join(", ", kept.Where(k => ((ICollection)h.Get(k)!).Count > 0));
         Check("(somebody in each)", Left() == string.Join(", ", kept), Left());
         var told = Failing(() => h.Call("OnLogout", 0, 0));
@@ -214,6 +214,37 @@ internal static class Program {
 
     private sealed class FullDisk : MemoryStream {
         public override void Flush() => throw new IOException("disk full");
+    }
+
+    private static void Captures(Headless h) {
+        using var disk = new FullDisk();
+        var writer = new StreamWriter(disk);
+        writer.WriteLine("one frame");
+        h["captureWriter"] = writer;
+        h.Call("CaptureStop");
+        Check("climax capture: the last flush failed, the file is closed", !disk.CanWrite && h.Get("captureWriter") == null);
+
+        var said = new List<string>();
+        Headless.Answer("IChatGui.Print", args => { said.Add(args[0]!.ToString()!); return null; });
+        try {
+            using(var locked = File.Open(Path.Combine(h.Folder, "climax_capture.jsonl"), FileMode.Create, FileAccess.Write, FileShare.None))
+                h.Call("CaptureCommand");
+            Check("a locked capture file isn't reported as started", said.Count == 1 && said[0].Contains("couldn't open"), string.Join(" / ", said));
+            foreach(var (end, timeline) in new[] { ("FaceCaptureStop", 0), ("FaceCaptureEnd", 1) }) {
+                said.Clear();
+                using var face = new FullDisk();
+                var session = new StreamWriter(face);
+                session.WriteLine("one frame");
+                h["faceCapture"] = session;
+                h["faceCaptureTimeline"] = (ushort)timeline;
+                h.Call(end);
+                Check($"{end}: a failed flush closes the file", !face.CanWrite && h.Get("faceCapture") == null);
+                Check("...the failure is said once", said.Count == 1 && said[0].Contains("writing failed - disk full"), string.Join(" / ", said));
+            }
+        } finally { StandIn.Answers.TryRemove("IChatGui.Print", out _); }
+        h.Call("CaptureStart", 60d);
+        h.Call("FaceCaptureStart");
+        Check("both captures can start again", h.Get("captureWriter") != null && h.Get("faceCapture") != null);
     }
 
     private static object? FaceFile(Headless h) {
@@ -244,6 +275,7 @@ internal static class Program {
         Check("logged out, turned off and once more: nothing fails", told.Count == 0, string.Join(" / ", told));
         Check("...nor is an error said", h.Errors.IsEmpty, string.Join(" / ", h.Errors));
         FaceRecording(h);
+        Captures(h);
         var stats = (string)Headless.Dll.GetType("GrabbySlappy.Plugin", true)!.GetProperty("StatsFile", Headless.Any)!.GetValue(null)!;
         File.Delete(stats);
         h["statsDirty"] = true;
@@ -257,5 +289,8 @@ internal static class Program {
         using var face = File.Open(Path.Combine(h.Folder, "face_record.jsonl"), FileMode.Open, FileAccess.Read, FileShare.None);
         using var read = new StreamReader(face);
         Check("...the next face recording is flushed and closed", read.ReadLine()?.StartsWith("{\"session\":") == true && FaceFile(h) == null);
+        using var capture = File.Open(Path.Combine(h.Folder, "climax_capture.jsonl"), FileMode.Open, FileAccess.Read, FileShare.None);
+        using var faces = File.Open(Path.Combine(h.Folder, "face_capture.jsonl"), FileMode.Open, FileAccess.Read, FileShare.None);
+        Check("...both captures closed on unload", h.Get("captureWriter") == null && h.Get("faceCapture") == null && faces.Length > 0);
     }
 }

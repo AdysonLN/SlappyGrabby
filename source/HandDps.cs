@@ -50,7 +50,7 @@ public sealed partial class Plugin {
     private Holds.Slots? HandSetOf(nint on, nint me) {
         if(on == me) return hands;
         // (GPose's actors - or, out of it, an actor of your own or a pet: no game of its own to hold for it)
-        if(!Client.IsGPosing && !LocalOrPet(on)) return null;
+        if(!Client.IsGPosing && !dps.LocalOrPet(on)) return null;
         return holds.KeepFor(on);
     }
     // (every hand on a shaft in a hand DPS - yours or a pair's: where along it last frame, and which way it went)
@@ -68,14 +68,14 @@ public sealed partial class Plugin {
         if(DrawnLalafell(actor)) return false;
         // (a pair's own, sent)
         if(actor != (SelfActor()?.Address ?? 0) && RemoteFor(actor) is { Soft.PenisMode: { } sent }) return sent == PenisNone;
-        if(SaysHasPussy(actor)) return true;   // ("I have a pussy": yours, an actor's - known before the skin's read)
+        if(penisModes.SaysHasPussy(actor)) return true;   // ("I have a pussy": yours, an actor's - known before the skin's read)
         RequestSkin(actor);
         if(Skin(actor) is not { } cloud) return null;
-        return PenisModeOf(actor) == PenisNone;
+        return penisModes.PenisModeOf(actor) == PenisNone;
     }
 
     /// <summary>That hand DPS fingers (not strokes): on the butthole - or no penis there.</summary>
-    private bool HandFingers(nint from, nint on, int which) => DpsHand(which) && (scene.Dps.Anal(from, on, which) || scene.Dps.Finger(from, on, which) || Fingered(from) == true);
+    private bool HandFingers(nint from, nint on, int which) => DpsLink.Hand(which) && (scene.Dps.Anal(from, on, which) || scene.Dps.Finger(from, on, which) || Fingered(from) == true);
 
     /// <summary>For the words only (asked before the models are read): fingered - or, not known yet, a woman.</summary>
     private bool FingeredInWords(nint actor) => Fingered(actor) ?? (actor != 0 && DrawnFemale(actor) && !DrawnLalafell(actor));
@@ -89,7 +89,7 @@ public sealed partial class Plugin {
     /// <summary>(UI) a hand fingering someone - yours, or on you.</summary>
     internal bool FingeringAnyNow() {
         foreach(var going in holds.Dps.Values) if(going.Hold.Finger) return true;
-        return SelfActor() is { } me && FingeredNow(me.Address);
+        return SelfActor() is { } me && climaxes.FingeredNow(me.Address);
     }
 
     // (how much her pussy opens round two fingers: as a DPS's weight - HoleOpen.cs; at most half way)
@@ -161,7 +161,7 @@ public sealed partial class Plugin {
     /// (where her clit is - her own front, from her hips and spine: lying down, bent over, it's still hers).</summary>
     private unsafe bool FingerSpot(nint actor, DpsHole hole, out Vector3 at, out Vector3 way, out Vector3 up, int which = 0) {
         up = default;
-        if(!DpsHoleWorld(actor, which, hole, out at, out way) || !Root(actor, out _, out var turn, out _)) return false;
+        if(!holeSpots.World(actor, which, hole, out at, out way) || !Root(actor, out _, out var turn, out _)) return false;
         var pose = Pose(actor, out _);
         var body = HandBody(actor);
         var front = Vector3.UnitZ;
@@ -216,7 +216,7 @@ public sealed partial class Plugin {
         using var lent2 = Spare.Set(out HashSet<(nint On, int Side)> wantedAnal);   // (those on the butthole: fingering it, whatever's in front)
         if(me != 0 && config.Enabled && PenisZone >= 0)
             foreach(var (from, on, which, _) in scene.Dps) {
-                if(!DpsHand(which) || on == 0 || (on != me && !Client.IsGPosing && !LocalOrPet(on))) continue;
+                if(!DpsLink.Hand(which) || on == 0 || (on != me && !Client.IsGPosing && !dps.LocalOrPet(on))) continue;
                 if(!wanted.TryGetValue(on, out var both)) wanted[on] = both = new nint[2];
                 both[which == DpsLeftHand ? 0 : 1] = from;
                 if(scene.Dps.Anal(from, on, which)) wantedAnal.Add((on, which == DpsLeftHand ? 0 : 1));
@@ -287,7 +287,7 @@ public sealed partial class Plugin {
                             if(said) Log.Trace("hand dps", $"{Who(on)}'s other hand is in {Who(from)} already - the {new OurText(SideName[side])} hand does nothing");
                             continue;
                         }
-                        pussy = DpsHoleFor(from, anal ? 1 : 0);
+                        pussy = holeSpots.For(from, anal ? 1 : 0);
                         if(!FingerSpot(from, pussy, out centre, out var inward, out up, anal ? 1 : 0)) {
                             if(said) Log.Warning($"[hand dps] {Who(from)}'s pussy not found for the {new OurText(SideName[side])} hand");
                             continue;
@@ -308,7 +308,7 @@ public sealed partial class Plugin {
                     StartGrip(hold, centre);
                     holds.TakeDps(set, key, from, hold);
                     // (the second hand on a shaft the first already strokes: a little behind it)
-                    handDpsPhase[key] = holds.Dps.TryGetValue((on, 1 - side), out var first) && first.From == from && handDpsPhase.TryGetValue((on, 1 - side), out var firstAt) ? firstAt - (PatsOn(from) ? Math.PI : 0.9) : 0;   // (tapping: the hands take turns)
+                    handDpsPhase[key] = holds.Dps.TryGetValue((on, 1 - side), out var first) && first.From == from && handDpsPhase.TryGetValue((on, 1 - side), out var firstAt) ? firstAt - (patHands.PatsOn(from) ? Math.PI : 0.9) : 0;   // (tapping: the hands take turns)
                     if(LoggingOn) Log.Trace("hand dps", $"{Who(on)}'s {new OurText(SideName[side])} hand {(finger ? "fingers" : "takes the penis of")} {Who(from)}");
                 }
                 var going = holds.Dps[key];
@@ -316,13 +316,13 @@ public sealed partial class Plugin {
                 var phase = handDpsPhase.TryGetValue(key, out var p) ? p : 0;
                 // (your own climax, fingering yourself: quicker as it builds, slow after - SoloClimax.cs)
                 // (your hand: as fast as its row in the DPS window has it now - set there by you or the one it's on; DpsRates.cs)
-                var strokeSet = on == me && !Client.IsGPosing ? RateNow(side, config) : stroke.Speed;
+                var strokeSet = on == me && !Client.IsGPosing ? dpsRates.RateNow(side, config) : stroke.Speed;
                 // (coming on: quicker - past 240 too, if it was at it already)
-                var buildUp = on == me && from == me ? SoloStrokeSpeed(me) : 1f;
+                var buildUp = on == me && from == me ? climaxes.SoloStrokeSpeed(me) : 1f;
                 var speedNow = Math.Clamp(Math.Clamp(strokeSet, 10f, 240f) * buildUp, 10f, 240f * MathF.Max(1f, buildUp));
                 // (a flaccid penis: patted, not stroked - at the pats' own speed)
                 going.Hold.Grip.PatMode = Math.Clamp(stroke.Motion, 0, 2);
-                var patting = !going.Hold.Finger && PatsFor(from, going.Hold.Grip.PatMode);
+                var patting = !going.Hold.Finger && patHands.PatsFor(from, going.Hold.Grip.PatMode);
                 going.Hold.Pat = patting;
                 if(patting) speedNow = Math.Clamp(stroke.PatSpeed, 20f, 200f);
                 phase += dt * speedNow / 60.0 * Math.PI * 2;
@@ -331,15 +331,15 @@ public sealed partial class Plugin {
                 // (both hands on the one shaft - not one of them fingering the butthole meanwhile)
                 var two = both[0] != 0 && both[0] == both[1] && !(holds.Dps.TryGetValue((on, 1 - side), out var otherHand) && otherHand.Hold.Finger);
                 // (climaxing - your own hand on your own: down at the base, held there till it's over)
-                var climaxHold = on == me && from == me && ClimaxHoldsHand && !going.Hold.Finger;
+                var climaxHold = on == me && from == me && climaxes.ClimaxHoldsHand && !going.Hold.Finger;
                 if(climaxHold) { phase = 0; handDpsPhase[key] = 0; }
                 // (...fingering yourself, coming: pushed in deep and held - in again on each wave)
                 var heldAt = 0.0;
-                var soloHold = on == me && from == me && going.Hold.Finger && SoloHoldPhase(me, out heldAt);
+                var soloHold = on == me && from == me && going.Hold.Finger && climaxes.SoloHoldPhase(me, out heldAt);
                 if(soloHold) { phase = heldAt; handDpsPhase[key] = phase; }
                 // (fingering: how deep - 0 just in .. 1 as deep as it goes)
                 var gripWanted = going.Hold.Finger ? FingerStroke(phase) : StrokeUnderLips(from, going.Hold, StrokeGripAt(going.Hold, phase, stroke.Amount, two, side));
-                if(patting) gripWanted = PatGrip;
+                if(patting) gripWanted = PatHands.PatGrip;
                 going.Hold.Grip.GripT = climaxHold || soloHold ? going.Hold.Grip.GripT + (gripWanted - going.Hold.Grip.GripT) * MathF.Min(1f, dt * 10f) : gripWanted;
                 going.Hold.Grip.StrokeSpeed = speedNow;
                 // (patting: how hard - sent as the stroke's amount, so a pair's screen pats as hard)
@@ -374,7 +374,7 @@ public sealed partial class Plugin {
             for(var side = 0; side < 2; side++) {
                 if(remote.Hands[side] is not { Stroking: true, Grip.StrokeRunHere: true, Releasing: false } h) continue;
                 // (their own climax, fingering themselves: coming - held deep here as on theirs)
-                if(h.Finger && h.Actor == remote.Owner && SoloHoldPhase(remote.Owner, out var heldThere)) {
+                if(h.Finger && h.Actor == remote.Owner && climaxes.SoloHoldPhase(remote.Owner, out var heldThere)) {
                     h.Grip.StrokePhase = heldThere;
                     h.Grip.StrokePhaseFix = 0;
                     h.Grip.GripT += (FingerStroke(heldThere) - h.Grip.GripT) * MathF.Min(1f, dt * 10f);
@@ -386,14 +386,14 @@ public sealed partial class Plugin {
                 h.Grip.StrokePhase += dt * h.Grip.StrokeSpeed / 60.0 * Math.PI * 2 + fix;
                 h.Grip.StrokePhase -= Math.Floor(h.Grip.StrokePhase / (Math.PI * 2)) * Math.PI * 2;
                 var two = remote.Hands[1 - side] is { Stroking: true, Finger: false, Releasing: false } o && o.Actor == h.Actor;
-                h.Grip.GripT = h.Finger ? FingerStroke(h.Grip.StrokePhase) : h.Pat ? PatGrip : StrokeUnderLips(h.Actor, h, StrokeGripAt(h, h.Grip.StrokePhase, h.Grip.StrokeAmount, two, side));
+                h.Grip.GripT = h.Finger ? FingerStroke(h.Grip.StrokePhase) : h.Pat ? PatHands.PatGrip : StrokeUnderLips(h.Actor, h, StrokeGripAt(h, h.Grip.StrokePhase, h.Grip.StrokeAmount, two, side));
                 h.Grip.GripGoal = float.NaN;
             }
         // strokes - each one coming back down to the base end: the giver's moan, their face (whoever's hand it is)
         using var lent4 = Spare.Set(out HashSet<(nint, nint, int)> seen);
         // (the DPS here - and pairs' stroking hands this game doesn't know the DPS of: on themselves, say)
         using var lent5 = Spare.List(out List<(nint From, nint On, int Which)> strokes);
-        foreach(var (from, on, which, _) in scene.Dps) if(DpsHand(which)) strokes.Add((from, on, which));
+        foreach(var (from, on, which, _) in scene.Dps) if(DpsLink.Hand(which)) strokes.Add((from, on, which));
         foreach(var remote in remotes.Values) {
             if(remote.Owner == 0) continue;
             foreach(var h in remote.Hands)
@@ -414,7 +414,7 @@ public sealed partial class Plugin {
             var side = which == DpsLeftHand ? 0 : 1;
             HandHold? hold = null;
             if(on == me) hold = hands[side];
-            else if((Client.IsGPosing || LocalOrPet(on)) && holds.Others.TryGetValue(on, out var gposeSet)) hold = gposeSet[side];
+            else if((Client.IsGPosing || dps.LocalOrPet(on)) && holds.Others.TryGetValue(on, out var gposeSet)) hold = gposeSet[side];
             else if(RemoteFor(on) is { } remote) {
                 // (that side's hand - both can be on the one: each its own)
                 if(remote.Hands[side] is { Releasing: false } sided && sided.Actor == from && sided.Zone == PenisZone) hold = sided;
@@ -424,17 +424,17 @@ public sealed partial class Plugin {
             var grip = hold.Grip.GripT;
             hold.Stroking = true;
             // (a flaccid penis - whoever's hand: patted here as on their screen; each pat as the palm comes down on it)
-            hold.Pat = !hold.Finger && from != toyActor && PatsFor(from, hold.Grip.PatMode);
+            hold.Pat = !hold.Finger && from != toyActor && patHands.PatsFor(from, hold.Grip.PatMode);
             if(hold.Pat) {
-                if(PatLanded(key, hold.Grip.StrokePhase)) {
-                    PatHit(from, on, hold);
+                if(patHands.PatLanded(key, hold.Grip.StrokePhase)) {
+                    if(TargetFor(from, PenisZone, out _)) shafts.PatHit(from, on, hold.Grip.StrokeAmount, hold.Grip.StrokeSpeed);
                     tally.Stroke(from, on);
                 }
                 if(SpringFor(BodyFor(from), PenisZone) is { } patSpring) patSpring.Held = false;
                 handStrokeSeen.Remove(key);
                 continue;
             }
-            patPhaseSeen.Remove(key);
+            patHands.PatDone(key);
             if(from == toyActor && toyActor != 0) {
                 // (the toy: tugged by the hand - as a body's shaft is - but nobody moans, nothing's counted)
                 if(handStrokeSeen.TryGetValue(key, out var toyLast)) {
@@ -490,7 +490,7 @@ public sealed partial class Plugin {
         if(!fingersInNow.SetEquals(fingersIn)) fingersInNow = new(fingersIn);
         testToy.Tug(toyTug);
         if(handStrokeSeen.Count > seen.Count) foreach(var k in handStrokeSeen.Keys) if(!seen.Contains(k)) handStrokeSeen.Remove(k);
-        if(patPhaseSeen.Count > 0) foreach(var k in patPhaseSeen.Keys) if(!seen.Contains(k)) patPhaseSeen.Remove(k);
+        patHands.KeepPats(seen);
     }
 
     /// <summary>A point that far along a chain of joints (0 the first, 1 the last; past 1: on out along the end) - on a
@@ -539,7 +539,7 @@ public sealed partial class Plugin {
         var body = HandBody(actor);
         for(var c = 0; c < chains.Length; c++) {
             if(chain >= 0 && c != chain) continue;
-            if(ShaftJoints(actor, c, chains[c], body, pose, rootAt, rootTurn, rootScale) is { } points && ShaftCurveAt(points, grip, out at, out dir)) { used = c; return true; }
+            if(shafts.ShaftJoints(actor, c, chains[c], body, pose, rootAt, rootTurn, rootScale) is { } points && ShaftCurveAt(points, grip, out at, out dir)) { used = c; return true; }
         }
         return false;
     }
@@ -570,7 +570,7 @@ public sealed partial class Plugin {
         var top = float.NaN;
         try {
             foreach(var (f, o, w, _) in scene.Dps) {
-                if(f != shaftOwner || w != 2 || o == 0 || OralOnPussy(f, o) || scene.Dps.Anal(f, o, 2)) continue;
+                if(f != shaftOwner || w != 2 || o == 0 || oral.OnPussy(f, o) || scene.Dps.Anal(f, o, 2)) continue;
                 // (how far in it is - the bend's, last frame; not known yet: about half)
                 var inside = openMouths.Inside(o) ?? length * 0.5f;
                 var handHalf = Math.Clamp(0.05f / length, 0.06f, 0.3f);

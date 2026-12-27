@@ -112,6 +112,10 @@ public sealed partial class Plugin {
         return true;
     }
 
+    private void DropGoneHolds() => holds.DropGoneHolds(hands, remotes);
+}
+
+internal sealed partial class Leading {
     /// <summary>How far apart (centre to centre) two holding hands should stand at most: with a big height gap, closer -
     /// so the smaller one's arm goes up at an angle to the taller one's hanging hand, instead of straight out sideways.
     /// No limit (MaxValue) when they're about the same size.</summary>
@@ -136,7 +140,7 @@ public sealed partial class Plugin {
 
     /// <summary>How far apart two holding hands stand comfortably: shoulder to shoulder, each arm hanging out a little
     /// (not stretched out straight to reach) - by their own sizes.</summary>
-    private float NaturalApart(nint me, int mySide, nint other, int otherSide) {
+    internal float NaturalApart(nint me, int mySide, nint other, int otherSide) {
         if(!ShoulderNow(me, mySide, out var myShoulder, out var myArm, out _) ||
            !ShoulderNow(other, otherSide, out var otherShoulder, out var otherArm, out _)) return float.MaxValue;
         if(!Root(me, out var myCentre, out _, out _) || !Root(other, out var otherCentre, out _, out _)) return float.MaxValue;
@@ -147,11 +151,25 @@ public sealed partial class Plugin {
         // (each hand ~25 degrees out from hanging straight down)
         return Math.Clamp(Width(myShoulder, myCentre) + Width(otherShoulder, otherCentre) + 0.42f * (myArm + otherArm), 0.4f, 0.95f);
     }
-
-    private void DropGoneHolds() => holds.DropGoneHolds(hands, remotes);
 }
 
 internal sealed partial class Holds {
+    // (a plain hold on a tail drags nobody, nor does a hand out of reach for now)
+    internal static bool TailInHand(HandHold h, nint self) =>
+        h is { Releasing: false, Away: false, TailDrag: true } && ZoneDef.All[h.Zone].Kind == ZoneKind.Tail && h.Actor != self;
+
+    internal void AddWalkHolds(nint self, List<WalkHold> held) {
+        var hands = ActingNow.Hands;
+        foreach(var h in hands)
+            if(h is { Releasing: false } && ZoneDef.All[h.Zone].Kind == ZoneKind.Hand && h.Actor != self)
+                held.Add(new(h.Actor, WalkHold.Kind.Hand, h.Side));
+        // (a hand put aside for a grab: still walking together)
+        foreach(var p in parkedHands)
+            if(p != null && p.Actor != self) held.Add(new(p.Actor, WalkHold.Kind.Hand, p.Side));
+        foreach(var h in hands)
+            if(h != null && TailInHand(h, self)) held.Add(new(h.Actor, WalkHold.Kind.Tail, h.Side));
+    }
+
     /// <summary>One holding both the other's hands (yours, or a pair's): they face each other.</summary>
     internal bool HoldsBoth(nint holder, nint held) {
         static bool Both(Holds.Slots set, nint held) =>

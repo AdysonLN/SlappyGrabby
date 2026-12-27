@@ -310,7 +310,7 @@ internal static partial class Program {
         two.Go(150, t => {
             // Lower moves the body. The face has its own skeleton.
             t.Mine.Mouth(-Vector3.UnitY * t.Mine.Lower);
-            h.Call("KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), Vector2.Zero, true);
+            h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), Vector2.Zero, true);
         });
         var gap = Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip());
         Check("two mouths meet with the taller one idling low", gap < .03f, $"{gap * 1000:F1} mm apart");
@@ -514,10 +514,10 @@ internal static partial class Program {
         }
         Hold(0);
         two.Go(1, Reach);
-        h.Put("kissWeight", Me.Address, 1f);
+        h.Put("kissing.kissWeight|kissWeight", Me.Address, 1f);
         // The hands use the mouth's spot from the frame before.
         two.Go(3, t => { Reach(t); t.Lean(kiss); });
-        h.Put("kissWeight");
+        h.Put("kissing.kissWeight|kissWeight");
         two.Go(1, Reach);
         Hold(1);
         two.Go(1, Reach);
@@ -698,10 +698,10 @@ internal static partial class Program {
             float ToeSlip(string toe) => Vector3.Distance(two.Theirs.At(toe), two.Standing[(two.Theirs, toe)]);
             var slip = 0f;
             Through(what, two, t => {
-                h["kissPosed"] = false;
+                h["kissing.kissPosed|kissPosed"] = false;
                 t.LegsAsked = legs;
-                h.Call("KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), new Vector2(4 * MathF.Sin(t.Frame * .1f), 0), legs);
-                t.Leant = (bool)h.Get("kissPosed")!;
+                h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, MathF.Min(1, t.Time * 3), new Vector2(4 * MathF.Sin(t.Frame * .1f), 0), legs);
+                t.Leant = (bool)h.Get("kissing.kissPosed|kissPosed")!;
                 if(!legs) slip = MathF.Max(slip, MathF.Max(ToeSlip("j_asi_e_l"), ToeSlip("j_asi_e_r")));
             }, then: w => Held($"{w}: their mouths meet", Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) < .03f, $"{Vector3.Distance(two.Mine.Lip(), two.Theirs.Lip()) * 1000:0} mm apart"));
             if(!legs) {
@@ -709,6 +709,51 @@ internal static partial class Program {
                 Held($"{what}: the other rises over planted toes", heel > .02f && slip < .001f,
                     $"heel up {heel * 1000:F1} mm, toes moved {slip * 1000:F2} mm");
             }
+        }
+
+        // (down only when the kiss starts, standing again in the very same place)
+        var rise = new Two();
+        rise.Theirs.Lower = .2f;
+        void Kiss(Two t) => h.Call("kissing.KissPose|KissPose", t.Mine.Address, t.Theirs.Address, -2, 1f, Vector2.Zero, true);
+        float Across() => ((Vector3)h.Get("kissing.kissSpotWorld|kissSpotWorld")!).Z - Here.Z;
+        rise.Go(1, Kiss);
+        rise.Theirs.Lower = 0;
+        rise.Go(19, Kiss);
+        var before = Across();
+        rise.Go(1, Kiss);
+        var first = Across();
+        rise.Go(20, Kiss);
+        var after = Across();
+        Held("stood up without moving: after 20 frames the kiss glides back to halfway",
+            before > .30f && first < before && first > .30f && MathF.Abs(after - .25f) < .001f, $"{before}, {first}, {after}");
+
+        if(!show) {
+            var pair = new Two();
+            var lines = new List<string>();
+            Headless.Answer("IPluginLog.Information", args => {
+                if(args.OfType<string>().FirstOrDefault() is { } line && line.StartsWith("[kiss] lips ")) lines.Add(line);
+                return null;
+            });
+            void Hold(int frames) {
+                h.Going("Kisses", "", [new object?[] { Me.Address, Pal.Address, -2, Vector2.Zero, 0 }]);
+                pair.Go(frames, _ => h.Call("ApplyKiss"));
+            }
+            h["LoggingOn|loggingOn"] = true;
+            try {
+                pair.Theirs.Lower = .2f;
+                Hold(25);
+                pair.Theirs.Lower = 0;
+                Hold(35);   // (shared now, still the same kiss)
+                h.Going("Kisses", "");
+                pair.Go(1, _ => h.Call("ApplyKiss"));
+                (h["LipsOffset"], h["LipsOffsetSet"]) = (new Vector3(.01f, 0, 0), true);
+                Hold(20);
+            } finally {
+                h["LoggingOn|loggingOn"] = false;
+                StandIn.Answers.TryRemove("IPluginLog.Information", out _);
+            }
+            Held("one gap per kiss, even when the height is tried again", lines.Count == 2 && lines.All(l => l.Contains("mm apart")) &&
+                lines[0].Contains("lips not shared (lip bones, lip bones)") && lines[1].Contains("lips shared (clicked, lip bones)"), string.Join(" / ", lines));
         }
 
         // ---- where a mouth is

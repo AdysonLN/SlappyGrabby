@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Ape.Posing;
 using FFXIVClientStructs.Havok.Animation.Rig;
 
 namespace GrabbySlappy;
@@ -66,21 +67,24 @@ internal sealed partial class Arms {
         return down * MathF.Cos(swing) + Vector3.Cross(reachWay, down) * (outward * MathF.Sin(swing));
     }
 
-    /// <summary>The fist off your own hips and thighs as they are now - sat, leaning, a hip out (model space).</summary>
-    internal static unsafe Vector3 StickClear(Body body, hkaPose* pose, Vector3 grip, float scale, Vector3 outside) {
-        if(!Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _)) return grip;
-        Vector3 Off(Vector3 p, Vector3 from, Vector3 to, float r) {
-            var line = to - from;
-            var t = line.LengthSquared() > 1e-6f ? Math.Clamp(Vector3.Dot(p - from, line) / line.LengthSquared(), 0, 1) : 0;
-            var away = p - (from + line * t);
-            var far = away.Length();
-            return far >= r ? p : from + line * t + (far > 1e-3f ? away / far : outside) * r;
-        }
+    // Both bodies, left thigh first. Where they meet, reversing them puts the fist somewhere else.
+    internal static unsafe int StickThighs(Body body, hkaPose* pose, float scale, Span<Ape.Sweep> limbs) {
+        var count = 0;
+        var radius = .15f * scale;
         for(var side = 0; side < 2; side++) {
-            var s = SideName[side];
-            if(Read(pose, BoneIndex(body, pose, $"j_asi_a_{s}"), out var thigh, out _) && Read(pose, BoneIndex(body, pose, $"j_asi_b_{s}"), out var knee, out _))
-                grip = Off(grip, thigh, knee, .15f * scale);
+            if(Read(pose, BoneIndex(body, pose, side == 0 ? "j_asi_a_l" : "j_asi_a_r"), out var thigh, out _) &&
+               Read(pose, BoneIndex(body, pose, side == 0 ? "j_asi_b_l" : "j_asi_b_r"), out var knee, out _))
+                limbs[count++] = new(thigh, knee, radius, radius);
         }
-        return Off(grip, hips, hips + Vector3.UnitY * (.12f * scale), .22f * scale);
+        return count;
+    }
+
+    /// <summary>The fist off your own hips and thighs as they are now - sat, leaning, a hip out (model space).</summary>
+    internal static unsafe Vector3 StickGrip(Body body, hkaPose* pose, Vector3 grip, float scale, Vector3 outside) {
+        if(!Read(pose, BoneIndex(body, pose, "j_kosi"), out var hips, out _)) return grip;
+        Span<Ape.Sweep> limbs = stackalloc Ape.Sweep[3];
+        var count = StickThighs(body, pose, scale, limbs);
+        limbs[count++] = new(hips, hips + Vector3.UnitY * (.12f * scale), .22f * scale, .22f * scale);
+        return ArmPlacer.Outside(grip, outside, limbs[..count]);
     }
 }

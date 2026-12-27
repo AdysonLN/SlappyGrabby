@@ -95,7 +95,21 @@ internal sealed partial class Consents {
 
     /// <summary>Can a leash go on this one: NPCs, your own minion, an actor of yours - other players only your pairs (anyone: the dev test).</summary>
     internal bool Leashable(Dalamud.Game.ClientState.Objects.Types.IGameObject obj) =>
-        obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc || around.IsPair(obj.Address) || around.LocalOne(obj.Address) || around.StrangersTest();
+        obj.ObjectKind != Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc || LeashablePlayer(obj.Address);
+
+    private bool LeashablePlayer(nint actor) => around.IsPair(actor) || around.LocalOne(actor) || around.StrangersTest();
+
+    internal bool CheckLeashTarget(nint actor) {
+        if(around.IsPlayer(actor) && !LeashablePlayer(actor)) {
+            Say("[Slappy & Grabby] leashes only go on your synced pairs.");
+            return false;
+        }
+        if(around.RemoteFor(actor) is { Leashes.LeashDeniesMe: true }) {
+            Say($"[Slappy & Grabby] {around.NameOf(actor)} said no just now - give it a moment.");
+            return false;
+        }
+        return true;
+    }
 
     /// <summary>Added to your state: whose leashes you accept, whose you just denied (pairs around only).</summary>
     internal void LeashConsentState(StringBuilder text, int without) {
@@ -149,7 +163,7 @@ internal sealed partial class Consents {
             foreach(var e in skip.EnumerateArray())
                 if(e.ValueKind == JsonValueKind.Array && e.GetArrayLength() == 3 && e[0].ValueKind == JsonValueKind.String &&
                    e[0].GetString() is { Length: > 0 and <= 32 } holder && e[1].NumInt32(out var side) && side is 0 or 1 &&
-                   e[2].NumInt32(out var slot) && slot is >= 0 and < LeashesPerHand) except.Add((holder, side, slot));
+                   e[2].NumInt32(out var slot) && slot is >= 0 and < Leashes.PerHand) except.Add((holder, side, slot));
         remote.Leashes.LeashExcept = Spare.Same(remote.Leashes.LeashExcept, except);
         var denies = Lists(d, "ln", pairs.Uid());
         var accepts = Lists(d, "lk", pairs.Uid());
@@ -249,8 +263,10 @@ internal sealed partial class Consents {
         EndLeashAsk();
     }
 
-    /// <summary>Your leash just clipped on a pair who hasn't accepted yet: say so.</summary>
-    internal void SayLeashWaiting(LeashLine line) {
+    /// <summary>True while waiting for a pair, even if the message was already shown.</summary>
+    internal bool SayLeashWaiting(LeashLine line) {
+        if(around.RemoteFor(line.Actor) == null || LeashAcceptedBy(line)) return false;
         if(leashWaitSaid.Add(line)) Say($"[Slappy & Grabby] asked {around.NameOf(line.Actor)} - waiting for them to accept your leash.");
+        return true;
     }
 }

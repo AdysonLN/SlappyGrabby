@@ -43,49 +43,53 @@ internal static partial class GripWork {
     }
 }
 
-public sealed partial class Plugin {
-    /// <summary>What the hand's on is this far off the spot the book's held by: the middle of it, as it doesn't matter which hand that is then.</summary>
-    private static Vector3 RpBookOff(Prop p) { var b = p.Rig.Book; return b.Length != 6 || p.Pose == 2 ? Vector3.Zero : new Vector3(0, -b[0] / 2, b[1] / 2 + b[5] - p.Rig.Anchor.Z); }
+internal sealed partial class PropHands {
+    private static class Reading {
+        /// <summary>What the hand's on is this far off the spot the book's held by: the middle of it, as it doesn't matter which hand that is then.</summary>
+        internal static Vector3 RpBookOff(Prop p) { var b = p.Rig.Book; return b.Length != 6 || p.Pose == 2 ? Vector3.Zero : new Vector3(0, -b[0] / 2, b[1] / 2 + b[5] - p.Rig.Anchor.Z); }
 
-    /// <summary>How much further ahead a hand with a book against the chest is to be, for that to lie on it - a flat one, a full one (arm lengths).</summary>
-    private float RpBookClose(Prop p, in RpArmView arm, float scale, Vector3 wrist, RpGripped hold) {
-        if(propHands.RpRoomFor((nint)p.Owner) is not { } room) return 0;
-        float y = arm.MidShoulder.Y + wrist.Y * arm.Length, tall = p.Rig.Book[1] / 2 * p.Size / scale;
-        var front = room.Ahead(y - tall, y + tall, 1);
-        if(front <= 0) return 0;
-        var inner = arm.MidShoulder.Z + wrist.Z * arm.Length - hold.At.Y * arm.HandLength - RpBookHow(p).Radius * p.Size / scale;   // (its near side, off the middle of them)
-        return Math.Clamp((front + .006f - inner) / arm.Length, -.12f, .30f);
+        /// <summary>How much further ahead a hand with a book against the chest is to be, for that to lie on it - a flat one, a full one (arm lengths).</summary>
+        internal static float RpBookClose(Prop p, in RpArmView arm, float scale, Vector3 wrist, RpGripped hold, BodyRoom? room) {
+            if(room == null) return 0;
+            float y = arm.MidShoulder.Y + wrist.Y * arm.Length, tall = p.Rig.Book[1] / 2 * p.Size / scale;
+            var front = room.Ahead(y - tall, y + tall, 1);
+            if(front <= 0) return 0;
+            var inner = arm.MidShoulder.Z + wrist.Z * arm.Length - hold.At.Y * arm.HandLength - RpBookHow(p).Radius * p.Size / scale;   // (its near side, off the middle of them)
+            return Math.Clamp((front + .006f - inner) / arm.Length, -.12f, .30f);
+        }
+
+        /// <summary>A book on its way down onto something: the hand has it as it had it, whichever way that lies.</summary>
+        internal static void RpBookDown(RpArm arm, RpItem item, in SlappyProps.Pose lies, float scale, float outward) {
+            var p = item.P;
+            var (frame, shoulder, had) = (arm.FrameWorld, arm.ShoulderWorld, arm.Over.InHand);
+            var back = Quaternion.Inverse(frame);
+            var toTable = HandPlace.Arm / (arm.Length * scale);
+            Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), outward);
+            Vector3 World(Vector3 way) => Vector3.Transform(PlacedHands.OwnSide(way, outward), frame);
+            var turn = Quaternion.Normalize(lies.Turn * Quaternion.Inverse(had.Turn));
+            var wrist = Own(lies.At - Vector3.Transform(had.At, turn) - shoulder) * toTable;
+            // (no further than an arm goes: let go of from there)
+            if(wrist.Length() > .97f * HandPlace.Arm) wrist *= .97f * HandPlace.Arm / wrist.Length();
+            var (f, n) = (Own(Vector3.Transform(Vector3.UnitZ, turn)), Own(Vector3.Transform(Vector3.UnitY, turn)));
+            if(!arm.Brought) arm.Over.Sets(HandPlace.Shoulder + wrist, f, n);
+            arm.Brought = true;
+            var (w, hand, own) = arm.Over.There(HandPlace.Shoulder + wrist, f, n, p.Away, lastDt, outward, had);
+            (wrist, f, n) = ((w - HandPlace.Shoulder) / toTable, hand.Fingers, hand.Palm);
+            (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (shoulder + World(wrist), World(f), World(n));
+            var there = RpFrame(arm.FingersWorld, arm.PalmWorld);
+            arm.GripWorld = arm.WristWorld + Vector3.Transform(own.At, there);
+            p.Grip = new SlappyProps.Pose(arm.GripWorld, Quaternion.Normalize(there * own.Turn));
+            arm.HeldTurn = p.Grip.Turn;
+            arm.Carried = new PlacedPose(Vector3.Transform(PlacedHands.OwnSide(arm.Over.Elbow, outward), arm.Heading), arm.Over.Collar, Vector3.Zero);
+            arm.Placed.Arm.Reset();
+            arm.Placed.Solved = false;
+            (arm.WristOwn, arm.Fingers, arm.Palm) = (PlacedHands.OwnSide(wrist, outward) / (arm.Length * scale), PlacedHands.OwnSide(f, outward), PlacedHands.OwnSide(n, outward));
+            arm.ShapeNow = RpShapeNow(arm, arm.Hold!, 0, p.HoldOpen);
+        }
     }
+}
 
-    /// <summary>A book on its way down onto something: the hand has it as it had it, whichever way that lies.</summary>
-    private void RpBookDown(RpArm arm, RpItem item, in SlappyProps.Pose lies, float scale, float outward) {
-        var p = item.P;
-        var (frame, shoulder, had) = (arm.FrameWorld, arm.ShoulderWorld, arm.Over.InHand);
-        var back = Quaternion.Inverse(frame);
-        var toTable = HandPlace.Arm / (arm.Length * scale);
-        Vector3 Own(Vector3 way) => PlacedHands.OwnSide(Vector3.Transform(way, back), outward);
-        Vector3 World(Vector3 way) => Vector3.Transform(PlacedHands.OwnSide(way, outward), frame);
-        var turn = Quaternion.Normalize(lies.Turn * Quaternion.Inverse(had.Turn));
-        var wrist = Own(lies.At - Vector3.Transform(had.At, turn) - shoulder) * toTable;
-        // (no further than an arm goes: let go of from there)
-        if(wrist.Length() > .97f * HandPlace.Arm) wrist *= .97f * HandPlace.Arm / wrist.Length();
-        var (f, n) = (Own(Vector3.Transform(Vector3.UnitZ, turn)), Own(Vector3.Transform(Vector3.UnitY, turn)));
-        if(!arm.Brought) arm.Over.Sets(HandPlace.Shoulder + wrist, f, n);
-        arm.Brought = true;
-        var (w, hand, own) = arm.Over.There(HandPlace.Shoulder + wrist, f, n, p.Away, lastDt, outward, had);
-        (wrist, f, n) = ((w - HandPlace.Shoulder) / toTable, hand.Fingers, hand.Palm);
-        (arm.WristWorld, arm.FingersWorld, arm.PalmWorld) = (shoulder + World(wrist), World(f), World(n));
-        var there = RpFrame(arm.FingersWorld, arm.PalmWorld);
-        arm.GripWorld = arm.WristWorld + Vector3.Transform(own.At, there);
-        p.Grip = new SlappyProps.Pose(arm.GripWorld, Quaternion.Normalize(there * own.Turn));
-        arm.HeldTurn = p.Grip.Turn;
-        arm.Carried = new PlacedPose(Vector3.Transform(PlacedHands.OwnSide(arm.Over.Elbow, outward), arm.Heading), arm.Over.Collar, Vector3.Zero);
-        arm.Placed.Arm.Reset();
-        arm.Placed.Solved = false;
-        (arm.WristOwn, arm.Fingers, arm.Palm) = (PlacedHands.OwnSide(wrist, outward) / (arm.Length * scale), PlacedHands.OwnSide(f, outward), PlacedHands.OwnSide(n, outward));
-        arm.ShapeNow = RpShapeNow(arm, arm.Hold!, 0, p.HoldOpen);
-    }
-
+internal sealed partial class HeldThings {
     // ---- what they're called, their colours
 
     internal static readonly string[] RpBookPoses = { "At your side", "Against your chest", "Open" }, RpSoapPoses = { "In your hand", "At your side" };

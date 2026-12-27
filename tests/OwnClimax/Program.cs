@@ -59,13 +59,13 @@ internal static class Program {
         ticks.SetValue(h.Get("clock"), (long)ticks.GetValue(h.Get("clock"))! + (long)(seconds * System.Diagnostics.Stopwatch.Frequency));
     }
     private static void Heart(Headless h) => h.Call("HeartClimax", true, Now(h));
-    private static bool On(Headless h) => (double)h.Get("seqAt")! >= 0;
+    private static bool On(Headless h) => (bool)h.Call("sequence.get_SequenceOn")!;
     private static int Count(Headless h, string field) => ((ICollection)h.Get(field)!).Count;
     private static bool Runs(Headless h, IPlayerCharacter who) => ((IDictionary)h.Get("soloRuns")!).Contains(who.Address);
 
     private static void Paced(Headless h, List<string> wrong, params IPlayerCharacter[] who) {
         var asked = h.Call("SequencedActors");
-        h.Call("dpsSpeeds.Update", h.Settings, asked, h.Get("seqSpeeds"), false);
+        h.Call("dpsSpeeds.Update", h.Settings, asked, h.Call("sequence.get_Controlled"), false);
         var paced = (nint[])h.Get("dpsSpeeds.pacing")!;
         Is(wrong, "how many paced", paced.Length, who.Length);
         foreach(var actor in who) if(!paced.Contains(actor.Address)) wrong.Add($"missing from the sequence: slot {actor.ObjectIndex}");
@@ -77,6 +77,25 @@ internal static class Program {
 
     private static int Main(string[] args) {
         Headless.Load(args.Length > 0 ? args[0] : Path.Combine(Headless.Meta("Here"), "..", "..", "source", "bin", "Debug", "GrabbySlappy.dll"));
+
+        Case("the build, the hold and the return to the speed it started at", (h, wrong) => {
+            (int Part, double Into, float Speed) At(double t) => ((int, double, float))h.Call("SequencePosition", t, 4f)!;
+            if(!(MathF.Abs(At(2).Speed - 4.052941f) < 0.00001f)) wrong.Add("wrong climb from four times the speed");
+            Is(wrong, "first held frame", At(13.5), (4, 0d, 0f));
+            Is(wrong, "rest", At(19.5), (5, 0d, 0.75f));
+            Is(wrong, "halfway back", At(28), (6, 1.5, 2.375f));
+            Is(wrong, "over", At(29.5).Part, -1);
+        });
+        Case("the next deep frame is across the end of the recording", (h, wrong) => {
+            var rec = Headless.New("TimelineRecording", ("Frames", 12), ("Depth", new float[] { 0, 1, 2, 1, 0, 0, 0, 1, 2, 1, 0, 0 }),
+                ("Seen", Enumerable.Repeat(true, 12).ToArray()));
+            Is(wrong, "frames per thrust", h.Call("SequenceThrust", rec, 12), 6);
+            var target = (float)h.Call("SequenceTarget", rec, 10f, 12, true)!;
+            Is(wrong, "forward to frame two", target, 14f);
+            const double halfway = 4 * 1.6 / (2 * 55.5);   // (four frames at 55.5 a second, eased)
+            var (frame, seconds) = ((float, float))h.Call("SequenceHold", 4, halfway, 10f, target, 12, -1d)!;
+            if(!(MathF.Abs(frame - 13) < 0.0001f && MathF.Abs(seconds - 1f / 30) < 0.00001f)) wrong.Add("halfway through the slide should be frame one");
+        });
 
         // ---- whose animations go together
         Case("your target: sync with the first partner, pace the whole chain", (h, wrong) => {
@@ -135,9 +154,9 @@ internal static class Program {
         Case("your heart pressed while a pair's builds up: you come with it, by your own", (h, wrong) => {
             Dps(h, (Pal, Me));
             Heard(h, Pair(h, Pal), "{\"cx\":6}");
-            var started = h.Get("seqAt");
+            var started = h.Call("sequence.get_StartedAt");
             Heart(h);
-            Is(wrong, "started over", h.Get("seqAt"), started);
+            Is(wrong, "started over", h.Call("sequence.get_StartedAt"), started);
             h.Call("SequenceCome");
             Is(wrong, "you", Mine(h), "1 body, 1 shot, 1 counted");
             Is(wrong, "sent", h.Get("climaxSyncCount"), 1);

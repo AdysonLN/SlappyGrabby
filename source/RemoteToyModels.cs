@@ -32,7 +32,7 @@ internal static class RemoteToyModels {
 
     /// <summary>The rest of a leash type's bones (its chain, its handle) out of sight where the toy is.</summary>
     internal static unsafe void HideToyBones(hkaPose* pose, Skeleton* skeleton, int from, Vector3 at, Quaternion turn) {
-        for(var k = from; k < LeashBones; k++) PutToyBone(pose, skeleton, LeashBoneN(pose, k), at, turn, new Vector3(0.0001f));
+        for(var k = from; k < LeashRopes.LeashBones; k++) PutToyBone(pose, skeleton, LeashBoneN(pose, k), at, turn, new Vector3(0.0001f));
     }
 
     // ---- the toys' own models (ToyModels/build_toys.py rvibe / rplug / rring / rclamps): their colour, a darker one for
